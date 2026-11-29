@@ -257,165 +257,204 @@ var (
 // validate checks each field on its own. References between elements
 // (e.g. links to existing actions) are checked separately.
 func (w *Workflow) validate() error {
-	s := w.src
-	var errs Errors
-	add := func(path, format string, args ...any) {
-		errs = append(errs, s.errorf(path, format, args...))
+	c := &workflowCheck{s: w.src}
+	c.errs = append(c.errs, checkHeader(c.s, w.Kind, KindWorkflow, w.APIVersion, w.Name)...)
+	c.errs = append(c.errs, checkParameters(c.s, w.Parameters, expr.WorkflowRoots)...)
+	c.outputs(w.Outputs)
+	c.settings(w.Settings)
+	for i := range w.Actions {
+		c.action(i, &w.Actions[i])
 	}
-	// Expressions {{ … }} are compiled when the file is read, so that mistakes show up
-	// before a run (ADR 0006); they are evaluated by the engine.
-	checkExprIn := func(path, label, text string, roots []string) {
-		if !expr.Contains(text) {
-			return
-		}
-		if err := expr.Check(text, roots); err != nil {
-			add(path, "%s: %v", label, err)
-		}
+	for i, l := range w.Links {
+		c.link(i, l)
 	}
-	checkExpr := func(path, label, text string) { checkExprIn(path, label, text, expr.WorkflowRoots) }
-	// The configuration of an action with forEach may use row, the current entry.
-	var checkWith func(path, label string, v any, roots []string)
-	checkWith = func(path, label string, v any, roots []string) {
-		switch v := v.(type) {
-		case string:
-			checkExprIn(path, label, v, roots)
-		case map[string]any:
-			for _, k := range slices.Sorted(maps.Keys(v)) {
-				checkWith(path+"."+k, label, v[k], roots)
-			}
-		case []any:
-			for i, e := range v {
-				checkWith(fmt.Sprintf("%s[%d]", path, i), label, e, roots)
-			}
-		}
-	}
-	duration := func(path, label string, d Duration) {
-		if _, err := d.Value(); err != nil {
-			add(path, "%s: %v", label, err)
-		}
-	}
+	return c.errs.errOrNil()
+}
 
-	errs = append(errs, checkHeader(s, w.Kind, KindWorkflow, w.APIVersion, w.Name)...)
+// workflowCheck collects the problems found by (*Workflow).validate in file order.
+type workflowCheck struct {
+	s    *source
+	errs Errors
+}
 
-	errs = append(errs, checkParameters(s, w.Parameters, expr.WorkflowRoots)...)
+func (c *workflowCheck) add(path, format string, args ...any) {
+	c.errs = append(c.errs, c.s.errorf(path, format, args...))
+}
 
-	outputs := map[string]bool{}
-	for i, o := range w.Outputs {
+// Expressions {{ … }} are compiled when the file is read, so that mistakes show up
+// before a run (ADR 0006); they are evaluated by the engine.
+func (c *workflowCheck) checkExprIn(path, label, text string, roots []string) {
+	if !expr.Contains(text) {
+		return
+	}
+	if err := expr.Check(text, roots); err != nil {
+		c.add(path, "%s: %v", label, err)
+	}
+}
+
+func (c *workflowCheck) checkExpr(path, label, text string) {
+	c.checkExprIn(path, label, text, expr.WorkflowRoots)
+}
+
+// checkWith checks the expressions in the configuration of an action. The
+// configuration of an action with forEach may use row, the current entry.
+func (c *workflowCheck) checkWith(path, label string, v any, roots []string) {
+	switch v := v.(type) {
+	case string:
+		c.checkExprIn(path, label, v, roots)
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(v)) {
+			c.checkWith(path+"."+k, label, v[k], roots)
+		}
+	case []any:
+		for i, e := range v {
+			c.checkWith(fmt.Sprintf("%s[%d]", path, i), label, e, roots)
+		}
+	}
+}
+
+func (c *workflowCheck) duration(path, label string, d Duration) {
+	if _, err := d.Value(); err != nil {
+		c.add(path, "%s: %v", label, err)
+	}
+}
+
+func (c *workflowCheck) outputs(list []Output) {
+	seen := map[string]bool{}
+	for i, o := range list {
 		path := fmt.Sprintf("$.outputs[%d]", i)
 		switch {
 		case o.Name == "":
-			add(path, `output: missing required field "name"`)
+			c.add(path, `output: missing required field "name"`)
 		case !vars.ValidName(o.Name):
-			add(path+".name", "invalid output name %q (letters, digits and _, not starting with a digit)", o.Name)
-		case outputs[o.Name]:
-			add(path+".name", "duplicate output %q", o.Name)
+			c.add(path+".name", "invalid output name %q (letters, digits and _, not starting with a digit)", o.Name)
+		case seen[o.Name]:
+			c.add(path+".name", "duplicate output %q", o.Name)
 		}
-		outputs[o.Name] = true
+		seen[o.Name] = true
 		if !o.Type.Valid() {
-			add(path+".type", "output %q: invalid type %q (expected %s)", o.Name, o.Type, typeNames())
+			c.add(path+".type", "output %q: invalid type %q (expected %s)", o.Name, o.Type, typeNames())
 		}
 		switch {
 		case o.Value == "":
-			add(path, `output %q: missing required field "value"`, o.Name)
+			c.add(path, `output %q: missing required field "value"`, o.Name)
 		case o.Type.Valid() && !hasReferences(o.Value):
 			if _, err := o.Type.Parse(o.Value); err != nil {
-				add(path+".value", "output %q: value %v", o.Name, err)
+				c.add(path+".value", "output %q: value %v", o.Name, err)
 			}
 		default:
-			checkExpr(path+".value", fmt.Sprintf("output %q", o.Name), o.Value)
+			c.checkExpr(path+".value", fmt.Sprintf("output %q", o.Name), o.Value)
 		}
 	}
+}
 
-	duration("$.settings.timeout", "settings.timeout", w.Settings.Timeout)
-	if w.Settings.MaxConcurrentRuns < 0 {
-		add("$.settings.maxConcurrentRuns", "maxConcurrentRuns must not be negative")
+func (c *workflowCheck) settings(s WorkflowSettings) {
+	c.duration("$.settings.timeout", "settings.timeout", s.Timeout)
+	if s.MaxConcurrentRuns < 0 {
+		c.add("$.settings.maxConcurrentRuns", "maxConcurrentRuns must not be negative")
 	}
-	if msg := CheckOnErrorPath(w.Settings.OnError); msg != "" {
-		add("$.settings.onError", "%s", msg)
+	if msg := CheckOnErrorPath(s.OnError); msg != "" {
+		c.add("$.settings.onError", "%s", msg)
 	}
+}
 
-	for i, a := range w.Actions {
-		path := fmt.Sprintf("$.actions[%d]", i)
-		label := fmt.Sprintf("action #%d", i+1)
-		switch {
-		case a.ID == "":
-			add(path, `%s: missing required field "id"`, label)
-		case !idPattern.MatchString(a.ID):
-			add(path+".id", "invalid action id %q (letters, digits, - and _, starting with a letter)", a.ID)
-		default:
-			label = fmt.Sprintf("action %q", a.ID)
+// action checks the action at index i; the checks of its parts follow in file order.
+func (c *workflowCheck) action(i int, a *Action) {
+	path := fmt.Sprintf("$.actions[%d]", i)
+	label := c.actionHeader(path, i, a)
+	c.duration(path+".timeout", label+" timeout", a.Timeout)
+	c.duration(path+".joinTimeout", label+" joinTimeout", a.JoinTimeout)
+	roots := c.actionForEach(path, label, a)
+	with := a.With
+	if fields, ok := CodeFields[a.Type]; ok && with != nil {
+		with = maps.Clone(with)
+		for _, field := range fields {
+			delete(with, field) // code, not expressions (ADR 0028)
 		}
-		switch {
-		case a.Type == "":
-			add(path, `%s: missing required field "type"`, label)
-		case !actionTypePattern.MatchString(a.Type):
-			add(path+".type", `%s: invalid type %q (expected "<namespace>.<name>", e.g. "file.copy")`, label, a.Type)
-		}
-		duration(path+".timeout", label+" timeout", a.Timeout)
-		duration(path+".joinTimeout", label+" joinTimeout", a.JoinTimeout)
-		roots := expr.WorkflowRoots
-		if a.ForEach != "" {
-			roots = expr.RowRoots
-			if !expr.Contains(a.ForEach) {
-				add(path+".forEach", "%s: forEach must be an expression that returns a list, e.g. \"{{ results.list.output }}\"", label)
-			} else {
-				checkExpr(path+".forEach", label+" forEach", a.ForEach)
-			}
+	}
+	c.checkWith(path+".with", label, with, roots)
+	switch a.Join {
+	case "", JoinAll, JoinFirst, JoinEach:
+	default:
+		c.add(path+".join", "%s: invalid join %q (expected all, first or each)", label, a.Join)
+	}
+	if a.Retry != nil {
+		c.actionRetry(path, label, a.Retry)
+	}
+}
+
+// actionHeader checks id and type of an action and returns the label for its messages.
+func (c *workflowCheck) actionHeader(path string, i int, a *Action) string {
+	label := fmt.Sprintf("action #%d", i+1)
+	switch {
+	case a.ID == "":
+		c.add(path, `%s: missing required field "id"`, label)
+	case !idPattern.MatchString(a.ID):
+		c.add(path+".id", "invalid action id %q (letters, digits, - and _, starting with a letter)", a.ID)
+	default:
+		label = fmt.Sprintf("action %q", a.ID)
+	}
+	switch {
+	case a.Type == "":
+		c.add(path, `%s: missing required field "type"`, label)
+	case !actionTypePattern.MatchString(a.Type):
+		c.add(path+".type", `%s: invalid type %q (expected "<namespace>.<name>", e.g. "file.copy")`, label, a.Type)
+	}
+	return label
+}
+
+// actionForEach checks forEach, parallel and continueOnEntryError and returns the
+// roots allowed in expressions of the configuration.
+func (c *workflowCheck) actionForEach(path, label string, a *Action) []string {
+	roots := expr.WorkflowRoots
+	if a.ForEach != "" {
+		roots = expr.RowRoots
+		if !expr.Contains(a.ForEach) {
+			c.add(path+".forEach", "%s: forEach must be an expression that returns a list, e.g. \"{{ results.list.output }}\"", label)
 		} else {
-			if a.Parallel != 0 {
-				add(path+".parallel", "%s: parallel is only possible with forEach", label)
-			}
-			if a.ContinueOnEntryError {
-				add(path+".continueOnEntryError", "%s: continueOnEntryError is only possible with forEach", label)
-			}
+			c.checkExpr(path+".forEach", label+" forEach", a.ForEach)
 		}
-		if a.Parallel < 0 || a.Parallel > MaxParallel {
-			add(path+".parallel", "%s: parallel must be between 1 and %d", label, MaxParallel)
+	} else {
+		if a.Parallel != 0 {
+			c.add(path+".parallel", "%s: parallel is only possible with forEach", label)
 		}
-		with := a.With
-		if fields, ok := CodeFields[a.Type]; ok && with != nil {
-			with = maps.Clone(with)
-			for _, field := range fields {
-				delete(with, field) // code, not expressions (ADR 0028)
-			}
-		}
-		checkWith(path+".with", label, with, roots)
-		switch a.Join {
-		case "", JoinAll, JoinFirst, JoinEach:
-		default:
-			add(path+".join", "%s: invalid join %q (expected all, first or each)", label, a.Join)
-		}
-		if a.Retry != nil {
-			if a.Retry.Attempts < 1 {
-				add(path+".retry.attempts", "%s: retry attempts must be at least 1", label)
-			}
-			duration(path+".retry.backoff", label+" retry backoff", a.Retry.Backoff)
-			switch a.Retry.Strategy {
-			case "", RetryFixed, RetryExponential:
-			default:
-				add(path+".retry.strategy", "%s: invalid retry strategy %q (expected fixed or exponential)", label, a.Retry.Strategy)
-			}
+		if a.ContinueOnEntryError {
+			c.add(path+".continueOnEntryError", "%s: continueOnEntryError is only possible with forEach", label)
 		}
 	}
-
-	for i, l := range w.Links {
-		path := fmt.Sprintf("$.links[%d]", i)
-		label := fmt.Sprintf("link #%d", i+1)
-		if l.From == "" {
-			add(path, `%s: missing required field "from"`, label)
-		}
-		if l.To == "" {
-			add(path, `%s: missing required field "to"`, label)
-		}
-		switch kind, _ := l.Condition(); kind {
-		case "":
-			add(path+".when", `%s: invalid condition %q (expected success, failure, always or an expression "{{ … }}")`, label, l.When)
-		case OnExpression:
-			checkExpr(path+".when", label, l.When)
-		}
+	if a.Parallel < 0 || a.Parallel > MaxParallel {
+		c.add(path+".parallel", "%s: parallel must be between 1 and %d", label, MaxParallel)
 	}
+	return roots
+}
 
-	return errs.errOrNil()
+func (c *workflowCheck) actionRetry(path, label string, r *Retry) {
+	if r.Attempts < 1 {
+		c.add(path+".retry.attempts", "%s: retry attempts must be at least 1", label)
+	}
+	c.duration(path+".retry.backoff", label+" retry backoff", r.Backoff)
+	switch r.Strategy {
+	case "", RetryFixed, RetryExponential:
+	default:
+		c.add(path+".retry.strategy", "%s: invalid retry strategy %q (expected fixed or exponential)", label, r.Strategy)
+	}
+}
+
+func (c *workflowCheck) link(i int, l Link) {
+	path := fmt.Sprintf("$.links[%d]", i)
+	label := fmt.Sprintf("link #%d", i+1)
+	if l.From == "" {
+		c.add(path, `%s: missing required field "from"`, label)
+	}
+	if l.To == "" {
+		c.add(path, `%s: missing required field "to"`, label)
+	}
+	switch kind, _ := l.Condition(); kind {
+	case "":
+		c.add(path+".when", `%s: invalid condition %q (expected success, failure, always or an expression "{{ … }}")`, label, l.When)
+	case OnExpression:
+		c.checkExpr(path+".when", label, l.When)
+	}
 }
 
 // WarningAt creates a warning located at a YAML path of the workflow file.
