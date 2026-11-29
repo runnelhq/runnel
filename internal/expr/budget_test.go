@@ -46,7 +46,8 @@ func TestBudgetTotal(t *testing.T) {
 		"{{ len(map(1..1000, vars.big + 'x')) }}",
 		"{{ len(map(1..1000, upper(vars.big))) }}",
 		"{{ len(map(1..1000, join([vars.big, 'x']))) }}",
-		"{{ len(map(1..1000, replace(vars.big, 'x', 'y'))) }}",
+		// Few long matches: replacing each of the 1 MiB bytes took ~5 s under -race.
+		"{{ len(map(1..1000, replace(vars.big, 'xxxxxxxx', 'yyyyyyyy'))) }}",
 		"{{ len(map(1..1000, string(vars.big))) }}",
 		"{{ len(map(1..1000, concat(',', vars.big))) }}",
 		"{{ len(map(1..1000, padLeft('x', 1048576, 'ä'))) }}",
