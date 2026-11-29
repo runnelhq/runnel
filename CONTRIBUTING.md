@@ -27,6 +27,10 @@ Danke für dein Interesse! Diese Seite beschreibt, wie Beiträge ablaufen. **Die
 6. Die CI prüft Lint (Linux und Windows), Schwachstellen, Tests unter Linux und Windows, den Editor (Typprüfung,
    Playwright) sowie Build und Packen. Gemergt wird, wenn die CI grün ist und das Review abgeschlossen ist.
 
+**Abhängigkeiten aktualisieren:** Für `github.com/expr-lang/expr` muss danach `TestExprLangAssumptions`
+(`go test ./internal/expr -run TestExprLangAssumptions`) grün sein, und `internal/expr/exprlang_internals.go` wird
+geprüft: Runnel verlässt sich dort auf das Innere von expr-lang (die Datei listet jede Annahme, ADR 0006).
+
 Beiträge stehen unter der [MIT-Lizenz](LICENSE) des Projekts (ADR 0004).
 
 ## Anleitungen

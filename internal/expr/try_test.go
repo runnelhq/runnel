@@ -1,6 +1,7 @@
 package expr
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -47,7 +48,7 @@ func TestTry(t *testing.T) {
 			"results.fetch.output.count > 0 | results.fetch.output.count | params.ORDERS < 5 | params.ORDERS"},
 		{"plain", "no expression", "no expression", false, ""},
 	} {
-		tr := Try(tc.text, WorkflowRoots, env)
+		tr := Try(context.Background(), tc.text, WorkflowRoots, env)
 		if tr.Err != nil || tr.Value != tc.value || tr.Whole != tc.whole || codes(tr.Parts) != tc.parts {
 			t.Errorf("%s: %#v %v %v\n%s", tc.name, tr.Value, tr.Whole, tr.Err, codes(tr.Parts))
 		}
@@ -58,7 +59,7 @@ func TestTry(t *testing.T) {
 	for i := range 15 {
 		b.WriteString("{{ params.ORDERS + " + strings.Repeat("1", i+1) + " }} ")
 	}
-	if tr := Try(b.String(), WorkflowRoots, env); len(tr.Parts) != MaxParts {
+	if tr := Try(context.Background(), b.String(), WorkflowRoots, env); len(tr.Parts) != MaxParts {
 		t.Errorf("%d parts", len(tr.Parts))
 	}
 }
@@ -67,7 +68,7 @@ func TestTry(t *testing.T) {
 // error still gives the parts.
 func TestTryErrors(t *testing.T) {
 	env := tryEnv()
-	tr := Try("Hello\n{{ upper(results.fetch.output.custmer.name) }}", WorkflowRoots, env)
+	tr := Try(context.Background(), "Hello\n{{ upper(results.fetch.output.custmer.name) }}", WorkflowRoots, env)
 	e := tr.Err
 	line, col := LineColumn("Hello\n{{ upper(results.fetch.output.custmer.name) }}", e.Offset)
 	if e.Kind != KindRuntime || e.Msg != "cannot read name of nothing – results.fetch.output.custmer is empty" ||
@@ -80,7 +81,7 @@ func TestTryErrors(t *testing.T) {
 	}
 
 	// Reading from a path that is there but empty.
-	if e := Try("{{ results.fetch.output.none }}{{ run.nothing.x }}", WorkflowRoots, env).Err; e == nil ||
+	if e := Try(context.Background(), "{{ results.fetch.output.none }}{{ run.nothing.x }}", WorkflowRoots, env).Err; e == nil ||
 		e.Msg != "cannot read x of nothing – run.nothing is empty" || e.Suggestion != "" {
 		t.Errorf("empty: %+v", e)
 	}
@@ -111,7 +112,7 @@ func TestTryErrors(t *testing.T) {
 		{"{{ results.fetch.output.items[5].customer }}", "results.fetch.output.items has 2 entries, [5] is outside", "", "", "", 31},
 		{"{{ len(vars.list[0][-2]) }}", "vars.list[0] has 1 entry, [-2] is outside", "", "", "", 21},
 	} {
-		e := Try(tc.text, WorkflowRoots, env).Err
+		e := Try(context.Background(), tc.text, WorkflowRoots, env).Err
 		if e == nil {
 			t.Errorf("%q: no error", tc.text)
 			continue
@@ -134,7 +135,7 @@ func TestTryErrors(t *testing.T) {
 		{"{{ nope(1) }}", `unknown function "nope"`, 1, 4, KindSyntax, ""},
 		{"{{ int('x') }}", "", 1, 4, KindRuntime, ""},
 	} {
-		tr := Try(tc.text, WorkflowRoots, env)
+		tr := Try(context.Background(), tc.text, WorkflowRoots, env)
 		if tr.Err == nil {
 			t.Errorf("%q: no error", tc.text)
 			continue
@@ -172,7 +173,7 @@ func FuzzTry(f *testing.F) {
 	}
 	env := tryEnv()
 	f.Fuzz(func(t *testing.T, s string) {
-		tr := Try(s, WorkflowRoots, env)
+		tr := Try(context.Background(), s, WorkflowRoots, env)
 		if tr.Err != nil && (tr.Err.Offset < 0 || tr.Err.Offset > len(s)) {
 			t.Errorf("%q: offset %d", s, tr.Err.Offset)
 		}

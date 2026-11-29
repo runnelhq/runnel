@@ -20,11 +20,7 @@ import (
 
 	exprlang "github.com/expr-lang/expr"
 	"github.com/expr-lang/expr/ast"
-	"github.com/expr-lang/expr/checker"
-	"github.com/expr-lang/expr/compiler"
-	"github.com/expr-lang/expr/conf"
 	"github.com/expr-lang/expr/file"
-	"github.com/expr-lang/expr/optimizer"
 	"github.com/expr-lang/expr/parser"
 	"github.com/expr-lang/expr/types"
 	"github.com/shopspring/decimal"
@@ -215,46 +211,11 @@ func compileProgram(code string, roots []string) (*program, error) {
 	opts = append(opts, operators...)
 	opts = append(opts, textLimits...)
 	opts = append(opts, budgetOptions...)
-	config := conf.CreateNew()
-	for _, op := range opts {
-		op(config)
-	}
-	for name := range config.Disabled {
-		delete(config.Builtins, name)
-	}
-	config.Check()
-	tree, err := checker.ParseCheck(code, config)
-	if err != nil {
-		return nil, err
-	}
-	ticks := withBudget(&tree.Node)
-	if _, err := checker.Check(tree, config); err != nil {
-		return nil, err
-	}
-	if err := optimizer.Optimize(&tree.Node, config); err != nil {
-		if fe, ok := errors.AsType[*file.Error](err); ok {
-			return nil, fe.Bind(tree.Source)
-		}
-		return nil, err
-	}
-	prog, err := compiler.Compile(tree, config)
+	prog, ticks, err := compileTree(code, opts, withBudget)
 	if err != nil {
 		return nil, err
 	}
 	return newProgram(prog, ticks)
-}
-
-// positionSuffix is the position within the expression that expr-lang appends, e.g. " (1:6)".
-var positionSuffix = regexp.MustCompile(`\s*\(\d+:\d+\)$`)
-
-// cleanError shortens the messages of expr-lang to their first line, without the
-// position inside the expression (the file position is reported separately).
-func cleanError(err error) string {
-	msg := err.Error()
-	if i := strings.Index(msg, "\n"); i >= 0 {
-		msg = msg[:i]
-	}
-	return strings.TrimSpace(positionSuffix.ReplaceAllString(msg, ""))
 }
 
 // Static reports whether the template has no expressions.
@@ -290,13 +251,9 @@ func (t *Template) Member(root string) (string, bool) {
 }
 
 // Eval evaluates the template. A value that consists of one expression returns the
-// result with its type; otherwise the parts are joined as text (see Format).
-func (t *Template) Eval(env map[string]any) (any, error) {
-	return t.EvalContext(context.Background(), env)
-}
-
-// EvalContext is Eval that stops soon after ctx has ended (with an error).
-func (t *Template) EvalContext(ctx context.Context, env map[string]any) (any, error) {
+// result with its type; otherwise the parts are joined as text (see Format). The
+// evaluation stops soon after ctx has ended (with an error).
+func (t *Template) Eval(ctx context.Context, env map[string]any) (any, error) {
 	s := new(state)
 	s.start(ctx)
 	return t.eval(env, s)
@@ -330,12 +287,8 @@ func (t *Template) eval(env map[string]any, s *state) (any, error) {
 }
 
 // EvalBool evaluates a condition (e.g. of a link); the result must be true or false.
-func (t *Template) EvalBool(env map[string]any) (bool, error) {
-	return t.EvalBoolContext(context.Background(), env)
-}
-
-// EvalBoolContext is EvalBool that stops soon after ctx has ended (with an error).
-func (t *Template) EvalBoolContext(ctx context.Context, env map[string]any) (bool, error) {
+// The evaluation stops soon after ctx has ended (with an error).
+func (t *Template) EvalBool(ctx context.Context, env map[string]any) (bool, error) {
 	s := new(state)
 	s.start(ctx)
 	return t.evalBool(env, s)
@@ -373,23 +326,13 @@ type Evaluator struct {
 func (t *Template) Evaluator() *Evaluator { return &Evaluator{t: t} }
 
 // Eval is Template.Eval with the evaluator's virtual machine.
-func (e *Evaluator) Eval(env map[string]any) (any, error) {
-	return e.EvalContext(context.Background(), env)
-}
-
-// EvalContext is Template.EvalContext with the evaluator's virtual machine.
-func (e *Evaluator) EvalContext(ctx context.Context, env map[string]any) (any, error) {
+func (e *Evaluator) Eval(ctx context.Context, env map[string]any) (any, error) {
 	e.s.start(ctx)
 	return e.t.eval(env, &e.s)
 }
 
 // EvalBool is Template.EvalBool with the evaluator's virtual machine.
-func (e *Evaluator) EvalBool(env map[string]any) (bool, error) {
-	return e.EvalBoolContext(context.Background(), env)
-}
-
-// EvalBoolContext is Template.EvalBoolContext with the evaluator's virtual machine.
-func (e *Evaluator) EvalBoolContext(ctx context.Context, env map[string]any) (bool, error) {
+func (e *Evaluator) EvalBool(ctx context.Context, env map[string]any) (bool, error) {
 	e.s.start(ctx)
 	return e.t.evalBool(env, &e.s)
 }
@@ -397,15 +340,12 @@ func (e *Evaluator) EvalBoolContext(ctx context.Context, env map[string]any) (bo
 // run runs the program of p with the virtual machine and budget of s; the budget is the
 // first variable of the program (see newProgram).
 func run(p part, env map[string]any, s *state) (any, error) {
-	m := &s.vm
-	if len(m.Variables) < p.prog.vars {
-		m.Variables = make([]any, p.prog.vars)
-	}
-	m.Variables[0] = &s.b
+	vars := presetVariables(&s.vm, p.prog.vars)
+	vars[0] = &s.b
 	if p.prog.ticks {
-		m.Variables[1] = s.ticker()
+		vars[1] = s.ticker()
 	}
-	v, err := m.Run(p.prog.Program, env)
+	v, err := s.vm.Run(p.prog.Program, env)
 	if err == nil {
 		err = checkValue(v)
 	}

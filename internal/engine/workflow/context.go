@@ -143,7 +143,7 @@ func (r *Runner) evalText(ctx context.Context, text string, scope *vars.Scope, v
 	if err != nil {
 		return nil, err
 	}
-	return t.EvalContext(ctx, values)
+	return t.Eval(ctx, values)
 }
 
 // condition evaluates the expression condition of a link; the result must be true or
@@ -160,7 +160,7 @@ func (r *Runner) condition(ctx context.Context, when string, scope *vars.Scope, 
 	if err != nil {
 		return false, when, nil, err
 	}
-	ok, err := t.EvalBoolContext(ctx, values)
+	ok, err := t.EvalBool(ctx, values)
 	return ok, when, t, err
 }
 

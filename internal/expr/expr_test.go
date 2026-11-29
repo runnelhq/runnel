@@ -1,6 +1,7 @@
 package expr
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -14,7 +15,7 @@ func eval(t *testing.T, src string, env map[string]any) any {
 	if err != nil {
 		t.Fatalf("Compile(%q): %v", src, err)
 	}
-	v, err := tpl.Eval(env)
+	v, err := tpl.Eval(context.Background(), env)
 	if err != nil {
 		t.Fatalf("Eval(%q): %v", src, err)
 	}
@@ -74,12 +75,12 @@ func TestCompileErrors(t *testing.T) {
 
 func TestEvalBool(t *testing.T) {
 	tpl, _ := Compile("{{ result.rows }}", WorkflowRoots)
-	if _, err := tpl.EvalBool(map[string]any{"result": map[string]any{"rows": 3}}); err == nil ||
+	if _, err := tpl.EvalBool(context.Background(), map[string]any{"result": map[string]any{"rows": 3}}); err == nil ||
 		!strings.Contains(err.Error(), "must be true or false, got 3") {
 		t.Errorf("error %v", err)
 	}
 	tpl, _ = Compile("{{ result.rows >= 3 }}", WorkflowRoots)
-	if ok, err := tpl.EvalBool(map[string]any{"result": map[string]any{"rows": 3}}); !ok || err != nil {
+	if ok, err := tpl.EvalBool(context.Background(), map[string]any{"result": map[string]any{"rows": 3}}); !ok || err != nil {
 		t.Errorf("%v %v", ok, err)
 	}
 }
@@ -136,7 +137,7 @@ func TestDateErrors(t *testing.T) {
 	} {
 		tpl, err := Compile(tt.src, WorkflowRoots)
 		if err == nil {
-			_, err = tpl.Eval(nil)
+			_, err = tpl.Eval(context.Background(), nil)
 		}
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: %v, want containing %q", tt.src, err, tt.want)
@@ -198,7 +199,7 @@ func TestPadLimit(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Compile(%q): %v", tt.src, err)
 		}
-		if _, err := tpl.Eval(nil); err == nil || !strings.Contains(err.Error(), tt.want) {
+		if _, err := tpl.Eval(context.Background(), nil); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: %v, want containing %q", tt.src, err, tt.want)
 		}
 	}
@@ -250,14 +251,14 @@ func TestEvaluator(t *testing.T) {
 	}
 	e := tpl.Evaluator()
 	for n, want := range map[int64]bool{1: false, 3: true, 2: false} {
-		if got, err := e.EvalBool(map[string]any{"record": map[string]any{"n": n}}); err != nil || got != want {
+		if got, err := e.EvalBool(context.Background(), map[string]any{"record": map[string]any{"n": n}}); err != nil || got != want {
 			t.Errorf("n=%d: %v %v", n, got, err)
 		}
 	}
-	if _, err := e.EvalBool(map[string]any{"record": map[string]any{"n": "x"}}); err == nil {
+	if _, err := e.EvalBool(context.Background(), map[string]any{"record": map[string]any{"n": "x"}}); err == nil {
 		t.Error("no error for a text")
 	}
-	if got, err := e.EvalBool(map[string]any{"record": map[string]any{"n": int64(5)}}); err != nil || !got {
+	if got, err := e.EvalBool(context.Background(), map[string]any{"record": map[string]any{"n": int64(5)}}); err != nil || !got {
 		t.Errorf("after an error: %v %v", got, err)
 	}
 }
@@ -268,7 +269,7 @@ func TestConcatErrors(t *testing.T) {
 	for _, src := range []string{"{{ concat(params.N, 'a') }}", "{{ concat() }}"} {
 		tpl, err := Compile(src, WorkflowRoots)
 		if err == nil {
-			_, err = tpl.Eval(env)
+			_, err = tpl.Eval(context.Background(), env)
 		}
 		if err == nil || !strings.Contains(err.Error(), "concat") {
 			t.Errorf("%s: %v, want an error about concat", src, err)

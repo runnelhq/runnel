@@ -1,6 +1,7 @@
 package expr
 
 import (
+	"context"
 	"testing"
 
 	"github.com/shopspring/decimal"
@@ -34,7 +35,7 @@ func BenchmarkEvalRecord(b *testing.B) {
 			e := tpl.Evaluator()
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, err := e.Eval(env); err != nil {
+				if _, err := e.Eval(context.Background(), env); err != nil {
 					b.Fatal(err)
 				}
 			}

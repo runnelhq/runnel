@@ -359,7 +359,7 @@ Projekts oder vom lokalen Editor, nicht von außen; die Grenzen schützen vor Ve
     prüft deshalb selbst, ob ihr Kontext geendet hat: in jeder Funktion mit Budget und in jeder Runde einer
     Listenfunktion (`map`, `filter`, `all`, `sum`, `reduce` …, über einen Aufruf von `$t` vor der Bedingung). Sie endet
     dann mit `the evaluation was stopped: the run was cancelled or its time is up` (mit `context.Canceled` bzw.
-    `context.DeadlineExceeded` darunter). Den Kontext geben `EvalContext`, `EvalBoolContext` und `TryContext`: der
+    `context.DeadlineExceeded` darunter). Den Kontext bekommen `Eval`, `EvalBool` und `Try` als erstes Argument: der
     Lauf eines Workflows (Abbruch, `timeout` des Workflows und der Action), die Pipeline (Kontext von `Process` in
     `core.filter`, `core.switch`, `core.calculate`, `core.constant`) und `POST /api/v1/expressions/eval` (1 s). Eine
     Milliarde Runden (`sum(l, sum(l, sum(l, #)))` mit `l = 1..1000`, ohne Abbruch rund 40 s) endet so kurz nach der
@@ -374,7 +374,9 @@ Projekts oder vom lokalen Editor, nicht von außen; die Grenzen schützen vor Ve
     laden“; `run` legt den Zeiger auf das Budget (und `$t`) vor dem Lauf dorthin. Programme bleiben unverändert für alle
     Goroutinen; Budget und virtuelle Maschine gehören der Auswertung (ein `Evaluator` hat beide und belegt dafür nichts
     je Datensatz). Ändert eine neue Version von expr-lang den Anfang des Programms, scheitert jede Übersetzung mit einem
-    internen Fehler – die Tests finden das sofort.
+    internen Fehler – die Tests finden das sofort. Alle Stellen, die sich auf das Innere von expr-lang verlassen (das
+    Feld `variables`, der Anfang des Bytecodes, Meldungen von expr-lang), stehen in
+    `internal/expr/exprlang_internals.go` mit der Liste der Annahmen; `TestExprLangAssumptions` prüft jede einzeln.
   - **Kosten** (`BenchmarkEvalRecord`, je Auswertung): je Aufruf einer Funktion mit Budget ein Argument mehr
     (16 Bytes) und eine Prüfung des Kontexts, je Runde einer Listenfunktion ein Aufruf von `$t`; `upper` und `lower`
     waren vorher schnelle Built-ins ohne Argumentliste. Zusammen +16 bis +88 ns (3–28 %), höchstens +96 Bytes, eine

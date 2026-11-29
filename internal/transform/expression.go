@@ -88,7 +88,7 @@ func (e *Expression) Bool(ctx context.Context, out *Output, r record.Record) (bo
 	if e.tpl == nil {
 		return false, errUnresolved
 	}
-	return e.eval.EvalBoolContext(ctx, e.context(out, r))
+	return e.eval.EvalBool(ctx, e.context(out, r))
 }
 
 // Value evaluates the expression for a record and returns its result (e.g. a field of
@@ -97,7 +97,7 @@ func (e *Expression) Value(ctx context.Context, out *Output, r record.Record) (a
 	if e.tpl == nil {
 		return nil, errUnresolved
 	}
-	return e.eval.EvalContext(ctx, e.context(out, r))
+	return e.eval.Eval(ctx, e.context(out, r))
 }
 
 var errUnresolved = errors.New("the expression contains a variable ${…} that was not resolved")

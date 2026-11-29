@@ -54,14 +54,9 @@ type TrialError struct {
 
 // Try evaluates the text s like a run would, with env as the context (roots are the
 // names it may use): the value, the parts of its expressions (TryParts) and the first
-// problem. A syntax error gives neither value nor parts.
-func Try(s string, roots []string, env map[string]any) Trial {
-	return TryContext(context.Background(), s, roots, env)
-}
-
-// TryContext is Try that stops soon after ctx has ended: the evaluation and the parts
-// share the budget (MaxTotal) and end with an error.
-func TryContext(ctx context.Context, s string, roots []string, env map[string]any) Trial {
+// problem. A syntax error gives neither value nor parts. It stops soon after ctx has
+// ended: the evaluation and the parts share the budget (MaxTotal) and end with an error.
+func Try(ctx context.Context, s string, roots []string, env map[string]any) Trial {
 	t, err := Compile(s, roots)
 	if err != nil {
 		e, _ := IsError(err)
@@ -120,11 +115,11 @@ func runtimeError(p part, err error, env map[string]any, roots []string) *TrialE
 	if e.pos > 0 {
 		te.Offset = p.start + runeOffset(p.code, e.pos-1)
 	}
-	name, fetch := strings.CutPrefix(e.Msg, "cannot fetch ")
-	if !fetch && !strings.HasPrefix(e.Msg, "index out of range") {
+	name, fetch := strings.CutPrefix(e.Msg, msgFetch)
+	if !fetch && !strings.HasPrefix(e.Msg, msgIndex) {
 		return te
 	}
-	name, _, _ = strings.Cut(name, " from ")
+	name, _, _ = strings.Cut(name, msgFetchFrom)
 	tree, perr := parser.Parse(p.code)
 	if perr != nil {
 		return te
