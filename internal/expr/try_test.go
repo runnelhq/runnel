@@ -85,6 +85,43 @@ func TestTryErrors(t *testing.T) {
 		t.Errorf("empty: %+v", e)
 	}
 
+	// Paths with indexes: of lists (also from the end and as a variable) and of maps.
+	output := env["results"].(map[string]any)["fetch"].(map[string]any)["output"].(map[string]any)
+	output["items"] = []any{map[string]any{"customer": map[string]any{"name": "Ada"}, "id": 1}, nil}
+	output["ix"] = 0
+	env["params"].(map[string]any)["N"] = 1.0
+	env["vars"].(map[string]any)["list"] = []any{[]any{map[string]any{"a": 1}}}
+	for _, tc := range []struct {
+		text, msg, empty, keys, suggestion string
+		col                                int
+	}{
+		{"{{ results.fetch.output.items[0].custmer.name }}", "cannot read name of nothing – results.fetch.output.items[0].custmer is empty",
+			"results.fetch.output.items[0].custmer", "customer,id", "customer", 34},
+		{"{{ results.fetch.output.items[-1].customer }}", "cannot read customer of nothing – results.fetch.output.items[-1] is empty",
+			"results.fetch.output.items[-1]", "", "", 35},
+		{"{{ results.fetch.output.items[params.N].customer }}", "cannot read customer of nothing – results.fetch.output.items[params.N] is empty",
+			"results.fetch.output.items[params.N]", "", "", 41},
+		{"{{ results.fetch.output.items[results.fetch.output.ix].custmer.name }}", "cannot read name of nothing – results.fetch.output.items[results.fetch.output.ix].custmer is empty",
+			"results.fetch.output.items[results.fetch.output.ix].custmer", "customer,id", "customer", 56},
+		{`{{ results["fetch"].output["itms"][0] }}`, "cannot read 0 of nothing – results.fetch.output.itms is empty",
+			"results.fetch.output.itms", "count,customer,items,ix", "items", 28},
+		{`{{ results.fetch?.output["items"][0]["custmer"].name }}`, "cannot read name of nothing – results.fetch.output.items[0].custmer is empty",
+			"results.fetch.output.items[0].custmer", "customer,id", "customer", 38},
+		{"{{ vars.list[0][0].b.c }}", "cannot read c of nothing – vars.list[0][0].b is empty", "vars.list[0][0].b", "a", "a", 20},
+		{"{{ results.fetch.output.items[5].customer }}", "results.fetch.output.items has 2 entries, [5] is outside", "", "", "", 31},
+		{"{{ len(vars.list[0][-2]) }}", "vars.list[0] has 1 entry, [-2] is outside", "", "", "", 21},
+	} {
+		e := Try(tc.text, WorkflowRoots, env).Err
+		if e == nil {
+			t.Errorf("%q: no error", tc.text)
+			continue
+		}
+		if _, col := LineColumn(tc.text, e.Offset); e.Msg != tc.msg || e.Empty != tc.empty || strings.Join(e.Keys, ",") != tc.keys ||
+			e.Suggestion != tc.suggestion || col != tc.col {
+			t.Errorf("%q: %+v at %d", tc.text, e, col)
+		}
+	}
+
 	for _, tc := range []struct {
 		text, msg   string
 		line, col   int

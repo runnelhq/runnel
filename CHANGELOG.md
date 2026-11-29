@@ -97,6 +97,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Historie beim ersten Start:** Öffneten zwei Prozesse (z. B. der Dienst und `runnel run`) gleichzeitig die noch nicht
   vorhandene Historie eines Projekts, scheiterte oft einer mit „table runs already exists“ oder „database is locked“.
   Die Datei entsteht jetzt in einer temporären Datei und bekommt ihren Namen erst fertig.
+- **Ausprobieren von Pfaden mit Index** (E25a): Bei Pfaden wie `results.fetch.output.items[0].custmer.name` (auch
+  `[-1]`, `["key"]` oder ein Pfad als Index) nennt „Try it“ jetzt wie bei Pfaden ohne Index den leeren Teil, die
+  vorhandenen Schlüssel, einen Vorschlag und die Stelle des fehlenden Namens statt nur „cannot fetch name from
+  <nil>“. Ein Index außerhalb der Liste meldet „items has 2 entries, [5] is outside“.
 
 ## v0.1.0-alpha.13 – 2026-11-27
 
