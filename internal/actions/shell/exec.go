@@ -16,6 +16,28 @@ import (
 	"github.com/runnelhq/runnel/internal/proc"
 )
 
+// outputFields are the outputs of execute for the reference of an action: exitCode of
+// what runs, stdout and stderr as described, and value as the JSON read with format: json.
+func outputFields(runs, stdout, stderr, value string) []action.OutputField {
+	return []action.OutputField{
+		{Name: "output.exitCode", Type: "integer", Description: "Exit code of " + runs},
+		{Name: "output.stdout", Type: "string", Description: stdout + "; values of env are hidden"},
+		{Name: "output.stderr", Type: "string", Description: stderr + "; values of env are hidden"},
+		{Name: "output.truncated", Type: "boolean", Description: "true if stdout or stderr was longer than maxOutput"},
+		{Name: "output.durationMs", Type: "integer", Description: "Running time in milliseconds"},
+		{Name: "output.value", Type: "any", Description: "With format: json, " + value},
+	}
+}
+
+// limits are the limits of timeout and maxOutput for the reference of an action that
+// runs what.
+func limits(what string) []string {
+	return []string{
+		"timeout limits the " + what + " (default 10m).",
+		"maxOutput limits stdout and stderr each (default 1MB, at most 1GB); more is dropped.",
+	}
+}
+
 // execute runs a prepared command for an action of the namespace (ADR 0023): env is added
 // to the environment and its values are hidden in the output; the output has exitCode,
 // stdout, stderr, truncated, durationMs and, with readJSON, value.

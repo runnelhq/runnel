@@ -1,11 +1,6 @@
 package core
 
-import (
-	"context"
-	"errors"
-
-	"github.com/runnelhq/runnel/internal/action"
-)
+import "github.com/runnelhq/runnel/internal/action"
 
 // core.dummy does nothing and always succeeds. It serves as a collection point in the
 // design: several branches lead into the dummy (with the join mode of choice, e.g.
@@ -16,19 +11,6 @@ var dummyDefinition = action.Definition{
 	Category:    action.CategoryGeneral,
 	Label:       "Dummy",
 	Description: "Does nothing; collects branches into one point",
-	New:         newDummy,
+	New:         newNoop("core.dummy"),
 	Reference:   action.Reference{Errors: "Never fails."},
-}
-
-type dummy struct{}
-
-func newDummy(with map[string]any) (action.Action, error) {
-	if len(with) > 0 {
-		return nil, errors.New("core.dummy has no configuration")
-	}
-	return dummy{}, nil
-}
-
-func (dummy) Execute(context.Context, *action.ExecContext) (action.Result, error) {
-	return action.Result{}, nil
 }
