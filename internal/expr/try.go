@@ -1,6 +1,7 @@
 package expr
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"math"
@@ -55,6 +56,12 @@ type TrialError struct {
 // names it may use): the value, the parts of its expressions (TryParts) and the first
 // problem. A syntax error gives neither value nor parts.
 func Try(s string, roots []string, env map[string]any) Trial {
+	return TryContext(context.Background(), s, roots, env)
+}
+
+// TryContext is Try that stops soon after ctx has ended: the evaluation and the parts
+// share the budget (MaxTotal) and end with an error.
+func TryContext(ctx context.Context, s string, roots []string, env map[string]any) Trial {
 	t, err := Compile(s, roots)
 	if err != nil {
 		e, _ := IsError(err)
@@ -68,28 +75,37 @@ func Try(s string, roots []string, env map[string]any) Trial {
 		return Trial{Err: &TrialError{Kind: KindSyntax, Msg: e.Msg, Offset: off}}
 	}
 	tr := Trial{Whole: t.whole}
-	m := &vm.VM{MemoryBudget: TryMemoryBudget}
+	st := &state{vm: vm.VM{MemoryBudget: TryMemoryBudget}}
+	st.start(ctx)
 	var b strings.Builder
 	for _, p := range t.parts {
 		if p.prog == nil {
 			b.WriteString(p.text)
 			continue
 		}
-		v, err := run(p, env, m)
+		v, err := run(p, env, st)
+		if err == nil && !t.whole {
+			var text string
+			if text, err = formatText(v); err == nil {
+				err = st.b.text(b.Len() + len(text))
+			}
+			if err != nil {
+				err = &Error{Code: p.code, Msg: err.Error()}
+			}
+			b.WriteString(text)
+		}
 		if err != nil {
 			tr.Err = runtimeError(p, err, env, t.roots)
 			break
 		}
 		if t.whole {
 			tr.Value = v
-		} else {
-			b.WriteString(Format(v))
 		}
 	}
 	if !t.whole && tr.Err == nil {
 		tr.Value = b.String()
 	}
-	tr.Parts = t.TryParts(env)
+	tr.Parts = t.tryParts(env, st)
 	return tr
 }
 
@@ -374,6 +390,12 @@ func similarKey(name string, keys []string) string {
 // chose, calls inside calls from the inside out, and the paths. The value itself is no
 // part. A part that cannot be evaluated has Err set.
 func (t *Template) TryParts(env map[string]any) []Part {
+	s := &state{vm: vm.VM{MemoryBudget: TryMemoryBudget}}
+	s.start(context.Background())
+	return t.tryParts(env, s)
+}
+
+func (t *Template) tryParts(env map[string]any, s *state) []Part {
 	f := &partFinder{t: t}
 	for _, p := range t.parts {
 		if p.prog == nil {
@@ -389,8 +411,6 @@ func (t *Template) TryParts(env map[string]any) []Part {
 		f.expression(tree.Node)
 	}
 	var out []Part
-	var m vm.VM
-	m.MemoryBudget = TryMemoryBudget
 	values := make([]Part, len(f.subs))
 	shown := make([]bool, len(f.subs))
 	for i, sub := range f.subs {
@@ -402,7 +422,7 @@ func (t *Template) TryParts(env map[string]any) []Part {
 		}
 		values[i] = Part{Code: sub.code, Path: sub.path, Err: sub.err}
 		if sub.err == nil {
-			values[i].Value, values[i].Err = run(sub.part, env, &m)
+			values[i].Value, values[i].Err = run(sub.part, env, s)
 		}
 		shown[i] = true
 		out = append(out, values[i])

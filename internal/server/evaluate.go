@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,7 +33,8 @@ var (
 	// EvalTimeout is how long the server waits for an evaluation.
 	EvalTimeout = time.Second
 	// evalSlots limits the evaluations at once. A slot is free only when its evaluation
-	// has ended, also after EvalTimeout (expr-lang cannot stop one).
+	// has ended: after EvalTimeout the evaluation stops at its next check (a function, a
+	// round of a list function), soon after the answer.
 	evalSlots = make(chan struct{}, 2)
 )
 
@@ -160,15 +162,21 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, res)
 		return
 	}
+	ctx, cancel := context.WithTimeout(r.Context(), EvalTimeout)
+	defer cancel()
 	done := make(chan expr.Trial, 1)
 	go func() {
 		defer func() { <-evalSlots }()
-		done <- expr.Try(text, c.roots, c.values)
+		done <- expr.TryContext(ctx, text, c.roots, c.values)
 	}()
 	select {
 	case tr := <-done:
-		res.fill(tr, text)
-	case <-time.After(EvalTimeout):
+		if ctx.Err() == nil {
+			res.fill(tr, text)
+			break
+		}
+		res.Error = &evalError{Kind: expr.KindRuntime, Message: fmt.Sprintf("the expression took longer than %s; it was given up", EvalTimeout), Line: 1, Column: 1}
+	case <-ctx.Done():
 		res.Error = &evalError{Kind: expr.KindRuntime, Message: fmt.Sprintf("the expression took longer than %s; it was given up", EvalTimeout), Line: 1, Column: 1}
 	}
 	writeJSON(w, http.StatusOK, res)

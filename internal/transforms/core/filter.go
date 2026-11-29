@@ -83,7 +83,7 @@ func (t *filter) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	for b := range in {
 		for _, r := range b {
 			read++
-			ok, err := t.cond.Bool(out, r)
+			ok, err := t.cond.Bool(ctx, out, r)
 			if err != nil {
 				// To an error link, or the pipeline stops.
 				failed++

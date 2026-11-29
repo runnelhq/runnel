@@ -22,6 +22,9 @@ func BenchmarkEvalRecord(b *testing.B) {
 		{"replace", "{{ replace(record.city, 'ö', 'oe') }}"},
 		{"string", "{{ string(record.id) + '/' + string(record.first) }}"},
 		{"concat", "{{ concat(', ', record.first, record.last, record.city) }}"},
+		{"loop", "{{ any(split(record.tags, ','), # == 'b') }}"},
+		{"in", "{{ record.tags in ['a', record.city] }}"},
+		{"equal", "{{ record.first == 'Anna' && record.id != 7 }}"},
 	} {
 		b.Run(c.name, func(b *testing.B) {
 			tpl, err := Compile(c.src, RecordRoots)

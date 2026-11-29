@@ -6,6 +6,7 @@
 package expr
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,10 +20,13 @@ import (
 
 	exprlang "github.com/expr-lang/expr"
 	"github.com/expr-lang/expr/ast"
+	"github.com/expr-lang/expr/checker"
+	"github.com/expr-lang/expr/compiler"
+	"github.com/expr-lang/expr/conf"
 	"github.com/expr-lang/expr/file"
+	"github.com/expr-lang/expr/optimizer"
 	"github.com/expr-lang/expr/parser"
 	"github.com/expr-lang/expr/types"
-	"github.com/expr-lang/expr/vm"
 	"github.com/shopspring/decimal"
 )
 
@@ -57,7 +61,7 @@ type Template struct {
 
 type part struct {
 	text string
-	prog *vm.Program
+	prog *program
 	code string
 	// start is the byte position of code in the value.
 	start int
@@ -74,7 +78,11 @@ type Error struct {
 	// pos is the position of the problem in Code: the index of the rune plus one; 0 if
 	// unknown.
 	pos int
+	// err is the error of the evaluation, e.g. context.Canceled when it was stopped.
+	err error
 }
+
+func (e *Error) Unwrap() error { return e.err }
 
 func (e *Error) Error() string {
 	return fmt.Sprintf("expression {{ %s }}: %s", e.Code, e.Msg)
@@ -159,13 +167,13 @@ func Check(s string, roots []string) error {
 // by several goroutines at once. The cache is cleared when it is full.
 var programs = struct {
 	sync.Mutex
-	m map[string]*vm.Program
-}{m: map[string]*vm.Program{}}
+	m map[string]*program
+}{m: map[string]*program{}}
 
 // maxPrograms is the number of compiled expressions kept.
 const maxPrograms = 4096
 
-func compile(code string, roots []string) (*vm.Program, error) {
+func compile(code string, roots []string) (*program, error) {
 	key := code + "\x00" + strings.Join(roots, ",")
 	programs.Lock()
 	prog := programs.m[key]
@@ -186,7 +194,9 @@ func compile(code string, roots []string) (*vm.Program, error) {
 	return prog, nil
 }
 
-func compileProgram(code string, roots []string) (*vm.Program, error) {
+// compileProgram compiles like exprlang.Compile, and then passes the budget on
+// (withBudget), once the expression has been checked with the types users see.
+func compileProgram(code string, roots []string) (*program, error) {
 	// The roots are maps with any keys; row (forEach) can be any value: a number, a
 	// text or an object.
 	env := make(types.Map, len(roots))
@@ -201,9 +211,37 @@ func compileProgram(code string, roots []string) (*vm.Program, error) {
 	}
 	opts := append([]exprlang.Option{exprlang.Env(env), exprlang.MaxNodes(maxNodes)}, builtinOptions...)
 	opts = append(opts, functions...)
+	opts = append(opts, textFunctions...)
 	opts = append(opts, operators...)
 	opts = append(opts, textLimits...)
-	return exprlang.Compile(code, opts...)
+	opts = append(opts, budgetOptions...)
+	config := conf.CreateNew()
+	for _, op := range opts {
+		op(config)
+	}
+	for name := range config.Disabled {
+		delete(config.Builtins, name)
+	}
+	config.Check()
+	tree, err := checker.ParseCheck(code, config)
+	if err != nil {
+		return nil, err
+	}
+	ticks := withBudget(&tree.Node)
+	if _, err := checker.Check(tree, config); err != nil {
+		return nil, err
+	}
+	if err := optimizer.Optimize(&tree.Node, config); err != nil {
+		if fe, ok := errors.AsType[*file.Error](err); ok {
+			return nil, fe.Bind(tree.Source)
+		}
+		return nil, err
+	}
+	prog, err := compiler.Compile(tree, config)
+	if err != nil {
+		return nil, err
+	}
+	return newProgram(prog, ticks)
 }
 
 // positionSuffix is the position within the expression that expr-lang appends, e.g. " (1:6)".
@@ -254,13 +292,20 @@ func (t *Template) Member(root string) (string, bool) {
 // Eval evaluates the template. A value that consists of one expression returns the
 // result with its type; otherwise the parts are joined as text (see Format).
 func (t *Template) Eval(env map[string]any) (any, error) {
-	return t.eval(env, nil)
+	return t.EvalContext(context.Background(), env)
 }
 
-// eval evaluates the template with the virtual machine m; nil uses a new one.
-func (t *Template) eval(env map[string]any, m *vm.VM) (any, error) {
+// EvalContext is Eval that stops soon after ctx has ended (with an error).
+func (t *Template) EvalContext(ctx context.Context, env map[string]any) (any, error) {
+	s := new(state)
+	s.start(ctx)
+	return t.eval(env, s)
+}
+
+// eval evaluates the template with the virtual machine and budget of s.
+func (t *Template) eval(env map[string]any, s *state) (any, error) {
 	if t.whole {
-		return run(t.parts[0], env, m)
+		return run(t.parts[0], env, s)
 	}
 	var b strings.Builder
 	for _, p := range t.parts {
@@ -268,35 +313,42 @@ func (t *Template) eval(env map[string]any, m *vm.VM) (any, error) {
 			b.WriteString(p.text)
 			continue
 		}
-		v, err := run(p, env, m)
+		v, err := run(p, env, s)
 		if err != nil {
 			return nil, err
 		}
-		s, err := formatText(v)
-		if err == nil && b.Len()+len(s) > MaxText {
-			err = errTextTooLong
+		text, err := formatText(v)
+		if err == nil {
+			err = s.b.text(b.Len() + len(text))
 		}
 		if err != nil {
 			return nil, &Error{Code: p.code, Msg: err.Error()}
 		}
-		b.WriteString(s)
+		b.WriteString(text)
 	}
 	return b.String(), nil
 }
 
 // EvalBool evaluates a condition (e.g. of a link); the result must be true or false.
 func (t *Template) EvalBool(env map[string]any) (bool, error) {
-	return t.evalBool(env, nil)
+	return t.EvalBoolContext(context.Background(), env)
 }
 
-func (t *Template) evalBool(env map[string]any, m *vm.VM) (bool, error) {
-	v, err := t.eval(env, m)
+// EvalBoolContext is EvalBool that stops soon after ctx has ended (with an error).
+func (t *Template) EvalBoolContext(ctx context.Context, env map[string]any) (bool, error) {
+	s := new(state)
+	s.start(ctx)
+	return t.evalBool(env, s)
+}
+
+func (t *Template) evalBool(env map[string]any, s *state) (bool, error) {
+	v, err := t.eval(env, s)
 	if err != nil {
 		return false, err
 	}
 	b, ok := v.(bool)
 	if !ok {
-		return false, fmt.Errorf("expression {{ %s }}: the result must be true or false, got %s", t.code(), Format(v))
+		return false, fmt.Errorf("expression {{ %s }}: the result must be true or false, got %s", t.code(), brief(v))
 	}
 	return b, nil
 }
@@ -313,26 +365,52 @@ func (t *Template) code() string {
 // Evaluator evaluates a template again and again with one virtual machine, e.g. once
 // per record, which saves allocations per evaluation. It is not safe for concurrent use.
 type Evaluator struct {
-	t  *Template
-	vm vm.VM
+	t *Template
+	s state
 }
 
 // Evaluator returns an evaluator of the template.
 func (t *Template) Evaluator() *Evaluator { return &Evaluator{t: t} }
 
 // Eval is Template.Eval with the evaluator's virtual machine.
-func (e *Evaluator) Eval(env map[string]any) (any, error) { return e.t.eval(env, &e.vm) }
+func (e *Evaluator) Eval(env map[string]any) (any, error) {
+	return e.EvalContext(context.Background(), env)
+}
+
+// EvalContext is Template.EvalContext with the evaluator's virtual machine.
+func (e *Evaluator) EvalContext(ctx context.Context, env map[string]any) (any, error) {
+	e.s.start(ctx)
+	return e.t.eval(env, &e.s)
+}
 
 // EvalBool is Template.EvalBool with the evaluator's virtual machine.
-func (e *Evaluator) EvalBool(env map[string]any) (bool, error) { return e.t.evalBool(env, &e.vm) }
+func (e *Evaluator) EvalBool(env map[string]any) (bool, error) {
+	return e.EvalBoolContext(context.Background(), env)
+}
 
-func run(p part, env map[string]any, m *vm.VM) (any, error) {
-	if m == nil {
-		m = &vm.VM{}
+// EvalBoolContext is Template.EvalBoolContext with the evaluator's virtual machine.
+func (e *Evaluator) EvalBoolContext(ctx context.Context, env map[string]any) (bool, error) {
+	e.s.start(ctx)
+	return e.t.evalBool(env, &e.s)
+}
+
+// run runs the program of p with the virtual machine and budget of s; the budget is the
+// first variable of the program (see newProgram).
+func run(p part, env map[string]any, s *state) (any, error) {
+	m := &s.vm
+	if len(m.Variables) < p.prog.vars {
+		m.Variables = make([]any, p.prog.vars)
 	}
-	v, err := m.Run(p.prog, env)
+	m.Variables[0] = &s.b
+	if p.prog.ticks {
+		m.Variables[1] = s.ticker()
+	}
+	v, err := m.Run(p.prog.Program, env)
+	if err == nil {
+		err = checkValue(v)
+	}
 	if err != nil {
-		return nil, &Error{Code: p.code, Msg: cleanError(err), pos: errorPos(err)}
+		return nil, &Error{Code: p.code, Msg: cleanError(err), pos: errorPos(err), err: err}
 	}
 	return v, nil
 }

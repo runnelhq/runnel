@@ -15,7 +15,9 @@ import (
 // Operators on values whose type is only known at run time (fields of a record,
 // parameters) are replaced by calls of the functions below (ADR 0006): they compute
 // exactly with decimal values (shopspring/decimal) and otherwise behave like the
-// operators of expr-lang. Operators on known types (1 + 2, now() > …) stay as they are.
+// operators of expr-lang. Operators on known types (1 + 2, now() > …) stay as they are,
+// except for those with limits: + on texts, == and != on lists and maps, in with a list
+// that is not written out, and matches with a pattern that is not written out.
 
 // opFuncs are the functions that replace the operators, by operator.
 var opFuncs = map[string]string{
@@ -30,17 +32,26 @@ func (dynamicOps) Visit(node *ast.Node) {
 	switch n := (*node).(type) {
 	case *ast.BinaryNode:
 		fn, ok := opFuncs[n.Operator]
-		if !ok {
+		switch {
+		case n.Operator == "in" && (dynamic(n.Left) || composite(n.Left)) && !literalList(n.Right):
+			fn = "_in"
+		case n.Operator == "matches" && !isStringNode(n.Right):
+			fn = "_matches"
+		case !ok:
 			return
-		}
-		if !dynamic(n.Left) && !dynamic(n.Right) {
-			// + on two texts checks the length of the result (MaxText).
-			if n.Operator == "+" && isString(n.Left.Type()) && isString(n.Right.Type()) {
+		case !dynamic(n.Left) && !dynamic(n.Right):
+			switch {
+			case n.Operator == "+" && isString(n.Left.Type()) && isString(n.Right.Type()):
+				// + on two texts checks the length of the result (MaxText).
 				call := &ast.CallNode{Callee: &ast.IdentifierNode{Value: "_cat"}, Arguments: []ast.Node{n.Left, n.Right}}
 				ast.Patch(node, call)
 				call.SetType(stringType)
+				return
+			case (n.Operator == "==" || n.Operator == "!=") && (composite(n.Left) || composite(n.Right)):
+				// Lists in lists are compared with a limit (equalValues).
+			default:
+				return
 			}
-			return
 		}
 		ast.Patch(node, &ast.CallNode{Callee: &ast.IdentifierNode{Value: fn}, Arguments: []ast.Node{n.Left, n.Right}})
 	case *ast.UnaryNode:
@@ -55,20 +66,62 @@ func dynamic(n ast.Node) bool {
 	return t == nil || t.Kind() == reflect.Interface
 }
 
-var operators = []exprlang.Option{
-	exprlang.Patch(dynamicOps{}),
+func composite(n ast.Node) bool {
+	t := n.Type()
+	return t != nil && (t.Kind() == reflect.Slice || t.Kind() == reflect.Array || t.Kind() == reflect.Map)
+}
+
+func isStringNode(n ast.Node) bool {
+	_, ok := n.(*ast.StringNode)
+	return ok
+}
+
+// literalList reports whether n is a list written out of texts, numbers and the like,
+// e.g. ['a', 'b'], which expr-lang turns into a fast lookup.
+func literalList(n ast.Node) bool {
+	l, ok := n.(*ast.ArrayNode)
+	if !ok {
+		return false
+	}
+	for _, e := range l.Nodes {
+		switch e.(type) {
+		case *ast.StringNode, *ast.IntegerNode, *ast.FloatNode, *ast.BoolNode, *ast.NilNode:
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+var operators = concatOptions(
+	[]exprlang.Option{exprlang.Patch(dynamicOps{})},
 	arith("_add", "+", decimal.Decimal.Add, add),
-	arith("_sub", "-", decimal.Decimal.Sub, runtime.Subtract),
-	arith("_mul", "*", decimal.Decimal.Mul, runtime.Multiply),
-	arith("_div", "/", divide, func(a, b any) any { return runtime.Divide(a, b) }),
-	arith("_mod", "%", modulo, func(a, b any) any { return runtime.Modulo(a, b) }),
+	arith("_sub", "-", decimal.Decimal.Sub, func(_ *budget, a, b any) any { return runtime.Subtract(a, b) }),
+	arith("_mul", "*", decimal.Decimal.Mul, func(_ *budget, a, b any) any { return runtime.Multiply(a, b) }),
+	arith("_div", "/", divide, func(_ *budget, a, b any) any { return runtime.Divide(a, b) }),
+	arith("_mod", "%", modulo, func(_ *budget, a, b any) any { return runtime.Modulo(a, b) }),
 	compare("_lt", "<", func(c int) bool { return c < 0 }, runtime.Less),
 	compare("_gt", ">", func(c int) bool { return c > 0 }, runtime.More),
 	compare("_le", "<=", func(c int) bool { return c <= 0 }, runtime.LessOrEqual),
 	compare("_ge", ">=", func(c int) bool { return c >= 0 }, runtime.MoreOrEqual),
 	equal("_eq", false),
 	equal("_ne", true),
-	exprlang.Function("_neg", func(p ...any) (any, error) {
+	unlimited("_in", func(_ *budget, p []any) (any, error) {
+		needle, list := p[0], p[1]
+		if l, ok := list.([]any); ok {
+			if _, nested := needle.([]any); nested {
+				for _, e := range l {
+					if eq, err := equalValues(e, needle); err != nil || eq {
+						return eq, err
+					}
+				}
+				return false, nil
+			}
+		}
+		return runtime.In(needle, list), nil
+	}),
+	unlimited("_matches", matches),
+	[]exprlang.Option{exprlang.Function("_neg", func(p ...any) (any, error) {
 		switch v := p[0].(type) {
 		case nil:
 			return nil, nil
@@ -76,8 +129,8 @@ var operators = []exprlang.Option{
 			return v.Neg(), nil
 		}
 		return safe("-", p[0], nil, func() any { return runtime.Negate(p[0]) })
-	}),
-}
+	})},
+)
 
 var errDivZero = errors.New("division by zero")
 
@@ -98,8 +151,12 @@ func modulo(a, b decimal.Decimal) decimal.Decimal {
 // arith computes with decimals if one operand is a decimal, else like expr-lang. With an
 // empty value (null) the result is null, as in SQL: a record without amount has no
 // amount with tax either.
-func arith(name, op string, dec func(a, b decimal.Decimal) decimal.Decimal, plain func(a, b any) any) exprlang.Option {
-	return exprlang.Function(name, func(p ...any) (any, error) {
+func arith(name, op string, dec func(a, b decimal.Decimal) decimal.Decimal, plain func(bu *budget, a, b any) any) []exprlang.Option {
+	declare := unlimited
+	if name == "_add" { // only + can make a text
+		declare = limited
+	}
+	return declare(name, func(bu *budget, p []any) (any, error) {
 		a, b := p[0], p[1]
 		if a == nil || b == nil {
 			return nil, nil
@@ -111,14 +168,14 @@ func arith(name, op string, dec func(a, b decimal.Decimal) decimal.Decimal, plai
 			}
 			return safe(op, a, b, func() any { return dec(x, y) })
 		}
-		return safe(op, a, b, func() any { return plain(a, b) })
+		return safe(op, a, b, func() any { return plain(bu, a, b) })
 	})
 }
 
 // compare orders two values. A null value is neither smaller nor larger than another:
 // the result is false, as in SQL – a filter skips records without a value.
-func compare(name, op string, ok func(int) bool, plain func(a, b any) bool) exprlang.Option {
-	return exprlang.Function(name, func(p ...any) (any, error) {
+func compare(name, op string, ok func(int) bool, plain func(a, b any) bool) []exprlang.Option {
+	return []exprlang.Option{exprlang.Function(name, func(p ...any) (any, error) {
 		a, b := p[0], p[1]
 		if a == nil || b == nil {
 			return false, nil
@@ -131,21 +188,63 @@ func compare(name, op string, ok func(int) bool, plain func(a, b any) bool) expr
 			return ok(x.Cmp(y)), nil
 		}
 		return safe(op, a, b, func() any { return plain(a, b) })
-	})
+	})}
 }
 
-func equal(name string, not bool) exprlang.Option {
-	return exprlang.Function(name, func(p ...any) (any, error) {
+func equal(name string, not bool) []exprlang.Option {
+	return unlimited(name, func(_ *budget, p []any) (any, error) {
 		a, b := p[0], p[1]
 		var eq bool
 		if (isDecimal(a) || isDecimal(b)) && a != nil && b != nil {
 			x, y, err := decimals("==", a, b)
 			eq = err == nil && x.Equal(y) // a decimal is never equal to a text
 		} else {
-			eq = runtime.Equal(a, b)
+			var err error
+			if eq, err = equalValues(a, b); err != nil {
+				return nil, err
+			}
 		}
 		return eq != not, nil
 	})
+}
+
+// equalValues is == of expr-lang, which compares lists in lists entry by entry: a list
+// that contains the same list again and again (reduce(1..40, [#acc, #acc], 1)) has
+// 2^40 entries. The same list is equal at once; otherwise at most maxEntries entries are
+// compared. Maps are compared by reflect.DeepEqual, which looks at each pair only once.
+func equalValues(a, b any) (bool, error) {
+	if _, ok := a.([]any); !ok {
+		return runtime.Equal(a, b), nil
+	}
+	n := 0
+	eq := equalLists(a, b, &n)
+	if n > maxEntries {
+		return false, errTooLarge
+	}
+	return eq, nil
+}
+
+func equalLists(a, b any, n *int) bool {
+	x, ok := a.([]any)
+	if !ok {
+		return runtime.Equal(a, b)
+	}
+	y, ok := b.([]any)
+	if !ok {
+		return runtime.Equal(a, b)
+	}
+	if len(x) != len(y) {
+		return false
+	}
+	if len(x) == 0 || &x[0] == &y[0] {
+		return true
+	}
+	for i := range x {
+		if *n++; *n > maxEntries || !equalLists(x[i], y[i], n) {
+			return false
+		}
+	}
+	return true
 }
 
 func isDecimal(v any) bool {
@@ -209,7 +308,7 @@ func typeName(v any) string {
 func safe(op string, a, b any, f func() any) (v any, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			if e, ok := r.(error); ok && (errors.Is(e, errDivZero) || errors.Is(e, errTextTooLong)) {
+			if e, ok := r.(error); ok && (errors.Is(e, errDivZero) || errors.Is(e, errTextTooLong) || errors.Is(e, errTooMuch)) {
 				err = e
 				return
 			}

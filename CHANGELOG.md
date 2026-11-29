@@ -99,6 +99,16 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   `let` immer wieder verdoppeln (`reduce(1..30, #acc + #acc, 'x')` belegte 2 GiB Speicher), ebenso vervielfachten
   `join`, `replace`, `replaceRegex`, `concat`, `toJSON` und `string` ihre Argumente – im Lauf wie beim Ausprobieren
   im Editor. Geprüft wird, bevor der Speicher belegt wird. Texte, die ein Ausdruck nur weitergibt, bleiben unbegrenzt.
+- **Speicher und Zeit von Ausdrücken:** Eine Auswertung erzeugt insgesamt höchstens 64 MiB Texte und Listen (sonst
+  „the expression creates more than 67108864 bytes of texts and lists“); bisher belegte z. B.
+  `map(1..1000, s + 'x')` mit einem Text von 1 MiB ein GiB, `split(s, '')` in einer Listenfunktion viele GiB.
+  `==`, `!=`, `in`, `min` und `max` auf Listen, die dieselbe Liste vielfach enthalten, brauchten exponentiell lange;
+  jetzt sind es höchstens 10.000.000 Einträge, und ein solches Ergebnis ist ein Fehler. `upper`, `lower`,
+  `formatDate` (Muster höchstens 256 Zeichen), `substr`, `left`, `right`, `normalize`, `padLeft`, `padRight`,
+  `matches` mit einem Muster aus einem Feld (höchstens 4.096 Zeichen), `keys` und `fromJSON` belegen nicht mehr ein
+  Vielfaches ihrer Argumente. Eine Auswertung hält an, wenn der Lauf abgebrochen wird oder seine Zeit (`timeout`)
+  um ist, und beim Ausprobieren im Editor nach 1 s – bisher lief sie bis zum Ende weiter. Fehlermeldungen kürzen
+  große Werte.
 - **Historie beim ersten Start:** Öffneten zwei Prozesse (z. B. der Dienst und `runnel run`) gleichzeitig die noch nicht
   vorhandene Historie eines Projekts, scheiterte oft einer mit „table runs already exists“ oder „database is locked“.
   Die Datei entsteht jetzt in einer temporären Datei und bekommt ihren Namen erst fertig.

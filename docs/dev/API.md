@@ -521,8 +521,10 @@ POST /api/v1/expressions/eval
   Ergebnis kann vom Lauf abweichen), `dropped` (der Lauf behielt von diesem Schritt keine Daten), `notRun`, `secret`,
   `env` und `result`.
 - **Grenzen:** Body höchstens 1 MiB (`413`), höchstens 2 Auswertungen zugleich (`429`), Zeitgrenze 1 s (danach ein
-  Laufzeitfehler „took longer than 1s“; der Platz bleibt belegt, bis die Auswertung endet), Speicherbudget von
-  expr-lang und höchstens 16 MiB je erzeugtem Text wie im Lauf (ADR 0006). Nur lokal und ohne fremden `Origin`
+  Laufzeitfehler „took longer than 1s“; die Auswertung hält an ihrer nächsten Prüfung an – einer Funktion, einer
+  Runde einer Listenfunktion –, dann ist ihr Platz wieder frei), Speicherbudget von expr-lang, höchstens 16 MiB je
+  erzeugtem Text und 64 MiB je Auswertung wie im Lauf (ADR 0006); ein Ergebnis mit mehr als 10.000.000 Einträgen
+  (dieselben Listen vielfach) oder tiefer als 10.000 Ebenen ist ein Laufzeitfehler. Nur lokal und ohne fremden `Origin`
   (`403`). Ausdruck, Daten und Ergebnis kommen nicht ins Log; die Werte des Laufs sind maskiert wie im Log.
 
 ## HTTP-Trigger (eigener Listener)

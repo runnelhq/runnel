@@ -172,3 +172,19 @@ links:
 		t.Errorf("result %+v after %v", res, time.Since(begin))
 	}
 }
+
+// An expression that would take minutes stops at the timeout of the workflow: in the
+// configuration of an action and in a link condition (before, the run waited for it).
+func TestWorkflowTimeoutStopsExpression(t *testing.T) {
+	for _, field := range []string{
+		"  - { id: slow, type: core.log, with: { message: '{{ let l = 1..1000; sum(l, sum(l, sum(l, #))) }}' } }\nlinks:\n  - { from: start, to: slow }",
+		"  - { id: slow, type: test.ok }\nlinks:\n  - { from: start, to: slow, when: '{{ let l = 1..1000; sum(l, sum(l, sum(l, #))) > 0 }}' }",
+	} {
+		w := parse(t, "settings:\n  timeout: 50ms\nactions:\n  - { id: start, type: core.start }\n"+field+"\n")
+		begin := time.Now()
+		res, _ := runWorkflow(t, w, nil)
+		if res.Status != Failed || res.Err.Error() != "workflow timed out after 50ms" || time.Since(begin) > 2*time.Second {
+			t.Errorf("result %+v after %v", res, time.Since(begin))
+		}
+	}
+}

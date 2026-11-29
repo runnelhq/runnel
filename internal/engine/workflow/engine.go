@@ -225,7 +225,7 @@ func (r *Runner) Run(ctx context.Context) Result {
 		runCtx, cancel = context.WithTimeout(ctx, timeout)
 	}
 	var status Status
-	rc, err := r.newRunContext(runID, started)
+	rc, err := r.newRunContext(runCtx, runID, started)
 	if err != nil {
 		status = Failed
 	} else {
@@ -246,7 +246,7 @@ func (r *Runner) Run(ctx context.Context) Result {
 
 	var outputs map[string]any
 	if status == Succeeded {
-		if outputs, err = r.outputs(rc); err != nil {
+		if outputs, err = r.outputs(ctx, rc); err != nil {
 			status = Failed
 		}
 	}
@@ -260,14 +260,14 @@ func (r *Runner) Run(ctx context.Context) Result {
 
 // outputs evaluates the workflow outputs after a successful run, with the results of
 // all actions (results) available to expressions.
-func (r *Runner) outputs(rc *runContext) (map[string]any, error) {
+func (r *Runner) outputs(ctx context.Context, rc *runContext) (map[string]any, error) {
 	if len(r.w.Outputs) == 0 {
 		return nil, nil
 	}
 	values := rc.values(nil)
 	out := make(map[string]any, len(r.w.Outputs))
 	for _, o := range r.w.Outputs {
-		v, err := r.evalText(o.Value, rc.scope, values)
+		v, err := r.evalText(ctx, o.Value, rc.scope, values)
 		if err != nil {
 			return nil, fmt.Errorf("output %q: %w", o.Name, err)
 		}
@@ -328,7 +328,7 @@ func (r *Runner) attempt(ctx context.Context, runID string, a *model.Action, sco
 		defer cancel()
 	}
 
-	with, err := r.evalWith(a, scope, values)
+	with, err := r.evalWith(ctx, a, scope, values)
 	if err != nil {
 		return action.Result{}, nil, err
 	}

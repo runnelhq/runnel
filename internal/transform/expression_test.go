@@ -1,6 +1,8 @@
 package transform
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -32,12 +34,12 @@ func TestExpressionPerRecord(t *testing.T) {
 		{record.New(record.Field{Name: "n", Value: int64(1)}), false},
 		{record.New(record.Field{Name: "other", Value: int64(9)}), false},
 	} {
-		if got, err := e.Bool(out, c.rec); err != nil || got != c.want {
+		if got, err := e.Bool(t.Context(), out, c.rec); err != nil || got != c.want {
 			t.Errorf("%v: got %v, %v; want %v", c.rec.Names(), got, err, c.want)
 		}
 	}
 	// Other values of the run (a new run) are taken over.
-	if got, _ := e.Bool(output(map[string]any{"params": map[string]any{"MIN": int64(5)}}), record.New(record.Field{Name: "n", Value: int64(3)})); got {
+	if got, _ := e.Bool(t.Context(), output(map[string]any{"params": map[string]any{"MIN": int64(5)}}), record.New(record.Field{Name: "n", Value: int64(3)})); got {
 		t.Error("the values of the first run were kept")
 	}
 }
@@ -54,10 +56,27 @@ func TestExpressionAllFields(t *testing.T) {
 	}
 	d := record.DateOf(time.Date(2020, time.January, 1, 0, 0, 0, 0, time.UTC))
 	rec := record.New(record.Field{Name: "d", Value: d}, record.Field{Name: "x", Value: "y"})
-	if got, err := e.Bool(out, rec); err != nil || !got {
+	if got, err := e.Bool(t.Context(), out, rec); err != nil || !got {
 		t.Errorf("got %v, %v", got, err)
 	}
-	if got, _ := e.Bool(out, record.New(record.Field{Name: "d", Value: d})); got {
+	if got, _ := e.Bool(t.Context(), out, record.New(record.Field{Name: "d", Value: d})); got {
 		t.Error("a field of the record before remained")
+	}
+}
+
+// A runaway expression stops when the context of the run ends, with its error.
+func TestExpressionStops(t *testing.T) {
+	e, err := CompileExpression("{{ let l = 1..1000; sum(l, sum(l, sum(l, #))) > record.n }}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	rec := record.New(record.Field{Name: "n", Value: int64(3)})
+	if _, err := e.Bool(ctx, output(nil), rec); !errors.Is(err, context.Canceled) {
+		t.Errorf("Bool: %v", err)
+	}
+	if _, err := e.Value(ctx, output(nil), rec); !errors.Is(err, context.Canceled) {
+		t.Errorf("Value: %v", err)
 	}
 }

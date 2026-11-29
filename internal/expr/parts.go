@@ -6,7 +6,6 @@ import (
 
 	"github.com/expr-lang/expr/ast"
 	"github.com/expr-lang/expr/parser"
-	"github.com/expr-lang/expr/vm"
 )
 
 // MaxParts is the number of parts Parts returns at most.
@@ -35,11 +34,11 @@ func (t *Template) Parts(env map[string]any) []Part {
 		return nil
 	}
 	out := make([]Part, len(t.subs))
-	var m vm.VM
+	s := new(state)
 	for i, sub := range t.subs {
 		out[i] = Part{Code: sub.code, Path: sub.path, Err: sub.err}
 		if sub.err == nil {
-			out[i].Value, out[i].Err = run(sub.part, env, &m)
+			out[i].Value, out[i].Err = run(sub.part, env, s)
 		}
 	}
 	return out
