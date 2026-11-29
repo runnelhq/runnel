@@ -3,14 +3,18 @@ package excel
 import (
 	"archive/zip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/xuri/excelize/v2"
 
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/transform"
@@ -324,6 +328,97 @@ func TestOutputManyRows(t *testing.T) {
 	}
 	if n != 250 {
 		t.Errorf("%d rows", n)
+	}
+}
+
+// An error of the following transforms (Emit) is returned as it is, whether it comes
+// while the sample for the widths is written or after it.
+func TestOutputEmitError(t *testing.T) {
+	stop := errors.New("downstream stopped")
+	var rows []record.Record
+	for i := range 2 * widthSample {
+		rows = append(rows, record.New(record.Field{Name: "n", Value: int64(i)}))
+	}
+	for _, tt := range []struct {
+		name  string
+		total int // records sent
+		at    int // the emit that fails
+	}{
+		{"sample written at the end", 3, 1},
+		{"sample full", 2 * widthSample, 1},
+		{"after the sample", 2 * widthSample, widthSample + 10},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "out.xlsx")
+			for _, want := range []error{stop, context.Canceled} {
+				ctx, cancel := context.WithCancel(context.Background())
+				in := make(chan transform.Batch, tt.total)
+				for _, r := range rows[:tt.total] {
+					in <- transform.Batch{r}
+				}
+				close(in)
+				n := 0
+				o := transform.NewOutput("t", func(record.Record) error {
+					if n++; n < tt.at {
+						return nil
+					}
+					if errors.Is(want, context.Canceled) {
+						cancel()
+						return ctx.Err()
+					}
+					return want
+				}, func(slog.Level, string) {})
+				err := transformtest.New(t, outputDefinition, map[string]any{"path": path}).Process(ctx, in, o)
+				cancel()
+				if !errors.Is(err, want) || err.Error() != want.Error() {
+					t.Errorf("%v: got %v", want, err)
+				}
+				if _, serr := os.Stat(path); serr == nil {
+					t.Errorf("%v: file written", want)
+				}
+			}
+		})
+	}
+}
+
+// Errors of writing the sheet get the prefix "cannot write" exactly once, also when the
+// path happens to begin like the message of the error.
+func TestOutputWriteErrorPrefix(t *testing.T) {
+	for _, path := range []string{"out.xlsx", "must call"} {
+		tr := &output{Path: path}
+		b := &book{f: excelize.NewFile(), formats: map[string]int{}, codes: map[int]string{}}
+		var err error
+		if b.sw, err = b.f.NewStreamWriter("Sheet1"); err != nil {
+			t.Fatal(err)
+		}
+		// The widths after a row: excelize refuses them.
+		if err := b.sw.SetRow("A1", []any{"x"}); err != nil {
+			t.Fatal(err)
+		}
+		s := tr.newSheetWriter(b, transform.NewOutput("t", func(record.Record) error { return nil }, nil))
+		s.cols = []string{"a"}
+		err = s.start()
+		if err == nil || err.Error() != fmt.Sprintf("cannot write %q: must call the SetColWidth function before the SetRow function", path) {
+			t.Errorf("%s: %v", path, err)
+		}
+		_ = b.f.Close()
+	}
+}
+
+// A closed schema with more columns than a sheet has is reported by Init, as with fields.
+func TestOutputTooManyColumns(t *testing.T) {
+	var in record.Schema
+	for i := range maxColumns + 1 {
+		in.Fields = append(in.Fields, record.FieldDef{Name: fmt.Sprintf("f%d", i), Type: record.String})
+	}
+	tr := transformtest.New(t, outputDefinition, map[string]any{"path": "out.xlsx"})
+	if _, err := tr.(transform.Initializer).Init(transform.NewInitContext(in)); err == nil ||
+		err.Error() != "the records have 16385 fields, a sheet has at most 16384 columns" {
+		t.Errorf("got %v", err)
+	}
+	in.Fields = in.Fields[:maxColumns]
+	if _, err := tr.(transform.Initializer).Init(transform.NewInitContext(in)); err != nil {
+		t.Errorf("%d columns: %v", maxColumns, err)
 	}
 }
 

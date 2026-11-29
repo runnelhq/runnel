@@ -129,6 +129,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Datenvorschau mit Kopien** (S44): Lief eine Eingabe (ein Transform ohne eingehende Links, z. B. aus einem Plugin)
   mit `copies: n`, las sie in „Preview data“ bis zu n × `limit` Datensätze. Die Grenze gilt jetzt für die Eingabe als
   Ganzes, alle Kopien zusammen.
+- **`excel.output`:** Brach ein folgender Schritt oder der Lauf ab, während die ersten (bis zu 100) Datensätze
+  geschrieben wurden, meldete `excel.output` den Abbruch als „cannot write "<datei>": …“; jetzt kommt die Meldung wie
+  bei späteren Datensätzen unverändert. Ein festes Schema mit mehr als 16.384 Feldern (ohne `fields`) meldet jetzt
+  schon die Prüfung „the records have … fields, a sheet has at most 16384 columns“ statt erst beim Schreiben einen
+  unklaren Fehler.
 
 ## v0.1.0-alpha.13 – 2026-11-27
 

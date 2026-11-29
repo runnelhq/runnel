@@ -155,6 +155,9 @@ func (t *output) Init(ic *transform.InitContext) (record.Schema, error) {
 	}
 	if len(t.Fields) == 0 && !ic.In.Open {
 		t.cols = ic.In.Names()
+		if len(t.cols) > maxColumns {
+			return ic.In, fmt.Errorf("the records have %d fields, a sheet has at most %d columns", len(t.cols), maxColumns)
+		}
 	}
 	return ic.In, nil
 }
@@ -279,7 +282,7 @@ func (t *output) write(ctx context.Context, b *book, in <-chan transform.Batch, 
 	}
 	if !s.started {
 		if err := s.start(); err != nil {
-			return s.n, t.writeError(err)
+			return s.n, err
 		}
 	}
 	if err := b.sw.Flush(); err != nil {
@@ -335,10 +338,7 @@ func (s *sheetWriter) add(r record.Record) error {
 		if len(s.sample) < widthSample {
 			return nil
 		}
-		if err := s.start(); err != nil {
-			return s.t.writeError(err)
-		}
-		return nil
+		return s.start()
 	}
 	if s.row > maxRows {
 		return fmt.Errorf("%s: a sheet has at most %d rows", s.t.Path, maxRows)
@@ -356,7 +356,8 @@ func (s *sheetWriter) emit(r record.Record) error {
 	return s.out.Emit(r)
 }
 
-// start sets the widths of the columns, writes the header and the sample.
+// start sets the widths of the columns, writes the header and the sample. Errors of
+// Emit are returned as they are, as after the sample.
 func (s *sheetWriter) start() error {
 	s.started = true
 	heads := s.cols
@@ -364,7 +365,7 @@ func (s *sheetWriter) start() error {
 		heads = s.t.heads
 	}
 	if err := s.t.layout(s.b, heads, s.rows, s.header); err != nil {
-		return err
+		return s.t.writeError(err)
 	}
 	if s.header {
 		cells := make([]any, len(heads))
@@ -372,13 +373,13 @@ func (s *sheetWriter) start() error {
 			cells[i] = excelize.Cell{StyleID: s.b.header, Value: c}
 		}
 		if err := s.b.sw.SetRow("A1", cells); err != nil {
-			return err
+			return s.t.writeError(err)
 		}
 		s.row++
 	}
 	for i, r := range s.sample {
 		if err := s.b.setRow(s.row, s.rows[i]); err != nil {
-			return err
+			return s.t.writeError(err)
 		}
 		if err := s.emit(r); err != nil {
 			return err
@@ -388,10 +389,9 @@ func (s *sheetWriter) start() error {
 	return nil
 }
 
+// writeError describes an error of excelize while the sheet is written; the callers
+// pass only those, so each gets the prefix once.
 func (t *output) writeError(err error) error {
-	if strings.HasPrefix(err.Error(), t.Path) {
-		return err
-	}
 	return fmt.Errorf("cannot write %q: %w", t.Path, err)
 }
 
