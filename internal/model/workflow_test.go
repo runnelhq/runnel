@@ -268,3 +268,23 @@ links:
 		}
 	}
 }
+
+// BenchmarkWorkflowValidate measures the field checks of an example workflow
+// (without parsing the YAML).
+func BenchmarkWorkflowValidate(b *testing.B) {
+	file := filepath.Join("..", "..", "examples", "files", "workflows", "archive.workflow.yaml")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		b.Fatal(err)
+	}
+	w, err := ReadWorkflow(file, data)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := w.validate(); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
