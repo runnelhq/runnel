@@ -9,7 +9,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -267,110 +266,126 @@ func (t *output) open(file, sheet string) (*book, error) {
 // write writes the header and the records and passes the records on. The first records
 // are kept until the widths of the columns are known.
 func (t *output) write(ctx context.Context, b *book, in <-chan transform.Batch, out *transform.Output) (int64, error) {
-	header := t.Header == nil || *t.Header
-	formats := map[string]string{}
-	for i, f := range t.Fields {
-		formats[f.Name] = t.codes[i]
-	}
-	cols := t.cols
-	var sample []record.Record
-	var rows [][]any // the cells of the sample
-	row := 1
-	var n, seen int64
-	started := false
-	start := func() error {
-		started = true
-		heads := cols
-		if t.heads != nil {
-			heads = t.heads
-		}
-		if err := t.layout(b, heads, rows, header); err != nil {
-			return err
-		}
-		if header {
-			cells := make([]any, len(heads))
-			for i, c := range heads {
-				cells[i] = excelize.Cell{StyleID: b.header, Value: c}
-			}
-			if err := b.sw.SetRow("A1", cells); err != nil {
-				return err
-			}
-			row++
-		}
-		for i, r := range sample {
-			if err := b.setRow(row, rows[i]); err != nil {
-				return err
-			}
-			row++
-			n++
-			if err := out.Emit(r); err != nil {
-				return err
-			}
-		}
-		sample, rows = nil, nil
-		return nil
-	}
-	skipped := map[string]bool{}
+	s := t.newSheetWriter(b, out)
 	for batch := range in {
 		for _, r := range batch {
-			if cols == nil {
-				cols = r.Names() // open schema without fields: the first record decides
-				if len(cols) > maxColumns {
-					return n, fmt.Errorf("%s: the records have %d fields, a sheet has at most %d columns", t.Path, len(cols), maxColumns)
-				}
-			}
-			seen++
-			cells, field, err := b.cells(r, cols, formats)
-			if err != nil {
-				// Not written: to an error link, or the pipeline stops.
-				if err := out.Fail(r, field, fmt.Errorf("%s: record %d, field %q: %w", t.Path, seen, field, err)); err != nil {
-					return n, err
-				}
-				continue
-			}
-			if len(t.Fields) == 0 && r.Len() > len(cols) {
-				for _, name := range r.Names() {
-					if !skipped[name] && !slices.Contains(cols, name) {
-						skipped[name] = true
-						out.Logf(slog.LevelWarn, "the field %q is not written: the first record has no such field; list the columns with fields:", name)
-					}
-				}
-			}
-			if !started {
-				sample, rows = append(sample, r), append(rows, cells)
-				if len(sample) < widthSample {
-					continue
-				}
-				if err := start(); err != nil {
-					return n, t.writeError(err)
-				}
-				continue
-			}
-			if row > maxRows {
-				return n, fmt.Errorf("%s: a sheet has at most %d rows", t.Path, maxRows)
-			}
-			if err := b.setRow(row, cells); err != nil {
-				return n, t.writeError(err)
-			}
-			row++
-			n++
-			if err := out.Emit(r); err != nil {
-				return n, err
+			if err := s.add(r); err != nil {
+				return s.n, err
 			}
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		return n, err
+		return s.n, err
 	}
-	if !started {
-		if err := start(); err != nil {
-			return n, t.writeError(err)
+	if !s.started {
+		if err := s.start(); err != nil {
+			return s.n, t.writeError(err)
 		}
 	}
 	if err := b.sw.Flush(); err != nil {
-		return n, t.writeError(err)
+		return s.n, t.writeError(err)
 	}
-	return n, nil
+	return s.n, nil
+}
+
+// sheetWriter writes the rows of one run.
+type sheetWriter struct {
+	t         *output
+	b         *book
+	out       *transform.Output
+	header    bool
+	formats   map[string]string // number format code by field
+	cols      []string
+	sample    []record.Record // the first records, until the widths are known
+	rows      [][]any         // the cells of the sample
+	started   bool            // whether the widths and the header are written
+	row       int             // the next row
+	unwritten transform.Unwritten
+	n, seen   int64 // records written, records received
+}
+
+func (t *output) newSheetWriter(b *book, out *transform.Output) *sheetWriter {
+	formats := map[string]string{}
+	for i, f := range t.Fields {
+		formats[f.Name] = t.codes[i]
+	}
+	return &sheetWriter{t: t, b: b, out: out, header: t.Header == nil || *t.Header, formats: formats, cols: t.cols,
+		row: 1, unwritten: transform.Unwritten{}}
+}
+
+// add writes a record or keeps it for the sample, or sends it to an error link.
+func (s *sheetWriter) add(r record.Record) error {
+	if s.cols == nil {
+		s.cols = r.Names() // open schema without fields: the first record decides
+		if len(s.cols) > maxColumns {
+			return fmt.Errorf("%s: the records have %d fields, a sheet has at most %d columns", s.t.Path, len(s.cols), maxColumns)
+		}
+	}
+	s.seen++
+	cells, field, err := s.b.cells(r, s.cols, s.formats)
+	if err != nil {
+		// Not written: to an error link, or the pipeline stops.
+		return s.out.Fail(r, field, fmt.Errorf("%s: record %d, field %q: %w", s.t.Path, s.seen, field, err))
+	}
+	if len(s.t.Fields) == 0 {
+		s.unwritten.Warn(s.out, r, s.cols)
+	}
+	if !s.started {
+		s.sample, s.rows = append(s.sample, r), append(s.rows, cells)
+		if len(s.sample) < widthSample {
+			return nil
+		}
+		if err := s.start(); err != nil {
+			return s.t.writeError(err)
+		}
+		return nil
+	}
+	if s.row > maxRows {
+		return fmt.Errorf("%s: a sheet has at most %d rows", s.t.Path, maxRows)
+	}
+	if err := s.b.setRow(s.row, cells); err != nil {
+		return s.t.writeError(err)
+	}
+	return s.emit(r)
+}
+
+// emit counts a written row and passes its record on.
+func (s *sheetWriter) emit(r record.Record) error {
+	s.row++
+	s.n++
+	return s.out.Emit(r)
+}
+
+// start sets the widths of the columns, writes the header and the sample.
+func (s *sheetWriter) start() error {
+	s.started = true
+	heads := s.cols
+	if s.t.heads != nil {
+		heads = s.t.heads
+	}
+	if err := s.t.layout(s.b, heads, s.rows, s.header); err != nil {
+		return err
+	}
+	if s.header {
+		cells := make([]any, len(heads))
+		for i, c := range heads {
+			cells[i] = excelize.Cell{StyleID: s.b.header, Value: c}
+		}
+		if err := s.b.sw.SetRow("A1", cells); err != nil {
+			return err
+		}
+		s.row++
+	}
+	for i, r := range s.sample {
+		if err := s.b.setRow(s.row, s.rows[i]); err != nil {
+			return err
+		}
+		if err := s.emit(r); err != nil {
+			return err
+		}
+	}
+	s.sample, s.rows = nil, nil
+	return nil
 }
 
 func (t *output) writeError(err error) error {
