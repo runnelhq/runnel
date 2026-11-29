@@ -1,0 +1,893 @@
+<!doctype html>
+<!--
+  Mockup E25 – Trying expressions: the larger expression editor (S35b) gets a part
+  "Try it" below the expression, with test data on the left and the result on the
+  right, updated while typing. Test data come from the last run started in the editor
+  (data of each step, E23), from the data preview of a pipeline (S44) or from own data
+  (JSON). The result shows value and type, the parts of the expression with their
+  values (as on the card of a link, E23d), errors at their position, and for regular
+  expressions the matches and groups. A tab "Expressions" is a playground that is not
+  bound to a field. Replaces the backlog step E23c. Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                                                 (default light)
+    state = dialog | preview | own | regex | error | syntax | limits | empty | playground
+                                                                         (default dialog)
+    controls = 0                                            hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>expressions – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  code, .mono { font-family: var(--rn-font-mono); }
+  a { color: var(--primary); text-underline-offset: 2px; }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+  .muted { color: var(--muted-foreground); }
+  .small { font-size: var(--rn-text-2xs); }
+
+  /* Shell (E4) */
+  .app { display: grid; grid-template-rows: 48px 1fr 24px; height: 100vh; position: relative; }
+  .app.with-controls { height: calc(100vh - 40px); }
+  .body { display: grid; grid-template-columns: 248px 1fr 320px; min-height: 0; }
+  .body.noprops { grid-template-columns: 248px 1fr; }
+  header { display: flex; align-items: center; gap: var(--rn-space-4); padding: 0 var(--rn-space-4); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: var(--rn-space-2); }
+  .brand .on-dark { display: none; }
+  [data-theme="dark"] .brand .on-light { display: none; }
+  [data-theme="dark"] .brand .on-dark { display: inline; }
+  .divider { width: 1px; height: 24px; background: var(--border); }
+  .label { font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .spacer { flex: 1; }
+  .segmented { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .segmented button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 3px 8px;
+                      border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); cursor: pointer; white-space: nowrap; }
+  .segmented button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .segmented button[disabled] { opacity: .5; cursor: not-allowed; }
+  .segmented svg.i { width: 14px; height: 14px; }
+  .hbtn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border);
+          border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; white-space: nowrap; }
+  .hbtn.on { background: var(--accent); color: var(--accent-foreground); border-color: var(--node-selected); }
+  .hbtn .f { font-weight: 700; color: var(--link-expression); }
+  aside { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar); color: var(--sidebar-foreground);
+          border-right: 1px solid var(--sidebar-border); }
+  .panel-title { display: flex; align-items: center; height: 36px; padding: 0 16px; flex: none; }
+  .tree { list-style: none; margin: 0; padding: 0 8px; }
+  .row { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--rn-radius-sm); white-space: nowrap; }
+  .row.selected { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+  .row .k { color: var(--muted-foreground); display: inline-flex; }
+  .row.selected .k { color: var(--accent-foreground); }
+  .d1 { padding-left: 26px; }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .tabs { display: flex; height: 36px; border-bottom: 1px solid var(--border); background: var(--muted); flex: none; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-right: 1px solid var(--border); color: var(--muted-foreground); white-space: nowrap; }
+  .tab.active { background: var(--background); color: var(--foreground); box-shadow: inset 0 2px 0 var(--primary); margin-bottom: -1px; }
+  .tab .f { font-weight: 700; color: var(--link-expression); }
+  .tab .x { color: var(--muted-foreground); font-size: 12px; }
+  .filebar { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); flex: none; }
+  .crumbs { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); color: var(--muted-foreground); white-space: nowrap; }
+  .crumbs b { color: var(--foreground); font-weight: 500; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+           font-size: var(--rn-text-2xs); font-weight: 600; background: var(--secondary); color: var(--secondary-foreground); white-space: nowrap; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input);
+         border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; white-space: nowrap; }
+  .btn svg.i { width: 14px; height: 14px; }
+  .btn.small { height: 24px; padding: 0 8px; font-size: var(--rn-text-2xs); }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--muted-foreground); }
+  .btn kbd { font: 10px var(--rn-font-mono); opacity: .75; }
+  .icon-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--input);
+              border-radius: var(--rn-radius-md); background: var(--background); color: var(--foreground); }
+  footer { display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--border);
+           background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-xs); white-space: nowrap; }
+  footer .ok { color: var(--success); }
+
+  /* Canvas behind the dialog (simplified) */
+  .canvas { position: relative; flex: 1; overflow: hidden; background-color: var(--canvas);
+            background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px); background-size: 16px 16px; }
+  .node { position: absolute; width: 168px; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 10px;
+          background: var(--node); border: 1px solid var(--node-border); border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-sm); }
+  .node.selected { outline: 2px solid var(--node-selected); outline-offset: 1px; }
+  .node .id { font-weight: 600; line-height: 1.2; }
+  .node .type { font: var(--rn-text-2xs) var(--rn-font-mono); color: var(--muted-foreground); }
+  .tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--rn-radius-md); flex: none;
+          background: var(--rn-kategorie-allgemein); color: var(--rn-tiefe-0); }
+  .tile.net { background: var(--rn-kategorie-netzwerk); }
+  .tile.db { background: var(--rn-kategorie-datenbank); }
+  .tile.in { background: var(--rn-kategorie-eingabe); }
+  .tile.out { background: var(--rn-kategorie-ausgabe); }
+  .tile.tr { background: var(--rn-kategorie-transformation); }
+  svg.edges { position: absolute; left: 0; top: 0; overflow: visible; }
+  .edge { fill: none; stroke-width: 2; stroke: var(--link-success); }
+  .edge.data { stroke: var(--node-border); }
+
+  /* Properties panel behind the dialog */
+  .props { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); background: var(--background); }
+  .props .panel-title { justify-content: space-between; padding-right: 8px; border-bottom: 1px solid var(--border); }
+  .ph { display: flex; gap: 10px; align-items: center; padding: 14px 16px 10px; }
+  .ph h3 { margin: 0; font-size: var(--rn-text-base); font-weight: 600; line-height: 1.2; }
+  .ph .t { font: var(--rn-text-2xs) var(--rn-font-mono); color: var(--muted-foreground); }
+  .field { padding: 0 16px; margin-bottom: 12px; }
+  .field > label { display: flex; align-items: baseline; gap: 4px; margin-bottom: 4px; font-size: var(--rn-text-xs); font-weight: 500; }
+  .field > label .key { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); font-weight: 400; }
+  .ed { position: relative; display: block; width: 100%; min-height: 30px; padding: 6px 30px 6px 8px; border: 1px solid var(--ring);
+        border-radius: var(--rn-radius-md); background: var(--background); font: var(--rn-text-xs)/1.55 var(--rn-font-mono); white-space: pre-wrap; word-break: break-word; }
+  .ed .expand { position: absolute; right: 4px; top: 4px; display: grid; place-items: center; width: 22px; height: 22px; color: var(--muted-foreground); }
+  .input { display: flex; align-items: center; min-height: 30px; padding: 0 8px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 16px; font: 12px/1 var(--rn-font-mono);
+                   background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); white-space: nowrap; overflow: hidden; }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+
+  /* Expression highlighting (S35) */
+  .tk-x { background: var(--expression-soft); border-radius: 3px; }
+  .tk-b { color: var(--expression); font-weight: 600; }
+  .tk-v { color: var(--expression); }
+  .tk-root { color: var(--expression); font-weight: 600; }
+  .tk-fn { color: var(--rn-strom-700); }
+  [data-theme="dark"] .tk-fn { color: var(--rn-strom-300); }
+  .tk-str { color: var(--rn-erfolg-700); }
+  [data-theme="dark"] .tk-str { color: var(--rn-erfolg-400); }
+  .tk-num { color: var(--rn-ausdruck-700); }
+  [data-theme="dark"] .tk-num { color: var(--rn-ausdruck-400); }
+  .tk-op { color: var(--muted-foreground); font-weight: 600; }
+  .tk-err { text-decoration: underline wavy var(--destructive); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  .tk-match { outline: 1px solid var(--expression); border-radius: 2px; }
+  .tk-cur { background: color-mix(in srgb, var(--node-selected) 18%, transparent); border-radius: 2px; }
+  .caret { display: inline-block; width: 1px; height: 15px; margin: 0 0 -3px; background: var(--foreground); }
+
+  /* The larger editor (S35b) with "Try it" (new in E25) */
+  .overlay { position: fixed; inset: 0; background: color-mix(in srgb, var(--rn-tiefe-950) 45%, transparent); display: grid; place-items: center; z-index: 10; }
+  .xdialog { width: 1240px; height: 812px; display: grid; grid-template-rows: auto 1fr auto; background: var(--popover); color: var(--popover-foreground);
+             border: 1px solid var(--border); border-radius: var(--rn-radius-xl); box-shadow: var(--rn-shadow-lg); overflow: hidden; }
+  .xh { display: flex; align-items: center; gap: 10px; padding: 12px 16px 12px 20px; border-bottom: 1px solid var(--border); }
+  .xh h2 { margin: 0; font-size: var(--rn-text-md); }
+  .xh .k { font: var(--rn-text-2xs) var(--rn-font-mono); color: var(--muted-foreground); }
+  .esym { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; border-radius: var(--rn-radius-full);
+          border: 1.5px solid currentColor; background: var(--card); color: var(--link-expression); font-size: 12px; font-weight: 700; flex: none; }
+  .xb { display: grid; grid-template-columns: 1fr 272px; min-height: 0; }
+  .xe { padding: 14px 20px 14px; display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+  .lines { flex: none; min-height: 76px; display: grid; grid-template-columns: 28px 1fr; border: 1px solid var(--ring); border-radius: var(--rn-radius-md);
+           outline: 2px solid color-mix(in srgb, var(--ring) 25%, transparent); font: var(--rn-text-sm)/1.7 var(--rn-font-mono); overflow: hidden; }
+  .lines.invalid { border-color: var(--destructive); outline-color: var(--danger-soft); }
+  .ln { padding: 6px 6px 6px 0; text-align: right; color: var(--muted-foreground); background: var(--muted); font-size: var(--rn-text-xs); line-height: 1.98; }
+  .code { padding: 6px 10px; white-space: pre-wrap; word-break: break-word; }
+  .after { display: flex; gap: 8px; align-items: baseline; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .after code { color: var(--foreground); overflow-wrap: anywhere; }
+  .xhint { display: flex; gap: 12px; flex-wrap: wrap; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  kbd { font: 10px var(--rn-font-mono); padding: 0 3px; border: 1px solid var(--border); border-radius: 3px; }
+  .ref { border-left: 1px solid var(--border); background: var(--sidebar); display: flex; flex-direction: column; min-height: 0; }
+  .search { display: flex; align-items: center; gap: 6px; margin: 12px 12px 8px; height: 28px; padding: 0 8px; border: 1px solid var(--input);
+            border-radius: var(--rn-radius-md); background: var(--background); color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  .ref .rs { overflow: hidden; padding: 0 8px 12px; font-size: var(--rn-text-xs); }
+  .ref h5 { margin: 10px 8px 4px; font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .ref .ri { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 4px 8px; border-radius: var(--rn-radius-sm); }
+  .ref .ri.active { background: var(--sidebar-accent); }
+  .ref .ri .n { font-family: var(--rn-font-mono); }
+  .ref .ri small { grid-column: 1 / -1; color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .ref .ri .t { font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .ref .ri .ex { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: var(--rn-text-2xs); }
+  .ref .ri .ex code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--expression); }
+  .xf { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-top: 1px solid var(--border); }
+  .xf .info { font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .xf .ok { color: var(--success); }
+  .xf .err { color: var(--destructive); }
+
+  /* Try it */
+  .try { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--rn-radius-lg); overflow: hidden; background: var(--background); }
+  .tryh { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); background: var(--muted); flex: none; white-space: nowrap; }
+  .tryh .ttl { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: var(--rn-text-xs); }
+  .tryh .ttl svg.i { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .tryh .src { font-size: var(--rn-text-2xs); color: var(--muted-foreground); display: inline-flex; gap: 6px; align-items: center; overflow: hidden; text-overflow: ellipsis; }
+  .tryh .src .mono { color: var(--foreground); }
+  .tryh .src .sep { color: var(--border); }
+  .live { display: inline-flex; align-items: center; gap: 5px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .live .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--status-running); }
+  .panes { display: grid; grid-template-columns: 380px 1fr; flex: 1; min-height: 0; }
+  .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .pane + .pane { border-left: 1px solid var(--border); }
+  .phd { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 12px; flex: none; white-space: nowrap; border-bottom: 1px solid var(--border); }
+  .phd .sub { font-size: var(--rn-text-2xs); color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; }
+  .pscroll { flex: 1; overflow: hidden; min-height: 0; }
+  .pfoot { flex: none; border-top: 1px solid var(--border); padding: 6px 12px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+
+  /* Tree as in the tab "Data" (E23) */
+  .tr { display: grid; grid-template-columns: 150px 52px 1fr; align-items: center; min-height: 24px; padding: 0 10px 0 4px;
+        font: var(--rn-text-2xs) var(--rn-font-mono); white-space: nowrap; position: relative; }
+  .tr.used::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--expression); }
+  .tr.used .key b { color: var(--expression); }
+  .tr.sel { background: var(--accent); color: var(--accent-foreground); }
+  .tr .key { display: flex; align-items: center; gap: 2px; overflow: hidden; }
+  .tr .key b { font-weight: 500; }
+  .tr .key .tw { display: inline-grid; place-items: center; width: 14px; color: var(--muted-foreground); flex: none; }
+  .tr .key .tw svg.i { width: 11px; height: 11px; }
+  .tr .key .idx { color: var(--muted-foreground); }
+  .tr .ty { color: var(--muted-foreground); font-size: 10px; }
+  .tr .val { overflow: hidden; text-overflow: ellipsis; }
+  .tr .val.num, .tr .val.bool { color: var(--expression); }
+  .tr .val.sum { color: var(--muted-foreground); font-style: italic; font-family: var(--rn-font-sans); }
+  .tr .val .more { font-family: var(--rn-font-sans); font-style: normal; margin-left: 6px; color: var(--muted-foreground); }
+  .tr .val .w { color: var(--warning); font-style: normal; font-weight: 700; margin-right: 3px; }
+  .secret { display: inline-flex; align-items: center; gap: 5px; }
+  .secret svg.i { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .secret .r { color: var(--expression); font-size: 10px; }
+  .legend { display: flex; align-items: center; gap: 6px; }
+  .legend .bar { width: 2px; height: 12px; border-radius: 2px; background: var(--expression); }
+
+  /* Own data (JSON) */
+  .json { flex: 1; min-height: 0; display: grid; grid-template-columns: 26px 1fr; font: var(--rn-text-2xs)/1.75 var(--rn-font-mono); overflow: hidden; }
+  .json .ln { line-height: 1.75; font-size: var(--rn-text-2xs); padding: 6px 6px 0 0; }
+  .json pre { margin: 0; padding: 6px 10px; white-space: pre; }
+  .json .k { color: var(--foreground); font-weight: 500; }
+  .json .s { color: var(--rn-erfolg-700); }
+  [data-theme="dark"] .json .s { color: var(--rn-erfolg-400); }
+  .json .n { color: var(--expression); }
+
+  /* Result */
+  .res { padding: 10px 12px 4px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .rlabel { display: flex; align-items: center; gap: 8px; }
+  .rlabel .r { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .ty-pill { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: var(--rn-radius-full); border: 1px solid var(--border);
+             font: 600 10px var(--rn-font-mono); color: var(--muted-foreground); background: var(--muted); }
+  .rv { padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--card);
+        font: var(--rn-text-sm)/1.5 var(--rn-font-mono); overflow-wrap: anywhere; }
+  .rv.bool, .rv.num { color: var(--expression); font-weight: 600; }
+  .rv.none { color: var(--muted-foreground); font: italic var(--rn-text-xs) var(--rn-font-sans); }
+  .rmeta { font-size: var(--rn-text-2xs); color: var(--muted-foreground); display: flex; gap: 10px; flex-wrap: wrap; }
+  .parts { display: grid; grid-template-columns: minmax(0, 1fr) auto 60px; column-gap: 12px; row-gap: 1px; font: var(--rn-text-2xs) var(--rn-font-mono); }
+  .parts > span { min-height: 21px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .parts .x { color: var(--expression); }
+  .parts .x.sub { padding-left: 14px; }
+  .parts .x.sub::before { content: "└ "; color: var(--muted-foreground); white-space: pre; }
+  .parts .v { font-weight: 600; justify-content: flex-end; }
+  .parts .v.num { color: var(--expression); }
+  .parts .v.e { color: var(--destructive); font-weight: 600; }
+  .parts .v .w { color: var(--warning); margin-right: 4px; }
+  .parts .t { color: var(--muted-foreground); font-size: 10px; }
+  .parts .hl { background: var(--accent); }
+  .ptotal { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .note { display: grid; grid-template-columns: 18px 1fr; gap: 8px; padding: 8px 10px; border-radius: var(--rn-radius-md); background: var(--muted);
+          font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .note .sym { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid currentColor; font-weight: 700; font-size: 10px; }
+  .note b { color: var(--foreground); font-weight: 600; }
+  .note .mono { font-size: var(--rn-text-2xs); color: var(--foreground); }
+  .note.warn { background: var(--warning-soft); color: var(--foreground); }
+  .note.warn .sym { border: 0; color: var(--warning); font-size: 13px; }
+  .note.err { background: var(--danger-soft); color: var(--foreground); }
+  .note.err .sym { border: 0; color: var(--destructive); font-size: 13px; }
+  .note.err b { color: var(--destructive); }
+  .note .acts { display: flex; gap: 6px; margin-top: 6px; }
+  .note .acts .btn { background: var(--background); }
+
+  /* Records of the preview */
+  .stepper { display: inline-flex; align-items: center; gap: 4px; }
+  .stepper .pos { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border: 1px solid var(--input);
+                  border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-2xs); }
+  .stepper .icon-btn { width: 22px; height: 22px; font-size: 12px; }
+  .strip { display: flex; gap: 3px; padding: 8px 12px; border-bottom: 1px solid var(--border); align-items: center; flex-wrap: wrap; }
+  .strip .c { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: var(--rn-radius-sm); border: 1px solid var(--border);
+              font: 10px/1 var(--rn-font-mono); color: var(--muted-foreground); background: var(--card); }
+  .strip .c b { color: var(--foreground); font-weight: 600; }
+  .strip .c.on { border-color: var(--node-selected); background: var(--accent); color: var(--accent-foreground); }
+  .strip .c.on b { color: inherit; }
+  .strip .sum { margin-left: 6px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+
+  /* Regular expressions */
+  .rx { border: 1px solid var(--border); border-radius: var(--rn-radius-md); overflow: hidden; }
+  .rxh { display: flex; align-items: center; gap: 2px; height: 30px; white-space: nowrap; padding: 0 4px; border-bottom: 1px solid var(--border); background: var(--muted); }
+  .rxh .rt { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: var(--rn-radius-sm);
+             font: var(--rn-text-2xs) var(--rn-font-mono); color: var(--muted-foreground); }
+  .rxh .rt.on { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .rxh .rt .n { font-family: var(--rn-font-sans); color: var(--muted-foreground); }
+  .rxb { display: grid; grid-template-columns: 92px 1fr; gap: 6px 10px; padding: 8px 10px; font-size: var(--rn-text-2xs); align-items: baseline; }
+  .rxb .l { color: var(--muted-foreground); }
+  .rxb code { font-size: var(--rn-text-xs); }
+  .rxb .pat { color: var(--expression); }
+  .hay { font: var(--rn-text-sm)/1.6 var(--rn-font-mono); letter-spacing: .02em; padding-top: 12px; }
+  .hay .m { background: var(--expression-soft); border-radius: 3px; padding: 2px 0; box-shadow: inset 0 0 0 1px var(--expression); }
+  .hay .g { position: relative; border-bottom: 2px solid; padding-bottom: 1px; }
+  .hay .g sup { position: absolute; left: 50%; top: -15px; transform: translateX(-50%); font: 700 10px/1 var(--rn-font-mono); }
+  .hay .g1 { border-color: var(--chart-3); } .hay .g1 sup { color: var(--chart-3); }
+  .hay .g2 { border-color: var(--chart-5); } .hay .g2 sup { color: var(--chart-5); }
+  .groups { display: grid; grid-template-columns: 70px 60px 1fr; gap: 0 10px; font: var(--rn-text-2xs)/1.9 var(--rn-font-mono); }
+  .groups .gh { color: var(--muted-foreground); font-family: var(--rn-font-sans); }
+  .groups .gn { display: inline-flex; align-items: center; gap: 5px; }
+  .groups .sw { width: 8px; height: 8px; border-radius: 2px; }
+  .groups .sw.m { background: var(--expression-soft); box-shadow: inset 0 0 0 1px var(--expression); }
+  .groups .sw.g1 { background: var(--chart-3); }
+  .groups .sw.g2 { background: var(--chart-5); }
+
+  /* Empty */
+  .empty { flex: 1; display: grid; place-items: center; padding: 16px; }
+  .empty .box { max-width: 480px; text-align: center; color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  .empty .box h3 { color: var(--foreground); font-size: var(--rn-text-sm); margin: 8px 0 4px; }
+  .empty .box .acts { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+  .empty .glyph { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--muted); color: var(--muted-foreground); }
+
+  /* Playground tab */
+  .pg { flex: 1; display: grid; grid-template-columns: 1fr 280px; min-height: 0; }
+  .pg .main { display: flex; flex-direction: column; gap: 10px; padding: 14px 20px; min-height: 0; min-width: 0; }
+  .pg .bar { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .pg .bar h2 { margin: 0; font-size: var(--rn-text-md); }
+  .pg .try .panes { grid-template-columns: 1fr 1fr; }
+  .pick { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--input); border-radius: var(--rn-radius-md);
+         background: var(--background); font-size: var(--rn-text-xs); }
+  .pick svg.i { width: 12px; height: 12px; color: var(--muted-foreground); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E25</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="dialog" href="#">dialog</a> <a data-state="preview" href="#">preview</a> <a data-state="own" href="#">own</a>
+  <a data-state="regex" href="#">regex</a> <a data-state="error" href="#">error</a> <a data-state="syntax" href="#">syntax</a>
+  <a data-state="limits" href="#">limits</a> <a data-state="empty" href="#">empty</a> <a data-state="playground" href="#">playground</a>
+</div>
+
+<div class="app" id="app">
+  <header id="header"></header>
+  <div class="body" id="body">
+    <aside>
+      <div class="panel-title label">Explorer</div>
+      <ul class="tree" id="tree"></ul>
+    </aside>
+    <main id="main"></main>
+    <section class="props" id="props" aria-label="Properties"></section>
+  </div>
+  <footer id="status"></footer>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "dialog";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.getElementById("app").classList.add("with-controls");
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+
+  const icon = (d, size = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${size}px;height:${size}px">${d}</svg>`;
+  const I = {
+    chev: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 6l6 6-6 6"/>',
+    wf: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h3a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/>',
+    pl: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="1.5" fill="currentColor"/><circle cx="14" cy="12" r="1.5" fill="currentColor"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    proj: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    play: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    runs: '<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/>',
+    open: '<path d="M14 4h6v6M20 4l-8 8"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    reset: '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    start: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>', http: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/>',
+    db: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    log: '<path d="M5 6h14M5 12h14M5 18h9"/>', csv: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>', conv: '<path d="M4 8h12l-3-3M20 16H8l3 3"/>',
+    filter: '<path d="M4 5h16l-6 8v6l-4-2v-4z"/>', calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>',
+    braces: '<path d="M8 4c-2 0-2 2-2 4s-2 4-2 4 2 0 2 4 0 4 2 4M16 4c2 0 2 2 2 4s2 4 2 4-2 0-2 4 0 4-2 4"/>',
+  };
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+  // Highlighting of ${…} and {{ … }} as in the editor fields (simplified tokenizer from S35).
+  const roots = ["params", "vars", "env", "run", "results", "result", "record", "row"];
+  const fns = ["formatDate", "addDays", "parseDate", "today", "now", "len", "isEmpty", "replaceRegex", "string", "upper", "coalesce"];
+  function code(src) {
+    // markers: ⟦err⟧…⟦/⟧ wavy underline, ⟦m⟧…⟦/⟧ matching bracket, ⟦c⟧…⟦/⟧ call at the cursor, ‸ caret
+    let out = "", i = 0;
+    const re = new RegExp("('[^']*'?|`[^`]*`?)|((?<![\\w.$])\\d+(?:\\.\\d+)?\\b)|\\b(matches)\\b|\\b(" + fns.join("|") +
+      ")(?=\\()|((?<![.\\w])(?:" + roots.join("|") + ")\\b)", "g");
+    const inner = s => {
+      let o = "", last = 0;
+      for (const m of s.matchAll(re)) {
+        const cls = m[1] ? "tk-str" : m[2] ? "tk-num" : m[3] ? "tk-op" : m[4] ? "tk-fn" : "tk-root";
+        o += esc(s.slice(last, m.index)) + `<span class="${cls}">${esc(m[0])}</span>`;
+        last = m.index + m[0].length;
+      }
+      return o + esc(s.slice(last));
+    };
+    while (i < src.length) {
+      const a = src.indexOf("{{", i), b = src.indexOf("${", i);
+      const next = [a, b].filter(x => x >= 0).sort((x, y) => x - y)[0];
+      if (next === undefined) { out += esc(src.slice(i)); break; }
+      out += esc(src.slice(i, next));
+      if (next === b) {
+        const e = src.indexOf("}", b); const end = e < 0 ? src.length : e + 1;
+        out += `<span class="tk-x tk-v">${esc(src.slice(b, end))}</span>`; i = end;
+      } else {
+        const e = src.indexOf("}}", a + 2);
+        const end = e < 0 ? src.length : e + 2;
+        const body = src.slice(a + 2, e < 0 ? src.length : e);
+        out += `<span class="tk-x"><span class="tk-b">{{</span>${inner(body)}${e < 0 ? "" : '<span class="tk-b">}}</span>'}</span>`;
+        i = end;
+      }
+    }
+    return out.replace(/⟦err⟧/g, '<span class="tk-err">').replace(/⟦m⟧/g, '<span class="tk-match">').replace(/⟦c⟧/g, '<span class="tk-cur">')
+              .replace(/⟦\/⟧/g, "</span>").replace(/‸/g, '<span class="caret"></span>');
+  }
+
+  // ---------- Which file the state belongs to ----------
+  const pipeline = ["preview", "regex"].includes(state);
+  const play = state === "playground";
+  const wfFile = "sync-orders.workflow.yaml", plFile = "customers.pipeline.yaml";
+  const file = pipeline ? plFile : wfFile;
+
+  // Header with the new button "Expressions" next to "Runs".
+  document.getElementById("header").innerHTML = `
+    <div class="brand">
+      <img src="../logo/runnel-icon.svg" alt="" width="20" height="20">
+      <img class="on-light" src="../logo/runnel-wordmark.svg" alt="Runnel" height="15">
+      <img class="on-dark" src="../logo/runnel-wordmark-inverse.svg" alt="Runnel" height="15">
+    </div>
+    <div class="divider"></div>
+    <span class="label">Project</span><b>shop</b>
+    <span class="mono" style="font-size:12px;color:var(--muted-foreground)">C:\\Runnel\\projects\\shop</span>
+    <div class="spacer"></div>
+    <button class="hbtn ${play ? "on" : ""}" title="Try expressions without a field (expression playground)"><span class="f">ƒ</span>Expressions</button>
+    <button class="hbtn" title="Runs of the project">${icon(I.runs, 14)}Runs</button>
+    <div class="segmented">
+      <button aria-pressed="true">${icon('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', 14)}System</button>
+      <button>${icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>', 14)}Light</button>
+      <button>${icon('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', 14)}Dark</button>
+    </div>`;
+
+  const files = [["folder", "pipelines", 0], ["pl", plFile, 1], ["folder", "workflows", 0], ["wf", wfFile, 1], ["proj", "project.yaml", 0]];
+  document.getElementById("tree").innerHTML = files.map(([k, n, d]) =>
+    `<li><div class="row ${d ? "d1" : ""} ${n === file && !play ? "selected" : ""}">` +
+    (k === "folder" ? icon(I.chev, 12) : `<span style="width:12px"></span>`) +
+    `<span class="k">${icon(I[k])}</span>${n}</div></li>`).join("");
+
+  // ---------- Canvas and properties behind the dialog ----------
+  const main = document.getElementById("main");
+  const tabsHtml = (activeFile) => `<div class="tabs">
+      <div class="tab ${activeFile === wfFile ? "active" : ""}">${icon(I.wf)} ${wfFile}</div>
+      ${pipeline ? `<div class="tab ${activeFile === plFile ? "active" : ""}">${icon(I.pl)} ${plFile}</div>` : ""}
+      ${play ? `<div class="tab active"><span class="f">ƒ</span> Expressions <span class="x">×</span></div>` : ""}
+    </div>`;
+  const wfNodes = [
+    ["start", "core.start", "", I.start, 24, 150], ["fetch", "http.request", "net", I.http, 236, 150], ["save", "db.execute", "db", I.db, 448, 150],
+    ["notify", "mail.send", "net", I.mail, 660, 90], ["upload", "http.request", "net", I.http, 660, 220],
+  ];
+  const plNodes = [
+    ["read", "csv.input", "in", I.csv, 24, 150], ["types", "core.convert", "tr", I.conv, 236, 150], ["active", "core.filter", "tr", I.filter, 448, 150],
+    ["phone", "core.calculate", "tr", I.calc, 660, 150], ["write", "csv.output", "out", I.csv, 660, 270],
+  ];
+  const selected = { dialog: "notify", error: "notify", syntax: "notify", empty: "notify", own: "", limits: "upload", preview: "active", regex: "phone" }[state];
+  function canvas() {
+    const nodes = pipeline ? plNodes : wfNodes;
+    const by = Object.fromEntries(nodes.map(n => [n[0], n]));
+    const edges = pipeline ? [["read", "types"], ["types", "active"], ["active", "phone"], ["phone", "write"]]
+                           : [["start", "fetch"], ["fetch", "save"], ["save", "notify"], ["save", "upload"]];
+    let svg = `<svg class="edges" width="900" height="400">`;
+    for (const [f, t] of edges) {
+      const a = by[f], b = by[t];
+      const x1 = a[4] + 172, y1 = a[5] + 24, x2 = b[4] - 4, y2 = b[5] + 24, dx = Math.max(30, (x2 - x1) / 2);
+      svg += `<path class="edge ${pipeline ? "data" : ""}" d="M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}"/>`;
+    }
+    svg += `</svg>`;
+    return `<div class="canvas"><div style="position:absolute;left:12px;top:40px;transform:scale(.92);transform-origin:0 0">${svg}${nodes.map(([id, type, cat, ic, x, y]) =>
+      `<div class="node ${id === selected ? "selected" : ""}" style="left:${x}px;top:${y}px"><span class="tile ${cat}">${icon(ic)}</span>
+        <span><div class="id">${id}</div><div class="type">${type}</div></span></div>`).join("")}</div></div>`;
+  }
+
+  // ---------- Per state: field, expression, test data, result ----------
+  // Tree rows: [depth, key, type, value, opts] – opts: open/closed (null = leaf), used, idx, cls, extra
+  function tree(rows) {
+    return rows.map(([d, k, t, v, o = {}]) => {
+      const tw = o.open === true ? icon(I.chev) : o.open === false ? icon(I.right) : "";
+      return `<div class="tr ${o.used ? "used" : ""} ${o.sel ? "sel" : ""}">
+        <span class="key" style="padding-left:${d * 12}px"><span class="tw">${tw}</span>${o.idx ? `<span class="idx">${k}</span>` : `<b>${k}</b>`}</span>
+        <span class="ty">${t}</span><span class="val ${o.cls ?? ""}">${v}</span></div>`;
+    }).join("");
+  }
+  const partsGrid = rows => `<div class="parts">` + rows.map(([c, v, t, o = {}]) =>
+    `<span class="x ${o.sub ? "sub" : ""}">${esc(c)}</span><span class="v ${o.cls ?? ""}">${v}</span><span class="t">${t}</span>`).join("") + `</div>`;
+  const lastRunSrc = `<span class="src">${icon(I.play, 10)} Run <span class="mono">01JDH3K8Q2VB</span><span class="sep">|</span>dev<span class="sep">|</span>2 min ago</span>`;
+  const sources = (on, opts = {}) => `<div class="segmented" role="group" aria-label="Test data">
+      <button aria-pressed="${on === "run"}">Last run</button>
+      <button aria-pressed="${on === "preview"}" ${pipeline ? "" : 'disabled title="Only for pipelines"'}>Preview</button>
+      <button aria-pressed="${on === "own"}">Own data</button></div>`;
+  const live = `<span class="live" title="Evaluated by the server while you type"><span class="dot"></span>Live</span>`;
+
+  // Workflow test data of the last run, as seen by notify (only the steps that ran before it).
+  const runTree = (opts = {}) => tree([
+    [0, "params", "object", "2 keys", { open: true, cls: "sum" }],
+    [1, "DRY_RUN", "boolean", "false", { cls: "bool" }],
+    [1, "SINCE", "date", "2026-11-28"],
+    [0, "vars", "object", "4 keys", { open: false, cls: "sum" }],
+    [0, "run", "object", "5 keys", { open: true, cls: "sum" }],
+    [1, "id", "text", "01JDH3K8Q2VB"],
+    [1, "environment", "text", "dev"],
+    [1, "startedAt", "date", "2026-11-29 08:14:02", { used: opts.date }],
+    [0, "results", "object", "3 keys", { open: true, cls: "sum" }],
+    [1, "start", "object", "7 keys", { open: false, cls: "sum" }],
+    [1, "fetch", "object", "7 keys", { open: true, cls: "sum" }],
+    [2, "status", "text", "succeeded"],
+    [2, "output", "object", "2 keys", { open: true, cls: "sum" }],
+    [3, "count", "integer", "12", { cls: "num" }],
+    ...(opts.item0 ? [
+      [3, "items", "list", "12 entries", { open: true, cls: "sum", used: true }],
+      [4, "[0]", "object", "4 keys", { open: true, cls: "sum", idx: true, used: true, sel: true }],
+      [5, "id", "integer", "50211", { cls: "num" }],
+      [5, "customer", "object", "2 keys", { open: false, cls: "sum" }],
+      [5, "total", "number", "249.90", { cls: "num" }],
+      [5, "date", "date", "2026-11-28"],
+      [4, "[1]", "object", "4 keys", { open: false, cls: "sum", idx: true }],
+    ] : [[3, "items", "list", "12 entries", { open: false, cls: "sum", used: opts.items }]]),
+    [1, "save", "object", "7 keys", { open: true, cls: "sum" }],
+    [2, "status", "text", "succeeded"],
+    [2, "output", "object", "3 keys", { open: true, cls: "sum" }],
+    [3, "items", "list", "12 entries", { open: false, cls: "sum" }],
+    [3, "succeeded", "integer", "12", { cls: "num", used: opts.succ }],
+    [3, "failed", "integer", "0", { cls: "num" }],
+  ]);
+  const runPane = (opts) => `<div class="pane">
+      <div class="phd"><span class="label">Test data</span><span class="sub">Data before <span class="mono">notify</span> · steps that ran before it</span></div>
+      <div class="pscroll">${runTree(opts)}</div>
+      <div class="pfoot legend"><span class="bar"></span>Used by the expression<span class="spacer"></span><a href="#">Edit as own data</a></div></div>`;
+
+  const S = {};
+  S.dialog = {
+    label: "Subject", owner: "notify", key: "with.subject", type: "mail.send", src: "run",
+    expr: "{{ results.save.output.succeeded }} of {{ len(results.fetch.output.items) }} orders imported ({{ formatDate(run.startedAt, 'dd.MM.yyyy') }})‸",
+    left: runPane({ succ: true, items: true, date: true }),
+    result: `<div class="rlabel"><span class="label">Result</span><span class="ty-pill">text</span><span class="small muted">37 characters · text around {{ }} makes the result a text</span>
+        <span class="r"><button class="btn small">${icon(I.copy, 12)}Copy</button></span></div>
+      <div class="rv">12 of 12 orders imported (29.11.2026)</div>
+      <div class="rlabel" style="margin-top:4px"><span class="label">Parts</span><span class="r small muted">values in this context</span></div>
+      ${partsGrid([
+        ["results.save.output.succeeded", "12", "integer", { cls: "num" }],
+        ["len(results.fetch.output.items)", "12", "integer", { cls: "num" }],
+        ["results.fetch.output.items", "12 entries", "list", { sub: true }],
+        ["formatDate(run.startedAt, 'dd.MM.yyyy')", "'29.11.2026'", "text"],
+        ["run.startedAt", "2026-11-29 08:14:02", "date", { sub: true }],
+      ])}
+      <div class="note"><span class="sym">i</span><span><span class="mono">today()</span> and <span class="mono">now()</span> give the time of trying, not of the run.
+        The run would get the same value for this step if the data stays the same.</span></div>`,
+    foot: `<span class="ok">✔</span> No problems · result is text`,
+  };
+
+  S.empty = {
+    ...S.dialog, expr: S.dialog.expr, full: `<div class="empty"><div class="box">
+        <span class="glyph">${icon(I.braces, 18)}</span>
+        <h3>No data of a run yet</h3>
+        <div>Run the workflow to use its data: the result then shows what <span class="mono">notify</span> would get.
+          Only the last run started in the editor keeps data; runs from the history, triggers and <span class="mono">runnel run</span> do not.</div>
+        <div class="acts"><button class="btn primary">${icon(I.play, 12)}Run <kbd>F5</kbd></button><button class="btn">Use own data</button></div>
+      </div></div>`,
+    foot: `<span class="ok">✔</span> No problems · result is text`,
+  };
+
+  S.error = {
+    label: "Subject", owner: "notify", key: "with.subject", type: "mail.send", src: "run", invalid: true,
+    expr: "{{ results.fetch.output.items[0].⟦err⟧custmer⟦/⟧.name }} and {{ len(results.fetch.output.items) - 1 }} more‸",
+    left: runPane({ item0: true }),
+    result: `<div class="rlabel"><span class="label">Result</span><span class="ty-pill">error</span></div>
+      <div class="note err"><span class="sym">✖</span><span><b>Error at line 1, column 34:</b> cannot read <span class="mono">name</span> of nothing –
+        <span class="mono">results.fetch.output.items[0].custmer</span> is empty.
+        <br>The entry has no key <span class="mono">custmer</span>; its keys are <span class="mono">id</span>, <span class="mono">customer</span>, <span class="mono">total</span>, <span class="mono">date</span>.
+        <div class="acts"><button class="btn small">Replace with customer</button></div></span></div>
+      <div class="rlabel" style="margin-top:4px"><span class="label">Parts</span><span class="r small muted">evaluated as far as possible</span></div>
+      ${partsGrid([
+        ["results.fetch.output.items[0].custmer.name", "✖ error", "", { cls: "e" }],
+        ["results.fetch.output.items[0].custmer", "null", "null", { sub: true }],
+        ["len(results.fetch.output.items) - 1", "11", "integer", { cls: "num" }],
+        ["results.fetch.output.items", "12 entries", "list", { sub: true }],
+      ])}
+      <div class="note"><span class="sym">i</span><span>With this data the run would fail at <span class="mono">notify</span> with the same error.
+        Use <span class="mono">?.</span> or <span class="mono">coalesce(…)</span> for values that may be missing.</span></div>`,
+    foot: `<span class="err">✖</span> Fails with the data of the last run · checked when applied`,
+  };
+
+  S.syntax = {
+    label: "Subject", owner: "notify", key: "with.subject", type: "mail.send", src: "run", invalid: true,
+    expr: "Orders since {{ ⟦m⟧formatDate(⟦/⟧addDays(parseDate(params.SINCE, 'yyyy-MM-dd'), 1), 'dd.MM.yyyy' ⟦err⟧}}⟦/⟧‸",
+    left: runPane({}),
+    result: `<div class="rlabel"><span class="label">Result</span><span class="ty-pill">error</span></div>
+      <div class="note err"><span class="sym">✖</span><span><b>Syntax error at line 1, column 92:</b> missing <span class="mono">)</span> –
+        <span class="mono">formatDate(</span> at column 17 is not closed. Add <span class="mono">)</span> before <span class="mono">}}</span>.</span></div>
+      <div class="rv none">No value: the expression cannot be read.</div>
+      <div class="rlabel" style="margin-top:4px"><span class="label">Parts</span></div>
+      <div class="small muted">Shown as soon as the expression can be read.</div>`,
+    foot: `<span class="err">✖</span> 1 problem · checked when applied`,
+  };
+
+  S.limits = {
+    label: "URL", owner: "upload", key: "with.url", type: "http.request", src: "run", warn: true,
+    expr: "${ERP_URL}/import?token=${secret:ERP_TOKEN}&count={{ len(results.fetch.output.items) }}‸",
+    after: "https://erp.example.com/import?token=***&count={{ len(results.fetch.output.items) }}",
+    left: `<div class="pane">
+      <div class="phd"><span class="label">Test data</span><span class="sub">Data before <span class="mono">upload</span></span></div>
+      <div class="pscroll">${tree([
+        [0, "vars", "object", "4 keys", { open: true, cls: "sum" }],
+        [1, "ERP_URL", "text", "https://erp.example.com", { used: true }],
+        [1, "SINCE", "text", "2026-11-28"],
+        [1, "MAIL_TO", "text", "orders@shop.example.com"],
+        [1, "NOTE", "text", "Import of the… <span class='more'>1,204 characters · <a href='#'>Show all</a></span>"],
+        [0, "results", "object", "3 keys", { open: true, cls: "sum" }],
+        [1, "fetch", "object", "7 keys", { open: true, cls: "sum" }],
+        [2, "status", "text", "succeeded"],
+        [2, "output", "object", "3 keys", { open: true, cls: "sum" }],
+        [3, "count", "integer", "8200", { cls: "num" }],
+        [3, "items", "list", "<span class='w'>⚠</span>2,431 of 8,200 kept", { open: false, cls: "sum", used: true }],
+        [3, "auth", "object", "1 key", { open: true, cls: "sum" }],
+        [4, "token", "text", `<span class="secret">${icon(I.lock)}***</span>`],
+        [1, "save", "object", "7 keys", { open: false, cls: "sum" }],
+      ])}</div>
+      <div class="pfoot legend"><span class="bar"></span>Used by the expression<span class="spacer"></span>Secrets show as ***</div></div>`,
+    result: `<div class="rlabel"><span class="label">Result</span><span class="ty-pill">text</span><span class="small muted">51 characters</span>
+        <span class="r"><button class="btn small">${icon(I.copy, 12)}Copy</button></span></div>
+      <div class="rv">https://erp.example.com/import?token=<span class="secret">${icon(I.lock)}***</span>&amp;count=2431</div>
+      <div class="note warn"><span class="sym">⚠</span><span><b>Test data cut:</b> in the last run <span class="mono">results.fetch.output.items</span> had 8,200 entries;
+        only the first 2,431 were kept (1 MB per step). The run used all of them, so <span class="mono">len(…)</span> was 8200 there.</span></div>
+      <div class="note"><span class="sym">${icon(I.lock, 10)}</span><span><span class="mono">\${secret:ERP_TOKEN}</span> is never resolved when trying: it shows as ***.
+        The run gets the value from the secret store of the environment.</span></div>
+      <div class="rlabel" style="margin-top:2px"><span class="label">Parts</span></div>
+      ${partsGrid([
+        ["len(results.fetch.output.items)", "<span class='w'>⚠</span>2431", "integer", { cls: "num" }],
+        ["results.fetch.output.items", "2,431 of 8,200 entries", "list", { sub: true }],
+      ])}`,
+    foot: `<span class="ok">✔</span> No problems · <span style="color:var(--warning)">⚠</span> test data cut · result is text`,
+  };
+
+  S.own = {
+    label: "Condition", owner: "fetch → save", key: "links[1].when", link: true, src: "own",
+    expr: "{{ result.output.count > 0 && !params.DRY_RUN }}‸",
+    left: `<div class="pane">
+      <div class="phd"><span class="label">Own data</span><span class="sub">JSON</span><span class="spacer"></span>
+        <button class="btn small ghost" title="Fill from the parameters with their defaults and the fields of result">${icon(I.reset, 12)}Reset</button>
+        <button class="btn small ghost" title="Copy the data of the last run">From last run</button></div>
+      <div class="json"><div class="ln">1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12<br>13<br>14</div><pre>{
+  <span class="k">"params"</span>: {
+    <span class="k">"DRY_RUN"</span>: <span class="n">true</span>,
+    <span class="k">"SINCE"</span>: <span class="s">"2026-11-28"</span>
+  },
+  <span class="k">"result"</span>: {
+    <span class="k">"success"</span>: <span class="n">true</span>,
+    <span class="k">"status"</span>: <span class="s">"succeeded"</span>,
+    <span class="k">"output"</span>: {
+      <span class="k">"count"</span>: <span class="n">12</span>
+    }
+  }
+}<span class="caret"></span></pre></div>
+      <div class="pfoot">Filled from the parameters with their defaults and the fields of <span class="mono">result</span>.
+        Kept in this browser tab only; the server evaluates with it and keeps nothing.</div></div>`,
+    result: `<div class="rlabel"><span class="label">Result</span><span class="ty-pill">boolean</span><span class="small muted">the link would not be followed</span></div>
+      <div class="rv bool">false</div>
+      <div class="rlabel" style="margin-top:4px"><span class="label">Parts</span><span class="r small muted">as on the card of a link</span></div>
+      ${partsGrid([
+        ["result.output.count > 0", "true", "boolean"],
+        ["result.output.count", "12", "integer", { sub: true, cls: "num" }],
+        ["!params.DRY_RUN", "false", "boolean"],
+        ["params.DRY_RUN", "true", "boolean", { sub: true }],
+      ])}
+      <div class="note"><span class="sym">i</span><span>Names not in the data are empty (<span class="mono">nil</span>), as in a run where the value is missing.
+        <span class="mono">\${…}</span> takes the values of the environment <b>dev</b>.</span></div>`,
+    foot: `<span class="ok">✔</span> No problems · result keeps its type`,
+  };
+
+  const recordStrip = (on, vals) => `<div class="strip">${vals.map((v, i) =>
+      `<span class="c ${i + 1 === on ? "on" : ""}"><b>${i + 1}</b>${v}</span>`).join("")}</div>`;
+  const recordPane = (on, hl) => `<div class="pane">
+      <div class="phd"><span class="label">Test data</span><span class="sub">Input of <span class="mono">active</span></span><span class="spacer"></span>
+        <span class="stepper"><button class="icon-btn" aria-label="Previous record">‹</button><span class="pos">Record <b>${on}</b> of 3</span><button class="icon-btn" aria-label="Next record">›</button></span></div>
+      ${hl.strip ?? ""}
+      <div class="pscroll">${tree([
+        [0, "record", "object", "5 keys", { open: true, cls: "sum" }],
+        ...hl.rows,
+      ])}</div>
+      <div class="pfoot legend"><span class="bar"></span>Used by the expression<span class="spacer"></span>Records of the last preview</div></div>`;
+
+  S.preview = {
+    label: "Condition", owner: "active", key: "with.condition", type: "core.filter", src: "preview",
+    expr: "{{ record.umsatz > 1000 && !isEmpty(record.telefon) }}‸",
+    left: recordPane(3, {
+      strip: recordStrip(3, ["true", "false", "false"]) ,
+      rows: [
+        [1, "kdnr", "integer", "4713", { cls: "num" }],
+        [1, "name", "text", "Weber, Anna"],
+        [1, "umsatz", "number", "980.5", { cls: "num", used: true }],
+        [1, "ort", "text", "Aachen"],
+        [1, "telefon", "text", "0241 98765", { used: true }],
+      ]}),
+    result: `<div class="rlabel"><span class="label">Result</span><span class="ty-pill">boolean</span><span class="small muted">record 3 would be dropped</span></div>
+      <div class="rv bool">false</div>
+      <div class="ptotal">All records of the preview: <b class="mono">true</b> for 1 of 3 (record 1) · <b class="mono">false</b> for 2 (records 2, 3)</div>
+      <div class="rlabel" style="margin-top:4px"><span class="label">Parts</span><span class="r small muted">for record 3</span></div>
+      ${partsGrid([
+        ["record.umsatz > 1000", "false", "boolean"],
+        ["record.umsatz", "980.5", "number", { sub: true, cls: "num" }],
+        ["!isEmpty(record.telefon)", "true", "boolean"],
+        ["record.telefon", "'0241 98765'", "text", { sub: true }],
+      ])}
+      <div class="note"><span class="sym">i</span><span>The records are those of the last preview (S44): 100 by default, kept in the editor until it runs again.
+        <a href="#">Refresh preview</a></span></div>`,
+    foot: `<span class="ok">✔</span> No problems · result keeps its type`,
+  };
+
+  S.regex = {
+    label: "Value", owner: "phone", key: "with.fields[0].value", type: "core.calculate", src: "preview",
+    expr: "{{ record.ort matches '^(Köln|Bonn)$'\n   ? ⟦c⟧replaceRegex(record.telefon, `^0(\\d+) (\\d+)$`, '+49 $1 $2')⟦/⟧‸\n   : record.telefon }}",
+    left: `<div class="pane">
+      <div class="phd"><span class="label">Test data</span><span class="sub">Input of <span class="mono">phone</span></span><span class="spacer"></span>
+        <span class="stepper"><button class="icon-btn" aria-label="Previous record">‹</button><span class="pos">Record <b>1</b> of 1</span><button class="icon-btn" aria-label="Next record">›</button></span></div>
+      <div class="pscroll">${tree([
+        [0, "record", "object", "5 keys", { open: true, cls: "sum" }],
+        [1, "kdnr", "integer", "4711", { cls: "num" }],
+        [1, "name", "text", "Müller GmbH"],
+        [1, "umsatz", "number", "12500", { cls: "num" }],
+        [1, "ort", "text", "Köln", { used: true }],
+        [1, "telefon", "text", "0221 123456", { used: true }],
+      ])}</div>
+      <div class="pfoot legend"><span class="bar"></span>Used by the expression<span class="spacer"></span>Records of the last preview</div></div>`,
+    result: `<div class="rlabel"><span class="label">Result</span><span class="ty-pill">text</span><span class="small muted">14 characters</span>
+        <span class="r"><button class="btn small">${icon(I.copy, 12)}Copy</button></span></div>
+      <div class="rv">+49 221 123456</div>
+      <div class="rlabel"><span class="label">Parts</span></div>
+      ${partsGrid([
+        ["record.ort matches '^(Köln|Bonn)$'", "true", "boolean"],
+        ["record.ort", "'Köln'", "text", { sub: true }],
+        ["replaceRegex(record.telefon, `^0(\\d+) (\\d+)$`, '+49 $1 $2')", "'+49 221 123456'", "text"],
+      ])}
+      <div class="rlabel" style="margin-top:2px"><span class="label">Regular expressions</span><span class="r small muted">2 in the expression</span></div>
+      <div class="rx">
+        <div class="rxh"><span class="rt on">replaceRegex <span class="n">· 1 match</span></span><span class="rt">matches <span class="n">· 1 match</span></span>
+          <span class="spacer"></span><span class="small muted" style="padding-right:6px">At the cursor · RE2 syntax</span></div>
+        <div class="rxb">
+          <span class="l">Pattern</span><code class="pat">^0(\\d+) (\\d+)$</code>
+          <span class="l">Text</span><span class="hay"><span class="m">0<span class="g g1"><sup>1</sup>221</span> <span class="g g2"><sup>2</sup>123456</span></span></span>
+          <span class="l">Groups</span>
+          <div class="groups">
+            <span class="gh">Group</span><span class="gh">Position</span><span class="gh">Value</span>
+            <span class="gn"><span class="sw m"></span>$0</span><span>0–11</span><span>'0221 123456'</span>
+            <span class="gn"><span class="sw g1"></span>$1</span><span>1–4</span><span>'221'</span>
+            <span class="gn"><span class="sw g2"></span>$2</span><span>5–11</span><span>'123456'</span>
+          </div>
+          <span class="l">Replacement</span><span><code>'+49 $1 $2'</code> → <code>'+49 221 123456'</code></span>
+        </div>
+      </div>`,
+    foot: `<span class="ok">✔</span> No problems · result is text`,
+  };
+
+  // ---------- Build the page ----------
+  const body = document.getElementById("body");
+  const props = document.getElementById("props");
+  const s = S[state];
+
+  if (play) {
+    body.classList.add("noprops");
+    props.remove();
+    main.innerHTML = tabsHtml("") + `<div class="pg">
+      <div class="main">
+        <div class="bar"><span class="esym">ƒ</span><h2>Expression playground</h2>
+          <span class="spacer"></span>
+          <span class="small muted">Names for</span>
+          <div class="segmented" role="group" aria-label="Names for"><button aria-pressed="false">Workflow</button><button aria-pressed="true">Pipeline record</button></div>
+          <span class="small muted">Environment</span><span class="pick">dev ${icon(I.chev)}</span>
+          <button class="btn">${icon(I.copy, 14)}Copy</button></div>
+        <div class="lines" style="font-size:var(--rn-text-sm)"><div class="ln">1<br>2</div><div class="code">${code("{{ formatDate(addDays(parseDate(record.datum, 'dd.MM.yyyy'), 30), 'yyyy-MM-dd') }}\n‸")}</div></div>
+        <div class="xhint"><span><kbd>{{</kbd> expression</span><span><kbd>\${</kbd> variable</span><span><kbd>Ctrl</kbd>+<kbd>Space</kbd> suggestions</span><span>“Try” on the right puts the example of a function here</span></div>
+        <div class="try">
+          <div class="tryh"><span class="ttl">Try it</span>
+            <div class="segmented" role="group" aria-label="Test data"><button disabled title="Only in the editor of a field">Last run</button><button disabled title="Only in the editor of a field">Preview</button><button aria-pressed="true">Own data</button></div>
+            <span class="spacer"></span>${live}</div>
+          <div class="panes">
+            <div class="pane">
+              <div class="phd"><span class="label">Own data</span><span class="sub">JSON</span><span class="spacer"></span>
+                <button class="btn small ghost">${icon(I.reset, 12)}Reset</button></div>
+              <div class="json"><div class="ln">1<br>2<br>3<br>4<br>5<br>6<br>7</div><pre>{
+  <span class="k">"record"</span>: {
+    <span class="k">"kdnr"</span>: <span class="n">4711</span>,
+    <span class="k">"datum"</span>: <span class="s">"15.11.2026"</span>,
+    <span class="k">"telefon"</span>: <span class="s">"0221 123456"</span>
+  }
+}</pre></div>
+              <div class="pfoot">Kept in this browser tab only. For a field, open its editor (⤢) to use the data of the last run or the preview.</div>
+            </div>
+            <div class="pane"><div class="res">
+              <div class="rlabel"><span class="label">Result</span><span class="ty-pill">text</span><span class="small muted">10 characters</span>
+                <span class="r"><button class="btn small">${icon(I.copy, 12)}Copy</button></span></div>
+              <div class="rv">2026-12-15</div>
+              <div class="rlabel" style="margin-top:4px"><span class="label">Parts</span><span class="r small muted">calls from the inside out</span></div>
+              ${partsGrid([
+                ["parseDate(record.datum, 'dd.MM.yyyy')", "2026-11-15 00:00", "date"],
+                ["record.datum", "'15.11.2026'", "text", { sub: true }],
+                ["addDays(…, 30)", "2026-12-15 00:00", "date"],
+                ["formatDate(…, 'yyyy-MM-dd')", "'2026-12-15'", "text"],
+              ])}
+              <div class="note"><span class="sym">i</span><span>Dates are shown in the local time of the server. <span class="mono">today()</span> and <span class="mono">now()</span> give the time of trying.</span></div>
+            </div></div>
+          </div>
+        </div>
+      </div>
+      <div class="ref">
+        <label class="search">${icon(I.search, 14)}<span>Search names and functions</span></label>
+        <div class="rs">
+          <h5>Context · pipeline record</h5>
+          <div class="ri"><span class="n">record.&lt;field&gt;</span><span class="t">any</span><small>Field of the current record</small></div>
+          <div class="ri"><span class="n">params, vars, run</span><span class="t">map</span><small>As in the pipeline</small></div>
+          <h5>Date</h5>
+          <div class="ri active"><span class="n">addDays(date, n)</span><span class="t">date</span><small>Adds days; negative numbers go back</small>
+            <span class="ex"><code>{{ addDays(today(), -1) }}</code><button class="btn small">Try</button><button class="btn small ghost">Insert</button></span></div>
+          <div class="ri"><span class="n">formatDate(date, pattern)</span><span class="t">string</span><small>Writes a date as text, e.g. 'dd.MM.yyyy'</small></div>
+          <div class="ri"><span class="n">parseDate(text, pattern)</span><span class="t">date</span><small>Reads a date from text with a pattern</small></div>
+          <div class="ri"><span class="n">today()</span><span class="t">date</span><small>Today, 00:00 local time</small></div>
+          <h5>Text</h5>
+          <div class="ri"><span class="n">replaceRegex(text, pattern, new)</span><span class="t">string</span><small>Replaces every match of a regular expression</small></div>
+          <div class="ri"><span class="n">padLeft(text, length, fill)</span><span class="t">string</span><small>Fills on the left, e.g. 007</small></div>
+          <div class="ri"><span class="n">normalize(text)</span><span class="t">string</span><small>Umlauts and spaces for file names</small></div>
+        </div>
+      </div>
+    </div>`;
+    document.getElementById("status").innerHTML = `<span class="ok">● Connected</span><span class="mono" style="font-size:11px">127.0.0.1:7300</span>
+      <span>Expression playground</span><span class="spacer"></span><span>Runnel v0.1.0</span>`;
+  } else {
+    main.innerHTML = tabsHtml(file) + `<div class="filebar"><span class="crumbs"><b>${file}</b></span><span class="badge">${pipeline ? "Pipeline" : "Workflow"}</span>
+      <div class="spacer"></div><button class="btn">${icon(I.play, 14)}Run</button><button class="btn primary">Save</button></div>` + canvas();
+    const ownerTile = s.link ? `<span class="esym">ƒ</span>` : `<span class="tile ${pipeline ? "tr" : "net"}">${icon(pipeline ? (state === "regex" ? I.calc : I.filter) : (state === "limits" ? I.http : I.mail))}</span>`;
+    props.innerHTML = `<div class="panel-title"><span class="label">Properties</span><button class="icon-btn" style="border:0" aria-label="Hide properties">×</button></div>
+      <div class="ph">${ownerTile}<div><h3>${s.link ? "Link" : s.owner}</h3><div class="t">${s.link ? "links[1] · fetch → save" : s.type}</div></div></div>
+      <div class="field"><label>${s.label}<span class="key">${s.key}</span></label><div class="ed">${code(s.expr.replace(/⟦[^⟧]*⟧|‸/g, "").split("\n")[0].slice(0, 58) + " …")}<span class="expand">⤢</span></div></div>
+      <div class="field"><label>Description<span class="key">description</span></label><div class="input"></div></div>`;
+    document.getElementById("status").innerHTML = `<span class="ok">● Connected</span><span class="mono" style="font-size:11px">127.0.0.1:7300</span>
+      <span>${pipeline ? "Pipeline · 5 transforms" : "Workflow · 5 actions"}</span><span class="spacer"></span><span>Runnel v0.1.0</span>`;
+
+    // The dialog.
+    const nLines = s.expr.split("\n").length;
+    const lineNos = Array.from({ length: nLines }, (_, i) => i + 1).join("<br>");
+    const srcMeta = s.src === "run" ? lastRunSrc
+      : s.src === "preview" ? `<span class="src">Preview up to <span class="mono">${state === "regex" ? "active" : "types"}</span><span class="sep">|</span>${state === "regex" ? "1 record" : "3 records"}<span class="sep">|</span>dev</span>`
+      : `<span class="src">Not saved · this browser tab only</span>`;
+    const tryBody = s.full ? s.full : `<div class="panes">${s.left}<div class="pane"><div class="res">${s.result}</div></div></div>`;
+    document.body.insertAdjacentHTML("beforeend", `<div class="overlay"><div class="xdialog" role="dialog" aria-label="Edit expression">
+      <div class="xh"><span class="esym">ƒ</span><h2>${s.label}</h2><span class="k">${s.owner} · ${s.key}</span><span class="spacer"></span>
+        <button class="btn ghost" title="Open the expression and its test data in the playground">${icon(I.open, 14)}Open in playground</button>
+        <button class="icon-btn" style="border:0" aria-label="Close">×</button></div>
+      <div class="xb">
+        <div class="xe">
+          <div class="lines ${s.invalid ? "invalid" : ""}"><div class="ln">${lineNos}</div><div class="code">${code(s.expr)}</div></div>
+          ${s.after ? `<div class="after"><span>After variables</span><code>${esc(s.after).replace("***", `<span class="secret">${icon(I.lock)}***</span>`)}</code></div>` : ""}
+          <div class="xhint"><span><kbd>{{</kbd> expression</span><span><kbd>\${</kbd> variable</span><span><kbd>Ctrl</kbd>+<kbd>Space</kbd> suggestions</span><span>Click an entry on the right to insert it</span></div>
+          <div class="try">
+            <div class="tryh"><span class="ttl">${icon(I.chev)}Try it</span>${sources(s.src)}${state === "empty" ? "" : srcMeta}<span class="spacer"></span>${state === "empty" ? "" : live}</div>
+            ${tryBody}
+          </div>
+        </div>
+        <div class="ref">
+          <label class="search">${icon(I.search, 14)}<span>Search names and functions</span></label>
+          <div class="rs">
+            <h5>Context</h5>
+            ${(pipeline
+              ? [["record.kdnr", "integer", "Field · from types"], ["record.umsatz", "number", "Field · from types"], ["record.ort", "string", "Field · from types"], ["record.telefon", "string", "Field · from types"], ["params.DAY", "string", "Parameter"]]
+              : [["params.DRY_RUN", "boolean", "Parameter · default false"], ["params.SINCE", "date", "Parameter"], ["vars.ERP_URL", "string", "Project variable"], ["run.startedAt", "date", "Start of the run"], ["results.fetch", "result", "Result of fetch: success, status, output …"], ["results.save", "result", "Result of save"]])
+              .map(([n, t, d]) => `<div class="ri"><span class="n">${n}</span><span class="t">${t}</span><small>${d}</small></div>`).join("")}
+            <h5>${state === "regex" ? "Text" : "Date"}</h5>
+            ${(state === "regex"
+              ? [["replaceRegex(text, pattern, new)", "string", "Replaces every match of a regular expression; new may use $1 or ${name}", true], ["upper(text)", "string", "Text in capital letters"], ["trim(text)", "string", "Removes spaces at the start and end"]]
+              : [["formatDate(date, pattern)", "string", "Writes a date as text, e.g. 'dd.MM.yyyy'", state === "dialog"], ["addDays(date, n)", "date", "Adds days; negative to go back"], ["today()", "date", "Today, 00:00"]])
+              .map(([n, t, d, a]) => `<div class="ri ${a ? "active" : ""}"><span class="n">${esc(n)}</span><span class="t">${t}</span><small>${esc(d)}</small></div>`).join("")}
+            <h5>Numbers and lists</h5>
+            <div class="ri"><span class="n">len(value)</span><span class="t">integer</span><small>Characters, entries of a list or keys of a map</small></div>
+            <h5>Empty values</h5>
+            <div class="ri"><span class="n">coalesce(a, b, …)</span><span class="t">any</span><small>The first value that is not empty</small></div>
+          </div>
+        </div>
+      </div>
+      <div class="xf"><span class="info">${s.foot}</span><span class="spacer"></span>
+        <button class="btn">Cancel</button><button class="btn primary">Apply <kbd>Ctrl+Enter</kbd></button></div>
+    </div></div>`);
+  }
+</script>
+</body>
+</html>
