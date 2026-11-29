@@ -22,7 +22,7 @@ exit code 1
 $ runnel validate internal/model/testdata/project/invalid
 internal/model/testdata/project/invalid/environments/dev.yaml:3:7: error: environment name "development" must match the file name ("dev")
 internal/model/testdata/project/invalid/environments/dev.yaml:5:7: error: invalid variable name "1X" (letters, digits and _, not starting with a digit)
-internal/model/testdata/project/invalid/environments/test.yaml:4:12: error: sequence was used where mapping is expected
+internal/model/testdata/project/invalid/environments/test.yaml:4:12: error: variables: expected a mapping, got a list
 internal/model/testdata/project/invalid/project.yaml:4:21: error: default environment "staging" not found (expected internal/model/testdata/project/invalid/environments/staging.yaml)
 internal/model/testdata/project/invalid/project.yaml:7:13: error: invalid variable name "bad-name" (letters, digits and _, not starting with a digit)
 internal/model/testdata/project/invalid/project.yaml:8:11: error: unclosed "${" at position 1
