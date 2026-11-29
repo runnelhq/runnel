@@ -13,7 +13,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
-	"github.com/runnelhq/runnel/internal/vars"
+	"github.com/runnelhq/runnel/internal/stepdata"
 )
 
 // stepAction is an action for the tests of the step data: it echoes its secret in the
@@ -121,7 +121,7 @@ func runSteps(t *testing.T, m *Manager, dir, wf string, keep bool) string {
 	return run.ID
 }
 
-func stepData(t *testing.T, m *Manager, id, action string, run, entry int) StepData {
+func stepData(t *testing.T, m *Manager, id, action string, run, entry int) stepdata.Data {
 	t.Helper()
 	d, err := m.StepData(id, action, run, entry)
 	if err != nil {
@@ -166,7 +166,7 @@ func TestStepDataCapture(t *testing.T) {
 	}
 
 	each := stepData(t, m, id, "each", 0, 0)
-	want := []EntryState{{1, workflow.Succeeded}, {2, workflow.Failed}, {3, workflow.Succeeded}}
+	want := []stepdata.EntryState{{Index: 1, Status: workflow.Succeeded}, {Index: 2, Status: workflow.Failed}, {Index: 3, Status: workflow.Succeeded}}
 	if each.Status != workflow.Failed || !reflect.DeepEqual(each.Entries, want) || each.Input != nil ||
 		!strings.Contains(each.Error, "1 of 3 entries failed") {
 		t.Errorf("each: %s %v input %v error %q", each.Status, each.Entries, each.Input, each.Error)
@@ -195,10 +195,10 @@ func TestStepDataCapture(t *testing.T) {
 		want        error
 		description string
 	}{
-		{"nope", 0, 0, ErrNoStep, "unknown action"},
-		{"echo", 2, 0, ErrNoStep, "unknown execution"},
-		{"echo", 0, 1, ErrNoStep, "entry without forEach"},
-		{"each", 0, 4, ErrNoStep, "unknown entry"},
+		{"nope", 0, 0, stepdata.ErrNoStep, "unknown action"},
+		{"echo", 2, 0, stepdata.ErrNoStep, "unknown execution"},
+		{"echo", 0, 1, stepdata.ErrNoStep, "entry without forEach"},
+		{"each", 0, 4, stepdata.ErrNoStep, "unknown entry"},
 	} {
 		if _, err := m.StepData(id, c.action, c.run, c.entry); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v", c.description, err)
@@ -260,7 +260,7 @@ links:
 	}
 }
 
-// A step keeps at most MaxStepBytes of its output; a run at most MaxStepDataBytes,
+// A step keeps at most stepdata.MaxStepBytes of its output; a run at most stepdata.MaxRunBytes,
 // further steps only their status.
 func TestStepDataLimits(t *testing.T) {
 	dir := stepsProject(t)
@@ -293,7 +293,7 @@ links:
 		e1.Truncated[2].Kind != "object" || e1.Truncated[2].Path != "" {
 		t.Errorf("truncation: %+v", e1.Truncated)
 	}
-	if size, _ := json.Marshal(e1.Output); len(size) > MaxStepBytes+1000 || len(size) < MaxStepBytes*9/10 {
+	if size, _ := json.Marshal(e1.Output); len(size) > stepdata.MaxStepBytes+1000 || len(size) < stepdata.MaxStepBytes*9/10 {
 		t.Errorf("output of %d bytes", len(size))
 	}
 	dropped := 0
@@ -307,52 +307,6 @@ links:
 	}
 	if dropped < 5 || dropped > 15 {
 		t.Errorf("%d of 30 entries dropped", dropped)
-	}
-}
-
-// Cutting is deterministic: lists and objects keep their first entries, texts their
-// beginning (never in the middle of a character); secrets are masked first.
-func TestLimitValue(t *testing.T) {
-	mask := &vars.Mask{}
-	mask.Add("Pa55word!")
-	long := strings.Repeat("ä", 100)
-	v := map[string]any{"b": []any{"x Pa55word!", long, "z"}, "a": 1, "first name": "ada"}
-	got, n, cuts := limitValue(v, "output", 80, mask)
-	again, _, _ := limitValue(v, "output", 80, mask)
-	if !reflect.DeepEqual(got, again) {
-		t.Errorf("not deterministic: %v / %v", got, again)
-	}
-	m := got.(map[string]any)
-	b := m["b"].([]any)
-	if m["a"] != 1 || b[0] != "x ***" || len(b) != 2 || n > 80 || n < 70 {
-		t.Fatalf("%v (%d bytes)", got, n)
-	}
-	text := b[1].(string)
-	if !strings.HasPrefix(long, text) || len(text)%2 != 0 || len(text) == 0 {
-		t.Errorf("text cut to %q", text)
-	}
-	want := []Truncation{{Part: "output", Path: "b[1]", Kind: "text", Length: 200, Kept: len(text)},
-		{Part: "output", Path: "b", Kind: "list", Length: 3, Kept: 2},
-		{Part: "output", Kind: "object", Length: 3, Kept: 2}}
-	if !reflect.DeepEqual(cuts, want) {
-		t.Errorf("cuts %+v", cuts)
-	}
-	if p := keyPath("a", "first name"); p != `a["first name"]` {
-		t.Errorf("path %s", p)
-	}
-	// Types other than texts, numbers, lists and maps as JSON.
-	type point struct{ X int }
-	if got, _, _ := limitValue([]map[string]any{{"p": point{1}}}, "output", 100, mask); !reflect.DeepEqual(got, []any{map[string]any{"p": map[string]any{"X": 1.0}}}) {
-		t.Errorf("%#v", got)
-	}
-}
-
-// Fields for secrets show their reference, or *** for a text without one; mappings
-// value by value.
-func TestSecretRef(t *testing.T) {
-	got := secretRef(map[string]any{"TOKEN": "${secret:t}", "PLAIN": "abc", "N": 1})
-	if !reflect.DeepEqual(got, map[string]any{"TOKEN": "${secret:t}", "PLAIN": "***", "N": "***"}) {
-		t.Errorf("%v", got)
 	}
 }
 
@@ -373,38 +327,12 @@ func TestStepDataForEachStops(t *testing.T) {
 	defer func() { _ = m.Shutdown(context.Background()) }()
 	id := runSteps(t, m, dir, strings.Replace(stepsWorkflow, "    continueOnEntryError: true\n", "", 1), true)
 	each := stepData(t, m, id, "each", 0, 0)
-	want := []EntryState{{1, workflow.Succeeded}, {2, workflow.Failed}, {3, workflow.Skipped}}
+	want := []stepdata.EntryState{{Index: 1, Status: workflow.Succeeded}, {Index: 2, Status: workflow.Failed}, {Index: 3, Status: workflow.Skipped}}
 	if each.Status != workflow.Failed || !reflect.DeepEqual(each.Entries, want) {
 		t.Errorf("each: %s %v", each.Status, each.Entries)
 	}
 	if e3 := stepData(t, m, id, "each", 0, 3); e3.Input != nil || e3.Attempts != 0 {
 		t.Errorf("entry 3: %+v", e3)
-	}
-}
-
-// benchOutput is the output of a step like a page of an API: 2,000 objects.
-func benchOutput() map[string]any {
-	items := make([]any, 2000)
-	for i := range items {
-		items[i] = map[string]any{"id": int64(i), "customer": map[string]any{"name": fmt.Sprintf("Customer %d", i), "city": "Berlin"},
-			"total": 19.99, "paid": i%2 == 0, "note": strings.Repeat("n", 200)}
-	}
-	return map[string]any{"items": items, "next": "https://api.example.com/v1/orders?page=2"}
-}
-
-// Copying, masking and cutting the output of a step (about 650 KB as JSON; with a
-// limit of 64 KB it is cut).
-func BenchmarkLimitValue(b *testing.B) {
-	out := benchOutput()
-	mask := &vars.Mask{}
-	mask.Add("Pa55word!")
-	for _, budget := range []int{MaxStepBytes, 64 << 10} {
-		b.Run(fmt.Sprintf("budget=%dKB", budget>>10), func(b *testing.B) {
-			b.ReportAllocs()
-			for b.Loop() {
-				limitValue(out, "output", budget, mask)
-			}
-		})
 	}
 }
 

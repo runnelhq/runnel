@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/stepdata"
 )
 
 const scriptWorkflow = `kind: Workflow
@@ -45,7 +46,7 @@ func TestStepData(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "srv-Pa55word") {
 		t.Errorf("secret value in the response: %s", rec.Body)
 	}
-	var d runs.StepData
+	var d stepdata.Data
 	if err := json.Unmarshal(rec.Body.Bytes(), &d); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d: %s", rec.Code, rec.Body)
 	}

@@ -1,4 +1,4 @@
-package runs
+package stepdata
 
 import (
 	"encoding/json"
@@ -17,8 +17,8 @@ const (
 	// MaxStepBytes limits the input and, separately, the output of a step: of one
 	// execution, or of one entry of forEach (estimated size as JSON).
 	MaxStepBytes = 1 << 20
-	// MaxStepDataBytes limits all data kept for a run; further steps keep their status only.
-	MaxStepDataBytes = 20 << 20
+	// MaxRunBytes limits all data kept for a run; further steps keep their status only.
+	MaxRunBytes = 20 << 20
 	// maxErrorBytes limits an error message kept for a step.
 	maxErrorBytes = 16 << 10
 )
