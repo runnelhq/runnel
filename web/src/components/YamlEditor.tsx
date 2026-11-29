@@ -22,7 +22,7 @@ import {
 import { highlightLine, type Token, type TokenKind } from "../yaml";
 import { highlightMarkdownLine } from "../markdown";
 import type { Problem } from "../workflow";
-import { applyDelay } from "./PropertiesPanel";
+import { applyDelay } from "./properties/types";
 import { yamlAssist, type AssistContext } from "../yamlAssist";
 
 const noAssist: AssistContext = { schema: null, catalog: new Map(), environments: [] };
