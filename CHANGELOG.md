@@ -9,6 +9,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Schwelle für Fehler-Links** (S17d): `maxErrors: n` an einem Transform bricht die Pipeline ab, wenn er mehr
+  als n Datensätze auf seine Fehler-Links schickt (Kopien zusammen); `settings.maxErrors` begrenzt die Fehler aller
+  Transforms zusammen. Zahl ≥ 0, auch als Text oder `${…}`; ohne Angabe unbegrenzt wie bisher. `runnel validate`
+  warnt bei `maxErrors` ohne Fehler-Link.
 - **Signatur (HMAC) im Trigger-Formular** (E24a): „Caller signs in with“ bietet „Signature (HMAC)“ mit Secret, Header, Präfix, Algorithmus, Kodierung, Liste von Werten und signierter Zeit; darunter der Header, den der Aufrufer senden muss, und ein Link auf Beispiele für GitHub, Shopify, Stripe und Slack. Meldungen zu `auth: { hmac: … }` nennen jetzt den Pfad ihres Felds, auch bei fehlenden Pflichtfeldern (z. B. `$.with.auth.hmac.header`); Zeile und Spalte bleiben gleich.
 - **HMAC-Signatur für HTTP-Trigger** (S38d): `auth: { hmac: { secret: ${secret:NAME}, header: … } }` nimmt nur
   Anfragen an, deren Signatur über den rohen Body mit dem Secret stimmt – wie sie GitHub, Shopify, Stripe, Slack und

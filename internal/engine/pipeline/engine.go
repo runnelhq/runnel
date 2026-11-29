@@ -165,9 +165,13 @@ type Runner struct {
 	inputs []*record.Schema
 	// infos holds the schema of the records on the info link of each transform; nil
 	// without one (S23b).
-	infos    []*record.Schema
-	warnings model.Errors
-	emitMu   sync.Mutex
+	infos []*record.Schema
+	// maxErrors holds the resolved maxErrors of each transform, -1 for none; maxErrorsAll
+	// that of the settings (S17d).
+	maxErrors    []int64
+	maxErrorsAll int64
+	warnings     model.Errors
+	emitMu       sync.Mutex
 }
 
 // Prepare creates the transforms of a pipeline: their types must exist and their
@@ -181,6 +185,7 @@ func Prepare(p *model.Pipeline, opts Options) (*Runner, error) {
 	diags := r.deriveSchemas()
 	diags = append(diags, checkInfoLinks(p, opts.Registry)...)
 	diags = append(diags, checkNamedInputs(p, opts.Registry)...)
+	diags = append(diags, checkMaxErrors(p)...)
 	for i, l := range p.Links {
 		if l.Type != model.ErrorLink {
 			continue
@@ -213,10 +218,17 @@ func build(p *model.Pipeline, opts Options) (*Runner, model.Errors) {
 		opts.BufferSize = cmp.Or(p.Settings.BufferSize, DefaultBufferSize)
 	}
 	r := &Runner{p: p, opts: opts, transforms: make([]transform.Transform, len(p.Transforms)),
-		copies: make([][]transform.Transform, len(p.Transforms))}
+		copies: make([][]transform.Transform, len(p.Transforms)), maxErrors: make([]int64, len(p.Transforms))}
 	var errs model.Errors
+	var err error
+	if r.maxErrorsAll, err = resolveLimit(p.Settings.MaxErrors, opts.Scope); err != nil {
+		errs = append(errs, p.ErrorAt("$.settings.maxErrors", "settings.maxErrors: %v", err))
+	}
 	for i, t := range p.Transforms {
 		path := fmt.Sprintf("$.transforms[%d]", i)
+		if r.maxErrors[i], err = resolveLimit(t.MaxErrors, opts.Scope); err != nil {
+			errs = append(errs, p.ErrorAt(path+".maxErrors", "transform %q: maxErrors: %v", t.ID, err))
+		}
 		def, ok := opts.Registry.Lookup(t.Type)
 		if hint := opts.Registry.Hint(t.Type); !ok && hint != "" {
 			errs = append(errs, p.ErrorAt(path+".type", "transform %q: %s", t.ID, hint))
@@ -251,6 +263,51 @@ func build(p *model.Pipeline, opts Options) (*Runner, model.Errors) {
 		}
 	}
 	return r, errs
+}
+
+// resolveLimit returns the value of a limit, -1 for none. A limit with ${…} is resolved
+// with the scope; without one (runnel validate) it is checked when the run starts.
+func resolveLimit(l model.Limit, scope *vars.Scope) (int64, error) {
+	if l.Deferred() {
+		if scope == nil {
+			return -1, nil
+		}
+		s, err := scope.Expand(string(l))
+		if err != nil {
+			return -1, err
+		}
+		if l = model.Limit(s); l.Deferred() {
+			return -1, fmt.Errorf("expected a whole number of 0 or more, got %q", s)
+		}
+	}
+	n, ok, err := l.Value()
+	if !ok || err != nil {
+		return -1, err
+	}
+	return n, nil
+}
+
+// checkMaxErrors warns about maxErrors that has no effect: at a transform without an
+// error link, and in the settings of a pipeline without any (S17d).
+func checkMaxErrors(p *model.Pipeline) model.Errors {
+	withLinks := map[string]bool{}
+	for _, l := range p.Links {
+		if l.Type == model.ErrorLink {
+			withLinks[l.From] = true
+		}
+	}
+	var diags model.Errors
+	for i, t := range p.Transforms {
+		if t.MaxErrors != "" && !withLinks[t.ID] {
+			diags = append(diags, p.WarningAt(fmt.Sprintf("$.transforms[%d].maxErrors", i),
+				"transform %q: maxErrors has no effect without an error link; a record with errors stops the pipeline", t.ID))
+		}
+	}
+	if p.Settings.MaxErrors != "" && len(withLinks) == 0 {
+		diags = append(diags, p.WarningAt("$.settings.maxErrors",
+			"settings.maxErrors has no effect: no transform has an error link; a record with errors stops the pipeline"))
+	}
+	return diags
 }
 
 // TransformSchemas are the schemas around one transform, for the editor (roadmap S25a2).
@@ -685,6 +742,7 @@ func (r *Runner) Run(parent context.Context) Result {
 	}
 
 	counts := make([]struct{ read, written, errors, info atomic.Int64 }, len(r.p.Transforms))
+	var errorsAll atomic.Int64 // records on the error links of all transforms, for settings.maxErrors
 	linkRows := make([]atomic.Int64, len(r.p.Links))
 	samples := make([][]record.Record, len(r.p.Links))
 	var sampleMu sync.Mutex
@@ -823,8 +881,18 @@ func (r *Runner) Run(parent context.Context) Result {
 					out.WithInputs(named)
 				}
 				if len(errLinks) > 0 {
+					limit := r.maxErrors[i]
 					out.WithErrorLinks(func(rec record.Record) error {
-						counts[i].errors.Add(1)
+						// The record counts as an error, but does not go to the error links
+						// once there are too many (S17d); the copies share the counter.
+						if n := counts[i].errors.Add(1); limit >= 0 && n > limit {
+							return fmt.Errorf("more than %d records went to the error link (maxErrors: %d)", limit, limit)
+						}
+						if r.maxErrorsAll >= 0 {
+							if n := errorsAll.Add(1); n > r.maxErrorsAll {
+								return fmt.Errorf("more than %d records of the pipeline went to error links (settings.maxErrors: %d)", r.maxErrorsAll, r.maxErrorsAll)
+							}
+						}
 						return add(errs, rec)
 					})
 				}

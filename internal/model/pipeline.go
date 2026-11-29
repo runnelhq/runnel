@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 )
 
 // KindPipeline is the kind of *.pipeline.yaml files.
@@ -44,6 +46,9 @@ type PipelineSettings struct {
 	Strict bool `yaml:"strict,omitempty" json:"strict,omitempty"`
 	// OnError is the workflow started when a run fails (ADR 0027); see WorkflowSettings.
 	OnError string `yaml:"onError,omitempty" json:"onError,omitempty" doc:"Workflow started when a run of this pipeline fails, relative to the project; none: no error workflow; empty: the one of project.yaml"`
+	// MaxErrors stops the run when more records than this went to the error links of
+	// all transforms together (S17d); empty: no limit.
+	MaxErrors Limit `yaml:"maxErrors,omitempty" json:"maxErrors,omitempty"`
 }
 
 // Limits of the settings, so that a typo does not take all memory.
@@ -74,7 +79,32 @@ type Transform struct {
 	// Distribution is copy (default) or roundRobin: how records are passed to several
 	// outgoing data links.
 	Distribution string `yaml:"distribution,omitempty" json:"distribution,omitempty"`
+	// MaxErrors stops the run when the transform (all copies together) passes more
+	// records than this to its error links (S17d); empty: no limit.
+	MaxErrors Limit `yaml:"maxErrors,omitempty" json:"maxErrors,omitempty"`
 }
+
+// Limit is a whole number of 0 or more as written in a file, by the rule of the number
+// fields (R5b2): a number, a number as text or ${…}, resolved when the run starts.
+// Empty: no limit.
+type Limit string
+
+// Value returns the number; ok is false for an empty limit and for one with ${…} (see
+// Deferred). A text that is not a whole number of 0 or more is an error.
+func (l Limit) Value() (n int64, ok bool, err error) {
+	s := strings.TrimSpace(string(l))
+	if s == "" || l.Deferred() {
+		return 0, false, nil
+	}
+	n, err = strconv.ParseInt(s, 10, 64)
+	if err != nil || n < 0 {
+		return 0, false, fmt.Errorf("expected a whole number of 0 or more, got %q", string(l))
+	}
+	return n, true, nil
+}
+
+// Deferred reports whether the limit is resolved only when the run starts: it holds ${…}.
+func (l Limit) Deferred() bool { return strings.Contains(string(l), "${") }
 
 // LinkType is the kind of a pipeline link.
 type LinkType string
@@ -175,6 +205,9 @@ func (p *Pipeline) validate() error {
 		default:
 			add(path+".distribution", "%s: invalid distribution %q (expected copy or roundRobin)", label, t.Distribution)
 		}
+		if _, _, err := t.MaxErrors.Value(); err != nil {
+			add(path+".maxErrors", "%s: maxErrors: %v", label, err)
+		}
 	}
 	st := p.Settings
 	if st.BatchSize < 0 || st.BatchSize > MaxBatchSize {
@@ -182,6 +215,9 @@ func (p *Pipeline) validate() error {
 	}
 	if st.BufferSize < 0 || st.BufferSize > MaxBufferSize {
 		add("$.settings.bufferSize", "settings.bufferSize must be between 1 and %d", MaxBufferSize)
+	}
+	if _, _, err := st.MaxErrors.Value(); err != nil {
+		add("$.settings.maxErrors", "settings.maxErrors: %v", err)
 	}
 	if msg := CheckOnErrorPath(st.OnError); msg != "" {
 		add("$.settings.onError", "%s", msg)

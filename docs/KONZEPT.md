@@ -568,8 +568,10 @@ Regeln des Pipeline-Formats (umgesetzt in `internal/model`, Stand S12; das Beisp
   selbst und **keine Zyklen** (Datensätze fließen nur vorwärts). Warnungen: doppelte Links, Transforms ohne Verbindung.
 - Je Transform `copies: n` (1–64 parallele Instanzen, die sich die eingehenden Datensätze teilen; nur für Transforms,
   die jeden Datensatz für sich verarbeiten – nicht für Ein- und Ausgaben) und `distribution: copy | roundRobin` (seit
-  S17c). `settings:` der Pipeline: `batchSize` (Standard 500), `bufferSize` (Datensätze je Link, Standard 10.000,
-  mindestens `batchSize`) und `strict` (ADR 0007). `layout` (Koordinaten je Transform-ID für den Editor) gibt es
+  S17c) sowie `maxErrors: n` (seit S17d: mehr als n Records auf den Fehler-Links brechen die Pipeline ab; Zahl ≥ 0,
+  auch als Text oder `${…}`; ohne Fehler-Link wirkungslos, `runnel validate` warnt). `settings:` der Pipeline:
+  `batchSize` (Standard 500), `bufferSize` (Datensätze je Link, Standard 10.000, mindestens `batchSize`), `strict`
+  (ADR 0007) und `maxErrors` (Grenze über alle Transforms zusammen, S17d). `layout` (Koordinaten je Transform-ID für den Editor) gibt es
   seit S25a1a; `disabled` ist noch ein unbekanntes Feld.
 - `runnel validate` prüft `*.pipeline.yaml` mit; `runnel run` führt Pipelines aus und zeigt am Ende je Transform, wie viele
   Records er gelesen und geschrieben hat (seit S13b).
@@ -831,7 +833,7 @@ flowchart LR
 - **Batching**: Records werden intern in Batches (z. B. 500) übertragen, um Channel-Overhead zu minimieren; für den Transform-Entwickler unsichtbar.
 - **Backpressure** entsteht automatisch: Volle Puffer blockieren den Erzeuger → konstanter Speicher auch bei großen Dateien.
 - **Ende-Signal**: Schließen des Channels propagiert durch den Graphen; die Pipeline ist fertig, wenn alle Transforms beendet sind.
-- **Fehler**: Pro Record → Fehler-Link (falls vorhanden), sonst Pipeline-Abbruch (alle Goroutinen via Context gecancelt). Die Zähler zeigen die Fehler je Transform (`read 4, written 3, errors 1`). Eine Schwelle (`maxErrors`) ist zurückgestellt (Backlog).
+- **Fehler**: Pro Record → Fehler-Link (falls vorhanden), sonst Pipeline-Abbruch (alle Goroutinen via Context gecancelt). Die Zähler zeigen die Fehler je Transform (`read 4, written 3, errors 1`). Eine Schwelle begrenzt die Fehler-Links (seit S17d): `maxErrors: n` am Transform bricht die Pipeline ab, sobald er (alle Kopien zusammen) mehr als n Records auf seine Fehler-Links schickt; `settings.maxErrors` gilt für alle Transforms zusammen. Der Record über der Grenze zählt in `errors`, geht aber nicht mehr auf den Link. Ohne Angabe unbegrenzt.
 - **Metriken** je Transform: gelesen/geschrieben/Fehler/Records pro Sekunde/Puffer-Füllstand – live per Server-Sent Events im Editor (vergleichbar mit dem „Metrics“-Tab in Apache Hop).
 - **Transaktionen**: DB-Outputs mit `commitSize`; optional „Unique Connection“-Modus (eine Transaktion über die ganze Pipeline, Rollback bei Fehler).
 
@@ -1614,7 +1616,7 @@ Die Phasen sind in **kleine, einzeln prüfbare Schritte** (je ein Pull Request) 
 | **0.6 – Komfort** | S44, S46: Datenvorschau, Felder ermitteln | Rund nutzbares Produkt |
 | **0.7 – Erweiterbarkeit** ✅ | S49–S52: Plugin-Protokoll, Go-SDK, Plugin-Verwaltung (MCP-Server S53 nach 1.0, Backlog) | Eigene Konnektoren |
 | **1.0** | [Phase 1.0 – Stabilisierung](ROADMAP.md#phase-10--stabilisierung): R1–R7 nach [ADR 0029](adr/0029-stabilitaet-versionen.md) (öffentliche API, Changelog, Abkündigen, Vertragstest der Golden-Dateien, Durchsicht der Namen), lokaler Secret-Store (S39d), Release Candidate mit Test unter Windows | Release |
-| **Backlog** | Zurückgestellt nach „Tiefe vor Breite“: S20, S21, S23, S56 (Mapping), S25c–e (Executor), S26, S29, S36, S45, S47, S48, `maxErrors`; aus dem Betrieb Secret-Quellen (S39b, S39e–g; S39a mit der Quelle `env` sowie S39d1 und S39d2 mit `local` sind umgesetzt), Netzwerkbetrieb des Editors (S40b), Run-Konfigurationen (S42), Wartung & Monitoring (S43: `/metrics`; Zustand seit S43a, Retention seit S26c, Fehler-Workflow seit S72) ([Roadmap](ROADMAP.md#zurückgestellt-tiefe-vor-breite)); KI-Bausteine (LLM, Agenten, MCP-Client, RAG, Freigaben – ADR 0012), Mail, Shell/PowerShell, JavaScript, Excel, XML, SFTP, weitere DB-Treiber und Transforms, SDKs für weitere Sprachen, Remote-Runner u. a. | nach Bedarf, je ein eigener Schritt |
+| **Backlog** | Zurückgestellt nach „Tiefe vor Breite“: S20, S21, S23, S56 (Mapping), S25c–e (Executor), S26, S29, S36, S45, S47, S48; aus dem Betrieb Secret-Quellen (S39b, S39e–g; S39a mit der Quelle `env` sowie S39d1 und S39d2 mit `local` sind umgesetzt), Netzwerkbetrieb des Editors (S40b), Run-Konfigurationen (S42), Wartung & Monitoring (S43: `/metrics`; Zustand seit S43a, Retention seit S26c, Fehler-Workflow seit S72) ([Roadmap](ROADMAP.md#zurückgestellt-tiefe-vor-breite)); KI-Bausteine (LLM, Agenten, MCP-Client, RAG, Freigaben – ADR 0012), Mail, Shell/PowerShell, JavaScript, Excel, XML, SFTP, weitere DB-Treiber und Transforms, SDKs für weitere Sprachen, Remote-Runner u. a. | nach Bedarf, je ein eigener Schritt |
 
 Die Bausteinlisten in Kap. 12 beschreiben den Zielumfang; was davon wann kommt, regelt die Roadmap.
 

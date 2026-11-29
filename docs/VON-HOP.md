@@ -16,6 +16,7 @@ Palette jedes Wort für sich in Typ, Name und Beschreibung; „set field value�
 | Hop | Link ([ADR 0009](adr/0009-begriff-link.md)) |
 | Hop im Workflow: grün, rot, unbedingt | `when: success`, `failure`, `always`; dazu Ausdrücke als Bedingung (`when: "{{ … }}"`) |
 | Fehlerbehandlung eines Transforms (Error handling) | Fehler-Link (`type: error`) mit den Feldern `_error` und `_errorField` |
+| Max nr of errors allowed (Error handling) | `maxErrors: n` am Transform (mehr als n brechen ab), `settings.maxErrors` für die ganze Pipeline |
 | Info-Stream (z. B. bei Stream lookup) | Info-Link (`type: info`) |
 | Change number of copies | `copies: n` |
 | Rows distribution / Copy rows | `distribution: roundRobin` bzw. `copy` |

@@ -55,7 +55,7 @@ func testRegistry(c *collected) *transform.Registry {
 			})}, nil
 		}})
 	// test.odd passes even values of n on and sends odd ones to its error links.
-	r.Register(transform.Definition{Type: "test.odd", Category: transform.CategoryFlow, Label: "Test", Description: "Test", RecordErrors: true,
+	r.Register(transform.Definition{Type: "test.odd", Category: transform.CategoryFlow, Label: "Test", Description: "Test", RecordErrors: true, Parallel: true,
 		New: func(map[string]any) (transform.Transform, error) {
 			return fn(func(_ context.Context, in <-chan transform.Batch, out *transform.Output) error {
 				for b := range in {

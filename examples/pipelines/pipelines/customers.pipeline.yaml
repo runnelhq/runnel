@@ -3,7 +3,8 @@
 # - "read" reads all columns as text (no field definition).
 # - "types" converts kdnr and umsatz (German format) into numbers. A customer whose
 #   values do not fit ("k. A.") goes over the error link to "rejected", with the reason
-#   in _error, instead of stopping the pipeline.
+#   in _error, instead of stopping the pipeline. More than 10 rejected customers
+#   (maxErrors) point to a broken file: the pipeline stops then.
 # - "active" keeps customers with sales.
 # - "map" keeps three fields under the names the CRM expects; all others are dropped.
 # - "tag" adds the source and the batch number of the run (an expression, once per run).
@@ -29,6 +30,7 @@ transforms:
       delimiter: ";"
   - id: types
     type: core.convert
+    maxErrors: 10
     with:
       fields:
         - { name: kdnr, type: int }
