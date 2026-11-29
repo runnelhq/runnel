@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiBase } from "./api";
-import type { ActionStatus, Counts, LogLine, RunStatus } from "./run";
+import type { ActionStatus, Counts, LogLine, RunStatus } from "./runtypes";
 
 /**
  * The runs of the project from the run history (ADR 0026) for the list of runs (mockup

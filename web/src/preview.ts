@@ -1,6 +1,7 @@
 import { apiBase } from "./api";
 import { APIError } from "./files";
-import type { Counts, RunView } from "./run";
+import type { RunView } from "./run";
+import type { Counts } from "./runtypes";
 import type { Workflow } from "./workflow";
 
 /** Records of a link or of the output of the previewed transform (POST /preview, S44). */

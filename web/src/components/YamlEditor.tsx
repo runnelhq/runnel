@@ -286,7 +286,7 @@ export function YamlEditor(props: {
       v.destroy();
       view.current = null;
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- created once; text, problems and focus follow in the effects below, callbacks via latest
 
   // The text changed elsewhere (undo, redo, a reload): shown unless typed text waits.
   useEffect(() => {

@@ -24,7 +24,7 @@ export function EntrySection(props: PropertiesProps & { list: "parameters" | "ou
   const reveal = target ? focus!.seq : 0;
   useEffect(() => {
     if (target) setOpen(Number(target[1]));
-  }, [reveal]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [reveal]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new focus request (seq) opens the row; target follows from it
   const add = () => {
     const names = new Set(items.map((e) => e.name));
     const base = list === "parameters" ? "PARAM" : "OUTPUT";

@@ -2,11 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiBase } from "./api";
 import { APIError } from "./files";
 import type { RunDetail } from "./runs";
+import type { ActionStatus, Counts, LogLine, RunStatus } from "./runtypes";
 import type { Problem, Workflow } from "./workflow";
-
-/** Status of an action in a run (GET /runs/{id}, docs/dev/API.md). */
-export type ActionStatus = "pending" | "waiting" | "running" | "succeeded" | "failed" | "skipped" | "cancelled";
-export type RunStatus = "running" | "succeeded" | "failed" | "cancelled";
 
 export interface ActionRun {
   status: ActionStatus;
@@ -16,23 +13,6 @@ export interface ActionRun {
   error?: string;
   /** Pipelines: records read, written and passed to error links, once the transform has finished. */
   counts?: Counts;
-}
-
-/** Records of a transform in a pipeline run (pipeline.Counts). */
-export interface Counts {
-  read: number;
-  written: number;
-  errors?: number;
-  /** Records received over the info link (lookup data, S23b). */
-  info?: number;
-}
-
-/** A line of the run log (mockup E8), worded like "runnel run -v". */
-export interface LogLine {
-  time: string;
-  level: "debug" | "info" | "warn" | "error";
-  actionId?: string;
-  message: string;
 }
 
 /** Lines kept per run in the browser (like the server, docs/dev/API.md). */
