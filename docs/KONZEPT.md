@@ -909,7 +909,7 @@ type Transform interface {
   Server je Schritt Input (`with:` nach Variablen und Ausdrücken, mit Quelle; Secret-Felder als Referenz), aufgelöste
   Connection, Output bzw. Fehler, Versuche und die Einträge von `forEach` – nur im Speicher, je Ausführung bzw. Eintrag
   bis 1 MB, je Lauf bis 20 MB, darüber gekürzt; bekannte Secret-Werte maskiert wie im Log. Nicht für Trigger, CLI und
-  Dienst, nie in der Run-Historie ([ADR 0026](adr/0026-run-historie.md), Nachtrag E23a; API in `docs/dev/API.md`).
+  Dienst, nie in der Run-Historie ([ADR 0026](adr/0026-run-historie.md#nachtrag-zusammengefasst-2026-11-29), Nachtrag, Punkt „Daten je Schritt nur im Speicher“ (E23a); API in `docs/dev/API.md`).
   Seit E23d1 (Editor mit E23d2) dazu je Link das Ergebnis der letzten Auswertung – gefolgt, nicht gefolgt oder nicht
   ausgewertet, mit Grund (Status der Quelle, Wert von `when`, Fehler, Quelle übersprungen, Join abgelaufen, Lauf
   beendet) und bei Ausdrücken den Werten ihrer Teile (Operanden von `&&`/`||`/`!` und ihre Pfade, höchstens 10, Werte
