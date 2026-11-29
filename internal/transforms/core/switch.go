@@ -102,7 +102,7 @@ func (t *switchRecords) Process(ctx context.Context, in <-chan transform.Batch, 
 		for _, r := range b {
 			read++
 			for i, cond := range t.conds {
-				ok, err := cond.Bool(out, r)
+				ok, err := cond.Bool(ctx, out, r)
 				if err != nil {
 					failed++
 					if err := out.Fail(r, "", fmt.Errorf("record %d: case %d: %w", read, i+1, err)); err != nil {

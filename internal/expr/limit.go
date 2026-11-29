@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	exprlang "github.com/expr-lang/expr"
@@ -16,56 +17,164 @@ import (
 // length of texts, so that a few operations could double a text again and again, e.g.
 // reduce(1..30, #acc + #acc, 'x'). The operations that make a text longer than their
 // arguments check the length before they allocate it: +, join, replace, replaceRegex,
-// concat, toJSON, string and the text of a value with several parts. A text that is
-// only passed on (e.g. a field of a record) is not limited.
+// concat, toJSON, string, upper, lower, padLeft, padRight, formatDate and the text of
+// a value with several parts. A text that is only passed on (e.g. a field of a record)
+// is not limited. What one evaluation creates in total is limited by MaxTotal.
 const MaxText = 16 << 20
 
 var errTextTooLong = fmt.Errorf("text would be longer than %d bytes", MaxText)
 
-// textLimits replace the built-in functions that can make a text much longer than their
-// arguments by ones with the limit; _cat is + on two texts (see dynamicOps).
-var textLimits = []exprlang.Option{
-	exprlang.Function("_cat", func(p ...any) (any, error) {
+// textLimits replace the built-in functions that can make a text or a list much longer
+// than their arguments by ones with the limits; _cat is + on two texts (see dynamicOps).
+var textLimits = concatOptions(
+	limited("_cat", func(b *budget, p []any) (any, error) {
 		x, okX := p[0].(string)
 		y, okY := p[1].(string)
 		if !okX || !okY {
-			a, b := p[0], p[1]
-			return safe("+", a, b, func() any { return add(a, b) })
+			a, c := p[0], p[1]
+			return safe("+", a, c, func() any { return add(b, a, c) })
 		}
-		if len(x)+len(y) > MaxText {
-			return nil, errTextTooLong
+		if err := b.text(len(x) + len(y)); err != nil {
+			return nil, err
 		}
 		return x + y, nil
 	}, new(func(string, string) string)),
-	exprlang.Function("join", joinText, new(func([]any, string) string), new(func([]any) string),
+	limited("join", joinText, new(func([]any, string) string), new(func([]any) string),
 		new(func([]string, string) string), new(func([]string) string)),
-	exprlang.Function("replace", replaceText,
+	limited("replace", replaceText,
 		new(func(string, string, string) string), new(func(string, string, string, int) string)),
-	exprlang.Function("toJSON", func(p ...any) (any, error) {
-		if textSize(p[0], 0, true, 0) > MaxText {
+	limited("toJSON", func(b *budget, p []any) (any, error) {
+		if textSize(p[0], 0, true, 0, MaxText) > MaxText {
 			return nil, errTextTooLong
 		}
-		return checked(builtinToJSON(p...))
+		v, err := builtinToJSON(p...)
+		return checked(b, v, err)
 	}, new(func(any) string)),
-	exprlang.Function("string", func(p ...any) (any, error) {
-		if textSize(p[0], 0, false, 0) > MaxText {
+	limited("string", func(b *budget, p []any) (any, error) {
+		if textSize(p[0], 0, false, 0, MaxText) > MaxText {
 			return nil, errTextTooLong
 		}
-		return checked(builtin.String(p[0]), nil)
+		return checked(b, builtin.String(p[0]), nil)
 	}, new(func(any) string)),
+	limited("upper", func(b *budget, p []any) (any, error) { return changeCase(b, p[0].(string), true) },
+		new(func(string) string)),
+	limited("lower", func(b *budget, p []any) (any, error) { return changeCase(b, p[0].(string), false) },
+		new(func(string) string)),
+	limited("split", splitText, new(func(string, string) []string), new(func(string, string, int) []string)),
+	limited("keys", func(b *budget, p []any) (any, error) {
+		if len(p) == 1 {
+			if v := reflect.ValueOf(p[0]); v.Kind() == reflect.Map {
+				if err := b.use(v.Len() * entrySize); err != nil {
+					return nil, err
+				}
+			}
+		}
+		return builtinKeys(p...)
+	}, new(func(map[string]any) []any), new(func(any) []any)),
+	limited("fromJSON", func(b *budget, p []any) (any, error) {
+		s, _ := p[0].(string)
+		if err := b.use(len(s) + jsonValues(s)*entrySize); err != nil {
+			return nil, err
+		}
+		return builtinFromJSON(p...)
+	}, new(func(string) any)),
+	minMax("min"), minMax("max"),
+)
+
+func concatOptions(groups ...[]exprlang.Option) []exprlang.Option {
+	var out []exprlang.Option
+	for _, g := range groups {
+		out = append(out, g...)
+	}
+	return out
 }
 
-// add is + of expr-lang with the limit for two texts.
-func add(a, b any) any {
-	if x, ok := a.(string); ok {
-		if y, ok := b.(string); ok {
-			if len(x)+len(y) > MaxText {
-				panic(errTextTooLong)
+// add is + of expr-lang with the limits for two texts.
+func add(b *budget, x, y any) any {
+	if s, ok := x.(string); ok {
+		if t, ok := y.(string); ok {
+			if err := b.text(len(s) + len(t)); err != nil {
+				panic(err)
 			}
-			return x + y
+			return s + t
 		}
 	}
-	return runtime.Add(a, b)
+	return runtime.Add(x, y)
+}
+
+// changeCase is upper or lower. A byte that is no UTF-8 becomes three (U+FFFD), so the
+// length of a long result is counted before it is made.
+func changeCase(b *budget, s string, up bool) (any, error) {
+	to := unicode.ToLower
+	if up {
+		to = unicode.ToUpper
+	}
+	n := len(s)
+	if 3*n > MaxText {
+		n = 0
+		for _, r := range s {
+			n += utf8.RuneLen(to(r))
+		}
+	}
+	if err := b.text(n); err != nil {
+		return nil, err
+	}
+	if up {
+		return strings.ToUpper(s), nil
+	}
+	return strings.ToLower(s), nil
+}
+
+// splitText is the built-in split; each part counts as an entry of a list.
+func splitText(b *budget, p []any) (any, error) {
+	s, sep := p[0].(string), p[1].(string)
+	n := strings.Count(s, sep) + 1
+	if sep == "" {
+		n = utf8.RuneCountInString(s)
+	}
+	if len(p) == 3 {
+		if limit := runtime.ToInt(p[2]); limit >= 0 && limit < n {
+			n = limit
+		}
+	}
+	if err := b.use(n * entrySize); err != nil {
+		return nil, err
+	}
+	if len(p) == 3 {
+		return strings.SplitN(s, sep, runtime.ToInt(p[2])), nil
+	}
+	return strings.Split(s, sep), nil
+}
+
+// jsonValues counts the values of a JSON text at most (commas and brackets outside of
+// texts, plus one): they take far more memory than their text.
+func jsonValues(s string) int {
+	n, quoted, escaped := 1, false, false
+	for i := range len(s) {
+		switch c := s[i]; {
+		case escaped:
+			escaped = false
+		case quoted:
+			escaped, quoted = c == '\\', c != '"'
+		case c == '"':
+			quoted = true
+		case c == ',' || c == '[' || c == '{':
+			n++
+		}
+	}
+	return n
+}
+
+// minMax is the built-in min or max, which looks into lists in lists: it refuses lists
+// that contain the same lists again and again (see maxEntries).
+func minMax(name string) []exprlang.Option {
+	f := builtinFunc(name)
+	return limited(name, func(_ *budget, p []any) (any, error) {
+		if countEntries(p, maxEntries) > maxEntries {
+			return nil, errTooLarge
+		}
+		return f(p...)
+	})
 }
 
 // stringType is the type of _cat for the checker of expr-lang.
@@ -81,22 +190,26 @@ func builtinFunc(name string) func(...any) (any, error) {
 
 // The built-in functions that the ones with the limit call.
 var (
-	builtinJoin    = builtinFunc("join")
-	builtinReplace = builtinFunc("replace")
-	builtinToJSON  = builtinFunc("toJSON")
+	builtinJoin     = builtinFunc("join")
+	builtinReplace  = builtinFunc("replace")
+	builtinToJSON   = builtinFunc("toJSON")
+	builtinKeys     = builtinFunc("keys")
+	builtinFromJSON = builtinFunc("fromJSON")
 )
 
-// checked returns an error instead of a text that is too long (the result of a function
-// whose length could not be known before, e.g. toJSON with escaped characters).
-func checked(v any, err error) (any, error) {
-	if s, ok := v.(string); ok && len(s) > MaxText {
-		return nil, errTextTooLong
+// checked counts a text the evaluation created (and returns an error instead of a text
+// that is too long, e.g. toJSON with escaped characters).
+func checked(b *budget, v any, err error) (any, error) {
+	if s, ok := v.(string); ok && err == nil {
+		if err := b.text(len(s)); err != nil {
+			return nil, err
+		}
 	}
 	return v, err
 }
 
-// joinText is the built-in join with the limit.
-func joinText(p ...any) (any, error) {
+// joinText is the built-in join with the limits.
+func joinText(b *budget, p []any) (any, error) {
 	glue := ""
 	if len(p) == 2 {
 		glue, _ = p[1].(string)
@@ -123,12 +236,15 @@ func joinText(p ...any) (any, error) {
 	if count > 1 && len(glue) > 0 && count-1 > (MaxText-n)/len(glue) {
 		return nil, errTextTooLong
 	}
+	if err := b.text(n + max(count-1, 0)*len(glue)); err != nil {
+		return nil, err
+	}
 	return builtinJoin(p...)
 }
 
-// replaceText is the built-in replace with the limit: the length of the result is known
+// replaceText is the built-in replace with the limits: the length of the result is known
 // from the number of replacements.
-func replaceText(p ...any) (any, error) {
+func replaceText(b *budget, p []any) (any, error) {
 	s, okS := p[0].(string)
 	old, okO := p[1].(string)
 	repl, okR := p[2].(string)
@@ -149,7 +265,8 @@ func replaceText(p ...any) (any, error) {
 			}
 		}
 	}
-	return builtinReplace(p...)
+	v, err := builtinReplace(p...)
+	return checked(b, v, err)
 }
 
 // regexLimit returns an error if replacing the matches of re in s by repl could give a
@@ -173,7 +290,7 @@ func regexLimit(s, repl string, count func() (n, matched int)) error {
 func formatText(v any) (string, error) {
 	switch v.(type) {
 	case []any, []string, map[string]any:
-		if textSize(v, 0, false, 0) > MaxText {
+		if textSize(v, 0, false, 0, MaxText) > MaxText {
 			return "", errTextTooLong
 		}
 	}
@@ -187,9 +304,9 @@ func formatText(v any) (string, error) {
 // textSize adds to n at least the length that v has as text (JSON, or %v of Go); with
 // indent also the indentation of toJSON. It counts at least one byte per entry, so that
 // a list that contains the same list again and again is not walked without end: it stops
-// as soon as the size is larger than MaxText.
-func textSize(v any, depth int, indent bool, n int) int {
-	if n > MaxText {
+// as soon as the size is larger than limit.
+func textSize(v any, depth int, indent bool, n, limit int) int {
+	if n > limit {
 		return n
 	}
 	sep := 1
@@ -201,21 +318,21 @@ func textSize(v any, depth int, indent bool, n int) int {
 		return n + len(v)
 	case []string:
 		for _, s := range v {
-			if n += len(s) + sep; n > MaxText {
+			if n += len(s) + sep; n > limit {
 				return n
 			}
 		}
 		return n + 2
 	case []any:
 		for _, e := range v {
-			if n = textSize(e, depth+1, indent, n+sep); n > MaxText {
+			if n = textSize(e, depth+1, indent, n+sep, limit); n > limit {
 				return n
 			}
 		}
 		return n + 2
 	case map[string]any:
 		for k, e := range v {
-			if n = textSize(e, depth+1, indent, n+len(k)+sep+1); n > MaxText {
+			if n = textSize(e, depth+1, indent, n+len(k)+sep+1, limit); n > limit {
 				return n
 			}
 		}

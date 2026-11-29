@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"strings"
@@ -29,7 +30,7 @@ type runContext struct {
 }
 
 // newRunContext evaluates expressions in parameter defaults and prepares the context.
-func (r *Runner) newRunContext(runID string, started time.Time) (*runContext, error) {
+func (r *Runner) newRunContext(ctx context.Context, runID string, started time.Time) (*runContext, error) {
 	// Without a scope, vars and params come from the parameter defaults alone.
 	scope := r.opts.Scope
 	if scope == nil {
@@ -56,7 +57,7 @@ func (r *Runner) newRunContext(runID string, started time.Time) (*runContext, er
 			continue
 		}
 		c.fill(scope.ReplaceLayer(model.ParameterDefaultsLayer, defaults), r.w.Parameters)
-		v, err := r.evalText(p.Default, r.expandWith(scope), c.values(nil))
+		v, err := r.evalText(ctx, p.Default, r.expandWith(scope), c.values(nil))
 		if err != nil {
 			return nil, fmt.Errorf("parameter %q: default value: %w", p.Name, err)
 		}
@@ -128,7 +129,7 @@ func (r *Runner) template(text string) (*expr.Template, error) {
 
 // evalText resolves ${…} references and then evaluates {{ … }} expressions (ADR 0006).
 // A text that is one expression keeps the type of its result.
-func (r *Runner) evalText(text string, scope *vars.Scope, values map[string]any) (any, error) {
+func (r *Runner) evalText(ctx context.Context, text string, scope *vars.Scope, values map[string]any) (any, error) {
 	if scope != nil {
 		var err error
 		if text, err = scope.Expand(text); err != nil {
@@ -142,12 +143,12 @@ func (r *Runner) evalText(text string, scope *vars.Scope, values map[string]any)
 	if err != nil {
 		return nil, err
 	}
-	return t.Eval(values)
+	return t.EvalContext(ctx, values)
 }
 
 // condition evaluates the expression condition of a link; the result must be true or
 // false. It also returns the text after ${…} and its template (nil if there is none).
-func (r *Runner) condition(when string, scope *vars.Scope, values map[string]any) (bool, string, *expr.Template, error) {
+func (r *Runner) condition(ctx context.Context, when string, scope *vars.Scope, values map[string]any) (bool, string, *expr.Template, error) {
 	if scope != nil {
 		expanded, err := scope.Expand(when)
 		if err != nil {
@@ -159,7 +160,7 @@ func (r *Runner) condition(when string, scope *vars.Scope, values map[string]any
 	if err != nil {
 		return false, when, nil, err
 	}
-	ok, err := t.EvalBool(values)
+	ok, err := t.EvalBoolContext(ctx, values)
 	return ok, when, t, err
 }
 
@@ -186,7 +187,7 @@ func asText(with map[string]any, reg *action.Registry, typ string) map[string]an
 	return out
 }
 
-func (r *Runner) evalWith(a *model.Action, scope *vars.Scope, values map[string]any) (map[string]any, error) {
+func (r *Runner) evalWith(ctx context.Context, a *model.Action, scope *vars.Scope, values map[string]any) (map[string]any, error) {
 	if a.With == nil {
 		return nil, nil
 	}
@@ -243,7 +244,7 @@ func (r *Runner) evalWith(a *model.Action, scope *vars.Scope, values map[string]
 				if s, isText := x.(string); isText && strings.Contains(s, "${secret:") {
 					e[name], err = expandSecret(s, scope)
 				} else {
-					e[name], err = r.evalValue(x, scope, values)
+					e[name], err = r.evalValue(ctx, x, scope, values)
 				}
 				if err != nil {
 					return nil, fmt.Errorf("%s.%s: %w", k, name, err)
@@ -262,7 +263,7 @@ func (r *Runner) evalWith(a *model.Action, scope *vars.Scope, values map[string]
 			out[k] = e
 			continue
 		}
-		e, err := r.evalValue(v, scope, values)
+		e, err := r.evalValue(ctx, v, scope, values)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", k, err)
 		}
@@ -274,14 +275,14 @@ func (r *Runner) evalWith(a *model.Action, scope *vars.Scope, values map[string]
 	return out, nil
 }
 
-func (r *Runner) evalValue(v any, scope *vars.Scope, values map[string]any) (any, error) {
+func (r *Runner) evalValue(ctx context.Context, v any, scope *vars.Scope, values map[string]any) (any, error) {
 	switch v := v.(type) {
 	case string:
-		return r.evalText(v, scope, values)
+		return r.evalText(ctx, v, scope, values)
 	case map[string]any:
 		out := make(map[string]any, len(v))
 		for k, e := range v {
-			x, err := r.evalValue(e, scope, values)
+			x, err := r.evalValue(ctx, e, scope, values)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", k, err)
 			}
@@ -291,7 +292,7 @@ func (r *Runner) evalValue(v any, scope *vars.Scope, values map[string]any) (any
 	case []any:
 		out := make([]any, len(v))
 		for i, e := range v {
-			x, err := r.evalValue(e, scope, values)
+			x, err := r.evalValue(ctx, e, scope, values)
 			if err != nil {
 				return nil, fmt.Errorf("[%d]: %w", i, err)
 			}

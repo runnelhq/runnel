@@ -98,7 +98,7 @@ func isExpression(v any) bool {
 	return ok && expr.Contains(s)
 }
 
-func (t *constant) Process(_ context.Context, in <-chan transform.Batch, out *transform.Output) error {
+func (t *constant) Process(ctx context.Context, in <-chan transform.Batch, out *transform.Output) error {
 	values := make([]any, len(t.Fields))
 	for i, f := range t.Fields {
 		values[i] = f.Value
@@ -108,7 +108,7 @@ func (t *constant) Process(_ context.Context, in <-chan transform.Batch, out *tr
 			}
 			continue
 		}
-		v, err := t.exprs[i].Eval(out.Values())
+		v, err := t.exprs[i].EvalContext(ctx, out.Values())
 		if err == nil {
 			v, err = record.Normalize(v)
 		}

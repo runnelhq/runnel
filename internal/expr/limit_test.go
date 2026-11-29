@@ -56,7 +56,7 @@ func TestTextLimitErrors(t *testing.T) {
 		"{{ string(vars.half) + string(vars.half) }}",
 		"{{ join(vars.list, '') }}",
 		"{{ join(map(1..1000, 'x'), vars.half) }}",
-		"{{ join(split(vars.half, ''), '--') }}",
+		"{{ join(split(vars.half, 'xxxxxxxx'), '-----------------') }}",
 		"{{ replace(vars.half, 'x', 'yy') }}",
 		"{{ replace(vars.half, '', 'y') }}",
 		"{{ replace(string(vars.half), 'x', 'yy', -1) }}",

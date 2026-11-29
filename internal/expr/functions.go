@@ -20,15 +20,6 @@ var functions = []exprlang.Option{
 	dateFunc("addDays", func(t time.Time, n int) any { return t.AddDate(0, 0, n) }),
 	dateFunc("addHours", func(t time.Time, n int) any { return t.Add(time.Duration(n) * time.Hour) }),
 	dateFunc("addMonths", func(t time.Time, n int) any { return t.AddDate(0, n, 0) }),
-	exprlang.Function("formatDate", func(p ...any) (any, error) {
-		t, err := toTime(p[0])
-		if err != nil {
-			return nil, err
-		}
-		return FormatDate(t, toString(p[1]))
-	}, new(func(time.Time, string) string), new(func(string, string) string)),
-	exprlang.Function("parseDate", func(p ...any) (any, error) { return ParseDate(toString(p[0]), toString(p[1])) },
-		new(func(string, string) time.Time)),
 	exprlang.Function("dayOfWeek", func(p ...any) (any, error) {
 		t, err := toTime(p[0])
 		if err != nil {
@@ -47,55 +38,6 @@ var functions = []exprlang.Option{
 		}
 		return diffDays(a, b), nil
 	}),
-
-	exprlang.Function("padLeft", func(p ...any) (any, error) { return pad("padLeft", p, true) },
-		new(func(string, int) string), new(func(string, int, string) string)),
-	exprlang.Function("padRight", func(p ...any) (any, error) { return pad("padRight", p, false) },
-		new(func(string, int) string), new(func(string, int, string) string)),
-	exprlang.Function("substr", func(p ...any) (any, error) {
-		r := []rune(toString(p[0]))
-		start, err := toInt(p[1])
-		if err != nil {
-			return nil, err
-		}
-		start = clamp(start, len(r))
-		end := len(r)
-		if len(p) > 2 {
-			n, err := toInt(p[2])
-			if err != nil {
-				return nil, err
-			}
-			end = clamp(start+max(n, 0), len(r))
-		}
-		return string(r[start:end]), nil
-	}, new(func(string, int) string), new(func(string, int, int) string)),
-	exprlang.Function("left", func(p ...any) (any, error) {
-		r := []rune(toString(p[0]))
-		n, err := toInt(p[1])
-		if err != nil {
-			return nil, err
-		}
-		return string(r[:clamp(n, len(r))]), nil
-	}, new(func(string, int) string)),
-	exprlang.Function("right", func(p ...any) (any, error) {
-		r := []rune(toString(p[0]))
-		n, err := toInt(p[1])
-		if err != nil {
-			return nil, err
-		}
-		return string(r[len(r)-clamp(n, len(r)):]), nil
-	}, new(func(string, int) string)),
-	exprlang.Function("normalize", func(p ...any) (any, error) { return normalize(toString(p[0])), nil },
-		new(func(string) string)),
-
-	exprlang.Function("concat", concat, new(func(string, ...any) string)),
-	exprlang.Function("replaceRegex", replaceRegex, new(func(string, string, string) string)),
-
-	// Paths (S64): / and \ both separate, as on Windows; nothing touches the disk.
-	exprlang.Function("basename", func(p ...any) (any, error) { return baseName(toString(p[0])), nil }, new(func(string) string)),
-	exprlang.Function("dirname", func(p ...any) (any, error) { return dirName(toString(p[0])), nil }, new(func(string) string)),
-	exprlang.Function("ext", func(p ...any) (any, error) { return extOf(toString(p[0])), nil }, new(func(string) string)),
-
 	exprlang.Function("coalesce", func(p ...any) (any, error) {
 		for _, v := range p {
 			if !isEmpty(v) {
@@ -112,16 +54,94 @@ var functions = []exprlang.Option{
 	}),
 }
 
+// textFunctions are the functions of the library with texts: they count what they
+// create in the budget of the evaluation (limited, MaxTotal).
+var textFunctions = concatOptions(
+	limited("formatDate", func(b *budget, p []any) (any, error) {
+		t, err := toTime(p[0])
+		if err != nil {
+			return nil, err
+		}
+		s, err := FormatDate(t, toString(b, p[1]))
+		return checked(b, s, err)
+	}, new(func(time.Time, string) string), new(func(string, string) string)),
+	limited("parseDate", func(b *budget, p []any) (any, error) { return ParseDate(toString(b, p[0]), toString(b, p[1])) },
+		new(func(string, string) time.Time)),
+
+	limited("padLeft", func(b *budget, p []any) (any, error) { return pad(b, "padLeft", p, true) },
+		new(func(string, int) string), new(func(string, int, string) string)),
+	limited("padRight", func(b *budget, p []any) (any, error) { return pad(b, "padRight", p, false) },
+		new(func(string, int) string), new(func(string, int, string) string)),
+	// substr, left and right count in characters (runes) and return a part of the text.
+	limited("substr", func(b *budget, p []any) (any, error) {
+		s := toString(b, p[0])
+		start, err := toInt(p[1])
+		if err != nil {
+			return nil, err
+		}
+		i := runeIndex(s, start)
+		if len(p) > 2 {
+			n, err := toInt(p[2])
+			if err != nil {
+				return nil, err
+			}
+			return s[i : i+runeIndex(s[i:], n)], nil
+		}
+		return s[i:], nil
+	}, new(func(string, int) string), new(func(string, int, int) string)),
+	limited("left", func(b *budget, p []any) (any, error) {
+		s := toString(b, p[0])
+		n, err := toInt(p[1])
+		if err != nil {
+			return nil, err
+		}
+		return s[:runeIndex(s, n)], nil
+	}, new(func(string, int) string)),
+	limited("right", func(b *budget, p []any) (any, error) {
+		s := toString(b, p[0])
+		n, err := toInt(p[1])
+		if err != nil {
+			return nil, err
+		}
+		count := utf8.RuneCountInString(s)
+		return s[runeIndex(s, count-clamp(n, count)):], nil
+	}, new(func(string, int) string)),
+	limited("normalize", func(b *budget, p []any) (any, error) { return checked(b, normalize(toString(b, p[0])), nil) },
+		new(func(string) string)),
+
+	limited("concat", concat, new(func(string, ...any) string)),
+	limited("replaceRegex", replaceRegex, new(func(string, string, string) string)),
+
+	// Paths (S64): / and \ both separate, as on Windows; nothing touches the disk.
+	limited("basename", func(b *budget, p []any) (any, error) { return baseName(toString(b, p[0])), nil }, new(func(string) string)),
+	limited("dirname", func(b *budget, p []any) (any, error) { return dirName(toString(b, p[0])), nil }, new(func(string) string)),
+	limited("ext", func(b *budget, p []any) (any, error) { return extOf(toString(b, p[0])), nil }, new(func(string) string)),
+)
+
+// runeIndex is the byte position of character n of s, from 0 to len(s).
+func runeIndex(s string, n int) int {
+	if n <= 0 {
+		return 0
+	}
+	for i := range s {
+		if n == 0 {
+			return i
+		}
+		n--
+	}
+	return len(s)
+}
+
 // concat joins the values after the separator as text and leaves out empty ones (nothing,
 // empty text or only spaces), so that no separator stands alone: concat(', ', ”, 'Köln')
 // is "Köln". Lists count with their entries; numbers and dates are written as by Format.
-func concat(p ...any) (any, error) {
+func concat(b *budget, p []any) (any, error) {
 	if len(p) == 0 {
 		return nil, fmt.Errorf("concat expects a separator and values, e.g. concat(', ', a, b)")
 	}
 	sep, ok := p[0].(string)
 	if !ok {
-		return nil, fmt.Errorf("concat: the first argument is the separator (a text), got %s", Format(p[0]))
+		return nil, fmt.Errorf("concat: the first argument is the separator (a text), got %s", brief(p[0]))
 	}
 	var parts []string
 	// size counts the text so far and each entry of a list, so that a list that contains
@@ -158,7 +178,7 @@ func concat(p ...any) (any, error) {
 			return nil, err
 		}
 	}
-	return strings.Join(parts, sep), nil
+	return checked(b, strings.Join(parts, sep), nil)
 }
 
 // dateFunc declares f(date, number) for a date given as date or text.
@@ -187,9 +207,9 @@ func toTime(v any) (time.Time, error) {
 				return t, nil
 			}
 		}
-		return time.Time{}, fmt.Errorf("%q is not a date (expected e.g. 2026-11-19 or 2026-11-19T14:30:00)", v)
+		return time.Time{}, fmt.Errorf("%q is not a date (expected e.g. 2026-11-19 or 2026-11-19T14:30:00)", brief(v))
 	}
-	return time.Time{}, fmt.Errorf("expected a date, got %s", Format(v))
+	return time.Time{}, fmt.Errorf("expected a date, got %s", brief(v))
 }
 
 // toInt accepts whole numbers of any type, also as float64 (numbers from YAML or JSON).
@@ -206,16 +226,20 @@ func toInt(v any) (int, error) {
 			return int(v), nil
 		}
 	}
-	return 0, fmt.Errorf("expected a whole number, got %s", Format(v))
+	return 0, fmt.Errorf("expected a whole number, got %s", brief(v))
 }
 
-// toString writes a value that is not a text as by Format; a text longer than MaxText
-// ends the expression with an error (expr-lang turns the panic into one).
-func toString(v any) string {
+// toString writes a value that is not a text as by Format and counts it in the budget; a
+// text longer than MaxText ends the expression with an error (expr-lang turns the panic
+// into one).
+func toString(b *budget, v any) string {
 	if s, ok := v.(string); ok {
 		return s
 	}
 	s, err := formatText(v)
+	if err == nil {
+		err = b.use(len(s))
+	}
 	if err != nil {
 		panic(err)
 	}
@@ -251,8 +275,8 @@ func diffDays(a, b time.Time) int {
 // keeps one call below a few MiB.
 const MaxPadLength = 1 << 20
 
-func pad(name string, p []any, left bool) (any, error) {
-	s := toString(p[0])
+func pad(b *budget, name string, p []any, left bool) (any, error) {
+	s := toString(b, p[0])
 	n, err := toInt(p[1])
 	if err != nil {
 		return nil, err
@@ -262,7 +286,7 @@ func pad(name string, p []any, left bool) (any, error) {
 	}
 	with := " "
 	if len(p) > 2 {
-		with = toString(p[2])
+		with = toString(b, p[2])
 	}
 	if with == "" {
 		return nil, fmt.Errorf("the padding text must not be empty")
@@ -271,11 +295,34 @@ func pad(name string, p []any, left bool) (any, error) {
 	if missing <= 0 {
 		return s, nil
 	}
-	fill := []rune(strings.Repeat(with, missing/utf8.RuneCountInString(with)+1))[:missing]
-	if left {
-		return string(fill) + s, nil
+	// The fill repeats the characters of with up to missing (a byte that is no UTF-8
+	// becomes U+FFFD); its length is counted before the text is made.
+	fill := func(write func(rune)) {
+		for n := missing; n > 0; {
+			for _, r := range with {
+				if n == 0 {
+					break
+				}
+				write(r)
+				n--
+			}
+		}
 	}
-	return s + string(fill), nil
+	size := len(s)
+	fill(func(r rune) { size += utf8.RuneLen(r) })
+	if err := b.text(size); err != nil {
+		return nil, err
+	}
+	var out strings.Builder
+	out.Grow(size)
+	if !left {
+		out.WriteString(s)
+	}
+	fill(func(r rune) { out.WriteRune(r) })
+	if left {
+		out.WriteString(s)
+	}
+	return out.String(), nil
 }
 
 func clamp(i, n int) int {
@@ -284,10 +331,21 @@ func clamp(i, n int) int {
 
 var umlauts = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "Ä", "Ae", "Ö", "Oe", "Ü", "Ue", "ß", "ss")
 
-// normalize replaces German umlauts and ß, and collapses white space.
+// normalize replaces German umlauts and ß, and collapses white space (into one text,
+// without a list of the words).
 func normalize(s string) string {
-	s = umlauts.Replace(s)
-	return strings.Join(strings.FieldsFunc(s, unicode.IsSpace), " ")
+	if strings.ContainsAny(s, "äöüÄÖÜß") {
+		s = umlauts.Replace(s)
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for word := range strings.FieldsFuncSeq(s, unicode.IsSpace) {
+		if b.Len() > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteString(word)
+	}
+	return b.String()
 }
 
 // isEmpty is true for nil, texts of only white space and empty lists or maps.
@@ -323,6 +381,9 @@ var datePatterns = []struct{ pattern, layout string }{
 	{"XXX", "Z07:00"}, {"Z", "-0700"},
 }
 
+// maxDatePattern is the longest date pattern; real ones have a few dozen characters.
+const maxDatePattern = 256
+
 type dateToken struct {
 	literal bool
 	text    string // the literal text, or the Go layout of a pattern letter group
@@ -331,8 +392,12 @@ type dateToken struct {
 
 // tokens splits a pattern like "dd.MM.yyyy 'at' HH:mm" into pattern letters (as Go
 // layouts) and literal text. Text in single quotes is literal (” is a quote); letters
-// outside quotes must be pattern letters, digits must be quoted.
+// outside quotes must be pattern letters, digits must be quoted. A pattern has at most
+// maxDatePattern bytes: each character becomes a part, and a part like MMMM a longer text.
 func tokens(pattern string) ([]dateToken, error) {
+	if len(pattern) > maxDatePattern {
+		return nil, fmt.Errorf("the date pattern is longer than %d characters", maxDatePattern)
+	}
 	var out []dateToken
 	for i := 0; i < len(pattern); {
 		c := pattern[i]
@@ -433,7 +498,7 @@ func ParseDate(s, pattern string) (time.Time, error) {
 	}
 	t, err := time.ParseInLocation(b.String(), s, time.Local)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("parseDate: %q does not match the pattern %q", s, pattern)
+		return time.Time{}, fmt.Errorf("parseDate: %q does not match the pattern %q", brief(s), pattern)
 	}
 	return t, nil
 }

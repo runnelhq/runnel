@@ -123,7 +123,7 @@ func (t *calculate) Process(ctx context.Context, in <-chan transform.Batch, out 
 					r.Set(f.Name, t.fixed[i])
 					continue
 				}
-				v, err := t.exprs[i].Value(out, r)
+				v, err := t.exprs[i].Value(ctx, out, r)
 				if err == nil {
 					v, err = record.Normalize(v)
 				}

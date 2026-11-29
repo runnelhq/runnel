@@ -64,7 +64,7 @@ func TestReplaceRegex(t *testing.T) {
 // The cache keeps at most maxPatterns compiled patterns.
 func TestPatternCache(t *testing.T) {
 	for i := range maxPatterns + 10 {
-		if _, err := compilePattern(fmt.Sprintf("a{%d}", i%1000)); err != nil {
+		if _, err := compilePattern("replaceRegex", fmt.Sprintf("a{%d}", i%1000)); err != nil {
 			t.Fatal(err)
 		}
 	}

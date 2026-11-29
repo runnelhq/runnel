@@ -228,6 +228,26 @@ func TestEvaluateRefused(t *testing.T) {
 			t.Fatal("the slot of the evaluation was not freed")
 		}
 	}
+
+	// An evaluation that would take minutes stops soon after the time limit, so that its
+	// slot is free again (before, it ran to its end).
+	EvalTimeout = 50 * time.Millisecond
+	res = evaluate(t, s, evalRun(id, "{{ let l = 1..1000; sum(l, sum(l, sum(l, #))) }}", field))
+	if res.Error == nil || !strings.Contains(res.Error.Message, "took longer than") {
+		t.Errorf("time limit: %+v", res)
+	}
+	for deadline := time.Now().Add(2 * time.Second); len(evalSlots) > 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the evaluation did not stop")
+		}
+	}
+	// A result that contains the same list again and again is refused, not walked
+	// without end for the answer.
+	EvalTimeout = 5 * time.Second
+	res = evaluate(t, s, evalRun(id, "{{ reduce(1..40, [#acc, #acc], 1) }}", field))
+	if res.Error == nil || !strings.Contains(res.Error.Message, "the result has more than 10000000 entries") {
+		t.Errorf("shared lists: %+v", res)
+	}
 }
 
 // A request with the context of a step of a run (E25a): the cost per keystroke.

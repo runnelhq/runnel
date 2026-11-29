@@ -290,7 +290,7 @@ func (s *scheduler) follows(li int, ok bool, result map[string]any, ev *LinkEval
 			t    *expr.Template
 			err  error
 		)
-		taken, when, t, err = s.r.condition(l.When, s.rc.scope, values)
+		taken, when, t, err = s.r.condition(s.ctx, l.When, s.rc.scope, values)
 		reason = ReasonCondition
 		if err != nil {
 			err = fmt.Errorf("link #%d (%s → %s): %w", li+1, l.From, l.To, err)

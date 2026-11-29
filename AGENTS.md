@@ -39,7 +39,7 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
 | `internal/model/` | Dateiformate (Workflow, Pipeline, Project, Environment, Trigger, Connection, Plugin), Laden, Feld- und Graph-Prüfung, Namensräume |
 | `internal/vars/` | `${…}`-Variablen und Ebenen |
 | `internal/paths/` | Relative Pfade von Actions und Transforms auflösen: Bezugsordner eines Laufs im Kontext (Projektordner, ADR 0020) |
-| `internal/expr/` | Ausdrücke `{{ … }}` (expr-lang), Funktionsbibliothek, Dokumentation für den Editor, Teile einer Bedingung mit ihren Werten (`parts.go`; E23d1) |
+| `internal/expr/` | Ausdrücke `{{ … }}` (expr-lang), Funktionsbibliothek, Dokumentation für den Editor, Teile einer Bedingung mit ihren Werten (`parts.go`; E23d1), Grenzen je Text und Budget je Auswertung mit Abbruch über den Kontext (`limit.go`, `budget.go`) |
 | `internal/format/` | Zahlen- und Datumsformate (z. B. `#.##0,00`, `dd.MM.yyyy`), Typvorschlag für „Felder ermitteln“ (`propose.go`) |
 | `internal/schema/` | JSON Schema aus Konfigurations-Structs (Tags `json`, `doc`, `schema`; ADR 0014) und aus den Dateiformaten in `internal/model` (`ForFile`, Namen aus `yaml`; S58) |
 | `internal/engine/workflow/` | Workflow-Engine (`engine.go`: Prepare/Run, `scheduler.go`: Parallelität, Join, Timeouts) |

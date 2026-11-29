@@ -177,7 +177,7 @@ when:      "{{ result.rows > 0 }}"
 ## Nachtrag (zusammengefasst 2026-11-29)
 
 Beim Umsetzen festgelegt. Zusammengefasst aus den Nachträgen vom 2026-11-20 (S35), 2026-11-22 (S16e), 2026-11-23
-(S64, S65), 2026-11-24 (S69), 2026-11-26 (R5a) und 2026-11-29 (E25a und zwei Fixes zu Grenzen); der Schritt steht je
+(S64, S65), 2026-11-24 (S69), 2026-11-26 (R5a) und 2026-11-29 (E25a und drei Fixes zu Grenzen); der Schritt steht je
 Punkt in Klammern.
 
 ### Editor
@@ -277,9 +277,9 @@ Punkt in Klammern.
   - **Nichts wird behalten oder geloggt:** Ausdruck, Daten und Ergebnis stehen weder im Log noch in einer Datei; der
     Server behält nach der Antwort nichts.
   - **Grenzen des Endpunkts:** Body höchstens 1 MiB (`413`), Ausdruck höchstens 16 KiB (`400`), höchstens 2
-    Auswertungen zugleich (`429`), Zeitgrenze 1 s, Ergebnis höchstens 64 KB (gekürzt), höchstens 10 Teile. expr-lang
-    lässt sich nicht abbrechen: Nach der Zeitgrenze antwortet der Server mit einem Fehler, die Auswertung belegt ihren
-    Platz aber, bis sie endet – so laufen nie mehr als zwei.
+    Auswertungen zugleich (`429`), Zeitgrenze 1 s, Ergebnis höchstens 64 KB (gekürzt), höchstens 10 Teile. Nach der
+    Zeitgrenze endet die Auswertung (siehe Abbruch unter [Grenzen bei der Auswertung](#grenzen-bei-der-auswertung)),
+    und ihr Platz ist wieder frei.
   - **Keine Nebenwirkungen:** Die Funktionen lesen weder Dateien noch Netz; Ausprobieren startet keine Action und
     ändert keine Datei.
 
@@ -318,10 +318,75 @@ Projekts oder vom lokalen Editor, nicht von außen; die Grenzen schützen vor Ve
     nur bei großen Texten. Listen und Objekte, die als Text eingefügt werden (`concat`, `toJSON`, `string`, ein Wert
     mit mehreren Teilen), werden vorher gemessen, mit mindestens einem Byte je Eintrag; eine Liste, die dieselbe Liste
     vielfach enthält, endet so schnell mit dem Fehler.
-  - **Verworfen:** ein eigener Operator (expr-lang erlaubt Überladen nur für bestimmte Typen, nicht für `string`);
-    ein Budget je Auswertung über alle Texte (expr-lang gibt eigenen Funktionen keinen Zugriff auf die laufende
-    Auswertung, und `env` ist das gemeinsame Objekt des Aufrufers).
+  - **Verworfen:** ein eigener Operator (expr-lang erlaubt Überladen nur für bestimmte Typen, nicht für `string`).
   - **Kosten:** `+` auf Texten bekannten Typs ist ein Funktionsaufruf (rund +60 ns und eine Allokation je
     Auswertung); `+` auf Feldern war es schon.
-  - **Noch offen:** Die Grenze gilt für jeden Text einzeln; viele Texte bis 16 MiB in einer Liste
-    (`map(1..1000, s + s)`) begrenzt nur das Speicherbudget der Listen.
+- **Budget je Auswertung** (zweiter Fix): Die Grenze je Text ließ Lücken: viele große Texte in einer Liste
+  (`map(1..1000, s + 'x')` mit 1 MiB belegte 1 GiB), `split(s, '')` in einer Listenfunktion (14 GiB), Vergleiche mit
+  exponentieller Laufzeit und Ausdrücke, die sich nicht abbrechen ließen. Jede Auswertung hat deshalb ein **Budget**
+  (`internal/expr/budget.go`):
+  - **Insgesamt höchstens 64 MiB** (`MaxTotal`) erzeugte Texte und Listen: Texte mit ihrer Länge, die Teile von
+    `split`, die Schlüssel von `keys` und die Werte von `fromJSON` mit 32 Bytes je Eintrag (ein Wert mit Typ und der
+    Kopf eines Textes; `fromJSON` zählt die Werte vorher aus Kommas und Klammern), jeder Eintrag von `groupBy` mit
+    128 Bytes (gemessen rund 170). 64 MiB sind vier Texte der größten Länge: Ein Ausdruck, der einen großen Text ein
+    paar Mal umformt, passt; einer, der ihn hundertfach wiederholt, endet mit `the expression creates more than
+    67108864 bytes of texts and lists`. Das Budget gilt je Auswertung, also je Datensatz; mit einer Auswertung je
+    Transform zur Zeit braucht eine Pipeline so höchstens 64 MiB je Transform.
+  - **Vergleiche:** `==`, `!=` und `in` verglichen Listen in Listen Eintrag für Eintrag – eine Liste, die die Liste
+    davor zweimal enthält (`reduce(1..40, [#acc, #acc], 1)`), hat 2^40 Einträge: `a == a` dauerte mit 2^25 schon
+    0,3 s, mit 2^40 Tage; `max` und `min` sahen genauso hinein (2^24: 0,6 s, 256 MiB). Jetzt ist dieselbe Liste sofort
+    gleich, sonst werden höchstens 10.000.000 Einträge angesehen (`maxEntries`; `the values have more than 10000000
+    entries (lists in lists) and cannot be compared`). Maps vergleicht weiter `reflect.DeepEqual`, das jedes Paar nur
+    einmal ansieht. Dafür werden `==` und `!=` auch auf Listen und Maps bekannten Typs und `in` mit einem Wert
+    unbekannten Typs zu Funktionen; `in` mit einer ausgeschriebenen Liste (`x in ['a', 'b']`) bleibt der schnelle
+    Operator von expr-lang.
+  - **Ergebnisse:** Ein Ergebnis mit mehr als 10.000.000 Einträgen in Listen und Maps (nur möglich mit denselben
+    Listen vielfach) oder tiefer als 10.000 Ebenen (wie die JSON-Leser) ist ein Fehler, damit nicht jeder, der den
+    Wert benutzt (JSON fürs Log, die Antwort an den Editor, `record.Normalize`), ihn ohne Ende durchläuft. Ein Wert
+    ohne Listen kostet dabei nichts.
+  - **Vervielfacher:** `upper` und `lower` (ein Byte, das kein UTF-8 ist, wird zu drei) zählen große Ergebnisse vorher;
+    `formatDate` und `parseDate` nehmen Muster bis 256 Zeichen (jedes Zeichen wurde ein Teil von 56 Bytes, `MMMM` ein
+    Monatsname); `substr`, `left` und `right` geben einen Teil des Textes zurück statt eine Liste der Zeichen (4 Bytes
+    je Zeichen) anzulegen – Bytes, die kein UTF-8 sind, bleiben dabei, wie sie sind; `normalize` bildet keine Liste
+    der Wörter mehr (2 MiB: 107 statt 16 MiB), `padLeft` und `padRight` keine Liste der Füllzeichen; `matches` mit
+    einem Muster, das nicht ausgeschrieben ist, übersetzt es nur einmal und höchstens 4.096 Zeichen lang (wie
+    `replaceRegex`; 2 MiB Muster dauerten 1,8 s mit 1,1 GiB). Meldungen mit Werten (`expected a whole number, got …`,
+    `parseDate`) kürzen sie auf rund 100 Zeichen. `trim`, `basename`, `dirname`, `ext`, `hasPrefix`, `int`, `float`,
+    `len`, `first`, `last` und die Operatoren `contains`, `startsWith`, `endsWith` erzeugen höchstens so viel wie ihre
+    Argumente; `sortBy`, `map` und `filter` zählt schon das Speicherbudget von expr-lang, ebenso Bereiche (`1..1e9`
+    endet sofort).
+  - **Abbruch:** expr-lang kann eine Auswertung nicht abbrechen (kein Kontext, keine Hooks in v1.17.8). Die Auswertung
+    prüft deshalb selbst, ob ihr Kontext geendet hat: in jeder Funktion mit Budget und in jeder Runde einer
+    Listenfunktion (`map`, `filter`, `all`, `sum`, `reduce` …, über einen Aufruf von `$t` vor der Bedingung). Sie endet
+    dann mit `the evaluation was stopped: the run was cancelled or its time is up` (mit `context.Canceled` bzw.
+    `context.DeadlineExceeded` darunter). Den Kontext geben `EvalContext`, `EvalBoolContext` und `TryContext`: der
+    Lauf eines Workflows (Abbruch, `timeout` des Workflows und der Action), die Pipeline (Kontext von `Process` in
+    `core.filter`, `core.switch`, `core.calculate`, `core.constant`) und `POST /api/v1/expressions/eval` (1 s). Eine
+    Milliarde Runden (`sum(l, sum(l, sum(l, #)))` mit `l = 1..1000`, ohne Abbruch rund 40 s) endet so kurz nach der
+    Zeitgrenze, und der Platz der Auswertung im Server ist wieder frei. `$t` ist eine Variable vom Typ
+    `func(...any) any`, die expr-lang ohne Argumente und ohne Allokation aufruft (rund 2–10 ns je Runde; als Funktion
+    mit dem Budget als Argument waren es 40 ns).
+  - **Wie:** expr-lang gibt eigenen Funktionen keinen Zugang zur laufenden Auswertung, und `env` ist das gemeinsame
+    Objekt des Aufrufers (Pipelines werten gleichzeitig aus). Das Budget ist deshalb eine **Variable des Programms**:
+    `compileProgram` übersetzt wie `exprlang.Compile`, prüft den Ausdruck mit den Typen, die Anwender sehen, setzt ihn
+    dann in `let $b = $budget(); let $t = $ticker(); …` und ruft statt jeder Funktion mit Budget ihren Zwilling
+    `$name($b, …)`. Der Anfang des Programms (`$budget()` aufrufen, in die erste Variable legen) wird zu „erste Variable
+    laden“; `run` legt den Zeiger auf das Budget (und `$t`) vor dem Lauf dorthin. Programme bleiben unverändert für alle
+    Goroutinen; Budget und virtuelle Maschine gehören der Auswertung (ein `Evaluator` hat beide und belegt dafür nichts
+    je Datensatz). Ändert eine neue Version von expr-lang den Anfang des Programms, scheitert jede Übersetzung mit einem
+    internen Fehler – die Tests finden das sofort.
+  - **Kosten** (`BenchmarkEvalRecord`, je Auswertung): je Aufruf einer Funktion mit Budget ein Argument mehr
+    (16 Bytes) und eine Prüfung des Kontexts, je Runde einer Listenfunktion ein Aufruf von `$t`; `upper` und `lower`
+    waren vorher schnelle Built-ins ohne Argumentliste. Zusammen +16 bis +88 ns (3–28 %), höchstens +96 Bytes, eine
+    Allokation mehr nur bei `in` mit einer Liste, die nicht ausgeschrieben ist; Operatoren ohne Texte (`-`, `*`, `/`,
+    `<`, `==` …) bekommen kein Budget.
+  - **Verworfen:** das Budget in `env` (gemeinsames Objekt des Aufrufers; eine Kopie je Auswertung kostet eine Map je
+    Datensatz); ein Fork von expr-lang (eine Prüfung in der Schleife der virtuellen Maschine wäre vollständig, aber ein
+    Fork muss gepflegt werden); eine feste Grenze für Runden statt des Kontexts (große Daten wären nicht mehr
+    durchsuchbar).
+  - **Grenzen, die bleiben:** Ausdrücke kommen aus den Dateien des Projekts oder vom lokalen Editor, nicht von außen.
+    Zwischen zwei Prüfungen läuft eine Operation zu Ende: ein Operator auf einem großen Text oder einer großen Liste aus
+    den Daten (`contains`, `in`, `matches` auf 100 MB), höchstens 2.000 Knoten ohne Listenfunktion – bis zu einigen
+    Sekunden, nicht Minuten. Ohne Kontext (Ende nur durch Abbruch des Laufs) gilt keine Zeitgrenze. Temporärer Speicher
+    innerhalb einer Funktion (z. B. `json.Unmarshal` für `fromJSON`, Puffer von `upper`) kann das Gezählte um das Zwei-
+    bis Dreifache übersteigen. Werte, die nur weitergegeben werden, zählen nicht.

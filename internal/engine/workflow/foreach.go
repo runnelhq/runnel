@@ -22,7 +22,7 @@ import (
 // and fails the action; with continueOnEntryError all entries run and the action fails
 // at the end if one of them failed.
 func (r *Runner) executeForEach(ctx context.Context, runID string, a *model.Action, scope *vars.Scope, values map[string]any, trace StepTrace) (action.Result, error) {
-	v, err := r.evalText(a.ForEach, scope, values)
+	v, err := r.evalText(ctx, a.ForEach, scope, values)
 	if err != nil {
 		return action.Result{}, fmt.Errorf("forEach: %w", err)
 	}
