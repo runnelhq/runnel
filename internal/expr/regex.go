@@ -62,5 +62,17 @@ func replaceRegex(p ...any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return re.ReplaceAllString(toString(p[0]), toString(p[2])), nil
+	s, repl := toString(p[0]), toString(p[2])
+	err = regexLimit(s, repl, func() (n, matched int) {
+		re.ReplaceAllStringFunc(s, func(m string) string {
+			n++
+			matched += len(m)
+			return ""
+		})
+		return n, matched
+	})
+	if err != nil {
+		return nil, err
+	}
+	return re.ReplaceAllString(s, repl), nil
 }

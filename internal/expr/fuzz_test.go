@@ -9,6 +9,10 @@ func FuzzCompile(f *testing.F) {
 		"plain", "{{ 1 + 2 }}", "a {{ result.rows }} b {{ run.id }}", "{{ formatDate(today(), 'yyyy-MM-dd') }}",
 		"{{ padLeft(params.X, 5, '0') }}", "{{", "}}", "{{ {a: 1} }}", "{{ coalesce(nil, '') }}",
 		"{{ padRight('x', 2000000000, '0') }}",
+		// Texts that grow (MaxText).
+		"{{ reduce(1..30, #acc + #acc, 'x') }}", "{{ let a = upper('x'); let b = a + a; b + b }}",
+		"{{ join(map(1..3, params.X), '-') }}", "{{ replace(params.X, '', '--') }}", "{{ replaceRegex('ab', '(.)', '$1$1') }}",
+		"{{ toJSON([params.X, [params.X]]) }}", "{{ concat(', ', [params.X, ''], params.X) }}", "{{ params.X }}{{ [1, 2] }}",
 	} {
 		f.Add(s)
 	}

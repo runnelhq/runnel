@@ -202,6 +202,7 @@ func compileProgram(code string, roots []string) (*vm.Program, error) {
 	opts := append([]exprlang.Option{exprlang.Env(env), exprlang.MaxNodes(maxNodes)}, builtinOptions...)
 	opts = append(opts, functions...)
 	opts = append(opts, operators...)
+	opts = append(opts, textLimits...)
 	return exprlang.Compile(code, opts...)
 }
 
@@ -271,7 +272,14 @@ func (t *Template) eval(env map[string]any, m *vm.VM) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		b.WriteString(Format(v))
+		s, err := formatText(v)
+		if err == nil && b.Len()+len(s) > MaxText {
+			err = errTextTooLong
+		}
+		if err != nil {
+			return nil, &Error{Code: p.code, Msg: err.Error()}
+		}
+		b.WriteString(s)
 	}
 	return b.String(), nil
 }
