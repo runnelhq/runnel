@@ -30,6 +30,15 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Signaturen in einer Liste `k=v,…` (`key`), die signierten Daten (`payload` mit `{body}` und `{timestamp}`) und ein
   Zeitstempel mit `maxAge` gegen Wiederholungen. Sonst `401`. Rezepte in KONZEPT 5.3, Beispiel
   `examples/http/triggers/github.yaml`.
+- **Ergebnis der Link-Bedingungen nach dem Lauf** (E23d1, E23d2): Nach einem Lauf aus dem Editor zeigt der Canvas
+  an jedem Link, ob er gefolgt ist – durchgezogen, gestrichelt mit ⊘ (nicht gefolgt) oder gepunktet mit – (nicht
+  ausgewertet, z. B. weil die Quelle übersprungen wurde); Links mit `when` tragen den Wert („true“, „⊘ false“). Eine
+  ausblendbare Legende erklärt die Zeichen, der Kasten des Workflows zählt die Links. Ein Klick auf das Zeichen öffnet
+  eine Karte mit der Bedingung, den Werten ihrer Teile (z. B. `result.output.count = 12`) und der Quelle. Der Tab
+  „Data“ nennt für einen übersprungenen Schritt seine eingehenden Links und warum sie nicht gefolgt sind, für einen
+  Join den Link, der den Schritt gestartet hat. Der Server liefert die Werte über `GET /api/v1/runs/{id}/links` und
+  `startedBy` in `/runs/{id}/steps/{action}` – nur im Speicher und nur für den letzten Lauf aus dem Editor; für Läufe
+  aus der Historie leitet der Editor die Ergebnisse aus dem Status der Schritte ab, ohne Werte.
 - **Daten je Schritt eines Workflows** (E23a, Server): Für den letzten im Editor gestarteten Lauf liefern
   `GET /api/v1/runs/{id}/steps` und `GET /api/v1/runs/{id}/steps/{action}` je Action, was sie bekommen und geliefert hat:
   `with:` nach Variablen und Ausdrücken mit dem Text aus der Datei, Secret-Felder nur als Referenz, die aufgelöste

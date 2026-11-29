@@ -204,12 +204,13 @@ test("shows the entries of forEach, a failed entry and a skipped step", async ({
   await expect(page.getByRole("combobox", { name: "Entry" })).toHaveCount(0);
   await expect(page.getByTestId("data-input")).toContainText("Each entry has an input of its own");
 
-  // A skipped step: why, with its incoming links and the status of their source.
+  // A skipped step: why, with its incoming links and their results (E23d).
   await node(page, "after").click();
   await expect(page.getByTestId("data-status")).toHaveText("– Skipped");
-  await expect(data(page)).toContainText("Not run: no incoming link applies");
-  await expect(page.getByTestId("skipped-link")).toContainText("each → after");
-  await expect(page.getByTestId("skipped-link")).toContainText("On success · each failed");
+  await expect(data(page)).toContainText("Not run: no incoming link was followed");
+  await expect(page.getByTestId("incoming-link")).toContainText("each → after");
+  await expect(page.getByTestId("incoming-link")).toContainText("On success · ⊘ Not followed");
+  await expect(page.getByTestId("incoming-link")).toContainText(/each ✖ failed after/);
   await data(page).getByRole("button", { name: "orders" }).click();
   await expect(page.getByTestId("data-head")).toContainText("core.script");
   await expect(page.getByTestId("data-status")).toHaveText("✔ Succeeded");

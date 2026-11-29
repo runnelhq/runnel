@@ -54,7 +54,7 @@ test("runs a workflow and shows the status of each action", async ({ page }) => 
   await expect(node(page, "fetch-a").getByTestId("duration")).toHaveText(/^2\.\d s$/);
   await expect(runButton(page)).toBeVisible();
   // fetch-b → combine (success) was not followed.
-  await expect(page.getByTestId("link-3")).toHaveAttribute("data-run", "dead");
+  await expect(page.getByTestId("link-3")).toHaveAttribute("data-result", "not followed");
 
   // Moving keeps the status; changing the actions hides it (decision for mockup E8).
   const box = (await node(page, "start").boundingBox())!;
