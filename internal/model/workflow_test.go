@@ -7,6 +7,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -266,6 +267,69 @@ links:
 		if got[i] != want[i] {
 			t.Errorf("problem %d:\n got %s\nwant %s", i, got[i], want[i])
 		}
+	}
+}
+
+// TestValidateMessages checks that each mistake in outputs and forEach is reported
+// once, without follow-up messages that point elsewhere.
+func TestValidateMessages(t *testing.T) {
+	for _, tt := range []struct {
+		name, src string
+		want      []string
+	}{
+		{"duplicate invalid output name", `outputs:
+  - { name: 1X, value: a }
+  - { name: 1X, value: b }
+actions:
+  - { id: start, type: core.start }
+`, []string{
+			`x.workflow.yaml:5:13: invalid output name "1X" (letters, digits and _, not starting with a digit)`,
+			`x.workflow.yaml:6:13: invalid output name "1X" (letters, digits and _, not starting with a digit)`,
+			`x.workflow.yaml:6:13: duplicate output "1X"`,
+		}},
+		{"two outputs without a name", `outputs:
+  - { value: a }
+  - { value: b }
+actions:
+  - { id: start, type: core.start }
+`, []string{
+			`x.workflow.yaml:5:7: output: missing required field "name"`,
+			`x.workflow.yaml:6:7: output: missing required field "name"`,
+		}},
+		{"parallel out of range", `actions:
+  - { id: a, type: core.log, forEach: "{{ [1] }}", parallel: -1 }
+`, []string{
+			`x.workflow.yaml:5:62: action "a": parallel must be between 1 and 64 (0 or missing: 1)`,
+		}},
+		{"negative parallel without forEach", `actions:
+  - { id: a, type: core.log, parallel: -1 }
+`, []string{
+			`x.workflow.yaml:5:40: action "a": parallel is only possible with forEach`,
+		}},
+		{"forEach as plain text", `actions:
+  - { id: a, type: core.log, forEach: "a,b", with: { message: "{{ row }}" } }
+`, []string{
+			`x.workflow.yaml:5:39: action "a": forEach must be an expression that returns a list, e.g. "{{ results.list.output }}"`,
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			src := "kind: Workflow\napiVersion: runnel/v1\nname: x\n" + tt.src
+			w, err := ParseWorkflow("x.workflow.yaml", []byte(src))
+			if err == nil {
+				err = w.Validate().Err()
+			}
+			var errs Errors
+			if !errors.As(err, &errs) {
+				t.Fatalf("err = %v", err)
+			}
+			var got []string
+			for _, e := range errs {
+				got = append(got, e.Error())
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(tt.want, "\n"))
+			}
+		})
 	}
 }
 
