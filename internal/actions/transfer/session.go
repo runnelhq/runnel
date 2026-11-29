@@ -35,6 +35,7 @@ const defaultConnectTimeout = 15 * time.Second
 // call on the server blocks the run.
 type session struct {
 	addr, user string
+	conn       connection.Resolved // for a new connection to remove a temporary file (removeTemp)
 	fs         remoteFS
 	stop       func() bool
 	dead       atomic.Bool
@@ -96,6 +97,7 @@ func connect(ctx context.Context, c connection.Resolved) (*session, error) {
 		}
 		return nil, fmt.Errorf("connection %s: %w", c.Name, err)
 	}
+	s.conn = c
 	s.stop = context.AfterFunc(ctx, s.closeConn)
 	return s, nil
 }

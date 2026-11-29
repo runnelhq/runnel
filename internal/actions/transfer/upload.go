@@ -140,7 +140,7 @@ func (a *uploadAction) upload(ctx context.Context, s *session, timeout time.Dura
 		return nil, fmt.Errorf("cannot read %q: %w", src, plain(err))
 	}
 	one := func(local string, info fs.FileInfo, remote string) (bool, error) {
-		err := s.within(ctx, timeout, "the upload of "+local, func() error { return s.put(local, info, remote, a.IfExists) })
+		err := s.uploadFile(ctx, timeout, local, info, remote, a.IfExists)
 		if errors.Is(err, errSkipped) {
 			return false, nil
 		}

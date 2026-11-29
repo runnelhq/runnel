@@ -267,48 +267,112 @@ func tempName(name string) string {
 	return "." + name + "." + hex.EncodeToString(b) + ".tmp"
 }
 
+// uploadFile uploads one local file with put within timeout. When that fails, it removes
+// the temporary file on the server (removeTemp); if that fails as well, the message names it.
+func (s *session) uploadFile(ctx context.Context, timeout time.Duration, local string, info fs.FileInfo, remote, ifExists string) error {
+	var tmp string
+	err := s.within(ctx, timeout, "the upload of "+local, func() (err error) {
+		tmp, err = s.put(local, info, remote, ifExists)
+		return err
+	})
+	if err != nil && tmp != "" && s.removeTemp(ctx, tmp) != nil {
+		return fmt.Errorf("%w; the temporary file %q may remain on the server", err, tmp)
+	}
+	return err
+}
+
 // put uploads one local file via a temporary file on the server, which it renames when
-// complete; on an error it removes the temporary file. The file keeps its modification time.
-func (s *session) put(local string, info fs.FileInfo, remote, ifExists string) (err error) {
+// complete. The file keeps its modification time. On an error, tmp is the temporary file
+// that may exist on the server; uploadFile removes it.
+func (s *session) put(local string, info fs.FileInfo, remote, ifExists string) (tmp string, err error) {
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("cannot upload %q: not a regular file", local)
+		return "", fmt.Errorf("cannot upload %q: not a regular file", local)
 	}
 	existing, err := s.stat(remote)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if existing != nil {
 		switch {
 		case existing.IsDir():
-			return fmt.Errorf("cannot upload %q to %q: a folder with this name exists on the server", local, remote)
+			return "", fmt.Errorf("cannot upload %q to %q: a folder with this name exists on the server", local, remote)
 		case ifExists == "skip":
-			return errSkipped
+			return "", errSkipped
 		case ifExists != "replace":
-			return fmt.Errorf("cannot upload %q: %q already exists on the server (set ifExists: replace or skip)", local, remote)
+			return "", fmt.Errorf("cannot upload %q: %q already exists on the server (set ifExists: replace or skip)", local, remote)
 		}
 	}
 	dir := path.Dir(remote)
 	if err := s.fs.MkdirAll(dir); err != nil {
-		return fmt.Errorf("cannot create folder %q on the server: %w", dir, plain(err))
+		return "", fmt.Errorf("cannot create folder %q on the server: %w", dir, plain(err))
 	}
 	in, err := os.Open(local)
 	if err != nil {
-		return fmt.Errorf("cannot open %q: %w", local, plain(err))
+		return "", fmt.Errorf("cannot open %q: %w", local, plain(err))
 	}
 	defer func() { _ = in.Close() }()
-	tmp := path.Join(dir, tempName(path.Base(remote)))
+	tmp = path.Join(dir, tempName(path.Base(remote)))
 	if err = s.fs.Create(tmp, in); err != nil {
-		_ = s.fs.Remove(tmp)
-		return fmt.Errorf("cannot upload %q to %q: %w", local, remote, plain(err))
+		return tmp, fmt.Errorf("cannot upload %q to %q: %w", local, remote, plain(err))
 	}
 	s.fs.Chtimes(tmp, info.ModTime())
 	// The server renames the complete file; where it cannot replace in one step, the
 	// existing file is removed first (ADR 0022, S57a).
 	if err = s.fs.Rename(tmp, remote, existing != nil); err != nil {
-		_ = s.fs.Remove(tmp)
-		return fmt.Errorf("cannot write %q on the server: %w", remote, plain(err))
+		return tmp, fmt.Errorf("cannot write %q on the server: %w", remote, plain(err))
 	}
-	return nil
+	return "", nil
+}
+
+const (
+	// cleanupTimeout limits removing the temporary file of a failed upload, including a new
+	// connection; it applies also when the run was cancelled or its time is up.
+	cleanupTimeout = 15 * time.Second
+	// cleanupPause is the wait before the second try on the new connection: the server may
+	// still hold the file of the broken transfer open (Windows does not remove open files).
+	cleanupPause = time.Second
+)
+
+// removeTemp removes the temporary file of a failed upload, exactly this file and nothing
+// else. It tries the connection of the session unless it is closed (timeout, cancelled run);
+// otherwise, or if the connection broke, it signs in once more with the same connection and
+// tries there, at most twice. All of it takes at most cleanupTimeout, whatever the context
+// of the run says.
+func (s *session) removeTemp(ctx context.Context, tmp string) error {
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+	defer cancel()
+	if !s.closed() && s.within(cctx, cleanupTimeout/3, "removing "+tmp, func() error { return removeFile(s.fs, tmp) }) == nil {
+		return nil
+	}
+	fresh, err := connect(cctx, s.conn)
+	if err != nil {
+		return err
+	}
+	defer fresh.close()
+	return fresh.within(cctx, cleanupTimeout, "removing "+tmp, func() error {
+		err := removeFile(fresh.fs, tmp)
+		if err == nil {
+			return nil
+		}
+		select {
+		case <-cctx.Done():
+			return err
+		case <-time.After(cleanupPause):
+		}
+		return removeFile(fresh.fs, tmp)
+	})
+}
+
+// removeFile removes a file on the server; a file that is not there is no error.
+func removeFile(f remoteFS, p string) error {
+	err := f.Remove(p)
+	if err == nil {
+		return nil
+	}
+	if _, serr := f.Stat(p); errors.Is(serr, fs.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 // get downloads one file via a temporary local file, which it renames when complete; at

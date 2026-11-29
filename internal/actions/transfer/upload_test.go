@@ -3,6 +3,8 @@ package transfer
 import (
 	"context"
 	"errors"
+	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -150,6 +152,10 @@ func testUploadTimeout(t *testing.T, srv *testServer) {
 	if _, err := os.Stat(filepath.Join(srv.root, "big.bin")); !os.IsNotExist(err) {
 		t.Error("a file under the name of the target exists")
 	}
+	// The temporary file is removed over a new connection (K15).
+	if got := tempFiles(t, srv.root); len(got) != 0 {
+		t.Errorf("temporary files left: %v", got)
+	}
 	// A cancelled run ends the action.
 	cctx, cancel := context.WithCancel(ctx)
 	cancel()
@@ -170,10 +176,108 @@ func TestRenameWithoutPosixRename(t *testing.T) {
 	defer s.close()
 	s.fs.(*sftpFS).posixRename = false
 	info, _ := os.Stat(local)
-	if err := s.put(local, info, "a.csv", "replace"); err != nil {
+	if _, err := s.put(local, info, "a.csv", "replace"); err != nil {
 		t.Fatal(err)
 	}
 	if read(t, srv.root, "a.csv") != "new" || len(tempFiles(t, srv.root)) != 0 {
 		t.Error("not replaced")
 	}
+}
+
+// breakingFS breaks the upload after the first part of the file: brk drops the connection
+// (as a network failure) or cancels the run.
+type breakingFS struct {
+	remoteFS
+	brk func()
+}
+
+func (f *breakingFS) Create(p string, r io.Reader) error {
+	return f.remoteFS.Create(p, &breakingReader{r: r, brk: f.brk})
+}
+
+type breakingReader struct {
+	r     io.Reader
+	brk   func()
+	reads int
+}
+
+func (b *breakingReader) Read(p []byte) (int, error) {
+	if b.reads++; b.reads > 1 {
+		b.brk()
+		return 0, errors.New("broken")
+	}
+	return b.r.Read(p[:min(len(p), 1024)])
+}
+
+// uploadBroken uploads a file to in/a.csv over a session whose upload breaks with brk
+// (mod, if set, changes the session before).
+func uploadBroken(ctx context.Context, t *testing.T, srv *testServer, brk func(), mod func(*session)) error {
+	t.Helper()
+	local := writeFile(t, t.TempDir(), "a.csv", strings.Repeat("x", 64<<10))
+	info, _ := os.Stat(local)
+	s, err := connect(ctx, resolved(srv.conn()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close()
+	if mod != nil {
+		mod(s)
+	}
+	s.fs = &breakingFS{remoteFS: s.fs, brk: brk}
+	return s.uploadFile(ctx, time.Minute, local, info, "in/a.csv", "fail")
+}
+
+// When the connection breaks during an upload or the run is cancelled, the temporary file
+// is removed over a new connection (K15).
+func TestUploadBroken(t *testing.T) {
+	eachServer(t, func(t *testing.T, srv *testServer) {
+		before := srv.connections()
+		err := uploadBroken(context.Background(), t, srv, srv.drop, nil)
+		if err == nil || !strings.Contains(err.Error(), `cannot upload`) || strings.Contains(err.Error(), "may remain") {
+			t.Fatalf("%v", err)
+		}
+		if got := tempFiles(t, srv.root); len(got) != 0 {
+			t.Errorf("temporary files left: %v", got)
+		}
+		if srv.connections() != before+2 {
+			t.Errorf("%d connections, want a new one for the cleanup", srv.connections()-before)
+		}
+		if read(t, srv.root, "in/a.csv") != "" {
+			t.Error("a file under the name of the target exists")
+		}
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		err = uploadBroken(ctx, t, srv, cancel, nil)
+		if !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "may remain") {
+			t.Fatalf("%v", err)
+		}
+		if got := tempFiles(t, srv.root); len(got) != 0 {
+			t.Errorf("temporary files left after cancelling: %v", got)
+		}
+	})
+}
+
+// If the temporary file cannot be removed either, the message names it.
+func TestUploadBrokenCleanupFails(t *testing.T) {
+	eachServer(t, func(t *testing.T, srv *testServer) {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, closed, _ := net.SplitHostPort(l.Addr().String())
+		_ = l.Close()
+		err = uploadBroken(context.Background(), t, srv, srv.drop, func(s *session) {
+			s.conn = resolved(srv.conn())
+			s.conn.With["port"] = closed // the server cannot be reached any more
+		})
+		got := tempFiles(t, srv.root)
+		if len(got) != 1 {
+			t.Fatalf("temporary files: %v", got)
+		}
+		want := `; the temporary file "in/` + filepath.Base(got[0]) + `" may remain on the server`
+		if err == nil || !strings.HasSuffix(err.Error(), want) || !strings.HasPrefix(err.Error(), "cannot upload") {
+			t.Errorf("%v, want suffix %s", err, want)
+		}
+	})
 }

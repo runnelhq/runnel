@@ -551,8 +551,11 @@ Abgestimmt mit dem Maintainer vor der Umsetzung.
   Lokale Pfade gelten relativ zum Projektordner (ADR 0020).
 - **Temporäre Dateien:** Hochladen schreibt `.<name>.<zufall>.tmp` im Zielordner und benennt die Datei erst vollständig
   um, mit `posix-rename@openssh.com`, wo der Server es kann (ersetzt in einem Schritt), sonst durch Löschen der alten
-  Datei und `rename`. Herunterladen schreibt lokal ebenso über eine temporäre Datei. Bricht die Verbindung ab, kann die
-  temporäre Datei auf dem Server zurückbleiben (TESTPLAN K15); die Zieldatei ist nie halb geschrieben. Die Änderungszeit
+  Datei und `rename`. Herunterladen schreibt lokal ebenso über eine temporäre Datei. Schlägt das Hochladen fehl, löscht Runnel
+  die temporäre Datei; ist die Verbindung abgebrochen oder wegen `timeout` bzw. eines abgebrochenen Laufs geschlossen,
+  über eine neue Anmeldung mit derselben Connection – einmal, höchstens 15 s, unabhängig vom Kontext des Laufs, und nur
+  genau diese Datei. Gelingt das nicht, nennt die Fehlermeldung die Datei (TESTPLAN K15, behoben 2026-11-29); die
+  Zieldatei ist nie halb geschrieben. Die Änderungszeit
   bleibt in beide Richtungen erhalten.
 - **Grenzen:** `timeout` je Datei (bzw. für die ganze Liste und für das Prüfen der Ziele), Standard 10 Minuten; danach
   schließt Runnel die Verbindung, die Action schlägt fehl. Das `timeout` der Action begrenzt alles zusammen. `maxSize`
