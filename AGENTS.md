@@ -92,7 +92,7 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
   `make fuzz` (läuft wöchentlich in der CI).
 - **Leistung:** Für Pfade mit Last je Datensatz oder je Anfrage (Engine, Transforms, Server, Trigger) ein Benchmark
   (`Benchmark…`, `-benchmem`) im selben PR; Werte vorher/nachher im PR-Text. Kein CI-Grenzwert, nur Nachweis.
-- **Komplexität und Duplikate:** Neuer Code bleibt unter den Grenzen von `make lint` (`gocognit` 60, `dupl` 150; Tests
+- **Komplexität und Duplikate:** Neuer Code bleibt unter den Grenzen von `make lint` (`gocognit` 60, `dupl` 100; Tests
   ausgenommen). Ausnahmen für einzelne Funktionen gibt es nicht mehr; eine neue nur mit
   Begründung im PR.
 - **Windows-first:** Pfade über `path/filepath`, UNC-Pfade, Kodierungen (BOM, UTF-16), CRLF berücksichtigen.

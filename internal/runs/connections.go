@@ -189,32 +189,41 @@ type steps struct {
 
 func workflowSteps(w *model.Workflow, reg *action.Registry) steps {
 	s := steps{list: "actions", noun: "action", errorAt: w.ErrorAt, warningAt: w.WarningAt,
-		schema: func(typ string) *schema.Schema {
-			if reg == nil {
-				return nil
-			}
-			d, _ := reg.Descriptor(typ)
-			return d.Schema
-		}}
+		schema: schemaOf(reg, func(d action.Descriptor) *schema.Schema { return d.Schema })}
 	for _, a := range w.Actions {
-		s.ids, s.types, s.withs = append(s.ids, a.ID), append(s.types, a.Type), append(s.withs, a.With)
+		s.add(a.ID, a.Type, a.With)
 	}
 	return s
 }
 
 func pipelineSteps(pl *model.Pipeline, reg *transform.Registry) steps {
 	s := steps{list: "transforms", noun: "transform", errorAt: pl.ErrorAt, warningAt: pl.WarningAt,
-		schema: func(typ string) *schema.Schema {
-			if reg == nil {
-				return nil
-			}
-			d, _ := reg.Descriptor(typ)
-			return d.Schema
-		}}
+		schema: schemaOf(reg, func(d transform.Descriptor) *schema.Schema { return d.Schema })}
 	for _, t := range pl.Transforms {
-		s.ids, s.types, s.withs = append(s.ids, t.ID), append(s.types, t.Type), append(s.withs, t.With)
+		s.add(t.ID, t.Type, t.With)
 	}
 	return s
+}
+
+// add appends a step.
+func (s *steps) add(id, typ string, with map[string]any) {
+	s.ids, s.types, s.withs = append(s.ids, id), append(s.types, typ), append(s.withs, with)
+}
+
+// schemaOf returns the schema of a type in reg as get takes it from its descriptor; nil
+// without a registry.
+func schemaOf[R interface {
+	comparable
+	Descriptor(typ string) (D, bool)
+}, D any](reg R, get func(D) *schema.Schema) func(typ string) *schema.Schema {
+	return func(typ string) *schema.Schema {
+		var none R
+		if reg == none {
+			return nil
+		}
+		d, _ := reg.Descriptor(typ)
+		return get(d)
+	}
 }
 
 // connections calls fn for every fixed or dynamic connection name of the steps, with the

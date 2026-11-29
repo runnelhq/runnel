@@ -33,19 +33,9 @@ var powershellDefinition = action.Definition{
 	Config:      powershellAction{},
 	New:         newPowershell,
 	Reference: action.Reference{
-		Outputs: []action.OutputField{
-			{Name: "output.exitCode", Type: "integer", Description: "Exit code of PowerShell"},
-			{Name: "output.stdout", Type: "string", Description: "Standard output; values of env are hidden"},
-			{Name: "output.stderr", Type: "string", Description: "Error output; values of env are hidden"},
-			{Name: "output.truncated", Type: "boolean", Description: "true if stdout or stderr was longer than maxOutput"},
-			{Name: "output.durationMs", Type: "integer", Description: "Running time in milliseconds"},
-			{Name: "output.value", Type: "any", Description: "With format: json, the last JSON value of stdout, e.g. of ConvertTo-Json"},
-		},
-		Errors: "Fails when the edition is not installed, the script file is missing, the script ends with an exit code other than 0 (an uncaught error included), it runs longer than timeout (it is ended with all processes it started), or with format: json stdout holds no JSON.",
-		Limits: []string{
-			"timeout limits the script (default 10m).",
-			"maxOutput limits stdout and stderr each (default 1MB, at most 1GB); more is dropped.",
-		},
+		Outputs: outputFields("PowerShell", "Standard output", "Error output", "the last JSON value of stdout, e.g. of ConvertTo-Json"),
+		Errors:  "Fails when the edition is not installed, the script file is missing, the script ends with an exit code other than 0 (an uncaught error included), it runs longer than timeout (it is ended with all processes it started), or with format: json stdout holds no JSON.",
+		Limits:  limits("script"),
 	},
 }
 

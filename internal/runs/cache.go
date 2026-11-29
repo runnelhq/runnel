@@ -48,19 +48,15 @@ func (c *cache[T]) get(key string, load func() (T, error)) (T, error) {
 	return v, nil
 }
 
-type checkedWorkflow struct {
-	w     *model.Workflow
+// checked is a parsed file without errors and its warnings.
+type checked[T any] struct {
+	v     T
 	diags model.Errors // warnings only
 }
 
-type checkedPipeline struct {
-	p     *model.Pipeline
-	diags model.Errors
-}
-
 var (
-	workflowCache cache[checkedWorkflow]
-	pipelineCache cache[checkedPipeline]
+	workflowCache cache[checked[*model.Workflow]]
+	pipelineCache cache[checked[*model.Pipeline]]
 	projectCache  cache[*model.Project]
 )
 
@@ -77,40 +73,32 @@ func (e errorsOnly) Error() string { return e.diags.Error() }
 // the problems found (with warnings) if there are errors; warnings without errors are
 // returned with the workflow.
 func parseWorkflow(name string, data []byte) (*model.Workflow, model.Errors, error) {
-	c, err := workflowCache.get(contentKey(name, data), func() (checkedWorkflow, error) {
-		w, err := model.ParseWorkflow(name, data)
-		if err != nil {
-			return checkedWorkflow{w: w}, err
-		}
-		diags := w.Validate()
-		if diags.HasErrors() {
-			return checkedWorkflow{w: w}, errorsOnly{diags}
-		}
-		return checkedWorkflow{w: w, diags: diags}, nil
-	})
-	if e, ok := errors.AsType[errorsOnly](err); ok {
-		return c.w, e.diags, nil
-	}
-	return c.w, slices.Clone(c.diags), err
+	return parseChecked(&workflowCache, name, data, model.ParseWorkflow)
 }
 
 // parsePipeline is parseWorkflow for pipelines.
 func parsePipeline(name string, data []byte) (*model.Pipeline, model.Errors, error) {
-	c, err := pipelineCache.get(contentKey(name, data), func() (checkedPipeline, error) {
-		p, err := model.ParsePipeline(name, data)
+	return parseChecked(&pipelineCache, name, data, model.ParsePipeline)
+}
+
+// parseChecked parses and validates a file with parse, kept in c by its content while it
+// has no errors; the results are those of parseWorkflow.
+func parseChecked[T interface{ Validate() model.Errors }](c *cache[checked[T]], name string, data []byte, parse func(string, []byte) (T, error)) (T, model.Errors, error) {
+	r, err := c.get(contentKey(name, data), func() (checked[T], error) {
+		v, err := parse(name, data)
 		if err != nil {
-			return checkedPipeline{p: p}, err
+			return checked[T]{v: v}, err
 		}
-		diags := p.Validate()
+		diags := v.Validate()
 		if diags.HasErrors() {
-			return checkedPipeline{p: p}, errorsOnly{diags}
+			return checked[T]{v: v}, errorsOnly{diags}
 		}
-		return checkedPipeline{p: p, diags: diags}, nil
+		return checked[T]{v: v, diags: diags}, nil
 	})
 	if e, ok := errors.AsType[errorsOnly](err); ok {
-		return c.p, e.diags, nil
+		return r.v, e.diags, nil
 	}
-	return c.p, slices.Clone(c.diags), err
+	return r.v, slices.Clone(r.diags), err
 }
 
 // loadProject loads the project, kept while its files (project.yaml, environments)
