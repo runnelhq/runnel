@@ -2,6 +2,7 @@ package runs
 
 import (
 	"cmp"
+	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
@@ -31,6 +32,9 @@ type PipelineSpec struct {
 	Trigger string
 	// Client is the address of the caller of an http trigger.
 	Client string
+	// CatchUp is the missed time of a cron schedule the run catches up (catchUp:
+	// latest, S37b); zero: none.
+	CatchUp time.Time
 	// Rows are records for core.from-result (from core.run-pipeline, or the JSON list
 	// in the body of a request to an http trigger).
 	Rows []record.Record

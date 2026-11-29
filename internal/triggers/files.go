@@ -165,13 +165,13 @@ func (s *Scheduler) startFiles(e *entry, w *watch, now time.Time, cur map[string
 	}
 	if t.FileMode() == model.FileBatch {
 		list, _ := json.Marshal(ready)
-		if s.start(e, now, map[string]string{t.With.Param: string(list)}, ready) {
+		if s.start(e, now, map[string]string{t.With.Param: string(list)}, ready, time.Time{}) {
 			done(ready...)
 		}
 		return
 	}
 	for _, p := range ready {
-		if !s.start(e, now, map[string]string{t.With.Param: p}, []string{p}) {
+		if !s.start(e, now, map[string]string{t.With.Param: p}, []string{p}, time.Time{}) {
 			return
 		}
 		done(p)

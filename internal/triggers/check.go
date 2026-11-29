@@ -42,6 +42,7 @@ func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string) model.E
 		}
 		errs = append(errs, t.ErrorAt("$.environment", "environment %q not found (%s)", t.Environment, hint))
 	}
+	errs = append(errs, checkCatchUp(t)...)
 	t.UseSecrets(model.SecretLookup(p, triggerEnvironment(t, p)))
 	params, what, err := TargetParams(t, projectDir)
 	if located, ok := errors.AsType[*model.Error](err); ok {
@@ -63,6 +64,22 @@ func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string) model.E
 		return errs // the required parameters may come with the request
 	}
 	return append(errs, runs.CheckGivenParams(t.ErrorAt, "$", "", params, what, given)...)
+}
+
+// checkCatchUp warns about catchUp settings of a cron trigger that have no effect:
+// catchUp: latest needs the last run in the run history, catchUpWithin needs catchUp:
+// latest.
+func checkCatchUp(t *model.Trigger) model.Errors {
+	if t.Type != model.TriggerCron {
+		return nil
+	}
+	switch mode := t.HistoryMode(); {
+	case t.CatchUpMode() == model.CatchUpLatest && mode != model.HistoryAll:
+		return model.Errors{t.WarningAt("$.with.catchUp", "catchUp: latest has no effect with history: %s; the run history does not keep every run, so missed times are not caught up", mode)}
+	case t.CatchUpMode() != model.CatchUpLatest && t.With.CatchUpWithin != "":
+		return model.Errors{t.WarningAt("$.with.catchUpWithin", "catchUpWithin is only used with catchUp: latest")}
+	}
+	return nil
 }
 
 // checkHTTPTrigger checks an http trigger against its target: the fixed params fit,

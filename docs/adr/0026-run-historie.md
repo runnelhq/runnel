@@ -221,3 +221,12 @@ Test, der unter Windows gelegentlich scheiterte). `runid.New` erzeugt jetzt mono
 In derselben Millisekunde wie die letzte ID ist die neue ID die letzte plus eins; die ersten zehn Zeichen bleiben die
 Zeit des Starts. Die Reihenfolge gilt je Prozess; Läufe verschiedener Prozesse (z. B. `runnel run` neben dem Server) sind innerhalb
 einer Millisekunde weiterhin nicht geordnet.
+
+## Nachtrag 2026-11-29 (S37b)
+
+- `catchUp: latest` an Cron-Triggern nutzt die Historie als einzige Quelle für den letzten Lauf eines Triggers: der
+  jüngste Lauf mit Auslöser `cron:<name>` (nach Lauf-ID), auch ein abgebrochener oder als `stale` markierter. Es gibt
+  keinen eigenen Speicher für Trigger. Ohne Historie (nicht geöffnet, Trigger umbenannt, Lauf bereinigt) wird nichts
+  nachgeholt; bei `history: none` oder `errors` des Triggers auch nicht, weil dort nicht jeder Lauf bleibt.
+- Ein nachgeholter Lauf speichert den verpassten Zeitpunkt als `catchUp` in den Daten des Laufs (JSON wie die API);
+  eine neue Spalte braucht es nicht.

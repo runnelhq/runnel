@@ -83,7 +83,8 @@ test("a trigger shows the fields of its type and inserts under with:", async ({ 
   await overlap.click();
   await expect(overlap).toContainText("Allowed");
   await overlap.getByRole("button", { name: "+ Insert" }).click();
-  await expect.poll(() => editorText(page)).toMatch(/timezone: Europe\/Berlin\n {2}overlap: skip\n/);
+  // Inserted as the last field under with: (after catchUp, the last field of the example).
+  await expect.poll(() => editorText(page)).toMatch(/\n {2}catchUp: latest[^\n]*\n {2}overlap: skip\n$/);
   // The value is selected: typing replaces it.
   await page.keyboard.type("allow");
   await expect.poll(() => editorText(page)).toContain("  overlap: allow\n");

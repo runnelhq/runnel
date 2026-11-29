@@ -59,6 +59,17 @@ const (
 	ExistingIgnore = "ignore"
 )
 
+// Catching up missed times of a cron trigger when the server starts (catchUp).
+const (
+	// CatchUpNone leaves missed times out (the default).
+	CatchUpNone = "none"
+	// CatchUpLatest starts one run for the latest missed time.
+	CatchUpLatest = "latest"
+	// DefaultCatchUpWithin and MaxCatchUpWithin limit how old a missed time may be.
+	DefaultCatchUpWithin = 24 * time.Hour
+	MaxCatchUpWithin     = 7 * 24 * time.Hour
+)
+
 // Defaults and limits of file, interval and http triggers.
 const (
 	DefaultFileInterval = 10 * time.Second
@@ -113,6 +124,12 @@ type TriggerSettings struct {
 	// Overlap decides what happens while the previous run of the trigger still runs:
 	// skip (default) or allow.
 	Overlap string `yaml:"overlap,omitempty" json:"overlap,omitempty" doc:"cron, interval, file: what happens while the previous run still runs: skip it or allow another run" schema:"enum=skip|allow,default=skip,group=More"`
+	// CatchUp is none (default) or latest: when the server starts, one run for the latest
+	// time missed since the last run of the trigger in the run history (S37b).
+	CatchUp string `yaml:"catchUp,omitempty" json:"catchUp,omitempty" doc:"cron: what happens to times missed while the server was not running: none leaves them out, latest starts one run for the latest missed time when the server starts (needs the run history)" schema:"enum=none|latest,default=none,group=More"`
+	// CatchUpWithin is how old a missed time may be to be caught up (default 24h, at
+	// most 168h).
+	CatchUpWithin Duration `yaml:"catchUpWithin,omitempty" json:"catchUpWithin,omitempty" doc:"cron: with catchUp: latest, how old a missed time may be at most; older ones are left out (at most 168h)" schema:"format=runnel-duration,default=24h,group=More"`
 
 	// Every is the time between two runs (interval), e.g. 15m.
 	Every Duration `yaml:"every,omitempty" json:"every,omitempty" doc:"interval: time between two runs, e.g. 15m" schema:"format=runnel-duration,example=15m,group=When"`
@@ -212,6 +229,23 @@ func (t *Trigger) OverlapMode() string {
 	return t.With.Overlap
 }
 
+// CatchUpMode returns none or latest (catchUp of a cron trigger).
+func (t *Trigger) CatchUpMode() string {
+	if t.With.CatchUp == "" {
+		return CatchUpNone
+	}
+	return t.With.CatchUp
+}
+
+// CatchUpWindow returns how old a missed time may be to be caught up.
+func (t *Trigger) CatchUpWindow() time.Duration {
+	d, _ := t.With.CatchUpWithin.Value()
+	if d == 0 {
+		return DefaultCatchUpWithin
+	}
+	return d
+}
+
 // File returns the name of the trigger file as given to ParseTrigger.
 func (t *Trigger) File() string { return t.src.name }
 
@@ -232,6 +266,11 @@ func (t *Trigger) Next(after time.Time) time.Time {
 // ErrorAt creates an error located at a YAML path of the trigger file.
 func (t *Trigger) ErrorAt(path, format string, args ...any) *Error {
 	return t.src.errorf(path, format, args...)
+}
+
+// WarningAt creates a warning located at a YAML path of the trigger file.
+func (t *Trigger) WarningAt(path, format string, args ...any) *Error {
+	return t.src.warnf(path, format, args...)
 }
 
 // LoadTrigger reads and parses a trigger file.
@@ -319,7 +358,7 @@ func (t *Trigger) validate() error {
 
 // fieldsOf are the fields under with: each type uses.
 var fieldsOf = map[string][]string{
-	TriggerCron:     {"schedule", "timezone", "overlap", "history"},
+	TriggerCron:     {"schedule", "timezone", "overlap", "catchUp", "catchUpWithin", "history"},
 	TriggerInterval: {"every", "overlap", "history"},
 	TriggerFile:     {"folder", "pattern", "interval", "param", "mode", "existing", "overlap", "history"},
 	TriggerHTTP:     {"method", "path", "auth", "response", "timeout", "maxConcurrentRuns", "history"},
@@ -334,6 +373,7 @@ func (t *Trigger) unusedFields() Errors {
 		"interval": t.With.Interval != "", "param": t.With.Param != "", "mode": t.With.Mode != "", "existing": t.With.Existing != "",
 		"method": t.With.Method != "", "auth": t.With.Auth != nil, "response": t.With.Response != "", "maxConcurrentRuns": t.With.MaxConcurrentRuns != nil,
 		"timeout": t.With.Timeout != "", "history": t.With.History != "",
+		"catchUp": t.With.CatchUp != "", "catchUpWithin": t.With.CatchUpWithin != "",
 	}
 	var errs Errors
 	for _, f := range slices.Sorted(maps.Keys(set)) {
@@ -415,6 +455,15 @@ func (t *Trigger) checkCron() Errors {
 		} else {
 			t.location = loc
 		}
+	}
+	switch w.CatchUp {
+	case "", CatchUpNone, CatchUpLatest:
+	default:
+		errs = append(errs, s.errorf("$.with.catchUp", "invalid catchUp %q (expected none or latest)", w.CatchUp))
+	}
+	errs = append(errs, t.checkDuration("catchUpWithin", w.CatchUpWithin, false)...)
+	if v, err := w.CatchUpWithin.Value(); err == nil && v > MaxCatchUpWithin {
+		errs = append(errs, s.errorf("$.with.catchUpWithin", "catchUpWithin must be at most 168h (7 days)"))
 	}
 	switch spec := strings.TrimSpace(w.Schedule); {
 	case spec == "":

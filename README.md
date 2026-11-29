@@ -281,7 +281,8 @@ C:\Runnel\runnel.exe service start
 
 - **Stopp:** `service stop` wartet bis zu 30 s (`--stop-timeout` beim Installieren) auf laufende Runs und bricht sie
   danach ab. Am besten außerhalb der Zeitpläne wechseln.
-- **Während des Wechsels:** Zeitpunkte von Cron- und Interval-Triggern entfallen (Nachholen steht im Backlog); neue
+- **Während des Wechsels:** Zeitpunkte von Cron- und Interval-Triggern entfallen; Cron-Trigger mit `catchUp: latest`
+  holen den jüngsten verpassten Zeitpunkt beim Start einmal nach (seit S37b); neue
   Dateien in überwachten Ordnern verarbeitet der Dienst nach dem Start (`existing: process`); Aufrufe von HTTP-Triggern
   scheitern, bis er wieder läuft.
 - **Läufe:** Beendete Läufe bleiben in der Run-Historie (`%ProgramData%\runnel\history`, seit S26a) und sind nach dem

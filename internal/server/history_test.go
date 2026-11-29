@@ -14,7 +14,9 @@ import (
 
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/history"
+	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/triggers"
 )
 
 // After a restart, GET /runs and GET /runs/{id} show the runs from the history
@@ -183,4 +185,56 @@ func TestPruneAtStart(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].ID != "01NEW" {
 		t.Errorf("%+v %v", list, err)
 	}
+}
+
+// catchUp (S37b): the last run of a trigger comes from the history, also after a
+// restart; a run that catches up shows the missed time (catchUp) in the API.
+func TestLastTriggerRun(t *testing.T) {
+	dir, _ := newRunProject(t)
+	base := t.TempDir()
+	open := func() *Server {
+		s, err := New(Options{Dir: dir, Registry: actions.Builtin(), UI: fstest.MapFS{}, HistoryDir: base})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	tr, err := model.ParseTrigger("triggers/nightly.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\nname: nightly\ntype: cron\n"+
+		"target: workflows/wait.workflow.yaml\nenvironment: dev\nwith: { schedule: \"0 2 * * *\", catchUp: latest }\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := open()
+	if last, err := s.lastTriggerRun(tr); err != nil || !last.IsZero() {
+		t.Fatalf("before the first run: %v %v", last, err)
+	}
+	missed := time.Date(2026, 11, 20, 2, 0, 0, 0, time.UTC)
+	started, err := s.startTrigger(tr, triggers.StartRequest{Params: map[string]string{"DELAY": "0s"}, CatchUp: missed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.runs.Wait(context.Background(), started.ID); !ok {
+		t.Fatal("run not found")
+	}
+	_ = s.Shutdown(context.Background())
+	_ = s.Close()
+
+	s = open()
+	t.Cleanup(func() { _ = s.Shutdown(context.Background()); _ = s.Close() })
+	d := getRun(t, s, started.ID)
+	last, err := s.lastTriggerRun(tr)
+	if err != nil || !last.Equal(d.StartedAt.Truncate(time.Millisecond)) {
+		t.Errorf("last %v %v, started %v", last, err, d.StartedAt)
+	}
+	if d.CatchUp == nil || !d.CatchUp.Equal(missed) || d.Trigger != "cron:nightly" {
+		t.Errorf("run %+v", d.Run)
+	}
+	// Without history there is no last run. The history is put back afterwards so
+	// that Close closes the database; Windows cannot remove an open file.
+	h := s.history
+	s.history = nil
+	if last, err := s.lastTriggerRun(tr); err != nil || !last.IsZero() {
+		t.Errorf("without history: %v %v", last, err)
+	}
+	s.history = h
 }

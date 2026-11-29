@@ -49,6 +49,9 @@ type Run struct {
 	Trigger string `json:"trigger,omitempty"`
 	// Client is the address of the caller of an http trigger (S38a).
 	Client string `json:"client,omitempty"`
+	// CatchUp is the missed time of a cron schedule the run catches up (catchUp:
+	// latest, S37b).
+	CatchUp *time.Time `json:"catchUp,omitempty"`
 	// Parent is the run this one belongs to: for an error workflow (trigger error) the
 	// failed run it reports (ADR 0027).
 	Parent      string            `json:"parent,omitempty"`
@@ -318,7 +321,7 @@ func (m *Manager) PrepareRun(path string, spec Spec) (*Pending, *Prepared, error
 	}
 	return &Pending{History: spec.History, id: id, env: p.Env, steps: steps, hash: fileHash(spec.Data),
 		run: Run{ID: id, Path: path, Kind: "workflow", Name: p.Workflow.Name, Params: spec.Params, Trigger: spec.Trigger,
-			Client: spec.Client, Parent: spec.Parent},
+			Client: spec.Client, Parent: spec.Parent, CatchUp: timeOrNil(spec.CatchUp)},
 		lim:      lim,
 		onError:  onErrorOf(spec.Trigger, spec.NoOnError, p.Project, p.Workflow.Settings.OnError, path),
 		start:    func(ctx context.Context) { p.Runner.Run(ctx) },
@@ -360,7 +363,7 @@ func (m *Manager) PreparePipelineRun(path string, spec PipelineSpec) (*Pending, 
 	}
 	return &Pending{History: spec.History, id: id, env: p.Env, steps: steps, hash: fileHash(spec.Data),
 		run: Run{ID: id, Path: path, Kind: "pipeline", Name: p.Pipeline.Name, Params: spec.Params, Trigger: spec.Trigger, Client: spec.Client,
-			LinkRows: make([]int64, len(p.Pipeline.Links))},
+			CatchUp: timeOrNil(spec.CatchUp), LinkRows: make([]int64, len(p.Pipeline.Links))},
 		lim:     limitsOf(p.Project, 0),
 		onError: onErrorOf(spec.Trigger, spec.NoOnError, p.Project, p.Pipeline.Settings.OnError, path),
 		start:   func(ctx context.Context) { p.Runner.Run(ctx) }}, p, nil
@@ -932,4 +935,12 @@ func levelName(l slog.Level) string {
 		return "info"
 	}
 	return "debug"
+}
+
+// timeOrNil returns nil for the zero time, else a pointer to t.
+func timeOrNil(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
 }

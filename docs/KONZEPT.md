@@ -218,7 +218,7 @@ with:
 | Typ | Beschreibung |
 |---|---|
 | `manual` | Start über UI oder CLI (kein Typ in Trigger-Dateien) |
-| `cron` | Zeitplan (Cron-Syntax + Zeitzone), Option `overlap` (kein paralleler Lauf); Nachholen verpasster Läufe später (Backlog) |
+| `cron` | Zeitplan (Cron-Syntax + Zeitzone), Option `overlap` (kein paralleler Lauf), `catchUp: latest` holt beim Start des Servers den jüngsten verpassten Zeitpunkt einmal nach (seit S37b) |
 | `http` | (seit S38a) HTTP-Endpunkt mit Methode und Pfad (`/api/customers/{id}`); Pfad, Query und Body werden zu Parametern. Als Webhook sofort `202` (`response: accepted`) oder als Dienst mit Antwort aus dem Lauf (`response: run`, Action bzw. Transform `http.response`) – [ADR 0018](adr/0018-http-trigger.md) |
 | `file` | Ordner-Überwachung (Ordner + Pattern), z. B. neue CSV im Eingangsordner: ein Lauf je neuer Datei oder einer für alle neuen Dateien; der Ordner wird abgefragt (Polling), damit Netzlaufwerke und UNC-Pfade gleich funktionieren |
 | `interval` | fester Abstand, z. B. alle 15 Minuten; der erste Lauf nach dem ersten Abstand |
@@ -592,14 +592,27 @@ with:
   schedule: "0 2 * * 1-5"  # Minute Stunde Tag Monat Wochentag, oder @daily, @hourly …
   timezone: Europe/Berlin  # leer: Zeitzone des Rechners
   overlap: skip            # skip (Standard) | allow
+  catchUp: latest          # none (Standard) | latest: verpassten Zeitpunkt beim Start nachholen
+  catchUpWithin: 24h       # höchstens so alt (Standard 24h, höchstens 168h)
 ```
 
 Trigger-Dateien liegen unter `triggers/` (`*.yaml`, auch in Unterordnern wie `triggers/nightly/`; versteckte Ordner `.…` zählen nicht); ihre Namen sind im ganzen Projekt eindeutig. Gestartet wird nur, solange `runnel serve` läuft; geänderte Dateien
-übernimmt der Server ohne Neustart. Verpasste Zeitpunkte (Server lief nicht) werden nicht nachgeholt. `runnel triggers`
+übernimmt der Server ohne Neustart. Verpasste Zeitpunkte (Server lief nicht) werden ohne `catchUp` nicht nachgeholt. `runnel triggers`
 listet die Trigger mit ihrem nächsten Zeitpunkt, `runnel validate` prüft sie (Zeitplan, Ziel, Environment, Parameter).
 `overlap: skip` startet keinen Lauf, solange der vorige dieses Triggers läuft. Felder unter `with:`, die der Typ nicht
-kennt (z. B. `schedule` bei `interval`), sind ein Fehler. `runConfig` (S42), `overlap: queue` und das Nachholen
-verpasster Läufe stehen im Backlog.
+kennt (z. B. `schedule` bei `interval`), sind ein Fehler. `runConfig` (S42) und `overlap: queue` stehen im Backlog.
+
+Verpasste Zeitpunkte nachholen (seit S37b, nur `cron`): Mit `catchUp: latest` sieht der Server (auch der Dienst) beim
+**Start** in der Run-Historie nach dem letzten Lauf dieses Triggers (Auslöser `cron:<name>`). Liegt danach mindestens
+ein Zeitpunkt des Zeitplans, der höchstens `catchUpWithin` alt ist, startet er **einen** Lauf für den jüngsten davon,
+nicht einen je Zeitpunkt; ältere entfallen. Der Lauf trägt den Auslöser `cron:<name>` und zusätzlich `catchUp` mit dem
+verpassten Zeitpunkt (`GET /runs`, `runnel runs --json`, Server-Log „to catch up …“); `overlap` gilt wie sonst, der
+nächste reguläre Zeitpunkt folgt normal. Nachgeholt wird nur beim Start, nicht nach dem Neuladen geänderter Dateien.
+Ohne Historie (Server ohne Historie, Trigger noch nie gelaufen) wird nichts nachgeholt; `history: none` oder `errors`
+behält nicht jeden Lauf, deshalb warnt `runnel validate` bei `catchUp: latest` damit, und der Server holt nichts
+nach. Zeitpunkte, die wegen `overlap: skip` entfielen, stehen nicht in der Historie und zählen beim nächsten Start als
+verpasst. Zeitzone und Sommerzeit wie beim Zeitplan selbst. `interval` holt nichts nach: Sein erster Lauf kommt einen
+Abstand nach dem Start, einen verpassten Zeitpunkt gibt es dort nicht.
 
 Intervall (seit S38) – der erste Lauf kommt einen Abstand nach dem Start des Servers, danach je ein Abstand nach dem
 fälligen Zeitpunkt; ein unveränderter Trigger behält beim Neuladen seinen nächsten Zeitpunkt:

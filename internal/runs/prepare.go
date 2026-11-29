@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
@@ -44,6 +45,9 @@ type Spec struct {
 	Trigger string
 	// Client is the address of the caller of an http trigger.
 	Client string
+	// CatchUp is the missed time of a cron schedule the run catches up (catchUp:
+	// latest, S37b); zero: none.
+	CatchUp time.Time
 	// Request is the request of the caller of an http trigger (request in
 	// expressions) and Respond answers it (http.response); both are passed on to
 	// called workflows (S38b1).
