@@ -291,11 +291,13 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
     </>
   );
   const summary = pipeline
-    ? `copies ${action.copies || 1} · ${action.distribution || "copy"}`
+    ? `copies ${action.copies || 1} · ${action.distribution || "copy"}` + (action.maxErrors ? ` · max errors ${action.maxErrors}` : "")
     : [action.timeout && "timeout", action.retry?.attempts && action.retry.attempts > 1 && `retry ${action.retry.attempts}×`, action.continueOnError && "continue on error"]
         .filter(Boolean)
         .join(" · ");
   const outgoing = (workflow.links ?? []).filter((l) => l.from === action.id && l.type === "data").length;
+  // The fields of TransformExecution show their problems themselves, not in the list at the top.
+  if (pipeline) ["copies", "distribution", "maxErrors"].forEach((f) => at(f));
   // A step of a plugin that cannot be used (not trusted, changed, cannot start; S52b2):
   // its message shows as the hint with "Open plugin" instead of in the list.
   const blockedBy = d ? undefined : own.find((p) => !used.has(p) && pluginInMessage(p.message));
@@ -1193,8 +1195,9 @@ const kindSymbols = linkSymbols;
 const kindColors = linkColors;
 
 /**
- * Execution of a transform (mockup S25a): copies and the distribution to several outgoing
- * data links. Inputs and outputs run in one copy only (they would read or write twice).
+ * Execution of a transform (mockup S25a): copies, the distribution to several outgoing
+ * data links and maxErrors (S17e). Inputs and outputs run in one copy only (they would
+ * read or write twice).
  */
 function TransformExecution(props: {
   action: Action;
@@ -1254,7 +1257,38 @@ function TransformExecution(props: {
           />
         )}
       </Field>
+      <MaxErrorsField
+        fieldKey="maxErrors"
+        value={action.maxErrors}
+        help="More records on the error links fail the pipeline. Empty: no limit"
+        problems={at("maxErrors")}
+        onSet={set("maxErrors")}
+      />
     </>
+  );
+}
+
+/**
+ * maxErrors of a transform or settings.maxErrors of the pipeline (S17d, S17e): a whole number
+ * of 0 or more or ${…}; empty removes it (no limit). Other text is written as it is, so that
+ * validate reports it at the field (like copies).
+ */
+function MaxErrorsField(props: { fieldKey: string; value?: string; help: string; problems: Problem[]; onSet: (value: FieldValue) => void }) {
+  return (
+    <Field label="Max errors" fieldKey={props.fieldKey} help={props.help} problems={props.problems}>
+      {(p) => (
+        <TextInput
+          {...p}
+          mono
+          value={props.value ?? ""}
+          placeholder="Empty: no limit"
+          onCommit={(v) => {
+            const t = v.trim();
+            props.onSet(t === "" ? null : /^-?\d+$/.test(t) ? Number(t) : t);
+          }}
+        />
+      )}
+    </Field>
   );
 }
 
@@ -1819,6 +1853,13 @@ function PipelineProperties(props: PropertiesProps & { ctx: ExprContext }) {
           help="Every link needs known fields; unknown fields are errors instead of warnings"
           problems={problemsAt(problems, "$", "settings.strict")}
           onChange={(on) => onSetWorkflow("settings.strict", on ? true : null)}
+        />
+        <MaxErrorsField
+          fieldKey="settings.maxErrors"
+          value={settings.maxErrors}
+          help="More records on the error links of all transforms fail the pipeline. Empty: no limit"
+          problems={problemsAt(problems, "$", "settings.maxErrors")}
+          onSet={(v) => onSetWorkflow("settings.maxErrors", v)}
         />
         <OnErrorField kind="pipeline" value={settings.onError} choices={props.onErrorChoices} problems={problemsAt(problems, "$", "settings.onError")} onSet={(v) => onSetWorkflow("settings.onError", v)} />
       </Section>

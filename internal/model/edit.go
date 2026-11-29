@@ -1216,7 +1216,7 @@ type PipelineEdit struct {
 	AddLinks    []PipelineLink       `json:"addLinks,omitempty"`
 	DeleteLinks []int                `json:"deleteLinks,omitempty"`
 	UpdateLinks []PipelineLinkUpdate `json:"updateLinks,omitempty"`
-	// Set changes fields of transforms: copies, distribution or with.<name>.
+	// Set changes fields of transforms: copies, distribution, maxErrors or with.<name>.
 	Set []SetField `json:"set,omitempty"`
 	// SetPipeline changes a field of the pipeline: name, description or settings.*.
 	SetPipeline []WorkflowField `json:"setPipeline,omitempty"`
@@ -1235,9 +1235,9 @@ type PipelineLinkUpdate struct {
 }
 
 var (
-	transformFields = map[string]bool{"copies": true, "distribution": true}
-	pipelineFields  = map[string]bool{"name": true, "description": true,
-		"settings.batchSize": true, "settings.bufferSize": true, "settings.strict": true, "settings.onError": true}
+	transformFields = map[string]bool{"copies": true, "distribution": true, "maxErrors": true}
+	pipelineFields  = map[string]bool{"name": true, "description": true, "settings.batchSize": true,
+		"settings.bufferSize": true, "settings.strict": true, "settings.onError": true, "settings.maxErrors": true}
 )
 
 // EditPipeline applies an edit to the text of a pipeline file and returns the new text,

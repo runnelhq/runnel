@@ -12,7 +12,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Schwelle für Fehler-Links** (S17d): `maxErrors: n` an einem Transform bricht die Pipeline ab, wenn er mehr
   als n Datensätze auf seine Fehler-Links schickt (Kopien zusammen); `settings.maxErrors` begrenzt die Fehler aller
   Transforms zusammen. Zahl ≥ 0, auch als Text oder `${…}`; ohne Angabe unbegrenzt wie bisher. `runnel validate`
-  warnt bei `maxErrors` ohne Fehler-Link.
+  warnt bei `maxErrors` ohne Fehler-Link. Im Editor das Feld „Max errors“ unter „Execution“ eines Transforms und in
+  den Settings der Pipeline (S17e).
 - **Metriken für Prometheus** (S43b): `GET /api/v1/metrics` und `GET /metrics` an Server und Dienst liefern im
   Textformat von Prometheus beendete Läufe nach Status und Art des Auslösers (`runnel_runs_total`), ihre Dauer als
   Histogramm, laufende Läufe, Trigger nach Zustand, die Warteschlange der Fehler-Workflows, Größe und Zustand der

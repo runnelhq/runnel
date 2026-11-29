@@ -84,6 +84,38 @@ func TestEditPipelineSetAndRename(t *testing.T) {
 	}
 }
 
+// TestEditPipelineMaxErrors checks maxErrors of a transform and settings.maxErrors (S17e):
+// set as a number or ${…}, changed in place, removed with its line; comments stay.
+func TestEditPipelineMaxErrors(t *testing.T) {
+	got := editPipeline(t, pipelineSource, PipelineEdit{Set: []SetField{{ID: "read", Field: "maxErrors", Value: 10}}})
+	if !strings.Contains(got, "      path: in.csv   # input\n    maxErrors: 10\n  - id: types\n") {
+		t.Errorf("set:\n%s", got)
+	}
+	got = editPipeline(t, got, PipelineEdit{Set: []SetField{{ID: "read", Field: "maxErrors", Value: "${MAX}"}}})
+	if !strings.Contains(got, "    maxErrors: ${MAX}\n") || strings.Contains(got, "maxErrors: 10") {
+		t.Errorf("change:\n%s", got)
+	}
+	p, err := ParsePipeline("x.pipeline.yaml", []byte(got))
+	if err != nil || p.Transforms[0].MaxErrors != "${MAX}" {
+		t.Fatalf("parsed %v, %v", p, err)
+	}
+	if got = editPipeline(t, got, PipelineEdit{Set: []SetField{{ID: "read", Field: "maxErrors", Value: nil}}}); got != pipelineSource {
+		t.Errorf("remove:\n%s", got)
+	}
+
+	got = editPipeline(t, pipelineSource, PipelineEdit{SetPipeline: []WorkflowField{{Field: "settings.maxErrors", Value: 0}}})
+	if !strings.Contains(got, "name: customers\nsettings:\n  maxErrors: 0\ntransforms:\n") {
+		t.Errorf("settings.maxErrors:\n%s", got)
+	}
+	got = editPipeline(t, got, PipelineEdit{SetPipeline: []WorkflowField{{Field: "settings.maxErrors", Value: 25}}})
+	if !strings.Contains(got, "settings:\n  maxErrors: 25\ntransforms:\n") {
+		t.Errorf("settings.maxErrors changed:\n%s", got)
+	}
+	if got = editPipeline(t, got, PipelineEdit{SetPipeline: []WorkflowField{{Field: "settings.maxErrors", Value: nil}}}); got != pipelineSource {
+		t.Errorf("settings.maxErrors removed:\n%s", got)
+	}
+}
+
 func TestEditPipelineDelete(t *testing.T) {
 	got := editPipeline(t, pipelineSource, PipelineEdit{Delete: []string{"types"}})
 	want := strings.NewReplacer("  - id: types\n    type: core.convert\n", "", "  - { from: read, to: types }\n", "",
@@ -105,6 +137,11 @@ func TestEditPipelineErrors(t *testing.T) {
 		{PipelineEdit{Set: []SetField{{ID: "read", Field: "timeout", Value: "1s"}}}, `field "timeout" cannot be changed here`},
 		{PipelineEdit{Set: []SetField{{ID: "write", Field: "copies", Value: 2}}}, "flow style"},
 		{PipelineEdit{SetPipeline: []WorkflowField{{Field: "settings.timeout", Value: "1h"}}}, `field "settings.timeout" of the pipeline cannot be changed here`},
+		{PipelineEdit{Set: []SetField{{ID: "read", Field: "maxErrors.x", Value: 1}}}, `field "maxErrors.x" cannot be changed here`},
+		{PipelineEdit{Set: []SetField{{ID: "read", Field: "settings.maxErrors", Value: 1}}}, `field "settings.maxErrors" cannot be changed here`},
+		{PipelineEdit{Set: []SetField{{ID: "write", Field: "maxErrors", Value: 1}}}, "flow style"},
+		{PipelineEdit{SetPipeline: []WorkflowField{{Field: "maxErrors", Value: 1}}}, `field "maxErrors" of the pipeline cannot be changed here`},
+		{PipelineEdit{SetPipeline: []WorkflowField{{Field: "settings.maxErrors.x", Value: 1}}}, `field "settings.maxErrors.x" of the pipeline cannot be changed here`},
 	} {
 		if _, err := EditPipeline("x.pipeline.yaml", []byte(pipelineSource), tt.edit); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%+v: error %v, want containing %q", tt.edit, err, tt.want)
