@@ -91,6 +91,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Temporäre Datei nach abgebrochenem Upload** (K15): Brach bei `transfer.upload` die Verbindung ab, war das
+  `timeout` einer Datei um oder wurde der Lauf abgebrochen, blieb auf dem Server eine versteckte Datei
+  `.<name>.<zufall>.tmp` zurück. Runnel löscht sie jetzt, wenn nötig über eine neue Anmeldung mit derselben Connection
+  (einmal, höchstens 15 s); gelingt auch das nicht, nennt die Fehlermeldung die Datei („the temporary file … may remain
+  on the server“). Gilt für `sftp`, `ftps` und `ftp`.
 - **`padLeft` und `padRight` mit riesiger Länge:** `padLeft('x', 2000000000)` belegte Gigabytes Speicher, die das
   Speicherbudget der Ausdrücke nicht zählte – im Lauf wie beim Ausprobieren im Editor. Die Länge ist jetzt höchstens
   1.048.576 Zeichen; darüber meldet der Ausdruck einen Fehler (`padLeft: length … is too large (at most 1048576)`).
