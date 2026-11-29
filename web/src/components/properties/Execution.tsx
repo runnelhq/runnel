@@ -207,7 +207,7 @@ export function ForEachSection(props: {
             <Stepper {...p} value={parallel} min={1} max={maxParallel} onCommit={(n) => set("parallel")(n === 1 ? null : n)} />
           )}
         </Field>
-        <div className="pt-[22px]">
+        <div className="pt-5.5">
           <Check
             fieldKey="continueOnEntryError"
             checked={!action.continueOnEntryError}

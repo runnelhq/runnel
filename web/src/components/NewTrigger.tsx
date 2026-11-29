@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Dialog } from "./Dialog";
 import { TriggerIcon } from "./Icons";
-import { inputClass } from "./PropertiesPanel";
+import { inputClass } from "./properties/controls";
 import { TriggerTypeCard, triggerKinds } from "./TriggerForm";
 
 /**

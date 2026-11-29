@@ -22,7 +22,7 @@ export function FieldList(props: { schema: RecordSchema; used?: Set<string>; met
             data-used={used || undefined}
             title={used ? "Used in the configuration" : undefined}
             className={
-              "grid h-[26px] grid-cols-[1fr_auto] items-center gap-2 border-b border-border px-2.5 last:border-b-0" +
+              "grid h-6.5 grid-cols-[1fr_auto] items-center gap-2 border-b border-border px-2.5 last:border-b-0" +
               (used ? " bg-accent/60" : "")
             }
           >
@@ -32,11 +32,11 @@ export function FieldList(props: { schema: RecordSchema; used?: Set<string>; met
         );
       })}
       {props.schema.open && (
-        <li className="flex h-[26px] items-center px-2.5 text-muted-foreground italic">
+        <li className="flex h-6.5 items-center px-2.5 text-muted-foreground italic">
           {fields.length > 0 ? "and fields known only when the pipeline runs" : "fields known only when the pipeline runs"}
         </li>
       )}
-      {!props.schema.open && fields.length === 0 && <li className="flex h-[26px] items-center px-2.5 text-muted-foreground italic">no fields</li>}
+      {!props.schema.open && fields.length === 0 && <li className="flex h-6.5 items-center px-2.5 text-muted-foreground italic">no fields</li>}
     </ul>
   );
 }

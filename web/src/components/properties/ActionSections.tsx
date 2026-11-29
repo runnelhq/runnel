@@ -8,7 +8,7 @@ import { FieldList, NoFields } from "./FieldList";
 export function OpenHelp(props: { onOpen: () => void }) {
   return (
     <div className="mt-2 border-t border-border">
-      <h4 className="m-0 flex h-[34px] items-center gap-1.5 px-4 text-xs font-semibold">
+      <h4 className="m-0 flex h-8.5 items-center gap-1.5 px-4 text-xs font-semibold">
         <BookIcon width={13} height={13} />
         Help
       </h4>
@@ -65,7 +65,7 @@ export function IdField(props: { id: string; taken: Set<string>; problems: Probl
  */
 export function LookupData(props: { workflow: Workflow; action: Action; children: ReactNode }) {
   const link = (props.workflow.links ?? []).find((l) => l.to === props.action.id && l.type === "info");
-  const symbol = "grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px] font-mono text-[10px] font-bold";
+  const symbol = "grid size-4.5 shrink-0 place-items-center rounded-full border-[1.5px] font-mono text-[10px] font-bold";
   return (
     <Section title="Lookup data">
       {link ? (
@@ -146,7 +146,7 @@ export function FieldsSection(props: { value: unknown; problems: Problem[]; onDe
         {fields.length > 0 ? (
           <ul data-testid="configured-fields" className="mx-4 mt-0 mb-3 list-none rounded-md border border-border p-0 text-xs">
             {fields.map((f, i) => (
-              <li key={i} className="grid h-[26px] grid-cols-[1fr_64px_88px] items-center gap-2 border-b border-border px-2.5 last:border-b-0">
+              <li key={i} className="grid h-6.5 grid-cols-[1fr_64px_88px] items-center gap-2 border-b border-border px-2.5 last:border-b-0">
                 <span className="truncate font-mono">{f.name}</span>
                 <span className="font-mono text-[10px] text-muted-foreground">{f.type}</span>
                 <span className="truncate text-right font-mono text-[10px] text-muted-foreground">{f.format}</span>

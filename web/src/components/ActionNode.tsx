@@ -176,7 +176,7 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
             role="img"
             aria-label={look.label}
             title={run.error ? `${look.label}: ${run.error}` : look.label}
-            className={`absolute -top-[9px] -right-[9px] grid size-5 place-items-center rounded-full text-[11px] font-bold text-tiefe-0 shadow-sm ${look.marker}`}
+            className={`absolute -top-[9px] -right-[9px] grid size-5 place-items-center rounded-full text-2xs font-bold text-tiefe-0 shadow-sm ${look.marker}`}
           >
             {run.status === "running" ? (
               <span className="runnel-spin block size-2.5 rounded-full border-2 border-current border-r-transparent" />
@@ -205,7 +205,7 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
         <span
           aria-label={severity === "error" ? "Error" : "Warning"}
           className={
-            "absolute -top-[9px] -right-[9px] grid size-5 place-items-center rounded-full text-[11px] font-bold text-tiefe-0 shadow-sm " +
+            "absolute -top-[9px] -right-[9px] grid size-5 place-items-center rounded-full text-2xs font-bold text-tiefe-0 shadow-sm " +
             (severity === "error" ? "bg-destructive" : "bg-warnung-600")
           }
         >

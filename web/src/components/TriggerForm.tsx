@@ -5,7 +5,8 @@ import { useForm, useFormChange, useTriggers, type FieldChange, type TriggerData
 import { useSchema, useVariables } from "../reference";
 import { graphOf, validate, type Parameter, type Problem } from "../workflow";
 import { ChevronIcon, CopyIcon, TriggerIcon, TriggerTypeIcon } from "./Icons";
-import { Field, SchemaField, TextInput, inputClass } from "./PropertiesPanel";
+import { Field, TextInput, inputClass } from "./properties/controls";
+import { SchemaField } from "./properties/SchemaField";
 import { SecretInput } from "./SecretField";
 import { SignatureFields, SignatureHelp, signaturePaths } from "./TriggerSignature";
 

@@ -81,6 +81,7 @@ export function EntrySection(props: PropertiesProps & { list: "parameters" | "ou
   );
 }
 
+/** One parameter or output as a row with name, value and type; opened, its fields as a form below. */
 function EntryRow(props: {
   list: "parameters" | "outputs";
   index: number;
@@ -125,7 +126,7 @@ function EntryRow(props: {
       >
         <ChevronIcon open={props.open} width={12} height={12} className="text-muted-foreground" />
         <b className={"truncate font-mono" + (hasError ? " text-destructive" : "")}>{item.name || "(no name)"}</b>
-        <span className="max-w-[120px] truncate font-mono">
+        <span className="max-w-30 truncate font-mono">
           {hasError && <span className="font-bold text-destructive">✖ </span>}
           {value}
         </span>
@@ -163,7 +164,7 @@ function EntryRow(props: {
               )}
             </Field>
             {param && (
-              <div className="pt-[22px]">
+              <div className="pt-5.5">
                 <Check
                   fieldKey={key("required")}
                   checked={param.required ?? false}
@@ -243,7 +244,7 @@ function EntryRow(props: {
               type="button"
               title="Delete (Undo with Ctrl+Z)"
               onClick={() => props.onEntry({ list, op: "delete", index })}
-              className="ml-auto inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-md border border-destructive bg-background px-2.5 text-xs font-medium text-destructive hover:bg-danger-soft"
+              className="ml-auto inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-md border border-destructive bg-background px-2.5 text-xs font-medium text-destructive hover:bg-danger-soft"
             >
               <TrashIcon width={14} height={14} />
               Delete {noun}
@@ -255,6 +256,7 @@ function EntryRow(props: {
   );
 }
 
+/** A small square button with an icon only; its title is also its accessible name. */
 function SmallIconButton(props: { title: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
@@ -263,7 +265,7 @@ function SmallIconButton(props: { title: string; disabled?: boolean; onClick: ()
       aria-label={props.title}
       disabled={props.disabled}
       onClick={props.onClick}
-      className="grid size-[26px] cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground hover:bg-muted disabled:cursor-default disabled:opacity-50"
+      className="grid size-6.5 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground hover:bg-muted disabled:cursor-default disabled:opacity-50"
     >
       {props.children}
     </button>
@@ -361,12 +363,12 @@ function ChipsField(props: {
       {(p) => (
         <div
           className={
-            "flex min-h-[30px] flex-wrap items-center gap-1 rounded-md border bg-background px-1 py-[3px] " +
+            "flex min-h-7.5 flex-wrap items-center gap-1 rounded-md border bg-background px-1 py-0.75 " +
             (p.invalid ? "border-destructive" : "border-input")
           }
         >
           {values.map((v) => (
-            <span key={v} className="inline-flex h-[22px] items-center gap-1 rounded-sm bg-secondary pr-0.5 pl-2 font-mono text-2xs text-secondary-foreground">
+            <span key={v} className="inline-flex h-5.5 items-center gap-1 rounded-sm bg-secondary pr-0.5 pl-2 font-mono text-2xs text-secondary-foreground">
               {v}
               <button
                 type="button"
@@ -388,7 +390,7 @@ function ChipsField(props: {
               if (e.key === "Enter") add();
             }}
             onBlur={add}
-            className="min-w-[80px] flex-1 border-0 bg-transparent px-1 font-mono text-xs text-foreground outline-none placeholder:font-sans placeholder:text-muted-foreground"
+            className="min-w-20 flex-1 border-0 bg-transparent px-1 font-mono text-xs text-foreground outline-none placeholder:font-sans placeholder:text-muted-foreground"
           />
         </div>
       )}

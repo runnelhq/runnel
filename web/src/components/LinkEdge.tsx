@@ -149,7 +149,7 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
           onClick={data?.onOpenMenu}
           aria-label={symbol ? undefined : title}
           className={
-            "nodrag nopan pointer-events-auto absolute grid h-5 min-w-5 place-items-center rounded-full text-[11px] leading-none font-bold" +
+            "nodrag nopan pointer-events-auto absolute grid h-5 min-w-5 place-items-center rounded-full text-2xs leading-none font-bold" +
             // A data link has no symbol: an invisible spot to click on, outlined when selected.
             (symbol ? " border-[1.5px] border-current bg-card px-[5px]" : "") +
             (info ? " border-dotted" : "") +
@@ -189,7 +189,7 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
           <span
             data-testid={`rows-${id}`}
             title={`${data.rows} ${data.rows === 1 ? "record" : "records"}`}
-            className="pointer-events-none absolute inline-flex h-5 items-center rounded-full border bg-card px-[7px] font-mono text-[11px] leading-none font-semibold whitespace-nowrap tabular-nums shadow-sm"
+            className="pointer-events-none absolute inline-flex h-5 items-center rounded-full border bg-card px-[7px] font-mono text-2xs leading-none font-semibold whitespace-nowrap tabular-nums shadow-sm"
             style={{
               // At the middle; on error and info links below their symbol.
               transform:
@@ -265,7 +265,7 @@ function outcomeChip(data?: LinkEdgeData): { text: ReactNode; yes: boolean } | n
 export function OutcomeSign(props: { value?: string }) {
   return (
     <>
-      <b className="font-sans text-[11px]">⊘</b>
+      <b className="font-sans text-2xs">⊘</b>
       {props.value}
     </>
   );
@@ -360,7 +360,7 @@ function InsertStep(props: { types: Descriptor[]; pipeline: boolean; onInsert: (
             ))}
             {matches.length === 0 && <li className="px-2 py-1.5 text-xs text-muted-foreground">No {props.pipeline ? "transform" : "action"} matches “{query}”</li>}
           </ul>
-          <p className="m-0 mt-1 flex gap-2.5 border-t border-border px-2 pt-1.5 text-[11px] text-muted-foreground">
+          <p className="m-0 mt-1 flex gap-2.5 border-t border-border px-2 pt-1.5 text-2xs text-muted-foreground">
             <span>
               <kbd className="font-mono">↑↓</kbd> choose
             </span>

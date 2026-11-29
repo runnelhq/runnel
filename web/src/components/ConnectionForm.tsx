@@ -6,7 +6,7 @@ import { useSchema, useVariables } from "../reference";
 import type { Problem } from "../workflow";
 import { ChevronIcon, ConnectionIcon, PlugIcon } from "./Icons";
 import { useForm, useFormChange, type FieldChange } from "../forms";
-import { SchemaField } from "./PropertiesPanel";
+import { SchemaField } from "./properties/SchemaField";
 
 /**
  * A connection file as a form (mockup S39b, design/mockups/s39-connections.html): the

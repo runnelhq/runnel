@@ -10,9 +10,6 @@ import { FieldList, NoFields } from "./FieldList";
 import { LinkRun } from "./RunResults";
 import type { PropertiesProps } from "./types";
 
-const kindSymbols = linkSymbols;
-const kindColors = linkColors;
-
 /**
  * Properties of a link: condition, loop, disabled (mockup E7, state "link"); a condition
  * can be an expression (mockup S35, state "condition").
@@ -38,9 +35,9 @@ export function LinkProperties(props: PropertiesProps & { index: number; ctx: Ex
       <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
         <span
           className="grid h-6 min-w-6 place-items-center rounded-full border-[1.5px] border-current bg-card px-1 text-xs font-bold"
-          style={{ color: kindColors[kind] }}
+          style={{ color: linkColors[kind] }}
         >
-          {kindSymbols[kind]}
+          {linkSymbols[kind]}
         </span>
         <div>
           <h3 className="m-0 text-base leading-tight font-semibold">Link</h3>
@@ -148,9 +145,9 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
       <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
         <span
           className="grid h-6 min-w-6 place-items-center rounded-full border-[1.5px] border-current bg-card px-1 text-xs font-bold"
-          style={{ color: kindColors[kind] }}
+          style={{ color: linkColors[kind] }}
         >
-          {kind === "data" ? "→" : kindSymbols[kind]}
+          {kind === "data" ? "→" : linkSymbols[kind]}
         </span>
         <div>
           <h3 className="m-0 text-base leading-tight font-semibold">Link</h3>
@@ -185,7 +182,7 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
               [
                 "data",
                 <>
-                  <span style={{ color: kindColors.data }}>→</span> Data
+                  <span style={{ color: linkColors.data }}>→</span> Data
                 </>,
               ],
               ...(infoTarget || kind === "info"
@@ -193,7 +190,7 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
                     [
                       "info",
                       <>
-                        <span style={{ color: kindColors.info }}>i</span> Info
+                        <span style={{ color: linkColors.info }}>i</span> Info
                       </>,
                     ] as [string, ReactNode],
                   ]
@@ -201,7 +198,7 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
               [
                 "error",
                 <>
-                  <span style={{ color: kindColors.error }}>✖</span> Error
+                  <span style={{ color: linkColors.error }}>✖</span> Error
                 </>,
               ],
             ]}

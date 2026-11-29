@@ -134,8 +134,6 @@ export function SchemaField(props: {
       </Field>
     );
   }
-  // The connection of a step: those of the project with a fitting type; a name with ${…}
-  // or {{ … }} stays a text field.
   // A secret: only the reference and its state per environment (mockup S39f, S39c2b).
   if (s.format === "runnel-secret" && s.type === "string" && (value === undefined || value === null || typeof value === "string")) {
     return (
@@ -144,6 +142,8 @@ export function SchemaField(props: {
       </Field>
     );
   }
+  // The connection of a step: those of the project with a fitting type; a name with ${…}
+  // or {{ … }} stays a text field.
   if (s.format === "runnel-connection" && !/\$\{|\{\{/.test(String(value ?? ""))) {
     return <ConnectionField label={label} fieldKey={key} required={props.required} schema={s} problems={props.problems} value={value} onChange={props.onChange} />;
   }
@@ -443,7 +443,7 @@ function KeyValueField(props: {
                 title="Remove"
                 aria-label={`Remove ${row.key || `row ${i + 1}`}`}
                 onClick={() => commit(rows.filter((_, j) => j !== i))}
-                className="grid h-[30px] cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="grid h-7.5 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 ×
               </button>
