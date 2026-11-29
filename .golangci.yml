@@ -5,7 +5,9 @@ linters:
   enable:
     - bodyclose
     - copyloopvar
+    - dupl
     - errorlint
+    - gocognit
     - gocritic
     - gosec
     - intrange
@@ -18,6 +20,11 @@ linters:
     - usestdlibvars
 
   settings:
+    # Complexity and duplication must not get worse (AGENTS.md, Konventionen).
+    gocognit:
+      min-complexity: 60
+    dupl:
+      threshold: 150
     gosec:
       excludes:
         # Runnel reads and writes the files a workflow names (paths from the project and
@@ -28,6 +35,27 @@ linters:
         - G306 # permissions of written files
   exclusions:
     rules:
+      # Tests may repeat themselves and be long; plugintest is a plugin only for tests.
+      - path: _test\.go
+        linters: [dupl, gocognit]
+      - path: internal/plugin/plugintest/
+        linters: [dupl, gocognit]
+      # Existing functions above the limit, one rule each; never add one (abbauen: Q-Refactor).
+      - path: internal/engine/pipeline/engine\.go
+        text: "`\\(\\*Runner\\)\\.Run`" # 186, abbauen: Q-Refactor
+        linters: [gocognit]
+      - path: internal/transforms/excel/output\.go
+        text: "`\\(\\*output\\)\\.write`" # 78, abbauen: Q-Refactor
+        linters: [gocognit]
+      - path: internal/transforms/csv/output\.go
+        text: "`\\(\\*output\\)\\.write`" # 74, abbauen: Q-Refactor
+        linters: [gocognit]
+      - path: internal/model/workflow\.go
+        text: "`\\(\\*Workflow\\)\\.validate`" # 71, abbauen: Q-Refactor
+        linters: [gocognit]
+      - path: internal/engine/pipeline/engine\.go
+        text: "`\\(\\*Runner\\)\\.deriveSchemas`" # 61, abbauen: Q-Refactor
+        linters: [gocognit]
       # Tests use fixed paths, plain HTTP calls and odd keys on purpose.
       - path: _test\.go
         linters: [bodyclose, gosec, noctx]

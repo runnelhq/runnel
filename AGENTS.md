@@ -92,6 +92,9 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
   `make fuzz` (läuft wöchentlich in der CI).
 - **Leistung:** Für Pfade mit Last je Datensatz oder je Anfrage (Engine, Transforms, Server, Trigger) ein Benchmark
   (`Benchmark…`, `-benchmem`) im selben PR; Werte vorher/nachher im PR-Text. Kein CI-Grenzwert, nur Nachweis.
+- **Komplexität und Duplikate:** Neuer Code bleibt unter den Grenzen von `make lint` (`gocognit` 60, `dupl` 150; Tests
+  ausgenommen). Die einzeln aufgeführten Ausnahmen in `.golangci.yml` („abbauen: Q-Refactor“) werden nur abgebaut, nie
+  ergänzt – außer mit Begründung im PR.
 - **Windows-first:** Pfade über `path/filepath`, UNC-Pfade, Kodierungen (BOM, UTF-16), CRLF berücksichtigen.
 - **Kein Vorgriff:** nur umsetzen, was der aktuelle Roadmap-Schritt verlangt; Nicht-Unterstütztes klar melden statt still ignorieren.
 

@@ -7,7 +7,7 @@ und manuell unter Windows – und welche Einschränkungen bekannt sind.
 
 | Prüfung | Wann | Befehl |
 |---|---|---|
-| Lint (golangci-lint) für Linux- und Windows-Code | jeder PR, `main` | `make lint` |
+| Lint (golangci-lint) für Linux- und Windows-Code, mit Grenzen für Komplexität (`gocognit`) und Duplikate (`dupl`) | jeder PR, `main` | `make lint` |
 | Unit-, Golden- und CLI-Tests mit Race-Detector | jeder PR (Linux), ohne Race-Detector (Windows) | `make test` |
 | Schwachstellen (`govulncheck`) | jeder PR, wöchentlich | `make vulncheck` |
 | Editor: Typprüfung und Playwright-Tests (E2E) | jeder PR | `make e2e` |
