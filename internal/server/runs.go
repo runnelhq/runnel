@@ -144,6 +144,18 @@ func (s *Server) handleSteps(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"runId": id, "steps": list})
 }
 
+// handleLinks lists the links with their result in the last run started in the editor
+// (E23d1): followed or not, why, and the values of the conditions.
+func (s *Server) handleLinks(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	list, err := s.runs.Links(id)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"runId": id, "links": list})
+}
+
 // handleStep returns the input and output of an action in the last run started in the
 // editor (E23a): ?run= chooses the execution (loops, join each), ?entry= an entry of forEach.
 func (s *Server) handleStep(w http.ResponseWriter, r *http.Request) {

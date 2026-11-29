@@ -145,19 +145,22 @@ func (r *Runner) evalText(text string, scope *vars.Scope, values map[string]any)
 	return t.Eval(values)
 }
 
-// condition evaluates the expression condition of a link; the result must be true or false.
-func (r *Runner) condition(when string, scope *vars.Scope, values map[string]any) (bool, error) {
+// condition evaluates the expression condition of a link; the result must be true or
+// false. It also returns the text after ${…} and its template (nil if there is none).
+func (r *Runner) condition(when string, scope *vars.Scope, values map[string]any) (bool, string, *expr.Template, error) {
 	if scope != nil {
-		var err error
-		if when, err = scope.Expand(when); err != nil {
-			return false, err
+		expanded, err := scope.Expand(when)
+		if err != nil {
+			return false, when, nil, err
 		}
+		when = expanded
 	}
 	t, err := r.template(when)
 	if err != nil {
-		return false, err
+		return false, when, nil, err
 	}
-	return t.EvalBool(values)
+	ok, err := t.EvalBool(values)
+	return ok, when, t, err
 }
 
 // evalWith resolves variables and expressions in an action's configuration. A field

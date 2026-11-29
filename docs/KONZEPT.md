@@ -910,6 +910,11 @@ type Transform interface {
   Connection, Output bzw. Fehler, Versuche und die Einträge von `forEach` – nur im Speicher, je Ausführung bzw. Eintrag
   bis 1 MB, je Lauf bis 20 MB, darüber gekürzt; bekannte Secret-Werte maskiert wie im Log. Nicht für Trigger, CLI und
   Dienst, nie in der Run-Historie ([ADR 0026](adr/0026-run-historie.md), Nachtrag E23a; API in `docs/dev/API.md`).
+  Seit E23d1 (Editor mit E23d2) dazu je Link das Ergebnis der letzten Auswertung – gefolgt, nicht gefolgt oder nicht
+  ausgewertet, mit Grund (Status der Quelle, Wert von `when`, Fehler, Quelle übersprungen, Join abgelaufen, Lauf
+  beendet) und bei Ausdrücken den Werten ihrer Teile (Operanden von `&&`/`||`/`!` und ihre Pfade, höchstens 10, Werte
+  bis 200 Zeichen) – sowie je Ausführung eines Schritts der Link, der sie gestartet hat. Gleiche Regeln wie die
+  Daten je Schritt; Läufe ohne Editor werten nichts zusätzlich aus.
 - **Teilausführung im Workflow**: „Ab hier ausführen“ (optional mit Ergebnissen des letzten Laufs) und „Nur diese Action ausführen“ (s. [ADR 0008](adr/0008-ausfuehrungsvarianten.md)).
 
 ### 6.4 Run-Queue & Ressourcen
@@ -1190,6 +1195,7 @@ Umgesetzte Endpunkte mit Statuscodes und Beispielen: [docs/dev/API.md](dev/API.m
 | GET | `/runs/{id}` | Details inkl. Knotenstatus und Log |
 | POST | `/runs/{id}/cancel` · `/runs/{id}/resume` | Steuern (`resume` mit S29, Backlog) |
 | GET | `/runs/{id}/steps` · `/runs/{id}/steps/{action}` | Daten je Schritt des letzten Laufs aus dem Editor (seit E23a) |
+| GET | `/runs/{id}/links` | Ergebnis der Links im letzten Lauf aus dem Editor (seit E23d1) |
 | POST | `/preview` | Pipeline-Vorschau bis Transform X (S44, `docs/dev/API.md`) |
 | GET | `/secrets` | Namen der Secrets mit Änderungszeit und Ablauf, nie Werte (geplant, S39g) |
 | PUT/DELETE | `/secrets/{name}` | Secret setzen bzw. löschen, Wert nie lesbar zurück (geplant, S39g; im Netzbetrieb standardmäßig aus) |

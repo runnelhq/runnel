@@ -39,7 +39,7 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
 | `internal/model/` | Dateiformate (Workflow, Pipeline, Project, Environment, Trigger, Connection, Plugin), Laden, Feld- und Graph-Prüfung, Namensräume |
 | `internal/vars/` | `${…}`-Variablen und Ebenen |
 | `internal/paths/` | Relative Pfade von Actions und Transforms auflösen: Bezugsordner eines Laufs im Kontext (Projektordner, ADR 0020) |
-| `internal/expr/` | Ausdrücke `{{ … }}` (expr-lang), Funktionsbibliothek, Dokumentation für den Editor |
+| `internal/expr/` | Ausdrücke `{{ … }}` (expr-lang), Funktionsbibliothek, Dokumentation für den Editor, Teile einer Bedingung mit ihren Werten (`parts.go`; E23d1) |
 | `internal/format/` | Zahlen- und Datumsformate (z. B. `#.##0,00`, `dd.MM.yyyy`), Typvorschlag für „Felder ermitteln“ (`propose.go`) |
 | `internal/schema/` | JSON Schema aus Konfigurations-Structs (Tags `json`, `doc`, `schema`; ADR 0014) und aus den Dateiformaten in `internal/model` (`ForFile`, Namen aus `yaml`; S58) |
 | `internal/engine/workflow/` | Workflow-Engine (`engine.go`: Prepare/Run, `scheduler.go`: Parallelität, Join, Timeouts) |
@@ -57,7 +57,7 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
 | `internal/pagination/` | Seiten einer HTTP-API lesen (`link`, `url`, `cursor`, `page`, `offset`): Liste je Seite, nächste Adresse, Grenzen, gleicher Host (S63c; für `http.request`, später `http.input`) |
 | `internal/httpx/` | gemeinsame HTTP-Helfer von Server und Trigger-Listener (`IsLoopback`, JSON-Antworten) |
 | `internal/tlscert/` | Zertifikate des Trigger-Listeners: selbst erzeugt und wiederverwendet, eigene PEM-Dateien mit Neuladen |
-| `internal/runs/` | Läufe vorbereiten (gemeinsam für `runnel run` und Server), Parameter prüfen, Prüfung für `validate` und Editor (`validate.go`), Texte der Lauf-Ereignisse (`describe.go`), Zwischenspeicher geprüfter Dateien, Läufe und Ereignisse im Speicher, Zähler der beendeten Läufe für `/metrics` (`metrics.go`), Daten je Schritt des letzten Laufs aus dem Editor (`steps.go`, Grenzen in `steplimit.go`; E23a) |
+| `internal/runs/` | Läufe vorbereiten (gemeinsam für `runnel run` und Server), Parameter prüfen, Prüfung für `validate` und Editor (`validate.go`), Texte der Lauf-Ereignisse (`describe.go`), Zwischenspeicher geprüfter Dateien, Läufe und Ereignisse im Speicher, Zähler der beendeten Läufe für `/metrics` (`metrics.go`), Daten je Schritt des letzten Laufs aus dem Editor (`steps.go`, Grenzen in `steplimit.go`; E23a) und Ergebnis seiner Links (`links.go`; E23d1) |
 | `internal/jsonrpc/` | JSON-RPC 2.0 über zwei Ströme, eine Nachricht je Zeile (Plugins, später MCP): Anfragen mit Zuordnung der Antworten, Notifications, `$/cancelRequest`, Grenze 16 MiB |
 | `internal/plugin/` | Plugins ausführen (ADR 0019): Prozess mit Prozessbaum, Handshake, `describe`, `action.execute`, Transforms als Strom mit Krediten (`stream.go`), stderr als Log, Maskierung; Test-Plugin in `plugintest/` |
 | `internal/plugintrust/` | Freigabe von Plugins je Projekt und Rechner (ADR 0019): Hash über den Plugin-Ordner, Dateien der Freigaben für Benutzer und Dienst |
