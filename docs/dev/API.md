@@ -355,7 +355,7 @@ HTTP-Trigger (seit S38a) antworten **nicht** unter `/api/v1`, sondern auf ihrem 
 | `200` + `outputs` / `500` + `{"error", "runId"}` | `response: run` ohne `http.response`: Lauf erfolgreich bzw. gescheitert |
 | `504` + `{"error", "runId"}` | `response: run`: keine Antwort innerhalb von `timeout`; der Lauf läuft weiter |
 | `400` | Pflichtparameter fehlt, Wert passt nicht zum Typ, Body ist kein JSON-Objekt (bei Pipelines auch: keine Liste von Objekten) |
-| `401` | Token fehlt oder falsch (`Authorization: Bearer <token>`) |
+| `401` | Token fehlt oder falsch (`Authorization: Bearer <token>`); bei `auth: { hmac: … }` (seit S38d) Signatur-Header fehlt, Signatur falsch oder Zeitstempel fehlt bzw. außerhalb von `maxAge` – geprüft nach dem Lesen des Bodys, ohne `WWW-Authenticate` |
 | `403` | Anfrage aus einer Webseite (`Origin`) oder – bei einem lokalen Listener – an einen fremden Host-Namen |
 | `404` / `405` | kein Trigger für den Pfad bzw. deaktiviert / andere Methode (Header `Allow`) |
 | `413` / `415` | Body über 1 MiB / weder JSON noch Formular |

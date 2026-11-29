@@ -60,7 +60,7 @@ func (f *fake) count() int {
 	return len(f.started)
 }
 
-func setup(t *testing.T, triggers map[string]string) (string, *fake, *Scheduler, *time.Time) {
+func setup(t testing.TB, triggers map[string]string) (string, *fake, *Scheduler, *time.Time) {
 	t.Helper()
 	dir := t.TempDir()
 	files := map[string]string{
@@ -80,7 +80,7 @@ func setup(t *testing.T, triggers map[string]string) (string, *fake, *Scheduler,
 	return dir, f, s, &now
 }
 
-func write(t *testing.T, dir, name, content string) {
+func write(t testing.TB, dir, name, content string) {
 	t.Helper()
 	p := filepath.Join(dir, filepath.FromSlash(name))
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

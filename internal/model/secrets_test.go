@@ -152,8 +152,8 @@ func TestTriggerTokenSecret(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !tr.HasToken() || tr.TokenVariable() != "" {
-		t.Errorf("HasToken %v, TokenVariable %q", tr.HasToken(), tr.TokenVariable())
+	if !tr.HasToken() || tr.SecretVariable() != "" {
+		t.Errorf("HasToken %v, SecretVariable %q", tr.HasToken(), tr.SecretVariable())
 	}
 	if _, err := tr.Token(); err == nil || !strings.Contains(err.Error(), "secrets are not available") {
 		t.Errorf("without UseSecrets: %v", err)

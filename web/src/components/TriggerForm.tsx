@@ -302,9 +302,17 @@ function Address(props: { method: string; path: string }) {
   );
 }
 
-/** auth of an HTTP trigger: none or a token as a secret field (S39f). */
+/** auth of an HTTP trigger: none or a token as a secret field (S39f); a signature (hmac, S38d) only in the YAML view. */
 function AuthField(props: { name: string; value: unknown; problems: Problem[]; onChange: (c: FieldChange) => void }) {
-  const token = props.value && typeof props.value === "object" ? String((props.value as Record<string, unknown>).token ?? "") : null;
+  const auth = props.value && typeof props.value === "object" ? (props.value as Record<string, unknown>) : null;
+  if (auth && !("token" in auth)) {
+    return (
+      <Field label="Caller signs in with" fieldKey="with.auth" required problems={props.problems}>
+        {() => <p className="m-0 rounded-md bg-muted px-2 py-1.5 text-2xs text-muted-foreground">Lists and nested values are changed in the YAML view.</p>}
+      </Field>
+    );
+  }
+  const token = auth ? String(auth.token ?? "") : null;
   return (
     <>
       <Field label="Caller signs in with" fieldKey="with.auth" required problems={token === null ? props.problems : []}>

@@ -67,7 +67,7 @@ func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string) model.E
 
 // checkHTTPTrigger checks an http trigger against its target: the fixed params fit,
 // each placeholder of the path is a parameter that is not fixed, and the environment
-// variable of the token is set.
+// variable or secret of the token or the HMAC secret is there.
 func checkHTTPTrigger(t *model.Trigger, params []model.Parameter, what string) model.Errors {
 	var errs model.Errors
 	declared := map[string]bool{}
@@ -91,6 +91,11 @@ func checkHTTPTrigger(t *model.Trigger, params []model.Parameter, what string) m
 	if t.HasToken() {
 		if _, err := t.Token(); err != nil {
 			errs = append(errs, t.ErrorAt("$.with.auth.token", "%v", err))
+		}
+	}
+	if t.HMAC() != nil {
+		if _, err := t.HMACSecret(); err != nil {
+			errs = append(errs, t.ErrorAt("$.with.auth.hmac.secret", "%v", err))
 		}
 	}
 	return errs

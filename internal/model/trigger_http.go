@@ -91,6 +91,14 @@ func (t *Trigger) tokenText() string {
 	return s
 }
 
+// secretText returns the reference that holds the token or the HMAC secret.
+func (t *Trigger) secretText() string {
+	if t.hmac != nil {
+		return t.hmac.secret
+	}
+	return t.tokenText()
+}
+
 // HTTPMethod returns the method of an http trigger in capitals.
 func (t *Trigger) HTTPMethod() string {
 	return strings.ToUpper(t.With.Method)
@@ -129,22 +137,23 @@ func (t *Trigger) Placeholders() []string {
 	return names
 }
 
-// AuthNone reports whether an http trigger accepts requests without a token.
+// AuthNone reports whether an http trigger accepts requests without a token or a
+// signature.
 func (t *Trigger) AuthNone() bool {
 	s, ok := t.With.Auth.(string)
 	return ok && s == "none"
 }
 
-// TokenVariable returns the environment variable that holds the token of an http
-// trigger (auth: { token: ${env:NAME} }); empty with auth: none or a secret.
-func (t *Trigger) TokenVariable() string {
-	if r, ok := tokenRef(t.tokenText()); ok && r.Kind == vars.KindEnv {
+// SecretVariable returns the environment variable that holds the token or the HMAC
+// secret of an http trigger (${env:NAME}); empty with auth: none or a secret.
+func (t *Trigger) SecretVariable() string {
+	if r, ok := tokenRef(t.secretText()); ok && r.Kind == vars.KindEnv {
 		return r.Name
 	}
 	return ""
 }
 
-// HasToken reports whether an http trigger expects a token (not auth: none).
+// HasToken reports whether an http trigger expects a token (auth: { token: … }).
 func (t *Trigger) HasToken() bool {
 	_, ok := tokenRef(t.tokenText())
 	return ok
@@ -154,15 +163,28 @@ func (t *Trigger) HasToken() bool {
 // (${env:NAME}) or its secret (${secret:…}, read with UseSecrets). The error says why
 // there is none, without any value.
 func (t *Trigger) Token() (string, error) {
-	r, ok := tokenRef(t.tokenText())
+	return t.secretValue(t.tokenText(), "token")
+}
+
+// HMACSecret returns the secret of the signature of an http trigger (auth: { hmac: … }),
+// read like the token.
+func (t *Trigger) HMACSecret() (string, error) {
+	if t.hmac == nil {
+		return "", errors.New("the trigger has no HMAC secret")
+	}
+	return t.secretValue(t.hmac.secret, "HMAC secret")
+}
+
+func (t *Trigger) secretValue(text, what string) (string, error) {
+	r, ok := tokenRef(text)
 	switch {
 	case !ok:
-		return "", errors.New("the trigger has no token")
+		return "", fmt.Errorf("the trigger has no %s", what)
 	case r.Kind == vars.KindEnv:
 		if v := os.Getenv(r.Name); v != "" {
 			return v, nil
 		}
-		return "", fmt.Errorf("environment variable %s with the token is not set; set it for the server (for a service: as a system variable, then restart it)", r.Name)
+		return "", fmt.Errorf("environment variable %s with the %s is not set; set it for the server (for a service: as a system variable, then restart it)", r.Name, what)
 	case t.secrets == nil:
 		return "", fmt.Errorf("secret %q: secrets are not available", r.Name)
 	}
@@ -231,26 +253,33 @@ func (t *Trigger) checkURLPath() Errors {
 	return nil
 }
 
+// authHint lists the variants of auth for the messages of checkAuth.
+const authHint = "auth: none, auth: { token: ${secret:NAME} } or { token: ${env:NAME} } with the token in a secret store or an environment variable, " +
+	"or auth: { hmac: { secret: ${secret:NAME}, header: NAME } } for a signature over the body"
+
 func (t *Trigger) checkAuth() Errors {
 	s := t.src
-	const hint = "auth: none, or auth: { token: ${secret:NAME} } or { token: ${env:NAME} } with the token in a secret store or an environment variable"
+	t.hmac = nil
 	switch a := t.With.Auth.(type) {
 	case nil:
-		return Errors{s.errorf("$.with", `missing required field "auth" (%s)`, hint)}
+		return Errors{s.errorf("$.with", `missing required field "auth" (%s)`, authHint)}
 	case string:
 		if a != "none" {
-			return Errors{s.errorf("$.with.auth", "invalid auth %q (expected %s)", a, hint)}
+			return Errors{s.errorf("$.with.auth", "invalid auth %q (expected %s)", a, authHint)}
 		}
 	case map[string]any:
+		if h, ok := a["hmac"]; ok && len(a) == 1 {
+			return t.checkHMAC(h)
+		}
 		tok, ok := a["token"].(string)
 		if len(a) != 1 || !ok {
-			return Errors{s.errorf("$.with.auth", "invalid auth (expected %s)", hint)}
+			return Errors{s.errorf("$.with.auth", "invalid auth (expected %s)", authHint)}
 		}
 		if _, ok := tokenRef(tok); !ok {
 			return Errors{s.errorf("$.with.auth.token", "the token must not be written into the file; write token: ${secret:NAME} (secret store) or token: ${env:NAME} (environment variable)")}
 		}
 	default:
-		return Errors{s.errorf("$.with.auth", "invalid auth (expected %s)", hint)}
+		return Errors{s.errorf("$.with.auth", "invalid auth (expected %s)", authHint)}
 	}
 	return nil
 }

@@ -147,9 +147,9 @@ func (e *httpError) write(w http.ResponseWriter) {
 // ServeHTTP answers the requests to http triggers.
 func (s *Scheduler) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.http.ServeHTTP(w, r) }
 
-// ServeHTTP finds the trigger by method and path, checks the token, turns the path,
-// the query and the body into parameters of the target and starts a run: 202 with its
-// id, or the answer of the run (response: run, respond.go).
+// ServeHTTP finds the trigger by method and path, checks the token or the signature
+// (hmac.go), turns the path, the query and the body into parameters of the target and
+// starts a run: 202 with its id, or the answer of the run (response: run, respond.go).
 func (h *httpTriggers) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	e, start, herr := h.request(w, r)
 	if herr != nil {
@@ -193,7 +193,9 @@ func (h *httpTriggers) request(w http.ResponseWriter, r *http.Request) (*entry, 
 		return nil, StartRequest{}, errorf(http.StatusNotFound, "trigger %q is disabled", e.t.Name)
 	}
 	t := e.t
-	if !t.AuthNone() && !authorized(t, r) {
+	// A signature covers the body (S38d): it is read first, then checked.
+	signed := t.HMAC()
+	if signed == nil && !t.AuthNone() && !authorized(t, r) {
 		herr := errorf(http.StatusUnauthorized, "missing or wrong token (expected the header Authorization: Bearer <token>)")
 		herr.header = [2]string{"WWW-Authenticate", `Bearer realm="runnel"`}
 		return nil, StartRequest{}, herr
@@ -204,6 +206,11 @@ func (h *httpTriggers) request(w http.ResponseWriter, r *http.Request) (*entry, 
 			return nil, StartRequest{}, errorf(http.StatusRequestEntityTooLarge, "the body is larger than %d bytes", MaxBody)
 		}
 		return nil, StartRequest{}, errorf(http.StatusBadRequest, "cannot read the body: %v", err)
+	}
+	if signed != nil {
+		if herr := checkSignature(t, signed, r.Header, body, h.s.opts.Now()); herr != nil {
+			return nil, StartRequest{}, herr
+		}
 	}
 	inputs, bodyValue, herr := requestValues(r, body, strings.HasSuffix(t.Target, ".pipeline.yaml"))
 	if herr != nil {

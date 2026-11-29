@@ -1,0 +1,15 @@
+# Reports a push to a GitHub repository (roadmap S38d); started by triggers/github.yaml
+# when GitHub sends a webhook with a valid signature. request.body is the JSON of the
+# event, request.headers its headers (e.g. X-GitHub-Event).
+kind: Workflow
+apiVersion: runnel/v1
+name: push
+actions:
+  - id: start
+    type: core.start
+  - id: report
+    type: core.log
+    with:
+      message: "{{ request?.headers?.['X-Github-Event'] ?? 'event' }} for {{ request?.body?.repository?.full_name ?? 'unknown' }}: {{ request?.body?.ref ?? '' }}"
+links:
+  - { from: start, to: report }
