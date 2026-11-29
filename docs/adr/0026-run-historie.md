@@ -42,7 +42,8 @@ Betrachtete Varianten:
   - `<projekt>` ist der Name des Projektordners, `<hash>` die ersten 8 Zeichen von SHA-256 über den absoluten Pfad
     des Projektordners. Lesbar und eindeutig.
   - `--history-dir` (bei `run`, `serve`, `service install`) setzt den Ordner ausdrücklich, z. B. für einen
-    portablen Betrieb neben der exe.
+    portablen Betrieb neben der exe (Ordner für alle Projekte mit Unterordner je Projekt, siehe
+    [Nachtrag](#nachtrag-zusammengefasst-2026-11-29)).
 - Dienst und Benutzer haben getrennte Historien, wie sie auch getrennte Konten haben. Wer Läufe von `runnel run` im
   Editor des Dienstes sehen will, setzt bei beiden denselben `--history-dir`.
 - Ein verschobenes Projekt beginnt mit einer neuen Historie. Die alte Datei bleibt, bis sie gelöscht wird.
@@ -55,14 +56,16 @@ Betrachtete Varianten:
 | `nodes` | je Action bzw. Transform: Status, Start, Ende, Dauer, Fehler, Anzahl Ausführungen, Zähler der Datensätze (wie `actions` in `GET /runs/{id}`) |
 | `log` | Logzeilen eines Laufs: Zeit, Level, Action, Text; wie heute höchstens 5.000 je Lauf, eine Zeile höchstens 8 KB |
 
-- **Keine Datensätze.** Samples sind S45.
+- **Keine Datensätze.** Samples sind S45. Daten je Schritt hält der Server nur im Speicher (siehe
+  [Nachtrag](#nachtrag-zusammengefasst-2026-11-29)).
 - **Secrets** stehen nicht in der Historie: Logzeilen, Fehler und Outputs sind beim Schreiben bereits maskiert
   (ADR 0022), Parameter enthalten keine Secrets.
 - **Grenzen:** Outputs und Parameter je Lauf höchstens 1 MB als JSON; was darüber hinausgeht, wird durch einen Hinweis
   ersetzt und im Log gemeldet.
 - **Schema:** Version in `PRAGMA user_version`, Migrationen nur vorwärts, eingebettet in die exe, beim Öffnen
   ausgeführt. Eine Datei mit neuerer Version, als die exe kennt, wird nicht geändert; die Historie ist dann aus, mit
-  Meldung („the history was written by a newer runnel“).
+  Meldung („the history was written by a newer runnel“); der Server läuft dann ohne sie (siehe
+  [Nachtrag](#nachtrag-zusammengefasst-2026-11-29)).
 
 ### 3. Wann geschrieben wird
 
@@ -70,7 +73,8 @@ Betrachtete Varianten:
   Logzeilen werden gesammelt und etwa jede Sekunde oder je 200 Zeilen in einer Transaktion geschrieben.
 - Geschrieben wird in einer eigenen Goroutine mit begrenzter Warteschlange. **Die Historie bremst und stoppt keinen
   Lauf:** Ist die Datei gesperrt, voll oder defekt, läuft der Lauf weiter; der Fehler steht einmal im Server-Log bzw.
-  auf stderr, und der Lauf ist in der Historie unvollständig.
+  auf stderr, und der Lauf ist in der Historie unvollständig (Schübe, Größe der Warteschlange und Meldung höchstens
+  einmal je Minute siehe [Nachtrag](#nachtrag-zusammengefasst-2026-11-29)).
 - Die **Live-Anzeige** bleibt unverändert im Speicher und per Server-Sent Events (ADR 0016). Die Historie ist die
   Quelle für beendete und ältere Läufe.
 
@@ -85,12 +89,14 @@ Betrachtete Varianten:
 ### 5. API und CLI
 
 - `GET /runs` und `GET /runs/{id}` behalten ihre Antworten. Sie lesen laufende Läufe aus dem Speicher und alle
-  anderen aus der Historie. Neu sind Filter und Seiten (`status`, `path`, `trigger`, `before`, `limit`).
+  anderen aus der Historie. Neu sind Filter und Seiten (`status`, `path`, `trigger`, `before`, `limit`;
+  `trigger=editor` und Höchstwert von `limit` siehe [Nachtrag](#nachtrag-zusammengefasst-2026-11-29)).
 - `runnel run` schreibt in die Historie, mit Trigger `cli`. Welche beendeten Läufe bleiben, regelt
   `settings.history.cli` im Projekt (Abschnitt 6); `--history all|errors|none` setzt es für einen Aufruf. Vorrang: Schalter,
   dann Projekt, dann Standard `all`.
 - `runnel runs` listet Läufe (Filter wie die API) und zeigt einen Lauf mit Knoten und Log (`runnel runs <id>`), auch
-  als JSON (`--json`). Damit braucht niemand ein SQLite-Werkzeug.
+  als JSON (`--json`). Damit braucht niemand ein SQLite-Werkzeug. Aufruf siehe
+  [Nachtrag](#nachtrag-zusammengefasst-2026-11-29).
 
 ### 6. Aufbewahrung
 
@@ -98,7 +104,8 @@ Betrachtete Varianten:
   - `keepDays`: Standard 30
   - `maxRuns`: Standard 10.000 je Projekt
   - `cli`: welche Läufe von `runnel run` bleiben, `all | errors | none` wie `history:` an den Triggern; Standard `all`
-  - Ältere bzw. überzählige Läufe werden mit Knoten und Log gelöscht.
+  - Ältere bzw. überzählige Läufe werden mit Knoten und Log gelöscht (Bedeutung von `0`, Höchstwerte und
+    Reihenfolge siehe [Nachtrag](#nachtrag-zusammengefasst-2026-11-29)).
 - Bereinigt wird beim Öffnen, danach im Server stündlich und nach einem `runnel run`, in kleinen Schritten, damit kein
   Lauf wartet. `auto_vacuum = INCREMENTAL` gibt den Platz frei.
 - `history: all | errors | none` gibt es heute nur bei HTTP-Triggern (ADR 0018). Es gilt künftig für **alle
@@ -127,8 +134,8 @@ statt „keine Datenbank“. „Keine externe Datenbank“ in README und Konzept
   Projektordner und wird nicht über die Datei-API ausgeliefert.
 - **Rechte:** Der Ordner des Dienstes wird geschützt wie der Ordner seines TLS-Zertifikats (`prepareTLSDir`, S40a):
   nur das Dienstkonto, Administratoren und SYSTEM; der geerbte Lesezugriff aller Benutzer auf `%ProgramData%` wird
-  entfernt. Der Ordner eines
-  Benutzers liegt in dessen Profil.
+  entfernt. Der Ordner eines Benutzers liegt in dessen Profil. Rechte eines eigenen Ordners (`--history-dir`) siehe
+  [Nachtrag](#nachtrag-zusammengefasst-2026-11-29).
 - Secrets sind maskiert, bevor sie die Historie erreichen (Abschnitt 2). Ein Test sichert das ab.
 - SQL nur mit Parametern, keine Werte im SQL-Text. Die Grenzen aus Abschnitt 2 verhindern, dass ein Lauf die Datei
   unbegrenzt füllt.
@@ -148,85 +155,95 @@ statt „keine Datenbank“. „Keine externe Datenbank“ in README und Konzept
 - Schreiben kostet etwas Zeit je Action. Der Nachweis kommt mit einem Benchmark in S26a (HTTP-Trigger mit und ohne
   Historie).
 
-## Nachtrag 2026-11-24 (S26a)
+## Nachtrag (zusammengefasst 2026-11-29)
 
-- `--history-dir` nennt den Ordner **für alle Projekte**; die Historie eines Projekts liegt darin im Unterordner
-  `<projekt>-<hash>`, wie im Standardordner. Gilt für `runnel serve`, `runnel service install` (wird an den Dienst
-  weitergegeben) und später `runnel run`.
-- Rechte: Der Standardordner des Dienstes wird wie der TLS-Ordner geschützt. Ein eigener Ordner (`--history-dir`) kann
-  mit `runnel serve` eines Benutzers geteilt sein; dort bekommt das Dienstkonto nur Schreibrechte, die übrigen Rechte
-  bleiben. Der Ordner eines Benutzers wird mit Rechten nur für ihn angelegt.
-- Schreiben: Was in der Warteschlange liegt (höchstens 16.384 Einträge), wird in einer Transaktion geschrieben. Endet
-  ein Lauf im selben Schub, wird er nur einmal mit seinem Endstand geschrieben. Ist die Warteschlange voll, entfallen
-  Einträge (einmal gemeldet), der Lauf geht weiter. Schreibfehler stehen höchstens einmal je Minute im Server-Log, mit
-  der Zahl der Fehler seitdem.
-- Kann die Historie beim Start nicht geöffnet werden (z. B. kein Zugriff, Datei einer neueren Version), läuft der Server
-  ohne sie (Läufe nur im Speicher) und sagt das im Server-Log.
+Beim Umsetzen festgelegt. Zusammengefasst aus den Nachträgen vom 2026-11-24 (S26a, S26b, S26c, S26e1, S26e2),
+2026-11-25 (Fix: monotone Lauf-IDs), 2026-11-27 (E23a) und 2026-11-29 (S37b); der Schritt steht je Punkt in Klammern.
 
-## Nachtrag 2026-11-24 (S26b)
+### Speicherort und Rechte
 
-- `runnel runs [projektordner] [lauf-id]`: ohne Lauf-ID die Liste (Tabelle oder `--json` wie die API), mit Lauf-ID ein
-  Lauf mit Knoten und Log. Eine Lauf-ID allein (26 Zeichen, kein Ordner dieses Namens) gilt für das Projekt im aktuellen
-  Ordner. Gibt es noch keine Historie, legt `runnel runs` nichts an.
-- `runnel run` startet seinen Lauf über denselben Manager wie der Server, mit Trigger `cli`; ohne Projekt gibt es keine
-  Historie. Läufe aus dem Editor haben weiterhin keinen Trigger (`runnel runs` zeigt `editor`).
-- `limit` der API und von `runnel runs`: höchstens 1.000.
+- **`--history-dir` nennt den Ordner für alle Projekte** (S26a): Die Historie eines Projekts liegt darin im
+  Unterordner `<projekt>-<hash>`, wie im Standardordner. Gilt für `runnel serve`, `runnel service install` (wird an den
+  Dienst weitergegeben) und `runnel run` (S26b).
+- **Rechte** (S26a): Der Standardordner des Dienstes wird wie der TLS-Ordner geschützt. Ein eigener Ordner
+  (`--history-dir`) kann mit `runnel serve` eines Benutzers geteilt sein; dort bekommt das Dienstkonto nur
+  Schreibrechte, die übrigen Rechte bleiben. Der Ordner eines Benutzers wird mit Rechten nur für ihn angelegt.
 
-## Nachtrag 2026-11-24 (S26c)
+### Schreiben und Ausfälle
 
-- `keepDays` und `maxRuns` unter `settings.history`: `0` oder fehlend bedeutet den Standard (30 bzw. 10.000), erlaubt
-  sind höchstens 3.650 Tage bzw. 1.000.000 Läufe. Es zählen die Startzeit (`keepDays`) und die Reihenfolge der Lauf-IDs
-  (`maxRuns`); laufende Läufe werden nie entfernt.
-- Der Server liest die Grenzen bei jeder Bereinigung neu aus `project.yaml` (geänderte Werte gelten ohne Neustart) und
-  meldet entfernte Läufe im Server-Log; Fehler der Bereinigung sind Warnungen, kein Lauf wartet darauf.
-- `history:` an Cron-, Intervall- und Datei-Triggern hat dieselbe Bedeutung wie an HTTP-Triggern; im Trigger-Formular
-  steht es unter „More“.
+- **Schübe** (S26a): Was in der Warteschlange liegt (höchstens 16.384 Einträge), wird in einer Transaktion
+  geschrieben. Endet ein Lauf im selben Schub, wird er nur einmal mit seinem Endstand geschrieben.
+- **Volle Warteschlange** (S26a): Einträge entfallen (einmal gemeldet), der Lauf geht weiter.
+- **Schreibfehler** stehen höchstens einmal je Minute im Server-Log, mit der Zahl der Fehler seitdem (S26a).
+- **Historie nicht zu öffnen** (S26a): Kann die Historie beim Start nicht geöffnet werden (z. B. kein Zugriff, Datei
+  einer neueren Version), läuft der Server ohne sie (Läufe nur im Speicher) und sagt das im Server-Log.
 
-## Nachtrag 2026-11-24 (S26e1)
+### Lauf-IDs und Reihenfolge
 
-- Filter `trigger=editor` (API und `runnel runs --trigger editor`) wählt die Läufe ohne Trigger, also die aus dem Editor
-  und mit `POST /runs`. Trigger heißen `<typ>:<name>` oder `cli`, ein Trigger `editor` kann es nicht geben.
-- `GET /projects/current` nennt die Aufbewahrung (`history.keepDays`, `history.maxRuns`, mit Standardwerten), damit die
-  Liste der Läufe sie zeigen kann.
-- Der Editor lädt die Liste neu, wenn ein Lauf startet oder endet (Ereignisse `run.started`, `run.finished`, `reset` des
-  Stroms `/events`, höchstens alle 0,5 s), nicht auf jedes Ereignis eines Laufs.
+- **Monotone ULIDs** (Fix 2026-11-25): Die Historie sortiert Läufe nach ID (ULID). `runid.New` erzeugt monotone ULIDs
+  nach der Spezifikation: In derselben Millisekunde wie die letzte ID ist die neue ID die letzte plus eins; die ersten
+  zehn Zeichen bleiben die Zeit des Starts. Bis dahin war der Zufallsteil unabhängig, und zwei Läufe, die in derselben
+  Millisekunde starteten, konnten in `runnel runs` und im Editor vertauscht erscheinen (gefunden durch einen Test, der
+  unter Windows gelegentlich scheiterte).
+- Die Reihenfolge gilt **je Prozess**; Läufe verschiedener Prozesse (z. B. `runnel run` neben dem Server) sind
+  innerhalb einer Millisekunde weiterhin nicht geordnet (Fix 2026-11-25).
 
-## Nachtrag 2026-11-24 (S26e2)
+### CLI, API und Filter
 
-- Ein Lauf aus der Historie erscheint auf dem Canvas der **aktuellen** Datei; die Historie speichert keine Kopie der
-  Datei. Weichen die Actions ab (IDs), nennt der Editor sie und lässt die Zähler an Links weg, weil deren Reihenfolge
-  nicht mehr stimmen muss. Geänderte Links bei gleichen Actions erkennt er nicht.
-- Ein noch laufender Lauf aus der Liste wird wie ein im Editor gestarteter über `/events?run=<id>&since=0` verfolgt.
+- **`runnel runs [projektordner] [lauf-id]`** (S26b): ohne Lauf-ID die Liste (Tabelle oder `--json` wie die API), mit
+  Lauf-ID ein Lauf mit Knoten und Log. Eine Lauf-ID allein (26 Zeichen, kein Ordner dieses Namens) gilt für das
+  Projekt im aktuellen Ordner. Gibt es noch keine Historie, legt `runnel runs` nichts an.
+- **`runnel run`** (S26b) startet seinen Lauf über denselben Manager wie der Server, mit Trigger `cli`; ohne Projekt
+  gibt es keine Historie.
+- **Läufe aus dem Editor** haben weiterhin keinen Trigger; `runnel runs` zeigt `editor` (S26b). Der Filter
+  `trigger=editor` (API und `runnel runs --trigger editor`) wählt die Läufe ohne Trigger, also die aus dem Editor und
+  mit `POST /runs` (S26e1). Trigger heißen `<typ>:<name>` oder `cli`, ein Trigger `editor` kann es nicht geben.
+- **`limit`** der API und von `runnel runs`: höchstens 1.000 (S26b).
+- **`GET /projects/current`** nennt die Aufbewahrung (`history.keepDays`, `history.maxRuns`, mit Standardwerten),
+  damit die Liste der Läufe sie zeigen kann (S26e1).
 
-## Nachtrag 2026-11-27 (E23a): Daten je Schritt nur im Speicher
+### Aufbewahrung
 
-- Ein- und Ausgaben der Schritte (Tab „Data“, Mockup E23) hält der Server **nur im Speicher** und nur für den letzten
-  im Editor gestarteten Workflow-Lauf (`POST /runs` mit `path`); ein neuer Lauf aus dem Editor und das Beenden des
-  Servers verwerfen sie. Läufe von Triggern, `runnel run`, dem Dienst, Fehler-Workflows und aufgerufene Workflows
-  sammeln nichts (die Engine ruft den Rekorder nur, wenn er gesetzt ist). Die Historie speichert keine Schrittdaten;
-  `settings.history.stepData` folgt später.
-- Vor dem Speichern werden Felder mit Format `runnel-secret` (und Werte von `params` mit `${secret:…}`) durch ihre
-  Referenz aus der Datei ersetzt, ohne Referenz durch `***`; alle übrigen Texte und Schlüssel laufen durch die Maske des
-  Laufs (ADR 0022), auch die Ausgaben und Fehler der Actions. Die aufgelöste Connection des Schritts folgt denselben
-  Regeln.
-- Grenzen: je Ausführung bzw. Eintrag von `forEach` Input, Zeile und Output je höchstens 1 MB, je Lauf 20 MB; gekürzt
-  wird deterministisch (Schlüssel sortiert, erste Einträge, Anfang der Texte) mit Angabe der echten Länge. Über der
-  Grenze des Laufs behalten Schritte nur Status, Versuche und Fehler.
+- **`keepDays` und `maxRuns`** unter `settings.history` (S26c): `0` oder fehlend bedeutet den Standard (30 bzw.
+  10.000), erlaubt sind höchstens 3.650 Tage bzw. 1.000.000 Läufe. Es zählen die Startzeit (`keepDays`) und die
+  Reihenfolge der Lauf-IDs (`maxRuns`); laufende Läufe werden nie entfernt.
+- **Bereinigung im Server** (S26c): Er liest die Grenzen bei jeder Bereinigung neu aus `project.yaml` (geänderte Werte
+  gelten ohne Neustart) und meldet entfernte Läufe im Server-Log; Fehler der Bereinigung sind Warnungen, kein Lauf
+  wartet darauf.
+- **`history:` an Cron-, Intervall- und Datei-Triggern** hat dieselbe Bedeutung wie an HTTP-Triggern; im
+  Trigger-Formular steht es unter „More“ (S26c).
 
-## Nachtrag 2026-11-25 (Fix): Monotone Lauf-IDs
+### Editor
 
-Die Historie sortiert Läufe nach ID (ULID). Bisher war der Zufallsteil einer ULID unabhängig: Zwei Läufe, die in
-derselben Millisekunde starteten, konnten in `runnel runs` und im Editor vertauscht erscheinen (gefunden durch einen
-Test, der unter Windows gelegentlich scheiterte). `runid.New` erzeugt jetzt monotone ULIDs nach der Spezifikation:
-In derselben Millisekunde wie die letzte ID ist die neue ID die letzte plus eins; die ersten zehn Zeichen bleiben die
-Zeit des Starts. Die Reihenfolge gilt je Prozess; Läufe verschiedener Prozesse (z. B. `runnel run` neben dem Server) sind innerhalb
-einer Millisekunde weiterhin nicht geordnet.
+- **Liste der Läufe** (S26e1): Der Editor lädt sie neu, wenn ein Lauf startet oder endet (Ereignisse `run.started`,
+  `run.finished`, `reset` des Stroms `/events`, höchstens alle 0,5 s), nicht auf jedes Ereignis eines Laufs.
+- **Lauf aus der Historie auf dem Canvas** (S26e2): Er erscheint auf dem Canvas der **aktuellen** Datei; die Historie
+  speichert keine Kopie der Datei. Weichen die Actions ab (IDs), nennt der Editor sie und lässt die Zähler an Links
+  weg, weil deren Reihenfolge nicht mehr stimmen muss. Geänderte Links bei gleichen Actions erkennt er nicht.
+- **Noch laufender Lauf aus der Liste** (S26e2): Er wird wie ein im Editor gestarteter über
+  `/events?run=<id>&since=0` verfolgt.
 
-## Nachtrag 2026-11-29 (S37b)
+### Daten je Schritt nur im Speicher
 
-- `catchUp: latest` an Cron-Triggern nutzt die Historie als einzige Quelle für den letzten Lauf eines Triggers: der
-  jüngste Lauf mit Auslöser `cron:<name>` (nach Lauf-ID), auch ein abgebrochener oder als `stale` markierter. Es gibt
-  keinen eigenen Speicher für Trigger. Ohne Historie (nicht geöffnet, Trigger umbenannt, Lauf bereinigt) wird nichts
+- **Nur der letzte Lauf aus dem Editor** (E23a): Ein- und Ausgaben der Schritte (Tab „Data“, Mockup E23) hält der
+  Server **nur im Speicher** und nur für den letzten im Editor gestarteten Workflow-Lauf (`POST /runs` mit `path`); ein
+  neuer Lauf aus dem Editor und das Beenden des Servers verwerfen sie. Läufe von Triggern, `runnel run`, dem Dienst,
+  Fehler-Workflows und aufgerufene Workflows sammeln nichts (die Engine ruft den Rekorder nur, wenn er gesetzt ist).
+  Die Historie speichert keine Schrittdaten.
+- **Maskierung** (E23a): Vor dem Speichern werden Felder mit Format `runnel-secret` (und Werte von `params` mit
+  `${secret:…}`) durch ihre Referenz aus der Datei ersetzt, ohne Referenz durch `***`; alle übrigen Texte und
+  Schlüssel laufen durch die Maske des Laufs (ADR 0022), auch die Ausgaben und Fehler der Actions. Die aufgelöste
+  Connection des Schritts folgt denselben Regeln.
+- **Grenzen** (E23a): je Ausführung bzw. Eintrag von `forEach` Input, Zeile und Output je höchstens 1 MB, je Lauf
+  20 MB; gekürzt wird deterministisch (Schlüssel sortiert, erste Einträge, Anfang der Texte) mit Angabe der echten
+  Länge. Über der Grenze des Laufs behalten Schritte nur Status, Versuche und Fehler.
+
+### Nachholen verpasster Läufe
+
+- **Historie als einzige Quelle** (S37b): `catchUp: latest` an Cron-Triggern nutzt die Historie für den letzten Lauf
+  eines Triggers: der jüngste Lauf mit Auslöser `cron:<name>` (nach Lauf-ID), auch ein abgebrochener oder als `stale`
+  markierter. Es gibt keinen eigenen Speicher für Trigger.
+- **Ohne Historie nichts** (S37b): Ist sie nicht geöffnet, der Trigger umbenannt oder der Lauf bereinigt, wird nichts
   nachgeholt; bei `history: none` oder `errors` des Triggers auch nicht, weil dort nicht jeder Lauf bleibt.
-- Ein nachgeholter Lauf speichert den verpassten Zeitpunkt als `catchUp` in den Daten des Laufs (JSON wie die API);
-  eine neue Spalte braucht es nicht.
+- **Verpasster Zeitpunkt** (S37b): Ein nachgeholter Lauf speichert ihn als `catchUp` in den Daten des Laufs (JSON wie
+  die API); eine neue Spalte braucht es nicht.
