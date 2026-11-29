@@ -96,6 +96,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   `.<name>.<zufall>.tmp` zurück. Runnel löscht sie jetzt, wenn nötig über eine neue Anmeldung mit derselben Connection
   (einmal, höchstens 15 s); gelingt auch das nicht, nennt die Fehlermeldung die Datei („the temporary file … may remain
   on the server“). Gilt für `sftp`, `ftps` und `ftp`.
+- **Gleichzeitiges Setzen von Secrets** (K18): Setzten oder löschten zwei Prozesse gleichzeitig Secrets desselben
+  Projekts im lokalen Store (z. B. zwei `runnel secret set`, Konsole und Editor), ging eine der Änderungen verloren.
+  Änderungen sperren jetzt die Datei des Projekts und warten aufeinander; nach 10 s meldet Runnel „the local secret
+  store is in use by another process; try again“. Legen zwei Prozesse unter Windows gleichzeitig den Schlüssel
+  (`key.dpapi`) an, entsteht genau einer.
 - **`padLeft` und `padRight` mit riesiger Länge:** `padLeft('x', 2000000000)` belegte Gigabytes Speicher, die das
   Speicherbudget der Ausdrücke nicht zählte – im Lauf wie beim Ausprobieren im Editor. Die Länge ist jetzt höchstens
   1.048.576 Zeichen; darüber meldet der Ausdruck einen Fehler (`padLeft: length … is too large (at most 1048576)`).

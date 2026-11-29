@@ -93,9 +93,15 @@ func (s *Store) key(create bool) (keys, error) {
 		return keys{}, ErrNoKey
 	}
 	path := filepath.Join(s.Dir, keyFile)
-	blob, err := os.ReadFile(path)
+	var blob []byte
+	err := retry(func() (err error) {
+		blob, err = os.ReadFile(path) //nolint:gosec // path in the store
+		return err
+	})
 	if errors.Is(err, fs.ErrNotExist) && create {
-		return s.createKey(path)
+		if blob, err = createOnce(path, s.newKey); err != nil {
+			return keys{}, err
+		}
 	}
 	if err != nil {
 		return keys{}, fmt.Errorf("cannot read the key of the local secret store: %w", err)
@@ -110,37 +116,16 @@ func (s *Store) key(create bool) (keys, error) {
 	return derive(k), nil
 }
 
-// createKey makes a random key, protects it with DPAPI and stores it; if another process
-// stored one meanwhile, that one is used.
-func (s *Store) createKey(path string) (keys, error) {
+// newKey makes a random key protected by DPAPI, the content of a new key file; createOnce
+// stores it, unless another process stored its key meanwhile: then that one is used.
+func (s *Store) newKey() ([]byte, error) {
 	k := make([]byte, 32)
 	if _, err := rand.Read(k); err != nil {
-		return keys{}, err
+		return nil, err
 	}
 	blob, err := protect(k, s.Machine)
 	if err != nil {
-		return keys{}, fmt.Errorf("cannot protect the key of the local secret store (DPAPI): %w", err)
+		return nil, fmt.Errorf("cannot protect the key of the local secret store (DPAPI): %w", err)
 	}
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
-		return keys{}, err
-	}
-	tmp, err := os.CreateTemp(s.Dir, ".key-*.tmp")
-	if err != nil {
-		return keys{}, err
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	_, err = tmp.Write(blob)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return keys{}, err
-	}
-	// A link fails if the file exists: two processes never replace each other's key.
-	if err := os.Link(tmp.Name(), path); errors.Is(err, fs.ErrExist) {
-		return s.key(false)
-	} else if err != nil {
-		return keys{}, err
-	}
-	return derive(k), nil
+	return blob, nil
 }

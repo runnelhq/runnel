@@ -165,7 +165,11 @@ func decodeFile(data []byte) (*file, error) {
 func (s *Store) read(key string) (*file, string, error) {
 	path := s.path(key)
 	empty := &file{Version: fileVersion, Project: key, Secrets: map[string]entry{}}
-	fh, err := os.Open(path)
+	var fh *os.File
+	err := retry(func() (err error) {
+		fh, err = os.Open(path) //nolint:gosec // path in the store
+		return err
+	})
 	if errors.Is(err, fs.ErrNotExist) {
 		return empty, path, nil
 	}
@@ -192,7 +196,8 @@ func (s *Store) read(key string) (*file, string, error) {
 
 // write replaces the file of a project via a temporary file, so that a reader never sees
 // half of it; only the account may read it (0600; on Windows the permissions of the
-// folder: the user profile, or the protected folder of the service).
+// folder: the user profile, or the protected folder of the service). Callers hold the lock
+// of the file (update).
 func write(path string, f *file) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
@@ -201,24 +206,28 @@ func write(path string, f *file) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".secrets-*.tmp")
+	return replace(path, ".secrets-*.tmp", append(data, '\n'))
+}
+
+// update reads, changes and writes the file of a project under its lock (<file>.lock), so
+// that concurrent changes from several processes (console, editor, service) never undo
+// each other. change reports whether the file is to be written. Readers need no lock:
+// the file is only ever replaced as a whole.
+func (s *Store) update(key string, change func(f *file) (bool, error)) error {
+	path := s.path(key)
+	unlock, err := lock(path + ".lock")
 	if err != nil {
 		return err
 	}
-	_, err = tmp.Write(append(data, '\n'))
-	if err == nil {
-		err = tmp.Sync()
-	}
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), path)
-	}
+	defer unlock()
+	f, _, err := s.read(key)
 	if err != nil {
-		_ = os.Remove(tmp.Name())
+		return err
 	}
-	return err
+	if ok, err := change(f); err != nil || !ok {
+		return err
+	}
+	return write(path, f)
 }
 
 // List returns the secrets of a project, sorted by name; it needs no key.
@@ -301,16 +310,9 @@ func (s *Store) Set(projectDir, name, value string, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	f, path, err := s.read(key)
-	if err != nil {
-		return err
-	}
 	k, err := s.key(true)
 	if err != nil {
 		return err
-	}
-	if len(f.Secrets) > 0 && f.KeyID != k.id {
-		return ErrOtherKey
 	}
 	gcm, err := newGCM(k.enc)
 	if err != nil {
@@ -320,9 +322,15 @@ func (s *Store) Set(projectDir, name, value string, now time.Time) error {
 	if _, err := rand.Read(nonce); err != nil {
 		return err
 	}
-	f.KeyID = k.id
-	f.Secrets[name] = entry{Nonce: nonce, Value: gcm.Seal(nil, nonce, []byte(value), aad(key, name)), Updated: now.UTC()}
-	return write(path, f)
+	sealed := gcm.Seal(nil, nonce, []byte(value), aad(key, name))
+	return s.update(key, func(f *file) (bool, error) {
+		if len(f.Secrets) > 0 && f.KeyID != k.id {
+			return false, ErrOtherKey
+		}
+		f.KeyID = k.id
+		f.Secrets[name] = entry{Nonce: nonce, Value: sealed, Updated: now.UTC()}
+		return true, nil
+	})
 }
 
 // Delete removes a secret of a project; false if it was not set. It needs no key.
@@ -331,15 +339,20 @@ func (s *Store) Delete(projectDir, name string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	f, path, err := s.read(key)
-	if err != nil {
+	// Nothing to delete needs no lock: no lock file (and no folder) is made for it.
+	if f, _, err := s.read(key); err != nil {
 		return false, err
-	}
-	if _, ok := f.Secrets[name]; !ok {
+	} else if _, ok := f.Secrets[name]; !ok {
 		return false, nil
 	}
-	delete(f.Secrets, name)
-	return true, write(path, f)
+	deleted := false
+	err = s.update(key, func(f *file) (bool, error) {
+		if _, deleted = f.Secrets[name]; deleted {
+			delete(f.Secrets, name)
+		}
+		return deleted, nil
+	})
+	return deleted, err
 }
 
 const (
