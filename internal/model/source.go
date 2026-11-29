@@ -302,3 +302,38 @@ func decodeUTF16(data []byte, order binary.ByteOrder) ([]byte, error) {
 	}
 	return []byte(string(utf16.Decode(units))), nil
 }
+
+// entries returns the key/value pairs of a mapping node (a mapping with one key is
+// represented by a single MappingValueNode).
+func entries(n ast.Node) []*ast.MappingValueNode {
+	switch n := n.(type) {
+	case *ast.MappingNode:
+		return n.Values
+	case *ast.MappingValueNode:
+		return []*ast.MappingValueNode{n}
+	}
+	return nil
+}
+
+func keyOf(es []*ast.MappingValueNode, key string) *ast.MappingValueNode {
+	for _, e := range es {
+		if t := e.Key.GetToken(); t != nil && t.Value == key {
+			return e
+		}
+	}
+	return nil
+}
+
+func valueOf(es []*ast.MappingValueNode, key string) ast.Node {
+	if e := keyOf(es, key); e != nil {
+		return e.Value
+	}
+	return nil
+}
+
+func seqValues(n ast.Node) []ast.Node {
+	if seq, ok := n.(*ast.SequenceNode); ok {
+		return seq.Values
+	}
+	return nil
+}

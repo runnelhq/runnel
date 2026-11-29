@@ -73,6 +73,16 @@ func (t *Trigger) HMAC() *HMAC {
 	return t.hmac
 }
 
+// HMACPath reports whether field is a field of auth: { hmac: … } the form sets (E24a):
+// with.auth.hmac.<field> or with.auth.hmac.timestamp.<field>, nothing deeper or else.
+func HMACPath(field string) bool {
+	rest, ok := strings.CutPrefix(field, "with.auth.hmac.")
+	if ts, inTimestamp := strings.CutPrefix(rest, "timestamp."); ok && inTimestamp {
+		return slices.Contains(timestampFields, ts)
+	}
+	return ok && slices.Contains(hmacFields, rest)
+}
+
 var (
 	hmacFields      = []string{"secret", "header", "algorithm", "encoding", "prefix", "key", "payload", "timestamp"}
 	timestampFields = []string{"header", "key", "maxAge"}

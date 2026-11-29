@@ -364,6 +364,10 @@ var fieldsOf = map[string][]string{
 	TriggerHTTP:     {"method", "path", "auth", "response", "timeout", "maxConcurrentRuns", "history"},
 }
 
+// TriggerFields returns the fields under with: a trigger type uses, e.g. schedule,
+// timezone and overlap for cron; nil for an unknown type.
+func TriggerFields(typ string) []string { return slices.Clone(fieldsOf[typ]) }
+
 // unusedFields reports fields under with: that the type does not use, e.g. schedule in
 // an interval trigger, so that a mistake does not go unnoticed.
 func (t *Trigger) unusedFields() Errors {

@@ -10,14 +10,15 @@ import (
 	"github.com/goccy/go-yaml"
 
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/yamledit"
 )
 
 // formEditRequest carries the text the editor shows; Set changes one field (form of
 // S39c2a, E20a), without Set the text is only read.
 type formEditRequest struct {
-	Path    string           `json:"path"`
-	Content string           `json:"content"`
-	Set     *model.FileField `json:"set,omitempty"`
+	Path    string              `json:"path"`
+	Content string              `json:"content"`
+	Set     *yamledit.FileField `json:"set,omitempty"`
 }
 
 // connectionForm is what the form of a connection shows: its fields as written.
@@ -102,7 +103,7 @@ func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
 	out := []byte(req.Content)
 	var removed []string
 	if req.Set != nil {
-		if out, removed, err = model.EditFile(kind, name, out, *req.Set); err != nil {
+		if out, removed, err = yamledit.EditFile(kind, name, out, *req.Set); err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
