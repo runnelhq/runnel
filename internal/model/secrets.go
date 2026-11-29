@@ -1,13 +1,13 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"slices"
 	"strings"
 
-	"github.com/runnelhq/runnel/internal/secretstore"
 	"github.com/runnelhq/runnel/internal/vars"
 )
 
@@ -15,13 +15,27 @@ import (
 // environment (secretStore: in the environment, else in project.yaml, else local);
 // ${secret:STORE/NAME} names the store. Built in are env (environment variables) and
 // inline (secrets: in the environment or project.yaml, plain text; Nachtrag S39a2) and
-// local, the local secret store of the account (S39d, package secretstore), which is the
+// local, the local secret store of the account (S39d, LocalSecrets), which is the
 // default. A shared store (S39e) is not planned for 1.0.
 const (
 	SecretStoreLocal  = "local"
 	SecretStoreEnv    = "env"
 	SecretStoreInline = "inline"
 )
+
+// LocalSecrets is the local secret store of an account (ADR 0022), read for the store
+// local; *secretstore.Store implements it. The caller decides which store it is (that
+// of the user or of the service); nil means none can be read.
+type LocalSecrets interface {
+	// Get returns the value of a secret of the project in projectDir; ok is false if it
+	// is not set.
+	Get(projectDir, name string) (value string, ok bool, err error)
+	// Has tells whether a secret of the project is set, without reading its value.
+	Has(projectDir, name string) (bool, error)
+}
+
+// errNoLocalSecrets is the error for the store local without a LocalSecrets.
+var errNoLocalSecrets = errors.New("the local secret store is not available here")
 
 // SecretStores are the names of the secret stores secretStore can be set to.
 var SecretStores = []string{SecretStoreEnv, SecretStoreInline, SecretStoreLocal}
@@ -39,8 +53,9 @@ func DefaultSecretStore(p *Project, env *Environment) string {
 }
 
 // SecretLookup returns the function that reads secrets in an environment (for
-// vars.Scope.LookupSecret). The error names the store and the secret, never a value.
-func SecretLookup(p *Project, env *Environment) func(store, name string) (string, error) {
+// vars.Scope.LookupSecret), those of the store local from local (may be nil). The error
+// names the store and the secret, never a value.
+func SecretLookup(p *Project, env *Environment, local LocalSecrets) func(store, name string) (string, error) {
 	def := DefaultSecretStore(p, env)
 	return func(store, name string) (string, error) {
 		if store == "" {
@@ -53,7 +68,7 @@ func SecretLookup(p *Project, env *Environment) func(store, name string) (string
 		case SecretStoreInline:
 			return inlineSecret(p, env, name)
 		case SecretStoreLocal:
-			return localSecret(p, name)
+			return localSecret(p, name, local)
 		}
 		v, ok := os.LookupEnv(name)
 		if !ok || v == "" {
@@ -72,8 +87,9 @@ const (
 
 // SecretStatus tells from which store a secret of an environment comes and whether it is
 // set, for the editor (S39c1); it never returns the value. store is the store named in
-// the reference, empty for the default store of the environment.
-func SecretStatus(p *Project, env *Environment, store, name string) (from, state string) {
+// the reference, empty for the default store of the environment; local is the local
+// store (may be nil).
+func SecretStatus(p *Project, env *Environment, store, name string, local LocalSecrets) (from, state string) {
 	if store == "" {
 		store = DefaultSecretStore(p, env)
 	}
@@ -87,7 +103,7 @@ func SecretStatus(p *Project, env *Environment, store, name string) (from, state
 		}
 		return store, SecretSet
 	case SecretStoreLocal:
-		return store, LocalSecretState(p, name, nil)
+		return store, LocalSecretState(p, name, local)
 	}
 	if v, ok := os.LookupEnv(name); ok && v != "" {
 		return store, SecretSet
@@ -114,15 +130,13 @@ func inlineSecret(p *Project, env *Environment, name string) (string, error) {
 	return "", fmt.Errorf("secret %q is not set under secrets: in %s (secret store inline)", name, where)
 }
 
-// localSecret reads a secret of the project from the local store of the account the
-// program runs as (secretstore.Default).
-func localSecret(p *Project, name string) (string, error) {
+// localSecret reads a secret of the project from the local store s.
+func localSecret(p *Project, name string, s LocalSecrets) (string, error) {
 	if p == nil || p.Dir == "" {
 		return "", fmt.Errorf("secret %q: the local secret store needs a project (%s); set secretStore: env or write ${secret:env/NAME}", name, ProjectFile)
 	}
-	s, err := secretstore.Default()
-	if err != nil {
-		return "", fmt.Errorf("secret %q: %w", name, err)
+	if s == nil {
+		return "", fmt.Errorf("secret %q: %w", name, errNoLocalSecrets)
 	}
 	v, ok, err := s.Get(p.Dir, name)
 	switch {
@@ -134,17 +148,11 @@ func localSecret(p *Project, name string) (string, error) {
 	return v, nil
 }
 
-// LocalSecretState tells whether a secret of the project is set in a local store (nil:
-// that of the account the program runs as), without reading its value.
-func LocalSecretState(p *Project, name string, s *secretstore.Store) string {
-	if p == nil || p.Dir == "" {
+// LocalSecretState tells whether a secret of the project is set in the local store s
+// (nil: none can be read), without reading its value.
+func LocalSecretState(p *Project, name string, s LocalSecrets) string {
+	if p == nil || p.Dir == "" || s == nil {
 		return SecretUnavailable
-	}
-	if s == nil {
-		var err error
-		if s, err = secretstore.Default(); err != nil {
-			return SecretUnavailable
-		}
 	}
 	ok, err := s.Has(p.Dir, name)
 	switch {

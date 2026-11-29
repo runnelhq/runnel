@@ -34,7 +34,7 @@ func (r *Runner) newRunContext(ctx context.Context, runID string, started time.T
 	// Without a scope, vars and params come from the parameter defaults alone.
 	scope := r.opts.Scope
 	if scope == nil {
-		scope = model.Scope(r.w, nil, nil, nil)
+		scope = model.Scope(r.w, nil, nil, nil, nil)
 	}
 	c := &runContext{
 		env: model.Environ(),

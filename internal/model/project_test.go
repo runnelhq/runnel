@@ -73,7 +73,7 @@ func TestScopeAndCheckVariables(t *testing.T) {
 	}
 
 	// Precedence: parameters > environment > project > workflow parameter defaults.
-	scope := Scope(w, p, p.Environments["dev"], map[string]string{"IMPORT_DATE": "2026-01-31"})
+	scope := Scope(w, p, p.Environments["dev"], map[string]string{"IMPORT_DATE": "2026-01-31"}, nil)
 	for name, want := range map[string]string{
 		"TARGET":      "Dev",                   // environment overrides project
 		"INBOX":       `D:\data\inbox`,         // project, expanded
@@ -84,7 +84,7 @@ func TestScopeAndCheckVariables(t *testing.T) {
 			t.Errorf("dev: ${%s} = (%q, %v), want %q", name, got, err, want)
 		}
 	}
-	prod := Scope(w, p, p.Environments["prod"], nil)
+	prod := Scope(w, p, p.Environments["prod"], nil, nil)
 	if got, _ := prod.Expand("${INBOX}"); got != `\\server\share\inbox` {
 		t.Errorf("prod: ${INBOX} = %q", got)
 	}
@@ -93,7 +93,7 @@ func TestScopeAndCheckVariables(t *testing.T) {
 	}
 
 	contexts := []VarContext{
-		{Environment: "dev", Scope: Scope(w, p, p.Environments["dev"], nil)},
+		{Environment: "dev", Scope: Scope(w, p, p.Environments["dev"], nil, nil)},
 		{Environment: "prod", Scope: prod},
 	}
 	compareGolden(t, filepath.Join("testdata", "project", "ok-variables.golden"),

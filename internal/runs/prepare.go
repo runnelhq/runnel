@@ -149,7 +149,7 @@ func Prepare(spec Spec) (*Prepared, error) {
 	if p.Env != nil {
 		envName = p.Env.Name
 	}
-	scope, mask := secretScope(model.Scope(w, p.Project, p.Env, spec.Params))
+	scope, mask := secretScope(model.Scope(w, p.Project, p.Env, spec.Params, LocalSecrets()))
 	if errs := resolveSecrets(w, scope, spec.Registry); len(errs) > 0 {
 		return p, errs
 	}

@@ -95,6 +95,29 @@ func Default() (*Store, error) {
 	return User()
 }
 
+// Process is the store Default returns, looked up at each use: for code that reads
+// secrets after the program has chosen its store (the Windows service sets its own with
+// SetDefault at start). An error of Default is returned by Get and Has.
+type Process struct{}
+
+// Get reads a value from the store Default returns, like Store.Get.
+func (Process) Get(projectDir, name string) (string, bool, error) {
+	s, err := Default()
+	if err != nil {
+		return "", false, err
+	}
+	return s.Get(projectDir, name)
+}
+
+// Has tells whether the store Default returns holds a value, like Store.Has.
+func (Process) Has(projectDir, name string) (bool, error) {
+	s, err := Default()
+	if err != nil {
+		return false, err
+	}
+	return s.Has(projectDir, name)
+}
+
 // User returns the store of the user: %LOCALAPPDATA%\runnel\secrets on Windows (not
 // roaming), elsewhere <config>/runnel/secrets ($XDG_CONFIG_HOME or ~/.config).
 func User() (*Store, error) {

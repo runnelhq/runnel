@@ -43,7 +43,7 @@ func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string) model.E
 		errs = append(errs, t.ErrorAt("$.environment", "environment %q not found (%s)", t.Environment, hint))
 	}
 	errs = append(errs, checkCatchUp(t)...)
-	t.UseSecrets(model.SecretLookup(p, triggerEnvironment(t, p)))
+	t.UseSecrets(model.SecretLookup(p, triggerEnvironment(t, p), runs.LocalSecrets()))
 	params, what, err := TargetParams(t, projectDir)
 	if located, ok := errors.AsType[*model.Error](err); ok {
 		return append(errs, located)

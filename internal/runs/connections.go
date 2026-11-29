@@ -52,7 +52,7 @@ func connectionResolver(p *model.Project, env *model.Environment, mask *vars.Mas
 		if err := types.Check(c.Type, c.With); err != nil {
 			return connection.Resolved{}, fmt.Errorf("connection %s: %w", name, err)
 		}
-		scope := model.ConnectionScope(p, env).Scope
+		scope := model.ConnectionScope(p, env, LocalSecrets()).Scope
 		scope.LookupSecret = mask.Lookup(scope.LookupSecret)
 		with := make(map[string]any, len(c.With))
 		for field, v := range c.With {

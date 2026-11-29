@@ -334,7 +334,7 @@ transforms:
   - { id: what, type: core.nothing }
   - { id: log, type: core.log, with: { level: loud } }
 `)
-	scope := model.PipelineScope(p, nil, nil, nil)
+	scope := model.PipelineScope(p, nil, nil, nil, nil)
 	diags := Check(p, Options{Registry: testRegistry(c), Scope: scope})
 	got := diags.Error()
 	for _, want := range []string{
@@ -488,7 +488,7 @@ links:
 `
 	res, c, _ := run(context.Background(), t, body, func(o *Options) {
 		o.RunID = "R1"
-		o.Scope = model.PipelineScope(parse(t, body), nil, nil, map[string]string{"MIN": "6"})
+		o.Scope = model.PipelineScope(parse(t, body), nil, nil, map[string]string{"MIN": "6"}, nil)
 	})
 	if res.Status != Succeeded {
 		t.Fatalf("%s: %v", res.Status, res.Err)

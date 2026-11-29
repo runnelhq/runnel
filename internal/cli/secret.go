@@ -283,10 +283,7 @@ func missingSecrets(out io.Writer, dir string, o secretOptions) error {
 	for _, r := range refs {
 		for _, name := range envs {
 			env := p.Environments[name]
-			store, state := model.SecretStatus(p, env, r.store, r.name)
-			if store == model.SecretStoreLocal {
-				state = model.LocalSecretState(p, r.name, local)
-			}
+			store, state := model.SecretStatus(p, env, r.store, r.name, local)
 			if state == model.SecretSet {
 				continue
 			}

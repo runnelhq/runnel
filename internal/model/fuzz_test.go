@@ -21,7 +21,7 @@ func FuzzParseWorkflow(f *testing.F) {
 			return
 		}
 		_ = w.Validate()
-		_ = w.CheckVariables([]VarContext{{Scope: Scope(w, nil, nil, nil)}})
+		_ = w.CheckVariables([]VarContext{{Scope: Scope(w, nil, nil, nil, nil)}})
 	})
 }
 

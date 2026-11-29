@@ -99,7 +99,7 @@ func PreparePipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 	if errs := append(pl.CheckSQL(TransformSQLField(spec.Registry)), pl.CheckScript(TransformScriptField(spec.Registry))...); len(errs) > 0 {
 		return p, errs
 	}
-	scope, mask := secretScope(model.PipelineScope(pl, p.Project, p.Env, spec.Params))
+	scope, mask := secretScope(model.PipelineScope(pl, p.Project, p.Env, spec.Params, LocalSecrets()))
 	conns := connectionResolver(p.Project, p.Env, mask)
 	if errs := resolveConnections(pipelineSteps(pl, spec.Registry), conns); len(errs) > 0 {
 		return p, errs

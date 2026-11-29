@@ -102,7 +102,9 @@ links:
 func TestRunMaxErrorsVariable(t *testing.T) {
 	body := "parameters:\n  - { name: MAX, default: \"3\" }\n" + oddErrors(20, `maxErrors: "${MAX}"`)
 	scope := func(v string) func(*Options) {
-		return func(o *Options) { o.Scope = model.PipelineScope(parse(t, body), nil, nil, map[string]string{"MAX": v}) }
+		return func(o *Options) {
+			o.Scope = model.PipelineScope(parse(t, body), nil, nil, map[string]string{"MAX": v}, nil)
+		}
 	}
 	if res, _, _ := run(context.Background(), t, body, scope("10")); res.Status != Succeeded {
 		t.Errorf("MAX=10: %s %v", res.Status, res.Err)
@@ -116,7 +118,7 @@ func TestRunMaxErrorsVariable(t *testing.T) {
 		t.Errorf("check: %v", diags)
 	}
 	for _, v := range []string{"many", "-1", "${OTHER}"} {
-		_, err := Prepare(p, Options{Registry: testRegistry(&collected{}), Scope: model.PipelineScope(p, nil, nil, map[string]string{"MAX": v})})
+		_, err := Prepare(p, Options{Registry: testRegistry(&collected{}), Scope: model.PipelineScope(p, nil, nil, map[string]string{"MAX": v}, nil)})
 		want := fmt.Sprintf(`test.pipeline.yaml:8:45: transform "check": maxErrors: expected a whole number of 0 or more, got %q`, v)
 		if v == "${OTHER}" {
 			want = `test.pipeline.yaml:8:45: transform "check": maxErrors: variable "OTHER" is undefined`
