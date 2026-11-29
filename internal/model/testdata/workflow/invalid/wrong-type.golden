@@ -1,1 +1,1 @@
-wrong-type.workflow.yaml:5:8: mapping was used where sequence is expected
+wrong-type.workflow.yaml:5:8: actions: expected a list, got a mapping

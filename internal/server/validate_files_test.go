@@ -61,3 +61,19 @@ func TestValidateText(t *testing.T) {
 		}
 	}
 }
+
+// A value of the wrong type names the field and keeps its YAML path for the editor (K5).
+func TestValidateTypeError(t *testing.T) {
+	_, s := newProject(t)
+	content := "kind: Workflow\napiVersion: runnel/v1\nname: import\nactions:\n  - id: start\n    type: core.start\n    retry: { attempts: often }\n"
+	rec := do(t, s, "POST", "/api/v1/validate", mustJSON(t, map[string]string{"path": "workflows/import.workflow.yaml", "content": content}))
+	var res validateResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
+	}
+	want := Problem{File: "workflows/import.workflow.yaml", Line: 7, Column: 24, Path: "$.actions[0].retry.attempts",
+		Severity: "error", Message: "actions[0].retry.attempts: expected an integer, got a text"}
+	if len(res.Problems) != 1 || res.Problems[0] != want {
+		t.Errorf("problems %+v; want %+v", res.Problems, want)
+	}
+}

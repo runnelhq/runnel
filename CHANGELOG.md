@@ -102,6 +102,14 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   „between 1 and 64 (0 or missing: 1)“. `parallel` ohne `forEach` ergibt nur noch „only possible with forEach“,
   auch bei negativen Werten. Ein `forEach` ohne `{{ … }}` bleibt ein einziger Fehler; `row` in `with` wird dann
   nicht zusätzlich als unbekannt gemeldet.
+- **Typfehler nennen das Feld** (K5): Ein Wert vom falschen Typ in einer Datei des Projekts (Workflow, Pipeline,
+  Projekt, Environment, Trigger, Connection, Plugin) nennt jetzt das betroffene Feld, z. B.
+  `actions[1].retry.attempts: expected an integer, got a text` statt `expected an integer, got a string`. Die Typen
+  heißen wie in den übrigen Meldungen „a text“ und „true or false“ (statt „a string“, „a boolean“); Zeitangaben
+  „a duration (e.g. 30s, 5m)“, `maxErrors` „a whole number of 0 or more“. Eine Liste statt einer Zuordnung (oder
+  umgekehrt) heißt `actions: expected a list, got a mapping` statt „mapping was used where sequence is expected“,
+  eine zu große Zahl `… is out of range (expected an integer)`. `POST /api/v1/validate` liefert dazu den Pfad des
+  Felds (`path`), wie bei den übrigen Meldungen.
 - **Temporäre Datei nach abgebrochenem Upload** (K15): Brach bei `transfer.upload` die Verbindung ab, war das
   `timeout` einer Datei um oder wurde der Lauf abgebrochen, blieb auf dem Server eine versteckte Datei
   `.<name>.<zufall>.tmp` zurück. Runnel löscht sie jetzt, wenn nötig über eine neue Anmeldung mit derselben Connection

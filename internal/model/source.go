@@ -59,7 +59,7 @@ func (s *source) decode(v any) (err error) {
 		return errs
 	}
 	if err := yaml.NodeToValue(s.body, v, yaml.Strict()); err != nil {
-		return Errors{yamlError(s.name, err)}
+		return Errors{s.decodeError(err)}
 	}
 	return nil
 }
@@ -148,6 +148,14 @@ func yamlError(file string, err error) *Error {
 		return &Error{File: file, Pos: tokenPos(typeErr.Token), Msg: fmt.Sprintf("expected %s, got %s",
 			yamlKind(typeErr.DstType), yamlKind(typeErr.SrcType))}
 	}
+	if nodeErr, ok := errors.AsType[*yaml.UnexpectedNodeTypeError](err); ok {
+		return &Error{File: file, Pos: tokenPos(nodeErr.Token), Msg: fmt.Sprintf("expected %s, got %s",
+			nodeKind(nodeErr.Expected), nodeKind(nodeErr.Actual))}
+	}
+	if overflowErr, ok := errors.AsType[*yaml.OverflowError](err); ok {
+		return &Error{File: file, Pos: tokenPos(overflowErr.Token), Msg: fmt.Sprintf("%s is out of range (expected %s)",
+			overflowErr.SrcNum, yamlKind(overflowErr.DstType))}
+	}
 	if syntaxErr, ok := errors.AsType[*yaml.SyntaxError](err); ok {
 		return &Error{File: file, Pos: tokenPos(syntaxErr.Token), Msg: "syntax error: " + syntaxErr.Message}
 	}
@@ -157,16 +165,100 @@ func yamlError(file string, err error) *Error {
 	return &Error{File: file, Msg: err.Error()}
 }
 
-// yamlKind describes a Go type in YAML terms.
+// decodeError converts an error from decoding the document and names the field
+// concerned, e.g. "actions[2].retry.attempts: expected an integer, got a text" (K5):
+// the library reports only the token; its node in the document has the path.
+func (s *source) decodeError(err error) *Error {
+	e := yamlError(s.name, err)
+	yerr, ok := errors.AsType[yaml.Error](err)
+	if !ok {
+		return e
+	}
+	if path := s.pathOf(yerr.GetToken()); path != "" {
+		e.Path = path
+		if field := fieldName(path); field != "" {
+			e.Msg = field + ": " + e.Msg
+		}
+	}
+	return e
+}
+
+// pathOf returns the YAML path of the outermost node that starts with the token, or "".
+func (s *source) pathOf(tk *token.Token) string {
+	if tk == nil {
+		return ""
+	}
+	f := &tokenFinder{tk: tk}
+	ast.Walk(f, s.body)
+	if f.found == nil {
+		return ""
+	}
+	return f.found.GetPath()
+}
+
+// tokenFinder finds the first node (outermost, in document order) with a given token.
+type tokenFinder struct {
+	tk    *token.Token
+	found ast.Node
+}
+
+func (f *tokenFinder) Visit(n ast.Node) ast.Visitor {
+	if f.found != nil {
+		return nil
+	}
+	if n.GetToken() == f.tk {
+		f.found = n
+		return nil
+	}
+	return f
+}
+
+// fieldName turns a YAML path into the name of a field as written in messages:
+// "$.actions[2].retry.attempts" → "actions[2].retry.attempts"; "" for the document itself.
+func fieldName(path string) string {
+	return strings.TrimPrefix(strings.TrimPrefix(path, "$"), ".")
+}
+
+// nodeKind describes a node of the document in the same words as yamlKind.
+func nodeKind(t ast.NodeType) string {
+	switch t {
+	case ast.StringType, ast.LiteralType:
+		return "a text"
+	case ast.BoolType:
+		return "true or false"
+	case ast.IntegerType:
+		return "an integer"
+	case ast.FloatType, ast.InfinityType, ast.NanType:
+		return "a number"
+	case ast.SequenceType:
+		return "a list"
+	case ast.MappingType, ast.MappingValueType:
+		return "a mapping"
+	case ast.NullType:
+		return "an empty value"
+	default:
+		return "a value"
+	}
+}
+
+// yamlKind describes a Go type in the words of Runnel's messages ("a text" as in
+// "must be a text", "true or false" as for parameters).
 func yamlKind(t reflect.Type) string {
 	if t == nil {
-		return "value"
+		return "a value"
+	}
+	// Kept as text in the file, but meant as something else.
+	switch t {
+	case reflect.TypeFor[Duration]():
+		return "a duration (e.g. 30s, 5m)"
+	case reflect.TypeFor[Limit]():
+		return "a whole number of 0 or more"
 	}
 	switch t.Kind() {
 	case reflect.String:
-		return "a string"
+		return "a text"
 	case reflect.Bool:
-		return "a boolean"
+		return "true or false"
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
 		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		return "an integer"
