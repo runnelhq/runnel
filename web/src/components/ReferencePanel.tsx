@@ -140,12 +140,18 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
     const out: { name: string; fields: Field[]; closed?: boolean }[] = [{ name, fields: top.filter(match) }];
     if (target.kind === "trigger") {
       if (triggerType) out.push({ name: `with: for ${triggerType}`, fields: typed.filter(match) });
+      // The fields of a signature below auth (E24a), when the file has one.
+      const hmac = schema.properties.with?.["x-runnel-variants"]?.[triggerType]?.properties?.auth?.properties?.hmac;
+      if (hmac && lines.has("with.auth.hmac")) {
+        const fields = Object.entries(hmac.properties ?? {}).map(([k, hs]) => ({ key: k, parent: "with.auth.hmac", schema: hs, required: hmac.required?.includes(k) ?? false }));
+        out.push({ name: "auth.hmac", fields: fields.filter(match) });
+      }
       const otherTypes = triggerTypes(triggerType);
       out.push({ name: `Other types: ${otherTypes.join(", ")}`, fields: other.filter(match), closed: !others && !q });
     }
     if (typed.length > 0 && target.kind === "connection") out.push({ name: `with: for ${connectionType}`, fields: typed.filter(match) });
     return out;
-  }, [schema, target.kind, triggerType, connectionType, query, others]);
+  }, [schema, target.kind, triggerType, connectionType, query, others, lines]);
 
   const type = triggerType || connectionType;
   const where = type ? `${target.path} · type ${type}` : target.path;
@@ -292,7 +298,10 @@ function FieldItem(props: {
       </dl>
       {!line && (
         <pre className="m-0 mb-2 overflow-hidden rounded-sm bg-muted px-2 py-1.5 font-mono text-[11px] leading-normal">
-          {(f.parent ? `${f.parent}:\n  ` : "") + f.key + ":" + (s.type === "object" || s.type === "array" ? "" : " " + placeholder(s))}
+          {(f.parent ? f.parent.split(".").map((p, i) => `${"  ".repeat(i)}${p}:\n`).join("") + "  ".repeat(f.parent.split(".").length) : "") +
+            f.key +
+            ":" +
+            (s.type === "object" || s.type === "array" ? "" : " " + placeholder(s))}
         </pre>
       )}
       <div className="flex items-center gap-1.5">

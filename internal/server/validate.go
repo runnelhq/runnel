@@ -114,6 +114,9 @@ func triggerVariants(sc *schema.Schema) {
 				if fs, ok := p.Schema.Properties.Lookup(f); ok {
 					c := *fs
 					c.Description = typeText(fs.Description, typ)
+					if f == "auth" {
+						c.Properties = schema.Properties{{Name: "hmac", Schema: hmacSchema()}}
+					}
 					v.Properties = append(v.Properties, schema.Property{Name: f, Schema: &c})
 				}
 			}
@@ -121,6 +124,18 @@ func triggerVariants(sc *schema.Schema) {
 			p.Schema.Variants[typ] = v
 		}
 	}
+}
+
+// hmacSchema is the schema of auth: { hmac: … } of an http trigger (E24a): the help of
+// the editor lists its fields below auth.
+func hmacSchema() *schema.Schema {
+	sc, err := schema.ForFile(model.HMACFields{})
+	if err != nil { // a bug in the tags of package model; the tests prevent it
+		return &schema.Schema{Type: "object"}
+	}
+	sc.Schema = ""
+	sc.Description = "A signature of the body in a header, checked with a shared secret"
+	return sc
 }
 
 // typePrefix is the start of a part of a description that names the trigger types it is

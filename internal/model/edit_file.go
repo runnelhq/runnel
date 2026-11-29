@@ -11,8 +11,10 @@ import (
 
 // FileField sets one field of a file with metadata in the form of the editor (S39c2a,
 // E20a): a field of the file (e.g. description) or one level below (with.<name>,
-// params.<NAME>). A nil value removes the field; Map sets a mapping instead (e.g.
-// with.headers or with.auth).
+// params.<NAME>); in triggers also the fields of a signature (with.auth.hmac.<name>,
+// with.auth.hmac.timestamp.<name>, E24a). A nil value removes the field; Map sets a
+// mapping instead (e.g. with.headers or with.auth), whose values may be mappings again,
+// written as lists of key and value (with.auth: { hmac: { secret: … } }).
 type FileField struct {
 	Field string     `json:"field"`
 	Value any        `json:"value"`
@@ -43,8 +45,13 @@ var fixedName = map[string]bool{KindConnection: true, KindTrigger: true, KindEnv
 func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed []string, err error) {
 	order := formFields[kind]
 	field, sub, nested := strings.Cut(f.Field, ".")
-	if !nested && field == "name" && fixedName[kind] || !slices.Contains(order, field+map[bool]string{true: "."}[nested]) || nested && !configKeyPattern.MatchString(sub) {
+	deep := kind == KindTrigger && hmacPath(f.Field)
+	if !nested && field == "name" && fixedName[kind] || !slices.Contains(order, field+map[bool]string{true: "."}[nested]) || nested && !configKeyPattern.MatchString(sub) && !deep {
 		return nil, nil, fmt.Errorf("field %q cannot be set in the form", f.Field)
+	}
+	m, err := nestedMaps(f.Map)
+	if err != nil {
+		return nil, nil, err
 	}
 	if f.Value == nil && len(f.Map) == 0 && (field == "type" || field == "name" || kind == KindTrigger && field == "target") {
 		return nil, nil, fmt.Errorf("the %s of a %s cannot be removed", field, strings.ToLower(kind))
@@ -65,8 +72,12 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 	}
 	e := &editor{top: top, lines: strings.Split(strings.TrimSuffix(text, "\n"), "\n")}
 	value := f.Value
-	if len(f.Map) > 0 {
-		value = inFileOrder(f.Map, entries(valueOf(entries(valueOf(top, field)), sub)))
+	if len(m) > 0 {
+		existing := top
+		for k := range strings.SplitSeq(f.Field, ".") {
+			existing = entries(valueOf(existing, k))
+		}
+		value = inFileOrder(m, existing)
 	}
 	if err := e.setField(top, e.insertAfter(order, field), "", f.Field, value); err != nil {
 		return nil, nil, err
@@ -133,6 +144,42 @@ func (e *editor) removeUnused(typ string) ([]string, error) {
 		e.remove(keyOf(entries(w.Value), k))
 	}
 	return removed, nil
+}
+
+// hmacPath reports whether field is a field of auth: { hmac: … } the form sets (E24a):
+// with.auth.hmac.<field> or with.auth.hmac.timestamp.<field>, nothing deeper or else.
+func hmacPath(field string) bool {
+	rest, ok := strings.CutPrefix(field, "with.auth.hmac.")
+	if ts, inTimestamp := strings.CutPrefix(rest, "timestamp."); ok && inTimestamp {
+		return slices.Contains(timestampFields, ts)
+	}
+	return ok && slices.Contains(hmacFields, rest)
+}
+
+// nestedMaps returns the entries of a mapping with the values that are lists of
+// {"key", "value"} (a mapping in the mapping, as JSON sends it) as entries again.
+func nestedMaps(m []KeyValue) ([]KeyValue, error) {
+	out := slices.Clone(m)
+	for i, kv := range out {
+		items, ok := kv.Value.([]any)
+		if !ok {
+			continue
+		}
+		sub := make([]KeyValue, 0, len(items))
+		for _, item := range items {
+			o, _ := item.(map[string]any)
+			k, _ := o["key"].(string)
+			if _, hasValue := o["value"]; len(o) != 2 || !hasValue || !configKeyPattern.MatchString(k) {
+				return nil, fmt.Errorf("invalid entry in %q: expected a key and a value", kv.Key)
+			}
+			sub = append(sub, KeyValue{Key: k, Value: o["value"]})
+		}
+		var err error
+		if out[i].Value, err = nestedMaps(sub); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // TriggerFields returns the fields under with: a trigger type uses, e.g. schedule,

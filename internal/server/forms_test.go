@@ -77,6 +77,23 @@ func TestEditTriggerForm(t *testing.T) {
 	if rec := do(t, s, "POST", "/api/v1/forms/edit", `{"path":"triggers/x.yaml","content":"with: [1]"}`); rec.Code != 200 || strings.Contains(rec.Body.String(), `"trigger"`) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
+	// The signature (E24a): a variant as a mapping in the mapping, then one field of it;
+	// deeper or other paths are refused.
+	text = "kind: Trigger\napiVersion: runnel/v1\nname: hook\ntype: http\ntarget: workflows/a.workflow.yaml\nwith:\n  method: POST\n  path: /hook\n  auth:\n    token: ${secret:hook-token}\n"
+	res = formEditResponse{}
+	rec = do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"with.auth","map":[{"key":"hmac","value":[{"key":"secret","value":"${secret:hook-hmac}"}]}]}`))
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || !strings.HasSuffix(res.Content, "  auth:\n    hmac:\n      secret: ${secret:hook-hmac}\n") || res.Trigger == nil {
+		t.Fatalf("%s %v", rec.Body, err)
+	}
+	text = res.Content
+	res = formEditResponse{}
+	rec = do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"with.auth.hmac.timestamp.maxAge","value":"10m"}`))
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || !strings.HasSuffix(res.Content, "      secret: ${secret:hook-hmac}\n      timestamp:\n        maxAge: 10m\n") {
+		t.Fatalf("%s %v", rec.Body, err)
+	}
+	expect(t, do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"with.auth.hmac.timestamp.maxAge.x","value":"1"}`)), http.StatusBadRequest, "cannot be set")
+	expect(t, do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"with.auth.token.x","value":"1"}`)), http.StatusBadRequest, "cannot be set")
+	expect(t, do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"with.auth","map":[{"key":"hmac","value":[{"key":"a\nb: c","value":"1"}]}]}`)), http.StatusBadRequest, "invalid entry")
 }
 
 // GET /schemas/trigger lists the fields under with: of each type (E20a).
@@ -103,6 +120,30 @@ func TestTriggerSchemaVariants(t *testing.T) {
 	}
 	if _, ok := v["interval"].Properties["schedule"]; ok {
 		t.Error("schedule offered for interval")
+	}
+	// The fields of a signature below auth, with their texts (E24a).
+	var hmac struct {
+		Properties map[string]struct {
+			Variants map[string]struct {
+				Properties map[string]struct {
+					Properties map[string]struct {
+						Properties map[string]struct {
+							Description string `json:"description"`
+							Enum        []string
+						} `json:"properties"`
+						Required []string `json:"required"`
+					} `json:"properties"`
+				} `json:"properties"`
+			} `json:"x-runnel-variants"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(do(t, s, "GET", "/api/v1/schemas/trigger", "").Body.Bytes(), &hmac); err != nil {
+		t.Fatal(err)
+	}
+	h := hmac.Properties["with"].Variants["http"].Properties["auth"].Properties["hmac"]
+	if len(h.Properties) != 8 || h.Properties["header"].Description != "The header with the signature" || strings.Join(h.Properties["algorithm"].Enum, "|") != "sha256|sha512" ||
+		strings.Join(h.Required, ",") != "secret,header" {
+		t.Errorf("hmac: %+v", h)
 	}
 }
 

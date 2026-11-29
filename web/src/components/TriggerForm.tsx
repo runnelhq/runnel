@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { categoryColor, type Schema } from "../catalog";
 import { useReference, type ExprContext } from "../expressions";
 import { useForm, useFormChange, useTriggers, type FieldChange, type TriggerData } from "../forms";
@@ -7,6 +7,7 @@ import { graphOf, validate, type Parameter, type Problem } from "../workflow";
 import { ChevronIcon, CopyIcon, TriggerIcon, TriggerTypeIcon } from "./Icons";
 import { Field, SchemaField, TextInput, inputClass } from "./PropertiesPanel";
 import { SecretInput } from "./SecretField";
+import { SignatureFields, SignatureHelp, signaturePaths } from "./TriggerSignature";
 
 /**
  * A trigger file as a form (mockup E20, design/mockups/e20-forms.html): the type as
@@ -51,7 +52,9 @@ export function TriggerForm(props: {
   const apply = useFormChange(path, text, props.onText, onError);
   const change = (c: FieldChange) => {
     const before = text;
-    void apply(c).then((r) => r && setRemoved(c.field === "type" && r.removed?.length ? { type: String(c.value), fields: r.removed, before } : null));
+    const done = apply(c);
+    void done.then((r) => r && setRemoved(c.field === "type" && r.removed?.length ? { type: String(c.value), fields: r.removed, before } : null));
+    return done;
   };
 
   if (data === undefined || !schema) return <div className="flex-1" aria-busy="true" />;
@@ -78,7 +81,7 @@ export function TriggerForm(props: {
   if (sections.has("More")) order.push("More");
 
   const fieldOf = ([name, s]: [string, Schema]) => {
-    if (name === "auth") return <AuthField key={name} name={data.name} value={data.with.auth} problems={at("$.with.auth")} onChange={change} />;
+    if (name === "auth") return <AuthField key={name} name={data.name} value={data.with.auth} problems={at("$.with.auth")} text={text} onChange={change} onText={props.onText} />;
     return (
       <SchemaField
         key={name}
@@ -302,41 +305,102 @@ function Address(props: { method: string; path: string }) {
   );
 }
 
-/** auth of an HTTP trigger: none or a token as a secret field (S39f); a signature (hmac, S38d) only in the YAML view. */
-function AuthField(props: { name: string; value: unknown; problems: Problem[]; onChange: (c: FieldChange) => void }) {
-  const auth = props.value && typeof props.value === "object" ? (props.value as Record<string, unknown>) : null;
-  if (auth && !("token" in auth)) {
+type AuthVariant = "" | "none" | "token" | "hmac" | "other";
+
+/** Which variant of auth the file has; "other" for shapes the form does not show. */
+function authVariant(v: unknown): AuthVariant {
+  if (v === undefined || v === null) return "";
+  if (typeof v !== "object" || Array.isArray(v)) return "none";
+  if ("token" in v) return "token";
+  const hmac = (v as Record<string, unknown>).hmac;
+  return Object.keys(v).length === 1 && hmac && typeof hmac === "object" && !Array.isArray(hmac) ? "hmac" : "other";
+}
+
+const authLabel: Record<string, string> = { none: "none", token: "token", hmac: "signature" };
+
+/**
+ * auth of an HTTP trigger (mockups E20, E24): none, a token as a secret field (S39f) or a
+ * signature (hmac, S38d). Another variant replaces the whole block, with Undo.
+ */
+function AuthField(props: {
+  name: string;
+  value: unknown;
+  problems: Problem[];
+  text: string;
+  onChange: (c: FieldChange) => Promise<unknown>;
+  onText: (text: string) => void;
+}) {
+  const variant = authVariant(props.value);
+  const auth = variant === "token" || variant === "hmac" ? (props.value as Record<string, unknown>) : null;
+  // The variant just replaced, with the text before it for Undo.
+  const [switched, setSwitched] = useState<{ from: AuthVariant; to: AuthVariant; before: string } | null>(null);
+  const [list, setList] = useState(false);
+  const [focus, setFocus] = useState<string | null>(null);
+  const focused = useCallback(() => setFocus(null), []);
+  if (variant === "other") {
     return (
       <Field label="Caller signs in with" fieldKey="with.auth" required problems={props.problems}>
         {() => <p className="m-0 rounded-md bg-muted px-2 py-1.5 text-2xs text-muted-foreground">Lists and nested values are changed in the YAML view.</p>}
       </Field>
     );
   }
-  const token = auth ? String(auth.token ?? "") : null;
+  const own = variant === "token" ? ["$.with.auth.token"] : variant === "hmac" ? signaturePaths(auth?.hmac, list) : [];
+  const choose = (to: AuthVariant) => {
+    const before = props.text;
+    const c: FieldChange =
+      to === "token"
+        ? { field: "with.auth", map: [{ key: "token", value: `\${secret:${props.name}-token}` }] }
+        : to === "hmac"
+          ? { field: "with.auth", map: [{ key: "hmac", value: [{ key: "secret", value: `\${secret:${props.name}-hmac}` }] }] }
+          : { field: "with.auth", value: to === "none" ? "none" : null };
+    setList(false);
+    void props.onChange(c).then((r) => {
+      setSwitched(r && variant !== "" && to !== "" ? { from: variant, to, before } : null);
+      if (r && to === "hmac") setFocus("with.auth.hmac.header");
+    });
+  };
   return (
     <>
-      <Field label="Caller signs in with" fieldKey="with.auth" required problems={token === null ? props.problems : []}>
+      <Field label="Caller signs in with" fieldKey="with.auth" required problems={props.problems.filter((p) => !own.includes(p.path ?? ""))}>
         {(f) => (
-          <select
-            id={f.id}
-            value={token === null ? (props.value === undefined ? "" : "none") : "token"}
-            onChange={(e) =>
-              e.target.value === "token"
-                ? props.onChange({ field: "with.auth", map: [{ key: "token", value: `\${secret:${props.name}-token}` }] })
-                : props.onChange({ field: "with.auth", value: e.target.value === "none" ? "none" : null })
-            }
-            className={inputClass(f.invalid) + " cursor-pointer"}
-          >
-            <option value="">Not set</option>
-            <option value="token">Token (Authorization: Bearer)</option>
-            <option value="none">None – only on this computer or in a trusted network</option>
-          </select>
+          <>
+            <select id={f.id} value={variant} onChange={(e) => choose(e.target.value as AuthVariant)} className={inputClass(f.invalid) + " cursor-pointer"}>
+              <option value="">Not set</option>
+              <option value="token">Token (Authorization: Bearer)</option>
+              {/* The short text in the list only: chosen, the field reads "Signature (HMAC)" (mockup E24). */}
+              <option value="hmac">{variant === "hmac" ? "Signature (HMAC)" : "Signature (HMAC) – the caller signs the body with a shared secret"}</option>
+              <option value="none">None – only on this computer or in a trusted network</option>
+            </select>
+            {variant === "hmac" && <SignatureHelp />}
+          </>
         )}
       </Field>
-      {token !== null && (
-        <Field label="Token" fieldKey="with.auth.token" problems={props.problems} help="The caller sends it as Authorization: Bearer; use ${secret:NAME}">
-          {(f) => <SecretInput id={f.id} invalid={f.invalid} value={token} onChange={(v) => props.onChange({ field: "with.auth", map: [{ key: "token", value: v ?? "" }] })} />}
+      {switched && switched.to === variant && (
+        <div role="status" className="mx-4 -mt-1 mb-2.5 flex items-start gap-2 rounded-sm bg-muted px-2 py-1.5 text-2xs text-muted-foreground">
+          ⓘ
+          <span>
+            Sign-in changed to <b className="font-semibold text-foreground">{authLabel[switched.to]}</b>: <span className="font-mono">{switched.from}</span> was
+            removed.{switched.to === "hmac" && " Enter the header and the settings from the documentation of the caller."}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              props.onText(switched.before);
+              setSwitched(null);
+            }}
+            className="ml-auto inline-flex h-6 shrink-0 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium text-foreground hover:bg-muted"
+          >
+            Undo
+          </button>
+        </div>
+      )}
+      {variant === "token" && (
+        <Field label="Token" fieldKey="with.auth.token" problems={props.problems.filter((p) => p.path === "$.with.auth.token")} help="The caller sends it as Authorization: Bearer; use ${secret:NAME}">
+          {(f) => <SecretInput id={f.id} invalid={f.invalid} value={String(auth?.token ?? "")} onChange={(v) => void props.onChange({ field: "with.auth", map: [{ key: "token", value: v ?? "" }] })} />}
         </Field>
+      )}
+      {variant === "hmac" && (
+        <SignatureFields hmac={auth?.hmac} problems={props.problems} list={list} onList={setList} focus={focus} onFocused={focused} onChange={(c) => void props.onChange(c)} />
       )}
     </>
   );

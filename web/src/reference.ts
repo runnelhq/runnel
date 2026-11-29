@@ -245,20 +245,18 @@ const keyLine = /^( *)([A-Za-z_][\w-]*):(.*)$/;
 
 /**
  * fieldLines returns the line (1-based) of every key of the file: top-level keys by name,
- * keys one level below as "parent.key" (e.g. "with.schedule", "variables.BASE").
+ * keys below as "parent.key" (e.g. "with.schedule", "variables.BASE"), deeper ones with
+ * their whole path (e.g. "with.auth.hmac.header", E24a); each level indented by two spaces.
  */
 export function fieldLines(text: string): Map<string, number> {
   const out = new Map<string, number>();
-  let parent = "";
+  let path: string[] = [];
   text.split(/\r?\n/).forEach((line, i) => {
     const m = keyLine.exec(line);
-    if (!m) return;
-    if (m[1].length === 0) {
-      parent = m[2];
-      if (!out.has(m[2])) out.set(m[2], i + 1);
-    } else if (m[1].length === 2 && parent && !out.has(`${parent}.${m[2]}`)) {
-      out.set(`${parent}.${m[2]}`, i + 1);
-    }
+    if (!m || m[1].length % 2 !== 0 || m[1].length / 2 > path.length) return;
+    path = [...path.slice(0, m[1].length / 2), m[2]];
+    const key = path.join(".");
+    if (!out.has(key)) out.set(key, i + 1);
   });
   return out;
 }
@@ -289,17 +287,20 @@ export function insertField(text: string, parent: string, key: string, schema: S
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const lines = text.replace(/\r?\n$/, "").split(/\r?\n/);
   const block = schema.type === "object" || schema.type === "array";
-  const indent = parent ? "  " : "";
+  // A deeper parent (e.g. with.auth.hmac, E24a): its line from fieldLines.
+  const deep = parent.includes(".") ? fieldLines(text).get(parent) : undefined;
+  const indent = deep ? (/^ */.exec(lines[deep - 1])?.[0] ?? "") + "  " : parent ? "  " : "";
   const value = block ? "" : placeholder(schema);
   const added = block ? [`${indent}${key}:`, `${indent}  ${schema.type === "array" ? "- " : ""}`] : [`${indent}${key}: ${value}`];
   let at = lines.length; // index to insert before
   if (parent) {
-    const start = lines.findIndex((l) => l.startsWith(`${parent}:`));
+    const start = deep ? deep - 1 : lines.findIndex((l) => l.startsWith(`${parent}:`));
     if (start < 0) {
       added.unshift(`${parent}:`);
     } else {
       at = start + 1;
-      while (at < lines.length && (/^\s+\S/.test(lines[at]) || lines[at].trim() === "")) at++;
+      const inside = (l: string) => (deep ? l.startsWith(indent) : /^\s+\S/.test(l));
+      while (at < lines.length && (inside(lines[at]) || lines[at].trim() === "")) at++;
       while (at > start + 1 && lines[at - 1].trim() === "") at--;
     }
   }

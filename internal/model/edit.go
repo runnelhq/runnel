@@ -607,7 +607,7 @@ func inFileOrder(m []KeyValue, existing []*ast.MappingValueNode) []KeyValue {
 	return out
 }
 
-// setField sets "field" or "parent.child" in a block mapping with the given entries and
+// setField sets "field", "parent.child" or a deeper path in a block mapping with the given entries and
 // indentation; a missing entry is inserted after the line after.
 func (e *editor) setField(es []*ast.MappingValueNode, after int, indent, field string, value any) error {
 	parent, child, nested := strings.Cut(field, ".")
@@ -620,7 +620,7 @@ func (e *editor) setField(es []*ast.MappingValueNode, after int, indent, field s
 		if value == nil {
 			return nil
 		}
-		lines, err := entryLines(indent+"  ", child, value)
+		lines, err := pathLines(indent+"  ", child, value)
 		if err != nil {
 			return err
 		}
@@ -644,19 +644,33 @@ func (e *editor) setField(es []*ast.MappingValueNode, after int, indent, field s
 		if err != nil {
 			return err
 		}
-		lines, err := entryLines(indent+"  ", child, value)
+		lines, err := pathLines(indent+"  ", child, value)
 		if err != nil {
 			return err
 		}
 		e.edits = append(e.edits, lineEdit{start: line, end: line, lines: append([]string{prefix + parent + ":"}, lines...)})
 		return nil
 	}
+	childIndent := strings.Repeat(" ", children[0].Key.GetToken().Position.Column-1)
+	if strings.Contains(child, ".") {
+		// Deeper, e.g. with.auth.hmac.header (E24a): the same one level down.
+		return e.setField(children, maxLine(pe.Value), childIndent, child, value)
+	}
 	ce := keyOf(children, child)
 	if value == nil && ce != nil && len(children) == 1 {
 		return e.setEntry(pe, 0, "", parent, nil) // the last entry: remove the parent as well
 	}
-	childIndent := strings.Repeat(" ", children[0].Key.GetToken().Position.Column-1)
 	return e.setEntry(ce, maxLine(pe.Value), childIndent, child, value)
+}
+
+// pathLines writes "a.b: value" as "a:" with "b: value" below it.
+func pathLines(indent, path string, value any) ([]string, error) {
+	head, rest, nested := strings.Cut(path, ".")
+	if !nested {
+		return entryLines(indent, path, value)
+	}
+	lines, err := pathLines(indent+"  ", rest, value)
+	return append([]string{indent + head + ":"}, lines...), err
 }
 
 // setDoc sets a field of the workflow or pipeline itself. A missing description is
