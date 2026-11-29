@@ -413,6 +413,13 @@ func (r *Runner) Schema(transformID string) (record.Schema, bool) {
 	return record.Schema{}, false
 }
 
+// schemaInput is an incoming link of a transform, for deriveSchemas.
+type schemaInput struct {
+	from  int
+	error bool // an error link: the records the transform could not process
+	info  bool // an info link: lookup data, not merged with the data links
+}
+
 // deriveSchemas calls Init of the transforms in the order of the links (the graph has
 // no cycles): each gets the merged schemas of the transforms before it (ADR 0007).
 func (r *Runner) deriveSchemas() model.Errors {
@@ -421,18 +428,13 @@ func (r *Runner) deriveSchemas() model.Errors {
 	for i, t := range p.Transforms {
 		index[t.ID] = i
 	}
-	type input struct {
-		from  int
-		error bool // an error link: the records the transform could not process
-		info  bool // an info link: lookup data, not merged with the data links
-	}
-	inputs := make([][]input, len(p.Transforms))
+	inputs := make([][]schemaInput, len(p.Transforms))
 	pending := make([]int, len(p.Transforms))
 	next := make([][]int, len(p.Transforms))
 	targets := make([][]string, len(p.Transforms))
 	for _, l := range p.Links {
 		from, to := index[l.From], index[l.To]
-		inputs[to] = append(inputs[to], input{from, l.Type == model.ErrorLink, l.Type == model.InfoLink})
+		inputs[to] = append(inputs[to], schemaInput{from, l.Type == model.ErrorLink, l.Type == model.InfoLink})
 		if (l.Type == model.DataLink || l.Type == "") && !slices.Contains(targets[from], l.To) {
 			targets[from] = append(targets[from], l.To)
 		}
@@ -449,82 +451,11 @@ func (r *Runner) deriveSchemas() model.Errors {
 	r.errSchemas = make([]record.Schema, len(p.Transforms))
 	r.inputs = make([]*record.Schema, len(p.Transforms))
 	r.infos = make([]*record.Schema, len(p.Transforms))
-	errSchemas := r.errSchemas
 	var diags model.Errors
 	for len(queue) > 0 {
 		i := queue[0]
 		queue = queue[1:]
-		var in []record.Schema
-		for _, x := range inputs[i] {
-			if x.info {
-				if r.infos[i] == nil { // a second info link is reported by checkInfoLinks
-					s := r.schemas[x.from]
-					r.infos[i] = &s
-				}
-				continue
-			}
-			if x.error {
-				in = append(in, errSchemas[x.from])
-			} else {
-				in = append(in, r.schemas[x.from])
-			}
-		}
-		// On error links: the incoming records with the error fields; for a transform
-		// without input (e.g. csv.input) the values as read, so nothing is known.
-		errSchemas[i] = record.OpenSchema()
-		if len(in) > 0 {
-			merged := record.Merge(in...)
-			r.inputs[i] = &merged
-			errSchemas[i] = record.Merge(in...).
-				With(transform.ErrorField, record.String).
-				With(transform.ErrorFieldField, record.String).
-				With(transform.ErrorTransformField, record.String)
-		}
-		named := map[string]record.Schema{}
-		for _, x := range inputs[i] {
-			switch {
-			case x.info:
-			case x.error:
-				named[p.Transforms[x.from].ID] = errSchemas[x.from]
-			default:
-				named[p.Transforms[x.from].ID] = r.schemas[x.from]
-			}
-		}
-		t := p.Transforms[i]
-		r.schemas[i] = record.OpenSchema()
-		if init, ok := r.transforms[i].(transform.Initializer); ok {
-			ic := transform.NewInitContext(record.Merge(in...))
-			ic.Targets = targets[i]
-			ic.Strict = p.Settings.Strict
-			ic.Info = r.infos[i]
-			ic.Inputs = named
-			out, err := init.Init(ic)
-			// The copies get the same Init; their problems are those of the first one.
-			for _, c := range r.copies[i] {
-				if ci, ok := c.(transform.Initializer); ok {
-					cic := transform.NewInitContext(record.Merge(in...))
-					cic.Targets, cic.Strict, cic.Info, cic.Inputs = targets[i], ic.Strict, ic.Info, named
-					_, _ = ci.Init(cic)
-				}
-			}
-			base := fmt.Sprintf("$.transforms[%d].with", i)
-			for _, pr := range ic.Problems() {
-				path := base
-				if pr.Path != "" {
-					path += "." + pr.Path
-				}
-				if pr.Warning {
-					diags = append(diags, p.WarningAt(path, "transform %q: %s", t.ID, pr.Message))
-				} else {
-					diags = append(diags, p.ErrorAt(path, "transform %q: %s", t.ID, pr.Message))
-				}
-			}
-			if err != nil {
-				diags = append(diags, p.ErrorAt(base, "transform %q (%s): %v", t.ID, t.Type, err))
-			} else {
-				r.schemas[i] = out
-			}
-		}
+		diags = append(diags, r.deriveSchema(i, inputs[i], targets[i])...)
 		for _, to := range next[i] {
 			if pending[to]--; pending[to] == 0 {
 				queue = append(queue, to)
@@ -533,6 +464,88 @@ func (r *Runner) deriveSchemas() model.Errors {
 	}
 	if p.Settings.Strict {
 		diags = append(diags, r.checkStrict()...)
+	}
+	return diags
+}
+
+// deriveSchema derives the schemas of transform i from those of the transforms before
+// it and calls its Init.
+func (r *Runner) deriveSchema(i int, inputs []schemaInput, targets []string) model.Errors {
+	p := r.p
+	errSchemas := r.errSchemas
+	var in []record.Schema
+	for _, x := range inputs {
+		if x.info {
+			if r.infos[i] == nil { // a second info link is reported by checkInfoLinks
+				s := r.schemas[x.from]
+				r.infos[i] = &s
+			}
+			continue
+		}
+		if x.error {
+			in = append(in, errSchemas[x.from])
+		} else {
+			in = append(in, r.schemas[x.from])
+		}
+	}
+	// On error links: the incoming records with the error fields; for a transform
+	// without input (e.g. csv.input) the values as read, so nothing is known.
+	errSchemas[i] = record.OpenSchema()
+	if len(in) > 0 {
+		merged := record.Merge(in...)
+		r.inputs[i] = &merged
+		errSchemas[i] = record.Merge(in...).
+			With(transform.ErrorField, record.String).
+			With(transform.ErrorFieldField, record.String).
+			With(transform.ErrorTransformField, record.String)
+	}
+	named := map[string]record.Schema{}
+	for _, x := range inputs {
+		switch {
+		case x.info:
+		case x.error:
+			named[p.Transforms[x.from].ID] = errSchemas[x.from]
+		default:
+			named[p.Transforms[x.from].ID] = r.schemas[x.from]
+		}
+	}
+	r.schemas[i] = record.OpenSchema()
+	init, ok := r.transforms[i].(transform.Initializer)
+	if !ok {
+		return nil
+	}
+	t := p.Transforms[i]
+	ic := transform.NewInitContext(record.Merge(in...))
+	ic.Targets = targets
+	ic.Strict = p.Settings.Strict
+	ic.Info = r.infos[i]
+	ic.Inputs = named
+	out, err := init.Init(ic)
+	// The copies get the same Init; their problems are those of the first one.
+	for _, c := range r.copies[i] {
+		if ci, ok := c.(transform.Initializer); ok {
+			cic := transform.NewInitContext(record.Merge(in...))
+			cic.Targets, cic.Strict, cic.Info, cic.Inputs = targets, ic.Strict, ic.Info, named
+			_, _ = ci.Init(cic)
+		}
+	}
+	base := fmt.Sprintf("$.transforms[%d].with", i)
+	var diags model.Errors
+	for _, pr := range ic.Problems() {
+		path := base
+		if pr.Path != "" {
+			path += "." + pr.Path
+		}
+		if pr.Warning {
+			diags = append(diags, p.WarningAt(path, "transform %q: %s", t.ID, pr.Message))
+		} else {
+			diags = append(diags, p.ErrorAt(path, "transform %q: %s", t.ID, pr.Message))
+		}
+	}
+	if err != nil {
+		diags = append(diags, p.ErrorAt(base, "transform %q (%s): %v", t.ID, t.Type, err))
+	} else {
+		r.schemas[i] = out
 	}
 	return diags
 }
@@ -699,294 +712,403 @@ func (r *Runner) Run(parent context.Context) Result {
 	if r.opts.Plugins != nil {
 		defer r.opts.Plugins.Close() // the processes of the plugins end with the run
 	}
-	now := r.opts.Now
-	started := now()
+	started := r.opts.Now()
 	runID := r.opts.RunID
 	if runID == "" {
 		runID = runid.New(started)
 	}
 	r.emit(Event{Time: started, Kind: RunStarted, RunID: runID, Message: r.p.Name})
 	values := r.values(runID, started)
-	var resultMu sync.Mutex
-	var results []record.Record
-	addResult := func(rec record.Record) error {
-		resultMu.Lock()
-		defer resultMu.Unlock()
-		results = append(results, rec)
-		return nil
-	}
 
 	ctx, cancel := context.WithCancelCause(parent)
 	defer cancel(nil)
 
+	x := r.newRun(ctx, cancel, runID, values)
+	for i := range r.p.Transforms {
+		x.start(i)
+	}
+	x.wg.Wait()
+	return x.result(parent, started)
+}
+
+// counter holds the numbers of records of a transform during a run (Counts).
+type counter struct{ read, written, errors, info atomic.Int64 }
+
+// load returns the numbers counted so far.
+func (c *counter) load() Counts {
+	return Counts{Read: c.read.Load(), Written: c.written.Load(), Errors: c.errors.Load(), Info: c.info.Load()}
+}
+
+// execution is the state of one run, shared by the goroutines of its transforms.
+type execution struct {
+	r      *Runner
+	ctx    context.Context
+	cancel context.CancelCauseFunc
+	runID  string
+	values map[string]any
+
+	links []chan transform.Batch
+	index map[string]int // transform id → index
+	ins   [][]int        // the incoming data and error links of each transform
+	outs  [][]int        // the outgoing links of each transform
+	info  map[int]int    // transform → its info link, read apart from its data links (S23b)
+
+	counts []counter
+	// errorsAll counts the records on the error links of all transforms, for
+	// settings.maxErrors; allocated on its own, so that adding to it does not slow down
+	// reading the fields beside it (false sharing).
+	errorsAll *atomic.Int64
+	linkRows  []atomic.Int64
+
+	sampleMu sync.Mutex
+	samples  [][]record.Record
+
+	resultMu sync.Mutex
+	results  []record.Record
+
+	failMu  sync.Mutex
+	failure error
+
+	wg sync.WaitGroup
+}
+
+// newRun creates the channels of the links and the state of a run.
+func (r *Runner) newRun(ctx context.Context, cancel context.CancelCauseFunc, runID string, values map[string]any) *execution {
+	x := &execution{r: r, ctx: ctx, cancel: cancel, runID: runID, values: values, errorsAll: new(atomic.Int64)}
 	// One channel per link; the buffer holds BufferSize records in batches.
 	capacity := max(1, r.opts.BufferSize/r.opts.BatchSize)
-	links := make([]chan transform.Batch, len(r.p.Links))
-	for i := range links {
-		links[i] = make(chan transform.Batch, capacity)
+	x.links = make([]chan transform.Batch, len(r.p.Links))
+	for i := range x.links {
+		x.links[i] = make(chan transform.Batch, capacity)
 	}
-	index := map[string]int{}
+	x.index = map[string]int{}
 	for i, t := range r.p.Transforms {
-		index[t.ID] = i
+		x.index[t.ID] = i
 	}
-	ins := make([][]int, len(r.p.Transforms))
-	outs := make([][]int, len(r.p.Transforms))
-	info := map[int]int{} // transform → its info link, read apart from its data links (S23b)
+	x.ins = make([][]int, len(r.p.Transforms))
+	x.outs = make([][]int, len(r.p.Transforms))
+	x.info = map[int]int{}
 	for i, l := range r.p.Links {
-		outs[index[l.From]] = append(outs[index[l.From]], i)
+		x.outs[x.index[l.From]] = append(x.outs[x.index[l.From]], i)
 		if l.Type == model.InfoLink {
-			info[index[l.To]] = i
+			x.info[x.index[l.To]] = i
 			continue
 		}
-		ins[index[l.To]] = append(ins[index[l.To]], i)
+		x.ins[x.index[l.To]] = append(x.ins[x.index[l.To]], i)
 	}
+	x.counts = make([]counter, len(r.p.Transforms))
+	x.linkRows = make([]atomic.Int64, len(r.p.Links))
+	x.samples = make([][]record.Record, len(r.p.Links))
+	return x
+}
 
-	counts := make([]struct{ read, written, errors, info atomic.Int64 }, len(r.p.Transforms))
-	var errorsAll atomic.Int64 // records on the error links of all transforms, for settings.maxErrors
-	linkRows := make([]atomic.Int64, len(r.p.Links))
-	samples := make([][]record.Record, len(r.p.Links))
-	var sampleMu sync.Mutex
-	sample := func(link int, b transform.Batch) {
-		sampleMu.Lock()
-		defer sampleMu.Unlock()
-		for _, rec := range b[:min(len(b), r.opts.SampleRows-len(samples[link]))] {
-			samples[link] = append(samples[link], rec.Clone())
-		}
-	}
-	var failMu sync.Mutex
-	var failure error
-	fail := func(err error) {
-		failMu.Lock()
-		if failure == nil {
-			failure = err
-		}
-		failMu.Unlock()
-		cancel(err)
-	}
+// addResult keeps a result record of the run (core.to-result).
+func (x *execution) addResult(rec record.Record) error {
+	x.resultMu.Lock()
+	defer x.resultMu.Unlock()
+	x.results = append(x.results, rec)
+	return nil
+}
 
-	var wg sync.WaitGroup
-	for i, t := range r.p.Transforms {
-		// A transform with NamedInputs reads each incoming link on its own (S23c).
-		var named map[string]<-chan transform.Batch
-		var in <-chan transform.Batch
-		if def, _ := r.opts.Registry.Lookup(t.Type); def.NamedInputs {
-			named = make(map[string]<-chan transform.Batch, len(ins[i]))
-			for _, li := range ins[i] {
-				named[r.p.Links[li].From] = links[li]
+// sample keeps the first records passed over a link (Options.SampleRows).
+func (x *execution) sample(link int, b transform.Batch) {
+	x.sampleMu.Lock()
+	defer x.sampleMu.Unlock()
+	for _, rec := range b[:min(len(b), x.r.opts.SampleRows-len(x.samples[link]))] {
+		x.samples[link] = append(x.samples[link], rec.Clone())
+	}
+}
+
+// fail keeps the first error of the run and stops the other transforms.
+func (x *execution) fail(err error) {
+	x.failMu.Lock()
+	if x.failure == nil {
+		x.failure = err
+	}
+	x.failMu.Unlock()
+	x.cancel(err)
+}
+
+// send passes a batch to every link of a port; links after the first get copies.
+func (x *execution) send(p *port, b transform.Batch) error {
+	for k, l := range p.links {
+		batch := b
+		if k > 0 {
+			batch = make(transform.Batch, len(b))
+			for j, rec := range b {
+				batch[j] = rec.Clone()
 			}
-			in = r.input(ctx, links, nil, &wg)
-		} else {
-			in = r.input(ctx, links, ins[i], &wg)
 		}
-		// The outgoing links of the transform: data links and error links.
-		var dataLinks, errLinks []outLink
-		for _, li := range outs[i] {
-			l := r.p.Links[li]
-			ol := outLink{ch: links[li], index: li, to: index[l.To], target: l.To, info: l.Type == model.InfoLink}
-			if l.Type == model.ErrorLink {
-				errLinks = append(errLinks, ol)
+		if x.r.opts.SampleRows > 0 {
+			x.sample(l.index, batch) // before the transform after it may change the records
+		}
+		select {
+		case l.ch <- batch:
+			if l.info {
+				x.counts[l.to].info.Add(int64(len(b)))
 			} else {
-				dataLinks = append(dataLinks, ol)
+				x.counts[l.to].read.Add(int64(len(b)))
 			}
+			x.linkRows[l.index].Add(int64(len(b)))
+		case <-x.ctx.Done():
+			return context.Cause(x.ctx)
 		}
-		instances := append([]transform.Transform{r.transforms[i]}, r.copies[i]...)
-		distribute := t.Distribution == model.DistributeRoundRobin && len(dataLinks) > 1
-		wg.Go(func() {
-			start := now()
-			r.emit(Event{Time: start, Kind: TransformStarted, RunID: runID, TransformID: t.ID, TransformType: t.Type})
+	}
+	return nil
+}
 
-			// send passes a batch to every link of a port; links after the first get copies.
-			send := func(p *port, b transform.Batch) error {
-				for k, l := range p.links {
-					batch := b
-					if k > 0 {
-						batch = make(transform.Batch, len(b))
-						for j, rec := range b {
-							batch[j] = rec.Clone()
-						}
-					}
-					if r.opts.SampleRows > 0 {
-						sample(l.index, batch) // before the transform after it may change the records
-					}
-					select {
-					case l.ch <- batch:
-						if l.info {
-							counts[l.to].info.Add(int64(len(b)))
-						} else {
-							counts[l.to].read.Add(int64(len(b)))
-						}
-						linkRows[l.index].Add(int64(len(b)))
-					case <-ctx.Done():
-						return context.Cause(ctx)
-					}
-				}
-				return nil
-			}
-			// add collects records of a port into batches.
-			add := func(p *port, rec record.Record) error {
-				if err := ctx.Err(); err != nil {
-					return context.Cause(ctx)
-				}
-				p.batch = append(p.batch, rec)
-				if len(p.batch) < r.opts.BatchSize {
-					return nil
-				}
-				full := p.batch
-				p.batch = make(transform.Batch, 0, r.opts.BatchSize)
-				return send(p, full)
-			}
-			log := func(level slog.Level, msg string) {
-				r.emit(Event{Time: now(), Kind: Log, RunID: runID, TransformID: t.ID, TransformType: t.Type, Level: level, Message: msg})
-			}
+// add collects records of a port into batches.
+func (x *execution) add(p *port, rec record.Record) error {
+	if err := x.ctx.Err(); err != nil {
+		return context.Cause(x.ctx)
+	}
+	p.batch = append(p.batch, rec)
+	if len(p.batch) < x.r.opts.BatchSize {
+		return nil
+	}
+	full := p.batch
+	p.batch = make(transform.Batch, 0, x.r.opts.BatchSize)
+	return x.send(p, full)
+}
 
-			// runCopy runs one instance; each has its own batches. The copies share the
-			// incoming records and the outgoing links.
-			runCopy := func(tr transform.Transform) error {
-				all := &port{links: dataLinks}
-				errs := &port{links: errLinks}
-				ports := []*port{all, errs}
-				single := make([]*port, len(dataLinks)) // one per data link, for distribute
-				byTarget := map[string]*port{}          // the data links by target, for EmitTo
-				for k, l := range dataLinks {
-					single[k] = &port{links: []outLink{l}}
-					ports = append(ports, single[k])
-					if byTarget[l.target] == nil {
-						byTarget[l.target] = &port{}
-						ports = append(ports, byTarget[l.target])
-					}
-					byTarget[l.target].links = append(byTarget[l.target].links, l)
-				}
-				next := 0
-				limited := r.opts.InputLimit > 0 && len(ins[i]) == 0
-				var emitted int
-				out := transform.NewOutput(t.ID, func(rec record.Record) error {
-					if limited {
-						if emitted == r.opts.InputLimit {
-							return errInputLimit
-						}
-						emitted++
-					}
-					counts[i].written.Add(1)
-					if distribute {
-						p := single[next]
-						next = (next + 1) % len(single)
-						return add(p, rec)
-					}
-					return add(all, rec)
-				}, log).WithValues(values).WithResults(r.opts.Rows, addResult).WithRespond(r.opts.Respond).WithConnections(r.opts.Connections).WithPlugins(r.opts.Plugins)
-				if li, ok := info[i]; ok {
-					out.WithInfo(r.p.Links[li].From, links[li])
-				}
-				if named != nil {
-					out.WithInputs(named)
-				}
-				if len(errLinks) > 0 {
-					limit := r.maxErrors[i]
-					out.WithErrorLinks(func(rec record.Record) error {
-						// The record counts as an error, but does not go to the error links
-						// once there are too many (S17d); the copies share the counter.
-						if n := counts[i].errors.Add(1); limit >= 0 && n > limit {
-							return fmt.Errorf("more than %d records went to the error link (maxErrors: %d)", limit, limit)
-						}
-						if r.maxErrorsAll >= 0 {
-							if n := errorsAll.Add(1); n > r.maxErrorsAll {
-								return fmt.Errorf("more than %d records of the pipeline went to error links (settings.maxErrors: %d)", r.maxErrorsAll, r.maxErrorsAll)
-							}
-						}
-						return add(errs, rec)
-					})
-				}
-				out.WithTargetIDs(slices.Sorted(maps.Keys(byTarget))).WithTargets(func(target string, rec record.Record) error {
-					p := byTarget[target]
-					if p == nil {
-						return fmt.Errorf("no data link leads to %q", target)
-					}
-					counts[i].written.Add(1)
-					return add(p, rec)
-				})
-				err := process(ctx, tr, in, out)
-				if errors.Is(err, errInputLimit) {
-					err = nil // the input ends there, like a shorter file
-				}
-				for _, p := range ports {
-					if err == nil && len(p.batch) > 0 {
-						err = send(p, p.batch)
-					}
-				}
-				return err
-			}
+// node is one transform of a run with its links.
+type node struct {
+	x *execution
+	i int
+	t model.Transform
+	// in is the stream of its incoming records; named holds the incoming links of a
+	// transform that reads each on its own (NamedInputs, S23c), nil for others.
+	in                  <-chan transform.Batch
+	named               map[string]<-chan transform.Batch
+	dataLinks, errLinks []outLink
+	distribute          bool
+}
 
-			results := make([]error, len(instances))
-			var copiesWG sync.WaitGroup
-			for k, tr := range instances {
-				copiesWG.Go(func() {
-					results[k] = runCopy(tr)
-				})
-			}
-			copiesWG.Wait()
-			// The error of a copy that failed counts, not that of the others it stopped.
-			var err error
-			for _, e := range results {
-				if e != nil && (err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.Cause(ctx))) {
-					err = e
-				}
-			}
+// start connects transform i to its links and starts its goroutine.
+func (x *execution) start(i int) {
+	r := x.r
+	t := r.p.Transforms[i]
+	n := &node{x: x, i: i, t: t}
+	// A transform with NamedInputs reads each incoming link on its own (S23c).
+	if def, _ := r.opts.Registry.Lookup(t.Type); def.NamedInputs {
+		n.named = make(map[string]<-chan transform.Batch, len(x.ins[i]))
+		for _, li := range x.ins[i] {
+			n.named[r.p.Links[li].From] = x.links[li]
+		}
+		n.in = r.input(x.ctx, x.links, nil, &x.wg)
+	} else {
+		n.in = r.input(x.ctx, x.links, x.ins[i], &x.wg)
+	}
+	// The outgoing links of the transform: data links and error links.
+	for _, li := range x.outs[i] {
+		l := r.p.Links[li]
+		ol := outLink{ch: x.links[li], index: li, to: x.index[l.To], target: l.To, info: l.Type == model.InfoLink}
+		if l.Type == model.ErrorLink {
+			n.errLinks = append(n.errLinks, ol)
+		} else {
+			n.dataLinks = append(n.dataLinks, ol)
+		}
+	}
+	n.distribute = t.Distribution == model.DistributeRoundRobin && len(n.dataLinks) > 1
+	x.wg.Go(n.run)
+}
 
-			// A failure stops the others first; draining the input afterwards ends quickly.
-			status := Succeeded
-			switch {
-			case err != nil && ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.Cause(ctx))):
-				status = Cancelled // stopped because another transform failed or the run was cancelled
-			case err != nil:
-				status = Failed
-				err = fmt.Errorf("transform %q: %w", t.ID, err)
-				fail(err)
-			}
-			for _, l := range append(dataLinks, errLinks...) {
-				close(l.ch)
-			}
-			// Records still arriving are discarded, so that the transforms before can finish.
-			for range in {
-			}
-			if li, ok := info[i]; ok {
-				for range links[li] {
-				}
-			}
-			for _, ch := range named {
-				for range ch {
-				}
-			}
-			c := Counts{Read: counts[i].read.Load(), Written: counts[i].written.Load(), Errors: counts[i].errors.Load(), Info: counts[i].info.Load()}
-			rows := make(map[int]int64, len(outs[i]))
-			for _, li := range outs[i] {
-				rows[li] = linkRows[li].Load()
-			}
-			end := now()
-			r.emit(Event{Time: end, Kind: TransformFinished, RunID: runID, TransformID: t.ID, TransformType: t.Type,
-				Status: status, Err: err, Duration: end.Sub(start), Counts: c, LinkRows: rows})
+// run runs the transform with its copies, ends its links and reports it.
+func (n *node) run() {
+	x, r, t, i := n.x, n.x.r, n.t, n.i
+	instances := append([]transform.Transform{r.transforms[i]}, r.copies[i]...)
+	start := r.opts.Now()
+	r.emit(Event{Time: start, Kind: TransformStarted, RunID: x.runID, TransformID: t.ID, TransformType: t.Type})
+
+	results := make([]error, len(instances))
+	var copiesWG sync.WaitGroup
+	for k, tr := range instances {
+		copiesWG.Go(func() {
+			results[k] = n.runCopy(tr)
 		})
 	}
-	wg.Wait()
+	copiesWG.Wait()
+	err := n.firstError(results)
 
-	res := Result{RunID: runID, Status: Succeeded, Duration: now().Sub(started), Counts: map[string]Counts{}, Rows: results,
-		LinkRows: make([]int64, len(linkRows))}
-	if r.opts.SampleRows > 0 {
-		res.Samples = maskSamples(r.opts.Mask, samples)
+	// A failure stops the others first; draining the input afterwards ends quickly.
+	status := Succeeded
+	switch {
+	case err != nil && x.ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.Cause(x.ctx))):
+		status = Cancelled // stopped because another transform failed or the run was cancelled
+	case err != nil:
+		status = Failed
+		err = fmt.Errorf("transform %q: %w", t.ID, err)
+		x.fail(err)
 	}
-	for i := range linkRows {
-		res.LinkRows[i] = linkRows[i].Load()
+	for _, l := range append(n.dataLinks, n.errLinks...) {
+		close(l.ch)
+	}
+	n.drain()
+	c := x.counts[i].load()
+	rows := make(map[int]int64, len(x.outs[i]))
+	for _, li := range x.outs[i] {
+		rows[li] = x.linkRows[li].Load()
+	}
+	end := r.opts.Now()
+	r.emit(Event{Time: end, Kind: TransformFinished, RunID: x.runID, TransformID: t.ID, TransformType: t.Type,
+		Status: status, Err: err, Duration: end.Sub(start), Counts: c, LinkRows: rows})
+}
+
+// firstError returns the error of the copies of a transform: that of a copy that
+// failed counts, not that of the others it stopped.
+func (n *node) firstError(results []error) error {
+	var err error
+	for _, e := range results {
+		if e != nil && (err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.Cause(n.x.ctx))) {
+			err = e
+		}
+	}
+	return err
+}
+
+// drain discards records still arriving, so that the transforms before can finish.
+func (n *node) drain() {
+	for range n.in {
+	}
+	if li, ok := n.x.info[n.i]; ok {
+		for range n.x.links[li] {
+		}
+	}
+	for _, ch := range n.named {
+		for range ch {
+		}
+	}
+}
+
+// log emits a log event of the transform.
+func (n *node) log(level slog.Level, msg string) {
+	n.x.r.emit(Event{Time: n.x.r.opts.Now(), Kind: Log, RunID: n.x.runID, TransformID: n.t.ID, TransformType: n.t.Type, Level: level, Message: msg})
+}
+
+// ports are the outgoing ports of one instance of a transform; each has its own batches.
+type ports struct {
+	all, errs *port
+	single    []*port          // one per data link, for distribute
+	byTarget  map[string]*port // the data links by target, for EmitTo
+	list      []*port          // all of them, to send what is left at the end
+}
+
+// newPorts creates the ports of one instance of the transform.
+func (n *node) newPorts() *ports {
+	ps := &ports{all: &port{links: n.dataLinks}, errs: &port{links: n.errLinks},
+		single: make([]*port, len(n.dataLinks)), byTarget: map[string]*port{}}
+	ps.list = []*port{ps.all, ps.errs}
+	for k, l := range n.dataLinks {
+		ps.single[k] = &port{links: []outLink{l}}
+		ps.list = append(ps.list, ps.single[k])
+		if ps.byTarget[l.target] == nil {
+			ps.byTarget[l.target] = &port{}
+			ps.list = append(ps.list, ps.byTarget[l.target])
+		}
+		ps.byTarget[l.target].links = append(ps.byTarget[l.target].links, l)
+	}
+	return ps
+}
+
+// runCopy runs one instance; each has its own batches. The copies share the incoming
+// records and the outgoing links.
+func (n *node) runCopy(tr transform.Transform) error {
+	x := n.x
+	ps := n.newPorts()
+	err := process(x.ctx, tr, n.in, n.output(ps))
+	if errors.Is(err, errInputLimit) {
+		err = nil // the input ends there, like a shorter file
+	}
+	for _, p := range ps.list {
+		if err == nil && len(p.batch) > 0 {
+			err = x.send(p, p.batch)
+		}
+	}
+	return err
+}
+
+// output creates the Output an instance of the transform emits its records to.
+func (n *node) output(ps *ports) *transform.Output {
+	x, r, i := n.x, n.x.r, n.i
+	next := 0
+	limited := r.opts.InputLimit > 0 && len(x.ins[i]) == 0
+	var emitted int
+	out := transform.NewOutput(n.t.ID, func(rec record.Record) error {
+		if limited {
+			if emitted == r.opts.InputLimit {
+				return errInputLimit
+			}
+			emitted++
+		}
+		x.counts[i].written.Add(1)
+		if n.distribute {
+			p := ps.single[next]
+			next = (next + 1) % len(ps.single)
+			return x.add(p, rec)
+		}
+		return x.add(ps.all, rec)
+	}, n.log).WithValues(x.values).WithResults(r.opts.Rows, x.addResult).WithRespond(r.opts.Respond).WithConnections(r.opts.Connections).WithPlugins(r.opts.Plugins)
+	if li, ok := x.info[i]; ok {
+		out.WithInfo(r.p.Links[li].From, x.links[li])
+	}
+	if n.named != nil {
+		out.WithInputs(n.named)
+	}
+	if len(n.errLinks) > 0 {
+		out.WithErrorLinks(n.errorLinks(ps.errs))
+	}
+	out.WithTargetIDs(slices.Sorted(maps.Keys(ps.byTarget))).WithTargets(func(target string, rec record.Record) error {
+		p := ps.byTarget[target]
+		if p == nil {
+			return fmt.Errorf("no data link leads to %q", target)
+		}
+		x.counts[i].written.Add(1)
+		return x.add(p, rec)
+	})
+	return out
+}
+
+// errorLinks returns the function that passes a record with errors to the error links.
+func (n *node) errorLinks(errs *port) func(record.Record) error {
+	x, r, i := n.x, n.x.r, n.i
+	limit := r.maxErrors[i]
+	return func(rec record.Record) error {
+		// The record counts as an error, but does not go to the error links once there
+		// are too many (S17d); the copies share the counter.
+		if c := x.counts[i].errors.Add(1); limit >= 0 && c > limit {
+			return fmt.Errorf("more than %d records went to the error link (maxErrors: %d)", limit, limit)
+		}
+		if r.maxErrorsAll >= 0 {
+			if c := x.errorsAll.Add(1); c > r.maxErrorsAll {
+				return fmt.Errorf("more than %d records of the pipeline went to error links (settings.maxErrors: %d)", r.maxErrorsAll, r.maxErrorsAll)
+			}
+		}
+		return x.add(errs, rec)
+	}
+}
+
+// result collects the outcome of the run once all transforms have finished and reports it.
+func (x *execution) result(parent context.Context, started time.Time) Result {
+	r := x.r
+	res := Result{RunID: x.runID, Status: Succeeded, Duration: r.opts.Now().Sub(started), Counts: map[string]Counts{}, Rows: x.results,
+		LinkRows: make([]int64, len(x.linkRows))}
+	if r.opts.SampleRows > 0 {
+		res.Samples = maskSamples(r.opts.Mask, x.samples)
+	}
+	for i := range x.linkRows {
+		res.LinkRows[i] = x.linkRows[i].Load()
 	}
 	for i, t := range r.p.Transforms {
-		res.Counts[t.ID] = Counts{Read: counts[i].read.Load(), Written: counts[i].written.Load(), Errors: counts[i].errors.Load(), Info: counts[i].info.Load()}
+		res.Counts[t.ID] = x.counts[i].load()
 	}
 	switch {
-	case failure != nil:
-		res.Status, res.Err = Failed, failure
+	case x.failure != nil:
+		res.Status, res.Err = Failed, x.failure
 	case parent.Err() != nil:
 		res.Status, res.Err = Cancelled, fmt.Errorf("run cancelled: %w", context.Cause(parent))
 	}
 	res.Err = r.opts.Mask.Error(res.Err)
-	r.emit(Event{Time: now(), Kind: RunFinished, RunID: runID, Status: res.Status, Err: res.Err, Duration: res.Duration})
+	r.emit(Event{Time: r.opts.Now(), Kind: RunFinished, RunID: x.runID, Status: res.Status, Err: res.Err, Duration: res.Duration})
 	return res
 }
 
