@@ -328,10 +328,14 @@ func (c *workflowCheck) outputs(list []Output) {
 			c.add(path, `output: missing required field "name"`)
 		case !vars.ValidName(o.Name):
 			c.add(path+".name", "invalid output name %q (letters, digits and _, not starting with a digit)", o.Name)
-		case seen[o.Name]:
-			c.add(path+".name", "duplicate output %q", o.Name)
 		}
-		seen[o.Name] = true
+		// A missing name has its own message; an invalid one can still be a duplicate.
+		if o.Name != "" {
+			if seen[o.Name] {
+				c.add(path+".name", "duplicate output %q", o.Name)
+			}
+			seen[o.Name] = true
+		}
 		if !o.Type.Valid() {
 			c.add(path+".type", "output %q: invalid type %q (expected %s)", o.Name, o.Type, typeNames())
 		}
@@ -406,26 +410,27 @@ func (c *workflowCheck) actionHeader(path string, i int, a *Action) string {
 // actionForEach checks forEach, parallel and continueOnEntryError and returns the
 // roots allowed in expressions of the configuration.
 func (c *workflowCheck) actionForEach(path, label string, a *Action) []string {
-	roots := expr.WorkflowRoots
-	if a.ForEach != "" {
-		roots = expr.RowRoots
-		if !expr.Contains(a.ForEach) {
-			c.add(path+".forEach", "%s: forEach must be an expression that returns a list, e.g. \"{{ results.list.output }}\"", label)
-		} else {
-			c.checkExpr(path+".forEach", label+" forEach", a.ForEach)
-		}
-	} else {
+	if a.ForEach == "" {
+		// Without forEach, parallel is wrong whatever its value: one message.
 		if a.Parallel != 0 {
 			c.add(path+".parallel", "%s: parallel is only possible with forEach", label)
 		}
 		if a.ContinueOnEntryError {
 			c.add(path+".continueOnEntryError", "%s: continueOnEntryError is only possible with forEach", label)
 		}
+		return expr.WorkflowRoots
+	}
+	if !expr.Contains(a.ForEach) {
+		c.add(path+".forEach", "%s: forEach must be an expression that returns a list, e.g. \"{{ results.list.output }}\"", label)
+	} else {
+		c.checkExpr(path+".forEach", label+" forEach", a.ForEach)
 	}
 	if a.Parallel < 0 || a.Parallel > MaxParallel {
-		c.add(path+".parallel", "%s: parallel must be between 1 and %d", label, MaxParallel)
+		c.add(path+".parallel", "%s: parallel must be between 1 and %d (0 or missing: 1)", label, MaxParallel)
 	}
-	return roots
+	// Even an invalid forEach is meant as a loop: with may use row, so that the
+	// mistake is reported once at forEach and not again as "unknown name row".
+	return expr.RowRoots
 }
 
 func (c *workflowCheck) actionRetry(path, label string, r *Retry) {

@@ -91,6 +91,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Meldungen der Workflow-Prüfung:** Zwei Outputs mit demselben ungültigen Namen melden jetzt auch „duplicate
+  output“ (ohne Namen bleibt es bei „missing required field“). Die Meldung zu `parallel` nennt, was gilt:
+  „between 1 and 64 (0 or missing: 1)“. `parallel` ohne `forEach` ergibt nur noch „only possible with forEach“,
+  auch bei negativen Werten. Ein `forEach` ohne `{{ … }}` bleibt ein einziger Fehler; `row` in `with` wird dann
+  nicht zusätzlich als unbekannt gemeldet.
 - **Temporäre Datei nach abgebrochenem Upload** (K15): Brach bei `transfer.upload` die Verbindung ab, war das
   `timeout` einer Datei um oder wurde der Lauf abgebrochen, blieb auf dem Server eine versteckte Datei
   `.<name>.<zufall>.tmp` zurück. Runnel löscht sie jetzt, wenn nötig über eine neue Anmeldung mit derselben Connection
