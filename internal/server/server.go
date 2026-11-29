@@ -287,6 +287,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT "+APIPrefix+"/secrets/{name}", s.handleSetSecret)
 	mux.HandleFunc("DELETE "+APIPrefix+"/secrets/{name}", s.handleDeleteSecret)
 	mux.HandleFunc("GET "+APIPrefix+"/expressions", s.handleExpressions)
+	mux.HandleFunc("POST "+APIPrefix+"/expressions/eval", s.handleEvaluate)
 	mux.HandleFunc("POST "+APIPrefix+"/validate", s.handleValidate)
 	mux.HandleFunc("POST "+APIPrefix+"/workflows/edit", s.handleEditWorkflow)
 	mux.HandleFunc("POST "+APIPrefix+"/pipelines/edit", s.handleEditPipeline)

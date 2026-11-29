@@ -224,3 +224,41 @@ when:      "{{ result.rows > 0 }}"
 - **Operatoren** bleiben vollständig: Arithmetik, Vergleiche, `&&`/`||`/`!` (auch `and`, `or`, `not`), `??`, `?:`,
   `in`, `matches`, `contains`, `startsWith`, `endsWith`, `..`, `|` (Pipe), `?.`, Indizes und Ausschnitte, `let`. Sie
   sind Teil der Sprache, nicht der Funktionsliste.
+
+## Nachtrag 2026-11-29 (E25a): Ausdrücke außerhalb eines Laufs auswerten
+
+- **Zweck:** Der Ausdruckseditor (Mockup E25, Editor mit E25b) zeigt beim Tippen Wert, Typ, Teile und Fehler eines
+  Felds. Dafür wertet der Server einen Wert mit `{{ … }}` außerhalb eines Laufs aus: interner Endpunkt
+  `POST /api/v1/expressions/eval` (`docs/dev/API.md`), keine Zusage nach ADR 0029. Es gelten dieselbe Übersetzung
+  (`Compile` mit den Namen der Dateiart und des Felds, dieselbe Whitelist der Funktionen) und dasselbe Speicherbudget
+  von expr-lang wie im Lauf, damit ein Ausdruck beim Ausprobieren dort scheitert, wo der Lauf scheitern würde.
+- **Kontext:** entweder aus den Daten je Schritt des letzten Laufs aus dem Editor (E23a; der Recorder behält dafür
+  zusätzlich `params`, `vars` und `run` vom Start des Laufs und die Reihenfolge der Schritte) – so, wie die Engine ihn
+  beim Feld sah: `results` nur der Schritte davor, `result` der Quelle, `row` eines Eintrags von `forEach` – oder aus
+  Daten des Editors (eigene Daten, ein `record` der Datenvorschau). Fehlende Namen sind leer wie im Lauf.
+- **Teile für Felder** (`TryParts` in `internal/expr/try.go`): zusätzlich zu den Teilen einer Bedingung (E23d1) jedes
+  `{{ … }}` einer Vorlage, Bedingung und gewählter Zweig von `?:` und Aufrufe in Aufrufen von innen nach außen,
+  höchstens 10. Die Teile auf der Karte eines Links bleiben die aus E23d1.
+- **Fehler mit Ort:** `Error.At` nennt die Stelle eines Syntaxfehlers im Wert; Laufzeitfehler bekommen sie aus dem
+  `file.Error` von expr-lang. Liest ein Ausdruck aus einem leeren Pfad (`cannot fetch name from <nil>`), sucht `Try`
+  über den AST den Pfad, dessen Schlüssel fehlt, und schlägt den ähnlichsten vor (Abstand wie bei Funktionen).
+- **`today()` und `now()`** liefern die Zeit des Ausprobierens, nicht die des Laufs (`run.startedAt` ist die des Laufs).
+
+### Sicherheit
+
+- **Nur lokal** wie die übrige API (Host- und `Origin`-Prüfung); im Netzbetrieb (S40b) wie `/runs`.
+- **Secrets:** `${secret:…}` wird beim Ausprobieren nie aufgelöst, sondern durch `***` ersetzt, mit Hinweis; ebenso
+  Variablen, die ein Secret enthalten. Die Daten eines Laufs sind die maskierten Daten aus E23a, die Ergebnisse daraus
+  also auch.
+- **Umgebungsvariablen:** Der Root `env` ist leer, außer eigene Daten enthalten ihn; `${env:…}` liest nur diesen.
+  Umgebungsvariablen des Servers verlassen ihn so nicht.
+- **Nichts wird behalten oder geloggt:** Ausdruck, Daten und Ergebnis stehen weder im Log noch in einer Datei; der
+  Server behält nach der Antwort nichts.
+- **Grenzen:** Body höchstens 1 MiB (`413`), Ausdruck höchstens 16 KiB (`400`), höchstens 2 Auswertungen zugleich
+  (`429`), Zeitgrenze 1 s, Ergebnis höchstens 64 KB (gekürzt), höchstens 10 Teile. expr-lang lässt sich nicht
+  abbrechen: Nach der Zeitgrenze antwortet der Server mit einem Fehler, die Auswertung belegt ihren Platz aber, bis sie
+  endet – so laufen nie mehr als zwei. Schleifen gibt es nur über Listenfunktionen, die das Speicherbudget zählt.
+  **Bekannte Lücke:** Funktionen der Bibliothek, die selbst Speicher anlegen (z. B. `padLeft` mit sehr großer Länge),
+  zählt das Speicherbudget nicht; das gilt ebenso im Lauf und wird als eigener Fix begrenzt.
+- **Keine Nebenwirkungen:** Die Funktionen lesen weder Dateien noch Netz (siehe oben); Ausprobieren startet keine
+  Action und ändert keine Datei.

@@ -15,9 +15,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	exprlang "github.com/expr-lang/expr"
 	"github.com/expr-lang/expr/ast"
+	"github.com/expr-lang/expr/file"
 	"github.com/expr-lang/expr/parser"
 	"github.com/expr-lang/expr/types"
 	"github.com/expr-lang/expr/vm"
@@ -57,6 +59,8 @@ type part struct {
 	text string
 	prog *vm.Program
 	code string
+	// start is the byte position of code in the value.
+	start int
 }
 
 // Error is a problem with an expression; Offset is the byte position of its "{{" in the value.
@@ -64,6 +68,12 @@ type Error struct {
 	Offset int
 	Code   string
 	Msg    string
+	// At is the byte position of the problem in the value when Compile found it (the
+	// start of the expression if the problem has no place in it); 0 if unknown (E25a).
+	At int
+	// pos is the position of the problem in Code: the index of the rune plus one; 0 if
+	// unknown.
+	pos int
 }
 
 func (e *Error) Error() string {
@@ -96,7 +106,9 @@ func Compile(s string, roots []string) (*Template, error) {
 		if end < 0 {
 			return nil, &Error{Offset: offset + i, Code: strings.TrimSpace(rest[i+2:]), Msg: `missing closing "}}"`}
 		}
-		code := strings.TrimSpace(rest[i+2 : i+2+end])
+		raw := rest[i+2 : i+2+end]
+		code := strings.TrimSpace(raw)
+		start := offset + i + 2 + len(raw) - len(strings.TrimLeftFunc(raw, unicode.IsSpace))
 		if code == "" {
 			return nil, &Error{Offset: offset + i, Msg: "the expression is empty"}
 		}
@@ -105,9 +117,13 @@ func Compile(s string, roots []string) (*Template, error) {
 		}
 		prog, err := compile(code, roots)
 		if err != nil {
-			return nil, &Error{Offset: offset + i, Code: code, Msg: cleanError(err)}
+			e := &Error{Offset: offset + i, Code: code, Msg: cleanError(err), pos: errorPos(err), At: start}
+			if e.pos > 0 {
+				e.At += runeOffset(code, e.pos-1)
+			}
+			return nil, e
 		}
-		t.parts = append(t.parts, part{prog: prog, code: code})
+		t.parts = append(t.parts, part{prog: prog, code: code, start: start})
 		next := i + 2 + end + 2
 		offset += next
 		rest = rest[next:]
@@ -308,9 +324,29 @@ func run(p part, env map[string]any, m *vm.VM) (any, error) {
 	}
 	v, err := m.Run(p.prog, env)
 	if err != nil {
-		return nil, &Error{Code: p.code, Msg: cleanError(err)}
+		return nil, &Error{Code: p.code, Msg: cleanError(err), pos: errorPos(err)}
 	}
 	return v, nil
+}
+
+// errorPos returns the position of an error of expr-lang in the expression: the index of
+// the rune plus one; 0 if it has none.
+func errorPos(err error) int {
+	if fe, ok := errors.AsType[*file.Error](err); ok {
+		return fe.From + 1
+	}
+	return 0
+}
+
+// runeOffset returns the byte position of rune n in s (len(s) after its end).
+func runeOffset(s string, n int) int {
+	for i := range s {
+		if n == 0 {
+			return i
+		}
+		n--
+	}
+	return len(s)
 }
 
 // Format writes a value as text: dates in ISO 8601, whole numbers without decimals,

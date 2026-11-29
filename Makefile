@@ -86,6 +86,8 @@ fuzz:
 	go test ./internal/vars -run '^$$' -fuzz FuzzParseExpand -fuzztime $(FUZZTIME)
 	go test ./internal/model -run '^$$' -fuzz FuzzParseWorkflow -fuzztime $(FUZZTIME)
 	go test ./internal/expr -run '^$$' -fuzz FuzzCompile -fuzztime $(FUZZTIME)
+	go test ./internal/expr -run '^$$' -fuzz FuzzTry -fuzztime $(FUZZTIME)
+	go test ./internal/server -run '^$$' -fuzz FuzzEvaluate -fuzztime $(FUZZTIME)
 	go test ./internal/textenc -run '^$$' -fuzz FuzzDecoder -fuzztime $(FUZZTIME)
 	go test ./internal/model -run '^$$' -fuzz FuzzParsePipeline -fuzztime $(FUZZTIME)
 	go test ./internal/model -run '^$$' -fuzz FuzzParseTrigger -fuzztime $(FUZZTIME)

@@ -8,6 +8,7 @@ import (
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/vars"
 )
 
 // maxPartChars limits the value of a part of a condition, in characters (E23d1).
@@ -119,14 +120,18 @@ func (r *stepRecorder) Link(ev workflow.LinkEval) {
 }
 
 // part copies a part of a condition: masked, texts cut to maxPartChars.
-func (r *stepRecorder) part(p expr.Part) LinkPart {
-	lp := LinkPart{Code: r.mask.String(p.Code), Path: p.Path}
+func (r *stepRecorder) part(p expr.Part) LinkPart { return NewLinkPart(p, r.mask) }
+
+// NewLinkPart copies a part of an expression for the editor: masked, texts cut to 200
+// characters, lists and objects as their size (also for trying expressions, E25a).
+func NewLinkPart(p expr.Part, mask *vars.Mask) LinkPart {
+	lp := LinkPart{Code: mask.String(p.Code), Path: p.Path}
 	if p.Err != nil {
-		lp.Error = limitError(p.Err, r.mask)
+		lp.Error = limitError(p.Err, mask)
 		return lp
 	}
 	text := func(typ, s string) {
-		s = r.mask.String(s)
+		s = mask.String(s)
 		if utf8.RuneCountInString(s) > maxPartChars {
 			s, lp.Truncated = string([]rune(s)[:maxPartChars]), true
 		}

@@ -66,6 +66,7 @@ zugesagt, nicht im Netz erreichbar.
 | GET | `/connections` | intern | Connections des Projekts für die Auswahl von `connection:` im Panel: `{"connections": [{"name", "type", "file"}]}`, nach Namen sortiert; fehlerhafte Dateien fehlen |
 | GET | `/catalog` | **öffentlich** | `{"actions": [Descriptor …], "transforms": [Descriptor …]}` ([ADR 0014](../adr/0014-action-descriptor-schema.md)); `kind` ist `action` bzw. `transform`; Typen von Plugins mit `plugin` (Name) und ohne passende Kategorie mit leerer `category`; seit E15b mit `outputs`, `records`, `errors` und `limits`, wo beschrieben; abgekündigte Felder im Schema mit `deprecated: true` und `x-runnel-replacement` (seit R4, ADR 0029). seit E15g mit `connectionTypes` (Connection-Typen mit `type`, `label`, `description`, `schema`, `example`, `errors`, `test`, auch die der freigegebenen Plugins mit `plugin` und ohne `example` und `errors`; für die Hilfe des Editors). `runnel catalog --json` gibt dieselben Schlüssel für die eingebauten Typen aus, dazu `version` (E15a; `connectionTypes` seit E15e mit `example`, `errors` und `test`) |
 | GET | `/expressions` | **öffentlich** | Referenz für den Ausdruckseditor (S35): `{"roots": [Doc …], "functions": [Doc …], "variables": [{name, value, source} …]}`; `Doc` = `{name, signature?, type, description, example?, group?, fields?}` aus `internal/expr/docs.go`; `variables` aus `project.yaml` und dem Standard-Environment (Wert wie in der Datei, `source` z. B. `environments/dev.yaml`). Ist das Projekt fehlerhaft, fehlen nur die Variablen. `runnel catalog --expressions --json` gibt `roots` und `functions` ohne Server aus, mit `version` statt `variables` (E15a) |
+| POST | `/expressions/eval` | intern | Ausdruck ausprobieren (E25a): Wert, Typ, Teile und Fehler mit dem Kontext eines Felds im letzten Lauf des Editors oder mit Daten des Editors, siehe [Ausdrücke ausprobieren](#ausdrücke-ausprobieren-expressionseval) |
 | POST | `/validate` | intern | Workflow oder Pipeline prüfen, siehe unten |
 | POST | `/workflows/edit` | intern | Änderung vom Canvas auf den Text anwenden (nicht speichern), siehe unten |
 | POST | `/pipelines/edit` | intern | dasselbe für Pipelines (S25a), siehe unten |
@@ -355,7 +356,10 @@ Seit E23a hält der Server für den **letzten im Editor gestarteten Lauf** eines
 Nur im Speicher: Ein neuer Lauf aus dem Editor verwirft die Daten des vorigen, ebenso das Beenden des Servers; nichts
 davon geht in die Run-Historie, in Log-Dateien oder an Plugins. Läufe von Triggern (auch „Run target now“), von
 `runnel run`, des Dienstes, Fehler-Workflows, aufgerufene Workflows (`core.run-workflow`) und Pipelines haben keine
-Daten. `settings.history.stepData` (Daten in der Historie) folgt später.
+Daten. `settings.history.stepData` (Daten in der Historie) folgt später. Seit E25a behält der Server zusätzlich
+`params`, `vars` und `run` vom Start des Laufs (maskiert, je höchstens 1 MB, in der Grenze von 20 MB je Lauf) und die
+Reihenfolge, in der die Schritte begannen und endeten – für [Ausdrücke ausprobieren](#ausdrücke-ausprobieren-expressionseval);
+`/steps` zeigt sie nicht.
 
 ```
 GET /api/v1/runs/{id}/steps
@@ -459,6 +463,67 @@ GET /api/v1/runs/{id}/links
 - Werte, Texte und Fehler sind maskiert wie im Log; `when`, `parts` und Fehler zählen zur Grenze von 20 MB je Lauf.
   Ist sie erreicht, behält ein Link nur Ergebnis, Grund und Fehler (`dropped: true`).
 - `404` „no data kept for this run“ wie bei `/steps`; nur lokal und ohne fremden `Origin` (`403`).
+
+## Ausdrücke ausprobieren (`/expressions/eval`)
+
+Seit E25a wertet der Server einen Wert mit `{{ … }}` für den Ausdruckseditor aus (Mockup E25, Editor mit E25b),
+wie ein Lauf es täte – ohne Lauf, ohne Datei zu ändern und ohne etwas zu behalten.
+
+```
+POST /api/v1/expressions/eval
+{"expression": "Order {{ results.fetch.output.id }} for {{ upper(row.name) }} in ${TARGET}",
+ "file": {"path": "workflows/sync-orders.workflow.yaml"},
+ "field": {"action": "notify", "key": "with.subject"},
+ "context": {"source": "run", "runId": "01M8…", "entry": 3}}
+→ 200 {"value": "Order 4711 for ADA in dev", "type": "text", "size": 25, "keepsType": false,
+  "afterVariables": "Order {{ results.fetch.output.id }} for {{ upper(row.name) }} in dev",
+  "parts": [{"code": "results.fetch.output.id", "type": "integer", "value": 4711},
+            {"code": "upper(row.name)", "type": "text", "value": "ADA"},
+            {"code": "row.name", "path": true, "type": "text", "value": "Ada"}]}
+```
+
+- **Anfrage:** `expression` ist der ganze Wert des Felds (höchstens 16 KiB, sonst `400`; jedes `{{ … }}` höchstens
+  4096 Zeichen wie beim Laden). `file` ist `{"path"}` oder `{"kind": "workflow"|"pipeline"}` und bestimmt die Namen
+  (`params`, `vars`, `env`, `run`, `result`, `results`, `request` in Workflows, dazu `row` in Actions mit `forEach`
+  außer im Feld `forEach`; `record`, `vars`, `params`, `env`, `run` in Pipelines). `field` ist `{"action", "key"}`
+  oder `{"link": i}` (Index wie `links[i]`); mit eigenen Daten nur für `forEach: true` nötig. `environment` wählt das
+  Environment für `${…}` mit eigenen Daten (leer: das Standard-Environment).
+- **`context.source: "run"`:** Der Server baut den Kontext selbst aus den [Daten je Schritt](#daten-je-schritt-runsidsteps)
+  des letzten Laufs aus dem Editor (`runId`), so wie die Engine ihn sah: `params`, `vars` und `run` des Laufs
+  (`run.lastError` zu diesem Zeitpunkt), `results` nur der Schritte, die vor dem Start des Schritts geendet hatten,
+  `result` der Quelle des Links, der ihn gestartet hat, bei `forEach` `row` des Eintrags `entry` (ab 1; Standard 1),
+  in Link-Bedingungen `results` bis einschließlich der Quelle und `result` der Quelle. `run` wählt die Ausführung
+  (Schleifen, `join: each`; Standard die letzte). Ist der Schritt nicht gelaufen, gelten alle Schritte, die gelaufen
+  sind (Warnung `notRun`). `env` ist leer, `request` `null`. Mit `"includeContext": true` enthält die Antwort den
+  Kontext unter `context` (für den Baum der Testdaten; bis zur Grenze der Daten des Laufs, 20 MB). Nur Workflows;
+  `404` „no data kept for this run“ bzw. „no data for this step“ für einen anderen Lauf, eine unbekannte Action, einen
+  unbekannten Link, eine Ausführung oder einen Eintrag, die es nicht gibt.
+- **`context.source: "data"`:** `data` ist ein Objekt mit den Namen (Own data, der `record` der Vorschau); fehlende
+  Namen sind leer (`{}`, bzw. `null` für `result`, `row` und `request`), unbekannte `400`. Ganze Zahlen werden zu
+  `integer`, die übrigen zu `number`. `env` gilt nur, wenn die Daten es enthalten.
+- **`${…}`** wird vor der Auswertung ersetzt: beim Lauf mit seinen Variablen, mit eigenen Daten mit denen des Projekts
+  und des Environments wie `/variables`, überschrieben von `vars` der Daten; `afterVariables` zeigt den Text danach,
+  wenn er abweicht. `${secret:…}` wird **nie** aufgelöst, sondern zu `***` (Warnung `secret`, auch für Variablen, die
+  ein Secret enthalten); `${env:…}` liest nur `env` des Kontexts (sonst leer, Warnung `env`) – Umgebungsvariablen des
+  Servers verlassen ihn nicht.
+- **Antwort:** `value` (bei einem Text, der genau ein Ausdruck ist, mit seinem Typ: `keepsType: true`), `type` wie bei
+  den Teilen (`null`, `boolean`, `integer`, `number`, `text`, `date`, `duration`, `list`, `object`), `size` (Zeichen
+  eines Texts, Einträge einer Liste, Schlüssel eines Objekts). Ein Ergebnis über 64 KB wird gekürzt wie die Daten je
+  Schritt (`truncated: true`, Warnung `result`). `parts` wie bei den [Links](#ergebnis-der-links-runsidlinks),
+  höchstens 10, für Felder erweitert: in einem Text jedes `{{ … }}`, die Operanden von `&&`, `||`, `!`, bei `?:` die
+  Bedingung und der gewählte Zweig, Aufrufe in Aufrufen von innen nach außen (`addDays(…)` in `formatDate(…)`) und die
+  Pfade; der Wert selbst ist kein Teil.
+- **`error`:** `kind` `syntax` (dann weder `value` noch `parts`) oder `runtime` (die Teile, soweit sie sich auswerten
+  lassen), `message`, `line` und `column` (ab 1, in Zeichen, im Text nach `${…}`); bei einem leeren Pfad `empty`
+  (z. B. `results.fetch.output.custmer`), `keys` (die Schlüssel daneben, höchstens 20) und `suggestion` (der
+  ähnlichste, höchstens zwei Zeichen anders). Fehler sind `200`: der Ausdruck scheitert, nicht die Anfrage.
+- **`warnings`:** `{"kind", "message", "path"}` mit `kind` `truncated` (Daten des Laufs an `path` gekürzt, das
+  Ergebnis kann vom Lauf abweichen), `dropped` (der Lauf behielt von diesem Schritt keine Daten), `notRun`, `secret`,
+  `env` und `result`.
+- **Grenzen:** Body höchstens 1 MiB (`413`), höchstens 2 Auswertungen zugleich (`429`), Zeitgrenze 1 s (danach ein
+  Laufzeitfehler „took longer than 1s“; der Platz bleibt belegt, bis die Auswertung endet), Speicherbudget von
+  expr-lang wie im Lauf. Nur lokal und ohne fremden `Origin` (`403`). Ausdruck, Daten und Ergebnis kommen nicht ins
+  Log; die Werte des Laufs sind maskiert wie im Log.
 
 ## HTTP-Trigger (eigener Listener)
 

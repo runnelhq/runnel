@@ -48,6 +48,14 @@ type limiter struct {
 	cuts []Truncation
 }
 
+// LimitValue returns a masked copy of v within budget bytes (estimated size as JSON),
+// cut like the data of the steps, and the places where it was cut (part names the value
+// in them), e.g. for the result of an expression (E25a).
+func LimitValue(v any, part string, budget int, mask *vars.Mask) (any, []Truncation) {
+	out, _, cuts := limitValue(v, part, budget, mask)
+	return out, cuts
+}
+
 // limitValue returns a masked copy of v within budget bytes, the bytes it takes and the
 // places where it was cut.
 func limitValue(v any, part string, budget int, mask *vars.Mask) (any, int, []Truncation) {
