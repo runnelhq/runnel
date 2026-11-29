@@ -164,9 +164,9 @@ func TestInputSyntaxErrors(t *testing.T) {
 		n             int
 		want          string
 	}{
-		{"crlf", "[\r\n{\"a\": 1},\r\n{\"a\" 2}\r\n]", 1, "in.json:3:6: expected colon after object key"},
+		{"crlf", "[\r\n{\"a\": 1},\r\n{\"a\" 2}\r\n]", 1, "in.json:3:6: invalid character '2' after object key"},
 		{"bom", "\xEF\xBB\xBF[\r\n{\"a\": 1,}\r\n]", 0, "in.json:2:9: invalid character '}'"},
-		{"utf-16", utf16LE("[{\"ä\": 1},\r\n{\"a\" 2}]", true), 1, "in.json:2:6: expected colon after object key"},
+		{"utf-16", utf16LE("[{\"ä\": 1},\r\n{\"a\" 2}]", true), 1, "in.json:2:6: invalid character '2' after object key"},
 		{"trailing comma", `[{"a": 1}, ]`, 1, "in.json:1:12: invalid character ']'"},
 		{"missing comma", `[{"a": 1} {"a": 2}]`, 1, "in.json:1:11: invalid character '{' after array element"},
 		{"open object", `{"a": 1`, 0, "the file ends in the middle of a value"},
