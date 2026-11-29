@@ -1,6 +1,9 @@
 package expr
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 // FuzzCompile checks that any text compiles or fails cleanly, and that a compiled
 // template evaluates without a panic.
@@ -28,6 +31,6 @@ func FuzzCompile(f *testing.F) {
 		if err != nil {
 			return
 		}
-		_, _ = tpl.Eval(env)
+		_, _ = tpl.Eval(context.Background(), env)
 	})
 }

@@ -224,30 +224,6 @@ type program struct {
 	ticks bool
 }
 
-// newProgram makes the program keep the budget (and $t) that run puts into its first
-// variables: it starts with $budget() (and $ticker()) and storing the results there,
-// which becomes loading them.
-func newProgram(p *vm.Program, ticks bool) (*program, error) {
-	vars := int(reflect.ValueOf(p).Elem().FieldByName("variables").Int())
-	n := 1
-	if ticks {
-		n = 2
-	}
-	if len(p.Bytecode) < 2*n || vars < n {
-		return nil, errUnexpected
-	}
-	for i := range n {
-		if p.Bytecode[2*i] != vm.OpCall0 || p.Bytecode[2*i+1] != vm.OpStore || p.Arguments[2*i+1] != i {
-			return nil, errUnexpected
-		}
-		p.Bytecode[2*i], p.Arguments[2*i] = vm.OpLoadVar, i
-	}
-	return &program{Program: p, vars: vars, ticks: ticks}, nil
-}
-
-// errUnexpected is the error when a new version of expr-lang compiles differently.
-var errUnexpected = errors.New("internal error: unexpected program")
-
 // checkValue returns an error for a result that contains the same lists or maps so often
 // that it has more than maxEntries entries (e.g. reduce(1..40, [#acc, #acc], 1)), or that
 // is nested more than maxDepth levels: whoever uses the value would walk it without end.

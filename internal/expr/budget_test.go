@@ -33,7 +33,7 @@ func evalLimited(t *testing.T, src string) (any, time.Duration, uint64, error) {
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	start := time.Now()
-	v, err := tpl.Eval(env)
+	v, err := tpl.Eval(context.Background(), env)
 	elapsed := time.Since(start)
 	runtime.ReadMemStats(&after)
 	return v, elapsed, (after.TotalAlloc - before.TotalAlloc) >> 20, err
@@ -94,7 +94,7 @@ func TestBudgetPerEvaluation(t *testing.T) {
 	env := limitEnv()
 	e := tpl.Evaluator()
 	for range 5 {
-		if v, err := e.Eval(env); err != nil || v != 40 {
+		if v, err := e.Eval(context.Background(), env); err != nil || v != 40 {
 			t.Fatalf("evaluator: %v, %v", v, err)
 		}
 	}
@@ -103,10 +103,10 @@ func TestBudgetPerEvaluation(t *testing.T) {
 		wg.Go(func() {
 			e := tpl.Evaluator()
 			for range 3 {
-				if _, err := e.Eval(env); err != nil {
+				if _, err := e.Eval(context.Background(), env); err != nil {
 					t.Error(err)
 				}
-				if _, err := tpl.Eval(env); err != nil {
+				if _, err := tpl.Eval(context.Background(), env); err != nil {
 					t.Error(err)
 				}
 			}
@@ -239,7 +239,7 @@ func TestBudgetStop(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	_, err = tpl.EvalContext(ctx, nil)
+	_, err = tpl.Eval(ctx, nil)
 	if e, ok := IsError(err); !ok || e.Msg != errStopped.Error() || !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v", err)
 	}
@@ -249,24 +249,24 @@ func TestBudgetStop(t *testing.T) {
 	// Also a long text function in a list function, the evaluator and Try.
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := tpl.Evaluator().EvalContext(cancelled, nil); err == nil {
+	if _, err := tpl.Evaluator().Eval(cancelled, nil); err == nil {
 		t.Error("evaluator: no error")
 	}
-	if _, err := tpl.EvalBoolContext(cancelled, nil); err == nil {
+	if _, err := tpl.EvalBool(cancelled, nil); err == nil {
 		t.Error("EvalBool: no error")
 	}
-	if tr := TryContext(cancelled, slow, nil, nil); tr.Err == nil || tr.Err.Msg != errStopped.Error() {
+	if tr := Try(cancelled, slow, nil, nil); tr.Err == nil || tr.Err.Msg != errStopped.Error() {
 		t.Errorf("Try: %+v", tr.Err)
 	}
 	two, err := Compile("{{ upper('a') + lower('B') }}", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := two.EvalContext(cancelled, nil); err == nil {
+	if _, err := two.Eval(cancelled, nil); err == nil {
 		t.Error("functions: no error")
 	}
 	// Without an end, the same expression runs as before.
-	if v, err := two.EvalContext(context.Background(), nil); err != nil || v != "Ab" {
+	if v, err := two.Eval(context.Background(), nil); err != nil || v != "Ab" {
 		t.Errorf("= %v, %v", v, err)
 	}
 }

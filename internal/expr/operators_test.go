@@ -1,6 +1,7 @@
 package expr
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,7 @@ func evalRecord(src string, fields map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return tpl.Eval(recordEnv(fields))
+	return tpl.Eval(context.Background(), recordEnv(fields))
 }
 
 func TestDecimalOperators(t *testing.T) {
@@ -121,7 +122,7 @@ func TestRow(t *testing.T) {
 			t.Errorf("%s: %v", tt.src, err)
 			continue
 		}
-		got, err := tpl.Eval(map[string]any{"row": tt.row, "params": map[string]any{}, "vars": map[string]any{}, "env": map[string]any{}, "run": map[string]any{}, "result": nil, "results": map[string]any{}})
+		got, err := tpl.Eval(context.Background(), map[string]any{"row": tt.row, "params": map[string]any{}, "vars": map[string]any{}, "env": map[string]any{}, "run": map[string]any{}, "result": nil, "results": map[string]any{}})
 		if err != nil || got != tt.want {
 			t.Errorf("%s = %#v %v, want %#v", tt.src, got, err, tt.want)
 		}

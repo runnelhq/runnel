@@ -1,6 +1,7 @@
 package expr
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -51,7 +52,7 @@ func TestReplaceRegex(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = tpl.Eval(map[string]any{"params": map[string]any{"P": pattern}})
+		_, err = tpl.Eval(context.Background(), map[string]any{"params": map[string]any{"P": pattern}})
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%.20q: %v, want %q", pattern, err, want)
 		}
@@ -86,7 +87,7 @@ func BenchmarkReplaceRegex(b *testing.B) {
 	env := map[string]any{"params": map[string]any{"T": "+49 (0)221 / 123-456"}}
 	b.ReportAllocs()
 	for b.Loop() {
-		if v, err := tpl.Eval(env); err != nil || v != "490221123456" {
+		if v, err := tpl.Eval(context.Background(), env); err != nil || v != "490221123456" {
 			b.Fatal(v, err)
 		}
 	}

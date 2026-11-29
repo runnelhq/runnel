@@ -108,7 +108,7 @@ func (t *constant) Process(ctx context.Context, in <-chan transform.Batch, out *
 			}
 			continue
 		}
-		v, err := t.exprs[i].EvalContext(ctx, out.Values())
+		v, err := t.exprs[i].Eval(ctx, out.Values())
 		if err == nil {
 			v, err = record.Normalize(v)
 		}

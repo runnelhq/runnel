@@ -184,10 +184,6 @@ func isString(t reflect.Type) bool {
 	return t != nil && t.Kind() == reflect.String
 }
 
-func builtinFunc(name string) func(...any) (any, error) {
-	return builtin.Builtins[builtin.Index[name]].Func
-}
-
 // The built-in functions that the ones with the limit call.
 var (
 	builtinJoin     = builtinFunc("join")

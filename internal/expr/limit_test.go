@@ -1,6 +1,7 @@
 package expr
 
 import (
+	"context"
 	"runtime"
 	"strconv"
 	"strings"
@@ -20,7 +21,7 @@ func TestTextLimitDoubling(t *testing.T) {
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	start := time.Now()
-	_, err = tpl.Eval(map[string]any{})
+	_, err = tpl.Eval(context.Background(), map[string]any{})
 	elapsed := time.Since(start)
 	runtime.ReadMemStats(&after)
 	if err == nil || !strings.Contains(err.Error(), "text would be longer than 16777216 bytes") {
@@ -81,7 +82,7 @@ func TestTextLimitErrors(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			v, err := tpl.Eval(env)
+			v, err := tpl.Eval(context.Background(), env)
 			if err == nil {
 				t.Fatalf("no error, got %d bytes", len(Format(v)))
 			}
@@ -100,7 +101,7 @@ func TestTextLimitPosition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = tpl.Eval(env)
+	_, err = tpl.Eval(context.Background(), env)
 	e, ok := IsError(err)
 	if !ok || e.pos == 0 {
 		t.Fatalf("err = %#v", err)
@@ -175,7 +176,7 @@ func evalTemplate(t *testing.T, src string, env map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return tpl.Eval(env)
+	return tpl.Eval(context.Background(), env)
 }
 
 func equalValue(a, b any) bool {
@@ -214,7 +215,7 @@ func TestTextLimitTypes(t *testing.T) {
 // Trying an expression (E25a) ends with the same error, at the operator.
 func TestTextLimitTry(t *testing.T) {
 	src := "{{ reduce(1..30, #acc + #acc, 'x') }}"
-	tr := Try(src, WorkflowRoots, map[string]any{})
+	tr := Try(context.Background(), src, WorkflowRoots, map[string]any{})
 	if tr.Err == nil || tr.Err.Kind != KindRuntime || tr.Err.Msg != "text would be longer than 16777216 bytes" {
 		t.Fatalf("err = %#v", tr.Err)
 	}

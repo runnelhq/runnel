@@ -167,7 +167,7 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 	done := make(chan expr.Trial, 1)
 	go func() {
 		defer func() { <-evalSlots }()
-		done <- expr.TryContext(ctx, text, c.roots, c.values)
+		done <- expr.Try(ctx, text, c.roots, c.values)
 	}()
 	select {
 	case tr := <-done:
