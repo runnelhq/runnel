@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/model"
@@ -74,7 +75,7 @@ func (s *Server) handleDetectFields(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "the pipeline has no transform "+req.Transform)
 		return
 	}
-	def, ok := runs.WithPluginTransforms(s.transforms, s.dir).Lookup(t.Type)
+	def, ok := check.WithPluginTransforms(s.transforms, s.dir).Lookup(t.Type)
 	if !ok || def.DetectFields == nil {
 		writeError(w, http.StatusBadRequest, "transform type "+t.Type+" cannot detect its fields")
 		return

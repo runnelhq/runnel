@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
@@ -112,20 +113,20 @@ type Prepared struct {
 // environment or parameters as plain errors.
 func Prepare(spec Spec) (*Prepared, error) {
 	p := &Prepared{}
-	spec.Registry = WithPlugins(spec.Registry, spec.ProjectDir) // actions of plugins (S49b2)
+	spec.Registry = check.WithPlugins(spec.Registry, spec.ProjectDir) // actions of plugins (S49b2)
 	w, diags, err := parseWorkflow(spec.Name, spec.Data)
 	if err != nil {
 		return p, err
 	}
 	p.Workflow = w
-	diags = append(diags, CheckCalls(w, spec.ProjectDir, spec.file())...)
+	diags = append(diags, check.Calls(w, spec.ProjectDir, spec.file())...)
 	// ${secret:…} outside the fields for secrets, ${…} in SQL (ADR 0022) and parameters
 	// or expressions in the program of shell.run (ADR 0023) stop the run before it starts.
-	diags = append(diags, w.CheckSecrets(ActionSecretField(spec.Registry), nil)...)
-	diags = append(diags, w.CheckSQL(ActionSQLField(spec.Registry))...)
-	diags = append(diags, w.CheckProgram(ActionProgramField(spec.Registry))...)
-	diags = append(diags, w.CheckScript(ActionScriptField(spec.Registry))...)
-	diags = append(diags, DeprecatedInWorkflow(w, spec.Registry)...)
+	diags = append(diags, w.CheckSecrets(check.ActionSecretField(spec.Registry), nil)...)
+	diags = append(diags, w.CheckSQL(check.ActionSQLField(spec.Registry))...)
+	diags = append(diags, w.CheckProgram(check.ActionProgramField(spec.Registry))...)
+	diags = append(diags, w.CheckScript(check.ActionScriptField(spec.Registry))...)
+	diags = append(diags, check.DeprecatedInWorkflow(w, spec.Registry)...)
 	if diags.HasErrors() {
 		diags.Sort()
 		return p, diags
@@ -156,7 +157,7 @@ func Prepare(spec Spec) (*Prepared, error) {
 		return p, errs
 	}
 	conns := connectionResolver(p.Project, p.Env, mask)
-	if errs := resolveConnections(workflowSteps(w, spec.Registry), conns); len(errs) > 0 {
+	if errs := check.ResolveConnections(check.WorkflowSteps(w, spec.Registry), conns); len(errs) > 0 {
 		return p, errs
 	}
 	var steps workflow.StepRecorder
@@ -186,19 +187,7 @@ func Prepare(spec Spec) (*Prepared, error) {
 }
 
 // declared lists the parameter names of a workflow for messages.
-func declared(w *model.Workflow) string { return DeclaredOf(w.Parameters) }
-
-// DeclaredOf lists parameter names for messages; "none" without parameters.
-func DeclaredOf(params []model.Parameter) string {
-	if len(params) == 0 {
-		return "none"
-	}
-	names := make([]string, len(params))
-	for i, p := range params {
-		names[i] = p.Name
-	}
-	return strings.Join(names, ", ")
-}
+func declared(w *model.Workflow) string { return check.DeclaredOf(w.Parameters) }
 
 // ErrMissingParameters is wrapped by the error of Prepare when required parameters are missing.
 var ErrMissingParameters = errors.New("missing required parameter(s)")

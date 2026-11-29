@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/actions"
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/plugin"
@@ -157,7 +158,7 @@ func TestPluginNotUsable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	diags, err := CheckWorkflow(w, nil, WorkflowCheck{Registry: actions.Builtin(), ProjectDir: dir})
+	diags, err := check.Workflow(w, nil, check.WorkflowCheck{Registry: actions.Builtin(), ProjectDir: dir})
 	if err != nil || !strings.Contains(diags.Error(), want) {
 		t.Errorf("validate: %v %v", diags, err)
 	}
@@ -230,7 +231,7 @@ func checkSvc(t *testing.T, dir string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return CheckConnection(p.Connections["svc"], p, "").Error()
+	return check.Connection(p.Connections["svc"], p, "").Error()
 }
 
 // A connection of a type of a plugin is checked against the schema of describe, with its
@@ -274,7 +275,7 @@ func TestPluginConnectionTest(t *testing.T) {
 		}
 		trustDemo(t, dir)
 		// The catalog tells that the type has a test (key test, E15e).
-		if d, _ := ConnectionTypes(dir).Descriptor("demo"); d.Test != plugin.PluginConnectionTest {
+		if d, _ := check.ConnectionTypes(dir).Descriptor("demo"); d.Test != plugin.PluginConnectionTest {
 			t.Errorf("test of the type: %q", d.Test)
 		}
 		c, mask, err := ResolveConnection(ctx, p, "", "svc")

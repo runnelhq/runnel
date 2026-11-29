@@ -14,8 +14,8 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/actions"
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
-	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/transform"
 	"github.com/runnelhq/runnel/internal/transforms"
 	"github.com/runnelhq/runnel/internal/triggers"
@@ -165,7 +165,7 @@ func (v *validator) file(file string) error {
 	if root, found, _ := model.FindProjectDir(filepath.Dir(file)); found {
 		projectDir = root
 	}
-	diags, err = runs.CheckWorkflow(w, diags, runs.WorkflowCheck{Variables: !found || p != nil, Project: p,
+	diags, err = check.Workflow(w, diags, check.WorkflowCheck{Variables: !found || p != nil, Project: p,
 		Env: v.opts.env, Params: v.params, Registry: v.registry, ProjectDir: projectDir, File: file})
 	if err != nil {
 		return err
@@ -190,7 +190,7 @@ func (v *validator) pipeline(file string) error {
 	if err != nil {
 		return err
 	}
-	v.report(runs.CheckPipeline(p, p.Validate(), v.transforms, project))
+	v.report(check.Pipeline(p, p.Validate(), v.transforms, project))
 	return nil
 }
 
@@ -258,8 +258,8 @@ func (v *validator) project(dir string) (p *model.Project, found bool, err error
 	}
 	if p != nil {
 		v.report(p.InlineSecretWarnings())
-		v.report(runs.CheckConnections(p, v.opts.env))
-		v.report(runs.CheckOnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, p.Dir, ""))
+		v.report(check.Connections(p, v.opts.env))
+		v.report(check.OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, p.Dir, ""))
 	}
 	v.projects[root] = p
 	return p, true, nil

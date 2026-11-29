@@ -418,7 +418,7 @@ const OnErrorNone = "none"
 
 // CheckOnErrorPath checks the syntax of settings.onError (ADR 0027): a path relative to
 // the project (ADR 0020) of a workflow file. It returns a message, or "" if it is fine.
-// Whether the file exists is checked against the project (runs.CheckOnError).
+// Whether the file exists is checked against the project (check.OnError).
 func CheckOnErrorPath(value string) string {
 	if value == "" || value == OnErrorNone {
 		return ""

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
@@ -66,7 +67,7 @@ type PreparedPipeline struct {
 // the files are returned as model.Errors, other problems as plain errors.
 func PreparePipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 	p := &PreparedPipeline{}
-	spec.Registry = WithPluginTransforms(spec.Registry, spec.ProjectDir) // transforms of plugins (S50a)
+	spec.Registry = check.WithPluginTransforms(spec.Registry, spec.ProjectDir) // transforms of plugins (S50a)
 	pl, diags, err := parsePipeline(spec.Name, spec.Data)
 	if err != nil {
 		return p, err
@@ -75,7 +76,7 @@ func PreparePipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 	if diags.HasErrors() {
 		return p, diags
 	}
-	diags = append(diags, DeprecatedInPipeline(pl, spec.Registry)...)
+	diags = append(diags, check.DeprecatedInPipeline(pl, spec.Registry)...)
 	p.Warnings = diags
 
 	if p.Project, p.Env, err = scope(spec.ProjectDir, spec.Env, spec.Name); err != nil {
@@ -96,12 +97,12 @@ func PreparePipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 		limit := min(max(spec.Preview.Limit, 1), MaxPreviewLimit)
 		opts.InputLimit, opts.SampleRows = limit, limit
 	}
-	if errs := append(pl.CheckSQL(TransformSQLField(spec.Registry)), pl.CheckScript(TransformScriptField(spec.Registry))...); len(errs) > 0 {
+	if errs := append(pl.CheckSQL(check.TransformSQLField(spec.Registry)), pl.CheckScript(check.TransformScriptField(spec.Registry))...); len(errs) > 0 {
 		return p, errs
 	}
 	scope, mask := secretScope(model.PipelineScope(pl, p.Project, p.Env, spec.Params, LocalSecrets()))
 	conns := connectionResolver(p.Project, p.Env, mask)
-	if errs := resolveConnections(pipelineSteps(pl, spec.Registry), conns); len(errs) > 0 {
+	if errs := check.ResolveConnections(check.PipelineSteps(pl, spec.Registry), conns); len(errs) > 0 {
 		return p, errs
 	}
 	p.Runner, err = pipeline.Prepare(run, pipeline.Options{

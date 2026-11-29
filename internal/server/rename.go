@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
-	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/schema"
 )
 
@@ -308,11 +308,11 @@ func (s *Server) references(name string) []reference {
 			if key == "" {
 				continue
 			}
-			value, ok := runs.StaticText(a.With[key])
+			value, ok := check.StaticText(a.With[key])
 			if !ok || value == "" {
 				continue
 			}
-			if _, target := runs.Resolve(s.dir, filepath.Join(s.dir, p), value); within(target) && target != p {
+			if _, target := check.Resolve(s.dir, filepath.Join(s.dir, p), value); within(target) && target != p {
 				at := fmt.Sprintf("$.actions[%d].with.%s", i, key)
 				refs = append(refs, reference{File: p, What: fmt.Sprintf("action %s (%s)", a.ID, a.Type), Field: key, Target: target, Value: value,
 					Line: wf.ErrorAt(at, "").Pos.Line})
@@ -328,7 +328,7 @@ func (s *Server) actionSchema(typ string) *schema.Schema {
 	if s.registry == nil {
 		return nil
 	}
-	d, _ := runs.WithPlugins(s.registry, s.dir).Descriptor(typ)
+	d, _ := check.WithPlugins(s.registry, s.dir).Descriptor(typ)
 	return d.Schema
 }
 
@@ -336,7 +336,7 @@ func (s *Server) transformSchema(typ string) *schema.Schema {
 	if s.transforms == nil {
 		return nil
 	}
-	d, _ := runs.WithPluginTransforms(s.transforms, s.dir).Descriptor(typ)
+	d, _ := check.WithPluginTransforms(s.transforms, s.dir).Descriptor(typ)
 	return d.Schema
 }
 

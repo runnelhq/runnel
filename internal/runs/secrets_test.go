@@ -12,6 +12,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/actions"
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/secretstore"
@@ -170,7 +171,7 @@ func TestSecretOutsideSecretField(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := &model.Project{SecretStore: "env"}
-	diags, err := CheckWorkflow(w, nil, WorkflowCheck{Variables: true, Project: p, Registry: secretRegistry(), Params: map[string]string{}})
+	diags, err := check.Workflow(w, nil, check.WorkflowCheck{Variables: true, Project: p, Registry: secretRegistry(), Params: map[string]string{}})
 	if err != nil || !strings.Contains(diags.Error(), "w.workflow.yaml:10:13: ${secret:RUNNEL_TEST_PW} is not allowed here") {
 		t.Errorf("check: %v %v", diags, err)
 	}

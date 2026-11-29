@@ -11,7 +11,7 @@ import (
 // Connections (ADR 0022): reusable settings of a database, server or API in
 // connections/<name>.yaml. The fields under with: depend on the type; their schema
 // comes from the registry of connection types (internal/connection), which also
-// checks them (runs.CheckConnections).
+// checks them (check.Connections).
 const (
 	KindConnection = "Connection"
 	ConnectionsDir = "connections"

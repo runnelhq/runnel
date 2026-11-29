@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
-	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/schema"
 	"github.com/runnelhq/runnel/internal/yamledit"
 )
@@ -118,7 +118,7 @@ func (s *Server) handleEditPipeline(w http.ResponseWriter, r *http.Request) {
 // targetFields returns the fields of a transform type that name other transforms
 // (format runnel-target in its schema), for renaming and pasting.
 func (s *Server) targetFields() func(typ string) [][]string {
-	reg := runs.WithPluginTransforms(s.transforms, s.dir)
+	reg := check.WithPluginTransforms(s.transforms, s.dir)
 	return func(typ string) [][]string {
 		if d, ok := reg.Descriptor(typ); ok {
 			return d.Schema.Paths(schema.FormatTarget)

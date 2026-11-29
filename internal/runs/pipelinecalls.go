@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
@@ -22,9 +23,6 @@ import (
 // the action (undeclared ones are an error) and returns the counts of its transforms.
 // Its log goes to the log of the calling action, prefixed with "<pipeline>/<transform>: ".
 
-// ActionTypeRunPipeline is the type of the action that calls a pipeline.
-const ActionTypeRunPipeline = "core.run-pipeline"
-
 // pipelines returns the runner for pipelines called by the run of spec; nil if the
 // spec has no transform types.
 func (spec Spec) pipelines(envName string) action.PipelineRunner {
@@ -32,8 +30,8 @@ func (spec Spec) pipelines(envName string) action.PipelineRunner {
 		return nil
 	}
 	return func(ctx context.Context, call action.PipelineCall) (map[string]any, error) {
-		file, name := Resolve(spec.ProjectDir, spec.file(), call.Path)
-		if err := InProject(spec.ProjectDir, file, "pipeline", name); err != nil {
+		file, name := check.Resolve(spec.ProjectDir, spec.file(), call.Path)
+		if err := check.InProject(spec.ProjectDir, file, "pipeline", name); err != nil {
 			return nil, err
 		}
 		data, err := os.ReadFile(file)
@@ -51,7 +49,7 @@ func (spec Spec) pipelines(envName string) action.PipelineRunner {
 			Registry: spec.Transforms, Observer: forwardPipeline(call.Log), Rows: rows,
 		})
 		if err == nil && len(p.Undeclared) > 0 {
-			err = fmt.Errorf("parameter(s) %v not declared by pipeline %q (declared: %s)", p.Undeclared, p.Pipeline.Name, DeclaredOf(p.Pipeline.Parameters))
+			err = fmt.Errorf("parameter(s) %v not declared by pipeline %q (declared: %s)", p.Undeclared, p.Pipeline.Name, check.DeclaredOf(p.Pipeline.Parameters))
 		}
 		if err != nil {
 			if diags, ok := errors.AsType[model.Errors](err); ok {

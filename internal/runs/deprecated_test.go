@@ -7,6 +7,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/actions"
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/transforms"
 )
@@ -54,7 +55,7 @@ func TestDeprecatedFieldInWorkflow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		diags, err := CheckWorkflow(w, w.Validate(), WorkflowCheck{Registry: deprecatedActions()})
+		diags, err := check.Workflow(w, w.Validate(), check.WorkflowCheck{Registry: deprecatedActions()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -113,7 +114,7 @@ links:
 		if err != nil {
 			t.Fatal(err)
 		}
-		return CheckPipeline(p, p.Validate(), reg, nil)
+		return check.Pipeline(p, p.Validate(), reg, nil)
 	}
 	want := `p.pipeline.yaml:12:16: warning: transform "result": field "maxRows" is deprecated: use maxRecords (removed in 2.0)`
 	if diags := check(text); diags.HasErrors() || diags.Error() != want {
