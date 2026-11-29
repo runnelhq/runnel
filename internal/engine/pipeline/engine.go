@@ -61,7 +61,8 @@ type Options struct {
 	// project folder, or the folder of the pipeline file; empty: the working directory.
 	BaseDir string
 	// InputLimit stops each input (a transform without incoming links) after that many
-	// records, as if its input had ended (data preview, S44); 0: no limit.
+	// records, as if its input had ended (data preview, S44); its copies together emit
+	// no more; 0: no limit.
 	InputLimit int
 	// SampleRows keeps the first records passed over each link in Result.Samples (data
 	// preview, S44); 0: none.
@@ -488,13 +489,15 @@ func (r *Runner) deriveSchema(i int, inputs []schemaInput, targets []string) mod
 			in = append(in, r.schemas[x.from])
 		}
 	}
+	// Merged once: schemas are not changed in place (With and Merge return new ones,
+	// Init only reads ic.In), so the input, Init and the copies can share it.
+	merged := record.Merge(in...)
 	// On error links: the incoming records with the error fields; for a transform
 	// without input (e.g. csv.input) the values as read, so nothing is known.
 	errSchemas[i] = record.OpenSchema()
 	if len(in) > 0 {
-		merged := record.Merge(in...)
 		r.inputs[i] = &merged
-		errSchemas[i] = record.Merge(in...).
+		errSchemas[i] = merged.
 			With(transform.ErrorField, record.String).
 			With(transform.ErrorFieldField, record.String).
 			With(transform.ErrorTransformField, record.String)
@@ -515,7 +518,7 @@ func (r *Runner) deriveSchema(i int, inputs []schemaInput, targets []string) mod
 		return nil
 	}
 	t := p.Transforms[i]
-	ic := transform.NewInitContext(record.Merge(in...))
+	ic := transform.NewInitContext(merged)
 	ic.Targets = targets
 	ic.Strict = p.Settings.Strict
 	ic.Info = r.infos[i]
@@ -524,7 +527,7 @@ func (r *Runner) deriveSchema(i int, inputs []schemaInput, targets []string) mod
 	// The copies get the same Init; their problems are those of the first one.
 	for _, c := range r.copies[i] {
 		if ci, ok := c.(transform.Initializer); ok {
-			cic := transform.NewInitContext(record.Merge(in...))
+			cic := transform.NewInitContext(merged)
 			cic.Targets, cic.Strict, cic.Info, cic.Inputs = targets, ic.Strict, ic.Info, named
 			_, _ = ci.Init(cic)
 		}
@@ -762,6 +765,8 @@ type execution struct {
 
 	sampleMu sync.Mutex
 	samples  [][]record.Record
+	// sampled marks the links whose sample is complete, so that send skips sampleMu.
+	sampled []atomic.Bool
 
 	resultMu sync.Mutex
 	results  []record.Record
@@ -799,6 +804,7 @@ func (r *Runner) newRun(ctx context.Context, cancel context.CancelCauseFunc, run
 	x.counts = make([]counter, len(r.p.Transforms))
 	x.linkRows = make([]atomic.Int64, len(r.p.Links))
 	x.samples = make([][]record.Record, len(r.p.Links))
+	x.sampled = make([]atomic.Bool, len(r.p.Links))
 	return x
 }
 
@@ -816,6 +822,9 @@ func (x *execution) sample(link int, b transform.Batch) {
 	defer x.sampleMu.Unlock()
 	for _, rec := range b[:min(len(b), x.r.opts.SampleRows-len(x.samples[link]))] {
 		x.samples[link] = append(x.samples[link], rec.Clone())
+	}
+	if len(x.samples[link]) == x.r.opts.SampleRows {
+		x.sampled[link].Store(true)
 	}
 }
 
@@ -839,7 +848,7 @@ func (x *execution) send(p *port, b transform.Batch) error {
 				batch[j] = rec.Clone()
 			}
 		}
-		if x.r.opts.SampleRows > 0 {
+		if x.r.opts.SampleRows > 0 && !x.sampled[l.index].Load() {
 			x.sample(l.index, batch) // before the transform after it may change the records
 		}
 		select {
@@ -882,6 +891,9 @@ type node struct {
 	named               map[string]<-chan transform.Batch
 	dataLinks, errLinks []outLink
 	distribute          bool
+	// emitted counts the records of an input for Options.InputLimit; the copies share it,
+	// so that the limit holds for the transform as a whole.
+	emitted atomic.Int64
 }
 
 // start connects transform i to its links and starts its goroutine.
@@ -1032,13 +1044,9 @@ func (n *node) output(ps *ports) *transform.Output {
 	x, r, i := n.x, n.x.r, n.i
 	next := 0
 	limited := r.opts.InputLimit > 0 && len(x.ins[i]) == 0
-	var emitted int
 	out := transform.NewOutput(n.t.ID, func(rec record.Record) error {
-		if limited {
-			if emitted == r.opts.InputLimit {
-				return errInputLimit
-			}
-			emitted++
+		if limited && n.emitted.Add(1) > int64(r.opts.InputLimit) {
+			return errInputLimit
 		}
 		x.counts[i].written.Add(1)
 		if n.distribute {
