@@ -165,6 +165,54 @@ test("changes copies and the distribution of a transform", async ({ page }) => {
   await expect(field(page, "copies")).toContainText("csv.output runs as one instance");
 });
 
+test("sets maxErrors of a transform and of the pipeline (S17e)", async ({ page }) => {
+  await open(page);
+  // types has an error link and maxErrors: 10 (examples/pipelines).
+  await page.getByTestId("node-types").click();
+  await expect(field(page, "maxErrors").getByRole("textbox")).toHaveValue("10");
+  await expect(field(page, "maxErrors").getByRole("alert")).toHaveCount(0);
+  await expect(panel(page)).toContainText("copies 1 · copy · max errors 10");
+
+  // Without an error link the validate warning shows at the field; the value is saved.
+  await page.getByTestId("node-active").click();
+  const max = field(page, "maxErrors").getByRole("textbox");
+  await expect(max).toHaveValue("");
+  await expect(field(page, "maxErrors")).toContainText("More records on the error links fail the pipeline. Empty: no limit");
+  await max.fill("10");
+  await max.blur();
+  await expect(field(page, "maxErrors").getByRole("alert")).toContainText("maxErrors has no effect without an error link");
+  await expect(panel(page).getByText(/maxErrors has no effect/)).toHaveCount(1);
+  expect(await yaml(page)).toContain('  - id: active\n    type: core.filter\n    with:\n      condition: "{{ record.umsatz > 0 }}"\n    maxErrors: 10\n  - id: map\n');
+  // Empty removes the line.
+  await field(page, "maxErrors").getByRole("textbox").fill("");
+  await field(page, "maxErrors").getByRole("textbox").blur();
+  await expect(field(page, "maxErrors").getByRole("alert")).toHaveCount(0);
+  expect(await yaml(page)).toContain('      condition: "{{ record.umsatz > 0 }}"\n  - id: map\n');
+
+  // settings.maxErrors in the properties of the pipeline; an invalid value is kept and reported.
+  // The YAML view selects the transform at its cursor, so the pipeline is selected again after it.
+  const pipelineYaml = async () => {
+    const text = await yaml(page);
+    await page.locator(".react-flow__pane").click({ position: { x: 10, y: 10 } });
+    return text;
+  };
+  await page.locator(".react-flow__pane").click({ position: { x: 10, y: 10 } });
+  await expect(page.getByTestId("pipeline-properties")).toBeVisible();
+  const all = field(page, "settings.maxErrors").getByRole("textbox");
+  await expect(field(page, "settings.maxErrors")).toContainText("More records on the error links of all transforms fail the pipeline");
+  await all.fill("-1");
+  await all.blur();
+  await expect(field(page, "settings.maxErrors").getByRole("alert")).toContainText("expected a whole number of 0 or more");
+  expect(await pipelineYaml()).toContain("settings:\n  maxErrors: -1\ntransforms:\n");
+  await all.fill("${MAX_ERRORS}");
+  await all.blur();
+  await expect(field(page, "settings.maxErrors").getByRole("alert")).toHaveCount(0);
+  expect(await pipelineYaml()).toContain("settings:\n  maxErrors: ${MAX_ERRORS}\ntransforms:\n");
+  await all.fill("");
+  await all.blur();
+  expect(await pipelineYaml()).not.toContain("settings:");
+});
+
 test("changes the settings of the pipeline and jumps to problems", async ({ page }) => {
   await open(page);
   const batch = field(page, "settings.batchSize").getByRole("textbox");

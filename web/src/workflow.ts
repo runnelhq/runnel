@@ -23,6 +23,8 @@ export interface Action {
   copies?: number;
   /** Pipelines: copy (default) or roundRobin, for several outgoing data links. */
   distribution?: string;
+  /** Pipelines: records on the error links before the run fails (a number or ${…}; S17d). */
+  maxErrors?: string;
 }
 
 export interface Link {
@@ -61,7 +63,7 @@ export interface Workflow {
   description?: string;
   parameters?: Parameter[];
   outputs?: Output[];
-  settings?: { timeout?: string; maxConcurrentRuns?: number; batchSize?: number; bufferSize?: number; strict?: boolean; onError?: string };
+  settings?: { timeout?: string; maxConcurrentRuns?: number; batchSize?: number; bufferSize?: number; strict?: boolean; onError?: string; maxErrors?: string };
   actions?: Action[];
   links?: Link[];
   layout?: Record<string, { x: number; y: number }>;
@@ -74,7 +76,7 @@ export interface Pipeline {
   parameters?: Parameter[];
   transforms?: Action[];
   links?: { from: string; to: string; type?: string }[];
-  settings?: { batchSize?: number; bufferSize?: number; strict?: boolean; onError?: string };
+  settings?: { batchSize?: number; bufferSize?: number; strict?: boolean; onError?: string; maxErrors?: string };
   layout?: Record<string, { x: number; y: number }>;
 }
 
@@ -375,7 +377,7 @@ export interface PipelineEdit {
   addLinks?: { from: string; to: string; type?: string }[];
   deleteLinks?: number[];
   updateLinks?: { index: number; type: string }[];
-  /** copies, distribution or with.<name>; null removes the field. */
+  /** copies, distribution, maxErrors or with.<name>; null removes the field. */
   set?: SetField[];
   /** name, description or settings.*. */
   setPipeline?: { field: string; value: string | number | boolean | null }[];

@@ -20,6 +20,7 @@ const fieldLabels: Record<string, string> = {
   name: "Name",
   "settings.timeout": "Timeout",
   "settings.maxConcurrentRuns": "Max. concurrent runs",
+  "settings.maxErrors": "Max errors",
   parameters: "Parameters",
   outputs: "Outputs",
 };
