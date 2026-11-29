@@ -11,12 +11,13 @@ runnel serve --port 0 .                 # freier Port; die Ausgabe nennt die Adr
 
 **Ohne Projekt (seit R10):** Findet `runnel serve` im Ordner und darüber keine `project.yaml`, startet der Server
 trotzdem für den angegebenen Ordner (ohne Argument das aktuelle Verzeichnis; er muss existieren). Bis ein Projekt
-angelegt ist, antworten nur `/version`, `/health`, `/project` und der Editor (Startseite); alle übrigen Endpunkte unter
+angelegt ist, antworten nur `/version`, `/health`, `/metrics`, `/project` und der Editor (Startseite); alle übrigen Endpunkte unter
 `/api/v1` antworten `409` mit `{"error": "…", "code": "no_project"}`. Nach `POST /project` – oder sobald eine
 `project.yaml` auf anderem Weg entsteht, z. B. mit `runnel init` im Terminal – bedient der Server das Projekt wie nach
 einem Start, mit Run-Historie und Triggern, ohne Neustart. Der Windows-Dienst braucht weiterhin ein Projekt.
 
-Außerhalb von `/api/v1` liefert der Server den eingebetteten Editor aus ([EDITOR.md](EDITOR.md)).
+Außerhalb von `/api/v1` liefert der Server den eingebetteten Editor aus ([EDITOR.md](EDITOR.md)); einzige Ausnahme ist
+`GET /metrics` (seit S43b, gleich `/api/v1/metrics`, siehe [Metriken](#metriken-metrics)).
 
 ## Grundsätze
 
@@ -32,7 +33,7 @@ Außerhalb von `/api/v1` liefert der Server den eingebetteten Editor aus ([EDITO
 ## Endpunkte
 
 **Öffentlich und intern** ([ADR 0029](../adr/0029-stabilitaet-versionen.md), Abschnitt 5): Die Spalte „API“ nennt für
-jeden Endpunkt, ob er zugesagt ist. **Öffentliche** Endpunkte (`version`, `health`, `catalog`, `expressions` und die
+jeden Endpunkt, ob er zugesagt ist. **Öffentliche** Endpunkte (`version`, `health`, `metrics`, `catalog`, `expressions` und die
 Läufe unter `/runs`) ändern sich ab `v1.0.0` nur additiv (neue Schlüssel, neue Filter); Leser müssen unbekannte
 Schlüssel ignorieren. **Interne** Endpunkte dienen dem eingebetteten Editor, der immer zur Version des Servers passt,
 und dürfen sich in jeder Version ändern; Skripte sollten sie nicht nutzen. Ein interner Endpunkt wird öffentlich nur
@@ -43,6 +44,7 @@ zugesagt, nicht im Netz erreichbar.
 |---|---|---|---|
 | GET | `/version` | **öffentlich** | `{"version", "commit", "date", "goVersion", "os", "arch"}` wie `runnel version --json` |
 | GET | `/health` | **öffentlich** | Zustand für Monitoring (S43a): `200` bei `ok` und `degraded`, `503` bei `fail`, siehe [Zustand](#zustand-health) |
+| GET | `/metrics` | **öffentlich** | Metriken im Textformat von Prometheus (S43b), auch unter `/metrics` ohne Präfix, siehe [Metriken](#metriken-metrics) |
 | GET | `/project` | intern | Ob der Ordner des Servers ein Projekt hat (R10): `{"exists": true, "dir": "C:\\…\\hello", "name": "hello", "empty": false}`; ohne Projekt `{"exists": false, "dir", "defaultName": "my-flows", "empty": true}` – `defaultName` ist der Name, den `runnel init` vergäbe, `empty`, ob der Ordner außer `.git` nichts enthält |
 | POST | `/project` | intern | Projekt im Ordner des Servers anlegen wie `runnel init` (R10): Body `{"name": "flows", "force": false}`, beides optional (ohne `name` der Vorschlag aus dem Ordner; `force` ergänzt einen nicht leeren Ordner, vorhandene Dateien bleiben). Einen Pfad nimmt der Endpunkt nicht an. `201` + `{"name", "dir", "created": ["project.yaml", …, "pipelines/"], "skipped": […]}`; danach bedient der Server das Projekt. `400` ungültiger Name (`invalid_name`) oder Body, `409` Projekt schon da (`project_exists`) oder Ordner nicht leer ohne `force` (`not_empty`), `413` Body über 4 KiB, `503` beim Beenden |
 | GET | `/projects/current` | intern | `{"name": "hello", "dir": "C:\\…\\hello", "environments": ["dev", "prod"], "defaultEnvironment": "dev", "history": {"keepDays": 30, "maxRuns": 10000}}`; `history` ist die Aufbewahrung der Run-Historie mit den Standardwerten (seit S26e1); `onError` der Fehler-Workflow aus `settings.onError` (fehlt, wenn keiner gesetzt ist; seit S72b) |
@@ -144,6 +146,65 @@ Stacktraces enthält die Antwort nicht; Pfade schon, wie die übrige API.
 einzige Prüfung neben `disk` heißt `project` („no project in …; create one in the editor or with runnel init“),
 `project.name` ist leer, `project.dir` der Ordner des Servers, `scheduler.running` ist `false`. Sobald das Projekt
 angelegt ist, gelten die Prüfungen oben; `startedAt` bleibt der Start des Servers.
+
+## Metriken (`/metrics`)
+
+Für Prometheus und kompatible Werkzeuge (VictoriaMetrics, Grafana Agent, Telegraf) auf demselben Rechner (S43b).
+Erreichbar unter `GET /api/v1/metrics` und – weil Prometheus ohne Einstellung `metrics_path: /metrics` abfragt –
+gleich unter `GET /metrics`. Es gelten dieselben Regeln wie für `/health`: nur `127.0.0.1`, `Host` lokal, ein
+`Origin` muss passen, kein Token, nicht über den Listener der HTTP-Trigger. Andere Methoden: `404` (unter `/api/v1`)
+bzw. `405` (`/metrics`).
+
+```bash
+curl -s http://127.0.0.1:7300/api/v1/metrics
+```
+
+```yaml
+# prometheus.yml auf demselben Rechner
+scrape_configs:
+  - job_name: runnel
+    static_configs:
+      - targets: ["127.0.0.1:7300"]
+```
+
+Die Antwort ist das Textformat 0.0.4 (`Content-Type: text/plain; version=0.0.4; charset=utf-8`,
+`Cache-Control: no-store`) mit `# HELP` und `# TYPE` je Metrik. Sie entsteht wie `/health` aus dem Speicher und
+wenigen Aufrufen des Dateisystems, ohne Abfragen an die Datenbank; die Zähler gelten seit dem Start des Prozesses
+(Neustart: wieder ab 0, was Prometheus mit `rate()` und `increase()` erkennt).
+
+| Metrik | Typ | Labels | Bedeutung |
+|---|---|---|---|
+| `runnel_build_info` | gauge | `version` | immer `1`; die Version des Servers |
+| `process_start_time_seconds` | gauge | – | Start des Prozesses (Unix-Zeit), wie `startedAt` in `/health` |
+| `runnel_runs_total` | counter | `status`, `trigger` | beendete Läufe des Servers |
+| `runnel_runs_running` | gauge | – | laufende Läufe |
+| `runnel_run_duration_seconds` | histogram | `status` | Dauer der beendeten Läufe; Grenzen (`le`) 0.1, 0.5, 1, 5, 10, 30, 60, 300, 900, 1800, 3600, 7200 Sekunden |
+| `runnel_scheduler_up` | gauge | – | `1`, wenn der Scheduler der Trigger läuft |
+| `runnel_triggers` | gauge | `state` | `enabled` und `disabled`: geladene Trigger; `error`: Trigger-Dateien mit Fehlern, nicht geladen |
+| `runnel_error_workflow_queue` | gauge | – | fehlgeschlagene Läufe, die auf ihren Fehler-Workflow warten (ADR 0027) |
+| `runnel_history_writable` | gauge | – | `1`, wenn die Run-Historie schreibbar ist (nur mit Historie) |
+| `runnel_history_bytes` | gauge | – | Größe der Historie mit Write-Ahead-Log (nur mit Historie) |
+| `runnel_disk_free_bytes`, `runnel_disk_total_bytes` | gauge | – | freier Platz und Größe des Laufwerks mit dem Datenordner (fehlen, wenn unbekannt) |
+| `runnel_trigger_listener_up` | gauge | – | `1`, wenn der Listener der HTTP-Trigger offen ist (nur mit `--triggers`) |
+| `runnel_trigger_listener_cert_expiry_timestamp_seconds` | gauge | – | Ende seines Zertifikats (Unix-Zeit; nur mit HTTPS) |
+
+Werte der Labels: `status` `succeeded`, `failed`, `cancelled`; `trigger` `editor` (von Hand im Editor oder
+mit `POST /runs` ohne `trigger`), `cron`, `interval`, `file`, `http` (Läufe der Trigger dieses Typs, auch „Run target
+now“ im Editor), `error` (Fehler-Workflows) und `other` (für künftige Arten). Alle Kombinationen
+stehen von Anfang an mit `0` da, damit Abfragen nicht ins Leere laufen. Läufe von `runnel run` laufen in einem eigenen
+Prozess und zählen hier nicht.
+
+**Bewusst ohne** Pfade, Namen von Dateien, Workflows oder Triggern, Parameter und Secrets: Pfade gehören nicht nach
+außen, und Namen würden die Zahl der Zeitreihen mit jedem Workflow wachsen lassen. Wer wissen will, welcher Lauf
+fehlschlug, fragt `/health` (`runs.lastFailed`) oder `/runs?status=failed`. Ein Lauf, der vor dem Start scheitert
+(z. B. fehlendes Secret), ist kein beendeter Lauf und zählt nicht.
+
+**Ohne Projekt** (R10) enthält die Antwort nur `runnel_build_info`, `process_start_time_seconds` und den Platz auf
+dem Laufwerk.
+
+**Zusage (ADR 0029, Nachtrag S43b):** `/metrics` ist öffentlich. Ab `v1.0.0` bleiben Namen, Typen, Labels und deren
+Werte sowie die Grenzen des Histogramms; neue Metriken und neue Werte eines Labels (z. B. ein neuer Trigger-Typ) sind
+additiv. Leser sollten unbekannte Metriken ignorieren.
 
 ## Konfliktschutz (ETag)
 

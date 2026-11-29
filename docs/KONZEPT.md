@@ -1144,7 +1144,13 @@ Transaktionen; laufende Läufe bleiben. `history: all|errors|none` gilt an allen
   dem Speicher, ohne Abfragen an die Datenbank. `runnel health` fragt sie ab und endet mit 0 `ok`, 1 `degraded`,
   2 `fail`, 3 nicht erreichbar – die Codes, die Monitoring-Plugins (Nagios, Checkmk, PRTG) erwarten
   ([API](dev/API.md#zustand-health)).
-- `/metrics` im Prometheus-Format (optional, Backlog S43).
+- **Metriken (seit S43b):** `GET /api/v1/metrics` (gleich auch `GET /metrics`, der Standardpfad von Prometheus) im
+  Textformat 0.0.4 von Prometheus, von Hand geschrieben, ohne Client-Bibliothek; Schutz wie `/health`. Zähler und
+  Histogramm der beendeten Läufe seit dem Start des Prozesses nach `status` und Art des Auslösers (`editor`, `cron`,
+  `interval`, `file`, `http`, `error`, `other`), laufende Läufe, Scheduler, Trigger nach Zustand, Warteschlange der
+  Fehler-Workflows, Historie, freier Platz, Listener und Ende des Zertifikats – aus denselben Quellen wie `/health`.
+  Labels mit wenigen Werten: keine Pfade, keine Namen von Workflows oder Triggern, keine Parameter oder Secrets.
+  Zählen am Ende eines Laufs mit atomaren Zählern ([API](dev/API.md#metriken-metrics)).
 - Benachrichtigungen bei Fehlschlag: global konfigurierbarer „Error-Workflow“ (wie n8n), der bei jedem fehlgeschlagenen Run mit dessen Kontext gestartet wird.
 
 ---
@@ -1165,6 +1171,7 @@ Umgesetzte Endpunkte mit Statuscodes und Beispielen: [docs/dev/API.md](dev/API.m
 | GET | `/variables` | Genutzte und definierte Variablen mit Fundstellen und Werten je Ebene (seit E18a) |
 | GET | `/expressions` · `/version` | Wurzeln, Funktionen und Variablen für den Ausdruckseditor · Version des Servers |
 | GET | `/health` | Zustand für Monitoring: Scheduler, Trigger-Dateien, Läufe, Historie, Platz, Listener (seit S43a, `503` bei `fail`) |
+| GET | `/metrics` | Metriken für Prometheus: Läufe nach Status und Auslöser, Dauer, Trigger, Historie, Platz, Listener (seit S43b; auch `/metrics` ohne Präfix) |
 | POST | `/runs` | Run starten `{ path, environment, params }`; später `runConfig`, `startAt`, `only`, `reuseResultsFrom` |
 | GET | `/runs?status=&path=&trigger=&before=&limit=` | Läufe: laufende aus dem Speicher, beendete aus der Run-Historie (seit S26a), Filter und Seiten (seit S26b) |
 | GET | `/runs/{id}` | Details inkl. Knotenstatus und Log |
@@ -1537,7 +1544,8 @@ Sortieren/Gruppieren großer Datenmengen: externes Sortieren mit temporären Dat
     beschreibbar gemacht), Start, Stopp, Warnungen und Fehler zusätzlich in der Ereignisanzeige.
   - Der Dienst startet die `runnel.exe`, mit der er installiert wurde; nach dem Verschieben neu installieren.
   - **Überwachung:** `runnel health --service-name <name>` (Port aus der Befehlszeile des Dienstes) bzw. ein Monitoring-Agent
-    auf demselben Rechner mit `GET http://127.0.0.1:<port>/api/v1/health` (seit S43a, Kap. 9.3).
+    auf demselben Rechner mit `GET http://127.0.0.1:<port>/api/v1/health` (seit S43a, Kap. 9.3), Prometheus mit
+    `GET http://127.0.0.1:<port>/metrics` (seit S43b).
 - **Code-Signing** der exe (Authenticode) – wichtig, damit SmartScreen/Virenscanner nicht anschlagen.
 - **Pfade**: UNC-Pfade (`\\server\share`) und lange Pfade (`\\?\`) werden unterstützt; Encoding-Unterstützung für `windows-1252`/`UTF-16` bei Dateien.
 - **Updates**: `runnel update` lädt neue Version, prüft Signatur, ersetzt exe über Rename-Trick und startet Dienst neu.
@@ -1616,7 +1624,7 @@ Die Phasen sind in **kleine, einzeln prüfbare Schritte** (je ein Pull Request) 
 | **0.6 – Komfort** | S44, S46: Datenvorschau, Felder ermitteln | Rund nutzbares Produkt |
 | **0.7 – Erweiterbarkeit** ✅ | S49–S52: Plugin-Protokoll, Go-SDK, Plugin-Verwaltung (MCP-Server S53 nach 1.0, Backlog) | Eigene Konnektoren |
 | **1.0** | [Phase 1.0 – Stabilisierung](ROADMAP.md#phase-10--stabilisierung): R1–R7 nach [ADR 0029](adr/0029-stabilitaet-versionen.md) (öffentliche API, Changelog, Abkündigen, Vertragstest der Golden-Dateien, Durchsicht der Namen), lokaler Secret-Store (S39d), Release Candidate mit Test unter Windows | Release |
-| **Backlog** | Zurückgestellt nach „Tiefe vor Breite“: S20, S21, S23, S56 (Mapping), S25c–e (Executor), S26, S29, S36, S45, S47, S48; aus dem Betrieb Secret-Quellen (S39b, S39e–g; S39a mit der Quelle `env` sowie S39d1 und S39d2 mit `local` sind umgesetzt), Netzwerkbetrieb des Editors (S40b), Run-Konfigurationen (S42), Wartung & Monitoring (S43: `/metrics`; Zustand seit S43a, Retention seit S26c, Fehler-Workflow seit S72) ([Roadmap](ROADMAP.md#zurückgestellt-tiefe-vor-breite)); KI-Bausteine (LLM, Agenten, MCP-Client, RAG, Freigaben – ADR 0012), Mail, Shell/PowerShell, JavaScript, Excel, XML, SFTP, weitere DB-Treiber und Transforms, SDKs für weitere Sprachen, Remote-Runner u. a. | nach Bedarf, je ein eigener Schritt |
+| **Backlog** | Zurückgestellt nach „Tiefe vor Breite“: S20, S21, S23, S56 (Mapping), S25c–e (Executor), S26, S29, S36, S45, S47, S48; aus dem Betrieb Secret-Quellen (S39b, S39e–g; S39a mit der Quelle `env` sowie S39d1 und S39d2 mit `local` sind umgesetzt), Netzwerkbetrieb des Editors (S40b), Run-Konfigurationen (S42), Wartung & Monitoring (S43: Zustand seit S43a, Metriken seit S43b, Retention seit S26c, Fehler-Workflow seit S72 – erledigt) ([Roadmap](ROADMAP.md#zurückgestellt-tiefe-vor-breite)); KI-Bausteine (LLM, Agenten, MCP-Client, RAG, Freigaben – ADR 0012), Mail, Shell/PowerShell, JavaScript, Excel, XML, SFTP, weitere DB-Treiber und Transforms, SDKs für weitere Sprachen, Remote-Runner u. a. | nach Bedarf, je ein eigener Schritt |
 
 Die Bausteinlisten in Kap. 12 beschreiben den Zielumfang; was davon wann kommt, regelt die Roadmap.
 

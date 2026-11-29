@@ -55,6 +55,8 @@ func Open(opts Options) (*Host, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+APIPrefix+"/version", handleVersion)
 	mux.HandleFunc("GET "+APIPrefix+"/health", h.handleHealth)
+	mux.HandleFunc("GET "+APIPrefix+"/metrics", h.handleMetrics)
+	mux.HandleFunc("GET /metrics", h.handleMetrics)
 	mux.HandleFunc(APIPrefix+"/", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusConflict, apiError{Error: "there is no project in this folder yet; create one first", Code: CodeNoProject})
 	})
@@ -223,6 +225,16 @@ func (h *Host) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 // handleHealth answers GET /health while there is no project: "degraded" with the check
 // "project", so that monitoring sees a server that runs nothing.
 func (h *Host) handleHealth(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, h.health())
+}
+
+// handleMetrics answers GET /metrics while there is no project: version, start and disk.
+func (h *Host) handleMetrics(w http.ResponseWriter, _ *http.Request) {
+	writeMetrics(w, h.health(), nil)
+}
+
+func (h *Host) health() Health {
 	now := time.Now()
 	hl := Health{Status: HealthOK, Version: version.Get().Version, StartedAt: h.started, UptimeSeconds: int64(now.Sub(h.started) / time.Second),
 		Project: HealthProject{Dir: h.opts.Dir}, Checks: []HealthCheck{}}
@@ -235,8 +247,7 @@ func (h *Host) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	}
 	check("project", HealthDegraded, "no project in "+h.opts.Dir+"; create one in the editor or with runnel init")
 	healthDisk(&hl, dataDir(h.opts.HistoryDir, h.opts.Dir), diskFree, check)
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, hl)
+	return hl
 }
 
 // StartTriggers runs the scheduler of the project's triggers until ctx is done; for a

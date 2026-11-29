@@ -292,6 +292,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST "+APIPrefix+"/plugins/{name}/reload", s.handleReloadPlugin)
 	mux.HandleFunc("GET "+APIPrefix+"/version", handleVersion)
 	mux.HandleFunc("GET "+APIPrefix+"/health", s.handleHealth)
+	mux.HandleFunc("GET "+APIPrefix+"/metrics", s.handleMetrics)
+	mux.HandleFunc("GET /metrics", s.handleMetrics) // the default path of Prometheus
 	mux.HandleFunc("/", s.handleUI)
 	mux.HandleFunc(APIPrefix+"/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, fmt.Sprintf("unknown endpoint %s %s", r.Method, r.URL.Path))

@@ -1,0 +1,108 @@
+# HELP runnel_build_info Version of runnel; the value is always 1.
+# TYPE runnel_build_info gauge
+runnel_build_info{version="v1.0.0 \"rc\"\\\nnext"} 1
+# HELP process_start_time_seconds Start of the process in seconds since the Unix epoch.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1795939200.5
+# HELP runnel_runs_total Runs that ended since the start, by final status and what started them.
+# TYPE runnel_runs_total counter
+runnel_runs_total{status="succeeded",trigger="editor"} 1
+runnel_runs_total{status="succeeded",trigger="cron"} 1
+runnel_runs_total{status="succeeded",trigger="interval"} 0
+runnel_runs_total{status="succeeded",trigger="file"} 0
+runnel_runs_total{status="succeeded",trigger="http"} 0
+runnel_runs_total{status="succeeded",trigger="error"} 0
+runnel_runs_total{status="succeeded",trigger="other"} 0
+runnel_runs_total{status="failed",trigger="editor"} 0
+runnel_runs_total{status="failed",trigger="cron"} 0
+runnel_runs_total{status="failed",trigger="interval"} 0
+runnel_runs_total{status="failed",trigger="file"} 0
+runnel_runs_total{status="failed",trigger="http"} 1
+runnel_runs_total{status="failed",trigger="error"} 0
+runnel_runs_total{status="failed",trigger="other"} 0
+runnel_runs_total{status="cancelled",trigger="editor"} 0
+runnel_runs_total{status="cancelled",trigger="cron"} 0
+runnel_runs_total{status="cancelled",trigger="interval"} 0
+runnel_runs_total{status="cancelled",trigger="file"} 0
+runnel_runs_total{status="cancelled",trigger="http"} 0
+runnel_runs_total{status="cancelled",trigger="error"} 1
+runnel_runs_total{status="cancelled",trigger="other"} 0
+# HELP runnel_runs_running Runs running now.
+# TYPE runnel_runs_running gauge
+runnel_runs_running 2
+# HELP runnel_run_duration_seconds Duration of the runs that ended since the start, by final status.
+# TYPE runnel_run_duration_seconds histogram
+runnel_run_duration_seconds_bucket{status="succeeded",le="0.1"} 1
+runnel_run_duration_seconds_bucket{status="succeeded",le="0.5"} 1
+runnel_run_duration_seconds_bucket{status="succeeded",le="1"} 1
+runnel_run_duration_seconds_bucket{status="succeeded",le="5"} 1
+runnel_run_duration_seconds_bucket{status="succeeded",le="10"} 1
+runnel_run_duration_seconds_bucket{status="succeeded",le="30"} 1
+runnel_run_duration_seconds_bucket{status="succeeded",le="60"} 1
+runnel_run_duration_seconds_bucket{status="succeeded",le="300"} 2
+runnel_run_duration_seconds_bucket{status="succeeded",le="900"} 2
+runnel_run_duration_seconds_bucket{status="succeeded",le="1800"} 2
+runnel_run_duration_seconds_bucket{status="succeeded",le="3600"} 2
+runnel_run_duration_seconds_bucket{status="succeeded",le="7200"} 2
+runnel_run_duration_seconds_bucket{status="succeeded",le="+Inf"} 2
+runnel_run_duration_seconds_sum{status="succeeded"} 90.04
+runnel_run_duration_seconds_count{status="succeeded"} 2
+runnel_run_duration_seconds_bucket{status="failed",le="0.1"} 0
+runnel_run_duration_seconds_bucket{status="failed",le="0.5"} 0
+runnel_run_duration_seconds_bucket{status="failed",le="1"} 0
+runnel_run_duration_seconds_bucket{status="failed",le="5"} 1
+runnel_run_duration_seconds_bucket{status="failed",le="10"} 1
+runnel_run_duration_seconds_bucket{status="failed",le="30"} 1
+runnel_run_duration_seconds_bucket{status="failed",le="60"} 1
+runnel_run_duration_seconds_bucket{status="failed",le="300"} 1
+runnel_run_duration_seconds_bucket{status="failed",le="900"} 1
+runnel_run_duration_seconds_bucket{status="failed",le="1800"} 1
+runnel_run_duration_seconds_bucket{status="failed",le="3600"} 1
+runnel_run_duration_seconds_bucket{status="failed",le="7200"} 1
+runnel_run_duration_seconds_bucket{status="failed",le="+Inf"} 1
+runnel_run_duration_seconds_sum{status="failed"} 2.5
+runnel_run_duration_seconds_count{status="failed"} 1
+runnel_run_duration_seconds_bucket{status="cancelled",le="0.1"} 0
+runnel_run_duration_seconds_bucket{status="cancelled",le="0.5"} 0
+runnel_run_duration_seconds_bucket{status="cancelled",le="1"} 0
+runnel_run_duration_seconds_bucket{status="cancelled",le="5"} 0
+runnel_run_duration_seconds_bucket{status="cancelled",le="10"} 0
+runnel_run_duration_seconds_bucket{status="cancelled",le="30"} 0
+runnel_run_duration_seconds_bucket{status="cancelled",le="60"} 0
+runnel_run_duration_seconds_bucket{status="cancelled",le="300"} 0
+runnel_run_duration_seconds_bucket{status="cancelled",le="900"} 0
+runnel_run_duration_seconds_bucket{status="cancelled",le="1800"} 0
+runnel_run_duration_seconds_bucket{status="cancelled",le="3600"} 0
+runnel_run_duration_seconds_bucket{status="cancelled",le="7200"} 0
+runnel_run_duration_seconds_bucket{status="cancelled",le="+Inf"} 1
+runnel_run_duration_seconds_sum{status="cancelled"} 14400
+runnel_run_duration_seconds_count{status="cancelled"} 1
+# HELP runnel_scheduler_up 1 if the scheduler of the triggers is running.
+# TYPE runnel_scheduler_up gauge
+runnel_scheduler_up 1
+# HELP runnel_triggers Triggers loaded (enabled, disabled) and trigger files with errors that are not loaded (error).
+# TYPE runnel_triggers gauge
+runnel_triggers{state="enabled"} 4
+runnel_triggers{state="disabled"} 1
+runnel_triggers{state="error"} 2
+# HELP runnel_error_workflow_queue Failed runs waiting for their error workflow.
+# TYPE runnel_error_workflow_queue gauge
+runnel_error_workflow_queue 1
+# HELP runnel_history_writable 1 if the run history can be written.
+# TYPE runnel_history_writable gauge
+runnel_history_writable 1
+# HELP runnel_history_bytes Size of the file of the run history with its write-ahead log.
+# TYPE runnel_history_bytes gauge
+runnel_history_bytes 3145728
+# HELP runnel_disk_free_bytes Free space on the disk of the data folder.
+# TYPE runnel_disk_free_bytes gauge
+runnel_disk_free_bytes 53687091200
+# HELP runnel_disk_total_bytes Size of the disk of the data folder.
+# TYPE runnel_disk_total_bytes gauge
+runnel_disk_total_bytes 107374182400
+# HELP runnel_trigger_listener_up 1 if the listener of the http triggers is open.
+# TYPE runnel_trigger_listener_up gauge
+runnel_trigger_listener_up 1
+# HELP runnel_trigger_listener_cert_expiry_timestamp_seconds End of the certificate of the listener of the http triggers in seconds since the Unix epoch.
+# TYPE runnel_trigger_listener_cert_expiry_timestamp_seconds gauge
+runnel_trigger_listener_cert_expiry_timestamp_seconds 1858327200
