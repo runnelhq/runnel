@@ -78,7 +78,8 @@ when:      "{{ result.rows > 0 }}"
 ### Grenzen und Sicherheit
 
 - `expr` hat keine Schleifen (außer über Listenfunktionen), keine Variablenzuweisung und keinen Zugriff auf Dateien oder Netzwerk.
-- Pro Auswertung gelten ein **Speicherbudget** und eine maximale Ausdrucksgröße; Überschreitung ist ein Fehler.
+- Pro Auswertung gelten ein **Speicherbudget** und eine maximale Ausdrucksgröße; Überschreitung ist ein Fehler. Die
+  Länge erzeugter Texte begrenzt der Nachtrag 2026-11-29 (Fix) auf 16 MiB.
 
 ### Umsetzung (S08a)
 
@@ -267,3 +268,37 @@ when:      "{{ result.rows > 0 }}"
   wenigen MiB. Ein Bereich `a..b` zählt im Speicherbudget, `repeat` ist nicht freigegeben.
 - **Keine Nebenwirkungen:** Die Funktionen lesen weder Dateien noch Netz (siehe oben); Ausprobieren startet keine
   Action und ändert keine Datei.
+
+## Nachtrag 2026-11-29 (Fix): Länge erzeugter Texte
+
+- **Lücke:** Das Speicherbudget von expr-lang (`MemoryBudget`, 1.000.000) zählt Einträge von Listen und Bereichen,
+  nicht die Länge von Texten. Mit Listenfunktionen oder `let` wächst ein Text exponentiell:
+  `reduce(1..30, #acc + #acc, 'x')` belegte rund 1 GiB Text und 2 GiB Speicher in knapp 6 s, mit `1..34` mehr als ein
+  Rechner hat – in jedem Lauf (je Datensatz einer Pipeline) und beim Ausprobieren im Editor (E25a). Ebenso
+  vervielfachten `join`, `replace`, `replaceRegex`, `concat`, `toJSON`, `string` und das Einfügen von Listen in einen
+  Text die Länge ihrer Argumente (z. B. `join(map(1..1000, s), '')`).
+- **Grenze:** Ein Text, den ein Ausdruck **erzeugt**, ist höchstens **16 MiB** (16.777.216 Bytes) lang (`MaxText` in
+  `internal/expr/limit.go`); sonst endet die Auswertung mit `text would be longer than 16777216 bytes`, beim
+  Operator bzw. der Funktion. Geprüft wird **vor** dem Anlegen, aus den Längen der Argumente: Der Angriff oben scheitert
+  nach rund 0,1 s mit 32 MiB statt 2 GiB.
+- **Warum 16 MiB:** gleich der Grenze für Ergebnisse von `core.script`, Nachrichten an Plugins und Datensätze von
+  `xml.input`; über den Standardgrenzen für gelesene Inhalte (`file.read`, `http.request`: 10 MB) und den Daten, die
+  der Editor je Schritt (1 MB) und je Lauf (20 MB) behält, sodass kein sinnvoller Ausdruck daran scheitert. Ein
+  Text, den ein Ausdruck nur **weitergibt** (`{{ result.body }}`), ist nicht begrenzt – auch nicht über 16 MiB mit
+  einem größeren `maxSize`; erst das Verbinden mit weiterem Text.
+- **Wie:** `+` auf zwei Texten bekannten Typs wird beim Übersetzen (`expr.Patch`, wie die Operatoren mit Dezimalzahlen)
+  zu einer Funktion, die die Länge prüft und den Typ `string` behält; so bleiben Typfehler beim Übersetzen erhalten
+  (`('a' + 'b') > 1`). `+` mit Werten unbekannten Typs (Felder, `#acc`) prüft dieselbe Länge in der Funktion, die
+  schon Dezimalzahlen rechnet; Zahlen, Dezimalzahlen, Datum + Dauer und Fehlermeldungen bleiben unverändert. `join`,
+  `replace`, `toJSON` und `string` sind die Built-ins von expr-lang mit einer Prüfung davor; `replaceRegex` schätzt
+  nach oben ab (eine Gruppe `$1` ist höchstens so lang wie der Treffer) und zählt die Treffer nur bei großen Texten.
+  Listen und Objekte, die als Text eingefügt werden (`concat`, `toJSON`, `string`, ein Wert mit mehreren Teilen),
+  werden vorher gemessen, mit mindestens einem Byte je Eintrag; eine Liste, die dieselbe Liste vielfach enthält,
+  endet so schnell mit dem Fehler.
+- **Verworfen:** ein eigener Operator (expr-lang erlaubt Überladen nur für bestimmte Typen, nicht für `string`);
+  ein Budget je Auswertung über alle Texte (expr-lang gibt eigenen Funktionen keinen Zugriff auf die laufende
+  Auswertung, und `env` ist das gemeinsame Objekt des Aufrufers).
+- **Sicherheit:** Die Grenze gilt für jeden Text einzeln. Viele Texte bis 16 MiB in einer Liste
+  (`map(1..1000, s + s)`) begrenzt nur das Speicherbudget der Listen; Ausdrücke kommen aus den Dateien des Projekts
+  oder vom lokalen Editor, nicht von außen. Kosten: `+` auf Texten bekannten Typs ist ein Funktionsaufruf (rund
+  +60 ns und eine Allokation je Auswertung); `+` auf Feldern war es schon.

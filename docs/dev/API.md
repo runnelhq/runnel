@@ -522,8 +522,8 @@ POST /api/v1/expressions/eval
   `env` und `result`.
 - **Grenzen:** Body höchstens 1 MiB (`413`), höchstens 2 Auswertungen zugleich (`429`), Zeitgrenze 1 s (danach ein
   Laufzeitfehler „took longer than 1s“; der Platz bleibt belegt, bis die Auswertung endet), Speicherbudget von
-  expr-lang wie im Lauf. Nur lokal und ohne fremden `Origin` (`403`). Ausdruck, Daten und Ergebnis kommen nicht ins
-  Log; die Werte des Laufs sind maskiert wie im Log.
+  expr-lang und höchstens 16 MiB je erzeugtem Text wie im Lauf (ADR 0006). Nur lokal und ohne fremden `Origin`
+  (`403`). Ausdruck, Daten und Ergebnis kommen nicht ins Log; die Werte des Laufs sind maskiert wie im Log.
 
 ## HTTP-Trigger (eigener Listener)
 

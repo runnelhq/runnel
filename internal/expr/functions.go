@@ -124,20 +124,39 @@ func concat(p ...any) (any, error) {
 		return nil, fmt.Errorf("concat: the first argument is the separator (a text), got %s", Format(p[0]))
 	}
 	var parts []string
-	var add func(v any)
-	add = func(v any) {
+	// size counts the text so far and each entry of a list, so that a list that contains
+	// the same list again and again ends with an error, not after a long time (MaxText).
+	size := 0
+	var add func(v any) error
+	add = func(v any) error {
 		if l, ok := v.([]any); ok {
 			for _, e := range l {
-				add(e)
+				if size++; size > MaxText {
+					return errTextTooLong
+				}
+				if err := add(e); err != nil {
+					return err
+				}
 			}
-			return
+			return nil
 		}
-		if !isEmpty(v) {
-			parts = append(parts, Format(v))
+		if isEmpty(v) {
+			return nil
 		}
+		s, err := formatText(v)
+		if len(parts) > 0 {
+			size += len(sep)
+		}
+		if size += len(s); err == nil && size > MaxText {
+			err = errTextTooLong
+		}
+		parts = append(parts, s)
+		return err
 	}
 	for _, v := range p[1:] {
-		add(v)
+		if err := add(v); err != nil {
+			return nil, err
+		}
 	}
 	return strings.Join(parts, sep), nil
 }
@@ -190,11 +209,17 @@ func toInt(v any) (int, error) {
 	return 0, fmt.Errorf("expected a whole number, got %s", Format(v))
 }
 
+// toString writes a value that is not a text as by Format; a text longer than MaxText
+// ends the expression with an error (expr-lang turns the panic into one).
 func toString(v any) string {
 	if s, ok := v.(string); ok {
 		return s
 	}
-	return Format(v)
+	s, err := formatText(v)
+	if err != nil {
+		panic(err)
+	}
+	return s
 }
 
 func today() time.Time {

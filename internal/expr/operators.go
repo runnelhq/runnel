@@ -30,7 +30,16 @@ func (dynamicOps) Visit(node *ast.Node) {
 	switch n := (*node).(type) {
 	case *ast.BinaryNode:
 		fn, ok := opFuncs[n.Operator]
-		if !ok || (!dynamic(n.Left) && !dynamic(n.Right)) {
+		if !ok {
+			return
+		}
+		if !dynamic(n.Left) && !dynamic(n.Right) {
+			// + on two texts checks the length of the result (MaxText).
+			if n.Operator == "+" && isString(n.Left.Type()) && isString(n.Right.Type()) {
+				call := &ast.CallNode{Callee: &ast.IdentifierNode{Value: "_cat"}, Arguments: []ast.Node{n.Left, n.Right}}
+				ast.Patch(node, call)
+				call.SetType(stringType)
+			}
 			return
 		}
 		ast.Patch(node, &ast.CallNode{Callee: &ast.IdentifierNode{Value: fn}, Arguments: []ast.Node{n.Left, n.Right}})
@@ -48,7 +57,7 @@ func dynamic(n ast.Node) bool {
 
 var operators = []exprlang.Option{
 	exprlang.Patch(dynamicOps{}),
-	arith("_add", "+", decimal.Decimal.Add, runtime.Add),
+	arith("_add", "+", decimal.Decimal.Add, add),
 	arith("_sub", "-", decimal.Decimal.Sub, runtime.Subtract),
 	arith("_mul", "*", decimal.Decimal.Mul, runtime.Multiply),
 	arith("_div", "/", divide, func(a, b any) any { return runtime.Divide(a, b) }),
@@ -200,7 +209,7 @@ func typeName(v any) string {
 func safe(op string, a, b any, f func() any) (v any, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			if e, ok := r.(error); ok && errors.Is(e, errDivZero) {
+			if e, ok := r.(error); ok && (errors.Is(e, errDivZero) || errors.Is(e, errTextTooLong)) {
 				err = e
 				return
 			}
