@@ -297,7 +297,7 @@ function FieldItem(props: {
         )}
       </dl>
       {!line && (
-        <pre className="m-0 mb-2 overflow-hidden rounded-sm bg-muted px-2 py-1.5 font-mono text-[11px] leading-normal">
+        <pre className="m-0 mb-2 overflow-hidden rounded-sm bg-muted px-2 py-1.5 font-mono text-2xs leading-normal">
           {(f.parent ? f.parent.split(".").map((p, i) => `${"  ".repeat(i)}${p}:\n`).join("") + "  ".repeat(f.parent.split(".").length) : "") +
             f.key +
             ":" +

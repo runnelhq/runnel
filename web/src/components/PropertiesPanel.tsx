@@ -6,20 +6,13 @@ import { pluginInMessage } from "../plugins";
 import { exprContext, useReference, type ExprContext } from "../expressions";
 import type { ScriptContext } from "./ScriptInput";
 import type { FieldValue, PropertiesProps } from "./properties/types";
-import { Check, Field, Section, Segmented, TextInput } from "./properties/controls";
+import { Check, Field, ProblemList, Section, Segmented, TextInput } from "./properties/controls";
 import { LinkProperties, PipelineLinkProperties } from "./properties/LinkProperties";
 import { SchemaField, useDeclaredParameters } from "./properties/SchemaField";
 import { ForEachSection, RetryFields, TransformExecution } from "./properties/Execution";
 import { LastRun } from "./properties/RunResults";
 import { FieldsSection, IdField, IncomingFields, LookupData, OpenHelp } from "./properties/ActionSections";
 import { PipelineProperties, WorkflowProperties } from "./properties/FileProperties";
-
-export type { FieldValue, LinkChange, OnErrorChoices, PropertiesProps } from "./properties/types";
-export { applyDelay } from "./properties/types";
-export { Field, TextInput, inputClass } from "./properties/controls";
-export { asExpression } from "./properties/ExpressionField";
-export { SchemaField } from "./properties/SchemaField";
-export { OnErrorField } from "./properties/FileProperties";
 
 /**
  * Properties (mockup design/mockups/e7-properties.html) of the selected action – ID,
@@ -57,7 +50,7 @@ export function PropertiesPanel(props: PropertiesProps) {
   }, [focus]);
 
   return (
-    <section aria-label="Properties" className="flex min-h-0 w-[320px] shrink-0 flex-col border-l border-border bg-background">
+    <section aria-label="Properties" className="flex min-h-0 w-80 shrink-0 flex-col border-l border-border bg-background">
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-border pr-2 pl-4">
         <span className="label-caps">Properties</span>
         <button
@@ -291,15 +284,7 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
         </div>
       )}
       <LastRun {...props} id={action.id} />
-      {rest.length > 0 && (
-        <ul className="mx-4 mt-0 mb-3 list-none rounded-md bg-danger-soft px-2.5 py-1.5 text-2xs text-destructive">
-          {rest.map((p, i) => (
-            <li key={i}>
-              {p.severity === "error" ? "✖" : "⚠"} {p.message}
-            </li>
-          ))}
-        </ul>
-      )}
+      <ProblemList problems={rest} />
       <IdField id={action.id} taken={ids} onRename={(to) => props.onRename(action.id, to)} problems={at("id")} />
       {!pipeline && (
         <Field label="Description" fieldKey="description" problems={at("description")}>

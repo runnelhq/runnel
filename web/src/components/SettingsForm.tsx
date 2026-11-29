@@ -4,7 +4,8 @@ import { useForm, useFormChange, type FieldChange, type SettingsData } from "../
 import { missingIn, useSecrets, useVariables, type VariableInfo } from "../reference";
 import type { Problem } from "../workflow";
 import { ChevronIcon, LinesIcon, PlusIcon, ProjectIcon, TrashIcon } from "./Icons";
-import { Field, OnErrorField, TextInput, inputClass } from "./PropertiesPanel";
+import { Field, TextInput, inputClass } from "./properties/controls";
+import { OnErrorField } from "./properties/FileProperties";
 import { SecretsBadges, SecretsOverview, SecretsReadOnly } from "./SecretsOverview";
 
 /**
@@ -337,7 +338,7 @@ function Variables(props: {
                         </div>
                       ))}
                     </td>
-                    <td className="px-1.5 py-1 font-mono text-[11px] text-muted-foreground">
+                    <td className="px-1.5 py-1 font-mono text-2xs text-muted-foreground">
                       {env ? (
                         v?.project ? (
                           <>

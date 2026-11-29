@@ -484,7 +484,7 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
           <div className="mx-4 mb-3 rounded-md border border-border text-xs">
             {r.actions.map((a) => (
               <div key={a.id} title={a.error} className="grid h-7 grid-cols-[18px_1fr_auto] items-center gap-2 border-b border-border px-2.5 last:border-b-0">
-                <span className={"text-center text-[11px] font-bold " + actionColor[a.status]}>{actionSymbol[a.status]}</span>
+                <span className={"text-center text-2xs font-bold " + actionColor[a.status]}>{actionSymbol[a.status]}</span>
                 <span className="truncate">
                   {a.id} <span className="font-mono text-2xs text-muted-foreground">{a.type}</span>
                 </span>

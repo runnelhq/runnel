@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import type { FieldChange } from "../forms";
 import type { Problem } from "../workflow";
 import { ExternalIcon } from "./Icons";
-import { Field, TextInput, inputClass } from "./PropertiesPanel";
+import { Field, TextInput, inputClass } from "./properties/controls";
 import { SecretInput } from "./SecretField";
 
 /**

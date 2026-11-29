@@ -21,7 +21,7 @@ export function Section(props: {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex h-[34px] w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-xs font-semibold text-foreground"
+        className="flex h-8.5 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-xs font-semibold text-foreground"
       >
         <ChevronIcon open={open} width={12} height={12} className="text-muted-foreground" />
         {props.title}
@@ -81,7 +81,7 @@ export function Field(props: {
               key={f.label}
               type="button"
               onClick={f.apply}
-              className="mt-1 inline-flex h-[18px] cursor-pointer items-center rounded-sm border border-border bg-background px-1.5 text-2xs text-foreground hover:bg-muted"
+              className="mt-1 inline-flex h-4.5 cursor-pointer items-center rounded-sm border border-border bg-background px-1.5 text-2xs text-foreground hover:bg-muted"
             >
               {f.label}
             </button>
@@ -95,7 +95,7 @@ export function Field(props: {
 }
 
 export const inputClass = (invalid: boolean, mono?: boolean, variable?: boolean) =>
-  "block w-full min-h-[30px] rounded-md border bg-background px-2 outline-none focus:outline-2 " +
+  "block w-full min-h-7.5 rounded-md border bg-background px-2 outline-none focus:outline-2 " +
   (variable ? "text-expression " : "text-foreground ") +
   (mono ? "font-mono text-xs " : "text-sm ") +
   (invalid ? "border-destructive outline-2 outline-danger-soft" : "border-input focus:border-ring focus:outline-ring/25");
@@ -196,7 +196,7 @@ export function Segmented(props: {
           aria-pressed={props.value === v}
           disabled={props.disabled || props.disabledOptions?.includes(v)}
           onClick={() => props.value !== v && props.onChange(v)}
-          className="flex-1 cursor-pointer rounded-sm border-0 bg-transparent px-1.5 py-[3px] text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm disabled:cursor-default disabled:opacity-50"
+          className="flex-1 cursor-pointer rounded-sm border-0 bg-transparent px-1.5 py-0.75 text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm disabled:cursor-default disabled:opacity-50"
         >
           {label}
         </button>

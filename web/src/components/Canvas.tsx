@@ -848,7 +848,7 @@ function Controls() {
       </div>
       <span
         data-testid="zoom"
-        className="inline-flex h-[22px] items-center rounded-sm border border-border bg-card px-2 font-mono text-[11px] text-muted-foreground"
+        className="inline-flex h-[22px] items-center rounded-sm border border-border bg-card px-2 font-mono text-2xs text-muted-foreground"
       >
         {Math.round(zoom * 100)} %
       </span>

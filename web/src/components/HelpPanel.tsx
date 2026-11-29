@@ -319,7 +319,7 @@ function Page(props: {
 function Missing(props: { children: ReactNode }) {
   return (
     <div className="mx-5 mt-1.5 mb-2 flex gap-2.5 rounded-md bg-muted px-3 py-2.5 text-xs leading-normal text-muted-foreground">
-      <span aria-hidden className="grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px] border-current text-[11px] font-bold">
+      <span aria-hidden className="grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px] border-current text-2xs font-bold">
         i
       </span>
       <div>

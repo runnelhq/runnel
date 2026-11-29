@@ -69,10 +69,10 @@ export function PluginView(props: {
         <Section title="Program">
           <dl className="m-0 mb-2 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-xs">
             <dt className="text-muted-foreground">Folder</dt>
-            <dd className="m-0 font-mono text-[11px]">{p.folder}</dd>
+            <dd className="m-0 font-mono text-2xs">{p.folder}</dd>
             <dt className="text-muted-foreground">Program</dt>
             <dd className="m-0">
-              {p.program ? <span className="font-mono text-[11px]">{p.program}</span> : <span className="text-warning">⚠ none for this computer</span>}
+              {p.program ? <span className="font-mono text-2xs">{p.program}</span> : <span className="text-warning">⚠ none for this computer</span>}
               {typeof p.executable === "object" && (
                 <span className="text-muted-foreground">
                   {" "}
@@ -86,7 +86,7 @@ export function PluginView(props: {
             {p.args && p.args.length > 0 && (
               <>
                 <dt className="text-muted-foreground">Arguments</dt>
-                <dd className="m-0 font-mono text-[11px]">{p.args.join(" ")}</dd>
+                <dd className="m-0 font-mono text-2xs">{p.args.join(" ")}</dd>
               </>
             )}
             <dt className="text-muted-foreground">Files</dt>
@@ -127,7 +127,7 @@ function Section(props: { title: string; count?: ReactNode; children: ReactNode 
 
 function FileLink(props: { path: string; onOpen: (path: string) => void }) {
   return (
-    <button type="button" onClick={() => props.onOpen(props.path)} className="cursor-pointer border-0 bg-transparent p-0 font-mono text-[11px] text-primary underline underline-offset-2">
+    <button type="button" onClick={() => props.onOpen(props.path)} className="cursor-pointer border-0 bg-transparent p-0 font-mono text-2xs text-primary underline underline-offset-2">
       {props.path}
     </button>
   );
@@ -367,15 +367,15 @@ export function TrustDialog(props: { p: PluginInfo; projectDir?: string; busy: b
           <b>{p.name}</b> · version {p.version} · namespace <span className="font-mono">{p.namespace}</span>
         </dd>
         <dt className="text-muted-foreground">Folder</dt>
-        <dd className="m-0 font-mono text-[11px] break-all">{folder}</dd>
+        <dd className="m-0 font-mono text-2xs break-all">{folder}</dd>
         <dt className="text-muted-foreground">Program</dt>
-        <dd className="m-0 font-mono text-[11px]">{p.program ?? "– none for this computer"}</dd>
+        <dd className="m-0 font-mono text-2xs">{p.program ?? "– none for this computer"}</dd>
         <dt className="text-muted-foreground">Files</dt>
         <dd className="m-0">
           {p.files} · {formatBytes(p.bytes)}
         </dd>
         <dt className="text-muted-foreground">SHA-256</dt>
-        <dd className="m-0 font-mono text-[11px] break-all" data-testid="trust-hash">
+        <dd className="m-0 font-mono text-2xs break-all" data-testid="trust-hash">
           {p.hash}
         </dd>
         <dt className="text-muted-foreground">Trusted for</dt>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiBase } from "./api";
-import type { FieldValue } from "./components/PropertiesPanel";
+import type { FieldValue } from "./components/properties/types";
 
 /**
  * The forms of files with metadata (S39c2a, E20a): POST /forms/edit reads the fields of a
