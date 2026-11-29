@@ -1072,7 +1072,7 @@ export function FileView(props: {
         {/* After the problem badges, so that they stay in place when switching views. */}
         {editsText && view === "yaml" && (typing || checking) && (
           <span data-testid="checking" className="inline-flex items-center gap-1.5 text-2xs whitespace-nowrap text-muted-foreground">
-            <span className="size-[9px] animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" />
+            <span className="size-2.25 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" />
             Checking…
           </span>
         )}
@@ -1383,7 +1383,7 @@ export function FileView(props: {
             {toast.status && (
               <span
                 aria-hidden
-                className={"grid size-[18px] shrink-0 place-items-center rounded-full text-[10px] font-bold " + (toast.status === "ok" ? "bg-success" : "bg-destructive")}
+                className={"grid size-4.5 shrink-0 place-items-center rounded-full text-[10px] font-bold " + (toast.status === "ok" ? "bg-success" : "bg-destructive")}
                 style={{ color: "var(--rn-tiefe-0)" }}
               >
                 {toast.status === "ok" ? "✔" : "✖"}
@@ -1588,7 +1588,7 @@ function ViewSwitch(props: { view: View; onView: (v: View) => void; pipeline?: b
           aria-pressed={props.view === v}
           title={v === "canvas" && props.notAGraph ? "The file has errors: the canvas shows where they are" : undefined}
           onClick={() => props.onView(v)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-[3px] text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-0.75 text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
         >
           <Icon width={14} height={14} />
           {label}
@@ -1605,7 +1605,7 @@ function NotAGraph(props: { path: string; kind: GraphKind; validation: Validatio
   const line = first?.line ?? 1;
   return (
     <div className="runnel-canvas grid flex-1 place-items-center p-8" role="alert">
-      <div className="max-w-[440px] rounded-xl border border-border bg-card px-7 py-6 text-center shadow-md">
+      <div className="max-w-110 rounded-xl border border-border bg-card px-7 py-6 text-center shadow-md">
         <span className="inline-grid size-10 place-items-center rounded-full bg-danger-soft text-lg font-bold text-destructive">
           ✖
         </span>
@@ -1637,7 +1637,7 @@ export function FileNotice(props: { path: string; code?: number; message: string
   if (props.code === 415) {
     return (
       <div className="grid flex-1 place-items-center p-8" role="status" data-testid="binary-notice">
-        <div className="max-w-[420px] text-center">
+        <div className="max-w-105 text-center">
           <span className="inline-grid size-10 place-items-center rounded-full bg-secondary text-muted-foreground">
             <FileIcon width={18} height={18} />
           </span>
@@ -1652,7 +1652,7 @@ export function FileNotice(props: { path: string; code?: number; message: string
   const notFound = props.code === 404;
   return (
     <div className="grid flex-1 place-items-center p-8" role="alert">
-      <div className="max-w-[420px] text-center">
+      <div className="max-w-105 text-center">
         <span className="inline-grid size-10 place-items-center rounded-full bg-danger-soft text-lg font-bold text-destructive">
           ✖
         </span>

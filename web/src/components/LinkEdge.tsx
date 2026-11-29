@@ -151,7 +151,7 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
           className={
             "nodrag nopan pointer-events-auto absolute grid h-5 min-w-5 place-items-center rounded-full text-2xs leading-none font-bold" +
             // A data link has no symbol: an invisible spot to click on, outlined when selected.
-            (symbol ? " border-[1.5px] border-current bg-card px-[5px]" : "") +
+            (symbol ? " border-[1.5px] border-current bg-card px-1.25" : "") +
             (info ? " border-dotted" : "") +
             (data?.onOpenMenu ? " cursor-pointer" : "") +
             (selected ? " outline-2 outline-offset-2 outline-node-selected" : "")
@@ -175,7 +175,7 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
               data?.onOutcome?.();
             }}
             className={
-              "nodrag nopan pointer-events-auto absolute inline-flex h-[18px] cursor-pointer items-center gap-[3px] rounded-full border bg-card px-1.5 font-mono text-[10px] leading-none font-semibold whitespace-nowrap shadow-sm " +
+              "nodrag nopan pointer-events-auto absolute inline-flex h-4.5 cursor-pointer items-center gap-0.75 rounded-full border bg-card px-1.5 font-mono text-[10px] leading-none font-semibold whitespace-nowrap shadow-sm " +
               (chip.yes ? "border-link-expression text-expression" : "border-border text-muted-foreground") +
               (ne ? " border-dashed" : "") +
               (data?.cardOpen || selected ? " text-foreground outline-2 outline-offset-1 outline-node-selected" : "")
@@ -189,7 +189,7 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
           <span
             data-testid={`rows-${id}`}
             title={`${data.rows} ${data.rows === 1 ? "record" : "records"}`}
-            className="pointer-events-none absolute inline-flex h-5 items-center rounded-full border bg-card px-[7px] font-mono text-2xs leading-none font-semibold whitespace-nowrap tabular-nums shadow-sm"
+            className="pointer-events-none absolute inline-flex h-5 items-center rounded-full border bg-card px-1.75 font-mono text-2xs leading-none font-semibold whitespace-nowrap tabular-nums shadow-sm"
             style={{
               // At the middle; on error and info links below their symbol.
               transform:
@@ -208,7 +208,7 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
           <div
             role="menu"
             aria-label="Link"
-            className="nodrag nopan pointer-events-auto absolute z-10 w-[252px] rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+            className="nodrag nopan pointer-events-auto absolute z-10 w-63 rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
             style={{ transform: `translate(-50%, 0) translate(${x}px, ${y + 16}px)` }}
           >
             {(pipeline ? pipelineKinds.filter(([k]) => k !== "info" || data.infoTarget || info) : workflowKinds).map(([k, label, key]) => (
@@ -218,10 +218,10 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
                 role="menuitemradio"
                 aria-checked={kind === k}
                 onClick={() => data.onKind?.(k)}
-                className="flex h-[30px] w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left hover:bg-muted aria-checked:bg-accent aria-checked:text-accent-foreground"
+                className="flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left hover:bg-muted aria-checked:bg-accent aria-checked:text-accent-foreground"
               >
                 <span
-                  className={"grid size-[18px] place-items-center rounded-full border-[1.5px] border-current bg-card text-[10px] font-bold" + (k === "info" ? " border-dotted" : "")}
+                  className={"grid size-4.5 place-items-center rounded-full border-[1.5px] border-current bg-card text-[10px] font-bold" + (k === "info" ? " border-dotted" : "")}
                   style={{ color: linkColors[k] }}
                 >
                   {k === "data" ? "→" : linkSymbols[k]}
@@ -237,7 +237,7 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
               type="button"
               role="menuitem"
               onClick={data.onDelete}
-              className="flex h-[30px] w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left text-destructive hover:bg-muted"
+              className="flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left text-destructive hover:bg-muted"
             >
               <TrashIcon width={14} height={14} />
               Delete link
@@ -303,11 +303,11 @@ function InsertStep(props: { types: Descriptor[]; pipeline: boolean; onInsert: (
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         className={
-          "flex h-[30px] w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 px-2 text-left hover:bg-muted " +
+          "flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 px-2 text-left hover:bg-muted " +
           (open ? "bg-accent font-medium text-accent-foreground" : "bg-transparent")
         }
       >
-        <span aria-hidden className="grid size-[18px] place-items-center text-muted-foreground">
+        <span aria-hidden className="grid size-4.5 place-items-center text-muted-foreground">
           ⊕
         </span>
         Insert step…
@@ -338,7 +338,7 @@ function InsertStep(props: { types: Descriptor[]; pipeline: boolean; onInsert: (
               className="min-w-0 flex-1 border-0 bg-transparent text-foreground outline-none"
             />
           </label>
-          <ul role="listbox" aria-label="Steps to insert" className="m-0 mt-1 max-h-[240px] list-none overflow-auto p-0">
+          <ul role="listbox" aria-label="Steps to insert" className="m-0 mt-1 max-h-60 list-none overflow-auto p-0">
             {matches.map((d, i) => (
               <li
                 key={d.type}
@@ -346,9 +346,9 @@ function InsertStep(props: { types: Descriptor[]; pipeline: boolean; onInsert: (
                 aria-selected={i === at}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => props.onInsert(d.type)}
-                className={"flex h-[38px] cursor-pointer items-center gap-2 rounded-sm px-2 " + (i === at ? "bg-accent text-accent-foreground" : "")}
+                className={"flex h-9.5 cursor-pointer items-center gap-2 rounded-sm px-2 " + (i === at ? "bg-accent text-accent-foreground" : "")}
               >
-                <span className="grid size-[22px] shrink-0 place-items-center rounded-sm" style={{ background: tileColor(d), color: "var(--rn-tiefe-0)" }}>
+                <span className="grid size-5.5 shrink-0 place-items-center rounded-sm" style={{ background: tileColor(d), color: "var(--rn-tiefe-0)" }}>
                   <ActionIcon type={d.type} known width={13} height={13} />
                 </span>
                 <span className="min-w-0 leading-tight">

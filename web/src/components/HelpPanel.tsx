@@ -63,7 +63,7 @@ export function HelpPanel(props: {
           props.onClose();
         }
       }}
-      className={"flex min-h-0 w-[600px] shrink-0 flex-col border-l border-border bg-background outline-none " + (props.className ?? "")}
+      className={"flex min-h-0 w-150 shrink-0 flex-col border-l border-border bg-background outline-none " + (props.className ?? "")}
     >
       <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border pr-2 pl-4">
         {back ? (
@@ -85,7 +85,7 @@ export function HelpPanel(props: {
           title="Close help"
           aria-label="Close help"
           onClick={props.onClose}
-          className="grid size-[26px] cursor-pointer place-items-center rounded-md border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="grid size-6.5 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <CloseIcon width={14} height={14} />
         </button>
@@ -283,7 +283,7 @@ function Page(props: {
             aria-current={i === on ? "true" : undefined}
             onClick={() => jump(i)}
             className={
-              "inline-flex h-6 cursor-pointer items-center gap-[5px] rounded-sm border-0 px-2 text-xs whitespace-nowrap " +
+              "inline-flex h-6 cursor-pointer items-center gap-1.25 rounded-sm border-0 px-2 text-xs whitespace-nowrap " +
               (i === on ? "bg-muted font-medium text-foreground" : "bg-transparent text-muted-foreground hover:text-foreground")
             }
           >
@@ -319,7 +319,7 @@ function Page(props: {
 function Missing(props: { children: ReactNode }) {
   return (
     <div className="mx-5 mt-1.5 mb-2 flex gap-2.5 rounded-md bg-muted px-3 py-2.5 text-xs leading-normal text-muted-foreground">
-      <span aria-hidden className="grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px] border-current text-2xs font-bold">
+      <span aria-hidden className="grid size-4.5 shrink-0 place-items-center rounded-full border-[1.5px] border-current text-2xs font-bold">
         i
       </span>
       <div>
@@ -428,9 +428,9 @@ function Reference(props: {
       title: "Limits",
       count: d.limits.length,
       body: (
-        <ul className="m-0 mb-2 pl-[18px] text-xs leading-[1.55]">
+        <ul className="m-0 mb-2 pl-4.5 text-xs leading-[1.55]">
           {d.limits.map((l, i) => (
-            <li key={i} className="mb-[3px] list-disc">
+            <li key={i} className="mb-0.75 list-disc">
               {text(l)}
             </li>
           ))}
@@ -534,7 +534,7 @@ function ConnectionReference(props: { c: ConnectionType; scroller: RefObject<HTM
               <Fragment key={g}>
                 {g && (
                   <tr>
-                    <td colSpan={4} className="pt-2 pb-[3px] text-[10px] font-semibold tracking-[.05em] text-muted-foreground uppercase">
+                    <td colSpan={4} className="pt-2 pb-0.75 text-[10px] font-semibold tracking-[.05em] text-muted-foreground uppercase">
                       {g}
                     </td>
                   </tr>
@@ -717,7 +717,7 @@ function Th(props: { width?: number; children: ReactNode }) {
   return (
     <th
       style={props.width ? { width: props.width } : undefined}
-      className="border-b border-border pt-1 pr-2 pb-[5px] text-left text-[10px] font-semibold tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase"
+      className="border-b border-border pt-1 pr-2 pb-1.25 text-left text-[10px] font-semibold tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase"
     >
       {props.children}
     </th>
@@ -744,7 +744,7 @@ function Chip(props: { def?: boolean; children: ReactNode }) {
   return (
     <span
       className={
-        "mr-[3px] mb-[3px] inline-block rounded-sm border bg-muted px-[5px] font-mono text-[10px] leading-4 " + (props.def ? "border-primary" : "border-border")
+        "mr-0.75 mb-0.75 inline-block rounded-sm border bg-muted px-1.25 font-mono text-[10px] leading-4 " + (props.def ? "border-primary" : "border-border")
       }
     >
       {props.children}
@@ -761,7 +761,7 @@ function FieldRow(props: { f: HelpField; last: boolean }) {
     <tr data-testid={`help-field-${f.name}`}>
       <td className={"py-1.5 pr-2 align-top font-mono text-xs font-medium whitespace-nowrap" + b} style={f.depth ? { paddingLeft: 4 + 14 * (f.depth - 1) } : undefined}>
         {f.depth > 0 && (
-          <span className="inline-block w-[14px] text-muted-foreground" title={f.where}>
+          <span className="inline-block w-3.5 text-muted-foreground" title={f.where}>
             └
           </span>
         )}
@@ -898,7 +898,7 @@ function SearchHelp(props: {
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => open(i)}
       onMouseEnter={() => setActive(i)}
-      className={"flex h-[34px] cursor-pointer items-center gap-2 rounded-md px-2 " + (i === active ? "bg-accent text-accent-foreground" : "")}
+      className={"flex h-8.5 cursor-pointer items-center gap-2 rounded-md px-2 " + (i === active ? "bg-accent text-accent-foreground" : "")}
     >
       {r.tile}
       <span className="min-w-0 flex-1 leading-tight">
@@ -915,7 +915,7 @@ function SearchHelp(props: {
 
   return (
     <div className="relative ml-auto">
-      <label className="flex h-[26px] w-[240px] items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs text-muted-foreground focus-within:border-ring focus-within:outline-3 focus-within:outline-ring/20">
+      <label className="flex h-6.5 w-60 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs text-muted-foreground focus-within:border-ring focus-within:outline-3 focus-within:outline-ring/20">
         <SearchIcon width={14} height={14} />
         <input
           ref={input}
@@ -946,7 +946,7 @@ function SearchHelp(props: {
         <ul
           role="listbox"
           aria-label="Help"
-          className="absolute top-full right-0 z-10 m-0 mt-1 max-h-[420px] w-[380px] list-none overflow-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
+          className="absolute top-full right-0 z-10 m-0 mt-1 max-h-105 w-95 list-none overflow-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
         >
           {conns.length > 0 && group("Connection types", conns.length)}
           {conns.map((r, i) => option(r, i))}

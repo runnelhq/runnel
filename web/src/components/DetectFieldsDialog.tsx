@@ -77,9 +77,9 @@ export function DetectFieldsDialog(props: {
         role="dialog"
         aria-modal="true"
         aria-label="Detect fields"
-        className="flex max-h-[calc(100vh-64px)] w-[860px] max-w-[calc(100vw-48px)] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
+        className="flex max-h-[calc(100vh-64px)] w-215 max-w-[calc(100vw-48px)] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
       >
-        <div className="px-6 pt-[18px] pb-2.5">
+        <div className="px-6 pt-4.5 pb-2.5">
           <h2 className="m-0 mb-2 flex items-center gap-2.5 text-md font-semibold">
             <span className="inline-grid size-7 place-items-center rounded-full bg-accent text-accent-foreground">
               <DetectIcon width={15} height={15} />
@@ -118,7 +118,7 @@ export function DetectFieldsDialog(props: {
                   {["", "Column", "Type", "Format", "Values read", "Note"].map((h, i) => (
                     <th
                       key={i}
-                      className={"sticky top-0 h-7 border-b border-border bg-muted px-2 font-medium " + (i === 0 ? "w-[30px] pl-6" : i === 5 ? "pr-6" : "")}
+                      className={"sticky top-0 h-7 border-b border-border bg-muted px-2 font-medium " + (i === 0 ? "w-7.5 pl-6" : i === 5 ? "pr-6" : "")}
                     >
                       {h}
                     </th>
@@ -204,8 +204,8 @@ const stateTag: Record<string, string> = { listed: "listed", new: "new", missing
 function FieldRow(props: { field: DetectedField; onChange: (f: Partial<DetectedField>) => void }) {
   const { field: f, onChange } = props;
   const off = !f.selected;
-  const cell = "border-b border-border px-2 py-[5px] align-top";
-  const input = "h-[26px] w-full rounded-md border border-input bg-background px-2 text-xs text-foreground";
+  const cell = "border-b border-border px-2 py-1.25 align-top";
+  const input = "h-6.5 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground";
   return (
     <tr data-testid="detected-field" className="last:[&>td]:border-b-0">
       <td className={`${cell} pl-6`}>
@@ -214,10 +214,10 @@ function FieldRow(props: { field: DetectedField; onChange: (f: Partial<DetectedF
           aria-label={`Write ${f.name}`}
           checked={f.selected}
           onChange={(e) => onChange({ selected: e.target.checked })}
-          className="mt-[5px] size-4 accent-primary"
+          className="mt-1.25 size-4 accent-primary"
         />
       </td>
-      <td className={`${cell} pt-[10px] font-mono font-medium ${off ? "opacity-50" : ""}`}>
+      <td className={`${cell} pt-2.5 font-mono font-medium ${off ? "opacity-50" : ""}`}>
         {f.name}
         {f.state && (
           <span
@@ -230,7 +230,7 @@ function FieldRow(props: { field: DetectedField; onChange: (f: Partial<DetectedF
           </span>
         )}
       </td>
-      <td className={`${cell} w-[118px] ${off ? "opacity-50" : ""}`}>
+      <td className={`${cell} w-29.5 ${off ? "opacity-50" : ""}`}>
         <select
           aria-label={`Type of ${f.name}`}
           value={f.type}
@@ -244,7 +244,7 @@ function FieldRow(props: { field: DetectedField; onChange: (f: Partial<DetectedF
           ))}
         </select>
       </td>
-      <td className={`${cell} w-[124px] ${off ? "opacity-50" : ""}`}>
+      <td className={`${cell} w-31 ${off ? "opacity-50" : ""}`}>
         <input
           aria-label={`Format of ${f.name}`}
           value={f.format ?? ""}
@@ -255,7 +255,7 @@ function FieldRow(props: { field: DetectedField; onChange: (f: Partial<DetectedF
         />
       </td>
       <td
-        className={`${cell} max-w-[230px] truncate pt-[9px] font-mono text-2xs text-muted-foreground ${off ? "opacity-50" : ""}`}
+        className={`${cell} max-w-57.5 truncate pt-2.25 font-mono text-2xs text-muted-foreground ${off ? "opacity-50" : ""}`}
         title={f.values.join(", ")}
       >
         {f.values.map((v, i) => (
@@ -265,7 +265,7 @@ function FieldRow(props: { field: DetectedField; onChange: (f: Partial<DetectedF
           </span>
         ))}
       </td>
-      <td className={`${cell} max-w-[220px] pt-[9px] pr-6 text-2xs ${f.warning ? "text-warning" : "text-muted-foreground"} ${off ? "opacity-50" : ""}`}>
+      <td className={`${cell} max-w-55 pt-2.25 pr-6 text-2xs ${f.warning ? "text-warning" : "text-muted-foreground"} ${off ? "opacity-50" : ""}`}>
         {f.warning && "⚠ "}
         {f.note}
       </td>

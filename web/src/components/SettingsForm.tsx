@@ -61,7 +61,7 @@ export function SettingsForm(props: {
 
   return (
     <div className="flex-1 overflow-auto bg-background" data-testid="settings-form">
-      <div className="mx-auto max-w-[680px] px-7 pt-4 pb-10">
+      <div className="mx-auto max-w-170 px-7 pt-4 pb-10">
         <div className="mb-1 flex items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-md text-white" style={{ background: categoryColor[env ? "general" : "flow"] }}>
             {env ? <LinesIcon width={20} height={20} /> : <ProjectIcon width={20} height={20} />}
@@ -100,7 +100,7 @@ export function SettingsForm(props: {
         <Section title={env ? "Environment" : "Project"}>
           {env ? (
             <Field label="Name" fieldKey="name" help="The name of the file; rename it in the explorer">
-              {() => <div className="flex h-[30px] items-center rounded-md border border-dashed border-border px-2 font-mono text-xs text-muted-foreground">{env}</div>}
+              {() => <div className="flex h-7.5 items-center rounded-md border border-dashed border-border px-2 font-mono text-xs text-muted-foreground">{env}</div>}
             </Field>
           ) : (
             <>
@@ -313,9 +313,9 @@ function Variables(props: {
           <table className="mb-1.5 w-full border-collapse text-xs" aria-label="Variables">
             <thead>
               <tr className="text-left text-[10px] text-muted-foreground">
-                <th className="w-[150px] px-1.5 pb-1 font-semibold">Name</th>
+                <th className="w-37.5 px-1.5 pb-1 font-semibold">Name</th>
                 <th className="px-1.5 pb-1 font-semibold">{env ? `Value in ${env}` : "Value"}</th>
-                <th className="w-[170px] px-1.5 pb-1 font-semibold">{env ? "project.yaml" : "Overridden in"}</th>
+                <th className="w-42.5 px-1.5 pb-1 font-semibold">{env ? "project.yaml" : "Overridden in"}</th>
                 <th className="w-7" />
               </tr>
             </thead>
@@ -406,9 +406,9 @@ function Variables(props: {
                 if (e.key === "Escape") setAdding(null);
               }}
               aria-invalid={!!addProblem}
-              className={inputClass(!!addProblem, true) + " max-w-[220px]"}
+              className={inputClass(!!addProblem, true) + " max-w-55"}
             />
-            <button type="button" disabled={!addName || !!addProblem} onClick={add} className="inline-flex h-[30px] cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-default disabled:opacity-50">
+            <button type="button" disabled={!addName || !!addProblem} onClick={add} className="inline-flex h-7.5 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-default disabled:opacity-50">
               Add
             </button>
             {addProblem && <span className="text-2xs text-destructive">✖ {addProblem}</span>}
@@ -425,7 +425,7 @@ function Variables(props: {
 }
 
 function Tag(props: { children: React.ReactNode }) {
-  return <span className="mr-1 inline-flex h-[18px] items-center rounded-full bg-expression-soft px-1.5 font-sans text-[10px] font-semibold text-expression">{props.children}</span>;
+  return <span className="mr-1 inline-flex h-4.5 items-center rounded-full bg-expression-soft px-1.5 font-sans text-[10px] font-semibold text-expression">{props.children}</span>;
 }
 
 /** The secrets of secretStore: inline – names only, values are never shown (mockup E20). */
@@ -443,9 +443,9 @@ function InlineSecrets(props: { data: SettingsData; file: string; onChange: (c: 
           <tbody>
             {props.data.secrets.map((n) => (
               <tr key={n} className="border-t border-border" data-secret={n}>
-                <td className="w-[150px] px-1.5 py-1 font-mono font-medium">{n}</td>
+                <td className="w-37.5 px-1.5 py-1 font-mono font-medium">{n}</td>
                 <td className="px-1.5 py-1">
-                  <div className="flex h-[26px] items-center rounded-md border border-input bg-muted px-2 font-mono text-xs text-muted-foreground">
+                  <div className="flex h-6.5 items-center rounded-md border border-input bg-muted px-2 font-mono text-xs text-muted-foreground">
                     ••••••••<span className="ml-auto font-sans text-[10px]">hidden in the form</span>
                   </div>
                 </td>
@@ -479,7 +479,7 @@ function InlineSecrets(props: { data: SettingsData; file: string; onChange: (c: 
         </button>
       ) : (
         <div className="flex items-center gap-2">
-          <input autoFocus aria-label="Name of the new secret" placeholder="name" value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value.trim() })} className={inputClass(false, true) + " max-w-[180px]"} />
+          <input autoFocus aria-label="Name of the new secret" placeholder="name" value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value.trim() })} className={inputClass(false, true) + " max-w-45"} />
           <input
             type="password"
             autoComplete="off"
@@ -493,7 +493,7 @@ function InlineSecrets(props: { data: SettingsData; file: string; onChange: (c: 
             type="button"
             disabled={!valid}
             onClick={() => void props.onChange({ field: `secrets.${adding.name}`, value: adding.value }).then(() => setAdding(null))}
-            className="inline-flex h-[30px] cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-default disabled:opacity-50"
+            className="inline-flex h-7.5 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-default disabled:opacity-50"
           >
             Add
           </button>

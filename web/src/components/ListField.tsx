@@ -80,7 +80,7 @@ function Chips(props: {
   return (
     <div role="list" aria-labelledby={props.labelId} className="flex flex-wrap items-center gap-1.5 rounded-md border border-input p-1.5">
       {props.texts.map((t, i) => (
-        <span role="listitem" key={`${i}:${t}`} className="inline-flex h-[22px] items-center gap-1 rounded-full bg-muted pr-1 pl-2 font-mono text-xs">
+        <span role="listitem" key={`${i}:${t}`} className="inline-flex h-5.5 items-center gap-1 rounded-full bg-muted pr-1 pl-2 font-mono text-xs">
           {t}
           <button
             type="button"
@@ -124,14 +124,14 @@ function Chips(props: {
             add();
             setAdding(false);
           }}
-          className="h-[22px] w-28 rounded-full border border-ring bg-background px-2 font-mono text-xs text-foreground outline-none"
+          className="h-5.5 w-28 rounded-full border border-ring bg-background px-2 font-mono text-xs text-foreground outline-none"
         />
         )
       ) : (
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-full border border-dashed border-border bg-transparent px-2 text-xs text-primary"
+          className="inline-flex h-5.5 cursor-pointer items-center gap-1 rounded-full border border-dashed border-border bg-transparent px-2 text-xs text-primary"
         >
           <PlusIcon width={12} height={12} />
           Add {props.noun}
@@ -347,9 +347,9 @@ function Entries(props: {
             {...drop(key)}
             className={"mb-1.5 rounded-md border bg-card " + (isOpen ? "border-ring" : "border-border") + (dragged === key ? " opacity-50" : "")}
           >
-            <div className={"grid min-h-[30px] grid-cols-[12px_18px_1fr_14px] items-center gap-1.5 px-2 text-xs" + (isOpen ? " border-b border-border" : "")}>
+            <div className={"grid min-h-7.5 grid-cols-[12px_18px_1fr_14px] items-center gap-1.5 px-2 text-xs" + (isOpen ? " border-b border-border" : "")}>
               {handle(key)}
-              <span className="grid size-[18px] place-items-center rounded-full bg-muted text-[10px] text-muted-foreground">{key === "new" ? "+" : key + 1}</span>
+              <span className="grid size-4.5 place-items-center rounded-full bg-muted text-[10px] text-muted-foreground">{key === "new" ? "+" : key + 1}</span>
               {isOpen ? (
                 // A click on the title folds the card again (without leaving the panel).
                 <button
@@ -412,7 +412,7 @@ function SubField(props: { id: string; name: string; schema: Schema; required: b
   const label = props.name.charAt(0).toUpperCase() + props.name.slice(1);
   return (
     <div className="mb-2">
-      <div className="mb-[3px] flex gap-1 text-2xs font-medium">
+      <div className="mb-0.75 flex gap-1 text-2xs font-medium">
         <span id={props.id}>{label}</span>
         {props.required && <span className="text-destructive">*</span>}
         <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground">{props.name}</span>
@@ -436,7 +436,7 @@ function Cell(props: {
   onChange: (value: unknown) => void;
 }) {
   const s = props.schema;
-  const field = "h-[26px] w-full min-w-0 rounded-md border border-input bg-background px-1.5 text-xs text-foreground";
+  const field = "h-6.5 w-full min-w-0 rounded-md border border-input bg-background px-1.5 text-xs text-foreground";
   if (s.enum && s.enum.length > 0) {
     const current = isEmpty(props.value) ? "" : String(props.value);
     return (
@@ -580,7 +580,7 @@ function FieldCombo(props: {
         onBlur={() => commit(text.trim())}
         className={
           "w-full min-w-0 rounded-md border border-input bg-background px-1.5 font-mono text-xs text-foreground outline-none focus:border-ring " +
-          (props.compact ? "h-[26px]" : "h-[30px]")
+          (props.compact ? "h-6.5" : "h-7.5")
         }
       />
       {open && shown.length > 0 && (
@@ -601,7 +601,7 @@ function FieldCombo(props: {
                 commit(f.name);
               }}
               className={
-                "flex h-[26px] cursor-pointer items-center justify-between gap-2 px-2.5 " +
+                "flex h-6.5 cursor-pointer items-center justify-between gap-2 px-2.5 " +
                 (i === active ? "bg-accent text-accent-foreground" : "hover:bg-muted") +
                 (props.used.has(f.name) ? " text-muted-foreground" : "")
               }

@@ -144,7 +144,7 @@ export function RunsView(props: {
           )}
           <span className="flex-1" />
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" title="Running and new runs appear without reloading">
-            <span className="size-[7px] rounded-full bg-success" />
+            <span className="size-1.75 rounded-full bg-success" />
             Live
           </span>
           <button
@@ -183,7 +183,7 @@ export function RunsView(props: {
               <div className="flex h-10 items-center gap-3 px-4 text-muted-foreground">
                 <span>{more ? `Newest ${runs.length} runs` : runs.length === 1 ? "1 run" : `${runs.length} runs`}</span>
                 {more && (
-                  <button type="button" onClick={loadOlder} className="h-[26px] cursor-pointer rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground">
+                  <button type="button" onClick={loadOlder} className="h-6.5 cursor-pointer rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground">
                     Load older runs
                   </button>
                 )}
@@ -273,7 +273,7 @@ function RunRow(props: { run: RunInfo; day: boolean; selected: boolean; onSelect
         tabIndex={0}
         onClick={props.onSelect}
         onKeyDown={(e) => e.key === "Enter" && props.onSelect()}
-        className={rowClass + " h-[34px] cursor-default border-b border-border " + (props.selected ? "bg-accent text-accent-foreground" : "hover:bg-muted")}
+        className={rowClass + " h-8.5 cursor-default border-b border-border " + (props.selected ? "bg-accent text-accent-foreground" : "hover:bg-muted")}
       >
         <span role="cell">
           <RunStatusLabel status={r.status} />
@@ -314,7 +314,7 @@ function Keep(props: { keepDays?: number; maxRuns?: number; onOpenFile: (path: s
 function Empty(props: { filtered: boolean; keep: React.ReactNode; onClear: () => void }) {
   return (
     <div className="grid flex-1 place-items-center p-8">
-      <div className="max-w-[420px] text-center text-muted-foreground">
+      <div className="max-w-105 text-center text-muted-foreground">
         <span className="inline-grid size-11 place-items-center rounded-full bg-muted">
           <HistoryIcon width={22} height={22} />
         </span>
@@ -354,7 +354,7 @@ function FilterSelect(props: { label: string; value: string; all?: string; optio
         aria-label={props.label}
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
-        className="max-w-[220px] cursor-pointer appearance-none border-0 bg-transparent p-0 pr-4 text-xs text-inherit outline-none"
+        className="max-w-55 cursor-pointer appearance-none border-0 bg-transparent p-0 pr-4 text-xs text-inherit outline-none"
       >
         <option value="">{props.all ?? "All"}</option>
         {props.options.map(([v, label]) => (
@@ -472,7 +472,7 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
         )}
       </dl>
       <section className="border-t border-border" aria-label="Actions">
-        <h4 className="m-0 flex h-[34px] items-center gap-1.5 px-4 text-xs font-semibold">
+        <h4 className="m-0 flex h-8.5 items-center gap-1.5 px-4 text-xs font-semibold">
           <ChevronIcon open width={12} height={12} className="text-muted-foreground" />
           {r.kind === "pipeline" ? "Transforms" : "Actions"}
           <span className="ml-auto font-mono text-2xs font-normal text-muted-foreground">
@@ -495,7 +495,7 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
         )}
       </section>
       <section className="border-t border-border" aria-label="Log">
-        <h4 className="m-0 flex h-[34px] items-center gap-1.5 px-4 text-xs font-semibold">
+        <h4 className="m-0 flex h-8.5 items-center gap-1.5 px-4 text-xs font-semibold">
           <button type="button" aria-expanded={log} onClick={() => setLog((l) => !l)} className="-ml-1 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs font-semibold">
             <ChevronIcon open={log} width={12} height={12} className="text-muted-foreground" />
             Log

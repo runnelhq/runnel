@@ -343,7 +343,7 @@ export function Explorer(props: {
   const dirExists = creatingAt === "" || (creatingAt !== null && all.some((e) => e.type === "dir" && e.path === creatingAt));
 
   return (
-    <section aria-label="Explorer" className="flex min-h-[120px] flex-[0_1_auto] flex-col">
+    <section aria-label="Explorer" className="flex min-h-30 flex-[0_1_auto] flex-col">
       <div className="flex h-9 items-center justify-between pr-2 pl-4">
         <span className="label-caps">Explorer</span>
         <span className="inline-flex gap-0.5">
@@ -526,7 +526,7 @@ export function Explorer(props: {
                 ⚠ {deleting.refs.length} {deleting.refs.length === 1 ? "file refers" : "files refer"} to it
               </b>{" "}
               and will report it as missing:
-              <ul className="mt-1 mb-0 list-disc pl-[18px]">
+              <ul className="mt-1 mb-0 list-disc pl-4.5">
                 {deleting.refs.map((r, i) => (
                   <li key={i}>
                     <span className="font-mono text-2xs">{r.file}</span> – {r.what}
@@ -650,7 +650,7 @@ function Node(props: {
         }}
         style={{ paddingLeft: 8 + depth * 18 }}
         className={
-          "group flex h-[26px] cursor-default items-center gap-1.5 rounded-sm pr-1 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring " +
+          "group flex h-6.5 cursor-default items-center gap-1.5 rounded-sm pr-1 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring " +
           (selected ? "bg-accent font-medium text-accent-foreground" : props.menuOpen === entry.path ? "bg-sidebar-accent" : "hover:bg-sidebar-accent") +
           (isDir && props.dropOver === entry.path ? " bg-accent outline-1 outline-ring outline-dashed -outline-offset-1" : "") +
           (props.dragging === entry.path ? " opacity-55" : "") +
@@ -749,12 +749,12 @@ function NameRow(props: {
     );
   return (
     <li role="treeitem" aria-selected={false}>
-      <div style={{ paddingLeft: 8 + props.depth * 18 }} className="flex h-[26px] items-center gap-1.5 pr-2 whitespace-nowrap">
+      <div style={{ paddingLeft: 8 + props.depth * 18 }} className="flex h-6.5 items-center gap-1.5 pr-2 whitespace-nowrap">
         <span className="w-3" />
         <span className="text-muted-foreground">{kindIcon}</span>
         <span
           className={
-            "inline-flex h-[22px] min-w-0 flex-1 items-center overflow-hidden rounded-sm border bg-background px-1 outline-2 " +
+            "inline-flex h-5.5 min-w-0 flex-1 items-center overflow-hidden rounded-sm border bg-background px-1 outline-2 " +
             (error ? "border-destructive outline-danger-soft" : "border-ring outline-ring/25")
           }
         >
@@ -824,7 +824,7 @@ function ContextMenu(props: {
       disabled={opts.disabled}
       onClick={onClick}
       className={
-        "flex h-[30px] w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left text-sm hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent " +
+        "flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left text-sm hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent " +
         (opts.danger ? "text-destructive" : "text-popover-foreground")
       }
     >
@@ -889,7 +889,7 @@ function ContextMenu(props: {
       role="menu"
       aria-label={entry ? `Actions for ${entry.name}` : "New"}
       style={{ left: menu.x, top: menu.y }}
-      className="fixed z-40 w-[236px] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
+      className="fixed z-40 w-59 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
     >
       {content}
     </div>
@@ -951,7 +951,7 @@ function MoveDialog(props: {
       ]}
     >
       <p>Choose the folder; a new one can be created there.</p>
-      <div role="listbox" aria-label="Folders" className="mb-2.5 max-h-[260px] overflow-auto rounded-md border border-border p-1">
+      <div role="listbox" aria-label="Folders" className="mb-2.5 max-h-65 overflow-auto rounded-md border border-border p-1">
         {folders.map((dir) => {
           const isCurrent = dir === current;
           const depth = dir === "" ? 0 : dir.split("/").length;

@@ -42,7 +42,7 @@ const ghostButton =
   "inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-2 text-2xs font-medium whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50";
 const textButton = "cursor-pointer border-0 bg-transparent p-0 text-2xs font-medium whitespace-nowrap text-primary underline underline-offset-2";
 const segment =
-  "inline-flex cursor-pointer items-center rounded-sm border-0 bg-transparent px-2 py-[3px] text-xs whitespace-nowrap text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex cursor-pointer items-center rounded-sm border-0 bg-transparent px-2 py-0.75 text-xs whitespace-nowrap text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm disabled:cursor-not-allowed disabled:opacity-50";
 const mono = (t: ReactNode) => <span className="font-mono text-foreground">{t}</span>;
 
 type Source = "run" | "own";
@@ -297,7 +297,7 @@ export function TryPanel(props: { trial: Trial; owner?: string; onReplace: (from
   const empty = t.source === "run" && (!t.runId || !!t.context?.missing);
   return (
     <div data-testid="try" className={"flex flex-col overflow-hidden rounded-lg border border-border bg-background " + (t.open ? "min-h-0 flex-1" : "shrink-0")}>
-      <div className={"flex h-[42px] shrink-0 items-center gap-2.5 bg-muted pr-2 pl-3 whitespace-nowrap" + (t.open ? " border-b border-border" : "")}>
+      <div className={"flex h-10.5 shrink-0 items-center gap-2.5 bg-muted pr-2 pl-3 whitespace-nowrap" + (t.open ? " border-b border-border" : "")}>
         <button type="button" aria-expanded={t.open} onClick={t.toggle} className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-semibold text-foreground">
           <ChevronIcon open={t.open} width={12} height={12} className="text-muted-foreground" />
           Try it
@@ -338,7 +338,7 @@ export function TryPanel(props: { trial: Trial; owner?: string; onReplace: (from
             ) : null}
             <span className="flex-1" />
             {!empty && (
-              <span className="inline-flex items-center gap-[5px] text-2xs text-muted-foreground" title="Evaluated by the server while you type">
+              <span className="inline-flex items-center gap-1.25 text-2xs text-muted-foreground" title="Evaluated by the server while you type">
                 <span className="size-1.5 rounded-full bg-status-running" />
                 Live
               </span>
@@ -364,7 +364,7 @@ function EmptyTry(props: { trial: Trial; owner?: string }) {
   const running = t.src.run?.status === "running";
   return (
     <div data-testid="try-empty" className="grid min-h-0 flex-1 place-items-center p-4">
-      <div className="max-w-[480px] text-center text-xs text-muted-foreground">
+      <div className="max-w-120 text-center text-xs text-muted-foreground">
         <span className="inline-grid size-9 place-items-center rounded-full bg-muted">
           <BracesIcon width={18} height={18} />
         </span>
@@ -517,7 +517,7 @@ function Masked(props: { text: string; secrets: boolean }) {
       {props.text.split("***").flatMap((s, i) => [
         ...(i > 0
           ? [
-              <span key={i} className="inline-flex items-center gap-[3px] text-muted-foreground" title="Secrets show as ***">
+              <span key={i} className="inline-flex items-center gap-0.75 text-muted-foreground" title="Secrets show as ***">
                 <LockIcon width={12} height={12} />
                 ***
               </span>,
@@ -535,7 +535,7 @@ function Result(props: { trial: Trial; owner?: string; onReplace: (from: number,
   const err = r?.error;
   const secrets = !!r?.warnings?.some((w) => w.kind === "secret");
   const link = t.field?.link !== undefined;
-  const pill = (x: string) => <span className="inline-flex h-[18px] items-center rounded-full border border-border bg-muted px-[7px] font-mono text-[10px] font-semibold text-muted-foreground">{x}</span>;
+  const pill = (x: string) => <span className="inline-flex h-4.5 items-center rounded-full border border-border bg-muted px-1.75 font-mono text-[10px] font-semibold text-muted-foreground">{x}</span>;
   const head = (title: string, right?: ReactNode) => (
     <div className="mt-1 flex items-center gap-2">
       <span className={label}>{title}</span>
@@ -615,7 +615,7 @@ function Result(props: { trial: Trial; owner?: string; onReplace: (from: number,
           data-testid="try-value"
           className={
             "rounded-md border border-border bg-card font-mono text-sm [overflow-wrap:anywhere] " +
-            (ty === "list" || ty === "object" ? "max-h-[180px] overflow-auto py-1" : "px-2.5 py-2 ") +
+            (ty === "list" || ty === "object" ? "max-h-45 overflow-auto py-1" : "px-2.5 py-2 ") +
             (ty === "boolean" || ty === "integer" || ty === "number" ? "font-semibold text-expression" : ty === "null" ? "text-muted-foreground" : "")
           }
         >

@@ -24,8 +24,8 @@ export function Header(props: {
     <header className="flex items-center gap-4 border-b border-border bg-background px-4">
       <div className="flex items-center gap-2">
         <img src={icon} alt="" width={20} height={20} />
-        <img src={wordmark} alt="Runnel" className="h-[15px] [[data-theme=dark]_&]:hidden" />
-        <img src={wordmarkInverse} alt="Runnel" className="hidden h-[15px] [[data-theme=dark]_&]:inline" />
+        <img src={wordmark} alt="Runnel" className="h-3.75 [[data-theme=dark]_&]:hidden" />
+        <img src={wordmarkInverse} alt="Runnel" className="hidden h-3.75 [[data-theme=dark]_&]:inline" />
       </div>
       <div className="h-6 w-px bg-border" />
       <div className="flex min-w-0 items-baseline gap-2" data-testid="project">
@@ -44,7 +44,7 @@ export function Header(props: {
         <HistoryIcon width={14} height={14} />
         Runs
         {props.running > 0 && (
-          <span title={`${props.running} running`} className="inline-grid h-4 min-w-[18px] place-items-center rounded-full bg-status-running/15 px-1.5 text-[10px] font-semibold text-status-running">
+          <span title={`${props.running} running`} className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-status-running/15 px-1.5 text-[10px] font-semibold text-status-running">
             {props.running}
           </span>
         )}
@@ -61,7 +61,7 @@ export function Header(props: {
             title={title}
             aria-pressed={props.theme === value}
             onClick={() => props.onTheme(value)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-[3px] text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-0.75 text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
           >
             <Icon width={14} height={14} />
             {label}

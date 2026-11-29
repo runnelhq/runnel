@@ -53,7 +53,7 @@ export function RunInfoBar(props: {
       aria-label={label}
       disabled={!id}
       onClick={() => id && props.onOpenRun(id)}
-      className="grid size-[26px] cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground disabled:cursor-default disabled:opacity-40"
+      className="grid size-6.5 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground disabled:cursor-default disabled:opacity-40"
     >
       <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d={d} />
@@ -89,7 +89,7 @@ export function RunInfoBar(props: {
           title="All runs of this file"
           aria-label="All runs of this file"
           onClick={props.onRunsOf}
-          className="grid size-[26px] cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground"
+          className="grid size-6.5 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground"
         >
           <HistoryIcon width={14} height={14} />
         </button>
@@ -98,7 +98,7 @@ export function RunInfoBar(props: {
           title="Hide the run"
           aria-label="Hide the run"
           onClick={props.onHide}
-          className="grid size-[26px] cursor-pointer place-items-center rounded-md border-0 bg-transparent text-muted-foreground"
+          className="grid size-6.5 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-muted-foreground"
         >
           <CloseIcon width={12} height={12} />
         </button>

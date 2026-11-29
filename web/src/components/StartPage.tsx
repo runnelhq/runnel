@@ -29,7 +29,7 @@ export function StartPage(props: { status: ProjectStatus; onCreated: (created: s
   };
   return (
     <main className="grid h-full place-items-center bg-background p-8 text-foreground">
-      <div className="w-full max-w-[460px] rounded-xl border border-border bg-card px-7 py-6 shadow-md" data-testid="start-page">
+      <div className="w-full max-w-115 rounded-xl border border-border bg-card px-7 py-6 shadow-md" data-testid="start-page">
         <img src={logo} alt="Runnel" className="h-8 [[data-theme=dark]_&]:hidden" />
         <img src={logoInverse} alt="Runnel" className="hidden h-8 [[data-theme=dark]_&]:block" />
         <h1 className="mt-5 mb-1 text-lg font-semibold">No project here</h1>
@@ -56,7 +56,7 @@ export function StartPage(props: { status: ProjectStatus; onCreated: (created: s
             }}
             aria-invalid={!!error}
             aria-describedby="new-project-hint"
-            className="block h-[30px] w-full rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:outline-2 focus:outline-ring/25 aria-invalid:border-destructive"
+            className="block h-7.5 w-full rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:outline-2 focus:outline-ring/25 aria-invalid:border-destructive"
           />
           <div id="new-project-hint" role={error ? "alert" : undefined} className={"mt-1 mb-3 text-2xs " + (error ? "text-destructive" : "text-muted-foreground")}>
             {error ? (

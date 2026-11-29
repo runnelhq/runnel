@@ -390,7 +390,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
             view.current?.contentDOM.blur();
             props.onExpand?.(text);
           }}
-          className="absolute top-1 right-1 grid size-[22px] cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="absolute top-1 right-1 grid size-5.5 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           ⤢
         </button>

@@ -40,7 +40,7 @@ export function SecretInput(props: { id: string; invalid: boolean; value: string
           }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           className={
-            "block min-h-[30px] w-full rounded-md border bg-background px-2 font-mono text-xs outline-none focus:outline-2 " +
+            "block min-h-7.5 w-full rounded-md border bg-background px-2 font-mono text-xs outline-none focus:outline-2 " +
             (plain ? "border-warning focus:outline-warning/25" : "border-input focus:border-ring focus:outline-ring/25")
           }
         />
@@ -66,7 +66,7 @@ export function SecretInput(props: { id: string; invalid: boolean; value: string
         id={props.id}
         data-testid="secret"
         className={
-          "flex min-h-[30px] items-center gap-2 border py-[3px] pr-1 pl-2 text-xs " +
+          "flex min-h-7.5 items-center gap-2 border py-0.75 pr-1 pl-2 text-xs " +
           (expanded ? "rounded-t-md " : "rounded-md ") +
           (picking ? "border-ring bg-background outline-2 outline-ring/25" : props.invalid ? "border-destructive bg-muted" : "border-input bg-muted")
         }
@@ -433,7 +433,7 @@ function SetSecretDialog(props: { env: string; secret: SecretInfo; replace: bool
   };
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-tiefe-950/40" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Set value" className="w-[540px] max-w-[calc(100vw-32px)] rounded-lg border border-border bg-card px-5 pt-[18px] pb-4 text-xs text-card-foreground shadow-lg">
+      <div role="dialog" aria-modal="true" aria-label="Set value" className="w-135 max-w-[calc(100vw-32px)] rounded-lg border border-border bg-card px-5 pt-4.5 pb-4 text-xs text-card-foreground shadow-lg">
         <h2 className="m-0 mb-1 text-md font-semibold">
           {props.replace ? "Replace value of " : "Set value of "}
           <span className="font-mono">{secret.name}</span>
@@ -475,15 +475,15 @@ function SetSecretDialog(props: { env: string; secret: SecretInfo; replace: bool
             e.preventDefault();
             edit(value + e.clipboardData.getData("text/plain"), true);
           }}
-          className="flex h-[30px] cursor-text items-center gap-1.5 overflow-hidden rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:outline-[3px] focus:outline-ring/22"
+          className="flex h-7.5 cursor-text items-center gap-1.5 overflow-hidden rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:outline-[3px] focus:outline-ring/22"
         >
           <span className="tracking-[2px] whitespace-nowrap">{"•".repeat(Math.min(length, 48))}</span>
         </div>
-        <div className="mt-[3px] text-2xs text-muted-foreground" aria-live="polite">
+        <div className="mt-0.75 text-2xs text-muted-foreground" aria-live="polite">
           {length === 0 ? "Type or paste the value" : `${pasted ? "Pasted from the clipboard · " : ""}${length} ${length === 1 ? "character" : "characters"}`} · multi-line values such as private keys keep their line breaks
         </div>
         {error ? (
-          <div role="alert" className="mt-2.5 flex items-start gap-2 rounded-md bg-danger-soft px-[11px] py-[9px] text-2xs leading-normal">
+          <div role="alert" className="mt-2.5 flex items-start gap-2 rounded-md bg-danger-soft px-2.75 py-2.25 text-2xs leading-normal">
             <span className="font-bold text-destructive">✖</span>
             <div>
               <ErrorText message={error} />
@@ -532,7 +532,7 @@ function ErrorText(props: { message: string }) {
       {m && <b className="font-semibold">{m[1].charAt(0).toUpperCase() + m[1].slice(1)}.</b>}{" "}
       {rest.split(/("[^"]+"|RUNNEL_MASTER_KEY|runnel serve)/).map((part, i) =>
         i % 2 ? (
-          <code key={i} className="rounded-sm bg-background px-[5px] py-px font-mono text-[10px]">
+          <code key={i} className="rounded-sm bg-background px-1.25 py-px font-mono text-[10px]">
             {part.replace(/"/g, "")}
           </code>
         ) : (

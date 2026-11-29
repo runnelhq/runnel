@@ -624,7 +624,7 @@ function Graph(props: CanvasProps) {
                 type="button"
                 title="Show the legend of the links"
                 onClick={() => showLegend(true)}
-                className="inline-flex h-[22px] cursor-pointer items-center rounded-sm border border-border bg-card px-2 text-2xs text-muted-foreground shadow-sm hover:text-foreground"
+                className="inline-flex h-5.5 cursor-pointer items-center rounded-sm border border-border bg-card px-2 text-2xs text-muted-foreground shadow-sm hover:text-foreground"
               >
                 Legend
               </button>
@@ -642,7 +642,7 @@ function Graph(props: CanvasProps) {
             {preview && (
               <span
                 data-testid="preview-hint"
-                className="inline-flex h-[26px] items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs text-foreground shadow-sm"
+                className="inline-flex h-6.5 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs text-foreground shadow-sm"
               >
                 <EyeIcon width={14} height={14} />
                 Preview up to <b>{preview.upTo}</b> · first {preview.limit} records · nothing is written
@@ -660,7 +660,7 @@ function Graph(props: CanvasProps) {
             {auto !== "none" && (
               <span
                 data-testid="auto-layout"
-                className="inline-flex h-[26px] items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs text-muted-foreground shadow-sm"
+                className="inline-flex h-6.5 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs text-muted-foreground shadow-sm"
               >
                 <LayoutIcon width={14} height={14} />
                 {auto === "all"
@@ -724,7 +724,7 @@ function ContextMenu(props: {
         run();
       }}
       className={
-        "flex h-[30px] w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left hover:bg-muted disabled:cursor-default disabled:opacity-55 disabled:hover:bg-transparent " +
+        "flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left hover:bg-muted disabled:cursor-default disabled:opacity-55 disabled:hover:bg-transparent " +
         (danger ? "text-destructive" : "")
       }
     >
@@ -737,7 +737,7 @@ function ContextMenu(props: {
     <div
       role="menu"
       aria-label={ids.length > 0 ? `${ids.length} ${noun}${ids.length === 1 ? "" : "s"}` : "Canvas"}
-      className="absolute z-10 w-[196px] rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+      className="absolute z-10 w-49 rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
       style={{ left: props.x, top: props.y }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -774,7 +774,7 @@ function Ghost(props: GhostState & { id: string; color?: string }) {
       {hint && (
         <div
           data-testid="drop-hint"
-          className="pointer-events-none absolute max-w-[320px] rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md"
+          className="pointer-events-none absolute max-w-80 rounded-md border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md"
           style={{ transform: `translate(${props.x}px, ${props.y + 64}px)`, borderColor: hint.blocked ? undefined : "var(--ring)" }}
         >
           <span className="flex items-center gap-1.5 font-medium">
@@ -788,7 +788,7 @@ function Ghost(props: GhostState & { id: string; color?: string }) {
       )}
     <div
       data-testid="drop-preview"
-      className="pointer-events-none absolute flex h-[52px] w-[176px] items-center gap-2.5 rounded-lg border border-dashed border-node-selected bg-node pr-3 pl-2.5 opacity-70 shadow-md"
+      className="pointer-events-none absolute flex h-13 w-44 items-center gap-2.5 rounded-lg border border-dashed border-node-selected bg-node pr-3 pl-2.5 opacity-70 shadow-md"
       style={{ transform: `translate(${props.x}px, ${props.y}px)` }}
     >
       <span className="grid size-7 shrink-0 place-items-center rounded-md" style={{ background: props.color, color: "var(--rn-tiefe-0)" }}>
@@ -826,7 +826,7 @@ function Controls() {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const { zoom } = useViewport();
   const button =
-    "grid size-[30px] cursor-pointer place-items-center border-0 border-b border-border bg-transparent text-muted-foreground last:border-b-0 hover:bg-muted hover:text-foreground";
+    "grid size-7.5 cursor-pointer place-items-center border-0 border-b border-border bg-transparent text-muted-foreground last:border-b-0 hover:bg-muted hover:text-foreground";
   return (
     <Panel position="bottom-left" className="flex items-end gap-2">
       <div className="flex flex-col overflow-hidden rounded-md border border-border bg-card shadow-sm">
@@ -848,7 +848,7 @@ function Controls() {
       </div>
       <span
         data-testid="zoom"
-        className="inline-flex h-[22px] items-center rounded-sm border border-border bg-card px-2 font-mono text-2xs text-muted-foreground"
+        className="inline-flex h-5.5 items-center rounded-sm border border-border bg-card px-2 font-mono text-2xs text-muted-foreground"
       >
         {Math.round(zoom * 100)} %
       </span>

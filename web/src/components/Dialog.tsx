@@ -53,7 +53,7 @@ export function Dialog(props: {
         role={props.form ? "dialog" : "alertdialog"}
         aria-modal="true"
         aria-label={props.title}
-        className={`${props.wide === "xl" ? "w-[780px]" : props.wide ? "w-[600px]" : "w-[480px]"} max-w-[calc(100vw-32px)] rounded-xl border border-border bg-popover px-6 py-5 text-popover-foreground shadow-lg`}
+        className={`${props.wide === "xl" ? "w-195" : props.wide ? "w-150" : "w-120"} max-w-[calc(100vw-32px)] rounded-xl border border-border bg-popover px-6 py-5 text-popover-foreground shadow-lg`}
       >
         <h2 className="m-0 mb-2 flex items-center gap-2.5 text-md font-semibold">
           <span className={`inline-grid size-7 place-items-center rounded-full text-sm ${props.iconClass ?? "bg-warning-soft text-warning"}`}>
@@ -61,7 +61,7 @@ export function Dialog(props: {
           </span>
           {props.title}
         </h2>
-        <div className="text-muted-foreground [&_b]:text-foreground [&_p]:m-0 [&_p]:mb-2.5 [&_ul]:m-0 [&_ul]:mb-4 [&_ul]:pl-[18px]">
+        <div className="text-muted-foreground [&_b]:text-foreground [&_p]:m-0 [&_p]:mb-2.5 [&_ul]:m-0 [&_ul]:mb-4 [&_ul]:pl-4.5">
           {props.children}
         </div>
         <div className="mt-4 flex justify-end gap-2">

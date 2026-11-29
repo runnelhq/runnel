@@ -175,7 +175,7 @@ export function ExpressionDialog(props: {
         aria-label={`Edit ${props.label}`}
         className={
           "grid max-h-[calc(100vh-32px)] max-w-[calc(100vw-32px)] grid-rows-[auto_1fr_auto] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg " +
-          (tryOpen ? "h-[812px] w-[1240px]" : "h-[520px] w-[860px]")
+          (tryOpen ? "h-203 w-310" : "h-130 w-215")
         }
       >
         <div className="flex items-center gap-2.5 border-b border-border px-5 py-3.5">
@@ -206,7 +206,7 @@ export function ExpressionDialog(props: {
             <div
               className={
                 tryOpen
-                  ? "max-h-[180px] min-h-[76px] shrink-0 overflow-auto [&>div]:h-full [&_.cm-editor]:min-h-[76px] [&_.runnel-expr]:h-full"
+                  ? "max-h-45 min-h-19 shrink-0 overflow-auto [&>div]:h-full [&_.cm-editor]:min-h-19 [&_.runnel-expr]:h-full"
                   : "min-h-0 flex-1 [&>div]:h-full [&_.runnel-expr]:h-full"
               }
             >
@@ -307,7 +307,7 @@ export function ExpressionDialog(props: {
 }
 
 function Kbd(props: { children: string }) {
-  return <kbd className="rounded-[3px] border border-border px-[3px] font-mono text-[10px]">{props.children}</kbd>;
+  return <kbd className="rounded-[3px] border border-border px-0.75 font-mono text-[10px]">{props.children}</kbd>;
 }
 
 /** The text after ${…} (mockup E25, state limits): secrets as *** with a lock, an error there underlined. */
@@ -318,7 +318,7 @@ function AfterVariables(props: { text: string; mark: [number, number] | null }) 
     s.split("***").flatMap((x, i) => [
       ...(i > 0
         ? [
-            <span key={i} className="inline-flex items-center gap-[3px] text-muted-foreground">
+            <span key={i} className="inline-flex items-center gap-0.75 text-muted-foreground">
               <LockIcon width={11} height={11} />
               ***
             </span>,

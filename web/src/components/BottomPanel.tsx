@@ -102,14 +102,14 @@ export function BottomPanel(props: {
 }) {
   const { problems, tab } = props;
   const errors = problems.filter((p) => p.severity === "error").length;
-  const failedMark = <span className="inline-grid h-4 min-w-[18px] place-items-center rounded-full bg-danger-soft px-[5px] text-[10px] font-semibold text-destructive">!</span>;
+  const failedMark = <span className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-danger-soft px-1.25 text-[10px] font-semibold text-destructive">!</span>;
   const tabButton = (t: BottomTab, label: ReactNode, extra?: ReactNode) => (
     <button
       type="button"
       aria-expanded={tab === t}
       onClick={() => props.onTab(tab === t ? null : t)}
       className={
-        "inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-sm border-0 px-2.5 text-xs " +
+        "inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-sm border-0 px-2.5 text-xs " +
         (tab === t ? "bg-muted font-medium text-foreground" : "bg-transparent text-muted-foreground hover:text-foreground")
       }
     >
@@ -128,7 +128,7 @@ export function BottomPanel(props: {
             <span
               data-testid="problem-count"
               className={
-                "inline-grid h-4 min-w-[18px] place-items-center rounded-full px-[5px] text-[10px] font-semibold " +
+                "inline-grid h-4 min-w-4.5 place-items-center rounded-full px-1.25 text-[10px] font-semibold " +
                 (errors > 0 ? "bg-danger-soft text-destructive" : "bg-warning-soft text-warning")
               }
             >
@@ -171,7 +171,7 @@ export function BottomPanel(props: {
 function ProblemsTable(props: { workflow: Workflow | null; problems: Problem[]; onOpen: (p: Problem) => void; onOpenPlugin?: (name: string) => void }) {
   const { problems } = props;
   return (
-    <div role="table" aria-label="Problems" className="h-[168px] overflow-auto border-t border-border text-xs">
+    <div role="table" aria-label="Problems" className="h-42 overflow-auto border-t border-border text-xs">
       <div role="row" className="grid h-6 grid-cols-[20px_1fr_180px_90px] items-center gap-2 bg-muted px-3 text-2xs text-muted-foreground">
         <span role="columnheader" />
         <span role="columnheader">Message</span>
@@ -186,7 +186,7 @@ function ProblemsTable(props: { workflow: Workflow | null; problems: Problem[]; 
           tabIndex={0}
           onClick={() => props.onOpen(p)}
           onKeyDown={(e) => e.key === "Enter" && props.onOpen(p)}
-          className="grid min-h-[30px] cursor-pointer grid-cols-[20px_1fr_180px_90px] items-center gap-2 border-b border-border px-3 py-1 outline-none hover:bg-muted focus-visible:bg-accent focus-visible:text-accent-foreground"
+          className="grid min-h-7.5 cursor-pointer grid-cols-[20px_1fr_180px_90px] items-center gap-2 border-b border-border px-3 py-1 outline-none hover:bg-muted focus-visible:bg-accent focus-visible:text-accent-foreground"
         >
           <span role="cell" className={"font-bold " + (p.severity === "error" ? "text-destructive" : "text-warning")}>
             {p.severity === "error" ? "✖" : "⚠"}
@@ -269,9 +269,9 @@ function LogView(props: {
   const ms = run.durationMs ?? (running ? Math.max(0, now - run.started) : undefined);
   return (
     <>
-      <div className="flex h-[30px] items-center gap-2.5 border-t border-border px-3 text-xs text-muted-foreground">
-        <span data-testid="log-status" className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-2xs font-semibold ${c.className}`}>
-          {running && <span className="runnel-spin block size-[9px] rounded-full border-2 border-current border-r-transparent" />}
+      <div className="flex h-7.5 items-center gap-2.5 border-t border-border px-3 text-xs text-muted-foreground">
+        <span data-testid="log-status" className={`inline-flex h-5.5 items-center gap-1.5 rounded-full px-2 text-2xs font-semibold ${c.className}`}>
+          {running && <span className="runnel-spin block size-2.25 rounded-full border-2 border-current border-r-transparent" />}
           {c.text}
           {ms !== undefined ? ` · ${formatDuration(ms)}` : ""}
         </span>
@@ -293,7 +293,7 @@ function LogView(props: {
           const el = e.currentTarget;
           atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
         }}
-        className="h-[168px] overflow-auto border-t border-border font-mono text-2xs"
+        className="h-42 overflow-auto border-t border-border font-mono text-2xs"
       >
         {lines.map((l) => (
           <div
@@ -316,7 +316,7 @@ function LogView(props: {
                 type="button"
                 title={`Select ${l.actionId}`}
                 onClick={() => props.onSelectAction(l.actionId!)}
-                className="cursor-pointer justify-self-start truncate rounded-sm border-0 bg-accent px-[5px] font-mono text-2xs text-accent-foreground"
+                className="cursor-pointer justify-self-start truncate rounded-sm border-0 bg-accent px-1.25 font-mono text-2xs text-accent-foreground"
               >
                 {l.actionId}
               </button>

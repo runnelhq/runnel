@@ -101,7 +101,7 @@ export function TriggerForm(props: {
 
   return (
     <div className="flex-1 overflow-auto bg-background" data-testid="trigger-form">
-      <div className="mx-auto max-w-[680px] px-7 pt-4 pb-10">
+      <div className="mx-auto max-w-170 px-7 pt-4 pb-10">
         <div className="mb-1 flex items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-md text-white" style={{ background: categoryColor.execution }}>
             <TriggerIcon width={20} height={20} />
@@ -119,9 +119,9 @@ export function TriggerForm(props: {
               aria-checked={enabled}
               aria-label="Enabled"
               onClick={() => change({ field: "enabled", value: enabled ? false : null })}
-              className={"relative h-[17px] w-[30px] shrink-0 cursor-pointer rounded-full border-0 p-0 " + (enabled ? "bg-primary" : "bg-input")}
+              className={"relative h-4.25 w-7.5 shrink-0 cursor-pointer rounded-full border-0 p-0 " + (enabled ? "bg-primary" : "bg-input")}
             >
-              <span className={"absolute top-0.5 size-[13px] rounded-full bg-background shadow-sm transition-[left] " + (enabled ? "left-[15px]" : "left-0.5")} />
+              <span className={"absolute top-0.5 size-3.25 rounded-full bg-background shadow-sm transition-[left] " + (enabled ? "left-3.75" : "left-0.5")} />
             </button>
             Enabled
             <span className="font-mono text-[10px] font-normal text-muted-foreground">enabled</span>
@@ -444,7 +444,7 @@ function TargetSection(props: {
                 <button
                   type="button"
                   onClick={() => props.onOpenFile!(data.target)}
-                  className="inline-flex h-[30px] shrink-0 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
+                  className="inline-flex h-7.5 shrink-0 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
                 >
                   Open
                 </button>

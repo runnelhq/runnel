@@ -204,7 +204,7 @@ export function App(props: { openFirst?: string }) {
           <div
             ref={explorer}
             data-testid="explorer-pane"
-            className="flex min-h-[120px] flex-col"
+            className="flex min-h-30 flex-col"
             style={sidePanel ? { flex: "0 1 auto", height: explorerHeight ?? undefined } : { flex: "1 1 auto" }}
           >
             <Explorer
@@ -336,7 +336,7 @@ export function App(props: { openFirst?: string }) {
             </>
           ) : (
             <div className="grid flex-1 place-items-center p-8">
-              <div className="max-w-[420px] text-center">
+              <div className="max-w-105 text-center">
                 <img src={mark} alt="" width={48} height={48} className="mx-auto" />
                 <h2 className="mt-4 mb-1 text-md font-semibold">No file open</h2>
                 <p className="m-0 text-muted-foreground">Select a workflow or another file in the explorer to view it.</p>
