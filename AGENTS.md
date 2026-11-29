@@ -20,12 +20,12 @@ Entscheidungen: [docs/adr/](docs/adr/README.md), Plan: [docs/ROADMAP.md](docs/RO
 | Formatieren | `make fmt` (oder `golangci-lint fmt ./...`) |
 | Fuzzing | `make fuzz FUZZTIME=1m` |
 | Benchmarks | `make bench` |
-| Editor | `make web` (Build) · `make e2e` (Playwright) · in `web/`: `npm run dev`, `npm run typecheck` |
+| Editor | `make web` (Build) · `make e2e` (Playwright) · `make lint-web` (Oxlint) · in `web/`: `npm run dev`, `npm run typecheck`, `npm run lint` |
 | Golden-Dateien neu erzeugen | `go test ./internal/<paket> -update` – nur das betroffene Paket, nie `./... -update`; danach Diff prüfen (Pakete mit Golden-Dateien: `cli`, `model`, `scaffold`, `schema`, `server`, `transforms/csv`); die Basis des Vertragstests in `internal/cli/testdata/contract/` ändert nur der Release ([docs/dev/RELEASE.md](docs/dev/RELEASE.md)) |
 | Ausprobieren | `bin/runnel init demo` (Ordner außerhalb des Repositorys, z. B. unter `%TEMP%`) · `bin/runnel validate examples` · `bin/runnel run -v examples/hello/workflows/hello.workflow.yaml` · `bin/runnel run examples/pipelines/pipelines/numbers.pipeline.yaml` · `bin/runnel catalog core.log` · `bin/runnel catalog --expressions` · `bin/runnel schema trigger` · `bin/runnel triggers examples/hello` · `bin/runnel runs examples/hello` · `bin/runnel plugins examples/hello` · `bin/runnel serve examples/hello` · `bin/runnel health` (bei laufendem Server) · `RUNNEL_MASTER_KEY=$(openssl rand -base64 32) bin/runnel secret set NAME demo` (Wert über stdin), `bin/runnel secret list demo`, `bin/runnel secret missing demo` (Exit-Code 1, wenn eines fehlt), `bin/runnel secret delete NAME demo` |
 
 **Vor jedem Push:** `make lint` und `make test` müssen grün sein. Bei Änderungen am Editor zusätzlich in `web/`
-`npm run typecheck` und die betroffenen Playwright-Tests (`npx playwright test e2e/<datei>`); vollständig prüft die CI.
+`npm run typecheck`, `npm run lint` und die betroffenen Playwright-Tests (`npx playwright test e2e/<datei>`); vollständig prüft die CI.
 Ist das lokale golangci-lint zu alt für die Go-Version (z. B. in Agent-Umgebungen), mit
 `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...` (für Windows-Code mit `GOOS=windows`).
 Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B. `go test -c -o bin/…`).

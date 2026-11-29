@@ -21,6 +21,7 @@ Der Editor ist eine React-Anwendung in [`web/`](../../web). Sie wird gebaut, in 
 | Nur die exe bauen (bettet den letzten Editor-Build ein) | `make build-go` |
 | Entwickeln mit Live-Reload | `bin/runnel serve examples/hello`, dann in `web/`: `npm run dev` → `http://localhost:5173` (leitet `/api` an Port 7300 weiter) |
 | Typen prüfen | in `web/`: `npm run typecheck` |
+| Code prüfen (Oxlint) | `make lint-web` oder in `web/`: `npm run lint` (auch in der CI) |
 | End-to-End-Tests (Playwright) | `make e2e` (baut alles; startet `runnel serve examples/hello` auf Port 7399 und für Tests, die speichern, einen zweiten Server auf einer temporären Kopie auf Port 7398 – `web/e2e/serve-copy.mjs`) |
 
 Ohne Node baut `make build-go` eine exe ohne Editor; `runnel serve` zeigt dann unter `/` einen Hinweis. Die Go-Tests
@@ -64,6 +65,15 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   Was in den Build eingeht (`dependencies`), landet automatisch in `THIRD_PARTY_NOTICES.txt` und in der SBOM;
   Werkzeuge gehören in `devDependencies`.
 - **Tests:** Jede sichtbare Funktion bekommt einen Playwright-Test gegen den echten Server (`web/e2e/`).
+- **Oxlint** (`web/.oxlintrc.json`) prüft `src/` und `e2e/`: alle Regeln der Kategorie `correctness` der Plugins
+  `eslint`, `typescript` und `react` als Fehler, dazu `react-hooks/rules-of-hooks` und
+  `react-hooks/exhaustive-deps`; Warnungen und ungenutzte `eslint-disable`-Kommentare lassen `npm run lint`
+  scheitern. Wo eine Abhängigkeit eines Hooks absichtlich fehlt, steht
+  `// eslint-disable-line react-hooks/exhaustive-deps -- <Grund>` (Oxlint beachtet `eslint-disable`-Kommentare).
+  Die Regeln für den React Compiler mit Funden (`set-state-in-effect`, `refs`, `immutability`,
+  `preserve-manual-memoization`) sind aus, weil der Editor ihn nicht nutzt und das Befolgen das Verhalten ändern
+  würde. Oxlint statt ESLint: typescript-eslint braucht die klassische API des Pakets `typescript`, die TypeScript 7
+  nicht mehr enthält; Oxlint liest TypeScript selbst und hängt nicht von `typescript` ab. Die Typen prüft `tsc`.
 
 ## Verhalten
 

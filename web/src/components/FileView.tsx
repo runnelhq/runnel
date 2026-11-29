@@ -734,7 +734,7 @@ export function FileView(props: {
   }, [selection]);
   const stepData = useMemo(
     () => (shownRun && stepsOfRun?.runId === shownRun.id && stepsOfRun.steps ? new Map(stepsOfRun.steps.filter((s) => s.status !== "skipped").map((s) => [s.actionId, s] as const)) : undefined),
-    [shownRun, stepsOfRun],
+    [shownRun, stepsOfRun], // eslint-disable-line react-hooks/exhaustive-deps -- shownRun is not memoized: a run that no longer matches the workflow is a new object on each render
   );
   // The results of the links (mockup E23d): from the server for the last run started in the editor, else derived from the status of the steps.
   const linkResults = useMemo<LinkResults | null>(() => {
@@ -742,7 +742,7 @@ export function FileView(props: {
     const kept = !shownRun.history && stepsOfRun?.runId === shownRun.id ? stepsOfRun.links : null;
     if (kept) return { runId: shownRun.id, derived: false, links: new Map(kept.map((l) => [l.index, l])) };
     return { runId: shownRun.id, derived: true, links: deriveLinks(graph, shownRun) };
-  }, [shownRun, graph, graphKind, stepsOfRun]);
+  }, [shownRun, graph, graphKind, stepsOfRun]); // eslint-disable-line react-hooks/exhaustive-deps -- shownRun is not memoized (see above)
   const [cardRequest, setCardRequest] = useState<{ index: number; seq: number } | null>(null);
   const showLink = useCallback((index: number) => setCardRequest((r) => ({ index, seq: (r?.seq ?? 0) + 1 })), []);
   const openExpression = useCallback((index: number) => {
