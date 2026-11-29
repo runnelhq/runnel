@@ -354,18 +354,18 @@ const ParameterDefaultsLayer = "workflow parameters"
 
 // Scope returns the variables available to a workflow, from lowest to highest priority:
 // the built-in PROJECT_DIR (with a project), defaults of the workflow parameters, project variables, environment variables and
-// parameter values passed at start (see docs/KONZEPT.md, chapter 2.5).
-// p, env and params may be nil.
-func Scope(w *Workflow, p *Project, env *Environment, params map[string]string) *vars.Scope {
-	return scopeFor(w.Parameters, p, env, params)
+// parameter values passed at start (see docs/KONZEPT.md, chapter 2.5). Secrets of the
+// store local come from local (SecretLookup). p, env, params and local may be nil.
+func Scope(w *Workflow, p *Project, env *Environment, params map[string]string, local LocalSecrets) *vars.Scope {
+	return scopeFor(w.Parameters, p, env, params, local)
 }
 
 // PipelineScope is Scope for a pipeline.
-func PipelineScope(pl *Pipeline, p *Project, env *Environment, params map[string]string) *vars.Scope {
-	return scopeFor(pl.Parameters, p, env, params)
+func PipelineScope(pl *Pipeline, p *Project, env *Environment, params map[string]string, local LocalSecrets) *vars.Scope {
+	return scopeFor(pl.Parameters, p, env, params, local)
 }
 
-func scopeFor(parameters []Parameter, p *Project, env *Environment, params map[string]string) *vars.Scope {
+func scopeFor(parameters []Parameter, p *Project, env *Environment, params map[string]string, local LocalSecrets) *vars.Scope {
 	defaults := map[string]string{}
 	for _, param := range parameters {
 		defaults[param.Name] = param.Default
@@ -383,16 +383,17 @@ func scopeFor(parameters []Parameter, p *Project, env *Environment, params map[s
 	}
 	layers = append(layers, vars.Layer{Name: "parameters", Values: params})
 	s := vars.NewScope(layers...)
-	s.LookupSecret = SecretLookup(p, env)
+	s.LookupSecret = SecretLookup(p, env, local)
 	return s
 }
 
 // VarContexts returns the variable contexts to check a workflow against: one per
 // environment of the project, or only the environment named only (if not empty).
 // p may be nil (workflow without project); params are the values passed at start.
+// The contexts are for checking references and read no local secrets.
 func VarContexts(w *Workflow, p *Project, only string, params map[string]string) ([]VarContext, error) {
 	if p == nil {
-		return []VarContext{{Scope: Scope(w, nil, nil, params)}}, nil
+		return []VarContext{{Scope: Scope(w, nil, nil, params, nil)}}, nil
 	}
 	envs := p.EnvironmentNames()
 	if only != "" {
@@ -402,11 +403,11 @@ func VarContexts(w *Workflow, p *Project, only string, params map[string]string)
 		envs = []string{only}
 	}
 	if len(envs) == 0 {
-		return []VarContext{{Scope: Scope(w, p, nil, params)}}, nil
+		return []VarContext{{Scope: Scope(w, p, nil, params, nil)}}, nil
 	}
 	contexts := make([]VarContext, len(envs))
 	for i, name := range envs {
-		contexts[i] = VarContext{Environment: name, Scope: Scope(w, p, p.Environments[name], params)}
+		contexts[i] = VarContext{Environment: name, Scope: Scope(w, p, p.Environments[name], params, nil)}
 	}
 	return contexts, nil
 }

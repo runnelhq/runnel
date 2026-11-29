@@ -53,7 +53,7 @@ func runLinks(t *testing.T, yaml string) (Result, *linkRecorder) {
 	t.Helper()
 	rec := &linkRecorder{}
 	w := parse(t, yaml)
-	r, err := Prepare(w, Options{Registry: testRegistry(t), Steps: rec, Scope: model.Scope(w, nil, nil, nil)})
+	r, err := Prepare(w, Options{Registry: testRegistry(t), Steps: rec, Scope: model.Scope(w, nil, nil, nil, nil)})
 	if err != nil {
 		t.Fatal(err)
 	}

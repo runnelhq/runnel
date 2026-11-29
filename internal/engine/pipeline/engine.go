@@ -361,7 +361,7 @@ type port struct {
 func (r *Runner) values(runID string, started time.Time) map[string]any {
 	scope := r.opts.Scope
 	if scope == nil {
-		scope = model.PipelineScope(r.p, nil, nil, nil)
+		scope = model.PipelineScope(r.p, nil, nil, nil, nil)
 	}
 	variables, params := model.ExprValues(scope, r.p.Parameters)
 	return map[string]any{

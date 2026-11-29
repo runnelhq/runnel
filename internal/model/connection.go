@@ -115,20 +115,21 @@ func (c *Connection) CheckVariables(contexts []VarContext) Errors {
 func (c *Connection) File() string { return c.src.name }
 
 // ConnectionScope returns the variables a connection is resolved with: those of the
-// project and the environment (no workflow parameters), with its secret stores.
-func ConnectionScope(p *Project, env *Environment) VarContext {
+// project and the environment (no workflow parameters), with its secret stores (those
+// of the store local from local, may be nil).
+func ConnectionScope(p *Project, env *Environment, local LocalSecrets) VarContext {
 	name := ""
 	if env != nil {
 		name = env.Name
 	}
-	return VarContext{Environment: name, Scope: scopeFor(nil, p, env, nil)}
+	return VarContext{Environment: name, Scope: scopeFor(nil, p, env, nil, local)}
 }
 
 // ConnectionContexts returns one variable context per environment of the project (or
-// only the named one), as VarContexts does for workflows.
+// only the named one), as VarContexts does for workflows (no local secrets).
 func ConnectionContexts(p *Project, only string) ([]VarContext, error) {
 	if p == nil {
-		return []VarContext{ConnectionScope(nil, nil)}, nil
+		return []VarContext{ConnectionScope(nil, nil, nil)}, nil
 	}
 	names := p.EnvironmentNames()
 	if only != "" {
@@ -138,11 +139,11 @@ func ConnectionContexts(p *Project, only string) ([]VarContext, error) {
 		names = []string{only}
 	}
 	if len(names) == 0 {
-		return []VarContext{ConnectionScope(p, nil)}, nil
+		return []VarContext{ConnectionScope(p, nil, nil)}, nil
 	}
 	out := make([]VarContext, len(names))
 	for i, n := range names {
-		out[i] = ConnectionScope(p, p.Environments[n])
+		out[i] = ConnectionScope(p, p.Environments[n], nil)
 	}
 	return out, nil
 }

@@ -179,7 +179,7 @@ func localState(p *model.Project, env *model.Environment, si *secretInfo, local 
 		store = model.DefaultSecretStore(p, env)
 	}
 	if store != model.SecretStoreLocal {
-		from, state := model.SecretStatus(p, env, si.Store, si.Name)
+		from, state := model.SecretStatus(p, env, si.Store, si.Name, nil) // not the store local
 		return secretState{Store: from, State: state}
 	}
 	if p == nil || local == nil {

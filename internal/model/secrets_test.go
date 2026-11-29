@@ -33,7 +33,7 @@ func TestSecretStores(t *testing.T) {
 	}
 
 	t.Setenv("RUNNEL_TEST_SECRET", "s3cret")
-	lookup := SecretLookup(p, nil)
+	lookup := SecretLookup(p, nil, nil)
 	if v, err := lookup("", "RUNNEL_TEST_SECRET"); err != nil || v != "s3cret" {
 		t.Errorf("env store: %q, %v", v, err)
 	}
@@ -48,10 +48,10 @@ func TestSecretStores(t *testing.T) {
 		}
 	}
 	// Without secretStore anywhere, ${secret:NAME} reads from local.
-	if _, err := SecretLookup(nil, nil)("", "RUNNEL_TEST_SECRET"); err == nil || !strings.Contains(err.Error(), "local secret store needs a project") {
+	if _, err := SecretLookup(nil, nil, nil)("", "RUNNEL_TEST_SECRET"); err == nil || !strings.Contains(err.Error(), "local secret store needs a project") {
 		t.Errorf("default store: %v", err)
 	}
-	if v, err := SecretLookup(nil, nil)("env", "RUNNEL_TEST_SECRET"); err != nil || v != "s3cret" {
+	if v, err := SecretLookup(nil, nil, nil)("env", "RUNNEL_TEST_SECRET"); err != nil || v != "s3cret" {
 		t.Errorf("${secret:env/…} without secretStore: %q, %v", v, err)
 	}
 
@@ -158,7 +158,7 @@ func TestTriggerTokenSecret(t *testing.T) {
 	if _, err := tr.Token(); err == nil || !strings.Contains(err.Error(), "secrets are not available") {
 		t.Errorf("without UseSecrets: %v", err)
 	}
-	tr.UseSecrets(SecretLookup(nil, nil))
+	tr.UseSecrets(SecretLookup(nil, nil, nil))
 	t.Setenv("RUNNEL_TEST_TOKEN", "t0ken-value")
 	if tok, err := tr.Token(); err != nil || tok != "t0ken-value" {
 		t.Errorf("token %q, %v", tok, err)
@@ -190,13 +190,13 @@ func TestInlineSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.Environments = map[string]*Environment{"dev": dev}
-	lookup := SecretLookup(p, dev)
+	lookup := SecretLookup(p, dev, nil)
 	for name, want := range map[string]string{"api-token": "dev-123", "shared.key": "proj-key"} {
 		if v, err := lookup("", name); err != nil || v != want {
 			t.Errorf("%s = %q, %v", name, v, err)
 		}
 	}
-	if v, err := SecretLookup(p, nil)("inline", "api-token"); err != nil || v != "proj-123" {
+	if v, err := SecretLookup(p, nil, nil)("inline", "api-token"); err != nil || v != "proj-123" {
 		t.Errorf("project only: %q, %v", v, err)
 	}
 	if _, err := lookup("", "missing"); err == nil || err.Error() != `secret "missing" is not set under secrets: in environments/dev.yaml or project.yaml (secret store inline)` {
@@ -254,31 +254,36 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-// The local store (S39d) of the account the program runs as: values per project, the
-// state without reading the value, and a message without value for missing secrets.
+// The local store (S39d) passed in: values per project, the state without reading the
+// value, a message without value for missing secrets, and no store at all.
 func TestLocalSecrets(t *testing.T) {
 	t.Setenv(secretstore.MasterKeyEnv, base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789ABCDEF")))
 	store := &secretstore.Store{Dir: t.TempDir()}
-	secretstore.SetDefault(store)
-	defer secretstore.SetDefault(nil)
 	p := &Project{Dir: t.TempDir()}
 	if err := store.Set(p.Dir, "erp-pw", "Pa55word!", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if v, err := SecretLookup(p, nil)("", "erp-pw"); err != nil || v != "Pa55word!" {
+	if v, err := SecretLookup(p, nil, store)("", "erp-pw"); err != nil || v != "Pa55word!" {
 		t.Errorf("default store: %q %v", v, err)
 	}
-	if _, err := SecretLookup(&Project{Dir: t.TempDir()}, nil)("local", "erp-pw"); err == nil ||
+	if _, err := SecretLookup(&Project{Dir: t.TempDir()}, nil, store)("local", "erp-pw"); err == nil ||
 		err.Error() != `secret "erp-pw" is not set in the local secret store of this project (set it with: runnel secret set erp-pw)` {
 		t.Errorf("other project: %v", err)
 	}
-	if from, state := SecretStatus(p, nil, "", "erp-pw"); from != "local" || state != SecretSet {
+	if from, state := SecretStatus(p, nil, "", "erp-pw", store); from != "local" || state != SecretSet {
 		t.Errorf("status: %s %s", from, state)
 	}
-	if _, state := SecretStatus(p, nil, "local", "other"); state != SecretMissing {
+	if _, state := SecretStatus(p, nil, "local", "other", store); state != SecretMissing {
 		t.Errorf("status missing: %s", state)
 	}
-	if state := LocalSecretState(nil, "erp-pw", nil); state != SecretUnavailable {
+	if state := LocalSecretState(nil, "erp-pw", store); state != SecretUnavailable {
 		t.Errorf("no project: %s", state)
+	}
+	if _, err := SecretLookup(p, nil, nil)("local", "erp-pw"); err == nil ||
+		err.Error() != `secret "erp-pw": the local secret store is not available here` {
+		t.Errorf("no store: %v", err)
+	}
+	if _, state := SecretStatus(p, nil, "local", "erp-pw", nil); state != SecretUnavailable {
+		t.Errorf("status without store: %s", state)
 	}
 }

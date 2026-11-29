@@ -96,7 +96,7 @@ func (s *Server) handleDetectFields(w http.ResponseWriter, r *http.Request) {
 	if env != nil {
 		res.Environment = env.Name
 	}
-	with, err := pipeline.ExpandConfig(t.With, model.PipelineScope(p, project, env, nil))
+	with, err := pipeline.ExpandConfig(t.With, model.PipelineScope(p, project, env, nil, runs.LocalSecrets()))
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, "the configuration of "+t.ID+" cannot be resolved: "+err.Error())
 		return
