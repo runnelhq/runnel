@@ -13,6 +13,7 @@ import (
 // nopRecorder takes the data of a run and keeps nothing.
 type nopRecorder struct{}
 
+func (nopRecorder) Start(_, _, _ map[string]any)       {}
 func (nopRecorder) Begin(*model.Action, int) StepTrace { return nil }
 func (nopRecorder) Skipped(*model.Action, string)      {}
 func (nopRecorder) Link(LinkEval)                      {}

@@ -917,6 +917,14 @@ type Transform interface {
   Daten je Schritt; Läufe ohne Editor werten nichts zusätzlich aus. Der Editor (E23d2) zeigt die Ergebnisse an den
   Links (Linienform und Zeichen, Karte mit den Werten), im Tab „Data“ für übersprungene Schritte und Joins; für Läufe
   aus der Historie leitet er sie aus dem Status der Schritte ab, ohne Werte.
+- **Ausdrücke ausprobieren** (seit E25a, Editor mit E25b; Mockup E25): Der Server wertet einen Wert mit `{{ … }}` für
+  den Ausdruckseditor aus, ohne Lauf – mit dem Kontext des Felds im letzten Lauf aus dem Editor (so, wie die Engine
+  ihn sah: `params`, `vars`, `run`, `results` nur der Schritte davor, `result` der Quelle, `row` eines Eintrags von
+  `forEach`) oder mit Daten des Editors (eigene Daten, ein `record` der Vorschau). Antwort: Wert mit Typ, Teile wie
+  auf der Karte eines Links (für Felder dazu jedes `{{ … }}`, Bedingung und Zweig von `?:`, verschachtelte Aufrufe),
+  Fehler mit Zeile, Spalte und Vorschlag eines ähnlichen Schlüssels, Hinweise auf gekürzte Daten. `${secret:…}` wird
+  nie aufgelöst, `env` ist leer (außer in eigenen Daten), nichts wird behalten oder geloggt; Grenzen für Größe,
+  Zeit (1 s) und gleichzeitige Auswertungen ([ADR 0006](adr/0006-ausdruckssprache.md), Nachtrag E25a).
 - **Teilausführung im Workflow**: „Ab hier ausführen“ (optional mit Ergebnissen des letzten Laufs) und „Nur diese Action ausführen“ (s. [ADR 0008](adr/0008-ausfuehrungsvarianten.md)).
 
 ### 6.4 Run-Queue & Ressourcen
@@ -1190,6 +1198,7 @@ Umgesetzte Endpunkte mit Statuscodes und Beispielen: [docs/dev/API.md](dev/API.m
 | GET | `/schemas/{kind}` | JSON Schema einer Dateiart: `project`, `environment`, `trigger` (seit S58) |
 | GET | `/variables` | Genutzte und definierte Variablen mit Fundstellen und Werten je Ebene (seit E18a) |
 | GET | `/expressions` · `/version` | Wurzeln, Funktionen und Variablen für den Ausdruckseditor · Version des Servers |
+| POST | `/expressions/eval` | Ausdruck ausprobieren: Wert, Typ, Teile und Fehler mit dem Kontext des letzten Laufs aus dem Editor oder mit eigenen Daten (seit E25a, intern) |
 | GET | `/health` | Zustand für Monitoring: Scheduler, Trigger-Dateien, Läufe, Historie, Platz, Listener (seit S43a, `503` bei `fail`) |
 | GET | `/metrics` | Metriken für Prometheus: Läufe nach Status und Auslöser, Dauer, Trigger, Historie, Platz, Listener (seit S43b; auch `/metrics` ohne Präfix) |
 | POST | `/runs` | Run starten `{ path, environment, params }`; später `runConfig`, `startAt`, `only`, `reuseResultsFrom` |

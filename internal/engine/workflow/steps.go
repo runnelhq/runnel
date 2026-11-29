@@ -15,6 +15,9 @@ const SkipReason = "no incoming link applies"
 // returned (E23a). The runs package sets it only for the runs started in the editor;
 // without it (nil) the engine collects nothing.
 type StepRecorder interface {
+	// Start is called once before the first action with the context of expressions at
+	// the start of the run: vars, params and run (E25a). The maps must not be changed.
+	Start(vars, params, run map[string]any)
 	// Begin is called for each execution of an action (loops and join each run it again)
 	// with the index of the link that started it (-1: none, e.g. the start action).
 	Begin(a *model.Action, startedBy int) StepTrace

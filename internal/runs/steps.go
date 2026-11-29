@@ -111,6 +111,14 @@ type stepRecorder struct {
 	conns   map[string]*StepConnection   // by name; nil: cannot be shown
 	types   *connection.Registry
 	links   []linkData // by index in the workflow (E23d1)
+
+	// For trying expressions (E25a): the actions by id (true: with forEach), the context at the start of the
+	// run (masked, within MaxStepBytes each) with the places it was cut, and seq, which
+	// orders the starts and ends of the executions.
+	actions map[string]bool
+	start   map[string]map[string]any // vars, params, run
+	cuts    []Truncation
+	seq     int
 }
 
 type stepExec struct {
@@ -124,6 +132,10 @@ type stepExec struct {
 	io       StepIO
 	forEach  bool
 	entries  []entryData
+	// begin and end order the execution among the others (seq; end 0: has not ended),
+	// failure is the error the engine keeps in results (masked).
+	begin, end int
+	failure    string
 }
 
 type entryData struct {
@@ -133,12 +145,14 @@ type entryData struct {
 
 func newStepRecorder(w *model.Workflow, reg *action.Registry, mask *vars.Mask, resolve connection.Resolver, p *model.Project) *stepRecorder {
 	r := &stepRecorder{reg: reg, mask: mask, resolve: resolve, project: p, execs: map[string][]*stepExec{},
-		sources: map[string]map[string]string{}, conns: map[string]*StepConnection{}, links: make([]linkData, len(w.Links))}
+		sources: map[string]map[string]string{}, conns: map[string]*StepConnection{}, links: make([]linkData, len(w.Links)),
+		actions: map[string]bool{}, start: map[string]map[string]any{}}
 	for i, l := range w.Links {
 		r.links[i].link = l
 	}
 	for _, a := range w.Actions {
 		r.order = append(r.order, a.ID)
+		r.actions[a.ID] = a.ForEach != ""
 	}
 	return r
 }
@@ -146,9 +160,22 @@ func newStepRecorder(w *model.Workflow, reg *action.Registry, mask *vars.Mask, r
 func (r *stepRecorder) Begin(a *model.Action, startedBy int) workflow.StepTrace {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	e := &stepExec{r: r, a: a, run: len(r.execs[a.ID]) + 1, by: startedBy, status: StatusRunning}
+	r.seq++
+	e := &stepExec{r: r, a: a, run: len(r.execs[a.ID]) + 1, by: startedBy, status: StatusRunning, begin: r.seq}
 	r.execs[a.ID] = append(r.execs[a.ID], e)
 	return e
+}
+
+// Start keeps the context of expressions at the start of the run (E25a).
+func (r *stepRecorder) Start(vars, params, run map[string]any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for name, v := range map[string]map[string]any{"vars": vars, "params": params, "run": run} {
+		out, n, cuts := limitValue(v, name, min(MaxStepBytes, MaxStepDataBytes-r.used), r.mask)
+		r.start[name], _ = out.(map[string]any)
+		r.used += n
+		r.cuts = append(r.cuts, cuts...)
+	}
 }
 
 func (r *stepRecorder) Skipped(a *model.Action, reason string) {
@@ -197,6 +224,7 @@ func (e *stepExec) Entry(entry int, status workflow.Status) {
 
 func (e *stepExec) End(status workflow.Status, d time.Duration, res action.Result, err error) {
 	r := e.r
+	failure := limitError(err, r.mask) // as the engine keeps it in results
 	if err == nil && status == workflow.Failed && res.Message != "" {
 		err = errors.New(res.Message) // e.g. core.abort
 	}
@@ -209,7 +237,9 @@ func (e *stepExec) End(status workflow.Status, d time.Duration, res action.Resul
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	e.status, e.duration = status, d
+	e.status, e.duration, e.failure = status, d, failure
+	r.seq++
+	e.end = r.seq
 	if whole {
 		r.store(&e.io, io)
 	} else {

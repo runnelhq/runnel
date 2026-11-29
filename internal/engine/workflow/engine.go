@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"sync"
 	"time"
 
@@ -228,6 +229,9 @@ func (r *Runner) Run(ctx context.Context) Result {
 	if err != nil {
 		status = Failed
 	} else {
+		if rec := r.opts.Steps; rec != nil {
+			rec.Start(rc.vars, rc.params, maps.Clone(rc.run))
+		}
 		status, err = newScheduler(runCtx, r, runID, rc).run()
 	}
 	cancel()
