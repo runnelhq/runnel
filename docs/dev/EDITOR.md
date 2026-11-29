@@ -45,7 +45,7 @@ web/
     theme.ts            # Farbschema (System/Light/Dark, gespeichert im Browser)
     index.css           # Tailwind + Design-Tokens + Schriften
     components/         # eine Datei je Komponente
-      properties/       # Teile des Eigenschaften-Panels (Typen, Bausteine der Felder, Ausdrucksfeld, Links, Ergebnisse); PropertiesPanel.tsx setzt sie zusammen
+      properties/       # Teile des Eigenschaften-Panels (Typen, Bausteine der Felder, Ausdrucksfeld, Felder aus dem Schema, Ausführung, Links, Ergebnisse); PropertiesPanel.tsx setzt sie zusammen
   e2e/                  # Playwright-Tests
 internal/webui/         # go:embed des Builds (dist/ ist nicht im Repository, nur .gitkeep)
 design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Schrift-CDN
