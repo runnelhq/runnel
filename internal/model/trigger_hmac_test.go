@@ -1,6 +1,9 @@
 package model
 
 import (
+	"errors"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -107,5 +110,48 @@ func TestParseHMACTrigger(t *testing.T) {
 	src = strings.Replace(hmacSource, "header: Stripe-Signature", "header: ${secret:x}", 1)
 	if _, err := ParseTrigger("t.yaml", []byte(src)); err == nil || !strings.Contains(err.Error(), "${secret:x} is not allowed here") {
 		t.Errorf("secret in header: %v", err)
+	}
+}
+
+// Each message of hmac carries the path of its field, also a missing one; the position of
+// a missing field is that of hmac (E24a: the form shows the message at the field).
+func TestHMACMessagePaths(t *testing.T) {
+	for _, c := range []struct {
+		old, new, path string
+		line, col      int
+	}{
+		{"      secret: ${secret:stripe-webhook}\n", "", "$.with.auth.hmac.secret", 11, 7},
+		{"      header: Stripe-Signature\n", "", "$.with.auth.hmac.header", 11, 7},
+		{"header: Stripe-Signature", "header: Stripe Signature", "$.with.auth.hmac.header", 12, 15},
+		{`"{timestamp}.{body}"`, `"{timestamp}"`, "$.with.auth.hmac.payload", 14, 16},
+		{"        key: t\n", "", "$.with.auth.hmac.timestamp", 16, 9},
+		{"maxAge: 10m", "maxAge: 2h", "$.with.auth.hmac.timestamp.maxAge", 17, 17},
+		{"      key: v1\n", "", "$.with.auth.hmac.timestamp.key", 15, 14},
+	} {
+		_, err := ParseTrigger("triggers/t.yaml", []byte(strings.Replace(hmacSource, c.old, c.new, 1)))
+		var errs Errors
+		if !errors.As(err, &errs) || len(errs) != 1 {
+			t.Fatalf("%q: %v", c.new, err)
+		}
+		if e := errs[0]; e.Path != c.path || e.Pos.Line != c.line || e.Pos.Column != c.col {
+			t.Errorf("%q → %q: %s at %d:%d, want %s at %d:%d", c.old, c.new, e.Path, e.Pos.Line, e.Pos.Column, c.path, c.line, c.col)
+		}
+	}
+}
+
+// The schema of hmac (HMACFields) names the fields that checkHMAC knows, in their order.
+func TestHMACFieldsMatchChecks(t *testing.T) {
+	names := func(v any) []string {
+		var out []string
+		for f := range reflect.TypeOf(v).Fields() {
+			out = append(out, f.Tag.Get("yaml"))
+		}
+		return out
+	}
+	if got := names(HMACFields{}); !slices.Equal(got, hmacFields) {
+		t.Errorf("HMACFields %v, checks %v", got, hmacFields)
+	}
+	if got := names(HMACTimestampFields{}); !slices.Equal(got, timestampFields) {
+		t.Errorf("HMACTimestampFields %v, checks %v", got, timestampFields)
 	}
 }

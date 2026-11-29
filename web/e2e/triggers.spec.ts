@@ -42,7 +42,7 @@ with:
   path: /e2e-signed
   auth:
     hmac:
-      secret: \${env:RUNNEL_E2E_HMAC}
+      secret: \${env:PATH}   # a variable the server has, so that the secret is "set"
       header: X-Hub-Signature-256
       prefix: "sha256="
 `,
@@ -132,17 +132,112 @@ test("shows the address of an HTTP trigger and its sign-in", async ({ page }) =>
   await expect.poll(() => yaml(page)).toContain("  auth:\n    token: ${secret:e2e-hook-token}\n");
 });
 
-test("keeps a signature (hmac) that the form does not edit", async ({ page, request }) => {
+test("keeps the signature (hmac) when other fields change and shows its fields", async ({ page, request }) => {
   const form = await open(page, "e2e-signed.yaml");
   const signIn = form.getByRole("region", { name: "Sign-in" });
-  await expect(signIn.locator('[data-field="with.auth"]')).toContainText("changed in the YAML view");
-  await expect(signIn.getByRole("combobox")).toHaveCount(0);
+  await expect(signIn.locator('[data-field="with.auth"]').getByRole("combobox")).toHaveValue("hmac");
+  await expect(signIn.locator('[data-field="with.auth.hmac.header"]').getByRole("textbox")).toHaveValue("X-Hub-Signature-256");
+  await expect(signIn.locator('[data-field="with.auth.hmac.prefix"]').getByRole("textbox")).toHaveValue("sha256=");
+  await expect(signIn.locator('[data-field="with.auth.hmac.algorithm"]')).toContainText("default");
+  // The link to the examples opens the cookbook of the website in the browser.
+  const link = signIn.getByRole("link", { name: "Examples for GitHub, Shopify, Stripe and Slack" });
+  await expect(link).toHaveAttribute("href", "https://runnelhq.github.io/handbuch/kochbuch-webhook-github.html?lang=en");
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(signIn.getByTestId("caller-sends")).toContainText("X-Hub-Signature-256: sha256=<HMAC-SHA256 of the body, hex>");
+  // The reference lists the fields of auth.hmac with their short texts.
+  const hmacGroup = page.getByRole("group", { name: "auth.hmac" });
+  await expect(hmacGroup.getByTestId("field-with.auth.hmac.header")).toContainText("line 13");
+  await expect(hmacGroup.getByTestId("field-with.auth.hmac.algorithm")).toContainText(/sha256 \(default\) or sha512/i);
+
   await form.getByRole("switch", { name: "Enabled" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   const saved = await (await request.get("/api/v1/files/triggers/e2e-signed.yaml")).text();
   expect(saved).not.toContain("enabled:");
-  expect(saved).toContain('  auth:\n    hmac:\n      secret: ${env:RUNNEL_E2E_HMAC}\n      header: X-Hub-Signature-256\n      prefix: "sha256="\n');
+  expect(saved).toContain('  auth:\n    hmac:\n      secret: ${env:PATH}   # a variable the server has, so that the secret is "set"\n      header: X-Hub-Signature-256\n      prefix: "sha256="\n');
+});
+
+test("changes a token to a signature with undo and fills it in like GitHub", async ({ page, request }) => {
+  const form = await open(page, "e2e-hook.yaml");
+  const signIn = form.getByRole("region", { name: "Sign-in" });
+  const choice = signIn.locator('[data-field="with.auth"]').getByRole("combobox");
+  await choice.selectOption("token");
+  await expect.poll(() => yaml(page)).toContain("  auth:\n    token: ${secret:e2e-hook-token}\n");
+
+  // The signature replaces the whole block; the token goes, a secret of its own is proposed.
+  await expect(choice.locator('option[value="hmac"]')).toHaveText("Signature (HMAC) – the caller signs the body with a shared secret");
+  await choice.selectOption("hmac");
+  await expect(signIn.getByRole("status")).toContainText("Sign-in changed to signature: token was removed.");
+  await expect(signIn.locator('[data-field="with.auth.hmac.secret"]').getByTestId("secret")).toContainText("${secret:e2e-hook-hmac}");
+  await expect(signIn.locator('[data-field="with.auth.hmac.header"]').getByRole("textbox")).toBeFocused();
+  // The message of validate stands at the field of its path.
+  await expect(signIn.locator('[data-field="with.auth.hmac.header"]').getByRole("alert")).toContainText('missing required field "header"');
+  await signIn.getByRole("button", { name: "Undo" }).click();
+  await expect(choice).toHaveValue("token");
+  expect(await yaml(page)).toContain("  auth:\n    token: ${secret:e2e-hook-token}\n");
+
+  await choice.selectOption("hmac");
+  await expect(signIn.getByRole("status")).toContainText("token was removed");
+  expect(await yaml(page)).toContain("  auth:\n    hmac:\n      secret: ${secret:e2e-hook-hmac}\n");
+  const header = signIn.locator('[data-field="with.auth.hmac.header"]').getByRole("textbox");
+  await header.fill("X-Hub-Signature-256");
+  await header.press("Tab");
+  const prefix = signIn.locator('[data-field="with.auth.hmac.prefix"]').getByRole("textbox");
+  await prefix.fill("sha256=");
+  await prefix.press("Tab");
+  await expect(signIn.locator('[data-field="with.auth.hmac.header"]').getByRole("alert")).toHaveCount(0);
+  // The secret has no value yet: the header the caller sends shows once it is correct.
+  await expect(signIn.locator('[data-field="with.auth.hmac.secret"]').getByRole("alert")).toContainText('secret "e2e-hook-hmac" is not set');
+  await expect(signIn.getByTestId("caller-sends")).toContainText("Shown when the fields marked ✖ are correct.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  const saved = await (await request.get("/api/v1/files/triggers/e2e-hook.yaml")).text();
+  expect(saved).toContain('  auth:\n    hmac:\n      secret: ${secret:e2e-hook-hmac}\n      header: X-Hub-Signature-256\n      prefix: sha256=\n');
+});
+
+test("signs the time too and shows the messages at their fields", async ({ page }) => {
+  const form = await open(page, "e2e-signed.yaml");
+  const signIn = form.getByRole("region", { name: "Sign-in" });
+  const time = signIn.getByRole("checkbox", { name: /The time is signed too/ });
+  // The boxes show the file: ticked once the change is written.
+  await time.click();
+  await expect(time).toBeChecked();
+  await expect.poll(() => yaml(page)).toContain('      prefix: "sha256="\n      payload: "{timestamp}.{body}"\n      timestamp:\n        header: ""\n');
+  await expect(signIn.locator('[data-field="with.auth.hmac.payload"]').getByRole("textbox")).toHaveValue("{timestamp}.{body}");
+  // The time in the signature header needs a list of values.
+  await expect(signIn.getByRole("radio", { name: "In the signature header, key" })).toBeDisabled();
+  await expect(signIn.getByPlaceholder("needs a list of values")).toBeDisabled();
+  const own = signIn.locator('[data-field="with.auth.hmac.timestamp.header"]');
+  await expect(own.getByRole("alert")).toContainText('invalid header name ""');
+  await own.getByPlaceholder("e.g. X-Request-Timestamp").fill("X-Request-Timestamp");
+  await own.getByPlaceholder("e.g. X-Request-Timestamp").press("Tab");
+  const maxAge = signIn.locator('[data-field="with.auth.hmac.timestamp.maxAge"]').getByRole("textbox");
+  await maxAge.fill("2h");
+  await maxAge.press("Tab");
+  await expect(signIn.locator('[data-field="with.auth.hmac.timestamp.maxAge"]').getByRole("alert")).toContainText("maxAge must be more than 0 and at most 1h");
+  await expect(signIn.getByTestId("caller-sends")).toContainText("Shown when the fields marked ✖ are correct.");
+  await maxAge.fill("");
+  await maxAge.press("Tab");
+  await expect(signIn.getByTestId("caller-sends")).toContainText("Refused with 401 when the signature does not match or the time is more than 5 minutes off the clock of the server.");
+
+  // A list of values: the key of the signature and the time as a key in the same header.
+  await signIn.getByRole("checkbox", { name: /The header holds a list of values/ }).check();
+  const key = signIn.locator('[data-field="with.auth.hmac.key"]').getByRole("textbox");
+  await key.fill("v1");
+  await key.press("Tab");
+  await signIn.getByRole("radio", { name: "In the signature header, key" }).click();
+  await expect(signIn.getByRole("radio", { name: "In the signature header, key" })).toBeChecked();
+  const tsKey = own.getByRole("textbox").nth(1);
+  await tsKey.fill("t");
+  await tsKey.press("Tab");
+  await expect.poll(() => yaml(page)).toContain('      timestamp:\n        key: t\n      key: v1\n');
+  await expect(signIn.getByTestId("caller-sends")).toContainText("X-Hub-Signature-256: t=<Unix seconds>,v1=sha256=<HMAC-SHA256 of “t.body”, hex>");
+
+  // Unticked, timestamp and payload go.
+  await time.click();
+  await expect(time).not.toBeChecked();
+  await expect.poll(() => yaml(page)).not.toContain("timestamp");
+  expect(await yaml(page)).not.toContain("payload");
 });
 
 test("runs the target of the saved trigger now", async ({ page }) => {

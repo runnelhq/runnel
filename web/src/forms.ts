@@ -7,11 +7,17 @@ import type { FieldValue } from "./components/PropertiesPanel";
  * connection or trigger from the text and sets one of them, changing only its line.
  */
 
-/** A change of one field: e.g. description, type, with.<name> or params.<NAME>. */
+/** An entry of a mapping; its value may be a mapping again (with.auth: { hmac: { … } }, E24a). */
+export interface MapEntry {
+  key: string;
+  value: string | number | MapEntry[];
+}
+
+/** A change of one field: e.g. description, type, with.<name>, params.<NAME> or with.auth.hmac.<name>. */
 export interface FieldChange {
   field: string;
   value?: FieldValue;
-  map?: { key: string; value: string | number }[];
+  map?: MapEntry[];
 }
 
 /** A connection as the form reads it. */

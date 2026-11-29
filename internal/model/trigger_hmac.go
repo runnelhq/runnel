@@ -47,6 +47,27 @@ type HMACTimestamp struct {
 	MaxAgeText string
 }
 
+// HMACFields describes auth: { hmac: … } as written in the file, for the schema of
+// trigger files: the help of the editor lists its fields with these texts (E24a). The
+// checks are those of checkHMAC.
+type HMACFields struct {
+	Secret    string               `yaml:"secret" doc:"Only ${secret:…} or ${env:…}" schema:"required"`
+	Header    string               `yaml:"header" doc:"The header with the signature" schema:"required,example=X-Hub-Signature-256"`
+	Algorithm string               `yaml:"algorithm" doc:"sha256 (default) or sha512" schema:"enum=sha256|sha512,default=sha256"`
+	Encoding  string               `yaml:"encoding" doc:"hex (default, any case) or base64" schema:"enum=hex|base64,default=hex"`
+	Prefix    string               `yaml:"prefix" doc:"Text before the signature, e.g. sha256="`
+	Key       string               `yaml:"key" doc:"The header is a list k=v,…; the signatures are the values with this key"`
+	Payload   string               `yaml:"payload" doc:"What is signed: {body} exactly once, {timestamp}; default {body}" schema:"default={body}"`
+	Timestamp *HMACTimestampFields `yaml:"timestamp" doc:"header or key, maxAge (default 5m, at most 1h)"`
+}
+
+// HMACTimestampFields describes timestamp: in auth: { hmac: … } for the schema.
+type HMACTimestampFields struct {
+	Header string `yaml:"header" doc:"Its own header with the time in Unix seconds"`
+	Key    string `yaml:"key" doc:"The key of the time in the list of the signature header"`
+	MaxAge string `yaml:"maxAge" doc:"How far the time may lie in the past or the future; at most 1h" schema:"default=5m"`
+}
+
 // HMAC returns the signature check of an http trigger; nil without auth: { hmac: … }.
 func (t *Trigger) HMAC() *HMAC {
 	return t.hmac
@@ -60,7 +81,9 @@ var (
 	placeholderExpr = regexp.MustCompile(`\{[^{}]*\}`)
 )
 
-// checkHMAC checks auth: { hmac: … } and keeps it for HMAC.
+// checkHMAC checks auth: { hmac: … } and keeps it for HMAC. Each message carries the
+// path of its field, also for a missing one (the position is then that of hmac), so that
+// the form shows it at the field (E24a).
 func (t *Trigger) checkHMAC(v any) Errors {
 	s := t.src
 	const at = "$.with.auth.hmac"
@@ -88,7 +111,7 @@ func (t *Trigger) checkHMAC(v any) Errors {
 	}
 	switch _, given := m["secret"]; {
 	case !given:
-		errs = append(errs, s.errorf(at, `missing required field "secret" (secret: ${secret:NAME} or ${env:NAME})`))
+		errs = append(errs, s.errorf(at+".secret", `missing required field "secret" (secret: ${secret:NAME} or ${env:NAME})`))
 	default:
 		if _, ok := tokenRef(h.secret); !ok {
 			errs = append(errs, s.errorf(at+".secret", "the secret must not be written into the file; write secret: ${secret:NAME} (secret store) or secret: ${env:NAME} (environment variable)"))
@@ -96,7 +119,7 @@ func (t *Trigger) checkHMAC(v any) Errors {
 	}
 	switch _, given := m["header"]; {
 	case !given:
-		errs = append(errs, s.errorf(at, `missing required field "header" (the header with the signature, e.g. X-Hub-Signature-256)`))
+		errs = append(errs, s.errorf(at+".header", `missing required field "header" (the header with the signature, e.g. X-Hub-Signature-256)`))
 	case !headerPattern.MatchString(h.Header):
 		errs = append(errs, s.errorf(at+".header", "invalid header name %q", h.Header))
 	}

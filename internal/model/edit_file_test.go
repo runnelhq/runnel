@@ -201,3 +201,105 @@ func TestEditFileEnvironmentAndProject(t *testing.T) {
 		t.Error("name of the project removed")
 	}
 }
+
+const signedText = `kind: Trigger
+apiVersion: runnel/v1
+name: stripe
+type: http
+target: workflows/pay.workflow.yaml
+with:
+  method: POST
+  path: /hooks/stripe
+  auth:
+    hmac:
+      secret: ${secret:stripe-signing}   # from the dashboard
+      header: Stripe-Signature
+      key: v1
+      payload: "{timestamp}.{body}"
+      timestamp:
+        key: t
+  response: accepted
+`
+
+// The fields of a signature (E24a): each one changes its line, deeper fields go into
+// their mapping, a new variant replaces the whole auth block.
+func TestEditFileHMAC(t *testing.T) {
+	cases := []struct {
+		f         FileField
+		want, not string
+	}{
+		{FileField{Field: "with.auth.hmac.header", Value: "X-Signature"}, "      header: X-Signature\n      key: v1\n", "Stripe-Signature"},
+		{FileField{Field: "with.auth.hmac.secret", Value: "${secret:other}"}, "      secret: ${secret:other}   # from the dashboard\n", "stripe-signing"},
+		{FileField{Field: "with.auth.hmac.encoding", Value: "base64"}, "        key: t\n      encoding: base64\n  response: accepted\n", ""},
+		{FileField{Field: "with.auth.hmac.key", Value: nil}, "      header: Stripe-Signature\n      payload:", "key: v1"},
+		{FileField{Field: "with.auth.hmac.timestamp.maxAge", Value: "10m"}, "        key: t\n        maxAge: 10m\n  response: accepted\n", ""},
+		{FileField{Field: "with.auth.hmac.timestamp.key", Value: nil}, "      payload: \"{timestamp}.{body}\"\n  response: accepted\n", "timestamp:"},
+		{FileField{Field: "with.auth.hmac.timestamp", Value: nil}, "      payload: \"{timestamp}.{body}\"\n  response: accepted\n", "key: t"},
+		{FileField{Field: "with.auth.hmac.timestamp", Map: []KeyValue{{Key: "header", Value: ""}}}, "      timestamp:\n        header: \"\"\n  response: accepted\n", "key: t\n"},
+		{FileField{Field: "with.auth", Map: []KeyValue{{Key: "token", Value: "${secret:stripe-token}"}}}, "  auth:\n    token: ${secret:stripe-token}\n  response: accepted\n", "hmac"},
+		{FileField{Field: "with.auth", Value: "none"}, "  auth: none\n  response: accepted\n", "hmac"},
+	}
+	for _, c := range cases {
+		out, _, err := EditFile(KindTrigger, "triggers/stripe.yaml", []byte(signedText), c.f)
+		if err != nil {
+			t.Fatalf("%+v: %v", c.f, err)
+		}
+		if !strings.Contains(string(out), c.want) || c.not != "" && strings.Contains(string(out), c.not) {
+			t.Errorf("%+v:\n%s\nwant containing %q, not %q", c.f, out, c.want, c.not)
+		}
+	}
+
+	// From a token to a signature: the whole block, the mapping in the mapping as JSON sends it.
+	hook := strings.Replace(triggerText, "type: cron", "type: http", 1) + "  auth:\n    token: ${secret:nightly-token}   # old\n"
+	set := FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{map[string]any{"key": "secret", "value": "${secret:nightly-hmac}"}}}}}
+	out, _, err := EditFile(KindTrigger, "triggers/nightly.yaml", []byte(hook), set)
+	if want := "  overlap: skip\n  auth:\n    hmac:\n      secret: ${secret:nightly-hmac}\n"; err != nil || !strings.HasSuffix(string(out), want) {
+		t.Fatalf("%v:\n%s\nwant ending with %q", err, out, want)
+	}
+	// A field of hmac where there is none yet (auth: none) and the time where there is none.
+	out, _, err = EditFile(KindTrigger, "triggers/nightly.yaml", []byte(strings.Replace(hook, "  auth:\n    token: ${secret:nightly-token}   # old\n", "  auth: none\n", 1)),
+		FileField{Field: "with.auth.hmac.timestamp.header", Value: "X-Time"})
+	if want := "  auth:\n    hmac:\n      timestamp:\n        header: X-Time\n"; err != nil || !strings.HasSuffix(string(out), want) {
+		t.Fatalf("%v:\n%s\nwant ending with %q", err, out, want)
+	}
+	out, _, err = EditFile(KindTrigger, "triggers/stripe.yaml", []byte(strings.Replace(signedText, "      timestamp:\n        key: t\n", "", 1)),
+		FileField{Field: "with.auth.hmac.timestamp.header", Value: "X-Time"})
+	if want := "      payload: \"{timestamp}.{body}\"\n      timestamp:\n        header: X-Time\n  response: accepted\n"; err != nil || !strings.Contains(string(out), want) {
+		t.Fatalf("%v:\n%s\nwant containing %q", err, out, want)
+	}
+	// CRLF stays.
+	out, _, err = EditFile(KindTrigger, "triggers/stripe.yaml", []byte(strings.ReplaceAll(signedText, "\n", "\r\n")), FileField{Field: "with.auth.hmac.prefix", Value: "v0="})
+	if err != nil || !strings.Contains(string(out), "        key: t\r\n      prefix: v0=\r\n  response: accepted\r\n") {
+		t.Fatalf("%v:\n%q", err, out)
+	}
+}
+
+// Only the fields of hmac, nothing deeper or else under with.auth (E24a).
+func TestEditFileHMACRefusals(t *testing.T) {
+	for _, c := range []struct {
+		kind string
+		f    FileField
+		want string
+	}{
+		{KindTrigger, FileField{Field: "with.auth.token", Value: "x"}, "cannot be set"},
+		{KindTrigger, FileField{Field: "with.auth.hmac.preset", Value: "github"}, "cannot be set"},
+		{KindTrigger, FileField{Field: "with.auth.hmac.timestamp.when", Value: "x"}, "cannot be set"},
+		{KindTrigger, FileField{Field: "with.auth.hmac.timestamp.maxAge.x", Value: "x"}, "cannot be set"},
+		{KindTrigger, FileField{Field: "with.auth.hmac", Value: "x"}, "cannot be set"},
+		{KindTrigger, FileField{Field: "with.method.hmac.header", Value: "x"}, "cannot be set"},
+		{KindTrigger, FileField{Field: "params.auth.hmac.header", Value: "x"}, "cannot be set"},
+		{KindConnection, FileField{Field: "with.auth.hmac.header", Value: "x"}, "cannot be set"},
+		{KindTrigger, FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{map[string]any{"key": "a b", "value": "x"}}}}}, "invalid entry"},
+		{KindTrigger, FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{"secret"}}}}, "invalid entry"},
+		{KindTrigger, FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{map[string]any{"key": "secret"}}}}}, "invalid entry"},
+	} {
+		if _, _, err := EditFile(c.kind, "triggers/stripe.yaml", []byte(signedText), c.f); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%+v: %v", c.f, err)
+		}
+	}
+	flow := "kind: Trigger\napiVersion: runnel/v1\nname: s\ntype: http\ntarget: w.workflow.yaml\nwith:\n  method: POST\n  path: /s\n" +
+		"  auth:\n    hmac: { secret: \"${secret:x}\", header: X }\n"
+	if _, _, err := EditFile(KindTrigger, "triggers/stripe.yaml", []byte(flow), FileField{Field: "with.auth.hmac.header", Value: "Y"}); err == nil || !strings.Contains(err.Error(), "flow style") {
+		t.Errorf("flow style: %v", err)
+	}
+}
