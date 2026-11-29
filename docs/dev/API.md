@@ -78,6 +78,7 @@ zugesagt, nicht im Netz erreichbar.
 | POST | `/runs/{id}/cancel` | **öffentlich** | Lauf abbrechen: `202`; bereits beendet `409` |
 | GET | `/runs/{id}/steps` | intern | Schritte mit Daten im letzten im Editor gestarteten Lauf (E23a), siehe [Daten je Schritt](#daten-je-schritt-runsidsteps) |
 | GET | `/runs/{id}/steps/{action}` | intern | Ein- und Ausgabe einer Action in diesem Lauf (E23a), siehe [Daten je Schritt](#daten-je-schritt-runsidsteps) |
+| GET | `/runs/{id}/links` | intern | Ergebnis der Links in diesem Lauf (E23d1), siehe [Ergebnis der Links](#ergebnis-der-links-runsidlinks) |
 | GET | `/events` | intern | Live-Ereignisse (Server-Sent Events), siehe unten |
 | GET | `/plugins` | intern | Plugins des Projekts (S52a), siehe [Plugins](#plugins) |
 | POST | `/plugins/{name}/trust` | intern | Plugin für das Konto des Servers freigeben, siehe unten |
@@ -395,6 +396,9 @@ GET /api/v1/runs/{id}/steps/{action}[?run=N][&entry=N]
   Action ein Secret in ihrer Ausgabe oder ihrem Fehler wiederholt.
 - `attempts` zählt die Versuche (`retry`), `attemptErrors` die Fehler der früheren (höchstens 10); `error` ist der Fehler
   der Action (gescheitert, auch `core.abort`), `reason` bei `skipped` der Grund der Engine („no incoming link applies“).
+- `startedBy` (seit E23d1) ist der Index des Links, der diese Ausführung gestartet hat (`links[i]` der Datei): bei
+  `join: all` der zuletzt gefolgte, bei `join: first` der erste, bei `join: each` je Ausführung der eigene; seine
+  Quelle ist `result` in `with:`. Fehlt für die Start-Action, übersprungene Schritte und einen Join nach `joinTimeout`.
 - **Grenzen:** `input`, `row` und `output` je Ausführung bzw. Eintrag höchstens 1 MB (geschätzte Größe als JSON), alle
   Daten eines Laufs höchstens 20 MB; Fehlertexte 16 KB. Darüber wird gekürzt, immer gleich: Schlüssel sortiert, Listen
   und Objekte behalten die ersten Einträge, Texte den Anfang (nie mitten in einem Zeichen). `truncated` nennt jede
@@ -404,6 +408,57 @@ GET /api/v1/runs/{id}/steps/{action}[?run=N][&entry=N]
 - `404` „no data kept for this run“, wenn der Lauf nicht der zuletzt im Editor gestartete ist (oder keine Daten hat);
   `404` „no data for this step“ für eine unbekannte Action, Ausführung oder einen Eintrag; `400` für `run` oder `entry`,
   die keine Zahl ab 1 sind. Wie alle Endpunkte nur lokal und ohne fremden `Origin` (`403`).
+
+## Ergebnis der Links (`/runs/{id}/links`)
+
+Seit E23d1 hält der Server für denselben Lauf wie die [Daten je Schritt](#daten-je-schritt-runsidsteps) je Link, ob
+er gefolgt ist und warum – für Canvas und Tab „Data“ (Mockup E23d, Editor mit E23d2). Gleiche Regeln: nur im
+Speicher, nur der letzte Lauf aus dem Editor, nicht in der Run-Historie, im Log oder an Plugins; kein eigenes
+SSE-Ereignis, der Editor holt die Ergebnisse nach dem Ende des Laufs.
+
+```
+GET /api/v1/runs/{id}/links
+→ 200 {"runId": "01M8…", "links": [
+  {"index": 0, "from": "start", "to": "fetch", "kind": "success", "result": "followed", "reason": "status",
+   "evaluations": 1, "source": {"run": 1, "status": "succeeded", "durationMs": 0}},
+  {"index": 2, "from": "fetch", "to": "no-import", "kind": "expression", "result": "not followed", "reason": "condition",
+   "evaluations": 1, "source": {"run": 1, "status": "succeeded", "durationMs": 812},
+   "when": "{{ result.output.count == 0 || params.DRY_RUN }}", "value": false,
+   "parts": [{"code": "result.output.count == 0", "type": "boolean", "value": false},
+             {"code": "result.output.count", "path": true, "type": "integer", "value": 12},
+             {"code": "params.DRY_RUN", "type": "boolean", "value": false}]},
+  {"index": 3, "from": "save", "to": "notify", "kind": "success", "result": "not followed", "reason": "status",
+   "evaluations": 1, "source": {"run": 1, "status": "failed", "durationMs": 412}},
+  {"index": 5, "from": "notify", "to": "report", "kind": "success", "result": "not evaluated", "reason": "source skipped",
+   "evaluations": 0, "source": {"run": 1, "status": "skipped", "durationMs": 0}},
+  {"index": 7, "from": "fetch", "to": "archive", "kind": "success", "disabled": true, "evaluations": 0}
+]}
+```
+
+- `links` nennt alle Links der Datei in ihrer Reihenfolge (`index` wie `links[i]`; Fehlermeldungen zählen ab 1:
+  „link #3“), mit `kind` (`success`, `failure`, `always`, `expression`), `loop` und `disabled`. Deaktivierte Links
+  haben kein Ergebnis.
+- `result`: `followed`, `not followed` oder `not evaluated`; fehlt, solange die Quelle noch läuft. `reason`:
+  `status` (der Status der Quelle entscheidet: `success`, `failure`, `always`), `condition` (der Wert von `when`),
+  `error` (die Bedingung ließ sich nicht auswerten; `error` mit dem Text der Engine, der Lauf scheitert wie bisher),
+  `source skipped` (Quelle übersprungen), `join timed out` (das Ziel wartete nicht länger, `joinTimeout`; endet die
+  Quelle später, bleibt es dabei) und `run ended` (der Lauf endete vorher: `core.success`, `core.abort`, Abbruch,
+  Grenze).
+- `continueOnError: true`: die Quelle ist gescheitert, zählt aber als erfolgreich.
+- `source` ist die Ausführung der Quelle, nach der der Link ausgewertet wurde (`run` wie `?run=` bei `/steps`), mit
+  Status und Dauer; fehlt, wenn die Quelle nie lief.
+- `evaluations` zählt die Auswertungen (eine Quelle in einer Schleife läuft mehrfach); alle übrigen Felder gelten für
+  die letzte. Links werden einmal nach dem ganzen Schritt ausgewertet, nicht je Eintrag von `forEach`.
+- Nur bei `kind: expression`: `when` ist die Bedingung nach `${…}`, `value` ihr Wert (`true`/`false`, fehlt bei
+  `error`), `parts` die Operanden von `&&`, `||` und `!` auf oberster Ebene (ohne Literale) und, mit `path: true`,
+  die Pfade daraus (`result.output.count`, `results["x"].output`), höchstens 10 Zeilen, jeweils neu ausgewertet in
+  derselben Umgebung wie die Bedingung. `code` ist der Text des Teils (vom Parser geschrieben, Leerzeichen können
+  abweichen), `type` einer von `null`, `boolean`, `integer`, `number`, `text`, `date`, `duration`, `list`, `object`.
+  Listen und Objekte haben statt `value` die Zahl der Einträge bzw. Schlüssel (`size`); Texte sind auf 200 Zeichen
+  gekürzt (`truncated: true`). Ein Teil, der sich nicht auswerten lässt, hat `error`; die übrigen haben ihren Wert.
+- Werte, Texte und Fehler sind maskiert wie im Log; `when`, `parts` und Fehler zählen zur Grenze von 20 MB je Lauf.
+  Ist sie erreicht, behält ein Link nur Ergebnis, Grund und Fehler (`dropped: true`).
+- `404` „no data kept for this run“ wie bei `/steps`; nur lokal und ohne fremden `Origin` (`403`).
 
 ## HTTP-Trigger (eigener Listener)
 

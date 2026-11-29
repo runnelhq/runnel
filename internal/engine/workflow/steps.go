@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/model"
 )
 
@@ -14,10 +15,60 @@ const SkipReason = "no incoming link applies"
 // returned (E23a). The runs package sets it only for the runs started in the editor;
 // without it (nil) the engine collects nothing.
 type StepRecorder interface {
-	// Begin is called for each execution of an action (loops and join each run it again).
-	Begin(a *model.Action) StepTrace
+	// Begin is called for each execution of an action (loops and join each run it again)
+	// with the index of the link that started it (-1: none, e.g. the start action).
+	Begin(a *model.Action, startedBy int) StepTrace
 	// Skipped is called when an action is skipped, with the reason.
 	Skipped(a *model.Action, reason string)
+	// Link is called for each evaluation of an enabled link, and for the links that were
+	// not evaluated: their source was skipped, the join of their target timed out or the
+	// run ended before (E23d1).
+	Link(ev LinkEval)
+}
+
+// LinkResult is the result of a link in a run (E23d1).
+type LinkResult string
+
+// Results of a link.
+const (
+	LinkFollowed     LinkResult = "followed"
+	LinkNotFollowed  LinkResult = "not followed"
+	LinkNotEvaluated LinkResult = "not evaluated"
+)
+
+// LinkReason tells why a link was followed or not.
+type LinkReason string
+
+// Reasons of the result of a link.
+const (
+	// ReasonStatus: the status of the source decided (success, failure, always).
+	ReasonStatus LinkReason = "status"
+	// ReasonCondition: the value of the expression in when decided.
+	ReasonCondition LinkReason = "condition"
+	// ReasonError: the condition could not be evaluated; the run fails.
+	ReasonError         LinkReason = "error"
+	ReasonSourceSkipped LinkReason = "source skipped"
+	ReasonJoinTimedOut  LinkReason = "join timed out"
+	ReasonRunEnded      LinkReason = "run ended"
+)
+
+// LinkEval is one evaluation of a link (E23d1).
+type LinkEval struct {
+	// Link is the index of the link in the workflow.
+	Link   int
+	Result LinkResult
+	Reason LinkReason
+	// Source is the execution of the source that was evaluated; nil if the source did
+	// not run (then Status is Skipped or empty).
+	Source StepTrace
+	Status Status
+	// IgnoredError: the source failed, but continueOnError counts it as succeeded.
+	IgnoredError bool
+	// When is the condition after ${…}, Parts the values of its parts and Err the error
+	// of the evaluation (only for conditions with an expression).
+	When  string
+	Parts []expr.Part
+	Err   error
 }
 
 // StepTrace collects the data of one execution of an action. Attempt and Entry may be

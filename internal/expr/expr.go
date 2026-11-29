@@ -46,6 +46,11 @@ type Template struct {
 	parts []part
 	// whole is set when the value consists of exactly one expression.
 	whole bool
+	// roots are the names the expressions may use (Parts compiles its parts with them).
+	roots []string
+	// subs are the parts of a condition (Parts), found once.
+	partsOnce sync.Once
+	subs      []subPart
 }
 
 type part struct {
@@ -73,7 +78,7 @@ func Contains(s string) bool {
 // Compile parses the expressions of s. roots are the names an expression may use
 // (e.g. WorkflowRoots); any other name is an error.
 func Compile(s string, roots []string) (*Template, error) {
-	t := &Template{}
+	t := &Template{roots: roots}
 	rest := s
 	offset := 0
 	for {

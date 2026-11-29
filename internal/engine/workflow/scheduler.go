@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/model"
 )
 
@@ -44,6 +45,12 @@ type scheduler struct {
 	// trigger is, per action, the action whose link fired last; its result is "result"
 	// in the expressions of the action's configuration.
 	trigger map[string]string
+	// With a StepRecorder only (E23d1): startedBy is, per action, the index of the link
+	// that fired last, seen tells which links were passed to the recorder and late which
+	// links the join of their target no longer waits for (joinTimeout).
+	startedBy map[string]int
+	seen      []bool
+	late      []bool
 
 	links     []linkState     // by link index; only non-loop links are used
 	activated map[string]bool // for join all/first: action started (or skipped) in the current iteration
@@ -65,7 +72,7 @@ type scheduler struct {
 
 func newScheduler(ctx context.Context, r *Runner, runID string, rc *runContext) *scheduler {
 	ctx, cancel := context.WithCancel(ctx)
-	return &scheduler{
+	s := &scheduler{
 		r:          r,
 		ctx:        ctx,
 		cancel:     cancel,
@@ -80,6 +87,10 @@ func newScheduler(ctx context.Context, r *Runner, runID string, rc *runContext) 
 		joinGen:    map[string]int{},
 		timeouts:   make(chan joinTimeout),
 	}
+	if r.opts.Steps != nil {
+		s.startedBy, s.seen, s.late = map[string]int{}, make([]bool, len(r.w.Links)), make([]bool, len(r.w.Links))
+	}
+	return s
 }
 
 type joinTimeout struct {
@@ -91,6 +102,7 @@ type joinTimeout struct {
 // run executes the workflow until no action is running and none can start any more.
 func (s *scheduler) run() (Status, error) {
 	defer s.cancel()
+	defer s.unevaluated()
 	defer func() {
 		for _, t := range s.joinTimers {
 			t.Stop()
@@ -116,6 +128,27 @@ func (s *scheduler) run() (Status, error) {
 	}
 	s.warnUnreachedEnd()
 	return Succeeded, nil
+}
+
+// link passes the evaluation of a link to the StepRecorder (which must be set).
+func (s *scheduler) link(ev LinkEval) {
+	s.seen[ev.Link] = true
+	s.r.opts.Steps.Link(ev)
+}
+
+// unevaluated passes the links the run did not evaluate to the StepRecorder, if set:
+// their source did not run or ended after the run had been decided.
+func (s *scheduler) unevaluated() {
+	if s.seen == nil {
+		return
+	}
+	for _, out := range s.r.out {
+		for _, li := range out {
+			if !s.seen[li] {
+				s.link(LinkEval{Link: li, Result: LinkNotEvaluated, Reason: ReasonRunEnded})
+			}
+		}
+	}
 }
 
 // warnUnreachedEnd warns when a workflow with a core.success action ended without
@@ -170,7 +203,11 @@ func (s *scheduler) activate(id string) {
 	values := s.rc.values(s.rc.results[s.trigger[id]])
 	var trace StepTrace
 	if rec := s.r.opts.Steps; rec != nil {
-		trace = rec.Begin(a)
+		by, ok := s.startedBy[id]
+		if !ok {
+			by = -1
+		}
+		trace = rec.Begin(a, by)
 	}
 	go func() {
 		res, err := s.r.executeAction(s.ctx, s.runID, a, s.rc.scope, values, trace)
@@ -208,15 +245,19 @@ func (s *scheduler) finished(c completion) {
 		return
 	}
 
-	ok := c.err == nil
+	ok, ignored := c.err == nil, false
 	if !ok && a.ContinueOnError {
 		s.r.log(s.runID, a, slog.LevelWarn, fmt.Sprintf("error ignored (continueOnError): %v", c.err))
-		ok = true
+		ok, ignored = true, true
 	}
 
 	anyFired := false
 	for _, li := range s.r.out[a.ID] {
-		if s.follows(li, ok, result) {
+		var ev *LinkEval
+		if s.seen != nil && !s.late[li] { // a late link keeps "join timed out"
+			ev = &LinkEval{Link: li, Source: c.trace, Status: status, IgnoredError: ignored}
+		}
+		if s.follows(li, ok, result, ev) {
 			anyFired = true
 			s.fire(li)
 		} else {
@@ -230,25 +271,47 @@ func (s *scheduler) finished(c completion) {
 
 // follows reports whether a link is taken after an action with the given outcome.
 // An expression condition sees the action's result as "result" (ADR 0006); if it
-// cannot be evaluated, the link is not taken and the run fails.
-func (s *scheduler) follows(li int, ok bool, result map[string]any) bool {
+// cannot be evaluated, the link is not taken and the run fails. ev, if not nil, is
+// completed and passed to the StepRecorder, with the parts of the condition.
+func (s *scheduler) follows(li int, ok bool, result map[string]any, ev *LinkEval) bool {
 	l := s.r.w.Links[li]
+	taken, reason := false, ReasonStatus
 	switch kind, _ := l.Condition(); kind {
 	case model.OnSuccess:
-		return ok
+		taken = ok
 	case model.OnFailure:
-		return !ok
+		taken = !ok
 	case model.Always:
-		return true
+		taken = true
 	case model.OnExpression:
-		taken, err := s.r.condition(l.When, s.rc.scope, s.rc.values(result))
+		values := s.rc.values(result)
+		var (
+			when string
+			t    *expr.Template
+			err  error
+		)
+		taken, when, t, err = s.r.condition(l.When, s.rc.scope, values)
+		reason = ReasonCondition
 		if err != nil {
-			s.unhandled = append(s.unhandled, fmt.Errorf("link #%d (%s → %s): %w", li+1, l.From, l.To, err))
-			return false
+			err = fmt.Errorf("link #%d (%s → %s): %w", li+1, l.From, l.To, err)
+			s.unhandled = append(s.unhandled, err)
+			taken, reason = false, ReasonError
 		}
-		return taken
+		if ev != nil {
+			ev.When, ev.Err = when, err
+			if t != nil {
+				ev.Parts = t.Parts(values)
+			}
+		}
 	}
-	return false
+	if ev != nil {
+		ev.Result, ev.Reason = LinkNotFollowed, reason
+		if taken {
+			ev.Result = LinkFollowed
+		}
+		s.link(*ev)
+	}
+	return taken
 }
 
 // fire marks a link as taken. A loop link starts its target again (a new iteration);
@@ -256,6 +319,9 @@ func (s *scheduler) follows(li int, ok bool, result map[string]any) bool {
 func (s *scheduler) fire(li int) {
 	l := s.r.w.Links[li]
 	s.trigger[l.To] = l.From
+	if s.startedBy != nil {
+		s.startedBy[l.To] = li
+	}
 	if l.Loop {
 		s.resetIteration(l.To)
 		s.activated[l.To] = true
@@ -355,6 +421,9 @@ func (s *scheduler) skip(id string) {
 	s.rc.results[a.ID] = map[string]any{"id": a.ID, "type": a.Type, "status": string(Skipped), "success": false,
 		"output": nil, "durationMs": int64(0), "error": ""}
 	for _, li := range s.r.out[id] {
+		if s.seen != nil {
+			s.link(LinkEval{Link: li, Result: LinkNotEvaluated, Reason: ReasonSourceSkipped, Status: Skipped})
+		}
 		s.kill(li)
 	}
 }
@@ -373,6 +442,9 @@ func (s *scheduler) resetIteration(id string) {
 				continue
 			}
 			s.links[li] = pending
+			if s.late != nil {
+				s.late[li] = false
+			}
 			if !region[l.To] {
 				region[l.To] = true
 				queue = append(queue, l.To)
@@ -421,12 +493,16 @@ func (s *scheduler) joinTimedOut(jt joinTimeout) {
 	for _, li := range s.r.in[id] {
 		if s.links[li] == pending {
 			waiting = append(waiting, s.r.w.Links[li].From)
+			if s.seen != nil {
+				s.late[li] = true
+				s.link(LinkEval{Link: li, Result: LinkNotEvaluated, Reason: ReasonJoinTimedOut})
+			}
 		}
 	}
 	c := completion{actionID: id, start: s.r.opts.Now(),
 		err: fmt.Errorf("join timeout: still waiting for %v after %s", waiting, jt.after)}
 	if rec := s.r.opts.Steps; rec != nil {
-		c.trace = rec.Begin(s.r.actions[id]) // the action did not run; its failure is its data
+		c.trace = rec.Begin(s.r.actions[id], -1) // the action did not run; its failure is its data
 	}
 	s.finished(c)
 }

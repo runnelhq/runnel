@@ -34,8 +34,11 @@ type StepData struct {
 	Runs   int             `json:"runs"`
 	Status workflow.Status `json:"status"`
 	// Reason tells why a skipped action did not run.
-	Reason     string `json:"reason,omitempty"`
-	DurationMs int64  `json:"durationMs"`
+	Reason string `json:"reason,omitempty"`
+	// StartedBy is the index of the link that started the execution (links[i]; E23d1):
+	// with join all the one that fired last; nil for the start action and skipped steps.
+	StartedBy  *int  `json:"startedBy,omitempty"`
+	DurationMs int64 `json:"durationMs"`
 	// InputSources are the texts from the file of the fields of the input that held
 	// ${…} or {{ … }}, by path.
 	InputSources map[string]string `json:"inputSources,omitempty"`
@@ -107,11 +110,14 @@ type stepRecorder struct {
 	sources map[string]map[string]string // by action id
 	conns   map[string]*StepConnection   // by name; nil: cannot be shown
 	types   *connection.Registry
+	links   []linkData // by index in the workflow (E23d1)
 }
 
 type stepExec struct {
 	r        *stepRecorder
 	a        *model.Action
+	run      int // number of the execution, from 1
+	by       int // index of the link that started it; -1: none
 	status   workflow.Status
 	reason   string
 	duration time.Duration
@@ -127,17 +133,20 @@ type entryData struct {
 
 func newStepRecorder(w *model.Workflow, reg *action.Registry, mask *vars.Mask, resolve connection.Resolver, p *model.Project) *stepRecorder {
 	r := &stepRecorder{reg: reg, mask: mask, resolve: resolve, project: p, execs: map[string][]*stepExec{},
-		sources: map[string]map[string]string{}, conns: map[string]*StepConnection{}}
+		sources: map[string]map[string]string{}, conns: map[string]*StepConnection{}, links: make([]linkData, len(w.Links))}
+	for i, l := range w.Links {
+		r.links[i].link = l
+	}
 	for _, a := range w.Actions {
 		r.order = append(r.order, a.ID)
 	}
 	return r
 }
 
-func (r *stepRecorder) Begin(a *model.Action) workflow.StepTrace {
+func (r *stepRecorder) Begin(a *model.Action, startedBy int) workflow.StepTrace {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	e := &stepExec{r: r, a: a, status: StatusRunning}
+	e := &stepExec{r: r, a: a, run: len(r.execs[a.ID]) + 1, by: startedBy, status: StatusRunning}
 	r.execs[a.ID] = append(r.execs[a.ID], e)
 	return e
 }
@@ -145,7 +154,7 @@ func (r *stepRecorder) Begin(a *model.Action) workflow.StepTrace {
 func (r *stepRecorder) Skipped(a *model.Action, reason string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.execs[a.ID] = append(r.execs[a.ID], &stepExec{r: r, a: a, status: workflow.Skipped, reason: reason})
+	r.execs[a.ID] = append(r.execs[a.ID], &stepExec{r: r, a: a, run: len(r.execs[a.ID]) + 1, by: -1, status: workflow.Skipped, reason: reason})
 }
 
 func (e *stepExec) Entries(n int) {
@@ -436,6 +445,9 @@ func (r *stepRecorder) data(actionID string, run, entry int) (StepData, error) {
 	e := execs[run-1]
 	d := StepData{ActionID: actionID, Type: e.a.Type, Run: run, Runs: len(execs), Status: e.status, Reason: e.reason,
 		DurationMs: e.duration.Milliseconds(), StepIO: e.io}
+	if by := e.by; by >= 0 {
+		d.StartedBy = &by
+	}
 	if e.forEach {
 		d.Entries = make([]EntryState, len(e.entries))
 		for i, en := range e.entries {
