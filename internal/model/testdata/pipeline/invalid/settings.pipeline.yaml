@@ -1,10 +1,11 @@
-# Invalid copies, distribution and settings (S17c).
+# Invalid copies, distribution, maxErrors and settings (S17c, S17d).
 kind: Pipeline
 apiVersion: runnel/v1
 name: settings
 settings:
   batchSize: 1000
   bufferSize: 500
+  maxErrors: many
 transforms:
   - id: a
     type: core.dummy
@@ -12,8 +13,13 @@ transforms:
   - id: b
     type: core.dummy
     distribution: random
+    maxErrors: -1
   - id: c
     type: core.dummy
     distribution: distribute # roundRobin since R5b
+    maxErrors: "10"
+  - id: d
+    type: core.dummy
+    maxErrors: ${MAX}
 links:
   - { from: a, to: b }

@@ -27,3 +27,33 @@ links:
 		}
 	}
 }
+
+// BenchmarkRunErrorLink measures the cost per record of the error link (generate →
+// test.odd, half of the records to the error link), without and with maxErrors (S17d).
+func BenchmarkRunErrorLink(b *testing.B) {
+	for _, bc := range []struct{ name, settings, check string }{
+		{"unlimited", "", ""},
+		{"maxErrors", "settings: { maxErrors: 1000000 }\n", ", maxErrors: 1000000"},
+	} {
+		b.Run(bc.name, func(b *testing.B) {
+			p := parse(b, bc.settings+`transforms:
+  - { id: gen, type: core.generate-rows, with: { count: 100000, numberField: n } }
+  - { id: check, type: test.odd`+bc.check+` }
+  - { id: bad, type: core.dummy }
+links:
+  - { from: gen, to: check }
+  - { from: check, to: bad, type: error }
+`)
+			b.ReportAllocs()
+			for b.Loop() {
+				r, err := Prepare(p, Options{Registry: testRegistry(&collected{})})
+				if err != nil {
+					b.Fatal(err)
+				}
+				if res := r.Run(context.Background()); res.Status != Succeeded {
+					b.Fatal(res.Err)
+				}
+			}
+		})
+	}
+}
