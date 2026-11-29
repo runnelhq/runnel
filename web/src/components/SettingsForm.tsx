@@ -222,7 +222,7 @@ function HistorySection(props: { data: SettingsData; problems: Problem[]; onChan
   const latest = useRef(h);
   useEffect(() => {
     latest.current = h;
-  }, [props.data]); // h comes from props.data
+  }, [props.data]); // eslint-disable-line react-hooks/exhaustive-deps -- h comes from props.data
   const at = (p: string) => props.problems.filter((x) => x.path === p || !!x.path?.startsWith(p + "."));
   const set = (key: keyof HistoryValues, value: string | number | undefined) => {
     const next = { ...latest.current, [key]: value };

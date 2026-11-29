@@ -59,7 +59,7 @@ export function DataPanel(props: {
   const failedEntry = base?.entries?.find((e) => e.status === "failed")?.index;
   useEffect(() => {
     if (failedEntry && at.entry === undefined && base?.actionId === actionId && base.runId === run?.id) setPos({ ...at, entry: failedEntry });
-  }, [failedEntry, base, actionId]);
+  }, [failedEntry, base, actionId]); // eslint-disable-line react-hooks/exhaustive-deps -- at and run follow base
 
   const box = (content: ReactNode) => (
     <div data-testid="data" className="flex h-[412px] min-h-0 flex-col border-t border-border">

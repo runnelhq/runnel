@@ -256,7 +256,7 @@ function LogView(props: {
     setHighlight(line.i);
     atEnd.current = false;
     requestAnimationFrame(() => box.current?.querySelector(`[data-line="${line.i}"]`)?.scrollIntoView({ block: "nearest" }));
-  }, [focus]); // only on a new request
+  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps -- only on a new request
 
   if (!run) {
     return (

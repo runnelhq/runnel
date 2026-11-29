@@ -348,6 +348,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
       v.dispatch({ selection: { anchor: v.state.doc.length } });
     }
     return () => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the parent's ref to this editor is cleared, not a node rendered by React
       if (props.viewRef) props.viewRef.current = null;
       // A change still waiting for the pause is applied when the field goes away.
       if (timer.current && !large) commit();
@@ -355,6 +356,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
       view.current = null;
     };
     // The editor is created once; value, problems and context follow in the effects below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.multiline, large]);
 
   // Changes from outside (e.g. after undo or a reload) replace the text unless it is being edited.

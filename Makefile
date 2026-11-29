@@ -21,7 +21,7 @@ GOVULNCHECK_VERSION     := v1.9.0
 CYCLONEDX_GOMOD := bin/tools/$(CYCLONEDX_GOMOD_VERSION)/cyclonedx-gomod
 GOVULNCHECK     := bin/tools/$(GOVULNCHECK_VERSION)/govulncheck
 
-.PHONY: all web web-deps build build-go build-windows build-linux dist notices sbom package test e2e fuzz bench vulncheck lint fmt tidy clean
+.PHONY: all web web-deps lint-web build build-go build-windows build-linux dist notices sbom package test e2e fuzz bench vulncheck lint fmt tidy clean
 
 all: lint test build
 
@@ -32,6 +32,10 @@ web-deps:
 ## web: build the editor into internal/webui/dist (embedded into the binary)
 web: web-deps
 	cd web && npm run build
+
+## lint-web: check the editor's code with Oxlint
+lint-web: web-deps
+	cd web && npm run lint
 
 ## build: build the editor and the binary for the current platform into bin/
 build: web build-go
