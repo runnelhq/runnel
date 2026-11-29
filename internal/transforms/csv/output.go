@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/format"
@@ -173,108 +172,128 @@ func (t *output) write(ctx context.Context, f io.Writer, appending bool, comma r
 	if err != nil {
 		return 0, err
 	}
-	cw := stdcsv.NewWriter(w)
-	cw.Comma = comma
-	cw.UseCRLF = true // what Windows programs expect
-
-	codecs := map[string]codec{}
-	for i, f := range t.Fields {
-		codecs[f.Name] = t.codecs[i]
-	}
-	cols := t.cols
-	header := (t.Header == nil || *t.Header) && !appending
-	writeHeader := func() error {
-		if !header {
-			return nil
-		}
-		header = false
-		heads := cols
-		if t.heads != nil {
-			heads = t.heads
-		}
-		if err := t.writeRow(cw, heads, check); err != nil {
-			return fmt.Errorf("%s: header: %w", t.Path, err)
-		}
-		return nil
-	}
-	skipped := map[string]bool{}
-	var colCodecs []codec
-	var row []string
-	var n, seen int64 // records written, records received
+	s := t.newRowWriter(w, comma, check, appending, out)
 	for b := range in {
 		for _, r := range b {
-			if cols == nil {
-				cols = r.Names() // open schema without fields: the first record decides
-			}
-			if colCodecs == nil {
-				colCodecs = make([]codec, len(cols)) // looked up once, not per field and record
-				for i, c := range cols {
-					colCodecs[i] = codecs[c]
-				}
-			}
-			if err := writeHeader(); err != nil {
-				return n, err
-			}
-			seen++
-			row = row[:0]
-			var bad error
-			var badField string
-			for i, c := range cols {
-				// Records usually have the columns in this order: GetAt looks there first.
-				v, _ := r.GetAt(i, c)
-				s, err := colCodecs[i].Format(v)
-				if err == nil && check != nil {
-					err = check(s)
-				}
-				if err != nil {
-					bad, badField = fmt.Errorf("%s: record %d, field %q: %w", t.Path, seen, c, err), c
-					break
-				}
-				row = append(row, s)
-			}
-			if bad != nil {
-				// Not written: to an error link, or the pipeline stops.
-				if err := out.Fail(r, badField, bad); err != nil {
-					return n, err
-				}
-				continue
-			}
-			if len(t.Fields) == 0 && r.Len() > len(cols) {
-				for _, name := range r.Names() {
-					if !skipped[name] && !slices.Contains(cols, name) {
-						skipped[name] = true
-						out.Logf(levelWarn, "the field %q is not written: the first record has no such field; list the columns with fields:", name)
-					}
-				}
-			}
-			if err := cw.Write(row); err != nil {
-				return n, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
-			}
-			n++
-			if err := out.Emit(r); err != nil {
-				return n, err
+			if err := s.add(r); err != nil {
+				return s.n, err
 			}
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		return n, err
+		return s.n, err
 	}
-	// A file without records gets its header, if the columns are known.
-	if cols != nil {
-		if err := writeHeader(); err != nil {
-			return n, err
+	return s.n, s.finish(w, f)
+}
+
+// rowWriter writes the rows of one run.
+type rowWriter struct {
+	t         *output
+	out       *transform.Output
+	cw        *stdcsv.Writer
+	check     func(string) error // checks a value against the encoding; nil: any value
+	codecs    map[string]codec   // by field
+	cols      []string
+	colCodecs []codec // by column, looked up once, not per field and record
+	header    bool    // whether the header is still to be written
+	unwritten transform.Unwritten
+	row       []string
+	n, seen   int64 // records written, records received
+}
+
+func (t *output) newRowWriter(w io.Writer, comma rune, check func(string) error, appending bool, out *transform.Output) *rowWriter {
+	cw := stdcsv.NewWriter(w)
+	cw.Comma = comma
+	cw.UseCRLF = true // what Windows programs expect
+	codecs := map[string]codec{}
+	for i, f := range t.Fields {
+		codecs[f.Name] = t.codecs[i]
+	}
+	return &rowWriter{t: t, out: out, cw: cw, check: check, codecs: codecs, cols: t.cols,
+		header: (t.Header == nil || *t.Header) && !appending, unwritten: transform.Unwritten{}}
+}
+
+// add writes a record and passes it on, or sends it to an error link.
+func (s *rowWriter) add(r record.Record) error {
+	if s.cols == nil {
+		s.cols = r.Names() // open schema without fields: the first record decides
+	}
+	if s.colCodecs == nil {
+		s.colCodecs = make([]codec, len(s.cols))
+		for i, c := range s.cols {
+			s.colCodecs[i] = s.codecs[c]
 		}
 	}
-	cw.Flush()
-	if err := cw.Error(); err != nil {
-		return n, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
+	if err := s.writeHeader(); err != nil {
+		return err
+	}
+	s.seen++
+	if field, err := s.format(r); err != nil {
+		// Not written: to an error link, or the pipeline stops.
+		return s.out.Fail(r, field, err)
+	}
+	if len(s.t.Fields) == 0 {
+		s.unwritten.Warn(s.out, r, s.cols)
+	}
+	if err := s.cw.Write(s.row); err != nil {
+		return fmt.Errorf("cannot write %q: %w", s.t.Path, plain(err))
+	}
+	s.n++
+	return s.out.Emit(r)
+}
+
+// format puts the values of r into s.row; on error it returns the field that cannot be written.
+func (s *rowWriter) format(r record.Record) (string, error) {
+	s.row = s.row[:0]
+	for i, c := range s.cols {
+		// Records usually have the columns in this order: GetAt looks there first.
+		v, _ := r.GetAt(i, c)
+		str, err := s.colCodecs[i].Format(v)
+		if err == nil && s.check != nil {
+			err = s.check(str)
+		}
+		if err != nil {
+			return c, fmt.Errorf("%s: record %d, field %q: %w", s.t.Path, s.seen, c, err)
+		}
+		s.row = append(s.row, str)
+	}
+	return "", nil
+}
+
+// writeHeader writes the header once, if there is one.
+func (s *rowWriter) writeHeader() error {
+	if !s.header {
+		return nil
+	}
+	s.header = false
+	heads := s.cols
+	if s.t.heads != nil {
+		heads = s.t.heads
+	}
+	if err := s.t.writeRow(s.cw, heads, s.check); err != nil {
+		return fmt.Errorf("%s: header: %w", s.t.Path, err)
+	}
+	return nil
+}
+
+// finish writes the header of a file without records, if the columns are known, and
+// flushes the rows and the encoder w (not the file f).
+func (s *rowWriter) finish(w, f io.Writer) error {
+	if s.cols != nil {
+		if err := s.writeHeader(); err != nil {
+			return err
+		}
+	}
+	s.cw.Flush()
+	if err := s.cw.Error(); err != nil {
+		return fmt.Errorf("cannot write %q: %w", s.t.Path, plain(err))
 	}
 	if c, ok := w.(io.Closer); ok && w != f { // the encoder, not the file
 		if err := c.Close(); err != nil {
-			return n, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
+			return fmt.Errorf("cannot write %q: %w", s.t.Path, plain(err))
 		}
 	}
-	return n, nil
+	return nil
 }
 
 func (t *output) writeRow(cw *stdcsv.Writer, row []string, check func(string) error) error {

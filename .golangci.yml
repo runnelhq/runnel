@@ -41,12 +41,6 @@ linters:
       - path: internal/plugin/plugintest/
         linters: [dupl, gocognit]
       # Existing functions above the limit, one rule each; never add one (abbauen: Q-Refactor).
-      - path: internal/transforms/excel/output\.go
-        text: "`\\(\\*output\\)\\.write`" # 78, abbauen: Q-Refactor
-        linters: [gocognit]
-      - path: internal/transforms/csv/output\.go
-        text: "`\\(\\*output\\)\\.write`" # 74, abbauen: Q-Refactor
-        linters: [gocognit]
       - path: internal/model/workflow\.go
         text: "`\\(\\*Workflow\\)\\.validate`" # 71, abbauen: Q-Refactor
         linters: [gocognit]

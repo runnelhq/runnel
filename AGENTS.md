@@ -73,7 +73,7 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
 | `internal/sqldb/` | Datenbanken der Connections öffnen (Pool je Datenbank), Parameter `@name` im SQL erkennen und übergeben |
 | `internal/engine/pipeline/` | Pipeline-Engine: Goroutine je Transform, gepufferte Kanäle, Batches, Zähler |
 | `internal/record/` | Record: geordnete Felder (ADR 0007) |
-| `internal/transform/` | Schnittstelle Engine ↔ Transforms, Registry, Descriptors |
+| `internal/transform/` | Schnittstelle Engine ↔ Transforms, Registry, Descriptors, Warnung für Felder, die csv.output und excel.output nicht schreiben (`unwritten.go`) |
 | `internal/transforms/` | eingebaute Transforms: `transforms.go` (`Builtin()`), Aufbau wie `internal/actions/` |
 | `web/` | Editor (React, Vite, TypeScript, Tailwind); Anleitung `docs/dev/EDITOR.md` |
 | `examples/` | Beispiele, in Tests mitgeprüft |

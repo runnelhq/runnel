@@ -6,6 +6,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -269,5 +270,29 @@ func TestOutputErrorLink(t *testing.T) {
 	}
 	if len(logs) != 1 || logs[0].Msg != "wrote 2 rows to "+p {
 		t.Errorf("log %v", logs)
+	}
+}
+
+// BenchmarkOutput writes 10,000 records of 5 fields: text, whole and decimal numbers with
+// a pattern, a date with a pattern and true/false.
+func BenchmarkOutput(b *testing.B) {
+	rows := make([]record.Record, 10000)
+	day := record.DateOf(time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC))
+	amount := decimal.RequireFromString("1234.25")
+	for i := range rows {
+		rows[i] = record.New(record.Field{Name: "Name", Value: "Customer " + strconv.Itoa(i)}, record.Field{Name: "Nr", Value: int64(i)},
+			record.Field{Name: "Amount", Value: amount}, record.Field{Name: "Date", Value: day}, record.Field{Name: "Paid", Value: i%2 == 0})
+	}
+	path := filepath.Join(b.TempDir(), "bench.csv")
+	tr, err := newOutput(map[string]any{"path": path, "delimiter": ";", "fields": []any{map[string]any{"name": "Name"}, map[string]any{"name": "Nr"},
+		map[string]any{"name": "Amount", "format": "#.##0,00"}, map[string]any{"name": "Date", "format": "dd.MM.yyyy"}, map[string]any{"name": "Paid"}}})
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if out, _, err := transformtest.Run(context.Background(), tr, rows...); err != nil || len(out) != 10000 {
+			b.Fatal(len(out), err)
+		}
 	}
 }
