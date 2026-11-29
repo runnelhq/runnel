@@ -9,6 +9,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **HMAC-Signatur für HTTP-Trigger** (S38d): `auth: { hmac: { secret: ${secret:NAME}, header: … } }` nimmt nur
+  Anfragen an, deren Signatur über den rohen Body mit dem Secret stimmt – wie sie GitHub, Shopify, Stripe, Slack und
+  andere für Webhooks senden. Einstellbar sind Algorithmus (`sha256`, `sha512`), Kodierung (`hex`, `base64`), Präfix,
+  Signaturen in einer Liste `k=v,…` (`key`), die signierten Daten (`payload` mit `{body}` und `{timestamp}`) und ein
+  Zeitstempel mit `maxAge` gegen Wiederholungen. Sonst `401`. Rezepte in KONZEPT 5.3, Beispiel
+  `examples/http/triggers/github.yaml`.
 - **Daten je Schritt eines Workflows** (E23a, Server): Für den letzten im Editor gestarteten Lauf liefern
   `GET /api/v1/runs/{id}/steps` und `GET /api/v1/runs/{id}/steps/{action}` je Action, was sie bekommen und geliefert hat:
   `with:` nach Variablen und Ausdrücken mit dem Text aus der Datei, Secret-Felder nur als Referenz, die aufgelöste

@@ -16,3 +16,4 @@ variables:
 secretStore: inline
 secrets:
   release-token: example-token
+  github-webhook: example-webhook-secret

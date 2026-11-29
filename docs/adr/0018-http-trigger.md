@@ -59,7 +59,7 @@ with:
 - **Absicherung:** `auth: { token: … }` erwartet `Authorization: Bearer <token>` (falsch oder fehlend: `401`);
   `auth: none` ist ausdrücklich anzugeben und für das interne Netz gedacht. Das Token kommt bis zum Secret-Store (S39)
   aus einer Umgebungsvariablen (`${env:…}`). Eine HMAC-Signaturprüfung (für Anbieter mit eigenem Format) folgt später
-  als weitere `auth`-Variante. Ein Body-Limit gilt immer (1 MiB, fest, `413`).
+  als weitere `auth`-Variante (umgesetzt mit S38d, siehe Nachtrag 2026-11-29). Ein Body-Limit gilt immer (1 MiB, fest, `413`).
 
 ### Antwort
 
@@ -189,3 +189,55 @@ Alias für `http.respond` gibt es nicht, da noch kein Release erschienen ist; Wo
   bleiben wie im Nachtrag R5a.
 - Der alte Name `maxConcurrent` ist ein unbekanntes Feld, ohne Übergangszeit (bewusster Bruch vor 1.0,
   ADR 0029). Die `429`-Meldung nennt `maxConcurrentRuns`.
+
+## Nachtrag 2026-11-29 (S38d): HMAC
+
+Abgestimmt mit dem Maintainer: `auth: { hmac: … }` prüft eine HMAC-Signatur über den rohen Body. Es gibt **keine
+Anbieternamen im Kern** (kein `preset: github`); die Felder sind wie bei `paginate.style` nach dem Verfahren benannt, die
+Formate von GitHub, Shopify, Stripe und Slack stehen nur als Rezepte in KONZEPT 5.3.
+
+```yaml
+auth:
+  hmac:
+    secret: ${secret:github-webhook}   # Pflicht; nur ${secret:…} oder ${env:…}, nie Klartext (wie token)
+    header: X-Hub-Signature-256        # Pflicht
+    algorithm: sha256                  # sha256 (Standard) | sha512
+    encoding: hex                      # hex (Standard, Groß/Klein egal) | base64
+    prefix: "sha256="                  # optional, Groß/Klein egal
+    key: v1                            # optional: Header als Liste k=v,k=v; eine der Signaturen mit diesem Schlüssel muss passen
+    payload: "{body}"                  # Standard; {body} genau einmal, dazu {timestamp}
+    timestamp:                         # Pflicht genau dann, wenn payload {timestamp} enthält
+      header: X-Slack-Request-Timestamp  # eigener Header – oder key: t im Listen-Header (verlangt hmac.key); genau eins
+      maxAge: 5m                         # Standard 5m, > 0, höchstens 1h; in beide Richtungen
+```
+
+**Regeln:**
+
+- `runnel validate` meldet mit Position: unbekannte Felder, fehlendes `secret`/`header`, ungültige Header-Namen,
+  `algorithm` und `encoding` außerhalb der Liste, `payload` ohne genau ein `{body}` oder mit unbekannten Platzhaltern,
+  `{timestamp}` ohne `timestamp` und umgekehrt, `timestamp` mit keinem oder beiden von `header`/`key`, `timestamp.key`
+  ohne `hmac.key` (oder gleich ihm), `maxAge` außerhalb von (0, 1h]. `${secret:…}` ist im Trigger nur in
+  `with.auth.token` und `with.auth.hmac.secret` erlaubt; ob das Secret bzw. die Umgebungsvariable da ist, prüft das
+  Laden gegen das Projekt wie beim Token.
+- Ablauf einer Anfrage: Route, Methode, aktiviert → Body lesen (`MaxBody`, `413`) → Zeitstempel und Signatur prüfen →
+  Parameter. Beim Token bleibt die Prüfung vor dem Lesen des Bodys.
+- `{timestamp}` wird durch den Wert aus der Anfrage ersetzt, wie er gesendet wurde (Unix-Sekunden als Text); nur so
+  stimmt die Signatur des Absenders.
+- Ablehnung immer `401` (ohne `WWW-Authenticate`): `missing or wrong signature (expected the header …)` bzw.
+  `the signature timestamp is missing or outside <maxAge>`. Eine falsch kodierte Signatur ist eine falsche Signatur.
+- Das Environment für Plugins enthält auch die Umgebungsvariable eines HMAC-Secrets nicht (wie beim Token, ADR 0019).
+
+**Sicherheit:**
+
+- **Body vor der Prüfung:** Unangemeldete Anfragen lesen den Body bis `MaxBody` (1 MiB), bevor sie abgelehnt werden –
+  die Signatur hängt am Body. `ReadTimeout` des Listeners, das Body-Limit und TLS im Netz begrenzen den Aufwand; ein
+  Lauf startet erst nach der Prüfung.
+- **Vergleich zeitkonstant** mit `hmac.Equal` auf den dekodierten Bytes; mit `key` werden höchstens 8 Signaturen
+  verglichen, alle ohne Abbruch beim ersten Treffer.
+- **Wiederholung:** Mit `timestamp` werden alte Anfragen abgelehnt (`maxAge` in beide Richtungen, wegen abweichender
+  Uhren). Innerhalb von `maxAge` kann eine mitgeschnittene Anfrage wiederholt werden; Runnel merkt sich keine
+  Signaturen. Ohne `timestamp` (z. B. GitHub, Shopify) schützt nur TLS vor dem Mitschneiden.
+- **Geheimnisse:** Secret und berechnete Signatur erscheinen nie in Log oder Antwort; die Meldungen nennen nur die
+  Header. Die empfangene Signatur steht wie andere Header in `request.headers` – sie verrät das Secret nicht.
+- **Keine Anbieternamen im Kern:** Neue Anbieter brauchen keine neue Version, solange ihr Verfahren in die Felder
+  passt; Verfahren mit anderem Aufbau (z. B. signierte Header-Listen) wären eine neue Variante mit eigener Abstimmung.

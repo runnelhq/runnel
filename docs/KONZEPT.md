@@ -654,7 +654,7 @@ params: { MODE: full }       # feste Werte; die Anfrage kann sie nicht ändern
 with:
   method: POST               # GET, POST, PUT, PATCH, DELETE
   path: /hooks/import/{DAYS} # Platzhalter {name} werden zu Parametern des Ziels
-  auth: { token: ${env:IMPORT_TOKEN} }   # oder: auth: none
+  auth: { token: ${env:IMPORT_TOKEN} }   # oder: auth: none, oder auth: { hmac: … } (seit S38d)
   response: accepted         # sofort 202 mit der Lauf-ID; run: Antwort aus dem Lauf (seit S38b1)
   timeout: 30s               # nur bei run: so lange wartet der Aufrufer höchstens (Standard 30s)
   maxConcurrentRuns: 5       # laufende Runs dieses Triggers, darüber 429; Standard 4 (seit R5a), 0: kein eigenes Limit; bis R5b maxConcurrent
@@ -681,6 +681,42 @@ with:
 - **Absicherung:** `auth: { token: ${env:NAME} }` erwartet `Authorization: Bearer <token>` (sonst `401`). Das Token steht
   nur in einer Umgebungsvariablen, nie in der Datei; fehlt sie beim Laden, ist der Trigger inaktiv. `auth: none` ist
   ausdrücklich anzugeben.
+- **Signatur (HMAC, seit S38d):** `auth: { hmac: … }` prüft eine HMAC-Signatur über den rohen Body, wie sie viele
+  Dienste für Webhooks senden. Die Felder sind nach dem Verfahren benannt, nicht nach Anbietern:
+
+  ```yaml
+  auth:
+    hmac:
+      secret: ${secret:github-webhook}   # Pflicht; nur ${secret:…} oder ${env:…}
+      header: X-Hub-Signature-256        # Pflicht; Header mit der Signatur
+      algorithm: sha256                  # sha256 (Standard) | sha512
+      encoding: hex                      # hex (Standard, Groß/Klein egal) | base64
+      prefix: "sha256="                  # Text vor der Signatur (optional)
+      key: v1                            # Header ist eine Liste k=v,k=v; Signaturen = Werte mit diesem Schlüssel (optional)
+      payload: "{body}"                  # was signiert wird: {body} genau einmal, dazu {timestamp} (Standard {body})
+      timestamp:                         # nur zusammen mit {timestamp} in payload
+        header: X-Request-Timestamp      # Unix-Sekunden in eigenem Header – oder key: t im Listen-Header (mit hmac.key)
+        maxAge: 5m                       # Standard 5m, höchstens 1h; gilt in beide Richtungen
+  ```
+
+  - Ablauf: Route und Methode, dann wird der Body gelesen (Grenze 1 MiB, `413`), dann die Signatur geprüft, dann
+    werden die Parameter gelesen. Fehlt der Header, passt keine Signatur (auch: falsch kodiert), ist der Zeitstempel
+    fehlend, ungültig oder weiter als `maxAge` von der Uhr des Servers entfernt, oder fehlt das Secret: `401` mit einer
+    Meldung, die nur die Header nennt (z. B. `missing or wrong signature (expected the header X-Hub-Signature-256)`).
+    Verglichen wird zeitkonstant; mit `key` genügt eine passende von mehreren Signaturen (z. B. beim Wechsel des
+    Secrets).
+  - Der Zeitstempel ist Teil der signierten Daten und wehrt Wiederholungen alter Anfragen ab; gegen Wiederholungen
+    innerhalb von `maxAge` hilft er nicht.
+  - **Rezepte** (Formate der Anbieter, nur als Beispiele; maßgeblich ist deren Doku):
+
+    | Anbieter | `auth.hmac` |
+    |---|---|
+    | GitHub | `{ secret: …, header: X-Hub-Signature-256, prefix: "sha256=" }` |
+    | Shopify | `{ secret: …, header: X-Shopify-Hmac-Sha256, encoding: base64 }` |
+    | Stripe | `{ secret: …, header: Stripe-Signature, key: v1, payload: "{timestamp}.{body}", timestamp: { key: t } }` |
+    | Slack | `{ secret: …, header: X-Slack-Signature, prefix: "v0=", payload: "v0:{timestamp}:{body}", timestamp: { header: X-Slack-Request-Timestamp } }` |
+
+    Beispiel: `examples/http/triggers/github.yaml` mit einem `curl`-Aufruf, dessen Signatur `openssl` berechnet.
 - **Parameter:** Pfad-Platzhalter, Query und Body (JSON-Objekt oder Formular `application/x-www-form-urlencoded`) werden
   zu Parametern des Ziels; bei gleichem Namen gilt Pfad vor Query vor Body. Nicht deklarierte Felder werden ignoriert,
   feste `params` des Triggers gewinnen. JSON-Werte, die kein Text sind, kommen als JSON-Text an (für Parameter vom Typ
@@ -1051,11 +1087,11 @@ genau einem Anbieter – Runnel selbst, einem Plugin oder einer MCP-Connection (
 | Thema | Lösung |
 |---|---|
 | Netzwerk | Server bindet standardmäßig nur an `127.0.0.1` und nimmt nur Anfragen an `localhost`/`127.0.0.1` ohne fremden `Origin` an (Schutz vor DNS-Rebinding und Anfragen fremder Webseiten). Für Netzzugriff auf den Editor später `--listen 0.0.0.0:7300` + TLS (S40b, Backlog). HTTP-Trigger haben einen eigenen Listener, im Netz nur mit TLS (seit S40a) |
-| Authentifizierung | **Keine Benutzerverwaltung** ([ADR 0005](adr/0005-mehrbenutzerbetrieb.md)). Lokal-Modus ohne Zugangsschutz; im Netzmodus (S40b) ein gemeinsamer Zugangsschlüssel für den Server (+ TLS), gleichzeitig nutzbar als API-Token. HTTP-Trigger: Token je Trigger oder `auth: none` (seit S38a) |
+| Authentifizierung | **Keine Benutzerverwaltung** ([ADR 0005](adr/0005-mehrbenutzerbetrieb.md)). Lokal-Modus ohne Zugangsschutz; im Netzmodus (S40b) ein gemeinsamer Zugangsschlüssel für den Server (+ TLS), gleichzeitig nutzbar als API-Token. HTTP-Trigger: Token je Trigger oder `auth: none` (seit S38a), HMAC-Signatur über den Body (seit S38d) |
 | Mehrere Browser | Ein Server, beliebig viele Editoren; Konfliktschutz per ETag, Live-Hinweis bei Änderungen anderswo, Zusammenarbeit über Git |
 | Secrets | Über Secret-Quellen ([ADR 0022](adr/0022-connections-secrets.md)): lokaler Store je Projekt außerhalb des Projektordners, verschlüsselt mit AES-256-GCM, Schlüssel aus `RUNNEL_MASTER_KEY` (seit S39d1), unter Windows ohne ihn seit S39d2 per **DPAPI** (Benutzer bzw. Rechner für den Dienst, dessen Ordner nur Administratoren, SYSTEM und das Konto des Dienstes lesen); ein gesetzter `RUNNEL_MASTER_KEY` hat auch unter Windows Vorrang, etwa für Umzug, portablen Betrieb oder CI, schützt aber schwächer als DPAPI); dazu Umgebungsvariablen und später Tresore. `${secret:…}` nur in Connections, Secret-Quellen und `secret`-Feldern; Pflege mit `runnel secret`, im Editor nur setzen und löschen, nie anzeigen (API seit S39g1: nur `local`, nicht beim Windows-Dienst, später im Netzbetrieb nur mit `--allow-secret-changes`) |
 | Secrets im Log | Automatische Maskierung aller aufgelösten Secret-Werte in Logs, Fehlermeldungen, Vorschauen und Ergebnissen (exakter Wert, ab 4 Zeichen) |
-| HTTP-Trigger | Eigener Listener, getrennt vom Editor (Standard nur lokal; im Netz nur mit TLS – eigenes oder selbst erzeugtes Zertifikat – oder ausdrücklich `--triggers-insecure`, seit S40a); je Trigger ein Token (`Authorization: Bearer`) oder ausdrücklich `auth: none`, HMAC später; Body-Limit, `maxConcurrentRuns` ([ADR 0018](adr/0018-http-trigger.md)) |
+| HTTP-Trigger | Eigener Listener, getrennt vom Editor (Standard nur lokal; im Netz nur mit TLS – eigenes oder selbst erzeugtes Zertifikat – oder ausdrücklich `--triggers-insecure`, seit S40a); je Trigger ein Token (`Authorization: Bearer`), eine HMAC-Signatur über den Body (seit S38d) oder ausdrücklich `auth: none`; Body-Limit, `maxConcurrentRuns` ([ADR 0018](adr/0018-http-trigger.md)) |
 | Plugins | Start erst nach Freigabe je Projekt auf dem Rechner (`runnel plugins trust`, SHA-256 über den Plugin-Ordner, gespeichert außerhalb des Projekts; jede Änderung macht sie ungültig). Ohne Freigabe kein Code, auch nicht beim Prüfen oder Öffnen ([ADR 0019](adr/0019-plugin-protokoll.md), Nachtrag) |
 | Datenbanken | Werte nur als Parameter (`@name`), Ausdrücke im SQL-Text sind ein Fehler; Bezeichner nur über geprüfte Felder; TLS mit Zertifikatsprüfung, Abschalten nur ausdrücklich mit Warnung ([ADR 0022](adr/0022-connections-secrets.md)) |
 | Connections | Zugangsdaten einer HTTP-Connection nur an deren Host; SFTP nur mit bekanntem Hostschlüssel; FTPS nur mit vertrauenswürdigem Zertifikat oder dessen Fingerprint, TLS ab 1.2; FTP ohne TLS nur mit `insecure: true` und Warnung; „Test connection“ nur für gespeicherte Connections, 15 s |

@@ -31,6 +31,21 @@ with:
   path: /e2e/{GREETING}
   auth: none
 `,
+  "triggers/e2e-signed.yaml": `kind: Trigger
+apiVersion: runnel/v1
+name: e2e-signed
+type: http
+target: workflows/hello.workflow.yaml
+enabled: false
+with:
+  method: POST
+  path: /e2e-signed
+  auth:
+    hmac:
+      secret: \${env:RUNNEL_E2E_HMAC}
+      header: X-Hub-Signature-256
+      prefix: "sha256="
+`,
 };
 
 test.beforeEach(async ({ request }) => {
@@ -115,6 +130,19 @@ test("shows the address of an HTTP trigger and its sign-in", async ({ page }) =>
   await signIn.locator('[data-field="with.auth"]').getByRole("combobox").selectOption("token");
   await expect(signIn.locator('[data-field="with.auth.token"]').getByTestId("secret")).toContainText("${secret:e2e-hook-token}");
   await expect.poll(() => yaml(page)).toContain("  auth:\n    token: ${secret:e2e-hook-token}\n");
+});
+
+test("keeps a signature (hmac) that the form does not edit", async ({ page, request }) => {
+  const form = await open(page, "e2e-signed.yaml");
+  const signIn = form.getByRole("region", { name: "Sign-in" });
+  await expect(signIn.locator('[data-field="with.auth"]')).toContainText("changed in the YAML view");
+  await expect(signIn.getByRole("combobox")).toHaveCount(0);
+  await form.getByRole("switch", { name: "Enabled" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  const saved = await (await request.get("/api/v1/files/triggers/e2e-signed.yaml")).text();
+  expect(saved).not.toContain("enabled:");
+  expect(saved).toContain('  auth:\n    hmac:\n      secret: ${env:RUNNEL_E2E_HMAC}\n      header: X-Hub-Signature-256\n      prefix: "sha256="\n');
 });
 
 test("runs the target of the saved trigger now", async ({ page }) => {

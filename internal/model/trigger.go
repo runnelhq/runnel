@@ -91,8 +91,10 @@ type Trigger struct {
 	src      *source
 	schedule cron.Schedule
 	location *time.Location
-	// secrets reads ${secret:…} in the token of an http trigger (UseSecrets).
+	// secrets reads ${secret:…} in the token or HMAC secret of an http trigger (UseSecrets).
 	secrets func(store, name string) (string, error)
+	// hmac is the checked auth: { hmac: … } of an http trigger (S38d).
+	hmac *HMAC
 }
 
 // UseSecrets sets how the trigger reads secrets (ADR 0022): the stores of its
@@ -135,8 +137,8 @@ type TriggerSettings struct {
 	// Method is the HTTP method (http): GET, POST, PUT, PATCH or DELETE. Path (above) is
 	// the URL path with placeholders, e.g. /api/customers/{id}.
 	Method string `yaml:"method,omitempty" json:"method,omitempty" doc:"http: HTTP method of the calls (required for http)" schema:"enum=GET|POST|PUT|PATCH|DELETE,group=When"`
-	// Auth is none or { token: ${env:NAME} } (http).
-	Auth any `yaml:"auth,omitempty" json:"auth,omitempty" doc:"http: none, or a token the caller sends as Authorization: Bearer, e.g. { token: ${secret:import-token} } or { token: ${env:IMPORT_TOKEN} }" schema:"group=Sign-in"`
+	// Auth is none, { token: ${env:NAME} } or { hmac: { … } } (http).
+	Auth any `yaml:"auth,omitempty" json:"auth,omitempty" doc:"http: none, a token the caller sends as Authorization: Bearer, e.g. { token: ${secret:import-token} } or { token: ${env:IMPORT_TOKEN} }, or a signature of the body in a header, e.g. { hmac: { secret: ${secret:github-webhook}, header: X-Hub-Signature-256, prefix: sha256= } } with algorithm (sha256, sha512), encoding (hex, base64), key, payload and timestamp" schema:"group=Sign-in"`
 	// Response is accepted (default: 202 with the run id at once) or run (the caller
 	// waits for the answer of the run, at most timeout).
 	Response string `yaml:"response,omitempty" json:"response,omitempty" doc:"http: answer at once with 202 and the run id (accepted), or wait for the answer of the run (run)" schema:"enum=accepted|run,default=accepted,group=Answer"`
@@ -309,9 +311,9 @@ func (t *Trigger) validate() error {
 	if fieldsOf[t.Type] != nil {
 		errs = append(errs, t.unusedFields()...)
 	}
-	// Secrets only as the token of an http trigger (ADR 0022); its store is checked
-	// against the project (triggers.CheckTrigger).
-	errs = append(errs, checkSecrets(s, func(path string) bool { return path == "$.with.auth.token" }, nil)...)
+	// Secrets only as the token or HMAC secret of an http trigger (ADR 0022); its store
+	// is checked against the project (triggers.CheckTrigger).
+	errs = append(errs, checkSecrets(s, func(path string) bool { return path == "$.with.auth.token" || path == "$.with.auth.hmac.secret" }, nil)...)
 	return errs.errOrNil()
 }
 

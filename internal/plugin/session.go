@@ -122,13 +122,14 @@ func (s *Session) Close() {
 	wg.Wait()
 }
 
-// environ is the environment of Runnel without the variables that hold the tokens of
-// the http triggers of the project (ADR 0019): plugins get secrets only in their config.
+// environ is the environment of Runnel without the variables that hold the tokens and
+// HMAC secrets of the http triggers of the project (ADR 0019): plugins get secrets only
+// in their config.
 func environ(projectDir string) []string {
 	triggers, _ := model.LoadTriggers(projectDir)
 	var drop []string
 	for _, t := range triggers {
-		if v := t.TokenVariable(); v != "" {
+		if v := t.SecretVariable(); v != "" {
 			drop = append(drop, v)
 		}
 	}

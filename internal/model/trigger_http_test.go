@@ -26,7 +26,7 @@ func TestParseHTTPTrigger(t *testing.T) {
 		t.Fatal(err)
 	}
 	if tr.HTTPMethod() != "POST" || tr.Describe() != "POST /api/customers/{id}/orders" || tr.AuthNone() ||
-		tr.TokenVariable() != "RUNNEL_TEST_TOKEN" || strings.Join(tr.Placeholders(), ",") != "id" || len(tr.Segments()) != 4 {
+		tr.SecretVariable() != "RUNNEL_TEST_TOKEN" || strings.Join(tr.Placeholders(), ",") != "id" || len(tr.Segments()) != 4 {
 		t.Errorf("trigger %+v", tr)
 	}
 	t.Setenv("RUNNEL_TEST_TOKEN", "")
