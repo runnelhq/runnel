@@ -56,7 +56,7 @@ export function PreviewPanel(props: {
 
   return (
     <div data-testid="preview">
-      <div className="flex h-[34px] items-center gap-2.5 border-t border-border px-3 text-xs whitespace-nowrap text-muted-foreground">
+      <div className="flex h-8.5 items-center gap-2.5 border-t border-border px-3 text-xs whitespace-nowrap text-muted-foreground">
         <select aria-label="Records of" value={String(selected)} onChange={(e) => props.onSelect(e.target.value === "output" ? "output" : Number(e.target.value))} className={select + " font-mono"}>
           {choices.map((c) => (
             <option key={String(c)} value={String(c)}>
@@ -129,17 +129,17 @@ function cellText(v: unknown): string {
 function RecordTable(props: { records: PreviewRecords }) {
   const { fields, records } = props.records;
   if (records.length === 0) return <p className="m-0 border-t border-border px-3 py-2 text-xs text-muted-foreground">No records.</p>;
-  const cell = "h-[26px] max-w-[280px] truncate border-r border-b border-border px-3 font-mono text-2xs whitespace-nowrap";
+  const cell = "h-6.5 max-w-70 truncate border-r border-b border-border px-3 font-mono text-2xs whitespace-nowrap";
   return (
-    <div className="h-[196px] overflow-auto border-t border-border text-xs">
+    <div className="h-49 overflow-auto border-t border-border text-xs">
       <table role="table" aria-label="Records" className="min-w-full border-collapse">
         <thead>
           <tr>
-            <th className="sticky top-0 z-[1] h-[30px] w-11 border-r border-b border-border bg-muted px-3 text-right font-medium text-muted-foreground">#</th>
+            <th className="sticky top-0 z-[1] h-7.5 w-11 border-r border-b border-border bg-muted px-3 text-right font-medium text-muted-foreground">#</th>
             {fields.map((f) => (
               <th
                 key={f.name}
-                className={"sticky top-0 z-[1] h-[30px] border-r border-b border-border bg-muted px-3 text-left font-medium whitespace-nowrap" + (errorFields.has(f.name) ? " text-muted-foreground" : "")}
+                className={"sticky top-0 z-[1] h-7.5 border-r border-b border-border bg-muted px-3 text-left font-medium whitespace-nowrap" + (errorFields.has(f.name) ? " text-muted-foreground" : "")}
               >
                 {f.name}
                 <span className="block font-mono text-[10px] leading-none font-normal text-muted-foreground">{f.type || "null"}</span>
@@ -182,7 +182,7 @@ function RecordJSON(props: { records: PreviewRecords }) {
   const { fields, records } = props.records;
   const objects = records.map((row) => Object.fromEntries(fields.map((f, j) => [f.name, row[j] ?? null])));
   return (
-    <pre data-testid="preview-json" className="m-0 h-[196px] overflow-auto border-t border-border px-3 py-2 font-mono text-2xs leading-relaxed text-foreground">
+    <pre data-testid="preview-json" className="m-0 h-49 overflow-auto border-t border-border px-3 py-2 font-mono text-2xs leading-relaxed text-foreground">
       {JSON.stringify(objects, null, 2)}
     </pre>
   );

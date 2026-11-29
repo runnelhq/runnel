@@ -46,7 +46,7 @@ export function SecretsOverview(props: { info: SecretsInfo | null }) {
       aria-pressed={filter === f}
       onClick={() => setFilter(f)}
       className={
-        "inline-flex h-6 cursor-pointer items-center gap-[5px] rounded-full border bg-background px-[9px] text-2xs " +
+        "inline-flex h-6 cursor-pointer items-center gap-1.25 rounded-full border bg-background px-2.25 text-2xs " +
         (filter === f ? "border-primary text-foreground shadow-[0_0_0_1px_var(--primary)]" : "border-border text-muted-foreground")
       }
     >
@@ -103,7 +103,7 @@ export function SecretsOverview(props: { info: SecretsInfo | null }) {
                       </td>
                     );
                   })}
-                  <td className={td + " w-[30px] text-right text-muted-foreground" + (isOpen ? " border-b-0" : "")}>
+                  <td className={td + " w-7.5 text-right text-muted-foreground" + (isOpen ? " border-b-0" : "")}>
                     <button type="button" aria-expanded={isOpen} aria-label={`Details of ${s.name}`} className="cursor-pointer border-0 bg-transparent p-0 text-muted-foreground">
                       {isOpen ? <ChevronUpIcon width={13} height={13} /> : <ChevronIcon open width={13} height={13} />}
                     </button>
@@ -129,8 +129,8 @@ export function SecretsOverview(props: { info: SecretsInfo | null }) {
                           const a = advice(s, e, st, info, actions, true);
                           const x = stateOf(st);
                           return (
-                            <div key={e} data-env={e || "project"} className="rounded-md border border-border bg-background px-[9px] py-[7px] text-2xs">
-                              <div className="mb-[3px] flex items-center gap-1.5 font-semibold">
+                            <div key={e} data-env={e || "project"} className="rounded-md border border-border bg-background px-2.25 py-1.75 text-2xs">
+                              <div className="mb-0.75 flex items-center gap-1.5 font-semibold">
                                 <span className={"font-bold " + signClass[x]}>{signOf(x)}</span>
                                 {e || "project"}
                                 <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground">{st.store}</span>
@@ -204,7 +204,7 @@ export function SecretsOverview(props: { info: SecretsInfo | null }) {
               as administrator, and check them there:
             </>
           )}
-          <div className="mt-[5px] flex flex-wrap items-center gap-1.5">
+          <div className="mt-1.25 flex flex-wrap items-center gap-1.5">
             <Command text={`runnel secret set ${example} --service`} />
             <Command text="runnel secret missing --service" />
           </div>
@@ -248,8 +248,8 @@ export function SecretsReadOnly(props: { info: SecretsInfo | null }) {
   );
 }
 
-const th = "border-b border-border px-2 pt-1 pb-[5px] text-left align-bottom text-[10px] font-semibold tracking-[.05em] whitespace-nowrap text-muted-foreground uppercase";
-const td = "border-b border-border px-2 py-[7px] align-top";
+const th = "border-b border-border px-2 pt-1 pb-1.25 text-left align-bottom text-[10px] font-semibold tracking-[.05em] whitespace-nowrap text-muted-foreground uppercase";
+const td = "border-b border-border px-2 py-1.75 align-top";
 
 function Command(props: { text: string }) {
   return (

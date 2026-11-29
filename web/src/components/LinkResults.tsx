@@ -13,7 +13,7 @@ export const statusChip: Record<string, [string, string]> = {
   cancelled: ["■ Cancelled", "bg-muted text-muted-foreground"],
   running: ["Running", "bg-muted text-muted-foreground"],
 };
-const chip = "inline-flex h-5 shrink-0 items-center gap-[5px] rounded-full px-2 text-2xs font-semibold whitespace-nowrap";
+const chip = "inline-flex h-5 shrink-0 items-center gap-1.25 rounded-full px-2 text-2xs font-semibold whitespace-nowrap";
 const label = "text-2xs font-semibold tracking-[.06em] text-muted-foreground uppercase";
 const textButton = "cursor-pointer border-0 bg-transparent p-0 text-2xs font-medium whitespace-nowrap text-primary underline underline-offset-2";
 
@@ -35,7 +35,7 @@ export function OutcomePill(props: { result: LinkResult }) {
 export function KindSymbol(props: { kind: string; size?: number }) {
   return (
     <span
-      className="inline-grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full border-[1.5px] border-current bg-card px-[3px] text-[10px] font-bold"
+      className="inline-grid h-4.5 min-w-4.5 shrink-0 place-items-center rounded-full border-[1.5px] border-current bg-card px-0.75 text-[10px] font-bold"
       style={{ color: linkColors[props.kind as keyof typeof linkColors] }}
     >
       {linkSymbols[props.kind as keyof typeof linkSymbols]}
@@ -52,29 +52,29 @@ export function Legend(props: { history: boolean; derived: boolean; onHide: () =
       <path d="M1,4 L25,4" stroke="var(--link-success)" strokeWidth={2} strokeDasharray={lineStyle[r][0]} strokeLinecap={r === "not evaluated" ? "round" : undefined} opacity={lineStyle[r][1]} />
     </svg>
   );
-  const sign = "inline-flex h-4 items-center gap-[3px] rounded-full border bg-card px-[5px] font-mono text-[10px] leading-none font-semibold";
+  const sign = "inline-flex h-4 items-center gap-0.75 rounded-full border bg-card px-1.25 font-mono text-[10px] leading-none font-semibold";
   return (
     <div
       role="note"
       aria-label={props.history ? "Links in this run" : "Links in the last run"}
-      className="flex min-h-[30px] flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-md py-1 border border-border bg-card pr-1.5 pl-2.5 text-2xs whitespace-nowrap text-muted-foreground shadow-sm"
+      className="flex min-h-7.5 flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-md py-1 border border-border bg-card pr-1.5 pl-2.5 text-2xs whitespace-nowrap text-muted-foreground shadow-sm"
     >
       {/* On a narrow canvas without its title, so that it stays on one line next to the zoom buttons. */}
       <span className={label + " @max-[56rem]:hidden"}>{props.history ? "Links in this run" : "Links in the last run"}</span>
-      <span className="inline-flex items-center gap-[5px]">{line("followed")}Followed</span>
-      <span className="inline-flex items-center gap-[5px]">
+      <span className="inline-flex items-center gap-1.25">{line("followed")}Followed</span>
+      <span className="inline-flex items-center gap-1.25">
         {line("not followed")}
         <span className={sign + " border-border"}>
           <OutcomeSign />
         </span>
         Not followed
       </span>
-      <span className="inline-flex items-center gap-[5px]">
+      <span className="inline-flex items-center gap-1.25">
         {line("not evaluated")}
         <span className={sign + " border-dashed border-border"}>–</span>Not evaluated
       </span>
       {!props.derived && (
-        <span className="inline-flex items-center gap-[5px]">
+        <span className="inline-flex items-center gap-1.25">
           <span className={sign + " border-link-expression text-expression"}>true</span>
           <span className={sign + " border-border"}>
             <OutcomeSign value="false" />
@@ -146,7 +146,7 @@ export function LinkCard(props: {
       role="dialog"
       aria-label={`Link ${o.from} → ${o.to} in the ${props.derived ? "run" : "last run"}`}
       data-testid="link-card"
-      className="nodrag nopan absolute z-10 w-[420px] rounded-lg border border-border bg-popover text-xs text-popover-foreground shadow-md"
+      className="nodrag nopan absolute z-10 w-105 rounded-lg border border-border bg-popover text-xs text-popover-foreground shadow-md"
       style={props.style}
     >
       <div className="flex h-10 items-center gap-2 border-b border-border pr-1.5 pl-3 whitespace-nowrap">
@@ -225,7 +225,7 @@ export function LinkCard(props: {
       <div className={sec}>
         {head("Source")}
         <div className="flex items-center gap-2">
-          <span className="grid size-[22px] shrink-0 place-items-center rounded-sm" style={{ background: d ? tileColor(d) : "var(--rn-kategorie-allgemein)", color: "var(--rn-tiefe-0)" }}>
+          <span className="grid size-5.5 shrink-0 place-items-center rounded-sm" style={{ background: d ? tileColor(d) : "var(--rn-kategorie-allgemein)", color: "var(--rn-tiefe-0)" }}>
             <ActionIcon type={props.sourceType} known={!!d} width={13} height={13} />
           </span>
           <b className="font-semibold">{o.from}</b>
@@ -239,7 +239,7 @@ export function LinkCard(props: {
           </div>
         )}
       </div>
-      <div className="flex h-[34px] items-center gap-3 rounded-b-lg border-t border-border bg-muted px-3 text-2xs">
+      <div className="flex h-8.5 items-center gap-3 rounded-b-lg border-t border-border bg-muted px-3 text-2xs">
         {!props.derived && props.onShowData && status && status !== "skipped" && (
           <button type="button" className={textButton} onClick={() => props.onShowData!(o.from)}>
             Show data of {o.from}
@@ -336,7 +336,7 @@ export function LinkRow(props: { outcome: LinkOutcome; started?: boolean; join?:
         {why}
         {props.started && " · started this step"}
       </span>
-      <button type="button" title="Select the link on the canvas" onClick={() => props.onShow(o.index)} className="h-[22px] cursor-pointer rounded-md border-0 bg-transparent px-[7px] text-2xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+      <button type="button" title="Select the link on the canvas" onClick={() => props.onShow(o.index)} className="h-5.5 cursor-pointer rounded-md border-0 bg-transparent px-1.75 text-2xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
         Show link
       </button>
     </div>

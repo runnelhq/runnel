@@ -18,10 +18,10 @@ export interface StepsState {
 
 const label = "text-2xs font-semibold tracking-[.06em] text-muted-foreground uppercase";
 const smallButton =
-  "inline-flex h-[22px] cursor-pointer items-center gap-1 rounded-md border border-input bg-background px-[7px] text-2xs font-medium whitespace-nowrap text-foreground hover:bg-muted disabled:cursor-default disabled:opacity-50";
+  "inline-flex h-5.5 cursor-pointer items-center gap-1 rounded-md border border-input bg-background px-1.75 text-2xs font-medium whitespace-nowrap text-foreground hover:bg-muted disabled:cursor-default disabled:opacity-50";
 const iconButton = "inline-grid size-6 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground disabled:opacity-40";
 const segment =
-  "cursor-pointer rounded-sm border-0 bg-transparent px-[7px] py-px text-2xs whitespace-nowrap text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm";
+  "cursor-pointer rounded-sm border-0 bg-transparent px-1.75 py-px text-2xs whitespace-nowrap text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm";
 const copy = (text: string) => void navigator.clipboard?.writeText(text);
 const viewKey = "runnel.data.view";
 type View = "tree" | "table" | "json";
@@ -62,7 +62,7 @@ export function DataPanel(props: {
   }, [failedEntry, base, actionId]); // eslint-disable-line react-hooks/exhaustive-deps -- at and run follow base
 
   const box = (content: ReactNode) => (
-    <div data-testid="data" className="flex h-[412px] min-h-0 flex-col border-t border-border">
+    <div data-testid="data" className="flex h-103 min-h-0 flex-col border-t border-border">
       {content}
     </div>
   );
@@ -72,7 +72,7 @@ export function DataPanel(props: {
         <p className="mt-0 mb-2.5">
           Run the workflow (F5) to see the data of each step: what reached it and what it returned. Select a step on the canvas to show its data here.
         </p>
-        <button type="button" onClick={props.onRun} className={smallButton.replace("h-[22px]", "h-7") + " px-2.5 text-xs"}>
+        <button type="button" onClick={props.onRun} className={smallButton.replace("h-5.5", "h-7") + " px-2.5 text-xs"}>
           <PlayIcon width={13} height={13} className="text-status-success" />
           Run <kbd className="font-mono text-[10px] opacity-75">F5</kbd>
         </button>
@@ -205,7 +205,7 @@ export function DataPanel(props: {
       {headOf(base.status, base.durationMs, [extra, byText && `started by ${byText}`].filter(Boolean).join(" · ") || undefined, shown ?? base)}
       {joined && (
         <div data-testid="incoming-links" className="shrink-0 border-b border-border px-3 pt-1.5 pb-2">
-          <div className="flex h-[22px] items-center gap-2 text-2xs text-muted-foreground">
+          <div className="flex h-5.5 items-center gap-2 text-2xs text-muted-foreground">
             <span className={label}>Incoming links</span>
             <span className="font-mono text-foreground">join: {action?.join ?? "all"}</span>
             <span>– {joinText[action?.join ?? "all"] ?? ""}</span>
@@ -287,7 +287,7 @@ function useStep(runId: string | null, action: string | null, run?: number, entr
 function Empty(props: { icon: ReactNode; title: string; children?: ReactNode; wide?: boolean }) {
   return (
     <div className="grid min-h-0 flex-1 place-items-center overflow-auto p-4">
-      <div className={(props.wide ? "max-w-[900px]" : "max-w-[460px]") + " text-center text-xs text-muted-foreground"}>
+      <div className={(props.wide ? "max-w-225" : "max-w-115") + " text-center text-xs text-muted-foreground"}>
         <div className="mb-2 inline-grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">{props.icon}</div>
         <h3 className="mt-0 mb-1 text-sm font-semibold text-foreground">{props.title}</h3>
         {props.children}
@@ -375,7 +375,7 @@ export function Stepper(props: { what: string; n: number; of: number; onChoose: 
 function Strip(props: { entries: { index: number; status: string }[]; current?: number; onChoose: (n: number) => void }) {
   const from = Math.max(0, Math.min((props.current ?? 1) - 15, props.entries.length - 30));
   return (
-    <div aria-label="Entries" className="flex gap-[3px]">
+    <div aria-label="Entries" className="flex gap-0.75">
       {props.entries.slice(from, from + 30).map((e) => {
         const ok = e.status === "succeeded" || e.status === "running";
         const err = e.status === "failed";
@@ -389,7 +389,7 @@ function Strip(props: { entries: { index: number; status: string }[]; current?: 
             aria-current={on || undefined}
             onClick={() => props.onChoose(e.index)}
             className={
-              "grid h-5 w-[22px] cursor-pointer place-items-center rounded-sm border font-mono text-[10px] font-semibold tabular-nums " +
+              "grid h-5 w-5.5 cursor-pointer place-items-center rounded-sm border font-mono text-[10px] font-semibold tabular-nums " +
               (on
                 ? "border-node-selected bg-accent text-accent-foreground"
                 : err
@@ -522,7 +522,7 @@ function Group(props: { open: boolean; onToggle: () => void; right: string; chil
       type="button"
       aria-expanded={props.open}
       onClick={props.onToggle}
-      className="flex h-[26px] w-full cursor-pointer items-center gap-1.5 border-0 border-b border-border bg-muted px-3 text-left text-2xs font-semibold text-muted-foreground"
+      className="flex h-6.5 w-full cursor-pointer items-center gap-1.5 border-0 border-b border-border bg-muted px-3 text-left text-2xs font-semibold text-muted-foreground"
     >
       <ChevronIcon open={props.open} width={11} height={11} className="shrink-0" />
       {props.children}
@@ -553,7 +553,7 @@ function InputEntry(props: { name: string; value: unknown; path: string; depth: 
         </span>
         <span className="min-w-0 font-mono [overflow-wrap:anywhere]">
           {secret ? (
-            <span className="inline-flex items-center gap-[5px]" title="The value never leaves the server">
+            <span className="inline-flex items-center gap-1.25" title="The value never leaves the server">
               <LockIcon width={12} height={12} className="text-muted-foreground" />
               <span className="tracking-[.1em]">***</span>
               {typeof value === "string" && value.includes("${") && <span className="text-[10px] text-expression">{value}</span>}
@@ -754,9 +754,9 @@ export function Tree(props: {
         </span>
         <span className="text-[10px] text-muted-foreground">{t}</span>
         <span className={"truncate " + (container || t === "null" ? "font-sans text-muted-foreground italic" : t === "string" ? "" : "text-expression")}>
-          {cut && props.cutSign && <span className="mr-[3px] font-bold text-warning not-italic">⚠</span>}
+          {cut && props.cutSign && <span className="mr-0.75 font-bold text-warning not-italic">⚠</span>}
           {v === "***" ? (
-            <span className="inline-flex items-center gap-[5px]" title="Secrets show as ***">
+            <span className="inline-flex items-center gap-1.25" title="Secrets show as ***">
               <LockIcon width={12} height={12} className="text-muted-foreground" />
               ***
             </span>
@@ -825,8 +825,8 @@ function findTable(v: unknown): TableData | null {
 
 function Table(props: { table: TableData; selected: string | null; base: string; onSelect: (rel: string) => void }) {
   const { rel, list, columns } = props.table;
-  const th = "sticky top-0 z-[1] h-[30px] border-r border-b border-border bg-muted px-2.5 text-left text-2xs font-medium whitespace-nowrap";
-  const td = "h-6 max-w-[180px] cursor-pointer truncate border-r border-b border-border px-2.5 font-mono text-2xs whitespace-nowrap";
+  const th = "sticky top-0 z-[1] h-7.5 border-r border-b border-border bg-muted px-2.5 text-left text-2xs font-medium whitespace-nowrap";
+  const td = "h-6 max-w-45 cursor-pointer truncate border-r border-b border-border px-2.5 font-mono text-2xs whitespace-nowrap";
   return (
     <table aria-label="Output as table" className="min-w-full border-collapse">
       <thead>
@@ -942,9 +942,9 @@ function StepLog(props: { lines: RunView["log"]; open: boolean; entry?: number; 
         </button>
       </div>
       {open && (
-        <div className="max-h-[132px] overflow-auto">
+        <div className="max-h-33 overflow-auto">
           {props.lines.map((l, i) => (
-            <div key={i} className={"grid min-h-[22px] grid-cols-[88px_44px_1fr] items-center gap-2 px-3 font-mono text-2xs whitespace-nowrap " + (l.level === "error" ? "bg-danger-soft" : "")}>
+            <div key={i} className={"grid min-h-5.5 grid-cols-[88px_44px_1fr] items-center gap-2 px-3 font-mono text-2xs whitespace-nowrap " + (l.level === "error" ? "bg-danger-soft" : "")}>
               <span className="text-muted-foreground">{l.time.slice(11, 23)}</span>
               <span className={"font-semibold " + (l.level === "error" ? "text-destructive" : l.level === "warn" ? "text-warning" : l.level === "debug" ? "text-muted-foreground" : "")}>{l.level}</span>
               <span title={l.message} className="truncate">

@@ -71,7 +71,7 @@ export function NewConnectionDialog(props: { exists: (path: string) => boolean; 
           }}
           onKeyDown={(e) => e.key === "Enter" && void create()}
           aria-invalid={!!problem}
-          className="block h-[30px] w-full rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:outline-2 focus:outline-ring/25"
+          className="block h-7.5 w-full rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:outline-2 focus:outline-ring/25"
         />
         <div className={"mt-1 mb-3 text-2xs " + (problem ? "text-destructive" : "text-muted-foreground")}>
           {problem ? `✖ ${problem}` : <>Creates <span className="font-mono">{path}</span></>}
@@ -85,7 +85,7 @@ export function NewConnectionDialog(props: { exists: (path: string) => boolean; 
           ))}
         </div>
         {chosen && (
-          <div data-testid="chosen-test" className="mt-2.5 flex items-start gap-2.5 rounded-md bg-muted px-[11px] py-[9px] text-2xs leading-normal text-foreground">
+          <div data-testid="chosen-test" className="mt-2.5 flex items-start gap-2.5 rounded-md bg-muted px-2.75 py-2.25 text-2xs leading-normal text-foreground">
             <span className="pt-px text-muted-foreground">
               <PlugIcon width={14} height={14} />
             </span>
@@ -140,7 +140,7 @@ function TypeCard(props: { c: ConnectionType; checked: boolean; onCheck: () => v
           <span className="block text-[10px] leading-snug text-muted-foreground">{c.description}</span>
           <span className="mt-1 flex flex-wrap gap-2 text-[10px] text-muted-foreground">
             {c.test ? (
-              <span className="inline-flex items-center gap-[3px]">
+              <span className="inline-flex items-center gap-0.75">
                 <PlugIcon width={11} height={11} />
                 Test
               </span>
@@ -148,7 +148,7 @@ function TypeCard(props: { c: ConnectionType; checked: boolean; onCheck: () => v
               <span>No test</span>
             )}
             {c.plugin && (
-              <span className="inline-flex items-center gap-[3px]">
+              <span className="inline-flex items-center gap-0.75">
                 <PlugIcon width={11} height={11} />
                 Plugin {c.plugin}
                 {version && ` ${version}`}
@@ -163,7 +163,7 @@ function TypeCard(props: { c: ConnectionType; checked: boolean; onCheck: () => v
         title={`Help for ${c.label} (F1)`}
         onClick={props.onHelp}
         className={
-          "absolute top-1.5 right-1.5 grid size-[22px] cursor-pointer place-items-center rounded-md border border-border bg-background text-xs leading-none font-semibold text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:opacity-100 group-hover:opacity-100 " +
+          "absolute top-1.5 right-1.5 grid size-5.5 cursor-pointer place-items-center rounded-md border border-border bg-background text-xs leading-none font-semibold text-muted-foreground hover:bg-accent hover:text-accent-foreground focus:opacity-100 group-hover:opacity-100 " +
           (props.checked ? "opacity-100" : "opacity-0")
         }
       >

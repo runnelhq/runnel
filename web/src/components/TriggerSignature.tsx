@@ -184,13 +184,13 @@ function Option(props: {
         <span className="ml-auto pt-0.5 font-mono text-[10px] whitespace-nowrap text-muted-foreground">{props.fieldKey}</span>
       </label>
       {props.problems && props.problems.length > 0 && (
-        <div role="alert" className="-mt-1 mr-4 mb-2 ml-[38px] text-2xs text-destructive">
+        <div role="alert" className="-mt-1 mr-4 mb-2 ml-9.5 text-2xs text-destructive">
           {props.problems.map((p, i) => (
             <div key={i}>✖ {p.message}</div>
           ))}
         </div>
       )}
-      {props.checked && <div className="mb-2.5 ml-[22px] border-l-2 border-border pt-2">{props.children}</div>}
+      {props.checked && <div className="mb-2.5 ml-5.5 border-l-2 border-border pt-2">{props.children}</div>}
     </>
   );
 }
@@ -331,7 +331,7 @@ function CallerSends(props: { hmac: Record<string, unknown>; list: boolean; erro
   const seconds = <span className="text-muted-foreground">{"<Unix seconds>"}</span>;
   const maxAge = ts ? age(str(ts.maxAge) || "5m") : "";
   const line = (name: string, value: ReactNode) => (
-    <span className="mt-[3px] block truncate font-mono text-xs">
+    <span className="mt-0.75 block truncate font-mono text-xs">
       <span className="font-semibold text-foreground">{name}:</span> {value}
     </span>
   );
@@ -356,7 +356,7 @@ function CallerSends(props: { hmac: Record<string, unknown>; list: boolean; erro
             </>,
           )}
           {ts && !tsKey && str(ts.header) && line(str(ts.header), seconds)}
-          <span className="mt-[3px] block text-muted-foreground">
+          <span className="mt-0.75 block text-muted-foreground">
             {key || ts
               ? `Refused with 401 when ${key ? `no value of ${key} matches` : "the signature does not match"}${ts ? ` or the time is more than ${maxAge} off the clock of the server` : ""}.`
               : "Without the header or with another signature the call is refused with 401."}

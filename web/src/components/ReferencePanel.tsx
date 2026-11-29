@@ -48,7 +48,7 @@ export function ReferencePanel(props: {
   const env = target.kind === "environment" ? target.path.replace(/^.*\//, "").replace(/\.ya?ml$/, "") : "";
 
   return (
-    <section aria-label={showVars ? "Variables" : "Reference"} className="flex min-h-[160px] flex-1 flex-col border-t border-sidebar-border">
+    <section aria-label={showVars ? "Variables" : "Reference"} className="flex min-h-40 flex-1 flex-col border-t border-sidebar-border">
       <div className="flex h-9 shrink-0 items-center gap-2 pr-3 pl-4">
         <span className="label-caps">{showVars ? "Variables" : "Reference"}</span>
         {hasVariables && (
@@ -60,7 +60,7 @@ export function ReferencePanel(props: {
                 aria-pressed={tab === t}
                 onClick={() => setTab(t)}
                 className={
-                  "cursor-pointer rounded-sm border-0 px-[7px] py-0.5 text-2xs " +
+                  "cursor-pointer rounded-sm border-0 px-1.75 py-0.5 text-2xs " +
                   (tab === t ? "bg-background text-foreground shadow-sm" : "bg-transparent text-muted-foreground")
                 }
               >
@@ -157,7 +157,7 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
   const where = type ? `${target.path} · type ${type}` : target.path;
   return (
     <>
-      <p className="mx-4 mt-[-4px] mb-2 shrink-0 text-2xs text-muted-foreground">
+      <p className="mx-4 -mt-1 mb-2 shrink-0 text-2xs text-muted-foreground">
         Fields of <span className="font-mono">{where}</span>
       </p>
       <label className="mx-3 mb-2 flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-muted-foreground">
@@ -187,7 +187,7 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
               aria-expanded={!g.closed}
               onClick={() => g.name.startsWith("Other") && setOthers((o) => !o)}
               className={
-                "flex h-[26px] w-full items-center gap-1.5 border-0 bg-transparent px-4 text-xs " +
+                "flex h-6.5 w-full items-center gap-1.5 border-0 bg-transparent px-4 text-xs " +
                 (g.closed ? "cursor-pointer font-medium text-muted-foreground" : "cursor-default font-semibold text-sidebar-foreground")
               }
             >
@@ -241,7 +241,7 @@ function FieldItem(props: {
       <span className={"font-mono text-xs " + (line && !props.open ? "font-normal text-muted-foreground" : "font-medium text-foreground")}>{f.key}</span>
       {f.required && <span className="font-bold text-destructive">*</span>}
       {line && !props.open && <span className="text-[10px] text-success">✓ line {line}</span>}
-      <span className="ml-auto rounded-sm border border-border px-[5px] text-[10px] text-muted-foreground">{typeLabel(s)}</span>
+      <span className="ml-auto rounded-sm border border-border px-1.25 text-[10px] text-muted-foreground">{typeLabel(s)}</span>
     </span>
   );
   if (!props.open) {
@@ -251,7 +251,7 @@ function FieldItem(props: {
           type="button"
           title={s.description}
           onClick={props.onOpen}
-          className={"block w-full cursor-pointer rounded-md border-0 bg-transparent px-2 text-left hover:bg-sidebar-accent " + (line ? "py-0.5" : "py-[5px]")}
+          className={"block w-full cursor-pointer rounded-md border-0 bg-transparent px-2 text-left hover:bg-sidebar-accent " + (line ? "py-0.5" : "py-1.25")}
         >
           {head}
           {!line && <span className="block truncate text-2xs text-muted-foreground">{shortText(s.description)}</span>}
@@ -264,19 +264,19 @@ function FieldItem(props: {
     <li
       ref={ref}
       data-testid={`field-${f.parent ? f.parent + "." : ""}${f.key}`}
-      className="my-0.5 mb-1.5 rounded-md border border-border bg-card px-2 py-[5px] shadow-sm"
+      className="my-0.5 mb-1.5 rounded-md border border-border bg-card px-2 py-1.25 shadow-sm"
     >
       <button type="button" onClick={props.onOpen} className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left">
         {head}
       </button>
       <p className="my-1.5 text-xs leading-snug text-foreground">{s.description}</p>
-      <dl className="mb-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-[3px] text-2xs">
+      <dl className="mb-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.75 text-2xs">
         {s.enum && (
           <>
             <dt className="text-muted-foreground">Allowed</dt>
             <dd className="m-0">
               {s.enum.map((v) => (
-                <span key={String(v)} className={"mr-[3px] mb-[3px] inline-block rounded-sm border bg-muted px-[5px] font-mono text-[10px] " + (v === s.default ? "border-primary" : "border-border")}>
+                <span key={String(v)} className={"mr-0.75 mb-0.75 inline-block rounded-sm border bg-muted px-1.25 font-mono text-[10px] " + (v === s.default ? "border-primary" : "border-border")}>
                   {String(v)}
                 </span>
               ))}
@@ -335,7 +335,7 @@ function Variables(props: { info: VariablesInfo | null; env: string; onAction: (
   };
   return (
     <>
-      <p className="mx-4 mt-[-4px] mb-2 shrink-0 text-2xs text-muted-foreground">
+      <p className="mx-4 -mt-1 mb-2 shrink-0 text-2xs text-muted-foreground">
         {env ? (
           <>
             Column <b>{env}</b> is this file

@@ -85,7 +85,7 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
       data-severity={severity ?? undefined}
       data-run={run?.status}
       className={
-        `relative flex h-[52px] w-[176px] items-center gap-2.5 rounded-lg border bg-node pr-3 pl-2.5 shadow-sm ${border}` +
+        `relative flex h-13 w-44 items-center gap-2.5 rounded-lg border bg-node pr-3 pl-2.5 shadow-sm ${border}` +
         (selected ? " outline-2 outline-offset-1 outline-node-selected" : "") +
         (run && (run.status === "pending" || run.status === "skipped") ? " opacity-55" : "")
       }
@@ -93,7 +93,7 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
       style={copies ? { boxShadow: "5px 5px 0 -1px var(--node), 5px 5px 0 0 var(--node-border), var(--rn-shadow-sm)" } : undefined}
     >
       {((data.join && data.join !== "all") || copies > 0 || data.forEach) && (
-        <span className="absolute -top-[22px] -left-0.5 flex gap-1">
+        <span className="absolute -top-5.5 -left-0.5 flex gap-1">
           {data.join && data.join !== "all" && <Chip title={`join: ${data.join}`}>join: {data.join}</Chip>}
           {data.forEach && (
             <Chip title="Runs once for each entry of a list (forEach)" testId="for-each">
@@ -168,7 +168,7 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
         <>
           <span
             className={
-              "absolute right-1.5 -bottom-px left-1.5 h-[3px] rounded-t-[3px] " +
+              "absolute right-1.5 -bottom-px left-1.5 h-0.75 rounded-t-[3px] " +
               (run.status === "skipped" ? "border-t-[3px] border-dashed border-status-skipped" : look.bar)
             }
           />
@@ -176,7 +176,7 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
             role="img"
             aria-label={look.label}
             title={run.error ? `${look.label}: ${run.error}` : look.label}
-            className={`absolute -top-[9px] -right-[9px] grid size-5 place-items-center rounded-full text-2xs font-bold text-tiefe-0 shadow-sm ${look.marker}`}
+            className={`absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-2xs font-bold text-tiefe-0 shadow-sm ${look.marker}`}
           >
             {run.status === "running" ? (
               <span className="runnel-spin block size-2.5 rounded-full border-2 border-current border-r-transparent" />
@@ -194,7 +194,7 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
           aria-label={`Show the data of ${data.id}`}
           onClick={data.stepData.onShow}
           className={
-            "nodrag absolute right-2.5 -bottom-[9px] inline-flex h-[17px] cursor-pointer items-center rounded-full border bg-card px-[5px] text-muted-foreground shadow-sm " +
+            "nodrag absolute right-2.5 -bottom-2.25 inline-flex h-4.25 cursor-pointer items-center rounded-full border bg-card px-1.25 text-muted-foreground shadow-sm " +
             (selected ? "border-node-selected text-foreground" : "border-border")
           }
         >
@@ -205,7 +205,7 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
         <span
           aria-label={severity === "error" ? "Error" : "Warning"}
           className={
-            "absolute -top-[9px] -right-[9px] grid size-5 place-items-center rounded-full text-2xs font-bold text-tiefe-0 shadow-sm " +
+            "absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-2xs font-bold text-tiefe-0 shadow-sm " +
             (severity === "error" ? "bg-destructive" : "bg-warnung-600")
           }
         >
@@ -216,7 +216,7 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
         <div
           role="dialog"
           aria-label={`Problems of ${data.id}`}
-          className="w-[288px] rounded-lg border border-border bg-popover px-3.5 py-3 text-xs text-popover-foreground shadow-md"
+          className="w-72 rounded-lg border border-border bg-popover px-3.5 py-3 text-xs text-popover-foreground shadow-md"
         >
           <h4 className="m-0 mb-1.5 text-xs font-semibold">{data.id}</h4>
           {data.problems.map((p, i) => (
@@ -239,7 +239,7 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
             <button
               type="button"
               onClick={() => data.onShowInYAML(data.problems[0].line!)}
-              className="mt-2 ml-[22px] cursor-pointer border-0 bg-transparent p-0 text-xs text-muted-foreground hover:text-foreground"
+              className="mt-2 ml-5.5 cursor-pointer border-0 bg-transparent p-0 text-xs text-muted-foreground hover:text-foreground"
             >
               Show in YAML ›
             </button>
@@ -256,7 +256,7 @@ function Chip(props: { title: string; testId?: string; children: ReactNode }) {
     <span
       title={props.title}
       data-testid={props.testId}
-      className="inline-flex h-[18px] items-center rounded-sm border border-border bg-card px-1.5 font-mono text-[10px] font-medium whitespace-nowrap text-muted-foreground"
+      className="inline-flex h-4.5 items-center rounded-sm border border-border bg-card px-1.5 font-mono text-[10px] font-medium whitespace-nowrap text-muted-foreground"
     >
       {props.children}
     </span>
@@ -310,13 +310,13 @@ function RenameField(props: { id: string; taken: Set<string>; onDone: (id: strin
         }}
         onBlur={() => finish(error ? null : value)}
         className={
-          "nodrag nopan -mt-0.5 -ml-1 block h-[22px] w-[104px] rounded-sm border bg-background px-1 text-sm font-semibold text-foreground outline-2 " +
+          "nodrag nopan -mt-0.5 -ml-1 block h-5.5 w-26 rounded-sm border bg-background px-1 text-sm font-semibold text-foreground outline-2 " +
           (error ? "border-destructive outline-danger-soft" : "border-ring outline-ring/25")
         }
       />
       <span
         role={error ? "alert" : undefined}
-        className="absolute top-[60px] left-1/2 -translate-x-1/2 rounded-sm border border-border bg-card px-1.5 py-0.5 text-2xs whitespace-nowrap text-muted-foreground shadow-sm"
+        className="absolute top-15 left-1/2 -translate-x-1/2 rounded-sm border border-border bg-card px-1.5 py-0.5 text-2xs whitespace-nowrap text-muted-foreground shadow-sm"
       >
         {error ? <span className="text-destructive">✖ {error}</span> : <>Enter: rename · Esc: keep “{props.id}” · letters, digits, - and _</>}
       </span>

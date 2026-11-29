@@ -79,9 +79,9 @@ export function OpenFilesList(props: {
       ref={ref}
       role="dialog"
       aria-label="Open files"
-      className="absolute top-[38px] right-1 z-40 w-[380px] rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg"
+      className="absolute top-9.5 right-1 z-40 w-95 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg"
     >
-      <label className="m-0.5 mb-1 flex h-[30px] items-center gap-1.5 rounded-md border border-ring bg-background px-2 outline-2 outline-ring/25">
+      <label className="m-0.5 mb-1 flex h-7.5 items-center gap-1.5 rounded-md border border-ring bg-background px-2 outline-2 outline-ring/25">
         <SearchIcon width={14} height={14} className="shrink-0 text-muted-foreground" />
         <input
           autoFocus
@@ -118,7 +118,7 @@ export function OpenFilesList(props: {
             onMouseEnter={() => setIndex(i)}
             onClick={() => choose(p)}
             className={
-              "flex h-[30px] cursor-default items-center gap-2 rounded-sm pr-1.5 pl-2 " +
+              "flex h-7.5 cursor-default items-center gap-2 rounded-sm pr-1.5 pl-2 " +
               (i === selected ? "bg-accent text-accent-foreground " : "") +
               (p === props.active ? "font-semibold" : "")
             }
@@ -205,9 +205,9 @@ export function TabMenu(props: {
       role="menuitem"
       disabled={opts.disabled}
       onClick={run(onClick)}
-      className="flex h-[30px] w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left text-sm text-popover-foreground hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent"
+      className="flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left text-sm text-popover-foreground hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent"
     >
-      <span aria-hidden="true" className="inline-flex w-[15px] text-muted-foreground">
+      <span aria-hidden="true" className="inline-flex w-3.75 text-muted-foreground">
         {opts.icon}
       </span>
       {label}
@@ -220,7 +220,7 @@ export function TabMenu(props: {
       role="menu"
       aria-label={`Actions for ${nameOf(path)}`}
       style={{ left: props.x, top: props.y }}
-      className="fixed z-40 w-[232px] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
+      className="fixed z-40 w-58 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
     >
       {item("Close", () => props.onCloseMany([path]), { icon: <CloseIcon width={14} height={14} /> })}
       {item("Close others", () => props.onCloseMany(paths.filter((p) => p !== path)), { disabled: paths.length < 2 })}

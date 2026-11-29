@@ -54,7 +54,7 @@ export function NewTriggerDialog(props: {
         }}
         onKeyDown={(e) => e.key === "Enter" && void create()}
         aria-invalid={!!problem}
-        className="block h-[30px] w-full rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:outline-2 focus:outline-ring/25"
+        className="block h-7.5 w-full rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:outline-2 focus:outline-ring/25"
       />
       <div className={"mt-1 mb-3 text-2xs " + (problem ? "text-destructive" : "text-muted-foreground")}>
         {problem ? `✖ ${problem}` : <>Creates <span className="font-mono">{path}</span></>}

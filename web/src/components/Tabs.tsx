@@ -114,7 +114,7 @@ export function Tabs(props: {
                   e.stopPropagation();
                   props.onClose(path);
                 }}
-                className="group grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="group grid size-4.5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 {dirty ? (
                   <>

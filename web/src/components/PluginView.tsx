@@ -31,7 +31,7 @@ export function PluginView(props: {
   }
   return (
     <div className="flex-1 overflow-auto bg-background" data-testid="plugin-view">
-      <div className="mx-auto max-w-[760px] px-7 pt-4 pb-10">
+      <div className="mx-auto max-w-190 px-7 pt-4 pb-10">
         <div className="mb-1 flex items-center gap-3">
           <span
             className={"grid size-9 shrink-0 place-items-center rounded-md " + (p.state === "not-trusted" ? "bg-tiefe-300 text-tiefe-800" : "text-white")}
@@ -58,7 +58,7 @@ export function PluginView(props: {
           ) : (
             <ul className="m-0 mb-2 list-none p-0 text-xs">
               {files(p.uses).map(([file, uses]) => (
-                <li key={file} className="py-[3px]">
+                <li key={file} className="py-0.75">
                   <FileLink path={file} onOpen={props.onOpenFile} />
                   <span className="ml-1.5 text-muted-foreground">{uses.map((u) => (u.kind === "connection" ? `type ${u.type}` : `${u.id} (${u.type})`)).join(", ")}</span>
                 </li>
@@ -143,7 +143,7 @@ export function Command(props: { text: string }) {
         title="Copy"
         aria-label="Copy the command"
         onClick={() => void navigator.clipboard?.writeText(props.text)}
-        className="grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground hover:text-foreground"
+        className="grid size-4.5 shrink-0 cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground hover:text-foreground"
       >
         <CopyIcon width={12} height={12} />
       </button>
@@ -308,7 +308,7 @@ function Types(props: { p: PluginInfo; onOpenFile: (path: string) => void }) {
       <table className="mb-2 w-full border-collapse text-xs">
         <thead>
           <tr className="text-left text-[10px] text-muted-foreground">
-            <th className="w-[110px] pr-2 pb-1.5 font-semibold">Kind</th>
+            <th className="w-27.5 pr-2 pb-1.5 font-semibold">Kind</th>
             <th className="pr-2 pb-1.5 font-semibold">Type</th>
             <th className="pr-2 pb-1.5 font-semibold">Description</th>
             <th className="pb-1.5 text-right font-semibold">Used</th>
@@ -318,7 +318,7 @@ function Types(props: { p: PluginInfo; onOpenFile: (path: string) => void }) {
           {rows.map(([kind, type, description, uses]) => (
             <tr key={kind + type} className="border-t border-border align-top">
               <td className="py-1.5 pr-2">
-                <span className="inline-flex h-[18px] items-center rounded-sm border border-border px-1.5 text-[10px] font-semibold whitespace-nowrap text-muted-foreground">{kind}</span>
+                <span className="inline-flex h-4.5 items-center rounded-sm border border-border px-1.5 text-[10px] font-semibold whitespace-nowrap text-muted-foreground">{kind}</span>
               </td>
               <td className="py-1.5 pr-2 font-mono whitespace-nowrap">{type}</td>
               <td className="py-1.5 pr-2">{description}</td>

@@ -92,7 +92,7 @@ export function Splitter(props: {
         onDoubleClick={() => onHeight(null)}
         onKeyDown={onKeyDown}
         className={
-          "absolute inset-x-0 -top-[3px] z-10 h-[6px] cursor-row-resize outline-none hover:bg-ring/40 focus-visible:bg-ring/60" +
+          "absolute inset-x-0 -top-0.75 z-10 h-1.5 cursor-row-resize outline-none hover:bg-ring/40 focus-visible:bg-ring/60" +
           (dragging ? " bg-ring/60" : "")
         }
       />

@@ -63,7 +63,7 @@ export function Palette(props: { target: PaletteTarget | null }) {
   const editable = props.target?.editable ?? false;
 
   return (
-    <section aria-label="Palette" className="flex min-h-[160px] flex-1 flex-col border-t border-sidebar-border pt-0">
+    <section aria-label="Palette" className="flex min-h-40 flex-1 flex-col border-t border-sidebar-border pt-0">
       <div className="flex h-9 shrink-0 items-center pl-4">
         <span className="label-caps">Palette</span>
       </div>
@@ -101,7 +101,7 @@ export function Palette(props: { target: PaletteTarget | null }) {
                     return next;
                   })
                 }
-                className="flex h-[26px] w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-xs font-semibold text-sidebar-foreground"
+                className="flex h-6.5 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-xs font-semibold text-sidebar-foreground"
               >
                 <ChevronIcon open={open} width={12} height={12} className="text-muted-foreground" />
                 {groupLabel(category, labels)}
@@ -161,12 +161,12 @@ function Item(props: { d: Descriptor; editable: boolean; blocked: boolean; onHel
         paletteDrag.type = null;
       }}
       className={
-        "group flex h-[34px] items-center gap-2 rounded-md pr-1.5 pl-2 " +
+        "group flex h-8.5 items-center gap-2 rounded-md pr-1.5 pl-2 " +
         (enabled ? "cursor-grab hover:bg-sidebar-accent" : editable ? "cursor-not-allowed opacity-45" : "cursor-default opacity-70")
       }
     >
       <span
-        className="grid size-[22px] shrink-0 place-items-center rounded-sm"
+        className="grid size-5.5 shrink-0 place-items-center rounded-sm"
         style={{ background: tileColor(d), color: "var(--rn-tiefe-0)" }}
       >
         <ActionIcon type={d.type} known width={13} height={13} />
@@ -182,7 +182,7 @@ function Item(props: { d: Descriptor; editable: boolean; blocked: boolean; onHel
         aria-label={`Help for ${d.type}`}
         title="Help (F1)"
         onClick={props.onHelp}
-        className="ml-auto grid size-[22px] shrink-0 cursor-pointer place-items-center rounded-md border border-transparent bg-transparent text-xs leading-none font-semibold text-muted-foreground opacity-0 group-hover:opacity-100 hover:border-border hover:bg-accent hover:text-accent-foreground focus-visible:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+        className="ml-auto grid size-5.5 shrink-0 cursor-pointer place-items-center rounded-md border border-transparent bg-transparent text-xs leading-none font-semibold text-muted-foreground opacity-0 group-hover:opacity-100 hover:border-border hover:bg-accent hover:text-accent-foreground focus-visible:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
       >
         ?
       </button>

@@ -43,7 +43,7 @@ const reload = () => window.location.reload();
 /** The card of an error, as for a workflow that "can't be shown as a graph". */
 function Card(props: { title: string; text: string; detail: string; children: ReactNode }) {
   return (
-    <div className="max-w-[440px] rounded-xl border border-border bg-card px-7 py-6 text-center shadow-md">
+    <div className="max-w-110 rounded-xl border border-border bg-card px-7 py-6 text-center shadow-md">
       <span className="inline-grid size-10 place-items-center rounded-full bg-danger-soft text-lg font-bold text-destructive">✖</span>
       <h2 className="mt-3 mb-1 text-md font-semibold">{props.title}</h2>
       <p className="mt-0 mb-3 text-muted-foreground">{props.text}</p>
@@ -75,7 +75,7 @@ export function FileError(props: { path: string; error: Error; onRetry: () => vo
 /** In place of the palette or the reference in the sidebar. */
 export function PanelError(props: { error: Error; onRetry: () => void }) {
   return (
-    <section role="alert" aria-label="Error" className="flex min-h-[160px] flex-1 flex-col gap-2 border-t border-sidebar-border px-4 py-3">
+    <section role="alert" aria-label="Error" className="flex min-h-40 flex-1 flex-col gap-2 border-t border-sidebar-border px-4 py-3">
       <p className="m-0 text-xs">
         <span className="font-bold text-destructive">✖</span> This panel can’t be shown: {props.error.message}
       </p>
