@@ -142,6 +142,8 @@ type Manager struct {
 	// run of each trigger, since the start (GET /health, S43a).
 	lastFailed *Run
 	byTrigger  map[string]workflow.Status
+	// metrics counts the ended runs (GET /metrics, S43b).
+	metrics Metrics
 	// steps holds the data of the steps of the last run started in the editor, the run
 	// stepsRun (E23a); nil: none.
 	steps    *stepRecorder
@@ -531,6 +533,11 @@ const (
 // m.mu must be held.
 func (m *Manager) ended(e *entry) bool {
 	close(e.done)
+	d := time.Duration(e.run.DurationMs) * time.Millisecond
+	if e.run.FinishedAt != nil {
+		d = e.run.FinishedAt.Sub(e.run.StartedAt)
+	}
+	m.metrics.Add(e.run.Status, e.run.Trigger, d)
 	if e.run.Trigger != "" {
 		if m.byTrigger == nil {
 			m.byTrigger = map[string]workflow.Status{}

@@ -15,7 +15,8 @@ ersten stabilen Release hängen andere davon ab:
 - **Anwender:** Workflows, Pipelines, Trigger und Skripte der Aufgabenplanung, die Exit-Codes auswerten.
 - **Plugin-Autoren:** das Plugin-Protokoll, das Go- und das Rust-SDK, die offiziellen Plugins.
 - **Website und Werkzeuge:** `runnel-catalog.json` und `runnel-expressions.json` aus jedem Release (E15a).
-- **Systeme, die Runnel aufrufen:** HTTP-Trigger, Überwachung über `GET /api/v1/health` und `runnel health` (S43a).
+- **Systeme, die Runnel aufrufen:** HTTP-Trigger, Überwachung über `GET /api/v1/health` und `runnel health` (S43a),
+  Metriken über `GET /api/v1/metrics` (S43b, Nachtrag).
 
 Gesucht ist eine klare Grenze: was zugesagt ist, was sich in 1.x ändern darf und wie etwas wegfällt.
 
@@ -85,6 +86,7 @@ bleiben **intern** und dürfen sich in jeder Version ändern. **Öffentlich** un
 |---|---|
 | `GET /api/v1/version` | Version des Servers |
 | `GET /api/v1/health` | Zustand für Überwachung (S43a) |
+| `GET /api/v1/metrics` (auch `GET /metrics`) | Metriken für Prometheus (S43b, siehe Nachtrag S43b) |
 | `GET /api/v1/catalog` | Bausteine wie `runnel catalog --json` |
 | `GET /api/v1/expressions` | Referenz der Ausdrücke |
 | `POST /api/v1/runs`, `GET /api/v1/runs`, `GET /api/v1/runs/{id}`, `POST /api/v1/runs/{id}/cancel` | Läufe starten, auflisten, abfragen, abbrechen |
@@ -171,3 +173,15 @@ dauerhafter Mechanismus für umbenannte Felder; Test für Golden-Dateien gegen d
   Trigger-Dateien, 2 kein Projekt oder falscher Aufruf.
 - Umsetzung in `internal/cli/root.go`: Fehler von Cobra beim Lesen der Flags (`SetFlagErrorFunc`) und beim Prüfen der
   Argumente und Flag-Gruppen (`Args` jedes Befehls) sind Aufruffehler; die Hilfe jedes Befehls nennt die Exit-Codes.
+
+## Nachtrag 2026-11-29 (S43b): Metriken
+
+- `GET /api/v1/metrics` und derselbe Inhalt unter `GET /metrics` (Standardpfad von Prometheus, außerhalb von
+  `/api/v1`) sind **öffentlich**, wie `/health`. Zugesagt sind das Textformat 0.0.4, die Namen der Metriken, ihr Typ,
+  die Namen der Labels mit ihren Werten (`status`: `succeeded`, `failed`, `cancelled`; `trigger`: `editor`, `cron`,
+  `interval`, `file`, `http`, `error`, `other`; `state`: `enabled`, `disabled`, `error`) und die Grenzen des
+  Histogramms `runnel_run_duration_seconds`.
+- Additiv (in jeder Minor-Version erlaubt): neue Metriken, neue Werte eines Labels (z. B. ein neuer Trigger-Typ),
+  neue Labels nur an neuen Metriken. Ein neues Label an einer bestehenden Metrik oder andere Grenzen des Histogramms
+  sind ein Bruch, weil sie die Zeitreihen der Nutzer ändern.
+- Labels tragen nie Pfade, Namen von Dateien, Workflows oder Triggern, Parameter oder Secrets.

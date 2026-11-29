@@ -13,6 +13,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   als n Datensätze auf seine Fehler-Links schickt (Kopien zusammen); `settings.maxErrors` begrenzt die Fehler aller
   Transforms zusammen. Zahl ≥ 0, auch als Text oder `${…}`; ohne Angabe unbegrenzt wie bisher. `runnel validate`
   warnt bei `maxErrors` ohne Fehler-Link.
+- **Metriken für Prometheus** (S43b): `GET /api/v1/metrics` und `GET /metrics` an Server und Dienst liefern im
+  Textformat von Prometheus beendete Läufe nach Status und Art des Auslösers (`runnel_runs_total`), ihre Dauer als
+  Histogramm, laufende Läufe, Trigger nach Zustand, die Warteschlange der Fehler-Workflows, Größe und Zustand der
+  Historie, freien Platz, den Listener der HTTP-Trigger und das Ende seines Zertifikats. Nur lokal wie `/health`, ohne
+  Pfade oder Namen in den Labels. Namen und Labels sind ab 1.0 zugesagt (ADR 0029).
 - **Signatur (HMAC) im Trigger-Formular** (E24a): „Caller signs in with“ bietet „Signature (HMAC)“ mit Secret, Header, Präfix, Algorithmus, Kodierung, Liste von Werten und signierter Zeit; darunter der Header, den der Aufrufer senden muss, und ein Link auf Beispiele für GitHub, Shopify, Stripe und Slack. Meldungen zu `auth: { hmac: … }` nennen jetzt den Pfad ihres Felds, auch bei fehlenden Pflichtfeldern (z. B. `$.with.auth.hmac.header`); Zeile und Spalte bleiben gleich.
 - **HMAC-Signatur für HTTP-Trigger** (S38d): `auth: { hmac: { secret: ${secret:NAME}, header: … } }` nimmt nur
   Anfragen an, deren Signatur über den rohen Body mit dem Secret stimmt – wie sie GitHub, Shopify, Stripe, Slack und
