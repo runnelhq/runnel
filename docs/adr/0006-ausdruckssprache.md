@@ -93,10 +93,11 @@ when:      "{{ result.rows > 0 }}"
 - Grenzen: höchstens 4.096 Zeichen je Ausdruck und 2.000 Knoten im übersetzten Ausdruck; zur Laufzeit gilt das
   Speicherbudget von expr-lang.
 - Funktionsbibliothek Teil 1: `today`, `addDays`, `addHours`, `addMonths`, `formatDate`, `parseDate`, `dayOfWeek`
-  (1 = Montag … 7 = Sonntag), `diffDays(a, b)` (Kalendertage von `a` bis `b`), `padLeft`, `padRight`, `substr`
-  (ab 0, in Zeichen), `left`, `right`, `normalize` (ä → ae … ß → ss, Leerraum zusammengefasst), `coalesce`
-  (erster Wert, der nicht leer ist), `isEmpty` (`nil`, nur Leerzeichen, leere Liste/Map). `now()` ist die eingebaute
-  Funktion von expr-lang. Datumsangaben dürfen auch Texte in ISO 8601 sein (`'2026-11-19'`).
+  (1 = Montag … 7 = Sonntag), `diffDays(a, b)` (Kalendertage von `a` bis `b`), `padLeft`, `padRight` (Länge
+  höchstens 1.048.576 Zeichen, seit dem Fix zu E25a), `substr` (ab 0, in Zeichen), `left`, `right`, `normalize`
+  (ä → ae … ß → ss, Leerraum zusammengefasst), `coalesce` (erster Wert, der nicht leer ist),
+  `isEmpty` (`nil`, nur Leerzeichen, leere Liste/Map). `now()` ist die eingebaute Funktion von expr-lang.
+  Datumsangaben dürfen auch Texte in ISO 8601 sein (`'2026-11-19'`).
 - Datumsmuster: `yyyy`, `yy`, `MMMM`, `MMM`, `MM`, `M`, `dd`, `d`, `EEEE`, `EEE`, `HH`, `hh`, `h`, `mm`, `m`, `ss`, `s`,
   `SSS`, `a`, `XXX`, `Z`; Text in `'…'` wird unverändert übernommen (`''` für ein Hochkomma), Ziffern und andere
   Buchstaben außerhalb von Anführungszeichen sind ein Fehler. Ohne Zeitzone im Muster gilt die lokale Zeit.
@@ -258,7 +259,11 @@ when:      "{{ result.rows > 0 }}"
   (`429`), Zeitgrenze 1 s, Ergebnis höchstens 64 KB (gekürzt), höchstens 10 Teile. expr-lang lässt sich nicht
   abbrechen: Nach der Zeitgrenze antwortet der Server mit einem Fehler, die Auswertung belegt ihren Platz aber, bis sie
   endet – so laufen nie mehr als zwei. Schleifen gibt es nur über Listenfunktionen, die das Speicherbudget zählt.
-  **Bekannte Lücke:** Funktionen der Bibliothek, die selbst Speicher anlegen (z. B. `padLeft` mit sehr großer Länge),
-  zählt das Speicherbudget nicht; das gilt ebenso im Lauf und wird als eigener Fix begrenzt.
+  **Lücke behoben:** Funktionen der Bibliothek, die selbst Speicher anlegen, zählt das Speicherbudget nicht. Die
+  einzigen, deren Ergebnis mit einer Zahl ohne Grenze wächst, sind `padLeft` und `padRight`; sie füllen seit dem Fix
+  höchstens auf 1.048.576 Zeichen (2²⁰, `MaxPadLength` in `internal/expr`) auf, eine größere Länge ist ein Fehler
+  (`padLeft: length 2000000000 is too large (at most 1048576)`) – im Lauf wie beim Ausprobieren. Feste Satzlängen
+  von Schnittstellen liegen bei wenigen tausend Zeichen; die Grenze liegt weit darüber und hält einen Aufruf bei
+  wenigen MiB. Ein Bereich `a..b` zählt im Speicherbudget, `repeat` ist nicht freigegeben.
 - **Keine Nebenwirkungen:** Die Funktionen lesen weder Dateien noch Netz (siehe oben); Ausprobieren startet keine
   Action und ändert keine Datei.

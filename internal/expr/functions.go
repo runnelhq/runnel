@@ -48,9 +48,9 @@ var functions = []exprlang.Option{
 		return diffDays(a, b), nil
 	}),
 
-	exprlang.Function("padLeft", func(p ...any) (any, error) { return pad(p, true) },
+	exprlang.Function("padLeft", func(p ...any) (any, error) { return pad("padLeft", p, true) },
 		new(func(string, int) string), new(func(string, int, string) string)),
-	exprlang.Function("padRight", func(p ...any) (any, error) { return pad(p, false) },
+	exprlang.Function("padRight", func(p ...any) (any, error) { return pad("padRight", p, false) },
 		new(func(string, int) string), new(func(string, int, string) string)),
 	exprlang.Function("substr", func(p ...any) (any, error) {
 		r := []rune(toString(p[0]))
@@ -219,11 +219,21 @@ func diffDays(a, b time.Time) int {
 	return int(day(b).Sub(day(a)).Hours() / 24)
 }
 
-func pad(p []any, left bool) (any, error) {
+// MaxPadLength is the largest length padLeft and padRight fill up to, in characters
+// (1 MiB). The memory budget of expr-lang does not count the text a function builds, so
+// without a limit padLeft('x', 2000000000) would take gigabytes. Fixed-width lines of
+// interfaces are a few thousand characters at most; the limit is far above that and
+// keeps one call below a few MiB.
+const MaxPadLength = 1 << 20
+
+func pad(name string, p []any, left bool) (any, error) {
 	s := toString(p[0])
 	n, err := toInt(p[1])
 	if err != nil {
 		return nil, err
+	}
+	if n > MaxPadLength {
+		return nil, fmt.Errorf("%s: length %d is too large (at most %d)", name, n, MaxPadLength)
 	}
 	with := " "
 	if len(p) > 2 {

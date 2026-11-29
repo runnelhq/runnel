@@ -91,6 +91,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **`padLeft` und `padRight` mit riesiger Länge:** `padLeft('x', 2000000000)` belegte Gigabytes Speicher, die das
+  Speicherbudget der Ausdrücke nicht zählte – im Lauf wie beim Ausprobieren im Editor. Die Länge ist jetzt höchstens
+  1.048.576 Zeichen; darüber meldet der Ausdruck einen Fehler (`padLeft: length … is too large (at most 1048576)`).
 - **Historie beim ersten Start:** Öffneten zwei Prozesse (z. B. der Dienst und `runnel run`) gleichzeitig die noch nicht
   vorhandene Historie eines Projekts, scheiterte oft einer mit „table runs already exists“ oder „database is locked“.
   Die Datei entsteht jetzt in einer temporären Datei und bekommt ihren Namen erst fertig.

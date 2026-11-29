@@ -8,6 +8,7 @@ func FuzzCompile(f *testing.F) {
 	for _, s := range []string{
 		"plain", "{{ 1 + 2 }}", "a {{ result.rows }} b {{ run.id }}", "{{ formatDate(today(), 'yyyy-MM-dd') }}",
 		"{{ padLeft(params.X, 5, '0') }}", "{{", "}}", "{{ {a: 1} }}", "{{ coalesce(nil, '') }}",
+		"{{ padRight('x', 2000000000, '0') }}",
 	} {
 		f.Add(s)
 	}

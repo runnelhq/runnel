@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func eval(t *testing.T, src string, env map[string]any) any {
@@ -176,6 +177,35 @@ func TestTextAndNullFunctions(t *testing.T) {
 	} {
 		if got := eval(t, tt.src, env); got != tt.want {
 			t.Errorf("%s = %#v, want %#v", tt.src, got, tt.want)
+		}
+	}
+}
+
+// padLeft and padRight fill up to MaxPadLength characters; a larger length is an error
+// instead of a text the memory budget of expr-lang does not count.
+func TestPadLimit(t *testing.T) {
+	for _, src := range []string{"{{ padLeft('x', 1048576, 'ab') }}", "{{ padRight('ü', 1048576) }}"} {
+		if v := eval(t, src, nil).(string); utf8.RuneCountInString(v) != MaxPadLength {
+			t.Errorf("%s: %d characters, want %d", src, utf8.RuneCountInString(v), MaxPadLength)
+		}
+	}
+	for _, tt := range []struct{ src, want string }{
+		{"{{ padLeft('x', 1048577) }}", "padLeft: length 1048577 is too large (at most 1048576)"},
+		{"{{ padRight('x', 2000000000, '0') }}", "padRight: length 2000000000 is too large (at most 1048576)"},
+		{"{{ padLeft('x', 9223372036854775807) }}", "padLeft: length 9223372036854775807 is too large"},
+	} {
+		tpl, err := Compile(tt.src, WorkflowRoots)
+		if err != nil {
+			t.Fatalf("Compile(%q): %v", tt.src, err)
+		}
+		if _, err := tpl.Eval(nil); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: %v, want containing %q", tt.src, err, tt.want)
+		}
+	}
+	// Negative and small lengths leave the text as it is.
+	for _, src := range []string{"{{ padLeft('abc', -5) }}", "{{ padRight('abc', -2000000000) }}", "{{ padLeft('abc', 0, '0') }}"} {
+		if v := eval(t, src, nil); v != "abc" {
+			t.Errorf("%s = %v, want abc", src, v)
 		}
 	}
 }
