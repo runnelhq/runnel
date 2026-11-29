@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/runnelhq/runnel/internal/stepdata"
 )
 
 const exprWorkflow = `kind: Workflow
@@ -37,7 +39,7 @@ func TestExprContext(t *testing.T) {
 	defer func() { _ = m.Shutdown(context.Background()) }()
 	id := runSteps(t, m, dir, exprWorkflow, true)
 
-	get := func(f ExprField) ExprContext {
+	get := func(f stepdata.ExprField) stepdata.ExprContext {
 		t.Helper()
 		c, err := m.ExprContext(id, f)
 		if err != nil {
@@ -49,7 +51,7 @@ func TestExprContext(t *testing.T) {
 		}
 		return c
 	}
-	results := func(c ExprContext) string {
+	results := func(c stepdata.ExprContext) string {
 		var ids []string
 		for _, a := range []string{"start", "a", "b", "handle", "each", "never"} {
 			if _, ok := c.Values["results"].(map[string]any)[a]; ok {
@@ -58,12 +60,12 @@ func TestExprContext(t *testing.T) {
 		}
 		return strings.Join(ids, ",")
 	}
-	result := func(c ExprContext) map[string]any {
+	result := func(c stepdata.ExprContext) map[string]any {
 		r, _ := c.Values["result"].(map[string]any)
 		return r
 	}
 
-	c := get(ExprField{Action: "a", Link: -1})
+	c := get(stepdata.ExprField{Action: "a", Link: -1})
 	vars, _ := c.Values["vars"].(map[string]any)
 	params, _ := c.Values["params"].(map[string]any)
 	run, _ := c.Values["run"].(map[string]any)
@@ -72,40 +74,40 @@ func TestExprContext(t *testing.T) {
 		len(c.Values["env"].(map[string]any)) != 0 || c.ForEach || c.NotRun {
 		t.Errorf("a: %+v", c)
 	}
-	c = get(ExprField{Action: "b", Link: -1})
+	c = get(stepdata.ExprField{Action: "b", Link: -1})
 	out, _ := result(c)["output"].(map[string]any)
 	if results(c) != "start,a" || result(c)["id"] != "a" || out["echo"] != "token ***" || out["text"] != "a ada" {
 		t.Errorf("b: %+v", c)
 	}
 
 	// The condition of b → handle sees b as result and its error as run.lastError.
-	c = get(ExprField{Link: 2})
+	c = get(stepdata.ExprField{Link: 2})
 	run, _ = c.Values["run"].(map[string]any)
 	if results(c) != "start,a,b" || result(c)["id"] != "b" || result(c)["success"] != false ||
 		result(c)["error"] != "failed b with ***" || run["lastError"] != "failed b with ***" {
 		t.Errorf("link 2: %+v", c)
 	}
 
-	c = get(ExprField{Action: "each", Link: -1, Entry: 2})
+	c = get(stepdata.ExprField{Action: "each", Link: -1, Entry: 2})
 	if !c.ForEach || c.Values["row"] != 20 || results(c) != "start,a,b,handle" || result(c)["id"] != "handle" {
 		t.Errorf("each: %+v", c)
 	}
-	if c = get(ExprField{Action: "each", Link: -1}); c.Values["row"] != 10 {
+	if c = get(stepdata.ExprField{Action: "each", Link: -1}); c.Values["row"] != 10 {
 		t.Errorf("each, first entry: %v", c.Values["row"])
 	}
 
 	// A step that did not run sees all that ran.
-	c = get(ExprField{Action: "never", Link: -1})
+	c = get(stepdata.ExprField{Action: "never", Link: -1})
 	if !c.NotRun || results(c) != "start,a,b,handle,each" || c.Values["result"] != nil {
 		t.Errorf("never: %+v", c)
 	}
 
-	for _, f := range []ExprField{{Action: "nope", Link: -1}, {Action: "each", Link: -1, Entry: 3}, {Action: "a", Link: -1, Run: 2}, {Link: 9}} {
-		if _, err := m.ExprContext(id, f); !errors.Is(err, ErrNoStep) {
+	for _, f := range []stepdata.ExprField{{Action: "nope", Link: -1}, {Action: "each", Link: -1, Entry: 3}, {Action: "a", Link: -1, Run: 2}, {Link: 9}} {
+		if _, err := m.ExprContext(id, f); !errors.Is(err, stepdata.ErrNoStep) {
 			t.Errorf("%+v: %v", f, err)
 		}
 	}
-	if _, err := m.ExprContext("01NOPE", ExprField{Action: "a", Link: -1}); !errors.Is(err, ErrNoStepData) {
+	if _, err := m.ExprContext("01NOPE", stepdata.ExprField{Action: "a", Link: -1}); !errors.Is(err, ErrNoStepData) {
 		t.Errorf("other run: %v", err)
 	}
 }
@@ -126,7 +128,7 @@ links:
   - { from: start, to: big }
   - { from: big, to: next }
 `, true)
-	c, err := m.ExprContext(id, ExprField{Action: "next", Link: -1})
+	c, err := m.ExprContext(id, stepdata.ExprField{Action: "next", Link: -1})
 	if err != nil {
 		t.Fatal(err)
 	}

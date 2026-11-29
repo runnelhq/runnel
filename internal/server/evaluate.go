@@ -18,7 +18,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/model"
-	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/stepdata"
 	"github.com/runnelhq/runnel/internal/vars"
 )
 
@@ -72,12 +72,12 @@ type evalResponse struct {
 	Size      int    `json:"size,omitempty"`
 	Truncated bool   `json:"truncated,omitempty"`
 	// KeepsType tells that the text is one expression, so that the value keeps its type.
-	KeepsType      bool            `json:"keepsType"`
-	AfterVariables string          `json:"afterVariables,omitempty"`
-	Parts          []runs.LinkPart `json:"parts,omitempty"`
-	Error          *evalError      `json:"error,omitempty"`
-	Warnings       []evalWarning   `json:"warnings,omitempty"`
-	Context        map[string]any  `json:"context,omitempty"`
+	KeepsType      bool                `json:"keepsType"`
+	AfterVariables string              `json:"afterVariables,omitempty"`
+	Parts          []stepdata.LinkPart `json:"parts,omitempty"`
+	Error          *evalError          `json:"error,omitempty"`
+	Warnings       []evalWarning       `json:"warnings,omitempty"`
+	Context        map[string]any      `json:"context,omitempty"`
 }
 
 type evalError struct {
@@ -190,18 +190,18 @@ func (res *evalResponse) fill(tr expr.Trial, text string) {
 		res.Error = &evalError{Kind: e.Kind, Message: e.Msg, Line: line, Column: col, Empty: e.Empty, Keys: e.Keys, Suggestion: e.Suggestion}
 	}
 	for _, p := range tr.Parts {
-		res.Parts = append(res.Parts, runs.NewLinkPart(p, nil))
+		res.Parts = append(res.Parts, stepdata.NewLinkPart(p, nil))
 	}
 	if tr.Err != nil {
 		return
 	}
-	info := runs.NewLinkPart(expr.Part{Value: tr.Value}, nil)
+	info := stepdata.NewLinkPart(expr.Part{Value: tr.Value}, nil)
 	res.Type, res.Size = info.Type, info.Size
 	if s, ok := tr.Value.(string); ok {
 		res.Size = utf8.RuneCountInString(s)
 	}
-	var cuts []runs.Truncation
-	res.Value, cuts = runs.LimitValue(jsonReady(tr.Value), "result", maxEvalResult, nil)
+	var cuts []stepdata.Truncation
+	res.Value, cuts = stepdata.LimitValue(jsonReady(tr.Value), "result", maxEvalResult, nil)
 	if len(cuts) > 0 {
 		res.Truncated = true
 		res.Warnings = append(res.Warnings, evalWarning{Kind: "result", Message: fmt.Sprintf("Result larger than %d KB – shown up to %d KB", maxEvalResult>>10, maxEvalResult>>10)})
@@ -247,7 +247,7 @@ func (s *Server) runContext(req *evalRequest, kind string) (evalCtx, error) {
 	if kind != "workflow" {
 		return evalCtx{}, errorf(http.StatusBadRequest, "runs of pipelines keep no data; use own data")
 	}
-	field := runs.ExprField{Action: f.Action, Link: -1, Run: req.Context.Run, Entry: req.Context.Entry}
+	field := stepdata.ExprField{Action: f.Action, Link: -1, Run: req.Context.Run, Entry: req.Context.Entry}
 	switch {
 	case f.Link != nil && *f.Link >= 0 && f.Action == "":
 		field.Link = *f.Link

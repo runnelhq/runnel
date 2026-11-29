@@ -1,4 +1,4 @@
-package runs
+package stepdata
 
 import (
 	"maps"
@@ -36,18 +36,9 @@ type ExprField struct {
 	Run, Entry int
 }
 
-// ExprContext returns the context of an expression in a field of the last run started in
-// the editor (E25a). ErrNoStepData: the run has no data; ErrNoStep: no such field,
-// execution or entry.
-func (m *Manager) ExprContext(runID string, f ExprField) (ExprContext, error) {
-	rec := m.stepsOf(runID)
-	if rec == nil {
-		return ExprContext{}, ErrNoStepData
-	}
-	return rec.exprContext(f)
-}
-
-func (r *stepRecorder) exprContext(f ExprField) (ExprContext, error) {
+// ExprContext returns the context of an expression in a field (E25a). ErrNoStep: no
+// such field, execution or entry.
+func (r *Recorder) ExprContext(f ExprField) (ExprContext, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	c := ExprContext{Values: map[string]any{"env": map[string]any{}, "request": nil, "result": nil}, Vars: map[string]string{}}
@@ -148,7 +139,7 @@ func pick(execs []*stepExec, n int) (*stepExec, error) {
 }
 
 // latest returns the last execution of an action that ended before cutoff; nil if none.
-func (r *stepRecorder) latest(id string, cutoff int) *stepExec {
+func (r *Recorder) latest(id string, cutoff int) *stepExec {
 	var found *stepExec
 	for _, e := range r.execs[id] {
 		if e.end > 0 && e.end < cutoff {
@@ -159,7 +150,7 @@ func (r *stepRecorder) latest(id string, cutoff int) *stepExec {
 }
 
 // lastError is run.lastError as the engine had it before cutoff.
-func (r *stepRecorder) lastError(cutoff int) string {
+func (r *Recorder) lastError(cutoff int) string {
 	last, msg := 0, ""
 	for _, execs := range r.execs {
 		for _, e := range execs {
@@ -172,7 +163,7 @@ func (r *stepRecorder) lastError(cutoff int) string {
 }
 
 // result is the result of an execution as the engine keeps it in results (r.mu held).
-func (r *stepRecorder) result(c *ExprContext, e *stepExec) map[string]any {
+func (r *Recorder) result(c *ExprContext, e *stepExec) map[string]any {
 	c.cut(e.io.Truncated, "results", keyPath("results", e.a.ID))
 	if e.io.Dropped && !slices.Contains(c.Dropped, e.a.ID) {
 		c.Dropped = append(c.Dropped, e.a.ID)

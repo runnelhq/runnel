@@ -13,8 +13,10 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/stepdata"
 	"github.com/runnelhq/runnel/internal/transform"
 )
 
@@ -102,7 +104,7 @@ type Prepared struct {
 	// they are still available as variables.
 	Undeclared []string
 	// steps keeps the data of the steps (Spec.StepData); nil: none.
-	steps *stepRecorder
+	steps *stepdata.Recorder
 }
 
 // Prepare loads, checks and prepares a run. Problems in the files are returned as
@@ -159,7 +161,8 @@ func Prepare(spec Spec) (*Prepared, error) {
 	}
 	var steps workflow.StepRecorder
 	if spec.StepData {
-		p.steps = newStepRecorder(w, spec.Registry, mask, conns, p.Project)
+		project := p.Project
+		p.steps = stepdata.New(w, spec.Registry, mask, conns, project, func() *connection.Registry { return connectionTypes(project) })
 		steps = p.steps
 	}
 	p.Runner, err = workflow.Prepare(w, workflow.Options{

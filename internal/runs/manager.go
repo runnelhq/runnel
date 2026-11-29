@@ -15,6 +15,7 @@ import (
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/history"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/stepdata"
 )
 
 // Limits of the in-memory history. The SQLite history (roadmap S26) replaces it.
@@ -149,7 +150,7 @@ type Manager struct {
 	metrics Metrics
 	// steps holds the data of the steps of the last run started in the editor, the run
 	// stepsRun (E23a); nil: none.
-	steps    *stepRecorder
+	steps    *stepdata.Recorder
 	stepsRun string
 }
 
@@ -272,7 +273,7 @@ type Pending struct {
 	// e is the run's entry once Launch has registered it (WaitLaunched).
 	e *entry
 	// recorder keeps the data of the steps (Spec.StepData); nil: none.
-	recorder *stepRecorder
+	recorder *stepdata.Recorder
 }
 
 // ID returns the id of the run.

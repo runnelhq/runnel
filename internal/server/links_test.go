@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/stepdata"
 )
 
 const linksWorkflow = `kind: Workflow
@@ -36,8 +37,8 @@ func TestLinkData(t *testing.T) {
 
 	rec := do(t, s, "GET", "/api/v1/runs/"+run.ID+"/links", "")
 	var body struct {
-		RunID string          `json:"runId"`
-		Links []runs.LinkData `json:"links"`
+		RunID string              `json:"runId"`
+		Links []stepdata.LinkData `json:"links"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d: %s", rec.Code, rec.Body)

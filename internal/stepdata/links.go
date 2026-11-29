@@ -1,4 +1,4 @@
-package runs
+package stepdata
 
 import (
 	"reflect"
@@ -40,7 +40,7 @@ type LinkData struct {
 	Value *bool      `json:"value,omitempty"`
 	Parts []LinkPart `json:"parts,omitempty"`
 	Error string     `json:"error,omitempty"`
-	// Dropped is set when the run had kept MaxStepDataBytes already: when and the parts
+	// Dropped is set when the run had kept MaxRunBytes already: when and the parts
 	// are left out.
 	Dropped bool `json:"dropped,omitempty"`
 }
@@ -75,7 +75,7 @@ type linkData struct {
 }
 
 // Link keeps the last evaluation of a link (workflow.StepRecorder).
-func (r *stepRecorder) Link(ev workflow.LinkEval) {
+func (r *Recorder) Link(ev workflow.LinkEval) {
 	if ev.Link < 0 || ev.Link >= len(r.links) {
 		return
 	}
@@ -111,7 +111,7 @@ func (r *stepRecorder) Link(ev workflow.LinkEval) {
 		d.Evaluations++
 	}
 	r.used -= l.size
-	if r.used+size > MaxStepDataBytes {
+	if r.used+size > MaxRunBytes {
 		d.When, d.Parts, d.Dropped = "", nil, true
 		size = 96 + len(d.Error)
 	}
@@ -120,7 +120,7 @@ func (r *stepRecorder) Link(ev workflow.LinkEval) {
 }
 
 // part copies a part of a condition: masked, texts cut to maxPartChars.
-func (r *stepRecorder) part(p expr.Part) LinkPart { return NewLinkPart(p, r.mask) }
+func (r *Recorder) part(p expr.Part) LinkPart { return NewLinkPart(p, r.mask) }
 
 // NewLinkPart copies a part of an expression for the editor: masked, texts cut to 200
 // characters, lists and objects as their size (also for trying expressions, E25a).
@@ -165,8 +165,8 @@ func NewLinkPart(p expr.Part, mask *vars.Mask) LinkPart {
 	return lp
 }
 
-// linkList returns the links of the workflow with their last result.
-func (r *stepRecorder) linkList() []LinkData {
+// Links returns the links of the workflow with their last result.
+func (r *Recorder) Links() []LinkData {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	out := make([]LinkData, len(r.links))
@@ -180,13 +180,4 @@ func (r *stepRecorder) linkList() []LinkData {
 		out[i] = d
 	}
 	return out
-}
-
-// Links lists the links of the last run started in the editor with their result (E23d1).
-func (m *Manager) Links(runID string) ([]LinkData, error) {
-	rec := m.stepsOf(runID)
-	if rec == nil {
-		return nil, ErrNoStepData
-	}
-	return rec.linkList(), nil
 }
