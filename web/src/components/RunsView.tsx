@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { formatDuration, type RunStatus } from "../run";
+import { formatDuration } from "../run";
+import type { RunStatus } from "../runtypes";
 import type { TriggerInfo } from "../forms";
 import { dayLabel, errorTrigger, fetchRun, fetchRuns, runLabel, runsPage, timeOf, triggerLabel, type RunDetail, type RunFilter, type RunInfo } from "../runs";
 import {

@@ -771,7 +771,7 @@ function JsonInput(props: { value: string; invalid: boolean; onChange: (text: st
       view.current = null;
     };
     // Created once; the text follows below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the initial text only; later values follow in the effect below
   }, []);
   // Reset and "From last run" replace the text.
   useEffect(() => {

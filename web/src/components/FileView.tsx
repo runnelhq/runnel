@@ -598,7 +598,7 @@ export function FileView(props: {
   useEffect(() => {
     const link = selection.links.length === 1 && selection.actions.length === 0 ? selection.links[0] : undefined;
     if (link !== undefined && preview?.result?.links[link]) setPreview((p) => p && { ...p, selected: link });
-  }, [selection]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selection]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new selection switches the link; a new preview keeps the shown one
 
   // "Detect fields" (S46): the selected fields replace "fields:" as one undo step.
   const onWriteFields = useCallback(

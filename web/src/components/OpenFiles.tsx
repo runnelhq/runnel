@@ -54,7 +54,7 @@ export function OpenFilesList(props: {
   const [index, setIndex] = useState(activeIndex);
   useEffect(() => {
     if (!query) setIndex(activeIndex());
-  }, [props.paths, props.active]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [props.paths, props.active]); // eslint-disable-line react-hooks/exhaustive-deps -- typing sets the index itself; only other files or another active file reset it
   const selected = Math.min(index, shown.length - 1);
   const choose = (path: string | undefined) => {
     if (!path) return;

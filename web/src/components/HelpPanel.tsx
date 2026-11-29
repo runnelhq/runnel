@@ -240,7 +240,7 @@ function Page(props: {
     update();
     sc.addEventListener("scroll", update);
     return () => sc.removeEventListener("scroll", update);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- update is new every render; the listener is set once per type, whose parts it reads
   }, [props.type, scroller]);
 
   const jump = (i: number) => {
@@ -873,7 +873,7 @@ function SearchHelp(props: {
     // Below connection types, the building blocks are shortened (mockup E15f).
     const shown = conns.length > 0 ? 3 : 10;
     return { conns, blocks: blocks.slice(0, shown), more: Math.max(0, blocks.length - shown) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- words is a new array every render; words.join(" ") stands for it
   }, [props.actions, props.transforms, props.connections, words.join(" ")]);
   const found = [...conns, ...blocks];
 
