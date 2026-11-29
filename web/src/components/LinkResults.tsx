@@ -259,7 +259,7 @@ export function LinkCard(props: {
   );
 }
 
-function PartRow(props: { part: LinkPart }) {
+export function PartRow(props: { part: LinkPart }) {
   const p = props.part;
   const cell = "flex min-h-5 items-center overflow-hidden text-ellipsis whitespace-nowrap";
   const num = p.type === "integer" || p.type === "number";
@@ -270,6 +270,7 @@ function PartRow(props: { part: LinkPart }) {
         {p.code}
       </span>
       <span className={`${cell} justify-end font-semibold ${num ? "text-expression" : p.error ? "text-destructive" : ""}`} title={p.error}>
+        {p.error && "✖ "}
         {partValue(p)}
       </span>
       <span className={`${cell} text-[10px] text-muted-foreground`}>{p.type}</span>

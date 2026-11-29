@@ -34,6 +34,7 @@ import { SecretInput } from "./SecretField";
 import { ExpressionInput } from "./ExpressionInput";
 import { ScriptInput, type ScriptContext } from "./ScriptInput";
 import { ExpressionDialog } from "./ExpressionDialog";
+import type { TryField } from "../tryit";
 import { ListField } from "./ListField";
 
 /** A value written to a field; null removes the field from the file. */
@@ -841,6 +842,7 @@ export function SchemaField(props: {
         multiline={s.format === "runnel-text" || s.format === "runnel-sql" || s.format === "runnel-script"}
         ctx={props.ctx}
         owner={props.owner}
+        field={{ action: props.owner, key }}
         onCommit={(v) => props.onChange(v === "" ? null : v)}
       />
     );
@@ -965,6 +967,8 @@ function ExpressionField(props: {
   ctx: ExprContext;
   /** Id of the action or the link, shown in the larger editor. */
   owner?: string;
+  /** The field for "Try it" (E25b): of an action or a link; without, only own data. */
+  field?: TryField;
   testId?: string;
   /** Opens the larger editor when it changes, e.g. from the card of a link (E23d). */
   expandSeq?: number;
@@ -1018,6 +1022,7 @@ function ExpressionField(props: {
               label={props.label}
               fieldKey={props.fieldKey}
               owner={props.owner}
+              field={props.field}
               value={expanded}
               multiline={props.multiline ?? false}
               problems={expanded === value ? marks : []}
@@ -1410,6 +1415,7 @@ function LinkProperties(props: PropertiesProps & { index: number; ctx: ExprConte
           value={saved === "expression" ? (l.when ?? "") : "{{  }}"}
           ctx={props.ctx}
           owner={`${l.from} → ${l.to}`}
+          field={{ link: index, key: "when" }}
           testId="link-expression"
           expandSeq={props.focus?.key === "when" && props.focus.expand ? props.focus.seq : undefined}
           onCommit={(v) => {
@@ -1978,6 +1984,7 @@ function ForEachSection(props: {
         placeholder="e.g. {{ results.list.output }}"
         ctx={props.ctx}
         owner={action.id}
+        field={{ action: action.id, key: "forEach" }}
         onCommit={(v) => set("forEach")(asExpression(v) || null)}
       />
       <div className="grid grid-cols-2">

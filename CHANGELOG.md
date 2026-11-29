@@ -9,6 +9,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Ausdrücke ausprobieren** (E25a, E25b): Der große Ausdruckseditor (⤢ bzw. Strg+Umschalt+E) hat unter dem Ausdruck
+  den Bereich „Try it“ und wertet den Ausdruck beim Tippen aus – mit den Daten des letzten im Editor gestarteten
+  Laufs, wie der Schritt sie sah („Last run“: nur die Schritte davor, bei `forEach` der gewählte Eintrag, in
+  Link-Bedingungen `result` der Quelle), oder mit eigenen Daten als JSON („Own data“, nur in diesem Browser-Tab).
+  Ergebnis mit Typ, die Teile mit ihren Werten wie auf der Karte eines Links, die benutzten Werte im Baum markiert,
+  Fehler an ihrer Stelle im Ausdruck mit Vorschlag. `${secret:…}` wird beim Ausprobieren nie aufgelöst (`***`),
+  Umgebungsvariablen des Servers werden nicht benutzt. „Try it“ lässt sich zuklappen; der Editor merkt sich das.
 - **Schwelle für Fehler-Links** (S17d): `maxErrors: n` an einem Transform bricht die Pipeline ab, wenn er mehr
   als n Datensätze auf seine Fehler-Links schickt (Kopien zusammen); `settings.maxErrors` begrenzt die Fehler aller
   Transforms zusammen. Zahl ≥ 0, auch als Text oder `${…}`; ohne Angabe unbegrenzt wie bisher. `runnel validate`

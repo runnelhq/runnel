@@ -289,6 +289,8 @@ export interface Located {
   message: string;
   /** A replacement for a misspelt name: replace the text at from–to with fix. */
   fix?: string;
+  /** The opening bracket that a syntax error leaves unclosed (framed, not underlined). */
+  bracket?: boolean;
 }
 
 function distance(a: string, b: string): number {

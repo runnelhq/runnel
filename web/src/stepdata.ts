@@ -84,7 +84,7 @@ export function keyPath(path: string, key: string | number): string {
 }
 
 /** A path relative to a value (as keyPath builds it) below base. */
-export const joinPath = (base: string, rel: string) => (!rel ? base : rel.startsWith("[") ? base + rel : `${base}.${rel}`);
+export const joinPath = (base: string, rel: string) => (!rel ? base : !base ? rel : rel.startsWith("[") ? base + rel : `${base}.${rel}`);
 
 /** Type of a value as the tree shows it. */
 export function typeOf(v: unknown): string {

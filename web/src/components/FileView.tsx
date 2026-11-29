@@ -29,6 +29,7 @@ import { DetectFieldsDialog } from "./DetectFieldsDialog";
 import { PreviewPanel, type PreviewSelection } from "./PreviewPanel";
 import { DataPanel, type StepsState } from "./DataPanel";
 import { fetchSteps } from "../stepdata";
+import { TryContext, type TrySource } from "../tryit";
 import { deriveLinks, fetchLinks, type LinkResults } from "../links";
 import { listItems, type Item } from "../yaml";
 import { previewRun, runPreview, type PreviewResult } from "../preview";
@@ -797,6 +798,24 @@ export function FileView(props: {
     [running, proceedRun],
   );
 
+  // "Try it" in the expression editor (E25b): the last run started in the editor with its data, own data with the environment of the run settings.
+  const trySource = useMemo<TrySource | null>(
+    () =>
+      graph && graphKind
+        ? {
+            path,
+            kind: graphKind,
+            workflow: graph,
+            schemas: validation?.schemas,
+            run: run && !run.history ? run : null,
+            steps: run && stepsOfRun?.runId === run.id ? stepsOfRun.steps : null,
+            environment: loadRunSettings(path)?.environment ?? "",
+            onRun: () => requestRun(false),
+          }
+        : null,
+    [graph, graphKind, path, validation?.schemas, run, stepsOfRun, requestRun],
+  );
+
   // Copy, cut and paste work on an editable canvas (E16).
   const canvasEdit = isGraph && view === "canvas" && !!graph;
   // Keyboard shortcuts of the active tab: Ctrl+S, Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z, F5 (run), Ctrl+. (cancel), Ctrl+C / Ctrl+X on the canvas.
@@ -1395,6 +1414,7 @@ export function FileView(props: {
           onShowInYAML={stepInYAML}
         />
       ) : showPanel && graph && (
+        <TryContext.Provider value={trySource}>
         <PropertiesPanel
           workflow={graph}
           onOpenPlugin={(name) => props.onOpenFile?.(pluginFile(name))}
@@ -1432,6 +1452,7 @@ export function FileView(props: {
           onDetectFields={graphKind === "pipeline" ? setDetecting : undefined}
           onPreview={graphKind === "pipeline" ? (id) => void startPreview(id, preview?.limit) : undefined}
         />
+        </TryContext.Provider>
       )}
       </div>
       {detecting && doc && (
