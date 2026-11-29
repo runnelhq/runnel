@@ -143,8 +143,23 @@ func New(opts Options) (*Server, error) {
 	s.onError = runs.NewErrorQueue(s.runOnError, s.warn)
 	s.runs.OnFailed(s.onError.Add)
 	s.triggers = triggers.New(triggers.Options{Dir: opts.Dir, Start: s.startTrigger, Running: s.running, Log: opts.Log, Warn: opts.Warn,
-		Listen: opts.TriggerListen, TLS: opts.TriggerTLS})
+		Listen: opts.TriggerListen, TLS: opts.TriggerTLS, LastRun: s.lastTriggerRun})
 	return s, nil
+}
+
+// lastTriggerRun returns the start of the last run of a trigger in the run history
+// (catchUp, S37b); zero without history or without a run.
+func (s *Server) lastTriggerRun(t *model.Trigger) (time.Time, error) {
+	if s.history == nil {
+		return time.Time{}, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	found, err := s.history.Find(ctx, history.Filter{Trigger: t.Type + ":" + t.Name, Limit: 1})
+	if err != nil || len(found) == 0 {
+		return time.Time{}, err
+	}
+	return found[0].Started, nil
 }
 
 // StartTriggers runs the scheduler of the project's triggers until ctx is done (S37).

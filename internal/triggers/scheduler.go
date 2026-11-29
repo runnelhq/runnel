@@ -45,10 +45,14 @@ type Options struct {
 	Listen string
 	// TLS makes the listener serve HTTPS (S40a); nil: plain HTTP.
 	TLS *tls.Config
+	// LastRun returns the start of the last run of a trigger in the run history, for
+	// catchUp: latest (S37b); zero: none, or no history. nil: nothing is caught up.
+	LastRun func(t *model.Trigger) (time.Time, error)
 }
 
-// Scheduler starts the runs of the triggers of a project. Missed times (while the
-// server was not running) are not caught up.
+// Scheduler starts the runs of the triggers of a project. Times missed while the
+// server was not running are caught up once at start for cron triggers with catchUp:
+// latest (catchUp), otherwise not.
 type Scheduler struct {
 	opts Options
 
@@ -85,6 +89,9 @@ type StartRequest struct {
 	Rows []map[string]any
 	// History tells which runs are kept: all, errors or none (http, S38b2).
 	History string
+	// CatchUp is the missed time of the schedule a run catches up (cron with catchUp:
+	// latest, S37b); zero: a regular run.
+	CatchUp time.Time
 	// Respond answers the waiting caller (http with response: run; http.response).
 	Respond action.Responder
 }
@@ -120,6 +127,8 @@ type Fired struct {
 	// Skipped is set when the previous run was still running (overlap: skip).
 	Skipped bool   `json:"skipped,omitempty"`
 	Error   string `json:"error,omitempty"`
+	// CatchUp is the missed time the run caught up (catchUp: latest).
+	CatchUp time.Time `json:"catchUp,omitzero"`
 }
 
 // Info describes a trigger for the API and the command line.
@@ -229,7 +238,9 @@ func Load(dir string) ([]*model.Trigger, model.Errors) {
 	collect(err)
 	var ok []*model.Trigger
 	for _, t := range triggers {
-		if errs := CheckTrigger(t, p, dir); len(errs) > 0 {
+		// Warnings (e.g. catchUp without history) are reported by validate; the
+		// trigger stays active.
+		if errs := CheckTrigger(t, p, dir); errs.HasErrors() {
 			problems = append(problems, errs...)
 			continue
 		}
@@ -288,7 +299,58 @@ func (s *Scheduler) fire(e *entry, now time.Time) {
 		s.checkFolder(e, now)
 		return
 	}
-	s.start(e, now, nil, nil)
+	s.start(e, now, nil, nil, time.Time{})
+}
+
+// catchUp starts one run for the latest missed time of each cron trigger with catchUp:
+// latest (S37b): a time of the schedule after the last run of the trigger in the run
+// history and not older than catchUpWithin. Run calls it once after the first Reload;
+// triggers that are reloaded later do not catch up.
+func (s *Scheduler) catchUp(now time.Time) {
+	if s.opts.LastRun == nil {
+		return
+	}
+	s.mu.Lock()
+	var todo []*entry
+	for _, e := range s.entries {
+		if e.t.Type == model.TriggerCron && e.t.IsEnabled() && e.t.CatchUpMode() == model.CatchUpLatest {
+			todo = append(todo, e)
+		}
+	}
+	s.mu.Unlock()
+	for _, e := range todo {
+		t := e.t
+		if mode := t.HistoryMode(); mode != model.HistoryAll {
+			s.opts.Warn(fmt.Sprintf("trigger %q: missed times are not caught up, history: %s does not keep every run", t.Name, mode))
+			continue
+		}
+		last, err := s.opts.LastRun(t)
+		switch {
+		case err != nil:
+			s.opts.Warn(fmt.Sprintf("trigger %q: missed times are not caught up, the run history cannot be read: %v", t.Name, err))
+			continue
+		case last.IsZero():
+			s.opts.Log(fmt.Sprintf("trigger %q: no earlier run in the run history, nothing to catch up", t.Name))
+			continue
+		}
+		if missed := latestMissed(t, last, now); !missed.IsZero() {
+			s.start(e, now, nil, nil, missed)
+		}
+	}
+}
+
+// latestMissed returns the latest time of the schedule after last and not after now
+// that is at most catchUpWithin old; zero if there is none.
+func latestMissed(t *model.Trigger, last, now time.Time) time.Time {
+	from := now.Add(-t.CatchUpWindow())
+	if last.After(from) {
+		from = last
+	}
+	var missed time.Time
+	for at := t.Next(from); !at.IsZero() && !at.After(now); at = t.Next(at) {
+		missed = at
+	}
+	return missed
 }
 
 // dropEnded removes the runs that have ended from e.active. Running is asked without
@@ -315,8 +377,9 @@ func (s *Scheduler) dropEnded(e *entry) {
 // start starts a run of the trigger unless overlap: skip prevents it and reports
 // whether it was started. params are set in addition to those of the trigger; files
 // are the files the run is for (file triggers). A file trigger logs a skip or an
-// error only once while it repeats at each check.
-func (s *Scheduler) start(e *entry, now time.Time, params map[string]string, files []string) bool {
+// error only once while it repeats at each check. catchUp is the missed time a run
+// catches up; zero for a regular run.
+func (s *Scheduler) start(e *entry, now time.Time, params map[string]string, files []string, catchUp time.Time) bool {
 	t := e.t
 	s.dropEnded(e)
 	s.mu.Lock()
@@ -341,11 +404,15 @@ func (s *Scheduler) start(e *entry, now time.Time, params map[string]string, fil
 		what += fmt.Sprintf(" for %d files", len(files))
 	}
 	f.Files = files
+	f.CatchUp = catchUp
+	if !catchUp.IsZero() {
+		what += " to catch up " + catchUp.Format("2006-01-02 15:04 MST")
+	}
 	var msg string
 	if busy {
 		f.Skipped = true
 		msg = fmt.Sprintf("trigger %q: skipped, the previous run %s is still running (overlap: skip)", t.Name, running)
-	} else if run, err := s.opts.Start(t, StartRequest{Params: params, History: t.HistoryMode()}); err != nil {
+	} else if run, err := s.opts.Start(t, StartRequest{Params: params, History: t.HistoryMode(), CatchUp: catchUp}); err != nil {
 		f.Error = err.Error()
 		msg = fmt.Sprintf("trigger %q: %s was not started: %v", t.Name, what, err)
 	} else {
@@ -376,6 +443,7 @@ func (s *Scheduler) Run(ctx context.Context) {
 	s.running.Store(true)
 	defer s.running.Store(false)
 	s.Reload()
+	s.catchUp(s.opts.Now())
 	defer s.http.close()
 	for {
 		s.http.listen()

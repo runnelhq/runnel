@@ -12,3 +12,4 @@ params:
 with:
   schedule: "30 7 * * 1-5"   # minute hour day-of-month month day-of-week
   timezone: Europe/Berlin
+  catchUp: latest # at start of the server, one run for a morning missed within the last 24h (S37b)

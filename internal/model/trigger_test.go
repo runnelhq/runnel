@@ -73,6 +73,10 @@ func TestParseTriggerErrors(t *testing.T) {
 		{"  DAYS: 3", "  DAYS: \"{{ 1 + 2 }}\"", "parameter DAYS: expressions {{ … }} are not supported in triggers"},
 		{"name: nightly", "name: 9-nightly", `invalid trigger name "9-nightly"`},
 		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  period: 5m", `unknown field "period"`},
+		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUp: all", `triggers/nightly.yaml:12:12: invalid catchUp "all" (expected none or latest)`},
+		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUpWithin: 2d", `triggers/nightly.yaml:12:18: catchUpWithin: invalid duration "2d"`},
+		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUpWithin: 169h", "triggers/nightly.yaml:12:18: catchUpWithin must be at most 168h (7 days)"},
+		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUpWithin: 500ms", "catchUpWithin must be at least 1s"},
 	} {
 		src := strings.Replace(triggerSource, c.old, c.new, 1)
 		_, err := ParseTrigger("triggers/nightly.yaml", []byte(src))
@@ -232,5 +236,29 @@ func TestHTTPTriggerOldMaxConcurrent(t *testing.T) {
 	_, err := ParseTrigger("triggers/api.yaml", []byte(src))
 	if err == nil || !strings.Contains(err.Error(), `triggers/api.yaml:10:3: unknown field "maxConcurrent"`) {
 		t.Errorf("old name: %v", err)
+	}
+}
+
+// catchUp and catchUpWithin of a cron trigger (S37b): defaults and the values given.
+func TestTriggerCatchUp(t *testing.T) {
+	tr, err := ParseTrigger("x.yaml", []byte(triggerSource))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr.CatchUpMode() != CatchUpNone || tr.CatchUpWindow() != DefaultCatchUpWithin {
+		t.Errorf("defaults: %s %s", tr.CatchUpMode(), tr.CatchUpWindow())
+	}
+	tr, err = ParseTrigger("x.yaml", []byte(triggerSource+"  catchUp: latest\n  catchUpWithin: 168h\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr.CatchUpMode() != CatchUpLatest || tr.CatchUpWindow() != MaxCatchUpWithin {
+		t.Errorf("given: %s %s", tr.CatchUpMode(), tr.CatchUpWindow())
+	}
+	// Only cron triggers catch up.
+	interval := "kind: Trigger\napiVersion: runnel/v1\nname: i\ntype: interval\ntarget: workflows/a.workflow.yaml\nwith:\n  every: 15m\n  catchUp: latest\n"
+	_, err = ParseTrigger("i.yaml", []byte(interval))
+	if want := "i.yaml:8:12: catchUp is not used by interval triggers (fields: every, overlap, history)"; err == nil || err.Error() != want {
+		t.Errorf("interval: %v, want %s", err, want)
 	}
 }

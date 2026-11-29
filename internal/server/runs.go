@@ -290,7 +290,7 @@ func (s *Server) startTrigger(t *model.Trigger, r triggers.StartRequest) (trigge
 	}
 	trigger := t.Type + ":" + t.Name
 	run, pend, err := s.startFile(name, data, startOptions{env: t.Environment, params: params, trigger: trigger,
-		client: r.Client, request: r.Request, respond: r.Respond, history: r.History, rows: rows})
+		client: r.Client, request: r.Request, respond: r.Respond, history: r.History, rows: rows, catchUp: r.CatchUp})
 	// A run that fails before it starts (e.g. a missing secret) is reported too (ADR 0027).
 	if f, ok := runs.StartFailure(s.dir, name, data, trigger, t.Environment, false, err); ok {
 		s.onError.Add(f)
@@ -332,6 +332,7 @@ type startOptions struct {
 	request  map[string]any  // workflows (http triggers)
 	rows     []record.Record // pipelines (JSON list of an http request)
 	respond  action.Responder
+	catchUp  time.Time // the missed time a cron run catches up (S37b)
 }
 
 // startFile starts a run of the saved workflow or pipeline name of the project. The
@@ -342,12 +343,12 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 	if fileKind(name) == "pipeline" {
 		pend, _, err = s.runs.PreparePipelineRun(name, runs.PipelineSpec{Name: name, Data: data, ProjectDir: s.dir,
 			Env: o.env, Params: o.params, Registry: s.transforms, Trigger: o.trigger, Client: o.client,
-			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError})
+			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp})
 	} else {
 		pend, _, err = s.runs.PrepareRun(name, runs.Spec{Name: name, File: filepath.Join(s.dir, filepath.FromSlash(name)), Data: data,
 			ProjectDir: s.dir, Env: o.env, Params: o.params, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
 			Client: o.client, Request: o.request, Respond: o.respond, History: o.history, NoOnError: o.noOnError,
-			StepData: o.stepData})
+			StepData: o.stepData, CatchUp: o.catchUp})
 	}
 	if err != nil {
 		return runs.Run{}, nil, err

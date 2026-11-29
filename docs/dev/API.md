@@ -83,7 +83,7 @@ zugesagt, nicht im Netz erreichbar.
 | POST | `/plugins/{name}/trust` | intern | Plugin für das Konto des Servers freigeben, siehe unten |
 | POST | `/plugins/{name}/untrust` | intern | Freigabe zurücknehmen, siehe unten |
 | POST | `/plugins/{name}/reload` | intern | Plugin erneut prüfen und starten (`describe`), siehe unten |
-| GET | `/triggers` | intern | Trigger des Projekts (S37, S38): `{"triggers": [{name, file, type, target, schedule, timezone, enabled, next, last} …], "problems": [Problem …]}`. `schedule` ist der Cron-Ausdruck, `every 15m` (`interval`), `new *.csv in inbox` (`file`) oder `POST /hooks/import` (`http`, seit S38a); `http` ist die Adresse des Listeners der HTTP-Trigger, sobald er offen ist; `timezone` nur bei `cron`. `next` ist der nächste Zeitpunkt, bei `file` die nächste Abfrage des Ordners (fehlt bei deaktivierten Triggern), `last` das Ergebnis des letzten fälligen Zeitpunkts seit dem Start des Servers (`{time, runId}`, `{time, skipped: true}` bei `overlap: skip` oder `{time, error}`, bei `file` zusätzlich `files` mit den absoluten Pfaden; ein nicht lesbarer Ordner steht als `error`); `problems` sind Fehler in Trigger-Dateien (Format wie `/validate`), solche Trigger sind nicht aktiv |
+| GET | `/triggers` | intern | Trigger des Projekts (S37, S38): `{"triggers": [{name, file, type, target, schedule, timezone, enabled, next, last} …], "problems": [Problem …]}`. `schedule` ist der Cron-Ausdruck, `every 15m` (`interval`), `new *.csv in inbox` (`file`) oder `POST /hooks/import` (`http`, seit S38a); `http` ist die Adresse des Listeners der HTTP-Trigger, sobald er offen ist; `timezone` nur bei `cron`. `next` ist der nächste Zeitpunkt, bei `file` die nächste Abfrage des Ordners (fehlt bei deaktivierten Triggern), `last` das Ergebnis des letzten fälligen Zeitpunkts seit dem Start des Servers (`{time, runId}`, `{time, skipped: true}` bei `overlap: skip` oder `{time, error}`, bei `file` zusätzlich `files` mit den absoluten Pfaden, beim Nachholen beim Start (S37b) zusätzlich `catchUp` mit dem verpassten Zeitpunkt; ein nicht lesbarer Ordner steht als `error`); `problems` sind Fehler in Trigger-Dateien (Format wie `/validate`), solche Trigger sind nicht aktiv |
 
 ## Zustand (`/health`)
 
@@ -326,7 +326,8 @@ die **gespeicherte** Datei; vorher wird sie wie bei `runnel run` geprüft. Seit 
 
 `trigger` nennt, was den Lauf gestartet hat (`cron:<name>`, `interval:<name>`, `file:<name>`, `http:<name>`, `cli` für
 `runnel run`, `error` für einen Fehler-Workflow; fehlt bei Starts von Hand), `client` bei `http` die Adresse des
-Aufrufers. `parent` (seit S72a) nennt beim Fehler-Workflow ([ADR 0027](../adr/0027-fehler-workflow.md)) den
+Aufrufers. `catchUp` (seit S37b) steht nur bei einem Lauf, der einen verpassten Zeitpunkt eines Cron-Triggers mit
+`catchUp: latest` nachholt: der verpasste Zeitpunkt (RFC 3339, in der Zeitzone des Triggers). `parent` (seit S72a) nennt beim Fehler-Workflow ([ADR 0027](../adr/0027-fehler-workflow.md)) den
 fehlgeschlagenen Lauf, den er meldet; leer, wenn dieser vor dem Start scheiterte. Läufe mit `POST /runs` (auch mit
 `trigger`) starten keinen Fehler-Workflow.
 
