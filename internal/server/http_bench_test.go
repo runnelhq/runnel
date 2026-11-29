@@ -45,7 +45,9 @@ func benchHTTPTrigger(b *testing.B, history, historyDir string, log bool) {
 			"  - { id: log, type: core.log, with: { message: \"answered {{ params.ID }}\" } }\n" +
 			"links:\n  - { from: start, to: reply }\n  - { from: reply, to: log }\n",
 		"triggers/w.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: w\ntype: http\ntarget: workflows/w.workflow.yaml\n" +
-			"with: { method: GET, path: \"/w/{ID}\", auth: none, response: run, history: " + history + " }\n",
+			// No own limit: RunParallel answers faster than runs with a stored history end
+			// (http.response comes before core.log), so the default of 4 gave 429 (tested elsewhere).
+			"with: { method: GET, path: \"/w/{ID}\", auth: none, response: run, maxConcurrentRuns: 0, history: " + history + " }\n",
 	} {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
