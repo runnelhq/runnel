@@ -4,7 +4,6 @@ import {
   entryNamePattern,
   graphOf,
   idPattern,
-  linkKind,
   stepsKey,
   usedFields,
   validate,
@@ -15,93 +14,32 @@ import {
   type Output,
   type Parameter,
   type Problem,
-  type RecordSchema,
   type TransformSchemas,
   type Workflow,
 } from "../workflow";
-import type { Selection } from "./Canvas";
 import { ActionIcon, ArrowDownIcon, ArrowUpIcon, BookIcon, ChevronIcon, CloseIcon, DetectIcon, EyeIcon, PipelineIcon, PlugIcon, TrashIcon, WorkflowIcon } from "./Icons";
 import { pluginInMessage } from "../plugins";
-import { linkColors, linkSymbols, type SettableKind } from "./LinkEdge";
-import { formatDuration, type RunView } from "../run";
-import { outcomeText, reasonText, type LinkOutcome, type LinkResults } from "../links";
+import { formatDuration } from "../run";
+import { outcomeText, reasonText } from "../links";
 import { fetchStep } from "../stepdata";
 import { OutcomeSign } from "./LinkEdge";
-import { exprContext, locate, useReference, type ExprContext } from "../expressions";
+import { exprContext, useReference, type ExprContext } from "../expressions";
 import { useConnections } from "../reference";
 import { requestHelp } from "../help";
 import { SecretInput } from "./SecretField";
 import { ExpressionInput } from "./ExpressionInput";
 import { ScriptInput, type ScriptContext } from "./ScriptInput";
-import { ExpressionDialog } from "./ExpressionDialog";
-import type { TryField } from "../tryit";
 import { ListField } from "./ListField";
+import type { FieldValue, OnErrorChoices, PropertiesProps } from "./properties/types";
+import { Check, Field, inputClass, ProblemList, problemsAt, Section, Segmented, Stepper, TextInput } from "./properties/controls";
+import { asExpression, ExpressionField } from "./properties/ExpressionField";
+import { FieldList, NoFields } from "./properties/FieldList";
+import { LinkProperties, PipelineLinkProperties } from "./properties/LinkProperties";
 
-/** A value written to a field; null removes the field from the file. */
-export type FieldValue = string | number | boolean | null;
-
-export interface PropertiesProps {
-  workflow: Workflow;
-  /** Opens the overview of a plugin (S52b2), e.g. from the message of a step whose plugin cannot be used. */
-  onOpenPlugin?: (name: string) => void;
-  /** The selected actions and links. */
-  selected: Selection;
-  problems: Problem[];
-  /** A field to show and focus (data-field key); seq changes with every request; expand opens the expression editor. */
-  focus?: { key: string; seq: number; expand?: boolean } | null;
-  /** Sets a field of an action, e.g. "with.message" or "retry.attempts". */
-  onSet: (id: string, field: string, value: FieldValue) => void;
-  /** Sets a field of the workflow or pipeline: name, description, settings.*. */
-  onSetWorkflow: (field: string, value: FieldValue) => void;
-  /** Sets a mapping of the configuration of an action, e.g. with.params; an empty one removes it. */
-  onSetMap?: (id: string, field: string, map: { key: string; value: string }[]) => void;
-  /** Sets a list of the configuration (E14): of mappings, or of texts; null removes it. */
-  onSetList?: (id: string, field: string, list: KeyValue[][] | null) => void;
-  onSetTexts?: (id: string, field: string, texts: string[] | null) => void;
-  /** Changes the list of parameters or outputs (E7c). */
-  onEntry?: (edit: EntryEdit) => void;
-  /** Changes a link; when is success, failure, always or an expression "{{ … }}"; type (pipelines) data or error. */
-  onLinkChange: (index: number, change: LinkChange) => void;
-  onDeleteLink: (index: number) => void;
-  onRename: (from: string, to: string) => void;
-  onHide: () => void;
-  /** Pipelines: the fields around each transform (/validate), missing while the file has errors in its fields or links. */
-  schemas?: Record<string, TransformSchemas>;
-  /** The current or last run, to show the result of the selected action (mockup E8). */
-  run?: RunView | null;
-  /** Workflows: the results of the links in that run (mockup E23d), and how to show the card of one. */
-  links?: LinkResults | null;
-  onShowLink?: (index: number) => void;
-  onShowInLog?: (actionId: string) => void;
-  /** Workflows: shows the data of the action in the tab "Data" (mockup E23). */
-  onShowData?: (actionId: string) => void;
-  /** Input transforms that can propose their fields: opens "Detect fields" (S46). */
-  onDetectFields?: (id: string) => void;
-  /** Pipelines: runs the data preview up to a transform (S44). */
-  onPreview?: (id: string) => void;
-  /** Opens the help of the selected step (mockup E15c). */
-  onHelp?: (id: string) => void;
-  /** Choices of settings.onError (S72b): the workflows of the project, that of project.yaml and the open file. */
-  onErrorChoices?: OnErrorChoices;
-}
-
-/** The choices of settings.onError (ADR 0027): workflows of the project (paths), the error workflow of project.yaml and the open file. */
-export interface OnErrorChoices {
-  workflows: string[];
-  project?: string;
-  self?: string;
-}
-
-/** A change of a link in the panel. */
-export interface LinkChange {
-  when?: SettableKind | string;
-  loop?: boolean;
-  disabled?: boolean;
-  type?: "data" | "error" | "info";
-}
-
-/** Pause after typing before a change is applied (decision for mockup E7). */
-export const applyDelay = 500;
+export type { FieldValue, LinkChange, OnErrorChoices, PropertiesProps } from "./properties/types";
+export { applyDelay } from "./properties/types";
+export { Field, TextInput, inputClass } from "./properties/controls";
+export { asExpression } from "./properties/ExpressionField";
 
 /**
  * Properties (mockup design/mockups/e7-properties.html) of the selected action – ID,
@@ -436,181 +374,6 @@ function OpenHelp(props: { onOpen: () => void }) {
         </button>
       </div>
     </div>
-  );
-}
-
-function Section(props: {
-  title: string;
-  summary?: string;
-  defaultOpen?: boolean;
-  /** Opens the section whenever it changes (and is not 0), e.g. to show a field with a problem. */
-  reveal?: number;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(props.defaultOpen ?? true);
-  useEffect(() => {
-    if (props.reveal) setOpen(true);
-  }, [props.reveal]);
-  return (
-    <div className="mt-2 border-t border-border">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex h-[34px] w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-xs font-semibold text-foreground"
-      >
-        <ChevronIcon open={open} width={12} height={12} className="text-muted-foreground" />
-        {props.title}
-        {props.summary && <span className="ml-auto font-mono text-2xs font-normal text-muted-foreground">{props.summary}</span>}
-      </button>
-      {open && props.children}
-    </div>
-  );
-}
-
-let nextFieldId = 0;
-
-/** A labelled field with help text and the problems reported for it. */
-export function Field(props: {
-  label: string;
-  fieldKey: string;
-  /** The key shown next to the label, if it differs from fieldKey. */
-  keyLabel?: string;
-  required?: boolean;
-  help?: string;
-  problems?: Problem[];
-  /** A problem found before sending, e.g. "Enter a number". */
-  localError?: string | null;
-  /** Messages shown instead of the problems' own, e.g. with "did you mean …?". */
-  messages?: string[];
-  /** Corrections offered below the problems, e.g. "Replace with result". */
-  fixes?: { label: string; apply: () => void }[];
-  /** After the label, e.g. "?" for the help of the connection type. */
-  labelEnd?: ReactNode;
-  children: (p: { id: string; labelId: string; invalid: boolean }) => ReactNode;
-}) {
-  const [id] = useState(() => `field-${++nextFieldId}`);
-  const errors = [...(props.localError ? [props.localError] : []), ...(props.messages ?? (props.problems ?? []).map((p) => p.message))];
-  const invalid = errors.length > 0;
-  return (
-    <div className="mb-3 px-4" data-field={props.fieldKey}>
-      <label id={`${id}-label`} htmlFor={id} className="mb-1 flex items-baseline gap-1 text-xs font-medium">
-        {props.label}
-        {props.required && (
-          <span className="text-destructive" title="Required" aria-hidden="true">
-            *
-          </span>
-        )}
-        {props.labelEnd}
-        <span aria-hidden="true" className="ml-auto font-mono text-[10px] font-normal text-muted-foreground">
-          {props.keyLabel ?? props.fieldKey}
-        </span>
-      </label>
-      {props.children({ id, labelId: `${id}-label`, invalid })}
-      {invalid ? (
-        <div role="alert" className="mt-1 text-2xs text-destructive">
-          {errors.map((e, i) => (
-            <div key={i}>✖ {e}</div>
-          ))}
-          {props.fixes?.map((f) => (
-            <button
-              key={f.label}
-              type="button"
-              onClick={f.apply}
-              className="mt-1 inline-flex h-[18px] cursor-pointer items-center rounded-sm border border-border bg-background px-1.5 text-2xs text-foreground hover:bg-muted"
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-      ) : (
-        props.help && <div className="mt-1 text-2xs text-muted-foreground">{props.help}</div>
-      )}
-    </div>
-  );
-}
-
-export const inputClass = (invalid: boolean, mono?: boolean, variable?: boolean) =>
-  "block w-full min-h-[30px] rounded-md border bg-background px-2 outline-none focus:outline-2 " +
-  (variable ? "text-expression " : "text-foreground ") +
-  (mono ? "font-mono text-xs " : "text-sm ") +
-  (invalid ? "border-destructive outline-2 outline-danger-soft" : "border-input focus:border-ring focus:outline-ring/25");
-
-/**
- * A text field that applies its value after a pause in typing and when it is left.
- * While it has the focus, changes from outside (e.g. after a reload) do not replace
- * what is being typed.
- */
-export function TextInput(props: {
-  id: string;
-  labelId?: string;
-  invalid: boolean;
-  value: string;
-  placeholder?: string;
-  mono?: boolean;
-  multiline?: boolean;
-  onCommit: (value: string) => void;
-}) {
-  const { value, onCommit } = props;
-  const [text, setText] = useState(value);
-  const focused = useRef(false);
-  const committed = useRef(value);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<() => void>(() => undefined);
-
-  useEffect(() => {
-    committed.current = value;
-    if (!focused.current) setText(value);
-  }, [value]);
-  // A change still waiting for the pause is applied when the field goes away.
-  useEffect(() => () => pending.current(), []);
-
-  const commit = (v: string) => {
-    clearTimeout(timer.current ?? undefined);
-    pending.current = () => undefined;
-    if (v === committed.current) return;
-    committed.current = v;
-    onCommit(v);
-  };
-  const change = (v: string) => {
-    setText(v);
-    clearTimeout(timer.current ?? undefined);
-    timer.current = setTimeout(() => commit(v), applyDelay);
-    pending.current = () => commit(v);
-  };
-  const variable = /^\$\{[^}]+\}$/.test(text.trim());
-  const common = {
-    id: props.id,
-    value: text,
-    placeholder: props.placeholder,
-    "aria-invalid": props.invalid,
-    onFocus: () => {
-      focused.current = true;
-    },
-    onBlur: () => {
-      focused.current = false;
-      commit(text);
-    },
-    className: inputClass(props.invalid, props.mono || variable, variable),
-  };
-  if (props.multiline) {
-    return (
-      <textarea
-        {...common}
-        rows={Math.min(12, Math.max(3, text.split("\n").length))}
-        onChange={(e) => change(e.target.value)}
-        className={common.className + " resize-y py-1.5"}
-      />
-    );
-  }
-  return (
-    <input
-      {...common}
-      onChange={(e) => change(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") commit(text);
-      }}
-    />
   );
 }
 
@@ -950,96 +713,6 @@ function ConnectionField(props: {
   );
 }
 
-/**
- * A field with variables and expressions: problems of expressions are marked at their
- * position, a misspelt name can be replaced with one click (mockup S35, state "error").
- */
-function ExpressionField(props: {
-  label: string;
-  fieldKey: string;
-  keyLabel?: string;
-  required?: boolean;
-  help?: string;
-  problems: Problem[];
-  value: string;
-  placeholder?: string;
-  multiline?: boolean;
-  ctx: ExprContext;
-  /** Id of the action or the link, shown in the larger editor. */
-  owner?: string;
-  /** The field for "Try it" (E25b): of an action or a link; without, only own data. */
-  field?: TryField;
-  testId?: string;
-  /** Opens the larger editor when it changes, e.g. from the card of a link (E23d). */
-  expandSeq?: number;
-  onCommit: (value: string) => void;
-}) {
-  const { value, ctx, problems } = props;
-  // The larger editor (roadmap S35b) with the text of the field when it was opened.
-  const [expanded, setExpanded] = useState<string | null>(null);
-  useEffect(() => {
-    if (props.expandSeq) setExpanded(value);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a new request
-  }, [props.expandSeq]);
-  const located = useMemo(
-    () => problems.map((p) => ({ problem: p, at: locate(value, p.message, ctx) })),
-    [problems, value, ctx],
-  );
-  const marks = useMemo(() => located.flatMap((l) => (l.at ? [l.at] : [])), [located]);
-  const messages = located.map((l) => (l.at?.fix ? `${l.problem.message} – did you mean ${l.at.fix}?` : l.problem.message));
-  const fixes = located.flatMap(({ at }) =>
-    at?.fix
-      ? [{ label: `Replace with ${at.fix}`, apply: () => props.onCommit(value.slice(0, at.from) + at.fix + value.slice(at.to)) }]
-      : [],
-  );
-  return (
-    <Field
-      label={props.label}
-      fieldKey={props.fieldKey}
-      keyLabel={props.keyLabel}
-      required={props.required}
-      help={props.help}
-      problems={problems}
-      messages={messages}
-      fixes={fixes}
-    >
-      {(p) => (
-        <>
-          <ExpressionInput
-            labelId={p.labelId}
-            invalid={p.invalid}
-            value={value}
-            placeholder={props.placeholder}
-            multiline={props.multiline}
-            problems={marks}
-            ctx={ctx}
-            testId={props.testId}
-            onCommit={props.onCommit}
-            onExpand={setExpanded}
-          />
-          {expanded !== null && (
-            <ExpressionDialog
-              label={props.label}
-              fieldKey={props.fieldKey}
-              owner={props.owner}
-              field={props.field}
-              value={expanded}
-              multiline={props.multiline ?? false}
-              problems={expanded === value ? marks : []}
-              ctx={ctx}
-              onCancel={() => setExpanded(null)}
-              onApply={(v) => {
-                setExpanded(null);
-                if (v !== value) props.onCommit(v);
-              }}
-            />
-          )}
-        </>
-      )}
-    </Field>
-  );
-}
-
 /** JavaScript of core.script (S73c): problems of the code are marked at their line. */
 function ScriptField(props: {
   label: string;
@@ -1131,73 +804,6 @@ function RetryFields(props: { action: Action; problems: Problem[]; onSet: (field
     </>
   );
 }
-
-function Segmented(props: {
-  label: string;
-  value: string | undefined;
-  options: [string, ReactNode][];
-  disabled?: boolean;
-  /** Options that cannot be chosen (the chosen one stays selectable). */
-  disabledOptions?: string[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div role="group" aria-label={props.label} className="flex gap-0.5 rounded-md border border-border bg-muted p-0.5">
-      {props.options.map(([v, label]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={props.value === v}
-          disabled={props.disabled || props.disabledOptions?.includes(v)}
-          onClick={() => props.value !== v && props.onChange(v)}
-          className="flex-1 cursor-pointer rounded-sm border-0 bg-transparent px-1.5 py-[3px] text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm disabled:cursor-default disabled:opacity-50"
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Check(props: {
-  checked: boolean;
-  label: string;
-  help?: string;
-  fieldKey?: string;
-  problems?: Problem[];
-  onChange: (on: boolean) => void;
-}) {
-  return (
-    <div className="mb-3 px-4" data-field={props.fieldKey}>
-      <label className="flex cursor-pointer items-start gap-2 text-xs">
-        <input
-          type="checkbox"
-          checked={props.checked}
-          onChange={(e) => props.onChange(e.target.checked)}
-          className="mt-0.5 size-4 shrink-0 accent-primary"
-        />
-        <span>
-          {props.label}
-          {props.help && <small className="block text-2xs text-muted-foreground">{props.help}</small>}
-        </span>
-      </label>
-      {(props.problems ?? []).map((p, i) => (
-        <div key={i} role="alert" className="mt-1 text-2xs text-destructive">
-          ✖ {p.message}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Problems at a YAML path below base, e.g. "$.links[2]" and field "when". */
-function problemsAt(problems: Problem[], base: string, field: string) {
-  const path = base === "$" ? `$.${field}` : `${base}.${field}`;
-  return problems.filter((p) => p.path === path || p.path?.startsWith(path + ".") || p.path?.startsWith(path + "["));
-}
-
-const kindSymbols = linkSymbols;
-const kindColors = linkColors;
 
 /**
  * Execution of a transform (mockup S25a): copies, the distribution to several outgoing
@@ -1300,162 +906,6 @@ function MaxErrorsField(props: { fieldKey: string; value?: string; help: string;
 /** Upper limit of copies (model.MaxCopies). */
 const maxCopies = 64;
 
-/** A whole number with − and + buttons; typed values apply when the field is left or Enter is pressed. */
-function Stepper(props: { id: string; labelId?: string; invalid: boolean; value: number; min: number; max: number; onCommit: (n: number) => void }) {
-  const { value, min, max, onCommit } = props;
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
-  const commit = (n: number) => {
-    const clamped = Math.min(max, Math.max(min, n));
-    setText(String(clamped));
-    if (clamped !== value) onCommit(clamped);
-  };
-  const typed = () => {
-    const n = Number(text);
-    if (text.trim() === "" || !Number.isInteger(n)) setText(String(value));
-    else commit(n);
-  };
-  const button =
-    "grid w-7 cursor-pointer place-items-center border border-l-0 border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50 last:rounded-r-md";
-  return (
-    <div className="flex">
-      <input
-        id={props.id}
-        aria-labelledby={props.labelId}
-        aria-invalid={props.invalid}
-        inputMode="numeric"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={typed}
-        onKeyDown={(e) => e.key === "Enter" && typed()}
-        className={inputClass(props.invalid, true) + " rounded-r-none"}
-      />
-      <button type="button" aria-label="Fewer" title="Fewer" disabled={value <= min} onClick={() => commit(value - 1)} className={button}>
-        −
-      </button>
-      <button type="button" aria-label="More" title="More" disabled={value >= max} onClick={() => commit(value + 1)} className={button}>
-        +
-      </button>
-    </div>
-  );
-}
-
-/** Wraps a condition in {{ … }} if it is not an expression yet; "" stays empty. */
-export function asExpression(text: string): string {
-  const t = text.trim();
-  if (t === "") return "";
-  if (!t.startsWith("{{")) return `{{ ${t} }}`;
-  return t.endsWith("}}") ? t : `${t} }}`;
-}
-
-/**
- * Properties of a link: condition, loop, disabled (mockup E7, state "link"); a condition
- * can be an expression (mockup S35, state "condition").
- */
-function LinkProperties(props: PropertiesProps & { index: number; ctx: ExprContext }) {
-  const { index, workflow, problems } = props;
-  const l = workflow.links![index];
-  // "Expression" chosen, but nothing written yet: the field is shown, the file unchanged.
-  const [editing, setEditing] = useState(false);
-  const saved = linkKind(l.when);
-  const kind = editing ? "expression" : saved;
-  const base = `$.links[${index}]`;
-  const own = problems.filter((p) => p.path === base || p.path?.startsWith(base + "."));
-  const rest = own.filter((p) => !["when", "loop", "disabled"].some((f) => p.path?.startsWith(`${base}.${f}`)));
-  const help: Record<string, string> = {
-    success: `Followed when ${l.from} has succeeded`,
-    failure: `Followed when ${l.from} has failed (after all retries)`,
-    always: `Followed when ${l.from} has finished, whatever the result`,
-    expression: "Followed when the expression is true",
-  };
-  return (
-    <div data-testid="link-properties">
-      <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
-        <span
-          className="grid h-6 min-w-6 place-items-center rounded-full border-[1.5px] border-current bg-card px-1 text-xs font-bold"
-          style={{ color: kindColors[kind] }}
-        >
-          {kindSymbols[kind]}
-        </span>
-        <div>
-          <h3 className="m-0 text-base leading-tight font-semibold">Link</h3>
-          <div className="font-mono text-2xs text-muted-foreground">links[{index}]</div>
-        </div>
-      </div>
-      <p className="mx-4 mt-0 mb-2 font-mono text-xs" data-testid="link-ends">
-        {l.from} → {l.to}
-      </p>
-      <LinkRun {...props} index={index} />
-      {rest.length > 0 && <ProblemList problems={rest} />}
-      <Field label="Condition" fieldKey={kind === "expression" ? "when-kind" : "when"} keyLabel="when" help={kind === "expression" ? undefined : help[kind]}>
-        {() => (
-          <Segmented
-            label="Condition"
-            value={kind}
-            options={[
-              ["success", "✔ Success"],
-              ["failure", "✖ Failure"],
-              ["always", "∞ Always"],
-              ["expression", "ƒ Expr."],
-            ]}
-            onChange={(v) => {
-              if (v === "expression") return setEditing(true);
-              setEditing(false);
-              props.onLinkChange(index, { when: v as SettableKind });
-            }}
-          />
-        )}
-      </Field>
-      {kind === "expression" && (
-        <ExpressionField
-          label="Expression"
-          fieldKey="when"
-          help={`${help.expression}. \${…} is replaced before the expression runs`}
-          problems={problemsAt(problems, base, "when")}
-          value={saved === "expression" ? (l.when ?? "") : "{{  }}"}
-          ctx={props.ctx}
-          owner={`${l.from} → ${l.to}`}
-          field={{ link: index, key: "when" }}
-          testId="link-expression"
-          expandSeq={props.focus?.key === "when" && props.focus.expand ? props.focus.seq : undefined}
-          onCommit={(v) => {
-            const when = asExpression(v);
-            if (when === "" || when.replace(/\s/g, "") === "{{}}") return;
-            setEditing(false);
-            props.onLinkChange(index, { when });
-          }}
-        />
-      )}
-      <Check
-        fieldKey="loop"
-        checked={l.loop ?? false}
-        label="Loop link"
-        help="Leads back to an earlier action; set automatically when a drawn link closes a cycle"
-        problems={problemsAt(problems, base, "loop")}
-        onChange={(on) => props.onLinkChange(index, { loop: on })}
-      />
-      <Check
-        fieldKey="disabled"
-        checked={l.disabled ?? false}
-        label="Disabled"
-        help="Kept in the file, but never followed (shown dashed)"
-        problems={problemsAt(problems, base, "disabled")}
-        onChange={(on) => props.onLinkChange(index, { disabled: on })}
-      />
-      <div className="px-4">
-        <button
-          type="button"
-          onClick={() => props.onDeleteLink(index)}
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-destructive bg-background px-2.5 text-xs font-medium text-destructive hover:bg-danger-soft"
-        >
-          <TrashIcon width={14} height={14} />
-          Delete link
-        </button>
-      </div>
-    </div>
-  );
-}
-
 /** Properties of the workflow when nothing is selected (mockup E7, state "workflow"). */
 function WorkflowProperties(props: PropertiesProps & { ctx: ExprContext }) {
   const { workflow, problems, onSetWorkflow } = props;
@@ -1530,109 +980,6 @@ function WorkflowProperties(props: PropertiesProps & { ctx: ExprContext }) {
   );
 }
 
-/** Properties of a pipeline link: its type, data or error (mockup S25a, state "link"). */
-function PipelineLinkProperties(props: PropertiesProps & { index: number }) {
-  const { index, workflow, problems } = props;
-  const l = workflow.links![index];
-  const kind = l.type === "error" || l.type === "info" ? l.type : "data";
-  const catalog = useCatalog("pipeline");
-  const from = workflow.actions?.find((a) => a.id === l.from);
-  const d = from ? catalog.get(from.type) : undefined;
-  const to = workflow.actions?.find((a) => a.id === l.to);
-  // Info is offered for transforms that take lookup data (mockup S23b).
-  const infoTarget = !!(to && catalog.get(to.type)?.infoInput);
-  const base = `$.links[${index}]`;
-  const own = problems.filter((p) => p.path === base || p.path?.startsWith(base + "."));
-  const rest = own.filter((p) => !p.path?.startsWith(`${base}.type`));
-  const help =
-    kind === "info" || infoTarget
-      ? "Info is offered for transforms that take lookup data (core.stream-lookup); one info link each"
-      : kind === "data"
-      ? `Passes the records of ${l.from} on`
-      : d && !d.recordErrors
-        ? `${d.type} passes no records to error links`
-        : `${d?.type ?? l.from} passes records it cannot process to its error links`;
-  return (
-    <div data-testid="link-properties">
-      <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
-        <span
-          className="grid h-6 min-w-6 place-items-center rounded-full border-[1.5px] border-current bg-card px-1 text-xs font-bold"
-          style={{ color: kindColors[kind] }}
-        >
-          {kind === "data" ? "→" : kindSymbols[kind]}
-        </span>
-        <div>
-          <h3 className="m-0 text-base leading-tight font-semibold">Link</h3>
-          <div className="font-mono text-2xs text-muted-foreground" data-testid="link-ends">
-            {l.from} → {l.to}
-          </div>
-        </div>
-      </div>
-      <p className="mx-4 mt-0 mb-2 text-xs text-muted-foreground">
-        {kind === "info" ? (
-          <>
-            Lookup data: <b className="text-foreground">{l.to}</b> reads all records of <b className="text-foreground">{l.from}</b> before it looks up
-            the first record of its data links.
-          </>
-        ) : kind === "data" ? (
-          <>
-            Records of <b className="text-foreground">{l.from}</b> flow to <b className="text-foreground">{l.to}</b>.
-          </>
-        ) : (
-          <>
-            Records that <b className="text-foreground">{l.from}</b> could not process, with the reason.
-          </>
-        )}
-      </p>
-      {rest.length > 0 && <ProblemList problems={rest} />}
-      <Field label="Type" fieldKey="type" help={help} problems={problemsAt(problems, base, "type")}>
-        {() => (
-          <Segmented
-            label="Type"
-            value={kind}
-            options={[
-              [
-                "data",
-                <>
-                  <span style={{ color: kindColors.data }}>→</span> Data
-                </>,
-              ],
-              ...(infoTarget || kind === "info"
-                ? [
-                    [
-                      "info",
-                      <>
-                        <span style={{ color: kindColors.info }}>i</span> Info
-                      </>,
-                    ] as [string, ReactNode],
-                  ]
-                : []),
-              [
-                "error",
-                <>
-                  <span style={{ color: kindColors.error }}>✖</span> Error
-                </>,
-              ],
-            ]}
-            onChange={(v) => props.onLinkChange(index, { type: v as "data" | "error" | "info" })}
-          />
-        )}
-      </Field>
-      <LinkFields kind={kind} schemas={props.schemas?.[l.from]} known={props.schemas !== undefined} />
-      <div className="px-4">
-        <button
-          type="button"
-          onClick={() => props.onDeleteLink(index)}
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-destructive bg-background px-2.5 text-xs font-medium text-destructive hover:bg-danger-soft"
-        >
-          <TrashIcon width={14} height={14} />
-          Delete link
-        </button>
-      </div>
-    </div>
-  );
-}
-
 /**
  * Where the lookup data of a transform comes from (mockup S23b): the transform at the other
  * end of its info link, or a red note that it has none; children are its fields, e.g. maxRecords.
@@ -1703,22 +1050,6 @@ function IncomingFields(props: { workflow: Workflow; action: Action; schemas?: R
   );
 }
 
-/** Fields of the records on a pipeline link (mockup S25a, state "link"). */
-function LinkFields(props: { kind: "data" | "error" | "info"; schemas?: TransformSchemas; known: boolean }) {
-  const schema = props.schemas ? (props.kind === "error" ? props.schemas.errors : props.schemas.output) : undefined;
-  return (
-    <Section title="Fields on this link" summary={schema ? (schema.open ? "open" : "closed") : undefined}>
-      {schema ? <FieldList schema={schema} meta={props.kind === "error"} /> : <NoFields />}
-      {props.kind === "error" && (
-        <p className="mx-4 mt-0 mb-3 text-2xs text-muted-foreground">
-          The record goes on unchanged, with the message in <code className="font-mono">_error</code>, the field in{" "}
-          <code className="font-mono">_errorField</code> and the id of the transform in <code className="font-mono">_errorTransform</code>.
-        </p>
-      )}
-    </Section>
-  );
-}
-
 /**
  * The fields of an input transform (mockup S46): the list of "fields:" (name, type,
  * format) or a note that all columns are read as text, and "Detect fields…".
@@ -1768,47 +1099,6 @@ function FieldsSection(props: { value: unknown; problems: Problem[]; onDetect?: 
         )}
       </div>
     </Section>
-  );
-}
-
-function NoFields() {
-  return (
-    <p className="mx-4 mt-0 mb-3 text-2xs text-muted-foreground">The fields are shown once the transforms and links have no errors.</p>
-  );
-}
-
-/** Error fields added on error links, shown dimmed. */
-const errorFields = new Set(["_error", "_errorField", "_errorTransform"]);
-
-/** A list of fields with their types; an open schema ends with a note on further fields. */
-function FieldList(props: { schema: RecordSchema; used?: Set<string>; meta?: boolean }) {
-  const fields = props.schema.fields ?? [];
-  return (
-    <ul data-testid="fields" className="mx-4 mt-0 mb-3 list-none rounded-md border border-border p-0 text-xs">
-      {fields.map((f) => {
-        const used = props.used?.has(f.name);
-        return (
-          <li
-            key={f.name}
-            data-used={used || undefined}
-            title={used ? "Used in the configuration" : undefined}
-            className={
-              "grid h-[26px] grid-cols-[1fr_auto] items-center gap-2 border-b border-border px-2.5 last:border-b-0" +
-              (used ? " bg-accent/60" : "")
-            }
-          >
-            <span className={"truncate font-mono" + (props.meta && errorFields.has(f.name) ? " text-muted-foreground" : "")}>{f.name}</span>
-            <span className="font-mono text-[10px] text-muted-foreground">{f.type || "any"}</span>
-          </li>
-        );
-      })}
-      {props.schema.open && (
-        <li className="flex h-[26px] items-center px-2.5 text-muted-foreground italic">
-          {fields.length > 0 ? "and fields known only when the pipeline runs" : "fields known only when the pipeline runs"}
-        </li>
-      )}
-      {!props.schema.open && fields.length === 0 && <li className="flex h-[26px] items-center px-2.5 text-muted-foreground italic">no fields</li>}
-    </ul>
   );
 }
 
@@ -2520,19 +1810,6 @@ function ChipsField(props: {
   );
 }
 
-function ProblemList(props: { problems: Problem[] }) {
-  if (props.problems.length === 0) return null;
-  return (
-    <ul className="mx-4 mt-0 mb-3 list-none rounded-md bg-danger-soft px-2.5 py-1.5 text-2xs text-destructive">
-      {props.problems.map((p, i) => (
-        <li key={i}>
-          {p.severity === "error" ? "✖" : "⚠"} {p.message}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 const lastRunText: Record<string, string> = {
   running: "Running",
   waiting: "Waiting for further incoming links",
@@ -2628,47 +1905,6 @@ function LastRun(props: PropertiesProps & { id: string }) {
           </button>
         )}
       </div>
-    </div>
-  );
-}
-
-const outcomeLook: Record<string, string> = {
-  followed: "bg-success-soft text-success",
-  "not followed": "bg-muted text-foreground",
-  "not evaluated": "bg-muted text-muted-foreground",
-};
-
-/** The result of a link in the run shown (mockup E23d, states link and history), with "Show details" for its card. */
-function LinkRun(props: PropertiesProps & { index: number }) {
-  const o: LinkOutcome | undefined = props.links?.links.get(props.index);
-  if (!o?.result || !props.run) return null;
-  const [sign, text] = outcomeText[o.result];
-  const derived = props.links!.derived;
-  const where = props.run.history ? `in run ${props.run.id.slice(0, 12)}` : "in the last run";
-  const joinTimeout = props.workflow.actions?.find((a) => a.id === o.to)?.joinTimeout;
-  return (
-    <div data-testid="link-run" className={"mx-4 mt-0 mb-2.5 rounded-md px-2.5 py-2 text-xs " + outcomeLook[o.result]}>
-      <b>
-        {sign === "⊘" ? <OutcomeSign /> : sign} {text} {where}
-      </b>
-      <div className="mt-0.5 text-2xs text-muted-foreground">
-        {derived && o.kind === "expression" ? (
-          "Derived from the status of the steps; the value of the condition is not kept for runs from the history."
-        ) : o.reason === "condition" && o.value !== undefined ? (
-          <>
-            Condition <span className="font-mono">= {String(o.value)}</span> · <span className="font-mono">{o.from}</span> {o.source?.status}
-          </>
-        ) : (
-          reasonText(o, joinTimeout)
-        )}
-      </div>
-      {!derived && props.onShowLink && (
-        <div className="mt-1 flex gap-3 text-2xs">
-          <button type="button" onClick={() => props.onShowLink!(props.index)} className="cursor-pointer border-0 bg-transparent p-0 text-2xs text-foreground underline">
-            Show details
-          </button>
-        </div>
-      )}
     </div>
   );
 }

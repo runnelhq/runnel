@@ -1,0 +1,71 @@
+import type { Selection } from "../Canvas";
+import type { LinkResults } from "../../links";
+import type { RunView } from "../../run";
+import type { EntryEdit, KeyValue, Problem, TransformSchemas, Workflow } from "../../workflow";
+import type { SettableKind } from "../LinkEdge";
+
+/** A value written to a field; null removes the field from the file. */
+export type FieldValue = string | number | boolean | null;
+
+export interface PropertiesProps {
+  workflow: Workflow;
+  /** Opens the overview of a plugin (S52b2), e.g. from the message of a step whose plugin cannot be used. */
+  onOpenPlugin?: (name: string) => void;
+  /** The selected actions and links. */
+  selected: Selection;
+  problems: Problem[];
+  /** A field to show and focus (data-field key); seq changes with every request; expand opens the expression editor. */
+  focus?: { key: string; seq: number; expand?: boolean } | null;
+  /** Sets a field of an action, e.g. "with.message" or "retry.attempts". */
+  onSet: (id: string, field: string, value: FieldValue) => void;
+  /** Sets a field of the workflow or pipeline: name, description, settings.*. */
+  onSetWorkflow: (field: string, value: FieldValue) => void;
+  /** Sets a mapping of the configuration of an action, e.g. with.params; an empty one removes it. */
+  onSetMap?: (id: string, field: string, map: { key: string; value: string }[]) => void;
+  /** Sets a list of the configuration (E14): of mappings, or of texts; null removes it. */
+  onSetList?: (id: string, field: string, list: KeyValue[][] | null) => void;
+  onSetTexts?: (id: string, field: string, texts: string[] | null) => void;
+  /** Changes the list of parameters or outputs (E7c). */
+  onEntry?: (edit: EntryEdit) => void;
+  /** Changes a link; when is success, failure, always or an expression "{{ … }}"; type (pipelines) data or error. */
+  onLinkChange: (index: number, change: LinkChange) => void;
+  onDeleteLink: (index: number) => void;
+  onRename: (from: string, to: string) => void;
+  onHide: () => void;
+  /** Pipelines: the fields around each transform (/validate), missing while the file has errors in its fields or links. */
+  schemas?: Record<string, TransformSchemas>;
+  /** The current or last run, to show the result of the selected action (mockup E8). */
+  run?: RunView | null;
+  /** Workflows: the results of the links in that run (mockup E23d), and how to show the card of one. */
+  links?: LinkResults | null;
+  onShowLink?: (index: number) => void;
+  onShowInLog?: (actionId: string) => void;
+  /** Workflows: shows the data of the action in the tab "Data" (mockup E23). */
+  onShowData?: (actionId: string) => void;
+  /** Input transforms that can propose their fields: opens "Detect fields" (S46). */
+  onDetectFields?: (id: string) => void;
+  /** Pipelines: runs the data preview up to a transform (S44). */
+  onPreview?: (id: string) => void;
+  /** Opens the help of the selected step (mockup E15c). */
+  onHelp?: (id: string) => void;
+  /** Choices of settings.onError (S72b): the workflows of the project, that of project.yaml and the open file. */
+  onErrorChoices?: OnErrorChoices;
+}
+
+/** The choices of settings.onError (ADR 0027): workflows of the project (paths), the error workflow of project.yaml and the open file. */
+export interface OnErrorChoices {
+  workflows: string[];
+  project?: string;
+  self?: string;
+}
+
+/** A change of a link in the panel. */
+export interface LinkChange {
+  when?: SettableKind | string;
+  loop?: boolean;
+  disabled?: boolean;
+  type?: "data" | "error" | "info";
+}
+
+/** Pause after typing before a change is applied (decision for mockup E7). */
+export const applyDelay = 500;
