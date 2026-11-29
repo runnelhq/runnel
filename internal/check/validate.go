@@ -1,4 +1,7 @@
-package runs
+// Package check holds the static checks of workflows, pipelines, connections and
+// settings: what "runnel validate", the editor and the triggers check in the files
+// without running them. Prepare in internal/runs uses the same checks before a run.
+package check
 
 import (
 	"fmt"
@@ -12,7 +15,7 @@ import (
 	"github.com/runnelhq/runnel/internal/transform"
 )
 
-// WorkflowCheck describes how CheckWorkflow checks a workflow ("runnel validate" and
+// WorkflowCheck describes how Workflow checks a workflow ("runnel validate" and
 // the editor).
 type WorkflowCheck struct {
 	// Variables checks the variables of the workflow against Project, Env and Params;
@@ -24,17 +27,17 @@ type WorkflowCheck struct {
 
 	Registry *action.Registry
 	// ProjectDir and File locate the workflow for the calls of other workflows and
-	// pipelines (CheckCalls).
+	// pipelines (Calls).
 	ProjectDir string
 	File       string
 }
 
-// CheckWorkflow checks a workflow beyond its fields, like before a run: its variables,
+// Workflow checks a workflow beyond its fields, like before a run: its variables,
 // then – only on an otherwise valid workflow – the types and configurations of its
 // actions and its calls of other workflows and pipelines. diags are the problems found
 // so far (e.g. those of w.Validate); the result holds them and the new ones, sorted.
 // The error is set for problems unrelated to the content (e.g. an unknown environment).
-func CheckWorkflow(w *model.Workflow, diags model.Errors, c WorkflowCheck) (model.Errors, error) {
+func Workflow(w *model.Workflow, diags model.Errors, c WorkflowCheck) (model.Errors, error) {
 	c.Registry = WithPlugins(c.Registry, c.ProjectDir) // actions of plugins (S49b2)
 	if c.Variables {
 		contexts, err := model.VarContexts(w, c.Project, c.Env, c.Params)
@@ -52,22 +55,22 @@ func CheckWorkflow(w *model.Workflow, diags model.Errors, c WorkflowCheck) (mode
 	diags = append(diags, w.CheckProgram(ActionProgramField(c.Registry))...)
 	diags = append(diags, w.CheckScript(ActionScriptField(c.Registry))...)
 	if c.Variables && c.Project != nil {
-		diags = append(diags, checkConnectionRefs(workflowSteps(w, c.Registry), c.Project)...)
+		diags = append(diags, checkConnectionRefs(WorkflowSteps(w, c.Registry), c.Project)...)
 	}
 	diags = append(diags, DeprecatedInWorkflow(w, c.Registry)...)
 	if !diags.HasErrors() {
 		diags = append(diags, workflow.Check(w, workflow.Options{Registry: c.Registry})...)
-		diags = append(diags, CheckCalls(w, c.ProjectDir, c.File)...)
+		diags = append(diags, Calls(w, c.ProjectDir, c.File)...)
 	}
-	diags = append(diags, CheckOnError(w.ErrorAt, w.WarningAt, w.Settings.OnError, c.ProjectDir, c.File)...)
+	diags = append(diags, OnError(w.ErrorAt, w.WarningAt, w.Settings.OnError, c.ProjectDir, c.File)...)
 	diags.Sort()
 	return diags, nil
 }
 
-// CheckPipeline checks a pipeline beyond its fields and graph, like before a run: the
+// Pipeline checks a pipeline beyond its fields and graph, like before a run: the
 // types, configurations and fields of its transforms (ADR 0007), only if diags (the
 // problems found so far) has no errors and registry is set. The result is sorted.
-func CheckPipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registry, project *model.Project) model.Errors {
+func Pipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registry, project *model.Project) model.Errors {
 	if project != nil {
 		registry = WithPluginTransforms(registry, project.Dir) // transforms of plugins (S50a)
 	}
@@ -75,8 +78,8 @@ func CheckPipeline(p *model.Pipeline, diags model.Errors, registry *transform.Re
 	diags = append(diags, p.CheckSQL(TransformSQLField(registry))...)
 	diags = append(diags, p.CheckScript(TransformScriptField(registry))...)
 	if project != nil {
-		diags = append(diags, checkConnectionRefs(pipelineSteps(p, registry), project)...)
-		diags = append(diags, CheckOnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, project.Dir, "")...)
+		diags = append(diags, checkConnectionRefs(PipelineSteps(p, registry), project)...)
+		diags = append(diags, OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, project.Dir, "")...)
 	}
 	diags = append(diags, DeprecatedInPipeline(p, registry)...)
 	if !diags.HasErrors() && registry != nil {

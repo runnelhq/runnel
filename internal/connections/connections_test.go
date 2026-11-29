@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/connections"
 	"github.com/runnelhq/runnel/internal/model"
-	"github.com/runnelhq/runnel/internal/runs"
 )
 
 // TestContract checks the texts of every built-in connection type for the catalog and the
@@ -61,7 +61,7 @@ func checkExample(t *testing.T, typ, example string) {
 	if !strings.Contains(example, "${secret:") && typ != connections.TypeSQLite {
 		t.Error("the example should show a secret field with ${secret:NAME}")
 	}
-	errs := runs.CheckConnection(c, nil, "")
+	errs := check.Connection(c, nil, "")
 	if errs.HasErrors() || (len(errs) > 0) != warned[typ] {
 		t.Errorf("validate reports for the example: %v", errs.Error())
 	}

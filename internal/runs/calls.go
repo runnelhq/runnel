@@ -7,11 +7,10 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
 )
@@ -27,47 +26,6 @@ type caller struct {
 	name string // for messages
 }
 
-// Resolve returns the file a path in core.run-workflow refers to, and its name for
-// messages: relative to the project folder, or without a project to the folder of
-// the calling workflow file.
-func Resolve(projectDir, callerFile, path string) (file, name string) {
-	if filepath.IsAbs(path) || filepath.VolumeName(path) != "" {
-		return path, filepath.ToSlash(path)
-	}
-	if projectDir != "" {
-		return filepath.Join(projectDir, path), filepath.ToSlash(filepath.Clean(path))
-	}
-	file = filepath.Join(filepath.Dir(callerFile), path)
-	return file, filepath.ToSlash(file)
-}
-
-// InProject checks that a called file lies in the project folder (ADR 0008, Nachtrag
-// S25b): calls cannot reach other files, also not with .. or an absolute path, so that
-// a target built from values of a caller (e.g. parameters of an http trigger) stays in
-// the project. Without a project folder every path is allowed. what is "workflow" or
-// "pipeline", name the path for messages.
-func InProject(projectDir, file, what, name string) error {
-	if projectDir == "" {
-		return nil
-	}
-	rel, err := filepath.Rel(absolute(projectDir), absolute(file))
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
-		return fmt.Errorf("%s file %s lies outside the project folder; only files of the project can be called", what, name)
-	}
-	return nil
-}
-
-// absolute returns an absolute, cleaned path for comparisons (case-insensitive on Windows).
-func absolute(path string) string {
-	if abs, err := filepath.Abs(path); err == nil {
-		path = abs
-	}
-	if runtime.GOOS == "windows" {
-		return strings.ToLower(filepath.Clean(path))
-	}
-	return filepath.Clean(path)
-}
-
 // callChain describes the calls leading to a workflow, e.g. "a → b → a".
 func callChain(chain []caller, last string) string {
 	names := make([]string, 0, len(chain)+1)
@@ -79,13 +37,13 @@ func callChain(chain []caller, last string) string {
 
 // workflows returns the runner for workflows called by the run of spec.
 func (spec Spec) workflows(envName string) action.WorkflowRunner {
-	chain := append(append([]caller(nil), spec.chain...), caller{file: absolute(spec.file()), name: spec.Name})
+	chain := append(append([]caller(nil), spec.chain...), caller{file: check.Absolute(spec.file()), name: spec.Name})
 	return func(ctx context.Context, call action.WorkflowCall) (map[string]any, error) {
-		file, name := Resolve(spec.ProjectDir, spec.file(), call.Path)
-		if err := InProject(spec.ProjectDir, file, "workflow", name); err != nil {
+		file, name := check.Resolve(spec.ProjectDir, spec.file(), call.Path)
+		if err := check.InProject(spec.ProjectDir, file, "workflow", name); err != nil {
 			return nil, err
 		}
-		abs := absolute(file)
+		abs := check.Absolute(file)
 		for _, c := range chain {
 			if c.file == abs {
 				return nil, fmt.Errorf("workflow %s calls itself (%s)", name, callChain(chain, name))

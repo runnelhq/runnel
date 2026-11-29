@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs"
 )
@@ -63,7 +64,7 @@ func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string) model.E
 		errs = append(errs, checkHTTPTrigger(t, params, what)...)
 		return errs // the required parameters may come with the request
 	}
-	return append(errs, runs.CheckGivenParams(t.ErrorAt, "$", "", params, what, given)...)
+	return append(errs, check.GivenParams(t.ErrorAt, "$", "", params, what, given)...)
 }
 
 // checkCatchUp warns about catchUp settings of a cron trigger that have no effect:
@@ -93,14 +94,14 @@ func checkHTTPTrigger(t *model.Trigger, params []model.Parameter, what string) m
 	}
 	for _, key := range slices.Sorted(maps.Keys(t.Params)) {
 		if !declared[key] {
-			errs = append(errs, t.ErrorAt("$.params."+key, "parameter %s is not declared by %s (declared: %s)", key, what, runs.DeclaredOf(params)))
+			errs = append(errs, t.ErrorAt("$.params."+key, "parameter %s is not declared by %s (declared: %s)", key, what, check.DeclaredOf(params)))
 		}
 	}
 	errs = append(errs, checkFixedValues(t, params, what)...)
 	for _, name := range t.Placeholders() {
 		switch {
 		case !declared[name]:
-			errs = append(errs, t.ErrorAt("$.with.path", "placeholder {%s} is not a parameter of %s (declared: %s)", name, what, runs.DeclaredOf(params)))
+			errs = append(errs, t.ErrorAt("$.with.path", "placeholder {%s} is not a parameter of %s (declared: %s)", name, what, check.DeclaredOf(params)))
 		case t.Params[name] != nil:
 			errs = append(errs, t.ErrorAt("$.with.path", "placeholder {%s} is also set under params; fixed values cannot come from the request", name))
 		}
@@ -126,7 +127,7 @@ func checkFixedValues(t *model.Trigger, params []model.Parameter, what string) m
 		if !ok {
 			continue
 		}
-		if text, fixed := runs.StaticText(v); fixed {
+		if text, fixed := check.StaticText(v); fixed {
 			if _, err := p.CheckValue(text); err != nil {
 				errs = append(errs, t.ErrorAt("$.params."+p.Name, "parameter %s (%s) of %s: %v", p.Name, p.Type.OrString(), what, err))
 			}
@@ -144,7 +145,7 @@ func checkFileParam(t *model.Trigger, params []model.Parameter, what string) mod
 	}
 	i := slices.IndexFunc(params, func(p model.Parameter) bool { return p.Name == name })
 	if i < 0 {
-		return model.Errors{t.ErrorAt("$.with.param", "parameter %s is not declared by %s (declared: %s)", name, what, runs.DeclaredOf(params))}
+		return model.Errors{t.ErrorAt("$.with.param", "parameter %s is not declared by %s (declared: %s)", name, what, check.DeclaredOf(params))}
 	}
 	want := model.TypeString
 	if t.FileMode() == model.FileBatch {
@@ -167,7 +168,7 @@ func TriggerParams(t *model.Trigger) map[string]string {
 	}
 	out := make(map[string]string, len(t.Params))
 	for k, v := range t.Params {
-		if s, ok := runs.StaticText(v); ok {
+		if s, ok := check.StaticText(v); ok {
 			out[k] = s
 		} else {
 			out[k] = fmt.Sprint(v) // ${…} is resolved like a value given at start

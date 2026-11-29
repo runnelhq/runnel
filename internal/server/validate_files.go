@@ -5,8 +5,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
-	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/triggers"
 )
 
@@ -23,7 +23,7 @@ func (s *Server) validateText(kind, name string, data []byte) (model.Errors, err
 		}
 		var p *model.Project
 		if p, err = model.ReadProject(name, data, exists); err == nil {
-			diags := append(p.InlineSecretWarnings(), runs.CheckOnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, s.dir, "")...)
+			diags := append(p.InlineSecretWarnings(), check.OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, s.dir, "")...)
 			diags.Sort()
 			return diags, nil
 		}
@@ -36,7 +36,7 @@ func (s *Server) validateText(kind, name string, data []byte) (model.Errors, err
 		var c *model.Connection
 		if c, err = model.ReadConnection(name, data); err == nil {
 			p, _ := model.LoadProject(s.dir)
-			diags := runs.CheckConnection(c, p, "")
+			diags := check.Connection(c, p, "")
 			diags.Sort()
 			return diags, nil
 		}

@@ -13,10 +13,10 @@ import (
 	"strings"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/model"
-	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/schema"
 	"github.com/runnelhq/runnel/internal/transform"
 )
@@ -42,8 +42,8 @@ func NewCatalog(actions *action.Registry, transforms *transform.Registry) Catalo
 }
 
 func (s *Server) handleCatalog(w http.ResponseWriter, _ *http.Request) {
-	c := NewCatalog(runs.WithPlugins(s.registry, s.dir), runs.WithPluginTransforms(s.transforms, s.dir))
-	c.ConnectionTypes = runs.ConnectionTypes(s.dir).Descriptors()
+	c := NewCatalog(check.WithPlugins(s.registry, s.dir), check.WithPluginTransforms(s.transforms, s.dir))
+	c.ConnectionTypes = check.ConnectionTypes(s.dir).Descriptors()
 	writeJSON(w, http.StatusOK, c)
 }
 
@@ -62,7 +62,7 @@ func (s *Server) handleSchema(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.PathValue("kind") {
 	case "connection":
-		connectionVariants(sc, runs.ConnectionTypes(s.dir))
+		connectionVariants(sc, check.ConnectionTypes(s.dir))
 	case "trigger":
 		triggerVariants(sc)
 	}
@@ -289,10 +289,10 @@ func (s *Server) validatePipeline(name string, data []byte) (*model.Pipeline, ma
 	diags = append(diags, p.Validate()...)
 	var schemas map[string]pipeline.TransformSchemas
 	if !diags.HasErrors() && s.transforms != nil {
-		schemas = pipeline.Schemas(p, pipeline.Options{Registry: runs.WithPluginTransforms(s.transforms, s.dir)})
+		schemas = pipeline.Schemas(p, pipeline.Options{Registry: check.WithPluginTransforms(s.transforms, s.dir)})
 	}
 	project, _ := model.LoadProject(s.dir) // for the connections; a project with errors still counts
-	return p, schemas, runs.CheckPipeline(p, diags, s.transforms, project), nil
+	return p, schemas, check.Pipeline(p, diags, s.transforms, project), nil
 }
 
 // validate returns the parsed workflow (nil if it cannot be parsed) and all problems.
@@ -317,7 +317,7 @@ func (s *Server) validate(name string, data []byte) (*model.Workflow, model.Erro
 	} else if err != nil {
 		return nil, nil, err
 	}
-	diags, err = runs.CheckWorkflow(wf, diags, runs.WorkflowCheck{Variables: p != nil, Project: p, Registry: s.registry,
+	diags, err = check.Workflow(wf, diags, check.WorkflowCheck{Variables: p != nil, Project: p, Registry: s.registry,
 		ProjectDir: s.dir, File: filepath.Join(s.dir, filepath.FromSlash(name))})
 	if err != nil {
 		return nil, nil, err

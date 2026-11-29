@@ -1,4 +1,4 @@
-package runs
+package check
 
 import (
 	"errors"
@@ -13,17 +13,20 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 )
 
-// ActionTypeRunWorkflow is the type of the action that calls another workflow.
-const ActionTypeRunWorkflow = "core.run-workflow"
+// Types of the actions that call another workflow or a pipeline.
+const (
+	ActionTypeRunWorkflow = "core.run-workflow"
+	ActionTypeRunPipeline = "core.run-pipeline"
+)
 
-// CheckCalls checks the calls of other workflows (core.run-workflow) whose path is
+// Calls checks the calls of other workflows (core.run-workflow) whose path is
 // fixed (ADR 0008): the file exists and can be read, the parameters are declared,
 // required ones are given and fixed values fit, and no workflow calls itself, also
 // not through others, and the file lies in the project folder. Paths with ${…} or
 // {{ … }} are checked when the action runs; without allowedTargets they get a warning,
 // since their target is only known then (ADR 0008, Nachtrag S25b).
-// projectDir and file are as in Spec (file: the workflow file on disk).
-func CheckCalls(w *model.Workflow, projectDir, file string) model.Errors {
+// projectDir and file are as in runs.Spec (file: the workflow file on disk).
+func Calls(w *model.Workflow, projectDir, file string) model.Errors {
 	var errs model.Errors
 	for i, a := range w.Actions {
 		if a.Type == ActionTypeRunPipeline || a.Type == ActionTypeRunWorkflow {
@@ -50,7 +53,7 @@ func CheckCalls(w *model.Workflow, projectDir, file string) model.Errors {
 		}
 		params, _ := a.With["params"].(map[string]any)
 		errs = append(errs, checkParamsOf(w, at, a.ID, child, name, params)...)
-		if chain := callsBack(projectDir, absolute(file), w.Name, childFile, name, map[string]bool{}); chain != nil {
+		if chain := callsBack(projectDir, Absolute(file), w.Name, childFile, name, map[string]bool{}); chain != nil {
 			errs = append(errs, w.ErrorAt(at+".workflow", "action %q: the workflow calls itself (%s)",
 				a.ID, strings.Join(append([]string{w.Name}, chain...), " → ")))
 		}
@@ -127,19 +130,19 @@ func checkPipelineCall(w *model.Workflow, i int, a model.Action, projectDir, fil
 		return model.Errors{w.ErrorAt(at+".pipeline", "action %q: pipeline file %s has errors; check it with \"runnel validate\"", a.ID, name)}
 	}
 	params, _ := a.With["params"].(map[string]any)
-	return CheckGivenParams(w.ErrorAt, at, fmt.Sprintf("action %q: ", a.ID), pl.Parameters, "pipeline "+name, params)
+	return GivenParams(w.ErrorAt, at, fmt.Sprintf("action %q: ", a.ID), pl.Parameters, "pipeline "+name, params)
 }
 
 func checkParamsOf(w *model.Workflow, at, id string, child *model.Workflow, name string, params map[string]any) model.Errors {
-	return CheckGivenParams(w.ErrorAt, at, fmt.Sprintf("action %q: ", id), child.Parameters, "workflow "+name, params)
+	return GivenParams(w.ErrorAt, at, fmt.Sprintf("action %q: ", id), child.Parameters, "workflow "+name, params)
 }
 
 // ErrorAt creates an error at a YAML path of a file (Workflow.ErrorAt, Trigger.ErrorAt …).
 type ErrorAt func(path, format string, args ...any) *model.Error
 
-// CheckGivenParams checks the parameters given to a called workflow or pipeline (what);
+// GivenParams checks the parameters given to a called workflow or pipeline (what);
 // at is the YAML path of the mapping that holds params, who starts the messages.
-func CheckGivenParams(errAt ErrorAt, at, who string, parameters []model.Parameter, what string, params map[string]any) model.Errors {
+func GivenParams(errAt ErrorAt, at, who string, parameters []model.Parameter, what string, params map[string]any) model.Errors {
 	var errs model.Errors
 	declaredParams := map[string]model.Parameter{}
 	for _, p := range parameters {
@@ -164,10 +167,22 @@ func CheckGivenParams(errAt ErrorAt, at, who string, parameters []model.Paramete
 	return errs
 }
 
+// DeclaredOf lists parameter names for messages; "none" without parameters.
+func DeclaredOf(params []model.Parameter) string {
+	if len(params) == 0 {
+		return "none"
+	}
+	names := make([]string, len(params))
+	for i, p := range params {
+		names[i] = p.Name
+	}
+	return strings.Join(names, ", ")
+}
+
 // callsBack follows the fixed calls of a workflow file and returns the names of the
 // workflows along the way if they lead back to root; nil otherwise.
 func callsBack(projectDir, root, rootName, file, name string, seen map[string]bool) []string {
-	abs := absolute(file)
+	abs := Absolute(file)
 	if abs == root {
 		return []string{rootName}
 	}

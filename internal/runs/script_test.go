@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/runnelhq/runnel/internal/actions"
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
@@ -64,7 +65,7 @@ func TestScriptAction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	diags, err := CheckWorkflow(w, nil, WorkflowCheck{Variables: true, Project: &model.Project{SecretStore: "env"}, Registry: actions.Builtin(), Params: map[string]string{}})
+	diags, err := check.Workflow(w, nil, check.WorkflowCheck{Variables: true, Project: &model.Project{SecretStore: "env"}, Registry: actions.Builtin(), Params: map[string]string{}})
 	if err != nil || len(diags) > 0 {
 		t.Fatalf("check: %v %v", diags, err)
 	}
@@ -177,7 +178,7 @@ func TestScriptTransform(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diags := CheckPipeline(p, nil, transforms.Builtin(), &model.Project{Dir: dir, SecretStore: "env"}); len(diags) > 0 {
+	if diags := check.Pipeline(p, nil, transforms.Builtin(), &model.Project{Dir: dir, SecretStore: "env"}); len(diags) > 0 {
 		t.Fatalf("check: %v", diags)
 	}
 	res, logs, err := runScriptPipeline(t, dir, with)
@@ -236,7 +237,7 @@ func TestScriptTransformChecks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diags := CheckPipeline(p, nil, transforms.Builtin(), &model.Project{Dir: dir, SecretStore: "env"}); !strings.Contains(diags.Error(), "not allowed here") {
+	if diags := check.Pipeline(p, nil, transforms.Builtin(), &model.Project{Dir: dir, SecretStore: "env"}); !strings.Contains(diags.Error(), "not allowed here") {
 		t.Errorf("deep secret: %v", diags)
 	}
 }

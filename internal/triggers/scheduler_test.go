@@ -225,8 +225,8 @@ func TestSchedulerInterval(t *testing.T) {
 	}
 }
 
-// check advances the clock by the poll interval and runs the due checks.
-func check(s *Scheduler, now *time.Time) {
+// pollFiles advances the clock by the poll interval and runs the due checks.
+func pollFiles(s *Scheduler, now *time.Time) {
 	*now = now.Add(model.DefaultFileInterval)
 	s.Tick(*now)
 }
@@ -243,30 +243,30 @@ func TestSchedulerFileEach(t *testing.T) {
 	if f.count() != 0 {
 		t.Fatalf("first check: %v", f.started)
 	}
-	check(s, now)
+	pollFiles(s, now)
 	if f.count() != 2 || f.params[0]["FILE"] != filepath.Join(inbox, "A.CSV") || f.params[1]["FILE"] != filepath.Join(inbox, "b.csv") {
 		t.Fatalf("second check: %v", f.params)
 	}
-	check(s, now)
+	pollFiles(s, now)
 	if f.count() != 2 {
 		t.Fatalf("processed again: %v", f.params)
 	}
 	// A file still being written waits until it is unchanged.
 	write(t, dir, "inbox/d.csv", "1")
-	check(s, now)
+	pollFiles(s, now)
 	write(t, dir, "inbox/d.csv", "12")
-	check(s, now)
+	pollFiles(s, now)
 	if f.count() != 2 {
 		t.Fatalf("growing file: %v", f.params)
 	}
-	check(s, now)
+	pollFiles(s, now)
 	if f.count() != 3 || f.params[2]["FILE"] != filepath.Join(inbox, "d.csv") {
 		t.Fatalf("written file: %v", f.params)
 	}
 	// A changed file counts as new.
 	write(t, dir, "inbox/b.csv", "22")
-	check(s, now)
-	check(s, now)
+	pollFiles(s, now)
+	pollFiles(s, now)
 	if f.count() != 4 || f.params[3]["FILE"] != filepath.Join(inbox, "b.csv") {
 		t.Errorf("changed file: %v", f.params)
 	}
@@ -283,23 +283,23 @@ func TestSchedulerFileOverlapAndErrors(t *testing.T) {
 	write(t, dir, "inbox/a.csv", "1")
 	write(t, dir, "inbox/b.csv", "1")
 	s.Tick(*now)
-	check(s, now)
+	pollFiles(s, now)
 	if f.count() != 1 {
 		t.Fatalf("one at a time: %v", f.started)
 	}
-	check(s, now)
+	pollFiles(s, now)
 	if f.count() != 1 || !s.List()[0].Last.Skipped {
 		t.Fatalf("while running: %v", f.started)
 	}
 	f.running = map[string]bool{}
 	f.fail = fmt.Errorf("limit reached")
-	check(s, now)
-	check(s, now)
+	pollFiles(s, now)
+	pollFiles(s, now)
 	if n := strings.Count(strings.Join(f.logs, "\n"), "limit reached"); n != 1 {
 		t.Errorf("logged %d times: %v", n, f.logs)
 	}
 	f.fail = nil
-	check(s, now)
+	pollFiles(s, now)
 	if f.count() != 2 || f.params[1]["FILE"] != filepath.Join(dir, "inbox", "b.csv") {
 		t.Errorf("after the error: %v", f.params)
 	}
@@ -311,14 +311,14 @@ func TestSchedulerFileBatchIgnore(t *testing.T) {
 	dir, f, s, now := setup(t, map[string]string{"in.yaml": strings.Replace(fileTrigger("in", "  mode: batch\n  existing: ignore\n"), "param: FILE", "param: FILES", 1)})
 	write(t, dir, "inbox/old.csv", "1")
 	s.Tick(*now)
-	check(s, now)
+	pollFiles(s, now)
 	if f.count() != 0 {
 		t.Fatalf("existing file processed: %v", f.params)
 	}
 	write(t, dir, "inbox/x.csv", "1")
 	write(t, dir, "inbox/y.csv", "1")
-	check(s, now)
-	check(s, now)
+	pollFiles(s, now)
+	pollFiles(s, now)
 	var files []string
 	if f.count() != 1 || json.Unmarshal([]byte(f.params[0]["FILES"]), &files) != nil || len(files) != 2 || filepath.Base(files[1]) != "y.csv" {
 		t.Fatalf("batch: %v", f.params)
@@ -333,20 +333,20 @@ func TestSchedulerFileBatchIgnore(t *testing.T) {
 func TestSchedulerFileFolderAndReload(t *testing.T) {
 	dir, f, s, now := setup(t, map[string]string{"in.yaml": fileTrigger("in", "")})
 	s.Tick(*now)
-	check(s, now)
+	pollFiles(s, now)
 	if n := strings.Count(strings.Join(f.logs, "\n"), "inbox not found; trying again every 10s"); n != 1 {
 		t.Errorf("logged %d times: %v", n, f.logs)
 	}
 	write(t, dir, "inbox/a.csv", "1")
-	check(s, now)
-	check(s, now)
+	pollFiles(s, now)
+	pollFiles(s, now)
 	if f.count() != 1 || !strings.Contains(strings.Join(f.logs, "\n"), "can be read again") {
 		t.Fatalf("after creating the folder: %v %v", f.started, f.logs)
 	}
 	write(t, dir, "triggers/other.yaml", cronTrigger("other", "0 0 1 1 *", ""))
 	s.Reload()
-	check(s, now)
-	check(s, now)
+	pollFiles(s, now)
+	pollFiles(s, now)
 	if f.count() != 1 {
 		t.Errorf("processed again after reload: %v", f.params)
 	}

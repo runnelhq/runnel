@@ -9,6 +9,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/runnelhq/runnel/internal/actions"
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/plugin/plugintest"
@@ -209,7 +210,7 @@ func TestPluginTransformNotTrusted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diags := CheckPipeline(pl, nil, transforms.Builtin(), project); !strings.Contains(diags.Error(), want) {
+	if diags := check.Pipeline(pl, nil, transforms.Builtin(), project); !strings.Contains(diags.Error(), want) {
 		t.Errorf("validate: %v", diags)
 	}
 }
@@ -296,7 +297,7 @@ func TestPluginTransformInit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg := WithPluginTransforms(transforms.Builtin(), dir)
+	reg := check.WithPluginTransforms(transforms.Builtin(), dir)
 	pl, err := model.ReadPipeline("p.pipeline.yaml", []byte(initPipeline))
 	if err != nil {
 		t.Fatal(err)
@@ -309,7 +310,7 @@ func TestPluginTransformInit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := CheckPipeline(bad, nil, transforms.Builtin(), project).Error(); !strings.Contains(got, `13:14: transform "up": field "nope" is not in the input`) {
+	if got := check.Pipeline(bad, nil, transforms.Builtin(), project).Error(); !strings.Contains(got, `13:14: transform "up": field "nope" is not in the input`) {
 		t.Errorf("validate %s", got)
 	}
 }
@@ -319,7 +320,7 @@ func TestPluginTransformInit(t *testing.T) {
 func TestPluginCategories(t *testing.T) {
 	dir := pluginProject(t)
 	trustDemo(t, dir)
-	trs := WithPluginTransforms(transforms.Builtin(), dir)
+	trs := check.WithPluginTransforms(transforms.Builtin(), dir)
 	if d, _ := trs.Descriptor("demo.upper"); d.Category != "" || d.Plugin != "demo" {
 		t.Errorf("demo.upper: category %q, plugin %q", d.Category, d.Plugin)
 	}
@@ -329,7 +330,7 @@ func TestPluginCategories(t *testing.T) {
 	if d, _ := trs.Descriptor("core.dummy"); d.Plugin != "" {
 		t.Errorf("core.dummy: plugin %q", d.Plugin)
 	}
-	acts := WithPlugins(actions.Builtin(), dir)
+	acts := check.WithPlugins(actions.Builtin(), dir)
 	if d, _ := acts.Descriptor("demo.echo"); d.Category != "general" || d.Plugin != "demo" {
 		t.Errorf("demo.echo: category %q, plugin %q", d.Category, d.Plugin)
 	}

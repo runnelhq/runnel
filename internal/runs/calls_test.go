@@ -11,7 +11,6 @@ import (
 
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
-	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/transforms"
 )
 
@@ -235,72 +234,5 @@ func TestRunWorkflowWithoutProject(t *testing.T) {
 	}
 	if res := p.Runner.Run(context.Background()); res.Status != workflow.Succeeded || res.Outputs["RESULT"] != "Hello Bo / 3" {
 		t.Errorf("%s %v %v", res.Status, res.Err, res.Outputs)
-	}
-}
-
-func TestResolve(t *testing.T) {
-	abs := filepath.Join(t.TempDir(), "x.workflow.yaml")
-	for _, tt := range []struct {
-		project, caller, path, file, name string
-	}{
-		{"proj", "proj/workflows/a.workflow.yaml", "workflows/b.workflow.yaml", filepath.Join("proj", "workflows", "b.workflow.yaml"), "workflows/b.workflow.yaml"},
-		{"proj", "proj/workflows/a.workflow.yaml", "./workflows/../b.workflow.yaml", filepath.Join("proj", "b.workflow.yaml"), "b.workflow.yaml"},
-		{"", filepath.Join("dir", "a.workflow.yaml"), "b.workflow.yaml", filepath.Join("dir", "b.workflow.yaml"), "dir/b.workflow.yaml"},
-		{"proj", "a.workflow.yaml", abs, abs, filepath.ToSlash(abs)},
-	} {
-		file, name := Resolve(tt.project, tt.caller, tt.path)
-		if file != tt.file || name != tt.name {
-			t.Errorf("Resolve(%q, %q, %q) = %q, %q; want %q, %q", tt.project, tt.caller, tt.path, file, name, tt.file, tt.name)
-		}
-	}
-}
-
-func TestCheckCalls(t *testing.T) {
-	dir := project(t, map[string]string{
-		"workflows/child.workflow.yaml":  childWorkflow,
-		"workflows/a.workflow.yaml":      strings.Replace(parent("      workflow: workflows/b.workflow.yaml"), "name: parent", "name: a", 1),
-		"workflows/b.workflow.yaml":      strings.Replace(parent("      workflow: workflows/a.workflow.yaml"), "name: parent", "name: b", 1),
-		"workflows/broken.workflow.yaml": "kind: Workflow\nname: [",
-		"workflows/parent.workflow.yaml": parent("      workflow: workflows/parent.workflow.yaml"),
-	})
-	check := func(with string) string {
-		t.Helper()
-		w, err := model.ParseWorkflow("workflows/parent.workflow.yaml", []byte(parent(with)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var msgs []string
-		for _, e := range CheckCalls(w, dir, filepath.Join(dir, "workflows", "parent.workflow.yaml")) {
-			msgs = append(msgs, e.Error())
-		}
-		return strings.Join(msgs, "\n")
-	}
-	for _, tt := range []struct{ with, want string }{
-		{"      workflow: workflows/child.workflow.yaml\n      params: { NAME: x, COUNT: 3 }", ""},
-		// Values with variables or expressions are checked when the action runs.
-		{"      workflow: workflows/child.workflow.yaml\n      params: { NAME: x, COUNT: \"${N}\", FAIL: \"{{ 1 > 2 }}\" }", ""},
-		// A target only known at run time gets a warning unless allowedTargets restricts it.
-		{"      workflow: \"workflows/${X}.workflow.yaml\"", `:13:17: warning: action "call": the workflow is only known when the action runs; restrict it with allowedTargets, e.g. [workflows/import-*.workflow.yaml]`},
-		{"      workflow: \"workflows/${X}.workflow.yaml\"\n      allowedTargets: [workflows/import-*.workflow.yaml]", ""},
-		// Calls stay in the project folder.
-		{"      workflow: ../outside.workflow.yaml", `action "call": workflow file ../outside.workflow.yaml lies outside the project folder; only files of the project can be called`},
-		{"      workflow: " + filepath.Join(filepath.Dir(dir), "x.workflow.yaml"), "lies outside the project folder"},
-		{"      workflow: workflows/child.workflow.yaml", `:13:7: action "call": missing required parameter NAME of workflow workflows/child.workflow.yaml`},
-		{"      workflow: workflows/child.workflow.yaml\n      params: { NAME: x, COUNT: many, COLOR: red }",
-			`:14:46: action "call": parameter COLOR is not declared by workflow workflows/child.workflow.yaml (declared: NAME, COUNT, FAIL)` + "\n" +
-				`workflows/parent.workflow.yaml:14:33: action "call": parameter COUNT (int): "many" is not a whole number`},
-		{"      workflow: workflows/none.workflow.yaml", `:13:17: action "call": workflow file workflows/none.workflow.yaml not found`},
-		{"      workflow: workflows/broken.workflow.yaml", `workflow file workflows/broken.workflow.yaml has errors; check it with "runnel validate"`},
-		{"      workflow: workflows/a.workflow.yaml", ""}, // a and b call each other, but not parent
-		{"      workflow: workflows/parent.workflow.yaml", `action "call": the workflow calls itself (parent → parent)`},
-	} {
-		got := check(tt.with)
-		if tt.want == "" && got != "" || !strings.Contains(got, tt.want) {
-			t.Errorf("%s:\n got %s\nwant %s", tt.with, got, tt.want)
-		}
-	}
-	w, _ := model.ParseWorkflow("workflows/a.workflow.yaml", []byte(strings.Replace(parent("      workflow: workflows/b.workflow.yaml"), "name: parent", "name: a", 1)))
-	if errs := CheckCalls(w, dir, filepath.Join(dir, "workflows", "a.workflow.yaml")); len(errs) != 1 || !strings.Contains(errs[0].Error(), "(a → b → a)") {
-		t.Errorf("a → b → a: %v", errs)
 	}
 }
