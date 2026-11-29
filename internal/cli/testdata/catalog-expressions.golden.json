@@ -324,7 +324,7 @@
       "name": "padLeft",
       "signature": "padLeft(text, length, fill)",
       "type": "string",
-      "description": "Fills on the left up to a length, e.g. 007; fill defaults to a space",
+      "description": "Fills on the left up to a length, e.g. 007; fill defaults to a space; length at most 1048576",
       "example": "{{ padLeft('7', 3, '0') }}",
       "group": "Text"
     },
@@ -332,7 +332,7 @@
       "name": "padRight",
       "signature": "padRight(text, length, fill)",
       "type": "string",
-      "description": "Fills on the right up to a length",
+      "description": "Fills on the right up to a length; fill defaults to a space; length at most 1048576",
       "example": "{{ padRight('ab', 4) }}",
       "group": "Text"
     },

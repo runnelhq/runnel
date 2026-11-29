@@ -26,8 +26,8 @@ functions / Text
   hasPrefix(text, prefix)           bool    Whether a text starts with another (also the operator startsWith)
   hasSuffix(text, suffix)           bool    Whether a text ends with another (also the operator endsWith)
   split(text, separator)            list    Splits text into a list
-  padLeft(text, length, fill)       string  Fills on the left up to a length, e.g. 007; fill defaults to a space
-  padRight(text, length, fill)      string  Fills on the right up to a length
+  padLeft(text, length, fill)       string  Fills on the left up to a length, e.g. 007; fill defaults to a space; length at most 1048576
+  padRight(text, length, fill)      string  Fills on the right up to a length; fill defaults to a space; length at most 1048576
   substr(text, start, length)       string  Part of a text, counting from 0; length is optional
   left(text, n)                     string  The first n characters
   right(text, n)                    string  The last n characters
