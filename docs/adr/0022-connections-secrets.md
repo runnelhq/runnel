@@ -693,8 +693,8 @@ S39d ist geteilt (Store und CLI vor DPAPI und Dienst): S39d1 setzt den Store mit
   nicht entschlüsseln. Namen und Zeiten stehen im Klartext: `list`, `delete` und der Zustand im Editor brauchen
   keinen Schlüssel. Wer die Datei schreiben darf, kann Einträge löschen oder einen alten Stand zurückspielen, aber
   keinen Wert lesen oder unterschieben. Geschrieben wird über eine temporäre Datei mit Umbenennen (Rechte `0600`,
-  Ordner `0700`; unter Windows schützt das Benutzerprofil). Zwei gleichzeitige `secret set` für dasselbe Projekt
-  können sich überschreiben (der letzte gewinnt); eine Sperre gibt es nicht. Ein Wert hat höchstens 1 MB, eine Datei
+  Ordner `0700`; unter Windows schützt das Benutzerprofil). Seit K18 unter einer Sperre (unten, „Gleichzeitige
+  Änderungen“). Ein Wert hat höchstens 1 MB, eine Datei
   wird bis 32 MB gelesen; der Leser der Datei hat ein Fuzz-Ziel (`FuzzDecodeFile`).
 - **Schlüssel:** `RUNNEL_MASTER_KEY` ist der Schlüssel, auf jedem System: genau 32 Byte in Base64 (Standard- oder
   URL-Alphabet, mit oder ohne `=`), etwa aus `openssl rand -base64 32`. Andere Längen, ungültiges Base64 und ein
@@ -723,9 +723,10 @@ S39d ist geteilt (Store und CLI vor DPAPI und Dienst): S39d1 setzt den Store mit
   Zufallsschlüssel (32 Byte) und speichert ihn mit **DPAPI** geschützt als `key.dpapi` im Ordner des Stores, neben den
   Dateien der Projekte. DPAPI bekommt eine eigene Entropie (`runnel secret store v1`), damit andere Programme desselben
   Kontos den Schlüssel nicht einfach mit der Datei entschlüsseln; Rückfragen von DPAPI sind abgeschaltet
-  (`CRYPTPROTECT_UI_FORBIDDEN`). Angelegt wird die Datei über eine temporäre Datei und eine harte Verknüpfung: Die
-  Verknüpfung scheitert, wenn die Datei schon besteht, dann gilt der Schlüssel des anderen Prozesses; zwei Prozesse
-  ersetzen sich den Schlüssel also nie gegenseitig. Lesen (`Get`) legt keinen Schlüssel an. Ein Schlüssel, den DPAPI
+  (`CRYPTPROTECT_UI_FORBIDDEN`). Angelegt wird die Datei unter der Sperre `key.dpapi.lock` (seit K18; vorher über eine
+  harte Verknüpfung): Wer die Sperre bekommt und keine Datei vorfindet, schreibt sie über eine temporäre Datei mit
+  Umbenennen; wer gewartet hat, findet sie und nimmt den Schlüssel des anderen Prozesses. Zwei Prozesse ersetzen sich
+  den Schlüssel also nie gegenseitig, und es braucht kein Dateisystem mit harten Verknüpfungen. Lesen (`Get`) legt keinen Schlüssel an. Ein Schlüssel, den DPAPI
   nicht entschlüsseln kann (anderes Konto, anderer Rechner, beschädigte Datei), wird mit „cannot decrypt the key of the
   local secret store … (DPAPI; was it made by another account or on another computer?)“ gemeldet. Für den Store des
   Benutzers gilt DPAPI des **Benutzers** (an Konto und Anmeldung gebunden). Ist `RUNNEL_MASTER_KEY` gesetzt, hat er
@@ -764,6 +765,22 @@ S39d ist geteilt (Store und CLI vor DPAPI und Dienst): S39d1 setzt den Store mit
   Schlüssel (Namen stehen im Klartext). `env` prüft die Umgebung der Konsole, nicht die des Dienstes.
 - **Keine neue Abhängigkeit:** DPAPI über `golang.org/x/sys/windows` (schon im Modul); Rechte des Ordners wie bei
   Log, Zertifikaten und Run-Historie des Dienstes (`internal/winsvc`).
+
+**Gleichzeitige Änderungen (K18, 2026-11-29):**
+
+- `set` und `delete` lesen, ändern und schreiben die Datei eines Projekts unter einer exklusiven Sperre der Datei
+  `<datei>.lock` daneben: unter Windows `LockFileEx`, sonst `flock`. Die Sperre gehört zur offenen Datei; sie endet
+  auch, wenn der Prozess abstürzt, und gilt zwischen Prozessen (Konsole, Editor, Dienst) wie zwischen Goroutinen.
+  Die Sperrdatei bleibt liegen (Löschen wäre selbst ein Wettlauf). Ein `delete` eines nicht gesetzten Secrets
+  sperrt nicht und legt weder Sperrdatei noch Ordner an.
+- Gewartet wird höchstens 10 s, dann „the local secret store is in use by another process; try again“
+  (`ErrBusy`). Änderungen dauern Millisekunden; der Wert verhindert nur ein Hängen ohne Ende.
+- Leser (`Get`, `List`, `Has`: Läufe, `list`, `missing`, Editor) sperren nicht: Die Datei wird nur als Ganzes durch
+  Umbenennen ersetzt. Unter Windows scheitert das Ersetzen, solange ein Leser die Datei offen hat (Go öffnet ohne
+  `FILE_SHARE_DELETE`), und das Öffnen kann im Moment des Ersetzens kurz scheitern; beides wird bis zu 1 s
+  wiederholt (Verletzung der Freigabe, Zugriff verweigert).
+- Den Schlüssel bestimmt `set` vor der Sperre; geprüft, ob die Datei schon einen anderen hat (`ErrOtherKey`),
+  wird unter der Sperre.
 
 ## Nachtrag 2026-11-27 (S39g1): Secrets aus dem Editor setzen
 
