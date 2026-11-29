@@ -126,6 +126,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   `[-1]`, `["key"]` oder ein Pfad als Index) nennt „Try it“ jetzt wie bei Pfaden ohne Index den leeren Teil, die
   vorhandenen Schlüssel, einen Vorschlag und die Stelle des fehlenden Namens statt nur „cannot fetch name from
   <nil>“. Ein Index außerhalb der Liste meldet „items has 2 entries, [5] is outside“.
+- **Datenvorschau mit Kopien** (S44): Lief eine Eingabe (ein Transform ohne eingehende Links, z. B. aus einem Plugin)
+  mit `copies: n`, las sie in „Preview data“ bis zu n × `limit` Datensätze. Die Grenze gilt jetzt für die Eingabe als
+  Ganzes, alle Kopien zusammen.
 
 ## v0.1.0-alpha.13 – 2026-11-27
 

@@ -54,6 +54,18 @@ func testRegistry(c *collected) *transform.Registry {
 				return nil
 			})}, nil
 		}})
+	// test.source is an input that can run in copies: each emits n = 1 … 1000.
+	r.Register(transform.Definition{Type: "test.source", Category: transform.CategoryInput, Label: "Test", Description: "Test", Parallel: true,
+		New: func(map[string]any) (transform.Transform, error) {
+			return fn(func(_ context.Context, _ <-chan transform.Batch, out *transform.Output) error {
+				for n := range int64(1000) {
+					if err := out.Emit(record.FromFields([]record.Field{{Name: "n", Value: n + 1}})); err != nil {
+						return err
+					}
+				}
+				return nil
+			}), nil
+		}})
 	// test.odd passes even values of n on and sends odd ones to its error links.
 	r.Register(transform.Definition{Type: "test.odd", Category: transform.CategoryFlow, Label: "Test", Description: "Test", RecordErrors: true, Parallel: true,
 		New: func(map[string]any) (transform.Transform, error) {
@@ -878,5 +890,28 @@ links:
 	res, _, _ = run(context.Background(), t, body, nil)
 	if res.Samples != nil || res.Counts["gen"].Written != 1000 {
 		t.Errorf("samples %v, written %d", res.Samples, res.Counts["gen"].Written)
+	}
+}
+
+// TestRunInputLimitCopies checks that InputLimit holds for an input as a whole, not
+// for each of its copies (S44).
+func TestRunInputLimitCopies(t *testing.T) {
+	for _, copies := range []int{1, 3} {
+		body := fmt.Sprintf(`transforms:
+  - { id: src, type: test.source, copies: %d }
+  - { id: good, type: test.collect }
+links:
+  - { from: src, to: good }
+`, copies)
+		res, c, _ := run(context.Background(), t, body, func(o *Options) { o.InputLimit, o.SampleRows = 20, 5 })
+		if res.Status != Succeeded || res.Err != nil {
+			t.Fatalf("copies %d: %s %v", copies, res.Status, res.Err)
+		}
+		if got := res.Counts["src"].Written; got != 20 {
+			t.Errorf("copies %d: src wrote %d records, want 20", copies, got)
+		}
+		if len(c.recs["good"]) != 20 || res.LinkRows[0] != 20 || len(res.Samples[0]) != 5 {
+			t.Errorf("copies %d: good %d, link %d, sample %d", copies, len(c.recs["good"]), res.LinkRows[0], len(res.Samples[0]))
+		}
 	}
 }

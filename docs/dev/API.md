@@ -755,7 +755,7 @@ startet das Plugin erneut (z. B. nach einem Fehler beim Start). Freigeben und Zu
 ## Datenvorschau (`/preview`)
 
 „Preview data“ im Editor (S44): Die Pipeline läuft bis zu einem Transform – nur er und die Transforms davor –, jede
-Eingabe liest höchstens `limit` Datensätze (Standard 100, höchstens 1.000). Ausgaben (Kategorie `output`, z. B.
+Eingabe liest höchstens `limit` Datensätze (Standard 100, höchstens 1.000; mit `copies` alle Kopien zusammen). Ausgaben (Kategorie `output`, z. B.
 `csv.output`) laufen nicht, **es wird nichts geschrieben**; die Transforms nach dem gewählten nehmen nur die
 Datensätze seiner Links auf. Gelesen wird `content` (der Text im Editor, gespeichert oder nicht); Parameter und
 Environment wie bei `POST /runs`. Die Vorschau ist kein Lauf: Sie erscheint nicht unter `/runs` und nicht in
