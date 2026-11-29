@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -151,7 +152,21 @@ func (t *input) read(ctx context.Context, each func(item) (bool, error)) error {
 	if stop, ok := errors.AsType[stopError](err); ok {
 		return stop.err
 	}
-	return fmt.Errorf("%s: %s", t.where(file, dec.InputOffset()), syntaxMessage(err))
+	return fmt.Errorf("%s: %s", t.where(file, dec.InputOffset(), err), syntaxMessage(err))
+}
+
+// open opens the text of the file in its encoding; for where.
+func (t *input) open(file string) (io.Reader, func(), error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return nil, nil, err
+	}
+	text, err := textenc.Decoder(f, t.Encoding)
+	if err != nil {
+		_ = f.Close()
+		return nil, nil, err
+	}
+	return text, func() { _ = f.Close() }, nil
 }
 
 var errStop = errors.New("stop")
@@ -227,11 +242,10 @@ func objectFrom(dec *stdjson.Decoder, tok stdjson.Token) (record.Record, error) 
 				return record.Record{}, err
 			}
 			key := fmt.Sprint(k)
-			var raw any
-			if err := dec.Decode(&raw); err != nil {
-				return record.Record{}, err
+			v, err := next(dec, 1)
+			if _, stop := errors.AsType[stopError](err); stop {
+				return record.Record{}, err // a key twice in a nested object
 			}
-			v, err := value(raw)
 			if err != nil {
 				return record.Record{}, fmt.Errorf("key %q: %w", key, err)
 			}
@@ -246,7 +260,7 @@ func objectFrom(dec *stdjson.Decoder, tok stdjson.Token) (record.Record, error) 
 		}
 		return record.FromFields(fields), nil
 	}
-	v, err := rest(dec, tok)
+	v, err := rest(dec, tok, 0)
 	if err != nil {
 		return record.Record{}, err
 	}
@@ -273,8 +287,7 @@ func seek(dec *stdjson.Decoder, path string) error {
 				found = true
 				break
 			}
-			var skip stdjson.RawMessage
-			if err := dec.Decode(&skip); err != nil {
+			if err := skip(dec); err != nil {
 				return err
 			}
 		}
@@ -322,20 +335,45 @@ func (t *input) readLines(text io.Reader, each func(item) (bool, error)) error {
 // maxLine limits a line of ndjson.
 const maxLine = 64 << 20
 
-// where names the place of a syntax error: line and column for UTF-8 files.
-func (t *input) where(file string, offset int64) string {
-	f, err := os.Open(file)
+// where names the place of an error that stopped the decoder at offset of the text:
+// line and column in characters. At the end of the file it is the end; for an error
+// inside a text or number it is the place inside (see inside).
+func (t *input) where(file string, offset int64, cause error) string {
+	if errors.Is(cause, io.EOF) || errors.Is(cause, io.ErrUnexpectedEOF) {
+		offset = math.MaxInt64
+	} else if se, ok := errors.AsType[*stdjson.SyntaxError](cause); ok {
+		offset = t.inside(file, offset, se)
+	}
+	text, done, err := t.open(file)
 	if err != nil {
 		return t.Path
 	}
-	defer func() { _ = f.Close() }()
-	text, err := textenc.Decoder(f, t.Encoding)
-	if err != nil {
-		return t.Path
-	}
-	data, _ := io.ReadAll(io.LimitReader(text, offset))
-	line, col := position(data, offset)
+	defer done()
+	line, col := position(text, offset)
 	return fmt.Sprintf("%s:%d:%d", t.Path, line, col)
+}
+
+// inside returns the place of a syntax error inside a single text or number. The
+// decoder reads those with Decode, which leaves its offset at the start of the value
+// and counts the offset of the error from where it started reading; a new decoder
+// reading the value from its start finds the same error with its offset in the value.
+// An error between the tokens (also before a value that is fine) stays at offset.
+func (t *input) inside(file string, offset int64, se *stdjson.SyntaxError) int64 {
+	text, done, err := t.open(file)
+	if err != nil {
+		return offset
+	}
+	defer done()
+	if _, err := io.CopyN(io.Discard, text, offset); err != nil {
+		return offset
+	}
+	dec := stdjson.NewDecoder(text)
+	_, err = dec.Token()
+	again, ok := errors.AsType[*stdjson.SyntaxError](err)
+	if !ok || again.Error() != se.Error() || again.Offset <= dec.InputOffset() {
+		return offset // not an error inside the value: the decoder points at it already
+	}
+	return offset + again.Offset - 1 // Offset counts the faulty byte
 }
 
 func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *transform.Output) error {

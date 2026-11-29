@@ -91,6 +91,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Syntaxfehler in `json.input` an der richtigen Stelle** (K17): Ein Fehler in einem verschachtelten Objekt oder
+  einer Liste, in einem Teil, den `records:` überspringt, oder in einem Text bzw. einer Zahl wird mit Zeile und Spalte
+  der fehlerhaften Stelle gemeldet statt am Anfang des Werts; endet die Datei mitten in einem Wert, nennt die Meldung
+  ihr Ende. Spalten zählen Zeichen statt Bytes (z. B. bei ä, € oder Emojis davor). Ein doppelter Schlüssel in einem
+  verschachtelten Objekt hält die Pipeline jetzt an wie auf oberster Ebene, statt dass still der letzte gilt (NDJSON:
+  die Zeile geht an den Fehler-Link). Ein fehlender Doppelpunkt heißt jetzt „invalid character … after object key“.
 - **Meldungen der Workflow-Prüfung:** Zwei Outputs mit demselben ungültigen Namen melden jetzt auch „duplicate
   output“ (ohne Namen bleibt es bei „missing required field“). Die Meldung zu `parallel` nennt, was gilt:
   „between 1 and 64 (0 or missing: 1)“. `parallel` ohne `forEach` ergibt nur noch „only possible with forEach“,

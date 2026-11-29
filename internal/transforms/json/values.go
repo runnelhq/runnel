@@ -1,7 +1,7 @@
 package json
 
 import (
-	"bytes"
+	"bufio"
 	stdjson "encoding/json"
 	"errors"
 	"fmt"
@@ -34,26 +34,44 @@ func readObject(dec *stdjson.Decoder) (record.Record, error) {
 	return objectFrom(dec, tok)
 }
 
+// maxDepth limits how deep objects and lists are nested, as encoding/json does.
+const maxDepth = 10000
+
+// errTooDeep reports a value nested deeper than maxDepth.
+var errTooDeep = fmt.Errorf("objects and lists are nested more than %d levels deep", maxDepth)
+
+// next reads the next value of dec. Nested objects and lists are read token by token
+// (not with Decode), so that a syntax error is reported where it is and a key that
+// appears twice is found at every level.
+func next(dec *stdjson.Decoder, depth int) (any, error) {
+	tok, err := dec.Token()
+	if err != nil {
+		return nil, err
+	}
+	return rest(dec, tok, depth)
+}
+
 // rest reads the rest of a value whose first token was read already.
-func rest(dec *stdjson.Decoder, tok stdjson.Token) (any, error) {
+func rest(dec *stdjson.Decoder, tok stdjson.Token, depth int) (any, error) {
 	d, ok := tok.(stdjson.Delim)
 	if !ok {
 		return value(tok)
 	}
+	if depth >= maxDepth {
+		return nil, errTooDeep
+	}
+	var v any
 	switch d {
 	case '[':
-		var list []any
+		list := []any{}
 		for dec.More() {
-			var raw any
-			if err := dec.Decode(&raw); err != nil {
+			e, err := next(dec, depth+1)
+			if err != nil {
 				return nil, err
 			}
-			list = append(list, raw)
+			list = append(list, e)
 		}
-		if _, err := dec.Token(); err != nil {
-			return nil, err
-		}
-		return value(list)
+		v = list
 	case '{':
 		m := map[string]any{}
 		for dec.More() {
@@ -61,45 +79,52 @@ func rest(dec *stdjson.Decoder, tok stdjson.Token) (any, error) {
 			if err != nil {
 				return nil, err
 			}
-			var raw any
-			if err := dec.Decode(&raw); err != nil {
+			key := fmt.Sprint(k)
+			if _, twice := m[key]; twice {
+				return nil, stopError{fmt.Errorf("the key %q appears twice in an object", key)}
+			}
+			if m[key], err = next(dec, depth+1); err != nil {
 				return nil, err
 			}
-			m[fmt.Sprint(k)] = raw
 		}
-		if _, err := dec.Token(); err != nil {
-			return nil, err
-		}
-		return value(m)
+		v = m
+	default:
+		return nil, fmt.Errorf("unexpected %v", d)
 	}
-	return nil, fmt.Errorf("unexpected %v", d)
+	if _, err := dec.Token(); err != nil { // the closing ] or }
+		return nil, err
+	}
+	return v, nil
 }
 
-// value converts a decoded JSON value (with json.Number) into a record value.
+// skip reads over the next value of dec without keeping it (records: on the way to the
+// array), token by token like next.
+func skip(dec *stdjson.Decoder) error {
+	for depth := 0; ; {
+		tok, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		if d, ok := tok.(stdjson.Delim); ok {
+			if d == '[' || d == '{' {
+				depth++
+			} else {
+				depth--
+			}
+		}
+		if depth == 0 {
+			return nil
+		}
+		if depth > maxDepth {
+			return errTooDeep
+		}
+	}
+}
+
+// value converts a scalar token of the decoder (with json.Number) into a record value.
 func value(v any) (any, error) {
-	switch v := v.(type) {
-	case stdjson.Number:
-		return number(v)
-	case map[string]any:
-		out := make(map[string]any, len(v))
-		for k, e := range v {
-			n, err := value(e)
-			if err != nil {
-				return nil, err
-			}
-			out[k] = n
-		}
-		return out, nil
-	case []any:
-		out := make([]any, len(v))
-		for i, e := range v {
-			n, err := value(e)
-			if err != nil {
-				return nil, err
-			}
-			out[i] = n
-		}
-		return out, nil
+	if n, ok := v.(stdjson.Number); ok {
+		return number(n)
 	}
 	return record.Normalize(v)
 }
@@ -131,14 +156,23 @@ func lookup(r record.Record, path string) (any, bool) {
 	return v, ok
 }
 
-// position returns line and column of a byte offset in a file, for messages.
-func position(data []byte, offset int64) (line, col int) {
-	if offset > int64(len(data)) {
-		offset = int64(len(data))
+// position returns line and column (both from 1, the column in characters) of a byte
+// offset in a text, read as a stream.
+func position(text io.Reader, offset int64) (line, col int) {
+	br := bufio.NewReader(text)
+	line, col = 1, 1
+	for range offset {
+		b, err := br.ReadByte()
+		if err != nil {
+			break
+		}
+		switch {
+		case b == '\n':
+			line, col = line+1, 1
+		case b&0xC0 != 0x80: // not a continuation byte of UTF-8: a new character
+			col++
+		}
 	}
-	before := data[:offset]
-	line = bytes.Count(before, []byte{'\n'}) + 1
-	col = int(offset) - (bytes.LastIndexByte(before, '\n') + 1) + 1
 	return line, col
 }
 
