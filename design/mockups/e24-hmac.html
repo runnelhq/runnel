@@ -1,0 +1,641 @@
+<!doctype html>
+<!--
+  Mockup E24 – Signature (HMAC) in the trigger form.
+  Since S38d an HTTP trigger can check auth: { hmac: … }; the form of E20 shows such a
+  trigger only with "Lists and nested values are changed in the YAML view.". This mockup
+  adds "Signature (HMAC)" to the choice "Caller signs in with" and the fields of hmac:
+  secret (secret field of S39f), header, prefix, algorithm, encoding, the list of values
+  (key) and the signed time (payload, timestamp, maxAge), the header the caller sends and
+  the messages of validate at the field. Named after the procedure, not after the
+  services: no provider presets, only a link to the examples in the documentation.
+  Builds on the approved mockups E20 (trigger form, state http) and S39f (secret field)
+  and on the editor as it is (web/src/components/TriggerForm.tsx).
+  Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                                                       (default light)
+    state = menu | switch | choice | timestamp | errors | help                 (default choice)
+    controls = 0                                           hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>signature – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  .mono, code { font-family: var(--rn-font-mono); }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Shell (E4) */
+  .app { display: grid; grid-template-rows: 48px 1fr 24px; height: 100vh; position: relative; }
+  .app.with-controls { height: calc(100vh - 40px); }
+  .body { display: grid; grid-template-columns: 280px 1fr; min-height: 0; }
+  header { display: flex; align-items: center; gap: var(--rn-space-4); padding: 0 var(--rn-space-4); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: var(--rn-space-2); }
+  .brand .on-dark { display: none; }
+  [data-theme="dark"] .brand .on-light { display: none; }
+  [data-theme="dark"] .brand .on-dark { display: inline; }
+  .divider { width: 1px; height: 24px; background: var(--border); }
+  .label { font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .spacer { flex: 1; }
+  .segmented { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .segmented button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 3px 8px;
+                      border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); cursor: pointer; }
+  .segmented button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .segmented svg.i { width: 14px; height: 14px; }
+  aside { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar); color: var(--sidebar-foreground);
+          border-right: 1px solid var(--sidebar-border); }
+  .panel-title { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 8px 0 16px; flex: none; }
+  .tree { list-style: none; margin: 0; padding: 0 8px; flex: none; }
+  .row { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--rn-radius-sm); white-space: nowrap; }
+  .row.selected { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+  .row .kind { color: var(--muted-foreground); display: inline-flex; }
+  .row.selected .kind { color: var(--accent-foreground); }
+  .row .tag { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .chev { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .d1 { padding-left: 26px; }
+  .count { margin-left: auto; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .icon-btn { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: var(--rn-radius-sm);
+              background: transparent; color: var(--muted-foreground); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .tabs { display: flex; height: 36px; border-bottom: 1px solid var(--border); background: var(--muted); flex: none; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-right: 1px solid var(--border); color: var(--muted-foreground); }
+  .tab.active { background: var(--background); color: var(--foreground); box-shadow: inset 0 2px 0 var(--primary); margin-bottom: -1px; }
+  .filebar { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-bottom: 1px solid var(--border); flex: none; }
+  .crumbs { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .crumbs b { color: var(--foreground); font-weight: 500; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+           font-size: var(--rn-text-2xs); font-weight: 600; background: var(--secondary); color: var(--secondary-foreground); }
+  .badge.warn { background: var(--warning-soft); color: var(--warning); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input);
+         border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; white-space: nowrap; }
+  .btn.small { height: 24px; padding: 0 8px; font-size: var(--rn-text-2xs); }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .btn.danger { color: var(--destructive); }
+  .btn.split { border-radius: var(--rn-radius-md) 0 0 var(--rn-radius-md); }
+  .btn.split + .btn { border-radius: 0 var(--rn-radius-md) var(--rn-radius-md) 0; margin-left: -1px; padding: 0 6px; }
+  .btn svg.i { width: 13px; height: 13px; }
+  .btn kbd { font: 10px var(--rn-font-mono); opacity: .75; }
+  footer { display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--border);
+           background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  footer .ok { color: var(--success); }
+
+  /* Form (from S39b) */
+  .formwrap { flex: 1; overflow: auto; background: var(--background); }
+  .form { max-width: 680px; margin: 0 auto; padding: 16px 28px 40px; }
+  .conn-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  .tile { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--rn-radius-md);
+          background: var(--rn-kategorie-datenbank); color: var(--rn-tiefe-0); flex: none; }
+  .tile.net { background: var(--rn-kategorie-netzwerk); }
+  .tile svg.i { width: 20px; height: 20px; }
+  .conn-head h2 { margin: 0; font-size: var(--rn-text-lg); font-weight: 600; }
+  .conn-head .sub { font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .lead { font-size: var(--rn-text-xs); color: var(--muted-foreground); margin: 0 0 12px 48px; }
+  .sec { border-top: 1px solid var(--border); padding: 10px 0 4px; }
+  .sec h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: var(--rn-text-sm); font-weight: 600; }
+  .sec h3 .count { font-weight: 400; margin-left: 4px; }
+  .sec.closed h3 { color: var(--muted-foreground); font-weight: 500; margin-bottom: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 140px; gap: 0 16px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 120px 160px; gap: 0 14px; }
+  .fld { margin-bottom: 10px; position: relative; }
+  .fld .lab { display: flex; align-items: baseline; gap: 6px; font-size: var(--rn-text-xs); font-weight: 500; margin-bottom: 4px; }
+  .fld .lab .key { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .fld .lab .req { color: var(--destructive); font-weight: 700; }
+  .inp { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px; border: 1px solid var(--input); border-radius: var(--rn-radius-md);
+         background: var(--background); font-size: var(--rn-text-xs); min-width: 0; }
+  .inp.mono { font-family: var(--rn-font-mono); }
+  .inp.ph { color: var(--muted-foreground); }
+  .inp.focus { border-color: var(--ring); outline: 3px solid color-mix(in srgb, var(--ring) 22%, transparent); }
+  .inp.warn { border-color: var(--warning); }
+  .inp .caret-d { margin-left: auto; color: var(--muted-foreground); }
+  .inp .v { color: var(--expression); background: var(--expression-soft); border-radius: 3px; padding: 0 3px; font-family: var(--rn-font-mono); }
+  .help { font-size: var(--rn-text-2xs); color: var(--muted-foreground); margin-top: 3px; }
+  .note { display: flex; gap: 6px; align-items: flex-start; font-size: var(--rn-text-2xs); margin-top: 4px; padding: 5px 8px; border-radius: var(--rn-radius-sm); }
+  .note.warn { background: var(--warning-soft); color: var(--warning); }
+  .note.warn b { color: var(--foreground); font-weight: 600; }
+  .note .act { margin-left: auto; }
+  .check { display: inline-flex; align-items: center; gap: 8px; font-size: var(--rn-text-xs); }
+  .box { width: 14px; height: 14px; border: 1px solid var(--input); border-radius: 3px; display: inline-grid; place-items: center; background: var(--background); }
+  .box.on { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+  .box svg.i { width: 11px; height: 11px; stroke-width: 2.4; }
+  .wavy { text-decoration: underline wavy var(--warning); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+
+  /* Secret field (new in S39f): only the reference, the state per environment */
+  .secret { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 4px 3px 9px; border: 1px solid var(--input);
+            border-radius: var(--rn-radius-md); background: var(--muted); font-size: var(--rn-text-xs); }
+  .secret.focus { border-color: var(--ring); outline: 3px solid color-mix(in srgb, var(--ring) 22%, transparent); background: var(--background); }
+  .secret .lock { color: var(--muted-foreground); display: inline-flex; }
+  .secret .ref { font-family: var(--rn-font-mono); color: var(--expression); }
+  .secret .ref i { font-style: normal; color: var(--muted-foreground); }
+  .secret .envs { display: inline-flex; gap: 4px; margin-left: auto; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--rn-radius-full);
+          font-size: 10px; font-weight: 600; background: var(--success-soft); color: var(--success); white-space: nowrap; }
+  .pill.miss { background: var(--warning-soft); color: var(--warning); }
+  .pill.soon { background: var(--warning-soft); color: var(--warning); }
+  .pill.plain { background: var(--danger-soft); color: var(--destructive); }
+  .pill .src { font-weight: 400; opacity: .85; }
+  .menu { position: absolute; left: 0; right: 0; top: 58px; z-index: 4; background: var(--popover); color: var(--popover-foreground);
+          border: 1px solid var(--border); border-radius: var(--rn-radius-md); box-shadow: var(--rn-shadow-lg); padding: 4px; font-size: var(--rn-text-xs); }
+  .menu .mh { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted-foreground); padding: 6px 8px 2px; }
+  .menu .mi { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--rn-radius-sm); }
+  .menu .mi.hl { background: var(--accent); color: var(--accent-foreground); }
+  .menu .mi .n { font-family: var(--rn-font-mono); }
+  .menu .mi .n b { background: color-mix(in srgb, var(--ring) 22%, transparent); font-weight: 600; border-radius: 2px; }
+  .menu .mi .d { margin-left: auto; display: inline-flex; gap: 4px; }
+  .menu .sep { height: 1px; background: var(--border); margin: 4px 0; }
+  .menu .new { color: var(--primary); font-weight: 500; }
+
+  /* Test result bar */
+  .result { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--rn-radius-md);
+            border: 1px solid var(--border); font-size: var(--rn-text-xs); }
+  .result.ok { background: var(--success-soft); border-color: transparent; }
+  .result.ok .sym { color: var(--success); font-weight: 700; }
+  .result.fail { background: var(--danger-soft); border-color: transparent; }
+  .result.fail .sym { color: var(--destructive); font-weight: 700; }
+  .result .t { font-weight: 600; }
+  .result .m { color: var(--muted-foreground); font-size: var(--rn-text-2xs); margin-top: 2px; }
+  .result ul { margin: 6px 0 0; padding-left: 16px; }
+  .result .close { margin-left: auto; }
+  .spin { width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; display: inline-block; }
+
+  /* Reference / Variables / Secrets in the sidebar (E18, "Secrets" new in S39f) */
+  .ctx { margin-top: 8px; border-top: 1px solid var(--sidebar-border); display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .ctx-head { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 16px; flex: none; }
+  .ctx-head .segmented { margin-left: auto; }
+  .ctx-head .segmented button { padding: 2px 6px; font-size: var(--rn-text-2xs); }
+  .ctx-sub { margin: -4px 16px 8px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); flex: none; }
+  .scroll { overflow: auto; flex: 1; padding-bottom: 12px; }
+  .grp { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 16px; font-size: var(--rn-text-xs); font-weight: 600; }
+  .grp .count { font-weight: 400; }
+  .fl { list-style: none; margin: 0 0 4px; padding: 0 8px; }
+  .f { padding: 4px 8px; border-radius: var(--rn-radius-md); }
+  .f .top { display: flex; align-items: center; gap: 6px; }
+  .f .name { font: 500 var(--rn-text-xs) var(--rn-font-mono); }
+  .f .type { margin-left: auto; font-size: 10px; color: var(--muted-foreground); padding: 0 5px; border: 1px solid var(--border); border-radius: var(--rn-radius-sm); }
+  .f .there { font-size: 10px; color: var(--success); }
+  .f .short { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .vt { width: calc(100% - 16px); margin: 0 8px; border-collapse: collapse; font-size: var(--rn-text-xs); }
+  .vt th { font-size: 10px; font-weight: 600; color: var(--muted-foreground); text-align: center; padding: 2px 2px 4px; }
+  .vt th:first-child { text-align: left; padding-left: 8px; }
+  .vt th.cur { color: var(--foreground); }
+  .vt td { text-align: center; padding: 4px 2px; border-top: 1px solid var(--sidebar-border); }
+  .vt td:first-child { text-align: left; padding-left: 8px; font: 500 var(--rn-text-xs) var(--rn-font-mono); }
+  .vt td small { display: block; font: 10px var(--rn-font-sans); color: var(--muted-foreground); }
+  .vt td.cur { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+  .vt .set { color: var(--success); font-weight: 700; }
+  .vt .miss { color: var(--warning); font-weight: 700; }
+  .vt .plain { color: var(--destructive); font-weight: 700; }
+  .vt .src { display: block; font: 9px var(--rn-font-mono); color: var(--muted-foreground); }
+  .vt tr.open td { background: var(--card); }
+  .vdetail { margin: 0 8px 8px; padding: 8px 10px; border: 1px solid var(--border); border-top: 0; border-radius: 0 0 var(--rn-radius-md) var(--rn-radius-md);
+             background: var(--card); font-size: var(--rn-text-2xs); }
+  .vdetail .lvl { display: grid; grid-template-columns: 52px 1fr; gap: 2px 8px; margin-bottom: 8px; }
+  .vdetail .lvl span:nth-child(odd) { color: var(--muted-foreground); }
+  .vdetail .uses { margin: 0 0 8px; padding: 0; list-style: none; }
+  .vdetail .uses a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; font-family: var(--rn-font-mono); font-size: 10px; }
+  .vdetail .warnline { color: var(--warning); margin-bottom: 6px; }
+  .vdetail .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .legend { margin: 8px 16px 0; font-size: 10px; color: var(--muted-foreground); line-height: 1.6; }
+
+  /* YAML of the environment (E9) */
+  .code { flex: 1; overflow: auto; padding: 8px 0 24px; font-family: var(--rn-font-mono); font-size: var(--rn-text-sm); line-height: 1.7; }
+  .line { display: grid; grid-template-columns: 20px 40px 1fr; }
+  .ln { text-align: right; padding-right: 16px; color: var(--rn-tiefe-400); }
+  [data-theme="dark"] .ln { color: var(--rn-tiefe-600); }
+  .src2 { white-space: pre; }
+  .k { font-weight: var(--rn-font-weight-medium); }
+  .s { color: var(--rn-tiefe-700); }
+  [data-theme="dark"] .s { color: var(--rn-tiefe-300); }
+
+  /* Dialogs */
+  .scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--rn-tiefe-950) 40%, transparent); display: grid; place-items: center; z-index: 10; }
+  .dialog { width: 520px; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--rn-radius-lg);
+            box-shadow: var(--rn-shadow-lg); padding: 18px 20px 16px; }
+  .dialog.wide { width: 620px; }
+  .dialog h2 { margin: 0 0 4px; font-size: var(--rn-text-md); font-weight: 600; }
+  .dialog .intro { font-size: var(--rn-text-xs); color: var(--muted-foreground); margin: 0 0 14px; }
+  .dialog .foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  .dialog .foot small { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .type { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--background); }
+  .type.sel { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .type .tile { width: 28px; height: 28px; }
+  .type .tile svg.i { width: 16px; height: 16px; }
+  .type b { display: block; font-size: var(--rn-text-xs); }
+  .type div span { font-size: 10px; color: var(--muted-foreground); line-height: 1.35; display: block; }
+  .where { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; font-size: var(--rn-text-xs); align-items: center; margin-bottom: 12px; }
+  .where span:nth-child(odd) { color: var(--muted-foreground); }
+  .dots { letter-spacing: 2px; }
+  .info { display: flex; gap: 8px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); background: var(--muted); border-radius: var(--rn-radius-sm); padding: 7px 9px; margin-top: 10px; }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+
+  /* New in E20: forms of triggers, environments and project.yaml */
+  .tile.trig { background: var(--rn-kategorie-ausfuehrung); }
+  .tile.env { background: var(--rn-kategorie-allgemein); }
+  .tile.proj { background: var(--rn-kategorie-fluss); }
+  .conn-head .head-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .sw { display: inline-flex; align-items: center; gap: 8px; font-size: var(--rn-text-xs); font-weight: 500; }
+  .sw .track { width: 30px; height: 17px; border-radius: var(--rn-radius-full); background: var(--input); position: relative; flex: none; }
+  .sw .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--background); box-shadow: var(--rn-shadow-sm); }
+  .sw.on .track { background: var(--primary); }
+  .sw.on .track::after { left: 15px; }
+  .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 12px 48px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .strip b { color: var(--foreground); font-weight: 600; }
+  .strip .ok { color: var(--success); font-weight: 700; }
+  .strip a { color: var(--primary); font-family: var(--rn-font-mono); }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .cards .type { padding: 8px; gap: 8px; }
+  .cards .tile { width: 24px; height: 24px; background: var(--muted); color: var(--muted-foreground); }
+  .cards .type.sel .tile { background: var(--rn-kategorie-ausfuehrung); color: var(--rn-tiefe-0); }
+  .cards .tile svg.i { width: 14px; height: 14px; }
+  .reading { margin-top: 4px; padding: 7px 9px; border-radius: var(--rn-radius-sm); background: var(--muted); font-size: var(--rn-text-2xs); }
+  .reading b { font-weight: 600; }
+  .reading ol { margin: 4px 0 0; padding-left: 16px; font-family: var(--rn-font-mono); color: var(--muted-foreground); }
+  .addr { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 9px; border: 1px solid var(--border); border-radius: var(--rn-radius-md);
+          background: var(--muted); font: var(--rn-text-xs) var(--rn-font-mono); margin-bottom: 4px; }
+  .addr .m { font-weight: 700; color: var(--primary); }
+  .addr .btn { margin-left: auto; }
+  .kv { width: 100%; border-collapse: collapse; font-size: var(--rn-text-xs); margin-bottom: 6px; }
+  .kv th { font-size: 10px; font-weight: 600; color: var(--muted-foreground); text-align: left; padding: 0 6px 4px; }
+  .kv td { padding: 3px 6px; border-top: 1px solid var(--border); vertical-align: middle; }
+  .kv td.name { font: 500 var(--rn-text-xs) var(--rn-font-mono); white-space: nowrap; }
+  .kv td.name small { display: block; font: 10px var(--rn-font-sans); color: var(--muted-foreground); }
+  .kv td .inp { height: 26px; }
+  .kv td.other { color: var(--muted-foreground); font-family: var(--rn-font-mono); font-size: 11px; }
+  .kv td.other s { text-decoration-color: var(--muted-foreground); }
+  .kv td.act { width: 28px; text-align: right; }
+  .kv tr.miss td { background: var(--warning-soft); }
+  .kv tr.miss td.name { color: var(--warning); }
+  .kv .tagx { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--rn-radius-full); font: 600 10px var(--rn-font-sans);
+              background: var(--secondary); color: var(--secondary-foreground); white-space: nowrap; }
+  .kv .tagx.over { background: var(--expression-soft); color: var(--expression); }
+  .addrow { display: inline-flex; align-items: center; gap: 6px; font-size: var(--rn-text-xs); color: var(--primary); font-weight: 500; border: 0; background: none; padding: 4px 0; }
+  .note.info { background: var(--muted); color: var(--muted-foreground); }
+  .note.danger { background: var(--danger-soft); color: var(--destructive); }
+  .note.danger b, .note.info b { color: var(--foreground); font-weight: 600; }
+  .ro { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px; border: 1px dashed var(--border); border-radius: var(--rn-radius-md);
+        font: var(--rn-text-xs) var(--rn-font-mono); color: var(--muted-foreground); }
+
+  /* New in E24: signature (HMAC) in the section "Sign-in" */
+  .formwrap { position: relative; }
+  .badge.err { background: var(--danger-soft); color: var(--destructive); }
+  .inp.err, .secret.err { border-color: var(--destructive); outline: 2px solid var(--danger-soft); }
+  .errs { margin-top: 4px; font-size: var(--rn-text-2xs); color: var(--destructive); }
+  .fld .lab .opt { font-weight: 400; color: var(--muted-foreground); }
+  .grid3e { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 14px; }
+  .doclink { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+  .doclink.hover { background: color-mix(in srgb, var(--ring) 14%, transparent); border-radius: 2px; outline: 2px solid var(--ring); outline-offset: 1px; }
+  .doclink svg.i { width: 11px; height: 11px; vertical-align: -1px; margin-left: 2px; }
+  .opt-row { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; font-size: var(--rn-text-xs); }
+  .opt-row .box { margin-top: 2px; }
+  .opt-row .t b { font-weight: 500; }
+  .opt-row .t .help { margin-top: 1px; }
+  .opt-row .key { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); padding-top: 2px; white-space: nowrap; }
+  .nest { margin: -2px 0 10px 6px; padding: 8px 0 0 16px; border-left: 2px solid var(--border); }
+  .radios { display: grid; gap: 6px; }
+  .radio { display: grid; grid-template-columns: 16px 190px 1fr; align-items: center; gap: 6px; font-size: var(--rn-text-xs); }
+  .radio .dot { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--input); background: var(--background); display: inline-grid; place-items: center; }
+  .radio .dot.on { border-color: var(--primary); }
+  .radio .dot.on::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); }
+  .radio.off { color: var(--muted-foreground); }
+  .radio .inp { height: 26px; }
+  .radio .inp.dis { background: var(--muted); color: var(--muted-foreground); border-style: dashed; }
+  .ph-chip { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border-radius: var(--rn-radius-sm); font: 10px var(--rn-font-mono);
+             background: var(--expression-soft); color: var(--expression); }
+  .inp .ph-chip { height: 18px; }
+  .sends { margin: 2px 0 12px; padding: 7px 9px; border-radius: var(--rn-radius-sm); background: var(--muted); font-size: var(--rn-text-2xs); }
+  .sends b { font-weight: 600; }
+  .sends .hdr { display: block; margin-top: 3px; font: var(--rn-text-xs) var(--rn-font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sends .hdr .n { font-weight: 600; color: var(--foreground); }
+  .sends .hdr .x { color: var(--muted-foreground); }
+  .sends .m { display: block; margin-top: 3px; color: var(--muted-foreground); }
+  .sel-menu { position: absolute; left: 0; right: 0; top: 56px; z-index: 6; background: var(--popover); color: var(--popover-foreground);
+              border: 1px solid var(--border); border-radius: var(--rn-radius-md); box-shadow: var(--rn-shadow-lg); padding: 4px; font-size: var(--rn-text-xs); }
+  .sel-menu .mi { display: flex; align-items: baseline; gap: 8px; padding: 5px 8px; border-radius: var(--rn-radius-sm); }
+  .sel-menu .mi.cur::before { content: "✔"; color: var(--muted-foreground); margin-left: -2px; width: 12px; }
+  .sel-menu .mi:not(.cur)::before { content: ""; width: 10px; }
+  .sel-menu .mi.hl { background: var(--accent); color: var(--accent-foreground); }
+  .sel-menu .mi small { color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .tip { position: absolute; z-index: 6; width: 300px; padding: 7px 10px; background: var(--rn-tiefe-900); color: var(--rn-tiefe-0);
+         border-radius: var(--rn-radius-md); box-shadow: var(--rn-shadow-lg); font-size: var(--rn-text-2xs); line-height: 1.45; }
+  .tip .u { display: block; margin-top: 3px; font-family: var(--rn-font-mono); color: var(--rn-tiefe-300); }
+  .f.hl { background: var(--accent); }
+  .f .doc { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E24</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="menu" href="#">menu</a> <a data-state="switch" href="#">switch</a> <a data-state="choice" href="#">choice</a>
+  <a data-state="timestamp" href="#">timestamp</a> <a data-state="errors" href="#">errors</a> <a data-state="help" href="#">help</a>
+</div>
+
+<div class="app" id="app">
+  <header>
+    <div class="brand">
+      <img src="../logo/runnel-icon.svg" alt="" width="20" height="20">
+      <img class="on-light" src="../logo/runnel-wordmark.svg" alt="Runnel" height="15">
+      <img class="on-dark" src="../logo/runnel-wordmark-inverse.svg" alt="Runnel" height="15">
+    </div>
+    <div class="divider"></div>
+    <span class="label">Project</span><b>hooks</b>
+    <span class="mono" style="font-size:12px;color:var(--muted-foreground)">C:\Runnel\projects\hooks</span>
+    <div class="spacer"></div>
+    <div class="segmented">
+      <button aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>System</button>
+      <button><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Light</button>
+      <button><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside>
+      <div class="panel-title"><span class="label">Explorer</span><span id="tree-actions"></span></div>
+      <ul class="tree" id="tree"></ul>
+      <section class="ctx" id="ctx" aria-label="Reference"></section>
+    </aside>
+    <main>
+      <div class="tabs" id="tabs"></div>
+      <div class="filebar" id="filebar"></div>
+      <div style="display:flex;flex:1;min-height:0" id="view"></div>
+    </main>
+  </div>
+  <footer id="status"></footer>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "choice";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.getElementById("app").classList.add("with-controls");
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+  const icon = (d, size = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${size}px;height:${size}px">${d}</svg>`;
+  const chev = '<svg class="i chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  const chevRight = '<svg class="i chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+  const I = {
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    wf: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h3a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/>',
+    env: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+    proj: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    trig: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+    cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+    every: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+    inbox: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9.5 13.5L12 16l2.5-2.5"/>',
+    call: '<path d="M4 12h11M11 8l4 4-4 4"/><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
+    shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>',
+    form: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+    code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+    play: '<path d="M7 5l12 7-12 7z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    reload: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    up: '<path d="M6 15l6-6 6 6"/>',
+    check: '<path d="M5 12l5 5 9-10"/>',
+  };
+
+  // Which trigger is open in which state: one per kind of signature (GitHub, Stripe, Slack) and one with a token.
+  const files = { menu: "triggers/import-hook.yaml", switch: "triggers/import-hook.yaml", choice: "triggers/github-push.yaml",
+    help: "triggers/github-push.yaml", timestamp: "triggers/stripe-payment.yaml", errors: "triggers/slack-command.yaml" };
+  const file = files[state] || files.choice;
+  const name = file.split("/").pop();
+  const trig = name.replace(".yaml", "");
+
+  // Explorer as today (E11, E12).
+  document.getElementById("tree-actions").innerHTML =
+    `<button class="icon-btn" aria-label="New">${icon(I.plus, 15)}</button><button class="icon-btn" aria-label="Reload explorer">${icon(I.reload, 14)}</button>`;
+  const rows = [["folder", "environments", 0, "2"], ["env", "dev.yaml", 1], ["env", "prod.yaml", 1],
+    ["folder", "triggers", 0, "4"], ["trig", "github-push.yaml", 1, "", "http"], ["trig", "import-hook.yaml", 1, "", "http"],
+    ["trig", "slack-command.yaml", 1, "", "http"], ["trig", "stripe-payment.yaml", 1, "", "http"],
+    ["folder", "workflows", 0, "4"], ["wf", "import.workflow.yaml", 1], ["wf", "payment.workflow.yaml", 1], ["wf", "push.workflow.yaml", 1], ["wf", "slack-command.workflow.yaml", 1],
+    ["proj", "project.yaml", 0]];
+  document.getElementById("tree").innerHTML = rows.map(([k, n, d, c, t]) =>
+    `<li><div class="row ${d ? "d1" : ""} ${n === name ? "selected" : ""}">` +
+    (k === "folder" ? chev : `<span style="width:12px"></span>`) +
+    `<span class="kind">${icon(I[k])}</span>${n}${c ? `<span class="count">${c}</span>` : ""}${t ? `<span class="tag">${t}</span>` : ""}</div></li>`).join("");
+
+  // Tabs and file bar as in E20.
+  const dirty = state === "switch" || state === "errors";
+  document.getElementById("tabs").innerHTML = `<div class="tab active">${icon(I.trig)} ${name} ${dirty ? "●" : "×"}</div>`;
+  const badge = state === "errors" ? '<span class="badge err">✖ 3</span>' : state === "switch" ? '<span class="badge err">✖ 1</span>' : "";
+  document.getElementById("filebar").innerHTML = `<span class="crumbs"><b>${file}</b></span><span class="badge">Trigger</span>${badge}<div class="spacer"></div>
+    <button class="btn">${icon(I.play, 13)}Run target now</button>
+    <button class="btn ${dirty ? "primary" : ""}" ${dirty ? "" : 'style="opacity:.5"'}>Save <kbd>Ctrl+S</kbd></button>
+    <div class="segmented"><button aria-pressed="true">${icon(I.form, 14)}Form</button><button>${icon(I.code, 14)}YAML</button></div>`;
+
+  // Building blocks of the form, as in E20 (and the editor: Field with ✖ messages below the input).
+  const fld = (label, key, inner, o = {}) => `<div class="fld"><div class="lab">${label}${o.req ? '<span class="req">*</span>' : ""}${o.opt ? '<span class="opt">optional</span>' : ""}<span class="key">${key}</span></div>${inner}${o.errs
+      ? `<div class="errs" role="alert">${o.errs.map(e => `<div>✖ ${e}</div>`).join("")}</div>` : o.help ? `<div class="help">${o.help}</div>` : ""}${o.after || ""}</div>`;
+  const inp = (v, o = {}) => `<div class="inp ${o.mono ? "mono" : ""} ${o.ph ? "ph" : ""} ${o.cls || ""}">${v}${o.select ? `<span class="caret-d">${icon(I.down, 13)}</span>` : ""}</div>`;
+  const caret = '<span style="display:inline-block;width:1px;height:14px;background:var(--foreground)"></span>';
+  const pill = (env, s, src) => `<span class="pill ${s}">${s === "miss" ? "⚠" : "●"} ${env}${src ? ` <span class="src">${src}</span>` : ""}</span>`;
+  const secret = (ref, envs, o = {}) => `<div class="secret ${o.open ? "open" : ""}" ${o.open ? 'style="border-radius:var(--rn-radius-md) var(--rn-radius-md) 0 0"' : ""}><span class="lock">${icon(I.lock, 14)}</span><span class="ref"><i>\${secret:</i>${ref}<i>}</i></span>
+      <span class="envs">${envs.map(e => pill(...e)).join("")}</span><button class="btn small" aria-label="States per environment">${icon(o.open ? I.up : I.down, 12)}</button><button class="btn small">Change…</button></div>`;
+  const sec = (title, body, o = {}) => o.closed
+    ? `<div class="sec closed"><h3>${chevRight}${title}<span class="count">${o.closed}</span></h3></div>`
+    : `<div class="sec" ${o.id ? `id="${o.id}"` : ""}><h3>${chev}${title}${o.count ? `<span class="count">${o.count}</span>` : ""}</h3>${body}</div>`;
+  const sw = (on) => `<span class="sw ${on ? "on" : ""}"><span class="track"></span>Enabled<span class="mono" style="color:var(--muted-foreground);font-size:10px;font-weight:400">enabled</span></span>`;
+  const box = (on) => `<span class="box ${on ? "on" : ""}">${on ? icon(I.check, 11) : ""}</span>`;
+  const chip = (t) => `<span class="ph-chip">${t}</span>`;
+  const types = [["cron", "cal", "Schedule", "At set times"], ["interval", "every", "Interval", "Every few minutes"],
+    ["file", "inbox", "Folder", "New files in a folder"], ["http", "call", "HTTP call", "A call to an address"]];
+  const typeCards = `<div class="cards" role="radiogroup" aria-label="Type">${types.map(([t, ic, n, d]) =>
+    `<div class="type ${t === "http" ? "sel" : ""}" role="radio"><span class="tile">${icon(I[ic])}</span><div><b>${n}</b><span>${d}</span></div></div>`).join("")}</div>`;
+
+  // Data of the four triggers.
+  const T = {
+    "import-hook": { desc: "The shop reports new orders", target: "import.workflow.yaml", method: "POST", path: "/hooks/orders" },
+    "github-push": { desc: "Reports pushes that GitHub sends as a signed webhook", target: "push.workflow.yaml", method: "POST", path: "/hooks/github" },
+    "stripe-payment": { desc: "Books payments that Stripe reports", target: "payment.workflow.yaml", method: "POST", path: "/hooks/stripe" },
+    "slack-command": { desc: "Answers the slash command /orders in Slack", target: "slack-command.workflow.yaml", method: "POST", path: "/hooks/slack" },
+  }[trig];
+  const listener = "https://runnel01.example.local:7301";
+
+  // The choice "Caller signs in with" (E20: a select) gets a third variant.
+  const docs = (o = {}) => `<a class="doclink ${o.hover ? "hover" : ""}" href="#" id="doclink">Examples for GitHub, Shopify, Stripe and Slack${icon(I.ext, 11)}</a>`;
+  const choice = (value, o = {}) => fld("Caller signs in with", "with.auth", inp(value, { select: 1, cls: o.focus ? "focus" : "" }), {
+    help: o.help, after: o.menu || "" });
+  const sigHelp = (o) => `The caller signs the body with a secret you share with it and sends the signature in a header · ${docs(o)}`;
+
+  // The header the caller sends: built from the fields, like the address of the trigger (E20).
+  const sends = (hdr, value, more) => `<div class="sends"><b>The caller sends</b><span class="hdr"><span class="n">${hdr}:</span> ${value}</span>${more ? `<span class="m">${more}</span>` : ""}</div>`;
+
+  // Options that change the shape of the header: a list of values (key) and the signed time (timestamp).
+  const listOpt = (on, inner = "") => `<div class="opt-row">${box(on)}<div class="t"><b>The header holds a list of values</b><div class="help">Like <span class="mono">t=1732884000,v1=5257a8…</span>; the signatures are the values with one key</div></div><span class="key">with.auth.hmac.key</span></div>${on ? `<div class="nest">${inner}</div>` : ""}`;
+  const timeOpt = (on, inner = "", errs) => `<div class="opt-row">${box(on)}<div class="t"><b>The time is signed too</b><div class="help">The caller signs a time with the body; older calls are refused</div></div><span class="key">with.auth.hmac.timestamp</span></div>${errs ? `<div class="errs" role="alert" style="margin:-4px 0 8px 22px">${errs.map(e => `<div>✖ ${e}</div>`).join("")}</div>` : ""}${on ? `<div class="nest">${inner}</div>` : ""}`;
+  const radio = (on, label, input, o = {}) => `<div class="radio ${o.off ? "off" : ""}"><span class="dot ${on ? "on" : ""}"></span><span>${label}</span>${input}</div>`;
+
+  const pre = (v) => `${v}<span style="margin-left:auto;font:10px var(--rn-font-sans);color:var(--muted-foreground)">default</span>`;
+  const view = document.getElementById("view");
+  let signin = "";
+  if (state === "menu") {
+    // The select open: the variants of auth with a short explanation.
+    const menu = `<div class="sel-menu" role="listbox">
+        <div class="mi"><span>Not set</span></div>
+        <div class="mi cur"><span>Token (Authorization: Bearer)</span></div>
+        <div class="mi hl"><span>Signature (HMAC)</span><small>the caller signs the body with a shared secret</small></div>
+        <div class="mi"><span>None – only on this computer or in a trusted network</span></div></div>`;
+    signin = `<div style="position:relative">${choice("Token (Authorization: Bearer)", { focus: 1, menu })}</div>
+      ${fld("Token", "with.auth.token", secret("import-hook-token", [["dev", "", "local"], ["prod", "", "local"]]), { help: "The caller sends it as Authorization: Bearer; use ${secret:NAME}" })}`;
+  } else if (state === "switch") {
+    // Just chosen: the token is gone (with Undo), a new secret reference is proposed, the header is required.
+    const envlist = `<div class="envlist" style="border:1px solid var(--input);border-top:0;border-radius:0 0 var(--rn-radius-md) var(--rn-radius-md);background:var(--card)">
+        <div style="display:grid;grid-template-columns:76px 56px 1fr auto;gap:10px;align-items:start;padding:8px 10px;font-size:var(--rn-text-2xs)">
+          <span>${pill("dev", "miss", "")}</span><span class="mono" style="color:var(--muted-foreground);padding-top:2px">local</span>
+          <span style="padding-top:2px"><b style="font-weight:600">Not set</b> in the local store of this project on this computer.</span><span><button class="btn small primary">${icon(I.key, 12)}Set value…</button></span></div>
+        <div style="display:grid;grid-template-columns:76px 56px 1fr auto;gap:10px;align-items:start;padding:8px 10px;border-top:1px solid var(--border);font-size:var(--rn-text-2xs)">
+          <span>${pill("prod", "miss", "")}</span><span class="mono" style="color:var(--muted-foreground);padding-top:2px">local</span>
+          <span style="padding-top:2px"><b style="font-weight:600">Not set</b> in the local store of this project on this computer.</span><span><button class="btn small primary">${icon(I.key, 12)}Set value…</button></span></div>
+        <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid var(--border);font-size:var(--rn-text-2xs);color:var(--muted-foreground)">${icon(I.shield, 13)}<span>Runs of the Windows service read their own store; it is set in the console as administrator.</span><a href="#" style="margin-left:auto;color:var(--primary);white-space:nowrap">All secrets of the project…</a></div></div>`;
+    signin = `${choice("Signature (HMAC)", { help: sigHelp() })}
+      <div class="note info" style="margin:-4px 0 10px"><span>ⓘ</span><span>Sign-in changed to <b>signature</b>: <span class="mono">token</span> was removed. Enter the header and the settings from the documentation of the caller.</span><button class="btn small act">Undo</button></div>
+      ${fld("Secret", "with.auth.hmac.secret", secret("import-hook-hmac", [["dev", "miss", ""], ["prod", "miss", ""]], { open: 1 }) + envlist, { req: 1 })}
+      ${fld("Header", "with.auth.hmac.header", inp(caret, { mono: 1, cls: "focus err" }), { req: 1, errs: ['missing required field "header" (the header with the signature, e.g. X-Hub-Signature-256)'] })}
+      <div class="grid3e">
+        ${fld("Prefix", "prefix", inp("none", { mono: 1, ph: 1 }), { opt: 1 })}
+        ${fld("Algorithm", "algorithm", inp(pre("sha256"), { select: 1, mono: 1 }))}
+        ${fld("Encoding", "encoding", inp(pre("hex"), { select: 1, mono: 1 }))}
+      </div>
+      ${listOpt(false)}
+      ${timeOpt(false)}`;
+  } else if (state === "choice" || state === "help") {
+    // GitHub: X-Hub-Signature-256: sha256=<hex>.
+    signin = `${choice("Signature (HMAC)", { help: sigHelp({ hover: state === "help" }) })}
+      ${fld("Secret", "with.auth.hmac.secret", secret("github-webhook", [["dev", "", "local"], ["prod", "", "local"]]), { req: 1, help: "The secret of the webhook; the caller and Runnel both know it" })}
+      ${fld("Header", "with.auth.hmac.header", inp("X-Hub-Signature-256", { mono: 1 }), { req: 1 })}
+      <div class="grid3e">
+        ${fld("Prefix", "prefix", inp("sha256=", { mono: 1 }), { opt: 1, help: "Text before the signature" })}
+        ${fld("Algorithm", "algorithm", inp(pre("sha256"), { select: 1, mono: 1 }), { help: "sha256 or sha512" })}
+        ${fld("Encoding", "encoding", inp(pre("hex"), { select: 1, mono: 1 }), { help: "hex or base64" })}
+      </div>
+      ${listOpt(false)}
+      ${timeOpt(false)}
+      ${sends("X-Hub-Signature-256", 'sha256=<span class="x">&lt;HMAC-SHA256 of the body, hex&gt;</span>', "Without the header or with another signature the call is refused with 401.")}`;
+  } else if (state === "timestamp") {
+    // Stripe: Stripe-Signature: t=<seconds>,v1=<hex>; signed is "{timestamp}.{body}".
+    signin = `${choice("Signature (HMAC)", { help: sigHelp() })}
+      ${fld("Secret", "with.auth.hmac.secret", secret("stripe-signing", [["dev", "", "local"], ["prod", "", "local"]]), { req: 1 })}
+      ${fld("Header", "with.auth.hmac.header", inp("Stripe-Signature", { mono: 1 }), { req: 1 })}
+      <div class="grid3e">
+        ${fld("Prefix", "prefix", inp("none", { mono: 1, ph: 1 }), { opt: 1 })}
+        ${fld("Algorithm", "algorithm", inp(pre("sha256"), { select: 1, mono: 1 }))}
+        ${fld("Encoding", "encoding", inp(pre("hex"), { select: 1, mono: 1 }))}
+      </div>
+      ${listOpt(true, `<div class="grid2" style="grid-template-columns:160px 1fr">${fld("Key of the signature", "key", inp("v1", { mono: 1 }), { req: 1, help: "One matching value is enough" })}<div></div></div>`)}
+      ${timeOpt(true, `
+        ${fld("Signed text", "payload", inp(`${chip("{timestamp}")}<span>.</span>${chip("{body}")}`, { mono: 1 }), { req: 1,
+          help: `${chip("{body}")} exactly once, ${chip("{timestamp}")} for the time; the rest as written. Default: ${chip("{body}")}` })}
+        <div class="fld"><div class="lab">The time comes<span class="key">timestamp.header | timestamp.key</span></div>
+          <div class="radios">
+            ${radio(false, "In its own header", inp("e.g. X-Request-Timestamp", { mono: 1, ph: 1 }), { off: 1 })}
+            ${radio(true, "In the signature header, key", inp("t", { mono: 1 }))}
+          </div>
+          <div class="help">Unix seconds</div></div>
+        <div class="grid2" style="grid-template-columns:240px 1fr">${fld("Max age", "timestamp.maxAge", inp(pre("5m"), { mono: 1 }), { help: "At most 1h; earlier or later" })}<div></div></div>`)}
+      ${sends("Stripe-Signature", 't=<span class="x">&lt;Unix seconds&gt;</span>,v1=<span class="x">&lt;HMAC-SHA256 of “t.body”, hex&gt;</span>', "Refused with 401 when no value of v1 matches or the time is more than 5 minutes off the clock of the server.")}`;
+  } else if (state === "errors") {
+    // Slack with three mistakes: the messages of validate (internal/model/trigger_hmac.go) at their fields.
+    signin = `${choice("Signature (HMAC)", { help: sigHelp() })}
+      ${fld("Secret", "with.auth.hmac.secret", secret("slack-signing", [["dev", "", "local"], ["prod", "", "local"]]), { req: 1 })}
+      ${fld("Header", "with.auth.hmac.header", inp("X-Slack Signature", { mono: 1, cls: "err" }), { req: 1, errs: ['invalid header name "X-Slack Signature"'] })}
+      <div class="grid3e">
+        ${fld("Prefix", "prefix", inp("v0=", { mono: 1 }), { opt: 1 })}
+        ${fld("Algorithm", "algorithm", inp(pre("sha256"), { select: 1, mono: 1 }))}
+        ${fld("Encoding", "encoding", inp(pre("hex"), { select: 1, mono: 1 }))}
+      </div>
+      ${listOpt(false)}
+      ${timeOpt(true, `
+        ${fld("Signed text", "payload", inp(`<span>v0:</span>${chip("{timestamp}")}${caret}`, { mono: 1, cls: "focus err" }), { req: 1,
+          errs: ["payload must contain {body} exactly once, e.g. {body} or {timestamp}.{body}"] })}
+        <div class="fld"><div class="lab">The time comes<span class="key">timestamp.header | timestamp.key</span></div>
+          <div class="radios">
+            ${radio(true, "In its own header", inp("X-Slack-Request-Timestamp", { mono: 1 }))}
+            ${radio(false, "In the signature header, key", inp("needs a list of values", { mono: 1, ph: 1, cls: "dis" }), { off: 1 })}
+          </div></div>
+        <div class="grid2" style="grid-template-columns:240px 1fr">${fld("Max age", "timestamp.maxAge", inp("2h", { mono: 1, cls: "err" }), { errs: ["maxAge must be more than 0 and at most 1h"] })}<div></div></div>`)}
+      <div class="sends"><b>The caller sends</b><span class="m" style="margin-top:2px">Shown when the fields marked ✖ are correct.</span></div>`;
+  }
+
+  const body = `<div class="conn-head"><span class="tile trig">${icon(I.trig)}</span><div><h2>${trig}</h2><div class="sub">HTTP call · starts <span class=mono>workflows/${T.target}</span></div></div><div class="head-right">${sw(true)}</div></div>
+      <p class="lead">${T.desc} <span class="mono" style="font-size:10px">description</span></p>
+      <div class="strip"><span>Listener <b>${listener}</b></span>${dirty ? "<span>Changes apply after saving</span>" : `<span>Last call <span class="ok">✓</span> 14:02 · <a href="#">01JD9…7K</a></span>`}</div>
+      ${sec("When", typeCards + `
+        <div class="grid2" style="grid-template-columns:130px 1fr">
+          ${fld("Method", "with.method", inp(T.method, { select: 1, mono: 1 }), { req: 1 })}
+          ${fld("Path", "with.path", inp(T.path, { mono: 1 }), { req: 1 })}
+        </div>
+        <div class="addr"><span class="m">${T.method}</span><span>${listener}${T.path}</span><button class="btn small">${icon(I.copy, 12)}Copy</button></div>
+        <div class="help" style="margin-bottom:10px">The address callers use; the listener is set when the server starts (<span class="mono">--triggers</span>)</div>`)}
+      ${sec("Sign-in", signin, { id: "signin" })}
+      ${sec("Target", `
+        <div class="grid2" style="grid-template-columns:1fr 180px">
+          ${fld("Workflow or pipeline", "target", inp(`${icon(I.wf, 14)}<span class="mono">workflows/${T.target}</span><button class="btn small" style="margin-left:auto">Open</button>`, { select: 1 }), { req: 1 })}
+          ${fld("Environment", "environment", inp("Default", { select: 1, mono: 1 }), { help: "Empty: the default environment (dev)" })}
+        </div>`)}
+      ${sec("Answer", "", { closed: "response, maxConcurrent" })}
+      ${sec("More", "", { closed: "history, timeout" })}`;
+  view.innerHTML = `<div class="formwrap" id="formwrap"><div class="form">${body}</div></div>`;
+  // The screenshots show the section "Sign-in": the form is scrolled to it.
+  const wrap = document.getElementById("formwrap");
+  wrap.scrollTop = document.getElementById("signin").offsetTop - (state === "menu" ? 150 : state === "timestamp" || state === "errors" ? -190 : 104);
+
+  // Help: the link to the examples with its tooltip.
+  if (state === "help") {
+    const a = document.getElementById("doclink").getBoundingClientRect(), w = wrap.getBoundingClientRect();
+    wrap.insertAdjacentHTML("beforeend", `<div class="tip" style="left:${a.left - w.left + wrap.scrollLeft}px;top:${a.bottom - w.top + wrap.scrollTop + 6}px">
+      Opens the documentation of HTTP triggers in the browser: the fields of a signature and examples for GitHub, Shopify, Stripe and Slack.
+      <span class="u">…/docs/triggers/http#signature</span></div>`);
+  }
+
+  const st = { menu: "Trigger · http", switch: "Trigger · http", choice: "Trigger · http", help: "Trigger · http", timestamp: "Trigger · http", errors: "Trigger · http · 3 errors" };
+  document.getElementById("status").innerHTML = `<span class="ok">● Connected</span><span class="mono" style="font-size:11px">127.0.0.1:7300</span>` +
+    `<span>${st[state]}</span>${dirty ? '<span style="color:var(--foreground)">● Unsaved changes</span>' : ""}<span class="spacer"></span><span>Runnel v0.2.0</span>`;
+
+  // Lower part of the sidebar: Reference as today (E18b), with the fields of hmac below auth.
+  const ctx = document.getElementById("ctx");
+  const f = (n, type, short, inside, o = {}) => `<li class="f ${o.hl ? "hl" : ""}"><div class="top"><span class="name">${n}</span>${inside ? `<span class="there">✓ line ${inside}</span>` : ""}<span class="type">${type}</span></div>${o.doc ? `<div class="doc">${o.doc}</div>` : inside ? "" : `<div class="short">${short}</div>`}</li>`;
+  const lines = {
+    menu: {}, switch: { secret: 12 },
+    choice: { secret: 12, header: 13, prefix: 14 }, help: { secret: 12, header: 13, prefix: 14 },
+    timestamp: { secret: 12, header: 13, key: 14, payload: 15, timestamp: 16 },
+    errors: { secret: 12, header: 13, prefix: 14, payload: 15, timestamp: 16 },
+  }[state];
+  const docOf = {
+    secret: "Only ${secret:…} or ${env:…}", header: "The header with the signature", algorithm: "sha256 (default) or sha512",
+    encoding: "hex (default, any case) or base64", prefix: "Text before the signature, e.g. sha256=",
+    key: "The header is a list k=v,…; the signatures are the values with this key",
+    payload: "What is signed: {body} exactly once, {timestamp}; default {body}",
+    timestamp: "header or key, maxAge (default 5m, at most 1h)",
+  };
+  const hmacList = Object.keys(docOf).map(k => f(k, k === "timestamp" ? "object" : k === "algorithm" || k === "encoding" ? "choice" : "text", docOf[k], lines[k],
+    state === "help" ? { doc: docOf[k] } : {})).join("");
+  const showHmac = state !== "menu";
+  ctx.innerHTML = `<div class="ctx-head"><span class="label">Reference</span></div>
+    <div class="ctx-sub">Fields of <span class="mono">${name}</span> · type http</div>
+    <div class="scroll"><div class="grp">${chev}with: for <span class="mono">http</span></div><ul class="fl">
+      ${f("method", "choice", "", 8) + f("path", "text", "", 9) + f("auth", "object", "", 10)}</ul>
+      ${showHmac ? `<div class="grp">${chev}auth.hmac<span class="count">8</span></div><ul class="fl">${hmacList}</ul>` : ""}
+      <ul class="fl">${f("response", "choice", "accepted (202) or run") + f("maxConcurrent", "number", "Runs at the same time; more: 429")}</ul></div>`;
+</script>
+</body>
+</html>
