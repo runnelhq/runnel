@@ -1,6 +1,7 @@
 import { BaseEdge, EdgeLabelRenderer, type Edge, type EdgeProps } from "@xyflow/react";
 import { useState, type ReactNode } from "react";
 import { tileColor, type Descriptor } from "../catalog";
+import { outcomeText, reasonText, type LinkOutcome } from "../links";
 import type { LinkKind } from "../workflow";
 import { ActionIcon, SearchIcon, TrashIcon } from "./Icons";
 
@@ -15,8 +16,16 @@ export interface LinkEdgeData extends Record<string, unknown> {
   when?: string;
   loop?: boolean;
   disabled?: boolean;
-  /** During or after a run: "flow" = leads to the running action, "dead" = not followed (mockup E8). */
-  run?: "flow" | "dead";
+  /** During a run: leads to the running action (mockup E8). */
+  flow?: boolean;
+  /** Result in the run shown (mockup E23d): line form and sign below the symbol; derived: without values. */
+  outcome?: LinkOutcome;
+  derived?: boolean;
+  /** A run from the history that did not have this link (mockup E23d, state history). */
+  notInRun?: boolean;
+  /** Opens the card of the result (a click on the sign). */
+  onOutcome?: () => void;
+  cardOpen?: boolean;
   /** Pipelines: records passed over the link in the last run (mockup S25a, state "run"). */
   rows?: number;
   /** The counts come from a data preview (S44): drawn dashed. */
@@ -105,6 +114,10 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
       : `${kind === "error" ? "Error" : "Data"} link`
     : [data?.when ? `when: ${data.when}` : "when: success", data?.loop && "loop", data?.disabled && "disabled"].filter(Boolean).join(", ");
   const symbol = linkSymbols[kind];
+  const result = data?.disabled ? undefined : data?.outcome?.result;
+  const no = result === "not followed";
+  const ne = result === "not evaluated";
+  const chip = outcomeChip(data);
 
   return (
     <>
@@ -116,18 +129,18 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
         id={id}
         path={path}
         interactionWidth={16}
-        className={data?.run === "flow" ? "runnel-flow" : undefined}
+        className={data?.flow ? "runnel-flow" : undefined}
         style={{
           stroke: color,
           strokeWidth: selected || data?.dropTarget ? 3.5 : info ? 2.5 : 2,
-          strokeDasharray: data?.disabled ? "5 4" : kind === "error" ? "7 4" : info ? "1 5" : undefined,
-          strokeLinecap: info ? "round" : undefined,
-          opacity: data?.run === "dead" ? 0.3 : undefined,
+          strokeDasharray: data?.disabled ? "5 4" : kind === "error" || no ? (no ? "7 5" : "7 4") : info || ne ? "1 5" : undefined,
+          strokeLinecap: info || ne ? "round" : undefined,
+          opacity: no ? 0.5 : ne ? 0.35 : undefined,
         }}
       />
       <EdgeLabelRenderer>
         <span
-          title={title}
+          title={data?.notInRun ? "Not in this run: the link changed since" : title}
           data-testid={`link-${id}`}
           data-kind={kind}
           role={data?.onOpenMenu ? "button" : undefined}
@@ -143,12 +156,35 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
             (data?.onOpenMenu ? " cursor-pointer" : "") +
             (selected ? " outline-2 outline-offset-2 outline-node-selected" : "")
           }
-          data-run={data?.run}
-          style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`, color, opacity: data?.run === "dead" ? 0.45 : undefined }}
+          data-run={data?.flow ? "flow" : undefined}
+          data-result={result}
+          style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)`, color, opacity: no ? 0.6 : ne ? 0.45 : undefined }}
         >
           {symbol}
           {data?.loop ? " ↻" : ""}
         </span>
+        {chip && (
+          // The sign of the result below the symbol: on short links there is no room to its right (mockup E23d).
+          <button
+            type="button"
+            data-testid={`link-outcome-${id}`}
+            title={`${outcomeText[result!].join(" ")} · ${reasonText(data!.outcome!)}\nClick for details`}
+            onClick={(e) => {
+              // Not the click on the link, which opens its menu (mockup E6b).
+              e.stopPropagation();
+              data?.onOutcome?.();
+            }}
+            className={
+              "nodrag nopan pointer-events-auto absolute inline-flex h-[18px] cursor-pointer items-center gap-[3px] rounded-full border bg-card px-1.5 font-mono text-[10px] leading-none font-semibold whitespace-nowrap shadow-sm " +
+              (chip.yes ? "border-link-expression text-expression" : "border-border text-muted-foreground") +
+              (ne ? " border-dashed" : "") +
+              (data?.cardOpen || selected ? " text-foreground outline-2 outline-offset-1 outline-node-selected" : "")
+            }
+            style={{ transform: `translate(-50%, 0) translate(${x}px, ${y + 13}px)` }}
+          >
+            {chip.text}
+          </button>
+        )}
         {data?.rows !== undefined && (
           <span
             data-testid={`rows-${id}`}
@@ -210,6 +246,27 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
           </div>
         )}
       </EdgeLabelRenderer>
+    </>
+  );
+}
+
+/** Text of the sign of a result: ⊘ (with "false" for a condition), –, "true" for a followed condition; "· 3×" when evaluated more than once. */
+function outcomeChip(data?: LinkEdgeData): { text: ReactNode; yes: boolean } | null {
+  const o = data?.outcome;
+  if (!o?.result || data?.disabled) return null;
+  const value = !data!.derived && o.kind === "expression" ? o.value : undefined;
+  const times = o.evaluations > 1 ? ` · ${o.evaluations}×` : "";
+  if (o.result === "not followed") return { text: <OutcomeSign value={value === false ? "false" + times : times} />, yes: false };
+  if (o.result === "not evaluated") return { text: "–", yes: false };
+  return value === true ? { text: "true" + times, yes: true } : null;
+}
+
+/** ⊘ in the sans font (the mono font draws it too small), followed by a value. */
+export function OutcomeSign(props: { value?: string }) {
+  return (
+    <>
+      <b className="font-sans text-[11px]">⊘</b>
+      {props.value}
     </>
   );
 }

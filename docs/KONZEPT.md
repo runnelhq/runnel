@@ -914,7 +914,9 @@ type Transform interface {
   ausgewertet, mit Grund (Status der Quelle, Wert von `when`, Fehler, Quelle übersprungen, Join abgelaufen, Lauf
   beendet) und bei Ausdrücken den Werten ihrer Teile (Operanden von `&&`/`||`/`!` und ihre Pfade, höchstens 10, Werte
   bis 200 Zeichen) – sowie je Ausführung eines Schritts der Link, der sie gestartet hat. Gleiche Regeln wie die
-  Daten je Schritt; Läufe ohne Editor werten nichts zusätzlich aus.
+  Daten je Schritt; Läufe ohne Editor werten nichts zusätzlich aus. Der Editor (E23d2) zeigt die Ergebnisse an den
+  Links (Linienform und Zeichen, Karte mit den Werten), im Tab „Data“ für übersprungene Schritte und Joins; für Läufe
+  aus der Historie leitet er sie aus dem Status der Schritte ab, ohne Werte.
 - **Teilausführung im Workflow**: „Ab hier ausführen“ (optional mit Ergebnissen des letzten Laufs) und „Nur diese Action ausführen“ (s. [ADR 0008](adr/0008-ausfuehrungsvarianten.md)).
 
 ### 6.4 Run-Queue & Ressourcen

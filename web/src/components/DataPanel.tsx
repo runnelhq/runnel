@@ -2,7 +2,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { tileColor, useCatalog } from "../catalog";
 import { formatDuration, type RunView } from "../run";
 import { fetchStep, joinPath, keyPath, plural, typeOf, type StepData, type StepSummary, type Truncation } from "../stepdata";
-import { kindOfLink, type Workflow } from "../workflow";
+import type { Workflow } from "../workflow";
+import type { LinkOutcome, LinkResults } from "../links";
+import { LinkRow, statusChip } from "./LinkResults";
 import { ago } from "./SecretField";
 import { ActionIcon, BackIcon, BracesIcon, ChevronIcon, CopyIcon, ExternalIcon, HistoryIcon, LockIcon, PlayIcon } from "./Icons";
 
@@ -10,6 +12,8 @@ import { ActionIcon, BackIcon, BracesIcon, ChevronIcon, CopyIcon, ExternalIcon, 
 export interface StepsState {
   runId: string;
   steps: StepSummary[] | null;
+  /** The results of the links (E23d); null when the server keeps none. */
+  links?: LinkOutcome[] | null;
 }
 
 const label = "text-2xs font-semibold tracking-[.06em] text-muted-foreground uppercase";
@@ -22,13 +26,6 @@ const copy = (text: string) => void navigator.clipboard?.writeText(text);
 const viewKey = "runnel.data.view";
 type View = "tree" | "table" | "json";
 
-const statusChip: Record<string, [string, string]> = {
-  succeeded: ["✔ Succeeded", "bg-success-soft text-success"],
-  failed: ["✖ Failed", "bg-danger-soft text-destructive"],
-  skipped: ["– Skipped", "border border-dashed border-status-skipped bg-muted text-muted-foreground"],
-  cancelled: ["■ Cancelled", "bg-muted text-muted-foreground"],
-  running: ["Running", "bg-muted text-muted-foreground"],
-};
 
 /**
  * The tab "Data" below the canvas (mockup design/mockups/e23-step-data.html): for the step chosen on the canvas,
@@ -39,6 +36,9 @@ export function DataPanel(props: {
   workflow: Workflow;
   run: RunView | null;
   steps: StepsState | null;
+  links?: LinkResults | null;
+  /** Selects a link on the canvas and opens the card of its result. */
+  onShowLink?: (index: number) => void;
   actionId: string | null;
   onSelect: (id: string) => void;
   onRun: () => void;
@@ -97,6 +97,13 @@ export function DataPanel(props: {
     <Head id={actionId} type={type} status={status} durationMs={durationMs} data={d} retries={props.workflow.actions?.find((a) => a.id === actionId)?.retry?.attempts} extra={extra} runLink={runLink} />
   );
   const ran = (steps?.steps ?? []).filter((s) => s.status !== "skipped").map((s) => s.actionId);
+  // The incoming and outgoing links of the step with their results (mockup E23d).
+  const action = props.workflow.actions?.find((a) => a.id === actionId);
+  const outcomes = [...(props.links?.links.values() ?? [])].filter((o) => !o.disabled);
+  const incoming = outcomes.filter((o) => o.to === actionId);
+  const row = (o: LinkOutcome, started?: boolean) => (
+    <LinkRow key={o.index} outcome={o} started={started} join={incoming.length > 1} joinTimeout={action?.joinTimeout} onShow={(i) => props.onShowLink?.(i)} />
+  );
 
   if (steps?.runId === run.id && steps.steps === null) {
     return box(
@@ -116,28 +123,37 @@ export function DataPanel(props: {
     );
   }
   if (act?.status === "skipped" || summary?.status === "skipped") {
-    const incoming = (props.workflow.links ?? []).filter((l) => l.to === actionId && !l.disabled);
+    const outgoing = outcomes.filter((o) => o.from === actionId);
+    const others = outgoing.flatMap((o) => outcomes.filter((x) => x.to === o.to && x.from !== actionId && x.result === "followed"));
     return box(
       <>
         {headOf("skipped", undefined)}
-        <Empty icon="–" title={`Not run: ${base?.reason ?? "no incoming link applies"}`}>
-          <p className="mt-0 mb-1">A step runs when one of its incoming links applies. In this run:</p>
-          <div className="mx-auto mt-1 mb-2.5 inline-grid gap-1 text-left">
-            {incoming.map((l, i) => {
-              const kind = kindOfLink(l);
-              return (
-                <div key={i} data-testid="skipped-link" className="flex items-center gap-2 text-2xs">
-                  <span className={"grid size-[18px] place-items-center rounded-full border-[1.5px] border-current bg-card text-[10px] font-bold " + (kind === "failure" ? "text-link-failure" : "text-link-success")}>
-                    {kind === "failure" ? "✖" : "✔"}
+        <Empty icon="–" title="Not run: no incoming link was followed" wide>
+          <p className="mt-0 mb-1">A step runs when one of its incoming links is followed. In this run:</p>
+          <div className="mt-1 mb-3 rounded-md border border-border bg-card px-3 py-0.5">{incoming.map((o) => row(o))}</div>
+          {outgoing.length > 0 && (
+            <p className="mt-0 mb-2.5">
+              {outgoing.length === 1 ? "Its outgoing link " : "Its outgoing links "}
+              {outgoing.map((o, i) => (
+                <span key={o.index}>
+                  {i > 0 && ", "}
+                  <span className="font-mono">
+                    {o.from} → {o.to}
                   </span>
-                  <span className="font-mono text-foreground">
-                    {l.from} → {l.to}
+                </span>
+              ))}{" "}
+              {outgoing.length === 1 ? "was" : "were"} therefore not evaluated (–)
+              {others.map((x) => (
+                <span key={x.index}>
+                  ; <span className="font-mono">{x.to}</span> still ran through{" "}
+                  <span className="font-mono">
+                    {x.from} → {x.to}
                   </span>
-                  {linkKindText[kind] ?? `If ${l.when}`} · <span className="font-mono">{l.from}</span> {run.actions[l.from]?.status ?? "not run"}
-                </div>
-              );
-            })}
-          </div>
+                </span>
+              ))}
+              .
+            </p>
+          )}
           <p className="m-0">
             Without a run there is no input or output.
             {ran.length > 0 && " Data shows the steps that ran: "}
@@ -180,9 +196,29 @@ export function DataPanel(props: {
     const m = l.message.match(/^\[(\d+)\/\d+\]/);
     return !entryNo || !m || Number(m[1]) === entryNo;
   });
+  // A step with several incoming links (or a loop link) names the link that started it (mockup E23d, state join).
+  const by = base.startedBy !== undefined ? props.links?.links.get(base.startedBy) : undefined;
+  const byText = by && `${by.from} → ${by.to}`;
+  const joined = incoming.length > 1 || incoming.some((o) => o.loop);
   return box(
     <>
-      {headOf(base.status, base.durationMs, extra, shown ?? base)}
+      {headOf(base.status, base.durationMs, [extra, byText && `started by ${byText}`].filter(Boolean).join(" · ") || undefined, shown ?? base)}
+      {joined && (
+        <div data-testid="incoming-links" className="shrink-0 border-b border-border px-3 pt-1.5 pb-2">
+          <div className="flex h-[22px] items-center gap-2 text-2xs text-muted-foreground">
+            <span className={label}>Incoming links</span>
+            <span className="font-mono text-foreground">join: {action?.join ?? "all"}</span>
+            <span>– {joinText[action?.join ?? "all"] ?? ""}</span>
+          </div>
+          {[...incoming].sort((a, b) => Number(b === by) - Number(a === by)).map((o) => row(o, o === by))}
+          {by && (
+            <div className="mt-1 text-2xs text-muted-foreground">
+              In <span className="font-mono">with:</span> of <span className="font-mono">{actionId}</span>, <span className="font-mono text-expression">result</span> is the result of{" "}
+              <span className="font-mono">{by.from}</span>, the step whose link started it.
+            </div>
+          )}
+        </div>
+      )}
       {(entries.length > 0 || base.runs > 1) && (
         <div className="flex h-9 shrink-0 items-center gap-2.5 border-b border-border px-3 text-xs whitespace-nowrap text-muted-foreground">
           {base.runs > 1 && <Stepper what="Run" n={base.run} of={base.runs} onChoose={(r) => choose({ run: r, entry: undefined })} />}
@@ -225,7 +261,11 @@ export function DataPanel(props: {
   );
 }
 
-const linkKindText: Record<string, string> = { success: "On success", failure: "On failure", always: "Always" };
+const joinText: Record<string, string> = {
+  all: "starts once no incoming link is pending and at least one was followed",
+  first: "starts on the first followed link",
+  each: "runs once per followed link",
+};
 
 /** Loads the data of an execution or entry of a step; the last one stays while the next loads. */
 function useStep(runId: string | null, action: string | null, run?: number, entry?: number): StepData | null {
@@ -244,10 +284,10 @@ function useStep(runId: string | null, action: string | null, run?: number, entr
   return data;
 }
 
-function Empty(props: { icon: ReactNode; title: string; children?: ReactNode }) {
+function Empty(props: { icon: ReactNode; title: string; children?: ReactNode; wide?: boolean }) {
   return (
     <div className="grid min-h-0 flex-1 place-items-center overflow-auto p-4">
-      <div className="max-w-[460px] text-center text-xs text-muted-foreground">
+      <div className={(props.wide ? "max-w-[900px]" : "max-w-[460px]") + " text-center text-xs text-muted-foreground"}>
         <div className="mb-2 inline-grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">{props.icon}</div>
         <h3 className="mt-0 mb-1 text-sm font-semibold text-foreground">{props.title}</h3>
         {props.children}

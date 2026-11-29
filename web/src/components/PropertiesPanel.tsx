@@ -24,6 +24,9 @@ import { ActionIcon, ArrowDownIcon, ArrowUpIcon, BookIcon, ChevronIcon, CloseIco
 import { pluginInMessage } from "../plugins";
 import { linkColors, linkSymbols, type SettableKind } from "./LinkEdge";
 import { formatDuration, type RunView } from "../run";
+import { outcomeText, reasonText, type LinkOutcome, type LinkResults } from "../links";
+import { fetchStep } from "../stepdata";
+import { OutcomeSign } from "./LinkEdge";
 import { exprContext, locate, useReference, type ExprContext } from "../expressions";
 import { useConnections } from "../reference";
 import { requestHelp } from "../help";
@@ -43,8 +46,8 @@ export interface PropertiesProps {
   /** The selected actions and links. */
   selected: Selection;
   problems: Problem[];
-  /** A field to show and focus (data-field key); seq changes with every request. */
-  focus?: { key: string; seq: number } | null;
+  /** A field to show and focus (data-field key); seq changes with every request; expand opens the expression editor. */
+  focus?: { key: string; seq: number; expand?: boolean } | null;
   /** Sets a field of an action, e.g. "with.message" or "retry.attempts". */
   onSet: (id: string, field: string, value: FieldValue) => void;
   /** Sets a field of the workflow or pipeline: name, description, settings.*. */
@@ -65,6 +68,9 @@ export interface PropertiesProps {
   schemas?: Record<string, TransformSchemas>;
   /** The current or last run, to show the result of the selected action (mockup E8). */
   run?: RunView | null;
+  /** Workflows: the results of the links in that run (mockup E23d), and how to show the card of one. */
+  links?: LinkResults | null;
+  onShowLink?: (index: number) => void;
   onShowInLog?: (actionId: string) => void;
   /** Workflows: shows the data of the action in the tab "Data" (mockup E23). */
   onShowData?: (actionId: string) => void;
@@ -958,11 +964,17 @@ function ExpressionField(props: {
   /** Id of the action or the link, shown in the larger editor. */
   owner?: string;
   testId?: string;
+  /** Opens the larger editor when it changes, e.g. from the card of a link (E23d). */
+  expandSeq?: number;
   onCommit: (value: string) => void;
 }) {
   const { value, ctx, problems } = props;
   // The larger editor (roadmap S35b) with the text of the field when it was opened.
   const [expanded, setExpanded] = useState<string | null>(null);
+  useEffect(() => {
+    if (props.expandSeq) setExpanded(value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a new request
+  }, [props.expandSeq]);
   const located = useMemo(
     () => problems.map((p) => ({ problem: p, at: locate(value, p.message, ctx) })),
     [problems, value, ctx],
@@ -1334,6 +1346,7 @@ function LinkProperties(props: PropertiesProps & { index: number; ctx: ExprConte
       <p className="mx-4 mt-0 mb-2 font-mono text-xs" data-testid="link-ends">
         {l.from} → {l.to}
       </p>
+      <LinkRun {...props} index={index} />
       {rest.length > 0 && <ProblemList problems={rest} />}
       <Field label="Condition" fieldKey={kind === "expression" ? "when-kind" : "when"} keyLabel="when" help={kind === "expression" ? undefined : help[kind]}>
         {() => (
@@ -1364,6 +1377,7 @@ function LinkProperties(props: PropertiesProps & { index: number; ctx: ExprConte
           ctx={props.ctx}
           owner={`${l.from} → ${l.to}`}
           testId="link-expression"
+          expandSeq={props.focus?.key === "when" && props.focus.expand ? props.focus.seq : undefined}
           onCommit={(v) => {
             const when = asExpression(v);
             if (when === "" || when.replace(/\s/g, "") === "{{}}") return;
@@ -1417,6 +1431,7 @@ function WorkflowProperties(props: PropertiesProps & { ctx: ExprContext }) {
         </div>
       </div>
       <p className="mx-4 mt-0 mb-2 text-xs text-muted-foreground">Nothing selected – properties of the workflow.</p>
+      <WorkflowRun {...props} />
       <Field label="Name" fieldKey="name" required problems={problemsAt(problems, "$", "name")}>
         {(p) => <TextInput {...p} value={workflow.name ?? ""} onCommit={(v) => onSetWorkflow("name", v || null)} />}
       </Field>
@@ -2482,6 +2497,23 @@ const lastRunText: Record<string, string> = {
 /** Result of the action in the current or last run, with a jump to its lines in the log (mockup E8). */
 function LastRun(props: PropertiesProps & { id: string }) {
   const a = props.run?.actions[props.id];
+  // The link that started a step with several incoming links (mockup E23d, state join).
+  const incoming = [...(props.links?.links.values() ?? [])].filter((o) => o.to === props.id && !o.disabled);
+  const ask = !props.links?.derived && incoming.length > 1 && (a?.status === "succeeded" || a?.status === "failed") ? props.run!.id : null;
+  const [startedBy, setStartedBy] = useState<{ key: string; index?: number } | null>(null);
+  useEffect(() => {
+    if (!ask) return;
+    let live = true;
+    fetchStep(ask, props.id).then(
+      (d) => live && setStartedBy({ key: ask + props.id, index: d.startedBy }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [ask, props.id]);
+  const by = startedBy?.key === ask + props.id && startedBy.index !== undefined ? props.links?.links.get(startedBy.index) : undefined;
+  const notFollowed = incoming.find((o) => o.result === "not followed") ?? incoming.find((o) => o.result === "not evaluated");
   if (!a || a.status === "pending") return null;
   const failed = a.status === "failed";
   return (
@@ -2498,6 +2530,23 @@ function LastRun(props: PropertiesProps & { id: string }) {
       </b>
       {a.durationMs !== undefined && ` after ${formatDuration(a.durationMs)}`}
       {a.error && <div className="mt-0.5 font-mono text-2xs text-foreground">{a.error}</div>}
+      {by && (
+        <div data-testid="started-by" className="mt-0.5 text-2xs text-muted-foreground">
+          Started by{" "}
+          <span className="font-mono">
+            {by.from} → {by.to}
+          </span>
+        </div>
+      )}
+      {a.status === "skipped" && notFollowed && (
+        <div data-testid="skipped-by" className="mt-0.5 text-2xs text-muted-foreground">
+          {notFollowed.result === "not followed" ? <OutcomeSign /> : "–"}{" "}
+          <span className="font-mono">
+            {notFollowed.from} → {notFollowed.to}
+          </span>{" "}
+          {outcomeText[notFollowed.result!][1].toLowerCase()}: {notFollowed.reason === "status" ? `${notFollowed.from} ${notFollowed.source?.status}` : reasonText(notFollowed)}
+        </div>
+      )}
       {a.counts && (
         <div data-testid="run-counts" className={"mt-1.5 grid gap-1 text-2xs text-muted-foreground " + (a.counts.info ? "grid-cols-4" : "grid-cols-3")}>
           {a.counts.info ? (
@@ -2522,7 +2571,7 @@ function LastRun(props: PropertiesProps & { id: string }) {
       <div className="mt-1 flex gap-3 text-2xs">
         {props.onShowData && !props.run?.history && a.status !== "running" && a.status !== "waiting" && (
           <button type="button" onClick={() => props.onShowData!(props.id)} className={"cursor-pointer border-0 bg-transparent p-0 text-2xs underline " + (a.status === "skipped" ? "text-inherit" : "text-foreground")}>
-            {a.status === "skipped" ? "Why?" : "Show data"}
+            Show data
           </button>
         )}
         {props.onShowInLog && (a.status !== "skipped" || !props.onShowData || props.run?.history) && (
@@ -2531,6 +2580,87 @@ function LastRun(props: PropertiesProps & { id: string }) {
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+const outcomeLook: Record<string, string> = {
+  followed: "bg-success-soft text-success",
+  "not followed": "bg-muted text-foreground",
+  "not evaluated": "bg-muted text-muted-foreground",
+};
+
+/** The result of a link in the run shown (mockup E23d, states link and history), with "Show details" for its card. */
+function LinkRun(props: PropertiesProps & { index: number }) {
+  const o: LinkOutcome | undefined = props.links?.links.get(props.index);
+  if (!o?.result || !props.run) return null;
+  const [sign, text] = outcomeText[o.result];
+  const derived = props.links!.derived;
+  const where = props.run.history ? `in run ${props.run.id.slice(0, 12)}` : "in the last run";
+  const joinTimeout = props.workflow.actions?.find((a) => a.id === o.to)?.joinTimeout;
+  return (
+    <div data-testid="link-run" className={"mx-4 mt-0 mb-2.5 rounded-md px-2.5 py-2 text-xs " + outcomeLook[o.result]}>
+      <b>
+        {sign === "⊘" ? <OutcomeSign /> : sign} {text} {where}
+      </b>
+      <div className="mt-0.5 text-2xs text-muted-foreground">
+        {derived && o.kind === "expression" ? (
+          "Derived from the status of the steps; the value of the condition is not kept for runs from the history."
+        ) : o.reason === "condition" && o.value !== undefined ? (
+          <>
+            Condition <span className="font-mono">= {String(o.value)}</span> · <span className="font-mono">{o.from}</span> {o.source?.status}
+          </>
+        ) : (
+          reasonText(o, joinTimeout)
+        )}
+      </div>
+      {!derived && props.onShowLink && (
+        <div className="mt-1 flex gap-3 text-2xs">
+          <button type="button" onClick={() => props.onShowLink!(props.index)} className="cursor-pointer border-0 bg-transparent p-0 text-2xs text-foreground underline">
+            Show details
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The result of the run shown with the links counted by result (mockup E23d, state canvas). */
+function WorkflowRun(props: PropertiesProps) {
+  const run = props.run;
+  if (!run || run.status === "running" || !props.links) return null;
+  const all = [...props.links.links.values()];
+  const counts = (["followed", "not followed", "not evaluated"] as const).map((r) => [r, all.filter((o) => o.result === r).length] as const);
+  const look = run.status === "succeeded" ? "bg-success-soft text-success" : run.status === "failed" ? "bg-danger-soft text-destructive" : "bg-muted text-foreground";
+  const sign = run.status === "succeeded" ? "✔" : run.status === "failed" ? "✖" : "■";
+  const status = run.status[0].toUpperCase() + run.status.slice(1);
+  return (
+    <div data-testid="workflow-run" className={"mx-4 mt-0 mb-2.5 rounded-md px-2.5 py-2 text-xs " + look}>
+      <b>
+        {sign} {status} {run.history ? "in this run" : "in the last run"}
+      </b>
+      {run.durationMs !== undefined && ` after ${formatDuration(run.durationMs)}`}
+      <table aria-label={run.history ? "Links in this run" : "Links in the last run"} className="mt-1 border-collapse text-2xs text-foreground">
+        <tbody>
+          {counts.map(([r, n]) => (
+            <tr key={r}>
+              <td className="py-px pr-2.5">
+                {r === "not followed" ? <OutcomeSign /> : outcomeText[r][0]} {outcomeText[r][1]}
+              </td>
+              <td className="py-px font-mono">
+                {n} {n === 1 ? "link" : "links"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {props.onShowInLog && (
+        <div className="mt-1 flex gap-3 text-2xs">
+          <button type="button" onClick={() => props.onShowInLog!("")} className="cursor-pointer border-0 bg-transparent p-0 text-2xs text-foreground underline">
+            Show in log
+          </button>
+        </div>
+      )}
     </div>
   );
 }

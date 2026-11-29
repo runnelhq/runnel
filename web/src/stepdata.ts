@@ -43,9 +43,11 @@ export interface StepData {
   truncated?: Truncation[];
   dropped?: boolean;
   entries?: { index: number; status: string }[];
+  /** Index of the link that started this execution (links[i]); missing at the start, when skipped and after a join timed out. */
+  startedBy?: number;
 }
 
-async function get<T>(path: string): Promise<T> {
+export async function getJSON<T>(path: string): Promise<T> {
   const res = await fetch(apiBase + path, { headers: { Accept: "application/json" } });
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -57,7 +59,7 @@ async function get<T>(path: string): Promise<T> {
 /** The actions with data of a run; null when the server keeps no data for it (404). */
 export async function fetchSteps(runId: string): Promise<StepSummary[] | null> {
   try {
-    return (await get<{ steps: StepSummary[] }>(`/runs/${encodeURIComponent(runId)}/steps`)).steps ?? [];
+    return (await getJSON<{ steps: StepSummary[] }>(`/runs/${encodeURIComponent(runId)}/steps`)).steps ?? [];
   } catch (e) {
     if (e instanceof APIError && e.status === 404) return null;
     throw e;
@@ -69,7 +71,7 @@ export function fetchStep(runId: string, action: string, run?: number, entry?: n
   if (run) q.set("run", String(run));
   if (entry) q.set("entry", String(entry));
   const qs = q.toString();
-  return get<StepData>(`/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(action)}${qs ? `?${qs}` : ""}`);
+  return getJSON<StepData>(`/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(action)}${qs ? `?${qs}` : ""}`);
 }
 
 const namePattern = /^[A-Za-z_][A-Za-z0-9_]*$/;

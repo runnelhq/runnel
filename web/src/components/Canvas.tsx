@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type CSSProperties, type ReactNode, type RefObject } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -33,15 +33,20 @@ import {
   type Workflow,
 } from "../workflow";
 import type { RunView } from "../run";
+import type { LinkResults } from "../links";
 import type { StepSummary } from "../stepdata";
 import { ActionNode, type ActionNodeType } from "./ActionNode";
 import { ActionIcon, CopyIcon, CutIcon, EyeIcon, FitIcon, LayoutIcon, MinusIcon, PasteIcon, PlusIcon, TrashIcon } from "./Icons";
 import { LinkEdge, linkPath, pipelineKinds, type LinkEdgeType, type SettableKind } from "./LinkEdge";
+import { Legend, LinkCard } from "./LinkResults";
 
 const nodeTypes: NodeTypes = { action: ActionNode };
 const edgeTypes: EdgeTypes = { link: LinkEdge };
 
 /** Grid the nodes snap to when moved (decision for mockup E6a). */
+/** The legend of the link results hidden with × (mockup E23d), remembered by the browser. */
+const legendKey = "runnel.canvas.legend";
+
 export const snapGrid: [number, number] = [8, 8];
 // Stable key lists: React Flow re-registers its key handlers whenever these change.
 const deleteKeys = ["Delete", "Backspace"];
@@ -90,6 +95,12 @@ export interface CanvasProps {
   /** Actions with data in the run shown (mockup E23), and how to show the data of one. */
   stepData?: Map<string, StepSummary>;
   onShowData?: (id: string) => void;
+  /** Workflows: the result of each link in the run shown (mockup E23d). */
+  links?: LinkResults | null;
+  /** Selects a link and opens the card of its result, e.g. "Show link" in the tab "Data"; seq changes with every request. */
+  card?: { index: number; seq: number } | null;
+  /** "Open in the expression editor" on the card of a link. */
+  onOpenExpression?: (index: number) => void;
   /** The run shown is a data preview (S44): record counts are drawn dashed, and a hint says up to which transform it ran. */
   preview?: { upTo: string; limit: number; onClose: () => void } | null;
   /** Copy or cut the given actions (context menu, E16). */
@@ -123,7 +134,7 @@ export function Canvas(props: CanvasProps) {
 function Graph(props: CanvasProps) {
   const { workflow, problems, onShowInYAML, onMove, onDelete, onAdd, onRename, onConnect, onLinkKind, renaming, onRenaming, onSelect, selection, problemsInPanel, run, preview } =
     props;
-  const { onClipboard, onPaste, canPaste, pointer, onInsert, stepData, onShowData } = props;
+  const { onClipboard, onPaste, canPaste, pointer, onInsert, stepData, onShowData, links } = props;
   const pipeline = workflow.kind === "pipeline";
   const catalog = useCatalog(workflow.kind);
   const editable = onMove !== undefined;
@@ -216,7 +227,10 @@ function Graph(props: CanvasProps) {
           when: l.when,
           loop: l.loop,
           disabled: l.disabled,
-          run: pipeline ? undefined : linkRun(run, l),
+          flow: !pipeline && run?.actions[l.to]?.status === "running" && links?.links.get(i)?.result === "followed",
+          outcome: pipeline ? undefined : links?.links.get(i),
+          derived: links?.derived,
+          notInRun: !pipeline && !!run?.history && (!run.actions[l.from] || !run.actions[l.to]),
           rows: pipeline ? run?.linkRows[i] : undefined,
           preview: !!preview,
           infoTarget: pipeline && !!catalog.get(byId.get(l.to) ?? "")?.infoInput,
@@ -224,7 +238,7 @@ function Graph(props: CanvasProps) {
         },
       }));
     return { computed, computedEdges, auto };
-  }, [workflow, pipeline, problems, catalog, onShowInYAML, problemsInPanel, run, preview, editable, renaming, onRenaming, finishRename, stepData, onShowData]);
+  }, [workflow, pipeline, problems, catalog, onShowInYAML, problemsInPanel, run, preview, editable, renaming, onRenaming, finishRename, stepData, onShowData, links]);
 
   // Local node and edge state for dragging and selection; it follows the workflow and keeps the selection.
   // The nodes start with the current selection, so that React Flow does not report an empty one first.
@@ -435,6 +449,51 @@ function Graph(props: CanvasProps) {
     [onConnect, workflow, pipeline],
   );
 
+  // The card of a link's result (mockup E23d, state link), placed below its sign in the container.
+  const [card, setCard] = useState<{ index: number; style: CSSProperties } | null>(null);
+  const [legend, setLegend] = useState(() => {
+    try {
+      return localStorage.getItem(legendKey) !== "hidden";
+    } catch {
+      return true;
+    }
+  });
+  const showLegend = (on: boolean) => {
+    setLegend(on);
+    try {
+      localStorage.setItem(legendKey, on ? "shown" : "hidden");
+    } catch {
+      // only a convenience
+    }
+  };
+  const openCard = useCallback(
+    (index: number) => {
+      const id = String(index);
+      selectedRef.current = new Set();
+      selectedLinksRef.current = new Set([id]);
+      setNodes((ns) => ns.map((n) => ({ ...n, selected: false })));
+      setEdges((es) => es.map((e) => ({ ...e, selected: e.id === id })));
+      onSelect?.({ actions: [], links: [index] });
+      setMenu(null);
+      requestAnimationFrame(() => {
+        const box = container.current?.getBoundingClientRect();
+        const at = (container.current?.querySelector(`[data-testid="link-outcome-${id}"]`) ?? container.current?.querySelector(`[data-testid="link-${id}"]`))?.getBoundingClientRect();
+        if (!box || !at) return setCard({ index, style: { left: 16, top: 16 } });
+        const left = Math.max(8, Math.min(at.left - box.left - 40, box.width - 428));
+        // Below the sign, or above it in the lower half of the canvas.
+        const style = at.bottom - box.top < box.height / 2 ? { left, top: at.bottom - box.top + 8 } : { left, bottom: box.bottom - at.top + 8 };
+        setCard({ index, style });
+      });
+    },
+    [onSelect, setNodes, setEdges],
+  );
+  useEffect(() => {
+    if (props.card) openCard(props.card.index);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a new request
+  }, [props.card?.seq]);
+  const cardOutcome = card ? links?.links.get(card.index) : undefined;
+  const cardLink = card ? workflow.links?.[card.index] : undefined;
+
   const openMenu = useCallback(
     (id: string) => {
       setEdges((es) => es.map((e) => ({ ...e, selected: e.id === id })));
@@ -476,18 +535,20 @@ function Graph(props: CanvasProps) {
             setMenu(null);
             onDelete?.([], [Number(e.id)]);
           },
+          onOutcome: () => openCard(Number(e.id)),
+          cardOpen: card?.index === Number(e.id),
           dropTarget: ghost?.link === e.id,
           insertable: onInsert ? insertable : undefined,
           onInsert: (type: string) => insertInto(e.id, type),
         },
       })),
-    [edges, editable, menu, openMenu, onLinkKind, onDelete, ghost?.link, onInsert, insertable, insertInto],
+    [edges, editable, menu, openMenu, onLinkKind, onDelete, ghost?.link, onInsert, insertable, insertInto, openCard, card?.index],
   );
 
   return (
     <div
       ref={container}
-      className="runnel-canvas relative min-h-0 flex-1"
+      className="runnel-canvas @container relative min-h-0 flex-1"
       data-testid="canvas"
       onMouseMove={(e) => {
         if (pointer) pointer.current = screenToFlowPosition({ x: e.clientX, y: e.clientY });
@@ -523,6 +584,7 @@ function Graph(props: CanvasProps) {
         onPaneClick={() => {
           setMenu(null);
           setContext(null);
+          setCard(null);
         }}
         onNodeClick={() => {
           setMenu(null);
@@ -531,7 +593,10 @@ function Graph(props: CanvasProps) {
         onNodeContextMenu={onNodeContextMenu}
         onSelectionContextMenu={(e, ns) => openContext(e, ns.map((n) => n.id))}
         onPaneContextMenu={(e) => openContext(e, [])}
-        onMoveStart={() => setContext(null)}
+        onMoveStart={() => {
+          setContext(null);
+          setCard(null);
+        }}
         nodesDraggable={editable}
         nodesConnectable={editable}
         elementsSelectable
@@ -548,6 +613,24 @@ function Graph(props: CanvasProps) {
       >
         <Background variant={BackgroundVariant.Dots} gap={16} size={2} />
         <Controls />
+        {!pipeline && links && [...links.links.values()].some((o) => o.result && !o.disabled) && (
+          // Next to the zoom buttons at the bottom left; on a narrow canvas the legend wraps.
+          <Panel position="bottom-right" style={{ maxWidth: "calc(100% - 150px)" }}>
+            {legend ? (
+              <Legend history={!!run?.history} derived={links.derived} onHide={() => showLegend(false)} />
+            ) : (
+              // Hidden with ×: a small button brings it back (Nachtrag E23d2).
+              <button
+                type="button"
+                title="Show the legend of the links"
+                onClick={() => showLegend(true)}
+                className="inline-flex h-[22px] cursor-pointer items-center rounded-sm border border-border bg-card px-2 text-2xs text-muted-foreground shadow-sm hover:text-foreground"
+              >
+                Legend
+              </button>
+            )}
+          </Panel>
+        )}
         {ghost && (
           <ViewportPortal>
             <Ghost {...ghost} color={categoryColor[catalog.get(ghost.type)?.category ?? "general"] ?? categoryColor.general} id={newActionId(workflow, ghost.type)} />
@@ -588,6 +671,20 @@ function Graph(props: CanvasProps) {
           </Panel>
         )}
       </ReactFlow>
+      {card && cardOutcome && cardLink && run && (
+        <LinkCard
+          outcome={cardOutcome}
+          when={cardLink.when}
+          sourceType={workflow.actions?.find((a) => a.id === cardLink.from)?.type ?? ""}
+          derived={!!links?.derived}
+          runId={run.id}
+          joinTimeout={workflow.actions?.find((a) => a.id === cardLink.to)?.joinTimeout}
+          style={card.style}
+          onClose={() => setCard(null)}
+          onShowData={onShowData}
+          onOpenExpression={props.onOpenExpression && (() => props.onOpenExpression!(card.index))}
+        />
+      )}
       {context && (
         <ContextMenu
           {...context}
@@ -655,25 +752,6 @@ function ContextMenu(props: {
       )}
     </div>
   );
-}
-
-/**
- * How a link looks in a run: it "flows" while it leads to the running action, and is
- * faded once its source has finished without the link applying (or never ran).
- */
-function linkRun(run: RunView | null | undefined, l: Link): "flow" | "dead" | undefined {
-  if (!run || l.disabled) return undefined;
-  const from = run.actions[l.from]?.status;
-  const to = run.actions[l.to]?.status;
-  if (!from || from === "pending" || from === "running") return undefined;
-  const kind = kindOfLink(l);
-  if (kind === "expression") return undefined;
-  const applies =
-    (kind === "success" && from === "succeeded") ||
-    (kind === "failure" && from === "failed") ||
-    (kind === "always" && (from === "succeeded" || from === "failed"));
-  if (!applies) return "dead";
-  return to === "running" ? "flow" : undefined;
 }
 
 interface GhostState {

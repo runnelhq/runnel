@@ -29,6 +29,7 @@ import { DetectFieldsDialog } from "./DetectFieldsDialog";
 import { PreviewPanel, type PreviewSelection } from "./PreviewPanel";
 import { DataPanel, type StepsState } from "./DataPanel";
 import { fetchSteps } from "../stepdata";
+import { deriveLinks, fetchLinks, type LinkResults } from "../links";
 import { listItems, type Item } from "../yaml";
 import { previewRun, runPreview, type PreviewResult } from "../preview";
 import type { ProjectInfo } from "../api";
@@ -184,7 +185,7 @@ export function FileView(props: {
   const [bottomTab, setBottomTab] = useState<BottomTab | null>(null);
   const [logFocus, setLogFocus] = useState<{ actionId: string; seq: number } | null>(null);
   // A field of the properties panel to show and focus, e.g. after clicking a problem.
-  const [focusField, setFocusField] = useState<{ key: string; seq: number } | null>(null);
+  const [focusField, setFocusField] = useState<{ key: string; seq: number; expand?: boolean } | null>(null);
   const [panel, setPanel] = useState(true);
   // The help of a building block (mockup E15c), shown in place of the properties panel.
   const [help, setHelp] = useState<HelpTarget | null>(null);
@@ -717,9 +718,10 @@ export function FileView(props: {
   useEffect(() => {
     if (graphKind !== "workflow" || !runId || !runEnded) return setSteps(null);
     let live = true;
-    fetchSteps(runId).then(
-      (s) => live && setSteps({ runId, steps: s }),
-      () => live && setSteps({ runId, steps: null }),
+    // The results of the links come with the data (E23d): no event of their own, fetched once the run has ended.
+    Promise.all([fetchSteps(runId), fetchLinks(runId).catch(() => null)]).then(
+      ([s, links]) => live && setSteps({ runId, steps: s, links }),
+      () => live && setSteps({ runId, steps: null, links: null }),
     );
     return () => {
       live = false;
@@ -732,6 +734,20 @@ export function FileView(props: {
     () => (shownRun && stepsOfRun?.runId === shownRun.id && stepsOfRun.steps ? new Map(stepsOfRun.steps.filter((s) => s.status !== "skipped").map((s) => [s.actionId, s] as const)) : undefined),
     [shownRun, stepsOfRun],
   );
+  // The results of the links (mockup E23d): from the server for the last run started in the editor, else derived from the status of the steps.
+  const linkResults = useMemo<LinkResults | null>(() => {
+    if (!shownRun || !graph || graphKind !== "workflow") return null;
+    const kept = !shownRun.history && stepsOfRun?.runId === shownRun.id ? stepsOfRun.links : null;
+    if (kept) return { runId: shownRun.id, derived: false, links: new Map(kept.map((l) => [l.index, l])) };
+    return { runId: shownRun.id, derived: true, links: deriveLinks(graph, shownRun) };
+  }, [shownRun, graph, graphKind, stepsOfRun]);
+  const [cardRequest, setCardRequest] = useState<{ index: number; seq: number } | null>(null);
+  const showLink = useCallback((index: number) => setCardRequest((r) => ({ index, seq: (r?.seq ?? 0) + 1 })), []);
+  const openExpression = useCallback((index: number) => {
+    setSelection({ actions: [], links: [index] });
+    setPanel(true);
+    setFocusField((f) => ({ key: "when", seq: (f?.seq ?? 0) + 1, expand: true }));
+  }, []);
   const dataAction =
     dataStep && graph?.actions?.some((a) => a.id === dataStep)
       ? dataStep
@@ -1261,6 +1277,9 @@ export function FileView(props: {
             run={preview?.result && graph ? previewRun(preview.result, graph, preview.upTo) : shownRun}
             stepData={preview ? undefined : stepData}
             onShowData={showData}
+            links={preview ? null : linkResults}
+            card={cardRequest}
+            onOpenExpression={editable ? openExpression : undefined}
             preview={preview ? { upTo: preview.upTo, limit: preview.limit, onClose: endPreview } : null}
           />
         ) : validation ? (
@@ -1305,6 +1324,8 @@ export function FileView(props: {
                         workflow={graph}
                         run={shownRun}
                         steps={stepsOfRun}
+                        links={linkResults}
+                        onShowLink={showLink}
                         actionId={dataAction}
                         onSelect={showData}
                         onRun={() => requestRun(false)}
@@ -1382,6 +1403,8 @@ export function FileView(props: {
           problems={validation?.problems ?? []}
           focus={focusField}
           run={shownRun}
+          links={linkResults}
+          onShowLink={showLink}
           onShowInLog={(actionId) => {
             setBottomTab("log");
             setLogFocus((f) => ({ actionId, seq: (f?.seq ?? 0) + 1 }));
