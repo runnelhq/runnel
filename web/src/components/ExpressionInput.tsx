@@ -24,7 +24,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { scan, suggest, tokens, type ExprContext, type Located, type TokenKind } from "../expressions";
-import { applyDelay } from "./PropertiesPanel";
+import { applyDelay } from "./properties/types";
 
 /** Classes of the tokens (index.css, section "Expression editor"). */
 const tokenClass: Record<TokenKind, string> = {

@@ -17,7 +17,7 @@ import { EditorState, StateEffect, StateField, type Range } from "@codemirror/st
 import { Decoration, EditorView, keymap, lineNumbers, type DecorationSet } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
 import { fetchTree, type Entry } from "../files";
-import { applyDelay } from "./PropertiesPanel";
+import { applyDelay } from "./properties/types";
 
 /** What the code of core.script sees (ADR 0028): the names offered as suggestions. */
 export interface ScriptContext {
