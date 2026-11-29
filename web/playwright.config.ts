@@ -15,6 +15,8 @@ const secretsPort = 7395;
 const dataPort = 7394;
 /** Port of the server on a copy of the example project for the results of the links (E23d2). */
 const linksPort = 7393;
+/** Port of the server on a copy of the example project for trying expressions (E25b), with a key for the local secret store. */
+const tryPort = 7392;
 
 /** Stop the servers with SIGTERM, so that the scripts in e2e/ remove their temporary folders. */
 const gracefulShutdown = { signal: "SIGTERM" as const, timeout: 5_000 };
@@ -89,6 +91,15 @@ export default defineConfig({
       // last run started in the editor is that of the test.
       command: `node e2e/serve-copy.mjs ${linksPort} --triggers=`,
       url: `http://127.0.0.1:${linksPort}/api/v1/version`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      gracefulShutdown,
+    },
+    {
+      // "Try it" in the expression editor (e2e/try.spec.ts): a project of its own, so that the last
+      // run started in the editor is that of the test, with a secret in the local store.
+      command: `node e2e/serve-copy.mjs ${tryPort} --secret-key --triggers=`,
+      url: `http://127.0.0.1:${tryPort}/api/v1/version`,
       reuseExistingServer: false,
       timeout: 30_000,
       gracefulShutdown,

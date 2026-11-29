@@ -236,6 +236,11 @@
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
 }
+/* The bracket a syntax error leaves unclosed ("Try it", mockup E25 state syntax). */
+.rx-bracket {
+  outline: 1px solid var(--expression);
+  border-radius: 2px;
+}
 
 /* Suggestions, signature help and hover of the expression editor (and of the YAML editor, E19). Hover tooltips come in
    a container of CodeMirror with its own (light) colours, like in the YAML editor. */
@@ -419,6 +424,33 @@
 }
 .runnel-script .tok-invalid {
   color: var(--destructive);
+}
+
+/* Own data of "Try it" (mockup E25, state own): JSON with the line numbers and tokens of the code field, filling its
+   pane; the pane is the frame. */
+.runnel-json .cm-editor {
+  height: 100%;
+  max-height: none;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--rn-font-mono);
+  font-size: var(--rn-text-2xs);
+}
+.runnel-json .cm-editor.cm-focused {
+  outline: none;
+}
+.runnel-json .cm-scroller {
+  font-family: inherit;
+  line-height: 1.75;
+}
+.runnel-json .cm-gutters {
+  border-radius: 0;
+}
+.runnel-json .cm-cursor {
+  border-left-color: var(--foreground);
+}
+.runnel-json[data-invalid] .cm-editor {
+  box-shadow: inset 0 0 0 1px var(--destructive);
 }
 
 /* YAML editor (mockup design/mockups/e9-yaml.html): colours as in the read-only view (E4). */

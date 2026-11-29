@@ -2,8 +2,10 @@ import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { completionStatus } from "@codemirror/autocomplete";
 import type { EditorView } from "@codemirror/view";
 import { place, tokens, type ExprContext, type Located } from "../expressions";
+import type { TryField } from "../tryit";
 import { ExpressionInput } from "./ExpressionInput";
-import { CloseIcon } from "./Icons";
+import { CloseIcon, LockIcon } from "./Icons";
+import { TryPanel, trialStatus, useTrial } from "./TryPanel";
 
 /** An entry of the reference: what is shown and what a click inserts. */
 interface RefEntry {
@@ -61,13 +63,16 @@ function keepsType(text: string): boolean {
  * The larger expression editor (roadmap S35b, mockup design/mockups/s35-expressions.html,
  * state "expanded"): line numbers and a searchable reference of names and functions;
  * a click on an entry inserts it at the cursor. Apply (Ctrl+Enter) writes the field,
- * Cancel and Escape leave it unchanged.
+ * Cancel and Escape leave it unchanged. Below the expression, "Try it" (E25b, mockup
+ * design/mockups/e25-expressions.html) evaluates it with test data while typing.
  */
 export function ExpressionDialog(props: {
   label: string;
   fieldKey: string;
   /** Id of the action or link the field belongs to, shown next to the field key. */
   owner?: string;
+  /** The field for "Try it" with the data of the last run: of an action, or a link. */
+  field?: TryField;
   value: string;
   multiline: boolean;
   problems: Located[];
@@ -83,6 +88,8 @@ export function ExpressionDialog(props: {
   const actions = useRef({ apply: props.onApply, cancel: props.onCancel });
   actions.current = { apply: props.onApply, cancel: props.onCancel };
 
+  const trial = useTrial(props.field, props.fieldKey, text);
+  const tryOpen = !!trial?.open;
   const groups = useMemo(() => reference(props.ctx), [props.ctx]);
   const q = query.trim().toLowerCase();
   const shown = groups
@@ -120,6 +127,11 @@ export function ExpressionDialog(props: {
     e.stopPropagation();
     // Saving waits until the dialog is closed; the browser must not save the page either.
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") e.preventDefault();
+    // F5 runs the workflow for its data ("Run (F5)" in "Try it"); it never reloads the page.
+    if (e.key === "F5" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      if (trial?.src.kind === "workflow") trial.src.onRun();
+    }
     if (e.defaultPrevented) return;
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
@@ -128,6 +140,15 @@ export function ExpressionDialog(props: {
   };
 
   const changed = text !== props.value;
+  const after = tryOpen ? trial!.result?.afterVariables : undefined;
+  const marks = useMemo(() => [...(changed ? [] : props.problems), ...(tryOpen ? trial!.marks : [])], [changed, props.problems, tryOpen, trial?.marks]);
+  const tryStatus = trialStatus(trial);
+  const replace = (from: number, to: number, insert: string) => {
+    const v = view.current;
+    if (!v) return;
+    v.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.type" });
+    v.focus();
+  };
   // Problems are known for the text of the field; a changed text is checked when applied.
   const status = changed ? (
     "Checked when applied"
@@ -152,7 +173,10 @@ export function ExpressionDialog(props: {
         onKeyDownCapture={onKeyDownCapture}
         onKeyDown={onKeyDown}
         aria-label={`Edit ${props.label}`}
-        className="grid h-[520px] max-h-[calc(100vh-32px)] w-[860px] max-w-[calc(100vw-32px)] grid-rows-[auto_1fr_auto] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
+        className={
+          "grid max-h-[calc(100vh-32px)] max-w-[calc(100vw-32px)] grid-rows-[auto_1fr_auto] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg " +
+          (tryOpen ? "h-[812px] w-[1240px]" : "h-[520px] w-[860px]")
+        }
       >
         <div className="flex items-center gap-2.5 border-b border-border px-5 py-3.5">
           <span
@@ -177,15 +201,21 @@ export function ExpressionDialog(props: {
             <CloseIcon width={14} height={14} />
           </button>
         </div>
-        <div className="grid min-h-0 grid-cols-[1fr_280px]">
-          <div className="flex min-h-0 flex-col gap-2.5 px-5 py-4">
-            <div className="min-h-0 flex-1 [&>div]:h-full [&_.runnel-expr]:h-full">
+        <div className={"grid min-h-0 " + (tryOpen ? "grid-cols-[1fr_272px]" : "grid-cols-[1fr_280px]")}>
+          <div className={"flex min-h-0 min-w-0 flex-col px-5 py-4 " + (tryOpen ? "gap-2" : "gap-2.5")}>
+            <div
+              className={
+                tryOpen
+                  ? "max-h-[180px] min-h-[76px] shrink-0 overflow-auto [&>div]:h-full [&_.cm-editor]:min-h-[76px] [&_.runnel-expr]:h-full"
+                  : "min-h-0 flex-1 [&>div]:h-full [&_.runnel-expr]:h-full"
+              }
+            >
               <ExpressionInput
                 labelId="expression-dialog-title"
                 value={props.value}
-                invalid={false}
+                invalid={tryOpen && !!trial!.result?.error && !trial!.failure}
                 multiline={props.multiline}
-                problems={changed ? [] : props.problems}
+                problems={marks}
                 ctx={props.ctx}
                 large
                 viewRef={view}
@@ -195,6 +225,7 @@ export function ExpressionDialog(props: {
                 testId="expression-dialog-editor"
               />
             </div>
+            {after !== undefined && <AfterVariables text={after} mark={trial!.afterMark} />}
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-muted-foreground">
               <span>
                 <Kbd>{"{{"}</Kbd> expression
@@ -207,6 +238,7 @@ export function ExpressionDialog(props: {
               </span>
               <span>Click an entry on the right to insert it</span>
             </div>
+            {trial && <TryPanel trial={trial} owner={props.owner} onReplace={replace} />}
           </div>
           <div className="flex min-h-0 flex-col border-l border-border bg-sidebar">
             <label className="mx-3 mt-3 mb-2 flex h-7 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-muted-foreground">
@@ -250,7 +282,8 @@ export function ExpressionDialog(props: {
         </div>
         <div className="flex items-center gap-2 border-t border-border px-5 py-3">
           <span className="text-xs text-muted-foreground" data-testid="expression-dialog-status">
-            {status} · {keepsType(text) ? "result keeps its type" : "result is text"}
+            {status}
+            {tryStatus && <> · {tryStatus}</>} · {keepsType(text) ? "result keeps its type" : "result is text"}
           </span>
           <span className="flex-1" />
           <button
@@ -275,4 +308,32 @@ export function ExpressionDialog(props: {
 
 function Kbd(props: { children: string }) {
   return <kbd className="rounded-[3px] border border-border px-[3px] font-mono text-[10px]">{props.children}</kbd>;
+}
+
+/** The text after ${…} (mockup E25, state limits): secrets as *** with a lock, an error there underlined. */
+function AfterVariables(props: { text: string; mark: [number, number] | null }) {
+  const t = props.text;
+  const [from, to] = props.mark ?? [t.length, t.length];
+  const masked = (s: string) =>
+    s.split("***").flatMap((x, i) => [
+      ...(i > 0
+        ? [
+            <span key={i} className="inline-flex items-center gap-[3px] text-muted-foreground">
+              <LockIcon width={11} height={11} />
+              ***
+            </span>,
+          ]
+        : []),
+      x,
+    ]);
+  return (
+    <div data-testid="after-variables" className="flex items-baseline gap-2 text-2xs text-muted-foreground">
+      <span className="shrink-0">After variables</span>
+      <code className="font-mono text-foreground [overflow-wrap:anywhere]">
+        {masked(t.slice(0, from))}
+        {to > from && <span className="rx-error">{t.slice(from, to)}</span>}
+        {masked(t.slice(to))}
+      </code>
+    </div>
+  );
 }

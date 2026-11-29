@@ -346,7 +346,7 @@ function Head(props: { id: string; type: string; status: string; durationMs?: nu
   );
 }
 
-function Stepper(props: { what: string; n: number; of: number; onChoose: (n: number) => void }) {
+export function Stepper(props: { what: string; n: number; of: number; onChoose: (n: number) => void }) {
   return (
     <span className="inline-flex items-center gap-1">
       <button type="button" aria-label={`Previous ${props.what.toLowerCase()}`} disabled={props.n <= 1} onClick={() => props.onChoose(props.n - 1)} className={iconButton}>
@@ -407,7 +407,7 @@ function Strip(props: { entries: { index: number; status: string }[]; current?: 
   );
 }
 
-function PaneHead(props: { title: string; sub: ReactNode; children?: ReactNode }) {
+export function PaneHead(props: { title: string; sub: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex h-8 shrink-0 items-center gap-2 pr-2 pl-3 whitespace-nowrap">
       <span className={label}>{props.title}</span>
@@ -418,10 +418,14 @@ function PaneHead(props: { title: string; sub: ReactNode; children?: ReactNode }
   );
 }
 
-function Note(props: { tone: "info" | "warn" | "err"; children: ReactNode; flat?: boolean }) {
+export function Note(props: { tone: "info" | "warn" | "err"; children: ReactNode; flat?: boolean; className?: string; testId?: string }) {
   const look = { info: ["i", "bg-muted text-muted-foreground", "rounded-full border-[1.5px] border-current text-[10px]"], warn: ["⚠", "bg-warning-soft text-foreground", "text-[13px] text-warning"], err: ["✖", "bg-danger-soft text-foreground", "text-[13px] text-destructive"] }[props.tone];
   return (
-    <div role={props.tone === "info" ? undefined : "note"} className={`grid grid-cols-[18px_1fr] gap-2 px-2.5 py-2 text-2xs leading-normal ${look[1]} ` + (props.flat ? "" : "mx-2.5 my-2 rounded-md")}>
+    <div
+      role={props.tone === "info" ? undefined : "note"}
+      data-testid={props.testId}
+      className={`grid grid-cols-[18px_1fr] gap-2 px-2.5 py-2 text-2xs leading-normal ${look[1]} ` + (props.flat ? "" : "mx-2.5 my-2 rounded-md") + (props.className ? ` ${props.className}` : "")}
+    >
       <span className={`grid size-4 place-items-center font-bold ${look[2]}`}>{look[0]}</span>
       <div>{props.children}</div>
     </div>
@@ -695,8 +699,27 @@ function OutputPane(props: { data: StepData; base: string; entryMode: boolean })
   );
 }
 
-function Tree(props: { value: unknown; cuts: Truncation[]; selected: string | null; base: string; onSelect: (rel: string) => void; open: string[] }) {
+/**
+ * A value as tree (tab "Data", E23); also the test data and the result of "Try it" (E25b), there
+ * with the values the expression reads marked (used) and ⚠ at data the run cut (cutSign).
+ */
+export function Tree(props: {
+  value: unknown;
+  cuts: Truncation[];
+  selected: string | null;
+  base: string;
+  onSelect: (rel: string) => void;
+  open: string[];
+  label?: string;
+  used?: Set<string>;
+  cutSign?: boolean;
+}) {
   const [open, setOpen] = useState(() => new Set(props.open));
+  // Paths to open that come later (the values an expression reads) are opened as well.
+  const opened = props.open.join("\n");
+  useEffect(() => {
+    if (opened) setOpen((o) => new Set([...o, ...opened.split("\n")]));
+  }, [opened]);
   const [more, setMore] = useState<Record<string, number>>({});
   const cutAt = (rel: string) => props.cuts.find((c) => (c.path ?? "") === rel);
   const toggle = (rel: string) => setOpen((o) => new Set(o.has(rel) ? [...o].filter((x) => x !== rel) : [...o, rel]));
@@ -708,9 +731,11 @@ function Tree(props: { value: unknown; cuts: Truncation[]; selected: string | nu
     const cut = cutAt(rel);
     const full = joinPath(props.base, rel);
     const n = container ? Object.keys(v as object).length : 0;
+    const used = props.used?.has(full);
     rows.push(
       <div
         key={rel}
+        data-used={used || undefined}
         role="treeitem"
         aria-expanded={container ? isOpen : undefined}
         aria-selected={props.selected === full}
@@ -719,16 +744,23 @@ function Tree(props: { value: unknown; cuts: Truncation[]; selected: string | nu
           props.onSelect(rel);
           if (container) toggle(rel);
         }}
-        className="grid min-h-6 cursor-pointer grid-cols-[minmax(150px,210px)_64px_1fr] items-center pr-2.5 pl-1 font-mono text-2xs whitespace-nowrap hover:bg-muted aria-selected:bg-accent aria-selected:text-accent-foreground"
+        className="relative grid min-h-6 cursor-pointer grid-cols-[minmax(150px,210px)_64px_1fr] items-center pr-2.5 pl-1 font-mono text-2xs whitespace-nowrap hover:bg-muted aria-selected:bg-accent aria-selected:text-accent-foreground"
       >
-        <span className="flex items-center gap-0.5 overflow-hidden">
+        {used && <span aria-hidden="true" className="absolute top-1 bottom-1 left-0 w-0.5 rounded-sm bg-expression" />}
+        <span className={"flex items-center gap-0.5 overflow-hidden" + (used ? " text-expression" : "")}>
           <span className="shrink-0" style={{ width: depth * 14 }} />
           <span className="inline-grid w-3.5 shrink-0 place-items-center text-muted-foreground">{container && <ChevronIcon open={isOpen} width={11} height={11} />}</span>
           {typeof key === "number" ? <span className="text-muted-foreground">[{key}]</span> : key}
         </span>
         <span className="text-[10px] text-muted-foreground">{t}</span>
         <span className={"truncate " + (container || t === "null" ? "font-sans text-muted-foreground italic" : t === "string" ? "" : "text-expression")}>
-          {t === "list"
+          {cut && props.cutSign && <span className="mr-[3px] font-bold text-warning not-italic">⚠</span>}
+          {v === "***" ? (
+            <span className="inline-flex items-center gap-[5px]" title="Secrets show as ***">
+              <LockIcon width={12} height={12} className="text-muted-foreground" />
+              ***
+            </span>
+          ) : t === "list"
             ? plural(cut ? cut.length : n, "entry", "entries") + (cut ? ` · first ${cut.kept.toLocaleString("en-US")} kept` : "")
             : t === "object"
               ? plural(cut ? cut.length : n, "key") + (cut ? ` · first ${cut.kept.toLocaleString("en-US")} kept` : "")
@@ -764,7 +796,11 @@ function Tree(props: { value: unknown; cuts: Truncation[]; selected: string | nu
   };
   if (props.value !== null && typeof props.value === "object") children(props.value, "", 0);
   else row("output", props.value, "", 0);
-  return <div role="tree" aria-label="Output">{rows}</div>;
+  return (
+    <div role="tree" aria-label={props.label ?? "Output"}>
+      {rows}
+    </div>
+  );
 }
 
 interface TableData {

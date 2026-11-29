@@ -69,7 +69,7 @@ const problemField = StateField.define<{ list: Located[]; deco: DecorationSet }>
         const len = tr.state.doc.length;
         const ranges = e.value
           .filter((p) => p.from < p.to && p.to <= len)
-          .map((p) => Decoration.mark({ class: "rx-error", attributes: { title: p.message } }).range(p.from, p.to));
+          .map((p) => Decoration.mark({ class: p.bracket ? "rx-bracket" : "rx-error", attributes: { title: p.message } }).range(p.from, p.to));
         return { list: e.value, deco: Decoration.set(ranges, true) };
       }
     }
