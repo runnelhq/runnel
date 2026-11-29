@@ -1,4 +1,8 @@
-package model
+// Package yamledit changes the files of a project for the editor line by line, so that
+// comments, order and formatting stay: the canvas of workflows and pipelines, lists of
+// entries, the forms of connections, triggers, environments and project.yaml, and
+// copying and pasting nodes. The files are read with package model.
+package yamledit
 
 import (
 	"errors"
@@ -12,12 +16,14 @@ import (
 
 	"github.com/goccy/go-yaml"
 	"github.com/goccy/go-yaml/ast"
+
+	"github.com/runnelhq/runnel/internal/model"
 )
 
 // WorkflowEdit describes changes made on the editor's canvas (roadmap E6a, E6b).
 type WorkflowEdit struct {
 	// Move sets the canvas position of actions (layout block, pixels, top-left corner).
-	Move map[string]Point `json:"move,omitempty"`
+	Move map[string]model.Point `json:"move,omitempty"`
 	// Delete removes actions together with their links and layout entries.
 	Delete []string `json:"delete,omitempty"`
 	// Add appends new actions (without configuration); Move can give their positions.
@@ -26,7 +32,7 @@ type WorkflowEdit struct {
 	// It cannot be combined with other changes.
 	Rename map[string]string `json:"rename,omitempty"`
 	// AddLinks appends links.
-	AddLinks []Link `json:"addLinks,omitempty"`
+	AddLinks []model.Link `json:"addLinks,omitempty"`
 	// DeleteLinks removes links by their index in the list of links.
 	DeleteLinks []int `json:"deleteLinks,omitempty"`
 	// UpdateLinks changes the condition of links.
@@ -114,7 +120,7 @@ func EditWorkflow(name string, data []byte, edit WorkflowEdit) ([]byte, error) {
 		if len(edit.UpdateLinks) > 0 {
 			g.UpdateLinks = map[int]linkItem{}
 		}
-		changed := map[int]Link{} // several updates of one link add up
+		changed := map[int]model.Link{} // several updates of one link add up
 		for _, u := range edit.UpdateLinks {
 			if u.Index < 0 || u.Index >= len(w.Links) {
 				return nil, nil, fmt.Errorf("cannot change link #%d: it does not exist", u.Index+1)
@@ -144,12 +150,12 @@ func EditWorkflow(name string, data []byte, edit WorkflowEdit) ([]byte, error) {
 
 // workflowDoc reads a workflow for the line editor. Field errors (e.g. an invalid
 // duration) do not prevent editing; they are fixed by editing.
-func workflowDoc(name string, text []byte) (*graphDoc, *Workflow, error) {
-	w, err := ReadWorkflow(name, text)
+func workflowDoc(name string, text []byte) (*graphDoc, *model.Workflow, error) {
+	w, err := model.ReadWorkflow(name, text)
 	if w == nil {
 		return nil, nil, err
 	}
-	d := &graphDoc{noun: "action", docNoun: "workflow", stepsKey: "actions", src: w.src,
+	d := &graphDoc{noun: "action", docNoun: "workflow", stepsKey: "actions", body: w.Body(),
 		stepFields: settableFields, docFields: workflowFields,
 		lists:  map[string]int{"parameters": len(w.Parameters), "outputs": len(w.Outputs)},
 		params: w.Parameters, outputs: w.Outputs}
@@ -163,7 +169,7 @@ func workflowDoc(name string, text []byte) (*graphDoc, *Workflow, error) {
 }
 
 // workflowLinkItem writes a workflow link; "success" is the default and left out.
-func workflowLinkItem(l Link) linkItem {
+func workflowLinkItem(l model.Link) linkItem {
 	item := linkItem{From: l.From, To: l.To}
 	if l.When != "" && l.When != "success" {
 		item.Fields = append(item.Fields, [2]string{"when", yamlScalar(l.When)})
@@ -185,15 +191,15 @@ type graphDoc struct {
 	stepsKey string // "actions" or "transforms"
 	steps    []string
 	links    []linkRef
-	src      *source
+	body     ast.Node
 	// stepFields are the fields of a step that Set may change besides with.*; docFields
 	// those of the document that SetDoc may change.
 	stepFields, docFields map[string]bool
 	// lists are the lists Entries may change, with their number of entries; params and
 	// outputs are their entries as read.
 	lists   map[string]int
-	params  []Parameter
-	outputs []Output
+	params  []model.Parameter
+	outputs []model.Output
 }
 
 type linkRef struct{ From, To string }
@@ -214,7 +220,7 @@ type linkItem struct {
 
 // graphEdit is an edit of a workflow or pipeline, with links already in written form.
 type graphEdit struct {
-	Move   map[string]Point
+	Move   map[string]model.Point
 	Delete []string
 	Add    []NewAction
 	// Insert appends steps as written (pasted, E16).
@@ -249,7 +255,7 @@ func editText(name string, data []byte, read func([]byte) (*graphDoc, *graphEdit
 	e := &editor{
 		d:     d,
 		edit:  *edit,
-		top:   entries(d.src.body),
+		top:   entries(d.body),
 		lines: strings.Split(strings.TrimSuffix(text, "\n"), "\n"),
 	}
 	if err := e.check(); err != nil {
@@ -269,7 +275,7 @@ func editText(name string, data []byte, read func([]byte) (*graphDoc, *graphEdit
 	if finalNewline || e.atEnd {
 		out += eol
 	}
-	if _, err := parseSource(name, []byte(strings.ReplaceAll(out, "\r\n", "\n"))); err != nil {
+	if _, err := model.ParseYAML(name, []byte(strings.ReplaceAll(out, "\r\n", "\n"))); err != nil {
 		return nil, fmt.Errorf("the edit could not be applied to %s: %w", name, err)
 	}
 	return []byte(out), nil
@@ -317,7 +323,7 @@ func (e *editor) check() error {
 		if e.ids[a.ID] || e.deleted[a.ID] {
 			return fmt.Errorf("cannot add %s %q: the id is already used", noun, a.ID)
 		}
-		if !actionTypePattern.MatchString(a.Type) {
+		if !model.ValidTypeName(a.Type) {
 			return fmt.Errorf("cannot add %s %q: invalid %s type %q", noun, a.ID, noun, a.Type)
 		}
 		e.ids[a.ID] = true
@@ -401,7 +407,7 @@ var workflowFields = map[string]bool{"name": true, "description": true, "setting
 	"settings.onError": true}
 
 func checkID(noun, id string) error {
-	if !idPattern.MatchString(id) {
+	if !model.ValidID(id) {
 		return fmt.Errorf("invalid %s id %q (letters, digits, - and _, starting with a letter)", noun, id)
 	}
 	return nil
@@ -854,7 +860,7 @@ func (e *editor) layout() {
 	if len(layoutEntries) > 0 {
 		indent = strings.Repeat(" ", max(0, layoutEntries[0].Key.GetToken().Position.Column-1))
 	}
-	layoutLine := func(id string, p Point) string {
+	layoutLine := func(id string, p model.Point) string {
 		return fmt.Sprintf("%s%s: { x: %s, y: %s }", indent, id, coord(p.X), coord(p.Y))
 	}
 	present := map[string]bool{}
@@ -1209,13 +1215,13 @@ func maxLine(n ast.Node) int { return nodeLines(n).max }
 // PipelineEdit describes changes made on the editor's canvas of a pipeline (roadmap
 // S25a), like WorkflowEdit.
 type PipelineEdit struct {
-	Move        map[string]Point     `json:"move,omitempty"`
-	Delete      []string             `json:"delete,omitempty"`
-	Add         []NewAction          `json:"add,omitempty"`
-	Rename      map[string]string    `json:"rename,omitempty"`
-	AddLinks    []PipelineLink       `json:"addLinks,omitempty"`
-	DeleteLinks []int                `json:"deleteLinks,omitempty"`
-	UpdateLinks []PipelineLinkUpdate `json:"updateLinks,omitempty"`
+	Move        map[string]model.Point `json:"move,omitempty"`
+	Delete      []string               `json:"delete,omitempty"`
+	Add         []NewAction            `json:"add,omitempty"`
+	Rename      map[string]string      `json:"rename,omitempty"`
+	AddLinks    []model.PipelineLink   `json:"addLinks,omitempty"`
+	DeleteLinks []int                  `json:"deleteLinks,omitempty"`
+	UpdateLinks []PipelineLinkUpdate   `json:"updateLinks,omitempty"`
 	// Set changes fields of transforms: copies, distribution, maxErrors or with.<name>.
 	Set []SetField `json:"set,omitempty"`
 	// SetPipeline changes a field of the pipeline: name, description or settings.*.
@@ -1230,8 +1236,8 @@ type PipelineEdit struct {
 
 // PipelineLinkUpdate changes the type of a link: data or error.
 type PipelineLinkUpdate struct {
-	Index int       `json:"index"`
-	Type  *LinkType `json:"type,omitempty"`
+	Index int             `json:"index"`
+	Type  *model.LinkType `json:"type,omitempty"`
 }
 
 var (
@@ -1277,12 +1283,12 @@ func EditPipeline(name string, data []byte, edit PipelineEdit) ([]byte, error) {
 }
 
 // pipelineDoc reads a pipeline for the line editor.
-func pipelineDoc(name string, text []byte) (*graphDoc, *Pipeline, error) {
-	p, err := ReadPipeline(name, text)
+func pipelineDoc(name string, text []byte) (*graphDoc, *model.Pipeline, error) {
+	p, err := model.ReadPipeline(name, text)
 	if p == nil {
 		return nil, nil, err
 	}
-	d := &graphDoc{noun: "transform", docNoun: "pipeline", stepsKey: "transforms", src: p.src,
+	d := &graphDoc{noun: "transform", docNoun: "pipeline", stepsKey: "transforms", body: p.Body(),
 		stepFields: transformFields, docFields: pipelineFields,
 		lists: map[string]int{"parameters": len(p.Parameters)}, params: p.Parameters}
 	for _, t := range p.Transforms {
@@ -1294,18 +1300,18 @@ func pipelineDoc(name string, text []byte) (*graphDoc, *Pipeline, error) {
 	return d, p, nil
 }
 
-func checkLinkType(t LinkType) error {
+func checkLinkType(t model.LinkType) error {
 	switch t {
-	case "", DataLink, ErrorLink, InfoLink:
+	case "", model.DataLink, model.ErrorLink, model.InfoLink:
 		return nil
 	}
 	return fmt.Errorf("link type %q is not supported here (data, error or info)", t)
 }
 
 // pipelineLinkItem writes a pipeline link; "data" is the default and left out.
-func pipelineLinkItem(l PipelineLink) linkItem {
+func pipelineLinkItem(l model.PipelineLink) linkItem {
 	item := linkItem{From: l.From, To: l.To}
-	if l.Type != "" && l.Type != DataLink {
+	if l.Type != "" && l.Type != model.DataLink {
 		item.Fields = append(item.Fields, [2]string{"type", string(l.Type)})
 	}
 	return item

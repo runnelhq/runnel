@@ -1,8 +1,10 @@
-package model
+package yamledit
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/runnelhq/runnel/internal/model"
 )
 
 const clipWorkflow = `kind: Workflow
@@ -117,7 +119,7 @@ layout:
 func TestPasteWorkflowElsewhere(t *testing.T) {
 	target := "kind: Workflow\r\napiVersion: runnel/v1\r\nname: other\r\nactions:\r\n  - id: begin\r\n    type: core.start\r\n"
 	clip := "actions:\n  - id: say\n    type: core.log\n    with: { message: \"{{ results.say.status }}\" }\nlayout:\n  say: { x: 500, y: 300 }\n"
-	out, res, err := PasteWorkflow("w.workflow.yaml", []byte(target), Paste{Text: clip, At: &Point{X: 10, Y: 20}})
+	out, res, err := PasteWorkflow("w.workflow.yaml", []byte(target), Paste{Text: clip, At: &model.Point{X: 10, Y: 20}})
 	if err != nil {
 		t.Fatal(err)
 	}

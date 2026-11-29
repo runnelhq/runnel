@@ -1,8 +1,10 @@
-package model
+package yamledit
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/runnelhq/runnel/internal/model"
 )
 
 const pipelineSource = `# Customers – comments must survive edits.
@@ -28,7 +30,7 @@ func editPipeline(t *testing.T, src string, e PipelineEdit) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParsePipeline("x.pipeline.yaml", out); err != nil {
+	if _, err := model.ParsePipeline("x.pipeline.yaml", out); err != nil {
 		t.Fatalf("result does not parse: %v\n%s", err, out)
 	}
 	return string(out)
@@ -37,8 +39,8 @@ func editPipeline(t *testing.T, src string, e PipelineEdit) string {
 func TestEditPipelineAddMoveAndLinks(t *testing.T) {
 	got := editPipeline(t, pipelineSource, PipelineEdit{
 		Add:      []NewAction{{ID: "rejected", Type: "csv.output"}},
-		Move:     map[string]Point{"rejected": {X: 256, Y: 380}, "read": {X: 16, Y: 130}},
-		AddLinks: []PipelineLink{{From: "types", To: "rejected", Type: ErrorLink}},
+		Move:     map[string]model.Point{"rejected": {X: 256, Y: 380}, "read": {X: 16, Y: 130}},
+		AddLinks: []model.PipelineLink{{From: "types", To: "rejected", Type: model.ErrorLink}},
 	})
 	want := strings.Replace(pipelineSource, "  - { id: write, type: csv.output, with: { path: out.csv } }\n",
 		"  - { id: write, type: csv.output, with: { path: out.csv } }\n  - id: rejected\n    type: csv.output\n", 1)
@@ -49,12 +51,12 @@ func TestEditPipelineAddMoveAndLinks(t *testing.T) {
 }
 
 func TestEditPipelineLinkType(t *testing.T) {
-	got := editPipeline(t, pipelineSource, PipelineEdit{UpdateLinks: []PipelineLinkUpdate{{Index: 1, Type: new(ErrorLink)}}})
+	got := editPipeline(t, pipelineSource, PipelineEdit{UpdateLinks: []PipelineLinkUpdate{{Index: 1, Type: new(model.ErrorLink)}}})
 	if !strings.Contains(got, "  - { from: types, to: write, type: error }\n") {
 		t.Errorf("to error:\n%s", got)
 	}
 	// data is the default and removes the field.
-	got = editPipeline(t, got, PipelineEdit{UpdateLinks: []PipelineLinkUpdate{{Index: 1, Type: new(DataLink)}}})
+	got = editPipeline(t, got, PipelineEdit{UpdateLinks: []PipelineLinkUpdate{{Index: 1, Type: new(model.DataLink)}}})
 	if got != pipelineSource {
 		t.Errorf("back to data:\n%s", got)
 	}
@@ -95,7 +97,7 @@ func TestEditPipelineMaxErrors(t *testing.T) {
 	if !strings.Contains(got, "    maxErrors: ${MAX}\n") || strings.Contains(got, "maxErrors: 10") {
 		t.Errorf("change:\n%s", got)
 	}
-	p, err := ParsePipeline("x.pipeline.yaml", []byte(got))
+	p, err := model.ParsePipeline("x.pipeline.yaml", []byte(got))
 	if err != nil || p.Transforms[0].MaxErrors != "${MAX}" {
 		t.Fatalf("parsed %v, %v", p, err)
 	}
@@ -132,8 +134,8 @@ func TestEditPipelineErrors(t *testing.T) {
 	}{
 		{PipelineEdit{Delete: []string{"nope"}}, `cannot delete transform "nope"`},
 		{PipelineEdit{Add: []NewAction{{ID: "read", Type: "csv.input"}}}, `cannot add transform "read": the id is already used`},
-		{PipelineEdit{AddLinks: []PipelineLink{{From: "read", To: "write", Type: "lookup"}}}, `link type "lookup" is not supported here`},
-		{PipelineEdit{UpdateLinks: []PipelineLinkUpdate{{Index: 5, Type: new(ErrorLink)}}}, "cannot change link #6"},
+		{PipelineEdit{AddLinks: []model.PipelineLink{{From: "read", To: "write", Type: "lookup"}}}, `link type "lookup" is not supported here`},
+		{PipelineEdit{UpdateLinks: []PipelineLinkUpdate{{Index: 5, Type: new(model.ErrorLink)}}}, "cannot change link #6"},
 		{PipelineEdit{Set: []SetField{{ID: "read", Field: "timeout", Value: "1s"}}}, `field "timeout" cannot be changed here`},
 		{PipelineEdit{Set: []SetField{{ID: "write", Field: "copies", Value: 2}}}, "flow style"},
 		{PipelineEdit{SetPipeline: []WorkflowField{{Field: "settings.timeout", Value: "1h"}}}, `field "settings.timeout" of the pipeline cannot be changed here`},
@@ -150,11 +152,11 @@ func TestEditPipelineErrors(t *testing.T) {
 }
 
 func TestPipelineLayout(t *testing.T) {
-	p, err := ParsePipeline("x.pipeline.yaml", []byte(pipelineSource+"layout:\n  read: { x: 16, y: 130 }\n  gone: { x: 0, y: 0 }\n"))
+	p, err := model.ParsePipeline("x.pipeline.yaml", []byte(pipelineSource+"layout:\n  read: { x: 16, y: 130 }\n  gone: { x: 0, y: 0 }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Layout["read"] != (Point{X: 16, Y: 130}) {
+	if p.Layout["read"] != (model.Point{X: 16, Y: 130}) {
 		t.Errorf("layout %v", p.Layout)
 	}
 	if d := p.Validate(); len(d) != 1 || !strings.Contains(d[0].Error(), `layout entry for unknown transform "gone"`) {

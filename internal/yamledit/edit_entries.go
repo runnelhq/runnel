@@ -1,4 +1,4 @@
-package model
+package yamledit
 
 import (
 	"errors"
@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/goccy/go-yaml/ast"
+
+	"github.com/runnelhq/runnel/internal/model"
 )
 
 // EntryEdit changes the list of parameters (workflows and pipelines) or outputs
@@ -55,7 +57,7 @@ type docEntry struct {
 }
 
 // parameterEntry returns the fields of a parameter as they are written.
-func parameterEntry(p Parameter) docEntry {
+func parameterEntry(p model.Parameter) docEntry {
 	var d docEntry
 	d.add("name", p.Name, true)
 	d.add("description", p.Description, false)
@@ -71,7 +73,7 @@ func parameterEntry(p Parameter) docEntry {
 }
 
 // outputEntry returns the fields of an output as they are written.
-func outputEntry(o Output) docEntry {
+func outputEntry(o model.Output) docEntry {
 	var d docEntry
 	d.add("name", o.Name, true)
 	d.add("description", o.Description, false)

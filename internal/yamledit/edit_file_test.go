@@ -1,10 +1,11 @@
-package model
+package yamledit
 
 import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/runnelhq/runnel/internal/model"
 )
 
 const connText = `# The ERP database.
@@ -32,7 +33,7 @@ func TestEditFileConnection(t *testing.T) {
 		{FileField{Field: "with.headers", Map: []KeyValue{{Key: "Accept", Value: "application/json"}}}, "  headers:\n    Accept: application/json\n"},
 	}
 	for _, c := range cases {
-		out, _, err := EditFile(KindConnection, "connections/erp.yaml", []byte(connText), c.f)
+		out, _, err := EditFile(model.KindConnection, "connections/erp.yaml", []byte(connText), c.f)
 		if err != nil {
 			t.Fatalf("%+v: %v", c.f, err)
 		}
@@ -47,7 +48,7 @@ func TestEditFileConnection(t *testing.T) {
 
 func TestEditFileNewWithAndCRLF(t *testing.T) {
 	text := strings.ReplaceAll("kind: Connection\napiVersion: runnel/v1\nname: api\ntype: http\n", "\n", "\r\n")
-	out, _, err := EditFile(KindConnection, "connections/api.yaml", []byte(text), FileField{Field: "with.baseUrl", Value: "https://h/"})
+	out, _, err := EditFile(model.KindConnection, "connections/api.yaml", []byte(text), FileField{Field: "with.baseUrl", Value: "https://h/"})
 	if err != nil || string(out) != text+"with:\r\n  baseUrl: https://h/\r\n" {
 		t.Fatalf("%q %v", out, err)
 	}
@@ -64,14 +65,14 @@ func TestEditFileRefusals(t *testing.T) {
 		{FileField{Field: "type", Value: nil}, "cannot be removed"},
 		{FileField{Field: "kind.x", Value: "x"}, "cannot be set"},
 	} {
-		if _, _, err := EditFile(KindConnection, "connections/erp.yaml", []byte(connText), c.f); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, _, err := EditFile(model.KindConnection, "connections/erp.yaml", []byte(connText), c.f); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%+v: %v", c.f, err)
 		}
 	}
-	if _, _, err := EditFile(KindConnection, "connections/erp.yaml", []byte("with: {host: a}\nname: x\n"), FileField{Field: "with.host", Value: "b"}); err == nil || !strings.Contains(err.Error(), "flow style") {
+	if _, _, err := EditFile(model.KindConnection, "connections/erp.yaml", []byte("with: {host: a}\nname: x\n"), FileField{Field: "with.host", Value: "b"}); err == nil || !strings.Contains(err.Error(), "flow style") {
 		t.Errorf("flow style: %v", err)
 	}
-	if _, _, err := EditFile(KindConnection, "connections/erp.yaml", []byte("kind: [\n"), FileField{Field: "description", Value: "b"}); err == nil {
+	if _, _, err := EditFile(model.KindConnection, "connections/erp.yaml", []byte("kind: [\n"), FileField{Field: "description", Value: "b"}); err == nil {
 		t.Error("broken YAML accepted")
 	}
 }
@@ -106,7 +107,7 @@ func TestEditFileTrigger(t *testing.T) {
 		{FileField{Field: "with.auth", Map: []KeyValue{{Key: "token", Value: "${secret:hook}"}}}, "  auth:\n    token: ${secret:hook}\n", nil},
 	}
 	for _, c := range cases {
-		out, removed, err := EditFile(KindTrigger, "triggers/nightly.yaml", []byte(triggerText), c.f)
+		out, removed, err := EditFile(model.KindTrigger, "triggers/nightly.yaml", []byte(triggerText), c.f)
 		if err != nil {
 			t.Fatalf("%+v: %v", c.f, err)
 		}
@@ -118,41 +119,9 @@ func TestEditFileTrigger(t *testing.T) {
 		}
 	}
 	for _, f := range []FileField{{Field: "target", Value: nil}, {Field: "params", Value: "x"}, {Field: "name", Value: "x"}, {Field: "kind", Value: "x"}} {
-		if _, _, err := EditFile(KindTrigger, "triggers/nightly.yaml", []byte(triggerText), f); err == nil {
+		if _, _, err := EditFile(model.KindTrigger, "triggers/nightly.yaml", []byte(triggerText), f); err == nil {
 			t.Errorf("%+v accepted", f)
 		}
-	}
-}
-
-func TestDescribeSchedule(t *testing.T) {
-	for spec, want := range map[string]string{
-		"0 2 * * 1-5":       "At 02:00, Monday to Friday",
-		"30 6,18 * * *":     "At 06:30 and 18:30, every day",
-		"15 * * * *":        "Every hour, at minute 15, every day",
-		"*/15 * * * *":      "Every 15 minutes, every day",
-		"*/10 8-17 * * MON": "Every 10 minutes from 08:00 to 17:59, on Monday",
-		"0 0 1,15 * *":      "At 00:00, on day 1 and 15 of the month",
-		"0 9 1 1 *":         "At 09:00, on day 1 of the month in January",
-		"0 9 * 12 0,6":      "At 09:00, on Sunday and Saturday in December",
-		"@daily":            "At 00:00, every day",
-		"0 9 1 * 1":         "",
-		"0-30 * * * *":      "",
-		"0 2 * *":           "",
-	} {
-		if got := DescribeSchedule(spec); got != want {
-			t.Errorf("%q: %q, want %q", spec, got, want)
-		}
-	}
-	at := time.Date(2026, 11, 23, 20, 0, 0, 0, time.UTC) // a Monday
-	times, err := ScheduleTimes("0 2 * * 1-5", "Europe/Berlin", at, 3)
-	if err != nil || len(times) != 3 || times[0].Format(time.RFC3339) != "2026-11-24T02:00:00+01:00" || times[2].Weekday() != time.Thursday {
-		t.Fatalf("%v %v", times, err)
-	}
-	if _, err := ScheduleTimes("0 2 * * 1-5", "Mars/Base", at, 3); err == nil {
-		t.Error("unknown time zone accepted")
-	}
-	if _, err := ScheduleTimes("61 * * * *", "", at, 3); err == nil {
-		t.Error("invalid schedule accepted")
 	}
 }
 
@@ -171,12 +140,12 @@ func TestEditFileEnvironmentAndProject(t *testing.T) {
 		{FileField{Field: "secretStore", Value: "env"}, "secretStore: env\n"},
 		{FileField{Field: "secrets.api", Value: "s3cret"}, "  token: abc\n  api: s3cret\n"},
 	} {
-		out, _, err := EditFile(KindEnvironment, "environments/prod.yaml", []byte(env), c.f)
+		out, _, err := EditFile(model.KindEnvironment, "environments/prod.yaml", []byte(env), c.f)
 		if err != nil || !strings.Contains(string(out), c.want) {
 			t.Errorf("%+v: %v\n%s\nwant containing %q", c.f, err, out, c.want)
 		}
 	}
-	if _, _, err := EditFile(KindEnvironment, "environments/prod.yaml", []byte(env), FileField{Field: "name", Value: "qa"}); err == nil {
+	if _, _, err := EditFile(model.KindEnvironment, "environments/prod.yaml", []byte(env), FileField{Field: "name", Value: "qa"}); err == nil {
 		t.Error("name of an environment set")
 	}
 	proj := "kind: Project\napiVersion: runnel/v1\nname: orders\nvariables:\n  BASE: C:\\data\n"
@@ -192,12 +161,12 @@ func TestEditFileEnvironmentAndProject(t *testing.T) {
 		{FileField{Field: "settings.history", Map: []KeyValue{{Key: "cli", Value: "errors"}, {Key: "keepDays", Value: float64(7)}}},
 			"settings:\n  history:\n    cli: errors\n    keepDays: 7\n"},
 	} {
-		out, _, err := EditFile(KindProject, "project.yaml", []byte(proj), c.f)
+		out, _, err := EditFile(model.KindProject, "project.yaml", []byte(proj), c.f)
 		if err != nil || !strings.Contains(string(out), c.want) {
 			t.Errorf("%+v: %v\n%s\nwant containing %q", c.f, err, out, c.want)
 		}
 	}
-	if _, _, err := EditFile(KindProject, "project.yaml", []byte(proj), FileField{Field: "name", Value: nil}); err == nil {
+	if _, _, err := EditFile(model.KindProject, "project.yaml", []byte(proj), FileField{Field: "name", Value: nil}); err == nil {
 		t.Error("name of the project removed")
 	}
 }
@@ -240,7 +209,7 @@ func TestEditFileHMAC(t *testing.T) {
 		{FileField{Field: "with.auth", Value: "none"}, "  auth: none\n  response: accepted\n", "hmac"},
 	}
 	for _, c := range cases {
-		out, _, err := EditFile(KindTrigger, "triggers/stripe.yaml", []byte(signedText), c.f)
+		out, _, err := EditFile(model.KindTrigger, "triggers/stripe.yaml", []byte(signedText), c.f)
 		if err != nil {
 			t.Fatalf("%+v: %v", c.f, err)
 		}
@@ -252,23 +221,23 @@ func TestEditFileHMAC(t *testing.T) {
 	// From a token to a signature: the whole block, the mapping in the mapping as JSON sends it.
 	hook := strings.Replace(triggerText, "type: cron", "type: http", 1) + "  auth:\n    token: ${secret:nightly-token}   # old\n"
 	set := FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{map[string]any{"key": "secret", "value": "${secret:nightly-hmac}"}}}}}
-	out, _, err := EditFile(KindTrigger, "triggers/nightly.yaml", []byte(hook), set)
+	out, _, err := EditFile(model.KindTrigger, "triggers/nightly.yaml", []byte(hook), set)
 	if want := "  overlap: skip\n  auth:\n    hmac:\n      secret: ${secret:nightly-hmac}\n"; err != nil || !strings.HasSuffix(string(out), want) {
 		t.Fatalf("%v:\n%s\nwant ending with %q", err, out, want)
 	}
 	// A field of hmac where there is none yet (auth: none) and the time where there is none.
-	out, _, err = EditFile(KindTrigger, "triggers/nightly.yaml", []byte(strings.Replace(hook, "  auth:\n    token: ${secret:nightly-token}   # old\n", "  auth: none\n", 1)),
+	out, _, err = EditFile(model.KindTrigger, "triggers/nightly.yaml", []byte(strings.Replace(hook, "  auth:\n    token: ${secret:nightly-token}   # old\n", "  auth: none\n", 1)),
 		FileField{Field: "with.auth.hmac.timestamp.header", Value: "X-Time"})
 	if want := "  auth:\n    hmac:\n      timestamp:\n        header: X-Time\n"; err != nil || !strings.HasSuffix(string(out), want) {
 		t.Fatalf("%v:\n%s\nwant ending with %q", err, out, want)
 	}
-	out, _, err = EditFile(KindTrigger, "triggers/stripe.yaml", []byte(strings.Replace(signedText, "      timestamp:\n        key: t\n", "", 1)),
+	out, _, err = EditFile(model.KindTrigger, "triggers/stripe.yaml", []byte(strings.Replace(signedText, "      timestamp:\n        key: t\n", "", 1)),
 		FileField{Field: "with.auth.hmac.timestamp.header", Value: "X-Time"})
 	if want := "      payload: \"{timestamp}.{body}\"\n      timestamp:\n        header: X-Time\n  response: accepted\n"; err != nil || !strings.Contains(string(out), want) {
 		t.Fatalf("%v:\n%s\nwant containing %q", err, out, want)
 	}
 	// CRLF stays.
-	out, _, err = EditFile(KindTrigger, "triggers/stripe.yaml", []byte(strings.ReplaceAll(signedText, "\n", "\r\n")), FileField{Field: "with.auth.hmac.prefix", Value: "v0="})
+	out, _, err = EditFile(model.KindTrigger, "triggers/stripe.yaml", []byte(strings.ReplaceAll(signedText, "\n", "\r\n")), FileField{Field: "with.auth.hmac.prefix", Value: "v0="})
 	if err != nil || !strings.Contains(string(out), "        key: t\r\n      prefix: v0=\r\n  response: accepted\r\n") {
 		t.Fatalf("%v:\n%q", err, out)
 	}
@@ -281,17 +250,17 @@ func TestEditFileHMACRefusals(t *testing.T) {
 		f    FileField
 		want string
 	}{
-		{KindTrigger, FileField{Field: "with.auth.token", Value: "x"}, "cannot be set"},
-		{KindTrigger, FileField{Field: "with.auth.hmac.preset", Value: "github"}, "cannot be set"},
-		{KindTrigger, FileField{Field: "with.auth.hmac.timestamp.when", Value: "x"}, "cannot be set"},
-		{KindTrigger, FileField{Field: "with.auth.hmac.timestamp.maxAge.x", Value: "x"}, "cannot be set"},
-		{KindTrigger, FileField{Field: "with.auth.hmac", Value: "x"}, "cannot be set"},
-		{KindTrigger, FileField{Field: "with.method.hmac.header", Value: "x"}, "cannot be set"},
-		{KindTrigger, FileField{Field: "params.auth.hmac.header", Value: "x"}, "cannot be set"},
-		{KindConnection, FileField{Field: "with.auth.hmac.header", Value: "x"}, "cannot be set"},
-		{KindTrigger, FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{map[string]any{"key": "a b", "value": "x"}}}}}, "invalid entry"},
-		{KindTrigger, FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{"secret"}}}}, "invalid entry"},
-		{KindTrigger, FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{map[string]any{"key": "secret"}}}}}, "invalid entry"},
+		{model.KindTrigger, FileField{Field: "with.auth.token", Value: "x"}, "cannot be set"},
+		{model.KindTrigger, FileField{Field: "with.auth.hmac.preset", Value: "github"}, "cannot be set"},
+		{model.KindTrigger, FileField{Field: "with.auth.hmac.timestamp.when", Value: "x"}, "cannot be set"},
+		{model.KindTrigger, FileField{Field: "with.auth.hmac.timestamp.maxAge.x", Value: "x"}, "cannot be set"},
+		{model.KindTrigger, FileField{Field: "with.auth.hmac", Value: "x"}, "cannot be set"},
+		{model.KindTrigger, FileField{Field: "with.method.hmac.header", Value: "x"}, "cannot be set"},
+		{model.KindTrigger, FileField{Field: "params.auth.hmac.header", Value: "x"}, "cannot be set"},
+		{model.KindConnection, FileField{Field: "with.auth.hmac.header", Value: "x"}, "cannot be set"},
+		{model.KindTrigger, FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{map[string]any{"key": "a b", "value": "x"}}}}}, "invalid entry"},
+		{model.KindTrigger, FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{"secret"}}}}, "invalid entry"},
+		{model.KindTrigger, FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{map[string]any{"key": "secret"}}}}}, "invalid entry"},
 	} {
 		if _, _, err := EditFile(c.kind, "triggers/stripe.yaml", []byte(signedText), c.f); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%+v: %v", c.f, err)
@@ -299,7 +268,7 @@ func TestEditFileHMACRefusals(t *testing.T) {
 	}
 	flow := "kind: Trigger\napiVersion: runnel/v1\nname: s\ntype: http\ntarget: w.workflow.yaml\nwith:\n  method: POST\n  path: /s\n" +
 		"  auth:\n    hmac: { secret: \"${secret:x}\", header: X }\n"
-	if _, _, err := EditFile(KindTrigger, "triggers/stripe.yaml", []byte(flow), FileField{Field: "with.auth.hmac.header", Value: "Y"}); err == nil || !strings.Contains(err.Error(), "flow style") {
+	if _, _, err := EditFile(model.KindTrigger, "triggers/stripe.yaml", []byte(flow), FileField{Field: "with.auth.hmac.header", Value: "Y"}); err == nil || !strings.Contains(err.Error(), "flow style") {
 		t.Errorf("flow style: %v", err)
 	}
 }

@@ -1,8 +1,10 @@
-package model
+package yamledit
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/runnelhq/runnel/internal/model"
 )
 
 const entriesSource = `kind: Workflow
@@ -82,7 +84,7 @@ func TestEditEntries(t *testing.T) {
 			}
 			// Field problems (e.g. an allowed value of the wrong type) are reported by
 			// /validate; the file must stay readable.
-			if w, err := ReadWorkflow("x", []byte(got)); w == nil {
+			if w, err := model.ReadWorkflow("x", []byte(got)); w == nil {
 				t.Errorf("result cannot be read: %v", err)
 			}
 
@@ -163,7 +165,7 @@ func TestEditWorkflowSetRepeatAndMap(t *testing.T) {
 	if strings.Contains(got, "params") {
 		t.Errorf("params removed:\n%s", got)
 	}
-	if _, err := ParseWorkflow("x", []byte(got)); err != nil {
+	if _, err := model.ParseWorkflow("x", []byte(got)); err != nil {
 		t.Errorf("result does not parse: %v", err)
 	}
 	_, err := EditWorkflow("x.workflow.yaml", []byte(src), WorkflowEdit{Set: []SetField{{ID: "call", Field: "with.params", Map: []KeyValue{{Key: "a b", Value: "x"}}}}})

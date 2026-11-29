@@ -8,6 +8,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/schema"
+	"github.com/runnelhq/runnel/internal/yamledit"
 )
 
 // editRequest applies changes made on the canvas to the text the editor shows.
@@ -15,21 +16,21 @@ type editRequest struct {
 	Path    string `json:"path"`
 	Content string `json:"content"`
 	// Paste appends copied actions (E16); it cannot be combined with other changes.
-	Paste *model.Paste `json:"paste,omitempty"`
-	model.WorkflowEdit
+	Paste *yamledit.Paste `json:"paste,omitempty"`
+	yamledit.WorkflowEdit
 }
 
 type editResponse struct {
 	Content string `json:"content"`
 	// Pasted tells what was pasted (E16).
-	Pasted *model.Pasted `json:"pasted,omitempty"`
+	Pasted *yamledit.Pasted `json:"pasted,omitempty"`
 }
 
 // handleEditWorkflow changes the text of a workflow (move, delete) and returns the new
 // text; it does not save. Comments and formatting of untouched lines stay as they are.
 func (s *Server) handleEditWorkflow(w http.ResponseWriter, r *http.Request) {
 	var req editRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxFileSize+model.MaxPasteSize+64*1024))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxFileSize+yamledit.MaxPasteSize+64*1024))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
@@ -45,11 +46,11 @@ func (s *Server) handleEditWorkflow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Paste != nil {
-		out, pasted, err := model.PasteWorkflow(name, []byte(req.Content), *req.Paste)
+		out, pasted, err := yamledit.PasteWorkflow(name, []byte(req.Content), *req.Paste)
 		writeEdit(w, s, "workflow", out, &pasted, err)
 		return
 	}
-	out, err := model.EditWorkflow(name, []byte(req.Content), req.WorkflowEdit)
+	out, err := yamledit.EditWorkflow(name, []byte(req.Content), req.WorkflowEdit)
 	var diags model.Errors
 	switch {
 	case errors.As(err, &diags):
@@ -66,16 +67,16 @@ func (s *Server) handleEditWorkflow(w http.ResponseWriter, r *http.Request) {
 
 // pipelineEditRequest applies changes made on the canvas of a pipeline (S25a).
 type pipelineEditRequest struct {
-	Path    string       `json:"path"`
-	Content string       `json:"content"`
-	Paste   *model.Paste `json:"paste,omitempty"`
-	model.PipelineEdit
+	Path    string          `json:"path"`
+	Content string          `json:"content"`
+	Paste   *yamledit.Paste `json:"paste,omitempty"`
+	yamledit.PipelineEdit
 }
 
 // handleEditPipeline changes the text of a pipeline like handleEditWorkflow; it does not save.
 func (s *Server) handleEditPipeline(w http.ResponseWriter, r *http.Request) {
 	var req pipelineEditRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxFileSize+model.MaxPasteSize+64*1024))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxFileSize+yamledit.MaxPasteSize+64*1024))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
@@ -92,14 +93,14 @@ func (s *Server) handleEditPipeline(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Paste != nil {
 		req.Paste.Targets = s.targetFields()
-		out, pasted, err := model.PastePipeline(name, []byte(req.Content), *req.Paste)
+		out, pasted, err := yamledit.PastePipeline(name, []byte(req.Content), *req.Paste)
 		writeEdit(w, s, "pipeline", out, &pasted, err)
 		return
 	}
 	if len(req.Rename) > 0 {
 		req.Targets = s.targetFields() // renaming also changes to, default, else …
 	}
-	out, err := model.EditPipeline(name, []byte(req.Content), req.PipelineEdit)
+	out, err := yamledit.EditPipeline(name, []byte(req.Content), req.PipelineEdit)
 	var diags model.Errors
 	switch {
 	case errors.As(err, &diags):
@@ -127,7 +128,7 @@ func (s *Server) targetFields() func(typ string) [][]string {
 }
 
 // writeEdit answers a paste (E16) like the other edits.
-func writeEdit(w http.ResponseWriter, s *Server, noun string, out []byte, pasted *model.Pasted, err error) {
+func writeEdit(w http.ResponseWriter, s *Server, noun string, out []byte, pasted *yamledit.Pasted, err error) {
 	var diags model.Errors
 	switch {
 	case errors.As(err, &diags):
@@ -164,12 +165,12 @@ func (s *Server) handleCopy(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, err)
 		return
 	}
-	var clip model.Clip
+	var clip yamledit.Clip
 	switch fileKind(name) {
 	case "workflow":
-		clip, err = model.CopyWorkflow(name, []byte(req.Content), req.IDs)
+		clip, err = yamledit.CopyWorkflow(name, []byte(req.Content), req.IDs)
 	case "pipeline":
-		clip, err = model.CopyPipeline(name, []byte(req.Content), req.IDs)
+		clip, err = yamledit.CopyPipeline(name, []byte(req.Content), req.IDs)
 	default:
 		writeError(w, http.StatusBadRequest, "only actions of workflows and transforms of pipelines can be copied")
 		return

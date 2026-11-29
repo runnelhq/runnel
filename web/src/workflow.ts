@@ -238,7 +238,7 @@ export function place(wf: Workflow): Placement {
   return { positions, auto: missing.length === actions.length ? "all" : "some" };
 }
 
-/** Changes made on the canvas (see model.WorkflowEdit). */
+/** Changes made on the canvas (see yamledit.WorkflowEdit). */
 export interface KeyValue {
   key: string;
   /** A text; in the entries of a list also a number or true/false (E14). */
@@ -275,7 +275,7 @@ export interface WorkflowEdit {
   entries?: EntryEdit[];
 }
 
-/** A change of the list of parameters or outputs (see model.EntryEdit). */
+/** A change of the list of parameters or outputs (see yamledit.EntryEdit). */
 export interface EntryEdit {
   list: "parameters" | "outputs";
   op: "add" | "set" | "delete" | "move";
@@ -368,7 +368,7 @@ export function closesCycle(wf: Workflow, from: string, to: string): boolean {
   return false;
 }
 
-/** Changes made on the canvas of a pipeline (see model.PipelineEdit). */
+/** Changes made on the canvas of a pipeline (see yamledit.PipelineEdit). */
 export interface PipelineEdit {
   move?: Record<string, { x: number; y: number }>;
   delete?: string[];
@@ -421,7 +421,7 @@ export interface Clip {
   omitted: number;
 }
 
-/** What was pasted (model.Pasted). */
+/** What was pasted (yamledit.Pasted). */
 export interface Pasted {
   ids: string[];
   links: number;

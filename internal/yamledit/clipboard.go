@@ -1,4 +1,4 @@
-package model
+package yamledit
 
 import (
 	"errors"
@@ -11,6 +11,8 @@ import (
 
 	"github.com/goccy/go-yaml"
 	"github.com/goccy/go-yaml/ast"
+
+	"github.com/runnelhq/runnel/internal/model"
 )
 
 // Copy and paste on the canvas (E16, mockup design/mockups/e16-copy-paste.html): the
@@ -33,7 +35,7 @@ type Paste struct {
 	Text string `json:"text"`
 	// At is the position of the top-left pasted step on the canvas; nil places the
 	// steps where they were, moved a little if an id had to be changed.
-	At *Point `json:"at,omitempty"`
+	At *model.Point `json:"at,omitempty"`
 	// Targets: see PipelineEdit.Targets; the target fields of pasted transforms follow
 	// renamed ids. nil: only "to".
 	Targets func(typ string) [][]string `json:"-"`
@@ -79,7 +81,7 @@ func CopyPipeline(name string, data []byte, ids []string) (Clip, error) {
 
 func copySteps(d *graphDoc, name, text string, ids []string) (Clip, error) {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
-	top := entries(d.src.body)
+	top := entries(d.body)
 	chosen := map[string]bool{}
 	for _, id := range ids {
 		if !slices.Contains(d.steps, id) {
@@ -121,7 +123,7 @@ func copySteps(d *graphDoc, name, text string, ids []string) (Clip, error) {
 	var layout []string
 	for _, entry := range entries(valueOf(top, "layout")) {
 		id := entry.Key.GetToken().Value
-		var p Point
+		var p model.Point
 		if chosen[id] && yaml.NodeToValue(entry.Value, &p) == nil {
 			layout = append(layout, fmt.Sprintf("  %s: { x: %s, y: %s }", id, coord(p.X), coord(p.Y)))
 		}
@@ -191,16 +193,16 @@ func itemText(lines []string, top []*ast.MappingValueNode, items []ast.Node, i i
 type clipSteps struct {
 	steps  []rawStep
 	links  []clipLink
-	layout map[string]Point
+	layout map[string]model.Point
 }
 
 type clipLink struct {
-	From     string   `yaml:"from"`
-	To       string   `yaml:"to"`
-	When     string   `yaml:"when"`
-	Loop     bool     `yaml:"loop"`
-	Disabled bool     `yaml:"disabled"`
-	Type     LinkType `yaml:"type"`
+	From     string         `yaml:"from"`
+	To       string         `yaml:"to"`
+	When     string         `yaml:"when"`
+	Loop     bool           `yaml:"loop"`
+	Disabled bool           `yaml:"disabled"`
+	Type     model.LinkType `yaml:"type"`
 }
 
 // readClip reads pasted text with steps under stepsKey ("actions" or "transforms").
@@ -214,11 +216,11 @@ func readClip(text, stepsKey string) (c *clipSteps, err error) {
 		return nil, fmt.Errorf("the pasted text is too large (more than %d bytes)", MaxPasteSize)
 	}
 	text = strings.ReplaceAll(text, "\r\n", "\n")
-	src, perr := parseSource("clipboard", []byte(text))
+	body, perr := model.ParseYAML("clipboard", []byte(text))
 	if perr != nil {
 		return nil, errNoSteps
 	}
-	top := entries(src.body)
+	top := entries(body)
 	other := map[string]string{"actions": "transforms", "transforms": "actions"}[stepsKey]
 	items := seqValues(valueOf(top, stepsKey))
 	if len(items) == 0 {
@@ -229,7 +231,7 @@ func readClip(text, stepsKey string) (c *clipSteps, err error) {
 		return nil, errNoSteps
 	}
 	lines := strings.Split(text, "\n")
-	c = &clipSteps{layout: map[string]Point{}}
+	c = &clipSteps{layout: map[string]model.Point{}}
 	for i, item := range items {
 		es := entries(item)
 		idNode := valueOf(es, "id")
@@ -325,7 +327,7 @@ func pasteEdit(d *graphDoc, p Paste) (*graphEdit, Pasted, error) {
 		}
 	}
 
-	g := &graphEdit{Move: map[string]Point{}}
+	g := &graphEdit{Move: map[string]model.Point{}}
 	// Duplicate ids in the pasted text: every step gets its own id.
 	seen := map[string]bool{}
 	for _, s := range c.steps {
@@ -370,12 +372,12 @@ func pasteEdit(d *graphDoc, p Paste) (*graphEdit, Pasted, error) {
 			if err := checkWhen(when); err != nil {
 				return nil, Pasted{}, fmt.Errorf("cannot paste the link from %q to %q: %w", l.From, l.To, err)
 			}
-			g.AddLinks = append(g.AddLinks, workflowLinkItem(Link{From: from, To: to, When: when, Loop: l.Loop, Disabled: l.Disabled}))
+			g.AddLinks = append(g.AddLinks, workflowLinkItem(model.Link{From: from, To: to, When: when, Loop: l.Loop, Disabled: l.Disabled}))
 		} else {
 			if err := checkLinkType(l.Type); err != nil {
 				return nil, Pasted{}, fmt.Errorf("cannot paste the link from %q to %q: %w", l.From, l.To, err)
 			}
-			g.AddLinks = append(g.AddLinks, pipelineLinkItem(PipelineLink{From: from, To: to, Type: l.Type}))
+			g.AddLinks = append(g.AddLinks, pipelineLinkItem(model.PipelineLink{From: from, To: to, Type: l.Type}))
 		}
 		res.Links++
 	}
@@ -389,7 +391,7 @@ func pasteEdit(d *graphDoc, p Paste) (*graphEdit, Pasted, error) {
 
 // placeSteps moves the pasted steps to at (their top-left one), or a little away from
 // where they were copied if they were renamed.
-func placeSteps(pos map[string]Point, at *Point, renamed bool) {
+func placeSteps(pos map[string]model.Point, at *model.Point, renamed bool) {
 	if len(pos) == 0 || (at == nil && !renamed) {
 		return
 	}
@@ -407,7 +409,7 @@ func placeSteps(pos map[string]Point, at *Point, renamed bool) {
 		dx, dy = at.X-minX, at.Y-minY
 	}
 	for id, p := range pos {
-		pos[id] = Point{X: p.X + dx, Y: p.Y + dy}
+		pos[id] = model.Point{X: p.X + dx, Y: p.Y + dy}
 	}
 }
 
