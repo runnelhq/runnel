@@ -119,10 +119,10 @@ type Recorder struct {
 	types   *connection.Registry
 	links   []linkData // by index in the workflow (E23d1)
 
-	// For trying expressions (E25a): the actions by id (true: with forEach), the context at the start of the
+	// For trying expressions (E25a): the actions by id, the context at the start of the
 	// run (masked, within MaxStepBytes each) with the places it was cut, and seq, which
 	// orders the starts and ends of the executions.
-	actions map[string]bool
+	actions map[string]*model.Action
 	start   map[string]map[string]any // vars, params, run
 	cuts    []Truncation
 	seq     int
@@ -157,13 +157,14 @@ func New(w *model.Workflow, reg *action.Registry, mask *vars.Mask, resolve conne
 	types func() *connection.Registry) *Recorder {
 	r := &Recorder{reg: reg, mask: mask, resolve: resolve, project: p, typesOf: types, execs: map[string][]*stepExec{},
 		sources: map[string]map[string]string{}, conns: map[string]*Connection{}, links: make([]linkData, len(w.Links)),
-		actions: map[string]bool{}, start: map[string]map[string]any{}}
+		actions: map[string]*model.Action{}, start: map[string]map[string]any{}}
 	for i, l := range w.Links {
 		r.links[i].link = l
 	}
-	for _, a := range w.Actions {
+	for i := range w.Actions {
+		a := &w.Actions[i]
 		r.order = append(r.order, a.ID)
-		r.actions[a.ID] = a.ForEach != ""
+		r.actions[a.ID] = a
 	}
 	return r
 }

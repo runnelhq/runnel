@@ -76,6 +76,9 @@ test("suggests names after {{ and inserts them", async ({ page }) => {
   await expect(message(page)).toHaveText("Checking ${TARGET} {{  }}");
   await expect(suggestions(page).getByRole("option", { name: /params/ })).toBeVisible();
   await expect(suggestions(page).getByRole("option", { name: /formatDate/ })).toBeVisible();
+  // The action itself (S78); transform only in pipelines.
+  await expect(suggestions(page).getByRole("option", { name: /^C action map/ })).toBeVisible();
+  await expect(suggestions(page).getByRole("option", { name: /^C transform map/ })).toHaveCount(0);
 
   // After "params." the parameters of the workflow, with their type.
   await page.keyboard.type("params.");

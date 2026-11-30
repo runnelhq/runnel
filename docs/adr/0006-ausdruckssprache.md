@@ -44,6 +44,7 @@ Betrachtet wurden:
 | `run` | Run-Infos: `id`, `startedAt`, `trigger`, `environment`, `lastError` | überall |
 | `result` | Ergebnis der vorherigen Action (`success`, `rows`, `files`, `exitCode`, `output`) | Workflow |
 | `results` | Ergebnisse aller bisherigen Actions nach ID (`results["load"].rows`) | Workflow |
+| `action`, `transform` | ID und Typ des eigenen Bausteins (seit S78, siehe [Nachtrag 2026-11-30](#nachtrag-2026-11-30-s78)) | Workflow bzw. Pipeline |
 
 **Secrets sind in Ausdrücken nicht zugreifbar** – nur über `${secret:name}` in Eigenschaftsfeldern, damit sie nicht
 versehentlich in Logs, Feldwerten oder Vorschauen landen.
@@ -392,3 +393,27 @@ Projekts oder vom lokalen Editor, nicht von außen; die Grenzen schützen vor Ve
     Sekunden, nicht Minuten. Ohne Kontext (Ende nur durch Abbruch des Laufs) gilt keine Zeitgrenze. Temporärer Speicher
     innerhalb einer Funktion (z. B. `json.Unmarshal` für `fromJSON`, Puffer von `upper`) kann das Gezählte um das Zwei-
     bis Dreifache übersteigen. Werte, die nur weitergegeben werden, zählen nicht.
+
+## Nachtrag 2026-11-30 (S78)
+
+Wunsch des Maintainers: Ein Ausdruck kennt die ID des Bausteins, zu dem er gehört. Zwei neue Namen, additiv zur
+Zusage nach ADR 0029 (bestehende Ausdrücke ändern sich nicht):
+
+- **`action`** (Workflow) mit `id` und `type` der Action, z. B. `{{ action.id }}`. Verfügbar in allem, was die Engine
+  im Kontext der Action auswertet: `with` (auch `params` von Skripten) und `forEach`, bei `forEach` für jeden Eintrag
+  dieselbe Action. **Nicht** verfügbar in Link-Bedingungen, Standardwerten von Parametern und `outputs` des Workflows:
+  Sie gehören zu keiner Action. Eine Link-Bedingung kennt ihre Quelle schon als `result` (`result.id`, `result.type`);
+  `action` dort wäre mehrdeutig (Quelle oder Ziel?) und ist ein Fehler `unknown name action` beim Prüfen.
+- **`transform`** (Pipeline) mit `id` und `type` des Transforms, z. B. `{{ transform.id }}`. Verfügbar in jedem Ausdruck
+  eines Transforms: je Datensatz (`core.filter`, `core.switch`, `core.calculate`, `message` von `core.log`) und einmal
+  je Lauf (`core.constant`); nicht in Standardwerten von Parametern der Pipeline. Bei `copies: n` haben alle Kopien
+  dieselben Werte – eine Nummer der Kopie gibt es nicht, denn welche Kopie einen Datensatz bekommt, ist nicht
+  festgelegt.
+- **Werte:** fest je Baustein und Lauf, als Text. Die Pipeline-Engine legt die Werte des Laufs einmal je Transform
+  mit `transform` an (eine Map je Transform und Lauf, nichts je Datensatz); die Workflow-Engine ergänzt `action` in dem
+  Kontext, den sie beim Start der Action ohnehin kopiert.
+- **Feldnamen werden nicht geprüft:** wie bei `run` ist `transform.idx` kein Fehler beim Prüfen, sondern `nil` im Lauf.
+- **Ausprobieren** (E25a): Im Kontext eines Laufs steht `action` mit ID und Typ bereit; mit eigenen Daten ist die ID
+  die des Felds (`field.action` bzw. `field.transform`), der Typ fehlt, außer die Daten nennen ihn.
+- **Pfade von Ausgabedateien** wie `path` von `csv.output` werten weiterhin keine `{{ … }}` aus (dort gilt nur
+  `${…}`); `transform` ändert daran nichts.

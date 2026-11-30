@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -268,8 +269,11 @@ func (s *Server) runContext(req *evalRequest, kind string) (evalCtx, error) {
 		}
 		return "", fmt.Errorf("variable %q is %w", name, vars.ErrUndefined)
 	}}
-	if rc.ForEach && f.Key != "forEach" {
+	switch {
+	case rc.ForEach && f.Key != "forEach":
 		c.roots = expr.RowRoots
+	case f.Action != "":
+		c.roots = expr.ActionRoots
 	}
 	if rc.NotRun {
 		c.warnings = append(c.warnings, evalWarning{Kind: "notRun", Message: "the step did not run in this run; the data is that of the steps that ran"})
@@ -287,10 +291,16 @@ func (s *Server) runContext(req *evalRequest, kind string) (evalCtx, error) {
 // dataContext builds the context from the data the editor sent (own data, a record of
 // the preview); names that are not given are empty.
 func (s *Server) dataContext(req *evalRequest, kind string) (evalCtx, error) {
-	c := evalCtx{roots: expr.WorkflowRoots, values: map[string]any{}}
+	c := evalCtx{roots: expr.ActionRoots, values: map[string]any{}}
+	// action and transform have the id of the field unless the data gives them (S78);
+	// the editor names a transform as action, too.
+	self := map[string]any{"action": map[string]any{"id": req.Field.Action}}
 	switch {
 	case kind == "pipeline":
 		c.roots = expr.RecordRoots
+		self = map[string]any{"transform": map[string]any{"id": cmp.Or(req.Field.Transform, req.Field.Action)}}
+	case req.Field.Link != nil:
+		c.roots = expr.WorkflowRoots
 	case req.Field.ForEach && req.Field.Key != "forEach":
 		c.roots = expr.RowRoots
 	}
@@ -314,7 +324,11 @@ func (s *Server) dataContext(req *evalRequest, kind string) (evalCtx, error) {
 	}
 	for _, name := range c.roots {
 		v, ok := data[name]
-		if !ok && name != "result" && name != "row" && name != "request" {
+		switch {
+		case ok:
+		case self[name] != nil:
+			v = self[name]
+		case name != "result" && name != "row" && name != "request":
 			v = map[string]any{}
 		}
 		c.values[name] = v

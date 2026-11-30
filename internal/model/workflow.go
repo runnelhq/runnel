@@ -440,12 +440,12 @@ func (c *workflowCheck) actionForEach(path, label string, a *Action) []string {
 		if a.ContinueOnEntryError {
 			c.add(path+".continueOnEntryError", "%s: continueOnEntryError is only possible with forEach", label)
 		}
-		return expr.WorkflowRoots
+		return expr.ActionRoots
 	}
 	if !expr.Contains(a.ForEach) {
 		c.add(path+".forEach", "%s: forEach must be an expression that returns a list, e.g. \"{{ results.list.output }}\"", label)
 	} else {
-		c.checkExpr(path+".forEach", label+" forEach", a.ForEach)
+		c.checkExprIn(path+".forEach", label+" forEach", a.ForEach, expr.ActionRoots)
 	}
 	if a.Parallel < 0 || a.Parallel > MaxParallel {
 		c.add(path+".parallel", "%s: parallel must be between 1 and %d (0 or missing: 1)", label, MaxParallel)

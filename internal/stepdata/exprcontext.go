@@ -13,7 +13,8 @@ import (
 // Secrets are masked like in the data of the steps.
 type ExprContext struct {
 	// Values are the names of expressions: vars, params, run, results (only of the steps
-	// that had ended before), result, row (with forEach), env (empty) and request (nil).
+	// that had ended before), result, action (in an action), row (with forEach), env
+	// (empty) and request (nil).
 	Values map[string]any
 	// Vars are the variables of the run as text, for ${…}.
 	Vars map[string]string
@@ -58,10 +59,12 @@ func (r *Recorder) ExprContext(f ExprField) (ExprContext, error) {
 			c.Values["result"] = r.result(&c, e)
 		}
 	} else {
-		forEach, ok := r.actions[f.Action]
+		a, ok := r.actions[f.Action]
 		if !ok {
 			return ExprContext{}, ErrNoStep
 		}
+		forEach := a.ForEach != ""
+		c.Values["action"] = map[string]any{"id": a.ID, "type": a.Type}
 		if !forEach && f.Entry > 0 {
 			return ExprContext{}, ErrNoStep
 		}

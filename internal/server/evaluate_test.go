@@ -115,6 +115,16 @@ func TestEvaluateRun(t *testing.T) {
 		t.Errorf("link: %+v", res)
 	}
 
+	// An action sees itself as action; a link condition does not (S78).
+	res = evaluate(t, s, evalRun(id, "{{ action.id }}/{{ action.type }}/{{ row }}", `{"action": "each", "key": "message"}`, `"entry": 3`))
+	if res.Value != "each/core.log/3" || res.Error != nil {
+		t.Errorf("action: %+v", res)
+	}
+	res = evaluate(t, s, evalRun(id, "{{ action.id }}", `{"link": 1}`))
+	if e := res.Error; e == nil || !strings.Contains(e.Message, "unknown name action") {
+		t.Errorf("action in a link: %+v", res)
+	}
+
 	// ${secret:…} is never resolved; ${env:…} is empty.
 	res = evaluate(t, s, evalRun(id, "${secret:RUNNEL_TEST_SRV_KEY}/{{ 1 }}/${env:RUNNEL_TEST_SRV_KEY}", `{"action": "done", "key": "message"}`))
 	if res.Value != "***/1/" || len(res.Warnings) != 2 || res.Warnings[0].Kind != "secret" || res.Warnings[1].Kind != "env" {
@@ -157,6 +167,17 @@ func TestEvaluateData(t *testing.T) {
 		"context": {"source": "data", "data": {"record": {"amount": 12.5}}}}`)
 	if res.Value != true || res.Type != "boolean" {
 		t.Errorf("record: %+v", res)
+	}
+	// action and transform are those of the field unless the data gives them (S78).
+	res = evaluate(t, s, `{"expression": "{{ transform.id }}", "file": {"kind": "pipeline"}, "field": {"transform": "calc"},
+		"context": {"source": "data"}}`)
+	if res.Value != "calc" {
+		t.Errorf("transform: %+v", res)
+	}
+	res = evaluate(t, s, `{"expression": "{{ action.id }} {{ action.type }}", "file": {"kind": "workflow"}, "field": {"action": "x"},
+		"context": {"source": "data", "data": {"action": {"id": "y", "type": "core.log"}}}}`)
+	if res.Value != "y core.log" {
+		t.Errorf("own action: %+v", res)
 	}
 	res = evaluate(t, s, `{"expression": "{{ row.id }} {{ env.HOME }}", "file": {"kind": "workflow"}, "field": {"action": "x", "forEach": true},
 		"context": {"source": "data", "data": {"row": {"id": 7}, "env": {"HOME": "/home/own"}}}}`)

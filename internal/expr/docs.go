@@ -30,19 +30,28 @@ var resultFields = []Doc{
 	{Name: "type", Type: "string", Description: "Type of the action, e.g. core.log"},
 }
 
-// Roots describes the names an expression in a workflow can use (RowRoots: WorkflowRoots
-// and row, which only actions with forEach may use).
+// Roots describes the names an expression can use (RowRoots: ActionRoots and row, which
+// only actions with forEach may use; transform and run.pipeline in pipelines).
 var Roots = []Doc{
 	{Name: "params", Type: "map", Description: "Parameters of the workflow, with their declared type", Example: "{{ params.ORDERS > 10 }}"},
 	{Name: "vars", Type: "map", Description: "All variables of the run as text: parameters, project, environment", Example: "{{ vars.THRESHOLD }}"},
 	{Name: "env", Type: "map", Description: "Environment variables of the operating system", Example: "{{ env.COMPUTERNAME }}"},
 	{Name: "run", Type: "map", Description: "The current run", Fields: []Doc{
 		{Name: "id", Type: "string", Description: "Id of the run"},
-		{Name: "workflow", Type: "string", Description: "Name of the workflow"},
+		{Name: "workflow", Type: "string", Description: "Name of the workflow; in workflows"},
+		{Name: "pipeline", Type: "string", Description: "Name of the pipeline; in pipelines"},
 		{Name: "environment", Type: "string", Description: "Name of the environment; empty without one"},
 		{Name: "startedAt", Type: "date", Description: "Start of the run"},
-		{Name: "lastError", Type: "string", Description: "Error of the last failed action; empty if none failed"},
+		{Name: "lastError", Type: "string", Description: "Error of the last failed action; empty if none failed; in workflows"},
 	}, Example: "{{ run.lastError }}"},
+	{Name: "action", Type: "map", Description: "The action the expression belongs to (with, forEach); in workflows, not in link conditions, defaults or outputs", Fields: []Doc{
+		{Name: "id", Type: "string", Description: "Id of the action"},
+		{Name: "type", Type: "string", Description: "Type of the action, e.g. core.log"},
+	}, Example: "{{ action.id }}"},
+	{Name: "transform", Type: "map", Description: "The transform the expression belongs to; in pipelines, the same for all copies", Fields: []Doc{
+		{Name: "id", Type: "string", Description: "Id of the transform"},
+		{Name: "type", Type: "string", Description: "Type of the transform, e.g. core.calculate"},
+	}, Example: "{{ transform.id }}"},
 	{Name: "result", Type: "map", Description: "Result of the action the link starts from (in link conditions)", Fields: resultFields, Example: "{{ result.success }}"},
 	{Name: "results", Type: "map", Description: "Results of the actions that have run, by action id", Fields: resultFields, Example: "{{ results.load.status }}"},
 	{Name: "row", Type: "any", Description: "The current entry of forEach; only in actions with forEach", Example: "{{ row.path }}"},

@@ -13,7 +13,8 @@ import (
 )
 
 // Expression is an expression evaluated per record (ADR 0006), e.g. the condition of
-// core.filter. It may use record and the values of the run (vars, params, env, run).
+// core.filter. It may use record and the values of the run (vars, params, env, run,
+// transform).
 //
 // An Expression keeps its context between evaluations to save allocations per record,
 // so it is not safe for concurrent use: each transform instance (and each copy) has its

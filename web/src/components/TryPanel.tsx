@@ -140,7 +140,7 @@ export function useTrial(field: TryField | undefined, fieldKey: string, text: st
     return {
       expression: text,
       file: { path: src.path },
-      field: { key: field?.key, forEach: hasForEach(src, field) || undefined },
+      field: { action: field?.action, link: field?.link, key: field?.key, forEach: hasForEach(src, field) || undefined },
       environment: src.environment || undefined,
       context: { source: "data", data: ownData },
     };

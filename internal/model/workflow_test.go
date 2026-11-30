@@ -270,6 +270,44 @@ links:
 	}
 }
 
+// action is known in the configuration and forEach of an action, not in parameter
+// defaults, outputs and link conditions; transform only in pipelines (S78).
+func TestValidateActionRoot(t *testing.T) {
+	src := `kind: Workflow
+apiVersion: runnel/v1
+name: x
+parameters:
+  - { name: P, default: "{{ action.id }}" }
+outputs:
+  - { name: O, value: "{{ action.id }}" }
+actions:
+  - { id: start, type: core.start }
+  - { id: each, type: core.log, forEach: "{{ [action.id] }}", with: { message: "{{ action.type }} {{ row }}" } }
+  - { id: log, type: core.log, with: { message: "{{ action.id }} {{ transform.id }}" } }
+links:
+  - { from: start, to: each, when: "{{ action.id == 'start' }}" }
+  - { from: each, to: log }
+`
+	_, err := ParseWorkflow("x.workflow.yaml", []byte(src))
+	var errs Errors
+	if !errors.As(err, &errs) {
+		t.Fatalf("err = %v", err)
+	}
+	var got []string
+	for _, e := range errs {
+		got = append(got, e.Error())
+	}
+	want := []string{
+		`x.workflow.yaml:5:25: parameter "P": default value: expression {{ action.id }}: unknown name action`,
+		`x.workflow.yaml:7:23: output "O": expression {{ action.id }}: unknown name action`,
+		`x.workflow.yaml:11:49: action "log": expression {{ transform.id }}: unknown name transform`,
+		`x.workflow.yaml:13:36: link #1: expression {{ action.id == 'start' }}: unknown name action`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 // TestValidateMessages checks that each mistake in outputs and forEach is reported
 // once, without follow-up messages that point elsewhere.
 func TestValidateMessages(t *testing.T) {
