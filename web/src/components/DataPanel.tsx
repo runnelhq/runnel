@@ -8,6 +8,7 @@ import type { LinkOutcome, LinkResults } from "../links";
 import { LinkRow, statusChip } from "./LinkResults";
 import { ago } from "./SecretField";
 import { ActionIcon, BackIcon, BracesIcon, ChevronIcon, CopyIcon, ExternalIcon, HistoryIcon, LockIcon, PlayIcon } from "./Icons";
+import { ColumnSplit } from "./Splitter";
 
 /** The steps with data of a run; steps is null when the server keeps none for it. */
 export interface StepsState {
@@ -65,7 +66,7 @@ export function DataPanel(props: {
   }, [failedEntry, base, actionId]); // eslint-disable-line react-hooks/exhaustive-deps -- at and run follow base
 
   const box = (content: ReactNode) => (
-    <div data-testid="data" className="flex h-103 min-h-0 flex-col border-t border-border">
+    <div data-testid="data" className="flex min-h-0 flex-1 flex-col border-t border-border">
       {content}
     </div>
   );
@@ -273,7 +274,7 @@ export function DataPanel(props: {
       {!shown ? (
         <Empty icon={<BracesIcon width={20} height={20} />} title="Loading…" />
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-[340px_1fr]">
+        <ColumnSplit storageKey="runnel.layout.dataSplit" defaultWidth={340} className="min-h-0 flex-1">
           <InputPane key={`${actionId}|${entryNo}`} data={shown} entryMode={!!entryNo} environment={run.environment} forEach={entries.length > 0} />
           <div className="flex min-h-0 min-w-0 flex-col border-l border-border">
             {failed ? (
@@ -282,7 +283,7 @@ export function DataPanel(props: {
               <OutputPane key={outBase} data={shown} base={outBase} entryMode={!!entryNo} />
             )}
           </div>
-        </div>
+        </ColumnSplit>
       )}
       <StepLog key={`${actionId}|${entryNo}|${!!failed}`} lines={lines} open={!!failed} entry={entryNo} onShowInLog={() => props.onShowInLog(actionId)} />
     </>,
