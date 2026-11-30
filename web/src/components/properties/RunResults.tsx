@@ -91,6 +91,12 @@ export function LastRun(props: PropertiesProps & { id: string }) {
       </b>
       {a.durationMs !== undefined && ` after ${formatDuration(a.durationMs)}`}
       {a.error && <div className="mt-0.5 font-mono text-2xs text-foreground">{a.error}</div>}
+      {/* The reason of the engine when it is not the usual one, e.g. of join allSucceeded (mockup E26). */}
+      {a.status === "skipped" && a.reason && a.reason !== "no incoming link applies" && (
+        <div data-testid="skip-reason" className="mt-0.5 font-mono text-2xs text-muted-foreground">
+          {a.reason}
+        </div>
+      )}
       {by && (
         <div data-testid="started-by" className="mt-0.5 text-2xs text-muted-foreground">
           Started by{" "}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { tileColor, useCatalog, type Schema } from "../catalog";
 import { stepsKey, type Action, type Problem } from "../workflow";
 import { ActionIcon, CloseIcon, EyeIcon, PlugIcon } from "./Icons";
@@ -13,6 +13,7 @@ import { ForEachSection, RetryFields, TransformExecution } from "./properties/Ex
 import { LastRun } from "./properties/RunResults";
 import { FieldsSection, IdField, IncomingFields, LookupData, OpenHelp } from "./properties/ActionSections";
 import { PipelineProperties, WorkflowProperties } from "./properties/FileProperties";
+import { effectiveJoin, isJoinMode, JoinSymbol, joinModes, joinName, joinTitle } from "../join";
 
 /**
  * Properties (mockup design/mockups/e7-properties.html) of the selected action – ID,
@@ -180,11 +181,20 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
         fieldKey="join"
         problems={at("join")}
         help={
-          incoming > 1
-            ? action.join
-              ? "When several incoming links apply: wait for all, start on the first, or run once per link"
-              : "Not set: the project default applies (usually all)"
-            : "Only for actions with several incoming links"
+          action.join === "allSucceeded" ? (
+            <>
+              <b className="font-semibold text-foreground">All succeeded:</b> starts only when every incoming link is followed; if one is not (e.g. its source failed), the
+              action is skipped. <b className="font-semibold text-foreground">All</b> also starts when some links were not followed.
+            </>
+          ) : incoming > 1 ? (
+            action.join ? (
+              "When several incoming links apply: wait for all, start on the first, or run once per link"
+            ) : (
+              `Not set: the project default applies (${effectiveJoin(undefined, props.defaultJoin)})`
+            )
+          ) : (
+            "Only for actions with several incoming links"
+          )
         }
       >
         {() => (
@@ -192,23 +202,36 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
             label="Join"
             value={action.join}
             disabled={incoming <= 1 && !action.join}
+            fit
+            titles={Object.fromEntries(joinModes.map((m) => [m, joinTitle(m)]))}
             options={withRaw(
-              [
-                ["all", "All"],
-                ["first", "First"],
-                ["each", "Each"],
-              ],
+              joinModes.map((m) => [
+                m,
+                <>
+                  <JoinSymbol mode={m} />
+                  {joinLabel[m]}
+                </>,
+              ]),
               action.join,
             )}
             onChange={(v) => set("join")(v)}
           />
         )}
       </Field>
+      {/* joinTimeout applies to all and allSucceeded only; with first and each it is hidden (mockup E26). */}
+      {["all", "allSucceeded"].includes(effectiveJoin(action.join, props.defaultJoin)) && (
+        <Field label="Join timeout" fieldKey="joinTimeout" help="Longest wait after the first incoming link, e.g. 30m; then the action fails. Empty: no limit" problems={at("joinTimeout")}>
+          {(p) => <TextInput {...p} mono value={action.joinTimeout ?? ""} onCommit={(v) => set("joinTimeout")(v || null)} />}
+        </Field>
+      )}
     </>
   );
   const summary = pipeline
     ? `copies ${action.copies || 1} · ${action.distribution || "copy"}` + (action.maxErrors ? ` · max errors ${action.maxErrors}` : "")
-    : [action.timeout && "timeout", action.retry?.attempts && action.retry.attempts > 1 && `retry ${action.retry.attempts}×`, action.continueOnError && "continue on error"]
+    : [
+        action.timeout && "timeout", action.retry?.attempts && action.retry.attempts > 1 && `retry ${action.retry.attempts}×`, action.continueOnError && "continue on error",
+        action.join && `join ${isJoinMode(action.join) ? joinName[action.join] : action.join}`,
+      ]
         .filter(Boolean)
         .join(" · ");
   const outgoing = (workflow.links ?? []).filter((l) => l.from === action.id && l.type === "data").length;
@@ -324,7 +347,9 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
   );
 }
 
-/** Adds a value the choices do not know (e.g. join: allSucceeded) as is, so that it shows and stays. */
-function withRaw(options: [string, string][], value: string | undefined): [string, string][] {
+const joinLabel: Record<string, string> = { all: "All", allSucceeded: "All succeeded", first: "First", each: "Each" };
+
+/** Adds a value the choices do not know (e.g. a misspelt join) as is, so that it shows and stays. */
+function withRaw(options: [string, ReactNode][], value: string | undefined): [string, ReactNode][] {
   return value && !options.some(([v]) => v === value) ? [...options, [value, value]] : options;
 }

@@ -227,6 +227,8 @@ func TestEditWorkflowSet(t *testing.T) {
 			"      duration: 1s   # short\n", "      duration: 1s   # short\n      label: \"x: y\"\n"},
 		{"add a top-level field", SetField{ID: "wait", Field: "timeout", Value: "30s"},
 			"      duration: 1s   # short\n", "      duration: 1s   # short\n    timeout: 30s\n"},
+		{"join timeout with a variable (E26)", SetField{ID: "wait", Field: "joinTimeout", Value: "${JOIN_WAIT}"},
+			"      duration: 1s   # short\n", "      duration: 1s   # short\n    joinTimeout: ${JOIN_WAIT}\n"},
 		{"create with", SetField{ID: "start", Field: "with.note", Value: "${GREETING}"},
 			"    type: core.start\n", "    type: core.start\n    with:\n      note: ${GREETING}\n"},
 		{"create retry", SetField{ID: "start", Field: "retry.attempts", Value: float64(3)},

@@ -17,6 +17,8 @@ const dataPort = 7394;
 const linksPort = 7393;
 /** Port of the server on a copy of the example project for trying expressions (E25b), with a key for the local secret store. */
 const tryPort = 7392;
+/** Port of the server on a copy of the example project for the join modes (E26), whose project.yaml the test changes. */
+const joinPort = 7391;
 
 /** Stop the servers with SIGTERM, so that the scripts in e2e/ remove their temporary folders. */
 const gracefulShutdown = { signal: "SIGTERM" as const, timeout: 5_000 };
@@ -100,6 +102,15 @@ export default defineConfig({
       // run started in the editor is that of the test, with a secret in the local store.
       command: `node e2e/serve-copy.mjs ${tryPort} --secret-key --triggers=`,
       url: `http://127.0.0.1:${tryPort}/api/v1/version`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      gracefulShutdown,
+    },
+    {
+      // The join modes (e2e/join.spec.ts): a project of its own, whose settings.defaultJoin the
+      // test changes, and whose last run started in the editor is that of the test.
+      command: `node e2e/serve-copy.mjs ${joinPort} --triggers=`,
+      url: `http://127.0.0.1:${joinPort}/api/v1/version`,
       reuseExistingServer: false,
       timeout: 30_000,
       gracefulShutdown,

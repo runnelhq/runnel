@@ -20,6 +20,7 @@ export function FileBottomPanel({
   runs,
   onShowInLog,
   onOpenRuns,
+  defaultJoin,
   ...rest
 }: Omit<ComponentProps<typeof BottomPanel>, "preview" | "data"> & {
   graphKind: GraphKind | null;
@@ -30,6 +31,8 @@ export function FileBottomPanel({
   runs: FileRun;
   onShowInLog: (actionId: string) => void;
   onOpenRuns: () => void;
+  /** settings.defaultJoin of project.yaml (mockup E26). */
+  defaultJoin?: string;
 }) {
   const graph = rest.workflow;
   const { shownRun, dataAction } = runs;
@@ -66,6 +69,7 @@ export function FileBottomPanel({
               content: (
                 <DataPanel
                   workflow={graph}
+                  defaultJoin={defaultJoin}
                   run={shownRun}
                   steps={runs.stepsOfRun}
                   links={runs.linkResults}

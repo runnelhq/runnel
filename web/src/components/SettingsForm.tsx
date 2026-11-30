@@ -6,6 +6,7 @@ import type { Problem } from "../workflow";
 import { ChevronIcon, LinesIcon, PlusIcon, ProjectIcon, TrashIcon } from "./Icons";
 import { Field, TextInput, inputClass } from "./properties/controls";
 import { OnErrorField } from "./properties/FileProperties";
+import { JoinSymbol, joinModes } from "../join";
 import { SecretsBadges, SecretsOverview, SecretsReadOnly } from "./SecretsOverview";
 
 /**
@@ -21,6 +22,20 @@ const stores: [string, string][] = [
   ["inline", "inline – secrets: in this file, plain text"],
   ["local", "local – local secret store of the computer (runnel secret set)"],
 ];
+
+/** The choices of settings.defaultJoin with symbol and short text, and a sentence for each mode (mockup E26). */
+const joinChoices: [string, string][] = [
+  ["all", "∧ all – every incoming link decided"],
+  ["allSucceeded", "∧✔ allSucceeded – every incoming link followed, else skipped"],
+  ["first", "∨ first – the first link that arrives"],
+  ["each", "⇉ each – once for each link"],
+];
+const joinExplained: Record<string, string> = {
+  all: "Waits until every incoming link is decided; starts if at least one was followed.",
+  allSucceeded: "Starts only if every incoming link was followed. If one is not (e.g. its source failed), the action is skipped.",
+  first: "Starts on the first incoming link that is followed.",
+  each: "Runs once for each incoming link that is followed.",
+};
 
 const namePattern = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
@@ -166,23 +181,49 @@ export function SettingsForm(props: {
 
         {!env && (
           <Section title="Defaults and limits" folded={!more} onToggle={() => setMore((m) => !m)} summary="settings.defaultJoin, settings.maxConcurrentRuns">
-            <Field label="Join of all workflows" fieldKey="settings.defaultJoin" problems={at("$.settings.defaultJoin")} help="When an action with several incoming links starts, if it sets no join">
+            <Field label="Join of all workflows" fieldKey="settings.defaultJoin" problems={at("$.settings.defaultJoin")}>
               {(f) => (
-                <select
-                  id={f.id}
-                  value={String(data.settings?.defaultJoin ?? "")}
-                  onChange={(e) => void change({ field: "settings.defaultJoin", value: e.target.value || null })}
-                  className={inputClass(f.invalid) + " cursor-pointer"}
-                >
-                  <option value="">Not set (all)</option>
-                  <option value="all">all – every incoming link decided</option>
-                  <option value="first">first – the first link that arrives</option>
-                  <option value="each">each – once for each link</option>
-                  {/* A value the choices do not know (e.g. allSucceeded) shows as is and stays. */}
-                  {!["", "all", "first", "each"].includes(String(data.settings?.defaultJoin ?? "")) && (
-                    <option value={String(data.settings?.defaultJoin)}>{String(data.settings?.defaultJoin)}</option>
-                  )}
-                </select>
+                <>
+                  <select
+                    id={f.id}
+                    value={String(data.settings?.defaultJoin ?? "")}
+                    onChange={(e) => void change({ field: "settings.defaultJoin", value: e.target.value || null })}
+                    className={inputClass(f.invalid) + " cursor-pointer"}
+                  >
+                    <option value="">Not set (all)</option>
+                    {joinChoices.map(([v, text]) => (
+                      <option key={v} value={v}>
+                        {text}
+                      </option>
+                    ))}
+                    {/* A value the choices do not know shows as is and stays. */}
+                    {!["", ...joinModes].includes(String(data.settings?.defaultJoin ?? "")) && (
+                      <option value={String(data.settings?.defaultJoin)}>{String(data.settings?.defaultJoin)}</option>
+                    )}
+                  </select>
+                  <div className="mt-1 text-2xs text-muted-foreground">When an action with several incoming links starts, if it sets no join</div>
+                  {/* The four modes, one sentence each (mockup E26, state project). */}
+                  <div className="mt-1.5 rounded-md bg-muted px-2.5 py-2 text-2xs text-muted-foreground">
+                    <table data-testid="join-modes" className="w-full border-collapse">
+                      <tbody>
+                        {joinModes.map((m) => (
+                          <tr key={m}>
+                            <td className="py-0.5 pr-2 align-top font-mono whitespace-nowrap text-foreground">
+                              <span className="inline-flex min-w-5.5 justify-center">
+                                <JoinSymbol mode={m} />
+                              </span>
+                              {m}
+                            </td>
+                            <td className="py-0.5 pr-2 align-top">{joinExplained[m]}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="mt-1 text-2xs text-muted-foreground">
+                    Applies to all workflows of the project; an action with its own <span className="font-mono">join</span> keeps it.
+                  </div>
+                </>
               )}
             </Field>
             <Field label="Runs at the same time" fieldKey="settings.maxConcurrentRuns" problems={at("$.settings.maxConcurrentRuns")} help="Most runs of the project on the server; empty or 0: no limit">

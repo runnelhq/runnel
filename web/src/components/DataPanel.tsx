@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { tileColor, useCatalog } from "../catalog";
-import { formatDuration, type RunView } from "../run";
+import { allSucceededSkip, formatDuration, type RunView } from "../run";
+import { effectiveJoin, JoinChip, JoinSymbol, joinTip } from "../join";
 import { fetchStep, joinPath, keyPath, plural, typeOf, type StepData, type StepSummary, type Truncation } from "../stepdata";
 import type { Workflow } from "../workflow";
 import type { LinkOutcome, LinkResults } from "../links";
@@ -44,6 +45,8 @@ export function DataPanel(props: {
   onRun: () => void;
   onShowInLog: (id: string) => void;
   onOpenRuns: () => void;
+  /** settings.defaultJoin of project.yaml, the join of steps without one (mockup E26). */
+  defaultJoin?: string;
 }) {
   const { run, actionId, steps } = props;
   const summary = steps?.steps?.find((s) => s.actionId === actionId);
@@ -125,12 +128,33 @@ export function DataPanel(props: {
   if (act?.status === "skipped" || summary?.status === "skipped") {
     const outgoing = outcomes.filter((o) => o.from === actionId);
     const others = outgoing.flatMap((o) => outcomes.filter((x) => x.to === o.to && x.from !== actionId && x.result === "followed"));
+    // Skipped by join allSucceeded (mockup E26): the reason of the engine; for runs from the history,
+    // which keep no reason, the join and a link that was not followed tell it.
+    const notAll = act?.reason
+      ? act.reason === allSucceededSkip
+      : effectiveJoin(action?.join, props.defaultJoin) === "allSucceeded" && incoming.some((o) => o.result === "not followed" || o.result === "not evaluated");
+    // A link whose source ended after the step was skipped fired too late (by the times of the run).
+    const late = (o: LinkOutcome) => o.result === "followed" && act?.finished !== undefined && (run.actions[o.from]?.finished ?? 0) > act.finished;
+    const hint = "To start it when some links are not followed, set Join to All.";
     return box(
       <>
         {headOf("skipped", undefined)}
-        <Empty icon="–" title="Not run: no incoming link was followed" wide>
-          <p className="mt-0 mb-1">A step runs when one of its incoming links is followed. In this run:</p>
-          <div className="mt-1 mb-3 rounded-md border border-border bg-card px-3 py-0.5">{incoming.map((o) => row(o))}</div>
+        <Empty icon="–" title={notAll ? "Not run: an incoming link was not followed" : "Not run: no incoming link was followed"} wide>
+          {notAll ? (
+            <p className="mt-0 mb-1">
+              With <JoinChip mode="allSucceeded" /> the step starts only when every incoming link is followed. It was skipped as soon as one was not:
+            </p>
+          ) : (
+            <p className="mt-0 mb-1">A step runs when one of its incoming links is followed. In this run:</p>
+          )}
+          <div className="mt-1 mb-3 rounded-md border border-border bg-card px-3 py-0.5">
+            {notAll
+              ? [...incoming]
+                  .sort((a, b) => Number(a.result === "followed") - Number(b.result === "followed"))
+                  .map((o) => <LinkRow key={o.index} outcome={o} wide ignored={late(o)} join joinTimeout={action?.joinTimeout} onShow={(i) => props.onShowLink?.(i)} />)
+              : incoming.map((o) => row(o))}
+          </div>
+          {notAll && outgoing.length === 0 && <p className="mt-0 mb-2.5">{hint}</p>}
           {outgoing.length > 0 && (
             <p className="mt-0 mb-2.5">
               {outgoing.length === 1 ? "Its outgoing link " : "Its outgoing links "}
@@ -151,7 +175,7 @@ export function DataPanel(props: {
                   </span>
                 </span>
               ))}
-              .
+              .{notAll && ` ${hint}`}
             </p>
           )}
           <p className="m-0">
@@ -200,6 +224,7 @@ export function DataPanel(props: {
   const by = base.startedBy !== undefined ? props.links?.links.get(base.startedBy) : undefined;
   const byText = by && `${by.from} → ${by.to}`;
   const joined = incoming.length > 1 || incoming.some((o) => o.loop);
+  const join = effectiveJoin(action?.join, props.defaultJoin);
   return box(
     <>
       {headOf(base.status, base.durationMs, [extra, byText && `started by ${byText}`].filter(Boolean).join(" · ") || undefined, shown ?? base)}
@@ -207,8 +232,11 @@ export function DataPanel(props: {
         <div data-testid="incoming-links" className="shrink-0 border-b border-border px-3 pt-1.5 pb-2">
           <div className="flex h-5.5 items-center gap-2 text-2xs text-muted-foreground">
             <span className={label}>Incoming links</span>
-            <span className="font-mono text-foreground">join: {action?.join ?? "all"}</span>
-            <span>– {joinText[action?.join ?? "all"] ?? ""}</span>
+            <span className="inline-flex items-baseline font-mono text-foreground">
+              <JoinSymbol mode={join} className="mr-1 text-[11px]" />
+              join: {join}
+            </span>
+            <span>– {joinText[join] ?? ""}</span>
           </div>
           {[...incoming].sort((a, b) => Number(b === by) - Number(a === by)).map((o) => row(o, o === by))}
           {by && (
@@ -263,6 +291,7 @@ export function DataPanel(props: {
 
 const joinText: Record<string, string> = {
   all: "starts once no incoming link is pending and at least one was followed",
+  allSucceeded: joinTip.allSucceeded,
   first: "starts on the first followed link",
   each: "runs once per followed link",
 };

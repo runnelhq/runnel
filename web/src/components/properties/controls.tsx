@@ -41,7 +41,7 @@ export function Field(props: {
   /** The key shown next to the label, if it differs from fieldKey. */
   keyLabel?: string;
   required?: boolean;
-  help?: string;
+  help?: ReactNode;
   problems?: Problem[];
   /** A problem found before sending, e.g. "Enter a number". */
   localError?: string | null;
@@ -185,6 +185,10 @@ export function Segmented(props: {
   disabled?: boolean;
   /** Options that cannot be chosen (the chosen one stays selectable). */
   disabledOptions?: string[];
+  /** Tooltips of the options. */
+  titles?: Record<string, string>;
+  /** Options as wide as their text instead of equally wide (e.g. Join, mockup E26). */
+  fit?: boolean;
   onChange: (value: string) => void;
 }) {
   return (
@@ -194,9 +198,10 @@ export function Segmented(props: {
           key={v}
           type="button"
           aria-pressed={props.value === v}
+          title={props.titles?.[v]}
           disabled={props.disabled || props.disabledOptions?.includes(v)}
           onClick={() => props.value !== v && props.onChange(v)}
-          className="flex-1 cursor-pointer rounded-sm border-0 bg-transparent px-1.5 py-0.75 text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm disabled:cursor-default disabled:opacity-50"
+          className={(props.fit ? "inline-flex flex-auto items-baseline justify-center gap-1 whitespace-nowrap" : "flex-1") + " cursor-pointer rounded-sm border-0 bg-transparent px-1.5 py-0.75 text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm disabled:cursor-default disabled:opacity-50"}
         >
           {label}
         </button>
