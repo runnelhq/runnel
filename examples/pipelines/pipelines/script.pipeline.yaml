@@ -5,7 +5,8 @@
 #   dates as "2026-11-19". The script returns a new record; "fields" converts its values
 #   to the declared types. init runs once before the first record, end once after the
 #   last one and adds a record with the totals. An order with an unknown value in
-#   Bezahlt throws an exception: it goes over the error link to "rejected".
+#   Bezahlt throws an exception: it goes over the error link to "rejected", which writes
+#   a text per record with its number and the error (message with {{ … }}).
 #   ${…} in the script is a template literal of JavaScript, not a variable of Runnel.
 # - "write" writes the records to out/orders-gross.csv.
 kind: Pipeline
@@ -71,7 +72,7 @@ transforms:
     type: core.log
     with:
       level: warn
-      fields: [Nr, _error]
+      message: "Order {{ record.Nr }} rejected: {{ record._error }}"
 links:
   - { from: read, to: calc }
   - { from: calc, to: write }

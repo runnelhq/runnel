@@ -15,30 +15,48 @@ import (
 	"github.com/runnelhq/runnel/internal/transform"
 )
 
-// core.log writes records to the run log and passes them on unchanged.
+// core.log writes records, or a text per record (message), to the run log and passes
+// them on unchanged.
 var logDefinition = transform.Definition{
-	Parallel:    true,
-	Type:        "core.log",
-	Category:    transform.CategoryOutput,
-	Label:       "Log",
-	Description: "Writes records to the run log and passes them on",
-	Example:     "fields: [kdnr, name]\n",
-	Config:      logRecords{},
-	New:         newLog,
+	Parallel:     true,
+	Type:         "core.log",
+	RecordErrors: true,
+	Category:     transform.CategoryOutput,
+	Label:        "Log",
+	Description:  "Writes records or a text per record to the run log and passes the records on",
+	Example:      "message: \"Customer {{ record.kdnr }}: {{ record.name }}\"\nevery: 1000\n",
+	Config:       logRecords{},
+	New:          newLog,
 	Reference: action.Reference{
-		Records: "Passes all records on unchanged to all data links; writes every n-th of them (every) to the run log.",
-		Errors:  "Stops the pipeline only for an invalid level.",
+		Records: "Passes all records on unchanged to all data links; writes every n-th of them (every) to the run log: the record (its fields) or, with message, the text.",
+		Errors:  "A record whose message cannot be evaluated goes unchanged to the error link instead of the data links; without one, the pipeline stops. Stops the pipeline for an invalid level.",
 	},
 }
 
 type logRecords struct {
-	Level  string   `json:"level" doc:"Log level of the messages" schema:"enum=debug|info|warn|error,default=info"`
-	Every  int64    `json:"every" doc:"Writes every n-th record, e.g. 1000 for large data" schema:"default=1"`
-	Fields []string `json:"fields" doc:"Fields to write, in this order; empty: all fields" schema:"format=runnel-field"`
+	Message string   `json:"message" doc:"Text to write instead of the record, evaluated for every written record; may span several lines and contain expressions in {{ … }}, e.g. {{ record.name }}. Empty: the record is written (fields)" schema:"format=runnel-text,example=Customer {{ record.kdnr }}: {{ record.name }}"`
+	Level   string   `json:"level" doc:"Log level of the messages" schema:"enum=debug|info|warn|error,default=info"`
+	Every   int64    `json:"every" doc:"Writes every n-th record, e.g. 1000 for large data" schema:"default=1"`
+	Fields  []string `json:"fields" doc:"Fields to write, in this order; empty: all fields. No effect with message" schema:"format=runnel-field"`
+
+	// msg is the expression of message; nil for a fixed text or without message.
+	msg *transform.Expression
 }
 
-// Init checks the fields to write against the incoming schema and passes it on.
+// Init checks the fields to write (or those message reads) against the incoming schema
+// and passes it on.
 func (t *logRecords) Init(ic *transform.InitContext) (record.Schema, error) {
+	if t.Message != "" {
+		if len(t.Fields) > 0 {
+			ic.Warn("fields", "fields has no effect when message is set; the message is written instead of the record")
+		}
+		if t.msg != nil {
+			for _, f := range t.msg.Fields() {
+				ic.Use(f, "message")
+			}
+		}
+		return ic.In, nil
+	}
 	for i, f := range t.Fields {
 		ic.Use(f, fmt.Sprintf("fields[%d]", i))
 	}
@@ -55,6 +73,15 @@ func newLog(with map[string]any) (transform.Transform, error) {
 	}
 	if _, err := level(t.Level); err != nil {
 		return nil, err
+	}
+	// Block scalars (message: |) end with a line break; it would show as an empty log line.
+	t.Message = strings.TrimRight(t.Message, "\r\n")
+	if expr.Contains(t.Message) {
+		e, err := transform.CompileExpression(t.Message)
+		if err != nil {
+			return nil, fmt.Errorf("message: %w", err)
+		}
+		t.msg = e
 	}
 	return t, nil
 }
@@ -73,7 +100,7 @@ func level(s string) (slog.Level, error) {
 	return 0, fmt.Errorf("invalid level %q (expected debug, info, warn or error)", s)
 }
 
-func (t *logRecords) Process(_ context.Context, in <-chan transform.Batch, out *transform.Output) error {
+func (t *logRecords) Process(ctx context.Context, in <-chan transform.Batch, out *transform.Output) error {
 	lvl, _ := level(t.Level)
 	every := max(t.Every, 1)
 	var n int64
@@ -81,7 +108,13 @@ func (t *logRecords) Process(_ context.Context, in <-chan transform.Batch, out *
 		for _, r := range b {
 			n++
 			if n%every == 0 {
-				out.Logf(lvl, "#%d %s", n, Format(t.selected(r)))
+				passed, err := t.write(ctx, out, lvl, n, r)
+				if err != nil {
+					return err
+				}
+				if !passed {
+					continue
+				}
 			}
 			if err := out.Emit(r); err != nil {
 				return err
@@ -89,6 +122,27 @@ func (t *logRecords) Process(_ context.Context, in <-chan transform.Batch, out *
 		}
 	}
 	return nil
+}
+
+// write writes record n to the log: the message or the selected fields. A record whose
+// message fails goes to the error link (passed false), or the error stops the pipeline.
+func (t *logRecords) write(ctx context.Context, out *transform.Output, lvl slog.Level, n int64, r record.Record) (passed bool, err error) {
+	switch {
+	case t.Message == "":
+		out.Logf(lvl, "#%d %s", n, Format(t.selected(r)))
+	case t.msg == nil:
+		out.Logf(lvl, "%s", t.Message)
+	default:
+		v, err := t.msg.Value(ctx, out, r)
+		if err != nil {
+			if ctx.Err() != nil {
+				return false, ctx.Err()
+			}
+			return false, out.Fail(r, "", fmt.Errorf("record %d: message: %w", n, err))
+		}
+		out.Logf(lvl, "%s", expr.Format(v))
+	}
+	return true, nil
 }
 
 // selected returns the configured fields of a record; missing ones are left out.

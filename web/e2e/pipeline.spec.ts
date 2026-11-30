@@ -281,6 +281,37 @@ test("a number field takes a variable (R5b2)", async ({ page, request }) => {
   expect(await yaml(page)).toContain("      every: 25\n");
 });
 
+test("core.log writes a message with expressions (S76)", async ({ page, request }) => {
+  // A log between tag and write with fields and a message: fields has no effect then.
+  await request.put(fileURL, {
+    headers: { "If-Match": "*" },
+    data: original
+      .replace("  - { from: tag, to: write }\n", "  - { from: tag, to: show }\n  - { from: show, to: write }\n")
+      .replace("  - id: write\n", '  - id: show\n    type: core.log\n    with:\n      fields: [source]\n      message: "Customer {{ record.companyName }}"\n  - id: write\n'),
+  });
+  await open(page);
+  await page.getByTestId("node-show").click();
+  await expect(page.getByRole("textbox", { name: "ID", exact: true })).toHaveValue("show");
+  await expect(field(page, "with.fields").getByRole("alert")).toContainText("fields has no effect when message is set");
+
+  // The message is an expression field (several lines): suggestions after {{ and the
+  // larger editor.
+  const message = field(page, "with.message").getByRole("textbox");
+  await expect(message).toHaveText("Customer {{ record.companyName }}");
+  await expect(message.locator(".rx-expr")).toHaveText("{{ record.companyName }}");
+  await message.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" {{");
+  await expect(page.getByRole("listbox").getByRole("option", { name: /formatDate/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await message.fill("Customer {{ record.companyName }}: {{ record.revenue }}");
+  await message.blur();
+  await expect.poll(() => yaml(page)).toContain('      message: "Customer {{ record.companyName }}: {{ record.revenue }}"\n');
+  await page.getByTestId("node-show").click();
+  await field(page, "with.message").getByRole("button", { name: "Open the larger editor" }).click();
+  await expect(page.getByRole("dialog", { name: "Edit Message" })).toContainText("show · with.message");
+});
+
 test("shows the fields of the incoming records and of the links", async ({ page, request }) => {
   // A filter between tag and write that uses a field of the records.
   await request.put(fileURL, {

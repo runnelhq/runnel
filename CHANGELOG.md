@@ -9,6 +9,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Text für den Transform `core.log`** (S76): `message` schreibt statt des Datensatzes einen Text ins Log, für jeden
+  n-ten Datensatz (`every`), auch über mehrere Zeilen und mit Ausdrücken in `{{ … }}` wie bei `core.calculate`
+  (`record.…`, `params`, `vars` …), z. B. `message: "Customer {{ record.kdnr }}: {{ record.name }}"`. Die Datensätze
+  gehen unverändert weiter; `fields` wirkt dann nicht (Warnung in `validate`). Lässt sich der Text für einen
+  Datensatz nicht auswerten, geht dieser auf den Fehler-Link, ohne einen hält die Pipeline an. Ohne `message` bleibt
+  alles wie bisher.
 - **Join-Modus `allSucceeded`** (K3): Eine Action mit `join: allSucceeded` startet nur, wenn alle eingehenden Links
   gefeuert haben; ist einer tot (Vorgänger fehlgeschlagen, Bedingung falsch, Vorgänger übersprungen), wird sie sofort
   übersprungen und ihre ausgehenden Links mit ihr. Auch als Projektstandard `settings.defaultJoin: allSucceeded`;

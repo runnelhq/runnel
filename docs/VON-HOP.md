@@ -66,7 +66,7 @@ Für Hops `Number` gibt es `float`, für `BigNumber` gibt es `decimal`, für `Ti
 | Stream lookup | `core.stream-lookup` | Nachschlagedaten über einen Info-Link |
 | Database lookup | `db.lookup` | mit Cache |
 | Dummy (do nothing) | `core.dummy` | |
-| Write to log | `core.log` | |
+| Write to log | `core.log` | Felder des Datensatzes oder ein Text mit Ausdrücken (`message`) |
 | Table output | `db.table-output` | |
 | Insert / update | `db.upsert` | |
 | Text file output | `csv.output` | |

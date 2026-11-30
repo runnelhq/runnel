@@ -11,18 +11,20 @@ Errors:
   Fails only for an invalid level.
 
 transform core.log – Log (category output)
-Writes records to the run log and passes them on
+Writes records or a text per record to the run log and passes the records on
 
 Fields (with:):
-  level   Log level of the messages
-          string, one of debug|info|warn|error, default info
-  every   Writes every n-th record, e.g. 1000 for large data
-          integer, default 1
-  fields  Fields to write, in this order; empty: all fields
-          list of string
+  message  Text to write instead of the record, evaluated for every written record; may span several lines and contain expressions in {{ … }}, e.g. {{ record.name }}. Empty: the record is written (fields)
+           string, multi-line, e.g. Customer {{ record.kdnr }}: {{ record.name }}
+  level    Log level of the messages
+           string, one of debug|info|warn|error, default info
+  every    Writes every n-th record, e.g. 1000 for large data
+           integer, default 1
+  fields   Fields to write, in this order; empty: all fields. No effect with message
+           list of string
 
 Records:
-  Passes all records on unchanged to all data links; writes every n-th of them (every) to the run log.
+  Passes all records on unchanged to all data links; writes every n-th of them (every) to the run log: the record (its fields) or, with message, the text.
 
 Errors:
-  Stops the pipeline only for an invalid level.
+  A record whose message cannot be evaluated goes unchanged to the error link instead of the data links; without one, the pipeline stops. Stops the pipeline for an invalid level.
