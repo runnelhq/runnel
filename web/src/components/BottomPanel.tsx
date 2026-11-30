@@ -3,6 +3,7 @@ import { formatDuration, type RunView } from "../run";
 import { problemTarget, type Problem, type Workflow } from "../workflow";
 import { BracesIcon, ChevronIcon } from "./Icons";
 import { pluginInMessage } from "../plugins";
+import { ResizeHandle, useObservedSize, useStoredSize } from "./Splitter";
 
 /** Names of fields for "Where", as labelled in the properties panel. */
 const fieldLabels: Record<string, string> = {
@@ -48,6 +49,10 @@ function where(wf: Workflow, p: Problem): string {
 }
 
 export type BottomTab = "problems" | "log" | "preview" | "data";
+
+/** Height of the panel below its tabs: the default per tab (as before E27) and the smallest; at most 70 % of the room below the file bar. */
+const bottomHeights: Record<BottomTab, number> = { problems: 168, log: 198, preview: 230, data: 412 };
+const minBottom = 120;
 
 const debugKey = "runnel.log.debug";
 
@@ -101,6 +106,21 @@ export function BottomPanel(props: {
   onSelectAction: (id: string) => void;
 }) {
   const { problems, tab } = props;
+  const section = useRef<HTMLElement>(null);
+  const room = useObservedSize(section, true).height;
+  const [stored, setStored] = useStoredSize(tab ? `runnel.layout.bottomHeight.${tab}` : null);
+  const max = Math.max(minBottom, Math.round(room * 0.7));
+  const height = tab ? Math.min(Math.max(stored ?? bottomHeights[tab], minBottom), room > 0 ? Math.round(room * 0.7) : Infinity) : 0;
+  const body =
+    tab === "problems" ? (
+      <ProblemsTable {...props} />
+    ) : tab === "preview" ? (
+      props.preview?.content
+    ) : tab === "data" ? (
+      props.data?.content
+    ) : tab === "log" && props.log !== false ? (
+      <LogView run={props.run} pipeline={props.pipeline} focus={props.logFocus} onSelectAction={props.onSelectAction} />
+    ) : null;
   const errors = problems.filter((p) => p.severity === "error").length;
   const failedMark = <span className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-danger-soft px-1.25 text-[10px] font-semibold text-destructive">!</span>;
   const tabButton = (t: BottomTab, label: ReactNode, extra?: ReactNode) => (
@@ -119,7 +139,19 @@ export function BottomPanel(props: {
     </button>
   );
   return (
-    <section aria-label="Problems and log" className="shrink-0 border-t border-border bg-background">
+    <section ref={section} aria-label="Problems and log" className="relative shrink-0 border-t border-border bg-background">
+      {body && (
+        <ResizeHandle
+          label="Resize bottom panel"
+          orientation="horizontal"
+          value={height}
+          min={minBottom}
+          max={max}
+          sign={-1}
+          onSize={setStored}
+          className="inset-x-0 -top-0.75 h-1.5"
+        />
+      )}
       <div className="flex h-8 items-center gap-0.5 px-2">
         {tabButton(
           "problems",
@@ -160,10 +192,11 @@ export function BottomPanel(props: {
           </button>
         )}
       </div>
-      {tab === "problems" && <ProblemsTable {...props} />}
-      {tab === "preview" && props.preview?.content}
-      {tab === "data" && props.data?.content}
-      {tab === "log" && props.log !== false && <LogView run={props.run} pipeline={props.pipeline} focus={props.logFocus} onSelectAction={props.onSelectAction} />}
+      {body && (
+        <div data-testid="bottom-body" className="flex min-h-0 flex-col" style={{ height }}>
+          {body}
+        </div>
+      )}
     </section>
   );
 }
@@ -171,7 +204,7 @@ export function BottomPanel(props: {
 function ProblemsTable(props: { workflow: Workflow | null; problems: Problem[]; onOpen: (p: Problem) => void; onOpenPlugin?: (name: string) => void }) {
   const { problems } = props;
   return (
-    <div role="table" aria-label="Problems" className="h-42 overflow-auto border-t border-border text-xs">
+    <div role="table" aria-label="Problems" className="min-h-0 flex-1 overflow-auto border-t border-border text-xs">
       <div role="row" className="grid h-6 grid-cols-[20px_1fr_180px_90px] items-center gap-2 bg-muted px-3 text-2xs text-muted-foreground">
         <span role="columnheader" />
         <span role="columnheader">Message</span>
@@ -269,7 +302,7 @@ function LogView(props: {
   const ms = run.durationMs ?? (running ? Math.max(0, now - run.started) : undefined);
   return (
     <>
-      <div className="flex h-7.5 items-center gap-2.5 border-t border-border px-3 text-xs text-muted-foreground">
+      <div className="flex h-7.5 shrink-0 items-center gap-2.5 border-t border-border px-3 text-xs text-muted-foreground">
         <span data-testid="log-status" className={`inline-flex h-5.5 items-center gap-1.5 rounded-full px-2 text-2xs font-semibold ${c.className}`}>
           {running && <span className="runnel-spin block size-2.25 rounded-full border-2 border-current border-r-transparent" />}
           {c.text}
@@ -293,7 +326,7 @@ function LogView(props: {
           const el = e.currentTarget;
           atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
         }}
-        className="h-42 overflow-auto border-t border-border font-mono text-2xs"
+        className="min-h-0 flex-1 overflow-auto border-t border-border font-mono text-2xs"
       >
         {lines.map((l) => (
           <div

@@ -55,8 +55,8 @@ export function PreviewPanel(props: {
   const select = "h-6 rounded-md border border-input bg-background px-1.5 text-xs text-foreground";
 
   return (
-    <div data-testid="preview">
-      <div className="flex h-8.5 items-center gap-2.5 border-t border-border px-3 text-xs whitespace-nowrap text-muted-foreground">
+    <div data-testid="preview" className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-8.5 shrink-0 items-center gap-2.5 border-t border-border px-3 text-xs whitespace-nowrap text-muted-foreground">
         <select aria-label="Records of" value={String(selected)} onChange={(e) => props.onSelect(e.target.value === "output" ? "output" : Number(e.target.value))} className={select + " font-mono"}>
           {choices.map((c) => (
             <option key={String(c)} value={String(c)}>
@@ -131,7 +131,7 @@ function RecordTable(props: { records: PreviewRecords }) {
   if (records.length === 0) return <p className="m-0 border-t border-border px-3 py-2 text-xs text-muted-foreground">No records.</p>;
   const cell = "h-6.5 max-w-70 truncate border-r border-b border-border px-3 font-mono text-2xs whitespace-nowrap";
   return (
-    <div className="h-49 overflow-auto border-t border-border text-xs">
+    <div className="min-h-0 flex-1 overflow-auto border-t border-border text-xs">
       <table role="table" aria-label="Records" className="min-w-full border-collapse">
         <thead>
           <tr>
@@ -182,7 +182,7 @@ function RecordJSON(props: { records: PreviewRecords }) {
   const { fields, records } = props.records;
   const objects = records.map((row) => Object.fromEntries(fields.map((f, j) => [f.name, row[j] ?? null])));
   return (
-    <pre data-testid="preview-json" className="m-0 h-49 overflow-auto border-t border-border px-3 py-2 font-mono text-2xs leading-relaxed text-foreground">
+    <pre data-testid="preview-json" className="m-0 min-h-0 flex-1 overflow-auto border-t border-border px-3 py-2 font-mono text-2xs leading-relaxed text-foreground">
       {JSON.stringify(objects, null, 2)}
     </pre>
   );

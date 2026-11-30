@@ -145,6 +145,15 @@ test("evaluates with the data of the last run: value, parts and the values used"
   await expect(item(data, "results.fetch.output.auth.token")).toContainText("***");
   await expect(dialog).not.toContainText("s3cr3t-value");
 
+  // The line between data and result can be moved (E27); each side keeps 240 px.
+  const split = dialog.getByRole("separator", { name: "Resize input and output" });
+  await expect(split).toHaveAttribute("aria-valuenow", "380");
+  await split.focus();
+  await page.keyboard.press("Home");
+  await expect(split).toHaveAttribute("aria-valuenow", "240");
+  await split.dblclick();
+  await expect(split).toHaveAttribute("aria-valuenow", "380");
+
   // Typing evaluates again after a pause; the marks follow.
   await retype(page, dialog, "{{ results.fetch.output.count * 2 }}");
   await expect(dialog.getByTestId("try-value")).toHaveText("6");

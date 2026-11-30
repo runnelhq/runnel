@@ -15,6 +15,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   auch zusammen mit `${…}`; wie schon im `path` der Datei-Actions. `record` gibt es dort nicht (eine Datei je Lauf),
   `runnel validate` meldet es an der Position von `path`. Ein leerer Pfad oder ein Fehler im Ausdruck bricht den Lauf
   beim Start ab.
+- **Panels im Editor in der Größe ändern** (E27): Seitenleiste, Eigenschaften und das Panel unter dem Canvas (Höhe je
+  Tab) lassen sich am Rand ziehen, ebenso die Teilung von Input und Output im Tab „Data“ und in „Try it“; mit der
+  Tastatur über die Pfeiltasten, Doppelklick stellt den Standard wieder her. Der Browser merkt sich die Größen; in
+  kleinen Fenstern geben zuerst die Eigenschaften, dann die Seitenleiste nach.
 - **Eigene ID in Ausdrücken** (S78): `{{ transform.id }}` in Pipelines und `{{ action.id }}` in Workflows (in `with`
   und `forEach` einer Action) liefern die ID des eigenen Bausteins, `transform.type` bzw. `action.type` seinen Typ –
   z. B. `{ name: source, value: "{{ transform.id }}" }` in `core.constant`. Kopien eines Transforms (`copies`) haben

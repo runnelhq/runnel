@@ -13,7 +13,8 @@ import { Palette, type PaletteTarget } from "./components/Palette";
 import { ReferencePanel, type ReferenceAction, type ReferenceTarget } from "./components/ReferencePanel";
 import { reloadReference } from "./expressions";
 import { missingIn, missingSecrets, openFileEvent, useSecrets, useVariables } from "./reference";
-import { Splitter, useExplorerHeight } from "./components/Splitter";
+import { ResizeHandle, Splitter, useExplorerHeight } from "./components/Splitter";
+import { PropertiesWidth, useLayoutWidths } from "./panels";
 import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
 import { fetchTree, fullPath, kindOf, movedPath, type Entry } from "./files";
@@ -67,6 +68,7 @@ export function App(props: { openFirst?: string }) {
   const handles = useRef(new Map<string, FileHandle>());
   // The height of the explorer can be changed; the palette takes the rest.
   const [explorerHeight, setExplorerHeight] = useExplorerHeight();
+  const widths = useLayoutWidths();
   const sidebar = useRef<HTMLElement>(null);
   const explorer = useRef<HTMLDivElement>(null);
 
@@ -203,8 +205,17 @@ export function App(props: { openFirst?: string }) {
   return (
     <div className="grid h-full grid-rows-[48px_1fr_24px]">
       <Header project={project} theme={theme} onTheme={setTheme} running={running} runsOpen={onRuns} onRuns={() => open(runsTab)} />
-      <div className="grid min-h-0 grid-cols-[280px_1fr]">
-        <aside ref={sidebar} className="flex min-h-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
+      <div className="grid min-h-0" style={{ gridTemplateColumns: `${widths.sidebar.value}px 1fr` }}>
+        <aside ref={sidebar} className="relative flex min-h-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
+          <ResizeHandle
+            label="Resize sidebar"
+            orientation="vertical"
+            value={widths.sidebar.value}
+            min={widths.sidebar.min}
+            max={widths.sidebar.max}
+            onSize={widths.sidebar.set}
+            className="inset-y-0 -right-0.75 w-1.5"
+          />
           <div
             ref={explorer}
             data-testid="explorer-pane"
@@ -248,6 +259,7 @@ export function App(props: { openFirst?: string }) {
             </ErrorBoundary>
           )}
         </aside>
+        <PropertiesWidth.Provider value={{ width: widths.properties, onOpen: widths.setPropertiesOpen }}>
         <main className="flex min-h-0 min-w-0 flex-col bg-background">
           {state === "disconnected" && (
             <div
@@ -348,6 +360,7 @@ export function App(props: { openFirst?: string }) {
             </div>
           )}
         </main>
+        </PropertiesWidth.Provider>
       </div>
       <StatusBar
         connection={state}

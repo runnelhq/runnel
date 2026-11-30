@@ -34,6 +34,7 @@ import { Note, Stepper, Tree } from "./DataPanel";
 import { PartRow } from "./LinkResults";
 import { ago } from "./SecretField";
 import { BracesIcon, ChevronIcon, CopyIcon, LockIcon, PlayIcon, ReloadIcon } from "./Icons";
+import { ColumnSplit } from "./Splitter";
 
 const label = "text-2xs font-semibold tracking-[.06em] text-muted-foreground uppercase";
 const smallButton =
@@ -350,10 +351,10 @@ export function TryPanel(props: { trial: Trial; owner?: string; onReplace: (from
         (empty ? (
           <EmptyTry trial={t} owner={props.owner} />
         ) : (
-          <div className="grid min-h-0 flex-1 grid-cols-[380px_1fr]">
+          <ColumnSplit storageKey="runnel.layout.trySplit" defaultWidth={380} className="min-h-0 flex-1">
             {t.source === "run" ? <RunData trial={t} owner={props.owner} /> : <OwnData trial={t} />}
             <Result trial={t} owner={props.owner} onReplace={props.onReplace} />
-          </div>
+          </ColumnSplit>
         ))}
     </div>
   );

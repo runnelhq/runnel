@@ -14,6 +14,8 @@ import { LastRun } from "./properties/RunResults";
 import { FieldsSection, IdField, IncomingFields, LookupData, OpenHelp } from "./properties/ActionSections";
 import { PipelineProperties, WorkflowProperties } from "./properties/FileProperties";
 import { effectiveJoin, isJoinMode, JoinSymbol, joinModes, joinName, joinTitle } from "../join";
+import { usePropertiesWidth } from "../panels";
+import { ResizeHandle } from "./Splitter";
 
 /**
  * Properties (mockup design/mockups/e7-properties.html) of the selected action – ID,
@@ -32,6 +34,12 @@ export function PropertiesPanel(props: PropertiesProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const ref = useReference();
   const ctx = useMemo(() => exprContext(ref, workflow), [ref, workflow]);
+  // The width is shared with the sidebar: while the panel is shown, the sidebar gives way after it (mockup E27).
+  const { width, onOpen } = usePropertiesWidth();
+  useEffect(() => {
+    onOpen(true);
+    return () => onOpen(false);
+  }, [onOpen]);
 
   // Shows and focuses a field, e.g. after a click on a problem; it lights up briefly.
   useEffect(() => {
@@ -52,7 +60,17 @@ export function PropertiesPanel(props: PropertiesProps) {
   }, [focus]);
 
   return (
-    <section aria-label="Properties" className="flex min-h-0 w-80 shrink-0 flex-col border-l border-border bg-background">
+    <section aria-label="Properties" className="relative flex min-h-0 shrink-0 flex-col border-l border-border bg-background" style={{ width: width.value }}>
+      <ResizeHandle
+        label="Resize properties"
+        orientation="vertical"
+        value={width.value}
+        min={width.min}
+        max={width.max}
+        sign={-1}
+        onSize={width.set}
+        className="inset-y-0 -left-0.75 w-1.5"
+      />
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-border pr-2 pl-4">
         <span className="label-caps">Properties</span>
         <button

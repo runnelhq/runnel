@@ -168,6 +168,33 @@ test("shows input and output of a step as tree, table and JSON with the path of 
   await expect(input.getByTestId("input-maxRows")).toContainText("default");
 });
 
+test("the line between input and output can be moved (E27)", async ({ page }) => {
+  await open(page);
+  await run(page);
+  await page.getByTestId("data-sign-orders").click();
+  const input = page.getByTestId("data-input");
+  const width = async () => Math.round((await input.boundingBox())!.width);
+  await expect.poll(width).toBe(340);
+  const split = page.getByRole("separator", { name: "Resize input and output" });
+  await expect(split).toHaveAttribute("aria-valuemin", "240");
+  const box = (await split.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 100, box.y + 40, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(width).toBe(440);
+  // Each side keeps 240 px.
+  await split.focus();
+  await page.keyboard.press("Home");
+  await expect.poll(width).toBe(240);
+  await page.keyboard.press("End");
+  const room = await data(page).evaluate((el) => el.clientWidth);
+  await expect.poll(width).toBe(room - 240);
+  expect(await page.evaluate(() => localStorage.getItem("runnel.layout.dataSplit"))).toBe(String(room - 240));
+  await split.dblclick();
+  await expect.poll(width).toBe(340);
+});
+
 test("shows the entries of forEach, a failed entry and a skipped step", async ({ page }) => {
   await open(page);
   await run(page);
