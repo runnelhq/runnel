@@ -35,13 +35,14 @@ var outputDefinition = transform.Definition{
 }
 
 type output struct {
-	Path      string     `json:"path" doc:"CSV file to write, relative to the project folder or absolute" schema:"required,example=C:\\out\\orders.csv"`
+	Path      string     `json:"path" doc:"CSV file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.csv" schema:"required,example=C:\\out\\orders.csv"`
 	Delimiter string     `json:"delimiter" doc:"Character between the values, e.g. ; or \\t for tab; empty: comma" schema:"example=;"`
 	Header    *bool      `json:"header" doc:"Whether the first row holds the names of the columns" schema:"default=true"`
 	Encoding  string     `json:"encoding" doc:"Encoding of the file; utf-8-bom lets Excel recognize umlauts, utf-16 is little endian with byte order mark" schema:"enum=utf-8-bom|utf-8|windows-1252|utf-16,default=utf-8-bom"`
 	IfExists  string     `json:"ifExists" doc:"If the file exists: replace it once all records are written, append to it, or fail" schema:"enum=replace|append|fail,default=replace"`
 	Fields    []outField `json:"fields" doc:"Columns to write, in this order, with a format; empty: all fields of the records"`
 
+	path   *transform.RunText // path with its expressions, evaluated when the run starts (S79)
 	codecs []codec
 	cols   []string // columns known before the run (fields or a closed schema)
 	heads  []string // names in the header, with fields (as or name)
@@ -59,6 +60,11 @@ func newOutput(with map[string]any) (transform.Transform, error) {
 	if err := transform.DecodeConfig(with, t); err != nil {
 		return nil, err
 	}
+	path, err := transform.CompileRunText("path", t.Path)
+	if err != nil {
+		return nil, err
+	}
+	t.path = path
 	seen, heads := map[string]bool{}, map[string]bool{}
 	for _, f := range t.Fields {
 		if f.Name == "" {
@@ -137,6 +143,10 @@ func (t *output) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 		return err
 	}
 	if err := checkIfExists(t.IfExists); err != nil {
+		return err
+	}
+	// From here on, Path is the path of this run (S79); messages name it.
+	if t.Path, err = t.path.Eval(ctx, out.Values()); err != nil {
 		return err
 	}
 	file := paths.Resolve(ctx, t.Path)

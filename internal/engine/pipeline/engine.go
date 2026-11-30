@@ -246,7 +246,7 @@ func build(p *model.Pipeline, opts Options) (*Runner, model.Errors) {
 			r.transforms[i], err = def.New(asText(with, opts.Registry, t.Type))
 		}
 		if err != nil {
-			errs = append(errs, p.ErrorAt(path+".with", "transform %q (%s): %v", t.ID, t.Type, err))
+			errs = append(errs, p.ErrorAt(withPath(path, err), "transform %q (%s): %v", t.ID, t.Type, err))
 			continue
 		}
 		if t.Copies > 1 && !def.Parallel {
@@ -264,6 +264,15 @@ func build(p *model.Pipeline, opts Options) (*Runner, model.Errors) {
 		}
 	}
 	return r, errs
+}
+
+// withPath returns the position of a problem with the configuration of the transform at
+// path: the field of a transform.FieldError (e.g. with.path), else with.
+func withPath(path string, err error) string {
+	if fe, ok := errors.AsType[*transform.FieldError](err); ok && fe.Field != "" {
+		return path + ".with." + fe.Field
+	}
+	return path + ".with"
 }
 
 // resolveLimit returns the value of a limit, -1 for none. A limit with ${…} is resolved

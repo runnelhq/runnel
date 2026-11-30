@@ -3734,7 +3734,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "CSV file to write, relative to the project folder or absolute",
+            "description": "CSV file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.csv",
             "examples": [
               "C:\\out\\orders.csv"
             ]
@@ -4288,7 +4288,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Workbook to write (.xlsx or .xlsm), relative to the project folder or absolute",
+            "description": "Workbook to write (.xlsx or .xlsm), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xlsx",
             "examples": [
               "out/orders.xlsx"
             ]
@@ -4624,7 +4624,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "JSON or NDJSON file to write, relative to the project folder or absolute",
+            "description": "JSON or NDJSON file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.json",
             "examples": [
               "out/orders.json"
             ]
@@ -4800,7 +4800,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "XML file to write (UTF-8), relative to the project folder or absolute",
+            "description": "XML file to write (UTF-8), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xml",
             "examples": [
               "out/orders.xml"
             ]

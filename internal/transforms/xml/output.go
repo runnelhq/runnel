@@ -45,13 +45,14 @@ var outputDefinition = transform.Definition{
 }
 
 type output struct {
-	Path     string     `json:"path" doc:"XML file to write (UTF-8), relative to the project folder or absolute" schema:"required,example=out/orders.xml"`
+	Path     string     `json:"path" doc:"XML file to write (UTF-8), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xml" schema:"required,example=out/orders.xml"`
 	Root     string     `json:"root" doc:"Name of the root element; empty: records" schema:"example=orders"`
 	Record   string     `json:"record" doc:"Name of the element of each record; empty: record" schema:"example=order"`
 	IfExists string     `json:"ifExists" doc:"If the file exists: replace it once all records are written, or fail" schema:"enum=replace|fail,default=replace"`
 	Nulls    string     `json:"nulls" doc:"Empty values: skip writes no element, empty writes an empty one" schema:"enum=skip|empty,default=skip"`
 	Fields   []outField `json:"fields" doc:"Fields to write, in this order, with where they go; empty: all fields of the records as child elements"`
 
+	path    *transform.RunText // path with its expressions, evaluated when the run starts (S79)
 	codecs  []*format.Codec
 	targets [][]string
 }
@@ -72,6 +73,11 @@ func newOutput(with map[string]any) (transform.Transform, error) {
 	default:
 		return nil, fmt.Errorf("invalid ifExists %q (expected replace or fail)", t.IfExists)
 	}
+	path, err := transform.CompileRunText("path", t.Path)
+	if err != nil {
+		return nil, err
+	}
+	t.path = path
 	switch t.Nulls {
 	case "", "skip", "empty":
 	default:
@@ -173,6 +179,11 @@ func (t *output) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 		if err := checkName(name); err != nil {
 			return err
 		}
+	}
+	// From here on, Path is the path of this run (S79); messages name it.
+	var err error
+	if t.Path, err = t.path.Eval(ctx, out.Values()); err != nil {
+		return err
 	}
 	file := paths.Resolve(ctx, t.Path)
 	info, err := os.Stat(file)

@@ -9,6 +9,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Ausdrücke im Pfad der Ausgaben** (S79): `path` von `csv.output`, `excel.output`, `json.output` und `xml.output`
+  wertet `{{ … }}` einmal je Lauf aus, bevor die Datei geöffnet wird – mit `params`, `vars`, `env`, `run` und
+  `transform`, z. B. `path: "out/{{ transform.id }}.csv"` oder `out/orders-{{ formatDate(today(), 'yyyy-MM-dd') }}.csv`,
+  auch zusammen mit `${…}`; wie schon im `path` der Datei-Actions. `record` gibt es dort nicht (eine Datei je Lauf),
+  `runnel validate` meldet es an der Position von `path`. Ein leerer Pfad oder ein Fehler im Ausdruck bricht den Lauf
+  beim Start ab.
 - **Eigene ID in Ausdrücken** (S78): `{{ transform.id }}` in Pipelines und `{{ action.id }}` in Workflows (in `with`
   und `forEach` einer Action) liefern die ID des eigenen Bausteins, `transform.type` bzw. `action.type` seinen Typ –
   z. B. `{ name: source, value: "{{ transform.id }}" }` in `core.constant`. Kopien eines Transforms (`copies`) haben
