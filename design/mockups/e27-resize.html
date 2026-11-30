@@ -1,0 +1,525 @@
+<!doctype html>
+<!--
+  Mockup E27 – Resize the panels of the editor (wish of the maintainer, 2026-11-30): the sidebar
+  (explorer and palette), the properties panel and the panel below the canvas (Problems, Log,
+  Data, Preview) get a drag handle on their edge, in the style of the existing line between
+  explorer and palette (Splitter.tsx): invisible until hovered, a 6 px band in the ring colour
+  on hover, focus and while dragging, the resize cursor, double-click returns to the default,
+  arrow keys move it by 16 px (Shift: 64 px), Home and End go to the limits. Sizes are
+  remembered in the browser, like the height of the explorer. Builds on the approved mockups
+  E4 (shell), E6b (palette), E7 (properties), S44 (data preview) and S46 (fields).
+  Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                                  (default light)
+    state = default | wide | drag | limits                (default default)
+    controls = 0                 hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>orders-export – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; overflow: hidden; }
+  button { font: inherit; color: inherit; }
+  code, .mono { font-family: var(--rn-font-mono); }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Shell (E4) – the three widths come from the layout (new in E27) */
+  .app { display: grid; grid-template-rows: 48px 1fr 24px; height: 100vh; position: relative; }
+  .app.with-controls { height: calc(100vh - 40px); }
+  .body { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--props-w); min-height: 0; }
+  header { display: flex; align-items: center; gap: var(--rn-space-4); padding: 0 var(--rn-space-4); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: var(--rn-space-2); }
+  .brand .on-dark { display: none; }
+  [data-theme="dark"] .brand .on-light { display: none; }
+  [data-theme="dark"] .brand .on-dark { display: inline; }
+  .divider { width: 1px; height: 24px; background: var(--border); }
+  .label { font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .spacer { flex: 1; }
+  .segmented { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .segmented button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 3px 8px;
+                      border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); cursor: pointer; white-space: nowrap; }
+  .segmented button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .segmented svg.i { width: 14px; height: 14px; }
+  aside { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--sidebar); color: var(--sidebar-foreground);
+          border-right: 1px solid var(--sidebar-border); }
+  .panel-title { display: flex; align-items: center; height: 36px; padding: 0 16px; flex: none; }
+  .explorer { flex: none; height: 330px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .tree { list-style: none; margin: 0; padding: 0 8px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--rn-radius-sm); white-space: nowrap; min-width: 0; }
+  .row .n { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .row.selected { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+  .row .k { color: var(--muted-foreground); display: inline-flex; }
+  .row.selected .k { color: var(--accent-foreground); }
+  .chev { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .d1 { padding-left: 26px; }
+  .count { margin-left: auto; padding-left: 6px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); font-weight: 400; }
+  .palette { display: flex; flex-direction: column; flex: 1; min-height: 0; border-top: 1px solid var(--sidebar-border); overflow: hidden; }
+  .search { display: flex; align-items: center; gap: 6px; margin: 0 12px 8px; height: 28px; padding: 0 8px; flex: none;
+            border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  .search span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search kbd { font: 10px var(--rn-font-mono); padding: 0 4px; border: 1px solid var(--border); border-radius: 3px; }
+  .group { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 16px; font-weight: 600; font-size: var(--rn-text-xs); }
+  .items { list-style: none; margin: 0; padding: 0 8px; }
+  .item { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; border-radius: var(--rn-radius-md); min-width: 0; }
+  .item .tile { width: 22px; height: 22px; border-radius: var(--rn-radius-sm); }
+  .item .tile svg.i { width: 13px; height: 13px; }
+  .item .t { line-height: 1.2; min-width: 0; white-space: nowrap; }
+  .item .t, .item .t small { overflow: hidden; text-overflow: ellipsis; }
+  .item .t small { display: block; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .tabs { display: flex; height: 36px; border-bottom: 1px solid var(--border); background: var(--muted); flex: none; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-right: 1px solid var(--border); color: var(--muted-foreground); white-space: nowrap; }
+  .tab.active { background: var(--background); color: var(--foreground); box-shadow: inset 0 2px 0 var(--primary); margin-bottom: -1px; }
+  .filebar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); flex: none; white-space: nowrap; overflow: hidden; }
+  .crumbs { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .crumbs b { color: var(--foreground); font-weight: 500; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input); flex: none;
+         border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; white-space: nowrap; cursor: pointer; }
+  .btn.small { height: 22px; padding: 0 7px; font-size: var(--rn-text-2xs); gap: 4px; }
+  .btn svg.i { width: 13px; height: 13px; }
+  .btn kbd { font: 10px var(--rn-font-mono); opacity: .75; }
+  .btn .play { color: var(--status-success); display: inline-flex; }
+  .splitbtn { display: inline-flex; flex: none; }
+  .splitbtn .btn:first-child { border-radius: var(--rn-radius-md) 0 0 var(--rn-radius-md); }
+  .splitbtn .btn:last-child { border-radius: 0 var(--rn-radius-md) var(--rn-radius-md) 0; border-left: 0; padding: 0 6px; }
+  .icon-btn { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1px solid transparent; border-radius: var(--rn-radius-md);
+              background: transparent; color: var(--muted-foreground); cursor: pointer; }
+  footer { display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--border);
+           background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-xs); white-space: nowrap; }
+  footer .ok { color: var(--success); }
+
+  /* Canvas (design/README.md, 6.1) */
+  .work { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; background-color: var(--canvas);
+            background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px); background-size: 16px 16px; }
+  .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  svg.edges { position: absolute; left: 0; top: 0; overflow: visible; }
+  .edge { fill: none; stroke-width: 2; }
+  .edge.data { stroke: var(--link-always); }
+  .edge.error { stroke: var(--link-failure); stroke-dasharray: 7 4; }
+  .edge.preview { stroke-dasharray: 6 4; }
+  .edge.dead { opacity: .4; }
+  .edge-label { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
+                border-radius: var(--rn-radius-full); background: var(--card); border: 1.5px solid currentColor; font-size: 11px; font-weight: 700; line-height: 1; }
+  .edge-label.error { color: var(--link-failure); }
+  .rows { position: absolute; transform: translate(-50%, -50%); height: 20px; padding: 0 7px; display: inline-flex; align-items: center;
+          border-radius: var(--rn-radius-full); background: var(--card); border: 1px dashed var(--border); box-shadow: var(--rn-shadow-sm);
+          font: 600 11px/1 var(--rn-font-mono); font-variant-numeric: tabular-nums; color: var(--foreground); white-space: nowrap; }
+  .node { position: absolute; width: 176px; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 10px;
+          background: var(--node); border: 1px solid var(--node-border); border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-sm); }
+  .node.selected { outline: 2px solid var(--node-selected); outline-offset: 1px; }
+  .node.dim { opacity: .55; }
+  .node .text { min-width: 0; line-height: 1.25; }
+  .node .id { font-weight: 600; white-space: nowrap; }
+  .node .type, .node .counts { font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); color: var(--muted-foreground); white-space: nowrap; }
+  .node .counts { color: var(--foreground); }
+  .tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--rn-radius-md); color: var(--rn-tiefe-0); flex: none; }
+  .tile.cat-input { background: var(--rn-kategorie-eingabe); }
+  .tile.cat-transform { background: var(--rn-kategorie-transformation); }
+  .tile.cat-output { background: var(--rn-kategorie-ausgabe); }
+  .port { position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--node); border: 1.5px solid var(--node-border); }
+  .port.in { left: -5px; } .port.out { right: -5px; }
+  .runbar { position: absolute; left: 6px; right: 6px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: var(--status-success); }
+  .marker { position: absolute; top: -9px; right: -9px; display: grid; place-items: center; width: 20px; height: 20px;
+            border-radius: 50%; font-size: 11px; font-weight: 700; color: var(--rn-tiefe-0); box-shadow: var(--rn-shadow-sm); background: var(--status-success); }
+  .controls-panel { position: absolute; left: 16px; bottom: 16px; display: flex; flex-direction: column; background: var(--card);
+                    border: 1px solid var(--border); border-radius: var(--rn-radius-md); box-shadow: var(--rn-shadow-sm); overflow: hidden; }
+  .controls-panel span { display: grid; place-items: center; width: 28px; height: 28px; color: var(--muted-foreground); border-bottom: 1px solid var(--border); }
+  .controls-panel span:last-child { border-bottom: 0; }
+  .zoom { position: absolute; left: 52px; bottom: 16px; height: 22px; padding: 0 8px; display: inline-flex; align-items: center;
+          background: var(--card); border: 1px solid var(--border); border-radius: var(--rn-radius-sm); font: 11px var(--rn-font-mono); color: var(--muted-foreground); }
+  .hint { position: absolute; right: 16px; top: 16px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; max-width: calc(100% - 32px);
+          border-radius: var(--rn-radius-full); background: var(--card); border: 1px solid var(--border); box-shadow: var(--rn-shadow-sm);
+          font-size: var(--rn-text-2xs); color: var(--muted-foreground); white-space: nowrap; overflow: hidden; }
+  .hint b { color: var(--foreground); font-weight: 600; }
+  .hint svg.i { width: 14px; height: 14px; }
+
+  /* Panel below the canvas (E7, S44) – the height of the open tab comes from the layout (new in E27) */
+  .bottom { position: relative; flex: none; border-top: 1px solid var(--border); background: var(--background); display: flex; flex-direction: column; }
+  .tabs2 { display: flex; align-items: center; height: 32px; padding: 0 8px; gap: 2px; flex: none; }
+  .t2 { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--rn-radius-sm);
+        font-size: var(--rn-text-xs); color: var(--muted-foreground); white-space: nowrap; }
+  .t2.active { background: var(--muted); color: var(--foreground); font-weight: 500; }
+  .tabs2 .x { margin-left: auto; color: var(--muted-foreground); padding: 0 6px; }
+  .panelbody { height: var(--bottom-h); display: flex; flex-direction: column; min-height: 0; }
+  .pvbar { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border-top: 1px solid var(--border); flex: none;
+           font-size: var(--rn-text-xs); color: var(--muted-foreground); white-space: nowrap; overflow: hidden; }
+  .pvbar > * { flex: none; }
+  .pvbar .sel { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 1px solid var(--input);
+                border-radius: var(--rn-radius-md); background: var(--background); color: var(--foreground); }
+  .pvbar .sel svg.i { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .pvbar b { color: var(--foreground); font-weight: 500; }
+  .pvbar .what { font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); }
+  .pvbar .seg { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .pvbar .seg button { border: 0; background: transparent; padding: 1px 8px; border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .pvbar .seg button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .pvtable { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--border); font-size: var(--rn-text-xs); }
+  .pvtable table { border-collapse: collapse; min-width: 100%; }
+  .pvtable th { position: sticky; top: 0; z-index: 1; background: var(--muted); text-align: left; font-weight: 500; height: 30px;
+                padding: 0 12px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); white-space: nowrap; }
+  .pvtable th .ty { display: block; font: 10px var(--rn-font-mono); color: var(--muted-foreground); font-weight: 400; line-height: 1; }
+  .pvtable th.n, .pvtable td.n { width: 44px; text-align: right; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .pvtable td { height: 26px; padding: 0 12px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border);
+                font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); white-space: nowrap; }
+  .pvtable td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Properties (E7, S46) */
+  .side { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; border-left: 1px solid var(--border); background: var(--background); }
+  .side .panel-title { justify-content: space-between; padding: 0 8px 0 16px; border-bottom: 1px solid var(--border); }
+  .scroll { overflow: auto; flex: 1; min-height: 0; padding-bottom: 16px; }
+  .ph { display: flex; gap: 10px; align-items: center; padding: 14px 16px 6px; }
+  .ph .tile { width: 32px; height: 32px; }
+  .ph h3 { margin: 0; font-size: var(--rn-text-base); font-weight: 600; line-height: 1.2; }
+  .ph .t { font: var(--rn-text-2xs) var(--rn-font-mono); color: var(--muted-foreground); }
+  .ph-desc { margin: 0 16px 8px; color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  .section { border-top: 1px solid var(--border); margin-top: 8px; }
+  .section > h4 { display: flex; align-items: center; gap: 6px; margin: 0; height: 34px; padding: 0 16px; font-size: var(--rn-text-xs); font-weight: 600; }
+  .section > h4 .sum { margin-left: auto; font-weight: 400; color: var(--muted-foreground); font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); }
+  .field { padding: 0 16px; margin-bottom: 12px; }
+  .field > label { display: flex; align-items: baseline; gap: 4px; margin-bottom: 4px; font-size: var(--rn-text-xs); font-weight: 500; }
+  .field > label .key { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); font-weight: 400; }
+  .field .help { margin-top: 4px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .input { display: flex; align-items: center; width: 100%; min-height: 30px; padding: 0 8px; border: 1px solid var(--input);
+           border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .input.mono { font-family: var(--rn-font-mono); }
+  .input .caret { margin-left: auto; color: var(--muted-foreground); display: inline-flex; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 0 8px; padding: 0 16px; }
+  .grid2 .field { padding: 0; }
+  .check { display: flex; align-items: flex-start; gap: 8px; padding: 0 16px; margin-bottom: 12px; font-size: var(--rn-text-xs); }
+  .check .box { flex: none; display: grid; place-items: center; width: 14px; height: 14px; margin-top: 3px; border: 1px solid var(--primary); border-radius: 3px;
+                background: var(--primary); color: var(--primary-foreground); font-size: 10px; line-height: 1; }
+  .check small { display: block; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .flist { margin: 0 16px 12px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); overflow: hidden; }
+  .flist .fh, .flist .fr { display: grid; grid-template-columns: minmax(72px, 1.3fr) minmax(60px, .9fr) minmax(56px, 1.2fr) minmax(0, var(--help-col)); gap: 8px; align-items: center; padding: 0 10px; }
+  .flist .fh { height: 26px; background: var(--muted); font-size: var(--rn-text-2xs); color: var(--muted-foreground); font-weight: 500; border-bottom: 1px solid var(--border); }
+  .flist .fr { min-height: 26px; font: var(--rn-text-2xs) var(--rn-font-mono); }
+  .flist .fr + .fr { border-top: 1px solid var(--border); }
+  .flist .fr > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .flist .fr .ty { color: var(--muted-foreground); }
+  .flist .fr .fmt { color: var(--expression); }
+  .flist .fr .note { font-family: var(--rn-font-sans); color: var(--muted-foreground); }
+  .flist .ff { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-top: 1px solid var(--border); background: var(--muted); font-size: var(--rn-text-2xs); }
+
+  /* Resize handles (new in E27): same look as the line between explorer and palette (Splitter.tsx) –
+     a 6 px band centred on the panel border, invisible until hovered; ring colour at 40 % on hover,
+     60 % on keyboard focus and while dragging. */
+  .handle { position: absolute; z-index: 20; background: transparent; outline: none; }
+  .handle.v { top: 0; bottom: 0; width: 6px; cursor: col-resize; }
+  .handle.h { left: 0; right: 0; height: 6px; cursor: row-resize; }
+  aside > .handle.v { right: -4px; }
+  .side > .handle.v { left: -4px; }
+  .bottom > .handle.h { top: -4px; }
+  .split { position: relative; height: 0; flex: none; }
+  .split > .handle.h { top: -3px; }
+  .handle:hover, .handle.hover { background: color-mix(in srgb, var(--ring) 40%, transparent); }
+  .handle:focus-visible, .handle.active { background: color-mix(in srgb, var(--ring) 60%, transparent); }
+  body.dragging-col, body.dragging-col * { cursor: col-resize !important; user-select: none; }
+  body.dragging-row, body.dragging-row * { cursor: row-resize !important; user-select: none; }
+  /* The drawn mouse pointer of the screenshots (the real one is the cursor of the system). */
+  .pointer { position: absolute; z-index: 40; width: 26px; height: 26px; pointer-events: none; transform: translate(-50%, -50%); }
+  .pointer path { fill: var(--rn-tiefe-950); stroke: var(--rn-tiefe-0); stroke-width: 1.4; stroke-linejoin: round; }
+  .tooltip { position: absolute; z-index: 30; padding: 4px 8px; border-radius: var(--rn-radius-sm); background: var(--popover); color: var(--popover-foreground);
+             border: 1px solid var(--border); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-2xs); white-space: nowrap; pointer-events: none; }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font: 12px/1 var(--rn-font-mono);
+                   background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E27</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="default" href="#">default</a> <a data-state="wide" href="#">wide</a> <a data-state="drag" href="#">drag</a>
+  <a data-state="limits" href="#">limits</a>
+</div>
+
+<div class="app" id="app">
+  <header>
+    <div class="brand">
+      <img src="../logo/runnel-icon.svg" alt="" width="20" height="20">
+      <img class="on-light" src="../logo/runnel-wordmark.svg" alt="Runnel" height="15">
+      <img class="on-dark" src="../logo/runnel-wordmark-inverse.svg" alt="Runnel" height="15">
+    </div>
+    <div class="divider"></div>
+    <span class="label">Project</span><b>shop</b>
+    <span class="mono" style="font-size:12px;color:var(--muted-foreground)">C:\Runnel\projects\shop</span>
+    <div class="spacer"></div>
+    <div class="segmented">
+      <button aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>System</button>
+      <button><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Light</button>
+      <button><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark</button>
+    </div>
+  </header>
+  <div class="body" id="body">
+    <aside id="sidebar" aria-label="Sidebar">
+      <div class="explorer">
+        <div class="panel-title"><span class="label">Explorer</span></div>
+        <ul class="tree" id="tree"></ul>
+      </div>
+      <div class="split"><div class="handle h" role="separator" aria-orientation="horizontal" aria-label="Resize explorer and palette"
+        tabindex="0" title="Drag to resize · double-click: default"></div></div>
+      <section class="palette" aria-label="Palette">
+        <div class="panel-title"><span class="label">Palette</span></div>
+        <div class="search"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Search transforms</span><kbd>/</kbd></div>
+        <div id="palette" style="overflow:hidden"></div>
+      </section>
+      <div class="handle v" id="h-sidebar" role="separator" aria-orientation="vertical" aria-label="Resize sidebar"
+        tabindex="0" title="Drag to resize · double-click: default"></div>
+    </aside>
+    <main>
+      <div class="tabs" id="tabs"></div>
+      <div class="filebar" id="filebar"></div>
+      <div class="work">
+        <div class="canvas" id="canvas"></div>
+        <div class="bottom" id="bottom"></div>
+      </div>
+    </main>
+    <section class="side" aria-label="Properties" id="side">
+      <div class="panel-title"><span class="label">Properties</span><button class="icon-btn" aria-label="Hide properties">×</button></div>
+      <div class="scroll" id="props"></div>
+      <div class="handle v" id="h-props" role="separator" aria-orientation="vertical" aria-label="Resize properties"
+        tabindex="0" title="Drag to resize · double-click: default"></div>
+    </section>
+  </div>
+  <footer id="status"></footer>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = ["default", "wide", "drag", "limits"].includes(params.get("state")) ? params.get("state") : "default";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.getElementById("app").classList.add("with-controls");
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+
+  // ---------- Layout per state ----------
+  // Defaults: sidebar 280, properties 320, Preview 230 (bar 34 + table 196, as today).
+  // Limits: sidebar 200–480, properties 280–50 % of the window, panel below 120–70 % of the area under the file bar.
+  const winW = window.innerWidth;
+  const layout = {
+    default: { sidebar: 280, props: 320, bottom: 230 },
+    wide:    { sidebar: 220, props: 520, bottom: 360 },
+    drag:    { sidebar: 280, props: 320, bottom: 312 },
+    limits:  { sidebar: 200, props: Math.round(winW * 0.5), bottom: 120 },
+  }[state];
+  const root = document.documentElement.style;
+  root.setProperty("--sidebar-w", layout.sidebar + "px");
+  root.setProperty("--props-w", layout.props + "px");
+  root.setProperty("--bottom-h", layout.bottom + "px");
+  // The column with a short note per field appears in the list once the panel is wide enough.
+  root.setProperty("--help-col", layout.props >= 440 ? "1.8fr" : "0px");
+
+  const icon = (d, size = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${size}px;height:${size}px">${d}</svg>`;
+  const chev = '<svg class="i chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  const chevRight = '<svg class="i chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+  const down = icon('<path d="M6 9l6 6 6-6"/>', 13);
+  const eye = '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+  const reload = '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>';
+  const icons = {
+    "csv.input": '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
+    "excel.input": '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>',
+    "core.generate-rows": '<path d="M4 6h16M4 12h16M4 18h16"/><path d="M19 3v6M16 6h6"/>',
+    "core.convert": '<path d="M5 8h11l-3-3M19 16H8l3 3"/>',
+    "core.filter": '<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',
+    "core.select-fields": '<path d="M5 6h14M5 12h9M5 18h5"/><path d="M17 15l2 2 3-4"/>',
+    "core.constant": '<path d="M12 5v14M5 12h14"/>',
+    "excel.output": '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16M14 15l2 2 3-3"/>',
+    "csv.output": '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 11v7M9 15l3 3 3-3"/>',
+  };
+  const category = {
+    "csv.input": "input", "excel.input": "input", "core.generate-rows": "input", "core.convert": "transform", "core.filter": "transform",
+    "core.select-fields": "transform", "core.constant": "transform", "excel.output": "output", "csv.output": "output",
+  };
+  const tile = t => `<span class="tile cat-${category[t]}">${icon(icons[t])}</span>`;
+  const kind = {
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    pl: '<path d="M3 7h5l3 5-3 5H3"/><path d="M11 12h10M17 8l4 4-4 4"/>',
+    wf: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h3a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+    proj: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+  };
+
+  // ---------- Explorer and palette ----------
+  const file = "orders-export.pipeline.yaml";
+  const rows = [["folder", "connections", 0, "1"], ["folder", "data", 0, "2"], ["file", "orders-2026-11.csv", 1], ["file", "customers.csv", 1],
+    ["folder", "environments", 0, "2"], ["folder", "pipelines", 0, "2"], ["pl", file, 1], ["pl", "customers-cleanup.pipeline.yaml", 1],
+    ["folder", "workflows", 0, "1"], ["wf", "nightly-report.workflow.yaml", 1], ["proj", "project.yaml", 0]];
+  const openFolders = new Set(["data", "pipelines", "workflows"]);
+  document.getElementById("tree").innerHTML = rows.map(([k, n, d, c]) =>
+    `<li><div class="row ${d ? "d1" : ""} ${n === file ? "selected" : ""}" title="${n}">` +
+    (k === "folder" ? (openFolders.has(n) ? chev : chevRight) : '<span style="width:12px;flex:none"></span>') +
+    `<span class="k">${icon(kind[k])}</span><span class="n">${n}</span>${c ? `<span class="count">${c}</span>` : ""}</div></li>`).join("");
+  const groups = [
+    ["Input", [["csv.input", "CSV Input"], ["excel.input", "Excel Input"], ["core.generate-rows", "Generate Rows"]], true],
+    ["Transform", [["core.constant", "Add Constants"], ["core.convert", "Convert Types"], ["core.filter", "Filter"], ["core.select-fields", "Select Fields"]], true],
+    ["Output", [["csv.output", "CSV Output"], ["excel.output", "Excel Output"]], false],
+  ];
+  document.getElementById("palette").innerHTML = groups.map(([g, items, open]) =>
+    `<div class="group">${open ? chev : chevRight}${g}<span class="count">${items.length}</span></div>` +
+    (open ? `<ul class="items">${items.map(([t, label]) => `<li class="item">${tile(t)}<span class="t">${label}<small>${t}</small></span></li>`).join("")}</ul>` : "")).join("");
+
+  // ---------- Tabs, file bar ----------
+  document.getElementById("tabs").innerHTML = `<div class="tab active">${icon(kind.pl)} ${file} ×</div>`;
+  document.getElementById("filebar").innerHTML = `<span class="crumbs" title="pipelines/${file}">pipelines / <b>${file}</b></span><div class="spacer"></div>
+    <span class="splitbtn"><button class="btn" title="Run with dev (F5)"><span class="play">${icon('<path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/>', 13)}</span>Run</button><button class="btn" aria-label="Run with other values">${down}</button></span>
+    <button class="btn" style="opacity:.5">Save <kbd>Ctrl+S</kbd></button>
+    <div class="segmented"><button aria-pressed="true">${icon(kind.pl, 14)}Canvas</button><button>${icon('<path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>', 14)}YAML</button></div>`;
+
+  // ---------- Canvas: read → types → open → write, rejected records to an error file ----------
+  const nodes = [
+    { id: "read", type: "csv.input", x: 16, y: 40, c: "14" },
+    { id: "types", type: "core.convert", x: 256, y: 40, c: "14 → 13 · ✖ 1" },
+    { id: "open", type: "core.filter", x: 496, y: 40 },
+    { id: "write", type: "excel.output", x: 736, y: 40 },
+    { id: "rejected", type: "csv.output", x: 496, y: 190 },
+  ];
+  const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+  const edges = [["read", "types", "data", 14], ["types", "open", "data", 13], ["open", "write", "data"], ["types", "rejected", "error", 1]];
+  const inPreview = new Set(["read", "types"]);
+  const W = 176, H = 52;
+  const zoom = state === "limits" ? 0.6 : 0.72;
+  let svg = `<svg class="edges" width="1100" height="400">`, labels = "";
+  for (const [from, to, type, n] of edges) {
+    const a = byId[from], b = byId[to];
+    const x1 = a.x + W + 4, y1 = a.y + H / 2, x2 = b.x - 4, y2 = b.y + H / 2;
+    const dx = Math.max(40, (x2 - x1) / 2);
+    const d = y1 === y2 ? `M${x1},${y1} L${x2},${y2}` : `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+    const dead = inPreview.has(from) ? "preview" : "dead";
+    svg += `<path class="edge ${type} ${dead}" d="${d}"/>`;
+    if (type === "error") labels += `<span class="edge-label error" style="left:${x1 + 70}px;top:${(y1 + y2) / 2 + 18}px">✖</span>`;
+    if (n !== undefined) labels += `<span class="rows" style="left:${type === "error" ? x2 - 60 : (x1 + x2) / 2}px;top:${type === "error" ? y2 - 22 : y1 - 22}px" title="${n} records in the preview">${n}</span>`;
+  }
+  svg += "</svg>";
+  const stage = svg + labels + nodes.map(n => `<div class="node ${n.id === "read" ? "selected" : ""} ${inPreview.has(n.id) ? "" : "dim"}" style="left:${n.x}px;top:${n.y}px">
+      ${n.type === "csv.input" ? "" : '<span class="port in"></span>'}${tile(n.type)}<div class="text"><div class="id">${n.id}</div>
+      ${n.c ? `<div class="counts">${n.c}</div>` : `<div class="type">${n.type}</div>`}</div>
+      ${n.id === "write" || n.id === "rejected" ? "" : '<span class="port out"></span>'}${n.c ? '<span class="runbar"></span><span class="marker" title="in the preview">✔</span>' : ""}</div>`).join("");
+  document.getElementById("canvas").innerHTML = `<div class="stage" style="transform:translate(24px, 64px) scale(${zoom})">${stage}</div>
+    <div class="controls-panel"><span>+</span><span>−</span><span>⛶</span></div><span class="zoom">${Math.round(zoom * 100)} %</span>
+    <span class="hint">${icon(eye)}Preview up to <b>types</b> · first 100 records · nothing is written</span>`;
+
+  // ---------- Panel below the canvas: Preview ----------
+  const cols = [["order_id", "integer"], ["customer", "string"], ["total", "number"], ["currency", "string"], ["status", "string"],
+    ["created", "date"], ["country", "string"], ["email", "string"], ["note", "string"]];
+  const data = [
+    [100481, "Müller GmbH", "1.249,00", "EUR", "open", "2026-11-02", "DE", "einkauf@mueller-gmbh.example", "Express"],
+    [100482, "Schmidt & Söhne", "87,50", "EUR", "shipped", "2026-11-02", "DE", "info@schmidt-soehne.example", ""],
+    [100483, "Weber, Anna", "312,90", "EUR", "open", "2026-11-03", "AT", "anna.weber@example.org", "Gift wrap"],
+    [100484, "Bäckerei Klein", "45,00", "EUR", "cancelled", "2026-11-03", "DE", "klein@baeckerei.example", ""],
+    [100485, "Nordlicht AG", "4.980,00", "EUR", "open", "2026-11-04", "DE", "orders@nordlicht.example", "Invoice by mail"],
+    [100486, "Alpine Sports", "720,40", "CHF", "open", "2026-11-04", "CH", "shop@alpine-sports.example", ""],
+    [100487, "Fischer KG", "99,99", "EUR", "shipped", "2026-11-05", "DE", "fischer@example.com", ""],
+    [100488, "Lindner, Jonas", "1.050,00", "EUR", "open", "2026-11-05", "DE", "j.lindner@example.net", "Call before"],
+    [100489, "Hansa Handel", "2.310,75", "EUR", "open", "2026-11-06", "DE", "einkauf@hansa.example", ""],
+    [100490, "Berger & Co", "64,20", "EUR", "shipped", "2026-11-06", "AT", "office@berger.example", ""],
+    [100491, "Kaiser Logistik", "8.400,00", "EUR", "open", "2026-11-07", "DE", "dispo@kaiser.example", "Pallets"],
+    [100492, "Vogel, Lea", "29,90", "EUR", "open", "2026-11-07", "DE", "lea.vogel@example.org", ""],
+    [100493, "Rhein Medien", "615,00", "EUR", "shipped", "2026-11-08", "DE", "buchhaltung@rhein.example", ""],
+  ];
+  const table = `<div class="pvtable"><table><thead><tr><th class="n">#</th>${cols.map(([n, t]) => `<th>${n}<span class="ty">${t}</span></th>`).join("")}</tr></thead><tbody>` +
+    data.map((r, i) => `<tr><td class="n">${i + 1}</td>${r.map((v, j) => `<td class="${cols[j][1] === "integer" || cols[j][1] === "number" ? "num" : ""}">${v}</td>`).join("")}</tr>`).join("") +
+    "</tbody></table></div>";
+  document.getElementById("bottom").innerHTML = `<div class="handle h" id="h-bottom" role="separator" aria-orientation="horizontal" aria-label="Resize bottom panel"
+      tabindex="0" title="Drag to resize · double-click: default"></div>
+    <div class="tabs2"><span class="t2">${chevRight}Problems</span><span class="t2">${chevRight}Log</span>
+      <span class="t2 active">${chev}${icon(eye, 13)}Preview</span><span class="x" title="Close the preview">×</span></div>
+    <div class="panelbody"><div class="pvbar">
+      <span class="sel" title="What the table shows"><span class="what">types</span> (output)${icon('<path d="M6 9l6 6 6-6"/>')}</span>
+      <span><b>13</b> records</span><span class="spacer"></span>
+      <span>First <span class="sel">100${icon('<path d="M6 9l6 6 6-6"/>')}</span> per input</span>
+      <div class="seg"><button aria-pressed="true">Table</button><button>JSON</button></div>
+      <button class="btn">${icon(reload, 14)}Refresh</button></div>${table}</div>`;
+
+  // ---------- Properties: read (CSV Input) ----------
+  const fields = [["order_id", "integer", "", "key of the order"], ["customer", "string", "", "name or company"], ["total", "number", "#.##0,00", "German format"],
+    ["currency", "string", "", "ISO 4217"], ["status", "string", "", "open, shipped, cancelled"], ["created", "date", "yyyy-MM-dd", "order date"],
+    ["country", "string", "", "ISO 3166 alpha-2"], ["email", "string", "", ""], ["note", "string", "", "free text"]];
+  document.getElementById("props").innerHTML = `<div class="ph">${tile("csv.input")}<div><h3>CSV Input</h3><div class="t">csv.input</div></div></div>
+    <p class="ph-desc">Reads records from one or more CSV files</p>
+    <div class="field"><label>ID<span class="key">id</span></label><div class="input mono">read</div></div>
+    <div class="section"><h4>${chev}Configuration</h4>
+      <div class="field"><label>File<span class="key">path</span></label><div class="input mono" title="data/orders-\${MONTH}.csv">data/orders-\${MONTH}.csv</div>
+        <div class="help">Relative paths refer to the project folder. Wildcards such as *.csv read several files one after the other.</div></div>
+      <div class="grid2">
+        <div class="field"><label>Delimiter<span class="key">delimiter</span></label><div class="input mono">;</div></div>
+        <div class="field"><label>Encoding<span class="key">encoding</span></label><div class="input">Detect (UTF-8, UTF-16, Windows-1252)<span class="caret">${down}</span></div></div>
+      </div>
+      <div class="check"><span class="box">✔</span><div>First line holds the field names<small>header: true – otherwise the fields are read in the order of the list</small></div></div>
+      <div class="field" style="margin-bottom:4px"><label>Fields<span class="key">fields</span></label></div>
+      <div class="flist"><div class="fh"><span>Name</span><span>Type</span><span>Format</span><span>${layout.props >= 440 ? "Note" : ""}</span></div>
+        ${fields.map(([n, t, f, h]) => `<div class="fr"><span title="${n}">${n}</span><span class="ty">${t}</span><span class="fmt" title="${f}">${f}</span><span class="note">${layout.props >= 440 ? h : ""}</span></div>`).join("")}
+        <div class="ff"><button class="btn small">Detect fields…</button><span class="spacer"></span><span style="color:var(--muted-foreground)">9 fields</span></div></div>
+    </div>
+    <div class="section"><h4>${chevRight}Error handling<span class="sum">onError: stop</span></h4></div>`;
+
+  // ---------- Status bar ----------
+  document.getElementById("status").innerHTML = `<span class="ok">● Connected</span><span class="mono" style="font-size:11px">127.0.0.1:7300</span>
+    <span>Pipeline · 5 transforms · 4 links</span><span>Preview · 14 records read · 8 ms</span><span class="spacer"></span><span>Runnel v0.2.0</span>`;
+
+  // ---------- Handles: values for screen readers, state of the shown handle ----------
+  const setAria = (id, now, min, max) => {
+    const h = document.getElementById(id);
+    h.setAttribute("aria-valuenow", now); h.setAttribute("aria-valuemin", min); h.setAttribute("aria-valuemax", max);
+  };
+  const appEl = document.getElementById("app");
+  const workH = document.querySelector(".work").getBoundingClientRect().height;
+  setAria("h-sidebar", layout.sidebar, 200, 480);
+  setAria("h-props", layout.props, 280, Math.round(winW * 0.5));
+  setAria("h-bottom", layout.bottom, 120, Math.round(workH * 0.7));
+
+  // The resize cursor of the system, drawn for the screenshots: ↔ for widths, ↕ for heights.
+  const pointer = (x, y, vertical) => {
+    const shape = vertical
+      ? "M13 1 L18 7 L15 7 L15 19 L18 19 L13 25 L8 19 L11 19 L11 7 L8 7 Z"
+      : "M1 13 L7 8 L7 11 L19 11 L19 8 L25 13 L19 18 L19 15 L7 15 L7 18 Z";
+    const el = document.createElement("div");
+    el.innerHTML = `<svg class="pointer" viewBox="0 0 26 26" style="left:${x}px;top:${y}px"><path d="${shape}"/></svg>`;
+    appEl.append(el.firstChild);
+  };
+  const rectOf = id => {
+    const r = document.getElementById(id).getBoundingClientRect(), a = appEl.getBoundingClientRect();
+    return { left: r.left - a.left, top: r.top - a.top, width: r.width, height: r.height };
+  };
+
+  if (state === "default") {
+    // Mouse over the edge of the properties panel: the band lights up, the tooltip of the handle shows.
+    document.getElementById("h-props").classList.add("hover");
+    const r = rectOf("h-props"), y = 300;
+    pointer(r.left + r.width / 2, y, false);
+    const tip = document.createElement("div");
+    tip.className = "tooltip";
+    tip.textContent = "Drag to resize · double-click: default";
+    tip.style.left = (r.left - 246) + "px"; tip.style.top = (y + 16) + "px";
+    appEl.append(tip);
+  } else if (state === "drag") {
+    // Dragging the top edge of the panel below the canvas upwards: the canvas shrinks as the mouse moves; no size label.
+    document.getElementById("h-bottom").classList.add("active");
+    document.body.classList.add("dragging-row");
+    const r = rectOf("h-bottom");
+    pointer(r.left + r.width * 0.42, r.top + r.height / 2, true);
+  } else if (state === "limits") {
+    // Properties at their largest (half the window), sidebar and panel below at their smallest.
+    // The mouse went on to the left, the edge stays at the limit.
+    document.getElementById("h-props").classList.add("active");
+    document.body.classList.add("dragging-col");
+    const r = rectOf("h-props");
+    pointer(r.left - 64, 330, false);
+  }
+</script>
+</body>
+</html>
