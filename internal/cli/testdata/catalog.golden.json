@@ -2865,11 +2865,19 @@
       "kind": "transform",
       "category": "output",
       "label": "Log",
-      "description": "Writes records to the run log and passes them on",
+      "description": "Writes records or a text per record to the run log and passes the records on",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "message": {
+            "type": "string",
+            "description": "Text to write instead of the record, evaluated for every written record; may span several lines and contain expressions in {{ … }}, e.g. {{ record.name }}. Empty: the record is written (fields)",
+            "format": "runnel-text",
+            "examples": [
+              "Customer {{ record.kdnr }}: {{ record.name }}"
+            ]
+          },
           "level": {
             "type": "string",
             "description": "Log level of the messages",
@@ -2888,7 +2896,7 @@
           },
           "fields": {
             "type": "array",
-            "description": "Fields to write, in this order; empty: all fields",
+            "description": "Fields to write, in this order; empty: all fields. No effect with message",
             "items": {
               "type": "string",
               "format": "runnel-field"
@@ -2897,10 +2905,11 @@
         },
         "additionalProperties": false
       },
-      "example": "fields: [kdnr, name]\n",
+      "example": "message: \"Customer {{ record.kdnr }}: {{ record.name }}\"\nevery: 1000\n",
+      "recordErrors": true,
       "parallel": true,
-      "records": "Passes all records on unchanged to all data links; writes every n-th of them (every) to the run log.",
-      "errors": "Stops the pipeline only for an invalid level."
+      "records": "Passes all records on unchanged to all data links; writes every n-th of them (every) to the run log: the record (its fields) or, with message, the text.",
+      "errors": "A record whose message cannot be evaluated goes unchanged to the error link instead of the data links; without one, the pipeline stops. Stops the pipeline for an invalid level."
     },
     {
       "type": "core.map-values",

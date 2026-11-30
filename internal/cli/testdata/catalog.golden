@@ -71,7 +71,7 @@ transforms / combine
   core.stream-lookup  Stream Lookup      Adds the fields of the matching lookup record to each record; the lookup data comes over an info link
   db.lookup           Database Lookup    Adds the columns of the matching row of a database table to each record
 transforms / output
-  core.log         Log               Writes records to the run log and passes them on
+  core.log         Log               Writes records or a text per record to the run log and passes the records on
   csv.output       CSV Output        Writes records to a CSV file and passes them on
   db.table-output  Table Output      Inserts each record as a new row into a database table
   db.upsert        Insert or Update  Updates the row with the same keys in a database table, or inserts the record as a new row

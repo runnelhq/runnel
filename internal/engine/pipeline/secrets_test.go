@@ -16,7 +16,8 @@ type secretConfig struct {
 }
 
 // The field for a secret of a transform is resolved with ExpandSecret; the value is
-// masked in the log, errors and data preview, but the records keep it (ADR 0022).
+// masked in the log (also in the message of core.log), errors and data preview, but the
+// records keep it (ADR 0022).
 func TestPipelineSecrets(t *testing.T) {
 	reg := testRegistry(&collected{})
 	reg.Register(transform.Definition{Type: "test.secret", Category: transform.CategoryFlow, Label: "Test", Description: "Test",
@@ -34,9 +35,11 @@ func TestPipelineSecrets(t *testing.T) {
   - { id: gen, type: core.generate-rows, with: { count: 1 } }
   - { id: login, type: test.secret, with: { password: "${secret:pw}" } }
   - { id: end, type: core.dummy }
+  - { id: show, type: core.log, with: { message: "password {{ record.pw }}" } }
 links:
   - { from: gen, to: login }
   - { from: login, to: end }
+  - { from: end, to: show }
 `)
 	mask := &vars.Mask{}
 	scope := vars.NewScope()
@@ -55,7 +58,7 @@ links:
 	if res.Status != Succeeded {
 		t.Fatal(res.Err)
 	}
-	if got := strings.Join(logs, "\n"); got != "connected with ***" {
+	if got := strings.Join(logs, "\n"); got != "connected with ***\npassword ***" {
 		t.Errorf("log %q", got)
 	}
 	if v, _ := res.Samples[1][0].Get("pw"); v != "***" {
