@@ -4,7 +4,8 @@ import { fetchProject, fetchVersion, useConnection, type ProjectInfo } from "./a
 import { Explorer } from "./components/Explorer";
 import { Dialog } from "./components/Dialog";
 import { ErrorBoundary, FileError, PanelError } from "./components/ErrorBoundary";
-import { FileView, type FileHandle } from "./components/FileView";
+import { FileView } from "./components/FileView";
+import type { FileHandle } from "./components/fileview/types";
 import { Header } from "./components/Header";
 import { RunsView } from "./components/RunsView";
 import { ImageView } from "./components/ImageView";
