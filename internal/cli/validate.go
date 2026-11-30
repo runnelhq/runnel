@@ -211,7 +211,7 @@ func (v *validator) trigger(file string) error {
 	if err != nil {
 		return err
 	}
-	diags := triggers.CheckTrigger(t, p, root)
+	diags := triggers.CheckTrigger(t, p, root, userSecrets())
 	if v.triggerNames == nil {
 		v.triggerNames = map[string]map[string]string{}
 	}

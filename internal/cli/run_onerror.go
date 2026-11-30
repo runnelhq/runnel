@@ -31,7 +31,7 @@ func (r *cliRun) onError(ctx context.Context, errOut io.Writer) {
 		return
 	}
 	spec := runs.ErrorSpec(f, r.projectDir, file, data)
-	spec.Name, spec.Registry, spec.Transforms = filepath.ToSlash(file), actions.Builtin(), transforms.Builtin()
+	spec.Name, spec.Registry, spec.Transforms, spec.Secrets = filepath.ToSlash(file), actions.Builtin(), transforms.Builtin(), userSecrets()
 	var logger *runLogger
 	spec.Observer = func(e workflow.Event) { logger.event(e) }
 	m := runs.NewManager()

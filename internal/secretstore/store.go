@@ -23,7 +23,6 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/runnelhq/runnel/internal/vars"
@@ -70,52 +69,34 @@ type entry struct {
 	Updated time.Time `json:"updated"`
 }
 
-var (
-	defaultMu    sync.Mutex
-	defaultStore *Store
-)
+// Source returns the local secret store of the account the program reads secrets for:
+// User for "runnel run", "runnel serve" and the other commands, the store of the
+// service for the Windows service. As model.LocalSecrets it opens the store at each
+// read, so that an error (e.g. no folder for the store) is returned when a secret is
+// read, not when the program starts.
+type Source func() (*Store, error)
 
-// SetDefault sets the store that Default returns, e.g. that of the service; nil: the
-// store of the user.
-func SetDefault(s *Store) {
-	defaultMu.Lock()
-	defer defaultMu.Unlock()
-	defaultStore = s
-}
-
-// Default returns the store of the account the program runs as: that set with
-// SetDefault, else the store of the user.
-func Default() (*Store, error) {
-	defaultMu.Lock()
-	s := defaultStore
-	defaultMu.Unlock()
-	if s != nil {
-		return s, nil
-	}
-	return User()
-}
-
-// Process is the store Default returns, looked up at each use: for code that reads
-// secrets after the program has chosen its store (the Windows service sets its own with
-// SetDefault at start). An error of Default is returned by Get and Has.
-type Process struct{}
-
-// Get reads a value from the store Default returns, like Store.Get.
-func (Process) Get(projectDir, name string) (string, bool, error) {
-	s, err := Default()
+// Get reads a value from the store of src, like Store.Get.
+func (src Source) Get(projectDir, name string) (string, bool, error) {
+	s, err := src()
 	if err != nil {
 		return "", false, err
 	}
 	return s.Get(projectDir, name)
 }
 
-// Has tells whether the store Default returns holds a value, like Store.Has.
-func (Process) Has(projectDir, name string) (bool, error) {
-	s, err := Default()
+// Has tells whether the store of src holds a value, like Store.Has.
+func (src Source) Has(projectDir, name string) (bool, error) {
+	s, err := src()
 	if err != nil {
 		return false, err
 	}
 	return s.Has(projectDir, name)
+}
+
+// Fixed is the Source that always returns s, e.g. the store of the service.
+func Fixed(s *Store) Source {
+	return func() (*Store, error) { return s, nil }
 }
 
 // User returns the store of the user: %LOCALAPPDATA%\runnel\secrets on Windows (not

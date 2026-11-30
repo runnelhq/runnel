@@ -69,7 +69,7 @@ func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	start := time.Now()
 	res := testResult{Environment: env}
-	c, mask, err := runs.ResolveConnection(ctx, p, env, name)
+	c, mask, err := runs.ResolveConnection(ctx, p, env, name, s.secrets)
 	if err == nil {
 		res.Message, err = runs.TestConnection(ctx, s.dir, c, mask)
 	}

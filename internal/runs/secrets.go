@@ -7,14 +7,8 @@ import (
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
-	"github.com/runnelhq/runnel/internal/secretstore"
 	"github.com/runnelhq/runnel/internal/vars"
 )
-
-// LocalSecrets is the local secret store runs read ${secret:local/…} from (ADR 0022):
-// that of the account the program runs as, looked up at each read, so that the store
-// the Windows service sets at start (secretstore.SetDefault) applies.
-func LocalSecrets() model.LocalSecrets { return secretstore.Process{} }
 
 // secretScope gives a run its own mask (ADR 0022): every secret the run reads is added
 // to it, and the engines hide those values in events, errors and results.

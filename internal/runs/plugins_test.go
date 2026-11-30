@@ -270,7 +270,7 @@ func TestPluginConnectionTest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := ResolveConnection(ctx, p, "", "svc"); err == nil || !strings.Contains(err.Error(), "not trusted") {
+		if _, _, err := ResolveConnection(ctx, p, "", "svc", nil); err == nil || !strings.Contains(err.Error(), "not trusted") {
 			t.Errorf("not trusted: %v", err)
 		}
 		trustDemo(t, dir)
@@ -278,7 +278,7 @@ func TestPluginConnectionTest(t *testing.T) {
 		if d, _ := check.ConnectionTypes(dir).Descriptor("demo"); d.Test != plugin.PluginConnectionTest {
 			t.Errorf("test of the type: %q", d.Test)
 		}
-		c, mask, err := ResolveConnection(ctx, p, "", "svc")
+		c, mask, err := ResolveConnection(ctx, p, "", "svc", nil)
 		if err != nil {
 			t.Fatal(err)
 		}

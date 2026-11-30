@@ -66,11 +66,17 @@ links:
 
 func prepareLogin(t *testing.T, project, wf string) (*Prepared, *recorder, error) {
 	t.Helper()
+	return prepareLoginWith(t, project, wf, nil)
+}
+
+// prepareLoginWith is prepareLogin with local as the local secret store.
+func prepareLoginWith(t *testing.T, project, wf string, local model.LocalSecrets) (*Prepared, *recorder, error) {
+	t.Helper()
 	dir := t.TempDir()
 	writeTestFile(t, filepath.Join(dir, "project.yaml"), project)
 	rec := &recorder{}
 	p, err := Prepare(Spec{Name: "workflows/login.workflow.yaml", Data: []byte(wf), ProjectDir: dir,
-		Params: map[string]string{"USER": "ada"}, Registry: secretRegistry(), Observer: rec.observe})
+		Params: map[string]string{"USER": "ada"}, Registry: secretRegistry(), Observer: rec.observe, Secrets: local})
 	return p, rec, err
 }
 
@@ -119,28 +125,29 @@ func TestRunMissingSecret(t *testing.T) {
 		t.Fatalf("%v (%d)", err, len(diags))
 	}
 	// Without secretStore, secrets read from the local store (S39d).
-	useLocalStore(t)
+	store := localStore(t)
 	t.Setenv("RUNNEL_TEST_PW", "Pa55word!")
-	_, _, err = prepareLogin(t, "kind: Project\napiVersion: runnel/v1\nname: t\n", loginWorkflow)
+	_, _, err = prepareLoginWith(t, "kind: Project\napiVersion: runnel/v1\nname: t\n", loginWorkflow, secretstore.Fixed(store))
 	if err == nil || !strings.Contains(err.Error(), `secret "RUNNEL_TEST_PW" is not set in the local secret store of this project`) {
 		t.Errorf("local: %v", err)
 	}
+	// Without a store given, the store local is not available.
+	_, _, err = prepareLogin(t, "kind: Project\napiVersion: runnel/v1\nname: t\n", loginWorkflow)
+	if err == nil || !strings.Contains(err.Error(), `the local secret store is not available here`) {
+		t.Errorf("no store: %v", err)
+	}
 }
 
-// useLocalStore makes a local secret store in a temporary folder the store of the
-// program, with a master key.
-func useLocalStore(t *testing.T) *secretstore.Store {
+// localStore makes a local secret store in a temporary folder, with a master key.
+func localStore(t *testing.T) *secretstore.Store {
 	t.Helper()
 	t.Setenv(secretstore.MasterKeyEnv, base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789ABCDEF")))
-	s := &secretstore.Store{Dir: t.TempDir()}
-	secretstore.SetDefault(s)
-	t.Cleanup(func() { secretstore.SetDefault(nil) })
-	return s
+	return &secretstore.Store{Dir: t.TempDir()}
 }
 
 // A secret from the local store is read before the run and masked like any other.
 func TestRunMasksLocalSecret(t *testing.T) {
-	store := useLocalStore(t)
+	store := localStore(t)
 	dir := t.TempDir()
 	writeTestFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: t\n")
 	if err := store.Set(dir, "RUNNEL_TEST_PW", "L0cal-Pa55", time.Now()); err != nil {
@@ -148,7 +155,7 @@ func TestRunMasksLocalSecret(t *testing.T) {
 	}
 	rec := &recorder{}
 	p, err := Prepare(Spec{Name: "workflows/login.workflow.yaml", Data: []byte(strings.Replace(loginWorkflow, "${secret:", "${secret:local/", 1)), ProjectDir: dir,
-		Params: map[string]string{"USER": "ada"}, Registry: secretRegistry(), Observer: rec.observe})
+		Params: map[string]string{"USER": "ada"}, Registry: secretRegistry(), Observer: rec.observe, Secrets: secretstore.Fixed(store)})
 	if err != nil {
 		t.Fatal(err)
 	}

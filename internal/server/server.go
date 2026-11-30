@@ -57,6 +57,10 @@ type Options struct {
 	// HistoryDir is the folder with the run histories of projects (ADR 0026); the
 	// project's history is in a subfolder of it. Empty: runs are kept in memory only.
 	HistoryDir string
+	// Secrets is the local secret store of ${secret:local/…} (ADR 0022) for runs,
+	// triggers and the editor, e.g. that of the Windows service; nil: the store of the
+	// user (secretstore.User).
+	Secrets secretstore.Source
 }
 
 // Server serves the API for one project.
@@ -95,10 +99,10 @@ type Server struct {
 	triggerTLS    *tls.Config
 	historyErr    string
 	dataDir       string
-	// secrets returns the local secret store (secretstore.Default; replaced by tests).
+	// secrets returns the local secret store (Options.Secrets; replaced by tests).
 	// secretMu serializes its changes; secretErr is the last error of reading it in the
 	// server log, so that it is logged once.
-	secrets   func() (*secretstore.Store, error)
+	secrets   secretstore.Source
 	secretMu  sync.Mutex
 	secretErr string
 	// now and diskFree are replaced by tests.
@@ -126,7 +130,10 @@ func New(opts Options) (*Server, error) {
 	s := &Server{dir: opts.Dir, root: root, registry: opts.Registry, transforms: opts.Transforms, ui: ui, runs: runs.NewManager(),
 		stop: make(chan struct{}), warn: warn, info: opts.Log,
 		started: time.Now(), triggerListen: opts.TriggerListen, triggerTLS: opts.TriggerTLS, now: time.Now, diskFree: diskFree,
-		secrets: secretstore.Default}
+		secrets: opts.Secrets}
+	if s.secrets == nil {
+		s.secrets = secretstore.User
+	}
 	if p, err := model.LoadProject(opts.Dir); err == nil {
 		s.projectName = p.Name
 	}
@@ -143,7 +150,7 @@ func New(opts Options) (*Server, error) {
 	s.onError = runs.NewErrorQueue(s.runOnError, s.warn)
 	s.runs.OnFailed(s.onError.Add)
 	s.triggers = triggers.New(triggers.Options{Dir: opts.Dir, Start: s.startTrigger, Running: s.running, Log: opts.Log, Warn: opts.Warn,
-		Listen: opts.TriggerListen, TLS: opts.TriggerTLS, LastRun: s.lastTriggerRun})
+		Listen: opts.TriggerListen, TLS: opts.TriggerTLS, LastRun: s.lastTriggerRun, Secrets: s.secrets})
 	return s, nil
 }
 

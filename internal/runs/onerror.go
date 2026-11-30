@@ -119,7 +119,8 @@ func rfc3339(t *time.Time) string {
 
 // ErrorSpec returns the spec of the run of the error workflow of f (file on disk, data
 // its content): the declared FAILED_… parameters, trigger error, the failed run as
-// parent and its environment. The caller sets the registries, the observer and the history.
+// parent and its environment. The caller sets the registries, the observer, the history
+// and the local secret store.
 func ErrorSpec(f Failure, projectDir, file string, data []byte) Spec {
 	spec := Spec{Name: f.Target, File: file, Data: data,
 		ProjectDir: projectDir, Env: f.Run.Environment, Trigger: TriggerError, Parent: f.Run.ID, Params: map[string]string{}}

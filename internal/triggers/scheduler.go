@@ -48,6 +48,9 @@ type Options struct {
 	// LastRun returns the start of the last run of a trigger in the run history, for
 	// catchUp: latest (S37b); zero: none, or no history. nil: nothing is caught up.
 	LastRun func(t *model.Trigger) (time.Time, error)
+	// Secrets is the local secret store the triggers read their secrets from (token or
+	// HMAC secret of http triggers, ADR 0022); nil: not available.
+	Secrets model.LocalSecrets
 }
 
 // Scheduler starts the runs of the triggers of a project. Times missed while the
@@ -169,7 +172,7 @@ func New(opts Options) *Scheduler {
 // files it has processed.
 func (s *Scheduler) Reload() {
 	sig := s.signature()
-	triggers, problems := Load(s.opts.Dir)
+	triggers, problems := Load(s.opts.Dir, s.opts.Secrets)
 	now := s.opts.Now()
 
 	s.mu.Lock()
@@ -222,8 +225,9 @@ func (s *Scheduler) Reload() {
 }
 
 // Load reads the triggers of a project and checks them against the project; triggers
-// with problems are left out and their problems returned.
-func Load(dir string) ([]*model.Trigger, model.Errors) {
+// with problems are left out and their problems returned. local is the store local
+// (see CheckTrigger).
+func Load(dir string, local model.LocalSecrets) ([]*model.Trigger, model.Errors) {
 	var problems model.Errors
 	collect := func(err error) {
 		if es, ok := errors.AsType[model.Errors](err); ok {
@@ -240,7 +244,7 @@ func Load(dir string) ([]*model.Trigger, model.Errors) {
 	for _, t := range triggers {
 		// Warnings (e.g. catchUp without history) are reported by validate; the
 		// trigger stays active.
-		if errs := CheckTrigger(t, p, dir); errs.HasErrors() {
+		if errs := CheckTrigger(t, p, dir, local); errs.HasErrors() {
 			problems = append(problems, errs...)
 			continue
 		}

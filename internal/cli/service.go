@@ -360,12 +360,12 @@ func runService(ctx context.Context, events winsvc.Logger, name, dir string, por
 		return err
 	}
 	// ${secret:local/…} reads from the store of the service (runnel secret set --service).
-	secretstore.SetDefault(serviceSecrets())
 	err = runServer(ctx, serveConfig{Dir: dir, Port: port, StopTimeout: stopTimeout, Triggers: listen, TLSDir: winsvc.TLSDir(), HistoryDir: historyDir,
-		Logger: logger,
-		Log:    func(msg string) { logger.Info(msg) },
-		Warn:   func(msg string) { logger.Warn(msg); events.Warn(msg) },
-		Print:  func(msg string) { logger.Info(msg); events.Info(msg) },
+		Logger:  logger,
+		Secrets: secretstore.Fixed(serviceSecrets()),
+		Log:     func(msg string) { logger.Info(msg) },
+		Warn:    func(msg string) { logger.Warn(msg); events.Warn(msg) },
+		Print:   func(msg string) { logger.Info(msg); events.Info(msg) },
 	})
 	if err != nil {
 		logger.Error(err.Error())

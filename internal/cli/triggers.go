@@ -30,7 +30,7 @@ func newTriggersCommand() *cobra.Command {
 			if err != nil {
 				return notChecked(err)
 			}
-			list, problems := triggers.Load(displayPath(root))
+			list, problems := triggers.Load(displayPath(root), userSecrets())
 			out := cmd.OutOrStdout()
 			for _, p := range problems {
 				_, _ = fmt.Fprintln(out, formatDiagnostic(p))

@@ -22,16 +22,18 @@ func connectionTypes(p *model.Project) *connection.Registry {
 }
 
 // ConnectionResolver resolves the connections of a project for an environment (may be
-// nil) outside a run, e.g. for "Detect fields" (S50b); the mask holds their secrets.
-func ConnectionResolver(p *model.Project, env *model.Environment) (connection.Resolver, *vars.Mask) {
+// nil) outside a run, e.g. for "Detect fields" (S50b), with local as the store local
+// (see Spec.Secrets); the mask holds their secrets.
+func ConnectionResolver(p *model.Project, env *model.Environment, local model.LocalSecrets) (connection.Resolver, *vars.Mask) {
 	mask := &vars.Mask{}
-	return connectionResolver(p, env, mask), mask
+	return connectionResolver(p, env, local, mask), mask
 }
 
 // connectionResolver resolves the connections of a run for its environment: variables of
 // the project and environment, secrets from the stores of the environment (added to the
-// mask of the run, like the values of ${env:…} in the connection, ADR 0022).
-func connectionResolver(p *model.Project, env *model.Environment, mask *vars.Mask) connection.Resolver {
+// mask of the run, like the values of ${env:…} in the connection, ADR 0022); local is
+// the store local.
+func connectionResolver(p *model.Project, env *model.Environment, local model.LocalSecrets, mask *vars.Mask) connection.Resolver {
 	return func(_ context.Context, name string) (connection.Resolved, error) {
 		if p == nil {
 			return connection.Resolved{}, connection.ErrNotAvailable
@@ -44,7 +46,7 @@ func connectionResolver(p *model.Project, env *model.Environment, mask *vars.Mas
 		if err := types.Check(c.Type, c.With); err != nil {
 			return connection.Resolved{}, fmt.Errorf("connection %s: %w", name, err)
 		}
-		scope := model.ConnectionScope(p, env, LocalSecrets()).Scope
+		scope := model.ConnectionScope(p, env, local).Scope
 		scope.LookupSecret = mask.Lookup(scope.LookupSecret)
 		with := make(map[string]any, len(c.With))
 		for field, v := range c.With {
@@ -94,7 +96,7 @@ func connectionResolver(p *model.Project, env *model.Environment, mask *vars.Mas
 // ResolveConnection resolves one connection of a project for an environment ("" for
 // none), e.g. to test it in the editor. The mask holds its secrets and the values of
 // ${env:…}, so that messages can be cleaned before they leave.
-func ResolveConnection(ctx context.Context, p *model.Project, env, name string) (connection.Resolved, *vars.Mask, error) {
+func ResolveConnection(ctx context.Context, p *model.Project, env, name string, local model.LocalSecrets) (connection.Resolved, *vars.Mask, error) {
 	var e *model.Environment
 	if env != "" {
 		if e = p.Environments[env]; e == nil {
@@ -102,7 +104,7 @@ func ResolveConnection(ctx context.Context, p *model.Project, env, name string) 
 		}
 	}
 	mask := &vars.Mask{}
-	c, err := connectionResolver(p, e, mask)(ctx, name)
+	c, err := connectionResolver(p, e, local, mask)(ctx, name)
 	return c, mask, err
 }
 

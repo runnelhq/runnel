@@ -319,7 +319,7 @@ func (s *Server) runOnError(f runs.Failure) {
 	data, err := s.readFile(f.Target)
 	if err == nil {
 		spec := runs.ErrorSpec(f, s.dir, filepath.Join(s.dir, filepath.FromSlash(f.Target)), data)
-		spec.Registry, spec.Transforms = s.registry, s.transforms
+		spec.Registry, spec.Transforms, spec.Secrets = s.registry, s.transforms, s.secrets
 		var run runs.Run
 		if run, _, err = s.runs.Start(f.Target, spec); err == nil {
 			s.info(fmt.Sprintf("on error: started %s for %s, run %s", f.Target, f.Describe(), run.ID))
@@ -355,12 +355,12 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 	if fileKind(name) == "pipeline" {
 		pend, _, err = s.runs.PreparePipelineRun(name, runs.PipelineSpec{Name: name, Data: data, ProjectDir: s.dir,
 			Env: o.env, Params: o.params, Registry: s.transforms, Trigger: o.trigger, Client: o.client,
-			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp})
+			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets})
 	} else {
 		pend, _, err = s.runs.PrepareRun(name, runs.Spec{Name: name, File: filepath.Join(s.dir, filepath.FromSlash(name)), Data: data,
 			ProjectDir: s.dir, Env: o.env, Params: o.params, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
 			Client: o.client, Request: o.request, Respond: o.respond, History: o.history, NoOnError: o.noOnError,
-			StepData: o.stepData, CatchUp: o.catchUp})
+			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets})
 	}
 	if err != nil {
 		return runs.Run{}, nil, err
