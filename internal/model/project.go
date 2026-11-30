@@ -50,7 +50,7 @@ type Project struct {
 type ProjectSettings struct {
 	// DefaultJoin applies to actions without "join" (ADR 0003); empty means all. Until
 	// R5b it was workflow.defaultJoin.
-	DefaultJoin JoinMode `yaml:"defaultJoin,omitempty" json:"defaultJoin,omitempty" doc:"When an action with several incoming links starts, if it sets no join: all (every link decided), first or each" schema:"enum=all|first|each,default=all"`
+	DefaultJoin JoinMode `yaml:"defaultJoin,omitempty" json:"defaultJoin,omitempty" doc:"When an action with several incoming links starts, if it sets no join: all (every link decided), allSucceeded (every link fired, else skipped), first or each" schema:"enum=all|allSucceeded|first|each,default=all"`
 	// MaxConcurrentRuns limits the runs of the server that run at the same time; a
 	// start beyond it is rejected (KONZEPT, chapter 6.4). 0: no limit.
 	MaxConcurrentRuns int `yaml:"maxConcurrentRuns,omitempty" json:"maxConcurrentRuns,omitempty" doc:"Most runs of the project at the same time on the server; a start beyond it is rejected. 0: no limit" schema:"default=0"`
@@ -268,10 +268,8 @@ func ReadProject(name string, data []byte, envExists func(env string) bool) (*Pr
 
 func (p *Project) validate() Errors {
 	errs := checkHeader(p.src, p.Kind, KindProject, p.APIVersion, p.Name)
-	switch p.Settings.DefaultJoin {
-	case "", JoinAll, JoinFirst, JoinEach:
-	default:
-		errs = append(errs, p.src.errorf("$.settings.defaultJoin", "invalid defaultJoin %q (expected all, first or each)", p.Settings.DefaultJoin))
+	if !p.Settings.DefaultJoin.Valid() {
+		errs = append(errs, p.src.errorf("$.settings.defaultJoin", "invalid defaultJoin %q (expected %s)", p.Settings.DefaultJoin, JoinModesText))
 	}
 	if p.Settings.MaxConcurrentRuns < 0 {
 		errs = append(errs, p.src.errorf("$.settings.maxConcurrentRuns", "maxConcurrentRuns must not be negative"))

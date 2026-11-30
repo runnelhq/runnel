@@ -129,6 +129,14 @@ func TestDefaultJoinSettings(t *testing.T) {
 	if err != nil || p.Settings.DefaultJoin != JoinFirst {
 		t.Fatalf("%v %+v", err, p)
 	}
+	p, err = ReadProject("project.yaml", []byte(head+"settings:\n  defaultJoin: allSucceeded\n"), nil)
+	if err != nil || p.Settings.DefaultJoin != JoinAllSucceeded {
+		t.Fatalf("allSucceeded: %v %+v", err, p)
+	}
+	_, err = ReadProject("project.yaml", []byte(head+"settings:\n  defaultJoin: allsucceeded\n"), nil)
+	if err == nil || !strings.Contains(err.Error(), `project.yaml:5:16: invalid defaultJoin "allsucceeded" (expected all, allSucceeded, first or each)`) {
+		t.Errorf("wrong spelling: %v", err)
+	}
 	_, err = ReadProject("project.yaml", []byte(head+"workflow:\n  defaultJoin: first\n"), nil)
 	if err == nil || !strings.Contains(err.Error(), `project.yaml:4:1: unknown field "workflow"`) {
 		t.Errorf("old block: %v", err)

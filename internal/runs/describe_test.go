@@ -23,6 +23,8 @@ func TestDescribe(t *testing.T) {
 		{workflow.Event{Kind: workflow.Log, ActionID: "a", Level: slog.LevelInfo, Message: "hi"}, Line{Level: slog.LevelInfo, Step: "a", Msg: "hi"}},
 		{workflow.Event{Kind: workflow.Log, ActionID: "a", Level: slog.LevelDebug, Message: "hi"}, Line{Level: slog.LevelDebug, Step: "a", Msg: "hi", Detail: true}},
 		{workflow.Event{Kind: workflow.ActionSkipped, ActionID: "a"}, Line{Level: slog.LevelDebug, Step: "a", Msg: "skipped (no incoming link applies)", Detail: true}},
+		{workflow.Event{Kind: workflow.ActionSkipped, ActionID: "a", Message: workflow.SkipReasonNotAll}, Line{Level: slog.LevelDebug, Step: "a",
+			Msg: "skipped (join allSucceeded: an incoming link did not fire)", Detail: true}},
 		{workflow.Event{Kind: workflow.ActionFinished, ActionID: "a", Status: workflow.Succeeded, Duration: 1500 * time.Microsecond},
 			Line{Level: slog.LevelDebug, Step: "a", Msg: "succeeded in 2ms", Detail: true}},
 		{workflow.Event{Kind: workflow.ActionFinished, ActionID: "a", Status: workflow.Failed, Duration: time.Second}, // core.abort

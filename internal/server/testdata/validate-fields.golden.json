@@ -16,7 +16,7 @@
       "column": 59,
       "path": "$.actions[0].join",
       "severity": "error",
-      "message": "action \"start\": invalid join \"some\" (expected all, first or each)"
+      "message": "action \"start\": invalid join \"some\" (expected all, allSucceeded, first or each)"
     }
   ],
   "workflow": {

@@ -63,9 +63,10 @@
       "properties": {
         "defaultJoin": {
           "type": "string",
-          "description": "When an action with several incoming links starts, if it sets no join: all (every link decided), first or each",
+          "description": "When an action with several incoming links starts, if it sets no join: all (every link decided), allSucceeded (every link fired, else skipped), first or each",
           "enum": [
             "all",
+            "allSucceeded",
             "first",
             "each"
           ],

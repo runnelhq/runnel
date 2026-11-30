@@ -7,7 +7,7 @@ field-values.workflow.yaml:13:9: invalid action id "9lives" (letters, digits, - 
 field-values.workflow.yaml:15:5: action "no-type": missing required field "type"
 field-values.workflow.yaml:17:11: action "bad-type": invalid type "copy" (expected "<namespace>.<name>", e.g. "file.copy")
 field-values.workflow.yaml:20:14: action "bad-values" timeout: invalid duration "30" (examples: 30s, 5m, 2h, 1h30m)
-field-values.workflow.yaml:21:11: action "bad-values": invalid join "any" (expected all, first or each)
+field-values.workflow.yaml:21:11: action "bad-values": invalid join "any" (expected all, allSucceeded, first or each)
 field-values.workflow.yaml:22:18: action "bad-values" joinTimeout: duration "-5m" must not be negative
 field-values.workflow.yaml:24:17: action "bad-values": retry attempts must be at least 1
 field-values.workflow.yaml:25:16: action "bad-values" retry backoff: invalid duration "soon" (examples: 30s, 5m, 2h, 1h30m)
