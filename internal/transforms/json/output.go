@@ -43,11 +43,12 @@ var outputDefinition = transform.Definition{
 }
 
 type output struct {
-	Path     string     `json:"path" doc:"JSON or NDJSON file to write, relative to the project folder or absolute" schema:"required,example=out/orders.json"`
+	Path     string     `json:"path" doc:"JSON or NDJSON file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.json" schema:"required,example=out/orders.json"`
 	Format   string     `json:"format" doc:"json: an array with one record per line; ndjson: one object per line; auto: ndjson for .ndjson and .jsonl, else json" schema:"enum=auto|json|ndjson,default=auto"`
 	IfExists string     `json:"ifExists" doc:"If the file exists: replace it once all records are written, or fail" schema:"enum=replace|fail,default=replace"`
 	Fields   []outField `json:"fields" doc:"Fields to write, in this order; empty: all fields of the records"`
 
+	path   *transform.RunText // path with its expressions, evaluated when the run starts (S79)
 	codecs []*format.Codec
 	tree   []*keyNode // keys of the objects, with fields
 }
@@ -63,6 +64,11 @@ func newOutput(with map[string]any) (transform.Transform, error) {
 	if err := transform.DecodeConfig(with, t); err != nil {
 		return nil, err
 	}
+	path, err := transform.CompileRunText("path", t.Path)
+	if err != nil {
+		return nil, err
+	}
+	t.path = path
 	switch t.Format {
 	case "", formatAuto, formatJSON, formatNDJSON:
 	default:
@@ -167,6 +173,11 @@ func (t *output) ndjson() bool {
 
 func (t *output) Process(ctx context.Context, in <-chan transform.Batch, out *transform.Output) error {
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// From here on, Path is the path of this run (S79); messages name it.
+	var err error
+	if t.Path, err = t.path.Eval(ctx, out.Values()); err != nil {
 		return err
 	}
 	file := paths.Resolve(ctx, t.Path)

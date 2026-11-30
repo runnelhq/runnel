@@ -312,6 +312,33 @@ test("core.log writes a message with expressions (S76)", async ({ page, request 
   await expect(page.getByRole("dialog", { name: "Edit Message" })).toContainText("show · with.message");
 });
 
+test("the path of an output takes expressions evaluated once per run (S79)", async ({ page }) => {
+  await open(page);
+  await page.getByTestId("node-write").click();
+  const path = field(page, "with.path").getByRole("textbox");
+  await expect(path).toHaveText("${OUTPUT}");
+
+  // An expression field: the transform itself is suggested, with its id and type.
+  await path.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("/{{");
+  await expect(page.getByRole("listbox").getByRole("option", { name: /^C transform map/ })).toBeVisible();
+  await page.keyboard.type("transform.");
+  await expect(page.getByRole("listbox").getByRole("option", { name: /^R id string/ })).toBeVisible();
+  await expect(page.getByRole("listbox").getByRole("option", { name: /^R type string/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await path.fill("out/{{ transform.id }}.csv");
+  await path.blur();
+  await expect.poll(() => yaml(page)).toContain("      path: out/{{ transform.id }}.csv\n");
+  await expect(page.getByTestId("error-count")).toHaveCount(0);
+
+  // record is not available: one file per run; the problem shows at the field.
+  await page.getByTestId("node-write").click();
+  await path.fill("out/{{ record.companyName }}.csv");
+  await path.blur();
+  await expect(field(page, "with.path").getByRole("alert")).toContainText("record is not available in path; the path is evaluated once per run");
+});
+
 test("shows the fields of the incoming records and of the links", async ({ page, request }) => {
   // A filter between tag and write that uses a field of the records.
   await request.put(fileURL, {

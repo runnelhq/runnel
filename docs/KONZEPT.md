@@ -159,7 +159,7 @@ Links können deaktiviert werden (bleiben im Design, werden nicht ausgeführt).
     weitere `${…}`; ein Verweis mit Standardwert gilt in der Prüfung nie als fehlende Variable. Secrets haben keinen
     Standardwert (`${secret:NAME:-…}` ist ein Fehler), damit kein Secret in einer Datei des Projekts landet
   - `$${` – ein wörtliches `${`
-  - `{{ expression }}` – Ausdruck in [`expr-lang`](https://github.com/expr-lang/expr), z. B. `{{ formatDate(now(), 'yyyyMMdd') }}`, `{{ record.amount * 1.19 }}` – Details und Funktionsbibliothek: [ADR 0006](adr/0006-ausdruckssprache.md); nutzbar sind nur die Funktionen der Referenz (`runnel catalog --expressions`, seit R5a). Die eigene ID steht seit S78 in `{{ action.id }}` (Workflow: `with` und `forEach` einer Action, nicht in Link-Bedingungen) bzw. `{{ transform.id }}` (Pipeline, gleich für alle Kopien), dazu jeweils `type`
+  - `{{ expression }}` – Ausdruck in [`expr-lang`](https://github.com/expr-lang/expr), z. B. `{{ formatDate(now(), 'yyyyMMdd') }}`, `{{ record.amount * 1.19 }}` – Details und Funktionsbibliothek: [ADR 0006](adr/0006-ausdruckssprache.md); nutzbar sind nur die Funktionen der Referenz (`runnel catalog --expressions`, seit R5a). Die eigene ID steht seit S78 in `{{ action.id }}` (Workflow: `with` und `forEach` einer Action, nicht in Link-Bedingungen) bzw. `{{ transform.id }}` (Pipeline, gleich für alle Kopien), dazu jeweils `type`. Im `path` der Ausgabe-Transforms (`csv.output`, `excel.output`, `json.output`, `xml.output`) werden `{{ … }}` seit S79 einmal je Lauf ausgewertet, ohne `record`, z. B. `path: "out/{{ transform.id }}.csv"` – wie schon im `path` der Datei-Actions
 - Das Projekt wird über `project.yaml` im Ordner des Workflows oder einem übergeordneten Ordner gefunden (wie `.git`).
 - **Relative Pfade** in allen Actions, Transforms und Triggern beziehen sich auf den Projektordner, ohne Projekt auf den
   Ordner der Workflow- bzw. Pipeline-Datei – nie auf das Arbeitsverzeichnis von Runnel
@@ -1545,6 +1545,15 @@ Umgesetzt (Stand S16f): `core.generate-rows`, `core.dummy`, `core.log`, `core.fi
   Umlaute erkennt), außerdem `utf-8`, `windows-1252` und `utf-16` (Little Endian mit BOM, S70b). `ifExists: replace`
   schreibt in eine temporäre Datei und ersetzt die alte erst am Ende – bei einem Fehler bleibt sie unverändert;
   `append` hängt ohne zweite Kopfzeile an, `fail` bricht ab. Zeichen, die es in Windows-1252 nicht gibt, sind ein Fehler.
+- **Pfad der Ausgaben** (S79): `path` von `csv.output`, `excel.output`, `json.output` und `xml.output` darf neben
+  `${…}` Ausdrücke `{{ … }}` enthalten, die **einmal je Lauf** ausgewertet werden, bevor die Datei geöffnet wird – mit
+  `vars`, `params`, `env`, `run` und `transform`, z. B. `out/{{ transform.id }}.csv`,
+  `out/orders-{{ formatDate(today(), 'yyyy-MM-dd') }}.csv` oder `out/{{ run.id }}.json`. `record` gibt es dort nicht
+  (eine Datei je Lauf; „record is not available in path; the path is evaluated once per run“ beim Prüfen, an der
+  Position von `path`). Ergibt der Pfad nichts oder einen Zeilenumbruch bzw. ein anderes Steuerzeichen, oder scheitert
+  der Ausdruck, bricht der Lauf beim Start des Transforms ab; danach gelten die Regeln wie für einen festen Pfad
+  (relativ zum Projektordner, `.xlsx`/`.xlsm` bei `excel.output`, `auto` bei `json.output` nach der Endung des
+  ausgewerteten Pfads). Meldungen im Log nennen den ausgewerteten Pfad.
 - **Formate:** Zahlenmuster aus `#`, `0` und Trennzeichen (`#.##0,00`, `#,##0.00`, `#'##0.00`); Datumsmuster wie bei
   `formatDate` (`dd.MM.yyyy HH:mm`). Ohne Format: `1234.5` und ISO-Daten. Leere Werte sind `null`, außer bei Text.
 

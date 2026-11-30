@@ -41,15 +41,16 @@ var outputDefinition = transform.Definition{
 }
 
 type output struct {
-	Path     string     `json:"path" doc:"Workbook to write (.xlsx or .xlsm), relative to the project folder or absolute" schema:"required,example=out/orders.xlsx"`
+	Path     string     `json:"path" doc:"Workbook to write (.xlsx or .xlsm), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xlsx" schema:"required,example=out/orders.xlsx"`
 	Sheet    string     `json:"sheet" doc:"Name of the sheet; empty: Sheet1" schema:"example=Orders"`
 	Header   *bool      `json:"header" doc:"Whether the first row holds the names of the columns, bold and frozen" schema:"default=true"`
 	IfExists string     `json:"ifExists" doc:"If the workbook exists: replace it once all records are written, fail, or replace only the sheet (sheet) and keep the other sheets, charts and formulas" schema:"enum=replace|fail|sheet,default=replace"`
 	Fields   []outField `json:"fields" doc:"Columns to write, in this order, with a number format; empty: all fields of the records"`
 
-	cols  []string // columns known before the run (fields or a closed schema)
-	heads []string // names in the header, with fields (as or name)
-	codes []string // number format codes of Excel, by field (from format or excelFormat)
+	path  *transform.RunText // path with its expressions, evaluated when the run starts (S79)
+	cols  []string           // columns known before the run (fields or a closed schema)
+	heads []string           // names in the header, with fields (as or name)
+	codes []string           // number format codes of Excel, by field (from format or excelFormat)
 }
 
 // outField is a column of excel.output.
@@ -118,7 +119,11 @@ func newOutput(with map[string]any) (transform.Transform, error) {
 			return nil, err
 		}
 	}
-	if !hasVar(t.Path) && t.Path != "" {
+	var err error
+	if t.path, err = transform.CompileRunText("path", t.Path); err != nil {
+		return nil, err
+	}
+	if !hasVar(t.Path) && !expr.Contains(t.Path) && t.Path != "" {
 		if err := checkExtension(t.Path); err != nil {
 			return nil, err
 		}
@@ -164,6 +169,11 @@ func (t *output) Init(ic *transform.InitContext) (record.Schema, error) {
 
 func (t *output) Process(ctx context.Context, in <-chan transform.Batch, out *transform.Output) error {
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// From here on, Path is the path of this run (S79); messages name it.
+	var err error
+	if t.Path, err = t.path.Eval(ctx, out.Values()); err != nil {
 		return err
 	}
 	if t.Path == "" {

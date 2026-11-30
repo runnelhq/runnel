@@ -37,7 +37,7 @@ Betrachtet wurden:
 
 | Name | Inhalt | Verfügbar in |
 |---|---|---|
-| `record` | Aktueller Datensatz | Pipeline |
+| `record` | Aktueller Datensatz | Pipeline (nicht in Werten, die einmal je Lauf ausgewertet werden, z. B. `path` der Ausgaben, siehe [Nachtrag S79](#nachtrag-2026-11-30-s79)) |
 | `vars` | Alle aufgelösten Variablen (`vars.INBOX`) | überall |
 | `params` | Parameter des Workflows/der Pipeline | überall |
 | `env` | Umgebungsvariablen des Systems | überall |
@@ -416,4 +416,36 @@ Zusage nach ADR 0029 (bestehende Ausdrücke ändern sich nicht):
 - **Ausprobieren** (E25a): Im Kontext eines Laufs steht `action` mit ID und Typ bereit; mit eigenen Daten ist die ID
   die des Felds (`field.action` bzw. `field.transform`), der Typ fehlt, außer die Daten nennen ihn.
 - **Pfade von Ausgabedateien** wie `path` von `csv.output` werten weiterhin keine `{{ … }}` aus (dort gilt nur
-  `${…}`); `transform` ändert daran nichts.
+  `${…}`); `transform` ändert daran nichts. *Überholt durch den [Nachtrag S79](#nachtrag-2026-11-30-s79).*
+
+## Nachtrag 2026-11-30 (S79)
+
+Wunsch des Maintainers: Der Pfad einer Ausgabedatei soll sich aus dem Lauf ergeben, vor allem
+`path: "out/{{ transform.id }}.csv"`. Bisher wertete die Konfiguration eines Transforms `{{ … }}` nur dort aus, wo der
+Transform es ausdrücklich vorsieht (je Datensatz: `core.filter`, `core.switch`, `core.calculate`, `message` von
+`core.log`; einmal je Lauf: `core.constant`). Neu ist eine dritte Stelle der zweiten Art:
+
+- **`path` der Ausgabe-Transforms** `csv.output`, `excel.output`, `json.output` und `xml.output` wertet `{{ … }}`
+  **einmal je Lauf** aus, wenn der Transform startet und bevor er die Datei öffnet. Erlaubt sind die Namen von
+  `core.constant`: `vars`, `params`, `env`, `run` und `transform`. `${…}` wird wie bisher vorher aufgelöst (ADR 0025),
+  beide lassen sich mischen: `${OUT_DIR}/{{ transform.id }}-{{ formatDate(today(), 'yyyy-MM-dd') }}.csv`.
+- **Kein `record`:** Eine Ausgabe schreibt eine Datei je Lauf. Das Aufteilen in Dateien je Datensatz ist eine eigene
+  Semantik (mehrere offene Dateien, `ifExists` je Datei, Grenzen) und nicht Teil dieses Nachtrags. `record` im Pfad ist
+  beim Prüfen ein Fehler an der Position von `path`: `record is not available in path; the path is evaluated once per
+  run` – statt des allgemeinen `unknown name record`.
+- **Prüfen und Lauf:** `runnel validate` und der Editor prüfen Syntax und Namen (mit `${…}` nach dem Ersetzen wie bei
+  `core.constant`). Der ausgewertete Pfad ist erst im Lauf bekannt: Scheitert der Ausdruck, ist das Ergebnis leer oder
+  enthält es einen Zeilenumbruch bzw. ein anderes Steuerzeichen, bricht der Lauf beim Start des Transforms ab
+  (`path: …` in der Meldung), bevor etwas geschrieben ist. Danach gelten die Regeln eines festen Pfads unverändert:
+  relativ zum Projektordner (ADR 0020), Endung `.xlsx`/`.xlsm` bei `excel.output`, `format: auto` von `json.output`
+  nach der Endung. Meldungen im Log nennen den ausgewerteten Pfad (ADR 0020: „wie er in der Datei steht“ gilt für
+  Pfade ohne Ausdruck).
+- **Position von Fehlern:** Fehler der Konfiguration, die ein Feld betreffen, zeigt die Prüfung jetzt an diesem Feld
+  (`$.transforms[i].with.path`) statt an `with` (`transform.FieldError`); bisher nur für `path` genutzt.
+- **Umsetzung:** `transform.RunText` (Kompilieren in `New`, Auswerten mit `Output.Values` in `Process`), gemeinsam für
+  die vier Ausgaben; nichts geschieht je Datensatz, daher kein Benchmark.
+- **Zusage (ADR 0029):** additiv. Ein Pfad mit `{{` wurde bisher wörtlich als Dateiname genommen; jetzt ist er ein
+  Ausdruck, auch wenn das `{{` erst aus einer Variablen `${…}` kommt (wie bei `core.constant`). Solche Dateinamen sind
+  ungewöhnlich; die Beispiele und Tests enthielten keine. Datei-Actions (`file.write` u. a.) werten `{{ … }}` im
+  Pfad schon immer aus; Pipelines verhalten sich damit wie Workflows. Plugin-Transforms sind nicht betroffen (der Host
+  wertet ihre `config` nicht aus, ADR 0019).

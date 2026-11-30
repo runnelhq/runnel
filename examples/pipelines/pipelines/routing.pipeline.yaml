@@ -1,7 +1,8 @@
 # Branches in a pipeline, the usual way (best practice):
 #   runnel run examples/pipelines/pipelines/routing.pipeline.yaml
 # 1. Errors as a branch: a row whose amount is not a number ("k. A.") goes over the error
-#    link to out/orders-rejected.csv instead of stopping the pipeline.
+#    link to out/orders-rejected.csv instead of stopping the pipeline. The path takes the
+#    id of the transform: {{ … }} in the path of an output is evaluated once per run.
 # 2. Split by condition with core.switch: every record goes to exactly one branch, the
 #    first case that is true decides (unpaid before large). else catches the rest,
 #    so no record is dropped without notice.
@@ -34,7 +35,7 @@ transforms:
   - id: rejected
     type: csv.output
     with:
-      path: out/orders-rejected.csv
+      path: "out/orders-{{ transform.id }}.csv"
       delimiter: ";"
   - id: route
     type: core.switch
