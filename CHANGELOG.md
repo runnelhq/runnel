@@ -93,6 +93,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Variablen in Zeitangaben von Workflows** (K2): `timeout` und `joinTimeout` einer Action, `retry.backoff` und
+  `settings.timeout` dürfen `${…}` enthalten, z. B. `timeout: ${IMPORT_TIMEOUT}` oder `${MINUTES}m`, statt mit
+  `invalid duration "${T}"` abgelehnt zu werden. Wie bei Zahlenfeldern prüft `runnel validate` einen festen Wert, eine
+  Variable der Start des Laufs, mit derselben Meldung und Position. Secrets sind dort nicht erlaubt; Zeitangaben der
+  Trigger bleiben feste Werte.
 - **Syntaxfehler in `json.input` an der richtigen Stelle** (K17): Ein Fehler in einem verschachtelten Objekt oder
   einer Liste, in einem Teil, den `records:` überspringt, oder in einem Text bzw. einer Zahl wird mit Zeile und Spalte
   der fehlerhaften Stelle gemeldet statt am Anfang des Werts; endet die Datei mitten in einem Wert, nennt die Meldung

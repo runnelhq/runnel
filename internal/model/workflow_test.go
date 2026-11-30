@@ -306,6 +306,14 @@ actions:
 `, []string{
 			`x.workflow.yaml:5:40: action "a": parallel is only possible with forEach`,
 		}},
+		// Durations with ${…} are checked when the run starts (K2), fixed ones here.
+		{"durations with variables", `settings: { timeout: "${RUN}" }
+actions:
+  - { id: a, type: core.log, timeout: "${T}m", joinTimeout: "${T}", retry: { attempts: 2, backoff: "${T}" } }
+  - { id: b, type: core.log, timeout: soon }
+`, []string{
+			`x.workflow.yaml:7:39: action "b" timeout: invalid duration "soon" (examples: 30s, 5m, 2h, 1h30m)`,
+		}},
 		{"forEach as plain text", `actions:
   - { id: a, type: core.log, forEach: "a,b", with: { message: "{{ row }}" } }
 `, []string{

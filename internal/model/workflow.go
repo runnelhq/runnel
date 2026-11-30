@@ -313,7 +313,11 @@ func (c *workflowCheck) checkWith(path, label string, v any, roots []string) {
 	}
 }
 
+// duration checks a fixed duration; one with ${…} is checked when the run starts (K2).
 func (c *workflowCheck) duration(path, label string, d Duration) {
+	if d.Deferred() {
+		return
+	}
 	if _, err := d.Value(); err != nil {
 		c.add(path, "%s: %v", label, err)
 	}
