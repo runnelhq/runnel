@@ -97,14 +97,14 @@ func (s *Server) handleDetectFields(w http.ResponseWriter, r *http.Request) {
 	if env != nil {
 		res.Environment = env.Name
 	}
-	with, err := pipeline.ExpandConfig(t.With, model.PipelineScope(p, project, env, nil, runs.LocalSecrets()))
+	with, err := pipeline.ExpandConfig(t.With, model.PipelineScope(p, project, env, nil, s.secrets))
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, "the configuration of "+t.ID+" cannot be resolved: "+err.Error())
 		return
 	}
 	res.Variables = hasVariables(t.With)
 	// Transforms of plugins get the connections they name resolved (S50b).
-	resolve, mask := runs.ConnectionResolver(project, env)
+	resolve, mask := runs.ConnectionResolver(project, env, s.secrets)
 	ctx := connection.WithResolver(paths.WithBase(r.Context(), s.dir), resolve)
 	if res.Detection, err = def.DetectFields(ctx, with, transform.DetectLimit); err != nil {
 		problem := fieldsProblem{Error: mask.String(err.Error()), BaseDir: filepath.Clean(s.dir)}

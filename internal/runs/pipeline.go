@@ -43,6 +43,8 @@ type PipelineSpec struct {
 	Respond action.Responder
 	// History: see Spec.History.
 	History string
+	// Secrets: see Spec.Secrets.
+	Secrets model.LocalSecrets
 	// NoOnError: see Spec.NoOnError.
 	NoOnError bool
 	// Preview runs only a part of the pipeline as data preview (S44); nil: all of it.
@@ -100,8 +102,8 @@ func PreparePipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 	if errs := append(pl.CheckSQL(check.TransformSQLField(spec.Registry)), pl.CheckScript(check.TransformScriptField(spec.Registry))...); len(errs) > 0 {
 		return p, errs
 	}
-	scope, mask := secretScope(model.PipelineScope(pl, p.Project, p.Env, spec.Params, LocalSecrets()))
-	conns := connectionResolver(p.Project, p.Env, mask)
+	scope, mask := secretScope(model.PipelineScope(pl, p.Project, p.Env, spec.Params, spec.Secrets))
+	conns := connectionResolver(p.Project, p.Env, spec.Secrets, mask)
 	if errs := check.ResolveConnections(check.PipelineSteps(pl, spec.Registry), conns); len(errs) > 0 {
 		return p, errs
 	}

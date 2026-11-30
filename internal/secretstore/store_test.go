@@ -232,18 +232,38 @@ func TestNoKey(t *testing.T) {
 	}
 }
 
-func TestDefault(t *testing.T) {
+func TestUser(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", t.TempDir())
-	u, err := Default()
+	u, err := User()
 	if err != nil || !strings.HasSuffix(u.Dir, filepath.Join("runnel", "secrets")) || u.Machine {
 		t.Fatalf("%+v %v", u, err)
 	}
-	svc := &Store{Dir: t.TempDir(), Machine: true}
-	SetDefault(svc)
-	defer SetDefault(nil)
-	if d, _ := Default(); d != svc {
-		t.Errorf("default %+v", d)
+}
+
+// A Source reads from the store it returns at each use; its error is returned by Get
+// and Has.
+func TestSource(t *testing.T) {
+	s, project := newStore(t)
+	if err := s.Set(project, "pw", "Pa55word!", now); err != nil {
+		t.Fatal(err)
+	}
+	src := Fixed(s)
+	if d, err := src(); d != s || err != nil {
+		t.Fatalf("fixed %+v %v", d, err)
+	}
+	if v, ok, err := src.Get(project, "pw"); err != nil || !ok || v != "Pa55word!" {
+		t.Errorf("Get = %q, %v, %v", v, ok, err)
+	}
+	if ok, err := src.Has(project, "other"); err != nil || ok {
+		t.Errorf("Has = %v, %v", ok, err)
+	}
+	broken := Source(func() (*Store, error) { return nil, errors.New("no folder") })
+	if _, _, err := broken.Get(project, "pw"); err == nil || err.Error() != "no folder" {
+		t.Errorf("Get: %v", err)
+	}
+	if _, err := broken.Has(project, "pw"); err == nil || err.Error() != "no folder" {
+		t.Errorf("Has: %v", err)
 	}
 }
 

@@ -47,6 +47,7 @@ func preparePipelineRun(out, errOut io.Writer, file string, opts runOptions) (*c
 		Trigger:    runTriggerCLI,
 		Observer:   func(e pipeline.Event) { logger.event(e) },
 		NoOnError:  opts.noOnError,
+		Secrets:    userSecrets(),
 	})
 	printDiags(errOut, p.Warnings)
 	if err != nil {

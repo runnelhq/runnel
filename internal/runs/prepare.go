@@ -68,6 +68,10 @@ type Spec struct {
 	// StepData keeps the input and output of each step in memory for the editor (E23a):
 	// only for the runs started in the editor, never for called workflows.
 	StepData bool
+	// Secrets is the local secret store ${secret:local/…} is read from (ADR 0022), e.g.
+	// secretstore.Source(secretstore.User), or that of the Windows service; passed on to
+	// called workflows and pipelines. nil: the store local is not available.
+	Secrets model.LocalSecrets
 
 	// chain lists the workflows that called this one (core.run-workflow).
 	chain []caller
@@ -152,11 +156,11 @@ func Prepare(spec Spec) (*Prepared, error) {
 	if p.Env != nil {
 		envName = p.Env.Name
 	}
-	scope, mask := secretScope(model.Scope(w, p.Project, p.Env, spec.Params, LocalSecrets()))
+	scope, mask := secretScope(model.Scope(w, p.Project, p.Env, spec.Params, spec.Secrets))
 	if errs := resolveSecrets(w, scope, spec.Registry); len(errs) > 0 {
 		return p, errs
 	}
-	conns := connectionResolver(p.Project, p.Env, mask)
+	conns := connectionResolver(p.Project, p.Env, spec.Secrets, mask)
 	if errs := check.ResolveConnections(check.WorkflowSteps(w, spec.Registry), conns); len(errs) > 0 {
 		return p, errs
 	}

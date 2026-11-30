@@ -120,6 +120,7 @@ func prepareRun(out, errOut io.Writer, file string, opts runOptions) (*cliRun, e
 		Trigger:    runTriggerCLI,
 		Observer:   func(e workflow.Event) { logger.event(e) },
 		NoOnError:  opts.noOnError,
+		Secrets:    userSecrets(),
 	})
 	printDiags(errOut, p.Warnings)
 	if err != nil {

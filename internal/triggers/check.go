@@ -32,8 +32,9 @@ func TargetParams(t *model.Trigger, projectDir string) ([]model.Parameter, strin
 // CheckTrigger checks what a trigger refers to (roadmap S37): the target exists in the
 // project and has no errors, the environment exists and the parameters fit the target
 // like those of a call (CheckCalls). p is the project of the trigger; it may be nil if
-// the project could not be loaded.
-func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string) model.Errors {
+// the project could not be loaded. local is the store local the trigger reads its
+// secrets from (ADR 0022); nil: not available.
+func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string, local model.LocalSecrets) model.Errors {
 	var errs model.Errors
 	if p != nil && t.Environment != "" && p.Environments[t.Environment] == nil {
 		names := p.EnvironmentNames()
@@ -44,7 +45,7 @@ func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string) model.E
 		errs = append(errs, t.ErrorAt("$.environment", "environment %q not found (%s)", t.Environment, hint))
 	}
 	errs = append(errs, checkCatchUp(t)...)
-	t.UseSecrets(model.SecretLookup(p, triggerEnvironment(t, p), runs.LocalSecrets()))
+	t.UseSecrets(model.SecretLookup(p, triggerEnvironment(t, p), local))
 	params, what, err := TargetParams(t, projectDir)
 	if located, ok := errors.AsType[*model.Error](err); ok {
 		return append(errs, located)

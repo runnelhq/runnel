@@ -96,6 +96,11 @@ func newSecretCommand() *cobra.Command {
 	return cmd
 }
 
+// userSecrets is the local secret store the commands read ${secret:local/…} from (runs,
+// validate, triggers, serve): that of the user. The Windows service passes its own
+// (serviceSecrets) to the server.
+func userSecrets() secretstore.Source { return secretstore.User }
+
 func serviceSecrets() *secretstore.Store {
 	return &secretstore.Store{Dir: winsvc.SecretsDir(), Machine: true}
 }

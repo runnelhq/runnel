@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/secretstore"
 )
 
 func project(t *testing.T, files map[string]string) string {
@@ -48,7 +49,7 @@ func TestCheckTrigger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if errs := CheckTrigger(trigger(t, "target: workflows/target.workflow.yaml\nenvironment: dev\nparams: { DAYS: 3, MODE: full }\n"), p, dir); len(errs) != 0 {
+	if errs := CheckTrigger(trigger(t, "target: workflows/target.workflow.yaml\nenvironment: dev\nparams: { DAYS: 3, MODE: full }\n"), p, dir, nil); len(errs) != 0 {
 		t.Errorf("valid trigger: %v", errs)
 	}
 	for _, c := range []struct{ body, want string }{
@@ -60,7 +61,7 @@ func TestCheckTrigger(t *testing.T) {
 		{"target: workflows/target.workflow.yaml\nparams: { DAYS: 1, WEEKS: 2 }\n", "parameter WEEKS is not declared by workflow workflows/target.workflow.yaml (declared: DAYS, MODE)"},
 		{"target: workflows/target.workflow.yaml\nenvironment: prod\nparams: { DAYS: 1 }\n", `environment "prod" not found (environments: dev)`},
 	} {
-		errs := CheckTrigger(trigger(t, c.body), p, dir)
+		errs := CheckTrigger(trigger(t, c.body), p, dir, nil)
 		if len(errs) == 0 || !strings.Contains(errs.Error(), c.want) {
 			t.Errorf("%q: got %v, want %q", c.body, errs, c.want)
 		}
@@ -95,10 +96,10 @@ actions:
 		}
 		return tr
 	}
-	if errs := CheckTrigger(file("  param: FILE\n", ""), p, dir); len(errs) != 0 {
+	if errs := CheckTrigger(file("  param: FILE\n", ""), p, dir, nil); len(errs) != 0 {
 		t.Errorf("each: %v", errs)
 	}
-	if errs := CheckTrigger(file("  param: FILES\n  mode: batch\n", "params: { FILE: x }\n"), p, dir); len(errs) != 0 {
+	if errs := CheckTrigger(file("  param: FILES\n  mode: batch\n", "params: { FILE: x }\n"), p, dir, nil); len(errs) != 0 {
 		t.Errorf("batch: %v", errs)
 	}
 	for _, c := range []struct{ with, params, want string }{
@@ -109,7 +110,7 @@ actions:
 		{"  param: KIND\n", "params: { FILE: x }\n", "allows only some values (enum)"},
 		{"  param: FILES\n  mode: batch\n", "", "missing required parameter FILE"},
 	} {
-		errs := CheckTrigger(file(c.with, c.params), p, dir)
+		errs := CheckTrigger(file(c.with, c.params), p, dir, nil)
 		if len(errs) == 0 || !strings.Contains(errs.Error(), c.want) {
 			t.Errorf("%q %q: got %v, want %q", c.with, c.params, errs, c.want)
 		}
@@ -134,12 +135,11 @@ func TestCheckHTTPTrigger(t *testing.T) {
 		return tr
 	}
 	t.Setenv("RUNNEL_TEST_TOKEN", "x")
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // an empty local secret store
-	t.Setenv("LOCALAPPDATA", t.TempDir())
-	if errs := CheckTrigger(http("/days/{DAYS}", `{ token: "${env:RUNNEL_TEST_TOKEN}" }`, "params: { MODE: full }\n"), p, dir); len(errs) != 0 {
+	local := secretstore.Fixed(&secretstore.Store{Dir: t.TempDir()}) // an empty local secret store
+	if errs := CheckTrigger(http("/days/{DAYS}", `{ token: "${env:RUNNEL_TEST_TOKEN}" }`, "params: { MODE: full }\n"), p, dir, nil); len(errs) != 0 {
 		t.Errorf("valid: %v", errs)
 	}
-	if errs := CheckTrigger(http("/run", "none", ""), p, dir); len(errs) != 0 {
+	if errs := CheckTrigger(http("/run", "none", ""), p, dir, nil); len(errs) != 0 {
 		t.Errorf("DAYS may come with the request: %v", errs)
 	}
 	for _, c := range []struct{ path, auth, params, want string }{
@@ -152,7 +152,7 @@ func TestCheckHTTPTrigger(t *testing.T) {
 		{"/x", `{ token: "${secret:import-token}" }`, "", `secret "import-token" is not set in the local secret store of this project`},
 		{"/x", `{ token: "${secret:env/RUNNEL_TEST_UNSET}" }`, "", "environment variable RUNNEL_TEST_UNSET is not set (secret store env)"},
 	} {
-		errs := CheckTrigger(http(c.path, c.auth, c.params), p, dir)
+		errs := CheckTrigger(http(c.path, c.auth, c.params), p, dir, local)
 		if len(errs) == 0 || !strings.Contains(errs.Error(), c.want) {
 			t.Errorf("%s %s: got %v, want %q", c.path, c.params, errs, c.want)
 		}
@@ -176,7 +176,7 @@ func TestHTTPTriggerSecretToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("RUNNEL_TEST_TOKEN", "t0ken-from-secret")
-	if errs := CheckTrigger(tr, p, dir); len(errs) != 0 {
+	if errs := CheckTrigger(tr, p, dir, nil); len(errs) != 0 {
 		t.Fatalf("valid: %v", errs)
 	}
 	for header, want := range map[string]bool{"Bearer t0ken-from-secret": true, "Bearer wrong": false, "": false} {

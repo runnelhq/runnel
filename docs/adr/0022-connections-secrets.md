@@ -752,8 +752,8 @@ S39d ist geteilt (Store und CLI vor DPAPI und Dienst): S39d1 setzt den Store mit
   Konto des Dienstes (LocalService, NetworkService oder ein eigenes) Lesen dazu und nennt den Ordner in seiner
   Ausgabe. Ein vorhandener Ordner behält seine Rechte, damit dieses Lesen bleibt. Ohne Administratorrechte endet
   `set`/`delete --service` mit „… (run the console as administrator)“. Andere Systeme melden „exists only on Windows“.
-  `runnel service run` setzt diesen Store als Store des Prozesses (`secretstore.SetDefault`): Läufe, Trigger und
-  `GET /api/v1/secrets` des Dienstes lesen daraus; `runnel serve`, `run` und `validate` weiter aus dem des Benutzers.
+  `runnel service run` gibt diesen Store dem Server mit (`server.Options.Secrets`, ohne globalen Zustand): Läufe,
+  Trigger und `GET /api/v1/secrets` des Dienstes lesen daraus; `runnel serve`, `run` und `validate` weiter aus dem des Benutzers.
   Administratoren des Rechners können die Werte lesen; das ist bei Diensten ohnehin so (sie könnten das Konto des
   Dienstes nutzen).
 - **`runnel secret missing [projektordner]`:** nennt je Environment jedes `${secret:…}` des Projekts, das in seiner

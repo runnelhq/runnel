@@ -17,6 +17,7 @@ import (
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/history"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/secretstore"
 	"github.com/runnelhq/runnel/internal/server"
 	"github.com/runnelhq/runnel/internal/transforms"
 	"github.com/runnelhq/runnel/internal/version"
@@ -61,7 +62,7 @@ func newServeCommand() *cobra.Command {
 			}
 			return runServer(cmd.Context(), serveConfig{Dir: dir, Port: port, StopTimeout: stopTimeout, Triggers: listen, TLSDir: userTLSDir(),
 				HistoryDir: historyDir, Logger: logger, Log: func(m string) { logger.Info(m) }, Warn: func(m string) { logger.Warn(m) },
-				Print: func(msg string) { cmd.Println(msg) }, StopHint: "; press Ctrl+C to stop", AllowNoProject: true})
+				Print: func(msg string) { cmd.Println(msg) }, StopHint: "; press Ctrl+C to stop", AllowNoProject: true, Secrets: userSecrets()})
 		},
 	}
 	cmd.Flags().IntVar(&port, "port", DefaultPort, "TCP port on 127.0.0.1 (0 picks a free port)")
@@ -95,6 +96,9 @@ type serveConfig struct {
 	// AllowNoProject serves Dir without a project: the editor then offers to create one
 	// there (R10, "runnel serve"; not the Windows service).
 	AllowNoProject bool
+	// Secrets is the local secret store of runs, triggers and the editor: that of the
+	// user ("runnel serve") or of the Windows service.
+	Secrets secretstore.Source
 }
 
 // findProject returns the project directory of dir: dir or the first directory above
@@ -150,7 +154,8 @@ func runServer(ctx context.Context, c serveConfig) error {
 		return err
 	}
 	srv, err := server.Open(server.Options{Dir: root, Registry: actions.Builtin(), Transforms: transforms.Builtin(), Log: c.Log, Warn: c.Warn,
-		TriggerListen: c.Triggers.Address, TriggerTLS: tlsConfig, HistoryDir: c.HistoryDir, Logger: c.Logger})
+		TriggerListen: c.Triggers.Address, TriggerTLS: tlsConfig, HistoryDir: c.HistoryDir, Logger: c.Logger,
+		Secrets: c.Secrets})
 	if err != nil {
 		return err
 	}
