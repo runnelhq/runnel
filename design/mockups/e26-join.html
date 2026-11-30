@@ -2,7 +2,8 @@
 <!--
   Mockup E26 – Join mode allSucceeded in the editor (ADR 0003, addendum K3): a symbol for each
   join mode at nodes with several incoming links (∧ all, ∨ first, ⇉ each and the new one for
-  allSucceeded, two variants), the fourth choice "All succeeded" with a help line in the
+  allSucceeded, ∧✔), shown only when a node's join differs from the project default, the
+  fourth choice "All succeeded" with a help line and the field "Join timeout" in the
   properties panel, the same choice for settings.defaultJoin in the form of project.yaml, and
   a step skipped by allSucceeded after a run. Builds on the approved mockups E5 (canvas),
   E7 (properties), E20 (form of project.yaml) and E23/E23d (data per step, links in the last
@@ -11,7 +12,6 @@
   Query parameters:
     theme = light | dark                                     (default light)
     state = canvas | panel | project | skipped               (default canvas)
-    variant = a | b                  symbol for allSucceeded on the canvas (default a, proposed)
     controls = 0                    hides the mockup control bar (screenshots)
 -->
 <html lang="en">
@@ -334,8 +334,6 @@
   /* New in E26: symbol of the join mode in the chip above a node */
   .join .s { display: inline-flex; align-items: baseline; margin-right: 4px; font-family: var(--rn-font-sans); font-size: 11px; font-weight: 700; color: var(--foreground); }
   .join .s .ck { font-size: 8px; margin-left: 1px; transform: translateY(-3px); color: var(--link-success); }
-  .join.def { border-style: dashed; }
-  .join.def .from { margin-left: 4px; font-family: var(--rn-font-sans); color: var(--muted-foreground); }
   .node.hover .join.this { border-color: var(--ring); color: var(--foreground); }
   .tooltip { position: absolute; z-index: 5; max-width: 340px; padding: 6px 10px; border-radius: var(--rn-radius-md); background: var(--popover);
              color: var(--popover-foreground); border: 1px solid var(--border); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-xs); line-height: 1.4; }
@@ -380,22 +378,10 @@
   .fld .help b { color: var(--foreground); font-weight: 600; }
   .optsym { display: inline-flex; align-items: baseline; justify-content: center; min-width: 22px; font-family: var(--rn-font-sans); font-weight: 700; }
   .optsym .ck { font-size: 8px; margin-left: 1px; transform: translateY(-3px); color: var(--link-success); }
-          border: 1px solid var(--border); border-radius: var(--rn-radius-md); box-shadow: var(--rn-shadow-lg); padding: 4px; font-size: var(--rn-text-xs); }
   .ctx { margin-top: 6px; padding: 8px 10px; border-radius: var(--rn-radius-md); background: var(--muted); font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
   .ctx table { border-collapse: collapse; width: 100%; }
   .ctx td { padding: 2px 8px 2px 0; vertical-align: top; }
   .ctx td:first-child { white-space: nowrap; color: var(--foreground); font-family: var(--rn-font-mono); }
-
-  /* Variants of the symbol (mockup only, not part of the design) */
-  .vcard { position: absolute; right: 16px; bottom: 16px; z-index: 6; width: 420px; padding: 10px 12px; border-radius: var(--rn-radius-md);
-           background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); font: 11px/1.5 var(--rn-font-mono); border: 1px dashed var(--rn-tiefe-700); }
-  .vcard b { color: var(--rn-tiefe-0); }
-  .vcard table { border-collapse: collapse; width: 100%; margin: 6px 0; }
-  .vcard th { text-align: left; font-weight: 600; color: var(--rn-tiefe-0); padding: 2px 6px 4px 0; }
-  .vcard td { padding: 3px 6px 3px 0; }
-  .vcard .join { position: static; }
-  .vcard .v { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--rn-strom-300); color: var(--rn-tiefe-950); font-weight: 700; margin-right: 4px; }
-  .vcard p { margin: 4px 0 0; font-family: var(--rn-font-sans); }
 
   .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font: 12px/1 var(--rn-font-mono);
                    background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
@@ -407,7 +393,7 @@
 <div class="mock-controls" id="mock">
   <b>Mockup E26</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
   <a data-state="canvas" href="#">canvas</a> <a data-state="panel" href="#">panel</a> <a data-state="project" href="#">project</a>
-  <a data-state="skipped" href="#">skipped</a> · symbol: <a data-variant="a" href="#">A</a> <a data-variant="b" href="#">B</a>
+  <a data-state="skipped" href="#">skipped</a>
 </div>
 
 <div class="app" id="app">
@@ -452,14 +438,12 @@
   const params = new URLSearchParams(location.search);
   const theme = params.get("theme") === "dark" ? "dark" : "light";
   const state = params.get("state") || "canvas";
-  const variant = params.get("variant") === "b" ? "b" : "a";
   document.documentElement.dataset.theme = theme;
   if (params.get("controls") === "0") document.getElementById("mock").remove();
   else {
     document.getElementById("app").classList.add("with-controls");
-    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}&variant=${variant}`);
-    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}&variant=${variant}`);
-    document.querySelectorAll("[data-variant]").forEach(a => a.href = `?theme=${theme}&state=${state}&variant=${a.dataset.variant}`);
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
   }
   const icon = (d, size = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${size}px;height:${size}px">${d}</svg>`;
   const chev = '<svg class="i chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
@@ -494,9 +478,8 @@
   const kindText = { success: "On success", failure: "On failure", always: "Always", expression: "If" };
 
   // ---------- Join modes: symbol, name and tooltip (new in E26) ----------
-  // Variant A (proposed): ∧ of "all" with the ✔ of the success link. Variant B: ∀ ("for all").
-  const symA = '∧<span class="ck">✔</span>', symB = "∀";
-  const joinSym = (mode, v = variant) => ({ all: "∧", first: "∨", each: "⇉", allSucceeded: v === "b" ? symB : symA })[mode];
+  // allSucceeded: ∧ of "all" with the ✔ of the success link (decided by the maintainer).
+  const joinSym = (mode) => ({ all: "∧", first: "∨", each: "⇉", allSucceeded: '∧<span class="ck">✔</span>' })[mode];
   const joinTip = {
     all: "starts once every incoming link is decided and at least one was followed",
     allSucceeded: "starts when every incoming link was followed; skipped as soon as one is not",
@@ -504,15 +487,14 @@
     each: "runs once for each incoming link that is followed",
   };
   const joinName = { all: "all", allSucceeded: "all succeeded", first: "first", each: "each" };
-  const chip = (mode, o = {}) => {
-    const title = `Join: ${joinName[mode]} – ${joinTip[mode]}${o.def ? " (project default, settings.defaultJoin)" : ""}`;
-    return `<span class="join ${o.def ? "def" : ""} ${o.cls || ""}" title="${title}"><span class="s">${joinSym(mode, o.v)}</span>join: ${mode}${o.def ? '<span class="from">· default</span>' : ""}</span>`;
-  };
+  // The chip shows only when the node's join differs from the project default (settings.defaultJoin, else all).
+  const chip = (mode, o = {}) =>
+    `<span class="join ${o.cls || ""}" title="Join: ${joinName[mode]} – ${joinTip[mode]}"><span class="s">${joinSym(mode)}</span>join: ${mode}</span>`;
 
   // ---------- The workflow: workflows/nightly-report.workflow.yaml ----------
   // start → export-orders, export-customers (in parallel). Both on success → build-report (join: allSucceeded):
   // the report needs both exports. Both always → audit (join: each). Both on failure → alert (join: first).
-  // build-report and alert always → notify (no join: the project default, all).
+  // build-report and alert always → notify (no join: the project default, all – so no chip).
   // In the run (state skipped) export-customers fails after 0.3 s: build-report is skipped at once.
   const ran = state === "skipped";
   const sel = { canvas: null, panel: "build-report", skipped: "build-report" }[state];
@@ -523,7 +505,7 @@
     { id: "build-report", type: "file.write", x: 596, y: 0, st: "skipped", join: "allSucceeded" },
     { id: "audit", type: "core.log", x: 596, y: 200, st: "succeeded", d: "0 s", join: "each" },
     { id: "alert", type: "mail.send", x: 596, y: 400, st: "succeeded", d: "0.9 s", join: "first" },
-    { id: "notify", type: "mail.send", x: 886, y: 200, st: "succeeded", d: "1.0 s", join: "all", def: true },
+    { id: "notify", type: "mail.send", x: 886, y: 200, st: "succeeded", d: "1.0 s" },
   ];
   const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
   // Links in the order of the file, with their outcome in the run: yes = followed, no = not followed, ne = not evaluated.
@@ -628,7 +610,7 @@
       const sub = st && st !== "skipped" ? `${n.type} · <span class="dur">${n.d}</span>` : n.type;
       const mark = !st ? "" : st === "succeeded" ? '<span class="marker succeeded" title="succeeded">✔</span>'
         : st === "failed" ? '<span class="marker failed" title="failed">✖</span>' : '<span class="marker skipped" title="skipped">–</span>';
-      const chips = n.join ? `<span class="chips">${chip(n.join, { def: n.def, cls: n.id === "build-report" ? "this" : "" })}</span>` : "";
+      const chips = n.join ? `<span class="chips">${chip(n.join, { cls: n.id === "build-report" ? "this" : "" })}</span>` : "";
       const sign = st && st !== "skipped" ? `<span class="datasign" title="Data of the last run – click to show">${icon(I.braces, 10)}</span>` : "";
       const hover = state === "canvas" && n.id === "build-report" ? "hover" : "";
       return `<div class="node ${n.id === sel ? "selected" : ""} ${st === "skipped" ? "dim" : ""} ${hover}" style="left:${n.x}px;top:${n.y}px">
@@ -652,14 +634,6 @@
       canvas.insertAdjacentHTML("beforeend", `<div class="tooltip" role="tooltip" style="left:${tx - 2}px;top:${ty - 78}px">
         <b>Join: all succeeded</b> <span class="mono" style="font-size:10px;color:var(--muted-foreground)">join: allSucceeded</span>
         <small>Starts when every incoming link was followed; skipped as soon as one is not.</small></div>`);
-      // Both variants for comparison (mockup only).
-      const vrow = (mode) => `<tr><td>${mode}</td><td>${chip(mode, { v: "a" })}</td><td>${chip(mode, { v: "b" })}</td></tr>`;
-      canvas.insertAdjacentHTML("beforeend", `<div class="vcard" aria-label="Variants of the symbol (mockup only)">
-        <b>Mockup only · symbol for allSucceeded</b> (canvas shows ${variant.toUpperCase()})
-        <table><thead><tr><th>join</th><th><span class="v">A</span>proposed</th><th><span class="v">B</span>alternative</th></tr></thead>
-          <tbody>${vrow("all")}${vrow("allSucceeded")}${vrow("first")}${vrow("each")}</tbody></table>
-        <p><b>A</b> ∧ of all with the ✔ of the success link: a stricter all, readable without the tooltip.
-          <b>B</b> ∀ “for all”: short, but says the same as ∧ and nothing about success.</p></div>`);
     }
 
     // ---------- Status bar ----------
@@ -728,6 +702,8 @@
             <div class="seg joins" role="radiogroup" aria-label="Join">${segBtn("all", "All")}${segBtn("allSucceeded", "All succeeded")}${segBtn("first", "First")}${segBtn("each", "Each")}</div>
             <div class="help"><b>All succeeded:</b> starts only when every incoming link is followed; if one is not (e.g. its source failed), the action is skipped.
               <b>All</b> also starts when some links were not followed.</div></div>
+          <div class="field"><label>Join timeout<span class="key">joinTimeout</span></label><div class="input mono ph"></div>
+            <div class="help">Longest wait after the first incoming link, e.g. 30m; then the action fails. Empty: no limit</div></div>
         </div>`;
       props = `<div class="ph">${tile("file.write")}<div><h3>Write File</h3><div class="t">file.write</div></div></div>
         <p class="ph-desc">Writes text to a file, e.g. a report or a list of values</p>${last}
