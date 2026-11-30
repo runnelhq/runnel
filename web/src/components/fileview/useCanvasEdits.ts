@@ -18,7 +18,7 @@ import {
   type WorkflowEdit,
 } from "../../workflow";
 import type { Selection } from "../Canvas";
-import type { SettableKind } from "../LinkEdge";
+import type { SettableKind } from "../LinkKinds";
 import type { FieldValue, LinkChange } from "../properties/types";
 import { count, type Doc, type Positions, type Setter, type Toast } from "./types";
 

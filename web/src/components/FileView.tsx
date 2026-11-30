@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isYAML, kindOf } from "../files";
 import { graphOf, type GraphKind } from "../workflow";
-import { Canvas, type Selection } from "./Canvas";
+import type { Selection } from "./Canvas";
 import type { BottomTab } from "./BottomPanel";
 import { RunDialog } from "./RunDialog";
 import { RunInfoBar } from "./RunInfoBar";
@@ -16,8 +16,7 @@ import { PluginActions, PluginView, TrustDialog } from "./PluginView";
 import { pluginFile, reloadPlugin, untrustPlugin } from "../plugins";
 import { TriggerForm } from "./TriggerForm";
 import { SettingsForm } from "./SettingsForm";
-import { MarkdownView } from "./MarkdownView";
-import { YamlEditor } from "./YamlEditor";
+import { Canvas, MarkdownView, YamlEditor, preloadFields } from "./lazy";
 import { HelpPanel } from "./HelpPanel";
 import { PropertiesPanel } from "./PropertiesPanel";
 import type { OnErrorChoices } from "./properties/types";
@@ -105,6 +104,11 @@ export function FileView(props: {
   // Connections, triggers, environments and project.yaml open as a form (mockups S39b,
   // E20), plugin.yaml as the overview of its plugin (S52b1); "canvas" is the form there.
   const isForm = isConnection || isTrigger || settingsKind !== null || isPlugin;
+  // The fields of the properties panel and the forms are loaded on demand; starting early,
+  // they are usually there when they are shown.
+  useEffect(() => {
+    if (isGraph || isForm) preloadFields();
+  }, [isGraph, isForm]);
   const [testResult, setTestResult] = useState<TestResult | null>(null);
   const [toast, setToast] = useToast();
   const [selection, setSelection] = useState<Selection>({ actions: [], links: [] });

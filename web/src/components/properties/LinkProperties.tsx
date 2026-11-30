@@ -3,7 +3,7 @@ import { useCatalog } from "../../catalog";
 import type { ExprContext } from "../../expressions";
 import { linkKind, type TransformSchemas } from "../../workflow";
 import { TrashIcon } from "../Icons";
-import { linkColors, linkSymbols, type SettableKind } from "../LinkEdge";
+import { linkColors, linkSymbols, type SettableKind } from "../LinkKinds";
 import { Check, Field, ProblemList, problemsAt, Section, Segmented } from "./controls";
 import { asExpression, ExpressionField } from "./ExpressionField";
 import { FieldList, NoFields } from "./FieldList";

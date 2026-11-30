@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { locate, type ExprContext } from "../../expressions";
 import type { TryField } from "../../tryit";
 import type { Problem } from "../../workflow";
-import { ExpressionDialog } from "../ExpressionDialog";
-import { ExpressionInput } from "../ExpressionInput";
+import { ExpressionDialog, ExpressionInput } from "../lazy";
 import { Field } from "./controls";
 
 /**

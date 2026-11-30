@@ -39,13 +39,14 @@ web/
     api.ts              # API-Zugriff, Verbindung (Server-Sent Events)
     runs.ts             # Liste der Läufe: GET /runs mit Filtern und Seiten, Details (S26e1)
     files.ts            # Projektbaum, Dateien laden und speichern, Kodierung erkennen und erhalten
-    workflow.ts         # /validate, Workflow- und Pipeline-Modell (graphOf), Link-Arten, Zuordnung der Meldungen, Anordnung (dagre)
+    workflow.ts         # /validate, Workflow- und Pipeline-Modell (graphOf), Link-Arten, Zuordnung der Meldungen
+    layout.ts           # Anordnung der Schritte auf dem Canvas (dagre; mit dem Canvas geladen)
     catalog.ts          # Descriptors aus /catalog (Kategorie → Kachelfarbe, Namen der Kategorien)
     expressions.ts      # Ausdrücke: Referenz aus /expressions, Tokens, Vorschläge, Lage von Meldungen
     yaml.ts             # Hervorhebung für die Nur-lesen-Ansicht (zeilenweise, ohne Abhängigkeit)
     theme.ts            # Farbschema (System/Light/Dark, gespeichert im Browser)
     index.css           # Tailwind + Design-Tokens + Schriften
-    components/         # eine Datei je Komponente
+    components/         # eine Datei je Komponente; lazy.tsx: Teile, die erst bei Bedarf geladen werden (siehe Auslieferung)
       fileview/         # Teile der Dateiansicht: Hooks für Text, Speichern und Konflikt (useDocument, useValidation), Änderungen am Canvas mit Kopieren und Einfügen (useCanvasEdits), Läufe mit Daten je Schritt und Ergebnis der Links (useFileRun), Datenvorschau (usePreview), Canvas und YAML-Ansicht (useViews), Tastenkürzel und Hilfe (useShortcuts), Reference und Vervollständigung (useReference), Plugin von plugin.yaml (usePluginFile); Dateileiste (FileBar), Panel unter dem Canvas (FileBottomPanel), Meldung (ToastMessage), Dialoge, Hinweise und Bausteine (controls, notices); FileView.tsx setzt sie zusammen
       properties/       # Teile des Eigenschaften-Panels (Typen, Bausteine der Felder, Ausdrucksfeld, Felder aus dem Schema, Ausführung, Links, Ergebnisse, Parameter und Outputs, Eigenschaften von Workflow und Pipeline, Abschnitte der Action); PropertiesPanel.tsx setzt sie zusammen (Rahmen und Eigenschaften der Action)
   e2e/                  # Playwright-Tests
@@ -144,6 +145,7 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
 |---|---|
 | Einbettung | `internal/webui` bettet `dist/` per `go:embed` ein |
 | Caching | `assets/*` (Dateiname mit Hash) ein Jahr unveränderlich, alles andere `no-cache` |
+| Laden bei Bedarf | Canvas (React Flow, dagre), YAML-Editor, Ausdrucks- und Skriptfelder, großer Ausdruckseditor (CodeMirror) und Markdown-Ansicht (markdown-it) kommen über `React.lazy` aus `src/components/lazy.tsx`; so bleibt der erste Abruf klein (kein Chunk über 500 kB, Vite warnt sonst). Bis zum Laden steht der leere Rahmen des Teils da (`aria-busy`), nichts Neues; die Felder lädt die Dateiansicht schon beim Öffnen eines Workflows oder Formulars vor. Die Bibliotheken liegen in eigenen Chunks (`codeSplitting.groups` in `vite.config.ts`: `react`, `codemirror`, `codemirror-javascript`, `react-flow`, `markdown-it`), die zwischen Versionen ohne Änderung im Cache bleiben. Die Stile von React Flow bindet `main.tsx` ein, damit die Reihenfolge der Stile gleich bleibt. Nachgeladene Chunks liegen unter `assets/` (gleiche CSP `'self'`, gleiches Caching) |
 | Sicherheit | Content-Security-Policy (`default-src 'self'`, kein Einbetten in fremde Seiten), `nosniff`, kein Referrer; Host-/Origin-Prüfung wie bei der API |
 | Ansichten ohne Dateiendung | erhalten `index.html` (für spätere Adressen im Editor) |
 | Lizenzen und SBOM | `scripts/third-party-notices.sh` ergänzt npm-Pakete und Schriften; `scripts/merge-sbom.mjs` fügt die SBOM des Editors (`cyclonedx-npm`) in die SBOM der exe ein |

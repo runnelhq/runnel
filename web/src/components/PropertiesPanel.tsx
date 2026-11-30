@@ -37,7 +37,8 @@ export function PropertiesPanel(props: PropertiesProps) {
     if (!focus) return;
     let frame = requestAnimationFrame(function find(tries = 0) {
       const el = scroller.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(focus.key)}"]`);
-      if (!el) {
+      // A field that is still being loaded (aria-busy) cannot take the focus yet.
+      if (!el || el.querySelector("[aria-busy]")) {
         if (tries < 20) frame = requestAnimationFrame(() => find(tries + 1));
         return;
       }

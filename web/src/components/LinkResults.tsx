@@ -3,7 +3,7 @@ import { tileColor, useCatalog } from "../catalog";
 import { formatDuration } from "../run";
 import { kindText, outcomeText, partValue, reasonText, sourceText, type LinkOutcome, type LinkPart, type LinkResult } from "../links";
 import { ActionIcon, CloseIcon } from "./Icons";
-import { OutcomeSign, linkColors, linkSymbols } from "./LinkEdge";
+import { OutcomeSign, linkColors, linkSymbols } from "./LinkKinds";
 
 /** Status of a step as a chip (mockups E23, E23d). */
 export const statusChip: Record<string, [string, string]> = {

@@ -88,6 +88,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Formular von `project.yaml` zeigt im Abschnitt „Secrets“ alle Secrets mit ihrem Stand je Environment, Filtern „All ·
   Missing · Plain text · Not used“ und nicht mehr genutzte Werte zum Löschen; der Explorer zeigt an `project.yaml` die
   Zahl der fehlenden Werte.
+- **Editor startet schneller:** Canvas, Code-Editoren und Markdown-Ansicht werden erst bei Bedarf geladen; der erste
+  Abruf ist etwa 60 % kleiner (gzip rund 200 statt 507 kB).
 
 ### Behoben
 
