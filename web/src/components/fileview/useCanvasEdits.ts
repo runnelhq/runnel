@@ -1,0 +1,243 @@
+import { useCallback, useRef, useState, type RefObject } from "react";
+import {
+  clipKind,
+  copySteps,
+  editWorkflow,
+  fieldsList,
+  graphOf,
+  pasteSteps,
+  splitLink,
+  splitNote,
+  validate,
+  type EntryEdit,
+  type GraphKind,
+  type KeyValue,
+  type Link,
+  type Pasted,
+  type Workflow,
+  type WorkflowEdit,
+} from "../../workflow";
+import type { Selection } from "../Canvas";
+import type { SettableKind } from "../LinkEdge";
+import type { FieldValue, LinkChange } from "../properties/types";
+import { count, type Doc, type Positions, type Setter, type Toast } from "./types";
+
+/** The text copied last in this window (E16), to tell how many links were left out when it is pasted. */
+let lastCopy: { text: string; omitted: number } | null = null;
+
+/**
+ * The changes of a workflow or pipeline on the canvas and in the properties panel (E6a, E6b, E7, E14, E16, E22):
+ * each is applied to the text by the server as one undo step; deleting, cutting and pasting report in a toast.
+ */
+export function useCanvasEdits(opts: {
+  path: string;
+  graph: Workflow | undefined;
+  graphKind: GraphKind | null;
+  docRef: RefObject<Doc | null>;
+  pending: RefObject<Promise<unknown> | null>;
+  runEdit: (change: (text: string) => Promise<string>, field?: string, onError?: (message: string) => void) => Promise<string | null>;
+  setToast: Setter<Toast | null>;
+  setSelection: Setter<Selection>;
+}) {
+  const { path, graph, graphKind, docRef, pending, runEdit, setToast, setSelection } = opts;
+  const steps = graphKind === "pipeline" ? "transforms" : "actions";
+  const [renaming, setRenaming] = useState<string | null>(null);
+  // Changes when something was copied, so that the context menu offers Paste.
+  const [copies, setCopies] = useState(0);
+  // Position of the mouse on the canvas, where Ctrl+V pastes.
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+
+  const applyEdit = useCallback(
+    (edit: WorkflowEdit, field?: string) => runEdit((text) => editWorkflow(path, text, edit, graphKind ?? "workflow"), field),
+    [runEdit, path, graphKind],
+  );
+
+  const onMove = useCallback((positions: Positions) => void applyEdit({ move: positions }), [applyEdit]);
+  const onDelete = useCallback(
+    async (ids: string[], links: number[]) => {
+      const before = graph?.links?.length ?? 0;
+      const next = await applyEdit({ delete: ids, deleteLinks: links });
+      if (next === null) return;
+      const after = graphOf(await validate(path, next).catch(() => null));
+      const removed = after ? before - (after.links?.length ?? 0) : links.length;
+      const linkText = `${removed} ${removed === 1 ? "link" : "links"}`;
+      if (ids.length === 0) {
+        setToast({ text: `Deleted ${linkText}`, undo: true });
+        return;
+      }
+      const what = ids.length === 1 ? ids[0] : `${ids.length} ${steps}`;
+      setToast({ text: `Deleted ${what}${removed > 0 ? ` and ${linkText}` : ""}`, undo: true });
+    },
+    [applyEdit, graph, path, steps, setToast],
+  );
+  // A new action from the palette; its id can be changed right away (mockup E6b).
+  const onAdd = useCallback(
+    async (action: { id: string; type: string }, positions: Positions) => {
+      if ((await applyEdit({ add: [action], move: positions })) !== null) setRenaming(action.id);
+    },
+    [applyEdit],
+  );
+  const onRename = useCallback((from: string, to: string) => void applyEdit({ rename: { [from]: to } }), [applyEdit]);
+  // A step between the two ends of a link (mockup E22): one edit, so one step to undo.
+  const onInsert = useCallback(
+    async (action: { id: string; type: string }, link: number, positions: Positions) => {
+      const l = graph?.links?.[link];
+      if (!graph || !l) return;
+      if ((await applyEdit({ add: [action], move: positions, ...splitLink(graph, link, action.id) })) === null) return;
+      setSelection({ actions: [action.id], links: [] });
+      setToast({ text: `Inserted ${action.id} between ${l.from} and ${l.to}`, detail: splitNote(graph, l, action.id) ?? undefined, status: "ok", undo: true });
+    },
+    [applyEdit, graph, setSelection, setToast],
+  );
+
+  // Copy, cut and paste (mockup E16): the clipboard holds the YAML text of the steps.
+  const copy = useCallback(
+    async (ids: string[], cut: boolean) => {
+      if (ids.length === 0) return;
+      await pending.current?.catch(() => undefined);
+      const current = docRef.current;
+      if (!current) return;
+      try {
+        const clip = await copySteps(path, current.text, ids);
+        await navigator.clipboard.writeText(clip.text);
+        lastCopy = { text: clip.text, omitted: clip.omitted };
+        setCopies((n) => n + 1);
+        if (!cut) return;
+        if ((await applyEdit({ delete: ids })) === null) return;
+        const links = clip.links + clip.omitted;
+        setToast({ text: `Cut ${count(clip.steps, steps.slice(0, -1))}${links > 0 ? ` and ${count(links, "link")}` : ""}`, undo: true });
+      } catch (err) {
+        setToast({ text: cut ? "Could not cut" : "Could not copy", detail: err instanceof Error ? err.message : String(err), status: "error" });
+      }
+    },
+    [path, applyEdit, steps, docRef, pending, setToast],
+  );
+  const paste = useCallback(
+    async (text: string, at: { x: number; y: number } | null) => {
+      if (!graphKind) return;
+      const kind = clipKind(text);
+      if (kind === null) return setToast({ text: "The clipboard holds no actions or transforms", status: "error" });
+      if (kind !== graphKind) {
+        const from = /^# Runnel: (\d+ \w+) and .* from (.+)$/m.exec(text);
+        return setToast({
+          text: `${kind === "workflow" ? "Actions" : "Transforms"} can't be pasted into a ${graphKind}`,
+          detail: from ? `the clipboard holds ${from[1]} from ${from[2].split("/").pop()}` : undefined,
+          status: "error",
+        });
+      }
+      const result: { pasted?: Pasted } = {};
+      const position = at ? { x: Math.round(at.x / 8) * 8, y: Math.round(at.y / 8) * 8 } : undefined;
+      const next = await runEdit(
+        async (current) => {
+          const r = await pasteSteps(path, current, position ? { text, at: position } : { text }, graphKind);
+          result.pasted = r.pasted;
+          return r.content;
+        },
+        undefined,
+        (message) => setToast({ text: "Could not paste", detail: message, status: "error" }),
+      );
+      const pasted = result.pasted;
+      if (next === null || !pasted) return;
+      setSelection({ actions: pasted.ids, links: [] });
+      const noun = graphKind === "pipeline" ? "transform" : "action";
+      const renamed = Object.entries(pasted.renamed ?? {});
+      const detail: string[] = [];
+      if (renamed.length > 0) detail.push(`renamed ${renamed.map(([a]) => a).join(", ")} to ${renamed.map(([, b]) => b).join(", ")}`);
+      if (lastCopy?.text === text && lastCopy.omitted > 0) detail.push(`${count(lastCopy.omitted, "link")} to other ${noun}s left out`);
+      if (pasted.references > 0) detail.push(`${count(pasted.references, graphKind === "pipeline" ? "target" : "expression")} updated`);
+      setToast({
+        text: `Pasted ${count(pasted.ids.length, noun)}${pasted.links > 0 ? ` and ${count(pasted.links, "link")}` : ""}`,
+        detail: detail.join(" · ") || undefined,
+        status: "ok",
+        undo: true,
+      });
+    },
+    [graphKind, path, runEdit, setSelection, setToast],
+  );
+  const pasteFromMenu = useCallback(
+    (at: { x: number; y: number } | null) =>
+      void navigator.clipboard.readText().then(
+        (text) => paste(text, at),
+        () => setToast({ text: "This browser does not allow reading the clipboard", detail: "paste with Ctrl+V", status: "error" }),
+      ),
+    [paste, setToast],
+  );
+  const onConnect = useCallback((link: Link) => void applyEdit({ addLinks: [link] }), [applyEdit]);
+  const onLinkChange = useCallback(
+    (index: number, change: LinkChange) => void applyEdit({ updateLinks: [{ index, ...change }] }),
+    [applyEdit],
+  );
+  const onSetWorkflow = useCallback(
+    (field: string, value: FieldValue) => void applyEdit({ setWorkflow: [{ field, value }] }, `workflow:${field}`),
+    [applyEdit],
+  );
+  const onSet = useCallback(
+    (id: string, field: string, value: FieldValue) => void applyEdit({ set: [{ id, field, value }] }, `${id}:${field}`),
+    [applyEdit],
+  );
+  const onSetMap = useCallback(
+    (id: string, field: string, map: { key: string; value: string }[]) =>
+      void applyEdit({ set: [{ id, field, value: null, ...(map.length > 0 ? { map } : {}) }] }, `${id}:${field}`),
+    [applyEdit],
+  );
+  // Lists of the configuration (E14): one step per change of the list.
+  const onSetList = useCallback(
+    (id: string, field: string, list: KeyValue[][] | null) =>
+      void applyEdit({ set: [{ id, field, value: null, ...(list && list.length > 0 ? { list } : {}) }] }, `${id}:${field}`),
+    [applyEdit],
+  );
+  const onSetTexts = useCallback(
+    (id: string, field: string, texts: string[] | null) =>
+      void applyEdit({ set: [{ id, field, value: null, ...(texts && texts.length > 0 ? { texts } : {}) }] }, `${id}:${field}`),
+    [applyEdit],
+  );
+  // "Detect fields" (S46): the selected fields replace "fields:" as one undo step.
+  const onWriteFields = useCallback(
+    async (id: string, fields: { name: string; from?: string; type: string; format?: string }[]) => {
+      const list = fieldsList(fields);
+      const next = await applyEdit({ set: [{ id, field: "with.fields", value: null, ...(list.length > 0 ? { list } : {}) }] });
+      if (next !== null) setToast({ text: `Wrote ${fields.length} ${fields.length === 1 ? "field" : "fields"} to ${id}`, undo: true });
+    },
+    [applyEdit, setToast],
+  );
+  // Parameters and outputs (E7c): typing in one field of an entry is one undo step; a deleted entry can be restored.
+  const onEntry = useCallback(
+    async (e: EntryEdit) => {
+      const name = e.op === "delete" ? (e.list === "parameters" ? graph?.parameters : graph?.outputs)?.[e.index ?? 0]?.name : undefined;
+      const key = e.op === "set" ? `${e.list}:${e.index}:${e.field}` : undefined;
+      const next = await applyEdit({ entries: [e] }, key);
+      if (next !== null && e.op === "delete") setToast({ text: `Deleted ${e.list === "parameters" ? "parameter" : "output"} ${name ?? ""}`.trim(), undo: true });
+    },
+    [applyEdit, graph, setToast],
+  );
+  const onLinkKind = useCallback(
+    (index: number, kind: SettableKind) =>
+      void applyEdit({ updateLinks: [kind === "data" || kind === "error" || kind === "info" ? { index, type: kind } : { index, when: kind }] }),
+    [applyEdit],
+  );
+
+  return {
+    renaming,
+    setRenaming,
+    pointer,
+    canPaste: copies >= 0 && lastCopy !== null,
+    onMove,
+    onDelete,
+    onAdd,
+    onRename,
+    onInsert,
+    copy,
+    paste,
+    pasteFromMenu,
+    onConnect,
+    onLinkChange,
+    onSetWorkflow,
+    onSet,
+    onSetMap,
+    onSetList,
+    onSetTexts,
+    onWriteFields,
+    onEntry,
+    onLinkKind,
+  };
+}

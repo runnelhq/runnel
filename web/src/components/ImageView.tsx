@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { APIError, fetchBlob, kindLabel } from "../files";
 import { formatBytes } from "../plugins";
-import { Badge, FileNotice } from "./FileView";
+import { Badge } from "./fileview/controls";
+import { FileNotice } from "./fileview/notices";
 import { LockIcon } from "./Icons";
 
 type State =

@@ -1,0 +1,61 @@
+import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useCatalog } from "../../catalog";
+import type { FileKind } from "../../files";
+import { insertField, useSchema } from "../../reference";
+import type { GraphKind } from "../../workflow";
+import type { AssistContext } from "../../yamlAssist";
+import type { ReferenceAction, ReferenceTarget } from "../ReferencePanel";
+import type { Doc, History } from "./types";
+
+/**
+ * The reference (E18b): which file it helps with, and its requests to this file (go to a line, insert a
+ * field or a variable); and the suggestions and hover in the YAML editor (E19): the schema of the file kind or the catalog.
+ */
+export function useReference(opts: {
+  path: string;
+  active: boolean;
+  fileKind: FileKind;
+  graphKind: GraphKind | null;
+  doc: Doc | null;
+  docRef: RefObject<Doc | null>;
+  environments: string[] | undefined;
+  onReference?: (target: ReferenceTarget | null) => void;
+  request?: { seq: number; action: ReferenceAction } | null;
+  flushTyping: RefObject<(() => void) | null>;
+  setText: (next: string, history: History) => void;
+  showInYAML: (line: number, from?: number, to?: number) => void;
+}): AssistContext {
+  const { path, active, fileKind, graphKind, doc, docRef, environments, onReference, request, flushTyping, setText, showInYAML } = opts;
+  const refKind =
+    fileKind === "project" || fileKind === "environment" || fileKind === "trigger" || fileKind === "connection" ? fileKind : null;
+  const refSchema = useSchema(refKind);
+  const catalog = useCatalog(graphKind ?? "workflow");
+  const assist = useMemo<AssistContext>(
+    () => ({
+      schema: refKind ? refSchema : null,
+      catalog: graphKind ? catalog : new Map(),
+      steps: graphKind ? (graphKind === "pipeline" ? "transforms" : "actions") : undefined,
+      environments: environments ?? [],
+      trigger: refKind === "trigger",
+    }),
+    [refKind, refSchema, graphKind, catalog, environments],
+  );
+  useEffect(() => {
+    if (active) onReference?.(refKind && doc ? { path, kind: refKind, text: doc.text } : null);
+  }, [active, refKind, doc, path, onReference]);
+  const done = useRef(0);
+  useEffect(() => {
+    const req = request;
+    if (!req || req.seq === done.current || !docRef.current) return;
+    done.current = req.seq;
+    const a = req.action;
+    if (a.op === "goto") return showInYAML(a.line);
+    flushTyping.current?.();
+    const text = docRef.current.text;
+    const ins =
+      a.op === "insert" ? insertField(text, a.parent, a.key, a.schema) : insertField(text, "variables", a.name, { type: "string" });
+    setText(ins.text, "push");
+    showInYAML(ins.line, ins.from, ins.to);
+  }, [request, doc, docRef, flushTyping, setText, showInYAML]);
+  return assist;
+}
