@@ -1,12 +1,14 @@
 names
-  params   map  Parameters of the workflow, with their declared type
-  vars     map  All variables of the run as text: parameters, project, environment
-  env      map  Environment variables of the operating system
-  run      map  The current run
-  result   map  Result of the action the link starts from (in link conditions)
-  results  map  Results of the actions that have run, by action id
-  row      any  The current entry of forEach; only in actions with forEach
-  request  map  The request of the caller of an http trigger; nil if the run was not started by one
+  params     map  Parameters of the workflow, with their declared type
+  vars       map  All variables of the run as text: parameters, project, environment
+  env        map  Environment variables of the operating system
+  run        map  The current run
+  action     map  The action the expression belongs to (with, forEach); in workflows, not in link conditions, defaults or outputs
+  transform  map  The transform the expression belongs to; in pipelines, the same for all copies
+  result     map  Result of the action the link starts from (in link conditions)
+  results    map  Results of the actions that have run, by action id
+  row        any  The current entry of forEach; only in actions with forEach
+  request    map  The request of the caller of an http trigger; nil if the run was not started by one
 functions / Date
   today()                    date     Today, 00:00 local time
   now()                      date     The current date and time

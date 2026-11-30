@@ -33,7 +33,12 @@
         {
           "name": "workflow",
           "type": "string",
-          "description": "Name of the workflow"
+          "description": "Name of the workflow; in workflows"
+        },
+        {
+          "name": "pipeline",
+          "type": "string",
+          "description": "Name of the pipeline; in pipelines"
         },
         {
           "name": "environment",
@@ -48,7 +53,43 @@
         {
           "name": "lastError",
           "type": "string",
-          "description": "Error of the last failed action; empty if none failed"
+          "description": "Error of the last failed action; empty if none failed; in workflows"
+        }
+      ]
+    },
+    {
+      "name": "action",
+      "type": "map",
+      "description": "The action the expression belongs to (with, forEach); in workflows, not in link conditions, defaults or outputs",
+      "example": "{{ action.id }}",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "Id of the action"
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Type of the action, e.g. core.log"
+        }
+      ]
+    },
+    {
+      "name": "transform",
+      "type": "map",
+      "description": "The transform the expression belongs to; in pipelines, the same for all copies",
+      "example": "{{ transform.id }}",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "Id of the transform"
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Type of the transform, e.g. core.calculate"
         }
       ]
     },

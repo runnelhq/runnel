@@ -35,13 +35,23 @@ const maxNodes = 2000
 // WorkflowRoots are the names a workflow expression can refer to (ADR 0006).
 var WorkflowRoots = []string{"vars", "params", "env", "run", "result", "results", "request"}
 
+// ActionRoots are the names an expression in the configuration (with, forEach) of a
+// workflow action can refer to: the workflow names and action, the id and type of the
+// action itself (S78). Link conditions, parameter defaults and outputs have no action.
+var ActionRoots = append(append([]string(nil), WorkflowRoots...), "action")
+
 // RowRoots are the names an expression in the configuration of a workflow action with
-// forEach can refer to: the workflow names and row, the current entry (S24b).
-var RowRoots = append(append([]string(nil), WorkflowRoots...), "row")
+// forEach can refer to: the names of ActionRoots and row, the current entry (S24b).
+var RowRoots = append(append([]string(nil), ActionRoots...), "row")
+
+// TransformRoots are the names an expression in the configuration of a pipeline
+// transform evaluated once per run can refer to (core.constant): vars, params, env, run
+// and transform, the id and type of the transform itself (S78).
+var TransformRoots = []string{"vars", "params", "env", "run", "transform"}
 
 // RecordRoots are the names an expression evaluated per record of a pipeline can refer
-// to, e.g. the condition of core.filter (ADR 0006).
-var RecordRoots = []string{"record", "vars", "params", "env", "run"}
+// to, e.g. the condition of core.filter (ADR 0006): record and TransformRoots.
+var RecordRoots = append([]string{"record"}, TransformRoots...)
 
 // Template is a text with {{ … }} expressions, compiled.
 type Template struct {

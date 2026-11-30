@@ -8,7 +8,6 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/expr"
-	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/transform"
 )
@@ -58,12 +57,12 @@ func newConstant(with map[string]any) (transform.Transform, error) {
 		if s, ok := f.Value.(string); ok && expr.Contains(s) {
 			// The values of the run (params …) are known when it starts; before, only checked.
 			if hasVariable(s) {
-				if err := expr.Check(s, model.PipelineRoots); err != nil {
+				if err := expr.Check(s, expr.TransformRoots); err != nil {
 					return nil, fmt.Errorf("fields[%d] (%s): %w", i, f.Name, err)
 				}
 				continue
 			}
-			tpl, err := expr.Compile(s, model.PipelineRoots)
+			tpl, err := expr.Compile(s, expr.TransformRoots)
 			if err != nil {
 				return nil, fmt.Errorf("fields[%d] (%s): %w", i, f.Name, err)
 			}

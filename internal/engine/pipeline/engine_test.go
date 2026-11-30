@@ -666,6 +666,43 @@ links:
 	}
 }
 
+// Expressions see the id and type of their transform, the same in all copies (S78).
+func TestRunTransformInExpressions(t *testing.T) {
+	body := `transforms:
+  - { id: gen, type: core.generate-rows, with: { count: 100, numberField: n } }
+  - id: tag
+    type: core.constant
+    with: { fields: [{ name: by, value: "{{ transform.id }}/{{ transform.type }}" }] }
+  - id: calc
+    type: core.calculate
+    copies: 3
+    with: { fields: [{ name: at, value: "{{ transform.id + ':' + transform.type }}" }] }
+  - id: keep
+    type: core.filter
+    with: { condition: "{{ transform.id == 'keep' }}" }
+  - { id: out, type: test.collect }
+links:
+  - { from: gen, to: tag }
+  - { from: tag, to: calc }
+  - { from: calc, to: keep }
+  - { from: keep, to: out }
+`
+	res, c, _ := run(context.Background(), t, body, nil)
+	if res.Status != Succeeded {
+		t.Fatalf("%s: %v", res.Status, res.Err)
+	}
+	if got := len(c.recs["out"]); got != 100 {
+		t.Fatalf("%d records, want 100", got)
+	}
+	for _, rec := range c.recs["out"] {
+		by, _ := rec.Get("by")
+		at, _ := rec.Get("at")
+		if by != "tag/core.constant" || at != "calc:core.calculate" {
+			t.Fatalf("by %v, at %v", by, at)
+		}
+	}
+}
+
 func TestRunCopies(t *testing.T) {
 	body := `transforms:
   - { id: gen, type: core.generate-rows, with: { count: 1000, numberField: n } }

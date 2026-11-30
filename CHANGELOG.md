@@ -9,6 +9,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Eigene ID in Ausdrücken** (S78): `{{ transform.id }}` in Pipelines und `{{ action.id }}` in Workflows (in `with`
+  und `forEach` einer Action) liefern die ID des eigenen Bausteins, `transform.type` bzw. `action.type` seinen Typ –
+  z. B. `{ name: source, value: "{{ transform.id }}" }` in `core.constant`. Kopien eines Transforms (`copies`) haben
+  dieselbe ID. In Link-Bedingungen gibt es `action` nicht; dort steht die Quelle in `result`.
 - **Text für den Transform `core.log`** (S76): `message` schreibt statt des Datensatzes einen Text ins Log, für jeden
   n-ten Datensatz (`every`), auch über mehrere Zeilen und mit Ausdrücken in `{{ … }}` wie bei `core.calculate`
   (`record.…`, `params`, `vars` …), z. B. `message: "Customer {{ record.kdnr }}: {{ record.name }}"`. Die Datensätze

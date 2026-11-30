@@ -16,7 +16,7 @@ func TestDocsExamplesCompile(t *testing.T) {
 		if d.Example == "" {
 			continue
 		}
-		if _, err := Compile(d.Example, RowRoots); err != nil {
+		if _, err := Compile(d.Example, append(slices.Clone(RowRoots), "transform")); err != nil {
 			t.Errorf("%s: example %s: %v", d.Name, d.Example, err)
 		}
 		if d.Signature != "" && !strings.HasPrefix(d.Signature, d.Name+"(") {
@@ -25,14 +25,21 @@ func TestDocsExamplesCompile(t *testing.T) {
 	}
 }
 
-// Every name of RowRoots (WorkflowRoots and row) and every function of the library has a description.
+// Every name of RowRoots (ActionRoots and row) and of TransformRoots and every function
+// of the library has a description.
 func TestDocsComplete(t *testing.T) {
 	var roots []string
 	for _, r := range Roots {
 		roots = append(roots, r.Name)
 	}
-	if !slices.Equal(slices.Sorted(slices.Values(roots)), slices.Sorted(slices.Values(RowRoots))) {
-		t.Errorf("roots %v, want %v", roots, RowRoots)
+	want := append(slices.Clone(RowRoots), "transform")
+	if !slices.Equal(slices.Sorted(slices.Values(roots)), slices.Sorted(slices.Values(want))) {
+		t.Errorf("roots %v, want %v", roots, want)
+	}
+	for _, name := range TransformRoots {
+		if !slices.Contains(want, name) {
+			t.Errorf("root %s of TransformRoots has no description", name)
+		}
 	}
 	src, err := os.ReadFile("functions.go")
 	if err != nil {

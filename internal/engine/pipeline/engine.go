@@ -357,7 +357,8 @@ type port struct {
 }
 
 // values returns what expressions see besides the record (ADR 0006): vars, params, env
-// and run. They are the same for all transforms and records of a run.
+// and run. They are the same for all transforms and records of a run; each transform
+// adds transform (node.values).
 func (r *Runner) values(runID string, started time.Time) map[string]any {
 	scope := r.opts.Scope
 	if scope == nil {
@@ -894,13 +895,17 @@ type node struct {
 	// emitted counts the records of an input for Options.InputLimit; the copies share it,
 	// so that the limit holds for the transform as a whole.
 	emitted atomic.Int64
+	// values are what its expressions see besides the record: the values of the run and
+	// transform, its id and type (S78); the copies share them.
+	values map[string]any
 }
 
 // start connects transform i to its links and starts its goroutine.
 func (x *execution) start(i int) {
 	r := x.r
 	t := r.p.Transforms[i]
-	n := &node{x: x, i: i, t: t}
+	n := &node{x: x, i: i, t: t, values: maps.Clone(x.values)}
+	n.values["transform"] = map[string]any{"id": t.ID, "type": t.Type}
 	// A transform with NamedInputs reads each incoming link on its own (S23c).
 	if def, _ := r.opts.Registry.Lookup(t.Type); def.NamedInputs {
 		n.named = make(map[string]<-chan transform.Batch, len(x.ins[i]))
@@ -1055,7 +1060,7 @@ func (n *node) output(ps *ports) *transform.Output {
 			return x.add(p, rec)
 		}
 		return x.add(ps.all, rec)
-	}, n.log).WithValues(x.values).WithResults(r.opts.Rows, x.addResult).WithRespond(r.opts.Respond).WithConnections(r.opts.Connections).WithPlugins(r.opts.Plugins)
+	}, n.log).WithValues(n.values).WithResults(r.opts.Rows, x.addResult).WithRespond(r.opts.Respond).WithConnections(r.opts.Connections).WithPlugins(r.opts.Plugins)
 	if li, ok := x.info[i]; ok {
 		out.WithInfo(r.p.Links[li].From, x.links[li])
 	}

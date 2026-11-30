@@ -159,7 +159,7 @@ Links können deaktiviert werden (bleiben im Design, werden nicht ausgeführt).
     weitere `${…}`; ein Verweis mit Standardwert gilt in der Prüfung nie als fehlende Variable. Secrets haben keinen
     Standardwert (`${secret:NAME:-…}` ist ein Fehler), damit kein Secret in einer Datei des Projekts landet
   - `$${` – ein wörtliches `${`
-  - `{{ expression }}` – Ausdruck in [`expr-lang`](https://github.com/expr-lang/expr), z. B. `{{ formatDate(now(), 'yyyyMMdd') }}`, `{{ record.amount * 1.19 }}` – Details und Funktionsbibliothek: [ADR 0006](adr/0006-ausdruckssprache.md); nutzbar sind nur die Funktionen der Referenz (`runnel catalog --expressions`, seit R5a)
+  - `{{ expression }}` – Ausdruck in [`expr-lang`](https://github.com/expr-lang/expr), z. B. `{{ formatDate(now(), 'yyyyMMdd') }}`, `{{ record.amount * 1.19 }}` – Details und Funktionsbibliothek: [ADR 0006](adr/0006-ausdruckssprache.md); nutzbar sind nur die Funktionen der Referenz (`runnel catalog --expressions`, seit R5a). Die eigene ID steht seit S78 in `{{ action.id }}` (Workflow: `with` und `forEach` einer Action, nicht in Link-Bedingungen) bzw. `{{ transform.id }}` (Pipeline, gleich für alle Kopien), dazu jeweils `type`
 - Das Projekt wird über `project.yaml` im Ordner des Workflows oder einem übergeordneten Ordner gefunden (wie `.git`).
 - **Relative Pfade** in allen Actions, Transforms und Triggern beziehen sich auf den Projektordner, ohne Projekt auf den
   Ordner der Workflow- bzw. Pipeline-Datei – nie auf das Arbeitsverzeichnis von Runnel
@@ -881,7 +881,8 @@ type Transform interface {
   Datei, Zeile und Spalte – als Fehler bei geschlossenem, als Warnung bei offenem Schema. `Process` bleibt unverändert;
   einfache Transforms wie `core.filter` (S16a) kommen mit einer Schleife in `Process` aus. Eigene Basistypen
   (`RowMapper`, `RowFilter`) werden erst eingeführt, wenn sich das Muster in mehreren Transforms wiederholt.
-- **Ausdrücke je Datensatz** (S16a, ADR 0006): `record` und die Werte des Laufs (`vars`, `params`, `env`, `run`);
+- **Ausdrücke je Datensatz** (S16a, ADR 0006): `record` und die Werte des Laufs (`vars`, `params`, `env`, `run`,
+  seit S78 `transform` mit `id` und `type` des eigenen Transforms);
   Dezimalzahlen exakt, Rechnen mit `null` ergibt `null`, Größenvergleiche mit `null` sind `false`.
 
 **Sammeln oder strömen** – zwei Arten, Datensätze an eine andere Pipeline zu geben:
@@ -1449,9 +1450,9 @@ Umgesetzt (Stand S16f): `core.generate-rows`, `core.dummy`, `core.log`, `core.fi
   werden die genannten Felder entfernt und alle anderen behalten. Beides zusammen ist ein Fehler.
 - **`core.constant`** setzt Felder mit demselben Wert in jedem Datensatz (ein vorhandenes Feld behält seine Position).
   Werte dürfen `${…}` und `{{ … }}` enthalten; Ausdrücke werden einmal beim Start ausgewertet (`vars`, `params`, `env`,
-  `run`, ohne `record`) und behalten ihren Typ. Werte je Datensatz berechnet `core.calculate`.
+  `run`, `transform`, ohne `record`) und behalten ihren Typ. Werte je Datensatz berechnet `core.calculate`.
 - **`core.calculate`** setzt Felder je Datensatz auf das Ergebnis eines Ausdrucks: `fields: [{ name, value: "{{ … }}" }]`
-  mit `record`, `params`, `vars`, `env`, `run`, in Reihenfolge – ein späteres Feld kann ein früheres nutzen. Ein Ausdruck
+  mit `record`, `params`, `vars`, `env`, `run`, `transform`, in Reihenfolge – ein späteres Feld kann ein früheres nutzen. Ein Ausdruck
   allein behält den Typ seines Ergebnisses (Rechnen mit `decimal` bleibt exakt), Text um `{{ … }}` ergibt Text. Ohne
   `{{ … }}` ist der Wert fest (seit S65): Zahl, `true`/`false` oder Text, z. B. `{ name: route, value: unpaid }`. Ein
   vorhandenes Feld behält seine Position. Den Typ kennt das Schema schon vor dem Lauf bei einer Kopie eines Felds

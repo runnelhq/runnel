@@ -485,8 +485,9 @@ POST /api/v1/expressions/eval
 
 - **Anfrage:** `expression` ist der ganze Wert des Felds (höchstens 16 KiB, sonst `400`; jedes `{{ … }}` höchstens
   4096 Zeichen wie beim Laden). `file` ist `{"path"}` oder `{"kind": "workflow"|"pipeline"}` und bestimmt die Namen
-  (`params`, `vars`, `env`, `run`, `result`, `results`, `request` in Workflows, dazu `row` in Actions mit `forEach`
-  außer im Feld `forEach`; `record`, `vars`, `params`, `env`, `run` in Pipelines). `field` ist `{"action", "key"}`
+  (`params`, `vars`, `env`, `run`, `result`, `results`, `request` in Workflows, dazu `action` außer in Link-Bedingungen
+  und `row` in Actions mit `forEach` außer im Feld `forEach`; `record`, `vars`, `params`, `env`, `run`, `transform` in
+  Pipelines). `field` ist `{"action", "key"}`
   oder `{"link": i}` (Index wie `links[i]`); mit eigenen Daten nur für `forEach: true` nötig. `environment` wählt das
   Environment für `${…}` mit eigenen Daten (leer: das Standard-Environment).
 - **`context.source: "run"`:** Der Server baut den Kontext selbst aus den [Daten je Schritt](#daten-je-schritt-runsidsteps)
@@ -495,12 +496,14 @@ POST /api/v1/expressions/eval
   `result` der Quelle des Links, der ihn gestartet hat, bei `forEach` `row` des Eintrags `entry` (ab 1; Standard 1),
   in Link-Bedingungen `results` bis einschließlich der Quelle und `result` der Quelle. `run` wählt die Ausführung
   (Schleifen, `join: each`; Standard die letzte). Ist der Schritt nicht gelaufen, gelten alle Schritte, die gelaufen
-  sind (Warnung `notRun`). `env` ist leer, `request` `null`. Mit `"includeContext": true` enthält die Antwort den
+  sind (Warnung `notRun`). In einer Action `action` mit `id` und `type` (seit S78). `env` ist leer, `request` `null`. Mit `"includeContext": true` enthält die Antwort den
   Kontext unter `context` (für den Baum der Testdaten; bis zur Grenze der Daten des Laufs, 20 MB). Nur Workflows;
   `404` „no data kept for this run“ bzw. „no data for this step“ für einen anderen Lauf, eine unbekannte Action, einen
   unbekannten Link, eine Ausführung oder einen Eintrag, die es nicht gibt.
 - **`context.source: "data"`:** `data` ist ein Objekt mit den Namen (Own data, der `record` der Vorschau); fehlende
-  Namen sind leer (`{}`, bzw. `null` für `result`, `row` und `request`), unbekannte `400`. Ganze Zahlen werden zu
+  Namen sind leer (`{}`, bzw. `null` für `result`, `row` und `request`), unbekannte `400`; `action` bzw. `transform`
+  (seit S78; nicht bei `{"link": i}`) hat ohne Angabe in den Daten die `id` aus `field.action` bzw. `field.transform`
+  (in Pipelines auch `field.action`). Ganze Zahlen werden zu
   `integer`, die übrigen zu `number`. `env` gilt nur, wenn die Daten es enthalten.
 - **`${…}`** wird vor der Auswertung ersetzt: beim Lauf mit seinen Variablen, mit eigenen Daten mit denen des Projekts
   und des Environments wie `/variables`, überschrieben von `vars` der Daten; `afterVariables` zeigt den Text danach,

@@ -201,6 +201,7 @@ func (s *scheduler) activate(id string) {
 	s.running++
 	// The context is taken now: later results do not change what this action sees.
 	values := s.rc.values(s.rc.results[s.trigger[id]])
+	values["action"] = map[string]any{"id": a.ID, "type": a.Type} // the action itself (S78)
 	var trace StepTrace
 	if rec := s.r.opts.Steps; rec != nil {
 		by, ok := s.startedBy[id]

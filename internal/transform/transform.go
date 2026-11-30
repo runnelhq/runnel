@@ -218,8 +218,9 @@ func (o *Output) Fail(r record.Record, field string, err error) error {
 	return o.fail(r)
 }
 
-// WithValues sets what expressions see besides the record: vars, params, env and run
-// (ADR 0006). The engine sets them once per run; they must not be changed.
+// WithValues sets what expressions see besides the record: vars, params, env, run and
+// transform (ADR 0006, S78). The engine sets them once per run and transform; they must
+// not be changed.
 func (o *Output) WithValues(values map[string]any) *Output {
 	o.values = values
 	return o
