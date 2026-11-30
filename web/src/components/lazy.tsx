@@ -3,7 +3,7 @@ import { lazy, Suspense, type ComponentProps } from "react";
 /*
  * Parts of the editor that are loaded on demand, so that the first page stays small: the
  * canvas (React Flow, dagre), the code editors (CodeMirror) and the Markdown view
- * (markdown-it). Each stand-in while loading is the empty container of the part, so that
+ * (markdown-it) and the form of project.yaml. Each stand-in while loading is the empty container of the part, so that
  * nothing new appears and the layout does not move. See docs/dev/EDITOR.md.
  */
 
@@ -13,6 +13,7 @@ const loadMarkdownView = () => import("./MarkdownView");
 const loadExpressionInput = () => import("./ExpressionInput");
 const loadScriptInput = () => import("./ScriptInput");
 const loadExpressionDialog = () => import("./ExpressionDialog");
+const loadSettingsForm = () => import("./SettingsForm");
 
 const LazyCanvas = lazy(() => loadCanvas().then((m) => ({ default: m.Canvas })));
 const LazyYamlEditor = lazy(() => loadYamlEditor().then((m) => ({ default: m.YamlEditor })));
@@ -20,6 +21,7 @@ const LazyMarkdownView = lazy(() => loadMarkdownView().then((m) => ({ default: m
 const LazyExpressionInput = lazy(() => loadExpressionInput().then((m) => ({ default: m.ExpressionInput })));
 const LazyScriptInput = lazy(() => loadScriptInput().then((m) => ({ default: m.ScriptInput })));
 const LazyExpressionDialog = lazy(() => loadExpressionDialog().then((m) => ({ default: m.ExpressionDialog })));
+const LazySettingsForm = lazy(() => loadSettingsForm().then((m) => ({ default: m.SettingsForm })));
 
 /**
  * Starts loading the fields with expressions and scripts in the background, e.g. when a
@@ -94,6 +96,15 @@ export function ExpressionDialog(props: ComponentProps<typeof LazyExpressionDial
   return (
     <Suspense fallback={null}>
       <LazyExpressionDialog {...props} />
+    </Suspense>
+  );
+}
+
+/** The form of project.yaml; the stand-in is the form's own loading state. */
+export function SettingsForm(props: ComponentProps<typeof LazySettingsForm>) {
+  return (
+    <Suspense fallback={<div className="flex-1" aria-busy="true" />}>
+      <LazySettingsForm {...props} />
     </Suspense>
   );
 }
