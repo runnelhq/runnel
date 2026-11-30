@@ -192,11 +192,14 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
             label="Join"
             value={action.join}
             disabled={incoming <= 1 && !action.join}
-            options={[
-              ["all", "All"],
-              ["first", "First"],
-              ["each", "Each"],
-            ]}
+            options={withRaw(
+              [
+                ["all", "All"],
+                ["first", "First"],
+                ["each", "Each"],
+              ],
+              action.join,
+            )}
             onChange={(v) => set("join")(v)}
           />
         )}
@@ -319,4 +322,9 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
       {pipeline && <IncomingFields workflow={workflow} action={action} schemas={props.schemas} />}
     </div>
   );
+}
+
+/** Adds a value the choices do not know (e.g. join: allSucceeded) as is, so that it shows and stays. */
+function withRaw(options: [string, string][], value: string | undefined): [string, string][] {
+  return value && !options.some(([v]) => v === value) ? [...options, [value, value]] : options;
 }

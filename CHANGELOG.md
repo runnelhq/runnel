@@ -9,6 +9,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Join-Modus `allSucceeded`** (K3): Eine Action mit `join: allSucceeded` startet nur, wenn alle eingehenden Links
+  gefeuert haben; ist einer tot (Vorgänger fehlgeschlagen, Bedingung falsch, Vorgänger übersprungen), wird sie sofort
+  übersprungen und ihre ausgehenden Links mit ihr. Auch als Projektstandard `settings.defaultJoin: allSucceeded`;
+  `joinTimeout` wirkt wie bei `all`. `all` bleibt Standard und unverändert. Das Ereignis `action.skipped` nennt den
+  Grund in `message`. Im Editor folgen Symbol und Auswahl nach einem Mockup; bis dahin zeigt er den Wert unverändert.
 - **Ausdrücke ausprobieren** (E25a, E25b): Der große Ausdruckseditor (⤢ bzw. Strg+Umschalt+E) hat unter dem Ausdruck
   den Bereich „Try it“ und wertet den Ausdruck beim Tippen aus – mit den Daten des letzten im Editor gestarteten
   Laufs, wie der Schritt sie sah („Last run“: nur die Schritte davor, bei `forEach` der gewählte Eintrag, in

@@ -347,23 +347,25 @@ func (s *scheduler) evaluate(id string, justFired bool) {
 	if s.ended {
 		return
 	}
-	var nPending, nFired int
+	var nPending, nFired, nDead int
 	for _, li := range s.r.in[id] {
 		switch s.links[li] {
 		case pending:
 			nPending++
 		case fired:
 			nFired++
+		default:
+			nDead++
 		}
 	}
-	switch s.joinMode(id) {
+	switch mode := s.joinMode(id); mode {
 	case model.JoinEach:
 		switch {
 		case justFired:
 			s.activated[id] = true
 			s.activate(id)
 		case nPending == 0 && nFired == 0 && !s.activated[id]:
-			s.skip(id)
+			s.skip(id, SkipReason)
 		}
 	case model.JoinFirst:
 		switch {
@@ -372,32 +374,51 @@ func (s *scheduler) evaluate(id string, justFired bool) {
 			s.activated[id] = true
 			s.activate(id)
 		case nPending == 0 && nFired == 0:
-			s.skip(id)
+			s.skip(id, SkipReason)
+		}
+	case model.JoinAllSucceeded:
+		switch {
+		case s.activated[id]: // started, skipped or timed out: later links are ignored
+		case nDead > 0:
+			// One link that did not fire decides: no later link can start the action.
+			s.stopJoinTimer(id)
+			s.skip(id, SkipReasonNotAll)
+		default:
+			s.join(id, mode, justFired, nPending, nFired)
 		}
 	default: // all
 		switch {
 		case s.activated[id]:
-		case nPending > 0:
-			if nFired > 0 {
-				if justFired {
-					a := s.r.actions[id]
-					links := "links"
-					if nPending == 1 {
-						links = "link"
-					}
-					msg := fmt.Sprintf("waiting for %d more incoming %s (join: all)", nPending, links)
-					s.r.emit(Event{Time: s.r.opts.Now(), Kind: ActionWaiting, RunID: s.runID, ActionID: id, ActionType: a.Type,
-						Status: Waiting, Message: msg})
-				}
-				s.startJoinTimer(id)
-			}
-		case nFired > 0:
-			s.activated[id] = true
-			s.activate(id)
+		case nPending > 0 || nFired > 0:
+			s.join(id, mode, justFired, nPending, nFired)
 		default:
-			s.skip(id)
+			s.skip(id, SkipReason)
 		}
 	}
+}
+
+// join starts an action with join all or allSucceeded once no incoming link is pending,
+// and otherwise waits, with its joinTimeout, as soon as one link fired.
+func (s *scheduler) join(id string, mode model.JoinMode, justFired bool, nPending, nFired int) {
+	if nPending == 0 {
+		s.activated[id] = true
+		s.activate(id)
+		return
+	}
+	if nFired == 0 {
+		return
+	}
+	if justFired {
+		a := s.r.actions[id]
+		links := "links"
+		if nPending == 1 {
+			links = "link"
+		}
+		msg := fmt.Sprintf("waiting for %d more incoming %s (join: %s)", nPending, links, mode)
+		s.r.emit(Event{Time: s.r.opts.Now(), Kind: ActionWaiting, RunID: s.runID, ActionID: id, ActionType: a.Type,
+			Status: Waiting, Message: msg})
+	}
+	s.startJoinTimer(id)
 }
 
 func (s *scheduler) joinMode(id string) model.JoinMode {
@@ -411,12 +432,13 @@ func (s *scheduler) joinMode(id string) model.JoinMode {
 }
 
 // skip marks an action as not run and kills its outgoing links (dead-path elimination).
-func (s *scheduler) skip(id string) {
+func (s *scheduler) skip(id, reason string) {
 	s.activated[id] = true
 	a := s.r.actions[id]
-	s.r.emit(Event{Time: s.r.opts.Now(), Kind: ActionSkipped, RunID: s.runID, ActionID: a.ID, ActionType: a.Type, Status: Skipped})
+	s.r.emit(Event{Time: s.r.opts.Now(), Kind: ActionSkipped, RunID: s.runID, ActionID: a.ID, ActionType: a.Type, Status: Skipped,
+		Message: reason})
 	if rec := s.r.opts.Steps; rec != nil {
-		rec.Skipped(a, SkipReason)
+		rec.Skipped(a, reason)
 	}
 	s.rc.results[a.ID] = map[string]any{"id": a.ID, "type": a.Type, "status": string(Skipped), "success": false,
 		"output": nil, "durationMs": int64(0), "error": ""}

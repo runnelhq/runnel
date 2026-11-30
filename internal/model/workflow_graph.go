@@ -60,8 +60,8 @@ func (v *graphValidator) checkActions() {
 		if a.Type == ActionTypeStart {
 			starts = append(starts, i)
 		}
-		if a.JoinTimeout != "" && (a.Join == JoinFirst || a.Join == JoinEach) {
-			v.warnf(path+".joinTimeout", "action %q: joinTimeout has no effect with join %q (only with join all)", a.ID, a.Join)
+		if a.JoinTimeout != "" && !a.Join.Waits() {
+			v.warnf(path+".joinTimeout", "action %q: joinTimeout has no effect with join %q (only with join all or allSucceeded)", a.ID, a.Join)
 		}
 	}
 	switch len(starts) {

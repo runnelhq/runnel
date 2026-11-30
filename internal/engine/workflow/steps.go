@@ -11,6 +11,10 @@ import (
 // SkipReason is the reason the engine gives for a skipped action (ADR 0003).
 const SkipReason = "no incoming link applies"
 
+// SkipReasonNotAll is the reason for an action with join allSucceeded that is skipped
+// because one of its incoming links did not fire.
+const SkipReasonNotAll = "join allSucceeded: an incoming link did not fire"
+
 // StepRecorder receives the data of the steps of a run: what each action got and
 // returned (E23a). The runs package sets it only for the runs started in the editor;
 // without it (nil) the engine collects nothing.

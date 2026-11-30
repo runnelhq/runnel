@@ -156,7 +156,27 @@ const (
 	JoinAll   JoinMode = "all"
 	JoinFirst JoinMode = "first"
 	JoinEach  JoinMode = "each"
+	// JoinAllSucceeded starts once all incoming links fired; a dead one skips the action.
+	JoinAllSucceeded JoinMode = "allSucceeded"
 )
+
+// JoinModesText lists the join modes for messages.
+const JoinModesText = "all, allSucceeded, first or each"
+
+// Valid reports whether j is a join mode; empty (the default) is valid.
+func (j JoinMode) Valid() bool {
+	switch j {
+	case "", JoinAll, JoinAllSucceeded, JoinFirst, JoinEach:
+		return true
+	}
+	return false
+}
+
+// Waits reports whether the mode waits for all incoming links (all, allSucceeded):
+// only then does joinTimeout apply.
+func (j JoinMode) Waits() bool {
+	return j != JoinFirst && j != JoinEach
+}
 
 // Link connects two actions. It is followed when its condition holds.
 type Link struct {
@@ -381,10 +401,8 @@ func (c *workflowCheck) action(i int, a *Action) {
 		}
 	}
 	c.checkWith(path+".with", label, with, roots)
-	switch a.Join {
-	case "", JoinAll, JoinFirst, JoinEach:
-	default:
-		c.add(path+".join", "%s: invalid join %q (expected all, first or each)", label, a.Join)
+	if !a.Join.Valid() {
+		c.add(path+".join", "%s: invalid join %q (expected %s)", label, a.Join, JoinModesText)
 	}
 	if a.Retry != nil {
 		c.actionRetry(path, label, a.Retry)

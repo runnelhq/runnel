@@ -26,13 +26,14 @@ Die Join-Semantik ist **pro Action konfigurierbar**, mit einem projektweiten Sta
 | `all` (Standard) | Startet **einmal**, sobald jeder eingehende Link entweder `fired` oder `dead` ist und mindestens einer `fired` ist |
 | `first` | Startet **einmal** beim ersten eingehenden Signal; weitere Signale werden ignoriert |
 | `each` | Startet **für jedes** eingehende Signal (Verhalten von Apache Hop), kann also mehrfach laufen |
+| `allSucceeded` | Startet **einmal**, wenn **jeder** eingehende Link `fired` ist; sonst `skipped` (seit K3, siehe Nachtrag) |
 
 ### Konfiguration
 
 ```yaml
 # project.yaml
 settings:
-  defaultJoin: all          # all | first | each (bis R5b unter workflow:, siehe Nachtrag)
+  defaultJoin: all          # all | allSucceeded | first | each (bis R5b unter workflow:, siehe Nachträge)
 ```
 
 ```yaml
@@ -41,7 +42,7 @@ actions:
   - id: build-report
     type: core.run-pipeline
     join: all
-    joinTimeout: 30m        # nur bei 'all': maximale Wartezeit, danach Fehlschlag der Action
+    joinTimeout: 30m        # nur bei 'all' und 'allSucceeded': maximale Wartezeit, danach Fehlschlag der Action
 ```
 
 Rangfolge: Action (`join`) > Projekt (`settings.defaultJoin`, bis R5b `workflow.defaultJoin`) > eingebauter Standard (`all`).
@@ -79,7 +80,7 @@ Schlägt `load` fehl, ist der `failure`-Link von `wait-file` bereits `dead` → 
 
 ### Editor
 
-- Symbol am Knoten bei mehr als einem Eingang: ∧ `all`, ∨ `first`, ⇉ `each`.
+- Symbol am Knoten bei mehr als einem Eingang: ∧ `all`, ∨ `first`, ⇉ `each` (`allSucceeded` folgt nach einem Mockup, siehe Nachtrag K3).
 - Umschalten im Eigenschaftsfenster; Abweichungen vom Projektstandard werden hervorgehoben.
 
 ## Begründung für `all` als Standard
@@ -106,7 +107,8 @@ Ergänzende Festlegungen aus der Implementierung (`internal/engine/workflow/sche
 
 - **`all` startet auch, wenn ein Zweig fehlgeschlagen ist** – solange mindestens ein eingehender Link `fired` ist.
   Soll eine Action nur laufen, wenn *alle* Vorgänger erfolgreich waren, gehören die Fehlerpfade auf eigene Links
-  (z. B. zu einer Fehlerbehandlung mit `join: first`), und das Gesamtergebnis wird über diese bestimmt.
+  (z. B. zu einer Fehlerbehandlung mit `join: first`), und das Gesamtergebnis wird über diese bestimmt. Seit K3 gibt
+  es dafür `join: allSucceeded` (siehe Nachtrag).
 - **Fehler in einem Zweig:** Die übrigen Zweige laufen zu Ende; danach ist der Lauf fehlgeschlagen, wenn ein Fehler
   von keinem Link (Fehler- oder Immer-Link) behandelt wurde. Mehrere unbehandelte Fehler werden gemeinsam gemeldet.
 - **`core.success` / `core.abort` beenden den Lauf sofort** und brechen laufende Zweige ab (Kontext wird abgebrochen).
@@ -126,3 +128,26 @@ Ergänzende Festlegungen aus der Implementierung (`internal/engine/workflow/sche
   nur diesen einen Wert. Werte und Rangfolge bleiben.
 - Der Block `workflow:` ist ein unbekanntes Feld (bewusster Bruch vor 1.0, ADR 0029).
   Das Formular von `project.yaml` im Editor und `/forms/edit` setzen `settings.defaultJoin`.
+
+## Nachtrag 2026-11-30 (K3): Modus `allSucceeded`
+
+- **Neuer Modus `allSucceeded`** neben `all`, `first` und `each`, erlaubt für `join:` einer Action und für
+  `settings.defaultJoin` in `project.yaml`. `all` bleibt unverändert und Standard (ADR 0029: nur additiv).
+- **Start:** einmal, sobald **jeder** eingehende Link `fired` ist. Schleifen-Links und deaktivierte Links zählen wie
+  bei `all` nicht als Eingang.
+- **Übersprungen:** Wird ein eingehender Link `dead` (Vorgänger fehlgeschlagen und nur ein Erfolgs-Link, Bedingung
+  falsch, Vorgänger übersprungen), ist die Action **sofort** `skipped` – ohne auf die übrigen Links zu warten, denn kein
+  späteres Signal kann sie noch starten. Ihre ausgehenden Links werden `dead` (Dead-Path-Elimination wie oben). Ein Link,
+  der danach noch feuert, wird ohne Meldung ignoriert (wie bei `all` nach dem Start). Grund im Log und im Tab „Data“:
+  „join allSucceeded: an incoming link did not fire“; das Ereignis `action.skipped` trägt den Grund in `message`.
+- **Gesamtergebnis:** unverändert nach „Umsetzung (S06)“ – der Fehler des Vorgängers ist unbehandelt, solange ihm kein
+  Fehler- oder Immer-Link folgt; dass die `allSucceeded`-Action übersprungen wird, behandelt ihn nicht.
+- **`joinTimeout`** gilt wie bei `all`: Die Wartezeit beginnt mit dem ersten gefeuerten Link; läuft sie ab, schlägt die
+  Action mit „join timeout: still waiting for …“ fehl. Wird sie vorher übersprungen, endet die Wartezeit ohne Fehler.
+  Während des Wartens meldet die Engine `action.waiting` mit „(join: allSucceeded)“.
+- **Validierung:** wie bei `all` – nicht markierte Rückwärts-Links sind ein Fehler (für alle Modi), `joinTimeout` bei
+  `first`/`each` eine Warnung („only with join all or allSucceeded“). Ein unbekannter Modus nennt alle vier
+  („expected all, allSucceeded, first or each“).
+- **Editor:** Symbol am Knoten und Auswahl im Eigenschaftsfenster bzw. im Formular von `project.yaml` folgen nach
+  einem Mockup (Backlog). Bis dahin zeigt der Editor den Wert unverändert an (Schild „join: allSucceeded“ am Knoten,
+  zusätzliche Wahl mit dem Rohwert) und ändert ihn nicht.

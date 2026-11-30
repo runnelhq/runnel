@@ -341,6 +341,35 @@ actions:
 	}
 }
 
+// join: allSucceeded (K3) is valid and takes joinTimeout like all; a wrong spelling
+// lists the modes.
+func TestValidateJoinAllSucceeded(t *testing.T) {
+	const head = "kind: Workflow\napiVersion: runnel/v1\nname: x\nactions:\n  - { id: start, type: core.start }\n"
+	w, err := ParseWorkflow("x.workflow.yaml", []byte(head+"  - { id: a, type: core.log, join: allSucceeded, joinTimeout: 5m }\nlinks:\n  - { from: start, to: a }\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diags := w.Validate(); len(diags) > 0 {
+		t.Errorf("allSucceeded with joinTimeout: %v", diags)
+	}
+	w, err = ParseWorkflow("x.workflow.yaml", []byte(head+"  - { id: a, type: core.log, join: allsucceeded }\n"))
+	if err == nil {
+		err = w.Validate().Err()
+	}
+	want := `x.workflow.yaml:6:36: action "a": invalid join "allsucceeded" (expected all, allSucceeded, first or each)`
+	if err == nil || err.Error() != want {
+		t.Errorf("got %v, want %s", err, want)
+	}
+	for _, mode := range []JoinMode{"", JoinAll, JoinAllSucceeded, JoinFirst, JoinEach} {
+		if !mode.Valid() || mode.Waits() == (mode == JoinFirst || mode == JoinEach) {
+			t.Errorf("mode %q: valid %v, waits %v", mode, mode.Valid(), mode.Waits())
+		}
+	}
+	if JoinMode("any").Valid() {
+		t.Error(`"any" is valid`)
+	}
+}
+
 // BenchmarkWorkflowValidate measures the field checks of an example workflow
 // (without parsing the YAML).
 func BenchmarkWorkflowValidate(b *testing.B) {

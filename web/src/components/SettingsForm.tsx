@@ -178,6 +178,10 @@ export function SettingsForm(props: {
                   <option value="all">all – every incoming link decided</option>
                   <option value="first">first – the first link that arrives</option>
                   <option value="each">each – once for each link</option>
+                  {/* A value the choices do not know (e.g. allSucceeded) shows as is and stays. */}
+                  {!["", "all", "first", "each"].includes(String(data.settings?.defaultJoin ?? "")) && (
+                    <option value={String(data.settings?.defaultJoin)}>{String(data.settings?.defaultJoin)}</option>
+                  )}
                 </select>
               )}
             </Field>

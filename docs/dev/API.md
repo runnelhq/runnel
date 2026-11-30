@@ -399,9 +399,10 @@ GET /api/v1/runs/{id}/steps/{action}[?run=N][&entry=N]
 - Werte, die ein Secret des Laufs enthalten, sind überall maskiert wie im Log (`***`, ab 4 Zeichen), auch wenn eine
   Action ein Secret in ihrer Ausgabe oder ihrem Fehler wiederholt.
 - `attempts` zählt die Versuche (`retry`), `attemptErrors` die Fehler der früheren (höchstens 10); `error` ist der Fehler
-  der Action (gescheitert, auch `core.abort`), `reason` bei `skipped` der Grund der Engine („no incoming link applies“).
+  der Action (gescheitert, auch `core.abort`), `reason` bei `skipped` der Grund der Engine („no incoming link applies“, bei `join: allSucceeded` mit einem toten
+  eingehenden Link „join allSucceeded: an incoming link did not fire“).
 - `startedBy` (seit E23d1) ist der Index des Links, der diese Ausführung gestartet hat (`links[i]` der Datei): bei
-  `join: all` der zuletzt gefolgte, bei `join: first` der erste, bei `join: each` je Ausführung der eigene; seine
+  `join: all` und `allSucceeded` der zuletzt gefolgte, bei `join: first` der erste, bei `join: each` je Ausführung der eigene; seine
   Quelle ist `result` in `with:`. Fehlt für die Start-Action, übersprungene Schritte und einen Join nach `joinTimeout`.
 - **Grenzen:** `input`, `row` und `output` je Ausführung bzw. Eintrag höchstens 1 MB (geschätzte Größe als JSON), alle
   Daten eines Laufs höchstens 20 MB; Fehlertexte 16 KB. Darüber wird gekürzt, immer gleich: Schlüssel sortiert, Listen
@@ -565,8 +566,8 @@ data: {"seq":7,"kind":"log","time":"…","runId":"01M7…","actionId":"fetch-a",
 | `action.started` | `actionId`, `actionType` |
 | `log` | `actionId`, `level` (`debug`, `info`, `warn`, `error`), `message` |
 | `action.finished` | `status`, `durationMs`, `error` |
-| `action.skipped` | `status: skipped` |
-| `action.waiting` | `status: waiting`, `message` (z. B. „waiting for 1 more incoming link (join: all)“) – eine Action mit `join: all` wartet nach einem eingehenden Link auf weitere (seit E8b) |
+| `action.skipped` | `status: skipped`, `message` (Grund der Engine, seit K3: „no incoming link applies“ bzw. „join allSucceeded: an incoming link did not fire“) |
+| `action.waiting` | `status: waiting`, `message` (z. B. „waiting for 1 more incoming link (join: all)“) – eine Action mit `join: all` oder `allSucceeded` wartet nach einem eingehenden Link auf weitere (seit E8b) |
 | `run.finished` | `status`, `durationMs`, `error`, `outputs` |
 | `reset` | – verpasste Ereignisse sind nicht mehr vorrätig; Zustand über `GET /runs` neu laden |
 
