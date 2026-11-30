@@ -39,6 +39,7 @@ import { ActionIcon, CopyIcon, CutIcon, EyeIcon, FitIcon, LayoutIcon, MinusIcon,
 import { LinkEdge, linkPath, pipelineKinds, type LinkEdgeType } from "./LinkEdge";
 import type { SettableKind } from "./LinkKinds";
 import { Legend, LinkCard } from "./LinkResults";
+import { effectiveJoin } from "../join";
 
 const nodeTypes: NodeTypes = { action: ActionNode };
 const edgeTypes: EdgeTypes = { link: LinkEdge };
@@ -114,6 +115,8 @@ export interface CanvasProps {
   /** Id of the action whose id is being edited. */
   renaming?: string | null;
   onRenaming?: (id: string | null) => void;
+  /** Workflows: settings.defaultJoin of project.yaml; a join that differs from it shows as a chip (mockup E26). */
+  defaultJoin?: string;
 }
 
 /**
@@ -134,7 +137,7 @@ export function Canvas(props: CanvasProps) {
 function Graph(props: CanvasProps) {
   const { workflow, problems, onShowInYAML, onMove, onDelete, onAdd, onRename, onConnect, onLinkKind, renaming, onRenaming, onSelect, selection, problemsInPanel, run, preview } =
     props;
-  const { onClipboard, onPaste, canPaste, pointer, onInsert, stepData, onShowData, links } = props;
+  const { onClipboard, onPaste, canPaste, pointer, onInsert, stepData, onShowData, links, defaultJoin } = props;
   const pipeline = workflow.kind === "pipeline";
   const catalog = useCatalog(workflow.kind);
   const editable = onMove !== undefined;
@@ -193,7 +196,7 @@ function Graph(props: CanvasProps) {
         data: {
           id: a.id,
           type: a.type,
-          join: a.join,
+          join: a.join && a.join !== effectiveJoin(undefined, defaultJoin) ? a.join : undefined,
           copies: a.copies,
           forEach: !!a.forEach,
           parallel: a.parallel,
@@ -238,7 +241,7 @@ function Graph(props: CanvasProps) {
         },
       }));
     return { computed, computedEdges, auto };
-  }, [workflow, pipeline, problems, catalog, onShowInYAML, problemsInPanel, run, preview, editable, renaming, onRenaming, finishRename, stepData, onShowData, links]);
+  }, [workflow, pipeline, problems, catalog, onShowInYAML, problemsInPanel, run, preview, editable, renaming, onRenaming, finishRename, stepData, onShowData, links, defaultJoin]);
 
   // Local node and edge state for dragging and selection; it follows the workflow and keeps the selection.
   // The nodes start with the current selection, so that React Flow does not report an empty one first.

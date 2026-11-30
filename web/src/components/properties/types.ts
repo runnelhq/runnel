@@ -9,6 +9,8 @@ export type FieldValue = string | number | boolean | null;
 
 export interface PropertiesProps {
   workflow: Workflow;
+  /** Workflows: settings.defaultJoin of project.yaml, the join of actions without one (mockup E26). */
+  defaultJoin?: string;
   /** Opens the overview of a plugin (S52b2), e.g. from the message of a step whose plugin cannot be used. */
   onOpenPlugin?: (name: string) => void;
   /** The selected actions and links. */

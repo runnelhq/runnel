@@ -39,7 +39,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`e24-hmac.html`](e24-hmac.html) | E24 – Signatur (HMAC) im Trigger-Formular | `menu`, `switch`, `choice`, `timestamp`, `errors`, `help` | freigegeben; umgesetzt mit E24a (Abweichungen im Nachtrag) |
 | [`e23d-links.html`](e23d-links.html) | E23d – Ergebnis der Link-Bedingungen nach dem Lauf | `canvas`, `link`, `skipped`, `join`, `history` | zur Freigabe; Einordnung (vor oder nach 1.0) entscheidet der Maintainer |
 | [`e25-expressions.html`](e25-expressions.html) | E25 – Ausdrücke ausprobieren (ersetzt E23c) | `dialog`, `preview`, `own`, `regex`, `error`, `syntax`, `limits`, `empty`, `playground` | freigegeben; Server mit E25a (Abweichungen im Nachtrag), `dialog`, `own`, `error`, `syntax`, `limits` und `empty` mit E25b (vor `v0.1.0-rc.1`), `preview` und `playground` mit E25c, `regex` mit E25d (nach 1.0) |
-| [`e26-join.html`](e26-join.html) | E26 – Join-Modus allSucceeded im Editor | `canvas`, `panel`, `project`, `skipped` | zur Freigabe |
+| [`e26-join.html`](e26-join.html) | E26 – Join-Modus allSucceeded im Editor | `canvas`, `panel`, `project`, `skipped` | freigegeben; umgesetzt mit E26 |
 
 ## Entscheidungen
 

@@ -282,7 +282,17 @@ export function PartRow(props: { part: LinkPart }) {
  * A row per incoming link in the tab "Data" (mockup E23d, states skipped and join): ends, kind, result,
  * why, and "Show link", which selects it and opens its card.
  */
-export function LinkRow(props: { outcome: LinkOutcome; started?: boolean; join?: boolean; joinTimeout?: string; onShow: (index: number) => void }) {
+export function LinkRow(props: {
+  outcome: LinkOutcome;
+  started?: boolean;
+  join?: boolean;
+  joinTimeout?: string;
+  /** The link fired after its target was skipped (join allSucceeded, mockup E26). */
+  ignored?: boolean;
+  /** Room for longer ids at the ends (the box of a step skipped by join allSucceeded, mockup E26). */
+  wide?: boolean;
+  onShow: (index: number) => void;
+}) {
   const o = props.outcome;
   const mono = (t: string) => <span className="font-mono text-foreground">{t}</span>;
   const s = o.source?.status;
@@ -321,7 +331,8 @@ export function LinkRow(props: { outcome: LinkOutcome; started?: boolean; join?:
       data-testid="incoming-link"
       data-started={props.started || undefined}
       className={
-        "grid min-h-7 grid-cols-[112px_18px_210px_1fr_auto] items-center gap-x-2 text-left text-2xs [&+&]:border-t [&+&]:border-border " +
+        (props.wide ? "grid-cols-[216px_18px_196px_1fr_auto] " : "grid-cols-[112px_18px_210px_1fr_auto] ") +
+        "grid min-h-7 items-center gap-x-2 text-left text-2xs [&+&]:border-t [&+&]:border-border " +
         (props.started ? "-mx-3 bg-accent px-3 text-accent-foreground" : "")
       }
     >
@@ -335,6 +346,7 @@ export function LinkRow(props: { outcome: LinkOutcome; started?: boolean; join?:
       <span className="min-w-0 text-muted-foreground">
         {why}
         {props.started && " · started this step"}
+        {props.ignored && " – after the step was skipped, so it was ignored"}
       </span>
       <button type="button" title="Select the link on the canvas" onClick={() => props.onShow(o.index)} className="h-5.5 cursor-pointer rounded-md border-0 bg-transparent px-1.75 text-2xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
         Show link

@@ -13,7 +13,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   gefeuert haben; ist einer tot (Vorgänger fehlgeschlagen, Bedingung falsch, Vorgänger übersprungen), wird sie sofort
   übersprungen und ihre ausgehenden Links mit ihr. Auch als Projektstandard `settings.defaultJoin: allSucceeded`;
   `joinTimeout` wirkt wie bei `all`. `all` bleibt Standard und unverändert. Das Ereignis `action.skipped` nennt den
-  Grund in `message`. Im Editor folgen Symbol und Auswahl nach einem Mockup; bis dahin zeigt er den Wert unverändert.
+  Grund in `message`.
+- **Join-Modus im Editor** (E26): Das Schild über einer Action zeigt den Join mit Symbol (∧ `all`, ∧✔ `allSucceeded`,
+  ∨ `first`, ⇉ `each`), nur wenn er vom Standard des Projekts abweicht. Das Eigenschaftsfenster bietet die vier Modi
+  mit Erklärung und das Feld „Join timeout“ (`joinTimeout`, bei `all` und `allSucceeded`), das Formular von
+  `project.yaml` `allSucceeded` als Standard mit einer Erklärung der Modi. Im Tab „Data“ erklärt ein durch
+  `allSucceeded` übersprungener Schritt, welcher Link nicht gefolgt ist und welche Links erst danach feuerten und
+  ignoriert wurden. `GET /api/v1/projects/current` liefert dazu `defaultJoin`.
 - **Ausdrücke ausprobieren** (E25a, E25b): Der große Ausdruckseditor (⤢ bzw. Strg+Umschalt+E) hat unter dem Ausdruck
   den Bereich „Try it“ und wertet den Ausdruck beim Tippen aus – mit den Daten des letzten im Editor gestarteten
   Laufs, wie der Schritt sie sah („Last run“: nur die Schritte davor, bei `forEach` der gewählte Eintrag, in

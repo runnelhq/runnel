@@ -3,10 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatDuration, type ActionRun } from "../run";
 import { idPattern, type Problem } from "../workflow";
 import { ActionIcon, BracesIcon } from "./Icons";
+import { JoinChip } from "../join";
 
 export interface ActionNodeData extends Record<string, unknown> {
   id: string;
   type: string;
+  /** The join of the action when it differs from the default of the project (mockup E26). */
   join?: string;
   /** Workflows: the action repeats for each entry of a list (forEach), parallel at a time. */
   forEach?: boolean;
@@ -92,9 +94,9 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
       // Copies: a second card edge behind the node (mockup S25a).
       style={copies ? { boxShadow: "5px 5px 0 -1px var(--node), 5px 5px 0 0 var(--node-border), var(--rn-shadow-sm)" } : undefined}
     >
-      {((data.join && data.join !== "all") || copies > 0 || data.forEach) && (
+      {(data.join || copies > 0 || data.forEach) && (
         <span className="absolute -top-5.5 -left-0.5 flex gap-1">
-          {data.join && data.join !== "all" && <Chip title={`join: ${data.join}`}>join: {data.join}</Chip>}
+          {data.join && <JoinChip mode={data.join} />}
           {data.forEach && (
             <Chip title="Runs once for each entry of a list (forEach)" testId="for-each">
               ↻ for each{data.parallel && data.parallel > 1 ? ` · ${data.parallel} at a time` : ""}
@@ -250,7 +252,7 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
   );
 }
 
-/** A chip above a node for a setting that changes how it runs (join, copies). */
+/** A chip above a node for a setting that changes how it runs (forEach, copies; join: JoinChip). */
 function Chip(props: { title: string; testId?: string; children: ReactNode }) {
   return (
     <span

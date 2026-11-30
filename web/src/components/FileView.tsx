@@ -369,6 +369,7 @@ export function FileView(props: {
         ) : graph ? (
           <Canvas
             workflow={graph}
+            defaultJoin={props.project?.defaultJoin}
             problems={validation?.problems ?? []}
             onShowInYAML={showInYAML}
             onMove={editable ? edits.onMove : undefined}
@@ -403,6 +404,7 @@ export function FileView(props: {
         {editsText && doc && (graph || validation) && (
           <FileBottomPanel
             workflow={graph ?? null}
+            defaultJoin={props.project?.defaultJoin}
             pipeline={graphKind === "pipeline"}
             log={isGraph}
             graphKind={graphKind}
@@ -447,6 +449,7 @@ export function FileView(props: {
         <TryContext.Provider value={runs.trySource}>
         <PropertiesPanel
           workflow={graph}
+          defaultJoin={props.project?.defaultJoin}
           onOpenPlugin={(name) => props.onOpenFile?.(pluginFile(name))}
           schemas={validation?.schemas}
           selected={selection}

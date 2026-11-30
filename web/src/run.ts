@@ -13,7 +13,14 @@ export interface ActionRun {
   error?: string;
   /** Pipelines: records read, written and passed to error links, once the transform has finished. */
   counts?: Counts;
+  /** When it finished or was skipped, in milliseconds (tells a link that fired after a skip, mockup E26). */
+  finished?: number;
+  /** Skipped: the reason of the engine, e.g. "join allSucceeded: an incoming link did not fire" (runs started in the editor). */
+  reason?: string;
 }
+
+/** The reason of the engine for an action with join allSucceeded skipped by a link that did not fire (K3). */
+export const allSucceededSkip = "join allSucceeded: an incoming link did not fire";
 
 /** Lines kept per run in the browser (like the server, docs/dev/API.md). */
 export const maxLogLines = 5000;
@@ -76,7 +83,7 @@ function logLines(ev: RunEvent, run: RunView): LogLine[] {
     case "action.waiting":
       return [at("debug", ev.message ?? "waiting")];
     case "action.skipped":
-      return [at("debug", "skipped (no incoming link applies)")];
+      return [at("debug", `skipped (${ev.message || "no incoming link applies"})`)];
     case "log":
       return [at(ev.level ?? "info", ev.message ?? "")];
     case "action.finished": {
@@ -194,9 +201,9 @@ export function useRun(path: string) {
           const rows = Object.fromEntries(Object.entries(ev.linkRows).map(([k, v]) => [Number(k), v]));
           setRun((r) => (r && r.id === id ? { ...r, linkRows: { ...r.linkRows, ...rows } } : r));
         }
-        action(ev, { status: (ev.status as ActionStatus) ?? "succeeded", durationMs: ev.durationMs ?? 0, error: ev.error, counts: ev.counts });
+        action(ev, { status: (ev.status as ActionStatus) ?? "succeeded", durationMs: ev.durationMs ?? 0, error: ev.error, counts: ev.counts, finished: Date.parse(ev.time) });
       });
-      on("action.skipped", (ev) => action(ev, { status: "skipped" }));
+      on("action.skipped", (ev) => action(ev, { status: "skipped", reason: ev.message, finished: Date.parse(ev.time) }));
       on("run.finished", (ev) => {
         es.close();
         update(ev, (r) => ({
@@ -248,7 +255,13 @@ export function useRun(path: string) {
       const actions: Record<string, ActionRun> = {};
       for (const a of d.actions) {
         const ran = a.status === "succeeded" || a.status === "failed" || a.status === "cancelled";
-        actions[a.id] = { status: a.status, durationMs: ran ? (a.durationMs ?? 0) : undefined, error: a.error, counts: a.counts };
+        actions[a.id] = {
+          status: a.status,
+          durationMs: ran ? (a.durationMs ?? 0) : undefined,
+          error: a.error,
+          counts: a.counts,
+          finished: a.finishedAt ? Date.parse(a.finishedAt) : undefined,
+        };
       }
       setRun({
         id: d.id,

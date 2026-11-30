@@ -13,6 +13,8 @@ export interface ProjectInfo {
   history?: { keepDays: number; maxRuns: number };
   /** The error workflow of the project (settings.onError, ADR 0027), if set. */
   onError?: string;
+  /** settings.defaultJoin of project.yaml (E26), if set: the join of actions without one. */
+  defaultJoin?: string;
 }
 
 export interface VersionInfo {

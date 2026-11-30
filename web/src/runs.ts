@@ -35,7 +35,7 @@ export interface RunInfo {
 
 /** A run with its actions and log (GET /runs/{id}). */
 export interface RunDetail extends RunInfo {
-  actions: { id: string; type: string; status: ActionStatus; durationMs?: number; error?: string; runs: number; counts?: Counts }[];
+  actions: { id: string; type: string; status: ActionStatus; durationMs?: number; error?: string; runs: number; counts?: Counts; finishedAt?: string }[];
   log: LogLine[];
   logTruncated?: boolean;
 }
