@@ -45,16 +45,30 @@ function load(): Promise<ExprReference> {
   return cache;
 }
 
-/** Loads the reference again on the next use, e.g. after project.yaml changed. */
+// Fields that show the reference; reloadReference tells them to load it again.
+const listeners = new Set<() => void>();
+
+/**
+ * Loads the reference again, e.g. after project.yaml or an environment was saved: its
+ * variables come from there. Open fields and dialogs get the new reference.
+ */
 export function reloadReference() {
   cache = null;
+  for (const l of listeners) l();
 }
 
 /** useReference returns the reference of names and functions (empty until loaded). */
 export function useReference(): ExprReference {
   const [ref, setRef] = useState<ExprReference>(empty);
   useEffect(() => {
-    load().then(setRef, () => setRef(empty));
+    let live = true;
+    const get = () => load().then((r) => live && setRef(r), () => live && setRef(empty));
+    listeners.add(get);
+    get();
+    return () => {
+      live = false;
+      listeners.delete(get);
+    };
   }, []);
   return ref;
 }

@@ -222,3 +222,32 @@ async function selectCheck2(page: Page) {
   await page.getByTestId("node-check").click();
   await expect(message(page)).toContainText("padLeft");
 }
+
+// A variable added to project.yaml while a workflow is open is offered at once: the
+// suggestions of ${…} and of the expression dialog are loaded again after the save.
+test("offers a variable added to project.yaml without reloading the page", async ({ page, request }) => {
+  const projectURL = "/api/v1/files/project.yaml";
+  const project = await (await request.get(projectURL)).text();
+  try {
+    await open(page);
+    await selectCheck(page);
+
+    await page.getByRole("tree").getByText("project.yaml", { exact: true }).click();
+    await page.getByRole("button", { name: "YAML", exact: true }).click();
+    const editor = page.getByTestId("yaml-editor").locator(".cm-content");
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("  ADDED_LATER: hello");
+    await page.keyboard.press("Control+s");
+    await expect.poll(async () => (await request.get(projectURL)).text()).toContain("ADDED_LATER: hello");
+
+    await page.getByRole("tree").getByText("expressions.workflow.yaml", { exact: true }).click();
+    await selectCheck(page);
+    await message(page).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" ${ADDED");
+    await expect(suggestions(page).getByRole("option", { name: /ADDED_LATER/ })).toBeVisible();
+  } finally {
+    await request.put(projectURL, { headers: { "If-Match": "*" }, data: project });
+  }
+});

@@ -11,6 +11,7 @@ import { RunsView } from "./components/RunsView";
 import { ImageView } from "./components/ImageView";
 import { Palette, type PaletteTarget } from "./components/Palette";
 import { ReferencePanel, type ReferenceAction, type ReferenceTarget } from "./components/ReferencePanel";
+import { reloadReference } from "./expressions";
 import { missingIn, missingSecrets, openFileEvent, useSecrets, useVariables } from "./reference";
 import { Splitter, useExplorerHeight } from "./components/Splitter";
 import { StatusBar } from "./components/StatusBar";
@@ -76,6 +77,8 @@ export function App(props: { openFirst?: string }) {
   const loadProject = useCallback(() => {
     fetchProject().then(setProject, () => setProject(null));
     setVarsKey((k) => k + 1);
+    // The variables offered in ${…} and the expression editor come from the same files.
+    reloadReference();
   }, []);
   const onDirty = useCallback((path: string, isDirty: boolean) => {
     if (!isDirty && (path === "project.yaml" || path.startsWith("environments/"))) loadProject();

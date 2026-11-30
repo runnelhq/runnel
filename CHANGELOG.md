@@ -104,6 +104,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Neue Variablen im Editor sofort vorgeschlagen:** Eine Variable, die man in `project.yaml` oder einem Environment
+  hinzufügt und speichert, schlagen die Felder mit `${…}` und der Ausdruckseditor jetzt gleich vor, auch in schon
+  geöffneten Workflows und Pipelines; bisher erst nach dem Neuladen der Seite.
 - **Variablen in Zeitangaben von Workflows** (K2): `timeout` und `joinTimeout` einer Action, `retry.backoff` und
   `settings.timeout` dürfen `${…}` enthalten, z. B. `timeout: ${IMPORT_TIMEOUT}` oder `${MINUTES}m`, statt mit
   `invalid duration "${T}"` abgelehnt zu werden. Wie bei Zahlenfeldern prüft `runnel validate` einen festen Wert, eine
