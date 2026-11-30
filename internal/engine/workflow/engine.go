@@ -147,8 +147,8 @@ func Prepare(w *model.Workflow, opts Options) (*Runner, error) {
 	if opts.MaxActionRuns <= 0 {
 		opts.MaxActionRuns = DefaultMaxActionRuns
 	}
+	w, errs := resolveDurations(w, opts.Scope)
 	r := &Runner{w: w, opts: opts, actions: map[string]*model.Action{}, out: map[string][]int{}, in: map[string][]int{}}
-	var errs model.Errors
 	for i := range w.Actions {
 		a := &w.Actions[i]
 		path := fmt.Sprintf("$.actions[%d]", i)
