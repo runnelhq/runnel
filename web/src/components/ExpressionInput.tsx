@@ -93,7 +93,10 @@ function contextual(ctx: { current: ExprContext }): Extension {
     if (!s || s.options.length === 0) return null;
     const options: Completion[] = s.options.map((o, i) => ({
       label: o.label,
-      apply: o.apply,
+      apply: o.back
+        ? (view: EditorView, _c: Completion, from: number, to: number) =>
+            view.dispatch({ changes: { from: from - o.back!, to, insert: o.apply }, selection: { anchor: from - o.back! + o.apply.length }, userEvent: "input.complete" })
+        : o.apply,
       detail: o.detail,
       info: o.info,
       type: o.kind,

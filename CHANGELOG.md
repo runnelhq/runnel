@@ -15,6 +15,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   gehen unverändert weiter; `fields` wirkt dann nicht (Warnung in `validate`). Lässt sich der Text für einen
   Datensatz nicht auswerten, geht dieser auf den Fehler-Link, ohne einen hält die Pipeline an. Ohne `message` bleibt
   alles wie bisher.
+- **Felder des Datensatzes in Ausdrücken** (S77): In Pipelines schlägt der Editor in Ausdrücken eines Transforms mit
+  eingehenden Daten `record` vor und nach `record.` die Felder der eingehenden Datensätze mit Typ (z. B. in
+  `core.filter`, `core.calculate`, auch im großen Ausdruckseditor und seiner Referenz). Namen mit Leerzeichen werden als
+  `record["unit price"]` eingefügt; in `core.calculate` stehen auch die zuvor berechneten Felder zur Wahl.
 - **Join-Modus `allSucceeded`** (K3): Eine Action mit `join: allSucceeded` startet nur, wenn alle eingehenden Links
   gefeuert haben; ist einer tot (Vorgänger fehlgeschlagen, Bedingung falsch, Vorgänger übersprungen), wird sie sofort
   übersprungen und ihre ausgehenden Links mit ihr. Auch als Projektstandard `settings.defaultJoin: allSucceeded`;
