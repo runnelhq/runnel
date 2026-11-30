@@ -3,7 +3,7 @@ import { tileColor, useCatalog, type Schema } from "../catalog";
 import { stepsKey, type Action, type Problem } from "../workflow";
 import { ActionIcon, CloseIcon, EyeIcon, PlugIcon } from "./Icons";
 import { pluginInMessage } from "../plugins";
-import { exprContext, useReference, type ExprContext } from "../expressions";
+import { exprContext, useReference, withRecord, type ExprContext } from "../expressions";
 import type { ScriptContext } from "./ScriptInput";
 import type { FieldValue, PropertiesProps } from "./properties/types";
 import { Check, Field, ProblemList, Section, Segmented, TextInput } from "./properties/controls";
@@ -126,8 +126,17 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
   const config = all.filter(([name]) => !(lookup && name === "maxRecords"));
 
   const declared = useDeclaredParameters(action);
+  // A transform with incoming data links gets record in its expressions, with the fields
+  // of the incoming records where the check knows them (as for runnel-field).
+  const inputFields = props.schemas?.[action.id]?.input?.fields ?? null;
+  const ctx = useMemo(
+    () => (pipeline && (workflow.links ?? []).some((l) => l.to === action.id && l.type !== "info" && !l.disabled) ? withRecord(props.ctx, inputFields ?? []) : props.ctx),
+    [pipeline, workflow.links, action.id, props.ctx, inputFields],
+  );
   const listEnv = {
-    fields: props.schemas?.[action.id]?.input?.fields ?? null,
+    fields: inputFields,
+    // A field of core.calculate can use the fields calculated before it.
+    sequential: action.type === "core.calculate",
     infoFields: props.schemas?.[action.id]?.info?.fields ?? null,
     sources: [...new Set((workflow.links ?? []).filter((l) => l.to === action.id && l.type !== "info" && !l.disabled).map((l) => l.from))],
     targets: (workflow.links ?? []).filter((l) => l.from === action.id && (l.type ?? "data") === "data" && !l.disabled).map((l) => l.to),
@@ -151,7 +160,7 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
       required={schema?.required?.includes(name) ?? false}
       value={action.with?.[name]}
       problems={at(`with.${name}`, name)}
-      ctx={props.ctx}
+      ctx={ctx}
       owner={action.id}
       onChange={set(`with.${name}`)}
       onChangeMap={props.onSetMap ? (m) => props.onSetMap!(action.id, `with.${name}`, m) : undefined}

@@ -37,6 +37,8 @@ export function SchemaField(props: {
     fields: { name: string; type?: string }[] | null;
     targets: string[];
     infoFields?: { name: string; type?: string }[] | null;
+    /** Each entry with a name is a field the later entries can use (core.calculate). */
+    sequential?: boolean;
     /** Ids of the transforms the data links to this one come from (runnel-source, S23c). */
     sources?: string[];
   };
@@ -80,7 +82,7 @@ export function SchemaField(props: {
             labelId={p.labelId}
             schema={s}
             value={value}
-            env={{ ctx: props.ctx, fields: props.listEnv?.fields ?? null, targets: props.listEnv?.targets ?? [], infoFields: props.listEnv?.infoFields ?? null }}
+            env={{ ctx: props.ctx, fields: props.listEnv?.fields ?? null, targets: props.listEnv?.targets ?? [], infoFields: props.listEnv?.infoFields ?? null, sequential: props.listEnv?.sequential }}
             problems={entryProblems}
             onList={props.onChangeList!}
             onTexts={props.onChangeTexts!}

@@ -79,6 +79,24 @@ export interface ExprContext {
   params: Parameter[];
   /** Ids of the actions of the workflow (for results.<id>). */
   actions: string[];
+  /**
+   * Transforms with incoming records: the known fields of the record (record.<name>),
+   * empty while they are unknown. Missing where there is no record.
+   */
+  record?: { name: string; type?: string }[];
+}
+
+/** The root record of a transform; the reference of the server only has those of workflows. */
+const recordRoot: ExprDoc = { name: "record", type: "map", description: "The incoming record: its fields by name, e.g. record.amount" };
+
+/** The context of a field of a transform that receives records with the given (known) fields. */
+export function withRecord(ctx: ExprContext, fields: { name: string; type?: string }[]): ExprContext {
+  return { ...ctx, ref: { ...ctx.ref, roots: [recordRoot, ...ctx.ref.roots] }, record: fields };
+}
+
+/** How a field of the record is written: record.name, or record["unit price"] for a name that is no identifier. */
+export function recordAccess(name: string): string {
+  return /^[A-Za-z_]\w*$/.test(name) ? `record.${name}` : `record[${JSON.stringify(name)}]`;
 }
 
 export function exprContext(ref: ExprReference, wf: Workflow): ExprContext {
@@ -159,6 +177,8 @@ export interface Suggestion {
   info?: string;
   /** P parameter, V variable, R field of a result or the run, ƒ function, C context. */
   kind: "param" | "variable" | "field" | "function" | "root" | "pattern";
+  /** Characters before the word that apply replaces too, e.g. the dot of record. for record["unit price"]. */
+  back?: number;
 }
 
 export interface Suggestions {
@@ -286,12 +306,21 @@ export function suggest(text: string, pos: number, ctx: ExprContext, explicit = 
       }
       case "results":
         return { from, options: ctx.actions.map((id) => ({ label: id, apply: id, detail: "result", info: `Result of action ${id}`, kind: "field" })) };
+      case "record":
+        return { from, options: (ctx.record ?? []).map(recordField) };
       default:
         return root.fields ? { from, options: fieldsOf(root.fields) } : null;
     }
   }
   if (parts.length === 2 && root.name === "results") return { from, options: fieldsOf(root.fields) };
   return null;
+}
+
+/** A field of the incoming record after "record."; a name that is no identifier replaces the dot: record["unit price"]. */
+function recordField(f: { name: string; type?: string }): Suggestion {
+  const access = recordAccess(f.name);
+  const bracket = access.startsWith("record[");
+  return { label: f.name, apply: access.slice(bracket ? 6 : 7), back: bracket ? 1 : 0, detail: f.type ?? "field", info: `Field of the incoming record\n${access}`, kind: "field" };
 }
 
 // --- Problems ---------------------------------------------------------------------

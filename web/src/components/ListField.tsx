@@ -16,6 +16,8 @@ export interface ListContext {
   targets: string[];
   /** Fields of the records on the info link (lookup data, S23b); null while unknown or without one. */
   infoFields?: { name: string; type?: string }[] | null;
+  /** Each entry with a name is a field the later entries can use in expressions (core.calculate). */
+  sequential?: boolean;
 }
 
 /** A problem of an entry, located by its index in the list. */
@@ -201,6 +203,14 @@ function Entries(props: {
   const [dragged, setDragged] = useState<number | null>(null);
   const table = schemaProps.length <= 3 && schemaProps.every(([, s]) => s.format !== "runnel-text" && !s["x-runnel-only"]);
 
+  // The context of an entry: with sequential entries, record also has the names of the entries before it.
+  const envAt = (i: number | "new"): ListContext => {
+    const known = props.env.ctx.record;
+    if (!props.env.sequential || !known) return props.env;
+    const before = entries.slice(0, i === "new" ? entries.length : i).map((e) => String(e.name ?? "")).filter((n) => n !== "");
+    const extra = before.filter((n, j) => !known.some((f) => f.name === n) && before.indexOf(n) === j).map((n) => ({ name: n, type: "calculated" }));
+    return extra.length > 0 ? { ...props.env, ctx: { ...props.env.ctx, record: [...known, ...extra] } } : props.env;
+  };
   const rowProblems = (i: number) => (props.problems ?? []).filter((p) => p.index === i);
   /** Values of a property in the other entries, e.g. fields converted above. */
   const used = (k: string, i: number | "new") => new Set(entries.flatMap((e, j) => (j !== i && !isEmpty(e[k]) ? [String(e[k])] : [])));
@@ -323,7 +333,7 @@ function Entries(props: {
           >
             {handle(key)}
             {schemaProps.map(([k, s]) => (
-              <Cell key={k} name={k} schema={s} value={item[k]} labelId={`${props.labelId}-${k}`} env={props.env} used={used(k, key)} compact onChange={(v) => change(key, k, v)} />
+              <Cell key={k} name={k} schema={s} value={item[k]} labelId={`${props.labelId}-${k}`} env={envAt(key)} used={used(k, key)} compact onChange={(v) => change(key, k, v)} />
             ))}
             {removeButton(key)}
             {key !== "new" && <RowProblems problems={rowProblems(key)} className="col-span-full" />}
@@ -381,7 +391,7 @@ function Entries(props: {
                   .filter(([, s]) => applies(s, item))
                   .map(([k, s]) => (
                     <SubField key={k} id={`${props.labelId}-${key}-${k}`} name={k} schema={s} required={required.has(k)}>
-                      <Cell name={k} schema={s} value={item[k]} labelId={`${props.labelId}-${key}-${k}`} env={props.env} used={used(k, key)} onChange={(v) => change(key, k, v)} />
+                      <Cell name={k} schema={s} value={item[k]} labelId={`${props.labelId}-${key}-${k}`} env={envAt(key)} used={used(k, key)} onChange={(v) => change(key, k, v)} />
                     </SubField>
                   ))}
               </div>

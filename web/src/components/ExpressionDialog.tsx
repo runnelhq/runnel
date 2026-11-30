@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { completionStatus } from "@codemirror/autocomplete";
 import type { EditorView } from "@codemirror/view";
-import { place, tokens, type ExprContext, type Located } from "../expressions";
+import { place, recordAccess, tokens, type ExprContext, type Located } from "../expressions";
 import type { TryField } from "../tryit";
 import { ExpressionInput } from "./ExpressionInput";
 import { CloseIcon, LockIcon } from "./Icons";
@@ -19,6 +19,10 @@ interface RefEntry {
 /** The entries of the reference by group, in the order of the mockup. */
 function reference(ctx: ExprContext): [string, RefEntry[]][] {
   const context: RefEntry[] = [];
+  for (const f of ctx.record ?? []) {
+    const access = recordAccess(f.name);
+    context.push({ name: access, type: f.type ?? "field", description: "Field of the incoming record", insert: access });
+  }
   for (const p of ctx.params) {
     const parts = ["Parameter"];
     if (p.default) parts.push(`default ${p.default}`);

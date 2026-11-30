@@ -251,3 +251,92 @@ test("offers a variable added to project.yaml without reloading the page", async
     await request.put(projectURL, { headers: { "If-Match": "*" }, data: project });
   }
 });
+
+// In pipelines (S77): after "record." the fields of the records arriving at the transform,
+// with their type (from /validate, as for runnel-field); a name that is no identifier is
+// inserted as record["…"]; a field of core.calculate can use the fields calculated before it.
+const pipelinePath = "pipelines/record-fields.pipeline.yaml";
+const pipeline = `kind: Pipeline
+apiVersion: runnel/v1
+name: record-fields
+transforms:
+  - id: rows
+    type: core.generate-rows
+    with:
+      count: 2
+      fields:
+        - { name: amount, value: 9.95 }
+        - { name: unit price, value: 2 }
+  - id: calc
+    type: core.calculate
+    with:
+      fields:
+        - name: gross
+          value: "{{ record.amount * 2 }}"
+        - name: label
+          value: total
+  - id: keep
+    type: core.filter
+    with:
+      condition: "{{ record.amount > 0 }}"
+links:
+  - { from: rows, to: calc }
+  - { from: calc, to: keep }
+layout:
+  rows: { x: 40, y: 120 }
+  calc: { x: 280, y: 120 }
+  keep: { x: 520, y: 120 }
+`;
+
+test("suggests the fields of the incoming records in a pipeline", async ({ page, request }) => {
+  await request.put(`/api/v1/files/${pipelinePath}`, { headers: { "If-Match": "*" }, data: pipeline });
+  await page.goto("/");
+  await page.getByRole("tree").getByText("record-fields.pipeline.yaml", { exact: true }).click();
+  await page.getByTestId("node-keep").click();
+  const condition = panel(page).locator('[data-field="with.condition"]').getByRole("textbox");
+  await expect(condition).toHaveText("{{ record.amount > 0 }}");
+
+  // The fields of the records from calc: those of rows and the calculated ones, with their type.
+  await condition.fill("{{ record.");
+  await page.keyboard.press("Control+Space");
+  const options = suggestions(page).getByRole("option");
+  await expect(options.filter({ hasText: "amount" })).toContainText("float");
+  await expect(options.filter({ hasText: "gross" })).toBeVisible();
+  await expect(options.filter({ hasText: "label" })).toBeVisible();
+  // A name that is no identifier is written with brackets.
+  await options.filter({ hasText: "unit price" }).click();
+  await expect(condition).toHaveText('{{ record["unit price"]');
+  await page.keyboard.type(" > 1 }}");
+  await condition.blur();
+  await expect.poll(() => yaml(page)).toContain('condition: "{{ record[\\"unit price\\"] > 1 }}"');
+
+  // The larger editor lists the fields in its reference and suggests them too.
+  await page.getByTestId("node-keep").click();
+  await panel(page).locator('[data-field="with.condition"]').getByRole("button", { name: "Open the larger editor" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit Condition" });
+  const ref = dialog.getByRole("list", { name: "Reference" });
+  await expect(ref).toContainText("record.amount");
+  await expect(ref).toContainText('record["unit price"]');
+  const editor = dialog.getByTestId("expression-dialog-editor").getByRole("textbox");
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" && {{ record.gr");
+  await expect(suggestions(page).getByRole("option", { name: /gross/ })).toBeVisible();
+  await page.waitForTimeout(100); // CodeMirror's interactionDelay, see above
+  await page.keyboard.press("Enter");
+  await expect(editor).toContainText("{{ record.gross }}");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // In core.calculate, the second field may use the first, the first not the second.
+  await page.getByTestId("node-calc").click();
+  const list = panel(page).getByTestId("list-fields");
+  const second = list.getByRole("listitem", { name: "field 2" });
+  await second.getByRole("button", { expanded: false }).click();
+  await second.getByRole("textbox").last().fill("{{ record.");
+  await page.keyboard.press("Control+Space");
+  await expect(options.filter({ hasText: "gross" })).toContainText("calculated");
+  await expect(options.filter({ hasText: "amount" })).toBeVisible();
+  await expect(options.filter({ hasText: "label" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});
