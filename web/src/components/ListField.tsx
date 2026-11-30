@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type DragEvent, type ReactNode } from "reac
 import type { Schema } from "../catalog";
 import type { ExprContext } from "../expressions";
 import type { KeyValue } from "../workflow";
-import { ExpressionInput } from "./ExpressionInput";
+import { ExpressionInput } from "./lazy";
 import { ChevronIcon, PlusIcon } from "./Icons";
 
 type Item = Record<string, unknown>;

@@ -4,12 +4,7 @@ import { tileColor, type Descriptor } from "../catalog";
 import { outcomeText, reasonText, type LinkOutcome } from "../links";
 import type { LinkKind } from "../workflow";
 import { ActionIcon, SearchIcon, TrashIcon } from "./Icons";
-
-/**
- * Kinds that can be chosen in the link menu: conditions of workflow links (expressions
- * are written in the properties panel), types of pipeline links.
- */
-export type SettableKind = "success" | "failure" | "always" | "data" | "error" | "info";
+import { OutcomeSign, linkColors, linkSymbols, type SettableKind } from "./LinkKinds";
 
 export interface LinkEdgeData extends Record<string, unknown> {
   kind: LinkKind;
@@ -48,18 +43,6 @@ export interface LinkEdgeData extends Record<string, unknown> {
 
 export type LinkEdgeType = Edge<LinkEdgeData, "link">;
 
-/** Symbols of the kinds; data links have none (decision for mockup S25a). */
-export const linkSymbols: Record<LinkKind, string> = { success: "✔", failure: "✖", always: "∞", expression: "ƒ", data: "", error: "✖", info: "i" };
-export const linkColors: Record<LinkKind, string> = {
-  success: "var(--link-success)",
-  failure: "var(--link-failure)",
-  always: "var(--link-always)",
-  expression: "var(--link-expression)",
-  data: "var(--link-always)",
-  error: "var(--link-failure)",
-  // Info links keep the colour of data links; line form and symbol tell them apart (mockup S23b).
-  info: "var(--link-always)",
-};
 const workflowKinds: [SettableKind, string, string?][] = [
   ["success", "On success"],
   ["failure", "On failure"],
@@ -259,16 +242,6 @@ function outcomeChip(data?: LinkEdgeData): { text: ReactNode; yes: boolean } | n
   if (o.result === "not followed") return { text: <OutcomeSign value={value === false ? "false" + times : times} />, yes: false };
   if (o.result === "not evaluated") return { text: "–", yes: false };
   return value === true ? { text: "true" + times, yes: true } : null;
-}
-
-/** ⊘ in the sans font (the mono font draws it too small), followed by a value. */
-export function OutcomeSign(props: { value?: string }) {
-  return (
-    <>
-      <b className="font-sans text-2xs">⊘</b>
-      {props.value}
-    </>
-  );
 }
 
 /** Marks the part of a text that matches the search. */

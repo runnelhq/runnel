@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { outcomeText, reasonText, type LinkOutcome } from "../../links";
 import { fetchStep } from "../../stepdata";
 import { formatDuration } from "../../run";
-import { OutcomeSign } from "../LinkEdge";
+import { OutcomeSign } from "../LinkKinds";
 import type { PropertiesProps } from "./types";
 
 const outcomeLook: Record<string, string> = {

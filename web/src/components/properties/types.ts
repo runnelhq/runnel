@@ -2,7 +2,7 @@ import type { Selection } from "../Canvas";
 import type { LinkResults } from "../../links";
 import type { RunView } from "../../run";
 import type { EntryEdit, KeyValue, Problem, TransformSchemas, Workflow } from "../../workflow";
-import type { SettableKind } from "../LinkEdge";
+import type { SettableKind } from "../LinkKinds";
 
 /** A value written to a field; null removes the field from the file. */
 export type FieldValue = string | number | boolean | null;

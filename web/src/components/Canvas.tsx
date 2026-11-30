@@ -15,7 +15,6 @@ import {
   type EdgeTypes,
   type NodeTypes,
 } from "@xyflow/react";
-import "@xyflow/react/dist/base.css";
 import { categoryColor, paletteDrag, paletteMime, tileColor, useCatalog } from "../catalog";
 import {
   cannotInsert,
@@ -25,19 +24,20 @@ import {
   nodeHeight,
   pathIndex,
   nodeWidth,
-  place,
   problemsByAction,
   splitNote,
   type Link,
   type Problem,
   type Workflow,
 } from "../workflow";
+import { place } from "../layout";
 import type { RunView } from "../run";
 import type { LinkResults } from "../links";
 import type { StepSummary } from "../stepdata";
 import { ActionNode, type ActionNodeType } from "./ActionNode";
 import { ActionIcon, CopyIcon, CutIcon, EyeIcon, FitIcon, LayoutIcon, MinusIcon, PasteIcon, PlusIcon, TrashIcon } from "./Icons";
-import { LinkEdge, linkPath, pipelineKinds, type LinkEdgeType, type SettableKind } from "./LinkEdge";
+import { LinkEdge, linkPath, pipelineKinds, type LinkEdgeType } from "./LinkEdge";
+import type { SettableKind } from "./LinkKinds";
 import { Legend, LinkCard } from "./LinkResults";
 
 const nodeTypes: NodeTypes = { action: ActionNode };
