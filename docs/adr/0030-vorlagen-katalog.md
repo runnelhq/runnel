@@ -1,0 +1,175 @@
+# ADR 0030: Vorlagen aus einem Katalog
+
+- **Status:** Vorgeschlagen
+- **Datum:** 2026-11-30
+- **Bezug:** [ADR 0019 – Plugin-Protokoll](0019-plugin-protokoll.md) (Freigabe fremder Inhalte),
+  [ADR 0020 – Relative Pfade](0020-relative-pfade.md), [ADR 0029 – Stabilität und Versionen](0029-stabilitaet-versionen.md);
+  Roadmap E32 (Vorlagen für neue Dateien)
+
+## Kontext
+
+„New workflow“ und „New pipeline“ legen heute eine fast leere Datei an (`web/src/files.ts`): einen `core.start` bzw. einen
+`core.generate-rows`. Wer eine übliche Aufgabe lösen will – CSV in eine Datenbank, einen Ordner überwachen, eine API nach
+Excel –, sucht sich die Bausteine selbst zusammen oder schaut in die Beispiele unter `examples/`, die im Editor nicht
+erreichbar sind.
+
+Vorlagen sollen das abkürzen – nicht nur für eine einzelne Datei, sondern auch für **ganze Lösungen** aus mehreren
+Dateien (z. B. Trigger, Workflow, Pipeline und Connection für „Webhook von GitHub empfangen“). Die Rezepte im Kochbuch
+der Website (z. B. `kochbuch-webhook-github`) beschreiben solche Lösungen heute als Text mit YAML-Ausschnitten, die man
+von Hand übernimmt. Dabei gelten zwei Wünsche des Maintainers (2026-11-30):
+
+- `runnel.exe` soll **nicht** um die Vorlagen wachsen; sie gehören in ein eigenes Repository und werden bei Bedarf geholt.
+- **Keine lokalen Vorlagen** (Ordner `templates/` im Projekt oder beim Benutzer): Um eine vorhandene Datei als Ausgangspunkt
+  zu nehmen, gibt es schon Kopieren und Einfügen (E16) und Duplizieren im Explorer.
+
+Bisher stellt `runnel serve` keine eigenen Anfragen ins Internet. Ein Katalog aus dem Netz ist damit eine **neue Netzwerk-
+und Sicherheitsgrenze** und braucht diese ADR.
+
+## Entscheidung
+
+### 1. Katalog in einem eigenen Repository
+
+Die Vorlagen liegen im Repository `runnelhq/templates`:
+
+```
+index.json                 # Liste der Vorlagen mit Prüfsummen
+csv-to-database/
+  template.yaml            # Name, Beschreibung, Art, minVersion, Dateien, Variablen
+  recipe.md                # Rezept: Erklärung für Kochbuch und Editor
+  files/
+    pipelines/import.pipeline.yaml
+webhook-github/
+  template.yaml
+  recipe.md
+  files/
+    triggers/github.yaml
+    workflows/github-push.workflow.yaml
+  …
+```
+
+`index.json` nennt je Vorlage `id`, `name`, `description` (englisch, ADR 0015), `kind` (`workflow`, `pipeline` oder
+`solution` für mehrere Dateien), `minVersion` (kleinste Runnel-Version, die alle verwendeten Bausteine und Felder kennt)
+und je Datei Pfad, Größe und SHA-256.
+
+**Rezepte:** Zu jeder Vorlage gehört `recipe.md`, eine Erklärung in Markdown (englisch): wofür die Vorlage ist, was sie anlegt, was
+danach einzustellen ist (Connection, Secret, Variablen) und wie man sie ausprobiert. Das **Kochbuch der Website** wird aus
+dem Katalog erzeugt statt von Hand gepflegt: ein Rezept ist eine Vorlage mit Erklärung. So gibt es für jede Lösung nur
+eine Quelle; die CI des Katalogs prüft, dass das YAML im Rezept dem der Vorlage entspricht.
+
+### 2. Fester Stand je Release
+
+Jede Version von Runnel liest einen **festen Stand** des Katalogs: einen Tag des Repositorys, z. B. `v1` für alle 1.x. Neue
+und verbesserte Vorlagen erscheinen, sobald der Tag weiterwandert – ohne neues Release von Runnel. Vorlagen mit
+`minVersion` über der laufenden Version werden nicht angeboten. Eine Vorlage verwendet nur Bausteine und Felder, die
+ADR 0029 zusagt; die CI des Katalogs prüft jede Vorlage mit `runnel validate` gegen die kleinste genannte Version.
+
+### 3. Der Server holt, nicht der Browser
+
+`runnel serve` lädt `index.json` und die Dateien über HTTPS (Go `net/http`, System-Proxy und Zertifikate des Systems) und
+reicht sie dem Editor über die eigene API (`GET /api/v1/templates`, `GET /api/v1/templates/{id}`). Die Content Security
+Policy des Editors bleibt unverändert (`'self'`).
+
+- **Adresse:** Standard ist die feste Adresse des Katalogs (Rohdateien des Tags). Sie lässt sich mit einer Option des
+  Servers bzw. der Umgebungsvariablen `RUNNEL_TEMPLATES_URL` ändern, z. B. auf einen Spiegel im Firmennetz; `off`
+  schaltet den Katalog ab. Nur `https://` (Ausnahme: `http://127.0.0.1`/`localhost` für Tests).
+- **Grenzen:** Zeitlimit je Anfrage (10 s), höchstens 256 KiB für `index.json`, höchstens 1 MiB je Datei, höchstens
+  200 Vorlagen; Weiterleitungen nur auf denselben Host.
+- **Prüfsummen:** Jede Datei muss die SHA-256 aus `index.json` haben, sonst wird die Vorlage nicht angeboten. Eine
+  Signatur von `index.json` ist für später vorgesehen (offener Punkt).
+
+### 4. Zwischenspeicher und ohne Netz
+
+Geholte Dateien liegen im Datenordner des Benutzers (neben der Run-Historie, ADR 0026) und werden höchstens einmal am Tag
+neu geprüft (`ETag`). Ohne Netz zeigt der Editor den zwischengespeicherten Stand mit Hinweis; ohne Netz und ohne
+Zwischenspeicher nur „Empty“ und einen Satz, warum der Katalog fehlt. Ein Fehler beim Holen erscheint im Server-Log mit
+Details, im Editor ohne interne Angaben.
+
+### 5. Eine Vorlage legt eine oder mehrere Dateien an
+
+Eine Vorlage erzeugt eine Datei (Workflow oder Pipeline) **oder eine ganze Lösung** aus mehreren Dateien: Workflows,
+Pipelines, Trigger, Connections, Environments, Skripte unter `scripts/` und Markdown-Dokumente. Die Pfade in
+`template.yaml` sind relativ zum Projekt (ADR 0020) und dürfen einen Namen enthalten, den der Benutzer beim Anlegen
+wählt (`{name}`, z. B. `workflows/{name}.workflow.yaml`), damit eine Vorlage mehrmals angelegt werden kann.
+
+- **Nichts wird überschrieben:** Gibt es eine Zieldatei schon, zeigt der Dialog das vor dem Anlegen; der Benutzer wählt
+  einen anderen Namen. Angelegt wird nur ganz oder gar nicht.
+- **Verweise:** Dateien einer Lösung verweisen untereinander mit denselben Platzhaltern (`{name}`), z. B. der Trigger
+  auf den Workflow; nach dem Ersetzen prüft `validate` die Lösung wie jede andere Datei.
+- **Trigger** werden immer mit `enabled: false` angelegt; der Benutzer schaltet sie ein, wenn er die Lösung geprüft hat.
+- **Connections** enthalten nie Werte von Secrets, nur Verweise (`${secret:NAME}`); das Setzen der Werte zeigt der
+  Editor wie bei jeder Connection (S39f).
+- **Variablen:** Braucht eine Lösung Variablen (z. B. `INPUT`), nennt `template.yaml` sie mit Beschreibung und
+  Standardwert. Fehlt eine Variable in `project.yaml`, legt der Editor sie dort an (zeilengenau über `internal/yamledit`,
+  Kommentare bleiben); vorhandene Variablen werden nie geändert.
+- **Was danach zu tun ist** (Secret setzen, Connection testen, Trigger einschalten), zeigt der Editor aus `recipe.md` und
+  im Problems-Tab. Es gibt keinen Assistenten mit eigenen Eingabefeldern außer dem Namen.
+
+### 6. Inhalt vor dem Anlegen zeigen
+
+Vorlagen werden **nie ausgeführt**, nur als Dateien angelegt. Der Dialog zeigt vor dem Anlegen die Liste aller Dateien
+und die Änderungen an `project.yaml`, dazu das Rezept. Weil Vorlagen trotzdem Programme (`shell.run`,
+`shell.powershell`) oder JavaScript (`core.script`) enthalten können, zeigt der Dialog vor dem Anlegen den Inhalt
+(Bausteine, YAML) und hebt solche Bausteine hervor. Eine eigene Freigabe wie bei Plugins (ADR 0019) ist nicht nötig, da
+nichts ausgeführt wird, bevor der Benutzer die Datei geprüft und gestartet hat.
+
+### 7. Was nicht dazugehört
+
+- Keine lokalen Vorlagen und kein Ordner `templates/` (siehe Kontext).
+- Keine Vorlagen aus Plugins (möglich, wenn das Plugin-Protokoll es später anbietet; eigene Entscheidung).
+- Keine ganzen Projekte; `runnel init` bleibt unverändert (eine Lösung wird in ein bestehendes Projekt gelegt).
+- Ein CLI-Befehl (`runnel new … --template`) ist möglich, aber nicht Teil der ersten Umsetzung.
+
+## Sicherheit
+
+- **Neue ausgehende Verbindung:** nur vom Server, nur zur eingestellten Adresse, nur HTTPS, nur auf Anfrage des Editors
+  (Öffnen des Dialogs), nie aus Läufen oder Triggern. Mit `off` gibt es keine Verbindung.
+- **Integrität:** SHA-256 je Datei aus `index.json`; der Katalog wird über HTTPS geladen. Wer die Adresse ändert, vertraut
+  diesem Spiegel.
+- **Größe und Zeit:** feste Grenzen (Abschnitt 3), dazu höchstens 50 Dateien und 4 MiB je Vorlage; zu große oder
+  langsame Antworten werden abgebrochen.
+- **Inhalt:** nur Text-Dateien mit den Endungen `.yaml`/`.yml`, `.md` und `.js` (nur unter `scripts/`); Pfade ohne `..`,
+  ohne absolute Pfade und ohne Laufwerke, angelegt wird nur im Projekt (ADR 0020), ganz oder gar nicht. Trigger sind
+  ausgeschaltet, Connections enthalten keine Werte von Secrets. Nichts wird ausgeführt.
+- **Datenschutz:** Die Anfrage enthält keine Angaben über das Projekt; der `User-Agent` nennt nur `runnel/<version>`.
+- **Tests der Ablehnungen:** falsche Prüfsumme, zu große Datei, Zeitüberschreitung, Weiterleitung auf anderen Host, Pfad
+  mit `..`, `http://` auf fremden Host.
+
+## Begründung
+
+- Die Vorlagen bleiben aus der Binärdatei heraus und lassen sich ohne Release verbessern; Beiträge laufen über PRs im
+  Katalog-Repository.
+- Der feste Stand je Release (Tag plus `minVersion`) verhindert Vorlagen mit Feldern, die die installierte Version nicht
+  kennt.
+- Der Server als einziger Abrufer hält die CSP des Editors streng und nutzt Proxy und Zertifikate des Systems, wie in
+  Firmennetzen üblich.
+
+## Konsequenzen
+
+**Positiv**
+- Neue Benutzer kommen schneller zu einer laufenden Pipeline; die Beispiele werden im Editor sichtbar.
+- Das Kochbuch der Website und die Vorlagen im Editor haben eine Quelle; ein Rezept lässt sich mit einem Klick anlegen.
+- Firmen können einen eigenen Spiegel mit eigenen Vorlagen betreiben (`RUNNEL_TEMPLATES_URL`).
+
+**Negativ / zu beachten**
+- Ein zweites Repository mit eigener CI (Prüfung gegen `minVersion`, Abgleich mit den Rezepten) muss gepflegt werden;
+  die Website erzeugt das Kochbuch daraus.
+- Ohne Netz und ohne Zwischenspeicher gibt es keine Vorlagen.
+- Die Adresse des Katalogs und das Format von `index.json` werden mit 1.0 Teil der Zusagen (ADR 0029, Nachtrag bei der
+  Umsetzung).
+
+## Entschieden (Maintainer 2026-12-01)
+
+- **Repository:** `runnelhq/templates`; Runnel 1.x liest den Tag `v1`. Das Repository legt der Maintainer an.
+- **Erste Vorlagen:** die Rezepte des Kochbuchs (z. B. Webhook von GitHub) als Lösungen, dazu CSV → Datenbank, Ordner
+  überwachen, API → Excel, Datenbank → CSV mit `{{ transform.id }}`, E-Mail mit Anhang, Fehlerbehandlung mit `onError`.
+- **Sprache der Rezepte:** nur Englisch – im Editor wie im Kochbuch der Website (passend zu ADR 0015). Es gibt keine
+  deutsche Fassung der Rezepte.
+- **Umzug des Kochbuchs:** als eigener Schritt im Repository der Website, nachdem der Katalog steht; das Kochbuch wird
+  dann aus den Rezepten des Katalogs erzeugt.
+
+## Später (Entscheidung des Maintainers 2026-12-01)
+
+- **Signatur von `index.json`:** nicht in der ersten Umsetzung. Bis dahin schützen HTTPS und die Prüfsummen je Datei;
+  eine Signatur folgt als Nachtrag, ohne das Format von `index.json` zu brechen (zusätzliches Feld bzw. Datei daneben).
+- **Option des Servers:** Name (z. B. `--templates-url`) und ob sie in den Einstellungen des Windows-Dienstes steht, wird
+  bei der Umsetzung festgelegt; bis dahin gilt `RUNNEL_TEMPLATES_URL`.
