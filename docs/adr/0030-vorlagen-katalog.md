@@ -160,10 +160,15 @@ nichts ausgeführt wird, bevor der Benutzer die Datei geprüft und gestartet hat
 ## Offene Punkte (vor der Umsetzung zu klären)
 
 1. Name und Tag des Repositorys (`runnelhq/templates`, Tag `v1`?) und wer es anlegt.
-2. Signatur von `index.json` schon in der ersten Umsetzung oder später?
-3. Erste Vorlagen: die Rezepte des Kochbuchs (z. B. Webhook von GitHub) als Lösungen, dazu CSV → Datenbank, Ordner
+2. Erste Vorlagen: die Rezepte des Kochbuchs (z. B. Webhook von GitHub) als Lösungen, dazu CSV → Datenbank, Ordner
    überwachen, API → Excel, Datenbank → CSV mit `{{ transform.id }}`, E-Mail mit Anhang, Fehlerbehandlung mit `onError`.
-5. Sprache der Rezepte: Die Website ist deutsch, die Oberfläche englisch (ADR 0015). Rezepte auf Deutsch für Website und
+3. Sprache der Rezepte: Die Website ist deutsch, die Oberfläche englisch (ADR 0015). Rezepte auf Deutsch für Website und
    Editor, oder auf Englisch mit deutscher Fassung für die Website?
-6. Umzug des Kochbuchs: eigener Schritt im Repository der Website, nachdem der Katalog steht.
-4. Option des Servers: Name (`--templates-url`?) und ob sie auch in den Einstellungen des Windows-Dienstes steht.
+4. Umzug des Kochbuchs: eigener Schritt im Repository der Website, nachdem der Katalog steht.
+
+## Später (Entscheidung des Maintainers 2026-12-01)
+
+- **Signatur von `index.json`:** nicht in der ersten Umsetzung. Bis dahin schützen HTTPS und die Prüfsummen je Datei;
+  eine Signatur folgt als Nachtrag, ohne das Format von `index.json` zu brechen (zusätzliches Feld bzw. Datei daneben).
+- **Option des Servers:** Name (z. B. `--templates-url`) und ob sie in den Einstellungen des Windows-Dienstes steht, wird
+  bei der Umsetzung festgelegt; bis dahin gilt `RUNNEL_TEMPLATES_URL`.
