@@ -157,14 +157,11 @@ nichts ausgeführt wird, bevor der Benutzer die Datei geprüft und gestartet hat
 - Die Adresse des Katalogs und das Format von `index.json` werden mit 1.0 Teil der Zusagen (ADR 0029, Nachtrag bei der
   Umsetzung).
 
-## Offene Punkte (vor der Umsetzung zu klären)
-
-1. Name und Tag des Repositorys (`runnelhq/templates`, Tag `v1`?) und wer es anlegt.
-2. Erste Vorlagen: die Rezepte des Kochbuchs (z. B. Webhook von GitHub) als Lösungen, dazu CSV → Datenbank, Ordner
-   überwachen, API → Excel, Datenbank → CSV mit `{{ transform.id }}`, E-Mail mit Anhang, Fehlerbehandlung mit `onError`.
-
 ## Entschieden (Maintainer 2026-12-01)
 
+- **Repository:** `runnelhq/templates`; Runnel 1.x liest den Tag `v1`. Das Repository legt der Maintainer an.
+- **Erste Vorlagen:** die Rezepte des Kochbuchs (z. B. Webhook von GitHub) als Lösungen, dazu CSV → Datenbank, Ordner
+  überwachen, API → Excel, Datenbank → CSV mit `{{ transform.id }}`, E-Mail mit Anhang, Fehlerbehandlung mit `onError`.
 - **Sprache der Rezepte:** nur Englisch – im Editor wie im Kochbuch der Website (passend zu ADR 0015). Es gibt keine
   deutsche Fassung der Rezepte.
 - **Umzug des Kochbuchs:** als eigener Schritt im Repository der Website, nachdem der Katalog steht; das Kochbuch wird
