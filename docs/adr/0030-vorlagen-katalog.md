@@ -51,7 +51,7 @@ webhook-github/
 `solution` für mehrere Dateien), `minVersion` (kleinste Runnel-Version, die alle verwendeten Bausteine und Felder kennt)
 und je Datei Pfad, Größe und SHA-256.
 
-**Rezepte:** Zu jeder Vorlage gehört `recipe.md`, eine Erklärung in Markdown: wofür die Vorlage ist, was sie anlegt, was
+**Rezepte:** Zu jeder Vorlage gehört `recipe.md`, eine Erklärung in Markdown (englisch): wofür die Vorlage ist, was sie anlegt, was
 danach einzustellen ist (Connection, Secret, Variablen) und wie man sie ausprobiert. Das **Kochbuch der Website** wird aus
 dem Katalog erzeugt statt von Hand gepflegt: ein Rezept ist eine Vorlage mit Erklärung. So gibt es für jede Lösung nur
 eine Quelle; die CI des Katalogs prüft, dass das YAML im Rezept dem der Vorlage entspricht.
@@ -162,9 +162,13 @@ nichts ausgeführt wird, bevor der Benutzer die Datei geprüft und gestartet hat
 1. Name und Tag des Repositorys (`runnelhq/templates`, Tag `v1`?) und wer es anlegt.
 2. Erste Vorlagen: die Rezepte des Kochbuchs (z. B. Webhook von GitHub) als Lösungen, dazu CSV → Datenbank, Ordner
    überwachen, API → Excel, Datenbank → CSV mit `{{ transform.id }}`, E-Mail mit Anhang, Fehlerbehandlung mit `onError`.
-3. Sprache der Rezepte: Die Website ist deutsch, die Oberfläche englisch (ADR 0015). Rezepte auf Deutsch für Website und
-   Editor, oder auf Englisch mit deutscher Fassung für die Website?
-4. Umzug des Kochbuchs: eigener Schritt im Repository der Website, nachdem der Katalog steht.
+
+## Entschieden (Maintainer 2026-12-01)
+
+- **Sprache der Rezepte:** nur Englisch – im Editor wie im Kochbuch der Website (passend zu ADR 0015). Es gibt keine
+  deutsche Fassung der Rezepte.
+- **Umzug des Kochbuchs:** als eigener Schritt im Repository der Website, nachdem der Katalog steht; das Kochbuch wird
+  dann aus den Rezepten des Katalogs erzeugt.
 
 ## Später (Entscheidung des Maintainers 2026-12-01)
 
