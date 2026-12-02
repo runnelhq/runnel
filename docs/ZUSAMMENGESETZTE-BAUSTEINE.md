@@ -194,17 +194,90 @@ Engine. Erfolg oder Fehler steuert der Baustein über sein Ende (siehe „Ende u
 immer ein Objekt; ein ganzer Wert als `output` (z. B. eine Liste wie bei `file.copy`) erst, wenn ein Fall ihn braucht –
 das lässt sich ohne Bruch ergänzen.
 
-Noch offen:
+**Erlaubte Teile des Inhalts (Entscheidung des Maintainers 2026-12-02):** nur der Ablauf und die Anordnung im Editor,
+kein `settings`. Was den Lauf als Ganzes steuert, übernimmt die äußere Action bzw. der äußere Lauf; so verhält sich ein
+Baustein überall gleich, und es gibt keine zwei Stellen für dieselbe Einstellung.
 
-- **Erlaubte Teile des Inhalts:** welche Felder eines Workflows bzw. einer Pipeline (z. B. `settings`, `parameters`
-  nicht, da durch `with:` ersetzt).
+| Feld | Action (aus `*.workflow.yaml`) | Transform (aus `*.pipeline.yaml`) |
+|---|---|---|
+| `actions` bzw. `transforms`, `links`, `layout` | erlaubt | erlaubt |
+| `description` | erlaubt (Teil des Kopfs) | erlaubt (Teil des Kopfs) |
+| `name` | nicht erlaubt – `label` und Name aus der Datei | ebenso |
+| `parameters` | nicht erlaubt – `with:` | ebenso |
+| `outputs` als Liste | nicht erlaubt – Map im Kopf | – |
+| `settings.timeout` | nicht erlaubt – `timeout` der äußeren Action | – |
+| `settings.onError` | nicht erlaubt – Fehler der äußeren Action, Fehler-Workflow des äußeren Laufs | ebenso |
+| `settings.maxConcurrentRuns` | nicht erlaubt – kein eigener Lauf | – |
+| `settings.bufferSize`, `batchSize`, `strict` | – | nicht erlaubt – es gelten die der äußeren Pipeline |
+| `settings.maxErrors` | – | nicht erlaubt – Fehler zählen zur äußeren Pipeline |
+
+In den Schritten sind alle ihre Optionen erlaubt (`with`, `timeout`, `retry`, `continueOnError`, `join`, `forEach`
+bzw. die der Transforms), dazu `core.success` und `core.abort` (siehe „Ende und Ergebnis“ unter 2.). Ein verbotenes
+Feld meldet `validate` mit dem Ersatz, z. B. `settings.timeout is not allowed in a composite action; set timeout on
+the action that uses it`. Einzelne Einstellungen lassen sich später ohne Bruch erlauben, wenn ein Fall sie braucht.
+Welche Typen ein Baustein nutzen darf, ist eine eigene Frage (Punkt 3).
+
+**Skizze eines Transforms** (Dateiname `transforms/add-vat.transform.yaml`, Typ `project.add-vat`):
+
+```yaml
+apiVersion: runnel/v1
+kind: Transform
+label: Add VAT
+description: Adds the VAT and the gross amount to every record
+category: transform
+with:
+  amount:
+    type: string
+    required: true
+    format: field
+    description: Field with the net amount
+    example: net
+  rate:
+    type: number
+    default: 19
+    description: VAT rate in percent
+outputs:
+  vat:
+    type: number
+    description: VAT of the record, rounded to cents
+  gross:
+    type: number
+    description: Net amount plus VAT
+records: Passes every record on with vat and gross.
+errors: A record whose amount is not a number goes to the error link; without one, the pipeline stops.
+example: |
+  type: project.add-vat
+  with:
+    amount: net
+    rate: 7
+transforms:
+  - id: in
+    type: core.from-result
+  - id: calc
+    type: core.calculate
+    with:
+      fields:
+        - { name: vat, value: "{{ round(record[with.amount] * with.rate) / 100 }}" }
+        - { name: gross, value: "{{ record[with.amount] + record.vat }}" }
+  - id: out
+    type: core.to-result
+links:
+  - { from: in, to: calc }
+  - { from: calc, to: out }
+```
+
+Ein- und Ausgang sind wie beim Mapping (S56, [ADR 0021](adr/0021-unter-pipelines.md)) `core.from-result` und
+`core.to-result` – im Editor „Records from Caller“ bzw. „Records to Caller“. `outputs` nennt beim Transform die
+Felder, die er setzt (wie „Fields set“ im Katalog); ohne `value`, denn die Werte setzen die Schritte. Ein Datensatz, den ein
+innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calculate`), soll an den Fehler-Link des
+äußeren Transforms gehen (Vorschlag, offen unter 6.).
 
 ### 2. Ausführung
 
 - **Lauf:** ein eigener Lauf mit Lauf-ID und Eintrag in der Historie, wie `core.run-workflow` (vgl. K10 im
   [Testplan](TESTPLAN.md)), oder unsichtbar innerhalb der Action?
 - **Optionen der äußeren Action:** `forEach`, `retry`, `timeout` und `onError` der äußeren Action wirken auf den ganzen
-  Baustein. Was gilt für `settings.onError` und `settings.timeout` in der Datei des Bausteins?
+  Baustein; `settings` gibt es in der Datei des Bausteins nicht (siehe „Erlaubte Teile des Inhalts“ unter 1.).
 - **Unabhängig vom Projekt:** Ein Baustein aus einem Plugin darf sich nicht anders verhalten, nur weil das Projekt
   andere Einstellungen hat (z. B. `settings.defaultJoin`). Vorschlag: im Baustein gelten nur seine eigenen Einstellungen
   und die Standardwerte von Runnel.
@@ -251,6 +324,8 @@ Abhängigkeiten zwischen Plugins. Vorschlag: zunächst nur Kern und der eigene N
   funktionieren?
 - **Eingänge und Ausgänge:** zunächst ein Eingang und ein Ausgang, oder auch mehrere Eingänge, Info-Links (S23b) und
   Ziele (`runnel-target`)?
+- **Fehler eines Datensatzes:** Geht ein Datensatz, den ein innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten
+  kann, an den Fehler-Link des äußeren Transforms (Vorschlag) – mit dem inneren Schritt in der Meldung?
 - **Leistung:** Aufwand je Datensatz gegenüber einem eingebauten Transform, mit Benchmark.
 
 ### 7. Fehlermeldungen und Hineinschauen
@@ -294,4 +369,4 @@ Abhängigkeiten zwischen Plugins. Vorschlag: zunächst nur Kern und der eigene N
   Hineinschauen, Pfade, Variablen und Secrets, Bausteine anderer Plugins), Reihenfolge.
 - **Plugin-Roadmap**, Abschnitt „Abhängigkeiten vom Kern“: Wege A, B und C; Empfehlung A.
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
-  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`; Outputs als Map ohne Präfix `output.`.
+  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`; Outputs als Map ohne Präfix `output.`; erlaubte Teile des Inhalts; Skizze eines Transforms.
