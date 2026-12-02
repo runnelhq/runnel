@@ -1,0 +1,175 @@
+# Zusammengesetzte Bausteine – Konzept (Entwurf)
+
+- **Stand:** Idee, **noch kein Beschluss** (Backlog der [Roadmap](ROADMAP.md), Zeile „Zusammengesetzte Bausteine“).
+- **Zweck dieser Datei:** Alles zu diesem Thema an einer Stelle. Roadmap und
+  [Roadmap der Plugins](PLUGINS-ROADMAP.md) verweisen hierher. Beschlüsse fallen in einer ADR (Reihenfolge unten);
+  danach wird diese Datei zur Vorgeschichte der ADR und die Entscheidungen stehen dort.
+
+## Ziel
+
+Eigene **Actions aus einem Workflow** und eigene **Transforms aus einer Pipeline**, aufgebaut aus Kern-Bausteinen, mit
+Name, Schema der Parameter, Outputs, Icon und Hilfe. Im Editor erscheinen sie wie eingebaute Bausteine – statt
+`core.run-workflow` mit `params` bzw. einem Mapping, das man als Unter-Pipeline erkennt.
+
+Typische Fälle:
+
+- **Im Projekt:** wiederkehrende Abläufe als ein Baustein, z. B. `project.clean-address` (Transform) oder
+  `project.archive-and-notify` (Action).
+- **In Plugins:** vorkonfigurierte Kern-Bausteine mit etwas Zusatzlogik, ohne dass das Plugin HTTP, Anmeldung und
+  Paginierung selbst mitbringen muss – z. B. `msgraph.upload` aus `http.request` mit einer `http`-Connection,
+  `msgraph.upload-chunk` aus dem Programm des Plugins und `core.check`.
+
+## Einordnung
+
+| Weg | Was es ist | Stand |
+|---|---|---|
+| `core.run-workflow`, `core.run-pipeline` (Action) | Aufruf einer Datei mit `params`; Ergebnis `outputs` bzw. Zähler und `records` | umgesetzt ([ADR 0017](adr/0017-sub-workflows.md), S11, S18) |
+| Mapping (Transform `core.run-pipeline`) | Unter-Pipeline als ein Transform, Datensätze strömen über `core.from-result`/`core.to-result` | geplant: S56, S56b, S56c ([ADR 0021](adr/0021-unter-pipelines.md)) |
+| Plugins mit Programm | eigene Actions, Transforms und Connection-Typen über JSON-RPC | umgesetzt ([ADR 0019](adr/0019-plugin-protokoll.md), [PLUGINS.md](dev/PLUGINS.md)) |
+| **A. Zusammengesetzte Bausteine** | Workflow bzw. Pipeline mit Kopf als eigener Typ, aus Projekt oder Plugin | **dieses Konzept** |
+| B. Rückruf an den Host (`host.execute`) | ein Plugin-Programm lässt eine Kern-Action ausführen | Idee, nach 1.0 additiv möglich, eigene ADR ([PLUGINS-ROADMAP.md](PLUGINS-ROADMAP.md#abhängigkeiten-vom-kern)) |
+| C. Kern als Go-Bibliothek (`pkg/`) | – | nicht verfolgt: hilft nur Go-Plugins, koppelt die Versionen |
+
+A ist die Empfehlung für Plugins: lesbar im Editor, ohne neue Sicherheitsgrenze im Protokoll. Für Transforms baut A auf
+dem Mapping (S56) auf.
+
+## Bisherige Festlegungen (Vorschläge)
+
+Aus der Backlog-Zeile und der Plugin-Roadmap; noch nicht beschlossen.
+
+### Dateien und Quellen
+
+- **Dateien:** `<name>.action.yaml` in `actions/` und `<name>.transform.yaml` in `transforms/`.
+- **Zwei Quellen:**
+  - **Projekt:** sichtbar und bearbeitbar, zum Entwickeln; keine Freigabe, weil Teil des Projekts.
+  - **Plugins:** dieselben Ordner im Plugin-Ordner. Im Editor lesbar, nicht bearbeitbar (eine Änderung hebt die
+    Freigabe über den Hash auf). Vor der Freigabe prüfbar, z. B. auf `shell.run`.
+- **Plugins ohne Programm:** `executable` in `plugin.yaml` wird optional – ein Plugin nur mit YAML-Bausteinen, nur mit
+  Programm oder beides. YAML-Bausteine nutzen Kern-Bausteine und die Actions des eigenen Programms; Runnel kennt sie,
+  ohne den Prozess zu starten.
+- **Gemeinsame Bausteine für mehrere Projekte** kommen über Plugins (vormals Backlog „Bibliotheken“): mit Version,
+  Namensraum und Freigabe, bewusst je Projekt aktualisiert statt aus einem zentralen Ordner. Workflows anderer Projekte
+  direkt aufzurufen bleibt ausgeschlossen (S25b).
+- **Kein eigener Befehl zum Verpacken,** keine Kopierfunktion ins Projekt (geht von Hand).
+- **Der Kern** kann dasselbe Format intern nutzen – für Anwender ohne Unterschied zu Go-Bausteinen.
+
+### Namen
+
+- **Im Projekt** fester Namensraum `project`, reserviert wie `core` (kein Plugin darf ihn nennen).
+- **Name aus dem Dateinamen:** `actions/clean-address.action.yaml` → `project.clean-address`; Kleinbuchstaben, Ziffern,
+  `-`. Unterordner sind erlaubt, gehen aber nicht in den Namen ein; zwei Dateien mit demselben Namen sind ein Fehler.
+- **Actions und Transforms** haben getrennte Namensräume ([ADR 0013](adr/0013-typnamen-namensraeume.md)).
+- **In Plugins** der Namensraum des Plugins; derselbe Name aus Programm und YAML ist ein Fehler.
+- Beim Umzug eines Bausteins vom Projekt in ein Plugin ändert sich der Name einmal.
+
+### Anzeige im Lauf
+
+- Fehlermeldungen nennen den Baustein; Daten je Schritt zeigen zunächst nur Input und Output des Bausteins.
+
+## Offene Fragen
+
+Mit Vorschlag, wo es schon einen gibt. Die Punkte 1–5 entscheiden über die ADR; 6–10 lassen sich in den
+Umsetzungsschritten klären.
+
+### 1. Dateiformat
+
+- **Grundaufbau:** ein normaler Workflow bzw. eine Pipeline mit zusätzlichem Kopf (`label`, `description`,
+  `category`, `icon`) oder ein eigenes `kind` (`Action`, `Transform`)? Ein neues `kind` braucht die ADR ohnehin.
+  Vorschlag: eigenes `kind`, damit die Datei nicht versehentlich als normaler Workflow gestartet oder von einem Trigger
+  aufgerufen wird.
+- **Felder:** Aus den `parameters` (Typen nach [ADR 0025](adr/0025-einheitliche-parameter.md)) wird das Schema der
+  Felder im Editor: Pflichtfelder, Standardwerte, Auswahllisten, mehrzeiliger Text, Pfade, Secret-Felder, Connections
+  (Punkt 4), Ausdrücke erlaubt oder nicht.
+- **Hilfe:** `outputs`, `errors` und `limits` wie bei den eingebauten Bausteinen (E15b), dazu Beispiel und Beschreibung.
+- **Icon:** nur Symbole aus einer festen Auswahl ([ADR 0011](adr/0011-corporate-design.md)) oder eigene Dateien
+  (Plugins)?
+
+### 2. Ausführung
+
+- **Lauf:** ein eigener Lauf mit Lauf-ID und Eintrag in der Historie, wie `core.run-workflow` (vgl. K10 im
+  [Testplan](TESTPLAN.md)), oder unsichtbar innerhalb der Action?
+- **Optionen der äußeren Action:** `forEach`, `retry`, `timeout` und `onError` der äußeren Action wirken auf den ganzen
+  Baustein. Was gilt für `settings.onError` und `settings.timeout` in der Datei des Bausteins?
+- **Unabhängig vom Projekt:** Ein Baustein aus einem Plugin darf sich nicht anders verhalten, nur weil das Projekt
+  andere Einstellungen hat (z. B. `settings.defaultJoin`). Vorschlag: im Baustein gelten nur seine eigenen Einstellungen
+  und die Standardwerte von Runnel.
+- **Ausdrücke im Baustein:** Was bedeuten `action.id`, `run`, `result`, `results` und `request` – innen oder außen?
+  Vorschlag: innen wie in einem eigenen Workflow; außen nur, was als Parameter hineinkommt.
+- **Selbstaufruf:** Ein Baustein, der sich direkt oder über andere selbst aufruft, ist beim Laden ein Fehler; dazu eine
+  Höchsttiefe beim Lauf (wie bei Mappings: 10).
+
+### 3. Sicherheit bei Bausteinen aus Plugins
+
+- **Typen bei der Freigabe anzeigen:** welche Kern-Typen ein YAML-Baustein nutzt (wie bei Weg B die erlaubten Typen),
+  hervorgehoben z. B. `shell.*`, `core.script`, Datei-Actions.
+- **Secrets:** Ein Plugin-Baustein darf nicht beliebige Secrets des Projekts per Name lesen (`${secret:X}`), nur über
+  seine Parameter und Connections.
+- **Umgebungsvariablen:** `${env:…}` in Plugin-Bausteinen – erlauben, einschränken oder verbieten?
+- **Dateien und Adressen:** Grenzen für Pfade außerhalb des Projekts und für beliebige Hosts.
+- Gehört in den Abschnitt „Sicherheit“ der ADR (neue Angriffsfläche nach [AGENTS.md](../AGENTS.md#sicherheit)).
+
+### 4. Connections, Variablen und Pfade
+
+- **Connections als Parameter:** Wie gibt ein Workflow dem Baustein eine Connection des Projekts mit, und welche Typen
+  sind erlaubt (wie `format: runnel-connection` mit `x-runnel-connection` bei Plugins)? Für den msgraph-Fall zentral.
+- **Variablen und Secrets** des aufrufenden Projekts und Environments: Sieht ein Projekt-Baustein sie wie ein
+  Sub-Workflow ([ADR 0017](adr/0017-sub-workflows.md): Projekt- und Environment-Variablen gelten)? Ein Plugin-Baustein
+  vermutlich nicht (Punkt 3).
+- **Pfade:** Hilfsdateien des Plugins (z. B. Skripte) relativ zum Plugin-Ordner, Daten relativ zum Projekt
+  ([ADR 0020](adr/0020-relative-pfade.md)).
+
+### 5. Bausteine anderer Plugins
+
+Abhängigkeiten zwischen Plugins. Vorschlag: zunächst nur Kern und der eigene Namensraum.
+
+### 6. Transforms aus einer Pipeline
+
+- **Grundlage:** das Mapping (S56).
+- **Felder:** Welche Felder setzt der Baustein, damit „Felder ermitteln“ und die Vorschläge für `record.` (S77)
+  funktionieren?
+- **Eingänge und Ausgänge:** zunächst ein Eingang und ein Ausgang, oder auch mehrere Eingänge, Info-Links (S23b) und
+  Ziele (`runnel-target`)?
+- **Leistung:** Aufwand je Datensatz gegenüber einem eingebauten Transform, mit Benchmark.
+
+### 7. Fehlermeldungen und Hineinschauen
+
+- Meldungen mit äußerem und innerem Schritt (`<baustein>/<schritt>: …`, wie das Log-Präfix aus ADR 0017).
+- Hineinschauen im Editor: den Baustein öffnen, Daten der inneren Schritte des letzten Laufs (E23).
+
+### 8. Änderungen und Abhängigkeiten
+
+- **Aufrufer prüfen:** Ändern sich die Parameter eines Projekt-Bausteins, prüft `validate` alle Aufrufer (wie
+  `check.Calls` für `core.run-workflow`).
+- **Umbenennen:** Verweise anpassen wie beim Umbenennen von Dateien (E12).
+- **Mindestversion:** `requires` in `plugin.yaml`, wenn YAML-Bausteine neuere Kern-Typen nutzen
+  ([PLUGINS-ROADMAP.md](PLUGINS-ROADMAP.md#abhängigkeiten-vom-kern)).
+
+### 9. Editor
+
+- Einen Baustein aus ausgewählten Knoten erzeugen („Save as building block“), statt die Datei von Hand zu schreiben.
+- Einen Baustein für sich mit Beispielwerten laufen lassen.
+- Kategorie in Palette und Reference; Formular für den Kopf der Datei.
+- Mockup vor der Umsetzung (AGENTS.md, „Oberfläche“).
+
+### 10. Berührung mit anderen Entscheidungen
+
+- **Vorlagen ([ADR 0030](adr/0030-vorlagen-katalog.md)):** Dürfen Vorlagen `actions/` und `transforms/` mitbringen?
+- **MCP (S53):** Erscheinen Bausteine dort als Tools?
+- **Stabilität ([ADR 0029](adr/0029-stabilitaet-versionen.md)):** Das Dateiformat wird mit der Umsetzung eine Zusage;
+  nach 1.0 nur additiv.
+
+## Reihenfolge
+
+1. ADR (Punkte 1–5, Abschnitt „Sicherheit“).
+2. Bausteine aus dem Projekt: Actions (Engine, Prüfung, Katalog).
+3. Mockup und Editor.
+4. Transforms, nach dem Mapping (S56).
+5. Plugins als weitere Quelle (`executable` optional, Freigabe mit Anzeige der Typen).
+
+## Verlauf
+
+- **Backlog-Zeile** „Zusammengesetzte Bausteine“ in der Roadmap: Dateien, Quellen, Namen, offene Punkte (Fehlermeldungen,
+  Hineinschauen, Pfade, Variablen und Secrets, Bausteine anderer Plugins), Reihenfolge.
+- **Plugin-Roadmap**, Abschnitt „Abhängigkeiten vom Kern“: Wege A, B und C; Empfehlung A.
+- **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
+  Maintainers.

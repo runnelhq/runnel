@@ -109,10 +109,9 @@ Diese Punkte ändern Runnel selbst und werden als Schritt in der [Roadmap](ROADM
 - **Kern-Bausteine in Plugins nutzen** (Idee, noch kein Beschluss): Viele Plugins wären vorkonfigurierte Kern-Bausteine
   mit etwas Zusatzlogik (z. B. `plugin-msgraph` um `http.request`). Heute geht das nicht; ein Plugin muss HTTP,
   Anmeldung und Paginierung selbst mitbringen. Wege:
-  - **A. Zusammengesetzte Bausteine** ohne Code (Empfehlung): Backlog-Zeile „Zusammengesetzte Bausteine“ der
-    [Roadmap](ROADMAP.md). Ein Plugin bringt YAML-Bausteine in `actions/` und `transforms/` mit, lesbar im Editor;
-    `executable` wird optional, also nur YAML, nur Programm oder beides (YAML-Bausteine nutzen dann auch die Actions des
-    eigenen Programms). Plugins übernehmen damit die Aufgabe der früher geplanten Bibliotheken.
+  - **A. Zusammengesetzte Bausteine** ohne Code (Empfehlung): Ein Plugin bringt YAML-Bausteine in `actions/` und
+    `transforms/` mit, lesbar im Editor; `executable` wird optional. Plugins übernehmen damit die Aufgabe der früher
+    geplanten Bibliotheken. Konzept: [ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md).
   - **B. Rückruf an den Host:** Methode wie `host.execute` im Protokoll, mit der ein Plugin eine Kern-Action ausführen
     lässt und `output` zurückbekommt; erlaubte Typen in `plugin.yaml` und bei der Freigabe angezeigt, Connections nur
     über den Namen (ohne Werte), Grenzen für Tiefe und Zeit, zunächst nur Actions. Neue Sicherheitsgrenze, braucht eine
