@@ -200,12 +200,13 @@ Noch offen:
   und die Standardwerte von Runnel.
 - **Ausdrücke im Baustein:** Was bedeuten `action.id`, `run`, `result`, `results` und `request` – innen oder außen?
   Vorschlag: innen wie in einem eigenen Workflow; von außen nur, was über `with:` hineinkommt.
-- **Ende und Ergebnis:** wie bei einem Workflow – `core.success` und `core.abort` sind nicht nötig. Folgt auf eine
-  Action kein Link mehr, entscheidet ihr Ergebnis; ein nicht behandelter Fehler lässt den Baustein und damit die äußere
-  Action fehlschlagen (dort greifen `retry`, `onError` und Fehler-Links). Vorschlag: `core.success` und `core.abort`
-  beenden nur den Baustein, nicht den äußeren Workflow; die Meldung von `core.abort` wird zur Fehlermeldung der äußeren
-  Action. Offen: was `outputs` liefern, wenn ein Schritt, auf den sie sich beziehen, nicht gelaufen ist (Fehler der
-  äußeren Action oder leerer Wert?).
+- **Ende und Ergebnis (Entscheidung des Maintainers 2026-12-02):** wie bei einem Workflow – `core.success` und
+  `core.abort` sind nicht nötig. Folgt auf eine Action kein Link mehr, entscheidet ihr Ergebnis; ein nicht behandelter
+  Fehler lässt den Baustein und damit die äußere Action fehlschlagen (dort greifen `retry`, `onError` und Fehler-Links).
+  `core.success` und `core.abort` beenden nur den Baustein, nicht den äußeren Workflow; die Meldung von `core.abort`
+  wird zur Fehlermeldung der äußeren Action. Kann ein Wert unter `outputs` nicht berechnet werden, weil ein Schritt,
+  auf den er sich bezieht, nicht gelaufen ist (z. B. nach `core.success` in einem anderen Zweig), schlägt die äußere
+  Action fehl – mit Name des Outputs und des Schritts in der Meldung.
 - **Selbstaufruf:** Ein Baustein, der sich direkt oder über andere selbst aufruft, ist beim Laden ein Fehler; dazu eine
   Höchsttiefe beim Lauf (wie bei Mappings: 10).
 
@@ -283,4 +284,4 @@ Abhängigkeiten zwischen Plugins. Vorschlag: zunächst nur Kern und der eigene N
   Hineinschauen, Pfade, Variablen und Secrets, Bausteine anderer Plugins), Reihenfolge.
 - **Plugin-Roadmap**, Abschnitt „Abhängigkeiten vom Kern“: Wege A, B und C; Empfehlung A.
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
-  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder.
+  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis.
