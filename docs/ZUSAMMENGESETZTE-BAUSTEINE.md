@@ -99,14 +99,14 @@ noch mehrzeiligen Text.
 | Descriptor | Im Kopf | Bemerkung |
 |---|---|---|
 | `type` | – | aus Namensraum und Dateiname (`project.<name>` bzw. `<plugin>.<name>`) |
-| `label`, `description`, `category` | `label`, `description`, `category` | wie bei eingebauten Bausteinen; Texte englisch |
+| `label`, `description`, `category` | `label`, `description`, `category` | wie bei eingebauten Bausteinen; Texte englisch; `category` siehe unten |
 | `schema` (Felder unter `with:`) | `with:` | je Feld Typ, Beschreibung, Pflicht, Standardwert, Auswahl, Format, Beispiel |
 | `example` | `example` | YAML-Ausschnitt eines Aufrufs |
 | `outputs` | `outputs` | Action: Teile von `result.output` mit Wert (Ausdruck) und Beschreibung; Transform: Felder, die er setzt |
 | `records` | `records` | nur Transform |
 | `errors`, `limits` | `errors`, `limits` | Text bzw. Liste |
 
-Skizze (Feldnamen und Schreibweise noch offen):
+Skizze:
 
 ```yaml
 apiVersion: runnel/v1
@@ -161,6 +161,20 @@ links:
   - { from: pack, to: send }
 ```
 
+**Schreibweise der Felder (Entscheidung des Maintainers 2026-12-02):** kompakt wie in der Skizze; daraus erzeugt
+Runnel das JSON Schema – nicht JSON Schema direkt wie bei Plugins. Dieselben Formate wie bei den eingebauten Bausteinen
+(`path`, `connection`, `secret`, `target`, `field`, mehrzeiliger Text, Ausdrücke erlaubt) und Regeln nach
+[ADR 0025](adr/0025-einheitliche-parameter.md); Listen und verschachtelte Felder (`fields[]`) erst, wenn ein Fall sie
+braucht.
+
+**`category`:** nur eine der festen Kategorien – Actions `general`, `execution`, `files`, `network`, `database`;
+Transforms `input`, `transform`, `flow`, `execution`, `combine`, `output`. Sie bestimmt die Gruppe in der Palette und
+die Farbe der Kachel auf dem Canvas. Bei Transforms hat sie Folgen: `input` hat keinen Eingang (kein Anschluss auf dem
+Canvas, kann nicht zwischen zwei Schritte gelegt werden), `output` keinen Ausgang (die Vorschau führt ihn nicht aus).
+Ohne oder mit unbekannter Kategorie steht der Baustein in einer eigenen Gruppe (Projekt bzw. Plugin, wie heute bei
+Plugins) mit der allgemeinen Farbe. Offen: ob ein Transform der Kategorie `input`/`output` aus seinem Inhalt abgeleitet
+oder geprüft wird (siehe Punkt 6, Eingänge und Ausgänge).
+
 **Icon (Entscheidung des Maintainers 2026-12-02):** Der Kopf hat kein `icon`. Alle zusammengesetzten Bausteine zeigen
 im Editor ein festes, gemeinsames Symbol. Eigene Icons sind eine übergreifende Frage und bekommen
 später eine gemeinsame Lösung für Plugins und zusammengesetzte Bausteine; Plugins können heute ebenfalls keine Icons liefern
@@ -168,11 +182,6 @@ später eine gemeinsame Lösung für Plugins und zusammengesetzte Bausteine; Plu
 
 Noch offen:
 
-- **Schreibweise der Felder:** kompakte Form wie in der Skizze (Typen und Formate wie bei den eingebauten Bausteinen,
-  daraus erzeugt Runnel das JSON Schema) oder JSON Schema direkt wie bei Plugins? Vorschlag: kompakt, mit denselben
-  Formaten (`path`, `connection`, `secret`, `target`, `field`, mehrzeiliger Text, Ausdrücke erlaubt) und Regeln nach
-  [ADR 0025](adr/0025-einheitliche-parameter.md); Listen und verschachtelte Felder (`fields[]`) nur, wenn ein Fall sie
-  braucht.
 - **Zugriff im Inhalt:** Vorschlag `{{ with.<feld> }}` – derselbe Name wie beim Aufruf; dafür ein neuer Wurzelname
   `with` nur in diesen Dateien (statt `params`).
 - **Outputs:** Wert und Beschreibung an einer Stelle (Vorschlag in der Skizze) oder getrennt wie bei Workflows
@@ -268,4 +277,4 @@ Abhängigkeiten zwischen Plugins. Vorschlag: zunächst nur Kern und der eigene N
   Hineinschauen, Pfade, Variablen und Secrets, Bausteine anderer Plugins), Reihenfolge.
 - **Plugin-Roadmap**, Abschnitt „Abhängigkeiten vom Kern“: Wege A, B und C; Empfehlung A.
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
-  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine.
+  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder.
