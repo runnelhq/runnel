@@ -200,6 +200,12 @@ Noch offen:
   und die Standardwerte von Runnel.
 - **Ausdrücke im Baustein:** Was bedeuten `action.id`, `run`, `result`, `results` und `request` – innen oder außen?
   Vorschlag: innen wie in einem eigenen Workflow; von außen nur, was über `with:` hineinkommt.
+- **Ende und Ergebnis:** wie bei einem Workflow – `core.success` und `core.abort` sind nicht nötig. Folgt auf eine
+  Action kein Link mehr, entscheidet ihr Ergebnis; ein nicht behandelter Fehler lässt den Baustein und damit die äußere
+  Action fehlschlagen (dort greifen `retry`, `onError` und Fehler-Links). Vorschlag: `core.success` und `core.abort`
+  beenden nur den Baustein, nicht den äußeren Workflow; die Meldung von `core.abort` wird zur Fehlermeldung der äußeren
+  Action. Offen: was `outputs` liefern, wenn ein Schritt, auf den sie sich beziehen, nicht gelaufen ist (Fehler beim
+  Laden oder leerer Wert?).
 - **Selbstaufruf:** Ein Baustein, der sich direkt oder über andere selbst aufruft, ist beim Laden ein Fehler; dazu eine
   Höchsttiefe beim Lauf (wie bei Mappings: 10).
 
