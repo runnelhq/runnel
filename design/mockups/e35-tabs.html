@@ -4,7 +4,7 @@
   A tab can be dragged within the tab bar: it stays dimmed in its place, a ghost (as in the
   explorer, E12) follows the mouse and a vertical marker in the ring colour shows where it
   lands; near an edge with hidden tabs the bar scrolls by itself; Esc cancels. The menu of a
-  tab gets "Move left" and "Move right" (Ctrl+Shift+PgUp / Ctrl+Shift+PgDn). The open tabs,
+  tab gets "Move left" and "Move right" (Alt+Shift+← / Alt+Shift+→). The open tabs,
   their order, the active tab and the view of each tab (Canvas, YAML, …; not the zoom) are
   remembered per browser and project and come back after
   a reload; files that no longer exist are left out with a short note in the status bar.
@@ -550,7 +550,7 @@
     const mi = (ico, label, hint = "", cls = "") => `<div class="mi ${cls}" role="menuitem" ${cls.includes("dis") ? 'aria-disabled="true"' : ""}><span class="ico">${ico ? icon(I[ico], 15) : ""}</span>${label}${hint ? `<small>${hint}</small>` : ""}</div>`;
     appEl.insertAdjacentHTML("beforeend", `<div class="pop menu2" role="menu" aria-label="Actions for ${name(active)}" style="left:${t.left + 64}px;top:${t.top + 24}px">
       ${mi("x", "Close")}${mi("", "Close others")}${mi("", "Close to the right")}${mi("save", "Close saved", "3 files")}${mi("", "Close all")}
-      <hr>${mi("left", "Move left", "Ctrl+Shift+PgUp", "dis")}${mi("right", "Move right", "Ctrl+Shift+PgDn", "hl")}
+      <hr>${mi("left", "Move left", "Alt+Shift+←", "dis")}${mi("right", "Move right", "Alt+Shift+→", "hl")}
       <hr>${mi("copy", "Copy path")}${mi("reveal", "Reveal in explorer")}
     </div>`);
   } else if (state === "restored") {
