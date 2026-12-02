@@ -136,6 +136,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **`result` in der Konfiguration einer Action dokumentiert und geprüft:** In `with` und `forEach` ist `result` das
+  Ergebnis der Action, deren Link die Action gestartet hat; bei Links von mehreren Actions (Join `all`,
+  `allSucceeded`) die zuletzt fertige. `runnel validate` und der Editor warnen dann und empfehlen `results.<id>`.
+- **Verständliche Meldungen bei Operatoren:** Statt `invalid operation: json + json` oder `mismatched types
+  []interface {} and int` nennen die Meldungen die Typen `list`, `map`, `datetime` …; `+` auf zwei Listen empfiehlt
+  `append(a, b)`.
 - **Neue Variablen im Editor sofort vorgeschlagen:** Eine Variable, die man in `project.yaml` oder einem Environment
   hinzufügt und speichert, schlagen die Felder mit `${…}` und der Ausdruckseditor jetzt gleich vor, auch in schon
   geöffneten Workflows und Pipelines; bisher erst nach dem Neuladen der Seite.

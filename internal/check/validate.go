@@ -58,6 +58,7 @@ func Workflow(w *model.Workflow, diags model.Errors, c WorkflowCheck) (model.Err
 		diags = append(diags, checkConnectionRefs(WorkflowSteps(w, c.Registry), c.Project)...)
 	}
 	diags = append(diags, DeprecatedInWorkflow(w, c.Registry)...)
+	diags = append(diags, ResultWithJoins(w)...)
 	if !diags.HasErrors() {
 		diags = append(diags, workflow.Check(w, workflow.Options{Registry: c.Registry})...)
 		diags = append(diags, Calls(w, c.ProjectDir, c.File)...)

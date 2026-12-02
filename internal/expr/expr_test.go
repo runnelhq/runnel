@@ -301,3 +301,23 @@ func TestPathFunctions(t *testing.T) {
 		}
 	}
 }
+
+func TestUses(t *testing.T) {
+	for src, want := range map[string]bool{
+		"{{ result.output }}":                  true,
+		"{{ len(result) }}":                    true,
+		"{{ result['output'] }}":               true,
+		"a {{ 1 }} b {{ result?.success }}":    true,
+		"{{ results.list.output }}":            false,
+		"{{ map(results.a.output, .result) }}": false,
+		"{{ params.x + 1 }}":                   false,
+	} {
+		tpl, err := Compile(src, WorkflowRoots)
+		if err != nil {
+			t.Fatalf("%s: %v", src, err)
+		}
+		if got := tpl.Uses("result"); got != want {
+			t.Errorf("%s: Uses = %v, want %v", src, got, want)
+		}
+	}
+}

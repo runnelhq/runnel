@@ -35,9 +35,14 @@ package expr
 //     " (line:column)" (cleanError); reading a missing name gives "cannot fetch NAME from
 //     TYPE", a missing index "index out of range: …" (msgFetch, msgIndex; runtimeError
 //     in try.go).
+// 10. Messages of the checker for operators on types that do not fit: "invalid
+//     operation: OP (mismatched types X and Y)" and "invalid operation: OP (mismatched
+//     type X)", with the Go types (reflect.Type.String); cleanError names the types as
+//     users know them (mismatched, operatorError).
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"regexp"
 	"strings"
@@ -139,7 +144,44 @@ func cleanError(err error) string {
 	if i := strings.Index(msg, "\n"); i >= 0 {
 		msg = msg[:i]
 	}
-	return strings.TrimSpace(positionSuffix.ReplaceAllString(msg, ""))
+	msg = strings.TrimSpace(positionSuffix.ReplaceAllString(msg, ""))
+	if m := mismatched.FindStringSubmatch(msg); m != nil {
+		if m[3] == "" {
+			return fmt.Sprintf("invalid operation: %s%s", m[1], goTypeName(m[2]))
+		}
+		return operatorError(m[1], goTypeName(m[2]), goTypeName(m[3])).Error()
+	}
+	return msg
+}
+
+// mismatched is the message of the checker for an operator on types that do not fit
+// (assumption 10): the operator and one or two Go types.
+var mismatched = regexp.MustCompile(`^invalid operation: (\S+) \(mismatched types? (.+?)(?: and (.+))?\)$`)
+
+// goTypeName names a Go type of a message of expr-lang (reflect.Type.String) like
+// typeName names a value.
+func goTypeName(s string) string {
+	switch {
+	case s == "[]uint8":
+		return "binary"
+	case strings.HasPrefix(s, "["):
+		return "list"
+	case strings.HasPrefix(s, "map["):
+		return "map"
+	case strings.HasPrefix(s, "int") || strings.HasPrefix(s, "uint"):
+		return "int"
+	case strings.HasPrefix(s, "float"):
+		return "float"
+	case s == "time.Time":
+		return "datetime"
+	case s == "time.Duration":
+		return "duration"
+	case s == "decimal.Decimal":
+		return "decimal"
+	case s == "interface {}":
+		return "any"
+	}
+	return s
 }
 
 // The messages of expr-lang for reading a missing name or index (assumption 9).

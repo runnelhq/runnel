@@ -203,7 +203,7 @@ func TestTextLimitTypes(t *testing.T) {
 	env := map[string]any{"vars": map[string]any{"n": 1, "list": []any{1}}}
 	for src, want := range map[string]string{
 		"{{ 'a' + vars.n }}":       "invalid operation: string + int",
-		"{{ vars.list + vars.n }}": "invalid operation: json + int",
+		"{{ vars.list + vars.n }}": "invalid operation: list + int",
 	} {
 		_, err := evalTemplate(t, src, env)
 		if err == nil || !strings.Contains(err.Error(), want) {

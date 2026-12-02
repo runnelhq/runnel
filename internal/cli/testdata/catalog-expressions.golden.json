@@ -96,7 +96,7 @@
     {
       "name": "result",
       "type": "map",
-      "description": "Result of the action the link starts from (in link conditions)",
+      "description": "Result of the action the link starts from: in link conditions; in the configuration of an action, the result of the action whose link started it (with several incoming links the one that finished last, so use results there)",
       "example": "{{ result.success }}",
       "fields": [
         {

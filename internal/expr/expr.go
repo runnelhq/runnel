@@ -443,6 +443,13 @@ func (t *Template) Members(root string) []string {
 	return names
 }
 
+// Uses reports whether the expressions of t refer to root in any way (root.name,
+// root[name], len(root) …).
+func (t *Template) Uses(root string) bool {
+	names, only := t.OnlyMembers(root)
+	return !only || len(names) > 0
+}
+
 // OnlyMembers is like Members, but also reports whether the expressions use root only
 // through fixed names: false for record[name], len(record) or "x" in record, which
 // may need any field.
