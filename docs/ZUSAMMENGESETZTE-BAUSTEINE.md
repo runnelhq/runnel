@@ -105,7 +105,6 @@ noch mehrzeiligen Text.
 | `outputs` | `outputs` | Action: Teile von `result.output` mit Wert (Ausdruck) und Beschreibung; Transform: Felder, die er setzt |
 | `records` | `records` | nur Transform |
 | `errors`, `limits` | `errors`, `limits` | Text bzw. Liste |
-| – | `icon` | Punkt „Icon“ unten |
 
 Skizze (Feldnamen und Schreibweise noch offen):
 
@@ -115,7 +114,6 @@ kind: Action
 label: Archive and Mail
 description: Packs the files of a folder into a ZIP archive and sends it by mail
 category: files
-icon: archive
 with:
   folder:
     type: string
@@ -163,6 +161,11 @@ links:
   - { from: pack, to: send }
 ```
 
+**Icon (Entscheidung des Maintainers 2026-12-02):** Der Kopf hat kein `icon`. Alle zusammengesetzten Bausteine zeigen
+im Editor ein festes, gemeinsames Symbol. Eigene Icons sind eine übergreifende Frage und bekommen
+später eine gemeinsame Lösung für Plugins und zusammengesetzte Bausteine; Plugins können heute ebenfalls keine Icons liefern
+([ADR 0019](adr/0019-plugin-protokoll.md): später nur SVG-Pfaddaten, bis dahin das allgemeine Symbol).
+
 Noch offen:
 
 - **Schreibweise der Felder:** kompakte Form wie in der Skizze (Typen und Formate wie bei den eingebauten Bausteinen,
@@ -176,8 +179,6 @@ Noch offen:
   (`outputs` mit `value`) und Referenz?
 - **Erlaubte Teile des Inhalts:** welche Felder eines Workflows bzw. einer Pipeline (z. B. `settings`, `parameters`
   nicht, da durch `with:` ersetzt).
-- **Icon:** nur Symbole aus einer festen Auswahl ([ADR 0011](adr/0011-corporate-design.md)) oder eigene Dateien
-  (Plugins)?
 
 ### 2. Ausführung
 
@@ -267,4 +268,4 @@ Abhängigkeiten zwischen Plugins. Vorschlag: zunächst nur Kern und der eigene N
   Hineinschauen, Pfade, Variablen und Secrets, Bausteine anderer Plugins), Reihenfolge.
 - **Plugin-Roadmap**, Abschnitt „Abhängigkeiten vom Kern“: Wege A, B und C; Empfehlung A.
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
-  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor).
+  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine.
