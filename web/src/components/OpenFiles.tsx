@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { kindOf, tabName } from "../files";
-import { CloseIcon, CopyIcon, FolderIcon, KindIcon, SaveIcon, SearchIcon } from "./Icons";
+import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, CopyIcon, FolderIcon, KindIcon, SaveIcon, SearchIcon } from "./Icons";
 
 /**
  * Many open files (mockup E21, design/mockups/e21-tabs.html): the list of all open files at
@@ -186,6 +186,8 @@ export function TabMenu(props: {
   onCloseMany: (paths: string[]) => void;
   onCopyPath: (path: string) => void;
   onReveal: (path: string) => void;
+  /** Moves the tab to index (mockup E35). */
+  onMove: (path: string, index: number) => void;
   onDismiss: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -193,7 +195,8 @@ export function TabMenu(props: {
   useEffect(() => ref.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus(), []);
   const { path, paths } = props;
   const saved = paths.filter((p) => !props.dirty.has(p));
-  const right = paths.slice(paths.indexOf(path) + 1);
+  const index = paths.indexOf(path);
+  const right = paths.slice(index + 1);
   const run = (f: () => void) => () => {
     props.onDismiss();
     f();
@@ -231,6 +234,13 @@ export function TabMenu(props: {
         disabled: saved.length === 0,
       })}
       {item("Close all", () => props.onCloseMany(paths))}
+      <hr className="my-1 border-0 border-t border-border" />
+      {item("Move left", () => props.onMove(path, index - 1), { icon: <ArrowLeftIcon width={14} height={14} />, hint: "Alt+Shift+←", disabled: index <= 0 })}
+      {item("Move right", () => props.onMove(path, index + 1), {
+        icon: <ArrowRightIcon width={14} height={14} />,
+        hint: "Alt+Shift+→",
+        disabled: index >= paths.length - 1,
+      })}
       {kindOf(path) !== "runs" && (
         <>
           <hr className="my-1 border-0 border-t border-border" />

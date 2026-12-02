@@ -9,6 +9,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Tabs im Editor verschieben und merken** (E35): Tabs lassen sich in der Leiste mit der Maus an eine andere Stelle
+  ziehen (Esc bricht ab), mit Alt+Shift+← / Alt+Shift+→ oder über „Move left“/„Move right“ im Menü eines Tabs
+  verschieben. Der Browser merkt sich je Projekt die offenen Tabs, ihre Reihenfolge, den aktiven Tab und die Ansicht
+  je Tab (Canvas, YAML …) und öffnet sie nach dem Neuladen wieder; Dateien, die es nicht mehr gibt, fallen mit einem
+  Hinweis in der Statusleiste weg. Ungespeicherte Änderungen und der Zoom werden nicht gemerkt.
 - **Ausdrücke im Pfad der Ausgaben** (S79): `path` von `csv.output`, `excel.output`, `json.output` und `xml.output`
   wertet `{{ … }}` einmal je Lauf aus, bevor die Datei geöffnet wird – mit `params`, `vars`, `env`, `run` und
   `transform`, z. B. `path: "out/{{ transform.id }}.csv"` oder `out/orders-{{ formatDate(today(), 'yyyy-MM-dd') }}.csv`,

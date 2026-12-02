@@ -29,7 +29,7 @@ import { FileBottomPanel } from "./fileview/FileBottomPanel";
 import { ConflictDialog, UnsavedDialog } from "./fileview/FileDialogs";
 import { FileNotice, NotAGraph } from "./fileview/notices";
 import { ToastMessage, useToast } from "./fileview/ToastMessage";
-import { noFiles, type FileHandle } from "./fileview/types";
+import { noFiles, type FileHandle, type View } from "./fileview/types";
 import { useCanvasEdits } from "./fileview/useCanvasEdits";
 import { useDocument, useValidation } from "./fileview/useDocument";
 import { useFileRun } from "./fileview/useFileRun";
@@ -86,6 +86,9 @@ export function FileView(props: {
   showRun?: { id: string; seq: number } | null;
   /** Opens the list of runs filtered by this file. */
   onRunsOf?: (path: string) => void;
+  /** The remembered view of the tab (mockup E35), and where changes of the view go. */
+  initialView?: View;
+  onView?: (path: string, view: View) => void;
 }) {
   const { path, active, epoch, onSummary, onPalette, onDirty, onRegister, onRun } = props;
   const fileKind = kindOf(path);
@@ -134,8 +137,13 @@ export function FileView(props: {
   const { validation, checking } = useValidation(editsText && !isDoc, path, doc?.text, catalogVersion);
   const graph = useMemo(() => graphOf(validation), [validation]);
   const steps = graphKind === "pipeline" ? "transforms" : "actions";
-  const views = useViews({ initial: isGraph || isDoc || isForm ? "canvas" : "yaml", doc, graph, graphKind, selection, setSelection, setPanel, setFocusField });
+  const hasCanvas = isGraph || isDoc || isForm;
+  const views = useViews({ initial: hasCanvas ? (props.initialView ?? "canvas") : "yaml", doc, graph, graphKind, selection, setSelection, setPanel, setFocusField });
   const { view, viewRef, cursor, cursorLine, showInYAML, switchView } = views;
+  const onView = props.onView;
+  useEffect(() => {
+    if (hasCanvas) onView?.(path, view);
+  }, [hasCanvas, onView, path, view]);
 
   useEffect(() => {
     if (!active) return;

@@ -41,7 +41,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`e25-expressions.html`](e25-expressions.html) | E25 – Ausdrücke ausprobieren (ersetzt E23c) | `dialog`, `preview`, `own`, `regex`, `error`, `syntax`, `limits`, `empty`, `playground` | freigegeben; Server mit E25a (Abweichungen im Nachtrag), `dialog`, `own`, `error`, `syntax`, `limits` und `empty` mit E25b (vor `v0.1.0-rc.1`), `preview` und `playground` mit E25c, `regex` mit E25d (nach 1.0) |
 | [`e26-join.html`](e26-join.html) | E26 – Join-Modus allSucceeded im Editor | `canvas`, `panel`, `project`, `skipped` | freigegeben; umgesetzt mit E26 |
 | [`e27-resize.html`](e27-resize.html) | E27 – Panels im Editor in der Größe ändern | `default`, `wide`, `drag`, `limits` | freigegeben; umgesetzt mit E27 (Entscheidungen zu den offenen Fragen im Nachtrag) |
-| [`e35-tabs.html`](e35-tabs.html) | E35 – Tabs verschieben und merken | `drag`, `edge`, `menu`, `restored` | zur Freigabe |
+| [`e35-tabs.html`](e35-tabs.html) | E35 – Tabs verschieben und merken | `drag`, `edge`, `menu`, `restored` | freigegeben; umgesetzt mit E35 |
 
 ## Entscheidungen
 

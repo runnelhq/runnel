@@ -190,6 +190,27 @@ export const ArrowUpIcon = (p: P) => (
   </Icon>
 );
 
+/** Moving a tab (mockup E35). */
+export const ArrowLeftIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M11 6l-6 6 6 6M5 12h14" />
+  </Icon>
+);
+
+export const ArrowRightIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M13 6l6 6-6 6M19 12H5" />
+  </Icon>
+);
+
+/** A neutral note (mockup E35): an i in a circle. */
+export const InfoIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v6M12 7.5v.5" />
+  </Icon>
+);
+
 export const ArrowDownIcon = (p: P) => (
   <Icon {...p}>
     <path d="M12 5v14M6 13l6 6 6-6" />
