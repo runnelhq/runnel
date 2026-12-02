@@ -5,7 +5,7 @@ names
   run        map  The current run
   action     map  The action the expression belongs to (with, forEach); in workflows, not in link conditions, defaults or outputs
   transform  map  The transform the expression belongs to; in pipelines, the same for all copies
-  result     map  Result of the action the link starts from (in link conditions)
+  result     map  Result of the action the link starts from: in link conditions; in the configuration of an action, the result of the action whose link started it (with several incoming links the one that finished last, so use results there)
   results    map  Results of the actions that have run, by action id
   row        any  The current entry of forEach; only in actions with forEach
   request    map  The request of the caller of an http trigger; nil if the run was not started by one

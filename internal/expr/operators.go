@@ -257,7 +257,7 @@ func decimals(op string, a, b any) (decimal.Decimal, decimal.Decimal, error) {
 	x, okA := toDecimal(a)
 	y, okB := toDecimal(b)
 	if !okA || !okB {
-		return x, y, fmt.Errorf("invalid operation: %s %s %s", typeName(a), op, typeName(b))
+		return x, y, operatorError(op, typeName(a), typeName(b))
 	}
 	return x, y, nil
 }
@@ -280,7 +280,8 @@ func toDecimal(v any) (decimal.Decimal, bool) {
 	return decimal.Decimal{}, false
 }
 
-// typeName names a type in messages like the types of records (ADR 0007).
+// typeName names a type in messages like the types of records (ADR 0007); a list or a map
+// (type json of a record) is named as such.
 func typeName(v any) string {
 	switch v.(type) {
 	case nil:
@@ -291,8 +292,8 @@ func typeName(v any) string {
 		return "string"
 	case time.Time:
 		return "datetime"
-	case map[string]any, []any:
-		return "json"
+	case []byte:
+		return "binary"
 	case bool:
 		return "bool"
 	case int, int64, int32:
@@ -300,7 +301,22 @@ func typeName(v any) string {
 	case float64, float32:
 		return "float"
 	}
-	return fmt.Sprintf("%T", v)
+	switch reflect.ValueOf(v).Kind() {
+	case reflect.Slice, reflect.Array:
+		return "list"
+	case reflect.Map:
+		return "map"
+	}
+	return goTypeName(fmt.Sprintf("%T", v))
+}
+
+// operatorError is the error for an operator on two values of the types a and b: + on
+// two lists points to append, which joins them.
+func operatorError(op, a, b string) error {
+	if op == "+" && a == "list" && b == "list" {
+		return errors.New("+ cannot join lists; use append(a, b)")
+	}
+	return fmt.Errorf("invalid operation: %s %s %s", a, op, b)
 }
 
 // safe turns the panics of expr-lang's runtime (e.g. "1" + 2) into errors that name
@@ -316,7 +332,7 @@ func safe(op string, a, b any, f func() any) (v any, err error) {
 				err = fmt.Errorf("invalid operation: -%s", typeName(a))
 				return
 			}
-			err = fmt.Errorf("invalid operation: %s %s %s", typeName(a), op, typeName(b))
+			err = operatorError(op, typeName(a), typeName(b))
 		}
 	}()
 	return f(), nil

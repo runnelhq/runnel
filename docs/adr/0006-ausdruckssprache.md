@@ -42,7 +42,7 @@ Betrachtet wurden:
 | `params` | Parameter des Workflows/der Pipeline | überall |
 | `env` | Umgebungsvariablen des Systems | überall |
 | `run` | Run-Infos: `id`, `startedAt`, `trigger`, `environment`, `lastError` | überall |
-| `result` | Ergebnis der vorherigen Action (`success`, `rows`, `files`, `exitCode`, `output`) | Workflow |
+| `result` | Ergebnis der vorherigen Action (`success`, `rows`, `files`, `exitCode`, `output`): in Link-Bedingungen die Quelle des Links, in der Konfiguration einer Action die Action, deren Link sie gestartet hat (siehe [Nachtrag 2026-12-02](#nachtrag-2026-12-02-result-in-actions-und-meldungen-bei-operatoren)) | Workflow |
 | `results` | Ergebnisse aller bisherigen Actions nach ID (`results["load"].rows`) | Workflow |
 | `action`, `transform` | ID und Typ des eigenen Bausteins (seit S78, siehe [Nachtrag 2026-11-30](#nachtrag-2026-11-30-s78)) | Workflow bzw. Pipeline |
 
@@ -452,3 +452,22 @@ Transform es ausdrücklich vorsieht (je Datensatz: `core.filter`, `core.switch`,
   ungewöhnlich; die Beispiele und Tests enthielten keine. Datei-Actions (`file.write` u. a.) werten `{{ … }}` im
   Pfad schon immer aus; Pipelines verhalten sich damit wie Workflows. Plugin-Transforms sind nicht betroffen (der Host
   wertet ihre `config` nicht aus, ADR 0019).
+
+## Nachtrag 2026-12-02 (`result` in Actions und Meldungen bei Operatoren)
+
+Präzisierung des bestehenden Verhaltens, keine neue Semantik:
+
+- **`result` in der Konfiguration einer Action:** Die Workflow-Engine setzt `result` nicht nur in Link-Bedingungen
+  (Quelle des Links), sondern auch in allem, was sie im Kontext einer Action auswertet (`with`, `forEach`): Es ist das
+  Ergebnis der Action, deren Link die Action zuletzt ausgelöst hat (beim Start festgehalten). Mit einem eingehenden
+  Link ist das die Action davor, bei Join `each` die Quelle des jeweiligen Links, bei `first` die zuerst fertige. Bei
+  Join `all` und `allSucceeded` mit Links von mehreren Actions ist es die **zuletzt fertige** – je nach Laufzeit mal die
+  eine, mal die andere. `runnel validate` und der Editor warnen dann an dem Feld, das `result` nutzt:
+  `action "pack" uses result, but it has links from 2 actions: result is the result of whichever finished last; use
+  results.listCsv or results.listTxt instead`. Links mit `loop: true` (neue Runde) und abgeschaltete Links zählen
+  nicht, mehrere Links derselben Quelle zählen einmal, Code von Skripten (ADR 0028) wird nicht betrachtet.
+- **Meldungen bei Operatoren** nennen die Typen wie die Datensätze (ADR 0007) statt mit Namen von Go: `list` und `map`
+  statt `json` bzw. `[]interface {}`, `datetime` statt `time.Time`, beim Prüfen wie im Lauf, z. B. `invalid operation:
+  list - int`. `+` auf zwei Listen meldet `+ cannot join lists; use append(a, b)` (Funktion `append` seit S81).
+  Die Form der Meldungen des Checkers von expr-lang („mismatched types …“) ist eine Annahme über sein Inneres
+  (`exprlang_internals.go`, Annahme 10).

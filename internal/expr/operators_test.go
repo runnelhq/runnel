@@ -100,6 +100,38 @@ func TestOperatorErrors(t *testing.T) {
 	}
 }
 
+// Messages about operators name the types as users know them, not as Go does: when the
+// expression is compiled (known types) and when it runs (results of actions).
+func TestOperatorTypeNames(t *testing.T) {
+	env := map[string]any{"vars": map[string]any{"list": []any{1}, "map": map[string]any{"a": 1}, "text": "x",
+		"words": []string{"a"}, "bin": []byte("a"), "n": 1}}
+	for src, want := range map[string]string{
+		"{{ vars.list + vars.list }}":             "+ cannot join lists; use append(a, b)",
+		"{{ vars.words + vars.list }}":            "+ cannot join lists; use append(a, b)",
+		"{{ [1] + [2] }}":                         "+ cannot join lists; use append(a, b)",
+		"{{ split('a', ',') + split('b', ',') }}": "+ cannot join lists; use append(a, b)",
+		"{{ vars.map + vars.list }}":              "invalid operation: map + list",
+		"{{ vars.list - 1 }}":                     "invalid operation: list - int",
+		"{{ vars.list > 1 }}":                     "invalid operation: list > int",
+		"{{ -vars.list }}":                        "invalid operation: -list",
+		"{{ vars.bin + vars.n }}":                 "invalid operation: binary + int",
+		"{{ vars.text * 2 }}":                     "invalid operation: string * int",
+		"{{ {'a': 1} + 1 }}":                      "invalid operation: map + int",
+		"{{ [1] - 1.5 }}":                         "invalid operation: list - float",
+		"{{ now() + 1 }}":                         "invalid operation: datetime + int",
+		"{{ -[1] }}":                              "invalid operation: -list",
+		"{{ vars.list + vars.text }}":             "invalid operation: list + string",
+	} {
+		_, err := evalTemplate(t, src, env)
+		if err == nil || !strings.HasSuffix(err.Error(), ": "+want) {
+			t.Errorf("%s: %v, want %q", src, err, want)
+		}
+		if err != nil && (strings.Contains(err.Error(), "interface") || strings.Contains(err.Error(), "json") || strings.Contains(err.Error(), "[]")) {
+			t.Errorf("%s: %v names a Go type", src, err)
+		}
+	}
+}
+
 func TestFormatDecimal(t *testing.T) {
 	if got := Format(decimal.RequireFromString("1234.50")); got != "1234.5" {
 		t.Errorf("Format = %q", got)

@@ -141,4 +141,22 @@ func TestExprLangAssumptions(t *testing.T) {
 			changed(t, `a missing index gives "index out of range: …"`)
 		}
 	})
+
+	t.Run("10 mismatched types", func(t *testing.T) {
+		for code, want := range map[string][]string{
+			"[1] + {'a': 1}": {"+", "[]interface {}", "map[string]interface {}"},
+			"now() - 1.5":    {"-", "time.Time", "float64"},
+			"-'a'":           {"-", "string", ""},
+		} {
+			_, err := exprlang.Compile(code)
+			if err == nil {
+				t.Fatalf("%s: no error", code)
+			}
+			first, _, _ := strings.Cut(err.Error(), "\n")
+			m := mismatched.FindStringSubmatch(positionSuffix.ReplaceAllString(first, ""))
+			if m == nil || !slices.Equal(m[1:], want) {
+				changed(t, `an operator on types that do not fit gives "invalid operation: OP (mismatched types X and Y)" with Go types: `+first)
+			}
+		}
+	})
 }
