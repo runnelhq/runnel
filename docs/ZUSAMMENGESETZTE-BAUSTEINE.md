@@ -180,10 +180,13 @@ im Editor ein festes, gemeinsames Symbol. Eigene Icons sind eine übergreifende 
 später eine gemeinsame Lösung für Plugins und zusammengesetzte Bausteine; Plugins können heute ebenfalls keine Icons liefern
 ([ADR 0019](adr/0019-plugin-protokoll.md): später nur SVG-Pfaddaten, bis dahin das allgemeine Symbol).
 
+**Zugriff im Inhalt (Entscheidung des Maintainers 2026-12-02):** `{{ with.<feld> }}` – derselbe Name wie beim
+Aufruf. Dafür gibt es einen neuen Wurzelnamen `with` für Ausdrücke ([ADR 0006](adr/0006-ausdruckssprache.md)), nur im Inhalt
+zusammengesetzter Bausteine; anstelle von `params`, das es dort nicht gibt. In Workflows und Pipelines ist `with` ein
+Fehler mit Hinweis.
+
 Noch offen:
 
-- **Zugriff im Inhalt:** Vorschlag `{{ with.<feld> }}` – derselbe Name wie beim Aufruf; dafür ein neuer Wurzelname
-  `with` nur in diesen Dateien (statt `params`).
 - **Outputs:** Wert und Beschreibung an einer Stelle (Vorschlag in der Skizze) oder getrennt wie bei Workflows
   (`outputs` mit `value`) und Referenz?
 - **Erlaubte Teile des Inhalts:** welche Felder eines Workflows bzw. einer Pipeline (z. B. `settings`, `parameters`
@@ -284,4 +287,4 @@ Abhängigkeiten zwischen Plugins. Vorschlag: zunächst nur Kern und der eigene N
   Hineinschauen, Pfade, Variablen und Secrets, Bausteine anderer Plugins), Reihenfolge.
 - **Plugin-Roadmap**, Abschnitt „Abhängigkeiten vom Kern“: Wege A, B und C; Empfehlung A.
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
-  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis.
+  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`.
