@@ -89,13 +89,93 @@ Umsetzungsschritten klären.
 
 ### 1. Dateiformat
 
-- **Grundaufbau:** eigenes `kind` (`Action`, `Transform`; siehe „Begriffe und `kind`“) mit Kopf (`label`,
-  `description`, `category`, `icon`) und dem Inhalt eines Workflows bzw. einer Pipeline. Offen ist, welche Felder von
-  Workflow bzw. Pipeline erlaubt sind (z. B. `settings`, Trigger-Bezug) und wie der Kopf genau aussieht.
-- **Felder:** Aus den `parameters` (Typen nach [ADR 0025](adr/0025-einheitliche-parameter.md)) wird das Schema der
-  Felder im Editor: Pflichtfelder, Standardwerte, Auswahllisten, mehrzeiliger Text, Pfade, Secret-Felder, Connections
-  (Punkt 4), Ausdrücke erlaubt oder nicht.
-- **Hilfe:** `outputs`, `errors` und `limits` wie bei den eingebauten Bausteinen (E15b), dazu Beispiel und Beschreibung.
+**Festgelegt (Maintainer 2026-12-02):** Der Kopf liefert die vollständige **Definition des Bausteins**, so wie ein
+eingebauter Baustein seinen Descriptor liefert (`internal/action/action.go`, [ADR 0014](adr/0014-action-descriptor-schema.md),
+Referenz nach E15b) und ein Plugin `describe`: Name, Felder unter `with:`, Beschreibung, Beispiel, Outputs, Fehler,
+Grenzen. Katalog, Editor, Hilfe, Schema-Prüfung und Website behandeln ihn dann wie jeden anderen Baustein. Die
+`parameters` eines Workflows reichen dafür nicht: Sie kennen weder Format (Pfad, Connection, Secret, Ziel), Beispiel
+noch mehrzeiligen Text.
+
+| Descriptor | Im Kopf | Bemerkung |
+|---|---|---|
+| `type` | – | aus Namensraum und Dateiname (`project.<name>` bzw. `<plugin>.<name>`) |
+| `label`, `description`, `category` | `label`, `description`, `category` | wie bei eingebauten Bausteinen; Texte englisch |
+| `schema` (Felder unter `with:`) | `with:` | je Feld Typ, Beschreibung, Pflicht, Standardwert, Auswahl, Format, Beispiel |
+| `example` | `example` | YAML-Ausschnitt eines Aufrufs |
+| `outputs` | `outputs` | Action: Teile von `result.output` mit Wert (Ausdruck) und Beschreibung; Transform: Felder, die er setzt |
+| `records` | `records` | nur Transform |
+| `errors`, `limits` | `errors`, `limits` | Text bzw. Liste |
+| – | `icon` | Punkt „Icon“ unten |
+
+Skizze (Feldnamen und Schreibweise noch offen):
+
+```yaml
+apiVersion: runnel/v1
+kind: Action
+label: Archive and Mail
+description: Packs the files of a folder into a ZIP archive and sends it by mail
+category: files
+icon: archive
+with:
+  folder:
+    type: string
+    required: true
+    format: path
+    description: Folder to pack, relative to the project folder
+    example: out
+  to:
+    type: string
+    required: true
+    description: Addresses, separated by commas
+  mail:
+    type: string
+    format: connection
+    connectionTypes: [smtp]
+    description: Connection of the mail server
+outputs:
+  - name: output.path
+    type: string
+    description: Path of the archive
+    value: "{{ results.pack.output.path }}"
+errors: Fails when the folder is empty or the mail cannot be sent.
+example: |
+  type: project.archive-and-mail
+  with:
+    folder: out
+    to: team@example.com
+    mail: office
+actions:
+  - id: start
+    type: core.start
+  - id: pack
+    type: archive.create
+    with:
+      source: "{{ with.folder }}/*"
+      target: "archive/{{ formatDate(now(), 'yyyyMMdd') }}.zip"
+  - id: send
+    type: mail.send
+    with:
+      connection: "{{ with.mail }}"
+      to: "{{ with.to }}"
+      attachments: ["{{ results.pack.output.path }}"]
+links:
+  - { from: start, to: pack }
+  - { from: pack, to: send }
+```
+
+Noch offen:
+
+- **Schreibweise der Felder:** kompakte Form wie in der Skizze (Typen und Formate wie bei den eingebauten Bausteinen,
+  daraus erzeugt Runnel das JSON Schema) oder JSON Schema direkt wie bei Plugins? Vorschlag: kompakt, mit denselben
+  Formaten (`path`, `connection`, `secret`, `target`, `field`, mehrzeiliger Text, Ausdrücke erlaubt) und Regeln nach
+  [ADR 0025](adr/0025-einheitliche-parameter.md); Listen und verschachtelte Felder (`fields[]`) nur, wenn ein Fall sie
+  braucht.
+- **Zugriff im Inhalt:** Vorschlag `{{ with.<feld> }}` – derselbe Name wie beim Aufruf; dafür ein neuer Wurzelname
+  `with` nur in diesen Dateien (statt `params`).
+- **Outputs:** Wert und Beschreibung an einer Stelle (Vorschlag in der Skizze) oder getrennt wie bei Workflows
+  (`outputs` mit `value`) und Referenz?
+- **Erlaubte Teile des Inhalts:** welche Felder eines Workflows bzw. einer Pipeline (z. B. `settings`, `parameters`
+  nicht, da durch `with:` ersetzt).
 - **Icon:** nur Symbole aus einer festen Auswahl ([ADR 0011](adr/0011-corporate-design.md)) oder eigene Dateien
   (Plugins)?
 
@@ -109,7 +189,7 @@ Umsetzungsschritten klären.
   andere Einstellungen hat (z. B. `settings.defaultJoin`). Vorschlag: im Baustein gelten nur seine eigenen Einstellungen
   und die Standardwerte von Runnel.
 - **Ausdrücke im Baustein:** Was bedeuten `action.id`, `run`, `result`, `results` und `request` – innen oder außen?
-  Vorschlag: innen wie in einem eigenen Workflow; außen nur, was als Parameter hineinkommt.
+  Vorschlag: innen wie in einem eigenen Workflow; von außen nur, was über `with:` hineinkommt.
 - **Selbstaufruf:** Ein Baustein, der sich direkt oder über andere selbst aufruft, ist beim Laden ein Fehler; dazu eine
   Höchsttiefe beim Lauf (wie bei Mappings: 10).
 
@@ -187,4 +267,4 @@ Abhängigkeiten zwischen Plugins. Vorschlag: zunächst nur Kern und der eigene N
   Hineinschauen, Pfade, Variablen und Secrets, Bausteine anderer Plugins), Reihenfolge.
 - **Plugin-Roadmap**, Abschnitt „Abhängigkeiten vom Kern“: Wege A, B und C; Empfehlung A.
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
-  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden.
+  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor).
