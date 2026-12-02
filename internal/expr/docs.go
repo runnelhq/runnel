@@ -120,6 +120,7 @@ var Functions = []Doc{
 	{Group: "Numbers and lists", Name: "join", Signature: "join(list, separator)", Type: "string", Description: "Joins a list of texts", Example: "{{ join(['a', 'b'], ', ') }}"},
 	{Group: "Numbers and lists", Name: "first", Signature: "first(list)", Type: "any", Description: "The first entry; nil for an empty list", Example: "{{ first(['a', 'b']) }}"},
 	{Group: "Numbers and lists", Name: "last", Signature: "last(list)", Type: "any", Description: "The last entry; nil for an empty list", Example: "{{ last(['a', 'b']) }}"},
+	{Group: "Numbers and lists", Name: "append", Signature: "append(list, list2, …)", Type: "list", Description: "A new list with the entries of all lists in order, e.g. the files of two folders; nil counts as an empty list", Example: "{{ append(['a.csv'], ['b.txt', 'c.txt']) }}"},
 	{Group: "Numbers and lists", Name: "keys", Signature: "keys(map)", Type: "list", Description: "The keys of a map", Example: "{{ keys({'a': 1}) }}"},
 
 	// The list functions with a condition are part of the language of expr-lang: in the

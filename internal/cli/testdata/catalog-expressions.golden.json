@@ -570,6 +570,14 @@
       "group": "Numbers and lists"
     },
     {
+      "name": "append",
+      "signature": "append(list, list2, …)",
+      "type": "list",
+      "description": "A new list with the entries of all lists in order, e.g. the files of two folders; nil counts as an empty list",
+      "example": "{{ append(['a.csv'], ['b.txt', 'c.txt']) }}",
+      "group": "Numbers and lists"
+    },
+    {
       "name": "keys",
       "signature": "keys(map)",
       "type": "list",

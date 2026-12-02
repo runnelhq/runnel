@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
 	exprlang "github.com/expr-lang/expr"
 	"github.com/expr-lang/expr/builtin"
 	"github.com/expr-lang/expr/vm/runtime"
+	"github.com/shopspring/decimal"
 )
 
 // MaxText is the longest text an expression may create, in bytes (ADR 0006, Nachtrag
@@ -61,6 +63,7 @@ var textLimits = concatOptions(
 	limited("lower", func(b *budget, p []any) (any, error) { return changeCase(b, p[0].(string), false) },
 		new(func(string) string)),
 	limited("split", splitText, new(func(string, string) []string), new(func(string, string, int) []string)),
+	limited("append", appendLists, new(func(any, any, ...any) []any)),
 	limited("keys", func(b *budget, p []any) (any, error) {
 		if len(p) == 1 {
 			if v := reflect.ValueOf(p[0]); v.Kind() == reflect.Map {
@@ -144,6 +147,76 @@ func splitText(b *budget, p []any) (any, error) {
 		return strings.SplitN(s, sep, runtime.ToInt(p[2])), nil
 	}
 	return strings.Split(s, sep), nil
+}
+
+// appendLists is append(list, list2, …): a new list with the entries of the lists in
+// order; nil counts as an empty list. Each entry counts in the budget like those of split.
+func appendLists(b *budget, p []any) (any, error) {
+	n := 0
+	for i, v := range p {
+		l, err := listLen(v)
+		if err != nil {
+			return nil, fmt.Errorf("append: argument %d %w", i+1, err)
+		}
+		n += l
+	}
+	if err := b.use(n * entrySize); err != nil {
+		return nil, err
+	}
+	out := make([]any, 0, n)
+	for _, v := range p {
+		switch l := v.(type) {
+		case nil:
+		case []any:
+			out = append(out, l...)
+		default:
+			rv := reflect.ValueOf(v)
+			for i := range rv.Len() {
+				out = append(out, rv.Index(i).Interface())
+			}
+		}
+	}
+	return out, nil
+}
+
+// listLen is the number of entries of a list (any slice or array, e.g. []string of
+// split); nil is an empty list. Other values are an error that says what they are.
+func listLen(v any) (int, error) {
+	if v == nil {
+		return 0, nil
+	}
+	if l, ok := v.([]any); ok {
+		return len(l), nil
+	}
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Slice, reflect.Array:
+		return rv.Len(), nil
+	}
+	return 0, fmt.Errorf("is %s, not a list", kindOf(v))
+}
+
+// kindOf names the type of a value for users, with an article: a map, a text, a number.
+func kindOf(v any) string {
+	switch v.(type) {
+	case string:
+		return "a text"
+	case bool:
+		return "true or false"
+	case time.Time:
+		return "a date"
+	case decimal.Decimal:
+		return "a number"
+	}
+	switch reflect.ValueOf(v).Kind() {
+	case reflect.Map:
+		return "a map"
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Float32, reflect.Float64:
+		return "a number"
+	}
+	return "a value of another kind"
 }
 
 // jsonValues counts the values of a JSON text at most (commas and brackets outside of
