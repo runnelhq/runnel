@@ -272,6 +272,40 @@ Felder, die er setzt (wie „Fields set“ im Katalog); ohne `value`, denn die W
 innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calculate`), soll an den Fehler-Link des
 äußeren Transforms gehen (Vorschlag, offen unter 6.).
 
+**Ändern, Entfernen und Umbenennen bei Transforms (Entscheidung des Maintainers 2026-12-02):**
+
+- **Im Inhalt:** wie in jeder Pipeline über die inneren Schritte – ändern mit `core.calculate` oder `core.convert` und
+  dem Namen eines vorhandenen Felds, entfernen mit `core.select-fields` (`remove`), fest umbenennen mit
+  `core.select-fields` (`fields[].as`).
+- **Schema:** Welche Felder am Ausgang ankommen, ergibt sich aus den inneren Schritten – das Schema bei `core.to-result`
+  ([ADR 0021](adr/0021-unter-pipelines.md), Typsystem). Editor, `validate` und die Vorschläge für `record.` sehen
+  geänderte und entfernte Felder ohne Angabe im Kopf.
+- **Kopf:** beschreibt nur, wie bei eingebauten Transforms: `outputs` nennt neue und geänderte Felder mit Typ; was
+  entfällt, steht im Text unter `records` (wie bei `core.select-fields`; der Descriptor hat kein Feld für entfernte
+  Felder). `validate` warnt, wenn ein Feld aus `outputs` nicht bei `core.to-result` ankommt.
+- **Namen durch den Aufrufer:** ein Feld unter `with:` mit Standardwert (wie `into` bei `core.split-field`); in
+  `outputs` steht der Name in spitzen Klammern, wie im Katalog der eingebauten Transforms (`<into>`), im Inhalt als
+  Ausdruck:
+
+  ```yaml
+  with:
+    vatField:
+      type: string
+      default: vat
+      description: Name of the field for the VAT
+  outputs:
+    <vatField>:
+      type: number
+      description: VAT of the record, rounded to cents
+  # im Inhalt:
+  #   - { name: "{{ with.vatField }}", value: "{{ round(record[with.amount] * with.rate) / 100 }}" }
+  ```
+
+  **Voraussetzung im Kern (S83):** Felder, die Namen von Feldern bestimmen, werten heute keine Ausdrücke aus
+  (`name: "{{ params.x }}"` ergibt ein Feld mit genau diesem Namen, K21); nur `${…}` wird vorher aufgelöst. S83 erlaubt
+  dort Ausdrücke mit Werten, die für den Lauf gleich bleiben (`params`, `vars`, `env`, später `with`), ausgewertet vor
+  dem Start der Pipeline.
+
 ### 2. Ausführung
 
 - **Lauf:** ein eigener Lauf mit Lauf-ID und Eintrag in der Historie, wie `core.run-workflow` (vgl. K10 im
@@ -295,8 +329,26 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
 
 ### 3. Sicherheit bei Bausteinen aus Plugins
 
-- **Typen bei der Freigabe anzeigen:** welche Kern-Typen ein YAML-Baustein nutzt (wie bei Weg B die erlaubten Typen),
-  hervorgehoben z. B. `shell.*`, `core.script`, Datei-Actions.
+- **Erlaubte Typen (Entscheidung des Maintainers 2026-12-02):**
+
+  | Typen im Inhalt | Baustein im Projekt | Baustein aus einem Plugin |
+  |---|---|---|
+  | eingebaute Typen (`core.*`, `file.*`, `http.*`, `db.*` …) | ja | ja |
+  | eigener Namensraum (`project.*` bzw. `<plugin>.*`, auch Plugin-Typen mit Programm) | ja | ja |
+  | freigegebene Plugins des Projekts | ja | nein (Punkt 5) |
+  | `project.*` aus einem Plugin | – | nein – das Plugin hängt nicht vom Inhalt eines Projekts ab |
+  | `core.run-workflow`, `core.run-pipeline` | ja | nein – ihre Pfade zeigen ins Projekt; stattdessen eigene Bausteine |
+  | `http.response` | ja | nein – ein Plugin antwortet nicht dem HTTP-Trigger des Projekts |
+  | `shell.*`, `core.script` | ja | ja, bei der Freigabe hervorgehoben |
+
+  Ein Baustein im Projekt ist Code des Projekts wie ein Workflow (nur Selbstaufruf und Tiefe 10 werden geprüft). Ein
+  Baustein aus einem Plugin muss in jedem Projekt gleich funktionieren. Ein nicht erlaubter Typ ist ein Fehler beim
+  Laden, z. B. `type core.run-workflow is not allowed in a composite action of a plugin; use a composite action of the
+  plugin instead`. Lockerungen (z. B. eine Liste anderer Plugins in `plugin.yaml`) lassen sich ohne Bruch ergänzen.
+- **Typen bei der Freigabe anzeigen:** `type` enthält keine Ausdrücke, Runnel liest die genutzten Typen also vollständig
+  aus den Dateien – das Plugin muss sie nicht angeben. `runnel plugins` und die Freigabe zeigen sie, hervorgehoben
+  `shell.*`, `core.script` und Datei-Actions. Eine geänderte YAML-Datei ändert den Hash des Plugin-Ordners und braucht
+  eine neue Freigabe ([ADR 0019](adr/0019-plugin-protokoll.md)).
 - **Secrets:** Ein Plugin-Baustein darf nicht beliebige Secrets des Projekts per Name lesen (`${secret:X}`), nur über
   seine Parameter und Connections.
 - **Umgebungsvariablen:** `${env:…}` in Plugin-Bausteinen – erlauben, einschränken oder verbieten?
@@ -315,13 +367,13 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
 
 ### 5. Bausteine anderer Plugins
 
-Abhängigkeiten zwischen Plugins. Vorschlag: zunächst nur Kern und der eigene Namensraum.
+Abhängigkeiten zwischen Plugins. Entschieden (Tabelle unter 3.): zunächst nur Kern und der eigene Namensraum.
 
 ### 6. Transforms aus einer Pipeline
 
 - **Grundlage:** das Mapping (S56).
-- **Felder:** Welche Felder setzt der Baustein, damit „Felder ermitteln“ und die Vorschläge für `record.` (S77)
-  funktionieren?
+- **Felder:** entschieden – das Schema ergibt sich aus den inneren Schritten, `outputs` beschreibt sie (siehe „Ändern,
+  Entfernen und Umbenennen“ unter 1.).
 - **Eingänge und Ausgänge:** zunächst ein Eingang und ein Ausgang, oder auch mehrere Eingänge, Info-Links (S23b) und
   Ziele (`runnel-target`)?
 - **Fehler eines Datensatzes:** Geht ein Datensatz, den ein innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten
@@ -369,4 +421,4 @@ Abhängigkeiten zwischen Plugins. Vorschlag: zunächst nur Kern und der eigene N
   Hineinschauen, Pfade, Variablen und Secrets, Bausteine anderer Plugins), Reihenfolge.
 - **Plugin-Roadmap**, Abschnitt „Abhängigkeiten vom Kern“: Wege A, B und C; Empfehlung A.
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
-  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`; Outputs als Map ohne Präfix `output.`; erlaubte Teile des Inhalts; Skizze eines Transforms.
+  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`; Outputs als Map ohne Präfix `output.`; erlaubte Teile des Inhalts; Skizze eines Transforms; Ändern, Entfernen und Umbenennen bei Transforms; erlaubte Typen.
