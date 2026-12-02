@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { kindOf, tabName } from "../files";
 import { ChevronIcon, CloseIcon, KindIcon } from "./Icons";
 import { OpenFilesList, TabMenu } from "./OpenFiles";
+import { DragGhost, DropMarker, EdgeZone, useTabDrag } from "./TabDrag";
 
 /**
  * Tabs of the open files; the active tab has a line in the primary colour on top. With many
@@ -9,7 +10,8 @@ import { OpenFilesList, TabMenu } from "./OpenFiles";
  * visible scrollbar: the mouse wheel scrolls it sideways, the active tab is kept in view and
  * a fade at the edge shows that more tabs are there. Tabs stay at least 160 px wide so that
  * their names can be read (mockup E21). "▾ n" at the end lists all open files (Ctrl+Shift+L),
- * a right click on a tab opens its menu.
+ * a right click on a tab opens its menu. A tab can be moved by dragging it within the bar, with
+ * Alt+Shift+← / → (the active tab) and from its menu (mockup E35).
  */
 export function Tabs(props: {
   paths: string[];
@@ -22,6 +24,10 @@ export function Tabs(props: {
   onCloseMany: (paths: string[]) => void;
   onCopyPath: (path: string) => void;
   onReveal: (path: string) => void;
+  /** Moves a tab to index (its new place). */
+  onMove: (path: string, index: number) => void;
+  /** A tab is being dragged: the status bar shows how to drop or cancel. */
+  onDragging?: (dragging: boolean) => void;
 }) {
   const bar = useRef<HTMLDivElement>(null);
   const allButton = useRef<HTMLButtonElement>(null);
@@ -29,6 +35,31 @@ export function Tabs(props: {
   const [list, setList] = useState(false);
   const [menu, setMenu] = useState<{ path: string; x: number; y: number } | null>(null);
   const dirty = props.dirty ?? noDirty;
+  // Screen readers hear where a moved tab went.
+  const [moved, setMoved] = useState("");
+  const latest = useRef(props);
+  latest.current = props;
+  const move = useRef((path: string, index: number) => {
+    const { paths, onMove } = latest.current;
+    if (index < 0 || index >= paths.length || paths[index] === path) return;
+    onMove(path, index);
+    setMoved(`Moved ${tabName(path)} to position ${index + 1} of ${paths.length}`);
+  }).current;
+  const { drag, start, wasDragged } = useTabDrag({ bar, paths: props.paths, onDrop: move, onDragging: props.onDragging });
+
+  // Alt+Shift+← / → move the active tab, also from the text editors (captured before them).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      const { paths, active } = latest.current;
+      if (!active) return;
+      e.preventDefault();
+      e.stopPropagation();
+      move(active, paths.indexOf(active) + (e.key === "ArrowLeft" ? -1 : 1));
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [move]);
 
   // Ctrl+Shift+L opens the list of the open files (Ctrl+Shift+E is the larger expression editor, S35b).
   useEffect(() => {
@@ -92,7 +123,8 @@ export function Tabs(props: {
               title={dirty ? `${path} – unsaved changes` : name === path ? undefined : path}
               data-dirty={dirty || undefined}
               tabIndex={0}
-              onClick={() => props.onSelect(path)}
+              onPointerDown={(e) => start(path, e)}
+              onClick={() => !wasDragged() && props.onSelect(path)}
               onAuxClick={(e) => e.button === 1 && props.onClose(path)}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -100,7 +132,8 @@ export function Tabs(props: {
               }}
               onKeyDown={(e) => e.key === "Enter" && props.onSelect(path)}
               className={
-                "flex max-w-60 min-w-40 shrink cursor-default items-center gap-2 border-r border-border pr-3 pl-4 " +
+                "flex max-w-60 min-w-40 shrink cursor-default items-center gap-2 border-r border-border pr-3 pl-4 select-none " +
+                (drag?.path === path ? "opacity-45 " : "") +
                 (active ? "bg-background text-foreground shadow-[inset_0_2px_0_var(--primary)]" : "text-muted-foreground")
               }
             >
@@ -129,8 +162,15 @@ export function Tabs(props: {
           );
         })}
       </div>
+      {drag && drag.slot !== null && <DropMarker left={drag.marker} />}
       {more.left && <Fade side="left" />}
       {more.right && <Fade side="right" right={allButtonWidth} />}
+      {drag && more.left && <EdgeZone side="left" on={drag.edge === "left"} />}
+      {drag && more.right && <EdgeZone side="right" right={allButtonWidth} on={drag.edge === "right"} />}
+      {drag && <DragGhost drag={drag} paths={props.paths} />}
+      <div aria-live="polite" data-testid="tab-moved" className="sr-only">
+        {moved}
+      </div>
       <button
         ref={allButton}
         type="button"
@@ -170,6 +210,7 @@ export function Tabs(props: {
           onCloseMany={props.onCloseMany}
           onCopyPath={props.onCopyPath}
           onReveal={props.onReveal}
+          onMove={move}
           onDismiss={() => setMenu(null)}
         />
       )}

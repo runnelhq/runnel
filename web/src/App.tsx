@@ -21,7 +21,9 @@ import { fetchTree, fullPath, kindOf, movedPath, type Entry } from "./files";
 import type { RunView } from "./run";
 import { runsTab, useRunningCount } from "./runs";
 import { useTriggers } from "./forms";
+import { loadTabs, moveTab, restoreTabs, saveTabs, withoutViews, type TabViews } from "./tabmemory";
 import { useTheme } from "./theme";
+import type { View } from "./components/fileview/types";
 
 // Editor shell after the approved mockups E4–E6b (design/mockups/): header, explorer and
 // palette, tabs with file views (workflows editable on the canvas), status bar.
@@ -33,6 +35,8 @@ export function App(props: { openFirst?: string }) {
   const runsKey = epoch * 1_000_000 + runsTick;
   const running = useRunningCount(runsKey);
   const [project, setProject] = useState<ProjectInfo | null>(null);
+  // The project has been asked for once (it may fail): the remembered tabs depend on its folder.
+  const [projectLoaded, setProjectLoaded] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
   const [tree, setTree] = useState<Entry | null>(null);
   const [treeError, setTreeError] = useState<string | null>(null);
@@ -40,6 +44,13 @@ export function App(props: { openFirst?: string }) {
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
   const [active, setActive] = useState<string | null>(null);
+  // The view of each tab (canvas or YAML), remembered with the tabs (mockup E35).
+  const [views, setViews] = useState<TabViews>({});
+  const onView = useCallback((path: string, view: View) => setViews((v) => (v[path] === view ? v : { ...v, [path]: view })), []);
+  // The project folder whose tabs are remembered, once they have been restored.
+  const [memory, setMemory] = useState<string | null>(null);
+  const [notReopened, setNotReopened] = useState<string[] | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [paletteTarget, setPaletteTarget] = useState<PaletteTarget | null>(null);
   // The lower part of the sidebar follows the open file (mockup E18): the palette for
@@ -77,7 +88,9 @@ export function App(props: { openFirst?: string }) {
   // after saving project.yaml or an environment. Otherwise the run dialog keeps the
   // environments of the start.
   const loadProject = useCallback(() => {
-    fetchProject().then(setProject, () => setProject(null));
+    fetchProject()
+      .then(setProject, () => setProject(null))
+      .finally(() => setProjectLoaded(true));
     setVarsKey((k) => k + 1);
     // The variables offered in ${…} and the expression editor come from the same files.
     reloadReference();
@@ -170,15 +183,30 @@ export function App(props: { openFirst?: string }) {
     return out;
   }, [tree]);
   const runFiles = useMemo(() => [...files].filter((p) => p.endsWith(".workflow.yaml") || p.endsWith(".pipeline.yaml")).sort(), [files]);
-  // Without an open file, the editor starts with the README.md of the project (E17).
+  // The editor starts with the remembered tabs (E35); without any, with the README.md of the
+  // project (E17). A file given at the start comes as the active tab.
   const started = useRef(false);
   useEffect(() => {
-    if (!tree || started.current) return;
+    if (!tree || !projectLoaded || started.current) return;
     started.current = true;
+    const dir = project?.dir ?? null;
+    const stored = dir ? loadTabs(dir) : null;
+    const restored = stored ? restoreTabs(stored, (p) => files.has(p)) : null;
+    if (restored && restored.tabs.length > 0) {
+      setTabs(restored.tabs);
+      setActive(restored.active);
+      setViews(restored.views);
+    }
+    if (restored && restored.missing.length > 0) setNotReopened(restored.missing);
     const readme = tree.children?.find((e) => e.type === "file" && e.name.toLowerCase() === "readme.md");
-    const first = props.openFirst ?? readme?.path;
-    if (first && tabs.length === 0) open(first);
-  }, [tree, tabs.length, open, props.openFirst]);
+    const first = props.openFirst ?? (restored?.tabs.length || tabs.length > 0 ? undefined : readme?.path);
+    if (first) open(first);
+    setMemory(dir);
+  }, [tree, projectLoaded, project, files, tabs.length, open, props.openFirst]);
+  // Every change of the tabs, their views or the active tab is remembered.
+  useEffect(() => {
+    if (memory) saveTabs(memory, tabs, views, active);
+  }, [memory, tabs, views, active]);
   // Closes tabs at once; the active one passes to its next neighbour that stays open.
   const closeNow = (paths: string[]) => {
     if (paths.length === 0) return;
@@ -186,6 +214,7 @@ export function App(props: { openFirst?: string }) {
     const t = tabsRef.current;
     const gone = new Set(paths);
     setTabs((cur) => cur.filter((p) => !gone.has(p)));
+    setViews((v) => withoutViews(v, (p) => gone.has(p)));
     setActive((a) => {
       if (!a || !gone.has(a)) return a;
       const i = t.indexOf(a);
@@ -239,6 +268,7 @@ export function App(props: { openFirst?: string }) {
                   const moved = (p: string) => movedPath(p, from, to);
                   setTabs((t) => t.map(moved));
                   setActive((a) => (a ? moved(a) : a));
+                  setViews((v) => Object.fromEntries(Object.entries(v).map(([p, view]) => [moved(p), view])));
                 },
                 onChanged: (paths) => setReloads((r) => Object.fromEntries([...Object.entries(r), ...paths.map((p) => [p, (r[p] ?? 0) + 1])])),
                 onDeleted: (path) => {
@@ -246,6 +276,7 @@ export function App(props: { openFirst?: string }) {
                   const rest = tabs.filter((p) => !gone.includes(p));
                   gone.forEach((p) => onDirty(p, false));
                   setTabs(rest);
+                  setViews((v) => withoutViews(v, (p) => gone.includes(p)));
                   if (active && gone.includes(active)) setActive(rest[0] ?? null);
                 },
               }}
@@ -283,6 +314,8 @@ export function App(props: { openFirst?: string }) {
                 onCloseMany={closeMany}
                 onCopyPath={(path) => void navigator.clipboard?.writeText(project?.dir ? fullPath(project.dir, path) : path)}
                 onReveal={(path) => setReveal((r) => ({ path, seq: (r?.seq ?? 0) + 1 }))}
+                onMove={(path, index) => setTabs((t) => moveTab(t, path, index))}
+                onDragging={setDragging}
               />
               {tabs.includes(runsTab) && (
                 <div className={onRuns ? "flex min-h-0 flex-1" : "hidden"}>
@@ -341,6 +374,8 @@ export function App(props: { openFirst?: string }) {
                       files={files}
                       onOpenFile={open}
                       showRun={showRun?.path === path ? showRun : null}
+                      initialView={views[path]}
+                      onView={onView}
                       onRunsOf={(p) => {
                         open(runsTab);
                         setRunsRequest((r) => ({ filter: { path: p }, seq: (r?.seq ?? 0) + 1 }));
@@ -368,6 +403,9 @@ export function App(props: { openFirst?: string }) {
         summary={active ? summary : null}
         dirty={active !== null && dirty.has(active)}
         run={active && !onRuns ? run : null}
+        dragging={dragging}
+        notReopened={notReopened}
+        onDismissNote={() => setNotReopened(null)}
       />
       {closing && (
         <Dialog
