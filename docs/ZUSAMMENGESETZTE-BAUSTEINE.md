@@ -53,6 +53,22 @@ Aus der Backlog-Zeile und der Plugin-Roadmap; noch nicht beschlossen.
 - **Kein eigener Befehl zum Verpacken,** keine Kopierfunktion ins Projekt (geht von Hand).
 - **Der Kern** kann dasselbe Format intern nutzen – für Anwender ohne Unterschied zu Go-Bausteinen.
 
+### Begriffe und `kind` (Entscheidung des Maintainers 2026-12-02)
+
+| Ebene | Name |
+|---|---|
+| Oberfläche (englisch, ADR 0015) | **composite action**, **composite transform**; Oberbegriff **composite building blocks** |
+| Doku (deutsch) | zusammengesetzte Action, zusammengesetzter Transform; Oberbegriff zusammengesetzte Bausteine |
+| `kind` in der Datei | **`Action`** bzw. **`Transform`** – passend zu `.action.yaml` / `.transform.yaml`; die Datei legt eine Action bzw. einen Transform fest wie eine Connection-Datei eine Connection |
+
+- **Eigenes `kind`** statt Workflow bzw. Pipeline mit Kopf: Die Datei lässt sich nicht versehentlich als Workflow
+  starten oder von einem Trigger aufrufen.
+- **„Composite“** beschreibt, wie der Baustein gebaut ist (aus vorhandenen Bausteinen, als ein Schritt aufgerufen),
+  nicht woher er kommt – passt für Projekt und Plugin. Derselbe Begriff wie bei GitHub Actions.
+- **Nicht verwendet**, um Verwechslungen zu vermeiden: Template (Vorlagen, ADR 0030), Mapping (S56), Module (`require`
+  in `core.script`), Function (Funktionen in Ausdrücken), Snippet (Kopieren und Einfügen), Custom action (träfe
+  Plugin-Bausteine nicht), Macro, Subflow, Component.
+
 ### Namen
 
 - **Im Projekt** fester Namensraum `project`, reserviert wie `core` (kein Plugin darf ihn nennen).
@@ -73,10 +89,9 @@ Umsetzungsschritten klären.
 
 ### 1. Dateiformat
 
-- **Grundaufbau:** ein normaler Workflow bzw. eine Pipeline mit zusätzlichem Kopf (`label`, `description`,
-  `category`, `icon`) oder ein eigenes `kind` (`Action`, `Transform`)? Ein neues `kind` braucht die ADR ohnehin.
-  Vorschlag: eigenes `kind`, damit die Datei nicht versehentlich als normaler Workflow gestartet oder von einem Trigger
-  aufgerufen wird.
+- **Grundaufbau:** eigenes `kind` (`Action`, `Transform`; siehe „Begriffe und `kind`“) mit Kopf (`label`,
+  `description`, `category`, `icon`) und dem Inhalt eines Workflows bzw. einer Pipeline. Offen ist, welche Felder von
+  Workflow bzw. Pipeline erlaubt sind (z. B. `settings`, Trigger-Bezug) und wie der Kopf genau aussieht.
 - **Felder:** Aus den `parameters` (Typen nach [ADR 0025](adr/0025-einheitliche-parameter.md)) wird das Schema der
   Felder im Editor: Pflichtfelder, Standardwerte, Auswahllisten, mehrzeiliger Text, Pfade, Secret-Felder, Connections
   (Punkt 4), Ausdrücke erlaubt oder nicht.
@@ -172,4 +187,4 @@ Abhängigkeiten zwischen Plugins. Vorschlag: zunächst nur Kern und der eigene N
   Hineinschauen, Pfade, Variablen und Secrets, Bausteine anderer Plugins), Reihenfolge.
 - **Plugin-Roadmap**, Abschnitt „Abhängigkeiten vom Kern“: Wege A, B und C; Empfehlung A.
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
-  Maintainers.
+  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden.
