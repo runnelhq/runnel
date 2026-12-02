@@ -23,7 +23,7 @@ import (
 // machine), and the calls of the functions with limits get it as first argument.
 
 // MaxTotal is the most an evaluation may create in bytes: its texts (each at most
-// MaxText) and the lists of split, keys and fromJSON, counted with entrySize per entry,
+// MaxText) and the lists of split, append, keys and fromJSON, counted with entrySize per entry,
 // and the entries of groupBy (groupSize). Four texts of the largest size fit; an expression that creates hundreds of
 // them stops. With one evaluation per transform at a time, a pipeline needs at most
 // this much per transform.

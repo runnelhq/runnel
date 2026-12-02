@@ -9,6 +9,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Listen verbinden mit `append`** (S81): `{{ append(results.listCsv.output, results.listTxt.output) }}` liefert
+  eine neue Liste mit den Einträgen aller Listen in ihrer Reihenfolge, z. B. für `forEach` über die Dateien zweier
+  Ordner. `nil` zählt als leere Liste; ein anderer Wert als eine Liste ist ein Fehler, der das Argument nennt.
 - **Tabs im Editor verschieben und merken** (E35): Tabs lassen sich in der Leiste mit der Maus an eine andere Stelle
   ziehen (Esc bricht ab), mit Alt+Shift+← / Alt+Shift+→ oder über „Move left“/„Move right“ im Menü eines Tabs
   verschieben. Der Browser merkt sich je Projekt die offenen Tabs, ihre Reihenfolge, den aktiven Tab und die Ansicht

@@ -60,6 +60,7 @@ seit R5a nur die dokumentierten, siehe [Nachtrag, Funktionsumfang](#funktionsumf
 | Datum/Zeit | `now()`, `today()`, `addDays(d, n)`, `addHours(d, n)`, `addMonths(d, n)`, `formatDate(d, "yyyy-MM-dd")`, `parseDate(s, "dd.MM.yyyy")`, `dayOfWeek(d)`, `diffDays(a, b)` |
 | Text | `padLeft(s, n, "0")`, `padRight`, `substr(s, start, len)`, `left`, `right`, `normalize` (Umlaute/Leerzeichen), `concat(trenner, a, b, …)` (seit S16e), `replaceRegex(s, muster, neu)` (seit S69) |
 | Zahlen | `round(x, stellen)`, `decimal(s)`, `formatNumber(x, "#.##0,00")`, `parseNumber(s, "de-DE")` |
+| Listen | `append(liste, liste2, …)` (seit S81): neue Liste mit den Einträgen aller Listen in ihrer Reihenfolge; `nil` zählt als leere Liste, ein anderer Wert ist ein Fehler („append: argument 2 is a map, not a list“); die Einträge zählen wie bei `split` im Budget der Auswertung |
 | Null/Leer | `coalesce(a, b, …)`, `isEmpty(x)` |
 | Sonstiges | `uuid()`, `sha256(s)`, `md5(s)`, `basename(p)`, `dirname(p)`, `ext(p)` (die drei Pfadfunktionen seit S64) |
 
@@ -206,7 +207,9 @@ Punkt in Klammern.
   `today()` und `parseDate` in lokaler Zeit; die Datumsfunktionen der Bibliothek decken den Bedarf. Ebenso `type`,
   `repeat`, `indexOf`, `trimPrefix`/`trimSuffix`, `toBase64`/`fromBase64`, `get`, `take`, `values`,
   `toPairs`/`fromPairs`, `reverse`, `uniq`, `flatten`, `sort`, `mean`, `median` und die Bit-Funktionen; hinzufügen ist
-  später additiv. `concat` ist die Funktion der Bibliothek (Trenner vorne), nicht die von expr-lang.
+  später additiv. `concat` ist die Funktion der Bibliothek (Trenner vorne), nicht die von expr-lang. Zwei Listen
+  verbindet seit S81 `append` der Bibliothek (Entscheidung des Maintainers 2026-12-02: eine Funktion statt `+` für
+  Listen und statt `flatten`, das auch Listen in Listen auflöst).
 - **Listen mit Bedingung** (R5a: `all`, `any`, `none`, `one`, `filter`, `map`, `count`, `sum`, `find`, `findIndex`,
   `findLast`, `findLastIndex`, `groupBy`, `sortBy`, `reduce`) sind Sprachmittel von expr-lang: Der Parser behandelt sie
   gesondert (`#`, `.feld`, `#acc`), sie lassen sich nicht abschalten. Sie stehen in der Referenz (Gruppe „Lists with a

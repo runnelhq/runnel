@@ -46,18 +46,19 @@ functions / Conversion
   toJSON(value)   string   A value as JSON text, indented
   fromJSON(text)  any      The value of a JSON text: map, list, number, text or bool
 functions / Numbers and lists
-  len(value)             integer  Number of characters, entries of a list or keys of a map
-  round(number)          number   Rounds to a whole number
-  ceil(number)           number   Rounds up to a whole number
-  floor(number)          number   Rounds down to a whole number
-  abs(number)            number   The number without its sign
-  min(a, b, …)           number   The smallest of the numbers or of a list
-  max(a, b, …)           number   The largest of the numbers or of a list
-  sum(list, value)       number   Sum of a list of numbers; with value, of a value of each entry
-  join(list, separator)  string   Joins a list of texts
-  first(list)            any      The first entry; nil for an empty list
-  last(list)             any      The last entry; nil for an empty list
-  keys(map)              list     The keys of a map
+  len(value)              integer  Number of characters, entries of a list or keys of a map
+  round(number)           number   Rounds to a whole number
+  ceil(number)            number   Rounds up to a whole number
+  floor(number)           number   Rounds down to a whole number
+  abs(number)             number   The number without its sign
+  min(a, b, …)            number   The smallest of the numbers or of a list
+  max(a, b, …)            number   The largest of the numbers or of a list
+  sum(list, value)        number   Sum of a list of numbers; with value, of a value of each entry
+  join(list, separator)   string   Joins a list of texts
+  first(list)             any      The first entry; nil for an empty list
+  last(list)              any      The last entry; nil for an empty list
+  append(list, list2, …)  list     A new list with the entries of all lists in order, e.g. the files of two folders; nil counts as an empty list
+  keys(map)               list     The keys of a map
 functions / Lists with a condition
   map(list, value)                list     A value of each entry, e.g. the sizes of files
   filter(list, condition)         list     Keeps the entries for which the condition is true; # is the entry
