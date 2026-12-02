@@ -47,10 +47,12 @@ export function Tabs(props: {
   }).current;
   const { drag, start, wasDragged } = useTabDrag({ bar, paths: props.paths, onDrop: move, onDragging: props.onDragging });
 
-  // Alt+Shift+← / → move the active tab, also from the text editors (captured before them).
+  // Alt+Shift+← / → move the active tab, but not inside a text editor: there CodeMirror
+  // keeps the keys for selecting by syntax.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      if (e.target instanceof Element && e.target.closest(".cm-editor")) return;
       const { paths, active } = latest.current;
       if (!active) return;
       e.preventDefault();

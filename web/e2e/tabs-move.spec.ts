@@ -114,6 +114,15 @@ test("Alt+Shift+arrows and the menu move a tab", async ({ page }) => {
   await expect(tabs(page)).toHaveText(["greet.yaml", "dev.yaml", "answer.yaml", "Runs", "prod.yaml"]);
 });
 
+test("Alt+Shift+arrows stay with the YAML editor while it has the focus", async ({ page }) => {
+  await openFiles(page, ["hello.workflow.yaml", "dev.yaml"]);
+  await tab(page, "hello.workflow.yaml").click();
+  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "YAML" }).click();
+  await page.locator(".cm-content").first().click();
+  await page.keyboard.press("Alt+Shift+ArrowRight");
+  await expect(tabs(page)).toHaveText(["hello.workflow.yaml", "dev.yaml"]);
+});
+
 test("the tabs and their views come back after reloading", async ({ page }) => {
   await openFiles(page, ["hello.workflow.yaml", "parallel.workflow.yaml", "dev.yaml"]);
   await tab(page, "hello.workflow.yaml").click();
