@@ -8,7 +8,7 @@
 ## Ziel
 
 Eigene **Actions aus einem Workflow** und eigene **Transforms aus einer Pipeline**, aufgebaut aus Kern-Bausteinen, mit
-Name, Schema der Parameter, Outputs, Icon und Hilfe. Im Editor erscheinen sie wie eingebaute Bausteine – statt
+Name, Schema der Parameter, Outputs und Hilfe. Im Editor erscheinen sie wie eingebaute Bausteine – statt
 `core.run-workflow` mit `params` bzw. einem Mapping, das man als Unter-Pipeline erkennt.
 
 Typische Fälle:
@@ -102,7 +102,7 @@ noch mehrzeiligen Text.
 | `label`, `description`, `category` | `label`, `description`, `category` | wie bei eingebauten Bausteinen; Texte englisch; `category` siehe unten |
 | `schema` (Felder unter `with:`) | `with:` | je Feld Typ, Beschreibung, Pflicht, Standardwert, Auswahl, Format, Beispiel |
 | `example` | `example` | YAML-Ausschnitt eines Aufrufs |
-| `outputs` | `outputs` | Action: Teile von `result.output` mit Wert (Ausdruck) und Beschreibung; Transform: Felder, die er setzt |
+| `outputs` | `outputs` | Action: Felder von `result.output` mit Typ, Beschreibung und Wert (Ausdruck); Transform: Felder, die er setzt |
 | `records` | `records` | nur Transform |
 | `errors`, `limits` | `errors`, `limits` | Text bzw. Liste |
 
@@ -131,7 +131,7 @@ with:
     connectionTypes: [smtp]
     description: Connection of the mail server
 outputs:
-  - name: output.path
+  path:
     type: string
     description: Path of the archive
     value: "{{ results.pack.output.path }}"
@@ -185,10 +185,17 @@ Aufruf. Dafür gibt es einen neuen Wurzelnamen `with` für Ausdrücke ([ADR 0006
 zusammengesetzter Bausteine; anstelle von `params`, das es dort nicht gibt. In Workflows und Pipelines ist `with` ein
 Fehler mit Hinweis.
 
+**Outputs (Entscheidung des Maintainers 2026-12-02):** eine Map nach Namen wie `with:`, je Output Typ, Beschreibung
+und Wert an einer Stelle (Skizze). Die Namen stehen **ohne** Präfix `output.`: Ein Output `path` liest der Aufrufer als
+`{{ results.<id>.output.path }}`, Katalog und Hilfe zeigen ihn wie bei eingebauten Actions als `output.path`. Ein
+Baustein schreibt nur in `output` – wie jede Action (`action.Result.Output`); die übrigen Felder eines Ergebnisses
+(`id`, `type`, `status`, `success`, `error`, `durationMs`; [ADR 0006](adr/0006-ausdruckssprache.md)) setzt die
+Engine. Erfolg oder Fehler steuert der Baustein über sein Ende (siehe „Ende und Ergebnis“ unter 2.). `output` ist damit
+immer ein Objekt; ein ganzer Wert als `output` (z. B. eine Liste wie bei `file.copy`) erst, wenn ein Fall ihn braucht –
+das lässt sich ohne Bruch ergänzen.
+
 Noch offen:
 
-- **Outputs:** Wert und Beschreibung an einer Stelle (Vorschlag in der Skizze) oder getrennt wie bei Workflows
-  (`outputs` mit `value`) und Referenz?
 - **Erlaubte Teile des Inhalts:** welche Felder eines Workflows bzw. einer Pipeline (z. B. `settings`, `parameters`
   nicht, da durch `with:` ersetzt).
 
@@ -287,4 +294,4 @@ Abhängigkeiten zwischen Plugins. Vorschlag: zunächst nur Kern und der eigene N
   Hineinschauen, Pfade, Variablen und Secrets, Bausteine anderer Plugins), Reihenfolge.
 - **Plugin-Roadmap**, Abschnitt „Abhängigkeiten vom Kern“: Wege A, B und C; Empfehlung A.
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
-  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`.
+  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`; Outputs als Map ohne Präfix `output.`.
