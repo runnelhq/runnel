@@ -39,9 +39,9 @@ var splitFieldDefinition = transform.Definition{
 type splitField struct {
 	Field       string   `json:"field" doc:"Field whose text is split" schema:"required,format=runnel-field,example=name"`
 	Separator   string   `json:"separator" doc:"Text between the parts, e.g. ; or , (with the space)" schema:"required,example=;"`
-	Into        []string `json:"into" doc:"Fields for the parts, in order; more parts than fields stay together in the last one, missing parts are empty. Not with asRecords"`
+	Into        []string `json:"into" doc:"Fields for the parts, in order; more parts than fields stay together in the last one, missing parts are empty. Not with asRecords" schema:"format=runnel-new-field"`
 	AsRecords   bool     `json:"asRecords" doc:"One record per part instead: the field holds the part, the other fields are copied"`
-	NumberField string   `json:"numberField" doc:"With asRecords: field for the position of the part, starting at 1"`
+	NumberField string   `json:"numberField" doc:"With asRecords: field for the position of the part, starting at 1" schema:"format=runnel-new-field"`
 	KeepEmpty   bool     `json:"keepEmpty" doc:"With asRecords: also a record for empty parts (a;;b); a record whose field is empty is always passed on once" schema:"default=false"`
 	Trim        bool     `json:"trim" doc:"Removes spaces around each part" schema:"default=false"`
 }

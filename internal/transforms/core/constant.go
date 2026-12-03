@@ -37,7 +37,7 @@ type constant struct {
 }
 
 type constantField struct {
-	Name  string `json:"name" doc:"Name of the field" schema:"required,example=source"`
+	Name  string `json:"name" doc:"Name of the field" schema:"required,format=runnel-new-field,example=source"`
 	Value any    `json:"value" doc:"Value of the field: text, number, true/false, or an expression evaluated once per run, e.g. {{ now() }}"`
 }
 

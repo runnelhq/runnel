@@ -13,7 +13,7 @@ import (
 
 // field is a column of a field definition (fields:).
 type field struct {
-	Name string `json:"name" doc:"Name of the field" schema:"required,example=amount"`
+	Name string `json:"name" doc:"Name of the field" schema:"required,format=runnel-new-field,example=amount"`
 	From string `json:"from" doc:"Column in the header; empty: the column named like the field" schema:"example=Betrag"`
 	Type string `json:"type" doc:"Type of the value; empty: text" schema:"enum=string|int|decimal|float|bool|date|datetime|json"`
 	// Format is a number pattern like #.##0,00 or a date pattern like dd.MM.yyyy.

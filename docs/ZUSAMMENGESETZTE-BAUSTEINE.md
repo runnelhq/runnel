@@ -445,10 +445,11 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
   #   - { name: "{{ with.vatField }}", value: "{{ round(record[with.amount] * with.rate) / 100 }}" }
   ```
 
-  **Voraussetzung im Kern (S83):** Felder, die Namen von Feldern bestimmen, werten heute keine Ausdrücke aus
-  (`name: "{{ params.x }}"` ergibt ein Feld mit genau diesem Namen, K21); nur `${…}` wird vorher aufgelöst. S83 erlaubt
-  dort Ausdrücke mit Werten, die für den Lauf gleich bleiben (`params`, `vars`, `env`, später `with`), ausgewertet vor
-  dem Start der Pipeline.
+  **Voraussetzung im Kern (S83, umgesetzt):** Felder, die Namen von Feldern bestimmen, werten Ausdrücke mit Werten
+  aus, die für den Lauf gleich bleiben (`params`, `vars`, `env`, später `with`), vor dem Start der Pipeline
+  ([ADR 0006, Nachtrag S83](adr/0006-ausdruckssprache.md#nachtrag-2026-12-03-s83)); vorher ergab
+  `name: "{{ params.x }}"` ein Feld mit genau diesem Namen (K21). Für `with` kommt nur der Name zu `expr.NameRoots`
+  hinzu.
 
 ### 2. Ausführung
 
@@ -651,7 +652,7 @@ Nach 1.0, als erstes Feature für 1.1:
 1. ADR (Punkte 1–5, Abschnitt „Sicherheit“).
 2. Bausteine aus dem Projekt: Actions (Engine, Prüfung, Katalog), auch mit Pipeline als Inhalt, und `internal`.
 3. Mockup und Editor (Punkt 9, Schritte 1–3).
-4. Transforms, nach dem Mapping (S56) und S83 (Ausdrücke in Feldnamen).
+4. Transforms, nach dem Mapping (S56); Ausdrücke in Feldnamen (S83) sind umgesetzt.
 5. `requires` in `plugin.yaml`, dann Plugins als weitere Quelle (`executable` optional, Freigabe mit Anzeige der Typen
    und Hosts).
 6. „Save as building block“ (Punkt 9, Schritt 4).

@@ -16,7 +16,7 @@ import (
 // field is a field of json.input (fields:): its name in the record, where it comes from
 // in the JSON object, and its type.
 type field struct {
-	Name string `json:"name" doc:"Name of the field" schema:"required,example=amount"`
+	Name string `json:"name" doc:"Name of the field" schema:"required,format=runnel-new-field,example=amount"`
 	// From is a path into nested objects, e.g. address.city.
 	From   string `json:"from" doc:"Where the value is in the object, with dots for nested objects, e.g. address.city; empty: the key of the same name"`
 	Type   string `json:"type" doc:"Type of the value; empty: as in the file (numbers, text, true/false, lists and objects)" schema:"enum=string|int|decimal|float|bool|date|datetime|json"`

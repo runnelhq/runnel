@@ -31,7 +31,7 @@ var sequenceDefinition = transform.Definition{
 }
 
 type sequence struct {
-	Name string `json:"name" doc:"Name of the field for the number; an existing field of the same name gets the number" schema:"required,example=position"`
+	Name string `json:"name" doc:"Name of the field for the number; an existing field of the same name gets the number" schema:"required,format=runnel-new-field,example=position"`
 	// Start and Step are text, so that they can be variables (${START}; number fields, R5b2).
 	Start   string   `json:"start" doc:"Number of the first record, e.g. 1 or ${START}" schema:"default=1"`
 	Step    string   `json:"step" doc:"Difference between two numbers, e.g. 10 for 10, 20, 30; may be negative" schema:"default=1"`

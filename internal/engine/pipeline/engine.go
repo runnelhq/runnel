@@ -225,6 +225,7 @@ func build(p *model.Pipeline, opts Options) (*Runner, model.Errors) {
 	if r.maxErrorsAll, err = resolveLimit(p.Settings.MaxErrors, opts.Scope); err != nil {
 		errs = append(errs, p.ErrorAt("$.settings.maxErrors", "settings.maxErrors: %v", err))
 	}
+	names := nameValues(p, opts.Scope)
 	for i, t := range p.Transforms {
 		path := fmt.Sprintf("$.transforms[%d]", i)
 		if r.maxErrors[i], err = resolveLimit(t.MaxErrors, opts.Scope); err != nil {
@@ -242,6 +243,10 @@ func build(p *model.Pipeline, opts Options) (*Runner, model.Errors) {
 		}
 		with, err := expandWith(t.With, opts.Scope, fieldsWith(opts.Registry, t.Type, schema.FormatSecret),
 			fieldsWith(opts.Registry, t.Type, schema.FormatSQL, schema.FormatScript), fieldsWith(opts.Registry, t.Type, schema.FormatParams))
+		if err == nil && def.Plugin == "" {
+			// The host passes the configuration of a plugin as it is (ADR 0019).
+			with, err = expandNames(with, t.With, namePaths(opts.Registry, t.Type), names)
+		}
 		if err == nil {
 			r.transforms[i], err = def.New(asText(with, opts.Registry, t.Type))
 		}

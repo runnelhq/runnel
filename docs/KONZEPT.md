@@ -1554,6 +1554,12 @@ Umgesetzt (Stand S16f): `core.generate-rows`, `core.dummy`, `core.log`, `core.fi
   der Ausdruck, bricht der Lauf beim Start des Transforms ab; danach gelten die Regeln wie für einen festen Pfad
   (relativ zum Projektordner, `.xlsx`/`.xlsm` bei `excel.output`, `auto` bei `json.output` nach der Endung des
   ausgewerteten Pfads). Meldungen im Log nennen den ausgewerteten Pfad.
+- **Feldnamen** (S83): Felder, die Namen von Feldern bestimmen (`name` bei `core.calculate`, `core.constant` und
+  `core.sequence`, `as` bei `core.select-fields`, `into` bei `core.split-field`, `fields[].name` der Eingaben,
+  vorhandene Felder wie `name` bei `core.sort` …), werten `{{ … }}` **einmal vor dem Start** der Pipeline aus, mit
+  `params`, `vars` und `env`, z. B. `name: "{{ params.vatField }}"`; so stehen die Felder jedes Links fest, bevor der
+  erste Datensatz fließt. `record`, `run` und `transform` gibt es dort nicht, `{{ … }}` und `${…}` lassen sich nicht
+  mischen (`{{ vars.NAME }}` statt `${NAME}`); `runnel validate` prüft Syntax und Namen an der Position des Felds.
 - **Formate:** Zahlenmuster aus `#`, `0` und Trennzeichen (`#.##0,00`, `#,##0.00`, `#'##0.00`); Datumsmuster wie bei
   `formatDate` (`dd.MM.yyyy HH:mm`). Ohne Format: `1234.5` und ISO-Daten. Leere Werte sind `null`, außer bei Text.
 

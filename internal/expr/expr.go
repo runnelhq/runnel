@@ -49,6 +49,11 @@ var RowRoots = append(append([]string(nil), ActionRoots...), "row")
 // and transform, the id and type of the transform itself (S78).
 var TransformRoots = []string{"vars", "params", "env", "run", "transform"}
 
+// NameRoots are the names an expression in a field that names a field of the records can
+// refer to (S83), e.g. name of core.calculate: values that are fixed before the run, so
+// that the fields of every link are known when the pipeline starts.
+var NameRoots = []string{"vars", "params", "env"}
+
 // RecordRoots are the names an expression evaluated per record of a pipeline can refer
 // to, e.g. the condition of core.filter (ADR 0006): record and TransformRoots.
 var RecordRoots = append([]string{"record"}, TransformRoots...)

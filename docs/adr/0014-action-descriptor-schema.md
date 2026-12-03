@@ -155,7 +155,10 @@ Die Nachträge E14a, E14b und S58 sind mit E15b nach Themen zusammengefasst ([Re
   Info-Link (`lookupField` von `core.stream-lookup`); der Editor bietet die Felder des Info-Links an. Im Descriptor
   sagt `infoInput`, dass ein Transform Nachschlagedaten über einen Info-Link annimmt. Seit S23c kennzeichnet
   `runnel-source` die ID eines Transforms, von dem ein Daten-Link zu diesem kommt (`left`/`right` von
-  `core.merge-join`); der Editor bietet die Quellen der eingehenden Links an.
+  `core.merge-join`); der Editor bietet die Quellen der eingehenden Links an. Seit S83 kennzeichnet
+  `runnel-new-field` den Namen eines Felds, das der Transform anlegt oder umbenennt (`name` von `core.calculate`,
+  `as` von `core.select-fields`, `into` von `core.split-field` …); in den drei Formaten für Feldnamen wertet die
+  Engine `{{ … }}` vor dem Start aus ([ADR 0006, Nachtrag S83](0006-ausdruckssprache.md#nachtrag-2026-12-03-s83)).
 
 ### Beispiel im Descriptor (E14b)
 
