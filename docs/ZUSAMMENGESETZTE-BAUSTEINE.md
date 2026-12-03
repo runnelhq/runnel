@@ -386,7 +386,19 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
   auch nicht. Braucht er einen Wert daraus, kommt er über ein Feld unter `with:`, das der Aufrufer z. B. mit
   `${env:EXPORT_DIR}` füllt. Ein Verweis im Inhalt ist ein Fehler beim Laden mit diesem Hinweis. Gilt für Bausteine im
   Projekt wie aus Plugins (siehe „Alles kommt über `with:`“ unter 2.).
-- **Dateien und Adressen:** Grenzen für Pfade außerhalb des Projekts und für beliebige Hosts.
+- **Dateien außerhalb des Projekts (Entscheidung des Maintainers 2026-12-03): nur über `with:`.** Ein fester Pfad im
+  Baustein (nicht aus `with:`) muss relativ sein und im Projektordner bleiben, Code eines Plugins im Plugin-Ordner
+  (siehe „Pfade“ unter 4.). Ein absoluter Pfad (`C:\…`, `\\server\…`) oder ein `..`, das hinausführt, ist ein Fehler
+  beim Laden, z. B. `fixed path "C:\temp" leaves the project folder; pass it as a field under with:`. Einheitlich für
+  Bausteine im Projekt und aus Plugins – die Ordner des Rechners kennt nur der Aufrufer. Pfade aus `with:` sind nicht
+  beschränkt: Der Aufrufer darf heute schon überall hin (z. B. UNC-Freigaben); eine Grenze im Baustein schützte nichts.
+- **Adressen (Entscheidung des Maintainers 2026-12-03): feste Hosts erlaubt, bei der Freigabe angezeigt.** Ein Verbot
+  passt nicht (ein msgraph-Plugin ruft immer `graph.microsoft.com` auf). Runnel liest die festen Hosts wie die Typen aus
+  den Dateien; `runnel plugins` und die Freigabe zeigen sie (z. B. `graph.microsoft.com, login.microsoftonline.com`),
+  Hosts aus `with:` oder einer Connection als „Host vom Aufrufer“. Beim Lauf erzwingt Runnel nichts – das bräuchte einen
+  Proxy oder eine Sandbox, eine neue Sicherheitsgrenze mit eigener ADR; auch Plugins mit Programm erreichen heute
+  beliebige Hosts. Eine Liste erlaubter Hosts in `plugin.yaml`, beim Lauf geprüft, lässt sich ohne Bruch ergänzen.
+  Bausteine im Projekt: keine Anzeige und keine Grenze, wie bei Workflows (Hosts sind keine Eingabe von außen).
 - Gehört in den Abschnitt „Sicherheit“ der ADR (neue Angriffsfläche nach [AGENTS.md](../AGENTS.md#sicherheit)).
 
 ### 4. Connections, Variablen und Pfade
@@ -401,8 +413,16 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
 - **Variablen des Projekts und Environments (Entscheidung des Maintainers 2026-12-03):** Kein Baustein sieht sie –
   anders als ein Sub-Workflow ([ADR 0017](adr/0017-sub-workflows.md)). Der Aufrufer übergibt Werte über `with:`, z. B.
   `folder: ${EXPORT_DIR}` (siehe „Alles kommt über `with:`“ unter 2.).
-- **Pfade:** Hilfsdateien des Plugins (z. B. Skripte) relativ zum Plugin-Ordner, Daten relativ zum Projekt
-  ([ADR 0020](adr/0020-relative-pfade.md)).
+- **Pfade (Entscheidung des Maintainers 2026-12-03):**
+
+  | Pfad | Bezug |
+  |---|---|
+  | Daten (`source`, `target`, `path` …), relativ | Projektordner wie für jeden Workflow ([ADR 0020](adr/0020-relative-pfade.md)); Pfade aus `with:` meint der Aufrufer ebenso |
+  | Code eines Bausteins im Projekt (`file:` bei `core.script` und `shell.powershell`, `require`) | Projektordner, wie heute (`scripts/…`) |
+  | Code eines Bausteins aus einem Plugin | Plugin-Ordner – das Plugin bringt seine Skripte mit; der Pfad muss darin bleiben, `require` liest aus `scripts/` des Plugins |
+
+  Felder mit Code erkennt Runnel an einem eigenen Format für Code-Dateien im Schema, nicht an einer Ausnahme je Action.
+  Die Dateien liegen im Plugin-Ordner und sind damit vom Hash und der Freigabe erfasst.
 
 ### 5. Bausteine anderer Plugins
 
@@ -462,4 +482,5 @@ Abhängigkeiten zwischen Plugins. Entschieden (Tabelle unter 3.): zunächst nur 
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
   Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`; Outputs als Map ohne Präfix `output.`; erlaubte Teile des Inhalts; Skizze eines Transforms; Ändern, Entfernen und Umbenennen bei Transforms; erlaubte Typen; Umgebungsvariablen und Secrets eingeschränkt; Connections als Parameter.
 - **2026-12-03:** Ausführung ohne eigenen Lauf, Standardwerte von Runnel, alles über `with:` (auch für Bausteine im
-  Projekt: keine Variablen, Umgebungsvariablen und Secrets), Ausdrücke im Baustein, Selbstaufruf; `request` über `with:`, `http.response` in keinem Baustein.
+  Projekt: keine Variablen, Umgebungsvariablen und Secrets), Ausdrücke im Baustein, Selbstaufruf; `request` über `with:`, `http.response` in keinem Baustein; Dateien und Pfade (feste Pfade bleiben im Projekt- bzw. Plugin-Ordner),
+  Adressen (feste Hosts bei der Freigabe angezeigt).
