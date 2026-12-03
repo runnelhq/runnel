@@ -182,8 +182,23 @@ Transforms `input`, `transform`, `flow`, `execution`, `combine`, `output`. Sie b
 die Farbe der Kachel auf dem Canvas. Bei Transforms hat sie Folgen: `input` hat keinen Eingang (kein Anschluss auf dem
 Canvas, kann nicht zwischen zwei Schritte gelegt werden), `output` keinen Ausgang (die Vorschau führt ihn nicht aus).
 Ohne oder mit unbekannter Kategorie steht der Baustein in einer eigenen Gruppe (Projekt bzw. Plugin, wie heute bei
-Plugins) mit der allgemeinen Farbe. Offen: ob ein Transform der Kategorie `input`/`output` aus seinem Inhalt abgeleitet
-oder geprüft wird (siehe Punkt 6, Eingänge und Ausgänge).
+Plugins) mit der allgemeinen Farbe.
+
+**Kategorie und Inhalt bei Transforms (Entscheidung des Maintainers 2026-12-03): geprüft, für die Vorschau
+abgeleitet.** Nur ableiten reicht nicht – bei einem Transform mit Ein- und Ausgang wählt der Autor die Gruppe
+(`transform`, `flow`, `combine` …). Nur prüfen reicht auch nicht – ein Baustein mit `category: transform` und einem
+`csv.output` im Inhalt würde sonst in der Vorschau schreiben.
+
+| Fall | Regel |
+|---|---|
+| `category: input` | kein `core.from-result` im Inhalt; der Baustein erzeugt die Datensätze selbst |
+| jede andere Kategorie (auch ohne) | genau ein `core.from-result` |
+| ohne `core.to-result` | nur mit `category: output` – ein Endpunkt wie das Mapping ohne Rückgabe ([ADR 0021](adr/0021-unter-pipelines.md)) |
+| `category: output` mit `core.to-result` | erlaubt – schreibt und gibt weiter wie `csv.output` |
+| Widerspruch | Fehler beim Laden mit Hinweis, z. B. `transform has no core.from-result; set category: input` |
+| Vorschau | überspringt jeden Baustein, der innen (auch verschachtelt) einen Transform der Kategorie `output` enthält – unabhängig von der angegebenen Kategorie, von Runnel abgeleitet |
+
+So passen die Anschlüsse auf dem Canvas immer zum Inhalt, und die Vorschau schreibt nie.
 
 **Icon (Entscheidung des Maintainers 2026-12-02):** Der Kopf hat kein `icon`. Alle zusammengesetzten Bausteine zeigen
 im Editor ein festes, gemeinsames Symbol. Eigene Icons sind eine übergreifende Frage und bekommen
@@ -280,7 +295,7 @@ Ein- und Ausgang sind wie beim Mapping (S56, [ADR 0021](adr/0021-unter-pipelines
 `core.to-result` – im Editor „Records from Caller“ bzw. „Records to Caller“. `outputs` nennt beim Transform die
 Felder, die er setzt (wie „Fields set“ im Katalog); ohne `value`, denn die Werte setzen die Schritte. Ein Datensatz, den ein
 innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calculate`), soll an den Fehler-Link des
-äußeren Transforms gehen (Vorschlag, offen unter 6.).
+äußeren Transforms gehen (siehe 6.).
 
 **Ändern, Entfernen und Umbenennen bei Transforms (Entscheidung des Maintainers 2026-12-02):**
 
@@ -443,11 +458,19 @@ Abhängigkeiten zwischen Plugins. Entschieden (Tabelle unter 3.): zunächst nur 
 - **Grundlage:** das Mapping (S56).
 - **Felder:** entschieden – das Schema ergibt sich aus den inneren Schritten, `outputs` beschreibt sie (siehe „Ändern,
   Entfernen und Umbenennen“ unter 1.).
-- **Eingänge und Ausgänge:** zunächst ein Eingang und ein Ausgang, oder auch mehrere Eingänge, Info-Links (S23b) und
-  Ziele (`runnel-target`)?
-- **Fehler eines Datensatzes:** Geht ein Datensatz, den ein innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten
-  kann, an den Fehler-Link des äußeren Transforms (Vorschlag) – mit dem inneren Schritt in der Meldung?
-- **Leistung:** Aufwand je Datensatz gegenüber einem eingebauten Transform, mit Benchmark.
+- **Eingänge und Ausgänge (Entscheidung des Maintainers 2026-12-03):** zunächst genau ein Eingang und höchstens ein
+  Ausgang, wie beim Mapping (S56); Regeln zur Kategorie unter 1. Mehrere Eingänge (wie `core.merge-join`), Info-Links
+  (S23b) und Ziele (`runnel-target`) erst, wenn ein Fall sie braucht – ohne Bruch ergänzbar (die Engine kennt benannte
+  Eingänge seit S23c, das Mapping noch nicht).
+- **Fehler eines Datensatzes (Entscheidung des Maintainers 2026-12-03):** Ein Datensatz, den ein innerer Schritt ohne
+  eigenen Fehler-Link nicht verarbeiten kann, geht an den Fehler-Link des äußeren Transforms; ohne einen stoppt die
+  Pipeline wie bei eingebauten Transforms. Die Meldung nennt den inneren Schritt (`vat/calc: …`). Fehler-Links im
+  Baustein sind erlaubt und fangen Fehler schon dort ab. Gezählt wird für `maxErrors` der äußeren Pipeline (siehe
+  „Erlaubte Teile des Inhalts“ unter 1.).
+- **Leistung:** keine Entscheidung nötig. Der Umsetzungs-PR misst mit einem Benchmark (`-benchmem`) den Aufwand je
+  Datensatz – Baustein gegenüber denselben Schritten direkt in der Pipeline; Nachweis ohne Grenzwert (AGENTS.md).
+  Erwartet ist wenig Aufwand, da die inneren Transforms in derselben Engine laufen; dazu kommt nur der Übergang über
+  `core.from-result` und `core.to-result`.
 
 ### 7. Fehlermeldungen und Hineinschauen
 
@@ -494,4 +517,5 @@ Abhängigkeiten zwischen Plugins. Entschieden (Tabelle unter 3.): zunächst nur 
 - **2026-12-03:** Ausführung ohne eigenen Lauf, Standardwerte von Runnel, alles über `with:` (auch für Bausteine im
   Projekt: keine Variablen, Umgebungsvariablen und Secrets), Ausdrücke im Baustein, Selbstaufruf; `request` über `with:`, `http.response` in keinem Baustein; Dateien und Pfade (feste Pfade bleiben im Projekt- bzw. Plugin-Ordner),
   Adressen (feste Hosts bei der Freigabe angezeigt); Festlegungen zu Dateien, Quellen, Namen und Anzeige im Lauf
-  bestätigt – damit Punkte 1–5 geklärt.
+  bestätigt – damit Punkte 1–5 geklärt; Kategorie und Inhalt bei Transforms, Punkt 6 (Eingänge und Ausgänge, Fehler
+  eines Datensatzes, Leistung).
