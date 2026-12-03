@@ -31,7 +31,7 @@ func TestContract(t *testing.T) {
 			if !model.ValidTypeName(typ) {
 				t.Errorf("invalid type name")
 			}
-			if ns := model.TypeNamespace(typ); !model.IsReservedNamespace(ns) {
+			if ns := model.TypeNamespace(typ); !model.IsReservedNamespace(ns) || ns == model.ProjectNamespace {
 				t.Errorf("namespace %q of a built-in action must be reserved (internal/model/namespaces.go)", ns)
 			}
 			checkTexts(t, def)

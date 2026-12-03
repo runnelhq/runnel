@@ -22,7 +22,7 @@ func TestTypeNames(t *testing.T) {
 	if ns := TypeNamespace("sap.rfc-call"); ns != "sap" {
 		t.Errorf("TypeNamespace = %q", ns)
 	}
-	for ns, want := range map[string]bool{"core": true, "file": true, "ai": true, "mcp": true, "mcp-github": true, "sap": false, "corex": false} {
+	for ns, want := range map[string]bool{"core": true, "file": true, "ai": true, "mcp": true, "mcp-github": true, "project": true, "projects": false, "sap": false, "corex": false} {
 		if got := IsReservedNamespace(ns); got != want {
 			t.Errorf("IsReservedNamespace(%q) = %v, want %v", ns, got, want)
 		}
