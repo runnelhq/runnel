@@ -36,6 +36,9 @@ bleiben, weil PRs und Ergebnisse auf sie verweisen.
 **Je Release:** die **Kurzauswahl** W1, W2, W4, W10, W12, W19, W26, W36, W46, W48, W49 und W51 sowie alle Tests, die seit
 dem letzten Release neu sind („ab dem ersten Release nach …“). Die übrigen bei Bedarf, z. B. nach Änderungen im Bereich.
 
+Für Stabilität über Wochen (Speicher, Handles, Historie, Log-Rotation, Trigger) gibt es einen eigenen
+[Langzeittest als Windows-Dienst](LANGZEITTEST.md), empfohlen vor einem Release Candidate.
+
 ### 2.1 Installation, CLI und Windows-Besonderheiten
 
 | # | Test | Erwartung |
