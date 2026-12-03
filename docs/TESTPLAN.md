@@ -13,6 +13,7 @@ und manuell unter Windows – und welche Einschränkungen bekannt sind.
 | Editor: Typprüfung und Playwright-Tests (E2E) | jeder PR | `make e2e` |
 | Fuzzing von Workflow-, Pipeline- und Trigger-Dateien, Variablen, Ausdrücken, Zahlen-/Datumsformaten, CSV-Eingabe und HTTP-Anfragen an Trigger | wöchentlich (5 min je Ziel), lokal bei Bedarf | `make fuzz FUZZTIME=2m` |
 | Build, Packen, SBOM | jeder PR | `make package` |
+| Upgrade der Run-Historie: eine Historie, die ein älteres Release geschrieben hat (`internal/cli/testdata/history/alpha13.runs.db` von `v0.1.0-alpha.13`), liest die aktuelle Version mit Läufen, Actions und Log unverändert; ein beim Abbruch des Prozesses laufender Lauf wird `failed` (`TestRunsFromOlderRelease`). Ändert ein Release die Tabellen oder das JSON der Läufe, kommt eine Datei des Releases davor dazu | jeder PR | `make test` |
 | Benchmarks (Lastproben, z. B. HTTP-Trigger) | lokal bei Änderungen an Pfaden unter Last, Werte im PR | `make bench` |
 
 Testabdeckung (Anweisungen, Stand S38c): `engine/pipeline` 94 %, `triggers` 93 %, `model` 90 %, `engine/workflow` 90 %,
