@@ -351,14 +351,23 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
   eine neue Freigabe ([ADR 0019](adr/0019-plugin-protokoll.md)).
 - **Secrets:** Ein Plugin-Baustein darf nicht beliebige Secrets des Projekts per Name lesen (`${secret:X}`), nur über
   seine Parameter und Connections.
-- **Umgebungsvariablen:** `${env:…}` in Plugin-Bausteinen – erlauben, einschränken oder verbieten?
+- **Umgebungsvariablen (Entscheidung des Maintainers 2026-12-02): eingeschränkt.** Ein Baustein aus einem Plugin liest
+  keine Umgebungsvariablen selbst – weder `${env:…}` noch `{{ env.… }}`; eingebaute Bausteine tun das intern auch
+  nicht. Braucht er einen Wert daraus, kommt er über ein Feld unter `with:`, das der Aufrufer z. B. mit
+  `${env:EXPORT_DIR}` füllt. Ein Verweis im Inhalt ist ein Fehler beim Laden mit diesem Hinweis. Ein Baustein im
+  Projekt ist Code des Projekts und darf sie wie ein Workflow nutzen.
 - **Dateien und Adressen:** Grenzen für Pfade außerhalb des Projekts und für beliebige Hosts.
 - Gehört in den Abschnitt „Sicherheit“ der ADR (neue Angriffsfläche nach [AGENTS.md](../AGENTS.md#sicherheit)).
 
 ### 4. Connections, Variablen und Pfade
 
-- **Connections als Parameter:** Wie gibt ein Workflow dem Baustein eine Connection des Projekts mit, und welche Typen
-  sind erlaubt (wie `format: runnel-connection` mit `x-runnel-connection` bei Plugins)? Für den msgraph-Fall zentral.
+- **Connections als Parameter (Entscheidung des Maintainers 2026-12-02):** wie in der Skizze – ein Feld unter `with:`
+  mit `format: connection` und `connectionTypes` (daraus wird `format: runnel-connection` mit `x-runnel-connection`
+  im Schema, wie bei Plugins, [ADR 0022](adr/0022-connections-secrets.md)). Der Aufrufer gibt den Namen einer Connection des
+  Projekts an; der Editor bietet nur Connections der erlaubten Typen an. Im Inhalt reicht der Baustein ihn weiter
+  (`connection: "{{ with.mail }}"`). `validate` prüft beim Aufrufer, dass die Connection existiert und ihr Typ passt,
+  und im Baustein, dass `connectionTypes` zu den Typen des inneren Schritts passt. Über Connections kommen auch
+  Zugangsdaten in einen Plugin-Baustein (siehe „Secrets“ unter 3.); für den msgraph-Fall zentral.
 - **Variablen und Secrets** des aufrufenden Projekts und Environments: Sieht ein Projekt-Baustein sie wie ein
   Sub-Workflow ([ADR 0017](adr/0017-sub-workflows.md): Projekt- und Environment-Variablen gelten)? Ein Plugin-Baustein
   vermutlich nicht (Punkt 3).
@@ -421,4 +430,4 @@ Abhängigkeiten zwischen Plugins. Entschieden (Tabelle unter 3.): zunächst nur 
   Hineinschauen, Pfade, Variablen und Secrets, Bausteine anderer Plugins), Reihenfolge.
 - **Plugin-Roadmap**, Abschnitt „Abhängigkeiten vom Kern“: Wege A, B und C; Empfehlung A.
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
-  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`; Outputs als Map ohne Präfix `output.`; erlaubte Teile des Inhalts; Skizze eines Transforms; Ändern, Entfernen und Umbenennen bei Transforms; erlaubte Typen.
+  Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`; Outputs als Map ohne Präfix `output.`; erlaubte Teile des Inhalts; Skizze eines Transforms; Ändern, Entfernen und Umbenennen bei Transforms; erlaubte Typen; Umgebungsvariablen eingeschränkt; Connections als Parameter.
