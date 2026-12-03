@@ -48,6 +48,7 @@ test("the tab bar has no scroll bar; the line between explorer and palette can b
   await page.getByRole("tree").getByText("hello.workflow.yaml").click();
   const tabs = page.getByRole("tablist", { name: "Open files" });
   await expect(page.getByRole("tab")).toHaveCount(1);
+  await expect(page.getByText("Drag an action onto the canvas")).toBeVisible();
   expect(await tabs.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
 
   const pane = page.getByTestId("explorer-pane");
@@ -72,6 +73,9 @@ test("the tab bar has no scroll bar; the line between explorer and palette can b
   // The height is remembered; the keyboard moves the line too; a double-click restores the default.
   await page.reload();
   await expect(pane).toHaveJSProperty("offsetHeight", Math.round(after.height));
+  // The tab is restored (E35); until its file is loaded the palette, and with it the line, is
+  // shown anew, which would take the focus away from the line.
+  await expect(page.getByText("Drag an action onto the canvas")).toBeVisible();
   await split.focus();
   await page.keyboard.press("ArrowUp");
   await expect(pane).toHaveJSProperty("offsetHeight", Math.round(after.height) - 16);
