@@ -196,3 +196,61 @@ func TestValidName(t *testing.T) {
 		}
 	}
 }
+
+// Values of a literal layer (values given at start) are data (K22): no ${…} in them is
+// resolved, and for a template no {{ … }} in them can become an expression.
+func TestLiteralLayer(t *testing.T) {
+	s := NewScope(
+		Layer{Name: "project", Values: map[string]string{"DIR": `C:\in`, "REF": "${P}", "HOME": "${env:HOME}"}},
+		Layer{Name: "parameters", Literal: true, Values: map[string]string{
+			"P": "{{ env.HOME }}", "E": "${env:HOME}", "N": " 42 ", "B": "true", "EMPTY": "",
+			"ONE": "{", "MID": "a{b", "DOLLAR": "5$", "Q": "x{{y}}z",
+		}},
+	)
+	s.LookupEnv = func(string) (string, bool) { return "/root", true }
+	tests := []struct {
+		text, plain, template, err string
+	}{
+		{"${P}", "{{ env.HOME }}", `{{ "{" }}{{ "{" }} env.HOME }}`, ""},
+		{"${E}", "${env:HOME}", `{{ "$" }}{{ "{" }}env:HOME}`, ""},
+		{"${REF}", "{{ env.HOME }}", `{{ "{" }}{{ "{" }} env.HOME }}`, ""},
+		{"${HOME}", "/root", "/root", ""},
+		{`${DIR}\${Q}`, `C:\in\x{{y}}z`, `C:\in\x{{ "{" }}{{ "{" }}y}}z`, ""},
+		{"${ONE}", "{", `{{ "{" }}`, ""},
+		{"${MID}", "a{b", "a{b", ""},
+		{"${DOLLAR}", "5$", `5{{ "$" }}`, ""},
+		{"${EMPTY:-x}", "x", "x", ""},
+		{"{{ ${N} + 1 }}", "{{  42  + 1 }}", "{{  42  + 1 }}", ""},
+		{"{{ ${B} }}", "{{ true }}", "{{ true }}", ""},
+		{"{{ ${P} }}", "{{ {{ env.HOME }} }}", "", `variable "P": a value given at start can only be a number or true/false inside {{ … }}; use params.P or vars.P instead of ${P}`},
+		{"{{ upper('${MID}') }}", "{{ upper('a{b') }}", "", `variable "MID"`},
+		{"{{ 1 + ${N}", "{{ 1 +  42 ", "{{ 1 +  42 ", ""},
+	}
+	for _, tt := range tests {
+		got, err := s.Expand(tt.text)
+		if err != nil || got != tt.plain {
+			t.Errorf("Expand(%q) = %q, %v; want %q", tt.text, got, err, tt.plain)
+		}
+		got, err = s.ExpandTemplate(tt.text)
+		switch {
+		case tt.err != "":
+			if err == nil || !strings.Contains(err.Error(), tt.err) || !errors.Is(err, ErrLiteralInExpression) {
+				t.Errorf("ExpandTemplate(%q) = %q, %v; want error %q", tt.text, got, err, tt.err)
+			}
+		case err != nil || got != tt.template:
+			t.Errorf("ExpandTemplate(%q) = %q, %v; want %q", tt.text, got, err, tt.template)
+		}
+	}
+}
+
+// InsertBefore puts a layer just below the named one: the values above take precedence.
+func TestInsertBefore(t *testing.T) {
+	s := NewScope(Layer{Name: "defaults", Values: map[string]string{"A": "default", "B": "default"}},
+		Layer{Name: "parameters", Literal: true, Values: map[string]string{"A": "given"}})
+	s = s.InsertBefore("parameters", Layer{Name: "trigger", Values: map[string]string{"A": "fixed", "B": "${C:-c}"}})
+	for name, want := range map[string]string{"A": "given", "B": "c"} {
+		if got, err := s.Expand("${" + name + "}"); err != nil || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, err, want)
+		}
+	}
+}

@@ -38,7 +38,7 @@ type constant struct {
 
 type constantField struct {
 	Name  string `json:"name" doc:"Name of the field" schema:"required,format=runnel-new-field,example=source"`
-	Value any    `json:"value" doc:"Value of the field: text, number, true/false, or an expression evaluated once per run, e.g. {{ now() }}"`
+	Value any    `json:"value" doc:"Value of the field: text, number, true/false, or an expression evaluated once per run, e.g. {{ now() }}" schema:"expressions"`
 }
 
 func newConstant(with map[string]any) (transform.Transform, error) {

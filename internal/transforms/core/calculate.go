@@ -46,7 +46,7 @@ type calculate struct {
 
 type calculateField struct {
 	Name  string `json:"name" doc:"Name of the field; an existing field of the same name gets the new value" schema:"required,format=runnel-new-field,example=total"`
-	Value string `json:"value" doc:"Value of the field: an expression in {{ … }} evaluated for every record, e.g. {{ record.price * record.quantity }}; text around {{ … }} makes the result a text; without {{ … }} a fixed value (a number, true, false or a text)" schema:"required,format=runnel-text,example={{ record.price * record.quantity }}"`
+	Value string `json:"value" doc:"Value of the field: an expression in {{ … }} evaluated for every record, e.g. {{ record.price * record.quantity }}; text around {{ … }} makes the result a text; without {{ … }} a fixed value (a number, true, false or a text)" schema:"required,format=runnel-text,example={{ record.price * record.quantity }},expressions"`
 }
 
 func newCalculate(with map[string]any) (transform.Transform, error) {

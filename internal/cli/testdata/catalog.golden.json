@@ -2447,7 +2447,8 @@
                   "format": "runnel-text",
                   "examples": [
                     "{{ record.price * record.quantity }}"
-                  ]
+                  ],
+                  "x-runnel-expressions": true
                 }
               },
               "required": [
@@ -2501,7 +2502,8 @@
                   ]
                 },
                 "value": {
-                  "description": "Value of the field: text, number, true/false, or an expression evaluated once per run, e.g. {{ now() }}"
+                  "description": "Value of the field: text, number, true/false, or an expression evaluated once per run, e.g. {{ now() }}",
+                  "x-runnel-expressions": true
                 }
               },
               "required": [
@@ -2663,7 +2665,8 @@
             "description": "Expression that must be true for a record to pass, e.g. {{ record.amount \u003e 0 }}; a comparison with an empty value is false",
             "examples": [
               "{{ record.amount \u003e 0 }}"
-            ]
+            ],
+            "x-runnel-expressions": true
           },
           "else": {
             "type": "string",
@@ -2881,7 +2884,8 @@
             "format": "runnel-text",
             "examples": [
               "Customer {{ record.kdnr }}: {{ record.name }}"
-            ]
+            ],
+            "x-runnel-expressions": true
           },
           "level": {
             "type": "string",
@@ -3561,7 +3565,8 @@
                   "format": "runnel-text",
                   "examples": [
                     "{{ record.amount \u003e 0 }}"
-                  ]
+                  ],
+                  "x-runnel-expressions": true
                 },
                 "to": {
                   "type": "string",
@@ -3750,7 +3755,8 @@
             "description": "CSV file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.csv",
             "examples": [
               "C:\\out\\orders.csv"
-            ]
+            ],
+            "x-runnel-expressions": true
           },
           "delimiter": {
             "type": "string",
@@ -4306,7 +4312,8 @@
             "description": "Workbook to write (.xlsx or .xlsm), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xlsx",
             "examples": [
               "out/orders.xlsx"
-            ]
+            ],
+            "x-runnel-expressions": true
           },
           "sheet": {
             "type": "string",
@@ -4643,7 +4650,8 @@
             "description": "JSON or NDJSON file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.json",
             "examples": [
               "out/orders.json"
-            ]
+            ],
+            "x-runnel-expressions": true
           },
           "format": {
             "type": "string",
@@ -4820,7 +4828,8 @@
             "description": "XML file to write (UTF-8), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xml",
             "examples": [
               "out/orders.xml"
-            ]
+            ],
+            "x-runnel-expressions": true
           },
           "root": {
             "type": "string",

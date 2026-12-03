@@ -346,6 +346,10 @@ func absDir(dir string) string {
 	return dir
 }
 
+// ParametersLayer is the name of the variable layer with the parameter values given at
+// start (highest priority); its values are literal (vars.Layer.Literal).
+const ParametersLayer = "parameters"
+
 // ParameterDefaultsLayer is the name of the variable layer with the default values of
 // the workflow parameters (lowest but for the built-in variables).
 const ParameterDefaultsLayer = "workflow parameters"
@@ -379,7 +383,8 @@ func scopeFor(parameters []Parameter, p *Project, env *Environment, params map[s
 	if env != nil {
 		layers = append(layers, vars.Layer{Name: "environment " + env.Name, Values: env.Variables})
 	}
-	layers = append(layers, vars.Layer{Name: "parameters", Values: params})
+	// Values given at start are data (K22): ${…} and {{ … }} in them stay text.
+	layers = append(layers, vars.Layer{Name: ParametersLayer, Values: params, Literal: true})
 	s := vars.NewScope(layers...)
 	s.LookupSecret = SecretLookup(p, env, local)
 	return s

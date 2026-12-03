@@ -491,9 +491,9 @@ wurde so ein Name wörtlich genommen (K21). Neu ist eine weitere Stelle, an der 
 - **Ergebnis:** ein Text (Zahlen wie bei `expr.Format`); leer oder mit Zeilenumbruch bzw. Steuerzeichen ist ein Fehler
   beim Start des Laufs, bevor ein Transform läuft.
 - **Kein Mischen mit `${…}`:** Ein Feldname mit `{{ … }}` darf kein `${…}` enthalten (`{{ vars.NAME }}` statt
-  `${NAME}`), und ausgewertet wird nur, was in der Datei steht. Anders als beim `path` der Ausgaben (Nachtrag S79)
-  wird ein `{{` aus dem Wert einer Variablen oder eines Parameters nicht ausgewertet: Werte von außen (z. B. aus einer
-  Anfrage an einen HTTP-Trigger) könnten sonst andere Werte wie `env` in die Namen und damit in die Ausgabe holen.
+  `${NAME}`), und ausgewertet wird nur, was in der Datei steht. Anders als in den übrigen Feldern wird ein `{{` aus dem
+  Wert einer Variablen nicht ausgewertet, auch nicht aus `project.yaml` oder einem Environment; Werte von außen (z. B.
+  aus einer Anfrage an einen HTTP-Trigger) sind seit K22 überall Daten (Nachtrag K22).
 - **Prüfen:** `runnel validate` und der Editor prüfen Syntax und Namen; ohne Werte bleibt der Name, wie er geschrieben
   ist (wie bei `${…}`), auch in den Schemas, die der Editor zeigt.
 - **Plugins:** Ihre Konfiguration gibt der Host unverändert weiter (ADR 0019); die Formate in ihrem `describe` lösen
@@ -502,3 +502,48 @@ wurde so ein Name wörtlich genommen (K21). Neu ist eine weitere Stelle, an der 
   Solche Namen sind ungewöhnlich, die Beispiele und Tests enthielten keine. Vor 1.0 eingeführt, damit es nach 1.0 kein
   Bruch wäre.
 - **Umsetzung:** `internal/engine/pipeline/names.go`; nichts geschieht je Datensatz, daher kein Benchmark.
+
+## Nachtrag 2026-12-03 (K22)
+
+Beim Konzept der zusammengesetzten Bausteine fiel auf (K22): Ein Wert, der beim Start übergeben wird, wurde wie Text
+aus der Datei behandelt. `${P}` setzte ihn in den Text ein, **bevor** `{{ … }}` ausgewertet wurde, und `${…}` in ihm
+wurde weiter aufgelöst. Mit `runnel run --param 'P={{ env.HOME }}'` oder einer Anfrage `?P={{ env.HOME }}` an einen
+HTTP-Trigger, dessen Ziel `${P}` in einer Meldung, einem Pfad oder einer Antwort verwendet, kam so der Wert von
+`env.HOME` (oder `${env:…}`, `${PROJECT_DIR}` …) in den Lauf und unter Umständen zurück an den Aufrufer. Entscheidung
+des Maintainers (2026-12-03): **Werte beim Start sind Daten.**
+
+- **Werte beim Start:** `--param`, die Werte einer Anfrage an einen HTTP-Trigger (Query, Body, Pfad), der Pfad einer
+  neuen Datei beim Datei-Trigger, `params` von `POST /api/v1/runs`, die Parameter eines Aufrufs mit
+  `core.run-workflow`/`core.run-pipeline` (in der aufrufenden Datei schon ausgewertet) und die `FAILED_…`-Werte eines
+  Fehler-Workflows. Ihre Ebene der Variablen ist **wörtlich** (`vars.Layer.Literal`): `${…}` in ihnen wird nicht
+  aufgelöst, `{{ … }}` nie ausgewertet.
+- **`params` einer Trigger-Datei** schreibt der Autor des Projekts: `${…}` in ihnen wird weiter aufgelöst (eigene Ebene
+  „trigger parameters“ direkt unter den Werten beim Start). Eine Anfrage an einen HTTP-Trigger kann sie wie bisher
+  nicht ersetzen.
+- **In Texten mit Ausdrücken** (alle Texte von Workflows, in Pipelines die Felder mit der Schema-Option `expressions`,
+  [ADR 0014](0014-action-descriptor-schema.md)) setzt `vars.Scope.ExpandTemplate` einen solchen Wert so ein, dass er
+  Text bleibt: außerhalb von `{{ … }}` wird jedes `{`, das mit dem Text davor oder danach `{{` bilden könnte, zu
+  `{{ "{" }}` und jedes `$` vor `{` bzw. am Ende zu `{{ "$" }}` – das Ergebnis ist wieder genau der Wert. **Innerhalb**
+  von `{{ … }}` darf er nur eine Zahl oder `true`/`false` sein (z. B. `{{ ${THRESHOLD} * 2 }}`); alles andere bricht
+  den Lauf ab: `variable "P": a value given at start can only be a number or true/false inside {{ … }}; use params.P
+  or vars.P instead of ${P}`. `params.P` und `vars.P` liefern den Wert als Text, ohne ihn auszuwerten.
+- **Andere Felder** (Zahlen, Dauern, Programme von `shell.*`, Felder einer Pipeline ohne `expressions`) bekommen den
+  Wert unverändert; `${…}` in ihm bleibt stehen.
+- **Werte aus dem Projekt** (`project.yaml`, Environments, Standardwerte der Parameter) bleiben wie bisher: `${…}` in
+  ihnen wird aufgelöst, `{{ … }}` in Feldern mit Ausdrücken ausgewertet.
+
+### Sicherheit
+
+Ohne diese Regel konnte jeder, der einen HTTP-Trigger aufrufen darf (bei `auth: none` jeder, der den Listener
+erreicht), Ausdrücke im Lauf ausführen: Umgebungsvariablen und Variablen des Projekts lesen und über Meldungen,
+Ausgabedateien oder `http.response` zurückbekommen und Rechenzeit bis zum Budget der Ausdrücke verbrauchen. Secrets waren nicht betroffen (`${secret:…}` ist über Variablen nie erlaubt). Jetzt bestimmen
+nur die Dateien des Projekts, was ausgewertet wird; Werte von außen kommen nur als Daten (`params.X`) hinein. Tests:
+`TestLiteralLayer` (`internal/vars`), `TestRunParamsAreData` (`internal/cli`), `TestHTTPTriggerParamsAreData`
+(`internal/server`).
+
+### Zusage (ADR 0029)
+
+Vor 1.0 eine Änderung des Verhaltens: Wer `--param 'DIR=${BASE}\in'` übergab und die Auflösung erwartete, bekommt den
+Text `${BASE}\in`; ein Wert mit `{{ … }}` wird nicht mehr ausgewertet, ein Text in `{{ ${P} }}` ist ein Fehler. Die
+Beispiele und Tests nutzten das nicht (bis auf einen Test, der das alte Verhalten prüfte). Steht in CHANGELOG unter
+„Behoben“.

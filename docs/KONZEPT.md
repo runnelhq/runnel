@@ -142,7 +142,11 @@ Links können deaktiviert werden (bleiben im Design, werden nicht ausgeführt).
   1. Standardwerte der Workflow-Parameter (`parameters[].default`)
   2. Project (`project.yaml`, Abschnitt `variables`)
   3. Environment (`environments/<name>.yaml`; Auswahl per `--environment`, sonst `defaultEnvironment` des Projekts)
-  4. Beim Start übergebene Parameter (CLI `--param KEY=VALUE`, HTTP-Anfrage, Trigger, aufrufende Action)
+  4. Beim Start übergebene Parameter (CLI `--param KEY=VALUE`, HTTP-Anfrage, Trigger, aufrufende Action). Sie sind
+     **Daten** (seit K22): `${…}` in ihnen wird nicht aufgelöst und `{{ … }}` nicht ausgewertet; innerhalb von `{{ … }}`
+     ist `${NAME}` mit so einem Wert nur für Zahlen und `true`/`false` erlaubt, sonst `{{ params.NAME }}` verwenden.
+     Die `params` einer Trigger-Datei stammen vom Autor des Projekts; `${…}` in ihnen wird aufgelöst
+     ([ADR 0006, Nachtrag K22](adr/0006-ausdruckssprache.md#nachtrag-2026-12-03-k22))
   5. Zur Laufzeit gesetzte Variablen (Action „Set Variables“, ab S08)
 - Syntax:
   - `${NAME}` – Variable aus den Ebenen oben (kompatibel zu Apache Hop); Werte dürfen selbst Variablen enthalten

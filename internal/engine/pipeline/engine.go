@@ -242,7 +242,8 @@ func build(p *model.Pipeline, opts Options) (*Runner, model.Errors) {
 			continue
 		}
 		with, err := expandWith(t.With, opts.Scope, fieldsWith(opts.Registry, t.Type, schema.FormatSecret),
-			fieldsWith(opts.Registry, t.Type, schema.FormatSQL, schema.FormatScript), fieldsWith(opts.Registry, t.Type, schema.FormatParams))
+			fieldsWith(opts.Registry, t.Type, schema.FormatSQL, schema.FormatScript), fieldsWith(opts.Registry, t.Type, schema.FormatParams),
+			expressionPaths(opts.Registry, t.Type))
 		if err == nil && def.Plugin == "" {
 			// The host passes the configuration of a plugin as it is (ADR 0019).
 			with, err = expandNames(with, t.With, namePaths(opts.Registry, t.Type), names)
@@ -622,10 +623,11 @@ func fieldsWith(reg *transform.Registry, typ string, formats ...string) map[stri
 // expandWith is expand with the fields for secrets resolved by ExpandSecret, the SQL
 // statements and scripts (literal) passed as written – their values come as parameters
 // – and the values for a script (params, ADR 0028): one with ${secret:…} like a field
-// for a secret, the others like any value.
-func expandWith(v map[string]any, scope *vars.Scope, secret, literal, params map[string]bool) (map[string]any, error) {
-	if scope == nil || (len(secret) == 0 && len(literal) == 0 && len(params) == 0) {
-		return expand(v, scope)
+// for a secret, the others like any value. The texts at the paths tmpl are evaluated as
+// expressions by the transform; they are resolved by ExpandTemplate (K22).
+func expandWith(v map[string]any, scope *vars.Scope, secret, literal, params map[string]bool, tmpl [][]string) (map[string]any, error) {
+	if scope == nil || v == nil {
+		return v, nil
 	}
 	rest := maps.Clone(v)
 	resolved := map[string]any{}
@@ -656,7 +658,7 @@ func expandWith(v map[string]any, scope *vars.Scope, secret, literal, params map
 			if s, isText := x.(string); isText && strings.Contains(s, "${secret:") {
 				e[name], err = scope.ExpandSecret(s)
 			} else {
-				e[name], err = expandValue(x, scope)
+				e[name], err = expandValue(x, scope, nil, nil)
 			}
 			if err != nil {
 				return nil, fmt.Errorf("%s.%s: %w", k, name, err)
@@ -665,12 +667,13 @@ func expandWith(v map[string]any, scope *vars.Scope, secret, literal, params map
 		resolved[k] = e
 		delete(rest, k)
 	}
-	out, err := expand(rest, scope)
+	out, err := expandValue(rest, scope, nil, tmpl)
 	if err != nil {
 		return nil, err
 	}
-	maps.Copy(out, resolved)
-	return out, nil
+	m := out.(map[string]any)
+	maps.Copy(m, resolved)
+	return m, nil
 }
 
 // expand resolves ${…} references in the configuration; without a scope it stays as it is.
@@ -678,21 +681,34 @@ func expand(v map[string]any, scope *vars.Scope) (map[string]any, error) {
 	if scope == nil || v == nil {
 		return v, nil
 	}
-	out, err := expandValue(v, scope)
+	out, err := expandValue(v, scope, nil, nil)
 	if err != nil {
 		return nil, err
 	}
 	return out.(map[string]any), nil
 }
 
-func expandValue(v any, scope *vars.Scope) (any, error) {
+// expandValue resolves the ${…} references of v at path at; a text at one of the paths
+// tmpl ("*" for every item of a list), or inside such a value (e.g. the value of
+// core.constant), by ExpandTemplate.
+func expandValue(v any, scope *vars.Scope, at []string, tmpl [][]string) (any, error) {
+	return expandAt(v, scope, at, tmpl, false)
+}
+
+func expandAt(v any, scope *vars.Scope, at []string, tmpl [][]string, template bool) (any, error) {
+	if !template && len(at) > 0 && slices.ContainsFunc(tmpl, func(p []string) bool { return slices.Equal(p, at) }) {
+		template = true
+	}
 	switch v := v.(type) {
 	case string:
+		if template {
+			return scope.ExpandTemplate(v)
+		}
 		return scope.Expand(v)
 	case map[string]any:
 		out := make(map[string]any, len(v))
 		for k, e := range v {
-			x, err := expandValue(e, scope)
+			x, err := expandAt(e, scope, append(slices.Clip(at), k), tmpl, template)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", k, err)
 			}
@@ -702,7 +718,7 @@ func expandValue(v any, scope *vars.Scope) (any, error) {
 	case []any:
 		out := make([]any, len(v))
 		for i, e := range v {
-			x, err := expandValue(e, scope)
+			x, err := expandAt(e, scope, append(slices.Clip(at), "*"), tmpl, template)
 			if err != nil {
 				return nil, fmt.Errorf("[%d]: %w", i, err)
 			}
@@ -711,6 +727,16 @@ func expandValue(v any, scope *vars.Scope) (any, error) {
 		return out, nil
 	}
 	return v, nil
+}
+
+// expressionPaths returns the paths of the texts of a transform type that the transform
+// evaluates as expressions (option expressions in its schema).
+func expressionPaths(reg *transform.Registry, typ string) [][]string {
+	d, ok := reg.Descriptor(typ)
+	if !ok || d.Schema == nil {
+		return nil
+	}
+	return d.Schema.ExpressionPaths()
 }
 
 func (r *Runner) emit(e Event) {

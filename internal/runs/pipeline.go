@@ -23,8 +23,9 @@ type PipelineSpec struct {
 	// ProjectDir is the directory of the project; "" without a project.
 	ProjectDir string
 	// Env names the environment; "" selects the project's default environment.
-	Env    string
-	Params map[string]string
+	Env string
+	// Params and TriggerParams as in Spec.
+	Params, TriggerParams map[string]string
 
 	Registry *transform.Registry
 	Observer func(pipeline.Event)
@@ -84,7 +85,7 @@ func PreparePipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 	if p.Project, p.Env, err = scope(spec.ProjectDir, spec.Env, spec.Name); err != nil {
 		return p, err
 	}
-	if p.Undeclared, err = checkParams(pl.Parameters, spec.Params); err != nil {
+	if p.Undeclared, err = checkParams(pl.Parameters, startParams(spec.TriggerParams, spec.Params)); err != nil {
 		return p, err
 	}
 	envName := ""
@@ -102,7 +103,7 @@ func PreparePipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 	if errs := append(pl.CheckSQL(check.TransformSQLField(spec.Registry)), pl.CheckScript(check.TransformScriptField(spec.Registry))...); len(errs) > 0 {
 		return p, errs
 	}
-	scope, mask := secretScope(model.PipelineScope(pl, p.Project, p.Env, spec.Params, spec.Secrets))
+	scope, mask := secretScope(withTriggerParams(model.PipelineScope(pl, p.Project, p.Env, spec.Params, spec.Secrets), spec.TriggerParams))
 	conns := connectionResolver(p.Project, p.Env, spec.Secrets, mask)
 	if errs := check.ResolveConnections(check.PipelineSteps(pl, spec.Registry), conns); len(errs) > 0 {
 		return p, errs
