@@ -338,7 +338,7 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
   | `vars`, `${NAME}` | nein – über `with:` |
   | `env`, `${env:…}` | nein – über `with:` (siehe 3.) |
   | `${secret:…}` | nein – über Connections oder ein Feld mit `format: secret` (siehe 3.) |
-  | `request` | offen – eigene Besprechung |
+  | `request` | nein – über `with:` (`customer: "{{ request.body.customer }}"`) |
 
   Ein Verweis auf eine nicht erlaubte Wurzel ist ein Fehler beim Laden mit Hinweis auf `with:`.
 - **Selbstaufruf (Entscheidung des Maintainers 2026-12-03):** ein Fehler beim Laden. `type` enthält keine Ausdrücke,
@@ -364,7 +364,7 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
   | freigegebene Plugins des Projekts | ja | nein (Punkt 5) |
   | `project.*` aus einem Plugin | – | nein – das Plugin hängt nicht vom Inhalt eines Projekts ab |
   | `core.run-workflow`, `core.run-pipeline` | ja | nein – ihre Pfade zeigen ins Projekt; stattdessen eigene Bausteine |
-  | `http.response` | ja | nein – ein Plugin antwortet nicht dem HTTP-Trigger des Projekts |
+  | `http.response` | nein | nein – die Antwort an den HTTP-Aufrufer ist eine Wirkung nach außen; sie gibt der Workflow selbst (Entscheidung 2026-12-03) |
   | `shell.*`, `core.script` | ja | ja, bei der Freigabe hervorgehoben |
 
   Ein Baustein im Projekt darf alle Typen nutzen, die ein Workflow des Projekts nutzen kann (geprüft werden nur Selbstaufruf und Tiefe 10). Ein
@@ -462,4 +462,4 @@ Abhängigkeiten zwischen Plugins. Entschieden (Tabelle unter 3.): zunächst nur 
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
   Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`; Outputs als Map ohne Präfix `output.`; erlaubte Teile des Inhalts; Skizze eines Transforms; Ändern, Entfernen und Umbenennen bei Transforms; erlaubte Typen; Umgebungsvariablen und Secrets eingeschränkt; Connections als Parameter.
 - **2026-12-03:** Ausführung ohne eigenen Lauf, Standardwerte von Runnel, alles über `with:` (auch für Bausteine im
-  Projekt: keine Variablen, Umgebungsvariablen und Secrets), Ausdrücke im Baustein, Selbstaufruf; `request` offen.
+  Projekt: keine Variablen, Umgebungsvariablen und Secrets), Ausdrücke im Baustein, Selbstaufruf; `request` über `with:`, `http.response` in keinem Baustein.
