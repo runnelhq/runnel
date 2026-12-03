@@ -308,15 +308,43 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
 
 ### 2. Ausführung
 
-- **Lauf:** ein eigener Lauf mit Lauf-ID und Eintrag in der Historie, wie `core.run-workflow` (vgl. K10 im
-  [Testplan](TESTPLAN.md)), oder unsichtbar innerhalb der Action?
+- **Lauf (Entscheidung des Maintainers 2026-12-03):** kein eigener Lauf – der Baustein läuft unsichtbar in der
+  äußeren Action, wie eine eingebaute Action: keine eigene Lauf-ID, kein eigener Eintrag in der Historie. Abbrechen,
+  `timeout` und `retry` der äußeren Action gelten für den ganzen Inhalt. Im Log erscheinen die inneren Schritte mit
+  Präfix (`send/pack: …`, wie bei `core.run-workflow`, [ADR 0017](adr/0017-sub-workflows.md)), Start und Ende als
+  Debug. Historie und Daten je Schritt zeigen zunächst nur die äußere Action (siehe „Anzeige im Lauf“); das
+  Hineinschauen folgt mit Punkt 7. Läuft die äußere Action mit `forEach` parallel, hat jede Ausführung ihren eigenen
+  inneren Zustand. Ein eigener Lauf je Verwendung (wie `core.run-workflow`, K10) wäre zu schwer – mit `forEach` über
+  1.000 Einträge wären es 1.000 Läufe.
 - **Optionen der äußeren Action:** `forEach`, `retry`, `timeout` und `onError` der äußeren Action wirken auf den ganzen
   Baustein; `settings` gibt es in der Datei des Bausteins nicht (siehe „Erlaubte Teile des Inhalts“ unter 1.).
-- **Unabhängig vom Projekt:** Ein Baustein aus einem Plugin darf sich nicht anders verhalten, nur weil das Projekt
-  andere Einstellungen hat (z. B. `settings.defaultJoin`). Vorschlag: im Baustein gelten nur seine eigenen Einstellungen
-  und die Standardwerte von Runnel.
-- **Ausdrücke im Baustein:** Was bedeuten `action.id`, `run`, `result`, `results` und `request` – innen oder außen?
-  Vorschlag: innen wie in einem eigenen Workflow; von außen nur, was über `with:` hineinkommt.
+- **Unabhängig vom Projekt (Entscheidung des Maintainers 2026-12-03):** Im Baustein gelten nur die Standardwerte von
+  Runnel, nicht die Einstellungen des Projekts (z. B. `join: all` statt `defaultJoin`) – für Bausteine im Projekt wie
+  aus Plugins, damit sich ein Baustein beim Umzug ins Plugin nicht anders verhält. Anderes Verhalten steht am inneren
+  Schritt (z. B. `join`).
+- **Alles kommt über `with:` (Entscheidung des Maintainers 2026-12-03):** Ein Baustein sieht von außen nur, was der
+  Aufrufer unter `with:` übergibt – einheitlich für Bausteine im Projekt und aus Plugins. Eingebaute Bausteine lesen
+  intern auch keine Variablen, Umgebungsvariablen oder Secrets; so ist ein Baustein in sich geschlossen, seine
+  Abhängigkeiten stehen im Kopf, und er verhält sich überall gleich.
+- **Ausdrücke im Baustein (Entscheidung des Maintainers 2026-12-03):**
+
+  | Wurzel | im Baustein |
+  |---|---|
+  | `with` | die Felder des Aufrufs |
+  | `result`, `results`, `action` | nur die inneren Schritte |
+  | `row` | nur das `forEach` eines inneren Schritts; das `row` der äußeren Action kommt über `with:` (`folder: "{{ row.path }}"`) |
+  | `run` | der äußere Lauf (`run.id`, `run.startedAt` …) – es gibt nur einen Lauf |
+  | `params` | gibt es nicht – ersetzt durch `with` |
+  | `vars`, `${NAME}` | nein – über `with:` |
+  | `env`, `${env:…}` | nein – über `with:` (siehe 3.) |
+  | `${secret:…}` | nein – über Connections oder ein Feld mit `format: secret` (siehe 3.) |
+  | `request` | offen – eigene Besprechung |
+
+  Ein Verweis auf eine nicht erlaubte Wurzel ist ein Fehler beim Laden mit Hinweis auf `with:`.
+- **Selbstaufruf (Entscheidung des Maintainers 2026-12-03):** ein Fehler beim Laden. `type` enthält keine Ausdrücke,
+  Runnel findet jeden Kreis also vollständig, auch über mehrere Bausteine, und nennt ihn
+  (`project.a calls itself: project.a → project.b → project.a`). Dazu eine Tiefe von höchstens 10 beim Lauf als
+  Sicherung, für Bausteine aus Projekt und Plugins zusammen.
 - **Ende und Ergebnis (Entscheidung des Maintainers 2026-12-02):** wie bei einem Workflow – `core.success` und
   `core.abort` sind nicht nötig. Folgt auf eine Action kein Link mehr, entscheidet ihr Ergebnis; ein nicht behandelter
   Fehler lässt den Baustein und damit die äußere Action fehlschlagen (dort greifen `retry`, `onError` und Fehler-Links).
@@ -324,8 +352,6 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
   wird zur Fehlermeldung der äußeren Action. Kann ein Wert unter `outputs` nicht berechnet werden, weil ein Schritt,
   auf den er sich bezieht, nicht gelaufen ist (z. B. nach `core.success` in einem anderen Zweig), schlägt die äußere
   Action fehl – mit Name des Outputs und des Schritts in der Meldung.
-- **Selbstaufruf:** Ein Baustein, der sich direkt oder über andere selbst aufruft, ist beim Laden ein Fehler; dazu eine
-  Höchsttiefe beim Lauf (wie bei Mappings: 10).
 
 ### 3. Sicherheit bei Bausteinen aus Plugins
 
@@ -341,7 +367,7 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
   | `http.response` | ja | nein – ein Plugin antwortet nicht dem HTTP-Trigger des Projekts |
   | `shell.*`, `core.script` | ja | ja, bei der Freigabe hervorgehoben |
 
-  Ein Baustein im Projekt ist Code des Projekts wie ein Workflow (nur Selbstaufruf und Tiefe 10 werden geprüft). Ein
+  Ein Baustein im Projekt darf alle Typen nutzen, die ein Workflow des Projekts nutzen kann (geprüft werden nur Selbstaufruf und Tiefe 10). Ein
   Baustein aus einem Plugin muss in jedem Projekt gleich funktionieren. Ein nicht erlaubter Typ ist ein Fehler beim
   Laden, z. B. `type core.run-workflow is not allowed in a composite action of a plugin; use a composite action of the
   plugin instead`. Lockerungen (z. B. eine Liste anderer Plugins in `plugin.yaml`) lassen sich ohne Bruch ergänzen.
@@ -349,17 +375,17 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
   aus den Dateien – das Plugin muss sie nicht angeben. `runnel plugins` und die Freigabe zeigen sie, hervorgehoben
   `shell.*`, `core.script` und Datei-Actions. Eine geänderte YAML-Datei ändert den Hash des Plugin-Ordners und braucht
   eine neue Freigabe ([ADR 0019](adr/0019-plugin-protokoll.md)).
-- **Secrets (Entscheidung des Maintainers 2026-12-02): wie Umgebungsvariablen eingeschränkt.** Ein Baustein aus einem
-  Plugin liest keine Secrets des Projekts per Name (`${secret:…}` im Inhalt ist ein Fehler beim Laden). Zugangsdaten
+- **Secrets (Entscheidung des Maintainers 2026-12-02, 2026-12-03 auf alle Bausteine ausgedehnt): wie
+  Umgebungsvariablen.** Kein Baustein liest keine Secrets des Projekts per Name (`${secret:…}` im Inhalt ist ein Fehler beim Laden). Zugangsdaten
   kommen über Connections (siehe 4.) oder über ein Feld unter `with:` mit `format: secret`, das der Aufrufer mit
   `${secret:NAME}` füllt – wie heute nur in Feldern dieses Formats erlaubt (S39a). Im Inhalt darf ein solches Feld nur
   in Felder mit `format: secret` der inneren Schritte gehen; der Wert bleibt im Log und in den Daten je Schritt
-  maskiert. Ein Baustein im Projekt nutzt Secrets wie ein Workflow.
-- **Umgebungsvariablen (Entscheidung des Maintainers 2026-12-02): eingeschränkt.** Ein Baustein aus einem Plugin liest
-  keine Umgebungsvariablen selbst – weder `${env:…}` noch `{{ env.… }}`; eingebaute Bausteine tun das intern auch
-  nicht. Braucht er einen Wert daraus, kommt er über ein Feld unter `with:`, das der Aufrufer z. B. mit
-  `${env:EXPORT_DIR}` füllt. Ein Verweis im Inhalt ist ein Fehler beim Laden mit diesem Hinweis. Ein Baustein im
-  Projekt ist Code des Projekts und darf sie wie ein Workflow nutzen.
+  maskiert.
+- **Umgebungsvariablen (Entscheidung des Maintainers 2026-12-02, 2026-12-03 auf alle Bausteine ausgedehnt):** Kein
+  Baustein liest Umgebungsvariablen selbst – weder `${env:…}` noch `{{ env.… }}`; eingebaute Bausteine tun das intern
+  auch nicht. Braucht er einen Wert daraus, kommt er über ein Feld unter `with:`, das der Aufrufer z. B. mit
+  `${env:EXPORT_DIR}` füllt. Ein Verweis im Inhalt ist ein Fehler beim Laden mit diesem Hinweis. Gilt für Bausteine im
+  Projekt wie aus Plugins (siehe „Alles kommt über `with:`“ unter 2.).
 - **Dateien und Adressen:** Grenzen für Pfade außerhalb des Projekts und für beliebige Hosts.
 - Gehört in den Abschnitt „Sicherheit“ der ADR (neue Angriffsfläche nach [AGENTS.md](../AGENTS.md#sicherheit)).
 
@@ -372,9 +398,9 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
   (`connection: "{{ with.mail }}"`). `validate` prüft beim Aufrufer, dass die Connection existiert und ihr Typ passt,
   und im Baustein, dass `connectionTypes` zu den Typen des inneren Schritts passt. Über Connections kommen auch
   Zugangsdaten in einen Plugin-Baustein (siehe „Secrets“ unter 3.); für den msgraph-Fall zentral.
-- **Variablen und Secrets** des aufrufenden Projekts und Environments: Sieht ein Projekt-Baustein sie wie ein
-  Sub-Workflow ([ADR 0017](adr/0017-sub-workflows.md): Projekt- und Environment-Variablen gelten)? Ein Plugin-Baustein
-  vermutlich nicht (Punkt 3).
+- **Variablen des Projekts und Environments (Entscheidung des Maintainers 2026-12-03):** Kein Baustein sieht sie –
+  anders als ein Sub-Workflow ([ADR 0017](adr/0017-sub-workflows.md)). Der Aufrufer übergibt Werte über `with:`, z. B.
+  `folder: ${EXPORT_DIR}` (siehe „Alles kommt über `with:`“ unter 2.).
 - **Pfade:** Hilfsdateien des Plugins (z. B. Skripte) relativ zum Plugin-Ordner, Daten relativ zum Projekt
   ([ADR 0020](adr/0020-relative-pfade.md)).
 
@@ -435,3 +461,5 @@ Abhängigkeiten zwischen Plugins. Entschieden (Tabelle unter 3.): zunächst nur 
 - **Plugin-Roadmap**, Abschnitt „Abhängigkeiten vom Kern“: Wege A, B und C; Empfehlung A.
 - **2026-12-02:** Prüfung des Konzepts (Punkte 1–4 und 6–10 ergänzt); Zusammenführung in diese Datei auf Wunsch des
   Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`; Outputs als Map ohne Präfix `output.`; erlaubte Teile des Inhalts; Skizze eines Transforms; Ändern, Entfernen und Umbenennen bei Transforms; erlaubte Typen; Umgebungsvariablen und Secrets eingeschränkt; Connections als Parameter.
+- **2026-12-03:** Ausführung ohne eigenen Lauf, Standardwerte von Runnel, alles über `with:` (auch für Bausteine im
+  Projekt: keine Variablen, Umgebungsvariablen und Secrets), Ausdrücke im Baustein, Selbstaufruf; `request` offen.
