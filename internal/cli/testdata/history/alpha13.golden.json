@@ -1,0 +1,282 @@
+{
+  "runs": [
+    {
+      "id": "01M8YW3TPFVDVJA93V6THN6MXK",
+      "path": "workflows/wait.workflow.yaml",
+      "kind": "workflow",
+      "name": "wait",
+      "trigger": "cli",
+      "status": "failed",
+      "startedAt": "2026-12-03T21:14:08.464500151Z",
+      "finishedAt": "2026-12-03T21:14:08.464Z",
+      "durationMs": 0,
+      "error": "runnel stopped while the run was running"
+    },
+    {
+      "id": "01M8YW3TP04A8MAMQEPMF3D05H",
+      "path": "pipelines/numbers.pipeline.yaml",
+      "kind": "pipeline",
+      "name": "numbers",
+      "trigger": "cli",
+      "params": {
+        "ROWS": "500"
+      },
+      "status": "succeeded",
+      "startedAt": "2026-12-03T21:14:08.450246537Z",
+      "finishedAt": "2026-12-03T21:14:08.451Z",
+      "durationMs": 1,
+      "linkRows": [
+        500,
+        500,
+        500,
+        500,
+        1000
+      ]
+    },
+    {
+      "id": "01M8YW3TNHKNJ68XVWHVHG280W",
+      "path": "workflows/fail.workflow.yaml",
+      "kind": "workflow",
+      "name": "fail",
+      "trigger": "cli",
+      "status": "failed",
+      "startedAt": "2026-12-03T21:14:08.435427685Z",
+      "finishedAt": "2026-12-03T21:14:08.435Z",
+      "durationMs": 0,
+      "error": "action \"broken\" failed: invalid duration \"oops\" (examples: 30s, 5m, 2h, 1h30m)"
+    },
+    {
+      "id": "01M8YW3TN2V6SYD1QHNWSWM6JW",
+      "path": "workflows/hello.workflow.yaml",
+      "kind": "workflow",
+      "name": "hello",
+      "trigger": "cli",
+      "environment": "dev",
+      "params": {
+        "WHO": "Runnel"
+      },
+      "status": "succeeded",
+      "startedAt": "2026-12-03T21:14:08.422152408Z",
+      "finishedAt": "2026-12-03T21:14:08.422Z",
+      "durationMs": 0,
+      "outputs": {
+        "GREETING": "Hello, Runnel"
+      }
+    }
+  ]
+}
+{
+  "id": "01M8YW3TPFVDVJA93V6THN6MXK",
+  "path": "workflows/wait.workflow.yaml",
+  "kind": "workflow",
+  "name": "wait",
+  "trigger": "cli",
+  "status": "failed",
+  "startedAt": "2026-12-03T21:14:08.464500151Z",
+  "finishedAt": "2026-12-03T21:14:08.464Z",
+  "durationMs": 0,
+  "error": "runnel stopped while the run was running",
+  "actions": [
+    {
+      "id": "start",
+      "type": "core.start",
+      "status": "succeeded",
+      "startedAt": "2026-12-03T21:14:08.464901585Z",
+      "finishedAt": "2026-12-03T21:14:08.46493213Z",
+      "runs": 1
+    }
+  ],
+  "log": [
+    {
+      "time": "2026-12-03T21:14:08.465Z",
+      "level": "debug",
+      "actionId": "wait",
+      "message": "waiting 1h0m0s"
+    }
+  ]
+}
+{
+  "id": "01M8YW3TP04A8MAMQEPMF3D05H",
+  "path": "pipelines/numbers.pipeline.yaml",
+  "kind": "pipeline",
+  "name": "numbers",
+  "trigger": "cli",
+  "params": {
+    "ROWS": "500"
+  },
+  "status": "succeeded",
+  "startedAt": "2026-12-03T21:14:08.450246537Z",
+  "finishedAt": "2026-12-03T21:14:08.451Z",
+  "durationMs": 1,
+  "linkRows": [
+    500,
+    500,
+    500,
+    500,
+    1000
+  ],
+  "actions": [
+    {
+      "id": "numbers",
+      "type": "core.generate-rows",
+      "status": "succeeded",
+      "startedAt": "2026-12-03T21:14:08.450468022Z",
+      "finishedAt": "2026-12-03T21:14:08.451047645Z",
+      "runs": 1,
+      "counts": {
+        "read": 0,
+        "written": 500
+      }
+    },
+    {
+      "id": "left",
+      "type": "core.dummy",
+      "status": "succeeded",
+      "startedAt": "2026-12-03T21:14:08.450530525Z",
+      "finishedAt": "2026-12-03T21:14:08.451177622Z",
+      "runs": 1,
+      "counts": {
+        "read": 500,
+        "written": 500
+      }
+    },
+    {
+      "id": "right",
+      "type": "core.dummy",
+      "status": "succeeded",
+      "startedAt": "2026-12-03T21:14:08.450607097Z",
+      "finishedAt": "2026-12-03T21:14:08.451211074Z",
+      "runs": 1,
+      "counts": {
+        "read": 500,
+        "written": 500
+      }
+    },
+    {
+      "id": "both",
+      "type": "core.dummy",
+      "status": "succeeded",
+      "startedAt": "2026-12-03T21:14:08.450481975Z",
+      "finishedAt": "2026-12-03T21:14:08.451334048Z",
+      "runs": 1,
+      "counts": {
+        "read": 1000,
+        "written": 1000
+      }
+    },
+    {
+      "id": "show",
+      "type": "core.log",
+      "status": "succeeded",
+      "startedAt": "2026-12-03T21:14:08.450442909Z",
+      "finishedAt": "2026-12-03T21:14:08.451386809Z",
+      "runs": 1,
+      "counts": {
+        "read": 1000,
+        "written": 1000
+      }
+    }
+  ],
+  "log": [
+    {
+      "time": "2026-12-03T21:14:08.451Z",
+      "level": "info",
+      "actionId": "show",
+      "message": "#250 {n: 250, amount: 9.95}"
+    },
+    {
+      "time": "2026-12-03T21:14:08.451Z",
+      "level": "info",
+      "actionId": "show",
+      "message": "#500 {n: 500, amount: 9.95}"
+    },
+    {
+      "time": "2026-12-03T21:14:08.451Z",
+      "level": "info",
+      "actionId": "show",
+      "message": "#750 {n: 250, amount: 9.95}"
+    },
+    {
+      "time": "2026-12-03T21:14:08.451Z",
+      "level": "info",
+      "actionId": "show",
+      "message": "#1000 {n: 500, amount: 9.95}"
+    }
+  ]
+}
+{
+  "id": "01M8YW3TNHKNJ68XVWHVHG280W",
+  "path": "workflows/fail.workflow.yaml",
+  "kind": "workflow",
+  "name": "fail",
+  "trigger": "cli",
+  "status": "failed",
+  "startedAt": "2026-12-03T21:14:08.435427685Z",
+  "finishedAt": "2026-12-03T21:14:08.435Z",
+  "durationMs": 0,
+  "error": "action \"broken\" failed: invalid duration \"oops\" (examples: 30s, 5m, 2h, 1h30m)",
+  "actions": [
+    {
+      "id": "start",
+      "type": "core.start",
+      "status": "succeeded",
+      "startedAt": "2026-12-03T21:14:08.43582299Z",
+      "finishedAt": "2026-12-03T21:14:08.435862225Z",
+      "runs": 1
+    },
+    {
+      "id": "broken",
+      "type": "core.wait",
+      "status": "failed",
+      "startedAt": "2026-12-03T21:14:08.435873216Z",
+      "finishedAt": "2026-12-03T21:14:08.435907851Z",
+      "error": "invalid duration \"oops\" (examples: 30s, 5m, 2h, 1h30m)",
+      "runs": 1
+    }
+  ],
+  "log": []
+}
+{
+  "id": "01M8YW3TN2V6SYD1QHNWSWM6JW",
+  "path": "workflows/hello.workflow.yaml",
+  "kind": "workflow",
+  "name": "hello",
+  "trigger": "cli",
+  "environment": "dev",
+  "params": {
+    "WHO": "Runnel"
+  },
+  "status": "succeeded",
+  "startedAt": "2026-12-03T21:14:08.422152408Z",
+  "finishedAt": "2026-12-03T21:14:08.422Z",
+  "durationMs": 0,
+  "outputs": {
+    "GREETING": "Hello, Runnel"
+  },
+  "actions": [
+    {
+      "id": "start",
+      "type": "core.start",
+      "status": "succeeded",
+      "startedAt": "2026-12-03T21:14:08.422403033Z",
+      "finishedAt": "2026-12-03T21:14:08.422426314Z",
+      "runs": 1
+    },
+    {
+      "id": "greet",
+      "type": "core.log",
+      "status": "succeeded",
+      "startedAt": "2026-12-03T21:14:08.422442219Z",
+      "finishedAt": "2026-12-03T21:14:08.422580937Z",
+      "runs": 1
+    }
+  ],
+  "log": [
+    {
+      "time": "2026-12-03T21:14:08.422Z",
+      "level": "info",
+      "actionId": "greet",
+      "message": "Hello, Runnel! (development)"
+    }
+  ]
+}
