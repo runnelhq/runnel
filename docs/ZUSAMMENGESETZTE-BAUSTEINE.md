@@ -231,7 +231,8 @@ Action ist ein unbekannter Typ und umgekehrt. Mischen geht nur über die vorhand
 |---|---|---|---|
 | Action → Pipeline | `core.run-pipeline` mit Pfad zu einer Pipeline | ja | nein (Pfade zeigen ins Projekt, siehe Typen unter 3.) |
 | Action → Pipeline | Action mit Pipeline als Inhalt (unten) | ja | ja |
-| Transform → Workflow | Workflow Executor als Transform (geplant mit S25, noch nicht umgesetzt) | später | offen |
+| Transform → Workflow | Workflow Executor als Transform (geplant mit S25, noch nicht umgesetzt) | später | nein (Pfade) |
+| Transform → Workflow | Transform mit Workflow als Inhalt (unten) | später | später |
 
 Ein Plugin, das dieselbe Logik als Action und als Transform anbieten will, liefert zwei Bausteine mit demselben Namen
 (z. B. `tax.add-vat` in `actions/` und in `transforms/`).
@@ -326,6 +327,16 @@ Workflows und Pipelines des Projekts); Kopf, Felder und Prüfung wie bei jedem B
 (`core.run-pipeline` mit `pipeline:` statt `path:`). Das brächte verschachteltes YAML, einen Canvas im Canvas, eine
 dritte Ebene für Meldungen und Daten je Schritt und eine eigene Prüfung – ohne Fall, den Zusammensetzen mit internen
 Bausteinen nicht abdeckt.
+
+**Transform mit Workflow als Inhalt (Entscheidung des Maintainers 2026-12-03, später, nicht Teil von 1.1):** Die
+Umkehrung ist denkbar und lässt sich ohne Bruch ergänzen: ein Baustein `kind: Transform` mit `actions:` als Inhalt. Der
+innere Workflow läuft je Datensatz (später auch je Gruppe), wie der Workflow Executor aus S25 – nur mit festem Inhalt
+statt Pfad, daher auch in Plugins möglich. Die Werte unter `with:` werden je Datensatz ausgewertet
+(z. B. `{{ record.customerId }}`), die `outputs` werden zu Feldern des Datensatzes, ein Fehler im Inneren schickt den
+Datensatz über den Fehler-Link des Transforms; `internal` gilt wie oben. Voraussetzung ist der Workflow Executor mit
+Parallelität (`copies`), Grenzen und Zeitlimit je Ausführung (S25c–e); ein Workflow je Datensatz ist teuer, und die
+häufigen Fälle (eine Anfrage, eine Mail je Datensatz) decken die Transforms der Namensräume wie `http.*` und `mail.*`
+besser ab.
 
 **Erlaubte Teile des Inhalts (Entscheidung des Maintainers 2026-12-02):** nur der Ablauf und die Anordnung im Editor,
 kein `settings`. Was den Lauf als Ganzes steuert, übernimmt die äußere Action bzw. der äußere Lauf; so verhält sich ein
@@ -645,6 +656,8 @@ Nach 1.0, als erstes Feature für 1.1:
    und Hosts).
 6. „Save as building block“ (Punkt 9, Schritt 4).
 
+Später, nicht Teil von 1.1: Transform mit Workflow als Inhalt, nach dem Workflow Executor (S25c–e).
+
 Vorher schon: der Namensraum `project` ist reserviert, damit kein Plugin ihn belegt.
 
 ## Verlauf
@@ -661,4 +674,4 @@ Vorher schon: der Namensraum `project` ist reserviert, damit kein Plugin ihn bel
   eines Datensatzes, Leistung); Punkte 7–10 (Hineinschauen, Änderungen, Editor, Vorlagen, Stabilität: erstes Feature
   für 1.1; MCP nicht Teil des Themas) – damit alle offenen Fragen entschieden. Artenreinheit mit Brücken festgehalten;
   Action mit Pipeline als Inhalt, Zusammensetzen mit Beispiel und `internal: true` für 1.1, keine eingebetteten
-  Pipelines.
+  Pipelines; Transform mit Workflow als Inhalt später nach S25.
