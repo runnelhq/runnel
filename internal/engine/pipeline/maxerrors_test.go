@@ -117,12 +117,10 @@ func TestRunMaxErrorsVariable(t *testing.T) {
 	if diags := Check(p, Options{Registry: testRegistry(&collected{})}); len(diags) != 0 {
 		t.Errorf("check: %v", diags)
 	}
+	// A value given at start is data: ${OTHER} in it is not resolved (K22).
 	for _, v := range []string{"many", "-1", "${OTHER}"} {
 		_, err := Prepare(p, Options{Registry: testRegistry(&collected{}), Scope: model.PipelineScope(p, nil, nil, map[string]string{"MAX": v}, nil)})
 		want := fmt.Sprintf(`test.pipeline.yaml:8:45: transform "check": maxErrors: expected a whole number of 0 or more, got %q`, v)
-		if v == "${OTHER}" {
-			want = `test.pipeline.yaml:8:45: transform "check": maxErrors: variable "OTHER" is undefined`
-		}
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("MAX=%s: %v, want %s", v, err, want)
 		}

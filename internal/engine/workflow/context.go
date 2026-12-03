@@ -128,11 +128,12 @@ func (r *Runner) template(text string) (*expr.Template, error) {
 }
 
 // evalText resolves ${…} references and then evaluates {{ … }} expressions (ADR 0006).
-// A text that is one expression keeps the type of its result.
+// A text that is one expression keeps the type of its result. Values given at start stay
+// text (K22, vars.Scope.ExpandTemplate).
 func (r *Runner) evalText(ctx context.Context, text string, scope *vars.Scope, values map[string]any) (any, error) {
 	if scope != nil {
 		var err error
-		if text, err = scope.Expand(text); err != nil {
+		if text, err = scope.ExpandTemplate(text); err != nil {
 			return nil, err
 		}
 	}
@@ -150,7 +151,7 @@ func (r *Runner) evalText(ctx context.Context, text string, scope *vars.Scope, v
 // false. It also returns the text after ${…} and its template (nil if there is none).
 func (r *Runner) condition(ctx context.Context, when string, scope *vars.Scope, values map[string]any) (bool, string, *expr.Template, error) {
 	if scope != nil {
-		expanded, err := scope.Expand(when)
+		expanded, err := scope.ExpandTemplate(when)
 		if err != nil {
 			return false, when, nil, err
 		}

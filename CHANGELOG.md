@@ -146,6 +146,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Werte beim Start werden nicht mehr ausgewertet** (K22, Sicherheit): Ein Parameter, der beim Start übergeben wird
+  (`--param`, Anfrage an einen HTTP-Trigger, Datei-Trigger, `POST /api/v1/runs`, Aufruf aus einem anderen Workflow),
+  ist Daten. Bisher wurde `{{ … }}` in ihm ausgewertet, wenn die Datei ihn mit `${NAME}` verwendete, und `${…}` in ihm
+  aufgelöst – z. B. gab `?P={{ env.HOME }}` an einem HTTP-Trigger den Wert einer Umgebungsvariablen zurück. Jetzt
+  bleibt er Text. Innerhalb von `{{ … }}` ist `${NAME}` mit so einem Wert nur für Zahlen und `true`/`false` erlaubt
+  (z. B. `{{ ${LIMIT} * 2 }}`), sonst bricht der Lauf mit `use params.NAME or vars.NAME instead of ${NAME}` ab.
+  `--param 'DIR=${BASE}\in'` löst `${BASE}` nicht mehr auf; `${…}` in den `params` einer Trigger-Datei schon.
 - **Feldnamen mit `{{ … }}` wörtlich genommen** (K21): `name: "{{ params.x }}"` ergab ein Feld mit genau diesem Namen,
   ohne Meldung; jetzt wird der Ausdruck ausgewertet (S83).
 - **`result` in der Konfiguration einer Action dokumentiert und geprüft:** In `with` und `forEach` ist `result` das

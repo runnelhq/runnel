@@ -37,7 +37,9 @@ internal/transforms/<namensraum>/
   mit `format=runnel-new-field` (S83). In Feldern mit `runnel-field`, `runnel-info-field` und `runnel-new-field`
   wertet die Engine `{{ … }}` vor `New` aus (mit `params`, `vars`, `env`; `runnel validate` prüft nur): Der Transform
   bekommt den fertigen Namen und wertet dort selbst nichts aus. Ein Feld, das einen Feldnamen bestimmt, braucht daher
-  eines der drei Formate. Jeder Transform mit
+  eines der drei Formate. Ein Text, dessen `{{ … }}` der Transform selbst auswertet (Bedingung, Wert, Pfad), braucht
+  die Option `expressions` (`schema:"…,expressions"`, K22): Nur dort setzt die Engine Werte, die beim Start übergeben
+  wurden, so ein, dass sie Text bleiben; ohne die Option könnte ein solcher Wert zum Ausdruck werden. Jeder Transform mit
   Konfiguration bekommt ein **`Example`** (die `with:`-Werte in YAML) für die Hilfe im Panel; der Vertragstest prüft,
   dass `New` es annimmt.
 

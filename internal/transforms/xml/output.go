@@ -45,7 +45,7 @@ var outputDefinition = transform.Definition{
 }
 
 type output struct {
-	Path     string     `json:"path" doc:"XML file to write (UTF-8), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xml" schema:"required,example=out/orders.xml"`
+	Path     string     `json:"path" doc:"XML file to write (UTF-8), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xml" schema:"required,example=out/orders.xml,expressions"`
 	Root     string     `json:"root" doc:"Name of the root element; empty: records" schema:"example=orders"`
 	Record   string     `json:"record" doc:"Name of the element of each record; empty: record" schema:"example=order"`
 	IfExists string     `json:"ifExists" doc:"If the file exists: replace it once all records are written, or fail" schema:"enum=replace|fail,default=replace"`

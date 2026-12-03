@@ -159,6 +159,12 @@ Die Nachträge E14a, E14b und S58 sind mit E15b nach Themen zusammengefasst ([Re
   `runnel-new-field` den Namen eines Felds, das der Transform anlegt oder umbenennt (`name` von `core.calculate`,
   `as` von `core.select-fields`, `into` von `core.split-field` …); in den drei Formaten für Feldnamen wertet die
   Engine `{{ … }}` vor dem Start aus ([ADR 0006, Nachtrag S83](0006-ausdruckssprache.md#nachtrag-2026-12-03-s83)).
+- **Option `expressions`** (seit K22, `x-runnel-expressions: true`): kennzeichnet in Transforms einen Text, dessen
+  `{{ … }}` der Transform selbst auswertet (`condition` von `core.filter`, `value` von `core.calculate` und
+  `core.constant`, `path` der Ausgaben …); erlaubt an Texten und an Werten beliebigen Typs (`any`). Dort setzt die
+  Engine Werte, die beim Start übergeben wurden, so ein, dass sie Text bleiben ([ADR 0006, Nachtrag
+  K22](0006-ausdruckssprache.md#nachtrag-2026-12-03-k22)). In Workflows wertet die Engine alle Texte aus; Actions
+  brauchen die Option nicht.
 
 ### Beispiel im Descriptor (E14b)
 

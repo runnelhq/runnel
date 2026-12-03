@@ -18,6 +18,8 @@
 //	    these values, e.g. only=function:concat; "x-runnel-only" in the schema, E14).
 //	    connection=<type>|<type>|… (the name of a connection of one of these types, e.g.
 //	    connection=sqlite; format runnel-connection and "x-runnel-connection", ADR 0022).
+//	    expressions (a text whose {{ … }} the transform evaluates; "x-runnel-expressions",
+//	    K22).
 //	    Values must not contain commas.
 package schema
 
@@ -125,6 +127,9 @@ type Schema struct {
 	// Group names the section a form shows the field in, e.g. Sign-in (option group=,
 	// connection forms of S39c2a); fields without one belong to the first section.
 	Group string `json:"x-runnel-group,omitempty"`
+	// Expressions marks a text whose {{ … }} the transform evaluates (option expressions):
+	// the engine keeps values given at start text there (K22).
+	Expressions bool `json:"x-runnel-expressions,omitempty"`
 	// Variants: see VariantsKey; the schema of this mapping by the value of the sibling
 	// field type, e.g. with: of a connection file.
 	Variants map[string]*Schema `json:"x-runnel-variants,omitempty"`
@@ -315,6 +320,10 @@ func forStruct(t reflect.Type, path string, seen []reflect.Type, tag string) (*S
 
 func applyOptions(s *Schema, o options, path string) error {
 	s.Group = o.group
+	s.Expressions = o.expressions
+	if o.expressions && s.Type != "string" && s.Type != "" {
+		return fmt.Errorf("%s: expressions is only allowed for texts and values of any type", describe(path))
+	}
 	if o.only != "" {
 		field, values, ok := strings.Cut(o.only, ":")
 		if !ok || field == "" || values == "" {
@@ -404,6 +413,7 @@ type options struct {
 	only         string
 	group        string
 	connection   []string
+	expressions  bool
 	err          error
 }
 
@@ -463,6 +473,8 @@ func parseOptions(tag string) options {
 			o.group = value
 		case key == "connection" && hasValue:
 			o.connection = strings.Split(value, "|")
+		case key == "expressions" && !hasValue:
+			o.expressions = true
 		default:
 			o.err = fmt.Errorf("unknown schema option %q", opt)
 		}
@@ -568,17 +580,27 @@ func CheckConfig(s *Schema, with map[string]any) error {
 	return nil
 }
 
+// ExpressionPaths returns the paths of the texts marked with the option expressions, like
+// Paths.
+func (s *Schema) ExpressionPaths() [][]string {
+	return s.paths(func(s *Schema) bool { return s.Expressions })
+}
+
 // Paths returns the paths of the fields with the given format in a configuration, e.g.
 // [else] and [cases * to] for FormatTarget in core.switch; "*" stands for every item
 // of a list.
 func (s *Schema) Paths(format string) [][]string {
+	return s.paths(func(s *Schema) bool { return s.Format == format })
+}
+
+func (s *Schema) paths(match func(*Schema) bool) [][]string {
 	var out [][]string
 	var walk func(s *Schema, at []string)
 	walk = func(s *Schema, at []string) {
 		if s == nil {
 			return
 		}
-		if s.Format == format && len(at) > 0 {
+		if match(s) && len(at) > 0 {
 			out = append(out, slices.Clone(at))
 		}
 		for _, p := range s.Properties {

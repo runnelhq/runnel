@@ -110,7 +110,7 @@ func (m *Manager) PrepareRun(path string, spec Spec) (*Pending, *Prepared, error
 		lim = limits{} // an error workflow can always report (ADR 0027)
 	}
 	return &Pending{History: spec.History, id: id, env: p.Env, steps: steps, hash: fileHash(spec.Data),
-		run: Run{ID: id, Path: path, Kind: "workflow", Name: p.Workflow.Name, Params: spec.Params, Trigger: spec.Trigger,
+		run: Run{ID: id, Path: path, Kind: "workflow", Name: p.Workflow.Name, Params: startParams(spec.TriggerParams, spec.Params), Trigger: spec.Trigger,
 			Client: spec.Client, Parent: spec.Parent, CatchUp: timeOrNil(spec.CatchUp)},
 		lim:      lim,
 		onError:  onErrorOf(spec.Trigger, spec.NoOnError, p.Project, p.Workflow.Settings.OnError, path),
@@ -152,7 +152,7 @@ func (m *Manager) PreparePipelineRun(path string, spec PipelineSpec) (*Pending, 
 		steps[i] = [2]string{t.ID, t.Type}
 	}
 	return &Pending{History: spec.History, id: id, env: p.Env, steps: steps, hash: fileHash(spec.Data),
-		run: Run{ID: id, Path: path, Kind: "pipeline", Name: p.Pipeline.Name, Params: spec.Params, Trigger: spec.Trigger, Client: spec.Client,
+		run: Run{ID: id, Path: path, Kind: "pipeline", Name: p.Pipeline.Name, Params: startParams(spec.TriggerParams, spec.Params), Trigger: spec.Trigger, Client: spec.Client,
 			CatchUp: timeOrNil(spec.CatchUp), LinkRows: make([]int64, len(p.Pipeline.Links))},
 		lim:     limitsOf(p.Project, 0),
 		onError: onErrorOf(spec.Trigger, spec.NoOnError, p.Project, p.Pipeline.Settings.OnError, path),

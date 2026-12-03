@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -62,7 +61,7 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		req.Path = t.Target
-		opts = startOptions{env: t.Environment, params: triggers.TriggerParams(t), trigger: t.Type + ":" + t.Name, noOnError: true}
+		opts = startOptions{env: t.Environment, triggerParams: triggers.TriggerParams(t), trigger: t.Type + ":" + t.Name, noOnError: true}
 	}
 	name, err := filePath(req.Path)
 	if err != nil {
@@ -291,17 +290,14 @@ func (s *Server) startTrigger(t *model.Trigger, r triggers.StartRequest) (trigge
 	if err != nil {
 		return triggers.Started{}, err
 	}
-	params := triggers.TriggerParams(t)
-	if len(r.Params) > 0 && params == nil {
-		params = map[string]string{}
-	}
-	maps.Copy(params, r.Params)
+	fixed := triggers.TriggerParams(t)
+	params := givenParams(fixed, r.Params)
 	rows, err := runs.Records(r.Rows)
 	if err != nil {
 		return triggers.Started{}, err
 	}
 	trigger := t.Type + ":" + t.Name
-	run, pend, err := s.startFile(name, data, startOptions{env: t.Environment, params: params, trigger: trigger,
+	run, pend, err := s.startFile(name, data, startOptions{env: t.Environment, params: params, triggerParams: fixed, trigger: trigger,
 		client: r.Client, request: r.Request, respond: r.Respond, history: r.History, rows: rows, catchUp: r.CatchUp})
 	// A run that fails before it starts (e.g. a missing secret) is reported too (ADR 0027).
 	if f, ok := runs.StartFailure(s.dir, name, data, trigger, t.Environment, false, err); ok {
@@ -311,6 +307,24 @@ func (s *Server) startTrigger(t *model.Trigger, r triggers.StartRequest) (trigge
 		return triggers.Started{}, err
 	}
 	return triggers.Started{ID: run.ID, Wait: func(ctx context.Context) (triggers.Outcome, bool) { return s.waitRun(ctx, pend) }}, nil
+}
+
+// givenParams returns the values a trigger sets, e.g. from a request or the path of a
+// file: data, unlike fixed, the params of the trigger file (written by the author, ${…}
+// in them is resolved; K22). A trigger passes the fixed values on (http); those stay
+// fixed, other given values take precedence.
+func givenParams(fixed, given map[string]string) map[string]string {
+	var out map[string]string
+	for k, v := range given {
+		if f, ok := fixed[k]; ok && f == v {
+			continue
+		}
+		if out == nil {
+			out = map[string]string{}
+		}
+		out[k] = v
+	}
+	return out
 }
 
 // runOnError runs the error workflow of a failed run and waits until it has ended (ADR
@@ -341,10 +355,12 @@ type startOptions struct {
 	// stepData keeps the input and output of each step of a workflow (runs of the editor, E23a).
 	stepData bool
 	params   map[string]string
-	request  map[string]any  // workflows (http triggers)
-	rows     []record.Record // pipelines (JSON list of an http request)
-	respond  action.Responder
-	catchUp  time.Time // the missed time a cron run catches up (S37b)
+	// triggerParams are the params of a trigger file (runs.Spec.TriggerParams).
+	triggerParams map[string]string
+	request       map[string]any  // workflows (http triggers)
+	rows          []record.Record // pipelines (JSON list of an http request)
+	respond       action.Responder
+	catchUp       time.Time // the missed time a cron run catches up (S37b)
 }
 
 // startFile starts a run of the saved workflow or pipeline name of the project. The
@@ -354,11 +370,11 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 	var err error
 	if fileKind(name) == "pipeline" {
 		pend, _, err = s.runs.PreparePipelineRun(name, runs.PipelineSpec{Name: name, Data: data, ProjectDir: s.dir,
-			Env: o.env, Params: o.params, Registry: s.transforms, Trigger: o.trigger, Client: o.client,
+			Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.transforms, Trigger: o.trigger, Client: o.client,
 			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets})
 	} else {
 		pend, _, err = s.runs.PrepareRun(name, runs.Spec{Name: name, File: filepath.Join(s.dir, filepath.FromSlash(name)), Data: data,
-			ProjectDir: s.dir, Env: o.env, Params: o.params, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
+			ProjectDir: s.dir, Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
 			Client: o.client, Request: o.request, Respond: o.respond, History: o.history, NoOnError: o.noOnError,
 			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets})
 	}

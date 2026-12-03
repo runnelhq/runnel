@@ -34,7 +34,7 @@ var logDefinition = transform.Definition{
 }
 
 type logRecords struct {
-	Message string   `json:"message" doc:"Text to write instead of the record, evaluated for every written record; may span several lines and contain expressions in {{ … }}, e.g. {{ record.name }}. Empty: the record is written (fields)" schema:"format=runnel-text,example=Customer {{ record.kdnr }}: {{ record.name }}"`
+	Message string   `json:"message" doc:"Text to write instead of the record, evaluated for every written record; may span several lines and contain expressions in {{ … }}, e.g. {{ record.name }}. Empty: the record is written (fields)" schema:"format=runnel-text,example=Customer {{ record.kdnr }}: {{ record.name }},expressions"`
 	Level   string   `json:"level" doc:"Log level of the messages" schema:"enum=debug|info|warn|error,default=info"`
 	Every   int64    `json:"every" doc:"Writes every n-th record, e.g. 1000 for large data" schema:"default=1"`
 	Fields  []string `json:"fields" doc:"Fields to write, in this order; empty: all fields. No effect with message" schema:"format=runnel-field"`

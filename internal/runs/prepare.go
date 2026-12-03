@@ -35,8 +35,12 @@ type Spec struct {
 	ProjectDir string
 	// Env names the environment; "" selects the project's default environment.
 	Env string
-	// Params are the parameter values given at start.
+	// Params are the parameter values given at start: data, ${…} and {{ … }} in them
+	// stay text (K22).
 	Params map[string]string
+	// TriggerParams are the params of a trigger file, written by its author: ${…} in
+	// them is resolved. A value in Params for the same name takes precedence.
+	TriggerParams map[string]string
 
 	Registry *action.Registry
 	// Transforms are the transform types of pipelines called with core.run-pipeline;
@@ -141,7 +145,7 @@ func Prepare(spec Spec) (*Prepared, error) {
 		return p, err
 	}
 
-	if p.Undeclared, err = checkParams(w.Parameters, spec.Params); err != nil {
+	if p.Undeclared, err = checkParams(w.Parameters, startParams(spec.TriggerParams, spec.Params)); err != nil {
 		return p, err
 	}
 	if spec.strict && len(p.Undeclared) > 0 {
@@ -156,7 +160,7 @@ func Prepare(spec Spec) (*Prepared, error) {
 	if p.Env != nil {
 		envName = p.Env.Name
 	}
-	scope, mask := secretScope(model.Scope(w, p.Project, p.Env, spec.Params, spec.Secrets))
+	scope, mask := secretScope(withTriggerParams(model.Scope(w, p.Project, p.Env, spec.Params, spec.Secrets), spec.TriggerParams))
 	if errs := resolveSecrets(w, scope, spec.Registry); len(errs) > 0 {
 		return p, errs
 	}

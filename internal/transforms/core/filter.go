@@ -34,7 +34,7 @@ var filterDefinition = transform.Definition{
 }
 
 type filter struct {
-	Condition string `json:"condition" doc:"Expression that must be true for a record to pass, e.g. {{ record.amount > 0 }}; a comparison with an empty value is false" schema:"required,example={{ record.amount > 0 }}"`
+	Condition string `json:"condition" doc:"Expression that must be true for a record to pass, e.g. {{ record.amount > 0 }}; a comparison with an empty value is false" schema:"required,example={{ record.amount > 0 }},expressions"`
 	Else      string `json:"else" doc:"Transform for the records for which the condition is false; a data link must lead there, and the records that pass go to the other data links. Empty: they are dropped" schema:"format=runnel-target,example=rejected"`
 
 	cond *transform.Expression

@@ -35,7 +35,7 @@ var outputDefinition = transform.Definition{
 }
 
 type output struct {
-	Path      string     `json:"path" doc:"CSV file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.csv" schema:"required,example=C:\\out\\orders.csv"`
+	Path      string     `json:"path" doc:"CSV file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.csv" schema:"required,example=C:\\out\\orders.csv,expressions"`
 	Delimiter string     `json:"delimiter" doc:"Character between the values, e.g. ; or \\t for tab; empty: comma" schema:"example=;"`
 	Header    *bool      `json:"header" doc:"Whether the first row holds the names of the columns" schema:"default=true"`
 	Encoding  string     `json:"encoding" doc:"Encoding of the file; utf-8-bom lets Excel recognize umlauts, utf-16 is little endian with byte order mark" schema:"enum=utf-8-bom|utf-8|windows-1252|utf-16,default=utf-8-bom"`
