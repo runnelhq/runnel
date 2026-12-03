@@ -87,7 +87,7 @@ func matches(_ *budget, p []any) (any, error) {
 	s, okS := p[0].(string)
 	pattern, okP := p[1].(string)
 	if !okS || !okP {
-		return nil, fmt.Errorf("invalid operation: %s matches %s", typeName(p[0]), typeName(p[1]))
+		return nil, operatorError("matches", typeName(p[0]), typeName(p[1]))
 	}
 	re, err := compilePattern("matches", pattern)
 	if err != nil {

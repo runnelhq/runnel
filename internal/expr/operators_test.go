@@ -121,6 +121,13 @@ func TestOperatorTypeNames(t *testing.T) {
 		"{{ now() + 1 }}":                         "invalid operation: datetime + int",
 		"{{ -[1] }}":                              "invalid operation: -list",
 		"{{ vars.list + vars.text }}":             "invalid operation: list + string",
+		// matches with a pattern written out (K20) and from a value.
+		"{{ vars.list matches 'a' }}":       "invalid operation: list matches string; to test the entries of a list, use any(list, # matches pattern)",
+		"{{ vars.list matches vars.text }}": "invalid operation: list matches string; to test the entries of a list, use any(list, # matches pattern)",
+		"{{ [1] matches 'a' }}":             "invalid operation: list matches string; to test the entries of a list, use any(list, # matches pattern)",
+		"{{ vars.map matches 'a' }}":        "invalid operation: map matches string",
+		"{{ vars.n matches 'a' }}":          "invalid operation: int matches string",
+		"{{ vars.n matches vars.text }}":    "invalid operation: int matches string",
 	} {
 		_, err := evalTemplate(t, src, env)
 		if err == nil || !strings.HasSuffix(err.Error(), ": "+want) {

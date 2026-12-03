@@ -311,10 +311,14 @@ func typeName(v any) string {
 }
 
 // operatorError is the error for an operator on two values of the types a and b: + on
-// two lists points to append, which joins them.
+// two lists points to append, which joins them; matches on a list to any, which tests
+// its entries.
 func operatorError(op, a, b string) error {
-	if op == "+" && a == "list" && b == "list" {
+	switch {
+	case op == "+" && a == "list" && b == "list":
 		return errors.New("+ cannot join lists; use append(a, b)")
+	case op == "matches" && a == "list":
+		return fmt.Errorf("invalid operation: list matches %s; to test the entries of a list, use any(list, # matches pattern)", b)
 	}
 	return fmt.Errorf("invalid operation: %s %s %s", a, op, b)
 }

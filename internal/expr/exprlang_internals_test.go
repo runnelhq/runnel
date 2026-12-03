@@ -159,4 +159,27 @@ func TestExprLangAssumptions(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("11 matches with a pattern written out", func(t *testing.T) {
+		p, err := exprlang.Compile(`vars.x matches "a"`, exprlang.Env(map[string]any{"vars": map[string]any{}}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(p.Bytecode, vm.OpMatchesConst) {
+			changed(t, "matches with a pattern written out compiles to OpMatchesConst")
+		}
+		for _, c := range []struct {
+			v      any
+			goType string
+		}{{1, "int"}, {true, "bool"}, {[]any{"a"}, "[]interface {}"}} {
+			_, err := exprlang.Run(p, map[string]any{"vars": map[string]any{"x": c.v}})
+			first := ""
+			if err != nil {
+				first, _, _ = strings.Cut(err.Error(), "\n")
+			}
+			if m := matchesConst.FindStringSubmatch(positionSuffix.ReplaceAllString(first, "")); m == nil || m[1] != c.goType {
+				changed(t, `matches with a value that is not a text gives "interface conversion: interface {} is T, not []uint8": `+first)
+			}
+		}
+	})
 }
