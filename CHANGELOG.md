@@ -9,6 +9,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Ausdrücke in Feldnamen von Transforms** (S83): Felder, die Namen von Feldern bestimmen – neue Felder wie `name`
+  bei `core.calculate`, `core.constant`, `core.sequence`, `as` bei `core.select-fields`, `into` bei
+  `core.split-field`, und vorhandene wie `name` bei `core.sort` –, werten `{{ … }}` aus, einmal vor dem Start der
+  Pipeline, mit `params`, `vars` und `env`, z. B. `name: "{{ params.vatField }}"`. So stehen die Felder jedes Links
+  vor dem ersten Datensatz fest. `record`, `run` und `transform` gibt es dort nicht; `runnel validate` und der Editor
+  melden sie an der Position des Felds. `{{ … }}` und `${…}` lassen sich in einem Feldnamen nicht mischen. Plugins
+  bekommen ihre Konfiguration wie bisher unverändert.
 - **Namensraum `project` reserviert:** Er ist für die geplanten zusammengesetzten Bausteine eines Projekts vorgesehen
   (`project.<name>`). Ein Plugin mit `namespace: project` wird beim Laden mit
   `namespace "project" is reserved for the building blocks of a project` abgelehnt.
@@ -139,6 +146,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Feldnamen mit `{{ … }}` wörtlich genommen** (K21): `name: "{{ params.x }}"` ergab ein Feld mit genau diesem Namen,
+  ohne Meldung; jetzt wird der Ausdruck ausgewertet (S83).
 - **`result` in der Konfiguration einer Action dokumentiert und geprüft:** In `with` und `forEach` ist `result` das
   Ergebnis der Action, deren Link die Action gestartet hat; bei Links von mehreren Actions (Join `all`,
   `allSucceeded`) die zuletzt fertige. `runnel validate` und der Editor warnen dann und empfehlen `results.<id>`.

@@ -36,13 +36,13 @@ type generateRows struct {
 	// and NumberField were rows and rowNumberField until R5b.
 	Count       string       `json:"count" doc:"Number of records to create, e.g. 1000 or ${ROWS}" schema:"required,example=10"`
 	Fields      []constField `json:"fields" doc:"Fields of every record, with a constant value"`
-	NumberField string       `json:"numberField" doc:"Name of a field for the number of the record, starting at 1; empty: none"`
+	NumberField string       `json:"numberField" doc:"Name of a field for the number of the record, starting at 1; empty: none" schema:"format=runnel-new-field"`
 
 	count int64
 }
 
 type constField struct {
-	Name  string `json:"name" doc:"Name of the field" schema:"required,example=status"`
+	Name  string `json:"name" doc:"Name of the field" schema:"required,format=runnel-new-field,example=status"`
 	Value any    `json:"value" doc:"Value of the field"`
 }
 

@@ -33,7 +33,7 @@ var mapValuesDefinition = transform.Definition{
 
 type mapValues struct {
 	Field      string     `json:"field" doc:"Field whose values are replaced" schema:"required,format=runnel-field,example=status"`
-	As         string     `json:"as" doc:"Field for the result; empty: the field itself"`
+	As         string     `json:"as" doc:"Field for the result; empty: the field itself" schema:"format=runnel-new-field"`
 	Values     []mapEntry `json:"values" doc:"The table: a value and what it becomes" schema:"required"`
 	Default    any        `json:"default" doc:"Result for values that are not in the table, also for empty ones; missing: the value stays as it is"`
 	IgnoreCase bool       `json:"ignoreCase" doc:"Compare text regardless of upper and lower case" schema:"default=false"`

@@ -33,7 +33,11 @@ internal/transforms/<namensraum>/
 - **Für den Editor (E14):** Namen vorhandener Felder der eingehenden Datensätze mit `schema:"format=runnel-field"` (auch an
   Listen von Texten wie `groupBy`), Ziele von Daten-Links mit `format=runnel-target`, Felder der Nachschlagedaten auf dem Info-Link mit
   `format=runnel-info-field` (S23b2), Quellen eingehender Links mit `format=runnel-source` (S23c), Eigenschaften, die nur für einige
-  Werte einer anderen gelten, mit `only=<feld>:<a>|<b>`. Namen neuer Felder bleiben ohne Format. Jeder Transform mit
+  Werte einer anderen gelten, mit `only=<feld>:<a>|<b>`. Namen neuer Felder, die der Transform anlegt oder umbenennt,
+  mit `format=runnel-new-field` (S83). In Feldern mit `runnel-field`, `runnel-info-field` und `runnel-new-field`
+  wertet die Engine `{{ … }}` vor `New` aus (mit `params`, `vars`, `env`; `runnel validate` prüft nur): Der Transform
+  bekommt den fertigen Namen und wertet dort selbst nichts aus. Ein Feld, das einen Feldnamen bestimmt, braucht daher
+  eines der drei Formate. Jeder Transform mit
   Konfiguration bekommt ein **`Example`** (die `with:`-Werte in YAML) für die Hilfe im Panel; der Vertragstest prüft,
   dass `New` es annimmt.
 

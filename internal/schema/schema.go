@@ -44,8 +44,13 @@ const FormatDuration = "runnel-duration"
 const FormatText = "runnel-text"
 
 // FormatField marks the name of a field of the incoming records (E14b): the editor offers
-// the fields known on the incoming link. Names of new fields are not marked.
+// the fields known on the incoming link. Names of new fields are FormatNewField.
 const FormatField = "runnel-field"
+
+// FormatNewField marks the name of a field that a transform adds or renames, e.g. name of
+// core.calculate (S83). Like FormatField and FormatInfoField it may contain {{ … }} with
+// values that are fixed before the run (vars, params, env).
+const FormatNewField = "runnel-new-field"
 
 // FormatInfoField marks the name of a field of the records on the info link (lookup data,
 // S23b): the editor offers the fields known on the info link.

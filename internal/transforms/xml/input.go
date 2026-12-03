@@ -47,7 +47,7 @@ type input struct {
 
 // field is a field of the definition (fields:).
 type field struct {
-	Name   string `json:"name" doc:"Name of the field" schema:"required,example=amount"`
+	Name   string `json:"name" doc:"Name of the field" schema:"required,format=runnel-new-field,example=amount"`
 	From   string `json:"from" doc:"Where the value is in the record element: a child like amount, a path like customer/name, an attribute like @id or customer/@id, or #text for its own text; empty: the child named like the field" schema:"example=customer/name"`
 	Type   string `json:"type" doc:"Type of the value; empty: as read (text, or objects and lists for elements with children)" schema:"enum=string|int|decimal|float|bool|date|datetime|json"`
 	Format string `json:"format" doc:"Number pattern like #.##0,00 or date pattern like dd.MM.yyyy for the text; empty: 1234.5 and ISO dates" schema:"example=dd.MM.yyyy"`

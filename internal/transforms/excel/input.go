@@ -49,7 +49,7 @@ type input struct {
 
 // field is a column of the field definition (fields:).
 type field struct {
-	Name   string `json:"name" doc:"Name of the field" schema:"required,example=amount"`
+	Name   string `json:"name" doc:"Name of the field" schema:"required,format=runnel-new-field,example=amount"`
 	From   string `json:"from" doc:"Column in the header; empty: the column named like the field" schema:"example=Betrag"`
 	Type   string `json:"type" doc:"Type of the value; empty: as in the cell (text, number, true/false, date)" schema:"enum=string|int|decimal|float|bool|date|datetime|json"`
 	Format string `json:"format" doc:"For text in the cells: number pattern like #.##0,00 or date pattern like dd.MM.yyyy; numbers and dates of Excel need none" schema:"example=dd.MM.yyyy"`

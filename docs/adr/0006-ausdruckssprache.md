@@ -471,3 +471,34 @@ Präzisierung des bestehenden Verhaltens, keine neue Semantik:
   list - int`. `+` auf zwei Listen meldet `+ cannot join lists; use append(a, b)` (Funktion `append` seit S81).
   Die Form der Meldungen des Checkers von expr-lang („mismatched types …“) ist eine Annahme über sein Inneres
   (`exprlang_internals.go`, Annahme 10).
+
+## Nachtrag 2026-12-03 (S83)
+
+Wunsch des Maintainers (aus dem Konzept der [zusammengesetzten Bausteine](../ZUSAMMENGESETZTE-BAUSTEINE.md)): Namen
+von Feldern sollen sich aus Parametern ergeben, z. B. `name: "{{ params.vatField }}"` bei `core.calculate`. Bisher
+wurde so ein Name wörtlich genommen (K21). Neu ist eine weitere Stelle, an der die Pipeline-Engine `{{ … }}` auswertet:
+
+- **Felder für Feldnamen:** alle Felder der Konfiguration eines Transforms mit dem Format `runnel-field` (vorhandenes
+  Feld), `runnel-info-field` (Feld der Nachschlagedaten) oder dem neuen `runnel-new-field` (Feld, das der Transform
+  anlegt oder umbenennt, [ADR 0014](0014-action-descriptor-schema.md)), auch in Listen.
+- **Einmal vor dem Start:** Die Engine wertet sie aus, bevor sie die Transforms erzeugt und die Schemas der Links
+  ableitet (ADR 0007) – die Felder jedes Links stehen damit fest, bevor ein Datensatz fließt. Der Transform bekommt
+  den fertigen Namen.
+- **Namen:** nur `params`, `vars` und `env` (`expr.NameRoots`), später `with` für zusammengesetzte Bausteine. `run` und
+  `transform` sind zu diesem Zeitpunkt nicht da, `record` passt nicht zu einem Namen für alle Datensätze. Beim Prüfen:
+  `a field name is fixed before the run and cannot use record, run or transform; use params, vars or env`, an der
+  Position des Felds (z. B. `$.transforms[1].with.fields[0].name`).
+- **Ergebnis:** ein Text (Zahlen wie bei `expr.Format`); leer oder mit Zeilenumbruch bzw. Steuerzeichen ist ein Fehler
+  beim Start des Laufs, bevor ein Transform läuft.
+- **Kein Mischen mit `${…}`:** Ein Feldname mit `{{ … }}` darf kein `${…}` enthalten (`{{ vars.NAME }}` statt
+  `${NAME}`), und ausgewertet wird nur, was in der Datei steht. Anders als beim `path` der Ausgaben (Nachtrag S79)
+  wird ein `{{` aus dem Wert einer Variablen oder eines Parameters nicht ausgewertet: Werte von außen (z. B. aus einer
+  Anfrage an einen HTTP-Trigger) könnten sonst andere Werte wie `env` in die Namen und damit in die Ausgabe holen.
+- **Prüfen:** `runnel validate` und der Editor prüfen Syntax und Namen; ohne Werte bleibt der Name, wie er geschrieben
+  ist (wie bei `${…}`), auch in den Schemas, die der Editor zeigt.
+- **Plugins:** Ihre Konfiguration gibt der Host unverändert weiter (ADR 0019); die Formate in ihrem `describe` lösen
+  keine Auswertung aus.
+- **Zusage (ADR 0029):** additiv. Ein Feldname mit `{{` wurde bisher wörtlich genommen; jetzt ist er ein Ausdruck.
+  Solche Namen sind ungewöhnlich, die Beispiele und Tests enthielten keine. Vor 1.0 eingeführt, damit es nach 1.0 kein
+  Bruch wäre.
+- **Umsetzung:** `internal/engine/pipeline/names.go`; nichts geschieht je Datensatz, daher kein Benchmark.

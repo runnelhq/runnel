@@ -63,7 +63,7 @@ type scriptTransform struct {
 }
 
 type scriptField struct {
-	Name string `json:"name" doc:"Name of the field" schema:"required,example=amount"`
+	Name string `json:"name" doc:"Name of the field" schema:"required,format=runnel-new-field,example=amount"`
 	Type string `json:"type" doc:"Type of the field; a returned value is converted to it" schema:"required,enum=string|int|decimal|float|bool|date|datetime|binary|json"`
 }
 

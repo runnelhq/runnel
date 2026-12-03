@@ -55,7 +55,7 @@ type lookupKey struct {
 
 type lookupReturn struct {
 	Column  string `json:"column" doc:"Column of the table" schema:"required,example=name"`
-	As      string `json:"as" doc:"Field for the value; empty: the name of the column"`
+	As      string `json:"as" doc:"Field for the value; empty: the name of the column" schema:"format=runnel-new-field"`
 	Default any    `json:"default" doc:"Value when no row matches; missing: an empty value"`
 }
 
