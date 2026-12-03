@@ -117,6 +117,7 @@ noch mehrzeiligen Text.
 | `outputs` | `outputs` | Action: Felder von `result.output` mit Typ, Beschreibung und Wert (Ausdruck); Transform: Felder, die er setzt |
 | `records` | `records` | nur Transform |
 | `errors`, `limits` | `errors`, `limits` | Text bzw. Liste |
+| – | `internal` | `true`: nur für Bausteine desselben Namensraums, nicht in Palette und Reference (siehe 1.) |
 
 Skizze:
 
@@ -229,11 +230,102 @@ Action ist ein unbekannter Typ und umgekehrt. Mischen geht nur über die vorhand
 | Richtung | Brücke | Baustein im Projekt | Baustein aus einem Plugin |
 |---|---|---|---|
 | Action → Pipeline | `core.run-pipeline` mit Pfad zu einer Pipeline | ja | nein (Pfade zeigen ins Projekt, siehe Typen unter 3.) |
+| Action → Pipeline | Action mit Pipeline als Inhalt (unten) | ja | ja |
 | Transform → Workflow | Workflow Executor als Transform (geplant mit S25, noch nicht umgesetzt) | später | offen |
 
 Ein Plugin, das dieselbe Logik als Action und als Transform anbieten will, liefert zwei Bausteine mit demselben Namen
-(z. B. `tax.add-vat` in `actions/` und in `transforms/`). Eine Brücke für Bausteine aus Plugins lässt sich ohne Bruch
-ergänzen, wenn ein Plugin sie braucht.
+(z. B. `tax.add-vat` in `actions/` und in `transforms/`).
+
+**Action mit Pipeline als Inhalt (Entscheidung des Maintainers 2026-12-03, Teil von 1.1):** Eine zusammengesetzte
+Action darf statt `actions:` eine Pipeline als Inhalt haben (`transforms:` und `links:`); beides zugleich ist ein
+Fehler. Sie läuft einmal je Ausführung der Action, wie `core.run-pipeline`: Datensätze kommen bei Bedarf über ein Feld
+unter `with:` als Liste zu `core.from-result` hinein und gehen über `core.to-result` als `output.records` heraus, mit
+denselben Grenzen wie dort (`maxRows`). Es ist kein neues `kind`, nur eine zweite Art von Inhalt einer Action. So
+können auch Bausteine aus Plugins Pipelines nutzen – ohne Pfad ins Projekt.
+
+Abläufe, die Actions und Pipelines mischen, entstehen durch **Zusammensetzen**: ein Workflow-Baustein ruft
+Pipeline-Bausteine über ihren Typ auf. Beispiel – zwei Actions, zwei Pipelines, eine zusammenfassende Action:
+
+```yaml
+# actions/sync-orders.action.yaml → project.sync-orders (Inhalt: Workflow)
+apiVersion: runnel/v1
+kind: Action
+label: Sync Orders
+description: Fetches the export, loads orders and customers and reports the counts
+category: database
+with:
+  url: { type: string, required: true, description: Address of the export }
+  db: { type: string, format: connection, connectionTypes: [sqlserver, postgres], required: true }
+  to: { type: string, required: true, description: Addresses of the report }
+  mail: { type: string, format: connection, connectionTypes: [smtp], required: true }
+outputs:
+  orders: { type: integer, description: Orders loaded, value: "{{ results.orders.output.count }}" }
+actions:
+  - { id: start, type: core.start }
+  - id: fetch                                   # Action 1
+    type: http.request
+    with: { url: "{{ with.url }}", saveTo: "in/export.zip" }
+  - id: unpack                                  # Action 2
+    type: archive.extract
+    with: { source: in/export.zip, target: in/export }
+  - id: orders                                  # Pipeline 1
+    type: project.load-orders
+    with: { file: in/export/orders.csv, db: "{{ with.db }}" }
+  - id: customers                               # Pipeline 2
+    type: project.load-customers
+    with: { file: in/export/customers.csv, db: "{{ with.db }}" }
+  - id: report                                  # fasst zusammen
+    type: mail.send
+    join: all
+    with:
+      connection: "{{ with.mail }}"
+      to: "{{ with.to }}"
+      subject: Sync done
+      text: "{{ results.orders.output.count }} orders, {{ results.customers.output.count }} customers"
+links:
+  - { from: start, to: fetch }
+  - { from: fetch, to: unpack }
+  - { from: unpack, to: orders }
+  - { from: unpack, to: customers }
+  - { from: orders, to: report }
+  - { from: customers, to: report }
+```
+
+```yaml
+# actions/load-orders.action.yaml → project.load-orders (Inhalt: Pipeline)
+apiVersion: runnel/v1
+kind: Action
+label: Load Orders
+description: Reads the orders of a CSV file into the database
+category: database
+internal: true
+with:
+  file: { type: string, format: path, required: true }
+  db: { type: string, format: connection, connectionTypes: [sqlserver, postgres], required: true }
+outputs:
+  count: { type: integer, description: Orders written, value: "{{ transforms.save.written }}" }
+transforms:
+  - { id: read, type: csv.input, with: { path: "{{ with.file }}" } }
+  - { id: save, type: db.table-output, with: { connection: "{{ with.db }}", table: orders } }
+links:
+  - { from: read, to: save }
+```
+
+Die Feldnamen der Skizze (`saveTo`, `source`, `target`, der Ausdruck für die Zahl geschriebener Datensätze) zeigen das
+Prinzip; die genaue Form klärt die Umsetzung. Vorteile gegenüber einer Pipeline direkt im Workflow-Baustein: jede Datei
+hat eine Art von Inhalt, der Editor braucht keinen Canvas im Canvas, Meldungen bleiben bei zwei Ebenen
+(`orders/read: …`), die Teile lassen sich einzeln ausprobieren, und die Engine braucht nichts Neues (Bausteine in
+Bausteinen sind entschieden: Tiefe 10, kein Selbstaufruf).
+
+**Interne Bausteine (Entscheidung des Maintainers 2026-12-03):** `internal: true` im Kopf. Ein interner Baustein
+erscheint nicht in Palette und Reference und darf nur von Bausteinen desselben Namensraums genutzt werden (nicht von
+Workflows und Pipelines des Projekts); Kopf, Felder und Prüfung wie bei jedem Baustein. Für Hilfsteile wie
+`project.load-orders` oben, vor allem in Plugins.
+
+**Nicht vorgesehen:** eine Pipeline direkt eingebettet in einen Schritt eines Workflow-Bausteins
+(`core.run-pipeline` mit `pipeline:` statt `path:`). Das brächte verschachteltes YAML, einen Canvas im Canvas, eine
+dritte Ebene für Meldungen und Daten je Schritt und eine eigene Prüfung – ohne Fall, den Zusammensetzen mit internen
+Bausteinen nicht abdeckt.
 
 **Erlaubte Teile des Inhalts (Entscheidung des Maintainers 2026-12-02):** nur der Ablauf und die Anordnung im Editor,
 kein `settings`. Was den Lauf als Ganzes steuert, übernimmt die äußere Action bzw. der äußere Lauf; so verhält sich ein
@@ -546,7 +638,7 @@ Mockup vor der Umsetzung (AGENTS.md, „Oberfläche“). Reihenfolge:
 Nach 1.0, als erstes Feature für 1.1:
 
 1. ADR (Punkte 1–5, Abschnitt „Sicherheit“).
-2. Bausteine aus dem Projekt: Actions (Engine, Prüfung, Katalog).
+2. Bausteine aus dem Projekt: Actions (Engine, Prüfung, Katalog), auch mit Pipeline als Inhalt, und `internal`.
 3. Mockup und Editor (Punkt 9, Schritte 1–3).
 4. Transforms, nach dem Mapping (S56) und S83 (Ausdrücke in Feldnamen).
 5. `requires` in `plugin.yaml`, dann Plugins als weitere Quelle (`executable` optional, Freigabe mit Anzeige der Typen
@@ -567,4 +659,6 @@ Vorher schon: der Namensraum `project` ist reserviert, damit kein Plugin ihn bel
   Adressen (feste Hosts bei der Freigabe angezeigt); Festlegungen zu Dateien, Quellen, Namen und Anzeige im Lauf
   bestätigt – damit Punkte 1–5 geklärt; Kategorie und Inhalt bei Transforms, Punkt 6 (Eingänge und Ausgänge, Fehler
   eines Datensatzes, Leistung); Punkte 7–10 (Hineinschauen, Änderungen, Editor, Vorlagen, Stabilität: erstes Feature
-  für 1.1; MCP nicht Teil des Themas) – damit alle offenen Fragen entschieden. Artenreinheit mit Brücken festgehalten.
+  für 1.1; MCP nicht Teil des Themas) – damit alle offenen Fragen entschieden. Artenreinheit mit Brücken festgehalten;
+  Action mit Pipeline als Inhalt, Zusammensetzen mit Beispiel und `internal: true` für 1.1, keine eingebetteten
+  Pipelines.
