@@ -1,6 +1,8 @@
-# Zusammengesetzte Bausteine – Konzept (Entwurf)
+# Zusammengesetzte Bausteine – Konzept
 
-- **Stand:** Idee, **noch kein Beschluss** (Backlog der [Roadmap](ROADMAP.md), Zeile „Zusammengesetzte Bausteine“).
+- **Stand:** Konzept, Entscheidungen des Maintainers eingetragen; Beschluss folgt mit der ADR (Backlog der
+  [Roadmap](ROADMAP.md), Zeile „Zusammengesetzte Bausteine“). Geplant als erstes Feature für **Version 1.1**; die
+  Entwicklung beginnt nach 1.0.
 - **Zweck dieser Datei:** Alles zu diesem Thema an einer Stelle. Roadmap und
   [Roadmap der Plugins](PLUGINS-ROADMAP.md) verweisen hierher. Beschlüsse fallen in einer ADR (Reihenfolge unten);
   danach wird diese Datei zur Vorgeschichte der ADR und die Entscheidungen stehen dort.
@@ -92,10 +94,10 @@ Aus der Backlog-Zeile und der Plugin-Roadmap; vom Maintainer am 2026-12-03 best�
 - **Fehler beim Laden** mit Position in der Datei des Bausteins (`datei:zeile:spalte: error|warning: text`), bei
   Bausteinen aus Plugins mit dem Pfad im Plugin-Ordner, und dazu eine Meldung an der Zeile des Aufrufers.
 
-## Offene Fragen
+## Fragen und Entscheidungen
 
-Mit Vorschlag, wo es schon einen gibt. Die Punkte 1–5 entscheiden über die ADR und sind seit 2026-12-03 geklärt; 6–10
-lassen sich in den Umsetzungsschritten klären.
+Ursprünglich offene Fragen, inzwischen alle mit einer Entscheidung des Maintainers (Datum am Punkt). Die Punkte 1–5
+gehen in die ADR; 6–10 präzisieren die Umsetzungsschritte.
 
 ### 1. Dateiformat
 
@@ -472,40 +474,72 @@ Abhängigkeiten zwischen Plugins. Entschieden (Tabelle unter 3.): zunächst nur 
   Erwartet ist wenig Aufwand, da die inneren Transforms in derselben Engine laufen; dazu kommt nur der Übergang über
   `core.from-result` und `core.to-result`.
 
-### 7. Fehlermeldungen und Hineinschauen
+### 7. Fehlermeldungen und Hineinschauen (Entscheidung des Maintainers 2026-12-03)
 
-- Meldungen mit äußerem und innerem Schritt (`<baustein>/<schritt>: …`, wie das Log-Präfix aus ADR 0017).
-- Hineinschauen im Editor: den Baustein öffnen, Daten der inneren Schritte des letzten Laufs (E23).
+- **Meldungen:** mit äußerem und innerem Schritt, entschieden unter „Anzeige im Lauf“.
+- **Baustein öffnen:** Doppelklick oder „Open definition“ öffnet die Datei des Bausteins – im Projekt bearbeitbar, aus
+  Plugins nur lesbar.
+- **Daten der inneren Schritte:** Der Recorder (E23) speichert sie schon in der ersten Umsetzung unter
+  `<äußere Action>/<innerer Schritt>`, mit denselben Grenzen wie heute; die API wird später nur ergänzt. Sie im Editor zu
+  zeigen, wenn man den Baustein aus dem Lauf heraus öffnet (bei `forEach` je Eintrag), ist ein eigener Editor-Schritt
+  nach dem ersten.
 
-### 8. Änderungen und Abhängigkeiten
+### 8. Änderungen und Abhängigkeiten (Entscheidung des Maintainers 2026-12-03)
 
-- **Aufrufer prüfen:** Ändern sich die Parameter eines Projekt-Bausteins, prüft `validate` alle Aufrufer (wie
-  `check.Calls` für `core.run-workflow`).
-- **Umbenennen:** Verweise anpassen wie beim Umbenennen von Dateien (E12).
-- **Mindestversion:** `requires` in `plugin.yaml`, wenn YAML-Bausteine neuere Kern-Typen nutzen
-  ([PLUGINS-ROADMAP.md](PLUGINS-ROADMAP.md#abhängigkeiten-vom-kern)).
+- **Aufrufer prüfen:** fast ohne Eigenes – der Kopf liefert den Descriptor mit Schema, der Baustein steht im Katalog des
+  Projekts wie jede Action. Die vorhandene Prüfung der Felder unter `with:` greift damit von selbst (unbekannte Felder,
+  fehlende Pflichtfelder, Typen, Connection-Typen). Ändert sich die Datei eines Bausteins, prüft der Editor die Aufrufer
+  neu, wie bei geänderten Plugins.
+- **Umbenennen im Projekt:** Beim Umbenennen der Datei bietet der Editor wie bei E12 an, `type:` in allen Aufrufern
+  anzupassen.
+- **Umzug ins Plugin:** keine automatische Anpassung (zwei Quellen), aber eine Meldung, die hilft:
+  `unknown type project.add-vat; plugin "tax" provides tax.add-vat`.
+- **`requires` in `plugin.yaml`:** für alle Plugins, nicht nur für YAML-Bausteine (z. B. `requires: ">=1.2"`); beim
+  Laden mit klarer Meldung abgelehnt statt mit einer Kette von „unknown type“. Steht in der
+  [Plugin-Roadmap](PLUGINS-ROADMAP.md#abhängigkeiten-vom-kern); ein eigener kleiner Schritt vor den Plugin-Bausteinen.
 
-### 9. Editor
+### 9. Editor (Entscheidung des Maintainers 2026-12-03)
 
-- Einen Baustein aus ausgewählten Knoten erzeugen („Save as building block“), statt die Datei von Hand zu schreiben.
-- Einen Baustein für sich mit Beispielwerten laufen lassen.
-- Kategorie in Palette und Reference; Formular für den Kopf der Datei.
-- Mockup vor der Umsetzung (AGENTS.md, „Oberfläche“).
+Mockup vor der Umsetzung (AGENTS.md, „Oberfläche“). Reihenfolge:
 
-### 10. Berührung mit anderen Entscheidungen
+1. **Anzeige und Kopf:** in Palette und Reference in seiner Kategorie, mit festem Symbol und Hinweis auf die Quelle
+   („Project“ bzw. Name des Plugins). Die Datei hat dieselben Ansichten wie ein Workflow bzw. eine Pipeline: **Canvas**
+   für den Inhalt und **YAML**. Der Kopf (`label`, `description`, `category`, Felder unter `with:`, `outputs`) steht im
+   Panel „Properties“, wenn nichts ausgewählt ist – dort, wo ein Workflow heute seine Parameter und Outputs zeigt. Ob
+   der Kopf mit vielen Feldern stattdessen eine dritte Ansicht **Formular** braucht, klärt das Mockup.
+2. **Ausprobieren:** den Baustein für sich laufen lassen, mit einem Formular für die Werte unter `with:` (vorbelegt aus
+   `example`); der Lauf erscheint im Editor wie andere Läufe aus dem Editor.
+3. **Daten der inneren Schritte** aus dem Lauf heraus (Punkt 7).
+4. **„Save as building block“ (niedrigste Priorität, zuletzt):** ausgewählte Knoten in einen Baustein verschieben und
+   durch einen Knoten ersetzen. Am aufwendigsten – Runnel muss erkennen, welche Werte von außen kommen und als Felder
+   unter `with:` hineingehen.
 
-- **Vorlagen ([ADR 0030](adr/0030-vorlagen-katalog.md)):** Dürfen Vorlagen `actions/` und `transforms/` mitbringen?
-- **MCP (S53):** Erscheinen Bausteine dort als Tools?
-- **Stabilität ([ADR 0029](adr/0029-stabilitaet-versionen.md)):** Das Dateiformat wird mit der Umsetzung eine Zusage;
-  nach 1.0 nur additiv.
+### 10. Berührung mit anderen Entscheidungen (Entscheidung des Maintainers 2026-12-03)
+
+- **Vorlagen ([ADR 0030](adr/0030-vorlagen-katalog.md)):** Vorlagen dürfen `actions/` und `transforms/` mitbringen – es
+  sind gewöhnliche Dateien des Projekts. Es gelten die vorhandenen Regeln: vorhandene Dateien werden nie
+  überschrieben, `minVersion` der Vorlage deckt die Runnel-Version ab.
+- **Stabilität ([ADR 0029](adr/0029-stabilitaet-versionen.md)):** geplant als erstes Feature für **Version 1.1**; die
+  Entwicklung beginnt nach 1.0, diese Datei ist das ausführliche Konzept dafür. Als neue Dateiart in einer
+  Minor-Version ist das additiv. Das Dateiformat wird mit 1.1 eine Zusage; vorher keine halben Stände in einem
+  Release (AGENTS.md, „Lauffähig nach jedem PR“) – Teile, die vor dem Release fertig sind, bleiben bis dahin nicht
+  freigeschaltet.
+- **Nicht Teil dieses Themas:** MCP (S53). Ob Bausteine dort als Tools erscheinen, entscheidet S53; da der Kopf ein
+  vollständiger Descriptor ist, ließe sich das ohne Bruch ergänzen.
 
 ## Reihenfolge
 
+Nach 1.0, als erstes Feature für 1.1:
+
 1. ADR (Punkte 1–5, Abschnitt „Sicherheit“).
 2. Bausteine aus dem Projekt: Actions (Engine, Prüfung, Katalog).
-3. Mockup und Editor.
-4. Transforms, nach dem Mapping (S56).
-5. Plugins als weitere Quelle (`executable` optional, Freigabe mit Anzeige der Typen).
+3. Mockup und Editor (Punkt 9, Schritte 1–3).
+4. Transforms, nach dem Mapping (S56) und S83 (Ausdrücke in Feldnamen).
+5. `requires` in `plugin.yaml`, dann Plugins als weitere Quelle (`executable` optional, Freigabe mit Anzeige der Typen
+   und Hosts).
+6. „Save as building block“ (Punkt 9, Schritt 4).
+
+Vorher schon: der Namensraum `project` ist reserviert, damit kein Plugin ihn belegt.
 
 ## Verlauf
 
@@ -518,4 +552,5 @@ Abhängigkeiten zwischen Plugins. Entschieden (Tabelle unter 3.): zunächst nur 
   Projekt: keine Variablen, Umgebungsvariablen und Secrets), Ausdrücke im Baustein, Selbstaufruf; `request` über `with:`, `http.response` in keinem Baustein; Dateien und Pfade (feste Pfade bleiben im Projekt- bzw. Plugin-Ordner),
   Adressen (feste Hosts bei der Freigabe angezeigt); Festlegungen zu Dateien, Quellen, Namen und Anzeige im Lauf
   bestätigt – damit Punkte 1–5 geklärt; Kategorie und Inhalt bei Transforms, Punkt 6 (Eingänge und Ausgänge, Fehler
-  eines Datensatzes, Leistung).
+  eines Datensatzes, Leistung); Punkte 7–10 (Hineinschauen, Änderungen, Editor, Vorlagen, Stabilität: erstes Feature
+  für 1.1; MCP nicht Teil des Themas) – damit alle offenen Fragen entschieden.
