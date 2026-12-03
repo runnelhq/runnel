@@ -471,6 +471,12 @@ Präzisierung des bestehenden Verhaltens, keine neue Semantik:
   list - int`. `+` auf zwei Listen meldet `+ cannot join lists; use append(a, b)` (Funktion `append` seit S81).
   Die Form der Meldungen des Checkers von expr-lang („mismatched types …“) ist eine Annahme über sein Inneres
   (`exprlang_internals.go`, Annahme 10).
+- **`matches` mit einem Wert, der kein Text ist** (K20, nachgetragen 2026-12-03): links eine Liste, Zahl oder Map und
+  rechts ein festes Muster (`{{ vars.list matches 'a' }}`) meldet `invalid operation: list matches string; to test
+  the entries of a list, use any(list, # matches pattern)` (ohne den Hinweis bei anderen Typen, z. B. `int matches
+  string`) statt des internen Fehlers von expr-lang; ebenso mit einem Muster aus einem Wert. Das feste Muster bleibt
+  beim Kompilieren übersetzt (schneller Weg für Filter auf Datensätze); nur die Meldung des Laufs wird übersetzt
+  (Annahme 11). `nil` links ergibt wie bisher `false`.
 
 ## Nachtrag 2026-12-03 (S83)
 

@@ -146,6 +146,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **`matches` mit einer Liste** (K20): `{{ vars.list matches 'a' }}` meldet `invalid operation: list matches string;
+  to test the entries of a list, use any(list, # matches pattern)` statt eines internen Fehlers von expr-lang
+  (`interface conversion: …`); andere Typen entsprechend, z. B. `int matches string`.
 - **Werte beim Start werden nicht mehr ausgewertet** (K22, Sicherheit): Ein Parameter, der beim Start übergeben wird
   (`--param`, Anfrage an einen HTTP-Trigger, Datei-Trigger, `POST /api/v1/runs`, Aufruf aus einem anderen Workflow),
   ist Daten. Bisher wurde `{{ … }}` in ihm ausgewertet, wenn die Datei ihn mit `${NAME}` verwendete, und `${…}` in ihm

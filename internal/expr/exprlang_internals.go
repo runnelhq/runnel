@@ -39,6 +39,11 @@ package expr
 //     operation: OP (mismatched types X and Y)" and "invalid operation: OP (mismatched
 //     type X)", with the Go types (reflect.Type.String); cleanError names the types as
 //     users know them (mismatched, operatorError).
+// 11. matches with a pattern written out compiles to OpMatchesConst, which converts a
+//     value that is neither a text nor nil with a.([]byte); for any other value the run
+//     ends with "interface conversion: interface {} is T, not []uint8", T its Go type
+//     (matchesConst). No other instruction converts to []byte, so the message names
+//     matches; replacing the operator would compile the pattern on every evaluation.
 
 import (
 	"errors"
@@ -151,8 +156,15 @@ func cleanError(err error) string {
 		}
 		return operatorError(m[1], goTypeName(m[2]), goTypeName(m[3])).Error()
 	}
+	if m := matchesConst.FindStringSubmatch(msg); m != nil {
+		return operatorError("matches", goTypeName(m[1]), "string").Error()
+	}
 	return msg
 }
+
+// matchesConst is the message of OpMatchesConst for a value on the left that is not a
+// text (assumption 11), with its Go type.
+var matchesConst = regexp.MustCompile(`^interface conversion: interface \{\} is (.+), not \[\]uint8$`)
 
 // mismatched is the message of the checker for an operator on types that do not fit
 // (assumption 10): the operator and one or two Go types.
