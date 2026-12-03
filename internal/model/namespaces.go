@@ -17,6 +17,11 @@ var reservedNamespaces = []string{
 	"mail", "mcp", "shell", "transfer", "xml",
 }
 
+// ProjectNamespace holds the composite building blocks of a project, e.g.
+// "project.clean-address" from actions/clean-address.action.yaml (planned, see
+// docs/ZUSAMMENGESETZTE-BAUSTEINE.md). It is reserved already, so that no plugin takes it.
+const ProjectNamespace = "project"
+
 // mcpNamespacePrefix starts the namespaces of tools provided by MCP connections,
 // e.g. "mcp-github.create-issue" (ADR 0012, ADR 0013).
 const mcpNamespacePrefix = "mcp-"
@@ -34,9 +39,10 @@ func TypeNamespace(typ string) string {
 }
 
 // IsReservedNamespace reports whether a namespace is reserved for built-in
-// actions and transforms or for MCP connections, and thus not available to plugins.
+// actions and transforms, for the building blocks of a project or for MCP
+// connections, and thus not available to plugins.
 func IsReservedNamespace(ns string) bool {
-	return slices.Contains(reservedNamespaces, ns) || strings.HasPrefix(ns, mcpNamespacePrefix)
+	return slices.Contains(reservedNamespaces, ns) || ns == ProjectNamespace || strings.HasPrefix(ns, mcpNamespacePrefix)
 }
 
 // ReservedNamespaces returns the namespaces reserved for built-in actions and transforms.

@@ -9,6 +9,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Namensraum `project` reserviert:** Er ist für die geplanten zusammengesetzten Bausteine eines Projekts vorgesehen
+  (`project.<name>`). Ein Plugin mit `namespace: project` wird beim Laden mit
+  `namespace "project" is reserved for the building blocks of a project` abgelehnt.
 - **Listen verbinden mit `append`** (S81): `{{ append(results.listCsv.output, results.listTxt.output) }}` liefert
   eine neue Liste mit den Einträgen aller Listen in ihrer Reihenfolge, z. B. für `forEach` über die Dateien zweier
   Ordner. `nil` zählt als leere Liste; ein anderer Wert als eine Liste ist ein Fehler, der das Argument nennt.

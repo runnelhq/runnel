@@ -73,6 +73,8 @@ func ReadPlugin(name string, data []byte) (*Plugin, error) {
 		errs = append(errs, src.errorf("$", `missing required field "namespace" (e.g. the name of the plugin)`))
 	case !pluginNamePattern.MatchString(p.Namespace):
 		errs = append(errs, src.errorf("$.namespace", "invalid namespace %q (lowercase letters, digits and -, starting with a letter)", p.Namespace))
+	case p.Namespace == ProjectNamespace:
+		errs = append(errs, src.errorf("$.namespace", "namespace %q is reserved for the building blocks of a project", p.Namespace))
 	case IsReservedNamespace(p.Namespace):
 		errs = append(errs, src.errorf("$.namespace", "namespace %q is reserved for Runnel's own actions and transforms", p.Namespace))
 	}

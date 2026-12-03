@@ -53,6 +53,7 @@ func TestReadPlugin(t *testing.T) {
 		{pluginHead + "executable: x\n", `missing required field "namespace"`},
 		{pluginHead + "namespace: file\nexecutable: x\n", `namespace "file" is reserved`},
 		{pluginHead + "namespace: mcp-github\nexecutable: x\n", `namespace "mcp-github" is reserved`},
+		{pluginHead + "namespace: project\nexecutable: x\n", `namespace "project" is reserved for the building blocks of a project`},
 		{pluginHead + "namespace: Iban\nexecutable: x\n", `invalid namespace "Iban"`},
 		{pluginHead + "namespace: iban\n", `missing required field "executable"`},
 		{pluginHead + "namespace: iban\nexecutable: ../other/x.exe\n", "must stay inside the folder of the plugin"},

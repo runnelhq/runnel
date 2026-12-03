@@ -29,7 +29,7 @@ func TestContract(t *testing.T) {
 	for _, typ := range r.Types() {
 		def, _ := r.Lookup(typ)
 		t.Run(typ, func(t *testing.T) {
-			if ns := model.TypeNamespace(typ); !model.IsReservedNamespace(ns) {
+			if ns := model.TypeNamespace(typ); !model.IsReservedNamespace(ns) || ns == model.ProjectNamespace {
 				t.Errorf("namespace %q of a built-in transform must be reserved (internal/model/namespaces.go)", ns)
 			}
 			if !slices.Contains(transform.Categories, def.Category) {

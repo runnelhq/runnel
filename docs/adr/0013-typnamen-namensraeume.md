@@ -37,6 +37,7 @@ Code unübersichtlich.
 | Namensräume | Anbieter |
 |---|---|
 | `ai`, `archive` (vormals `zip`, siehe Nachtrag), `core`, `csv`, `db`, `excel`, `file`, `http`, `json`, `mail`, `mcp`, `shell`, `transfer` (vormals `ftp`, `sftp`, siehe Nachtrag), `xml` | in Runnel eingebaut (reserviert, auch wenn noch nicht umgesetzt) |
+| `project` | zusammengesetzte Bausteine des Projekts (geplant, siehe Nachtrag 2026-12-03; reserviert) |
 | `mcp-<connection>` | Werkzeuge eines MCP-Servers, der als Connection eingebunden ist (ADR 0012) |
 | jeder andere | genau ein Plugin, das ihn in `plugin.yaml` erklärt |
 
@@ -160,3 +161,12 @@ SDKs und offizielle Plugins liegen in eigenen Repositorys der Organisation `runn
   - Plugins und SDKs haben SemVer-Tags `v1.2.0`, unabhängig von der Version von Runnel.
   - Die Version in `plugin.yaml` muss zum Tag passen; das prüft die CI des Plugins.
   - Ein SDK nennt in seiner README die unterstützte Protokollversion.
+
+## Nachtrag 2026-12-03: Namensraum `project` reserviert
+
+Zusammengesetzte Bausteine eines Projekts heißen `project.<name>`
+([ZUSAMMENGESETZTE-BAUSTEINE.md](../ZUSAMMENGESETZTE-BAUSTEINE.md), Festlegung des Maintainers 2026-12-03). Der
+Namensraum ist schon vor der Umsetzung reserviert, damit kein Plugin ihn belegt: Ein Plugin mit `namespace: project`
+ist beim Laden ein Fehler (`namespace "project" is reserved for the building blocks of a project`). Eingebaute
+Actions und Transforms nutzen ihn nicht; der Vertragstest prüft das. In `internal/model/namespaces.go` steht er als
+`ProjectNamespace` getrennt von der Liste der eingebauten Namensräume.
