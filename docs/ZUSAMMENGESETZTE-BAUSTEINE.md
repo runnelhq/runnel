@@ -208,6 +208,22 @@ im Editor ein festes, gemeinsames Symbol. Eigene Icons sind eine übergreifende 
 später eine gemeinsame Lösung für Plugins und zusammengesetzte Bausteine; Plugins können heute ebenfalls keine Icons liefern
 ([ADR 0019](adr/0019-plugin-protokoll.md): später nur SVG-Pfaddaten, bis dahin das allgemeine Symbol).
 
+**Vorschlag für eigene Icons (noch nicht entschieden, eigener Schritt außerhalb dieses Themas):** ein gemeinsames Feld
+`icon` im Descriptor – gleich für Plugins (`describe`) und den Kopf zusammengesetzter Bausteine –, in zwei Stufen:
+
+1. **Eingebautes Icon über seinen Namen** (`icon: database` oder `icon: csv.input`): eine Auswahl der Icons, die der
+   Editor schon hat, nach Motiven benannt (Datenbank, Datei, Mail, Globus, Zahnrad …), aufgelistet in der Reference
+   und mit `runnel catalog --icons`. Ein unbekannter Name ergibt eine Warnung und das allgemeine Symbol. Bleibt im
+   Corporate Design, ohne Sicherheitsfrage, und reicht für die meisten Fälle.
+2. **Eigene Pfaddaten** (`icon: { path: "M4 6h16M4 12h10" }`), wie in ADR 0019 vorgesehen: nur `d`-Daten in einer
+   24×24-Fläche, gezeichnet als Linie in `currentColor` mit der Strichstärke der eingebauten Icons, höchstens 4 KB;
+   erlaubt sind nur Pfadbefehle, Zahlen und Trennzeichen – keine SVG-Datei, kein HTML, keine Attribute, keine
+   Verweise. Der Editor zeichnet sie im eigenen Rahmen als `<path>`; Code lässt sich so nicht einschleusen.
+
+In beiden Stufen bestimmt `category` weiter die Farbe der Kachel (Kennfarben nach dem Corporate Design, ADR 0011);
+ohne `icon` bleibt das feste Symbol. Beides ist additiv. Weg: Nachtrag zu ADR 0019 (Namen, Format der Pfaddaten),
+Mockup (Auswahl in Reference und Formular), Stufe 1 auch vor den zusammengesetzten Bausteinen für Plugins möglich.
+
 **Zugriff im Inhalt (Entscheidung des Maintainers 2026-12-02):** `{{ with.<feld> }}` – derselbe Name wie beim
 Aufruf. Dafür gibt es einen neuen Wurzelnamen `with` für Ausdrücke ([ADR 0006](adr/0006-ausdruckssprache.md)), nur im Inhalt
 zusammengesetzter Bausteine; anstelle von `params`, das es dort nicht gibt. In Workflows und Pipelines ist `with` ein
@@ -676,3 +692,5 @@ Vorher schon: der Namensraum `project` ist reserviert, damit kein Plugin ihn bel
   für 1.1; MCP nicht Teil des Themas) – damit alle offenen Fragen entschieden. Artenreinheit mit Brücken festgehalten;
   Action mit Pipeline als Inhalt, Zusammensetzen mit Beispiel und `internal: true` für 1.1, keine eingebetteten
   Pipelines; Transform mit Workflow als Inhalt später nach S25.
+- **2026-12-03:** Vorschlag für eigene Icons (Name eines eingebauten Icons, später Pfaddaten) aufgenommen, noch nicht
+  entschieden.
