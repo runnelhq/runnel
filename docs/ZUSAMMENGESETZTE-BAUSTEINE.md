@@ -221,6 +221,20 @@ Engine. Erfolg oder Fehler steuert der Baustein über sein Ende (siehe „Ende u
 immer ein Objekt; ein ganzer Wert als `output` (z. B. eine Liste wie bei `file.copy`) erst, wenn ein Fall ihn braucht –
 das lässt sich ohne Bruch ergänzen.
 
+**Artenrein (festgehalten 2026-12-03):** Eine zusammengesetzte Action besteht nur aus Actions (Inhalt wie ein
+Workflow), ein zusammengesetzter Transform nur aus Transforms (Inhalt wie eine Pipeline). Das folgt aus dem
+Dateiformat und den getrennten Namensräumen ([ADR 0013](adr/0013-typnamen-namensraeume.md)): Ein Transform-Typ in einer
+Action ist ein unbekannter Typ und umgekehrt. Mischen geht nur über die vorhandenen Brücken:
+
+| Richtung | Brücke | Baustein im Projekt | Baustein aus einem Plugin |
+|---|---|---|---|
+| Action → Pipeline | `core.run-pipeline` mit Pfad zu einer Pipeline | ja | nein (Pfade zeigen ins Projekt, siehe Typen unter 3.) |
+| Transform → Workflow | Workflow Executor als Transform (geplant mit S25, noch nicht umgesetzt) | später | offen |
+
+Ein Plugin, das dieselbe Logik als Action und als Transform anbieten will, liefert zwei Bausteine mit demselben Namen
+(z. B. `tax.add-vat` in `actions/` und in `transforms/`). Eine Brücke für Bausteine aus Plugins lässt sich ohne Bruch
+ergänzen, wenn ein Plugin sie braucht.
+
 **Erlaubte Teile des Inhalts (Entscheidung des Maintainers 2026-12-02):** nur der Ablauf und die Anordnung im Editor,
 kein `settings`. Was den Lauf als Ganzes steuert, übernimmt die äußere Action bzw. der äußere Lauf; so verhält sich ein
 Baustein überall gleich, und es gibt keine zwei Stellen für dieselbe Einstellung.
@@ -553,4 +567,4 @@ Vorher schon: der Namensraum `project` ist reserviert, damit kein Plugin ihn bel
   Adressen (feste Hosts bei der Freigabe angezeigt); Festlegungen zu Dateien, Quellen, Namen und Anzeige im Lauf
   bestätigt – damit Punkte 1–5 geklärt; Kategorie und Inhalt bei Transforms, Punkt 6 (Eingänge und Ausgänge, Fehler
   eines Datensatzes, Leistung); Punkte 7–10 (Hineinschauen, Änderungen, Editor, Vorlagen, Stabilität: erstes Feature
-  für 1.1; MCP nicht Teil des Themas) – damit alle offenen Fragen entschieden.
+  für 1.1; MCP nicht Teil des Themas) – damit alle offenen Fragen entschieden. Artenreinheit mit Brücken festgehalten.
