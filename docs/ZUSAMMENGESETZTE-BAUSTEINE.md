@@ -33,9 +33,9 @@ Typische Fälle:
 A ist die Empfehlung für Plugins: lesbar im Editor, ohne neue Sicherheitsgrenze im Protokoll. Für Transforms baut A auf
 dem Mapping (S56) auf.
 
-## Bisherige Festlegungen (Vorschläge)
+## Festlegungen
 
-Aus der Backlog-Zeile und der Plugin-Roadmap; noch nicht beschlossen.
+Aus der Backlog-Zeile und der Plugin-Roadmap; vom Maintainer am 2026-12-03 bestätigt, mit den genannten Änderungen.
 
 ### Dateien und Quellen
 
@@ -46,12 +46,13 @@ Aus der Backlog-Zeile und der Plugin-Roadmap; noch nicht beschlossen.
     Freigabe über den Hash auf). Vor der Freigabe prüfbar, z. B. auf `shell.run`.
 - **Plugins ohne Programm:** `executable` in `plugin.yaml` wird optional – ein Plugin nur mit YAML-Bausteinen, nur mit
   Programm oder beides. YAML-Bausteine nutzen Kern-Bausteine und die Actions des eigenen Programms; Runnel kennt sie,
-  ohne den Prozess zu starten.
+  ohne den Prozess zu starten. Auch ein Plugin nur mit YAML braucht die Freigabe.
 - **Gemeinsame Bausteine für mehrere Projekte** kommen über Plugins (vormals Backlog „Bibliotheken“): mit Version,
   Namensraum und Freigabe, bewusst je Projekt aktualisiert statt aus einem zentralen Ordner. Workflows anderer Projekte
   direkt aufzurufen bleibt ausgeschlossen (S25b).
 - **Kein eigener Befehl zum Verpacken,** keine Kopierfunktion ins Projekt (geht von Hand).
-- **Der Kern** kann dasselbe Format intern nutzen – für Anwender ohne Unterschied zu Go-Bausteinen.
+- **Der Kern** könnte dasselbe Format später intern nutzen – für Anwender ohne Unterschied zu Go-Bausteinen; nicht Teil
+  der ersten Umsetzung und keine Zusage.
 
 ### Begriffe und `kind` (Entscheidung des Maintainers 2026-12-02)
 
@@ -71,21 +72,30 @@ Aus der Backlog-Zeile und der Plugin-Roadmap; noch nicht beschlossen.
 
 ### Namen
 
-- **Im Projekt** fester Namensraum `project`, reserviert wie `core` (kein Plugin darf ihn nennen).
+- **Im Projekt** fester Namensraum `project`, reserviert wie `core` (kein Plugin darf ihn nennen; schon vor der
+  Umsetzung reserviert, damit kein Plugin ihn belegt).
 - **Name aus dem Dateinamen:** `actions/clean-address.action.yaml` → `project.clean-address`; Kleinbuchstaben, Ziffern,
-  `-`. Unterordner sind erlaubt, gehen aber nicht in den Namen ein; zwei Dateien mit demselben Namen sind ein Fehler.
-- **Actions und Transforms** haben getrennte Namensräume ([ADR 0013](adr/0013-typnamen-namensraeume.md)).
+  `-`. Unterordner sind erlaubt, gehen aber nicht in den Namen ein (Verschieben ändert den Typ nicht); zwei Dateien mit
+  demselben Namen sind ein Fehler.
+- **Actions und Transforms** haben getrennte Namensräume ([ADR 0013](adr/0013-typnamen-namensraeume.md)):
+  `project.clean` darf es als Action und als Transform geben.
 - **In Plugins** der Namensraum des Plugins; derselbe Name aus Programm und YAML ist ein Fehler.
-- Beim Umzug eines Bausteins vom Projekt in ein Plugin ändert sich der Name einmal.
+- Beim Umzug eines Bausteins vom Projekt in ein Plugin ändert sich der Name einmal; das Anpassen der Aufrufer gehört zu
+  Punkt 8 („Umbenennen“).
 
 ### Anzeige im Lauf
 
-- Fehlermeldungen nennen den Baustein; Daten je Schritt zeigen zunächst nur Input und Output des Bausteins.
+- **Log und Fehlermeldungen beim Lauf** mit Präfix `<äußere Action>/<innerer Schritt>: …`, z. B.
+  `send/pack: folder "out" is empty` (siehe „Lauf“ unter 2.).
+- **Historie und Daten je Schritt** zeigen zunächst nur die äußere Action mit Input und Output; das Hineinschauen folgt
+  mit Punkt 7.
+- **Fehler beim Laden** mit Position in der Datei des Bausteins (`datei:zeile:spalte: error|warning: text`), bei
+  Bausteinen aus Plugins mit dem Pfad im Plugin-Ordner, und dazu eine Meldung an der Zeile des Aufrufers.
 
 ## Offene Fragen
 
-Mit Vorschlag, wo es schon einen gibt. Die Punkte 1–5 entscheiden über die ADR; 6–10 lassen sich in den
-Umsetzungsschritten klären.
+Mit Vorschlag, wo es schon einen gibt. Die Punkte 1–5 entscheiden über die ADR und sind seit 2026-12-03 geklärt; 6–10
+lassen sich in den Umsetzungsschritten klären.
 
 ### 1. Dateiformat
 
@@ -483,4 +493,5 @@ Abhängigkeiten zwischen Plugins. Entschieden (Tabelle unter 3.): zunächst nur 
   Maintainers; Begriffe „composite action/transform“ und `kind: Action`/`Transform` entschieden; Kopf liefert die vollständige Definition des Bausteins (Descriptor); festes Icon für alle zusammengesetzten Bausteine; kompakte Schreibweise der Felder; Ende und Ergebnis; Zugriff mit `with`; Outputs als Map ohne Präfix `output.`; erlaubte Teile des Inhalts; Skizze eines Transforms; Ändern, Entfernen und Umbenennen bei Transforms; erlaubte Typen; Umgebungsvariablen und Secrets eingeschränkt; Connections als Parameter.
 - **2026-12-03:** Ausführung ohne eigenen Lauf, Standardwerte von Runnel, alles über `with:` (auch für Bausteine im
   Projekt: keine Variablen, Umgebungsvariablen und Secrets), Ausdrücke im Baustein, Selbstaufruf; `request` über `with:`, `http.response` in keinem Baustein; Dateien und Pfade (feste Pfade bleiben im Projekt- bzw. Plugin-Ordner),
-  Adressen (feste Hosts bei der Freigabe angezeigt).
+  Adressen (feste Hosts bei der Freigabe angezeigt); Festlegungen zu Dateien, Quellen, Namen und Anzeige im Lauf
+  bestätigt – damit Punkte 1–5 geklärt.
