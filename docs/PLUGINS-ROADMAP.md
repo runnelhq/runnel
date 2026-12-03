@@ -51,6 +51,7 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 | P13 | `plugin-pdf` | PDF lesen und erzeugen | – |
 | P14 | SAP, DATEV | Anbindung je nach Bedarf | – |
 | P15 | Tresore | z. B. Azure Key Vault als Secret-Quelle | `secrets.get` im Protokoll |
+| P16 | `plugin-notify` | Benachrichtigungen nur aus YAML-Bausteinen, ohne Programm: `notify.teams`, `notify.slack`, `notify.webhook` (aus `http.request`, Webhook-Adresse als Secret über `with:`), `notify.mail` (aus `mail.send` mit `smtp`-Connection über `with:`), `notify.run-failed` für Fehler-Workflows (ADR 0027), nutzt die übrigen Bausteine des Plugins. Pilot für Plugins ohne `executable` (Freigabe mit Typen und festen Hosts, Maskierung, Fehlermeldungen mit Präfix); CI gegen einen lokalen Testserver | zusammengesetzte Bausteine aus Plugins ([ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md), Reihenfolge Schritt 5) |
 
 ## Ideen für weitere Bausteine
 
@@ -111,7 +112,8 @@ Diese Punkte ändern Runnel selbst und werden als Schritt in der [Roadmap](ROADM
   Anmeldung und Paginierung selbst mitbringen. Wege:
   - **A. Zusammengesetzte Bausteine** ohne Code (Empfehlung): Ein Plugin bringt YAML-Bausteine in `actions/` und
     `transforms/` mit, lesbar im Editor; `executable` wird optional. Plugins übernehmen damit die Aufgabe der früher
-    geplanten Bibliotheken. Konzept: [ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md).
+    geplanten Bibliotheken. Konzept: [ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md). Pilot: P16
+    `plugin-notify`, danach P10 `plugin-msgraph` als Fall mit YAML und Programm.
   - **B. Rückruf an den Host:** Methode wie `host.execute` im Protokoll, mit der ein Plugin eine Kern-Action ausführen
     lässt und `output` zurückbekommt; erlaubte Typen in `plugin.yaml` und bei der Freigabe angezeigt, Connections nur
     über den Namen (ohne Werte), Grenzen für Tiefe und Zeit, zunächst nur Actions. Neue Sicherheitsgrenze, braucht eine

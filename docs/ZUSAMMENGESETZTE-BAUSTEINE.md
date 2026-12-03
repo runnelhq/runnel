@@ -670,7 +670,10 @@ Nach 1.0, als erstes Feature für 1.1:
 3. Mockup und Editor (Punkt 9, Schritte 1–3).
 4. Transforms, nach dem Mapping (S56); Ausdrücke in Feldnamen (S83) sind umgesetzt.
 5. `requires` in `plugin.yaml`, dann Plugins als weitere Quelle (`executable` optional, Freigabe mit Anzeige der Typen
-   und Hosts).
+   und Hosts). **Pilot:** P16 `plugin-notify` ([Plugin-Roadmap](PLUGINS-ROADMAP.md#ideen-für-neue-plugins-nach-10)),
+   nur aus YAML-Bausteinen (`http.request`, `mail.send`); prüft Plugins ohne `executable`, Secrets und Connections über
+   `with:`, die Anzeige fester Hosts bei der Freigabe, Maskierung und Fehlermeldungen. Danach P10 `plugin-msgraph` mit
+   YAML und Programm.
 6. „Save as building block“ (Punkt 9, Schritt 4).
 
 Später, nicht Teil von 1.1: Transform mit Workflow als Inhalt, nach dem Workflow Executor (S25c–e).
@@ -692,5 +695,6 @@ Vorher schon: der Namensraum `project` ist reserviert, damit kein Plugin ihn bel
   für 1.1; MCP nicht Teil des Themas) – damit alle offenen Fragen entschieden. Artenreinheit mit Brücken festgehalten;
   Action mit Pipeline als Inhalt, Zusammensetzen mit Beispiel und `internal: true` für 1.1, keine eingebetteten
   Pipelines; Transform mit Workflow als Inhalt später nach S25.
+- **2026-12-03:** `plugin-notify` (P16) als Pilot für Plugins mit zusammengesetzten Bausteinen vorgemerkt.
 - **2026-12-03:** Vorschlag für eigene Icons (Name eines eingebauten Icons, später Pfaddaten) aufgenommen, noch nicht
   entschieden.
