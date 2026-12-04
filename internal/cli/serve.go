@@ -108,6 +108,8 @@ type serveConfig struct {
 	NoTriggers bool
 	// NoEditor serves only version, health and metrics (the service without --editor).
 	NoEditor bool
+	// Service describes the Windows service for its page without the editor (E37).
+	Service *server.ServicePage
 }
 
 // findProject returns the project directory of dir: dir or the first directory above
@@ -167,7 +169,7 @@ func runServer(ctx context.Context, c serveConfig) error {
 	}
 	srv, err := server.Open(server.Options{Dir: root, Registry: actions.Builtin(), Transforms: transforms.Builtin(), Log: c.Log, Warn: c.Warn,
 		TriggerListen: c.Triggers.Address, TriggerTLS: tlsConfig, HistoryDir: c.HistoryDir, Logger: c.Logger,
-		Secrets: c.Secrets, NoTriggers: c.NoTriggers, NoEditor: c.NoEditor})
+		Secrets: c.Secrets, NoTriggers: c.NoTriggers, NoEditor: c.NoEditor, Service: c.Service})
 	if err != nil {
 		return err
 	}

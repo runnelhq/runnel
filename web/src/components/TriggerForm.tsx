@@ -4,7 +4,8 @@ import { useReference, type ExprContext } from "../expressions";
 import { useForm, useFormChange, useTriggers, type FieldChange, type TriggerData } from "../forms";
 import { useSchema, useVariables } from "../reference";
 import { graphOf, validate, type Parameter, type Problem } from "../workflow";
-import { ChevronIcon, CopyIcon, TriggerIcon, TriggerTypeIcon } from "./Icons";
+import { ChevronIcon, CopyIcon, PauseIcon, TriggerIcon, TriggerTypeIcon } from "./Icons";
+import { explainTriggersOff } from "./StatusBar";
 import { Field, TextInput, inputClass } from "./properties/controls";
 import { SchemaField } from "./properties/SchemaField";
 import { SecretInput } from "./SecretField";
@@ -141,7 +142,7 @@ export function TriggerForm(props: {
           />
           <span className="font-mono text-[10px]">description</span>
         </label>
-        <ServerState path={path} saved={props.saved} enabled={enabled} />
+        <ServerState path={path} type={data.type} saved={props.saved} enabled={enabled} />
 
         <Section title="When">
           <div role="radiogroup" aria-label="Type" className="mx-4 mb-3 grid grid-cols-4 gap-2">
@@ -237,8 +238,9 @@ const dateTime = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Next and last run of the saved trigger on the server (GET /triggers). */
-function ServerState(props: { path: string; saved: boolean; enabled: boolean }) {
+function ServerState(props: { path: string; type: string; saved: boolean; enabled: boolean }) {
   const list = useTriggers(props.saved);
+  if (list?.off) return <OffNote http={props.type === "http"} />;
   const t = list?.triggers.find((x) => x.file === props.path);
   let next: React.ReactNode = null;
   if (!props.saved) next = <span>Next run after saving</span>;
@@ -266,6 +268,27 @@ function ServerState(props: { path: string; saved: boolean; enabled: boolean }) 
   );
 }
 
+/** Instead of next and last run while triggers are off in this editor (mockup E37): another server runs them. */
+function OffNote(props: { http: boolean }) {
+  return (
+    <div className="mr-4 mb-3 ml-12 flex items-start gap-2.5 rounded-md border border-border bg-muted px-2.5 py-2 text-xs text-muted-foreground" data-testid="trigger-state">
+      <span className="inline-flex size-4.5 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground [&_svg]:stroke-[2.4]">
+        <PauseIcon width={10} height={10} />
+      </span>
+      <span>
+        <b className="font-semibold text-foreground">Triggers are off in this editor.</b>{" "}
+        {props.http
+          ? "This editor opens no listener; callers reach the server that runs the triggers, usually the Windows service."
+          : "The server that runs them, usually the Windows service, starts this trigger at its times and picks up saved changes without a restart."}{" "}
+        Started with <span className="font-mono text-2xs whitespace-nowrap">runnel serve --no-triggers</span> ·{" "}
+        <button type="button" onClick={explainTriggersOff} className="cursor-pointer border-0 bg-transparent p-0 text-primary underline underline-offset-2">
+          Why?
+        </button>
+      </span>
+    </div>
+  );
+}
+
 /** The schedule in words and its next times (from the server, mockup E20). */
 function ScheduleReading(props: { schedule: { text?: string; next: string[] } }) {
   return (
@@ -282,8 +305,10 @@ function ScheduleReading(props: { schedule: { text?: string; next: string[] } })
 
 /** The address callers use (mockup E20, state http), with the listener of the server. */
 function Address(props: { method: string; path: string }) {
-  const http = useTriggers()?.http;
+  const list = useTriggers();
+  const http = list?.http;
   if (!props.path) return null;
+  if (list?.off) return <OffAddress method={props.method} path={props.path} />;
   const url = (http ?? "") + props.path;
   return (
     <div className="mx-4 mb-3">
@@ -301,6 +326,22 @@ function Address(props: { method: string; path: string }) {
       </div>
       <div className="mt-1 text-2xs text-muted-foreground">
         {http ? "The address callers use; the listener is set when the server starts (--triggers)" : "The listener of HTTP triggers is not open; the server opens it when it starts with an HTTP trigger"}
+      </div>
+    </div>
+  );
+}
+
+/** The address while triggers are off (mockup E37, state http): the listener is that of the service. */
+function OffAddress(props: { method: string; path: string }) {
+  return (
+    <div className="mx-4 mb-3">
+      <div className="flex items-center gap-2 rounded-md border border-border bg-muted py-1.5 pr-1.5 pl-2.5 font-mono text-xs" data-testid="trigger-address">
+        <span className="font-bold text-primary">{props.method || "?"}</span>
+        <span className="text-muted-foreground">&lt;listener of the service&gt;</span>
+        <span className="min-w-0 truncate">{props.path}</span>
+      </div>
+      <div className="mt-1 text-2xs text-muted-foreground">
+        The listener is set where the triggers run (<span className="font-mono">runnel service install --triggers</span>)
       </div>
     </div>
   );

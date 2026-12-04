@@ -32,6 +32,7 @@ brauchen keinen Editor-Build.
 ```
 web/
   index.html            # Einstieg
+  service.html          # Seite des Windows-Dienstes ohne Editor (E37; src/service.ts, ohne React, Daten vom Server)
   src/
     main.tsx            # React-Start
     Root.tsx            # Startseite ohne Projekt (R10) oder der Editor

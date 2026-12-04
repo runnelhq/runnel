@@ -67,6 +67,9 @@ type Options struct {
 	// NoEditor serves only version, health and metrics: the Windows service without
 	// --editor (B1 of the threat model).
 	NoEditor bool
+	// Service describes the Windows service for the page a browser gets on "/" with
+	// NoEditor (mockup E37); nil answers with JSON only.
+	Service *ServicePage
 }
 
 // Server serves the API for one project.
@@ -116,6 +119,8 @@ type Server struct {
 	diskFree func(dir string) (free, total uint64, err error)
 	// noEditor serves only the endpoints for monitoring (Options.NoEditor).
 	noEditor bool
+	// service describes the Windows service for its page (Options.Service).
+	service *ServicePage
 }
 
 // New opens the project directory. Close releases it.
@@ -141,7 +146,7 @@ func New(opts Options) (*Server, error) {
 	s := &Server{dir: opts.Dir, root: root, registry: opts.Registry, transforms: opts.Transforms, ui: ui, runs: runs.NewManager(),
 		stop: make(chan struct{}), warn: warn, info: opts.Log,
 		started: time.Now(), triggerListen: opts.TriggerListen, triggerTLS: opts.TriggerTLS, now: time.Now, diskFree: diskFree,
-		secrets: opts.Secrets, noEditor: opts.NoEditor}
+		secrets: opts.Secrets, noEditor: opts.NoEditor, service: opts.Service}
 	if s.secrets == nil {
 		s.secrets = secretstore.User
 	}
@@ -351,7 +356,14 @@ func (s *Server) monitorHandler() http.Handler {
 	mux.HandleFunc("GET "+APIPrefix+"/health", s.handleHealth)
 	mux.HandleFunc("GET "+APIPrefix+"/metrics", s.handleMetrics)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
-	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case isPageFile(r):
+			serveUI(s.ui, w, r)
+			return
+		case wantsPage(r) && s.servePage(w, r):
+			return
+		}
 		writeJSON(w, http.StatusNotFound, apiError{Error: EditorOffText, Code: CodeEditorOff})
 	})
 	return mux

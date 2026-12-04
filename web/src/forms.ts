@@ -103,13 +103,20 @@ export interface TriggerInfo {
   last?: { time: string; runId?: string; skipped?: boolean; error?: string };
 }
 
+/** The answer of GET /triggers; off: the server starts no runs of them (runnel serve --no-triggers, E37). */
+export interface TriggersInfo {
+  triggers: TriggerInfo[];
+  http?: string;
+  off?: boolean;
+}
+
 /** useTriggers loads the triggers of the server (S37), again whenever key changes; null while loading or on an error. */
-export function useTriggers(key?: unknown): { triggers: TriggerInfo[]; http?: string } | null {
-  const [info, setInfo] = useState<{ triggers: TriggerInfo[]; http?: string } | null>(null);
+export function useTriggers(key?: unknown): TriggersInfo | null {
+  const [info, setInfo] = useState<TriggersInfo | null>(null);
   useEffect(() => {
     let live = true;
     fetch(`${apiBase}/triggers`)
-      .then((r) => (r.ok ? (r.json() as Promise<{ triggers: TriggerInfo[]; http?: string }>) : Promise.reject(new Error(r.statusText))))
+      .then((r) => (r.ok ? (r.json() as Promise<TriggersInfo>) : Promise.reject(new Error(r.statusText))))
       .then((v) => live && setInfo(v), () => live && setInfo(null));
     return () => {
       live = false;

@@ -421,10 +421,12 @@ func (s *Server) running(id string) bool {
 type triggersResponse struct {
 	Triggers []triggers.Info `json:"triggers"`
 	// HTTP is the address of the listener of http triggers, once it is open (S38a).
-	HTTP     string    `json:"http,omitempty"`
+	HTTP string `json:"http,omitempty"`
+	// Off: the server loads the triggers but starts no runs (runnel serve --no-triggers, E37).
+	Off      bool      `json:"off,omitempty"`
 	Problems []Problem `json:"problems"`
 }
 
 func (s *Server) handleTriggers(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, triggersResponse{Triggers: s.triggers.List(), HTTP: s.triggers.HTTPAddress(), Problems: s.response(s.triggers.Problems()).Problems})
+	writeJSON(w, http.StatusOK, triggersResponse{Triggers: s.triggers.List(), HTTP: s.triggers.HTTPAddress(), Off: s.triggers.Off(), Problems: s.response(s.triggers.Problems()).Problems})
 }

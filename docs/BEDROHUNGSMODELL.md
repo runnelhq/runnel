@@ -75,7 +75,7 @@ Rechners, physischer Zugriff.
 | Große Anfragen | `MaxBytesReader` je Endpunkt (4 KiB bis Dateigröße), `ReadHeaderTimeout` | `internal/server/*.go` |
 | Secrets über die API lesen | `GET /secrets` nennt nur Namen und Stand; Setzen beim Dienst aus (`403`) | `internal/server/secrets.go` |
 | Interne Details in Fehlern | Antworten ohne Pfade und Stacktraces, Details im Server-Log | `writeError` |
-| Editor-API mit den Rechten des Windows-Dienstes (A4, B1 zum Teil) | Der Dienst bietet nur `health`, `version` und `metrics`, alles andere `404` (`editor_off`); Editor nur mit `runnel service install --editor`. Bearbeiten neben dem Dienst mit `runnel serve --no-triggers` unter dem eigenen Konto | `NoEditor`, `NoTriggers` in `internal/server`; `TestServerWithoutEditor`, `TestServeNoTriggers`, `TestSchedulerOff` |
+| Editor-API mit den Rechten des Windows-Dienstes (A4, B1 zum Teil) | Der Dienst bietet nur `health`, `version` und `metrics`, alles andere `404` (`editor_off`); Editor nur mit `runnel service install --editor`. Bearbeiten neben dem Dienst mit `runnel serve --no-triggers` unter dem eigenen Konto | `NoEditor`, `NoTriggers` in `internal/server`; `TestServerWithoutEditor`, `TestServeNoTriggers`, `TestSchedulerOff`. Die Seite des Dienstes für Browser (E37) gibt nur statische Dateien und Name, Ordner und Version des Dienstes aus, nur an `localhost`/`127.0.0.1` ohne fremden `Origin`; Daten als JSON im Element `<script type="application/json">` (`<`, `>`, `&` maskiert), Aufbau nur mit `textContent` (`TestServicePage`, `TestServicePageEscapes`) |
 | **Anderer lokaler Benutzer (A4) bei laufendem `runnel serve`** | **keine** – siehe [B1](#5-befunde) | – |
 
 ### 4.2 HTTP-Trigger ([ADR 0018](adr/0018-http-trigger.md))

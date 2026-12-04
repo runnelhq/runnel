@@ -21,7 +21,7 @@ import { NewTriggerDialog } from "./NewTrigger";
 import { useTriggers } from "../forms";
 import { useConnections } from "../reference";
 import { Dialog } from "./Dialog";
-import { ChevronIcon, CollapseAllIcon, ConnectionIcon, CopyIcon, FolderIcon, KindIcon, MoveIcon, PipelineIcon, PlugIcon, PlusIcon, ProjectIcon, ReloadIcon, TrashIcon, WorkflowIcon } from "./Icons";
+import { ChevronIcon, CollapseAllIcon, ConnectionIcon, CopyIcon, FolderIcon, KindIcon, MoveIcon, PauseIcon, PipelineIcon, PlugIcon, PlusIcon, ProjectIcon, ReloadIcon, TrashIcon, WorkflowIcon } from "./Icons";
 import { usePlugins, type PluginInfo } from "../plugins";
 import { refreshCatalog } from "../catalog";
 
@@ -414,6 +414,7 @@ export function Explorer(props: {
             onSubmit={submit}
             onCancel={() => setEditing(null)}
             connectionTypes={connectionTypes}
+            triggersOff={!!triggers?.off}
             plugins={plugins}
             reveal={props.reveal ?? null}
             marks={props.marks}
@@ -572,6 +573,8 @@ function Node(props: {
   onCancel: () => void;
   /** Types of the connection and trigger files by path, for their sign and tag (mockups S39b, E20). */
   connectionTypes: Map<string, string>;
+  /** Triggers are off in this editor (runnel serve --no-triggers, mockup E37): their type gets a pause symbol. */
+  triggersOff?: boolean;
   /** The plugins by folder (plugins/<name>), with version and state (mockup S52). */
   plugins: Map<string, PluginInfo>;
   reveal: { path: string; seq: number } | null;
@@ -680,7 +683,15 @@ function Node(props: {
         </span>
         <span className="truncate">{entry.name}</span>
         <span className="ml-auto inline-flex items-center gap-1">
-          {typeTag && <span className="font-mono text-[10px] text-muted-foreground">{typeTag}</span>}
+          {typeTag &&
+            (entry.kind === "trigger" && props.triggersOff ? (
+              <span className="inline-flex items-center gap-0.75 font-mono text-[10px] text-muted-foreground [&_svg]:stroke-[2.6]" title="Triggers are off in this editor" data-testid="trigger-off-tag">
+                <PauseIcon width={8} height={8} />
+                {typeTag}
+              </span>
+            ) : (
+              <span className="font-mono text-[10px] text-muted-foreground">{typeTag}</span>
+            ))}
           {props.marks?.has(entry.path) && (
             <span data-testid="explorer-mark" title={props.marks.get(entry.path)!.title} className="text-[10px] font-semibold text-warning">
               {props.marks.get(entry.path)!.text}
