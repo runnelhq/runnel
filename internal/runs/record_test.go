@@ -304,3 +304,15 @@ func TestFindPrefersMemoryOverLaggingHistory(t *testing.T) {
 		t.Errorf("succeeded: %v %+v", err, got)
 	}
 }
+
+// A full queue drops the operation without waiting; the server log says so once.
+func TestHistoryWriterQueueFull(t *testing.T) {
+	var warnings []string
+	r := &historyWriter{warn: func(s string) { warnings = append(warnings, s) }, ops: make(chan recOp, 1)}
+	for range 3 {
+		r.send(recOp{kind: recLog})
+	}
+	if len(r.ops) != 1 || len(warnings) != 1 || !strings.Contains(warnings[0], "cannot keep up") {
+		t.Errorf("queued %d, warnings %q", len(r.ops), warnings)
+	}
+}

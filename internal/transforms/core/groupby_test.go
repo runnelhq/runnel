@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -154,5 +155,36 @@ func TestGroupBySchema(t *testing.T) {
 	_, _ = tr.(transform.Initializer).Init(ic)
 	if p := ic.Problems(); len(p) != 1 || p[0].Warning || !strings.Contains(p[0].Message, "list the group fields") {
 		t.Errorf("nothing: %+v", p)
+	}
+}
+
+// Sums of mixed numbers: int with float is a float, a decimal makes the sum exact.
+func TestGroupByMixedNumbers(t *testing.T) {
+	r := func(k string, v any) record.Record {
+		return record.New(record.Field{Name: "k", Value: k}, record.Field{Name: "v", Value: v})
+	}
+	in := []record.Record{
+		r("float", int64(1)), r("float", 0.5), r("float", 1.5),
+		r("decimal", 0.5), r("decimal", decimal.RequireFromString("0.25")), r("decimal", int64(2)),
+	}
+	tr := transformtest.New(t, groupByDefinition, map[string]any{"groupBy": []any{"k"}, "aggregates": []any{
+		map[string]any{"name": "total", "function": "sum", "field": "v"},
+		map[string]any{"name": "average", "function": "avg", "field": "v"},
+	}})
+	out, _, err := transformtest.Run(context.Background(), tr, in...)
+	if err != nil || len(out) != 2 {
+		t.Fatalf("out = %v, %v", out, err)
+	}
+	for i, want := range []struct {
+		total, average any
+	}{
+		{3.0, 1.0},
+		{decimal.RequireFromString("2.75"), decimal.RequireFromString("0.9166666666666667")},
+	} {
+		total, _ := out[i].Get("total")
+		average, _ := out[i].Get("average")
+		if fmt.Sprintf("%T %v %T %v", total, total, average, average) != fmt.Sprintf("%T %v %T %v", want.total, want.total, want.average, want.average) {
+			t.Errorf("%s: total %T %v, average %T %v", Format(out[i]), total, total, average, average)
+		}
 	}
 }
