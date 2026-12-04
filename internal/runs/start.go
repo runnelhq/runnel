@@ -118,18 +118,8 @@ func (m *Manager) PrepareRun(path string, spec Spec) (*Pending, *Prepared, error
 		recorder: p.steps}, p, nil
 }
 
-// StartPipeline prepares and starts a pipeline run in the background, like Start (S25a3).
-// Its transforms are reported as actions, with their counts when they have finished.
-func (m *Manager) StartPipeline(path string, spec PipelineSpec) (Run, *PreparedPipeline, error) {
-	pend, p, err := m.PreparePipelineRun(path, spec)
-	if err != nil {
-		return Run{}, p, err
-	}
-	run, err := m.Launch(pend)
-	return run, p, err
-}
-
-// PreparePipelineRun prepares a pipeline run like StartPipeline, without starting it.
+// PreparePipelineRun prepares a pipeline run for Launch, which starts it in the background
+// (S25a3). Its transforms are reported as actions, with their counts when they have finished.
 func (m *Manager) PreparePipelineRun(path string, spec PipelineSpec) (*Pending, *PreparedPipeline, error) {
 	id, err := m.newID()
 	if err != nil {

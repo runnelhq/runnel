@@ -53,7 +53,7 @@ type TrialError struct {
 }
 
 // Try evaluates the text s like a run would, with env as the context (roots are the
-// names it may use): the value, the parts of its expressions (TryParts) and the first
+// names it may use): the value, the parts of its expressions (tryParts) and the first
 // problem. A syntax error gives neither value nor parts. It stops soon after ctx has
 // ended: the evaluation and the parts share the budget (MaxTotal) and end with an error.
 func Try(ctx context.Context, s string, roots []string, env map[string]any) Trial {
@@ -379,17 +379,11 @@ func similarKey(name string, keys []string) string {
 	return best
 }
 
-// TryParts evaluates the parts of the expressions of a value for the expression editor
+// tryParts evaluates the parts of the expressions of a value for the expression editor
 // (E25a), at most MaxParts: in a text with expressions each {{ … }}; in each expression
 // the operands of &&, || and ! (like Parts), the condition of ?: and the branch it
 // chose, calls inside calls from the inside out, and the paths. The value itself is no
 // part. A part that cannot be evaluated has Err set.
-func (t *Template) TryParts(env map[string]any) []Part {
-	s := &state{vm: vm.VM{MemoryBudget: TryMemoryBudget}}
-	s.start(context.Background())
-	return t.tryParts(env, s)
-}
-
 func (t *Template) tryParts(env map[string]any, s *state) []Part {
 	f := &partFinder{t: t}
 	for _, p := range t.parts {
@@ -425,7 +419,7 @@ func (t *Template) tryParts(env map[string]any, s *state) []Part {
 	return out
 }
 
-// partFinder collects the parts of the expressions of a template (TryParts).
+// partFinder collects the parts of the expressions of a template (tryParts).
 type partFinder struct {
 	t    *Template
 	subs []tryPart
@@ -475,7 +469,7 @@ func (f *partFinder) expression(n ast.Node) {
 }
 
 // inside adds the parts inside n: for ?: the condition and both branches with what is
-// inside them (TryParts keeps the chosen branch), calls inside n from the inside out and
+// inside them (tryParts keeps the chosen branch), calls inside n from the inside out and
 // the paths. cond and branch tag the parts as those of a branch (see tryPart).
 func (f *partFinder) inside(n ast.Node, cond int, branch bool) {
 	if f.t.isPath(n) {

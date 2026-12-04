@@ -261,7 +261,7 @@ Punkt in Klammern.
   Engine ihn beim Feld sah: `results` nur der Schritte davor, `result` der Quelle, `row` eines Eintrags von
   `forEach` – oder aus Daten des Editors (eigene Daten, ein `record` der Datenvorschau). Fehlende Namen sind leer wie
   im Lauf.
-- **Teile für Felder** (E25a; `TryParts` in `internal/expr/try.go`): zusätzlich zu den Teilen einer Bedingung (E23d1)
+- **Teile für Felder** (E25a; `Try` in `internal/expr/try.go`): zusätzlich zu den Teilen einer Bedingung (E23d1)
   jedes `{{ … }}` einer Vorlage, Bedingung und gewählter Zweig von `?:` und Aufrufe in Aufrufen von innen nach außen,
   höchstens 10. Die Teile auf der Karte eines Links bleiben die aus E23d1.
 - **Fehler mit Ort** (E25a): `Error.At` nennt die Stelle eines Syntaxfehlers im Wert; Laufzeitfehler bekommen sie aus
