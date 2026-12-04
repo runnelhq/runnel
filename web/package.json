@@ -23,14 +23,13 @@
     "@dagrejs/dagre": "3.1.4",
     "@lezer/highlight": "1.2.5",
     "@xyflow/react": "12.12.1",
-    "markdown-it": "14.3.3",
+    "markdown-it": "15.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
-    "@types/markdown-it": "14.1.2",
     "@types/node": "22.20.7",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
