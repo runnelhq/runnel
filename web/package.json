@@ -23,7 +23,7 @@
     "@dagrejs/dagre": "3.1.4",
     "@lezer/highlight": "1.2.5",
     "@xyflow/react": "12.12.1",
-    "markdown-it": "14.3.3",
+    "markdown-it": "15.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
