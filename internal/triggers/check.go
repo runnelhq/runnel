@@ -34,8 +34,9 @@ func TargetParams(t *model.Trigger, projectDir string) ([]model.Parameter, strin
 // project and has no errors, the environment exists and the parameters fit the target
 // like those of a call (CheckCalls). p is the project of the trigger; it may be nil if
 // the project could not be loaded. local is the store local the trigger reads its
-// secrets from (ADR 0022); nil: not available.
-func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string, local model.LocalSecrets) model.Errors {
+// secrets from (ADR 0022); nil: not available. env is the environment of the server
+// (ADR 0031), which a trigger without one runs with; empty: the default environment.
+func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string, local model.LocalSecrets, env string) model.Errors {
 	var errs model.Errors
 	if p != nil && t.Environment != "" && p.Environments[t.Environment] == nil {
 		names := p.EnvironmentNames()
@@ -46,7 +47,7 @@ func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string, local m
 		errs = append(errs, t.ErrorAt("$.environment", "environment %q not found (%s)", t.Environment, hint))
 	}
 	errs = append(errs, checkCatchUp(t)...)
-	t.UseSecrets(model.SecretLookup(p, triggerEnvironment(t, p), local))
+	t.UseSecrets(model.SecretLookup(p, triggerEnvironment(t, p, env), local))
 	params, what, err := TargetParams(t, projectDir)
 	if located, ok := errors.AsType[*model.Error](err); ok {
 		return append(errs, located)
@@ -190,12 +191,15 @@ func TriggerParams(t *model.Trigger) map[string]string {
 }
 
 // triggerEnvironment returns the environment the runs of a trigger use: its own, else
-// the default environment of the project; nil without one.
-func triggerEnvironment(t *model.Trigger, p *model.Project) *model.Environment {
+// that of the server, else the default environment of the project; nil without one.
+func triggerEnvironment(t *model.Trigger, p *model.Project, server string) *model.Environment {
 	if p == nil {
 		return nil
 	}
 	name := t.Environment
+	if name == "" {
+		name = server
+	}
 	if name == "" {
 		name = p.DefaultEnvironment
 	}

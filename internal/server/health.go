@@ -43,9 +43,13 @@ type Health struct {
 		Running bool `json:"running"`
 		// Off is set when the triggers start no runs (runnel serve --no-triggers).
 		Off bool `json:"off,omitempty"`
-		// Triggers is the number of triggers loaded, Active of those enabled.
+		// Environment is the environment of the server (--environment, ADR 0031).
+		Environment string `json:"environment,omitempty"`
+		// Triggers is the number of triggers loaded, Active of those enabled and active,
+		// Inactive of those for another environment.
 		Triggers int `json:"triggers"`
 		Active   int `json:"active"`
+		Inactive int `json:"inactive,omitempty"`
 		// Problems are the errors of trigger files; their triggers are not loaded.
 		Problems []Problem `json:"problems"`
 	} `json:"scheduler"`
@@ -133,17 +137,24 @@ func (s *Server) health() Health {
 	h.Scheduler.Problems = s.response(s.triggers.Problems()).Problems
 	httpWanted := false
 	for _, t := range list {
-		if t.Enabled {
+		switch {
+		case t.Inactive != "":
+			h.Scheduler.Inactive++
+		case t.Enabled:
 			h.Scheduler.Active++
 			httpWanted = httpWanted || t.Type == "http"
 		}
 	}
-	h.Scheduler.Off = s.triggers.Off()
+	h.Scheduler.Off, h.Scheduler.Environment = s.triggers.Off(), s.environment
+	others := ""
+	if s.environment != "" {
+		others = fmt.Sprintf(" (environment %s, %d for other environments)", s.environment, h.Scheduler.Inactive)
+	}
 	switch {
 	case h.Scheduler.Off:
 		check("scheduler", HealthOK, fmt.Sprintf("off (--no-triggers), %d triggers loaded, none started", len(list)))
 	case h.Scheduler.Running:
-		check("scheduler", HealthOK, fmt.Sprintf("running, %d of %d triggers active", h.Scheduler.Active, len(list)))
+		check("scheduler", HealthOK, fmt.Sprintf("running, %d of %d triggers active%s", h.Scheduler.Active, len(list), others))
 	default:
 		check("scheduler", HealthFail, "the scheduler of the triggers is not running")
 	}
@@ -167,7 +178,7 @@ func (s *Server) health() Health {
 	var failed []string
 	for _, t := range list {
 		switch {
-		case !t.Enabled:
+		case !t.Enabled || t.Inactive != "":
 		case rh.Triggers[t.Type+":"+t.Name] == workflow.Failed:
 			failed = append(failed, t.Name+" (failed)")
 		case t.Last != nil && t.Last.Error != "" && t.Last.RunID == "":

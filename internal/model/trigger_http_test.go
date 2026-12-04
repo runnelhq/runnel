@@ -109,3 +109,39 @@ func TestRouteConflicts(t *testing.T) {
 		t.Errorf("problems %v", err)
 	}
 }
+
+// Triggers of different environments may share a route (ADR 0031): only one of them is
+// active on a server; one without an environment conflicts with both.
+func TestRouteConflictsEnvironments(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, env string) {
+		src := strings.NewReplacer("name: customer", "name: "+name).Replace(httpSource)
+		if env != "" {
+			src = "environment: " + env + "\n" + src
+		}
+		if err := os.MkdirAll(filepath.Join(dir, TriggersDir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, TriggersDir, name+".yaml"), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("a", "test")
+	write("b", "prod")
+	write("c", "test") // conflicts with a
+	write("d", "")     // conflicts with a
+	list, err := LoadTriggers(dir)
+	var names []string
+	for _, tr := range list {
+		names = append(names, tr.Name)
+	}
+	if strings.Join(names, ",") != "a,b" {
+		t.Errorf("triggers %v", names)
+	}
+	if err == nil || !strings.Contains(err.Error(), `c.yaml:`) || !strings.Contains(err.Error(), `d.yaml:`) || strings.Contains(err.Error(), "b.yaml:") {
+		t.Errorf("problems %v", err)
+	}
+	if !RoutesOverlap(list[0], list[1]) {
+		t.Error("routes of a and b overlap")
+	}
+}

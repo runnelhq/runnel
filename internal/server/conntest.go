@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/runs"
 )
@@ -42,7 +41,7 @@ func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
-	p, err := model.LoadProject(s.dir)
+	p, err := s.loadProject()
 	if err != nil {
 		writeError(w, http.StatusUnprocessableEntity, "the project cannot be read; see Problems")
 		return

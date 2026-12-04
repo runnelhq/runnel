@@ -65,6 +65,8 @@ type installOptions struct {
 	log                  logOptions
 	// editor serves the editor API on the port; without it only health and metrics.
 	editor bool
+	// environment is the environment of the service (ADR 0031).
+	environment string
 }
 
 // serviceConfig checks the options and works out the service for the project in root,
@@ -115,6 +117,12 @@ func serviceConfig(o installOptions, root, exe string) (winsvc.Config, error) {
 	if o.editor {
 		args = append(args, "--editor")
 	}
+	if o.environment != "" {
+		if err := checkEnvironment(root, o.environment); err != nil {
+			return winsvc.Config{}, err
+		}
+		args = append(args, "--environment", o.environment)
+	}
 	args = append(args, o.log.serviceArgs(logFile)...)
 	logDir := winsvc.LogDir()
 	if logFile != "" {
@@ -159,7 +167,9 @@ func newServiceInstallCommand() *cobra.Command {
 			"On --port the service serves health and metrics (runnel health); the editor only with --editor.\n" +
 			"The editor has no login: anyone on this computer could change and start workflows with the\n" +
 			"rights of the service account. To edit the project, use runnel serve --no-triggers --port <other>\n" +
-			"in your own account instead.",
+			"in your own account instead.\n\n" +
+			"With --environment, the service runs with that environment of the project: runs that name none\n" +
+			"use it, and triggers of other environments are inactive (e.g. test and prod on two computers).",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := "."
@@ -194,6 +204,9 @@ func newServiceInstallCommand() *cobra.Command {
 			}
 			cmd.Printf("Installed service %s for the project %s\n", o.name, root)
 			cmd.Printf("  account %s, start %s, http://127.0.0.1:%d, stop timeout %s\n", c.Account, o.start, o.port, o.stopTimeout)
+			if o.environment != "" {
+				cmd.Printf("  environment %s: triggers of other environments are inactive\n", o.environment)
+			}
 			if o.editor {
 				cmd.Printf("  editor on (--editor): anyone on this computer can change and start workflows as %s\n", c.Account)
 			} else {
@@ -209,6 +222,7 @@ func newServiceInstallCommand() *cobra.Command {
 	nameFlag(cmd, &o.name)
 	cmd.Flags().IntVar(&o.port, "port", DefaultPort, "TCP port on 127.0.0.1 for health, metrics and (with --editor) the editor")
 	cmd.Flags().BoolVar(&o.editor, "editor", false, "also serve the editor (no login: anyone on this computer can use it)")
+	environmentFlag(cmd, &o.environment)
 	listenerFlags(cmd, &o.listener)
 	cmd.Flags().StringVar(&o.account, "account", "LocalService", "account the service runs as")
 	cmd.Flags().StringVar(&o.start, "start", winsvc.StartDelayed, "start type: auto, delayed (auto, shortly after Windows has started) or manual")
@@ -320,6 +334,7 @@ func newServiceRunCommand() *cobra.Command {
 	var historyDir string
 	var logOpts logOptions
 	var editor bool
+	var environment string
 	cmd := &cobra.Command{
 		Use:    "run project-dir",
 		Short:  "Run as the service (started by Windows)",
@@ -334,13 +349,15 @@ func newServiceRunCommand() *cobra.Command {
 					historyDir = winsvc.HistoryDir()
 				}
 				return runService(ctx, events, serviceRun{name: name, dir: args[0], port: port, stopTimeout: stopTimeout, listen: listen,
-					historyDir: historyDir, log: logOpts, editor: editor, page: servicePage(name, port, args[0], cmd.Flags())})
+					historyDir: historyDir, log: logOpts, editor: editor, environment: environment,
+					page: servicePage(name, port, args[0], environment, cmd.Flags())})
 			})
 		},
 	}
 	nameFlag(cmd, &name)
 	cmd.Flags().IntVar(&port, "port", DefaultPort, "TCP port on 127.0.0.1")
 	cmd.Flags().BoolVar(&editor, "editor", false, "also serve the editor")
+	environmentFlag(cmd, &environment)
 	listenerFlags(cmd, &listen)
 	cmd.Flags().DurationVar(&stopTimeout, "stop-timeout", DefaultStopTimeout, "time running runs get to end when stopping")
 	historyDirFlag(cmd, &historyDir, `%ProgramData%\runnel\history`)
@@ -369,9 +386,10 @@ func editPort(port int) int {
 }
 
 // servicePage builds the commands of the page of the service (mockup E37): editing the
-// project next to it, and installing it again with --editor and the flags it runs with
-// (those of its command line; --account and --start are not on it).
-func servicePage(name string, port int, dir string, flags *pflag.FlagSet) *server.ServicePage {
+// project next to it (with its environment, ADR 0031), and installing it again with
+// --editor and the flags it runs with (those of its command line; --account and --start
+// are not on it).
+func servicePage(name string, port int, dir, environment string, flags *pflag.FlagSet) *server.ServicePage {
 	install := []string{"runnel", "service", "install"}
 	flags.Visit(func(f *pflag.Flag) {
 		if f.Name == "editor" {
@@ -384,9 +402,13 @@ func servicePage(name string, port int, dir string, flags *pflag.FlagSet) *serve
 		install = append(install, "--"+f.Name, f.Value.String())
 	})
 	install = append(install, "--editor", dir)
+	edit := []string{"runnel", "serve", "--no-triggers", "--port", strconv.Itoa(editPort(port))}
+	if environment != "" {
+		edit = append(edit, "--environment", environment)
+	}
 	return &server.ServicePage{
 		Name:      name,
-		Edit:      commandLine("runnel", "serve", "--no-triggers", "--port", strconv.Itoa(editPort(port)), dir),
+		Edit:      commandLine(append(edit, dir)...),
 		Uninstall: "runnel service uninstall" + nameOpt(name),
 		Install:   commandLine(install...),
 	}
@@ -411,6 +433,7 @@ type serviceRun struct {
 	historyDir  string
 	log         logOptions
 	editor      bool
+	environment string
 	// page describes the service for the page a browser gets without --editor (E37).
 	page *server.ServicePage
 }
@@ -437,7 +460,7 @@ func runService(ctx context.Context, events winsvc.Logger, o serviceRun) error {
 	}
 	// ${secret:local/…} reads from the store of the service (runnel secret set --service).
 	err = runServer(ctx, serveConfig{Dir: o.dir, Port: o.port, StopTimeout: o.stopTimeout, Triggers: o.listen, TLSDir: winsvc.TLSDir(),
-		HistoryDir: o.historyDir, Logger: logger, NoEditor: !o.editor, Service: o.page,
+		HistoryDir: o.historyDir, Logger: logger, NoEditor: !o.editor, Service: o.page, Environment: o.environment,
 		Secrets: secretstore.Fixed(serviceSecrets()),
 		Log:     func(msg string) { logger.Info(msg) },
 		Warn:    func(msg string) { logger.Warn(msg); events.Warn(msg) },

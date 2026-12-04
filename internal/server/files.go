@@ -60,7 +60,7 @@ type historyInfo struct {
 func (s *Server) handleProject(w http.ResponseWriter, _ *http.Request) {
 	info := projectInfo{Dir: s.dir, Environments: []string{}}
 	var history model.HistorySettings
-	if p, _ := model.LoadProject(s.dir); p != nil {
+	if p, _ := s.loadProject(); p != nil {
 		info.Name = p.Name
 		info.Environments = p.EnvironmentNames()
 		info.DefaultEnvironment = p.DefaultEnvironment

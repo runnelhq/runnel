@@ -81,7 +81,7 @@ func (s *Server) handleDetectFields(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := fieldsResponse{}
-	project, err := model.LoadProject(s.dir)
+	project, err := s.loadProject()
 	var diags model.Errors
 	if (err != nil && !errors.As(err, &diags)) || diags.HasErrors() {
 		writeError(w, http.StatusUnprocessableEntity, "the project has errors; check project.yaml")

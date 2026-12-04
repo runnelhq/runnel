@@ -285,8 +285,19 @@ func (t *Trigger) checkAuth() Errors {
 }
 
 // routesConflict reports whether a request could match the routes of both http
-// triggers: same method and number of parts, each part equal or a placeholder.
+// triggers on one server: their routes overlap and they can be active together, i.e.
+// they name no different environments (ADR 0031: a server with --environment runs
+// the triggers of its environment and those without one).
 func routesConflict(a, b *Trigger) bool {
+	if a.Environment != "" && b.Environment != "" && a.Environment != b.Environment {
+		return false
+	}
+	return RoutesOverlap(a, b)
+}
+
+// RoutesOverlap reports whether a request could match the routes of both http
+// triggers: same method and number of parts, each part equal or a placeholder.
+func RoutesOverlap(a, b *Trigger) bool {
 	if a.HTTPMethod() != b.HTTPMethod() {
 		return false
 	}

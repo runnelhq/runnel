@@ -141,7 +141,9 @@ Links können deaktiviert werden (bleiben im Design, werden nicht ausgeführt).
   0. Eingebaut: `PROJECT_DIR` – absoluter Pfad des Projektordners ([ADR 0020](adr/0020-relative-pfade.md))
   1. Standardwerte der Workflow-Parameter (`parameters[].default`)
   2. Project (`project.yaml`, Abschnitt `variables`)
-  3. Environment (`environments/<name>.yaml`; Auswahl per `--environment`, sonst `defaultEnvironment` des Projekts)
+  3. Environment (`environments/<name>.yaml`; Auswahl per `--environment`, sonst `defaultEnvironment` des Projekts;
+     auf einem Server mit `--environment` dessen Environment statt `defaultEnvironment`, seit S84,
+     [ADR 0031](adr/0031-environment-des-servers.md))
   4. Beim Start übergebene Parameter (CLI `--param KEY=VALUE`, HTTP-Anfrage, Trigger, aufrufende Action). Sie sind
      **Daten** (seit K22): `${…}` in ihnen wird nicht aufgelöst und `{{ … }}` nicht ausgewertet; innerhalb von `{{ … }}`
      ist `${NAME}` mit so einem Wert nur für Zahlen und `true`/`false` erlaubt, sonst `{{ params.NAME }}` verwenden.
@@ -309,11 +311,11 @@ flowchart LR
 |---|---|---|
 | Neues Projekt | `runnel init [ordner] [--name <name>] [--force]` (seit R9) | Legt `project.yaml`, die Ordner `workflows/`, `pipelines/`, `triggers/`, `environments/`, `connections/`, das Environment `dev`, einen Beispiel-Workflow und `.gitignore` an. Exit-Code: 0 angelegt, 1 Datei nicht schreibbar, 2 nichts angelegt (Ordner nicht leer, ungültiger Name, falscher Aufruf); `--force` ergänzt nur fehlende Dateien |
 | Einmal-Ausführung | `runnel run <datei> [--environment prod] [--param k=v]` (`--run-config` mit S42, Backlog) | Aufgabenplanung, CI, Skripte. Exit-Code: 0 erfolgreich, 1 fehlgeschlagen, 2 nicht gestartet (auch bei falschem Aufruf, seit R5a), 130 abgebrochen |
-| Server | `runnel serve [projektordner] [--port 7300] [--triggers 127.0.0.1:7301] [--stop-timeout] [--no-triggers]` | Editor + Scheduler + HTTP-Trigger (eigener Listener). Ohne Projekt im Ordner und darüber startet er trotzdem; der Editor zeigt „No project here“ und legt mit „Create project“ ein Projekt wie `runnel init` im Ordner des Servers an, danach bedient der Server es ohne Neustart (seit R10). `--no-triggers`: Trigger nur anzeigen, nicht starten – zum Bearbeiten, während der Windows-Dienst sie ausführt |
+| Server | `runnel serve [projektordner] [--port 7300] [--triggers 127.0.0.1:7301] [--stop-timeout] [--no-triggers]` | Editor + Scheduler + HTTP-Trigger (eigener Listener). Ohne Projekt im Ordner und darüber startet er trotzdem; der Editor zeigt „No project here“ und legt mit „Create project“ ein Projekt wie `runnel init` im Ordner des Servers an, danach bedient der Server es ohne Neustart (seit R10). `--no-triggers`: Trigger nur anzeigen, nicht starten – zum Bearbeiten, während der Windows-Dienst sie ausführt. `--environment prod` (seit S84, [ADR 0031](adr/0031-environment-des-servers.md)): Läufe ohne Environment nutzen `prod`, Trigger anderer Environments sind nicht aktiv |
 | Desktop | `runnel desktop` (geplant) | Server + WebView2-Fenster (Einzelplatz) |
 | Windows-Dienst | `runnel service install/start/stop/status/uninstall` (seit S41) | Dauerbetrieb auf Server; auf `--port` nur Zustand und Metriken, der Editor nur mit `--editor` |
 | Validierung | `runnel validate <datei/ordner>` (Workflows, Pipelines, Trigger) | Lint/Prüfung in CI. Exit-Code: 0 keine Fehler, 1 Fehler gefunden (mit `--strict` auch Warnungen), 2 nichts geprüft (falscher Aufruf, Pfad fehlt; seit R5a) |
-| Trigger anzeigen | `runnel triggers [projektordner]` | Trigger mit Zeitplan und nächstem Zeitpunkt |
+| Trigger anzeigen | `runnel triggers [projektordner] [--environment <name>]` | Trigger mit Zeitplan und nächstem Zeitpunkt; mit `--environment` wie auf einem Server mit diesem Environment (andere als `inactive`, seit S84) |
 | Läufe anzeigen | `runnel runs [projektordner] [lauf-id] [--status] [--path] [--trigger] [--before] [--limit] [--json]` (seit S26b) | Läufe aus der Run-Historie (Server, Dienst, `runnel run`), einer mit Knoten und Log |
 | Katalog | `runnel catalog [typ] [--json]` · `runnel catalog --expressions [--json]` | Actions, Transforms und Connection-Typen mit Schema (Connection-Typen seit E15e auch mit Beispiel, Fehlern und Angabe zu „Test connection“) · Namen und Funktionen der Ausdrücke; als JSON mit `version` auch an jedem Release (`runnel-catalog.json`, `runnel-expressions.json`, seit E15a) |
 | Schemas der Dateien | `runnel schema <art>` | JSON Schema von `project.yaml`, Environments, Triggern, Connections und `plugin.yaml` (seit S58 bzw. S49a), z. B. für VS Code mit `# yaml-language-server: $schema=…` |
@@ -588,7 +590,8 @@ apiVersion: runnel/v1
 name: nightly-import
 type: cron
 target: workflows/nightly-import.workflow.yaml   # relativ zum Projekt; auch Pipelines möglich
-environment: prod          # leer: Standard-Environment des Projekts
+environment: prod          # leer: Environment des Servers bzw. Standard-Environment des Projekts;
+                           # auf einem Server mit anderem --environment nicht aktiv (ADR 0031)
 params:                    # Werte für die Parameter des Ziels (fest oder ${…})
   DAYS: 3
 enabled: true              # false: bleibt im Projekt, startet aber nichts
@@ -1586,6 +1589,10 @@ Sortieren/Gruppieren großer Datenmengen: externes Sortieren mit temporären Dat
     Dienstkontos ändern und starten ([Bedrohungsmodell](BEDROHUNGSMODELL.md), B1). Bearbeitet wird mit
     `runnel serve --no-triggers --port 7310` unter dem eigenen Konto; der Dienst übernimmt geänderte Dateien ohne
     Neustart. `--editor` schaltet den Editor im Dienst ein (nur auf Rechnern ohne weitere Benutzer).
+  - **Environment** (seit S84, [ADR 0031](adr/0031-environment-des-servers.md)): `--environment test` bzw. `prod`
+    sagt dem Dienst, welches Environment er ist. Läufe ohne Environment (auch Trigger ohne `environment:`) nutzen es,
+    Trigger eines anderen Environments sind geladen, aber nicht aktiv. So läuft ein Projekt aus Git auf Test- und
+    Produktivrechner mit derselben `project.yaml`.
   - **Name:** `--name` (Standard `runnel`) unterscheidet mehrere Dienste, z. B. einen je Projekt mit eigenem `--port`
     und – wenn das Projekt HTTP-Trigger hat – eigenem `--triggers` (Standard `127.0.0.1:7301`).
   - **Konto:** standardmäßig `NT AUTHORITY\LocalService` (wenige Rechte, kein Passwort; Netzfreigaben nur, wenn sie
