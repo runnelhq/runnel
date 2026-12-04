@@ -44,6 +44,10 @@ updates:
       # Types follow the Node version in web/.node-version.
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
+      # Version 13 changes the stacking of links and their labels and puts its CSS into a
+      # cascade layer with its own light and dark colors: an own step after 1.0 (ROADMAP).
+      - dependency-name: "@xyflow/react"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
