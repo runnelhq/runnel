@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -67,6 +68,8 @@ type installOptions struct {
 	editor bool
 	// environment is the environment of the service (ADR 0031).
 	environment string
+	// noRestart, updatePassword and json: see installService (S85).
+	noRestart, updatePassword, json bool
 }
 
 // serviceConfig checks the options and works out the service for the project in root,
@@ -169,7 +172,11 @@ func newServiceInstallCommand() *cobra.Command {
 			"rights of the service account. To edit the project, use runnel serve --no-triggers --port <other>\n" +
 			"in your own account instead.\n\n" +
 			"With --environment, the service runs with that environment of the project: runs that name none\n" +
-			"use it, and triggers of other environments are inactive (e.g. test and prod on two computers).",
+			"use it, and triggers of other environments are inactive (e.g. test and prod on two computers).\n\n" +
+			"If the service is installed already, install changes it to the given options instead (for tools\n" +
+			"like Ansible or DSC): it reports what changed, and restarts a running service only after a change\n" +
+			"(not with --no-restart). The password of an account is asked for again only if the account\n" +
+			"changes or with --update-password; in scripts it is read from stdin. --json prints the result.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := "."
@@ -194,29 +201,7 @@ func newServiceInstallCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if winsvc.NeedsPassword(c.Account) {
-				if c.Password, err = winsvc.ReadPassword(cmd.OutOrStdout(), cmd.InOrStdin(), fmt.Sprintf("Password for %s: ", c.Account)); err != nil {
-					return err
-				}
-			}
-			if err := winsvc.Install(c); err != nil {
-				return err
-			}
-			cmd.Printf("Installed service %s for the project %s\n", o.name, root)
-			cmd.Printf("  account %s, start %s, http://127.0.0.1:%d, stop timeout %s\n", c.Account, o.start, o.port, o.stopTimeout)
-			if o.environment != "" {
-				cmd.Printf("  environment %s: triggers of other environments are inactive\n", o.environment)
-			}
-			if o.editor {
-				cmd.Printf("  editor on (--editor): anyone on this computer can change and start workflows as %s\n", c.Account)
-			} else {
-				cmd.Printf("  editor off: health and metrics only; edit with runnel serve --no-triggers --port %d\n", editPort(o.port))
-			}
-			cmd.Printf("  log %s (%s, level %s)\n", serviceLogFile(o.name, o.log.file), o.log.format, o.log.level)
-			cmd.Printf("  run history in %s\n", c.HistoryDir)
-			cmd.Printf("  local secrets in %s (runnel secret set --service)\n", c.SecretsDir)
-			cmd.Printf("Start it with: runnel service start%s\n", nameOpt(o.name))
-			return nil
+			return installService(cmd, o, c)
 		},
 	}
 	nameFlag(cmd, &o.name)
@@ -230,6 +215,9 @@ func newServiceInstallCommand() *cobra.Command {
 	historyDirFlag(cmd, &o.historyDir, `%ProgramData%\runnel\history`)
 	logFlags(cmd, &o.log)
 	logFileFlags(cmd, &o.log, `%ProgramData%\runnel\logs\<name>.log`)
+	cmd.Flags().BoolVar(&o.noRestart, "no-restart", false, "after a change, do not restart a running service (it uses the change at its next start)")
+	cmd.Flags().BoolVar(&o.updatePassword, "update-password", false, "ask for the password of the account again, e.g. after it was changed")
+	cmd.Flags().BoolVar(&o.json, "json", false, "print the result as JSON (created, changed, changes, restarted)")
 	return cmd
 }
 
@@ -300,6 +288,7 @@ func newServiceStopCommand() *cobra.Command {
 
 func newServiceStatusCommand() *cobra.Command {
 	var name string
+	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "status",
 		Short: "Show the state of the service",
@@ -312,16 +301,26 @@ func newServiceStatusCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cmd.Printf("Service:  %s (%s)\n", info.Name, info.DisplayName)
-			cmd.Printf("State:    %s\n", info.State)
-			cmd.Printf("Start:    %s\n", info.Start)
-			cmd.Printf("Account:  %s\n", info.Account)
-			cmd.Printf("Command:  %s\n", info.Command)
-			cmd.Printf("Log:      %s\n", filepath.Join(winsvc.LogDir(), name+".log"))
+			st := statusOf(info, winsvc.LogDir())
+			if asJSON {
+				enc := json.NewEncoder(cmd.OutOrStdout())
+				enc.SetIndent("", "  ")
+				return enc.Encode(st)
+			}
+			cmd.Printf("Service:  %s (%s)\n", st.Name, st.DisplayName)
+			cmd.Printf("State:    %s\n", st.State)
+			cmd.Printf("Start:    %s\n", st.Start)
+			cmd.Printf("Account:  %s\n", st.Account)
+			if st.Project != "" {
+				cmd.Printf("Project:  %s%s\n", st.Project, environmentNote(st.Options["environment"]))
+			}
+			cmd.Printf("Command:  %s\n", st.Command)
+			cmd.Printf("Log:      %s\n", st.Log)
 			return nil
 		},
 	}
 	nameFlag(cmd, &name)
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the state and the options of the service as JSON")
 	return cmd
 }
 

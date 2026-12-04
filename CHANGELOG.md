@@ -9,6 +9,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Dienst erneut installieren** (S85): `runnel service install` passt einen vorhandenen Dienst gleichen Namens an,
+  statt mit „already installed“ abzubrechen, und meldet, was sich geändert hat; ein laufender Dienst startet nur bei
+  einer Änderung an Programm, Optionen, Konto oder Passwort neu (`--no-restart`). Neu sind `--json` (mit `changed` und
+  `changes`), `--update-password` (Passwort ohne Abfrage über stdin) und `runnel service status --json` mit Konto,
+  Starttyp, Projekt und Optionen des Dienstes.
 - **Environment des Servers** (S84, [ADR 0031](docs/adr/0031-environment-des-servers.md)): `runnel serve`,
   `runnel service install` und `runnel triggers` kennen `--environment <name>`. Ein Server mit `--environment prod`
   nutzt `prod` für jeden Lauf ohne Environment (Trigger ohne `environment:`, Läufe aus dem Editor) statt

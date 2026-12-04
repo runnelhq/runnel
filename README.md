@@ -152,6 +152,14 @@ Läuft dasselbe Projekt auf mehreren Rechnern, sagt `--environment` dem Dienst, 
 Produktivrechner: Läufe ohne Environment nutzen es, Trigger mit einem anderen `environment:` startet dieser Dienst
 nicht. `runnel triggers --environment prod D:\flows` zeigt vorab, welche Trigger dort aktiv sind.
 
+`runnel service install` lässt sich beliebig oft aufrufen, z. B. aus Ansible oder PowerShell DSC: Ist der Dienst schon
+installiert, passt es ihn an die Optionen an und meldet, was sich geändert hat (`up to date` bzw. `Changed service …:
+options`); ein laufender Dienst startet nur neu, wenn sich Programm, Optionen, Konto oder Passwort geändert haben
+(`--no-restart` verhindert das). Das Passwort eines Kontos `DOMAIN\user` wird nur beim ersten Installieren, bei einem
+anderen Konto oder mit `--update-password` abgefragt und lässt sich über stdin übergeben. `--json` gibt das Ergebnis
+mit `changed` und `changes` aus, `runnel service status --json` den Ist-Zustand mit Konto, Starttyp, Projekt und den
+Optionen des Dienstes.
+
 ```bash
 runnel health
 ```
