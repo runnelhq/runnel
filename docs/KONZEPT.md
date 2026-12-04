@@ -309,9 +309,9 @@ flowchart LR
 |---|---|---|
 | Neues Projekt | `runnel init [ordner] [--name <name>] [--force]` (seit R9) | Legt `project.yaml`, die Ordner `workflows/`, `pipelines/`, `triggers/`, `environments/`, `connections/`, das Environment `dev`, einen Beispiel-Workflow und `.gitignore` an. Exit-Code: 0 angelegt, 1 Datei nicht schreibbar, 2 nichts angelegt (Ordner nicht leer, ungültiger Name, falscher Aufruf); `--force` ergänzt nur fehlende Dateien |
 | Einmal-Ausführung | `runnel run <datei> [--environment prod] [--param k=v]` (`--run-config` mit S42, Backlog) | Aufgabenplanung, CI, Skripte. Exit-Code: 0 erfolgreich, 1 fehlgeschlagen, 2 nicht gestartet (auch bei falschem Aufruf, seit R5a), 130 abgebrochen |
-| Server | `runnel serve [projektordner] [--port 7300] [--triggers 127.0.0.1:7301] [--stop-timeout]` | Editor + Scheduler + HTTP-Trigger (eigener Listener). Ohne Projekt im Ordner und darüber startet er trotzdem; der Editor zeigt „No project here“ und legt mit „Create project“ ein Projekt wie `runnel init` im Ordner des Servers an, danach bedient der Server es ohne Neustart (seit R10) |
+| Server | `runnel serve [projektordner] [--port 7300] [--triggers 127.0.0.1:7301] [--stop-timeout] [--no-triggers]` | Editor + Scheduler + HTTP-Trigger (eigener Listener). Ohne Projekt im Ordner und darüber startet er trotzdem; der Editor zeigt „No project here“ und legt mit „Create project“ ein Projekt wie `runnel init` im Ordner des Servers an, danach bedient der Server es ohne Neustart (seit R10). `--no-triggers`: Trigger nur anzeigen, nicht starten – zum Bearbeiten, während der Windows-Dienst sie ausführt |
 | Desktop | `runnel desktop` (geplant) | Server + WebView2-Fenster (Einzelplatz) |
-| Windows-Dienst | `runnel service install/start/stop/status/uninstall` (seit S41) | Dauerbetrieb auf Server |
+| Windows-Dienst | `runnel service install/start/stop/status/uninstall` (seit S41) | Dauerbetrieb auf Server; auf `--port` nur Zustand und Metriken, der Editor nur mit `--editor` |
 | Validierung | `runnel validate <datei/ordner>` (Workflows, Pipelines, Trigger) | Lint/Prüfung in CI. Exit-Code: 0 keine Fehler, 1 Fehler gefunden (mit `--strict` auch Warnungen), 2 nichts geprüft (falscher Aufruf, Pfad fehlt; seit R5a) |
 | Trigger anzeigen | `runnel triggers [projektordner]` | Trigger mit Zeitplan und nächstem Zeitpunkt |
 | Läufe anzeigen | `runnel runs [projektordner] [lauf-id] [--status] [--path] [--trigger] [--before] [--limit] [--json]` (seit S26b) | Läufe aus der Run-Historie (Server, Dienst, `runnel run`), einer mit Knoten und Log |
@@ -1122,7 +1122,7 @@ genau einem Anbieter – Runnel selbst, einem Plugin oder einer MCP-Connection (
 | Thema | Lösung |
 |---|---|
 | Netzwerk | Server bindet standardmäßig nur an `127.0.0.1` und nimmt nur Anfragen an `localhost`/`127.0.0.1` ohne fremden `Origin` an (Schutz vor DNS-Rebinding und Anfragen fremder Webseiten). Für Netzzugriff auf den Editor später `--listen 0.0.0.0:7300` + TLS (S40b, Backlog). HTTP-Trigger haben einen eigenen Listener, im Netz nur mit TLS (seit S40a) |
-| Authentifizierung | **Keine Benutzerverwaltung** ([ADR 0005](adr/0005-mehrbenutzerbetrieb.md)). Lokal-Modus ohne Zugangsschutz; im Netzmodus (S40b) ein gemeinsamer Zugangsschlüssel für den Server (+ TLS), gleichzeitig nutzbar als API-Token. HTTP-Trigger: Token je Trigger oder `auth: none` (seit S38a), HMAC-Signatur über den Body (seit S38d) |
+| Authentifizierung | **Keine Benutzerverwaltung** ([ADR 0005](adr/0005-mehrbenutzerbetrieb.md)). Lokal-Modus ohne Zugangsschutz, deshalb bietet der Windows-Dienst den Editor nur mit `--editor` an (B1 des [Bedrohungsmodells](BEDROHUNGSMODELL.md)); im Netzmodus (S40b) ein gemeinsamer Zugangsschlüssel für den Server (+ TLS), gleichzeitig nutzbar als API-Token. HTTP-Trigger: Token je Trigger oder `auth: none` (seit S38a), HMAC-Signatur über den Body (seit S38d) |
 | Mehrere Browser | Ein Server, beliebig viele Editoren; Konfliktschutz per ETag, Live-Hinweis bei Änderungen anderswo, Zusammenarbeit über Git |
 | Secrets | Über Secret-Quellen ([ADR 0022](adr/0022-connections-secrets.md)): lokaler Store je Projekt außerhalb des Projektordners, verschlüsselt mit AES-256-GCM, Schlüssel aus `RUNNEL_MASTER_KEY` (seit S39d1), unter Windows ohne ihn seit S39d2 per **DPAPI** (Benutzer bzw. Rechner für den Dienst, dessen Ordner nur Administratoren, SYSTEM und das Konto des Dienstes lesen); ein gesetzter `RUNNEL_MASTER_KEY` hat auch unter Windows Vorrang, etwa für Umzug, portablen Betrieb oder CI, schützt aber schwächer als DPAPI); dazu Umgebungsvariablen und später Tresore. `${secret:…}` nur in Connections, Secret-Quellen und `secret`-Feldern; Pflege mit `runnel secret`, im Editor nur setzen und löschen, nie anzeigen (API seit S39g1: nur `local`, nicht beim Windows-Dienst, später im Netzbetrieb nur mit `--allow-secret-changes`) |
 | Secrets im Log | Automatische Maskierung aller aufgelösten Secret-Werte in Logs, Fehlermeldungen, Vorschauen und Ergebnissen (exakter Wert, ab 4 Zeichen) |
@@ -1581,6 +1581,11 @@ Sortieren/Gruppieren großer Datenmengen: externes Sortieren mit temporären Dat
 - **Dienst** (seit S41): `runnel service install D:\flows` registriert über den Service Control Manager einen Dienst,
   der das Projekt wie `runnel serve` bedient und seine Trigger ausführt. `runnel service start|stop|status|uninstall`
   steuern ihn; Installieren, Entfernen, Starten und Stoppen brauchen eine Konsole „als Administrator“.
+  - **Ohne Editor:** Der Dienst bietet auf `--port` nur `/api/v1/health`, `/api/v1/version` und `/metrics`. Die
+    Editor-API hat keine Anmeldung; im Dienst könnte jeder Prozess des Rechners darüber Workflows mit den Rechten des
+    Dienstkontos ändern und starten ([Bedrohungsmodell](BEDROHUNGSMODELL.md), B1). Bearbeitet wird mit
+    `runnel serve --no-triggers --port 7310` unter dem eigenen Konto; der Dienst übernimmt geänderte Dateien ohne
+    Neustart. `--editor` schaltet den Editor im Dienst ein (nur auf Rechnern ohne weitere Benutzer).
   - **Name:** `--name` (Standard `runnel`) unterscheidet mehrere Dienste, z. B. einen je Projekt mit eigenem `--port`
     und – wenn das Projekt HTTP-Trigger hat – eigenem `--triggers` (Standard `127.0.0.1:7301`).
   - **Konto:** standardmäßig `NT AUTHORITY\LocalService` (wenige Rechte, kein Passwort; Netzfreigaben nur, wenn sie

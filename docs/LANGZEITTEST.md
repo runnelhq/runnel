@@ -164,11 +164,12 @@ Erwartet: `3 workflow files, 1 pipeline file and 4 trigger files checked: 0 erro
 ## 2. Einrichten (Konsole als Administrator)
 
 Der Dienst läuft als LocalService und muss im Projekt schreiben (`out`) und löschen (`inbox`) dürfen. Das Log wird
-klein rotiert, damit die Rotation im Test mehrmals greift:
+klein rotiert, damit die Rotation im Test mehrmals greift. `--editor` schaltet den Editor im Dienst ein, damit man die
+Läufe am Tag 1 ansehen kann; in der VM ist niemand sonst angemeldet:
 
 ```powershell
 icacls C:\runnel-soak /grant "NT AUTHORITY\LocalService:(OI)(CI)M"
-.\runnel.exe service install C:\runnel-soak --log-max-size 1MB --log-files 3
+.\runnel.exe service install C:\runnel-soak --editor --log-max-size 1MB --log-files 3
 .\runnel.exe service start
 .\runnel.exe health --service-name runnel
 ```

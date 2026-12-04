@@ -21,6 +21,15 @@ func TestServiceConfig(t *testing.T) {
 		c.TLSDir != winsvc.TLSDir() || c.DisplayName != "Runnel (runnel-import)" || c.Description != `Runnel server for the project D:\flows (http://127.0.0.1:7301)` {
 		t.Errorf("config %+v", c)
 	}
+	// The editor only with --editor (B1 of the threat model).
+	o.editor = true
+	if c, err := serviceConfig(o, `D:\flows`, "runnel.exe"); err != nil || !slices.Contains(c.Args, "--editor") {
+		t.Errorf("--editor: %v %q", err, c.Args)
+	}
+	o.editor = false
+	if editPort(7300) != 7310 || editPort(65530) != 65520 {
+		t.Errorf("edit ports %d %d", editPort(7300), editPort(65530))
+	}
 	for _, c := range []struct {
 		change func(*installOptions)
 		want   string

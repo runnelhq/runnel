@@ -70,3 +70,13 @@ für manuelle Starts, Abbrüche und Dateiänderungen über den Editor. Für fach
 Webhooks sind im Trigger-Typ `http` aufgegangen ([ADR 0018](0018-http-trigger.md)). Sie laufen auf einem eigenen
 Listener, getrennt vom Editor, mit eigenem Token je Trigger (HMAC später); für den Zugriff aus dem Netz genügt TLS für
 diesen Listener (S40a) – der Zugangsschlüssel des Editors (S40b) ist dafür nicht nötig.
+
+## Nachtrag 2026-12-04 (Bedrohungsmodell, B1): Windows-Dienst ohne Editor
+
+Die Annahme „lokal = vertrauenswürdig“ gilt nicht für den Windows-Dienst: Er läuft dauerhaft mit einem eigenen Konto,
+und jeder Prozess des Rechners hätte über die Editor-API auf `127.0.0.1` Workflows mit dessen Rechten ändern und
+starten können ([Bedrohungsmodell](../BEDROHUNGSMODELL.md), B1). Deshalb bietet der Dienst auf seinem Port nur noch
+`/api/v1/health`, `/api/v1/version` und `/metrics`; den Editor gibt es dort nur mit `runnel service install --editor`.
+Bearbeitet wird mit `runnel serve --no-triggers` unter dem eigenen Konto: Dieser Server zeigt die Trigger, startet
+aber keine Läufe und öffnet keinen Listener, denn das tut der Dienst. Das ist keine neue Sicherheitsgrenze, sondern
+verkleinert die bestehende; der lokale Zugangsschlüssel für den Editor bleibt offen (eigene ADR, vor 1.0).

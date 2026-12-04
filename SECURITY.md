@@ -18,7 +18,9 @@ Korrekturen.
 
 - Der Server (Editor und API) lauscht nur auf `127.0.0.1`; Netzwerkbetrieb des Editors folgt mit S40b. Die API hat
   lokal keine Anmeldung: Auf einem Rechner, den sich mehrere Personen teilen (Remote Desktop, Terminalserver), kann
-  jeder angemeldete Benutzer einen laufenden Editor oder Dienst steuern (Bedrohungsmodell, Befund B1).
+  jeder angemeldete Benutzer einen laufenden Editor steuern (Bedrohungsmodell, Befund B1). Der Windows-Dienst bietet
+  den Editor deshalb nur mit `runnel service install --editor`; bearbeitet wird mit `runnel serve --no-triggers`
+  unter dem eigenen Konto.
 - HTTP-Trigger haben einen eigenen Listener: Standard lokal, im Netz nur mit TLS (außer ausdrücklich
   `--triggers-insecure`), je Trigger ein Token (`Authorization: Bearer`) oder ausdrücklich `auth: none`
   ([ADR 0018](docs/adr/0018-http-trigger.md)).

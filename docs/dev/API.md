@@ -16,6 +16,13 @@ angelegt ist, antworten nur `/version`, `/health`, `/metrics`, `/project` und de
 `project.yaml` auf anderem Weg entsteht, z. B. mit `runnel init` im Terminal – bedient der Server das Projekt wie nach
 einem Start, mit Run-Historie und Triggern, ohne Neustart. Der Windows-Dienst braucht weiterhin ein Projekt.
 
+**Windows-Dienst ohne Editor:** Der Dienst bietet nur `GET /api/v1/version`, `/api/v1/health`, `/api/v1/metrics` und
+`/metrics`; alle übrigen Pfade, auch der Editor unter `/`, antworten `404` mit
+`{"error": "the editor is off for this service; …", "code": "editor_off"}` (Bedrohungsmodell, B1). Den Editor im
+Dienst schaltet `runnel service install --editor` ein. Zum Bearbeiten neben dem Dienst gibt es
+`runnel serve --no-triggers`: Der Server lädt und zeigt die Trigger (`GET /triggers` ohne `next`, `http` fehlt),
+startet aber keine Läufe und öffnet keinen Listener.
+
 Außerhalb von `/api/v1` liefert der Server den eingebetteten Editor aus ([EDITOR.md](EDITOR.md)); einzige Ausnahme ist
 `GET /metrics` (seit S43b, gleich `/api/v1/metrics`, siehe [Metriken](#metriken-metrics)).
 
@@ -127,7 +134,7 @@ im Monitoring). Die Prüfungen:
 
 | Prüfung | `ok` | `degraded` | `fail` |
 |---|---|---|---|
-| `scheduler` | Scheduler der Trigger läuft | – | läuft nicht (z. B. beim Beenden) |
+| `scheduler` | Scheduler der Trigger läuft, oder ist mit `--no-triggers` aus (`scheduler.off`, Meldung `off (--no-triggers), …`) | – | läuft nicht (z. B. beim Beenden) |
 | `triggers` | alle Trigger-Dateien geladen | eine Trigger-Datei hat Fehler und ist nicht aktiv (Datei und Meldung in `scheduler.problems`, Format wie `/validate`) | – |
 | `runs` | – | der letzte beendete Lauf eines aktiven Triggers ist fehlgeschlagen, oder sein letzter Start war nicht möglich | – |
 | `history` | Run-Historie schreibbar, oder ausgeschaltet (Läufe nur im Speicher) | – | sie ließ sich nicht öffnen, oder der letzte Schreibvorgang schlug fehl |
@@ -136,7 +143,8 @@ im Monitoring). Die Prüfungen:
 | `certificate` (nur mit HTTPS) | gültig noch mindestens 14 Tage | läuft in weniger als 14 Tagen ab oder ist abgelaufen | – |
 
 Weitere Angaben: `uptimeSeconds` seit `startedAt` (bis R5c `uptime`); `scheduler.triggers` geladene, `active` davon
-eingeschaltete Trigger; `runs.running` laufende Läufe, `lastFailed` der letzte fehlgeschlagene Lauf seit dem Start
+eingeschaltete Trigger; `scheduler.off` ist `true` bei `runnel serve --no-triggers` (sonst fehlt es), dann gibt es keine
+Prüfung `listener`; `runs.running` laufende Läufe, `lastFailed` der letzte fehlgeschlagene Lauf seit dem Start
 mit der Datei in `path` (bis R5c `file`; auch von Hand gestartete; sie ändern den Status nicht), `onErrorQueue` fehlgeschlagene Läufe, die auf ihren Fehler-Workflow warten
 (ADR 0027); `history.sizeBytes` mit dem Write-Ahead-Log; `disk.path` der Datenordner (Ordner der Run-Historien, ohne
 Historie der Projektordner); `listener.notAfter` das Ende des Zertifikats, bei eigenen Zertifikaten das zuletzt

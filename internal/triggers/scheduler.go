@@ -51,6 +51,9 @@ type Options struct {
 	// Secrets is the local secret store the triggers read their secrets from (token or
 	// HMAC secret of http triggers, ADR 0022); nil: not available.
 	Secrets model.LocalSecrets
+	// Off loads and lists the triggers but starts no runs and opens no listener, e.g.
+	// while another server or the Windows service runs them (runnel serve --no-triggers).
+	Off bool
 }
 
 // Scheduler starts the runs of the triggers of a project. Times missed while the
@@ -188,7 +191,7 @@ func (s *Scheduler) Reload() {
 		if prev != nil {
 			e.last, e.active = prev.last, prev.active
 		}
-		if t.IsEnabled() {
+		if t.IsEnabled() && !s.opts.Off {
 			switch {
 			case t.Type == model.TriggerFile && prev != nil && prev.files != nil && sameWatch(prev.t, t):
 				e.files, e.next = prev.files, prev.next
@@ -212,7 +215,7 @@ func (s *Scheduler) Reload() {
 			active++
 		}
 	}
-	if s.opts.Listen != "" && !s.local() {
+	if s.opts.Listen != "" && !s.opts.Off && !s.local() {
 		for _, e := range s.entries {
 			if e.t.Type != model.TriggerHTTP || !e.t.IsEnabled() {
 				continue
@@ -226,7 +229,9 @@ func (s *Scheduler) Reload() {
 			}
 		}
 	}
-	if len(triggers) > 0 || len(problems) > 0 {
+	if s.opts.Off {
+		s.opts.Log(fmt.Sprintf("triggers: off, %d loaded, none started", len(triggers)))
+	} else if len(triggers) > 0 || len(problems) > 0 {
 		s.opts.Log(fmt.Sprintf("triggers: %d active, %d disabled, %d with problems", active, len(triggers)-active, len(problemFiles(problems))))
 	}
 }
@@ -454,6 +459,10 @@ func (s *Scheduler) Run(ctx context.Context) {
 	s.running.Store(true)
 	defer s.running.Store(false)
 	s.Reload()
+	if s.opts.Off {
+		s.watchFiles(ctx)
+		return
+	}
 	s.catchUp(s.opts.Now())
 	defer s.http.close()
 	for {
@@ -476,6 +485,26 @@ func (s *Scheduler) Run(ctx context.Context) {
 		}
 	}
 }
+
+// watchFiles reloads changed trigger files until ctx is done, for the list of the
+// triggers while they are off.
+func (s *Scheduler) watchFiles(ctx context.Context) {
+	t := time.NewTicker(PollInterval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if s.signature() != s.currentSig() {
+			s.Reload()
+		}
+	}
+}
+
+// Off reports whether the scheduler starts no runs (Options.Off).
+func (s *Scheduler) Off() bool { return s.opts.Off }
 
 // Running reports whether Run is running, i.e. triggers start their runs.
 func (s *Scheduler) Running() bool { return s.running.Load() }

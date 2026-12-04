@@ -32,6 +32,7 @@ func newServeCommand() *cobra.Command {
 	var listen listenerOptions
 	var historyDir string
 	var logOpts logOptions
+	var noTriggers bool
 	cmd := &cobra.Command{
 		Use:   "serve [project-dir]",
 		Short: "Start the server for a project (API for the editor)",
@@ -43,6 +44,8 @@ func newServeCommand() *cobra.Command {
 			"trigger files are picked up while it runs. HTTP triggers get their own listener (--triggers),\n" +
 			"opened once an http trigger is enabled. On the network it needs HTTPS: --triggers-tls auto creates\n" +
 			"a certificate once (in " + userTLSDir() + "), --triggers-cert and --triggers-key use an own one.\n" +
+			"With --no-triggers it starts no triggers and opens no listener: to edit a project while the\n" +
+			"Windows service runs its triggers (use another --port than the service).\n" +
 			"Stop it with Ctrl+C; running workflows are cancelled, after --stop-timeout if given.\n" +
 			"To run it as a Windows service, see \"runnel service install\".",
 		Args: cobra.MaximumNArgs(1),
@@ -62,11 +65,13 @@ func newServeCommand() *cobra.Command {
 			}
 			return runServer(cmd.Context(), serveConfig{Dir: dir, Port: port, StopTimeout: stopTimeout, Triggers: listen, TLSDir: userTLSDir(),
 				HistoryDir: historyDir, Logger: logger, Log: func(m string) { logger.Info(m) }, Warn: func(m string) { logger.Warn(m) },
-				Print: func(msg string) { cmd.Println(msg) }, StopHint: "; press Ctrl+C to stop", AllowNoProject: true, Secrets: userSecrets()})
+				Print: func(msg string) { cmd.Println(msg) }, StopHint: "; press Ctrl+C to stop", AllowNoProject: true, Secrets: userSecrets(),
+				NoTriggers: noTriggers})
 		},
 	}
 	cmd.Flags().IntVar(&port, "port", DefaultPort, "TCP port on 127.0.0.1 (0 picks a free port)")
 	listenerFlags(cmd, &listen)
+	cmd.Flags().BoolVar(&noTriggers, "no-triggers", false, "start no triggers and open no listener, e.g. while the Windows service runs them")
 	cmd.Flags().DurationVar(&stopTimeout, "stop-timeout", 0, "time running runs get to end when stopping, before they are cancelled (e.g. 30s; 0: cancel at once)")
 	historyDirFlag(cmd, &historyDir, defaultHistoryHint)
 	logFlags(cmd, &logOpts)
@@ -99,6 +104,10 @@ type serveConfig struct {
 	// Secrets is the local secret store of runs, triggers and the editor: that of the
 	// user ("runnel serve") or of the Windows service.
 	Secrets secretstore.Source
+	// NoTriggers starts no triggers and no listener ("runnel serve --no-triggers").
+	NoTriggers bool
+	// NoEditor serves only version, health and metrics (the service without --editor).
+	NoEditor bool
 }
 
 // findProject returns the project directory of dir: dir or the first directory above
@@ -149,13 +158,16 @@ func runServer(ctx context.Context, c serveConfig) error {
 	if err != nil {
 		return err
 	}
+	if c.NoTriggers {
+		c.Triggers = listenerOptions{}
+	}
 	tlsConfig, err := c.Triggers.tlsConfig(c.TLSDir, c.Log, c.Warn)
 	if err != nil {
 		return err
 	}
 	srv, err := server.Open(server.Options{Dir: root, Registry: actions.Builtin(), Transforms: transforms.Builtin(), Log: c.Log, Warn: c.Warn,
 		TriggerListen: c.Triggers.Address, TriggerTLS: tlsConfig, HistoryDir: c.HistoryDir, Logger: c.Logger,
-		Secrets: c.Secrets})
+		Secrets: c.Secrets, NoTriggers: c.NoTriggers, NoEditor: c.NoEditor})
 	if err != nil {
 		return err
 	}
@@ -196,7 +208,14 @@ func runServer(ctx context.Context, c serveConfig) error {
 	} else {
 		c.Print(fmt.Sprintf("No project in %s; open the editor to create one", root))
 	}
-	c.Print(fmt.Sprintf("Listening on http://%s (API under %s)%s", ln.Addr(), server.APIPrefix, c.StopHint))
+	if c.NoEditor {
+		c.Print(fmt.Sprintf("Listening on http://%s for health and metrics only, the editor is off (install with --editor to use it)%s", ln.Addr(), c.StopHint))
+	} else {
+		c.Print(fmt.Sprintf("Listening on http://%s (API under %s)%s", ln.Addr(), server.APIPrefix, c.StopHint))
+	}
+	if c.NoTriggers {
+		c.Print("Triggers are off (--no-triggers): they start no runs here")
+	}
 	srv.StartTriggers(ctx)
 	err = hs.Serve(ln)
 	if errors.Is(err, http.ErrServerClosed) {
