@@ -88,6 +88,46 @@ Wechsel des Zustands und Verlauf über die Zeit gehören nicht dazu; geprüft wi
 - **Sprache:** Go mit `sdk-go`. Den freien Platz liest Runnel für `/health` schon selbst (`internal/server/diskfree_*.go`).
 - **Später, nicht Teil des Plugins:** Grenzwerte und Meldung beim Wechsel brauchen einen Zustand zwischen Läufen im
   Kern (wäre ein Schritt der [Roadmap](ROADMAP.md) mit ADR).
+- **Ändern des Rechners** (Software, Registry, Konfigurationsdateien) gehört nicht in `plugin-system`, sondern in ein
+  eigenes Plugin mit eigener Freigabe: siehe [`plugin-machine`](#konfiguration-des-rechners-plugin-machine).
+
+### Konfiguration des Rechners (`plugin-machine`)
+
+Idee des Maintainers 2026-12-04: Den eigenen Rechner einrichten und pflegen wie mit Ansible oder PowerShell DSC, aber als
+Schritte eines Workflows – Software installieren und entfernen, Registry setzen, Konfigurationsdateien anpassen. Zielgruppe
+sind kleinere Umgebungen ohne solche Werkzeuge und Aufgaben, die an Daten oder Ereignisse gebunden sind (z. B. die INI
+einer Fachanwendung vor einem Import anpassen, nach einer neuen Datei eine Software aktualisieren). Name und Namensraum
+(`machine.*`) sind vorläufig.
+
+| Nr. | Baustein | Art | Inhalt |
+|---|---|---|---|
+| P40 | `machine.registry` | Action | Schlüssel bzw. Wert unter `HKLM`/`HKCU` (`path`, `name`, `type`: `string`, `expandString`, `dword`, `qword`, `multiString`, `binary`; `view: 64\|32`) mit `state: present\|absent` |
+| P41 | `machine.package` | Action | Software installieren bzw. entfernen: MSI (`msiexec` mit Protokoll, erkannt am ProductCode bzw. an Name und Version), EXE-Installer mit Argumenten und Erkennung über den Uninstall-Eintrag der Registry, später `winget`; `state: present\|absent`, `version`; Output mit `rebootRequired` (Exit-Code 3010) |
+| P42 | `machine.packages` | Transform | Installierte Software aus den Uninstall-Einträgen (64 und 32 Bit): `name`, `version`, `publisher`, `installDate`, `productCode`; nur lesen |
+| P43 | `machine.ini`, `machine.json-set`, `machine.xml-set` | Action | Einen Wert in einer Konfigurationsdatei setzen oder entfernen (Abschnitt und Schlüssel, JSON-Pfad, XPath); Kodierung, BOM und Zeilenenden bleiben, Kommentare in INI und XML auch; Sicherung der alten Datei auf Wunsch |
+| P44 | `machine.line` | Action | Eine Zeile in einer Textdatei sicherstellen oder entfernen (wie `lineinfile`: Muster, Position) |
+| P45 | `machine.env` | Action | Umgebungsvariable des Systems bzw. Benutzers setzen oder entfernen, `PATH` als Liste (Eintrag hinzufügen/entfernen) |
+| P46 | `machine.service-config` | Action | Starttyp, Konto und Beschreibung eines Windows-Dienstes (Starten und Stoppen: P34 in `plugin-system`) |
+
+- **Sollzustand statt Befehl:** Jede Action prüft zuerst und ändert nur bei Abweichung (idempotent). Output einheitlich
+  `changed` (bool), `before` und `after` (für Secrets nur maskiert), damit Workflows mit `core.check` bzw. Links darauf
+  reagieren können.
+- **Probelauf:** `check: true` je Action meldet, was sich ändern würde, ohne zu ändern. Ein Probelauf für einen ganzen
+  Workflow wäre eine Änderung am Kern (Schritt mit ADR) und gehört nicht dazu.
+- **Rechte und Sicherheit:** Fast alles braucht Administratorrechte, der Dienst als LocalService reicht nicht. Damit
+  kann ein Workflow den ganzen Rechner ändern; zusammen mit dem Editor ohne Anmeldung wäre das B1 des
+  [Bedrohungsmodells](BEDROHUNGSMODELL.md) in verschärfter Form. Vor der Umsetzung daher: Eintrag im Bedrohungsmodell,
+  Freigabe nur je Rechner (ADR 0019), Empfehlung „nur im Dienst ohne `--editor`“, und eine Eingrenzung in der
+  Freigabe bzw. in `with:` (erlaubte Registry-Pfade, Ordner, Paketquellen), damit eine Änderung im Projekt nicht
+  beliebige Stellen des Rechners erreicht. Ob die Eingrenzung den Kern braucht (Feld in `plugin.yaml`), klärt eine ADR.
+- **Umsetzung:** Go mit `sdk-go` über die Windows-API (`golang.org/x/sys/windows/registry`, `msiexec`), ohne
+  PowerShell; die Dateibausteine (P43, P44) auch unter Linux. Zu prüfen: Microsoft DSC v3 (`dsc.exe`, eigene Lizenz
+  prüfen) als Grundlage mit vielen fertigen Ressourcen – mehr Umfang, aber eine weitere Laufzeitabhängigkeit auf dem
+  Rechner und für viele Ressourcen PowerShell.
+- **Abgrenzung:** Kein Ersatz für Ansible, DSC oder Intune bei vielen Rechnern; nur der eigene Rechner, keine
+  Fernsteuerung anderer Rechner. Was heute schon geht: `shell.powershell` – das Plugin bringt Formulare, Prüfung vor
+  dem Lauf, `changed` und den Probelauf.
+- **Teilung:** zuerst P40 und P43 (häufig, ohne Installer-Eigenheiten), dann P41/P42, dann der Rest.
 
 ## Ideen für neue SDKs (nach 1.0)
 
