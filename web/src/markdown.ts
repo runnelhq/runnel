@@ -1,5 +1,4 @@
-import MarkdownIt from "markdown-it";
-import type Token from "markdown-it/lib/token.mjs";
+import MarkdownIt, { type Env } from "markdown-it";
 import type { Token as LineToken } from "./yaml";
 
 // Markdown documents of a project (E17, mockup design/mockups/e17-markdown.html): shown as a
@@ -50,8 +49,12 @@ const escape = (s: string) => md.utils.escapeHtml(s);
 
 // A link becomes an external link, a link to a file of the project (data-file), a missing
 // file (data-missing) or plain text (other schemes, anchors); link_close follows the kind.
-md.renderer.rules.link_open = (tokens: Token[], i: number, _o, env: { ctx: DocContext; links: string[] }) => {
-  const href = tokens[i].attrGet("href") ?? "";
+/** The env of md.render: the document and the kinds of the open links. */
+type RenderEnv = { ctx: DocContext; links: string[] };
+
+md.renderer.rules.link_open = (tokens, i, _o, e?: Env) => {
+  const env = e as RenderEnv;
+  const href = String(tokens[i].attrGet("href") ?? "");
   let kind: string;
   let html: string;
   if (external.test(href)) {
@@ -73,11 +76,12 @@ md.renderer.rules.link_open = (tokens: Token[], i: number, _o, env: { ctx: DocCo
   env.links.push(kind);
   return html;
 };
-md.renderer.rules.link_close = (_t, _i, _o, env: { links: string[] }) => `</${env.links.pop() ?? "a"}>`;
+md.renderer.rules.link_close = (_t, _i, _o, e?: Env) => `</${(e as RenderEnv).links.pop() ?? "a"}>`;
 
-md.renderer.rules.image = (tokens: Token[], i: number, _o, env: { ctx: DocContext }) => {
+md.renderer.rules.image = (tokens, i, _o, e?: Env) => {
+  const env = e as RenderEnv;
   const t = tokens[i];
-  const src = t.attrGet("src") ?? "";
+  const src = String(t.attrGet("src") ?? "");
   const alt = t.content;
   const path = external.test(src) || scheme.test(src) ? null : resolve(env.ctx.path, src);
   if (path !== null && env.ctx.files.has(path) && /\.(png|jpe?g|gif|webp)$/i.test(path)) {
@@ -89,7 +93,8 @@ md.renderer.rules.image = (tokens: Token[], i: number, _o, env: { ctx: DocContex
 
 /** The formatted view of a document as HTML (without HTML from the text). */
 export function renderMarkdown(text: string, ctx: DocContext): string {
-  return md.render(text, { ctx, links: [] });
+  const env: RenderEnv = { ctx, links: [] };
+  return md.render(text, env);
 }
 
 const linkPattern = /(!?\[[^\]]*\]\([^)]*\))/g;
