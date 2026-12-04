@@ -8,13 +8,28 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
 
 // ErrNotSupported is returned on systems other than Windows.
 var ErrNotSupported = errors.New(`runnel service is only available on Windows; elsewhere run "runnel serve" with the service manager of the system (e.g. systemd)`)
+
+// ErrNotInstalled is matched (errors.Is) by the error of a service that is not installed.
+var ErrNotInstalled = errors.New("service not installed")
+
+// NotInstalledError tells that a service is not installed; it matches ErrNotInstalled.
+type NotInstalledError struct{ Name string }
+
+func (e NotInstalledError) Error() string {
+	return fmt.Sprintf("service %q is not installed (install it with \"runnel service install\")", e.Name)
+}
+
+// Is makes errors.Is(err, ErrNotInstalled) true.
+func (e NotInstalledError) Is(target error) bool { return target == ErrNotInstalled }
 
 // DefaultName is the name of the service unless --name is given.
 const DefaultName = "runnel"
@@ -63,7 +78,46 @@ type Config struct {
 
 // Info describes an installed service.
 type Info struct {
-	Name, DisplayName, State, Start, Account, Command string
+	Name, DisplayName, Description, State, Start, Account string
+	// Command is the command line; Exe and Args are its parts.
+	Command string
+	Exe     string
+	Args    []string
+}
+
+// IsRunnel reports whether the service runs "runnel service run" (the command line
+// "runnel service install" writes), so that install may change it.
+func (i Info) IsRunnel() bool {
+	return len(i.Args) >= 2 && i.Args[0] == "service" && i.Args[1] == "run"
+}
+
+// Changes lists what installing c changes on the installed service i (S85): the
+// program, its arguments, the account, the start type, the display name and the
+// description. Empty: the service is installed as c describes it. Passwords cannot be
+// read back and are not compared.
+func Changes(i Info, c Config) []string {
+	var changes []string
+	add := func(changed bool, what string) {
+		if changed {
+			changes = append(changes, what)
+		}
+	}
+	add(!samePath(i.Exe, c.Exe), "program")
+	add(!slices.Equal(i.Args, c.Args), "options")
+	add(!strings.EqualFold(NormalizeAccount(i.Account), NormalizeAccount(c.Account)), "account")
+	start := c.Start
+	if start == "" {
+		start = StartDelayed
+	}
+	add(i.Start != start, "start")
+	add(i.DisplayName != c.DisplayName, "display name")
+	add(i.Description != c.Description, "description")
+	return changes
+}
+
+// samePath compares paths of Windows: case and the form (C:\a\..\b) do not matter.
+func samePath(a, b string) bool {
+	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
 }
 
 // Logger writes to the Event Viewer (application log, source = service name).

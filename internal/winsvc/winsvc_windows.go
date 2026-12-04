@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -52,7 +53,7 @@ func explain(err error, name string) error {
 	case errors.Is(err, windows.ERROR_ACCESS_DENIED):
 		return errors.New("access denied; run the command in a console started as administrator")
 	case errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST):
-		return fmt.Errorf("service %q is not installed (install it with \"runnel service install\")", name)
+		return NotInstalledError{Name: name}
 	case errors.Is(err, windows.ERROR_SERVICE_EXISTS):
 		return fmt.Errorf("service %q is already installed; remove it first with \"runnel service uninstall --name %s\" or choose another --name", name, name)
 	case errors.Is(err, windows.ERROR_SERVICE_LOGON_FAILED):
@@ -69,8 +70,9 @@ func open(m *mgr.Mgr, name string) (*mgr.Service, error) {
 	return s, nil
 }
 
-// Install registers the service, its recovery actions and its event source and
-// prepares the log folder.
+// Install registers the service, or – if it is installed already – changes it to c
+// (S85; a running service keeps its old settings until it is restarted). It sets the
+// recovery actions and the event source and prepares the folders of the service.
 func Install(c Config) error {
 	m, err := connect()
 	if err != nil {
@@ -78,27 +80,15 @@ func Install(c Config) error {
 	}
 	defer func() { _ = m.Disconnect() }()
 	account := NormalizeAccount(c.Account)
-	cfg := mgr.Config{
-		DisplayName:      c.DisplayName,
-		Description:      c.Description,
-		StartType:        mgr.StartAutomatic,
-		DelayedAutoStart: c.Start == StartDelayed || c.Start == "",
-		ServiceStartName: account,
-		Password:         c.Password,
-	}
-	if c.Start == StartManual {
-		cfg.StartType = mgr.StartManual
-	}
-	if account == AccountLocalSystem {
-		cfg.ServiceStartName = "" // LocalSystem
-	}
-	s, err := m.CreateService(c.Name, c.Exe, cfg, c.Args...)
+	s, created, err := createOrUpdate(m, c, account)
 	if err != nil {
-		return explain(err, c.Name)
+		return err
 	}
 	defer func() { _ = s.Close() }()
 	undo := func(cause error) error {
-		_ = s.Delete()
+		if created {
+			_ = s.Delete()
+		}
 		return cause
 	}
 	if err := s.SetRecoveryActions(recovery, recoveryReset); err != nil {
@@ -144,6 +134,83 @@ func Install(c Config) error {
 		}
 	}
 	return nil
+}
+
+// createOrUpdate creates the service, or changes the installed one of the same name if
+// it is a Runnel service; created tells which.
+func createOrUpdate(m *mgr.Mgr, c Config, account string) (*mgr.Service, bool, error) {
+	if s, err := m.OpenService(c.Name); err == nil {
+		if err := update(s, c, account); err != nil {
+			_ = s.Close()
+			return nil, false, err
+		}
+		return s, false, nil
+	}
+	cfg := mgr.Config{
+		DisplayName:      c.DisplayName,
+		Description:      c.Description,
+		StartType:        startType(c.Start),
+		DelayedAutoStart: c.Start == StartDelayed || c.Start == "",
+		ServiceStartName: account,
+		Password:         c.Password,
+	}
+	if account == AccountLocalSystem {
+		cfg.ServiceStartName = "" // LocalSystem
+	}
+	s, err := m.CreateService(c.Name, c.Exe, cfg, c.Args...)
+	if err != nil {
+		return nil, false, explain(err, c.Name)
+	}
+	return s, true, nil
+}
+
+func startType(start string) uint32 {
+	if start == StartManual {
+		return mgr.StartManual
+	}
+	return mgr.StartAutomatic
+}
+
+// update changes an installed service to c. Only Runnel services are changed, so that
+// a wrong --name cannot rewrite another program's service.
+func update(s *mgr.Service, c Config, account string) error {
+	cfg, err := s.Config()
+	if err != nil {
+		return explain(err, c.Name)
+	}
+	if args, err := commandArgs(cfg.BinaryPathName); err != nil || !(Info{Args: args}).IsRunnel() {
+		return fmt.Errorf("service %q is installed but does not run runnel (%s); choose another --name", c.Name, cfg.BinaryPathName)
+	}
+	cfg.BinaryPathName = syscall.EscapeArg(c.Exe)
+	for _, a := range c.Args {
+		cfg.BinaryPathName += " " + syscall.EscapeArg(a)
+	}
+	cfg.DisplayName, cfg.Description = c.DisplayName, c.Description
+	cfg.StartType, cfg.DelayedAutoStart = startType(c.Start), c.Start == StartDelayed || c.Start == ""
+	builtin := !NeedsPassword(account) && !strings.HasSuffix(account, "$")
+	before := cfg.ServiceStartName
+	cfg.ServiceStartName, cfg.Password = account, c.Password // an empty password keeps the one set
+	if err := s.UpdateConfig(cfg); err != nil {
+		return explain(err, c.Name)
+	}
+	if builtin && !strings.EqualFold(NormalizeAccount(before), account) {
+		// A built-in account has no password: clear the one of the previous account.
+		empty, _ := syscall.UTF16PtrFromString("")
+		if err := windows.ChangeServiceConfig(s.Handle, windows.SERVICE_NO_CHANGE, windows.SERVICE_NO_CHANGE, windows.SERVICE_NO_CHANGE,
+			nil, nil, nil, nil, nil, empty, nil); err != nil {
+			return explain(err, c.Name)
+		}
+	}
+	return nil
+}
+
+// commandArgs returns the arguments of a command line, without the program.
+func commandArgs(command string) ([]string, error) {
+	parts, err := windows.DecomposeCommandLine(command)
+	if err != nil || len(parts) == 0 {
+		return nil, err
+	}
+	return parts[1:], nil
 }
 
 // prepareTLSDir creates the folder of the self-signed certificate and protects it: it
@@ -343,7 +410,11 @@ func Status(name string) (Info, error) {
 	if err != nil {
 		return Info{}, explain(err, name)
 	}
-	info := Info{Name: name, DisplayName: c.DisplayName, State: stateName(st.State), Account: c.ServiceStartName, Command: c.BinaryPathName}
+	info := Info{Name: name, DisplayName: c.DisplayName, Description: c.Description, State: stateName(st.State), Account: c.ServiceStartName,
+		Command: c.BinaryPathName}
+	if parts, err := windows.DecomposeCommandLine(c.BinaryPathName); err == nil && len(parts) > 0 {
+		info.Exe, info.Args = parts[0], parts[1:]
+	}
 	switch {
 	case c.StartType == mgr.StartManual:
 		info.Start = StartManual

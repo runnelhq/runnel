@@ -103,3 +103,96 @@ func TestServiceRunFlagsInstallable(t *testing.T) {
 		}
 	})
 }
+
+// Installing again changes the service instead of failing (S85); the password is asked
+// for only for a new service, a changed account or with --update-password.
+func TestPlanInstall(t *testing.T) {
+	o := installOptions{name: "runnel", account: "LocalService", start: "delayed", port: DefaultPort, stopTimeout: DefaultStopTimeout}
+	c, err := serviceConfig(o, `D:\flows`, `C:\Tools\runnel.exe`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changes, ask, err := planInstall(nil, c, false); err != nil || changes != nil || ask {
+		t.Errorf("new: %v %v %v", changes, ask, err)
+	}
+	cur := winsvc.Info{Name: "runnel", DisplayName: c.DisplayName, Description: c.Description, Start: "delayed", Account: winsvc.AccountLocalService,
+		Exe: c.Exe, Args: slices.Clone(c.Args), Command: "runnel.exe service run …", State: "running"}
+	if changes, ask, err := planInstall(&cur, c, true); err != nil || len(changes) != 0 || ask {
+		t.Errorf("same: %v %v %v", changes, ask, err)
+	}
+	user := c
+	user.Account = `CORP\svc-runnel`
+	if changes, ask, err := planInstall(&cur, user, false); err != nil || strings.Join(changes, ",") != "account" || !ask {
+		t.Errorf("other account: %v %v %v", changes, ask, err)
+	}
+	cur.Account = user.Account
+	if changes, ask, _ := planInstall(&cur, user, false); len(changes) != 0 || ask {
+		t.Errorf("same user: %v %v", changes, ask)
+	}
+	if changes, ask, _ := planInstall(&cur, user, true); strings.Join(changes, ",") != "password" || !ask {
+		t.Errorf("--update-password: %v %v", changes, ask)
+	}
+	if needsRestart([]string{"description", "start", "display name"}) || !needsRestart([]string{"start", "options"}) || !needsRestart([]string{"password"}) {
+		t.Error("needsRestart")
+	}
+	other := winsvc.Info{Name: "runnel", Command: `C:\Other\app.exe --serve`, Args: []string{"--serve"}}
+	if _, _, err := planInstall(&other, c, false); err == nil || !strings.Contains(err.Error(), `service "runnel" is installed but does not run runnel (C:\Other\app.exe --serve); choose another --name`) {
+		t.Errorf("other program: %v", err)
+	}
+}
+
+// service status --json reads the project and the options from the command line.
+func TestStatusOf(t *testing.T) {
+	info := winsvc.Info{Name: "orders", DisplayName: "Runnel (orders)", State: "running", Start: "delayed", Account: winsvc.AccountLocalService,
+		Command: "…", Exe: `C:\Tools\runnel.exe`,
+		Args: []string{"service", "run", "--name", "orders", "--port", "7400", "--environment", "prod", "--editor", "--future-flag", `D:\flows\orders`}}
+	st := statusOf(info, `C:\ProgramData\runnel\logs`)
+	if st.Project != `D:\flows\orders` || st.Options["port"] != "7400" || st.Options["environment"] != "prod" || st.Options["editor"] != "true" ||
+		st.Options["name"] != "orders" || len(st.Options) != 4 || st.Program != `C:\Tools\runnel.exe` || st.Log != filepath.Join(`C:\ProgramData\runnel\logs`, "orders.log") {
+		t.Errorf("%+v", st)
+	}
+	info.Args = append(info.Args[:len(info.Args)-1], "--log-file", `E:\logs\o.log`, `D:\flows\orders`)
+	if st := statusOf(info, ""); st.Log != `E:\logs\o.log` {
+		t.Errorf("log %q", st.Log)
+	}
+	if st := statusOf(winsvc.Info{Name: "x", Args: []string{"service", "run"}}, ""); st.Project != "" || len(st.Options) != 0 {
+		t.Errorf("no arguments: %+v", st)
+	}
+	if st := statusOf(winsvc.Info{Name: "x", Args: []string{"--serve"}}, ""); st.Project != "" || st.Options != nil {
+		t.Errorf("other program: %+v", st)
+	}
+}
+
+// The result of install tells whether something changed and what to do next.
+func TestPrintInstall(t *testing.T) {
+	o := installOptions{name: "orders", account: "LocalService", start: "delayed", port: 7400, stopTimeout: DefaultStopTimeout}
+	c, err := serviceConfig(o, `D:\flows`, `C:\Tools\runnel.exe`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		res  installResult
+		want []string
+	}{
+		{installResult{Project: `D:\flows`, Created: true, Changed: true, State: "stopped"},
+			[]string{`Installed service orders for the project D:\flows`, "Start it with: runnel service start --name orders"}},
+		{installResult{Project: `D:\flows`, State: "running"}, []string{`Service orders for the project D:\flows is up to date, nothing changed`}},
+		{installResult{Project: `D:\flows`, Changed: true, Changes: []string{"options"}, Restarted: true, State: "running"},
+			[]string{`Changed service orders for the project D:\flows: options`, "Restarted the service; it runs with the new settings"}},
+		{installResult{Project: `D:\flows`, Changed: true, Changes: []string{"account"}, State: "running"},
+			[]string{"still runs with the old settings (--no-restart)"}},
+		{installResult{Project: `D:\flows`, Changed: true, Changes: []string{"description"}, State: "running"},
+			[]string{`Changed service orders for the project D:\flows: description`}},
+	} {
+		var b strings.Builder
+		printInstall(&b, o, c, tt.res)
+		for _, w := range tt.want {
+			if !strings.Contains(b.String(), w) {
+				t.Errorf("%+v: output lacks %q:\n%s", tt.res, w, b.String())
+			}
+		}
+		if !tt.res.Created && tt.res.State == "running" && strings.Contains(b.String(), "Start it with") {
+			t.Errorf("running service told to start:\n%s", b.String())
+		}
+	}
+}

@@ -1593,6 +1593,13 @@ Sortieren/Gruppieren großer Datenmengen: externes Sortieren mit temporären Dat
     sagt dem Dienst, welches Environment er ist. Läufe ohne Environment (auch Trigger ohne `environment:`) nutzen es,
     Trigger eines anderen Environments sind geladen, aber nicht aktiv. So läuft ein Projekt aus Git auf Test- und
     Produktivrechner mit derselben `project.yaml`.
+  - **Erneut installieren** (seit S85): `runnel service install` passt einen vorhandenen Runnel-Dienst gleichen Namens
+    an (Programm, Optionen, Konto, Starttyp, Anzeigename, Beschreibung) und meldet die Änderungen, mit `--json` als
+    `changed` und `changes`. Ein laufender Dienst startet nur bei geändertem Programm, Optionen, Konto oder Passwort
+    neu (`--no-restart` verhindert das). Das Passwort eines Benutzerkontos wird nur beim Anlegen, bei einem anderen
+    Konto oder mit `--update-password` gelesen (ohne Konsole aus stdin). Einen Dienst gleichen Namens, der nicht
+    `runnel service run` ausführt, ändert es nicht. `runnel service status --json` liefert den Ist-Zustand. So eignen
+    sich beide Befehle für Werkzeuge mit Soll-Zustand wie Ansible oder PowerShell DSC (Anleitung: S86).
   - **Name:** `--name` (Standard `runnel`) unterscheidet mehrere Dienste, z. B. einen je Projekt mit eigenem `--port`
     und – wenn das Projekt HTTP-Trigger hat – eigenem `--triggers` (Standard `127.0.0.1:7301`).
   - **Konto:** standardmäßig `NT AUTHORITY\LocalService` (wenige Rechte, kein Passwort; Netzfreigaben nur, wenn sie
