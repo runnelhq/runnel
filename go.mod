@@ -6,7 +6,7 @@ toolchain go1.26.11
 
 require (
 	github.com/dop251/goja v0.0.0-20261125210501-5e92a7e24d0c
-	github.com/expr-lang/expr v1.17.8 // update only if TestExprLangAssumptions passes, after a review of internal/expr/exprlang_internals.go
+	github.com/expr-lang/expr v1.18.1 // update only if TestExprLangAssumptions passes, after a review of internal/expr/exprlang_internals.go
 	github.com/fclairamb/ftpserverlib v0.33.3
 	github.com/goccy/go-yaml v1.19.2
 	github.com/jackc/pgx/v5 v5.13.0
