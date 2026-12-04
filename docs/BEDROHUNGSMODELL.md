@@ -1,0 +1,190 @@
+# Bedrohungsmodell
+
+Stand: 2026-12-04 (vor 1.0). Dieses Dokument fasst zusammen, was Runnel schützt, wem es vertraut, wo Angriffe ansetzen
+können und welche Maßnahmen dagegen wirken. Die Entscheidungen selbst stehen in den ADRs (Abschnitte „Sicherheit“) und
+im [Konzept, Kap. 8](KONZEPT.md#8-sicherheit); hier sind sie nach Angriffsfläche geordnet, mit Verweisen auf Code und
+Tests. Offene Punkte stehen in [Abschnitt 5](#5-befunde).
+
+Schwachstellen meldet man nach [SECURITY.md](../SECURITY.md). Wer eine neue Angriffsfläche schafft (Endpunkt, Listener,
+Eingabeformat, ausgehende Verbindung, Ausführung von Code), ergänzt dieses Dokument im selben PR
+([AGENTS.md, Abschnitt „Sicherheit“](../AGENTS.md#sicherheit)).
+
+## 1. Was geschützt wird
+
+| Wert | Wo | Warum schützenswert |
+|---|---|---|
+| **Rechner und Konto** des Runnel-Prozesses | Benutzer (`runnel serve`, `runnel run`) oder Dienstkonto (`runnel service`) | Läufe starten Programme, lesen und schreiben Dateien und erreichen das Netz mit diesen Rechten |
+| **Secrets** | lokaler Store (`%LOCALAPPDATA%` bzw. `%ProgramData%\runnel\secrets`), Umgebungsvariablen, Tresore | Zugänge zu Datenbanken, APIs, Mail, SFTP |
+| **Geschäftsdaten** | Ein- und Ausgabedateien, Datenbanken, Run-Historie, Logs, Schrittdaten im Editor | Inhalte der Integrationen, oft personenbezogen |
+| **Projektdateien** | Projektordner (Git) | Sie *sind* der Code: wer sie ändert, bestimmt, was läuft |
+| **Verfügbarkeit** | Server, Trigger, Dienst | Zeitgesteuerte und ausgelöste Läufe müssen laufen |
+
+## 2. Vertrauensgrenzen und Annahmen
+
+1. **Projektdateien sind Code.** Workflows, Pipelines, Skripte und Plugins laufen mit den Rechten des Prozesses. Wer
+   Projektdateien schreiben darf, darf Programme starten; es gibt keine Sandbox und keinen Freigabe-Schalter für
+   `shell.*` ([ADR 0023](adr/0023-programme-powershell.md)). Die Sandbox von `core.script` schützt vor Versehen, nicht
+   vor Absicht ([ADR 0028](adr/0028-javascript-core-script.md)).
+2. **Werte von außen sind Daten, nie Code.** Parameter aus HTTP-Triggern, Datensätze aus Dateien und Antworten von
+   APIs werden nie als Ausdruck, `${…}`, SQL, Skript oder Ziel außerhalb des Projekts ausgewertet
+   ([ADR 0006](adr/0006-ausdruckssprache.md), [ADR 0008](adr/0008-ausfuehrungsvarianten.md)).
+3. **Wer den Editor erreicht, darf alles** – ansehen, ändern, starten, Secrets setzen (nicht lesen). Es gibt keine
+   Benutzer und Rollen ([ADR 0005](adr/0005-mehrbenutzerbetrieb.md)). Der Editor ist deshalb nur über
+   `127.0.0.1` erreichbar; der Netzbetrieb mit Zugangsschlüssel folgt mit S40b.
+4. **Das Konto bestimmt die Reichweite.** Für den Dienst wird ein eigenes Konto mit den nötigen Rechten empfohlen
+   (Standard `LocalService`), nicht `LocalSystem`.
+5. **Plugins sind fremder Code mit den Rechten von Runnel** und laufen erst nach Freigabe je Projekt und Rechner
+   ([ADR 0019](adr/0019-plugin-protokoll.md)).
+
+Grenzen in der Übersicht:
+
+```
+ Internet / Netz ──► HTTP-Trigger-Listener (Token/HMAC, TLS) ──► Lauf (Werte nur als Daten)
+ Browser (Webseiten) ──✕ Origin/Host-Prüfung ──► Editor-API auf 127.0.0.1 ──► Dateien, Läufe, Secrets setzen
+ Lokale Prozesse/Benutzer ──────────────────────► Editor-API auf 127.0.0.1   (siehe Befund B1)
+ Lauf ──► Programme, Skripte, Plugins (Kindprozesse, Konto des Prozesses)
+ Lauf ──► Datenbanken, HTTP, Mail, SFTP/FTPS (TLS, Hostschlüssel, Zugang nur an eigenen Host)
+ Server ──► Vorlagen-Katalog (nur HTTPS, Prüfsummen, nur auf Anfrage des Editors)
+```
+
+## 3. Angreifer
+
+| Angreifer | Kann | Will |
+|---|---|---|
+| **A1 Aufrufer im Netz** | den Trigger-Listener erreichen; mit oder ohne gültiges Token | Läufe missbrauchen, Daten oder Secrets abgreifen, Last erzeugen |
+| **A2 Fremde Webseite** im Browser des Anwenders | Anfragen an `127.0.0.1` schicken lassen, DNS-Rebinding versuchen | über den Editor Dateien ändern oder Läufe starten |
+| **A3 Lieferant von Daten** | Inhalt von CSV-, JSON-, XML-, Excel-Dateien, API-Antworten, Mails | Parser oder Speicher erschöpfen, Werte als Code einschleusen, Formeln in Excel |
+| **A4 Anderer Benutzer oder Prozess auf demselben Rechner** | `127.0.0.1` erreichen, eigene Dateien schreiben | Rechte des Runnel-Kontos oder des Dienstes erlangen |
+| **A5 Lieferkette** | eine Abhängigkeit, ein Plugin oder den Vorlagen-Katalog verändern | Code beim Anwender ausführen |
+| **A6 Mitleser im Netz** | Verkehr mitschneiden oder umleiten | Tokens, Passwörter, Daten |
+
+Nicht im Modell: wer Projektdateien oder das Konto von Runnel bereits kontrolliert (Annahme 1), Administratoren des
+Rechners, physischer Zugriff.
+
+## 4. Angriffsflächen
+
+### 4.1 Editor-Server und API (`runnel serve`, auch im Dienst)
+
+| Bedrohung | Maßnahme | Code / Test |
+|---|---|---|
+| Webseite ruft die API auf (A2, CSRF) | Anfragen mit fremdem `Origin` → `403` | `guard` in `internal/server/server.go` |
+| DNS-Rebinding (A2) | `Host` muss `localhost`/`127.0.0.1` sein → `403` | `httpx.IsLoopback` |
+| Zugriff aus dem Netz | Listener nur auf `127.0.0.1`; Netzbetrieb erst mit S40b (TLS + Schlüssel) | `internal/cli/serve.go` |
+| Pfade aus dem Projekt hinaus (`..`, absolut, Laufwerk, reservierte Namen, Symlinks) | Prüfung je Segment, Zugriff über `os.Root` | `filePath`, `checkSegment` in `internal/server/files.go` |
+| Ausgelieferte Projektdateien als aktive Inhalte | `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff` | `files.go`; Editor mit eigener CSP in `ui.go` |
+| Große Anfragen | `MaxBytesReader` je Endpunkt (4 KiB bis Dateigröße), `ReadHeaderTimeout` | `internal/server/*.go` |
+| Secrets über die API lesen | `GET /secrets` nennt nur Namen und Stand; Setzen beim Dienst aus (`403`) | `internal/server/secrets.go` |
+| Interne Details in Fehlern | Antworten ohne Pfade und Stacktraces, Details im Server-Log | `writeError` |
+| **Anderer lokaler Benutzer (A4)** | **keine** – siehe [B1](#5-befunde) | – |
+
+### 4.2 HTTP-Trigger ([ADR 0018](adr/0018-http-trigger.md))
+
+| Bedrohung | Maßnahme | Code / Test |
+|---|---|---|
+| Unbefugter Start (A1) | je Trigger `Authorization: Bearer` (zeitkonstant verglichen) oder HMAC-Signatur (`hmac.Equal`, höchstens 8 Signaturen); `auth: none` nur ausdrücklich, im Netz mit Warnung | `internal/triggers/http.go`, `hmac.go` |
+| Mitschneiden (A6) | im Netz nur TLS (eigenes oder selbst erzeugtes Zertifikat); reines HTTP nur mit `--triggers-insecure` | `internal/tlscert/` |
+| Wiederholte Anfrage | mit `timestamp` nur innerhalb `maxAge`; ohne Zeitstempel schützt nur TLS | Restrisiko R3 |
+| Aufruf aus Webseiten | Anfragen mit `Origin` → `403`; lokal zusätzlich `Host`-Prüfung | `http.go` |
+| Last (A1) | Body ≤ 1 MiB (`413`), `ReadHeaderTimeout` 10 s, `ReadTimeout` 1 min, `maxConcurrentRuns` je Trigger (`429`), `overlap` | `http.go` |
+| Werte als Code | Pfad, Query, Header und Body nur als `params`/`request`, nie als Ausdruck oder `${…}`; dynamische Ziele nur im Projekt und in `allowedTargets` | `TestHTTPTriggerParamsAreData` |
+| Secret im Fehlertext | Token und Signatur nie in Log oder Antwort | Tests der Ablehnungen in `internal/triggers` |
+| Schwaches Token | **keine Prüfung der Länge** – siehe [B2](#5-befunde) | – |
+
+### 4.3 Werte von außen in Läufen
+
+| Bedrohung | Maßnahme |
+|---|---|
+| Ausdrucks-Injection | Werte von außen sind eine Ebene ohne Auswertung (`TestLiteralLayer`); Ausdrücke haben Grenzen je Text und ein Budget je Auswertung mit Abbruch (`internal/expr/limit.go`, `budget.go`; Fuzzing `FuzzEvaluate`, `FuzzTry`) |
+| SQL-Injection | Werte nur als Parameter `@name`, Ausdrücke im SQL-Text sind ein Fehler, Bezeichner nur über geprüfte Felder (`internal/sqldb`) |
+| Formel-Injection in Excel | Text wird nie als Formel geschrieben ([ADR 0024](adr/0024-excel-lesen-schreiben.md)) |
+| Fremde Dateien starten | Ziele von Unter-Workflows und -Pipelines nur im Projekt, dynamisch nur mit `allowedTargets` ([ADR 0008](adr/0008-ausfuehrungsvarianten.md), [ADR 0021](adr/0021-unter-pipelines.md)) |
+| Argumente für Programme | `shell.run` ohne Shell; das Programm nimmt nur Variablen, keine Ausdrücke; Batch-Argumente werden geprüft (`internal/proc`) |
+| Weitergabe an den Fehler-Workflow | nur feste, maskierte Werte, keine Parameter des fehlgeschlagenen Laufs ([ADR 0027](adr/0027-fehler-workflow.md)) |
+
+### 4.4 Programme und Skripte
+
+- `shell.run`/`shell.powershell`: Prozessbaum mit Zeitgrenze (Job Object), Grenzen der Ausgabe, kein `cmd /c` – aber
+  volle Rechte des Kontos (Annahme 1).
+- `core.script` (goja): kein Zugriff auf Dateien, Netz oder Prozesse; `require` nur aus `scripts/` ohne Symlinks
+  hinaus; Zeitlimit und Abbruch; Grenzen für Log und Rückgabe. Ein harter Speichergrenzwert ist mit goja nicht
+  möglich (Restrisiko R4).
+
+### 4.5 Plugins ([ADR 0019](adr/0019-plugin-protokoll.md))
+
+- Ohne Freigabe kein Start, auch nicht beim Prüfen; Freigabe als SHA-256 über den Plugin-Ordner, gespeichert außerhalb
+  des Projekts (Dienst: nur für Administratoren schreibbar); jede Änderung macht sie ungültig.
+- Kommunikation nur über Pipes des Kindprozesses, kein Port; 16 MiB je Nachricht, Zeitgrenzen, Kredite.
+- Ausgaben des Plugins (Typen, Ports, Ziele von `emit`, Namensraum) prüft der Host; Secrets nur in der `config` von
+  Bausteinen, die sie nennen, und maskiert in allem, was zurückkommt.
+- Die Umgebung des Plugins enthält keine Variablen, die Runnel für Geheimnisse nutzt.
+
+### 4.6 Secrets ([ADR 0022](adr/0022-connections-secrets.md))
+
+| Bedrohung | Maßnahme |
+|---|---|
+| Secret im Projekt oder Git | `${secret:…}` nur in Connections, Secret-Quellen und Feldern mit Format `secret`; Werte im Store, in Umgebungsvariablen oder Tresoren; die Quelle `inline` (Klartext in `project.yaml` oder einem Environment) ist nur für die Entwicklung gedacht, der Editor warnt davor (R7) |
+| Lesen der Datei des Stores | jeder Wert einzeln AES-256-GCM, an Projekt und Namen gebunden; Schlüssel per DPAPI (Benutzer bzw. Rechner + Ordnerrechte beim Dienst) oder aus `RUNNEL_MASTER_KEY` |
+| Secret in Log, Historie, Vorschau, Ereignissen, Fehlern | Maskierung aller aufgelösten Werte ab 4 Zeichen (`internal/vars/mask.go`), Test für die Historie |
+| Secret an falschen Empfänger | Zugang einer HTTP-Connection nur an deren Host; Folgeseiten nur gleicher Host; Mail-Passwort nie unverschlüsselt; SFTP nur mit bekanntem Hostschlüssel |
+| Gleichzeitiges Schreiben | Sperre `<datei>.lock` (`LockFileEx`/`flock`) |
+
+Ein Programm oder Plugin, dem ein Secret übergeben wird, kann es beliebig weitergeben; die Maskierung schützt nur die
+Ausgaben von Runnel (Annahme 1).
+
+### 4.7 Ausgehende Verbindungen
+
+- Datenbanken, HTTP, Mail, SFTP, FTPS: TLS mit Zertifikatsprüfung als Standard, Abschalten nur ausdrücklich und mit
+  Meldung von `validate`; FTP ohne TLS nur mit `insecure`; Timeouts und Grenzen je Abfrage bzw. Übertragung.
+- „Test connection“ nur für gespeicherte Connections, 15 s, ohne Werte in der Antwort.
+- Vorlagen-Katalog ([ADR 0030](adr/0030-vorlagen-katalog.md)): nur HTTPS, nur auf Anfrage des Editors, SHA-256 je
+  Datei, Größen- und Zeitgrenzen, nur Textdateien ohne `..`, nichts wird ausgeführt, Trigger ausgeschaltet.
+
+### 4.8 Dateien und Antworten von außen (A3)
+
+- Eigene Parser mit Grenzen und Fuzz-Zielen (`make fuzz`, wöchentlich in der CI): CSV, JSON, XML, Excel (entpackte
+  Teile begrenzt, keine eigenen Entities), Kodierungen, Paginierung, YAML der Projektdateien, JSON-RPC der Plugins,
+  Signaturen der HTTP-Trigger.
+- Pipelines halten Datensätze in gepufferten Kanälen mit Backpressure; Transforms, die im Speicher sammeln
+  (z. B. `core.group-by`, `core.sort`, `core.dedupe`), nennen ihre Grenzen in der Referenz.
+
+### 4.9 Daten auf der Platte
+
+- Run-Historie und Logs liegen außerhalb des Projekts und werden nicht über die Datei-API ausgeliefert; Ordner des
+  Dienstes nur für Dienstkonto, Administratoren und SYSTEM ([ADR 0026](adr/0026-run-historie.md)).
+- Zertifikat der Trigger, Freigaben der Plugins und Secret-Store des Dienstes unter `%ProgramData%\runnel` mit
+  denselben Rechten.
+
+### 4.10 Lieferkette (A5)
+
+- Abhängigkeiten fest gepinnt, Lizenz MIT-kompatibel ([ADR 0004](adr/0004-lizenz-mit.md)); `govulncheck` in jeder CI
+  und wöchentlich; Dependabot mit Wartezeit von 7 Tagen.
+- Releases mit Herkunftsnachweis und SBOM (Sigstore-Attestierungen). Die `runnel.exe` ist noch nicht per Authenticode
+  signiert (TESTPLAN K9, nach 1.0).
+- Annahmen über das Innere von expr-lang sind gebündelt und durch `TestExprLangAssumptions` gesichert.
+
+## 5. Befunde
+
+| Nr. | Schwere | Befund | Vorschlag |
+|---|---|---|---|
+| B1 | hoch (Mehrbenutzer-Rechner, Dienst) | Die Editor-API hat auf `127.0.0.1` **keine Anmeldung**. Annahme „lokal = vertrauenswürdig“ gilt nicht, wenn sich mehrere Personen einen Rechner teilen (Remote Desktop, Terminalserver) oder Runnel als Dienst läuft: Jeder angemeldete Benutzer und jeder Prozess des Rechners kann über die API Dateien des Projekts ändern und Läufe starten – mit dem Konto des Servers bzw. Dienstes, also auch `shell.run` und die Secrets des Dienstes. `Origin`- und `Host`-Prüfung schützen nur vor Webseiten. | Lokalen Zugangsschlüssel einführen (z. B. zufälliges Token in einer Datei, die nur das Konto lesen kann; der Editor bekommt es beim Öffnen über die Kommandozeile bzw. ein Cookie), gemeinsam mit S40b; bis dahin in SECURITY.md und der Dienst-Doku warnen. Neue Sicherheitsgrenze → ADR mit dem Maintainer abstimmen. |
+| B2 | mittel | Tokens der HTTP-Trigger haben **keine Mindestlänge**, fehlgeschlagene Anmeldungen werden nicht gebremst. Ein kurzes Token ist im Netz erratbar. | `validate` warnt bei Tokens unter 32 Zeichen (bzw. zu geringer Vielfalt); der Server zählt `401` in `/metrics`. |
+| B3 | niedrig | Der Editor-Server setzt nur `ReadHeaderTimeout`, keine Zeitgrenze für den Body. Ein lokaler Prozess kann Verbindungen offen halten. | Mit B1 lösen (nur angemeldete Clients) oder `ReadTimeout` für Endpunkte außer den Ereignisströmen. |
+| B4 | Doku | Kap. 8 des Konzepts nannte eine Speichergrenze für Skripte und abschaltbare Shell-Actions, `SECURITY.md` einen noch ausstehenden Secret-Store. | In diesem PR korrigiert. |
+
+## 6. Bewusst getragene Restrisiken
+
+| Nr. | Restrisiko | Begründung |
+|---|---|---|
+| R1 | Projektdateien können alles, was das Konto darf | Annahme 1; Schutz über Dateirechte, Git-Review und eigenes Dienstkonto ([ADR 0023](adr/0023-programme-powershell.md)) |
+| R2 | Secrets kürzer als 4 Zeichen werden nicht maskiert | sonst würden einzelne Zeichen in allen Ausgaben ersetzt |
+| R3 | Wiederholung einer HMAC-Anfrage innerhalb `maxAge` bzw. ohne Zeitstempel | Runnel speichert keine Signaturen; Anbieter wie GitHub senden keinen Zeitstempel; TLS schützt vor dem Mitschneiden |
+| R4 | `core.script` kann viel Speicher belegen | goja kennt keine harte Grenze; Zeitlimit und Abbruch begrenzen indirekt |
+| R5 | Unsignierte `runnel.exe` | Authenticode nach 1.0 (TESTPLAN K9); Herkunft über Attestierungen prüfbar |
+| R6 | Wer den Editor erreicht, kann alles | keine Benutzerverwaltung ([ADR 0005](adr/0005-mehrbenutzerbetrieb.md)); Rollen nur über eine neue ADR |
+| R7 | Secrets im Klartext mit der Quelle `inline` | ausdrücklich gewählt, für Entwicklung und einfache APIs; der Editor zeigt eine Warnung |
+
+## 7. Pflege
+
+Bei jeder neuen Angriffsfläche: Zeile in Abschnitt 4 ergänzen, Ablehnungen testen (AGENTS.md), Befunde und
+Restrisiken aktualisieren. Erledigte Befunde wandern mit Verweis auf den PR aus Abschnitt 5 in die Tabelle ihrer
+Angriffsfläche.

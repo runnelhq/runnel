@@ -1130,9 +1130,11 @@ genau einem Anbieter – Runnel selbst, einem Plugin oder einer MCP-Connection (
 | Plugins | Start erst nach Freigabe je Projekt auf dem Rechner (`runnel plugins trust`, SHA-256 über den Plugin-Ordner, gespeichert außerhalb des Projekts; jede Änderung macht sie ungültig). Ohne Freigabe kein Code, auch nicht beim Prüfen oder Öffnen ([ADR 0019](adr/0019-plugin-protokoll.md), Nachtrag) |
 | Datenbanken | Werte nur als Parameter (`@name`), Ausdrücke im SQL-Text sind ein Fehler; Bezeichner nur über geprüfte Felder; TLS mit Zertifikatsprüfung, Abschalten nur ausdrücklich mit Warnung ([ADR 0022](adr/0022-connections-secrets.md)) |
 | Connections | Zugangsdaten einer HTTP-Connection nur an deren Host; SFTP nur mit bekanntem Hostschlüssel; FTPS nur mit vertrauenswürdigem Zertifikat oder dessen Fingerprint, TLS ab 1.2; FTP ohne TLS nur mit `insecure: true` und Warnung; „Test connection“ nur für gespeicherte Connections, 15 s |
-| Skripte | JS-Sandbox mit Zeit-/Speicherlimit; Shell/PowerShell-Actions per Projekteinstellung deaktivierbar |
+| Skripte | `core.script`: JavaScript ohne Zugriff auf Dateien, Netz und Prozesse, mit Zeitlimit; keine harte Speichergrenze ([ADR 0028](adr/0028-javascript-core-script.md)). `shell.run`/`shell.powershell` ohne Freigabe-Schalter: wer Projektdateien schreiben darf, darf Programme starten ([ADR 0023](adr/0023-programme-powershell.md)) |
 | Dienstkonto | Empfehlung: dedizierter Dienstbenutzer mit minimalen Rechten (bzw. gMSA in Domänen) |
 | Audit | Dateiänderungen über den Editor, manuelle Starts und Abbrüche werden mit Client-Informationen (IP, Rechnername, User-Agent) protokolliert |
+
+Nach Angriffsfläche geordnet, mit Befunden und Restrisiken: [Bedrohungsmodell](BEDROHUNGSMODELL.md).
 
 ---
 
