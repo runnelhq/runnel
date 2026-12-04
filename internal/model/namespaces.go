@@ -44,8 +44,3 @@ func TypeNamespace(typ string) string {
 func IsReservedNamespace(ns string) bool {
 	return slices.Contains(reservedNamespaces, ns) || ns == ProjectNamespace || strings.HasPrefix(ns, mcpNamespacePrefix)
 }
-
-// ReservedNamespaces returns the namespaces reserved for built-in actions and transforms.
-func ReservedNamespaces() []string {
-	return slices.Clone(reservedNamespaces)
-}
