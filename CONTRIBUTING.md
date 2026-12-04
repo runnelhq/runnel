@@ -27,7 +27,10 @@ Danke für dein Interesse! Diese Seite beschreibt, wie Beiträge ablaufen. **Die
 6. Die CI prüft Lint (Linux und Windows), Schwachstellen, Tests unter Linux und Windows, den Editor (Typprüfung,
    Playwright) sowie Build und Packen. Gemergt wird, wenn die CI grün ist und das Review abgeschlossen ist.
 
-**Abhängigkeiten aktualisieren:** Für `github.com/expr-lang/expr` muss danach `TestExprLangAssumptions`
+**Abhängigkeiten aktualisieren:** Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) öffnet montags PRs
+für Go-Module, die npm-Pakete des Editors und die GitHub Actions; Minor- und Patch-Versionen kommen je Bereich in einem
+PR, neue Versionen erst nach einer Woche. Gemergt wird wie jeder PR bei grüner CI; Major-Versionen mit Blick auf die
+Release Notes. Für `github.com/expr-lang/expr` muss danach `TestExprLangAssumptions`
 (`go test ./internal/expr -run TestExprLangAssumptions`) grün sein, und `internal/expr/exprlang_internals.go` wird
 geprüft: Runnel verlässt sich dort auf das Innere von expr-lang (die Datei listet jede Annahme, ADR 0006).
 

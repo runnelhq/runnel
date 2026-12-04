@@ -1,0 +1,61 @@
+# Dependabot: weekly updates of the Go modules, the editor's npm packages and the
+# GitHub Actions. Versions stay pinned exactly (AGENTS.md); Dependabot raises the pins.
+# A new release must be at least a week old (cooldown) before a pull request opens.
+version: 2
+
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "Abhängigkeiten"
+    groups:
+      go-minor:
+        update-types: [minor, patch]
+        exclude-patterns:
+          # Runnel relies on its internals: update alone and check
+          # internal/expr/exprlang_internals.go (CONTRIBUTING.md).
+          - github.com/expr-lang/expr
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    versioning-strategy: increase
+    commit-message:
+      prefix: "Abhängigkeiten"
+    groups:
+      editor-minor:
+        update-types: [minor, patch]
+    ignore:
+      # Types follow the Node version in web/.node-version.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "Abhängigkeiten"
+    groups:
+      actions:
+        patterns: ["*"]
