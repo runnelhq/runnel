@@ -9,6 +9,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Warnung bei kurzen Tokens der HTTP-Trigger:** Hat ein Token weniger als 32 Zeichen, melden `runnel validate`
+  und der Editor `the token has fewer than 32 characters and could be guessed; use a random value of at least 32
+  characters`; lauscht der Listener im Netz, steht die Warnung auch im Server-Log. Der Trigger bleibt nutzbar.
 - **Ausdrücke in Feldnamen von Transforms** (S83): Felder, die Namen von Feldern bestimmen – neue Felder wie `name`
   bei `core.calculate`, `core.constant`, `core.sequence`, `as` bei `core.select-fields`, `into` bei
   `core.split-field`, und vorhandene wie `name` bei `core.sort` –, werten `{{ … }}` aus, einmal vor dem Start der

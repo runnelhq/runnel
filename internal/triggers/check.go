@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
@@ -108,8 +109,10 @@ func checkHTTPTrigger(t *model.Trigger, params []model.Parameter, what string) m
 		}
 	}
 	if t.HasToken() {
-		if _, err := t.Token(); err != nil {
+		if tok, err := t.Token(); err != nil {
 			errs = append(errs, t.ErrorAt("$.with.auth.token", "%v", err))
+		} else if shortToken(tok) {
+			errs = append(errs, t.WarningAt("$.with.auth.token", "%s", shortTokenText))
 		}
 	}
 	if t.HMAC() != nil {
@@ -119,6 +122,14 @@ func checkHTTPTrigger(t *model.Trigger, params []model.Parameter, what string) m
 	}
 	return errs
 }
+
+// MinTokenLength is the shortest token of an http trigger without a warning: shorter
+// ones could be guessed by anyone who reaches the listener (threat model, B2).
+const MinTokenLength = 32
+
+const shortTokenText = "the token has fewer than 32 characters and could be guessed; use a random value of at least 32 characters"
+
+func shortToken(tok string) bool { return utf8.RuneCountInString(tok) < MinTokenLength }
 
 // checkFixedValues checks the fixed values under params against the types of the target.
 func checkFixedValues(t *model.Trigger, params []model.Parameter, what string) model.Errors {

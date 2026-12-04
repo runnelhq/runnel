@@ -245,3 +245,9 @@ Regeln für HMAC (S38d):
   keine Signaturen. Ohne `timestamp` (z. B. GitHub, Shopify) schützt nur TLS vor dem Mitschneiden.
 - **Geheimnisse** (S38d): Secret und berechnete Signatur erscheinen nie in Log oder Antwort; die Meldungen nennen nur
   die Header. Die empfangene Signatur steht wie andere Header in `request.headers` – sie verrät das Secret nicht.
+
+## Nachtrag 2026-12-04 (Fix B2 des Bedrohungsmodells)
+
+- **Mindestlänge des Tokens:** Ein Token unter 32 Zeichen ist erratbar. `runnel validate` und der Editor melden es als
+  Warnung an `with.auth.token`; der Server schreibt sie für Trigger im Netz (nicht `127.0.0.1`) beim Laden ins Log.
+  Der Trigger bleibt nutzbar. Die Meldung nennt weder das Token noch seine Länge.

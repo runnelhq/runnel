@@ -134,11 +134,19 @@ func TestCheckHTTPTrigger(t *testing.T) {
 		}
 		return tr
 	}
-	t.Setenv("RUNNEL_TEST_TOKEN", "x")
+	t.Setenv("RUNNEL_TEST_TOKEN", strings.Repeat("x", MinTokenLength))
 	local := secretstore.Fixed(&secretstore.Store{Dir: t.TempDir()}) // an empty local secret store
 	if errs := CheckTrigger(http("/days/{DAYS}", `{ token: "${env:RUNNEL_TEST_TOKEN}" }`, "params: { MODE: full }\n"), p, dir, nil); len(errs) != 0 {
 		t.Errorf("valid: %v", errs)
 	}
+	// A short token can be guessed: a warning, the trigger stays usable (threat model, B2).
+	t.Setenv("RUNNEL_TEST_TOKEN", strings.Repeat("x", MinTokenLength-1))
+	errs := CheckTrigger(http("/days/{DAYS}", `{ token: "${env:RUNNEL_TEST_TOKEN}" }`, "params: { MODE: full }\n"), p, dir, nil)
+	if len(errs) != 1 || errs.HasErrors() || !strings.Contains(errs.Error(), "h.yaml:10:18: warning: the token has fewer than 32 characters") ||
+		strings.Contains(errs.Error(), strings.Repeat("x", 8)) {
+		t.Errorf("short token: %v", errs)
+	}
+	t.Setenv("RUNNEL_TEST_TOKEN", strings.Repeat("x", MinTokenLength))
 	if errs := CheckTrigger(http("/run", "none", ""), p, dir, nil); len(errs) != 0 {
 		t.Errorf("DAYS may come with the request: %v", errs)
 	}
@@ -159,6 +167,9 @@ func TestCheckHTTPTrigger(t *testing.T) {
 	}
 }
 
+// secretToken is long enough for no warning (MinTokenLength).
+const secretToken = "t0ken-from-secret-0123456789abcdef"
+
 // The token of an http trigger as a secret (ADR 0022): read from the default store of
 // the trigger's environment, and compared like a token from an environment variable.
 func TestHTTPTriggerSecretToken(t *testing.T) {
@@ -175,11 +186,11 @@ func TestHTTPTriggerSecretToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("RUNNEL_TEST_TOKEN", "t0ken-from-secret")
+	t.Setenv("RUNNEL_TEST_TOKEN", secretToken)
 	if errs := CheckTrigger(tr, p, dir, nil); len(errs) != 0 {
 		t.Fatalf("valid: %v", errs)
 	}
-	for header, want := range map[string]bool{"Bearer t0ken-from-secret": true, "Bearer wrong": false, "": false} {
+	for header, want := range map[string]bool{"Bearer " + secretToken: true, "Bearer wrong": false, "": false} {
 		r := httptest.NewRequest(http.MethodGet, "/days/3", nil)
 		r.Header.Set("Authorization", header)
 		if got := authorized(tr, r); got != want {

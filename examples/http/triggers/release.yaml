@@ -1,6 +1,6 @@
 # Starts the release check on request, only with the token (S39a2). Try it while
 # "runnel serve examples/http" runs:
-#   curl -X POST -H "Authorization: Bearer example-token" "http://127.0.0.1:7301/release?REPO=cli/cli"
+#   curl -X POST -H "Authorization: Bearer example-token-0123456789abcdefghij" "http://127.0.0.1:7301/release?REPO=cli/cli"
 # Without the header or with another token the answer is 401. The token comes from the
 # secret release-token (secrets: in project.yaml) and never shows in the log.
 kind: Trigger
