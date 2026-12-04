@@ -149,6 +149,7 @@ Ergebnisse bitte als GitHub-Issue mit Testnummer, Windows-Version und Ausgabe fe
 | Datum | Version | Tests | Ergebnis | Hinweise |
 |---|---|---|---|---|
 | 2026-11-19 | `v0.1.0-alpha.3` | W1–W8, W16, W19 | ✅ bestanden | gemeldet vom Maintainer; noch offen: W9–W15, W17, W18 und die Editor-Tests W20–W27 |
+| 2026-12-03 | `v0.1.0-alpha.18` | W9–W14, W17 | ✅ bestanden | gemeldet vom Maintainer im Chat (W9: Exit-Code 130; W10: endet sofort; W11: keine Fehler; W12 und W13: wie lokal; W14: Ergebnis 0); noch offen für R7: W15, W18, W20–W27, W68–W75, ab dem nächsten Test-Release W76–W78 |
 
 ## 3. Bekannte Einschränkungen
 
