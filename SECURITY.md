@@ -16,11 +16,14 @@ Korrekturen.
 
 ## Sicherheitsmodell in Kürze
 
-- Der Server (Editor und API) lauscht nur auf `127.0.0.1`; Netzwerkbetrieb des Editors folgt mit S40b.
+- Der Server (Editor und API) lauscht nur auf `127.0.0.1`; Netzwerkbetrieb des Editors folgt mit S40b. Die API hat
+  lokal keine Anmeldung: Auf einem Rechner, den sich mehrere Personen teilen (Remote Desktop, Terminalserver), kann
+  jeder angemeldete Benutzer einen laufenden Editor oder Dienst steuern (Bedrohungsmodell, Befund B1).
 - HTTP-Trigger haben einen eigenen Listener: Standard lokal, im Netz nur mit TLS (außer ausdrücklich
   `--triggers-insecure`), je Trigger ein Token (`Authorization: Bearer`) oder ausdrücklich `auth: none`
   ([ADR 0018](docs/adr/0018-http-trigger.md)).
-- Tokens stehen nicht in Projektdateien, sondern in Umgebungsvariablen (`${env:…}`); ein Secret-Store folgt mit S39.
+- Tokens und Passwörter stehen nicht in Projektdateien, sondern im lokalen Secret-Store, in Umgebungsvariablen oder
+  Tresoren (`${secret:…}`, [ADR 0022](docs/adr/0022-connections-secrets.md)).
 - `shell.run` und `shell.powershell` starten Programme mit dem Konto des Runnel-Prozesses, ohne Shell und
   ohne Freigabe-Schalter: Wer Projektdateien schreiben darf, darf Programme starten. Für den Dienst ein eigenes Konto
   mit den nötigen Rechten statt `LocalSystem` verwenden ([ADR 0023](docs/adr/0023-programme-powershell.md)).
@@ -33,4 +36,5 @@ Korrekturen.
   Schema und Host der ersten Anfrage gelesen (Nachtrag S63b, S63c).
 - „Test connection“ im Editor (`POST /connections/{name}/test`) testet nur gespeicherte Connections des Projekts mit
   15 s Zeitgrenze; `GET /secrets` nennt nur Namen und Stand, nie Werte (ADR 0022, Nachtrag S39c1).
+- Ausführlich, nach Angriffsfläche geordnet: [Bedrohungsmodell](docs/BEDROHUNGSMODELL.md).
 - Regeln für Beiträge: [AGENTS.md, Abschnitt „Sicherheit“](AGENTS.md#sicherheit).

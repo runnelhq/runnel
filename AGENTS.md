@@ -81,7 +81,7 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
 | `internal/transforms/` | eingebaute Transforms: `transforms.go` (`Builtin()`), Aufbau wie `internal/actions/` |
 | `web/` | Editor (React, Vite, TypeScript, Tailwind); Anleitung `docs/dev/EDITOR.md` |
 | `examples/` | Beispiele, in Tests mitgeprüft |
-| `docs/` | Konzept, Roadmap (dazu `PLUGINS-ROADMAP.md` für offizielle Plugins und SDKs, `ZUSAMMENGESETZTE-BAUSTEINE.md` für das Konzept der zusammengesetzten Bausteine), ADRs, Testplan, Langzeittest als Windows-Dienst (`LANGZEITTEST.md`), Entwickleranleitungen (`docs/dev/`) |
+| `docs/` | Konzept, Roadmap (dazu `PLUGINS-ROADMAP.md` für offizielle Plugins und SDKs, `ZUSAMMENGESETZTE-BAUSTEINE.md` für das Konzept der zusammengesetzten Bausteine), ADRs, Testplan, Langzeittest als Windows-Dienst (`LANGZEITTEST.md`), Bedrohungsmodell (`BEDROHUNGSMODELL.md`), Entwickleranleitungen (`docs/dev/`) |
 
 ## Konventionen
 
@@ -113,7 +113,7 @@ Gilt für alles, was auf Anfragen von außen reagiert (Server, HTTP-Trigger, sp�
   Secret-Store); nicht an Läufe weitergeben, die sie nicht brauchen.
 - **Fehlerantworten** ohne interne Details (Pfade, Stacktraces, Go-Typen); die Details stehen im Server-Log.
 - **Tests für Ablehnungen** (z. B. `401`, `403`, `413`, Timeout) gehören zum PR.
-- Neue Angriffsfläche → Abschnitt „Sicherheit“ in der ADR. Schwachstellen meldet man nach [SECURITY.md](SECURITY.md).
+- Neue Angriffsfläche → Abschnitt „Sicherheit“ in der ADR und Eintrag im [Bedrohungsmodell](docs/BEDROHUNGSMODELL.md). Schwachstellen meldet man nach [SECURITY.md](SECURITY.md).
 
 ## Oberfläche (UI)
 
