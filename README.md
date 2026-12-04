@@ -139,6 +139,14 @@ LocalService, verzögerter Autostart, Neustart nach Fehlern, laufende Runs bekom
 (`--stop-timeout`). `runnel service status|stop|uninstall` steuern ihn, `--name` unterscheidet mehrere Dienste. Das Log
 steht in `%ProgramData%\runnel\logs\<name>.log`, Start, Stopp, Warnungen und Fehler zusätzlich in der Ereignisanzeige.
 
+Der Dienst bietet auf seinem Port (`--port`, Standard 7300) nur Zustand und Metriken für das Monitoring, keinen Editor:
+Die Editor-API hat keine Anmeldung, und jeder auf dem Rechner könnte darüber Workflows mit den Rechten des Dienstkontos
+ändern und starten. Zum Bearbeiten startet man unter dem eigenen Konto `runnel serve --no-triggers --port 7310 D:\flows`:
+Der Editor zeigt die Trigger, startet aber keine, denn das tut der Dienst; Änderungen übernimmt der Dienst ohne
+Neustart. Läufe von Hand aus diesem Editor laufen mit den eigenen Rechten und dem eigenen Secret-Store und stehen in der
+eigenen Run-Historie. Den Editor im Dienst selbst schaltet `runnel service install --editor` ein – nur auf Rechnern,
+an denen niemand sonst angemeldet ist.
+
 ```bash
 runnel health
 ```

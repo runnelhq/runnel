@@ -60,6 +60,8 @@ type installOptions struct {
 	stopTimeout          time.Duration
 	historyDir           string
 	log                  logOptions
+	// editor serves the editor API on the port; without it only health and metrics.
+	editor bool
 }
 
 // serviceConfig checks the options and works out the service for the project in root,
@@ -107,6 +109,9 @@ func serviceConfig(o installOptions, root, exe string) (winsvc.Config, error) {
 		}
 		args = append(args, "--history-dir", historyDir)
 	}
+	if o.editor {
+		args = append(args, "--editor")
+	}
 	args = append(args, o.log.serviceArgs(logFile)...)
 	logDir := winsvc.LogDir()
 	if logFile != "" {
@@ -147,7 +152,11 @@ func newServiceInstallCommand() *cobra.Command {
 			"group managed service account DOMAIN\\name$ (no password). The account must be able to read\n" +
 			"the project folder.\n\n" +
 			"Windows restarts the service after a failure (after 10s, 1m and 5m). When it stops, running\n" +
-			"runs get --stop-timeout to end before they are cancelled.",
+			"runs get --stop-timeout to end before they are cancelled.\n\n" +
+			"On --port the service serves health and metrics (runnel health); the editor only with --editor.\n" +
+			"The editor has no login: anyone on this computer could change and start workflows with the\n" +
+			"rights of the service account. To edit the project, use runnel serve --no-triggers --port <other>\n" +
+			"in your own account instead.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := "."
@@ -182,6 +191,11 @@ func newServiceInstallCommand() *cobra.Command {
 			}
 			cmd.Printf("Installed service %s for the project %s\n", o.name, root)
 			cmd.Printf("  account %s, start %s, http://127.0.0.1:%d, stop timeout %s\n", c.Account, o.start, o.port, o.stopTimeout)
+			if o.editor {
+				cmd.Printf("  editor on (--editor): anyone on this computer can change and start workflows as %s\n", c.Account)
+			} else {
+				cmd.Printf("  editor off: health and metrics only; edit with runnel serve --no-triggers --port %d\n", editPort(o.port))
+			}
 			cmd.Printf("  log %s (%s, level %s)\n", serviceLogFile(o.name, o.log.file), o.log.format, o.log.level)
 			cmd.Printf("  run history in %s\n", c.HistoryDir)
 			cmd.Printf("  local secrets in %s (runnel secret set --service)\n", c.SecretsDir)
@@ -190,7 +204,8 @@ func newServiceInstallCommand() *cobra.Command {
 		},
 	}
 	nameFlag(cmd, &o.name)
-	cmd.Flags().IntVar(&o.port, "port", DefaultPort, "TCP port on 127.0.0.1 for the API and the editor")
+	cmd.Flags().IntVar(&o.port, "port", DefaultPort, "TCP port on 127.0.0.1 for health, metrics and (with --editor) the editor")
+	cmd.Flags().BoolVar(&o.editor, "editor", false, "also serve the editor (no login: anyone on this computer can use it)")
 	listenerFlags(cmd, &o.listener)
 	cmd.Flags().StringVar(&o.account, "account", "LocalService", "account the service runs as")
 	cmd.Flags().StringVar(&o.start, "start", winsvc.StartDelayed, "start type: auto, delayed (auto, shortly after Windows has started) or manual")
@@ -301,6 +316,7 @@ func newServiceRunCommand() *cobra.Command {
 	var stopTimeout time.Duration
 	var historyDir string
 	var logOpts logOptions
+	var editor bool
 	cmd := &cobra.Command{
 		Use:    "run project-dir",
 		Short:  "Run as the service (started by Windows)",
@@ -314,12 +330,14 @@ func newServiceRunCommand() *cobra.Command {
 				if historyDir == "" {
 					historyDir = winsvc.HistoryDir()
 				}
-				return runService(ctx, events, name, args[0], port, stopTimeout, listen, historyDir, logOpts)
+				return runService(ctx, events, serviceRun{name: name, dir: args[0], port: port, stopTimeout: stopTimeout, listen: listen,
+					historyDir: historyDir, log: logOpts, editor: editor})
 			})
 		},
 	}
 	nameFlag(cmd, &name)
 	cmd.Flags().IntVar(&port, "port", DefaultPort, "TCP port on 127.0.0.1")
+	cmd.Flags().BoolVar(&editor, "editor", false, "also serve the editor")
 	listenerFlags(cmd, &listen)
 	cmd.Flags().DurationVar(&stopTimeout, "stop-timeout", DefaultStopTimeout, "time running runs get to end when stopping")
 	historyDirFlag(cmd, &historyDir, `%ProgramData%\runnel\history`)
@@ -339,10 +357,29 @@ func serviceLogFile(name, file string) string {
 	return filepath.Join(winsvc.LogDir(), name+".log")
 }
 
+// editPort proposes a port for runnel serve next to a service on port.
+func editPort(port int) int {
+	if port+10 > 65535 {
+		return port - 10
+	}
+	return port + 10
+}
+
+// serviceRun are the flags of "runnel service run".
+type serviceRun struct {
+	name, dir   string
+	port        int
+	stopTimeout time.Duration
+	listen      listenerOptions
+	historyDir  string
+	log         logOptions
+	editor      bool
+}
+
 // runService serves the project for the service: the whole log goes to the log file,
 // start, stop, warnings and errors also to the Event Viewer.
-func runService(ctx context.Context, events winsvc.Logger, name, dir string, port int, stopTimeout time.Duration, listen listenerOptions,
-	historyDir string, logOpts logOptions) error {
+func runService(ctx context.Context, events winsvc.Logger, o serviceRun) error {
+	name, logOpts := o.name, o.log
 	_, maxSize, err := logOpts.check()
 	if err != nil {
 		events.Error(err.Error())
@@ -360,8 +397,8 @@ func runService(ctx context.Context, events winsvc.Logger, name, dir string, por
 		return err
 	}
 	// ${secret:local/…} reads from the store of the service (runnel secret set --service).
-	err = runServer(ctx, serveConfig{Dir: dir, Port: port, StopTimeout: stopTimeout, Triggers: listen, TLSDir: winsvc.TLSDir(), HistoryDir: historyDir,
-		Logger:  logger,
+	err = runServer(ctx, serveConfig{Dir: o.dir, Port: o.port, StopTimeout: o.stopTimeout, Triggers: o.listen, TLSDir: winsvc.TLSDir(),
+		HistoryDir: o.historyDir, Logger: logger, NoEditor: !o.editor,
 		Secrets: secretstore.Fixed(serviceSecrets()),
 		Log:     func(msg string) { logger.Info(msg) },
 		Warn:    func(msg string) { logger.Warn(msg); events.Warn(msg) },

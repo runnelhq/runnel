@@ -9,6 +9,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Projekt bearbeiten, während der Dienst läuft:** `runnel serve --no-triggers` lädt und zeigt die Trigger, startet
+  aber keine Läufe und öffnet keinen Listener für HTTP-Trigger. So bearbeitet man ein Projekt unter dem eigenen Konto,
+  während der Windows-Dienst seine Trigger ausführt, z. B. `runnel serve --no-triggers --port 7310 D:\flows`. Läufe von
+  Hand aus dem Editor laufen dann mit den Rechten und Secrets des eigenen Kontos; `GET /api/v1/health` meldet
+  `"scheduler": {"off": true, …}` mit Status `ok`.
 - **Warnung bei kurzen Tokens der HTTP-Trigger:** Hat ein Token weniger als 32 Zeichen, melden `runnel validate`
   und der Editor `the token has fewer than 32 characters and could be guessed; use a random value of at least 32
   characters`; lauscht der Listener im Netz, steht die Warnung auch im Server-Log. Der Trigger bleibt nutzbar; `runnel validate --strict` endet damit wie bei
@@ -238,6 +243,15 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   bei späteren Datensätzen unverändert. Ein festes Schema mit mehr als 16.384 Feldern (ohne `fields`) meldet jetzt
   schon die Prüfung „the records have … fields, a sheet has at most 16384 columns“ statt erst beim Schreiben einen
   unklaren Fehler.
+
+### Bruch
+
+- **Windows-Dienst ohne Editor:** Der Dienst bietet auf `--port` nur noch `GET /api/v1/health`, `/api/v1/version` und
+  `/metrics`; der Editor und seine API antworten mit `404` und dem Code `editor_off`. Grund: Die Editor-API hat keine
+  Anmeldung, und jeder Prozess auf dem Rechner hätte darüber Workflows mit den Rechten des Dienstkontos ändern und
+  starten können ([Bedrohungsmodell](docs/BEDROHUNGSMODELL.md), B1). Wer den Editor im Dienst braucht, installiert
+  den Dienst neu mit `runnel service install --editor`; besser ist `runnel serve --no-triggers` unter dem eigenen
+  Konto. Bereits installierte Dienste haben nach dem Update ebenfalls keinen Editor mehr.
 
 ## v0.1.0-alpha.13 – 2026-11-27
 

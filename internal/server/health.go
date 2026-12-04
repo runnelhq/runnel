@@ -41,6 +41,8 @@ type Health struct {
 	Checks        []HealthCheck `json:"checks"`
 	Scheduler     struct {
 		Running bool `json:"running"`
+		// Off is set when the triggers start no runs (runnel serve --no-triggers).
+		Off bool `json:"off,omitempty"`
 		// Triggers is the number of triggers loaded, Active of those enabled.
 		Triggers int `json:"triggers"`
 		Active   int `json:"active"`
@@ -136,9 +138,13 @@ func (s *Server) health() Health {
 			httpWanted = httpWanted || t.Type == "http"
 		}
 	}
-	if h.Scheduler.Running {
+	h.Scheduler.Off = s.triggers.Off()
+	switch {
+	case h.Scheduler.Off:
+		check("scheduler", HealthOK, fmt.Sprintf("off (--no-triggers), %d triggers loaded, none started", len(list)))
+	case h.Scheduler.Running:
 		check("scheduler", HealthOK, fmt.Sprintf("running, %d of %d triggers active", h.Scheduler.Active, len(list)))
-	} else {
+	default:
 		check("scheduler", HealthFail, "the scheduler of the triggers is not running")
 	}
 	if files := problemFiles(h.Scheduler.Problems); len(files) > 0 {

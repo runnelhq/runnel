@@ -61,6 +61,12 @@ type Options struct {
 	// triggers and the editor, e.g. that of the Windows service; nil: the store of the
 	// user (secretstore.User).
 	Secrets secretstore.Source
+	// NoTriggers loads and lists the triggers without starting runs and without the
+	// listener of http triggers (runnel serve --no-triggers, B1 of the threat model).
+	NoTriggers bool
+	// NoEditor serves only version, health and metrics: the Windows service without
+	// --editor (B1 of the threat model).
+	NoEditor bool
 }
 
 // Server serves the API for one project.
@@ -108,10 +114,15 @@ type Server struct {
 	// now and diskFree are replaced by tests.
 	now      func() time.Time
 	diskFree func(dir string) (free, total uint64, err error)
+	// noEditor serves only the endpoints for monitoring (Options.NoEditor).
+	noEditor bool
 }
 
 // New opens the project directory. Close releases it.
 func New(opts Options) (*Server, error) {
+	if opts.NoTriggers {
+		opts.TriggerListen, opts.TriggerTLS = "", nil
+	}
 	root, err := os.OpenRoot(opts.Dir)
 	if err != nil {
 		return nil, err
@@ -130,7 +141,7 @@ func New(opts Options) (*Server, error) {
 	s := &Server{dir: opts.Dir, root: root, registry: opts.Registry, transforms: opts.Transforms, ui: ui, runs: runs.NewManager(),
 		stop: make(chan struct{}), warn: warn, info: opts.Log,
 		started: time.Now(), triggerListen: opts.TriggerListen, triggerTLS: opts.TriggerTLS, now: time.Now, diskFree: diskFree,
-		secrets: opts.Secrets}
+		secrets: opts.Secrets, noEditor: opts.NoEditor}
 	if s.secrets == nil {
 		s.secrets = secretstore.User
 	}
@@ -150,7 +161,7 @@ func New(opts Options) (*Server, error) {
 	s.onError = runs.NewErrorQueue(s.runOnError, s.warn)
 	s.runs.OnFailed(s.onError.Add)
 	s.triggers = triggers.New(triggers.Options{Dir: opts.Dir, Start: s.startTrigger, Running: s.running, Log: opts.Log, Warn: opts.Warn,
-		Listen: opts.TriggerListen, TLS: opts.TriggerTLS, LastRun: s.lastTriggerRun, Secrets: s.secrets})
+		Listen: opts.TriggerListen, TLS: opts.TriggerTLS, LastRun: s.lastTriggerRun, Secrets: s.secrets, Off: opts.NoTriggers})
 	return s, nil
 }
 
@@ -272,8 +283,12 @@ func (s *Server) prune(ctx context.Context, log func(string)) {
 	}
 }
 
-// Handler returns the HTTP handler with all endpoints.
+// Handler returns the HTTP handler with all endpoints, or only those for monitoring
+// with Options.NoEditor.
 func (s *Server) Handler() http.Handler {
+	if s.noEditor {
+		return guard(s.monitorHandler())
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+APIPrefix+"/projects/current", s.handleProject)
 	mux.HandleFunc("GET "+APIPrefix+"/projects/current/tree", s.handleTree)
@@ -324,6 +339,26 @@ func (s *Server) Handler() http.Handler {
 	})
 	return guard(mux)
 }
+
+// EditorOffText answers the requests of the editor when it is off.
+const EditorOffText = "the editor is off for this service; install the service with --editor to use it, or edit the project with runnel serve --no-triggers"
+
+// monitorHandler serves version, health and metrics; everything else gets 404 with
+// EditorOffText.
+func (s *Server) monitorHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+APIPrefix+"/version", handleVersion)
+	mux.HandleFunc("GET "+APIPrefix+"/health", s.handleHealth)
+	mux.HandleFunc("GET "+APIPrefix+"/metrics", s.handleMetrics)
+	mux.HandleFunc("GET /metrics", s.handleMetrics)
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusNotFound, apiError{Error: EditorOffText, Code: CodeEditorOff})
+	})
+	return mux
+}
+
+// CodeEditorOff is the code of the answers of a service without the editor.
+const CodeEditorOff = "editor_off"
 
 // guard rejects requests that do not come from a local client of this server.
 func guard(next http.Handler) http.Handler {

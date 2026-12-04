@@ -123,6 +123,16 @@ func (h *Host) current() http.Handler {
 // Handler returns the HTTP handler: GET and POST /project, everything else from the
 // project or, without one, from the start page.
 func (h *Host) Handler() http.Handler {
+	if h.opts.NoEditor {
+		// The service always has a project; it neither creates one nor shows the editor.
+		return guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if p := h.current(); p != nil {
+				p.ServeHTTP(w, r)
+				return
+			}
+			writeJSON(w, http.StatusNotFound, apiError{Error: EditorOffText, Code: CodeEditorOff})
+		}))
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+APIPrefix+"/project", h.handleGetProject)
 	mux.HandleFunc("POST "+APIPrefix+"/project", h.handleCreateProject)
