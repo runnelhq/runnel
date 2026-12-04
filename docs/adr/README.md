@@ -32,6 +32,7 @@
 | [0028](0028-javascript-core-script.md) | JavaScript mit `core.script` | Angenommen |
 | [0029](0029-stabilitaet-versionen.md) | Stabilität und Versionen ab 1.0 | Angenommen |
 | [0030](0030-vorlagen-katalog.md) | Vorlagen aus einem Katalog | Vorgeschlagen |
+| [0031](0031-environment-des-servers.md) | Environment des Servers | Angenommen |
 
 ## Wann eine ADR?
 
