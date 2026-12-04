@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/spf13/pflag"
+
 	"github.com/runnelhq/runnel/internal/winsvc"
 )
 
@@ -56,4 +58,35 @@ func TestServiceNotOnWindows(t *testing.T) {
 	if code != 1 || !strings.Contains(errOut, "runnel service is only available on Windows") {
 		t.Errorf("exit code %d, stderr %q", code, errOut)
 	}
+}
+
+// The page of the service without the editor (E37) proposes commands with the flags the
+// service runs with: editing next to it, and installing it again with --editor.
+func TestServicePageCommands(t *testing.T) {
+	cmd := newServiceRunCommand()
+	if err := cmd.ParseFlags([]string{"--name", "orders", "--port", "7400", "--triggers", "0.0.0.0:7301", "--triggers-tls", "auto", "--editor"}); err != nil {
+		t.Fatal(err)
+	}
+	p := servicePage("orders", 7400, `D:\flows\my orders`, cmd.Flags())
+	if p.Name != "orders" ||
+		p.Edit != `runnel serve --no-triggers --port 7410 "D:\flows\my orders"` ||
+		p.Uninstall != "runnel service uninstall --name orders" ||
+		p.Install != `runnel service install --name orders --port 7400 --triggers 0.0.0.0:7301 --triggers-tls auto --editor "D:\flows\my orders"` {
+		t.Errorf("%+v", p)
+	}
+	p = servicePage("runnel", DefaultPort, `D:\flows\orders`, newServiceRunCommand().Flags())
+	if p.Edit != `runnel serve --no-triggers --port 7310 D:\flows\orders` || p.Uninstall != "runnel service uninstall" ||
+		p.Install != `runnel service install --editor D:\flows\orders` {
+		t.Errorf("%+v", p)
+	}
+}
+
+// The install command of the page repeats the flags of "service run", so install must know them all.
+func TestServiceRunFlagsInstallable(t *testing.T) {
+	install := newServiceInstallCommand().Flags()
+	newServiceRunCommand().Flags().VisitAll(func(f *pflag.Flag) {
+		if install.Lookup(f.Name) == nil {
+			t.Errorf("--%s of service run is no flag of service install", f.Name)
+		}
+	})
 }

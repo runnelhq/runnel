@@ -211,6 +211,13 @@ export const InfoIcon = (p: P) => (
   </Icon>
 );
 
+/** Triggers are off in this editor (mockup E37): neutral, the state is wanted. */
+export const PauseIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M9 6v12M15 6v12" />
+  </Icon>
+);
+
 export const ArrowDownIcon = (p: P) => (
   <Icon {...p}>
     <path d="M12 5v14M6 13l6 6 6-6" />

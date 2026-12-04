@@ -31,6 +31,8 @@ export default defineConfig({
     emptyOutDir: true,
     assetsInlineLimit: 0, // fonts and icons as files, so that the CSP needs no data: URLs for them
     rolldownOptions: {
+      // The editor, and the page of the Windows service without the editor (mockup E37).
+      input: { index: fileURLToPath(new URL("index.html", import.meta.url)), service: fileURLToPath(new URL("service.html", import.meta.url)) },
       output: {
         // Libraries in chunks of their own: they change less often than the editor and stay cached
         // (assets are immutable). CodeMirror and React Flow are loaded on demand (src/components/lazy.tsx).

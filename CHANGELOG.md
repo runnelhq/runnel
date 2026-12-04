@@ -9,6 +9,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Hinweis „Triggers off“ im Editor** (E37): Läuft der Editor mit `runnel serve --no-triggers`, zeigt das
+  Trigger-Formular statt „Next run“ einen Hinweis, dass ein anderer Server (meist der Windows-Dienst) die Trigger
+  ausführt, der Explorer ein Pause-Symbol am Typ und die Statusleiste einen Chip „Triggers off“ mit Erklärung.
+  `GET /api/v1/triggers` meldet dann `"off": true`. Der Windows-Dienst ohne `--editor` zeigt im Browser auf
+  `http://127.0.0.1:7300` eine Seite mit den Befehlen zum Bearbeiten und zum Einschalten des Editors statt JSON; die
+  API unter `/api/v1` antwortet weiter `404` mit `editor_off`.
 - **Projekt bearbeiten, während der Dienst läuft:** `runnel serve --no-triggers` lädt und zeigt die Trigger, startet
   aber keine Läufe und öffnet keinen Listener für HTTP-Trigger. So bearbeitet man ein Projekt unter dem eigenen Konto,
   während der Windows-Dienst seine Trigger ausführt, z. B. `runnel serve --no-triggers --port 7310 D:\flows`. Läufe von

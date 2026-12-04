@@ -19,6 +19,8 @@ const linksPort = 7393;
 const tryPort = 7392;
 /** Port of the server on a copy of the example project for the join modes (E26), whose project.yaml the test changes. */
 const joinPort = 7391;
+/** Port of the server on examples/hello with triggers off (runnel serve --no-triggers, E37); only read. */
+const offPort = 7390;
 
 /** Stop the servers with SIGTERM, so that the scripts in e2e/ remove their temporary folders. */
 const gracefulShutdown = { signal: "SIGTERM" as const, timeout: 5_000 };
@@ -111,6 +113,14 @@ export default defineConfig({
       // test changes, and whose last run started in the editor is that of the test.
       command: `node e2e/serve-copy.mjs ${joinPort} --triggers=`,
       url: `http://127.0.0.1:${joinPort}/api/v1/version`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      gracefulShutdown,
+    },
+    {
+      // Triggers off (e2e/triggers-off.spec.ts): the editor next to the Windows service.
+      command: `node e2e/serve.mjs ../examples/hello --port ${offPort} --no-triggers`,
+      url: `http://127.0.0.1:${offPort}/api/v1/version`,
       reuseExistingServer: false,
       timeout: 30_000,
       gracefulShutdown,

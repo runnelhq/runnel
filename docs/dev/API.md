@@ -18,10 +18,13 @@ einem Start, mit Run-Historie und Triggern, ohne Neustart. Der Windows-Dienst br
 
 **Windows-Dienst ohne Editor:** Der Dienst bietet nur `GET /api/v1/version`, `/api/v1/health`, `/api/v1/metrics` und
 `/metrics`; alle übrigen Pfade, auch der Editor unter `/`, antworten `404` mit
-`{"error": "the editor is off for this service; …", "code": "editor_off"}` (Bedrohungsmodell, B1). Den Editor im
-Dienst schaltet `runnel service install --editor` ein. Zum Bearbeiten neben dem Dienst gibt es
-`runnel serve --no-triggers`: Der Server lädt und zeigt die Trigger (`GET /triggers` ohne `next`, `http` fehlt),
-startet aber keine Läufe und öffnet keinen Listener.
+`{"error": "the editor is off for this service; …", "code": "editor_off"}` (Bedrohungsmodell, B1). Einzige Ausnahme
+(seit E37): Ein Browser (`GET` oder `HEAD` auf `/` mit `text/html` in `Accept`) bekommt eine Seite, die das erklärt und
+die Befehle zum Bearbeiten (`runnel serve --no-triggers --port …`) und zum Einschalten des Editors nennt; dazu liefert
+der Dienst die statischen Dateien dieser Seite unter `/assets/` und `/favicon.svg` (Teil des Editor-Builds, ohne Daten
+des Projekts). Den Editor im Dienst schaltet `runnel service install --editor` ein. Zum Bearbeiten neben dem Dienst
+gibt es `runnel serve --no-triggers`: Der Server lädt und zeigt die Trigger (`GET /triggers` mit `"off": true`, ohne
+`next`, `http` fehlt), startet aber keine Läufe und öffnet keinen Listener.
 
 Außerhalb von `/api/v1` liefert der Server den eingebetteten Editor aus ([EDITOR.md](EDITOR.md)); einzige Ausnahme ist
 `GET /metrics` (seit S43b, gleich `/api/v1/metrics`, siehe [Metriken](#metriken-metrics)).
@@ -92,7 +95,7 @@ zugesagt, nicht im Netz erreichbar.
 | POST | `/plugins/{name}/trust` | intern | Plugin für das Konto des Servers freigeben, siehe unten |
 | POST | `/plugins/{name}/untrust` | intern | Freigabe zurücknehmen, siehe unten |
 | POST | `/plugins/{name}/reload` | intern | Plugin erneut prüfen und starten (`describe`), siehe unten |
-| GET | `/triggers` | intern | Trigger des Projekts (S37, S38): `{"triggers": [{name, file, type, target, schedule, timezone, enabled, next, last} …], "problems": [Problem …]}`. `schedule` ist der Cron-Ausdruck, `every 15m` (`interval`), `new *.csv in inbox` (`file`) oder `POST /hooks/import` (`http`, seit S38a); `http` ist die Adresse des Listeners der HTTP-Trigger, sobald er offen ist; `timezone` nur bei `cron`. `next` ist der nächste Zeitpunkt, bei `file` die nächste Abfrage des Ordners (fehlt bei deaktivierten Triggern), `last` das Ergebnis des letzten fälligen Zeitpunkts seit dem Start des Servers (`{time, runId}`, `{time, skipped: true}` bei `overlap: skip` oder `{time, error}`, bei `file` zusätzlich `files` mit den absoluten Pfaden, beim Nachholen beim Start (S37b) zusätzlich `catchUp` mit dem verpassten Zeitpunkt; ein nicht lesbarer Ordner steht als `error`); `problems` sind Fehler in Trigger-Dateien (Format wie `/validate`), solche Trigger sind nicht aktiv |
+| GET | `/triggers` | intern | Trigger des Projekts (S37, S38): `{"triggers": [{name, file, type, target, schedule, timezone, enabled, next, last} …], "problems": [Problem …]}`. `schedule` ist der Cron-Ausdruck, `every 15m` (`interval`), `new *.csv in inbox` (`file`) oder `POST /hooks/import` (`http`, seit S38a); `http` ist die Adresse des Listeners der HTTP-Trigger, sobald er offen ist; `timezone` nur bei `cron`. `next` ist der nächste Zeitpunkt, bei `file` die nächste Abfrage des Ordners (fehlt bei deaktivierten Triggern), `last` das Ergebnis des letzten fälligen Zeitpunkts seit dem Start des Servers (`{time, runId}`, `{time, skipped: true}` bei `overlap: skip` oder `{time, error}`, bei `file` zusätzlich `files` mit den absoluten Pfaden, beim Nachholen beim Start (S37b) zusätzlich `catchUp` mit dem verpassten Zeitpunkt; ein nicht lesbarer Ordner steht als `error`); `problems` sind Fehler in Trigger-Dateien (Format wie `/validate`), solche Trigger sind nicht aktiv; `"off": true` (seit E37), wenn der Server mit `--no-triggers` läuft: Er lädt die Trigger, startet aber keine Läufe |
 
 ## Zustand (`/health`)
 

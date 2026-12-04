@@ -57,13 +57,14 @@ func TestServeNoTriggers(t *testing.T) {
 			Next time.Time `json:"next"`
 		} `json:"triggers"`
 		HTTP string `json:"http"`
+		Off  bool   `json:"off"`
 	}
 	// The scheduler loads the triggers shortly after the start.
 	code, body := get(t, base+"/api/v1/triggers")
 	for deadline := time.Now().Add(5 * time.Second); !strings.Contains(body, `"hook"`) && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		code, body = get(t, base+"/api/v1/triggers")
 	}
-	if err := json.Unmarshal([]byte(body), &list); err != nil || code != http.StatusOK || len(list.Triggers) != 2 || list.HTTP != "" ||
+	if err := json.Unmarshal([]byte(body), &list); err != nil || code != http.StatusOK || len(list.Triggers) != 2 || list.HTTP != "" || !list.Off ||
 		!list.Triggers[0].Next.IsZero() || !list.Triggers[1].Next.IsZero() {
 		t.Errorf("triggers: %d %s", code, body)
 	}

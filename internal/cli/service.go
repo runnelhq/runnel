@@ -7,12 +7,15 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/runnelhq/runnel/internal/logfile"
 	"github.com/runnelhq/runnel/internal/secretstore"
+	"github.com/runnelhq/runnel/internal/server"
 	"github.com/runnelhq/runnel/internal/winsvc"
 )
 
@@ -322,7 +325,7 @@ func newServiceRunCommand() *cobra.Command {
 		Short:  "Run as the service (started by Windows)",
 		Hidden: true,
 		Args:   cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			if ok, err := winsvc.IsService(); err != nil || !ok {
 				return fmt.Errorf(`"runnel service run" is started by Windows for an installed service; to run the server in this console, use "runnel serve"`)
 			}
@@ -331,7 +334,7 @@ func newServiceRunCommand() *cobra.Command {
 					historyDir = winsvc.HistoryDir()
 				}
 				return runService(ctx, events, serviceRun{name: name, dir: args[0], port: port, stopTimeout: stopTimeout, listen: listen,
-					historyDir: historyDir, log: logOpts, editor: editor})
+					historyDir: historyDir, log: logOpts, editor: editor, page: servicePage(name, port, args[0], cmd.Flags())})
 			})
 		},
 	}
@@ -365,6 +368,40 @@ func editPort(port int) int {
 	return port + 10
 }
 
+// servicePage builds the commands of the page of the service (mockup E37): editing the
+// project next to it, and installing it again with --editor and the flags it runs with
+// (those of its command line; --account and --start are not on it).
+func servicePage(name string, port int, dir string, flags *pflag.FlagSet) *server.ServicePage {
+	install := []string{"runnel", "service", "install"}
+	flags.Visit(func(f *pflag.Flag) {
+		if f.Name == "editor" {
+			return
+		}
+		if f.Value.Type() == "bool" {
+			install = append(install, "--"+f.Name)
+			return
+		}
+		install = append(install, "--"+f.Name, f.Value.String())
+	})
+	install = append(install, "--editor", dir)
+	return &server.ServicePage{
+		Name:      name,
+		Edit:      commandLine("runnel", "serve", "--no-triggers", "--port", strconv.Itoa(editPort(port)), dir),
+		Uninstall: "runnel service uninstall" + nameOpt(name),
+		Install:   commandLine(install...),
+	}
+}
+
+// commandLine joins args for a Windows console, quoting those with spaces.
+func commandLine(args ...string) string {
+	for i, a := range args {
+		if a == "" || strings.ContainsAny(a, " \t") {
+			args[i] = `"` + a + `"`
+		}
+	}
+	return strings.Join(args, " ")
+}
+
 // serviceRun are the flags of "runnel service run".
 type serviceRun struct {
 	name, dir   string
@@ -374,6 +411,8 @@ type serviceRun struct {
 	historyDir  string
 	log         logOptions
 	editor      bool
+	// page describes the service for the page a browser gets without --editor (E37).
+	page *server.ServicePage
 }
 
 // runService serves the project for the service: the whole log goes to the log file,
@@ -398,7 +437,7 @@ func runService(ctx context.Context, events winsvc.Logger, o serviceRun) error {
 	}
 	// ${secret:local/…} reads from the store of the service (runnel secret set --service).
 	err = runServer(ctx, serveConfig{Dir: o.dir, Port: o.port, StopTimeout: o.stopTimeout, Triggers: o.listen, TLSDir: winsvc.TLSDir(),
-		HistoryDir: o.historyDir, Logger: logger, NoEditor: !o.editor,
+		HistoryDir: o.historyDir, Logger: logger, NoEditor: !o.editor, Service: o.page,
 		Secrets: secretstore.Fixed(serviceSecrets()),
 		Log:     func(msg string) { logger.Info(msg) },
 		Warn:    func(msg string) { logger.Warn(msg); events.Warn(msg) },

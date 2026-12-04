@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Connection } from "../api";
+import { useTriggers } from "../forms";
 import { formatDuration, type RunView } from "../run";
-import { InfoIcon } from "./Icons";
+import { InfoIcon, PauseIcon } from "./Icons";
 
 const states: Record<Connection, { symbol: string; text: string; className: string }> = {
   connecting: { symbol: "…", text: "Connecting", className: "text-muted-foreground" },
@@ -29,6 +30,7 @@ export function StatusBar(props: {
         {s.symbol} {s.text}
       </span>
       <span className="font-mono text-2xs">{window.location.host}</span>
+      <TriggersOff />
       {props.dragging ? (
         <span data-testid="drag-hint">
           Drop to move the tab ·{" "}
@@ -49,6 +51,87 @@ export function StatusBar(props: {
       <span className="flex-1" />
       {props.version && <span>Runnel {props.version}</span>}
     </footer>
+  );
+}
+
+const explainEvent = "runnel:explain-triggers-off";
+
+/** explainTriggersOff opens the explanation at the chip "Triggers off" (the link "Why?" of the trigger form). */
+export function explainTriggersOff() {
+  window.dispatchEvent(new Event(explainEvent));
+}
+
+const chipClass =
+  "inline-flex h-4.5 items-center gap-1.25 rounded-full border border-border bg-background px-1.75 text-2xs font-medium text-foreground [&_svg]:stroke-[2.6]";
+
+/** The chip "Triggers off" (mockup E37): this server loads the triggers but starts no runs (runnel serve --no-triggers). */
+function TriggersOff() {
+  const off = useTriggers()?.off;
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(explainEvent, show);
+    return () => window.removeEventListener(explainEvent, show);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onDown = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onDown);
+    };
+  }, [open]);
+  if (!off) return null;
+  return (
+    <span ref={box} className="relative">
+      <button
+        type="button"
+        data-testid="triggers-off"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={`${chipClass} cursor-pointer ${open ? "border-ring outline-2 outline-ring/20" : ""}`}
+      >
+        <PauseIcon width={9} height={9} />
+        Triggers off
+      </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Triggers are off"
+          className="absolute bottom-7 -left-12 z-20 w-105 rounded-lg border border-border bg-popover px-4 py-3.5 text-xs text-popover-foreground shadow-lg"
+        >
+          <h4 className="m-0 mb-1.5 flex items-center gap-2 text-sm font-semibold">
+            <span className={chipClass}>
+              <PauseIcon width={9} height={9} />
+              Triggers off
+            </span>
+            Triggers are off in this editor
+          </h4>
+          <p className="m-0 mb-2 text-muted-foreground">
+            This editor was started with <span className="font-mono">runnel serve --no-triggers</span>, usually next to the Windows service, which runs the triggers.
+          </p>
+          <ul className="m-0 mb-2.5 list-disc pl-4 text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground [&_li]:mb-0.75">
+            <li>
+              Triggers are shown and can be edited; <b>saved changes</b> reach the service without a restart.
+            </li>
+            <li>
+              They start <b>no runs here</b>, and HTTP triggers get no listener.
+            </li>
+            <li>
+              <b>Run target now</b> and runs from the canvas run here, with your Windows account and your secrets, and stay in your run history.
+            </li>
+          </ul>
+          <p className="m-0 text-2xs text-muted-foreground">
+            To run the triggers here instead, restart without <span className="font-mono">--no-triggers</span>.
+          </p>
+          <span aria-hidden="true" className="absolute -bottom-1.25 left-20 size-2.5 rotate-45 border-r border-b border-border bg-popover" />
+        </div>
+      )}
+    </span>
   );
 }
 
