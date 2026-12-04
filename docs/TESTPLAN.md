@@ -15,9 +15,12 @@ und manuell unter Windows – und welche Einschränkungen bekannt sind.
 | Build, Packen, SBOM | jeder PR | `make package` |
 | Upgrade der Run-Historie: eine Historie, die ein älteres Release geschrieben hat (`internal/cli/testdata/history/alpha13.runs.db` von `v0.1.0-alpha.13`), liest die aktuelle Version mit Läufen, Actions und Log unverändert; ein beim Abbruch des Prozesses laufender Lauf wird `failed` (`TestRunsFromOlderRelease`). Ändert ein Release die Tabellen oder das JSON der Läufe, kommt eine Datei des Releases davor dazu | jeder PR | `make test` |
 | Benchmarks (Lastproben, z. B. HTTP-Trigger) | lokal bei Änderungen an Pfaden unter Last, Werte im PR | `make bench` |
+| Testabdeckung des Go-Codes, auch über Paketgrenzen (`-coverpkg`), mit Bericht als HTML | lokal bei Bedarf | `make cover` |
 
-Testabdeckung (Anweisungen, Stand S38c): `engine/pipeline` 94 %, `triggers` 93 %, `model` 90 %, `engine/workflow` 90 %,
-`server` 90 %, `runs` 89 %, `vars` 87 %, `cli` 81 %, `actions/core` 70 %.
+Testabdeckung (Anweisungen unter Linux mit `make cover`, Stand 2026-12-04): gesamt 91 %; z. B. `engine/pipeline` 96 %,
+`triggers` 95 %, `model` 94 %, `runs` 94 %, `engine/workflow` 92 %, `expr` 92 %, `server` 90 %, `cli` 87 %. Code nur für
+Windows (`*_windows.go`: Dienst, DPAPI, Sperren, PowerShell) misst der Bericht unter Linux nicht; er läuft in den Tests
+der CI unter Windows mit.
 
 Vom Fuzzing gefundene Eingaben werden unter `internal/model/testdata/fuzz/` gespeichert und laufen danach bei jedem
 `go test` als Regressionstest mit.

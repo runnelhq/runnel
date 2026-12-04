@@ -21,7 +21,7 @@ GOVULNCHECK_VERSION     := v1.9.0
 CYCLONEDX_GOMOD := bin/tools/$(CYCLONEDX_GOMOD_VERSION)/cyclonedx-gomod
 GOVULNCHECK     := bin/tools/$(GOVULNCHECK_VERSION)/govulncheck
 
-.PHONY: all web web-deps lint-web build build-go build-windows build-linux dist notices sbom package test e2e fuzz bench vulncheck lint fmt tidy clean
+.PHONY: all web web-deps lint-web build build-go build-windows build-linux dist notices sbom package test e2e fuzz bench cover vulncheck lint fmt tidy clean
 
 all: lint test build
 
@@ -116,6 +116,13 @@ fuzz:
 ## bench: run the benchmarks (load probes, e.g. requests to an http trigger)
 bench:
 	go test ./... -run '^$$' -bench . -benchmem
+
+## cover: test coverage of the Go code, also across packages (bin/cover.out, bin/cover.html)
+cover:
+	mkdir -p bin
+	go test -coverpkg=./... -coverprofile=bin/cover.out ./...
+	go tool cover -html=bin/cover.out -o bin/cover.html
+	go tool cover -func=bin/cover.out | tail -1
 
 ## vulncheck: report known vulnerabilities in dependencies and the Go standard library
 vulncheck: $(GOVULNCHECK)
