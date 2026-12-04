@@ -100,6 +100,15 @@ export function renderService(root: HTMLElement, d: ServiceData) {
         command(d.uninstall, "uninstall-command"),
         command(d.install, "install-command"),
         el(
+          "p",
+          "help",
+          "The command keeps the options the service runs with, except ",
+          mono("--account"),
+          " and ",
+          mono("--start"),
+          ", which the service cannot read: add them if the service does not run as LocalService with a delayed start.",
+        ),
+        el(
           "div",
           "meta",
           el("span", "", "Service"),

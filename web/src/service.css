@@ -111,6 +111,10 @@ p b {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.help {
+  margin: 2px 0 0;
+  font-size: var(--rn-text-2xs);
+}
 .meta {
   display: grid;
   grid-template-columns: 120px 1fr;

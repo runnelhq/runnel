@@ -13,7 +13,7 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Trigger-Formular statt „Next run“ einen Hinweis, dass ein anderer Server (meist der Windows-Dienst) die Trigger
   ausführt, der Explorer ein Pause-Symbol am Typ und die Statusleiste einen Chip „Triggers off“ mit Erklärung.
   `GET /api/v1/triggers` meldet dann `"off": true`. Der Windows-Dienst ohne `--editor` zeigt im Browser auf
-  `http://127.0.0.1:7300` eine Seite mit den Befehlen zum Bearbeiten und zum Einschalten des Editors statt JSON; die
+  `http://127.0.0.1:7300` eine Seite mit den Befehlen zum Bearbeiten und zum Einschalten des Editors statt JSON (der Befehl zum Neuinstallieren übernimmt die Schalter des Dienstes; `--account` und `--start` kennt der Dienst nicht, ein Hinweis nennt sie); die
   API unter `/api/v1` antwortet weiter `404` mit `editor_off`.
 - **Projekt bearbeiten, während der Dienst läuft:** `runnel serve --no-triggers` lädt und zeigt die Trigger, startet
   aber keine Läufe und öffnet keinen Listener für HTTP-Trigger. So bearbeitet man ein Projekt unter dem eigenen Konto,
