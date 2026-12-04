@@ -854,7 +854,9 @@ function SearchHelp(props: {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // One array per search text, so that the list below is only built again when the text changes.
+  const key = query.trim().toLowerCase();
+  const words = useMemo(() => key.split(/\s+/).filter(Boolean), [key]);
   const { conns, blocks, more } = useMemo(() => {
     const match = (s: string) => words.every((w) => s.toLowerCase().includes(w));
     if (words.length === 0) return { conns: [], blocks: [], more: 0 };
@@ -873,8 +875,7 @@ function SearchHelp(props: {
     // Below connection types, the building blocks are shortened (mockup E15f).
     const shown = conns.length > 0 ? 3 : 10;
     return { conns, blocks: blocks.slice(0, shown), more: Math.max(0, blocks.length - shown) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- words is a new array every render; words.join(" ") stands for it
-  }, [props.actions, props.transforms, props.connections, words.join(" ")]);
+  }, [props.actions, props.transforms, props.connections, words]);
   const found = [...conns, ...blocks];
 
   const open = (i: number) => {
