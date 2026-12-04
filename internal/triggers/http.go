@@ -51,7 +51,7 @@ func (h *httpTriggers) listen() {
 		return
 	}
 	s.mu.Lock()
-	want := slices.ContainsFunc(s.entries, func(e *entry) bool { return e.t.Type == model.TriggerHTTP && e.t.IsEnabled() })
+	want := slices.ContainsFunc(s.entries, func(e *entry) bool { return e.t.Type == model.TriggerHTTP && e.runs() })
 	s.mu.Unlock()
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -247,8 +247,8 @@ func (h *httpTriggers) route(method, path string) (*entry, map[string]string, []
 	defer s.mu.Unlock()
 	var allowed []string
 	for _, e := range s.entries {
-		if e.t.Type != model.TriggerHTTP {
-			continue
+		if e.t.Type != model.TriggerHTTP || e.inactive != "" {
+			continue // a trigger of another environment has no route here (ADR 0031)
 		}
 		values, ok := match(e.t.Segments(), parts)
 		if !ok {

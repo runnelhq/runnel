@@ -49,7 +49,7 @@ func TestCheckTrigger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if errs := CheckTrigger(trigger(t, "target: workflows/target.workflow.yaml\nenvironment: dev\nparams: { DAYS: 3, MODE: full }\n"), p, dir, nil); len(errs) != 0 {
+	if errs := CheckTrigger(trigger(t, "target: workflows/target.workflow.yaml\nenvironment: dev\nparams: { DAYS: 3, MODE: full }\n"), p, dir, nil, ""); len(errs) != 0 {
 		t.Errorf("valid trigger: %v", errs)
 	}
 	for _, c := range []struct{ body, want string }{
@@ -61,7 +61,7 @@ func TestCheckTrigger(t *testing.T) {
 		{"target: workflows/target.workflow.yaml\nparams: { DAYS: 1, WEEKS: 2 }\n", "parameter WEEKS is not declared by workflow workflows/target.workflow.yaml (declared: DAYS, MODE)"},
 		{"target: workflows/target.workflow.yaml\nenvironment: prod\nparams: { DAYS: 1 }\n", `environment "prod" not found (environments: dev)`},
 	} {
-		errs := CheckTrigger(trigger(t, c.body), p, dir, nil)
+		errs := CheckTrigger(trigger(t, c.body), p, dir, nil, "")
 		if len(errs) == 0 || !strings.Contains(errs.Error(), c.want) {
 			t.Errorf("%q: got %v, want %q", c.body, errs, c.want)
 		}
@@ -96,10 +96,10 @@ actions:
 		}
 		return tr
 	}
-	if errs := CheckTrigger(file("  param: FILE\n", ""), p, dir, nil); len(errs) != 0 {
+	if errs := CheckTrigger(file("  param: FILE\n", ""), p, dir, nil, ""); len(errs) != 0 {
 		t.Errorf("each: %v", errs)
 	}
-	if errs := CheckTrigger(file("  param: FILES\n  mode: batch\n", "params: { FILE: x }\n"), p, dir, nil); len(errs) != 0 {
+	if errs := CheckTrigger(file("  param: FILES\n  mode: batch\n", "params: { FILE: x }\n"), p, dir, nil, ""); len(errs) != 0 {
 		t.Errorf("batch: %v", errs)
 	}
 	for _, c := range []struct{ with, params, want string }{
@@ -110,7 +110,7 @@ actions:
 		{"  param: KIND\n", "params: { FILE: x }\n", "allows only some values (enum)"},
 		{"  param: FILES\n  mode: batch\n", "", "missing required parameter FILE"},
 	} {
-		errs := CheckTrigger(file(c.with, c.params), p, dir, nil)
+		errs := CheckTrigger(file(c.with, c.params), p, dir, nil, "")
 		if len(errs) == 0 || !strings.Contains(errs.Error(), c.want) {
 			t.Errorf("%q %q: got %v, want %q", c.with, c.params, errs, c.want)
 		}
@@ -136,18 +136,18 @@ func TestCheckHTTPTrigger(t *testing.T) {
 	}
 	t.Setenv("RUNNEL_TEST_TOKEN", strings.Repeat("x", MinTokenLength))
 	local := secretstore.Fixed(&secretstore.Store{Dir: t.TempDir()}) // an empty local secret store
-	if errs := CheckTrigger(http("/days/{DAYS}", `{ token: "${env:RUNNEL_TEST_TOKEN}" }`, "params: { MODE: full }\n"), p, dir, nil); len(errs) != 0 {
+	if errs := CheckTrigger(http("/days/{DAYS}", `{ token: "${env:RUNNEL_TEST_TOKEN}" }`, "params: { MODE: full }\n"), p, dir, nil, ""); len(errs) != 0 {
 		t.Errorf("valid: %v", errs)
 	}
 	// A short token can be guessed: a warning, the trigger stays usable (threat model, B2).
 	t.Setenv("RUNNEL_TEST_TOKEN", strings.Repeat("x", MinTokenLength-1))
-	errs := CheckTrigger(http("/days/{DAYS}", `{ token: "${env:RUNNEL_TEST_TOKEN}" }`, "params: { MODE: full }\n"), p, dir, nil)
+	errs := CheckTrigger(http("/days/{DAYS}", `{ token: "${env:RUNNEL_TEST_TOKEN}" }`, "params: { MODE: full }\n"), p, dir, nil, "")
 	if len(errs) != 1 || errs.HasErrors() || !strings.Contains(errs.Error(), "h.yaml:10:18: warning: the token has fewer than 32 characters") ||
 		strings.Contains(errs.Error(), strings.Repeat("x", 8)) {
 		t.Errorf("short token: %v", errs)
 	}
 	t.Setenv("RUNNEL_TEST_TOKEN", strings.Repeat("x", MinTokenLength))
-	if errs := CheckTrigger(http("/run", "none", ""), p, dir, nil); len(errs) != 0 {
+	if errs := CheckTrigger(http("/run", "none", ""), p, dir, nil, ""); len(errs) != 0 {
 		t.Errorf("DAYS may come with the request: %v", errs)
 	}
 	for _, c := range []struct{ path, auth, params, want string }{
@@ -160,7 +160,7 @@ func TestCheckHTTPTrigger(t *testing.T) {
 		{"/x", `{ token: "${secret:import-token}" }`, "", `secret "import-token" is not set in the local secret store of this project`},
 		{"/x", `{ token: "${secret:env/RUNNEL_TEST_UNSET}" }`, "", "environment variable RUNNEL_TEST_UNSET is not set (secret store env)"},
 	} {
-		errs := CheckTrigger(http(c.path, c.auth, c.params), p, dir, local)
+		errs := CheckTrigger(http(c.path, c.auth, c.params), p, dir, local, "")
 		if len(errs) == 0 || !strings.Contains(errs.Error(), c.want) {
 			t.Errorf("%s %s: got %v, want %q", c.path, c.params, errs, c.want)
 		}
@@ -187,7 +187,7 @@ func TestHTTPTriggerSecretToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("RUNNEL_TEST_TOKEN", secretToken)
-	if errs := CheckTrigger(tr, p, dir, nil); len(errs) != 0 {
+	if errs := CheckTrigger(tr, p, dir, nil, ""); len(errs) != 0 {
 		t.Fatalf("valid: %v", errs)
 	}
 	for header, want := range map[string]bool{"Bearer " + secretToken: true, "Bearer wrong": false, "": false} {

@@ -87,3 +87,26 @@ func TestTriggersNoProject(t *testing.T) {
 		t.Errorf("exit code %d, stderr %q", code, errOut)
 	}
 }
+
+// With --environment, triggers of other environments are shown as inactive (ADR 0031);
+// an environment the project does not have is an error.
+func TestTriggersEnvironment(t *testing.T) {
+	dir := triggerProject(t, map[string]string{
+		"nightly.yaml": cliTrigger + "environment: test\n",
+		"any.yaml":     strings.Replace(cliTrigger, "name: nightly", "name: any", 1),
+	})
+	for _, env := range []string{"test", "prod"} {
+		writeFile(t, filepath.Join(dir, "environments", env+".yaml"), "kind: Environment\napiVersion: runnel/v1\nname: "+env+"\n")
+	}
+	code, out, errOut := run(t, "triggers", "--environment", "prod", dir)
+	if code != 0 || errOut != "" || !strings.Contains(out, "inactive (environment test)") || strings.Count(out, "inactive") != 1 {
+		t.Errorf("exit code %d, stderr %q:\n%s", code, errOut, out)
+	}
+	if _, out, _ = run(t, "triggers", "--environment", "test", dir); strings.Contains(out, "inactive") {
+		t.Errorf("test:\n%s", out)
+	}
+	code, _, errOut = run(t, "triggers", "--environment", "stage", dir)
+	if code != 2 || !strings.Contains(errOut, `environment "stage" not found (available: prod, test)`) {
+		t.Errorf("exit code %d, stderr %q", code, errOut)
+	}
+}

@@ -59,7 +59,7 @@ func (s *Server) validateText(kind, name string, data []byte) (model.Errors, err
 // as in the scheduler) and its name against the saved trigger files.
 func (s *Server) checkTrigger(t *model.Trigger, name string) model.Errors {
 	p, _ := model.LoadProject(s.dir)
-	diags := triggers.CheckTrigger(t, p, s.dir, s.secrets)
+	diags := triggers.CheckTrigger(t, p, s.dir, s.secrets, s.environment)
 	others, _ := model.LoadTriggers(s.dir)
 	for _, o := range others {
 		if o.Name != t.Name {

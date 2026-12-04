@@ -200,6 +200,16 @@ func TestServeErrors(t *testing.T) {
 	if code != 1 || !strings.Contains(errOut, "invalid --stop-timeout -1s") {
 		t.Errorf("invalid stop timeout: exit code %d, stderr %q", code, errOut)
 	}
+	// --environment must name an environment of the project (ADR 0031).
+	project := triggerProject(t, nil)
+	code, _, errOut = run(t, "serve", "--port", "0", "--history-dir", t.TempDir(), "--environment", "prod", project)
+	if code != 1 || !strings.Contains(errOut, `environment "prod" not found: the project has no environments (files in environments/)`) {
+		t.Errorf("unknown environment: exit code %d, stderr %q", code, errOut)
+	}
+	code, _, errOut = run(t, "serve", "--port", "0", "--environment", "prod", t.TempDir())
+	if code != 1 || !strings.Contains(errOut, "--environment prod needs a project, but there is none in") {
+		t.Errorf("environment without project: exit code %d, stderr %q", code, errOut)
+	}
 }
 
 func writeFiles(t *testing.T, dir string, files map[string]string) {

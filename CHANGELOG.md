@@ -9,6 +9,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Environment des Servers** (S84, [ADR 0031](docs/adr/0031-environment-des-servers.md)): `runnel serve`,
+  `runnel service install` und `runnel triggers` kennen `--environment <name>`. Ein Server mit `--environment prod`
+  nutzt `prod` für jeden Lauf ohne Environment (Trigger ohne `environment:`, Läufe aus dem Editor) statt
+  `defaultEnvironment`; Trigger eines anderen Environments sind geladen, aber nicht aktiv (`inactive` in
+  `GET /api/v1/triggers`, Zahl in `/api/v1/health`). So läuft ein Projekt aus Git mit einem Dienst je Rechner auf Test
+  und Produktion. HTTP-Trigger verschiedener Environments dürfen dieselbe Route haben. Ohne den Schalter ändert sich
+  nichts.
 - **Hinweis „Triggers off“ im Editor** (E37): Läuft der Editor mit `runnel serve --no-triggers`, zeigt das
   Trigger-Formular statt „Next run“ einen Hinweis, dass ein anderer Server (meist der Windows-Dienst) die Trigger
   ausführt, der Explorer ein Pause-Symbol am Typ und die Statusleiste einen Chip „Triggers off“ mit Erklärung.

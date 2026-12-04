@@ -68,7 +68,7 @@ func (s *Server) handleVariables(w http.ResponseWriter, _ *http.Request) {
 		}
 		return v
 	}
-	if p, _ := model.LoadProject(s.dir); p != nil {
+	if p, _ := s.loadProject(); p != nil {
 		// A project without environments lists none: [] in JSON, not null (the editor reads the list).
 		info.Environments = append(info.Environments, p.EnvironmentNames()...)
 		info.DefaultEnvironment = p.DefaultEnvironment

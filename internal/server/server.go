@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -70,6 +71,10 @@ type Options struct {
 	// Service describes the Windows service for the page a browser gets on "/" with
 	// NoEditor (mockup E37); nil answers with JSON only.
 	Service *ServicePage
+	// Environment is the environment of this server (--environment, ADR 0031): it
+	// replaces the default environment of the project for runs that name none, and
+	// triggers of other environments are not active. Empty: none.
+	Environment string
 }
 
 // Server serves the API for one project.
@@ -121,6 +126,8 @@ type Server struct {
 	noEditor bool
 	// service describes the Windows service for its page (Options.Service).
 	service *ServicePage
+	// environment is the environment of this server (Options.Environment).
+	environment string
 }
 
 // New opens the project directory. Close releases it.
@@ -146,12 +153,17 @@ func New(opts Options) (*Server, error) {
 	s := &Server{dir: opts.Dir, root: root, registry: opts.Registry, transforms: opts.Transforms, ui: ui, runs: runs.NewManager(),
 		stop: make(chan struct{}), warn: warn, info: opts.Log,
 		started: time.Now(), triggerListen: opts.TriggerListen, triggerTLS: opts.TriggerTLS, now: time.Now, diskFree: diskFree,
-		secrets: opts.Secrets, noEditor: opts.NoEditor, service: opts.Service}
+		secrets: opts.Secrets, noEditor: opts.NoEditor, service: opts.Service, environment: opts.Environment}
 	if s.secrets == nil {
 		s.secrets = secretstore.User
 	}
-	if p, err := model.LoadProject(opts.Dir); err == nil {
+	p, err := model.LoadProject(opts.Dir)
+	if err == nil {
 		s.projectName = p.Name
+	}
+	if opts.Environment != "" && (p == nil || p.Environments[opts.Environment] == nil) {
+		_ = root.Close()
+		return nil, environmentError(opts.Environment, p)
 	}
 	if s.info == nil {
 		s.info = func(string) {}
@@ -166,8 +178,27 @@ func New(opts Options) (*Server, error) {
 	s.onError = runs.NewErrorQueue(s.runOnError, s.warn)
 	s.runs.OnFailed(s.onError.Add)
 	s.triggers = triggers.New(triggers.Options{Dir: opts.Dir, Start: s.startTrigger, Running: s.running, Log: opts.Log, Warn: opts.Warn,
-		Listen: opts.TriggerListen, TLS: opts.TriggerTLS, LastRun: s.lastTriggerRun, Secrets: s.secrets, Off: opts.NoTriggers})
+		Listen: opts.TriggerListen, TLS: opts.TriggerTLS, LastRun: s.lastTriggerRun, Secrets: s.secrets, Off: opts.NoTriggers,
+		Environment: opts.Environment})
 	return s, nil
+}
+
+// environmentError explains an --environment the project does not have (ADR 0031).
+func environmentError(env string, p *model.Project) error {
+	if p == nil || len(p.Environments) == 0 {
+		return fmt.Errorf("environment %q not found: the project has no environments (files in %s/)", env, model.EnvironmentsDir)
+	}
+	return fmt.Errorf("environment %q not found (available: %s)", env, strings.Join(p.EnvironmentNames(), ", "))
+}
+
+// loadProject loads the project as the editor and the runs of this server see it: the
+// environment of the server replaces the default environment (ADR 0031).
+func (s *Server) loadProject() (*model.Project, error) {
+	p, err := model.LoadProject(s.dir)
+	if p != nil && s.environment != "" {
+		p.DefaultEnvironment = s.environment
+	}
+	return p, err
 }
 
 // lastTriggerRun returns the start of the last run of a trigger in the run history

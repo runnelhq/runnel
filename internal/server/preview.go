@@ -95,7 +95,11 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	}
 	var mu sync.Mutex
 	failedAt := ""
-	p, err := runs.PreparePipeline(runs.PipelineSpec{Name: name, Data: []byte(req.Content), ProjectDir: s.dir, Env: req.Environment,
+	env := req.Environment
+	if env == "" {
+		env = s.environment // ADR 0031
+	}
+	p, err := runs.PreparePipeline(runs.PipelineSpec{Name: name, Data: []byte(req.Content), ProjectDir: s.dir, Env: env,
 		Params: req.Params, Registry: s.transforms, Preview: &runs.PreviewSpec{UpTo: req.Transform, Limit: limit}, Secrets: s.secrets,
 		Observer: func(e pipeline.Event) {
 			if e.Kind == pipeline.TransformFinished && e.Status == pipeline.Failed {

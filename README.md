@@ -147,6 +147,11 @@ Neustart. Läufe von Hand aus diesem Editor laufen mit den eigenen Rechten und d
 eigenen Run-Historie. Den Editor im Dienst selbst schaltet `runnel service install --editor` ein – nur auf Rechnern,
 an denen niemand sonst angemeldet ist.
 
+Läuft dasselbe Projekt auf mehreren Rechnern, sagt `--environment` dem Dienst, welches Environment er ist, z. B.
+`runnel service install --environment test D:\flows` auf dem Testrechner und `--environment prod` auf dem
+Produktivrechner: Läufe ohne Environment nutzen es, Trigger mit einem anderen `environment:` startet dieser Dienst
+nicht. `runnel triggers --environment prod D:\flows` zeigt vorab, welche Trigger dort aktiv sind.
+
 ```bash
 runnel health
 ```

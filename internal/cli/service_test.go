@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -29,6 +30,18 @@ func TestServiceConfig(t *testing.T) {
 		t.Errorf("--editor: %v %q", err, c.Args)
 	}
 	o.editor = false
+	// The environment must exist in the project (ADR 0031).
+	project := triggerProject(t, nil)
+	writeFile(t, filepath.Join(project, "environments", "prod.yaml"), "kind: Environment\napiVersion: runnel/v1\nname: prod\n")
+	o.environment = "prod"
+	if c, err := serviceConfig(o, project, "runnel.exe"); err != nil || !slices.Contains(c.Args, "--environment") || !slices.Contains(c.Args, "prod") {
+		t.Errorf("--environment: %v %q", err, c.Args)
+	}
+	o.environment = "stage"
+	if _, err := serviceConfig(o, project, "runnel.exe"); err == nil || !strings.Contains(err.Error(), `environment "stage" not found (available: prod)`) {
+		t.Errorf("--environment stage: %v", err)
+	}
+	o.environment = ""
 	if editPort(7300) != 7310 || editPort(65530) != 65520 {
 		t.Errorf("edit ports %d %d", editPort(7300), editPort(65530))
 	}
@@ -64,17 +77,17 @@ func TestServiceNotOnWindows(t *testing.T) {
 // service runs with: editing next to it, and installing it again with --editor.
 func TestServicePageCommands(t *testing.T) {
 	cmd := newServiceRunCommand()
-	if err := cmd.ParseFlags([]string{"--name", "orders", "--port", "7400", "--triggers", "0.0.0.0:7301", "--triggers-tls", "auto", "--editor"}); err != nil {
+	if err := cmd.ParseFlags([]string{"--name", "orders", "--port", "7400", "--triggers", "0.0.0.0:7301", "--triggers-tls", "auto", "--editor", "--environment", "prod"}); err != nil {
 		t.Fatal(err)
 	}
-	p := servicePage("orders", 7400, `D:\flows\my orders`, cmd.Flags())
+	p := servicePage("orders", 7400, `D:\flows\my orders`, "prod", cmd.Flags())
 	if p.Name != "orders" ||
-		p.Edit != `runnel serve --no-triggers --port 7410 "D:\flows\my orders"` ||
+		p.Edit != `runnel serve --no-triggers --port 7410 --environment prod "D:\flows\my orders"` ||
 		p.Uninstall != "runnel service uninstall --name orders" ||
-		p.Install != `runnel service install --name orders --port 7400 --triggers 0.0.0.0:7301 --triggers-tls auto --editor "D:\flows\my orders"` {
+		p.Install != `runnel service install --environment prod --name orders --port 7400 --triggers 0.0.0.0:7301 --triggers-tls auto --editor "D:\flows\my orders"` {
 		t.Errorf("%+v", p)
 	}
-	p = servicePage("runnel", DefaultPort, `D:\flows\orders`, newServiceRunCommand().Flags())
+	p = servicePage("runnel", DefaultPort, `D:\flows\orders`, "", newServiceRunCommand().Flags())
 	if p.Edit != `runnel serve --no-triggers --port 7310 D:\flows\orders` || p.Uninstall != "runnel service uninstall" ||
 		p.Install != `runnel service install --editor D:\flows\orders` {
 		t.Errorf("%+v", p)

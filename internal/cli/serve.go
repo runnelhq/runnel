@@ -33,6 +33,7 @@ func newServeCommand() *cobra.Command {
 	var historyDir string
 	var logOpts logOptions
 	var noTriggers bool
+	var environment string
 	cmd := &cobra.Command{
 		Use:   "serve [project-dir]",
 		Short: "Start the server for a project (API for the editor)",
@@ -66,12 +67,13 @@ func newServeCommand() *cobra.Command {
 			return runServer(cmd.Context(), serveConfig{Dir: dir, Port: port, StopTimeout: stopTimeout, Triggers: listen, TLSDir: userTLSDir(),
 				HistoryDir: historyDir, Logger: logger, Log: func(m string) { logger.Info(m) }, Warn: func(m string) { logger.Warn(m) },
 				Print: func(msg string) { cmd.Println(msg) }, StopHint: "; press Ctrl+C to stop", AllowNoProject: true, Secrets: userSecrets(),
-				NoTriggers: noTriggers})
+				NoTriggers: noTriggers, Environment: environment})
 		},
 	}
 	cmd.Flags().IntVar(&port, "port", DefaultPort, "TCP port on 127.0.0.1 (0 picks a free port)")
 	listenerFlags(cmd, &listen)
 	cmd.Flags().BoolVar(&noTriggers, "no-triggers", false, "start no triggers and open no listener, e.g. while the Windows service runs them")
+	environmentFlag(cmd, &environment)
 	cmd.Flags().DurationVar(&stopTimeout, "stop-timeout", 0, "time running runs get to end when stopping, before they are cancelled (e.g. 30s; 0: cancel at once)")
 	historyDirFlag(cmd, &historyDir, defaultHistoryHint)
 	logFlags(cmd, &logOpts)
@@ -110,6 +112,14 @@ type serveConfig struct {
 	NoEditor bool
 	// Service describes the Windows service for its page without the editor (E37).
 	Service *server.ServicePage
+	// Environment is the environment of the server (--environment, ADR 0031).
+	Environment string
+}
+
+// environmentFlag adds --environment of the server (ADR 0031) to "runnel serve" and
+// the Windows service.
+func environmentFlag(cmd *cobra.Command, env *string) {
+	cmd.Flags().StringVar(env, "environment", "", "environment of this server: runs without one use it, triggers of other environments are inactive")
 }
 
 // findProject returns the project directory of dir: dir or the first directory above
@@ -169,11 +179,14 @@ func runServer(ctx context.Context, c serveConfig) error {
 	}
 	srv, err := server.Open(server.Options{Dir: root, Registry: actions.Builtin(), Transforms: transforms.Builtin(), Log: c.Log, Warn: c.Warn,
 		TriggerListen: c.Triggers.Address, TriggerTLS: tlsConfig, HistoryDir: c.HistoryDir, Logger: c.Logger,
-		Secrets: c.Secrets, NoTriggers: c.NoTriggers, NoEditor: c.NoEditor, Service: c.Service})
+		Secrets: c.Secrets, NoTriggers: c.NoTriggers, NoEditor: c.NoEditor, Service: c.Service, Environment: c.Environment})
 	if err != nil {
 		return err
 	}
 	defer func() { _ = srv.Close() }()
+	if c.Environment != "" && !srv.HasProject() {
+		return fmt.Errorf("--environment %s needs a project, but there is none in %s", c.Environment, root)
+	}
 
 	ln, err := new(net.ListenConfig).Listen(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(c.Port)))
 	if err != nil {
@@ -206,7 +219,7 @@ func runServer(ctx context.Context, c serveConfig) error {
 	// The version first: after an update, the log shows which runnel.exe serves.
 	c.Print("Starting " + version.Get().String())
 	if srv.HasProject() {
-		c.Print(fmt.Sprintf("Serving project %s", root))
+		c.Print(fmt.Sprintf("Serving project %s%s", root, environmentNote(c.Environment)))
 	} else {
 		c.Print(fmt.Sprintf("No project in %s; open the editor to create one", root))
 	}
@@ -235,4 +248,12 @@ const defaultHistoryHint = `%LOCALAPPDATA%\runnel\history on Windows, ~/.local/s
 // (ADR 0026); the project's history is in a subfolder named after the project folder.
 func historyDirFlag(cmd *cobra.Command, dir *string, def string) {
 	cmd.Flags().StringVar(dir, "history-dir", "", "folder for the run histories of projects (each in a subfolder); empty: "+def)
+}
+
+// environmentNote names the environment of the server for the line about the project.
+func environmentNote(env string) string {
+	if env == "" {
+		return ""
+	}
+	return " with environment " + env
 }

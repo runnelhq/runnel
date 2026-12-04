@@ -173,7 +173,7 @@ func TestCheckCatchUp(t *testing.T) {
 			t.Fatal(err)
 		}
 		p, _ := model.LoadProject(dir)
-		got := CheckTrigger(tr, p, dir, nil)
+		got := CheckTrigger(tr, p, dir, nil, "")
 		switch {
 		case c.want == "" && len(got) != 0:
 			t.Errorf("%q: %v", c.extra, got)

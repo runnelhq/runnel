@@ -368,6 +368,9 @@ type startOptions struct {
 func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, *runs.Pending, error) {
 	var pend *runs.Pending
 	var err error
+	if o.env == "" {
+		o.env = s.environment // ADR 0031
+	}
 	if fileKind(name) == "pipeline" {
 		pend, _, err = s.runs.PreparePipelineRun(name, runs.PipelineSpec{Name: name, Data: data, ProjectDir: s.dir,
 			Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.transforms, Trigger: o.trigger, Client: o.client,
@@ -423,10 +426,13 @@ type triggersResponse struct {
 	// HTTP is the address of the listener of http triggers, once it is open (S38a).
 	HTTP string `json:"http,omitempty"`
 	// Off: the server loads the triggers but starts no runs (runnel serve --no-triggers, E37).
-	Off      bool      `json:"off,omitempty"`
-	Problems []Problem `json:"problems"`
+	Off bool `json:"off,omitempty"`
+	// Environment is the environment of the server (--environment, ADR 0031).
+	Environment string    `json:"environment,omitempty"`
+	Problems    []Problem `json:"problems"`
 }
 
 func (s *Server) handleTriggers(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, triggersResponse{Triggers: s.triggers.List(), HTTP: s.triggers.HTTPAddress(), Off: s.triggers.Off(), Problems: s.response(s.triggers.Problems()).Problems})
+	writeJSON(w, http.StatusOK, triggersResponse{Triggers: s.triggers.List(), HTTP: s.triggers.HTTPAddress(), Off: s.triggers.Off(),
+		Environment: s.environment, Problems: s.response(s.triggers.Problems()).Problems})
 }

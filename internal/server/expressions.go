@@ -40,7 +40,7 @@ type variableDoc struct {
 
 func (s *Server) handleExpressions(w http.ResponseWriter, _ *http.Request) {
 	res := expressionsResponse{Expressions: NewExpressions(), Variables: []variableDoc{}}
-	p, err := model.LoadProject(s.dir)
+	p, err := s.loadProject()
 	var diags model.Errors
 	if errors.As(err, &diags) && diags.HasErrors() || err != nil && !errors.As(err, &diags) {
 		// Without a readable project there are no variables; the editor still gets the rest.

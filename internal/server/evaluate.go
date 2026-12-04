@@ -346,7 +346,7 @@ func (s *Server) dataContext(req *evalRequest, kind string) (evalCtx, error) {
 // the data, never the environment of the server.
 func (s *Server) dataScope(envName string, values map[string]any) (*vars.Scope, error) {
 	var layers []vars.Layer
-	if p, err := model.LoadProject(s.dir); err == nil {
+	if p, err := s.loadProject(); err == nil {
 		if dir, err := filepath.Abs(s.dir); err == nil {
 			layers = append(layers, vars.Layer{Name: "built-in", Values: map[string]string{model.ProjectDirVariable: dir}})
 		}

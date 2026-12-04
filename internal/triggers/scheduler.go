@@ -54,6 +54,11 @@ type Options struct {
 	// Off loads and lists the triggers but starts no runs and opens no listener, e.g.
 	// while another server or the Windows service runs them (runnel serve --no-triggers).
 	Off bool
+	// Environment is the environment of this server (--environment, ADR 0031): triggers
+	// of another environment are loaded but not active, those without one run with it.
+	// Empty: every trigger is active, those without one run with the default
+	// environment of the project.
+	Environment string
 }
 
 // Scheduler starts the runs of the triggers of a project. Times missed while the
@@ -80,6 +85,21 @@ type entry struct {
 	files  *watch   // file triggers
 	// startMu makes counting the running runs and starting one atomic (http).
 	startMu sync.Mutex
+	// inactive tells why the trigger starts no runs on this server (ADR 0031); empty:
+	// it runs if it is enabled.
+	inactive string
+}
+
+// runs reports whether the trigger starts runs on this server: enabled and active.
+func (e *entry) runs() bool { return e.t.IsEnabled() && e.inactive == "" }
+
+// InactiveReason tells why a trigger starts no runs on a server with the environment
+// env (ADR 0031): it names another environment. Empty: it is active.
+func InactiveReason(t *model.Trigger, env string) string {
+	if env == "" || t.Environment == "" || t.Environment == env {
+		return ""
+	}
+	return fmt.Sprintf("for environment %s; this server runs %s", t.Environment, env)
 }
 
 // StartRequest describes a start of a trigger's target.
@@ -145,9 +165,11 @@ type Info struct {
 	Target string `json:"target"`
 	// Schedule tells when the trigger starts runs: the cron expression, "every 15m" or
 	// "new *.csv in inbox".
-	Schedule string    `json:"schedule,omitempty"`
-	Timezone string    `json:"timezone,omitempty"`
-	Enabled  bool      `json:"enabled"`
+	Schedule string `json:"schedule,omitempty"`
+	Timezone string `json:"timezone,omitempty"`
+	Enabled  bool   `json:"enabled"`
+	// Inactive tells why the trigger starts no runs on this server (ADR 0031).
+	Inactive string    `json:"inactive,omitempty"`
 	Next     time.Time `json:"next,omitzero"`
 	Last     *Fired    `json:"last,omitempty"`
 }
@@ -175,7 +197,7 @@ func New(opts Options) *Scheduler {
 // files it has processed.
 func (s *Scheduler) Reload() {
 	sig := s.signature()
-	triggers, problems := Load(s.opts.Dir, s.opts.Secrets)
+	triggers, problems := Load(s.opts.Dir, s.opts.Secrets, s.opts.Environment)
 	now := s.opts.Now()
 
 	s.mu.Lock()
@@ -186,12 +208,12 @@ func (s *Scheduler) Reload() {
 	}
 	s.entries = nil
 	for _, t := range triggers {
-		e := &entry{t: t}
+		e := &entry{t: t, inactive: InactiveReason(t, s.opts.Environment)}
 		prev := old[t.Name]
 		if prev != nil {
 			e.last, e.active = prev.last, prev.active
 		}
-		if t.IsEnabled() && !s.opts.Off {
+		if e.runs() && !s.opts.Off {
 			switch {
 			case t.Type == model.TriggerFile && prev != nil && prev.files != nil && sameWatch(prev.t, t):
 				e.files, e.next = prev.files, prev.next
@@ -209,15 +231,18 @@ func (s *Scheduler) Reload() {
 	for _, p := range problems {
 		s.opts.Warn(p.Error())
 	}
-	active := 0
+	active, inactive := 0, 0
 	for _, e := range s.entries {
-		if e.t.IsEnabled() {
+		switch {
+		case e.runs():
 			active++
+		case e.inactive != "":
+			inactive++
 		}
 	}
 	if s.opts.Listen != "" && !s.opts.Off && !s.local() {
 		for _, e := range s.entries {
-			if e.t.Type != model.TriggerHTTP || !e.t.IsEnabled() {
+			if e.t.Type != model.TriggerHTTP || !e.runs() {
 				continue
 			}
 			if e.t.AuthNone() {
@@ -232,14 +257,18 @@ func (s *Scheduler) Reload() {
 	if s.opts.Off {
 		s.opts.Log(fmt.Sprintf("triggers: off, %d loaded, none started", len(triggers)))
 	} else if len(triggers) > 0 || len(problems) > 0 {
-		s.opts.Log(fmt.Sprintf("triggers: %d active, %d disabled, %d with problems", active, len(triggers)-active, len(problemFiles(problems))))
+		msg := fmt.Sprintf("triggers: %d active, %d disabled, %d with problems", active, len(triggers)-active-inactive, len(problemFiles(problems)))
+		if s.opts.Environment != "" {
+			msg += fmt.Sprintf(", %d for other environments (this server runs %s)", inactive, s.opts.Environment)
+		}
+		s.opts.Log(msg)
 	}
 }
 
 // Load reads the triggers of a project and checks them against the project; triggers
-// with problems are left out and their problems returned. local is the store local
-// (see CheckTrigger).
-func Load(dir string, local model.LocalSecrets) ([]*model.Trigger, model.Errors) {
+// with problems are left out and their problems returned. local is the store local,
+// env the environment of the server (see CheckTrigger).
+func Load(dir string, local model.LocalSecrets, env string) ([]*model.Trigger, model.Errors) {
 	var problems model.Errors
 	collect := func(err error) {
 		if es, ok := errors.AsType[model.Errors](err); ok {
@@ -256,14 +285,42 @@ func Load(dir string, local model.LocalSecrets) ([]*model.Trigger, model.Errors)
 	for _, t := range triggers {
 		// Warnings (e.g. catchUp without history) are reported by validate; the
 		// trigger stays active.
-		if errs := CheckTrigger(t, p, dir, local); errs.HasErrors() {
+		if errs := CheckTrigger(t, p, dir, local, env); errs.HasErrors() {
 			problems = append(problems, errs...)
 			continue
 		}
 		ok = append(ok, t)
 	}
+	if env == "" {
+		var conflicts model.Errors
+		ok, conflicts = routeConflicts(ok)
+		problems = append(problems, conflicts...)
+	}
 	problems.Sort()
 	return ok, problems
+}
+
+// routeConflicts leaves out http triggers of different environments whose routes
+// overlap with an earlier one: allowed in the project (ADR 0031), but on a server
+// without --environment both would be active. Other overlaps are errors of the
+// trigger files already (model.LoadTriggers).
+func routeConflicts(triggers []*model.Trigger) ([]*model.Trigger, model.Errors) {
+	var errs model.Errors
+	var http, out []*model.Trigger
+	for _, t := range triggers {
+		if t.Type == model.TriggerHTTP {
+			if i := slices.IndexFunc(http, func(o *model.Trigger) bool {
+				return t.Environment != "" && o.Environment != "" && t.Environment != o.Environment && model.RoutesOverlap(t, o)
+			}); i >= 0 {
+				errs = append(errs, t.ErrorAt("$.with.path", "route %s overlaps trigger %q of environment %s; start the server with --environment to run only the triggers of one environment",
+					t.Describe(), http[i].Name, http[i].Environment))
+				continue
+			}
+			http = append(http, t)
+		}
+		out = append(out, t)
+	}
+	return out, errs
 }
 
 func problemFiles(problems model.Errors) map[string]bool {
@@ -329,7 +386,7 @@ func (s *Scheduler) catchUp(now time.Time) {
 	s.mu.Lock()
 	var todo []*entry
 	for _, e := range s.entries {
-		if e.t.Type == model.TriggerCron && e.t.IsEnabled() && e.t.CatchUpMode() == model.CatchUpLatest {
+		if e.t.Type == model.TriggerCron && e.runs() && e.t.CatchUpMode() == model.CatchUpLatest {
 			todo = append(todo, e)
 		}
 	}
@@ -545,6 +602,7 @@ func (s *Scheduler) List() []Info {
 	out := make([]Info, 0, len(s.entries))
 	for _, e := range s.entries {
 		info := InfoOf(e.t, e.next, e.last)
+		info.Inactive = e.inactive
 		if rel, err := filepath.Rel(s.opts.Dir, e.t.File()); err == nil {
 			info.File = filepath.ToSlash(rel)
 		}
@@ -552,6 +610,9 @@ func (s *Scheduler) List() []Info {
 	}
 	return out
 }
+
+// Environment returns the environment of this server (Options.Environment).
+func (s *Scheduler) Environment() string { return s.opts.Environment }
 
 // Problems returns the problems of the trigger files found by the last Reload.
 func (s *Scheduler) Problems() model.Errors {
