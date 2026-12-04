@@ -1,6 +1,8 @@
 package file
 
 import (
+	"context"
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -45,4 +47,29 @@ func TestMove(t *testing.T) {
 		t.Errorf("into itself: %v", err)
 	}
 	actiontest.ConfigError(t, moveDefinition, map[string]any{"target": "x"}, `missing required field "source"`)
+}
+
+// movePath checks the target once more when it moves: things may have changed since
+// the check of all pairs (e.g. another program writes the target in between).
+func TestMovePathTargetExists(t *testing.T) {
+	dir := t.TempDir()
+	tree(t, dir, map[string]string{"a.csv": "A", "out/a.csv": "old", "folder/a.csv/x": "X"})
+	src := filepath.Join(dir, "a.csv")
+	ctx := context.Background()
+
+	if err := movePath(ctx, src, filepath.Join(dir, "folder", "a.csv"), "replace"); err == nil || !strings.Contains(err.Error(), "already exists as a folder") {
+		t.Errorf("folder: %v", err)
+	}
+	if err := movePath(ctx, src, filepath.Join(dir, "out", "a.csv"), ""); err == nil || !strings.Contains(err.Error(), "set ifExists: replace or skip") {
+		t.Errorf("fail: %v", err)
+	}
+	if err := movePath(ctx, src, filepath.Join(dir, "out", "a.csv"), "skip"); !errors.Is(err, errSkipped) || !present(src) {
+		t.Errorf("skip: %v", err)
+	}
+	if err := movePath(ctx, src, filepath.Join(dir, "out", "a.csv"), "replace"); err != nil || present(src) || read(t, filepath.Join(dir, "out", "a.csv")) != "A" {
+		t.Errorf("replace: %v", err)
+	}
+	if err := movePath(ctx, src, filepath.Join(dir, "new", "a.csv"), ""); err == nil || !strings.Contains(err.Error(), "cannot move") {
+		t.Errorf("missing source: %v", err)
+	}
 }

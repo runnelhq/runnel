@@ -92,6 +92,37 @@ func TestEditEntries(t *testing.T) {
 	}
 }
 
+// One-line outputs ({ … }) are written anew like parameters; the value stays, also when
+// it is empty, and a new output is one line as well.
+func TestEditEntriesOneLineOutputs(t *testing.T) {
+	src := strings.Replace(entriesSource, "  - name: MESSAGE\n    value: \"{{ results.done.output }}\"\n",
+		"  - { name: MESSAGE, value: \"{{ results.done.output }}\" }   # shown at the end\n", 1)
+	for _, c := range []struct {
+		name string
+		edit EntryEdit
+		want string
+	}{
+		{"value", EntryEdit{List: "outputs", Op: "set", Index: 0, Field: "value", Value: "{{ run.id }}"},
+			"  - { name: MESSAGE, value: \"{{ run.id }}\" }   # shown at the end\n"},
+		{"empty value", EntryEdit{List: "outputs", Op: "set", Index: 0, Field: "value", Value: ""},
+			"  - { name: MESSAGE, value: \"\" }   # shown at the end\n"},
+		{"new field at the end", EntryEdit{List: "outputs", Op: "set", Index: 0, Field: "type", Value: "json"},
+			"  - { name: MESSAGE, value: \"{{ results.done.output }}\", type: json }   # shown at the end\n"},
+		{"add", EntryEdit{List: "outputs", Op: "add", Name: "STATUS"},
+			"  - { name: MESSAGE, value: \"{{ results.done.output }}\" }   # shown at the end\n  - { name: STATUS, value: \"\" }\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := edit(t, src, WorkflowEdit{Entries: []EntryEdit{c.edit}})
+			if !strings.Contains(got, "outputs:\n"+c.want+"actions:") {
+				t.Errorf("got:\n%s\nwant outputs:\n%s", got, c.want)
+			}
+			if w, err := model.ReadWorkflow("x", []byte(got)); w == nil {
+				t.Errorf("result cannot be read: %v", err)
+			}
+		})
+	}
+}
+
 // A workflow without parameters gets the list before its actions.
 func TestEditEntriesCreatesList(t *testing.T) {
 	src := "kind: Workflow\napiVersion: runnel/v1\nname: x\nactions:\n  - id: start\n    type: core.start\n"
