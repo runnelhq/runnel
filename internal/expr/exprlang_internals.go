@@ -30,7 +30,9 @@ package expr
 //     ast.BuiltinNode with an ast.PredicateNode argument, which runs once per entry
 //     (budgetVisitor puts $t or $group in front of it).
 //  8. builtin.Index names the built-ins that the functions with limits call
-//     (builtinFunc): join, replace, toJSON, keys, fromJSON, min and max.
+//     (builtinFunc): join, replace, toJSON, keys, fromJSON, min and max. Each has Func,
+//     or since v1.18 only Safe with the memory budget of expr-lang (join, replace,
+//     toJSON), which builtinFunc calls without that budget.
 //  9. Messages: a compile error is several lines, the first one ends with the position
 //     " (line:column)" (cleanError); reading a missing name gives "cannot fetch NAME from
 //     TYPE", a missing index "index out of range: …" (msgFetch, msgIndex; runtimeError
@@ -136,7 +138,16 @@ func presetVariables(m *vm.VM, n int) []any {
 
 // builtinFunc returns the built-in function name of expr-lang (assumption 8).
 func builtinFunc(name string) func(...any) (any, error) {
-	return builtin.Builtins[builtin.Index[name]].Func
+	b := builtin.Builtins[builtin.Index[name]]
+	if b.Func != nil || b.Safe == nil {
+		return b.Func
+	}
+	// Since v1.18 some built-ins only have Safe, with the memory budget of expr-lang;
+	// Runnel checks its own limits around them.
+	return func(args ...any) (any, error) {
+		out, _, err := b.Safe(^uint(0), args...)
+		return out, err
+	}
 }
 
 // positionSuffix is the position within the expression that expr-lang appends, e.g. " (1:6)".
