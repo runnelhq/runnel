@@ -214,8 +214,15 @@ func (s *Scheduler) Reload() {
 	}
 	if s.opts.Listen != "" && !s.local() {
 		for _, e := range s.entries {
-			if e.t.Type == model.TriggerHTTP && e.t.IsEnabled() && e.t.AuthNone() {
+			if e.t.Type != model.TriggerHTTP || !e.t.IsEnabled() {
+				continue
+			}
+			if e.t.AuthNone() {
 				s.opts.Warn(fmt.Sprintf("trigger %q: auth: none on the network; anyone who reaches %s can start runs", e.t.Name, s.opts.Listen))
+			} else if e.t.HasToken() {
+				if tok, err := e.t.Token(); err == nil && shortToken(tok) {
+					s.opts.Warn(fmt.Sprintf("trigger %q: %s", e.t.Name, shortTokenText))
+				}
 			}
 		}
 	}

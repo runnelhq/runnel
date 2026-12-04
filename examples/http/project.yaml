@@ -15,5 +15,5 @@ variables:
 # secretStore (e.g. env) and keep the values out of the project.
 secretStore: inline
 secrets:
-  release-token: example-token
+  release-token: example-token-0123456789abcdefghij
   github-webhook: example-webhook-secret

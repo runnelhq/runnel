@@ -88,7 +88,7 @@ Rechners, physischer Zugriff.
 | Last (A1) | Body ≤ 1 MiB (`413`), `ReadHeaderTimeout` 10 s, `ReadTimeout` 1 min, `maxConcurrentRuns` je Trigger (`429`), `overlap` | `http.go` |
 | Werte als Code | Pfad, Query, Header und Body nur als `params`/`request`, nie als Ausdruck oder `${…}`; dynamische Ziele nur im Projekt und in `allowedTargets` | `TestHTTPTriggerParamsAreData` |
 | Secret im Fehlertext | Token und Signatur nie in Log oder Antwort | Tests der Ablehnungen in `internal/triggers` |
-| Schwaches Token | **keine Prüfung der Länge** – siehe [B2](#5-befunde) | – |
+| Schwaches Token | Tokens unter 32 Zeichen: Warnung von `validate` und im Editor, im Netz zusätzlich im Server-Log (Fix zu B2); Fehlversuche werden nicht gebremst – siehe [B2](#5-befunde) | `TestCheckHTTPTrigger`, `TestHTTPOnNetwork` |
 
 ### 4.3 Werte von außen in Läufen
 
@@ -167,7 +167,7 @@ Ausgaben von Runnel (Annahme 1).
 | Nr. | Schwere | Befund | Vorschlag |
 |---|---|---|---|
 | B1 | hoch (Mehrbenutzer-Rechner, Dienst) | Die Editor-API hat auf `127.0.0.1` **keine Anmeldung**. Annahme „lokal = vertrauenswürdig“ gilt nicht, wenn sich mehrere Personen einen Rechner teilen (Remote Desktop, Terminalserver) oder Runnel als Dienst läuft: Jeder angemeldete Benutzer und jeder Prozess des Rechners kann über die API Dateien des Projekts ändern und Läufe starten – mit dem Konto des Servers bzw. Dienstes, also auch `shell.run` und die Secrets des Dienstes. `Origin`- und `Host`-Prüfung schützen nur vor Webseiten. | Lokalen Zugangsschlüssel einführen (z. B. zufälliges Token in einer Datei, die nur das Konto lesen kann; der Editor bekommt es beim Öffnen über die Kommandozeile bzw. ein Cookie), gemeinsam mit S40b; bis dahin in SECURITY.md und der Dienst-Doku warnen. Neue Sicherheitsgrenze → ADR mit dem Maintainer abstimmen. |
-| B2 | mittel | Tokens der HTTP-Trigger haben **keine Mindestlänge**, fehlgeschlagene Anmeldungen werden nicht gebremst. Ein kurzes Token ist im Netz erratbar. | `validate` warnt bei Tokens unter 32 Zeichen (bzw. zu geringer Vielfalt); der Server zählt `401` in `/metrics`. |
+| B2 | niedrig | Fehlgeschlagene Anmeldungen an HTTP-Triggern werden weder gebremst noch gezählt. Seit der Warnung bei Tokens unter 32 Zeichen ist Raten praktisch ausgeschlossen; Fehlversuche bleiben aber unsichtbar. | Der Server zählt `401` je Trigger in `/metrics`. |
 | B3 | niedrig | Der Editor-Server setzt nur `ReadHeaderTimeout`, keine Zeitgrenze für den Body. Ein lokaler Prozess kann Verbindungen offen halten. | Mit B1 lösen (nur angemeldete Clients) oder `ReadTimeout` für Endpunkte außer den Ereignisströmen. |
 | B4 | Doku | Kap. 8 des Konzepts nannte eine Speichergrenze für Skripte und abschaltbare Shell-Actions, `SECURITY.md` einen noch ausstehenden Secret-Store. | In diesem PR korrigiert. |
 

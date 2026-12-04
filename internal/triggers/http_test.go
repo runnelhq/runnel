@@ -282,7 +282,7 @@ func TestHTTPListenerTLS(t *testing.T) {
 }
 
 // On the network, the Host header is the name callers use; requests from web pages
-// are still refused, and auth: none and plain HTTP are warned about.
+// are still refused, and auth: none, short tokens and plain HTTP are warned about.
 func TestHTTPOnNetwork(t *testing.T) {
 	f, s := httpSetup(t)
 	s.opts.Listen = "0.0.0.0:0"
@@ -298,6 +298,7 @@ func TestHTTPOnNetwork(t *testing.T) {
 	logs := strings.Join(f.logs, "\n")
 	if !strings.Contains(logs, `trigger "open": auth: none on the network; anyone who reaches 0.0.0.0:0 can start runs`) ||
 		strings.Contains(logs, `trigger "items": auth: none`) ||
+		!strings.Contains(logs, `trigger "items": the token has fewer than 32 characters and could be guessed`) || strings.Contains(logs, "s3cret") ||
 		!strings.Contains(logs, "http triggers: listening on the network without TLS (--triggers-insecure)") {
 		t.Errorf("logs %v", f.logs)
 	}

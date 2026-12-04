@@ -51,7 +51,7 @@ runnel run -v examples/transfer/workflows/fetch.workflow.yaml
 `runnel serve examples/http` mit Token aufrufen (ohne Token oder mit einem anderen kommt `401`):
 
 ```bash
-curl -X POST -H "Authorization: Bearer example-token" "http://127.0.0.1:7301/release?REPO=cli/cli"
+curl -X POST -H "Authorization: Bearer example-token-0123456789abcdefghij" "http://127.0.0.1:7301/release?REPO=cli/cli"
 ```
 
 ```bash
