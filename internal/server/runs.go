@@ -430,8 +430,8 @@ type triggersResponse struct {
 	// Off: the server loads the triggers but starts no runs (runnel serve --no-triggers, E37).
 	Off bool `json:"off,omitempty"`
 	// Environment is the environment of the server (--environment, ADR 0031).
-	Environment string    `json:"environment,omitempty"`
-	Problems    []Problem `json:"problems"`
+	Environment string            `json:"environment,omitempty"`
+	Problems    []project.Problem `json:"problems"`
 }
 
 func (s *Server) handleTriggers(w http.ResponseWriter, _ *http.Request) {

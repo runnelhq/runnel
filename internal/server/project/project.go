@@ -21,6 +21,18 @@ import (
 	"github.com/runnelhq/runnel/internal/server/reply"
 )
 
+// Problem is an error or warning in a file of the project, e.g. found by /validate.
+type Problem struct {
+	// File is relative to the project directory, with "/" as separator.
+	File   string `json:"file"`
+	Line   int    `json:"line,omitempty"`
+	Column int    `json:"column,omitempty"`
+	// Path is the YAML path of the element, e.g. "$.actions[2].with", if known.
+	Path     string `json:"path,omitempty"`
+	Severity string `json:"severity"`
+	Message  string `json:"message"`
+}
+
 // MaxFileSize is the largest file the API accepts for writing.
 const MaxFileSize = 10 << 20
 

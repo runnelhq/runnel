@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/runnelhq/runnel/internal/server"
+	"github.com/runnelhq/runnel/internal/server/health"
 )
 
 // healthBody is an answer of GET /health; status and checks are set by the test.
@@ -78,7 +78,7 @@ func TestHealth(t *testing.T) {
 
 func TestHealthJSON(t *testing.T) {
 	code, out, _ := run(t, "health", "--json", "--addr", healthStub(t, "degraded"))
-	var h server.Health
+	var h health.Report
 	if err := json.Unmarshal([]byte(out), &h); err != nil || code != 1 {
 		t.Fatalf("exit code %d, output %q: %v", code, out, err)
 	}

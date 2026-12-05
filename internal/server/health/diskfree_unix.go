@@ -1,11 +1,11 @@
 //go:build linux || darwin
 
-package server
+package health
 
 import "golang.org/x/sys/unix"
 
-// diskFree returns the bytes free for the user and the size of the disk of dir.
-func diskFree(dir string) (free, total uint64, err error) {
+// DiskFree returns the bytes free for the user and the size of the disk of dir.
+func DiskFree(dir string) (free, total uint64, err error) {
 	var st unix.Statfs_t
 	if err := unix.Statfs(dir, &st); err != nil {
 		return 0, 0, err

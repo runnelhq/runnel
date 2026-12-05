@@ -25,6 +25,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/secretstore"
+	"github.com/runnelhq/runnel/internal/server/health"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/transform"
@@ -147,7 +148,7 @@ func New(opts Options) (*Server, error) {
 	}
 	s := &Server{proj: proj, registry: opts.Registry, transforms: opts.Transforms, ui: ui, runs: runs.NewManager(),
 		stop: make(chan struct{}), warn: warn, info: opts.Log,
-		started: time.Now(), triggerListen: opts.TriggerListen, triggerTLS: opts.TriggerTLS, now: time.Now, diskFree: diskFree,
+		started: time.Now(), triggerListen: opts.TriggerListen, triggerTLS: opts.TriggerTLS, now: time.Now, diskFree: health.DiskFree,
 		secrets: opts.Secrets, noEditor: opts.NoEditor, service: opts.Service}
 	if s.secrets == nil {
 		s.secrets = secretstore.User
@@ -166,7 +167,7 @@ func New(opts Options) (*Server, error) {
 	if opts.HistoryDir != "" {
 		s.openHistory(opts.HistoryDir, opts.Log)
 	}
-	s.dataDir = dataDir(opts.HistoryDir, opts.Dir)
+	s.dataDir = health.DataDir(opts.HistoryDir, opts.Dir)
 	if opts.Logger != nil {
 		s.runs.OnEnd(func(r runs.Run) { logRun(opts.Logger, r) })
 	}

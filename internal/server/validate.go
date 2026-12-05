@@ -191,22 +191,10 @@ type validateRequest struct {
 	Content *string `json:"content,omitempty"`
 }
 
-// Problem is an error or warning found by /validate.
-type Problem struct {
-	// File is relative to the project directory, with "/" as separator.
-	File   string `json:"file"`
-	Line   int    `json:"line,omitempty"`
-	Column int    `json:"column,omitempty"`
-	// Path is the YAML path of the element, e.g. "$.actions[2].with", if known.
-	Path     string `json:"path,omitempty"`
-	Severity string `json:"severity"`
-	Message  string `json:"message"`
-}
-
 type validateResponse struct {
-	Errors   int       `json:"errors"`
-	Warnings int       `json:"warnings"`
-	Problems []Problem `json:"problems"`
+	Errors   int               `json:"errors"`
+	Warnings int               `json:"warnings"`
+	Problems []project.Problem `json:"problems"`
 	// Workflow is the parsed workflow (actions, links, layout …) for the canvas; it is
 	// missing if the file cannot be read as a workflow (syntax or field errors).
 	Workflow *model.Workflow `json:"workflow,omitempty"`
@@ -328,9 +316,9 @@ func (s *Server) validate(name string, data []byte) (*model.Workflow, model.Erro
 }
 
 func (s *Server) response(diags model.Errors) validateResponse {
-	res := validateResponse{Problems: []Problem{}}
+	res := validateResponse{Problems: []project.Problem{}}
 	for _, d := range diags {
-		res.Problems = append(res.Problems, Problem{
+		res.Problems = append(res.Problems, project.Problem{
 			File:     s.relative(d.File),
 			Line:     d.Pos.Line,
 			Column:   d.Pos.Column,

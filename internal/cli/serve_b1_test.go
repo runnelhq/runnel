@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/server"
+	"github.com/runnelhq/runnel/internal/server/health"
 )
 
 // b1Project is a project with a file trigger, a file waiting for it, and an http trigger
@@ -47,7 +48,12 @@ func TestServeNoTriggers(t *testing.T) {
 	defer cancel()
 	var out, errOut syncBuffer
 	base, done := startServe(ctx, t, &out, &errOut, "--no-triggers", "--triggers", "127.0.0.1:0", "--history-dir", t.TempDir(), b1Project(t))
-	if !strings.Contains(out.String(), "Triggers are off (--no-triggers): they start no runs here") {
+	// serve prints the line after "Listening on …", which startServe waits for.
+	const off = "Triggers are off (--no-triggers): they start no runs here"
+	for deadline := time.Now().Add(5 * time.Second); !strings.Contains(out.String(), off) && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(out.String(), off) {
 		t.Errorf("output %q", out.String())
 	}
 	// That no runs start is tested in internal/triggers (TestSchedulerOff).
@@ -68,9 +74,9 @@ func TestServeNoTriggers(t *testing.T) {
 		!list.Triggers[0].Next.IsZero() || !list.Triggers[1].Next.IsZero() {
 		t.Errorf("triggers: %d %s", code, body)
 	}
-	var h server.Health
+	var h health.Report
 	code, body = get(t, base+"/api/v1/health")
-	if err := json.Unmarshal([]byte(body), &h); err != nil || code != http.StatusOK || h.Status != server.HealthOK || !h.Scheduler.Off ||
+	if err := json.Unmarshal([]byte(body), &h); err != nil || code != http.StatusOK || h.Status != health.OK || !h.Scheduler.Off ||
 		h.Listener != nil || !strings.Contains(body, "off (--no-triggers), 2 triggers loaded, none started") {
 		t.Errorf("health: %d %s", code, body)
 	}

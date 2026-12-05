@@ -14,6 +14,8 @@ import (
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/server/health"
+	"github.com/runnelhq/runnel/internal/server/project"
 )
 
 // sampleLine is a line of a sample in the text format 0.0.4: name, labels, value.
@@ -67,7 +69,7 @@ func checkFormat(t *testing.T, body string) map[string]string {
 func getMetrics(t *testing.T, s *Server, target string) map[string]string {
 	t.Helper()
 	rec := do(t, s, "GET", target, "")
-	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != MetricsContentType || rec.Header().Get("Cache-Control") != "no-store" {
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != health.MetricsContentType || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("status %d, headers %v: %s", rec.Code, rec.Header(), rec.Body)
 	}
 	return checkFormat(t, rec.Body.String())
@@ -147,16 +149,16 @@ func TestMetrics(t *testing.T) {
 // The text format of a fixed state: all metrics, an escaped version, a listener with a
 // certificate.
 func TestMetricsGolden(t *testing.T) {
-	var h Health
+	var h health.Report
 	h.Version = "v1.0.0 \"rc\"\\\nnext"
 	h.StartedAt = time.Date(2026, 11, 29, 8, 0, 0, 500e6, time.UTC)
 	h.Scheduler.Running, h.Scheduler.Triggers, h.Scheduler.Active = true, 5, 4
-	h.Scheduler.Problems = []Problem{{File: "triggers/a.yaml"}, {File: "triggers/a.yaml"}, {File: "triggers/b.yaml"}}
+	h.Scheduler.Problems = []project.Problem{{File: "triggers/a.yaml"}, {File: "triggers/a.yaml"}, {File: "triggers/b.yaml"}}
 	h.Runs.Running, h.Runs.OnErrorQueue = 2, 1
 	h.History.Enabled, h.History.Writable, h.History.SizeBytes = true, true, 3145728
 	h.Disk.FreeBytes, h.Disk.TotalBytes = 53687091200, 107374182400
 	end := time.Date(2028, 11, 20, 10, 0, 0, 0, time.UTC)
-	h.Listener = &HealthListener{Running: true, TLS: true, NotAfter: &end}
+	h.Listener = &health.Listener{Running: true, TLS: true, NotAfter: &end}
 	var rm runs.Metrics
 	rm.Add(workflow.Succeeded, "", 40*time.Millisecond)
 	rm.Add(workflow.Succeeded, "cron:nightly", 90*time.Second)
@@ -164,7 +166,7 @@ func TestMetricsGolden(t *testing.T) {
 	rm.Add(workflow.Cancelled, "error", 4*time.Hour)
 	snap := rm.Snapshot()
 	rec := httptest.NewRecorder()
-	writeMetrics(rec, h, &snap)
+	health.WriteMetrics(rec, h, &snap)
 	checkFormat(t, rec.Body.String())
 	if !strings.Contains(rec.Body.String(), `runnel_build_info{version="v1.0.0 \"rc\"\\\nnext"} 1`) {
 		t.Error("version not escaped")
@@ -189,7 +191,7 @@ func TestMetricsWithoutProject(t *testing.T) {
 	_, h := newHost(t)
 	for _, target := range []string{"/api/v1/metrics", "/metrics"} {
 		rec := doHost(t, h, "GET", target, "")
-		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != MetricsContentType {
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != health.MetricsContentType {
 			t.Fatalf("%s: status %d: %s", target, rec.Code, rec.Body)
 		}
 		m := checkFormat(t, rec.Body.String())

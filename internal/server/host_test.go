@@ -12,6 +12,7 @@ import (
 	"testing/fstest"
 
 	"github.com/runnelhq/runnel/internal/actions"
+	"github.com/runnelhq/runnel/internal/server/health"
 )
 
 // newHost returns a host of a new folder "My Flows" without project (R10).
@@ -75,11 +76,11 @@ func TestHostWithoutProject(t *testing.T) {
 	}
 
 	rec = doHost(t, h, "GET", "/api/v1/health", "")
-	var hl Health
+	var hl health.Report
 	if err := json.Unmarshal(rec.Body.Bytes(), &hl); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("health: status %d, body %s", rec.Code, rec.Body)
 	}
-	if hl.Status != HealthDegraded || hl.Project.Dir != dir || len(hl.Checks) == 0 || hl.Checks[0].Name != "project" || hl.Scheduler.Running {
+	if hl.Status != health.Degraded || hl.Project.Dir != dir || len(hl.Checks) == 0 || hl.Checks[0].Name != "project" || hl.Scheduler.Running {
 		t.Errorf("health %+v", hl)
 	}
 }

@@ -15,8 +15,8 @@ import (
 
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/scaffold"
+	"github.com/runnelhq/runnel/internal/server/health"
 	"github.com/runnelhq/runnel/internal/server/reply"
-	"github.com/runnelhq/runnel/internal/version"
 	"github.com/runnelhq/runnel/internal/webui"
 )
 
@@ -236,29 +236,16 @@ func (h *Host) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 // handleHealth answers GET /health while there is no project: "degraded" with the check
 // "project", so that monitoring sees a server that runs nothing.
 func (h *Host) handleHealth(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	reply.JSON(w, http.StatusOK, h.health())
+	health.Write(w, h.health())
 }
 
 // handleMetrics answers GET /metrics while there is no project: version, start and disk.
 func (h *Host) handleMetrics(w http.ResponseWriter, _ *http.Request) {
-	writeMetrics(w, h.health(), nil)
+	health.WriteMetrics(w, h.health(), nil)
 }
 
-func (h *Host) health() Health {
-	now := time.Now()
-	hl := Health{Status: HealthOK, Version: version.Get().Version, StartedAt: h.started, UptimeSeconds: int64(now.Sub(h.started) / time.Second),
-		Project: HealthProject{Dir: h.opts.Dir}, Checks: []HealthCheck{}}
-	hl.Scheduler.Problems = []Problem{}
-	check := func(name, status, msg string) {
-		hl.Checks = append(hl.Checks, HealthCheck{Name: name, Status: status, Message: msg})
-		if rank(status) > rank(hl.Status) {
-			hl.Status = status
-		}
-	}
-	check("project", HealthDegraded, "no project in "+h.opts.Dir+"; create one in the editor or with runnel init")
-	healthDisk(&hl, dataDir(h.opts.HistoryDir, h.opts.Dir), diskFree, check)
-	return hl
+func (h *Host) health() health.Report {
+	return health.NoProject(time.Now(), h.started, h.opts.Dir, health.DataDir(h.opts.HistoryDir, h.opts.Dir), health.DiskFree)
 }
 
 // StartTriggers runs the scheduler of the project's triggers until ctx is done; for a
