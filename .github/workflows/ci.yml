@@ -67,11 +67,31 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
+      # PostgreSQL and SQL Server for the tests of the db transforms (W55–W57); they start
+      # in the background while Go is set up. The password is new for every run.
+      - name: Start databases
+        if: runner.os == 'Linux'
+        run: |
+          pw="Rn1-$(openssl rand -hex 16)"
+          echo "::add-mask::$pw"
+          echo "DB_PASSWORD=$pw" >> "$GITHUB_ENV"
+          docker run -d --name pg -e POSTGRES_PASSWORD="$pw" -e POSTGRES_DB=runnel_test -p 127.0.0.1:5432:5432 postgres:17.12-alpine
+          docker run -d --name mssql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$pw" -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           check-latest: true
+      - name: Wait for databases
+        if: runner.os == 'Linux'
+        run: |
+          for _ in $(seq 60); do docker exec pg pg_isready -U postgres -d runnel_test >/dev/null 2>&1 && break; sleep 2; done
+          docker exec pg pg_isready -U postgres -d runnel_test
+          sqlcmd() { docker exec mssql /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$DB_PASSWORD" "$@"; }
+          for _ in $(seq 60); do sqlcmd -Q "SELECT 1" >/dev/null 2>&1 && break; sleep 2; done
+          sqlcmd -Q "CREATE DATABASE runnel_test"
+          echo "RUNNEL_TEST_POSTGRES=127.0.0.1:5432:runnel_test:postgres:$DB_PASSWORD" >> "$GITHUB_ENV"
+          echo "RUNNEL_TEST_SQLSERVER=127.0.0.1:1433:runnel_test:sa:$DB_PASSWORD" >> "$GITHUB_ENV"
       - name: Test with race detector
         if: runner.os == 'Linux'
         run: go test -race ./...

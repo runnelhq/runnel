@@ -2,8 +2,6 @@ package db
 
 import (
 	"context"
-	"os"
-	"strings"
 	"testing"
 	"time"
 
@@ -15,20 +13,16 @@ import (
 	"github.com/runnelhq/runnel/internal/sqldb"
 )
 
-// TestPostgres runs against a real PostgreSQL server when RUNNEL_TEST_POSTGRES holds
-// host:port:database:user:password (see docs/TESTPLAN.md, S20c); sslMode is disable.
+// postgresConnection is the PostgreSQL server of RUNNEL_TEST_POSTGRES
+// (host:port:database:user:password, see testServer); sslMode is disable.
+func postgresConnection(t *testing.T) connection.Resolved {
+	t.Helper()
+	return testServer(t, "RUNNEL_TEST_POSTGRES", connections.TypePostgres, map[string]any{"sslMode": "disable"})
+}
+
+// TestPostgres runs against a real PostgreSQL server (S20c).
 func TestPostgres(t *testing.T) {
-	spec := os.Getenv("RUNNEL_TEST_POSTGRES")
-	if spec == "" {
-		t.Skip("RUNNEL_TEST_POSTGRES is not set (host:port:database:user:password)")
-	}
-	f := strings.SplitN(spec, ":", 5)
-	if len(f) != 5 {
-		t.Fatal("RUNNEL_TEST_POSTGRES: expected host:port:database:user:password")
-	}
-	conn := connection.Resolved{Name: "pg", Type: connections.TypePostgres, With: map[string]any{
-		"host": f[0], "port": f[1], "database": f[2], "user": f[3], "password": f[4], "sslMode": "disable",
-	}}
+	conn := postgresConnection(t)
 	ctx := context.Background()
 	db, err := sqldb.Open(ctx, connections.Builtin(), conn)
 	if err != nil {
@@ -76,14 +70,7 @@ func TestPostgres(t *testing.T) {
 // TestPostgresUpsert writes with db.upsert (S21) on PostgreSQL: $n placeholders, ON
 // CONFLICT, dates and JSON; like TestPostgres only with RUNNEL_TEST_POSTGRES.
 func TestPostgresUpsert(t *testing.T) {
-	spec := os.Getenv("RUNNEL_TEST_POSTGRES")
-	if spec == "" {
-		t.Skip("RUNNEL_TEST_POSTGRES is not set (host:port:database:user:password)")
-	}
-	f := strings.SplitN(spec, ":", 5)
-	conn := connection.Resolved{Name: "pg", Type: connections.TypePostgres, With: map[string]any{
-		"host": f[0], "port": f[1], "database": f[2], "user": f[3], "password": f[4], "sslMode": "disable",
-	}}
+	conn := postgresConnection(t)
 	ctx := context.Background()
 	db, err := sqldb.Open(ctx, connections.Builtin(), conn)
 	if err != nil {
