@@ -1,4 +1,4 @@
-package server
+package editing
 
 import (
 	"encoding/json"
@@ -66,7 +66,8 @@ type settingsForm struct {
 	Settings           map[string]any `json:"settings,omitempty" yaml:"settings"`
 }
 
-type formEditResponse struct {
+// FormEditResponse is the text of a file for a form with its fields.
+type FormEditResponse struct {
 	Content     string          `json:"content"`
 	Connection  *connectionForm `json:"connection,omitempty"`
 	Trigger     *triggerForm    `json:"trigger,omitempty"`
@@ -82,10 +83,10 @@ var formKinds = map[string]string{
 	"environment": model.KindEnvironment, "project": model.KindProject,
 }
 
-// handleEditForm reads the text of a connection or trigger file for the form and applies
+// EditForm reads the text of a connection or trigger file for the form and applies
 // a change of one field (S39c2a, E20a), like /workflows/edit for the canvas; nothing is
 // saved.
-func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
+func (api *API) EditForm(w http.ResponseWriter, r *http.Request) {
 	var req formEditRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+64*1024))
 	dec.DisallowUnknownFields()
@@ -112,7 +113,7 @@ func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// The form shows a file that reads; without its fields it asks for the YAML view.
-	res := formEditResponse{Content: string(out), Removed: removed}
+	res := FormEditResponse{Content: string(out), Removed: removed}
 	switch kind {
 	case model.KindTrigger:
 		res.Trigger = readTriggerForm(out, time.Now())

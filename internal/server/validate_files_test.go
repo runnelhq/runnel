@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/server/project"
 )
 
@@ -45,7 +46,7 @@ func TestValidateText(t *testing.T) {
 		{"triggers/new.yaml", "kind: Trigger\napiVersion: runnel/v1\nname: x\ntype: cron\ntarget: workflows/import.workflow.yaml\nwith: { schedule: \"soon\" }\n", []string{"schedule"}},
 	} {
 		rec := do(t, s, "POST", "/api/v1/validate", mustJSON(t, map[string]string{"path": tt.path, "content": tt.content}))
-		var res validateResponse
+		var res editing.ValidateResponse
 		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 			t.Fatalf("%s: %d %s %v", tt.path, rec.Code, rec.Body, err)
 		}
@@ -69,7 +70,7 @@ func TestValidateTypeError(t *testing.T) {
 	_, s := newProject(t)
 	content := "kind: Workflow\napiVersion: runnel/v1\nname: import\nactions:\n  - id: start\n    type: core.start\n    retry: { attempts: often }\n"
 	rec := do(t, s, "POST", "/api/v1/validate", mustJSON(t, map[string]string{"path": "workflows/import.workflow.yaml", "content": content}))
-	var res validateResponse
+	var res editing.ValidateResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}

@@ -22,7 +22,7 @@ func (s *Server) health() health.Report {
 		Project:     health.Project{Name: s.projectName, Dir: s.proj.Dir},
 		Environment: s.proj.Environment,
 		Triggers:    s.triggers.List(), SchedulerRunning: s.triggers.Running(), SchedulerOff: s.triggers.Off(),
-		Problems: s.response(s.triggers.Problems()).Problems,
+		Problems: s.editAPI.Response(s.triggers.Problems()).Problems,
 		Runs:     s.runs.Health(), OnErrorQueue: s.onError.Len(),
 		History: s.history, HistoryErr: s.historyErr,
 		DataDir: s.dataDir, DiskFree: s.diskFree,

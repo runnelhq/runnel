@@ -1,4 +1,4 @@
-package server
+package editing
 
 import (
 	"context"
@@ -14,8 +14,8 @@ import (
 	"github.com/runnelhq/runnel/internal/server/reply"
 )
 
-// testTimeout limits a test of a connection (ADR 0022, section 8).
-var testTimeout = 15 * time.Second
+// ConnectionTestTimeout limits a test of a connection (ADR 0022, section 8).
+var ConnectionTestTimeout = 15 * time.Second
 
 // testRequest names the environment whose variables and secrets the test uses; empty:
 // the default environment of the project.
@@ -23,26 +23,26 @@ type testRequest struct {
 	Environment string `json:"environment"`
 }
 
-// testResult answers POST /connections/{name}/test. A failed test is an answer too
+// ConnectionTestResult answers POST /connections/{name}/test. A failed test is an answer too
 // (200 with ok false): the message says what went wrong, without values of secrets.
-type testResult struct {
+type ConnectionTestResult struct {
 	OK          bool   `json:"ok"`
 	Message     string `json:"message"`
 	Environment string `json:"environment,omitempty"`
 	DurationMS  int64  `json:"durationMs"`
 }
 
-// handleTestConnection tests a saved connection of the project (S39c1): only files of
+// TestConnection tests a saved connection of the project (S39c1): only files of
 // the project, never hosts sent with the request; at most one test per connection at a
-// time and testTimeout for each.
-func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
+// time and ConnectionTestTimeout for each.
+func (api *API) TestConnection(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	var req testRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
 		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
-	p, err := s.proj.Load()
+	p, err := api.Proj.Load()
 	if err != nil {
 		reply.Error(w, http.StatusUnprocessableEntity, "the project cannot be read; see Problems")
 		return
@@ -59,24 +59,24 @@ func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 		reply.Error(w, http.StatusBadRequest, fmt.Sprintf("environment %q not found", env))
 		return
 	}
-	if _, busy := s.testing.LoadOrStore(name, true); busy {
+	if _, busy := api.Testing.LoadOrStore(name, true); busy {
 		reply.Error(w, http.StatusConflict, fmt.Sprintf("connection %s is being tested already", name))
 		return
 	}
-	defer s.testing.Delete(name)
+	defer api.Testing.Delete(name)
 
-	ctx, cancel := context.WithTimeout(paths.WithBase(r.Context(), s.proj.Dir), testTimeout)
+	ctx, cancel := context.WithTimeout(paths.WithBase(r.Context(), api.Proj.Dir), ConnectionTestTimeout)
 	defer cancel()
 	start := time.Now()
-	res := testResult{Environment: env}
-	c, mask, err := runs.ResolveConnection(ctx, p, env, name, s.secrets)
+	res := ConnectionTestResult{Environment: env}
+	c, mask, err := runs.ResolveConnection(ctx, p, env, name, api.Secrets)
 	if err == nil {
-		res.Message, err = runs.TestConnection(ctx, s.proj.Dir, c, mask)
+		res.Message, err = runs.TestConnection(ctx, api.Proj.Dir, c, mask)
 	}
 	res.DurationMS = time.Since(start).Milliseconds()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		res.Message = fmt.Sprintf("no answer within %s", testTimeout)
+		res.Message = fmt.Sprintf("no answer within %s", ConnectionTestTimeout)
 	case err != nil:
 		res.Message = err.Error()
 	default:

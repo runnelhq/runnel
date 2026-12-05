@@ -13,6 +13,7 @@ import (
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/transforms"
 )
 
@@ -54,7 +55,7 @@ func pipelineServer(t *testing.T) *Server {
 func TestValidatePipeline(t *testing.T) {
 	s := pipelineServer(t)
 	rec := do(t, s, "POST", "/api/v1/validate", `{"path": "pipelines/customers.pipeline.yaml"}`)
-	var res validateResponse
+	var res editing.ValidateResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}
@@ -69,7 +70,7 @@ func TestValidatePipeline(t *testing.T) {
 	// field of a transform is an error at its place.
 	content := strings.Replace(pipelineYAML, "      delimiter: \";\"\n", "      delimiter: \";\"\n      sheet: 1\n", 1)
 	rec = do(t, s, "POST", "/api/v1/validate", mustJSON(t, map[string]any{"path": "pipelines/customers.pipeline.yaml", "content": content}))
-	res = validateResponse{}
+	res = editing.ValidateResponse{}
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +82,7 @@ func TestValidatePipeline(t *testing.T) {
 	}
 	// A file that cannot be read as pipeline: problems, no pipeline.
 	rec = do(t, s, "POST", "/api/v1/validate", mustJSON(t, map[string]any{"path": "pipelines/customers.pipeline.yaml", "content": "kind: [\n"}))
-	res = validateResponse{}
+	res = editing.ValidateResponse{}
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || res.Pipeline != nil || res.Errors == 0 {
 		t.Errorf("%s %v", rec.Body, err)
 	}
@@ -93,7 +94,7 @@ func TestEditPipeline(t *testing.T) {
 		"add": []any{map[string]any{"id": "rejected", "type": "csv.output"}}, "move": map[string]any{"rejected": map[string]any{"x": 256, "y": 380}},
 		"addLinks": []any{map[string]any{"from": "read", "to": "rejected", "type": "error"}}}
 	rec := do(t, s, "POST", "/api/v1/pipelines/edit", mustJSON(t, req))
-	var res editResponse
+	var res editing.EditResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}
@@ -166,7 +167,7 @@ links:
 `
 	rec := do(t, s, "POST", "/api/v1/pipelines/edit", mustJSON(t, map[string]any{"path": "pipelines/route.pipeline.yaml", "content": content,
 		"rename": map[string]string{"rejected": "invalid"}}))
-	var res editResponse
+	var res editing.EditResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}

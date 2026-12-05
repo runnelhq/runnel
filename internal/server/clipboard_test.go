@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/yamledit"
 )
@@ -25,7 +26,7 @@ func TestCopyAndPaste(t *testing.T) {
 
 	rec = do(t, s, "POST", "/api/v1/workflows/edit", mustJSON(t, map[string]any{
 		"path": "workflows/import.workflow.yaml", "content": workflowYAML, "paste": map[string]any{"text": clip.Text}}))
-	var res editResponse
+	var res editing.EditResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("paste: status %d: %s", rec.Code, rec.Body)
 	}
@@ -52,7 +53,7 @@ func TestPastePipelineAPI(t *testing.T) {
 	rec = do(t, s, "POST", "/api/v1/pipelines/edit", mustJSON(t, map[string]any{
 		"path": "pipelines/customers.pipeline.yaml", "content": pipelineYAML,
 		"paste": map[string]any{"text": clip.Text, "at": map[string]any{"x": 100, "y": 200}}}))
-	var res editResponse
+	var res editing.EditResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("paste: status %d: %s", rec.Code, rec.Body)
 	}

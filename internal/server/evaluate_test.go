@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/server/editing"
 )
 
 const evalWorkflow = `kind: Workflow
@@ -64,20 +65,20 @@ func quote(s string) string {
 	return string(b)
 }
 
-func evaluate(t *testing.T, s *Server, body string) evalResponse {
+func evaluate(t *testing.T, s *Server, body string) editing.EvalResponse {
 	t.Helper()
 	rec := do(t, s, "POST", "/api/v1/expressions/eval", body)
 	if strings.Contains(rec.Body.String(), "srv-Pa55word") {
 		t.Errorf("secret value in the response: %s", rec.Body)
 	}
-	var res evalResponse
+	var res editing.EvalResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d: %s", rec.Code, rec.Body)
 	}
 	return res
 }
 
-func partCodes(res evalResponse) string {
+func partCodes(res editing.EvalResponse) string {
 	var out []string
 	for _, p := range res.Parts {
 		out = append(out, p.Code)
@@ -188,7 +189,7 @@ func TestEvaluateData(t *testing.T) {
 	// A result over 64 KB is cut.
 	res = evaluate(t, s, `{"expression": "{{ params.s + params.s }}", "file": {"kind": "workflow"}, "context": {"source": "data", "data": {"params": {"s": "`+
 		strings.Repeat("x", 40000)+`"}}}}`)
-	if text, _ := res.Value.(string); !res.Truncated || len(text) > maxEvalResult || len(text) < maxEvalResult-100 || res.Size != 80000 ||
+	if text, _ := res.Value.(string); !res.Truncated || len(text) > editing.MaxEvalResult || len(text) < editing.MaxEvalResult-100 || res.Size != 80000 ||
 		len(res.Warnings) != 1 || res.Warnings[0].Kind != "result" {
 		t.Errorf("truncated: %d %v %+v", len(text), res.Truncated, res.Warnings)
 	}
@@ -205,7 +206,7 @@ func TestEvaluateRefused(t *testing.T) {
 	}{
 		{`{"expression": `, "invalid request", http.StatusBadRequest},
 		{`{"expression": "x", "nope": 1}`, "invalid request", http.StatusBadRequest},
-		{`{"expression": ` + quote(strings.Repeat("x", maxEvalExpression+1)) + `, "file": {"kind": "workflow"}, "context": {"source": "data"}}`, "longer than", http.StatusBadRequest},
+		{`{"expression": ` + quote(strings.Repeat("x", editing.MaxEvalExpression+1)) + `, "file": {"kind": "workflow"}, "context": {"source": "data"}}`, "longer than", http.StatusBadRequest},
 		{`{"expression": "x", "file": {"path": "project.yaml"}, "context": {"source": "data"}}`, "workflows and pipelines", http.StatusBadRequest},
 		{`{"expression": "x", "file": {"kind": "workflow"}, "context": {"source": "files"}}`, "invalid context.source", http.StatusBadRequest},
 		{`{"expression": "x", "file": {"kind": "workflow"}, "context": {"source": "data", "data": [1]}}`, "must be an object", http.StatusBadRequest},
@@ -218,7 +219,7 @@ func TestEvaluateRefused(t *testing.T) {
 		{evalRun(id, "x", `{"action": "nope"}`), "no data for this step", http.StatusNotFound},
 		{evalRun(id, "x", `{"link": 7}`), "no data for this step", http.StatusNotFound},
 		{evalRun(id, "x", field, `"entry": 9`), "no data for this step", http.StatusNotFound},
-		{`{"expression": ` + quote(strings.Repeat("x", maxEvalBody)) + `}`, "larger than", http.StatusRequestEntityTooLarge},
+		{`{"expression": ` + quote(strings.Repeat("x", editing.MaxEvalBody)) + `}`, "larger than", http.StatusRequestEntityTooLarge},
 	} {
 		rec := do(t, s, "POST", url, tc.body)
 		if rec.Code != tc.status || !strings.Contains(rec.Body.String(), tc.want) {
@@ -230,21 +231,21 @@ func TestEvaluateRefused(t *testing.T) {
 	expect(t, do(t, s, "POST", url, body, "Host", "evil.example"), http.StatusForbidden, "localhost")
 
 	// At most two evaluations at once.
-	evalSlots <- struct{}{}
-	evalSlots <- struct{}{}
+	editing.EvalSlots <- struct{}{}
+	editing.EvalSlots <- struct{}{}
 	expect(t, do(t, s, "POST", url, body), http.StatusTooManyRequests, "try again")
-	<-evalSlots
-	<-evalSlots
+	<-editing.EvalSlots
+	<-editing.EvalSlots
 
 	// An evaluation that takes too long is given up; its slot is free when it has ended.
-	old := EvalTimeout
-	EvalTimeout = time.Nanosecond
-	defer func() { EvalTimeout = old }()
+	old := editing.EvalTimeout
+	editing.EvalTimeout = time.Nanosecond
+	defer func() { editing.EvalTimeout = old }()
 	res := evaluate(t, s, evalRun(id, "{{ count(1..500000, # > 0) + count(1..500000, # > 1) }}", field))
 	if res.Error == nil || res.Error.Kind != "runtime" || !strings.Contains(res.Error.Message, "took longer than") {
 		t.Errorf("time limit: %+v", res)
 	}
-	for deadline := time.Now().Add(5 * time.Second); len(evalSlots) > 0; time.Sleep(time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); len(editing.EvalSlots) > 0; time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the slot of the evaluation was not freed")
 		}
@@ -252,19 +253,19 @@ func TestEvaluateRefused(t *testing.T) {
 
 	// An evaluation that would take minutes stops soon after the time limit, so that its
 	// slot is free again (before, it ran to its end).
-	EvalTimeout = 50 * time.Millisecond
+	editing.EvalTimeout = 50 * time.Millisecond
 	res = evaluate(t, s, evalRun(id, "{{ let l = 1..1000; sum(l, sum(l, sum(l, #))) }}", field))
 	if res.Error == nil || !strings.Contains(res.Error.Message, "took longer than") {
 		t.Errorf("time limit: %+v", res)
 	}
-	for deadline := time.Now().Add(2 * time.Second); len(evalSlots) > 0; time.Sleep(time.Millisecond) {
+	for deadline := time.Now().Add(2 * time.Second); len(editing.EvalSlots) > 0; time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the evaluation did not stop")
 		}
 	}
 	// A result that contains the same list again and again is refused, not walked
 	// without end for the answer.
-	EvalTimeout = 5 * time.Second
+	editing.EvalTimeout = 5 * time.Second
 	res = evaluate(t, s, evalRun(id, "{{ reduce(1..40, [#acc, #acc], 1) }}", field))
 	if res.Error == nil || !strings.Contains(res.Error.Message, "the result has more than 10000000 entries") {
 		t.Errorf("shared lists: %+v", res)

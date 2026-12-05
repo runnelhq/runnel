@@ -1,4 +1,4 @@
-package server
+package editing
 
 import (
 	"context"
@@ -51,7 +51,8 @@ type previewField struct {
 	Type string `json:"type"`
 }
 
-type previewResponse struct {
+// PreviewResponse is the records of a preview.
+type PreviewResponse struct {
 	Status string `json:"status"`
 	Error  string `json:"error,omitempty"`
 	// FailedAt is the transform the preview stopped at.
@@ -65,10 +66,10 @@ type previewResponse struct {
 	Output previewRecords         `json:"output"`
 }
 
-// handlePreview runs a pipeline up to a transform with the first records of its inputs
+// Preview runs a pipeline up to a transform with the first records of its inputs
 // and returns the records of its links (data preview, S44). Nothing is written and the
 // preview is no run: it is not listed and not logged.
-func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
+func (api *API) Preview(w http.ResponseWriter, r *http.Request) {
 	var req previewRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+64*1024))
 	dec.DisallowUnknownFields()
@@ -100,10 +101,10 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	failedAt := ""
 	env := req.Environment
 	if env == "" {
-		env = s.proj.Environment // ADR 0031
+		env = api.Proj.Environment // ADR 0031
 	}
-	p, err := runs.PreparePipeline(runs.PipelineSpec{Name: name, Data: []byte(req.Content), ProjectDir: s.proj.Dir, Env: env,
-		Params: req.Params, Registry: s.transforms, Preview: &runs.PreviewSpec{UpTo: req.Transform, Limit: limit}, Secrets: s.secrets,
+	p, err := runs.PreparePipeline(runs.PipelineSpec{Name: name, Data: []byte(req.Content), ProjectDir: api.Proj.Dir, Env: env,
+		Params: req.Params, Registry: api.Transforms, Preview: &runs.PreviewSpec{UpTo: req.Transform, Limit: limit}, Secrets: api.Secrets,
 		Observer: func(e pipeline.Event) {
 			if e.Kind == pipeline.TransformFinished && e.Status == pipeline.Failed {
 				mu.Lock()
@@ -116,9 +117,9 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	var diags model.Errors
 	switch {
 	case errors.As(err, &diags):
-		reply.JSON(w, http.StatusUnprocessableEntity, startProblems{
+		reply.JSON(w, http.StatusUnprocessableEntity, StartProblems{
 			Error:            "the pipeline has problems; fix the problems listed",
-			validateResponse: s.response(diags),
+			ValidateResponse: api.Response(diags),
 		})
 		return
 	case err != nil:
@@ -129,7 +130,7 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	res := p.Runner.Run(ctx)
 
-	out := previewResponse{Status: string(res.Status), Duration: res.Duration.Milliseconds(), Limit: limit,
+	out := PreviewResponse{Status: string(res.Status), Duration: res.Duration.Milliseconds(), Limit: limit,
 		Counts: map[string]pipeline.Counts{}, Links: map[int]previewRecords{}}
 	if res.Err != nil {
 		out.Error = res.Err.Error()
