@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clipboardText } from "./editor";
 
 // Help for connection types (mockup design/mockups/e15f-connection-help.html, E15g): from
 // the form of a connection ("?" next to the type, F1), from the search of the help
@@ -109,7 +110,7 @@ test("F1 in the form shows the help of the type; the example is copied", async (
   const example = catalog.connectionTypes.find((c) => c.type === "sftp")!.example;
   expect(example).toContain("type: sftp\n");
   // The clipboard of Windows holds CRLF.
-  await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, "\n"))).toBe(example);
+  await expect.poll(() => clipboardText(page).then((t) => t.replace(/\r\n/g, "\n"))).toBe(example);
 
   await page.keyboard.press("Escape");
   await expect(help(page)).toHaveCount(0);

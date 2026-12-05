@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clipboardText } from "./editor";
 
 // Copy, cut and paste on the canvas (mockup design/mockups/e16-copy-paste.html): with the
 // keys and the context menu, into another file, with new ids and updated references.
@@ -91,9 +92,10 @@ test("copies transforms into another pipeline with the link between them", async
   await open(page, "clip-a.pipeline.yaml", "tag");
   await select(page, "tag", "sink");
   await page.keyboard.press("ControlOrMeta+c");
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("# Runnel: 2 transforms and 1 link from pipelines/clip-a.pipeline.yaml");
+  let copied = "";
+  await expect.poll(async () => (copied = await clipboardText(page))).toContain("# Runnel: 2 transforms and 1 link from pipelines/clip-a.pipeline.yaml");
   // The clipboard of Windows holds the copy with CRLF; it still counts as the copy made in the editor.
-  await page.evaluate(async () => navigator.clipboard.writeText((await navigator.clipboard.readText()).replace(/\r?\n/g, "\r\n")));
+  await page.evaluate((text) => navigator.clipboard.writeText(text.replace(/\r?\n/g, "\r\n")), copied);
 
   await open(page, "clip-b.pipeline.yaml", "sink");
   const box = (await page.getByTestId("canvas").boundingBox())!;
@@ -132,7 +134,7 @@ test("updates expressions that name a pasted action", async ({ page }) => {
   await open(page, "clip.workflow.yaml", "report");
   await select(page, "hello", "report");
   await page.keyboard.press("ControlOrMeta+c");
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("2 actions and 1 link");
+  await expect.poll(() => clipboardText(page)).toContain("2 actions and 1 link");
   await page.keyboard.press("ControlOrMeta+v");
   await expect(toast(page)).toContainText("renamed hello, report to hello-2, report-2 · 1 link to other actions left out · 1 expression updated");
   const text = await saved(page, "workflows/clip.workflow.yaml");
@@ -145,7 +147,7 @@ test("does not paste actions into a pipeline", async ({ page }) => {
   await open(page, "clip.workflow.yaml", "report");
   await select(page, "hello");
   await page.keyboard.press("ControlOrMeta+c");
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("1 action");
+  await expect.poll(() => clipboardText(page)).toContain("1 action");
   await open(page, "clip-b.pipeline.yaml", "sink");
   await page.getByTestId("canvas").hover();
   await page.keyboard.press("ControlOrMeta+v");

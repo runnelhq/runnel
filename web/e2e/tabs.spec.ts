@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clipboardText } from "./editor";
 
 // Many open files (mockup E21): readable tabs, the list of all open files with search,
 // the menu of a tab with closing several files and "Reveal in explorer". Against
@@ -123,5 +124,5 @@ test("reveals a file in the explorer and copies its path", async ({ page }) => {
 
   await tab(page, "dev.yaml").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Copy path" }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/examples[\\/]hello[\\/]environments[\\/]dev\.yaml$/);
+  await expect.poll(() => clipboardText(page)).toMatch(/examples[\\/]hello[\\/]environments[\\/]dev\.yaml$/);
 });

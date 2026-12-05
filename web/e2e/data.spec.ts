@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clipboardText } from "./editor";
 
 // The data of each step after a run (E23b, mockup design/mockups/e23-step-data.html): the tab
 // "Data" with input, output as tree, table and JSON, the path of a value, entries of forEach,
@@ -75,7 +76,7 @@ test.beforeAll(async ({ request }) => {
 const node = (page: Page, id: string) => page.getByTestId(`node-${id}`);
 const dataTab = (page: Page) => page.getByRole("button", { name: /^Data( !)?$/ });
 const data = (page: Page) => page.getByTestId("data");
-const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+const clipboard = clipboardText;
 
 async function open(page: Page) {
   await page.goto("/");
