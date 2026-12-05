@@ -86,6 +86,26 @@ test("shows problems at the actions and jumps to the YAML line", async ({ page }
   await expect(page.getByRole("button", { name: "YAML", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("keeps the problems of a node inside the canvas", async ({ page }) => {
+  // A low window: below fetch-b there is no room for the popover with its long message; it opens above the node.
+  await page.setViewportSize({ width: 1440, height: 720 });
+  const res = await page.request.get(`/api/v1/files/${parallelPath}`);
+  await serveFile(page, parallelPath, (await res.text()).replace("type: core.wait\n    with:\n      duration: ${DELAY_B}", "type: core.wiat\n    with:\n      duration: ${DELAY_B}"));
+  await openFile(page, "parallel.workflow.yaml");
+  const canvas = page.getByTestId("canvas");
+  await canvas.getByTestId("node-fetch-b").click();
+  await page.getByRole("button", { name: "Hide properties" }).click();
+  const dialog = page.getByRole("dialog", { name: "Problems of fetch-b" });
+  await expect(dialog).toContainText('unknown action type "core.wiat"');
+
+  const area = (await canvas.boundingBox())!;
+  const box = (await dialog.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(area.y);
+  expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height);
+  await dialog.getByRole("button", { name: "Show in YAML ›" }).click();
+  await expect(page.getByTestId("yaml-editor").locator(".cm-activeLine")).toContainText("type: core.wiat");
+});
+
 test("explains when a workflow cannot be shown as a graph", async ({ page }) => {
   await serveFile(page, parallelPath, "kind: Workflow\napiVersion: runnel/v1\nname: broken\nactions: [\n");
   await openFile(page, "parallel.workflow.yaml");
