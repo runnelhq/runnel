@@ -1,8 +1,10 @@
-// Package runs prepares workflow runs and keeps track of the runs of a server.
+// Package prepare loads, checks and prepares workflow and pipeline runs: parameters,
+// calls of other workflows and pipelines, connections, secrets, plugins, previews and
+// the words of the run events.
 //
 // Prepare is shared by "runnel run" and the server, so that both accept and reject
 // the same workflows, environments and parameters.
-package runs
+package prepare
 
 import (
 	"errors"
@@ -112,8 +114,8 @@ type Prepared struct {
 	// Undeclared lists parameters given at start but not declared by the workflow;
 	// they are still available as variables.
 	Undeclared []string
-	// steps keeps the data of the steps (Spec.StepData); nil: none.
-	steps *stepdata.Recorder
+	// Steps keeps the data of the steps (Spec.StepData); nil: none.
+	Steps *stepdata.Recorder
 }
 
 // Prepare loads, checks and prepares a run. Problems in the files are returned as
@@ -145,7 +147,7 @@ func Prepare(spec Spec) (*Prepared, error) {
 		return p, err
 	}
 
-	if p.Undeclared, err = checkParams(w.Parameters, startParams(spec.TriggerParams, spec.Params)); err != nil {
+	if p.Undeclared, err = checkParams(w.Parameters, StartParams(spec.TriggerParams, spec.Params)); err != nil {
 		return p, err
 	}
 	if spec.strict && len(p.Undeclared) > 0 {
@@ -171,8 +173,8 @@ func Prepare(spec Spec) (*Prepared, error) {
 	var steps workflow.StepRecorder
 	if spec.StepData {
 		project := p.Project
-		p.steps = stepdata.New(w, spec.Registry, mask, conns, project, func() *connection.Registry { return connectionTypes(project) })
-		steps = p.steps
+		p.Steps = stepdata.New(w, spec.Registry, mask, conns, project, func() *connection.Registry { return connectionTypes(project) })
+		steps = p.Steps
 	}
 	p.Runner, err = workflow.Prepare(w, workflow.Options{
 		Registry:    spec.Registry,

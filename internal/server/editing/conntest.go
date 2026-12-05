@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/paths"
-	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 	"github.com/runnelhq/runnel/internal/server/reply"
 )
 
@@ -69,9 +69,9 @@ func (api *API) TestConnection(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	start := time.Now()
 	res := ConnectionTestResult{Environment: env}
-	c, mask, err := runs.ResolveConnection(ctx, p, env, name, api.Secrets)
+	c, mask, err := prepare.ResolveConnection(ctx, p, env, name, api.Secrets)
 	if err == nil {
-		res.Message, err = runs.TestConnection(ctx, api.Proj.Dir, c, mask)
+		res.Message, err = prepare.TestConnection(ctx, api.Proj.Dir, c, mask)
 	}
 	res.DurationMS = time.Since(start).Milliseconds()
 	switch {

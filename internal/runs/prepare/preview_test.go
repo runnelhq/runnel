@@ -1,4 +1,4 @@
-package runs
+package prepare
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 // (S44): read and types run, the outputs after them do not; the records of the links of
 // types and its output are kept.
 func TestPreview(t *testing.T) {
-	root := filepath.Join("..", "..")
+	root := filepath.Join("..", "..", "..")
 	data, err := os.ReadFile(filepath.Join(root, "examples", "pipelines", "pipelines", "customers.pipeline.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func TestPreview(t *testing.T) {
 	text = strings.ReplaceAll(text, "${OUTPUT}", filepath.ToSlash(filepath.Join(dir, "out.csv")))
 	text = strings.ReplaceAll(text, "${REJECTED}", filepath.ToSlash(filepath.Join(dir, "rejected.csv")))
 
-	p, err := PreparePipeline(PipelineSpec{Name: "customers.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Registry: transforms.Builtin(),
+	p, err := Pipeline(PipelineSpec{Name: "customers.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Registry: transforms.Builtin(),
 		Preview: &PreviewSpec{UpTo: "types", Limit: 3}})
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestPreview(t *testing.T) {
 		t.Errorf("output: kdnr %#v", v)
 	}
 
-	_, err = PreparePipeline(PipelineSpec{Name: "x.pipeline.yaml", Data: []byte(text), Registry: transforms.Builtin(),
+	_, err = Pipeline(PipelineSpec{Name: "x.pipeline.yaml", Data: []byte(text), Registry: transforms.Builtin(),
 		Preview: &PreviewSpec{UpTo: "nope", Limit: 3}})
 	if err == nil || !strings.Contains(err.Error(), `no transform "nope"`) {
 		t.Errorf("unknown transform: %v", err)

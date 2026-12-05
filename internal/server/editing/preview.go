@@ -14,7 +14,7 @@ import (
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
-	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
@@ -93,7 +93,7 @@ func (api *API) Preview(w http.ResponseWriter, r *http.Request) {
 		reply.Error(w, http.StatusTooManyRequests, "other previews are running; try again when they have ended")
 		return
 	}
-	limit := min(max(req.Limit, 1), runs.MaxPreviewLimit)
+	limit := min(max(req.Limit, 1), prepare.MaxPreviewLimit)
 	if req.Limit == 0 {
 		limit = 100
 	}
@@ -103,8 +103,8 @@ func (api *API) Preview(w http.ResponseWriter, r *http.Request) {
 	if env == "" {
 		env = api.Proj.Environment // ADR 0031
 	}
-	p, err := runs.PreparePipeline(runs.PipelineSpec{Name: name, Data: []byte(req.Content), ProjectDir: api.Proj.Dir, Env: env,
-		Params: req.Params, Registry: api.Transforms, Preview: &runs.PreviewSpec{UpTo: req.Transform, Limit: limit}, Secrets: api.Secrets,
+	p, err := prepare.Pipeline(prepare.PipelineSpec{Name: name, Data: []byte(req.Content), ProjectDir: api.Proj.Dir, Env: env,
+		Params: req.Params, Registry: api.Transforms, Preview: &prepare.PreviewSpec{UpTo: req.Transform, Limit: limit}, Secrets: api.Secrets,
 		Observer: func(e pipeline.Event) {
 			if e.Kind == pipeline.TransformFinished && e.Status == pipeline.Failed {
 				mu.Lock()

@@ -13,7 +13,7 @@ import (
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/paths"
-	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
@@ -107,7 +107,7 @@ func (api *API) DetectFields(w http.ResponseWriter, r *http.Request) {
 	}
 	res.Variables = hasVariables(t.With)
 	// Transforms of plugins get the connections they name resolved (S50b).
-	resolve, mask := runs.ConnectionResolver(project, env, api.Secrets)
+	resolve, mask := prepare.ConnectionResolver(project, env, api.Secrets)
 	ctx := connection.WithResolver(paths.WithBase(r.Context(), api.Proj.Dir), resolve)
 	if res.Detection, err = def.DetectFields(ctx, with, transform.DetectLimit); err != nil {
 		problem := fieldsProblem{Error: mask.String(err.Error()), BaseDir: filepath.Clean(api.Proj.Dir)}

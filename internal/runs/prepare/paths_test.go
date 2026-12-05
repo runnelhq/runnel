@@ -1,4 +1,4 @@
-package runs
+package prepare
 
 import (
 	"context"
@@ -49,7 +49,7 @@ func TestRelativePaths(t *testing.T) {
 		if err := os.MkdirAll(filepath.Join(project, "out"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		p, err := PreparePipeline(PipelineSpec{Name: "pipelines/copy.pipeline.yaml", ProjectDir: project, Registry: transforms.Builtin(),
+		p, err := Pipeline(PipelineSpec{Name: "pipelines/copy.pipeline.yaml", ProjectDir: project, Registry: transforms.Builtin(),
 			Data: []byte(strings.Replace(copyPipeline, "OUT", tt.out, 1))})
 		if err != nil {
 			t.Fatalf("%s: %v", tt.name, err)
@@ -69,7 +69,7 @@ func TestRelativePaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := filepath.Join(loose, "copy.pipeline.yaml")
-	p, err := PreparePipeline(PipelineSpec{Name: "copy.pipeline.yaml", File: file, Registry: transforms.Builtin(),
+	p, err := Pipeline(PipelineSpec{Name: "copy.pipeline.yaml", File: file, Registry: transforms.Builtin(),
 		Data: []byte(strings.Replace(copyPipeline, "OUT", "out/loose.csv", 1))})
 	if err != nil {
 		t.Fatal(err)

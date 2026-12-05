@@ -1,4 +1,4 @@
-package runs
+package prepare
 
 import (
 	"maps"
@@ -10,9 +10,9 @@ import (
 // TriggerParamsLayer names the layer of the params of a trigger file in the scope of a run.
 const TriggerParamsLayer = "trigger parameters"
 
-// startParams returns all parameter values of a start: those of the trigger file and
+// StartParams returns all parameter values of a start: those of the trigger file and
 // the given ones, which take precedence; nil without any.
-func startParams(fixed, given map[string]string) map[string]string {
+func StartParams(fixed, given map[string]string) map[string]string {
 	if len(fixed) == 0 {
 		return given
 	}

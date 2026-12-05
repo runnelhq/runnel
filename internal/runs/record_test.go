@@ -12,6 +12,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/history"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 )
 
 // withHistory returns a manager that keeps its runs in a history in dir.
@@ -93,7 +94,7 @@ func TestHistoryModes(t *testing.T) {
 	ids := map[string]string{}
 	for _, c := range []struct {
 		name, history string
-		s             Spec
+		s             prepare.Spec
 	}{
 		{"ok-errors", HistoryErrors, spec(waitBody)},
 		{"failed-errors", HistoryErrors, failing},
@@ -162,7 +163,7 @@ func TestHistoryMasksSecrets(t *testing.T) {
 	m, store, _ := withHistory(t, dir)
 	for _, user := range []string{"ada", "fail"} {
 		wf := strings.Replace(loginWorkflow, "${USER}", user, 1)
-		run, _, err := m.Start("workflows/login.workflow.yaml", Spec{Name: "workflows/login.workflow.yaml", Data: []byte(wf), ProjectDir: project,
+		run, _, err := m.Start("workflows/login.workflow.yaml", prepare.Spec{Name: "workflows/login.workflow.yaml", Data: []byte(wf), ProjectDir: project,
 			Registry: secretRegistry()})
 		if err != nil {
 			t.Fatal(err)

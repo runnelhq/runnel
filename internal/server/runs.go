@@ -16,6 +16,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
@@ -289,7 +290,7 @@ func (s *Server) startTrigger(t *model.Trigger, r triggers.StartRequest) (trigge
 	}
 	fixed := triggers.TriggerParams(t)
 	params := givenParams(fixed, r.Params)
-	rows, err := runs.Records(r.Rows)
+	rows, err := prepare.Records(r.Rows)
 	if err != nil {
 		return triggers.Started{}, err
 	}
@@ -352,7 +353,7 @@ type startOptions struct {
 	// stepData keeps the input and output of each step of a workflow (runs of the editor, E23a).
 	stepData bool
 	params   map[string]string
-	// triggerParams are the params of a trigger file (runs.Spec.TriggerParams).
+	// triggerParams are the params of a trigger file (prepare.Spec.TriggerParams).
 	triggerParams map[string]string
 	request       map[string]any  // workflows (http triggers)
 	rows          []record.Record // pipelines (JSON list of an http request)
@@ -369,11 +370,11 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 		o.env = s.proj.Environment // ADR 0031
 	}
 	if files.Kind(name) == "pipeline" {
-		pend, _, err = s.runs.PreparePipelineRun(name, runs.PipelineSpec{Name: name, Data: data, ProjectDir: s.proj.Dir,
+		pend, _, err = s.runs.PreparePipelineRun(name, prepare.PipelineSpec{Name: name, Data: data, ProjectDir: s.proj.Dir,
 			Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.transforms, Trigger: o.trigger, Client: o.client,
 			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets})
 	} else {
-		pend, _, err = s.runs.PrepareRun(name, runs.Spec{Name: name, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name)), Data: data,
+		pend, _, err = s.runs.PrepareRun(name, prepare.Spec{Name: name, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name)), Data: data,
 			ProjectDir: s.proj.Dir, Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
 			Client: o.client, Request: o.request, Respond: o.respond, History: o.history, NoOnError: o.noOnError,
 			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets})

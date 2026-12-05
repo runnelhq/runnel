@@ -1,4 +1,4 @@
-package runs
+package prepare
 
 import (
 	"context"
@@ -57,7 +57,7 @@ links:
 
 func runPluginPipeline(t *testing.T, dir, text string, rows ...record.Record) pipeline.Result {
 	t.Helper()
-	p, err := PreparePipeline(PipelineSpec{Name: "pipelines/p.pipeline.yaml", Data: []byte(text), ProjectDir: dir,
+	p, err := Pipeline(PipelineSpec{Name: "pipelines/p.pipeline.yaml", Data: []byte(text), ProjectDir: dir,
 		Registry: transforms.Builtin(), Rows: rows})
 	if err != nil {
 		t.Fatal(err)
@@ -197,7 +197,7 @@ func TestPluginTransformErrors(t *testing.T) {
 // Without approval the pipeline does not start; validate names the reason at the transform.
 func TestPluginTransformNotTrusted(t *testing.T) {
 	dir := pluginProject(t)
-	_, err := PreparePipeline(PipelineSpec{Name: "pipelines/p.pipeline.yaml", Data: []byte(countPipeline), ProjectDir: dir, Registry: transforms.Builtin()})
+	_, err := Pipeline(PipelineSpec{Name: "pipelines/p.pipeline.yaml", Data: []byte(countPipeline), ProjectDir: dir, Registry: transforms.Builtin()})
 	want := `transform "count": plugin "demo" is not trusted on this computer; check it and run "runnel plugins trust"`
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("run: %v", err)
@@ -248,7 +248,7 @@ func BenchmarkPluginTransform(b *testing.B) {
 	b.ReportAllocs()
 	var records int64
 	for b.Loop() {
-		p, err := PreparePipeline(PipelineSpec{Name: "pipelines/p.pipeline.yaml", Data: []byte(benchPipeline), ProjectDir: dir, Registry: transforms.Builtin()})
+		p, err := Pipeline(PipelineSpec{Name: "pipelines/p.pipeline.yaml", Data: []byte(benchPipeline), ProjectDir: dir, Registry: transforms.Builtin()})
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -286,7 +286,7 @@ links:
 func TestPluginTransformInit(t *testing.T) {
 	dir := pluginProject(t)
 	trustDemo(t, dir)
-	p, err := PreparePipeline(PipelineSpec{Name: "pipelines/p.pipeline.yaml", Data: []byte(initPipeline), ProjectDir: dir, Registry: transforms.Builtin()})
+	p, err := Pipeline(PipelineSpec{Name: "pipelines/p.pipeline.yaml", Data: []byte(initPipeline), ProjectDir: dir, Registry: transforms.Builtin()})
 	if err != nil {
 		t.Fatal(err)
 	}

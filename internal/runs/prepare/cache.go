@@ -1,4 +1,4 @@
-package runs
+package prepare
 
 import (
 	"crypto/sha256"

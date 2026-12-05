@@ -15,6 +15,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/history"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 )
 
 // runID matches the id of a run (a ULID), to tell it from a project folder.
@@ -162,7 +163,7 @@ func duration(r runs.Run) string {
 	if r.FinishedAt == nil {
 		return "-"
 	}
-	return runs.Round(time.Duration(r.DurationMs) * time.Millisecond).String()
+	return prepare.Round(time.Duration(r.DurationMs) * time.Millisecond).String()
 }
 
 // printRun prints a run with its actions and log.
@@ -182,7 +183,7 @@ func printRun(out io.Writer, d runs.Detail) {
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(w, "\nSTEP\tTYPE\tSTATUS\tDURATION")
 	for _, a := range d.Actions {
-		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", a.ID, a.Type, a.Status, runs.Round(time.Duration(a.DurationMs)*time.Millisecond))
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", a.ID, a.Type, a.Status, prepare.Round(time.Duration(a.DurationMs)*time.Millisecond))
 	}
 	_ = w.Flush()
 	_, _ = fmt.Fprintln(out, "\nLog:")

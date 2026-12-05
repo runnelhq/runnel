@@ -11,6 +11,7 @@ import (
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 	"github.com/runnelhq/runnel/internal/transforms"
 )
 
@@ -24,7 +25,7 @@ func (r *cliRun) onError(ctx context.Context, errOut io.Writer) {
 	}
 	f := *r.failure
 	r.failure = nil
-	file := filepath.Join(runs.BaseDir(r.projectDir, r.file), filepath.FromSlash(f.Target))
+	file := filepath.Join(prepare.BaseDir(r.projectDir, r.file), filepath.FromSlash(f.Target))
 	data, err := os.ReadFile(file) //nolint:gosec // settings.onError of the project is checked to lie in the project (no .., not absolute)
 	if err != nil {
 		_, _ = fmt.Fprintf(errOut, "on error: %s could not be started: %v\n", f.Target, err)
