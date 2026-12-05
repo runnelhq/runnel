@@ -240,10 +240,9 @@ test("evaluates a link condition with own data, kept in the tab", async ({ page 
   // Changing a value changes the result.
   await own.click();
   await page.keyboard.press("Control+a");
+  // In Firefox, text inserted over the whole selection only deletes it; first Delete, then insert.
+  await page.keyboard.press("Delete");
   await page.keyboard.insertText('{"params": {"DRY_RUN": false}, "result": {"output": {"count": 12}}}');
-  // TEMP diagnostics for Firefox
-  await page.waitForTimeout(1000);
-  console.log("DIAG", JSON.stringify({ own: await own.textContent(), value: await value.textContent(), status: await dialog.getByTestId("try-own-status").textContent() }));
   await expect(value).toHaveText("true");
   const parts = dialog.getByTestId("try-parts");
   await expect(parts).toContainText("result.output.count > 0");
