@@ -197,3 +197,22 @@ test("the link menu switches the kind and deletes links", async ({ page }) => {
   await page.keyboard.press("Delete");
   await expect(page.getByTestId("link-5")).toHaveCount(0);
 });
+
+// A check that fails once (the server busy, a file being written) leaves the canvas as it
+// was and is tried again: the canvas then shows the change (before, it went blank).
+test("the canvas stays when a check fails and shows the change after the next try", async ({ page }) => {
+  await open(page);
+  let failed = 0;
+  await page.route("**/api/v1/validate", (route) => {
+    if (failed < 2 && route.request().postData()?.includes("when: failure")) {
+      failed++;
+      return route.fulfill({ status: 500, json: { error: "internal error" } });
+    }
+    return route.continue();
+  });
+  await page.getByTestId("link-0").click();
+  await page.getByRole("menu", { name: "Link" }).getByRole("menuitemradio", { name: "On failure" }).click();
+  await expect(page.getByTestId("node-fetch-b")).toBeVisible();
+  await expect(page.getByTestId("link-0")).toHaveAttribute("data-kind", "failure");
+  expect(failed).toBe(2);
+});

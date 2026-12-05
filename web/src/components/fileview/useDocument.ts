@@ -190,26 +190,42 @@ export function useDocument(
   };
 }
 
+/** How often a check that failed (the server not reachable, a file being written) is tried again, and the pause before the first try. */
+const validateRetries = 3;
+const validateRetryDelay = 500;
+
 /**
  * The server checks the text shown and returns the parsed workflow or pipeline for the canvas;
- * again when the catalog changes (a plugin trusted or untrusted).
+ * again when the catalog changes (a plugin trusted or untrusted). A check that fails keeps the
+ * last result, so that the canvas stays, and is tried again a few times (with longer pauses).
  */
 export function useValidation(enabled: boolean, path: string, text: string | undefined, catalogVersion: number) {
-  const [validation, setValidation] = useState<Validation | null>(null);
+  const [result, setResult] = useState<{ path: string; validation: Validation } | null>(null);
   const [checking, setChecking] = useState(false);
   useEffect(() => {
     if (!enabled || text === undefined) return;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = (attempt: number) => {
+      validate(path, text).then(
+        (validation) => {
+          if (cancelled) return;
+          setResult({ path, validation });
+          setChecking(false);
+        },
+        () => {
+          if (cancelled) return;
+          if (attempt < validateRetries) timer = setTimeout(() => check(attempt + 1), validateRetryDelay * 2 ** attempt);
+          else setChecking(false);
+        },
+      );
+    };
     setChecking(true);
-    validate(path, text)
-      .then(
-        (v) => !cancelled && setValidation(v),
-        () => !cancelled && setValidation(null),
-      )
-      .finally(() => !cancelled && setChecking(false));
+    check(0);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [enabled, path, text, catalogVersion]);
-  return { validation, checking };
+  return { validation: result?.path === path ? result.validation : null, checking };
 }

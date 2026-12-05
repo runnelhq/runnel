@@ -177,6 +177,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Canvas verschwindet nach einer fehlgeschlagenen Prüfung:** Schlug die Prüfung einer Datei im Editor einmal fehl
+  (Server kurz nicht erreichbar, Datei gerade geschrieben), war die Canvas bis zur nächsten Änderung leer, ohne
+  Meldung. Jetzt bleibt der letzte Stand stehen, und die Prüfung wird bis zu dreimal wiederholt.
 - **„Try it“ bei schnellem Tippen:** Eine Auswertung im Ausdruckseditor gab ihren Platz erst kurz nach der Antwort
   frei. Kamen Anfragen schnell hintereinander, konnte eine mit `429` und „other expressions are being evaluated; try
   again“ abgelehnt werden, obwohl keine andere mehr lief. Der Platz ist jetzt frei, sobald die Antwort da ist.
