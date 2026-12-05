@@ -25,15 +25,7 @@ import (
 // It needs administrator rights and changes the computer, so it runs only in the CI
 // (CI=true, the Windows runners of GitHub are administrators) or with RUNNEL_TEST_SERVICE=1.
 func TestService(t *testing.T) {
-	if os.Getenv("CI") != "true" && os.Getenv("RUNNEL_TEST_SERVICE") != "1" {
-		t.Skip("installs a Windows service; runs in the CI or with RUNNEL_TEST_SERVICE=1")
-	}
-	if !windows.GetCurrentProcessToken().IsElevated() {
-		t.Skip("needs administrator rights")
-	}
-	if testing.Short() {
-		t.Skip("builds runnel.exe")
-	}
+	needAdminCI(t, "installs a Windows service")
 	s := newServiceTest(t)
 
 	// W48, S85: a new service, reported as created.
@@ -132,14 +124,35 @@ type health struct {
 	}
 }
 
-func newServiceTest(t *testing.T) *serviceTest {
+// needAdminCI skips tests that change the computer (services, scheduled tasks) unless
+// they run in the CI (CI=true, the Windows runners of GitHub are administrators) or with
+// RUNNEL_TEST_SERVICE=1, and always without administrator rights or with -short.
+func needAdminCI(t *testing.T, what string) {
 	t.Helper()
-	bin := t.TempDir()
-	exe := filepath.Join(bin, "runnel.exe")
-	build := exec.Command("go", "build", "-o", exe, ".")
-	if out, err := build.CombinedOutput(); err != nil {
+	if os.Getenv("CI") != "true" && os.Getenv("RUNNEL_TEST_SERVICE") != "1" {
+		t.Skip(what + "; runs in the CI or with RUNNEL_TEST_SERVICE=1")
+	}
+	if !windows.GetCurrentProcessToken().IsElevated() {
+		t.Skip("needs administrator rights")
+	}
+	if testing.Short() {
+		t.Skip("builds runnel.exe")
+	}
+}
+
+// buildRunnel builds runnel.exe into a temporary folder.
+func buildRunnel(t *testing.T) string {
+	t.Helper()
+	exe := filepath.Join(t.TempDir(), "runnel.exe")
+	if out, err := exec.Command("go", "build", "-o", exe, ".").CombinedOutput(); err != nil {
 		t.Fatalf("build runnel.exe: %v\n%s", err, out)
 	}
+	return exe
+}
+
+func newServiceTest(t *testing.T) *serviceTest {
+	t.Helper()
+	exe := buildRunnel(t)
 	s := &serviceTest{t: t, exe: exe, dir: t.TempDir(), name: fmt.Sprintf("runnel-test-%d", os.Getpid()), port: freePort(t)}
 	writeServiceProject(t, s.dir)
 	t.Cleanup(func() {
