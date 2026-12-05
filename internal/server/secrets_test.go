@@ -14,6 +14,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/secretstore"
 	"github.com/runnelhq/runnel/internal/server/reply"
+	"github.com/runnelhq/runnel/internal/server/secrets"
 )
 
 const (
@@ -36,6 +37,7 @@ func secretProject(t *testing.T) (string, *Server, *logLines) {
 	writeFile(t, filepath.Join(dir, "connections", "erp.yaml"), "kind: Connection\napiVersion: runnel/v1\nname: erp\ntype: postgres\nwith:\n  host: h\n  database: d\n  user: u\n  password: ${secret:erp-password}\n")
 	log := &logLines{}
 	s.info, s.warn = log.add, log.add
+	s.secretAPI.Info, s.secretAPI.Warn = log.add, log.add
 	return dir, s, log
 }
 
@@ -56,13 +58,13 @@ func (l *logLines) String() string {
 	return strings.Join(l.lines, "\n")
 }
 
-func secretsOf(t *testing.T, s *Server) secretsInfo {
+func secretsOf(t *testing.T, s *Server) secrets.Overview {
 	t.Helper()
 	rec := do(t, s, "GET", "/api/v1/secrets", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /secrets: %d %s", rec.Code, rec.Body)
 	}
-	var info secretsInfo
+	var info secrets.Overview
 	if err := json.Unmarshal(rec.Body.Bytes(), &info); err != nil {
 		t.Fatal(err)
 	}
@@ -81,10 +83,10 @@ func errorBody(t *testing.T, body []byte) reply.Body {
 func TestSetAndDeleteSecret(t *testing.T) {
 	dir, s, log := secretProject(t)
 	now := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
-	s.now = func() time.Time { return now }
+	s.secretAPI.Now = func() time.Time { return now }
 
 	info := secretsOf(t, s)
-	if got := info.Secrets[0].Environments["prod"]; got != (secretState{Store: "local", State: "missing"}) {
+	if got := info.Secrets[0].Environments["prod"]; got != (secrets.State{Store: "local", State: "missing"}) {
 		t.Fatalf("prod before: %+v", got)
 	}
 	if info.Local.Store != "user" || info.Local.ReadOnly != "" || info.Local.Error != "" || len(info.Local.Unused) != 0 {
@@ -93,14 +95,14 @@ func TestSetAndDeleteSecret(t *testing.T) {
 
 	// A multi-line value keeps its line breaks.
 	value := "-----BEGIN KEY-----\nS3cr3t-v4lue\n-----END KEY-----\n"
-	body, _ := json.Marshal(setSecretRequest{Environment: "prod", Value: value})
+	body, _ := json.Marshal(secrets.SetRequest{Environment: "prod", Value: value})
 	rec := do(t, s, "PUT", "/api/v1/secrets/erp-password", string(body), "Origin", "http://127.0.0.1:7300")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT: %d %s", rec.Code, rec.Body)
 	}
-	var res setSecretResponse
+	var res secrets.SetResponse
 	_ = json.Unmarshal(rec.Body.Bytes(), &res)
-	if res != (setSecretResponse{Name: "erp-password", Store: "local", Updated: "2026-11-27T10:00:00Z"}) {
+	if res != (secrets.SetResponse{Name: "erp-password", Store: "local", Updated: "2026-11-27T10:00:00Z"}) {
 		t.Errorf("answer: %+v", res)
 	}
 	user, _ := secretstore.User()
@@ -108,7 +110,7 @@ func TestSetAndDeleteSecret(t *testing.T) {
 		t.Fatalf("stored: %q %v %v", v, ok, err)
 	}
 	info = secretsOf(t, s)
-	if got := info.Secrets[0].Environments["prod"]; got != (secretState{Store: "local", State: "set", Updated: "2026-11-27T10:00:00Z"}) {
+	if got := info.Secrets[0].Environments["prod"]; got != (secrets.State{Store: "local", State: "set", Updated: "2026-11-27T10:00:00Z"}) {
 		t.Errorf("prod after: %+v", got)
 	}
 
@@ -152,7 +154,7 @@ func TestSecretsUnused(t *testing.T) {
 		}
 	}
 	info := secretsOf(t, s)
-	if len(info.Local.Unused) != 1 || info.Local.Unused[0] != (localValue{Name: "old-ftp-password", Updated: "2026-11-25T08:00:00Z"}) {
+	if len(info.Local.Unused) != 1 || info.Local.Unused[0] != (secrets.LocalValue{Name: "old-ftp-password", Updated: "2026-11-25T08:00:00Z"}) {
 		t.Errorf("unused: %+v", info.Local.Unused)
 	}
 	// Read only from env in all environments: the value in the local store is unused.
@@ -177,15 +179,15 @@ func TestSetSecretRejected(t *testing.T) {
 		{"other origin delete", "DELETE", "/api/v1/secrets/erp-password", "", []string{"Origin", "http://evil.example"}, 403, "", "other origins"},
 		{"invalid name", "PUT", "/api/v1/secrets/a%20b", `{"value":"x"}`, nil, 400, "", "invalid secret name"},
 		{"invalid name delete", "DELETE", "/api/v1/secrets/%C3%A4", "", nil, 400, "", "invalid secret name"},
-		{"body too large", "PUT", "/api/v1/secrets/erp-password", `{"value":"` + strings.Repeat("a", maxSecretBody) + `"}`, nil, 413, "", "larger than 1 MB"},
+		{"body too large", "PUT", "/api/v1/secrets/erp-password", `{"value":"` + strings.Repeat("a", secrets.MaxBody) + `"}`, nil, 413, "", "larger than 1 MB"},
 		{"value too large", "PUT", "/api/v1/secrets/erp-password", `{"value":"` + big + `"}`, nil, 413, "", "larger than 1 MB"},
 		{"empty value", "PUT", "/api/v1/secrets/erp-password", `{"value":""}`, nil, 400, "", "empty"},
 		{"no body", "PUT", "/api/v1/secrets/erp-password", ``, nil, 400, "", "no body"},
 		{"unknown field", "PUT", "/api/v1/secrets/erp-password", `{"value":"x","expires":"2027-01-01"}`, nil, 400, "", "unknown field"},
 		{"unknown environment", "PUT", "/api/v1/secrets/erp-password", `{"value":"x","environment":"qa"}`, nil, 400, "", `unknown environment "qa"`},
-		{"env", "PUT", "/api/v1/secrets/erp-password", `{"value":"x","environment":"test"}`, nil, 409, CodeNotLocal, "secret store env, not local"},
-		{"inline", "PUT", "/api/v1/secrets/erp-password", `{"value":"x","environment":"dev"}`, nil, 409, CodeNotLocal, "secret store inline, not local"},
-		{"store in the reference", "PUT", "/api/v1/secrets/erp-password", `{"value":"x","environment":"prod","store":"env"}`, nil, 409, CodeNotLocal, "secret store env"},
+		{"env", "PUT", "/api/v1/secrets/erp-password", `{"value":"x","environment":"test"}`, nil, 409, secrets.CodeNotLocal, "secret store env, not local"},
+		{"inline", "PUT", "/api/v1/secrets/erp-password", `{"value":"x","environment":"dev"}`, nil, 409, secrets.CodeNotLocal, "secret store inline, not local"},
+		{"store in the reference", "PUT", "/api/v1/secrets/erp-password", `{"value":"x","environment":"prod","store":"env"}`, nil, 409, secrets.CodeNotLocal, "secret store env"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -211,7 +213,7 @@ func TestSetSecretKeys(t *testing.T) {
 		t.Setenv(secretstore.MasterKeyEnv, "")
 		rec := do(t, s, "PUT", "/api/v1/secrets/erp-password", `{"value":"S3cr3t-x"}`)
 		e := errorBody(t, rec.Body.Bytes())
-		if rec.Code != http.StatusServiceUnavailable || e.Code != CodeSecretKey ||
+		if rec.Code != http.StatusServiceUnavailable || e.Code != secrets.CodeSecretKey ||
 			e.Error != `the value was not stored. The local secret store needs a key on this system: set RUNNEL_MASTER_KEY to 32 random bytes in base64 (e.g. from "openssl rand -base64 32"), then restart runnel serve` {
 			t.Errorf("no key: %d %+v", rec.Code, e)
 		}
@@ -219,7 +221,7 @@ func TestSetSecretKeys(t *testing.T) {
 	t.Setenv(secretstore.MasterKeyEnv, base64.StdEncoding.EncodeToString([]byte("short")))
 	rec := do(t, s, "PUT", "/api/v1/secrets/erp-password", `{"value":"S3cr3t-x"}`)
 	e := errorBody(t, rec.Body.Bytes())
-	if rec.Code != http.StatusServiceUnavailable || e.Code != CodeSecretKey || !strings.Contains(e.Error, "must be 32 bytes") {
+	if rec.Code != http.StatusServiceUnavailable || e.Code != secrets.CodeSecretKey || !strings.Contains(e.Error, "must be 32 bytes") {
 		t.Errorf("invalid key: %d %+v", rec.Code, e)
 	}
 	// Values stored with one key cannot be mixed with another.
@@ -230,7 +232,7 @@ func TestSetSecretKeys(t *testing.T) {
 	t.Setenv(secretstore.MasterKeyEnv, testKeyB)
 	rec = do(t, s, "PUT", "/api/v1/secrets/other", `{"value":"S3cr3t-y"}`)
 	e = errorBody(t, rec.Body.Bytes())
-	if rec.Code != http.StatusConflict || e.Code != CodeOtherKey || !strings.Contains(e.Error, "another key") {
+	if rec.Code != http.StatusConflict || e.Code != secrets.CodeOtherKey || !strings.Contains(e.Error, "another key") {
 		t.Errorf("other key: %d %+v", rec.Code, e)
 	}
 	user, _ := secretstore.User()
@@ -246,10 +248,11 @@ func TestSecretsOfTheService(t *testing.T) {
 	_, s, _ := secretProject(t)
 	service := &secretstore.Store{Dir: t.TempDir(), Machine: true}
 	s.secrets = func() (*secretstore.Store, error) { return service, nil }
+	s.secretAPI.Store = s.secrets
 	for _, method := range []string{"PUT", "DELETE"} {
 		rec := do(t, s, method, "/api/v1/secrets/erp-password", `{"value":"x"}`)
 		e := errorBody(t, rec.Body.Bytes())
-		if rec.Code != http.StatusForbidden || e.Code != CodeSecretsReadOnly || !strings.Contains(e.Error, "runnel secret set erp-password --service") {
+		if rec.Code != http.StatusForbidden || e.Code != secrets.CodeSecretsReadOnly || !strings.Contains(e.Error, "runnel secret set erp-password --service") {
 			t.Errorf("%s: %d %+v", method, rec.Code, e)
 		}
 	}
@@ -278,6 +281,7 @@ func TestSecretsUnreadable(t *testing.T) {
 		}
 	}
 	s.secrets = func() (*secretstore.Store, error) { return store, nil }
+	s.secretAPI.Store = s.secrets
 	for range 2 {
 		info := secretsOf(t, s)
 		if !strings.Contains(info.Local.Error, "cannot be read; details are in the server log") || strings.Contains(info.Local.Error, blocked) ||

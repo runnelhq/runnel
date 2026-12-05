@@ -13,6 +13,7 @@ import (
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/plugin"
 	"github.com/runnelhq/runnel/internal/plugin/plugintest"
+	"github.com/runnelhq/runnel/internal/server/plugins"
 )
 
 func TestMain(m *testing.M) {
@@ -131,8 +132,8 @@ func TestPluginDetectFields(t *testing.T) {
 }
 
 type pluginsBody struct {
-	Plugins  []pluginInfo `json:"plugins"`
-	CanTrust bool         `json:"canTrust"`
+	Plugins  []plugins.Info `json:"plugins"`
+	CanTrust bool           `json:"canTrust"`
 }
 
 func getPlugins(t *testing.T, s *Server) pluginsBody {
@@ -145,10 +146,10 @@ func getPlugins(t *testing.T, s *Server) pluginsBody {
 	return b
 }
 
-func postPlugin(t *testing.T, s *Server, action, body string) pluginInfo {
+func postPlugin(t *testing.T, s *Server, action, body string) plugins.Info {
 	t.Helper()
 	rec := do(t, s, "POST", "/api/v1/plugins/demo/"+action, body)
-	var p pluginInfo
+	var p plugins.Info
 	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &p) != nil {
 		t.Fatalf("%s: %d %s", action, rec.Code, rec.Body)
 	}
@@ -166,7 +167,7 @@ func TestPluginsAPI(t *testing.T) {
 
 	b := getPlugins(t, s)
 	p := b.Plugins[0]
-	if !b.CanTrust || p.State != pluginNotTrusted || p.Hash == "" || p.Files != 1 || p.Types != nil || p.User != nil || p.Folder != "plugins/demo" || p.Program == "" {
+	if !b.CanTrust || p.State != plugins.StateNotTrusted || p.Hash == "" || p.Files != 1 || p.Types != nil || p.User != nil || p.Folder != "plugins/demo" || p.Program == "" {
 		t.Fatalf("not trusted: %+v", p)
 	}
 	uses := map[string]bool{}
@@ -182,7 +183,7 @@ func TestPluginsAPI(t *testing.T) {
 	expect(t, do(t, s, "POST", "/api/v1/plugins/demo/trust", `{"hash":"0000"}`), http.StatusConflict, "changed since it was shown")
 	expect(t, do(t, s, "POST", "/api/v1/plugins/demo/trust", `{"hash":`), http.StatusBadRequest, "invalid request")
 	p = postPlugin(t, s, "trust", `{"hash":"`+p.Hash+`"}`)
-	if p.State != pluginTrusted || p.User == nil || !p.User.Current || p.User.Version != "1.0.0" || p.Types == nil {
+	if p.State != plugins.StateTrusted || p.User == nil || !p.User.Current || p.User.Version != "1.0.0" || p.Types == nil {
 		t.Fatalf("trusted: %+v", p)
 	}
 	if len(p.Types.Actions) != 1 || p.Types.Actions[0].Type != "demo.echo" || len(p.Types.Transforms) != 2 || len(p.Types.ConnectionTypes) != 1 {
@@ -192,25 +193,25 @@ func TestPluginsAPI(t *testing.T) {
 	// A change of a file voids the approval.
 	writeFile(t, filepath.Join(dir, "plugins", "demo", "extra.txt"), "x")
 	p = getPlugins(t, s).Plugins[0]
-	if p.State != pluginChanged || p.User == nil || p.User.Current || p.Types != nil || p.Files != 2 {
+	if p.State != plugins.StateChanged || p.User == nil || p.User.Current || p.Types != nil || p.Files != 2 {
 		t.Fatalf("changed: %+v", p)
 	}
 	p = postPlugin(t, s, "trust", `{"hash":"`+p.Hash+`"}`)
 
 	// A plugin that cannot start; reload tries again.
 	t.Setenv(plugintest.ModeEnv, "v2")
-	if p = postPlugin(t, s, "reload", ""); p.State != pluginError || !strings.Contains(p.Message, "protocol version 2 is not supported") {
+	if p = postPlugin(t, s, "reload", ""); p.State != plugins.StateError || !strings.Contains(p.Message, "protocol version 2 is not supported") {
 		t.Fatalf("error: %+v", p)
 	}
 	t.Setenv(plugintest.ModeEnv, "normal")
-	if p = getPlugins(t, s).Plugins[0]; p.State != pluginError {
+	if p = getPlugins(t, s).Plugins[0]; p.State != plugins.StateError {
 		t.Errorf("cached: %+v", p)
 	}
-	if p = postPlugin(t, s, "reload", ""); p.State != pluginTrusted {
+	if p = postPlugin(t, s, "reload", ""); p.State != plugins.StateTrusted {
 		t.Errorf("reloaded: %+v", p)
 	}
 
-	if p = postPlugin(t, s, "untrust", ""); p.State != pluginNotTrusted || p.User != nil {
+	if p = postPlugin(t, s, "untrust", ""); p.State != plugins.StateNotTrusted || p.User != nil {
 		t.Errorf("untrusted: %+v", p)
 	}
 
