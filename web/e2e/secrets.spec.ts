@@ -204,7 +204,7 @@ test("explains a local store that cannot be read", async ({ page }) => {
   await expect(field.getByTestId("secret-state-prod")).toContainText("– prod cannot be read");
   const prod = field.locator('[data-env="prod"]');
   await expect(prod).toContainText("The local store cannot be read: access to the file of the local secret store was denied.");
-  await expect(prod).toContainText("runnel/secrets");
+  await expect(prod).toContainText(/runnel[\\/]secrets/);
   const before = calls;
   await prod.getByRole("button", { name: "Check again" }).click();
   await expect.poll(() => calls).toBeGreaterThan(before);

@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 // "Data" with input, output as tree, table and JSON, the path of a value, entries of forEach,
 // failed and skipped steps, the empty state, and (mocked) runs without data and cut output.
 // Against a copy of examples/hello with a key for the local secret store (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7394", permissions: ["clipboard-read", "clipboard-write"] });
+test.use({ baseURL: "http://127.0.0.1:7394" });
 test.describe.configure({ mode: "serial" });
 
 const path = "workflows/data.workflow.yaml";

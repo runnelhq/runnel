@@ -62,8 +62,7 @@ test("opens files in tabs and shows them as highlighted YAML", async ({ page }) 
   await expect(page.getByTestId("file-summary")).toHaveCount(0);
 });
 
-test("copies the full file path", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("copies the full file path", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("tree").getByText("project.yaml").click();
   await page.getByRole("button", { name: "Copy path" }).click();

@@ -31,6 +31,15 @@ const browsers = {
   firefox: devices["Desktop Firefox"],
   msedge: { ...devices["Desktop Edge"], channel: "msedge" },
 };
+/**
+ * The tests read and write the clipboard. Chromium and Edge need the permissions for it;
+ * Firefox knows no such permissions and allows reading through its settings instead.
+ */
+const clipboard = {
+  chromium: { permissions: ["clipboard-read", "clipboard-write"] },
+  firefox: { launchOptions: { firefoxUserPrefs: { "dom.events.asyncClipboard.readText": true, "dom.events.testing.asyncClipboard": true } } },
+  msedge: { permissions: ["clipboard-read", "clipboard-write"] },
+};
 const browser = (process.env.E2E_BROWSER ?? "chromium") as keyof typeof browsers;
 if (!(browser in browsers)) {
   throw new Error(`E2E_BROWSER: unknown browser "${browser}" (chromium, firefox or msedge)`);
@@ -51,7 +60,7 @@ export default defineConfig({
   },
   // A desktop screen (the editor targets desktop PCs, decision for mockup E4); with the
   // properties panel (E7), 1280 × 720 leaves the canvas too narrow for the examples at 100 %.
-  projects: [{ name: browser, use: { ...browsers[browser], viewport: { width: 1440, height: 900 } } }],
+  projects: [{ name: browser, use: { ...browsers[browser], ...clipboard[browser], viewport: { width: 1440, height: 900 } } }],
   webServer: [
     {
       // e2e/serve.mjs keeps the run history in a temporary folder (ADR 0026).
