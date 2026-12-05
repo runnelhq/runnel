@@ -132,11 +132,24 @@ func (d runDetail) logText() string {
 // runIDs returns the ids of the runs in GET /api/v1/runs{query} started by trigger.
 func (s served) runIDs(t *testing.T, trigger, query string) []string {
 	t.Helper()
+	return s.listRuns(t, trigger, query, false)
+}
+
+// endedRunIDs is runIDs without the runs still running: those are listed whatever the
+// history setting of their trigger.
+func (s served) endedRunIDs(t *testing.T, trigger, query string) []string {
+	t.Helper()
+	return s.listRuns(t, trigger, query, true)
+}
+
+func (s served) listRuns(t *testing.T, trigger, query string, ended bool) []string {
+	t.Helper()
 	r := request(t, "GET", s.editor+"/api/v1/runs"+query, "", "")
 	var list struct {
 		Runs []struct {
 			ID      string `json:"id"`
 			Trigger string `json:"trigger"`
+			Status  string `json:"status"`
 		} `json:"runs"`
 	}
 	if err := json.Unmarshal([]byte(r.body), &list); err != nil {
@@ -144,7 +157,7 @@ func (s served) runIDs(t *testing.T, trigger, query string) []string {
 	}
 	var ids []string
 	for _, run := range list.Runs {
-		if run.Trigger == trigger {
+		if run.Trigger == trigger && (!ended || (run.Status != "running" && run.Status != "queued")) {
 			ids = append(ids, run.ID)
 		}
 	}
@@ -337,8 +350,10 @@ func TestServeExampleManyCalls(t *testing.T) {
 		t.Errorf("editor run: %+v", d)
 	}
 
+	// The change is picked up once an ended run is kept: a run still running is listed
+	// also with history: errors.
 	editFile(t, dir, "triggers/answer.yaml", "  timeout: 10s\n", "  timeout: 10s\n  history: all\n")
-	for deadline := time.Now().Add(20 * time.Second); len(s.runIDs(t, "http:answer", "")) == 0; {
+	for deadline := time.Now().Add(20 * time.Second); len(s.endedRunIDs(t, "http:answer", "")) == 0; {
 		request(t, "GET", s.triggers+"/answer/Anna", "", "")
 		if time.Now().After(deadline) {
 			t.Fatal("history: all not picked up")

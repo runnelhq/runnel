@@ -177,6 +177,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **„Try it“ bei schnellem Tippen:** Eine Auswertung im Ausdruckseditor gab ihren Platz erst kurz nach der Antwort
+  frei. Kamen Anfragen schnell hintereinander, konnte eine mit `429` und „other expressions are being evaluated; try
+  again“ abgelehnt werden, obwohl keine andere mehr lief. Der Platz ist jetzt frei, sobald die Antwort da ist.
 - **Beispiele für `auth` als gültiges YAML:** Die Hinweise in den Meldungen zu `auth` und `hmac`, die Beschreibung im
   Schema (`runnel schema trigger`, Editor) und der Kommentar in `examples/hello/triggers/greet.yaml` zeigten
   `{ token: ${env:NAME} }` ohne Anführungszeichen. Abgeschrieben war die Trigger-Datei kein gültiges YAML und wurde nicht
