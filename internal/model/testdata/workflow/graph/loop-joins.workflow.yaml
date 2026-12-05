@@ -1,0 +1,22 @@
+# K4: report joins links from inside the loop fetch → check → wait → fetch and from
+# outside; done has one incoming link from the loop and needs no warning.
+kind: Workflow
+apiVersion: runnel/v1
+name: loop-joins
+actions:
+  - { id: start, type: core.start }
+  - { id: prepare, type: core.log }
+  - { id: fetch, type: core.log }
+  - { id: check, type: core.log }
+  - { id: wait, type: core.wait, with: { duration: 1s } }
+  - { id: report, type: core.log, join: all }
+  - { id: done, type: core.log }
+links:
+  - { from: start, to: prepare }
+  - { from: prepare, to: fetch }
+  - { from: fetch, to: check }
+  - { from: check, to: wait, when: failure }
+  - { from: wait, to: fetch, loop: true }
+  - { from: check, to: report, when: failure }
+  - { from: prepare, to: report }
+  - { from: check, to: done }

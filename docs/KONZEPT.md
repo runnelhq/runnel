@@ -117,6 +117,8 @@ my-project/
   - `expression` (blau) – frei formulierte Bedingung, z. B. `{{ result.rows > 0 }}`
 - Typische Actions: Start, Pipeline ausführen, Sub-Workflow ausführen, PowerShell, HTTP, Datei-Operationen, Mail, Warten, SQL ausführen, Erfolg/Abbruch.
 - Schleifen sind erlaubt, aber nur explizit (Link zurück mit Bedingung oder „Loop“-Action) und durch `maxIterations` begrenzt.
+  Links aus der Schleife werden in jedem Durchlauf ausgewertet; ein Join dahinter sieht schon Zwischenergebnisse
+  (ADR 0003, Nachtrag K4), `runnel validate` warnt davor.
 
 ### 2.3 Pipeline (Datenfluss)
 

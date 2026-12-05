@@ -9,6 +9,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Warnung bei Joins hinter Schleifen** (K4, [ADR 0003](docs/adr/0003-join-semantik.md), Nachtrag): `runnel validate`
+  und der Editor warnen an einem Link, der aus einer Schleife in eine Action mit mehreren eingehenden Links führt. Ein
+  solcher Join sieht schon das Ergebnis jedes Durchlaufs, nicht erst das des letzten; das Verhalten bleibt so und ist
+  Teil der Zusage. Für die Wiederholung einer Action ist `retry` der einfachere Weg.
 - **Dienst erneut installieren** (S85): `runnel service install` passt einen vorhandenen Dienst gleichen Namens an,
   statt mit „already installed“ abzubrechen, und meldet, was sich geändert hat; ein laufender Dienst startet nur bei
   einer Änderung an Programm, Optionen, Konto oder Passwort neu (`--no-restart`). Neu sind `--json` (mit `changed` und
