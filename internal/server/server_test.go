@@ -18,6 +18,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/connection"
+	"github.com/runnelhq/runnel/internal/server/project"
 )
 
 var update = flag.Bool("update", false, "update golden files")
@@ -163,7 +164,7 @@ func TestGetFile(t *testing.T) {
 	_, s := newProject(t)
 	rec := do(t, s, "GET", "/api/v1/files/workflows/import.workflow.yaml", "")
 	expect(t, rec, http.StatusOK, "name: import")
-	if rec.Header().Get("ETag") != etag([]byte(workflowYAML)) || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/yaml") {
+	if rec.Header().Get("ETag") != project.ETag([]byte(workflowYAML)) || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/yaml") {
 		t.Errorf("headers %v", rec.Header())
 	}
 	expect(t, do(t, s, "GET", "/api/v1/files/workflows/missing.workflow.yaml", ""), http.StatusNotFound, "file not found")
@@ -189,14 +190,14 @@ func TestGetFileOutsideProject(t *testing.T) {
 func TestPutFile(t *testing.T) {
 	dir, s := newProject(t)
 	const path = "/api/v1/files/workflows/import.workflow.yaml"
-	oldTag := etag([]byte(workflowYAML))
+	oldTag := project.ETag([]byte(workflowYAML))
 	changed := strings.Replace(workflowYAML, "Hello", "Hi", 1)
 
 	expect(t, do(t, s, "PUT", path, changed), http.StatusPreconditionRequired, "If-Match")
 	expect(t, do(t, s, "PUT", path, changed, "If-Match", `"0000"`), http.StatusPreconditionFailed, "changed in the meantime")
 	rec := do(t, s, "PUT", path, changed, "If-Match", oldTag)
 	expect(t, rec, http.StatusOK, `"path": "workflows/import.workflow.yaml"`)
-	if rec.Header().Get("ETag") != etag([]byte(changed)) {
+	if rec.Header().Get("ETag") != project.ETag([]byte(changed)) {
 		t.Errorf("ETag %q", rec.Header().Get("ETag"))
 	}
 	if data, _ := os.ReadFile(filepath.Join(dir, "workflows", "import.workflow.yaml")); string(data) != changed {
@@ -208,7 +209,7 @@ func TestPutFile(t *testing.T) {
 	// Creating a file, including missing directories.
 	expect(t, do(t, s, "PUT", "/api/v1/files/new/sub/x.workflow.yaml", "x"), http.StatusCreated, `"path": "new/sub/x.workflow.yaml"`)
 	expect(t, do(t, s, "PUT", "/api/v1/files/gone.workflow.yaml", "x", "If-Match", oldTag), http.StatusPreconditionFailed, "deleted in the meantime")
-	expect(t, do(t, s, "PUT", "/api/v1/files/big.csv", strings.Repeat("x", MaxFileSize+1)), http.StatusRequestEntityTooLarge, "10 MiB")
+	expect(t, do(t, s, "PUT", "/api/v1/files/big.csv", strings.Repeat("x", project.MaxFileSize+1)), http.StatusRequestEntityTooLarge, "10 MiB")
 	expect(t, do(t, s, "PUT", "/api/v1/files/a%3Ab.yaml", "x"), http.StatusBadRequest, "must not contain")
 
 	// No temporary files are left behind.
@@ -223,7 +224,7 @@ func TestPutFile(t *testing.T) {
 func TestDeleteFile(t *testing.T) {
 	dir, s := newProject(t)
 	const path = "/api/v1/files/data/in.csv"
-	tag := etag([]byte("id;name\n1;a\n"))
+	tag := project.ETag([]byte("id;name\n1;a\n"))
 	expect(t, do(t, s, "DELETE", path, ""), http.StatusPreconditionRequired, "If-Match")
 	expect(t, do(t, s, "DELETE", path, "", "If-Match", `"0000"`), http.StatusPreconditionFailed, "changed in the meantime")
 	if rec := do(t, s, "DELETE", path, "", "If-Match", tag); rec.Code != http.StatusNoContent {
@@ -238,38 +239,6 @@ func TestDeleteFile(t *testing.T) {
 	expect(t, do(t, s, "DELETE", "/api/v1/files/project.yaml", "", "If-Match", "*"), http.StatusConflict, "the project needs it")
 	if _, err := os.Stat(filepath.Join(dir, "project.yaml")); err != nil {
 		t.Errorf("project.yaml deleted: %v", err)
-	}
-}
-
-func TestFilePath(t *testing.T) {
-	valid := []string{"workflows/a.workflow.yaml", "data/Kunden 2026.csv", "Ä/ü.yaml"}
-	for _, p := range valid {
-		if _, err := filePath(p); err != nil {
-			t.Errorf("%q: %v", p, err)
-		}
-	}
-	invalid := map[string]string{
-		"":                 "missing file path",
-		`workflows\a.yaml`: `use "/" as separator`,
-		"a/../b":           `"." or ".."`,
-		"a//b":             `"." or ".."`,
-		".git/config":      "hidden",
-		"C:/x":             "must not contain",
-		"a/b?.yaml":        "must not contain",
-		"a/b. ":            "end with a space or a dot",
-		"nul.txt":          "reserved Windows device name",
-		"COM1":             "reserved Windows device name",
-		"lpt9.csv":         "reserved Windows device name",
-	}
-	for p, want := range invalid {
-		if _, err := filePath(p); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("%q: error %v, want containing %q", p, err, want)
-		}
-	}
-	for _, p := range []string{"COM", "COMX", "console.yaml", "nullable.yaml"} {
-		if isReservedName(p) {
-			t.Errorf("%q is not reserved", p)
-		}
 	}
 }
 

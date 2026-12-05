@@ -10,6 +10,8 @@ import (
 	"github.com/goccy/go-yaml"
 
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/server/project"
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/yamledit"
 )
 
@@ -84,27 +86,27 @@ var formKinds = map[string]string{
 // saved.
 func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
 	var req formEditRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxFileSize+64*1024))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+64*1024))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
-	name, err := filePath(req.Path)
+	name, err := project.Path(req.Path)
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	kind, ok := formKinds[fileKind(name)]
 	if !ok {
-		writeError(w, http.StatusBadRequest, "only connection, trigger and environment files and project.yaml can be edited in the form")
+		reply.Error(w, http.StatusBadRequest, "only connection, trigger and environment files and project.yaml can be edited in the form")
 		return
 	}
 	out := []byte(req.Content)
 	var removed []string
 	if req.Set != nil {
 		if out, removed, err = yamledit.EditFile(kind, name, out, *req.Set); err != nil {
-			writeError(w, http.StatusBadRequest, err.Error())
+			reply.Error(w, http.StatusBadRequest, err.Error())
 			return
 		}
 	}
@@ -128,7 +130,7 @@ func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
 		}
 		res.Connection = &connectionForm{Name: c.Name, Type: c.Type, Description: c.Description, With: with}
 	}
-	writeJSON(w, http.StatusOK, res)
+	reply.JSON(w, http.StatusOK, res)
 }
 
 // readTriggerForm reads the fields of a trigger as written, also when they do not pass

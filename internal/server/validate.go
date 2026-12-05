@@ -18,6 +18,8 @@ import (
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/schema"
+	"github.com/runnelhq/runnel/internal/server/project"
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/transform"
 )
 
@@ -42,9 +44,9 @@ func NewCatalog(actions *action.Registry, transforms *transform.Registry) Catalo
 }
 
 func (s *Server) handleCatalog(w http.ResponseWriter, _ *http.Request) {
-	c := NewCatalog(check.WithPlugins(s.registry, s.dir), check.WithPluginTransforms(s.transforms, s.dir))
-	c.ConnectionTypes = check.ConnectionTypes(s.dir).Descriptors()
-	writeJSON(w, http.StatusOK, c)
+	c := NewCatalog(check.WithPlugins(s.registry, s.proj.Dir), check.WithPluginTransforms(s.transforms, s.proj.Dir))
+	c.ConnectionTypes = check.ConnectionTypes(s.proj.Dir).Descriptors()
+	reply.JSON(w, http.StatusOK, c)
 }
 
 // handleSchema returns the JSON Schema of a file kind (project, environment, trigger;
@@ -52,21 +54,21 @@ func (s *Server) handleCatalog(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) handleSchema(w http.ResponseWriter, r *http.Request) {
 	format, ok := model.FileFormat(r.PathValue("kind"))
 	if !ok {
-		writeError(w, http.StatusNotFound, fmt.Sprintf("no schema for %q (kinds: %s)", r.PathValue("kind"), strings.Join(model.FileFormats(), ", ")))
+		reply.Error(w, http.StatusNotFound, fmt.Sprintf("no schema for %q (kinds: %s)", r.PathValue("kind"), strings.Join(model.FileFormats(), ", ")))
 		return
 	}
 	sc, err := schema.ForFile(format)
 	if err != nil { // a bug in the tags of package model; the tests prevent it
-		writeError(w, http.StatusInternalServerError, "cannot build the schema")
+		reply.Error(w, http.StatusInternalServerError, "cannot build the schema")
 		return
 	}
 	switch r.PathValue("kind") {
 	case "connection":
-		connectionVariants(sc, check.ConnectionTypes(s.dir))
+		connectionVariants(sc, check.ConnectionTypes(s.proj.Dir))
 	case "trigger":
 		triggerVariants(sc)
 	}
-	writeJSON(w, http.StatusOK, sc)
+	reply.JSON(w, http.StatusOK, sc)
 }
 
 // connectionVariants adds the connection types to the schema of connection files: the
@@ -174,12 +176,12 @@ type connectionInfo struct {
 // choice of connection: in the panel; files with errors are left out.
 func (s *Server) handleConnections(w http.ResponseWriter, _ *http.Request) {
 	list := []connectionInfo{}
-	if p, _ := model.LoadProject(s.dir); p != nil {
+	if p, _ := model.LoadProject(s.proj.Dir); p != nil {
 		for _, name := range slices.Sorted(maps.Keys(p.Connections)) {
 			list = append(list, connectionInfo{Name: name, Type: p.Connections[name].Type, File: path.Join(model.ConnectionsDir, name+".yaml")})
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"connections": list})
+	reply.JSON(w, http.StatusOK, map[string]any{"connections": list})
 }
 
 // validateRequest names the workflow to check. Content, if given, is checked instead
@@ -220,57 +222,57 @@ type validateResponse struct {
 // types and their configuration.
 func (s *Server) handleValidate(w http.ResponseWriter, r *http.Request) {
 	var req validateRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxFileSize+1024))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+1024))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
-	name, err := filePath(req.Path)
+	name, err := project.Path(req.Path)
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	kind := fileKind(name)
 	if kind == "other" {
-		writeError(w, http.StatusBadRequest, "only workflows, pipelines, project.yaml, environments, triggers, connections and plugins can be validated")
+		reply.Error(w, http.StatusBadRequest, "only workflows, pipelines, project.yaml, environments, triggers, connections and plugins can be validated")
 		return
 	}
 	var data []byte
 	if req.Content != nil {
 		data = []byte(*req.Content)
-	} else if data, err = s.readFile(name); err != nil {
-		writeErr(w, err)
+	} else if data, err = s.proj.ReadFile(name); err != nil {
+		reply.Err(w, err)
 		return
 	}
 	if kind == "project" || kind == "environment" || kind == "trigger" || kind == "connection" || kind == "plugin" {
 		diags, err := s.validateText(kind, name, data)
 		if err != nil {
-			writeErr(w, err)
+			reply.Err(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, s.response(diags))
+		reply.JSON(w, http.StatusOK, s.response(diags))
 		return
 	}
 	if kind == "pipeline" {
 		p, schemas, diags, err := s.validatePipeline(name, data)
 		if err != nil {
-			writeErr(w, err)
+			reply.Err(w, err)
 			return
 		}
 		res := s.response(diags)
 		res.Pipeline, res.Schemas = p, schemas
-		writeJSON(w, http.StatusOK, res)
+		reply.JSON(w, http.StatusOK, res)
 		return
 	}
 	wf, diags, err := s.validate(name, data)
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	res := s.response(diags)
 	res.Workflow = wf
-	writeJSON(w, http.StatusOK, res)
+	reply.JSON(w, http.StatusOK, res)
 }
 
 // validatePipeline checks a pipeline like "runnel validate": fields, graph and – as
@@ -289,9 +291,9 @@ func (s *Server) validatePipeline(name string, data []byte) (*model.Pipeline, ma
 	diags = append(diags, p.Validate()...)
 	var schemas map[string]pipeline.TransformSchemas
 	if !diags.HasErrors() && s.transforms != nil {
-		schemas = pipeline.Schemas(p, pipeline.Options{Registry: check.WithPluginTransforms(s.transforms, s.dir)})
+		schemas = pipeline.Schemas(p, pipeline.Options{Registry: check.WithPluginTransforms(s.transforms, s.proj.Dir)})
 	}
-	project, _ := model.LoadProject(s.dir) // for the connections; a project with errors still counts
+	project, _ := model.LoadProject(s.proj.Dir) // for the connections; a project with errors still counts
 	return p, schemas, check.Pipeline(p, diags, s.transforms, project), nil
 }
 
@@ -308,7 +310,7 @@ func (s *Server) validate(name string, data []byte) (*model.Workflow, model.Erro
 	}
 	diags = append(diags, wf.Validate()...)
 
-	p, err := model.LoadProject(s.dir)
+	p, err := model.LoadProject(s.proj.Dir)
 	if projectDiags, ok := errors.AsType[model.Errors](err); ok {
 		diags = append(diags, projectDiags...)
 		if projectDiags.HasErrors() {
@@ -318,7 +320,7 @@ func (s *Server) validate(name string, data []byte) (*model.Workflow, model.Erro
 		return nil, nil, err
 	}
 	diags, err = check.Workflow(wf, diags, check.WorkflowCheck{Variables: p != nil, Project: p, Registry: s.registry,
-		ProjectDir: s.dir, File: filepath.Join(s.dir, filepath.FromSlash(name))})
+		ProjectDir: s.proj.Dir, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name))})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -350,7 +352,7 @@ func (s *Server) relative(file string) string {
 	if !filepath.IsAbs(file) {
 		return filepath.ToSlash(file)
 	}
-	rel, err := filepath.Rel(s.dir, file)
+	rel, err := filepath.Rel(s.proj.Dir, file)
 	if err != nil || strings.HasPrefix(rel, "..") {
 		return filepath.ToSlash(file)
 	}

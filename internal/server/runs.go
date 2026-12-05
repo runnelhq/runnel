@@ -16,6 +16,8 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/server/project"
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/triggers"
 )
 
@@ -40,7 +42,7 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
 	// Runs of the editor and the API start no error workflow, also not "Run target now" (ADR 0027).
@@ -48,53 +50,53 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 	opts := startOptions{env: req.Environment, params: req.Params, noOnError: true, stepData: true}
 	if req.Trigger != "" {
 		if req.Path != "" || req.Environment != "" || len(req.Params) > 0 {
-			writeError(w, http.StatusBadRequest, "a run of a trigger takes path, environment and params from the trigger")
+			reply.Error(w, http.StatusBadRequest, "a run of a trigger takes path, environment and params from the trigger")
 			return
 		}
 		t, err := s.savedTrigger(req.Trigger)
 		if diags := (model.Errors)(nil); errors.As(err, &diags) {
-			writeJSON(w, http.StatusUnprocessableEntity, startProblems{Error: "the trigger has problems; fix them first", validateResponse: s.response(diags)})
+			reply.JSON(w, http.StatusUnprocessableEntity, startProblems{Error: "the trigger has problems; fix them first", validateResponse: s.response(diags)})
 			return
 		}
 		if err != nil {
-			writeErr(w, err)
+			reply.Err(w, err)
 			return
 		}
 		req.Path = t.Target
 		opts = startOptions{env: t.Environment, triggerParams: triggers.TriggerParams(t), trigger: t.Type + ":" + t.Name, noOnError: true}
 	}
-	name, err := filePath(req.Path)
+	name, err := project.Path(req.Path)
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	kind := fileKind(name)
 	if kind != "workflow" && kind != "pipeline" {
-		writeError(w, http.StatusBadRequest, "only workflow and pipeline files (*.workflow.yaml, *.pipeline.yaml) can be run")
+		reply.Error(w, http.StatusBadRequest, "only workflow and pipeline files (*.workflow.yaml, *.pipeline.yaml) can be run")
 		return
 	}
-	data, err := s.readFile(name)
+	data, err := s.proj.ReadFile(name)
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	run, _, err := s.startFile(name, data, opts)
 	var diags model.Errors
 	switch {
 	case errors.As(err, &diags):
-		writeJSON(w, http.StatusUnprocessableEntity, startProblems{
+		reply.JSON(w, http.StatusUnprocessableEntity, startProblems{
 			Error:            fmt.Sprintf("the %s cannot be started; fix the problems listed", kind),
 			validateResponse: s.response(diags),
 		})
 	case errors.As(err, new(*runs.LimitError)):
-		writeError(w, http.StatusTooManyRequests, err.Error())
+		reply.Error(w, http.StatusTooManyRequests, err.Error())
 	case errors.Is(err, runs.ErrShutdown):
-		writeError(w, http.StatusServiceUnavailable, err.Error())
+		reply.Error(w, http.StatusServiceUnavailable, err.Error())
 	case err != nil:
-		writeError(w, http.StatusBadRequest, err.Error())
+		reply.Error(w, http.StatusBadRequest, err.Error())
 	default:
 		w.Header().Set("Location", APIPrefix+"/runs/"+run.ID)
-		writeJSON(w, http.StatusCreated, run)
+		reply.JSON(w, http.StatusCreated, run)
 	}
 }
 
@@ -105,7 +107,7 @@ func (s *Server) handleListRuns(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > runs.MaxList {
-			writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid limit %q (expected 1–%d)", v, runs.MaxList))
+			reply.Error(w, http.StatusBadRequest, fmt.Sprintf("invalid limit %q (expected 1–%d)", v, runs.MaxList))
 			return
 		}
 		f.Limit = n
@@ -115,21 +117,21 @@ func (s *Server) handleListRuns(w http.ResponseWriter, r *http.Request) {
 		// The runs in memory are still shown; the details go to the server log.
 		s.warn(fmt.Sprintf("cannot read the run history: %v", err))
 	}
-	writeJSON(w, http.StatusOK, map[string][]runs.Run{"runs": list})
+	reply.JSON(w, http.StatusOK, map[string][]runs.Run{"runs": list})
 }
 
 func (s *Server) handleGetRun(w http.ResponseWriter, r *http.Request) {
 	d, ok, err := s.runs.Get(r.Context(), r.PathValue("id"))
 	if err != nil {
 		s.warn(fmt.Sprintf("cannot read the run history: %v", err))
-		writeError(w, http.StatusInternalServerError, "the run history cannot be read; see the server log")
+		reply.Error(w, http.StatusInternalServerError, "the run history cannot be read; see the server log")
 		return
 	}
 	if !ok {
-		writeError(w, http.StatusNotFound, "run not found")
+		reply.Error(w, http.StatusNotFound, "run not found")
 		return
 	}
-	writeJSON(w, http.StatusOK, d)
+	reply.JSON(w, http.StatusOK, d)
 }
 
 // handleSteps lists the actions with data in the last run started in the editor (E23a).
@@ -137,10 +139,10 @@ func (s *Server) handleSteps(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	list, err := s.runs.Steps(id)
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		reply.Error(w, http.StatusNotFound, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"runId": id, "steps": list})
+	reply.JSON(w, http.StatusOK, map[string]any{"runId": id, "steps": list})
 }
 
 // handleLinks lists the links with their result in the last run started in the editor
@@ -149,10 +151,10 @@ func (s *Server) handleLinks(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	list, err := s.runs.Links(id)
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		reply.Error(w, http.StatusNotFound, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"runId": id, "links": list})
+	reply.JSON(w, http.StatusOK, map[string]any{"runId": id, "links": list})
 }
 
 // handleStep returns the input and output of an action in the last run started in the
@@ -166,17 +168,17 @@ func (s *Server) handleStep(w http.ResponseWriter, r *http.Request) {
 		}
 		x, err := strconv.Atoi(v)
 		if err != nil || x < 1 {
-			writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid %s %q (expected a number from 1)", name, v))
+			reply.Error(w, http.StatusBadRequest, fmt.Sprintf("invalid %s %q (expected a number from 1)", name, v))
 			return
 		}
 		n[i] = x
 	}
 	d, err := s.runs.StepData(r.PathValue("id"), r.PathValue("action"), n[0], n[1])
 	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
+		reply.Error(w, http.StatusNotFound, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, d)
+	reply.JSON(w, http.StatusOK, d)
 }
 
 func (s *Server) handleCancelRun(w http.ResponseWriter, r *http.Request) {
@@ -184,11 +186,11 @@ func (s *Server) handleCancelRun(w http.ResponseWriter, r *http.Request) {
 	found, running := s.runs.Cancel(id)
 	switch {
 	case !found:
-		writeError(w, http.StatusNotFound, "run not found")
+		reply.Error(w, http.StatusNotFound, "run not found")
 	case !running:
-		writeError(w, http.StatusConflict, "run has already finished")
+		reply.Error(w, http.StatusConflict, "run has already finished")
 	default:
-		writeJSON(w, http.StatusAccepted, map[string]string{"id": id, "status": "cancelling"})
+		reply.JSON(w, http.StatusAccepted, map[string]string{"id": id, "status": "cancelling"})
 	}
 }
 
@@ -208,7 +210,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		}
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n < 0 {
-			writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid event id %q", v))
+			reply.Error(w, http.StatusBadRequest, fmt.Sprintf("invalid event id %q", v))
 			return
 		}
 		since = n
@@ -267,14 +269,14 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 // savedTrigger reads a saved trigger file for "Run target now"; a trigger with problems
 // is refused with them (422 like a workflow with problems).
 func (s *Server) savedTrigger(path string) (*model.Trigger, error) {
-	name, err := filePath(path)
+	name, err := project.Path(path)
 	if err != nil {
 		return nil, err
 	}
 	if fileKind(name) != "trigger" {
-		return nil, errorf(http.StatusBadRequest, "trigger must be a trigger file (triggers/*.yaml)")
+		return nil, reply.Errorf(http.StatusBadRequest, "trigger must be a trigger file (triggers/*.yaml)")
 	}
-	data, err := s.readFile(name)
+	data, err := s.proj.ReadFile(name)
 	if err != nil {
 		return nil, err
 	}
@@ -286,7 +288,7 @@ func (s *Server) savedTrigger(path string) (*model.Trigger, error) {
 // path of a new file (S38).
 func (s *Server) startTrigger(t *model.Trigger, r triggers.StartRequest) (triggers.Started, error) {
 	name := t.Target
-	data, err := s.readFile(name)
+	data, err := s.proj.ReadFile(name)
 	if err != nil {
 		return triggers.Started{}, err
 	}
@@ -300,7 +302,7 @@ func (s *Server) startTrigger(t *model.Trigger, r triggers.StartRequest) (trigge
 	run, pend, err := s.startFile(name, data, startOptions{env: t.Environment, params: params, triggerParams: fixed, trigger: trigger,
 		client: r.Client, request: r.Request, respond: r.Respond, history: r.History, rows: rows, catchUp: r.CatchUp})
 	// A run that fails before it starts (e.g. a missing secret) is reported too (ADR 0027).
-	if f, ok := runs.StartFailure(s.dir, name, data, trigger, t.Environment, false, err); ok {
+	if f, ok := runs.StartFailure(s.proj.Dir, name, data, trigger, t.Environment, false, err); ok {
 		s.onError.Add(f)
 	}
 	if err != nil {
@@ -330,9 +332,9 @@ func givenParams(fixed, given map[string]string) map[string]string {
 // runOnError runs the error workflow of a failed run and waits until it has ended (ADR
 // 0027); problems go to the server log.
 func (s *Server) runOnError(f runs.Failure) {
-	data, err := s.readFile(f.Target)
+	data, err := s.proj.ReadFile(f.Target)
 	if err == nil {
-		spec := runs.ErrorSpec(f, s.dir, filepath.Join(s.dir, filepath.FromSlash(f.Target)), data)
+		spec := runs.ErrorSpec(f, s.proj.Dir, filepath.Join(s.proj.Dir, filepath.FromSlash(f.Target)), data)
 		spec.Registry, spec.Transforms, spec.Secrets = s.registry, s.transforms, s.secrets
 		var run runs.Run
 		if run, _, err = s.runs.Start(f.Target, spec); err == nil {
@@ -369,15 +371,15 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 	var pend *runs.Pending
 	var err error
 	if o.env == "" {
-		o.env = s.environment // ADR 0031
+		o.env = s.proj.Environment // ADR 0031
 	}
 	if fileKind(name) == "pipeline" {
-		pend, _, err = s.runs.PreparePipelineRun(name, runs.PipelineSpec{Name: name, Data: data, ProjectDir: s.dir,
+		pend, _, err = s.runs.PreparePipelineRun(name, runs.PipelineSpec{Name: name, Data: data, ProjectDir: s.proj.Dir,
 			Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.transforms, Trigger: o.trigger, Client: o.client,
 			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets})
 	} else {
-		pend, _, err = s.runs.PrepareRun(name, runs.Spec{Name: name, File: filepath.Join(s.dir, filepath.FromSlash(name)), Data: data,
-			ProjectDir: s.dir, Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
+		pend, _, err = s.runs.PrepareRun(name, runs.Spec{Name: name, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name)), Data: data,
+			ProjectDir: s.proj.Dir, Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
 			Client: o.client, Request: o.request, Respond: o.respond, History: o.history, NoOnError: o.noOnError,
 			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets})
 	}
@@ -433,6 +435,6 @@ type triggersResponse struct {
 }
 
 func (s *Server) handleTriggers(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, triggersResponse{Triggers: s.triggers.List(), HTTP: s.triggers.HTTPAddress(), Off: s.triggers.Off(),
-		Environment: s.environment, Problems: s.response(s.triggers.Problems()).Problems})
+	reply.JSON(w, http.StatusOK, triggersResponse{Triggers: s.triggers.List(), HTTP: s.triggers.HTTPAddress(), Off: s.triggers.Off(),
+		Environment: s.proj.Environment, Problems: s.response(s.triggers.Problems()).Problems})
 }

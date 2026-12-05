@@ -1,21 +1,13 @@
 package server
 
 import (
-	"errors"
-	"io/fs"
 	"net/http"
 	"path"
 	"slices"
 	"strings"
 
 	"github.com/runnelhq/runnel/internal/model"
-)
-
-// Limits of the scan for /variables: larger files and files beyond the count are left
-// out, so that a large folder in the project cannot stall the editor.
-var (
-	maxVariableFiles    = 5000
-	maxVariableFileSize = int64(1 << 20)
+	"github.com/runnelhq/runnel/internal/server/reply"
 )
 
 // variablesInfo answers GET /variables (E18a): every variable the project uses as
@@ -68,7 +60,7 @@ func (s *Server) handleVariables(w http.ResponseWriter, _ *http.Request) {
 		}
 		return v
 	}
-	if p, _ := s.loadProject(); p != nil {
+	if p, _ := s.proj.Load(); p != nil {
 		// A project without environments lists none: [] in JSON, not null (the editor reads the list).
 		info.Environments = append(info.Environments, p.EnvironmentNames()...)
 		info.DefaultEnvironment = p.DefaultEnvironment
@@ -83,7 +75,7 @@ func (s *Server) handleVariables(w http.ResponseWriter, _ *http.Request) {
 		}
 	}
 
-	truncated, err := s.walkYAML(func(p string, data []byte) {
+	truncated, err := s.proj.WalkYAML(func(p string, data []byte) {
 		uses, params, err := model.ScanVariables(p, data)
 		if err != nil {
 			return // a broken file has no uses
@@ -94,7 +86,7 @@ func (s *Server) handleVariables(w http.ResponseWriter, _ *http.Request) {
 		}
 	})
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	info.Truncated = truncated
@@ -102,45 +94,5 @@ func (s *Server) handleVariables(w http.ResponseWriter, _ *http.Request) {
 		info.Variables = append(info.Variables, *v)
 	}
 	slices.SortFunc(info.Variables, func(a, b variableInfo) int { return strings.Compare(a.Name, b.Name) })
-	writeJSON(w, http.StatusOK, info)
-}
-
-// walkYAML calls fn with every YAML file of the project (without hidden folders and
-// links) within the limits of the scan; truncated reports files left out. Files that
-// cannot be read are skipped: lists show what they find, validate reports broken files.
-func (s *Server) walkYAML(fn func(path string, data []byte)) (truncated bool, err error) {
-	files := 0
-	err = fs.WalkDir(s.root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if p != "." && (strings.HasPrefix(d.Name(), ".") || d.Type()&fs.ModeSymlink != 0) {
-			if d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		ext := strings.ToLower(path.Ext(p))
-		if d.IsDir() || (ext != ".yaml" && ext != ".yml") {
-			return nil
-		}
-		if files++; files > maxVariableFiles {
-			truncated = true
-			return fs.SkipAll
-		}
-		if fi, err := d.Info(); err != nil || fi.Size() > maxVariableFileSize {
-			truncated = true
-			return nil //nolint:nilerr // skipped, see above
-		}
-		data, err := fs.ReadFile(s.root.FS(), p)
-		if err != nil {
-			return nil //nolint:nilerr // skipped, see above
-		}
-		fn(p, data)
-		return nil
-	})
-	if errors.Is(err, fs.SkipAll) {
-		err = nil
-	}
-	return truncated, err
+	reply.JSON(w, http.StatusOK, info)
 }

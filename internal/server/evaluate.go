@@ -19,6 +19,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/stepdata"
 	"github.com/runnelhq/runnel/internal/vars"
 )
@@ -109,14 +110,14 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the request is larger than %d bytes", maxEvalBody))
+			reply.Error(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the request is larger than %d bytes", maxEvalBody))
 			return
 		}
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
 	if len(req.Expression) > maxEvalExpression {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("the expression is longer than %d bytes", maxEvalExpression))
+		reply.Error(w, http.StatusBadRequest, fmt.Sprintf("the expression is longer than %d bytes", maxEvalExpression))
 		return
 	}
 	kind := req.File.Kind
@@ -124,7 +125,7 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 		kind = fileKind(req.File.Path)
 	}
 	if kind != "workflow" && kind != "pipeline" {
-		writeError(w, http.StatusBadRequest, "expressions can be tried in workflows and pipelines (file.path or file.kind)")
+		reply.Error(w, http.StatusBadRequest, "expressions can be tried in workflows and pipelines (file.path or file.kind)")
 		return
 	}
 	var (
@@ -137,16 +138,16 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 	case "data":
 		c, err = s.dataContext(&req, kind)
 	default:
-		err = errorf(http.StatusBadRequest, `invalid context.source %q (expected run or data)`, req.Context.Source)
+		err = reply.Errorf(http.StatusBadRequest, `invalid context.source %q (expected run or data)`, req.Context.Source)
 	}
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	select {
 	case evalSlots <- struct{}{}:
 	default:
-		writeError(w, http.StatusTooManyRequests, "other expressions are being evaluated; try again")
+		reply.Error(w, http.StatusTooManyRequests, "other expressions are being evaluated; try again")
 		return
 	}
 	text, warnings, problem := c.expand(req.Expression)
@@ -160,7 +161,7 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 	if problem != nil {
 		<-evalSlots
 		res.Error = problem
-		writeJSON(w, http.StatusOK, res)
+		reply.JSON(w, http.StatusOK, res)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), EvalTimeout)
@@ -180,7 +181,7 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 	case <-ctx.Done():
 		res.Error = &evalError{Kind: expr.KindRuntime, Message: fmt.Sprintf("the expression took longer than %s; it was given up", EvalTimeout), Line: 1, Column: 1}
 	}
-	writeJSON(w, http.StatusOK, res)
+	reply.JSON(w, http.StatusOK, res)
 }
 
 // fill sets the value, the parts and the error of a trial of text.
@@ -246,7 +247,7 @@ type evalCtx struct {
 func (s *Server) runContext(req *evalRequest, kind string) (evalCtx, error) {
 	f := req.Field
 	if kind != "workflow" {
-		return evalCtx{}, errorf(http.StatusBadRequest, "runs of pipelines keep no data; use own data")
+		return evalCtx{}, reply.Errorf(http.StatusBadRequest, "runs of pipelines keep no data; use own data")
 	}
 	field := stepdata.ExprField{Action: f.Action, Link: -1, Run: req.Context.Run, Entry: req.Context.Entry}
 	switch {
@@ -254,14 +255,14 @@ func (s *Server) runContext(req *evalRequest, kind string) (evalCtx, error) {
 		field.Link = *f.Link
 	case f.Link == nil && f.Action != "":
 	default:
-		return evalCtx{}, errorf(http.StatusBadRequest, "field: give an action or a link")
+		return evalCtx{}, reply.Errorf(http.StatusBadRequest, "field: give an action or a link")
 	}
 	if req.Context.Run < 0 || req.Context.Entry < 0 {
-		return evalCtx{}, errorf(http.StatusBadRequest, "context.run and context.entry count from 1")
+		return evalCtx{}, reply.Errorf(http.StatusBadRequest, "context.run and context.entry count from 1")
 	}
 	rc, err := s.runs.ExprContext(req.Context.RunID, field)
 	if err != nil {
-		return evalCtx{}, errorf(http.StatusNotFound, "%v", err)
+		return evalCtx{}, reply.Errorf(http.StatusNotFound, "%v", err)
 	}
 	c := evalCtx{roots: expr.WorkflowRoots, values: rc.Values, lookup: func(name string) (string, error) {
 		if v, ok := rc.Vars[name]; ok {
@@ -310,16 +311,16 @@ func (s *Server) dataContext(req *evalRequest, kind string) (evalCtx, error) {
 		dec.UseNumber()
 		var v any
 		if err := dec.Decode(&v); err != nil {
-			return evalCtx{}, errorf(http.StatusBadRequest, "invalid context.data: %v", err)
+			return evalCtx{}, reply.Errorf(http.StatusBadRequest, "invalid context.data: %v", err)
 		}
 		var ok bool
 		if data, ok = numbers(v).(map[string]any); !ok {
-			return evalCtx{}, errorf(http.StatusBadRequest, "context.data must be an object with the names of expressions")
+			return evalCtx{}, reply.Errorf(http.StatusBadRequest, "context.data must be an object with the names of expressions")
 		}
 	}
 	for name := range data {
 		if !slices.Contains(c.roots, name) {
-			return evalCtx{}, errorf(http.StatusBadRequest, "context.data: unknown name %q (expected %s)", name, strings.Join(c.roots, ", "))
+			return evalCtx{}, reply.Errorf(http.StatusBadRequest, "context.data: unknown name %q (expected %s)", name, strings.Join(c.roots, ", "))
 		}
 	}
 	for _, name := range c.roots {
@@ -346,14 +347,14 @@ func (s *Server) dataContext(req *evalRequest, kind string) (evalCtx, error) {
 // the data, never the environment of the server.
 func (s *Server) dataScope(envName string, values map[string]any) (*vars.Scope, error) {
 	var layers []vars.Layer
-	if p, err := s.loadProject(); err == nil {
-		if dir, err := filepath.Abs(s.dir); err == nil {
+	if p, err := s.proj.Load(); err == nil {
+		if dir, err := filepath.Abs(s.proj.Dir); err == nil {
 			layers = append(layers, vars.Layer{Name: "built-in", Values: map[string]string{model.ProjectDirVariable: dir}})
 		}
 		layers = append(layers, vars.Layer{Name: "project", Values: p.Variables})
 		env, err := p.SelectEnvironment(envName)
 		if err != nil {
-			return nil, errorf(http.StatusBadRequest, "%v", err)
+			return nil, reply.Errorf(http.StatusBadRequest, "%v", err)
 		}
 		if env != nil {
 			layers = append(layers, vars.Layer{Name: "environment", Values: env.Variables})

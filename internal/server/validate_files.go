@@ -18,12 +18,12 @@ func (s *Server) validateText(kind, name string, data []byte) (model.Errors, err
 	switch kind {
 	case "project":
 		exists := func(env string) bool {
-			_, err := os.Stat(filepath.Join(s.dir, model.EnvironmentsDir, env+".yaml"))
+			_, err := os.Stat(filepath.Join(s.proj.Dir, model.EnvironmentsDir, env+".yaml"))
 			return err == nil
 		}
 		var p *model.Project
 		if p, err = model.ReadProject(name, data, exists); err == nil {
-			diags := append(p.InlineSecretWarnings(), check.OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, s.dir, "")...)
+			diags := append(p.InlineSecretWarnings(), check.OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, s.proj.Dir, "")...)
 			diags.Sort()
 			return diags, nil
 		}
@@ -35,7 +35,7 @@ func (s *Server) validateText(kind, name string, data []byte) (model.Errors, err
 	case "connection":
 		var c *model.Connection
 		if c, err = model.ReadConnection(name, data); err == nil {
-			p, _ := model.LoadProject(s.dir)
+			p, _ := model.LoadProject(s.proj.Dir)
 			diags := check.Connection(c, p, "")
 			diags.Sort()
 			return diags, nil
@@ -58,15 +58,15 @@ func (s *Server) validateText(kind, name string, data []byte) (model.Errors, err
 // checkTrigger checks a trigger against the project (a project with errors is left out,
 // as in the scheduler) and its name against the saved trigger files.
 func (s *Server) checkTrigger(t *model.Trigger, name string) model.Errors {
-	p, _ := model.LoadProject(s.dir)
-	diags := triggers.CheckTrigger(t, p, s.dir, s.secrets, s.environment)
-	others, _ := model.LoadTriggers(s.dir)
+	p, _ := model.LoadProject(s.proj.Dir)
+	diags := triggers.CheckTrigger(t, p, s.proj.Dir, s.secrets, s.proj.Environment)
+	others, _ := model.LoadTriggers(s.proj.Dir)
 	for _, o := range others {
 		if o.Name != t.Name {
 			continue
 		}
-		if rel, err := filepath.Rel(s.dir, o.File()); err == nil && filepath.ToSlash(rel) != name {
-			diags = append(diags, t.ErrorAt("$.name", "trigger name %q is already used by %s", t.Name, model.TriggerFileName(s.dir, o.File())))
+		if rel, err := filepath.Rel(s.proj.Dir, o.File()); err == nil && filepath.ToSlash(rel) != name {
+			diags = append(diags, t.ErrorAt("$.name", "trigger name %q is already used by %s", t.Name, model.TriggerFileName(s.proj.Dir, o.File())))
 			break
 		}
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/engine/workflow"
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/version"
 )
 
@@ -116,14 +117,14 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 		status = http.StatusServiceUnavailable
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, status, h)
+	reply.JSON(w, status, h)
 }
 
 // health collects the state of the server; the checks set the overall status.
 func (s *Server) health() Health {
 	now := s.now()
 	h := Health{Status: HealthOK, Version: version.Get().Version, StartedAt: s.started, UptimeSeconds: int64(now.Sub(s.started) / time.Second),
-		Project: HealthProject{Name: s.projectName, Dir: s.dir}, Checks: []HealthCheck{}}
+		Project: HealthProject{Name: s.projectName, Dir: s.proj.Dir}, Checks: []HealthCheck{}}
 	check := func(name, status, msg string) {
 		h.Checks = append(h.Checks, HealthCheck{Name: name, Status: status, Message: msg})
 		if rank(status) > rank(h.Status) {
@@ -145,10 +146,10 @@ func (s *Server) health() Health {
 			httpWanted = httpWanted || t.Type == "http"
 		}
 	}
-	h.Scheduler.Off, h.Scheduler.Environment = s.triggers.Off(), s.environment
+	h.Scheduler.Off, h.Scheduler.Environment = s.triggers.Off(), s.proj.Environment
 	others := ""
-	if s.environment != "" {
-		others = fmt.Sprintf(" (environment %s, %d for other environments)", s.environment, h.Scheduler.Inactive)
+	if s.proj.Environment != "" {
+		others = fmt.Sprintf(" (environment %s, %d for other environments)", s.proj.Environment, h.Scheduler.Inactive)
 	}
 	switch {
 	case h.Scheduler.Off:

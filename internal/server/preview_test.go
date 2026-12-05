@@ -42,7 +42,7 @@ func previewBody(t *testing.T, content string, params map[string]string, limit i
 // TestPreview runs the text of the editor up to "types" with the first records (S44).
 func TestPreview(t *testing.T) {
 	s := pipelineServer(t)
-	file := filepath.Join(s.dir, "data", "preview.csv")
+	file := filepath.Join(s.proj.Dir, "data", "preview.csv")
 	writeFile(t, file, "id;name\n1;a\nx;b\n3;c\n4;d\n")
 	rec := do(t, s, "POST", "/api/v1/preview", previewBody(t, previewYAML, map[string]string{"INPUT": file}, 3))
 	var res previewResponse
@@ -67,14 +67,14 @@ func TestPreview(t *testing.T) {
 		t.Errorf("link to write: %+v", res.Links[1])
 	}
 	// Nothing was written: the outputs are left out.
-	if files, _ := filepath.Glob(filepath.Join(s.dir, "*.csv")); len(files) > 0 {
+	if files, _ := filepath.Glob(filepath.Join(s.proj.Dir, "*.csv")); len(files) > 0 {
 		t.Errorf("written: %v", files)
 	}
 }
 
 func TestPreviewRejected(t *testing.T) {
 	s := pipelineServer(t)
-	missing := map[string]string{"INPUT": filepath.Join(s.dir, "data", "missing.csv")}
+	missing := map[string]string{"INPUT": filepath.Join(s.proj.Dir, "data", "missing.csv")}
 	rec := do(t, s, "POST", "/api/v1/preview", previewBody(t, previewYAML, missing, 0))
 	var res previewResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {

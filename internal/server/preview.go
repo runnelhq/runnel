@@ -15,6 +15,8 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/server/project"
+	"github.com/runnelhq/runnel/internal/server/reply"
 )
 
 // Limits of the data preview (S44).
@@ -67,26 +69,26 @@ type previewResponse struct {
 // preview is no run: it is not listed and not logged.
 func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	var req previewRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxFileSize+64*1024))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+64*1024))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
-	name, err := filePath(req.Path)
+	name, err := project.Path(req.Path)
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	if fileKind(name) != "pipeline" {
-		writeError(w, http.StatusBadRequest, "only pipelines (*.pipeline.yaml) have a data preview")
+		reply.Error(w, http.StatusBadRequest, "only pipelines (*.pipeline.yaml) have a data preview")
 		return
 	}
 	select {
 	case previewSlots <- struct{}{}:
 		defer func() { <-previewSlots }()
 	default:
-		writeError(w, http.StatusTooManyRequests, "other previews are running; try again when they have ended")
+		reply.Error(w, http.StatusTooManyRequests, "other previews are running; try again when they have ended")
 		return
 	}
 	limit := min(max(req.Limit, 1), runs.MaxPreviewLimit)
@@ -97,9 +99,9 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	failedAt := ""
 	env := req.Environment
 	if env == "" {
-		env = s.environment // ADR 0031
+		env = s.proj.Environment // ADR 0031
 	}
-	p, err := runs.PreparePipeline(runs.PipelineSpec{Name: name, Data: []byte(req.Content), ProjectDir: s.dir, Env: env,
+	p, err := runs.PreparePipeline(runs.PipelineSpec{Name: name, Data: []byte(req.Content), ProjectDir: s.proj.Dir, Env: env,
 		Params: req.Params, Registry: s.transforms, Preview: &runs.PreviewSpec{UpTo: req.Transform, Limit: limit}, Secrets: s.secrets,
 		Observer: func(e pipeline.Event) {
 			if e.Kind == pipeline.TransformFinished && e.Status == pipeline.Failed {
@@ -113,13 +115,13 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	var diags model.Errors
 	switch {
 	case errors.As(err, &diags):
-		writeJSON(w, http.StatusUnprocessableEntity, startProblems{
+		reply.JSON(w, http.StatusUnprocessableEntity, startProblems{
 			Error:            "the pipeline has problems; fix the problems listed",
 			validateResponse: s.response(diags),
 		})
 		return
 	case err != nil:
-		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		reply.Error(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), PreviewTimeout)
@@ -148,7 +150,7 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 			out.Links[orig] = recs
 		}
 	}
-	writeJSON(w, http.StatusOK, out)
+	reply.JSON(w, http.StatusOK, out)
 }
 
 // previewOf turns records into rows of values under the fields of all of them, in the

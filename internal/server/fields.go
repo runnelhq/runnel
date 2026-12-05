@@ -14,6 +14,8 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/server/project"
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/transform"
 )
 
@@ -45,24 +47,24 @@ type fieldsProblem struct {
 // the parameters and the default environment, like a run without values.
 func (s *Server) handleDetectFields(w http.ResponseWriter, r *http.Request) {
 	var req fieldsRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxFileSize+64*1024))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+64*1024))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
-	name, err := filePath(req.Path)
+	name, err := project.Path(req.Path)
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	if fileKind(name) != "pipeline" {
-		writeError(w, http.StatusBadRequest, "fields can only be detected in pipeline files (*.pipeline.yaml)")
+		reply.Error(w, http.StatusBadRequest, "fields can only be detected in pipeline files (*.pipeline.yaml)")
 		return
 	}
 	p, err := model.ReadPipeline(name, []byte(req.Content))
 	if p == nil {
-		writeError(w, http.StatusUnprocessableEntity, "the pipeline cannot be read: "+err.Error())
+		reply.Error(w, http.StatusUnprocessableEntity, "the pipeline cannot be read: "+err.Error())
 		return
 	}
 	var t *model.Transform
@@ -72,25 +74,25 @@ func (s *Server) handleDetectFields(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if t == nil {
-		writeError(w, http.StatusNotFound, "the pipeline has no transform "+req.Transform)
+		reply.Error(w, http.StatusNotFound, "the pipeline has no transform "+req.Transform)
 		return
 	}
-	def, ok := check.WithPluginTransforms(s.transforms, s.dir).Lookup(t.Type)
+	def, ok := check.WithPluginTransforms(s.transforms, s.proj.Dir).Lookup(t.Type)
 	if !ok || def.DetectFields == nil {
-		writeError(w, http.StatusBadRequest, "transform type "+t.Type+" cannot detect its fields")
+		reply.Error(w, http.StatusBadRequest, "transform type "+t.Type+" cannot detect its fields")
 		return
 	}
 	res := fieldsResponse{}
-	project, err := s.loadProject()
+	project, err := s.proj.Load()
 	var diags model.Errors
 	if (err != nil && !errors.As(err, &diags)) || diags.HasErrors() {
-		writeError(w, http.StatusUnprocessableEntity, "the project has errors; check project.yaml")
+		reply.Error(w, http.StatusUnprocessableEntity, "the project has errors; check project.yaml")
 		return
 	}
 	var env *model.Environment
 	if project != nil {
 		if env, err = project.SelectEnvironment(""); err != nil {
-			writeError(w, http.StatusUnprocessableEntity, err.Error())
+			reply.Error(w, http.StatusUnprocessableEntity, err.Error())
 			return
 		}
 	}
@@ -99,19 +101,19 @@ func (s *Server) handleDetectFields(w http.ResponseWriter, r *http.Request) {
 	}
 	with, err := pipeline.ExpandConfig(t.With, model.PipelineScope(p, project, env, nil, s.secrets))
 	if err != nil {
-		writeError(w, http.StatusUnprocessableEntity, "the configuration of "+t.ID+" cannot be resolved: "+err.Error())
+		reply.Error(w, http.StatusUnprocessableEntity, "the configuration of "+t.ID+" cannot be resolved: "+err.Error())
 		return
 	}
 	res.Variables = hasVariables(t.With)
 	// Transforms of plugins get the connections they name resolved (S50b).
 	resolve, mask := runs.ConnectionResolver(project, env, s.secrets)
-	ctx := connection.WithResolver(paths.WithBase(r.Context(), s.dir), resolve)
+	ctx := connection.WithResolver(paths.WithBase(r.Context(), s.proj.Dir), resolve)
 	if res.Detection, err = def.DetectFields(ctx, with, transform.DetectLimit); err != nil {
-		problem := fieldsProblem{Error: mask.String(err.Error()), BaseDir: filepath.Clean(s.dir)}
-		writeJSON(w, http.StatusUnprocessableEntity, problem)
+		problem := fieldsProblem{Error: mask.String(err.Error()), BaseDir: filepath.Clean(s.proj.Dir)}
+		reply.JSON(w, http.StatusUnprocessableEntity, problem)
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	reply.JSON(w, http.StatusOK, res)
 }
 
 // hasVariables reports ${…} references in a configuration.

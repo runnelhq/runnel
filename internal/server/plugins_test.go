@@ -104,7 +104,7 @@ links:
 // with its connection resolved, compares with fields: and masks secrets in errors (S50b).
 func TestPluginDetectFields(t *testing.T) {
 	s := pipelineServer(t)
-	addDemoPlugin(t, s.dir, "db.example.com")
+	addDemoPlugin(t, s.proj.Dir, "db.example.com")
 	rec := do(t, s, "POST", "/api/v1/pipelines/fields", fieldsBody(t, countPipeline, "count"))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)

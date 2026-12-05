@@ -8,6 +8,8 @@ import (
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/schema"
+	"github.com/runnelhq/runnel/internal/server/project"
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/yamledit"
 )
 
@@ -30,19 +32,19 @@ type editResponse struct {
 // text; it does not save. Comments and formatting of untouched lines stay as they are.
 func (s *Server) handleEditWorkflow(w http.ResponseWriter, r *http.Request) {
 	var req editRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxFileSize+yamledit.MaxPasteSize+64*1024))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+yamledit.MaxPasteSize+64*1024))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
-	name, err := filePath(req.Path)
+	name, err := project.Path(req.Path)
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	if fileKind(name) != "workflow" {
-		writeError(w, http.StatusBadRequest, "only workflow files (*.workflow.yaml) can be edited on the canvas")
+		reply.Error(w, http.StatusBadRequest, "only workflow files (*.workflow.yaml) can be edited on the canvas")
 		return
 	}
 	if req.Paste != nil {
@@ -54,14 +56,14 @@ func (s *Server) handleEditWorkflow(w http.ResponseWriter, r *http.Request) {
 	var diags model.Errors
 	switch {
 	case errors.As(err, &diags):
-		writeJSON(w, http.StatusUnprocessableEntity, startProblems{
+		reply.JSON(w, http.StatusUnprocessableEntity, startProblems{
 			Error:            "the workflow has errors that prevent editing it on the canvas",
 			validateResponse: s.response(diags),
 		})
 	case err != nil:
-		writeError(w, http.StatusBadRequest, err.Error())
+		reply.Error(w, http.StatusBadRequest, err.Error())
 	default:
-		writeJSON(w, http.StatusOK, editResponse{Content: string(out)})
+		reply.JSON(w, http.StatusOK, editResponse{Content: string(out)})
 	}
 }
 
@@ -76,19 +78,19 @@ type pipelineEditRequest struct {
 // handleEditPipeline changes the text of a pipeline like handleEditWorkflow; it does not save.
 func (s *Server) handleEditPipeline(w http.ResponseWriter, r *http.Request) {
 	var req pipelineEditRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxFileSize+yamledit.MaxPasteSize+64*1024))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+yamledit.MaxPasteSize+64*1024))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
-	name, err := filePath(req.Path)
+	name, err := project.Path(req.Path)
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	if fileKind(name) != "pipeline" {
-		writeError(w, http.StatusBadRequest, "only pipeline files (*.pipeline.yaml) can be edited here")
+		reply.Error(w, http.StatusBadRequest, "only pipeline files (*.pipeline.yaml) can be edited here")
 		return
 	}
 	if req.Paste != nil {
@@ -104,21 +106,21 @@ func (s *Server) handleEditPipeline(w http.ResponseWriter, r *http.Request) {
 	var diags model.Errors
 	switch {
 	case errors.As(err, &diags):
-		writeJSON(w, http.StatusUnprocessableEntity, startProblems{
+		reply.JSON(w, http.StatusUnprocessableEntity, startProblems{
 			Error:            "the pipeline has errors that prevent editing it on the canvas",
 			validateResponse: s.response(diags),
 		})
 	case err != nil:
-		writeError(w, http.StatusBadRequest, err.Error())
+		reply.Error(w, http.StatusBadRequest, err.Error())
 	default:
-		writeJSON(w, http.StatusOK, editResponse{Content: string(out)})
+		reply.JSON(w, http.StatusOK, editResponse{Content: string(out)})
 	}
 }
 
 // targetFields returns the fields of a transform type that name other transforms
 // (format runnel-target in its schema), for renaming and pasting.
 func (s *Server) targetFields() func(typ string) [][]string {
-	reg := check.WithPluginTransforms(s.transforms, s.dir)
+	reg := check.WithPluginTransforms(s.transforms, s.proj.Dir)
 	return func(typ string) [][]string {
 		if d, ok := reg.Descriptor(typ); ok {
 			return d.Schema.Paths(schema.FormatTarget)
@@ -132,14 +134,14 @@ func writeEdit(w http.ResponseWriter, s *Server, noun string, out []byte, pasted
 	var diags model.Errors
 	switch {
 	case errors.As(err, &diags):
-		writeJSON(w, http.StatusUnprocessableEntity, startProblems{
+		reply.JSON(w, http.StatusUnprocessableEntity, startProblems{
 			Error:            "the " + noun + " has errors that prevent editing it on the canvas",
 			validateResponse: s.response(diags),
 		})
 	case err != nil:
-		writeError(w, http.StatusBadRequest, err.Error())
+		reply.Error(w, http.StatusBadRequest, err.Error())
 	default:
-		writeJSON(w, http.StatusOK, editResponse{Content: string(out), Pasted: pasted})
+		reply.JSON(w, http.StatusOK, editResponse{Content: string(out), Pasted: pasted})
 	}
 }
 
@@ -154,15 +156,15 @@ type copyRequest struct {
 // YAML text for the clipboard.
 func (s *Server) handleCopy(w http.ResponseWriter, r *http.Request) {
 	var req copyRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxFileSize+64*1024))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+64*1024))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
-	name, err := filePath(req.Path)
+	name, err := project.Path(req.Path)
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	var clip yamledit.Clip
@@ -172,19 +174,19 @@ func (s *Server) handleCopy(w http.ResponseWriter, r *http.Request) {
 	case "pipeline":
 		clip, err = yamledit.CopyPipeline(name, []byte(req.Content), req.IDs)
 	default:
-		writeError(w, http.StatusBadRequest, "only actions of workflows and transforms of pipelines can be copied")
+		reply.Error(w, http.StatusBadRequest, "only actions of workflows and transforms of pipelines can be copied")
 		return
 	}
 	var diags model.Errors
 	switch {
 	case errors.As(err, &diags):
-		writeJSON(w, http.StatusUnprocessableEntity, startProblems{
+		reply.JSON(w, http.StatusUnprocessableEntity, startProblems{
 			Error:            "the file has errors that prevent copying from it",
 			validateResponse: s.response(diags),
 		})
 	case err != nil:
-		writeError(w, http.StatusBadRequest, err.Error())
+		reply.Error(w, http.StatusBadRequest, err.Error())
 	default:
-		writeJSON(w, http.StatusOK, clip)
+		reply.JSON(w, http.StatusOK, clip)
 	}
 }

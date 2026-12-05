@@ -10,12 +10,10 @@ package server
 import (
 	"context"
 	"crypto/tls"
-	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +25,8 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/secretstore"
+	"github.com/runnelhq/runnel/internal/server/project"
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/transform"
 	"github.com/runnelhq/runnel/internal/triggers"
 	"github.com/runnelhq/runnel/internal/webui"
@@ -79,15 +79,12 @@ type Options struct {
 
 // Server serves the API for one project.
 type Server struct {
-	dir        string
-	root       *os.Root
+	// proj is the project folder: files, paths, loading in the environment of the server.
+	proj       *project.Folder
 	registry   *action.Registry
 	transforms *transform.Registry
 	ui         fs.FS
-	// writeMu serializes changes to files, so that the ETag check and the write
-	// happen atomically with respect to other requests of this server.
-	writeMu sync.Mutex
-	runs    *runs.Manager
+	runs       *runs.Manager
 	// triggers starts the runs of the project's triggers (S37); see StartTriggers.
 	triggers *triggers.Scheduler
 	// stop is closed by Shutdown to end open event streams.
@@ -126,8 +123,6 @@ type Server struct {
 	noEditor bool
 	// service describes the Windows service for its page (Options.Service).
 	service *ServicePage
-	// environment is the environment of this server (Options.Environment).
-	environment string
 }
 
 // New opens the project directory. Close releases it.
@@ -135,7 +130,7 @@ func New(opts Options) (*Server, error) {
 	if opts.NoTriggers {
 		opts.TriggerListen, opts.TriggerTLS = "", nil
 	}
-	root, err := os.OpenRoot(opts.Dir)
+	proj, err := project.Open(opts.Dir, opts.Environment)
 	if err != nil {
 		return nil, err
 	}
@@ -150,10 +145,10 @@ func New(opts Options) (*Server, error) {
 	if warn == nil {
 		warn = func(string) {}
 	}
-	s := &Server{dir: opts.Dir, root: root, registry: opts.Registry, transforms: opts.Transforms, ui: ui, runs: runs.NewManager(),
+	s := &Server{proj: proj, registry: opts.Registry, transforms: opts.Transforms, ui: ui, runs: runs.NewManager(),
 		stop: make(chan struct{}), warn: warn, info: opts.Log,
 		started: time.Now(), triggerListen: opts.TriggerListen, triggerTLS: opts.TriggerTLS, now: time.Now, diskFree: diskFree,
-		secrets: opts.Secrets, noEditor: opts.NoEditor, service: opts.Service, environment: opts.Environment}
+		secrets: opts.Secrets, noEditor: opts.NoEditor, service: opts.Service}
 	if s.secrets == nil {
 		s.secrets = secretstore.User
 	}
@@ -162,7 +157,7 @@ func New(opts Options) (*Server, error) {
 		s.projectName = p.Name
 	}
 	if opts.Environment != "" && (p == nil || p.Environments[opts.Environment] == nil) {
-		_ = root.Close()
+		_ = proj.Close()
 		return nil, environmentError(opts.Environment, p)
 	}
 	if s.info == nil {
@@ -189,16 +184,6 @@ func environmentError(env string, p *model.Project) error {
 		return fmt.Errorf("environment %q not found: the project has no environments (files in %s/)", env, model.EnvironmentsDir)
 	}
 	return fmt.Errorf("environment %q not found (available: %s)", env, strings.Join(p.EnvironmentNames(), ", "))
-}
-
-// loadProject loads the project as the editor and the runs of this server see it: the
-// environment of the server replaces the default environment (ADR 0031).
-func (s *Server) loadProject() (*model.Project, error) {
-	p, err := model.LoadProject(s.dir)
-	if p != nil && s.environment != "" {
-		p.DefaultEnvironment = s.environment
-	}
-	return p, err
 }
 
 // lastTriggerRun returns the start of the last run of a trigger in the run history
@@ -255,13 +240,13 @@ func (s *Server) Close() error {
 	if s.history != nil {
 		_ = s.history.Close()
 	}
-	return s.root.Close()
+	return s.proj.Close()
 }
 
 // openHistory opens the project's run history in base. If it cannot be opened, the
 // server runs without it (runs in memory only) and says so in the server log.
 func (s *Server) openHistory(base string, log func(string)) {
-	dir, err := history.ProjectDir(base, s.dir)
+	dir, err := history.ProjectDir(base, s.proj.Dir)
 	if err == nil {
 		s.history, err = history.Open(context.Background(), dir)
 	}
@@ -306,7 +291,7 @@ func (s *Server) pruneLoop(stop <-chan struct{}, done chan<- struct{}, log func(
 // prune removes old runs once; problems go to the server log.
 func (s *Server) prune(ctx context.Context, log func(string)) {
 	var settings model.HistorySettings
-	if p, err := model.LoadProject(s.dir); err == nil {
+	if p, err := model.LoadProject(s.proj.Dir); err == nil {
 		settings = p.Settings.History
 	}
 	days, maxRuns := settings.Retention()
@@ -371,7 +356,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /metrics", s.handleMetrics) // the default path of Prometheus
 	mux.HandleFunc("/", s.handleUI)
 	mux.HandleFunc(APIPrefix+"/", func(w http.ResponseWriter, r *http.Request) {
-		writeError(w, http.StatusNotFound, fmt.Sprintf("unknown endpoint %s %s", r.Method, r.URL.Path))
+		reply.Error(w, http.StatusNotFound, fmt.Sprintf("unknown endpoint %s %s", r.Method, r.URL.Path))
 	})
 	return guard(mux)
 }
@@ -395,7 +380,7 @@ func (s *Server) monitorHandler() http.Handler {
 		case wantsPage(r) && s.servePage(w, r):
 			return
 		}
-		writeJSON(w, http.StatusNotFound, apiError{Error: EditorOffText, Code: CodeEditorOff})
+		reply.JSON(w, http.StatusNotFound, reply.Body{Error: EditorOffText, Code: CodeEditorOff})
 	})
 	return mux
 }
@@ -407,52 +392,15 @@ const CodeEditorOff = "editor_off"
 func guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !httpx.IsLoopback(r.Host) {
-			writeError(w, http.StatusForbidden, "requests must be addressed to localhost or 127.0.0.1")
+			reply.Error(w, http.StatusForbidden, "requests must be addressed to localhost or 127.0.0.1")
 			return
 		}
 		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
-			writeError(w, http.StatusForbidden, "requests from other origins are not allowed")
+			reply.Error(w, http.StatusForbidden, "requests from other origins are not allowed")
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-// apiError is the body of all error responses.
-type apiError = httpx.ErrorBody
-
-// writeJSON writes v as indented JSON (readable when the API is used by hand).
-func writeJSON(w http.ResponseWriter, status int, v any) { httpx.WriteJSON(w, status, v, true) }
-
-func writeError(w http.ResponseWriter, status int, msg string) {
-	writeJSON(w, status, apiError{Error: msg})
-}
-
-// writeErr maps an error to a response; errors of type *httpError carry their status.
-func writeErr(w http.ResponseWriter, err error) {
-	if he, ok := errors.AsType[*httpError](err); ok {
-		writeJSON(w, he.status, apiError{Error: he.msg, Code: he.code})
-		return
-	}
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		writeError(w, http.StatusNotFound, "file not found")
-	default:
-		writeError(w, http.StatusInternalServerError, err.Error())
-	}
-}
-
-type httpError struct {
-	status int
-	// code is the code of the response for the editor; empty: none.
-	code string
-	msg  string
-}
-
-func (e *httpError) Error() string { return e.msg }
-
-func errorf(status int, format string, args ...any) error {
-	return &httpError{status: status, msg: fmt.Sprintf(format, args...)}
 }
 
 // logRun writes a line for a run that has ended to the server log (S71): succeeded and

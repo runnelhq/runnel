@@ -17,6 +17,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/plugin"
 	"github.com/runnelhq/runnel/internal/plugintrust"
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/winsvc"
 )
 
@@ -98,16 +99,16 @@ type pluginsResponse struct {
 func (s *Server) handlePlugins(w http.ResponseWriter, r *http.Request) {
 	store, err := plugin.DefaultStore()
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "the approvals of plugins cannot be read")
+		reply.Error(w, http.StatusInternalServerError, "the approvals of plugins cannot be read")
 		return
 	}
-	plugins, _ := model.LoadPlugins(s.dir) // problems of the files are reported by validate
+	plugins, _ := model.LoadPlugins(s.proj.Dir) // problems of the files are reported by validate
 	uses := s.pluginUses()
 	res := pluginsResponse{Plugins: []pluginInfo{}, ServiceApprovals: store.Service != "", CanTrust: canTrust()}
 	for _, name := range slices.Sorted(maps.Keys(plugins)) {
 		res.Plugins = append(res.Plugins, s.pluginInfo(r, plugins[name], store, uses))
 	}
-	writeJSON(w, http.StatusOK, res)
+	reply.JSON(w, http.StatusOK, res)
 }
 
 // canTrust reports whether this server may write approvals: not as the Windows service,
@@ -127,13 +128,13 @@ func (s *Server) pluginInfo(r *http.Request, p *model.Plugin, store plugintrust.
 			info.Uses = append(info.Uses, u)
 		}
 	}
-	st, err := plugin.Check(s.dir, p, store)
+	st, err := plugin.Check(s.proj.Dir, p, store)
 	if err != nil {
 		info.State, info.Message = pluginError, "the plugin cannot be checked: "+err.Error()
 		return info
 	}
 	info.Hash = st.Hash
-	user, service, err := store.Approvals(s.dir, p.Name)
+	user, service, err := store.Approvals(s.proj.Dir, p.Name)
 	if err == nil {
 		info.User, info.Service = approval(user, st.Hash), approval(service, st.Hash)
 	}
@@ -145,7 +146,7 @@ func (s *Server) pluginInfo(r *http.Request, p *model.Plugin, store plugintrust.
 		info.State = pluginChanged
 		return info
 	}
-	d, hint := plugin.Types(r.Context(), s.dir, p, store)
+	d, hint := plugin.Types(r.Context(), s.proj.Dir, p, store)
 	if hint != "" {
 		info.State, info.Message = pluginError, hint
 		return info
@@ -175,7 +176,7 @@ func approval(e *plugintrust.Entry, hash string) *approvalInfo {
 // the files without starting any plugin.
 func (s *Server) pluginUses() []pluginUse {
 	var uses []pluginUse
-	_, _ = s.walkYAML(func(p string, data []byte) {
+	_, _ = s.proj.WalkYAML(func(p string, data []byte) {
 		var doc struct {
 			Kind    string `yaml:"kind"`
 			Name    string `yaml:"name"`
@@ -223,29 +224,29 @@ func (s *Server) handleTrustPlugin(w http.ResponseWriter, r *http.Request) {
 	}
 	var req trustRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
 	if req.Hash == "" {
-		writeError(w, http.StatusBadRequest, "hash is missing: trust the plugin as shown")
+		reply.Error(w, http.StatusBadRequest, "hash is missing: trust the plugin as shown")
 		return
 	}
-	st, err := store.Check(s.dir, p.Name, p.Dir)
+	st, err := store.Check(s.proj.Dir, p.Name, p.Dir)
 	if err != nil {
-		writeError(w, http.StatusUnprocessableEntity, "the plugin cannot be checked: "+err.Error())
+		reply.Error(w, http.StatusUnprocessableEntity, "the plugin cannot be checked: "+err.Error())
 		return
 	}
 	if st.Hash != req.Hash {
-		writeError(w, http.StatusConflict, fmt.Sprintf("plugin %s changed since it was shown; check it again", p.Name))
+		reply.Error(w, http.StatusConflict, fmt.Sprintf("plugin %s changed since it was shown; check it again", p.Name))
 		return
 	}
-	if err := store.Trust(s.dir, p.Name, p.Version, st.Hash, false, time.Now()); err != nil {
-		writeError(w, http.StatusInternalServerError, "the approval cannot be saved")
+	if err := store.Trust(s.proj.Dir, p.Name, p.Version, st.Hash, false, time.Now()); err != nil {
+		reply.Error(w, http.StatusInternalServerError, "the approval cannot be saved")
 		s.warn(fmt.Sprintf("trust plugin %s: %v", p.Name, err))
 		return
 	}
 	s.info(fmt.Sprintf("plugin %s %s trusted (SHA-256 %s)", p.Name, p.Version, st.Hash))
-	writeJSON(w, http.StatusOK, s.pluginInfo(r, p, store, s.pluginUses()))
+	reply.JSON(w, http.StatusOK, s.pluginInfo(r, p, store, s.pluginUses()))
 }
 
 // handleUntrustPlugin removes the approval of the user for a plugin (S52a).
@@ -254,16 +255,16 @@ func (s *Server) handleUntrustPlugin(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	removed, err := store.Untrust(s.dir, p.Name, false)
+	removed, err := store.Untrust(s.proj.Dir, p.Name, false)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "the approval cannot be removed")
+		reply.Error(w, http.StatusInternalServerError, "the approval cannot be removed")
 		s.warn(fmt.Sprintf("untrust plugin %s: %v", p.Name, err))
 		return
 	}
 	if removed {
 		s.info(fmt.Sprintf("plugin %s no longer trusted", p.Name))
 	}
-	writeJSON(w, http.StatusOK, s.pluginInfo(r, p, store, s.pluginUses()))
+	reply.JSON(w, http.StatusOK, s.pluginInfo(r, p, store, s.pluginUses()))
 }
 
 // handleReloadPlugin checks and describes a plugin again, e.g. after it failed to start.
@@ -273,25 +274,25 @@ func (s *Server) handleReloadPlugin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	plugin.Forget(p)
-	writeJSON(w, http.StatusOK, s.pluginInfo(r, p, store, s.pluginUses()))
+	reply.JSON(w, http.StatusOK, s.pluginInfo(r, p, store, s.pluginUses()))
 }
 
 // pluginFor returns the plugin named in the path and the approvals; with change, it
 // refuses where the editor cannot change approvals.
 func (s *Server) pluginFor(w http.ResponseWriter, r *http.Request, change bool) (*model.Plugin, plugintrust.Store, bool) {
 	if change && !canTrust() {
-		writeError(w, http.StatusForbidden, "Runnel runs as the Windows service: an administrator trusts plugins with runnel plugins trust --service")
+		reply.Error(w, http.StatusForbidden, "Runnel runs as the Windows service: an administrator trusts plugins with runnel plugins trust --service")
 		return nil, plugintrust.Store{}, false
 	}
-	plugins, _ := model.LoadPlugins(s.dir)
+	plugins, _ := model.LoadPlugins(s.proj.Dir)
 	p := plugins[r.PathValue("name")]
 	if p == nil {
-		writeError(w, http.StatusNotFound, fmt.Sprintf("plugin %q not found, or its plugin.yaml has errors (see Problems)", r.PathValue("name")))
+		reply.Error(w, http.StatusNotFound, fmt.Sprintf("plugin %q not found, or its plugin.yaml has errors (see Problems)", r.PathValue("name")))
 		return nil, plugintrust.Store{}, false
 	}
 	store, err := plugin.DefaultStore()
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "the approvals of plugins cannot be read")
+		reply.Error(w, http.StatusInternalServerError, "the approvals of plugins cannot be read")
 		return nil, plugintrust.Store{}, false
 	}
 	return p, store, true
