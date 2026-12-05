@@ -71,9 +71,12 @@ test("sets, replaces and deletes a value of the local store at the field", async
   const value = dialog.getByRole("textbox", { name: "Value" });
   await expect(value).toBeFocused();
   await value.evaluate((el) => {
+    // Firefox leaves out clipboardData given to new ClipboardEvent, hence a plain event.
     const data = new DataTransfer();
     data.setData("text/plain", "line one\nline two");
-    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    const paste = new Event("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, "clipboardData", { value: data });
+    el.dispatchEvent(paste);
   });
   await expect(dialog).toContainText("Pasted from the clipboard · 17 characters");
   await expect(dialog).not.toContainText("line one");
@@ -204,7 +207,7 @@ test("explains a local store that cannot be read", async ({ page }) => {
   await expect(field.getByTestId("secret-state-prod")).toContainText("– prod cannot be read");
   const prod = field.locator('[data-env="prod"]');
   await expect(prod).toContainText("The local store cannot be read: access to the file of the local secret store was denied.");
-  await expect(prod).toContainText("runnel/secrets");
+  await expect(prod).toContainText(/runnel[\\/]secrets/);
   const before = calls;
   await prod.getByRole("button", { name: "Check again" }).click();
   await expect.poll(() => calls).toBeGreaterThan(before);

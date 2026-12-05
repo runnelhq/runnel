@@ -111,8 +111,7 @@ test("closing several files asks only for those with unsaved changes", async ({ 
   await expect(page.getByText("No file open")).toBeVisible();
 });
 
-test("reveals a file in the explorer and copies its path", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("reveals a file in the explorer and copies its path", async ({ page }) => {
   await openAll(page);
   const tree = page.getByRole("tree");
   await tree.getByText("workflows", { exact: true }).click(); // collapse

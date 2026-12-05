@@ -4,7 +4,6 @@ import { expect, test, type Page } from "@playwright/test";
 // palette ("?", F1), from the properties panel ("?", "Open help", F1), back with
 // "‹ Properties" or Esc, the switch between action and transform, the search, a plugin
 // without details and "Copy example". Against "runnel serve ../examples/hello"; nothing is changed.
-test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 const help = (page: Page) => page.getByTestId("help-panel");
 const properties = (page: Page) => page.getByRole("region", { name: "Properties" });
@@ -166,5 +165,6 @@ test("copies the example", async ({ page }) => {
   await page.keyboard.press("F1");
   await help(page).getByRole("button", { name: "Copy example" }).click();
   await expect(help(page).getByRole("button", { name: "Copied" })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("- id: pause\n  type: core.wait\n  with:\n    duration: 30s\n");
+  // The clipboard of Windows holds CRLF.
+  await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, "\n"))).toBe("- id: pause\n  type: core.wait\n  with:\n    duration: 30s\n");
 });

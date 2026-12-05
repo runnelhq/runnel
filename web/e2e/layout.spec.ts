@@ -18,14 +18,18 @@ async function open(page: Page) {
   await expect(properties(page)).toBeVisible();
 }
 
-/** Drags the middle of a handle by dx, dy. */
+/**
+ * Drags the middle of a handle by dx, dy; the mouse stays in the window, since Firefox reports
+ * no movement outside of it to the page in the tests.
+ */
 async function drag(page: Page, l: Locator, dx: number, dy: number) {
   const box = (await l.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + Math.min(box.height / 2, 200);
+  const { width, height } = page.viewportSize()!;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + dx, y + dy, { steps: 5 });
+  await page.mouse.move(Math.max(0, Math.min(x + dx, width - 1)), Math.max(0, Math.min(y + dy, height - 1)), { steps: 5 });
   await page.mouse.up();
 }
 

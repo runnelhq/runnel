@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 // (Ctrl+K), from "New → Connection" ("?" on a card, F1) and from the field connection of a
 // step; a plugin without errors and example shows a neutral note. Against the server on a
 // temporary copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398", permissions: ["clipboard-read", "clipboard-write"] });
+test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const files: Record<string, string> = {
@@ -108,7 +108,8 @@ test("F1 in the form shows the help of the type; the example is copied", async (
   const catalog = (await (await request.get("/api/v1/catalog")).json()) as { connectionTypes: { type: string; example: string }[] };
   const example = catalog.connectionTypes.find((c) => c.type === "sftp")!.example;
   expect(example).toContain("type: sftp\n");
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(example);
+  // The clipboard of Windows holds CRLF.
+  await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, "\n"))).toBe(example);
 
   await page.keyboard.press("Escape");
   await expect(help(page)).toHaveCount(0);

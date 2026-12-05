@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 // data, the result with its type and parts, errors at their position, secrets, the state
 // without a run and the remembered open state. Against a copy of examples/hello with a key
 // for the local secret store (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7392", permissions: ["clipboard-read", "clipboard-write"] });
+test.use({ baseURL: "http://127.0.0.1:7392" });
 test.describe.configure({ mode: "serial" });
 
 const path = "workflows/try.workflow.yaml";
@@ -240,6 +240,8 @@ test("evaluates a link condition with own data, kept in the tab", async ({ page 
   // Changing a value changes the result.
   await own.click();
   await page.keyboard.press("Control+a");
+  // In Firefox, text inserted over the whole selection only deletes it; first Delete, then insert.
+  await page.keyboard.press("Delete");
   await page.keyboard.insertText('{"params": {"DRY_RUN": false}, "result": {"output": {"count": 12}}}');
   await expect(value).toHaveText("true");
   const parts = dialog.getByTestId("try-parts");
