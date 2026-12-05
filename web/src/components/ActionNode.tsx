@@ -1,4 +1,4 @@
-import { Handle, NodeToolbar, Position, type Node, type NodeProps } from "@xyflow/react";
+import { Handle, NodeToolbar, Position, useStore, type Node, type NodeProps } from "@xyflow/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatDuration, type ActionRun } from "../run";
 import { idPattern, type Problem } from "../workflow";
@@ -66,8 +66,28 @@ function useElapsed(started: number | undefined, running: boolean) {
   return started && running ? Math.max(0, now - started) : undefined;
 }
 
+/** Distance between a node and the popover with its problems. */
+const popoverOffset = 12;
+
+/**
+ * Where the popover with the problems of a node fits on the canvas: below the node, or above it when there is more
+ * room there, with the height left on that side (the popover scrolls beyond it). Only followed while it is shown.
+ */
+function usePopoverRoom(shown: boolean, y: number, height: number): { below: boolean; height: number } {
+  const space = useStore((s) => {
+    if (!shown) return 0;
+    const [, ty, zoom] = s.transform;
+    const top = y * zoom + ty;
+    const above = top - popoverOffset - 8;
+    const below = s.height - (top + height * zoom) - popoverOffset - 8;
+    // Positive: the room below, negative: the room above (more room there).
+    return Math.round(below >= above ? Math.max(below, 0) : -Math.max(above, 0));
+  });
+  return { below: space >= 0, height: Math.max(Math.abs(space), 120) };
+}
+
 /** An action on the canvas: a card with category tile, id and type (mockup E5), and its run status (E8). */
-export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
+export function ActionNode({ data, selected, positionAbsoluteY, height }: NodeProps<ActionNodeType>) {
   const run = data.run;
   const look = run && runLook[run.status];
   const elapsed = useElapsed(run?.started, run?.status === "running");
@@ -77,6 +97,8 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
   const known = data.color !== undefined;
   const hasInput = data.type !== "core.start" && !data.noInput;
   const copies = data.copies && data.copies > 1 ? data.copies : 0;
+  const showProblems = selected && data.problems.length > 0 && !data.rename && !data.problemsInPanel;
+  const room = usePopoverRoom(showProblems, positionAbsoluteY, height ?? 0);
   const hasOutput = data.type !== "core.success" && data.type !== "core.abort";
   const border =
     severity === "error" ? "border-destructive" : severity === "warning" ? "border-warning" : "border-node-border";
@@ -214,11 +236,12 @@ export function ActionNode({ data, selected }: NodeProps<ActionNodeType>) {
           {severity === "error" ? "✖" : "⚠"}
         </span>
       )}
-      <NodeToolbar isVisible={selected && data.problems.length > 0 && !data.rename && !data.problemsInPanel} position={Position.Bottom} offset={12}>
+      <NodeToolbar isVisible={showProblems} position={room.below ? Position.Bottom : Position.Top} offset={popoverOffset}>
         <div
           role="dialog"
           aria-label={`Problems of ${data.id}`}
-          className="w-72 rounded-lg border border-border bg-popover px-3.5 py-3 text-xs text-popover-foreground shadow-md"
+          style={{ maxHeight: room.height }}
+          className="w-72 overflow-y-auto rounded-lg border border-border bg-popover px-3.5 py-3 text-xs text-popover-foreground shadow-md"
         >
           <h4 className="m-0 mb-1.5 text-xs font-semibold">{data.id}</h4>
           {data.problems.map((p, i) => (
