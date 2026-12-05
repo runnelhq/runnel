@@ -1,4 +1,4 @@
-package server
+package files
 
 import (
 	"errors"
@@ -20,8 +20,8 @@ type pathRequest struct {
 	Path string `json:"path"`
 }
 
-// handleCreateFolder creates a folder (and missing parents); 409 if it exists.
-func (s *Server) handleCreateFolder(w http.ResponseWriter, r *http.Request) {
+// CreateFolder creates a folder (and missing parents); 409 if it exists.
+func (api *API) CreateFolder(w http.ResponseWriter, r *http.Request) {
 	var req pathRequest
 	if !reply.DecodeSmall(w, r, &req) {
 		return
@@ -31,30 +31,30 @@ func (s *Server) handleCreateFolder(w http.ResponseWriter, r *http.Request) {
 		reply.Err(w, err)
 		return
 	}
-	s.proj.Lock()
-	defer s.proj.Unlock()
-	if _, err := s.proj.Root.Stat(filepath.FromSlash(name)); err == nil {
+	api.Proj.Lock()
+	defer api.Proj.Unlock()
+	if _, err := api.Proj.Root.Stat(filepath.FromSlash(name)); err == nil {
 		reply.Error(w, http.StatusConflict, name+" already exists")
 		return
 	}
-	if err := s.proj.Root.MkdirAll(filepath.FromSlash(name), 0o755); err != nil {
+	if err := api.Proj.Root.MkdirAll(filepath.FromSlash(name), 0o755); err != nil {
 		reply.Err(w, err)
 		return
 	}
 	reply.JSON(w, http.StatusCreated, map[string]string{"path": name})
 }
 
-// handleDeleteFolder deletes an empty folder; 409 if it has files, also hidden ones.
-func (s *Server) handleDeleteFolder(w http.ResponseWriter, r *http.Request) {
+// DeleteFolder deletes an empty folder; 409 if it has files, also hidden ones.
+func (api *API) DeleteFolder(w http.ResponseWriter, r *http.Request) {
 	name, err := project.Path(r.PathValue("path"))
 	if err != nil {
 		reply.Err(w, err)
 		return
 	}
-	s.proj.Lock()
-	defer s.proj.Unlock()
+	api.Proj.Lock()
+	defer api.Proj.Unlock()
 	native := filepath.FromSlash(name)
-	info, err := s.proj.Root.Stat(native)
+	info, err := api.Proj.Root.Stat(native)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		reply.Error(w, http.StatusNotFound, "folder not found")
@@ -66,7 +66,7 @@ func (s *Server) handleDeleteFolder(w http.ResponseWriter, r *http.Request) {
 		reply.Error(w, http.StatusBadRequest, name+" is a file; delete it with DELETE /files/"+name)
 		return
 	}
-	entries, err := fs.ReadDir(s.proj.Root.FS(), name)
+	entries, err := fs.ReadDir(api.Proj.Root.FS(), name)
 	if err != nil {
 		reply.Err(w, err)
 		return
@@ -80,7 +80,7 @@ func (s *Server) handleDeleteFolder(w http.ResponseWriter, r *http.Request) {
 		reply.Error(w, http.StatusConflict, msg)
 		return
 	}
-	if err := s.proj.Root.Remove(native); err != nil {
+	if err := api.Proj.Root.Remove(native); err != nil {
 		reply.Err(w, err)
 		return
 	}

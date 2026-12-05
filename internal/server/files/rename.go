@@ -1,4 +1,4 @@
-package server
+package files
 
 import (
 	"fmt"
@@ -22,8 +22,8 @@ import (
 // transforms, name: in the connection file; S20b). On request, the references are
 // changed to the new path or name.
 
-// reference is a place in a file of the project that refers to another file.
-type reference struct {
+// Reference is a place in a file of the project that refers to another file.
+type Reference struct {
 	File string `json:"file"`
 	// What tells how, e.g. "target" or "action call (core.run-workflow)".
 	What string `json:"what"`
@@ -37,36 +37,38 @@ type reference struct {
 	Line  int    `json:"line"`
 }
 
-// refKey names a reference to change when renaming: its file and line.
-type refKey struct {
+// RefKey names a reference to change when renaming: its file and line.
+type RefKey struct {
 	File string `json:"file"`
 	Line int    `json:"line"`
 }
 
-type renameRequest struct {
+// RenameRequest asks to rename or move a file or folder.
+type RenameRequest struct {
 	From string `json:"from"`
 	To   string `json:"to"`
 	// References to change to the new path (E12); the others stay as they are.
-	References []refKey `json:"references,omitempty"`
+	References []RefKey `json:"references,omitempty"`
 }
 
-// notUpdated is a reference that could not be changed, with the reason.
-type notUpdated struct {
-	refKey
+// NotUpdated is a reference that could not be changed, with the reason.
+type NotUpdated struct {
+	RefKey
 	Reason string `json:"reason"`
 }
 
-type renameResponse struct {
+// RenameResponse is the new path and the references changed or not.
+type RenameResponse struct {
 	Path string `json:"path"`
 	// Updated are the files whose references were changed (at their new place).
 	Updated    []string     `json:"updated"`
-	NotUpdated []notUpdated `json:"notUpdated"`
+	NotUpdated []NotUpdated `json:"notUpdated"`
 }
 
-// handleRename renames or moves a file or folder within the project; 409 if the new
+// Rename renames or moves a file or folder within the project; 409 if the new
 // name exists. References given in the request are changed to the new path (E12).
-func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
-	var req renameRequest
+func (api *API) Rename(w http.ResponseWriter, r *http.Request) {
+	var req RenameRequest
 	if !reply.DecodeSmall(w, r, &req) {
 		return
 	}
@@ -84,41 +86,41 @@ func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 		reply.Error(w, http.StatusBadRequest, "the new name is the old one")
 		return
 	case from == model.ProjectFile:
-		reply.Error(w, http.StatusConflict, projectFileNeeded)
+		reply.Error(w, http.StatusConflict, ProjectFileNeeded)
 		return
 	case strings.HasPrefix(to, from+"/"):
 		reply.Error(w, http.StatusBadRequest, "a folder cannot be moved into itself")
 		return
 	}
-	s.proj.Lock()
-	defer s.proj.Unlock()
-	if _, err := s.proj.Root.Stat(filepath.FromSlash(from)); err != nil {
+	api.Proj.Lock()
+	defer api.Proj.Unlock()
+	if _, err := api.Proj.Root.Stat(filepath.FromSlash(from)); err != nil {
 		reply.Err(w, err)
 		return
 	}
 	// Only a different case of the same name may exist (Windows ignores case).
-	if _, err := s.proj.Root.Stat(filepath.FromSlash(to)); err == nil && !strings.EqualFold(from, to) {
+	if _, err := api.Proj.Root.Stat(filepath.FromSlash(to)); err == nil && !strings.EqualFold(from, to) {
 		reply.Error(w, http.StatusConflict, to+" already exists")
 		return
 	}
 	// The references are found before the move, at the old paths.
-	var refs []reference
+	var refs []Reference
 	if len(req.References) > 0 {
-		refs = s.references(from)
+		refs = api.references(from)
 	}
 	if dir := path.Dir(to); dir != "." {
-		if err := s.proj.Root.MkdirAll(filepath.FromSlash(dir), 0o755); err != nil {
+		if err := api.Proj.Root.MkdirAll(filepath.FromSlash(dir), 0o755); err != nil {
 			reply.Err(w, err)
 			return
 		}
 	}
-	if err := s.proj.Root.Rename(filepath.FromSlash(from), filepath.FromSlash(to)); err != nil {
+	if err := api.Proj.Root.Rename(filepath.FromSlash(from), filepath.FromSlash(to)); err != nil {
 		reply.Err(w, err)
 		return
 	}
-	res := renameResponse{Path: to, Updated: []string{}, NotUpdated: []notUpdated{}}
+	res := RenameResponse{Path: to, Updated: []string{}, NotUpdated: []NotUpdated{}}
 	if len(req.References) > 0 {
-		s.updateReferences(&res, refs, req.References, from, to)
+		api.updateReferences(&res, refs, req.References, from, to)
 	}
 	reply.JSON(w, http.StatusOK, res)
 }
@@ -136,8 +138,8 @@ func moved(p, from, to string) string {
 
 // updateReferences changes the chosen references to the new paths, one line each.
 // A reference that is no longer there (e.g. the file changed) is reported, not guessed.
-func (s *Server) updateReferences(res *renameResponse, refs []reference, chosen []refKey, from, to string) {
-	byFile := map[string][]reference{}
+func (api *API) updateReferences(res *RenameResponse, refs []Reference, chosen []RefKey, from, to string) {
+	byFile := map[string][]Reference{}
 	var files []string
 	for _, k := range chosen {
 		i := -1
@@ -148,7 +150,7 @@ func (s *Server) updateReferences(res *renameResponse, refs []reference, chosen 
 			}
 		}
 		if i < 0 {
-			res.NotUpdated = append(res.NotUpdated, notUpdated{k, "the reference was not found (the file may have changed)"})
+			res.NotUpdated = append(res.NotUpdated, NotUpdated{k, "the reference was not found (the file may have changed)"})
 			continue
 		}
 		if byFile[k.File] == nil {
@@ -158,7 +160,7 @@ func (s *Server) updateReferences(res *renameResponse, refs []reference, chosen 
 	}
 	for _, file := range files {
 		at := moved(file, from, to)
-		data, err := s.proj.Root.ReadFile(filepath.FromSlash(at))
+		data, err := api.Proj.Root.ReadFile(filepath.FromSlash(at))
 		if err == nil && !utf8.Valid(data) {
 			err = fmt.Errorf("only UTF-8 files can be changed")
 		}
@@ -179,11 +181,11 @@ func (s *Server) updateReferences(res *renameResponse, refs []reference, chosen 
 			}
 		}
 		if err == nil {
-			err = s.proj.WriteFile(at, []byte(strings.Join(lines, "\n")))
+			err = api.Proj.WriteFile(at, []byte(strings.Join(lines, "\n")))
 		}
 		if err != nil {
 			for _, ref := range byFile[file] {
-				res.NotUpdated = append(res.NotUpdated, notUpdated{refKey{ref.File, ref.Line}, publicReason(err)})
+				res.NotUpdated = append(res.NotUpdated, NotUpdated{RefKey{ref.File, ref.Line}, publicReason(err)})
 			}
 			continue
 		}
@@ -240,42 +242,42 @@ func connectionName(file string) string {
 	return strings.TrimSuffix(path.Base(file), ".yaml")
 }
 
-// handleReferences lists the saved files that refer to a file, or to a file in a folder.
+// References lists the saved files that refer to a file, or to a file in a folder.
 // Used before deleting, renaming and moving (E11, E12).
-func (s *Server) handleReferences(w http.ResponseWriter, r *http.Request) {
+func (api *API) References(w http.ResponseWriter, r *http.Request) {
 	name, err := project.Path(r.PathValue("path"))
 	if err != nil {
 		reply.Err(w, err)
 		return
 	}
-	reply.JSON(w, http.StatusOK, map[string][]reference{"references": s.references(name)})
+	reply.JSON(w, http.StatusOK, map[string][]Reference{"references": api.references(name)})
 }
 
 // references returns the trigger targets and the calls with a fixed path
 // (core.run-workflow, core.run-pipeline) that refer to name or to a file in the folder
 // name. References within the folder itself count too, as their targets move.
-func (s *Server) references(name string) []reference {
-	refs := []reference{}
+func (api *API) references(name string) []Reference {
+	refs := []Reference{}
 	within := func(target string) bool { return target == name || strings.HasPrefix(target, name+"/") }
 	// A connection file: its name in the file and connection: in workflows and pipelines.
 	conn := ""
 	if path.Dir(name) == model.ConnectionsDir && strings.HasSuffix(name, ".yaml") {
 		conn = connectionName(name)
-		if data, err := s.proj.Root.ReadFile(filepath.FromSlash(name)); err == nil {
+		if data, err := api.Proj.Root.ReadFile(filepath.FromSlash(name)); err == nil {
 			if c, err := model.ReadConnection(name, data); c != nil && (err == nil || c.Name == conn) {
-				refs = append(refs, reference{File: name, What: "name of the connection", Field: "name", Target: name, Value: conn,
+				refs = append(refs, Reference{File: name, What: "name of the connection", Field: "name", Target: name, Value: conn,
 					Line: c.ErrorAt("$.name", "").Pos.Line})
 			}
 		}
 	}
-	triggers, _ := model.LoadTriggers(s.proj.Dir) // files with problems are left out
+	triggers, _ := model.LoadTriggers(api.Proj.Dir) // files with problems are left out
 	for _, t := range triggers {
 		if target := path.Clean(filepath.ToSlash(t.Target)); within(target) {
-			refs = append(refs, reference{File: s.relative(t.File()), What: "target", Field: "target", Target: target, Value: t.Target,
+			refs = append(refs, Reference{File: api.Proj.Relative(t.File()), What: "target", Field: "target", Target: target, Value: t.Target,
 				Line: t.ErrorAt("$.target", "").Pos.Line})
 		}
 	}
-	_ = fs.WalkDir(s.proj.Root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+	_ = fs.WalkDir(api.Proj.Root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
 			return nil //nolint:nilerr // folders that cannot be read are skipped
@@ -284,13 +286,13 @@ func (s *Server) references(name string) []reference {
 		case d.IsDir():
 			return nil
 		case strings.HasSuffix(p, ".pipeline.yaml") && conn != "":
-			refs = append(refs, s.pipelineConnectionRefs(p, name, conn)...)
+			refs = append(refs, api.pipelineConnectionRefs(p, name, conn)...)
 			return nil
 		case !strings.HasSuffix(p, ".workflow.yaml"):
 			return nil
 		}
 		// Workflows that cannot be read or parsed have no references to update.
-		data, err := s.proj.Root.ReadFile(filepath.FromSlash(p))
+		data, err := api.Proj.Root.ReadFile(filepath.FromSlash(p))
 		if err != nil {
 			return nil //nolint:nilerr // skipped, see above
 		}
@@ -299,7 +301,7 @@ func (s *Server) references(name string) []reference {
 			return nil //nolint:nilerr // skipped, see above
 		}
 		if conn != "" {
-			refs = append(refs, connectionRefs(p, name, conn, wf.ErrorAt, "actions", "action", s.actionSchema, func(yield func(id, typ string, with map[string]any)) {
+			refs = append(refs, connectionRefs(p, name, conn, wf.ErrorAt, "actions", "action", api.actionSchema, func(yield func(id, typ string, with map[string]any)) {
 				for _, a := range wf.Actions {
 					yield(a.ID, a.Type, a.With)
 				}
@@ -314,9 +316,9 @@ func (s *Server) references(name string) []reference {
 			if !ok || value == "" {
 				continue
 			}
-			if _, target := check.Resolve(s.proj.Dir, filepath.Join(s.proj.Dir, p), value); within(target) && target != p {
+			if _, target := check.Resolve(api.Proj.Dir, filepath.Join(api.Proj.Dir, p), value); within(target) && target != p {
 				at := fmt.Sprintf("$.actions[%d].with.%s", i, key)
-				refs = append(refs, reference{File: p, What: fmt.Sprintf("action %s (%s)", a.ID, a.Type), Field: key, Target: target, Value: value,
+				refs = append(refs, Reference{File: p, What: fmt.Sprintf("action %s (%s)", a.ID, a.Type), Field: key, Target: target, Value: value,
 					Line: wf.ErrorAt(at, "").Pos.Line})
 			}
 		}
@@ -326,25 +328,25 @@ func (s *Server) references(name string) []reference {
 }
 
 // actionSchema and transformSchema return the schema of a step type (nil if unknown).
-func (s *Server) actionSchema(typ string) *schema.Schema {
-	if s.registry == nil {
+func (api *API) actionSchema(typ string) *schema.Schema {
+	if api.Registry == nil {
 		return nil
 	}
-	d, _ := check.WithPlugins(s.registry, s.proj.Dir).Descriptor(typ)
+	d, _ := check.WithPlugins(api.Registry, api.Proj.Dir).Descriptor(typ)
 	return d.Schema
 }
 
-func (s *Server) transformSchema(typ string) *schema.Schema {
-	if s.transforms == nil {
+func (api *API) transformSchema(typ string) *schema.Schema {
+	if api.Transforms == nil {
 		return nil
 	}
-	d, _ := check.WithPluginTransforms(s.transforms, s.proj.Dir).Descriptor(typ)
+	d, _ := check.WithPluginTransforms(api.Transforms, api.Proj.Dir).Descriptor(typ)
 	return d.Schema
 }
 
 // pipelineConnectionRefs returns the transforms of a pipeline file that name the connection.
-func (s *Server) pipelineConnectionRefs(p, name, conn string) []reference {
-	data, err := s.proj.Root.ReadFile(filepath.FromSlash(p))
+func (api *API) pipelineConnectionRefs(p, name, conn string) []Reference {
+	data, err := api.Proj.Root.ReadFile(filepath.FromSlash(p))
 	if err != nil {
 		return nil
 	}
@@ -352,7 +354,7 @@ func (s *Server) pipelineConnectionRefs(p, name, conn string) []reference {
 	if err != nil {
 		return nil
 	}
-	return connectionRefs(p, name, conn, pl.ErrorAt, "transforms", "transform", s.transformSchema, func(yield func(id, typ string, with map[string]any)) {
+	return connectionRefs(p, name, conn, pl.ErrorAt, "transforms", "transform", api.transformSchema, func(yield func(id, typ string, with map[string]any)) {
 		for _, t := range pl.Transforms {
 			yield(t.ID, t.Type, t.With)
 		}
@@ -362,8 +364,8 @@ func (s *Server) pipelineConnectionRefs(p, name, conn string) []reference {
 // connectionRefs returns the steps of a file whose fields of format runnel-connection
 // name the connection conn (the file name) with a fixed name.
 func connectionRefs(file, name, conn string, errorAt func(path, format string, args ...any) *model.Error, list, noun string,
-	schemaOf func(typ string) *schema.Schema, steps func(yield func(id, typ string, with map[string]any))) []reference {
-	var refs []reference
+	schemaOf func(typ string) *schema.Schema, steps func(yield func(id, typ string, with map[string]any))) []Reference {
+	var refs []Reference
 	i := 0
 	steps(func(id, typ string, with map[string]any) {
 		defer func() { i++ }()
@@ -374,7 +376,7 @@ func connectionRefs(file, name, conn string, errorAt func(path, format string, a
 		for _, p := range sc.Properties {
 			if v, ok := with[p.Name].(string); ok && p.Schema.Format == schema.FormatConnection && v == conn {
 				at := fmt.Sprintf("$.%s[%d].with.%s", list, i, p.Name)
-				refs = append(refs, reference{File: file, What: fmt.Sprintf("%s %s (%s)", noun, id, typ), Field: "connection", Target: name, Value: conn,
+				refs = append(refs, Reference{File: file, What: fmt.Sprintf("%s %s (%s)", noun, id, typ), Field: "connection", Target: name, Value: conn,
 					Line: errorAt(at, "").Pos.Line})
 			}
 		}

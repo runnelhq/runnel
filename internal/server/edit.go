@@ -8,6 +8,7 @@ import (
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/schema"
+	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/yamledit"
@@ -43,7 +44,7 @@ func (s *Server) handleEditWorkflow(w http.ResponseWriter, r *http.Request) {
 		reply.Err(w, err)
 		return
 	}
-	if fileKind(name) != "workflow" {
+	if files.Kind(name) != "workflow" {
 		reply.Error(w, http.StatusBadRequest, "only workflow files (*.workflow.yaml) can be edited on the canvas")
 		return
 	}
@@ -89,7 +90,7 @@ func (s *Server) handleEditPipeline(w http.ResponseWriter, r *http.Request) {
 		reply.Err(w, err)
 		return
 	}
-	if fileKind(name) != "pipeline" {
+	if files.Kind(name) != "pipeline" {
 		reply.Error(w, http.StatusBadRequest, "only pipeline files (*.pipeline.yaml) can be edited here")
 		return
 	}
@@ -168,7 +169,7 @@ func (s *Server) handleCopy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var clip yamledit.Clip
-	switch fileKind(name) {
+	switch files.Kind(name) {
 	case "workflow":
 		clip, err = yamledit.CopyWorkflow(name, []byte(req.Content), req.IDs)
 	case "pipeline":

@@ -10,6 +10,7 @@ import (
 	"github.com/goccy/go-yaml"
 
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/yamledit"
@@ -97,7 +98,7 @@ func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
 		reply.Err(w, err)
 		return
 	}
-	kind, ok := formKinds[fileKind(name)]
+	kind, ok := formKinds[files.Kind(name)]
 	if !ok {
 		reply.Error(w, http.StatusBadRequest, "only connection, trigger and environment files and project.yaml can be edited in the form")
 		return

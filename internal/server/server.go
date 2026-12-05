@@ -25,6 +25,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/secretstore"
+	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/health"
 	"github.com/runnelhq/runnel/internal/server/plugins"
 	"github.com/runnelhq/runnel/internal/server/project"
@@ -118,6 +119,7 @@ type Server struct {
 	// secretAPI and pluginAPI answer the requests for secrets and plugins.
 	secretAPI *secrets.API
 	pluginAPI *plugins.API
+	fileAPI   *files.API
 	// now and diskFree are replaced by tests.
 	now      func() time.Time
 	diskFree func(dir string) (free, total uint64, err error)
@@ -167,6 +169,7 @@ func New(opts Options) (*Server, error) {
 	}
 	s.secretAPI = &secrets.API{Proj: proj, Store: s.secrets, Now: s.now, Info: s.info, Warn: s.warn}
 	s.pluginAPI = &plugins.API{Proj: proj, Info: s.info, Warn: s.warn}
+	s.fileAPI = &files.API{Proj: proj, Registry: opts.Registry, Transforms: opts.Transforms}
 	if opts.HistoryDir != "" {
 		s.openHistory(opts.HistoryDir, opts.Log)
 	}
@@ -315,18 +318,18 @@ func (s *Server) Handler() http.Handler {
 		return guard(s.monitorHandler())
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET "+APIPrefix+"/projects/current", s.handleProject)
-	mux.HandleFunc("GET "+APIPrefix+"/projects/current/tree", s.handleTree)
-	mux.HandleFunc("GET "+APIPrefix+"/files/{path...}", s.handleGetFile)
-	mux.HandleFunc("PUT "+APIPrefix+"/files/{path...}", s.handlePutFile)
-	mux.HandleFunc("DELETE "+APIPrefix+"/files/{path...}", s.handleDeleteFile)
-	mux.HandleFunc("POST "+APIPrefix+"/folders", s.handleCreateFolder)
-	mux.HandleFunc("DELETE "+APIPrefix+"/folders/{path...}", s.handleDeleteFolder)
-	mux.HandleFunc("POST "+APIPrefix+"/rename", s.handleRename)
-	mux.HandleFunc("GET "+APIPrefix+"/references/{path...}", s.handleReferences)
+	mux.HandleFunc("GET "+APIPrefix+"/projects/current", s.fileAPI.Project)
+	mux.HandleFunc("GET "+APIPrefix+"/projects/current/tree", s.fileAPI.Tree)
+	mux.HandleFunc("GET "+APIPrefix+"/files/{path...}", s.fileAPI.Get)
+	mux.HandleFunc("PUT "+APIPrefix+"/files/{path...}", s.fileAPI.Put)
+	mux.HandleFunc("DELETE "+APIPrefix+"/files/{path...}", s.fileAPI.Delete)
+	mux.HandleFunc("POST "+APIPrefix+"/folders", s.fileAPI.CreateFolder)
+	mux.HandleFunc("DELETE "+APIPrefix+"/folders/{path...}", s.fileAPI.DeleteFolder)
+	mux.HandleFunc("POST "+APIPrefix+"/rename", s.fileAPI.Rename)
+	mux.HandleFunc("GET "+APIPrefix+"/references/{path...}", s.fileAPI.References)
 	mux.HandleFunc("GET "+APIPrefix+"/catalog", s.handleCatalog)
 	mux.HandleFunc("GET "+APIPrefix+"/schemas/{kind}", s.handleSchema)
-	mux.HandleFunc("GET "+APIPrefix+"/variables", s.handleVariables)
+	mux.HandleFunc("GET "+APIPrefix+"/variables", s.fileAPI.Variables)
 	mux.HandleFunc("GET "+APIPrefix+"/connections", s.handleConnections)
 	mux.HandleFunc("POST "+APIPrefix+"/connections/{name}/test", s.handleTestConnection)
 	mux.HandleFunc("POST "+APIPrefix+"/forms/edit", s.handleEditForm)

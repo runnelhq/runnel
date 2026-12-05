@@ -1,4 +1,7 @@
-package server
+// Package files serves the files and folders of a project to the editor (runnel serve):
+// the tree, reading and writing with ETags, folders, renaming and moving with the
+// references to them, and the variables of the project.
+package files
 
 import (
 	"bytes"
@@ -13,10 +16,23 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
+	"github.com/runnelhq/runnel/internal/transform"
 )
+
+// API serves the files and folders of the project to the editor: the tree, reading and
+// writing files with ETags, folders, renaming and moving with the references to them
+// (E11, E12), and the variables of the project (E18a).
+type API struct {
+	Proj *project.Folder
+	// Registry and Transforms give the schemas of the step types, to find the connections
+	// a step names; nil leaves those references out.
+	Registry   *action.Registry
+	Transforms *transform.Registry
+}
 
 // Entry is a file or directory of the project tree.
 type Entry struct {
@@ -31,7 +47,8 @@ type Entry struct {
 	Children []*Entry `json:"children,omitempty"`
 }
 
-type projectInfo struct {
+// ProjectInfo answers GET /projects/current.
+type ProjectInfo struct {
 	Name string `json:"name"`
 	Dir  string `json:"dir"`
 	// Environments are the names of the environments, sorted (for the run dialog, E8a).
@@ -39,7 +56,7 @@ type projectInfo struct {
 	// DefaultEnvironment is used when a run names no environment; empty if none is set.
 	DefaultEnvironment string `json:"defaultEnvironment,omitempty"`
 	// History is how long ended runs are kept (S26c), for the list of runs (S26e1).
-	History historyInfo `json:"history"`
+	History HistoryInfo `json:"history"`
 	// OnError is the error workflow of the project (ADR 0027), for "Project default" in
 	// the settings of workflows and pipelines (S72b); empty if none is set.
 	OnError string `json:"onError,omitempty"`
@@ -48,15 +65,17 @@ type projectInfo struct {
 	DefaultJoin string `json:"defaultJoin,omitempty"`
 }
 
-type historyInfo struct {
+// HistoryInfo is how long ended runs are kept.
+type HistoryInfo struct {
 	KeepDays int `json:"keepDays"`
 	MaxRuns  int `json:"maxRuns"`
 }
 
-func (s *Server) handleProject(w http.ResponseWriter, _ *http.Request) {
-	info := projectInfo{Dir: s.proj.Dir, Environments: []string{}}
+// Project answers GET /projects/current: name, environments and settings the editor needs.
+func (api *API) Project(w http.ResponseWriter, _ *http.Request) {
+	info := ProjectInfo{Dir: api.Proj.Dir, Environments: []string{}}
 	var history model.HistorySettings
-	if p, _ := s.proj.Load(); p != nil {
+	if p, _ := api.Proj.Load(); p != nil {
 		info.Name = p.Name
 		info.Environments = p.EnvironmentNames()
 		info.DefaultEnvironment = p.DefaultEnvironment
@@ -68,12 +87,12 @@ func (s *Server) handleProject(w http.ResponseWriter, _ *http.Request) {
 	reply.JSON(w, http.StatusOK, info)
 }
 
-// handleTree lists the project directory recursively. Hidden entries (".git" …) and
+// Tree lists the project directory recursively. Hidden entries (".git" …) and
 // symbolic links are left out.
-func (s *Server) handleTree(w http.ResponseWriter, _ *http.Request) {
-	tree := &Entry{Name: filepath.Base(s.proj.Dir), Path: "", Type: "dir"}
+func (api *API) Tree(w http.ResponseWriter, _ *http.Request) {
+	tree := &Entry{Name: filepath.Base(api.Proj.Dir), Path: "", Type: "dir"}
 	dirs := map[string]*Entry{".": tree}
-	err := fs.WalkDir(s.proj.Root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(api.Proj.Root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -91,7 +110,7 @@ func (s *Server) handleTree(w http.ResponseWriter, _ *http.Request) {
 			e.Type = "dir"
 			dirs[p] = e
 		} else {
-			e.Kind = fileKind(p)
+			e.Kind = Kind(p)
 			if info, err := d.Info(); err == nil {
 				e.Size = info.Size()
 			}
@@ -124,8 +143,8 @@ func sortTree(e *Entry) {
 	}
 }
 
-// fileKind classifies a project file by its path.
-func fileKind(p string) string {
+// Kind classifies a project file by its path.
+func Kind(p string) string {
 	switch {
 	case strings.HasSuffix(p, ".workflow.yaml"):
 		return "workflow"
@@ -209,18 +228,19 @@ func isWindows1252Text(b []byte) bool {
 	return true
 }
 
-func (s *Server) handleGetFile(w http.ResponseWriter, r *http.Request) {
+// Get answers GET /files/{path}: the content of a file with its ETag.
+func (api *API) Get(w http.ResponseWriter, r *http.Request) {
 	name, err := project.Path(r.PathValue("path"))
 	if err != nil {
 		reply.Err(w, err)
 		return
 	}
-	data, err := s.proj.ReadFile(name)
+	data, err := api.Proj.ReadFile(name)
 	if err != nil {
 		reply.Err(w, err)
 		return
 	}
-	if fileKind(name) == "binary" || (fileKind(name) != "image" && isBinary(data)) {
+	if Kind(name) == "binary" || (Kind(name) != "image" && isBinary(data)) {
 		reply.Error(w, http.StatusUnsupportedMediaType, "a binary file (e.g. a program, an archive or a database) cannot be shown in the editor")
 		return
 	}
@@ -235,10 +255,10 @@ func (s *Server) handleGetFile(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data) //nolint:gosec // project data with nosniff and a sandbox CSP (above), not a page of the editor
 }
 
-// handlePutFile creates or replaces a file. Replacing requires If-Match with the
+// Put creates or replaces a file. Replacing requires If-Match with the
 // current ETag, so that changes made in the meantime (another browser, an editor,
 // git) are not overwritten; creating fails if the file already exists.
-func (s *Server) handlePutFile(w http.ResponseWriter, r *http.Request) {
+func (api *API) Put(w http.ResponseWriter, r *http.Request) {
 	name, err := project.Path(r.PathValue("path"))
 	if err != nil {
 		reply.Err(w, err)
@@ -254,14 +274,14 @@ func (s *Server) handlePutFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.proj.Lock()
-	defer s.proj.Unlock()
-	created, err := s.checkPrecondition(name, r.Header.Get("If-Match"))
+	api.Proj.Lock()
+	defer api.Proj.Unlock()
+	created, err := api.checkPrecondition(name, r.Header.Get("If-Match"))
 	if err != nil {
 		reply.Err(w, err)
 		return
 	}
-	if err := s.proj.WriteFile(name, data); err != nil {
+	if err := api.Proj.WriteFile(name, data); err != nil {
 		reply.Err(w, err)
 		return
 	}
@@ -273,32 +293,33 @@ func (s *Server) handlePutFile(w http.ResponseWriter, r *http.Request) {
 	reply.JSON(w, status, map[string]string{"path": name, "etag": project.ETag(data)})
 }
 
-// projectFileNeeded refuses to delete, rename or move project.yaml: without it,
+// ProjectFileNeeded refuses to delete, rename or move project.yaml: without it,
 // "runnel serve" does not start again (or finds another project above the folder).
-const projectFileNeeded = model.ProjectFile + " cannot be deleted, renamed or moved: the project needs it"
+const ProjectFileNeeded = model.ProjectFile + " cannot be deleted, renamed or moved: the project needs it"
 
-func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request) {
+// Delete deletes a file; If-Match with its ETag is required.
+func (api *API) Delete(w http.ResponseWriter, r *http.Request) {
 	name, err := project.Path(r.PathValue("path"))
 	if err != nil {
 		reply.Err(w, err)
 		return
 	}
 	if name == model.ProjectFile {
-		reply.Error(w, http.StatusConflict, projectFileNeeded)
+		reply.Error(w, http.StatusConflict, ProjectFileNeeded)
 		return
 	}
-	s.proj.Lock()
-	defer s.proj.Unlock()
+	api.Proj.Lock()
+	defer api.Proj.Unlock()
 	if r.Header.Get("If-Match") == "" {
 		reply.Error(w, http.StatusPreconditionRequired, "If-Match header with the file's ETag is required")
 		return
 	}
-	created, err := s.checkPrecondition(name, r.Header.Get("If-Match"))
+	created, err := api.checkPrecondition(name, r.Header.Get("If-Match"))
 	if err == nil && created {
 		err = os.ErrNotExist
 	}
 	if err == nil {
-		err = s.proj.Root.Remove(filepath.FromSlash(name))
+		err = api.Proj.Root.Remove(filepath.FromSlash(name))
 	}
 	if err != nil {
 		reply.Err(w, err)
@@ -309,8 +330,8 @@ func (s *Server) handleDeleteFile(w http.ResponseWriter, r *http.Request) {
 
 // checkPrecondition compares If-Match with the current file. It reports whether
 // the file does not exist yet (and will be created).
-func (s *Server) checkPrecondition(name, ifMatch string) (create bool, err error) {
-	current, err := s.proj.ReadFile(name)
+func (api *API) checkPrecondition(name, ifMatch string) (create bool, err error) {
+	current, err := api.Proj.ReadFile(name)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		if ifMatch != "" && ifMatch != "*" {
@@ -329,7 +350,7 @@ func (s *Server) checkPrecondition(name, ifMatch string) (create bool, err error
 
 // imageTypes are the images the editor shows (E17, R8). SVG can contain scripts: the
 // editor shows it only as <img>, which runs none, and opened directly the sandbox CSP of
-// handleGetFile blocks them.
+// Get blocks them.
 var imageTypes = map[string]string{
 	".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
 	".svg": "image/svg+xml",
