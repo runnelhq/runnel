@@ -73,7 +73,7 @@ Rechners, physischer Zugriff.
 | Pfade aus dem Projekt hinaus (`..`, absolut, Laufwerk, reservierte Namen, Symlinks) | Prüfung je Segment, Zugriff über `os.Root` | `filePath`, `checkSegment` in `internal/server/files.go` |
 | Ausgelieferte Projektdateien als aktive Inhalte | `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff` | `files.go`; Editor mit eigener CSP in `ui.go` |
 | Große Anfragen | `MaxBytesReader` je Endpunkt (4 KiB bis Dateigröße), `ReadHeaderTimeout` | `internal/server/*.go` |
-| Secrets über die API lesen | `GET /secrets` nennt nur Namen und Stand; Setzen beim Dienst aus (`403`) | `internal/server/secrets.go` |
+| Secrets über die API lesen | `GET /secrets` nennt nur Namen und Stand; Setzen beim Dienst aus (`403`) | `internal/server/secrets/secrets.go` |
 | Interne Details in Fehlern | Antworten ohne Pfade und Stacktraces, Details im Server-Log | `writeError` |
 | Editor-API mit den Rechten des Windows-Dienstes (A4, B1 zum Teil) | Der Dienst bietet nur `health`, `version` und `metrics`, alles andere `404` (`editor_off`); Editor nur mit `runnel service install --editor`. Bearbeiten neben dem Dienst mit `runnel serve --no-triggers` unter dem eigenen Konto | `NoEditor`, `NoTriggers` in `internal/server`; `TestServerWithoutEditor`, `TestServeNoTriggers`, `TestSchedulerOff`. Die Seite des Dienstes für Browser (E37) gibt nur statische Dateien und Name, Ordner und Version des Dienstes aus, nur an `localhost`/`127.0.0.1` ohne fremden `Origin`; Daten als JSON im Element `<script type="application/json">` (`<`, `>`, `&` maskiert), Aufbau nur mit `textContent` (`TestServicePage`, `TestServicePageEscapes`) |
 | **Anderer lokaler Benutzer (A4) bei laufendem `runnel serve`** | **keine** – siehe [B1](#5-befunde) | – |

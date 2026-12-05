@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/secretstore"
+	"github.com/runnelhq/runnel/internal/server/secrets"
 )
 
 func testConnection(t *testing.T, s *Server, name, body string) (testResult, int) {
@@ -102,7 +103,7 @@ func TestSecretsList(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "Pa55") {
 		t.Fatal("a value of a secret in the answer")
 	}
-	var info secretsInfo
+	var info secrets.Overview
 	if err := json.Unmarshal(rec.Body.Bytes(), &info); err != nil {
 		t.Fatal(err)
 	}
@@ -111,10 +112,10 @@ func TestSecretsList(t *testing.T) {
 	}
 	pw, token := info.Secrets[0], info.Secrets[1]
 	if pw.Name != "RUNNEL_TEST_DB_PW" || pw.Uses[0].File != "connections/db.yaml" || pw.Uses[0].Line != 9 ||
-		pw.Environments["dev"] != (secretState{Store: "env", State: "set"}) || pw.Environments["prod"] != (secretState{Store: "inline", State: "set"}) {
+		pw.Environments["dev"] != (secrets.State{Store: "env", State: "set"}) || pw.Environments["prod"] != (secrets.State{Store: "inline", State: "set"}) {
 		t.Errorf("%+v", pw)
 	}
-	if token.Name != "api-token" || token.Store != "local" || token.Environments["dev"] != (secretState{Store: "local", State: "missing"}) {
+	if token.Name != "api-token" || token.Store != "local" || token.Environments["dev"] != (secrets.State{Store: "local", State: "missing"}) {
 		t.Errorf("%+v", token)
 	}
 	t.Setenv("RUNNEL_TEST_DB_PW", "")

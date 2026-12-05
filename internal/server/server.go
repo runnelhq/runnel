@@ -26,8 +26,10 @@ import (
 	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/secretstore"
 	"github.com/runnelhq/runnel/internal/server/health"
+	"github.com/runnelhq/runnel/internal/server/plugins"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
+	"github.com/runnelhq/runnel/internal/server/secrets"
 	"github.com/runnelhq/runnel/internal/transform"
 	"github.com/runnelhq/runnel/internal/triggers"
 	"github.com/runnelhq/runnel/internal/webui"
@@ -112,11 +114,10 @@ type Server struct {
 	historyErr    string
 	dataDir       string
 	// secrets returns the local secret store (Options.Secrets; replaced by tests).
-	// secretMu serializes its changes; secretErr is the last error of reading it in the
-	// server log, so that it is logged once.
-	secrets   secretstore.Source
-	secretMu  sync.Mutex
-	secretErr string
+	secrets secretstore.Source
+	// secretAPI and pluginAPI answer the requests for secrets and plugins.
+	secretAPI *secrets.API
+	pluginAPI *plugins.API
 	// now and diskFree are replaced by tests.
 	now      func() time.Time
 	diskFree func(dir string) (free, total uint64, err error)
@@ -164,6 +165,8 @@ func New(opts Options) (*Server, error) {
 	if s.info == nil {
 		s.info = func(string) {}
 	}
+	s.secretAPI = &secrets.API{Proj: proj, Store: s.secrets, Now: s.now, Info: s.info, Warn: s.warn}
+	s.pluginAPI = &plugins.API{Proj: proj, Info: s.info, Warn: s.warn}
 	if opts.HistoryDir != "" {
 		s.openHistory(opts.HistoryDir, opts.Log)
 	}
@@ -327,9 +330,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+APIPrefix+"/connections", s.handleConnections)
 	mux.HandleFunc("POST "+APIPrefix+"/connections/{name}/test", s.handleTestConnection)
 	mux.HandleFunc("POST "+APIPrefix+"/forms/edit", s.handleEditForm)
-	mux.HandleFunc("GET "+APIPrefix+"/secrets", s.handleSecrets)
-	mux.HandleFunc("PUT "+APIPrefix+"/secrets/{name}", s.handleSetSecret)
-	mux.HandleFunc("DELETE "+APIPrefix+"/secrets/{name}", s.handleDeleteSecret)
+	mux.HandleFunc("GET "+APIPrefix+"/secrets", s.secretAPI.List)
+	mux.HandleFunc("PUT "+APIPrefix+"/secrets/{name}", s.secretAPI.Set)
+	mux.HandleFunc("DELETE "+APIPrefix+"/secrets/{name}", s.secretAPI.Delete)
 	mux.HandleFunc("GET "+APIPrefix+"/expressions", s.handleExpressions)
 	mux.HandleFunc("POST "+APIPrefix+"/expressions/eval", s.handleEvaluate)
 	mux.HandleFunc("POST "+APIPrefix+"/validate", s.handleValidate)
@@ -347,10 +350,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+APIPrefix+"/runs/{id}/links", s.handleLinks)
 	mux.HandleFunc("GET "+APIPrefix+"/events", s.handleEvents)
 	mux.HandleFunc("GET "+APIPrefix+"/triggers", s.handleTriggers)
-	mux.HandleFunc("GET "+APIPrefix+"/plugins", s.handlePlugins)
-	mux.HandleFunc("POST "+APIPrefix+"/plugins/{name}/trust", s.handleTrustPlugin)
-	mux.HandleFunc("POST "+APIPrefix+"/plugins/{name}/untrust", s.handleUntrustPlugin)
-	mux.HandleFunc("POST "+APIPrefix+"/plugins/{name}/reload", s.handleReloadPlugin)
+	mux.HandleFunc("GET "+APIPrefix+"/plugins", s.pluginAPI.List)
+	mux.HandleFunc("POST "+APIPrefix+"/plugins/{name}/trust", s.pluginAPI.Trust)
+	mux.HandleFunc("POST "+APIPrefix+"/plugins/{name}/untrust", s.pluginAPI.Untrust)
+	mux.HandleFunc("POST "+APIPrefix+"/plugins/{name}/reload", s.pluginAPI.Reload)
 	mux.HandleFunc("GET "+APIPrefix+"/version", handleVersion)
 	mux.HandleFunc("GET "+APIPrefix+"/health", s.handleHealth)
 	mux.HandleFunc("GET "+APIPrefix+"/metrics", s.handleMetrics)
