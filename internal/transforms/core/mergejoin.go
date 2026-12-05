@@ -247,18 +247,10 @@ func (t *mergeJoin) Process(ctx context.Context, _ <-chan transform.Batch, out *
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	left, right := out.Input(t.Left), out.Input(t.Right)
-	for name, ch := range map[string]<-chan transform.Batch{t.Left: left, t.Right: right} {
-		if ch == nil {
-			return fmt.Errorf("no data link comes from %q", name)
-		}
+	ls, rs, err := t.sides(out)
+	if err != nil {
+		return err
 	}
-	lf, rf := make([]string, len(t.Keys)), make([]string, len(t.Keys))
-	for i, k := range t.Keys {
-		lf[i], rf[i] = k.Left, k.Right
-	}
-	ls := &joinSide{name: t.Left, ch: left, fields: lf}
-	rs := &joinSide{name: t.Right, ch: right, fields: rf}
 	lg, lk, err := ls.group()
 	if err != nil {
 		return err
@@ -267,50 +259,17 @@ func (t *mergeJoin) Process(ctx context.Context, _ <-chan transform.Batch, out *
 	if err != nil {
 		return err
 	}
-	var pairs, leftOnly, rightOnly int
-	emit := func(r record.Record) error { return out.Emit(r) }
+	var n joinCounts
 	for lg != nil || rg != nil {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		var c int
-		switch {
-		case lg == nil:
-			c = 1
-		case rg == nil:
-			c = -1
-		default:
-			if c, err = compareKeys(lk, rk, lf, rf); err != nil {
-				return err
-			}
-			if c == 0 && hasNull(lk) {
-				c = -1 // empty keys match nothing
-			}
+		c, err := order(lg, rg, lk, rk, ls.fields, rs.fields)
+		if err != nil {
+			return err
 		}
-		switch {
-		case c == 0:
-			for _, l := range lg {
-				for _, r := range rg {
-					pairs++
-					if err := emit(t.combine(l.Clone(), r)); err != nil {
-						return err
-					}
-				}
-			}
-		case c < 0 && t.Join != "" && t.Join != "inner":
-			for _, l := range lg {
-				leftOnly++
-				if err := emit(t.combine(l, record.Record{})); err != nil {
-					return err
-				}
-			}
-		case c > 0 && t.Join == "full":
-			for _, r := range rg {
-				rightOnly++
-				if err := emit(t.rightAlone(r)); err != nil {
-					return err
-				}
-			}
+		if err := t.emitGroups(c, lg, rg, out, &n); err != nil {
+			return err
 		}
 		if c <= 0 {
 			if lg, lk, err = ls.group(); err != nil {
@@ -324,8 +283,78 @@ func (t *mergeJoin) Process(ctx context.Context, _ <-chan transform.Batch, out *
 		}
 	}
 	out.Logf(slog.LevelInfo, "joined %d left and %d right %s: %d %s, %d left only, %d right only",
-		ls.read, rs.read, plural(rs.read, "record", "records"), pairs, plural(pairs, "pair", "pairs"), leftOnly, rightOnly)
+		ls.read, rs.read, plural(rs.read, "record", "records"), n.pairs, plural(n.pairs, "pair", "pairs"), n.leftOnly, n.rightOnly)
 	return ctx.Err()
+}
+
+// sides returns the left and right inputs with their key fields.
+func (t *mergeJoin) sides(out *transform.Output) (ls, rs *joinSide, err error) {
+	left, right := out.Input(t.Left), out.Input(t.Right)
+	for name, ch := range map[string]<-chan transform.Batch{t.Left: left, t.Right: right} {
+		if ch == nil {
+			return nil, nil, fmt.Errorf("no data link comes from %q", name)
+		}
+	}
+	lf, rf := make([]string, len(t.Keys)), make([]string, len(t.Keys))
+	for i, k := range t.Keys {
+		lf[i], rf[i] = k.Left, k.Right
+	}
+	return &joinSide{name: t.Left, ch: left, fields: lf}, &joinSide{name: t.Right, ch: right, fields: rf}, nil
+}
+
+// order compares the current left and right groups by their keys: below 0 the left one
+// comes first (or the right input has ended), above 0 the right one.
+func order(lg, rg []record.Record, lk, rk []any, lf, rf []string) (int, error) {
+	switch {
+	case lg == nil:
+		return 1, nil
+	case rg == nil:
+		return -1, nil
+	}
+	c, err := compareKeys(lk, rk, lf, rf)
+	if err != nil {
+		return 0, err
+	}
+	if c == 0 && hasNull(lk) {
+		return -1, nil // empty keys match nothing
+	}
+	return c, nil
+}
+
+// joinCounts counts what the join emitted, for the log.
+type joinCounts struct {
+	pairs, leftOnly, rightOnly int
+}
+
+// emitGroups emits the pairs of two groups with the same key (c == 0), or the group that
+// comes first alone if the kind of join keeps it.
+func (t *mergeJoin) emitGroups(c int, lg, rg []record.Record, out *transform.Output, n *joinCounts) error {
+	switch {
+	case c == 0:
+		for _, l := range lg {
+			for _, r := range rg {
+				n.pairs++
+				if err := out.Emit(t.combine(l.Clone(), r)); err != nil {
+					return err
+				}
+			}
+		}
+	case c < 0 && t.Join != "" && t.Join != "inner":
+		for _, l := range lg {
+			n.leftOnly++
+			if err := out.Emit(t.combine(l, record.Record{})); err != nil {
+				return err
+			}
+		}
+	case c > 0 && t.Join == "full":
+		for _, r := range rg {
+			n.rightOnly++
+			if err := out.Emit(t.rightAlone(r)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // combine adds the fields of the right record that the left one does not have; without a
