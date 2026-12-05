@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/runnelhq/runnel/internal/server/editing"
 )
 
 const previewYAML = `kind: Pipeline
@@ -45,7 +47,7 @@ func TestPreview(t *testing.T) {
 	file := filepath.Join(s.proj.Dir, "data", "preview.csv")
 	writeFile(t, file, "id;name\n1;a\nx;b\n3;c\n4;d\n")
 	rec := do(t, s, "POST", "/api/v1/preview", previewBody(t, previewYAML, map[string]string{"INPUT": file}, 3))
-	var res previewResponse
+	var res editing.PreviewResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}
@@ -76,7 +78,7 @@ func TestPreviewRejected(t *testing.T) {
 	s := pipelineServer(t)
 	missing := map[string]string{"INPUT": filepath.Join(s.proj.Dir, "data", "missing.csv")}
 	rec := do(t, s, "POST", "/api/v1/preview", previewBody(t, previewYAML, missing, 0))
-	var res previewResponse
+	var res editing.PreviewResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}

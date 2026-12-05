@@ -1,4 +1,4 @@
-package server
+package editing
 
 import (
 	"bytes"
@@ -27,18 +27,18 @@ import (
 
 // Limits of trying expressions (E25a).
 const (
-	maxEvalBody       = 1 << 20
-	maxEvalExpression = 16 << 10
-	maxEvalResult     = 64 << 10
+	MaxEvalBody       = 1 << 20
+	MaxEvalExpression = 16 << 10
+	MaxEvalResult     = 64 << 10
 )
 
 var (
 	// EvalTimeout is how long the server waits for an evaluation.
 	EvalTimeout = time.Second
-	// evalSlots limits the evaluations at once. A slot is free only when its evaluation
+	// EvalSlots limits the evaluations at once. A slot is free only when its evaluation
 	// has ended: after EvalTimeout the evaluation stops at its next check (a function, a
 	// round of a list function), soon after the answer.
-	evalSlots = make(chan struct{}, 2)
+	EvalSlots = make(chan struct{}, 2)
 )
 
 type evalRequest struct {
@@ -69,7 +69,8 @@ type evalRequest struct {
 	IncludeContext bool `json:"includeContext,omitempty"`
 }
 
-type evalResponse struct {
+// EvalResponse is the result of trying an expression.
+type EvalResponse struct {
 	Value     any    `json:"value"`
 	Type      string `json:"type,omitempty"`
 	Size      int    `json:"size,omitempty"`
@@ -102,23 +103,23 @@ type evalWarning struct {
 	Path    string `json:"path,omitempty"`
 }
 
-// handleEvaluate tries an expression for the expression editor (E25a, internal): with the
+// Evaluate tries an expression for the expression editor (E25a, internal): with the
 // context of a field in the last run started in the editor or with data from the editor.
 // Nothing is kept or logged; ${secret:…} is never resolved.
-func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
+func (api *API) Evaluate(w http.ResponseWriter, r *http.Request) {
 	var req evalRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxEvalBody))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxEvalBody))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			reply.Error(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the request is larger than %d bytes", maxEvalBody))
+			reply.Error(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the request is larger than %d bytes", MaxEvalBody))
 			return
 		}
 		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
-	if len(req.Expression) > maxEvalExpression {
-		reply.Error(w, http.StatusBadRequest, fmt.Sprintf("the expression is longer than %d bytes", maxEvalExpression))
+	if len(req.Expression) > MaxEvalExpression {
+		reply.Error(w, http.StatusBadRequest, fmt.Sprintf("the expression is longer than %d bytes", MaxEvalExpression))
 		return
 	}
 	kind := req.File.Kind
@@ -135,9 +136,9 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 	)
 	switch req.Context.Source {
 	case "run":
-		c, err = s.runContext(&req, kind)
+		c, err = api.runContext(&req, kind)
 	case "data":
-		c, err = s.dataContext(&req, kind)
+		c, err = api.dataContext(&req, kind)
 	default:
 		err = reply.Errorf(http.StatusBadRequest, `invalid context.source %q (expected run or data)`, req.Context.Source)
 	}
@@ -146,13 +147,13 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	select {
-	case evalSlots <- struct{}{}:
+	case EvalSlots <- struct{}{}:
 	default:
 		reply.Error(w, http.StatusTooManyRequests, "other expressions are being evaluated; try again")
 		return
 	}
 	text, warnings, problem := c.expand(req.Expression)
-	res := evalResponse{Warnings: append(c.warnings, warnings...)}
+	res := EvalResponse{Warnings: append(c.warnings, warnings...)}
 	if text != req.Expression {
 		res.AfterVariables = text
 	}
@@ -160,7 +161,7 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 		res.Context = c.values
 	}
 	if problem != nil {
-		<-evalSlots
+		<-EvalSlots
 		res.Error = problem
 		reply.JSON(w, http.StatusOK, res)
 		return
@@ -169,7 +170,7 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	done := make(chan expr.Trial, 1)
 	go func() {
-		defer func() { <-evalSlots }()
+		defer func() { <-EvalSlots }()
 		done <- expr.Try(ctx, text, c.roots, c.values)
 	}()
 	select {
@@ -186,7 +187,7 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 }
 
 // fill sets the value, the parts and the error of a trial of text.
-func (res *evalResponse) fill(tr expr.Trial, text string) {
+func (res *EvalResponse) fill(tr expr.Trial, text string) {
 	res.KeepsType = tr.Whole
 	if e := tr.Err; e != nil {
 		line, col := expr.LineColumn(text, e.Offset)
@@ -204,10 +205,10 @@ func (res *evalResponse) fill(tr expr.Trial, text string) {
 		res.Size = utf8.RuneCountInString(s)
 	}
 	var cuts []stepdata.Truncation
-	res.Value, cuts = stepdata.LimitValue(jsonReady(tr.Value), "result", maxEvalResult, nil)
+	res.Value, cuts = stepdata.LimitValue(jsonReady(tr.Value), "result", MaxEvalResult, nil)
 	if len(cuts) > 0 {
 		res.Truncated = true
-		res.Warnings = append(res.Warnings, evalWarning{Kind: "result", Message: fmt.Sprintf("Result larger than %d KB – shown up to %d KB", maxEvalResult>>10, maxEvalResult>>10)})
+		res.Warnings = append(res.Warnings, evalWarning{Kind: "result", Message: fmt.Sprintf("Result larger than %d KB – shown up to %d KB", MaxEvalResult>>10, MaxEvalResult>>10)})
 	}
 }
 
@@ -245,7 +246,7 @@ type evalCtx struct {
 }
 
 // runContext builds the context from the last run started in the editor.
-func (s *Server) runContext(req *evalRequest, kind string) (evalCtx, error) {
+func (api *API) runContext(req *evalRequest, kind string) (evalCtx, error) {
 	f := req.Field
 	if kind != "workflow" {
 		return evalCtx{}, reply.Errorf(http.StatusBadRequest, "runs of pipelines keep no data; use own data")
@@ -261,7 +262,7 @@ func (s *Server) runContext(req *evalRequest, kind string) (evalCtx, error) {
 	if req.Context.Run < 0 || req.Context.Entry < 0 {
 		return evalCtx{}, reply.Errorf(http.StatusBadRequest, "context.run and context.entry count from 1")
 	}
-	rc, err := s.runs.ExprContext(req.Context.RunID, field)
+	rc, err := api.Runs.ExprContext(req.Context.RunID, field)
 	if err != nil {
 		return evalCtx{}, reply.Errorf(http.StatusNotFound, "%v", err)
 	}
@@ -292,7 +293,7 @@ func (s *Server) runContext(req *evalRequest, kind string) (evalCtx, error) {
 
 // dataContext builds the context from the data the editor sent (own data, a record of
 // the preview); names that are not given are empty.
-func (s *Server) dataContext(req *evalRequest, kind string) (evalCtx, error) {
+func (api *API) dataContext(req *evalRequest, kind string) (evalCtx, error) {
 	c := evalCtx{roots: expr.ActionRoots, values: map[string]any{}}
 	// action and transform have the id of the field unless the data gives them (S78);
 	// the editor names a transform as action, too.
@@ -335,7 +336,7 @@ func (s *Server) dataContext(req *evalRequest, kind string) (evalCtx, error) {
 		}
 		c.values[name] = v
 	}
-	scope, err := s.dataScope(req.Environment, c.values)
+	scope, err := api.dataScope(req.Environment, c.values)
 	if err != nil {
 		return evalCtx{}, err
 	}
@@ -346,10 +347,10 @@ func (s *Server) dataContext(req *evalRequest, kind string) (evalCtx, error) {
 // dataScope resolves ${…} with own data: the variables of the project and the chosen
 // environment (as /variables), overridden by vars of the data; ${env:…} reads env of
 // the data, never the environment of the server.
-func (s *Server) dataScope(envName string, values map[string]any) (*vars.Scope, error) {
+func (api *API) dataScope(envName string, values map[string]any) (*vars.Scope, error) {
 	var layers []vars.Layer
-	if p, err := s.proj.Load(); err == nil {
-		if dir, err := filepath.Abs(s.proj.Dir); err == nil {
+	if p, err := api.Proj.Load(); err == nil {
+		if dir, err := filepath.Abs(api.Proj.Dir); err == nil {
 			layers = append(layers, vars.Layer{Name: "built-in", Values: map[string]string{model.ProjectDirVariable: dir}})
 		}
 		layers = append(layers, vars.Layer{Name: "project", Values: p.Variables})

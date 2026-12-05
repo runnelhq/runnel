@@ -13,6 +13,7 @@ import (
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/plugin"
 	"github.com/runnelhq/runnel/internal/plugin/plugintest"
+	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/server/plugins"
 )
 
@@ -70,7 +71,7 @@ func TestPluginConnection(t *testing.T) {
 		t.Errorf("%+v", res)
 	}
 	// The catalog names the plugin of the type for the help of the editor (E15g).
-	var c Catalog
+	var c editing.Catalog
 	if err := json.Unmarshal(do(t, s, "GET", "/api/v1/catalog", "").Body.Bytes(), &c); err != nil {
 		t.Fatal(err)
 	}

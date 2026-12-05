@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/runnelhq/runnel/internal/server/editing"
 )
 
 // POST /forms/edit (S39c2a): reads a connection for the form and sets one field
@@ -20,7 +22,7 @@ func TestEditConnectionForm(t *testing.T) {
 		}
 		return strings.TrimSuffix(string(b), "}") + `,"set":` + set + "}"
 	}
-	var res formEditResponse
+	var res editing.FormEditResponse
 	rec := do(t, s, "POST", "/api/v1/forms/edit", body(""))
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || res.Connection == nil || res.Connection.Type != "sqlite" || res.Connection.With["path"] != "out/app.db" || res.Content != text {
 		t.Fatalf("%s %v", rec.Body, err)
@@ -51,7 +53,7 @@ func TestEditTriggerForm(t *testing.T) {
 		}
 		return strings.TrimSuffix(string(b), "}") + `,"set":` + set + "}"
 	}
-	var res formEditResponse
+	var res editing.FormEditResponse
 	rec := do(t, s, "POST", "/api/v1/forms/edit", body(""))
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || res.Trigger == nil || res.Trigger.Type != "cron" || res.Trigger.Params["DAY"] != "today" ||
 		res.Trigger.Schedule == nil || res.Trigger.Schedule.Text != "At 02:00, Monday to Friday" || len(res.Trigger.Schedule.Next) != 3 {
@@ -62,14 +64,14 @@ func TestEditTriggerForm(t *testing.T) {
 		t.Errorf("next %v %v", next, err)
 	}
 	rec = do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"type","value":"interval"}`))
-	res = formEditResponse{}
+	res = editing.FormEditResponse{}
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || res.Trigger.Type != "interval" || res.Trigger.Schedule != nil ||
 		strings.Join(res.Removed, ",") != "schedule,timezone" || strings.Contains(res.Content, "with:") {
 		t.Fatalf("%s %v", rec.Body, err)
 	}
 	// A schedule that does not read: no words, no times; the problem comes from /validate.
 	text = strings.Replace(text, "0 2 * * 1-5", "99 * * * *", 1)
-	res = formEditResponse{}
+	res = editing.FormEditResponse{}
 	if err := json.Unmarshal(do(t, s, "POST", "/api/v1/forms/edit", body("")).Body.Bytes(), &res); err != nil || res.Trigger == nil || res.Trigger.Schedule != nil {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -80,13 +82,13 @@ func TestEditTriggerForm(t *testing.T) {
 	// The signature (E24a): a variant as a mapping in the mapping, then one field of it;
 	// deeper or other paths are refused.
 	text = "kind: Trigger\napiVersion: runnel/v1\nname: hook\ntype: http\ntarget: workflows/a.workflow.yaml\nwith:\n  method: POST\n  path: /hook\n  auth:\n    token: ${secret:hook-token}\n"
-	res = formEditResponse{}
+	res = editing.FormEditResponse{}
 	rec = do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"with.auth","map":[{"key":"hmac","value":[{"key":"secret","value":"${secret:hook-hmac}"}]}]}`))
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || !strings.HasSuffix(res.Content, "  auth:\n    hmac:\n      secret: ${secret:hook-hmac}\n") || res.Trigger == nil {
 		t.Fatalf("%s %v", rec.Body, err)
 	}
 	text = res.Content
-	res = formEditResponse{}
+	res = editing.FormEditResponse{}
 	rec = do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"with.auth.hmac.timestamp.maxAge","value":"10m"}`))
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || !strings.HasSuffix(res.Content, "      secret: ${secret:hook-hmac}\n      timestamp:\n        maxAge: 10m\n") {
 		t.Fatalf("%s %v", rec.Body, err)
@@ -147,19 +149,6 @@ func TestTriggerSchemaVariants(t *testing.T) {
 	}
 }
 
-func TestTypeText(t *testing.T) {
-	for _, c := range [][3]string{
-		{"file: folder to watch; http: path of the address", "http", "Path of the address"},
-		{"file: folder to watch; http: path of the address", "file", "Folder to watch"},
-		{"cron, interval, file: what happens while the previous run still runs", "interval", "What happens while the previous run still runs"},
-		{"Values of the target; empty: none", "cron", "Values of the target; empty: none"},
-	} {
-		if got := typeText(c[0], c[1]); got != c[2] {
-			t.Errorf("%q for %s: %q, want %q", c[0], c[1], got, c[2])
-		}
-	}
-}
-
 // The forms of environments and project.yaml (E20b): variables as written, the secrets
 // of secretStore: inline only by name, never their values.
 func TestEditSettingsForm(t *testing.T) {
@@ -167,7 +156,7 @@ func TestEditSettingsForm(t *testing.T) {
 	env := "kind: Environment\napiVersion: runnel/v1\nname: prod\nvariables:\n  HOST: db01\n  PORT: 1433\nsecretStore: inline\nsecrets:\n  token: Pa55word\n"
 	b, _ := json.Marshal(map[string]any{"path": "environments/prod.yaml", "content": env, "set": map[string]any{"field": "secrets.api", "value": "an0ther"}})
 	rec := do(t, s, "POST", "/api/v1/forms/edit", string(b))
-	var res formEditResponse
+	var res editing.FormEditResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || res.Environment == nil || res.Environment.Name != "prod" ||
 		res.Environment.Variables["HOST"] != "db01" || strings.Join(res.Environment.SecretNames, ",") != "api,token" || res.Environment.SecretStore != "inline" {
 		t.Fatalf("%s %v", rec.Body, err)
@@ -177,7 +166,7 @@ func TestEditSettingsForm(t *testing.T) {
 		t.Errorf("secret value in the form: %s", form)
 	}
 	b, _ = json.Marshal(map[string]any{"path": "project.yaml", "content": "kind: Project\napiVersion: runnel/v1\nname: demo\n", "set": map[string]any{"field": "defaultEnvironment", "value": "dev"}})
-	res = formEditResponse{}
+	res = editing.FormEditResponse{}
 	if err := json.Unmarshal(do(t, s, "POST", "/api/v1/forms/edit", string(b)).Body.Bytes(), &res); err != nil || res.Project == nil ||
 		res.Project.DefaultEnvironment != "dev" || res.Content != "kind: Project\napiVersion: runnel/v1\nname: demo\ndefaultEnvironment: dev\n" {
 		t.Fatalf("%+v %v", res, err)

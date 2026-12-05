@@ -1,4 +1,4 @@
-package server
+package editing
 
 import (
 	"encoding/json"
@@ -44,15 +44,16 @@ func NewCatalog(actions *action.Registry, transforms *transform.Registry) Catalo
 	return c
 }
 
-func (s *Server) handleCatalog(w http.ResponseWriter, _ *http.Request) {
-	c := NewCatalog(check.WithPlugins(s.registry, s.proj.Dir), check.WithPluginTransforms(s.transforms, s.proj.Dir))
-	c.ConnectionTypes = check.ConnectionTypes(s.proj.Dir).Descriptors()
+// ServeCatalog answers GET /catalog with the actions, transforms and connection types.
+func (api *API) ServeCatalog(w http.ResponseWriter, _ *http.Request) {
+	c := NewCatalog(check.WithPlugins(api.Registry, api.Proj.Dir), check.WithPluginTransforms(api.Transforms, api.Proj.Dir))
+	c.ConnectionTypes = check.ConnectionTypes(api.Proj.Dir).Descriptors()
 	reply.JSON(w, http.StatusOK, c)
 }
 
-// handleSchema returns the JSON Schema of a file kind (project, environment, trigger;
+// Schema returns the JSON Schema of a file kind (project, environment, trigger;
 // roadmap S58), for the help of the editor and for other editors.
-func (s *Server) handleSchema(w http.ResponseWriter, r *http.Request) {
+func (api *API) Schema(w http.ResponseWriter, r *http.Request) {
 	format, ok := model.FileFormat(r.PathValue("kind"))
 	if !ok {
 		reply.Error(w, http.StatusNotFound, fmt.Sprintf("no schema for %q (kinds: %s)", r.PathValue("kind"), strings.Join(model.FileFormats(), ", ")))
@@ -65,7 +66,7 @@ func (s *Server) handleSchema(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.PathValue("kind") {
 	case "connection":
-		connectionVariants(sc, check.ConnectionTypes(s.proj.Dir))
+		connectionVariants(sc, check.ConnectionTypes(api.Proj.Dir))
 	case "trigger":
 		triggerVariants(sc)
 	}
@@ -166,20 +167,20 @@ func typeText(desc, typ string) string {
 	return strings.ToUpper(text[:1]) + text[1:]
 }
 
-// connectionInfo names a connection of the project for the editor (GET /connections).
-type connectionInfo struct {
+// ConnectionInfo names a connection of the project for the editor (GET /connections).
+type ConnectionInfo struct {
 	Name string `json:"name"`
 	Type string `json:"type"`
 	File string `json:"file"`
 }
 
-// handleConnections lists the connections of the project with their types, e.g. for the
+// Connections lists the connections of the project with their types, e.g. for the
 // choice of connection: in the panel; files with errors are left out.
-func (s *Server) handleConnections(w http.ResponseWriter, _ *http.Request) {
-	list := []connectionInfo{}
-	if p, _ := model.LoadProject(s.proj.Dir); p != nil {
+func (api *API) Connections(w http.ResponseWriter, _ *http.Request) {
+	list := []ConnectionInfo{}
+	if p, _ := model.LoadProject(api.Proj.Dir); p != nil {
 		for _, name := range slices.Sorted(maps.Keys(p.Connections)) {
-			list = append(list, connectionInfo{Name: name, Type: p.Connections[name].Type, File: path.Join(model.ConnectionsDir, name+".yaml")})
+			list = append(list, ConnectionInfo{Name: name, Type: p.Connections[name].Type, File: path.Join(model.ConnectionsDir, name+".yaml")})
 		}
 	}
 	reply.JSON(w, http.StatusOK, map[string]any{"connections": list})
@@ -192,7 +193,15 @@ type validateRequest struct {
 	Content *string `json:"content,omitempty"`
 }
 
-type validateResponse struct {
+// StartProblems is the response when a workflow cannot be started, edited or previewed
+// because of problems in its files.
+type StartProblems struct {
+	Error string `json:"error"`
+	ValidateResponse
+}
+
+// ValidateResponse lists the problems of a file and its parsed content.
+type ValidateResponse struct {
 	Errors   int               `json:"errors"`
 	Warnings int               `json:"warnings"`
 	Problems []project.Problem `json:"problems"`
@@ -206,10 +215,10 @@ type validateResponse struct {
 	Schemas map[string]pipeline.TransformSchemas `json:"schemas,omitempty"`
 }
 
-// handleValidate checks a workflow like "runnel validate" does: fields, links, graph,
+// Validate checks a workflow like "runnel validate" does: fields, links, graph,
 // variables against every environment of the project, and – as before a run – action
 // types and their configuration.
-func (s *Server) handleValidate(w http.ResponseWriter, r *http.Request) {
+func (api *API) Validate(w http.ResponseWriter, r *http.Request) {
 	var req validateRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+1024))
 	dec.DisallowUnknownFields()
@@ -230,36 +239,36 @@ func (s *Server) handleValidate(w http.ResponseWriter, r *http.Request) {
 	var data []byte
 	if req.Content != nil {
 		data = []byte(*req.Content)
-	} else if data, err = s.proj.ReadFile(name); err != nil {
+	} else if data, err = api.Proj.ReadFile(name); err != nil {
 		reply.Err(w, err)
 		return
 	}
 	if kind == "project" || kind == "environment" || kind == "trigger" || kind == "connection" || kind == "plugin" {
-		diags, err := s.validateText(kind, name, data)
+		diags, err := api.validateText(kind, name, data)
 		if err != nil {
 			reply.Err(w, err)
 			return
 		}
-		reply.JSON(w, http.StatusOK, s.response(diags))
+		reply.JSON(w, http.StatusOK, api.Response(diags))
 		return
 	}
 	if kind == "pipeline" {
-		p, schemas, diags, err := s.validatePipeline(name, data)
+		p, schemas, diags, err := api.validatePipeline(name, data)
 		if err != nil {
 			reply.Err(w, err)
 			return
 		}
-		res := s.response(diags)
+		res := api.Response(diags)
 		res.Pipeline, res.Schemas = p, schemas
 		reply.JSON(w, http.StatusOK, res)
 		return
 	}
-	wf, diags, err := s.validate(name, data)
+	wf, diags, err := api.validate(name, data)
 	if err != nil {
 		reply.Err(w, err)
 		return
 	}
-	res := s.response(diags)
+	res := api.Response(diags)
 	res.Workflow = wf
 	reply.JSON(w, http.StatusOK, res)
 }
@@ -268,7 +277,7 @@ func (s *Server) handleValidate(w http.ResponseWriter, r *http.Request) {
 // before a run – the types, configurations and fields of its transforms (ADR 0007).
 // It returns the parsed pipeline (nil if it cannot be decoded), the schemas of its
 // transforms (nil if its fields or graph have errors) and all problems.
-func (s *Server) validatePipeline(name string, data []byte) (*model.Pipeline, map[string]pipeline.TransformSchemas, model.Errors, error) {
+func (api *API) validatePipeline(name string, data []byte) (*model.Pipeline, map[string]pipeline.TransformSchemas, model.Errors, error) {
 	p, err := model.ReadPipeline(name, data)
 	var diags model.Errors
 	if err != nil && !errors.As(err, &diags) {
@@ -279,15 +288,15 @@ func (s *Server) validatePipeline(name string, data []byte) (*model.Pipeline, ma
 	}
 	diags = append(diags, p.Validate()...)
 	var schemas map[string]pipeline.TransformSchemas
-	if !diags.HasErrors() && s.transforms != nil {
-		schemas = pipeline.Schemas(p, pipeline.Options{Registry: check.WithPluginTransforms(s.transforms, s.proj.Dir)})
+	if !diags.HasErrors() && api.Transforms != nil {
+		schemas = pipeline.Schemas(p, pipeline.Options{Registry: check.WithPluginTransforms(api.Transforms, api.Proj.Dir)})
 	}
-	project, _ := model.LoadProject(s.proj.Dir) // for the connections; a project with errors still counts
-	return p, schemas, check.Pipeline(p, diags, s.transforms, project), nil
+	project, _ := model.LoadProject(api.Proj.Dir) // for the connections; a project with errors still counts
+	return p, schemas, check.Pipeline(p, diags, api.Transforms, project), nil
 }
 
 // validate returns the parsed workflow (nil if it cannot be parsed) and all problems.
-func (s *Server) validate(name string, data []byte) (*model.Workflow, model.Errors, error) {
+func (api *API) validate(name string, data []byte) (*model.Workflow, model.Errors, error) {
 	// Workflows with field errors are returned as well, so that the editor can show them.
 	wf, err := model.ReadWorkflow(name, data)
 	var diags model.Errors
@@ -299,7 +308,7 @@ func (s *Server) validate(name string, data []byte) (*model.Workflow, model.Erro
 	}
 	diags = append(diags, wf.Validate()...)
 
-	p, err := model.LoadProject(s.proj.Dir)
+	p, err := model.LoadProject(api.Proj.Dir)
 	if projectDiags, ok := errors.AsType[model.Errors](err); ok {
 		diags = append(diags, projectDiags...)
 		if projectDiags.HasErrors() {
@@ -308,19 +317,20 @@ func (s *Server) validate(name string, data []byte) (*model.Workflow, model.Erro
 	} else if err != nil {
 		return nil, nil, err
 	}
-	diags, err = check.Workflow(wf, diags, check.WorkflowCheck{Variables: p != nil, Project: p, Registry: s.registry,
-		ProjectDir: s.proj.Dir, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name))})
+	diags, err = check.Workflow(wf, diags, check.WorkflowCheck{Variables: p != nil, Project: p, Registry: api.Registry,
+		ProjectDir: api.Proj.Dir, File: filepath.Join(api.Proj.Dir, filepath.FromSlash(name))})
 	if err != nil {
 		return nil, nil, err
 	}
 	return wf, diags, nil
 }
 
-func (s *Server) response(diags model.Errors) validateResponse {
-	res := validateResponse{Problems: []project.Problem{}}
+// Response turns problems into the answer for the editor, with paths relative to the project.
+func (api *API) Response(diags model.Errors) ValidateResponse {
+	res := ValidateResponse{Problems: []project.Problem{}}
 	for _, d := range diags {
 		res.Problems = append(res.Problems, project.Problem{
-			File:     s.proj.Relative(d.File),
+			File:     api.Proj.Relative(d.File),
 			Line:     d.Pos.Line,
 			Column:   d.Pos.Column,
 			Path:     d.Path,

@@ -1,4 +1,4 @@
-package server
+package editing
 
 import (
 	"encoding/json"
@@ -43,10 +43,10 @@ type fieldsProblem struct {
 	BaseDir string `json:"baseDir,omitempty"`
 }
 
-// handleDetectFields proposes the fields of an input transform from the first rows of
+// DetectFields proposes the fields of an input transform from the first rows of
 // its input (S46): its configuration with the variables resolved with the defaults of
 // the parameters and the default environment, like a run without values.
-func (s *Server) handleDetectFields(w http.ResponseWriter, r *http.Request) {
+func (api *API) DetectFields(w http.ResponseWriter, r *http.Request) {
 	var req fieldsRequest
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+64*1024))
 	dec.DisallowUnknownFields()
@@ -78,13 +78,13 @@ func (s *Server) handleDetectFields(w http.ResponseWriter, r *http.Request) {
 		reply.Error(w, http.StatusNotFound, "the pipeline has no transform "+req.Transform)
 		return
 	}
-	def, ok := check.WithPluginTransforms(s.transforms, s.proj.Dir).Lookup(t.Type)
+	def, ok := check.WithPluginTransforms(api.Transforms, api.Proj.Dir).Lookup(t.Type)
 	if !ok || def.DetectFields == nil {
 		reply.Error(w, http.StatusBadRequest, "transform type "+t.Type+" cannot detect its fields")
 		return
 	}
 	res := fieldsResponse{}
-	project, err := s.proj.Load()
+	project, err := api.Proj.Load()
 	var diags model.Errors
 	if (err != nil && !errors.As(err, &diags)) || diags.HasErrors() {
 		reply.Error(w, http.StatusUnprocessableEntity, "the project has errors; check project.yaml")
@@ -100,17 +100,17 @@ func (s *Server) handleDetectFields(w http.ResponseWriter, r *http.Request) {
 	if env != nil {
 		res.Environment = env.Name
 	}
-	with, err := pipeline.ExpandConfig(t.With, model.PipelineScope(p, project, env, nil, s.secrets))
+	with, err := pipeline.ExpandConfig(t.With, model.PipelineScope(p, project, env, nil, api.Secrets))
 	if err != nil {
 		reply.Error(w, http.StatusUnprocessableEntity, "the configuration of "+t.ID+" cannot be resolved: "+err.Error())
 		return
 	}
 	res.Variables = hasVariables(t.With)
 	// Transforms of plugins get the connections they name resolved (S50b).
-	resolve, mask := runs.ConnectionResolver(project, env, s.secrets)
-	ctx := connection.WithResolver(paths.WithBase(r.Context(), s.proj.Dir), resolve)
+	resolve, mask := runs.ConnectionResolver(project, env, api.Secrets)
+	ctx := connection.WithResolver(paths.WithBase(r.Context(), api.Proj.Dir), resolve)
 	if res.Detection, err = def.DetectFields(ctx, with, transform.DetectLimit); err != nil {
-		problem := fieldsProblem{Error: mask.String(err.Error()), BaseDir: filepath.Clean(s.proj.Dir)}
+		problem := fieldsProblem{Error: mask.String(err.Error()), BaseDir: filepath.Clean(api.Proj.Dir)}
 		reply.JSON(w, http.StatusUnprocessableEntity, problem)
 		return
 	}

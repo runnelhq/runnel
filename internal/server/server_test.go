@@ -18,6 +18,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/connection"
+	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
 )
@@ -245,7 +246,7 @@ func TestDeleteFile(t *testing.T) {
 
 func TestCatalog(t *testing.T) {
 	_, s := newProject(t)
-	var c Catalog
+	var c editing.Catalog
 	rec := do(t, s, "GET", "/api/v1/catalog", "")
 	if err := json.Unmarshal(rec.Body.Bytes(), &c); err != nil || len(c.Actions) == 0 || c.Actions[0].Schema == nil {
 		t.Errorf("catalog %s, err %v", rec.Body, err)
@@ -409,7 +410,7 @@ func TestConnectionSchema(t *testing.T) {
 func TestConnectionList(t *testing.T) {
 	dir, s := newProject(t)
 	list := func() string {
-		var got struct{ Connections []connectionInfo }
+		var got struct{ Connections []editing.ConnectionInfo }
 		rec := do(t, s, "GET", "/api/v1/connections", "")
 		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || got.Connections == nil {
 			t.Fatalf("%s %v", rec.Body, err)

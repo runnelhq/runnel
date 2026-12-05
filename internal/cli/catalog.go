@@ -16,7 +16,7 @@ import (
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
 	"github.com/runnelhq/runnel/internal/schema"
-	"github.com/runnelhq/runnel/internal/server"
+	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/transform"
 	"github.com/runnelhq/runnel/internal/transforms"
 	"github.com/runnelhq/runnel/internal/version"
@@ -27,7 +27,7 @@ import (
 // the version. Releases attach it as runnel-catalog.json.
 type catalogReference struct {
 	Version string `json:"version"`
-	server.Catalog
+	editing.Catalog
 }
 
 // expressionsReference is the reference of expressions of a version: names and functions
@@ -35,7 +35,7 @@ type catalogReference struct {
 // it as runnel-expressions.json.
 type expressionsReference struct {
 	Version string `json:"version"`
-	server.Expressions
+	editing.Expressions
 }
 
 func newCatalogCommand() *cobra.Command {
@@ -61,11 +61,11 @@ func newCatalogCommand() *cobra.Command {
 			case expressions && len(args) > 0:
 				return fmt.Errorf("--expressions takes no type")
 			case expressions && asJSON:
-				return writeJSON(out, expressionsReference{Version: version.Version, Expressions: server.NewExpressions()})
+				return writeJSON(out, expressionsReference{Version: version.Version, Expressions: editing.NewExpressions()})
 			case expressions:
-				return printExpressions(out, server.NewExpressions())
+				return printExpressions(out, editing.NewExpressions())
 			case len(args) == 0 && asJSON:
-				c := server.NewCatalog(acts, trs)
+				c := editing.NewCatalog(acts, trs)
 				c.ConnectionTypes = conns.Descriptors()
 				return writeJSON(out, catalogReference{Version: version.Version, Catalog: c})
 			case len(args) == 0:
@@ -203,7 +203,7 @@ func printCatalog(w io.Writer, all []entry) error {
 }
 
 // printExpressions lists the names and functions of expressions, functions by group.
-func printExpressions(w io.Writer, ref server.Expressions) error {
+func printExpressions(w io.Writer, ref editing.Expressions) error {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	p := &printer{w: tw}
 	p.printf("names\n")

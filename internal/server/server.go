@@ -25,6 +25,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/secretstore"
+	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/health"
 	"github.com/runnelhq/runnel/internal/server/plugins"
@@ -94,8 +95,6 @@ type Server struct {
 	// stop is closed by Shutdown to end open event streams.
 	stop     chan struct{}
 	stopOnce sync.Once
-	// testing holds the names of connections being tested (one test each at a time).
-	testing sync.Map
 	// history keeps the runs of the project (ADR 0026); nil: in memory only.
 	history *history.Store
 	warn    func(string)
@@ -120,6 +119,7 @@ type Server struct {
 	secretAPI *secrets.API
 	pluginAPI *plugins.API
 	fileAPI   *files.API
+	editAPI   *editing.API
 	// now and diskFree are replaced by tests.
 	now      func() time.Time
 	diskFree func(dir string) (free, total uint64, err error)
@@ -169,6 +169,7 @@ func New(opts Options) (*Server, error) {
 	}
 	s.secretAPI = &secrets.API{Proj: proj, Store: s.secrets, Now: s.now, Info: s.info, Warn: s.warn}
 	s.pluginAPI = &plugins.API{Proj: proj, Info: s.info, Warn: s.warn}
+	s.editAPI = &editing.API{Proj: proj, Registry: opts.Registry, Transforms: opts.Transforms, Secrets: s.secrets, Runs: s.runs}
 	s.fileAPI = &files.API{Proj: proj, Registry: opts.Registry, Transforms: opts.Transforms}
 	if opts.HistoryDir != "" {
 		s.openHistory(opts.HistoryDir, opts.Log)
@@ -327,23 +328,23 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE "+APIPrefix+"/folders/{path...}", s.fileAPI.DeleteFolder)
 	mux.HandleFunc("POST "+APIPrefix+"/rename", s.fileAPI.Rename)
 	mux.HandleFunc("GET "+APIPrefix+"/references/{path...}", s.fileAPI.References)
-	mux.HandleFunc("GET "+APIPrefix+"/catalog", s.handleCatalog)
-	mux.HandleFunc("GET "+APIPrefix+"/schemas/{kind}", s.handleSchema)
+	mux.HandleFunc("GET "+APIPrefix+"/catalog", s.editAPI.ServeCatalog)
+	mux.HandleFunc("GET "+APIPrefix+"/schemas/{kind}", s.editAPI.Schema)
 	mux.HandleFunc("GET "+APIPrefix+"/variables", s.fileAPI.Variables)
-	mux.HandleFunc("GET "+APIPrefix+"/connections", s.handleConnections)
-	mux.HandleFunc("POST "+APIPrefix+"/connections/{name}/test", s.handleTestConnection)
-	mux.HandleFunc("POST "+APIPrefix+"/forms/edit", s.handleEditForm)
+	mux.HandleFunc("GET "+APIPrefix+"/connections", s.editAPI.Connections)
+	mux.HandleFunc("POST "+APIPrefix+"/connections/{name}/test", s.editAPI.TestConnection)
+	mux.HandleFunc("POST "+APIPrefix+"/forms/edit", s.editAPI.EditForm)
 	mux.HandleFunc("GET "+APIPrefix+"/secrets", s.secretAPI.List)
 	mux.HandleFunc("PUT "+APIPrefix+"/secrets/{name}", s.secretAPI.Set)
 	mux.HandleFunc("DELETE "+APIPrefix+"/secrets/{name}", s.secretAPI.Delete)
-	mux.HandleFunc("GET "+APIPrefix+"/expressions", s.handleExpressions)
-	mux.HandleFunc("POST "+APIPrefix+"/expressions/eval", s.handleEvaluate)
-	mux.HandleFunc("POST "+APIPrefix+"/validate", s.handleValidate)
-	mux.HandleFunc("POST "+APIPrefix+"/workflows/edit", s.handleEditWorkflow)
-	mux.HandleFunc("POST "+APIPrefix+"/pipelines/edit", s.handleEditPipeline)
-	mux.HandleFunc("POST "+APIPrefix+"/copy", s.handleCopy)
-	mux.HandleFunc("POST "+APIPrefix+"/pipelines/fields", s.handleDetectFields)
-	mux.HandleFunc("POST "+APIPrefix+"/preview", s.handlePreview)
+	mux.HandleFunc("GET "+APIPrefix+"/expressions", s.editAPI.ServeExpressions)
+	mux.HandleFunc("POST "+APIPrefix+"/expressions/eval", s.editAPI.Evaluate)
+	mux.HandleFunc("POST "+APIPrefix+"/validate", s.editAPI.Validate)
+	mux.HandleFunc("POST "+APIPrefix+"/workflows/edit", s.editAPI.EditWorkflow)
+	mux.HandleFunc("POST "+APIPrefix+"/pipelines/edit", s.editAPI.EditPipeline)
+	mux.HandleFunc("POST "+APIPrefix+"/copy", s.editAPI.Copy)
+	mux.HandleFunc("POST "+APIPrefix+"/pipelines/fields", s.editAPI.DetectFields)
+	mux.HandleFunc("POST "+APIPrefix+"/preview", s.editAPI.Preview)
 	mux.HandleFunc("POST "+APIPrefix+"/runs", s.handleStartRun)
 	mux.HandleFunc("GET "+APIPrefix+"/runs", s.handleListRuns)
 	mux.HandleFunc("GET "+APIPrefix+"/runs/{id}", s.handleGetRun)

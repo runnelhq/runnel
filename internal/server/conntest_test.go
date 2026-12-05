@@ -11,13 +11,14 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/secretstore"
+	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/server/secrets"
 )
 
-func testConnection(t *testing.T, s *Server, name, body string) (testResult, int) {
+func testConnection(t *testing.T, s *Server, name, body string) (editing.ConnectionTestResult, int) {
 	t.Helper()
 	rec := do(t, s, "POST", "/api/v1/connections/"+name+"/test", body)
-	var res testResult
+	var res editing.ConnectionTestResult
 	if rec.Code == http.StatusOK {
 		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
 			t.Fatalf("%s: %v", rec.Body, err)
@@ -71,9 +72,9 @@ func TestTestConnection(t *testing.T) {
 	if res, _ := testConnection(t, s, "missing", ""); res.OK || !strings.Contains(res.Message, "RUNNEL_TEST_NOT_SET is not set") {
 		t.Errorf("%+v", res)
 	}
-	old := testTimeout
-	testTimeout = 100 * time.Millisecond
-	t.Cleanup(func() { testTimeout = old })
+	old := editing.ConnectionTestTimeout
+	editing.ConnectionTestTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { editing.ConnectionTestTimeout = old })
 	if res, _ := testConnection(t, s, "slow", ""); res.OK || res.Message != "no answer within 100ms" {
 		t.Errorf("%+v", res)
 	}
@@ -82,9 +83,9 @@ func TestTestConnection(t *testing.T) {
 	expect(t, do(t, s, "POST", "/api/v1/connections/nope/test", ""), http.StatusNotFound, `connection \"nope\" not found`)
 	expect(t, do(t, s, "POST", "/api/v1/connections/db/test", `{"environment": "qa"}`), http.StatusBadRequest, `environment \"qa\" not found`)
 	expect(t, do(t, s, "POST", "/api/v1/connections/db/test", `{"environment": `), http.StatusBadRequest, "invalid request")
-	s.testing.Store("db", true)
+	s.editAPI.Testing.Store("db", true)
 	expect(t, do(t, s, "POST", "/api/v1/connections/db/test", ""), http.StatusConflict, "is being tested already")
-	s.testing.Delete("db")
+	s.editAPI.Testing.Delete("db")
 	expect(t, do(t, s, "POST", "/api/v1/connections/db/test", "", "Origin", "http://evil.example"), http.StatusForbidden, "other origins")
 }
 

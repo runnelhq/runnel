@@ -16,6 +16,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
@@ -29,13 +30,6 @@ type startRequest struct {
 	Trigger     string            `json:"trigger,omitempty"`
 	Environment string            `json:"environment,omitempty"`
 	Params      map[string]string `json:"params,omitempty"`
-}
-
-// startProblems is the response when a workflow cannot be started because of
-// problems in its files.
-type startProblems struct {
-	Error string `json:"error"`
-	validateResponse
 }
 
 func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
@@ -56,7 +50,7 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 		}
 		t, err := s.savedTrigger(req.Trigger)
 		if diags := (model.Errors)(nil); errors.As(err, &diags) {
-			reply.JSON(w, http.StatusUnprocessableEntity, startProblems{Error: "the trigger has problems; fix them first", validateResponse: s.response(diags)})
+			reply.JSON(w, http.StatusUnprocessableEntity, editing.StartProblems{Error: "the trigger has problems; fix them first", ValidateResponse: s.editAPI.Response(diags)})
 			return
 		}
 		if err != nil {
@@ -85,9 +79,9 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 	var diags model.Errors
 	switch {
 	case errors.As(err, &diags):
-		reply.JSON(w, http.StatusUnprocessableEntity, startProblems{
+		reply.JSON(w, http.StatusUnprocessableEntity, editing.StartProblems{
 			Error:            fmt.Sprintf("the %s cannot be started; fix the problems listed", kind),
-			validateResponse: s.response(diags),
+			ValidateResponse: s.editAPI.Response(diags),
 		})
 	case errors.As(err, new(*runs.LimitError)):
 		reply.Error(w, http.StatusTooManyRequests, err.Error())
@@ -437,5 +431,5 @@ type triggersResponse struct {
 
 func (s *Server) handleTriggers(w http.ResponseWriter, _ *http.Request) {
 	reply.JSON(w, http.StatusOK, triggersResponse{Triggers: s.triggers.List(), HTTP: s.triggers.HTTPAddress(), Off: s.triggers.Off(),
-		Environment: s.proj.Environment, Problems: s.response(s.triggers.Problems()).Problems})
+		Environment: s.proj.Environment, Problems: s.editAPI.Response(s.triggers.Problems()).Problems})
 }

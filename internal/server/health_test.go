@@ -56,7 +56,7 @@ func healthServer(t *testing.T, opts Options, files map[string]string) *Server {
 		}
 	}
 	waitFor(t, "the scheduler", func() bool {
-		return s.triggers.Running() && len(s.triggers.List())+len(health.ProblemFiles(s.response(s.triggers.Problems()).Problems)) == want
+		return s.triggers.Running() && len(s.triggers.List())+len(health.ProblemFiles(s.editAPI.Response(s.triggers.Problems()).Problems)) == want
 	})
 	return s
 }
