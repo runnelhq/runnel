@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -29,17 +30,27 @@ func TestServiceHistoryAndLog(t *testing.T) {
 			"  - { id: start, type: core.start }\n  - { id: wait, type: core.wait, with: { duration: 5m } }\n" +
 			"links:\n  - { from: start, to: wait }\n",
 	})
-	hist := filepath.Join(t.TempDir(), "history")
+	// The default folder of the history: only it is protected (an own --history-dir may be
+	// shared with runnel serve, ADR 0026). The test removes what it adds there.
+	hist := filepath.Join(os.Getenv("ProgramData"), "runnel", "history")
+	before := folderEntries(hist)
 	logFile := s.logFile()
 	t.Cleanup(func() {
+		_ = exec.Command(s.exe, "service", "stop", "--name", s.name).Run()
+		_ = exec.Command(s.exe, "service", "uninstall", "--name", s.name).Run()
+		for name := range folderEntries(hist) {
+			if !before[name] {
+				_ = os.RemoveAll(filepath.Join(hist, name))
+			}
+		}
 		_ = os.Remove(logFile)
 		for i := 1; i <= 5; i++ {
 			_ = os.Remove(logFile + "." + strconv.Itoa(i))
 		}
 	})
-	base := []string{"--editor", "--history-dir", hist}
+	base := []string{"--editor"}
 
-	// W65, W66: with the editor, a history folder of its own and the log in JSON.
+	// W65, W66: with the editor and the log in JSON.
 	out := s.runnel(append(s.installArgs(base...), "--log-format", "json", "--log-level", "debug", s.dir)...)
 	if !strings.Contains(out, "run history in "+hist) {
 		t.Errorf("install names no history folder:\n%s", out)
@@ -49,7 +60,7 @@ func TestServiceHistoryAndLog(t *testing.T) {
 
 	// W65: a run from the editor is in the history after stop and start.
 	id := s.startRun("workflows/tick.workflow.yaml")
-	s.waitRun(id, func(r runInfo) bool { return r.Status == "succeeded" })
+	s.waitRun(id, time.Minute, func(r runInfo) bool { return r.Status == "succeeded" })
 	s.runnel("service", "stop", "--name", s.name)
 	s.runnel("service", "start", "--name", s.name)
 	s.waitHealth(func(h health) bool { return h.Status == "ok" })
@@ -64,15 +75,17 @@ func TestServiceHistoryAndLog(t *testing.T) {
 	}
 
 	// W65: a run that is running when the process ends is failed after the restart (the
-	// recovery of the service starts it again after 10 seconds).
+	// recovery of the service starts it again after 10 seconds), once it has had no sign
+	// of life for 2 minutes (history.StaleAfter).
 	long := s.startRun("workflows/long.workflow.yaml")
-	s.waitRun(long, func(r runInfo) bool { return r.Status == "running" })
+	s.waitRun(long, time.Minute, func(r runInfo) bool { return r.Status == "running" })
 	pid := s.processID()
 	s.program("taskkill", "/F", "/PID", strconv.Itoa(int(pid)))
 	s.waitHealth(func(h health) bool { return h.Status == "ok" })
 	if s.processID() == pid {
 		t.Error("the service runs in the killed process")
 	}
+	s.waitRun(long, 3*time.Minute, func(r runInfo) bool { return r.Status != "running" })
 	if r := s.run(long); r.Status != "failed" || !strings.Contains(r.Error, "runnel stopped while the run was running") {
 		t.Errorf("run of the killed process: %+v", r)
 	}
@@ -102,7 +115,7 @@ func TestServiceHistoryAndLog(t *testing.T) {
 		t.Errorf("install without log options: %+v", res)
 	}
 	s.waitHealth(func(h health) bool { return h.Status == "ok" })
-	s.waitRun(s.startRun("workflows/tick.workflow.yaml"), func(r runInfo) bool { return r.Status == "succeeded" })
+	s.waitRun(s.startRun("workflows/tick.workflow.yaml"), time.Minute, func(r runInfo) bool { return r.Status == "succeeded" })
 	data, err = os.ReadFile(logFile)
 	if err != nil {
 		t.Fatal(err)
@@ -180,15 +193,25 @@ func (s *serviceTest) run(id string) runInfo {
 }
 
 // waitRun asks for a run until ok returns true.
-func (s *serviceTest) waitRun(id string, ok func(runInfo) bool) {
+func (s *serviceTest) waitRun(id string, timeout time.Duration, ok func(runInfo) bool) {
 	s.t.Helper()
 	var r runInfo
-	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+	for deadline := time.Now().Add(timeout); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
 		if r = s.run(id); ok(r) {
 			return
 		}
 	}
-	s.t.Fatalf("run %s not as expected after a minute: %+v", id, r)
+	s.t.Fatalf("run %s not as expected after %s: %+v", id, timeout, r)
+}
+
+// folderEntries returns the names in a folder; none if it is missing.
+func folderEntries(dir string) map[string]bool {
+	entries, _ := os.ReadDir(dir)
+	names := map[string]bool{}
+	for _, e := range entries {
+		names[e.Name()] = true
+	}
+	return names
 }
 
 // processID returns the process of the running service.
