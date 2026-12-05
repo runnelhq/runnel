@@ -114,3 +114,18 @@ jobs:
           fi
           gh release create "$VERSION" dist/*.zip dist/*.tar.gz dist/*.cdx.json \
             dist/runnel-catalog.json dist/runnel-expressions.json dist/SHA256SUMS "${flags[@]}"
+
+      # What a user checks after downloading (README "Herkunft prüfen", TESTPLAN W15): the archives of
+      # the published release match SHA256SUMS and their attestations were made by this workflow.
+      - name: Verify published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="$(mktemp -d)"
+          gh release download "$VERSION" --dir "$dir" --pattern '*.zip' --pattern '*.tar.gz' --pattern SHA256SUMS
+          (cd "$dir" && sha256sum --check --ignore-missing --strict SHA256SUMS)
+          workflow="$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          for f in "$dir"/*.zip "$dir"/*.tar.gz; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" --signer-workflow "$workflow"
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" --signer-workflow "$workflow" --predicate-type https://cyclonedx.org/bom
+          done
