@@ -75,6 +75,8 @@ jobs:
           pw="Rn1-$(openssl rand -hex 16)"
           echo "::add-mask::$pw"
           echo "DB_PASSWORD=$pw" >> "$GITHUB_ENV"
+          # The tests fail instead of skipping when the databases are missing.
+          echo "RUNNEL_TEST_DATABASES=required" >> "$GITHUB_ENV"
           docker run -d --name pg -e POSTGRES_PASSWORD="$pw" -e POSTGRES_DB=runnel_test -p 127.0.0.1:5432:5432 postgres:17.12-alpine
           docker run -d --name mssql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$pw" -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
       - uses: actions/checkout@v7
