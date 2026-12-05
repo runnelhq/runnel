@@ -320,8 +320,18 @@ func TestServeExampleManyCalls(t *testing.T) {
 			t.Fatalf("call %d: %d %s", i, r.status, r.body)
 		}
 	}
-	if ids := s.runIDs(t, "http:answer", ""); len(ids) != 0 {
-		t.Errorf("%d successful http runs in the list, want none (history: errors)", len(ids))
+	// The workflow goes on after its answer ("done"): a run may still be running and
+	// listed; once ended, the successful runs are not kept.
+	for deadline := time.Now().Add(10 * time.Second); ; {
+		ids := s.runIDs(t, "http:answer", "")
+		if len(ids) == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Errorf("%d successful http runs in the list, want none (history: errors)", len(ids))
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 	if d := s.waitRunDone(t, started.ID); d.Status != "succeeded" {
 		t.Errorf("editor run: %+v", d)
