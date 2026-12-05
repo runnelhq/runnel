@@ -3,7 +3,6 @@ package db
 import (
 	"context"
 	"os"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -17,14 +16,15 @@ import (
 )
 
 // testServer reads host:port:database:user:password of a database server from the
-// environment variable name. The CI starts the servers in containers on Linux
-// (.github/workflows/ci.yml), so there a missing variable fails the test instead of
-// skipping it; elsewhere the test is skipped.
+// environment variable name. The test job of .github/workflows/ci.yml starts the
+// servers in containers on Linux and sets RUNNEL_TEST_DATABASES=required, so there a
+// missing variable fails the test instead of skipping it; elsewhere (locally, in the
+// release workflow) the test is skipped.
 func testServer(t *testing.T, name, typ string, with map[string]any) connection.Resolved {
 	t.Helper()
 	spec := os.Getenv(name)
 	if spec == "" {
-		if os.Getenv("CI") != "" && runtime.GOOS == "linux" {
+		if os.Getenv("RUNNEL_TEST_DATABASES") == "required" {
 			t.Fatalf("%s is missing in the CI", name)
 		}
 		t.Skipf("%s is not set (host:port:database:user:password)", name)
