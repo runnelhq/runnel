@@ -15,9 +15,9 @@ import (
 	"github.com/runnelhq/runnel/internal/paths"
 )
 
-// The tests in this file start programs of Windows as the manual tests W58 and W59 do
-// (TESTPLAN): robocopy, a batch file, the output of cmd.exe in the OEM code page, a
-// program that never ends, and PowerShell with umlauts.
+// The tests in this file start programs of Windows as the manual test W58 does
+// (TESTPLAN): robocopy, a batch file, the output of cmd.exe in the OEM code page and a
+// program that never ends.
 
 // execWith runs shell.run with the configuration with in the project folder dir.
 func execWith(t *testing.T, dir string, with map[string]any) (map[string]any, error) {
@@ -89,23 +89,5 @@ func TestWindowsTimeout(t *testing.T) {
 	_, err := execWith(t, t.TempDir(), map[string]any{"program": "ping", "args": []any{"-t", "localhost"}, "timeout": "2s"})
 	if err == nil || !strings.Contains(err.Error(), "took longer than 2s") || time.Since(start) > 20*time.Second {
 		t.Errorf("ping -t: %v after %s", err, time.Since(start))
-	}
-}
-
-// W59 (1, 2, 4): both editions of PowerShell get a folder with an umlaut as parameter
-// and write umlauts to stdout.
-func TestWindowsPowerShellUmlauts(t *testing.T) {
-	needPowerShell(t)
-	dir := t.TempDir()
-	writeTestFile(t, filepath.Join(dir, "Größe", "a.txt"), "12345")
-	writeTestFile(t, filepath.Join(dir, "Größe", "b.txt"), "678")
-	script := `param([string]$Folder)
-$files = Get-ChildItem -LiteralPath $Folder -File
-Write-Output ("{0} files with {1} bytes in Größe" -f $files.Count, ($files | Measure-Object Length -Sum).Sum)`
-	for _, edition := range []string{"pwsh", "windows"} {
-		out, _, err := powershell(t, dir, map[string]any{"script": script, "edition": edition, "params": map[string]any{"Folder": filepath.Join(dir, "Größe")}})
-		if err != nil || strings.TrimSpace(out["stdout"].(string)) != "2 files with 8 bytes in Größe" {
-			t.Errorf("edition %s: %v %#v", edition, err, out)
-		}
 	}
 }

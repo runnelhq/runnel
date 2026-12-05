@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/csv"
 	"fmt"
 	"os"
 	"os/exec"
@@ -51,26 +50,24 @@ func schtasks(t *testing.T, args ...string) string {
 	return string(out)
 }
 
-// lastResult waits until the task has run and returns its last result.
+// lastResult waits until the task has run and returns its last result. The list
+// format, because the CSV of schtasks does not escape the quotes of the command.
 func lastResult(t *testing.T, task string) string {
 	t.Helper()
-	var last map[string]string
+	var out string
 	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(time.Second) {
-		rows, err := csv.NewReader(strings.NewReader(schtasks(t, "/query", "/tn", task, "/v", "/fo", "csv"))).ReadAll()
-		if err != nil || len(rows) < 2 {
-			t.Fatalf("schtasks /query: %v %v", rows, err)
-		}
-		last = map[string]string{}
-		for i, name := range rows[0] {
-			if i < len(rows[1]) {
-				last[name] = rows[1][i]
+		out = schtasks(t, "/query", "/tn", task, "/v", "/fo", "list")
+		fields := map[string]string{}
+		for line := range strings.Lines(out) {
+			if name, value, ok := strings.Cut(line, ":"); ok {
+				fields[strings.TrimSpace(name)] = strings.TrimSpace(value)
 			}
 		}
 		// 267011 (0x41303): the task has not run yet; 267009 (0x41301): it is running.
-		if r := last["Last Result"]; r != "" && r != "267011" && r != "267009" && last["Status"] != "Running" {
+		if r := fields["Last Result"]; r != "" && r != "267011" && r != "267009" && fields["Status"] != "Running" {
 			return r
 		}
 	}
-	t.Fatalf("task %s did not finish within a minute: %v", task, last)
+	t.Fatalf("task %s did not finish within a minute:\n%s", task, out)
 	return ""
 }
