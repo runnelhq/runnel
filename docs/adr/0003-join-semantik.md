@@ -151,3 +151,23 @@ Ergänzende Festlegungen aus der Implementierung (`internal/engine/workflow/sche
 - **Editor:** Symbol am Knoten und Auswahl im Eigenschaftsfenster bzw. im Formular von `project.yaml` folgen nach
   einem Mockup (Backlog). Bis dahin zeigt der Editor den Wert unverändert an (Schild „join: allSucceeded“ am Knoten,
   zusätzliche Wahl mit dem Rohwert) und ändert ihn nicht.
+
+## Nachtrag 2026-12-05 (K4): Joins hinter Schleifen
+
+Entscheidung des Maintainers vor 1.0: Das Verhalten aus „Umsetzung (S06)“ bleibt und gehört zur Zusage an die
+Ausführungssemantik ([ADR 0029](0029-stabilitaet-versionen.md)).
+
+- **Verhalten:** Ein Schleifen-Link setzt nur die Link-Zustände und Join-Markierungen hinter seinem Ziel zurück. Links,
+  die aus dem Schleifenkörper herausführen, werden in jedem Durchlauf ausgewertet, nicht erst nach dem letzten. Ein
+  Join außerhalb der Schleife mit einem Eingang aus ihr sieht daher schon das Ergebnis eines Zwischendurchlaufs.
+  Beispiel: Folgt einem fehlgeschlagenen `check` sowohl die Wiederholung als auch ein Fehler-Link zu `report`
+  (`join: all`, zweiter Eingang von außerhalb), startet `report` schon nach dem ersten Fehlschlag.
+- **Prüfung:** `runnel validate` (und der Editor) warnt an einem Link, der aus dem Schleifenkörper in eine Action mit
+  mehreren eingehenden Links führt: „… leads out of the loop of link #n into the join of action …“. Der
+  Schleifenkörper sind die Actions auf einem Weg vom Ziel zum Ausgangspunkt des Schleifen-Links. Ein einzelner Link aus
+  der Schleife (der übliche Ausgang nach dem letzten Durchlauf) bleibt ohne Warnung.
+- **Empfehlung:** Für die Wiederholung einer einzelnen Action `retry` statt einer Schleife; Joins hinter einer Schleife
+  nur an Links, die erst nach dem letzten Durchlauf feuern.
+- **Verworfen:** Links aus der Schleife bis zu ihrem Ende zurückhalten. Das bräuchte eine genaue Bestimmung des
+  Schleifenkörpers zur Laufzeit und änderte die Semantik kurz vor dem Release Candidate; der häufige Fall ist mit
+  `retry` abgedeckt.

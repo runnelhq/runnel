@@ -21,6 +21,7 @@ func (w *Workflow) Validate() Errors {
 	v.checkActions()
 	v.checkLinks()
 	v.checkCycles()
+	v.checkLoopJoins()
 	v.checkReachability()
 	v.checkLayout()
 	v.diags.Sort()
@@ -186,6 +187,54 @@ func (v *graphValidator) checkCycles() {
 				"%s is marked as loop link but does not lead back to an earlier action", linkLabel(li, l))
 		}
 	}
+}
+
+// checkLoopJoins warns about joins outside a loop with a link from inside it (K4):
+// the results of every iteration already count for such a join, not only those of the
+// last one (ADR 0003, "Umsetzung (S06)", Nachtrag K4).
+func (v *graphValidator) checkLoopJoins() {
+	links := v.activeLinks(false)
+	succ := v.successors(links)
+	incoming := map[string][]int{}
+	for _, li := range links {
+		to := v.w.Links[li].To
+		incoming[to] = append(incoming[to], li)
+	}
+	warned := map[string]bool{}
+	for _, li := range v.activeLinks(true) {
+		loop := v.w.Links[li]
+		if !loop.Loop {
+			continue
+		}
+		body := v.loopBody(succ, loop)
+		for _, a := range v.w.Actions {
+			in := incoming[a.ID]
+			if body[a.ID] || warned[a.ID] || len(in) < 2 {
+				continue
+			}
+			for _, ii := range in {
+				if from := v.w.Links[ii].From; body[from] {
+					warned[a.ID] = true
+					v.warnf(fmt.Sprintf("$.links[%d]", ii),
+						"%s leads out of the loop of link #%d into the join of action %q: the results of every iteration already count for this join, not only those of the last one; to repeat a single action, use retry instead of a loop",
+						linkLabel(ii, v.w.Links[ii]), li+1, a.ID)
+					break
+				}
+			}
+		}
+	}
+}
+
+// loopBody returns the actions of the loop closed by the loop link l: those on a path
+// from its target to its source.
+func (v *graphValidator) loopBody(succ map[string][]int, l Link) map[string]bool {
+	body := map[string]bool{l.To: true, l.From: true}
+	for _, a := range v.w.Actions {
+		if reaches(succ, v.w.Links, l.To, a.ID) && reaches(succ, v.w.Links, a.ID, l.From) {
+			body[a.ID] = true
+		}
+	}
+	return body
 }
 
 // reaches reports whether "to" can be reached from "from" following the given adjacency list.

@@ -1,0 +1,1 @@
+loop-joins.workflow.yaml:20:7: warning: link #6 (check → report) leads out of the loop of link #5 into the join of action "report": the results of every iteration already count for this join, not only those of the last one; to repeat a single action, use retry instead of a loop
