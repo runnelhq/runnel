@@ -77,6 +77,14 @@ test("shows problems at the actions and jumps to the YAML line", async ({ page }
   await page.getByRole("button", { name: "Hide properties" }).click();
   const dialog = page.getByRole("dialog", { name: "Problems of fetch-b" });
   await expect(dialog).toContainText('unknown action type "core.wiat"');
+  // TEMP diagnostics for Firefox
+  console.log("DIAG", JSON.stringify({
+    dialog: await dialog.boundingBox(),
+    button: await dialog.getByRole("button", { name: "Show in YAML ›" }).boundingBox(),
+    canvas: await canvas.boundingBox(),
+    node: await canvas.getByTestId("node-fetch-b").boundingBox(),
+    html: await dialog.evaluate((el) => el.outerHTML),
+  }));
   await dialog.getByRole("button", { name: "Show in YAML ›" }).click();
 
   // The YAML view (E9) puts the cursor on the line.
