@@ -3,11 +3,13 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -92,5 +94,51 @@ func TestInterrupt(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), `workflow "wait" cancelled after`) || !strings.Contains(errOut.String(), "Cancelling...") {
 		t.Errorf("output:\n%s%s", out.String(), errOut.String())
+	}
+}
+
+// TestExitCodes runs runnel with the examples as a user does in a console (W2–W6,
+// W16): the exit code reaches the shell, the output arrives on stdout and stderr.
+func TestExitCodes(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	examples := filepath.Join("..", "..", "examples")
+	hello := filepath.Join(examples, "hello", "workflows", "hello.workflow.yaml")
+	for _, tt := range []struct {
+		args   []string
+		code   int
+		stdout string
+		stderr string
+	}{
+		{[]string{"validate", filepath.Join(examples, "hello")}, 0, ": 0 errors, 0 warnings", ""},
+		{[]string{"validate", filepath.Join(examples, "broken")}, 1, "error:", ""},
+		{[]string{"run", "--history", "none", "--param", "GREETING=Moin", hello}, 0, `output MESSAGE = "Moin, World!"`, ""},
+		{[]string{"run", "--history", "none", "--param", "GREETING=Servus", hello}, 2, "", "GREETING"},
+		{[]string{"catalog", "core.log"}, 0, "message", ""},
+		{[]string{"catalog", "--json"}, 0, `"core.log"`, ""},
+		{[]string{"no-such-command"}, 2, "", "unknown command"},
+	} {
+		t.Run(strings.Join(tt.args[:1], " "), func(t *testing.T) {
+			cmd := exec.Command(exe, tt.args...)
+			dir := t.TempDir()
+			cmd.Env = append(os.Environ(), asRunnel+"=1", "LOCALAPPDATA="+dir, "XDG_STATE_HOME="+dir)
+			var stdout, stderr bytes.Buffer
+			cmd.Stdout, cmd.Stderr = &stdout, &stderr
+			err := cmd.Run()
+			if _, ok := errors.AsType[*exec.ExitError](err); err != nil && !ok {
+				t.Fatalf("runnel %v: %v", tt.args, err)
+			}
+			if code := cmd.ProcessState.ExitCode(); code != tt.code {
+				t.Errorf("runnel %v: exit code %d, want %d\n%s%s", tt.args, code, tt.code, stdout.String(), stderr.String())
+			}
+			if !strings.Contains(stdout.String(), tt.stdout) || !strings.Contains(stderr.String(), tt.stderr) {
+				t.Errorf("runnel %v: stdout %q, stderr %q, want %q and %q", tt.args, stdout.String(), stderr.String(), tt.stdout, tt.stderr)
+			}
+			if slices.Contains(tt.args, "--json") && !json.Valid(stdout.Bytes()) {
+				t.Errorf("runnel %v: no valid JSON", tt.args)
+			}
+		})
 	}
 }
