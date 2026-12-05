@@ -11,6 +11,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/server/reply"
 )
 
 // testTimeout limits a test of a connection (ADR 0022, section 8).
@@ -38,16 +39,16 @@ func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	var req testRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
-	p, err := s.loadProject()
+	p, err := s.proj.Load()
 	if err != nil {
-		writeError(w, http.StatusUnprocessableEntity, "the project cannot be read; see Problems")
+		reply.Error(w, http.StatusUnprocessableEntity, "the project cannot be read; see Problems")
 		return
 	}
 	if p.Connections[name] == nil {
-		writeError(w, http.StatusNotFound, fmt.Sprintf("connection %q not found, or its file has errors (see Problems)", name))
+		reply.Error(w, http.StatusNotFound, fmt.Sprintf("connection %q not found, or its file has errors (see Problems)", name))
 		return
 	}
 	env := req.Environment
@@ -55,22 +56,22 @@ func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 		env = p.DefaultEnvironment
 	}
 	if env != "" && p.Environments[env] == nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("environment %q not found", env))
+		reply.Error(w, http.StatusBadRequest, fmt.Sprintf("environment %q not found", env))
 		return
 	}
 	if _, busy := s.testing.LoadOrStore(name, true); busy {
-		writeError(w, http.StatusConflict, fmt.Sprintf("connection %s is being tested already", name))
+		reply.Error(w, http.StatusConflict, fmt.Sprintf("connection %s is being tested already", name))
 		return
 	}
 	defer s.testing.Delete(name)
 
-	ctx, cancel := context.WithTimeout(paths.WithBase(r.Context(), s.dir), testTimeout)
+	ctx, cancel := context.WithTimeout(paths.WithBase(r.Context(), s.proj.Dir), testTimeout)
 	defer cancel()
 	start := time.Now()
 	res := testResult{Environment: env}
 	c, mask, err := runs.ResolveConnection(ctx, p, env, name, s.secrets)
 	if err == nil {
-		res.Message, err = runs.TestConnection(ctx, s.dir, c, mask)
+		res.Message, err = runs.TestConnection(ctx, s.proj.Dir, c, mask)
 	}
 	res.DurationMS = time.Since(start).Milliseconds()
 	switch {
@@ -85,5 +86,5 @@ func (s *Server) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 	if mask != nil {
 		res.Message = mask.String(res.Message)
 	}
-	writeJSON(w, http.StatusOK, res)
+	reply.JSON(w, http.StatusOK, res)
 }

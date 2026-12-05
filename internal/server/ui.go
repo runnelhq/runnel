@@ -8,6 +8,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/version"
 )
 
@@ -27,7 +28,7 @@ func (s *Server) handleUI(w http.ResponseWriter, r *http.Request) { serveUI(s.ui
 func serveUI(ui fs.FS, w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
-		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		reply.Error(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	h := w.Header()
@@ -60,5 +61,5 @@ func serveUI(ui fs.FS, w http.ResponseWriter, r *http.Request) {
 }
 
 func handleVersion(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, version.Get())
+	reply.JSON(w, http.StatusOK, version.Get())
 }

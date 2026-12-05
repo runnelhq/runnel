@@ -137,7 +137,7 @@ func TestMetrics(t *testing.T) {
 		}
 	}
 	// No paths, names of files, workflows or triggers.
-	for _, secret := range []string{s.dir, filepath.ToSlash(s.dir), "nightly", "broken", "wait.workflow", "workflows/", "triggers/", "boom", "demo"} {
+	for _, secret := range []string{s.proj.Dir, filepath.ToSlash(s.proj.Dir), "nightly", "broken", "wait.workflow", "workflows/", "triggers/", "boom", "demo"} {
 		if strings.Contains(rec.Body.String(), secret) {
 			t.Errorf("metrics contain %q", secret)
 		}

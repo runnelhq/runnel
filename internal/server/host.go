@@ -15,6 +15,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/scaffold"
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/version"
 	"github.com/runnelhq/runnel/internal/webui"
 )
@@ -58,7 +59,7 @@ func Open(opts Options) (*Host, error) {
 	mux.HandleFunc("GET "+APIPrefix+"/metrics", h.handleMetrics)
 	mux.HandleFunc("GET /metrics", h.handleMetrics)
 	mux.HandleFunc(APIPrefix+"/", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusConflict, apiError{Error: "there is no project in this folder yet; create one first", Code: CodeNoProject})
+		reply.JSON(w, http.StatusConflict, reply.Body{Error: "there is no project in this folder yet; create one first", Code: CodeNoProject})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { serveUI(opts.UI, w, r) })
 	h.empty = mux
@@ -130,7 +131,7 @@ func (h *Host) Handler() http.Handler {
 				p.ServeHTTP(w, r)
 				return
 			}
-			writeJSON(w, http.StatusNotFound, apiError{Error: EditorOffText, Code: CodeEditorOff})
+			reply.JSON(w, http.StatusNotFound, reply.Body{Error: EditorOffText, Code: CodeEditorOff})
 		}))
 	}
 	mux := http.NewServeMux()
@@ -168,7 +169,7 @@ func (h *Host) handleGetProject(w http.ResponseWriter, _ *http.Request) {
 		st.DefaultName = scaffold.DefaultName(h.opts.Dir)
 		st.Empty, _ = scaffold.IsEmpty(h.opts.Dir)
 	}
-	writeJSON(w, http.StatusOK, st)
+	reply.JSON(w, http.StatusOK, st)
 }
 
 // createRequest is the body of POST /project; the folder is the server's, never one
@@ -193,50 +194,50 @@ func (h *Host) handleCreateProject(w http.ResponseWriter, r *http.Request) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil && !errors.Is(err, io.EOF) {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			writeError(w, http.StatusRequestEntityTooLarge, "request too large")
+			reply.Error(w, http.StatusRequestEntityTooLarge, "request too large")
 			return
 		}
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	switch {
 	case h.stopped:
-		writeError(w, http.StatusServiceUnavailable, "the server is shutting down")
+		reply.Error(w, http.StatusServiceUnavailable, "the server is shutting down")
 		return
 	case h.srv != nil || h.hasProjectFile():
-		writeJSON(w, http.StatusConflict, apiError{Error: "this folder already has a project", Code: CodeProjectExists})
+		reply.JSON(w, http.StatusConflict, reply.Body{Error: "this folder already has a project", Code: CodeProjectExists})
 		return
 	}
 	res, err := scaffold.Create(h.opts.Dir, scaffold.Options{Name: req.Name, Force: req.Force})
 	switch {
 	case errors.Is(err, scaffold.ErrInvalidName):
-		writeJSON(w, http.StatusBadRequest, apiError{Error: err.Error(), Code: CodeInvalidName})
+		reply.JSON(w, http.StatusBadRequest, reply.Body{Error: err.Error(), Code: CodeInvalidName})
 		return
 	case errors.Is(err, scaffold.ErrNotEmpty):
-		writeJSON(w, http.StatusConflict, apiError{Error: "the folder is not empty; add the project files to the existing ones, " +
+		reply.JSON(w, http.StatusConflict, reply.Body{Error: "the folder is not empty; add the project files to the existing ones, " +
 			"or use an empty folder", Code: CodeNotEmpty})
 		return
 	case err != nil:
 		h.warnf("cannot create a project in %s: %v", h.opts.Dir, err)
-		writeError(w, http.StatusInternalServerError, "cannot create the project files (see the server log)")
+		reply.Error(w, http.StatusInternalServerError, "cannot create the project files (see the server log)")
 		return
 	}
 	if err := h.open(); err != nil {
 		h.warnf("cannot open the new project in %s: %v", h.opts.Dir, err)
-		writeError(w, http.StatusInternalServerError, "the project was created but cannot be opened (see the server log)")
+		reply.Error(w, http.StatusInternalServerError, "the project was created but cannot be opened (see the server log)")
 		return
 	}
 	h.logf("created project %q in %s; serving it now", res.Name, h.opts.Dir)
-	writeJSON(w, http.StatusCreated, createResponse{Name: res.Name, Dir: h.opts.Dir, Created: res.Created, Skipped: append([]string{}, res.Skipped...)})
+	reply.JSON(w, http.StatusCreated, createResponse{Name: res.Name, Dir: h.opts.Dir, Created: res.Created, Skipped: append([]string{}, res.Skipped...)})
 }
 
 // handleHealth answers GET /health while there is no project: "degraded" with the check
 // "project", so that monitoring sees a server that runs nothing.
 func (h *Host) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, h.health())
+	reply.JSON(w, http.StatusOK, h.health())
 }
 
 // handleMetrics answers GET /metrics while there is no project: version, start and disk.

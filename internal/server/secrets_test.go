@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/secretstore"
+	"github.com/runnelhq/runnel/internal/server/reply"
 )
 
 const (
@@ -68,9 +69,9 @@ func secretsOf(t *testing.T, s *Server) secretsInfo {
 	return info
 }
 
-func errorBody(t *testing.T, body []byte) apiError {
+func errorBody(t *testing.T, body []byte) reply.Body {
 	t.Helper()
-	var e apiError
+	var e reply.Body
 	if err := json.Unmarshal(body, &e); err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +197,7 @@ func TestSetSecretRejected(t *testing.T) {
 		})
 	}
 	user, _ := secretstore.User()
-	if list, _ := user.List(s.dir); len(list) != 0 {
+	if list, _ := user.List(s.proj.Dir); len(list) != 0 {
 		t.Errorf("stored after rejections: %+v", list)
 	}
 	if log.String() != "" {

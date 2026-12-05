@@ -98,7 +98,7 @@ func TestHealthOK(t *testing.T) {
 		"triggers/often.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: often\ntype: interval\ntarget: workflows/wait.workflow.yaml\nwith: { every: 1h }\n",
 	})
 	h := getHealth(t, s, http.StatusOK)
-	if h.Status != HealthOK || h.Project.Name != "demo" || h.Project.Dir != s.dir || h.Version == "" || h.StartedAt.IsZero() {
+	if h.Status != HealthOK || h.Project.Name != "demo" || h.Project.Dir != s.proj.Dir || h.Version == "" || h.StartedAt.IsZero() {
 		t.Errorf("health %+v", h)
 	}
 	if !h.Scheduler.Running || h.Scheduler.Triggers != 1 || h.Scheduler.Active != 1 || len(h.Scheduler.Problems) != 0 {

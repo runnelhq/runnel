@@ -13,6 +13,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/secretstore"
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/vars"
 )
 
@@ -84,7 +85,7 @@ type localValue struct {
 func (s *Server) handleSecrets(w http.ResponseWriter, _ *http.Request) {
 	info := secretsInfo{Environments: []string{}, Secrets: []secretInfo{}, Local: localInfo{Store: "user", Unused: []localValue{}}}
 	byRef := map[string]*secretInfo{}
-	truncated, err := s.walkYAML(func(p string, data []byte) {
+	truncated, err := s.proj.WalkYAML(func(p string, data []byte) {
 		uses, err := model.ScanSecrets(p, data)
 		if err != nil {
 			return // a broken file has no uses
@@ -100,12 +101,12 @@ func (s *Server) handleSecrets(w http.ResponseWriter, _ *http.Request) {
 		}
 	})
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	info.Truncated = truncated
 	local := s.readLocal(&info.Local)
-	p, _ := model.LoadProject(s.dir)
+	p, _ := model.LoadProject(s.proj.Dir)
 	envs := []string{""}
 	if p != nil && len(p.Environments) > 0 {
 		info.Environments = p.EnvironmentNames()
@@ -136,7 +137,7 @@ func (s *Server) handleSecrets(w http.ResponseWriter, _ *http.Request) {
 		}
 		slices.SortFunc(info.Local.Unused, func(a, b localValue) int { return strings.Compare(a.Name, b.Name) })
 	}
-	writeJSON(w, http.StatusOK, info)
+	reply.JSON(w, http.StatusOK, info)
 }
 
 // readLocal lists the values of the project in the local store and fills the description
@@ -149,7 +150,7 @@ func (s *Server) readLocal(info *localInfo) map[string]secretstore.Info {
 			info.Store = "service"
 		}
 		info.ReadOnly = secretsReadOnly(store)
-		list, err = store.List(s.dir)
+		list, err = store.List(s.proj.Dir)
 	}
 	if err != nil {
 		info.Error = "the local secret store cannot be read; details are in the server log"
@@ -231,37 +232,37 @@ func (s *Server) handleSetSecret(w http.ResponseWriter, r *http.Request) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the value is larger than %d MB", secretstore.MaxValue>>20))
+			reply.Error(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the value is larger than %d MB", secretstore.MaxValue>>20))
 			return
 		}
 		if errors.Is(err, io.EOF) {
 			err = errors.New("no body")
 		}
-		writeError(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return
 	}
 	switch {
 	case len(req.Value) > secretstore.MaxValue:
-		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the value is larger than %d MB", secretstore.MaxValue>>20))
+		reply.Error(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the value is larger than %d MB", secretstore.MaxValue>>20))
 		return
 	case req.Value == "":
-		writeError(w, http.StatusBadRequest, "the value is empty")
+		reply.Error(w, http.StatusBadRequest, "the value is empty")
 		return
 	}
 	if err := s.checkLocal(req.Environment, req.Store); err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	now := s.now()
 	s.secretMu.Lock()
-	err := store.Set(s.dir, name, req.Value, now)
+	err := store.Set(s.proj.Dir, name, req.Value, now)
 	s.secretMu.Unlock()
 	if err != nil {
 		s.writeStoreErr(w, "the value was not stored", err)
 		return
 	}
 	s.info(fmt.Sprintf("secret %s set in the local secret store (editor)", name))
-	writeJSON(w, http.StatusOK, setSecretResponse{Name: name, Store: model.SecretStoreLocal, Updated: stamp(now)})
+	reply.JSON(w, http.StatusOK, setSecretResponse{Name: name, Store: model.SecretStoreLocal, Updated: stamp(now)})
 }
 
 // handleDeleteSecret removes the value of a secret from the local store of the project.
@@ -271,14 +272,14 @@ func (s *Server) handleDeleteSecret(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.secretMu.Lock()
-	deleted, err := store.Delete(s.dir, name)
+	deleted, err := store.Delete(s.proj.Dir, name)
 	s.secretMu.Unlock()
 	switch {
 	case err != nil:
 		s.writeStoreErr(w, "the value was not deleted", err)
 		return
 	case !deleted:
-		writeError(w, http.StatusNotFound, fmt.Sprintf("secret %s is not set in the local secret store of this project", name))
+		reply.Error(w, http.StatusNotFound, fmt.Sprintf("secret %s is not set in the local secret store of this project", name))
 		return
 	}
 	s.info(fmt.Sprintf("secret %s deleted from the local secret store (editor)", name))
@@ -289,17 +290,17 @@ func (s *Server) handleDeleteSecret(w http.ResponseWriter, r *http.Request) {
 func (s *Server) secretFor(w http.ResponseWriter, r *http.Request) (string, *secretstore.Store, bool) {
 	name := r.PathValue("name")
 	if !vars.ValidSecretName(name) {
-		writeError(w, http.StatusBadRequest, "invalid secret name (letters, digits, ., - and _)")
+		reply.Error(w, http.StatusBadRequest, "invalid secret name (letters, digits, ., - and _)")
 		return "", nil, false
 	}
 	store, err := s.secrets()
 	if err != nil {
 		s.warn("the local secret store cannot be found: " + err.Error())
-		writeError(w, http.StatusInternalServerError, "the local secret store cannot be found; details are in the server log")
+		reply.Error(w, http.StatusInternalServerError, "the local secret store cannot be found; details are in the server log")
 		return "", nil, false
 	}
 	if secretsReadOnly(store) == "service" {
-		writeJSON(w, http.StatusForbidden, apiError{Code: CodeSecretsReadOnly,
+		reply.JSON(w, http.StatusForbidden, reply.Body{Code: CodeSecretsReadOnly,
 			Error: "Runnel runs as the Windows service: an administrator sets its secrets in a console with runnel secret set " + name + " --service"})
 		return "", nil, false
 	}
@@ -310,14 +311,14 @@ func (s *Server) secretFor(w http.ResponseWriter, r *http.Request) (string, *sec
 // reference) goes to the local store: Runnel only writes there (ADR 0022).
 func (s *Server) checkLocal(environment, store string) error {
 	if store == "" {
-		p, err := model.LoadProject(s.dir)
+		p, err := model.LoadProject(s.proj.Dir)
 		if err != nil {
-			return errorf(http.StatusUnprocessableEntity, "%s has errors (see Problems)", model.ProjectFile)
+			return reply.Errorf(http.StatusUnprocessableEntity, "%s has errors (see Problems)", model.ProjectFile)
 		}
 		var env *model.Environment
 		if environment != "" {
 			if env = p.Environments[environment]; env == nil {
-				return errorf(http.StatusBadRequest, "unknown environment %q", environment)
+				return reply.Errorf(http.StatusBadRequest, "unknown environment %q", environment)
 			}
 		}
 		store = model.DefaultSecretStore(p, env)
@@ -332,8 +333,7 @@ func (s *Server) checkLocal(environment, store string) error {
 	case model.SecretStoreInline:
 		hint = ": the value is plain text under secrets: in the file of the environment or project.yaml"
 	}
-	return &httpError{status: http.StatusConflict, code: CodeNotLocal,
-		msg: fmt.Sprintf("the secret comes from the secret store %s, not local; the editor only sets values in the local store%s", store, hint)}
+	return reply.Coded(http.StatusConflict, CodeNotLocal, fmt.Sprintf("the secret comes from the secret store %s, not local; the editor only sets values in the local store%s", store, hint))
 }
 
 // writeStoreErr answers an error of the local store: problems with the key as they are
@@ -341,12 +341,12 @@ func (s *Server) checkLocal(environment, store string) error {
 func (s *Server) writeStoreErr(w http.ResponseWriter, what string, err error) {
 	switch {
 	case errors.Is(err, secretstore.ErrNoKey), errors.Is(err, secretstore.ErrInvalidKey):
-		writeJSON(w, http.StatusServiceUnavailable, apiError{Code: CodeSecretKey, Error: what + ". " + upperFirst(err.Error()) + ", then restart runnel serve"})
+		reply.JSON(w, http.StatusServiceUnavailable, reply.Body{Code: CodeSecretKey, Error: what + ". " + upperFirst(err.Error()) + ", then restart runnel serve"})
 	case errors.Is(err, secretstore.ErrOtherKey):
-		writeJSON(w, http.StatusConflict, apiError{Code: CodeOtherKey, Error: what + ": " + err.Error()})
+		reply.JSON(w, http.StatusConflict, reply.Body{Code: CodeOtherKey, Error: what + ": " + err.Error()})
 	default:
 		s.warn(fmt.Sprintf("%s in the local secret store: %v", what, err))
-		writeError(w, http.StatusInternalServerError, what+": the local secret store cannot be written; details are in the server log")
+		reply.Error(w, http.StatusInternalServerError, what+": the local secret store cannot be written; details are in the server log")
 	}
 }
 

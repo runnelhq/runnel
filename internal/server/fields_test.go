@@ -17,7 +17,7 @@ func fieldsBody(t *testing.T, content, transform string) string {
 // with the path resolved from the default of a parameter (S46).
 func TestDetectFields(t *testing.T) {
 	s := pipelineServer(t)
-	file := filepath.Join(s.dir, "data", "in.csv")
+	file := filepath.Join(s.proj.Dir, "data", "in.csv")
 	content := strings.Replace(pipelineYAML, "transforms:\n", "parameters:\n  - name: INPUT\n    default: "+mustJSON(t, file)+"\ntransforms:\n", 1)
 	content = strings.Replace(content, "path: data/in.csv", "path: ${INPUT}", 1)
 	rec := do(t, s, "POST", "/api/v1/pipelines/fields", fieldsBody(t, content, "read"))

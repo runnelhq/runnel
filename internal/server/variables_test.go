@@ -111,8 +111,8 @@ func TestVariablesWithoutEnvironments(t *testing.T) {
 
 func TestVariablesLimits(t *testing.T) {
 	_, s := newProject(t)
-	defer func(n int) { maxVariableFiles = n }(maxVariableFiles)
-	maxVariableFiles = 1
+	defer func(n int) { s.proj.ScanFiles = n }(s.proj.ScanFiles)
+	s.proj.ScanFiles = 1
 	var got variablesInfo
 	if err := json.Unmarshal(do(t, s, "GET", "/api/v1/variables", "").Body.Bytes(), &got); err != nil || !got.Truncated {
 		t.Errorf("truncated: %+v, %v", got, err)

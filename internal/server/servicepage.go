@@ -61,7 +61,7 @@ func (s *Server) servePage(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	// json.Marshal escapes <, > and &, so the data cannot end the script element.
-	data, err := json.Marshal(servicePageData{ServicePage: *s.service, Dir: s.dir, Version: version.Version})
+	data, err := json.Marshal(servicePageData{ServicePage: *s.service, Dir: s.proj.Dir, Version: version.Version})
 	if err != nil {
 		return false
 	}

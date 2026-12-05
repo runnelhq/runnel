@@ -12,6 +12,8 @@ import (
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/schema"
+	"github.com/runnelhq/runnel/internal/server/project"
+	"github.com/runnelhq/runnel/internal/server/reply"
 )
 
 // Renaming and moving files and folders (E11, E12) and the references other files make
@@ -65,38 +67,38 @@ type renameResponse struct {
 // name exists. References given in the request are changed to the new path (E12).
 func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 	var req renameRequest
-	if !decodeSmall(w, r, &req) {
+	if !reply.DecodeSmall(w, r, &req) {
 		return
 	}
-	from, err := filePath(req.From)
+	from, err := project.Path(req.From)
 	if err == nil {
-		req.To, err = filePath(req.To)
+		req.To, err = project.Path(req.To)
 	}
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
 	to := req.To
 	switch {
 	case from == to:
-		writeError(w, http.StatusBadRequest, "the new name is the old one")
+		reply.Error(w, http.StatusBadRequest, "the new name is the old one")
 		return
 	case from == model.ProjectFile:
-		writeError(w, http.StatusConflict, projectFileNeeded)
+		reply.Error(w, http.StatusConflict, projectFileNeeded)
 		return
 	case strings.HasPrefix(to, from+"/"):
-		writeError(w, http.StatusBadRequest, "a folder cannot be moved into itself")
+		reply.Error(w, http.StatusBadRequest, "a folder cannot be moved into itself")
 		return
 	}
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
-	if _, err := s.root.Stat(filepath.FromSlash(from)); err != nil {
-		writeErr(w, err)
+	s.proj.Lock()
+	defer s.proj.Unlock()
+	if _, err := s.proj.Root.Stat(filepath.FromSlash(from)); err != nil {
+		reply.Err(w, err)
 		return
 	}
 	// Only a different case of the same name may exist (Windows ignores case).
-	if _, err := s.root.Stat(filepath.FromSlash(to)); err == nil && !strings.EqualFold(from, to) {
-		writeError(w, http.StatusConflict, to+" already exists")
+	if _, err := s.proj.Root.Stat(filepath.FromSlash(to)); err == nil && !strings.EqualFold(from, to) {
+		reply.Error(w, http.StatusConflict, to+" already exists")
 		return
 	}
 	// The references are found before the move, at the old paths.
@@ -105,20 +107,20 @@ func (s *Server) handleRename(w http.ResponseWriter, r *http.Request) {
 		refs = s.references(from)
 	}
 	if dir := path.Dir(to); dir != "." {
-		if err := s.root.MkdirAll(filepath.FromSlash(dir), 0o755); err != nil {
-			writeErr(w, err)
+		if err := s.proj.Root.MkdirAll(filepath.FromSlash(dir), 0o755); err != nil {
+			reply.Err(w, err)
 			return
 		}
 	}
-	if err := s.root.Rename(filepath.FromSlash(from), filepath.FromSlash(to)); err != nil {
-		writeErr(w, err)
+	if err := s.proj.Root.Rename(filepath.FromSlash(from), filepath.FromSlash(to)); err != nil {
+		reply.Err(w, err)
 		return
 	}
 	res := renameResponse{Path: to, Updated: []string{}, NotUpdated: []notUpdated{}}
 	if len(req.References) > 0 {
 		s.updateReferences(&res, refs, req.References, from, to)
 	}
-	writeJSON(w, http.StatusOK, res)
+	reply.JSON(w, http.StatusOK, res)
 }
 
 // moved returns where a path is after from was renamed to to.
@@ -156,7 +158,7 @@ func (s *Server) updateReferences(res *renameResponse, refs []reference, chosen 
 	}
 	for _, file := range files {
 		at := moved(file, from, to)
-		data, err := s.root.ReadFile(filepath.FromSlash(at))
+		data, err := s.proj.Root.ReadFile(filepath.FromSlash(at))
 		if err == nil && !utf8.Valid(data) {
 			err = fmt.Errorf("only UTF-8 files can be changed")
 		}
@@ -177,7 +179,7 @@ func (s *Server) updateReferences(res *renameResponse, refs []reference, chosen 
 			}
 		}
 		if err == nil {
-			err = s.writeFile(at, []byte(strings.Join(lines, "\n")))
+			err = s.proj.WriteFile(at, []byte(strings.Join(lines, "\n")))
 		}
 		if err != nil {
 			for _, ref := range byFile[file] {
@@ -241,12 +243,12 @@ func connectionName(file string) string {
 // handleReferences lists the saved files that refer to a file, or to a file in a folder.
 // Used before deleting, renaming and moving (E11, E12).
 func (s *Server) handleReferences(w http.ResponseWriter, r *http.Request) {
-	name, err := filePath(r.PathValue("path"))
+	name, err := project.Path(r.PathValue("path"))
 	if err != nil {
-		writeErr(w, err)
+		reply.Err(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string][]reference{"references": s.references(name)})
+	reply.JSON(w, http.StatusOK, map[string][]reference{"references": s.references(name)})
 }
 
 // references returns the trigger targets and the calls with a fixed path
@@ -259,21 +261,21 @@ func (s *Server) references(name string) []reference {
 	conn := ""
 	if path.Dir(name) == model.ConnectionsDir && strings.HasSuffix(name, ".yaml") {
 		conn = connectionName(name)
-		if data, err := s.root.ReadFile(filepath.FromSlash(name)); err == nil {
+		if data, err := s.proj.Root.ReadFile(filepath.FromSlash(name)); err == nil {
 			if c, err := model.ReadConnection(name, data); c != nil && (err == nil || c.Name == conn) {
 				refs = append(refs, reference{File: name, What: "name of the connection", Field: "name", Target: name, Value: conn,
 					Line: c.ErrorAt("$.name", "").Pos.Line})
 			}
 		}
 	}
-	triggers, _ := model.LoadTriggers(s.dir) // files with problems are left out
+	triggers, _ := model.LoadTriggers(s.proj.Dir) // files with problems are left out
 	for _, t := range triggers {
 		if target := path.Clean(filepath.ToSlash(t.Target)); within(target) {
 			refs = append(refs, reference{File: s.relative(t.File()), What: "target", Field: "target", Target: target, Value: t.Target,
 				Line: t.ErrorAt("$.target", "").Pos.Line})
 		}
 	}
-	_ = fs.WalkDir(s.root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
+	_ = fs.WalkDir(s.proj.Root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
 			return nil //nolint:nilerr // folders that cannot be read are skipped
@@ -288,7 +290,7 @@ func (s *Server) references(name string) []reference {
 			return nil
 		}
 		// Workflows that cannot be read or parsed have no references to update.
-		data, err := s.root.ReadFile(filepath.FromSlash(p))
+		data, err := s.proj.Root.ReadFile(filepath.FromSlash(p))
 		if err != nil {
 			return nil //nolint:nilerr // skipped, see above
 		}
@@ -312,7 +314,7 @@ func (s *Server) references(name string) []reference {
 			if !ok || value == "" {
 				continue
 			}
-			if _, target := check.Resolve(s.dir, filepath.Join(s.dir, p), value); within(target) && target != p {
+			if _, target := check.Resolve(s.proj.Dir, filepath.Join(s.proj.Dir, p), value); within(target) && target != p {
 				at := fmt.Sprintf("$.actions[%d].with.%s", i, key)
 				refs = append(refs, reference{File: p, What: fmt.Sprintf("action %s (%s)", a.ID, a.Type), Field: key, Target: target, Value: value,
 					Line: wf.ErrorAt(at, "").Pos.Line})
@@ -328,7 +330,7 @@ func (s *Server) actionSchema(typ string) *schema.Schema {
 	if s.registry == nil {
 		return nil
 	}
-	d, _ := check.WithPlugins(s.registry, s.dir).Descriptor(typ)
+	d, _ := check.WithPlugins(s.registry, s.proj.Dir).Descriptor(typ)
 	return d.Schema
 }
 
@@ -336,13 +338,13 @@ func (s *Server) transformSchema(typ string) *schema.Schema {
 	if s.transforms == nil {
 		return nil
 	}
-	d, _ := check.WithPluginTransforms(s.transforms, s.dir).Descriptor(typ)
+	d, _ := check.WithPluginTransforms(s.transforms, s.proj.Dir).Descriptor(typ)
 	return d.Schema
 }
 
 // pipelineConnectionRefs returns the transforms of a pipeline file that name the connection.
 func (s *Server) pipelineConnectionRefs(p, name, conn string) []reference {
-	data, err := s.root.ReadFile(filepath.FromSlash(p))
+	data, err := s.proj.Root.ReadFile(filepath.FromSlash(p))
 	if err != nil {
 		return nil
 	}

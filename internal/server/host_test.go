@@ -171,7 +171,7 @@ func TestHostStopped(t *testing.T) {
 // the project's handler directly.
 func BenchmarkHostOverhead(b *testing.B) {
 	_, s := newProject(b)
-	h, err := Open(Options{Dir: s.dir, Registry: actions.Builtin(), UI: fstest.MapFS{}})
+	h, err := Open(Options{Dir: s.proj.Dir, Registry: actions.Builtin(), UI: fstest.MapFS{}})
 	if err != nil {
 		b.Fatal(err)
 	}

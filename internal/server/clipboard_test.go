@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/yamledit"
 )
 
@@ -90,7 +91,7 @@ func TestCopyPasteRejected(t *testing.T) {
 		"path": "workflows/import.workflow.yaml", "content": workflowYAML,
 		"paste": map[string]any{"text": strings.Repeat("x", yamledit.MaxPasteSize+1)}})),
 		http.StatusBadRequest, "too large")
-	big := strings.Repeat("x", MaxFileSize+yamledit.MaxPasteSize+64*1024)
+	big := strings.Repeat("x", project.MaxFileSize+yamledit.MaxPasteSize+64*1024)
 	rec := do(t, s, "POST", "/api/v1/workflows/edit", mustJSON(t, map[string]any{
 		"path": "workflows/import.workflow.yaml", "content": big, "paste": map[string]any{"text": "x"}}))
 	if rec.Code < 400 {

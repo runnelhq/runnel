@@ -113,7 +113,7 @@ func TestEditPipeline(t *testing.T) {
 // A pipeline runs like a workflow; its transforms are reported as actions, with counts (S25a3).
 func TestRunPipeline(t *testing.T) {
 	s := pipelineServer(t)
-	writeFile(t, filepath.Join(s.dir, "pipelines", "numbers.pipeline.yaml"), `kind: Pipeline
+	writeFile(t, filepath.Join(s.proj.Dir, "pipelines", "numbers.pipeline.yaml"), `kind: Pipeline
 apiVersion: runnel/v1
 name: numbers
 transforms:
@@ -138,7 +138,7 @@ links:
 		t.Errorf("link rows %v", d.LinkRows)
 	}
 	// A pipeline with problems is not started.
-	writeFile(t, filepath.Join(s.dir, "pipelines", "broken.pipeline.yaml"), "kind: Pipeline\napiVersion: runnel/v1\nname: broken\ntransforms:\n  - { id: x, type: core.nope }\n")
+	writeFile(t, filepath.Join(s.proj.Dir, "pipelines", "broken.pipeline.yaml"), "kind: Pipeline\napiVersion: runnel/v1\nname: broken\ntransforms:\n  - { id: x, type: core.nope }\n")
 	rec := do(t, s, "POST", "/api/v1/runs", `{"path": "pipelines/broken.pipeline.yaml"}`)
 	expect(t, rec, http.StatusUnprocessableEntity, "the pipeline cannot be started")
 }
