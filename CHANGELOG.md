@@ -177,6 +177,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Umlaute in Parametern von `shell.powershell`**: Werte aus `params` mit Zeichen außerhalb von ASCII (z. B. ein
+  Ordner „Größe“) kamen unter Windows im Skript verstümmelt an (`Gr├╢├ƒe`), weil das Startskript sie in der Codepage
+  der Konsole statt als UTF-8 las. Jetzt kommen sie unverändert an, in PowerShell 7 und Windows PowerShell 5.1.
 - **`matches` mit einer Liste** (K20): `{{ vars.list matches 'a' }}` meldet `invalid operation: list matches string;
   to test the entries of a list, use any(list, # matches pattern)` statt eines internen Fehlers von expr-lang
   (`interface conversion: …`); andere Typen entsprechend, z. B. `int matches string`.

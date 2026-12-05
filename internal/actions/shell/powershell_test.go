@@ -72,6 +72,40 @@ Write-Output "token $env:TOKEN"
 	}
 }
 
+// Parameters with umlauts arrive unchanged, also as a path, and umlauts in the output are
+// intact; on Windows in both editions (W59 4). Before, Windows read the parameters from
+// stdin in the code page of the console.
+func TestPowerShellUmlauts(t *testing.T) {
+	needPowerShell(t)
+	dir := t.TempDir()
+	folder := filepath.Join(dir, "Größe")
+	for name, content := range map[string]string{"a.txt": "12345", "b.txt": "678"} {
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folder, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	script := `param([string]$Folder, [string]$Word)
+$files = Get-ChildItem -LiteralPath $Folder -File
+Write-Output ("{0} files with {1} bytes, {2}" -f $files.Count, ($files | Measure-Object Length -Sum).Sum, $Word)`
+	editions := []string{editionAuto}
+	if runtime.GOOS == "windows" {
+		editions = []string{editionPwsh, editionWindows}
+	}
+	for _, edition := range editions {
+		out, _, err := powershell(t, dir, map[string]any{"script": script, "edition": edition, "params": map[string]any{"Folder": folder, "Word": "Grüße – ½ €"}})
+		if err != nil {
+			t.Errorf("edition %s: %v %#v", edition, err, out)
+			continue
+		}
+		if got := strings.TrimSpace(out["stdout"].(string)); got != "2 files with 8 bytes, Grüße – ½ €" {
+			t.Errorf("edition %s: stdout %q", edition, got)
+		}
+	}
+}
+
 // An exception and exit codes other than 0 fail the action with the message.
 func TestPowerShellErrors(t *testing.T) {
 	needPowerShell(t)

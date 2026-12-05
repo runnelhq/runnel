@@ -6,7 +6,11 @@ $utf8 = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = $utf8
 $OutputEncoding = $utf8
 $params = @{}
-$raw = [Console]::In.ReadToEnd()
+# The parameters arrive as UTF-8; [Console]::In would read them in the code page of the
+# console (OEM), which breaks umlauts.
+$buffer = New-Object System.IO.MemoryStream
+[Console]::OpenStandardInput().CopyTo($buffer)
+$raw = $utf8.GetString($buffer.ToArray())
 if ($raw.Trim()) {
   foreach ($p in ($raw | ConvertFrom-Json).PSObject.Properties) { $params[$p.Name] = $p.Value }
 }
