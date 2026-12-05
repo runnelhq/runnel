@@ -24,6 +24,9 @@ test("shows the start page in light and dark", async ({ page }) => {
 test("creates the project and opens the example workflow", async ({ page }) => {
   await page.goto("/");
   const name = page.getByLabel("Project name");
+  // Without suggestions of the browser: Firefox would show the rejected name in a popup that
+  // takes the next click on "Create project".
+  await expect(name).toHaveAttribute("autocomplete", "off");
   await name.fill("my flows");
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByRole("alert")).toContainText("invalid project name");

@@ -50,6 +50,8 @@ export function StartPage(props: { status: ProjectStatus; onCreated: (created: s
             id="new-project-name"
             value={name}
             autoFocus
+            // No suggestions of earlier names: Firefox would offer the rejected one in a popup over the button.
+            autoComplete="off"
             onChange={(e) => {
               setName(e.target.value);
               setError(null);

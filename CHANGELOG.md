@@ -177,6 +177,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Startseite in Firefox:** Das Feld „Project name“ bietet keine früher eingegebenen Namen mehr an. Firefox zeigte
+  einen abgelehnten Namen in einer Liste über dem Button, und der nächste Klick auf „Create project“ schloss nur
+  diese Liste.
 - **Canvas verschwindet nach einer fehlgeschlagenen Prüfung:** Schlug die Prüfung einer Datei im Editor einmal fehl
   (Server kurz nicht erreichbar, Datei gerade geschrieben), war die Canvas bis zur nächsten Änderung leer, ohne
   Meldung. Jetzt bleibt der letzte Stand stehen, und die Prüfung wird bis zu dreimal wiederholt.
