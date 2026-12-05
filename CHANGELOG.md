@@ -177,6 +177,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Probleme eines Knotens am unteren Rand des Canvas**: Das Popover mit den Problemen eines Schritts (bei
+  ausgeblendetem Panel „Properties“) hing immer unter dem Knoten und ragte bei Knoten im unteren Bereich über den
+  Canvas hinaus; „Show in YAML ›“ war dann nicht erreichbar. Jetzt öffnet es oberhalb, wenn dort mehr Platz ist,
+  und scrollt, wenn es höher als der Platz ist.
 - **Hinweis auf ausgelassene Links beim Einfügen unter Windows**: Kopierte Actions oder Transforms, deren Links zu
   nicht kopierten Schritten fehlen, meldeten beim Einfügen „… link to other transforms left out“ nur in Linux und
   macOS. Unter Windows enthält die Zwischenablage CRLF, und der Editor erkannte seine eigene Kopie nicht mehr. Jetzt
