@@ -131,6 +131,49 @@ jobs:
           path: web/playwright-report/
           retention-days: 7
 
+  # The editor in further browsers (TESTPLAN W19–W27): Firefox on Linux, Edge on Windows.
+  # Only on main and once a week, so that the time of a pull request stays the same.
+  browsers:
+    name: Editor (${{ matrix.browser }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: firefox, os: ubuntu-latest }
+          - { browser: msedge, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build editor and binary
+        shell: bash
+        run: |
+          (cd web && npm ci --no-audit --no-fund && npm run build)
+          go build -o "bin/runnel$(go env GOEXE)" ./cmd/runnel
+      - name: Install Playwright browser
+        if: matrix.browser == 'firefox'
+        working-directory: web
+        run: npx playwright install --with-deps firefox
+      - name: End-to-end tests
+        working-directory: web
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
+        run: npx playwright test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: web/playwright-report/
+          retention-days: 7
+
   build:
     name: Build
     needs: [lint, vulncheck, test, editor]

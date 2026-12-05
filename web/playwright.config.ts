@@ -22,6 +22,20 @@ const joinPort = 7391;
 /** Port of the server on examples/hello with triggers off (runnel serve --no-triggers, E37); only read. */
 const offPort = 7390;
 
+/**
+ * The browser of the run: chromium by default; the CI runs firefox (Linux) and msedge
+ * (Windows) on main and once a week, one browser per job with servers of its own.
+ */
+const browsers = {
+  chromium: devices["Desktop Chrome"],
+  firefox: devices["Desktop Firefox"],
+  msedge: { ...devices["Desktop Edge"], channel: "msedge" },
+};
+const browser = (process.env.E2E_BROWSER ?? "chromium") as keyof typeof browsers;
+if (!(browser in browsers)) {
+  throw new Error(`E2E_BROWSER: unknown browser "${browser}" (chromium, firefox or msedge)`);
+}
+
 /** Stop the servers with SIGTERM, so that the scripts in e2e/ remove their temporary folders. */
 const gracefulShutdown = { signal: "SIGTERM" as const, timeout: 5_000 };
 
@@ -37,7 +51,7 @@ export default defineConfig({
   },
   // A desktop screen (the editor targets desktop PCs, decision for mockup E4); with the
   // properties panel (E7), 1280 × 720 leaves the canvas too narrow for the examples at 100 %.
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }],
+  projects: [{ name: browser, use: { ...browsers[browser], viewport: { width: 1440, height: 900 } } }],
   webServer: [
     {
       // e2e/serve.mjs keeps the run history in a temporary folder (ADR 0026).
