@@ -92,6 +92,8 @@ test("copies transforms into another pipeline with the link between them", async
   await select(page, "tag", "sink");
   await page.keyboard.press("ControlOrMeta+c");
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("# Runnel: 2 transforms and 1 link from pipelines/clip-a.pipeline.yaml");
+  // The clipboard of Windows holds the copy with CRLF; it still counts as the copy made in the editor.
+  await page.evaluate(async () => navigator.clipboard.writeText((await navigator.clipboard.readText()).replace(/\r?\n/g, "\r\n")));
 
   await open(page, "clip-b.pipeline.yaml", "sink");
   const box = (await page.getByTestId("canvas").boundingBox())!;

@@ -177,6 +177,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Hinweis auf ausgelassene Links beim Einfügen unter Windows**: Kopierte Actions oder Transforms, deren Links zu
+  nicht kopierten Schritten fehlen, meldeten beim Einfügen „… link to other transforms left out“ nur in Linux und
+  macOS. Unter Windows enthält die Zwischenablage CRLF, und der Editor erkannte seine eigene Kopie nicht mehr. Jetzt
+  erscheint der Hinweis in allen Browsern unter Windows.
 - **Umlaute in Parametern von `shell.powershell`**: Werte aus `params` mit Zeichen außerhalb von ASCII (z. B. ein
   Ordner „Größe“) kamen unter Windows im Skript verstümmelt an (`Gr├╢├ƒe`), weil das Startskript sie in der Codepage
   der Konsole statt als UTF-8 las. Jetzt kommen sie unverändert an, in PowerShell 7 und Windows PowerShell 5.1.
