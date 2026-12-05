@@ -22,7 +22,7 @@ Palette jedes Wort für sich in Typ, Name und Beschreibung; „set field value�
 | Rows distribution / Copy rows | `distribution: roundRobin` bzw. `copy` |
 | Variablen `${NAME}` | `${NAME}` wie in Hop; dazu `${env:…}` und `${secret:…}`, Ausdrücke in `{{ … }}` ([ADR 0006](adr/0006-ausdruckssprache.md)) |
 | Parameter von Workflow und Pipeline | `parameters` mit Typ, Standardwert und Pflicht |
-| Metadaten: Relational Database Connection | Connection (`connections/<name>.yaml`, [ADR 0022](adr/0022-connections.md)) |
+| Metadaten: Relational Database Connection | Connection (`connections/<name>.yaml`, [ADR 0022](adr/0022-connections-secrets.md)) |
 | Hop GUI | Editor im Browser (`runnel serve`) |
 | `hop-run` | `runnel run` |
 | Hop Server, Scheduler | Trigger (Zeitplan, Intervall, Ordner, HTTP) im Server bzw. Windows-Dienst (`runnel service`) |

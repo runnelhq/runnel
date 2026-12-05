@@ -368,10 +368,10 @@ Code entsteht, und der Umsetzungs-PR muss nur noch prüfen, ob er dem Mockup ent
 | Ablage | `design/mockups/<schritt>-<thema>.html`, z. B. `e5-canvas.html`; mehrere Zustände in einer Datei oder als `…-<zustand>.html` |
 | Technik | Statisches HTML/CSS ohne Build, bindet `../tokens/runnel.css` ein, nutzt nur die Tokens (keine Hex-Werte); Inhalte mit realistischen Beispieldaten aus `examples/` |
 | Varianten | hell **und** dunkel; Zustände, die das Mockup betrifft (leer, Fehler, läuft, ausgewählt …); bei Bedarf schmales Fenster |
-| Screenshots | je Variante ein PNG (`…-hell.png`, `…-dunkel.png`), damit der PR das Mockup direkt zeigt |
+| Screenshots | je Variante ein PNG (`…-hell.png`, `…-dunkel.png`), damit der PR das Mockup direkt zeigt; erzeugt mit `design/mockups/screenshots.cjs` (Anleitung in [mockups/README.md](mockups/README.md)) |
 | Freigabe | Mockup als **eigener PR**; der Merge ist die Freigabe. Offene Fragen stehen in der PR-Beschreibung |
 | Umsetzung | verweist auf das Mockup und folgt ihm; Abweichungen erst im Mockup ändern und erneut freigeben lassen |
-| Pflege | Mockups bleiben nach der Umsetzung liegen und dienen als Referenz; überholte werden gelöscht, wenn ein neues sie ersetzt |
+| Pflege | Das HTML bleibt nach der Umsetzung liegen und dient als Referenz; die PNGs werden entfernt, sobald das Mockup vollständig umgesetzt ist (bei Bedarf neu erzeugen). Überholte Mockups werden gelöscht, wenn ein neues sie ersetzt |
 
 Mockups wenden Kapitel 2–7 an: Tokens und Kategoriefarben, Typografie (Editor 13 px), Raster 4 px, Funktionsfarben nur
 mit Symbol, Texte nach „Sprache und Ton“.
