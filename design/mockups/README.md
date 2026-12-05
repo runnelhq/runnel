@@ -1,7 +1,7 @@
 # Mockups
 
 Entwürfe für Oberflächen, die vor der Umsetzung freigegeben werden ([Handbuch, Kap. 9](../README.md#9-mockups)).
-Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Eine Leiste oben wechselt
+Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
 zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entwurf).
 
 | Mockup | Schritt | Zustände | Status |
@@ -37,11 +37,13 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`e15f-connection-help.html`](e15f-connection-help.html) | E15f – Hilfe zu Connection-Typen im Editor | `open`, `sftp`, `ftp`, `plugin`, `new`, `search` | freigegeben (Umsetzung mit E15g) |
 | [`e23-step-data.html`](e23-step-data.html) | E23 – Daten je Schritt im Workflow | `output`, `table`, `input`, `loop`, `failed`, `skipped`, `empty`, `history`, `truncated` | freigegeben; umgesetzt mit E23a (Server), E23b1 und E23b2 (Editor, siehe Nachträge) |
 | [`e24-hmac.html`](e24-hmac.html) | E24 – Signatur (HMAC) im Trigger-Formular | `menu`, `switch`, `choice`, `timestamp`, `errors`, `help` | freigegeben; umgesetzt mit E24a (Abweichungen im Nachtrag) |
-| [`e23d-links.html`](e23d-links.html) | E23d – Ergebnis der Link-Bedingungen nach dem Lauf | `canvas`, `link`, `skipped`, `join`, `history` | zur Freigabe; Einordnung (vor oder nach 1.0) entscheidet der Maintainer |
+| [`e23d-links.html`](e23d-links.html) | E23d – Ergebnis der Link-Bedingungen nach dem Lauf | `canvas`, `link`, `skipped`, `join`, `history` | freigegeben; umgesetzt mit E23d1 (Server) und E23d2 (Editor) |
 | [`e25-expressions.html`](e25-expressions.html) | E25 – Ausdrücke ausprobieren (ersetzt E23c) | `dialog`, `preview`, `own`, `regex`, `error`, `syntax`, `limits`, `empty`, `playground` | freigegeben; Server mit E25a (Abweichungen im Nachtrag), `dialog`, `own`, `error`, `syntax`, `limits` und `empty` mit E25b (vor `v0.1.0-rc.1`), `preview` und `playground` mit E25c, `regex` mit E25d (nach 1.0) |
 | [`e26-join.html`](e26-join.html) | E26 – Join-Modus allSucceeded im Editor | `canvas`, `panel`, `project`, `skipped` | freigegeben; umgesetzt mit E26 |
 | [`e27-resize.html`](e27-resize.html) | E27 – Panels im Editor in der Größe ändern | `default`, `wide`, `drag`, `limits` | freigegeben; umgesetzt mit E27 (Entscheidungen zu den offenen Fragen im Nachtrag) |
 | [`e35-tabs.html`](e35-tabs.html) | E35 – Tabs verschieben und merken | `drag`, `edge`, `menu`, `restored` | freigegeben; umgesetzt mit E35 |
+| [`e18-reference.html`](e18-reference.html) | E18 – Reference statt Palette | `insert`, `variables`, `environment`, `project`, `trigger`, `markdown` | freigegeben; umgesetzt mit E18b |
+| [`e37-triggers-off.html`](e37-triggers-off.html) | E37 – Hinweis „Triggers off“ und Seite des Dienstes ohne Editor | `cron`, `http`, `status`, `service` | freigegeben; umgesetzt mit E37 |
 
 ## Entscheidungen
 
