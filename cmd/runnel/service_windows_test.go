@@ -26,7 +26,7 @@ import (
 // (CI=true, the Windows runners of GitHub are administrators) or with RUNNEL_TEST_SERVICE=1.
 func TestService(t *testing.T) {
 	needAdminCI(t, "installs a Windows service")
-	s := newServiceTest(t)
+	s := newServiceTest(t, "")
 
 	// W48, S85: a new service, reported as created.
 	res := s.install()
@@ -150,10 +150,12 @@ func buildRunnel(t *testing.T) string {
 	return exe
 }
 
-func newServiceTest(t *testing.T) *serviceTest {
+// newServiceTest prepares a service named runnel-test-<pid><suffix> for a project with
+// two triggers; the cleanup removes it.
+func newServiceTest(t *testing.T, suffix string) *serviceTest {
 	t.Helper()
 	exe := buildRunnel(t)
-	s := &serviceTest{t: t, exe: exe, dir: t.TempDir(), name: fmt.Sprintf("runnel-test-%d", os.Getpid()), port: freePort(t)}
+	s := &serviceTest{t: t, exe: exe, dir: t.TempDir(), name: fmt.Sprintf("runnel-test-%d%s", os.Getpid(), suffix), port: freePort(t)}
 	writeServiceProject(t, s.dir)
 	t.Cleanup(func() {
 		// Leave nothing behind, also when the test failed half way.
@@ -179,15 +181,7 @@ func writeServiceProject(t *testing.T, dir string) {
 		"triggers/tick-dev.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: tick-dev\ntype: interval\n" +
 			"target: workflows/tick.workflow.yaml\nenvironment: dev\nwith:\n  every: 1s\n",
 	}
-	for name, content := range files {
-		path := filepath.Join(dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	writeFiles(t, dir, files)
 }
 
 func freePort(t *testing.T) int {
