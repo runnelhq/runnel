@@ -22,7 +22,7 @@ linters:
   settings:
     # Complexity and duplication must not get worse (AGENTS.md, Konventionen).
     gocognit:
-      min-complexity: 60
+      min-complexity: 40
     dupl:
       threshold: 100
     gosec:

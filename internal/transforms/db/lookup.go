@@ -129,13 +129,56 @@ func (t *lookup) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	conn, err := out.Connection(ctx, t.Connection)
+	stmt, err := t.prepare(ctx, out)
 	if err != nil {
 		return err
 	}
+	defer func() { _ = stmt.Close() }()
+	size := 1000
+	if t.Cache != nil {
+		size = *t.Cache
+	}
+	timeout, _ := sqldb.Timeout(t.Timeout)
+	run := &lookupRun{t: t, stmt: stmt, cache: newLRU(size), timeout: timeout}
+	var read, found int
+	for b := range in {
+		for _, r := range b {
+			read++
+			res, err := run.find(ctx, r, read)
+			if err != nil {
+				return err
+			}
+			if res.values == nil && t.NotFound == "drop" {
+				continue
+			}
+			if problem := t.problem(res); problem != "" {
+				if err := out.Fail(r, t.Keys[0].Field, fmt.Errorf("record %d: %s %s", read, problem, t.describe(r))); err != nil {
+					return err
+				}
+				continue
+			}
+			if res.values != nil {
+				found++
+			}
+			t.set(&r, res)
+			if err := out.Emit(r); err != nil {
+				return err
+			}
+		}
+	}
+	out.Logf(slog.LevelInfo, "looked up %d %s in %s: %d found, %d %s", read, records(read), t.Table, found, run.queries, plural(run.queries, "query", "queries"))
+	return ctx.Err()
+}
+
+// prepare opens the database of the connection and prepares the query.
+func (t *lookup) prepare(ctx context.Context, out *transform.Output) (*sql.Stmt, error) {
+	conn, err := out.Connection(ctx, t.Connection)
+	if err != nil {
+		return nil, err
+	}
 	db, err := sqldb.Open(ctx, connections.Builtin(), conn)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	keys := make([]string, len(t.Keys))
 	for i, k := range t.Keys {
@@ -147,73 +190,71 @@ func (t *lookup) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	}
 	stmt, err := db.PrepareContext(ctx, sqldb.DialectOf(conn.Type).Select(t.Table, cols, keys))
 	if err != nil {
-		return fmt.Errorf("%s: %w", t.Table, err)
+		return nil, fmt.Errorf("%s: %w", t.Table, err)
 	}
-	defer func() { _ = stmt.Close() }()
-	size := 1000
-	if t.Cache != nil {
-		size = *t.Cache
-	}
-	cache := newLRU(size)
-	timeout, _ := sqldb.Timeout(t.Timeout)
-	var read, found, queries int
-	for b := range in {
-		for _, r := range b {
-			read++
-			args := make([]any, len(t.Keys))
-			null := false
-			for i, k := range t.Keys {
-				v, _ := r.Get(k.Field)
-				a, err := sqldb.Arg(v)
-				if err != nil {
-					return fmt.Errorf("record %d, field %q: %w", read, k.Field, err)
-				}
-				args[i], null = a, null || v == nil
-			}
-			var res lookupResult
-			if !null { // = NULL matches no row
-				id := cacheKey(args)
-				var ok bool
-				if res, ok = cache.get(id); !ok {
-					queries++
-					if res, err = t.query(ctx, stmt, timeout, args); err != nil {
-						return err
-					}
-					cache.put(id, res)
-				}
-			}
-			var problem string
-			switch {
-			case res.values == nil && t.NotFound == "drop":
-				continue
-			case res.values == nil && t.NotFound == "error":
-				problem = "no row in " + t.Table + " matches"
-			case res.multiple && t.Multiple == "error":
-				problem = "several rows in " + t.Table + " match"
-			}
-			if problem != "" {
-				if err := out.Fail(r, t.Keys[0].Field, fmt.Errorf("record %d: %s %s", read, problem, t.describe(r))); err != nil {
-					return err
-				}
-				continue
-			}
-			if res.values != nil {
-				found++
-			}
-			for i, rt := range t.Return {
-				v := rt.Default
-				if res.values != nil {
-					v = res.values[i]
-				}
-				r.Set(rt.As, v)
-			}
-			if err := out.Emit(r); err != nil {
-				return err
-			}
+	return stmt, nil
+}
+
+// lookupRun is a run of db.lookup: the prepared query and the cache of the answers.
+type lookupRun struct {
+	t       *lookup
+	stmt    *sql.Stmt
+	cache   *lru
+	timeout time.Duration
+	queries int
+}
+
+// find returns the answer for the keys of r (record number read), from the cache or the
+// database; none if a key is empty (= NULL matches no row).
+func (run *lookupRun) find(ctx context.Context, r record.Record, read int) (lookupResult, error) {
+	t := run.t
+	args := make([]any, len(t.Keys))
+	null := false
+	for i, k := range t.Keys {
+		v, _ := r.Get(k.Field)
+		a, err := sqldb.Arg(v)
+		if err != nil {
+			return lookupResult{}, fmt.Errorf("record %d, field %q: %w", read, k.Field, err)
 		}
+		args[i], null = a, null || v == nil
 	}
-	out.Logf(slog.LevelInfo, "looked up %d %s in %s: %d found, %d %s", read, records(read), t.Table, found, queries, plural(queries, "query", "queries"))
-	return ctx.Err()
+	if null {
+		return lookupResult{}, nil
+	}
+	id := cacheKey(args)
+	if res, ok := run.cache.get(id); ok {
+		return res, nil
+	}
+	run.queries++
+	res, err := t.query(ctx, run.stmt, run.timeout, args)
+	if err != nil {
+		return res, err
+	}
+	run.cache.put(id, res)
+	return res, nil
+}
+
+// problem says why an answer goes to the error link (notFound or multiple: error); empty
+// if it does not.
+func (t *lookup) problem(res lookupResult) string {
+	switch {
+	case res.values == nil && t.NotFound == "error":
+		return "no row in " + t.Table + " matches"
+	case res.multiple && t.Multiple == "error":
+		return "several rows in " + t.Table + " match"
+	}
+	return ""
+}
+
+// set sets the returned fields of r: the values of the row, without one the defaults.
+func (t *lookup) set(r *record.Record, res lookupResult) {
+	for i, rt := range t.Return {
+		v := rt.Default
+		if res.values != nil {
+			v = res.values[i]
+		}
+		r.Set(rt.As, v)
+	}
 }
 
 // describe names the key values of a record for messages, e.g. (customerId = 7).

@@ -146,73 +146,89 @@ func (w *writer) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	if err != nil {
 		return err
 	}
-	d := sqldb.DialectOf(conn.Type)
 	size := w.cfg.CommitSize
 	if size == 0 {
 		size = 1000
 	}
 	timeout, _ := sqldb.Timeout(w.cfg.Timeout)
-	var written, failed int
+	run := &writeRun{w: w, out: out, db: db, d: sqldb.DialectOf(conn.Type), timeout: timeout}
 	buf := make([]record.Record, 0, size)
-	flush := func() error {
-		if len(buf) == 0 {
-			return nil
-		}
-		defer func() { buf = buf[:0] }()
-		err := w.write(ctx, db, d, timeout, buf)
-		switch {
-		case err == nil:
-		case ctx.Err() != nil:
-			return ctx.Err()
-		case !out.HasErrorLinks():
-			return err
-		default:
-			// The transaction was rolled back: once more row by row, so that only the rows
-			// that fail go to the error link.
-			for _, r := range buf {
-				if err := w.write(ctx, db, d, timeout, []record.Record{r}); err != nil {
-					if ctx.Err() != nil {
-						return ctx.Err()
-					}
-					failed++
-					if err := out.Fail(r, "", err); err != nil {
-						return err
-					}
-					continue
-				}
-				written++
-				if err := out.Emit(r); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-		for _, r := range buf {
-			if err := out.Emit(r); err != nil {
-				return err
-			}
-		}
-		written += len(buf)
-		return nil
-	}
 	for b := range in {
 		for _, r := range b {
 			buf = append(buf, r)
 			if len(buf) == size {
-				if err := flush(); err != nil {
+				if err := run.flush(ctx, buf); err != nil {
 					return err
 				}
+				buf = buf[:0]
 			}
 		}
 	}
-	if err := flush(); err != nil {
+	if err := run.flush(ctx, buf); err != nil {
 		return err
 	}
-	msg := fmt.Sprintf("wrote %d %s to %s", written, rows(written), w.cfg.Table)
-	if failed > 0 {
-		msg += fmt.Sprintf(", %d failed", failed)
+	msg := fmt.Sprintf("wrote %d %s to %s", run.written, rows(run.written), w.cfg.Table)
+	if run.failed > 0 {
+		msg += fmt.Sprintf(", %d failed", run.failed)
 	}
 	out.Logf(slog.LevelInfo, "%s", msg)
+	return nil
+}
+
+// writeRun is a run of db.table-output or db.upsert: the database and the counts.
+type writeRun struct {
+	w               *writer
+	out             *transform.Output
+	db              *sql.DB
+	d               sqldb.Dialect
+	timeout         time.Duration
+	written, failed int
+}
+
+// flush writes buf in one transaction and emits its records. If the transaction fails
+// and there are error links, it writes the records once more row by row.
+func (run *writeRun) flush(ctx context.Context, buf []record.Record) error {
+	if len(buf) == 0 {
+		return nil
+	}
+	err := run.w.write(ctx, run.db, run.d, run.timeout, buf)
+	switch {
+	case err == nil:
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case !run.out.HasErrorLinks():
+		return err
+	default:
+		return run.rowByRow(ctx, buf)
+	}
+	for _, r := range buf {
+		if err := run.out.Emit(r); err != nil {
+			return err
+		}
+	}
+	run.written += len(buf)
+	return nil
+}
+
+// rowByRow writes the records of a transaction that was rolled back once more row by row,
+// so that only the rows that fail go to the error link.
+func (run *writeRun) rowByRow(ctx context.Context, buf []record.Record) error {
+	for _, r := range buf {
+		if err := run.w.write(ctx, run.db, run.d, run.timeout, []record.Record{r}); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			run.failed++
+			if err := run.out.Fail(r, "", err); err != nil {
+				return err
+			}
+			continue
+		}
+		run.written++
+		if err := run.out.Emit(r); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
