@@ -48,7 +48,12 @@ func TestServeNoTriggers(t *testing.T) {
 	defer cancel()
 	var out, errOut syncBuffer
 	base, done := startServe(ctx, t, &out, &errOut, "--no-triggers", "--triggers", "127.0.0.1:0", "--history-dir", t.TempDir(), b1Project(t))
-	if !strings.Contains(out.String(), "Triggers are off (--no-triggers): they start no runs here") {
+	// serve prints the line after "Listening on …", which startServe waits for.
+	const off = "Triggers are off (--no-triggers): they start no runs here"
+	for deadline := time.Now().Add(5 * time.Second); !strings.Contains(out.String(), off) && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !strings.Contains(out.String(), off) {
 		t.Errorf("output %q", out.String())
 	}
 	// That no runs start is tested in internal/triggers (TestSchedulerOff).
