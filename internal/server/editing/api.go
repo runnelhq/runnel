@@ -6,6 +6,7 @@ package editing
 
 import (
 	"sync"
+	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/runs"
@@ -27,4 +28,21 @@ type API struct {
 	Runs *runs.Manager
 	// Testing holds the names of connections being tested (one test each at a time).
 	Testing sync.Map
+
+	// EvalTimeout is how long the server waits for an evaluation (DefaultEvalTimeout).
+	EvalTimeout time.Duration
+	// EvalSlots limits the evaluations at once (EvalConcurrency); required. A slot is
+	// free only when its evaluation has ended: after EvalTimeout the evaluation stops at
+	// its next check (a function, a round of a list function), soon after the answer.
+	EvalSlots chan struct{}
+	// ConnectionTestTimeout limits a test of a connection (ADR 0022, section 8;
+	// DefaultConnectionTestTimeout).
+	ConnectionTestTimeout time.Duration
 }
+
+// Defaults of the limits of the API.
+const (
+	DefaultEvalTimeout           = time.Second
+	EvalConcurrency              = 2
+	DefaultConnectionTestTimeout = 15 * time.Second
+)

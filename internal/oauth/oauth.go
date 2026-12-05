@@ -40,9 +40,9 @@ const renewBefore = 5 * time.Minute
 // maxAnswer limits the answer of the token server.
 const maxAnswer = 1 << 20
 
-// Client is used for the token requests; proxies come from the environment
-// (HTTPS_PROXY). Tests replace it.
-var Client = &http.Client{Transport: http.DefaultTransport}
+// client is used for the token requests; proxies come from the environment
+// (HTTPS_PROXY).
+var client = &http.Client{Transport: http.DefaultTransport}
 
 type token struct {
 	value   string
@@ -104,7 +104,7 @@ func request(ctx context.Context, c ClientCredentials) (token, error) {
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 	start := now()
-	resp, err := Client.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
 			return token{}, ctx.Err()

@@ -32,15 +32,6 @@ const (
 	MaxEvalResult     = 64 << 10
 )
 
-var (
-	// EvalTimeout is how long the server waits for an evaluation.
-	EvalTimeout = time.Second
-	// EvalSlots limits the evaluations at once. A slot is free only when its evaluation
-	// has ended: after EvalTimeout the evaluation stops at its next check (a function, a
-	// round of a list function), soon after the answer.
-	EvalSlots = make(chan struct{}, 2)
-)
-
 type evalRequest struct {
 	Expression string `json:"expression"`
 	File       struct {
@@ -147,7 +138,7 @@ func (api *API) Evaluate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	select {
-	case EvalSlots <- struct{}{}:
+	case api.EvalSlots <- struct{}{}:
 	default:
 		reply.Error(w, http.StatusTooManyRequests, "other expressions are being evaluated; try again")
 		return
@@ -161,16 +152,16 @@ func (api *API) Evaluate(w http.ResponseWriter, r *http.Request) {
 		res.Context = c.values
 	}
 	if problem != nil {
-		<-EvalSlots
+		<-api.EvalSlots
 		res.Error = problem
 		reply.JSON(w, http.StatusOK, res)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), EvalTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), api.EvalTimeout)
 	defer cancel()
 	done := make(chan expr.Trial, 1)
 	go func() {
-		defer func() { <-EvalSlots }()
+		defer func() { <-api.EvalSlots }()
 		done <- expr.Try(ctx, text, c.roots, c.values)
 	}()
 	select {
@@ -179,9 +170,9 @@ func (api *API) Evaluate(w http.ResponseWriter, r *http.Request) {
 			res.fill(tr, text)
 			break
 		}
-		res.Error = &evalError{Kind: expr.KindRuntime, Message: fmt.Sprintf("the expression took longer than %s; it was given up", EvalTimeout), Line: 1, Column: 1}
+		res.Error = &evalError{Kind: expr.KindRuntime, Message: fmt.Sprintf("the expression took longer than %s; it was given up", api.EvalTimeout), Line: 1, Column: 1}
 	case <-ctx.Done():
-		res.Error = &evalError{Kind: expr.KindRuntime, Message: fmt.Sprintf("the expression took longer than %s; it was given up", EvalTimeout), Line: 1, Column: 1}
+		res.Error = &evalError{Kind: expr.KindRuntime, Message: fmt.Sprintf("the expression took longer than %s; it was given up", api.EvalTimeout), Line: 1, Column: 1}
 	}
 	reply.JSON(w, http.StatusOK, res)
 }
