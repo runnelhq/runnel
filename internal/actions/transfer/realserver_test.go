@@ -1,0 +1,198 @@
+package transfer
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/connections"
+	"github.com/runnelhq/runnel/internal/paths"
+)
+
+// The tests in this file run against real servers instead of the servers of the tests in
+// Go: OpenSSH with SFTP and vsftpd with FTPS. The CI starts both in containers on Linux and
+// sets RUNNEL_TEST_TRANSFER=required, so there a missing server fails the tests; elsewhere
+// they are skipped. Locally:
+//
+//	RUNNEL_TEST_SFTP=host:port:user:password:folder
+//	RUNNEL_TEST_SFTP_KEY=file with the OpenSSH key of the user, protected with the password
+//	RUNNEL_TEST_FTPS=host:port:user:password:folder (TLS explicit)
+//
+// folder is a writable folder of the user on the server; each test works in a new folder
+// below it and deletes it at the end.
+
+// realServer returns the fields of a connection to a real server of the given type from the
+// environment variable and a new folder for the test on the server.
+func realServer(t *testing.T, env, typ string) (map[string]any, string) {
+	t.Helper()
+	v := os.Getenv(env)
+	if v == "" {
+		if os.Getenv("RUNNEL_TEST_TRANSFER") == "required" {
+			t.Fatalf("%s is not set", env)
+		}
+		t.Skipf("%s is not set", env)
+	}
+	parts := strings.SplitN(v, ":", 5)
+	if len(parts) != 5 {
+		t.Fatalf("%s must be host:port:user:password:folder", env)
+	}
+	with := map[string]any{"type": typ, "host": parts[0], "port": parts[1], "user": parts[2], "password": parts[3], "timeout": "15s"}
+	return with, path.Join(parts[4], fmt.Sprintf("runnel-%s-%d", typ, time.Now().UnixNano()))
+}
+
+// sha256Fingerprint finds the fingerprint of a host key (SFTP) or a certificate (FTPS) in
+// an error message.
+var sha256Fingerprint = regexp.MustCompile(`SHA256:[A-Za-z0-9+/]{43}|(?:[0-9A-F]{2}:){31}[0-9A-F]{2}`)
+
+// trustFromMessage connects without the field of the fingerprint, checks the message and
+// sets the fingerprint from it, as an administrator would after checking it.
+func trustFromMessage(t *testing.T, with map[string]any, field, want string) {
+	t.Helper()
+	_, err := Check(context.Background(), resolved(with))
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("without %s: %v", field, err)
+	}
+	if strings.Contains(err.Error(), with["password"].(string)) {
+		t.Error("the password is in the message")
+	}
+	fp := sha256Fingerprint.FindString(err.Error())
+	if fp == "" {
+		t.Fatalf("no fingerprint in %q", err)
+	}
+	with[field] = fp
+}
+
+// TestRealSFTP covers W68 (1)–(3), (5) and the delete of (7) against OpenSSH.
+func TestRealSFTP(t *testing.T) {
+	with, folder := realServer(t, "RUNNEL_TEST_SFTP", connections.TypeSFTP)
+	trustFromMessage(t, with, "hostKey", "is not known: make sure with the administrator of the server that its fingerprint is SHA256:")
+	checkSignIn(t, with)
+	roundTrip(t, with, folder, true)
+
+	// A private key with a passphrase instead of the password.
+	if file := os.Getenv("RUNNEL_TEST_SFTP_KEY"); file != "" {
+		key, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		byKey := maps.Clone(with)
+		byKey["privateKey"], byKey["passphrase"] = string(key), with["password"]
+		delete(byKey, "password")
+		checkSignIn(t, byKey)
+		byKey["passphrase"] = "wrong"
+		if _, err := Check(context.Background(), resolved(byKey)); err == nil {
+			t.Error("signed in with a wrong passphrase")
+		}
+	} else if os.Getenv("RUNNEL_TEST_TRANSFER") == "required" {
+		t.Error("RUNNEL_TEST_SFTP_KEY is not set")
+	}
+
+	// Another host key (e.g. after the server was set up again).
+	with["hostKey"] = "SHA256:" + strings.Repeat("A", 43)
+	if _, err := Check(context.Background(), resolved(with)); err == nil || !strings.Contains(err.Error(), "does not match hostKey") {
+		t.Errorf("wrong hostKey: %v", err)
+	}
+}
+
+// TestRealFTPS covers W69 (1), (5) and the transfers against vsftpd with explicit TLS and a
+// self-signed certificate.
+func TestRealFTPS(t *testing.T) {
+	with, folder := realServer(t, "RUNNEL_TEST_FTPS", connections.TypeFTPS)
+	trustFromMessage(t, with, "fingerprint", "is not trusted")
+	checkSignIn(t, with)
+	// vsftpd has neither MLSD nor MFMT: times only to the minute, not kept (K16).
+	roundTrip(t, with, folder, false)
+
+	with["fingerprint"] = strings.Repeat("AB:", 31) + "AB"
+	if _, err := Check(context.Background(), resolved(with)); err == nil || !strings.Contains(err.Error(), "fingerprint") {
+		t.Errorf("wrong fingerprint: %v", err)
+	}
+}
+
+// checkSignIn runs Test connection of the editor.
+func checkSignIn(t *testing.T, with map[string]any) {
+	t.Helper()
+	msg, err := Check(context.Background(), resolved(with))
+	if err != nil || !strings.HasPrefix(msg, fmt.Sprintf("signed in to %s:%s as %s; folder ", with["host"], with["port"], with["user"])) {
+		t.Fatalf("Test connection: %q %v", msg, err)
+	}
+}
+
+// roundTrip uploads a folder with umlauts in its names, lists, downloads and deletes it
+// again with recursive: true; times: the server keeps the modification times.
+func roundTrip(t *testing.T, with map[string]any, folder string, times bool) {
+	t.Helper()
+	with = maps.Clone(with) // for the cleanup, after the test changed its fields
+	project := t.TempDir()
+	ctx := paths.WithBase(context.Background(), project)
+	old := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	for name, content := range map[string]string{"Grüße/Äpfel ß.csv": "äöü", "Grüße/b.csv": "b", "Grüße/Ordner ö/c.csv": "c"} {
+		p := writeFile(t, project, name, content)
+		if err := os.Chtimes(p, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(def action.Definition, args map[string]any) any {
+		t.Helper()
+		res, _, err := execute(ctx, t, def, with, args)
+		if err != nil {
+			t.Fatalf("%s: %v", def.Type, err)
+		}
+		return res.Output
+	}
+	run(mkdirDefinition, map[string]any{"path": folder})
+	t.Cleanup(func() {
+		if _, _, err := execute(context.Background(), t, deleteDefinition, with, map[string]any{"path": folder, "recursive": true}); err != nil {
+			t.Errorf("delete the folder of the test: %v", err)
+		}
+	})
+	run(uploadDefinition, map[string]any{"source": "Grüße", "target": folder + "/"})
+
+	var got []string
+	for _, e := range run(listDefinition, map[string]any{"folder": folder, "recursive": true, "include": "all"}).([]any) {
+		m := e.(map[string]any)
+		got = append(got, strings.TrimPrefix(m["path"].(string), folder+"/"))
+		if times && !m["folder"].(bool) && !m["modified"].(time.Time).Equal(old) {
+			t.Errorf("%s: modification time %v", m["path"], m["modified"])
+		}
+	}
+	want := []string{"Grüße", "Grüße/Ordner ö", "Grüße/Ordner ö/c.csv", "Grüße/b.csv", "Grüße/Äpfel ß.csv"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("list: %q", got)
+	}
+
+	// A folder is downloaded with its content into the target folder.
+	run(downloadDefinition, map[string]any{"source": folder + "/Grüße", "target": "inbox"})
+	if read(t, project, "inbox/Äpfel ß.csv") != "äöü" || read(t, project, "inbox/Ordner ö/c.csv") != "c" {
+		t.Errorf("downloaded: %v", files(t, filepath.Join(project, "inbox")))
+	}
+
+	if out := run(deleteDefinition, map[string]any{"path": folder + "/Grüße", "recursive": true}); !reflect.DeepEqual(out, []any{folder + "/Grüße"}) {
+		t.Errorf("delete: %v", out)
+	}
+	if out := run(listDefinition, map[string]any{"folder": folder, "include": "all"}); len(out.([]any)) != 0 {
+		t.Errorf("left after delete: %v", out)
+	}
+}
+
+// files returns the files below dir, for messages.
+func files(t *testing.T, dir string) []string {
+	t.Helper()
+	var out []string
+	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			out = append(out, filepath.ToSlash(strings.TrimPrefix(p, dir)))
+		}
+		return nil
+	})
+	return out
+}

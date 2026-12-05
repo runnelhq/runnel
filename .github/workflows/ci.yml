@@ -79,6 +79,35 @@ jobs:
           echo "RUNNEL_TEST_DATABASES=required" >> "$GITHUB_ENV"
           docker run -d --name pg -e POSTGRES_PASSWORD="$pw" -e POSTGRES_DB=runnel_test -p 127.0.0.1:5432:5432 postgres:17.12-alpine
           docker run -d --name mssql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$pw" -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+      - name: Start file servers
+        if: runner.os == 'Linux'
+        run: |
+          pw="Rn1-$(openssl rand -hex 16)"
+          echo "::add-mask::$pw"
+          dir="$RUNNER_TEMP/transfer"
+          mkdir -p "$dir"
+          # A key protected with the password (SFTP) and a self-signed certificate (FTPS).
+          ssh-keygen -q -t ed25519 -N "$pw" -C runnel-test -f "$dir/id"
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj /CN=localhost \
+            -addext subjectAltName=IP:127.0.0.1,DNS:localhost -keyout "$dir/ftp.key" -out "$dir/ftp.crt" 2>/dev/null
+          chmod 644 "$dir/id.pub" "$dir/ftp.key"
+          # OpenSSH; the user can write only to upload.
+          docker run -d --name sftp -p 127.0.0.1:2222:22 -v "$dir/id.pub:/home/runnel/.ssh/keys/id.pub:ro" \
+            atmoz/sftp@sha256:c5fb9e4beb8b7054a4c0b65c5e11df47cc20da95ad6002e88aecff62bab06372 "runnel:$pw:1001::upload"
+          # vsftpd with TLS 1.2 and require_ssl_reuse=YES (its default): data connections must
+          # resume the TLS session of the control connection.
+          docker run -d --name ftps -p 127.0.0.1:2121:21 -p 127.0.0.1:21000-21010:21000-21010 \
+            -e USERS="runnel|$pw|/home/runnel|1001" -e ADDRESS=127.0.0.1 -e CONF_ssl_tlsv13=NO \
+            -e TLS_CERT=/etc/ssl/ftp.crt -e TLS_KEY=/etc/ssl/ftp.key \
+            -v "$dir/ftp.crt:/etc/ssl/ftp.crt:ro" -v "$dir/ftp.key:/etc/ssl/ftp.key:ro" \
+            delfer/alpine-ftp-server@sha256:b27013e7436cea343826ba7edb77aa3a8b2d22df14e366b82d10a3b0b5ecc880
+          # The tests fail instead of skipping when the servers are missing.
+          {
+            echo "RUNNEL_TEST_TRANSFER=required"
+            echo "RUNNEL_TEST_SFTP=127.0.0.1:2222:runnel:$pw:upload"
+            echo "RUNNEL_TEST_SFTP_KEY=$dir/id"
+            echo "RUNNEL_TEST_FTPS=127.0.0.1:2121:runnel:$pw:."
+          } >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
@@ -94,6 +123,13 @@ jobs:
           sqlcmd -Q "CREATE DATABASE runnel_test"
           echo "RUNNEL_TEST_POSTGRES=127.0.0.1:5432:runnel_test:postgres:$DB_PASSWORD" >> "$GITHUB_ENV"
           echo "RUNNEL_TEST_SQLSERVER=127.0.0.1:1433:runnel_test:sa:$DB_PASSWORD" >> "$GITHUB_ENV"
+      - name: Wait for file servers
+        if: runner.os == 'Linux'
+        run: |
+          banner() { timeout 3 bash -c "exec 3<>/dev/tcp/127.0.0.1/$1 && head -c 4 <&3" 2>/dev/null; }
+          for _ in $(seq 30); do banner 2222 | grep -q SSH && banner 2121 | grep -q 220 && break; sleep 1; done
+          banner 2222 | grep -q SSH || { docker logs sftp; exit 1; }
+          banner 2121 | grep -q 220 || { docker logs ftps; exit 1; }
       - name: Test with race detector
         if: runner.os == 'Linux'
         run: go test -race ./...
