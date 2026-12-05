@@ -135,6 +135,7 @@ jobs:
   # Only on main and once a week, so that the time of a pull request stays the same.
   browsers:
     name: Editor (${{ matrix.browser }})
+    if: github.event_name == 'push' || github.event_name == 'schedule'
     strategy:
       fail-fast: false
       matrix:
