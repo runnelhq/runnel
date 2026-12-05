@@ -228,7 +228,7 @@ Vorher den Changelog abschließen und die Basis des Vertragstests erneuern, sieh
 [docs/dev/RELEASE.md](docs/dev/RELEASE.md).
 
 **Über GitHub (ohne lokales Git):** *Actions → Release → Run workflow*, Branch `main` lassen, Version eintragen
-(z. B. `v0.1.0`) und starten. Der Workflow testet, baut, erzeugt das Tag und veröffentlicht das Release.
+(z. B. `v0.1.0`) und starten. Der Workflow testet, baut, erzeugt das Tag und veröffentlicht das Release; danach lädt er die Archive aus dem Release und prüft Prüfsummen und Herkunft wie unter „Herkunft prüfen“.
 
 **Per Tag:**
 
