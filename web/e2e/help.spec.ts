@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clipboardText } from "./editor";
 
 // Help per building block (mockup design/mockups/e15-help.html, E15d): opened from the
 // palette ("?", F1), from the properties panel ("?", "Open help", F1), back with
@@ -166,5 +167,5 @@ test("copies the example", async ({ page }) => {
   await help(page).getByRole("button", { name: "Copy example" }).click();
   await expect(help(page).getByRole("button", { name: "Copied" })).toBeVisible();
   // The clipboard of Windows holds CRLF.
-  await expect.poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, "\n"))).toBe("- id: pause\n  type: core.wait\n  with:\n    duration: 30s\n");
+  await expect.poll(() => clipboardText(page).then((t) => t.replace(/\r\n/g, "\n"))).toBe("- id: pause\n  type: core.wait\n  with:\n    duration: 30s\n");
 });

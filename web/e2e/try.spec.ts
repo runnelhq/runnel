@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { clipboardText } from "./editor";
 
 // "Try it" in the larger expression editor (E25b, mockup design/mockups/e25-expressions.html):
 // the data of the last run started in the editor with the values the expression reads, own
@@ -163,7 +164,7 @@ test("evaluates with the data of the last run: value, parts and the values used"
 
   // Copy copies the value; Cancel leaves the field unchanged.
   await result.getByRole("button", { name: "Copy" }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("6");
+  await expect.poll(() => clipboardText(page)).toBe("6");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(panel(page).locator('[data-field="with.message"]').getByRole("textbox")).toContainText("orders imported");
 });

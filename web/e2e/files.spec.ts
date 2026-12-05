@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { clipboardText } from "./editor";
 
 // Explorer, tabs and the read-only file view (mockup design/mockups/e4-editor-shell.html)
 // against "runnel serve ../examples/hello". The tests do not change any file.
@@ -67,8 +68,7 @@ test("copies the full file path", async ({ page }) => {
   await page.getByRole("tree").getByText("project.yaml").click();
   await page.getByRole("button", { name: "Copy path" }).click();
   await expect(page.getByRole("button", { name: "✔ Copied" })).toBeVisible();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toMatch(/examples[\\/]hello[\\/]project\.yaml$/);
+  await expect.poll(() => clipboardText(page)).toMatch(/examples[\\/]hello[\\/]project\.yaml$/);
 });
 
 test("reports a file that no longer exists", async ({ page }) => {
