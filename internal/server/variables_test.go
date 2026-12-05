@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/runnelhq/runnel/internal/actions"
+	"github.com/runnelhq/runnel/internal/server/files"
 )
 
 // The variables of a project for the list "Variables" of the editor (E18a): where each is
@@ -42,14 +43,14 @@ links:
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
-	var got variablesInfo
+	var got files.VariablesInfo
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Join(got.Environments, ",") != "dev,prod" || got.DefaultEnvironment != "dev" || got.Truncated {
 		t.Errorf("header %+v", got)
 	}
-	vars := map[string]variableInfo{}
+	vars := map[string]files.VariableInfo{}
 	var names []string
 	for _, v := range got.Variables {
 		vars[v.Name] = v
@@ -66,7 +67,7 @@ links:
 		t.Errorf("BASE %+v", base)
 	}
 	// A variable used in the value of another counts as a use.
-	if u := base.Uses; len(u) != 1 || u[0] != (variableUse{File: "project.yaml", Line: 7, Column: 10}) {
+	if u := base.Uses; len(u) != 1 || u[0] != (files.VariableUse{File: "project.yaml", Line: 7, Column: 10}) {
 		t.Errorf("uses of BASE %+v", u)
 	}
 	api := vars["API_URL"]
@@ -113,7 +114,7 @@ func TestVariablesLimits(t *testing.T) {
 	_, s := newProject(t)
 	defer func(n int) { s.proj.ScanFiles = n }(s.proj.ScanFiles)
 	s.proj.ScanFiles = 1
-	var got variablesInfo
+	var got files.VariablesInfo
 	if err := json.Unmarshal(do(t, s, "GET", "/api/v1/variables", "").Body.Bytes(), &got); err != nil || !got.Truncated {
 		t.Errorf("truncated: %+v, %v", got, err)
 	}

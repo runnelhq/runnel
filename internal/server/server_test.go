@@ -18,6 +18,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/connection"
+	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
 )
 
@@ -131,15 +132,15 @@ func TestUnknownEndpoint(t *testing.T) {
 func TestProject(t *testing.T) {
 	dir, s := newProject(t)
 	rec := do(t, s, "GET", "/api/v1/projects/current", "")
-	var info projectInfo
+	var info files.ProjectInfo
 	if err := json.Unmarshal(rec.Body.Bytes(), &info); err != nil || info.Name != "demo" || info.Dir != dir ||
-		strings.Join(info.Environments, ",") != "dev" || info.History != (historyInfo{KeepDays: 30, MaxRuns: 10000}) ||
+		strings.Join(info.Environments, ",") != "dev" || info.History != (files.HistoryInfo{KeepDays: 30, MaxRuns: 10000}) ||
 		info.DefaultJoin != "" || strings.Contains(rec.Body.String(), "defaultJoin") {
 		t.Errorf("project %+v, err %v", info, err)
 	}
 	// The error workflow (S72b) and the default join of the project (E26).
 	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\nsettings:\n  onError: workflows/report.workflow.yaml\n  defaultJoin: allSucceeded\n")
-	info = projectInfo{}
+	info = files.ProjectInfo{}
 	if err := json.Unmarshal(do(t, s, "GET", "/api/v1/projects/current", "").Body.Bytes(), &info); err != nil || info.OnError != "workflows/report.workflow.yaml" ||
 		info.DefaultJoin != "allSucceeded" {
 		t.Errorf("project %+v, err %v", info, err)

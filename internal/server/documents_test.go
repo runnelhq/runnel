@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/runnelhq/runnel/internal/server/files"
 )
 
 // TestDocumentsAndImages: Markdown documents and images (E17) have kinds of their own and
@@ -27,7 +29,7 @@ func TestDocumentsAndImages(t *testing.T) {
 		{"docs/overview.png", "image", "image/png"},
 		{"docs/x.svg", "image", "image/svg+xml"},
 	} {
-		if got := fileKind(tt.path); got != tt.kind {
+		if got := files.Kind(tt.path); got != tt.kind {
 			t.Errorf("fileKind(%s) = %s, want %s", tt.path, got, tt.kind)
 		}
 		rec := do(t, s, "GET", "/api/v1/files/"+tt.path, "")

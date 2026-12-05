@@ -215,3 +215,16 @@ func isReservedName(seg string) bool {
 	}
 	return false
 }
+
+// Relative turns the name of a project file (absolute) into a path relative to the
+// project, with "/" as separator; other names stay as they are.
+func (f *Folder) Relative(file string) string {
+	if !filepath.IsAbs(file) {
+		return filepath.ToSlash(file)
+	}
+	rel, err := filepath.Rel(f.Dir, file)
+	if err != nil || strings.HasPrefix(rel, "..") {
+		return filepath.ToSlash(file)
+	}
+	return filepath.ToSlash(rel)
+}

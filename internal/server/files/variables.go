@@ -1,4 +1,4 @@
-package server
+package files
 
 import (
 	"net/http"
@@ -10,35 +10,38 @@ import (
 	"github.com/runnelhq/runnel/internal/server/reply"
 )
 
-// variablesInfo answers GET /variables (E18a): every variable the project uses as
+// VariablesInfo answers GET /variables (E18a): every variable the project uses as
 // ${NAME} or defines, where it is set (project.yaml, each environment) and where it is
 // used, for the "Variables" list of the editor (mockup E18).
-type variablesInfo struct {
+type VariablesInfo struct {
 	Environments       []string       `json:"environments"`
 	DefaultEnvironment string         `json:"defaultEnvironment,omitempty"`
-	Variables          []variableInfo `json:"variables"`
+	Variables          []VariableInfo `json:"variables"`
 	// Truncated is set when files were left out because of the limits.
 	Truncated bool `json:"truncated,omitempty"`
 }
 
-type variableInfo struct {
+// VariableInfo is one variable with its definitions and uses.
+type VariableInfo struct {
 	Name string `json:"name"`
 	// Project is the definition in project.yaml; nil if there is none.
-	Project *variableValue `json:"project"`
+	Project *VariableValue `json:"project"`
 	// Environments holds the definitions by environment; environments without one are
 	// missing from the map.
-	Environments map[string]*variableValue `json:"environments"`
-	Uses         []variableUse             `json:"uses"`
+	Environments map[string]*VariableValue `json:"environments"`
+	Uses         []VariableUse             `json:"uses"`
 }
 
-type variableValue struct {
+// VariableValue is the definition of a variable in a file.
+type VariableValue struct {
 	// Value is the text as written in the file, with its own ${…} unresolved.
 	Value string `json:"value"`
 	File  string `json:"file"`
 	Line  int    `json:"line"`
 }
 
-type variableUse struct {
+// VariableUse is a place where a variable is used.
+type VariableUse struct {
 	File   string `json:"file"`
 	Line   int    `json:"line"`
 	Column int    `json:"column"`
@@ -49,40 +52,41 @@ type variableUse struct {
 	Default bool `json:"default,omitempty"`
 }
 
-func (s *Server) handleVariables(w http.ResponseWriter, _ *http.Request) {
-	info := variablesInfo{Environments: []string{}, Variables: []variableInfo{}}
-	byName := map[string]*variableInfo{}
-	get := func(name string) *variableInfo {
+// Variables answers GET /variables.
+func (api *API) Variables(w http.ResponseWriter, _ *http.Request) {
+	info := VariablesInfo{Environments: []string{}, Variables: []VariableInfo{}}
+	byName := map[string]*VariableInfo{}
+	get := func(name string) *VariableInfo {
 		v := byName[name]
 		if v == nil {
-			v = &variableInfo{Name: name, Environments: map[string]*variableValue{}, Uses: []variableUse{}}
+			v = &VariableInfo{Name: name, Environments: map[string]*VariableValue{}, Uses: []VariableUse{}}
 			byName[name] = v
 		}
 		return v
 	}
-	if p, _ := s.proj.Load(); p != nil {
+	if p, _ := api.Proj.Load(); p != nil {
 		// A project without environments lists none: [] in JSON, not null (the editor reads the list).
 		info.Environments = append(info.Environments, p.EnvironmentNames()...)
 		info.DefaultEnvironment = p.DefaultEnvironment
 		for name, value := range p.Variables {
-			get(name).Project = &variableValue{Value: value, File: model.ProjectFile, Line: p.VariablePos(name).Line}
+			get(name).Project = &VariableValue{Value: value, File: model.ProjectFile, Line: p.VariablePos(name).Line}
 		}
 		for _, env := range info.Environments {
 			e := p.Environments[env]
 			for name, value := range e.Variables {
-				get(name).Environments[env] = &variableValue{Value: value, File: path.Join(model.EnvironmentsDir, env+".yaml"), Line: e.VariablePos(name).Line}
+				get(name).Environments[env] = &VariableValue{Value: value, File: path.Join(model.EnvironmentsDir, env+".yaml"), Line: e.VariablePos(name).Line}
 			}
 		}
 	}
 
-	truncated, err := s.proj.WalkYAML(func(p string, data []byte) {
+	truncated, err := api.Proj.WalkYAML(func(p string, data []byte) {
 		uses, params, err := model.ScanVariables(p, data)
 		if err != nil {
 			return // a broken file has no uses
 		}
 		for _, u := range uses {
 			v := get(u.Name)
-			v.Uses = append(v.Uses, variableUse{File: p, Line: u.Pos.Line, Column: u.Pos.Column, Parameter: slices.Contains(params, u.Name), Default: u.Default})
+			v.Uses = append(v.Uses, VariableUse{File: p, Line: u.Pos.Line, Column: u.Pos.Column, Parameter: slices.Contains(params, u.Name), Default: u.Default})
 		}
 	})
 	if err != nil {
@@ -93,6 +97,6 @@ func (s *Server) handleVariables(w http.ResponseWriter, _ *http.Request) {
 	for _, v := range byName {
 		info.Variables = append(info.Variables, *v)
 	}
-	slices.SortFunc(info.Variables, func(a, b variableInfo) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(info.Variables, func(a, b VariableInfo) int { return strings.Compare(a.Name, b.Name) })
 	reply.JSON(w, http.StatusOK, info)
 }

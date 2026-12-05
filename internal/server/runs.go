@@ -16,6 +16,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/triggers"
@@ -70,7 +71,7 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 		reply.Err(w, err)
 		return
 	}
-	kind := fileKind(name)
+	kind := files.Kind(name)
 	if kind != "workflow" && kind != "pipeline" {
 		reply.Error(w, http.StatusBadRequest, "only workflow and pipeline files (*.workflow.yaml, *.pipeline.yaml) can be run")
 		return
@@ -273,7 +274,7 @@ func (s *Server) savedTrigger(path string) (*model.Trigger, error) {
 	if err != nil {
 		return nil, err
 	}
-	if fileKind(name) != "trigger" {
+	if files.Kind(name) != "trigger" {
 		return nil, reply.Errorf(http.StatusBadRequest, "trigger must be a trigger file (triggers/*.yaml)")
 	}
 	data, err := s.proj.ReadFile(name)
@@ -373,7 +374,7 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 	if o.env == "" {
 		o.env = s.proj.Environment // ADR 0031
 	}
-	if fileKind(name) == "pipeline" {
+	if files.Kind(name) == "pipeline" {
 		pend, _, err = s.runs.PreparePipelineRun(name, runs.PipelineSpec{Name: name, Data: data, ProjectDir: s.proj.Dir,
 			Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.transforms, Trigger: o.trigger, Client: o.client,
 			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets})

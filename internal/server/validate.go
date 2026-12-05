@@ -18,6 +18,7 @@ import (
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/schema"
+	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/transform"
@@ -221,7 +222,7 @@ func (s *Server) handleValidate(w http.ResponseWriter, r *http.Request) {
 		reply.Err(w, err)
 		return
 	}
-	kind := fileKind(name)
+	kind := files.Kind(name)
 	if kind == "other" {
 		reply.Error(w, http.StatusBadRequest, "only workflows, pipelines, project.yaml, environments, triggers, connections and plugins can be validated")
 		return
@@ -319,7 +320,7 @@ func (s *Server) response(diags model.Errors) validateResponse {
 	res := validateResponse{Problems: []project.Problem{}}
 	for _, d := range diags {
 		res.Problems = append(res.Problems, project.Problem{
-			File:     s.relative(d.File),
+			File:     s.proj.Relative(d.File),
 			Line:     d.Pos.Line,
 			Column:   d.Pos.Column,
 			Path:     d.Path,
@@ -333,16 +334,4 @@ func (s *Server) response(diags model.Errors) validateResponse {
 		}
 	}
 	return res
-}
-
-// relative turns file names of project files (absolute) into paths relative to the project.
-func (s *Server) relative(file string) string {
-	if !filepath.IsAbs(file) {
-		return filepath.ToSlash(file)
-	}
-	rel, err := filepath.Rel(s.proj.Dir, file)
-	if err != nil || strings.HasPrefix(rel, "..") {
-		return filepath.ToSlash(file)
-	}
-	return filepath.ToSlash(rel)
 }

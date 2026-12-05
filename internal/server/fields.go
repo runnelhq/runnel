@@ -14,6 +14,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/transform"
@@ -58,7 +59,7 @@ func (s *Server) handleDetectFields(w http.ResponseWriter, r *http.Request) {
 		reply.Err(w, err)
 		return
 	}
-	if fileKind(name) != "pipeline" {
+	if files.Kind(name) != "pipeline" {
 		reply.Error(w, http.StatusBadRequest, "fields can only be detected in pipeline files (*.pipeline.yaml)")
 		return
 	}

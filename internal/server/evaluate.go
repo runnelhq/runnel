@@ -19,6 +19,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/stepdata"
 	"github.com/runnelhq/runnel/internal/vars"
@@ -122,7 +123,7 @@ func (s *Server) handleEvaluate(w http.ResponseWriter, r *http.Request) {
 	}
 	kind := req.File.Kind
 	if kind == "" {
-		kind = fileKind(req.File.Path)
+		kind = files.Kind(req.File.Path)
 	}
 	if kind != "workflow" && kind != "pipeline" {
 		reply.Error(w, http.StatusBadRequest, "expressions can be tried in workflows and pipelines (file.path or file.kind)")

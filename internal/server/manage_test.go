@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/transforms"
 )
 
@@ -74,13 +75,13 @@ links:
   - { from: start, to: sub }
 `)
 	rec := do(t, s, "GET", "/api/v1/references/workflows/import.workflow.yaml", "")
-	var res struct{ References []reference }
+	var res struct{ References []files.Reference }
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}
 	const target = "workflows/import.workflow.yaml"
-	if len(res.References) != 2 || res.References[0] != (reference{File: "triggers/nightly.yaml", What: "target", Field: "target", Target: target, Value: target, Line: 5}) ||
-		res.References[1] != (reference{File: "workflows/main.workflow.yaml", What: "action sub (core.run-workflow)", Field: "workflow", Target: target, Value: target, Line: 6}) {
+	if len(res.References) != 2 || res.References[0] != (files.Reference{File: "triggers/nightly.yaml", What: "target", Field: "target", Target: target, Value: target, Line: 5}) ||
+		res.References[1] != (files.Reference{File: "workflows/main.workflow.yaml", What: "action sub (core.run-workflow)", Field: "workflow", Target: target, Value: target, Line: 6}) {
 		t.Errorf("references %+v", res.References)
 	}
 	rec = do(t, s, "GET", "/api/v1/references/workflows/Archive.workflow.yaml", "")
@@ -112,7 +113,7 @@ links:
 	writeFile(t, filepath.Join(dir, "workflows", "main.workflow.yaml"), main)
 	writeFile(t, filepath.Join(dir, "pipelines", "count.pipeline.yaml"), "kind: Pipeline\napiVersion: runnel/v1\nname: count\n")
 
-	var refs struct{ References []reference }
+	var refs struct{ References []files.Reference }
 	rec := do(t, s, "GET", "/api/v1/references/pipelines", "")
 	if err := json.Unmarshal(rec.Body.Bytes(), &refs); err != nil || len(refs.References) != 3 {
 		t.Fatalf("references of the folder: %s %v", rec.Body, err)
@@ -125,7 +126,7 @@ links:
 	body := `{"from": "pipelines/count.pipeline.yaml", "to": "shared/count.pipeline.yaml", "references": [
 		{"file": "triggers/nightly/count.yaml", "line": 6}, {"file": "workflows/main.workflow.yaml", "line": 6}, {"file": "workflows/main.workflow.yaml", "line": 3}]}`
 	rec = do(t, s, "POST", "/api/v1/rename", body)
-	var res renameResponse
+	var res files.RenameResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}
@@ -177,6 +178,7 @@ func readFile(t *testing.T, path string) string {
 func TestRenameConnection(t *testing.T) {
 	dir, s := newProject(t)
 	s.transforms = transforms.Builtin()
+	s.fileAPI.Transforms = s.transforms
 	conn := "kind: Connection\napiVersion: runnel/v1\nname: app\ntype: sqlite\nwith: { path: out/app.db }\n"
 	writeFile(t, filepath.Join(dir, "connections", "app.yaml"), conn)
 	wf := `kind: Workflow
@@ -192,12 +194,12 @@ links:
 	pl := "kind: Pipeline\napiVersion: runnel/v1\nname: read\ntransforms:\n  - id: in\n    type: db.table-input\n    with:\n      connection: \"app\"\n      sql: SELECT * FROM t\n"
 	writeFile(t, filepath.Join(dir, "pipelines", "read.pipeline.yaml"), pl)
 
-	var refs struct{ References []reference }
+	var refs struct{ References []files.Reference }
 	rec := do(t, s, "GET", "/api/v1/references/connections/app.yaml", "")
 	if err := json.Unmarshal(rec.Body.Bytes(), &refs); err != nil || len(refs.References) != 3 {
 		t.Fatalf("references: %s %v", rec.Body, err)
 	}
-	want := []reference{
+	want := []files.Reference{
 		{File: "connections/app.yaml", What: "name of the connection", Field: "name", Target: "connections/app.yaml", Value: "app", Line: 3},
 		{File: "pipelines/read.pipeline.yaml", What: "transform in (db.table-input)", Field: "connection", Target: "connections/app.yaml", Value: "app", Line: 8},
 		{File: "workflows/db.workflow.yaml", What: "action app (db.execute)", Field: "connection", Target: "connections/app.yaml", Value: "app", Line: 6},
@@ -211,7 +213,7 @@ links:
 	body := `{"from": "connections/app.yaml", "to": "connections/shop.yaml", "references": [
 		{"file": "connections/app.yaml", "line": 3}, {"file": "workflows/db.workflow.yaml", "line": 6}, {"file": "pipelines/read.pipeline.yaml", "line": 8}]}`
 	rec = do(t, s, "POST", "/api/v1/rename", body)
-	var res renameResponse
+	var res files.RenameResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK || len(res.Updated) != 3 || len(res.NotUpdated) != 0 {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}

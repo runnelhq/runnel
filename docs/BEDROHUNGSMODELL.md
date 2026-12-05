@@ -70,7 +70,7 @@ Rechners, physischer Zugriff.
 | Webseite ruft die API auf (A2, CSRF) | Anfragen mit fremdem `Origin` → `403` | `guard` in `internal/server/server.go` |
 | DNS-Rebinding (A2) | `Host` muss `localhost`/`127.0.0.1` sein → `403` | `httpx.IsLoopback` |
 | Zugriff aus dem Netz | Listener nur auf `127.0.0.1`; Netzbetrieb erst mit S40b (TLS + Schlüssel) | `internal/cli/serve.go` |
-| Pfade aus dem Projekt hinaus (`..`, absolut, Laufwerk, reservierte Namen, Symlinks) | Prüfung je Segment, Zugriff über `os.Root` | `filePath`, `checkSegment` in `internal/server/files.go` |
+| Pfade aus dem Projekt hinaus (`..`, absolut, Laufwerk, reservierte Namen, Symlinks) | Prüfung je Segment, Zugriff über `os.Root` | `Path`, `checkSegment` in `internal/server/project/project.go` |
 | Ausgelieferte Projektdateien als aktive Inhalte | `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff` | `files.go`; Editor mit eigener CSP in `ui.go` |
 | Große Anfragen | `MaxBytesReader` je Endpunkt (4 KiB bis Dateigröße), `ReadHeaderTimeout` | `internal/server/*.go` |
 | Secrets über die API lesen | `GET /secrets` nennt nur Namen und Stand; Setzen beim Dienst aus (`403`) | `internal/server/secrets/secrets.go` |
