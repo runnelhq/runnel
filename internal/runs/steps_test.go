@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -255,8 +256,12 @@ links:
   - { from: a, to: c }
   - { from: b, to: c }
 `, true)
+	// a usually ends first, but not always (the timer of Windows is coarse): the order of
+	// the two executions is not checked, only that both are kept with their numbers.
 	first, second := stepData(t, m, id, "c", 1, 0), stepData(t, m, id, "c", 0, 0)
-	if first.Run != 1 || first.Runs != 2 || first.Input["text"] != "after a" || second.Run != 2 || second.Input["text"] != "after b" {
+	inputs := []any{first.Input["text"], second.Input["text"]}
+	if first.Run != 1 || first.Runs != 2 || second.Run != 2 ||
+		!slices.Contains(inputs, "after a") || !slices.Contains(inputs, "after b") {
 		t.Errorf("first %+v\nsecond %+v", first, second)
 	}
 }

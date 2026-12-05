@@ -196,6 +196,19 @@ func TestEvaluateData(t *testing.T) {
 }
 
 // Requests that are refused (E25a): 400, 403, 404, 413, 429 and the time limit.
+// Evaluations one after another are never refused as too many at once: the slot of an
+// evaluation is free when its answer has been sent (before, the next request could still
+// find it taken).
+func TestEvaluateInARow(t *testing.T) {
+	s, id := evalProject(t)
+	body := evalRun(id, "{{ 1 }}", `{"action": "done", "key": "message"}`)
+	for range 1000 {
+		if res := evaluate(t, s, body); res.Value != 1 && res.Value != float64(1) {
+			t.Fatalf("%+v", res)
+		}
+	}
+}
+
 func TestEvaluateRefused(t *testing.T) {
 	s, id := evalProject(t)
 	url := "/api/v1/expressions/eval"

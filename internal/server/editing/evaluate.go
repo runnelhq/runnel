@@ -161,8 +161,11 @@ func (api *API) Evaluate(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	done := make(chan expr.Trial, 1)
 	go func() {
-		defer func() { <-api.EvalSlots }()
-		done <- expr.Try(ctx, text, c.roots, c.values)
+		tr := expr.Try(ctx, text, c.roots, c.values)
+		// Free the slot before the answer, so that the next request of the same client
+		// finds it free.
+		<-api.EvalSlots
+		done <- tr
 	}()
 	select {
 	case tr := <-done:
