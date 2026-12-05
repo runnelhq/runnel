@@ -229,12 +229,9 @@ func TestLastTriggerRun(t *testing.T) {
 	if d.CatchUp == nil || !d.CatchUp.Equal(missed) || d.Trigger != "cron:nightly" {
 		t.Errorf("run %+v", d.Run)
 	}
-	// Without history there is no last run. The history is put back afterwards so
-	// that Close closes the database; Windows cannot remove an open file.
-	h := s.history
-	s.history = nil
-	if last, err := s.lastTriggerRun(tr); err != nil || !last.IsZero() {
+	// Without history there is no last run. A server of its own: changing the field of
+	// the running one would race with its pruneLoop.
+	if last, err := (&Server{}).lastTriggerRun(tr); err != nil || !last.IsZero() {
 		t.Errorf("without history: %v %v", last, err)
 	}
-	s.history = h
 }
