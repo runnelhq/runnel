@@ -25,6 +25,10 @@ import { count, type Doc, type Positions, type Setter, type Toast } from "./type
 /** The text copied last in this window (E16), to tell how many links were left out when it is pasted. */
 let lastCopy: { text: string; omitted: number } | null = null;
 
+/** The links left out of text from the clipboard if it is the copy made last; the clipboard of Windows turns \n into \r\n. */
+const omittedLinks = (text: string) =>
+  lastCopy !== null && lastCopy.text.replace(/\r\n/g, "\n") === text.replace(/\r\n/g, "\n") ? lastCopy.omitted : 0;
+
 /**
  * The changes of a workflow or pipeline on the canvas and in the properties panel (E6a, E6b, E7, E14, E16, E22):
  * each is applied to the text by the server as one undo step; deleting, cutting and pasting report in a toast.
@@ -143,7 +147,8 @@ export function useCanvasEdits(opts: {
       const renamed = Object.entries(pasted.renamed ?? {});
       const detail: string[] = [];
       if (renamed.length > 0) detail.push(`renamed ${renamed.map(([a]) => a).join(", ")} to ${renamed.map(([, b]) => b).join(", ")}`);
-      if (lastCopy?.text === text && lastCopy.omitted > 0) detail.push(`${count(lastCopy.omitted, "link")} to other ${noun}s left out`);
+      const omitted = omittedLinks(text);
+      if (omitted > 0) detail.push(`${count(omitted, "link")} to other ${noun}s left out`);
       if (pasted.references > 0) detail.push(`${count(pasted.references, graphKind === "pipeline" ? "target" : "expression")} updated`);
       setToast({
         text: `Pasted ${count(pasted.ids.length, noun)}${pasted.links > 0 ? ` and ${count(pasted.links, "link")}` : ""}`,
