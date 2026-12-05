@@ -14,9 +14,6 @@ import (
 	"github.com/runnelhq/runnel/internal/server/reply"
 )
 
-// ConnectionTestTimeout limits a test of a connection (ADR 0022, section 8).
-var ConnectionTestTimeout = 15 * time.Second
-
 // testRequest names the environment whose variables and secrets the test uses; empty:
 // the default environment of the project.
 type testRequest struct {
@@ -34,7 +31,7 @@ type ConnectionTestResult struct {
 
 // TestConnection tests a saved connection of the project (S39c1): only files of
 // the project, never hosts sent with the request; at most one test per connection at a
-// time and ConnectionTestTimeout for each.
+// time and api.ConnectionTestTimeout for each.
 func (api *API) TestConnection(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	var req testRequest
@@ -65,7 +62,7 @@ func (api *API) TestConnection(w http.ResponseWriter, r *http.Request) {
 	}
 	defer api.Testing.Delete(name)
 
-	ctx, cancel := context.WithTimeout(paths.WithBase(r.Context(), api.Proj.Dir), ConnectionTestTimeout)
+	ctx, cancel := context.WithTimeout(paths.WithBase(r.Context(), api.Proj.Dir), api.ConnectionTestTimeout)
 	defer cancel()
 	start := time.Now()
 	res := ConnectionTestResult{Environment: env}
@@ -76,7 +73,7 @@ func (api *API) TestConnection(w http.ResponseWriter, r *http.Request) {
 	res.DurationMS = time.Since(start).Milliseconds()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		res.Message = fmt.Sprintf("no answer within %s", ConnectionTestTimeout)
+		res.Message = fmt.Sprintf("no answer within %s", api.ConnectionTestTimeout)
 	case err != nil:
 		res.Message = err.Error()
 	default:

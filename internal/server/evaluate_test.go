@@ -231,21 +231,19 @@ func TestEvaluateRefused(t *testing.T) {
 	expect(t, do(t, s, "POST", url, body, "Host", "evil.example"), http.StatusForbidden, "localhost")
 
 	// At most two evaluations at once.
-	editing.EvalSlots <- struct{}{}
-	editing.EvalSlots <- struct{}{}
+	s.editAPI.EvalSlots <- struct{}{}
+	s.editAPI.EvalSlots <- struct{}{}
 	expect(t, do(t, s, "POST", url, body), http.StatusTooManyRequests, "try again")
-	<-editing.EvalSlots
-	<-editing.EvalSlots
+	<-s.editAPI.EvalSlots
+	<-s.editAPI.EvalSlots
 
 	// An evaluation that takes too long is given up; its slot is free when it has ended.
-	old := editing.EvalTimeout
-	editing.EvalTimeout = time.Nanosecond
-	defer func() { editing.EvalTimeout = old }()
+	s.editAPI.EvalTimeout = time.Nanosecond
 	res := evaluate(t, s, evalRun(id, "{{ count(1..500000, # > 0) + count(1..500000, # > 1) }}", field))
 	if res.Error == nil || res.Error.Kind != "runtime" || !strings.Contains(res.Error.Message, "took longer than") {
 		t.Errorf("time limit: %+v", res)
 	}
-	for deadline := time.Now().Add(5 * time.Second); len(editing.EvalSlots) > 0; time.Sleep(time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); len(s.editAPI.EvalSlots) > 0; time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the slot of the evaluation was not freed")
 		}
@@ -253,19 +251,19 @@ func TestEvaluateRefused(t *testing.T) {
 
 	// An evaluation that would take minutes stops soon after the time limit, so that its
 	// slot is free again (before, it ran to its end).
-	editing.EvalTimeout = 50 * time.Millisecond
+	s.editAPI.EvalTimeout = 50 * time.Millisecond
 	res = evaluate(t, s, evalRun(id, "{{ let l = 1..1000; sum(l, sum(l, sum(l, #))) }}", field))
 	if res.Error == nil || !strings.Contains(res.Error.Message, "took longer than") {
 		t.Errorf("time limit: %+v", res)
 	}
-	for deadline := time.Now().Add(2 * time.Second); len(editing.EvalSlots) > 0; time.Sleep(time.Millisecond) {
+	for deadline := time.Now().Add(2 * time.Second); len(s.editAPI.EvalSlots) > 0; time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the evaluation did not stop")
 		}
 	}
 	// A result that contains the same list again and again is refused, not walked
 	// without end for the answer.
-	editing.EvalTimeout = 5 * time.Second
+	s.editAPI.EvalTimeout = 5 * time.Second
 	res = evaluate(t, s, evalRun(id, "{{ reduce(1..40, [#acc, #acc], 1) }}", field))
 	if res.Error == nil || !strings.Contains(res.Error.Message, "the result has more than 10000000 entries") {
 		t.Errorf("shared lists: %+v", res)

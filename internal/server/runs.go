@@ -191,7 +191,7 @@ func (s *Server) handleCancelRun(w http.ResponseWriter, r *http.Request) {
 }
 
 // pingInterval keeps idle event streams open through proxies and detects closed clients.
-var pingInterval = 15 * time.Second
+const pingInterval = 15 * time.Second
 
 // handleEvents streams run events as server-sent events. Each event has its sequence
 // number as id; a client that reconnects with Last-Event-ID (or ?since=) receives the

@@ -72,9 +72,7 @@ func TestTestConnection(t *testing.T) {
 	if res, _ := testConnection(t, s, "missing", ""); res.OK || !strings.Contains(res.Message, "RUNNEL_TEST_NOT_SET is not set") {
 		t.Errorf("%+v", res)
 	}
-	old := editing.ConnectionTestTimeout
-	editing.ConnectionTestTimeout = 100 * time.Millisecond
-	t.Cleanup(func() { editing.ConnectionTestTimeout = old })
+	s.editAPI.ConnectionTestTimeout = 100 * time.Millisecond
 	if res, _ := testConnection(t, s, "slow", ""); res.OK || res.Message != "no answer within 100ms" {
 		t.Errorf("%+v", res)
 	}
