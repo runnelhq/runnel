@@ -16,6 +16,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/httpx"
 	"github.com/runnelhq/runnel/internal/server"
+	"github.com/runnelhq/runnel/internal/server/health"
 	"github.com/runnelhq/runnel/internal/winsvc"
 )
 
@@ -63,9 +64,9 @@ func newHealthCommand() *cobra.Command {
 				printHealth(cmd.OutOrStdout(), h)
 			}
 			switch h.Status {
-			case server.HealthOK:
+			case health.OK:
 				return nil
-			case server.HealthDegraded:
+			case health.Degraded:
 				return errExitCode(healthExitDegraded)
 			}
 			return errExitCode(healthExitFail)
@@ -85,7 +86,7 @@ func healthUnknown(cmd *cobra.Command, err error) error {
 }
 
 // fetchHealth asks the server at addr (on this computer) for its health.
-func fetchHealth(ctx context.Context, addr string, timeout time.Duration) (*server.Health, error) {
+func fetchHealth(ctx context.Context, addr string, timeout time.Duration) (*health.Report, error) {
 	if !httpx.IsLoopback(addr) {
 		return nil, fmt.Errorf("invalid --addr %q: the server listens on this computer only (e.g. 127.0.0.1:%d)", addr, DefaultPort)
 	}
@@ -106,7 +107,7 @@ func fetchHealth(ctx context.Context, addr string, timeout time.Duration) (*serv
 	if err != nil {
 		return nil, fmt.Errorf("cannot read the answer of %s: %w", url, err)
 	}
-	var h server.Health
+	var h health.Report
 	if err := json.Unmarshal(body, &h); err != nil || h.Status == "" {
 		return nil, fmt.Errorf("%s answered %s without a health report (an older runnel or another program?)", url, res.Status)
 	}
@@ -141,7 +142,7 @@ func portOf(name, command string) (int, error) {
 }
 
 // printHealth writes a readable summary of a health report.
-func printHealth(w io.Writer, h *server.Health) {
+func printHealth(w io.Writer, h *health.Report) {
 	p := func(format string, args ...any) { _, _ = fmt.Fprintf(w, format, args...) }
 	p("Status:   %s\n", h.Status)
 	p("Server:   runnel %s, up %s (since %s)\n", h.Version, (time.Duration(h.UptimeSeconds) * time.Second).String(), h.StartedAt.Format(time.RFC3339))

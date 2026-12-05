@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/runnelhq/runnel/internal/server/project"
 )
 
 // TestValidateText checks project.yaml, environments and triggers from the text in the
@@ -71,7 +73,7 @@ func TestValidateTypeError(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}
-	want := Problem{File: "workflows/import.workflow.yaml", Line: 7, Column: 24, Path: "$.actions[0].retry.attempts",
+	want := project.Problem{File: "workflows/import.workflow.yaml", Line: 7, Column: 24, Path: "$.actions[0].retry.attempts",
 		Severity: "error", Message: "actions[0].retry.attempts: expected an integer, got a text"}
 	if len(res.Problems) != 1 || res.Problems[0] != want {
 		t.Errorf("problems %+v; want %+v", res.Problems, want)

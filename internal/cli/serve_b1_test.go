@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/server"
+	"github.com/runnelhq/runnel/internal/server/health"
 )
 
 // b1Project is a project with a file trigger, a file waiting for it, and an http trigger
@@ -68,9 +69,9 @@ func TestServeNoTriggers(t *testing.T) {
 		!list.Triggers[0].Next.IsZero() || !list.Triggers[1].Next.IsZero() {
 		t.Errorf("triggers: %d %s", code, body)
 	}
-	var h server.Health
+	var h health.Report
 	code, body = get(t, base+"/api/v1/health")
-	if err := json.Unmarshal([]byte(body), &h); err != nil || code != http.StatusOK || h.Status != server.HealthOK || !h.Scheduler.Off ||
+	if err := json.Unmarshal([]byte(body), &h); err != nil || code != http.StatusOK || h.Status != health.OK || !h.Scheduler.Off ||
 		h.Listener != nil || !strings.Contains(body, "off (--no-triggers), 2 triggers loaded, none started") {
 		t.Errorf("health: %d %s", code, body)
 	}

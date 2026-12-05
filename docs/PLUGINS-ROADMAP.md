@@ -85,7 +85,7 @@ Wechsel des Zustands und Verlauf über die Zeit gehören nicht dazu; geprüft wi
   brauchen das Recht am jeweiligen Dienst (meist Administrator); fehlt es, eine verständliche Meldung (Testplan unter
   Windows).
 - **Nur der eigene Rechner;** andere Rechner (Remote-SCM, WMI) wären ein eigenes Thema.
-- **Sprache:** Go mit `sdk-go`. Den freien Platz liest Runnel für `/health` schon selbst (`internal/server/diskfree_*.go`).
+- **Sprache:** Go mit `sdk-go`. Den freien Platz liest Runnel für `/health` schon selbst (`internal/server/health/diskfree_*.go`).
 - **Später, nicht Teil des Plugins:** Grenzwerte und Meldung beim Wechsel brauchen einen Zustand zwischen Läufen im
   Kern (wäre ein Schritt der [Roadmap](ROADMAP.md) mit ADR).
 - **Ändern des Rechners** (Software, Registry, Konfigurationsdateien) gehört nicht in `plugin-system`, sondern in ein

@@ -1,4 +1,4 @@
-package server
+package health
 
 import (
 	"bytes"
@@ -12,15 +12,10 @@ import (
 // MetricsContentType is the type of GET /metrics: the text format 0.0.4 of Prometheus.
 const MetricsContentType = "text/plain; version=0.0.4; charset=utf-8"
 
-func (s *Server) handleMetrics(w http.ResponseWriter, _ *http.Request) {
-	m := s.runs.Metrics()
-	writeMetrics(w, s.health(), &m)
-}
-
-// writeMetrics writes the metrics (S43b) from the state of GET /health and the counts
+// WriteMetrics writes the metrics (S43b) from the state of GET /health and the counts
 // of the ended runs; m is nil while there is no project. Labels have few values: no
 // paths, names of files, workflows or triggers, parameters or secrets.
-func writeMetrics(w http.ResponseWriter, h Health, m *runs.MetricsSnapshot) {
+func WriteMetrics(w http.ResponseWriter, h Report, m *runs.MetricsSnapshot) {
 	var p promWriter
 	p.b.Grow(16 << 10)
 	p.metric("runnel_build_info", "gauge", "Version of runnel; the value is always 1.")
@@ -50,7 +45,7 @@ func writeMetrics(w http.ResponseWriter, h Health, m *runs.MetricsSnapshot) {
 		p.metric("runnel_triggers", "gauge", "Triggers loaded (enabled, disabled) and trigger files with errors that are not loaded (error).")
 		p.sample("runnel_triggers", float64(h.Scheduler.Active), "state", "enabled")
 		p.sample("runnel_triggers", float64(h.Scheduler.Triggers-h.Scheduler.Active), "state", "disabled")
-		p.sample("runnel_triggers", float64(len(problemFiles(h.Scheduler.Problems))), "state", "error")
+		p.sample("runnel_triggers", float64(len(ProblemFiles(h.Scheduler.Problems))), "state", "error")
 		p.metric("runnel_error_workflow_queue", "gauge", "Failed runs waiting for their error workflow.")
 		p.sample("runnel_error_workflow_queue", float64(h.Runs.OnErrorQueue))
 	}

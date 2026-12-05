@@ -1,11 +1,11 @@
 //go:build !linux && !darwin && !windows
 
-package server
+package health
 
 import "errors"
 
-// diskFree is not available on this system; GET /health says so.
-func diskFree(string) (free, total uint64, err error) {
+// DiskFree is not available on this system; GET /health says so.
+func DiskFree(string) (free, total uint64, err error) {
 	return 0, 0, errDiskFree
 }
 

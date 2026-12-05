@@ -14,6 +14,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/server/health"
 	"github.com/runnelhq/runnel/internal/tlscert"
 )
 
@@ -55,7 +56,7 @@ func healthServer(t *testing.T, opts Options, files map[string]string) *Server {
 		}
 	}
 	waitFor(t, "the scheduler", func() bool {
-		return s.triggers.Running() && len(s.triggers.List())+len(problemFiles(s.response(s.triggers.Problems()).Problems)) == want
+		return s.triggers.Running() && len(s.triggers.List())+len(health.ProblemFiles(s.response(s.triggers.Problems()).Problems)) == want
 	})
 	return s
 }
@@ -70,10 +71,10 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 	}
 }
 
-func getHealth(t *testing.T, s *Server, wantCode int) Health {
+func getHealth(t *testing.T, s *Server, wantCode int) health.Report {
 	t.Helper()
 	rec := do(t, s, "GET", "/api/v1/health", "")
-	var h Health
+	var h health.Report
 	if err := json.Unmarshal(rec.Body.Bytes(), &h); err != nil {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
@@ -84,13 +85,13 @@ func getHealth(t *testing.T, s *Server, wantCode int) Health {
 }
 
 // checkOf returns the check with the name; Status is empty if there is none.
-func checkOf(h Health, name string) HealthCheck {
+func checkOf(h health.Report, name string) health.Check {
 	for _, c := range h.Checks {
 		if c.Name == name {
 			return c
 		}
 	}
-	return HealthCheck{}
+	return health.Check{}
 }
 
 func TestHealthOK(t *testing.T) {
@@ -98,7 +99,7 @@ func TestHealthOK(t *testing.T) {
 		"triggers/often.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: often\ntype: interval\ntarget: workflows/wait.workflow.yaml\nwith: { every: 1h }\n",
 	})
 	h := getHealth(t, s, http.StatusOK)
-	if h.Status != HealthOK || h.Project.Name != "demo" || h.Project.Dir != s.proj.Dir || h.Version == "" || h.StartedAt.IsZero() {
+	if h.Status != health.OK || h.Project.Name != "demo" || h.Project.Dir != s.proj.Dir || h.Version == "" || h.StartedAt.IsZero() {
 		t.Errorf("health %+v", h)
 	}
 	if !h.Scheduler.Running || h.Scheduler.Triggers != 1 || h.Scheduler.Active != 1 || len(h.Scheduler.Problems) != 0 {
@@ -111,7 +112,7 @@ func TestHealthOK(t *testing.T) {
 		t.Errorf("disk %+v, listener %+v", h.Disk, h.Listener)
 	}
 	for _, name := range []string{"scheduler", "triggers", "runs", "history", "disk"} {
-		if c := checkOf(h, name); c.Status != HealthOK || c.Message == "" {
+		if c := checkOf(h, name); c.Status != health.OK || c.Message == "" {
 			t.Errorf("check %s: %+v", name, c)
 		}
 	}
@@ -129,7 +130,7 @@ func TestHealthBrokenTrigger(t *testing.T) {
 	})
 	h := getHealth(t, s, http.StatusOK)
 	c := checkOf(h, "triggers")
-	if h.Status != HealthDegraded || c.Status != HealthDegraded || !strings.Contains(c.Message, "triggers/bad.yaml") {
+	if h.Status != health.Degraded || c.Status != health.Degraded || !strings.Contains(c.Message, "triggers/bad.yaml") {
 		t.Errorf("status %s, check %+v", h.Status, c)
 	}
 	if len(h.Scheduler.Problems) == 0 || h.Scheduler.Problems[0].File != "triggers/bad.yaml" || h.Scheduler.Problems[0].Message == "" {
@@ -146,24 +147,24 @@ func TestHealthCertificate(t *testing.T) {
 	s := healthServer(t, Options{TriggerListen: "127.0.0.1:0", TriggerTLS: tlscert.Static(cert)}, nil)
 	h := getHealth(t, s, http.StatusOK)
 	c := checkOf(h, "certificate")
-	if h.Status != HealthDegraded || c.Status != HealthDegraded || !strings.Contains(c.Message, "expires in 9 days") {
+	if h.Status != health.Degraded || c.Status != health.Degraded || !strings.Contains(c.Message, "expires in 9 days") {
 		t.Errorf("status %s, check %+v", h.Status, c)
 	}
 	l := h.Listener
 	if l == nil || l.Configured != "127.0.0.1:0" || l.Running || !l.TLS || l.NotAfter == nil || !l.NotAfter.Equal(cert.Leaf.NotAfter) {
 		t.Fatalf("listener %+v", l)
 	}
-	if c := checkOf(h, "listener"); c.Status != HealthOK || !strings.Contains(c.Message, "no http trigger") {
+	if c := checkOf(h, "listener"); c.Status != health.OK || !strings.Contains(c.Message, "no http trigger") {
 		t.Errorf("listener %+v", c)
 	}
 
 	// Expired; a certificate valid for long is fine.
 	s.now = func() time.Time { return cert.Leaf.NotAfter.Add(time.Hour) }
-	if c := checkOf(getHealth(t, s, http.StatusOK), "certificate"); c.Status != HealthDegraded || !strings.Contains(c.Message, "has expired") {
+	if c := checkOf(getHealth(t, s, http.StatusOK), "certificate"); c.Status != health.Degraded || !strings.Contains(c.Message, "has expired") {
 		t.Errorf("expired: %+v", c)
 	}
 	s.now = func() time.Time { return cert.Leaf.NotAfter.Add(-30 * 24 * time.Hour) }
-	if h := getHealth(t, s, http.StatusOK); h.Status != HealthOK || checkOf(h, "certificate").Status != HealthOK {
+	if h := getHealth(t, s, http.StatusOK); h.Status != health.OK || checkOf(h, "certificate").Status != health.OK {
 		t.Errorf("valid: %+v", h.Checks)
 	}
 }
@@ -174,13 +175,13 @@ func TestHealthLowDisk(t *testing.T) {
 		free, total uint64
 		want        string
 	}{
-		{900 << 20, 500 << 30, HealthDegraded},     // below 1 GiB
-		{2 << 30, 500 << 30, HealthOK},             // 2 GiB free on a large disk
-		{300 << 20, 8 << 30, HealthDegraded},       // below 5 % of a small disk
-		{500 << 20, 8 << 30, HealthOK},             // above 5 % of a small disk
-		{0, 0, HealthOK},                           // unknown size: nothing to compare
-		{1 << 40, 2 << 40, HealthOK},               // plenty
-		{(1 << 30) - 1, 100 << 30, HealthDegraded}, // just below 1 GiB
+		{900 << 20, 500 << 30, health.Degraded},     // below 1 GiB
+		{2 << 30, 500 << 30, health.OK},             // 2 GiB free on a large disk
+		{300 << 20, 8 << 30, health.Degraded},       // below 5 % of a small disk
+		{500 << 20, 8 << 30, health.OK},             // above 5 % of a small disk
+		{0, 0, health.OK},                           // unknown size: nothing to compare
+		{1 << 40, 2 << 40, health.OK},               // plenty
+		{(1 << 30) - 1, 100 << 30, health.Degraded}, // just below 1 GiB
 	} {
 		s.diskFree = func(string) (uint64, uint64, error) { return c.free, c.total, nil }
 		h := getHealth(t, s, http.StatusOK)
@@ -189,7 +190,7 @@ func TestHealthLowDisk(t *testing.T) {
 		}
 	}
 	s.diskFree = func(string) (uint64, uint64, error) { return 0, 0, errDiskTest }
-	if h := getHealth(t, s, http.StatusOK); h.Status != HealthOK || h.Disk.Error == "" {
+	if h := getHealth(t, s, http.StatusOK); h.Status != health.OK || h.Disk.Error == "" {
 		t.Errorf("unknown: %+v", h.Disk)
 	}
 }
@@ -201,7 +202,7 @@ func TestHealthFailedTriggerRun(t *testing.T) {
 		"workflows/broken.workflow.yaml": failingWorkflow,
 		"triggers/nightly.yaml":          "kind: Trigger\napiVersion: runnel/v1\nname: nightly\ntype: cron\ntarget: workflows/broken.workflow.yaml\nwith: { schedule: \"0 3 * * *\" }\n",
 	})
-	if h := getHealth(t, s, http.StatusOK); h.Status != HealthOK {
+	if h := getHealth(t, s, http.StatusOK); h.Status != health.OK {
 		t.Fatalf("before: %+v", h.Checks)
 	}
 	s.triggers.Tick(s.triggers.List()[0].Next)
@@ -211,7 +212,7 @@ func TestHealthFailedTriggerRun(t *testing.T) {
 
 	h := getHealth(t, s, http.StatusOK)
 	c := checkOf(h, "runs")
-	if h.Status != HealthDegraded || c.Status != HealthDegraded || !strings.Contains(c.Message, "nightly (failed)") {
+	if h.Status != health.Degraded || c.Status != health.Degraded || !strings.Contains(c.Message, "nightly (failed)") {
 		t.Errorf("status %s, check %+v", h.Status, c)
 	}
 	f := h.Runs.LastFailed
@@ -229,7 +230,7 @@ func TestHealthFailedTriggerRun(t *testing.T) {
 	run := startRun(t, s2, `{"path": "workflows/broken.workflow.yaml"}`)
 	waitRun(t, s2, run.ID, func(d runs.Detail) bool { return d.Status != runs.StatusRunning })
 	waitFor(t, "the end of the run", func() bool { return s2.runs.Health().LastFailed != nil })
-	if h := getHealth(t, s2, http.StatusOK); h.Status != HealthOK || h.Runs.LastFailed == nil || h.Runs.LastFailed.Trigger != "" {
+	if h := getHealth(t, s2, http.StatusOK); h.Status != health.OK || h.Runs.LastFailed == nil || h.Runs.LastFailed.Trigger != "" {
 		t.Errorf("by hand: %s %+v", h.Status, h.Runs.LastFailed)
 	}
 }
@@ -238,7 +239,7 @@ func TestHealthFail(t *testing.T) {
 	// The scheduler does not run.
 	_, s := newProject(t)
 	h := getHealth(t, s, http.StatusServiceUnavailable)
-	if h.Status != HealthFail || checkOf(h, "scheduler").Status != HealthFail {
+	if h.Status != health.Fail || checkOf(h, "scheduler").Status != health.Fail {
 		t.Errorf("no scheduler: %+v", h.Checks)
 	}
 
@@ -250,7 +251,7 @@ func TestHealthFail(t *testing.T) {
 	waitFor(t, "a write error", func() bool { return s.runs.Health().HistoryError != "" })
 	h = getHealth(t, s, http.StatusServiceUnavailable)
 	c := checkOf(h, "history")
-	if h.Status != HealthFail || c.Status != HealthFail || h.History.Writable || h.History.Error == "" || !strings.Contains(c.Message, "cannot be written") {
+	if h.Status != health.Fail || c.Status != health.Fail || h.History.Writable || h.History.Error == "" || !strings.Contains(c.Message, "cannot be written") {
 		t.Errorf("status %s, check %+v, history %+v", h.Status, c, h.History)
 	}
 }
@@ -258,7 +259,7 @@ func TestHealthFail(t *testing.T) {
 // A history that cannot be opened fails the health; without a history it is fine.
 func TestHealthHistoryOff(t *testing.T) {
 	dir, s := newRunProject(t)
-	if c := checkOf(s.health(), "history"); c.Status != HealthOK || !strings.Contains(c.Message, "off") {
+	if c := checkOf(s.health(), "history"); c.Status != health.OK || !strings.Contains(c.Message, "off") {
 		t.Errorf("off: %+v", c)
 	}
 	blocked := filepath.Join(t.TempDir(), "file")
@@ -269,7 +270,7 @@ func TestHealthHistoryOff(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Shutdown(context.Background()); _ = s.Close() })
 	h := s.health()
-	if c := checkOf(h, "history"); c.Status != HealthFail || !h.History.Enabled || h.History.Error == "" {
+	if c := checkOf(h, "history"); c.Status != health.Fail || !h.History.Enabled || h.History.Error == "" {
 		t.Errorf("cannot be opened: %+v %+v", c, h.History)
 	}
 }
@@ -286,7 +287,7 @@ func TestHealthGuard(t *testing.T) {
 
 // BenchmarkHealth measures GET /health of a server with a history and a few triggers.
 //
-//	go test ./internal/server -run XXX -bench Health -benchmem
+//	go test ./internal/server -run XXX -bench health.Report -benchmem
 func BenchmarkHealth(b *testing.B) {
 	dir := filepath.Join(b.TempDir(), "demo")
 	writeFile(b, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\n")
