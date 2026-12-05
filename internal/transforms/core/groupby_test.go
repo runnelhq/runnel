@@ -188,3 +188,29 @@ func TestGroupByMixedNumbers(t *testing.T) {
 		}
 	}
 }
+
+func BenchmarkGroupBy(b *testing.B) {
+	tr, err := newGroupBy(map[string]any{
+		"groupBy": []any{"country"},
+		"aggregates": []any{
+			map[string]any{"name": "records", "function": "count"},
+			map[string]any{"name": "total", "function": "sum", "field": "amount"},
+			map[string]any{"name": "largest", "function": "max", "field": "qty"},
+		},
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	countries := []string{"DE", "AT", "FR", "CH", "NL"}
+	in := make([]record.Record, 1000)
+	b.ReportAllocs()
+	for b.Loop() {
+		for i := range in {
+			in[i] = record.New(record.Field{Name: "country", Value: countries[i%len(countries)]},
+				record.Field{Name: "amount", Value: decimal.NewFromInt(int64(i))}, record.Field{Name: "qty", Value: int64(i)})
+		}
+		if _, _, err := transformtest.Run(context.Background(), tr, in...); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

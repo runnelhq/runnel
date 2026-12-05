@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -114,35 +115,14 @@ func (t *calculate) Process(ctx context.Context, in <-chan transform.Batch, out 
 	var n, failed int64
 	before := make([]previous, len(t.Fields))
 	for b := range in {
-	records:
 		for _, r := range b {
 			n++
-			for i, f := range t.Fields {
-				if t.exprs[i] == nil {
-					before[i].value, before[i].exists = r.Get(f.Name)
-					r.Set(f.Name, t.fixed[i])
-					continue
+			if field, err := t.apply(ctx, out, &r, before); err != nil {
+				failed++
+				if err := out.Fail(r, field, fmt.Errorf("record %d, field %q: %w", n, field, err)); err != nil {
+					return err
 				}
-				v, err := t.exprs[i].Value(ctx, out, r)
-				if err == nil {
-					v, err = record.Normalize(v)
-				}
-				if err != nil {
-					for j := i - 1; j >= 0; j-- {
-						if before[j].exists {
-							r.Set(t.Fields[j].Name, before[j].value)
-						} else {
-							r.Delete(t.Fields[j].Name)
-						}
-					}
-					failed++
-					if err := out.Fail(r, f.Name, fmt.Errorf("record %d, field %q: %w", n, f.Name, err)); err != nil {
-						return err
-					}
-					continue records
-				}
-				before[i].value, before[i].exists = r.Get(f.Name)
-				r.Set(f.Name, v)
+				continue
 			}
 			if err := out.Emit(r); err != nil {
 				return err
@@ -156,6 +136,40 @@ func (t *calculate) Process(ctx context.Context, in <-chan transform.Batch, out 
 		out.Logf(slog.LevelInfo, "calculated %d of %d records, %d with errors", n-failed, n, failed)
 	}
 	return nil
+}
+
+// apply calculates the fields of r in their order. If one fails, it returns its name and
+// r as it came in; before keeps the earlier values for that.
+func (t *calculate) apply(ctx context.Context, out *transform.Output, r *record.Record, before []previous) (string, error) {
+	for i, f := range t.Fields {
+		if t.exprs[i] == nil {
+			before[i].value, before[i].exists = r.Get(f.Name)
+			r.Set(f.Name, t.fixed[i])
+			continue
+		}
+		v, err := t.exprs[i].Value(ctx, out, *r)
+		if err == nil {
+			v, err = record.Normalize(v)
+		}
+		if err != nil {
+			t.restore(r, before[:i])
+			return f.Name, err
+		}
+		before[i].value, before[i].exists = r.Get(f.Name)
+		r.Set(f.Name, v)
+	}
+	return "", nil
+}
+
+// restore sets the fields calculated before back to their earlier values, the last first.
+func (t *calculate) restore(r *record.Record, before []previous) {
+	for j, b := range slices.Backward(before) {
+		if b.exists {
+			r.Set(t.Fields[j].Name, b.value)
+		} else {
+			r.Delete(t.Fields[j].Name)
+		}
+	}
 }
 
 // fixedValue is the value of a field without {{ … }}: a whole number, a decimal number

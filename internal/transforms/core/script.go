@@ -191,94 +191,130 @@ func (t *scriptTransform) Process(ctx context.Context, in <-chan transform.Batch
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	limit, err := recordTime("maxRecordTime", t.MaxRecordTime, defaultRecordTime)
+	run, err := t.start(ctx, out)
 	if err != nil {
 		return err
 	}
-	initLimit, err := recordTime("timeout", t.Timeout, defaultInitTime)
-	if err != nil {
-		return err
-	}
-	name, code := "script", t.Script
-	if t.File != "" {
-		name = filepath.ToSlash(t.File)
-		if code, err = script.ReadFile(paths.Resolve(ctx, t.File), t.File); err != nil {
-			return err
-		}
-	}
-	rt := script.New(script.Options{Dir: paths.Base(ctx), Log: func(l slog.Level, m string) { out.Logf(l, "%s", m) }})
-	fn, err := rt.Compile(name, code, "record")
-	if err != nil {
-		return err
-	}
-	var end *script.Function
-	if t.End != "" {
-		if end, err = rt.Compile("end", t.End); err != nil {
-			return err
-		}
-	}
-	s := rt.Start(ctx, initLimit)
-	defer s.Close()
-	s.Set("params", t.params)
-	if t.InitCode != "" {
-		if err := s.Run("init", t.InitCode); err != nil {
-			return phaseError(err, initLimit)
-		}
-	}
-	s.SetLimit(limit)
-	warned := map[string]bool{}
+	defer run.s.Close()
 	var n, failed int64
 	for b := range in {
 		for _, r := range b {
 			n++
-			recs, err := s.Records(fn, true, r)
-			field := ""
-			for i := 0; err == nil && i < len(recs); i++ {
-				recs[i], field, err = t.typed(recs[i], out, warned)
-			}
+			ok, err := run.record(ctx, r, n)
 			if err != nil {
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
-				if errors.Is(err, script.ErrTimeLimit) {
-					err = fmt.Errorf("%s: the script took longer than maxRecordTime (%s)", name, limit)
-				}
-				failed++
-				if err := out.Fail(r, field, fmt.Errorf("record %d: %w", n, err)); err != nil {
-					return err
-				}
-				continue
+				return err
 			}
-			for _, x := range recs {
-				if err := out.Emit(x); err != nil {
-					return err
-				}
+			if !ok {
+				failed++
 			}
 		}
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if end != nil {
-		s.SetLimit(initLimit)
-		recs, err := s.Records(end, true)
-		if err != nil {
-			return phaseError(err, initLimit)
-		}
-		for i := 0; err == nil && i < len(recs); i++ {
-			recs[i], _, err = t.typed(recs[i], out, warned)
-		}
-		if err != nil {
-			return err
-		}
-		for _, x := range recs {
-			if err := out.Emit(x); err != nil {
-				return err
-			}
-		}
+	if err := run.finish(); err != nil {
+		return err
 	}
 	if failed > 0 {
 		out.Logf(slog.LevelInfo, "%d of %d records with errors", failed, n)
+	}
+	return nil
+}
+
+// scriptRun is a run of core.script: its session with the compiled functions.
+type scriptRun struct {
+	t                *scriptTransform
+	out              *transform.Output
+	s                *script.Session
+	fn, end          *script.Function // end is nil without an end script
+	name             string
+	limit, initLimit time.Duration
+	warned           map[string]bool
+}
+
+// start reads and compiles the scripts and runs the init script.
+func (t *scriptTransform) start(ctx context.Context, out *transform.Output) (*scriptRun, error) {
+	limit, err := recordTime("maxRecordTime", t.MaxRecordTime, defaultRecordTime)
+	if err != nil {
+		return nil, err
+	}
+	initLimit, err := recordTime("timeout", t.Timeout, defaultInitTime)
+	if err != nil {
+		return nil, err
+	}
+	name, code := "script", t.Script
+	if t.File != "" {
+		name = filepath.ToSlash(t.File)
+		if code, err = script.ReadFile(paths.Resolve(ctx, t.File), t.File); err != nil {
+			return nil, err
+		}
+	}
+	rt := script.New(script.Options{Dir: paths.Base(ctx), Log: func(l slog.Level, m string) { out.Logf(l, "%s", m) }})
+	run := &scriptRun{t: t, out: out, name: name, limit: limit, initLimit: initLimit, warned: map[string]bool{}}
+	if run.fn, err = rt.Compile(name, code, "record"); err != nil {
+		return nil, err
+	}
+	if t.End != "" {
+		if run.end, err = rt.Compile("end", t.End); err != nil {
+			return nil, err
+		}
+	}
+	run.s = rt.Start(ctx, initLimit)
+	run.s.Set("params", t.params)
+	if t.InitCode != "" {
+		if err := run.s.Run("init", t.InitCode); err != nil {
+			run.s.Close()
+			return nil, phaseError(err, initLimit)
+		}
+	}
+	run.s.SetLimit(limit)
+	return run, nil
+}
+
+// record runs the script for the record r (number n) and emits what it returns; ok is
+// false if the record went to the error link. An error ends the transform.
+func (run *scriptRun) record(ctx context.Context, r record.Record, n int64) (ok bool, _ error) {
+	recs, err := run.s.Records(run.fn, true, r)
+	field := ""
+	for i := 0; err == nil && i < len(recs); i++ {
+		recs[i], field, err = run.t.typed(recs[i], run.out, run.warned)
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+		if errors.Is(err, script.ErrTimeLimit) {
+			err = fmt.Errorf("%s: the script took longer than maxRecordTime (%s)", run.name, run.limit)
+		}
+		return false, run.out.Fail(r, field, fmt.Errorf("record %d: %w", n, err))
+	}
+	return true, run.emit(recs)
+}
+
+// finish runs the end script and emits what it returns.
+func (run *scriptRun) finish() error {
+	if run.end == nil {
+		return nil
+	}
+	run.s.SetLimit(run.initLimit)
+	recs, err := run.s.Records(run.end, true)
+	if err != nil {
+		return phaseError(err, run.initLimit)
+	}
+	for i := 0; err == nil && i < len(recs); i++ {
+		recs[i], _, err = run.t.typed(recs[i], run.out, run.warned)
+	}
+	if err != nil {
+		return err
+	}
+	return run.emit(recs)
+}
+
+func (run *scriptRun) emit(recs []record.Record) error {
+	for _, x := range recs {
+		if err := run.out.Emit(x); err != nil {
+			return err
+		}
 	}
 	return nil
 }

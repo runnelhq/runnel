@@ -142,39 +142,18 @@ func (t *groupBy) Process(ctx context.Context, in <-chan transform.Batch, out *t
 	for b := range in {
 		for _, r := range b {
 			n++
-			values := make([]any, len(t.GroupBy))
-			var key strings.Builder
-			for i, f := range t.GroupBy {
-				values[i], _ = r.Get(f)
-				key.WriteString(record.Key(values[i]))
-				key.WriteByte(0)
-			}
-			// Check the values first: a record that does not fit changes no group.
-			add := make([]any, len(t.Aggregates))
-			for i, a := range t.Aggregates {
-				if a.Field == "" {
-					continue
-				}
-				v, _ := r.Get(a.Field)
-				if err := check(a, v); err != nil {
-					if err := out.Fail(r, a.Field, fmt.Errorf("record %d, field %q: %w", n, a.Field, err)); err != nil {
-						return err
-					}
-					add = nil
-					break
-				}
-				add[i] = v
+			values, key := t.groupKey(r)
+			add, err := t.aggValues(r, n, out)
+			if err != nil {
+				return err
 			}
 			if add == nil {
 				continue
 			}
-			g := groups[key.String()]
+			g := groups[key]
 			if g == nil {
-				g = &group{values: values, state: make([]*aggState, len(t.Aggregates))}
-				for i := range g.state {
-					g.state[i] = &aggState{}
-				}
-				groups[key.String()] = g
+				g = t.newGroup(values)
+				groups[key] = g
 				order = append(order, g)
 			}
 			for i, a := range t.Aggregates {
@@ -189,26 +168,65 @@ func (t *groupBy) Process(ctx context.Context, in <-chan transform.Batch, out *t
 	}
 	// Without group fields, there is one record also for no input (count 0).
 	if len(t.GroupBy) == 0 && len(order) == 0 {
-		g := &group{state: make([]*aggState, len(t.Aggregates))}
-		for i := range g.state {
-			g.state[i] = &aggState{}
-		}
-		order = append(order, g)
+		order = append(order, t.newGroup(nil))
 	}
 	out.Logf(slog.LevelInfo, "%d records in %d groups", n, len(order))
 	for _, g := range order {
-		r := record.Make(len(t.GroupBy) + len(t.Aggregates))
-		for i, f := range t.GroupBy {
-			r.Set(f, g.values[i])
-		}
-		for i, a := range t.Aggregates {
-			r.Set(a.Name, g.state[i].result(a))
-		}
-		if err := out.Emit(r); err != nil {
+		if err := out.Emit(t.groupRecord(g)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// groupKey returns the values of the group fields of r and the key of its group.
+func (t *groupBy) groupKey(r record.Record) ([]any, string) {
+	values := make([]any, len(t.GroupBy))
+	var key strings.Builder
+	for i, f := range t.GroupBy {
+		values[i], _ = r.Get(f)
+		key.WriteString(record.Key(values[i]))
+		key.WriteByte(0)
+	}
+	return values, key.String()
+}
+
+// aggValues returns the values of r (number n) for the aggregates. The values are checked
+// first, so that a record that does not fit changes no group: it goes to the error link
+// and aggValues returns nil.
+func (t *groupBy) aggValues(r record.Record, n int64, out *transform.Output) ([]any, error) {
+	add := make([]any, len(t.Aggregates))
+	for i, a := range t.Aggregates {
+		if a.Field == "" {
+			continue
+		}
+		v, _ := r.Get(a.Field)
+		if err := check(a, v); err != nil {
+			return nil, out.Fail(r, a.Field, fmt.Errorf("record %d, field %q: %w", n, a.Field, err))
+		}
+		add[i] = v
+	}
+	return add, nil
+}
+
+func (t *groupBy) newGroup(values []any) *group {
+	g := &group{values: values, state: make([]*aggState, len(t.Aggregates))}
+	for i := range g.state {
+		g.state[i] = &aggState{}
+	}
+	return g
+}
+
+// groupRecord is the record of a group: its group fields and the results of the aggregates.
+func (t *groupBy) groupRecord(g *group) record.Record {
+	r := record.Make(len(t.GroupBy) + len(t.Aggregates))
+	for i, f := range t.GroupBy {
+		r.Set(f, g.values[i])
+	}
+	for i, a := range t.Aggregates {
+		r.Set(a.Name, g.state[i].result(a))
+	}
+	return r
 }
 
 // check reports a value an aggregate cannot use.
