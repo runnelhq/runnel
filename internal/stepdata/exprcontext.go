@@ -43,64 +43,88 @@ func (r *Recorder) ExprContext(f ExprField) (ExprContext, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	c := ExprContext{Values: map[string]any{"env": map[string]any{}, "request": nil, "result": nil}, Vars: map[string]string{}}
-	cutoff := r.seq + 1 // without an execution: all steps that have ended
+	var cutoff int
+	var err error
 	if f.Link >= 0 {
-		if f.Link >= len(r.links) {
-			return ExprContext{}, ErrNoStep
-		}
-		e, err := pick(r.execs[r.links[f.Link].link.From], f.Run)
-		if err != nil {
-			return ExprContext{}, err
-		}
-		if e == nil || e.end == 0 {
-			c.NotRun = true
-		} else { // the condition sees the results up to its source, which is result
-			cutoff = e.end + 1
-			c.Values["result"] = r.result(&c, e)
-		}
+		cutoff, err = r.linkContext(&c, f)
 	} else {
-		a, ok := r.actions[f.Action]
-		if !ok {
-			return ExprContext{}, ErrNoStep
-		}
-		forEach := a.ForEach != ""
-		c.Values["action"] = map[string]any{"id": a.ID, "type": a.Type}
-		if !forEach && f.Entry > 0 {
-			return ExprContext{}, ErrNoStep
-		}
-		c.ForEach = forEach
-		e, err := pick(r.execs[f.Action], f.Run)
-		if err != nil {
-			return ExprContext{}, err
-		}
-		switch {
-		case e == nil || e.status == workflow.Skipped:
-			c.NotRun = true
-		default: // the context was taken when the action started
-			cutoff = e.begin
-			if e.by >= 0 {
-				if src := r.latest(r.links[e.by].link.From, cutoff); src != nil {
-					c.Values["result"] = r.result(&c, src)
-				}
-			}
-		}
-		if forEach {
-			c.Values["row"] = nil
-			if e != nil && len(e.entries) > 0 {
-				entry := max(f.Entry, 1)
-				if entry > len(e.entries) {
-					return ExprContext{}, ErrNoStep
-				}
-				io := e.entries[entry-1].io
-				c.Values["row"] = io.Row
-				c.cut(io.Truncated, "row", "row")
+		cutoff, err = r.actionContext(&c, f)
+	}
+	if err != nil {
+		return ExprContext{}, err
+	}
+	r.runContext(&c, cutoff)
+	return c, nil
+}
+
+// linkContext fills the context of the condition of a link: it sees the results up to its
+// source, which is result. It returns the cutoff of the results.
+func (r *Recorder) linkContext(c *ExprContext, f ExprField) (int, error) {
+	if f.Link >= len(r.links) {
+		return 0, ErrNoStep
+	}
+	e, err := pick(r.execs[r.links[f.Link].link.From], f.Run)
+	if err != nil {
+		return 0, err
+	}
+	if e == nil || e.end == 0 {
+		c.NotRun = true
+		return r.seq + 1, nil // all steps that have ended
+	}
+	c.Values["result"] = r.result(c, e)
+	return e.end + 1, nil
+}
+
+// actionContext fills the context of a field of an action, taken when the action started,
+// with row for forEach. It returns the cutoff of the results.
+func (r *Recorder) actionContext(c *ExprContext, f ExprField) (int, error) {
+	a, ok := r.actions[f.Action]
+	if !ok {
+		return 0, ErrNoStep
+	}
+	forEach := a.ForEach != ""
+	c.Values["action"] = map[string]any{"id": a.ID, "type": a.Type}
+	if !forEach && f.Entry > 0 {
+		return 0, ErrNoStep
+	}
+	c.ForEach = forEach
+	e, err := pick(r.execs[f.Action], f.Run)
+	if err != nil {
+		return 0, err
+	}
+	cutoff := r.seq + 1 // without an execution: all steps that have ended
+	if e == nil || e.status == workflow.Skipped {
+		c.NotRun = true
+	} else {
+		cutoff = e.begin
+		if e.by >= 0 {
+			if src := r.latest(r.links[e.by].link.From, cutoff); src != nil {
+				c.Values["result"] = r.result(c, src)
 			}
 		}
 	}
+	if !forEach {
+		return cutoff, nil
+	}
+	c.Values["row"] = nil
+	if e != nil && len(e.entries) > 0 {
+		entry := max(f.Entry, 1)
+		if entry > len(e.entries) {
+			return 0, ErrNoStep
+		}
+		io := e.entries[entry-1].io
+		c.Values["row"] = io.Row
+		c.cut(io.Truncated, "row", "row")
+	}
+	return cutoff, nil
+}
+
+// runContext fills results (the steps that ended before cutoff), vars, params and run.
+func (r *Recorder) runContext(c *ExprContext, cutoff int) {
 	results := map[string]any{}
 	for _, id := range r.order {
 		if e := r.latest(id, cutoff); e != nil {
-			results[id] = r.result(&c, e)
+			results[id] = r.result(c, e)
 		}
 	}
 	c.Values["results"] = results
@@ -125,7 +149,6 @@ func (r *Recorder) ExprContext(f ExprField) (ExprContext, error) {
 	for _, t := range r.cuts {
 		c.cut([]Truncation{t}, t.Part, t.Part)
 	}
-	return c, nil
 }
 
 // pick returns execution n (from 1; 0: the last) of execs; nil if there is none.

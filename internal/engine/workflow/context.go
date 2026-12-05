@@ -188,92 +188,100 @@ func asText(with map[string]any, reg *action.Registry, typ string) map[string]an
 	return out
 }
 
+// withKinds are the kinds of the fields of an action that its schema gives.
+type withKinds struct {
+	text, secret, literal, program, params map[string]bool
+}
+
+// fill sets the kinds of the fields of an action of type typ; the maps are made by the
+// caller, so that they can stay on its stack.
+func (k withKinds) fill(r *Runner, typ string) {
+	if d, ok := r.opts.Registry.Descriptor(typ); ok && d.Schema != nil {
+		for _, p := range d.Schema.Properties {
+			k.text[p.Name] = p.Schema.Type == "string"
+			k.secret[p.Name] = p.Schema.Format == schema.FormatSecret
+			k.literal[p.Name] = p.Schema.Format == schema.FormatSQL || p.Schema.Format == schema.FormatScript
+			k.program[p.Name] = p.Schema.Format == schema.FormatProgram
+			k.params[p.Name] = p.Schema.Format == schema.FormatParams
+		}
+	}
+}
+
 func (r *Runner) evalWith(ctx context.Context, a *model.Action, scope *vars.Scope, values map[string]any) (map[string]any, error) {
 	if a.With == nil {
 		return nil, nil
 	}
-	text, secret, literal, program, params := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
-	if d, ok := r.opts.Registry.Descriptor(a.Type); ok && d.Schema != nil {
-		for _, p := range d.Schema.Properties {
-			text[p.Name] = p.Schema.Type == "string"
-			secret[p.Name] = p.Schema.Format == schema.FormatSecret
-			literal[p.Name] = p.Schema.Format == schema.FormatSQL || p.Schema.Format == schema.FormatScript
-			program[p.Name] = p.Schema.Format == schema.FormatProgram
-			params[p.Name] = p.Schema.Format == schema.FormatParams
-		}
-	}
+	kinds := withKinds{map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}}
+	kinds.fill(r, a.Type)
 	out := make(map[string]any, len(a.With))
 	for k, v := range a.With {
-		if literal[k] {
-			// SQL and scripts as written: values come as parameters (ADR 0022, 0023).
-			out[k] = v
-			continue
-		}
-		if s, ok := v.(string); ok && program[k] {
-			// The program of shell.run: variables only, no expressions (ADR 0023).
-			e, err := expandText(s, scope)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", k, err)
-			}
-			out[k] = e
-			continue
-		}
-		if m, ok := v.(map[string]any); ok && secret[k] {
-			// A mapping of secrets, e.g. env of shell.run: each value like a field for a secret.
-			e := make(map[string]any, len(m))
-			for name, x := range m {
-				s, isText := x.(string)
-				if !isText {
-					e[name] = x
-					continue
-				}
-				val, err := expandSecret(s, scope)
-				if err != nil {
-					return nil, fmt.Errorf("%s.%s: %w", k, name, err)
-				}
-				e[name] = val
-			}
-			out[k] = e
-			continue
-		}
-		if m, ok := v.(map[string]any); ok && params[k] {
-			// Values for a script (ADR 0028): one with ${secret:…} like a field for a
-			// secret (no expressions), the others like any value.
-			e := make(map[string]any, len(m))
-			for name, x := range m {
-				var err error
-				if s, isText := x.(string); isText && strings.Contains(s, "${secret:") {
-					e[name], err = expandSecret(s, scope)
-				} else {
-					e[name], err = r.evalValue(ctx, x, scope, values)
-				}
-				if err != nil {
-					return nil, fmt.Errorf("%s.%s: %w", k, name, err)
-				}
-			}
-			out[k] = e
-			continue
-		}
-		if s, ok := v.(string); ok && secret[k] {
-			// A secret (ADR 0022): ${…} only, no expressions, so that the value never
-			// becomes the source of an expression or part of its error messages.
-			e, err := expandSecret(s, scope)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", k, err)
-			}
-			out[k] = e
-			continue
-		}
-		e, err := r.evalValue(ctx, v, scope, values)
+		e, err := r.evalField(ctx, &kinds, k, v, scope, values)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", k, err)
-		}
-		if _, isText := e.(string); text[k] && !isText && e != nil {
-			e = expr.Format(e)
+			return nil, err
 		}
 		out[k] = e
 	}
 	return out, nil
+}
+
+// evalField evaluates the field k of with by its kind; errors name the field.
+func (r *Runner) evalField(ctx context.Context, kinds *withKinds, k string, v any, scope *vars.Scope, values map[string]any) (any, error) {
+	if kinds.literal[k] {
+		// SQL and scripts as written: values come as parameters (ADR 0022, 0023).
+		return v, nil
+	}
+	s, isString := v.(string)
+	m, isMap := v.(map[string]any)
+	var e any
+	var err error
+	switch {
+	case isString && kinds.program[k]:
+		// The program of shell.run: variables only, no expressions (ADR 0023).
+		e, err = expandText(s, scope)
+	case isMap && kinds.secret[k]:
+		// A mapping of secrets, e.g. env of shell.run: each value like a field for a secret.
+		return evalMap(k, m, func(x any) (any, error) {
+			if s, isText := x.(string); isText {
+				return expandSecret(s, scope)
+			}
+			return x, nil
+		})
+	case isMap && kinds.params[k]:
+		// Values for a script (ADR 0028): one with ${secret:…} like a field for a
+		// secret (no expressions), the others like any value.
+		return evalMap(k, m, func(x any) (any, error) {
+			if s, isText := x.(string); isText && strings.Contains(s, "${secret:") {
+				return expandSecret(s, scope)
+			}
+			return r.evalValue(ctx, x, scope, values)
+		})
+	case isString && kinds.secret[k]:
+		// A secret (ADR 0022): ${…} only, no expressions, so that the value never
+		// becomes the source of an expression or part of its error messages.
+		e, err = expandSecret(s, scope)
+	default:
+		e, err = r.evalValue(ctx, v, scope, values)
+		if _, isText := e.(string); err == nil && kinds.text[k] && !isText && e != nil {
+			e = expr.Format(e)
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", k, err)
+	}
+	return e, nil
+}
+
+// evalMap evaluates each value of the mapping m of the field k with one.
+func evalMap(k string, m map[string]any, one func(any) (any, error)) (map[string]any, error) {
+	e := make(map[string]any, len(m))
+	for name, x := range m {
+		v, err := one(x)
+		if err != nil {
+			return nil, fmt.Errorf("%s.%s: %w", k, name, err)
+		}
+		e[name] = v
+	}
+	return e, nil
 }
 
 func (r *Runner) evalValue(ctx context.Context, v any, scope *vars.Scope, values map[string]any) (any, error) {
