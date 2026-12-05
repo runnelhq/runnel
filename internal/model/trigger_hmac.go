@@ -99,7 +99,7 @@ func (t *Trigger) checkHMAC(v any) Errors {
 	const at = "$.with.auth.hmac"
 	m, ok := v.(map[string]any)
 	if !ok {
-		return Errors{s.errorf(at, "hmac must be a map with secret and header, e.g. { secret: ${secret:NAME}, header: X-Signature }")}
+		return Errors{s.errorf(at, "hmac must be a map with secret and header, e.g. %s", hmacHint)}
 	}
 	var errs Errors
 	text := func(name string) string {

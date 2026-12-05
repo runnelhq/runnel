@@ -187,7 +187,7 @@
           "x-runnel-group": "When"
         },
         "auth": {
-          "description": "http: none, a token the caller sends as Authorization: Bearer, e.g. { token: ${secret:import-token} } or { token: ${env:IMPORT_TOKEN} }, or a signature of the body in a header, e.g. { hmac: { secret: ${secret:github-webhook}, header: X-Hub-Signature-256, prefix: sha256= } } with algorithm (sha256, sha512), encoding (hex, base64), key, payload and timestamp",
+          "description": "http: none, a token the caller sends as Authorization: Bearer, e.g. { token: \"${secret:import-token}\" } or { token: \"${env:IMPORT_TOKEN}\" }, or a signature of the body in a header, e.g. { hmac: { secret: \"${secret:github-webhook}\", header: X-Hub-Signature-256, prefix: sha256= } } with algorithm (sha256, sha512), encoding (hex, base64), key, payload and timestamp",
           "x-runnel-group": "Sign-in"
         },
         "response": {

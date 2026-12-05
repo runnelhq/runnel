@@ -678,7 +678,7 @@ params: { MODE: full }       # feste Werte; die Anfrage kann sie nicht ändern
 with:
   method: POST               # GET, POST, PUT, PATCH, DELETE
   path: /hooks/import/{DAYS} # Platzhalter {name} werden zu Parametern des Ziels
-  auth: { token: ${env:IMPORT_TOKEN} }   # oder: auth: none, oder auth: { hmac: … } (seit S38d)
+  auth: { token: "${env:IMPORT_TOKEN}" }   # oder: auth: none, oder auth: { hmac: … } (seit S38d)
   response: accepted         # sofort 202 mit der Lauf-ID; run: Antwort aus dem Lauf (seit S38b1)
   timeout: 30s               # nur bei run: so lange wartet der Aufrufer höchstens (Standard 30s)
   maxConcurrentRuns: 5       # laufende Runs dieses Triggers, darüber 429; Standard 4 (seit R5a), 0: kein eigenes Limit; bis R5b maxConcurrent
@@ -702,7 +702,7 @@ with:
 - **Routing:** Methode und Pfad sind im Projekt eindeutig; feste Teile ohne Rücksicht auf Groß-/Kleinschreibung.
   Überschneidungen (`/a/{x}` und `/a/b`) meldet `runnel validate`, der spätere Trigger bleibt inaktiv. Unbekannter
   Pfad oder deaktivierter Trigger: `404`, falsche Methode: `405`.
-- **Absicherung:** `auth: { token: ${env:NAME} }` erwartet `Authorization: Bearer <token>` (sonst `401`). Das Token steht
+- **Absicherung:** `auth: { token: "${env:NAME}" }` erwartet `Authorization: Bearer <token>` (sonst `401`). Das Token steht
   nur in einer Umgebungsvariablen, nie in der Datei; fehlt sie beim Laden, ist der Trigger inaktiv. `auth: none` ist
   ausdrücklich anzugeben.
 - **Signatur (HMAC, seit S38d):** `auth: { hmac: … }` prüft eine HMAC-Signatur über den rohen Body, wie sie viele

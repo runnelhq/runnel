@@ -3,6 +3,8 @@ package model
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -143,5 +145,31 @@ func TestRouteConflictsEnvironments(t *testing.T) {
 	}
 	if !RoutesOverlap(list[0], list[1]) {
 		t.Error("routes of a and b overlap")
+	}
+}
+
+// The examples of auth in the messages and in the schema can be copied into a file:
+// in a flow map ({ … }) a value with ${…} must be quoted, otherwise it is no valid YAML.
+func TestAuthHintsAreValidYAML(t *testing.T) {
+	field, _ := reflect.TypeFor[TriggerSettings]().FieldByName("Auth")
+	texts := []string{authHint, hmacHint, field.Tag.Get("doc")}
+	example := regexp.MustCompile(`\{ (?:token|hmac|secret)(?:[^{}]|\{[^{}]*\})*\}`)
+	n := 0
+	for _, text := range texts {
+		for _, ex := range example.FindAllString(text, -1) {
+			if !strings.HasPrefix(ex, "{ token") && !strings.HasPrefix(ex, "{ hmac") {
+				ex = "{ hmac: " + ex + " }"
+			}
+			ex = strings.ReplaceAll(ex, "NAME", "RUNNEL_TEST_NAME")
+			ex = strings.ReplaceAll(ex, "…", "x")
+			src := strings.Replace(httpSource, `{ token: "${env:RUNNEL_TEST_TOKEN}" }`, ex, 1)
+			if _, err := ParseTrigger("triggers/customer.yaml", []byte(src)); err != nil && strings.Contains(err.Error(), "syntax") {
+				t.Errorf("example %s is no valid YAML: %v", ex, err)
+			}
+			n++
+		}
+	}
+	if n < 6 {
+		t.Errorf("found only %d examples", n)
 	}
 }
