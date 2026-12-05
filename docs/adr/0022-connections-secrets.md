@@ -617,8 +617,8 @@ Abgestimmt mit dem Maintainer vor der Umsetzung.
   Prüfen, wie bei `hostKey`. Übersprungen wird die Prüfung nie. Technisch prüft Runnel selbst in
   `VerifyConnection` (deshalb `InsecureSkipVerify` in der TLS-Konfiguration), damit die Meldung den Fingerprint
   nennen kann; Datenverbindungen werden genauso geprüft und nehmen die TLS-Sitzung der Steuerverbindung wieder auf.
-  Server, die das Wiederaufnehmen mit Session-ID verlangen (TLS 1.2 ohne Tickets, z. B. vsftpd mit
-  `require_ssl_reuse`), kann Go nicht bedienen (Testplan W69).
+  Server, die das Wiederaufnehmen mit Session-ID ohne Tickets verlangen, kann Go nicht bedienen (Testplan W69);
+  vsftpd mit `require_ssl_reuse=YES` nimmt Tickets an und läuft auch mit TLS 1.2 (`TestRealFTPS` in der CI).
 - **`ftp`:** dieselben Felder ohne TLS und mit `insecure`. Ohne `insecure: true` baut Runnel keine Verbindung auf
   („ftp sends the password and all data unencrypted …“); `validate` warnt in beiden Fällen (ohne `insecure`, dass
   kein Lauf sich verbindet; mit, dass Passwort und Daten unverschlüsselt sind).
