@@ -23,6 +23,7 @@ import (
 	"github.com/runnelhq/runnel/internal/httpx"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 )
 
 // MaxBody is the largest request body an http trigger accepts (413 above).
@@ -377,7 +378,7 @@ func (h *httpTriggers) params(t *model.Trigger, inputs map[string]string) (map[s
 		params = map[string]string{}
 	}
 	fixed := func(name string) bool { _, ok := params[name]; return ok }
-	problems, missing := runs.CheckValues(declared, inputs, fixed)
+	problems, missing := prepare.CheckValues(declared, inputs, fixed)
 	for _, p := range declared {
 		if v, given := inputs[p.Name]; given && !fixed(p.Name) {
 			params[p.Name] = v

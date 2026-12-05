@@ -1,4 +1,4 @@
-package runs
+package prepare
 
 import (
 	"context"
@@ -124,7 +124,7 @@ links:
 	if !diags.HasErrors() || !strings.Contains(diags.Error(), `fields "maxRows" and "maxRecords" cannot be used together`) {
 		t.Errorf("both: %s", diags.Error())
 	}
-	pp, err := PreparePipeline(PipelineSpec{Name: "p.pipeline.yaml", Data: []byte(text), Registry: reg})
+	pp, err := Pipeline(PipelineSpec{Name: "p.pipeline.yaml", Data: []byte(text), Registry: reg})
 	if err != nil {
 		t.Fatal(err)
 	}

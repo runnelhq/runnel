@@ -1,4 +1,4 @@
-package runs
+package prepare
 
 import (
 	"context"
@@ -137,7 +137,7 @@ func runScriptPipeline(t *testing.T, dir, with string) (pipeline.Result, string,
 	t.Helper()
 	var mu sync.Mutex
 	var logs strings.Builder
-	p, err := PreparePipeline(PipelineSpec{Name: "pipelines/js.pipeline.yaml", Data: []byte(scriptPipeline(with)), ProjectDir: dir,
+	p, err := Pipeline(PipelineSpec{Name: "pipelines/js.pipeline.yaml", Data: []byte(scriptPipeline(with)), ProjectDir: dir,
 		Registry: transforms.Builtin(), Observer: func(e pipeline.Event) {
 			mu.Lock()
 			defer mu.Unlock()

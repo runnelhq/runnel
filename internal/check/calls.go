@@ -25,7 +25,7 @@ const (
 // not through others, and the file lies in the project folder. Paths with ${…} or
 // {{ … }} are checked when the action runs; without allowedTargets they get a warning,
 // since their target is only known then (ADR 0008, Nachtrag S25b).
-// projectDir and file are as in runs.Spec (file: the workflow file on disk).
+// projectDir and file are as in prepare.Spec (file: the workflow file on disk).
 func Calls(w *model.Workflow, projectDir, file string) model.Errors {
 	var errs model.Errors
 	for i, a := range w.Actions {

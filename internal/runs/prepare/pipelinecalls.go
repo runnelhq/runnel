@@ -1,4 +1,4 @@
-package runs
+package prepare
 
 import (
 	"context"
@@ -44,7 +44,7 @@ func (spec Spec) pipelines(envName string) action.PipelineRunner {
 		if err != nil {
 			return nil, err
 		}
-		p, err := PreparePipeline(PipelineSpec{
+		p, err := Pipeline(PipelineSpec{
 			Name: name, File: file, Data: data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
 			Registry: spec.Transforms, Observer: forwardPipeline(call.Log), Rows: rows, Secrets: spec.Secrets,
 		})

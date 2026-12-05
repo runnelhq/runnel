@@ -12,6 +12,7 @@ import (
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 )
 
 // Error workflow (ADR 0027): a workflow of the project that runs after a failed run with
@@ -121,8 +122,8 @@ func rfc3339(t *time.Time) string {
 // its content): the declared FAILED_… parameters, trigger error, the failed run as
 // parent and its environment. The caller sets the registries, the observer, the history
 // and the local secret store.
-func ErrorSpec(f Failure, projectDir, file string, data []byte) Spec {
-	spec := Spec{Name: f.Target, File: file, Data: data,
+func ErrorSpec(f Failure, projectDir, file string, data []byte) prepare.Spec {
+	spec := prepare.Spec{Name: f.Target, File: file, Data: data,
 		ProjectDir: projectDir, Env: f.Run.Environment, Trigger: TriggerError, Parent: f.Run.ID, Params: map[string]string{}}
 	if w, err := model.ParseWorkflow(f.Target, data); err == nil {
 		spec.Params = f.Params(w.Parameters)

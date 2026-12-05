@@ -1,3 +1,6 @@
+// Package runs keeps track of the runs of a server and of "runnel run": starting them
+// with limits, their events, the history, metrics and the queue of error workflows.
+// The runs are prepared by the package prepare.
 package runs
 
 import (

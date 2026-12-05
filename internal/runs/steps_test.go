@@ -13,6 +13,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 	"github.com/runnelhq/runnel/internal/stepdata"
 )
 
@@ -112,7 +113,7 @@ func stepsProject(t *testing.T) string {
 // runSteps runs a workflow of the project with or without step data and waits for its end.
 func runSteps(t *testing.T, m *Manager, dir, wf string, keep bool) string {
 	t.Helper()
-	run, _, err := m.Start("workflows/steps.workflow.yaml", Spec{Name: "workflows/steps.workflow.yaml", Data: []byte(wf),
+	run, _, err := m.Start("workflows/steps.workflow.yaml", prepare.Spec{Name: "workflows/steps.workflow.yaml", Data: []byte(wf),
 		ProjectDir: dir, Registry: stepRegistry(), StepData: keep})
 	if err != nil {
 		t.Fatal(err)
@@ -313,9 +314,9 @@ links:
 // The prepared recorder is only set when asked for.
 func TestStepDataOnlyWhenAsked(t *testing.T) {
 	dir := stepsProject(t)
-	p, err := Prepare(Spec{Name: "workflows/steps.workflow.yaml", Data: []byte(stepsWorkflow), ProjectDir: dir, Registry: stepRegistry()})
-	if err != nil || p.steps != nil {
-		t.Errorf("%v, %v", p.steps, err)
+	p, err := prepare.Prepare(prepare.Spec{Name: "workflows/steps.workflow.yaml", Data: []byte(stepsWorkflow), ProjectDir: dir, Registry: stepRegistry()})
+	if err != nil || p.Steps != nil {
+		t.Errorf("%v, %v", p.Steps, err)
 	}
 }
 
@@ -356,7 +357,7 @@ links:
 		b.Run(fmt.Sprintf("stepData=%v", keep), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				p, err := Prepare(Spec{Name: "each.workflow.yaml", Data: []byte(wf), Registry: reg, StepData: keep})
+				p, err := prepare.Prepare(prepare.Spec{Name: "each.workflow.yaml", Data: []byte(wf), Registry: reg, StepData: keep})
 				if err != nil {
 					b.Fatal(err)
 				}

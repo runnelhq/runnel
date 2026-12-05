@@ -9,6 +9,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 	"github.com/runnelhq/runnel/internal/transforms"
 )
 
@@ -37,7 +38,7 @@ func preparePipelineRun(out, errOut io.Writer, file string, opts runOptions) (*c
 	var logger *pipelineLogger
 	m := runs.NewManager()
 	path := runPath(file, projectDir)
-	pend, p, err := m.PreparePipelineRun(path, runs.PipelineSpec{
+	pend, p, err := m.PreparePipelineRun(path, prepare.PipelineSpec{
 		Name:       filepath.ToSlash(file),
 		Data:       data,
 		ProjectDir: projectDir,
@@ -69,7 +70,7 @@ type pipelineLogger struct {
 }
 
 func (l *pipelineLogger) event(e pipeline.Event) {
-	if line, ok := runs.DescribePipeline(l.workflow, l.envName(), e); ok {
+	if line, ok := prepare.DescribePipeline(l.workflow, l.envName(), e); ok {
 		l.show(e.Time, line)
 	}
 }

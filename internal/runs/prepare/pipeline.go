@@ -1,4 +1,4 @@
-package runs
+package prepare
 
 import (
 	"cmp"
@@ -52,7 +52,7 @@ type PipelineSpec struct {
 	Preview *PreviewSpec
 }
 
-// PreparedPipeline is the result of PreparePipeline; it is also returned when it fails,
+// PreparedPipeline is the result of Pipeline; it is also returned when it fails,
 // holding what was found up to the failure.
 type PreparedPipeline struct {
 	Runner   *pipeline.Runner
@@ -66,9 +66,9 @@ type PreparedPipeline struct {
 	Preview Preview
 }
 
-// PreparePipeline loads, checks and prepares a pipeline run (roadmap S13b). Problems in
+// Pipeline loads, checks and prepares a pipeline run (roadmap S13b). Problems in
 // the files are returned as model.Errors, other problems as plain errors.
-func PreparePipeline(spec PipelineSpec) (*PreparedPipeline, error) {
+func Pipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 	p := &PreparedPipeline{}
 	spec.Registry = check.WithPluginTransforms(spec.Registry, spec.ProjectDir) // transforms of plugins (S50a)
 	pl, diags, err := parsePipeline(spec.Name, spec.Data)
@@ -85,7 +85,7 @@ func PreparePipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 	if p.Project, p.Env, err = scope(spec.ProjectDir, spec.Env, spec.Name); err != nil {
 		return p, err
 	}
-	if p.Undeclared, err = checkParams(pl.Parameters, startParams(spec.TriggerParams, spec.Params)); err != nil {
+	if p.Undeclared, err = checkParams(pl.Parameters, StartParams(spec.TriggerParams, spec.Params)); err != nil {
 		return p, err
 	}
 	envName := ""

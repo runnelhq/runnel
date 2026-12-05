@@ -11,10 +11,11 @@ import (
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 )
 
-func spec(body string) Spec {
-	return Spec{
+func spec(body string) prepare.Spec {
+	return prepare.Spec{
 		Name:     "test.workflow.yaml",
 		Data:     []byte("kind: Workflow\napiVersion: runnel/v1\nname: test\n" + body),
 		Registry: actions.Builtin(),
@@ -208,19 +209,19 @@ func TestEventsWake(t *testing.T) {
 func TestPrepareErrors(t *testing.T) {
 	s := spec("parameters:\n  - { name: TARGET, required: true }\n  - { name: N, type: int }\nactions:\n  - { id: start, type: core.start }\n")
 	s.Params = map[string]string{"N": "many", "EXTRA": "1"}
-	_, err := Prepare(s)
-	if !errors.Is(err, ErrMissingParameters) || !strings.Contains(err.Error(), `parameter N (int): "many" is not a whole number (expected e.g. 1234); missing required parameter(s) [TARGET]`) {
+	_, err := prepare.Prepare(s)
+	if !errors.Is(err, prepare.ErrMissingParameters) || !strings.Contains(err.Error(), `parameter N (int): "many" is not a whole number (expected e.g. 1234); missing required parameter(s) [TARGET]`) {
 		t.Errorf("error %v", err)
 	}
 
 	s.Params = map[string]string{"TARGET": "x", "EXTRA": "1"}
-	p, err := Prepare(s)
+	p, err := prepare.Prepare(s)
 	if err != nil || fmt.Sprint(p.Undeclared) != "[EXTRA]" || p.Runner == nil {
 		t.Errorf("prepared %+v, err %v", p, err)
 	}
 
 	s.Env = "dev"
-	if _, err := Prepare(s); err == nil || !strings.Contains(err.Error(), "no project (project.yaml) found") {
+	if _, err := prepare.Prepare(s); err == nil || !strings.Contains(err.Error(), "no project (project.yaml) found") {
 		t.Errorf("environment without project: %v", err)
 	}
 }

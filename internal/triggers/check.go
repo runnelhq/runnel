@@ -11,18 +11,18 @@ import (
 
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
-	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 )
 
 // TargetParams reads the target of a trigger and returns its parameters and a
 // description such as "workflow workflows/a.workflow.yaml"; the error is located at
 // the target of the trigger.
 func TargetParams(t *model.Trigger, projectDir string) ([]model.Parameter, string, error) {
-	params, what, err := runs.ReadParameters(projectDir, t.Target)
+	params, what, err := prepare.ReadParameters(projectDir, t.Target)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, "", t.ErrorAt("$.target", "target %s not found in the project", t.Target)
-	case errors.Is(err, runs.ErrHasErrors):
+	case errors.Is(err, prepare.ErrHasErrors):
 		return nil, what, t.ErrorAt("$.target", "%s has errors; check it with \"runnel validate\"", what)
 	case err != nil:
 		return nil, "", t.ErrorAt("$.target", "cannot read target %s: %v", t.Target, err)

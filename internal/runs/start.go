@@ -10,6 +10,7 @@ import (
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 	"github.com/runnelhq/runnel/internal/stepdata"
 )
 
@@ -74,7 +75,7 @@ func (p *Pending) OnError() string { return p.onError }
 // Start prepares and starts a run in the background and returns its state. The spec's
 // RunID is set by the manager; its Observer, if any, gets the events after the manager.
 // Errors are those of Prepare.
-func (m *Manager) Start(path string, spec Spec) (Run, *Prepared, error) {
+func (m *Manager) Start(path string, spec prepare.Spec) (Run, *prepare.Prepared, error) {
 	pend, p, err := m.PrepareRun(path, spec)
 	if err != nil {
 		return Run{}, p, err
@@ -84,7 +85,7 @@ func (m *Manager) Start(path string, spec Spec) (Run, *Prepared, error) {
 }
 
 // PrepareRun prepares a workflow run like Start, without starting it.
-func (m *Manager) PrepareRun(path string, spec Spec) (*Pending, *Prepared, error) {
+func (m *Manager) PrepareRun(path string, spec prepare.Spec) (*Pending, *prepare.Prepared, error) {
 	id, err := m.newID()
 	if err != nil {
 		return nil, nil, err
@@ -97,7 +98,7 @@ func (m *Manager) PrepareRun(path string, spec Spec) (*Pending, *Prepared, error
 			observer(e)
 		}
 	}
-	p, err := Prepare(spec)
+	p, err := prepare.Prepare(spec)
 	if err != nil {
 		return nil, p, err
 	}
@@ -110,17 +111,17 @@ func (m *Manager) PrepareRun(path string, spec Spec) (*Pending, *Prepared, error
 		lim = limits{} // an error workflow can always report (ADR 0027)
 	}
 	return &Pending{History: spec.History, id: id, env: p.Env, steps: steps, hash: fileHash(spec.Data),
-		run: Run{ID: id, Path: path, Kind: "workflow", Name: p.Workflow.Name, Params: startParams(spec.TriggerParams, spec.Params), Trigger: spec.Trigger,
+		run: Run{ID: id, Path: path, Kind: "workflow", Name: p.Workflow.Name, Params: prepare.StartParams(spec.TriggerParams, spec.Params), Trigger: spec.Trigger,
 			Client: spec.Client, Parent: spec.Parent, CatchUp: timeOrNil(spec.CatchUp)},
 		lim:      lim,
 		onError:  onErrorOf(spec.Trigger, spec.NoOnError, p.Project, p.Workflow.Settings.OnError, path),
 		start:    func(ctx context.Context) { p.Runner.Run(ctx) },
-		recorder: p.steps}, p, nil
+		recorder: p.Steps}, p, nil
 }
 
 // PreparePipelineRun prepares a pipeline run for Launch, which starts it in the background
 // (S25a3). Its transforms are reported as actions, with their counts when they have finished.
-func (m *Manager) PreparePipelineRun(path string, spec PipelineSpec) (*Pending, *PreparedPipeline, error) {
+func (m *Manager) PreparePipelineRun(path string, spec prepare.PipelineSpec) (*Pending, *prepare.PreparedPipeline, error) {
 	id, err := m.newID()
 	if err != nil {
 		return nil, nil, err
@@ -133,7 +134,7 @@ func (m *Manager) PreparePipelineRun(path string, spec PipelineSpec) (*Pending, 
 			observer(e)
 		}
 	}
-	p, err := PreparePipeline(spec)
+	p, err := prepare.Pipeline(spec)
 	if err != nil {
 		return nil, p, err
 	}
@@ -142,7 +143,7 @@ func (m *Manager) PreparePipelineRun(path string, spec PipelineSpec) (*Pending, 
 		steps[i] = [2]string{t.ID, t.Type}
 	}
 	return &Pending{History: spec.History, id: id, env: p.Env, steps: steps, hash: fileHash(spec.Data),
-		run: Run{ID: id, Path: path, Kind: "pipeline", Name: p.Pipeline.Name, Params: startParams(spec.TriggerParams, spec.Params), Trigger: spec.Trigger, Client: spec.Client,
+		run: Run{ID: id, Path: path, Kind: "pipeline", Name: p.Pipeline.Name, Params: prepare.StartParams(spec.TriggerParams, spec.Params), Trigger: spec.Trigger, Client: spec.Client,
 			CatchUp: timeOrNil(spec.CatchUp), LinkRows: make([]int64, len(p.Pipeline.Links))},
 		lim:     limitsOf(p.Project, 0),
 		onError: onErrorOf(spec.Trigger, spec.NoOnError, p.Project, p.Pipeline.Settings.OnError, path),

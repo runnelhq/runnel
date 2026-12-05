@@ -21,6 +21,7 @@ import (
 	"github.com/runnelhq/runnel/internal/logfile"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
 	"github.com/runnelhq/runnel/internal/transforms"
 )
 
@@ -109,7 +110,7 @@ func prepareRun(out, errOut io.Writer, file string, opts runOptions) (*cliRun, e
 	var logger *runLogger
 	m := runs.NewManager()
 	path := runPath(file, projectDir)
-	pend, p, err := m.PrepareRun(path, runs.Spec{
+	pend, p, err := m.PrepareRun(path, prepare.Spec{
 		Name:       filepath.ToSlash(file),
 		Data:       data,
 		ProjectDir: projectDir,
@@ -146,7 +147,7 @@ func notStarted(out, errOut io.Writer, file, projectDir, path string, data []byt
 		printDiags(errOut, diags)
 		return r, errExitCode(exitNotRun)
 	}
-	if errors.Is(err, runs.ErrMissingParameters) {
+	if errors.Is(err, prepare.ErrMissingParameters) {
 		err = fmt.Errorf("%w (set with --param NAME=VALUE)", err)
 	}
 	return r, err
@@ -208,7 +209,7 @@ func (l *runLogger) event(e workflow.Event) {
 			l.line(e.Time, slog.LevelInfo, "", fmt.Sprintf("output %s = %s", name, formatValue(e.Outputs[name])))
 		}
 	}
-	if line, ok := runs.Describe(l.workflow, l.envName(), e); ok {
+	if line, ok := prepare.Describe(l.workflow, l.envName(), e); ok {
 		l.show(e.Time, line)
 	}
 }
@@ -221,7 +222,7 @@ func (l *runLogger) envName() string {
 }
 
 // show prints a line of the run; details (debug) only with -v or --log-level debug.
-func (l *runLogger) show(t time.Time, line runs.Line) {
+func (l *runLogger) show(t time.Time, line prepare.Line) {
 	if !line.Detail || l.level <= slog.LevelDebug {
 		l.line(t, line.Level, line.Step, line.Msg)
 	}
