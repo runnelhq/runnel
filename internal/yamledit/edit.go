@@ -296,12 +296,23 @@ type editor struct {
 }
 
 func (e *editor) check() error {
-	edit, noun := e.edit, e.d.noun
+	edit := e.edit
 	if len(edit.Rename) > 0 && (len(edit.Move) > 0 || len(edit.Delete) > 0 || len(edit.Add) > 0 || len(edit.Insert) > 0 ||
 		len(edit.AddLinks) > 0 || len(edit.DeleteLinks) > 0 || len(edit.UpdateLinks) > 0 || len(edit.Set) > 0 || len(edit.SetDoc) > 0 ||
 		len(edit.Entries) > 0) {
 		return errors.New("renaming cannot be combined with other changes")
 	}
+	for _, check := range []func() error{e.checkDeleteAdd, e.checkMoveRename, e.checkSet, e.checkLinks, e.checkDoc, e.checkEntries} {
+		if err := check(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkDeleteAdd checks the steps to delete and add and sets ids and deleted.
+func (e *editor) checkDeleteAdd() error {
+	edit, noun := e.edit, e.d.noun
 	e.ids = map[string]bool{}
 	for _, id := range e.d.steps {
 		e.ids[id] = true
@@ -317,11 +328,8 @@ func (e *editor) check() error {
 		delete(e.ids, id)
 	}
 	for _, a := range edit.Add {
-		if err := checkID(noun, a.ID); err != nil {
-			return fmt.Errorf("cannot add %s: %w", noun, err)
-		}
-		if e.ids[a.ID] || e.deleted[a.ID] {
-			return fmt.Errorf("cannot add %s %q: the id is already used", noun, a.ID)
+		if err := e.checkNewID(a.ID); err != nil {
+			return err
 		}
 		if !model.ValidTypeName(a.Type) {
 			return fmt.Errorf("cannot add %s %q: invalid %s type %q", noun, a.ID, noun, a.Type)
@@ -329,14 +337,29 @@ func (e *editor) check() error {
 		e.ids[a.ID] = true
 	}
 	for _, r := range edit.Insert {
-		if err := checkID(noun, r.ID); err != nil {
-			return fmt.Errorf("cannot add %s: %w", noun, err)
-		}
-		if e.ids[r.ID] || e.deleted[r.ID] {
-			return fmt.Errorf("cannot add %s %q: the id is already used", noun, r.ID)
+		if err := e.checkNewID(r.ID); err != nil {
+			return err
 		}
 		e.ids[r.ID] = true
 	}
+	return nil
+}
+
+// checkNewID checks the id of a step to add.
+func (e *editor) checkNewID(id string) error {
+	noun := e.d.noun
+	if err := checkID(noun, id); err != nil {
+		return fmt.Errorf("cannot add %s: %w", noun, err)
+	}
+	if e.ids[id] || e.deleted[id] {
+		return fmt.Errorf("cannot add %s %q: the id is already used", noun, id)
+	}
+	return nil
+}
+
+// checkMoveRename checks the steps to move and rename and the ends of new links.
+func (e *editor) checkMoveRename() error {
+	edit, noun := e.edit, e.d.noun
 	for id := range edit.Move {
 		if !e.ids[id] {
 			return fmt.Errorf("cannot move %s %q: it does not exist", noun, id)
@@ -360,12 +383,18 @@ func (e *editor) check() error {
 			}
 		}
 	}
+	return nil
+}
+
+// checkSet checks the fields of steps to change: one per existing step.
+func (e *editor) checkSet() error {
+	noun := e.d.noun
 	existing := map[string]bool{}
 	for _, id := range e.d.steps {
 		existing[id] = !e.deleted[id]
 	}
 	set := map[string]bool{}
-	for _, f := range edit.Set {
+	for _, f := range e.edit.Set {
 		if !existing[f.ID] {
 			return fmt.Errorf("cannot change %s %q: it does not exist", noun, f.ID)
 		}
@@ -377,22 +406,32 @@ func (e *editor) check() error {
 			return fmt.Errorf("cannot change %s %q: %w", noun, f.ID, err)
 		}
 	}
+	return nil
+}
+
+// checkLinks checks the links to delete and change by their index.
+func (e *editor) checkLinks() error {
 	links := map[int]bool{}
-	for _, i := range edit.DeleteLinks {
+	for _, i := range e.edit.DeleteLinks {
 		if i < 0 || i >= len(e.d.links) {
 			return fmt.Errorf("cannot delete link #%d: it does not exist", i+1)
 		}
 		links[i] = true
 	}
-	for i := range edit.UpdateLinks {
+	for i := range e.edit.UpdateLinks {
 		if i < 0 || i >= len(e.d.links) || links[i] {
 			return fmt.Errorf("cannot change link #%d: it does not exist", i+1)
 		}
 	}
-	if len(edit.SetDoc) > 1 {
+	return nil
+}
+
+// checkDoc checks the field of the file itself to change (e.g. name).
+func (e *editor) checkDoc() error {
+	if len(e.edit.SetDoc) > 1 {
 		return fmt.Errorf("only one field of the %s can be changed at a time", e.d.docNoun)
 	}
-	for _, f := range edit.SetDoc {
+	for _, f := range e.edit.SetDoc {
 		if !e.d.docFields[f.Field] {
 			return fmt.Errorf("field %q of the %s cannot be changed here", f.Field, e.d.docNoun)
 		}
@@ -400,7 +439,7 @@ func (e *editor) check() error {
 			return fmt.Errorf("%s: only a text, a number or true/false can be set here", f.Field)
 		}
 	}
-	return e.checkEntries()
+	return nil
 }
 
 var workflowFields = map[string]bool{"name": true, "description": true, "settings.timeout": true, "settings.maxConcurrentRuns": true,
@@ -483,69 +522,12 @@ func checkWhen(when string) error {
 // apply handles all changes except renaming.
 func (e *editor) apply() error {
 	edit, d := e.edit, e.d
-	steps := valueOf(e.top, d.stepsKey)
-	linksNode := valueOf(e.top, "links")
-
-	// Steps: deleted ones are removed, new ones appended.
-	if seq, ok := steps.(*ast.SequenceNode); ok && len(e.deleted) > 0 {
-		for i, item := range seq.Values {
-			if i < len(d.steps) && e.deleted[d.steps[i]] {
-				if err := e.removeItem(item, d.noun); err != nil {
-					return err
-				}
-			}
-		}
+	if err := e.applySteps(); err != nil {
+		return err
 	}
-	if len(edit.Add) > 0 || len(edit.Insert) > 0 {
-		var items [][]string
-		for _, a := range edit.Add {
-			items = append(items, []string{"id: " + a.ID, "type: " + a.Type})
-		}
-		for _, r := range edit.Insert {
-			items = append(items, r.Lines)
-		}
-		if err := e.appendItems(d.stepsKey, items, "links", "layout"); err != nil {
-			return err
-		}
+	if err := e.applyLinks(); err != nil {
+		return err
 	}
-
-	// Links: removed with their steps or on their own, changed, appended.
-	removed := map[int]bool{}
-	for _, i := range edit.DeleteLinks {
-		removed[i] = true
-	}
-	if seq, ok := linksNode.(*ast.SequenceNode); ok {
-		for i, item := range seq.Values {
-			if i >= len(d.links) {
-				break
-			}
-			l := d.links[i]
-			if removed[i] || e.deleted[l.From] || e.deleted[l.To] {
-				if err := e.removeItem(item, "link"); err != nil {
-					return err
-				}
-				removed[i] = true
-			}
-		}
-		for _, i := range slices.Sorted(maps.Keys(edit.UpdateLinks)) {
-			if removed[i] || i >= len(seq.Values) {
-				continue
-			}
-			if err := e.rewriteLink(seq.Values[i], edit.UpdateLinks[i]); err != nil {
-				return err
-			}
-		}
-	}
-	if len(edit.AddLinks) > 0 {
-		var items [][]string
-		for _, l := range edit.AddLinks {
-			items = append(items, []string{flowLink(l)})
-		}
-		if err := e.appendItems("links", items, "layout"); err != nil {
-			return err
-		}
-	}
-
 	for _, f := range edit.Set {
 		if err := e.set(f); err != nil {
 			return fmt.Errorf("cannot change %s %q: %w", d.noun, f.ID, err)
@@ -562,6 +544,80 @@ func (e *editor) apply() error {
 
 	e.layout()
 	return nil
+}
+
+// applySteps removes the deleted steps and appends the new ones.
+func (e *editor) applySteps() error {
+	edit, d := e.edit, e.d
+	if seq, ok := valueOf(e.top, d.stepsKey).(*ast.SequenceNode); ok && len(e.deleted) > 0 {
+		for i, item := range seq.Values {
+			if i < len(d.steps) && e.deleted[d.steps[i]] {
+				if err := e.removeItem(item, d.noun); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if len(edit.Add) == 0 && len(edit.Insert) == 0 {
+		return nil
+	}
+	var items [][]string
+	for _, a := range edit.Add {
+		items = append(items, []string{"id: " + a.ID, "type: " + a.Type})
+	}
+	for _, r := range edit.Insert {
+		items = append(items, r.Lines)
+	}
+	return e.appendItems(d.stepsKey, items, "links", "layout")
+}
+
+// applyLinks removes links on their own or with their steps, changes and appends links.
+func (e *editor) applyLinks() error {
+	edit := e.edit
+	if seq, ok := valueOf(e.top, "links").(*ast.SequenceNode); ok {
+		removed, err := e.removeLinks(seq)
+		if err != nil {
+			return err
+		}
+		for _, i := range slices.Sorted(maps.Keys(edit.UpdateLinks)) {
+			if removed[i] || i >= len(seq.Values) {
+				continue
+			}
+			if err := e.rewriteLink(seq.Values[i], edit.UpdateLinks[i]); err != nil {
+				return err
+			}
+		}
+	}
+	if len(edit.AddLinks) == 0 {
+		return nil
+	}
+	var items [][]string
+	for _, l := range edit.AddLinks {
+		items = append(items, []string{flowLink(l)})
+	}
+	return e.appendItems("links", items, "layout")
+}
+
+// removeLinks removes the deleted links and those of deleted steps and returns their
+// indexes.
+func (e *editor) removeLinks(seq *ast.SequenceNode) (map[int]bool, error) {
+	removed := map[int]bool{}
+	for _, i := range e.edit.DeleteLinks {
+		removed[i] = true
+	}
+	for i, item := range seq.Values {
+		if i >= len(e.d.links) {
+			break
+		}
+		l := e.d.links[i]
+		if removed[i] || e.deleted[l.From] || e.deleted[l.To] {
+			if err := e.removeItem(item, "link"); err != nil {
+				return nil, err
+			}
+			removed[i] = true
+		}
+	}
+	return removed, nil
 }
 
 // set changes one field of a step in place, adds it or removes it.

@@ -18,15 +18,18 @@ type Proposal struct {
 	Warning bool
 }
 
+// candidate is a type and format that Propose tries.
+type candidate struct {
+	typ    record.Type
+	format string
+	shape  *regexp.Regexp
+}
+
 // candidates are the types and formats Propose tries, in this order: the first that
 // every value fits wins.
 // A grouped number must also have the shape of one (shape), as reading it only drops
 // the separators: 19.11.2026 is no number.
-var candidates = []struct {
-	typ    record.Type
-	format string
-	shape  *regexp.Regexp
-}{
+var candidates = []candidate{
 	{record.Int, "", nil},
 	{record.Decimal, "", nil},
 	{record.Decimal, "#.##0,00", regexp.MustCompile(`^[+-]?(\d{1,3}(\.\d{3})*|\d+)(,\d+)?$`)},
@@ -60,22 +63,8 @@ func Propose(values []string, lines []int) Proposal {
 	}
 	best, bestFit, bestFailed := -1, 0, []int(nil)
 	for ci, c := range candidates {
-		codec, err := New(c.typ, c.format)
-		if err != nil {
-			continue
-		}
-		var failed []int
-		many := false // more than half do not fit: neither the type nor a note
-		for _, i := range given {
-			v := strings.TrimSpace(values[i])
-			if _, err := codec.Parse(v); err != nil || (c.shape != nil && !c.shape.MatchString(v)) {
-				failed = append(failed, i)
-				if many = len(failed)*2 > len(given); many {
-					break
-				}
-			}
-		}
-		if many {
+		failed, ok := c.failing(values, given)
+		if !ok {
 			continue
 		}
 		numeric := c.typ == record.Int || c.typ == record.Decimal
@@ -90,23 +79,7 @@ func Propose(values []string, lines []int) Proposal {
 		}
 	}
 	if best >= 0 {
-		c := candidates[best]
-		what := string(c.typ)
-		if c.format != "" {
-			what += " (" + c.format + ")"
-		}
-		at := ""
-		if lines != nil {
-			at = fmt.Sprintf(" in line %d", lines[bestFailed[0]])
-		}
-		first := fmt.Sprintf("“%s”%s", values[bestFailed[0]], at)
-		verb := "is"
-		if len(bestFailed) > 1 {
-			first += fmt.Sprintf(" and %d more", len(bestFailed)-1)
-			verb = "are"
-		}
-		return Proposal{Type: record.String, Warning: true,
-			Note: fmt.Sprintf("%d of %d values are %s; %s %s not. Kept as text.", bestFit, len(given), what, first, verb)}
+		return mostlyFits(candidates[best], values, lines, len(given), bestFailed)
 	}
 	if leadingZero && digitsOnly(values, given) {
 		return Proposal{Type: record.String, Note: "Leading zero: kept as text"}
@@ -115,6 +88,47 @@ func Propose(values []string, lines []int) Proposal {
 		return Proposal{Type: record.String, Note: "ja/nein is not a bool (true/false, 1/0, yes/no): kept as text"}
 	}
 	return Proposal{Type: record.String}
+}
+
+// failing returns the indexes of the given values that do not fit the candidate; ok is
+// false if the candidate cannot be used or more than half do not fit (neither the type
+// nor a note).
+func (c candidate) failing(values []string, given []int) (failed []int, ok bool) {
+	codec, err := New(c.typ, c.format)
+	if err != nil {
+		return nil, false
+	}
+	for _, i := range given {
+		v := strings.TrimSpace(values[i])
+		if _, err := codec.Parse(v); err != nil || (c.shape != nil && !c.shape.MatchString(v)) {
+			failed = append(failed, i)
+			if len(failed)*2 > len(given) {
+				return nil, false
+			}
+		}
+	}
+	return failed, true
+}
+
+// mostlyFits keeps text when most values fit c but those failed do not, and names the
+// first of them.
+func mostlyFits(c candidate, values []string, lines []int, given int, failed []int) Proposal {
+	what := string(c.typ)
+	if c.format != "" {
+		what += " (" + c.format + ")"
+	}
+	at := ""
+	if lines != nil {
+		at = fmt.Sprintf(" in line %d", lines[failed[0]])
+	}
+	first := fmt.Sprintf("“%s”%s", values[failed[0]], at)
+	verb := "is"
+	if len(failed) > 1 {
+		first += fmt.Sprintf(" and %d more", len(failed)-1)
+		verb = "are"
+	}
+	return Proposal{Type: record.String, Warning: true,
+		Note: fmt.Sprintf("%d of %d values are %s; %s %s not. Kept as text.", given-len(failed), given, what, first, verb)}
 }
 
 // hasLeadingZero reports a number written with a leading zero, like 0221 or 007.

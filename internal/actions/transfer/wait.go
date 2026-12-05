@@ -53,26 +53,33 @@ func newWait(with map[string]any) (action.Action, error) {
 	return a, nil
 }
 
+// waitTimes are the times of transfer.wait from its fields.
+type waitTimes struct {
+	interval, maxWait, stableFor, timeout time.Duration
+}
+
+func (a *waitAction) times() (t waitTimes, err error) {
+	if t.interval, err = durationOf("interval", a.Interval, 5*time.Second); err != nil {
+		return t, err
+	}
+	if t.interval < 10*time.Millisecond {
+		return t, fmt.Errorf("interval %s is too short (at least 10ms)", t.interval)
+	}
+	if t.maxWait, err = file.MaxWait(a.MaxWait); err != nil {
+		return t, err
+	}
+	if t.stableFor, err = durationOf("stableFor", a.StableFor, 0); err != nil {
+		return t, err
+	}
+	t.timeout, err = durationOf("timeout", a.Timeout, time.Minute)
+	return t, err
+}
+
 func (a *waitAction) Execute(ctx context.Context, ec *action.ExecContext) (action.Result, error) {
 	if err := ctx.Err(); err != nil {
 		return action.Result{}, err
 	}
-	interval, err := durationOf("interval", a.Interval, 5*time.Second)
-	if err != nil {
-		return action.Result{}, err
-	}
-	if interval < 10*time.Millisecond {
-		return action.Result{}, fmt.Errorf("interval %s is too short (at least 10ms)", interval)
-	}
-	maxWait, err := file.MaxWait(a.MaxWait)
-	if err != nil {
-		return action.Result{}, err
-	}
-	stableFor, err := durationOf("stableFor", a.StableFor, 0)
-	if err != nil {
-		return action.Result{}, err
-	}
-	timeout, err := durationOf("timeout", a.Timeout, time.Minute)
+	t, err := a.times()
 	if err != nil {
 		return action.Result{}, err
 	}
@@ -80,9 +87,10 @@ func (a *waitAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 	if err != nil {
 		return action.Result{}, err
 	}
+	w := &waiter{a: a, ec: ec, s: s}
 	defer func() {
-		if s != nil {
-			s.close()
+		if w.s != nil {
+			w.s.close()
 		}
 	}()
 
@@ -90,66 +98,91 @@ func (a *waitAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 	var sizes map[string]int64 // sizes at the last look, for stableFor
 	var stableSince time.Time
 	ec.Logf(slog.LevelDebug, "waiting for %s on %s", a.Path, s.addr)
-	var lost error // why the last look failed while the connection is gone
 	for {
-		var found map[string]int64
-		if s == nil {
-			if s, err = open(ctx, ec, a.Connection); err != nil {
-				if ctx.Err() != nil || refused(err) {
-					return action.Result{}, err
-				}
-				ec.Logf(slog.LevelDebug, "cannot connect again: %v", err)
-				s, lost = nil, err
-			} else {
-				ec.Logf(slog.LevelInfo, "connected again to %s", s.addr)
-			}
-		}
-		if s != nil {
-			err = s.within(ctx, timeout, "looking for "+a.Path, func() (err error) {
-				found, err = s.files(a.Path)
-				return err
-			})
-			switch {
-			case ctx.Err() != nil:
-				return action.Result{}, ctx.Err()
-			case err != nil && (s.closed() || s.fs.Lost(err)):
-				// The connection dropped or the look took too long: connect again next time.
-				ec.Logf(slog.LevelWarn, "lost the connection to %s while waiting for %s: %v", s.addr, a.Path, err)
-				s.close()
-				s, lost = nil, err
-			case err != nil:
-				return action.Result{}, err
-			default:
-				lost = nil
-			}
+		found, err := w.look(ctx, t.timeout)
+		if err != nil {
+			return action.Result{}, err
 		}
 		if len(found) > 0 {
-			if stableFor <= 0 {
+			if t.stableFor <= 0 {
 				return action.Result{Output: list(slices.Sorted(maps.Keys(found)))}, nil
 			}
 			if !maps.Equal(found, sizes) {
 				sizes, stableSince = found, time.Now()
-			} else if time.Since(stableSince) >= stableFor {
+			} else if time.Since(stableSince) >= t.stableFor {
 				return action.Result{Output: list(slices.Sorted(maps.Keys(found)))}, nil
 			}
 		}
-		if maxWait > 0 && time.Since(start) >= maxWait {
-			if len(found) > 0 {
-				return action.Result{}, fmt.Errorf("files matching %q on the server still changed after %s", a.Path, maxWait)
-			}
-			if lost != nil {
-				return action.Result{}, fmt.Errorf("no file matching %q on the server after %s; the last look failed: %w", a.Path, maxWait, lost)
-			}
-			return action.Result{}, fmt.Errorf("no file matching %q on the server after %s", a.Path, maxWait)
+		if t.maxWait > 0 && time.Since(start) >= t.maxWait {
+			return action.Result{}, w.gaveUp(len(found) > 0, t.maxWait)
 		}
-		t := time.NewTimer(interval)
+		timer := time.NewTimer(t.interval)
 		select {
-		case <-t.C:
+		case <-timer.C:
 		case <-ctx.Done():
-			t.Stop()
+			timer.Stop()
 			return action.Result{}, ctx.Err()
 		}
 	}
+}
+
+// waiter keeps the connection of transfer.wait and connects again after it was lost.
+type waiter struct {
+	a  *waitAction
+	ec *action.ExecContext
+	s  *session // nil while the connection is gone
+	// lost is why the last look failed while the connection is gone.
+	lost error
+}
+
+// look connects again if needed and returns the files that match with their sizes; none
+// while the connection is gone. An error ends the action.
+func (w *waiter) look(ctx context.Context, timeout time.Duration) (map[string]int64, error) {
+	if w.s == nil {
+		s, err := open(ctx, w.ec, w.a.Connection)
+		if err != nil {
+			if ctx.Err() != nil || refused(err) {
+				return nil, err
+			}
+			w.ec.Logf(slog.LevelDebug, "cannot connect again: %v", err)
+			w.lost = err
+			return nil, nil
+		}
+		w.s = s
+		w.ec.Logf(slog.LevelInfo, "connected again to %s", s.addr)
+	}
+	var found map[string]int64
+	s := w.s
+	err := s.within(ctx, timeout, "looking for "+w.a.Path, func() (err error) {
+		found, err = s.files(w.a.Path)
+		return err
+	})
+	switch {
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case err != nil && (s.closed() || s.fs.Lost(err)):
+		// The connection dropped or the look took too long: connect again next time.
+		w.ec.Logf(slog.LevelWarn, "lost the connection to %s while waiting for %s: %v", s.addr, w.a.Path, err)
+		s.close()
+		w.s, w.lost = nil, err
+		return nil, nil
+	case err != nil:
+		return nil, err
+	}
+	w.lost = nil
+	return found, nil
+}
+
+// gaveUp is the error after maxWait; changing: files were found but still changed.
+func (w *waiter) gaveUp(changing bool, maxWait time.Duration) error {
+	p := w.a.Path
+	switch {
+	case changing:
+		return fmt.Errorf("files matching %q on the server still changed after %s", p, maxWait)
+	case w.lost != nil:
+		return fmt.Errorf("no file matching %q on the server after %s; the last look failed: %w", p, maxWait, w.lost)
+	}
+	return fmt.Errorf("no file matching %q on the server after %s", p, maxWait)
 }
 
 // files returns the files a path on the server stands for with their sizes.
