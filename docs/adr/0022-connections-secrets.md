@@ -352,7 +352,7 @@ Abgestimmt mit dem Maintainer vor der Umsetzung.
 - **Keine Secrets über Variablen:** `${secret:…}` muss direkt im Feld stehen. Eine Variable, deren Wert ein Secret
   enthält, ist ein Fehler (in `project.yaml` und Environments schon beim Laden), sonst könnte das Secret über `${NAME}` in
   beliebige Texte gelangen.
-- **Token der HTTP-Trigger:** `auth: { token: ${secret:[QUELLE/]NAME} }` ist neben `${env:NAME}` erlaubt; gelesen wird
+- **Token der HTTP-Trigger:** `auth: { token: "${secret:[QUELLE/]NAME}" }` ist neben `${env:NAME}` erlaubt; gelesen wird
   über die Standardquelle des Environments des Triggers (sonst des Standard-Environments).
 - **Maskierung:** Jeder Lauf hat eine eigene Maske mit den Werten, die er gelesen hat. Die Engines ersetzen sie in
   Ereignissen (Log, Fehler, Ausgaben), im Ergebnis eines Workflows und in der Datenvorschau. Die Datensätze einer Pipeline

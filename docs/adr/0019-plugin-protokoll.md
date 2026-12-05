@@ -436,7 +436,7 @@ Editor, Connections). Präzisierungen:
 - **Connections:** Ein Feld mit `format: runnel-connection` erhält die aufgelöste Connection
   (`{"name", "type", …Felder}`); ihre Secrets und alle anderen Secrets des Laufs maskiert der Host in Log, Fehlern
   und `output`.
-- **Umgebung:** Variablen, die Tokens der HTTP-Trigger des Projekts enthalten (`auth: { token: ${env:NAME} }`), fehlen
+- **Umgebung:** Variablen, die Tokens der HTTP-Trigger des Projekts enthalten (`auth: { token: "${env:NAME}" }`), fehlen
   in der Umgebung der Plugins.
 - **Pipelines** können noch keine Plugins nutzen (Transforms folgen mit S50).
 

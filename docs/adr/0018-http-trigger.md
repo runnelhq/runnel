@@ -41,7 +41,7 @@ environment: prod
 with:
   method: GET                              # GET, POST, PUT, PATCH, DELETE
   path: /api/customers/{id}                # Platzhalter {name} werden zu Parametern
-  auth: { token: ${env:CUSTOMER_API_TOKEN} }   # oder: auth: none
+  auth: { token: "${env:CUSTOMER_API_TOKEN}" }   # oder: auth: none
   response: run                            # accepted (Standard) | run
   timeout: 30s                             # nur bei run: ohne Antwort bis dahin 504
   maxConcurrentRuns: 10                    # gleichzeitige Läufe dieses Triggers, darüber 429 (Standard 4 seit R5a; Name seit R5b)

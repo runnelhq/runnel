@@ -253,9 +253,12 @@ func (t *Trigger) checkURLPath() Errors {
 	return nil
 }
 
+// hmacHint is the example of hmac in the messages.
+const hmacHint = `{ secret: "${secret:NAME}", header: X-Signature }`
+
 // authHint lists the variants of auth for the messages of checkAuth.
-const authHint = "auth: none, auth: { token: ${secret:NAME} } or { token: ${env:NAME} } with the token in a secret store or an environment variable, " +
-	"or auth: { hmac: { secret: ${secret:NAME}, header: NAME } } for a signature over the body"
+const authHint = "auth: none, auth: { token: \"${secret:NAME}\" } or { token: \"${env:NAME}\" } with the token in a secret store or an environment variable, " +
+	"or auth: { hmac: { secret: \"${secret:NAME}\", header: NAME } } for a signature over the body"
 
 func (t *Trigger) checkAuth() Errors {
 	s := t.src

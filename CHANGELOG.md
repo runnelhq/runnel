@@ -116,7 +116,7 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   `catchUp` mit dem verpassten Zeitpunkt (API, `runnel runs --json`). Standard bleibt `catchUp: none`; mit
   `history: none` oder `errors` warnt `runnel validate`.
 - **Signatur (HMAC) im Trigger-Formular** (E24a): „Caller signs in with“ bietet „Signature (HMAC)“ mit Secret, Header, Präfix, Algorithmus, Kodierung, Liste von Werten und signierter Zeit; darunter der Header, den der Aufrufer senden muss, und ein Link auf Beispiele für GitHub, Shopify, Stripe und Slack. Meldungen zu `auth: { hmac: … }` nennen jetzt den Pfad ihres Felds, auch bei fehlenden Pflichtfeldern (z. B. `$.with.auth.hmac.header`); Zeile und Spalte bleiben gleich.
-- **HMAC-Signatur für HTTP-Trigger** (S38d): `auth: { hmac: { secret: ${secret:NAME}, header: … } }` nimmt nur
+- **HMAC-Signatur für HTTP-Trigger** (S38d): `auth: { hmac: { secret: "${secret:NAME}", header: … } }` nimmt nur
   Anfragen an, deren Signatur über den rohen Body mit dem Secret stimmt – wie sie GitHub, Shopify, Stripe, Slack und
   andere für Webhooks senden. Einstellbar sind Algorithmus (`sha256`, `sha512`), Kodierung (`hex`, `base64`), Präfix,
   Signaturen in einer Liste `k=v,…` (`key`), die signierten Daten (`payload` mit `{body}` und `{timestamp}`) und ein
@@ -177,6 +177,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Beispiele für `auth` als gültiges YAML:** Die Hinweise in den Meldungen zu `auth` und `hmac`, die Beschreibung im
+  Schema (`runnel schema trigger`, Editor) und der Kommentar in `examples/hello/triggers/greet.yaml` zeigten
+  `{ token: ${env:NAME} }` ohne Anführungszeichen. Abgeschrieben war die Trigger-Datei kein gültiges YAML und wurde nicht
+  geladen. Jetzt stehen die Werte in Anführungszeichen, z. B. `auth: { token: "${env:NAME}" }`.
 - **Probleme eines Knotens am unteren Rand des Canvas**: Das Popover mit den Problemen eines Schritts (bei
   ausgeblendetem Panel „Properties“) hing immer unter dem Knoten und ragte bei Knoten im unteren Bereich über den
   Canvas hinaus; „Show in YAML ›“ war dann nicht erreichbar. Jetzt öffnet es oberhalb, wenn dort mehr Platz ist,
