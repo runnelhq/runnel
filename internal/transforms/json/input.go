@@ -202,32 +202,36 @@ func (t *input) readValues(dec *stdjson.Decoder, each func(item) (bool, error)) 
 		if err != nil {
 			return err
 		}
-		if d, ok := tok.(stdjson.Delim); ok && d == '[' {
-			for dec.More() {
-				r, err := readObject(dec)
-				if err != nil {
-					return err
-				}
-				if err := call(r); err != nil {
-					return err
-				}
-			}
-			if _, err := dec.Token(); err != nil {
-				return err
-			}
-		} else {
-			r, err := objectFrom(dec, tok)
-			if err != nil {
-				return err
-			}
-			if err := call(r); err != nil {
-				return err
-			}
+		if err := readValue(dec, tok, call); err != nil {
+			return err
 		}
 		if t.Records != "" {
 			return nil // the rest of the document is not read
 		}
 	}
+}
+
+// readValue reads the value whose first token tok was read already: the entries of an
+// array or one record, and passes each record to call.
+func readValue(dec *stdjson.Decoder, tok stdjson.Token, call func(record.Record) error) error {
+	if d, ok := tok.(stdjson.Delim); !ok || d != '[' {
+		r, err := objectFrom(dec, tok)
+		if err != nil {
+			return err
+		}
+		return call(r)
+	}
+	for dec.More() {
+		r, err := readObject(dec)
+		if err != nil {
+			return err
+		}
+		if err := call(r); err != nil {
+			return err
+		}
+	}
+	_, err := dec.Token()
+	return err
 }
 
 // objectFrom reads a record whose first token was read already: an object keeps the
