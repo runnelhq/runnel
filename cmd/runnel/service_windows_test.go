@@ -118,6 +118,7 @@ type serviceStatus struct {
 
 type health struct {
 	Status    string
+	Version   string
 	Scheduler struct {
 		Environment                string
 		Triggers, Active, Inactive int
