@@ -2,6 +2,8 @@ package model
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -81,5 +83,38 @@ func TestLoadPluginsRequires(t *testing.T) {
 	}
 	if plugins["old"] == nil || plugins["msgraph"] != nil {
 		t.Errorf("loaded %v", plugins)
+	}
+}
+
+// requires in project.yaml (S89): the same form and rules as in plugin.yaml; an older
+// Runnel reports an error at requires.
+func TestProjectRequires(t *testing.T) {
+	head := "kind: Project\napiVersion: runnel/v1\nname: demo\n"
+	setRunnelVersion(t, "v1.0.3")
+	if _, err := ReadProject("project.yaml", []byte(head+"requires: \">=1.0\"\n"), nil); err != nil {
+		t.Errorf("fulfilled: %v", err)
+	}
+	_, err := ReadProject("project.yaml", []byte(head+"requires: \">=1.2\"\n"), nil)
+	if err == nil || !strings.Contains(err.Error(), `project.yaml:4:11: the project needs Runnel 1.2.0 or newer (this is v1.0.3)`) {
+		t.Errorf("too old: %v", err)
+	}
+	if _, err := ReadProject("project.yaml", []byte(head+"requires: \"1.2\"\n"), nil); err == nil || !strings.Contains(err.Error(), `invalid requires "1.2"`) {
+		t.Errorf("invalid: %v", err)
+	}
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ProjectFile), []byte(head+"requires: \">=2.0\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadProject(dir); err == nil || !strings.Contains(err.Error(), "needs Runnel 2.0.0 or newer") {
+		t.Errorf("LoadProject: %v", err)
+	}
+}
+
+func TestRequiresFor(t *testing.T) {
+	for v, want := range map[string]string{"v1.2.3": ">=1.2", "v0.1.0-alpha.20": ">=0.1", "v2.0.0-rc.1-3-gabc": ">=2.0", "dev": "", "": ""} {
+		if got := RequiresFor(v); got != want {
+			t.Errorf("RequiresFor(%q) = %q, want %q", v, got, want)
+		}
 	}
 }

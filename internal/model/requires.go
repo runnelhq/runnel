@@ -8,7 +8,8 @@ import (
 	"github.com/runnelhq/runnel/internal/version"
 )
 
-// requires in plugin.yaml (ADR 0029, section 7): the oldest Runnel a plugin works with, as
+// requires in plugin.yaml and project.yaml (ADR 0029, section 7; S88, S89): the oldest
+// Runnel a plugin or project works with, as
 // ">=MAJOR.MINOR" or ">=MAJOR.MINOR.PATCH". Newer majors are told apart by the protocol
 // version of the handshake, so there is no upper bound.
 var (
@@ -52,22 +53,34 @@ func parseSemver(m []string) semver {
 
 // checkRequires checks requires against the running Runnel: an error if it is older, a
 // warning if its version is unknown (a development build), since then nothing is checked.
-func (p *Plugin) checkRequires() Errors {
-	if p.Requires == "" {
+// what names the file in messages, e.g. `plugin "iban"`.
+func checkRequires(src *source, requires, what string) Errors {
+	if requires == "" {
 		return nil
 	}
-	m := requiresPattern.FindStringSubmatch(p.Requires)
+	m := requiresPattern.FindStringSubmatch(requires)
 	if m == nil {
-		return Errors{p.src.errorf("$.requires", `invalid requires %q (expected the oldest Runnel the plugin works with, e.g. ">=1.2")`, p.Requires)}
+		return Errors{src.errorf("$.requires", `invalid requires %q (expected the oldest Runnel it works with, e.g. ">=1.2")`, requires)}
 	}
 	need := parseSemver(m)
 	running := runnelVersion()
 	r := releasePattern.FindStringSubmatch(running)
 	if r == nil {
-		return Errors{p.src.warnf("$.requires", "plugin %q needs Runnel %s or newer; not checked, this is a development build (%s)", p.Name, need, running)}
+		return Errors{src.warnf("$.requires", "%s needs Runnel %s or newer; not checked, this is a development build (%s)", what, need, running)}
 	}
 	if parseSemver(r).less(need) {
-		return Errors{p.src.errorf("$.requires", "plugin %q needs Runnel %s or newer (this is %s)", p.Name, need, running)}
+		return Errors{src.errorf("$.requires", "%s needs Runnel %s or newer (this is %s)", what, need, running)}
 	}
 	return nil
+}
+
+// RequiresFor returns requires for a new project made by Runnel of version v (e.g.
+// "v1.2.3" gives ">=1.2"); empty for a development build.
+func RequiresFor(v string) string {
+	r := releasePattern.FindStringSubmatch(v)
+	if r == nil {
+		return ""
+	}
+	n := parseSemver(r)
+	return fmt.Sprintf(">=%d.%d", n[0], n[1])
 }

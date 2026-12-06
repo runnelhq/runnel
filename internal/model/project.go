@@ -26,6 +26,7 @@ type Project struct {
 	APIVersion         string            `yaml:"apiVersion" json:"apiVersion" doc:"Version of the file format" schema:"required,enum=runnel/v1"`
 	Name               string            `yaml:"name" json:"name" doc:"Name of the project" schema:"required,example=my-project"`
 	Description        string            `yaml:"description,omitempty" json:"description,omitempty" doc:"What the project does; shown in the editor"`
+	Requires           string            `yaml:"requires,omitempty" json:"requires,omitempty" doc:"Oldest version of Runnel the project works with, e.g. >=1.2; an older Runnel reports an error instead of running it" schema:"example=>=1.2"`
 	DefaultEnvironment string            `yaml:"defaultEnvironment,omitempty" json:"defaultEnvironment,omitempty" doc:"Environment used when a run names none, e.g. dev; the name of a file in environments/" schema:"example=dev"`
 	Variables          map[string]string `yaml:"variables,omitempty" json:"variables,omitempty" doc:"Variables for all environments, used as ${NAME}; an environment can override them. Values may use other variables, e.g. ${BASE}\\inbox"`
 	SecretStore        string            `yaml:"secretStore,omitempty" json:"secretStore,omitempty" doc:"Where ${secret:NAME} reads secrets from, unless an environment sets its own: env (environment variables), inline (secrets: in the file, plain text) or local (the local secret store of the account, set with runnel secret set); empty: local" schema:"enum=env|inline|local"`
@@ -268,6 +269,7 @@ func ReadProject(name string, data []byte, envExists func(env string) bool) (*Pr
 
 func (p *Project) validate() Errors {
 	errs := checkHeader(p.src, p.Kind, KindProject, p.APIVersion, p.Name)
+	errs = append(errs, checkRequires(p.src, p.Requires, "the project")...)
 	if !p.Settings.DefaultJoin.Valid() {
 		errs = append(errs, p.src.errorf("$.settings.defaultJoin", "invalid defaultJoin %q (expected %s)", p.Settings.DefaultJoin, JoinModesText))
 	}

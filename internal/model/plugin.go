@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -80,7 +81,7 @@ func ReadPlugin(name string, data []byte) (*Plugin, error) {
 		errs = append(errs, src.errorf("$.namespace", "namespace %q is reserved for Runnel's own actions and transforms", p.Namespace))
 	}
 	errs = append(errs, p.checkExecutable()...)
-	errs = append(errs, p.checkRequires()...)
+	errs = append(errs, checkRequires(src, p.Requires, "plugin "+strconv.Quote(p.Name))...)
 	return p, errs.errOrNil()
 }
 

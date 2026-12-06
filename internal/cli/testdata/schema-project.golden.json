@@ -27,6 +27,13 @@
       "type": "string",
       "description": "What the project does; shown in the editor"
     },
+    "requires": {
+      "type": "string",
+      "description": "Oldest version of Runnel the project works with, e.g. \u003e=1.2; an older Runnel reports an error instead of running it",
+      "examples": [
+        "\u003e=1.2"
+      ]
+    },
     "defaultEnvironment": {
       "type": "string",
       "description": "Environment used when a run names none, e.g. dev; the name of a file in environments/",

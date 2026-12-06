@@ -199,3 +199,16 @@ dauerhafter Mechanismus für umbenannte Felder; Test für Golden-Dateien gegen d
   (`dev`) prüft nicht und warnt nur.
 - Eine Obergrenze gibt es nicht: Inkompatible Major-Versionen trennt `protocolVersion` im Handshake (ADR 0019).
 - Die Mindestversion für ein Projekt (`project.yaml`) ist ein eigenes Thema und nicht Teil davon.
+
+## Nachtrag 2026-12-06 (S89): Mindestversion von Runnel für Projekte
+
+- `project.yaml` kennt `requires` mit derselben Form und denselben Regeln wie `plugin.yaml` (Nachtrag S88). Ist Runnel
+  älter, ist das ein Fehler an `requires` beim Laden des Projekts: `validate` meldet ihn, `runnel run` startet nicht
+  (Exit-Code 2), der Server startet keine Trigger und meldet den Fehler in `/api/v1/health` (`degraded`), wie bei jedem
+  anderen Fehler in `project.yaml`.
+- `runnel init` und das Anlegen eines Projekts im Editor tragen `requires` mit Major- und Minor-Version des laufenden
+  Runnel ein (`v1.2.3` → `">=1.2"`); ein Build ohne Version (`dev`) lässt das Feld weg. Wer neuere Funktionen nutzt,
+  hebt den Wert von Hand an. Eine Warnung, wenn ein Projekt Felder oder Typen nutzt, die neuer sind als `requires`,
+  bräuchte die Version je Feld und kommt später, falls nötig.
+- Weil die Dateien streng sind, muss das Feld schon in 1.0 lesbar sein: Ein erst später eingeführtes `requires` hätte
+  Runnel 1.0 nur als unbekanntes Feld gemeldet.
