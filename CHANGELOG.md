@@ -9,6 +9,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Mindestversion von Runnel für Plugins** (S88, [ADR 0029](docs/adr/0029-stabilitaet-versionen.md), Nachtrag):
+  `plugin.yaml` kennt das optionale Feld `requires`, z. B. `requires: ">=1.2"`. Ist Runnel älter, meldet
+  `runnel validate` einen Fehler an der Zeile und das Plugin wird nicht geladen, statt später mit unbekannten Feldern
+  oder Methoden zu scheitern. Ein Release Candidate zählt als seine Version, ein Build ohne Version (`dev`) warnt nur.
 - **Warnung bei Joins hinter Schleifen** (K4, [ADR 0003](docs/adr/0003-join-semantik.md), Nachtrag): `runnel validate`
   und der Editor warnen an einem Link, der aus einer Schleife in eine Action mit mehreren eingehenden Links führt. Ein
   solcher Join sieht schon das Ergebnis jedes Durchlaufs, nicht erst das des letzten; das Verhalten bleibt so und ist

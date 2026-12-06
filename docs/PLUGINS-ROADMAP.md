@@ -144,8 +144,8 @@ Diese Punkte ändern Runnel selbst und werden als Schritt in der [Roadmap](ROADM
 
 - **`secrets.get`:** Methode im Plugin-Protokoll für Secret-Quellen aus Plugins (ADR 0022, „später“; Backlog-Zeile
   „Secret-Quellen“ der Roadmap).
-- **Mindestversion von Runnel in `plugin.yaml`:** z. B. `requires: ">=0.9"`, damit ein Plugin ältere Versionen klar
-  ablehnt.
+- ✅ **Mindestversion von Runnel in `plugin.yaml`:** `requires: ">=1.2"`, damit ein Plugin ältere Versionen klar
+  ablehnt (S88, [PLUGINS.md](dev/PLUGINS.md)). Die SDKs und ihre Vorlagen sollten das Feld in ihren Beispielen zeigen.
 - **`example` und `errors` für Connection-Typen aus Plugins:** Eingebaute Typen haben sie seit E15e; `describe` nimmt
   sie bei Connection-Typen noch nicht an ([PLUGINS.md](dev/PLUGINS.md)).
 - **Kern-Bausteine in Plugins nutzen** (Idee, noch kein Beschluss): Viele Plugins wären vorkonfigurierte Kern-Bausteine

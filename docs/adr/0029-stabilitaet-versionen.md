@@ -117,8 +117,8 @@ bleiben **intern** und dürfen sich in jeder Version ändern. **Öffentlich** un
   Version ab dem ersten Release Candidate.
 - **PRs:** Die Vorlage fragt „Ändert dieser PR eine Zusage aus ADR 0029?“. Ein Ja braucht einen Nachtrag oder eine
   neue ADR und wartet auf die nächste Major-Version, außer es ist eine Abkündigung.
-- **Plugins:** `requires` in `plugin.yaml` (Mindestversion von Runnel, bisher Backlog) wird mit dem ersten
-  Minor-Release nach 1.0 nötig, damit Plugins neue Felder voraussetzen können.
+- **Plugins:** `requires` in `plugin.yaml` (Mindestversion von Runnel) wird mit dem ersten Minor-Release nach 1.0
+  nötig, damit Plugins neue Felder voraussetzen können (umgesetzt mit S88, siehe Nachtrag).
 
 ## Konsequenzen
 
@@ -185,3 +185,17 @@ dauerhafter Mechanismus für umbenannte Felder; Test für Golden-Dateien gegen d
   neue Labels nur an neuen Metriken. Ein neues Label an einer bestehenden Metrik oder andere Grenzen des Histogramms
   sind ein Bruch, weil sie die Zeitreihen der Nutzer ändern.
 - Labels tragen nie Pfade, Namen von Dateien, Workflows oder Triggern, Parameter oder Secrets.
+
+## Nachtrag 2026-12-06 (S88): Mindestversion von Runnel für Plugins
+
+- `plugin.yaml` kennt das optionale Feld `requires`, z. B. `requires: ">=1.2"` oder `">=1.2.3"`: die älteste Version
+  von Runnel, mit der das Plugin läuft. Nur `>=` mit zwei oder drei Zahlen ist erlaubt; andere Formen (`^1.2`,
+  Bereiche, Obergrenzen) sind ein Fehler. So kann eine spätere Version weitere Formen additiv zulassen.
+- Geprüft wird beim Lesen der Datei (`model.ReadPlugin`), also an einer Stelle für `validate`, Editor, `runnel run`,
+  Server, Dienst und `runnel plugins`. Ist Runnel älter, ist das ein Fehler an `requires` und das Plugin wird nicht
+  geladen, wie bei jedem anderen Fehler in `plugin.yaml`.
+- Eine Vorabversion zählt als ihre Version: `v1.2.0-rc.1` und Builds zwischen zwei Tags (`v1.2.0-rc.1-12-g0fce864`)
+  erfüllen `>=1.2`, damit Plugins schon im Release Candidate getestet werden können. Ein Build ohne lesbare Version
+  (`dev`) prüft nicht und warnt nur.
+- Eine Obergrenze gibt es nicht: Inkompatible Major-Versionen trennt `protocolVersion` im Handshake (ADR 0019).
+- Die Mindestversion für ein Projekt (`project.yaml`) ist ein eigenes Thema und nicht Teil davon.

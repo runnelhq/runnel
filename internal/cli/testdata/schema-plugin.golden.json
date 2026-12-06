@@ -50,6 +50,13 @@
       "items": {
         "type": "string"
       }
+    },
+    "requires": {
+      "type": "string",
+      "description": "Oldest version of Runnel the plugin works with, e.g. \u003e=1.2; an older Runnel does not load the plugin",
+      "examples": [
+        "\u003e=1.2"
+      ]
     }
   },
   "required": [
