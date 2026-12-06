@@ -16,6 +16,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/plugin"
 	"github.com/runnelhq/runnel/internal/plugin/plugintest"
+	"github.com/runnelhq/runnel/internal/version"
 )
 
 func TestMain(m *testing.M) {
@@ -305,5 +306,34 @@ func TestPluginActionWithPluginConnection(t *testing.T) {
 	got, _ := res.Outputs["OUT"].(string)
 	if want := `"api":{"host":"db.example.com","name":"svc","password":"***","type":"demo"}`; !strings.Contains(got, want) {
 		t.Errorf("missing %s in %s", want, got)
+	}
+}
+
+// requires in plugin.yaml only warns in a development build (ADR 0029, Nachtrag S88): the
+// warning must not stop the run of a workflow, as validate lets it pass too.
+func TestPluginRequiresWarningRuns(t *testing.T) {
+	if version.Version != "dev" {
+		t.Skipf("needs a development build, this is %s", version.Version)
+	}
+	dir := pluginProject(t)
+	file := filepath.Join(dir, "plugins", "demo", "plugin.yaml")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, append(data, "requires: \">=1.0\"\n"...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	trustDemo(t, dir)
+	p, err := prepareDemo(dir)
+	if err != nil {
+		t.Fatalf("prepare: %v", err)
+	}
+	if res := p.Runner.Run(context.Background()); res.Status != workflow.Succeeded {
+		t.Fatalf("run %s: %v", res.Status, res.Err)
+	}
+	project, err := model.LoadProject(dir)
+	if err != nil || len(project.Warnings) != 1 || !strings.Contains(project.Warnings.Error(), "not checked, this is a development build") {
+		t.Errorf("project: %v, warnings %v", err, project.Warnings)
 	}
 }

@@ -43,6 +43,9 @@ type Project struct {
 	Connections map[string]*Connection `yaml:"-" json:"-"`
 	// Plugins by name (plugins/<name>/plugin.yaml, ADR 0019); those without errors.
 	Plugins map[string]*Plugin `yaml:"-" json:"-"`
+	// Warnings of the files of the project when LoadProject found no errors (e.g. requires
+	// in a development build); they do not keep the project from running, validate shows them.
+	Warnings Errors `yaml:"-" json:"-"`
 
 	src *source
 }
@@ -128,7 +131,9 @@ func FindProjectDir(start string) (string, bool, error) {
 }
 
 // LoadProject reads project.yaml and all environments of the project in dir.
-// Problems in the files are returned as Errors, covering all files at once.
+// Errors in the files are returned as Errors, covering all files at once (with the
+// warnings among them); a project with only warnings loads without error and keeps them
+// in Warnings, so that they never stop a run, the server or a trigger.
 func LoadProject(dir string) (*Project, error) {
 	var errs Errors
 	collect := func(err error) error {
@@ -190,8 +195,12 @@ func LoadProject(dir string) (*Project, error) {
 				d, environmentFile(dir, d)))
 		}
 	}
-	if len(errs) > 0 {
+	if errs.HasErrors() {
 		return p, errs.errOrNil()
+	}
+	if p != nil && len(errs) > 0 {
+		errs.Sort()
+		p.Warnings = errs
 	}
 	return p, nil
 }
