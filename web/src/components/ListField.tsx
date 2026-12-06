@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type DragEvent, type ReactNode } from "react";
+import { matches } from "../shortcuts";
 import type { Schema } from "../catalog";
 import type { ExprContext } from "../expressions";
 import type { KeyValue } from "../workflow";
@@ -264,8 +265,7 @@ function Entries(props: {
         }}
         onDragEnd={() => setDragged(null)}
         onKeyDown={(e) => {
-          if (e.altKey && e.key === "ArrowUp") move(i, i - 1);
-          if (e.altKey && e.key === "ArrowDown") move(i, i + 1);
+          if (matches(e, "moveEntry")) move(i, i + (e.key === "ArrowUp" ? -1 : 1));
         }}
         className="w-3 cursor-grab border-0 bg-transparent p-0 text-[10px] tracking-[-2px] text-muted-foreground select-none"
       >

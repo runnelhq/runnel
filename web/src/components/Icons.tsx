@@ -756,3 +756,11 @@ export const ChevronUpIcon = (p: P) => (
     <path d="M6 15l6-6 6 6" />
   </Icon>
 );
+
+/** The overview of the keyboard shortcuts (mockup E29): a keyboard. */
+export const KeyboardIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="2.5" y="6" width="19" height="12" rx="2" />
+    <path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 14h.01M18 14h.01M9 14h6" />
+  </Icon>
+);

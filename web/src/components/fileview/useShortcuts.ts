@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useHelpRequests, type HelpRequest } from "../../help";
+import { matches } from "../../shortcuts";
 import type { GraphKind, Workflow } from "../../workflow";
 import type { Selection } from "../Canvas";
 import type { HelpTarget } from "../HelpPanel";
@@ -29,33 +30,33 @@ export function useShortcuts(opts: {
   useEffect(() => {
     if (!active || !editsText) return;
     const onKey = (e: KeyboardEvent) => {
-      if (isGraph && e.key === "F5" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (isGraph && (matches(e, "run") || matches(e, "runDialog"))) {
         e.preventDefault(); // instead of reloading the page
         requestRun(e.shiftKey);
         return;
       }
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-      if (isGraph && e.key === ".") {
+      if (isGraph && matches(e, "cancelRun")) {
         e.preventDefault();
         void cancelRun();
         return;
       }
-      const k = e.key.toLowerCase();
-      // In a text field (id, search), undo and redo belong to the field.
-      const t = e.target as HTMLElement | null;
-      if (k !== "s" && t && (t.isContentEditable || ["INPUT", "TEXTAREA"].includes(t.tagName))) return;
-      if (k === "s") {
+      if (matches(e, "save")) {
         e.preventDefault();
         void save();
-      } else if (k === "z" && !e.shiftKey) {
+        return;
+      }
+      // In a text field (id, search), undo and redo belong to the field.
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA"].includes(t.tagName))) return;
+      if (matches(e, "undo")) {
         e.preventDefault();
         doUndo();
-      } else if (k === "y" || (k === "z" && e.shiftKey)) {
+      } else if (matches(e, "redo")) {
         e.preventDefault();
         doRedo();
-      } else if ((k === "c" || k === "x") && canvasEdit && selection.actions.length > 0 && !window.getSelection()?.toString()) {
+      } else if (matches(e, "clipboard") && canvasEdit && selection.actions.length > 0 && !window.getSelection()?.toString()) {
         e.preventDefault();
-        void copy(selection.actions, k === "x");
+        void copy(selection.actions, e.key.toLowerCase() === "x");
       }
     };
     window.addEventListener("keydown", onKey);
@@ -103,7 +104,7 @@ export function useHelp(opts: {
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "F1" || e.defaultPrevented) return;
+      if (!matches(e, "help") || e.defaultPrevented) return;
       const s = f1State.current;
       if (s.connectionType && s.view === "canvas") {
         e.preventDefault();

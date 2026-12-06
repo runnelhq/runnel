@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { keyHint } from "../shortcuts";
 import {
   Background,
   BackgroundVariant,
@@ -744,9 +745,9 @@ function ContextMenu(props: {
       style={{ left: props.x, top: props.y }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      {ids.length > 0 && item("Cut", "Ctrl+X", <CutIcon width={15} height={15} />, () => props.onClipboard("cut"))}
-      {ids.length > 0 && item("Copy", "Ctrl+C", <CopyIcon width={15} height={15} />, () => props.onClipboard("copy"))}
-      {item("Paste", "Ctrl+V", <PasteIcon width={15} height={15} />, props.onPaste, !props.canPaste)}
+      {ids.length > 0 && item("Cut", keyHint("clipboard", undefined, 1), <CutIcon width={15} height={15} />, () => props.onClipboard("cut"))}
+      {ids.length > 0 && item("Copy", keyHint("clipboard"), <CopyIcon width={15} height={15} />, () => props.onClipboard("copy"))}
+      {item("Paste", keyHint("clipboard", undefined, 2), <PasteIcon width={15} height={15} />, props.onPaste, !props.canPaste)}
       {ids.length > 0 && (
         <>
           <hr className="mx-0 my-1 border-0 border-t border-border" />

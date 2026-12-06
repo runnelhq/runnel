@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { keyHint, matches } from "../shortcuts";
 import {
   categoryLabel,
   connectionColor,
@@ -844,7 +845,7 @@ function SearchHelp(props: {
   // Ctrl+K jumps into the search while the help is shown.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      if (matches(e, "helpSearch")) {
         e.preventDefault();
         input.current?.focus();
         input.current?.select();
@@ -941,7 +942,7 @@ function SearchHelp(props: {
           aria-label="Search help"
           className="min-w-0 flex-1 border-0 bg-transparent text-foreground outline-none"
         />
-        <kbd className="rounded-[3px] border border-border px-1 font-mono text-[10px]">Ctrl+K</kbd>
+        <kbd className="rounded-[3px] border border-border px-1 font-mono text-[10px]">{keyHint("helpSearch")}</kbd>
       </label>
       {words.length > 0 && (
         <ul
