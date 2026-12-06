@@ -1,0 +1,362 @@
+<!doctype html>
+<!--
+  Mockup Website – Vergleichsseite (vergleich.html) und Abschnitt „Warum Runnel?“ auf der Startseite.
+  Ersetzt den Abschnitt „Wo Runnel steht“ der Startseite. Aufbau wie die Website (runnelhq.github.io):
+  Kopf mit Navigation, Abschnitte mit .wrap (max. 1120 px), Tabelle wie table.compare.
+  Texte deutsch (Standard der Website); die englische Fassung folgt bei der Umsetzung über den Sprachumschalter.
+  Angaben zu anderen Produkten: Stand 6. Dezember 2026, jede mit Quelle (Fußnote → Abschnitt „Quellen“).
+  Statisch, nur Design-Tokens.
+
+  Query parameters:
+    theme = light | dark                              (default light)
+    state = page | choose | home | mobile             (default page)
+    controls = 0                                      hides the mockup control bar (screenshots)
+-->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runnel im Vergleich – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: var(--rn-font-sans); font-size: 16px; line-height: 1.6; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, p, ul { margin: 0; }
+  h1 { font-size: clamp(32px, 5vw, 44px); line-height: 1.15; letter-spacing: -0.02em; }
+  h2 { font-size: clamp(24px, 3.2vw, 28px); line-height: 1.25; }
+  h3 { font-size: 18px; line-height: 1.35; }
+  a { color: var(--primary); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--rn-font-mono); font-size: 0.9em; }
+  .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  .section { padding: 72px 0; }
+  .section + .section { border-top: 1px solid var(--border); }
+  .section--muted { background: var(--muted); }
+  .section-head { max-width: 680px; margin-bottom: 40px; }
+  .section-head p { margin-top: 12px; color: var(--muted-foreground); font-size: 18px; line-height: 1.55; }
+  .label { display: inline-block; margin-bottom: 12px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em;
+           text-transform: uppercase; color: var(--primary); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: var(--rn-radius-md);
+         font-weight: 600; font-size: 15px; border: 1px solid transparent; }
+  .btn:hover { text-decoration: none; }
+  .btn--primary { background: var(--primary); color: var(--primary-foreground); }
+  .btn--outline { border-color: var(--input); color: var(--foreground); }
+  .btn--sm { min-height: 36px; padding: 0 14px; font-size: 14px; }
+  svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Kopf der Website */
+  .site-header { border-bottom: 1px solid var(--border); background: var(--background); }
+  .site-header .wrap { display: flex; align-items: center; gap: 32px; height: 64px; }
+  .site-header img { height: 28px; display: block; }
+  .site-header .on-dark { display: none; }
+  [data-theme="dark"] .site-header .on-light { display: none; }
+  [data-theme="dark"] .site-header .on-dark { display: block; }
+  .site-header nav { display: flex; gap: 24px; font-size: 15px; }
+  .site-header nav a { color: var(--muted-foreground); }
+  .site-header nav a.current { color: var(--foreground); font-weight: 600; }
+  .header-actions { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .lang { display: inline-flex; border: 1px solid var(--border); border-radius: var(--rn-radius-md); overflow: hidden; font-size: 13px; }
+  .lang span { padding: 4px 8px; color: var(--muted-foreground); }
+  .lang span.on { background: var(--secondary); color: var(--foreground); font-weight: 600; }
+  .menu { display: none; }
+
+  /* Seitenkopf */
+  .page-head { padding: 64px 0 40px; }
+  .page-head p.lead { margin-top: 16px; max-width: 68ch; font-size: 19px; color: var(--muted-foreground); }
+  .crumbs { font-size: 14px; color: var(--muted-foreground); margin-bottom: 16px; }
+
+  /* Für wen */
+  .audience { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .card { border: 1px solid var(--border); border-radius: var(--rn-radius-lg); background: var(--card); padding: 24px; }
+  .card .ico { width: 40px; height: 40px; border-radius: var(--rn-radius-md); display: grid; place-items: center;
+               background: var(--accent); color: var(--accent-foreground); }
+  .card h3 { margin-top: 16px; }
+  .card p { margin-top: 8px; color: var(--muted-foreground); font-size: 15px; }
+
+  /* Hinweis zum Stand (neutral, mit Symbol) */
+  .note { display: flex; gap: 12px; margin-top: 32px; padding: 16px 20px; border: 1px solid var(--border);
+          border-left: 3px solid var(--primary); border-radius: var(--rn-radius-md); background: var(--card); font-size: 15px; max-width: 880px; }
+  .note svg.i { color: var(--primary); margin-top: 3px; }
+  .note p + p { margin-top: 6px; }
+  .note .muted { color: var(--muted-foreground); }
+
+  /* Vergleichstabelle (wie table.compare der Startseite, mit Fußnoten) */
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--rn-radius-lg); background: var(--card); }
+  table.compare { width: 100%; min-width: 1000px; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+  .compare th, .compare td { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .compare thead th { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground);
+                      background: var(--muted); white-space: nowrap; }
+  .compare tbody th { font-weight: 600; color: var(--foreground); width: 150px; }
+  .compare tbody th, .compare thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); }
+  .compare thead th:first-child { background: var(--muted); }
+  .compare tr:last-child th, .compare tr:last-child td { border-bottom: 0; }
+  .compare .us { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+  .compare thead .us { color: var(--primary); }
+  .compare .nd { color: var(--muted-foreground); font-style: italic; }
+  sup.fn { font-size: 11px; line-height: 0; margin-left: 2px; }
+  sup.fn a { font-family: var(--rn-font-mono); }
+  .table-note { margin-top: 16px; font-size: 14px; color: var(--muted-foreground); max-width: 80ch; }
+
+  /* Wann eine Alternative besser passt */
+  .choose { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .choose .card h3 { margin-top: 0; }
+  .choose .card p { color: var(--foreground); font-size: 15px; }
+  .choose .card .src { display: block; margin-top: 10px; font-size: 13px; color: var(--muted-foreground); }
+  .also { margin-top: 32px; font-size: 15px; color: var(--muted-foreground); max-width: 90ch; }
+  .also b { color: var(--foreground); }
+
+  /* Ausprobieren */
+  .try { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+  .try p { margin-top: 12px; color: var(--muted-foreground); font-size: 17px; }
+  .try .actions { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+  pre.cmd { margin: 0; padding: 20px 24px; border-radius: var(--rn-radius-lg); background: var(--rn-tiefe-950); color: var(--rn-tiefe-100);
+            font: 15px/1.8 var(--rn-font-mono); overflow-x: auto; }
+  pre.cmd .c { color: var(--rn-tiefe-400); }
+  pre.cmd .p { color: var(--rn-strom-300); user-select: none; }
+
+  /* Quellen */
+  .sources { columns: 2; column-gap: 40px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); padding-left: 0; list-style: none; }
+  .sources li { break-inside: avoid; margin-bottom: 10px; display: grid; grid-template-columns: 32px 1fr; }
+  .sources li b { font-family: var(--rn-font-mono); font-weight: 500; color: var(--foreground); }
+  .sources li q { font-style: italic; }
+  .sources h4 { column-span: all; margin: 16px 0 8px; font-size: 13px; color: var(--foreground); }
+
+  /* Startseite: Warum Runnel? */
+  .why { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+  .why .card { padding: 20px; }
+  .why .card h3 { font-size: 16px; }
+  .why .card p { font-size: 14px; }
+  .why-foot { margin-top: 32px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .why-foot p { color: var(--muted-foreground); font-size: 15px; max-width: 60ch; }
+  .context { padding: 24px 0; text-align: center; font-size: 13px; color: var(--muted-foreground); border-bottom: 1px dashed var(--border); }
+
+  /* Schmales Fenster */
+  .narrow .site-header nav, .narrow .lang, .narrow .header-actions .btn { display: none; }
+  .narrow .menu { display: inline-flex; }
+  .narrow .page-head { padding: 40px 0 24px; }
+  .narrow .wrap { padding: 0 16px; }
+  .narrow .audience, .narrow .choose, .narrow .try, .narrow .why { grid-template-columns: 1fr; }
+  .narrow .sources { columns: 1; }
+  .narrow .section { padding: 48px 0; }
+  .narrow table.compare { min-width: 860px; }
+  .narrow .compare tbody th { width: 120px; }
+  .scroll-hint { display: none; margin-bottom: 8px; font-size: 13px; color: var(--muted-foreground); }
+  .narrow .scroll-hint { display: block; }
+
+  /* Steuerleiste des Mockups (gehört nicht zum Entwurf) */
+  .mock-controls { position: sticky; top: 0; z-index: 10; height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   background: var(--rn-tiefe-900); color: var(--rn-tiefe-300); font-size: 13px; }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup Website – Vergleich</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="page" href="#">page</a> <a data-state="choose" href="#">choose</a> <a data-state="home" href="#">home</a> <a data-state="mobile" href="#">mobile</a>
+</div>
+<div id="app"></div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "page";
+  const controls = params.get("controls") !== "0";
+  document.documentElement.dataset.theme = theme;
+  if (!controls) document.getElementById("mock").remove();
+  else {
+    document.querySelectorAll("[data-theme]").forEach(a => { if (a.tagName === "A") a.href = `?theme=${a.dataset.theme}&state=${state}`; });
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+  const icon = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const I = {
+    server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+    table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
+    branch: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-11 6"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    box: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+    flow: '<path d="M4 7h10a3 3 0 0 1 0 6H10a3 3 0 0 0 0 6h10"/>',
+    open: '<path d="M8 8a4 4 0 0 1 8 0v3M5 11h14v10H5z"/>',
+    down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  };
+
+  // Quellen: Nummer → [Anbieter, Titel, Adresse, Zitat]. Alle am 6. Dezember 2026 geöffnet.
+  const S = {
+    1: ["Power Automate", "Prerequisites and limitations (desktop flows)", "https://learn.microsoft.com/en-us/power-automate/desktop-flows/requirements", "devices with ARM processors aren't supported … An active connection to the Internet"],
+    2: ["Power Automate", "Manage machines", "https://learn.microsoft.com/en-us/power-automate/desktop-flows/manage-machines", "Gateways for desktop flows are no longer supported"],
+    3: ["Power Automate", "Desktop flows architecture", "https://learn.microsoft.com/en-us/power-automate/desktop-flows/pad-architecture", "relays to allow the Microsoft cloud to connect to on-premises machines"],
+    4: ["Power Automate", "Drafts and versioning", "https://learn.microsoft.com/en-us/power-automate/drafts-versioning", "Solution cloud flows are defined in Dataverse"],
+    5: ["Power Platform", "Source control integration overview", "https://learn.microsoft.com/en-us/power-platform/alm/git-integration/overview", "a supported Git provider, such as Azure DevOps or GitHub"],
+    6: ["Power Automate", "Find and fix errors with Flow Checker", "https://learn.microsoft.com/en-us/power-automate/error-checker", "Flow Checker"],
+    7: ["Power Platform", "Build tool tasks", "https://learn.microsoft.com/en-us/power-platform/alm/devops-build-tool-tasks", "The output of the Checker task is a SARIF file"],
+    8: ["Power Automate", "Limits and configuration", "https://learn.microsoft.com/en-us/power-automate/limits-and-config", "Apply to each array item: 5,000 for Low, 100,000 for all others"],
+    9: ["Power Automate", "Get started in Windows 11", "https://learn.microsoft.com/en-us/power-automate/desktop-flows/getting-started-windows-11", "preinstalled Power Automate for desktop app … a recorder that captures mouse and keyboard functions"],
+    10: ["Power Automate", "Licensing FAQ", "https://learn.microsoft.com/en-us/power-platform/admin/power-automate-licensing/faqs", "Users with the free plan or one of the Microsoft 365 license plans can only access standard connectors"],
+    11: ["Power Automate", "Pricing", "https://www.microsoft.com/en-us/power-platform/products/power-automate/pricing", "Premium: user/month · Process: bot/month"],
+    12: ["Power Automate", "Custom connectors", "https://learn.microsoft.com/en-us/connectors/custom-connectors/", "over 1,000 connectors"],
+    13: ["n8n", "Install with npm", "https://docs.n8n.io/deploy/host-n8n/install-options/install-with-npm", "n8n requires a Node.js version between 20.19 and 24.x"],
+    14: ["n8n", "Install with Docker", "https://docs.n8n.io/deploy/host-n8n/install-options/install-with-docker", "n8n recommends using Docker for most self-hosting needs"],
+    15: ["n8n", "Choose n8n's database", "https://docs.n8n.io/deploy/host-n8n/configure-n8n/choose-n8ns-database", "n8n uses SQLite to save credentials, past executions, and workflows"],
+    16: ["n8n", "Source control and environments", "https://docs.n8n.io/administer/use-source-control-and-environments", "n8n Cloud: Enterprise · Self-hosted: Business, Enterprise"],
+    17: ["n8n", "CLI commands", "https://docs.n8n.io/deploy/host-n8n/configure-n8n/use-the-command-line", "publish:workflow runs the same checks as publishing from the editor"],
+    18: ["n8n", "Memory-related errors", "https://docs.n8n.io/deploy/host-n8n/configure-n8n/scaling/fix-memory-issues", "n8n doesn't restrict the amount of data each node can fetch and process"],
+    19: ["n8n", "Sustainable Use License", "https://github.com/n8n-io/n8n/blob/master/LICENSE.md", "only for your own internal business purposes or for non-commercial or personal use"],
+    20: ["n8n", "Community edition", "https://docs.n8n.io/deploy/host-n8n/community-edition-features", "You can stick with the free Community edition indefinitely"],
+    21: ["n8n", "AI starter kit", "https://docs.n8n.io/deploy/host-n8n/deploy-with-the-ai-starter-kit", "over 400 integrations"],
+    22: ["n8n", "Release notes", "https://docs.n8n.io/changelog/release-notes", "n8n uses semantic versioning"],
+    23: ["Apache Hop", "Download and install", "https://hop.apache.org/manual/latest/getting-started/hop-download-install.html", "The official Java version for Hop is 21"],
+    24: ["Apache Hop", "What is Hop", "https://hop.apache.org/manual/latest/getting-started/hop-what-is-hop.html", "Hop Gui, available on Windows, macOS and Linux and in the browser as Hop Web"],
+    25: ["Apache Hop", "Scheduling workflows and pipelines", "https://hop.apache.org/manual/latest/how-to-guides/scheduling-workflows-and-pipelines.html", "Hop has no calendar of its own … Windows Task Scheduler"],
+    26: ["Apache Hop", "Working with git", "https://hop.apache.org/manual/latest/hop-gui/hop-gui-git.html", "Git commit to review and commit your changes, and Git for branches, tags and the commit history"],
+    27: ["Apache Hop", "Linter", "https://hop.apache.org/manual/latest/linting/index.html", "safe to run on any project at any time, including in a build"],
+    28: ["Apache Hop", "Website", "https://hop.apache.org/", "250+ pipeline transforms"],
+    29: ["Apache Hop", "Unit testing", "https://hop.apache.org/manual/latest/pipeline/pipeline-unit-testing.html", "validates output against Golden data sets"],
+    30: ["Kestra", "Installation", "https://kestra.io/docs/installation", "Docker · Docker Compose · Kubernetes · Standalone JAR"],
+    31: ["Kestra", "Install on Windows", "https://kestra.io/docs/installation/windows", "standalone executable JAR — no Docker required … Install Java JRE 25"],
+    32: ["Kestra", "README", "https://github.com/kestra-io/kestra", "a few lines of YAML … store your flows in Git repositories"],
+    33: ["Kestra", "CI/CD", "https://kestra.io/docs/version-control-cicd/cicd", "Validate a folder of flows before deployment"],
+    34: ["Kestra", "Why Kestra", "https://kestra.io/docs/why-kestra", "you can call it from Kestra as-is"],
+    35: ["Kestra", "Standalone server", "https://kestra.io/docs/installation/standalone-server", "The EE JAR requires license credentials"],
+    36: ["Kestra", "Releases", "https://kestra.io/docs/releases", "Security fixes and non-breaking bug fixes"],
+    37: ["Redpanda Connect", "README", "https://github.com/redpanda-data/connect", "runs as a single static binary … a stream topology fits in a single YAML file"],
+    38: ["SSIS", "Install Integration Services", "https://learn.microsoft.com/en-us/sql/integration-services/install-windows/install-integration-services", "SSIS isn't included with the Express edition of SQL Server"],
+    39: ["Node-RED", "Running locally", "https://nodered.org/docs/getting-started/local", "you will need a supported version of Node.js"],
+    40: ["Talend Open Studio", "Qlik", "https://www.qlik.com/us/products/talend-open-studio", "As of January 31, 2024, the open-source version of Talend Studio was retired"],
+  };
+  const fn = (...n) => n.map(x => `<sup class="fn"><a href="#q${x}">${x}</a></sup>`).join("");
+  const nd = (t) => `<span class="nd">${t}</span>`;
+
+  // Zeilen: [Merkmal, Runnel, Power Automate, n8n, Apache Hop, Kestra]
+  const rows = [
+    ["Installation und Laufzeit", "eine <code>runnel.exe</code> (Windows, Linux amd64), keine Runtime, kein Datenbank-Server",
+      "Cloud-Dienst; Desktop-App für Windows 10/11 und Server 2016–2025, kein ARM" + fn(1),
+      "Node.js 20.19–24.x oder Docker (empfohlen)" + fn(13, 14),
+      "Java 21" + fn(23) + "; Desktop-GUI, Hop Web im Browser" + fn(24),
+      "Docker, Kubernetes oder JAR mit Java 25" + fn(30, 31)],
+    ["Windows-Dienst", "<code>runnel service install</code>; Trigger laufen im Dienst",
+      "unbeaufsichtigte Desktop-Flows auf registrierten Rechnern, gesteuert aus der Cloud" + fn(2, 3),
+      nd("in der Doku nicht beschrieben"),
+      "kein eigener Zeitplaner; extern, z. B. Windows-Aufgabenplanung" + fn(25),
+      nd("in der Doku nicht beschrieben") + "; unter Windows als JAR" + fn(31)],
+    ["Dateiformat und Git", "YAML-Dateien (<code>runnel/v1</code>) im Projektordner",
+      "Flows in Dataverse" + fn(4) + "; Git-Integration für Solutions" + fn(5),
+      "in der Datenbank" + fn(15) + "; Git nur in den Plänen Business und Enterprise" + fn(16),
+      "Dateien <code>.hpl</code>/<code>.hwf</code> (XML); Git in der GUI" + fn(26),
+      "YAML-Flows, Git" + fn(32)],
+    ["Prüfung vor dem Lauf, CI", "<code>runnel validate</code> mit Datei:Zeile:Spalte und Exit-Code",
+      "Flow-Checker im Designer" + fn(6) + "; Solution-Checker in Build-Pipelines" + fn(7),
+      "Prüfung beim Veröffentlichen (<code>publish:workflow</code>)" + fn(17),
+      "Linter für die CI (Plugin)" + fn(27) + ", Unit-Tests" + fn(29),
+      "Prüfung von Flows in der CI (GitHub Action)" + fn(33)],
+    ["ETL mit Datensätzen", "Pipelines: Datensätze als Strom mit Backpressure, Batches, parallelen Kopien",
+      "Aktionen und „Apply to each“ (bis 5.000 bzw. 100.000 Elemente je Schleife)" + fn(8),
+      "Items je Node; Datenmenge nicht begrenzt, Aufteilen in Batches empfohlen" + fn(18),
+      "Datensätze als Strom, 250+ Transforms" + fn(28),
+      "Orchestrierung; Daten verarbeiten Tasks und Skripte" + fn(34)],
+    ["Editor", "im Browser (<code>runnel serve</code>): Canvas, Formulare, YAML, Datenvorschau, „Try it“",
+      "Designer im Portal; Desktop-App mit Rekorder" + fn(9),
+      "visueller Editor",
+      "Hop GUI (Windows, macOS, Linux), Hop Web" + fn(24),
+      "Web-Oberfläche mit YAML- und No-Code-Editor" + fn(32)],
+    ["Lizenz", "MIT",
+      "proprietär, Abo je Benutzer bzw. Bot" + fn(11) + "; Microsoft 365 nur Standard-Konnektoren" + fn(10),
+      "Sustainable Use License, Enterprise-Teile eigene Lizenz" + fn(19),
+      "Apache 2.0",
+      "Apache 2.0; Enterprise Edition kommerziell" + fn(35)],
+    ["Cloud nötig", "nein",
+      "ja: Dataverse-Umgebung, Internet" + fn(1),
+      "nein (selbst betrieben)" + fn(20),
+      "nein",
+      "nein (selbst betrieben)" + fn(30)],
+    ["Erweiterbarkeit", "Plugins in jeder Sprache über ein offenes Protokoll (JSON-RPC)",
+      "über 1.000 Konnektoren, eigene aus OpenAPI" + fn(12),
+      "über 400 Integrationen, eigene Nodes" + fn(21),
+      "Plugins in Java",
+      "Plugins in Java"],
+    ["Stabilitätszusage", "ab 1.0 nach SemVer für Dateiformate, Ausdrücke, CLI, Plugin-Protokoll und HTTP-Trigger",
+      nd("keine Zusage für Flows gefunden"),
+      "SemVer; Preview-Funktionen ausgenommen" + fn(22),
+      nd("keine Zusage gefunden"),
+      "Patch-Releases ohne Brüche" + fn(36)],
+  ];
+  const table = () => `<p class="scroll-hint">Tabelle seitlich verschieben →</p>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Vergleichstabelle"><table class="compare">
+    <thead><tr><th scope="col"><span style="position:absolute;left:-9999px">Merkmal</span></th><th scope="col" class="us">Runnel</th><th scope="col">Power Automate</th><th scope="col">n8n</th><th scope="col">Apache Hop</th><th scope="col">Kestra</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><th scope="row">${r[0]}</th><td class="us">${r[1]}</td>${r.slice(2).map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody>
+    </table></div>
+    <p class="table-note">Stand der Angaben zu anderen Produkten: 6. Dezember 2026, jede mit Quelle. „In der Doku nicht beschrieben“ heißt: Wir haben keine Angabe gefunden – nicht, dass es unmöglich ist. Fehler gefunden? <a href="https://github.com/runnelhq/runnelhq.github.io/issues">Bitte als Issue melden.</a></p>`;
+
+  const header = (cur) => `<header class="site-header"><div class="wrap">
+    <a href="#"><img class="on-light" src="../logo/runnel-logo.svg" alt="Runnel"><img class="on-dark" src="../logo/runnel-logo-inverse.svg" alt="Runnel"></a>
+    <nav><a href="#">Funktionen</a><a href="#">Modell</a><a href="#">Plugins</a><a href="#">Betrieb</a><a href="#" class="${cur === "compare" ? "current" : ""}">Vergleich</a><a href="#">Handbuch</a><a href="#">Doku</a></nav>
+    <div class="header-actions"><div class="lang"><span class="on">DE</span><span>EN</span></div><a class="btn btn--primary btn--sm" href="#">Herunterladen</a>
+    <span class="menu btn btn--outline btn--sm" aria-label="Menü öffnen">${icon(I.menu)}</span></div>
+  </div></header>`;
+
+  const pageTop = () => `<section class="page-head"><div class="wrap">
+      <span class="label">Einordnung</span>
+      <h1>Runnel im Vergleich</h1>
+      <p class="lead">Runnel ist eine Workflow- und Datenintegrations-Plattform für Windows in einer einzigen exe. Hier steht, worin sich Runnel von Power Automate, n8n, Apache Hop und Kestra unterscheidet – und wann eines davon besser passt.</p>
+      <div class="audience" style="margin-top:40px">
+        <div class="card"><span class="ico">${icon(I.server)}</span><h3>Windows-Admins und IT-Abteilungen</h3><p>Dateien, Datenbanken und APIs verbinden – auf eigenen Servern, als Windows-Dienst, ohne Cloud-Konto.</p></div>
+        <div class="card"><span class="ico">${icon(I.table)}</span><h3>Fachanwender mit Daten</h3><p>Wiederkehrende Aufgaben mit CSV, Excel, XML und SFTP: einlesen, prüfen, umwandeln, weitergeben.</p></div>
+        <div class="card"><span class="ico">${icon(I.branch)}</span><h3>Teams, die versionieren</h3><p>Automatisierung wie Code: YAML-Dateien in Git, Review im Pull Request, <code>runnel validate</code> in der CI.</p></div>
+      </div>
+      <div class="note">${icon(I.info)}<div><p><b>Runnel ist eine Vorabversion.</b> Die Zusagen zur Stabilität gelten ab Version 1.0.</p>
+        <p class="muted">Die anderen Werkzeuge sind ausgereift und in vielem umfangreicher. Der Vergleich zeigt Unterschiede im Ansatz, keine Rangliste.</p></div></div>
+    </div></section>
+    <section class="section section--muted"><div class="wrap">
+      <div class="section-head"><h2>Auf einen Blick</h2><p>Zehn Merkmale, die für den Betrieb unter Windows und für versionierte Automatisierung zählen.</p></div>
+      ${table()}
+    </div></section>`;
+
+  const choose = () => `<section class="section"><div class="wrap">
+      <div class="section-head"><h2>Wann eine Alternative besser passt</h2><p>Für manche Aufgaben ist ein anderes Werkzeug die bessere Wahl.</p></div>
+      <div class="choose">
+        <div class="card"><h3>Power Automate</h3><p>Wenn Ihre Abläufe vor allem in Microsoft 365 leben – Teams, SharePoint, Outlook – und die Lizenzen ohnehin vorhanden sind. Oder wenn Oberflächen von Desktop- und Web-Anwendungen bedient werden müssen: RPA mit Rekorder kann Runnel nicht.</p><span class="src">Quellen ${fn(9, 10)}</span></div>
+        <div class="card"><h3>n8n</h3><p>Wenn viele fertige Integrationen für Cloud-Dienste zählen, Sie KI-Agenten bauen möchten oder einen gehosteten Dienst suchen.</p><span class="src">Quellen ${fn(20, 21)}</span></div>
+        <div class="card"><h3>Apache Hop</h3><p>Für große ETL-Projekte: deutlich mehr Transforms, Unit-Tests für Pipelines und Ausführung auf Spark, Flink oder Google Dataflow. Hop ist aus Kettle (Pentaho Data Integration) hervorgegangen – das Vorbild für das Modell von Runnel.</p><span class="src">Quellen ${fn(24, 28, 29)}</span></div>
+        <div class="card"><h3>Kestra</h3><p>Wenn viele Teams und Systeme zentral orchestriert werden sollen – auf Kubernetes, mit Skripten in beliebigen Sprachen und vielen Plugins.</p><span class="src">Quellen ${fn(30, 34)}</span></div>
+      </div>
+      <p class="also"><b>Ebenfalls betrachtet:</b> Redpanda Connect – Stream-Verarbeitung als einzelnes Binary mit YAML${fn(37)} · SSIS – Teil von SQL Server, nicht in der Express-Edition${fn(38)} · Node-RED – braucht Node.js${fn(39)} · Talend Open Studio – seit 31. Januar 2024 eingestellt${fn(40)}.</p>
+    </div></section>
+    <section class="section section--muted"><div class="wrap try">
+      <div><h2>Selbst ausprobieren</h2><p>ZIP herunterladen, entpacken, ein Projekt anlegen und den Editor öffnen. Keine Installation, kein Konto.</p>
+        <div class="actions"><a class="btn btn--primary" href="#">${icon(I.down)}Herunterladen</a><a class="btn btn--outline" href="#">Handbuch</a></div></div>
+      <pre class="cmd"><span class="c"># im entpackten Ordner</span>
+<span class="p">&gt; </span>runnel init demo
+<span class="p">&gt; </span>runnel serve demo
+<span class="c"># Editor unter http://127.0.0.1:7300</span></pre>
+    </div></section>
+    <section class="section"><div class="wrap">
+      <div class="section-head"><h2>Quellen</h2><p>Offizielle Seiten der Anbieter, geöffnet am 6. Dezember 2026.</p></div>
+      <ol class="sources">${Object.entries(S).map(([n, [v, t, u, q]]) => `<li id="q${n}"><b>${n}</b><span>${v}: <a href="${u}">${t}</a> – <q>${q}</q></span></li>`).join("")}</ol>
+    </div></section>`;
+
+  const home = () => `<div class="context">… Startseite: Abschnitt „Betrieb“ darüber …</div>
+    <section class="section section--muted"><div class="wrap">
+      <div class="section-head"><span class="label">Einordnung</span><h2>Warum Runnel?</h2><p>Power Automate, n8n, Apache Hop und Kestra sind ausgereifte Werkzeuge. Runnel setzt einen anderen Schwerpunkt: wenig Betriebsaufwand unter Windows und Automatisierung, die man versionieren kann.</p></div>
+      <div class="why">
+        <div class="card"><span class="ico">${icon(I.box)}</span><h3>Eine exe statt Plattform</h3><p>Keine Runtime, kein Datenbank-Server, kein Cloud-Konto. Läuft als Windows-Dienst.</p></div>
+        <div class="card"><span class="ico">${icon(I.file)}</span><h3>Dateien statt Datenbank</h3><p>YAML in Git, Review im Pull Request, <code>runnel validate</code> in der CI.</p></div>
+        <div class="card"><span class="ico">${icon(I.flow)}</span><h3>Workflows und ETL in einem</h3><p>Ablaufsteuerung mit Links und Pipelines mit Datensätzen als Strom.</p></div>
+        <div class="card"><span class="ico">${icon(I.open)}</span><h3>Offen</h3><p>MIT-Lizenz, Plugins in jeder Sprache über ein offenes Protokoll.</p></div>
+      </div>
+      <div class="why-foot"><a class="btn btn--outline" href="#">Runnel im Vergleich ${icon(I.arrow)}</a><p>Tabelle mit Power Automate, n8n, Apache Hop und Kestra – mit Quellen und dem Hinweis, wann eine Alternative besser passt.</p></div>
+    </div></section>
+    <div class="context">… Startseite: Abschnitt „Ausprobieren“ darunter …</div>`;
+
+  const app = document.getElementById("app");
+  if (state === "home") app.innerHTML = header("home") + home();
+  else if (state === "choose") app.innerHTML = header("compare") + choose();
+  else if (state === "mobile") { document.body.classList.add("narrow"); app.innerHTML = header("compare") + pageTop(); }
+  else app.innerHTML = header("compare") + pageTop();
+</script>
+</body>
+</html>
