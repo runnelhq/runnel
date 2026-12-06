@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/version"
 )
 
 // Folder and file names of a new project.
@@ -226,12 +227,22 @@ func yamlScalar(name string) string {
 	return `"` + name + `"`
 }
 
+// runnelVersion is the version of Runnel written to requires of a new project (S89); a
+// variable for tests.
+var runnelVersion = version.Version
+
 func projectYAML(name string) string {
+	requires := ""
+	if r := model.RequiresFor(runnelVersion); r != "" {
+		requires = "# Oldest Runnel the project works with; raise it when you use newer features.\n" +
+			"requires: \"" + r + "\"\n"
+	}
 	return "# The project: settings and variables for all workflows and pipelines in this folder.\n" +
 		"# Check it with:  runnel validate\n" +
 		"kind: " + model.KindProject + "\n" +
 		"apiVersion: " + model.APIVersion + "\n" +
 		"name: " + yamlScalar(name) + "\n" +
+		requires +
 		"defaultEnvironment: " + Environment + "\n" +
 		"variables:\n" +
 		"  TARGET: World\n"

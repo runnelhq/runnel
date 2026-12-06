@@ -16,6 +16,9 @@ var update = flag.Bool("update", false, "update golden files")
 
 // TestFilesGolden: the content of the files of a new project.
 func TestFilesGolden(t *testing.T) {
+	old := runnelVersion
+	runnelVersion = "v1.2.3" // requires: ">=1.2" (S89)
+	t.Cleanup(func() { runnelVersion = old })
 	var b strings.Builder
 	for _, f := range Files("demo") {
 		b.WriteString("=== " + f.Path + "\n" + f.Content)
@@ -211,5 +214,18 @@ func TestNamesReadBack(t *testing.T) {
 		if p.Name != name {
 			t.Errorf("name %q read back as %q", name, p.Name)
 		}
+	}
+}
+
+// A development build writes no requires: it would not say anything (S89).
+func TestProjectWithoutVersion(t *testing.T) {
+	old := runnelVersion
+	runnelVersion = "dev"
+	t.Cleanup(func() { runnelVersion = old })
+	if got := projectYAML("demo"); strings.Contains(got, "requires") {
+		t.Errorf("requires in a development build:\n%s", got)
+	}
+	if _, err := model.ReadProject("project.yaml", []byte(projectYAML("demo")), nil); err != nil {
+		t.Error(err)
 	}
 }

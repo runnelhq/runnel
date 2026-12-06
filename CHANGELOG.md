@@ -9,6 +9,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Mindestversion von Runnel für Projekte** (S89, [ADR 0029](docs/adr/0029-stabilitaet-versionen.md), Nachtrag):
+  `project.yaml` kennt `requires`, z. B. `requires: ">=1.2"`, mit denselben Regeln wie in `plugin.yaml`. Ein älteres
+  Runnel meldet einen Fehler an dieser Zeile, `runnel run` startet nicht. `runnel init` und der Editor tragen beim
+  Anlegen die eigene Version ein.
 - **Mindestversion von Runnel für Plugins** (S88, [ADR 0029](docs/adr/0029-stabilitaet-versionen.md), Nachtrag):
   `plugin.yaml` kennt das optionale Feld `requires`, z. B. `requires: ">=1.2"`. Ist Runnel älter, meldet
   `runnel validate` einen Fehler an der Zeile und das Plugin wird nicht geladen, statt später mit unbekannten Feldern

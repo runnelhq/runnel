@@ -4,6 +4,8 @@
 kind: Project
 apiVersion: runnel/v1
 name: demo
+# Oldest Runnel the project works with; raise it when you use newer features.
+requires: ">=1.2"
 defaultEnvironment: dev
 variables:
   TARGET: World

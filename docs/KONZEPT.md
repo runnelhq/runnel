@@ -174,12 +174,16 @@ Links können deaktiviert werden (bleiben im Design, werden nicht ausgeführt).
   ([ADR 0020](adr/0020-relative-pfade.md)).
 - `runnel validate` meldet nicht definierte Variablen als Warnung – je Environment des Projekts, damit z. B. eine nur in
   `dev` gesetzte Variable für `prod` auffällt.
+- `requires: ">=1.2"` nennt die älteste Version von Runnel, mit der das Projekt läuft. Eine ältere meldet einen
+  Fehler an dieser Zeile, statt an unbekannten Feldern zu scheitern; `runnel init` trägt die eigene Version ein (S89,
+  [ADR 0029](adr/0029-stabilitaet-versionen.md), Nachtrag).
 
 ```yaml
 # project.yaml
 kind: Project
 apiVersion: runnel/v1
 name: my-project
+requires: ">=1.0"
 defaultEnvironment: dev
 variables:
   BASE: D:\data
