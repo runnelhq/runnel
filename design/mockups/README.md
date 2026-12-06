@@ -47,6 +47,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`e28-search.html`](e28-search.html) | E28 – Datei schnell öffnen und im Projekt suchen | `quick`, `quick-empty`, `search`, `search-limit`, `jump` | zur Freigabe |
 | [`e29-shortcuts.html`](e29-shortcuts.html) | E29 – Übersicht der Tastenkürzel | `dialog`, `filter`, `mac`, `menu` | zur Freigabe |
 | [`e30-panels.html`](e30-panels.html) | E30 – Panels ausblenden, Arbeitsfläche maximieren | `default`, `no-sidebar`, `no-panels`, `maximized`, `narrow` | zur Freigabe |
+| [`website-vergleich.html`](website-vergleich.html) | Website – Vergleichsseite und Abschnitt „Warum Runnel?“ | `page`, `choose`, `home`, `mobile` | zur Freigabe |
 
 ## Entscheidungen
 
