@@ -49,7 +49,7 @@ export function useReference(opts: {
     if (!req || req.seq === done.current || !docRef.current) return;
     done.current = req.seq;
     const a = req.action;
-    if (a.op === "goto") return showInYAML(a.line);
+    if (a.op === "goto") return showInYAML(a.line, a.from, a.to);
     flushTyping.current?.();
     const text = docRef.current.text;
     const ins =

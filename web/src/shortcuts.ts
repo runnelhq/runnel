@@ -38,6 +38,15 @@ export const shortcuts = {
   help: { label: "Help for the selection", group: "General", keys: ["F1"] },
   shortcuts: { label: "Keyboard shortcuts", group: "General", keys: ["?", "Ctrl+/"] },
 
+  quickOpen: { label: "Quick open", group: "Files and tabs", keys: ["Ctrl+P"] },
+  searchProject: { label: "Search in project", group: "Files and tabs", keys: ["Ctrl+Shift+F"] },
+  nextMatch: { label: "Next / previous match", group: "Files and tabs", keys: ["F4", "Shift+F4"], where: "after a search in the project" },
+  searchOptions: {
+    label: "Match case / whole word / regular expression",
+    group: "Files and tabs",
+    keys: ["Alt+C", "Alt+W", "Alt+R"],
+    where: "in the search of the project",
+  },
   openFiles: { label: "List of open files", group: "Files and tabs", keys: ["Ctrl+Shift+L"] },
   moveTab: { label: "Move tab left / right", group: "Files and tabs", keys: ["Alt+Shift+←", "Alt+Shift+→"] },
   rename: { label: "Rename", group: "Files and tabs", keys: ["F2"], where: "in the explorer" },
@@ -104,7 +113,7 @@ export function chordKeys(chord: string): string[] {
 }
 
 /** The parts of a key event that the shortcuts look at; DOM and React events both have them. */
-export type KeyInput = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
+export type KeyInput = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"> & { code?: string };
 
 /** Does the key event match one chord, e.g. "Ctrl+Shift+E", "Alt+↑", "?" or "F5"? */
 export function matchesChord(e: KeyInput, chord: string): boolean {
@@ -119,7 +128,9 @@ export function matchesChord(e: KeyInput, chord: string): boolean {
   // its Shift is not compared.
   const punctuation = want.length === 1 && want.toLowerCase() === want.toUpperCase();
   if (!punctuation && e.shiftKey !== shift) return false;
-  return want.length === 1 ? e.key.toLowerCase() === want.toLowerCase() : e.key === want;
+  if (want.length !== 1) return e.key === want;
+  // With Alt, macOS gives another character (Alt+C is "ç"): the key on the keyboard counts.
+  return e.key.toLowerCase() === want.toLowerCase() || (alt && /^[a-z]$/i.test(want) && e.code === `Key${want.toUpperCase()}`);
 }
 
 /** Does the key event match one of the keys of the shortcut? */

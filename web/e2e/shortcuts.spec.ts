@@ -60,6 +60,8 @@ test("on macOS the overview shows the symbols of the Mac", async ({ browser }) =
   await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Keyboard shortcuts" })).toHaveAttribute("title", "Keyboard shortcuts (?)");
+  // The editor has loaded (and listens to keys) once the files are there.
+  await expect(page.getByRole("tree", { name: "Project files" })).toContainText("hello.workflow.yaml");
   await page.keyboard.press("Meta+/");
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(dialog).toContainText("Shown for macOS");

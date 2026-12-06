@@ -9,6 +9,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Datei schnell öffnen und im Projekt suchen** (E28): Strg+P öffnet ein Feld über alle Dateien des Projekts mit
+  unscharfer Suche über Name und Pfad, bei leerem Feld die zuletzt geöffneten Dateien. Strg+Umschalt+F (oder die Lupe
+  im Explorer) öffnet den Tab „Search“ im Panel unten: Text oder regulärer Ausdruck, Groß/klein und ganzes Wort, Filter
+  für Dateien (`workflows/**`, `!data/**`), Treffer je Datei. Ein Klick öffnet die Datei in der YAML-Ansicht mit dem
+  Treffer markiert, F4 und Umschalt+F4 springen zum nächsten und vorigen Treffer. Gesucht wird in den Textdateien des
+  Projekts bis 1 MB, höchstens 1.000 Treffer in 200 Dateien.
 - **Übersicht der Tastenkürzel im Editor** (E29): `?`, Strg+/ oder das Tastatur-Symbol im Kopf öffnen eine
   Übersicht aller Kürzel, nach Bereichen gruppiert und durchsuchbar nach Aktion und Taste; unter macOS mit ⌘ ⇧ ⌥.
 - **Mindestversion von Runnel für Projekte** (S89, [ADR 0029](docs/adr/0029-stabilitaet-versionen.md), Nachtrag):

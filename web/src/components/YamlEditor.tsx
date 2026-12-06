@@ -209,7 +209,8 @@ export function YamlEditor(props: {
   onUndo: () => void;
   onRedo: () => void;
   /** The line and column of the cursor (status bar). */
-  onCursor?: (line: number, column: number) => void;
+  /** Where the cursor is and how many characters are selected. */
+  onCursor?: (line: number, column: number, selected: number) => void;
   /** Gives the file view a function that hands over typed text at once, e.g. before saving. */
   registerFlush: (flush: (() => void) | null) => void;
 }) {
@@ -264,9 +265,11 @@ export function YamlEditor(props: {
           EditorView.contentAttributes.of({ "aria-label": props.markdown ? "Markdown" : "YAML", spellcheck: "false" }),
           EditorView.updateListener.of((u) => {
             if (u.selectionSet || u.docChanged) {
-              const head = u.state.selection.main.head;
-              const line = u.state.doc.lineAt(head);
-              latest.current.onCursor?.(line.number, head - line.from + 1);
+              // With a selection, its start (mockup E28: "Ln 23, Col 15 (8 selected)").
+              const { head, from, to } = u.state.selection.main;
+              const at = from < to ? from : head;
+              const line = u.state.doc.lineAt(at);
+              latest.current.onCursor?.(line.number, at - line.from + 1, to - from);
             }
             // Only typing (and search and replace) counts; the text set from outside does not.
             if (!u.docChanged || !u.transactions.some((t) => t.annotation(Transaction.userEvent) !== undefined)) return;

@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useProjectSearch } from "../search";
+import { SearchPanel, searchBadge } from "./SearchPanel";
 import { formatDuration, type RunView } from "../run";
 import { problemTarget, type Problem, type Workflow } from "../workflow";
-import { BracesIcon, ChevronIcon } from "./Icons";
+import { BracesIcon, ChevronIcon, SearchIcon } from "./Icons";
 import { pluginInMessage } from "../plugins";
 import { ResizeHandle, useObservedSize, useStoredSize } from "./Splitter";
 
@@ -48,10 +50,10 @@ function where(wf: Workflow, p: Problem): string {
   return `${wf.kind === "pipeline" ? "Pipeline" : "Workflow"}${field}`;
 }
 
-export type BottomTab = "problems" | "log" | "preview" | "data";
+export type BottomTab = "problems" | "log" | "preview" | "data" | "search";
 
 /** Height of the panel below its tabs: the default per tab (as before E27) and the smallest; at most 70 % of the room below the file bar. */
-const bottomHeights: Record<BottomTab, number> = { problems: 168, log: 198, preview: 230, data: 412 };
+const bottomHeights: Record<BottomTab, number> = { problems: 168, log: 198, preview: 230, data: 412, search: 300 };
 const minBottom = 120;
 
 const debugKey = "runnel.log.debug";
@@ -105,12 +107,20 @@ export function BottomPanel(props: {
   logFocus?: { actionId: string; seq: number } | null;
   onSelectAction: (id: string) => void;
 }) {
-  const { problems, tab } = props;
-  const section = useRef<HTMLElement>(null);
-  const room = useObservedSize(section, true).height;
-  const [stored, setStored] = useStoredSize(tab ? `runnel.layout.bottomHeight.${tab}` : null);
-  const max = Math.max(minBottom, Math.round(room * 0.7));
-  const height = tab ? Math.min(Math.max(stored ?? bottomHeights[tab], minBottom), room > 0 ? Math.round(room * 0.7) : Infinity) : 0;
+  const { problems } = props;
+  // The tab "Search" (mockup E28) is shared by all files: while it is open, it is the open tab.
+  const search = useProjectSearch();
+  const tab: BottomTab | null = search?.open ? "search" : props.tab;
+  const host = search?.host;
+  useEffect(() => host?.(), [host]);
+  // A tab opened by the file (e.g. Log when a run starts) takes the place of the search.
+  const lastTab = useRef(props.tab);
+  const closeSearch = search?.close;
+  useEffect(() => {
+    if (props.tab === lastTab.current) return;
+    lastTab.current = props.tab;
+    if (props.tab) closeSearch?.();
+  }, [props.tab, closeSearch]);
   const body =
     tab === "problems" ? (
       <ProblemsTable {...props} />
@@ -118,28 +128,156 @@ export function BottomPanel(props: {
       props.preview?.content
     ) : tab === "data" ? (
       props.data?.content
+    ) : tab === "search" ? (
+      <SearchPanel />
     ) : tab === "log" && props.log !== false ? (
       <LogView run={props.run} pipeline={props.pipeline} focus={props.logFocus} onSelectAction={props.onSelectAction} />
     ) : null;
   const errors = problems.filter((p) => p.severity === "error").length;
   const failedMark = <span className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-danger-soft px-1.25 text-[10px] font-semibold text-destructive">!</span>;
   const tabButton = (t: BottomTab, label: ReactNode, extra?: ReactNode) => (
-    <button
-      type="button"
-      aria-expanded={tab === t}
-      onClick={() => props.onTab(tab === t ? null : t)}
-      className={
-        "inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-sm border-0 px-2.5 text-xs " +
-        (tab === t ? "bg-muted font-medium text-foreground" : "bg-transparent text-muted-foreground hover:text-foreground")
-      }
+    <PanelTab
+      key={t}
+      open={tab === t}
+      onClick={() => {
+        search?.close();
+        props.onTab(tab === t ? null : t);
+      }}
     >
-      <ChevronIcon open={tab === t} width={12} height={12} />
       {label}
       {extra}
-    </button>
+    </PanelTab>
   );
   return (
-    <section ref={section} aria-label="Problems and log" className="relative shrink-0 border-t border-border bg-background">
+    <PanelShell tab={tab} body={body}>
+      {tabButton(
+        "problems",
+        "Problems",
+        problems.length > 0 && (
+          <span
+            data-testid="problem-count"
+            className={
+              "inline-grid h-4 min-w-4.5 place-items-center rounded-full px-1.25 text-[10px] font-semibold " +
+              (errors > 0 ? "bg-danger-soft text-destructive" : "bg-warning-soft text-warning")
+            }
+          >
+            {problems.length}
+          </span>
+        ),
+      )}
+      {props.log !== false && tabButton("log", "Log")}
+      {props.data &&
+        tabButton(
+          "data",
+          <>
+            <BracesIcon width={13} height={13} />
+            Data
+          </>,
+          props.data.failed && failedMark,
+        )}
+      {search && (
+        <SearchTab
+          open={tab === "search"}
+          onClick={() => {
+            if (tab !== "search") return search.show();
+            search.close();
+            props.onTab(null);
+          }}
+        />
+      )}
+      {props.data?.following && tab === "data" && <span className="ml-auto text-2xs text-muted-foreground">Follows the selection on the canvas</span>}
+      {tab === "search" && <CloseSearch />}
+      {props.preview && tabButton("preview", "Preview", props.preview.failed && failedMark)}
+      {props.preview && (
+        <button
+          type="button"
+          title="End the preview"
+          aria-label="End the preview"
+          onClick={props.preview.onClose}
+          className={(tab === "search" ? "" : "ml-auto ") + "cursor-pointer border-0 bg-transparent px-2 text-muted-foreground hover:text-foreground"}
+        >
+          ×
+        </button>
+      )}
+    </PanelShell>
+  );
+}
+
+/** A tab of the panel below, collapsed to its name until opened. */
+function PanelTab(props: { open: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={props.open}
+      onClick={props.onClick}
+      className={
+        "inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-sm border-0 px-2.5 text-xs " +
+        (props.open ? "bg-muted font-medium text-foreground" : "bg-transparent text-muted-foreground hover:text-foreground")
+      }
+    >
+      <ChevronIcon open={props.open} width={12} height={12} />
+      {props.children}
+    </button>
+  );
+}
+
+/** The tab "Search" with the number of matches (mockup E28). */
+function SearchTab(props: { open: boolean; onClick: () => void }) {
+  const search = useProjectSearch();
+  const badge = search ? searchBadge(search) : null;
+  return (
+    <PanelTab open={props.open} onClick={props.onClick}>
+      <SearchIcon width={13} height={13} />
+      Search
+      {badge && (
+        <span data-testid="search-count" className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-secondary px-1.25 text-[10px] font-semibold text-secondary-foreground">
+          {badge}
+        </span>
+      )}
+    </PanelTab>
+  );
+}
+
+function CloseSearch() {
+  const search = useProjectSearch();
+  return (
+    <button
+      type="button"
+      title="Close the search"
+      aria-label="Close the search"
+      onClick={search?.close}
+      className="ml-auto cursor-pointer border-0 bg-transparent px-2 text-muted-foreground hover:text-foreground"
+    >
+      ×
+    </button>
+  );
+}
+
+/**
+ * The search alone in a panel below (mockup E28), for files and views without their own panel
+ * (documents, data files, the list of runs, no open file).
+ */
+export function SearchBottomPanel() {
+  const search = useProjectSearch();
+  if (!search?.open || search.hosts > 0) return null;
+  return (
+    <PanelShell tab="search" body={<SearchPanel />} label="Search">
+      <SearchTab open onClick={search.close} />
+      <CloseSearch />
+    </PanelShell>
+  );
+}
+
+/** The frame of the panel below: the bar of tabs, the handle to resize it and the body of the open tab. */
+function PanelShell(props: { tab: BottomTab | null; body: ReactNode; label?: string; children: ReactNode }) {
+  const { tab, body } = props;
+  const section = useRef<HTMLElement>(null);
+  const room = useObservedSize(section, true).height;
+  const [stored, setStored] = useStoredSize(tab ? `runnel.layout.bottomHeight.${tab}` : null);
+  const max = Math.max(minBottom, Math.round(room * 0.7));
+  const height = tab ? Math.min(Math.max(stored ?? bottomHeights[tab], minBottom), room > 0 ? Math.round(room * 0.7) : Infinity) : 0;
+  return (
+    <section ref={section} aria-label={props.label ?? "Problems and log"} className="relative shrink-0 border-t border-border bg-background">
       {body && (
         <ResizeHandle
           label="Resize bottom panel"
@@ -152,46 +290,7 @@ export function BottomPanel(props: {
           className="inset-x-0 -top-0.75 h-1.5"
         />
       )}
-      <div className="flex h-8 items-center gap-0.5 px-2">
-        {tabButton(
-          "problems",
-          "Problems",
-          problems.length > 0 && (
-            <span
-              data-testid="problem-count"
-              className={
-                "inline-grid h-4 min-w-4.5 place-items-center rounded-full px-1.25 text-[10px] font-semibold " +
-                (errors > 0 ? "bg-danger-soft text-destructive" : "bg-warning-soft text-warning")
-              }
-            >
-              {problems.length}
-            </span>
-          ),
-        )}
-        {props.log !== false && tabButton("log", "Log")}
-        {props.data &&
-          tabButton(
-            "data",
-            <>
-              <BracesIcon width={13} height={13} />
-              Data
-            </>,
-            props.data.failed && failedMark,
-          )}
-        {props.data?.following && tab === "data" && <span className="ml-auto text-2xs text-muted-foreground">Follows the selection on the canvas</span>}
-        {props.preview && tabButton("preview", "Preview", props.preview.failed && failedMark)}
-        {props.preview && (
-          <button
-            type="button"
-            title="End the preview"
-            aria-label="End the preview"
-            onClick={props.preview.onClose}
-            className="ml-auto cursor-pointer border-0 bg-transparent px-2 text-muted-foreground hover:text-foreground"
-          >
-            ×
-          </button>
-        )}
-      </div>
+      <div className="flex h-8 items-center gap-0.5 px-2">{props.children}</div>
       {body && (
         <div data-testid="bottom-body" className="flex min-h-0 flex-col" style={{ height }}>
           {body}
