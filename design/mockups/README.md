@@ -44,6 +44,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`e35-tabs.html`](e35-tabs.html) | E35 – Tabs verschieben und merken | `drag`, `edge`, `menu`, `restored` | freigegeben; umgesetzt mit E35 |
 | [`e18-reference.html`](e18-reference.html) | E18 – Reference statt Palette | `insert`, `variables`, `environment`, `project`, `trigger`, `markdown` | freigegeben; umgesetzt mit E18b |
 | [`e37-triggers-off.html`](e37-triggers-off.html) | E37 – Hinweis „Triggers off“ und Seite des Dienstes ohne Editor | `cron`, `http`, `status`, `service` | freigegeben; umgesetzt mit E37 |
+| [`website-vergleich.html`](website-vergleich.html) | Website – Vergleichsseite und Abschnitt „Warum Runnel?“ | `page`, `choose`, `home`, `mobile` | zur Freigabe |
 
 ## Entscheidungen
 
