@@ -185,6 +185,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Warnungen in Projektdateien stoppen keine Läufe mehr** (Folge von S88): Eine reine Warnung beim Laden des
+  Projekts, z. B. `requires` eines Plugins in einem Build ohne Version (`dev`), ließ `runnel run` mit Exit-Code 2
+  abbrechen und galt im Server und bei den Triggern als Problem, obwohl `runnel validate` sie durchließ. Nur Fehler
+  halten ein Projekt jetzt auf; `validate` und der Editor zeigen die Warnungen weiter an.
 - **Startseite in Firefox:** Das Feld „Project name“ bietet keine früher eingegebenen Namen mehr an. Firefox zeigte
   einen abgelehnten Namen in einer Liste über dem Button, und der nächste Klick auf „Create project“ schloss nur
   diese Liste.

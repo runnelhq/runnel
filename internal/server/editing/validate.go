@@ -317,6 +317,9 @@ func (api *API) validate(name string, data []byte) (*model.Workflow, model.Error
 	} else if err != nil {
 		return nil, nil, err
 	}
+	if p != nil {
+		diags = append(diags, p.Warnings...)
+	}
 	diags, err = check.Workflow(wf, diags, check.WorkflowCheck{Variables: p != nil, Project: p, Registry: api.Registry,
 		ProjectDir: api.Proj.Dir, File: filepath.Join(api.Proj.Dir, filepath.FromSlash(name))})
 	if err != nil {

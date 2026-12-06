@@ -175,6 +175,22 @@ func TestSchedulerDisabledAndProblems(t *testing.T) {
 	}
 }
 
+// A warning in a file of the project (requires of a plugin in a development build) keeps
+// no trigger from starting; only errors do.
+func TestSchedulerProjectWarning(t *testing.T) {
+	dir, f, s, now := setup(t, map[string]string{"every.yaml": cronTrigger("every", "* * * * *", "")})
+	write(t, dir, "plugins/hello/plugin.yaml", "kind: Plugin\napiVersion: runnel/v1\nname: hello\nversion: 1.0.0\nrequires: \">=1.0\"\nnamespace: hello\nexecutable: x\n")
+	s.Reload()
+	if p := s.Problems(); len(p) != 0 {
+		t.Errorf("problems %v", p)
+	}
+	*now = time.Date(2026, 11, 20, 10, 1, 0, 0, time.UTC)
+	s.Tick(*now)
+	if f.count() != 1 {
+		t.Errorf("%d runs, logs %v", f.count(), f.logs)
+	}
+}
+
 // Changed trigger files are picked up: a new schedule applies from now on.
 func TestSchedulerReload(t *testing.T) {
 	dir, f, s, now := setup(t, map[string]string{"t.yaml": cronTrigger("t", "0 12 * * *", "")})
