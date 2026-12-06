@@ -38,6 +38,7 @@ type Plugin struct {
 	// Executable is a path or a mapping by operating system (windows, linux, darwin).
 	Executable any      `yaml:"executable" json:"executable" doc:"Program of the plugin, relative to its folder (e.g. bin/iban.exe), a command of the computer (e.g. python), or a mapping by operating system: windows, linux, darwin" schema:"required"`
 	Args       []string `yaml:"args,omitempty" json:"args,omitempty" doc:"Arguments of the program, e.g. [main.py] for a script; files in the folder of the plugin are relative to it"`
+	Requires   string   `yaml:"requires,omitempty" json:"requires,omitempty" doc:"Oldest version of Runnel the plugin works with, e.g. >=1.2; an older Runnel does not load the plugin" schema:"example=>=1.2"`
 
 	// Dir is the folder of the plugin.
 	Dir string `yaml:"-" json:"-"`
@@ -79,6 +80,7 @@ func ReadPlugin(name string, data []byte) (*Plugin, error) {
 		errs = append(errs, src.errorf("$.namespace", "namespace %q is reserved for Runnel's own actions and transforms", p.Namespace))
 	}
 	errs = append(errs, p.checkExecutable()...)
+	errs = append(errs, p.checkRequires()...)
 	return p, errs.errOrNil()
 }
 

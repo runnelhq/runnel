@@ -49,6 +49,7 @@ executable:                 # Text oder je Betriebssystem (windows, linux, darwi
   windows: bin/iban.exe
   linux: bin/iban
 args: []                    # z. B. [main.py] für ein Skript
+requires: ">=1.2"           # optional: älteste Version von Runnel, mit der das Plugin läuft
 ```
 
 | Feld | Regel |
@@ -58,6 +59,7 @@ args: []                    # z. B. [main.py] für ein Skript
 | `namespace` | wie `name` gebildet; nicht einer der eingebauten (`core`, `file`, `http`, …, siehe `runnel catalog`) und nicht `mcp-…`; zwei Plugins eines Projekts dürfen nicht denselben nennen |
 | `executable` | Pfad im Ordner des Plugins (ohne `..`), absoluter Pfad oder ein Befehl des Rechners (z. B. `python` mit `args: [main.py]`); als Zuordnung je Betriebssystem. Fehlt der Eintrag für das laufende System, wird das Plugin nicht geladen |
 | `args` | Argumente des Programms; Dateien im Ordner des Plugins sind relativ zu ihm |
+| `requires` | optional: älteste Version von Runnel, mit der das Plugin läuft, als `">=MAJOR.MINOR"` oder `">=MAJOR.MINOR.PATCH"` (in Anführungszeichen). Eine ältere Version lädt das Plugin nicht und meldet `plugin "msgraph" needs Runnel 1.2.0 or newer (this is v1.0.3)`; ein Release Candidate zählt als seine Version (`v1.2.0-rc.1` erfüllt `>=1.2`). Ein Build ohne Version (`dev`) prüft nicht und warnt nur. Eine Obergrenze gibt es nicht: Eine neue Major-Version von Runnel erkennt das Plugin an `protocolVersion` im Handshake |
 
 `runnel validate` und das Laden des Projekts prüfen die Datei; `runnel schema plugin` gibt ihr JSON Schema aus.
 

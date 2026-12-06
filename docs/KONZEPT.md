@@ -1072,6 +1072,8 @@ Windows, gRPC für andere Sprachen).
   Prüfung ihre Felder, mit `transform.detectFields` bieten sie „Felder ermitteln“ (S50b).
 - Protokoll ab `protocolVersion: 1`, Änderungen darin nur additiv; `executable` je Betriebssystem; ein Plugin
   bearbeitet ohne Angabe von `concurrency` eine Anfrage nach der anderen.
+- `requires: ">=1.2"` in `plugin.yaml` nennt die älteste Version von Runnel, mit der das Plugin läuft; eine ältere
+  lädt es nicht (S88, [ADR 0029](adr/0029-stabilitaet-versionen.md), Nachtrag).
 - SDKs in eigenen Repositorys: Go (Referenz, `runnelhq/sdk-go`, S51: Actions, Connection-Typen und Transforms), später Python, C#/.NET, Rust, Node – jeweils dünne Wrapper;
   verbindlich ist die Beschreibung des Protokolls in `docs/dev/PLUGINS.md`.
 
@@ -1083,6 +1085,7 @@ name: sap-rfc
 version: 1.0.0
 namespace: sap
 executable: sap-rfc-plugin.exe
+requires: ">=1.0"   # optional
 ```
 
 ### 7.4 Registry & UI-Integration
