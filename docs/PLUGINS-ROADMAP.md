@@ -52,6 +52,7 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 | P14 | SAP, DATEV | Anbindung je nach Bedarf | – |
 | P15 | Tresore | z. B. Azure Key Vault als Secret-Quelle | `secrets.get` im Protokoll |
 | P16 | `plugin-notify` | Benachrichtigungen nur aus YAML-Bausteinen, ohne Programm: `notify.teams`, `notify.slack`, `notify.webhook` (aus `http.request`, Webhook-Adresse als Secret über `with:`), `notify.mail` (aus `mail.send` mit `smtp`-Connection über `with:`), `notify.run-failed` für Fehler-Workflows (ADR 0027), nutzt die übrigen Bausteine des Plugins. Pilot für Plugins ohne `executable` (Freigabe mit Typen und festen Hosts, Maskierung, Fehlermeldungen mit Präfix); CI gegen einen lokalen Testserver | zusammengesetzte Bausteine aus Plugins ([ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md), Reihenfolge Schritt 5) |
+| P17 | `plugin-azure` | Azure Blob Storage (nicht S3-kompatibel, daher nicht im Kern wie S3 mit S87): Dateien auflisten, hoch- und herunterladen, löschen, verschieben in eigenen Actions; Anmeldung mit Schlüssel, SAS oder Entra ID; ggf. zusammen mit Azure Key Vault (P15) | – |
 
 ## Ideen für weitere Bausteine
 
