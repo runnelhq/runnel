@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { keyHint, matches } from "../shortcuts";
 import { kindOf, tabName } from "../files";
 import { ChevronIcon, CloseIcon, KindIcon } from "./Icons";
 import { OpenFilesList, TabMenu } from "./OpenFiles";
@@ -51,7 +52,7 @@ export function Tabs(props: {
   // keeps the keys for selecting by syntax.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      if (!matches(e, "moveTab")) return;
       if (e.target instanceof Element && e.target.closest(".cm-editor")) return;
       const { paths, active } = latest.current;
       if (!active) return;
@@ -66,7 +67,7 @@ export function Tabs(props: {
   // Ctrl+Shift+L opens the list of the open files (Ctrl+Shift+E is the larger expression editor, S35b).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "l") {
+      if (matches(e, "openFiles")) {
         e.preventDefault();
         setList((l) => !l);
       }
@@ -178,7 +179,7 @@ export function Tabs(props: {
         type="button"
         aria-label={`All open files (${props.paths.length})`}
         aria-expanded={list}
-        title="All open files (Ctrl+Shift+L)"
+        title={`All open files (${keyHint("openFiles")})`}
         onClick={() => setList((l) => !l)}
         className={
           "flex shrink-0 cursor-pointer items-center gap-1 border-0 border-l border-border px-2.5 text-xs " +

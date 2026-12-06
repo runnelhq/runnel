@@ -3,7 +3,8 @@ import wordmark from "../../../design/logo/runnel-wordmark.svg";
 import wordmarkInverse from "../../../design/logo/runnel-wordmark-inverse.svg";
 import type { ProjectInfo } from "../api";
 import type { ThemeChoice } from "../theme";
-import { HistoryIcon, MonitorIcon, MoonIcon, SunIcon } from "./Icons";
+import { keyHint } from "../shortcuts";
+import { HistoryIcon, KeyboardIcon, MonitorIcon, MoonIcon, SunIcon } from "./Icons";
 
 const themes: { value: ThemeChoice; label: string; title: string; Icon: typeof SunIcon }[] = [
   { value: "system", label: "System", title: "Follow Windows setting", Icon: MonitorIcon },
@@ -19,6 +20,9 @@ export function Header(props: {
   running: number;
   runsOpen: boolean;
   onRuns: () => void;
+  /** The overview of the keyboard shortcuts is open (mockup E29). */
+  shortcutsOpen: boolean;
+  onShortcuts: () => void;
 }) {
   return (
     <header className="flex items-center gap-4 border-b border-border bg-background px-4">
@@ -48,6 +52,17 @@ export function Header(props: {
             {props.running}
           </span>
         )}
+      </button>
+      <button
+        type="button"
+        aria-label="Keyboard shortcuts"
+        title={`Keyboard shortcuts (${keyHint("shortcuts")})`}
+        aria-keyshortcuts="Shift+? Control+/"
+        aria-pressed={props.shortcutsOpen}
+        onClick={props.onShortcuts}
+        className="inline-grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+      >
+        <KeyboardIcon width={17} height={17} />
       </button>
       <div
         role="group"

@@ -7,6 +7,7 @@ import { ErrorBoundary, FileError, PanelError } from "./components/ErrorBoundary
 import { FileView } from "./components/FileView";
 import type { FileHandle } from "./components/fileview/types";
 import { Header } from "./components/Header";
+import { ShortcutsDialog, useShortcutsKey } from "./components/ShortcutsDialog";
 import { RunsView } from "./components/RunsView";
 import { ImageView } from "./components/ImageView";
 import { Palette, type PaletteTarget } from "./components/Palette";
@@ -73,6 +74,8 @@ export function App(props: { openFirst?: string }) {
   const closing = closingQueue[0] ?? null;
   const nextClosing = () => setClosingQueue((q) => q.slice(1));
   // "Reveal in explorer" (E21): the explorer opens the folders of the file and shows its row.
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  useShortcutsKey(useCallback(() => setShortcutsOpen(true), []));
   const [reveal, setReveal] = useState<{ path: string; seq: number } | null>(null);
   // Files changed outside their tab (references updated when moving, E12) load again.
   const [reloads, setReloads] = useState<Record<string, number>>({});
@@ -233,7 +236,8 @@ export function App(props: { openFirst?: string }) {
 
   return (
     <div className="grid h-full grid-rows-[48px_1fr_24px]">
-      <Header project={project} theme={theme} onTheme={setTheme} running={running} runsOpen={onRuns} onRuns={() => open(runsTab)} />
+      <Header project={project} theme={theme} onTheme={setTheme} running={running} runsOpen={onRuns} onRuns={() => open(runsTab)} shortcutsOpen={shortcutsOpen} onShortcuts={() => setShortcutsOpen((o) => !o)} />
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       <div className="grid min-h-0" style={{ gridTemplateColumns: `${widths.sidebar.value}px 1fr` }}>
         <aside ref={sidebar} className="relative flex min-h-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
           <ResizeHandle

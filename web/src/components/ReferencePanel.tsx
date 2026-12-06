@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { matches } from "../shortcuts";
 import type { Schema } from "../catalog";
 import {
   fieldLines,
@@ -101,7 +102,7 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!matches(e, "focusSearch")) return;
       if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.closest(".cm-editor"))) return;
       e.preventDefault();
       search.current?.focus();

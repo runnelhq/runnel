@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { keyHint } from "../../shortcuts";
 import { fullPath, kindLabel, kindOf } from "../../files";
 import { runTriggerTarget } from "../../forms";
 import type { Validation } from "../../workflow";
@@ -111,7 +112,7 @@ export function RunButtons(props: { running: boolean; onRun: (dialog: boolean) =
   return props.running ? (
     <button
       type="button"
-      title="Cancel the run (Ctrl+.)"
+      title={`Cancel the run (${keyHint("cancelRun")})`}
       onClick={props.onCancel}
       className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-destructive bg-background px-2.5 text-xs font-medium text-destructive hover:bg-danger-soft"
     >
@@ -171,16 +172,16 @@ export function EditButtons(props: { canUndo: boolean; canRedo: boolean; dirty: 
   return (
     <>
       <div className="inline-flex gap-1">
-        <IconButton title="Undo (Ctrl+Z)" disabled={!props.canUndo} onClick={props.onUndo}>
+        <IconButton title={`Undo (${keyHint("undo")})`} disabled={!props.canUndo} onClick={props.onUndo}>
           <UndoIcon width={14} height={14} />
         </IconButton>
-        <IconButton title="Redo (Ctrl+Y)" disabled={!props.canRedo} onClick={props.onRedo}>
+        <IconButton title={`Redo (${keyHint("redo")})`} disabled={!props.canRedo} onClick={props.onRedo}>
           <RedoIcon width={14} height={14} />
         </IconButton>
       </div>
       <button
         type="button"
-        title="Save (Ctrl+S)"
+        title={`Save (${keyHint("save")})`}
         disabled={!props.dirty}
         onClick={props.onSave}
         className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:cursor-default disabled:opacity-50"

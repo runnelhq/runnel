@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { keyHint, matches } from "../shortcuts";
 import { completionStatus } from "@codemirror/autocomplete";
 import type { EditorView } from "@codemirror/view";
 import { place, recordAccess, tokens, type ExprContext, type Located } from "../expressions";
@@ -132,12 +133,12 @@ export function ExpressionDialog(props: {
     // Saving waits until the dialog is closed; the browser must not save the page either.
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") e.preventDefault();
     // F5 runs the workflow for its data ("Run (F5)" in "Try it"); it never reloads the page.
-    if (e.key === "F5" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+    if (matches(e, "tryIt")) {
       e.preventDefault();
       if (trial?.src.kind === "workflow") trial.src.onRun();
     }
     if (e.defaultPrevented) return;
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    if (matches(e, "apply")) {
       e.preventDefault();
       actions.current.apply(textRef.current);
     }
@@ -302,7 +303,7 @@ export function ExpressionDialog(props: {
             onClick={() => props.onApply(text)}
             className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground"
           >
-            Apply <span className="font-mono text-[10px] opacity-75">Ctrl+Enter</span>
+            Apply <span className="font-mono text-[10px] opacity-75">{keyHint("apply")}</span>
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type MutableRefObject } from "react";
+import { keyHint } from "../shortcuts";
 import {
   autocompletion,
   closeCompletion,
@@ -384,7 +385,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
       {props.onExpand && (
         <button
           type="button"
-          title="Open the larger editor (Ctrl+Shift+E)"
+          title={`Open the larger editor (${keyHint("expressionEditor")})`}
           aria-label="Open the larger editor"
           // Keeps the focus (and the text being typed) in the field until the click.
           onMouseDown={(e) => e.preventDefault()}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { matches } from "../shortcuts";
 import {
   createFile,
   createFolder,
@@ -646,7 +647,7 @@ function Node(props: {
             e.preventDefault();
             activate();
           }
-          if (e.key === "F2" && props.onRename) {
+          if (matches(e, "rename") && props.onRename) {
             e.preventDefault();
             props.onRename(entry);
           }
