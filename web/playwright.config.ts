@@ -56,7 +56,10 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://127.0.0.1:${port}`,
-    trace: "off",
+    // Firefox and Edge run only on main and once a week, where failures are rare and hard to
+    // repeat: the HTML report keeps the trace of each failed test (network, DOM, console).
+    // In Chromium of each PR the recording would cost too much time.
+    trace: browser === "chromium" ? "off" : "retain-on-failure",
   },
   // A desktop screen (the editor targets desktop PCs, decision for mockup E4); with the
   // properties panel (E7), 1280 × 720 leaves the canvas too narrow for the examples at 100 %.

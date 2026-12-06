@@ -68,7 +68,7 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
 - **Abhängigkeiten** nur mit Begründung im PR, Versionen exakt (`--save-exact`), Lizenz MIT-kompatibel (ADR 0004).
   Was in den Build eingeht (`dependencies`), landet automatisch in `THIRD_PARTY_NOTICES.txt` und in der SBOM;
   Werkzeuge gehören in `devDependencies`.
-- **Tests:** Jede sichtbare Funktion bekommt einen Playwright-Test gegen den echten Server (`web/e2e/`). Die Tests laufen bei jedem PR in Chromium, auf `main` und wöchentlich auch in Firefox (Linux) und Edge (Windows); lokal wählt `E2E_BROWSER` (`chromium`, `firefox`, `msedge`) den Browser. Rechte für die Zwischenablage setzt `playwright.config.ts` je Browser; Text aus der Zwischenablage unter Windows hat CRLF.
+- **Tests:** Jede sichtbare Funktion bekommt einen Playwright-Test gegen den echten Server (`web/e2e/`). Die Tests laufen bei jedem PR in Chromium, auf `main` und wöchentlich auch in Firefox (Linux) und Edge (Windows); lokal wählt `E2E_BROWSER` (`chromium`, `firefox`, `msedge`) den Browser. Rechte für die Zwischenablage setzt `playwright.config.ts` je Browser; Text aus der Zwischenablage unter Windows hat CRLF. In Firefox und Edge enthält der HTML-Report (Artefakt `playwright-report-<browser>`) zu jedem fehlgeschlagenen Test einen Trace mit Netzwerk, DOM und Konsole.
 - **Oxlint** (`web/.oxlintrc.json`) prüft `src/` und `e2e/`: alle Regeln der Kategorie `correctness` der Plugins
   `eslint`, `typescript` und `react` als Fehler, dazu `react-hooks/rules-of-hooks` und
   `react-hooks/exhaustive-deps`; Warnungen und ungenutzte `eslint-disable`-Kommentare lassen `npm run lint`
