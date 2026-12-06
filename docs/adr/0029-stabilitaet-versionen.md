@@ -51,7 +51,8 @@ Die Zusagen gelten ab `v1.0.0`. Vorabversionen (`-alpha`, `-beta`, `-rc`) sagen 
 - Neue **optionale** Felder mit einem Standardwert, der das bisherige Verhalten beibehält.
 - Neue Werte in einer Auswahl (z. B. `ifExists: rename`), wenn die bisherigen gleich bleiben.
 - Neue Schlüssel in JSON-Ausgaben, Antworten der API, Nachrichten des Plugin-Protokolls und den Release-Dateien.
-  Leser müssen unbekannte Schlüssel ignorieren, so wie schon im Plugin-Protokoll.
+  Leser müssen unbekannte Schlüssel ignorieren, so wie schon im Plugin-Protokoll; für Werte siehe den Nachtrag
+  „Unbekannte Werte in Ausgaben“ (offene und geschlossene Wertemengen).
 - Neue Befehle, Flags, Endpunkte und Methoden des Protokolls; neue `validate`-Warnungen.
 - Neue Exit-Codes nur für neue Befehle oder für Fälle, die vorher kein Ergebnis hatten.
 
@@ -212,3 +213,22 @@ dauerhafter Mechanismus für umbenannte Felder; Test für Golden-Dateien gegen d
   bräuchte die Version je Feld und kommt später, falls nötig.
 - Weil die Dateien streng sind, muss das Feld schon in 1.0 lesbar sein: Ein erst später eingeführtes `requires` hätte
   Runnel 1.0 nur als unbekanntes Feld gemeldet.
+
+## Nachtrag 2026-12-06: Unbekannte Werte in Ausgaben
+
+Abschnitt 3 erlaubt neue Werte in einer Auswahl und verlangt von Lesern, unbekannte **Schlüssel** zu ignorieren. Für
+Ausgaben von Runnel (JSON der CLI wie `runnel runs --json`, öffentliche Endpunkte, Release-Dateien) gilt das ebenso für **Werte**; dafür
+unterscheiden wir offene und geschlossene Wertemengen.
+
+- **Offen** – neue Werte dürfen in jeder Minor-Version dazukommen: `trigger` eines Laufs (neue Trigger-Arten),
+  `status` und `reason` einer Action in `GET /runs/{id}`, die Namen der Prüfungen in `/health` (`checks[].name`), die
+  Typen im Katalog. Für die internen Endpunkte (z. B. Ergebnis der Links) gilt ohnehin keine Zusage.
+  Leser behandeln einen unbekannten Wert als „anderer“, zeigen ihn unverändert an und brechen nicht ab.
+- **Geschlossen** – ein neuer Wert ist ein Bruch und kommt nur mit einer Major-Version: `status` eines Laufs
+  (`running`, `succeeded`, `failed`, `cancelled`), der Gesamtstatus von `/health` und der Status jeder Prüfung (`ok`,
+  `degraded`, `fail`) mit ihren Statuscodes, die Exit-Codes. Darauf bauen Skripte und Monitoring Entscheidungen. Ein
+  neuer Zwischenzustand eines Laufs (z. B. „wartet auf einen freien Platz“) bleibt `running` und kommt als neuer
+  Schlüssel dazu.
+- Labels der Metriken regelt der Nachtrag S43b; neue Werte dort sind schon additiv.
+- `docs/dev/API.md` fasst das in den Grundsätzen zusammen (Zeile „Werte“) und kennzeichnet die geschlossenen
+  Wertemengen dort, wo sie beschrieben sind. Was nicht als geschlossen gekennzeichnet ist, ist offen.

@@ -38,6 +38,7 @@ Außerhalb von `/api/v1` liefert der Server den eingebetteten Editor aus ([EDITO
 | Format | JSON (UTF-8, eingerückt); Dateiinhalte als Rohdaten |
 | Fehler | Statuscode und `{"error": "…"}` mit englischer, verständlicher Meldung; manche Fehler tragen zusätzlich einen festen `code` (seit R10: `no_project`, `project_exists`, `not_empty`, `invalid_name`; seit S39g1 für Secrets `secrets_read_only`, `not_local`, `secret_key`, `other_key`) |
 | Schutz | Anfragen müssen an `localhost`, `127.0.0.1` oder `[::1]` gerichtet sein (`Host`-Header, Schutz vor DNS-Rebinding); ein `Origin`-Header muss zum Server passen (Schutz vor Anfragen fremder Webseiten). Sonst `403` |
+| Werte | Wertemengen in Antworten sind **offen**: neue Werte dürfen in jeder Minor-Version dazukommen (z. B. `trigger`, `status` einer Action, `reason`, Namen der Prüfungen in `/health`); Leser behandeln einen unbekannten Wert als „anderer“ und brechen nicht ab. **Geschlossen** (ein neuer Wert nur mit einer Major-Version) sind nur der `status` eines Laufs und der Status von `/health` und seinen Prüfungen ([ADR 0029](../adr/0029-stabilitaet-versionen.md), Nachtrag „Unbekannte Werte in Ausgaben“) |
 | Pfade | relativ zum Projektordner, Trenner `/`; versteckte Einträge (`.git`, `.env` …), `..`, `\`, `:` und unter Windows unzulässige oder reservierte Namen (`CON`, `NUL`, `COM1` …) werden mit `400` abgelehnt. Symbolische Links aus dem Projekt heraus sind nicht erreichbar |
 
 ## Endpunkte
@@ -105,7 +106,8 @@ nicht – die API hat keins –, deshalb genügt ein einfaches `curl -s http://1
 `Host: 127.0.0.1:7300` und kein `Origin`). Über den Listener der HTTP-Trigger ist der Endpunkt nicht erreichbar.
 
 Die Antwort entsteht aus dem Speicher und wenigen Aufrufen des Dateisystems (Größe der Historie, freier Platz), ohne
-Abfragen an die Datenbank; `Cache-Control: no-store`. Statuscode `200` bei `ok` und `degraded`, `503` bei `fail`:
+Abfragen an die Datenbank; `Cache-Control: no-store`. Statuscode `200` bei `ok` und `degraded`, `503` bei `fail`
+(geschlossene Wertemenge für `status` und den Status jeder Prüfung; neue Prüfungen dürfen dazukommen):
 
 ```json
 {
@@ -346,7 +348,8 @@ Aufrufers. `catchUp` (seit S37b) steht nur bei einem Lauf, der einen verpassten 
 fehlgeschlagenen Lauf, den er meldet; leer, wenn dieser vor dem Start scheiterte. Läufe mit `POST /runs` (auch mit
 `trigger`) starten keinen Fehler-Workflow.
 
-`status` eines Laufs: `running`, `succeeded`, `failed`, `cancelled`. `GET /runs/{id}` ergänzt `actions` – je Action
+`status` eines Laufs: `running`, `succeeded`, `failed`, `cancelled` (geschlossen: ein neuer Zwischenzustand bleibt
+`running` und kommt als neuer Schlüssel dazu). `GET /runs/{id}` ergänzt `actions` – je Action
 `id`, `type`, `status` (`pending`, `waiting`, `running`, `succeeded`, `failed`, `skipped`, `cancelled`), `startedAt`, `finishedAt`, `durationMs`,
 `error` und `runs` (Anzahl Ausführungen bei Schleifen) – und `log` (`time`, `level`, `actionId`, `message`; höchstens
 5.000 Zeilen, ältere entfallen mit `logTruncated: true`).
