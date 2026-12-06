@@ -330,6 +330,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE "+APIPrefix+"/folders/{path...}", s.fileAPI.DeleteFolder)
 	mux.HandleFunc("POST "+APIPrefix+"/rename", s.fileAPI.Rename)
 	mux.HandleFunc("GET "+APIPrefix+"/references/{path...}", s.fileAPI.References)
+	mux.HandleFunc("GET "+APIPrefix+"/search", s.fileAPI.Search)
 	mux.HandleFunc("GET "+APIPrefix+"/catalog", s.editAPI.ServeCatalog)
 	mux.HandleFunc("GET "+APIPrefix+"/schemas/{kind}", s.editAPI.Schema)
 	mux.HandleFunc("GET "+APIPrefix+"/variables", s.fileAPI.Variables)
