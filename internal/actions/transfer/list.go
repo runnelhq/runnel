@@ -43,7 +43,7 @@ var listDefinition = action.Definition{
 type listAction struct {
 	Connection string `json:"connection" doc:"Connection of the server (a file in connections/)" schema:"required,connection=sftp|ftps|ftp|m365,example=partner-sftp"`
 	Folder     string `json:"folder" doc:"Folder on the server, e.g. /outgoing (relative: to the folder after the sign-in, . is that folder)" schema:"required,example=/outgoing"`
-	Pattern    string `json:"pattern" doc:"Names to include, with wildcards that match case-sensitively, e.g. *.csv" schema:"default=*"`
+	Pattern    string `json:"pattern" doc:"Names to include, with wildcards that match case-sensitively (with m365 ignoring case), e.g. *.csv" schema:"default=*"`
 	Recursive  bool   `json:"recursive" doc:"Also list the subfolders" schema:"default=false"`
 	Include    string `json:"include" doc:"What to list" schema:"enum=files|folders|all,default=files"`
 	Timeout    string `json:"timeout" doc:"Longest time for the listing, e.g. 1m; the timeout of the action limits all together" schema:"format=runnel-duration,default=10m"`
@@ -99,7 +99,7 @@ func (a *listAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 		}
 		return s.walk(ctx, a.Folder, a.Recursive, func(p string, info fs.FileInfo) error {
 			wanted := include == "all" || include == "folders" && info.IsDir() || include == "files" && !info.IsDir()
-			if ok, _ := path.Match(pattern, info.Name()); !wanted || !ok {
+			if !wanted || !s.matchName(pattern, info.Name()) {
 				return nil
 			}
 			if len(entries) == maxEntries {

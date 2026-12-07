@@ -8,6 +8,7 @@ const TypePostgres = "postgres"
 var postgresDefinition = connection.Definition{
 	Type:        TypePostgres,
 	Label:       "PostgreSQL",
+	Category:    connection.CategoryDatabase,
 	Description: "A PostgreSQL database",
 	Config:      Postgres{},
 	Example: example("shop-db", "Database of the shop", TypePostgres,

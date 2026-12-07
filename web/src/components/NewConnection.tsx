@@ -134,7 +134,7 @@ function TypeCard(props: { c: ConnectionType; checked: boolean; onCheck: () => v
         onClick={props.onCheck}
         className="flex h-full w-full cursor-pointer items-start gap-2.5 rounded-md border border-border bg-background p-2.5 text-left aria-checked:border-primary aria-checked:ring-1 aria-checked:ring-primary"
       >
-        <ConnectionTile type={c.type} plugin={c.plugin} size={28} icon={16} radius="rounded-md" />
+        <ConnectionTile type={c.type} category={c.category} plugin={c.plugin} size={28} icon={16} radius="rounded-md" />
         <span className="min-w-0">
           <b className="block pr-5 text-xs">{c.label}</b>
           <span className="block text-[10px] leading-snug text-muted-foreground">{c.description}</span>

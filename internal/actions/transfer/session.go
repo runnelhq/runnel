@@ -36,6 +36,7 @@ const defaultConnectTimeout = 15 * time.Second
 type session struct {
 	addr, user string
 	conn       connection.Resolved // for a new connection to remove a temporary file (removeTemp)
+	caps       caps
 	fs         remoteFS
 	stop       func() bool
 	dead       atomic.Bool
@@ -78,39 +79,20 @@ func open(ctx context.Context, ec *action.ExecContext, name string) (*session, e
 	return connect(ctx, conn)
 }
 
-// connect signs in to the server of a resolved connection of type sftp, ftps, ftp or m365.
+// connect signs in to the server of a resolved connection of a type in backends.
 func connect(ctx context.Context, c connection.Resolved) (*session, error) {
-	var s *session
-	var err error
-	switch c.Type {
-	case connections.TypeSFTP:
-		var cfg connections.SFTP
-		if err := connections.Builtin().Decode(c, &cfg); err != nil {
-			return nil, err
-		}
-		s, err = dial(ctx, cfg)
-	case connections.TypeFTPS, connections.TypeFTP:
-		cfg, cerr := ftpConfigOf(c)
-		if cerr != nil {
-			return nil, cerr
-		}
-		s, err = dialFTP(ctx, cfg)
-	case connections.TypeM365:
-		var cfg connections.M365
-		if err := connections.Builtin().Decode(c, &cfg); err != nil {
-			return nil, err
-		}
-		s, err = dialGraph(ctx, cfg)
-	default:
-		return nil, fmt.Errorf("connection %s has type %s, not sftp, ftps, ftp or m365", c.Name, c.Type)
+	b, ok := backends[c.Type]
+	if !ok {
+		return nil, fmt.Errorf("connection %s has type %s, not %s", c.Name, c.Type, typeList())
 	}
+	s, err := b.dial(ctx, c)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		return nil, fmt.Errorf("connection %s: %w", c.Name, err)
 	}
-	s.conn = c
+	s.conn, s.caps = c, b.caps
 	s.stop = context.AfterFunc(ctx, s.closeConn)
 	return s, nil
 }
@@ -293,15 +275,6 @@ func (e *hostKeyError) Error() string { return e.msg }
 type signInError struct{ msg string }
 
 func (e *signInError) Error() string { return e.msg }
-
-// refused reports whether the server refused Runnel (host key, certificate, sign-in): trying again
-// does not help and may lock the account.
-func refused(err error) bool {
-	_, hostKey := errors.AsType[*hostKeyError](err)
-	_, signIn := errors.AsType[*signInError](err)
-	_, cert := errors.AsType[*certError](err)
-	return hostKey || signIn || cert
-}
 
 // signIn returns the methods of the sign-in: the key, then the password. The messages
 // never contain the values.

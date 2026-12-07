@@ -13,6 +13,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/runnelhq/runnel/internal/connections"
@@ -46,6 +47,45 @@ type graphFS struct {
 	drive  string // ID of the library
 	ctx    context.Context
 	cancel context.CancelFunc
+
+	mu sync.Mutex
+	// folders are the IDs of the folders seen in this session by their clean paths, so that
+	// MkdirAll and Rename do not look each level up again for every file. Deleting or moving
+	// forgets a path with everything below it.
+	folders map[string]string
+}
+
+// folder returns the ID of a folder seen in this session.
+func (f *graphFS) folder(p string) (string, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	id, ok := f.folders[graphClean(p)]
+	return id, ok
+}
+
+// remember notes an item that is a folder.
+func (f *graphFS) remember(p string, it graphItem) {
+	if it.Folder == nil || it.Package != nil || it.ID == "" {
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.folders == nil {
+		f.folders = map[string]string{}
+	}
+	f.folders[graphClean(p)] = it.ID
+}
+
+// forget drops a path and everything below it.
+func (f *graphFS) forget(p string) {
+	p = graphClean(p)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for k := range f.folders {
+		if k == p || p == "" || strings.HasPrefix(k, p+"/") {
+			delete(f.folders, k)
+		}
+	}
 }
 
 // dialGraph signs in and finds the library of the connection within timeout.
@@ -163,6 +203,9 @@ func (f *graphFS) get(p string) (graphItem, error) {
 		}
 	}
 	err := f.c.JSON(f.ctx, msgraph.Request{Method: http.MethodGet, Path: f.itemPath(p, ""), Query: url.Values{"$select": {graphSelect}}}, &it)
+	if err == nil {
+		f.remember(p, it)
+	}
 	return it, err
 }
 
@@ -213,6 +256,10 @@ func (f *graphFS) MkdirAll(dir string) error {
 	parent := ""
 	for part := range strings.SplitSeq(dir, "/") {
 		p := path.Join(parent, part)
+		if _, ok := f.folder(p); ok {
+			parent = p
+			continue
+		}
 		it, err := f.get(p)
 		switch {
 		case err == nil && it.Folder == nil:
@@ -236,7 +283,11 @@ func (f *graphFS) mkdir(parent, name string) error {
 		return err
 	}
 	body, _ := json.Marshal(map[string]any{"name": name, "folder": map[string]any{}, "@microsoft.graph.conflictBehavior": "fail"})
-	err := f.c.JSON(f.ctx, msgraph.Request{Method: http.MethodPost, Path: f.itemPath(parent, "/children"), Body: body}, nil)
+	var it graphItem
+	err := f.c.JSON(f.ctx, msgraph.Request{Method: http.MethodPost, Path: f.itemPath(parent, "/children"), Body: body}, &it)
+	if err == nil {
+		f.remember(path.Join(parent, name), it)
+	}
 	if ge, ok := errors.AsType[*msgraph.Error](err); ok && ge.Status == http.StatusConflict {
 		if it, serr := f.get(path.Join(parent, name)); serr == nil && it.Folder != nil {
 			return nil
@@ -404,11 +455,16 @@ func (f *graphFS) Rename(from, to string, replace bool) error {
 	if err != nil {
 		return err
 	}
-	parent, err := f.get(path.Dir(graphClean(to)))
-	if err != nil {
-		return err
+	parentID, ok := f.folder(path.Dir(graphClean(to)))
+	if !ok {
+		parent, err := f.get(path.Dir(graphClean(to)))
+		if err != nil {
+			return err
+		}
+		parentID = parent.ID
 	}
-	body, _ := json.Marshal(map[string]any{"name": path.Base(graphClean(to)), "parentReference": map[string]any{"id": parent.ID}})
+	f.forget(from)
+	body, _ := json.Marshal(map[string]any{"name": path.Base(graphClean(to)), "parentReference": map[string]any{"id": parentID}})
 	req := msgraph.Request{Method: http.MethodPatch, Path: f.byID(src.ID), Body: body}
 	if replace {
 		req.Query = url.Values{"@microsoft.graph.conflictBehavior": {"replace"}}
@@ -429,6 +485,7 @@ func (f *graphFS) Remove(p string) error {
 	if graphClean(p) == "" {
 		return errors.New("cannot delete the top folder of the library")
 	}
+	f.forget(p)
 	return f.c.JSON(f.ctx, msgraph.Request{Method: http.MethodDelete, Path: f.itemPath(p, "")}, nil)
 }
 

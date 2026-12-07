@@ -134,11 +134,11 @@ function Tile(props: { d: Descriptor; size: number; icon: number; radius: string
 }
 
 /** The tile of a connection type: the sign of the type (S39b), a plug for plugins (mockup E15f). */
-export function ConnectionTile(props: { type: string; plugin?: string; size: number; icon: number; radius: string }) {
+export function ConnectionTile(props: { type: string; category?: string; plugin?: string; size: number; icon: number; radius: string }) {
   return (
     <span
       className={"grid shrink-0 place-items-center " + props.radius}
-      style={{ width: props.size, height: props.size, background: connectionColor(props.type, props.plugin), color: "var(--rn-tiefe-0)" }}
+      style={{ width: props.size, height: props.size, background: connectionColor(props.category, props.plugin), color: "var(--rn-tiefe-0)" }}
     >
       {props.plugin ? (
         <PlugIcon width={props.icon} height={props.icon} />
@@ -515,7 +515,7 @@ function ConnectionReference(props: { c: ConnectionType; scroller: RefObject<HTM
   const names = fields.filter((f) => f.depth === 0).map((f) => f.name);
   const text = (s: string) => <CodeText text={s} names={names} />;
   const secret = fields.some((f) => f.schema.format === "runnel-secret");
-  const tile = (size: number, icon: number, radius: string) => <ConnectionTile type={c.type} plugin={c.plugin} size={size} icon={icon} radius={radius} />;
+  const tile = (size: number, icon: number, radius: string) => <ConnectionTile type={c.type} category={c.category} plugin={c.plugin} size={size} icon={icon} radius={radius} />;
 
   const parts: Part[] = [];
   if (fields.length)
@@ -864,7 +864,7 @@ function SearchHelp(props: {
     const conns: Found[] = [...props.connections.values()]
       .filter((c) => match(`${c.type} ${c.label} ${c.description}`))
       .sort((a, b) => a.label.localeCompare(b.label))
-      .map((c) => ({ type: c.type, label: c.label, kind: "connection", tile: <ConnectionTile type={c.type} plugin={c.plugin} size={22} icon={13} radius="rounded-sm" /> }));
+      .map((c) => ({ type: c.type, label: c.label, kind: "connection", tile: <ConnectionTile type={c.type} category={c.category} plugin={c.plugin} size={22} icon={13} radius="rounded-sm" /> }));
     const all = [
       ...[...props.actions.values()].map((d) => ({ d, kind: "workflow" as const })),
       ...[...props.transforms.values()].map((d) => ({ d, kind: "pipeline" as const })),

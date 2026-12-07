@@ -37,7 +37,7 @@ var moveDefinition = action.Definition{
 
 type moveAction struct {
 	Connection string `json:"connection" doc:"Connection of the server (a file in connections/)" schema:"required,connection=sftp|ftps|ftp|m365,example=partner-sftp"`
-	Source     string `json:"source" doc:"File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively" schema:"required,example=/outgoing/*.csv"`
+	Source     string `json:"source" doc:"File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)" schema:"required,example=/outgoing/*.csv"`
 	Target     string `json:"target" doc:"Folder on the same server, e.g. /outgoing/archive/; for a single file or folder also a new name" schema:"required,example=/outgoing/archive/"`
 	IfExists   string `json:"ifExists" doc:"If a file exists in the target: replace it, skip it (the source stays and is not in the output), or fail before anything is moved" schema:"enum=replace|skip|fail,default=fail"`
 	Timeout    string `json:"timeout" doc:"Longest time for each file or folder, e.g. 1m; the timeout of the action limits all together" schema:"format=runnel-duration,default=10m"`
