@@ -14,6 +14,7 @@ const TypeHTTP = "http"
 var httpDefinition = connection.Definition{
 	Type:        TypeHTTP,
 	Label:       "HTTP API",
+	Category:    connection.CategoryNetwork,
 	Description: "An HTTP API with its base address and sign-in, e.g. a REST API",
 	Config:      HTTP{},
 	Example: example("shop-api", "REST API of the shop", TypeHTTP,

@@ -864,8 +864,19 @@ S39g ist geteilt (Server vor Editor): S39g1 bringt die API, S39g2 die Oberfläch
   Upload mit `conflictBehavior=fail` statt sie zu ersetzen. Eine Datei, die sich während des Uploads ändert, ist ein
   Fehler.
 - **Namen:** Namen mit `" * : < > ? / \ |`, mit Leerzeichen am Anfang oder Punkt bzw. Leerzeichen am Ende lehnt
-  Runnel vor der ersten Anfrage mit einer verständlichen Meldung ab. Wildcards vergleichen wie bei den anderen Typen
-  Groß/klein, obwohl SharePoint Namen ohne Unterschied speichert.
+  Runnel vor der ersten Anfrage mit einer verständlichen Meldung ab. Weil SharePoint und OneDrive Namen ohne
+  Unterschied von Groß/klein speichern, vergleichen Wildcards bei `m365` ohne Groß/klein (`*.zip` findet `A.ZIP`);
+  bei `sftp`, `ftps` und `ftp` bleibt der Vergleich mit Groß/klein.
+- **Aufbau für weitere Protokolle** (vor S87 S3, S90 SMB, S91 WebDAV): Jedes Protokoll ist ein Eintrag in
+  `backends` (`internal/actions/transfer/backend.go`) mit seiner Verbindungsfunktion und seinen Fähigkeiten
+  (`caps`, bisher `foldCase`; weitere wie „kein Umbenennen auf dem Server“ oder „keine echten Ordner“ kommen mit dem
+  Protokoll, das sie braucht) und eine Datei mit seiner Umsetzung von `remoteFS`; optionale Fähigkeiten wie
+  `directFS` sind eigene Schnittstellen. Test connection fragt `transfer.Supports`, Meldungen nennen die Typen aus
+  der Registry, und ein Test prüft, dass `connection=` jeder Action genau diese Typen nennt. Eine abgelehnte
+  Anmeldung erkennt `refused` an der Schnittstelle `refusal` statt an festen Fehlertypen. Graph merkt sich je Session
+  die IDs gesehener Ordner (Löschen und Verschieben vergessen sie), damit `MkdirAll` und `move` nicht für jede Datei
+  jede Ebene neu abfragen. Der Katalog nennt je Connection-Typ eine `category` (`database`, `network`), aus der
+  der Editor die Farbe nimmt.
 - **Nicht abgebildet:** Ein- und Auschecken, Versionen, Spalten (Metadaten) der Bibliothek, Freigabelinks.
 - **Verbindung testen:** holt ein Token, sucht die Bibliothek bzw. das OneDrive und listet den obersten Ordner
   („signed in to contoso.sharepoint.com/sites/finance (Documents) as <clientId>; folder / has N entries“).

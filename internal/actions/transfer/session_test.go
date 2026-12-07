@@ -134,7 +134,7 @@ func TestSignIn(t *testing.T) {
 		}
 	}
 	// The wrong type of connection.
-	if _, err := connect(context.Background(), connection.Resolved{Name: "mail", Type: connections.TypeSMTP, With: map[string]any{"host": "x"}}); err == nil || err.Error() != "connection mail has type smtp, not sftp, ftps, ftp or m365" {
+	if _, err := connect(context.Background(), connection.Resolved{Name: "mail", Type: connections.TypeSMTP, With: map[string]any{"host": "x"}}); err == nil || err.Error() != "connection mail has type smtp, not ftp, ftps, m365 or sftp" {
 		t.Errorf("%v", err)
 	}
 }

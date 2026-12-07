@@ -12,6 +12,7 @@ const (
 var ftpsDefinition = connection.Definition{
 	Type:        TypeFTPS,
 	Label:       "FTPS",
+	Category:    connection.CategoryNetwork,
 	Description: "A server for file transfer over FTP with TLS",
 	Config:      FTPS{},
 	Example: example("partner-ftps", "FTPS server of the partner", TypeFTPS,
@@ -27,6 +28,7 @@ var ftpsDefinition = connection.Definition{
 var ftpDefinition = connection.Definition{
 	Type:        TypeFTP,
 	Label:       "FTP",
+	Category:    connection.CategoryNetwork,
 	Description: "A server for file transfer over FTP without encryption; only with insecure: true",
 	Config:      FTP{},
 	Example: example("legacy-ftp", "Old FTP server in the plant network", TypeFTP,

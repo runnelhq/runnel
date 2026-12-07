@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/runnelhq/runnel/internal/check"
+	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
 	"github.com/runnelhq/runnel/internal/model"
 )
@@ -20,6 +21,9 @@ func TestContract(t *testing.T) {
 			d, _ := r.Descriptor(typ)
 			if d.Label == "" || d.Description == "" || strings.HasSuffix(d.Description, ".") {
 				t.Errorf("label %q and description %q: both needed, the description without a final period", d.Label, d.Description)
+			}
+			if d.Category != connection.CategoryDatabase && d.Category != connection.CategoryNetwork {
+				t.Errorf("category %q: database or network needed", d.Category)
 			}
 			for what, text := range map[string]string{"Errors": d.Errors, "Test": d.Test} {
 				if strings.TrimSpace(text) == "" || !strings.HasSuffix(text, ".") {

@@ -58,6 +58,8 @@ export interface Descriptor {
 export interface ConnectionType {
   type: string;
   label: string;
+  /** The group of a built-in type: "database" or "network"; missing for plugins. */
+  category?: string;
   description: string;
   schema?: Schema;
   /** A complete connection file in YAML; missing for plugins. */
@@ -70,10 +72,10 @@ export interface ConnectionType {
   plugin?: string;
 }
 
-/** The colour of the tile of a connection type (S39b): network, database, or general for plugins. */
-export function connectionColor(type: string, plugin?: string): string {
+/** The colour of the tile of a connection type (S39b): by its category from the catalog, general for plugins. */
+export function connectionColor(category?: string, plugin?: string): string {
   if (plugin) return categoryColor.general;
-  return ["http", "smtp", "sftp", "ftps", "ftp", "m365"].includes(type) ? categoryColor.network : categoryColor.database;
+  return category === "network" ? categoryColor.network : categoryColor.database;
 }
 
 /** A part of the output of an action or a field set by a transform (E15b). */

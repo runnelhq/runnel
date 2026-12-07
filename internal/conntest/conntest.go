@@ -26,6 +26,9 @@ import (
 // Run tests a resolved connection and returns what it found, e.g. the version of the
 // database. Relative paths (SQLite) refer to the base folder in ctx (paths.WithBase).
 func Run(ctx context.Context, c connection.Resolved) (string, error) {
+	if transfer.Supports(c.Type) {
+		return transfer.Check(ctx, c)
+	}
 	switch c.Type {
 	case connections.TypeSQLite, connections.TypeSQLServer, connections.TypePostgres:
 		return database(ctx, c)
@@ -33,8 +36,6 @@ func Run(ctx context.Context, c connection.Resolved) (string, error) {
 		return http.Check(ctx, c)
 	case connections.TypeSMTP:
 		return mail.Check(ctx, c)
-	case connections.TypeSFTP, connections.TypeFTPS, connections.TypeFTP, connections.TypeM365:
-		return transfer.Check(ctx, c)
 	}
 	return "", fmt.Errorf("connections of type %s cannot be tested yet", c.Type)
 }

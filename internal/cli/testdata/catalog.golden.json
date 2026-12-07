@@ -1843,7 +1843,7 @@
           },
           "path": {
             "type": "string",
-            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively",
+            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)",
             "examples": [
               "/outgoing/*.csv"
             ]
@@ -1915,7 +1915,7 @@
           },
           "source": {
             "type": "string",
-            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively",
+            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)",
             "examples": [
               "/outgoing/*.csv"
             ]
@@ -1996,7 +1996,7 @@
           },
           "path": {
             "type": "string",
-            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively",
+            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)",
             "examples": [
               "/outgoing/*.csv"
             ]
@@ -2071,7 +2071,7 @@
           },
           "pattern": {
             "type": "string",
-            "description": "Names to include, with wildcards that match case-sensitively, e.g. *.csv",
+            "description": "Names to include, with wildcards that match case-sensitively (with m365 ignoring case), e.g. *.csv",
             "default": "*"
           },
           "recursive": {
@@ -2219,7 +2219,7 @@
           },
           "source": {
             "type": "string",
-            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively",
+            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)",
             "examples": [
               "/outgoing/*.csv"
             ]
@@ -2370,7 +2370,7 @@
           },
           "path": {
             "type": "string",
-            "description": "File to wait for on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively",
+            "description": "File to wait for on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)",
             "examples": [
               "/outgoing/*.csv"
             ]
@@ -4923,6 +4923,7 @@
       "type": "ftp",
       "label": "FTP",
       "description": "A server for file transfer over FTP without encryption; only with insecure: true",
+      "category": "network",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4985,6 +4986,7 @@
       "type": "ftps",
       "label": "FTPS",
       "description": "A server for file transfer over FTP with TLS",
+      "category": "network",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5067,6 +5069,7 @@
       "type": "http",
       "label": "HTTP API",
       "description": "An HTTP API with its base address and sign-in, e.g. a REST API",
+      "category": "network",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5238,6 +5241,7 @@
       "type": "m365",
       "label": "Microsoft 365",
       "description": "SharePoint Online or OneDrive through Microsoft Graph, signed in as an application",
+      "category": "network",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5323,6 +5327,7 @@
       "type": "postgres",
       "label": "PostgreSQL",
       "description": "A PostgreSQL database",
+      "category": "database",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5400,6 +5405,7 @@
       "type": "sftp",
       "label": "SFTP",
       "description": "A server for file transfer over SSH",
+      "category": "network",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5476,6 +5482,7 @@
       "type": "smtp",
       "label": "SMTP",
       "description": "A mail server for sending mails",
+      "category": "network",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5621,6 +5628,7 @@
       "type": "sqlite",
       "label": "SQLite",
       "description": "A database in a single file, e.g. for local data and tests",
+      "category": "database",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5653,6 +5661,7 @@
       "type": "sqlserver",
       "label": "SQL Server",
       "description": "A Microsoft SQL Server database, with a user or with the Windows account Runnel runs as",
+      "category": "database",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

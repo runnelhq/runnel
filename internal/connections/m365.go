@@ -13,6 +13,7 @@ const TypeM365 = "m365"
 var m365Definition = connection.Definition{
 	Type:        TypeM365,
 	Label:       "Microsoft 365",
+	Category:    connection.CategoryNetwork,
 	Description: "SharePoint Online or OneDrive through Microsoft Graph, signed in as an application",
 	Config:      M365{},
 	Example: example("sharepoint", "Document library of the finance site", TypeM365,

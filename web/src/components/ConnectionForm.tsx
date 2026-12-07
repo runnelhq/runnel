@@ -40,6 +40,7 @@ export function ConnectionForm(props: {
   const data = form === undefined ? undefined : (form?.connection ?? null);
   const [more, setMore] = useState(false);
   const schema = useSchema("connection");
+  const types = useConnectionTypes();
   const ref = useReference();
   const ctx = useMemo<ExprContext>(() => ({ ref, params: noParams, actions: [] }), [ref]);
 
@@ -72,7 +73,7 @@ export function ConnectionForm(props: {
     <div className="flex-1 overflow-auto bg-background" data-testid="connection-form">
       <div className="mx-auto max-w-170 px-7 pt-4 pb-10">
         <div className="mb-1 flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-md text-white" style={{ background: connectionColor(data.type) }}>
+          <span className="grid size-9 shrink-0 place-items-center rounded-md text-white" style={{ background: connectionColor(types.get(data.type)?.category, types.get(data.type)?.plugin) }}>
             <ConnectionIcon type={data.type} width={20} height={20} />
           </span>
           <div className="min-w-0">

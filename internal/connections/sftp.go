@@ -8,6 +8,7 @@ const TypeSFTP = "sftp"
 var sftpDefinition = connection.Definition{
 	Type:        TypeSFTP,
 	Label:       "SFTP",
+	Category:    connection.CategoryNetwork,
 	Description: "A server for file transfer over SSH",
 	Config:      SFTP{},
 	Example: example("partner-sftp", "SFTP server of the partner", TypeSFTP,

@@ -155,7 +155,8 @@ type entry struct {
 
 // match returns the entries on the server a path stands for, like file.Match: the path
 // itself, or the entries of its folder whose names match the wildcards of its last
-// element (case-sensitive, as on most servers). Nothing found is no error.
+// element (case-sensitive, as on most servers; ignoring case where the server does, caps).
+// Nothing found is no error.
 func (s *session) match(p string) ([]string, error) {
 	found, err := s.find(p, true, 0)
 	out := make([]string, len(found))
@@ -195,7 +196,7 @@ func (s *session) find(p string, follow bool, limit int) ([]entry, error) {
 	}
 	var out []entry
 	for _, e := range entries {
-		if ok, _ := path.Match(pattern, e.Name()); !ok {
+		if !s.matchName(pattern, e.Name()) {
 			continue
 		}
 		info := e
