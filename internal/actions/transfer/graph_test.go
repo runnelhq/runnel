@@ -147,14 +147,19 @@ func TestGraphUpload(t *testing.T) {
 	if len(g.noAuth) != 0 || len(g.uploads) != 0 {
 		t.Errorf("token sent to %v; open sessions %v", g.noAuth, g.uploads)
 	}
-	// Names SharePoint refuses fail with a clear message, before anything is sent.
-	writeFile(t, project, "bad/what?.csv", "x")
-	_, _, err := execute(ctx, t, uploadDefinition, g.conn(), map[string]any{"source": "bad/*.csv", "target": "incoming/"})
-	if err == nil || !strings.Contains(err.Error(), `the name "what?.csv" contains a character SharePoint and OneDrive do not allow`) {
-		t.Errorf("%v", err)
+	// Names SharePoint refuses fail with a clear message, before anything is sent (through
+	// Put: Windows does not allow such names for the local file either).
+	before := len(g.calls(`.`))
+	for _, name := range []string{"what?.csv", "a:b.csv", "dot.", " lead.csv"} {
+		err := graphSession(t, g).Put("incoming/"+name, strings.NewReader("x"), 1, time.Time{}, false)
+		if err == nil || !strings.Contains(err.Error(), "SharePoint and OneDrive do not allow") {
+			t.Errorf("%q: %v", name, err)
+		}
 	}
-	if read(t, g.root, "incoming/what?.csv") != "" {
-		t.Error("the file was written")
+	for _, c := range g.calls(`.`)[before:] {
+		if strings.Contains(c, "incoming") {
+			t.Errorf("sent for a name SharePoint refuses: %s", c)
+		}
 	}
 }
 
