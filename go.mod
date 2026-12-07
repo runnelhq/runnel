@@ -24,7 +24,7 @@ require (
 	modernc.org/sqlite v1.63.0
 )
 
-require github.com/spf13/pflag v1.0.9
+require github.com/spf13/pflag v1.1.0
 
 require (
 	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
