@@ -9,9 +9,6 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
-- **Beispiel: alle ZIP-Dateien eines SharePoint-Ordners herunterladen**
-  (`examples/http/workflows/sharepoint-folder.workflow.yaml`): listet einen Ordner der Dokumentbibliothek über
-  Microsoft Graph (alle Seiten), behält die Dateien mit der Endung `.zip` und lädt jede nach `inbox/<Ordner>/`.
 - **Datei schnell öffnen und im Projekt suchen** (E28): Strg+P öffnet ein Feld über alle Dateien des Projekts mit
   unscharfer Suche über Name und Pfad, bei leerem Feld die zuletzt geöffneten Dateien. Strg+Umschalt+F (oder die Lupe
   im Explorer) öffnet den Tab „Search“ im Panel unten: Text oder regulärer Ausdruck, Groß/klein und ganzes Wort, Filter
