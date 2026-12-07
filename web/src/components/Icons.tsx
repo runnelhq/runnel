@@ -669,6 +669,7 @@ export function ConnectionIcon({ type, ...p }: P & { type: string }) {
     case "sftp":
     case "ftps":
     case "ftp":
+    case "m365":
       return (
         <Icon {...p}>
           <path d="M4 4h16v6H4zM4 14h16v6H4zM7.5 7h.01M7.5 17h.01M12 10v4" />

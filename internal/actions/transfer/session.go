@@ -30,8 +30,8 @@ import (
 // says otherwise.
 const defaultConnectTimeout = 15 * time.Second
 
-// session is one connection to a server for one execution of an action: SSH with SFTP or
-// FTP with or without TLS. Cancelling the context of the execution closes it, so that no
+// session is one connection to a server for one execution of an action: SSH with SFTP,
+// FTP with or without TLS, or Microsoft Graph (m365). Cancelling the context of the execution closes it, so that no
 // call on the server blocks the run.
 type session struct {
 	addr, user string
@@ -41,7 +41,8 @@ type session struct {
 	dead       atomic.Bool
 }
 
-// remoteFS is what the actions need from a server, whatever the protocol (sftpFS, ftpFS).
+// remoteFS is what the actions need from a server, whatever the protocol (sftpFS, ftpFS,
+// graphFS).
 // Paths are POSIX paths; a missing entry is fs.ErrNotExist.
 type remoteFS interface {
 	Stat(p string) (fs.FileInfo, error)  // links count as what they point to where the server tells
@@ -59,6 +60,12 @@ type remoteFS interface {
 	Close()              // ends the connection; calls on the server fail from then on
 }
 
+// directFS is a server that writes a file in one step, complete or not at all (graphFS),
+// so that put needs no temporary file; a replaced file keeps its version history.
+type directFS interface {
+	Put(p string, r io.Reader, size int64, mod time.Time, replace bool) error
+}
+
 // open resolves the connection of an action and connects to its server.
 func open(ctx context.Context, ec *action.ExecContext, name string) (*session, error) {
 	if ec.Connection == nil {
@@ -71,7 +78,7 @@ func open(ctx context.Context, ec *action.ExecContext, name string) (*session, e
 	return connect(ctx, conn)
 }
 
-// connect signs in to the server of a resolved connection of type sftp, ftps or ftp.
+// connect signs in to the server of a resolved connection of type sftp, ftps, ftp or m365.
 func connect(ctx context.Context, c connection.Resolved) (*session, error) {
 	var s *session
 	var err error
@@ -88,8 +95,14 @@ func connect(ctx context.Context, c connection.Resolved) (*session, error) {
 			return nil, cerr
 		}
 		s, err = dialFTP(ctx, cfg)
+	case connections.TypeM365:
+		var cfg connections.M365
+		if err := connections.Builtin().Decode(c, &cfg); err != nil {
+			return nil, err
+		}
+		s, err = dialGraph(ctx, cfg)
 	default:
-		return nil, fmt.Errorf("connection %s has type %s, not sftp, ftps or ftp", c.Name, c.Type)
+		return nil, fmt.Errorf("connection %s has type %s, not sftp, ftps, ftp or m365", c.Name, c.Type)
 	}
 	if err != nil {
 		if ctx.Err() != nil {
@@ -172,15 +185,23 @@ func address(host, port, fallback, timeout string) (string, time.Duration, error
 	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
 		return "", 0, fmt.Errorf("port: %q is not a TCP port", port)
 	}
-	d := defaultConnectTimeout
-	if strings.TrimSpace(timeout) != "" {
-		v, err := model.Duration(timeout).Value()
-		if err != nil || v <= 0 {
-			return "", 0, fmt.Errorf("timeout: %q is not a duration like 15s", timeout)
-		}
-		d = v
+	d, err := connectTimeout(timeout)
+	if err != nil {
+		return "", 0, err
 	}
 	return net.JoinHostPort(host, port), d, nil
+}
+
+// connectTimeout reads timeout of a connection; empty is defaultConnectTimeout.
+func connectTimeout(timeout string) (time.Duration, error) {
+	if strings.TrimSpace(timeout) == "" {
+		return defaultConnectTimeout, nil
+	}
+	v, err := model.Duration(timeout).Value()
+	if err != nil || v <= 0 {
+		return 0, fmt.Errorf("timeout: %q is not a duration like 15s", timeout)
+	}
+	return v, nil
 }
 
 // handshake speaks SSH on conn and starts SFTP.

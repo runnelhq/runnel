@@ -1,0 +1,40 @@
+# Downloads all ZIP files below a folder of a SharePoint document library, also from its
+# subfolders, into inbox/sharepoint/ with the same folders (S92). Files that are already
+# there stay (ifExists: skip). Needs the connection sharepoint (see there):
+#   runnel run -v examples/transfer/workflows/sharepoint-zips.workflow.yaml
+#   runnel run -v --param FOLDER=Exports/2026 examples/transfer/workflows/sharepoint-zips.workflow.yaml
+kind: Workflow
+apiVersion: runnel/v1
+name: sharepoint-zips
+parameters:
+  - name: FOLDER
+    type: string
+    description: Folder in the document library
+    default: Exports
+actions:
+  - id: start
+    type: core.start
+  - id: list
+    type: transfer.list
+    with:
+      connection: sharepoint
+      folder: "{{ params.FOLDER }}"
+      pattern: "*.zip"
+      recursive: true
+  - id: download
+    type: transfer.download
+    forEach: "{{ results.list.output }}"
+    with:
+      connection: sharepoint
+      source: "{{ row.path }}"
+      target: "inbox/sharepoint/{{ row.path }}"
+      ifExists: skip
+      maxSize: 500MB
+  - id: done
+    type: core.log
+    with:
+      message: "Found {{ len(results.list.output) }} ZIP files in {{ params.FOLDER }}"
+links:
+  - { from: start, to: list }
+  - { from: list, to: download }
+  - { from: download, to: done }

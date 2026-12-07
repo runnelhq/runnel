@@ -1822,7 +1822,7 @@
       "kind": "action",
       "category": "network",
       "label": "Delete Files on Server",
-      "description": "Deletes files or folders on a server (SFTP, FTPS or FTP); output: the deleted paths",
+      "description": "Deletes files or folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the deleted paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1837,7 +1837,8 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "path": {
@@ -1893,7 +1894,7 @@
       "kind": "action",
       "category": "network",
       "label": "Download Files",
-      "description": "Downloads files or folders from a server (SFTP, FTPS or FTP); output: the downloaded files",
+      "description": "Downloads files or folders from a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the downloaded files",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1908,7 +1909,8 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "source": {
@@ -1973,7 +1975,7 @@
       "kind": "action",
       "category": "network",
       "label": "File Exists on Server",
-      "description": "Checks whether files or folders exist on a server (SFTP, FTPS or FTP); output: the matching paths",
+      "description": "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1988,7 +1990,8 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "path": {
@@ -2040,7 +2043,7 @@
       "kind": "action",
       "category": "network",
       "label": "List Files on Server",
-      "description": "Lists the files of a folder on a server (SFTP, FTPS or FTP); output: path, name, size, modified and folder of each entry",
+      "description": "Lists the files of a folder on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2055,7 +2058,8 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "folder": {
@@ -2137,7 +2141,7 @@
       "kind": "action",
       "category": "network",
       "label": "Create Folder on Server",
-      "description": "Creates a folder with its parent folders on a server (SFTP, FTPS or FTP); output: the path",
+      "description": "Creates a folder with its parent folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the path",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2152,7 +2156,8 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "path": {
@@ -2193,7 +2198,7 @@
       "kind": "action",
       "category": "network",
       "label": "Move Files on Server",
-      "description": "Moves or renames files or folders on a server (SFTP, FTPS or FTP); output: the new paths",
+      "description": "Moves or renames files or folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the new paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2208,7 +2213,8 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "source": {
@@ -2268,7 +2274,7 @@
       "kind": "action",
       "category": "network",
       "label": "Upload Files",
-      "description": "Uploads files or folders to a server (SFTP, FTPS or FTP); output: the uploaded files",
+      "description": "Uploads files or folders to a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the uploaded files",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2283,7 +2289,8 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "source": {
@@ -2342,7 +2349,7 @@
       "kind": "action",
       "category": "network",
       "label": "Wait for File on Server",
-      "description": "Waits until files exist on a server (SFTP, FTPS or FTP); output: the matching paths",
+      "description": "Waits until files exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2357,7 +2364,8 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "path": {
@@ -5225,6 +5233,91 @@
       "example": "kind: Connection\napiVersion: runnel/v1\nname: shop-api\ndescription: REST API of the shop\ntype: http\nwith:\n  baseUrl: https://api.example.com/v1/\n  headers:\n    Accept: application/json\n  auth: bearer\n  token: ${secret:shop-api-token}\n",
       "errors": "Fails when baseUrl is no http:// or https:// address, a field of the chosen auth is missing (e.g. token for bearer), a sign-in would be sent unencrypted over http:// to another computer, the certificate of the server is not trusted, or with oauth2 tokenUrl is no https:// address or the token request is refused. Requests to another host than that of baseUrl are refused, so that the sign-in goes nowhere else.",
       "test": "Sends GET to baseUrl with the headers and the sign-in of the connection (with oauth2 after getting a token). Any answer counts as reached, except 401 and 403: the API refused the sign-in."
+    },
+    {
+      "type": "m365",
+      "label": "Microsoft 365",
+      "description": "SharePoint Online or OneDrive through Microsoft Graph, signed in as an application",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "tenant": {
+            "type": "string",
+            "description": "Tenant in Microsoft Entra (ID or domain, e.g. contoso.onmicrosoft.com)",
+            "examples": [
+              "contoso.onmicrosoft.com"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Application (client) ID of the registered application",
+            "examples": [
+              "00000000-0000-0000-0000-000000000000"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "Client secret of the application; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-group": "Sign-in"
+          },
+          "site": {
+            "type": "string",
+            "description": "SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host",
+            "examples": [
+              "contoso.sharepoint.com/sites/finance"
+            ],
+            "x-runnel-group": "Files"
+          },
+          "library": {
+            "type": "string",
+            "description": "Document library of the site by its name, e.g. Documents or Shared Documents; empty: the default library of the site",
+            "examples": [
+              "Documents"
+            ],
+            "x-runnel-group": "Files"
+          },
+          "user": {
+            "type": "string",
+            "description": "User whose OneDrive is used instead of a site, as mail address or ID",
+            "examples": [
+              "reports@contoso.com"
+            ],
+            "x-runnel-group": "Files"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time to get a token and find the library or OneDrive",
+            "format": "runnel-duration",
+            "default": "15s",
+            "x-runnel-group": "More"
+          },
+          "graphUrl": {
+            "type": "string",
+            "description": "Address of Microsoft Graph for a national cloud (https://)",
+            "default": "https://graph.microsoft.com/v1.0/",
+            "x-runnel-group": "More"
+          },
+          "loginUrl": {
+            "type": "string",
+            "description": "Address of the sign-in for a national cloud (https://)",
+            "default": "https://login.microsoftonline.com/",
+            "x-runnel-group": "More"
+          }
+        },
+        "required": [
+          "tenant",
+          "clientId",
+          "clientSecret"
+        ],
+        "additionalProperties": false
+      },
+      "example": "kind: Connection\napiVersion: runnel/v1\nname: sharepoint\ndescription: Document library of the finance site\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n  clientSecret: ${secret:m365-client-secret}\n  site: contoso.sharepoint.com/sites/finance\n  library: Documents\n",
+      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when both or neither of site and user are set, and when Microsoft Graph does not answer within timeout.",
+      "test": "Gets a token, finds the document library of site (or the OneDrive of user) and lists its top folder. Nothing is written."
     },
     {
       "type": "postgres",

@@ -1,0 +1,17 @@
+# A document library in SharePoint Online through Microsoft Graph (S92), used by
+# workflows/sharepoint-zips.workflow.yaml. Needs an application registered in Microsoft
+# Entra with the application permission Sites.Selected (access granted to this site,
+# recommended) or Sites.ReadWrite.All, and its client secret in the environment variable
+# M365_CLIENT_SECRET. Tenant, client id and site are variables of project.yaml. For the
+# OneDrive of a user set user: (the mail address) instead of site and library.
+kind: Connection
+apiVersion: runnel/v1
+name: sharepoint
+description: Document library of the finance site
+type: m365
+with:
+  tenant: ${M365_TENANT}
+  clientId: ${M365_CLIENT_ID}
+  clientSecret: ${secret:env/M365_CLIENT_SECRET}
+  site: ${SHAREPOINT_SITE}
+  library: Documents
