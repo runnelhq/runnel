@@ -198,6 +198,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Speichern im Editor scheiterte unter Windows mit „Access is denied“**, wenn der Server dieselbe Datei im selben
+  Moment las (z. B. beim Prüfen des Projekts oder beim Neuladen der Trigger). Das Speichern versucht es jetzt bis zu
+  zwei Sekunden lang erneut.
 - **Name einer neuen Datei ging verloren** (Explorer): Wählte man „New“, bevor der Explorer die Dateien des Projekts
   geladen hatte, rückte die Zeile für den Namen danach in ihren Ordner (z. B. `docs/`) und vergaß, was schon getippt
   war; angelegt wurde dann `new-document.md` statt des getippten Namens. Der getippte Name bleibt jetzt erhalten.
