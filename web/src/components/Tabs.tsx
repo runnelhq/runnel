@@ -21,6 +21,8 @@ export function Tabs(props: {
   dirty?: Set<string>;
   onSelect: (path: string) => void;
   onClose: (path: string) => void;
+  /** A double-click on a tab maximizes the canvas or restores the panels (mockup E30). */
+  onMaximize?: () => void;
   /** Closes several files; those with unsaved changes ask one after the other. */
   onCloseMany: (paths: string[]) => void;
   onCopyPath: (path: string) => void;
@@ -123,11 +125,12 @@ export function Tabs(props: {
               key={path}
               role="tab"
               aria-selected={active}
-              title={dirty ? `${path} – unsaved changes` : name === path ? undefined : path}
+              title={`${path.startsWith(":") ? name : path}${dirty ? " – unsaved changes" : ""} · double-click: maximize`}
               data-dirty={dirty || undefined}
               tabIndex={0}
               onPointerDown={(e) => start(path, e)}
               onClick={() => !wasDragged() && props.onSelect(path)}
+              onDoubleClick={(e) => !(e.target as Element).closest("button") && props.onMaximize?.()}
               onAuxClick={(e) => e.button === 1 && props.onClose(path)}
               onContextMenu={(e) => {
                 e.preventDefault();

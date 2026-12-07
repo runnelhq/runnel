@@ -51,6 +51,10 @@ export const shortcuts = {
   moveTab: { label: "Move tab left / right", group: "Files and tabs", keys: ["Alt+Shift+←", "Alt+Shift+→"] },
   rename: { label: "Rename", group: "Files and tabs", keys: ["F2"], where: "in the explorer" },
 
+  toggleSidebar: { label: "Show / hide sidebar", group: "Layout", keys: ["Ctrl+B"] },
+  toggleBottom: { label: "Show / hide panel below the canvas", group: "Layout", keys: ["Ctrl+J"] },
+  toggleProperties: { label: "Show / hide properties", group: "Layout", keys: ["Ctrl+Shift+B"] },
+  maximize: { label: "Maximize canvas / restore panels", group: "Layout", keys: ["Ctrl+Shift+Enter"], where: "also: double-click on a file tab" },
   resize: {
     label: "Resize panel",
     group: "Layout",

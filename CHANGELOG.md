@@ -15,6 +15,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   für Dateien (`workflows/**`, `!data/**`), Treffer je Datei. Ein Klick öffnet die Datei in der YAML-Ansicht mit dem
   Treffer markiert, F4 und Umschalt+F4 springen zum nächsten und vorigen Treffer. Gesucht wird in den Textdateien des
   Projekts bis 1 MB, höchstens 1.000 Treffer in 200 Dateien.
+- **Panels ausblenden und Arbeitsfläche maximieren** (E30): Schalter rechts im Kopf des Editors blenden die
+  Seitenleiste (Strg+B), das Panel unter dem Canvas (Strg+J) und die Eigenschaften (Strg+Umschalt+B) aus und ein; der
+  Schalter der Eigenschaften steht nicht mehr in der Dateileiste. „Maximize canvas“ (Strg+Umschalt+Enter oder
+  Doppelklick auf einen Datei-Tab) zeigt nur den Canvas, ein Hinweis in der Statusleiste stellt die Panels wieder her.
+  Ausgeblendete Seitenleiste und Eigenschaften merkt sich der Browser.
 - **Übersicht der Tastenkürzel im Editor** (E29): `?`, Strg+/ oder das Tastatur-Symbol im Kopf öffnen eine
   Übersicht aller Kürzel, nach Bereichen gruppiert und durchsuchbar nach Aktion und Taste; unter macOS mit ⌘ ⇧ ⌥.
 - **Mindestversion von Runnel für Projekte** (S89, [ADR 0029](docs/adr/0029-stabilitaet-versionen.md), Nachtrag):

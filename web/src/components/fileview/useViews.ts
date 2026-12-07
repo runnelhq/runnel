@@ -15,7 +15,8 @@ export function useViews(opts: {
   graphKind: GraphKind | null;
   selection: Selection;
   setSelection: Setter<Selection>;
-  setPanel: Setter<boolean>;
+  /** Shows (true) or hides the properties. */
+  setPanel: (show: boolean) => void;
   setFocusField: Setter<{ key: string; seq: number; expand?: boolean } | null>;
 }) {
   const { doc, graph, graphKind, selection, setSelection, setPanel, setFocusField } = opts;

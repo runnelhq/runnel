@@ -230,13 +230,6 @@ export const PipelineIcon = (p: P) => (
   </Icon>
 );
 
-export const PanelIcon = (p: P) => (
-  <Icon {...p}>
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <path d="M15 4v16" />
-  </Icon>
-);
-
 export const PlayIcon = (p: P) => (
   <Icon {...p}>
     <path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none" />
@@ -779,5 +772,39 @@ export const GotoFileIcon = (p: P) => (
 export const FilterIcon = (p: P) => (
   <Icon {...p}>
     <path d="M4 5h16l-6 7v6l-4 2v-8z" />
+  </Icon>
+);
+
+// Layout switches (mockup E30): the window with the region of a panel, filled while the panel is shown
+// (the button is a "group" with aria-pressed).
+const layoutFill = "fill-none stroke-none group-aria-pressed:fill-current group-aria-pressed:opacity-45";
+
+export const LayoutSidebarIcon = (p: P) => (
+  <Icon strokeWidth={1.5} {...p}>
+    <rect className={layoutFill} x="3" y="4" width="6" height="16" rx="2" />
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M9 4v16" />
+  </Icon>
+);
+
+export const LayoutBottomIcon = (p: P) => (
+  <Icon strokeWidth={1.5} {...p}>
+    <rect className={layoutFill} x="3" y="14" width="18" height="6" rx="2" />
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M3 14h18" />
+  </Icon>
+);
+
+export const LayoutPropertiesIcon = (p: P) => (
+  <Icon strokeWidth={1.5} {...p}>
+    <rect className={layoutFill} x="15" y="4" width="6" height="16" rx="2" />
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M15 4v16" />
+  </Icon>
+);
+
+export const MaximizeIcon = (p: P) => (
+  <Icon strokeWidth={1.5} {...p}>
+    <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
   </Icon>
 );
