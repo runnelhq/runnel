@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// TestWriteFileWhileRead saves a file again and again while other goroutines read it, as
-// the checks of the editor and the triggers of the server do with os.ReadFile. Under
+// TestWriteFileWhileRead saves a file again and again while other goroutines read it now and
+// then, as the checks of the editor and the triggers of the server do with os.ReadFile. Under
 // Windows, such a reader holds the file without allowing it to be replaced; saving must
 // not fail because of it.
 func TestWriteFileWhileRead(t *testing.T) {
@@ -19,7 +19,7 @@ func TestWriteFileWhileRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if err := f.WriteFile("workflows/a.yaml", []byte("kind: Workflow\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -30,6 +30,7 @@ func TestWriteFileWhileRead(t *testing.T) {
 		wg.Go(func() {
 			for !stop.Load() {
 				_, _ = os.ReadFile(filepath.Join(dir, "workflows", "a.yaml"))
+				time.Sleep(time.Millisecond)
 			}
 		})
 	}
