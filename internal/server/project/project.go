@@ -109,7 +109,7 @@ func (f *Folder) WriteFile(name string, data []byte) error {
 	if err := f.Root.WriteFile(tmp, data, 0o644); err != nil {
 		return err
 	}
-	if err := f.Root.Rename(tmp, native); err != nil {
+	if err := f.rename(tmp, native); err != nil {
 		_ = f.Root.Remove(tmp)
 		return err
 	}
