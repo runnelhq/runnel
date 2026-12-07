@@ -60,6 +60,8 @@ export interface ConnectionType {
   label: string;
   /** The group of a built-in type: "database" or "network"; missing for plugins. */
   category?: string;
+  /** The sign in the editor (ConnectionIcon): database, database-file, globe, mail or server; missing for plugins. */
+  icon?: string;
   description: string;
   schema?: Schema;
   /** A complete connection file in YAML; missing for plugins. */

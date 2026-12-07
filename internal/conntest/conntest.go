@@ -8,67 +8,41 @@ package conntest
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 
 	"github.com/runnelhq/runnel/internal/actions/http"
 	"github.com/runnelhq/runnel/internal/actions/mail"
 	"github.com/runnelhq/runnel/internal/actions/transfer"
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
-	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/sqldb"
 )
+
+// tester tests a resolved connection and returns what it found.
+type tester func(ctx context.Context, c connection.Resolved) (string, error)
+
+// testers returns the test of each built-in connection type: the packages that use a kind
+// of connection name their types (sqldb.Types, transfer.Types), so that a new database or
+// protocol can be tested without a change here.
+func testers() map[string]tester {
+	m := map[string]tester{
+		connections.TypeHTTP: http.Check,
+		connections.TypeSMTP: mail.Check,
+	}
+	for _, typ := range sqldb.Types() {
+		m[typ] = sqldb.Check
+	}
+	for _, typ := range transfer.Types() {
+		m[typ] = transfer.Check
+	}
+	return m
+}
 
 // Run tests a resolved connection and returns what it found, e.g. the version of the
 // database. Relative paths (SQLite) refer to the base folder in ctx (paths.WithBase).
 func Run(ctx context.Context, c connection.Resolved) (string, error) {
-	if transfer.Supports(c.Type) {
-		return transfer.Check(ctx, c)
-	}
-	switch c.Type {
-	case connections.TypeSQLite, connections.TypeSQLServer, connections.TypePostgres:
-		return database(ctx, c)
-	case connections.TypeHTTP:
-		return http.Check(ctx, c)
-	case connections.TypeSMTP:
-		return mail.Check(ctx, c)
+	if test, ok := testers()[c.Type]; ok {
+		return test(ctx, c)
 	}
 	return "", fmt.Errorf("connections of type %s cannot be tested yet", c.Type)
-}
-
-// versionQuery reads the version of the database server.
-var versionQuery = map[string]string{
-	connections.TypeSQLite:    "SELECT 'SQLite ' || sqlite_version()",
-	connections.TypeSQLServer: "SELECT 'SQL Server ' + CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(128))",
-	connections.TypePostgres:  "SELECT 'PostgreSQL ' || current_setting('server_version')",
-}
-
-func database(ctx context.Context, c connection.Resolved) (string, error) {
-	if c.Type == connections.TypeSQLite {
-		// A test does not create the file: a run does that on first use.
-		var cfg connections.SQLite
-		if err := connections.Builtin().Decode(c, &cfg); err != nil {
-			return "", err
-		}
-		file := paths.Resolve(ctx, cfg.Path)
-		if _, err := os.Stat(file); errors.Is(err, os.ErrNotExist) {
-			return fmt.Sprintf("the database file %s does not exist yet; a run creates it", filepath.ToSlash(cfg.Path)), nil
-		}
-	}
-	db, err := sqldb.Open(ctx, connections.Builtin(), c)
-	if err != nil {
-		return "", err
-	}
-	if err := db.PingContext(ctx); err != nil {
-		return "", fmt.Errorf("connection %s: %w", c.Name, err)
-	}
-	var version sql.NullString
-	if err := db.QueryRowContext(ctx, versionQuery[c.Type]).Scan(&version); err != nil {
-		return "", fmt.Errorf("connection %s: %w", c.Name, err)
-	}
-	return version.String, nil
 }

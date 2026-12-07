@@ -648,10 +648,14 @@ export function KindIcon({ kind, ...p }: P & { kind: string | undefined }) {
   }
 }
 
-/** The sign of a connection type (mockup S39b): cylinder for databases, a page for SQLite, globe for http, envelope for smtp, two servers for sftp, ftps and ftp. */
-export function ConnectionIcon({ type, ...p }: P & { type: string }) {
-  switch (type) {
-    case "sqlite":
+/**
+ * The sign of a connection type (mockup S39b) by the icon of its descriptor: "database" a
+ * cylinder, "database-file" a page (SQLite), "globe" for http, "mail" an envelope, "server"
+ * two servers (sftp, ftps, ftp, m365); a cylinder for types without one.
+ */
+export function ConnectionIcon({ icon, ...p }: P & { icon?: string }) {
+  switch (icon) {
+    case "database-file":
       return (
         <Icon {...p}>
           <path d="M6 3h8l4 4v14H6zM14 3v4h4" />
@@ -659,23 +663,20 @@ export function ConnectionIcon({ type, ...p }: P & { type: string }) {
           <path d="M8.5 12v4c0 .8 1.6 1.4 3.5 1.4s3.5-.6 3.5-1.4v-4" />
         </Icon>
       );
-    case "http":
+    case "globe":
       return (
         <Icon {...p}>
           <circle cx="12" cy="12" r="9" />
           <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
         </Icon>
       );
-    case "sftp":
-    case "ftps":
-    case "ftp":
-    case "m365":
+    case "server":
       return (
         <Icon {...p}>
           <path d="M4 4h16v6H4zM4 14h16v6H4zM7.5 7h.01M7.5 17h.01M12 10v4" />
         </Icon>
       );
-    case "smtp":
+    case "mail":
       return (
         <Icon {...p}>
           <rect x="3" y="5" width="18" height="14" rx="2" />

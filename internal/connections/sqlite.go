@@ -9,6 +9,7 @@ var sqliteDefinition = connection.Definition{
 	Type:        TypeSQLite,
 	Label:       "SQLite",
 	Category:    connection.CategoryDatabase,
+	Icon:        "database-file",
 	Description: "A database in a single file, e.g. for local data and tests",
 	Config:      SQLite{},
 	Example:     example("shop", "Orders of the shop", TypeSQLite, "  path: data/shop.db\n"),

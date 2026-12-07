@@ -60,3 +60,13 @@ func TestTransfer(t *testing.T) {
 		}
 	}
 }
+
+// Every built-in connection type can be tested.
+func TestEveryBuiltinType(t *testing.T) {
+	all := testers()
+	for _, typ := range connections.Builtin().Types() {
+		if _, ok := all[typ]; !ok {
+			t.Errorf("type %s has no test", typ)
+		}
+	}
+}

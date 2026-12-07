@@ -7,6 +7,7 @@ import {
   placeholder,
   shortText,
   typeLabel,
+  triggerTypes,
   typesOf,
   useSchema,
   type ReferenceKind,
@@ -147,7 +148,7 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
         const fields = Object.entries(hmac.properties ?? {}).map(([k, hs]) => ({ key: k, parent: "with.auth.hmac", schema: hs, required: hmac.required?.includes(k) ?? false }));
         out.push({ name: "auth.hmac", fields: fields.filter(match) });
       }
-      const otherTypes = triggerTypes(triggerType);
+      const otherTypes = ((schema.properties.type?.enum as string[] | undefined) ?? triggerTypes).filter((t) => t !== triggerType);
       out.push({ name: `Other types: ${otherTypes.join(", ")}`, fields: other.filter(match), closed: !others && !q });
     }
     if (typed.length > 0 && target.kind === "connection") out.push({ name: `with: for ${connectionType}`, fields: typed.filter(match) });
@@ -220,8 +221,6 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
     </>
   );
 }
-
-const triggerTypes = (current: string) => ["cron", "interval", "file", "http"].filter((t) => t !== current);
 
 function FieldItem(props: {
   field: Field;

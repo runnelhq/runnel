@@ -3,6 +3,7 @@ package sqldb
 import (
 	"context"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -97,5 +98,32 @@ func TestValueBytes(t *testing.T) {
 	}
 	if v := Value([]byte{1, 2}, "VARBINARY"); string(v.([]byte)) != "\x01\x02" {
 		t.Errorf("binary = %#v", v)
+	}
+}
+
+// Only the types of engines are databases; others fail before any driver is used.
+func TestEngines(t *testing.T) {
+	if got := Types(); !slices.Equal(got, []string{connections.TypePostgres, connections.TypeSQLite, connections.TypeSQLServer}) {
+		t.Errorf("types %v", got)
+	}
+	for _, typ := range Types() {
+		e := engines[typ]
+		if !Supports(typ) || e.driver == "" || e.source == nil || e.version == "" || e.dialect.mark == nil {
+			t.Errorf("%s: incomplete engine", typ)
+		}
+	}
+	c := conn(connections.TypeSFTP, nil)
+	if _, err := Open(context.Background(), connections.Builtin(), c); err == nil || !strings.Contains(err.Error(), "is not a database") {
+		t.Errorf("open %v", err)
+	}
+	if _, err := Check(context.Background(), c); err == nil || !strings.Contains(err.Error(), "is not a database") {
+		t.Errorf("check %v", err)
+	}
+	// Other types get standard SQL.
+	if d := DialectOf("other"); d.Quote("s.t") != `"s"."t"` || d.Placeholder(2) != "?" || d.SplitUpsert() {
+		t.Errorf("dialect of other types")
+	}
+	if d := DialectOf(connections.TypeSQLite); d.Update("t", []string{"k"}, []string{"v"}) != `UPDATE "t" SET "v" = ? WHERE "k" = ?` {
+		t.Errorf("update without lock: %s", d.Update("t", []string{"k"}, []string{"v"}))
 	}
 }
