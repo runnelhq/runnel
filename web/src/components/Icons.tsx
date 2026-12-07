@@ -764,3 +764,20 @@ export const KeyboardIcon = (p: P) => (
     <path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 14h.01M18 14h.01M9 14h6" />
   </Icon>
 );
+
+/** Go to file (mockup E28): a page with a magnifier. */
+export const GotoFileIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M6 3h8l4 4v14H6z" />
+    <path d="M14 3v4h4" />
+    <circle cx="11.5" cy="14" r="2.5" />
+    <path d="M13.5 16l2 2" />
+  </Icon>
+);
+
+/** The filter for files of the search (mockup E28). */
+export const FilterIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 5h16l-6 7v6l-4 2v-8z" />
+  </Icon>
+);

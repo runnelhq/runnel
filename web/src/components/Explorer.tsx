@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { matches } from "../shortcuts";
+import { keyHint, matches } from "../shortcuts";
 import {
   createFile,
   createFolder,
@@ -22,7 +22,7 @@ import { NewTriggerDialog } from "./NewTrigger";
 import { useTriggers } from "../forms";
 import { useConnections } from "../reference";
 import { Dialog } from "./Dialog";
-import { ChevronIcon, CollapseAllIcon, ConnectionIcon, CopyIcon, FolderIcon, KindIcon, MoveIcon, PauseIcon, PipelineIcon, PlugIcon, PlusIcon, ProjectIcon, ReloadIcon, TrashIcon, WorkflowIcon } from "./Icons";
+import { ChevronIcon, CollapseAllIcon, ConnectionIcon, CopyIcon, FolderIcon, GotoFileIcon, KindIcon, SearchIcon, MoveIcon, PauseIcon, PipelineIcon, PlugIcon, PlusIcon, ProjectIcon, ReloadIcon, TrashIcon, WorkflowIcon } from "./Icons";
 import { usePlugins, type PluginInfo } from "../plugins";
 import { refreshCatalog } from "../catalog";
 
@@ -118,6 +118,8 @@ export function Explorer(props: {
   reveal?: { path: string; seq: number } | null;
   /** Signs beside files, e.g. ⚠ with the number of missing secrets at project.yaml (mockup S39f). */
   marks?: Map<string, { text: string; title: string }>;
+  /** Quick open and the search in the project (mockup E28): buttons in the header, pressed while open. */
+  search?: { quickOpen: boolean; searchOpen: boolean; onQuickOpen: () => void; onSearch: () => void };
 }) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -348,6 +350,31 @@ export function Explorer(props: {
       <div className="flex h-9 items-center justify-between pr-2 pl-4">
         <span className="label-caps">Explorer</span>
         <span className="inline-flex gap-0.5">
+          {props.search && (
+            <>
+              <button
+                type="button"
+                title={`Go to file (${keyHint("quickOpen")})`}
+                aria-label="Go to file"
+                aria-pressed={props.search.quickOpen}
+                onMouseDown={(e) => props.search?.quickOpen && e.stopPropagation()}
+                onClick={props.search.onQuickOpen}
+                className="grid size-6 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-pressed:bg-sidebar-accent aria-pressed:text-sidebar-accent-foreground"
+              >
+                <GotoFileIcon width={15} height={15} />
+              </button>
+              <button
+                type="button"
+                title={`Search in project (${keyHint("searchProject")})`}
+                aria-label="Search in project"
+                aria-pressed={props.search.searchOpen}
+                onClick={props.search.onSearch}
+                className="grid size-6 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-pressed:bg-sidebar-accent aria-pressed:text-sidebar-accent-foreground"
+              >
+                <SearchIcon width={15} height={15} />
+              </button>
+            </>
+          )}
           {changes && (
             <button
               type="button"

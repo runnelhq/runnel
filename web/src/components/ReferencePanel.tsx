@@ -25,7 +25,7 @@ export interface ReferenceTarget {
 
 /** What the panel asks the editor to do. */
 export type ReferenceAction =
-  | { op: "goto"; path: string; line: number }
+  | { op: "goto"; path: string; line: number; from?: number; to?: number }
   | { op: "insert"; path: string; parent: string; key: string; schema: Schema }
   | { op: "addVariable"; path: string; name: string };
 

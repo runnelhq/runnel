@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Connection } from "../api";
 import { useTriggers } from "../forms";
 import { formatDuration, type RunView } from "../run";
 import { InfoIcon, PauseIcon } from "./Icons";
+import { keyHint } from "../shortcuts";
 
 const states: Record<Connection, { symbol: string; text: string; className: string }> = {
   connecting: { symbol: "…", text: "Connecting", className: "text-muted-foreground" },
@@ -49,6 +50,13 @@ export function StatusBar(props: {
       )}
       {props.notReopened && props.notReopened.length > 0 && <ReopenNote paths={props.notReopened} onDismiss={() => props.onDismissNote?.()} />}
       <span className="flex-1" />
+      {/* Quick open and the search in the project (mockup E28). */}
+      <span className="whitespace-nowrap">
+        Go to file <Key>{keyHint("quickOpen")}</Key>
+      </span>
+      <span className="whitespace-nowrap">
+        Search <Key>{keyHint("searchProject")}</Key>
+      </span>
       {props.version && <span>Runnel {props.version}</span>}
     </footer>
   );
@@ -181,4 +189,8 @@ function ReopenNote(props: { paths: string[]; onDismiss: () => void }) {
       </button>
     </span>
   );
+}
+
+function Key(props: { children: ReactNode }) {
+  return <kbd className="rounded-[3px] border border-border bg-background px-1 font-mono text-[10px] text-foreground">{props.children}</kbd>;
 }

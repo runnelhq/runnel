@@ -8,6 +8,10 @@ import { FileView } from "./components/FileView";
 import type { FileHandle } from "./components/fileview/types";
 import { Header } from "./components/Header";
 import { ShortcutsDialog, useShortcutsKey } from "./components/ShortcutsDialog";
+import { QuickOpen } from "./components/QuickOpen";
+import { SearchBottomPanel } from "./components/BottomPanel";
+import { SearchContext, loadRecent, rememberRecent, useSearchState, type SearchMatch } from "./search";
+import { matches, matchesChord } from "./shortcuts";
 import { RunsView } from "./components/RunsView";
 import { ImageView } from "./components/ImageView";
 import { Palette, type PaletteTarget } from "./components/Palette";
@@ -77,6 +81,9 @@ export function App(props: { openFirst?: string }) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   useShortcutsKey(useCallback(() => setShortcutsOpen(true), []));
   const [reveal, setReveal] = useState<{ path: string; seq: number } | null>(null);
+  // Quick open (Ctrl+P) and the search in the project (Ctrl+Shift+F), mockup E28.
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [recent, setRecent] = useState<string[]>([]);
   // Files changed outside their tab (references updated when moving, E12) load again.
   const [reloads, setReloads] = useState<Record<string, number>>({});
   const handles = useRef(new Map<string, FileHandle>());
@@ -144,6 +151,33 @@ export function App(props: { openFirst?: string }) {
     setTabs((t) => (t.includes(path) ? t : [...t, path]));
     setActive(path);
   }, []);
+  // A match of the search opens its file in the YAML view with the match selected (mockup E28).
+  const openMatch = useCallback(
+    (m: SearchMatch) => {
+      open(m.path);
+      setRequest((r) => ({ path: m.path, seq: (r?.seq ?? 0) + 1, action: { op: "goto", path: m.path, line: m.line, from: m.from, to: m.to } }));
+    },
+    [open],
+  );
+  const search = useSearchState(openMatch);
+  const { show: showSearch, step: stepSearch } = search;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // Not over a dialog, e.g. "Save changes?".
+      if (document.querySelector('[aria-modal="true"]')) return;
+      if (matches(e, "quickOpen")) setQuickOpen((o) => !o);
+      else if (matches(e, "searchProject")) {
+        setQuickOpen(false);
+        showSearch();
+      } else if (matchesChord(e, "F4")) stepSearch(1);
+      else if (matchesChord(e, "Shift+F4")) stepSearch(-1);
+      else return;
+      // Ctrl+P would print the page.
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showSearch, stepSearch]);
   // Secret fields open files and the overview of the secrets by an event (mockup S39f).
   useEffect(() => {
     const onOpen = (e: Event) => open((e as CustomEvent<string>).detail);
@@ -185,6 +219,7 @@ export function App(props: { openFirst?: string }) {
     if (tree) walk(tree);
     return out;
   }, [tree]);
+  const allFiles = useMemo(() => [...files].sort(), [files]);
   const runFiles = useMemo(() => [...files].filter((p) => p.endsWith(".workflow.yaml") || p.endsWith(".pipeline.yaml")).sort(), [files]);
   // The editor starts with the remembered tabs (E35); without any, with the README.md of the
   // project (E17). A file given at the start comes as the active tab.
@@ -206,6 +241,13 @@ export function App(props: { openFirst?: string }) {
     if (first) open(first);
     setMemory(dir);
   }, [tree, projectLoaded, project, files, tabs.length, open, props.openFirst]);
+  // The recently opened files of the project, for quick open with an empty field.
+  useEffect(() => {
+    if (memory) setRecent(loadRecent(memory));
+  }, [memory]);
+  useEffect(() => {
+    if (memory && active && active !== runsTab) setRecent(rememberRecent(memory, active));
+  }, [memory, active]);
   // Every change of the tabs, their views or the active tab is remembered.
   useEffect(() => {
     if (memory) saveTabs(memory, tabs, views, active);
@@ -235,6 +277,7 @@ export function App(props: { openFirst?: string }) {
   const close = (path: string) => closeMany([path]);
 
   return (
+    <SearchContext.Provider value={search}>
     <div className="grid h-full grid-rows-[48px_1fr_24px]">
       <Header project={project} theme={theme} onTheme={setTheme} running={running} runsOpen={onRuns} onRuns={() => open(runsTab)} shortcutsOpen={shortcutsOpen} onShortcuts={() => setShortcutsOpen((o) => !o)} />
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
@@ -261,6 +304,7 @@ export function App(props: { openFirst?: string }) {
               selected={onRuns ? null : active}
               onOpen={open}
               onReload={loadTree}
+              search={{ quickOpen, searchOpen: search.open, onQuickOpen: () => setQuickOpen((o) => !o), onSearch: () => (search.open ? search.close() : search.show()) }}
               reveal={reveal}
               marks={secretsMissing > 0 ? new Map([["project.yaml", { text: `⚠ ${secretsMissing}`, title: "Secrets missing for an environment" }]]) : undefined}
               changes={{
@@ -295,7 +339,8 @@ export function App(props: { openFirst?: string }) {
           )}
         </aside>
         <PropertiesWidth.Provider value={{ width: widths.properties, onOpen: widths.setPropertiesOpen }}>
-        <main className="flex min-h-0 min-w-0 flex-col bg-background">
+        <main className="relative flex min-h-0 min-w-0 flex-col bg-background">
+          {quickOpen && <QuickOpen files={allFiles} recent={recent} tabs={tabs} dirty={dirty} onOpen={open} onClose={() => setQuickOpen(false)} />}
           {state === "disconnected" && (
             <div
               role="alert"
@@ -398,6 +443,7 @@ export function App(props: { openFirst?: string }) {
               </div>
             </div>
           )}
+          <SearchBottomPanel />
         </main>
         </PropertiesWidth.Provider>
       </div>
@@ -443,5 +489,6 @@ export function App(props: { openFirst?: string }) {
         </Dialog>
       )}
     </div>
+    </SearchContext.Provider>
   );
 }

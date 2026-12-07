@@ -17,6 +17,7 @@ import { pluginFile, reloadPlugin, untrustPlugin } from "../plugins";
 import { TriggerForm } from "./TriggerForm";
 import { Canvas, MarkdownView, SettingsForm, YamlEditor, preloadFields } from "./lazy";
 import { HelpPanel } from "./HelpPanel";
+import { MatchFlash } from "./SearchPanel";
 import { PropertiesPanel } from "./PropertiesPanel";
 import type { OnErrorChoices } from "./properties/types";
 import type { PaletteTarget } from "./Palette";
@@ -367,9 +368,9 @@ export function FileView(props: {
             onUndo={doUndo}
             onRedo={doRedo}
             registerFlush={(f) => (flushTyping.current = f)}
-            onCursor={(line, column) => {
+            onCursor={(line, column, selected) => {
               cursorLine.current = line;
-              views.setCursor(`Ln ${line}, Col ${column}`);
+              views.setCursor(`Ln ${line}, Col ${column}` + (selected > 0 ? ` (${selected} selected)` : ""));
             }}
           />
         ) : view === "yaml" ? (
@@ -409,6 +410,7 @@ export function FileView(props: {
         ) : (
           <div className="runnel-canvas flex-1" aria-busy="true" />
         )}
+        <MatchFlash path={path} show={view === "yaml"} />
         {editsText && doc && (graph || validation) && (
           <FileBottomPanel
             workflow={graph ?? null}
