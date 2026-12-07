@@ -64,6 +64,18 @@ func Open(ctx context.Context, reg *connection.Registry, c connection.Resolved) 
 	return db, nil
 }
 
+// Close closes the databases of all pools; it waits for statements that are running. Only
+// the end of the process calls it (cmd/runnel): a later Open opens the database again.
+func Close() {
+	poolMu.Lock()
+	open := pools
+	pools = map[string]*sql.DB{}
+	poolMu.Unlock()
+	for _, db := range open {
+		_ = db.Close()
+	}
+}
+
 // source returns the driver and data source name of a connection.
 func source(ctx context.Context, reg *connection.Registry, c connection.Resolved) (driver, dsn string, err error) {
 	e, ok := engines[c.Type]

@@ -112,7 +112,7 @@ func triggerVariants(sc *schema.Schema) {
 			continue
 		}
 		p.Schema.Variants = map[string]*schema.Schema{}
-		for _, typ := range []string{model.TriggerCron, model.TriggerInterval, model.TriggerFile, model.TriggerHTTP} {
+		for _, typ := range model.TriggerTypes() {
 			v := &schema.Schema{Type: "object", AdditionalProperties: false}
 			for _, f := range model.TriggerFields(typ) {
 				if fs, ok := p.Schema.Properties.Lookup(f); ok {
@@ -144,7 +144,7 @@ func hmacSchema() *schema.Schema {
 
 // typePrefix is the start of a part of a description that names the trigger types it is
 // for, e.g. "cron, interval, file: ".
-var typePrefix = regexp.MustCompile(`^((cron|interval|file|http)(, )?)+: `)
+var typePrefix = regexp.MustCompile(`^((` + strings.Join(model.TriggerTypes(), "|") + `)(, )?)+: `)
 
 // typeText keeps the parts of the description of a field under with: that are for the
 // given trigger type, without naming the types: "file: folder …; http: path …" gives

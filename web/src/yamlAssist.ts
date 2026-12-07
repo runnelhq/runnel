@@ -2,7 +2,7 @@ import { autocompletion, type Completion, type CompletionContext, type Completio
 import type { Extension } from "@codemirror/state";
 import { hoverTooltip, type EditorView } from "@codemirror/view";
 import type { Descriptor, Schema } from "./catalog";
-import { typeLabel, typesOf } from "./reference";
+import { typeLabel } from "./reference";
 
 /**
  * Suggestions and descriptions in the YAML editor (E19): field names and values from the
@@ -196,12 +196,13 @@ function complete(get: () => AssistContext) {
     const s = mappingSchema(ctx, lines, path, item);
     if (!s?.properties) return null;
     const present = siblings(lines, row, indent, dash);
-    // The fields of with: name the trigger types they apply to (S58).
+    // Under with: of a trigger only the fields of its type (its variant, model.TriggerFields).
     const type = ctx.trigger && path.length === 1 && path[0] === "with" ? topValue(lines, "type") : null;
-    const fits = (ps: Schema) => !type || !typesOf(ps.description).length || typesOf(ps.description).includes(type);
+    const own = type ? s["x-runnel-variants"]?.[type]?.properties : undefined;
+    const fits = (k: string) => !own || k in own;
     const pad = " ".repeat(indent + 2);
     const options: Completion[] = Object.entries(s.properties)
-      .filter(([k, ps]) => !present.has(k) && fits(ps))
+      .filter(([k]) => !present.has(k) && fits(k))
       .map(([k, ps]) => {
         const required = s.required?.includes(k) ?? false;
         return {
