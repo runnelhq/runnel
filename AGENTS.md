@@ -75,8 +75,8 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
 | `internal/actions/` | eingebaute Actions: `actions.go` (`Builtin()`), je Namensraum ein Paket, eine Datei je Action |
 | `internal/connection/` | Schnittstelle zu den Connection-Typen (ADR 0022): Registry mit Schema je Typ, aufgelöste Connection (`Resolved`) |
 | `internal/connections/` | eingebaute Connection-Typen: `connections.go` (`Builtin()`), eine Datei je Typ (z. B. `sqlite.go`) |
-| `internal/conntest/` | Connections testen für den Editor (S39c1): Datenbanken Ping und Version, `http`, `smtp`, `sftp`, `ftps` und `ftp` über `Check` der Actions; nichts wird geschrieben oder gesendet |
-| `internal/sqldb/` | Datenbanken der Connections öffnen (Pool je Datenbank), Parameter `@name` im SQL erkennen und übergeben |
+| `internal/conntest/` | Connections testen für den Editor (S39c1): Tabelle je Typ aus `sqldb.Types()` (`sqldb.Check`: Ping und Version), `transfer.Types()` (`transfer.Check`), `http` und `smtp` (`Check` der Actions); nichts wird geschrieben oder gesendet |
+| `internal/sqldb/` | Datenbanken der Connections: Registry je Datenbank (`engine.go`: Treiber, Verbindungsangaben, Dialekt, Test), öffnen (Pool je Datenbank), Parameter `@name` im SQL erkennen und übergeben, SQL zum Schreiben (`write.go`) |
 | `internal/engine/pipeline/` | Pipeline-Engine: Goroutine je Transform, gepufferte Kanäle, Batches, Zähler (`engine.go`: Typen und Prepare; `schema.go`: Schemas der Links; `expand.go`: `${…}` in der Konfiguration; `run.go`: Lauf, Zähler, Stichproben, Ergebnis; `node.go`: ein Transform mit Ein- und Ausgängen) |
 | `internal/record/` | Record: geordnete Felder (ADR 0007) |
 | `internal/transform/` | Schnittstelle Engine ↔ Transforms, Registry, Descriptors, Warnung für Felder, die csv.output und excel.output nicht schreiben (`unwritten.go`) |

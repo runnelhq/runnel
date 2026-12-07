@@ -38,9 +38,6 @@ var (
 	pools  = map[string]*sql.DB{}
 )
 
-// Types are the connection types this package can open.
-var Types = []string{connections.TypeSQLite, connections.TypeSQLServer, connections.TypePostgres}
-
 // Open returns the pooled database of a resolved connection; relative paths refer to the
 // base folder of the run (ADR 0020).
 func Open(ctx context.Context, reg *connection.Registry, c connection.Resolved) (*sql.DB, error) {
@@ -60,9 +57,7 @@ func Open(ctx context.Context, reg *connection.Registry, c connection.Resolved) 
 	}
 	db.SetMaxOpenConns(MaxOpen)
 	db.SetConnMaxIdleTime(5 * time.Minute)
-	if driver == "sqlite" {
-		// No idle connections: the file is free again after each statement, so that it
-		// can be moved or deleted while the server runs (Windows locks open files).
+	if engines[c.Type].noIdle {
 		db.SetMaxIdleConns(0)
 	}
 	pools[key] = db
@@ -71,30 +66,27 @@ func Open(ctx context.Context, reg *connection.Registry, c connection.Resolved) 
 
 // source returns the driver and data source name of a connection.
 func source(ctx context.Context, reg *connection.Registry, c connection.Resolved) (driver, dsn string, err error) {
-	switch c.Type {
-	case connections.TypeSQLite:
-		return sqliteSource(ctx, reg, c)
-	case connections.TypeSQLServer:
-		return sqlServerSource(reg, c)
-	case connections.TypePostgres:
-		return postgresSource(reg, c)
+	e, ok := engines[c.Type]
+	if !ok {
+		return "", "", fmt.Errorf("connection %s: type %s is not a database", c.Name, c.Type)
 	}
-	return "", "", fmt.Errorf("connection %s: type %s is not a database", c.Name, c.Type)
+	dsn, err = e.source(ctx, reg, c)
+	return e.driver, dsn, err
 }
 
-func sqliteSource(ctx context.Context, reg *connection.Registry, c connection.Resolved) (string, string, error) {
+func sqliteSource(ctx context.Context, reg *connection.Registry, c connection.Resolved) (string, error) {
 	var cfg connections.SQLite
 	if err := reg.Decode(c, &cfg); err != nil {
-		return "", "", err
+		return "", err
 	}
 	path, err := filepath.Abs(paths.Resolve(ctx, cfg.Path))
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
 	if !cfg.ReadOnly {
 		// A new database file needs its folder, e.g. out/ of a fresh project.
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return "", "", fmt.Errorf("connection %s: %w", c.Name, err)
+			return "", fmt.Errorf("connection %s: %w", c.Name, err)
 		}
 	}
 	q := url.Values{}
@@ -103,25 +95,25 @@ func sqliteSource(ctx context.Context, reg *connection.Registry, c connection.Re
 	if cfg.ReadOnly {
 		q.Set("mode", "ro")
 	}
-	return "sqlite", "file:" + filepath.ToSlash(path) + "?" + q.Encode(), nil
+	return "file:" + filepath.ToSlash(path) + "?" + q.Encode(), nil
 }
 
-func sqlServerSource(reg *connection.Registry, c connection.Resolved) (string, string, error) {
+func sqlServerSource(_ context.Context, reg *connection.Registry, c connection.Resolved) (string, error) {
 	var cfg connections.SQLServer
 	if err := reg.Decode(c, &cfg); err != nil {
-		return "", "", err
+		return "", err
 	}
 	timeout, err := seconds(cfg.Timeout)
 	if err != nil {
-		return "", "", fmt.Errorf("connection %s: timeout: %w", c.Name, err)
+		return "", fmt.Errorf("connection %s: timeout: %w", c.Name, err)
 	}
 	u := url.URL{Scheme: "sqlserver", Host: cfg.Host}
 	switch {
 	case cfg.Port != "" && cfg.Instance != "":
-		return "", "", fmt.Errorf("connection %s: give either port or instance, not both", c.Name)
+		return "", fmt.Errorf("connection %s: give either port or instance, not both", c.Name)
 	case cfg.Port != "":
 		if err := checkPort(cfg.Port); err != nil {
-			return "", "", fmt.Errorf("connection %s: %w", c.Name, err)
+			return "", fmt.Errorf("connection %s: %w", c.Name, err)
 		}
 		u.Host = net.JoinHostPort(cfg.Host, cfg.Port)
 	case cfg.Instance != "":
@@ -131,7 +123,7 @@ func sqlServerSource(reg *connection.Registry, c connection.Resolved) (string, s
 	case cfg.User != "":
 		u.User = url.UserPassword(cfg.User, cfg.Password)
 	case runtime.GOOS != "windows":
-		return "", "", fmt.Errorf("connection %s: Windows authentication works only on Windows; set user and password", c.Name)
+		return "", fmt.Errorf("connection %s: Windows authentication works only on Windows; set user and password", c.Name)
 	}
 	q := url.Values{}
 	q.Set("database", cfg.Database)
@@ -140,21 +132,21 @@ func sqlServerSource(reg *connection.Registry, c connection.Resolved) (string, s
 	q.Set("connection timeout", timeout)
 	q.Set("app name", "Runnel")
 	u.RawQuery = q.Encode()
-	return "sqlserver", u.String(), nil
+	return u.String(), nil
 }
 
-func postgresSource(reg *connection.Registry, c connection.Resolved) (string, string, error) {
+func postgresSource(_ context.Context, reg *connection.Registry, c connection.Resolved) (string, error) {
 	var cfg connections.Postgres
 	if err := reg.Decode(c, &cfg); err != nil {
-		return "", "", err
+		return "", err
 	}
 	timeout, err := seconds(cfg.Timeout)
 	if err != nil {
-		return "", "", fmt.Errorf("connection %s: timeout: %w", c.Name, err)
+		return "", fmt.Errorf("connection %s: timeout: %w", c.Name, err)
 	}
 	port := cmp.Or(cfg.Port, "5432")
 	if err := checkPort(port); err != nil {
-		return "", "", fmt.Errorf("connection %s: %w", c.Name, err)
+		return "", fmt.Errorf("connection %s: %w", c.Name, err)
 	}
 	u := url.URL{Scheme: "postgres", Host: net.JoinHostPort(cfg.Host, port), Path: "/" + cfg.Database,
 		User: url.UserPassword(cfg.User, cfg.Password)}
@@ -163,7 +155,7 @@ func postgresSource(reg *connection.Registry, c connection.Resolved) (string, st
 	q.Set("connect_timeout", timeout)
 	q.Set("application_name", "Runnel")
 	u.RawQuery = q.Encode()
-	return "pgx", u.String(), nil
+	return u.String(), nil
 }
 
 // seconds returns a connect timeout (default 30s) in whole seconds as text.
@@ -186,11 +178,12 @@ func checkPort(port string) error {
 }
 
 // Statement returns the statement and its arguments for the driver of a connection:
-// parameters @name as named arguments, for PostgreSQL rewritten to $1, $2, … (pgx has
-// no named arguments).
+// parameters @name as named arguments, or rewritten to the placeholders of the dialect
+// where the driver has no named arguments (PostgreSQL: $1, $2, …).
 func Statement(c connection.Resolved, stmt string, params map[string]string) (string, []any, error) {
 	args, err := Args(stmt, params)
-	if err != nil || c.Type != connections.TypePostgres {
+	e := engines[c.Type]
+	if err != nil || !e.positional {
 		return stmt, args, err
 	}
 	var b strings.Builder
@@ -205,7 +198,7 @@ func Statement(c connection.Resolved, stmt string, params map[string]string) (st
 			index[p.name] = n
 		}
 		b.WriteString(stmt[last:p.start])
-		b.WriteString("$" + strconv.Itoa(n))
+		b.WriteString(e.dialect.mark(n))
 		last = p.end
 	}
 	b.WriteString(stmt[last:])

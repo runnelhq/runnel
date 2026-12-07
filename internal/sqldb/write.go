@@ -4,11 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/runnelhq/runnel/internal/connections"
 	"github.com/runnelhq/runnel/internal/record"
 )
 
@@ -40,34 +38,38 @@ func CheckColumn(name string) error {
 }
 
 // Dialect writes the statements of a database type.
-type Dialect struct{ typ string }
+type Dialect struct {
+	// open and close quote a name, e.g. [ and ] for SQL Server.
+	open, close string
+	// mark returns the n-th (from 1) positional parameter.
+	mark func(n int) string
+	// splitUpsert: the database has no INSERT … ON CONFLICT; an upsert runs as Update and,
+	// if no row was changed, Insert.
+	splitUpsert bool
+	// lock is the hint after the table in Update that locks the row until the end of the
+	// transaction, e.g. WITH (UPDLOCK, SERIALIZABLE).
+	lock string
+}
 
-// DialectOf returns the dialect of a connection type.
-func DialectOf(typ string) Dialect { return Dialect{typ: typ} }
+// DialectOf returns the dialect of a connection type; standard SQL for other types.
+func DialectOf(typ string) Dialect {
+	if e, ok := engines[typ]; ok {
+		return e.dialect
+	}
+	return ansi
+}
 
 // Quote writes a checked name (table, schema.table or column) quoted for the database.
 func (d Dialect) Quote(name string) string {
 	parts := strings.Split(name, ".")
 	for i, p := range parts {
-		if d.typ == connections.TypeSQLServer {
-			parts[i] = "[" + p + "]"
-		} else {
-			parts[i] = `"` + p + `"`
-		}
+		parts[i] = d.open + p + d.close
 	}
 	return strings.Join(parts, ".")
 }
 
 // Placeholder returns the n-th (from 1) positional parameter.
-func (d Dialect) Placeholder(n int) string {
-	switch d.typ {
-	case connections.TypePostgres:
-		return "$" + strconv.Itoa(n)
-	case connections.TypeSQLServer:
-		return "@p" + strconv.Itoa(n)
-	}
-	return "?"
-}
+func (d Dialect) Placeholder(n int) string { return d.mark(n) }
 
 func (d Dialect) list(names []string, f func(i int, name string) string) string {
 	parts := make([]string, len(names))
@@ -99,18 +101,22 @@ func (d Dialect) Upsert(table string, columns, keys, update []string) string {
 
 // SplitUpsert reports whether an upsert runs as UPDATE and, if no row was changed,
 // INSERT (SQL Server) instead of one statement.
-func (d Dialect) SplitUpsert() bool { return d.typ == connections.TypeSQLServer }
+func (d Dialect) SplitUpsert() bool { return d.splitUpsert }
 
 // Update returns UPDATE table SET update WHERE keys for SplitUpsert; the values are those
 // of update, then those of keys. The row is locked until the end of the transaction, so
-// that a parallel run cannot insert it in between (UPDLOCK, SERIALIZABLE).
+// that a parallel run cannot insert it in between (the lock of the dialect).
 func (d Dialect) Update(table string, keys, update []string) string {
 	set := update
 	if len(set) == 0 {
 		set = keys[:1] // nothing to change: a harmless SET to find out whether the row exists
 	}
 	n := len(set)
-	return fmt.Sprintf("UPDATE %s WITH (UPDLOCK, SERIALIZABLE) SET %s WHERE %s", d.Quote(table),
+	target := d.Quote(table)
+	if d.lock != "" {
+		target += " " + d.lock
+	}
+	return fmt.Sprintf("UPDATE %s SET %s WHERE %s", target,
 		d.list(set, func(i int, c string) string { return d.Quote(c) + " = " + d.Placeholder(i+1) }),
 		strings.Join(func() []string {
 			out := make([]string, len(keys))

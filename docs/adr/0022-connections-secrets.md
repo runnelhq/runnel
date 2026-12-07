@@ -882,3 +882,18 @@ S39g ist geteilt (Server vor Editor): S39g1 bringt die API, S39g2 die Oberfläch
   („signed in to contoso.sharepoint.com/sites/finance (Documents) as <clientId>; folder / has N entries“).
 - **Ohne neue Abhängigkeit** (HTTP der Standardbibliothek). Tests gegen einen nachgebauten Graph-Server in Go;
   gegen einen echten Tenant `TestRealM365` (nur lokal, nicht in der CI) und TESTPLAN W79.
+
+## Nachtrag 2026-12-07: Datenbanken als Registry
+
+Wie die Protokolle von `transfer` ist jede Datenbank ein Eintrag in `engines` (`internal/sqldb/engine.go`). Der
+Eintrag enthält:
+- den Treiber und die Funktion für die Verbindungsangaben;
+- den Dialekt: Anführungszeichen für Namen, Platzhalter, Upsert in einem oder zwei Schritten, Sperre beim Update;
+- ob der Treiber benannte Parameter kennt;
+- ob ungenutzte Verbindungen offen bleiben (bei SQLite nicht, damit die Datei frei wird);
+- die Abfrage der Version und, falls nötig, eine Prüfung, die einen Test ohne Anlegen beantwortet (SQLite).
+
+Für eine neue Datenbank wie MySQL oder Oracle kommen eine Funktion und ein Eintrag dazu. `sqldb.Check` testet die
+Verbindung. Ein Test prüft, dass `connection=` jeder `db.*`-Action und jedes `db.*`-Transforms genau `sqldb.Types()`
+nennt. Test connection (`internal/conntest`) baut seine Tabelle aus `sqldb.Types()` und `transfer.Types()`. Ein
+weiterer Test verlangt für jeden eingebauten Connection-Typ einen Test.
