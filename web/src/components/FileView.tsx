@@ -23,8 +23,7 @@ import type { OnErrorChoices } from "./properties/types";
 import type { PaletteTarget } from "./Palette";
 import type { ReferenceAction, ReferenceTarget } from "./ReferencePanel";
 import { useCatalogVersion } from "../catalog";
-import { PanelIcon } from "./Icons";
-import { IconButton, ViewSwitch } from "./fileview/controls";
+import { ViewSwitch } from "./fileview/controls";
 import { EditButtons, EditError, FileBar, RunButtons, RunTargetButton } from "./fileview/FileBar";
 import { FileBottomPanel } from "./fileview/FileBottomPanel";
 import { ConflictDialog, UnsavedDialog } from "./fileview/FileDialogs";
@@ -38,6 +37,7 @@ import { usePluginFile } from "./fileview/usePluginFile";
 import { usePreview } from "./fileview/usePreview";
 import { useReference } from "./fileview/useReference";
 import { useHelp, useShortcuts } from "./fileview/useShortcuts";
+import { useFilePanels, useProperties } from "./fileview/useFilePanels";
 import { useViews } from "./fileview/useViews";
 
 /** Summary of the shown file for the status bar, e.g. "YAML · UTF-8 · 40 lines". */
@@ -119,7 +119,6 @@ export function FileView(props: {
   const [logFocus, setLogFocus] = useState<{ actionId: string; seq: number } | null>(null);
   // A field of the properties panel to show and focus, e.g. after clicking a problem.
   const [focusField, setFocusField] = useState<{ key: string; seq: number; expand?: boolean } | null>(null);
-  const [panel, setPanel] = useState(true);
   // The transform whose fields are being detected (S46).
   const [detecting, setDetecting] = useState<string | null>(null);
   // The choices of settings.onError (S72b): the workflows of the project and that of project.yaml.
@@ -139,8 +138,20 @@ export function FileView(props: {
   const graph = useMemo(() => graphOf(validation), [validation]);
   const steps = graphKind === "pipeline" ? "transforms" : "actions";
   const hasCanvas = isGraph || isDoc || isForm;
+  // The properties are shown or hidden for all files (mockup E30).
+  const { panel, setPanel } = useProperties();
   const views = useViews({ initial: hasCanvas ? (props.initialView ?? "canvas") : "yaml", doc, graph, graphKind, selection, setSelection, setPanel, setFocusField });
   const { view, viewRef, cursor, cursorLine, showInYAML, switchView } = views;
+  // The switches in the header and Ctrl+J for the panel below (mockup E30).
+  useFilePanels({
+    path,
+    active,
+    hasPanel: editsText && !!doc && (!!graph || !!validation),
+    properties: isGraph && !!graph && view === "canvas",
+    bottomTab,
+    setBottomTab,
+    available: (t) => (t === "preview" ? false : t === "data" ? graphKind === "workflow" : t !== "log" || isGraph),
+  });
   const onView = props.onView;
   useEffect(() => {
     if (hasCanvas) onView?.(path, view);
@@ -200,7 +211,7 @@ export function FileView(props: {
     setSelection({ actions: [], links: [index] });
     setPanel(true);
     setFocusField((f) => ({ key: "when", seq: (f?.seq ?? 0) + 1, expand: true }));
-  }, []);
+  }, [setPanel]);
 
   // Copy, cut and paste work on an editable canvas (E16).
   const canvasEdit = isGraph && view === "canvas" && !!graph;
@@ -274,27 +285,7 @@ export function FileView(props: {
         {editsText && <EditButtons canUndo={file.canUndo} canRedo={file.canRedo} dirty={dirty} onUndo={doUndo} onRedo={doRedo} onSave={() => void save()} />}
         {isDoc && <ViewSwitch view={view} onView={switchView} document />}
         {isForm && <ViewSwitch view={view} onView={switchView} form overview={isPlugin} />}
-        {isGraph && (
-          <>
-            <ViewSwitch view={view} onView={switchView} pipeline={graphKind === "pipeline"} notAGraph={!!validation && !graph} />
-            {/* Always there, so that nothing moves: pressed while the panel is shown. */}
-            <IconButton
-              title={
-                editable && view === "canvas"
-                  ? panel
-                    ? "Hide properties panel"
-                    : "Show properties panel"
-                  : "The properties panel belongs to the canvas"
-              }
-              label="Properties panel"
-              pressed={panel && editable && view === "canvas"}
-              disabled={!editable || view !== "canvas"}
-              onClick={() => setPanel((p) => !p)}
-            >
-              <PanelIcon width={14} height={14} />
-            </IconButton>
-          </>
-        )}
+        {isGraph && <ViewSwitch view={view} onView={switchView} pipeline={graphKind === "pipeline"} notAGraph={!!validation && !graph} />}
       </FileBar>
       {file.editError && <EditError message={file.editError} onDismiss={() => setEditError(null)} />}
       {isGraph && run?.history && (

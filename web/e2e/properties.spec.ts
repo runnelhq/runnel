@@ -65,7 +65,7 @@ test("shows the properties of the selected action", async ({ page }) => {
   // Several actions selected; hiding and showing the panel.
   await page.getByTestId("node-fetch-a").click({ modifiers: ["Control"] });
   await expect(panel(page)).toContainText("2 elements selected");
-  // The toggle in the file bar is always there (in the YAML view disabled), pressed while the panel is shown.
+  // The switch in the header (mockup E30) is always there (in the YAML view disabled), pressed while the panel is shown.
   const toggle = page.getByRole("button", { name: "Properties panel" });
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Hide properties" }).click();

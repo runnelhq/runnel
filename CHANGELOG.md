@@ -15,6 +15,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   für Dateien (`workflows/**`, `!data/**`), Treffer je Datei. Ein Klick öffnet die Datei in der YAML-Ansicht mit dem
   Treffer markiert, F4 und Umschalt+F4 springen zum nächsten und vorigen Treffer. Gesucht wird in den Textdateien des
   Projekts bis 1 MB, höchstens 1.000 Treffer in 200 Dateien.
+- **Panels ausblenden und Arbeitsfläche maximieren** (E30): Schalter rechts im Kopf des Editors blenden die
+  Seitenleiste (Strg+B), das Panel unter dem Canvas (Strg+J) und die Eigenschaften (Strg+Umschalt+B) aus und ein; der
+  Schalter der Eigenschaften steht nicht mehr in der Dateileiste. „Maximize canvas“ (Strg+Umschalt+Enter oder
+  Doppelklick auf einen Datei-Tab) zeigt nur den Canvas, ein Hinweis in der Statusleiste stellt die Panels wieder her.
+  Ausgeblendete Seitenleiste und Eigenschaften merkt sich der Browser.
 - **Übersicht der Tastenkürzel im Editor** (E29): `?`, Strg+/ oder das Tastatur-Symbol im Kopf öffnen eine
   Übersicht aller Kürzel, nach Bereichen gruppiert und durchsuchbar nach Aktion und Taste; unter macOS mit ⌘ ⇧ ⌥.
 - **Mindestversion von Runnel für Projekte** (S89, [ADR 0029](docs/adr/0029-stabilitaet-versionen.md), Nachtrag):
@@ -193,6 +198,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Name einer neuen Datei ging verloren** (Explorer): Wählte man „New“, bevor der Explorer die Dateien des Projekts
+  geladen hatte, rückte die Zeile für den Namen danach in ihren Ordner (z. B. `docs/`) und vergaß, was schon getippt
+  war; angelegt wurde dann `new-document.md` statt des getippten Namens. Der getippte Name bleibt jetzt erhalten.
 - **Warnungen in Projektdateien stoppen keine Läufe mehr** (Folge von S88): Eine reine Warnung beim Laden des
   Projekts, z. B. `requires` eines Plugins in einem Build ohne Version (`dev`), ließ `runnel run` mit Exit-Code 2
   abbrechen und galt im Server und bei den Triggern als Problem, obwohl `runnel validate` sie durchließ. Nur Fehler

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { usePanelsContext } from "../panels";
 import { useProjectSearch } from "../search";
 import { SearchPanel, searchBadge } from "./SearchPanel";
 import { formatDuration, type RunView } from "../run";
@@ -110,7 +111,10 @@ export function BottomPanel(props: {
   const { problems } = props;
   // The tab "Search" (mockup E28) is shared by all files: while it is open, it is the open tab.
   const search = useProjectSearch();
-  const tab: BottomTab | null = search?.open ? "search" : props.tab;
+  // While the canvas is maximized (mockup E30), only the tabs show; choosing one ends maximizing.
+  const panels = usePanelsContext();
+  const maximized = !!panels?.maximized;
+  const tab: BottomTab | null = maximized ? null : search?.open ? "search" : props.tab;
   const host = search?.host;
   useEffect(() => host?.(), [host]);
   // A tab opened by the file (e.g. Log when a run starts) takes the place of the search.
@@ -141,6 +145,7 @@ export function BottomPanel(props: {
       open={tab === t}
       onClick={() => {
         search?.close();
+        if (maximized) panels?.bottomShown();
         props.onTab(tab === t ? null : t);
       }}
     >
@@ -179,6 +184,7 @@ export function BottomPanel(props: {
         <SearchTab
           open={tab === "search"}
           onClick={() => {
+            if (maximized) panels?.bottomShown();
             if (tab !== "search") return search.show();
             search.close();
             props.onTab(null);
@@ -259,7 +265,8 @@ function CloseSearch() {
  */
 export function SearchBottomPanel() {
   const search = useProjectSearch();
-  if (!search?.open || search.hosts > 0) return null;
+  const panels = usePanelsContext();
+  if (!search?.open || search.hosts > 0 || panels?.maximized) return null;
   return (
     <PanelShell tab="search" body={<SearchPanel />} label="Search">
       <SearchTab open onClick={search.close} />

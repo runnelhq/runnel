@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import icon from "../../../design/logo/runnel-icon.svg";
 import wordmark from "../../../design/logo/runnel-wordmark.svg";
 import wordmarkInverse from "../../../design/logo/runnel-wordmark-inverse.svg";
@@ -23,21 +24,24 @@ export function Header(props: {
   /** The overview of the keyboard shortcuts is open (mockup E29). */
   shortcutsOpen: boolean;
   onShortcuts: () => void;
+  /** Switches of the layout (mockup E30), after the theme. */
+  layout?: ReactNode;
 }) {
   return (
-    <header className="flex items-center gap-4 border-b border-border bg-background px-4">
+    <header className="flex min-w-0 items-center gap-4 border-b border-border bg-background px-4 *:shrink-0">
       <div className="flex items-center gap-2">
         <img src={icon} alt="" width={20} height={20} />
         <img src={wordmark} alt="Runnel" className="h-3.75 [[data-theme=dark]_&]:hidden" />
         <img src={wordmarkInverse} alt="Runnel" className="hidden h-3.75 [[data-theme=dark]_&]:inline" />
       </div>
       <div className="h-6 w-px bg-border" />
-      <div className="flex min-w-0 items-baseline gap-2" data-testid="project">
+      {/* In a narrow window only the folder of the project gets shorter (mockup E30). */}
+      <div className="flex min-w-0 shrink! items-baseline gap-2" data-testid="project">
         <span className="label-caps">Project</span>
         <span className="font-semibold">{props.project?.name || "…"}</span>
         <span className="truncate font-mono text-xs text-muted-foreground">{props.project?.dir}</span>
       </div>
-      <div className="flex-1" />
+      <div className="flex-1 shrink!" />
       <button
         type="button"
         title="Runs of the project"
@@ -83,6 +87,12 @@ export function Header(props: {
           </button>
         ))}
       </div>
+      {props.layout && (
+        <>
+          <div className="h-6 w-px bg-border" />
+          {props.layout}
+        </>
+      )}
     </header>
   );
 }

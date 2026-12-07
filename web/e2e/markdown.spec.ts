@@ -91,4 +91,29 @@ Runs [hello](../workflows/hello.workflow.yaml); errors: [errors](errors.md).
     await expect(page.getByTestId("markdown").getByRole("heading", { level: 1 })).toHaveText("e2e-guide");
     expect(await (await request.get("/api/v1/files/docs/e2e-guide.md")).text()).toBe("# e2e-guide\n");
   });
+
+  test("a name typed before the explorer has loaded stays when its row moves into docs/", async ({ page, request }) => {
+    await request.delete("/api/v1/files/docs/e2e-early.md");
+    // The files of the project arrive only after the name is typed: the row starts at the top
+    // of the tree and moves into docs/ (seen on slow machines in CI).
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/api/v1/projects/current/tree", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByRole("menu", { name: "New" }).getByRole("menuitem", { name: /^Document/ }).click();
+    const input = tree(page).getByRole("textbox", { name: "Name of the new document" });
+    await input.fill("e2e-early");
+    release();
+    await expect(tree(page).getByRole("treeitem", { name: "docs" })).toBeVisible();
+    await expect(input).toHaveValue("e2e-early");
+    await expect(input).toBeFocused();
+    await input.press("Enter");
+    await expect(page.getByRole("tab", { name: /e2e-early\.md/ })).toHaveAttribute("aria-selected", "true");
+    expect(await (await request.get("/api/v1/files/docs/e2e-early.md")).text()).toBe("# e2e-early\n");
+    await request.delete("/api/v1/files/docs/e2e-early.md");
+  });
 });

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Connection } from "../api";
 import { useTriggers } from "../forms";
 import { formatDuration, type RunView } from "../run";
-import { InfoIcon, PauseIcon } from "./Icons";
+import { InfoIcon, MaximizeIcon, PauseIcon } from "./Icons";
 import { keyHint } from "../shortcuts";
 
 const states: Record<Connection, { symbol: string; text: string; className: string }> = {
@@ -23,6 +23,8 @@ export function StatusBar(props: {
   /** Remembered tabs whose files no longer exist (mockup E35), until dismissed. */
   notReopened?: string[] | null;
   onDismissNote?: () => void;
+  /** The canvas is maximized (mockup E30): a note that restores the panels on a click. */
+  onRestore?: (() => void) | null;
 }) {
   const s = states[props.connection];
   return (
@@ -47,6 +49,18 @@ export function StatusBar(props: {
             </span>
           )}
         </>
+      )}
+      {props.onRestore && (
+        <button
+          type="button"
+          data-testid="maximized-note"
+          title="Show the panels again as they were"
+          onClick={props.onRestore}
+          className="inline-flex h-4.5 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-accent px-2 font-[inherit] text-2xs text-accent-foreground"
+        >
+          <MaximizeIcon width={12} height={12} />
+          Maximized · <kbd className="font-mono text-[10px]">{keyHint("maximize")}</kbd> to restore
+        </button>
       )}
       {props.notReopened && props.notReopened.length > 0 && <ReopenNote paths={props.notReopened} onDismiss={() => props.onDismissNote?.()} />}
       <span className="flex-1" />

@@ -19,7 +19,8 @@ import { ReferencePanel, type ReferenceAction, type ReferenceTarget } from "./co
 import { reloadReference } from "./expressions";
 import { missingIn, missingSecrets, openFileEvent, useSecrets, useVariables } from "./reference";
 import { ResizeHandle, Splitter, useExplorerHeight } from "./components/Splitter";
-import { PropertiesWidth, useLayoutWidths } from "./panels";
+import { PanelsContext, PropertiesWidth, useLayoutWidths, usePanels } from "./panels";
+import { LayoutSwitches } from "./components/LayoutSwitches";
 import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
 import { fetchTree, fullPath, kindOf, movedPath, type Entry } from "./files";
@@ -89,7 +90,9 @@ export function App(props: { openFirst?: string }) {
   const handles = useRef(new Map<string, FileHandle>());
   // The height of the explorer can be changed; the palette takes the rest.
   const [explorerHeight, setExplorerHeight] = useExplorerHeight();
-  const widths = useLayoutWidths();
+  // Hidden panels and the maximized canvas (mockup E30).
+  const panels = usePanels();
+  const widths = useLayoutWidths(panels.sidebar);
   const sidebar = useRef<HTMLElement>(null);
   const explorer = useRef<HTMLDivElement>(null);
 
@@ -161,6 +164,7 @@ export function App(props: { openFirst?: string }) {
   );
   const search = useSearchState(openMatch);
   const { show: showSearch, step: stepSearch } = search;
+  const { toggleSidebar, toggleBottom, toggleProperties, toggleMaximize } = panels;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Not over a dialog, e.g. "Save changes?".
@@ -171,13 +175,17 @@ export function App(props: { openFirst?: string }) {
         showSearch();
       } else if (matchesChord(e, "F4")) stepSearch(1);
       else if (matchesChord(e, "Shift+F4")) stepSearch(-1);
+      else if (matches(e, "toggleSidebar")) toggleSidebar();
+      else if (matches(e, "toggleBottom")) toggleBottom();
+      else if (matches(e, "toggleProperties")) toggleProperties();
+      else if (matches(e, "maximize")) toggleMaximize();
       else return;
       // Ctrl+P would print the page.
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showSearch, stepSearch]);
+  }, [showSearch, stepSearch, toggleSidebar, toggleBottom, toggleProperties, toggleMaximize]);
   // Secret fields open files and the overview of the secrets by an event (mockup S39f).
   useEffect(() => {
     const onOpen = (e: Event) => open((e as CustomEvent<string>).detail);
@@ -278,11 +286,13 @@ export function App(props: { openFirst?: string }) {
 
   return (
     <SearchContext.Provider value={search}>
+    <PanelsContext.Provider value={panels}>
     <div className="grid h-full grid-rows-[48px_1fr_24px]">
-      <Header project={project} theme={theme} onTheme={setTheme} running={running} runsOpen={onRuns} onRuns={() => open(runsTab)} shortcutsOpen={shortcutsOpen} onShortcuts={() => setShortcutsOpen((o) => !o)} />
+      <Header project={project} theme={theme} onTheme={setTheme} running={running} runsOpen={onRuns} onRuns={() => open(runsTab)} shortcutsOpen={shortcutsOpen} onShortcuts={() => setShortcutsOpen((o) => !o)} layout={<LayoutSwitches panels={panels} active={onRuns ? null : active} />} />
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
-      <div className="grid min-h-0" style={{ gridTemplateColumns: `${widths.sidebar.value}px 1fr` }}>
-        <aside ref={sidebar} className="relative flex min-h-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
+      <div className="grid min-h-0" style={{ gridTemplateColumns: `${panels.sidebar ? widths.sidebar.value : 0}px 1fr` }}>
+        {/* A hidden sidebar stays mounted: the explorer keeps its open folders. */}
+        <aside ref={sidebar} className={(panels.sidebar ? "flex" : "hidden") + " relative min-h-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground"}>
           <ResizeHandle
             label="Resize sidebar"
             orientation="vertical"
@@ -339,7 +349,7 @@ export function App(props: { openFirst?: string }) {
           )}
         </aside>
         <PropertiesWidth.Provider value={{ width: widths.properties, onOpen: widths.setPropertiesOpen }}>
-        <main className="relative flex min-h-0 min-w-0 flex-col bg-background">
+        <main className="relative col-start-2 flex min-h-0 min-w-0 flex-col bg-background">
           {quickOpen && <QuickOpen files={allFiles} recent={recent} tabs={tabs} dirty={dirty} onOpen={open} onClose={() => setQuickOpen(false)} />}
           {state === "disconnected" && (
             <div
@@ -362,7 +372,11 @@ export function App(props: { openFirst?: string }) {
                 onClose={close}
                 onCloseMany={closeMany}
                 onCopyPath={(path) => void navigator.clipboard?.writeText(project?.dir ? fullPath(project.dir, path) : path)}
-                onReveal={(path) => setReveal((r) => ({ path, seq: (r?.seq ?? 0) + 1 }))}
+                onReveal={(path) => {
+                  panels.showSidebar();
+                  setReveal((r) => ({ path, seq: (r?.seq ?? 0) + 1 }));
+                }}
+                onMaximize={panels.toggleMaximize}
                 onMove={(path, index) => setTabs((t) => moveTab(t, path, index))}
                 onDragging={setDragging}
               />
@@ -456,6 +470,7 @@ export function App(props: { openFirst?: string }) {
         dragging={dragging}
         notReopened={notReopened}
         onDismissNote={() => setNotReopened(null)}
+        onRestore={panels.maximized ? panels.toggleMaximize : null}
       />
       {closing && (
         <Dialog
@@ -489,6 +504,7 @@ export function App(props: { openFirst?: string }) {
         </Dialog>
       )}
     </div>
+    </PanelsContext.Provider>
     </SearchContext.Provider>
   );
 }
