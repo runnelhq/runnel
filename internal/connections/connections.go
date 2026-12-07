@@ -16,6 +16,7 @@ func Builtin() *connection.Registry {
 	r.Register(sftpDefinition)
 	r.Register(ftpsDefinition)
 	r.Register(ftpDefinition)
+	r.Register(m365Definition)
 	return r
 }
 

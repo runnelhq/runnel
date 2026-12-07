@@ -43,7 +43,7 @@ Grenzen in der Übersicht:
  Browser (Webseiten) ──✕ Origin/Host-Prüfung ──► Editor-API auf 127.0.0.1 ──► Dateien, Läufe, Secrets setzen
  Lokale Prozesse/Benutzer ──────────────────────► Editor-API auf 127.0.0.1   (siehe Befund B1)
  Lauf ──► Programme, Skripte, Plugins (Kindprozesse, Konto des Prozesses)
- Lauf ──► Datenbanken, HTTP, Mail, SFTP/FTPS (TLS, Hostschlüssel, Zugang nur an eigenen Host)
+ Lauf ──► Datenbanken, HTTP, Mail, SFTP/FTPS, Microsoft 365 (TLS, Hostschlüssel, Zugang nur an eigenen Host)
  Server ──► Vorlagen-Katalog (nur HTTPS, Prüfsummen, nur auf Anfrage des Editors)
 ```
 
@@ -127,7 +127,7 @@ Rechners, physischer Zugriff.
 | Secret im Projekt oder Git | `${secret:…}` nur in Connections, Secret-Quellen und Feldern mit Format `secret`; Werte im Store, in Umgebungsvariablen oder Tresoren; die Quelle `inline` (Klartext in `project.yaml` oder einem Environment) ist nur für die Entwicklung gedacht, der Editor warnt davor (R7) |
 | Lesen der Datei des Stores | jeder Wert einzeln AES-256-GCM, an Projekt und Namen gebunden; Schlüssel per DPAPI (Benutzer bzw. Rechner + Ordnerrechte beim Dienst) oder aus `RUNNEL_MASTER_KEY` |
 | Secret in Log, Historie, Vorschau, Ereignissen, Fehlern | Maskierung aller aufgelösten Werte ab 4 Zeichen (`internal/vars/mask.go`), Test für die Historie |
-| Secret an falschen Empfänger | Zugang einer HTTP-Connection nur an deren Host; Folgeseiten nur gleicher Host; Mail-Passwort nie unverschlüsselt; SFTP nur mit bekanntem Hostschlüssel |
+| Secret an falschen Empfänger | Zugang einer HTTP-Connection nur an deren Host; Folgeseiten nur gleicher Host; Mail-Passwort nie unverschlüsselt; SFTP nur mit bekanntem Hostschlüssel; Token von `m365` nur an Microsoft Graph, Download- und Upload-Adressen ohne Token |
 | Gleichzeitiges Schreiben | Sperre `<datei>.lock` (`LockFileEx`/`flock`) |
 
 Ein Programm oder Plugin, dem ein Secret übergeben wird, kann es beliebig weitergeben; die Maskierung schützt nur die
@@ -137,6 +137,10 @@ Ausgaben von Runnel (Annahme 1).
 
 - Datenbanken, HTTP, Mail, SFTP, FTPS: TLS mit Zertifikatsprüfung als Standard, Abschalten nur ausdrücklich und mit
   Meldung von `validate`; FTP ohne TLS nur mit `insecure`; Timeouts und Grenzen je Abfrage bzw. Übertragung.
+- Microsoft 365 (`m365`, S92): nur https zu `loginUrl` und `graphUrl`; Folgeseiten nur auf dem Host von Graph;
+  Weiterleitungen und Upload-Sessions ohne Token und nur mit https; Antworten als JSON höchstens 4 MiB, Wiederholungen
+  bei Drosselung höchstens dreimal mit höchstens 1 Minute Wartezeit (`internal/msgraph`, Tests in `msgraph_test.go`
+  und `internal/actions/transfer/graph_test.go`).
 - „Test connection“ nur für gespeicherte Connections, 15 s, ohne Werte in der Antwort.
 - Vorlagen-Katalog ([ADR 0030](adr/0030-vorlagen-katalog.md)): nur HTTPS, nur auf Anfrage des Editors, SHA-256 je
   Datei, Größen- und Zeitgrenzen, nur Textdateien ohne `..`, nichts wird ausgeführt, Trigger ausgeschaltet.

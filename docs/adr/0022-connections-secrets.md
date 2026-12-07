@@ -822,3 +822,52 @@ S39g ist geteilt (Server vor Editor): S39g1 bringt die API, S39g2 die Oberfläch
   `<input type="password">`).
 - **Ordner des Stores:** Kann der Store nicht gelesen werden, nennt der Editor den Ordner als festen Text nach dem
   Betriebssystem des Servers (`os` aus `/version`), weil die Antwort keine Pfade enthält.
+
+## Nachtrag 2026-12-07 (S92): Microsoft 365 mit `m365`
+
+- **Typ `m365`:** SharePoint Online und OneDrive über Microsoft Graph für alle `transfer.*`-Actions. Das Protokoll
+  steckt in der Connection wie bei `sftp`, `ftps` und `ftp`; ein Workflow wechselt nur die Connection. Die
+  Connection ist für alle Dienste von Microsoft 365 mit einer App-Registrierung gedacht; S93 (Mail senden über Graph)
+  nutzt sie ebenfalls.
+- **Felder:** `tenant`, `clientId`, `clientSecret` (Secret, Pflicht), für Dateien `site` (Host und Pfad wie
+  `contoso.sharepoint.com/sites/finance`, auch die Adresse aus dem Browser; nur der Host für die Stamm-Site) mit
+  optionaler `library` (Anzeigename oder letzter Teil der Adresse, z. B. „Documents“ oder „Shared Documents“; leer:
+  die Standardbibliothek) **oder** `user` (OneDrive eines Benutzers), `timeout` (Standard 15 s für Token und Suche der
+  Bibliothek), `graphUrl` und `loginUrl` (Standard die globale Cloud; für nationale Clouds, nur https).
+  `transfer.*` verlangt genau eines von `site` und `user`; `validate` warnt sonst (nicht als Fehler, weil S93 ohne
+  beides auskommen kann). Ein Zertifikat statt des Secrets kommt später mit der starken Anmeldung von `http`.
+- **Anmeldung:** Client Credentials über `internal/oauth` (Token im Speicher bis kurz vor Ablauf), Scope
+  `<graphUrl-Host>/.default`. Ein abgelehntes Token (401) wird einmal erneuert. Eine abgelehnte Anmeldung zählt wie ein
+  falsches Passwort: `transfer.wait` endet sofort. Empfohlene Berechtigung ist `Sites.Selected` (Zugriff je Site
+  freigegeben); sonst `Sites.ReadWrite.All` bzw. `Files.ReadWrite.All`. Fehlt die Berechtigung, nennt die Meldung sie.
+- **Netzwerkgrenze:** Ausgehend nur zu `loginUrl` (Token) und `graphUrl`. Das Token geht nur an den Host von
+  `graphUrl`; Folgeseiten (`@odata.nextLink`) müssen auf diesem Host liegen. Adressen, die Graph für Downloads und
+  Upload-Sessions ausgibt (Hosts von SharePoint), tragen ihre eigene Berechtigung und werden **ohne** Token
+  aufgerufen, nur mit https (bzw. http an den eigenen Rechner in Tests). Weiterleitungen folgt der Client nie selbst.
+  Antworten als JSON höchstens 4 MiB, Fehlermeldungen von Graph auf eine Zeile gekürzt.
+- **Drosselung:** 429, 503 und 504 wiederholen eine Anfrage höchstens dreimal nach der Wartezeit aus `Retry-After`
+  (höchstens 1 Minute, ohne Angabe 1, 2, 4 s); die Wartezeit endet mit dem Lauf.
+- **Abbildung auf die Actions:** Pfade relativ zum obersten Ordner der Bibliothek (`/` und leer sind gleich).
+  Listen über `children` mit `@odata.nextLink` (200 je Seite, höchstens 100.000 Einträge je Ordner), Download über
+  `/content` (Weiterleitung), `mkdir` Ebene für Ebene (ein gleichzeitig angelegter Ordner ist kein Fehler), `move`
+  mit `PATCH` von Name und `parentReference` (nur innerhalb der Bibliothek; ersetzt mit
+  `conflictBehavior=replace`, wo Graph das nicht kann, wird das Ziel vorher gelöscht), `delete` löscht in den
+  Papierkorb der Site bzw. des OneDrive. Änderungszeiten stehen in `fileSystemInfo` und bleiben beim Hoch- und
+  Herunterladen erhalten. Verknüpfungen gibt es nicht; Elemente, die weder Datei noch Ordner sind (z. B. OneNote),
+  lehnt `transfer.download` ab.
+- **Hochladen ohne temporäre Datei:** Anders als bei SFTP und FTP schreibt Runnel die Datei in einem Schritt
+  (`directFS` in `internal/actions/transfer`): bis 4 MiB mit einem `PUT`, darüber über eine Upload-Session in Teilen
+  von 10 MiB (Vielfaches von 320 KiB). Die Datei erscheint erst, wenn der letzte Teil angekommen ist; ein Fehler bricht
+  die Session ab (`DELETE` der Upload-Adresse, auch nach Abbruch des Laufs, höchstens 15 s). Grund: Temporäre Datei,
+  Löschen und Umbenennen würden in SharePoint die Versionen der ersetzten Datei verlieren und Ereignisse für jede
+  temporäre Datei auslösen. `ifExists` wird vorab geprüft; entsteht die Datei in der Zwischenzeit, scheitert der
+  Upload mit `conflictBehavior=fail` statt sie zu ersetzen. Eine Datei, die sich während des Uploads ändert, ist ein
+  Fehler.
+- **Namen:** Namen mit `" * : < > ? / \ |`, mit Leerzeichen am Anfang oder Punkt bzw. Leerzeichen am Ende lehnt
+  Runnel vor der ersten Anfrage mit einer verständlichen Meldung ab. Wildcards vergleichen wie bei den anderen Typen
+  Groß/klein, obwohl SharePoint Namen ohne Unterschied speichert.
+- **Nicht abgebildet:** Ein- und Auschecken, Versionen, Spalten (Metadaten) der Bibliothek, Freigabelinks.
+- **Verbindung testen:** holt ein Token, sucht die Bibliothek bzw. das OneDrive und listet den obersten Ordner
+  („signed in to contoso.sharepoint.com/sites/finance (Documents) as <clientId>; folder / has N entries“).
+- **Ohne neue Abhängigkeit** (HTTP der Standardbibliothek). Tests gegen einen nachgebauten Graph-Server in Go;
+  gegen einen echten Tenant `TestRealM365` (nur lokal, nicht in der CI) und TESTPLAN W79.

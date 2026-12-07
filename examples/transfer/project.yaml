@@ -8,14 +8,19 @@
 #   runnel run -v examples/transfer/workflows/fetch.workflow.yaml
 #   runnel run -v examples/transfer/workflows/send.workflow.yaml
 # send-ftps sends the same files to an FTPS server (S57c): set FTPS_HOST and FTPS_USER
-# below and the password in FTPS_PASSWORD.
+# below and the password in FTPS_PASSWORD. sharepoint-zips downloads ZIP files from a
+# document library in SharePoint Online (S92): set M365_TENANT, M365_CLIENT_ID and
+# SHAREPOINT_SITE below and the client secret in M365_CLIENT_SECRET.
 kind: Project
 apiVersion: runnel/v1
 name: transfer
-description: Fetches and sends CSV files through an sftp or ftps connection
+description: Fetches and sends files through an sftp, ftps or m365 connection
 variables:
   SFTP_HOST: sftp.example.com
   SFTP_USER: runnel
   SFTP_HOST_KEY: SHA256:ExampleFingerprintOfTheServerHostKeyAbcdefg
   FTPS_HOST: ftp.example.com
   FTPS_USER: runnel
+  M365_TENANT: contoso.onmicrosoft.com
+  M365_CLIENT_ID: 00000000-0000-0000-0000-000000000000
+  SHAREPOINT_SITE: contoso.sharepoint.com/sites/finance

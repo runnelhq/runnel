@@ -28,14 +28,14 @@ actions / network
   http.request       HTTP Request             Sends an HTTP request, e.g. to a REST API; output: status, headers and body of the answer
   http.response      HTTP Response            Answers the caller of an HTTP trigger with status, headers and body; output: sent and status
   mail.send          Send Mail                Sends a mail through a mail server, with text or HTML and attachments
-  transfer.delete    Delete Files on Server   Deletes files or folders on a server (SFTP, FTPS or FTP); output: the deleted paths
-  transfer.download  Download Files           Downloads files or folders from a server (SFTP, FTPS or FTP); output: the downloaded files
-  transfer.exists    File Exists on Server    Checks whether files or folders exist on a server (SFTP, FTPS or FTP); output: the matching paths
-  transfer.list      List Files on Server     Lists the files of a folder on a server (SFTP, FTPS or FTP); output: path, name, size, modified and folder of each entry
-  transfer.mkdir     Create Folder on Server  Creates a folder with its parent folders on a server (SFTP, FTPS or FTP); output: the path
-  transfer.move      Move Files on Server     Moves or renames files or folders on a server (SFTP, FTPS or FTP); output: the new paths
-  transfer.upload    Upload Files             Uploads files or folders to a server (SFTP, FTPS or FTP); output: the uploaded files
-  transfer.wait      Wait for File on Server  Waits until files exist on a server (SFTP, FTPS or FTP); output: the matching paths
+  transfer.delete    Delete Files on Server   Deletes files or folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the deleted paths
+  transfer.download  Download Files           Downloads files or folders from a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the downloaded files
+  transfer.exists    File Exists on Server    Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths
+  transfer.list      List Files on Server     Lists the files of a folder on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry
+  transfer.mkdir     Create Folder on Server  Creates a folder with its parent folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the path
+  transfer.move      Move Files on Server     Moves or renames files or folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the new paths
+  transfer.upload    Upload Files             Uploads files or folders to a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the uploaded files
+  transfer.wait      Wait for File on Server  Waits until files exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths
 actions / database
   db.execute  Execute SQL  Runs an SQL statement on a database, e.g. to insert, update or delete rows
   db.query    Query SQL    Reads the rows of an SQL query into the workflow; output: rows, count, first and value
@@ -80,11 +80,12 @@ transforms / output
   json.output      JSON Output       Writes records to a JSON or NDJSON file and passes them on
   xml.output       XML Output        Writes records as elements of an XML file and passes them on
 connections
-  ftp        FTP         A server for file transfer over FTP without encryption; only with insecure: true
-  ftps       FTPS        A server for file transfer over FTP with TLS
-  http       HTTP API    An HTTP API with its base address and sign-in, e.g. a REST API
-  postgres   PostgreSQL  A PostgreSQL database
-  sftp       SFTP        A server for file transfer over SSH
-  smtp       SMTP        A mail server for sending mails
-  sqlite     SQLite      A database in a single file, e.g. for local data and tests
-  sqlserver  SQL Server  A Microsoft SQL Server database, with a user or with the Windows account Runnel runs as
+  ftp        FTP            A server for file transfer over FTP without encryption; only with insecure: true
+  ftps       FTPS           A server for file transfer over FTP with TLS
+  http       HTTP API       An HTTP API with its base address and sign-in, e.g. a REST API
+  m365       Microsoft 365  SharePoint Online or OneDrive through Microsoft Graph, signed in as an application
+  postgres   PostgreSQL     A PostgreSQL database
+  sftp       SFTP           A server for file transfer over SSH
+  smtp       SMTP           A mail server for sending mails
+  sqlite     SQLite         A database in a single file, e.g. for local data and tests
+  sqlserver  SQL Server     A Microsoft SQL Server database, with a user or with the Windows account Runnel runs as

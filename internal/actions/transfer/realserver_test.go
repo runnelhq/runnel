@@ -27,6 +27,9 @@ import (
 //	RUNNEL_TEST_SFTP_KEY=file with the OpenSSH key of the user, protected with the password
 //	RUNNEL_TEST_FTPS=host:port:user:password:folder (TLS explicit)
 //
+//	RUNNEL_TEST_M365=tenant|clientId|site or user@domain|folder (Microsoft 365, S92) and
+//	RUNNEL_TEST_M365_SECRET=client secret of the application; never in the CI
+//
 // folder is a writable folder of the user on the server; each test works in a new folder
 // below it and deletes it at the end.
 
@@ -195,4 +198,32 @@ func files(t *testing.T, dir string) []string {
 		return nil
 	})
 	return out
+}
+
+// TestRealM365 covers the manual test of S92 against a document library in SharePoint
+// Online or a OneDrive (TESTPLAN): sign-in, transfers with umlauts and folders, times.
+func TestRealM365(t *testing.T) {
+	v, secret := os.Getenv("RUNNEL_TEST_M365"), os.Getenv("RUNNEL_TEST_M365_SECRET")
+	if v == "" || secret == "" {
+		t.Skip("RUNNEL_TEST_M365 or RUNNEL_TEST_M365_SECRET is not set")
+	}
+	parts := strings.Split(v, "|")
+	if len(parts) != 4 {
+		t.Fatal("RUNNEL_TEST_M365 must be tenant|clientId|site or user|folder")
+	}
+	with := map[string]any{"type": connections.TypeM365, "tenant": parts[0], "clientId": parts[1], "clientSecret": secret, "site": parts[2]}
+	if strings.Contains(parts[2], "@") {
+		with["user"] = parts[2]
+		delete(with, "site")
+	}
+	msg, err := Check(context.Background(), resolved(with))
+	if err != nil || !strings.Contains(msg, "as "+parts[1]+"; folder / has ") {
+		t.Fatalf("Test connection: %q %v", msg, err)
+	}
+	roundTrip(t, with, path.Join(parts[3], fmt.Sprintf("runnel-m365-%d", time.Now().UnixNano())), true)
+	wrong := maps.Clone(with)
+	wrong["clientSecret"] = "wrong"
+	if _, err := Check(context.Background(), resolved(wrong)); !refused(err) || strings.Contains(err.Error(), secret) {
+		t.Errorf("wrong secret: %v", err)
+	}
 }

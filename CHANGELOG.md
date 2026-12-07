@@ -9,6 +9,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **SharePoint Online und OneDrive für `transfer.*`** (S92): Der neue Connection-Typ `m365` verbindet alle
+  `transfer.*`-Actions über Microsoft Graph mit einer Dokumentbibliothek (`site`, optional `library`) oder dem
+  OneDrive eines Benutzers (`user`), angemeldet als App aus Microsoft Entra (`tenant`, `clientId`, `clientSecret`;
+  empfohlen `Sites.Selected`). Damit gehen Muster und Unterordner, z. B. alle ZIP-Dateien eines Ordners mit
+  `transfer.list` (`pattern`, `recursive`) und `transfer.download`. Hochgeladene Dateien entstehen in einem Schritt
+  (größere in Teilen), eine ersetzte Datei behält ihre Versionen; `transfer.delete` löscht in den Papierkorb.
+  „Test connection“ listet den obersten Ordner. Beispiel: `examples/transfer/workflows/sharepoint-zips.workflow.yaml`.
 - **Datei schnell öffnen und im Projekt suchen** (E28): Strg+P öffnet ein Feld über alle Dateien des Projekts mit
   unscharfer Suche über Name und Pfad, bei leerem Feld die zuletzt geöffneten Dateien. Strg+Umschalt+F (oder die Lupe
   im Explorer) öffnet den Tab „Search“ im Panel unten: Text oder regulärer Ausdruck, Groß/klein und ganzes Wort, Filter

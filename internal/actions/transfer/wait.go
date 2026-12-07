@@ -21,7 +21,7 @@ var waitDefinition = action.Definition{
 	Type:        "transfer.wait",
 	Category:    action.CategoryNetwork,
 	Label:       "Wait for File on Server",
-	Description: "Waits until files exist on a server (SFTP, FTPS or FTP); output: the matching paths",
+	Description: "Waits until files exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths",
 	Example:     "connection: partner-sftp\npath: /outgoing/*.csv\ninterval: 1m\nmaxWait: 2h\nstableFor: 30s\n",
 	Config:      waitAction{},
 	New:         newWait,
@@ -37,7 +37,7 @@ var waitDefinition = action.Definition{
 }
 
 type waitAction struct {
-	Connection string `json:"connection" doc:"Connection of the server (a file in connections/)" schema:"required,connection=sftp|ftps|ftp,example=partner-sftp"`
+	Connection string `json:"connection" doc:"Connection of the server (a file in connections/)" schema:"required,connection=sftp|ftps|ftp|m365,example=partner-sftp"`
 	Path       string `json:"path" doc:"File to wait for on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively" schema:"required,example=/outgoing/*.csv"`
 	Interval   string `json:"interval" doc:"How often to look, e.g. 5s or 1m" schema:"format=runnel-duration,default=5s"`
 	MaxWait    string `json:"maxWait" doc:"Give up and fail after this time; 0: wait until the action's timeout or the end of the run" schema:"format=runnel-duration,default=1h"`

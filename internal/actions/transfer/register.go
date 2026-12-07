@@ -1,5 +1,5 @@
 // Package transfer contains the actions of the namespace "transfer" (ADR 0022, section 6):
-// files to and from a server of an sftp, ftps or ftp connection (S57a: transfer.upload,
+// files to and from a server of an sftp, ftps, ftp or m365 connection (S57a: transfer.upload,
 // transfer.download, transfer.list) and files on it (S57b: transfer.delete, transfer.move,
 // transfer.mkdir, transfer.exists, transfer.wait). Options and results follow the file.*
 // actions of the same name (ADR 0025): wildcards in the last element, ifExists checked
@@ -10,7 +10,8 @@
 // after the sign-in. Local paths refer to the project folder (ADR 0020). Each execution
 // opens one connection and closes it at the end (session.go); there is no pool. The
 // protocol of the connection is behind remoteFS: sftp.go for SFTP, ftp.go for FTPS and FTP
-// (S57c). Each action lives in a file of its own (<name>.go) with its tests next to it;
+// (S57c), graph.go for SharePoint Online and OneDrive through Microsoft Graph (S92), which
+// writes files in one step instead of via a temporary file (directFS). Each action lives in a file of its own (<name>.go) with its tests next to it;
 // remote.go holds what they share.
 package transfer
 

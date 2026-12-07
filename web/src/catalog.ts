@@ -73,7 +73,7 @@ export interface ConnectionType {
 /** The colour of the tile of a connection type (S39b): network, database, or general for plugins. */
 export function connectionColor(type: string, plugin?: string): string {
   if (plugin) return categoryColor.general;
-  return ["http", "smtp", "sftp", "ftps", "ftp"].includes(type) ? categoryColor.network : categoryColor.database;
+  return ["http", "smtp", "sftp", "ftps", "ftp", "m365"].includes(type) ? categoryColor.network : categoryColor.database;
 }
 
 /** A part of the output of an action or a field set by a transform (E15b). */

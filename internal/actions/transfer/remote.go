@@ -282,7 +282,7 @@ func (s *session) uploadFile(ctx context.Context, timeout time.Duration, local s
 }
 
 // put uploads one local file via a temporary file on the server, which it renames when
-// complete. The file keeps its modification time. On an error, tmp is the temporary file
+// complete (a directFS writes the file in one step instead). The file keeps its modification time. On an error, tmp is the temporary file
 // that may exist on the server; uploadFile removes it.
 func (s *session) put(local string, info fs.FileInfo, remote, ifExists string) (tmp string, err error) {
 	if !info.Mode().IsRegular() {
@@ -311,6 +311,12 @@ func (s *session) put(local string, info fs.FileInfo, remote, ifExists string) (
 		return "", fmt.Errorf("cannot open %q: %w", local, plain(err))
 	}
 	defer func() { _ = in.Close() }()
+	if d, ok := s.fs.(directFS); ok {
+		if err := d.Put(remote, in, info.Size(), info.ModTime(), existing != nil); err != nil {
+			return "", fmt.Errorf("cannot upload %q to %q: %w", local, remote, plain(err))
+		}
+		return "", nil
+	}
 	tmp = path.Join(dir, tempName(path.Base(remote)))
 	if err = s.fs.Create(tmp, in); err != nil {
 		return tmp, fmt.Errorf("cannot upload %q to %q: %w", local, remote, plain(err))

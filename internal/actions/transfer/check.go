@@ -7,8 +7,8 @@ import (
 	"github.com/runnelhq/runnel/internal/connection"
 )
 
-// Check signs in to the server of an sftp, ftps or ftp connection and lists the folder
-// after the sign-in, without writing anything (Test connection in the editor, ADR 0022
+// Check signs in to the server of an sftp, ftps, ftp or m365 connection and lists the
+// folder after the sign-in (m365: the top folder of the library), without writing anything (Test connection in the editor, ADR 0022
 // section 8). An unknown host key or certificate fails with the fingerprint to check.
 func Check(ctx context.Context, c connection.Resolved) (string, error) {
 	s, err := connect(ctx, c)
