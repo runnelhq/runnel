@@ -20,6 +20,10 @@ Entscheidung des Maintainers 2026-11-26:
   signierter Client-Assertion), Dateitransfer, SMTP und später IMAP, verbreitete Datenbanken.
 - **Als offizielles Plugin** kommt Herstellerspezifisches mit eigenem Release-Takt (z. B. Microsoft 365, Google, ELO,
   SAP, DATEV) und alles, was nicht in den Kern gehört (z. B. Testdaten erzeugen).
+- **Präzisierung 2026-12-07:** Dateien und Mail von Microsoft 365 kommen über Microsoft Graph doch in den Kern, als
+  Connection `m365` für die vorhandenen `transfer.*`-Actions und `mail.send` (S92, S93 in der
+  [Roadmap](ROADMAP.md)): Sie bedienen nur vorhandene Actions über ein anderes Protokoll, wie S3, SMB und WebDAV.
+  Was nicht in diese Actions passt, bleibt im Plugin (P10).
 
 ## Übersicht
 
@@ -45,7 +49,7 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 
 | Nr. | Plugin | Inhalt | Hängt ab von |
 |---|---|---|---|
-| P10 | `plugin-msgraph` | Microsoft 365 über Microsoft Graph: SharePoint, OneDrive (Upload großer Dateien in Stücken), Mail, Teams | `http` mit starker Anmeldung im Kern |
+| P10 | `plugin-msgraph` | Microsoft 365 über Microsoft Graph, soweit nicht im Kern: Dateien (SharePoint, OneDrive) und Mail senden sind seit 2026-12-07 als Connection `m365` geplant (S92, S93), Mail abrufen ebenfalls im Kern; Teams-Nachrichten in einen Kanal gehen über einen Webhook von „Workflows“ mit `http.request` (Beispiel). Übrig bleiben z. B. Listen in SharePoint (Einträge lesen und schreiben), Kalender, Teams mit delegierter Anmeldung | Connection `m365` (S92) |
 | P11 | `plugin-google` | Google Drive, Gmail | – |
 | P12 | `plugin-elo` | ELO ECM/DMS | – |
 | P13 | `plugin-pdf` | PDF lesen und erzeugen | – |
