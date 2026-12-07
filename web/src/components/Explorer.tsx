@@ -123,6 +123,8 @@ export function Explorer(props: {
 }) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
+  // The name typed for a new file, kept when its row moves (see NameRow).
+  const typed = useRef<string | null>(null);
   const [deleting, setDeleting] = useState<{ entry: Entry; refs: Reference[] | null } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [moveTo, setMoveTo] = useState<Entry | null>(null);
@@ -160,6 +162,7 @@ export function Explorer(props: {
   const startCreate = (create: NewKind, dir?: string) => {
     setMenu(null);
     if (create === "trigger") return setNewTrigger(dir ?? newKinds.trigger.folder);
+    typed.current = null;
     setEditing({ create, dir: dir ?? newKinds[create].folder });
   };
   const submit = async (name: string): Promise<string | null> => {
@@ -333,6 +336,9 @@ export function Explorer(props: {
       key="new"
       kind={editing.create}
       initial={newKinds[editing.create].name}
+      // The row moves into its folder when the tree arrives after "New"; what was typed stays.
+      typed={typed.current}
+      onType={(name) => (typed.current = name)}
       suffix={newKinds[editing.create].suffix}
       hint={(name) => {
         const path = (editing.dir ? editing.dir + "/" : "") + name + newKinds[editing.create].suffix;
@@ -757,20 +763,27 @@ function NameRow(props: {
   kind: NewKind | null;
   entry?: Entry;
   initial: string;
+  /** The name typed so far, when the row was shown elsewhere before (the folder appeared later). */
+  typed?: string | null;
+  onType?: (name: string) => void;
   suffix: string;
   hint: (name: string) => string;
   depth: number;
   onSubmit: (name: string) => Promise<string | null>;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(props.initial);
+  const [name, setName] = useState(props.typed ?? props.initial);
+  const wasTyped = props.typed != null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    ref.current?.focus();
-    ref.current?.select();
-  }, []);
+    const input = ref.current;
+    input?.focus();
+    // Typing goes on after what was typed; otherwise the proposed name is selected.
+    if (wasTyped) input?.setSelectionRange(input.value.length, input.value.length);
+    else input?.select();
+  }, [wasTyped]);
   const local = (n: string) => (n.trim() === "" ? "The name is empty" : n.includes("/") || n.includes("\\") ? "The name must not contain / or \\" : null);
   const submit = async () => {
     const problem = local(name);
@@ -805,6 +818,7 @@ function NameRow(props: {
             disabled={busy}
             onChange={(e) => {
               setName(e.target.value);
+              props.onType?.(e.target.value);
               setError(null);
             }}
             onKeyDown={(e) => {

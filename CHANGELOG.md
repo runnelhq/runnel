@@ -198,6 +198,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Name einer neuen Datei ging verloren** (Explorer): Wählte man „New“, bevor der Explorer die Dateien des Projekts
+  geladen hatte, rückte die Zeile für den Namen danach in ihren Ordner (z. B. `docs/`) und vergaß, was schon getippt
+  war; angelegt wurde dann `new-document.md` statt des getippten Namens. Der getippte Name bleibt jetzt erhalten.
 - **Warnungen in Projektdateien stoppen keine Läufe mehr** (Folge von S88): Eine reine Warnung beim Laden des
   Projekts, z. B. `requires` eines Plugins in einem Build ohne Version (`dev`), ließ `runnel run` mit Exit-Code 2
   abbrechen und galt im Server und bei den Triggern als Problem, obwohl `runnel validate` sie durchließ. Nur Fehler
