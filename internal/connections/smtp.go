@@ -14,6 +14,7 @@ var smtpDefinition = connection.Definition{
 	Type:        TypeSMTP,
 	Label:       "SMTP",
 	Category:    connection.CategoryNetwork,
+	Icon:        "mail",
 	Description: "A mail server for sending mails",
 	Config:      SMTP{},
 	Example: example("mail", "Office 365 mailbox that sends the reports", TypeSMTP,

@@ -2,6 +2,7 @@ package connections_test
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -24,6 +25,9 @@ func TestContract(t *testing.T) {
 			}
 			if d.Category != connection.CategoryDatabase && d.Category != connection.CategoryNetwork {
 				t.Errorf("category %q: database or network needed", d.Category)
+			}
+			if !slices.Contains(connection.Icons, d.Icon) {
+				t.Errorf("icon %q: one of %v needed", d.Icon, connection.Icons)
 			}
 			for what, text := range map[string]string{"Errors": d.Errors, "Test": d.Test} {
 				if strings.TrimSpace(text) == "" || !strings.HasSuffix(text, ".") {

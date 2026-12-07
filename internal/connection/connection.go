@@ -27,6 +27,8 @@ type Definition struct {
 	// Category groups the built-in types for the editor (tile colour): CategoryDatabase or
 	// CategoryNetwork; empty for plugins.
 	Category string
+	// Icon names the sign of the type in the editor: one of Icons; empty for plugins.
+	Icon string
 	// Config is the struct the fields under with: are decoded into; fields for secrets
 	// have the format runnel-secret.
 	Config any
@@ -55,12 +57,16 @@ const (
 	CategoryNetwork  = "network"
 )
 
+// Icons are the signs the editor draws for connection types (Definition.Icon).
+var Icons = []string{"database", "database-file", "globe", "mail", "server"}
+
 // Descriptor is the description of a connection type for checks and the editor.
 type Descriptor struct {
 	Type        string         `json:"type"`
 	Label       string         `json:"label"`
 	Description string         `json:"description"`
 	Category    string         `json:"category,omitempty"`
+	Icon        string         `json:"icon,omitempty"`
 	Schema      *schema.Schema `json:"schema"`
 	Example     string         `json:"example,omitempty"`
 	Errors      string         `json:"errors,omitempty"`
@@ -96,7 +102,7 @@ func (r *Registry) Register(d Definition) {
 		}
 	}
 	r.defs[d.Type] = d
-	r.desc[d.Type] = Descriptor{Type: d.Type, Label: d.Label, Description: d.Description, Category: d.Category, Schema: s,
+	r.desc[d.Type] = Descriptor{Type: d.Type, Label: d.Label, Description: d.Description, Category: d.Category, Icon: d.Icon, Schema: s,
 		Example: d.Example, Errors: d.Errors, Test: d.Test, Plugin: d.Plugin}
 }
 

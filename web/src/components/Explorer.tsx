@@ -24,7 +24,7 @@ import { useConnections } from "../reference";
 import { Dialog } from "./Dialog";
 import { ChevronIcon, CollapseAllIcon, ConnectionIcon, CopyIcon, FolderIcon, GotoFileIcon, KindIcon, SearchIcon, MoveIcon, PauseIcon, PipelineIcon, PlugIcon, PlusIcon, ProjectIcon, ReloadIcon, TrashIcon, WorkflowIcon } from "./Icons";
 import { usePlugins, type PluginInfo } from "../plugins";
-import { refreshCatalog } from "../catalog";
+import { refreshCatalog, useConnectionTypes } from "../catalog";
 
 /** Changes of the project files made in the explorer, for the tabs (E11). */
 export interface ExplorerChanges {
@@ -138,6 +138,8 @@ export function Explorer(props: {
   const triggers = useTriggers(props.tree);
   // Connections and triggers show their type (mockups S39b, E20).
   const connectionTypes = new Map([...(connections ?? []).map((c) => [c.file, c.type] as const), ...(triggers?.triggers ?? []).map((t) => [t.file, t.type] as const)]);
+  const catalogTypes = useConnectionTypes();
+  const connectionIcons = new Map([...catalogTypes].map(([type, c]) => [type, c.icon] as const));
   // Plugins show their version and state (mockup S52).
   const { info: pluginsInfo, reload: reloadPlugins } = usePlugins(props.tree);
   // Approvals live outside the project (runnel plugins trust in a terminal): checked again
@@ -448,6 +450,7 @@ export function Explorer(props: {
             onSubmit={submit}
             onCancel={() => setEditing(null)}
             connectionTypes={connectionTypes}
+            connectionIcons={connectionIcons}
             triggersOff={!!triggers?.off}
             plugins={plugins}
             reveal={props.reveal ?? null}
@@ -607,6 +610,8 @@ function Node(props: {
   onCancel: () => void;
   /** Types of the connection and trigger files by path, for their sign and tag (mockups S39b, E20). */
   connectionTypes: Map<string, string>;
+  /** The sign of each connection type by type (catalog). */
+  connectionIcons: Map<string, string | undefined>;
   /** Triggers are off in this editor (runnel serve --no-triggers, mockup E37): their type gets a pause symbol. */
   triggersOff?: boolean;
   /** The plugins by folder (plugins/<name>), with version and state (mockup S52). */
@@ -713,7 +718,7 @@ function Node(props: {
           <span className="w-3" />
         )}
         <span className={selected ? "text-accent-foreground" : "text-muted-foreground"}>
-          {isPluginDir ? <PlugIcon /> : isDir ? <FolderIcon /> : connectionType ? <ConnectionIcon type={connectionType} /> : <KindIcon kind={entry.kind} />}
+          {isPluginDir ? <PlugIcon /> : isDir ? <FolderIcon /> : connectionType ? <ConnectionIcon icon={props.connectionIcons.get(connectionType)} /> : <KindIcon kind={entry.kind} />}
         </span>
         <span className="truncate">{entry.name}</span>
         <span className="ml-auto inline-flex items-center gap-1">
@@ -906,7 +911,7 @@ function ContextMenu(props: {
     content = [
       <div key="l" className="label-caps px-2 pt-1.5 pb-0.5">New</div>,
       ...kindItems(),
-      item("Connection", <ConnectionIcon type="" />, props.onNewConnection, { hint: "connections/" }),
+      item("Connection", <ConnectionIcon />, props.onNewConnection, { hint: "connections/" }),
       sep("s1"),
       item("Folder", <FolderIcon />, () => props.onCreate("folder", "")),
       ...(props.projectMissing ? [item("Project file", <ProjectIcon />, props.onCreateProject, { hint: projectFile })] : []),

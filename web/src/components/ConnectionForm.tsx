@@ -74,7 +74,7 @@ export function ConnectionForm(props: {
       <div className="mx-auto max-w-170 px-7 pt-4 pb-10">
         <div className="mb-1 flex items-center gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-md text-white" style={{ background: connectionColor(types.get(data.type)?.category, types.get(data.type)?.plugin) }}>
-            <ConnectionIcon type={data.type} width={20} height={20} />
+            <ConnectionIcon icon={types.get(data.type)?.icon} width={20} height={20} />
           </span>
           <div className="min-w-0">
             <h2 className="m-0 text-lg font-semibold">{data.name}</h2>

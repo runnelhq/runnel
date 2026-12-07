@@ -9,6 +9,7 @@ var sqlServerDefinition = connection.Definition{
 	Type:        TypeSQLServer,
 	Label:       "SQL Server",
 	Category:    connection.CategoryDatabase,
+	Icon:        "database",
 	Description: "A Microsoft SQL Server database, with a user or with the Windows account Runnel runs as",
 	Config:      SQLServer{},
 	Example: example("erp-db", "ERP database", TypeSQLServer,

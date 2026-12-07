@@ -17,8 +17,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   (größere in Teilen), eine ersetzte Datei behält ihre Versionen; `transfer.delete` löscht in den Papierkorb.
   „Test connection“ listet den obersten Ordner. Wildcards vergleichen bei `m365` ohne Groß/klein, wie SharePoint.
   Beispiel: `examples/transfer/workflows/sharepoint-zips.workflow.yaml`.
-- **Kategorie der Connection-Typen im Katalog:** `runnel catalog --json` nennt je eingebautem Connection-Typ
-  `category` (`database` oder `network`).
+- **Kategorie und Zeichen der Connection-Typen im Katalog:** `runnel catalog --json` nennt je eingebautem Connection-Typ
+  `category` (`database` oder `network`) und `icon` (Zeichen im Editor).
 - **Datei schnell öffnen und im Projekt suchen** (E28): Strg+P öffnet ein Feld über alle Dateien des Projekts mit
   unscharfer Suche über Name und Pfad, bei leerem Feld die zuletzt geöffneten Dateien. Strg+Umschalt+F (oder die Lupe
   im Explorer) öffnet den Tab „Search“ im Panel unten: Text oder regulärer Ausdruck, Groß/klein und ganzes Wort, Filter

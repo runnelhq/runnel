@@ -4924,6 +4924,7 @@
       "label": "FTP",
       "description": "A server for file transfer over FTP without encryption; only with insecure: true",
       "category": "network",
+      "icon": "server",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4987,6 +4988,7 @@
       "label": "FTPS",
       "description": "A server for file transfer over FTP with TLS",
       "category": "network",
+      "icon": "server",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5070,6 +5072,7 @@
       "label": "HTTP API",
       "description": "An HTTP API with its base address and sign-in, e.g. a REST API",
       "category": "network",
+      "icon": "globe",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5242,6 +5245,7 @@
       "label": "Microsoft 365",
       "description": "SharePoint Online or OneDrive through Microsoft Graph, signed in as an application",
       "category": "network",
+      "icon": "server",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5328,6 +5332,7 @@
       "label": "PostgreSQL",
       "description": "A PostgreSQL database",
       "category": "database",
+      "icon": "database",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5406,6 +5411,7 @@
       "label": "SFTP",
       "description": "A server for file transfer over SSH",
       "category": "network",
+      "icon": "server",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5483,6 +5489,7 @@
       "label": "SMTP",
       "description": "A mail server for sending mails",
       "category": "network",
+      "icon": "mail",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5629,6 +5636,7 @@
       "label": "SQLite",
       "description": "A database in a single file, e.g. for local data and tests",
       "category": "database",
+      "icon": "database-file",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5662,6 +5670,7 @@
       "label": "SQL Server",
       "description": "A Microsoft SQL Server database, with a user or with the Windows account Runnel runs as",
       "category": "database",
+      "icon": "database",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
