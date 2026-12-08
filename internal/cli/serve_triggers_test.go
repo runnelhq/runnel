@@ -41,7 +41,7 @@ func serveExample(t *testing.T, dir string) served {
 		select {
 		case <-done:
 		case <-time.After(10 * time.Second):
-			t.Error("server did not stop")
+			notStopped(t, "server did not stop", &out)
 		}
 	})
 	s := served{out: &out}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/pprof"
 	"strings"
 	"sync"
 	"testing"
@@ -30,6 +31,20 @@ func (b *syncBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buf.String()
+}
+
+// notStopped reports that the server did not stop in time, with its output and the
+// stacks of all goroutines: the failure is rare (Windows runners) and shows where the
+// server hangs only this way.
+func notStopped(t *testing.T, msg string, outs ...*syncBuffer) {
+	t.Helper()
+	var b strings.Builder
+	for _, out := range outs {
+		b.WriteString(out.String())
+	}
+	var stacks bytes.Buffer
+	_ = pprof.Lookup("goroutine").WriteTo(&stacks, 1)
+	t.Errorf("%s; output:\n%s\ngoroutines:\n%s", msg, b.String(), stacks.String())
 }
 
 var listenPattern = regexp.MustCompile(`Listening on (http://127\.0\.0\.1:\d+)`)
@@ -71,7 +86,7 @@ func TestServe(t *testing.T) {
 			t.Errorf("exit code %d, output %q", code, out.String())
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("server did not stop after cancel")
+		notStopped(t, "server did not stop after cancel", &out, &errOut)
 	}
 }
 
@@ -129,7 +144,7 @@ func TestServeStopTimeout(t *testing.T) {
 					t.Errorf("exit code %d, output %q", code, out.String())
 				}
 			case <-time.After(10 * time.Second):
-				t.Fatal("server did not stop")
+				notStopped(t, "server did not stop", &out, &errOut)
 			}
 		})
 	}
@@ -178,7 +193,7 @@ func TestServeWithoutProject(t *testing.T) {
 			t.Errorf("exit code %d, output %q", code, out.String())
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("server did not stop")
+		notStopped(t, "server did not stop", &out, &errOut)
 	}
 }
 
