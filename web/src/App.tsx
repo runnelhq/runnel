@@ -23,7 +23,7 @@ import { PanelsContext, PropertiesWidth, useLayoutWidths, usePanels } from "./pa
 import { LayoutSwitches } from "./components/LayoutSwitches";
 import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
-import { blockName, fetchTree, fullPath, kindOf, movedPath, setProjectFiles, type Entry } from "./files";
+import { blockKindOf, blockName, fetchTree, fullPath, kindOf, movedPath, setProjectFiles, type Entry } from "./files";
 import type { RunView } from "./run";
 import { runsTab, useRunningCount } from "./runs";
 import { useTriggers } from "./forms";
@@ -230,7 +230,7 @@ export function App(props: { openFirst?: string }) {
   const allFiles = useMemo(() => [...files].sort(), [files]);
   // Building blocks are found by name in the files of the project (ADR 0032), also where the tree is not at hand.
   useEffect(() => setProjectFiles(files), [files]);
-  const runFiles = useMemo(() => [...files].filter((p) => p.endsWith(".workflow.yaml") || p.endsWith(".pipeline.yaml")).sort(), [files]);
+  const runFiles = useMemo(() => [...files].filter((p) => blockKindOf(p) === "workflow" || blockKindOf(p) === "pipeline").sort(), [files]);
   // The editor starts with the remembered tabs (E35); without any, with the README.md of the
   // project (E17). A file given at the start comes as the active tab.
   const started = useRef(false);

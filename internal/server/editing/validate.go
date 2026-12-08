@@ -287,12 +287,13 @@ func (api *API) validatePipeline(name string, data []byte) (*model.Pipeline, map
 		return nil, nil, diags, nil
 	}
 	diags = append(diags, p.Validate()...)
-	diags = append(diags, api.duplicateName(name)...)
+	blocks := api.blocks()
+	diags = append(diags, duplicateName(name, blocks)...)
 	var schemas map[string]pipeline.TransformSchemas
 	if !diags.HasErrors() && api.Transforms != nil {
 		schemas = pipeline.Schemas(p, pipeline.Options{Registry: check.WithPluginTransforms(api.Transforms, api.Proj.Dir)})
 	}
-	project, _ := model.LoadProject(api.Proj.Dir) // for the connections; a project with errors still counts
+	project, _ := api.loadProject(blocks) // for the connections; a project with errors still counts
 	return p, schemas, check.Pipeline(p, diags, api.Transforms, project), nil
 }
 
@@ -308,9 +309,10 @@ func (api *API) validate(name string, data []byte) (*model.Workflow, model.Error
 		return nil, diags, nil
 	}
 	diags = append(diags, wf.Validate()...)
-	diags = append(diags, api.duplicateName(name)...)
+	blocks := api.blocks()
+	diags = append(diags, duplicateName(name, blocks)...)
 
-	p, err := model.LoadProject(api.Proj.Dir)
+	p, err := api.loadProject(blocks)
 	if projectDiags, ok := errors.AsType[model.Errors](err); ok {
 		diags = append(diags, projectDiags...)
 		if projectDiags.HasErrors() {
@@ -323,7 +325,7 @@ func (api *API) validate(name string, data []byte) (*model.Workflow, model.Error
 		diags = append(diags, p.Warnings...)
 	}
 	diags, err = check.Workflow(wf, diags, check.WorkflowCheck{Variables: p != nil, Project: p, Registry: api.Registry,
-		ProjectDir: api.Proj.Dir, File: filepath.Join(api.Proj.Dir, filepath.FromSlash(name))})
+		ProjectDir: api.Proj.Dir, Blocks: blocks, File: filepath.Join(api.Proj.Dir, filepath.FromSlash(name))})
 	if err != nil {
 		return nil, nil, err
 	}

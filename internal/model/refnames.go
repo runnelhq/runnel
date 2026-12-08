@@ -11,8 +11,8 @@ import (
 // workflow or pipeline by its name (the file name without the ending), never by a path.
 // Workflows and pipelines are separate namespaces.
 
-// IsDynamic reports whether a value holds ${…} or {{ … }}: a name only known when the
-// action runs (ADR 0017).
+// IsDynamic reports whether a value holds ${…} or {{ … }}: a value only known at run
+// time, e.g. a name only known when the action runs (ADR 0017).
 func IsDynamic(value string) bool {
 	return strings.Contains(value, "${") || strings.Contains(value, "{{")
 }

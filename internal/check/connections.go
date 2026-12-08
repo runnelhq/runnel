@@ -146,9 +146,17 @@ func (s Steps) connections(fn func(i int, path, name string, types []string)) {
 	}
 }
 
-func dynamicName(name string) bool {
-	return strings.Contains(name, "${") || strings.Contains(name, "{{")
+// ConnectionNames calls fn for every fixed or dynamic connection name of the steps: the
+// step as "action <id> (<type>)" or "transform <id> (<type>)", the path of the field
+// (e.g. $.actions[2].with.connection) and the name.
+func (s Steps) ConnectionNames(fn func(step, path, name string)) {
+	s.connections(func(i int, path, name string, _ []string) {
+		fn(fmt.Sprintf("%s %s (%s)", s.noun, s.ids[i], s.types[i]), path, name)
+	})
 }
+
+// ErrorAt returns the position of a path in the file of the steps.
+func (s Steps) ErrorAt(path string) *model.Error { return s.errorAt(path, "") }
 
 // checkConnectionRefs reports connections named by the steps that the project does not
 // have or whose type does not fit; names with ${…} or {{ … }} are checked when the run
@@ -157,7 +165,7 @@ func checkConnectionRefs(s Steps, p *model.Project) model.Errors {
 	var errs model.Errors
 	s.connections(func(i int, path, name string, types []string) {
 		id := s.ids[i]
-		if dynamicName(name) {
+		if model.IsDynamic(name) {
 			errs = append(errs, s.warningAt(path, "%s %q: the connection is only known when the run starts; it is checked then", s.noun, id))
 			return
 		}
@@ -179,7 +187,7 @@ func checkConnectionRefs(s Steps, p *model.Project) model.Errors {
 func ResolveConnections(s Steps, resolve connection.Resolver) model.Errors {
 	var errs model.Errors
 	s.connections(func(i int, path, name string, _ []string) {
-		if dynamicName(name) {
+		if model.IsDynamic(name) {
 			return
 		}
 		if _, err := resolve(context.Background(), name); err != nil {

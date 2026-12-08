@@ -20,9 +20,6 @@ import (
 // KindTrigger is the kind of the files *.trigger.yaml.
 const KindTrigger = "Trigger"
 
-// TriggersDir is the folder runnel init suggests for triggers.
-const TriggersDir = "triggers"
-
 // Trigger types (KONZEPT, chapter 2.7): cron (roadmap S37), file and interval (S38),
 // http (S38a, ADR 0018).
 const (

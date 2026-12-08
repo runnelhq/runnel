@@ -23,6 +23,9 @@ import (
 const (
 	WorkflowsDir    = "workflows"
 	PipelinesDir    = "pipelines"
+	EnvironmentsDir = "environments"
+	ConnectionsDir  = "connections"
+	TriggersDir     = "triggers"
 	ExampleWorkflow = WorkflowsDir + "/hello.workflow.yaml"
 	Environment     = "dev"
 	gitKeep         = ".gitkeep"
@@ -114,11 +117,11 @@ func DefaultName(dir string) string {
 func Files(name string) []File {
 	return []File{
 		{Path: model.ProjectFile, Content: projectYAML(name)},
-		{Path: model.EnvironmentsDir + "/" + model.FileName(model.KindEnvironment, Environment), Content: environmentYAML},
+		{Path: EnvironmentsDir + "/" + model.FileName(model.KindEnvironment, Environment), Content: environmentYAML},
 		{Path: ExampleWorkflow, Content: workflowYAML},
 		{Path: PipelinesDir + "/"},
-		{Path: model.TriggersDir + "/"},
-		{Path: model.ConnectionsDir + "/"},
+		{Path: TriggersDir + "/"},
+		{Path: ConnectionsDir + "/"},
 		{Path: ".gitignore", Content: gitignore},
 	}
 }

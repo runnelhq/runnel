@@ -18,8 +18,6 @@ const (
 	// ProjectFile is the fixed file in the project folder (ADR 0032): the anchor by which
 	// Runnel finds the folder.
 	ProjectFile = "project.yaml"
-	// EnvironmentsDir is the folder runnel init suggests for environments.
-	EnvironmentsDir = "environments"
 )
 
 // Project is the content of project.yaml plus the environments of the project.

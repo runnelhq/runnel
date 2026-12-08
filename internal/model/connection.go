@@ -10,11 +10,9 @@ import (
 // <name>.connection.yaml anywhere in the project (ADR 0032). The fields under with:
 // depend on the type; their schema comes from the registry of connection types
 // (internal/connection), which also checks them (check.Connections).
-const (
-	KindConnection = "Connection"
-	// ConnectionsDir is the folder runnel init suggests for connections.
-	ConnectionsDir = "connections"
-)
+
+// KindConnection is the kind of a connection file.
+const KindConnection = "Connection"
 
 // Connection is the content of a file <name>.connection.yaml.
 type Connection struct {

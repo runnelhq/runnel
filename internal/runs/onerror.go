@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -90,7 +89,7 @@ func StartFailure(projectDir, path string, data []byte, trigger, env string, noO
 	finished := run.StartedAt
 	run.FinishedAt = &finished
 	var own string
-	if strings.HasSuffix(path, ".pipeline.yaml") {
+	if model.KindOf(path) == model.KindPipeline {
 		run.Kind = "pipeline"
 		if p, _ := model.ReadPipeline(path, data); p != nil {
 			run.Name, own = p.Name, p.Settings.OnError

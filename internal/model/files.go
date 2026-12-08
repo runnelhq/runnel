@@ -1,6 +1,7 @@
 package model
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -414,4 +415,30 @@ func readBlocks[T any](b *Blocks, kind string, read func(file string, data []byt
 		out = append(out, v)
 	}
 	return out, errs, nil
+}
+
+// Stamp describes the state of files of the project for caches and reloading: size and
+// time of project.yaml and of the files of the kinds in content, and the paths of the
+// files of the kinds in paths (a building block added, removed, renamed or moved changes
+// the stamp, ADR 0032).
+func (b *Blocks) Stamp(content, paths []string) string {
+	h := sha256.New()
+	_, _ = fmt.Fprintf(h, "%s\x00", b.Dir)
+	stat := func(f string) {
+		if info, err := os.Stat(f); err == nil {
+			_, _ = fmt.Fprintf(h, "%s %d %d\x00", f, info.Size(), info.ModTime().UnixNano())
+		}
+	}
+	stat(filepath.Join(b.Dir, ProjectFile))
+	for _, kind := range content {
+		for _, f := range b.Files(kind) {
+			stat(f)
+		}
+	}
+	for _, kind := range paths {
+		for _, f := range b.Files(kind) {
+			_, _ = fmt.Fprintf(h, "%s\x00", f)
+		}
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))
 }

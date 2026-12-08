@@ -9,10 +9,8 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -586,30 +584,13 @@ func (s *Scheduler) currentSig() string {
 // trigger file added, changed, removed or moved is noticed. A project folder that cannot
 // be walked (e.g. too many entries) gives the error, so that Reload reports it.
 func (s *Scheduler) signature() string {
-	var b strings.Builder
-	add := func(files []string) {
-		for _, f := range files {
-			if info, err := os.Stat(f); err == nil {
-				fmt.Fprintf(&b, "%s %d %d\n", f, info.Size(), info.ModTime().UnixNano())
-			}
-		}
-	}
-	add([]string{filepath.Join(s.opts.Dir, model.ProjectFile)})
 	blocks, err := model.ScanProject(s.opts.Dir)
 	if err != nil {
-		b.WriteString(err.Error())
-		return b.String()
+		return err.Error()
 	}
-	add(blocks.Files(model.KindEnvironment))
-	add(blocks.Files(model.KindTrigger))
 	// The targets by name (ADR 0032): a workflow or pipeline added, removed, renamed or
 	// moved changes the file a trigger starts.
-	for _, kind := range []string{model.KindWorkflow, model.KindPipeline} {
-		for _, f := range blocks.Files(kind) {
-			fmt.Fprintf(&b, "%s\n", f)
-		}
-	}
-	return b.String()
+	return blocks.Stamp([]string{model.KindEnvironment, model.KindTrigger}, []string{model.KindWorkflow, model.KindPipeline})
 }
 
 // List returns the triggers with their next time and last result.

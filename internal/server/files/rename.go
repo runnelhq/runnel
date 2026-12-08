@@ -10,7 +10,6 @@ import (
 
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
-	"github.com/runnelhq/runnel/internal/schema"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
 )
@@ -335,11 +334,7 @@ func (api *API) workflowRefs(p string, found lookup, conns bool) []Reference {
 	}
 	refs := onErrorRef(p, wf.Settings.OnError, wf.ErrorAt, found)
 	if conns {
-		refs = append(refs, connectionRefs(p, wf.ErrorAt, "actions", "action", api.actionSchema, found, func(yield func(id, typ string, with map[string]any)) {
-			for _, a := range wf.Actions {
-				yield(a.ID, a.Type, a.With)
-			}
-		})...)
+		refs = append(refs, connectionRefs(p, check.WorkflowSteps(wf, check.WithPlugins(api.Registry, api.Proj.Dir)), found)...)
 	}
 	for i, a := range wf.Actions {
 		kind := check.CallKinds[a.Type]
@@ -360,23 +355,6 @@ func (api *API) workflowRefs(p string, found lookup, conns bool) []Reference {
 	return refs
 }
 
-// actionSchema and transformSchema return the schema of a step type (nil if unknown).
-func (api *API) actionSchema(typ string) *schema.Schema {
-	if api.Registry == nil {
-		return nil
-	}
-	d, _ := check.WithPlugins(api.Registry, api.Proj.Dir).Descriptor(typ)
-	return d.Schema
-}
-
-func (api *API) transformSchema(typ string) *schema.Schema {
-	if api.Transforms == nil {
-		return nil
-	}
-	d, _ := check.WithPluginTransforms(api.Transforms, api.Proj.Dir).Descriptor(typ)
-	return d.Schema
-}
-
 // pipelineRefs returns the places of the pipeline file p that refer by name to the
 // files asked about: settings.onError and connections.
 func (api *API) pipelineRefs(p string, found lookup, conns bool) []Reference {
@@ -392,35 +370,17 @@ func (api *API) pipelineRefs(p string, found lookup, conns bool) []Reference {
 	if !conns {
 		return refs
 	}
-	return append(refs, connectionRefs(p, pl.ErrorAt, "transforms", "transform", api.transformSchema, found, func(yield func(id, typ string, with map[string]any)) {
-		for _, t := range pl.Transforms {
-			yield(t.ID, t.Type, t.With)
-		}
-	})...)
+	return append(refs, connectionRefs(p, check.PipelineSteps(pl, check.WithPluginTransforms(api.Transforms, api.Proj.Dir)), found)...)
 }
 
 // connectionRefs returns the steps of a file whose fields of format runnel-connection
 // name one of the connections asked about with a fixed name.
-func connectionRefs(file string, errorAt func(path, format string, args ...any) *model.Error, list, noun string,
-	schemaOf func(typ string) *schema.Schema, found lookup, steps func(yield func(id, typ string, with map[string]any))) []Reference {
+func connectionRefs(file string, steps check.Steps, found lookup) []Reference {
 	var refs []Reference
-	i := 0
-	steps(func(id, typ string, with map[string]any) {
-		defer func() { i++ }()
-		sc := schemaOf(typ)
-		if sc == nil {
-			return
-		}
-		for _, p := range sc.Properties {
-			v, ok := with[p.Name].(string)
-			if !ok || p.Schema.Format != schema.FormatConnection {
-				continue
-			}
-			if target, ok := found(model.KindConnection, v); ok {
-				at := fmt.Sprintf("$.%s[%d].with.%s", list, i, p.Name)
-				refs = append(refs, Reference{File: file, What: fmt.Sprintf("%s %s (%s)", noun, id, typ), Field: "connection", Target: target, Value: v,
-					Line: errorAt(at, "").Pos.Line})
-			}
+	steps.ConnectionNames(func(step, path, name string) {
+		if target, ok := found(model.KindConnection, name); ok {
+			refs = append(refs, Reference{File: file, What: step, Field: "connection", Target: target, Value: name,
+				Line: steps.ErrorAt(path).Pos.Line})
 		}
 	})
 	return refs
