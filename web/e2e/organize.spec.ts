@@ -2,18 +2,18 @@ import { expect, test, type Page } from "@playwright/test";
 import { editorText } from "./editor";
 
 // Organizing the project (mockup design/mockups/e12-organize.html): moving files with
-// "Move to…" and by dragging, updating the references of other files, triggers in
-// subfolders. Against the server on a temporary copy of examples/hello (e2e/serve-copy.mjs).
-// The folder sorts after workflows/, so that new triggers of other specs keep their target.
+// "Move to…" and by dragging, renaming with an offer to update the references of other
+// files by name (ADR 0032), building blocks in any folder. Against the server on a
+// temporary copy of examples/hello (e2e/serve-copy.mjs).
 test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const dir = "zz-organize";
 const files: Record<string, string> = {
-  [`${dir}/count.pipeline.yaml`]: "kind: Pipeline\napiVersion: runnel/v1\nname: count\ntransforms:\n  - { id: rows, type: core.generate-rows, with: { count: 3 } }\n",
-  [`${dir}/main.workflow.yaml`]: `kind: Workflow\napiVersion: runnel/v1\nname: main\nactions:\n  - { id: start, type: core.start }\n  - { id: count, type: core.run-pipeline, with: { pipeline: ${dir}/count.pipeline.yaml } }\nlinks:\n  - { from: start, to: count }\n`,
+  [`${dir}/organize-count.pipeline.yaml`]: "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - { id: rows, type: core.generate-rows, with: { count: 3 } }\n",
+  [`${dir}/organize-main.workflow.yaml`]: `kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n  - { id: count, type: core.run-pipeline, with: { pipeline: organize-count } }\nlinks:\n  - { from: start, to: count }\n`,
   [`${dir}/organize-notes.csv`]: "a;b\n",
-  [`triggers/${dir}/main.yaml`]: `kind: Trigger\napiVersion: runnel/v1\nname: organize-main\ntype: interval\ntarget: ${dir}/main.workflow.yaml\nenabled: false\nwith:\n  every: 1h\n`,
+  [`triggers/${dir}/organize-main.trigger.yaml`]: `kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: organize-main\nenabled: false\nwith:\n  every: 1h\n`,
 };
 
 const tree = (page: Page) => page.getByRole("tree", { name: "Project files" });
@@ -27,22 +27,29 @@ test.beforeAll(async ({ request }) => {
 });
 
 test.afterAll(async ({ request }) => {
-  for (const f of ["triggers/zz-organize/main.yaml", "zz-organize/start.workflow.yaml", "zz-organize/main.workflow.yaml", "zz-organize/shared/count.pipeline.yaml", "zz-organize/shared/organize-notes.csv"]) {
+  for (const f of [
+    "triggers/zz-organize/organize-main.trigger.yaml",
+    "zz-organize/organize-start.workflow.yaml",
+    "zz-organize/organize-main.workflow.yaml",
+    "zz-organize/shared/organize-count.pipeline.yaml",
+    "zz-organize/shared/organize-notes.csv",
+    "zz-organize/organize-crm.connection.yaml",
+  ]) {
     await request.delete(`/api/v1/files/${f}`, { headers: { "If-Match": "*" } });
   }
   for (const f of ["triggers/zz-organize", "zz-organize/shared", "zz-organize"]) await request.delete(`/api/v1/folders/${f}`);
 });
 
-test("moves a file to a new folder and updates the references", async ({ page }) => {
+test("moves a file to a new folder without changing references", async ({ page }) => {
   await page.goto("/");
-  await row(page, "count.pipeline.yaml").click({ button: "right" });
-  await page.getByRole("menu", { name: "Actions for count.pipeline.yaml" }).getByRole("menuitem", { name: "Move to…" }).click();
-  const move = page.getByRole("dialog", { name: "Move count.pipeline.yaml" });
+  await row(page, "organize-count.pipeline.yaml").click({ button: "right" });
+  await page.getByRole("menu", { name: "Actions for organize-count.pipeline.yaml" }).getByRole("menuitem", { name: "Move to…" }).click();
+  const move = page.getByRole("dialog", { name: "Move organize-count.pipeline.yaml" });
   // The current folder can only be chosen to create a folder in it.
   await move.getByRole("option", { name: dir, exact: true }).click();
   await expect(move.getByRole("button", { name: "Move", exact: true })).toBeDisabled();
   await move.getByRole("option", { name: "(project)", exact: true }).click();
-  await expect(move).toContainText("New path: count.pipeline.yaml");
+  await expect(move).toContainText("New path: organize-count.pipeline.yaml");
   // The new folder is created in the selected one.
   await move.getByRole("button", { name: "New folder" }).click();
   const name = move.getByRole("textbox", { name: "Name of the new folder" });
@@ -53,45 +60,58 @@ test("moves a file to a new folder and updates the references", async ({ page })
   await name.fill("shared");
   await name.press("Enter");
   await expect(move.getByRole("option", { name: `${dir}/shared` })).toHaveAttribute("aria-selected", "true");
-  await expect(move).toContainText(`New path: ${dir}/shared/count.pipeline.yaml`);
+  await expect(move).toContainText(`New path: ${dir}/shared/organize-count.pipeline.yaml`);
   await move.getByRole("button", { name: "Move", exact: true }).click();
 
-  const refs = page.getByRole("dialog", { name: "Update the references?" });
-  await expect(refs).toContainText(`count.pipeline.yaml moves to ${dir}/shared/count.pipeline.yaml. 1 file refers to it by its old path:`);
-  await expect(refs.getByTestId("references")).toContainText(`${dir}/main.workflow.yaml – action count (core.run-pipeline)`);
-  await expect(refs.locator("del")).toHaveText(`${dir}/count.pipeline.yaml`);
-  await expect(refs.locator("ins")).toHaveText(`${dir}/shared/count.pipeline.yaml`);
-  await refs.getByRole("button", { name: "Move and update 1 reference" }).click();
-
+  // The name stays (ADR 0032): the workflow that calls it by name is not asked about.
   await expect(row(page, "shared")).toBeVisible();
-  await expect(tree(page).getByRole("treeitem", { name: "shared" }).getByRole("treeitem", { name: "count.pipeline.yaml" })).toBeVisible();
-  expect(await text(page, `${dir}/main.workflow.yaml`)).toContain(`{ pipeline: ${dir}/shared/count.pipeline.yaml }`);
+  await expect(tree(page).getByRole("treeitem", { name: "shared" }).getByRole("treeitem", { name: "organize-count.pipeline.yaml" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Update the references?" })).toHaveCount(0);
+  expect(await text(page, `${dir}/organize-main.workflow.yaml`)).toContain("{ pipeline: organize-count }");
 });
 
-test("reads triggers in subfolders and renames their target", async ({ page }) => {
+test("reads triggers in subfolders and renames the workflow they start", async ({ page }) => {
   await page.goto("/");
   // The trigger in triggers/zz-organize/ is a trigger file without problems (the folder
   // below the top level starts closed).
   await tree(page).getByRole("treeitem", { name: "triggers" }).getByRole("treeitem", { name: dir }).locator(":scope > div").click();
-  await tree(page).getByRole("treeitem", { name: "triggers" }).getByRole("treeitem", { name: "main.yaml" }).click();
-  await expect(page.getByRole("tab", { name: /main\.yaml/ })).toHaveAttribute("aria-selected", "true");
+  await tree(page).getByRole("treeitem", { name: "triggers" }).getByRole("treeitem", { name: "organize-main.trigger.yaml" }).click();
+  await expect(page.getByRole("tab", { name: /organize-main\.trigger\.yaml/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("kind")).toHaveText("Trigger");
   await expect(page.getByTestId("error-count")).toHaveCount(0);
 
-  // Renaming the workflow offers to change the trigger's target.
-  await row(page, "main.workflow.yaml").press("F2");
-  const input = tree(page).getByRole("textbox", { name: "New name of main.workflow.yaml" });
-  await input.fill("start");
+  // Renaming the workflow offers to change the name in the trigger.
+  await row(page, "organize-main.workflow.yaml").press("F2");
+  const input = tree(page).getByRole("textbox", { name: "New name of organize-main.workflow.yaml" });
+  await input.fill("organize-start");
   await input.press("Enter");
   const refs = page.getByRole("dialog", { name: "Update the references?" });
-  await expect(refs).toContainText(`main.workflow.yaml is renamed to ${dir}/start.workflow.yaml`);
-  await expect(refs.getByTestId("references")).toContainText(`triggers/${dir}/main.yaml – target`);
+  await expect(refs).toContainText(`organize-main.workflow.yaml is renamed to ${dir}/organize-start.workflow.yaml. 1 file refers to it by its old name:`);
+  await expect(refs.getByTestId("references")).toContainText(`triggers/${dir}/organize-main.trigger.yaml – trigger`);
+  await expect(refs.locator("del")).toHaveText("organize-main");
+  await expect(refs.locator("ins")).toHaveText("organize-start");
   await refs.getByRole("button", { name: "Rename and update 1 reference" }).click();
-  await expect(row(page, "start.workflow.yaml")).toBeVisible();
-  expect(await text(page, `triggers/${dir}/main.yaml`)).toContain(`target: ${dir}/start.workflow.yaml\n`);
+  await expect(row(page, "organize-start.workflow.yaml")).toBeVisible();
+  expect(await text(page, `triggers/${dir}/organize-main.trigger.yaml`)).toContain("workflow: organize-start\n");
   // The open tab of the trigger shows the new text.
   await page.getByRole("button", { name: "YAML", exact: true }).click();
-  await expect.poll(() => editorText(page)).toContain(`target: ${dir}/start.workflow.yaml`);
+  await expect.poll(() => editorText(page)).toContain("workflow: organize-start");
+});
+
+// Building blocks go into any folder (ADR 0032): New connection… in the menu of a folder.
+test("creates a connection in the folder of its topic", async ({ page, request }) => {
+  await page.goto("/");
+  // The folder in the project folder, not triggers/zz-organize.
+  await tree(page).getByRole("treeitem", { name: dir, exact: true }).last().locator(":scope > div").first().click({ button: "right" });
+  await page.getByRole("menu", { name: `Actions for ${dir}` }).getByRole("menuitem", { name: "New connection…" }).click();
+  const dialog = page.getByRole("dialog", { name: "New connection" });
+  await dialog.getByRole("textbox", { name: "Name" }).fill("organize-crm");
+  await expect(dialog).toContainText(`Creates ${dir}/organize-crm.connection.yaml`);
+  await dialog.getByRole("radio", { name: /SQLite/ }).click();
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByTestId("connection-form").getByRole("heading", { name: "organize-crm" })).toBeVisible();
+  expect(await (await request.get(`/api/v1/files/${dir}/organize-crm.connection.yaml`)).text()).not.toContain("name:");
+  await expect(tree(page).getByRole("treeitem", { name: "organize-crm.connection.yaml" })).toContainText("sqlite");
 });
 
 test("moves a file by dragging it onto a folder", async ({ page }) => {
@@ -100,7 +120,7 @@ test("moves a file by dragging it onto a folder", async ({ page }) => {
   await expect(tree(page).getByRole("treeitem", { name: "shared" }).getByRole("treeitem", { name: "organize-notes.csv" })).toBeVisible();
   expect(await text(page, `${dir}/shared/organize-notes.csv`)).toBe("a;b\n");
   // Dropping into its own folder changes nothing.
-  await row(page, "organize-notes.csv").dragTo(row(page, "count.pipeline.yaml"));
+  await row(page, "organize-notes.csv").dragTo(row(page, "organize-count.pipeline.yaml"));
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(tree(page).getByRole("treeitem", { name: "shared" }).getByRole("treeitem", { name: "organize-notes.csv" })).toBeVisible();
 });

@@ -16,13 +16,6 @@
         "runnel/v1"
       ]
     },
-    "name": {
-      "type": "string",
-      "description": "Name of the plugin; must match its folder under plugins/",
-      "examples": [
-        "iban"
-      ]
-    },
     "version": {
       "type": "string",
       "description": "Version of the plugin (SemVer), e.g. 1.2.0",
@@ -55,7 +48,6 @@
   "required": [
     "kind",
     "apiVersion",
-    "name",
     "version",
     "namespace",
     "executable"

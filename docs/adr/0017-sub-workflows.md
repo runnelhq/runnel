@@ -23,14 +23,16 @@ ADR 0012 beschreibt einen Workflow dagegen über seine `parameters` und `outputs
   `{{ results.import.output.ROWS }}`. Scheitert das Kind, scheitert die Action mit dessen Fehler; ein Abbruch des
   Aufrufers bricht das Kind ab.
 - **Pfade** sind relativ zum Projektordner (wie in ADR 0008 und in der Datei-API des Editors); ohne Projekt relativ zum
-  Ordner der aufrufenden Datei. Seit S25b nur Dateien im Projektordner (ADR 0008, Nachtrag S25b).
+  Ordner der aufrufenden Datei. Seit S25b nur Dateien im Projektordner (ADR 0008, Nachtrag S25b). *Überholt durch
+  [ADR 0032](0032-einheitliche-dateien-und-namen.md): Aufgerufen wird über den Namen, nicht über einen Pfad (Nachtrag
+  2026-12-08).*
 - **Log:** Die Meldungen des Kinds erscheinen im Log der aufrufenden Action mit Präfix `<workflow>/<action>: ` und
   derselben Stufe; Start und Ende der Kind-Actions als Debug. Das Kind hat eine eigene Lauf-ID, erzeugt aber keine
   eigenen Ereignisse für Editor und Server (Lauf-Historie mit `parent_run_id` folgt mit S26).
 - **Prüfung:** Aufrufe mit festem Pfad prüfen `runnel validate`, der Editor und der Start eines Laufs vorab: Datei
   vorhanden und lesbar, Parameter deklariert, Pflichtparameter gesetzt, feste Werte passend zum Typ, kein Selbstaufruf
   (auch über andere Workflows). Pfade und Werte mit `${…}` oder `{{ … }}` werden beim Ausführen der Action geprüft;
-  auch dort wird ein Selbstaufruf erkannt und abgelehnt.
+  auch dort wird ein Selbstaufruf erkannt und abgelehnt. *Seit ADR 0032 Namen statt Pfade (Nachtrag 2026-12-08).*
 
 ## Konsequenzen
 
@@ -46,3 +48,12 @@ ADR 0012 beschreibt einen Workflow dagegen über seine `parameters` und `outputs
 `core.run-pipeline` folgt denselben Regeln (nur Parameter, Pfade, Log mit Präfix `<pipeline>/<transform>: `, Prüfung
 fester Aufrufe vorab). Ergebnis sind statt `outputs` die Zähler der Transforms: `output.transforms.<id>.read`,
 `.written`, `.errors` und die Summe `output.errors`. Ein Selbstaufruf ist nicht möglich, weil Pipelines nichts aufrufen.
+
+## Nachtrag 2026-12-08 (ADR 0032): Namen statt Pfade
+
+`core.run-workflow` und `core.run-pipeline` nennen das Ziel über seinen **Namen** (Dateiname ohne Endung), nicht über
+einen Pfad: `workflow: import-region`, `pipeline: customers` ([ADR 0032](0032-einheitliche-dateien-und-namen.md),
+Abschnitt 3). Ein Pfad ist ein Fehler mit Hinweis (`workflow "workflows/import.workflow.yaml" is a path; use the name:
+import`), ein unbekannter Name bekommt einen Vorschlag. Namen mit `${…}` oder `{{ … }}` werden wie bisher erst beim
+Ausführen aufgelöst. Ohne Projekt gelten die Bausteine im Ordner der aufrufenden Datei. Der Präfix im Log ist der Name
+des Kinds (`<workflow>/<action>: `). Die übrigen Regeln (nur Parameter, Ergebnis, Prüfung, kein Selbstaufruf) bleiben.

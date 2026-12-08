@@ -21,7 +21,7 @@ func TestScheduledTask(t *testing.T) {
 		"ok":   "{ id: log, type: core.log, with: { message: scheduled } }",
 		"fail": "{ id: log, type: core.abort, with: { message: scheduled } }",
 	} {
-		content := "kind: Workflow\napiVersion: runnel/v1\nname: " + name + "\nactions:\n" +
+		content := "kind: Workflow\napiVersion: runnel/v1\nactions:\n" +
 			"  - { id: start, type: core.start }\n  - " + action + "\nlinks:\n  - { from: start, to: log }\n"
 		if err := os.WriteFile(filepath.Join(dir, name+".workflow.yaml"), []byte(content), 0o644); err != nil {
 			t.Fatal(err)

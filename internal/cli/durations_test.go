@@ -31,7 +31,7 @@ func TestDurationVariables(t *testing.T) {
 		t.Errorf("run: exit code %d\n%s%s", code, out, errOut)
 	}
 	// A value of the variable that is not a duration: the run does not start.
-	want := `test.workflow.yaml:10:14: error: action "slow" timeout: invalid duration "soon" (examples: 30s, 5m, 2h, 1h30m)`
+	want := `test.workflow.yaml:9:14: error: action "slow" timeout: invalid duration "soon" (examples: 30s, 5m, 2h, 1h30m)`
 	if code, out, errOut := run(t, "run", "--param", "T=soon", file); code != 2 || !strings.Contains(errOut, want) {
 		t.Errorf("run with T=soon: exit code %d, want 2 and %q\n%s%s", code, want, out, errOut)
 	}
@@ -41,7 +41,7 @@ func TestDurationVariables(t *testing.T) {
 	}
 	// A variable that is not defined: the run does not start.
 	file = writeWorkflow(t, strings.Replace(durationsWorkflow, "%s", "${LIMIT}", 1))
-	want = `test.workflow.yaml:10:14: error: action "slow" timeout: variable "LIMIT" is undefined`
+	want = `test.workflow.yaml:9:14: error: action "slow" timeout: variable "LIMIT" is undefined`
 	if code, out, errOut := run(t, "run", file); code != 2 || !strings.Contains(errOut, want) {
 		t.Errorf("run with an undefined variable: exit code %d, want 2 and %q\n%s%s", code, want, out, errOut)
 	}

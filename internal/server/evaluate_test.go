@@ -16,7 +16,6 @@ import (
 
 const evalWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: eval
 parameters:
   - { name: ORDERS, type: int, default: "7" }
 actions:

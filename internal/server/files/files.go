@@ -57,7 +57,7 @@ type ProjectInfo struct {
 	DefaultEnvironment string `json:"defaultEnvironment,omitempty"`
 	// History is how long ended runs are kept (S26c), for the list of runs (S26e1).
 	History HistoryInfo `json:"history"`
-	// OnError is the error workflow of the project (ADR 0027), for "Project default" in
+	// OnError is the name of the error workflow of the project (ADR 0027, 0032), for "Project default" in
 	// the settings of workflows and pipelines (S72b); empty if none is set.
 	OnError string `json:"onError,omitempty"`
 	// DefaultJoin is settings.defaultJoin (ADR 0003), for the join chips and choices of the
@@ -143,23 +143,15 @@ func sortTree(e *Entry) {
 	}
 }
 
-// Kind classifies a project file by its path.
+// Kind classifies a project file by its path: building blocks by the ending of the
+// file name (ADR 0032), project.yaml only in the project folder, then by extension.
 func Kind(p string) string {
+	if kind := model.KindOf(p); kind != "" {
+		return strings.ToLower(kind) // by the ending of the file name (ADR 0032)
+	}
 	switch {
-	case strings.HasSuffix(p, ".workflow.yaml"):
-		return "workflow"
-	case strings.HasSuffix(p, ".pipeline.yaml"):
-		return "pipeline"
 	case p == model.ProjectFile:
 		return "project"
-	case path.Dir(p) == model.EnvironmentsDir && strings.HasSuffix(p, ".yaml"):
-		return "environment"
-	case model.IsTriggerFile(p):
-		return "trigger"
-	case path.Dir(p) == model.ConnectionsDir && strings.HasSuffix(p, ".yaml"):
-		return "connection"
-	case path.Base(p) == model.PluginFileName && path.Dir(path.Dir(p)) == model.PluginsDir:
-		return "plugin" // plugins/<name>/plugin.yaml (S52b1)
 	case strings.EqualFold(path.Ext(p), ".md"):
 		return "document"
 	case imageTypes[strings.ToLower(path.Ext(p))] != "":

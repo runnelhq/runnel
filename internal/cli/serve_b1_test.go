@@ -20,10 +20,10 @@ func b1Project(t *testing.T) string {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
 		"project.yaml":                "kind: Project\napiVersion: runnel/v1\nname: p\n",
-		"workflows/job.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nname: job\nparameters:\n  - { name: FILE }\nactions:\n  - { id: start, type: core.start }\n",
-		"triggers/inbox.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: inbox\ntype: file\ntarget: workflows/job.workflow.yaml\n" +
+		"workflows/job.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nparameters:\n  - { name: FILE }\nactions:\n  - { id: start, type: core.start }\n",
+		"triggers/inbox.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: file\nworkflow: job\n" +
 			"with:\n  folder: inbox\n  pattern: \"*.csv\"\n  param: FILE\n",
-		"triggers/hook.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: hook\ntype: http\ntarget: workflows/job.workflow.yaml\n" +
+		"triggers/hook.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: job\n" +
 			"with:\n  method: POST\n  path: /hook\n  auth: none\n",
 		"inbox/a.csv": "x\n",
 	})

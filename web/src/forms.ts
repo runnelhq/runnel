@@ -33,7 +33,9 @@ export interface TriggerData {
   name: string;
   type: string;
   description?: string;
-  target: string;
+  /** What the trigger starts, by name (ADR 0032): a workflow or a pipeline. */
+  workflow?: string;
+  pipeline?: string;
   environment?: string;
   enabled?: boolean;
   params: Record<string, unknown>;
@@ -97,6 +99,10 @@ export interface TriggerInfo {
   name: string;
   file: string;
   type: string;
+  /** The workflow or pipeline it starts, by name (ADR 0032). */
+  workflow?: string;
+  pipeline?: string;
+  /** The file of the workflow or pipeline ("" if unknown). */
   target: string;
   enabled: boolean;
   next?: string;

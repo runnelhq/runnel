@@ -16,9 +16,9 @@ func historyProject(t *testing.T, settings string) (dir, historyDir string) {
 	dir = filepath.Join(t.TempDir(), "proj")
 	for name, content := range map[string]string{
 		"project.yaml": "kind: Project\napiVersion: runnel/v1\nname: proj\n" + settings,
-		"workflows/ok.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nname: ok\nactions:\n  - { id: start, type: core.start }\n" +
+		"workflows/ok.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n" +
 			"  - { id: say, type: core.log, with: { message: hello } }\nlinks:\n  - { from: start, to: say }\n",
-		"workflows/bad.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nname: bad\nactions:\n  - { id: start, type: core.start }\n" +
+		"workflows/bad.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n" +
 			"  - { id: stop, type: core.abort, with: { message: no } }\nlinks:\n  - { from: start, to: stop }\n",
 	} {
 		p := filepath.Join(dir, filepath.FromSlash(name))

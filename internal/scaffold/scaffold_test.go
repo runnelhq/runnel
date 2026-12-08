@@ -117,7 +117,7 @@ func TestCreateForceKeepsFiles(t *testing.T) {
 		}
 	}
 	write(model.ProjectFile, own)
-	write("triggers/nightly.yaml", "x")
+	write("triggers/nightly.trigger.yaml", "x")
 	res, err := Create(dir, Options{Name: "demo", Force: true})
 	if err != nil {
 		t.Fatal(err)

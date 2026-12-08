@@ -3,7 +3,6 @@ package runs
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -31,8 +30,8 @@ type Failure struct {
 	Run Run
 	// Action is the id of the first failed action or transform; empty if none.
 	Action string
-	// Target is the error workflow, relative to the project with "/".
-	Target string
+	// Workflow is the name of the error workflow (ADR 0032); ErrorWorkflowFile finds it.
+	Workflow string
 }
 
 // onErrorOf returns the error workflow of a run (ADR 0027): none for runs of the editor
@@ -42,15 +41,30 @@ func onErrorOf(trigger string, noOnError bool, p *model.Project, own, path strin
 	if trigger == "" || trigger == TriggerError || noOnError {
 		return ""
 	}
-	if own != "" && own != model.OnErrorNone && model.OnErrorTarget(nil, own) == filepath.ToSlash(filepath.Clean(filepath.FromSlash(path))) {
+	if own != "" && model.KindOf(path) != model.KindPipeline && own == model.NameOf(path) {
 		own = ""
 	}
-	return model.OnErrorTarget(p, own)
+	return model.OnErrorWorkflow(p, own)
 }
 
-// FailureOf describes a failed run for its error workflow target.
-func FailureOf(d Detail, target string) Failure {
-	f := Failure{Run: d.Run, Target: target}
+// ErrorWorkflowFile returns the file of the error workflow name: the workflow of that
+// name in the project dir (or, without a project, in the folder dir of the failed file),
+// relative to dir with "/".
+func ErrorWorkflowFile(dir, name string) (string, error) {
+	blocks, err := model.ScanProject(dir)
+	if err != nil {
+		return "", err
+	}
+	x, err := blocks.Resolve(model.KindWorkflow, name)
+	if err != nil {
+		return "", err
+	}
+	return x.Path, nil
+}
+
+// FailureOf describes a failed run for its error workflow (its name).
+func FailureOf(d Detail, name string) Failure {
+	f := Failure{Run: d.Run, Workflow: name}
 	f.Run.Params, f.Run.Outputs, f.Run.LinkRows = nil, nil, nil // not passed on (ADR 0027, Sicherheit)
 	var first *time.Time
 	for _, a := range d.Actions {
@@ -91,8 +105,8 @@ func StartFailure(projectDir, path string, data []byte, trigger, env string, noO
 	if projectDir != "" {
 		project, _ = model.LoadProject(projectDir) // a project with errors still names its error workflow
 	}
-	target := onErrorOf(trigger, noOnError, project, own, path)
-	return Failure{Run: run, Target: target}, target != ""
+	name := onErrorOf(trigger, noOnError, project, own, path)
+	return Failure{Run: run, Workflow: name}, name != ""
 }
 
 // Params returns the values of the FAILED_… parameters the error workflow declares.
@@ -118,14 +132,14 @@ func rfc3339(t *time.Time) string {
 	return t.Format(time.RFC3339)
 }
 
-// ErrorSpec returns the spec of the run of the error workflow of f (file on disk, data
-// its content): the declared FAILED_… parameters, trigger error, the failed run as
-// parent and its environment. The caller sets the registries, the observer, the history
-// and the local secret store.
-func ErrorSpec(f Failure, projectDir, file string, data []byte) prepare.Spec {
-	spec := prepare.Spec{Name: f.Target, File: file, Data: data,
+// ErrorSpec returns the spec of the run of the error workflow of f (rel its file
+// relative to the project, file on disk, data its content): the declared FAILED_…
+// parameters, trigger error, the failed run as parent and its environment. The caller
+// sets the registries, the observer, the history and the local secret store.
+func ErrorSpec(f Failure, projectDir, rel, file string, data []byte) prepare.Spec {
+	spec := prepare.Spec{Name: rel, File: file, Data: data,
 		ProjectDir: projectDir, Env: f.Run.Environment, Trigger: TriggerError, Parent: f.Run.ID, Params: map[string]string{}}
-	if w, err := model.ParseWorkflow(f.Target, data); err == nil {
+	if w, err := model.ParseWorkflow(file, data); err == nil {
 		spec.Params = f.Params(w.Parameters)
 	}
 	return spec
@@ -167,12 +181,12 @@ func (q *ErrorQueue) Add(f Failure) {
 	defer q.mu.Unlock()
 	switch {
 	case q.closed:
-		q.warn(fmt.Sprintf("on error: shutting down, %s not started for %s", f.Target, f.Describe()))
+		q.warn(fmt.Sprintf("on error: shutting down, %s not started for %s", f.Workflow, f.Describe()))
 	case !q.busy:
 		q.busy = true
 		go q.loop(f)
 	case len(q.waiting) >= MaxOnErrorQueue:
-		q.warn(fmt.Sprintf("on-error queue full: %s not started for %s (%d failures waiting)", f.Target, f.Describe(), len(q.waiting)))
+		q.warn(fmt.Sprintf("on-error queue full: %s not started for %s (%d failures waiting)", f.Workflow, f.Describe(), len(q.waiting)))
 	default:
 		q.waiting = append(q.waiting, f)
 	}
@@ -210,7 +224,7 @@ func (q *ErrorQueue) Close() {
 	}
 	q.closed = true
 	for _, f := range q.waiting {
-		q.warn(fmt.Sprintf("on error: shutting down, %s not started for %s", f.Target, f.Describe()))
+		q.warn(fmt.Sprintf("on error: shutting down, %s not started for %s", f.Workflow, f.Describe()))
 	}
 	q.waiting = nil
 }

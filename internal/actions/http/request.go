@@ -62,7 +62,7 @@ var requestDefinition = action.Definition{
 
 type requestAction struct {
 	Method      string             `json:"method" doc:"HTTP method" schema:"enum=GET|POST|PUT|PATCH|DELETE|HEAD,default=GET"`
-	Connection  string             `json:"connection" doc:"Connection of the API (a file in connections/) with base address and sign-in; empty: url is a full address" schema:"connection=http,example=shop-api"`
+	Connection  string             `json:"connection" doc:"Connection of the API (the name of a file <name>.connection.yaml) with base address and sign-in; empty: url is a full address" schema:"connection=http,example=shop-api"`
 	URL         string             `json:"url" doc:"Address with http:// or https://, e.g. https://api.example.com/orders; with connection relative to its baseUrl, e.g. orders" schema:"example=https://api.example.com/orders"`
 	Query       map[string]string  `json:"query" doc:"Query parameters, added to the address with encoding, e.g. status: open"`
 	Headers     map[string]string  `json:"headers" doc:"Headers of the request, e.g. Accept; tokens belong into a connection, never into the file"`

@@ -36,7 +36,7 @@ type ExpressionsResponse struct {
 type VariableDoc struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
-	// Source is the file that sets the value, e.g. "project.yaml" or "environments/dev.yaml".
+	// Source is the file that sets the value, e.g. "project.yaml" or "environments/dev.environment.yaml".
 	Source string `json:"source"`
 }
 
@@ -59,8 +59,9 @@ func (api *API) ServeExpressions(w http.ResponseWriter, _ *http.Request) {
 		vars[name] = VariableDoc{Name: name, Value: v, Source: model.ProjectFile}
 	}
 	if env, err := p.SelectEnvironment(""); err == nil && env != nil {
+		file, _ := p.Blocks.Find(model.KindEnvironment, env.Name)
 		for name, v := range env.Variables {
-			vars[name] = VariableDoc{Name: name, Value: v, Source: "environments/" + env.Name + ".yaml"}
+			vars[name] = VariableDoc{Name: name, Value: v, Source: file.Path}
 		}
 	}
 	for _, v := range vars {

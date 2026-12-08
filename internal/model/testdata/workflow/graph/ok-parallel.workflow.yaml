@@ -1,7 +1,6 @@
 # Parallel branches joined again; loop link back for retries. No problems expected.
 kind: Workflow
 apiVersion: runnel/v1
-name: ok-parallel
 actions:
   - { id: start, type: core.start }
   - { id: a, type: core.log }

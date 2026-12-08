@@ -4,7 +4,6 @@
 #   runnel run examples/database/pipelines/totals.pipeline.yaml
 kind: Pipeline
 apiVersion: runnel/v1
-name: totals
 transforms:
   - id: read
     type: db.table-input

@@ -8,7 +8,6 @@
 # - The outputs use ?. and ??, because "folder" and "copy" do not run when the inbox is empty.
 kind: Workflow
 apiVersion: runnel/v1
-name: archive
 parameters:
   - name: INBOX
     description: Folder with the incoming order files

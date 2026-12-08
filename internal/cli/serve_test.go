@@ -98,7 +98,7 @@ func TestServeStopTimeout(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
 		"project.yaml": "kind: Project\napiVersion: runnel/v1\nname: p\n",
-		"workflows/wait.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nname: wait\nparameters:\n  - { name: D }\n" +
+		"workflows/wait.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nparameters:\n  - { name: D }\n" +
 			"actions:\n  - { id: start, type: core.start }\n  - { id: wait, type: core.wait, with: { duration: \"${D}\" } }\n" +
 			"links:\n  - { from: start, to: wait }\n",
 	})
@@ -203,7 +203,7 @@ func TestServeErrors(t *testing.T) {
 	// --environment must name an environment of the project (ADR 0031).
 	project := triggerProject(t, nil)
 	code, _, errOut = run(t, "serve", "--port", "0", "--history-dir", t.TempDir(), "--environment", "prod", project)
-	if code != 1 || !strings.Contains(errOut, `environment "prod" not found: the project has no environments (files in environments/)`) {
+	if code != 1 || !strings.Contains(errOut, `environment "prod" not found: the project has no environments (files *.environment.yaml)`) {
 		t.Errorf("unknown environment: exit code %d, stderr %q", code, errOut)
 	}
 	code, _, errOut = run(t, "serve", "--port", "0", "--environment", "prod", t.TempDir())

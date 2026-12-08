@@ -65,7 +65,7 @@ func setup(t testing.TB, triggers map[string]string) (string, *fake, *Scheduler,
 	dir := t.TempDir()
 	files := map[string]string{
 		"project.yaml":                "kind: Project\napiVersion: runnel/v1\nname: p\n",
-		"workflows/job.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nname: job\nparameters:\n  - { name: FILE }\n  - { name: FILES, type: json }\nactions:\n  - { id: start, type: core.start }\n",
+		"workflows/job.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nparameters:\n  - { name: FILE }\n  - { name: FILES, type: json }\nactions:\n  - { id: start, type: core.start }\n",
 	}
 	for name, content := range triggers {
 		files["triggers/"+name] = content
@@ -91,14 +91,15 @@ func write(t testing.TB, dir, name, content string) {
 	}
 }
 
-func cronTrigger(name, schedule, extra string) string {
-	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\nname: %s\ntype: cron\ntarget: workflows/job.workflow.yaml\n%swith:\n  schedule: %q\n  timezone: UTC\n%s",
-		name, "", schedule, extra)
+// cronTrigger is the text of a cron trigger; its name is the name of its file.
+func cronTrigger(_, schedule, extra string) string {
+	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: job\nwith:\n  schedule: %q\n  timezone: UTC\n%s",
+		schedule, extra)
 }
 
 // Runs start when they are due, once per due time; the clock is simulated.
 func TestSchedulerStartsDueRuns(t *testing.T) {
-	_, f, s, now := setup(t, map[string]string{"every.yaml": cronTrigger("every", "*/15 * * * *", "")})
+	_, f, s, now := setup(t, map[string]string{"every.trigger.yaml": cronTrigger("every", "*/15 * * * *", "")})
 	next := s.Tick(*now)
 	if f.count() != 0 || !next.Equal(time.Date(2026, 11, 20, 10, 15, 0, 0, time.UTC)) {
 		t.Fatalf("before: %d runs, next %v", f.count(), next)
@@ -117,7 +118,7 @@ func TestSchedulerStartsDueRuns(t *testing.T) {
 		t.Fatalf("late: %d runs, next %v", f.count(), next)
 	}
 	list := s.List()
-	if len(list) != 1 || list[0].Last == nil || list[0].Last.RunID != "run-2" || list[0].File != "triggers/every.yaml" || !list[0].Next.Equal(next) {
+	if len(list) != 1 || list[0].Last == nil || list[0].Last.RunID != "run-2" || list[0].File != "triggers/every.trigger.yaml" || !list[0].Next.Equal(next) {
 		t.Errorf("list %+v", list)
 	}
 }
@@ -125,8 +126,8 @@ func TestSchedulerStartsDueRuns(t *testing.T) {
 // overlap: skip does not start a run while the previous one runs; allow does.
 func TestSchedulerOverlap(t *testing.T) {
 	_, f, s, now := setup(t, map[string]string{
-		"skip.yaml":  cronTrigger("skip", "* * * * *", ""),
-		"allow.yaml": cronTrigger("allow", "* * * * *", "  overlap: allow\n"),
+		"skip.trigger.yaml":  cronTrigger("skip", "* * * * *", ""),
+		"allow.trigger.yaml": cronTrigger("allow", "* * * * *", "  overlap: allow\n"),
 	})
 	*now = time.Date(2026, 11, 20, 10, 1, 0, 0, time.UTC)
 	s.Tick(*now)
@@ -156,11 +157,11 @@ func TestSchedulerOverlap(t *testing.T) {
 // Disabled triggers and triggers with problems do not start runs; a failed start is recorded.
 func TestSchedulerDisabledAndProblems(t *testing.T) {
 	_, f, s, now := setup(t, map[string]string{
-		"off.yaml":     cronTrigger("off", "* * * * *", "") + "enabled: false\n",
-		"missing.yaml": strings.Replace(cronTrigger("missing", "* * * * *", ""), "workflows/job.workflow.yaml", "workflows/none.workflow.yaml", 1),
-		"on.yaml":      cronTrigger("on", "* * * * *", ""),
+		"off.trigger.yaml":     cronTrigger("off", "* * * * *", "") + "enabled: false\n",
+		"missing.trigger.yaml": strings.Replace(cronTrigger("missing", "* * * * *", ""), "workflow: job", "workflow: none", 1),
+		"on.trigger.yaml":      cronTrigger("on", "* * * * *", ""),
 	})
-	if p := s.Problems(); len(p) != 1 || !strings.Contains(p.Error(), "target workflows/none.workflow.yaml not found") {
+	if p := s.Problems(); len(p) != 1 || !strings.Contains(p.Error(), `missing.trigger.yaml:4:11: unknown workflow "none"`) {
 		t.Errorf("problems %v", p)
 	}
 	if !strings.Contains(strings.Join(f.logs, "\n"), "triggers: 1 active, 1 disabled, 1 with problems") {
@@ -178,8 +179,8 @@ func TestSchedulerDisabledAndProblems(t *testing.T) {
 // A warning in a file of the project (requires of a plugin in a development build) keeps
 // no trigger from starting; only errors do.
 func TestSchedulerProjectWarning(t *testing.T) {
-	dir, f, s, now := setup(t, map[string]string{"every.yaml": cronTrigger("every", "* * * * *", "")})
-	write(t, dir, "plugins/hello/plugin.yaml", "kind: Plugin\napiVersion: runnel/v1\nname: hello\nversion: 1.0.0\nrequires: \">=1.0\"\nnamespace: hello\nexecutable: x\n")
+	dir, f, s, now := setup(t, map[string]string{"every.trigger.yaml": cronTrigger("every", "* * * * *", "")})
+	write(t, dir, "plugins/hello/hello.plugin.yaml", "kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nrequires: \">=1.0\"\nnamespace: hello\nexecutable: x\n")
 	s.Reload()
 	if p := s.Problems(); len(p) != 0 {
 		t.Errorf("problems %v", p)
@@ -193,11 +194,11 @@ func TestSchedulerProjectWarning(t *testing.T) {
 
 // Changed trigger files are picked up: a new schedule applies from now on.
 func TestSchedulerReload(t *testing.T) {
-	dir, f, s, now := setup(t, map[string]string{"t.yaml": cronTrigger("t", "0 12 * * *", "")})
+	dir, f, s, now := setup(t, map[string]string{"t.trigger.yaml": cronTrigger("t", "0 12 * * *", "")})
 	sig := s.currentSig()
-	write(t, dir, "triggers/t.yaml", cronTrigger("t", "0 11 * * *", ""))
+	write(t, dir, "triggers/t.trigger.yaml", cronTrigger("t", "0 11 * * *", ""))
 	// The modification time may not change within the resolution of the file system.
-	if err := os.Chtimes(filepath.Join(dir, "triggers/t.yaml"), time.Now().Add(time.Minute), time.Now().Add(time.Minute)); err != nil {
+	if err := os.Chtimes(filepath.Join(dir, "triggers/t.trigger.yaml"), time.Now().Add(time.Minute), time.Now().Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if s.signature() == sig {
@@ -209,19 +210,77 @@ func TestSchedulerReload(t *testing.T) {
 	}
 }
 
-func intervalTrigger(name, every, extra string) string {
-	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\nname: %s\ntype: interval\ntarget: workflows/job.workflow.yaml\nwith:\n  every: %s\n%s", name, every, extra)
+// Trigger files are found in any folder of the project (ADR 0032): a new one in another
+// folder, a moved one and a second one with a used name are noticed on reload.
+func TestSchedulerTriggersAnywhere(t *testing.T) {
+	dir, f, s, now := setup(t, map[string]string{"t.trigger.yaml": cronTrigger("t", "0 12 * * *", "")})
+	sig := s.currentSig()
+	write(t, dir, "crm/import/nightly.trigger.yaml", cronTrigger("nightly", "0 11 * * *", ""))
+	if s.signature() == sig {
+		t.Fatal("the new trigger was not noticed")
+	}
+	s.Reload()
+	names := func() string {
+		var out []string
+		for _, tr := range s.List() {
+			out = append(out, tr.Name+"="+tr.File)
+		}
+		return strings.Join(out, " ")
+	}
+	if got := names(); got != "nightly=crm/import/nightly.trigger.yaml t=triggers/t.trigger.yaml" {
+		t.Errorf("triggers %s", got)
+	}
+	*now = time.Date(2026, 11, 20, 11, 0, 0, 0, time.UTC)
+	if s.Tick(*now); f.count() != 1 || f.started[0] != "nightly" {
+		t.Errorf("runs %v", f.started)
+	}
+
+	// Moved to another folder: the same trigger, found at its new place.
+	if err := os.Rename(filepath.Join(dir, "crm", "import", "nightly.trigger.yaml"), filepath.Join(dir, "nightly.trigger.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	s.Reload()
+	if got := names(); got != "nightly=nightly.trigger.yaml t=triggers/t.trigger.yaml" {
+		t.Errorf("after the move: %s", got)
+	}
+
+	// A second trigger with the same name: neither runs, both files are named.
+	write(t, dir, "other/nightly.trigger.yaml", cronTrigger("nightly", "0 13 * * *", ""))
+	s.Reload()
+	if got := names(); got != "t=triggers/t.trigger.yaml" {
+		t.Errorf("with a duplicate: %s", got)
+	}
+	var msgs []string
+	for _, p := range s.Problems() {
+		msgs = append(msgs, p.Error())
+	}
+	if got := strings.Join(msgs, "\n"); !strings.Contains(got, `nightly.trigger.yaml: trigger name "nightly" is also used by other/nightly.trigger.yaml`) ||
+		!strings.Contains(got, `other/nightly.trigger.yaml: trigger name "nightly" is also used by nightly.trigger.yaml`) {
+		t.Errorf("problems:\n%s", got)
+	}
+	// Hidden folders and plugin folders are left out.
+	write(t, dir, ".backup/x.trigger.yaml", cronTrigger("x", "0 1 * * *", ""))
+	write(t, dir, "plugins/iban/iban.plugin.yaml", "kind: Plugin\n")
+	write(t, dir, "plugins/iban/y.trigger.yaml", cronTrigger("y", "0 1 * * *", ""))
+	s.Reload()
+	if got := names(); got != "t=triggers/t.trigger.yaml" {
+		t.Errorf("hidden or in a plugin: %s", got)
+	}
 }
 
-func fileTrigger(name, extra string) string {
-	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\nname: %s\ntype: file\ntarget: workflows/job.workflow.yaml\nwith:\n  folder: inbox\n  pattern: \"*.csv\"\n  param: FILE\n%s", name, extra)
+func intervalTrigger(_, every, extra string) string {
+	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: job\nwith:\n  every: %s\n%s", every, extra)
+}
+
+func fileTrigger(_, extra string) string {
+	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\ntype: file\nworkflow: job\nwith:\n  folder: inbox\n  pattern: \"*.csv\"\n  param: FILE\n%s", extra)
 }
 
 // An interval trigger runs first one interval after the start, then at each interval;
 // reloading an unchanged trigger keeps its next time.
 func TestSchedulerInterval(t *testing.T) {
 	start := time.Date(2026, 11, 20, 10, 0, 30, 0, time.UTC)
-	dir, f, s, now := setup(t, map[string]string{"poll.yaml": intervalTrigger("poll", "10m", "")})
+	dir, f, s, now := setup(t, map[string]string{"poll.trigger.yaml": intervalTrigger("poll", "10m", "")})
 	if next := s.Tick(*now); f.count() != 0 || !next.Equal(start.Add(10*time.Minute)) {
 		t.Fatalf("at the start: %d runs, next %v", f.count(), next)
 	}
@@ -230,7 +289,7 @@ func TestSchedulerInterval(t *testing.T) {
 		t.Fatalf("after one interval: %d runs, next %v", f.count(), next)
 	}
 	// Another trigger file changes: the interval keeps its time.
-	write(t, dir, "triggers/other.yaml", cronTrigger("other", "0 0 1 1 *", ""))
+	write(t, dir, "triggers/other.trigger.yaml", cronTrigger("other", "0 0 1 1 *", ""))
 	*now = start.Add(15 * time.Minute)
 	s.Reload()
 	if next := s.Tick(*now); !next.Equal(start.Add(20 * time.Minute)) {
@@ -250,7 +309,7 @@ func pollFiles(s *Scheduler, now *time.Time) {
 // A file trigger starts one run per new file once the file is unchanged over two
 // checks; the path is given in the parameter. Changed files count again.
 func TestSchedulerFileEach(t *testing.T) {
-	dir, f, s, now := setup(t, map[string]string{"in.yaml": fileTrigger("in", "  overlap: allow\n")})
+	dir, f, s, now := setup(t, map[string]string{"in.trigger.yaml": fileTrigger("in", "  overlap: allow\n")})
 	inbox := filepath.Join(dir, "inbox")
 	write(t, dir, "inbox/b.csv", "1")
 	write(t, dir, "inbox/A.CSV", "1")
@@ -287,7 +346,7 @@ func TestSchedulerFileEach(t *testing.T) {
 		t.Errorf("changed file: %v", f.params)
 	}
 	last := s.List()[0].Last
-	if last == nil || last.RunID != "run-4" || len(last.Files) != 1 || !strings.Contains(strings.Join(f.logs, "\n"), `trigger "in": started workflows/job.workflow.yaml for b.csv, run run-4`) {
+	if last == nil || last.RunID != "run-4" || len(last.Files) != 1 || !strings.Contains(strings.Join(f.logs, "\n"), `trigger "in": started workflow job for b.csv, run run-4`) {
 		t.Errorf("last %+v, logs %v", last, f.logs)
 	}
 }
@@ -295,7 +354,7 @@ func TestSchedulerFileEach(t *testing.T) {
 // overlap (skip by default): while a run runs, ready files wait and are started one
 // after the other; a rejected start is tried again at the next check, logged once.
 func TestSchedulerFileOverlapAndErrors(t *testing.T) {
-	dir, f, s, now := setup(t, map[string]string{"in.yaml": fileTrigger("in", "")})
+	dir, f, s, now := setup(t, map[string]string{"in.trigger.yaml": fileTrigger("in", "")})
 	write(t, dir, "inbox/a.csv", "1")
 	write(t, dir, "inbox/b.csv", "1")
 	s.Tick(*now)
@@ -324,7 +383,7 @@ func TestSchedulerFileOverlapAndErrors(t *testing.T) {
 // mode: batch starts one run for all ready files with their paths as a JSON list;
 // existing: ignore leaves the files there at the start alone.
 func TestSchedulerFileBatchIgnore(t *testing.T) {
-	dir, f, s, now := setup(t, map[string]string{"in.yaml": strings.Replace(fileTrigger("in", "  mode: batch\n  existing: ignore\n"), "param: FILE", "param: FILES", 1)})
+	dir, f, s, now := setup(t, map[string]string{"in.trigger.yaml": strings.Replace(fileTrigger("in", "  mode: batch\n  existing: ignore\n"), "param: FILE", "param: FILES", 1)})
 	write(t, dir, "inbox/old.csv", "1")
 	s.Tick(*now)
 	pollFiles(s, now)
@@ -347,7 +406,7 @@ func TestSchedulerFileBatchIgnore(t *testing.T) {
 // A missing folder is logged once and watched again once it is there; reloading the
 // unchanged trigger keeps the processed files.
 func TestSchedulerFileFolderAndReload(t *testing.T) {
-	dir, f, s, now := setup(t, map[string]string{"in.yaml": fileTrigger("in", "")})
+	dir, f, s, now := setup(t, map[string]string{"in.trigger.yaml": fileTrigger("in", "")})
 	s.Tick(*now)
 	pollFiles(s, now)
 	if n := strings.Count(strings.Join(f.logs, "\n"), "inbox not found; trying again every 10s"); n != 1 {
@@ -359,7 +418,7 @@ func TestSchedulerFileFolderAndReload(t *testing.T) {
 	if f.count() != 1 || !strings.Contains(strings.Join(f.logs, "\n"), "can be read again") {
 		t.Fatalf("after creating the folder: %v %v", f.started, f.logs)
 	}
-	write(t, dir, "triggers/other.yaml", cronTrigger("other", "0 0 1 1 *", ""))
+	write(t, dir, "triggers/other.trigger.yaml", cronTrigger("other", "0 0 1 1 *", ""))
 	s.Reload()
 	pollFiles(s, now)
 	pollFiles(s, now)
@@ -374,8 +433,8 @@ func TestSchedulerFileFolderAndReload(t *testing.T) {
 // history: of a cron trigger goes with its runs (S26c); without it all runs are kept.
 func TestSchedulerHistory(t *testing.T) {
 	_, f, s, now := setup(t, map[string]string{
-		"a.yaml": cronTrigger("a", "*/15 * * * *", "  history: errors\n"),
-		"b.yaml": cronTrigger("b", "*/15 * * * *", ""),
+		"a.trigger.yaml": cronTrigger("a", "*/15 * * * *", "  history: errors\n"),
+		"b.trigger.yaml": cronTrigger("b", "*/15 * * * *", ""),
 	})
 	*now = s.Tick(*now)
 	s.Tick(*now)
@@ -387,5 +446,36 @@ func TestSchedulerHistory(t *testing.T) {
 	}
 	if len(got) != 2 || got["a"] != "errors" || got["b"] != "all" {
 		t.Errorf("history %v", got)
+	}
+}
+
+// A trigger names its workflow (ADR 0032): moving the workflow to another folder is
+// noticed and the trigger starts it at its new place; a removed workflow makes the
+// trigger a problem.
+func TestSchedulerTargetMoved(t *testing.T) {
+	dir, _, s, _ := setup(t, map[string]string{"on.trigger.yaml": cronTrigger("on", "* * * * *", "")})
+	if list := s.List(); len(list) != 1 || list[0].Workflow != "job" || list[0].Pipeline != "" || list[0].Target != "workflows/job.workflow.yaml" {
+		t.Fatalf("list %+v", list)
+	}
+	sig := s.signature()
+	if err := os.MkdirAll(filepath.Join(dir, "jobs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(dir, "workflows", "job.workflow.yaml"), filepath.Join(dir, "jobs", "job.workflow.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if s.signature() == sig {
+		t.Fatal("the move was not noticed")
+	}
+	s.Reload()
+	if list := s.List(); len(list) != 1 || list[0].Target != "jobs/job.workflow.yaml" {
+		t.Errorf("after the move: %+v", list)
+	}
+	if err := os.Rename(filepath.Join(dir, "jobs", "job.workflow.yaml"), filepath.Join(dir, "jobs", "other.workflow.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	s.Reload()
+	if p := s.Problems(); len(s.List()) != 0 || !strings.Contains(p.Error(), `on.trigger.yaml:4:11: unknown workflow "job"`) {
+		t.Errorf("after the rename: %+v %v", s.List(), p)
 	}
 }

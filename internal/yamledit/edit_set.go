@@ -127,12 +127,16 @@ func pathLines(indent, path string, value any) ([]string, error) {
 }
 
 // setDoc sets a field of the workflow or pipeline itself. A missing description is
-// added after the name, missing settings before the steps.
+// added after apiVersion (or kind), missing settings before the steps.
 func (e *editor) setDoc(f WorkflowField) error {
 	after := len(e.lines)
+	head := keyOf(e.top, "apiVersion")
+	if head == nil {
+		head = keyOf(e.top, "kind")
+	}
 	switch {
-	case f.Field == "description" && keyOf(e.top, "name") != nil:
-		after = maxLine(keyOf(e.top, "name"))
+	case f.Field == "description" && head != nil:
+		after = maxLine(head)
 	default:
 		for _, k := range []string{e.d.stepsKey, "links", "layout"} {
 			if next := keyOf(e.top, k); next != nil {

@@ -9,7 +9,7 @@ test.describe.configure({ mode: "serial" });
 const path = "workflows/encoded.workflow.yaml";
 const fileURL = `/api/v1/files/${path}`;
 const text = (name: string) =>
-  `apiVersion: runnel/v1\nkind: Workflow\nname: ${name}\n# Grüße – 5 € für Müller\nactions:\n  - id: start\n    type: core.start\n`;
+  `apiVersion: runnel/v1\nkind: Workflow\ndescription: ${name}\n# Grüße – 5 € für Müller\nactions:\n  - id: start\n    type: core.start\n`;
 
 /** Windows-1252: Latin-1 plus € (0x80) and – (0x96) for the test text. */
 const cp1252 = (s: string) => Buffer.from([...s].map((c) => (c === "€" ? 0x80 : c === "–" ? 0x96 : c.charCodeAt(0))));
@@ -34,13 +34,13 @@ async function open(page: Page) {
   await expect(page.getByTestId("yaml-editor")).toContainText("# Grüße – 5 € für Müller");
 }
 
-/** Types at the end of the line with the name of the workflow and waits until the editor shows it. */
+/** Types at the end of the line with the description of the workflow and waits until the editor shows it. */
 async function typeAfterName(page: Page, typed: string) {
-  const line = page.getByTestId("yaml-editor").locator(".cm-line", { hasText: "name: encoded" });
+  const line = page.getByTestId("yaml-editor").locator(".cm-line", { hasText: "description: encoded" });
   await line.click();
   await page.keyboard.press("End");
   await page.keyboard.type(typed);
-  await expect(line).toHaveText("name: encoded" + typed);
+  await expect(line).toHaveText("description: encoded" + typed);
 }
 
 /** Compares bytes as hex, so that a difference shows where it is (and the text as Latin-1). */
@@ -71,7 +71,7 @@ test("reports a character Windows-1252 cannot hold instead of saving", async ({ 
   await typeAfterName(page, "-Ж");
   await page.keyboard.press("Control+s");
   await expect(page.getByRole("alert")).toContainText(
-    'Could not save: the character "Ж" (U+0416) in line 3, column 15 cannot be saved in Windows-1252',
+    'Could not save: the character "Ж" (U+0416) in line 3, column 22 cannot be saved in Windows-1252',
   );
   // The file stays as it was; the changes stay unsaved.
   await expect(page.getByRole("tab", { name: /encoded\.workflow\.yaml/ })).toContainText("●");

@@ -1,6 +1,5 @@
 kind: Workflow
 apiVersion: runnel/v1
-name: vars
 parameters:
   - name: IMPORT_DATE
     default: "{{ formatDate(today(), 'yyyy-MM-dd') }}"

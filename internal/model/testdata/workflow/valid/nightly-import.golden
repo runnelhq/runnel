@@ -33,7 +33,7 @@
         "params": {
           "FILE": "${INBOX}\\customers_${IMPORT_DATE}.csv"
         },
-        "pipeline": "pipelines/customers-to-crm.pipeline.yaml"
+        "pipeline": "customers-to-crm"
       },
       "retry": {
         "attempts": 3,

@@ -8,7 +8,6 @@
 # Started from the editor or with "runnel run", http.response does nothing.
 kind: Workflow
 apiVersion: runnel/v1
-name: answer
 parameters:
   - name: NAME
     description: Who to greet

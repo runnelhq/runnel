@@ -6,7 +6,6 @@
 # runs once (join: first). Try: runnel run --param DELAY_B=oops …
 kind: Workflow
 apiVersion: runnel/v1
-name: parallel
 parameters:
   - name: DELAY_A
     default: 2s

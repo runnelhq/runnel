@@ -29,7 +29,6 @@ func TestMain(m *testing.M) {
 
 const waitWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: wait
 actions:
   - { id: start, type: core.start }
   - { id: wait, type: core.wait, with: { duration: 1h } }

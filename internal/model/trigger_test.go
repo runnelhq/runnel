@@ -12,9 +12,8 @@ import (
 
 const triggerSource = `kind: Trigger
 apiVersion: runnel/v1
-name: nightly
 type: cron
-target: workflows/import.workflow.yaml
+workflow: import
 environment: prod
 params:
   DAYS: 3
@@ -24,7 +23,7 @@ with:
 `
 
 func TestParseTrigger(t *testing.T) {
-	tr, err := ParseTrigger("triggers/nightly.yaml", []byte(triggerSource))
+	tr, err := ParseTrigger("triggers/nightly.trigger.yaml", []byte(triggerSource))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,8 +63,16 @@ func TestParseTriggerErrors(t *testing.T) {
 		{"type: cron", "type: file", `missing required field "folder"`},
 		{"type: cron", "type: file", `missing required field "param"`},
 		{"type: cron\n", "", `missing required field "type"`},
-		{"target: workflows/import.workflow.yaml", "target: data/in.csv", "must be a workflow (*.workflow.yaml) or pipeline (*.pipeline.yaml) file"},
-		{"target: workflows/import.workflow.yaml", "target: ../other/x.workflow.yaml", "must be a path inside the project"},
+		// A workflow or a pipeline, by name (ADR 0032).
+		{"workflow: import", "target: data/in.csv", `triggers/nightly.trigger.yaml:4:1: unknown field "target" (name what to start with workflow: <name> or pipeline: <name>)`},
+		{"workflow: import", "target: workflows/import.workflow.yaml", `unknown field "target" (name what to start by name instead of the path: workflow: import)`},
+		{"workflow: import", "target: ./p/count.pipeline.yaml", `unknown field "target" (name what to start by name instead of the path: pipeline: count)`},
+		{"workflow: import\n", "", `triggers/nightly.trigger.yaml:1:1: missing the workflow or pipeline to start: give workflow: <name> or pipeline: <name>`},
+		{"workflow: import", "workflow: import\npipeline: count", `triggers/nightly.trigger.yaml:5:11: a trigger starts either a workflow or a pipeline, not both; remove workflow or pipeline`},
+		{"workflow: import", "workflow: workflows/import.workflow.yaml", `triggers/nightly.trigger.yaml:4:11: workflow "workflows/import.workflow.yaml" is a path; use the name: import`},
+		{"workflow: import", "pipeline: ../x.pipeline.yaml", `pipeline "../x.pipeline.yaml" is a path; use the name: x`},
+		{"workflow: import", "workflow: Import", `invalid workflow name "Import" (lowercase letters, digits and -, starting with a letter)`},
+		{"workflow: import", "workflow: ${FLOW}", `invalid workflow name "${FLOW}"`},
 		{`"0 2 * * 1-5"`, `"0 25 * * *"`, `invalid schedule "0 25 * * *": end of range (25) above maximum (23)`},
 		{`"0 2 * * 1-5"`, `"@every 5m"`, "@every is not a schedule; repeating at a fixed interval follows with type interval"},
 		{`"0 2 * * 1-5"`, `"CRON_TZ=UTC 0 2 * * *"`, "set the time zone with timezone:"},
@@ -73,25 +80,39 @@ func TestParseTriggerErrors(t *testing.T) {
 		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  overlap: queue", "overlap: queue is not supported yet"},
 		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  overlap: never", `invalid overlap "never" (expected skip or allow)`},
 		{"  DAYS: 3", "  DAYS: \"{{ 1 + 2 }}\"", "parameter DAYS: expressions {{ … }} are not supported in triggers"},
-		{"name: nightly", "name: 9-nightly", `invalid trigger name "9-nightly"`},
 		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  period: 5m", `unknown field "period"`},
-		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUp: all", `triggers/nightly.yaml:12:12: invalid catchUp "all" (expected none or latest)`},
-		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUpWithin: 2d", `triggers/nightly.yaml:12:18: catchUpWithin: invalid duration "2d"`},
-		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUpWithin: 169h", "triggers/nightly.yaml:12:18: catchUpWithin must be at most 168h (7 days)"},
+		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUp: all", `triggers/nightly.trigger.yaml:11:12: invalid catchUp "all" (expected none or latest)`},
+		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUpWithin: 2d", `triggers/nightly.trigger.yaml:11:18: catchUpWithin: invalid duration "2d"`},
+		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUpWithin: 169h", "triggers/nightly.trigger.yaml:11:18: catchUpWithin must be at most 168h (7 days)"},
 		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUpWithin: 500ms", "catchUpWithin must be at least 1s"},
 	} {
 		src := strings.Replace(triggerSource, c.old, c.new, 1)
-		_, err := ParseTrigger("triggers/nightly.yaml", []byte(src))
+		_, err := ParseTrigger("triggers/nightly.trigger.yaml", []byte(src))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%q → %q: got %v, want %q", c.old, c.new, err, c.want)
 		}
+	}
+	// The name comes from the file name (ADR 0032).
+	for file, want := range map[string]string{
+		"triggers/9-nightly.trigger.yaml": `triggers/9-nightly.trigger.yaml: invalid trigger name "9-nightly" in the file name`,
+		"triggers/nightly.workflow.yaml":  `the file name ends with .workflow.yaml (a workflow), but the file is a trigger; rename it to nightly.trigger.yaml`,
+		"triggers/x.trigger.yaml":         "",
+	} {
+		_, err := ParseTrigger(file, []byte(triggerSource))
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s: got %v, want %q", file, err, want)
+		}
+	}
+	_, err := ParseTrigger("triggers/x.trigger.yaml", []byte(triggerSource+"name: nightly\n"))
+	if want := `unknown field "name" (the name comes from the file name: x)`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("name: got %v, want %q", err, want)
 	}
 }
 
 func TestLoadTriggers(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, content string) {
-		file := filepath.Join(dir, TriggersDir, filepath.FromSlash(name))
+		file := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -99,61 +120,67 @@ func TestLoadTriggers(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("a.yaml", triggerSource)
-	write("b.yaml", triggerSource) // same name
-	write("c.yaml", strings.Replace(triggerSource, "name: nightly", "name: weekly", 1))
-	write("d.yaml", "kind: [\n")
-	// Subfolders are read (E12); a name used in a subfolder clashes, hidden folders are left out.
-	write("nightly/e.yaml", strings.Replace(triggerSource, "name: nightly", "name: hourly", 1))
-	write("nightly/f.yaml", strings.Replace(triggerSource, "name: nightly", "name: weekly", 1))
-	write(".old/g.yaml", strings.Replace(triggerSource, "name: nightly", "name: old", 1))
+	// Triggers can live in any folder of the project (ADR 0032); names are unique.
+	write("triggers/nightly.trigger.yaml", triggerSource)
+	write("crm/nightly.trigger.yaml", triggerSource) // same name
+	write("triggers/weekly.trigger.yaml", triggerSource)
+	write("triggers/broken.trigger.yaml", "kind: [\n")
+	write("crm/sub/hourly.trigger.yaml", triggerSource)
+	write("triggers/notes.yaml", triggerSource) // not a trigger file
+	write(".old/old.trigger.yaml", triggerSource)
 	list, err := LoadTriggers(dir)
 	var names []string
 	for _, tr := range list {
 		names = append(names, tr.Name+"="+TriggerFileName(dir, tr.File()))
 	}
-	if got := strings.Join(names, " "); got != "nightly=a.yaml weekly=c.yaml hourly=nightly/e.yaml" {
+	if got := strings.Join(names, " "); got != "hourly=crm/sub/hourly.trigger.yaml weekly=triggers/weekly.trigger.yaml" {
 		t.Errorf("triggers %s", got)
 	}
-	for _, want := range []string{`trigger name "nightly" is already used by a.yaml`, "d.yaml", `trigger name "weekly" is already used by c.yaml`} {
+	for _, want := range []string{
+		`crm/nightly.trigger.yaml: trigger name "nightly" is also used by triggers/nightly.trigger.yaml`,
+		`triggers/nightly.trigger.yaml: trigger name "nightly" is also used by crm/nightly.trigger.yaml`,
+		"broken.trigger.yaml",
+	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("problems %v, want %s", err, want)
 		}
 	}
-	for rel, want := range map[string]bool{"triggers/a.yaml": true, "triggers/sub/a.yaml": true, "workflows/a.yaml": false,
-		"triggers/.old/a.yaml": false, "triggers/a.txt": false, "triggers.yaml": false} {
+	for rel, want := range map[string]bool{"triggers/a.trigger.yaml": true, "triggers/sub/a.trigger.yaml": true, "crm/a.trigger.yaml": true,
+		"a.trigger.yaml": true, "workflows/a.yaml": false, "triggers/a.yaml": false, "triggers/.old/a.trigger.yaml": false,
+		"triggers/a.txt": false, "triggers.yaml": false, ".trigger.yaml": false} {
 		if IsTriggerFile(rel) != want {
 			t.Errorf("IsTriggerFile(%s) = %v", rel, !want)
 		}
 	}
-	if project, ok := TriggerProjectDir(filepath.Join(dir, TriggersDir, "nightly", "e.yaml")); ok {
+	if project, ok := TriggerProjectDir(filepath.Join(dir, "crm", "sub", "hourly.trigger.yaml")); ok {
 		t.Errorf("without project.yaml: %s", project)
+	}
+	if _, ok := TriggerProjectDir(filepath.Join(dir, "crm", "sub", "hourly.yaml")); ok {
+		t.Error("not a trigger file")
 	}
 	if err := os.WriteFile(filepath.Join(dir, ProjectFile), []byte("kind: Project\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if project, ok := TriggerProjectDir(filepath.Join(dir, TriggersDir, "nightly", "e.yaml")); !ok || project != dir {
+	if project, ok := TriggerProjectDir(filepath.Join(dir, "crm", "sub", "hourly.trigger.yaml")); !ok || project != dir {
 		t.Errorf("TriggerProjectDir = %s, %v", project, ok)
 	}
 	if empty, err := TriggerFiles(t.TempDir()); err != nil || len(empty) != 0 {
-		t.Errorf("no triggers folder: %v, %v", empty, err)
+		t.Errorf("no triggers: %v, %v", empty, err)
 	}
 }
 
 const intervalSource = `kind: Trigger
 apiVersion: runnel/v1
-name: poll
 type: interval
-target: workflows/import.workflow.yaml
+workflow: import
 with:
   every: 15m
 `
 
 const fileSource = `kind: Trigger
 apiVersion: runnel/v1
-name: inbox
 type: file
-target: workflows/import.workflow.yaml
+workflow: import
 with:
   folder: data/in
   pattern: "*.CSV"
@@ -161,14 +188,14 @@ with:
 `
 
 func TestParseIntervalAndFileTriggers(t *testing.T) {
-	tr, err := ParseTrigger("triggers/poll.yaml", []byte(intervalSource))
+	tr, err := ParseTrigger("triggers/poll.trigger.yaml", []byte(intervalSource))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if tr.EveryValue() != 15*time.Minute || tr.Describe() != "every 15m" || tr.OverlapMode() != OverlapSkip {
 		t.Errorf("interval %+v", tr)
 	}
-	tr, err = ParseTrigger("triggers/inbox.yaml", []byte(fileSource))
+	tr, err = ParseTrigger("triggers/inbox.trigger.yaml", []byte(fileSource))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +223,7 @@ func TestParseIntervalAndFileTriggers(t *testing.T) {
 		{fileSource, "param: FILE", "param: FILE\n  overlap: queue", "overlap: queue is not supported yet"},
 	} {
 		src := strings.Replace(c.src, c.old, c.new, 1)
-		_, err := ParseTrigger("triggers/t.yaml", []byte(src))
+		_, err := ParseTrigger("triggers/t.trigger.yaml", []byte(src))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%q → %q: got %v, want %q", c.old, c.new, err, c.want)
 		}
@@ -206,14 +233,14 @@ func TestParseIntervalAndFileTriggers(t *testing.T) {
 // The folder of a file trigger is folder (R5a); the old name path is not used by file
 // triggers. maxConcurrentRuns of an http trigger is 4 unless set; an explicit 0 is no limit.
 func TestFileTriggerFolderAndHTTPLimit(t *testing.T) {
-	_, err := ParseTrigger("triggers/inbox.yaml", []byte(strings.Replace(fileSource, "folder: data/in", "path: data/in", 1)))
-	if err == nil || !strings.Contains(err.Error(), "triggers/inbox.yaml:7:9: path is not used by file triggers (fields: folder,") ||
+	_, err := ParseTrigger("triggers/inbox.trigger.yaml", []byte(strings.Replace(fileSource, "folder: data/in", "path: data/in", 1)))
+	if err == nil || !strings.Contains(err.Error(), "triggers/inbox.trigger.yaml:6:9: path is not used by file triggers (fields: folder,") ||
 		!strings.Contains(err.Error(), `missing required field "folder"`) {
 		t.Errorf("old name: %v", err)
 	}
-	base := "kind: Trigger\napiVersion: runnel/v1\nname: api\ntype: http\ntarget: workflows/import.workflow.yaml\nwith:\n  method: GET\n  path: /x\n  auth: none\n"
+	base := "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: import\nwith:\n  method: GET\n  path: /x\n  auth: none\n"
 	for extra, want := range map[string]int{"": DefaultHTTPMaxConcurrent, "  maxConcurrentRuns: 0\n": 0, "  maxConcurrentRuns: 2\n": 2} {
-		tr, err := ParseTrigger("triggers/api.yaml", []byte(base+extra))
+		tr, err := ParseTrigger("triggers/api.trigger.yaml", []byte(base+extra))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -221,12 +248,12 @@ func TestFileTriggerFolderAndHTTPLimit(t *testing.T) {
 			t.Errorf("%q: %d, want %d", extra, got, want)
 		}
 	}
-	if _, err := ParseTrigger("triggers/api.yaml", []byte(base+"  maxConcurrentRuns: -1\n")); err == nil || !strings.Contains(err.Error(), "maxConcurrentRuns must not be negative") {
+	if _, err := ParseTrigger("triggers/api.trigger.yaml", []byte(base+"  maxConcurrentRuns: -1\n")); err == nil || !strings.Contains(err.Error(), "maxConcurrentRuns must not be negative") {
 		t.Errorf("negative: %v", err)
 	}
 	// An explicit 0 is a value: other trigger types report it as unused.
-	cron := "kind: Trigger\napiVersion: runnel/v1\nname: n\ntype: cron\ntarget: workflows/import.workflow.yaml\nwith:\n  schedule: \"@daily\"\n  maxConcurrentRuns: 0\n"
-	if _, err := ParseTrigger("triggers/n.yaml", []byte(cron)); err == nil || !strings.Contains(err.Error(), "maxConcurrentRuns is not used by cron triggers") {
+	cron := "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: import\nwith:\n  schedule: \"@daily\"\n  maxConcurrentRuns: 0\n"
+	if _, err := ParseTrigger("triggers/n.trigger.yaml", []byte(cron)); err == nil || !strings.Contains(err.Error(), "maxConcurrentRuns is not used by cron triggers") {
 		t.Errorf("cron: %v", err)
 	}
 }
@@ -234,9 +261,9 @@ func TestFileTriggerFolderAndHTTPLimit(t *testing.T) {
 // maxConcurrent of an http trigger is maxConcurrentRuns since R5b; the old name is an
 // unknown field.
 func TestHTTPTriggerOldMaxConcurrent(t *testing.T) {
-	src := "kind: Trigger\napiVersion: runnel/v1\nname: api\ntype: http\ntarget: workflows/import.workflow.yaml\nwith:\n  method: GET\n  path: /x\n  auth: none\n  maxConcurrent: 2\n"
-	_, err := ParseTrigger("triggers/api.yaml", []byte(src))
-	if err == nil || !strings.Contains(err.Error(), `triggers/api.yaml:10:3: unknown field "maxConcurrent"`) {
+	src := "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: import\nwith:\n  method: GET\n  path: /x\n  auth: none\n  maxConcurrent: 2\n"
+	_, err := ParseTrigger("triggers/api.trigger.yaml", []byte(src))
+	if err == nil || !strings.Contains(err.Error(), `triggers/api.trigger.yaml:9:3: unknown field "maxConcurrent"`) {
 		t.Errorf("old name: %v", err)
 	}
 }
@@ -258,9 +285,9 @@ func TestTriggerCatchUp(t *testing.T) {
 		t.Errorf("given: %s %s", tr.CatchUpMode(), tr.CatchUpWindow())
 	}
 	// Only cron triggers catch up.
-	interval := "kind: Trigger\napiVersion: runnel/v1\nname: i\ntype: interval\ntarget: workflows/a.workflow.yaml\nwith:\n  every: 15m\n  catchUp: latest\n"
+	interval := "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: a\nwith:\n  every: 15m\n  catchUp: latest\n"
 	_, err = ParseTrigger("i.yaml", []byte(interval))
-	if want := "i.yaml:8:12: catchUp is not used by interval triggers (fields: every, overlap, history)"; err == nil || err.Error() != want {
+	if want := "i.yaml:7:12: catchUp is not used by interval triggers (fields: every, overlap, history)"; err == nil || err.Error() != want {
 		t.Errorf("interval: %v, want %s", err, want)
 	}
 }

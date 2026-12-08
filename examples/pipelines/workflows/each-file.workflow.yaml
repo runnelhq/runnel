@@ -9,7 +9,6 @@
 #   the pipeline) and .error, plus succeeded and failed.
 kind: Workflow
 apiVersion: runnel/v1
-name: each-file
 parameters:
   - name: INBOX
     default: inbox
@@ -31,7 +30,7 @@ actions:
     parallel: 2
     continueOnEntryError: true
     with:
-      pipeline: pipelines/total.pipeline.yaml
+      pipeline: total
       params:
         FILE: "{{ row.path }}"
   - id: report

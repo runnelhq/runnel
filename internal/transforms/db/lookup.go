@@ -38,7 +38,7 @@ var lookupDefinition = transform.Definition{
 }
 
 type lookup struct {
-	Connection string         `json:"connection" doc:"Connection of the database (a file in connections/)" schema:"required,connection=sqlite|sqlserver|postgres,example=app-db"`
+	Connection string         `json:"connection" doc:"Connection of the database (the name of a file <name>.connection.yaml)" schema:"required,connection=sqlite|sqlserver|postgres,example=app-db"`
 	Table      string         `json:"table" doc:"Table to look in: table or schema.table" schema:"required,example=customers"`
 	Keys       []lookupKey    `json:"keys" doc:"Fields of the record and the columns they must be equal to" schema:"required"`
 	Return     []lookupReturn `json:"return" doc:"Columns of the matching row added to the record" schema:"required"`

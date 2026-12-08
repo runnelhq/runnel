@@ -13,17 +13,17 @@ import (
 	"github.com/runnelhq/runnel/internal/runs"
 )
 
-const envTrigger = "kind: Trigger\napiVersion: runnel/v1\nname: %s\ntype: cron\ntarget: workflows/import.workflow.yaml\n%swith: { schedule: \"0 6 * * *\" }\n"
+const envTrigger = "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: import\n%swith: { schedule: \"0 6 * * *\" }\n"
 
 // envServer is the project of newProject with the environments dev and prod, triggers
 // for both and one without, served with the environment env (ADR 0031).
 func envServer(t *testing.T, env string) (*Server, error) {
 	t.Helper()
 	dir, _ := newProject(t)
-	writeFile(t, filepath.Join(dir, "environments", "prod.yaml"), "kind: Environment\napiVersion: runnel/v1\nname: prod\nvariables:\n  TARGET: prod\n")
+	writeFile(t, filepath.Join(dir, "environments", "prod.environment.yaml"), "kind: Environment\napiVersion: runnel/v1\nvariables:\n  TARGET: prod\n")
 	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\ndefaultEnvironment: dev\n")
 	for name, extra := range map[string]string{"dev": "environment: dev\n", "prod": "environment: prod\n", "any": ""} {
-		writeFile(t, filepath.Join(dir, "triggers", name+".yaml"), strings.Replace(strings.Replace(envTrigger, "%s", name, 1), "%s", extra, 1))
+		writeFile(t, filepath.Join(dir, "triggers", name+".trigger.yaml"), strings.Replace(envTrigger, "%s", extra, 1))
 	}
 	s, err := New(Options{Dir: dir, Registry: actions.Builtin(), UI: fstest.MapFS{}, Environment: env})
 	if err != nil {

@@ -5,7 +5,6 @@
 #   runnel run -v --param REPO=cli/cli examples/http/workflows/labels.workflow.yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: labels
 parameters:
   - name: REPO
     description: Repository as owner/name

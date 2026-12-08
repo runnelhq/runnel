@@ -50,6 +50,9 @@ type PipelineSpec struct {
 	NoOnError bool
 	// Preview runs only a part of the pipeline as data preview (S44); nil: all of it.
 	Preview *PreviewSpec
+
+	// blocks: see Spec.blocks (the project of a called pipeline).
+	blocks *model.Blocks
 }
 
 // PreparedPipeline is the result of Pipeline; it is also returned when it fails,
@@ -82,7 +85,7 @@ func Pipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 	diags = append(diags, check.DeprecatedInPipeline(pl, spec.Registry)...)
 	p.Warnings = diags
 
-	if p.Project, p.Env, err = scope(spec.ProjectDir, spec.Env, spec.Name); err != nil {
+	if p.Project, p.Env, err = scope(spec.ProjectDir, spec.blocks, spec.Env, spec.Name); err != nil {
 		return p, err
 	}
 	if p.Undeclared, err = checkParams(pl.Parameters, StartParams(spec.TriggerParams, spec.Params)); err != nil {

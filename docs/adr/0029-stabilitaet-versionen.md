@@ -36,7 +36,7 @@ Die Zusagen gelten ab `v1.0.0`. Vorabversionen (`-alpha`, `-beta`, `-rc`) sagen 
 
 | Bereich | Zusage |
 |---|---|
-| **Dateiformate** `apiVersion: runnel/v1` | Workflow, Pipeline, Project, Environment, Trigger, Connection, Plugin (`plugin.yaml`): Felder, Werte, Standardwerte und ihre Bedeutung; die Typnamen der eingebauten Actions, Transforms und Connection-Typen mit ihren Feldern und Ergebnissen (`result.output`, gesetzte Felder) |
+| **Dateiformate** `apiVersion: runnel/v1` | Workflow, Pipeline, Project, Environment, Trigger, Connection, Plugin (`plugin.yaml`; seit [ADR 0032](0032-einheitliche-dateien-und-namen.md) `<name>.plugin.yaml`, Endungen `.<art>.yaml` und Namen aus dem Dateinamen): Felder, Werte, Standardwerte und ihre Bedeutung; die Typnamen der eingebauten Actions, Transforms und Connection-Typen mit ihren Feldern und Ergebnissen (`result.output`, gesetzte Felder) |
 | **Ausdrücke** `{{ … }}`, Variablen `${…}` | Namen im Kontext (`params`, `results`, `record`, `run` …), Funktionen mit Namen, Parametern und Ergebnis; Formate von Zahlen und Datum (`#.##0,00`, `dd.MM.yyyy`) |
 | **Ausführung** | Semantik von Links, Join, Retry, Timeout, Fehler-Links, Fehler-Workflow; Typen der Datensätze (ADR 0007) |
 | **Plugin-Protokoll** v1 (ADR 0019) | Methoden, Nachrichten, Felder und Wertetypen; Kredite; Fehlercodes. `protocolVersion: 1` bleibt für alle 1.x |

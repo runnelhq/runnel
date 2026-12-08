@@ -15,7 +15,7 @@ test("an error in a file stays in its tab", async ({ page }) => {
   await expect(error).toContainText("This file can’t be shown");
   await expect(error).toContainText("workflows/hello.workflow.yaml");
   // The rest of the editor works: another file opens and shows its text.
-  await page.getByRole("tree").getByText("dev.yaml", { exact: true }).click();
+  await page.getByRole("tree").getByText("dev.environment.yaml", { exact: true }).click();
   await expect(page.getByTestId("settings-form")).toBeVisible();
   await expect(page.getByTestId("file-error")).toHaveCount(0);
   // Back on the broken tab, "Try again" draws it anew once the cause is gone.

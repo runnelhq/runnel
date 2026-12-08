@@ -7,7 +7,7 @@ test.use({ baseURL: "http://127.0.0.1:7398" });
 
 const dir = "zz-explorer";
 const files = [`${dir}/deep/inner.workflow.yaml`, `${dir}/top.workflow.yaml`];
-const content = "kind: Workflow\napiVersion: runnel/v1\nname: x\nactions:\n  - { id: start, type: core.start }\n";
+const content = "kind: Workflow\napiVersion: runnel/v1\ndescription: x\nactions:\n  - { id: start, type: core.start }\n";
 
 const tree = (page: Page) => page.getByRole("tree", { name: "Project files" });
 const item = (page: Page, name: string) => tree(page).getByRole("treeitem", { name, exact: true });

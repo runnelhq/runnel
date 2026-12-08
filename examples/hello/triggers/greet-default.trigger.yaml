@@ -2,10 +2,9 @@
 # form) or in the query (?GREETING=Hi), otherwise the default of the workflow applies.
 kind: Trigger
 apiVersion: runnel/v1
-name: greet-default
 description: Greets on request, greeting from the body
 type: http
-target: workflows/hello.workflow.yaml
+workflow: hello
 environment: dev
 with:
   method: POST

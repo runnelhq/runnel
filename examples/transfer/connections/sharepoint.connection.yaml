@@ -6,7 +6,6 @@
 # OneDrive of a user set user: (the mail address) instead of site and library.
 kind: Connection
 apiVersion: runnel/v1
-name: sharepoint
 description: Document library of the finance site
 type: m365
 with:

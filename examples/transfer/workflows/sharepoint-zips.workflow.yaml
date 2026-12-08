@@ -5,7 +5,6 @@
 #   runnel run -v --param FOLDER=Exports/2026 examples/transfer/workflows/sharepoint-zips.workflow.yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: sharepoint-zips
 parameters:
   - name: FOLDER
     type: string

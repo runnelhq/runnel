@@ -16,7 +16,7 @@ test.beforeEach(async ({ request }) => {
     headers: { "If-Match": "*" },
     data: `kind: Workflow
 apiVersion: runnel/v1
-name: e2e-vars
+description: e2e-vars
 actions:
   - { id: start, type: core.start }
   - id: log
@@ -69,7 +69,7 @@ test("project.yaml shows its fields and inserts one", async ({ page }) => {
 test("a trigger shows the fields of its type and inserts under with:", async ({ page }) => {
   // Triggers open as a form (E20a); Insert works in the YAML view.
   await page.goto("/");
-  await page.getByRole("tree").getByText("morning.yaml", { exact: true }).click();
+  await page.getByRole("tree").getByText("morning.trigger.yaml", { exact: true }).click();
   await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect(page.getByTestId("yaml-editor")).toBeVisible();
   const ref = page.getByRole("region", { name: "Reference" });
@@ -91,19 +91,19 @@ test("a trigger shows the fields of its type and inserts under with:", async ({ 
 });
 
 test("an environment shows the variables and adds a missing one", async ({ page }) => {
-  await openFile(page, "prod.yaml");
+  await openFile(page, "prod.environment.yaml");
   const vars = page.getByRole("region", { name: "Variables" });
   await expect(vars.getByRole("button", { name: "Variables" })).toHaveAttribute("aria-pressed", "true");
   const row = vars.getByTestId("variable-E2E_MISSING");
   await expect(row).toContainText("1 use");
   await expect(row.getByTitle("used, but not set for prod")).toBeVisible();
-  await expect(vars.getByTestId("variable-TARGET").getByTitle("set in environments/prod.yaml")).toHaveCount(1);
+  await expect(vars.getByTestId("variable-TARGET").getByTitle("set in environments/prod.environment.yaml")).toHaveCount(1);
   // The file bar warns, with the places in its tooltip.
   await expect(page.getByTestId("variable-warning")).toHaveText("⚠ 1");
   await expect(page.getByTestId("variable-warning")).toHaveAttribute("title", /E2E_MISSING is used, but not set for prod \(workflows\/e2e-vars\.workflow\.yaml:9\)/);
 
   await row.click();
-  await vars.getByRole("button", { name: "+ Add to prod.yaml" }).click();
+  await vars.getByRole("button", { name: "+ Add to prod.environment.yaml" }).click();
   // Inserting goes through the file model: wait for it instead of reading once.
   await expect.poll(() => editorText(page)).toContain('\n  E2E_MISSING: ""\n');
   await page.keyboard.type("https://api.example.com");

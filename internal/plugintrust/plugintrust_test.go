@@ -77,7 +77,7 @@ func TestTrust(t *testing.T) {
 	}
 	// Another project with a plugin of the same name is not approved by it.
 	other := filepath.Join(base, "other")
-	writeFile(t, filepath.Join(other, "plugins", "iban", "plugin.yaml"), "name: iban\n")
+	writeFile(t, filepath.Join(other, "plugins", "iban", "iban.plugin.yaml"), "name: iban\n")
 	if st, _ := s.Check(other, "iban", filepath.Join(other, "plugins", "iban")); st.State != NotTrusted {
 		t.Errorf("other project: %+v", st)
 	}

@@ -78,7 +78,7 @@ func (a testAction) Execute(_ context.Context, ec *action.ExecContext) (action.R
 
 func parse(t *testing.T, yaml string) *model.Workflow {
 	t.Helper()
-	w, err := model.ParseWorkflow("test.workflow.yaml", []byte("kind: Workflow\napiVersion: runnel/v1\nname: test\n"+yaml))
+	w, err := model.ParseWorkflow("test.workflow.yaml", []byte("kind: Workflow\napiVersion: runnel/v1\n"+yaml))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,8 +390,8 @@ links:
 	}
 	for _, want := range []string{
 		// The list of available types grows with every new action; only check that it is shown.
-		`9:20: action "a": unknown action type "file.copy" (available: [core.abort `,
-		`10:38: action "b" (core.log): unknown field "mesage"`,
+		`8:20: action "a": unknown action type "file.copy" (available: [core.abort `,
+		`9:38: action "b" (core.log): unknown field "mesage"`,
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("missing %q in:\n%v", want, err)

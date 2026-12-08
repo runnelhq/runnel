@@ -27,11 +27,10 @@ func secretTestProject(t *testing.T) string {
 	t.Setenv(secretstore.MasterKeyEnv, base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789ABCDEF")))
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: s\n")
-	writeFile(t, filepath.Join(dir, "environments", "dev.yaml"), "kind: Environment\napiVersion: runnel/v1\nname: dev\n")
-	writeFile(t, filepath.Join(dir, "environments", "ci.yaml"), "kind: Environment\napiVersion: runnel/v1\nname: ci\nsecretStore: env\n")
+	writeFile(t, filepath.Join(dir, "environments", "dev.environment.yaml"), "kind: Environment\napiVersion: runnel/v1\n")
+	writeFile(t, filepath.Join(dir, "environments", "ci.environment.yaml"), "kind: Environment\napiVersion: runnel/v1\nsecretStore: env\n")
 	writeFile(t, filepath.Join(dir, "workflows", "s.workflow.yaml"), `kind: Workflow
 apiVersion: runnel/v1
-name: s
 actions:
   - id: start
     type: core.start
@@ -46,7 +45,7 @@ actions:
 links:
   - { from: start, to: js }
 `)
-	writeFile(t, filepath.Join(dir, "connections", "api.yaml"), "kind: Connection\napiVersion: runnel/v1\nname: api\ntype: http\nwith:\n  baseUrl: https://h\n  auth: bearer\n  token: ${secret:api-token}\n")
+	writeFile(t, filepath.Join(dir, "connections", "api.connection.yaml"), "kind: Connection\napiVersion: runnel/v1\ntype: http\nwith:\n  baseUrl: https://h\n  auth: bearer\n  token: ${secret:api-token}\n")
 	return dir
 }
 
@@ -62,9 +61,9 @@ func TestSecretCommands(t *testing.T) {
 
 	// Nothing set: missing lists each use per environment and ends with 1.
 	code, out, _ = run(t, "secret", "missing", dir)
-	if code != 1 || !strings.Contains(out, "api-token  ci           env    missing  connections/api.yaml:8:10") ||
-		!strings.Contains(out, "api-token  dev          local  missing  connections/api.yaml:8:10") ||
-		!strings.Contains(out, "api-token  ci           local  missing  workflows/s.workflow.yaml:11:16") || !strings.Contains(out, "4 secrets not set.") {
+	if code != 1 || !strings.Contains(out, "api-token  ci           env    missing  connections/api.connection.yaml:7:10") ||
+		!strings.Contains(out, "api-token  dev          local  missing  connections/api.connection.yaml:7:10") ||
+		!strings.Contains(out, "api-token  ci           local  missing  workflows/s.workflow.yaml:10:16") || !strings.Contains(out, "4 secrets not set.") {
 		t.Fatalf("missing: %d\n%s", code, out)
 	}
 

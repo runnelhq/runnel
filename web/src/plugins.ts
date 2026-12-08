@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiBase } from "./api";
-import { APIError } from "./files";
+import { APIError, blockFile, blockKindOf, blockName } from "./files";
 
 /** The approval of a plugin as stored; current is false if the plugin changed since. */
 export interface Approval {
@@ -53,10 +53,9 @@ export interface PluginsInfo {
   canTrust: boolean;
 }
 
-/** The plugin that a file belongs to: plugins/<name>/… → name. */
+/** The plugin of a plugin file: <folder>/<name>.plugin.yaml → name (ADR 0032). */
 export function pluginOf(path: string): string | null {
-  const m = /^plugins\/([^/]+)(\/|$)/.exec(path);
-  return m ? m[1] : null;
+  return blockKindOf(path) === "plugin" ? blockName(path) : null;
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -142,5 +141,5 @@ export function pluginInMessage(message: string): { name: string; title: string 
   return { name, title };
 }
 
-/** The file that opens the overview of a plugin. */
-export const pluginFile = (name: string) => `plugins/${name}/plugin.yaml`;
+/** The file that opens the overview of a plugin: <folder>/<name>.plugin.yaml, wherever its folder is (ADR 0032). */
+export const pluginFile = (name: string) => blockFile("plugin", name);

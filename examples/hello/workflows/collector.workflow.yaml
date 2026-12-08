@@ -5,7 +5,6 @@
 # just the links into "checks-done", not the rest of the workflow.
 kind: Workflow
 apiVersion: runnel/v1
-name: collector
 actions:
   - id: start
     type: core.start

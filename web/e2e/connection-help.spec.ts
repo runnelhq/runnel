@@ -10,11 +10,11 @@ test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const files: Record<string, string> = {
-  "connections/e2e-help-sftp.yaml":
-    "kind: Connection\napiVersion: runnel/v1\nname: e2e-help-sftp\ndescription: SFTP server of the partner\ntype: sftp\nwith:\n  host: sftp.example.com\n  user: runnel\n",
+  "connections/e2e-help-sftp.connection.yaml":
+    "kind: Connection\napiVersion: runnel/v1\ndescription: SFTP server of the partner\ntype: sftp\nwith:\n  host: sftp.example.com\n  user: runnel\n",
   "workflows/e2e-help-upload.workflow.yaml": `kind: Workflow
 apiVersion: runnel/v1
-name: e2e-help-upload
+description: e2e-help-upload
 actions:
   - id: start
     type: core.start
@@ -43,7 +43,7 @@ const help = (page: Page) => page.getByTestId("help-panel");
 
 async function openConnection(page: Page) {
   await page.goto("/");
-  await page.getByRole("tree").getByText("e2e-help-sftp.yaml", { exact: true }).click();
+  await page.getByRole("tree").getByText("e2e-help-sftp.connection.yaml", { exact: true }).click();
   await expect(page.getByTestId("connection-form").getByRole("heading", { name: "e2e-help-sftp" })).toBeVisible();
 }
 
@@ -88,7 +88,7 @@ test("F1 in the form shows the help of the type; the example is copied", async (
   await page.keyboard.press("F1");
   await expect(help(page).getByRole("heading", { name: "SFTP" })).toBeVisible();
   // With the help open, the file bar keeps only the name.
-  await expect(page.getByTestId("crumbs")).toHaveText("e2e-help-sftp.yaml");
+  await expect(page.getByTestId("crumbs")).toHaveText("e2e-help-sftp.connection.yaml");
   await expect(page.getByTestId("kind")).toHaveCount(0);
   await expect(page.getByTestId("help-badges")).toContainText("Connection type");
   await expect(page.getByTestId("help-badges")).toContainText("Built-in");

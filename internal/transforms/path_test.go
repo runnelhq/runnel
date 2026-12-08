@@ -26,7 +26,6 @@ func pathPipeline(t *testing.T, typ, path string) *model.Pipeline {
 	t.Helper()
 	body := fmt.Sprintf(`kind: Pipeline
 apiVersion: runnel/v1
-name: test
 parameters:
   - { name: DIR, default: out }
   - { name: EMPTY, default: "" }
@@ -105,7 +104,7 @@ func TestOutputPathCheck(t *testing.T) {
 				}
 				d := diags[0]
 				want := fmt.Sprintf("transform %q (%s): %s", "write", o.typ, tt.want)
-				if d.Msg != want || d.Path != "$.transforms[1].with.path" || d.Pos.Line != 12 {
+				if d.Msg != want || d.Path != "$.transforms[1].with.path" || d.Pos.Line != 11 {
 					t.Errorf("got %s at %s (%d:%d), want %q at $.transforms[1].with.path", d.Msg, d.Path, d.Pos.Line, d.Pos.Column, want)
 				}
 			})

@@ -289,7 +289,7 @@ func printReference(p *printer, e entry) {
 		}
 	}
 	if e.example != "" {
-		p.printf("\nExample (connections/<name>.yaml):\n  %s\n", strings.ReplaceAll(strings.TrimSuffix(e.example, "\n"), "\n", "\n  "))
+		p.printf("\nExample (<name>.connection.yaml):\n  %s\n", strings.ReplaceAll(strings.TrimSuffix(e.example, "\n"), "\n", "\n  "))
 	}
 }
 

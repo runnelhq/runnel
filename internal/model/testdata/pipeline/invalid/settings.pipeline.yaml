@@ -1,7 +1,6 @@
 # Invalid copies, distribution, maxErrors and settings (S17c, S17d).
 kind: Pipeline
 apiVersion: runnel/v1
-name: settings
 settings:
   batchSize: 1000
   bufferSize: 500

@@ -1,0 +1,5 @@
+# The name of a workflow comes from its file name (ADR 0032); the field name is gone.
+kind: Workflow
+apiVersion: runnel/v1
+name: import
+description: Imports the orders

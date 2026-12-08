@@ -1,6 +1,5 @@
 kind: Workflow
 apiVersion: runnel/v1
-name: in-invalid-project
 actions:
   - id: start
     type: core.start

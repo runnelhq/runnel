@@ -21,7 +21,6 @@ func TestServicePrograms(t *testing.T) {
 	writeFiles(t, s.dir, map[string]string{
 		"workflows/who.workflow.yaml": `kind: Workflow
 apiVersion: runnel/v1
-name: who
 actions:
   - id: start
     type: core.start

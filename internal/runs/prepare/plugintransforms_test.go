@@ -19,7 +19,6 @@ import (
 
 const countPipeline = `kind: Pipeline
 apiVersion: runnel/v1
-name: count
 transforms:
   - id: count
     type: demo.count
@@ -33,7 +32,6 @@ links:
 
 const upperPipeline = `kind: Pipeline
 apiVersion: runnel/v1
-name: upper
 transforms:
   - id: in
     type: core.from-result
@@ -217,7 +215,6 @@ func TestPluginTransformNotTrusted(t *testing.T) {
 
 const benchPipeline = `kind: Pipeline
 apiVersion: runnel/v1
-name: bench
 transforms:
   - id: gen
     type: core.generate-rows
@@ -263,7 +260,6 @@ func BenchmarkPluginTransform(b *testing.B) {
 
 const initPipeline = `kind: Pipeline
 apiVersion: runnel/v1
-name: init
 transforms:
   - id: count
     type: demo.count
@@ -310,7 +306,7 @@ func TestPluginTransformInit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := check.Pipeline(bad, nil, transforms.Builtin(), project).Error(); !strings.Contains(got, `13:14: transform "up": field "nope" is not in the input`) {
+	if got := check.Pipeline(bad, nil, transforms.Builtin(), project).Error(); !strings.Contains(got, `12:14: transform "up": field "nope" is not in the input`) {
 		t.Errorf("validate %s", got)
 	}
 }

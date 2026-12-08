@@ -78,9 +78,9 @@ func getMetrics(t *testing.T, s *Server, target string) map[string]string {
 func TestMetrics(t *testing.T) {
 	s := healthServer(t, Options{}, map[string]string{
 		"workflows/broken.workflow.yaml": failingWorkflow,
-		"triggers/nightly.yaml":          "kind: Trigger\napiVersion: runnel/v1\nname: nightly\ntype: cron\ntarget: workflows/broken.workflow.yaml\nwith: { schedule: \"0 3 * * *\" }\n",
-		"triggers/off.yaml":              "kind: Trigger\napiVersion: runnel/v1\nname: off\ntype: interval\nenabled: false\ntarget: workflows/wait.workflow.yaml\nwith: { every: 1h }\n",
-		"triggers/bad.yaml":              "kind: Trigger\napiVersion: runnel/v1\nname: bad\ntype: interval\ntarget: workflows/missing.workflow.yaml\nwith: { every: 1h }\n",
+		"triggers/nightly.trigger.yaml":  "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: broken\nwith: { schedule: \"0 3 * * *\" }\n",
+		"triggers/off.trigger.yaml":      "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nenabled: false\nworkflow: wait\nwith: { every: 1h }\n",
+		"triggers/bad.trigger.yaml":      "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: missing\nwith: { every: 1h }\n",
 	})
 	m := getMetrics(t, s, "/api/v1/metrics")
 	for key, want := range map[string]string{
@@ -153,7 +153,7 @@ func TestMetricsGolden(t *testing.T) {
 	h.Version = "v1.0.0 \"rc\"\\\nnext"
 	h.StartedAt = time.Date(2026, 11, 29, 8, 0, 0, 500e6, time.UTC)
 	h.Scheduler.Running, h.Scheduler.Triggers, h.Scheduler.Active = true, 5, 4
-	h.Scheduler.Problems = []project.Problem{{File: "triggers/a.yaml"}, {File: "triggers/a.yaml"}, {File: "triggers/b.yaml"}}
+	h.Scheduler.Problems = []project.Problem{{File: "triggers/a.trigger.yaml"}, {File: "triggers/a.trigger.yaml"}, {File: "triggers/b.trigger.yaml"}}
 	h.Runs.Running, h.Runs.OnErrorQueue = 2, 1
 	h.History.Enabled, h.History.Writable, h.History.SizeBytes = true, true, 3145728
 	h.Disk.FreeBytes, h.Disk.TotalBytes = 53687091200, 107374182400
@@ -213,8 +213,8 @@ func BenchmarkMetrics(b *testing.B) {
 	writeFile(b, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\n")
 	writeFile(b, filepath.Join(dir, "workflows", "w.workflow.yaml"), workflowYAML)
 	for _, name := range []string{"a", "b", "c", "d"} {
-		writeFile(b, filepath.Join(dir, "triggers", name+".yaml"), "kind: Trigger\napiVersion: runnel/v1\nname: "+name+
-			"\ntype: interval\ntarget: workflows/w.workflow.yaml\nwith: { every: 1h }\n")
+		writeFile(b, filepath.Join(dir, "triggers", name+".trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1"+
+			"\ntype: interval\nworkflow: w\nwith: { every: 1h }\n")
 	}
 	s, err := New(Options{Dir: dir, Registry: actions.Builtin(), UI: fstest.MapFS{}, HistoryDir: b.TempDir()})
 	if err != nil {

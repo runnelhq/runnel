@@ -181,7 +181,7 @@ func checkExample(t *testing.T, def transform.Definition, s *schema.Schema) {
 	}
 	// Read as in a pipeline file, so that values arrive as the engine passes them on.
 	indented := "      " + strings.ReplaceAll(strings.TrimSuffix(def.Example, "\n"), "\n", "\n      ")
-	src := "kind: Pipeline\napiVersion: runnel/v1\nname: example\ntransforms:\n  - id: t\n    type: " + def.Type + "\n    with:\n" + indented + "\n"
+	src := "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - id: t\n    type: " + def.Type + "\n    with:\n" + indented + "\n"
 	p, err := model.ParsePipeline("example.pipeline.yaml", []byte(src))
 	if err != nil {
 		t.Fatalf("example is not valid YAML for with: %v", err)

@@ -1,3 +1,2 @@
-kind: Pipeline
+kind: Workflows
 apiVersion: runnel/v2
-name: "   "

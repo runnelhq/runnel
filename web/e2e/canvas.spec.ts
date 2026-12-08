@@ -41,7 +41,7 @@ test("shows a workflow as a graph", async ({ page }) => {
 
   // Switching to YAML and back.
   await page.getByRole("button", { name: "YAML", exact: true }).click();
-  await expect(page.getByTestId("yaml-editor")).toContainText("name: parallel");
+  await expect(page.getByTestId("yaml-editor")).toContainText("apiVersion: runnel/v1");
   await expect(page.getByTestId("file-summary")).toHaveText(/^YAML · UTF-8 · \d+ lines$/);
   await page.getByRole("button", { name: "Canvas", exact: true }).click();
   await expect(canvas.getByTestId("node-start")).toBeVisible();
@@ -49,7 +49,7 @@ test("shows a workflow as a graph", async ({ page }) => {
 
 test("other files have no canvas", async ({ page }) => {
   // Environments open as a form (E20b): Form | YAML instead of Canvas | YAML.
-  await openFile(page, "dev.yaml");
+  await openFile(page, "dev.environment.yaml");
   await expect(page.getByTestId("settings-form")).toBeVisible();
   await expect(page.getByRole("group", { name: "View" }).getByRole("button")).toHaveText(["Form", "YAML"]);
 });
@@ -107,7 +107,7 @@ test("keeps the problems of a node inside the canvas", async ({ page }) => {
 });
 
 test("explains when a workflow cannot be shown as a graph", async ({ page }) => {
-  await serveFile(page, parallelPath, "kind: Workflow\napiVersion: runnel/v1\nname: broken\nactions: [\n");
+  await serveFile(page, parallelPath, "kind: Workflow\napiVersion: runnel/v1\ndescription: broken\nactions: [\n");
   await openFile(page, "parallel.workflow.yaml");
 
   const alert = page.getByRole("alert");
@@ -117,7 +117,7 @@ test("explains when a workflow cannot be shown as a graph", async ({ page }) => 
   await expect(alert).toContainText("Fix them in the YAML view; your changes are kept.");
   await expect(page.getByTestId("not-a-graph")).toBeVisible();
   await alert.getByRole("button", { name: /^Show YAML at line \d+$/ }).click();
-  await expect(page.getByTestId("yaml-editor")).toContainText("name: broken");
+  await expect(page.getByTestId("yaml-editor")).toContainText("description: broken");
 });
 
 test("arranges a workflow without layout automatically", async ({ page }) => {

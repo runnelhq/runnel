@@ -9,11 +9,11 @@ test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const files: Record<string, string> = {
-  "connections/e2e-shop.yaml": "kind: Connection\napiVersion: runnel/v1\nname: e2e-shop\ntype: sqlite\nwith:\n  path: out/e2e.db\n",
-  "connections/e2e-api.yaml": "kind: Connection\napiVersion: runnel/v1\nname: e2e-api\ntype: http\nwith:\n  baseUrl: https://api.example.com/\n",
+  "connections/e2e-shop.connection.yaml": "kind: Connection\napiVersion: runnel/v1\ndescription: e2e-shop\ntype: sqlite\nwith:\n  path: out/e2e.db\n",
+  "connections/e2e-api.connection.yaml": "kind: Connection\napiVersion: runnel/v1\ndescription: e2e-api\ntype: http\nwith:\n  baseUrl: https://api.example.com/\n",
   "workflows/e2e-db.workflow.yaml": `kind: Workflow
 apiVersion: runnel/v1
-name: e2e-db
+description: e2e-db
 actions:
   - id: start
     type: core.start
@@ -49,7 +49,7 @@ test("the panel offers the connections of a fitting type and shows SQL on severa
   const choice = field(page, "with.connection").getByRole("combobox");
   await expect(choice).toHaveValue("e2e-shop");
   // Only sqlite, sqlserver and postgres fit db.query: the http connection is not offered.
-  await expect(choice.locator("option")).toContainText(["Not set", "e2e-shop (sqlite)"]);
+  await expect(choice.locator("option")).toContainText(["Not set", "e2e-shop · connections/ (sqlite)"]);
   await expect(choice.locator("option", { hasText: "e2e-api" })).toHaveCount(0);
   await expect(field(page, "with.sql").getByRole("textbox")).toHaveText(/SELECT COUNT\(\*\)\s*FROM orders/);
 
@@ -74,7 +74,7 @@ test("a connection that is missing or of another type stays selectable and is ma
 
 test("a connection file suggests the fields of its type", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("tree").getByText("e2e-api.yaml", { exact: true }).click();
+  await page.getByRole("tree").getByText("e2e-api.connection.yaml", { exact: true }).click();
   await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect(page.getByTestId("yaml-editor")).toBeVisible();
   // The Reference lists the fields of http under with:.
@@ -105,7 +105,7 @@ test("a connection file suggests the fields of its type", async ({ page }) => {
 // environment shows the result above the form.
 test("edits a connection in the form and tests it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("tree").getByText("e2e-api.yaml", { exact: true }).click();
+  await page.getByRole("tree").getByText("e2e-api.connection.yaml", { exact: true }).click();
   const form = page.getByTestId("connection-form");
   await expect(form.getByRole("heading", { name: "e2e-api" })).toBeVisible();
   await expect(form).toContainText("HTTP API");
@@ -121,7 +121,7 @@ test("edits a connection in the form and tests it", async ({ page }) => {
   await expect(more.locator('[data-field="with.headers"]')).toHaveCount(0);
   // The change went into the text: one new line, the rest as it was.
   await page.getByRole("button", { name: "YAML", exact: true }).click();
-  await expect.poll(() => editorText(page)).toBe(files["connections/e2e-api.yaml"] + "  auth: bearer\n");
+  await expect.poll(() => editorText(page)).toBe(files["connections/e2e-api.connection.yaml"] + "  auth: bearer\n");
   await page.getByRole("button", { name: "Form", exact: true }).click();
 
   // Test connection: the saved file, with the environment chosen beside the button.
@@ -139,7 +139,7 @@ test("edits a connection in the form and tests it", async ({ page }) => {
 
 test("tests a database connection for real", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("tree").getByText("e2e-shop.yaml", { exact: true }).click();
+  await page.getByRole("tree").getByText("e2e-shop.connection.yaml", { exact: true }).click();
   await page.getByRole("button", { name: "Test connection" }).click();
   // The file does not exist: the test says a run creates it, and creates nothing.
   await expect(page.getByTestId("test-result")).toContainText("✓");
@@ -149,12 +149,12 @@ test("tests a database connection for real", async ({ page }) => {
 // Secret fields (mockup S39f, S39c2b): the reference with its state per environment, a
 // choice of names, a warning for plain text; never a value.
 test("shows secrets by reference and warns about plain text", async ({ page, request }) => {
-  const path = "connections/e2e-secret.yaml";
-  const text = "kind: Connection\napiVersion: runnel/v1\nname: e2e-secret\ntype: http\nwith:\n  baseUrl: https://api.example.com/\n  auth: bearer\n  token: ${secret:env/RUNNEL_E2E_NOT_SET}\n";
+  const path = "connections/e2e-secret.connection.yaml";
+  const text = "kind: Connection\napiVersion: runnel/v1\ndescription: e2e-secret\ntype: http\nwith:\n  baseUrl: https://api.example.com/\n  auth: bearer\n  token: ${secret:env/RUNNEL_E2E_NOT_SET}\n";
   await request.put(`/api/v1/files/${path}`, { headers: { "If-Match": "*" }, data: text });
   try {
     await page.goto("/");
-    await page.getByRole("tree").getByText("e2e-secret.yaml", { exact: true }).click();
+    await page.getByRole("tree").getByText("e2e-secret.connection.yaml", { exact: true }).click();
     const token = page.getByTestId("connection-form").locator('[data-field="with.token"]');
     await expect(token.getByTestId("secret")).toContainText("${secret:env/RUNNEL_E2E_NOT_SET}");
     await expect(token.getByTestId("secret-state-dev")).toContainText("⚠ dev missing");
@@ -170,7 +170,7 @@ test("shows secrets by reference and warns about plain text", async ({ page, req
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
     await page.goto("/");
-    await page.getByRole("tree").getByText("e2e-secret.yaml", { exact: true }).click();
+    await page.getByRole("tree").getByText("e2e-secret.connection.yaml", { exact: true }).click();
     await expect(token.getByTestId("secret-state-dev")).toContainText("⚠ dev missing");
 
     // Plain text is shown with a warning.
@@ -191,22 +191,28 @@ test("shows secrets by reference and warns about plain text", async ({ page, req
 // name and type and creates the file with the required fields (mockup S39b, "new").
 test("creates a connection and shows its type in the explorer", async ({ page, request }) => {
   await page.goto("/");
-  const row = page.getByRole("tree").getByRole("treeitem", { name: "e2e-api.yaml" });
+  const row = page.getByRole("tree").getByRole("treeitem", { name: "e2e-api.connection.yaml" });
   await expect(row).toContainText("http");
   await page.getByRole("button", { name: "New", exact: true }).click();
   await page.getByRole("menu", { name: "New" }).getByRole("menuitem", { name: /^Connection/ }).click();
   const dialog = page.getByRole("dialog", { name: "New connection" });
+  // The name is the file name (ADR 0032): lowercase letters, digits and "-", unique among the connections.
+  await dialog.getByRole("textbox", { name: "Name" }).fill("E2E_new");
+  await expect(dialog).toContainText("Use lowercase letters, digits and “-”, starting with a letter");
+  await dialog.getByRole("textbox", { name: "Name" }).fill("e2e-api");
+  await expect(dialog).toContainText("connections/e2e-api.connection.yaml already exists");
   await dialog.getByRole("textbox", { name: "Name" }).fill("e2e-new");
+  await expect(dialog).toContainText("Creates connections/e2e-new.connection.yaml");
   await expect(dialog.getByRole("button", { name: "Create" })).toBeDisabled(); // no type yet
   await dialog.getByRole("radio", { name: /SQLite/ }).click();
   await dialog.getByRole("button", { name: "Create" }).click();
   try {
     await expect(page.getByTestId("connection-form").getByRole("heading", { name: "e2e-new" })).toBeVisible();
-    expect(await (await request.get("/api/v1/files/connections/e2e-new.yaml")).text()).toBe(
-      'kind: Connection\napiVersion: runnel/v1\nname: e2e-new\ntype: sqlite\nwith:\n  path: "out/e2e-new.db"\n',
+    expect(await (await request.get("/api/v1/files/connections/e2e-new.connection.yaml")).text()).toBe(
+      'kind: Connection\napiVersion: runnel/v1\ntype: sqlite\nwith:\n  path: "out/e2e-new.db"\n',
     );
-    await expect(page.getByRole("tree").getByRole("treeitem", { name: "e2e-new.yaml" })).toContainText("sqlite");
+    await expect(page.getByRole("tree").getByRole("treeitem", { name: "e2e-new.connection.yaml" })).toContainText("sqlite");
   } finally {
-    await request.delete("/api/v1/files/connections/e2e-new.yaml", { headers: { "If-Match": "*" } });
+    await request.delete("/api/v1/files/connections/e2e-new.connection.yaml", { headers: { "If-Match": "*" } });
   }
 });

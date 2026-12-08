@@ -7,7 +7,6 @@
 # - "check" is reached only if customers were rejected; "done" reports the numbers.
 kind: Workflow
 apiVersion: runnel/v1
-name: import
 parameters:
   - name: BATCH
     type: int
@@ -28,7 +27,7 @@ actions:
   - id: prepare
     type: core.run-pipeline
     with:
-      pipeline: pipelines/customers.pipeline.yaml
+      pipeline: customers
       params:
         BATCH: ${BATCH}
         OUTPUT: ${OUT_DIR}/customers-crm.csv

@@ -58,7 +58,7 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 			reply.Err(w, err)
 			return
 		}
-		req.Path = t.Target
+		req.Path = t.TargetFile()
 		opts = startOptions{env: t.Environment, triggerParams: triggers.TriggerParams(t), trigger: t.Type + ":" + t.Name, noOnError: true}
 	}
 	name, err := project.Path(req.Path)
@@ -270,20 +270,50 @@ func (s *Server) savedTrigger(path string) (*model.Trigger, error) {
 		return nil, err
 	}
 	if files.Kind(name) != "trigger" {
-		return nil, reply.Errorf(http.StatusBadRequest, "trigger must be a trigger file (triggers/*.yaml)")
+		return nil, reply.Errorf(http.StatusBadRequest, "trigger must be a trigger file (*"+model.TriggerEnding+")")
 	}
 	data, err := s.proj.ReadFile(name)
 	if err != nil {
 		return nil, err
 	}
-	return model.ParseTrigger(name, data)
+	t, err := model.ParseTrigger(name, data)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.triggerTarget(t); err != nil {
+		return nil, err
+	}
+	return t, nil
+}
+
+// triggerTarget returns the file of the workflow or pipeline a trigger starts, relative
+// to the project: found when the trigger was loaded, else looked up now (ADR 0032). A
+// name not found is a problem of the trigger file (model.Errors).
+func (s *Server) triggerTarget(t *model.Trigger) (string, error) {
+	if f := t.TargetFile(); f != "" {
+		return f, nil
+	}
+	blocks, err := model.ScanProject(s.proj.Dir)
+	if err != nil {
+		return "", err
+	}
+	if _, err := t.ResolveTarget(blocks); err != nil {
+		if located, ok := errors.AsType[*model.Error](err); ok {
+			return "", model.Errors{located}
+		}
+		return "", err
+	}
+	return t.TargetFile(), nil
 }
 
 // startTrigger starts a run of a trigger's target (the saved file), with its
 // environment and parameters (S37); extra are set by the trigger itself, e.g. the
 // path of a new file (S38).
 func (s *Server) startTrigger(t *model.Trigger, r triggers.StartRequest) (triggers.Started, error) {
-	name := t.Target
+	name, err := s.triggerTarget(t)
+	if err != nil {
+		return triggers.Started{}, err
+	}
 	data, err := s.proj.ReadFile(name)
 	if err != nil {
 		return triggers.Started{}, err
@@ -328,21 +358,25 @@ func givenParams(fixed, given map[string]string) map[string]string {
 // runOnError runs the error workflow of a failed run and waits until it has ended (ADR
 // 0027); problems go to the server log.
 func (s *Server) runOnError(f runs.Failure) {
-	data, err := s.proj.ReadFile(f.Target)
+	rel, err := runs.ErrorWorkflowFile(s.proj.Dir, f.Workflow)
+	var data []byte
 	if err == nil {
-		spec := runs.ErrorSpec(f, s.proj.Dir, filepath.Join(s.proj.Dir, filepath.FromSlash(f.Target)), data)
+		data, err = s.proj.ReadFile(rel)
+	}
+	if err == nil {
+		spec := runs.ErrorSpec(f, s.proj.Dir, rel, filepath.Join(s.proj.Dir, filepath.FromSlash(rel)), data)
 		spec.Registry, spec.Transforms, spec.Secrets = s.registry, s.transforms, s.secrets
 		var run runs.Run
-		if run, _, err = s.runs.Start(f.Target, spec); err == nil {
-			s.info(fmt.Sprintf("on error: started %s for %s, run %s", f.Target, f.Describe(), run.ID))
+		if run, _, err = s.runs.Start(rel, spec); err == nil {
+			s.info(fmt.Sprintf("on error: started %s for %s, run %s", f.Workflow, f.Describe(), run.ID))
 			d, _ := s.runs.Wait(context.Background(), run.ID)
 			if d.Status != workflow.Succeeded {
-				s.warn(fmt.Sprintf("on error: %s (run %s) %s: %s", f.Target, run.ID, d.Status, d.Error))
+				s.warn(fmt.Sprintf("on error: %s (run %s) %s: %s", f.Workflow, run.ID, d.Status, d.Error))
 			}
 			return
 		}
 	}
-	s.warn(fmt.Sprintf("on error: %s could not be started for %s: %v", f.Target, f.Describe(), err))
+	s.warn(fmt.Sprintf("on error: %s could not be started for %s: %v", f.Workflow, f.Describe(), err))
 }
 
 // startOptions describe a start of a saved file, from the API or a trigger.

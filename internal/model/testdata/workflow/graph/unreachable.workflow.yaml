@@ -1,6 +1,5 @@
 kind: Workflow
 apiVersion: runnel/v1
-name: unreachable
 actions:
   - { id: start, type: core.start }
   - { id: used, type: core.log }

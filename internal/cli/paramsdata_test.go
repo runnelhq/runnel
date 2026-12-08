@@ -28,7 +28,6 @@ links:
 	pl := filepath.Join(dir, "test.pipeline.yaml")
 	body := `kind: Pipeline
 apiVersion: runnel/v1
-name: test
 parameters:
   - { name: P }
 transforms:

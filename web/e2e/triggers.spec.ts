@@ -2,40 +2,46 @@ import { expect, test, type Page } from "@playwright/test";
 import { editorText } from "./editor";
 
 // The form of a trigger (mockup E20, E20a): type as cards, fields of the type, the
-// schedule in words, target, environment and parameters, "Run target now". Against the
+// schedule in words, the workflow or pipeline it starts by name (ADR 0032), environment and
+// parameters, "Run target now". Against the
 // server on a temporary copy of examples/hello (e2e/serve-copy.mjs).
 test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const files: Record<string, string> = {
-  "triggers/e2e-nightly.yaml": `# Greets at night.
+  "triggers/e2e-nightly.trigger.yaml": `# Greets at night.
 kind: Trigger
 apiVersion: runnel/v1
-name: e2e-nightly
+description: e2e-nightly
 type: cron
-target: workflows/hello.workflow.yaml
+workflow: hello
 enabled: false
 with:
   schedule: "0 2 * * 1-5"   # weekdays
   timezone: Europe/Berlin
   overlap: skip
 `,
-  "triggers/e2e-hook.yaml": `kind: Trigger
+  "triggers/e2e-hook.trigger.yaml": `kind: Trigger
 apiVersion: runnel/v1
-name: e2e-hook
+description: e2e-hook
 type: http
-target: workflows/hello.workflow.yaml
+workflow: hello
 enabled: false
 with:
   method: POST
   path: /e2e/{GREETING}
   auth: none
 `,
-  "triggers/e2e-signed.yaml": `kind: Trigger
+  "pipelines/e2e-trigger-rows.pipeline.yaml": `kind: Pipeline
 apiVersion: runnel/v1
-name: e2e-signed
+transforms:
+  - { id: rows, type: core.generate-rows, with: { count: 1 } }
+`,
+  "triggers/e2e-signed.trigger.yaml": `kind: Trigger
+apiVersion: runnel/v1
+description: e2e-signed
 type: http
-target: workflows/hello.workflow.yaml
+workflow: hello
 enabled: false
 with:
   method: POST
@@ -71,11 +77,11 @@ const yaml = async (page: Page) => {
 };
 
 test("shows a schedule in words and changes the type with undo", async ({ page }) => {
-  const form = await open(page, "e2e-nightly.yaml");
+  const form = await open(page, "e2e-nightly.trigger.yaml");
   await expect(form.getByRole("heading", { name: "e2e-nightly" })).toBeVisible();
-  await expect(form).toContainText("Schedule · starts workflows/hello.workflow.yaml");
+  await expect(form).toContainText("Schedule · starts workflow hello");
   // The explorer shows the type of the triggers the server runs.
-  await expect(page.getByRole("tree").getByRole("treeitem", { name: "morning.yaml" })).toContainText("cron");
+  await expect(page.getByRole("tree").getByRole("treeitem", { name: "morning.trigger.yaml" })).toContainText("cron");
   await expect(form.getByRole("radio", { name: /Schedule/ })).toHaveAttribute("aria-checked", "true");
   await expect(form.getByTestId("schedule-reading")).toContainText("At 02:00, Monday to Friday");
   await expect(form.getByTestId("schedule-reading").locator("li")).toHaveCount(3);
@@ -88,11 +94,11 @@ test("shows a schedule in words and changes the type with undo", async ({ page }
   await expect(form.locator('[data-field="with.schedule"]')).toHaveCount(0);
   await form.getByRole("button", { name: "Undo" }).click();
   await expect(form.getByTestId("schedule-reading")).toContainText("At 02:00, Monday to Friday");
-  expect(await yaml(page)).toBe(files["triggers/e2e-nightly.yaml"]);
+  expect(await yaml(page)).toBe(files["triggers/e2e-nightly.trigger.yaml"]);
   // Only the lines concerned change; overlap stays.
   await form.getByRole("radio", { name: /Interval/ }).click();
   await expect(form.locator('[data-field="with.every"]')).toBeVisible();
-  expect(await yaml(page)).toBe(files["triggers/e2e-nightly.yaml"].replace("type: cron", "type: interval").replace(/  schedule.*\n  timezone.*\n/, ""));
+  expect(await yaml(page)).toBe(files["triggers/e2e-nightly.trigger.yaml"].replace("type: cron", "type: interval").replace(/  schedule.*\n  timezone.*\n/, ""));
   await page.keyboard.press("Control+z");
   await expect(form.getByTestId("schedule-reading")).toContainText("At 02:00, Monday to Friday");
 
@@ -105,7 +111,7 @@ test("shows a schedule in words and changes the type with undo", async ({ page }
 });
 
 test("sets enabled, environment and the parameters of the target", async ({ page }) => {
-  const form = await open(page, "e2e-nightly.yaml");
+  const form = await open(page, "e2e-nightly.trigger.yaml");
   await form.getByRole("switch", { name: "Enabled" }).click();
   await expect(form.getByRole("switch", { name: "Enabled" })).toHaveAttribute("aria-checked", "true");
   await form.locator('[data-field="environment"]').getByRole("combobox").selectOption("prod");
@@ -114,14 +120,43 @@ test("sets enabled, environment and the parameters of the target", async ({ page
   await expect(greeting).toContainText("default Hello");
   await greeting.getByRole("textbox").fill("Moin");
   await greeting.getByRole("textbox").press("Tab");
-  await expect.poll(() => yaml(page)).toContain("target: workflows/hello.workflow.yaml\nenvironment: prod\nparams:\n  GREETING: Moin\nwith:\n");
+  await expect.poll(() => yaml(page)).toContain("workflow: hello\nenvironment: prod\nparams:\n  GREETING: Moin\nwith:\n");
   expect(await yaml(page)).not.toContain("enabled:");
   await expect(form.getByTestId("trigger-state")).toContainText("Next run after saving");
 });
 
+// The trigger names what it starts (ADR 0032): a choice of the workflows and pipelines of
+// the project by name, with their folder; one replaces the other.
+test("chooses the workflow or pipeline it starts by name", async ({ page }) => {
+  const form = await open(page, "e2e-nightly.trigger.yaml");
+  const starts = form.locator('[data-field="workflow"]').getByRole("combobox");
+  await expect(starts).toHaveValue("workflow:hello");
+  await expect(starts.locator("option:checked")).toHaveText("hello · workflows/");
+  await expect(starts.locator('optgroup[label="Pipelines"] option', { hasText: "e2e-trigger-rows" })).toHaveText("e2e-trigger-rows · pipelines/");
+  await starts.selectOption("pipeline:e2e-trigger-rows");
+  await expect.poll(() => yaml(page)).toContain("\npipeline: e2e-trigger-rows\n");
+  expect(await yaml(page)).not.toContain("workflow:");
+  await expect(form).toContainText("Schedule · starts pipeline e2e-trigger-rows");
+  await expect(form).toContainText("The target has no parameters.");
+  // Open goes to the file of the chosen name.
+  await form.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByRole("tab", { name: /e2e-trigger-rows\.pipeline\.yaml/ })).toHaveAttribute("aria-selected", "true");
+});
+
+test("keeps an unknown name selectable with its problem", async ({ page, request }) => {
+  const path = "triggers/e2e-nightly.trigger.yaml";
+  await request.put(`/api/v1/files/${path}`, { headers: { "If-Match": "*" }, data: files[path].replace("workflow: hello", "workflow: nope") });
+  const form = await open(page, "e2e-nightly.trigger.yaml");
+  const field = form.locator('[data-field="workflow"]');
+  await expect(field.getByRole("combobox").locator("option:checked")).toHaveText("nope (not found)");
+  await expect(field.getByRole("alert")).toContainText("nope");
+  await field.getByRole("combobox").selectOption("workflow:hello");
+  await expect.poll(() => yaml(page)).toContain("\nworkflow: hello\n");
+});
+
 test("shows the address of an HTTP trigger and its sign-in", async ({ page }) => {
-  const form = await open(page, "e2e-hook.yaml");
-  await expect(form).toContainText("HTTP call · starts workflows/hello.workflow.yaml");
+  const form = await open(page, "e2e-hook.trigger.yaml");
+  await expect(form).toContainText("HTTP call · starts workflow hello");
   await expect(form.getByTestId("trigger-address")).toContainText("POST");
   await expect(form.getByTestId("trigger-address")).toContainText("/e2e/{GREETING}");
   // GREETING comes from the path.
@@ -133,7 +168,7 @@ test("shows the address of an HTTP trigger and its sign-in", async ({ page }) =>
 });
 
 test("keeps the signature (hmac) when other fields change and shows its fields", async ({ page, request }) => {
-  const form = await open(page, "e2e-signed.yaml");
+  const form = await open(page, "e2e-signed.trigger.yaml");
   const signIn = form.getByRole("region", { name: "Sign-in" });
   await expect(signIn.locator('[data-field="with.auth"]').getByRole("combobox")).toHaveValue("hmac");
   await expect(signIn.locator('[data-field="with.auth.hmac.header"]').getByRole("textbox")).toHaveValue("X-Hub-Signature-256");
@@ -152,13 +187,13 @@ test("keeps the signature (hmac) when other fields change and shows its fields",
   await form.getByRole("switch", { name: "Enabled" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  const saved = await (await request.get("/api/v1/files/triggers/e2e-signed.yaml")).text();
+  const saved = await (await request.get("/api/v1/files/triggers/e2e-signed.trigger.yaml")).text();
   expect(saved).not.toContain("enabled:");
   expect(saved).toContain('  auth:\n    hmac:\n      secret: ${env:PATH}   # a variable the server has, so that the secret is "set"\n      header: X-Hub-Signature-256\n      prefix: "sha256="\n');
 });
 
 test("changes a token to a signature with undo and fills it in like GitHub", async ({ page, request }) => {
-  const form = await open(page, "e2e-hook.yaml");
+  const form = await open(page, "e2e-hook.trigger.yaml");
   const signIn = form.getByRole("region", { name: "Sign-in" });
   const choice = signIn.locator('[data-field="with.auth"]').getByRole("combobox");
   await choice.selectOption("token");
@@ -191,12 +226,12 @@ test("changes a token to a signature with undo and fills it in like GitHub", asy
   await expect(signIn.getByTestId("caller-sends")).toContainText("Shown when the fields marked ✖ are correct.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  const saved = await (await request.get("/api/v1/files/triggers/e2e-hook.yaml")).text();
+  const saved = await (await request.get("/api/v1/files/triggers/e2e-hook.trigger.yaml")).text();
   expect(saved).toContain('  auth:\n    hmac:\n      secret: ${secret:e2e-hook-hmac}\n      header: X-Hub-Signature-256\n      prefix: sha256=\n');
 });
 
 test("signs the time too and shows the messages at their fields", async ({ page }) => {
-  const form = await open(page, "e2e-signed.yaml");
+  const form = await open(page, "e2e-signed.trigger.yaml");
   const signIn = form.getByRole("region", { name: "Sign-in" });
   const time = signIn.getByRole("checkbox", { name: /The time is signed too/ });
   // The boxes show the file: ticked once the change is written.
@@ -241,7 +276,7 @@ test("signs the time too and shows the messages at their fields", async ({ page 
 });
 
 test("runs the target of the saved trigger now", async ({ page }) => {
-  await open(page, "e2e-nightly.yaml");
+  await open(page, "e2e-nightly.trigger.yaml");
   await page.getByRole("button", { name: "Run target now" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Started a run of hello.workflow.yaml" })).toBeVisible();
 });

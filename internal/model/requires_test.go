@@ -18,7 +18,7 @@ func setRunnelVersion(t *testing.T, v string) {
 // requires: the oldest Runnel a plugin works with; an older Runnel refuses the plugin, a
 // pre-release counts as its version, a development build only warns (ADR 0029, section 7).
 func TestPluginRequires(t *testing.T) {
-	file := "plugins/iban/plugin.yaml"
+	file := "plugins/iban/iban.plugin.yaml"
 	body := func(requires string) []byte {
 		return []byte(pluginHead + "namespace: iban\nexecutable: x\nrequires: \"" + requires + "\"\n")
 	}
@@ -54,7 +54,7 @@ func TestPluginRequires(t *testing.T) {
 			if es.HasErrors() == tt.warning {
 				t.Errorf("%s %s: errors %v, want warning only %v", tt.running, tt.requires, es.HasErrors(), tt.warning)
 			}
-			if !strings.Contains(err.Error(), "plugin.yaml:7:11:") {
+			if !strings.Contains(err.Error(), "plugin.yaml:6:11:") {
 				t.Errorf("%s %s: position missing: %v", tt.running, tt.requires, err)
 			}
 		}
@@ -73,7 +73,7 @@ func TestLoadPluginsRequires(t *testing.T) {
 	setRunnelVersion(t, "v1.0.3")
 	dir := t.TempDir()
 	plugin := func(name, requires string) string {
-		return "kind: Plugin\napiVersion: runnel/v1\nname: " + name + "\nversion: 1.0.0\nnamespace: " + name + "\nexecutable: x\nrequires: \"" + requires + "\"\n"
+		return "kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: " + name + "\nexecutable: x\nrequires: \"" + requires + "\"\n"
 	}
 	writePlugin(t, dir, "old", plugin("old", ">=1.0"))
 	writePlugin(t, dir, "msgraph", plugin("msgraph", ">=1.2"))

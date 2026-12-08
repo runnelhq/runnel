@@ -42,7 +42,7 @@ webhook-github/
   template.yaml
   recipe.md
   files/
-    triggers/github.yaml
+    triggers/github.trigger.yaml
     workflows/github-push.workflow.yaml
   …
 ```

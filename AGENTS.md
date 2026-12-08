@@ -37,7 +37,7 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
 |---|---|
 | `cmd/runnel/` | Einstiegspunkt, Signalbehandlung |
 | `internal/cli/` | Befehle (`version`, `init`, `validate`, `run`, `runs`, `catalog`, `schema`, `serve`, `triggers`, `service`, `plugins`, `health`, `secret`) |
-| `internal/model/` | Dateiformate (Workflow, Pipeline, Project, Environment, Trigger, Connection, Plugin), Laden, Feld- und Graph-Prüfung, Namensräume |
+| `internal/model/` | Dateiformate (Workflow, Pipeline, Project, Environment, Trigger, Connection, Plugin), Laden, Feld- und Graph-Prüfung, Namensräume; Bausteine an der Endung `<name>.<art>.yaml` erkennen, Name aus dem Dateinamen, ein Durchlauf des Projekts mit Grenze (`files.go`: `ScanProject`, `Blocks`; ADR 0032), Verweise über Namen auflösen mit Vorschlägen (`refnames.go`) |
 | `internal/yamledit/` | Dateien für den Editor zeilengenau ändern, Kommentare bleiben: Canvas von Workflows und Pipelines (`edit.go`: Änderungen anwenden; `edit_check.go`: prüfen; `edit_set.go`: Felder setzen; `edit_items.go`: Schritte und Links einfügen und entfernen; `edit_rename.go`: umbenennen; `edit_lines.go`: Zeilen und Knoten; `edit_pipeline.go`: Pipelines), Listen wie Parameter und Outputs (`edit_entries.go`), Formulare für Connections, Trigger, Environments und `project.yaml` (`edit_file.go`), Kopieren und Einfügen von Knoten (`clipboard.go`); liest die Dateien über `internal/model` |
 | `internal/vars/` | `${…}`-Variablen und Ebenen |
 | `internal/paths/` | Relative Pfade von Actions und Transforms auflösen: Bezugsordner eines Laufs im Kontext (Projektordner, ADR 0020) |

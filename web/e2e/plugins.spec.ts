@@ -21,13 +21,13 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 });
 `;
 const pluginYAML = (args: string) =>
-  `kind: Plugin\napiVersion: runnel/v1\nname: demo\nversion: 1.0.0\ndescription: A demo plugin\nnamespace: demo\nexecutable: node\nargs: [${args}]\n`;
+  `kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\ndescription: A demo plugin\nnamespace: demo\nexecutable: node\nargs: [${args}]\n`;
 const files: Record<string, string> = {
   "plugins/demo/plugin.mjs": script,
   "plugins/demo/bin/demo.exe": "MZ\u0000\u0000program",
-  "plugins/demo/plugin.yaml": pluginYAML("plugin.mjs"),
+  "plugins/demo/demo.plugin.yaml": pluginYAML("plugin.mjs"),
   "workflows/e2e-plugin.workflow.yaml":
-    "kind: Workflow\napiVersion: runnel/v1\nname: e2e-plugin\nactions:\n  - id: start\n    type: core.start\n  - id: say\n    type: demo.echo\n    with:\n      text: hi\nlinks:\n  - { from: start, to: say }\n",
+    "kind: Workflow\napiVersion: runnel/v1\ndescription: e2e-plugin\nactions:\n  - id: start\n    type: core.start\n  - id: say\n    type: demo.echo\n    with:\n      text: hi\nlinks:\n  - { from: start, to: say }\n",
 };
 
 const put = async (request: APIRequestContext, path: string, data: string) =>
@@ -95,14 +95,14 @@ test("a changed plugin is trusted again; one that cannot start offers Try again"
   await expect(page.getByTestId("plugin-state")).toHaveText("✓ Trusted");
 
   // The plugin ends at once: after trusting it again (plugin.yaml changed), it cannot start.
-  await put(request, "plugins/demo/plugin.yaml", pluginYAML("plugin.mjs, broken"));
+  await put(request, "plugins/demo/demo.plugin.yaml", pluginYAML("plugin.mjs, broken"));
   await page.reload();
   await row(page).locator("> div").click();
   await page.getByRole("button", { name: "Trust again…", exact: true }).click();
   await page.getByRole("alertdialog", { name: "Trust plugin demo?" }).getByRole("button", { name: "Trust plugin" }).click();
   await expect(page.getByTestId("plugin-state")).toHaveText("✕ Cannot start");
   await expect(view(page)).toContainText("cannot open the directory");
-  await put(request, "plugins/demo/plugin.yaml", pluginYAML("plugin.mjs"));
+  await put(request, "plugins/demo/demo.plugin.yaml", pluginYAML("plugin.mjs"));
   await page.getByRole("button", { name: "Try again" }).first().click();
   await expect(page.getByTestId("plugin-state")).toHaveText("! Changed since trusted");
 });

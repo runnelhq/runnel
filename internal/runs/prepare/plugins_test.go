@@ -26,7 +26,6 @@ func TestMain(m *testing.M) {
 
 const pluginWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: plugin
 outputs:
   - name: OUT
     value: "{{ results.echo.output }}"
@@ -57,11 +56,11 @@ func pluginProject(t testing.TB) string {
 	t.Setenv("HOOK_TOKEN", "hook-secret")
 	dir := t.TempDir()
 	for name, content := range map[string]string{
-		"project.yaml":                   "kind: Project\napiVersion: runnel/v1\nname: p\nvariables:\n  GREETING: hi\nsecretStore: inline\nsecrets:\n  crm-token: tok-12345\n",
-		"connections/crm.yaml":           "kind: Connection\napiVersion: runnel/v1\nname: crm\ntype: http\nwith:\n  baseUrl: https://crm.example.com/\n  auth: bearer\n  token: ${secret:crm-token}\n",
-		"triggers/hook.yaml":             "kind: Trigger\napiVersion: runnel/v1\nname: hook\ntype: http\ntarget: workflows/plugin.workflow.yaml\nwith:\n  method: POST\n  path: /hook\n  auth:\n    token: ${env:HOOK_TOKEN}\n",
-		"workflows/plugin.workflow.yaml": pluginWorkflow,
-		"plugins/demo/plugin.yaml":       "kind: Plugin\napiVersion: runnel/v1\nname: demo\nversion: 1.0.0\nnamespace: demo\nexecutable: '" + exe + "'\n",
+		"project.yaml":                    "kind: Project\napiVersion: runnel/v1\nname: p\nvariables:\n  GREETING: hi\nsecretStore: inline\nsecrets:\n  crm-token: tok-12345\n",
+		"connections/crm.connection.yaml": "kind: Connection\napiVersion: runnel/v1\ntype: http\nwith:\n  baseUrl: https://crm.example.com/\n  auth: bearer\n  token: ${secret:crm-token}\n",
+		"triggers/hook.trigger.yaml":      "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: plugin\nwith:\n  method: POST\n  path: /hook\n  auth:\n    token: ${env:HOOK_TOKEN}\n",
+		"workflows/plugin.workflow.yaml":  pluginWorkflow,
+		"plugins/demo/demo.plugin.yaml":   "kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: demo\nexecutable: '" + exe + "'\n",
 	} {
 		path := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -215,14 +214,14 @@ func writeFile(t *testing.T, dir, name, content string) {
 	}
 }
 
-const demoConnection = "kind: Connection\napiVersion: runnel/v1\nname: svc\ntype: demo\nwith:\n  host: %s\n  password: ${secret:svc-pass}\n"
+const demoConnection = "kind: Connection\napiVersion: runnel/v1\ntype: demo\nwith:\n  host: %s\n  password: ${secret:svc-pass}\n"
 
 // demoProject is pluginProject with a connection svc of the plugin's type demo.
 func demoProject(t *testing.T, host string) string {
 	t.Helper()
 	dir := pluginProject(t)
 	writeFile(t, dir, "project.yaml", "kind: Project\napiVersion: runnel/v1\nname: p\nvariables:\n  GREETING: hi\nsecretStore: inline\nsecrets:\n  crm-token: tok-12345\n  svc-pass: pw-98765\n")
-	writeFile(t, dir, "connections/svc.yaml", strings.Replace(demoConnection, "%s", host, 1))
+	writeFile(t, dir, "connections/svc.connection.yaml", strings.Replace(demoConnection, "%s", host, 1))
 	return dir
 }
 
@@ -239,7 +238,7 @@ func checkSvc(t *testing.T, dir string) string {
 // secret fields; without approval the check names the reason at type (S49c).
 func TestPluginConnectionType(t *testing.T) {
 	dir := demoProject(t, "db.example.com")
-	if got := checkSvc(t, dir); !strings.Contains(got, `4:7: plugin "demo" is not trusted on this computer`) {
+	if got := checkSvc(t, dir); !strings.Contains(got, `3:7: plugin "demo" is not trusted on this computer`) {
 		t.Errorf("not trusted: %q", got)
 	}
 	trustDemo(t, dir)
@@ -252,7 +251,7 @@ func TestPluginConnectionType(t *testing.T) {
 		{"  host: db.example.com\n", "  host: ${secret:svc-pass}\n", "secret"},
 		{"type: demo\n", "type: demo-other\n", `unknown connection type "demo-other"`},
 	} {
-		writeFile(t, dir, "connections/svc.yaml", strings.Replace(strings.Replace(demoConnection, "%s", "db.example.com", 1), tt.old, tt.new, 1))
+		writeFile(t, dir, "connections/svc.connection.yaml", strings.Replace(strings.Replace(demoConnection, "%s", "db.example.com", 1), tt.old, tt.new, 1))
 		if got := checkSvc(t, dir); !strings.Contains(got, tt.want) {
 			t.Errorf("%q: %q", tt.want, got)
 		}
@@ -316,7 +315,7 @@ func TestPluginRequiresWarningRuns(t *testing.T) {
 		t.Skipf("needs a development build, this is %s", version.Version)
 	}
 	dir := pluginProject(t)
-	file := filepath.Join(dir, "plugins", "demo", "plugin.yaml")
+	file := filepath.Join(dir, "plugins", "demo", "demo.plugin.yaml")
 	data, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)

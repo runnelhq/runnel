@@ -4,7 +4,6 @@
 #   runnel run -v --param PATH=Exports/orders-north.zip examples/http/workflows/sharepoint-file.workflow.yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: sharepoint-file
 parameters:
   - name: PATH
     description: Path of the ZIP file in the document library, e.g. Exports/orders-north.zip
@@ -34,7 +33,7 @@ actions:
     type: core.run-pipeline
     forEach: "{{ results.unpack.output }}"
     with:
-      pipeline: pipelines/sharepoint-orders.pipeline.yaml
+      pipeline: sharepoint-orders
       params:
         FILE: "{{ row }}"
 links:

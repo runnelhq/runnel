@@ -4,7 +4,6 @@
 #   runnel run -v examples/hello/workflows/program.workflow.yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: program
 actions:
   - id: start
     type: core.start

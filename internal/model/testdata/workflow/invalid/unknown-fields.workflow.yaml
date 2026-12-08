@@ -2,7 +2,6 @@
 # with a suggestion where a field name is close.
 kind: Workflow
 apiVersion: runnel/v1
-name: typos
 descripton: Typo at the top level
 settings: &defaults
   timeot: 5m

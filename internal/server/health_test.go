@@ -20,7 +20,6 @@ import (
 
 const failingWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: broken
 actions:
   - { id: start, type: core.start }
   - { id: stop, type: core.abort, with: { message: boom } }
@@ -96,7 +95,7 @@ func checkOf(h health.Report, name string) health.Check {
 
 func TestHealthOK(t *testing.T) {
 	s := healthServer(t, Options{}, map[string]string{
-		"triggers/often.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: often\ntype: interval\ntarget: workflows/wait.workflow.yaml\nwith: { every: 1h }\n",
+		"triggers/often.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: wait\nwith: { every: 1h }\n",
 	})
 	h := getHealth(t, s, http.StatusOK)
 	if h.Status != health.OK || h.Project.Name != "demo" || h.Project.Dir != s.proj.Dir || h.Version == "" || h.StartedAt.IsZero() {
@@ -126,14 +125,14 @@ func TestHealthOK(t *testing.T) {
 
 func TestHealthBrokenTrigger(t *testing.T) {
 	s := healthServer(t, Options{}, map[string]string{
-		"triggers/bad.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: bad\ntype: interval\ntarget: workflows/missing.workflow.yaml\nwith: { every: 1h }\n",
+		"triggers/bad.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: missing\nwith: { every: 1h }\n",
 	})
 	h := getHealth(t, s, http.StatusOK)
 	c := checkOf(h, "triggers")
-	if h.Status != health.Degraded || c.Status != health.Degraded || !strings.Contains(c.Message, "triggers/bad.yaml") {
+	if h.Status != health.Degraded || c.Status != health.Degraded || !strings.Contains(c.Message, "triggers/bad.trigger.yaml") {
 		t.Errorf("status %s, check %+v", h.Status, c)
 	}
-	if len(h.Scheduler.Problems) == 0 || h.Scheduler.Problems[0].File != "triggers/bad.yaml" || h.Scheduler.Problems[0].Message == "" {
+	if len(h.Scheduler.Problems) == 0 || h.Scheduler.Problems[0].File != "triggers/bad.trigger.yaml" || h.Scheduler.Problems[0].Message == "" {
 		t.Errorf("problems %+v", h.Scheduler.Problems)
 	}
 }
@@ -200,7 +199,7 @@ var errDiskTest = errors.New("no disk")
 func TestHealthFailedTriggerRun(t *testing.T) {
 	s := healthServer(t, Options{}, map[string]string{
 		"workflows/broken.workflow.yaml": failingWorkflow,
-		"triggers/nightly.yaml":          "kind: Trigger\napiVersion: runnel/v1\nname: nightly\ntype: cron\ntarget: workflows/broken.workflow.yaml\nwith: { schedule: \"0 3 * * *\" }\n",
+		"triggers/nightly.trigger.yaml":  "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: broken\nwith: { schedule: \"0 3 * * *\" }\n",
 	})
 	if h := getHealth(t, s, http.StatusOK); h.Status != health.OK {
 		t.Fatalf("before: %+v", h.Checks)
@@ -293,8 +292,8 @@ func BenchmarkHealth(b *testing.B) {
 	writeFile(b, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\n")
 	writeFile(b, filepath.Join(dir, "workflows", "w.workflow.yaml"), workflowYAML)
 	for _, name := range []string{"a", "b", "c", "d"} {
-		writeFile(b, filepath.Join(dir, "triggers", name+".yaml"), "kind: Trigger\napiVersion: runnel/v1\nname: "+name+
-			"\ntype: interval\ntarget: workflows/w.workflow.yaml\nwith: { every: 1h }\n")
+		writeFile(b, filepath.Join(dir, "triggers", name+".trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1"+
+			"\ntype: interval\nworkflow: w\nwith: { every: 1h }\n")
 	}
 	s, err := New(Options{Dir: dir, Registry: actions.Builtin(), UI: fstest.MapFS{}, HistoryDir: b.TempDir()})
 	if err != nil {

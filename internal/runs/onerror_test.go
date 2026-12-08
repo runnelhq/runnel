@@ -36,29 +36,30 @@ func onErrorProject(t *testing.T, settings string) string {
 		}
 	}
 	write(model.ProjectFile, "kind: Project\napiVersion: runnel/v1\nname: p\nsettings:\n"+settings)
-	write("workflows/on-error.workflow.yaml", "kind: Workflow\napiVersion: runnel/v1\nname: on-error\n"+
+	write("workflows/on-error.workflow.yaml", "kind: Workflow\napiVersion: runnel/v1\n"+
 		"parameters:\n  - { name: FAILED_RUN }\n  - { name: FAILED_ACTION }\n  - { name: FAILED_ERROR }\n  - { name: OTHER, default: x }\n"+
 		"actions:\n  - { id: start, type: core.start }\n")
 	return dir
 }
 
 func TestOnErrorTarget(t *testing.T) {
-	project := &model.Project{Settings: model.ProjectSettings{OnError: "workflows/on-error.workflow.yaml"}}
+	project := &model.Project{Settings: model.ProjectSettings{OnError: "on-error"}}
 	for _, c := range []struct {
 		trigger, own, path string
 		no                 bool
 		project            *model.Project
 		want               string
 	}{
-		{"cron:a", "", "workflows/a.workflow.yaml", false, project, "workflows/on-error.workflow.yaml"},
-		{"cli", "workflows/other.workflow.yaml", "workflows/a.workflow.yaml", false, project, "workflows/other.workflow.yaml"},
+		{"cron:a", "", "workflows/a.workflow.yaml", false, project, "on-error"},
+		{"cli", "other", "workflows/a.workflow.yaml", false, project, "other"},
 		{"cron:a", "none", "workflows/a.workflow.yaml", false, project, ""},
 		{"cron:a", "", "workflows/a.workflow.yaml", false, nil, ""},
-		{"", "", "workflows/a.workflow.yaml", false, project, ""},           // editor
-		{TriggerError, "", "workflows/a.workflow.yaml", false, project, ""}, // no error workflow for error workflows
-		{"cli", "", "workflows/a.workflow.yaml", true, project, ""},         // --no-on-error
-		{"cron:a", "./workflows/a.workflow.yaml", "workflows/a.workflow.yaml", false, project, // names itself: ignored
-			"workflows/on-error.workflow.yaml"},
+		{"", "", "workflows/a.workflow.yaml", false, project, ""},                            // editor
+		{TriggerError, "", "workflows/a.workflow.yaml", false, project, ""},                  // no error workflow for error workflows
+		{"cli", "", "workflows/a.workflow.yaml", true, project, ""},                          // --no-on-error
+		{"cron:a", "a", "flows/a.workflow.yaml", false, project, "on-error"},                 // names itself: ignored
+		{"cron:a", "a", "pipelines/a.pipeline.yaml", false, project, "a"},                    // a pipeline a names the workflow a
+		{"cron:a", "workflows/x.workflow.yaml", "workflows/a.workflow.yaml", false, nil, ""}, // invalid (a path)
 	} {
 		if got := onErrorOf(c.trigger, c.no, c.project, c.own, c.path); got != c.want {
 			t.Errorf("%+v: got %q", c, got)
@@ -66,10 +67,24 @@ func TestOnErrorTarget(t *testing.T) {
 	}
 }
 
+// The error workflow is found by its name, in any folder of the project (ADR 0032).
+func TestErrorWorkflowFile(t *testing.T) {
+	dir := onErrorProject(t, "")
+	if rel, err := ErrorWorkflowFile(dir, "on-error"); err != nil || rel != "workflows/on-error.workflow.yaml" {
+		t.Errorf("%q %v", rel, err)
+	}
+	if _, err := ErrorWorkflowFile(dir, "on-eror"); err == nil || err.Error() != `unknown workflow "on-eror" (did you mean "on-error"?)` {
+		t.Errorf("unknown: %v", err)
+	}
+	if _, err := ErrorWorkflowFile(filepath.Join(dir, "missing"), "on-error"); err == nil {
+		t.Error("missing folder")
+	}
+}
+
 // A failed run with a trigger reports its failure with the FAILED_… parameters; runs of
 // the editor, of error workflows, with none and successful runs do not.
 func TestOnFailed(t *testing.T) {
-	dir := onErrorProject(t, "  onError: workflows/on-error.workflow.yaml\n")
+	dir := onErrorProject(t, "  onError: on-error\n")
 	m := NewManager()
 	defer func() { _ = m.Shutdown(context.Background()) }()
 	got := make(chan Failure, 10)
@@ -93,7 +108,7 @@ func TestOnFailed(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("no failure reported")
 	}
-	if f.Target != "workflows/on-error.workflow.yaml" || f.Action != "boom" || f.Run.ID != run.ID || f.Run.Params != nil {
+	if f.Workflow != "on-error" || f.Action != "boom" || f.Run.ID != run.ID || f.Run.Params != nil {
 		t.Errorf("failure %+v", f)
 	}
 	params := f.Params([]model.Parameter{{Name: "FAILED_RUN"}, {Name: "FAILED_ACTION"}, {Name: "FAILED_ERROR"},
@@ -138,8 +153,8 @@ func TestErrorRunNotLimited(t *testing.T) {
 }
 
 func TestStartFailure(t *testing.T) {
-	dir := onErrorProject(t, "  onError: workflows/on-error.workflow.yaml\n")
-	data := []byte("kind: Workflow\napiVersion: runnel/v1\nname: a\n" + failBody)
+	dir := onErrorProject(t, "  onError: on-error\n")
+	data := []byte("kind: Workflow\napiVersion: runnel/v1\n" + failBody)
 	if _, ok := StartFailure(dir, "workflows/a.workflow.yaml", data, "cron:a", "", false, &LimitError{"full"}); ok {
 		t.Error("limit reported")
 	}
@@ -150,11 +165,11 @@ func TestStartFailure(t *testing.T) {
 		t.Error("editor run reported")
 	}
 	f, ok := StartFailure(dir, "workflows/a.workflow.yaml", data, "cron:a", "prod", false, errors.New("secret TOKEN is not set"))
-	if !ok || f.Run.ID != "" || f.Run.Name != "a" || f.Run.Environment != "prod" || f.Target != "workflows/on-error.workflow.yaml" ||
+	if !ok || f.Run.ID != "" || f.Run.Name != "a" || f.Run.Environment != "prod" || f.Workflow != "on-error" ||
 		f.Run.Error != "secret TOKEN is not set" || f.Run.FinishedAt == nil {
 		t.Fatalf("%+v %v", f, ok)
 	}
-	spec := ErrorSpec(f, dir, filepath.Join(dir, "workflows", "on-error.workflow.yaml"), []byte("kind: Workflow\napiVersion: runnel/v1\nname: e\n"+
+	spec := ErrorSpec(f, dir, "workflows/on-error.workflow.yaml", filepath.Join(dir, "workflows", "on-error.workflow.yaml"), []byte("kind: Workflow\napiVersion: runnel/v1\n"+
 		"parameters:\n  - { name: FAILED_RUN }\n  - { name: FAILED_PATH }\nactions:\n  - { id: start, type: core.start }\n"))
 	if spec.Trigger != TriggerError || spec.Parent != "" || spec.Env != "prod" || len(spec.Params) != 2 ||
 		spec.Params["FAILED_RUN"] != "" || spec.Params["FAILED_PATH"] != "workflows/a.workflow.yaml" {
@@ -186,10 +201,10 @@ func TestErrorQueue(t *testing.T) {
 		mu.Unlock()
 	})
 	for i := range MaxOnErrorQueue + 2 {
-		q.Add(Failure{Run: Run{ID: string(rune('A' + i)), Path: "workflows/a.workflow.yaml"}, Target: "workflows/e.workflow.yaml"})
+		q.Add(Failure{Run: Run{ID: string(rune('A' + i)), Path: "workflows/a.workflow.yaml"}, Workflow: "e"})
 	}
 	mu.Lock()
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "on-error queue full: workflows/e.workflow.yaml not started for run V of workflows/a.workflow.yaml") {
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "on-error queue full: e not started for run V of workflows/a.workflow.yaml") {
 		t.Errorf("warnings %q", warnings)
 	}
 	mu.Unlock()
@@ -213,10 +228,10 @@ func TestErrorQueue(t *testing.T) {
 	mu.Unlock()
 
 	// Close: the running one ends, the waiting ones are dropped.
-	q.Add(Failure{Run: Run{ID: "X"}, Target: "e"})
-	q.Add(Failure{Run: Run{ID: "Y"}, Target: "e"})
+	q.Add(Failure{Run: Run{ID: "X"}, Workflow: "e"})
+	q.Add(Failure{Run: Run{ID: "Y"}, Workflow: "e"})
 	q.Close()
-	q.Add(Failure{Run: Run{ID: "Z"}, Target: "e"})
+	q.Add(Failure{Run: Run{ID: "Z"}, Workflow: "e"})
 	release <- struct{}{}
 	mu.Lock()
 	defer mu.Unlock()

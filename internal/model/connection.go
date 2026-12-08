@@ -2,26 +2,26 @@ package model
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 )
 
-// Connections (ADR 0022): reusable settings of a database, server or API in
-// connections/<name>.yaml. The fields under with: depend on the type; their schema
-// comes from the registry of connection types (internal/connection), which also
-// checks them (check.Connections).
+// Connections (ADR 0022): reusable settings of a database, server or API in files
+// <name>.connection.yaml anywhere in the project (ADR 0032). The fields under with:
+// depend on the type; their schema comes from the registry of connection types
+// (internal/connection), which also checks them (check.Connections).
 const (
 	KindConnection = "Connection"
+	// ConnectionsDir is the folder runnel init suggests for connections.
 	ConnectionsDir = "connections"
 )
 
-// Connection is the content of a file in connections/.
+// Connection is the content of a file <name>.connection.yaml.
 type Connection struct {
-	Kind        string         `yaml:"kind" json:"kind" doc:"Type of the file" schema:"required,enum=Connection"`
-	APIVersion  string         `yaml:"apiVersion" json:"apiVersion" doc:"Version of the file format" schema:"required,enum=runnel/v1"`
-	Name        string         `yaml:"name" json:"name" doc:"Name of the connection; must match the file name, used as connection: <name>" schema:"required,example=erp-db"`
+	Kind       string `yaml:"kind" json:"kind" doc:"Type of the file" schema:"required,enum=Connection"`
+	APIVersion string `yaml:"apiVersion" json:"apiVersion" doc:"Version of the file format" schema:"required,enum=runnel/v1"`
+	// Name comes from the file name (ADR 0032), used as connection: <name>.
+	Name        string         `yaml:"-" json:"name"`
 	Description string         `yaml:"description,omitempty" json:"description,omitempty" doc:"What the connection is for, e.g. ERP database, read only"`
 	Type        string         `yaml:"type" json:"type" doc:"Kind of connection, e.g. sqlite; it decides the fields under with:" schema:"required,example=sqlite"`
 	With        map[string]any `yaml:"with,omitempty" json:"with,omitempty" doc:"Settings of the connection type; differences between environments come from variables, e.g. ${DB_HOST}"`
@@ -29,22 +29,22 @@ type Connection struct {
 	src *source
 }
 
-// ReadConnection parses and checks a connection file; name is the file (its base name
-// must match the name of the connection) and is used in messages, e.g. the text shown in
-// the editor. The fields under with: are checked against the type by the caller.
+// ReadConnection parses and checks a connection file; name is the file (the name of the
+// connection comes from it) and is used in messages, e.g. the text shown in the editor.
+// The fields under with: are checked against the type by the caller.
 func ReadConnection(name string, data []byte) (*Connection, error) {
 	src, err := parseSource(name, data)
 	if err != nil {
 		return nil, err
 	}
 	c := &Connection{src: src}
-	if err := src.decode(c); err != nil {
+	if err := src.decodeBlock(c); err != nil {
 		return nil, err
 	}
-	errs := checkHeader(src, c.Kind, KindConnection, c.APIVersion, c.Name)
-	if want := strings.TrimSuffix(filepath.Base(name), ".yaml"); c.Name != "" && c.Name != want {
-		errs = append(errs, src.errorf("$.name", "connection name %q must match the file name (%q)", c.Name, want))
-	}
+	errs := checkHeader(src, c.Kind, KindConnection, c.APIVersion)
+	var nameErrs Errors
+	c.Name, nameErrs = blockName(src, KindConnection)
+	errs = append(errs, nameErrs...)
 	if c.Type == "" {
 		errs = append(errs, src.errorf("$", `missing required field "type" (the kind of connection, e.g. sqlite)`))
 	}
@@ -52,30 +52,25 @@ func ReadConnection(name string, data []byte) (*Connection, error) {
 	return c, errs.errOrNil()
 }
 
-// LoadConnections reads all files in connections/ of a project; problems of all files
-// are returned at once as Errors, the connections without errors by name.
+// LoadConnections reads the connection files of a project (*.connection.yaml anywhere in
+// it); problems of all files are returned at once as Errors, the connections without
+// errors by name.
 func LoadConnections(dir string) (map[string]*Connection, error) {
-	files, err := filepath.Glob(filepath.Join(dir, ConnectionsDir, "*.yaml"))
+	blocks, err := ScanProject(dir)
 	if err != nil {
 		return nil, err
 	}
-	slices.Sort(files)
-	out := map[string]*Connection{}
-	var errs Errors
-	for _, file := range files {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			return nil, err
-		}
-		c, err := ReadConnection(filepath.ToSlash(file), data)
-		if es, ok := err.(Errors); ok { //nolint:errorlint // ReadConnection returns Errors itself
-			errs = append(errs, es...)
-			if es.HasErrors() {
-				continue
-			}
-		} else if err != nil {
-			return nil, err
-		}
+	return blocks.LoadConnections()
+}
+
+// LoadConnections reads the connection files of the directory.
+func (b *Blocks) LoadConnections() (map[string]*Connection, error) {
+	list, errs, err := readBlocks(b, KindConnection, ReadConnection)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]*Connection, len(list))
+	for _, c := range list {
 		out[c.Name] = c
 	}
 	return out, errs.errOrNil()
@@ -148,12 +143,7 @@ func ConnectionContexts(p *Project, only string) ([]VarContext, error) {
 	return out, nil
 }
 
-// connectionFile returns the path of a connection file of a project for messages.
-func connectionFile(dir, name string) string {
-	return filepath.ToSlash(filepath.Join(dir, ConnectionsDir, name+".yaml"))
-}
-
-// UnknownConnection is the message for connection: naming no file in connections/.
+// UnknownConnection is the message for connection: naming no connection of the project.
 func UnknownConnection(p *Project, name string) string {
 	names := p.ConnectionNames()
 	hint := "the project has no connections"
@@ -161,7 +151,7 @@ func UnknownConnection(p *Project, name string) string {
 		hint = "connections: " + strings.Join(names, ", ")
 	}
 	if p != nil {
-		return fmt.Sprintf("connection %q not found (expected %s; %s)", name, connectionFile(p.Dir, name), hint)
+		return fmt.Sprintf("connection %q not found (no file %s in the project; %s)", name, FileName(KindConnection, name), hint)
 	}
 	return fmt.Sprintf("connection %q not found (%s)", name, hint)
 }

@@ -1,30 +1,38 @@
 import { useState } from "react";
+import { blockNameProblem } from "../files";
 import { Dialog } from "./Dialog";
 import { TriggerIcon } from "./Icons";
 import { inputClass } from "./properties/controls";
-import { TriggerTypeCard, triggerKinds } from "./TriggerForm";
+import { splitTarget, TargetOptions, targetChoices, TriggerTypeCard, triggerKinds } from "./TriggerForm";
 
 /**
- * "New → Trigger" (mockup E20, state "new"): name, type and target; the trigger starts
- * disabled with the required fields of its type, the form shows the rest.
+ * "New → Trigger" (mockup E20, state "new"): name, type and the workflow or pipeline it
+ * starts (by name, ADR 0032); the trigger starts disabled with the required fields of its
+ * type, the form shows the rest.
  */
 export function NewTriggerDialog(props: {
+  /** The folder of the new file ("" for the project folder). */
   dir: string;
-  targets: string[];
+  /** The files of the project, for the choice of the workflow or pipeline. */
+  files: string[];
   exists: (path: string) => boolean;
+  /** The file of another trigger with the name of path, if any (names are unique per kind, ADR 0032). */
+  sameName: (path: string) => string | undefined;
   onCreate: (path: string, text: string) => Promise<string | null>;
   onCancel: () => void;
 }) {
   const [name, setName] = useState("new-trigger");
   const [type, setType] = useState("cron");
-  const [target, setTarget] = useState(props.targets[0] ?? "workflows/main.workflow.yaml");
+  const choices = targetChoices(props.files);
+  const [target, setTarget] = useState(choices[0]?.value ?? "workflow:main");
   const [error, setError] = useState<string | null>(null);
-  const path = `${props.dir}/${name}.yaml`;
-  const valid = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name);
-  const problem = !valid ? "Use letters, digits, “-”, “_” and “.”" : props.exists(path) ? `${path} already exists` : error;
+  const path = `${props.dir ? props.dir + "/" : ""}${name}.trigger.yaml`;
+  const other = props.sameName(path);
+  const problem = blockNameProblem(name) ?? (props.exists(path) ? `${path} already exists` : other ? `A trigger named ${name} already exists: ${other}` : error);
   const create = async () => {
     if (problem) return;
-    setError(await props.onCreate(path, triggerTemplate(name, type, target)));
+    const [kind, targetName] = splitTarget(target);
+    setError(await props.onCreate(path, triggerTemplate(name, type, kind, targetName)));
   };
   return (
     <Dialog
@@ -68,27 +76,23 @@ export function NewTriggerDialog(props: {
         ))}
       </div>
       <label className="mb-1 block text-xs font-medium" htmlFor="new-trigger-target">
-        Target
+        Starts
       </label>
       <select id="new-trigger-target" value={target} onChange={(e) => setTarget(e.target.value)} className={inputClass(false, true) + " cursor-pointer"}>
-        {props.targets.map((t) => (
-          <option key={t} value={t}>
-            {t}
-          </option>
-        ))}
+        <TargetOptions choices={choices} />
       </select>
       <p className="mt-3 mb-0 text-2xs text-muted-foreground">Starts disabled; enable it in the form when it fits.</p>
     </Dialog>
   );
 }
 
-/** The text of a new trigger: disabled, with the required fields of its type. */
-export function triggerTemplate(name: string, type: string, target: string): string {
+/** The text of a new trigger: disabled, with the required fields of its type; the name is the file name (ADR 0032). */
+export function triggerTemplate(name: string, type: string, kind: "workflow" | "pipeline", target: string): string {
   const with_: Record<string, string> = {
     cron: '  schedule: "0 2 * * 1-5"\n',
     interval: "  every: 1h\n",
     file: "  folder: inbox\n  pattern: \"*.csv\"\n",
     http: `  method: POST\n  path: /hooks/${name}\n  auth:\n    token: \${secret:${name}-token}\n`,
   };
-  return `kind: Trigger\napiVersion: runnel/v1\nname: ${name}\ntype: ${type}\ntarget: ${target}\nenabled: false\nwith:\n${with_[type]}`;
+  return `kind: Trigger\napiVersion: runnel/v1\ntype: ${type}\n${kind}: ${target}\nenabled: false\nwith:\n${with_[type]}`;
 }

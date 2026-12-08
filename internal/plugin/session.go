@@ -86,7 +86,7 @@ func (s *Session) start(ctx context.Context, name string) error {
 	plugins, _ := model.LoadPlugins(s.projectDir)
 	p := plugins[name]
 	if p == nil {
-		return fmt.Errorf("plugin %q cannot be loaded; check its plugin.yaml with runnel validate", name)
+		return fmt.Errorf("plugin %q cannot be loaded; check its file %s with runnel validate", name, model.FileName(model.KindPlugin, name))
 	}
 	if err := trusted(ctx, s.projectDir, p, s.store); err != nil {
 		return err

@@ -17,7 +17,6 @@ import (
 
 const localSecretWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: local
 outputs:
   - { name: LENGTH, value: "{{ results.read.output.length }}" }
 actions:
@@ -39,8 +38,8 @@ func TestSecretSource(t *testing.T) {
 	t.Setenv(secretstore.MasterKeyEnv, testKeyA)
 	dir, _ := newProject(t)
 	writeFile(t, filepath.Join(dir, "workflows", "local.workflow.yaml"), localSecretWorkflow)
-	writeFile(t, filepath.Join(dir, "triggers", "hook.yaml"), "kind: Trigger\napiVersion: runnel/v1\nname: hook\ntype: http\n"+
-		"target: workflows/local.workflow.yaml\nwith:\n  method: POST\n  path: /hook\n  auth: { token: \"${secret:local/hook-token}\" }\n")
+	writeFile(t, filepath.Join(dir, "triggers", "hook.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: http\n"+
+		"workflow: local\nwith:\n  method: POST\n  path: /hook\n  auth: { token: \"${secret:local/hook-token}\" }\n")
 	store := &secretstore.Store{Dir: t.TempDir(), Machine: true}
 	for name, value := range map[string]string{"app-pw": "Inj3cted-Pa55", "hook-token": "t0ken-inj3cted"} {
 		if err := store.Set(dir, name, value, time.Now()); err != nil {

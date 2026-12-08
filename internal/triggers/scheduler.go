@@ -159,10 +159,14 @@ type Fired struct {
 
 // Info describes a trigger for the API and the command line.
 type Info struct {
-	Name   string `json:"name"`
-	File   string `json:"file"`
-	Type   string `json:"type"`
-	Target string `json:"target"`
+	Name string `json:"name"`
+	File string `json:"file"`
+	Type string `json:"type"`
+	// Workflow or Pipeline is the name of what the trigger starts (ADR 0032), Target its
+	// file relative to the project ("" if it was not found).
+	Workflow string `json:"workflow,omitempty"`
+	Pipeline string `json:"pipeline,omitempty"`
+	Target   string `json:"target"`
 	// Schedule tells when the trigger starts runs: the cron expression, "every 15m" or
 	// "new *.csv in inbox".
 	Schedule string `json:"schedule,omitempty"`
@@ -274,18 +278,23 @@ func Load(dir string, local model.LocalSecrets, env string) ([]*model.Trigger, m
 		if es, ok := errors.AsType[model.Errors](err); ok {
 			problems = append(problems, es...)
 		} else if err != nil {
-			problems = append(problems, &model.Error{File: filepath.Join(dir, model.TriggersDir), Msg: err.Error()})
+			problems = append(problems, &model.Error{File: filepath.ToSlash(dir), Msg: err.Error()})
 		}
 	}
-	p, err := model.LoadProject(dir)
+	blocks, err := model.ScanProject(dir)
+	if err != nil {
+		collect(err)
+		return nil, problems
+	}
+	p, err := blocks.LoadProject()
 	collect(err)
-	triggers, err := model.LoadTriggers(dir)
+	triggers, err := blocks.LoadTriggers()
 	collect(err)
 	var ok []*model.Trigger
 	for _, t := range triggers {
 		// Warnings (e.g. catchUp without history) are reported by validate; the
 		// trigger stays active.
-		if errs := CheckTrigger(t, p, dir, local, env); errs.HasErrors() {
+		if errs := CheckTrigger(t, p, blocks, local, env); errs.HasErrors() {
 			problems = append(problems, errs...)
 			continue
 		}
@@ -468,7 +477,7 @@ func (s *Scheduler) start(e *entry, now time.Time, params map[string]string, fil
 	s.mu.Unlock()
 
 	f := &Fired{Time: now}
-	what := t.Target
+	what := t.TargetText()
 	switch len(files) {
 	case 0:
 	case 1:
@@ -572,26 +581,34 @@ func (s *Scheduler) currentSig() string {
 	return s.sig
 }
 
-// signature describes the state of the files triggers depend on: the trigger files,
-// project.yaml and the environments.
+// signature describes the state of the files triggers depend on: project.yaml, the
+// environments and the trigger files anywhere in the project (ADR 0032), so that a
+// trigger file added, changed, removed or moved is noticed. A project folder that cannot
+// be walked (e.g. too many entries) gives the error, so that Reload reports it.
 func (s *Scheduler) signature() string {
 	var b strings.Builder
 	add := func(files []string) {
-		slices.Sort(files)
 		for _, f := range files {
 			if info, err := os.Stat(f); err == nil {
 				fmt.Fprintf(&b, "%s %d %d\n", f, info.Size(), info.ModTime().UnixNano())
 			}
 		}
 	}
-	glob := func(pattern string) []string {
-		files, _ := filepath.Glob(filepath.Join(s.opts.Dir, pattern))
-		return files
+	add([]string{filepath.Join(s.opts.Dir, model.ProjectFile)})
+	blocks, err := model.ScanProject(s.opts.Dir)
+	if err != nil {
+		b.WriteString(err.Error())
+		return b.String()
 	}
-	add(glob(model.ProjectFile))
-	add(glob(filepath.Join(model.EnvironmentsDir, "*.yaml")))
-	triggerFiles, _ := model.TriggerFiles(s.opts.Dir)
-	add(triggerFiles)
+	add(blocks.Files(model.KindEnvironment))
+	add(blocks.Files(model.KindTrigger))
+	// The targets by name (ADR 0032): a workflow or pipeline added, removed, renamed or
+	// moved changes the file a trigger starts.
+	for _, kind := range []string{model.KindWorkflow, model.KindPipeline} {
+		for _, f := range blocks.Files(kind) {
+			fmt.Fprintf(&b, "%s\n", f)
+		}
+	}
 	return b.String()
 }
 
@@ -631,6 +648,6 @@ func InfoOf(t *model.Trigger, next time.Time, last *Fired) Info {
 	if t.Type != model.TriggerCron {
 		schedule = t.Describe()
 	}
-	return Info{Name: t.Name, File: filepath.ToSlash(t.File()), Type: t.Type, Target: t.Target, Schedule: schedule,
+	return Info{Name: t.Name, File: filepath.ToSlash(t.File()), Type: t.Type, Workflow: t.Workflow, Pipeline: t.Pipeline, Target: t.TargetFile(), Schedule: schedule,
 		Timezone: tz, Enabled: t.IsEnabled(), Next: next, Last: last}
 }

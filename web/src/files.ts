@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { apiBase } from "./api";
 
 /** An entry of the project tree (GET /projects/current/tree). */
@@ -145,19 +146,113 @@ function concat(head: number[], body: Uint8Array): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-/** Kind of a file by its path, as the server classifies it. */
+/** Kinds of building blocks (ADR 0032): a file <name>.<kind>.yaml anywhere in the project. */
+export type BlockKind = "workflow" | "pipeline" | "environment" | "connection" | "trigger" | "plugin";
+
+export const blockKinds: BlockKind[] = ["workflow", "pipeline", "environment", "connection", "trigger", "plugin"];
+
+/** The ending of the file of a building block, e.g. ".connection.yaml". */
+export const blockEnding = (kind: BlockKind) => `.${kind}.yaml`;
+
+/** Valid names of building blocks: lowercase letters, digits and "-", starting with a letter (ADR 0032). */
+export const blockNamePattern = /^[a-z][a-z0-9-]*$/;
+
+/** The problem of a name for a building block, or null if it is valid. */
+export const blockNameProblem = (name: string) =>
+  name === "" ? "The name is empty" : blockNamePattern.test(name) ? null : "Use lowercase letters, digits and “-”, starting with a letter";
+
+const baseOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+
+/** The kind of building block of a file by the ending of its name (ADR 0032), or null. */
+export function blockKindOf(path: string): BlockKind | null {
+  const base = baseOf(path);
+  for (const k of blockKinds) if (base.length > blockEnding(k).length && base.endsWith(blockEnding(k))) return k;
+  return null;
+}
+
+/** The name of a building block: its file name without the ending (crm/erp.connection.yaml → erp). */
+export function blockName(path: string): string {
+  const kind = blockKindOf(path);
+  const base = baseOf(path);
+  return kind ? base.slice(0, base.length - blockEnding(kind).length) : base.replace(/\.ya?ml$/, "");
+}
+
+/** The folder of a file ("" in the project folder). */
+export const folderOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
+
+/** A building block of the project: name, file and folder. */
+export interface Block {
+  name: string;
+  path: string;
+  folder: string;
+}
+
+/** The building blocks of a kind among the files of the project, sorted by name. */
+export function blocksOf(files: Iterable<string>, kind: BlockKind): Block[] {
+  const out: Block[] = [];
+  for (const p of files) if (blockKindOf(p) === kind) out.push({ name: blockName(p), path: p, folder: folderOf(p) });
+  return out.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
+}
+
+/**
+ * The files of the project as the explorer last loaded them, for parts of the editor that
+ * look up a building block by name (e.g. the file of an environment) without the tree.
+ */
+let projectFiles: string[] = [];
+const projectFilesListeners = new Set<(files: string[]) => void>();
+
+export function setProjectFiles(files: Iterable<string>) {
+  projectFiles = [...files];
+  projectFilesListeners.forEach((l) => l(projectFiles));
+}
+
+/** useProjectFiles returns the files of the project, again after each change of the tree. */
+export function useProjectFiles(): string[] {
+  const [files, setFiles] = useState(projectFiles);
+  useEffect(() => {
+    projectFilesListeners.add(setFiles);
+    setFiles(projectFiles);
+    return () => void projectFilesListeners.delete(setFiles);
+  }, []);
+  return files;
+}
+
+/** The usual folder of a kind of building block, as runnel init creates it. */
+export const defaultFolder: Record<BlockKind, string> = {
+  workflow: "workflows",
+  pipeline: "pipelines",
+  environment: "environments",
+  connection: "connections",
+  trigger: "triggers",
+  plugin: "plugins",
+};
+
+/**
+ * The file of a building block by its name (unique per kind, ADR 0032); without such a
+ * file, where it would be in the usual folder of its kind.
+ */
+export function blockFile(kind: BlockKind, name: string, files: Iterable<string> = projectFiles): string {
+  const found = blocksOf(files, kind).find((b) => b.name === name)?.path;
+  if (found) return found;
+  return kind === "plugin" ? `plugins/${name}/${name}.plugin.yaml` : `${defaultFolder[kind]}/${name}${blockEnding(kind)}`;
+}
+
+/** The text of a building block in a choice: its name, with its folder as additional text (ADR 0032). */
+export function blockLabel(name: string, file?: string): string {
+  const folder = file ? folderOf(file) : "";
+  return folder ? `${name} · ${folder}/` : name;
+}
+
+/** The text of a building block named in a choice, with the folder of its file among files, if found. */
+export const blockLabelOf = (kind: BlockKind, name: string, files: Iterable<string> = projectFiles) =>
+  blockLabel(name, blocksOf(files, kind).find((b) => b.name === name)?.path);
+
+/** Kind of a file by its path, as the server classifies it: building blocks by the ending of the file name (ADR 0032). */
 export function kindOf(path: string): FileKind {
   if (path === ":runs") return "runs"; // the tab with the list of runs (S26e1)
-  if (path.endsWith(".workflow.yaml")) return "workflow";
-  if (path.endsWith(".pipeline.yaml")) return "pipeline";
+  const block = blockKindOf(path);
+  if (block) return block;
   if (path === "project.yaml") return "project";
-  if (/^environments\/[^/]+\.yaml$/.test(path)) return "environment";
-  // Triggers also in subfolders of triggers/ (E12), not in hidden ones.
-  if (/^triggers\/([^./][^/]*\/)*[^./][^/]*\.yaml$/.test(path)) return "trigger";
-  // Connections (S20a, ADR 0022): connections/<name>.yaml.
-  if (/^connections\/[^/]+\.yaml$/.test(path)) return "connection";
-  // Plugins (S52b1): plugins/<name>/plugin.yaml opens as the overview of the plugin.
-  if (/^plugins\/[^/]+\/plugin\.yaml$/.test(path)) return "plugin";
   if (/\.md$/i.test(path)) return "document";
   if (isImage(path)) return "image";
   if (isBinary(path)) return "binary";
@@ -250,21 +345,21 @@ export interface RenameResult {
   notUpdated: (ReferenceKey & { reason: string })[];
 }
 
-/** Renames or moves a file or folder within the project; the given references are changed to the new path (E12). */
+/** Renames or moves a file or folder within the project; the given references are changed to the new name (E12, ADR 0032). */
 export async function renamePath(from: string, to: string, references: ReferenceKey[] = []): Promise<RenameResult> {
   const res = await check(await postJSON(`${apiBase}/rename`, { from, to, references }));
   return (await res.json()) as RenameResult;
 }
 
-/** A saved file that refers to another one, e.g. a trigger with it as target. */
+/** A saved file that refers to another one by name (ADR 0032), e.g. a trigger that starts it. */
 export interface Reference {
   file: string;
   what: string;
-  /** The field with the path: "target", "workflow" or "pipeline". */
+  /** The field with the name: "workflow", "pipeline", "onError" or "connection". */
   field: string;
   /** The file referred to; for a folder one of its files. */
   target: string;
-  /** The path as written in the file. */
+  /** The name as written in the file. */
   value: string;
   line: number;
 }
@@ -279,35 +374,30 @@ export async function fetchReferences(path: string): Promise<Reference[]> {
   return ((await res.json()) as { references: Reference[] }).references;
 }
 
-/** What can be created in the explorer (mockup E11), with its folder and file name ending. */
+/** What can be created in the explorer (mockup E11), with its usual folder and file name ending. */
 export type NewKind = "workflow" | "pipeline" | "trigger" | "environment" | "document" | "file" | "folder";
 
 export const newKinds: Record<NewKind, { label: string; folder: string; suffix: string; name: string }> = {
   workflow: { label: "Workflow", folder: "workflows", suffix: ".workflow.yaml", name: "new-workflow" },
   pipeline: { label: "Pipeline", folder: "pipelines", suffix: ".pipeline.yaml", name: "new-pipeline" },
-  trigger: { label: "Trigger", folder: "triggers", suffix: ".yaml", name: "new-trigger" },
-  environment: { label: "Environment", folder: "environments", suffix: ".yaml", name: "new-environment" },
+  trigger: { label: "Trigger", folder: "triggers", suffix: ".trigger.yaml", name: "new-trigger" },
+  environment: { label: "Environment", folder: "environments", suffix: ".environment.yaml", name: "new-environment" },
   document: { label: "Document", folder: "docs", suffix: ".md", name: "new-document" },
   file: { label: "File", folder: "", suffix: "", name: "new-file.csv" },
   folder: { label: "Folder", folder: "", suffix: "", name: "new-folder" },
 };
 
 /**
- * The text of a new file: a small valid template with the name of the file (decision for
- * mockup E11). A new trigger points to the first workflow and starts disabled.
+ * The text of a new file: a small valid template (decision for mockup E11). The name of a
+ * building block is its file name (ADR 0032); the file has no field name.
  */
-export function template(kind: NewKind, name: string, firstWorkflow?: string): string {
-  const head = (k: string) => `kind: ${k}\napiVersion: runnel/v1\nname: ${name}\n`;
+export function template(kind: NewKind, name: string): string {
+  const head = (k: string) => `kind: ${k}\napiVersion: runnel/v1\n`;
   switch (kind) {
     case "workflow":
       return head("Workflow") + "actions:\n  - id: start\n    type: core.start\nlayout:\n  start: { x: 40, y: 120 }\n";
     case "pipeline":
       return head("Pipeline") + "transforms:\n  - id: rows\n    type: core.generate-rows\n    with:\n      count: 3\nlayout:\n  rows: { x: 40, y: 120 }\n";
-    case "trigger":
-      return (
-        head("Trigger") +
-        `description: Runs every hour once enabled\ntype: interval\ntarget: ${firstWorkflow ?? "workflows/main.workflow.yaml"}\nenabled: false\nwith:\n  every: 1h\n`
-      );
     case "environment":
       return head("Environment") + "variables: {}\n";
     case "document":
@@ -328,9 +418,8 @@ export function projectTemplate(projectDir: string | null): string {
   return `kind: Project\napiVersion: runnel/v1\nname: ${name}\n`;
 }
 
-/** The kind and name ending of a file for renaming: the ending stays as it is. */
+/** The name ending of a file for renaming: the ending of a building block stays as it is. */
 export function suffixOf(path: string): string {
-  for (const s of [".workflow.yaml", ".pipeline.yaml"]) if (path.endsWith(s)) return s;
-  if (/^environments\/[^/]+\.yaml$/.test(path) || kindOf(path) === "trigger") return ".yaml";
-  return "";
+  const kind = blockKindOf(path);
+  return kind ? blockEnding(kind) : "";
 }

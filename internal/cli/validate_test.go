@@ -84,8 +84,8 @@ links:
 `)
 	code, out, _ := run(t, "validate", file)
 	for _, want := range []string{
-		`:7:23: error: action "copy": unknown action type "file.shred"`,
-		`:8:42: error: action "greet" (core.log): unknown field "msg"`,
+		`:6:23: error: action "copy": unknown action type "file.shred"`,
+		`:7:42: error: action "greet" (core.log): unknown field "msg"`,
 		"2 errors, 0 warnings",
 	} {
 		if !strings.Contains(out, want) {
@@ -99,7 +99,7 @@ links:
 
 func TestValidateNoFiles(t *testing.T) {
 	code, _, errOut := run(t, "validate", t.TempDir())
-	if code != exitUsage || !strings.Contains(errOut, "no workflow, pipeline or trigger files (*.workflow.yaml, *.pipeline.yaml, triggers/**/*.yaml)") {
+	if code != exitUsage || !strings.Contains(errOut, "no workflow, pipeline or trigger files (*.workflow.yaml, *.pipeline.yaml, *.trigger.yaml)") {
 		t.Errorf("exit code %d, stderr %q", code, errOut)
 	}
 
@@ -171,7 +171,7 @@ func TestValidatePipelines(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, body string) string {
 		path := filepath.Join(dir, name)
-		if err := os.WriteFile(path, []byte("kind: Pipeline\napiVersion: runnel/v1\nname: p\n"+body), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte("kind: Pipeline\napiVersion: runnel/v1\n"+body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		return path
@@ -184,15 +184,15 @@ func TestValidatePipelines(t *testing.T) {
 
 	bad := write("bad.pipeline.yaml", "transforms:\n  - { id: read, type: csv.input, parallel: 2 }\n")
 	code, out, _ = run(t, "validate", bad)
-	if code != 1 || !strings.Contains(out, `bad.pipeline.yaml:5:34: error: unknown field "parallel"`) {
+	if code != 1 || !strings.Contains(out, `bad.pipeline.yaml:4:34: error: unknown field "parallel"`) {
 		t.Errorf("invalid: exit code %d, stdout %q", code, out)
 	}
 	// Types and configurations of the transforms are checked like before a run (S13b).
 	types := write("types.pipeline.yaml", "transforms:\n  - { id: read, type: fixed.input }\n  - { id: log, type: core.log, with: { level: loud } }\nlinks:\n  - { from: read, to: log }\n")
 	_, out, _ = run(t, "validate", types)
 	for _, want := range []string{
-		`types.pipeline.yaml:5:23: error: transform "read": unknown transform type "fixed.input"`,
-		`types.pipeline.yaml:6:40: error: transform "log" (core.log): invalid level "loud"`,
+		`types.pipeline.yaml:4:23: error: transform "read": unknown transform type "fixed.input"`,
+		`types.pipeline.yaml:5:40: error: transform "log" (core.log): invalid level "loud"`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
@@ -202,7 +202,7 @@ func TestValidatePipelines(t *testing.T) {
 
 	// Workflows and pipelines together; the summary names both.
 	wf := filepath.Join(dir, "w.workflow.yaml")
-	if err := os.WriteFile(wf, []byte("kind: Workflow\napiVersion: runnel/v1\nname: w\nactions:\n  - { id: start, type: core.start }\n"), 0o644); err != nil {
+	if err := os.WriteFile(wf, []byte("kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	_, out, _ = run(t, "validate", dir)

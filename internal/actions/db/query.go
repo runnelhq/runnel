@@ -46,7 +46,7 @@ var queryDefinition = action.Definition{
 const defaultMaxRows = 1000
 
 type queryAction struct {
-	Connection string            `json:"connection" doc:"Connection of the database (a file in connections/)" schema:"required,connection=sqlite|sqlserver|postgres,example=app-db"`
+	Connection string            `json:"connection" doc:"Connection of the database (the name of a file <name>.connection.yaml)" schema:"required,connection=sqlite|sqlserver|postgres,example=app-db"`
 	SQL        string            `json:"sql" doc:"The query; values as @name with the value under params, never written into the query" schema:"required,format=runnel-sql,example=SELECT COUNT(*) FROM orders"`
 	Params     map[string]string `json:"params" doc:"Values of the parameters @name of the query; may use ${…} and {{ … }}"`
 	MaxRows    string            `json:"maxRows" doc:"Most rows the query may return; more fail the action (for large results use a pipeline with db.table-input)" schema:"default=1000"`

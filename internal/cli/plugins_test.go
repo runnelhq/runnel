@@ -15,10 +15,10 @@ func pluginProject(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\n")
-	writeFile(t, filepath.Join(dir, "plugins", "iban", "plugin.yaml"),
-		"kind: Plugin\napiVersion: runnel/v1\nname: iban\nversion: 1.0.0\nnamespace: iban\nexecutable:\n  windows: bin/iban.exe\n  linux: bin/iban\n  darwin: bin/iban\n")
+	writeFile(t, filepath.Join(dir, "plugins", "iban", "iban.plugin.yaml"),
+		"kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: iban\nexecutable:\n  windows: bin/iban.exe\n  linux: bin/iban\n  darwin: bin/iban\n")
 	writeFile(t, filepath.Join(dir, "plugins", "iban", "bin", "iban.exe"), "program")
-	writeFile(t, filepath.Join(dir, "plugins", "broken", "plugin.yaml"), "kind: Plugin\napiVersion: runnel/v1\nname: broken\nversion: 1\nnamespace: core\nexecutable: x\n")
+	writeFile(t, filepath.Join(dir, "plugins", "broken", "broken.plugin.yaml"), "kind: Plugin\napiVersion: runnel/v1\nversion: 1\nnamespace: core\nexecutable: x\n")
 	return dir
 }
 
@@ -52,7 +52,7 @@ func TestPlugins(t *testing.T) {
 	}
 	code, out, _ := run(t, "plugins", dir)
 	// Broken plugins are reported with their position and not listed.
-	for _, want := range []string{`plugins/broken/plugin.yaml:4:10: error: invalid version "1"`, `namespace "core" is reserved`, "NAME  VERSION  NAMESPACE  PROGRAM", "iban  1.0.0    iban       bin/iban"} {
+	for _, want := range []string{`plugins/broken/broken.plugin.yaml:3:10: error: invalid version "1"`, `namespace "core" is reserved`, "NAME  VERSION  NAMESPACE  PROGRAM", "iban  1.0.0    iban       bin/iban"} {
 		if code != 0 || !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)
 		}
@@ -127,8 +127,8 @@ func TestPluginTypes(t *testing.T) {
 	t.Setenv(plugintest.ModeEnv, "normal")
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\n")
-	writeFile(t, filepath.Join(dir, "plugins", "demo", "plugin.yaml"),
-		"kind: Plugin\napiVersion: runnel/v1\nname: demo\nversion: 1.0.0\nnamespace: demo\nexecutable: '"+exe+"'\n")
+	writeFile(t, filepath.Join(dir, "plugins", "demo", "demo.plugin.yaml"),
+		"kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: demo\nexecutable: '"+exe+"'\n")
 	if _, out, _ := run(t, "plugins", dir); strings.Contains(out, "Types of") {
 		t.Errorf("untrusted plugin started:\n%s", out)
 	}
@@ -155,13 +155,13 @@ func TestPluginValidateAndRun(t *testing.T) {
 	t.Setenv(plugintest.ModeEnv, "normal")
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\n")
-	writeFile(t, filepath.Join(dir, "plugins", "demo", "plugin.yaml"),
-		"kind: Plugin\napiVersion: runnel/v1\nname: demo\nversion: 1.0.0\nnamespace: demo\nexecutable: '"+exe+"'\n")
+	writeFile(t, filepath.Join(dir, "plugins", "demo", "demo.plugin.yaml"),
+		"kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: demo\nexecutable: '"+exe+"'\n")
 	wf := filepath.Join(dir, "workflows", "echo.workflow.yaml")
-	writeFile(t, wf, "kind: Workflow\napiVersion: runnel/v1\nname: echo\nactions:\n  - id: start\n    type: core.start\n  - id: say\n    type: demo.echo\n    with:\n      text: hello\nlinks:\n  - { from: start, to: say }\n")
+	writeFile(t, wf, "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - id: start\n    type: core.start\n  - id: say\n    type: demo.echo\n    with:\n      text: hello\nlinks:\n  - { from: start, to: say }\n")
 
 	code, out, _ := run(t, "validate", dir)
-	if code != 1 || !strings.Contains(out, `echo.workflow.yaml:8:11: error: action "say": plugin "demo" is not trusted on this computer; check it and run "runnel plugins trust"`) {
+	if code != 1 || !strings.Contains(out, `echo.workflow.yaml:7:11: error: action "say": plugin "demo" is not trusted on this computer; check it and run "runnel plugins trust"`) {
 		t.Errorf("validate untrusted: %d\n%s", code, out)
 	}
 	if code, _, errOut := run(t, "run", wf, "--history", "none"); code != 2 || !strings.Contains(errOut, `plugin "demo" is not trusted`) {

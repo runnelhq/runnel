@@ -1,40 +1,30 @@
 package check
 
 import (
-	"fmt"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/runnelhq/runnel/internal/model"
 )
 
-// Resolve returns the file a path in core.run-workflow refers to, and its name for
-// messages: relative to the project folder, or without a project to the folder of
-// the calling workflow file.
-func Resolve(projectDir, callerFile, path string) (file, name string) {
-	if filepath.IsAbs(path) || filepath.VolumeName(path) != "" {
-		return path, filepath.ToSlash(path)
+// Blocks returns the building blocks the names in a file refer to (ADR 0032): those of
+// the project, or without a project those in the folder of the file (the folder relative
+// paths refer to then, ADR 0020). nil if there is neither a project nor a file, or the
+// folder cannot be walked (that is reported with the project).
+func Blocks(projectDir, file string) *model.Blocks {
+	dir := projectDir
+	if dir == "" {
+		if file == "" {
+			return nil
+		}
+		dir = filepath.Dir(file)
 	}
-	if projectDir != "" {
-		return filepath.Join(projectDir, path), filepath.ToSlash(filepath.Clean(path))
-	}
-	file = filepath.Join(filepath.Dir(callerFile), path)
-	return file, filepath.ToSlash(file)
-}
-
-// InProject checks that a called file lies in the project folder (ADR 0008, Nachtrag
-// S25b): calls cannot reach other files, also not with .. or an absolute path, so that
-// a target built from values of a caller (e.g. parameters of an http trigger) stays in
-// the project. Without a project folder every path is allowed. what is "workflow" or
-// "pipeline", name the path for messages.
-func InProject(projectDir, file, what, name string) error {
-	if projectDir == "" {
+	b, err := model.ScanProject(dir)
+	if err != nil {
 		return nil
 	}
-	rel, err := filepath.Rel(Absolute(projectDir), Absolute(file))
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
-		return fmt.Errorf("%s file %s lies outside the project folder; only files of the project can be called", what, name)
-	}
-	return nil
+	return b
 }
 
 // Absolute returns an absolute, cleaned path for comparisons (case-insensitive on Windows).

@@ -21,7 +21,7 @@ async function openYAML(page: Page) {
   await page.goto("/");
   await page.getByRole("tree").getByText("typed.workflow.yaml", { exact: true }).click();
   await page.getByRole("button", { name: "YAML", exact: true }).click();
-  await expect(editor(page)).toContainText("name: hello");
+  await expect(editor(page)).toContainText("or failure.");
 }
 
 const editor = (page: Page) => page.getByTestId("yaml-editor");
@@ -43,7 +43,7 @@ test("shows the message on hover in the colours of the theme", async ({ page }) 
   await page.getByRole("button", { name: "Dark", exact: true }).click();
   await retype(page, "type: core.wait", 4, "wiat");
   await expect(page.getByTestId("error-count")).toHaveText("✖ 1");
-  await line(page, "name: hello").click();
+  await line(page, "apiVersion: runnel/v1").click();
   await expect(page.locator(".ry-tooltip")).toHaveCount(0);
   await editor(page).locator(".rx-error").hover();
   const tip = page.locator(".cm-tooltip-hover .ry-tooltip");
@@ -65,7 +65,7 @@ test("checks while typing and shows the problem at the line", async ({ page, req
   await expect(page.getByText("Read-only")).toHaveCount(0);
   await retype(page, "type: core.wait", 4, "wiat");
   await expect(page.getByTestId("checking")).toBeVisible();
-  await expect(page.getByTestId("file-summary")).toHaveText(/^YAML · UTF-8 · \d+ lines · Ln 23, Col 20$/);
+  await expect(page.getByTestId("file-summary")).toHaveText(/^YAML · UTF-8 · \d+ lines · Ln 22, Col 20$/);
   await expect(page.getByTestId("error-count")).toHaveText("✖ 1");
   await expect(page.getByTestId("checking")).toHaveCount(0);
   // At the line: wavy underline, a mark in the gutter and the message at the cursor.
@@ -87,7 +87,7 @@ test("checks while typing and shows the problem at the line", async ({ page, req
 
 test("shares the undo history with the canvas", async ({ page }) => {
   await openYAML(page);
-  await retype(page, "name: hello", 0, "-typed");
+  await retype(page, "or failure.", 0, "-typed");
   await expect(page.getByTestId("checking")).toHaveCount(0);
   // The typing pause is one step: undone on the canvas …
   await page.getByRole("button", { name: "Canvas", exact: true }).click();
@@ -98,11 +98,11 @@ test("shares the undo history with the canvas", async ({ page }) => {
   // … and done again in the YAML view with Ctrl+Y.
   await editor(page).locator(".cm-content").click();
   await page.keyboard.press("Control+y");
-  await expect(line(page, "name: hello-typed")).toBeVisible();
+  await expect(line(page, "or failure.-typed")).toBeVisible();
   // Ctrl+Z right after typing takes back what was typed since the last pause.
-  await retype(page, "name: hello-typed", 0, "x");
+  await retype(page, "or failure.-typed", 0, "x");
   await page.keyboard.press("Control+z");
-  await expect(line(page, "name: hello-typed")).toHaveText("name: hello-typed");
+  await expect(line(page, "or failure.-typed")).toHaveText("description: Greets, waits a moment and reports success or failure.-typed");
 });
 
 test("keeps a syntax error and shows where it is on the canvas", async ({ page }) => {
@@ -136,10 +136,10 @@ test("finds text with Ctrl+F", async ({ page }) => {
 
 // E10: project.yaml, environments and triggers are edited the same way, without canvas and log.
 test.describe("other files of the project", () => {
-  const envURL = "/api/v1/files/environments/prod.yaml";
-  const triggerURL = "/api/v1/files/triggers/hourly.yaml";
-  const env = readFileSync(new URL("../../examples/hello/environments/prod.yaml", import.meta.url), "utf8");
-  const trigger = readFileSync(new URL("../../examples/hello/triggers/hourly.yaml", import.meta.url), "utf8");
+  const envURL = "/api/v1/files/environments/prod.environment.yaml";
+  const triggerURL = "/api/v1/files/triggers/hourly.trigger.yaml";
+  const env = readFileSync(new URL("../../examples/hello/environments/prod.environment.yaml", import.meta.url), "utf8");
+  const trigger = readFileSync(new URL("../../examples/hello/triggers/hourly.trigger.yaml", import.meta.url), "utf8");
 
   test.afterEach(async ({ request }) => {
     await request.put(envURL, { headers: { "If-Match": "*" }, data: env });
@@ -148,18 +148,19 @@ test.describe("other files of the project", () => {
 
   test("edits an environment and checks it while typing", async ({ page, request }) => {
     await page.goto("/");
-    await page.getByRole("tree").getByText("prod.yaml", { exact: true }).click();
+    await page.getByRole("tree").getByText("prod.environment.yaml", { exact: true }).click();
     // Environments open as a form (E20b); this test is about the YAML view.
     await page.getByRole("button", { name: "YAML", exact: true }).click();
-    await expect(editor(page)).toContainText("name: prod");
+    await expect(editor(page)).toContainText("description: Production server");
     await expect(page.getByText("Read-only")).toHaveCount(0);
 
-    await retype(page, "name: prod", 4, "live");
+    // The name is the file name (ADR 0032): a field name is reported with a hint.
+    await retype(page, "description: Production server", "description: Production server".length, "name: live");
     await expect(page.getByTestId("error-count")).toHaveText("✖ 1");
-    await expect(page.locator(".ry-tooltip")).toContainText('environment name "live" must match the file name');
+    await expect(page.locator(".ry-tooltip")).toContainText("the name comes from the file name: prod");
     await page.getByTestId("error-count").click();
     const bar = page.getByRole("region", { name: "Problems and log" });
-    await expect(bar.getByRole("table", { name: "Problems" })).toContainText("must match the file name");
+    await expect(bar.getByRole("table", { name: "Problems" })).toContainText("the name comes from the file name");
     await expect(bar.getByRole("button", { name: "Log" })).toHaveCount(0);
 
     await page.keyboard.press("Control+z");
@@ -167,30 +168,30 @@ test.describe("other files of the project", () => {
     await retype(page, "STAGE: production", 10, "live");
     await expect(page.getByTestId("checking")).toHaveCount(0);
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByRole("tab", { name: /prod\.yaml/ })).not.toContainText("●");
+    await expect(page.getByRole("tab", { name: /prod\.environment\.yaml/ })).not.toContainText("●");
     expect(await (await request.get(envURL)).text()).toBe(env.replace("STAGE: production", "STAGE: live"));
   });
 
-  test("checks the target of a trigger", async ({ page }) => {
+  test("checks the workflow a trigger starts", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("tree").getByText("hourly.yaml", { exact: true }).click();
+    await page.getByRole("tree").getByText("hourly.trigger.yaml", { exact: true }).click();
     await expect(page.getByTestId("kind")).toHaveText("Trigger");
     await page.getByRole("button", { name: "YAML", exact: true }).click();
-    await retype(page, "target: workflows/hello.workflow.yaml", "hello.workflow.yaml".length, "nope.workflow.yaml");
+    await retype(page, "workflow: hello", "hello".length, "nope");
     await expect(page.getByTestId("error-count")).toHaveText("✖ 1");
-    await expect(page.locator(".ry-tooltip")).toContainText("nope.workflow.yaml");
+    await expect(page.locator(".ry-tooltip")).toContainText('unknown workflow "nope"');
   });
 
   // Connections (S20a): edited like the other files, checked against their type.
   test("edits a connection and checks its fields", async ({ page, request }) => {
-    const url = "/api/v1/files/connections/e2e-db.yaml";
+    const url = "/api/v1/files/connections/e2e-db.connection.yaml";
     await request.put(url, {
       headers: { "If-Match": "*" },
-      data: "kind: Connection\napiVersion: runnel/v1\nname: e2e-db\ntype: sqlite\nwith:\n  path: out/e2e.db\n",
+      data: "kind: Connection\napiVersion: runnel/v1\ndescription: e2e-db\ntype: sqlite\nwith:\n  path: out/e2e.db\n",
     });
     try {
       await page.goto("/");
-      await page.getByRole("tree").getByText("e2e-db.yaml", { exact: true }).click();
+      await page.getByRole("tree").getByText("e2e-db.connection.yaml", { exact: true }).click();
       await expect(page.getByTestId("kind")).toHaveText("Connection");
       // Connections open as a form (S39c2a); the YAML view is one click away.
       await page.getByRole("button", { name: "YAML", exact: true }).click();
@@ -249,7 +250,7 @@ test("shows selected text clearly, also on the line of the cursor", async ({ pag
   await openYAML(page);
   for (const theme of ["Light", "Dark"]) {
     await page.getByRole("button", { name: theme, exact: true }).click();
-    await line(page, "name: hello").click();
+    await line(page, "apiVersion: runnel/v1").click();
     await page.keyboard.press("Home");
     await page.keyboard.press("Shift+ArrowDown");
     await page.keyboard.press("Shift+End");

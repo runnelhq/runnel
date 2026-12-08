@@ -1,8 +1,8 @@
 package model
 
 import (
+	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -12,12 +12,13 @@ import (
 )
 
 // Plugins (ADR 0019): actions and transforms in their own processes, one folder per
-// plugin under plugins/<name>/ of a project with a plugin.yaml. Which types a plugin
-// offers it says itself (describe, S49b); plugin.yaml only names its namespace.
+// plugin with a file <name>.plugin.yaml, the folder named like the plugin; where the
+// folder is in the project is free (ADR 0032). Which types a plugin offers it says
+// itself (describe, S49b); the plugin file only names its namespace.
 const (
-	KindPlugin     = "Plugin"
-	PluginsDir     = "plugins"
-	PluginFileName = "plugin.yaml"
+	KindPlugin = "Plugin"
+	// PluginsDir is the folder suggested for plugins: plugins/<name>/<name>.plugin.yaml.
+	PluginsDir = "plugins"
 )
 
 // pluginOS are the keys of executable as a mapping: the operating systems of Go.
@@ -28,11 +29,12 @@ var (
 	semverPattern     = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
 )
 
-// Plugin is the content of plugins/<name>/plugin.yaml.
+// Plugin is the content of <name>/<name>.plugin.yaml.
 type Plugin struct {
-	Kind        string `yaml:"kind" json:"kind" doc:"Type of the file" schema:"required,enum=Plugin"`
-	APIVersion  string `yaml:"apiVersion" json:"apiVersion" doc:"Version of the file format" schema:"required,enum=runnel/v1"`
-	Name        string `yaml:"name" json:"name" doc:"Name of the plugin; must match its folder under plugins/" schema:"required,example=iban"`
+	Kind       string `yaml:"kind" json:"kind" doc:"Type of the file" schema:"required,enum=Plugin"`
+	APIVersion string `yaml:"apiVersion" json:"apiVersion" doc:"Version of the file format" schema:"required,enum=runnel/v1"`
+	// Name comes from the file name (ADR 0032); the folder of the plugin has the same name.
+	Name        string `yaml:"-" json:"name"`
 	Version     string `yaml:"version" json:"version" doc:"Version of the plugin (SemVer), e.g. 1.2.0" schema:"required,example=1.0.0"`
 	Description string `yaml:"description,omitempty" json:"description,omitempty" doc:"What the plugin does"`
 	Namespace   string `yaml:"namespace" json:"namespace" doc:"Namespace of the types the plugin offers, e.g. iban for iban.validate; not one of Runnel's own (core, file, http, …)" schema:"required,example=iban"`
@@ -47,22 +49,23 @@ type Plugin struct {
 	src *source
 }
 
-// ReadPlugin parses and checks a plugin.yaml; name is the path of the file, used in
-// messages and to compare the name of the plugin with its folder.
+// ReadPlugin parses and checks a plugin file; name is the path of the file, used in
+// messages, for the name of the plugin and to compare it with the folder.
 func ReadPlugin(name string, data []byte) (*Plugin, error) {
 	src, err := parseSource(name, data)
 	if err != nil {
 		return nil, err
 	}
 	p := &Plugin{src: src, Dir: filepath.Dir(filepath.FromSlash(name))}
-	if err := src.decode(p); err != nil {
+	if err := src.decodeBlock(p); err != nil {
 		return nil, err
 	}
-	errs := checkHeader(src, p.Kind, KindPlugin, p.APIVersion, p.Name)
-	if folder := filepath.Base(p.Dir); p.Name != "" && p.Name != folder {
-		errs = append(errs, src.errorf("$.name", "plugin name %q must match its folder (%q)", p.Name, folder))
-	} else if p.Name != "" && !pluginNamePattern.MatchString(p.Name) {
-		errs = append(errs, src.errorf("$.name", "invalid plugin name %q (lowercase letters, digits and -, starting with a letter)", p.Name))
+	errs := checkHeader(src, p.Kind, KindPlugin, p.APIVersion)
+	var nameErrs Errors
+	p.Name, nameErrs = blockName(src, KindPlugin)
+	errs = append(errs, nameErrs...)
+	if folder := filepath.Base(p.Dir); KindOf(name) == KindPlugin && len(nameErrs) == 0 && p.Name != folder {
+		errs = append(errs, &Error{File: name, Msg: fmt.Sprintf("the folder of plugin %q must have the same name (it is %q); rename the folder or the file", p.Name, folder)})
 	}
 	switch {
 	case p.Version == "":
@@ -145,40 +148,31 @@ func (p *Plugin) ExecutableFor(goos string) (string, bool) {
 	return "", false
 }
 
-// File returns the path of plugin.yaml as read.
+// File returns the path of the plugin file as read.
 func (p *Plugin) File() string { return p.src.name }
 
-// ErrorAt returns an error at a path of plugin.yaml.
+// ErrorAt returns an error at a path of the plugin file.
 func (p *Plugin) ErrorAt(path, format string, args ...any) *Error {
 	return p.src.errorf(path, format, args...)
 }
 
-// LoadPlugins reads plugins/*/plugin.yaml of a project. Problems of all plugins are
-// returned at once as Errors, the plugins without errors by name; a namespace claimed by
-// two plugins is an error at both, and neither is loaded.
+// LoadPlugins reads the plugins of a project (folders with a *.plugin.yaml anywhere in
+// it, ADR 0032). Problems of all plugins are returned at once as Errors, the plugins
+// without errors by name; a namespace claimed by two plugins is an error at both, and
+// neither is loaded.
 func LoadPlugins(dir string) (map[string]*Plugin, error) {
-	files, err := filepath.Glob(filepath.Join(dir, PluginsDir, "*", PluginFileName))
+	blocks, err := ScanProject(dir)
 	if err != nil {
 		return nil, err
 	}
-	slices.Sort(files)
-	var errs Errors
-	var plugins []*Plugin
-	for _, file := range files {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			return nil, err
-		}
-		p, err := ReadPlugin(filepath.ToSlash(file), data)
-		if es, ok := err.(Errors); ok { //nolint:errorlint // ReadPlugin returns Errors itself
-			errs = append(errs, es...)
-			if es.HasErrors() {
-				continue
-			}
-		} else if err != nil {
-			return nil, err
-		}
-		plugins = append(plugins, p)
+	return blocks.LoadPlugins()
+}
+
+// LoadPlugins reads the plugins of the directory, see LoadPlugins.
+func (b *Blocks) LoadPlugins() (map[string]*Plugin, error) {
+	plugins, errs, err := readBlocks(b, KindPlugin, ReadPlugin)
+	if err != nil {
+		return nil, err
 	}
 	out := map[string]*Plugin{}
 	for _, p := range plugins {

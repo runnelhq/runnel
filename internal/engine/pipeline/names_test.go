@@ -94,7 +94,7 @@ links:
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: got %v, want %q", tc.name, err, tc.want)
 		}
-		if err != nil && !strings.Contains(err.Error(), "test.pipeline.yaml:14:19:") {
+		if err != nil && !strings.Contains(err.Error(), "test.pipeline.yaml:13:19:") {
 			t.Errorf("%s: position: %v", tc.name, err)
 		}
 	}

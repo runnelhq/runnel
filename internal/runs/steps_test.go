@@ -71,7 +71,6 @@ func stepRegistry() *action.Registry {
 
 const stepsWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: steps
 parameters:
   - { name: NAME, default: ada }
 actions:
@@ -106,7 +105,7 @@ func stepsProject(t *testing.T) string {
 	t.Setenv("RUNNEL_TEST_TOKEN", "t0ken-Secret")
 	dir := t.TempDir()
 	writeTestFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: t\nsecretStore: env\nvariables:\n  HOST: api.example.com\n")
-	writeTestFile(t, filepath.Join(dir, "connections", "api.yaml"), "kind: Connection\napiVersion: runnel/v1\nname: api\ntype: http\n"+
+	writeTestFile(t, filepath.Join(dir, "connections", "api.connection.yaml"), "kind: Connection\napiVersion: runnel/v1\ntype: http\n"+
 		"with:\n  baseUrl: https://${HOST}/v1\n  auth: bearer\n  token: ${secret:RUNNEL_TEST_TOKEN}\n")
 	return dir
 }
@@ -244,7 +243,6 @@ func TestStepDataRuns(t *testing.T) {
 	defer func() { _ = m.Shutdown(context.Background()) }()
 	id := runSteps(t, m, dir, `kind: Workflow
 apiVersion: runnel/v1
-name: steps
 actions:
   - { id: start, type: core.start }
   - { id: a, type: core.wait, with: { duration: 1ms } }
@@ -274,7 +272,6 @@ func TestStepDataLimits(t *testing.T) {
 	defer func() { _ = m.Shutdown(context.Background()) }()
 	id := runSteps(t, m, dir, `kind: Workflow
 apiVersion: runnel/v1
-name: steps
 actions:
   - { id: start, type: core.start }
   - id: big
@@ -347,7 +344,6 @@ func TestStepDataForEachStops(t *testing.T) {
 func BenchmarkForEachStepData(b *testing.B) {
 	const wf = `kind: Workflow
 apiVersion: runnel/v1
-name: each
 actions:
   - { id: start, type: core.start }
   - id: each

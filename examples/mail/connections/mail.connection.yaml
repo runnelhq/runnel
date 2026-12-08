@@ -4,7 +4,6 @@
 # clientSecret: ${secret:smtp-client-secret}.
 kind: Connection
 apiVersion: runnel/v1
-name: mail
 description: Mail server for tests on this computer
 type: smtp
 with:

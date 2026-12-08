@@ -5,7 +5,6 @@
 # - "out" returns them to the workflow as output.records.
 kind: Pipeline
 apiVersion: runnel/v1
-name: files
 parameters:
   - name: MIN_SIZE
     type: int

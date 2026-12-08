@@ -24,7 +24,6 @@ import (
 
 const apiTarget = `kind: Workflow
 apiVersion: runnel/v1
-name: api
 parameters:
   - { name: ID, type: int, required: true }
   - { name: NAME }
@@ -34,17 +33,17 @@ actions:
   - { id: start, type: core.start }
 `
 
-func httpTrigger(name, method, path, extra string) string {
-	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\nname: %s\ntype: http\ntarget: workflows/api.workflow.yaml\n%swith:\n  method: %s\n  path: %s\n", name, extra, method, path)
+func httpTrigger(_, method, path, extra string) string {
+	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: api\n%swith:\n  method: %s\n  path: %s\n", extra, method, path)
 }
 
 func httpSetup(t *testing.T) (*fake, *Scheduler) {
 	t.Helper()
 	t.Setenv("RUNNEL_TEST_TOKEN", "s3cret")
 	dir, f, s, _ := setup(t, map[string]string{
-		"items.yaml": httpTrigger("items", "POST", "/api/items/{ID}", "params: { MODE: fast }\n") + "  auth: { token: \"${env:RUNNEL_TEST_TOKEN}\" }\n",
-		"open.yaml":  httpTrigger("open", "GET", "/open", "") + "  auth: none\n  maxConcurrentRuns: 1\n",
-		"off.yaml":   httpTrigger("off", "GET", "/off", "enabled: false\n") + "  auth: none\n",
+		"items.trigger.yaml": httpTrigger("items", "POST", "/api/items/{ID}", "params: { MODE: fast }\n") + "  auth: { token: \"${env:RUNNEL_TEST_TOKEN}\" }\n",
+		"open.trigger.yaml":  httpTrigger("open", "GET", "/open", "") + "  auth: none\n  maxConcurrentRuns: 1\n",
+		"off.trigger.yaml":   httpTrigger("off", "GET", "/off", "enabled: false\n") + "  auth: none\n",
 	})
 	write(t, dir, "workflows/api.workflow.yaml", apiTarget)
 	s.Reload()
@@ -139,11 +138,11 @@ func TestHTTPTrigger(t *testing.T) {
 // A missing required parameter is reported before a run starts; maxConcurrentRuns and the
 // limits of the project answer 429, a server shutting down 503.
 func TestHTTPTriggerLimits(t *testing.T) {
-	dir, f, s, _ := setup(t, map[string]string{"open.yaml": httpTrigger("open", "GET", "/open", "") + "  auth: none\n  maxConcurrentRuns: 1\n"})
+	dir, f, s, _ := setup(t, map[string]string{"open.trigger.yaml": httpTrigger("open", "GET", "/open", "") + "  auth: none\n  maxConcurrentRuns: 1\n"})
 	write(t, dir, "workflows/api.workflow.yaml", apiTarget)
 	s.Reload()
 	open := call{method: "GET", path: "/open"}
-	if w := open.do(s); w.Code != 400 || !strings.Contains(w.Body.String(), "missing required parameter ID of workflow workflows/api.workflow.yaml") {
+	if w := open.do(s); w.Code != 400 || !strings.Contains(w.Body.String(), "missing required parameter ID of workflow api") {
 		t.Errorf("missing: %d %s", w.Code, w.Body)
 	}
 	open.path = "/open?ID=1"
@@ -167,7 +166,7 @@ func TestHTTPTriggerLimits(t *testing.T) {
 			t.Errorf("%v: %d %s", c.err, w.Code, w.Body)
 		}
 	}
-	if !strings.Contains(strings.Join(f.logs, "\n"), `trigger "open": workflows/api.workflow.yaml was not started: broken`) {
+	if !strings.Contains(strings.Join(f.logs, "\n"), `trigger "open": workflow api was not started: broken`) {
 		t.Errorf("logs %v", f.logs)
 	}
 }
@@ -176,8 +175,8 @@ func TestHTTPTriggerLimits(t *testing.T) {
 // 5th request is refused with 429. maxConcurrentRuns: 0, set explicitly, has no own limit.
 func TestHTTPTriggerDefaultLimit(t *testing.T) {
 	dir, f, s, _ := setup(t, map[string]string{
-		"open.yaml":      httpTrigger("open", "GET", "/open", "") + "  auth: none\n",
-		"unlimited.yaml": httpTrigger("unlimited", "GET", "/unlimited", "") + "  auth: none\n  maxConcurrentRuns: 0\n",
+		"open.trigger.yaml":      httpTrigger("open", "GET", "/open", "") + "  auth: none\n",
+		"unlimited.trigger.yaml": httpTrigger("unlimited", "GET", "/unlimited", "") + "  auth: none\n  maxConcurrentRuns: 0\n",
 	})
 	write(t, dir, "workflows/api.workflow.yaml", apiTarget)
 	s.Reload()
@@ -309,7 +308,7 @@ func TestHTTPOnNetwork(t *testing.T) {
 func TestHTTPResponseRun(t *testing.T) {
 	t.Setenv("RUNNEL_TEST_TOKEN", "s3cret")
 	dir, f, s, _ := setup(t, map[string]string{
-		"svc.yaml": httpTrigger("svc", "POST", "/svc/{ID}", "") + "  auth: { token: \"${env:RUNNEL_TEST_TOKEN}\" }\n  response: run\n  timeout: 1s\n  maxConcurrentRuns: 0\n",
+		"svc.trigger.yaml": httpTrigger("svc", "POST", "/svc/{ID}", "") + "  auth: { token: \"${env:RUNNEL_TEST_TOKEN}\" }\n  response: run\n  timeout: 1s\n  maxConcurrentRuns: 0\n",
 	})
 	write(t, dir, "workflows/api.workflow.yaml", apiTarget)
 	s.Reload()
@@ -389,10 +388,10 @@ func TestHTTPResponseRun(t *testing.T) {
 // core.from-result (S38c). An answer with whenEmpty is sent only if no other comes.
 func TestHTTPPipeline(t *testing.T) {
 	dir, f, s, _ := setup(t, map[string]string{
-		"load.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: load\ntype: http\ntarget: pipelines/load.pipeline.yaml\n" +
+		"load.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: http\npipeline: load\n" +
 			"with:\n  method: POST\n  path: /load\n  auth: none\n  response: run\n  timeout: 1s\n",
 	})
-	write(t, dir, "pipelines/load.pipeline.yaml", "kind: Pipeline\napiVersion: runnel/v1\nname: load\nparameters:\n  - { name: MODE }\n"+
+	write(t, dir, "pipelines/load.pipeline.yaml", "kind: Pipeline\napiVersion: runnel/v1\nparameters:\n  - { name: MODE }\n"+
 		"transforms:\n  - { id: in, type: core.from-result }\n  - { id: out, type: core.dummy }\nlinks:\n  - { from: in, to: out }\n")
 	s.Reload()
 	if p := s.Problems(); len(p) != 0 {

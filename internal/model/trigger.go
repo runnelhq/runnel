@@ -3,7 +3,6 @@ package model
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -12,15 +11,16 @@ import (
 	"time"
 	_ "time/tzdata" // time zones also on Windows, where Go finds no zone database
 
+	"github.com/goccy/go-yaml/ast"
 	"github.com/robfig/cron/v3"
 
 	"github.com/runnelhq/runnel/internal/expr"
 )
 
-// KindTrigger is the kind of the files in triggers/.
+// KindTrigger is the kind of the files *.trigger.yaml.
 const KindTrigger = "Trigger"
 
-// TriggersDir is the folder of the trigger files in a project.
+// TriggersDir is the folder runnel init suggests for triggers.
 const TriggersDir = "triggers"
 
 // Trigger types (KONZEPT, chapter 2.7): cron (roadmap S37), file and interval (S38),
@@ -90,17 +90,20 @@ const (
 	MinTriggerInterval       = time.Second
 )
 
-// Trigger is the content of a file in triggers/: it starts a workflow or a pipeline
+// Trigger is the content of a file <name>.trigger.yaml: it starts a workflow or a pipeline
 // automatically, e.g. on a schedule (KONZEPT, chapter 5.3).
 type Trigger struct {
-	Kind        string `yaml:"kind" json:"kind" doc:"Type of the file" schema:"required,enum=Trigger"`
-	APIVersion  string `yaml:"apiVersion" json:"apiVersion" doc:"Version of the file format" schema:"required,enum=runnel/v1"`
-	Name        string `yaml:"name" json:"name" doc:"Name of the trigger" schema:"required,example=nightly-import"`
+	Kind       string `yaml:"kind" json:"kind" doc:"Type of the file" schema:"required,enum=Trigger"`
+	APIVersion string `yaml:"apiVersion" json:"apiVersion" doc:"Version of the file format" schema:"required,enum=runnel/v1"`
+	// Name comes from the file name (ADR 0032), e.g. nightly for nightly.trigger.yaml.
+	Name        string `yaml:"-" json:"name"`
 	Description string `yaml:"description,omitempty" json:"description,omitempty" doc:"What the trigger starts and why"`
 	// Type is cron, interval, file or http.
 	Type string `yaml:"type" json:"type" doc:"When the trigger starts runs: cron (schedule), interval (fixed time between runs), file (new files in a folder) or http (a call to an address)" schema:"required,enum=cron|interval|file|http"`
-	// Target is the workflow or pipeline to start, relative to the project directory.
-	Target string `yaml:"target" json:"target" doc:"Workflow or pipeline to start, relative to the project folder" schema:"required,example=workflows/import.workflow.yaml"`
+	// Workflow or Pipeline names what the trigger starts (ADR 0032): exactly one of them,
+	// by name (the file name without the ending).
+	Workflow string `yaml:"workflow,omitempty" json:"workflow,omitempty" doc:"Workflow to start, by name (its file name without .workflow.yaml); a trigger starts either a workflow or a pipeline" schema:"example=import"`
+	Pipeline string `yaml:"pipeline,omitempty" json:"pipeline,omitempty" doc:"Pipeline to start, by name (its file name without .pipeline.yaml); a trigger starts either a workflow or a pipeline" schema:"example=count"`
 	// Environment of the runs; empty: the project's default environment.
 	Environment string `yaml:"environment,omitempty" json:"environment,omitempty" doc:"Environment of the runs; empty: the default environment of the project" schema:"example=prod"`
 	// Params are the parameter values given to the target.
@@ -117,6 +120,8 @@ type Trigger struct {
 	secrets func(store, name string) (string, error)
 	// hmac is the checked auth: { hmac: … } of an http trigger (S38d).
 	hmac *HMAC
+	// targetFile is the file of the target found by ResolveTarget.
+	targetFile string
 }
 
 // UseSecrets sets how the trigger reads secrets (ADR 0022): the stores of its
@@ -302,7 +307,10 @@ func ParseTrigger(name string, data []byte) (*Trigger, error) {
 		return nil, err
 	}
 	t := &Trigger{src: src}
-	if err := src.decode(t); err != nil {
+	if err := src.decodeBlock(t); err != nil {
+		if es, ok := errors.AsType[Errors](err); ok {
+			src.hintUnknown(es, "target", targetHint(src))
+		}
 		return nil, err
 	}
 	if err := t.validate(); err != nil {
@@ -311,15 +319,84 @@ func ParseTrigger(name string, data []byte) (*Trigger, error) {
 	return t, nil
 }
 
+// targetHint tells what replaces the field target (ADR 0032): workflow: or pipeline:
+// with the name, taken from the path if it is one.
+func targetHint(src *source) string {
+	const hint = "name what to start with workflow: <name> or pipeline: <name>"
+	n, ok := valueOf(entries(unwrap(src.body)), "target").(*ast.StringNode)
+	if !ok {
+		return hint
+	}
+	kind := KindOf(n.Value)
+	if (kind != KindWorkflow && kind != KindPipeline) || !ValidName(NameOf(n.Value)) {
+		return hint
+	}
+	return fmt.Sprintf("name what to start by name instead of the path: %s: %s", strings.ToLower(kind), NameOf(n.Value))
+}
+
+// checkTarget checks that the trigger names exactly one workflow or pipeline, by name.
+func (t *Trigger) checkTarget() Errors {
+	switch {
+	case t.Workflow == "" && t.Pipeline == "":
+		return Errors{t.src.errorf("$", "missing the workflow or pipeline to start: give workflow: <name> or pipeline: <name>")}
+	case t.Workflow != "" && t.Pipeline != "":
+		return Errors{t.src.errorf("$.pipeline", "a trigger starts either a workflow or a pipeline, not both; remove workflow or pipeline")}
+	}
+	kind, name := t.Target()
+	if msg := CheckRefName(kind, name); msg != "" {
+		return Errors{t.src.errorf(t.TargetField(), "%s", msg)}
+	}
+	return nil
+}
+
+// Target returns the kind (Workflow or Pipeline) and the name of what the trigger
+// starts; Workflow if it names none.
+func (t *Trigger) Target() (kind, name string) {
+	if t.Pipeline != "" && t.Workflow == "" {
+		return KindPipeline, t.Pipeline
+	}
+	return KindWorkflow, t.Workflow
+}
+
+// TargetField returns the YAML path of the field that names the target: $.workflow or
+// $.pipeline.
+func (t *Trigger) TargetField() string {
+	kind, _ := t.Target()
+	return "$." + KindWord(kind)
+}
+
+// TargetText describes the target for messages, e.g. "workflow import".
+func (t *Trigger) TargetText() string {
+	kind, name := t.Target()
+	return KindWord(kind) + " " + name
+}
+
+// ResolveTarget finds the file of the target among the building blocks of the project
+// and keeps it for TargetFile. The error is located at the field that names it.
+func (t *Trigger) ResolveTarget(b *Blocks) (Block, error) {
+	kind, name := t.Target()
+	x, err := b.Resolve(kind, name)
+	if err != nil {
+		t.targetFile = ""
+		return Block{}, t.ErrorAt(t.TargetField(), "%v", err)
+	}
+	t.targetFile = x.Path
+	return x, nil
+}
+
+// TargetFile returns the file of the target found by ResolveTarget, relative to the
+// project with "/"; "" if it was not found (yet).
+func (t *Trigger) TargetFile() string { return t.targetFile }
+
 // cronParser reads the five fields of standard cron and the descriptors (@daily …).
 var cronParser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)
 
 func (t *Trigger) validate() error {
 	s := t.src
-	errs := checkHeader(s, t.Kind, KindTrigger, t.APIVersion, t.Name)
-	if t.Name != "" && !idPattern.MatchString(t.Name) {
-		errs = append(errs, s.errorf("$.name", "invalid trigger name %q (letters, digits, - and _, starting with a letter)", t.Name))
-	}
+	errs := checkHeader(s, t.Kind, KindTrigger, t.APIVersion)
+	var nameErrs Errors
+	t.Name, nameErrs = blockName(s, KindTrigger)
+	errs = append(errs, nameErrs...)
 	switch {
 	case slices.Contains(triggerTypes, t.Type):
 	case t.Type == "":
@@ -327,14 +404,7 @@ func (t *Trigger) validate() error {
 	default:
 		errs = append(errs, s.errorf("$.type", "unknown trigger type %q (expected %s)", t.Type, triggerTypeList()))
 	}
-	switch {
-	case t.Target == "":
-		errs = append(errs, s.errorf("$", `missing required field "target" (a workflow or pipeline file, relative to the project)`))
-	case !strings.HasSuffix(t.Target, ".workflow.yaml") && !strings.HasSuffix(t.Target, ".pipeline.yaml"):
-		errs = append(errs, s.errorf("$.target", "target %q must be a workflow (*.workflow.yaml) or pipeline (*.pipeline.yaml) file", t.Target))
-	case filepath.IsAbs(t.Target) || slices.Contains(strings.Split(filepath.ToSlash(t.Target), "/"), ".."):
-		errs = append(errs, s.errorf("$.target", "target %q must be a path inside the project, relative to its directory", t.Target))
-	}
+	errs = append(errs, t.checkTarget()...)
 	for _, key := range slices.Sorted(maps.Keys(t.Params)) {
 		if v, ok := t.Params[key].(string); ok && expr.Contains(v) {
 			errs = append(errs, s.errorf(keyPath("$.params", key), "parameter %s: expressions {{ … }} are not supported in triggers; use a fixed value or ${…}", key))
@@ -507,107 +577,80 @@ func cronError(err error) string {
 	return msg
 }
 
-// LoadTriggers reads the trigger files of a project (triggers/**/*.yaml, also in
-// subfolders), sorted by path. Files with problems are left out; their problems are
+// LoadTriggers reads the trigger files of a project (*.trigger.yaml anywhere in it,
+// ADR 0032), sorted by path. Files with problems are left out; their problems are
 // returned as Errors, as are trigger names used more than once.
 func LoadTriggers(projectDir string) ([]*Trigger, error) {
-	files, err := TriggerFiles(projectDir)
+	blocks, err := ScanProject(projectDir)
 	if err != nil {
 		return nil, err
 	}
-	var out []*Trigger
-	var errs Errors
-	names := map[string]string{}
-	for _, file := range files {
-		t, err := LoadTrigger(file)
-		var es Errors
-		switch {
-		case errors.As(err, &es):
-			errs = append(errs, es...)
-			continue
-		case err != nil:
-			return nil, err
-		}
-		if first, dup := names[t.Name]; dup {
-			errs = append(errs, t.ErrorAt("$.name", "trigger name %q is already used by %s", t.Name, TriggerFileName(projectDir, first)))
-			continue
-		}
-		names[t.Name] = file
-		out = append(out, t)
+	return blocks.LoadTriggers()
+}
+
+// LoadTriggers reads the trigger files of the directory, see LoadTriggers.
+func (b *Blocks) LoadTriggers() ([]*Trigger, error) {
+	out, errs, err := readBlocks(b, KindTrigger, ParseTrigger)
+	if err != nil {
+		return nil, err
 	}
 	out, conflicts := checkRoutes(out)
 	errs = append(errs, conflicts...)
 	return out, errs.errOrNil()
 }
 
-// TriggerFiles returns the trigger files of a project: the *.yaml files in triggers/ and
-// its subfolders, sorted by path. Hidden files and folders (".…") are left out; a
-// project without triggers/ has none.
+// TriggerFiles returns the trigger files of a project (*.trigger.yaml anywhere in it,
+// not hidden, not in the folder of a plugin), sorted by path; also those whose names
+// are invalid or used twice.
 func TriggerFiles(projectDir string) ([]string, error) {
-	root := filepath.Join(projectDir, TriggersDir)
-	var files []string
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			if p == root && errors.Is(err, fs.ErrNotExist) {
-				return fs.SkipDir
-			}
-			return err
-		case p != root && strings.HasPrefix(d.Name(), "."):
-			if d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
-		case !d.IsDir() && strings.HasSuffix(d.Name(), ".yaml"):
-			files = append(files, p)
-		}
-		return nil
-	})
+	blocks, err := ScanProject(projectDir)
 	if err != nil {
 		return nil, err
 	}
-	slices.Sort(files)
-	return files, nil
+	return blocks.Files(KindTrigger), nil
 }
 
-// TriggerFileName is the path of a trigger file relative to triggers/ for messages,
-// e.g. "nightly/import.yaml".
+// TriggerFileName is the path of a trigger file relative to the project for messages,
+// e.g. "triggers/nightly.trigger.yaml".
 func TriggerFileName(projectDir, file string) string {
-	if rel, err := filepath.Rel(filepath.Join(projectDir, TriggersDir), file); err == nil && !strings.HasPrefix(rel, "..") {
+	if rel, err := filepath.Rel(projectDir, file); err == nil && !strings.HasPrefix(rel, "..") {
 		return filepath.ToSlash(rel)
 	}
 	return filepath.Base(file)
 }
 
-// TriggerProjectDir returns the project folder of a trigger file: the folder above the
-// triggers/ folder the file is in (also in a subfolder of it) that has a project.yaml.
-// ok is false for other files.
+// TriggerProjectDir returns the project folder of a trigger file (*.trigger.yaml): the
+// nearest folder above it with a project.yaml. ok is false for other files.
 func TriggerProjectDir(file string) (dir string, ok bool) {
-	if !strings.HasSuffix(file, ".yaml") {
+	if KindOf(file) != KindTrigger {
 		return "", false
 	}
+	// The folders as given first, so that a relative path gives a relative folder (as
+	// shown in messages), then above them.
 	for d := filepath.Dir(file); ; {
+		if info, err := os.Stat(filepath.Join(d, ProjectFile)); err == nil && !info.IsDir() {
+			return d, true
+		}
 		parent := filepath.Dir(d)
 		if parent == d {
-			return "", false
-		}
-		if filepath.Base(d) == TriggersDir {
-			if _, err := os.Stat(filepath.Join(parent, ProjectFile)); err == nil {
-				return parent, true
-			}
+			break
 		}
 		d = parent
 	}
+	dir, ok, err := FindProjectDir(filepath.Dir(file))
+	if err != nil || !ok {
+		return "", false
+	}
+	return dir, true
 }
 
 // IsTriggerFile reports whether a path relative to the project is a trigger file
-// (triggers/**/*.yaml, not hidden).
+// (*.trigger.yaml, not hidden).
 func IsTriggerFile(rel string) bool {
-	rel = filepath.ToSlash(rel)
-	if !strings.HasPrefix(rel, TriggersDir+"/") || !strings.HasSuffix(rel, ".yaml") {
+	if KindOf(rel) != KindTrigger {
 		return false
 	}
-	for part := range strings.SplitSeq(rel[len(TriggersDir)+1:], "/") {
+	for part := range strings.SplitSeq(slash(rel), "/") {
 		if part == "" || strings.HasPrefix(part, ".") {
 			return false
 		}

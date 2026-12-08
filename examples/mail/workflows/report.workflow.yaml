@@ -3,7 +3,6 @@
 #   runnel run -v examples/mail/workflows/report.workflow.yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: report
 parameters:
   - name: DAY
     type: string

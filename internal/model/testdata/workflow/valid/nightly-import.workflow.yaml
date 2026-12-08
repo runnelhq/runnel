@@ -1,7 +1,6 @@
 # Example from docs/KONZEPT.md, chapter 5.1
 kind: Workflow
 apiVersion: runnel/v1
-name: nightly-import
 description: Lädt Kunden aus dem ERP und überträgt sie ins CRM
 parameters:
   - name: IMPORT_DATE
@@ -23,7 +22,7 @@ actions:
   - id: load
     type: core.run-pipeline
     with:
-      pipeline: pipelines/customers-to-crm.pipeline.yaml
+      pipeline: customers-to-crm
       params:
         FILE: "${INBOX}\\customers_${IMPORT_DATE}.csv"
     retry: { attempts: 3, backoff: 1m }

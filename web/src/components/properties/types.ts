@@ -3,6 +3,7 @@ import type { LinkResults } from "../../links";
 import type { RunView } from "../../run";
 import type { EntryEdit, KeyValue, Problem, TransformSchemas, Workflow } from "../../workflow";
 import type { SettableKind } from "../LinkKinds";
+import type { Block } from "../../files";
 
 /** A value written to a field; null removes the field from the file. */
 export type FieldValue = string | number | boolean | null;
@@ -54,9 +55,13 @@ export interface PropertiesProps {
   onErrorChoices?: OnErrorChoices;
 }
 
-/** The choices of settings.onError (ADR 0027): workflows of the project (paths), the error workflow of project.yaml and the open file. */
+/**
+ * The choices of settings.onError (ADR 0027): the workflows of the project with name and
+ * folder (they are named by name, ADR 0032), the error workflow of project.yaml (a name) and
+ * the file of the open workflow.
+ */
 export interface OnErrorChoices {
-  workflows: string[];
+  workflows: Block[];
   project?: string;
   self?: string;
 }

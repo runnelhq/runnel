@@ -16,13 +16,6 @@
         "runnel/v1"
       ]
     },
-    "name": {
-      "type": "string",
-      "description": "Name of the connection; must match the file name, used as connection: \u003cname\u003e",
-      "examples": [
-        "erp-db"
-      ]
-    },
     "description": {
       "type": "string",
       "description": "What the connection is for, e.g. ERP database, read only"
@@ -43,7 +36,6 @@
   "required": [
     "kind",
     "apiVersion",
-    "name",
     "type"
   ],
   "additionalProperties": false

@@ -25,7 +25,6 @@ func writeTestFile(t *testing.T, path, content string) {
 
 const copyPipeline = `kind: Pipeline
 apiVersion: runnel/v1
-name: copy
 transforms:
   - { id: read, type: csv.input, with: { path: data/in.csv, delimiter: ";" } }
   - { id: write, type: csv.output, with: { path: "OUT" } }
@@ -91,7 +90,6 @@ func TestRelativePathsOfActions(t *testing.T) {
 	writeTestFile(t, filepath.Join(project, "inbox", "a.csv"), "x\n")
 	wf := `kind: Workflow
 apiVersion: runnel/v1
-name: files
 outputs:
   - { name: FOLDER, value: "{{ results.folder.output }}" }
 actions:

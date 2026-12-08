@@ -45,7 +45,6 @@ func secretRegistry() *action.Registry {
 
 const loginWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: login
 actions:
   - id: start
     type: core.start

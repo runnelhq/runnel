@@ -213,7 +213,7 @@ func (h *httpTriggers) request(w http.ResponseWriter, r *http.Request) (*entry, 
 			return nil, StartRequest{}, herr
 		}
 	}
-	inputs, bodyValue, herr := requestValues(r, body, strings.HasSuffix(t.Target, ".pipeline.yaml"))
+	inputs, bodyValue, herr := requestValues(r, body, isPipeline(t))
 	if herr != nil {
 		return nil, StartRequest{}, herr
 	}
@@ -368,7 +368,7 @@ func queryValues(r *http.Request, values map[string]string) map[string]string {
 // values of the request for the other declared parameters (others are ignored). A
 // wrong or missing value is 400; a target that cannot be read 500 (logged).
 func (h *httpTriggers) params(t *model.Trigger, inputs map[string]string) (map[string]string, *httpError) {
-	declared, what, err := TargetParams(t, h.s.opts.Dir)
+	declared, what, err := loadedTargetParams(t, h.s.opts.Dir)
 	if err != nil {
 		h.s.opts.Warn(fmt.Sprintf("trigger %q: %v", t.Name, err))
 		return nil, errorf(http.StatusInternalServerError, "the trigger cannot start its target; see the server log")
@@ -424,7 +424,7 @@ func (h *httpTriggers) start(e *entry, start StartRequest) (Started, *httpError)
 	case errors.Is(err, runs.ErrShutdown):
 		return Started{}, errorf(http.StatusServiceUnavailable, "%v", err)
 	case err != nil:
-		s.opts.Warn(fmt.Sprintf("trigger %q: %s was not started: %v", t.Name, t.Target, err))
+		s.opts.Warn(fmt.Sprintf("trigger %q: %s was not started: %v", t.Name, t.TargetText(), err))
 		s.mu.Lock()
 		e.last = &Fired{Time: now, Error: err.Error()}
 		s.mu.Unlock()
@@ -434,6 +434,12 @@ func (h *httpTriggers) start(e *entry, start StartRequest) (Started, *httpError)
 	e.active = append(e.active, id)
 	e.last = &Fired{Time: now, RunID: id}
 	s.mu.Unlock()
-	s.opts.Log(fmt.Sprintf("trigger %q: started %s for %s, run %s", t.Name, t.Target, start.Client, id))
+	s.opts.Log(fmt.Sprintf("trigger %q: started %s for %s, run %s", t.Name, t.TargetText(), start.Client, id))
 	return run, nil
+}
+
+// isPipeline reports whether a trigger starts a pipeline.
+func isPipeline(t *model.Trigger) bool {
+	kind, _ := t.Target()
+	return kind == model.KindPipeline
 }

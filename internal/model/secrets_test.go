@@ -78,17 +78,17 @@ func TestSecretsInProjectFiles(t *testing.T) {
 		}
 	}
 	// shared (S39e) is no store (R5a); local can be set since S39d.
-	_, err = ReadEnvironment("environments/prod.yaml", []byte("kind: Environment\napiVersion: runnel/v1\nname: prod\nsecretStore: shared\n"))
-	if want := `environments/prod.yaml:4:14: unknown secret store "shared" (expected env, inline, local)`; err == nil || !strings.Contains(err.Error(), want) {
+	_, err = ReadEnvironment("environments/prod.environment.yaml", []byte("kind: Environment\napiVersion: runnel/v1\nsecretStore: shared\n"))
+	if want := `environments/prod.environment.yaml:3:14: unknown secret store "shared" (expected env, inline, local)`; err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("shared: %v\nwant %s", err, want)
 	}
 	for _, store := range []string{"env", "local"} {
-		env, err := ReadEnvironment("environments/prod.yaml", []byte("kind: Environment\napiVersion: runnel/v1\nname: prod\nsecretStore: "+store+"\n"))
+		env, err := ReadEnvironment("environments/prod.environment.yaml", []byte("kind: Environment\napiVersion: runnel/v1\nsecretStore: "+store+"\n"))
 		if err != nil || env.SecretStore != store {
 			t.Errorf("environment: %+v, %v", env, err)
 		}
 	}
-	_, err = ReadEnvironment("environments/prod.yaml", []byte("kind: Environment\napiVersion: runnel/v1\nname: prod\nvariables:\n  TOKEN: x${secret:env/T}\n"))
+	_, err = ReadEnvironment("environments/prod.environment.yaml", []byte("kind: Environment\napiVersion: runnel/v1\nvariables:\n  TOKEN: x${secret:env/T}\n"))
 	if err == nil || !strings.Contains(err.Error(), "${secret:env/T} is not allowed here") {
 		t.Errorf("environment variable with a secret: %v", err)
 	}
@@ -96,7 +96,6 @@ func TestSecretsInProjectFiles(t *testing.T) {
 
 const secretWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: secrets
 actions:
   - id: start
     type: core.start
@@ -123,8 +122,8 @@ func TestWorkflowCheckSecrets(t *testing.T) {
 	isSecret := func(typ, field string) bool { return typ == "test.login" && field == "password" }
 	errs := w.CheckSecrets(isSecret, []string{"env"})
 	want := []string{
-		"w.workflow.yaml:10:13: ${secret:wrong} is not allowed here",
-		`w.workflow.yaml:15:17: ${secret:vault/pw}: unknown secret store "vault"`,
+		"w.workflow.yaml:9:13: ${secret:wrong} is not allowed here",
+		`w.workflow.yaml:14:17: ${secret:vault/pw}: unknown secret store "vault"`,
 	}
 	if len(errs) != len(want) {
 		t.Fatalf("errors:\n%v", errs)
@@ -148,7 +147,7 @@ func TestWorkflowCheckSecrets(t *testing.T) {
 // secrets elsewhere in the trigger are errors.
 func TestTriggerTokenSecret(t *testing.T) {
 	src := strings.Replace(httpSource, `"${env:RUNNEL_TEST_TOKEN}"`, `"${secret:env/RUNNEL_TEST_TOKEN}"`, 1)
-	tr, err := ParseTrigger("triggers/customer.yaml", []byte(src))
+	tr, err := ParseTrigger("triggers/customer.trigger.yaml", []byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +171,7 @@ func TestTriggerTokenSecret(t *testing.T) {
 		strings.Replace(httpSource, `"${env:RUNNEL_TEST_TOKEN}"`, `"Bearer ${secret:tok}"`, 1):                      "the token must not be written into the file; write token: ${secret:NAME}",
 		strings.Replace(httpSource, "maxConcurrentRuns: 3", "maxConcurrentRuns: 3\nparams:\n  PW: ${secret:pw}", 1): "${secret:pw} is not allowed here",
 	} {
-		if _, err := ParseTrigger("triggers/x.yaml", []byte(text)); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := ParseTrigger("triggers/x.trigger.yaml", []byte(text)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%v\nwant %q", err, want)
 		}
 	}
@@ -185,7 +184,7 @@ func TestInlineSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev, err := ReadEnvironment("environments/dev.yaml", []byte("kind: Environment\napiVersion: runnel/v1\nname: dev\nsecrets:\n  api-token: dev-123\n"))
+	dev, err := ReadEnvironment("environments/dev.environment.yaml", []byte("kind: Environment\napiVersion: runnel/v1\nsecrets:\n  api-token: dev-123\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,33 +198,40 @@ func TestInlineSecrets(t *testing.T) {
 	if v, err := SecretLookup(p, nil, nil)("inline", "api-token"); err != nil || v != "proj-123" {
 		t.Errorf("project only: %q, %v", v, err)
 	}
-	if _, err := lookup("", "missing"); err == nil || err.Error() != `secret "missing" is not set under secrets: in environments/dev.yaml or project.yaml (secret store inline)` {
+	if _, err := lookup("", "missing"); err == nil || err.Error() != `secret "missing" is not set under secrets: in environments/dev.environment.yaml or project.yaml (secret store inline)` {
 		t.Errorf("missing: %v", err)
 	}
 
 	warnings := p.InlineSecretWarnings()
 	if len(warnings) != 2 || warnings[0].Severity != SeverityWarning ||
 		!strings.Contains(warnings.Error(), "project.yaml:6:3: warning: secrets in plain text (secretStore: inline)") ||
-		!strings.Contains(warnings.Error(), "environments/dev.yaml:5:3: warning: secrets in plain text") {
+		!strings.Contains(warnings.Error(), "environments/dev.environment.yaml:4:3: warning: secrets in plain text") {
 		t.Errorf("warnings: %v", warnings)
 	}
 	if (&Project{}).InlineSecretWarnings() != nil {
 		t.Error("no secrets, no warning")
 	}
 
-	_, err = ReadEnvironment("environments/dev.yaml", []byte("kind: Environment\napiVersion: runnel/v1\nname: dev\nsecrets:\n  \"bad name\": x\n"))
+	_, err = ReadEnvironment("environments/dev.environment.yaml", []byte("kind: Environment\napiVersion: runnel/v1\nsecrets:\n  \"bad name\": x\n"))
 	if err == nil || !strings.Contains(err.Error(), `invalid secret name "bad name"`) {
 		t.Errorf("bad name: %v", err)
 	}
 }
 
-// Connection files: kind, name = file name and type are required; LoadProject reads
-// them with the project.
+// Connection files: kind and type are required, the name is the file name (ADR 0032);
+// LoadProject reads them with the project.
 func TestReadConnection(t *testing.T) {
-	_, err := ReadConnection("connections/db.yaml", []byte("kind: Connection\napiVersion: runnel/v1\nname: other\nwith: { path: x.db }\n"))
+	c, err := ReadConnection("crm/db.connection.yaml", []byte("kind: Connection\napiVersion: runnel/v1\ntype: sqlite\n"))
+	if err != nil || c.Name != "db" {
+		t.Errorf("name from the file: %+v, %v", c, err)
+	}
+	_, err = ReadConnection("connections/db.connection.yaml", []byte("kind: Connection\napiVersion: runnel/v1\nname: other\nwith: { path: x.db }\n"))
+	if want := `connections/db.connection.yaml:3:1: unknown field "name" (the name comes from the file name: db)`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("%v\nwant %s", err, want)
+	}
+	_, err = ReadConnection("connections/db.connection.yaml", []byte("kind: Connection\napiVersion: runnel/v1\nwith: { path: x.db }\n"))
 	for _, want := range []string{
-		`connections/db.yaml:3:7: connection name "other" must match the file name ("db")`,
-		`connections/db.yaml:1:1: missing required field "type" (the kind of connection, e.g. sqlite)`,
+		`connections/db.connection.yaml:1:1: missing required field "type" (the kind of connection, e.g. sqlite)`,
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%v\nwant %s", err, want)
@@ -233,10 +239,10 @@ func TestReadConnection(t *testing.T) {
 	}
 	dir := t.TempDir()
 	writeFile(t, dir+"/project.yaml", "kind: Project\napiVersion: runnel/v1\nname: p\n")
-	writeFile(t, dir+"/connections/db.yaml", "kind: Connection\napiVersion: runnel/v1\nname: db\ntype: sqlite\nwith: { path: x.db }\n")
-	writeFile(t, dir+"/connections/bad.yaml", "kind: Connection\napiVersion: runnel/v1\nname: wrong\ntype: sqlite\n")
+	writeFile(t, dir+"/connections/db.connection.yaml", "kind: Connection\napiVersion: runnel/v1\ntype: sqlite\nwith: { path: x.db }\n")
+	writeFile(t, dir+"/connections/bad.connection.yaml", "kind: Connection\napiVersion: runnel/v1\nwith: { path: y.db }\n")
 	p, err := LoadProject(dir)
-	if err == nil || !strings.Contains(err.Error(), `connection name "wrong" must match the file name ("bad")`) || p == nil {
+	if err == nil || !strings.Contains(err.Error(), `bad.connection.yaml:1:1: missing required field "type"`) || p == nil {
 		t.Fatalf("%v", err)
 	}
 	if strings.Join(p.ConnectionNames(), ",") != "db" || p.Connections["db"].Type != "sqlite" {

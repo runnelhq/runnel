@@ -7,7 +7,6 @@
 # - At the end every transform logs how many records it read and wrote.
 kind: Pipeline
 apiVersion: runnel/v1
-name: numbers
 parameters:
   - name: ROWS
     type: int

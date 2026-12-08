@@ -9,7 +9,6 @@ import (
 
 const entriesSource = `kind: Workflow
 apiVersion: runnel/v1
-name: entries
 parameters:
   # waits of the two branches
   - name: DELAY_A
@@ -125,14 +124,14 @@ func TestEditEntriesOneLineOutputs(t *testing.T) {
 
 // A workflow without parameters gets the list before its actions.
 func TestEditEntriesCreatesList(t *testing.T) {
-	src := "kind: Workflow\napiVersion: runnel/v1\nname: x\nactions:\n  - id: start\n    type: core.start\n"
+	src := "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - id: start\n    type: core.start\n"
 	got := edit(t, src, WorkflowEdit{Entries: []EntryEdit{{List: "parameters", Op: "add", Name: "FILE"}}})
-	want := "kind: Workflow\napiVersion: runnel/v1\nname: x\nparameters:\n  - name: FILE\nactions:\n  - id: start\n    type: core.start\n"
+	want := "kind: Workflow\napiVersion: runnel/v1\nparameters:\n  - name: FILE\nactions:\n  - id: start\n    type: core.start\n"
 	if got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 	// One-line entries get one more of them.
-	src = strings.Replace(src, "name: x\n", "name: x\nparameters:\n  - { name: A, default: x }\n", 1)
+	src = strings.Replace(src, "apiVersion: runnel/v1\n", "apiVersion: runnel/v1\nparameters:\n  - { name: A, default: x }\n", 1)
 	got = edit(t, src, WorkflowEdit{Entries: []EntryEdit{{List: "parameters", Op: "add", Name: "B"}}})
 	if !strings.Contains(got, "  - { name: A, default: x }\n  - { name: B }\n") {
 		t.Errorf("got:\n%s", got)
@@ -167,7 +166,7 @@ func TestEditEntriesErrors(t *testing.T) {
 
 // forEach, parallel, continueOnEntryError and a mapping (with.params) can be set on an action.
 func TestEditWorkflowSetRepeatAndMap(t *testing.T) {
-	src := "kind: Workflow\napiVersion: runnel/v1\nname: x\nactions:\n  - id: start\n    type: core.start\n  - id: call\n    type: core.run-workflow\n    with:\n      workflow: workflows/child.workflow.yaml\nlinks:\n  - { from: start, to: call }\n"
+	src := "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - id: start\n    type: core.start\n  - id: call\n    type: core.run-workflow\n    with:\n      workflow: child\nlinks:\n  - { from: start, to: call }\n"
 	got := edit(t, src, WorkflowEdit{Set: []SetField{{ID: "call", Field: "forEach", Value: "{{ [1, 2] }}"}}})
 	if !strings.Contains(got, "    forEach: \"{{ [1, 2] }}\"\n") {
 		t.Errorf("forEach:\n%s", got)
@@ -179,7 +178,7 @@ func TestEditWorkflowSetRepeatAndMap(t *testing.T) {
 	}
 	m := []KeyValue{{Key: "FILE", Value: "{{ row }}"}, {Key: "COUNT", Value: "5"}}
 	got = edit(t, got, WorkflowEdit{Set: []SetField{{ID: "call", Field: "with.params", Map: m}}})
-	if !strings.Contains(got, "      workflow: workflows/child.workflow.yaml\n      params:\n        FILE: \"{{ row }}\"\n        COUNT: \"5\"\n") {
+	if !strings.Contains(got, "      workflow: child\n      params:\n        FILE: \"{{ row }}\"\n        COUNT: \"5\"\n") {
 		t.Errorf("params:\n%s", got)
 	}
 	// Keys already in the file keep their order (the editor sends them sorted).
@@ -207,9 +206,9 @@ func TestEditWorkflowSetRepeatAndMap(t *testing.T) {
 
 // Pipelines have parameters, but no outputs.
 func TestEditPipelineEntries(t *testing.T) {
-	src := "kind: Pipeline\napiVersion: runnel/v1\nname: p\ntransforms:\n  - id: gen\n    type: core.generate-rows\n"
+	src := "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - id: gen\n    type: core.generate-rows\n"
 	out, err := EditPipeline("x.pipeline.yaml", []byte(src), PipelineEdit{Entries: []EntryEdit{{List: "parameters", Op: "add", Name: "ROWS"}}})
-	if err != nil || !strings.Contains(string(out), "name: p\nparameters:\n  - name: ROWS\ntransforms:") {
+	if err != nil || !strings.Contains(string(out), "apiVersion: runnel/v1\nparameters:\n  - name: ROWS\ntransforms:") {
 		t.Errorf("%v\n%s", err, out)
 	}
 	_, err = EditPipeline("x.pipeline.yaml", []byte(src), PipelineEdit{Entries: []EntryEdit{{List: "outputs", Op: "add", Name: "X"}}})

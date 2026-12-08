@@ -18,7 +18,8 @@ import (
 	"github.com/runnelhq/runnel/internal/version"
 )
 
-// Folder and file names of a new project.
+// Folder and file names of a new project; the folders are suggestions, the kind of a
+// file comes from the ending of its name (ADR 0032).
 const (
 	WorkflowsDir    = "workflows"
 	PipelinesDir    = "pipelines"
@@ -113,7 +114,7 @@ func DefaultName(dir string) string {
 func Files(name string) []File {
 	return []File{
 		{Path: model.ProjectFile, Content: projectYAML(name)},
-		{Path: model.EnvironmentsDir + "/" + Environment + ".yaml", Content: environmentYAML},
+		{Path: model.EnvironmentsDir + "/" + model.FileName(model.KindEnvironment, Environment), Content: environmentYAML},
 		{Path: ExampleWorkflow, Content: workflowYAML},
 		{Path: PipelinesDir + "/"},
 		{Path: model.TriggersDir + "/"},
@@ -248,10 +249,9 @@ func projectYAML(name string) string {
 		"  TARGET: World\n"
 }
 
-const environmentYAML = "# Variables for local development; add environments/prod.yaml for the production system.\n" +
+const environmentYAML = "# Variables for local development; add environments/prod" + model.EnvironmentEnding + " for the production system.\n" +
 	"kind: " + model.KindEnvironment + "\n" +
 	"apiVersion: " + model.APIVersion + "\n" +
-	"name: " + Environment + "\n" +
 	"description: Local development\n" +
 	"variables:\n" +
 	"  STAGE: development\n"
@@ -259,7 +259,6 @@ const environmentYAML = "# Variables for local development; add environments/pro
 const workflowYAML = "# A small example workflow. Run it with:  runnel run " + ExampleWorkflow + "\n" +
 	"kind: " + model.KindWorkflow + "\n" +
 	"apiVersion: " + model.APIVersion + "\n" +
-	"name: hello\n" +
 	"description: Logs a greeting and ends successfully.\n" +
 	"parameters:\n" +
 	"  - name: GREETING\n" +

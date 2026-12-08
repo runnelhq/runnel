@@ -8,7 +8,7 @@ import (
 	"github.com/runnelhq/runnel/internal/version"
 )
 
-// requires in plugin.yaml and project.yaml (ADR 0029, section 7; S88, S89): the oldest
+// requires in plugin files and project.yaml (ADR 0029, section 7; S88, S89): the oldest
 // Runnel a plugin or project works with, as
 // ">=MAJOR.MINOR" or ">=MAJOR.MINOR.PATCH". Newer majors are told apart by the protocol
 // version of the handshake, so there is no upper bound.

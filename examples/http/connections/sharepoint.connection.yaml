@@ -5,7 +5,6 @@
 # variables of project.yaml.
 kind: Connection
 apiVersion: runnel/v1
-name: sharepoint
 description: SharePoint Online over Microsoft Graph
 type: http
 with:

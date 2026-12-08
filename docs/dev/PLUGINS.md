@@ -5,7 +5,7 @@ Programm in beliebiger Sprache, das Runnel als Kindprozess startet und über JSO
 ([ADR 0019](../adr/0019-plugin-protokoll.md) mit Nachträgen; Namen nach [ADR 0013](../adr/0013-typnamen-namensraeume.md),
 Nachtrag 2026-11-24).
 
-Diese Datei ist die verbindliche Beschreibung für Plugins und SDKs. Stand: **S50b** – Ablage, `plugin.yaml`, Freigabe,
+Diese Datei ist die verbindliche Beschreibung für Plugins und SDKs. Stand: **S50b**, Ablage nach ADR 0032 – Ablage, `<name>.plugin.yaml`, Freigabe,
 Protokoll, Actions in Workflows, eigene Connection-Typen und Transforms in Pipelines mit Schema und „Felder ermitteln“.
 
 In Go schreibt man Plugins am einfachsten mit dem [Go-SDK](https://github.com/runnelhq/sdk-go) (S51), in Rust mit dem
@@ -19,7 +19,8 @@ Protokoll direkt (`internal/plugin/plugintest`).
 
 ## Ablage
 
-Ein Plugin ist ein Ordner unter `plugins/` im Projekt:
+Ein Plugin ist ein Ordner `<name>` im Projekt mit der Datei `<name>.plugin.yaml` ([ADR 0032](../adr/0032-einheitliche-dateien-und-namen.md));
+wo der Ordner liegt, ist frei, Vorschlag ist `plugins/`:
 
 ```text
 mein-projekt/
@@ -27,21 +28,27 @@ mein-projekt/
 ├─ workflows/
 └─ plugins/
    └─ iban/
-      ├─ plugin.yaml
+      ├─ iban.plugin.yaml
       └─ bin/
          ├─ iban.exe        # Windows
          └─ iban            # Linux
 ```
 
+- Der Name des Plugins ist der Dateiname ohne `.plugin.yaml`; der Ordner muss genauso heißen (sonst ein Fehler:
+  `the folder of plugin "iban" must have the same name …`). Eine `.plugin.yaml` direkt im Projektordner ist ein Fehler.
+- Der Ordner ist abgeschlossen: Dateien darin zählen nicht als Bausteine des Projekts (z. B. Beispiele mit
+  `.workflow.yaml`), und Runnel sucht darin keine weiteren Plugins. Zwei `.plugin.yaml` in einem Ordner sind ein Fehler.
+- Bis ADR 0032 hieß die Datei `plugin.yaml` und lag fest unter `plugins/<name>/`; eine solche Datei ist kein Plugin mehr.
+
 Plugins gibt es nur im Projekt, nicht für alle Projekte eines Rechners. So enthält ein Projektordner alles, was er zum
 Laufen braucht.
 
-## `plugin.yaml`
+## `<name>.plugin.yaml`
 
 ```yaml
+# plugins/iban/iban.plugin.yaml – Name iban (wie der Ordner)
 kind: Plugin
 apiVersion: runnel/v1
-name: iban                  # wie der Ordner
 version: 1.0.0              # SemVer
 description: IBAN und BIC prüfen
 namespace: iban             # Typen des Plugins: iban.validate, …
@@ -54,9 +61,9 @@ requires: ">=1.2"           # optional: älteste Version von Runnel, mit der das
 
 | Feld | Regel |
 |---|---|
-| `name` | wie der Ordner; Kleinbuchstaben, Ziffern und `-`, beginnt mit einem Buchstaben |
+| Name | kein Feld: der Dateiname ohne `.plugin.yaml`, wie der Ordner; Kleinbuchstaben, Ziffern und `-`, beginnt mit einem Buchstaben |
 | `version` | SemVer (`1.2.0`, `2.0.0-beta.1`) |
-| `namespace` | wie `name` gebildet; nicht einer der eingebauten (`core`, `file`, `http`, …, siehe `runnel catalog`) und nicht `mcp-…`; zwei Plugins eines Projekts dürfen nicht denselben nennen |
+| `namespace` | wie der Name gebildet; nicht einer der eingebauten (`core`, `file`, `http`, …, siehe `runnel catalog`) und nicht `mcp-…`; zwei Plugins eines Projekts dürfen nicht denselben nennen |
 | `executable` | Pfad im Ordner des Plugins (ohne `..`), absoluter Pfad oder ein Befehl des Rechners (z. B. `python` mit `args: [main.py]`); als Zuordnung je Betriebssystem. Fehlt der Eintrag für das laufende System, wird das Plugin nicht geladen |
 | `args` | Argumente des Programms; Dateien im Ordner des Plugins sind relativ zu ihm |
 | `requires` | optional: älteste Version von Runnel, mit der das Plugin läuft, als `">=MAJOR.MINOR"` oder `">=MAJOR.MINOR.PATCH"` (in Anführungszeichen). Eine ältere Version lädt das Plugin nicht und meldet `plugin "msgraph" needs Runnel 1.2.0 or newer (this is v1.0.3)`; ein Release Candidate zählt als seine Version (`v1.2.0-rc.1` erfüllt `>=1.2`). Ein Build ohne Version (`dev`) prüft nicht und warnt nur. Eine Obergrenze gibt es nicht: Eine neue Major-Version von Runnel erkennt das Plugin an `protocolVersion` im Handshake |
@@ -100,10 +107,10 @@ Dienst bleibt `runnel plugins trust --service` vorbehalten.
 - **Offizielle Plugins** liegen in `runnelhq/plugin-<name>`, SDKs in `runnelhq/sdk-<sprache>` (z. B. `sdk-go`).
 - **Eigene Plugins:** Repository `runnel-plugin-<name>` in der eigenen Organisation, Namensraum mit Präfix der Firma
   (z. B. `contoso-sap`), damit es keine Zusammenstöße mit offiziellen Plugins gibt.
-- **Release-Archiv:** `runnel-plugin-<name>_<version>_<os>_<arch>.zip` mit dem fertigen Ordner `<name>/` (`plugin.yaml`,
-  Programme, `LICENSE`, `THIRD_PARTY_NOTICES`) und `SHA256SUMS`. Installieren: nach `plugins/` entpacken, dann
+- **Release-Archiv:** `runnel-plugin-<name>_<version>_<os>_<arch>.zip` mit dem fertigen Ordner `<name>/` (`<name>.plugin.yaml`,
+  Programme, `LICENSE`, `THIRD_PARTY_NOTICES`) und `SHA256SUMS`. Installieren: in den Projektordner entpacken (Vorschlag `plugins/`), dann
   `runnel plugins trust`.
-- **Versionen:** SemVer-Tags, unabhängig von Runnel; die Version in `plugin.yaml` passt zum Tag.
+- **Versionen:** SemVer-Tags, unabhängig von Runnel; die Version in `<name>.plugin.yaml` passt zum Tag.
 - GitHub-Topic `runnel-plugin`.
 
 ## Protokoll
@@ -134,7 +141,7 @@ Variable gestartet, gibt es einen kurzen Hinweis aus und endet.
 
 | Methode | Antwort | Regeln |
 |---|---|---|
-| `initialize` | `protocolVersion` (1), `encoding` (`json`), `name` (wie in `plugin.yaml`), `version`, optional `concurrency` | Zeitgrenze 10 s; andere Version oder anderer Name: Plugin wird nicht genutzt |
+| `initialize` | `protocolVersion` (1), `encoding` (`json`), `name` (der Name des Plugins, wie der Dateiname), `version`, optional `concurrency` | Zeitgrenze 10 s; andere Version oder anderer Name: Plugin wird nicht genutzt |
 | `describe` | `actions`: Descriptoren wie die eingebauten (`type`, optional `category`, `label`, `description`, `schema` als JSON Schema der Konfiguration, optional `example` sowie `outputs`, `errors` und `limits` wie bei eingebauten, bei Transforms auch `records`); optional `transforms` (siehe [Transforms](#transforms)) und `connectionTypes` (siehe [Connection-Typen](#connection-typen)) | Zeitgrenze 10 s; Typen nur im eigenen Namensraum, jeder einmal, mit `schema` |
 | `action.execute` | `{"output": …}` (Text, Zahl, Liste, Objekt; im Workflow `result.output`) | `config` ist geprüft und aufgelöst (Variablen, Ausdrücke); ein Fehler ist eine Fehlerantwort, ihre `message` die Meldung der Action |
 | `connection.test` | `{"ok": true, "message": "…", "version": "…"}` | nur für Typen mit `"test": true`; `ok: false` mit `message` ist ein gescheiterter Test |

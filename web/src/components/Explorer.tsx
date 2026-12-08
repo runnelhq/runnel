@@ -5,6 +5,9 @@ import {
   createFolder,
   deleteFile,
   deleteFolder,
+  blockKindOf,
+  blockName,
+  blockNameProblem,
   fetchReferences,
   movedPath,
   newKinds,
@@ -104,8 +107,9 @@ const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
  * Project explorer: the project tree (mockup E4), folders of the top level open until
  * the user opens or closes them (kept per project, useFolders). Files and
  * folders are created, renamed and deleted here (mockup design/mockups/e11-files.html)
- * and moved by dragging or with "Move to…", with an offer to update the references of
- * other files (mockup design/mockups/e12-organize.html).
+ * and moved by dragging or with "Move to…" (mockup design/mockups/e12-organize.html).
+ * Renaming a building block offers to update the references of other files to its new
+ * name; moving keeps the name and changes none (ADR 0032).
  */
 export function Explorer(props: {
   tree: Entry | null;
@@ -130,7 +134,8 @@ export function Explorer(props: {
   const [moveTo, setMoveTo] = useState<Entry | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [newConnection, setNewConnection] = useState(false);
+  // The folder a new connection or trigger is created in, while its dialog is open.
+  const [newConnection, setNewConnection] = useState<string | null>(null);
   const [newTrigger, setNewTrigger] = useState<string | null>(null);
   const { changes } = props;
   const folders = useFolders(props.tree?.name);
@@ -161,9 +166,16 @@ export function Explorer(props: {
 
   const all = flatten(props.tree);
   const exists = (path: string) => all.some((e) => e.path.toLowerCase() === path.toLowerCase());
-  const startCreate = (create: NewKind, dir?: string) => {
+  /** Another building block of the same kind with the name of path (names are unique per kind, ADR 0032). */
+  const sameName = (path: string, except?: string) => {
+    const kind = blockKindOf(path);
+    const name = blockName(path);
+    return kind ? all.find((e) => e.type === "file" && e.path !== except && blockKindOf(e.path) === kind && blockName(e.path) === name)?.path : undefined;
+  };
+  const startCreate = (create: NewKind | "connection", dir?: string) => {
     setMenu(null);
     if (create === "trigger") return setNewTrigger(dir ?? newKinds.trigger.folder);
+    if (create === "connection") return setNewConnection(dir ?? "connections");
     typed.current = null;
     setEditing({ create, dir: dir ?? newKinds[create].folder });
   };
@@ -173,12 +185,15 @@ export function Explorer(props: {
       if ("create" in editing) {
         const kind = newKinds[editing.create];
         const path = (editing.dir ? editing.dir + "/" : "") + name + kind.suffix;
-        if (exists(path)) return `${path} already exists`;
-        if (editing.create === "folder") await createFolder(path);
-        else {
-          const firstWorkflow = all.find((e) => e.kind === "workflow")?.path;
-          await createFile(path, template(editing.create, name, firstWorkflow));
+        if (blockKindOf(path)) {
+          const problem = blockNameProblem(name);
+          if (problem) return problem;
         }
+        if (exists(path)) return `${path} already exists`;
+        const other = sameName(path);
+        if (other) return `A ${blockKindOf(path)} named ${name} already exists: ${other}`;
+        if (editing.create === "folder") await createFolder(path);
+        else await createFile(path, template(editing.create, name));
         setEditing(null);
         // the new entry is visible: its folder and the folders above it open
         for (let d = editing.dir; d; d = parentOf(d)) folders.setOpen(d, true);
@@ -193,7 +208,13 @@ export function Explorer(props: {
         setEditing(null);
         return null;
       }
+      if (blockKindOf(to)) {
+        const problem = blockNameProblem(name);
+        if (problem) return problem;
+      }
       if (exists(to) && to.toLowerCase() !== from.toLowerCase()) return `${to} already exists`;
+      const other = sameName(to, from);
+      if (other) return `A ${blockKindOf(to)} named ${name} already exists: ${other}`;
       setEditing(null);
       void startMove(from, to, true);
       return null;
@@ -228,16 +249,21 @@ export function Explorer(props: {
     if (!hasUnsaved(entry)) setMoveTo(entry);
   };
   /**
-   * Renames or moves from to to. If other files refer to it, the dialog "Update the
-   * references?" asks first; files with unsaved changes are not changed (mockup E12).
+   * Renames or moves from to to. Other files refer to building blocks by name (ADR 0032):
+   * if the name changes and other files refer to it, the dialog "Update the references?"
+   * asks first; files with unsaved changes are not changed (mockup E12). Moving to another
+   * folder keeps the name and changes no references.
    */
   const startMove = async (from: string, to: string, rename: boolean) => {
     if (!changes) return;
     let refs: Reference[] = [];
-    try {
-      refs = await fetchReferences(from);
-    } catch {
-      // Without the list the move goes ahead; the check reports missing files.
+    const named = blockKindOf(from) !== null && (blockKindOf(to) !== blockKindOf(from) || blockName(to) !== blockName(from));
+    if (named) {
+      try {
+        refs = await fetchReferences(from);
+      } catch {
+        // Without the list the rename goes ahead; the check reports unknown names.
+      }
     }
     if (refs.length === 0) return move(from, to, []);
     const chosen = new Set(refs.flatMap((r, i) => (changes.isDirty(r.file) ? [] : [i])));
@@ -470,23 +496,22 @@ export function Explorer(props: {
           onDelete={startDelete}
           projectMissing={!!props.tree && !exists(projectFile)}
           onCreateProject={() => void createProject()}
-          onNewConnection={() => {
-            setMenu(null);
-            setNewConnection(true);
-          }}
+          onNewConnection={(dir) => startCreate("connection", dir)}
         />
       )}
-      {newConnection && changes && (
+      {newConnection !== null && changes && (
         <NewConnectionDialog
+          dir={newConnection}
           exists={exists}
-          onCancel={() => setNewConnection(false)}
+          sameName={sameName}
+          onCancel={() => setNewConnection(null)}
           onCreate={async (path, text) => {
             try {
               await createFile(path, text);
             } catch (err) {
               return err instanceof Error ? err.message : String(err);
             }
-            setNewConnection(false);
+            setNewConnection(null);
             props.onReload();
             changes.onCreated(path);
             return null;
@@ -496,8 +521,9 @@ export function Explorer(props: {
       {newTrigger !== null && changes && (
         <NewTriggerDialog
           dir={newTrigger}
-          targets={[...all.filter((e) => e.kind === "workflow"), ...all.filter((e) => e.kind === "pipeline")].map((e) => e.path)}
+          files={all.filter((e) => e.type === "file").map((e) => e.path)}
           exists={exists}
+          sameName={sameName}
           onCancel={() => setNewTrigger(null)}
           onCreate={async (path, text) => {
             try {
@@ -614,7 +640,7 @@ function Node(props: {
   connectionIcons: Map<string, string | undefined>;
   /** Triggers are off in this editor (runnel serve --no-triggers, mockup E37): their type gets a pause symbol. */
   triggersOff?: boolean;
-  /** The plugins by folder (plugins/<name>), with version and state (mockup S52). */
+  /** The plugins by folder (e.g. plugins/<name>), with version and state (mockup S52). */
   plugins: Map<string, PluginInfo>;
   reveal: { path: string; seq: number } | null;
   marks?: Map<string, { text: string; title: string }>;
@@ -637,11 +663,11 @@ function Node(props: {
       row.current?.focus({ preventScroll: true });
     }
   }, [reveal, isDir, entry.path]); // eslint-disable-line react-hooks/exhaustive-deps -- folders: only when a file is revealed
-  // A plugin folder (plugins/<name> with a plugin.yaml) opens the overview of its plugin;
-  // its chevron opens the folder. Version and state follow once GET /plugins answered.
-  const isPluginDir = isDir && /^plugins\/[^/]+$/.test(entry.path) && !!entry.children?.some((c) => c.name === "plugin.yaml");
+  // A plugin folder (<name> with a <name>.plugin.yaml, anywhere; ADR 0032) opens the overview
+  // of its plugin; its chevron opens the folder. Version and state follow once GET /plugins answered.
+  const isPluginDir = isDir && !!entry.children?.some((c) => c.type === "file" && c.name === `${entry.name}.plugin.yaml`);
   const plugin = isPluginDir ? props.plugins.get(entry.path) : undefined;
-  const pluginFile = isPluginDir ? entry.path + "/plugin.yaml" : null;
+  const pluginFile = isPluginDir ? `${entry.path}/${entry.name}.plugin.yaml` : null;
   const selected = (!isDir && entry.path === props.selected) || (pluginFile !== null && pluginFile === props.selected);
   // Binary files (programs, archives, databases) stay in the tree but do not open.
   const binary = !isDir && entry.kind === "binary";
@@ -849,14 +875,14 @@ function ContextMenu(props: {
   menu: Menu;
   projectDir: string | null;
   onClose: () => void;
-  onCreate: (kind: NewKind, dir?: string) => void;
+  onCreate: (kind: NewKind | "connection", dir?: string) => void;
   onRename: (e: Entry) => void;
   onMove: (e: Entry) => void;
   onDelete: (e: Entry) => void;
   /** project.yaml is missing (deleted outside the editor): "New" offers to create it. */
   projectMissing: boolean;
   onCreateProject: () => void;
-  onNewConnection: () => void;
+  onNewConnection: (dir?: string) => void;
 }) {
   const { menu } = props;
   const ref = useRef<HTMLDivElement>(null);
@@ -891,14 +917,17 @@ function ContextMenu(props: {
       {opts.hint && <small className="ml-auto font-mono text-[10px] text-muted-foreground">{opts.hint}</small>}
     </button>
   );
+  // Building blocks go into any folder (ADR 0032); "New" of the project proposes the usual folder of each kind.
   const kindItems = (dir?: string) =>
-    (["workflow", "pipeline", "trigger", "environment", "document"] as const).map((k) =>
-      item(
-        dir === undefined ? newKinds[k].label : `New ${k}…`,
-        k === "workflow" ? <WorkflowIcon /> : k === "pipeline" ? <PipelineIcon /> : <KindIcon kind={k} />,
-        () => props.onCreate(k, dir),
-        { hint: dir === undefined ? newKinds[k].folder + "/" : undefined },
-      ),
+    (["workflow", "pipeline", "trigger", "environment", "connection", "document"] as const).map((k) =>
+      k === "connection"
+        ? item(dir === undefined ? "Connection" : "New connection…", <ConnectionIcon />, () => props.onNewConnection(dir), { hint: dir === undefined ? "connections/" : undefined })
+        : item(
+            dir === undefined ? newKinds[k].label : `New ${k}…`,
+            k === "workflow" ? <WorkflowIcon /> : k === "pipeline" ? <PipelineIcon /> : <KindIcon kind={k} />,
+            () => props.onCreate(k, dir),
+            { hint: dir === undefined ? newKinds[k].folder + "/" : undefined },
+          ),
     );
   const copy = (path: string) => {
     const sep = props.projectDir?.includes("\\") ? "\\" : "/";
@@ -911,7 +940,6 @@ function ContextMenu(props: {
     content = [
       <div key="l" className="label-caps px-2 pt-1.5 pb-0.5">New</div>,
       ...kindItems(),
-      item("Connection", <ConnectionIcon />, props.onNewConnection, { hint: "connections/" }),
       sep("s1"),
       item("Folder", <FolderIcon />, () => props.onCreate("folder", "")),
       ...(props.projectMissing ? [item("Project file", <ProjectIcon />, props.onCreateProject, { hint: projectFile })] : []),
@@ -920,7 +948,7 @@ function ContextMenu(props: {
     const empty = (entry.children?.length ?? 0) === 0;
     content = [
       <div key="l" className="label-caps px-2 pt-1.5 pb-0.5">{entry.name}</div>,
-      ...kindItems(entry.path).filter((_, i) => i < 2 || i === 4),
+      ...kindItems(entry.path),
       item("New file…", <KindIcon kind="other" />, () => props.onCreate("file", entry.path)),
       item("New folder…", <FolderIcon />, () => props.onCreate("folder", entry.path)),
       sep("s1"),
@@ -1113,7 +1141,7 @@ function ReferencesDialog(props: {
     >
       <p>
         {baseName(from)} {rename ? "is renamed to" : "moves to"} <code className="font-mono text-foreground">{to}</code>.{" "}
-        {files === 1 ? "1 file refers" : `${files} files refer`} to it by its old path:
+        {files === 1 ? "1 file refers" : `${files} files refer`} to it by its old name:
       </p>
       <ul data-testid="references" className="mb-2.5! list-none! rounded-md bg-muted px-3! py-2">
         {refs.map((r, i) => {
@@ -1132,14 +1160,14 @@ function ReferencesDialog(props: {
                 <code className="font-mono text-2xs">{r.file}</code> – {r.what}
                 {dirty && <span className="text-warning"> · unsaved changes – not changed</span>}
                 <span className="block font-mono text-2xs text-muted-foreground">
-                  {r.field}: <del className="text-destructive">{r.value}</del> <ins className="text-success no-underline">{movedPath(r.target, from, to)}</ins>
+                  {r.field}: <del className="text-destructive">{r.value}</del> <ins className="text-success no-underline">{blockName(movedPath(r.target, from, to))}</ins>
                 </span>
               </span>
             </li>
           );
         })}
       </ul>
-      <p className="mb-0!">Only these lines change; the files are saved. Unchecked files keep the old path and report it as missing.</p>
+      <p className="mb-0!">Only these lines change; the files are saved. Unchecked files keep the old name and report it as unknown.</p>
     </Dialog>
   );
 }

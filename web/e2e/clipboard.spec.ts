@@ -10,7 +10,7 @@ test.describe.configure({ mode: "serial" });
 const files: Record<string, string> = {
   "pipelines/clip-a.pipeline.yaml": `kind: Pipeline
 apiVersion: runnel/v1
-name: clip-a
+description: clip-a
 transforms:
   - id: gen
     type: core.generate-rows
@@ -33,7 +33,7 @@ layout:
 `,
   "pipelines/clip-b.pipeline.yaml": `kind: Pipeline
 apiVersion: runnel/v1
-name: clip-b
+description: clip-b
 transforms:
   - id: sink
     type: core.dummy
@@ -42,7 +42,7 @@ layout:
 `,
   "workflows/clip.workflow.yaml": `kind: Workflow
 apiVersion: runnel/v1
-name: clip
+description: clip
 actions:
   - id: start
     type: core.start

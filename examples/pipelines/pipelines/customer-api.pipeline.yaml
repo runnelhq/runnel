@@ -9,7 +9,6 @@
 #   (whenEmpty): it answers 404 only if "found" has not answered.
 kind: Pipeline
 apiVersion: runnel/v1
-name: customer-api
 parameters:
   - name: KDNR
     description: Customer number

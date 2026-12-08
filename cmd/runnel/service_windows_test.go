@@ -171,16 +171,16 @@ func newServiceTest(t *testing.T, suffix string) *serviceTest {
 func writeServiceProject(t *testing.T, dir string) {
 	t.Helper()
 	files := map[string]string{
-		"project.yaml":           "kind: Project\napiVersion: runnel/v1\nname: service-test\ndefaultEnvironment: dev\n",
-		"environments/dev.yaml":  "kind: Environment\napiVersion: runnel/v1\nname: dev\n",
-		"environments/prod.yaml": "kind: Environment\napiVersion: runnel/v1\nname: prod\n",
-		"workflows/tick.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nname: tick\nactions:\n" +
+		"project.yaml":                       "kind: Project\napiVersion: runnel/v1\nname: service-test\ndefaultEnvironment: dev\n",
+		"environments/dev.environment.yaml":  "kind: Environment\napiVersion: runnel/v1\n",
+		"environments/prod.environment.yaml": "kind: Environment\napiVersion: runnel/v1\n",
+		"workflows/tick.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nactions:\n" +
 			"  - { id: start, type: core.start }\n  - { id: log, type: core.log, with: { message: tick } }\n" +
 			"links:\n  - { from: start, to: log }\n",
-		"triggers/tick.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: tick\ntype: interval\n" +
-			"target: workflows/tick.workflow.yaml\nwith:\n  every: 1s\n",
-		"triggers/tick-dev.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: tick-dev\ntype: interval\n" +
-			"target: workflows/tick.workflow.yaml\nenvironment: dev\nwith:\n  every: 1s\n",
+		"triggers/tick.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\n" +
+			"workflow: tick\nwith:\n  every: 1s\n",
+		"triggers/tick-dev.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\n" +
+			"workflow: tick\nenvironment: dev\nwith:\n  every: 1s\n",
 	}
 	writeFiles(t, dir, files)
 }

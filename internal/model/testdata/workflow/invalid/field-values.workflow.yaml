@@ -1,7 +1,6 @@
 # Several field-level problems; all are reported at once, sorted by position.
 kind: Workflow
 apiVersion: runnel/v1
-name: field-values
 parameters:
   - description: no name
   - name: 1ST_PARAM

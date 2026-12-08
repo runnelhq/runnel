@@ -22,6 +22,16 @@ export interface AssistContext {
   environments: string[];
   /** The file is a trigger: under with: only the fields of its type. */
   trigger?: boolean;
+  /** Names of the workflows and pipelines of the project (ADR 0032), offered for workflow:, pipeline: and onError:. */
+  workflows?: string[];
+  pipelines?: string[];
+}
+
+/** The names offered as values of a field that names a workflow or pipeline (ADR 0032). */
+function namesFor(ctx: AssistContext, key: string): string[] {
+  if (key === "workflow" || key === "onError") return ctx.workflows ?? [];
+  if (key === "pipeline") return ctx.pipelines ?? [];
+  return [];
 }
 
 /** The value of a top-level key, e.g. the type of a trigger. */
@@ -180,7 +190,8 @@ function complete(get: () => AssistContext) {
         const s = mappingSchema(ctx, lines, path, item)?.properties?.[key];
         if (!s) return null;
         const env = key === "defaultEnvironment" || (key === "environment" && s.type === "string");
-        const values = s.enum ?? (s.type === "boolean" ? [true, false] : env ? ctx.environments : []);
+        const names = s.type === "string" || s.type === undefined ? namesFor(ctx, key) : [];
+        const values = s.enum ?? (s.type === "boolean" ? [true, false] : env ? ctx.environments : names.length > 0 ? names : []);
         // In the order of the schema (the first allowed value usually is the default).
         options = values.map((v, i) => ({ label: String(v), detail: v === s.default ? "default" : undefined, type: "value", boost: -i }));
       }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { categoryColor } from "../catalog";
+import { blockLabelOf, useProjectFiles, type Block } from "../files";
 import { useForm, useFormChange, type FieldChange, type SettingsData } from "../forms";
 import { missingIn, useSecrets, useVariables, type VariableInfo } from "../reference";
 import type { Problem } from "../workflow";
@@ -48,11 +49,12 @@ export function SettingsForm(props: {
   projectDir?: string | null;
   problems: Problem[];
   /** Workflows of the project, for settings.onError of project.yaml (S72b). */
-  workflows?: string[];
+  workflows?: Block[];
   onText: (text: string) => void;
   onError: (message: string) => void;
 }) {
   const { kind, path, text, onError } = props;
+  const files = useProjectFiles();
   const form = useForm(path, text);
   const data = form === undefined ? undefined : ((kind === "project" ? form?.project : form?.environment) ?? null);
   const vars = useVariables(`${props.saved}:${path}`);
@@ -122,7 +124,7 @@ export function SettingsForm(props: {
               <Field label="Name" fieldKey="name" required problems={at("$.name")}>
                 {(f) => <TextInput {...f} mono value={data.name} onCommit={(v) => v.trim() && void change({ field: "name", value: v.trim() })} />}
               </Field>
-              <Field label="Default environment" fieldKey="defaultEnvironment" problems={at("$.defaultEnvironment")} help="Used when a run names none; the environments of environments/">
+              <Field label="Default environment" fieldKey="defaultEnvironment" problems={at("$.defaultEnvironment")} help="Used when a run names none">
                 {(f) => (
                   <select
                     id={f.id}
@@ -133,7 +135,7 @@ export function SettingsForm(props: {
                     <option value="">None</option>
                     {[...new Set([...(vars?.environments ?? []), ...(data.defaultEnvironment ? [data.defaultEnvironment] : [])])].map((e) => (
                       <option key={e} value={e}>
-                        {e}
+                        {blockLabelOf("environment", e, files)}
                       </option>
                     ))}
                   </select>

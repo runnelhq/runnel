@@ -11,7 +11,7 @@ test.describe.configure({ mode: "serial" });
 const path = "workflows/data.workflow.yaml";
 const workflow = `kind: Workflow
 apiVersion: runnel/v1
-name: data
+description: data
 actions:
   - id: start
     type: core.start
@@ -65,7 +65,7 @@ layout:
 test.beforeAll(async ({ request }) => {
   const files: Record<string, string> = {
     [path]: workflow,
-    "connections/e2e-data-db.yaml": "kind: Connection\napiVersion: runnel/v1\nname: e2e-data-db\ntype: sqlite\nwith:\n  path: data/e2e.db\n",
+    "connections/e2e-data-db.connection.yaml": "kind: Connection\napiVersion: runnel/v1\ndescription: e2e-data-db\ntype: sqlite\nwith:\n  path: data/e2e.db\n",
   };
   for (const [p, data] of Object.entries(files)) {
     expect((await request.put(`/api/v1/files/${p}`, { headers: { "If-Match": "*" }, data })).ok()).toBe(true);

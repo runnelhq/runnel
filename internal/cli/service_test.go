@@ -32,7 +32,7 @@ func TestServiceConfig(t *testing.T) {
 	o.editor = false
 	// The environment must exist in the project (ADR 0031).
 	project := triggerProject(t, nil)
-	writeFile(t, filepath.Join(project, "environments", "prod.yaml"), "kind: Environment\napiVersion: runnel/v1\nname: prod\n")
+	writeFile(t, filepath.Join(project, "environments", "prod.environment.yaml"), "kind: Environment\napiVersion: runnel/v1\n")
 	o.environment = "prod"
 	if c, err := serviceConfig(o, project, "runnel.exe"); err != nil || !slices.Contains(c.Args, "--environment") || !slices.Contains(c.Args, "prod") {
 		t.Errorf("--environment: %v %q", err, c.Args)

@@ -29,7 +29,7 @@ var mkdirDefinition = action.Definition{
 }
 
 type mkdirAction struct {
-	Connection string `json:"connection" doc:"Connection of the server (a file in connections/)" schema:"required,connection=sftp|ftps|ftp|m365,example=partner-sftp"`
+	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365,example=partner-sftp"`
 	Path       string `json:"path" doc:"Folder to create on the server, e.g. /outgoing/archive (relative: to the folder after the sign-in)" schema:"required,example=/outgoing/archive"`
 	Timeout    string `json:"timeout" doc:"Longest time to create the folder, e.g. 1m; the timeout of the action limits all together" schema:"format=runnel-duration,default=10m"`
 }

@@ -9,11 +9,10 @@ requires: ">=1.2"
 defaultEnvironment: dev
 variables:
   TARGET: World
-=== environments/dev.yaml
-# Variables for local development; add environments/prod.yaml for the production system.
+=== environments/dev.environment.yaml
+# Variables for local development; add environments/prod.environment.yaml for the production system.
 kind: Environment
 apiVersion: runnel/v1
-name: dev
 description: Local development
 variables:
   STAGE: development
@@ -21,7 +20,6 @@ variables:
 # A small example workflow. Run it with:  runnel run workflows/hello.workflow.yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: hello
 description: Logs a greeting and ends successfully.
 parameters:
   - name: GREETING

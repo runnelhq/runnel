@@ -4,7 +4,6 @@
 #   runnel run -v examples/transfer/workflows/send.workflow.yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: send
 actions:
   - id: start
     type: core.start

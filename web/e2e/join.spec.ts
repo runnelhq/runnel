@@ -14,7 +14,7 @@ const path = "workflows/nightly-report.workflow.yaml";
 // (allSucceeded) is skipped when the first link is not followed, its later link is ignored.
 const workflow = `kind: Workflow
 apiVersion: runnel/v1
-name: nightly-report
+description: nightly-report
 actions:
   - id: start
     type: core.start

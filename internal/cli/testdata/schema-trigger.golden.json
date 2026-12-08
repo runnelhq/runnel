@@ -16,13 +16,6 @@
         "runnel/v1"
       ]
     },
-    "name": {
-      "type": "string",
-      "description": "Name of the trigger",
-      "examples": [
-        "nightly-import"
-      ]
-    },
     "description": {
       "type": "string",
       "description": "What the trigger starts and why"
@@ -37,11 +30,18 @@
         "http"
       ]
     },
-    "target": {
+    "workflow": {
       "type": "string",
-      "description": "Workflow or pipeline to start, relative to the project folder",
+      "description": "Workflow to start, by name (its file name without .workflow.yaml); a trigger starts either a workflow or a pipeline",
       "examples": [
-        "workflows/import.workflow.yaml"
+        "import"
+      ]
+    },
+    "pipeline": {
+      "type": "string",
+      "description": "Pipeline to start, by name (its file name without .pipeline.yaml); a trigger starts either a workflow or a pipeline",
+      "examples": [
+        "count"
       ]
     },
     "environment": {
@@ -230,9 +230,7 @@
   "required": [
     "kind",
     "apiVersion",
-    "name",
-    "type",
-    "target"
+    "type"
   ],
   "additionalProperties": false
 }

@@ -36,7 +36,7 @@ func (w *syncWriter) String() string {
 // (S71); failed runs as warning, line breaks in errors stay on the line.
 func TestRunLogLines(t *testing.T) {
 	dir, _ := newRunProject(t)
-	writeFile(t, filepath.Join(dir, "workflows", "fail.workflow.yaml"), "kind: Workflow\napiVersion: runnel/v1\nname: fail\n"+
+	writeFile(t, filepath.Join(dir, "workflows", "fail.workflow.yaml"), "kind: Workflow\napiVersion: runnel/v1\n"+
 		"actions:\n  - { id: start, type: core.start }\n  - { id: stop, type: core.abort, with: { message: \"no\\ndata\" } }\n"+
 		"links:\n  - { from: start, to: stop }\n")
 	var out syncWriter

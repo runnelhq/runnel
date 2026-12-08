@@ -2,7 +2,6 @@
 # never written into the statement – also not ${…} or {{ … }}.
 kind: Workflow
 apiVersion: runnel/v1
-name: orders
 parameters:
   - name: CUSTOMER
     default: Grace

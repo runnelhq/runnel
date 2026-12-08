@@ -14,15 +14,14 @@ func dbProject(t *testing.T, conn string) string {
 	t.Helper()
 	dir := t.TempDir()
 	writeTestFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: t\nsecretStore: env\nvariables:\n  DB_FILE: out/test.db\n")
-	writeTestFile(t, filepath.Join(dir, "connections", "app.yaml"), conn)
+	writeTestFile(t, filepath.Join(dir, "connections", "app.connection.yaml"), conn)
 	return dir
 }
 
-const appConnection = "kind: Connection\napiVersion: runnel/v1\nname: app\ntype: sqlite\nwith:\n  path: ${DB_FILE}\n"
+const appConnection = "kind: Connection\napiVersion: runnel/v1\ntype: sqlite\nwith:\n  path: ${DB_FILE}\n"
 
 const dbWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: db
 actions:
   - id: start
     type: core.start
@@ -49,9 +48,9 @@ func writeTestFile(t *testing.T, path, content string) {
 func TestCheckConnection(t *testing.T) {
 	for conn, want := range map[string]string{
 		appConnection: "",
-		strings.Replace(appConnection, "type: sqlite", "type: mysql", 1):            `connections/app.yaml:4:7: unknown connection type "mysql" (available: ftp, ftps, http, m365, postgres, sftp, smtp, sqlite, sqlserver)`,
-		strings.Replace(appConnection, "path: ${DB_FILE}", "file: x.db", 1):         `connections/app.yaml:6:9: sqlite connection: unknown field "file"`,
-		strings.Replace(appConnection, "path: ${DB_FILE}", "path: ${secret:pw}", 1): `connections/app.yaml:6:9: ${secret:pw} is not allowed here`,
+		strings.Replace(appConnection, "type: sqlite", "type: mysql", 1):            `connections/app.connection.yaml:3:7: unknown connection type "mysql" (available: ftp, ftps, http, m365, postgres, sftp, smtp, sqlite, sqlserver)`,
+		strings.Replace(appConnection, "path: ${DB_FILE}", "file: x.db", 1):         `connections/app.connection.yaml:5:9: sqlite connection: unknown field "file"`,
+		strings.Replace(appConnection, "path: ${DB_FILE}", "path: ${secret:pw}", 1): `connections/app.connection.yaml:5:9: ${secret:pw} is not allowed here`,
 		strings.Replace(appConnection, "path: ${DB_FILE}", "path: ${NOT_SET}", 1):   `warning: variable "NOT_SET" is not defined`,
 		strings.Replace(appConnection, "path: ${DB_FILE}", "readOnly: true", 1):     `missing required field "path"`,
 	} {
@@ -95,10 +94,10 @@ func TestCheckConnectionRefs(t *testing.T) {
 // Switched off certificate checks and unencrypted connections are warnings (ADR 0022).
 func TestCheckConnectionWarnings(t *testing.T) {
 	for conn, want := range map[string]string{
-		"kind: Connection\napiVersion: runnel/v1\nname: app\ntype: sqlserver\nwith:\n  host: db\n  database: d\n  user: u\n  trustServerCertificate: true\n": "connections/app.yaml:9:27: warning: the certificate of the server is not checked",
-		"kind: Connection\napiVersion: runnel/v1\nname: app\ntype: sqlserver\nwith:\n  host: db\n  database: d\n  user: u\n  encrypt: \"false\"\n":           "warning: the connection is not encrypted (only the login is)",
-		"kind: Connection\napiVersion: runnel/v1\nname: app\ntype: postgres\nwith:\n  host: db\n  database: d\n  user: u\n  sslMode: disable\n":              "warning: the connection is not encrypted",
-		"kind: Connection\napiVersion: runnel/v1\nname: app\ntype: postgres\nwith:\n  host: db\n  database: d\n  user: u\n":                                  "",
+		"kind: Connection\napiVersion: runnel/v1\ntype: sqlserver\nwith:\n  host: db\n  database: d\n  user: u\n  trustServerCertificate: true\n": "connections/app.connection.yaml:8:27: warning: the certificate of the server is not checked",
+		"kind: Connection\napiVersion: runnel/v1\ntype: sqlserver\nwith:\n  host: db\n  database: d\n  user: u\n  encrypt: \"false\"\n":           "warning: the connection is not encrypted (only the login is)",
+		"kind: Connection\napiVersion: runnel/v1\ntype: postgres\nwith:\n  host: db\n  database: d\n  user: u\n  sslMode: disable\n":              "warning: the connection is not encrypted",
+		"kind: Connection\napiVersion: runnel/v1\ntype: postgres\nwith:\n  host: db\n  database: d\n  user: u\n":                                  "",
 	} {
 		dir := dbProject(t, conn)
 		p, err := model.LoadProject(dir)

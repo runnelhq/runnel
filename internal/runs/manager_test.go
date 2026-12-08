@@ -17,7 +17,7 @@ import (
 func spec(body string) prepare.Spec {
 	return prepare.Spec{
 		Name:     "test.workflow.yaml",
-		Data:     []byte("kind: Workflow\napiVersion: runnel/v1\nname: test\n" + body),
+		Data:     []byte("kind: Workflow\napiVersion: runnel/v1\n" + body),
 		Registry: actions.Builtin(),
 	}
 }

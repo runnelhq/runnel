@@ -36,7 +36,7 @@ func at(day, hour, minute int) time.Time {
 func TestCatchUpLatest(t *testing.T) {
 	now := at(20, 10, 0).Add(30 * time.Second)
 	f, s, _, _ := catchUpScheduler(t, map[string]string{
-		"hourly.yaml": cronTrigger("hourly", "0 * * * *", "  catchUp: latest\n"),
+		"hourly.trigger.yaml": cronTrigger("hourly", "0 * * * *", "  catchUp: latest\n"),
 	}, now, map[string]time.Time{"hourly": at(20, 6, 0).Add(200 * time.Millisecond)}, nil)
 	s.catchUp(now)
 	if f.count() != 1 || !f.requests[0].CatchUp.Equal(at(20, 10, 0)) {
@@ -46,7 +46,7 @@ func TestCatchUpLatest(t *testing.T) {
 	if last := list[0].Last; last == nil || !last.CatchUp.Equal(at(20, 10, 0)) || last.RunID != "run-1" || !list[0].Next.Equal(at(20, 11, 0)) {
 		t.Errorf("list %+v", list)
 	}
-	if !strings.Contains(strings.Join(f.logs, "\n"), `trigger "hourly": started workflows/job.workflow.yaml to catch up 2026-11-20 10:00 UTC, run run-1`) {
+	if !strings.Contains(strings.Join(f.logs, "\n"), `trigger "hourly": started workflow job to catch up 2026-11-20 10:00 UTC, run run-1`) {
 		t.Errorf("logs %q", f.logs)
 	}
 	// 11:00: the run that caught up still runs (overlap: skip).
@@ -66,7 +66,7 @@ func TestCatchUpLatest(t *testing.T) {
 func TestCatchUpOverlapAllow(t *testing.T) {
 	now := at(20, 10, 30)
 	f, s, _, _ := catchUpScheduler(t, map[string]string{
-		"hourly.yaml": cronTrigger("hourly", "0 * * * *", "  catchUp: latest\n  overlap: allow\n"),
+		"hourly.trigger.yaml": cronTrigger("hourly", "0 * * * *", "  catchUp: latest\n  overlap: allow\n"),
 	}, now, map[string]time.Time{"hourly": at(20, 8, 0)}, nil)
 	s.catchUp(now)
 	s.Tick(at(20, 11, 0))
@@ -93,7 +93,7 @@ func TestCatchUpNothing(t *testing.T) {
 		{"no history", "  catchUp: latest\n", time.Time{}, `trigger "daily": no earlier run in the run history, nothing to catch up`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			f, s, _, warns := catchUpScheduler(t, map[string]string{"daily.yaml": cronTrigger("daily", "0 2 * * *", c.extra)}, now,
+			f, s, _, warns := catchUpScheduler(t, map[string]string{"daily.trigger.yaml": cronTrigger("daily", "0 2 * * *", c.extra)}, now,
 				map[string]time.Time{"daily": c.last}, nil)
 			s.catchUp(now)
 			if f.count() != 0 || len(*warns) != 0 {
@@ -109,7 +109,7 @@ func TestCatchUpNothing(t *testing.T) {
 // Within catchUpWithin (default 24h): 02:00 is caught up after a day without the server.
 func TestCatchUpWithin(t *testing.T) {
 	now := at(20, 10, 0)
-	f, s, _, _ := catchUpScheduler(t, map[string]string{"daily.yaml": cronTrigger("daily", "0 2 * * *", "  catchUp: latest\n")}, now,
+	f, s, _, _ := catchUpScheduler(t, map[string]string{"daily.trigger.yaml": cronTrigger("daily", "0 2 * * *", "  catchUp: latest\n")}, now,
 		map[string]time.Time{"daily": at(17, 2, 0)}, nil)
 	s.catchUp(now)
 	if f.count() != 1 || !f.requests[0].CatchUp.Equal(at(20, 2, 0)) {
@@ -122,9 +122,9 @@ func TestCatchUpWithin(t *testing.T) {
 func TestCatchUpWithoutHistory(t *testing.T) {
 	now := at(20, 10, 0)
 	f, s, asked, warns := catchUpScheduler(t, map[string]string{
-		"none.yaml":     cronTrigger("none", "0 2 * * *", "  catchUp: latest\n  history: none\n"),
-		"errors.yaml":   cronTrigger("errors", "0 2 * * *", "  catchUp: latest\n  history: errors\n"),
-		"disabled.yaml": strings.Replace(cronTrigger("disabled", "0 2 * * *", "  catchUp: latest\n"), "with:", "enabled: false\nwith:", 1),
+		"none.trigger.yaml":     cronTrigger("none", "0 2 * * *", "  catchUp: latest\n  history: none\n"),
+		"errors.trigger.yaml":   cronTrigger("errors", "0 2 * * *", "  catchUp: latest\n  history: errors\n"),
+		"disabled.trigger.yaml": strings.Replace(cronTrigger("disabled", "0 2 * * *", "  catchUp: latest\n"), "with:", "enabled: false\nwith:", 1),
 	}, now, map[string]time.Time{"none": at(18, 2, 0), "errors": at(18, 2, 0), "disabled": at(18, 2, 0)}, nil)
 	s.catchUp(now)
 	if f.count() != 0 || len(*asked) != 0 {
@@ -139,7 +139,7 @@ func TestCatchUpWithoutHistory(t *testing.T) {
 
 func TestCatchUpHistoryError(t *testing.T) {
 	now := at(20, 10, 0)
-	f, s, _, warns := catchUpScheduler(t, map[string]string{"daily.yaml": cronTrigger("daily", "0 2 * * *", "  catchUp: latest\n")}, now,
+	f, s, _, warns := catchUpScheduler(t, map[string]string{"daily.trigger.yaml": cronTrigger("daily", "0 2 * * *", "  catchUp: latest\n")}, now,
 		nil, errors.New("database is locked"))
 	s.catchUp(now)
 	if f.count() != 0 || len(*warns) != 1 || !strings.Contains((*warns)[0], "the run history cannot be read: database is locked") {
@@ -151,7 +151,7 @@ func TestCatchUpHistoryError(t *testing.T) {
 func TestCatchUpTimezone(t *testing.T) {
 	now := at(20, 1, 30)
 	src := strings.Replace(cronTrigger("daily", "0 2 * * *", "  catchUp: latest\n"), "timezone: UTC", "timezone: Europe/Berlin", 1)
-	f, s, _, _ := catchUpScheduler(t, map[string]string{"daily.yaml": src}, now, map[string]time.Time{"daily": at(18, 1, 0)}, nil)
+	f, s, _, _ := catchUpScheduler(t, map[string]string{"daily.trigger.yaml": src}, now, map[string]time.Time{"daily": at(18, 1, 0)}, nil)
 	s.catchUp(now)
 	if f.count() != 1 || !f.requests[0].CatchUp.Equal(at(20, 1, 0)) || f.requests[0].CatchUp.Location().String() != "Europe/Berlin" {
 		t.Errorf("runs %d, %+v", f.count(), f.requests)
@@ -162,22 +162,22 @@ func TestCatchUpTimezone(t *testing.T) {
 // active in the scheduler.
 func TestCheckCatchUp(t *testing.T) {
 	for _, c := range []struct{ extra, want string }{
-		{"  catchUp: latest\n  history: none\n", "triggers/t.yaml:9:12: warning: catchUp: latest has no effect with history: none; the run history does not keep every run, so missed times are not caught up"},
-		{"  catchUp: latest\n  history: errors\n", "triggers/t.yaml:9:12: warning: catchUp: latest has no effect with history: errors; the run history does not keep every run, so missed times are not caught up"},
-		{"  catchUpWithin: 2h\n", "triggers/t.yaml:9:18: warning: catchUpWithin is only used with catchUp: latest"},
+		{"  catchUp: latest\n  history: none\n", "triggers/t.trigger.yaml:8:12: warning: catchUp: latest has no effect with history: none; the run history does not keep every run, so missed times are not caught up"},
+		{"  catchUp: latest\n  history: errors\n", "triggers/t.trigger.yaml:8:12: warning: catchUp: latest has no effect with history: errors; the run history does not keep every run, so missed times are not caught up"},
+		{"  catchUpWithin: 2h\n", "triggers/t.trigger.yaml:8:18: warning: catchUpWithin is only used with catchUp: latest"},
 		{"  catchUp: latest\n  catchUpWithin: 2h\n", ""},
 	} {
-		dir, _, s, _ := setup(t, map[string]string{"t.yaml": cronTrigger("t", "0 2 * * *", c.extra)})
-		tr, err := model.LoadTrigger(filepath.Join(dir, "triggers", "t.yaml"))
+		dir, _, s, _ := setup(t, map[string]string{"t.trigger.yaml": cronTrigger("t", "0 2 * * *", c.extra)})
+		tr, err := model.LoadTrigger(filepath.Join(dir, "triggers", "t.trigger.yaml"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		p, _ := model.LoadProject(dir)
-		got := CheckTrigger(tr, p, dir, nil, "")
+		got := CheckTrigger(tr, p, blocksOf(t, dir), nil, "")
 		switch {
 		case c.want == "" && len(got) != 0:
 			t.Errorf("%q: %v", c.extra, got)
-		case c.want != "" && (len(got) != 1 || !strings.HasSuffix(got.Error(), strings.TrimPrefix(c.want, "triggers/t.yaml")) || got[0].Severity != model.SeverityWarning):
+		case c.want != "" && (len(got) != 1 || !strings.HasSuffix(got.Error(), strings.TrimPrefix(c.want, "triggers/t.trigger.yaml")) || got[0].Severity != model.SeverityWarning):
 			t.Errorf("%q: got %v, want %s", c.extra, got, c.want)
 		}
 		if len(s.Problems()) != 0 || len(s.List()) != 1 || s.List()[0].Next.IsZero() {
@@ -189,7 +189,7 @@ func TestCheckCatchUp(t *testing.T) {
 // Run catches up once at start, before the regular times.
 func TestCatchUpInRun(t *testing.T) {
 	now := at(20, 10, 30)
-	f, s, _, _ := catchUpScheduler(t, map[string]string{"hourly.yaml": cronTrigger("hourly", "0 * * * *", "  catchUp: latest\n")}, now,
+	f, s, _, _ := catchUpScheduler(t, map[string]string{"hourly.trigger.yaml": cronTrigger("hourly", "0 * * * *", "  catchUp: latest\n")}, now,
 		map[string]time.Time{"hourly": at(20, 8, 0)}, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

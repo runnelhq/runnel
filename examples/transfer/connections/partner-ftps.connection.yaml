@@ -6,7 +6,6 @@
 # insecure: true, and validate warns about it.
 kind: Connection
 apiVersion: runnel/v1
-name: partner-ftps
 description: FTPS server of the partner
 type: ftps
 with:

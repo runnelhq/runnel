@@ -6,7 +6,6 @@
 # The sign-in only goes to api.github.com: an absolute url to another host is an error.
 kind: Connection
 apiVersion: runnel/v1
-name: github
 description: GitHub REST API, without sign-in
 type: http
 with:

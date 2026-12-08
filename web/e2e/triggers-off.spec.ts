@@ -14,11 +14,11 @@ test("shows that triggers are off in the form, the explorer and the status bar",
     await page.reload();
     await expect(tree.getByTestId("trigger-off-tag").first()).toBeVisible({ timeout: 1_000 });
   }).toPass();
-  await expect(tree.getByRole("treeitem", { name: "morning.yaml" }).getByTestId("trigger-off-tag")).toHaveText("cron");
-  await expect(tree.getByRole("treeitem", { name: "morning.yaml" }).getByTestId("trigger-off-tag")).toHaveAttribute("title", "Triggers are off in this editor");
+  await expect(tree.getByRole("treeitem", { name: "morning.trigger.yaml" }).getByTestId("trigger-off-tag")).toHaveText("cron");
+  await expect(tree.getByRole("treeitem", { name: "morning.trigger.yaml" }).getByTestId("trigger-off-tag")).toHaveAttribute("title", "Triggers are off in this editor");
 
   // A schedule: the note instead of "Next run …".
-  await tree.getByText("morning.yaml", { exact: true }).click();
+  await tree.getByText("morning.trigger.yaml", { exact: true }).click();
   const form = page.getByTestId("trigger-form");
   const state = form.getByTestId("trigger-state");
   await expect(state).toContainText("Triggers are off in this editor.");
@@ -42,7 +42,7 @@ test("shows that triggers are off in the form, the explorer and the status bar",
   await expect(explanation).toBeHidden();
 
   // An HTTP trigger: no listener here; the address names the listener of the service.
-  await tree.getByText("answer.yaml", { exact: true }).click();
+  await tree.getByText("answer.trigger.yaml", { exact: true }).click();
   await expect(form.getByTestId("trigger-state")).toContainText("This editor opens no listener");
   await expect(form.getByTestId("trigger-address")).toContainText("<listener of the service>");
   await expect(form).toContainText("The listener is set where the triggers run (runnel service install --triggers)");

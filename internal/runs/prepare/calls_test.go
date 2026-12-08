@@ -16,7 +16,6 @@ import (
 
 const childWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: child
 parameters:
   - { name: NAME, required: true }
   - { name: COUNT, type: int, default: "1" }
@@ -53,9 +52,8 @@ func project(t *testing.T, files map[string]string) string {
 func parent(with string) string {
 	return `kind: Workflow
 apiVersion: runnel/v1
-name: parent
 parameters:
-  - { name: TARGET, default: workflows/child.workflow.yaml }
+  - { name: TARGET, default: child }
 outputs:
   - { name: RESULT, value: "{{ results.call.output.GREETING }} / {{ results.call.output.DOUBLE + 1 }}" }
 actions:
@@ -118,7 +116,7 @@ func startCtx(ctx context.Context, t *testing.T, dir string, params map[string]s
 func TestRunWorkflowCall(t *testing.T) {
 	dir := project(t, map[string]string{
 		"workflows/child.workflow.yaml": childWorkflow,
-		"workflows/parent.workflow.yaml": parent(`      workflow: workflows/child.workflow.yaml
+		"workflows/parent.workflow.yaml": parent(`      workflow: child
       params: { NAME: Ada, COUNT: "{{ 1 + 2 }}" }`),
 	})
 	res, rec, err := start(t, dir, nil)
@@ -151,18 +149,22 @@ func TestRunWorkflowCall(t *testing.T) {
 func TestRunWorkflowCallFails(t *testing.T) {
 	dir := project(t, map[string]string{
 		"workflows/child.workflow.yaml": childWorkflow,
+		"pipelines/count.pipeline.yaml": "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - { id: rows, type: core.generate-rows, with: { count: 1 } }\n",
 		"workflows/parent.workflow.yaml": parent(`      workflow: "${TARGET}"
-      params: { NAME: Ada, FAIL: "{{ params.TARGET == 'workflows/child.workflow.yaml' }}", EXTRA: "{{ params.TARGET == 'x' }}" }`),
+      params: { NAME: Ada, FAIL: "{{ params.TARGET == 'child' }}", EXTRA: "{{ params.TARGET == 'x' }}" }`),
 	})
 	for _, tt := range []struct {
 		target, want string
 	}{
-		// Paths with variables are checked when the action runs.
-		{"workflows/missing.workflow.yaml", "workflow file workflows/missing.workflow.yaml not found"},
-		{"workflows/parent.workflow.yaml", "workflow workflows/parent.workflow.yaml calls itself (workflows/parent.workflow.yaml → workflows/parent.workflow.yaml)"},
-		// A target from outside (e.g. a parameter of an http trigger) stays in the project.
-		{"../secret.workflow.yaml", "workflow file ../secret.workflow.yaml lies outside the project folder; only files of the project can be called"},
-		{"workflows/../../secret.workflow.yaml", "lies outside the project folder"},
+		// Names with variables are looked up when the action runs (ADR 0032).
+		{"missing", `unknown workflow "missing"`},
+		{"chil", `unknown workflow "chil" (did you mean "child"?)`},
+		{"count", `unknown workflow "count" (count is a pipeline)`},
+		{"parent", "workflow parent calls itself (parent → parent)"},
+		// A value from outside (e.g. a parameter of an http trigger) is a name, never a path.
+		{"workflows/child.workflow.yaml", `workflow "workflows/child.workflow.yaml" is a path; use the name: child`},
+		{"../secret.workflow.yaml", `workflow "../secret.workflow.yaml" is a path; use the name: secret`},
+		{"Child", `invalid workflow name "Child"`},
 	} {
 		res, _, err := start(t, dir, map[string]string{"TARGET": tt.target})
 		if err != nil || res.Status != workflow.Failed || !strings.Contains(res.Err.Error(), tt.want) {
@@ -171,26 +173,27 @@ func TestRunWorkflowCallFails(t *testing.T) {
 	}
 	// Undeclared parameters are an error for called workflows.
 	res, _, _ := start(t, dir, nil)
-	if res.Err == nil || !strings.Contains(res.Err.Error(), `workflow workflows/child.workflow.yaml cannot be started: parameter(s) [EXTRA] not declared by workflow "child" (declared: NAME, COUNT, FAIL)`) {
+	if res.Err == nil || !strings.Contains(res.Err.Error(), `workflow child cannot be started: parameter(s) [EXTRA] not declared by workflow "child" (declared: NAME, COUNT, FAIL)`) {
 		t.Errorf("undeclared: %v", res.Err)
 	}
 }
 
-// allowedTargets restricts a target only known at run time (ADR 0008, Nachtrag S25b).
+// allowedTargets restricts a target only known at run time (ADR 0008, Nachtrag S25b),
+// by name (ADR 0032).
 func TestRunWorkflowCallAllowedTargets(t *testing.T) {
 	dir := project(t, map[string]string{
 		"workflows/child.workflow.yaml": childWorkflow,
 		"workflows/other.workflow.yaml": childWorkflow,
 		"workflows/parent.workflow.yaml": parent(`      workflow: "${TARGET}"
-      allowedTargets: [workflows/child*.workflow.yaml]
+      allowedTargets: [child*]
       params: { NAME: Ada }`),
 	})
-	res, _, err := start(t, dir, map[string]string{"TARGET": "./workflows/child.workflow.yaml"})
+	res, _, err := start(t, dir, map[string]string{"TARGET": "child"})
 	if err != nil || res.Status != workflow.Succeeded {
 		t.Errorf("allowed: %v %v", err, res.Err)
 	}
-	res, _, err = start(t, dir, map[string]string{"TARGET": "workflows/other.workflow.yaml"})
-	want := "workflow workflows/other.workflow.yaml is not one of the allowed targets (workflows/child*.workflow.yaml)"
+	res, _, err = start(t, dir, map[string]string{"TARGET": "other"})
+	want := "workflow other is not one of the allowed targets (child*)"
 	if err != nil || res.Status != workflow.Failed || !strings.Contains(res.Err.Error(), want) {
 		t.Errorf("not allowed: %v %v", err, res.Err)
 	}
@@ -199,19 +202,19 @@ func TestRunWorkflowCallAllowedTargets(t *testing.T) {
 func TestRunWorkflowCallFailureOfChild(t *testing.T) {
 	dir := project(t, map[string]string{
 		"workflows/child.workflow.yaml": childWorkflow,
-		"workflows/parent.workflow.yaml": parent(`      workflow: workflows/child.workflow.yaml
+		"workflows/parent.workflow.yaml": parent(`      workflow: child
       params: { NAME: Ada, FAIL: true }`),
 	})
 	res, rec, _ := start(t, dir, nil)
-	if res.Status != workflow.Failed || res.Err == nil || !strings.Contains(res.Err.Error(), "workflow workflows/child.workflow.yaml failed: child gave up") {
+	if res.Status != workflow.Failed || res.Err == nil || !strings.Contains(res.Err.Error(), "workflow child failed: child gave up") {
 		t.Errorf("%s %v\n%s", res.Status, res.Err, rec.logs())
 	}
 }
 
 func TestRunWorkflowCallCancelled(t *testing.T) {
 	dir := project(t, map[string]string{
-		"workflows/slow.workflow.yaml":   "kind: Workflow\napiVersion: runnel/v1\nname: slow\nactions:\n  - { id: start, type: core.start }\n  - { id: wait, type: core.wait, with: { duration: 1h } }\nlinks:\n  - { from: start, to: wait }\n",
-		"workflows/parent.workflow.yaml": parent(`      workflow: workflows/slow.workflow.yaml`),
+		"workflows/slow.workflow.yaml":   "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n  - { id: wait, type: core.wait, with: { duration: 1h } }\nlinks:\n  - { from: start, to: wait }\n",
+		"workflows/parent.workflow.yaml": parent(`      workflow: slow`),
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
@@ -226,7 +229,7 @@ func TestRunWorkflowWithoutProject(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "child.workflow.yaml"), []byte(childWorkflow), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	data := []byte(parent("      workflow: child.workflow.yaml\n      params: { NAME: Bo }"))
+	data := []byte(parent("      workflow: child\n      params: { NAME: Bo }"))
 	name := filepath.Join(dir, "parent.workflow.yaml")
 	p, err := Prepare(Spec{Name: name, Data: data, Registry: actions.Builtin()})
 	if err != nil {
@@ -234,5 +237,44 @@ func TestRunWorkflowWithoutProject(t *testing.T) {
 	}
 	if res := p.Runner.Run(context.Background()); res.Status != workflow.Succeeded || res.Outputs["RESULT"] != "Hello Bo / 3" {
 		t.Errorf("%s %v %v", res.Status, res.Err, res.Outputs)
+	}
+}
+
+// A run that calls another workflow by name (ADR 0032): the building blocks of the
+// project are scanned once per run and shared with the called workflow.
+func BenchmarkRunWorkflowCall(b *testing.B) {
+	benchmarkCall(b, "      workflow: child\n      params: { NAME: Ada }")
+}
+
+func benchmarkCall(b *testing.B, with string) {
+	dir := b.TempDir()
+	files := map[string]string{
+		"project.yaml":                      "kind: Project\napiVersion: runnel/v1\nname: test\n",
+		"workflows/child.workflow.yaml":     childWorkflow,
+		"workflows/parent.workflow.yaml":    parent(with),
+		"pipelines/other.pipeline.yaml":     "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - { id: rows, type: core.generate-rows, with: { count: 1 } }\n",
+		"environments/dev.environment.yaml": "kind: Environment\napiVersion: runnel/v1\n",
+	}
+	for name, content := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			b.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			b.Fatal(err)
+		}
+	}
+	file := filepath.Join(dir, "workflows", "parent.workflow.yaml")
+	data := []byte(parent(with))
+	b.ReportAllocs()
+	for b.Loop() {
+		p, err := Prepare(Spec{Name: "workflows/parent.workflow.yaml", File: file, Data: data, ProjectDir: dir,
+			Registry: actions.Builtin(), Transforms: transforms.Builtin()})
+		if err != nil {
+			b.Fatal(err)
+		}
+		if res := p.Runner.Run(context.Background()); res.Status != workflow.Succeeded {
+			b.Fatal(res.Err)
+		}
 	}
 }

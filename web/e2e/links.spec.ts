@@ -11,7 +11,7 @@ const path = "workflows/links.workflow.yaml";
 // Like the mockup: save fails, alert handles it, notify is skipped, report runs through alert (join: all).
 const workflow = `kind: Workflow
 apiVersion: runnel/v1
-name: links
+description: links
 parameters:
   - name: DRY_RUN
     type: bool

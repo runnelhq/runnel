@@ -17,15 +17,14 @@ func dbProject(t *testing.T, conn string) string {
 	t.Helper()
 	dir := t.TempDir()
 	writeTestFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: t\nsecretStore: env\nvariables:\n  DB_FILE: out/test.db\n")
-	writeTestFile(t, filepath.Join(dir, "connections", "app.yaml"), conn)
+	writeTestFile(t, filepath.Join(dir, "connections", "app.connection.yaml"), conn)
 	return dir
 }
 
-const appConnection = "kind: Connection\napiVersion: runnel/v1\nname: app\ntype: sqlite\nwith:\n  path: ${DB_FILE}\n"
+const appConnection = "kind: Connection\napiVersion: runnel/v1\ntype: sqlite\nwith:\n  path: ${DB_FILE}\n"
 
 const dbWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: db
 actions:
   - id: start
     type: core.start
@@ -63,9 +62,9 @@ func TestRunConnectionProblems(t *testing.T) {
 		conn, wf, want string
 	}{
 		{appConnection, strings.Replace(dbWorkflow, "connection: app", "connection: shop", 1),
-			`workflows/db.workflow.yaml:10:19: action "write": connection "shop" not found`},
+			`workflows/db.workflow.yaml:9:19: action "write": connection "shop" not found`},
 		{appConnection, strings.Replace(dbWorkflow, "CREATE TABLE IF NOT EXISTS t (n INTEGER)", "DELETE FROM t WHERE n = ${N}", 1),
-			"workflows/db.workflow.yaml:11:12: the statement must not contain ${…} or {{ … }}"},
+			"workflows/db.workflow.yaml:10:12: the statement must not contain ${…} or {{ … }}"},
 		{strings.Replace(appConnection, "${DB_FILE}", "${MISSING}", 1), dbWorkflow,
 			`action "write": connection app: path: variable "MISSING" is undefined`},
 	} {
@@ -82,7 +81,7 @@ func TestConnectionResolverMasks(t *testing.T) {
 	t.Setenv("RUNNEL_TEST_DBPW", "db-Pa55word")
 	t.Setenv("RUNNEL_TEST_DBDIR", "secret-folder")
 	p := &model.Project{SecretStore: "env", Connections: map[string]*model.Connection{}}
-	c, err := model.ReadConnection("connections/app.yaml", []byte("kind: Connection\napiVersion: runnel/v1\nname: app\ntype: sqlite\nwith:\n  path: ${env:RUNNEL_TEST_DBDIR}/x.db\n"))
+	c, err := model.ReadConnection("connections/app.connection.yaml", []byte("kind: Connection\napiVersion: runnel/v1\ntype: sqlite\nwith:\n  path: ${env:RUNNEL_TEST_DBDIR}/x.db\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,9 +100,9 @@ func TestConnectionResolverMasks(t *testing.T) {
 // field may also be a mapping of texts with ${secret:…}, which are masked.
 func TestConnectionMappings(t *testing.T) {
 	t.Setenv("RUNNEL_TEST_APIKEY", "k-Pa55word")
-	const conn = "kind: Connection\napiVersion: runnel/v1\nname: app\ntype: http\nwith:\n  baseUrl: https://${HOST}/v1\n  headers:\n    X-Key: ${secret:RUNNEL_TEST_APIKEY}\n    Accept: application/json\n"
+	const conn = "kind: Connection\napiVersion: runnel/v1\ntype: http\nwith:\n  baseUrl: https://${HOST}/v1\n  headers:\n    X-Key: ${secret:RUNNEL_TEST_APIKEY}\n    Accept: application/json\n"
 	p := &model.Project{SecretStore: "env", Variables: map[string]string{"HOST": "api.example.com"}, Connections: map[string]*model.Connection{}}
-	c, err := model.ReadConnection("connections/app.yaml", []byte(conn))
+	c, err := model.ReadConnection("connections/app.connection.yaml", []byte(conn))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +123,7 @@ func TestConnectionMappings(t *testing.T) {
 		t.Errorf("mask: %q", m)
 	}
 	// Other fields stay without secrets.
-	bad, err := model.ReadConnection("connections/app.yaml", []byte(strings.Replace(conn, "https://${HOST}/v1", "${secret:RUNNEL_TEST_APIKEY}", 1)))
+	bad, err := model.ReadConnection("connections/app.connection.yaml", []byte(strings.Replace(conn, "https://${HOST}/v1", "${secret:RUNNEL_TEST_APIKEY}", 1)))
 	if err != nil {
 		t.Fatal(err)
 	}

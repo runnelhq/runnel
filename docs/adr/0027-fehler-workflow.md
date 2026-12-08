@@ -35,6 +35,8 @@ Betrachtete Varianten:
 - **Workflow oder Pipeline:** `settings.onError` überschreibt die Einstellung des Projekts mit einer anderen Datei;
   `none` schaltet sie für diese Datei ab.
 - Der Wert ist ein Pfad relativ zum Projektordner ([ADR 0020](0020-relative-pfade.md)) und muss ein **Workflow** des Projekts sein, keine Pipeline.
+  *Seit [ADR 0032](0032-einheitliche-dateien-und-namen.md) der Name des Workflows, z. B. `onError: fehler-melden`
+  (Nachtrag 2026-12-08).*
 
 ### 2. Wann der Fehler-Workflow startet
 
@@ -126,9 +128,22 @@ Verweise in der Liste der Läufe, Beispiel `examples/hello/workflows/on-error.wo
   Servers und eine Zieldatei, die sich nicht lesen lässt. `FAILED_RUN` und `parent` sind dann leer. Bei `runnel run`
   bleibt der Exit-Code `2`.
 - **`none` in `project.yaml`** ist ein Fehler (es gibt dort nichts abzuschalten). Pfade mit `..`, absolute Pfade,
-  Variablen und andere Dateien als `*.workflow.yaml` sind Fehler der Datei; eine ungültige Einstellung (z. B. eines
+  Variablen und andere Dateien als `*.workflow.yaml` sind Fehler der Datei (seit ADR 0032 ist jeder Pfad ein Fehler,
+  siehe Nachtrag 2026-12-08); eine ungültige Einstellung (z. B. eines
   Projekts mit Fehlern) startet keinen Fehler-Workflow.
 - **Selbstbezug:** Nennt ein Workflow sich selbst als `onError`, gilt für ihn die Einstellung des Projekts.
 - **Ausgabe in `runnel run`:** Das Log des Fehler-Laufs erscheint wie das des Laufs auf stdout, die Zeilen
   `on error: started …` und das Ergebnis auf stderr. Er wird wie der Lauf in der Historie gehalten (`--history`,
   `settings.history.cli`).
+
+## Nachtrag 2026-12-08 (ADR 0032): Name statt Pfad
+
+- `settings.onError` in `project.yaml`, Workflows und Pipelines nennt den Fehler-Workflow über seinen **Namen**
+  (Dateiname ohne `.workflow.yaml`), z. B. `onError: fehler-melden`; `none` bleibt
+  ([ADR 0032](0032-einheitliche-dateien-und-namen.md), Abschnitt 3).
+- Der Name ist fest: `${…}` und `{{ … }}` sind ein Fehler (`variables and expressions are not allowed here`), ein Pfad
+  ebenso, mit Hinweis auf den Namen (`onError: workflow "workflows/x.workflow.yaml" is a path; use the name: x`).
+  Ein unbekannter Name meldet `onError: unknown workflow "x"` mit Vorschlag oder dem Hinweis, dass es eine Pipeline
+  dieses Namens gibt.
+- `GET /api/v1/projects/current` liefert in `onError` den Namen; die Meldungen des Servers nennen den Fehler-Workflow
+  mit Namen. `FAILED_PATH` bleibt der Pfad der fehlgeschlagenen Datei relativ zum Projekt.

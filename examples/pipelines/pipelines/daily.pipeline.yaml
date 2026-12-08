@@ -6,7 +6,6 @@
 # - "order" sorts the days by revenue, largest first.
 kind: Pipeline
 apiVersion: runnel/v1
-name: daily
 parameters:
   - name: OUTPUT
     description: CSV file to write

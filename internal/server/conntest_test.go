@@ -44,7 +44,7 @@ func TestTestConnection(t *testing.T) {
 	t.Cleanup(api.Close)
 	t.Setenv("RUNNEL_TEST_API_TOKEN", "tok-Pa55")
 	conn := func(name, typ, with string) {
-		writeFile(t, filepath.Join(dir, "connections", name+".yaml"), "kind: Connection\napiVersion: runnel/v1\nname: "+name+"\ntype: "+typ+"\nwith:\n"+with)
+		writeFile(t, filepath.Join(dir, "connections", name+".connection.yaml"), "kind: Connection\napiVersion: runnel/v1\ntype: "+typ+"\nwith:\n"+with)
 	}
 	conn("db", "sqlite", "  path: out/app.db\n")
 	conn("api", "http", "  baseUrl: "+api.URL+"\n  auth: bearer\n  token: ${secret:env/RUNNEL_TEST_API_TOKEN}\n")
@@ -94,10 +94,10 @@ func TestSecretsList(t *testing.T) {
 	t.Setenv("RUNNEL_TEST_DB_PW", "Pa55-db")
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // an empty local secret store
 	t.Setenv("LOCALAPPDATA", t.TempDir())
-	writeFile(t, filepath.Join(dir, "environments", "dev.yaml"), "kind: Environment\napiVersion: runnel/v1\nname: dev\nsecretStore: env\n")
-	writeFile(t, filepath.Join(dir, "environments", "prod.yaml"), "kind: Environment\napiVersion: runnel/v1\nname: prod\nsecretStore: inline\nsecrets:\n  RUNNEL_TEST_DB_PW: Inline-Pa55\n")
-	writeFile(t, filepath.Join(dir, "connections", "db.yaml"), "kind: Connection\napiVersion: runnel/v1\nname: db\ntype: postgres\nwith:\n  host: h\n  database: d\n  user: u\n  password: ${secret:RUNNEL_TEST_DB_PW}\n")
-	writeFile(t, filepath.Join(dir, "connections", "api.yaml"), "kind: Connection\napiVersion: runnel/v1\nname: api\ntype: http\nwith:\n  baseUrl: https://h\n  auth: bearer\n  token: ${secret:local/api-token}\n")
+	writeFile(t, filepath.Join(dir, "environments", "dev.environment.yaml"), "kind: Environment\napiVersion: runnel/v1\nsecretStore: env\n")
+	writeFile(t, filepath.Join(dir, "environments", "prod.environment.yaml"), "kind: Environment\napiVersion: runnel/v1\nsecretStore: inline\nsecrets:\n  RUNNEL_TEST_DB_PW: Inline-Pa55\n")
+	writeFile(t, filepath.Join(dir, "connections", "db.connection.yaml"), "kind: Connection\napiVersion: runnel/v1\ntype: postgres\nwith:\n  host: h\n  database: d\n  user: u\n  password: ${secret:RUNNEL_TEST_DB_PW}\n")
+	writeFile(t, filepath.Join(dir, "connections", "api.connection.yaml"), "kind: Connection\napiVersion: runnel/v1\ntype: http\nwith:\n  baseUrl: https://h\n  auth: bearer\n  token: ${secret:local/api-token}\n")
 	rec := do(t, s, "GET", "/api/v1/secrets", "")
 	if strings.Contains(rec.Body.String(), "Pa55") {
 		t.Fatal("a value of a secret in the answer")
@@ -110,7 +110,7 @@ func TestSecretsList(t *testing.T) {
 		t.Fatalf("%+v", info)
 	}
 	pw, token := info.Secrets[0], info.Secrets[1]
-	if pw.Name != "RUNNEL_TEST_DB_PW" || pw.Uses[0].File != "connections/db.yaml" || pw.Uses[0].Line != 9 ||
+	if pw.Name != "RUNNEL_TEST_DB_PW" || pw.Uses[0].File != "connections/db.connection.yaml" || pw.Uses[0].Line != 8 ||
 		pw.Environments["dev"] != (secrets.State{Store: "env", State: "set"}) || pw.Environments["prod"] != (secrets.State{Store: "inline", State: "set"}) {
 		t.Errorf("%+v", pw)
 	}

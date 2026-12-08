@@ -16,13 +16,6 @@
         "runnel/v1"
       ]
     },
-    "name": {
-      "type": "string",
-      "description": "Name of the environment; must match the file name",
-      "examples": [
-        "prod"
-      ]
-    },
     "description": {
       "type": "string",
       "description": "What the environment is for, e.g. the production system"
@@ -53,8 +46,7 @@
   },
   "required": [
     "kind",
-    "apiVersion",
-    "name"
+    "apiVersion"
   ],
   "additionalProperties": false
 }

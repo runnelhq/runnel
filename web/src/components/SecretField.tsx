@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { blockFile } from "../files";
 import { fetchVersion } from "../api";
 import { changeSecret, openFile, openSecretsOverview, reloadSecrets, useSecrets, type SecretInfo, type SecretState, type SecretsInfo } from "../reference";
 import { Dialog } from "./Dialog";
@@ -228,8 +229,9 @@ function StoreFolder(props: { service: boolean }) {
   return <span className="font-mono">{useStoreFolder(props.service)}</span>;
 }
 
-const envFile = (env: string) => (env ? `environments/${env}.yaml` : "project.yaml");
-const fileName = (env: string) => (env ? `${env}.yaml` : "project.yaml");
+// The file of an environment by its name, anywhere in the project (ADR 0032).
+const envFile = (env: string) => (env ? blockFile("environment", env) : "project.yaml");
+const fileName = (env: string) => (env ? `${env}.environment.yaml` : "project.yaml");
 
 /**
  * What an environment needs (mockup S39f): the text and the buttons, in a row below the

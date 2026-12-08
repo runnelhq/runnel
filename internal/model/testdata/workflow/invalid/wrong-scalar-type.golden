@@ -1,1 +1,1 @@
-wrong-scalar-type.workflow.yaml:5:22: settings.maxConcurrentRuns: expected an integer, got a text
+wrong-scalar-type.workflow.yaml:4:22: settings.maxConcurrentRuns: expected an integer, got a text

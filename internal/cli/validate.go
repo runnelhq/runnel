@@ -37,7 +37,7 @@ func newValidateCommand() *cobra.Command {
 			"unknown action types and invalid action configurations (with:).\n" +
 			"Pipeline files (*" + pipelineSuffix + ") are checked for syntax errors, invalid fields,\n" +
 			"links to unknown transforms, cycles, unknown transform types and invalid configurations.\n" +
-			"Trigger files (" + model.TriggersDir + "/ of a project, also in subfolders) are checked for invalid fields and schedules,\n" +
+			"Trigger files (*" + model.TriggerEnding + " in a project) are checked for invalid fields and schedules,\n" +
 			"missing targets and environments, and parameters the target does not declare.\n\n" +
 			"Paths can be files or directories; directories are searched recursively.\n" +
 			"Without a path, the current directory is checked.\n\n" +
@@ -71,9 +71,9 @@ func validate(cmd *cobra.Command, args []string, opts validateOptions) error {
 		return err
 	}
 	if len(files) == 0 {
-		return fmt.Errorf("no workflow, pipeline or trigger files (*%s, *%s, %s/**/*.yaml) found in %s", workflowSuffix, pipelineSuffix, model.TriggersDir, strings.Join(args, ", "))
+		return fmt.Errorf("no workflow, pipeline or trigger files (*%s, *%s, *%s) found in %s", workflowSuffix, pipelineSuffix, model.TriggerEnding, strings.Join(args, ", "))
 	}
-	v := &validator{out: cmd.OutOrStdout(), opts: opts, params: params, projects: map[string]*model.Project{},
+	v := &validator{out: cmd.OutOrStdout(), opts: opts, params: params, projects: map[string]*model.Project{}, blocks: map[string]*model.Blocks{},
 		registry: actions.Builtin(), transforms: transforms.Builtin()}
 	return v.run(files)
 }
@@ -90,8 +90,8 @@ type validator struct {
 	params map[string]string
 	// projects caches loaded projects by absolute directory; nil if loading failed.
 	projects map[string]*model.Project
-	// triggerNames are the names of the trigger files checked so far, by project directory.
-	triggerNames       map[string]map[string]string
+	// blocks caches the building blocks of projects by absolute directory (ADR 0032).
+	blocks             map[string]*model.Blocks
 	registry           *action.Registry
 	transforms         *transform.Registry
 	nErrors, nWarnings int
@@ -102,6 +102,7 @@ func (v *validator) run(files []string) error {
 		if err := v.file(file); err != nil {
 			return err
 		}
+		v.duplicate(file)
 	}
 	var workflows, pipelines, triggers int
 	for _, f := range files {
@@ -162,11 +163,12 @@ func (v *validator) file(file string) error {
 		return fmt.Errorf("--environment %s: no project (%s) found for %s", v.opts.env, model.ProjectFile, file)
 	}
 	projectDir := ""
+	var blocks *model.Blocks
 	if root, found, _ := model.FindProjectDir(filepath.Dir(file)); found {
-		projectDir = root
+		projectDir, blocks = root, v.scan(root)
 	}
 	diags, err = check.Workflow(w, diags, check.WorkflowCheck{Variables: !found || p != nil, Project: p,
-		Env: v.opts.env, Params: v.params, Registry: v.registry, ProjectDir: projectDir, File: file})
+		Env: v.opts.env, Params: v.params, Registry: v.registry, ProjectDir: projectDir, File: file, Blocks: blocks})
 	if err != nil {
 		return err
 	}
@@ -206,35 +208,60 @@ func (v *validator) trigger(file string) error {
 		v.report(diags)
 		return nil
 	}
-	root, _ := model.TriggerProjectDir(file)
+	root, ok := model.TriggerProjectDir(file)
+	if !ok {
+		v.report(model.Errors{{File: filepath.ToSlash(file), Msg: fmt.Sprintf("a trigger needs a project: no %s in its folder or above", model.ProjectFile)}})
+		return nil
+	}
 	p, _, err := v.project(root)
 	if err != nil {
 		return err
 	}
-	diags := triggers.CheckTrigger(t, p, root, userSecrets(), "")
-	if v.triggerNames == nil {
-		v.triggerNames = map[string]map[string]string{}
-	}
-	names := v.triggerNames[root]
-	if names == nil {
-		names = map[string]string{}
-		v.triggerNames[root] = names
-	}
-	if first, dup := names[t.Name]; dup {
-		diags = append(diags, t.ErrorAt("$.name", "trigger name %q is already used by %s", t.Name, model.TriggerFileName(root, first)))
-	} else {
-		names[t.Name] = file
-	}
+	diags := triggers.CheckTrigger(t, p, v.scan(root), userSecrets(), "")
 	diags.Sort()
 	v.report(diags)
 	return nil
 }
 
-// isTriggerFile reports whether a file is in the triggers folder of a project (also in
-// a subfolder of it).
+// duplicate reports a file whose name another file of the same kind in its project uses
+// too (ADR 0032). Invalid names are reported when the file is read.
+func (v *validator) duplicate(file string) {
+	kind, name := model.KindOf(file), model.NameOf(file)
+	if kind == "" || !model.ValidName(name) {
+		return
+	}
+	root, found, err := model.FindProjectDir(filepath.Dir(file))
+	if err != nil || !found {
+		return
+	}
+	blocks := v.scan(root)
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		return
+	}
+	rel, err := filepath.Rel(root, abs)
+	if err != nil {
+		return
+	}
+	if others := blocks.Others(kind, name, filepath.ToSlash(rel)); len(others) > 0 {
+		v.report(model.Errors{{File: filepath.ToSlash(file), Msg: model.DuplicateName(kind, name, others)}})
+	}
+}
+
+// scan returns the building blocks of the project in root, walked on first use; nil if
+// the folder cannot be walked (reported with the project).
+func (v *validator) scan(root string) *model.Blocks {
+	blocks, seen := v.blocks[root]
+	if !seen {
+		blocks, _ = model.ScanProject(root)
+		v.blocks[root] = blocks
+	}
+	return blocks
+}
+
+// isTriggerFile reports whether a file is a trigger file (*.trigger.yaml, ADR 0032).
 func isTriggerFile(file string) bool {
-	_, ok := model.TriggerProjectDir(file)
-	return ok
+	return model.KindOf(file) == model.KindTrigger
 }
 
 // project returns the project of a directory, loading and reporting it on first use.
@@ -260,7 +287,7 @@ func (v *validator) project(dir string) (p *model.Project, found bool, err error
 		v.report(p.Warnings)
 		v.report(p.InlineSecretWarnings())
 		v.report(check.Connections(p, v.opts.env))
-		v.report(check.OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, p.Dir, ""))
+		v.report(check.OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, v.scan(root), ""))
 	}
 	v.projects[root] = p
 	return p, true, nil

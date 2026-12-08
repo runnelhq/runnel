@@ -7,10 +7,9 @@
 # auth: { token: "${secret:env/NAME}" } (or "${env:NAME}"), and send "Authorization: Bearer <token>".
 kind: Trigger
 apiVersion: runnel/v1
-name: greet
 description: Greets on request
 type: http
-target: workflows/hello.workflow.yaml
+workflow: hello
 environment: dev
 with:
   method: POST

@@ -24,7 +24,7 @@ test("quick open finds files by letters of name and path", async ({ page }) => {
   // A path with "/" searches the folders too.
   await field.fill("trig/morn");
   await expect(options).toHaveCount(1);
-  await expect(options.first()).toContainText("morning.yaml");
+  await expect(options.first()).toContainText("morning.trigger.yaml");
   await field.fill("hlo");
   await page.keyboard.press("Enter");
   await expect(dialog).toHaveCount(0);

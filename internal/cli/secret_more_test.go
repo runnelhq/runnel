@@ -17,15 +17,15 @@ func TestSecretMissingFiles(t *testing.T) {
 	secretTestProject(t) // sets the master key
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: m\n")
-	conn := "kind: Connection\napiVersion: runnel/v1\nname: %s\ntype: http\nwith:\n  baseUrl: https://h\n  auth: bearer\n  token: ${secret:%s}\n"
-	writeFile(t, filepath.Join(dir, "connections", "a.yaml"), strings.ReplaceAll(strings.Replace(conn, "%s", "a", 1), "%s", "shared"))
-	writeFile(t, filepath.Join(dir, "connections", "b.YML"), strings.ReplaceAll(strings.Replace(conn, "%s", "b", 1), "%s", "shared"))
-	writeFile(t, filepath.Join(dir, ".git", "c.yaml"), strings.ReplaceAll(strings.Replace(conn, "%s", "c", 1), "%s", "hidden"))
+	conn := "kind: Connection\napiVersion: runnel/v1\ntype: http\nwith:\n  baseUrl: https://h\n  auth: bearer\n  token: ${secret:%s}\n"
+	writeFile(t, filepath.Join(dir, "connections", "a.connection.yaml"), strings.Replace(conn, "%s", "shared", 1))
+	writeFile(t, filepath.Join(dir, "connections", "b.YML"), strings.Replace(conn, "%s", "shared", 1))
+	writeFile(t, filepath.Join(dir, ".git", "c.yaml"), strings.Replace(conn, "%s", "hidden", 1))
 	writeFile(t, filepath.Join(dir, "data", "notes.txt"), "${secret:text}\n")
 	writeFile(t, filepath.Join(dir, "data", "broken.yaml"), "kind: [\n${secret:broken}\n")
 	if runtime.GOOS != "windows" { // links need extra rights on Windows
 		outside := t.TempDir()
-		writeFile(t, filepath.Join(outside, "x.yaml"), strings.ReplaceAll(strings.Replace(conn, "%s", "x", 1), "%s", "linked"))
+		writeFile(t, filepath.Join(outside, "x.yaml"), strings.Replace(conn, "%s", "linked", 1))
 		if err := os.Symlink(outside, filepath.Join(dir, "linked")); err != nil {
 			t.Fatal(err)
 		}
@@ -35,7 +35,7 @@ func TestSecretMissingFiles(t *testing.T) {
 		t.Fatalf("exit code %d, stderr %s", code, errOut)
 	}
 	want := "NAME    ENVIRONMENT  STORE  STATE    USED IN\n" +
-		"shared  -            local  missing  connections/a.yaml:8:10 (+1)\n" +
+		"shared  -            local  missing  connections/a.connection.yaml:7:10 (+1)\n" +
 		"1 secret not set.\n"
 	if out != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)

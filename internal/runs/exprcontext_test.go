@@ -12,7 +12,6 @@ import (
 
 const exprWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: steps
 parameters:
   - { name: NAME, default: ada }
 actions:
@@ -119,7 +118,6 @@ func TestExprContextTruncated(t *testing.T) {
 	defer func() { _ = m.Shutdown(context.Background()) }()
 	id := runSteps(t, m, dir, `kind: Workflow
 apiVersion: runnel/v1
-name: steps
 actions:
   - { id: start, type: core.start }
   - { id: big, type: test.step, with: { text: big, size: 15000 } }

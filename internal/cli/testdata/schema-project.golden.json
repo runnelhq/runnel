@@ -36,7 +36,7 @@
     },
     "defaultEnvironment": {
       "type": "string",
-      "description": "Environment used when a run names none, e.g. dev; the name of a file in environments/",
+      "description": "Environment used when a run names none, e.g. dev; the name of a file \u003cname\u003e.environment.yaml",
       "examples": [
         "dev"
       ]
@@ -113,9 +113,9 @@
         },
         "onError": {
           "type": "string",
-          "description": "Workflow started when a run of the project fails (not for runs in the editor), relative to the project; it gets the FAILED_… parameters it declares. A workflow or pipeline can set its own or none",
+          "description": "Workflow started when a run of the project fails (not for runs in the editor), by name (its file name without .workflow.yaml); it gets the FAILED_… parameters it declares. A workflow or pipeline can set its own or none",
           "examples": [
-            "workflows/on-error.workflow.yaml"
+            "on-error"
           ]
         }
       },

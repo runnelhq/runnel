@@ -11,7 +11,6 @@ import (
 const connText = `# The ERP database.
 kind: Connection
 apiVersion: runnel/v1
-name: erp
 type: sqlserver
 with:
   host: ${ERP_HOST}   # from the environment
@@ -28,12 +27,12 @@ func TestEditFileConnection(t *testing.T) {
 		{FileField{Field: "with.port", Value: "1433"}, "  password: ${secret:erp-pw}\n  port: \"1433\"\n"},
 		{FileField{Field: "with.encrypt", Value: false}, "  encrypt: false\n"},
 		{FileField{Field: "with.password", Value: nil}, "  database: ERP\n"},
-		{FileField{Field: "description", Value: "ERP, read only"}, "name: erp\ndescription: ERP, read only\ntype: sqlserver\n"},
+		{FileField{Field: "description", Value: "ERP, read only"}, "apiVersion: runnel/v1\ndescription: ERP, read only\ntype: sqlserver\n"},
 		{FileField{Field: "type", Value: "postgres"}, "type: postgres\n"},
 		{FileField{Field: "with.headers", Map: []KeyValue{{Key: "Accept", Value: "application/json"}}}, "  headers:\n    Accept: application/json\n"},
 	}
 	for _, c := range cases {
-		out, _, err := EditFile(model.KindConnection, "connections/erp.yaml", []byte(connText), c.f)
+		out, _, err := EditFile(model.KindConnection, "connections/erp.connection.yaml", []byte(connText), c.f)
 		if err != nil {
 			t.Fatalf("%+v: %v", c.f, err)
 		}
@@ -47,8 +46,8 @@ func TestEditFileConnection(t *testing.T) {
 }
 
 func TestEditFileNewWithAndCRLF(t *testing.T) {
-	text := strings.ReplaceAll("kind: Connection\napiVersion: runnel/v1\nname: api\ntype: http\n", "\n", "\r\n")
-	out, _, err := EditFile(model.KindConnection, "connections/api.yaml", []byte(text), FileField{Field: "with.baseUrl", Value: "https://h/"})
+	text := strings.ReplaceAll("kind: Connection\napiVersion: runnel/v1\ntype: http\n", "\n", "\r\n")
+	out, _, err := EditFile(model.KindConnection, "connections/api.connection.yaml", []byte(text), FileField{Field: "with.baseUrl", Value: "https://h/"})
 	if err != nil || string(out) != text+"with:\r\n  baseUrl: https://h/\r\n" {
 		t.Fatalf("%q %v", out, err)
 	}
@@ -65,14 +64,14 @@ func TestEditFileRefusals(t *testing.T) {
 		{FileField{Field: "type", Value: nil}, "cannot be removed"},
 		{FileField{Field: "kind.x", Value: "x"}, "cannot be set"},
 	} {
-		if _, _, err := EditFile(model.KindConnection, "connections/erp.yaml", []byte(connText), c.f); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, _, err := EditFile(model.KindConnection, "connections/erp.connection.yaml", []byte(connText), c.f); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%+v: %v", c.f, err)
 		}
 	}
-	if _, _, err := EditFile(model.KindConnection, "connections/erp.yaml", []byte("with: {host: a}\nname: x\n"), FileField{Field: "with.host", Value: "b"}); err == nil || !strings.Contains(err.Error(), "flow style") {
+	if _, _, err := EditFile(model.KindConnection, "connections/erp.connection.yaml", []byte("with: {host: a}\ndescription: x\n"), FileField{Field: "with.host", Value: "b"}); err == nil || !strings.Contains(err.Error(), "flow style") {
 		t.Errorf("flow style: %v", err)
 	}
-	if _, _, err := EditFile(model.KindConnection, "connections/erp.yaml", []byte("kind: [\n"), FileField{Field: "description", Value: "b"}); err == nil {
+	if _, _, err := EditFile(model.KindConnection, "connections/erp.connection.yaml", []byte("kind: [\n"), FileField{Field: "description", Value: "b"}); err == nil {
 		t.Error("broken YAML accepted")
 	}
 }
@@ -80,9 +79,8 @@ func TestEditFileRefusals(t *testing.T) {
 const triggerText = `# Imports every night.
 kind: Trigger
 apiVersion: runnel/v1
-name: nightly
 type: cron
-target: workflows/import.workflow.yaml
+workflow: import
 with:
   schedule: "0 2 * * 1-5"   # weekdays
   timezone: Europe/Berlin
@@ -97,17 +95,20 @@ func TestEditFileTrigger(t *testing.T) {
 		want    string
 		removed []string
 	}{
-		{FileField{Field: "environment", Value: "prod"}, "target: workflows/import.workflow.yaml\nenvironment: prod\nwith:\n", nil},
-		{FileField{Field: "enabled", Value: false}, "target: workflows/import.workflow.yaml\nenabled: false\nwith:\n", nil},
-		{FileField{Field: "params.DAY", Value: "{{ today() }}"}, "target: workflows/import.workflow.yaml\nparams:\n  DAY: \"{{ today() }}\"\nwith:\n", nil},
-		{FileField{Field: "description", Value: "Nightly import"}, "name: nightly\ndescription: Nightly import\ntype: cron\n", nil},
+		{FileField{Field: "environment", Value: "prod"}, "workflow: import\nenvironment: prod\nwith:\n", nil},
+		{FileField{Field: "enabled", Value: false}, "workflow: import\nenabled: false\nwith:\n", nil},
+		{FileField{Field: "params.DAY", Value: "{{ today() }}"}, "workflow: import\nparams:\n  DAY: \"{{ today() }}\"\nwith:\n", nil},
+		{FileField{Field: "description", Value: "Nightly import"}, "apiVersion: runnel/v1\ndescription: Nightly import\ntype: cron\n", nil},
 		{FileField{Field: "with.schedule", Value: "0 3 * * *"}, "  schedule: 0 3 * * *   # weekdays\n", nil},
-		{FileField{Field: "type", Value: "interval"}, "type: interval\ntarget: workflows/import.workflow.yaml\nwith:\n  overlap: skip\n", []string{"schedule", "timezone"}},
-		{FileField{Field: "type", Value: "http"}, "type: http\ntarget: workflows/import.workflow.yaml\n", []string{"schedule", "timezone", "overlap"}},
+		{FileField{Field: "type", Value: "interval"}, "type: interval\nworkflow: import\nwith:\n  overlap: skip\n", []string{"schedule", "timezone"}},
+		{FileField{Field: "type", Value: "http"}, "type: http\nworkflow: import\n", []string{"schedule", "timezone", "overlap"}},
 		{FileField{Field: "with.auth", Map: []KeyValue{{Key: "token", Value: "${secret:hook}"}}}, "  auth:\n    token: ${secret:hook}\n", nil},
+		// What the trigger starts, by name (ADR 0032): one of workflow and pipeline.
+		{FileField{Field: "workflow", Value: "export"}, "type: cron\nworkflow: export\nwith:\n", nil},
+		{FileField{Field: "pipeline", Value: "count"}, "type: cron\npipeline: count\nwith:\n", nil},
 	}
 	for _, c := range cases {
-		out, removed, err := EditFile(model.KindTrigger, "triggers/nightly.yaml", []byte(triggerText), c.f)
+		out, removed, err := EditFile(model.KindTrigger, "triggers/nightly.trigger.yaml", []byte(triggerText), c.f)
 		if err != nil {
 			t.Fatalf("%+v: %v", c.f, err)
 		}
@@ -118,34 +119,44 @@ func TestEditFileTrigger(t *testing.T) {
 			t.Errorf("empty with: left:\n%s", out)
 		}
 	}
-	for _, f := range []FileField{{Field: "target", Value: nil}, {Field: "params", Value: "x"}, {Field: "name", Value: "x"}, {Field: "kind", Value: "x"}} {
-		if _, _, err := EditFile(model.KindTrigger, "triggers/nightly.yaml", []byte(triggerText), f); err == nil {
+	for _, f := range []FileField{{Field: "target", Value: "x"}, {Field: "workflow", Value: nil}, {Field: "pipeline", Value: nil},
+		{Field: "params", Value: "x"}, {Field: "name", Value: "x"}, {Field: "kind", Value: "x"}} {
+		if _, _, err := EditFile(model.KindTrigger, "triggers/nightly.trigger.yaml", []byte(triggerText), f); err == nil {
 			t.Errorf("%+v accepted", f)
 		}
+	}
+	// Setting one of workflow and pipeline removes the other and target of the files before.
+	old := strings.Replace(triggerText, "workflow: import", "target: workflows/import.workflow.yaml # old\npipeline: x", 1)
+	out, _, err := EditFile(model.KindTrigger, "triggers/nightly.trigger.yaml", []byte(old), FileField{Field: "workflow", Value: "import"})
+	if err != nil || !strings.Contains(string(out), "type: cron\nworkflow: import\nwith:\n") || strings.Contains(string(out), "target") || strings.Contains(string(out), "pipeline") {
+		t.Errorf("old target: %v\n%s", err, out)
+	}
+	if _, err := model.ParseTrigger("triggers/nightly.trigger.yaml", out); err != nil {
+		t.Errorf("result: %v", err)
 	}
 }
 
 // The forms of environments and project.yaml (E20b): variables and secrets by name, the
 // fields of the project; the name of an environment stays.
 func TestEditFileEnvironmentAndProject(t *testing.T) {
-	env := "kind: Environment\napiVersion: runnel/v1\nname: prod\nvariables:\n  ERP_HOST: db01   # the server\nsecretStore: inline\nsecrets:\n  token: abc\n"
+	env := "kind: Environment\napiVersion: runnel/v1\nvariables:\n  ERP_HOST: db01   # the server\nsecretStore: inline\nsecrets:\n  token: abc\n"
 	for _, c := range []struct {
 		f    FileField
 		want string
 	}{
 		{FileField{Field: "variables.ERP_HOST", Value: "db02"}, "  ERP_HOST: db02   # the server\n"},
 		{FileField{Field: "variables.INBOX", Value: `\\fs01\in`}, "  ERP_HOST: db01   # the server\n  INBOX: \\\\fs01\\in\n"},
-		{FileField{Field: "variables.ERP_HOST", Value: nil}, "name: prod\nsecretStore: inline\n"},
-		{FileField{Field: "description", Value: "Production"}, "name: prod\ndescription: Production\nvariables:\n"},
+		{FileField{Field: "variables.ERP_HOST", Value: nil}, "apiVersion: runnel/v1\nsecretStore: inline\n"},
+		{FileField{Field: "description", Value: "Production"}, "apiVersion: runnel/v1\ndescription: Production\nvariables:\n"},
 		{FileField{Field: "secretStore", Value: "env"}, "secretStore: env\n"},
 		{FileField{Field: "secrets.api", Value: "s3cret"}, "  token: abc\n  api: s3cret\n"},
 	} {
-		out, _, err := EditFile(model.KindEnvironment, "environments/prod.yaml", []byte(env), c.f)
+		out, _, err := EditFile(model.KindEnvironment, "environments/prod.environment.yaml", []byte(env), c.f)
 		if err != nil || !strings.Contains(string(out), c.want) {
 			t.Errorf("%+v: %v\n%s\nwant containing %q", c.f, err, out, c.want)
 		}
 	}
-	if _, _, err := EditFile(model.KindEnvironment, "environments/prod.yaml", []byte(env), FileField{Field: "name", Value: "qa"}); err == nil {
+	if _, _, err := EditFile(model.KindEnvironment, "environments/prod.environment.yaml", []byte(env), FileField{Field: "name", Value: "qa"}); err == nil {
 		t.Error("name of an environment set")
 	}
 	proj := "kind: Project\napiVersion: runnel/v1\nname: orders\nvariables:\n  BASE: C:\\data\n"
@@ -173,9 +184,8 @@ func TestEditFileEnvironmentAndProject(t *testing.T) {
 
 const signedText = `kind: Trigger
 apiVersion: runnel/v1
-name: stripe
 type: http
-target: workflows/pay.workflow.yaml
+workflow: pay
 with:
   method: POST
   path: /hooks/stripe
@@ -209,7 +219,7 @@ func TestEditFileHMAC(t *testing.T) {
 		{FileField{Field: "with.auth", Value: "none"}, "  auth: none\n  response: accepted\n", "hmac"},
 	}
 	for _, c := range cases {
-		out, _, err := EditFile(model.KindTrigger, "triggers/stripe.yaml", []byte(signedText), c.f)
+		out, _, err := EditFile(model.KindTrigger, "triggers/stripe.trigger.yaml", []byte(signedText), c.f)
 		if err != nil {
 			t.Fatalf("%+v: %v", c.f, err)
 		}
@@ -221,23 +231,23 @@ func TestEditFileHMAC(t *testing.T) {
 	// From a token to a signature: the whole block, the mapping in the mapping as JSON sends it.
 	hook := strings.Replace(triggerText, "type: cron", "type: http", 1) + "  auth:\n    token: ${secret:nightly-token}   # old\n"
 	set := FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{map[string]any{"key": "secret", "value": "${secret:nightly-hmac}"}}}}}
-	out, _, err := EditFile(model.KindTrigger, "triggers/nightly.yaml", []byte(hook), set)
+	out, _, err := EditFile(model.KindTrigger, "triggers/nightly.trigger.yaml", []byte(hook), set)
 	if want := "  overlap: skip\n  auth:\n    hmac:\n      secret: ${secret:nightly-hmac}\n"; err != nil || !strings.HasSuffix(string(out), want) {
 		t.Fatalf("%v:\n%s\nwant ending with %q", err, out, want)
 	}
 	// A field of hmac where there is none yet (auth: none) and the time where there is none.
-	out, _, err = EditFile(model.KindTrigger, "triggers/nightly.yaml", []byte(strings.Replace(hook, "  auth:\n    token: ${secret:nightly-token}   # old\n", "  auth: none\n", 1)),
+	out, _, err = EditFile(model.KindTrigger, "triggers/nightly.trigger.yaml", []byte(strings.Replace(hook, "  auth:\n    token: ${secret:nightly-token}   # old\n", "  auth: none\n", 1)),
 		FileField{Field: "with.auth.hmac.timestamp.header", Value: "X-Time"})
 	if want := "  auth:\n    hmac:\n      timestamp:\n        header: X-Time\n"; err != nil || !strings.HasSuffix(string(out), want) {
 		t.Fatalf("%v:\n%s\nwant ending with %q", err, out, want)
 	}
-	out, _, err = EditFile(model.KindTrigger, "triggers/stripe.yaml", []byte(strings.Replace(signedText, "      timestamp:\n        key: t\n", "", 1)),
+	out, _, err = EditFile(model.KindTrigger, "triggers/stripe.trigger.yaml", []byte(strings.Replace(signedText, "      timestamp:\n        key: t\n", "", 1)),
 		FileField{Field: "with.auth.hmac.timestamp.header", Value: "X-Time"})
 	if want := "      payload: \"{timestamp}.{body}\"\n      timestamp:\n        header: X-Time\n  response: accepted\n"; err != nil || !strings.Contains(string(out), want) {
 		t.Fatalf("%v:\n%s\nwant containing %q", err, out, want)
 	}
 	// CRLF stays.
-	out, _, err = EditFile(model.KindTrigger, "triggers/stripe.yaml", []byte(strings.ReplaceAll(signedText, "\n", "\r\n")), FileField{Field: "with.auth.hmac.prefix", Value: "v0="})
+	out, _, err = EditFile(model.KindTrigger, "triggers/stripe.trigger.yaml", []byte(strings.ReplaceAll(signedText, "\n", "\r\n")), FileField{Field: "with.auth.hmac.prefix", Value: "v0="})
 	if err != nil || !strings.Contains(string(out), "        key: t\r\n      prefix: v0=\r\n  response: accepted\r\n") {
 		t.Fatalf("%v:\n%q", err, out)
 	}
@@ -262,13 +272,13 @@ func TestEditFileHMACRefusals(t *testing.T) {
 		{model.KindTrigger, FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{"secret"}}}}, "invalid entry"},
 		{model.KindTrigger, FileField{Field: "with.auth", Map: []KeyValue{{Key: "hmac", Value: []any{map[string]any{"key": "secret"}}}}}, "invalid entry"},
 	} {
-		if _, _, err := EditFile(c.kind, "triggers/stripe.yaml", []byte(signedText), c.f); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, _, err := EditFile(c.kind, "triggers/stripe.trigger.yaml", []byte(signedText), c.f); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%+v: %v", c.f, err)
 		}
 	}
-	flow := "kind: Trigger\napiVersion: runnel/v1\nname: s\ntype: http\ntarget: w.workflow.yaml\nwith:\n  method: POST\n  path: /s\n" +
+	flow := "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: w\nwith:\n  method: POST\n  path: /s\n" +
 		"  auth:\n    hmac: { secret: \"${secret:x}\", header: X }\n"
-	if _, _, err := EditFile(model.KindTrigger, "triggers/stripe.yaml", []byte(flow), FileField{Field: "with.auth.hmac.header", Value: "Y"}); err == nil || !strings.Contains(err.Error(), "flow style") {
+	if _, _, err := EditFile(model.KindTrigger, "triggers/stripe.trigger.yaml", []byte(flow), FileField{Field: "with.auth.hmac.header", Value: "Y"}); err == nil || !strings.Contains(err.Error(), "flow style") {
 		t.Errorf("flow style: %v", err)
 	}
 }

@@ -54,7 +54,7 @@ func FuzzParseTrigger(f *testing.F) {
 		}
 	}
 	f.Fuzz(func(_ *testing.T, data []byte) {
-		t, err := ParseTrigger("triggers/fuzz.yaml", data)
+		t, err := ParseTrigger("triggers/fuzz.trigger.yaml", data)
 		if err != nil {
 			return
 		}

@@ -19,41 +19,56 @@ const (
 	ActionTypeRunPipeline = "core.run-pipeline"
 )
 
-// Calls checks the calls of other workflows (core.run-workflow) whose path is
-// fixed (ADR 0008): the file exists and can be read, the parameters are declared,
-// required ones are given and fixed values fit, and no workflow calls itself, also
-// not through others, and the file lies in the project folder. Paths with ${…} or
+// CallKinds are the kinds of building blocks the actions that call others name, by
+// type: core.run-workflow a workflow, core.run-pipeline a pipeline (ADR 0032).
+var CallKinds = map[string]string{ActionTypeRunWorkflow: model.KindWorkflow, ActionTypeRunPipeline: model.KindPipeline}
+
+// Calls checks the calls of other workflows and pipelines (core.run-workflow,
+// core.run-pipeline) whose name is fixed (ADR 0008, 0032): the name is a name and not a
+// path, the workflow or pipeline exists in blocks (the building blocks of the project)
+// and can be read, the parameters are declared, required ones are given and fixed
+// values fit, and no workflow calls itself, also not through others. Names with ${…} or
 // {{ … }} are checked when the action runs; without allowedTargets they get a warning,
-// since their target is only known then (ADR 0008, Nachtrag S25b).
-// projectDir and file are as in prepare.Spec (file: the workflow file on disk).
-func Calls(w *model.Workflow, projectDir, file string) model.Errors {
+// since their target is only known then (ADR 0008, Nachtrag S25b). file is the workflow
+// file on disk, to find calls back to it. With nil blocks (the project folder cannot be
+// walked) only the names themselves are checked.
+func Calls(w *model.Workflow, blocks *model.Blocks, file string) model.Errors {
 	var errs model.Errors
 	for i, a := range w.Actions {
-		if a.Type == ActionTypeRunPipeline || a.Type == ActionTypeRunWorkflow {
-			errs = append(errs, checkDynamicTarget(w, i, a)...)
-		}
-		if a.Type == ActionTypeRunPipeline {
-			errs = append(errs, checkPipelineCall(w, i, a, projectDir, file)...)
+		kind := CallKinds[a.Type]
+		if kind == "" {
 			continue
 		}
-		path, ok := StaticText(a.With["workflow"])
-		if a.Type != ActionTypeRunWorkflow || !ok || path == "" {
+		key := strings.ToLower(kind)
+		errs = append(errs, checkDynamicTarget(w, i, a, key)...)
+		name, ok := StaticText(a.With[key])
+		if !ok || name == "" {
 			continue
 		}
 		at := fmt.Sprintf("$.actions[%d].with", i)
-		childFile, name := Resolve(projectDir, file, path)
-		if err := InProject(projectDir, childFile, "workflow", name); err != nil {
-			errs = append(errs, w.ErrorAt(at+".workflow", "action %q: %v", a.ID, err))
+		if msg := model.CheckRefName(kind, name); msg != "" || blocks == nil {
+			if msg != "" {
+				errs = append(errs, w.ErrorAt(at+"."+key, "action %q: %s", a.ID, msg))
+			}
 			continue
 		}
-		child, err := readWorkflow(childFile, name)
+		target, err := blocks.Resolve(kind, name)
+		if err != nil {
+			errs = append(errs, w.ErrorAt(at+"."+key, "action %q: %v", a.ID, err))
+			continue
+		}
+		params, _ := a.With["params"].(map[string]any)
+		if kind == model.KindPipeline {
+			errs = append(errs, checkPipelineCall(w, at, a, blocks.File(target.Path), name, params)...)
+			continue
+		}
+		child, err := readWorkflow(blocks.File(target.Path), name)
 		if err != nil {
 			errs = append(errs, w.ErrorAt(at+".workflow", "action %q: %v", a.ID, err))
 			continue
 		}
-		params, _ := a.With["params"].(map[string]any)
 		errs = append(errs, checkParamsOf(w, at, a.ID, child, name, params)...)
-		if chain := callsBack(projectDir, Absolute(file), w.Name, childFile, name, map[string]bool{}); chain != nil {
+		if chain := callsBack(blocks, Absolute(file), target, map[string]bool{}); chain != nil {
 			errs = append(errs, w.ErrorAt(at+".workflow", "action %q: the workflow calls itself (%s)",
 				a.ID, strings.Join(append([]string{w.Name}, chain...), " → ")))
 		}
@@ -64,16 +79,12 @@ func Calls(w *model.Workflow, projectDir, file string) model.Errors {
 // checkDynamicTarget warns about a call whose target is only known when the action runs
 // and that has no allowedTargets: a value from outside (parameters of a trigger, data)
 // could then call any workflow or pipeline of the project.
-func checkDynamicTarget(w *model.Workflow, i int, a model.Action) model.Errors {
-	key, what, example := "pipeline", "pipeline", "pipelines/import-*.pipeline.yaml"
-	if a.Type == ActionTypeRunWorkflow {
-		key, what, example = "workflow", "workflow", "workflows/import-*.workflow.yaml"
-	}
+func checkDynamicTarget(w *model.Workflow, i int, a model.Action, key string) model.Errors {
 	if _, static := StaticText(a.With[key]); static || a.With[key] == nil || a.With["allowedTargets"] != nil {
 		return nil
 	}
 	return model.Errors{w.WarningAt(fmt.Sprintf("$.actions[%d].with.%s", i, key),
-		"action %q: the %s is only known when the action runs; restrict it with allowedTargets, e.g. [%s]", a.ID, what, example)}
+		"action %q: the %s is only known when the action runs; restrict it with allowedTargets, e.g. [import-*]", a.ID, key)}
 }
 
 // StaticText returns a value as text if it is fixed, i.e. contains no ${…} or {{ … }}.
@@ -93,43 +104,34 @@ func StaticText(v any) (string, bool) {
 	return s, true
 }
 
+// readWorkflow reads the workflow file of the workflow name.
 func readWorkflow(file, name string) (*model.Workflow, error) {
 	data, err := os.ReadFile(file)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("workflow file %s not found", name)
+		return nil, fmt.Errorf("unknown workflow %q (its file was removed)", name)
 	} else if err != nil {
-		return nil, fmt.Errorf("cannot read workflow file %s: %w", name, err)
+		return nil, fmt.Errorf("cannot read workflow %s: %w", name, err)
 	}
-	w, err := model.ParseWorkflow(name, data)
+	w, err := model.ParseWorkflow(file, data)
 	if err != nil {
-		return nil, fmt.Errorf("workflow file %s has errors; check it with \"runnel validate\"", name)
+		return nil, fmt.Errorf("workflow %s has errors; check it with \"runnel validate\"", name)
 	}
 	return w, nil
 }
 
-// checkPipelineCall checks a call of a pipeline (core.run-pipeline) with a fixed path:
-// the file exists and is a pipeline, and the parameters fit (like workflow calls).
-func checkPipelineCall(w *model.Workflow, i int, a model.Action, projectDir, file string) model.Errors {
-	path, ok := StaticText(a.With["pipeline"])
-	if !ok || path == "" {
-		return nil
-	}
-	at := fmt.Sprintf("$.actions[%d].with", i)
-	childFile, name := Resolve(projectDir, file, path)
-	if err := InProject(projectDir, childFile, "pipeline", name); err != nil {
-		return model.Errors{w.ErrorAt(at+".pipeline", "action %q: %v", a.ID, err)}
-	}
-	data, err := os.ReadFile(childFile)
+// checkPipelineCall checks the parameters of a call of the pipeline name (file on disk),
+// like those of workflow calls.
+func checkPipelineCall(w *model.Workflow, at string, a model.Action, file, name string, params map[string]any) model.Errors {
+	data, err := os.ReadFile(file)
 	if errors.Is(err, fs.ErrNotExist) {
-		return model.Errors{w.ErrorAt(at+".pipeline", "action %q: pipeline file %s not found", a.ID, name)}
+		return model.Errors{w.ErrorAt(at+".pipeline", "action %q: unknown pipeline %q (its file was removed)", a.ID, name)}
 	} else if err != nil {
-		return model.Errors{w.ErrorAt(at+".pipeline", "action %q: cannot read pipeline file %s: %v", a.ID, name, err)}
+		return model.Errors{w.ErrorAt(at+".pipeline", "action %q: cannot read pipeline %s: %v", a.ID, name, err)}
 	}
-	pl, err := model.ParsePipeline(name, data)
+	pl, err := model.ParsePipeline(file, data)
 	if err != nil {
-		return model.Errors{w.ErrorAt(at+".pipeline", "action %q: pipeline file %s has errors; check it with \"runnel validate\"", a.ID, name)}
+		return model.Errors{w.ErrorAt(at+".pipeline", "action %q: pipeline %s has errors; check it with \"runnel validate\"", a.ID, name)}
 	}
-	params, _ := a.With["params"].(map[string]any)
 	return GivenParams(w.ErrorAt, at, fmt.Sprintf("action %q: ", a.ID), pl.Parameters, "pipeline "+name, params)
 }
 
@@ -179,29 +181,32 @@ func DeclaredOf(params []model.Parameter) string {
 	return strings.Join(names, ", ")
 }
 
-// callsBack follows the fixed calls of a workflow file and returns the names of the
-// workflows along the way if they lead back to root; nil otherwise.
-func callsBack(projectDir, root, rootName, file, name string, seen map[string]bool) []string {
-	abs := Absolute(file)
-	if abs == root {
-		return []string{rootName}
+// callsBack follows the fixed calls of the workflow x and returns the names of the
+// workflows along the way if they lead back to the file root; nil otherwise.
+func callsBack(blocks *model.Blocks, root string, x model.Block, seen map[string]bool) []string {
+	file := blocks.File(x.Path)
+	if Absolute(file) == root {
+		return []string{x.Name}
 	}
-	if seen[abs] {
+	if seen[x.Path] {
 		return nil
 	}
-	seen[abs] = true
-	w, err := readWorkflow(file, name)
+	seen[x.Path] = true
+	w, err := readWorkflow(file, x.Name)
 	if err != nil {
 		return nil
 	}
 	for _, a := range w.Actions {
-		path, ok := StaticText(a.With["workflow"])
-		if a.Type != ActionTypeRunWorkflow || !ok || path == "" {
+		name, ok := StaticText(a.With["workflow"])
+		if a.Type != ActionTypeRunWorkflow || !ok || name == "" {
 			continue
 		}
-		childFile, childName := Resolve(projectDir, file, path)
-		if chain := callsBack(projectDir, root, rootName, childFile, childName, seen); chain != nil {
-			return append([]string{w.Name}, chain...)
+		child, ok := blocks.Find(model.KindWorkflow, name)
+		if !ok {
+			continue
+		}
+		if chain := callsBack(blocks, root, child, seen); chain != nil {
+			return append([]string{x.Name}, chain...)
 		}
 	}
 	return nil
