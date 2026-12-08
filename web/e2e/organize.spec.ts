@@ -13,6 +13,8 @@ const files: Record<string, string> = {
   [`${dir}/organize-count.pipeline.yaml`]: "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - { id: rows, type: core.generate-rows, with: { count: 3 } }\n",
   [`${dir}/organize-main.workflow.yaml`]: `kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n  - { id: count, type: core.run-pipeline, with: { pipeline: organize-count } }\nlinks:\n  - { from: start, to: count }\n`,
   [`${dir}/organize-notes.csv`]: "a;b\n",
+  // A file from before ADR 0032, without the ending of its kind.
+  [`${dir}/organize-dev.yaml`]: "kind: Environment\napiVersion: runnel/v1\n",
   [`triggers/${dir}/organize-main.trigger.yaml`]: `kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: organize-main\nenabled: false\nwith:\n  every: 1h\n`,
 };
 
@@ -34,6 +36,8 @@ test.afterAll(async ({ request }) => {
     "zz-organize/shared/organize-count.pipeline.yaml",
     "zz-organize/shared/organize-notes.csv",
     "zz-organize/organize-crm.connection.yaml",
+    "zz-organize/organize-dev.yaml",
+    "zz-organize/organize-dev.environment.yaml",
   ]) {
     await request.delete(`/api/v1/files/${f}`, { headers: { "If-Match": "*" } });
   }
@@ -96,6 +100,22 @@ test("reads triggers in subfolders and renames the workflow they start", async (
   // The open tab of the trigger shows the new text.
   await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect.poll(() => editorText(page)).toContain("workflow: organize-start");
+});
+
+// A file of an old project gets the ending of its kind (ADR 0032): the name is typed with it.
+test("renames a file without an ending to a building block", async ({ page }) => {
+  await page.goto("/");
+  await row(page, "organize-dev.yaml").press("F2");
+  const input = tree(page).getByRole("textbox", { name: "New name of organize-dev.yaml" });
+  await expect(input).toHaveValue("organize-dev.yaml");
+  // The name of the block is checked without the ending.
+  await input.fill("Organize.environment.yaml");
+  await input.press("Enter");
+  await expect(tree(page)).toContainText("Use lowercase letters, digits and “-”, starting with a letter");
+  await input.fill("organize-dev.environment.yaml");
+  await input.press("Enter");
+  await expect(row(page, "organize-dev.environment.yaml")).toBeVisible();
+  expect(await text(page, `${dir}/organize-dev.environment.yaml`)).toBe("kind: Environment\napiVersion: runnel/v1\n");
 });
 
 // Building blocks go into any folder (ADR 0032): New connection… in the menu of a folder.

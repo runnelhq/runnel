@@ -208,13 +208,15 @@ export function Explorer(props: {
         setEditing(null);
         return null;
       }
+      // A file without a fixed ending gets one by its new name, e.g. dev.yaml → dev.environment.yaml
+      // in a project from before ADR 0032: the name of the block is checked without it.
       if (blockKindOf(to)) {
-        const problem = blockNameProblem(name);
+        const problem = blockNameProblem(blockName(to));
         if (problem) return problem;
       }
       if (exists(to) && to.toLowerCase() !== from.toLowerCase()) return `${to} already exists`;
       const other = sameName(to, from);
-      if (other) return `A ${blockKindOf(to)} named ${name} already exists: ${other}`;
+      if (other) return `A ${blockKindOf(to)} named ${blockName(to)} already exists: ${other}`;
       setEditing(null);
       void startMove(from, to, true);
       return null;
