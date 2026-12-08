@@ -79,6 +79,10 @@ type Spec struct {
 	// called workflows and pipelines. nil: the store local is not available.
 	Secrets model.LocalSecrets
 
+	// blocks are the building blocks the names of calls refer to (ADR 0032): those of
+	// the project, or without a project those in the folder of the file. Found once per
+	// run and shared with the called workflows and pipelines; nil: not looked up yet.
+	blocks *model.Blocks
 	// chain lists the workflows that called this one (core.run-workflow).
 	chain []caller
 	// strict rejects parameters the workflow does not declare (called workflows).
@@ -129,7 +133,10 @@ func Prepare(spec Spec) (*Prepared, error) {
 		return p, err
 	}
 	p.Workflow = w
-	diags = append(diags, check.Calls(w, spec.ProjectDir, spec.file())...)
+	if spec.blocks == nil && (spec.ProjectDir != "" || hasCalls(w)) {
+		spec.blocks = check.Blocks(spec.ProjectDir, spec.file())
+	}
+	diags = append(diags, check.Calls(w, spec.blocks, spec.file())...)
 	// ${secret:…} outside the fields for secrets, ${…} in SQL (ADR 0022) and parameters
 	// or expressions in the program of shell.run (ADR 0023) stop the run before it starts.
 	diags = append(diags, w.CheckSecrets(check.ActionSecretField(spec.Registry), nil)...)
@@ -143,7 +150,7 @@ func Prepare(spec Spec) (*Prepared, error) {
 	}
 	p.Warnings = diags
 
-	if p.Project, p.Env, err = scope(spec.ProjectDir, spec.Env, spec.Name); err != nil {
+	if p.Project, p.Env, err = scope(spec.ProjectDir, spec.blocks, spec.Env, spec.Name); err != nil {
 		return p, err
 	}
 
@@ -202,16 +209,22 @@ func declared(w *model.Workflow) string { return check.DeclaredOf(w.Parameters) 
 // ErrMissingParameters is wrapped by the error of Prepare when required parameters are missing.
 var ErrMissingParameters = errors.New("missing required parameter(s)")
 
+// hasCalls reports whether a workflow calls other workflows or pipelines.
+func hasCalls(w *model.Workflow) bool {
+	return slices.ContainsFunc(w.Actions, func(a model.Action) bool { return check.CallKinds[a.Type] != "" })
+}
+
 // scope loads the project of a run and selects its environment; without a project
-// directory, giving an environment is an error. name names the file in messages.
-func scope(projectDir, env, name string) (*model.Project, *model.Environment, error) {
+// directory, giving an environment is an error. blocks are those of the project if
+// known (nil: the project folder is walked). name names the file in messages.
+func scope(projectDir string, blocks *model.Blocks, env, name string) (*model.Project, *model.Environment, error) {
 	if projectDir == "" {
 		if env != "" {
 			return nil, nil, fmt.Errorf("environment %s: no project (%s) found for %s", env, model.ProjectFile, name)
 		}
 		return nil, nil, nil
 	}
-	p, err := loadProject(projectDir)
+	p, err := loadProject(projectDir, blocks)
 	if err != nil {
 		return nil, nil, err
 	}

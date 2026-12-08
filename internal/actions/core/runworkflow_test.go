@@ -19,7 +19,7 @@ func TestRunWorkflowConfig(t *testing.T) {
 
 func TestRunWorkflowPassesParamsAndReturnsOutputs(t *testing.T) {
 	a := actiontest.New(t, runWorkflowDefinition, map[string]any{
-		"workflow": "workflows/child.workflow.yaml",
+		"workflow": "child",
 		"params": map[string]any{
 			"NAME": "Ada", "COUNT": 3, "RATE": 1.5, "ON": true,
 			"DAY": time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), "LIST": []any{"a", "b"},
@@ -35,8 +35,8 @@ func TestRunWorkflowPassesParamsAndReturnsOutputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotPath != "workflows/child.workflow.yaml" {
-		t.Errorf("path %q", gotPath)
+	if gotPath != "child" {
+		t.Errorf("name %q", gotPath)
 	}
 	want := map[string]string{"NAME": "Ada", "COUNT": "3", "RATE": "1.5", "ON": "true", "DAY": "2026-11-20T00:00:00Z", "LIST": `["a","b"]`}
 	for k, v := range want {
@@ -56,11 +56,11 @@ func TestRunWorkflowPassesParamsAndReturnsOutputs(t *testing.T) {
 }
 
 func TestRunWorkflowErrors(t *testing.T) {
-	a := actiontest.New(t, runWorkflowDefinition, map[string]any{"workflow": "child.workflow.yaml"})
+	a := actiontest.New(t, runWorkflowDefinition, map[string]any{"workflow": "child"})
 	if _, _, err := actiontest.Execute(context.Background(), a); err == nil || !strings.Contains(err.Error(), "not available here") {
 		t.Errorf("without runner: %v", err)
 	}
-	failed := errors.New(`workflow child.workflow.yaml failed: boom`)
+	failed := errors.New(`workflow child failed: boom`)
 	ec := &action.ExecContext{RunWorkflow: func(context.Context, string, map[string]string) (map[string]any, error) { return nil, failed }}
 	if _, err := a.Execute(context.Background(), ec); !errors.Is(err, failed) {
 		t.Errorf("failure: %v", err)
@@ -73,33 +73,46 @@ func TestRunWorkflowErrors(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	ec.RunWorkflow = func(context.Context, string, map[string]string) (map[string]any, error) {
 		cancel()
-		return nil, errors.New("workflow child.workflow.yaml failed: run cancelled")
+		return nil, errors.New("workflow child failed: run cancelled")
 	}
 	if _, err := a.Execute(ctx, ec); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelled: %v", err)
 	}
+	// A name given by a variable is checked when the action runs (ADR 0032).
+	for name, want := range map[string]string{
+		"workflows/child.workflow.yaml": `workflow "workflows/child.workflow.yaml" is a path; use the name: child`,
+		"Child":                         `invalid workflow name "Child"`,
+	} {
+		b := actiontest.New(t, runWorkflowDefinition, map[string]any{"workflow": name})
+		if _, err := b.Execute(context.Background(), ec); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
 }
 
 func TestTargets(t *testing.T) {
-	if err := checkTargets([]string{"workflows/[a.yaml"}); err == nil || err.Error() != `allowedTargets: invalid pattern "workflows/[a.yaml"` {
+	if err := checkTargets([]string{"[a"}); err == nil || err.Error() != `allowedTargets: invalid pattern "[a"` {
 		t.Errorf("invalid: %v", err)
 	}
 	if err := checkTargets([]string{""}); err == nil {
 		t.Error("empty pattern accepted")
 	}
-	if err := checkTargets([]string{"${PATTERN}", "workflows/*.workflow.yaml"}); err != nil {
+	if err := checkTargets([]string{"${PATTERN}", "import-*"}); err != nil {
 		t.Error(err)
 	}
-	patterns := []string{"workflows/import-*.workflow.yaml", `jobs\daily.workflow.yaml`}
+	// Names, not paths (ADR 0032).
+	for _, p := range []string{"workflows/*.workflow.yaml", `jobs\daily`, "daily.yaml"} {
+		if err := checkTargets([]string{p}); err == nil || !strings.Contains(err.Error(), "is a path; give names with wildcards, e.g. import-*") {
+			t.Errorf("%s: %v", p, err)
+		}
+	}
+	patterns := []string{"import-*", "daily"}
 	for target, ok := range map[string]bool{
-		"workflows/import-north.workflow.yaml":  true,
-		`workflows\import-north.workflow.yaml`:  true,
-		"./workflows/import-x.workflow.yaml":    true,
-		"jobs/daily.workflow.yaml":              true,
-		"workflows/sub/import-x.workflow.yaml":  false, // * does not cross folders
-		"workflows/export.workflow.yaml":        false,
-		"workflows/../import-x.workflow.yaml":   false,
-		"/abs/workflows/import-x.workflow.yaml": false,
+		"import-north":                         true,
+		"daily":                                true,
+		"export":                               false,
+		"workflows/import-north.workflow.yaml": false,
+		"import-north.workflow.yaml":           true, // refused as a path when the name is looked up
 	} {
 		if err := allowed(target, patterns, "workflow"); (err == nil) != ok {
 			t.Errorf("%s: %v, want allowed %v", target, err, ok)
@@ -107,5 +120,9 @@ func TestTargets(t *testing.T) {
 	}
 	if err := allowed("anything", nil, "workflow"); err != nil {
 		t.Error(err)
+	}
+	// A pattern from a variable is checked when the action runs.
+	if err := allowed("import-x", []string{"workflows/*"}, "workflow"); err == nil || !strings.Contains(err.Error(), "is a path") {
+		t.Errorf("pattern from a variable: %v", err)
 	}
 }

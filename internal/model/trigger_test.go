@@ -13,7 +13,7 @@ import (
 const triggerSource = `kind: Trigger
 apiVersion: runnel/v1
 type: cron
-target: workflows/import.workflow.yaml
+workflow: import
 environment: prod
 params:
   DAYS: 3
@@ -63,8 +63,16 @@ func TestParseTriggerErrors(t *testing.T) {
 		{"type: cron", "type: file", `missing required field "folder"`},
 		{"type: cron", "type: file", `missing required field "param"`},
 		{"type: cron\n", "", `missing required field "type"`},
-		{"target: workflows/import.workflow.yaml", "target: data/in.csv", "must be a workflow (*.workflow.yaml) or pipeline (*.pipeline.yaml) file"},
-		{"target: workflows/import.workflow.yaml", "target: ../other/x.workflow.yaml", "must be a path inside the project"},
+		// A workflow or a pipeline, by name (ADR 0032).
+		{"workflow: import", "target: data/in.csv", `triggers/nightly.trigger.yaml:4:1: unknown field "target" (name what to start with workflow: <name> or pipeline: <name>)`},
+		{"workflow: import", "target: workflows/import.workflow.yaml", `unknown field "target" (name what to start by name instead of the path: workflow: import)`},
+		{"workflow: import", "target: ./p/count.pipeline.yaml", `unknown field "target" (name what to start by name instead of the path: pipeline: count)`},
+		{"workflow: import\n", "", `triggers/nightly.trigger.yaml:1:1: missing the workflow or pipeline to start: give workflow: <name> or pipeline: <name>`},
+		{"workflow: import", "workflow: import\npipeline: count", `triggers/nightly.trigger.yaml:5:11: a trigger starts either a workflow or a pipeline, not both; remove workflow or pipeline`},
+		{"workflow: import", "workflow: workflows/import.workflow.yaml", `triggers/nightly.trigger.yaml:4:11: workflow "workflows/import.workflow.yaml" is a path; use the name: import`},
+		{"workflow: import", "pipeline: ../x.pipeline.yaml", `pipeline "../x.pipeline.yaml" is a path; use the name: x`},
+		{"workflow: import", "workflow: Import", `invalid workflow name "Import" (lowercase letters, digits and -, starting with a letter)`},
+		{"workflow: import", "workflow: ${FLOW}", `invalid workflow name "${FLOW}"`},
 		{`"0 2 * * 1-5"`, `"0 25 * * *"`, `invalid schedule "0 25 * * *": end of range (25) above maximum (23)`},
 		{`"0 2 * * 1-5"`, `"@every 5m"`, "@every is not a schedule; repeating at a fixed interval follows with type interval"},
 		{`"0 2 * * 1-5"`, `"CRON_TZ=UTC 0 2 * * *"`, "set the time zone with timezone:"},
@@ -164,7 +172,7 @@ func TestLoadTriggers(t *testing.T) {
 const intervalSource = `kind: Trigger
 apiVersion: runnel/v1
 type: interval
-target: workflows/import.workflow.yaml
+workflow: import
 with:
   every: 15m
 `
@@ -172,7 +180,7 @@ with:
 const fileSource = `kind: Trigger
 apiVersion: runnel/v1
 type: file
-target: workflows/import.workflow.yaml
+workflow: import
 with:
   folder: data/in
   pattern: "*.CSV"
@@ -230,7 +238,7 @@ func TestFileTriggerFolderAndHTTPLimit(t *testing.T) {
 		!strings.Contains(err.Error(), `missing required field "folder"`) {
 		t.Errorf("old name: %v", err)
 	}
-	base := "kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: workflows/import.workflow.yaml\nwith:\n  method: GET\n  path: /x\n  auth: none\n"
+	base := "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: import\nwith:\n  method: GET\n  path: /x\n  auth: none\n"
 	for extra, want := range map[string]int{"": DefaultHTTPMaxConcurrent, "  maxConcurrentRuns: 0\n": 0, "  maxConcurrentRuns: 2\n": 2} {
 		tr, err := ParseTrigger("triggers/api.trigger.yaml", []byte(base+extra))
 		if err != nil {
@@ -244,7 +252,7 @@ func TestFileTriggerFolderAndHTTPLimit(t *testing.T) {
 		t.Errorf("negative: %v", err)
 	}
 	// An explicit 0 is a value: other trigger types report it as unused.
-	cron := "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/import.workflow.yaml\nwith:\n  schedule: \"@daily\"\n  maxConcurrentRuns: 0\n"
+	cron := "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: import\nwith:\n  schedule: \"@daily\"\n  maxConcurrentRuns: 0\n"
 	if _, err := ParseTrigger("triggers/n.trigger.yaml", []byte(cron)); err == nil || !strings.Contains(err.Error(), "maxConcurrentRuns is not used by cron triggers") {
 		t.Errorf("cron: %v", err)
 	}
@@ -253,7 +261,7 @@ func TestFileTriggerFolderAndHTTPLimit(t *testing.T) {
 // maxConcurrent of an http trigger is maxConcurrentRuns since R5b; the old name is an
 // unknown field.
 func TestHTTPTriggerOldMaxConcurrent(t *testing.T) {
-	src := "kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: workflows/import.workflow.yaml\nwith:\n  method: GET\n  path: /x\n  auth: none\n  maxConcurrent: 2\n"
+	src := "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: import\nwith:\n  method: GET\n  path: /x\n  auth: none\n  maxConcurrent: 2\n"
 	_, err := ParseTrigger("triggers/api.trigger.yaml", []byte(src))
 	if err == nil || !strings.Contains(err.Error(), `triggers/api.trigger.yaml:9:3: unknown field "maxConcurrent"`) {
 		t.Errorf("old name: %v", err)
@@ -277,7 +285,7 @@ func TestTriggerCatchUp(t *testing.T) {
 		t.Errorf("given: %s %s", tr.CatchUpMode(), tr.CatchUpWindow())
 	}
 	// Only cron triggers catch up.
-	interval := "kind: Trigger\napiVersion: runnel/v1\ntype: interval\ntarget: workflows/a.workflow.yaml\nwith:\n  every: 15m\n  catchUp: latest\n"
+	interval := "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: a\nwith:\n  every: 15m\n  catchUp: latest\n"
 	_, err = ParseTrigger("i.yaml", []byte(interval))
 	if want := "i.yaml:7:12: catchUp is not used by interval triggers (fields: every, overlap, history)"; err == nil || err.Error() != want {
 		t.Errorf("interval: %v, want %s", err, want)

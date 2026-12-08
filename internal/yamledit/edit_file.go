@@ -30,9 +30,22 @@ type FileField struct {
 // name (ADR 0032); that of the project is a field of project.yaml.
 var formFields = map[string][]string{
 	model.KindConnection:  {"description", "type", "with."},
-	model.KindTrigger:     {"description", "type", "target", "environment", "params.", "enabled", "with."},
+	model.KindTrigger:     {"description", "type", "workflow", "pipeline", "environment", "params.", "enabled", "with."},
 	model.KindEnvironment: {"description", "variables.", "secretStore", "secrets."},
 	model.KindProject:     {"name", "description", "defaultEnvironment", "variables.", "secretStore", "secrets.", "settings."},
+}
+
+// targetFields name what a trigger starts (ADR 0032): one of them; setting one removes
+// the other and the field target of the files before.
+var targetFields = []string{"workflow", "pipeline"}
+
+// removeOtherTargets removes the fields that name what a trigger starts but field.
+func (e *editor) removeOtherTargets(field string) {
+	for _, k := range []string{"workflow", "pipeline", "target"} {
+		if kv := keyOf(e.top, k); k != field && kv != nil {
+			e.remove(kv)
+		}
+	}
 }
 
 // headFields start every file; a new field of the form goes after them (e.g. a new
@@ -57,8 +70,11 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 	if err != nil {
 		return nil, nil, err
 	}
-	if f.Value == nil && len(f.Map) == 0 && (field == "type" || field == "name" || kind == model.KindTrigger && field == "target") {
+	if f.Value == nil && len(f.Map) == 0 && (field == "type" || field == "name") {
 		return nil, nil, fmt.Errorf("the %s of a %s cannot be removed", field, strings.ToLower(kind))
+	}
+	if f.Value == nil && len(f.Map) == 0 && kind == model.KindTrigger && slices.Contains(targetFields, field) {
+		return nil, nil, fmt.Errorf("the %s of a trigger cannot be removed; set the workflow or pipeline to start instead", field)
 	}
 	text := string(data)
 	eol := "\n"
@@ -90,6 +106,9 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 		if removed, err = e.removeUnused(fmt.Sprint(f.Value)); err != nil {
 			return nil, nil, err
 		}
+	}
+	if kind == model.KindTrigger && slices.Contains(targetFields, field) {
+		e.removeOtherTargets(field)
 	}
 	res := strings.Join(applyLineEdits(e.lines, e.edits), eol)
 	if strings.HasSuffix(text, "\n") || e.atEnd {

@@ -67,7 +67,7 @@ func newTriggersCommand() *cobra.Command {
 					if info.Timezone != "" {
 						schedule += " (" + info.Timezone + ")"
 					}
-					_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", t.Name, t.Type, schedule, t.Target, next)
+					_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", t.Name, t.Type, schedule, t.TargetText(), next)
 				}
 				_ = tw.Flush()
 			}

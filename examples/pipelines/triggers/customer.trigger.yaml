@@ -4,7 +4,7 @@ kind: Trigger
 apiVersion: runnel/v1
 description: Looks up a customer
 type: http
-target: pipelines/customer-api.pipeline.yaml
+pipeline: customer-api
 with:
   method: GET
   path: /api/customers/{KDNR}

@@ -16,7 +16,7 @@ import (
 func TestValidateText(t *testing.T) {
 	dir, s := newProject(t)
 	writeFile(t, filepath.Join(dir, "triggers", "nightly.trigger.yaml"),
-		"kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/import.workflow.yaml\nwith: { schedule: \"0 2 * * *\" }\n")
+		"kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: import\nwith: { schedule: \"0 2 * * *\" }\n")
 	for _, tt := range []struct {
 		path, content string
 		want          []string // messages (substrings), in order; none: valid
@@ -25,8 +25,8 @@ func TestValidateText(t *testing.T) {
 		{"project.yaml", "kind: Project\napiVersion: runnel/v1\nname: demo\ndefaultEnvironment: prod\n", []string{`default environment "prod" not found`}},
 		{"project.yaml", "kind: Project\napiVersion: runnel/v1\nname: demo\nvariables: { 1x: a }\n", []string{`invalid variable name "1x"`}},
 		// settings.onError (ADR 0027): the error workflow must exist.
-		{"project.yaml", "kind: Project\napiVersion: runnel/v1\nname: demo\nsettings: { onError: workflows/import.workflow.yaml }\n", nil},
-		{"project.yaml", "kind: Project\napiVersion: runnel/v1\nname: demo\nsettings: { onError: workflows/gone.workflow.yaml }\n", []string{"error workflow workflows/gone.workflow.yaml not found"}},
+		{"project.yaml", "kind: Project\napiVersion: runnel/v1\nname: demo\nsettings: { onError: import }\n", nil},
+		{"project.yaml", "kind: Project\napiVersion: runnel/v1\nname: demo\nsettings: { onError: gone }\n", []string{`onError: unknown workflow "gone"`}},
 		{"environments/dev.environment.yaml", "kind: Environment\napiVersion: runnel/v1\n", nil},
 		{"environments/dev.environment.yaml", "kind: Environment\napiVersion: runnel/v1\nname: development\n", []string{`unknown field "name" (the name comes from the file name: dev)`}},
 		{"environments/Dev.environment.yaml", "kind: Environment\napiVersion: runnel/v1\n", []string{`invalid environment name "Dev" in the file name`}},
@@ -38,18 +38,24 @@ func TestValidateText(t *testing.T) {
 		// Secrets in plain text (S39a2): a warning at secrets:, in the environment and in project.yaml.
 		{"environments/dev.environment.yaml", "kind: Environment\napiVersion: runnel/v1\nsecretStore: inline\nsecrets: { api-token: dev-123 }\n", []string{"secrets in plain text (secretStore: inline)"}},
 		{"project.yaml", "kind: Project\napiVersion: runnel/v1\nname: demo\nsecrets: { api-token: x }\n", []string{"secrets in plain text"}},
-		{"triggers/nightly.trigger.yaml", "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/import.workflow.yaml\nwith: { schedule: \"0 3 * * *\" }\n", nil},
-		{"triggers/new.trigger.yaml", "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/none.workflow.yaml\nwith: { schedule: \"0 3 * * *\" }\n",
-			[]string{"none.workflow.yaml"}},
+		{"triggers/nightly.trigger.yaml", "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: import\nwith: { schedule: \"0 3 * * *\" }\n", nil},
+		// The field target is gone (ADR 0032): the hint names the field and the name.
+		{"triggers/new.trigger.yaml", "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/import.workflow.yaml\nwith: { schedule: \"0 3 * * *\" }\n",
+			[]string{`unknown field "target" (name what to start by name instead of the path: workflow: import)`}},
+		{"triggers/new.trigger.yaml", "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: workflows/import.workflow.yaml\nwith: { schedule: \"0 3 * * *\" }\n",
+			[]string{`workflow "workflows/import.workflow.yaml" is a path; use the name: import`}},
+		{"project.yaml", "kind: Project\napiVersion: runnel/v1\nname: demo\nsettings: { onError: workflows/import.workflow.yaml }\n", []string{`onError: workflow "workflows/import.workflow.yaml" is a path; use the name: import`}},
+		{"triggers/new.trigger.yaml", "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: none\nwith: { schedule: \"0 3 * * *\" }\n",
+			[]string{`unknown workflow "none"`}},
 		// In any folder (ADR 0032): checked as a trigger, the name against all triggers.
-		{"crm/nightly.trigger.yaml", "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/import.workflow.yaml\nwith: { schedule: \"0 3 * * *\" }\n",
+		{"crm/nightly.trigger.yaml", "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: import\nwith: { schedule: \"0 3 * * *\" }\n",
 			[]string{`trigger name "nightly" is also used by triggers/nightly.trigger.yaml`}},
 		{"crm/import.workflow.yaml", "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n",
 			[]string{`workflow name "import" is also used by workflows/import.workflow.yaml`}},
 		// The kind must match the ending of the file name.
 		{"crm/x.pipeline.yaml", "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n",
 			[]string{`the file name ends with .pipeline.yaml (a pipeline), but the file is a workflow`}},
-		{"triggers/new.trigger.yaml", "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/import.workflow.yaml\nwith: { schedule: \"soon\" }\n", []string{"schedule"}},
+		{"triggers/new.trigger.yaml", "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: import\nwith: { schedule: \"soon\" }\n", []string{"schedule"}},
 	} {
 		rec := do(t, s, "POST", "/api/v1/validate", mustJSON(t, map[string]string{"path": tt.path, "content": tt.content}))
 		var res editing.ValidateResponse

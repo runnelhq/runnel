@@ -200,7 +200,7 @@ func TestLastTriggerRun(t *testing.T) {
 		return s
 	}
 	tr, err := model.ParseTrigger("triggers/nightly.trigger.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\ntype: cron\n"+
-		"target: workflows/wait.workflow.yaml\nenvironment: dev\nwith: { schedule: \"0 2 * * *\", catchUp: latest }\n"))
+		"workflow: wait\nenvironment: dev\nwith: { schedule: \"0 2 * * *\", catchUp: latest }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

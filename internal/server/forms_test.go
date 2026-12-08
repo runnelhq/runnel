@@ -45,7 +45,7 @@ func TestEditConnectionForm(t *testing.T) {
 // next times, the fields a new type removed.
 func TestEditTriggerForm(t *testing.T) {
 	_, s := newProject(t)
-	text := "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/a.workflow.yaml\nparams:\n  DAY: today\nwith:\n  schedule: \"0 2 * * 1-5\"\n  timezone: Europe/Berlin\n"
+	text := "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: a\nparams:\n  DAY: today\nwith:\n  schedule: \"0 2 * * 1-5\"\n  timezone: Europe/Berlin\n"
 	body := func(set string) string {
 		b, _ := json.Marshal(map[string]any{"path": "triggers/nightly.trigger.yaml", "content": text})
 		if set == "" {
@@ -75,13 +75,21 @@ func TestEditTriggerForm(t *testing.T) {
 	if err := json.Unmarshal(do(t, s, "POST", "/api/v1/forms/edit", body("")).Body.Bytes(), &res); err != nil || res.Trigger == nil || res.Trigger.Schedule != nil {
 		t.Fatalf("%+v %v", res, err)
 	}
-	expect(t, do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"target","value":null}`)), http.StatusBadRequest, "cannot be removed")
+	expect(t, do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"workflow","value":null}`)), http.StatusBadRequest, "cannot be removed")
+	expect(t, do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"target","value":"a"}`)), http.StatusBadRequest, "cannot be set")
+	// What the trigger starts, by name (ADR 0032): setting the pipeline removes the workflow.
+	res = editing.FormEditResponse{}
+	rec = do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"pipeline","value":"count"}`))
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || res.Trigger == nil || res.Trigger.Pipeline != "count" || res.Trigger.Workflow != "" ||
+		strings.Contains(res.Content, "workflow:") || !strings.Contains(rec.Body.String(), `"pipeline": "count"`) {
+		t.Fatalf("%s %v", rec.Body, err)
+	}
 	if rec := do(t, s, "POST", "/api/v1/forms/edit", `{"path":"triggers/x.trigger.yaml","content":"with: [1]"}`); rec.Code != 200 || strings.Contains(rec.Body.String(), `"trigger"`) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 	// The signature (E24a): a variant as a mapping in the mapping, then one field of it;
 	// deeper or other paths are refused.
-	text = "kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: workflows/a.workflow.yaml\nwith:\n  method: POST\n  path: /hook\n  auth:\n    token: ${secret:hook-token}\n"
+	text = "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: a\nwith:\n  method: POST\n  path: /hook\n  auth:\n    token: ${secret:hook-token}\n"
 	res = editing.FormEditResponse{}
 	rec = do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"with.auth","map":[{"key":"hmac","value":[{"key":"secret","value":"${secret:hook-hmac}"}]}]}`))
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || !strings.HasSuffix(res.Content, "  auth:\n    hmac:\n      secret: ${secret:hook-hmac}\n") || res.Trigger == nil {

@@ -5,7 +5,7 @@ kind: Trigger
 apiVersion: runnel/v1
 description: Answers with a greeting
 type: http
-target: workflows/answer.workflow.yaml
+workflow: answer
 environment: dev
 with:
   method: GET

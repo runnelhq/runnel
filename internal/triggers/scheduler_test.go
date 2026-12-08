@@ -93,7 +93,7 @@ func write(t testing.TB, dir, name, content string) {
 
 // cronTrigger is the text of a cron trigger; its name is the name of its file.
 func cronTrigger(_, schedule, extra string) string {
-	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/job.workflow.yaml\nwith:\n  schedule: %q\n  timezone: UTC\n%s",
+	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: job\nwith:\n  schedule: %q\n  timezone: UTC\n%s",
 		schedule, extra)
 }
 
@@ -158,10 +158,10 @@ func TestSchedulerOverlap(t *testing.T) {
 func TestSchedulerDisabledAndProblems(t *testing.T) {
 	_, f, s, now := setup(t, map[string]string{
 		"off.trigger.yaml":     cronTrigger("off", "* * * * *", "") + "enabled: false\n",
-		"missing.trigger.yaml": strings.Replace(cronTrigger("missing", "* * * * *", ""), "workflows/job.workflow.yaml", "workflows/none.workflow.yaml", 1),
+		"missing.trigger.yaml": strings.Replace(cronTrigger("missing", "* * * * *", ""), "workflow: job", "workflow: none", 1),
 		"on.trigger.yaml":      cronTrigger("on", "* * * * *", ""),
 	})
-	if p := s.Problems(); len(p) != 1 || !strings.Contains(p.Error(), "target workflows/none.workflow.yaml not found") {
+	if p := s.Problems(); len(p) != 1 || !strings.Contains(p.Error(), `missing.trigger.yaml:4:11: unknown workflow "none"`) {
 		t.Errorf("problems %v", p)
 	}
 	if !strings.Contains(strings.Join(f.logs, "\n"), "triggers: 1 active, 1 disabled, 1 with problems") {
@@ -269,11 +269,11 @@ func TestSchedulerTriggersAnywhere(t *testing.T) {
 }
 
 func intervalTrigger(_, every, extra string) string {
-	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\ntype: interval\ntarget: workflows/job.workflow.yaml\nwith:\n  every: %s\n%s", every, extra)
+	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: job\nwith:\n  every: %s\n%s", every, extra)
 }
 
 func fileTrigger(_, extra string) string {
-	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\ntype: file\ntarget: workflows/job.workflow.yaml\nwith:\n  folder: inbox\n  pattern: \"*.csv\"\n  param: FILE\n%s", extra)
+	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\ntype: file\nworkflow: job\nwith:\n  folder: inbox\n  pattern: \"*.csv\"\n  param: FILE\n%s", extra)
 }
 
 // An interval trigger runs first one interval after the start, then at each interval;
@@ -346,7 +346,7 @@ func TestSchedulerFileEach(t *testing.T) {
 		t.Errorf("changed file: %v", f.params)
 	}
 	last := s.List()[0].Last
-	if last == nil || last.RunID != "run-4" || len(last.Files) != 1 || !strings.Contains(strings.Join(f.logs, "\n"), `trigger "in": started workflows/job.workflow.yaml for b.csv, run run-4`) {
+	if last == nil || last.RunID != "run-4" || len(last.Files) != 1 || !strings.Contains(strings.Join(f.logs, "\n"), `trigger "in": started workflow job for b.csv, run run-4`) {
 		t.Errorf("last %+v, logs %v", last, f.logs)
 	}
 }
@@ -446,5 +446,36 @@ func TestSchedulerHistory(t *testing.T) {
 	}
 	if len(got) != 2 || got["a"] != "errors" || got["b"] != "all" {
 		t.Errorf("history %v", got)
+	}
+}
+
+// A trigger names its workflow (ADR 0032): moving the workflow to another folder is
+// noticed and the trigger starts it at its new place; a removed workflow makes the
+// trigger a problem.
+func TestSchedulerTargetMoved(t *testing.T) {
+	dir, _, s, _ := setup(t, map[string]string{"on.trigger.yaml": cronTrigger("on", "* * * * *", "")})
+	if list := s.List(); len(list) != 1 || list[0].Workflow != "job" || list[0].Pipeline != "" || list[0].Target != "workflows/job.workflow.yaml" {
+		t.Fatalf("list %+v", list)
+	}
+	sig := s.signature()
+	if err := os.MkdirAll(filepath.Join(dir, "jobs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(dir, "workflows", "job.workflow.yaml"), filepath.Join(dir, "jobs", "job.workflow.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if s.signature() == sig {
+		t.Fatal("the move was not noticed")
+	}
+	s.Reload()
+	if list := s.List(); len(list) != 1 || list[0].Target != "jobs/job.workflow.yaml" {
+		t.Errorf("after the move: %+v", list)
+	}
+	if err := os.Rename(filepath.Join(dir, "jobs", "job.workflow.yaml"), filepath.Join(dir, "jobs", "other.workflow.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	s.Reload()
+	if p := s.Problems(); len(s.List()) != 0 || !strings.Contains(p.Error(), `on.trigger.yaml:4:11: unknown workflow "job"`) {
+		t.Errorf("after the rename: %+v %v", s.List(), p)
 	}
 }

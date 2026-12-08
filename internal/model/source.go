@@ -81,15 +81,23 @@ func (s *source) decodeBlock(v any) error {
 	if !ok {
 		return err
 	}
-	if kv := keyOf(entries(unwrap(s.body)), "name"); kv != nil {
-		pos := nodePos(kv.Key)
-		for _, e := range es {
-			if e.Pos == pos && strings.HasPrefix(e.Msg, `unknown field "name"`) {
-				e.Msg = fmt.Sprintf(`unknown field "name" (the name comes from the file name: %s)`, NameOf(s.name))
-			}
+	s.hintUnknown(es, "name", "the name comes from the file name: "+NameOf(s.name))
+	return es
+}
+
+// hintUnknown replaces the suggestion of the error about the unknown top-level field by
+// a hint, e.g. for a field the file format no longer has.
+func (s *source) hintUnknown(es Errors, field, hint string) {
+	kv := keyOf(entries(unwrap(s.body)), field)
+	if kv == nil {
+		return
+	}
+	pos := nodePos(kv.Key)
+	for _, e := range es {
+		if e.Pos == pos && strings.HasPrefix(e.Msg, fmt.Sprintf("unknown field %q", field)) {
+			e.Msg = fmt.Sprintf("unknown field %q (%s)", field, hint)
 		}
 	}
-	return es
 }
 
 // recoverYAML turns a panic of the YAML library on malformed input (found by fuzzing)

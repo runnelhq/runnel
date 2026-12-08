@@ -166,7 +166,7 @@ func TestEditEntriesErrors(t *testing.T) {
 
 // forEach, parallel, continueOnEntryError and a mapping (with.params) can be set on an action.
 func TestEditWorkflowSetRepeatAndMap(t *testing.T) {
-	src := "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - id: start\n    type: core.start\n  - id: call\n    type: core.run-workflow\n    with:\n      workflow: workflows/child.workflow.yaml\nlinks:\n  - { from: start, to: call }\n"
+	src := "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - id: start\n    type: core.start\n  - id: call\n    type: core.run-workflow\n    with:\n      workflow: child\nlinks:\n  - { from: start, to: call }\n"
 	got := edit(t, src, WorkflowEdit{Set: []SetField{{ID: "call", Field: "forEach", Value: "{{ [1, 2] }}"}}})
 	if !strings.Contains(got, "    forEach: \"{{ [1, 2] }}\"\n") {
 		t.Errorf("forEach:\n%s", got)
@@ -178,7 +178,7 @@ func TestEditWorkflowSetRepeatAndMap(t *testing.T) {
 	}
 	m := []KeyValue{{Key: "FILE", Value: "{{ row }}"}, {Key: "COUNT", Value: "5"}}
 	got = edit(t, got, WorkflowEdit{Set: []SetField{{ID: "call", Field: "with.params", Map: m}}})
-	if !strings.Contains(got, "      workflow: workflows/child.workflow.yaml\n      params:\n        FILE: \"{{ row }}\"\n        COUNT: \"5\"\n") {
+	if !strings.Contains(got, "      workflow: child\n      params:\n        FILE: \"{{ row }}\"\n        COUNT: \"5\"\n") {
 		t.Errorf("params:\n%s", got)
 	}
 	// Keys already in the file keep their order (the editor sends them sorted).

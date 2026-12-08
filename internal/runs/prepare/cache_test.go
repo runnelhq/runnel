@@ -35,8 +35,8 @@ func TestCache(t *testing.T) {
 	}
 
 	dir := project(t, map[string]string{"environments/dev.environment.yaml": "kind: Environment\napiVersion: runnel/v1\nvariables: { A: one }\n"})
-	p1, err := loadProject(dir)
-	p2, _ := loadProject(dir)
+	p1, err := loadProject(dir, nil)
+	p2, _ := loadProject(dir, nil)
 	if err != nil || p1 != p2 {
 		t.Fatalf("project not cached: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestCache(t *testing.T) {
 	}
 	later := time.Now().Add(time.Minute)
 	_ = os.Chtimes(env, later, later)
-	p3, _ := loadProject(dir)
+	p3, _ := loadProject(dir, nil)
 	if p3 == p1 || fmt.Sprint(p3.Environments["dev"].Variables["A"]) != "two" {
 		t.Errorf("changed environment not read again: %v", p3.Environments["dev"].Variables)
 	}

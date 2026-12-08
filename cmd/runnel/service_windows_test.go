@@ -178,9 +178,9 @@ func writeServiceProject(t *testing.T, dir string) {
 			"  - { id: start, type: core.start }\n  - { id: log, type: core.log, with: { message: tick } }\n" +
 			"links:\n  - { from: start, to: log }\n",
 		"triggers/tick.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\n" +
-			"target: workflows/tick.workflow.yaml\nwith:\n  every: 1s\n",
+			"workflow: tick\nwith:\n  every: 1s\n",
 		"triggers/tick-dev.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\n" +
-			"target: workflows/tick.workflow.yaml\nenvironment: dev\nwith:\n  every: 1s\n",
+			"workflow: tick\nenvironment: dev\nwith:\n  every: 1s\n",
 	}
 	writeFiles(t, dir, files)
 }

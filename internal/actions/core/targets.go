@@ -3,14 +3,12 @@ package core
 import (
 	"fmt"
 	"path"
-	"runtime"
 	"strings"
 )
 
-// Targets restricts the workflows or pipelines a call may reach when its path is only
-// known at run time (ADR 0008, Nachtrag S25b), e.g. [pipelines/import-*.pipeline.yaml].
-// The patterns refer to the project folder, like the path; empty: every file of the
-// project.
+// Targets restricts the workflows or pipelines a call may reach when its name is only
+// known at run time (ADR 0008, Nachtrag S25b), e.g. [import-*]. The patterns match
+// names (ADR 0032), not paths; empty: every workflow or pipeline of the project.
 
 // checkTargets checks the patterns of allowedTargets; patterns with ${…} or {{ … }}
 // are checked when the action runs.
@@ -19,36 +17,40 @@ func checkTargets(patterns []string) error {
 		if strings.Contains(p, "${") || strings.Contains(p, "{{") {
 			continue
 		}
-		if p == "" {
-			return fmt.Errorf("allowedTargets: empty pattern")
-		}
-		if _, err := path.Match(slashed(p), ""); err != nil {
-			return fmt.Errorf("allowedTargets: invalid pattern %q", p)
+		if err := checkPattern(p); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-// allowed checks a target against the patterns of allowedTargets; what is "workflow"
+// checkPattern checks one pattern of allowedTargets: a name with wildcards.
+func checkPattern(p string) error {
+	switch {
+	case p == "":
+		return fmt.Errorf("allowedTargets: empty pattern")
+	case strings.ContainsAny(p, `/\`) || strings.HasSuffix(p, ".yaml") || strings.HasSuffix(p, ".yml"):
+		return fmt.Errorf("allowedTargets: %q is a path; give names with wildcards, e.g. import-*", p)
+	}
+	if _, err := path.Match(p, ""); err != nil {
+		return fmt.Errorf("allowedTargets: invalid pattern %q", p)
+	}
+	return nil
+}
+
+// allowed checks a name against the patterns of allowedTargets; what is "workflow"
 // or "pipeline".
-func allowed(target string, patterns []string, what string) error {
+func allowed(name string, patterns []string, what string) error {
 	if len(patterns) == 0 {
 		return nil
 	}
-	t := slashed(target)
 	for _, p := range patterns {
-		p = slashed(p)
-		if runtime.GOOS == "windows" {
-			t, p = strings.ToLower(t), strings.ToLower(p)
+		if err := checkPattern(p); err != nil {
+			return err
 		}
-		if ok, _ := path.Match(p, t); ok {
+		if ok, _ := path.Match(p, strings.TrimSpace(name)); ok {
 			return nil
 		}
 	}
-	return fmt.Errorf("%s %s is not one of the allowed targets (%s)", what, target, strings.Join(patterns, ", "))
-}
-
-// slashed cleans a path for comparisons: / as separator, no ./ or ...
-func slashed(p string) string {
-	return path.Clean(strings.ReplaceAll(strings.TrimSpace(p), `\`, "/"))
+	return fmt.Errorf("%s %s is not one of the allowed targets (%s)", what, name, strings.Join(patterns, ", "))
 }

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/runnelhq/runnel/internal/action"
@@ -37,28 +38,27 @@ func callChain(chain []caller, last string) string {
 
 // workflows returns the runner for workflows called by the run of spec.
 func (spec Spec) workflows(envName string) action.WorkflowRunner {
-	chain := append(append([]caller(nil), spec.chain...), caller{file: check.Absolute(spec.file()), name: spec.Name})
+	chain := append(append([]caller(nil), spec.chain...), caller{file: check.Absolute(spec.file()), name: model.NameOf(spec.file())})
 	return func(ctx context.Context, call action.WorkflowCall) (map[string]any, error) {
-		file, name := check.Resolve(spec.ProjectDir, spec.file(), call.Path)
-		if err := check.InProject(spec.ProjectDir, file, "workflow", name); err != nil {
+		blocks, x, err := spec.resolve(model.KindWorkflow, call.Name)
+		if err != nil {
 			return nil, err
 		}
+		name, file := x.Name, filepath.FromSlash(blocks.File(x.Path))
 		abs := check.Absolute(file)
 		for _, c := range chain {
 			if c.file == abs {
 				return nil, fmt.Errorf("workflow %s calls itself (%s)", name, callChain(chain, name))
 			}
 		}
-		data, err := os.ReadFile(file)
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf("workflow file %s not found", name)
-		} else if err != nil {
-			return nil, fmt.Errorf("cannot read workflow file %s: %w", name, err)
+		data, err := readCalled(file, "workflow", name)
+		if err != nil {
+			return nil, err
 		}
 		child := Spec{
-			Name: name, Data: data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
+			Name: x.Path, Data: data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
 			Registry: spec.Registry, Transforms: spec.Transforms, Observer: forward(call.Log), File: file, chain: chain, strict: true,
-			Request: spec.Request, Respond: spec.Respond, Secrets: spec.Secrets,
+			Request: spec.Request, Respond: spec.Respond, Secrets: spec.Secrets, blocks: blocks,
 		}
 		p, err := Prepare(child)
 		if err != nil {
@@ -78,6 +78,31 @@ func (spec Spec) workflows(envName string) action.WorkflowRunner {
 		}
 		return nil, fmt.Errorf("workflow %s failed: %w", name, res.Err)
 	}
+}
+
+// resolve finds the workflow or pipeline a call names among the building blocks of the
+// run (ADR 0032); they are looked up now if Prepare did not.
+func (spec Spec) resolve(kind, name string) (*model.Blocks, model.Block, error) {
+	blocks := spec.blocks
+	if blocks == nil {
+		var err error
+		if blocks, err = model.ScanProject(BaseDir(spec.ProjectDir, spec.file())); err != nil {
+			return nil, model.Block{}, fmt.Errorf("cannot look up %s %q: %w", model.KindWord(kind), name, err)
+		}
+	}
+	x, err := blocks.Resolve(kind, name)
+	return blocks, x, err
+}
+
+// readCalled reads the file of a called workflow or pipeline (what) name.
+func readCalled(file, what, name string) ([]byte, error) {
+	data, err := os.ReadFile(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("unknown %s %q (its file was removed)", what, name)
+	} else if err != nil {
+		return nil, fmt.Errorf("cannot read %s %s: %w", what, name, err)
+	}
+	return data, nil
 }
 
 func onlyErrors(diags model.Errors) string {

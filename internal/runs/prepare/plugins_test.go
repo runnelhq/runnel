@@ -58,7 +58,7 @@ func pluginProject(t testing.TB) string {
 	for name, content := range map[string]string{
 		"project.yaml":                    "kind: Project\napiVersion: runnel/v1\nname: p\nvariables:\n  GREETING: hi\nsecretStore: inline\nsecrets:\n  crm-token: tok-12345\n",
 		"connections/crm.connection.yaml": "kind: Connection\napiVersion: runnel/v1\ntype: http\nwith:\n  baseUrl: https://crm.example.com/\n  auth: bearer\n  token: ${secret:crm-token}\n",
-		"triggers/hook.trigger.yaml":      "kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: workflows/plugin.workflow.yaml\nwith:\n  method: POST\n  path: /hook\n  auth:\n    token: ${env:HOOK_TOKEN}\n",
+		"triggers/hook.trigger.yaml":      "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: plugin\nwith:\n  method: POST\n  path: /hook\n  auth:\n    token: ${env:HOOK_TOKEN}\n",
 		"workflows/plugin.workflow.yaml":  pluginWorkflow,
 		"plugins/demo/demo.plugin.yaml":   "kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: demo\nexecutable: '" + exe + "'\n",
 	} {

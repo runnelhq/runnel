@@ -22,7 +22,7 @@ actions:
   - id: load
     type: core.run-pipeline
     with:
-      pipeline: pipelines/customers-to-crm.pipeline.yaml
+      pipeline: customers-to-crm
       params:
         FILE: "${INBOX}\\customers_${IMPORT_DATE}.csv"
     retry: { attempts: 3, backoff: 1m }

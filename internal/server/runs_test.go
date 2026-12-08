@@ -259,8 +259,8 @@ func TestRunLimit(t *testing.T) {
 func TestTriggers(t *testing.T) {
 	dir, s := newRunProject(t)
 	writeFile(t, filepath.Join(dir, "triggers", "often.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: cron\n"+
-		"target: workflows/wait.workflow.yaml\nenvironment: dev\nparams: { DELAY: 1ms }\nwith: { schedule: \"* * * * *\" }\n")
-	writeFile(t, filepath.Join(dir, "triggers", "bad.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: workflows/wait.workflow.yaml\n"+
+		"workflow: wait\nenvironment: dev\nparams: { DELAY: 1ms }\nwith: { schedule: \"* * * * *\" }\n")
+	writeFile(t, filepath.Join(dir, "triggers", "bad.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: wait\n"+
 		"with: { method: GET, path: /bad, auth: none, history: some }\n")
 	s.triggers.Reload()
 	rec := do(t, s, "GET", "/api/v1/triggers", "")
@@ -292,7 +292,7 @@ func TestFileTrigger(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "workflows", "file.workflow.yaml"), "kind: Workflow\napiVersion: runnel/v1\n"+
 		"parameters:\n  - { name: FILE, required: true }\nactions:\n  - { id: start, type: core.start }\n")
 	writeFile(t, filepath.Join(dir, "triggers", "inbox.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: file\n"+
-		"target: workflows/file.workflow.yaml\nwith: { folder: inbox, param: FILE }\n")
+		"workflow: file\nwith: { folder: inbox, param: FILE }\n")
 	writeFile(t, filepath.Join(dir, "inbox", "a.csv"), "x\n")
 	s.triggers.Reload()
 	if p := s.triggers.Problems(); len(p) != 0 {
@@ -317,7 +317,7 @@ func TestFileTrigger(t *testing.T) {
 func TestHTTPTrigger(t *testing.T) {
 	dir, s := newRunProject(t)
 	writeFile(t, filepath.Join(dir, "triggers", "hook.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: http\n"+
-		"target: workflows/wait.workflow.yaml\nenvironment: dev\nwith: { method: POST, path: /hooks/wait, auth: none }\n")
+		"workflow: wait\nenvironment: dev\nwith: { method: POST, path: /hooks/wait, auth: none }\n")
 	s.triggers.Reload()
 	if p := s.triggers.Problems(); len(p) != 0 {
 		t.Fatal(p)
@@ -364,7 +364,7 @@ parameters:
   - { name: ID, type: int, required: true }
 actions:
   - { id: start, type: core.start }
-  - { id: call, type: core.run-workflow, with: { workflow: workflows/item.workflow.yaml, params: { ID: "${ID}" } } }
+  - { id: call, type: core.run-workflow, with: { workflow: item, params: { ID: "${ID}" } } }
 links:
   - { from: start, to: call }
 `,
@@ -385,7 +385,7 @@ actions:
 		{"item", "item", "/items/{ID}"}, {"outer", "outer", "/outer/{ID}"}, {"sum", "sum", "/sum"},
 	} {
 		writeFile(t, filepath.Join(dir, "triggers", tr.name+".trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: http\n"+
-			"target: workflows/"+tr.target+".workflow.yaml\nwith: { method: POST, path: \""+tr.path+"\", auth: none, response: run, timeout: 5s, history: all }\n")
+			"workflow: "+tr.target+"\nwith: { method: POST, path: \""+tr.path+"\", auth: none, response: run, timeout: 5s, history: all }\n")
 	}
 	s.triggers.Reload()
 	if p := s.triggers.Problems(); len(p) != 0 {
@@ -444,7 +444,7 @@ links:
   - { from: big, to: none }
 `)
 	writeFile(t, filepath.Join(dir, "triggers", "big.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: http\n"+
-		"target: pipelines/big.pipeline.yaml\nwith: { method: POST, path: /orders/big, auth: none, response: run, timeout: 5s }\n")
+		"pipeline: big\nwith: { method: POST, path: /orders/big, auth: none, response: run, timeout: 5s }\n")
 	s.triggers.Reload()
 	if p := s.triggers.Problems(); len(p) != 0 {
 		t.Fatal(p)
@@ -485,7 +485,7 @@ links:
 func TestTriggerWaitAfterRunDropped(t *testing.T) {
 	_, s := newRunProject(t)
 	tr, err := model.ParseTrigger("triggers/api.trigger.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\ntype: http\n"+
-		"target: workflows/wait.workflow.yaml\nenvironment: dev\nwith: { method: POST, path: /api, auth: none, response: run }\n"))
+		"workflow: wait\nenvironment: dev\nwith: { method: POST, path: /api, auth: none, response: run }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -515,7 +515,7 @@ func TestTriggerWaitAfterRunDropped(t *testing.T) {
 // environment and parameters of the trigger.
 func TestRunTriggerTarget(t *testing.T) {
 	dir, s := newRunProject(t)
-	writeFile(t, filepath.Join(dir, "triggers", "hourly.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: interval\ntarget: workflows/wait.workflow.yaml\nenvironment: dev\nenabled: false\nparams:\n  DELAY: 1ms\nwith:\n  every: 1h\n")
+	writeFile(t, filepath.Join(dir, "triggers", "hourly.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: wait\nenvironment: dev\nenabled: false\nparams:\n  DELAY: 1ms\nwith:\n  every: 1h\n")
 	run := startRun(t, s, `{"trigger": "triggers/hourly.trigger.yaml"}`)
 	d := waitRun(t, s, run.ID, func(d runs.Detail) bool { return d.Status != runs.StatusRunning })
 	if d.Status != "succeeded" || d.Environment != "dev" || d.Trigger != "interval:hourly" || d.Log[len(d.Log)-1].Message != "done in dev" {
@@ -524,8 +524,15 @@ func TestRunTriggerTarget(t *testing.T) {
 	// Refused: other fields beside trigger, a file that is not a trigger, a trigger with problems, a missing one.
 	expect(t, do(t, s, "POST", "/api/v1/runs", `{"trigger": "triggers/hourly.trigger.yaml", "environment": "prod"}`), http.StatusBadRequest, "takes path, environment and params from the trigger")
 	expect(t, do(t, s, "POST", "/api/v1/runs", `{"trigger": "workflows/wait.workflow.yaml"}`), http.StatusBadRequest, "must be a trigger file")
-	writeFile(t, filepath.Join(dir, "triggers", "broken.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/wait.workflow.yaml\n")
+	writeFile(t, filepath.Join(dir, "triggers", "broken.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: wait\n")
 	expect(t, do(t, s, "POST", "/api/v1/runs", `{"trigger": "triggers/broken.trigger.yaml"}`), http.StatusUnprocessableEntity, `missing required field \"schedule\"`)
 	expect(t, do(t, s, "POST", "/api/v1/runs", `{"trigger": "triggers/gone.trigger.yaml"}`), http.StatusNotFound, "file not found")
+	// The target is a name of the project (ADR 0032): an unknown one is refused at its field.
+	writeFile(t, filepath.Join(dir, "triggers", "lost.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: wiat\nwith:\n  every: 1h\n")
+	rec := do(t, s, "POST", "/api/v1/runs", `{"trigger": "triggers/lost.trigger.yaml"}`)
+	expect(t, rec, http.StatusUnprocessableEntity, `unknown workflow \"wiat\" (did you mean \"wait\"?)`)
+	expect(t, rec, http.StatusUnprocessableEntity, `"path": "$.workflow"`)
+	writeFile(t, filepath.Join(dir, "triggers", "kind.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: interval\npipeline: wait\nwith:\n  every: 1h\n")
+	expect(t, do(t, s, "POST", "/api/v1/runs", `{"trigger": "triggers/kind.trigger.yaml"}`), http.StatusUnprocessableEntity, `unknown pipeline \"wait\" (wait is a workflow)`)
 	expect(t, do(t, s, "POST", "/api/v1/runs", `{"trigger": "../x.yaml"}`), http.StatusBadRequest, "")
 }

@@ -36,10 +36,12 @@ type connectionForm struct {
 // for cron the schedule in words with the next times.
 type triggerForm struct {
 	// Name is the file name (ADR 0032).
-	Name        string         `json:"name" yaml:"-"`
-	Type        string         `json:"type" yaml:"type"`
-	Description string         `json:"description,omitempty" yaml:"description"`
-	Target      string         `json:"target" yaml:"target"`
+	Name        string `json:"name" yaml:"-"`
+	Type        string `json:"type" yaml:"type"`
+	Description string `json:"description,omitempty" yaml:"description"`
+	// Workflow or Pipeline names what the trigger starts (ADR 0032).
+	Workflow    string         `json:"workflow,omitempty" yaml:"workflow"`
+	Pipeline    string         `json:"pipeline,omitempty" yaml:"pipeline"`
 	Environment string         `json:"environment,omitempty" yaml:"environment"`
 	Enabled     *bool          `json:"enabled,omitempty" yaml:"enabled"`
 	Params      map[string]any `json:"params" yaml:"params"`

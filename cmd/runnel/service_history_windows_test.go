@@ -130,7 +130,7 @@ func TestServiceHistoryAndLog(t *testing.T) {
 	// exits with 1 and names the file.
 	writeFiles(t, s.dir, map[string]string{
 		"triggers/tick.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\n" +
-			"target: workflows/missing.workflow.yaml\nwith:\n  every: 1s\n",
+			"workflow: missing\nwith:\n  every: 1s\n",
 	})
 	s.waitHealth(func(h health) bool { return h.Status == "degraded" })
 	out, code := s.try("health", "--service-name", s.name)

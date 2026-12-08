@@ -8,6 +8,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/expr"
+	"github.com/runnelhq/runnel/internal/model"
 )
 
 // core.run-pipeline runs a pipeline of the project and waits until it has finished,
@@ -22,7 +23,7 @@ var runPipelineDefinition = action.Definition{
 	Category:    action.CategoryExecution,
 	Label:       "Run Pipeline",
 	Description: "Runs a pipeline with parameters; output: the counts of its transforms",
-	Example:     "pipeline: pipelines/customers.pipeline.yaml\nparams:\n  BATCH: \"42\"\n",
+	Example:     "pipeline: customers\nparams:\n  BATCH: \"42\"\n",
 	Config:      runPipeline{},
 	New:         newRunPipeline,
 	Reference: action.Reference{
@@ -31,16 +32,16 @@ var runPipelineDefinition = action.Definition{
 			{Name: "output.errors", Type: "integer", Description: "Records that went to error links, in all transforms"},
 			{Name: "output.records", Type: "list", Description: "The records that reached core.to-result, each as an object"},
 		},
-		Errors: "Fails when the pipeline stops with an error or cannot be started (file outside the project folder or missing, parameter not declared or invalid), when the pipeline is not in allowedTargets and when records is not a list. Records on error links do not fail the action.",
+		Errors: "Fails when the pipeline stops with an error or cannot be started (unknown name, parameter not declared or invalid), when the pipeline is not in allowedTargets and when records is not a list. Records on error links do not fail the action.",
 		Limits: []string{"output.records holds at most maxRecords of core.to-result (default 100,000)."},
 	},
 }
 
 type runPipeline struct {
-	Pipeline string         `json:"pipeline" doc:"Pipeline file, relative to the project folder" schema:"required,example=pipelines/import.pipeline.yaml"`
+	Pipeline string         `json:"pipeline" doc:"Pipeline to run, by name (its file name without .pipeline.yaml)" schema:"required,example=import"`
 	Params   map[string]any `json:"params" doc:"Values for the parameters of the pipeline, by name"`
 	// AllowedTargets restricts a pipeline given by ${…} or {{ … }} (ADR 0008, Nachtrag S25b).
-	AllowedTargets []string `json:"allowedTargets" doc:"Pipeline files this action may call, with wildcards and relative to the project folder, e.g. pipelines/import-*.pipeline.yaml; for a pipeline given by a variable or expression"`
+	AllowedTargets []string `json:"allowedTargets" doc:"Names of the pipelines this action may call, with wildcards, e.g. import-*; for a pipeline given by a variable or expression"`
 	// Records is a list, usually from an expression; checked when the action runs. It was
 	// rows until R5b.
 	Records any `json:"records" doc:"Records for core.from-result in the pipeline: a list, e.g. {{ results.files.output }}; items that are not objects become a record with the field value"`
@@ -63,6 +64,9 @@ func (a *runPipeline) Execute(ctx context.Context, ec *action.ExecContext) (acti
 	}
 	if a.Pipeline == "" {
 		return action.Result{}, errors.New("no pipeline given")
+	}
+	if msg := model.CheckRefName(model.KindPipeline, a.Pipeline); msg != "" {
+		return action.Result{}, errors.New(msg)
 	}
 	if err := allowed(a.Pipeline, a.AllowedTargets, "pipeline"); err != nil {
 		return action.Result{}, err

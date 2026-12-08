@@ -163,11 +163,12 @@ func (v *validator) file(file string) error {
 		return fmt.Errorf("--environment %s: no project (%s) found for %s", v.opts.env, model.ProjectFile, file)
 	}
 	projectDir := ""
+	var blocks *model.Blocks
 	if root, found, _ := model.FindProjectDir(filepath.Dir(file)); found {
-		projectDir = root
+		projectDir, blocks = root, v.scan(root)
 	}
 	diags, err = check.Workflow(w, diags, check.WorkflowCheck{Variables: !found || p != nil, Project: p,
-		Env: v.opts.env, Params: v.params, Registry: v.registry, ProjectDir: projectDir, File: file})
+		Env: v.opts.env, Params: v.params, Registry: v.registry, ProjectDir: projectDir, File: file, Blocks: blocks})
 	if err != nil {
 		return err
 	}
@@ -216,7 +217,7 @@ func (v *validator) trigger(file string) error {
 	if err != nil {
 		return err
 	}
-	diags := triggers.CheckTrigger(t, p, root, userSecrets(), "")
+	diags := triggers.CheckTrigger(t, p, v.scan(root), userSecrets(), "")
 	diags.Sort()
 	v.report(diags)
 	return nil
@@ -233,11 +234,7 @@ func (v *validator) duplicate(file string) {
 	if err != nil || !found {
 		return
 	}
-	blocks, seen := v.blocks[root]
-	if !seen {
-		blocks, _ = model.ScanProject(root) // a folder that cannot be walked is reported with the project
-		v.blocks[root] = blocks
-	}
+	blocks := v.scan(root)
 	abs, err := filepath.Abs(file)
 	if err != nil {
 		return
@@ -249,6 +246,17 @@ func (v *validator) duplicate(file string) {
 	if others := blocks.Others(kind, name, filepath.ToSlash(rel)); len(others) > 0 {
 		v.report(model.Errors{{File: filepath.ToSlash(file), Msg: model.DuplicateName(kind, name, others)}})
 	}
+}
+
+// scan returns the building blocks of the project in root, walked on first use; nil if
+// the folder cannot be walked (reported with the project).
+func (v *validator) scan(root string) *model.Blocks {
+	blocks, seen := v.blocks[root]
+	if !seen {
+		blocks, _ = model.ScanProject(root)
+		v.blocks[root] = blocks
+	}
+	return blocks
 }
 
 // isTriggerFile reports whether a file is a trigger file (*.trigger.yaml, ADR 0032).
@@ -279,7 +287,7 @@ func (v *validator) project(dir string) (p *model.Project, found bool, err error
 		v.report(p.Warnings)
 		v.report(p.InlineSecretWarnings())
 		v.report(check.Connections(p, v.opts.env))
-		v.report(check.OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, p.Dir, ""))
+		v.report(check.OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, v.scan(root), ""))
 	}
 	v.projects[root] = p
 	return p, true, nil

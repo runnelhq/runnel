@@ -25,24 +25,30 @@ func (r *cliRun) onError(ctx context.Context, errOut io.Writer) {
 	}
 	f := *r.failure
 	r.failure = nil
-	file := filepath.Join(prepare.BaseDir(r.projectDir, r.file), filepath.FromSlash(f.Target))
-	data, err := os.ReadFile(file) //nolint:gosec // settings.onError of the project is checked to lie in the project (no .., not absolute)
+	dir := prepare.BaseDir(r.projectDir, r.file)
+	rel, err := runs.ErrorWorkflowFile(dir, f.Workflow)
 	if err != nil {
-		_, _ = fmt.Fprintf(errOut, "on error: %s could not be started: %v\n", f.Target, err)
+		_, _ = fmt.Fprintf(errOut, "on error: %s could not be started: %v\n", f.Workflow, err)
 		return
 	}
-	spec := runs.ErrorSpec(f, r.projectDir, file, data)
+	file := filepath.Join(dir, filepath.FromSlash(rel))
+	data, err := os.ReadFile(file) //nolint:gosec // a file of the project, found by the name of the workflow (ADR 0032)
+	if err != nil {
+		_, _ = fmt.Fprintf(errOut, "on error: %s could not be started: %v\n", f.Workflow, err)
+		return
+	}
+	spec := runs.ErrorSpec(f, r.projectDir, rel, file, data)
 	spec.Name, spec.Registry, spec.Transforms, spec.Secrets = filepath.ToSlash(file), actions.Builtin(), transforms.Builtin(), userSecrets()
 	var logger *runLogger
 	spec.Observer = func(e workflow.Event) { logger.event(e) }
 	m := runs.NewManager()
 	pend, p, err := m.PrepareRun(runPath(file, r.projectDir), spec)
 	if err != nil {
-		_, _ = fmt.Fprintf(errOut, "on error: %s could not be started: %v\n", f.Target, err)
+		_, _ = fmt.Fprintf(errOut, "on error: %s could not be started: %v\n", f.Workflow, err)
 		return
 	}
 	logger, _ = newRunLogger(r.out, r.opts, p.Workflow.Name, p.Env)
-	_, _ = fmt.Fprintf(errOut, "on error: started %s (run %s)\n", f.Target, pend.ID())
+	_, _ = fmt.Fprintf(errOut, "on error: started %s (run %s)\n", f.Workflow, pend.ID())
 	code := newCLIRun(m, pend, r.out, errOut, r.opts, r.projectDir, file, p.Project).execute(ctx, errOut)
 	result := workflow.Succeeded
 	if c, ok := errors.AsType[errExitCode](code); ok {
@@ -51,5 +57,5 @@ func (r *cliRun) onError(ctx context.Context, errOut io.Writer) {
 			result = workflow.Cancelled
 		}
 	}
-	_, _ = fmt.Fprintf(errOut, "on error: %s %s (run %s)\n", f.Target, result, pend.ID())
+	_, _ = fmt.Fprintf(errOut, "on error: %s %s (run %s)\n", f.Workflow, result, pend.ID())
 }

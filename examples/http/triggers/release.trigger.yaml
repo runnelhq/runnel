@@ -7,7 +7,7 @@ kind: Trigger
 apiVersion: runnel/v1
 description: Checks the latest release of a repository on request
 type: http
-target: workflows/release.workflow.yaml
+workflow: release
 with:
   method: POST
   path: /release            # REPO comes with the query, e.g. ?REPO=cli/cli

@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/runnelhq/runnel/internal/model"
@@ -103,11 +102,14 @@ func parseChecked[T interface{ Validate() model.Errors }](c *cache[checked[T]], 
 
 // loadProject loads the project, kept while its files are unchanged: project.yaml, the
 // environments, connections and plugin files, and the paths of the other building
-// blocks (whose names must be unique, ADR 0032).
-func loadProject(dir string) (*model.Project, error) {
-	blocks, err := model.ScanProject(dir)
-	if err != nil {
-		return model.LoadProject(dir) // the error of the project, e.g. a missing project.yaml
+// blocks (whose names must be unique, ADR 0032). blocks are those of the project folder
+// if known; nil: it is walked.
+func loadProject(dir string, blocks *model.Blocks) (*model.Project, error) {
+	if blocks == nil || blocks.Dir != dir {
+		var err error
+		if blocks, err = model.ScanProject(dir); err != nil {
+			return model.LoadProject(dir) // the error of the project, e.g. a missing project.yaml
+		}
 	}
 	return projectCache.get(projectStamp(blocks), blocks.LoadProject)
 }
@@ -140,24 +142,24 @@ func projectStamp(blocks *model.Blocks) string {
 // workflow or pipeline; "runnel validate" shows why.
 var ErrHasErrors = errors.New("the file has errors")
 
-// ReadParameters reads the workflow or pipeline rel of the project (by its file name)
-// and returns its parameters and a description for messages, e.g. "workflow
-// workflows/a.workflow.yaml". Errors: fs.ErrNotExist, ErrHasErrors or a read error.
-func ReadParameters(projectDir, rel string) ([]model.Parameter, string, error) {
-	data, err := os.ReadFile(filepath.Join(projectDir, filepath.FromSlash(rel)))
+// ReadParameters reads the workflow or pipeline x of the project in dir and returns its
+// parameters and a description for messages, e.g. "workflow import". Errors:
+// fs.ErrNotExist, ErrHasErrors or a read error.
+func ReadParameters(dir string, x model.Block) ([]model.Parameter, string, error) {
+	file := filepath.Join(dir, filepath.FromSlash(x.Path))
+	data, err := os.ReadFile(file)
+	what := model.KindWord(x.Kind) + " " + x.Name
 	if err != nil {
-		return nil, "", err
+		return nil, what, err
 	}
-	if strings.HasSuffix(rel, ".pipeline.yaml") {
-		what := "pipeline " + rel
-		pl, _, err := parsePipeline(rel, data)
+	if x.Kind == model.KindPipeline {
+		pl, _, err := parsePipeline(file, data)
 		if err != nil {
 			return nil, what, ErrHasErrors
 		}
 		return pl.Parameters, what, nil
 	}
-	what := "workflow " + rel
-	w, _, err := parseWorkflow(rel, data)
+	w, _, err := parseWorkflow(file, data)
 	if err != nil {
 		return nil, what, ErrHasErrors
 	}

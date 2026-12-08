@@ -185,14 +185,19 @@ func TestRunSubWorkflowsExample(t *testing.T) {
 	}
 
 	code, out, _ = run(t, "run", "--param", "SOUTH_ORDERS=500", "examples/sub-workflows/workflows/nightly.workflow.yaml")
-	if code != 1 || !strings.Contains(out, "[failed] Import failed: workflow workflows/import-region.workflow.yaml failed: 500 orders in region south") {
+	if code != 1 || !strings.Contains(out, "[failed] Import failed: workflow import-region failed: 500 orders in region south") {
 		t.Errorf("too many orders: exit code %d:\n%s", code, out)
 	}
 
 	// allowedTargets: the workflow from the parameter must be one of the import workflows.
-	code, out, _ = run(t, "run", "--param", "IMPORT=workflows/nightly.workflow.yaml", "examples/sub-workflows/workflows/nightly.workflow.yaml")
-	if code != 1 || !strings.Contains(out, "[failed] Import failed: workflow workflows/nightly.workflow.yaml is not one of the allowed targets (workflows/import-*.workflow.yaml)") {
+	code, out, _ = run(t, "run", "--param", "IMPORT=nightly", "examples/sub-workflows/workflows/nightly.workflow.yaml")
+	if code != 1 || !strings.Contains(out, "[failed] Import failed: workflow nightly is not one of the allowed targets (import-*)") {
 		t.Errorf("not allowed: exit code %d:\n%s", code, out)
+	}
+	// A path instead of the name (ADR 0032).
+	code, out, _ = run(t, "run", "--param", "IMPORT=workflows/nightly.workflow.yaml", "examples/sub-workflows/workflows/nightly.workflow.yaml")
+	if code != 1 || !strings.Contains(out, `[failed] Import failed: workflow "workflows/nightly.workflow.yaml" is a path; use the name: nightly`) {
+		t.Errorf("path: exit code %d:\n%s", code, out)
 	}
 }
 

@@ -78,9 +78,9 @@ func getMetrics(t *testing.T, s *Server, target string) map[string]string {
 func TestMetrics(t *testing.T) {
 	s := healthServer(t, Options{}, map[string]string{
 		"workflows/broken.workflow.yaml": failingWorkflow,
-		"triggers/nightly.trigger.yaml":  "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/broken.workflow.yaml\nwith: { schedule: \"0 3 * * *\" }\n",
-		"triggers/off.trigger.yaml":      "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nenabled: false\ntarget: workflows/wait.workflow.yaml\nwith: { every: 1h }\n",
-		"triggers/bad.trigger.yaml":      "kind: Trigger\napiVersion: runnel/v1\ntype: interval\ntarget: workflows/missing.workflow.yaml\nwith: { every: 1h }\n",
+		"triggers/nightly.trigger.yaml":  "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: broken\nwith: { schedule: \"0 3 * * *\" }\n",
+		"triggers/off.trigger.yaml":      "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nenabled: false\nworkflow: wait\nwith: { every: 1h }\n",
+		"triggers/bad.trigger.yaml":      "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: missing\nwith: { every: 1h }\n",
 	})
 	m := getMetrics(t, s, "/api/v1/metrics")
 	for key, want := range map[string]string{
@@ -214,7 +214,7 @@ func BenchmarkMetrics(b *testing.B) {
 	writeFile(b, filepath.Join(dir, "workflows", "w.workflow.yaml"), workflowYAML)
 	for _, name := range []string{"a", "b", "c", "d"} {
 		writeFile(b, filepath.Join(dir, "triggers", name+".trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1"+
-			"\ntype: interval\ntarget: workflows/w.workflow.yaml\nwith: { every: 1h }\n")
+			"\ntype: interval\nworkflow: w\nwith: { every: 1h }\n")
 	}
 	s, err := New(Options{Dir: dir, Registry: actions.Builtin(), UI: fstest.MapFS{}, HistoryDir: b.TempDir()})
 	if err != nil {

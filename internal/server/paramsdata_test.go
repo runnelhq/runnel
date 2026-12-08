@@ -27,7 +27,7 @@ actions:
   - { id: start, type: core.start }
 `)
 	writeFile(t, filepath.Join(dir, "triggers", "echo.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: http\n"+
-		"target: workflows/echo.workflow.yaml\nparams: { FIXED: \"${env:RUNNEL_K22_FIXED}\" }\n"+
+		"workflow: echo\nparams: { FIXED: \"${env:RUNNEL_K22_FIXED}\" }\n"+
 		"with: { method: GET, path: /echo, auth: none, response: run, timeout: 5s }\n")
 	s.triggers.Reload()
 	if p := s.triggers.Problems(); len(p) != 0 {

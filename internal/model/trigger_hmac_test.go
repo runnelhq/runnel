@@ -12,7 +12,7 @@ import (
 const hmacSource = `kind: Trigger
 apiVersion: runnel/v1
 type: http
-target: workflows/hook.workflow.yaml
+workflow: hook
 with:
   method: POST
   path: /hooks/stripe
@@ -43,7 +43,7 @@ func TestParseHMACTrigger(t *testing.T) {
 	}
 
 	// Defaults; the secret from an environment variable, which plugins do not get.
-	src := "kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: workflows/hook.workflow.yaml\nwith:\n  method: POST\n  path: /gh\n" +
+	src := "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: hook\nwith:\n  method: POST\n  path: /gh\n" +
 		"  auth: { hmac: { secret: \"${env:RUNNEL_TEST_HMAC}\", header: X-Hub-Signature-256, prefix: \"sha256=\" } }\n"
 	tr, err = ParseTrigger("triggers/gh.trigger.yaml", []byte(src))
 	if err != nil {
@@ -101,7 +101,7 @@ func TestParseHMACTrigger(t *testing.T) {
 		}
 	}
 	// hmac that is not a map
-	if _, err := ParseTrigger("t.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: w.workflow.yaml\nwith:\n  method: POST\n  path: /x\n  auth: { hmac: text }\n")); err == nil ||
+	if _, err := ParseTrigger("t.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: w\nwith:\n  method: POST\n  path: /x\n  auth: { hmac: text }\n")); err == nil ||
 		!strings.Contains(err.Error(), "hmac must be a map with secret and header") {
 		t.Errorf("hmac text: %v", err)
 	}

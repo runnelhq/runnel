@@ -46,7 +46,7 @@ type PipelineSettings struct {
 	// become errors (ADR 0007).
 	Strict bool `yaml:"strict,omitempty" json:"strict,omitempty"`
 	// OnError is the workflow started when a run fails (ADR 0027); see WorkflowSettings.
-	OnError string `yaml:"onError,omitempty" json:"onError,omitempty" doc:"Workflow started when a run of this pipeline fails, relative to the project; none: no error workflow; empty: the one of project.yaml"`
+	OnError string `yaml:"onError,omitempty" json:"onError,omitempty" doc:"Workflow started when a run of this pipeline fails, by name; none: no error workflow; empty: the one of project.yaml"`
 	// MaxErrors stops the run when more records than this went to the error links of
 	// all transforms together (S17d); empty: no limit.
 	MaxErrors Limit `yaml:"maxErrors,omitempty" json:"maxErrors,omitempty"`
@@ -223,7 +223,7 @@ func (p *Pipeline) validate() error {
 	if _, _, err := st.MaxErrors.Value(); err != nil {
 		add("$.settings.maxErrors", "settings.maxErrors: %v", err)
 	}
-	if msg := CheckOnErrorPath(st.OnError); msg != "" {
+	if msg := CheckOnErrorName(st.OnError); msg != "" {
 		add("$.settings.onError", "%s", msg)
 	}
 	if st.BatchSize > 0 && st.BufferSize > 0 && st.BufferSize < st.BatchSize {

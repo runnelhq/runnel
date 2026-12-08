@@ -36,13 +36,13 @@ type ExecContext struct {
 	// with variables and secrets resolved for the environment of the run; nil where
 	// connections are not supported. Its values must not be logged.
 	Connection connection.Resolver
-	// RunWorkflow runs another workflow of the project (core.run-workflow) and returns
+	// RunWorkflow runs another workflow of the project by name (core.run-workflow) and returns
 	// its outputs; nil where the caller of the engine does not support it.
-	RunWorkflow func(ctx context.Context, path string, params map[string]string) (map[string]any, error)
-	// RunPipeline runs a pipeline of the project (core.run-pipeline) and returns its
+	RunWorkflow func(ctx context.Context, name string, params map[string]string) (map[string]any, error)
+	// RunPipeline runs a pipeline of the project by name (core.run-pipeline) and returns its
 	// result (the counts of its transforms and its result records); nil where it is
 	// not supported. rows are passed to core.from-result.
-	RunPipeline func(ctx context.Context, path string, params map[string]string, rows []map[string]any) (map[string]any, error)
+	RunPipeline func(ctx context.Context, name string, params map[string]string, rows []map[string]any) (map[string]any, error)
 	// Respond answers the waiting caller of an http trigger (http.response, S38b1); nil
 	// if the run has no waiting caller.
 	Respond Responder
@@ -89,8 +89,9 @@ type Responder func(Response) bool
 
 // WorkflowCall is a call of another workflow from an action (core.run-workflow).
 type WorkflowCall struct {
-	// Path of the workflow file as written in the action (relative to the project).
-	Path   string
+	// Name of the workflow or pipeline as given in the action (ADR 0032), resolved
+	// against the building blocks of the project.
+	Name   string
 	Params map[string]string
 	// Log writes to the log of the calling action.
 	Log func(level slog.Level, msg string)

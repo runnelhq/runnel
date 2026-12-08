@@ -14,29 +14,49 @@ import (
 	"github.com/runnelhq/runnel/internal/runs/prepare"
 )
 
-// TargetParams reads the target of a trigger and returns its parameters and a
-// description such as "workflow workflows/a.workflow.yaml"; the error is located at
-// the target of the trigger.
-func TargetParams(t *model.Trigger, projectDir string) ([]model.Parameter, string, error) {
-	params, what, err := prepare.ReadParameters(projectDir, t.Target)
+// TargetParams finds the target of a trigger among the building blocks of the project
+// (ADR 0032), keeps its file in the trigger (TargetFile) and returns its parameters and
+// a description such as "workflow import"; the error is located at the field that names
+// the target.
+func TargetParams(t *model.Trigger, blocks *model.Blocks) ([]model.Parameter, string, error) {
+	x, err := t.ResolveTarget(blocks)
+	if err != nil {
+		return nil, "", err
+	}
+	return readTargetParams(t, blocks.Dir, x)
+}
+
+// loadedTargetParams is TargetParams for the target found when the trigger was loaded,
+// in the project folder dir; it does not change the trigger.
+func loadedTargetParams(t *model.Trigger, dir string) ([]model.Parameter, string, error) {
+	kind, name := t.Target()
+	if t.TargetFile() == "" {
+		return nil, "", t.ErrorAt(t.TargetField(), "%s %s was not found when the trigger was loaded", model.KindWord(kind), name)
+	}
+	return readTargetParams(t, dir, model.Block{Kind: kind, Name: name, Path: t.TargetFile()})
+}
+
+func readTargetParams(t *model.Trigger, dir string, x model.Block) ([]model.Parameter, string, error) {
+	params, what, err := prepare.ReadParameters(dir, x)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return nil, "", t.ErrorAt("$.target", "target %s not found in the project", t.Target)
+		return nil, "", t.ErrorAt(t.TargetField(), "%s not found in the project (its file was removed)", what)
 	case errors.Is(err, prepare.ErrHasErrors):
-		return nil, what, t.ErrorAt("$.target", "%s has errors; check it with \"runnel validate\"", what)
+		return nil, what, t.ErrorAt(t.TargetField(), "%s has errors; check it with \"runnel validate\"", what)
 	case err != nil:
-		return nil, "", t.ErrorAt("$.target", "cannot read target %s: %v", t.Target, err)
+		return nil, "", t.ErrorAt(t.TargetField(), "cannot read %s: %v", what, err)
 	}
 	return params, what, nil
 }
 
 // CheckTrigger checks what a trigger refers to (roadmap S37): the target exists in the
-// project and has no errors, the environment exists and the parameters fit the target
-// like those of a call (CheckCalls). p is the project of the trigger; it may be nil if
-// the project could not be loaded. local is the store local the trigger reads its
-// secrets from (ADR 0022); nil: not available. env is the environment of the server
-// (ADR 0031), which a trigger without one runs with; empty: the default environment.
-func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string, local model.LocalSecrets, env string) model.Errors {
+// project (blocks, its building blocks) and has no errors, the environment exists and
+// the parameters fit the target like those of a call (CheckCalls). p is the project of
+// the trigger; it may be nil if the project could not be loaded. local is the store
+// local the trigger reads its secrets from (ADR 0022); nil: not available. env is the
+// environment of the server (ADR 0031), which a trigger without one runs with; empty:
+// the default environment. It keeps the file of the target in the trigger (TargetFile).
+func CheckTrigger(t *model.Trigger, p *model.Project, blocks *model.Blocks, local model.LocalSecrets, env string) model.Errors {
 	var errs model.Errors
 	if p != nil && t.Environment != "" && p.Environments[t.Environment] == nil {
 		names := p.EnvironmentNames()
@@ -48,7 +68,7 @@ func CheckTrigger(t *model.Trigger, p *model.Project, projectDir string, local m
 	}
 	errs = append(errs, checkCatchUp(t)...)
 	t.UseSecrets(model.SecretLookup(p, triggerEnvironment(t, p, env), local))
-	params, what, err := TargetParams(t, projectDir)
+	params, what, err := TargetParams(t, blocks)
 	if located, ok := errors.AsType[*model.Error](err); ok {
 		return append(errs, located)
 	}

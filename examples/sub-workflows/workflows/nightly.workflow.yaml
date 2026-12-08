@@ -1,10 +1,11 @@
 # Sub-workflows. Run it with:
 #   runnel run -v examples/sub-workflows/workflows/nightly.workflow.yaml
 #   runnel run -v --param SOUTH_ORDERS=500 examples/sub-workflows/workflows/nightly.workflow.yaml
-# - "north" and "south" call import-region.workflow.yaml, each with its own parameters;
-#   the path is relative to the project folder.
+# - "north" and "south" call the workflow import-region (workflows/import-region.workflow.yaml),
+#   each with its own parameters; a workflow is called by its name, the file name without
+#   .workflow.yaml, wherever the file lies in the project.
 # - "south" takes the workflow from the parameter IMPORT; allowedTargets lets it call only
-#   workflows/import-*.workflow.yaml, e.g. not nightly itself when IMPORT comes from outside.
+#   the workflows named import-*, e.g. not nightly itself when IMPORT comes from outside.
 # - "report" and the output TOTAL use the outputs of the called workflows.
 # - With more than 100 orders the called workflow aborts, "south" fails and the
 #   failure link reports it.
@@ -15,8 +16,8 @@ parameters:
     type: int
     default: "25"
   - name: IMPORT
-    description: Workflow that imports the south; one of workflows/import-*.workflow.yaml
-    default: workflows/import-region.workflow.yaml
+    description: Workflow that imports the south; one of the workflows import-*
+    default: import-region
 outputs:
   - name: TOTAL
     type: int
@@ -27,7 +28,7 @@ actions:
   - id: north
     type: core.run-workflow
     with:
-      workflow: workflows/import-region.workflow.yaml
+      workflow: import-region
       params:
         REGION: north
         ORDERS: 12
@@ -35,7 +36,7 @@ actions:
     type: core.run-workflow
     with:
       workflow: ${IMPORT}
-      allowedTargets: [workflows/import-*.workflow.yaml]
+      allowedTargets: [import-*]
       params:
         REGION: south
         ORDERS: ${SOUTH_ORDERS}

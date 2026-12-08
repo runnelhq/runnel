@@ -64,13 +64,13 @@ func errorRuns(t *testing.T, s *Server, n int) []runs.Run {
 func TestOnError(t *testing.T) {
 	dir, s := newRunProject(t)
 	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\n"+
-		"settings:\n  maxConcurrentRuns: 1\n  onError: workflows/report.workflow.yaml\n")
+		"settings:\n  maxConcurrentRuns: 1\n  onError: report\n")
 	writeFile(t, filepath.Join(dir, "workflows", "fail.workflow.yaml"), failWorkflow)
 	writeFile(t, filepath.Join(dir, "workflows", "report.workflow.yaml"), reportWorkflow)
 	trigger := func(params string) *model.Trigger {
 		t.Helper()
 		tr, err := model.ParseTrigger("triggers/nightly.trigger.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\ntype: cron\n"+
-			"target: workflows/fail.workflow.yaml\nenvironment: dev\n"+params+"with: { schedule: \"0 3 * * *\" }\n"))
+			"workflow: fail\nenvironment: dev\n"+params+"with: { schedule: \"0 3 * * *\" }\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -81,7 +81,7 @@ func TestOnError(t *testing.T) {
 	run := startRun(t, s, `{"path": "workflows/fail.workflow.yaml", "params": {"WHO": "me"}}`)
 	waitRun(t, s, run.ID, func(d runs.Detail) bool { return d.Status != runs.StatusRunning })
 	writeFile(t, filepath.Join(dir, "triggers", "nightly.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: cron\n"+
-		"target: workflows/fail.workflow.yaml\nenvironment: dev\nparams: { WHO: me }\nwith: { schedule: \"0 3 * * *\" }\n")
+		"workflow: fail\nenvironment: dev\nparams: { WHO: me }\nwith: { schedule: \"0 3 * * *\" }\n")
 	run = startRun(t, s, `{"trigger": "triggers/nightly.trigger.yaml"}`)
 	waitRun(t, s, run.ID, func(d runs.Detail) bool { return d.Status != runs.StatusRunning })
 
@@ -151,10 +151,10 @@ func TestOnErrorFails(t *testing.T) {
 			done <- struct{}{}
 		}
 	}
-	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\nsettings:\n  onError: workflows/fail.workflow.yaml\n")
+	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\nsettings:\n  onError: fail\n")
 	writeFile(t, filepath.Join(dir, "workflows", "fail.workflow.yaml"), strings.Replace(failWorkflow, "required: true", "default: x", 1))
 	tr, err := model.ParseTrigger("triggers/t.trigger.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\ntype: interval\n"+
-		"target: workflows/fail.workflow.yaml\nwith: { every: 1h }\n"))
+		"workflow: fail\nwith: { every: 1h }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestOnErrorFails(t *testing.T) {
 		t.Fatal("no warning")
 	}
 	_ = s.Drain(context.Background())
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "on error: workflows/fail.workflow.yaml (run ") || !strings.Contains(warnings[0], "failed: broken for x") {
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "on error: fail (run ") || !strings.Contains(warnings[0], "failed: broken for x") {
 		t.Errorf("warnings %q", warnings)
 	}
 	errorRuns(t, s, 1)

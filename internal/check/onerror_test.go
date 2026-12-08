@@ -25,7 +25,15 @@ func TestCheckOnError(t *testing.T) {
 	write("ok.workflow.yaml", head+"parameters:\n  - { name: FAILED_RUN, type: string, required: true }\n  - { name: X, default: a }\n")
 	write("extra.workflow.yaml", head+"parameters:\n  - { name: TO, required: true }\n")
 	write("typed.workflow.yaml", head+"parameters:\n  - { name: FAILED_STARTED, type: int }\n")
-	self := write("self.workflow.yaml", head)
+	write("self.workflow.yaml", head)
+	_ = os.MkdirAll(filepath.Join(dir, "pipelines"), 0o755)
+	if err := os.WriteFile(filepath.Join(dir, "pipelines", "count.pipeline.yaml"), []byte("kind: Pipeline\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	blocks, err := model.ScanProject(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	at := func(path, format string, args ...any) *model.Error {
 		return &model.Error{Path: path, Msg: fmt.Sprintf(format, args...)}
 	}
@@ -33,15 +41,19 @@ func TestCheckOnError(t *testing.T) {
 		return &model.Error{Path: path, Severity: model.SeverityWarning, Msg: fmt.Sprintf(format, args...)}
 	}
 	for _, c := range []struct{ value, self, want string }{
+		{"ok", "", ""},
+		{"none", "self", ""},
+		{"missing", "", `onError: unknown workflow "missing"`},
+		{"extr", "", `onError: unknown workflow "extr" (did you mean "extra"?)`},
+		{"count", "", `onError: unknown workflow "count" (count is a pipeline)`},
+		{"extra", "", "error workflow extra: required parameter TO is not given; an error workflow only gets FAILED_RUN"},
+		{"typed", "", "parameter FAILED_STARTED must be of type string, not int"},
+		{"self", "self", "warning: onError names this workflow itself; it is ignored here"},
+		// The syntax is checked with the file.
 		{"workflows/ok.workflow.yaml", "", ""},
-		{"none", self, ""},
-		{"workflows/missing.workflow.yaml", "", "error workflow workflows/missing.workflow.yaml not found"},
-		{"workflows/extra.workflow.yaml", "", "required parameter TO is not given; an error workflow only gets FAILED_RUN"},
-		{"workflows/typed.workflow.yaml", "", "parameter FAILED_STARTED must be of type string, not int"},
-		{"workflows/self.workflow.yaml", self, "warning: onError names this workflow itself; it is ignored here"},
 	} {
 		got := ""
-		for _, e := range OnError(at, warn, c.value, dir, c.self) {
+		for _, e := range OnError(at, warn, c.value, blocks, c.self) {
 			if e.Path != "$.settings.onError" {
 				t.Errorf("%s: path %s", c.value, e.Path)
 			}

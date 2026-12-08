@@ -30,7 +30,7 @@ func (api *API) validateKind(kind, name string, data []byte) (model.Errors, erro
 	case "project":
 		var p *model.Project
 		if p, err = model.ReadProject(name, data, api.environmentExists); err == nil {
-			return append(p.InlineSecretWarnings(), check.OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, api.Proj.Dir, "")...), nil
+			return append(p.InlineSecretWarnings(), check.OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, check.Blocks(api.Proj.Dir, ""), "")...), nil
 		}
 	case "environment":
 		var env *model.Environment
@@ -48,8 +48,12 @@ func (api *API) validateKind(kind, name string, data []byte) (model.Errors, erro
 	case "trigger":
 		var t *model.Trigger
 		if t, err = model.ParseTrigger(name, data); err == nil {
-			p, _ := model.LoadProject(api.Proj.Dir)
-			return triggers.CheckTrigger(t, p, api.Proj.Dir, api.Secrets, api.Proj.Environment), nil
+			blocks := check.Blocks(api.Proj.Dir, "")
+			var p *model.Project
+			if blocks != nil {
+				p, _ = blocks.LoadProject()
+			}
+			return triggers.CheckTrigger(t, p, blocks, api.Secrets, api.Proj.Environment), nil
 		}
 	}
 	return nil, err

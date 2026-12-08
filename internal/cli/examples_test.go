@@ -95,7 +95,7 @@ func TestExampleTypos(t *testing.T) {
 		{
 			"W42", "pipelines", "workflows/import.workflow.yaml", "        BATCH: ${BATCH}\n", "        BATCH: ${BATCH}\n        BATCHES: 1\n",
 			[]string{"import.workflow.yaml:", "error:",
-				"parameter BATCHES is not declared by pipeline pipelines/customers.pipeline.yaml (declared: BATCH, OUTPUT, REJECTED)"},
+				"parameter BATCHES is not declared by pipeline customers (declared: BATCH, OUTPUT, REJECTED)"},
 		},
 	} {
 		t.Run(tt.test, func(t *testing.T) {

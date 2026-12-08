@@ -1,7 +1,8 @@
 # Error workflow (ADR 0027): reports a failed run. Runnel starts it after a run of a
-# trigger, of the Windows service or of "runnel run" fails, once project.yaml names it:
+# trigger, of the Windows service or of "runnel run" fails, once project.yaml names it
+# (by name, the file name without .workflow.yaml):
 #   settings:
-#     onError: workflows/on-error.workflow.yaml
+#     onError: on-error
 # A workflow or pipeline can name another one, or turn it off with "onError: none".
 # In the editor: "On error" in the form of project.yaml and in the settings of a
 # workflow or pipeline. Runs in the editor start no error workflow.

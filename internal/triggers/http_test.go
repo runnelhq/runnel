@@ -34,7 +34,7 @@ actions:
 `
 
 func httpTrigger(_, method, path, extra string) string {
-	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: workflows/api.workflow.yaml\n%swith:\n  method: %s\n  path: %s\n", extra, method, path)
+	return fmt.Sprintf("kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: api\n%swith:\n  method: %s\n  path: %s\n", extra, method, path)
 }
 
 func httpSetup(t *testing.T) (*fake, *Scheduler) {
@@ -142,7 +142,7 @@ func TestHTTPTriggerLimits(t *testing.T) {
 	write(t, dir, "workflows/api.workflow.yaml", apiTarget)
 	s.Reload()
 	open := call{method: "GET", path: "/open"}
-	if w := open.do(s); w.Code != 400 || !strings.Contains(w.Body.String(), "missing required parameter ID of workflow workflows/api.workflow.yaml") {
+	if w := open.do(s); w.Code != 400 || !strings.Contains(w.Body.String(), "missing required parameter ID of workflow api") {
 		t.Errorf("missing: %d %s", w.Code, w.Body)
 	}
 	open.path = "/open?ID=1"
@@ -166,7 +166,7 @@ func TestHTTPTriggerLimits(t *testing.T) {
 			t.Errorf("%v: %d %s", c.err, w.Code, w.Body)
 		}
 	}
-	if !strings.Contains(strings.Join(f.logs, "\n"), `trigger "open": workflows/api.workflow.yaml was not started: broken`) {
+	if !strings.Contains(strings.Join(f.logs, "\n"), `trigger "open": workflow api was not started: broken`) {
 		t.Errorf("logs %v", f.logs)
 	}
 }
@@ -388,7 +388,7 @@ func TestHTTPResponseRun(t *testing.T) {
 // core.from-result (S38c). An answer with whenEmpty is sent only if no other comes.
 func TestHTTPPipeline(t *testing.T) {
 	dir, f, s, _ := setup(t, map[string]string{
-		"load.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: pipelines/load.pipeline.yaml\n" +
+		"load.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: http\npipeline: load\n" +
 			"with:\n  method: POST\n  path: /load\n  auth: none\n  response: run\n  timeout: 1s\n",
 	})
 	write(t, dir, "pipelines/load.pipeline.yaml", "kind: Pipeline\napiVersion: runnel/v1\nparameters:\n  - { name: MODE }\n"+

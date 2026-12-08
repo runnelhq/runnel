@@ -27,9 +27,12 @@ type WorkflowCheck struct {
 
 	Registry *action.Registry
 	// ProjectDir and File locate the workflow for the calls of other workflows and
-	// pipelines (Calls).
+	// pipelines (Calls) and its error workflow.
 	ProjectDir string
 	File       string
+	// Blocks are the building blocks names refer to (ADR 0032); nil: those of
+	// ProjectDir, or of the folder of File without a project (see Blocks).
+	Blocks *model.Blocks
 }
 
 // Workflow checks a workflow beyond its fields, like before a run: its variables,
@@ -59,11 +62,15 @@ func Workflow(w *model.Workflow, diags model.Errors, c WorkflowCheck) (model.Err
 	}
 	diags = append(diags, DeprecatedInWorkflow(w, c.Registry)...)
 	diags = append(diags, ResultWithJoins(w)...)
+	blocks := c.Blocks
+	if blocks == nil {
+		blocks = Blocks(c.ProjectDir, c.File)
+	}
 	if !diags.HasErrors() {
 		diags = append(diags, workflow.Check(w, workflow.Options{Registry: c.Registry})...)
-		diags = append(diags, Calls(w, c.ProjectDir, c.File)...)
+		diags = append(diags, Calls(w, blocks, c.File)...)
 	}
-	diags = append(diags, OnError(w.ErrorAt, w.WarningAt, w.Settings.OnError, c.ProjectDir, c.File)...)
+	diags = append(diags, OnError(w.ErrorAt, w.WarningAt, w.Settings.OnError, blocks, w.Name)...)
 	diags.Sort()
 	return diags, nil
 }
@@ -80,7 +87,7 @@ func Pipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registr
 	diags = append(diags, p.CheckScript(TransformScriptField(registry))...)
 	if project != nil {
 		diags = append(diags, checkConnectionRefs(PipelineSteps(p, registry), project)...)
-		diags = append(diags, OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, project.Dir, "")...)
+		diags = append(diags, OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, Blocks(project.Dir, ""), "")...)
 	}
 	diags = append(diags, DeprecatedInPipeline(p, registry)...)
 	if !diags.HasErrors() && registry != nil {

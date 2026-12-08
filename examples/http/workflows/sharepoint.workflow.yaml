@@ -30,7 +30,7 @@ actions:
     type: core.run-workflow
     forEach: "{{ params.PATHS }}"
     with:
-      workflow: workflows/sharepoint-file.workflow.yaml
+      workflow: sharepoint-file
       params:
         PATH: "{{ row }}"
   - id: report

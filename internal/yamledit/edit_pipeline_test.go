@@ -73,8 +73,8 @@ func TestEditPipelineSetAndRename(t *testing.T) {
 	if !strings.Contains(got, "apiVersion: runnel/v1\nsettings:\n  strict: true\ntransforms:\n") {
 		t.Errorf("settings:\n%s", got)
 	}
-	got = editPipeline(t, got, PipelineEdit{SetPipeline: []WorkflowField{{Field: "settings.onError", Value: "workflows/on-error.workflow.yaml"}}})
-	if !strings.Contains(got, "settings:\n  strict: true\n  onError: workflows/on-error.workflow.yaml\ntransforms:\n") {
+	got = editPipeline(t, got, PipelineEdit{SetPipeline: []WorkflowField{{Field: "settings.onError", Value: "on-error"}}})
+	if !strings.Contains(got, "settings:\n  strict: true\n  onError: on-error\ntransforms:\n") {
 		t.Errorf("settings.onError:\n%s", got)
 	}
 	got = editPipeline(t, pipelineSource, PipelineEdit{Rename: map[string]string{"types": "convert"}})

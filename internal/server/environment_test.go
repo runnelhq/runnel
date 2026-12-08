@@ -13,7 +13,7 @@ import (
 	"github.com/runnelhq/runnel/internal/runs"
 )
 
-const envTrigger = "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/import.workflow.yaml\n%swith: { schedule: \"0 6 * * *\" }\n"
+const envTrigger = "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: import\n%swith: { schedule: \"0 6 * * *\" }\n"
 
 // envServer is the project of newProject with the environments dev and prod, triggers
 // for both and one without, served with the environment env (ADR 0031).

@@ -25,7 +25,7 @@ actions:
   - id: check
     type: core.run-pipeline
     with:
-      pipeline: pipelines/files.pipeline.yaml
+      pipeline: files
       records: "{{ results.list.output }}"
       params:
         MIN_SIZE: ${MIN_SIZE}

@@ -30,7 +30,7 @@ actions:
     parallel: 2
     continueOnEntryError: true
     with:
-      pipeline: pipelines/total.pipeline.yaml
+      pipeline: total
       params:
         FILE: "{{ row.path }}"
   - id: report

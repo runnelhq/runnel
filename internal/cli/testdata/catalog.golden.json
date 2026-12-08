@@ -279,9 +279,9 @@
         "properties": {
           "pipeline": {
             "type": "string",
-            "description": "Pipeline file, relative to the project folder",
+            "description": "Pipeline to run, by name (its file name without .pipeline.yaml)",
             "examples": [
-              "pipelines/import.pipeline.yaml"
+              "import"
             ]
           },
           "params": {
@@ -291,7 +291,7 @@
           },
           "allowedTargets": {
             "type": "array",
-            "description": "Pipeline files this action may call, with wildcards and relative to the project folder, e.g. pipelines/import-*.pipeline.yaml; for a pipeline given by a variable or expression",
+            "description": "Names of the pipelines this action may call, with wildcards, e.g. import-*; for a pipeline given by a variable or expression",
             "items": {
               "type": "string"
             }
@@ -305,7 +305,7 @@
         ],
         "additionalProperties": false
       },
-      "example": "pipeline: pipelines/customers.pipeline.yaml\nparams:\n  BATCH: \"42\"\n",
+      "example": "pipeline: customers\nparams:\n  BATCH: \"42\"\n",
       "outputs": [
         {
           "name": "output.transforms",
@@ -323,7 +323,7 @@
           "description": "The records that reached core.to-result, each as an object"
         }
       ],
-      "errors": "Fails when the pipeline stops with an error or cannot be started (file outside the project folder or missing, parameter not declared or invalid), when the pipeline is not in allowedTargets and when records is not a list. Records on error links do not fail the action.",
+      "errors": "Fails when the pipeline stops with an error or cannot be started (unknown name, parameter not declared or invalid), when the pipeline is not in allowedTargets and when records is not a list. Records on error links do not fail the action.",
       "limits": [
         "output.records holds at most maxRecords of core.to-result (default 100,000)."
       ]
@@ -340,9 +340,9 @@
         "properties": {
           "workflow": {
             "type": "string",
-            "description": "Workflow file, relative to the project folder",
+            "description": "Workflow to run, by name (its file name without .workflow.yaml)",
             "examples": [
-              "workflows/import.workflow.yaml"
+              "import"
             ]
           },
           "params": {
@@ -352,7 +352,7 @@
           },
           "allowedTargets": {
             "type": "array",
-            "description": "Workflow files this action may call, with wildcards and relative to the project folder, e.g. workflows/import-*.workflow.yaml; for a workflow given by a variable or expression",
+            "description": "Names of the workflows this action may call, with wildcards, e.g. import-*; for a workflow given by a variable or expression",
             "items": {
               "type": "string"
             }
@@ -363,7 +363,7 @@
         ],
         "additionalProperties": false
       },
-      "example": "workflow: workflows/import-region.workflow.yaml\nparams:\n  REGION: north\n",
+      "example": "workflow: import-region\nparams:\n  REGION: north\n",
       "outputs": [
         {
           "name": "output",
@@ -371,7 +371,7 @@
           "description": "The outputs of the called workflow by name, e.g. output.ROWS"
         }
       ],
-      "errors": "Fails when the workflow fails, cannot be started (file outside the project folder or missing, parameter not declared or invalid, calls itself) or is not in allowedTargets; cancelling the run cancels the called workflow."
+      "errors": "Fails when the workflow fails, cannot be started (unknown name, parameter not declared or invalid, calls itself) or is not in allowedTargets; cancelling the run cancels the called workflow."
     },
     {
       "type": "core.script",

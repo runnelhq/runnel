@@ -140,7 +140,7 @@ func TestHTTPTriggerHMAC(t *testing.T) {
 // The secret of an hmac trigger is checked when the project is loaded.
 func TestHMACSecretChecked(t *testing.T) {
 	_, _, s, _ := setup(t, map[string]string{
-		"gh.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: workflows/job.workflow.yaml\nwith:\n  method: POST\n  path: /gh\n" +
+		"gh.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: job\nwith:\n  method: POST\n  path: /gh\n" +
 			"  auth: { hmac: { secret: \"${env:RUNNEL_TEST_NO_HMAC}\", header: X-Hub-Signature-256 } }\n",
 	})
 	if p := s.Problems(); len(p) != 1 || !strings.Contains(p[0].Error(), "environment variable RUNNEL_TEST_NO_HMAC with the HMAC secret is not set") {

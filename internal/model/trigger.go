@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"time"
 	_ "time/tzdata" // time zones also on Windows, where Go finds no zone database
 
+	"github.com/goccy/go-yaml/ast"
 	"github.com/robfig/cron/v3"
 
 	"github.com/runnelhq/runnel/internal/expr"
@@ -98,8 +100,10 @@ type Trigger struct {
 	Description string `yaml:"description,omitempty" json:"description,omitempty" doc:"What the trigger starts and why"`
 	// Type is cron, interval, file or http.
 	Type string `yaml:"type" json:"type" doc:"When the trigger starts runs: cron (schedule), interval (fixed time between runs), file (new files in a folder) or http (a call to an address)" schema:"required,enum=cron|interval|file|http"`
-	// Target is the workflow or pipeline to start, relative to the project directory.
-	Target string `yaml:"target" json:"target" doc:"Workflow or pipeline to start, relative to the project folder" schema:"required,example=workflows/import.workflow.yaml"`
+	// Workflow or Pipeline names what the trigger starts (ADR 0032): exactly one of them,
+	// by name (the file name without the ending).
+	Workflow string `yaml:"workflow,omitempty" json:"workflow,omitempty" doc:"Workflow to start, by name (its file name without .workflow.yaml); a trigger starts either a workflow or a pipeline" schema:"example=import"`
+	Pipeline string `yaml:"pipeline,omitempty" json:"pipeline,omitempty" doc:"Pipeline to start, by name (its file name without .pipeline.yaml); a trigger starts either a workflow or a pipeline" schema:"example=count"`
 	// Environment of the runs; empty: the project's default environment.
 	Environment string `yaml:"environment,omitempty" json:"environment,omitempty" doc:"Environment of the runs; empty: the default environment of the project" schema:"example=prod"`
 	// Params are the parameter values given to the target.
@@ -116,6 +120,8 @@ type Trigger struct {
 	secrets func(store, name string) (string, error)
 	// hmac is the checked auth: { hmac: … } of an http trigger (S38d).
 	hmac *HMAC
+	// targetFile is the file of the target found by ResolveTarget.
+	targetFile string
 }
 
 // UseSecrets sets how the trigger reads secrets (ADR 0022): the stores of its
@@ -302,6 +308,9 @@ func ParseTrigger(name string, data []byte) (*Trigger, error) {
 	}
 	t := &Trigger{src: src}
 	if err := src.decodeBlock(t); err != nil {
+		if es, ok := errors.AsType[Errors](err); ok {
+			src.hintUnknown(es, "target", targetHint(src))
+		}
 		return nil, err
 	}
 	if err := t.validate(); err != nil {
@@ -309,6 +318,75 @@ func ParseTrigger(name string, data []byte) (*Trigger, error) {
 	}
 	return t, nil
 }
+
+// targetHint tells what replaces the field target (ADR 0032): workflow: or pipeline:
+// with the name, taken from the path if it is one.
+func targetHint(src *source) string {
+	const hint = "name what to start with workflow: <name> or pipeline: <name>"
+	n, ok := valueOf(entries(unwrap(src.body)), "target").(*ast.StringNode)
+	if !ok {
+		return hint
+	}
+	kind := KindOf(n.Value)
+	if (kind != KindWorkflow && kind != KindPipeline) || !ValidName(NameOf(n.Value)) {
+		return hint
+	}
+	return fmt.Sprintf("name what to start by name instead of the path: %s: %s", strings.ToLower(kind), NameOf(n.Value))
+}
+
+// checkTarget checks that the trigger names exactly one workflow or pipeline, by name.
+func (t *Trigger) checkTarget() Errors {
+	switch {
+	case t.Workflow == "" && t.Pipeline == "":
+		return Errors{t.src.errorf("$", "missing the workflow or pipeline to start: give workflow: <name> or pipeline: <name>")}
+	case t.Workflow != "" && t.Pipeline != "":
+		return Errors{t.src.errorf("$.pipeline", "a trigger starts either a workflow or a pipeline, not both; remove workflow or pipeline")}
+	}
+	kind, name := t.Target()
+	if msg := CheckRefName(kind, name); msg != "" {
+		return Errors{t.src.errorf(t.TargetField(), "%s", msg)}
+	}
+	return nil
+}
+
+// Target returns the kind (Workflow or Pipeline) and the name of what the trigger
+// starts; Workflow if it names none.
+func (t *Trigger) Target() (kind, name string) {
+	if t.Pipeline != "" && t.Workflow == "" {
+		return KindPipeline, t.Pipeline
+	}
+	return KindWorkflow, t.Workflow
+}
+
+// TargetField returns the YAML path of the field that names the target: $.workflow or
+// $.pipeline.
+func (t *Trigger) TargetField() string {
+	kind, _ := t.Target()
+	return "$." + KindWord(kind)
+}
+
+// TargetText describes the target for messages, e.g. "workflow import".
+func (t *Trigger) TargetText() string {
+	kind, name := t.Target()
+	return KindWord(kind) + " " + name
+}
+
+// ResolveTarget finds the file of the target among the building blocks of the project
+// and keeps it for TargetFile. The error is located at the field that names it.
+func (t *Trigger) ResolveTarget(b *Blocks) (Block, error) {
+	kind, name := t.Target()
+	x, err := b.Resolve(kind, name)
+	if err != nil {
+		t.targetFile = ""
+		return Block{}, t.ErrorAt(t.TargetField(), "%v", err)
+	}
+	t.targetFile = x.Path
+	return x, nil
+}
+
+// TargetFile returns the file of the target found by ResolveTarget, relative to the
+// project with "/"; "" if it was not found (yet).
+func (t *Trigger) TargetFile() string { return t.targetFile }
 
 // cronParser reads the five fields of standard cron and the descriptors (@daily …).
 var cronParser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)
@@ -326,14 +404,7 @@ func (t *Trigger) validate() error {
 	default:
 		errs = append(errs, s.errorf("$.type", "unknown trigger type %q (expected %s)", t.Type, triggerTypeList()))
 	}
-	switch {
-	case t.Target == "":
-		errs = append(errs, s.errorf("$", `missing required field "target" (a workflow or pipeline file, relative to the project)`))
-	case !strings.HasSuffix(t.Target, ".workflow.yaml") && !strings.HasSuffix(t.Target, ".pipeline.yaml"):
-		errs = append(errs, s.errorf("$.target", "target %q must be a workflow (*.workflow.yaml) or pipeline (*.pipeline.yaml) file", t.Target))
-	case filepath.IsAbs(t.Target) || slices.Contains(strings.Split(filepath.ToSlash(t.Target), "/"), ".."):
-		errs = append(errs, s.errorf("$.target", "target %q must be a path inside the project, relative to its directory", t.Target))
-	}
+	errs = append(errs, t.checkTarget()...)
 	for _, key := range slices.Sorted(maps.Keys(t.Params)) {
 		if v, ok := t.Params[key].(string); ok && expr.Contains(v) {
 			errs = append(errs, s.errorf(keyPath("$.params", key), "parameter %s: expressions {{ … }} are not supported in triggers; use a fixed value or ${…}", key))

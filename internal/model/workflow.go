@@ -83,9 +83,9 @@ type Output struct {
 type WorkflowSettings struct {
 	Timeout           Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
 	MaxConcurrentRuns int      `yaml:"maxConcurrentRuns,omitempty" json:"maxConcurrentRuns,omitempty"`
-	// OnError is the workflow started when a run fails (ADR 0027), relative to the
-	// project; none turns off that of the project; empty: that of the project.
-	OnError string `yaml:"onError,omitempty" json:"onError,omitempty" doc:"Workflow started when a run of this workflow fails, relative to the project; none: no error workflow; empty: the one of project.yaml"`
+	// OnError is the name of the workflow started when a run fails (ADR 0027, 0032);
+	// none turns off that of the project; empty: that of the project.
+	OnError string `yaml:"onError,omitempty" json:"onError,omitempty" doc:"Workflow started when a run of this workflow fails, by name; none: no error workflow; empty: the one of project.yaml"`
 }
 
 // Action is a step of a workflow.
@@ -382,7 +382,7 @@ func (c *workflowCheck) settings(s WorkflowSettings) {
 	if s.MaxConcurrentRuns < 0 {
 		c.add("$.settings.maxConcurrentRuns", "maxConcurrentRuns must not be negative")
 	}
-	if msg := CheckOnErrorPath(s.OnError); msg != "" {
+	if msg := CheckOnErrorName(s.OnError); msg != "" {
 		c.add("$.settings.onError", "%s", msg)
 	}
 }

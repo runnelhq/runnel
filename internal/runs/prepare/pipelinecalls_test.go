@@ -27,7 +27,7 @@ func pipelineParent(with string) string {
 	return `kind: Workflow
 apiVersion: runnel/v1
 parameters:
-  - { name: TARGET, default: pipelines/numbers.pipeline.yaml }
+  - { name: TARGET, default: numbers }
 outputs:
   - { name: KEPT, type: int, value: "{{ results.load.output.transforms.check.written }}" }
   - { name: ERRORS, type: int, value: "{{ results.load.output.errors }}" }
@@ -45,7 +45,7 @@ links:
 func TestRunPipelineCall(t *testing.T) {
 	dir := project(t, map[string]string{
 		"pipelines/numbers.pipeline.yaml": childPipeline,
-		"workflows/parent.workflow.yaml": pipelineParent(`      pipeline: pipelines/numbers.pipeline.yaml
+		"workflows/parent.workflow.yaml": pipelineParent(`      pipeline: numbers
       params: { ROWS: "{{ 10 * 10 }}", MIN: 40 }`),
 	})
 	res, rec, err := start(t, dir, nil)
@@ -73,14 +73,16 @@ func TestRunPipelineCallFails(t *testing.T) {
 		"pipelines/numbers.pipeline.yaml": childPipeline,
 		"pipelines/broken.pipeline.yaml":  strings.Replace(childPipeline, "core.filter", "core.flter", 1),
 		"workflows/parent.workflow.yaml": pipelineParent(`      pipeline: "${TARGET}"
-      params: { ROWS: "{{ params.TARGET == 'pipelines/numbers.pipeline.yaml' ? 'many' : '5' }}" }`),
+      params: { ROWS: "{{ params.TARGET == 'numbers' ? 'many' : '5' }}" }`),
 	})
 	for _, tt := range []struct{ target, want string }{
-		// Paths with variables are checked when the action runs.
-		{"pipelines/missing.pipeline.yaml", "pipeline file pipelines/missing.pipeline.yaml not found"},
-		{"pipelines/broken.pipeline.yaml", `pipeline pipelines/broken.pipeline.yaml cannot be started: pipelines/broken.pipeline.yaml:8:24: transform "check": unknown transform type "core.flter"`},
+		// Names with variables are looked up when the action runs (ADR 0032).
+		{"missing", `unknown pipeline "missing"`},
+		{"parent", `unknown pipeline "parent" (parent is a workflow)`},
+		{"pipelines/numbers.pipeline.yaml", `pipeline "pipelines/numbers.pipeline.yaml" is a path; use the name: numbers`},
+		{"broken", `pipeline broken cannot be started: pipelines/broken.pipeline.yaml:8:24: transform "check": unknown transform type "core.flter"`},
 		// A wrong value fails the pipeline, and with it the action.
-		{"pipelines/numbers.pipeline.yaml", "parameter ROWS"},
+		{"numbers", "parameter ROWS"},
 	} {
 		res, rec, err := start(t, dir, map[string]string{"TARGET": tt.target})
 		if err != nil || res.Status != workflow.Failed || !strings.Contains(res.Err.Error(), tt.want) {
@@ -94,7 +96,7 @@ func TestRunPipelineCallFails(t *testing.T) {
       params: { ROWS: 5, EXTRA: "{{ 1 }}" }`),
 	})
 	res, _, _ := start(t, dir, nil)
-	if res.Err == nil || !strings.Contains(res.Err.Error(), `pipeline pipelines/numbers.pipeline.yaml cannot be started: parameter(s) [EXTRA] not declared by pipeline "numbers" (declared: ROWS, MIN)`) {
+	if res.Err == nil || !strings.Contains(res.Err.Error(), `pipeline numbers cannot be started: parameter(s) [EXTRA] not declared by pipeline "numbers" (declared: ROWS, MIN)`) {
 		t.Errorf("undeclared: %v", res.Err)
 	}
 }
@@ -102,7 +104,7 @@ func TestRunPipelineCallFails(t *testing.T) {
 func TestRunPipelineCallCancelled(t *testing.T) {
 	dir := project(t, map[string]string{
 		"pipelines/numbers.pipeline.yaml": childPipeline,
-		"workflows/parent.workflow.yaml": pipelineParent(`      pipeline: pipelines/numbers.pipeline.yaml
+		"workflows/parent.workflow.yaml": pipelineParent(`      pipeline: numbers
       params: { ROWS: 1000000000 }`),
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
@@ -121,15 +123,17 @@ func TestCheckPipelineCalls(t *testing.T) {
 apiVersion: runnel/v1
 actions:
   - { id: start, type: core.start }
-  - { id: a, type: core.run-pipeline, with: { pipeline: pipelines/numbers.pipeline.yaml, params: { MIN: x, ROWZ: 1 } } }
-  - { id: b, type: core.run-pipeline, with: { pipeline: pipelines/missing.pipeline.yaml } }
-  - { id: c, type: core.run-pipeline, with: { pipeline: pipelines/bad.pipeline.yaml } }
-  - { id: d, type: core.run-pipeline, with: { pipeline: "pipelines/${X}.pipeline.yaml" } }
+  - { id: a, type: core.run-pipeline, with: { pipeline: numbers, params: { MIN: x, ROWZ: 1 } } }
+  - { id: b, type: core.run-pipeline, with: { pipeline: missing } }
+  - { id: c, type: core.run-pipeline, with: { pipeline: bad } }
+  - { id: d, type: core.run-pipeline, with: { pipeline: "import-${X}" } }
+  - { id: e, type: core.run-pipeline, with: { pipeline: pipelines/numbers.pipeline.yaml } }
 links:
   - { from: start, to: a }
   - { from: a, to: b }
   - { from: b, to: c }
   - { from: c, to: d }
+  - { from: d, to: e }
 `,
 	})
 	_, _, err := start(t, dir, nil)
@@ -138,11 +142,12 @@ links:
 		got = err.Error()
 	}
 	for _, want := range []string{
-		`action "a": missing required parameter ROWS of pipeline pipelines/numbers.pipeline.yaml`,
+		`action "a": missing required parameter ROWS of pipeline numbers`,
 		`action "a": parameter MIN (int): `,
-		`action "a": parameter ROWZ is not declared by pipeline pipelines/numbers.pipeline.yaml (declared: ROWS, MIN)`,
-		`action "b": pipeline file pipelines/missing.pipeline.yaml not found`,
-		`action "c": pipeline file pipelines/bad.pipeline.yaml has errors; check it with "runnel validate"`,
+		`action "a": parameter ROWZ is not declared by pipeline numbers (declared: ROWS, MIN)`,
+		`action "b": unknown pipeline "missing"`,
+		`action "c": pipeline bad has errors; check it with "runnel validate"`,
+		`action "e": pipeline "pipelines/numbers.pipeline.yaml" is a path; use the name: numbers`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
@@ -177,7 +182,7 @@ actions:
   - id: load
     type: core.run-pipeline
     with:
-      pipeline: pipelines/double.pipeline.yaml
+      pipeline: double
       records: "{{ [{'name': 'a.csv', 'size': 5}, {'name': 'b.csv', 'size': 50}, {'size': 99, 'name': 'c.csv'}] }}"
 links:
   - { from: start, to: load }
@@ -195,7 +200,7 @@ links:
 func TestRunPipelineCallWithInvalidRows(t *testing.T) {
 	dir := project(t, map[string]string{
 		"pipelines/numbers.pipeline.yaml": childPipeline,
-		"workflows/parent.workflow.yaml": pipelineParent(`      pipeline: pipelines/numbers.pipeline.yaml
+		"workflows/parent.workflow.yaml": pipelineParent(`      pipeline: numbers
       params: { ROWS: 1 }
       records: "{{ 'not a list' }}"`),
 	})
@@ -213,7 +218,7 @@ func TestRunPipelineCallWithInvalidRows(t *testing.T) {
 	}
 }
 
-// A pipeline given by a variable stays in the project folder and in allowedTargets.
+// A pipeline given by a variable is a name of the project (ADR 0032) and one of allowedTargets.
 func TestRunPipelineCallTargets(t *testing.T) {
 	dir := project(t, map[string]string{
 		"pipelines/numbers.pipeline.yaml": childPipeline,
@@ -227,16 +232,17 @@ actions:
     type: core.run-pipeline
     with:
       pipeline: "${TARGET}"
-      allowedTargets: ["pipelines/*.pipeline.yaml", "../*.pipeline.yaml"]
+      allowedTargets: ["num*", "x*"]
       params: { ROWS: "1" }
 links:
   - { from: start, to: run }
 `,
 	})
 	for target, want := range map[string]string{
-		"pipelines/numbers.pipeline.yaml": "",
-		"pipelines/../../x.pipeline.yaml": "pipeline file ../x.pipeline.yaml lies outside the project folder",
-		"data/x.pipeline.yaml":            "pipeline data/x.pipeline.yaml is not one of the allowed targets",
+		"numbers":                         "",
+		"xyz":                             `unknown pipeline "xyz"`,
+		"data":                            "pipeline data is not one of the allowed targets (num*, x*)",
+		"pipelines/../../x.pipeline.yaml": `pipeline "pipelines/../../x.pipeline.yaml" is a path; use the name: x`,
 	} {
 		res, _, err := start(t, dir, map[string]string{"TARGET": target})
 		switch {

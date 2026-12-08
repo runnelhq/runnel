@@ -8,6 +8,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/expr"
+	"github.com/runnelhq/runnel/internal/model"
 )
 
 // core.run-workflow runs another workflow of the project (a sub-workflow) and waits
@@ -19,20 +20,20 @@ var runWorkflowDefinition = action.Definition{
 	Category:    action.CategoryExecution,
 	Label:       "Run Workflow",
 	Description: "Runs another workflow with parameters; output: its outputs",
-	Example:     "workflow: workflows/import-region.workflow.yaml\nparams:\n  REGION: north\n",
+	Example:     "workflow: import-region\nparams:\n  REGION: north\n",
 	Config:      runWorkflow{},
 	New:         newRunWorkflow,
 	Reference: action.Reference{
 		Outputs: []action.OutputField{{Name: "output", Type: "object", Description: "The outputs of the called workflow by name, e.g. output.ROWS"}},
-		Errors:  "Fails when the workflow fails, cannot be started (file outside the project folder or missing, parameter not declared or invalid, calls itself) or is not in allowedTargets; cancelling the run cancels the called workflow.",
+		Errors:  "Fails when the workflow fails, cannot be started (unknown name, parameter not declared or invalid, calls itself) or is not in allowedTargets; cancelling the run cancels the called workflow.",
 	},
 }
 
 type runWorkflow struct {
-	Workflow string         `json:"workflow" doc:"Workflow file, relative to the project folder" schema:"required,example=workflows/import.workflow.yaml"`
+	Workflow string         `json:"workflow" doc:"Workflow to run, by name (its file name without .workflow.yaml)" schema:"required,example=import"`
 	Params   map[string]any `json:"params" doc:"Values for the parameters of the workflow, by name"`
 	// AllowedTargets restricts a workflow given by ${…} or {{ … }} (ADR 0008, Nachtrag S25b).
-	AllowedTargets []string `json:"allowedTargets" doc:"Workflow files this action may call, with wildcards and relative to the project folder, e.g. workflows/import-*.workflow.yaml; for a workflow given by a variable or expression"`
+	AllowedTargets []string `json:"allowedTargets" doc:"Names of the workflows this action may call, with wildcards, e.g. import-*; for a workflow given by a variable or expression"`
 }
 
 func newRunWorkflow(with map[string]any) (action.Action, error) {
@@ -52,6 +53,9 @@ func (a *runWorkflow) Execute(ctx context.Context, ec *action.ExecContext) (acti
 	}
 	if a.Workflow == "" {
 		return action.Result{}, errors.New("no workflow given")
+	}
+	if msg := model.CheckRefName(model.KindWorkflow, a.Workflow); msg != "" {
+		return action.Result{}, errors.New(msg)
 	}
 	if err := allowed(a.Workflow, a.AllowedTargets, "workflow"); err != nil {
 		return action.Result{}, err

@@ -29,7 +29,7 @@ func triggerProject(t *testing.T, triggers map[string]string) string {
 	return dir
 }
 
-const cliTrigger = "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/job.workflow.yaml\nwith:\n  schedule: \"0 2 * * *\"\n  timezone: UTC\n"
+const cliTrigger = "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: job\nwith:\n  schedule: \"0 2 * * *\"\n  timezone: UTC\n"
 
 func TestTriggersCommand(t *testing.T) {
 	dir := triggerProject(t, map[string]string{
@@ -40,7 +40,7 @@ func TestTriggersCommand(t *testing.T) {
 	if code != 0 || errOut != "" {
 		t.Fatalf("exit code %d, stderr %q", code, errOut)
 	}
-	for _, want := range []string{"NAME", "nightly  cron  0 2 * * * (UTC)  workflows/job.workflow.yaml  20", "off", "disabled"} {
+	for _, want := range []string{"NAME", "nightly  cron  0 2 * * * (UTC)  workflow job  20", "off", "disabled"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
@@ -57,7 +57,7 @@ func TestTriggersCommand(t *testing.T) {
 func TestValidateTriggers(t *testing.T) {
 	dir := triggerProject(t, map[string]string{
 		"ok.trigger.yaml":      cliTrigger,
-		"missing.trigger.yaml": strings.Replace(cliTrigger, "job.workflow.yaml", "gone.workflow.yaml", 1),
+		"missing.trigger.yaml": strings.Replace(cliTrigger, "workflow: job", "workflow: gone", 1),
 		// Triggers in any folder are checked (ADR 0032); names are unique in the project.
 		"sub/ok.trigger.yaml": cliTrigger,
 		"notes.yaml":          cliTrigger, // not a trigger file
@@ -67,7 +67,7 @@ func TestValidateTriggers(t *testing.T) {
 		t.Errorf("exit code %d", code)
 	}
 	for _, want := range []string{
-		"missing.trigger.yaml:4:9: error: target workflows/gone.workflow.yaml not found in the project",
+		`missing.trigger.yaml:4:11: error: unknown workflow "gone"`,
 		`triggers/ok.trigger.yaml: error: trigger name "ok" is also used by triggers/sub/ok.trigger.yaml`,
 		`triggers/sub/ok.trigger.yaml: error: trigger name "ok" is also used by triggers/ok.trigger.yaml`,
 		"1 workflow file and 3 trigger files checked: 3 errors, 0 warnings",

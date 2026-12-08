@@ -12,7 +12,7 @@ kind: Trigger
 apiVersion: runnel/v1
 description: Reports pushes that GitHub sends as a signed webhook
 type: http
-target: workflows/push.workflow.yaml
+workflow: push
 with:
   method: POST
   path: /hooks/github

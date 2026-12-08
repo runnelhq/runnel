@@ -111,7 +111,7 @@ func TestHostCreateProject(t *testing.T) {
 func TestHostCreateProjectWithFiles(t *testing.T) {
 	dir, h := newHost(t)
 	writeFile(t, filepath.Join(dir, "triggers", "hourly.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: interval\n"+
-		"target: workflows/hello.workflow.yaml\nwith:\n  every: 1h\n")
+		"workflow: hello\nwith:\n  every: 1h\n")
 	expect(t, doHost(t, h, "GET", "/api/v1/project", ""), http.StatusOK, `"empty": false`)
 	expect(t, doHost(t, h, "POST", "/api/v1/project", ``), http.StatusConflict, `"code": "not_empty"`)
 	if _, err := os.Stat(filepath.Join(dir, "project.yaml")); err == nil {

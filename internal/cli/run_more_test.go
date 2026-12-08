@@ -9,15 +9,15 @@ import (
 // An error workflow that is missing or invalid is reported after the failed run, which
 // keeps its exit code (ADR 0027).
 func TestRunOnErrorNotStarted(t *testing.T) {
-	dir, _ := historyProject(t, "settings:\n  onError: workflows/report.workflow.yaml\n")
+	dir, _ := historyProject(t, "settings:\n  onError: report\n")
 	bad := filepath.Join(dir, "workflows", "bad.workflow.yaml")
 	code, _, errOut := run(t, "run", "--history", "none", bad)
-	if code != exitRunFailed || !strings.Contains(errOut, "on error: workflows/report.workflow.yaml could not be started: ") {
+	if code != exitRunFailed || !strings.Contains(errOut, "on error: report could not be started: ") {
 		t.Errorf("missing: exit %d, stderr %q", code, errOut)
 	}
 	writeProjectFile(t, dir, "workflows/report.workflow.yaml", "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: x, type: no.such }\n")
 	code, _, errOut = run(t, "run", "--history", "none", bad)
-	if code != exitRunFailed || !strings.Contains(errOut, "on error: workflows/report.workflow.yaml could not be started: ") || strings.Contains(errOut, "on error: started") {
+	if code != exitRunFailed || !strings.Contains(errOut, "on error: report could not be started: ") || strings.Contains(errOut, "on error: started") {
 		t.Errorf("invalid: exit %d, stderr %q", code, errOut)
 	}
 }
@@ -25,12 +25,12 @@ func TestRunOnErrorNotStarted(t *testing.T) {
 // A pipeline that cannot start (missing parameter, unknown environment, bad flag) ends
 // with exit code 2 and prints nothing on stdout but the error workflow's log.
 func TestRunPipelineNotStarted(t *testing.T) {
-	dir, _ := historyProject(t, "settings:\n  onError: workflows/report.workflow.yaml\n")
+	dir, _ := historyProject(t, "settings:\n  onError: report\n")
 	writeProjectFile(t, dir, "workflows/report.workflow.yaml", reportWorkflow)
 	pl := writeProjectFile(t, dir, "pipelines/p.pipeline.yaml", "kind: Pipeline\napiVersion: runnel/v1\n"+
 		"parameters:\n  - { name: N, required: true }\ntransforms:\n  - { id: gen, type: core.generate-rows, with: { count: 1 } }\n")
 	code, out, errOut := run(t, "run", "--history", "none", pl)
-	if code != exitNotRun || !strings.Contains(errOut, "missing required parameter(s) [N]") || !strings.Contains(errOut, "on error: started workflows/report.workflow.yaml") ||
+	if code != exitNotRun || !strings.Contains(errOut, "missing required parameter(s) [N]") || !strings.Contains(errOut, "on error: started report") ||
 		!strings.Contains(out, "path=pipelines/p.pipeline.yaml trigger=cli error=missing required parameter(s) [N]") {
 		t.Errorf("missing parameter: exit %d, stdout %q, stderr %q", code, out, errOut)
 	}

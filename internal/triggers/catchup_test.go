@@ -46,7 +46,7 @@ func TestCatchUpLatest(t *testing.T) {
 	if last := list[0].Last; last == nil || !last.CatchUp.Equal(at(20, 10, 0)) || last.RunID != "run-1" || !list[0].Next.Equal(at(20, 11, 0)) {
 		t.Errorf("list %+v", list)
 	}
-	if !strings.Contains(strings.Join(f.logs, "\n"), `trigger "hourly": started workflows/job.workflow.yaml to catch up 2026-11-20 10:00 UTC, run run-1`) {
+	if !strings.Contains(strings.Join(f.logs, "\n"), `trigger "hourly": started workflow job to catch up 2026-11-20 10:00 UTC, run run-1`) {
 		t.Errorf("logs %q", f.logs)
 	}
 	// 11:00: the run that caught up still runs (overlap: skip).
@@ -173,7 +173,7 @@ func TestCheckCatchUp(t *testing.T) {
 			t.Fatal(err)
 		}
 		p, _ := model.LoadProject(dir)
-		got := CheckTrigger(tr, p, dir, nil, "")
+		got := CheckTrigger(tr, p, blocksOf(t, dir), nil, "")
 		switch {
 		case c.want == "" && len(got) != 0:
 			t.Errorf("%q: %v", c.extra, got)

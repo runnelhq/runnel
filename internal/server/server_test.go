@@ -139,9 +139,9 @@ func TestProject(t *testing.T) {
 		t.Errorf("project %+v, err %v", info, err)
 	}
 	// The error workflow (S72b) and the default join of the project (E26).
-	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\nsettings:\n  onError: workflows/report.workflow.yaml\n  defaultJoin: allSucceeded\n")
+	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\nsettings:\n  onError: report\n  defaultJoin: allSucceeded\n")
 	info = files.ProjectInfo{}
-	if err := json.Unmarshal(do(t, s, "GET", "/api/v1/projects/current", "").Body.Bytes(), &info); err != nil || info.OnError != "workflows/report.workflow.yaml" ||
+	if err := json.Unmarshal(do(t, s, "GET", "/api/v1/projects/current", "").Body.Bytes(), &info); err != nil || info.OnError != "report" ||
 		info.DefaultJoin != "allSucceeded" {
 		t.Errorf("project %+v, err %v", info, err)
 	}

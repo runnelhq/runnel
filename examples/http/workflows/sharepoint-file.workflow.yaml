@@ -33,7 +33,7 @@ actions:
     type: core.run-pipeline
     forEach: "{{ results.unpack.output }}"
     with:
-      pipeline: pipelines/sharepoint-orders.pipeline.yaml
+      pipeline: sharepoint-orders
       params:
         FILE: "{{ row }}"
 links:

@@ -95,7 +95,7 @@ func checkOf(h health.Report, name string) health.Check {
 
 func TestHealthOK(t *testing.T) {
 	s := healthServer(t, Options{}, map[string]string{
-		"triggers/often.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\ntarget: workflows/wait.workflow.yaml\nwith: { every: 1h }\n",
+		"triggers/often.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: wait\nwith: { every: 1h }\n",
 	})
 	h := getHealth(t, s, http.StatusOK)
 	if h.Status != health.OK || h.Project.Name != "demo" || h.Project.Dir != s.proj.Dir || h.Version == "" || h.StartedAt.IsZero() {
@@ -125,7 +125,7 @@ func TestHealthOK(t *testing.T) {
 
 func TestHealthBrokenTrigger(t *testing.T) {
 	s := healthServer(t, Options{}, map[string]string{
-		"triggers/bad.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\ntarget: workflows/missing.workflow.yaml\nwith: { every: 1h }\n",
+		"triggers/bad.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: missing\nwith: { every: 1h }\n",
 	})
 	h := getHealth(t, s, http.StatusOK)
 	c := checkOf(h, "triggers")
@@ -199,7 +199,7 @@ var errDiskTest = errors.New("no disk")
 func TestHealthFailedTriggerRun(t *testing.T) {
 	s := healthServer(t, Options{}, map[string]string{
 		"workflows/broken.workflow.yaml": failingWorkflow,
-		"triggers/nightly.trigger.yaml":  "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/broken.workflow.yaml\nwith: { schedule: \"0 3 * * *\" }\n",
+		"triggers/nightly.trigger.yaml":  "kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: broken\nwith: { schedule: \"0 3 * * *\" }\n",
 	})
 	if h := getHealth(t, s, http.StatusOK); h.Status != health.OK {
 		t.Fatalf("before: %+v", h.Checks)
@@ -293,7 +293,7 @@ func BenchmarkHealth(b *testing.B) {
 	writeFile(b, filepath.Join(dir, "workflows", "w.workflow.yaml"), workflowYAML)
 	for _, name := range []string{"a", "b", "c", "d"} {
 		writeFile(b, filepath.Join(dir, "triggers", name+".trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1"+
-			"\ntype: interval\ntarget: workflows/w.workflow.yaml\nwith: { every: 1h }\n")
+			"\ntype: interval\nworkflow: w\nwith: { every: 1h }\n")
 	}
 	s, err := New(Options{Dir: dir, Registry: actions.Builtin(), UI: fstest.MapFS{}, HistoryDir: b.TempDir()})
 	if err != nil {

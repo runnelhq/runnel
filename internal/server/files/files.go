@@ -57,7 +57,7 @@ type ProjectInfo struct {
 	DefaultEnvironment string `json:"defaultEnvironment,omitempty"`
 	// History is how long ended runs are kept (S26c), for the list of runs (S26e1).
 	History HistoryInfo `json:"history"`
-	// OnError is the error workflow of the project (ADR 0027), for "Project default" in
+	// OnError is the name of the error workflow of the project (ADR 0027, 0032), for "Project default" in
 	// the settings of workflows and pipelines (S72b); empty if none is set.
 	OnError string `json:"onError,omitempty"`
 	// DefaultJoin is settings.defaultJoin (ADR 0003), for the join chips and choices of the

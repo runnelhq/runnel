@@ -346,13 +346,13 @@ func (r *Runner) attempt(ctx context.Context, runID string, a *model.Action, sco
 		Plugins:    r.opts.Plugins,
 	}
 	if r.opts.Workflows != nil {
-		ec.RunWorkflow = func(ctx context.Context, path string, params map[string]string) (map[string]any, error) {
-			return r.opts.Workflows(ctx, action.WorkflowCall{Path: path, Params: params, Log: ec.Log})
+		ec.RunWorkflow = func(ctx context.Context, name string, params map[string]string) (map[string]any, error) {
+			return r.opts.Workflows(ctx, action.WorkflowCall{Name: name, Params: params, Log: ec.Log})
 		}
 	}
 	if r.opts.Pipelines != nil {
-		ec.RunPipeline = func(ctx context.Context, path string, params map[string]string, rows []map[string]any) (map[string]any, error) {
-			return r.opts.Pipelines(ctx, action.PipelineCall{WorkflowCall: action.WorkflowCall{Path: path, Params: params, Log: ec.Log}, Rows: rows})
+		ec.RunPipeline = func(ctx context.Context, name string, params map[string]string, rows []map[string]any) (map[string]any, error) {
+			return r.opts.Pipelines(ctx, action.PipelineCall{WorkflowCall: action.WorkflowCall{Name: name, Params: params, Log: ec.Log}, Rows: rows})
 		}
 	}
 

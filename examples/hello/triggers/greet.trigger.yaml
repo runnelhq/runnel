@@ -9,7 +9,7 @@ kind: Trigger
 apiVersion: runnel/v1
 description: Greets on request
 type: http
-target: workflows/hello.workflow.yaml
+workflow: hello
 environment: dev
 with:
   method: POST

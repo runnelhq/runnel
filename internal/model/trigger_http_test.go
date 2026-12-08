@@ -13,7 +13,7 @@ import (
 const httpSource = `kind: Trigger
 apiVersion: runnel/v1
 type: http
-target: workflows/customer.workflow.yaml
+workflow: customer
 with:
   method: post
   path: /api/customers/{id}/orders

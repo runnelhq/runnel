@@ -4,10 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"maps"
-	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/runnelhq/runnel/internal/action"
@@ -30,23 +29,22 @@ func (spec Spec) pipelines(envName string) action.PipelineRunner {
 		return nil
 	}
 	return func(ctx context.Context, call action.PipelineCall) (map[string]any, error) {
-		file, name := check.Resolve(spec.ProjectDir, spec.file(), call.Path)
-		if err := check.InProject(spec.ProjectDir, file, "pipeline", name); err != nil {
+		blocks, x, err := spec.resolve(model.KindPipeline, call.Name)
+		if err != nil {
 			return nil, err
 		}
-		data, err := os.ReadFile(file)
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf("pipeline file %s not found", name)
-		} else if err != nil {
-			return nil, fmt.Errorf("cannot read pipeline file %s: %w", name, err)
+		name, file := x.Name, filepath.FromSlash(blocks.File(x.Path))
+		data, err := readCalled(file, "pipeline", name)
+		if err != nil {
+			return nil, err
 		}
 		rows, err := Records(call.Rows)
 		if err != nil {
 			return nil, err
 		}
 		p, err := Pipeline(PipelineSpec{
-			Name: name, File: file, Data: data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
-			Registry: spec.Transforms, Observer: forwardPipeline(call.Log), Rows: rows, Secrets: spec.Secrets,
+			Name: x.Path, File: file, Data: data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
+			Registry: spec.Transforms, Observer: forwardPipeline(call.Log), Rows: rows, Secrets: spec.Secrets, blocks: blocks,
 		})
 		if err == nil && len(p.Undeclared) > 0 {
 			err = fmt.Errorf("parameter(s) %v not declared by pipeline %q (declared: %s)", p.Undeclared, p.Pipeline.Name, check.DeclaredOf(p.Pipeline.Parameters))
