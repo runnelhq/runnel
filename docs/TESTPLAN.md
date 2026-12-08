@@ -71,12 +71,6 @@ Für Stabilität über Wochen (Speicher, Handles, Historie, Log-Rotation, Trigge
 - [ ] **W29** – `.\runnel.exe run -v examples\files\workflows\archive.workflow.yaml` mit `--param ARCHIVE=\\server\share\runnel-test` (UNC-Pfad mit Schreibrecht) und mit `--param ARCHIVE=D:\runnel-test` (anderes Laufwerk)
   - Erwartet: wie lokal: Ordner `<heute>` mit `orders-1.csv` und `orders-2.csv`, `output FILES = "2"`
   - Schon automatisch: lokaler Lauf, zweiter Lauf, `ORDERS-3.CSV` (Groß-/Kleinschreibung unter Windows), leerer Ordner – `TestRunFilesExample`, `TestRunFilesExampleUpperCase`; `file.move` auf ein anderes Laufwerk (in der CI unter Windows `D:`) und auf die Freigabe `\\localhost\C$\…`: kopieren, dann löschen, für Dateien und Ordner – `TestMoveAcrossVolumes` (`internal/actions/file`). Hier zählt vor allem: eine echte Netzfreigabe
-- [ ] **W30** – Im Editor (`.\runnel.exe serve examples\sub-workflows`) `nightly` ausführen und den Tab „Log“ ansehen
-  - Erwartet: Log mit `[north] import-region/check: Importing 12 orders …`; die Meldungen des Kinds erscheinen bei `north` und `south`
-  - Schon automatisch: Lauf in der Konsole, Fehler mit `SOUTH_ORDERS=500`, Tippfehler `REGON` – `TestRunSubWorkflowsExample`, `TestExampleTypos`
-- [ ] **W33** – In einer **Kopie** von `examples\hello` in `hello.workflow.yaml` den Link `pause → done` mit `disabled: true` versehen; im Editor „Run“
-  - Erwartet: Workflow erfolgreich; im Tab „Log“ `WARN workflow ended without reaching its end action "done" (no link led there)` ohne Action („—“)
-  - Schon automatisch: `run` mit Warnung, `validate` meldet `done` als nicht erreichbar – `TestExampleDisabledLink`
 - [ ] **W71** – In einem leeren Ordner mit Leerzeichen und Umlaut, z. B. `C:\Mein Projekt Müller`, in PowerShell `& "…\runnel.exe" init`, dann `validate .` und `run workflows\hello.workflow.yaml`; die Dateien in Notepad öffnen
   - Erwartet: `0 errors, 0 warnings`; `[greet] Hello, World! (development)`; Notepad zeigt UTF-8 ohne BOM, der Umlaut im Namen bleibt erhalten
   - Schon automatisch: Ordner, Projektname, Kodierung, zweites `init` mit Exit-Code 2 – `TestFolderWithSpacesAndUmlauts` (auch unter Windows)
@@ -128,17 +122,11 @@ Kodierungen und CRLF in echten Dateien sowie der Server als `runnel.exe`.
 - [ ] **W41** – `.\runnel.exe run --param ROWS=10000000 examples\pipelines\pipelines\parallel.pipeline.yaml` (Task-Manager: CPU-Auslastung und Speicher von `runnel.exe`)
   - Erwartet: `[check] read 10000000, written 3333333`; mehrere Kerne ausgelastet, Speicher konstant
   - Schon automatisch: `copies` mit 3000 Datensätzen, `copies: 2` bei `numbers` und `strict` als Fehler – `TestRunParallelExample`, `TestExampleTypos`; konstanter Speicher mit 5 Mio. Datensätzen – `TestPipelineMemory`. Hier zählt vor allem: Auslastung mehrerer Kerne
-- [ ] **W42** – Im Editor (`.\runnel.exe serve examples\pipelines`) `import` ausführen und den Tab „Log“ ansehen
-  - Erwartet: Log der Pipeline mit Präfix `[prepare] customers/…`, `[done] Batch 7: 2 customer(s) exported`, Outputs wie in der Konsole
-  - Schon automatisch: Lauf in der Konsole, Ausgabedateien, nicht deklarierter Parameter `BATCHES` – `TestRunPipelineFromWorkflowExample`, `TestExampleTypos`
 - [ ] **W43** – `.\runnel.exe run examples\pipelines\pipelines\daily.pipeline.yaml`, die erzeugte `orders-per-day.csv` in Excel öffnen; in einer **Kopie** der Pipeline bei `days` `field: Betrag` der Summe in `field: Kunde` ändern und `.\runnel.exe validate` auf die Kopie
   - Erwartet: Log `[days] 3 records in 2 groups`; zwei Zeilen, zuerst der 20.11.2026 (12.500,00), dann der 19.11.2026 mit 2 Bestellungen, Summe 1.324,40, Durchschnitt 662,20 und `Müller GmbH / Schmidt & Söhne`; Kopie: `sum needs numbers, but "Kunde" is string` mit Zeile und Spalte
 - [ ] **W64** – Windows mit Excel: `.\runnel.exe run examples\pipelines\pipelines\excel-orders.pipeline.yaml`, `out\excel-orders.xlsx` in Excel öffnen; die Pipeline erneut starten, während die Mappe in Excel offen ist; eine Mappe mit Deckblatt, Formel und Diagramm über ein Datenblatt anlegen und mit `excel.output` und `ifExists: sheet` das Datenblatt ersetzen; dann eine eigene Mappe in Excel anlegen (deutsches Gebietsschema: Umlaute, Beträge mit Komma, Datum `TT.MM.JJJJ`, Datum mit Uhrzeit, eine Formel, eine Zelle mit `=1/0`, eine Zeile 100.000 Zeilen tiefer) und mit einer Kopie der Pipeline lesen; im Editor „Detect fields…“; die Mappe einmal mit Passwort speichern, einmal als `.xls` und als `.xlsb`; eine Mappe aus SharePoint/OneDrive (nach Download), die gerade in Excel geöffnet ist
   - Erwartet: `excel-orders.xlsx` öffnet ohne Reparaturhinweis: Kopfzeile fett und fixiert, Beträge als Zahl mit `€`-Format, Datum als Datum (deutsch angezeigt; `format: dd.MM.yyyy` als `TT.MM.JJJJ` in den Zellformaten), Spalten lesbar breit; bei offener Mappe: Fehler „the file is open in another program, e.g. Excel“, die alte Datei bleibt; `ifExists: sheet`: Deckblatt, Diagramm und Formel bleiben, die Formel zeigt nach dem Öffnen die neue Summe; `excel-orders.csv` mit 5 Bestellungen, 1004 in `excel-rejected.csv` mit Zelle C7; eigene Mappe: Werte und Typen wie in Excel angezeigt (Datum als Datum, Beträge exakt, Formel mit ihrem Ergebnis), `#DIV/0!` mit Zelle auf dem Fehler-Link, 100.000 Zeilen in wenigen Sekunden ohne großen Speicher (Task-Manager); „Detect fields“ schlägt die Typen vor; Passwort und `.xls`: Hinweis „Excel 97–2003 workbook (.xls) or protected with a password“, `.xlsb`: „binary workbooks (.xlsb) are not supported“; eine geöffnete Mappe lässt sich lesen (Excel sperrt nur das Schreiben)
   - Schon automatisch: Mappe, die wie von Excel gesperrt ist: Meldung, die alte Datei bleibt, keine temporäre Datei – `TestOutputLockedByExcel` (CI unter Windows). Hier zählt vor allem: Excel selbst
-- [ ] **W45** – Im Editor (`.\runnel.exe serve examples\pipelines`) `each-file` ausführen
-  - Erwartet: im Tab „Log“ je Datei `[1/2] total/read: …`, `[2/2] …` und der Bericht `[report] …`
-  - Schon automatisch: Lauf je Datei, fehlerhafte Datei mit `stopOnError: false` – `TestRunForEachExample`, `TestRunForEachExampleFailure`
 
 ### 2.4 Trigger, Dienst und Netzwerk
 
@@ -237,19 +225,19 @@ Diese Tests stammen aus der Liste oben und laufen inzwischen in der CI (Kap. 1);
 | W19–W27, W54 | Abläufe im Editor von W19–W27 und W54 (Öffnen, Canvas, Bearbeiten, Panel, Läufe, Log, Kopieren und Einfügen) | Playwright in `web/e2e/`: Chromium bei jedem PR, Firefox und Edge auf `main` und wöchentlich | Teil |
 | W28 | `examples\expressions`: Ausdrücke, Parameter, Tippfehler `parms` mit Position | `TestRunExpressionsExample`, `TestExampleTypos` | ganz |
 | W29 | lokaler Lauf, zweiter Lauf, `ORDERS-3.CSV` (Groß-/Kleinschreibung unter Windows), leerer Ordner; `file.move` auf ein anderes Laufwerk und auf die Freigabe `\\localhost\C$` | `TestRunFilesExample`, `TestRunFilesExampleUpperCase`, `TestMoveAcrossVolumes` | Teil |
-| W30 | Lauf in der Konsole, Fehler mit `SOUTH_ORDERS=500`, Tippfehler `REGON` | `TestRunSubWorkflowsExample`, `TestExampleTypos` | Teil |
+| W30 | Lauf in der Konsole, Fehler mit `SOUTH_ORDERS=500`, Tippfehler `REGON`; im Editor der Tab „Log“ mit den Zeilen der aufgerufenen Workflows | `TestRunSubWorkflowsExample`, `TestExampleTypos`, Playwright `e2e/examples.spec.ts` | ganz |
 | W31 | Vervollständigung nach `{{`, Signaturhilfe mit Datumsmustern, Wert einer Variablen beim Zeigen, `reslt` mit Vorschlag und Korrektur, Bedingung eines Links als Ausdruck; Kommentare und CRLF in der Datei | Playwright `e2e/expressions.spec.ts`; CRLF und Kommentare `internal/yamledit` | ganz |
 | W32 | großer Ausdrucksdialog: Status, Referenz mit Suche, Einfügen von `padLeft`, Strg+Enter, Strg+Umschalt+E, Escape, Strg+S im Dialog | Playwright `e2e/expressions.spec.ts` | ganz |
-| W33 | `run` mit Warnung, `validate` meldet `done` als nicht erreichbar | `TestExampleDisabledLink` | Teil |
+| W33 | `run` mit Warnung, `validate` meldet `done` als nicht erreichbar; im Editor die Warnung im Tab „Log“ | `TestExampleDisabledLink`, Playwright `e2e/examples.spec.ts` | ganz |
 | W34 | Lauf von `numbers.pipeline.yaml`, Katalog mit Actions und Transforms; konstanter Speicher mit 5 Mio. Datensätzen | `TestRunPipelineExample`, Katalog-Tests, `TestPipelineMemory` | Teil |
 | W35 | `examples\broken\fields.pipeline.yaml`: unbekanntes Feld, `run` startet nicht | `TestValidateExamples`, `TestRunBrokenFields` | ganz |
 | W37 | `orders.pipeline.yaml` mit `MIN_AMOUNT`, Tippfehler `Betrg` mit Vorschlag | `TestRunCSVExample`, `TestExampleTypos` | ganz |
 | W39 | Fehler-Link mit `_error`; ohne Fehler-Link bricht die Pipeline ab | `TestRunBasicTransformsExample`, `TestRunWithoutErrorLink` | Teil |
 | W40 | `segments.pipeline.yaml` mit `KEY_ACCOUNT`, Tippfehler `standart` | `TestRunSwitchExample`, `TestExampleTypos` | ganz |
 | W41 | `copies` mit 3000 Datensätzen, `copies: 2` bei `numbers` und `strict` als Fehler; konstanter Speicher mit 5 Mio. Datensätzen | `TestRunParallelExample`, `TestExampleTypos`, `TestPipelineMemory` | Teil |
-| W42 | Lauf in der Konsole, Ausgabedateien, nicht deklarierter Parameter `BATCHES` | `TestRunPipelineFromWorkflowExample`, `TestExampleTypos` | Teil |
+| W42 | Lauf in der Konsole, Ausgabedateien, nicht deklarierter Parameter `BATCHES`; im Editor das Log der Pipeline im Tab „Log“ | `TestRunPipelineFromWorkflowExample`, `TestExampleTypos`, Playwright `e2e/examples.spec.ts` | ganz |
 | W44 | `files.workflow.yaml` und `files.pipeline.yaml` mit `MIN_SIZE` | `TestRunResultRowsExample` | ganz |
-| W45 | Lauf je Datei, fehlerhafte Datei mit `stopOnError: false` | `TestRunForEachExample`, `TestRunForEachExampleFailure` | Teil |
+| W45 | Lauf je Datei, fehlerhafte Datei mit `stopOnError: false`; im Editor das Log je Eintrag im Tab „Log“ | `TestRunForEachExample`, `TestRunForEachExampleFailure`, Playwright `e2e/examples.spec.ts` | ganz |
 | W47 | Ordner-Trigger auf einer Freigabe (`\\localhost\C$`), wachsende Datei | `TestSchedulerFileShare` (CI unter Windows), `TestSchedulerFileEach` | Teil |
 | W48 | installieren, starten, `status`, Läufe im Log, Ereignisanzeige, stoppen, deinstallieren; Starttyp, Konto, Wiederherstellung, Neustart nach Absturz | `TestService` (CI unter Windows) | Teil |
 | W49 | HTTP-Trigger `greet` und `greet-default` von `examples\hello`: `202` mit `runId`, Lauf mit Trigger `http:greet`, Wert außerhalb der Liste `400`, `GET` `405`, Token: ohne und mit falschem `401`, mit richtigem `202`, Token nicht im Log; fehlende Variable des Tokens | `TestServeExampleGreet` (`internal/cli`, mit `runnel serve`); Meldung zur fehlenden Variablen `internal/triggers/check_test.go`, Liste von `runnel triggers` `internal/cli/commands_more_test.go` | ganz |

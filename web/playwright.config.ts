@@ -21,6 +21,9 @@ const tryPort = 7392;
 const joinPort = 7391;
 /** Port of the server on examples/hello with triggers off (runnel serve --no-triggers, E37); only read. */
 const offPort = 7390;
+/** Ports of the servers on copies of examples/sub-workflows and examples/pipelines (log of the examples in the editor). */
+const subWorkflowsPort = 7389;
+const pipelinesPort = 7388;
 
 /**
  * The browser of the run: chromium by default; the CI runs firefox (Linux) and msedge
@@ -147,6 +150,21 @@ export default defineConfig({
       // Triggers off (e2e/triggers-off.spec.ts): the editor next to the Windows service.
       command: `node e2e/serve.mjs ../examples/hello --port ${offPort} --no-triggers`,
       url: `http://127.0.0.1:${offPort}/api/v1/version`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      gracefulShutdown,
+    },
+    {
+      // Copies of the examples whose runs write files (e2e/examples.spec.ts).
+      command: `node e2e/serve-copy.mjs ${subWorkflowsPort} --example=sub-workflows --no-triggers`,
+      url: `http://127.0.0.1:${subWorkflowsPort}/api/v1/version`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      gracefulShutdown,
+    },
+    {
+      command: `node e2e/serve-copy.mjs ${pipelinesPort} --example=pipelines --no-triggers`,
+      url: `http://127.0.0.1:${pipelinesPort}/api/v1/version`,
       reuseExistingServer: false,
       timeout: 30_000,
       gracefulShutdown,

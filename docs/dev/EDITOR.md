@@ -22,7 +22,7 @@ Der Editor ist eine React-Anwendung in [`web/`](../../web). Sie wird gebaut, in 
 | Entwickeln mit Live-Reload | `bin/runnel serve examples/hello`, dann in `web/`: `npm run dev` → `http://localhost:5173` (leitet `/api` an Port 7300 weiter) |
 | Typen prüfen | in `web/`: `npm run typecheck` |
 | Code prüfen (Oxlint) | `make lint-web` oder in `web/`: `npm run lint` (auch in der CI) |
-| End-to-End-Tests (Playwright) | `make e2e` (baut alles; startet `runnel serve examples/hello` auf Port 7399 und für Tests, die speichern, einen zweiten Server auf einer temporären Kopie auf Port 7398 – `web/e2e/serve-copy.mjs`) |
+| End-to-End-Tests (Playwright) | `make e2e` (baut alles; startet `runnel serve examples/hello` auf Port 7399 und für Tests, die speichern, einen zweiten Server auf einer temporären Kopie auf Port 7398 – `web/e2e/serve-copy.mjs`, mit `--example=<name>` auf einer Kopie eines anderen Beispiels, z. B. für `e2e/examples.spec.ts` auf den Ports 7389 und 7388) |
 
 Ohne Node baut `make build-go` eine exe ohne Editor; `runnel serve` zeigt dann unter `/` einen Hinweis. Die Go-Tests
 brauchen keinen Editor-Build.

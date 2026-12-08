@@ -1,7 +1,8 @@
 // Starts "runnel serve" on a temporary copy of examples/hello, so that end-to-end tests
 // can change and save files without touching the repository. Usage: node serve-copy.mjs <port>
-// [--secret-key] [serve arguments…]; --secret-key gives the local secret store a random key
-// (RUNNEL_MASTER_KEY) in the configuration folder of the test (S39g2).
+// [--example=<name>] [--secret-key] [serve arguments…]; --example copies another example;
+// --secret-key gives the local secret store a random key (RUNNEL_MASTER_KEY) in the
+// configuration folder of the test (S39g2).
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { cpSync, mkdtempSync, rmSync } from "node:fs";
@@ -11,8 +12,10 @@ import { fileURLToPath } from "node:url";
 
 const port = process.argv[2] ?? "7398";
 const repo = fileURLToPath(new URL("../..", import.meta.url));
+// --example=<name> copies examples/<name> instead of examples/hello.
+const example = process.argv.slice(3).find((a) => a.startsWith("--example="))?.slice("--example=".length) ?? "hello";
 const dir = mkdtempSync(join(tmpdir(), "runnel-e2e-"));
-cpSync(join(repo, "examples", "hello"), dir, { recursive: true });
+cpSync(join(repo, "examples", example), dir, { recursive: true });
 
 const binary = join(repo, "bin", process.platform === "win32" ? "runnel.exe" : "runnel");
 // The run history (ADR 0026) goes to a folder of the copy that the explorer hides.
@@ -22,7 +25,7 @@ const config = mkdtempSync(join(tmpdir(), "runnel-e2e-config-"));
 const env = { ...process.env, XDG_CONFIG_HOME: config, APPDATA: config, LOCALAPPDATA: config };
 const args = process.argv.slice(3);
 if (args.includes("--secret-key")) env.RUNNEL_MASTER_KEY = randomBytes(32).toString("base64");
-const extra = args.filter((a) => a !== "--secret-key");
+const extra = args.filter((a) => a !== "--secret-key" && !a.startsWith("--example="));
 const server = spawn(binary, ["serve", dir, "--port", port, "--history-dir", join(dir, ".history"), ...extra], { stdio: "inherit", env });
 const stop = () => server.kill("SIGINT");
 process.on("SIGINT", stop);
