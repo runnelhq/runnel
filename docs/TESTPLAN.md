@@ -234,6 +234,7 @@ Diese Tests stammen aus der Liste oben und laufen inzwischen in der CI (Kap. 1);
 | W8 | `parallel.workflow.yaml` mit `DELAY_B=oops`: Fehler behandelt | `TestRunParallelWorkflowExample` | ganz |
 | W9 | Abbruch mit Exit-Code 130 | `TestInterrupt` (unter Windows mit Strg+Break an die Prozessgruppe) | Teil |
 | W11 | Dateien als UTF-8 mit BOM und UTF-16 („Unicode“ in Notepad) mit CRLF: `validate` und `run` | `TestNotepadEncodings` (auch unter Windows) | ganz |
+| W12 | Projekt, Ordner-Trigger und `file.move` über die Freigabe `\\localhost\C$` | `TestUNCPath` (`internal/cli`), `TestSchedulerFileShare`, `TestMoveAcrossVolumes` (CI unter Windows) | Teil |
 | W13 | Pfade mit Leerzeichen und Umlauten | `TestFolderWithSpacesAndUmlauts` (auch unter Windows) | ganz |
 | W14 | `runnel run` als Aufgabe der Aufgabenplanung (Konto SYSTEM), Ergebnis 0 bzw. 1 | `TestScheduledTask` (CI unter Windows) | ganz |
 | W15 | Herkunft prüfen: Prüfsummen und `gh attestation verify` für Herkunft und SBOM der veröffentlichten Archive | Schritt „Verify published release“ in `.github/workflows/release.yml` (jedes Release); von Hand nur bei Bedarf wie im README unter „Herkunft prüfen“ | ganz |
@@ -241,21 +242,22 @@ Diese Tests stammen aus der Liste oben und laufen inzwischen in der CI (Kap. 1);
 | W18 | Ereignisse live über `/api/v1/events`, Lauf über `POST /api/v1/runs`, Abbruch laufender Läufe beim Beenden, `Server stopped` | `TestEvents` und `TestEventsResetAndShutdown` (`internal/server`), `TestShutdown` (`internal/runs`), `TestServe` (`internal/cli`) | ganz |
 | W19–W27, W54 | Abläufe im Editor von W19–W27 und W54 (Öffnen, Canvas, Bearbeiten, Panel, Läufe, Log, Kopieren und Einfügen) | Playwright in `web/e2e/`: Chromium bei jedem PR, Firefox und Edge auf `main` und wöchentlich | Teil |
 | W28 | `examples\expressions`: Ausdrücke, Parameter, Tippfehler `parms` mit Position | `TestRunExpressionsExample`, `TestExampleTypos` | ganz |
-| W29 | lokaler Lauf, zweiter Lauf, `ORDERS-3.CSV` (Groß-/Kleinschreibung unter Windows), leerer Ordner | `TestRunFilesExample`, `TestRunFilesExampleUpperCase` | Teil |
+| W29 | lokaler Lauf, zweiter Lauf, `ORDERS-3.CSV` (Groß-/Kleinschreibung unter Windows), leerer Ordner; `file.move` auf ein anderes Laufwerk und auf die Freigabe `\\localhost\C$` | `TestRunFilesExample`, `TestRunFilesExampleUpperCase`, `TestMoveAcrossVolumes` | Teil |
 | W30 | Lauf in der Konsole, Fehler mit `SOUTH_ORDERS=500`, Tippfehler `REGON` | `TestRunSubWorkflowsExample`, `TestExampleTypos` | Teil |
 | W31 | Vervollständigung nach `{{`, Signaturhilfe mit Datumsmustern, Wert einer Variablen beim Zeigen, `reslt` mit Vorschlag und Korrektur, Bedingung eines Links als Ausdruck; Kommentare und CRLF in der Datei | Playwright `e2e/expressions.spec.ts`; CRLF und Kommentare `internal/yamledit` | ganz |
 | W32 | großer Ausdrucksdialog: Status, Referenz mit Suche, Einfügen von `padLeft`, Strg+Enter, Strg+Umschalt+E, Escape, Strg+S im Dialog | Playwright `e2e/expressions.spec.ts` | ganz |
 | W33 | `run` mit Warnung, `validate` meldet `done` als nicht erreichbar | `TestExampleDisabledLink` | Teil |
-| W34 | Lauf von `numbers.pipeline.yaml`, Katalog mit Actions und Transforms | `TestRunPipelineExample`, Katalog-Tests | Teil |
+| W34 | Lauf von `numbers.pipeline.yaml`, Katalog mit Actions und Transforms; konstanter Speicher mit 5 Mio. Datensätzen | `TestRunPipelineExample`, Katalog-Tests, `TestPipelineMemory` | Teil |
 | W35 | `examples\broken\fields.pipeline.yaml`: unbekanntes Feld, `run` startet nicht | `TestValidateExamples`, `TestRunBrokenFields` | ganz |
 | W37 | `orders.pipeline.yaml` mit `MIN_AMOUNT`, Tippfehler `Betrg` mit Vorschlag | `TestRunCSVExample`, `TestExampleTypos` | ganz |
 | W39 | Fehler-Link mit `_error`; ohne Fehler-Link bricht die Pipeline ab | `TestRunBasicTransformsExample`, `TestRunWithoutErrorLink` | Teil |
 | W40 | `segments.pipeline.yaml` mit `KEY_ACCOUNT`, Tippfehler `standart` | `TestRunSwitchExample`, `TestExampleTypos` | ganz |
-| W41 | `copies` mit 3000 Datensätzen, `copies: 2` bei `numbers` und `strict` als Fehler | `TestRunParallelExample`, `TestExampleTypos` | Teil |
+| W41 | `copies` mit 3000 Datensätzen, `copies: 2` bei `numbers` und `strict` als Fehler; konstanter Speicher mit 5 Mio. Datensätzen | `TestRunParallelExample`, `TestExampleTypos`, `TestPipelineMemory` | Teil |
 | W42 | Lauf in der Konsole, Ausgabedateien, nicht deklarierter Parameter `BATCHES` | `TestRunPipelineFromWorkflowExample`, `TestExampleTypos` | Teil |
 | W44 | `files.workflow.yaml` und `files.pipeline.yaml` mit `MIN_SIZE` | `TestRunResultRowsExample` | ganz |
 | W45 | Lauf je Datei, fehlerhafte Datei mit `stopOnError: false` | `TestRunForEachExample`, `TestRunForEachExampleFailure` | Teil |
-| W48 | installieren, starten, `status`, Läufe im Log, Ereignisanzeige, stoppen, deinstallieren | `TestService` (CI unter Windows) | Teil |
+| W47 | Ordner-Trigger auf einer Freigabe (`\\localhost\C$`), wachsende Datei | `TestSchedulerFileShare` (CI unter Windows), `TestSchedulerFileEach` | Teil |
+| W48 | installieren, starten, `status`, Läufe im Log, Ereignisanzeige, stoppen, deinstallieren; Starttyp, Konto, Wiederherstellung, Neustart nach Absturz | `TestService` (CI unter Windows) | Teil |
 | W49 | HTTP-Trigger `greet` und `greet-default` von `examples\hello`: `202` mit `runId`, Lauf mit Trigger `http:greet`, Wert außerhalb der Liste `400`, `GET` `405`, Token: ohne und mit falschem `401`, mit richtigem `202`, Token nicht im Log; fehlende Variable des Tokens | `TestServeExampleGreet` (`internal/cli`, mit `runnel serve`); Meldung zur fehlenden Variablen `internal/triggers/check_test.go`, Liste von `runnel triggers` `internal/cli/commands_more_test.go` | ganz |
 | W51 | `answer` von `examples\hello`: `200` mit JSON, `Cache-Control` und `Runnel-Run-Id`, `nobody` `404`, Log `answered with 200 (sent: true)`; zu langsam `504` und der Lauf endet trotzdem; ohne `http.response` die `outputs` als Antwort | `TestServeExampleAnswer` (`internal/cli`, mit `runnel serve`; Zeitlimit 1 s statt 10 s) | ganz |
 | W52 | `customer` von `examples\pipelines`: `200` mit dem Kunden (Umlaute), `404` mit `null`, `abc` `400`, Trigger `http:customer` und Log des Laufs; ohne `single` eine Liste | `TestServeExampleCustomer` (`internal/cli`, mit `runnel serve`) | ganz |
@@ -268,6 +270,7 @@ Diese Tests stammen aus der Liste oben und laufen inzwischen in der CI (Kap. 1);
 | W62 | Update nach README „Aktualisieren“ mit zwei Builds verschiedener Version: `validate` mit der neuen Version, laufende `runnel.exe` nicht ersetzbar, aber umbenennbar, nach `stop`/`start` neue Version in `/api/v1/health` und im Log, Rückweg zur alten Datei | `TestServiceUpdate` (CI unter Windows) | Teil |
 | W68 | `sftp` gegen OpenSSH: Fingerprint aus der Meldung, anderer Hostschlüssel, `privateKey` mit Passphrase, Test connection, Umlaute, `recursive: true` | `TestRealSFTP` (CI unter Linux, Container) | Teil |
 | W69 | `ftps` gegen vsftpd: Fingerprint aus der Meldung, Test connection, Umlaute, `recursive: true`, Wiederaufnahme der TLS-Sitzung | `TestRealFTPS` (CI unter Linux, Container) | Teil |
+| W64 | Mappe, die wie von Excel gesperrt ist: Meldung, alte Datei bleibt, keine temporäre Datei | `TestOutputLockedByExcel` (CI unter Windows) | Teil |
 | W65 | Historie des Dienstes: Lauf nach Neustart und nach Absturz, Rechte des Ordners | `TestServiceHistoryAndLog` (CI unter Windows) | Teil |
 | W66 | Log des Dienstes als JSON und wieder als Text | `TestServiceHistoryAndLog` (CI unter Windows) | Teil |
 | W70 | `health --service-name` und `/api/v1/health` mit `ok`, mit fehlerhaftem Trigger `degraded` und Exit-Code 1 | `TestService`, `TestServiceHistoryAndLog` (CI unter Windows) | ganz |
