@@ -63,15 +63,7 @@ func LoadConnections(dir string) (map[string]*Connection, error) {
 
 // LoadConnections reads the connection files of the directory.
 func (b *Blocks) LoadConnections() (map[string]*Connection, error) {
-	list, errs, err := readBlocks(b, KindConnection, ReadConnection)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]*Connection, len(list))
-	for _, c := range list {
-		out[c.Name] = c
-	}
-	return out, errs.errOrNil()
+	return readByName(b, KindConnection, ReadConnection, func(c *Connection) string { return c.Name })
 }
 
 // ErrorAt returns an error at a path of the connection file, e.g. "$.with.path".

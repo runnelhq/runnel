@@ -224,15 +224,7 @@ func missingDefaultEnvironment(name string) string {
 // LoadEnvironments reads the environment files of the directory; problems of all files
 // are returned at once as Errors, the environments without errors by name.
 func (b *Blocks) LoadEnvironments() (map[string]*Environment, error) {
-	list, errs, err := readBlocks(b, KindEnvironment, ReadEnvironment)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]*Environment, len(list))
-	for _, env := range list {
-		out[env.Name] = env
-	}
-	return out, errs.errOrNil()
+	return readByName(b, KindEnvironment, ReadEnvironment, func(env *Environment) string { return env.Name })
 }
 
 func readSource(path string) (*source, error) {

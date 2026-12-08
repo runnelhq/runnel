@@ -55,18 +55,7 @@ func (api *API) EditWorkflow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := yamledit.EditWorkflow(name, []byte(req.Content), req.WorkflowEdit)
-	var diags model.Errors
-	switch {
-	case errors.As(err, &diags):
-		reply.JSON(w, http.StatusUnprocessableEntity, StartProblems{
-			Error:            "the workflow has errors that prevent editing it on the canvas",
-			ValidateResponse: api.Response(diags),
-		})
-	case err != nil:
-		reply.Error(w, http.StatusBadRequest, err.Error())
-	default:
-		reply.JSON(w, http.StatusOK, EditResponse{Content: string(out)})
-	}
+	writeEdit(w, api, "workflow", out, nil, err)
 }
 
 // pipelineEditRequest applies changes made on the canvas of a pipeline (S25a).
@@ -105,18 +94,7 @@ func (api *API) EditPipeline(w http.ResponseWriter, r *http.Request) {
 		req.Targets = api.targetFields() // renaming also changes to, default, else …
 	}
 	out, err := yamledit.EditPipeline(name, []byte(req.Content), req.PipelineEdit)
-	var diags model.Errors
-	switch {
-	case errors.As(err, &diags):
-		reply.JSON(w, http.StatusUnprocessableEntity, StartProblems{
-			Error:            "the pipeline has errors that prevent editing it on the canvas",
-			ValidateResponse: api.Response(diags),
-		})
-	case err != nil:
-		reply.Error(w, http.StatusBadRequest, err.Error())
-	default:
-		reply.JSON(w, http.StatusOK, EditResponse{Content: string(out)})
-	}
+	writeEdit(w, api, "pipeline", out, nil, err)
 }
 
 // targetFields returns the fields of a transform type that name other transforms

@@ -417,6 +417,20 @@ func readBlocks[T any](b *Blocks, kind string, read func(file string, data []byt
 	return out, errs, nil
 }
 
+// readByName reads the files of a kind like readBlocks and returns the blocks without
+// errors by their name; problems of all files are returned at once as Errors.
+func readByName[T any](b *Blocks, kind string, read func(file string, data []byte) (T, error), name func(T) string) (map[string]T, error) {
+	list, errs, err := readBlocks(b, kind, read)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]T, len(list))
+	for _, x := range list {
+		out[name(x)] = x
+	}
+	return out, errs.errOrNil()
+}
+
 // Stamp describes the state of files of the project for caches and reloading: size and
 // time of project.yaml and of the files of the kinds in content, and the paths of the
 // files of the kinds in paths (a building block added, removed, renamed or moved changes

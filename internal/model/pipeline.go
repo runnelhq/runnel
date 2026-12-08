@@ -143,32 +143,13 @@ func LoadPipeline(path string) (*Pipeline, error) {
 // errors (e.g. an invalid link type), so that the editor can show and fix it; it is nil
 // only if the file cannot be decoded at all.
 func ReadPipeline(name string, data []byte) (*Pipeline, error) {
-	src, err := parseSource(name, data)
-	if err != nil {
-		return nil, err
-	}
-	p := &Pipeline{src: src}
-	if err := src.decodeBlock(p); err != nil {
-		return nil, err
-	}
-	return p, p.validate()
+	return readFile(name, data, func(src *source) *Pipeline { return &Pipeline{src: src} })
 }
 
 // ParsePipeline parses a pipeline from YAML. name is used in error messages.
 // The returned error is of type Errors and lists all problems found.
 func ParsePipeline(name string, data []byte) (*Pipeline, error) {
-	src, err := parseSource(name, data)
-	if err != nil {
-		return nil, err
-	}
-	p := &Pipeline{src: src}
-	if err := src.decodeBlock(p); err != nil {
-		return nil, err
-	}
-	if err := p.validate(); err != nil {
-		return nil, err
-	}
-	return p, nil
+	return parseFile(ReadPipeline(name, data))
 }
 
 // validate checks each field on its own; references between elements are checked by Validate.

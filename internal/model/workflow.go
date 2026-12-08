@@ -236,18 +236,7 @@ func LoadWorkflow(path string) (*Workflow, error) {
 // ParseWorkflow parses a workflow from YAML. name is used in error messages.
 // The returned error is of type Errors and lists all problems found.
 func ParseWorkflow(name string, data []byte) (*Workflow, error) {
-	src, err := parseSource(name, data)
-	if err != nil {
-		return nil, err
-	}
-	w := &Workflow{src: src}
-	if err := src.decodeBlock(w); err != nil {
-		return nil, err
-	}
-	if err := w.validate(); err != nil {
-		return nil, err
-	}
-	return w, nil
+	return parseFile(ReadWorkflow(name, data))
 }
 
 // ReadWorkflow parses a workflow like ParseWorkflow, but also returns it when only
@@ -256,15 +245,7 @@ func ParseWorkflow(name string, data []byte) (*Workflow, error) {
 // the file cannot be read at all (syntax error, wrong types, unknown fields); the
 // returned error lists the problems in both cases.
 func ReadWorkflow(name string, data []byte) (*Workflow, error) {
-	src, err := parseSource(name, data)
-	if err != nil {
-		return nil, err
-	}
-	w := &Workflow{src: src}
-	if err := src.decodeBlock(w); err != nil {
-		return nil, err
-	}
-	return w, w.validate()
+	return readFile(name, data, func(src *source) *Workflow { return &Workflow{src: src} })
 }
 
 var (
