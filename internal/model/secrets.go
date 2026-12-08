@@ -125,9 +125,23 @@ func inlineSecret(p *Project, env *Environment, name string) (string, error) {
 	}
 	where := ProjectFile
 	if env != nil {
-		where = EnvironmentsDir + "/" + env.Name + ".yaml or " + ProjectFile
+		where = environmentFile(p, env) + " or " + ProjectFile
 	}
 	return "", fmt.Errorf("secret %q is not set under secrets: in %s (secret store inline)", name, where)
+}
+
+// environmentFile names the file of an environment for messages: relative to the
+// project if it is one of the project, else as read.
+func environmentFile(p *Project, env *Environment) string {
+	if p != nil {
+		if b, ok := p.Blocks.Find(KindEnvironment, env.Name); ok {
+			return b.Path
+		}
+	}
+	if env.src != nil {
+		return env.src.name
+	}
+	return FileName(KindEnvironment, env.Name)
 }
 
 // localSecret reads a secret of the project from the local store s.

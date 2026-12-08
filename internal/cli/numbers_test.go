@@ -13,7 +13,7 @@ import (
 func writePipeline(t *testing.T, body string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "test.pipeline.yaml")
-	if err := os.WriteFile(path, []byte("kind: Pipeline\napiVersion: runnel/v1\nname: test\n"+body), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("kind: Pipeline\napiVersion: runnel/v1\n"+body), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -41,7 +41,7 @@ func TestNumberFieldsPipeline(t *testing.T) {
 	}
 	// A value of the variable that is not a number: the run does not start.
 	code, out, errOut := run(t, "run", "--param", "EVERY=often", file)
-	want := `test.pipeline.yaml:11:7: error: transform "show" (core.log): field "every": expected a whole number, got "often"`
+	want := `test.pipeline.yaml:10:7: error: transform "show" (core.log): field "every": expected a whole number, got "often"`
 	if code != 2 || !strings.Contains(errOut, want) {
 		t.Errorf("run with EVERY=often: exit code %d, want 2 and %q\n%s%s", code, want, out, errOut)
 	}
@@ -84,7 +84,7 @@ func TestNumberFieldsWorkflow(t *testing.T) {
 
 	file = writeWorkflow(t, strings.Replace(numbersWorkflow, "%s", "lots", 1))
 	code, out, _ = run(t, "validate", file)
-	if want := `test.workflow.yaml:11:7: error: action "unpack" (archive.extract): field "maxFiles": expected a whole number, got "lots"`; code != 1 || !strings.Contains(out, want) {
+	if want := `test.workflow.yaml:10:7: error: action "unpack" (archive.extract): field "maxFiles": expected a whole number, got "lots"`; code != 1 || !strings.Contains(out, want) {
 		t.Errorf("validate with a literal: exit code %d, want 1 and %q\n%s", code, want, out)
 	}
 }

@@ -69,7 +69,7 @@ func TestExampleTypos(t *testing.T) {
 		{
 			"W28", "expressions", "workflows/orders.workflow.yaml",
 			`{ from: check, to: many, when: "{{ params.ORDERS`, `{ from: check, to: many, when: "{{ parms.ORDERS`,
-			[]string{"orders.workflow.yaml:43:", "error:", "unknown name"},
+			[]string{"orders.workflow.yaml:42:", "error:", "unknown name"},
 		},
 		{
 			"W30", "sub-workflows", "workflows/nightly.workflow.yaml", "REGION: north", "REGON: north",
@@ -77,7 +77,7 @@ func TestExampleTypos(t *testing.T) {
 		},
 		{
 			"W37", "pipelines", "pipelines/orders.pipeline.yaml", "record.Betrag >=", "record.Betrg >=",
-			[]string{"orders.pipeline.yaml:39:", "error:", `field "Betrg" does not exist in the incoming records (did you mean "Betrag"?)`},
+			[]string{"orders.pipeline.yaml:38:", "error:", `field "Betrg" does not exist in the incoming records (did you mean "Betrag"?)`},
 		},
 		{
 			"W40", "pipelines", "pipelines/segments.pipeline.yaml", "> 0 }}\", to: standard }", "> 0 }}\", to: standart }",
@@ -127,7 +127,7 @@ func TestExampleDisabledLink(t *testing.T) {
 	if code != 0 || !strings.Contains(out, `WARN  workflow ended without reaching its end action "done" (no link led there)`) {
 		t.Errorf("run: exit code %d:\n%s%s", code, out, errOut)
 	}
-	want := `hello.workflow.yaml:26:9: warning: action "done" is not reachable from the start action "start" and will never run`
+	want := `hello.workflow.yaml:25:9: warning: action "done" is not reachable from the start action "start" and will never run`
 	if code, out, _ := run(t, "validate", file); code != 0 || !strings.Contains(out, want) {
 		t.Errorf("validate: exit code %d, missing %q in:\n%s", code, want, out)
 	}

@@ -15,7 +15,7 @@ import (
 // The values of the parts of a condition: types, masked, texts cut to 200 characters;
 // when the run has kept MaxRunBytes, a link keeps its result only.
 func TestLinkDataLimits(t *testing.T) {
-	w, err := model.ParseWorkflow("l.workflow.yaml", []byte("kind: Workflow\napiVersion: runnel/v1\nname: l\nactions:\n  - { id: start, type: core.start }\n"+
+	w, err := model.ParseWorkflow("l.workflow.yaml", []byte("kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n"+
 		"  - { id: a, type: core.log }\nlinks:\n  - { from: start, to: a, when: \"{{ true }}\" }\n"))
 	if err != nil {
 		t.Fatal(err)

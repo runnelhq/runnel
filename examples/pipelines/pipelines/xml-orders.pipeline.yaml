@@ -10,7 +10,6 @@
 #   as attribute, the customer nested with its id as attribute, the amount exact.
 kind: Pipeline
 apiVersion: runnel/v1
-name: xml-orders
 parameters:
   - name: OUTPUT
     description: CSV file to write

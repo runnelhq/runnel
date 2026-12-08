@@ -1,6 +1,5 @@
 kind: Workflow
 apiVersion: runnel/v1
-name: typed-values
 parameters:
   - name: A
     type: text

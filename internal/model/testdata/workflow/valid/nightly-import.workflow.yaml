@@ -1,7 +1,6 @@
 # Example from docs/KONZEPT.md, chapter 5.1
 kind: Workflow
 apiVersion: runnel/v1
-name: nightly-import
 description: Lädt Kunden aus dem ERP und überträgt sie ins CRM
 parameters:
   - name: IMPORT_DATE

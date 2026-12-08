@@ -2,7 +2,6 @@ package files
 
 import (
 	"net/http"
-	"path"
 	"slices"
 	"strings"
 
@@ -73,8 +72,9 @@ func (api *API) Variables(w http.ResponseWriter, _ *http.Request) {
 		}
 		for _, env := range info.Environments {
 			e := p.Environments[env]
+			file, _ := p.Blocks.Find(model.KindEnvironment, env)
 			for name, value := range e.Variables {
-				get(name).Environments[env] = &VariableValue{Value: value, File: path.Join(model.EnvironmentsDir, env+".yaml"), Line: e.VariablePos(name).Line}
+				get(name).Environments[env] = &VariableValue{Value: value, File: file.Path, Line: e.VariablePos(name).Line}
 			}
 		}
 	}

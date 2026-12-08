@@ -2,7 +2,6 @@
 # List the triggers and their next time with: runnel triggers examples/hello
 kind: Trigger
 apiVersion: runnel/v1
-name: morning
 description: Greets on weekday mornings
 type: cron
 target: workflows/hello.workflow.yaml

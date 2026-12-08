@@ -7,7 +7,6 @@
 # - "report" uses the outputs: the number of packed files and the unpacked paths.
 kind: Workflow
 apiVersion: runnel/v1
-name: bundle
 parameters:
   - name: ARCHIVE
     description: Archive to write; the ending chooses the format (.zip, .tar, .tar.gz)

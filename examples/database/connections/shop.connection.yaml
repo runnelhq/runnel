@@ -2,7 +2,6 @@
 # first use. Workflows name it as connection: shop.
 kind: Connection
 apiVersion: runnel/v1
-name: shop
 description: Orders of the example shop
 type: sqlite
 with:

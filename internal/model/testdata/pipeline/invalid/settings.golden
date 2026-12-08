@@ -1,6 +1,6 @@
-settings.pipeline.yaml:7:15: settings.bufferSize (500) must be at least settings.batchSize (1000)
-settings.pipeline.yaml:8:14: settings.maxErrors: expected a whole number of 0 or more, got "many"
-settings.pipeline.yaml:12:13: transform "a": copies must be between 1 and 64
-settings.pipeline.yaml:15:19: transform "b": invalid distribution "random" (expected copy or roundRobin)
-settings.pipeline.yaml:16:16: transform "b": maxErrors: expected a whole number of 0 or more, got "-1"
-settings.pipeline.yaml:19:19: transform "c": invalid distribution "distribute" (expected copy or roundRobin)
+settings.pipeline.yaml:6:15: settings.bufferSize (500) must be at least settings.batchSize (1000)
+settings.pipeline.yaml:7:14: settings.maxErrors: expected a whole number of 0 or more, got "many"
+settings.pipeline.yaml:11:13: transform "a": copies must be between 1 and 64
+settings.pipeline.yaml:14:19: transform "b": invalid distribution "random" (expected copy or roundRobin)
+settings.pipeline.yaml:15:16: transform "b": maxErrors: expected a whole number of 0 or more, got "-1"
+settings.pipeline.yaml:18:19: transform "c": invalid distribution "distribute" (expected copy or roundRobin)

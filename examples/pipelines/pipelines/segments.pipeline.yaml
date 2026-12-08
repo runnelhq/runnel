@@ -7,7 +7,6 @@
 #   revenue match no case and are dropped (there is no default); the log counts them.
 kind: Pipeline
 apiVersion: runnel/v1
-name: segments
 parameters:
   - name: KEY_ACCOUNT
     description: Revenue from which a customer is a key account

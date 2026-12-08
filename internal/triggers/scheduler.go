@@ -274,12 +274,17 @@ func Load(dir string, local model.LocalSecrets, env string) ([]*model.Trigger, m
 		if es, ok := errors.AsType[model.Errors](err); ok {
 			problems = append(problems, es...)
 		} else if err != nil {
-			problems = append(problems, &model.Error{File: filepath.Join(dir, model.TriggersDir), Msg: err.Error()})
+			problems = append(problems, &model.Error{File: filepath.ToSlash(dir), Msg: err.Error()})
 		}
 	}
-	p, err := model.LoadProject(dir)
+	blocks, err := model.ScanProject(dir)
+	if err != nil {
+		collect(err)
+		return nil, problems
+	}
+	p, err := blocks.LoadProject()
 	collect(err)
-	triggers, err := model.LoadTriggers(dir)
+	triggers, err := blocks.LoadTriggers()
 	collect(err)
 	var ok []*model.Trigger
 	for _, t := range triggers {
@@ -572,26 +577,27 @@ func (s *Scheduler) currentSig() string {
 	return s.sig
 }
 
-// signature describes the state of the files triggers depend on: the trigger files,
-// project.yaml and the environments.
+// signature describes the state of the files triggers depend on: project.yaml, the
+// environments and the trigger files anywhere in the project (ADR 0032), so that a
+// trigger file added, changed, removed or moved is noticed. A project folder that cannot
+// be walked (e.g. too many entries) gives the error, so that Reload reports it.
 func (s *Scheduler) signature() string {
 	var b strings.Builder
 	add := func(files []string) {
-		slices.Sort(files)
 		for _, f := range files {
 			if info, err := os.Stat(f); err == nil {
 				fmt.Fprintf(&b, "%s %d %d\n", f, info.Size(), info.ModTime().UnixNano())
 			}
 		}
 	}
-	glob := func(pattern string) []string {
-		files, _ := filepath.Glob(filepath.Join(s.opts.Dir, pattern))
-		return files
+	add([]string{filepath.Join(s.opts.Dir, model.ProjectFile)})
+	blocks, err := model.ScanProject(s.opts.Dir)
+	if err != nil {
+		b.WriteString(err.Error())
+		return b.String()
 	}
-	add(glob(model.ProjectFile))
-	add(glob(filepath.Join(model.EnvironmentsDir, "*.yaml")))
-	triggerFiles, _ := model.TriggerFiles(s.opts.Dir)
-	add(triggerFiles)
+	add(blocks.Files(model.KindEnvironment))
+	add(blocks.Files(model.KindTrigger))
 	return b.String()
 }
 

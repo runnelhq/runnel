@@ -10,7 +10,6 @@ import (
 
 const shellWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: tool
 parameters:
   - name: FILE
     default: a.txt
@@ -60,7 +59,6 @@ func TestShellPowerShellChecks(t *testing.T) {
 	wf := func(script string) string {
 		return `kind: Workflow
 apiVersion: runnel/v1
-name: ps
 parameters:
   - name: FOLDER
     default: data

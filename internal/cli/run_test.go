@@ -216,7 +216,7 @@ func TestRunPipelineExample(t *testing.T) {
 	// A variable that is not a valid number stops the run before it starts, with the
 	// position of the transform (number fields, R5b2).
 	code, out, errOut = run(t, "run", "--param", "ROWS=-5", "examples/pipelines/pipelines/numbers.pipeline.yaml")
-	if code != 2 || !strings.Contains(errOut, `numbers.pipeline.yaml:19:7: error: transform "numbers" (core.generate-rows): count: "-5" is not a whole number of 0 or more`) {
+	if code != 2 || !strings.Contains(errOut, `numbers.pipeline.yaml:18:7: error: transform "numbers" (core.generate-rows): count: "-5" is not a whole number of 0 or more`) {
 		t.Errorf("exit code %d:\n%s%s", code, out, errOut)
 	}
 }
@@ -587,7 +587,7 @@ func TestRunForEachExample(t *testing.T) {
 func writeWorkflow(t *testing.T, body string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "test.workflow.yaml")
-	if err := os.WriteFile(path, []byte("kind: Workflow\napiVersion: runnel/v1\nname: test\n"+body), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("kind: Workflow\napiVersion: runnel/v1\n"+body), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return path

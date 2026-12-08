@@ -9,7 +9,6 @@ import (
 
 const clipWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: nightly
 actions:
   - id: start
     type: core.start
@@ -117,7 +116,7 @@ layout:
 
 // TestPasteWorkflowElsewhere: free ids stay, the position follows At, CRLF stays.
 func TestPasteWorkflowElsewhere(t *testing.T) {
-	target := "kind: Workflow\r\napiVersion: runnel/v1\r\nname: other\r\nactions:\r\n  - id: begin\r\n    type: core.start\r\n"
+	target := "kind: Workflow\r\napiVersion: runnel/v1\r\nactions:\r\n  - id: begin\r\n    type: core.start\r\n"
 	clip := "actions:\n  - id: say\n    type: core.log\n    with: { message: \"{{ results.say.status }}\" }\nlayout:\n  say: { x: 500, y: 300 }\n"
 	out, res, err := PasteWorkflow("w.workflow.yaml", []byte(target), Paste{Text: clip, At: &model.Point{X: 10, Y: 20}})
 	if err != nil {
@@ -137,7 +136,6 @@ func TestPasteWorkflowElsewhere(t *testing.T) {
 func TestPastePipeline(t *testing.T) {
 	target := `kind: Pipeline
 apiVersion: runnel/v1
-name: p
 transforms:
   - id: route
     type: core.dummy
@@ -175,7 +173,7 @@ links:
 // With the target fields of the types (from their schemas), else of core.switch and
 // else of core.filter follow renamed ids too; a field that is not a target stays.
 func TestPastePipelineTargets(t *testing.T) {
-	target := "kind: Pipeline\napiVersion: runnel/v1\nname: p\ntransforms:\n  - id: rest\n    type: core.dummy\n"
+	target := "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - id: rest\n    type: core.dummy\n"
 	clip := `transforms:
   - id: route
     type: core.switch
@@ -214,7 +212,7 @@ func TestPastePipelineTargets(t *testing.T) {
 // TestPasteRejected: the wrong kind of steps, text without steps, too much text, an
 // item without id.
 func TestPasteRejected(t *testing.T) {
-	pipeline := "kind: Pipeline\napiVersion: runnel/v1\nname: p\ntransforms:\n  - id: a\n    type: core.dummy\n"
+	pipeline := "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - id: a\n    type: core.dummy\n"
 	for _, tt := range []struct{ name, text, want string }{
 		{"actions into a pipeline", "actions:\n  - id: x\n    type: core.log\n", "Actions can't be pasted into a pipeline"},
 		{"no steps", "hello world", "the clipboard holds no actions or transforms"},

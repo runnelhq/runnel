@@ -11,7 +11,6 @@ import (
 
 const childPipeline = `kind: Pipeline
 apiVersion: runnel/v1
-name: numbers
 parameters:
   - { name: ROWS, type: int, required: true }
   - { name: MIN, type: int, default: "0" }
@@ -27,7 +26,6 @@ links:
 func pipelineParent(with string) string {
 	return `kind: Workflow
 apiVersion: runnel/v1
-name: parent
 parameters:
   - { name: TARGET, default: pipelines/numbers.pipeline.yaml }
 outputs:
@@ -80,7 +78,7 @@ func TestRunPipelineCallFails(t *testing.T) {
 	for _, tt := range []struct{ target, want string }{
 		// Paths with variables are checked when the action runs.
 		{"pipelines/missing.pipeline.yaml", "pipeline file pipelines/missing.pipeline.yaml not found"},
-		{"pipelines/broken.pipeline.yaml", `pipeline pipelines/broken.pipeline.yaml cannot be started: pipelines/broken.pipeline.yaml:9:24: transform "check": unknown transform type "core.flter"`},
+		{"pipelines/broken.pipeline.yaml", `pipeline pipelines/broken.pipeline.yaml cannot be started: pipelines/broken.pipeline.yaml:8:24: transform "check": unknown transform type "core.flter"`},
 		// A wrong value fails the pipeline, and with it the action.
 		{"pipelines/numbers.pipeline.yaml", "parameter ROWS"},
 	} {
@@ -118,10 +116,9 @@ func TestRunPipelineCallCancelled(t *testing.T) {
 func TestCheckPipelineCalls(t *testing.T) {
 	dir := project(t, map[string]string{
 		"pipelines/numbers.pipeline.yaml": childPipeline,
-		"pipelines/bad.pipeline.yaml":     "kind: Pipeline\napiVersion: runnel/v1\nname: bad\ntransforms: []\nnope: 1\n",
+		"pipelines/bad.pipeline.yaml":     "kind: Pipeline\napiVersion: runnel/v1\ntransforms: []\nnope: 1\n",
 		"workflows/parent.workflow.yaml": `kind: Workflow
 apiVersion: runnel/v1
-name: parent
 actions:
   - { id: start, type: core.start }
   - { id: a, type: core.run-pipeline, with: { pipeline: pipelines/numbers.pipeline.yaml, params: { MIN: x, ROWZ: 1 } } }
@@ -162,7 +159,6 @@ func TestRunPipelineCallWithRows(t *testing.T) {
 	dir := project(t, map[string]string{
 		"pipelines/double.pipeline.yaml": `kind: Pipeline
 apiVersion: runnel/v1
-name: double
 transforms:
   - { id: in, type: core.from-result }
   - { id: big, type: core.filter, with: { condition: "{{ record.size > 10 }}" } }
@@ -173,7 +169,6 @@ links:
 `,
 		"workflows/parent.workflow.yaml": `kind: Workflow
 apiVersion: runnel/v1
-name: parent
 outputs:
   - { name: COUNT, type: int, value: "{{ len(results.load.output.records) }}" }
   - { name: FIRST, value: "{{ results.load.output.records[0].name }}" }
@@ -224,7 +219,6 @@ func TestRunPipelineCallTargets(t *testing.T) {
 		"pipelines/numbers.pipeline.yaml": childPipeline,
 		"workflows/parent.workflow.yaml": `kind: Workflow
 apiVersion: runnel/v1
-name: parent
 parameters:
   - { name: TARGET }
 actions:

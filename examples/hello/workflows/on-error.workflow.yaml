@@ -22,7 +22,6 @@
 #      body: "Run ${FAILED_RUN} (${FAILED_TRIGGER}) failed: ${FAILED_ERROR}"
 kind: Workflow
 apiVersion: runnel/v1
-name: on-error
 description: Reports a failed run of the project
 parameters:
   - name: FAILED_PATH

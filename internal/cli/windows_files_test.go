@@ -55,7 +55,7 @@ func TestNotepadEncodings(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "demo")
 			mustInit(t, dir)
-			for _, file := range []string{"project.yaml", "environments/dev.yaml", scaffold.ExampleWorkflow} {
+			for _, file := range []string{"project.yaml", "environments/dev.environment.yaml", scaffold.ExampleWorkflow} {
 				path := filepath.Join(dir, filepath.FromSlash(file))
 				data, err := os.ReadFile(path)
 				if err != nil {
@@ -83,7 +83,7 @@ func TestFolderWithSpacesAndUmlauts(t *testing.T) {
 	if code != 0 || !strings.Contains(out, `Created project "mein-projekt-müller" in `+dir) {
 		t.Fatalf("init: exit code %d, stderr %q, stdout:\n%s", code, errOut, out)
 	}
-	for _, file := range []string{"project.yaml", "environments/dev.yaml", scaffold.ExampleWorkflow, ".gitignore"} {
+	for _, file := range []string{"project.yaml", "environments/dev.environment.yaml", scaffold.ExampleWorkflow, ".gitignore"} {
 		data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
 		if err != nil {
 			t.Fatal(err)

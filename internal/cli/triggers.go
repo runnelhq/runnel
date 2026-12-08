@@ -17,8 +17,8 @@ func newTriggersCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "triggers [project-dir]",
 		Short: "List the triggers of a project with their next time",
-		Long: "Lists the triggers of the project in project-dir (or the current directory) – the files in\n" +
-			model.TriggersDir + "/ – with their schedule, target and the next time they start a run.\n" +
+		Long: "Lists the triggers of the project in project-dir (or the current directory) – the files\n" +
+			"*" + model.TriggerEnding + " anywhere in it – with their schedule, target and the next time they start a run.\n" +
 			"Triggers start runs only while \"runnel serve\" runs. With --environment, it shows the triggers as\n" +
 			"on a server started with it: those of other environments are inactive. Problems of trigger files are\n" +
 			"reported like by \"runnel validate\"; exit code 1 if there are any, 2 if no project was found\n" +

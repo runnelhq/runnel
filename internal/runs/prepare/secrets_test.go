@@ -48,7 +48,6 @@ func secretRegistry() *action.Registry {
 
 const loginWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: login
 actions:
   - id: start
     type: core.start
@@ -121,7 +120,7 @@ func TestRunMasksSecrets(t *testing.T) {
 func TestRunMissingSecret(t *testing.T) {
 	_, _, err := prepareLogin(t, "kind: Project\napiVersion: runnel/v1\nname: t\nsecretStore: env\n", loginWorkflow)
 	diags, ok := errors.AsType[model.Errors](err)
-	if !ok || !strings.Contains(err.Error(), `workflows/login.workflow.yaml:11:17: action "login": password: secret "RUNNEL_TEST_PW": environment variable RUNNEL_TEST_PW is not set`) {
+	if !ok || !strings.Contains(err.Error(), `workflows/login.workflow.yaml:10:17: action "login": password: secret "RUNNEL_TEST_PW": environment variable RUNNEL_TEST_PW is not set`) {
 		t.Fatalf("%v (%d)", err, len(diags))
 	}
 	// Without secretStore, secrets read from the local store (S39d).
@@ -179,13 +178,13 @@ func TestSecretOutsideSecretField(t *testing.T) {
 	}
 	p := &model.Project{SecretStore: "env"}
 	diags, err := check.Workflow(w, nil, check.WorkflowCheck{Variables: true, Project: p, Registry: secretRegistry(), Params: map[string]string{}})
-	if err != nil || !strings.Contains(diags.Error(), "w.workflow.yaml:10:13: ${secret:RUNNEL_TEST_PW} is not allowed here") {
+	if err != nil || !strings.Contains(diags.Error(), "w.workflow.yaml:9:13: ${secret:RUNNEL_TEST_PW} is not allowed here") {
 		t.Errorf("check: %v %v", diags, err)
 	}
 
 	// The run does not start.
 	_, _, err = prepareLogin(t, "kind: Project\napiVersion: runnel/v1\nname: t\nsecretStore: env\n", wf)
-	if err == nil || !strings.Contains(err.Error(), "workflows/login.workflow.yaml:10:13: ${secret:RUNNEL_TEST_PW} is not allowed here") {
+	if err == nil || !strings.Contains(err.Error(), "workflows/login.workflow.yaml:9:13: ${secret:RUNNEL_TEST_PW} is not allowed here") {
 		t.Errorf("prepare: %v", err)
 	}
 }

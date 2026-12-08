@@ -67,15 +67,15 @@ func TestPrepareDurationVariables(t *testing.T) {
 		want   []string
 	}{
 		{map[string]string{"RUN": "1m", "T": "soon"}, []string{
-			`test.workflow.yaml:11:43: action "slow" timeout: invalid duration "soon" (examples: 30s, 5m, 2h, 1h30m)`,
-			`test.workflow.yaml:11:82: action "slow" retry backoff: invalid duration "soon" (examples: 30s, 5m, 2h, 1h30m)`,
-			`test.workflow.yaml:12:45: action "join" joinTimeout: invalid duration "soon" (examples: 30s, 5m, 2h, 1h30m)`,
+			`test.workflow.yaml:10:43: action "slow" timeout: invalid duration "soon" (examples: 30s, 5m, 2h, 1h30m)`,
+			`test.workflow.yaml:10:82: action "slow" retry backoff: invalid duration "soon" (examples: 30s, 5m, 2h, 1h30m)`,
+			`test.workflow.yaml:11:45: action "join" joinTimeout: invalid duration "soon" (examples: 30s, 5m, 2h, 1h30m)`,
 		}},
 		{map[string]string{"RUN": "-1m"}, []string{
-			`test.workflow.yaml:8:12: settings.timeout: duration "-1m" must not be negative`,
+			`test.workflow.yaml:7:12: settings.timeout: duration "-1m" must not be negative`,
 		}},
 		{map[string]string{}, []string{
-			`test.workflow.yaml:8:12: settings.timeout: variable "RUN" is undefined`,
+			`test.workflow.yaml:7:12: settings.timeout: variable "RUN" is undefined`,
 		}},
 	} {
 		_, err := Prepare(w, Options{Registry: testRegistry(t), Scope: model.Scope(w, nil, nil, tt.params, nil)})

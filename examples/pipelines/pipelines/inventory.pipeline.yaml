@@ -5,7 +5,6 @@
 # - "kinds" counts the files and their bytes per extension; "order" puts the largest first.
 kind: Pipeline
 apiVersion: runnel/v1
-name: inventory
 parameters:
   - name: FOLDER
     description: Folder to take stock of, with its subfolders (not the folder of OUTPUT, which changes while it is listed)

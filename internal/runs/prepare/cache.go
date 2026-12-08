@@ -101,23 +101,39 @@ func parseChecked[T interface{ Validate() model.Errors }](c *cache[checked[T]], 
 	return r.v, slices.Clone(r.diags), err
 }
 
-// loadProject loads the project, kept while its files (project.yaml, environments)
-// are unchanged.
+// loadProject loads the project, kept while its files are unchanged: project.yaml, the
+// environments, connections and plugin files, and the paths of the other building
+// blocks (whose names must be unique, ADR 0032).
 func loadProject(dir string) (*model.Project, error) {
-	return projectCache.get(projectStamp(dir), func() (*model.Project, error) { return model.LoadProject(dir) })
+	blocks, err := model.ScanProject(dir)
+	if err != nil {
+		return model.LoadProject(dir) // the error of the project, e.g. a missing project.yaml
+	}
+	return projectCache.get(projectStamp(blocks), blocks.LoadProject)
 }
 
-// projectStamp describes the state of the files of a project.
-func projectStamp(dir string) string {
-	var b strings.Builder
-	b.WriteString(dir)
-	files, _ := filepath.Glob(filepath.Join(dir, model.EnvironmentsDir, "*.yaml"))
-	for _, f := range append([]string{filepath.Join(dir, model.ProjectFile)}, files...) {
+// projectStamp describes the state of the files of a project: a hash of the files
+// whose content the project holds (with size and time) and of the paths of the others.
+func projectStamp(blocks *model.Blocks) string {
+	h := sha256.New()
+	_, _ = fmt.Fprintf(h, "%s\x00", blocks.Dir)
+	stat := func(f string) {
 		if info, err := os.Stat(f); err == nil {
-			fmt.Fprintf(&b, "\x00%s %d %d", f, info.Size(), info.ModTime().UnixNano())
+			_, _ = fmt.Fprintf(h, "%s %d %d\x00", f, info.Size(), info.ModTime().UnixNano())
 		}
 	}
-	return b.String()
+	stat(filepath.Join(blocks.Dir, model.ProjectFile))
+	for _, kind := range model.BlockKinds() {
+		for _, f := range blocks.Files(kind) {
+			switch kind {
+			case model.KindEnvironment, model.KindConnection, model.KindPlugin:
+				stat(f)
+			default:
+				_, _ = fmt.Fprintf(h, "%s\x00", f)
+			}
+		}
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))
 }
 
 // ErrHasErrors is returned by ReadParameters for a file that cannot be read as a

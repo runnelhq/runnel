@@ -4,7 +4,6 @@
 # The result (one record with orders and total) goes back to the workflow (core.to-result).
 kind: Pipeline
 apiVersion: runnel/v1
-name: total
 parameters:
   - name: FILE
     description: CSV file with orders

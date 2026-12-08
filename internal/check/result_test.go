@@ -12,7 +12,6 @@ import (
 func joinWorkflow(body, links string) string {
 	return `kind: Workflow
 apiVersion: runnel/v1
-name: join
 actions:
   - { id: start, type: core.start }
   - { id: listCsv, type: file.list, with: { folder: in, pattern: "*.csv" } }
@@ -51,8 +50,8 @@ func TestResultWithJoins(t *testing.T) {
       ifExists: replace`
 	got := resultWarnings(t, joinWorkflow(usesResult, "  - { from: listTxt, to: pack }\n"))
 	if len(got) != 2 ||
-		!strings.HasPrefix(got[0], "join.workflow.yaml:10:14: warning: ") || !strings.HasSuffix(got[0], want) ||
-		!strings.HasPrefix(got[1], "join.workflow.yaml:13:15: warning: ") || !strings.HasSuffix(got[1], want) {
+		!strings.HasPrefix(got[0], "join.workflow.yaml:9:14: warning: ") || !strings.HasSuffix(got[0], want) ||
+		!strings.HasPrefix(got[1], "join.workflow.yaml:12:15: warning: ") || !strings.HasSuffix(got[1], want) {
 		t.Fatalf("warnings = %q", got)
 	}
 

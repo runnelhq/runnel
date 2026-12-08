@@ -1,3 +1,2 @@
 kind: Pipeline
 apiVersion: runnel/v1
-name: empty

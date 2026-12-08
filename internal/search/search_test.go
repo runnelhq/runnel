@@ -11,18 +11,18 @@ import (
 
 func project() fstest.MapFS {
 	return fstest.MapFS{
-		"project.yaml":                     {Data: []byte("name: shop\n")},
-		"workflows/import.workflow.yaml":   {Data: []byte("actions:\n  - id: read\n    with:\n      path: ${INBOX}/orders-*.csv\n      target: ${INBOX}/archive/ ${inbox}\n")},
-		"pipelines/export.pipeline.yaml":   {Data: []byte("transforms:\r\n  - id: write\r\n    path: ${INBOX}/out.csv\r\n")},
-		"data/orders.csv":                  {Data: []byte("id;name\n1;Inbox\n")},
-		"scripts/util.js":                  {Data: []byte("// INBOX helper\n")},
-		".git/config":                      {Data: []byte("INBOX\n")},
-		"plugins/faker/faker.exe":          {Data: []byte("INBOX")},
-		"data/binary.dat":                  {Data: []byte("INBOX\x00\x01")},
-		"data/latin.txt":                   {Data: []byte("Gr\xfc\xdfe INBOX\n")},                     // Windows-1252
-		"data/utf16.txt":                   {Data: []byte("\xff\xfeI\x00N\x00B\x00O\x00X\x00\n\x00")}, // UTF-16 LE
-		"workflows/sub/deep.workflow.yaml": {Data: []byte("x: INBOXES\n")},
-		"environments/dev.yaml":            {Data: []byte("variables:\n  INBOX: C:\\in\n")},
+		"project.yaml":                      {Data: []byte("name: shop\n")},
+		"workflows/import.workflow.yaml":    {Data: []byte("actions:\n  - id: read\n    with:\n      path: ${INBOX}/orders-*.csv\n      target: ${INBOX}/archive/ ${inbox}\n")},
+		"pipelines/export.pipeline.yaml":    {Data: []byte("transforms:\r\n  - id: write\r\n    path: ${INBOX}/out.csv\r\n")},
+		"data/orders.csv":                   {Data: []byte("id;name\n1;Inbox\n")},
+		"scripts/util.js":                   {Data: []byte("// INBOX helper\n")},
+		".git/config":                       {Data: []byte("INBOX\n")},
+		"plugins/faker/faker.exe":           {Data: []byte("INBOX")},
+		"data/binary.dat":                   {Data: []byte("INBOX\x00\x01")},
+		"data/latin.txt":                    {Data: []byte("Gr\xfc\xdfe INBOX\n")},                     // Windows-1252
+		"data/utf16.txt":                    {Data: []byte("\xff\xfeI\x00N\x00B\x00O\x00X\x00\n\x00")}, // UTF-16 LE
+		"workflows/sub/deep.workflow.yaml":  {Data: []byte("x: INBOXES\n")},
+		"environments/dev.environment.yaml": {Data: []byte("variables:\n  INBOX: C:\\in\n")},
 	}
 }
 
@@ -66,7 +66,7 @@ func TestSearchOptions(t *testing.T) {
 		{"word", Options{Query: "INBOX", Word: true, CaseSensitive: true, Files: "data, scripts"}, "data/latin.txt:1 data/utf16.txt:1 scripts/util.js:1"},
 		{"regex", Options{Query: `orders-\*\.csv|out\.csv`, Regex: true}, "pipelines/export.pipeline.yaml:1 workflows/import.workflow.yaml:1"},
 		{"include", Options{Query: "inbox", Files: "workflows/**"}, "workflows/import.workflow.yaml:3 workflows/sub/deep.workflow.yaml:1"},
-		{"exclude", Options{Query: "inbox", Files: "*.yaml, !workflows/"}, "environments/dev.yaml:1 pipelines/export.pipeline.yaml:1"},
+		{"exclude", Options{Query: "inbox", Files: "*.yaml, !workflows/"}, "environments/dev.environment.yaml:1 pipelines/export.pipeline.yaml:1"},
 		{"name", Options{Query: "inbox", Files: "*.CSV"}, "data/orders.csv:1"},
 		{"backslash", Options{Query: "inbox", Files: `workflows\sub\*`}, "workflows/sub/deep.workflow.yaml:1"},
 	}
@@ -194,7 +194,7 @@ func TestFilter(t *testing.T) {
 		{"a/**/c/*.txt", "a/b/b/c/d/x.txt", false},
 		{"!data", "data/x.csv", false},
 		{"!data", "x.csv", true},
-		{"*.yaml, !environments/", "environments/dev.yaml", false},
+		{"*.yaml, !environments/", "environments/dev.environment.yaml", false},
 		{"Workflows/*.YAML", "workflows/a.yaml", true},
 		{"./scripts/", "scripts/u.js", true},
 	}

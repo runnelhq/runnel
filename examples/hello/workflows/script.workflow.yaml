@@ -4,7 +4,6 @@
 #   runnel run -v examples/hello/workflows/script.workflow.yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: script
 parameters:
   - name: RATE
     type: float

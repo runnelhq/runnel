@@ -34,7 +34,8 @@ func newPluginsCommand() *cobra.Command {
 		Use:   "plugins [project-dir]",
 		Short: "List the plugins of a project and whether they are trusted on this computer",
 		Long: "Lists the plugins of the project in project-dir (or the current directory): the folders\n" +
-			"plugins/<name>/ with a plugin.yaml (ADR 0019). A plugin is a program that runs with the\n" +
+			"<name>/ with a file <name>.plugin.yaml anywhere in the project, e.g. plugins/<name>/\n" +
+			"(ADR 0019, ADR 0032). A plugin is a program that runs with the\n" +
 			"rights of Runnel; it only starts once it is trusted on this computer for this project\n" +
 			"(\"runnel plugins trust\"). Any change in its folder voids the approval. Trusted plugins\n" +
 			"are started to list the types they offer.",
@@ -109,7 +110,7 @@ func projectPlugins(out io.Writer, dir string, names []string) (string, []*model
 	}
 	for _, n := range names {
 		if plugins[n] == nil {
-			return "", nil, fmt.Errorf("plugin %q not found (or not loaded) in %s", n, filepath.Join(displayPath(root), model.PluginsDir))
+			return "", nil, fmt.Errorf("plugin %q not found (or not loaded) in %s", n, displayPath(root))
 		}
 	}
 	return root, list, nil
@@ -125,7 +126,7 @@ func listPlugins(ctx context.Context, out io.Writer, dir string) error {
 		return err
 	}
 	if len(plugins) == 0 {
-		_, _ = fmt.Fprintf(out, "No plugins in %s.\n", filepath.Join(displayPath(root), model.PluginsDir))
+		_, _ = fmt.Fprintf(out, "No plugins in %s.\n", displayPath(root))
 		return nil
 	}
 	store, err := trustStore()
@@ -249,7 +250,7 @@ func trustPlugins(out io.Writer, in io.Reader, dir string, o pluginsOptions, now
 		_, _ = fmt.Fprintf(out, "Plugin %s is trusted%s.\n", p.Name, map[bool]string{true: " for the service", false: ""}[o.service])
 	}
 	if len(plugins) == 0 {
-		_, _ = fmt.Fprintf(out, "No plugins in %s.\n", filepath.Join(displayPath(root), model.PluginsDir))
+		_, _ = fmt.Fprintf(out, "No plugins in %s.\n", displayPath(root))
 	}
 	return nil
 }

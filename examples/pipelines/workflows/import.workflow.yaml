@@ -7,7 +7,6 @@
 # - "check" is reached only if customers were rejected; "done" reports the numbers.
 kind: Workflow
 apiVersion: runnel/v1
-name: import
 parameters:
   - name: BATCH
     type: int

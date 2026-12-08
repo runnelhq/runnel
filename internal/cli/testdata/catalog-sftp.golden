@@ -25,10 +25,10 @@ Errors:
 Test connection:
   Connects, checks the host key against hostKey, signs in and lists the start folder; without hostKey it names the fingerprint of the server. Nothing is written.
 
-Example (connections/<name>.yaml):
+Example (<name>.connection.yaml):
+  # partner-sftp.connection.yaml
   kind: Connection
   apiVersion: runnel/v1
-  name: partner-sftp
   description: SFTP server of the partner
   type: sftp
   with:

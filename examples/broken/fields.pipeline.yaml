@@ -3,7 +3,6 @@
 # "numbers" says which fields its records have (a closed schema), so "amout" is an error.
 kind: Pipeline
 apiVersion: runnel/v1
-name: fields
 transforms:
   - id: numbers
     type: core.generate-rows

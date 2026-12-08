@@ -41,7 +41,7 @@ var sendDefinition = action.Definition{
 }
 
 type sendAction struct {
-	Connection  string   `json:"connection" doc:"Connection of the mail server (a file in connections/)" schema:"required,connection=smtp,example=mail"`
+	Connection  string   `json:"connection" doc:"Connection of the mail server (the name of a file <name>.connection.yaml)" schema:"required,connection=smtp,example=mail"`
 	From        string   `json:"from" doc:"Sender, e.g. Runnel <runnel@example.com>; empty: from of the connection" schema:"example=runnel@example.com"`
 	To          string   `json:"to" doc:"Recipients, separated by commas, e.g. ops@example.com, Ada <ada@example.com>" schema:"example=ops@example.com"`
 	Cc          string   `json:"cc" doc:"Recipients of a copy, separated by commas" schema:"example=team@example.com"`

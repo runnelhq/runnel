@@ -15,7 +15,7 @@ func TestRunOnErrorNotStarted(t *testing.T) {
 	if code != exitRunFailed || !strings.Contains(errOut, "on error: workflows/report.workflow.yaml could not be started: ") {
 		t.Errorf("missing: exit %d, stderr %q", code, errOut)
 	}
-	writeProjectFile(t, dir, "workflows/report.workflow.yaml", "kind: Workflow\napiVersion: runnel/v1\nname: report\nactions:\n  - { id: x, type: no.such }\n")
+	writeProjectFile(t, dir, "workflows/report.workflow.yaml", "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: x, type: no.such }\n")
 	code, _, errOut = run(t, "run", "--history", "none", bad)
 	if code != exitRunFailed || !strings.Contains(errOut, "on error: workflows/report.workflow.yaml could not be started: ") || strings.Contains(errOut, "on error: started") {
 		t.Errorf("invalid: exit %d, stderr %q", code, errOut)
@@ -27,7 +27,7 @@ func TestRunOnErrorNotStarted(t *testing.T) {
 func TestRunPipelineNotStarted(t *testing.T) {
 	dir, _ := historyProject(t, "settings:\n  onError: workflows/report.workflow.yaml\n")
 	writeProjectFile(t, dir, "workflows/report.workflow.yaml", reportWorkflow)
-	pl := writeProjectFile(t, dir, "pipelines/p.pipeline.yaml", "kind: Pipeline\napiVersion: runnel/v1\nname: p\n"+
+	pl := writeProjectFile(t, dir, "pipelines/p.pipeline.yaml", "kind: Pipeline\napiVersion: runnel/v1\n"+
 		"parameters:\n  - { name: N, required: true }\ntransforms:\n  - { id: gen, type: core.generate-rows, with: { count: 1 } }\n")
 	code, out, errOut := run(t, "run", "--history", "none", pl)
 	if code != exitNotRun || !strings.Contains(errOut, "missing required parameter(s) [N]") || !strings.Contains(errOut, "on error: started workflows/report.workflow.yaml") ||

@@ -2,7 +2,6 @@
 #   runnel validate examples/broken
 kind: Workflow
 apiVersion: runnel/v1
-name: broken
 actions:
   - id: start
     type: core.start

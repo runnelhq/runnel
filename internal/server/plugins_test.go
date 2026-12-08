@@ -52,10 +52,10 @@ func writeDemoPlugin(t testing.TB, dir, host string) {
 	t.Setenv("XDG_CONFIG_HOME", cfg)
 	t.Setenv("APPDATA", cfg)
 	t.Setenv("RUNNEL_TEST_SVC_PASS", "pw-98765")
-	writeFile(t, filepath.Join(dir, "plugins", "demo", "plugin.yaml"),
-		"kind: Plugin\napiVersion: runnel/v1\nname: demo\nversion: 1.0.0\nnamespace: demo\nexecutable: '"+exe+"'\n")
-	writeFile(t, filepath.Join(dir, "connections", "svc.yaml"),
-		"kind: Connection\napiVersion: runnel/v1\nname: svc\ntype: demo\nwith:\n  host: "+host+"\n  password: ${secret:env/RUNNEL_TEST_SVC_PASS}\n")
+	writeFile(t, filepath.Join(dir, "plugins", "demo", "demo.plugin.yaml"),
+		"kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: demo\nexecutable: '"+exe+"'\n")
+	writeFile(t, filepath.Join(dir, "connections", "svc.connection.yaml"),
+		"kind: Connection\napiVersion: runnel/v1\ntype: demo\nwith:\n  host: "+host+"\n  password: ${secret:env/RUNNEL_TEST_SVC_PASS}\n")
 }
 
 // The schema of connection files offers the connection types of trusted plugins, and a
@@ -78,8 +78,8 @@ func TestPluginConnection(t *testing.T) {
 	if i := slices.IndexFunc(c.ConnectionTypes, func(d connection.Descriptor) bool { return d.Type == "demo" }); i < 0 || c.ConnectionTypes[i].Plugin != "demo" {
 		t.Errorf("connection types %+v", c.ConnectionTypes)
 	}
-	writeFile(t, filepath.Join(dir, "connections", "svc.yaml"),
-		"kind: Connection\napiVersion: runnel/v1\nname: svc\ntype: demo\nwith:\n  host: down\n  password: ${secret:env/RUNNEL_TEST_SVC_PASS}\n")
+	writeFile(t, filepath.Join(dir, "connections", "svc.connection.yaml"),
+		"kind: Connection\napiVersion: runnel/v1\ntype: demo\nwith:\n  host: down\n  password: ${secret:env/RUNNEL_TEST_SVC_PASS}\n")
 	if res, _ := testConnection(t, s, "svc", ""); res.OK || res.Message != "login with *** refused" {
 		t.Errorf("%+v", res)
 	}
@@ -87,7 +87,6 @@ func TestPluginConnection(t *testing.T) {
 
 const countPipeline = `kind: Pipeline
 apiVersion: runnel/v1
-name: count
 transforms:
   - id: count
     type: demo.count
@@ -164,7 +163,7 @@ func TestPluginsAPI(t *testing.T) {
 	dir, s := newProject(t)
 	writeDemoPlugin(t, dir, "db.example.com")
 	writeFile(t, filepath.Join(dir, "workflows", "check.workflow.yaml"),
-		"kind: Workflow\napiVersion: runnel/v1\nname: check\nactions:\n  - id: start\n    type: core.start\n  - id: say\n    type: demo.echo\n    with:\n      text: hi\nlinks:\n  - { from: start, to: say }\n")
+		"kind: Workflow\napiVersion: runnel/v1\nactions:\n  - id: start\n    type: core.start\n  - id: say\n    type: demo.echo\n    with:\n      text: hi\nlinks:\n  - { from: start, to: say }\n")
 
 	b := getPlugins(t, s)
 	p := b.Plugins[0]
@@ -175,7 +174,7 @@ func TestPluginsAPI(t *testing.T) {
 	for _, u := range p.Uses {
 		uses[u.Kind+" "+u.ID+" "+u.Type+" "+u.File] = true
 	}
-	if !uses["action say demo.echo workflows/check.workflow.yaml"] || !uses["connection svc demo connections/svc.yaml"] || len(p.Uses) != 2 {
+	if !uses["action say demo.echo workflows/check.workflow.yaml"] || !uses["connection svc demo connections/svc.connection.yaml"] || len(p.Uses) != 2 {
 		t.Errorf("uses %+v", p.Uses)
 	}
 
@@ -248,8 +247,8 @@ func TestPluginFile(t *testing.T) {
 	dir, s := newProject(t)
 	writeDemoPlugin(t, dir, "db.example.com")
 	expect(t, do(t, s, "GET", "/api/v1/projects/current/tree", ""), http.StatusOK, `"kind": "plugin"`)
-	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path":"plugins/demo/plugin.yaml"}`), http.StatusOK, `"errors": 0`)
-	bad := `{"path":"plugins/demo/plugin.yaml","content":"kind: Plugin\napiVersion: runnel/v1\nname: other\nversion: 1\nnamespace: demo\nexecutable: x\n"}`
+	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path":"plugins/demo/demo.plugin.yaml"}`), http.StatusOK, `"errors": 0`)
+	bad := `{"path":"plugins/demo/demo.plugin.yaml","content":"kind: Plugin\napiVersion: runnel/v1\nversion: 1\nnamespace: demo\nexecutable: x\n"}`
 	rec := do(t, s, "POST", "/api/v1/validate", bad)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"severity": "error"`) || !strings.Contains(rec.Body.String(), "SemVer") {
 		t.Errorf("%d %s", rec.Code, rec.Body)

@@ -35,7 +35,8 @@ type connectionForm struct {
 // triggerForm is what the form of a trigger shows (E20a): its fields as written, and
 // for cron the schedule in words with the next times.
 type triggerForm struct {
-	Name        string         `json:"name" yaml:"name"`
+	// Name is the file name (ADR 0032).
+	Name        string         `json:"name" yaml:"-"`
 	Type        string         `json:"type" yaml:"type"`
 	Description string         `json:"description,omitempty" yaml:"description"`
 	Target      string         `json:"target" yaml:"target"`
@@ -116,9 +117,13 @@ func (api *API) EditForm(w http.ResponseWriter, r *http.Request) {
 	res := FormEditResponse{Content: string(out), Removed: removed}
 	switch kind {
 	case model.KindTrigger:
-		res.Trigger = readTriggerForm(out, time.Now())
+		if res.Trigger = readTriggerForm(out, time.Now()); res.Trigger != nil {
+			res.Trigger.Name = model.NameOf(name) // the name is the file name (ADR 0032)
+		}
 	case model.KindEnvironment:
-		res.Environment = readSettingsForm(out)
+		if res.Environment = readSettingsForm(out); res.Environment != nil {
+			res.Environment.Name = model.NameOf(name)
+		}
 	case model.KindProject:
 		res.Project = readSettingsForm(out)
 	default:

@@ -1,6 +1,5 @@
-kind: Workflow
+kind: pipeline
 apiVersion: runnel/v2
-name: broken
 parameters:
   - name: 1FILE
   - name: LIMIT

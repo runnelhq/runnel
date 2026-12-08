@@ -1,7 +1,7 @@
 {
   "kind": "Pipeline",
   "apiVersion": "runnel/v1",
-  "name": "active-customers",
+  "name": "csv-to-csv",
   "description": "Copies the active customers into a new file",
   "parameters": [
     {

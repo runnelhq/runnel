@@ -1,6 +1,6 @@
 // Package connection is the interface between the engine and the types of connections
 // (ADR 0022): each type (e.g. sqlite) describes the fields under with: of a
-// connections/<name>.yaml file by a configuration struct, like actions do (ADR 0014).
+// <name>.connection.yaml file by a configuration struct, like actions do (ADR 0014).
 // Actions and transforms name a connection with a field of format runnel-connection and
 // get it resolved (variables and secrets replaced) from their context.
 package connection

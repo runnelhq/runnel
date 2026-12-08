@@ -191,7 +191,7 @@ func New(opts Options) (*Server, error) {
 // environmentError explains an --environment the project does not have (ADR 0031).
 func environmentError(env string, p *model.Project) error {
 	if p == nil || len(p.Environments) == 0 {
-		return fmt.Errorf("environment %q not found: the project has no environments (files in %s/)", env, model.EnvironmentsDir)
+		return fmt.Errorf("environment %q not found: the project has no environments (files *%s)", env, model.EnvironmentEnding)
 	}
 	return fmt.Errorf("environment %q not found (available: %s)", env, strings.Join(p.EnvironmentNames(), ", "))
 }

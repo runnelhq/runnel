@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -180,7 +179,8 @@ func (api *API) Connections(w http.ResponseWriter, _ *http.Request) {
 	list := []ConnectionInfo{}
 	if p, _ := model.LoadProject(api.Proj.Dir); p != nil {
 		for _, name := range slices.Sorted(maps.Keys(p.Connections)) {
-			list = append(list, ConnectionInfo{Name: name, Type: p.Connections[name].Type, File: path.Join(model.ConnectionsDir, name+".yaml")})
+			b, _ := p.Blocks.Find(model.KindConnection, name)
+			list = append(list, ConnectionInfo{Name: name, Type: p.Connections[name].Type, File: b.Path})
 		}
 	}
 	reply.JSON(w, http.StatusOK, map[string]any{"connections": list})
@@ -287,6 +287,7 @@ func (api *API) validatePipeline(name string, data []byte) (*model.Pipeline, map
 		return nil, nil, diags, nil
 	}
 	diags = append(diags, p.Validate()...)
+	diags = append(diags, api.duplicateName(name)...)
 	var schemas map[string]pipeline.TransformSchemas
 	if !diags.HasErrors() && api.Transforms != nil {
 		schemas = pipeline.Schemas(p, pipeline.Options{Registry: check.WithPluginTransforms(api.Transforms, api.Proj.Dir)})
@@ -307,6 +308,7 @@ func (api *API) validate(name string, data []byte) (*model.Workflow, model.Error
 		return nil, diags, nil
 	}
 	diags = append(diags, wf.Validate()...)
+	diags = append(diags, api.duplicateName(name)...)
 
 	p, err := model.LoadProject(api.Proj.Dir)
 	if projectDiags, ok := errors.AsType[model.Errors](err); ok {

@@ -4,7 +4,6 @@
 #   runnel run -v examples/pipelines/pipelines/orders-enrich.pipeline.yaml
 kind: Pipeline
 apiVersion: runnel/v1
-name: orders-enrich
 transforms:
   - id: customers
     type: csv.input

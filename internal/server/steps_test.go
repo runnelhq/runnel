@@ -13,7 +13,6 @@ import (
 
 const scriptWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: script
 actions:
   - { id: start, type: core.start }
   - id: sum
@@ -69,8 +68,8 @@ func TestStepData(t *testing.T) {
 	expect(t, do(t, s, "GET", "/api/v1/runs/"+run.ID+"/steps", "", "Host", "evil.example"), http.StatusForbidden, "localhost")
 
 	// A run of a trigger ("Run target now") keeps no data and leaves that of the editor's run.
-	writeFile(t, filepath.Join(dir, "triggers", "hourly.yaml"), "kind: Trigger\napiVersion: runnel/v1\nname: hourly\ntype: interval\ntarget: workflows/wait.workflow.yaml\nenabled: false\nwith:\n  every: 1h\n")
-	other := startRun(t, s, `{"trigger": "triggers/hourly.yaml"}`)
+	writeFile(t, filepath.Join(dir, "triggers", "hourly.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: interval\ntarget: workflows/wait.workflow.yaml\nenabled: false\nwith:\n  every: 1h\n")
+	other := startRun(t, s, `{"trigger": "triggers/hourly.trigger.yaml"}`)
 	waitRun(t, s, other.ID, func(d runs.Detail) bool { return d.Status != runs.StatusRunning })
 	expect(t, do(t, s, "GET", "/api/v1/runs/"+other.ID+"/steps/wait", ""), http.StatusNotFound, "no data kept for this run")
 	expect(t, do(t, s, "GET", "/api/v1/runs/"+run.ID+"/steps/sum", ""), http.StatusOK, `"runId"`)

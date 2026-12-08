@@ -23,7 +23,7 @@ func TestExpressions(t *testing.T) {
 	// The default environment overrides the project.
 	// PROJECT_DIR is built in (ADR 0020).
 	abs, _ := filepath.Abs(dir)
-	want := []editing.VariableDoc{{Name: "LIMIT", Value: "10", Source: "project.yaml"}, {Name: "PROJECT_DIR", Value: abs, Source: "built-in"}, {Name: "TARGET", Value: "dev", Source: "environments/dev.yaml"}}
+	want := []editing.VariableDoc{{Name: "LIMIT", Value: "10", Source: "project.yaml"}, {Name: "PROJECT_DIR", Value: abs, Source: "built-in"}, {Name: "TARGET", Value: "dev", Source: "environments/dev.environment.yaml"}}
 	if len(res.Variables) != 3 || res.Variables[0] != want[0] || res.Variables[1] != want[1] || res.Variables[2] != want[2] {
 		t.Errorf("variables %+v, want %+v", res.Variables, want)
 	}

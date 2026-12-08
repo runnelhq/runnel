@@ -32,7 +32,7 @@ type ExecContext struct {
 	ActionID string
 	// Log writes a message to the run log.
 	Log func(level slog.Level, msg string)
-	// Connection returns a connection of the project (connections/<name>.yaml, ADR 0022)
+	// Connection returns a connection of the project (<name>.connection.yaml, ADR 0022/0032)
 	// with variables and secrets resolved for the environment of the run; nil where
 	// connections are not supported. Its values must not be logged.
 	Connection connection.Resolver

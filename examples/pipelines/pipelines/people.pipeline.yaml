@@ -7,7 +7,6 @@
 # - "write" writes one line per person and tag.
 kind: Pipeline
 apiVersion: runnel/v1
-name: people
 parameters:
   - name: OUTPUT
     description: CSV file to write

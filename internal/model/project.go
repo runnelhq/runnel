@@ -16,7 +16,10 @@ import (
 
 // Project layout.
 const (
-	ProjectFile     = "project.yaml"
+	// ProjectFile is the fixed file in the project folder (ADR 0032): the anchor by which
+	// Runnel finds the folder.
+	ProjectFile = "project.yaml"
+	// EnvironmentsDir is the folder runnel init suggests for environments.
 	EnvironmentsDir = "environments"
 )
 
@@ -27,7 +30,7 @@ type Project struct {
 	Name               string            `yaml:"name" json:"name" doc:"Name of the project" schema:"required,example=my-project"`
 	Description        string            `yaml:"description,omitempty" json:"description,omitempty" doc:"What the project does; shown in the editor"`
 	Requires           string            `yaml:"requires,omitempty" json:"requires,omitempty" doc:"Oldest version of Runnel the project works with, e.g. >=1.2; an older Runnel reports an error instead of running it" schema:"example=>=1.2"`
-	DefaultEnvironment string            `yaml:"defaultEnvironment,omitempty" json:"defaultEnvironment,omitempty" doc:"Environment used when a run names none, e.g. dev; the name of a file in environments/" schema:"example=dev"`
+	DefaultEnvironment string            `yaml:"defaultEnvironment,omitempty" json:"defaultEnvironment,omitempty" doc:"Environment used when a run names none, e.g. dev; the name of a file <name>.environment.yaml" schema:"example=dev"`
 	Variables          map[string]string `yaml:"variables,omitempty" json:"variables,omitempty" doc:"Variables for all environments, used as ${NAME}; an environment can override them. Values may use other variables, e.g. ${BASE}\\inbox"`
 	SecretStore        string            `yaml:"secretStore,omitempty" json:"secretStore,omitempty" doc:"Where ${secret:NAME} reads secrets from, unless an environment sets its own: env (environment variables), inline (secrets: in the file, plain text) or local (the local secret store of the account, set with runnel secret set); empty: local" schema:"enum=env|inline|local"`
 	Secrets            map[string]string `yaml:"secrets,omitempty" json:"-" doc:"Secrets in plain text for secretStore: inline, used as ${secret:NAME} where no environment has its own; only for development and simple APIs"`
@@ -37,12 +40,14 @@ type Project struct {
 
 	// Dir is the project directory as passed to LoadProject.
 	Dir string `yaml:"-" json:"-"`
-	// Environments by name (file name without extension).
+	// Environments by name (files <name>.environment.yaml, ADR 0032).
 	Environments map[string]*Environment `yaml:"-" json:"environments,omitempty"`
-	// Connections by name (files in connections/, ADR 0022); those without errors.
+	// Connections by name (files <name>.connection.yaml, ADR 0022); those without errors.
 	Connections map[string]*Connection `yaml:"-" json:"-"`
-	// Plugins by name (plugins/<name>/plugin.yaml, ADR 0019); those without errors.
+	// Plugins by name (folders <name> with <name>.plugin.yaml, ADR 0019); those without errors.
 	Plugins map[string]*Plugin `yaml:"-" json:"-"`
+	// Blocks is the directory of the building blocks of the project (ADR 0032).
+	Blocks *Blocks `yaml:"-" json:"-"`
 	// Warnings of the files of the project when LoadProject found no errors (e.g. requires
 	// in a development build); they do not keep the project from running, validate shows them.
 	Warnings Errors `yaml:"-" json:"-"`
@@ -94,11 +99,12 @@ type HistorySettings struct {
 	CLI string `yaml:"cli,omitempty" json:"cli,omitempty" doc:"Which ended runs of runnel run are kept in the run history: all, errors (only failed ones) or none; runnel run --history overrides it" schema:"enum=all|errors|none,default=all"`
 }
 
-// Environment is the content of environments/<name>.yaml: variables for one target system.
+// Environment is the content of a file <name>.environment.yaml: variables for one target system.
 type Environment struct {
-	Kind        string            `yaml:"kind" json:"kind" doc:"Type of the file" schema:"required,enum=Environment"`
-	APIVersion  string            `yaml:"apiVersion" json:"apiVersion" doc:"Version of the file format" schema:"required,enum=runnel/v1"`
-	Name        string            `yaml:"name" json:"name" doc:"Name of the environment; must match the file name" schema:"required,example=prod"`
+	Kind       string `yaml:"kind" json:"kind" doc:"Type of the file" schema:"required,enum=Environment"`
+	APIVersion string `yaml:"apiVersion" json:"apiVersion" doc:"Version of the file format" schema:"required,enum=runnel/v1"`
+	// Name comes from the file name (ADR 0032), e.g. prod for prod.environment.yaml.
+	Name        string            `yaml:"-" json:"name"`
 	Description string            `yaml:"description,omitempty" json:"description,omitempty" doc:"What the environment is for, e.g. the production system"`
 	Variables   map[string]string `yaml:"variables,omitempty" json:"variables,omitempty" doc:"Variables of this environment, used as ${NAME}; they override those of project.yaml"`
 	SecretStore string            `yaml:"secretStore,omitempty" json:"secretStore,omitempty" doc:"Where ${secret:NAME} reads secrets from in this environment, instead of secretStore of project.yaml: env (environment variables), inline (secrets: in this file, plain text) or local (the local secret store of the account, set with runnel secret set)" schema:"enum=env|inline|local"`
@@ -130,11 +136,24 @@ func FindProjectDir(start string) (string, bool, error) {
 	}
 }
 
-// LoadProject reads project.yaml and all environments of the project in dir.
+// LoadProject reads project.yaml and the environments, connections and plugins of the
+// project in dir, found by one walk of the folder (ScanProject, ADR 0032).
 // Errors in the files are returned as Errors, covering all files at once (with the
 // warnings among them); a project with only warnings loads without error and keeps them
 // in Warnings, so that they never stop a run, the server or a trigger.
 func LoadProject(dir string) (*Project, error) {
+	return loadProject(dir, func() (*Blocks, error) { return ScanProject(dir) })
+}
+
+// LoadProject loads the project of the directory (its folder Dir) like LoadProject,
+// without walking the folder again.
+func (b *Blocks) LoadProject() (*Project, error) {
+	return loadProject(b.Dir, func() (*Blocks, error) { return b, nil })
+}
+
+// loadProject is LoadProject with the directory from scan, called after project.yaml
+// could be read.
+func loadProject(dir string, scan func() (*Blocks, error)) (*Project, error) {
 	var errs Errors
 	collect := func(err error) error {
 		if es, ok := errors.AsType[Errors](err); ok {
@@ -159,28 +178,21 @@ func LoadProject(dir string) (*Project, error) {
 		errs = append(errs, p.validate()...)
 	}
 
-	envs := map[string]*Environment{}
-	files, err := filepath.Glob(filepath.Join(dir, EnvironmentsDir, "*.yaml"))
+	blocks, err := scan()
 	if err != nil {
 		return nil, err
 	}
-	slices.Sort(files)
-	for _, file := range files {
-		env, err := loadEnvironment(file)
-		if err != nil {
-			if err := collect(err); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		envs[env.Name] = env
-	}
-
-	conns, err := LoadConnections(dir)
+	// Problems with the names of workflows, pipelines and triggers belong to those files
+	// (validate, LoadTriggers): they do not keep the project from loading.
+	envs, err := blocks.LoadEnvironments()
 	if err := collect(err); err != nil {
 		return nil, err
 	}
-	plugins, err := LoadPlugins(dir)
+	conns, err := blocks.LoadConnections()
+	if err := collect(err); err != nil {
+		return nil, err
+	}
+	plugins, err := blocks.LoadPlugins()
 	if err := collect(err); err != nil {
 		return nil, err
 	}
@@ -190,9 +202,11 @@ func LoadProject(dir string) (*Project, error) {
 		p.Environments = envs
 		p.Connections = conns
 		p.Plugins = plugins
-		if d := p.DefaultEnvironment; d != "" && envs[d] == nil && !hasFileErrors(errs, environmentFile(dir, d)) {
-			errs = append(errs, p.src.errorf("$.defaultEnvironment", "default environment %q not found (expected %s)",
-				d, environmentFile(dir, d)))
+		p.Blocks = blocks
+		if d := p.DefaultEnvironment; d != "" && envs[d] == nil {
+			if _, found := blocks.Find(KindEnvironment, d); !found {
+				errs = append(errs, p.src.errorf("$.defaultEnvironment", "%s", missingDefaultEnvironment(d)))
+			}
 		}
 	}
 	if errs.HasErrors() {
@@ -205,12 +219,23 @@ func LoadProject(dir string) (*Project, error) {
 	return p, nil
 }
 
-func environmentFile(dir, name string) string {
-	return filepath.ToSlash(filepath.Join(dir, EnvironmentsDir, name+".yaml"))
+// missingDefaultEnvironment is the message for a defaultEnvironment without its file.
+func missingDefaultEnvironment(name string) string {
+	return fmt.Sprintf("default environment %q not found (no file %s in the project)", name, FileName(KindEnvironment, name))
 }
 
-func hasFileErrors(errs Errors, file string) bool {
-	return slices.ContainsFunc(errs, func(e *Error) bool { return e.File == file })
+// LoadEnvironments reads the environment files of the directory; problems of all files
+// are returned at once as Errors, the environments without errors by name.
+func (b *Blocks) LoadEnvironments() (map[string]*Environment, error) {
+	list, errs, err := readBlocks(b, KindEnvironment, ReadEnvironment)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]*Environment, len(list))
+	for _, env := range list {
+		out[env.Name] = env
+	}
+	return out, errs.errOrNil()
 }
 
 func readSource(path string) (*source, error) {
@@ -221,31 +246,22 @@ func readSource(path string) (*source, error) {
 	return parseSource(filepath.ToSlash(path), data)
 }
 
-func loadEnvironment(path string) (*Environment, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	return ReadEnvironment(filepath.ToSlash(path), data)
-}
-
-// ReadEnvironment parses and checks an environment file; name is the file (its base name
-// must match the name of the environment) and is used in messages, e.g. the text shown
-// in the editor (E10).
+// ReadEnvironment parses and checks an environment file; name is the file (the name of
+// the environment comes from it) and is used in messages, e.g. the text shown in the
+// editor (E10).
 func ReadEnvironment(name string, data []byte) (*Environment, error) {
 	src, err := parseSource(name, data)
 	if err != nil {
 		return nil, err
 	}
-	path := name
 	env := &Environment{src: src}
-	if err := src.decode(env); err != nil {
+	if err := src.decodeBlock(env); err != nil {
 		return nil, err
 	}
-	errs := checkHeader(src, env.Kind, KindEnvironment, env.APIVersion, env.Name)
-	if want := strings.TrimSuffix(filepath.Base(path), ".yaml"); env.Name != "" && env.Name != want {
-		errs = append(errs, src.errorf("$.name", "environment name %q must match the file name (%q)", env.Name, want))
-	}
+	errs := checkHeader(src, env.Kind, KindEnvironment, env.APIVersion)
+	var nameErrs Errors
+	env.Name, nameErrs = blockName(src, KindEnvironment)
+	errs = append(errs, nameErrs...)
 	errs = append(errs, checkVariables(src, env.Variables)...)
 	errs = append(errs, checkReferenceSyntax(src)...)
 	errs = append(errs, checkSecretStore(src, env.SecretStore)...)
@@ -271,13 +287,16 @@ func ReadProject(name string, data []byte, envExists func(env string) bool) (*Pr
 	}
 	errs := p.validate()
 	if d := p.DefaultEnvironment; d != "" && envExists != nil && !envExists(d) {
-		errs = append(errs, src.errorf("$.defaultEnvironment", "default environment %q not found (expected %s/%s.yaml)", d, EnvironmentsDir, d))
+		errs = append(errs, src.errorf("$.defaultEnvironment", "%s", missingDefaultEnvironment(d)))
 	}
 	return p, errs.errOrNil()
 }
 
 func (p *Project) validate() Errors {
-	errs := checkHeader(p.src, p.Kind, KindProject, p.APIVersion, p.Name)
+	errs := checkHeader(p.src, p.Kind, KindProject, p.APIVersion)
+	if strings.TrimSpace(p.Name) == "" {
+		errs = append(errs, p.src.errorf("$.name", `missing required field "name"`))
+	}
 	errs = append(errs, checkRequires(p.src, p.Requires, "the project")...)
 	if !p.Settings.DefaultJoin.Valid() {
 		errs = append(errs, p.src.errorf("$.settings.defaultJoin", "invalid defaultJoin %q (expected %s)", p.Settings.DefaultJoin, JoinModesText))

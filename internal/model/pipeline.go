@@ -20,9 +20,10 @@ var PipelineRoots = []string{"vars", "params", "env", "run"}
 // roadmap; S12 defines transforms and data links, S17a error links, S17c copies,
 // distribution and settings, S25a the layout of the editor.
 type Pipeline struct {
-	Kind        string           `yaml:"kind" json:"kind"`
-	APIVersion  string           `yaml:"apiVersion" json:"apiVersion"`
-	Name        string           `yaml:"name" json:"name"`
+	Kind       string `yaml:"kind" json:"kind"`
+	APIVersion string `yaml:"apiVersion" json:"apiVersion"`
+	// Name comes from the file name (ADR 0032), e.g. count for count.pipeline.yaml.
+	Name        string           `yaml:"-" json:"name"`
 	Description string           `yaml:"description,omitempty" json:"description,omitempty"`
 	Parameters  []Parameter      `yaml:"parameters,omitempty" json:"parameters,omitempty"`
 	Transforms  []Transform      `yaml:"transforms,omitempty" json:"transforms,omitempty"`
@@ -147,7 +148,7 @@ func ReadPipeline(name string, data []byte) (*Pipeline, error) {
 		return nil, err
 	}
 	p := &Pipeline{src: src}
-	if err := src.decode(p); err != nil {
+	if err := src.decodeBlock(p); err != nil {
 		return nil, err
 	}
 	return p, p.validate()
@@ -161,7 +162,7 @@ func ParsePipeline(name string, data []byte) (*Pipeline, error) {
 		return nil, err
 	}
 	p := &Pipeline{src: src}
-	if err := src.decode(p); err != nil {
+	if err := src.decodeBlock(p); err != nil {
 		return nil, err
 	}
 	if err := p.validate(); err != nil {
@@ -177,7 +178,10 @@ func (p *Pipeline) validate() error {
 	add := func(path, format string, args ...any) {
 		errs = append(errs, s.errorf(path, format, args...))
 	}
-	errs = append(errs, checkHeader(s, p.Kind, KindPipeline, p.APIVersion, p.Name)...)
+	errs = append(errs, checkHeader(s, p.Kind, KindPipeline, p.APIVersion)...)
+	var nameErrs Errors
+	p.Name, nameErrs = blockName(s, KindPipeline)
+	errs = append(errs, nameErrs...)
 	errs = append(errs, checkParameters(s, p.Parameters, PipelineRoots)...)
 
 	for i, t := range p.Transforms {

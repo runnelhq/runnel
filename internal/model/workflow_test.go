@@ -154,7 +154,7 @@ func TestLoadWorkflow(t *testing.T) {
 	}
 
 	_, err = LoadWorkflow(filepath.Join("testdata", "workflow", "invalid", "unknown-field.workflow.yaml"))
-	if err == nil || !strings.HasPrefix(err.Error(), "testdata/workflow/invalid/unknown-field.workflow.yaml:6:5: ") {
+	if err == nil || !strings.HasPrefix(err.Error(), "testdata/workflow/invalid/unknown-field.workflow.yaml:5:5: ") {
 		t.Errorf("error should start with the file path and position, got: %v", err)
 	}
 
@@ -226,7 +226,6 @@ func TestParentPath(t *testing.T) {
 func TestValidateExpressions(t *testing.T) {
 	src := `kind: Workflow
 apiVersion: runnel/v1
-name: x
 parameters:
   - { name: DAY, default: "{{ formatDate(today(), 'yyyy-MM-dd') }}" }
   - { name: BAD, default: "{{ today( }}" }
@@ -255,10 +254,10 @@ links:
 		got = append(got, e.Error())
 	}
 	want := []string{
-		`x.workflow.yaml:6:27: parameter "BAD": default value: expression {{ today( }}: unexpected token EOF`,
-		`x.workflow.yaml:9:26: output "OOPS": expression {{ reslt.rows }}: unknown name reslt`,
-		`x.workflow.yaml:17:14: action "load": expression {{ 1 + }}: unexpected token EOF`,
-		`x.workflow.yaml:20:48: link #2: expression {{ addDays() }}: not enough arguments to call addDays`,
+		`x.workflow.yaml:5:27: parameter "BAD": default value: expression {{ today( }}: unexpected token EOF`,
+		`x.workflow.yaml:8:26: output "OOPS": expression {{ reslt.rows }}: unknown name reslt`,
+		`x.workflow.yaml:16:14: action "load": expression {{ 1 + }}: unexpected token EOF`,
+		`x.workflow.yaml:19:48: link #2: expression {{ addDays() }}: not enough arguments to call addDays`,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d problems:\n%s", len(got), strings.Join(got, "\n"))
@@ -275,7 +274,6 @@ links:
 func TestValidateActionRoot(t *testing.T) {
 	src := `kind: Workflow
 apiVersion: runnel/v1
-name: x
 parameters:
   - { name: P, default: "{{ action.id }}" }
 outputs:
@@ -298,10 +296,10 @@ links:
 		got = append(got, e.Error())
 	}
 	want := []string{
-		`x.workflow.yaml:5:25: parameter "P": default value: expression {{ action.id }}: unknown name action`,
-		`x.workflow.yaml:7:23: output "O": expression {{ action.id }}: unknown name action`,
-		`x.workflow.yaml:11:49: action "log": expression {{ transform.id }}: unknown name transform`,
-		`x.workflow.yaml:13:36: link #1: expression {{ action.id == 'start' }}: unknown name action`,
+		`x.workflow.yaml:4:25: parameter "P": default value: expression {{ action.id }}: unknown name action`,
+		`x.workflow.yaml:6:23: output "O": expression {{ action.id }}: unknown name action`,
+		`x.workflow.yaml:10:49: action "log": expression {{ transform.id }}: unknown name transform`,
+		`x.workflow.yaml:12:36: link #1: expression {{ action.id == 'start' }}: unknown name action`,
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -321,9 +319,9 @@ func TestValidateMessages(t *testing.T) {
 actions:
   - { id: start, type: core.start }
 `, []string{
+			`x.workflow.yaml:4:13: invalid output name "1X" (letters, digits and _, not starting with a digit)`,
 			`x.workflow.yaml:5:13: invalid output name "1X" (letters, digits and _, not starting with a digit)`,
-			`x.workflow.yaml:6:13: invalid output name "1X" (letters, digits and _, not starting with a digit)`,
-			`x.workflow.yaml:6:13: duplicate output "1X"`,
+			`x.workflow.yaml:5:13: duplicate output "1X"`,
 		}},
 		{"two outputs without a name", `outputs:
   - { value: a }
@@ -331,18 +329,18 @@ actions:
 actions:
   - { id: start, type: core.start }
 `, []string{
+			`x.workflow.yaml:4:7: output: missing required field "name"`,
 			`x.workflow.yaml:5:7: output: missing required field "name"`,
-			`x.workflow.yaml:6:7: output: missing required field "name"`,
 		}},
 		{"parallel out of range", `actions:
   - { id: a, type: core.log, forEach: "{{ [1] }}", parallel: -1 }
 `, []string{
-			`x.workflow.yaml:5:62: action "a": parallel must be between 1 and 64 (0 or missing: 1)`,
+			`x.workflow.yaml:4:62: action "a": parallel must be between 1 and 64 (0 or missing: 1)`,
 		}},
 		{"negative parallel without forEach", `actions:
   - { id: a, type: core.log, parallel: -1 }
 `, []string{
-			`x.workflow.yaml:5:40: action "a": parallel is only possible with forEach`,
+			`x.workflow.yaml:4:40: action "a": parallel is only possible with forEach`,
 		}},
 		// Durations with ${…} are checked when the run starts (K2), fixed ones here.
 		{"durations with variables", `settings: { timeout: "${RUN}" }
@@ -350,16 +348,16 @@ actions:
   - { id: a, type: core.log, timeout: "${T}m", joinTimeout: "${T}", retry: { attempts: 2, backoff: "${T}" } }
   - { id: b, type: core.log, timeout: soon }
 `, []string{
-			`x.workflow.yaml:7:39: action "b" timeout: invalid duration "soon" (examples: 30s, 5m, 2h, 1h30m)`,
+			`x.workflow.yaml:6:39: action "b" timeout: invalid duration "soon" (examples: 30s, 5m, 2h, 1h30m)`,
 		}},
 		{"forEach as plain text", `actions:
   - { id: a, type: core.log, forEach: "a,b", with: { message: "{{ row }}" } }
 `, []string{
-			`x.workflow.yaml:5:39: action "a": forEach must be an expression that returns a list, e.g. "{{ results.list.output }}"`,
+			`x.workflow.yaml:4:39: action "a": forEach must be an expression that returns a list, e.g. "{{ results.list.output }}"`,
 		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			src := "kind: Workflow\napiVersion: runnel/v1\nname: x\n" + tt.src
+			src := "kind: Workflow\napiVersion: runnel/v1\n" + tt.src
 			w, err := ParseWorkflow("x.workflow.yaml", []byte(src))
 			if err == nil {
 				err = w.Validate().Err()
@@ -382,7 +380,7 @@ actions:
 // join: allSucceeded (K3) is valid and takes joinTimeout like all; a wrong spelling
 // lists the modes.
 func TestValidateJoinAllSucceeded(t *testing.T) {
-	const head = "kind: Workflow\napiVersion: runnel/v1\nname: x\nactions:\n  - { id: start, type: core.start }\n"
+	const head = "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n"
 	w, err := ParseWorkflow("x.workflow.yaml", []byte(head+"  - { id: a, type: core.log, join: allSucceeded, joinTimeout: 5m }\nlinks:\n  - { from: start, to: a }\n"))
 	if err != nil {
 		t.Fatal(err)
@@ -394,7 +392,7 @@ func TestValidateJoinAllSucceeded(t *testing.T) {
 	if err == nil {
 		err = w.Validate().Err()
 	}
-	want := `x.workflow.yaml:6:36: action "a": invalid join "allsucceeded" (expected all, allSucceeded, first or each)`
+	want := `x.workflow.yaml:5:36: action "a": invalid join "allsucceeded" (expected all, allSucceeded, first or each)`
 	if err == nil || err.Error() != want {
 		t.Errorf("got %v, want %s", err, want)
 	}

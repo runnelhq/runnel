@@ -23,7 +23,7 @@ const (
 )
 
 // checkHeader validates the fields every file starts with.
-func checkHeader(s *source, kind, wantKind, apiVersion, name string) Errors {
+func checkHeader(s *source, kind, wantKind, apiVersion string) Errors {
 	var errs Errors
 	switch {
 	case kind == "":
@@ -37,17 +37,15 @@ func checkHeader(s *source, kind, wantKind, apiVersion, name string) Errors {
 	case apiVersion != APIVersion:
 		errs = append(errs, s.errorf("$.apiVersion", "unsupported apiVersion %q (supported: %s)", apiVersion, APIVersion))
 	}
-	if strings.TrimSpace(name) == "" {
-		errs = append(errs, s.errorf("$.name", `missing required field "name"`))
-	}
 	return errs
 }
 
 // Workflow is the content of a *.workflow.yaml file: actions connected by links.
 type Workflow struct {
-	Kind        string           `yaml:"kind" json:"kind"`
-	APIVersion  string           `yaml:"apiVersion" json:"apiVersion"`
-	Name        string           `yaml:"name" json:"name"`
+	Kind       string `yaml:"kind" json:"kind"`
+	APIVersion string `yaml:"apiVersion" json:"apiVersion"`
+	// Name comes from the file name (ADR 0032), e.g. import for import.workflow.yaml.
+	Name        string           `yaml:"-" json:"name"`
 	Description string           `yaml:"description,omitempty" json:"description,omitempty"`
 	Parameters  []Parameter      `yaml:"parameters,omitempty" json:"parameters,omitempty"`
 	Outputs     []Output         `yaml:"outputs,omitempty" json:"outputs,omitempty"`
@@ -243,7 +241,7 @@ func ParseWorkflow(name string, data []byte) (*Workflow, error) {
 		return nil, err
 	}
 	w := &Workflow{src: src}
-	if err := src.decode(w); err != nil {
+	if err := src.decodeBlock(w); err != nil {
 		return nil, err
 	}
 	if err := w.validate(); err != nil {
@@ -263,7 +261,7 @@ func ReadWorkflow(name string, data []byte) (*Workflow, error) {
 		return nil, err
 	}
 	w := &Workflow{src: src}
-	if err := src.decode(w); err != nil {
+	if err := src.decodeBlock(w); err != nil {
 		return nil, err
 	}
 	return w, w.validate()
@@ -278,7 +276,10 @@ var (
 // (e.g. links to existing actions) are checked separately.
 func (w *Workflow) validate() error {
 	c := &workflowCheck{s: w.src}
-	c.errs = append(c.errs, checkHeader(c.s, w.Kind, KindWorkflow, w.APIVersion, w.Name)...)
+	c.errs = append(c.errs, checkHeader(c.s, w.Kind, KindWorkflow, w.APIVersion)...)
+	var nameErrs Errors
+	w.Name, nameErrs = blockName(c.s, KindWorkflow)
+	c.errs = append(c.errs, nameErrs...)
 	c.errs = append(c.errs, checkParameters(c.s, w.Parameters, expr.WorkflowRoots)...)
 	c.outputs(w.Outputs)
 	c.settings(w.Settings)

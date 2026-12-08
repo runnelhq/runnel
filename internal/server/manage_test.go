@@ -63,11 +63,10 @@ func TestRename(t *testing.T) {
 // TestReferences lists triggers and workflow calls that refer to a workflow.
 func TestReferences(t *testing.T) {
 	dir, s := newProject(t)
-	writeFile(t, filepath.Join(dir, "triggers", "nightly.yaml"),
-		"kind: Trigger\napiVersion: runnel/v1\nname: nightly\ntype: cron\ntarget: workflows/import.workflow.yaml\nwith: { schedule: \"0 2 * * *\" }\n")
+	writeFile(t, filepath.Join(dir, "triggers", "nightly.trigger.yaml"),
+		"kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/import.workflow.yaml\nwith: { schedule: \"0 2 * * *\" }\n")
 	writeFile(t, filepath.Join(dir, "workflows", "main.workflow.yaml"), `kind: Workflow
 apiVersion: runnel/v1
-name: main
 actions:
   - { id: start, type: core.start }
   - { id: sub, type: core.run-workflow, with: { workflow: workflows/import.workflow.yaml } }
@@ -80,8 +79,8 @@ links:
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}
 	const target = "workflows/import.workflow.yaml"
-	if len(res.References) != 2 || res.References[0] != (files.Reference{File: "triggers/nightly.yaml", What: "target", Field: "target", Target: target, Value: target, Line: 5}) ||
-		res.References[1] != (files.Reference{File: "workflows/main.workflow.yaml", What: "action sub (core.run-workflow)", Field: "workflow", Target: target, Value: target, Line: 6}) {
+	if len(res.References) != 2 || res.References[0] != (files.Reference{File: "triggers/nightly.trigger.yaml", What: "target", Field: "target", Target: target, Value: target, Line: 4}) ||
+		res.References[1] != (files.Reference{File: "workflows/main.workflow.yaml", What: "action sub (core.run-workflow)", Field: "workflow", Target: target, Value: target, Line: 5}) {
 		t.Errorf("references %+v", res.References)
 	}
 	rec = do(t, s, "GET", "/api/v1/references/workflows/Archive.workflow.yaml", "")
@@ -92,11 +91,10 @@ links:
 // new path (E12): only the path in that line, other references stay as they are.
 func TestRenameReferences(t *testing.T) {
 	dir, s := newProject(t)
-	trigger := "kind: Trigger\napiVersion: runnel/v1\nname: nightly\ntype: cron\n# runs the import\ntarget: \"./pipelines/count.pipeline.yaml\"\nwith: { schedule: \"0 2 * * *\" }\n"
-	writeFile(t, filepath.Join(dir, "triggers", "nightly", "count.yaml"), trigger)
+	trigger := "kind: Trigger\napiVersion: runnel/v1\ntype: cron\n# runs the import\ntarget: \"./pipelines/count.pipeline.yaml\"\nwith: { schedule: \"0 2 * * *\" }\n"
+	writeFile(t, filepath.Join(dir, "triggers", "nightly", "count.trigger.yaml"), trigger)
 	main := `kind: Workflow
 apiVersion: runnel/v1
-name: main
 actions:
   - { id: start, type: core.start }
   - { id: count, type: core.run-pipeline, with: { pipeline: pipelines/count.pipeline.yaml } }
@@ -111,20 +109,20 @@ links:
   - { from: again, to: dyn }
 `
 	writeFile(t, filepath.Join(dir, "workflows", "main.workflow.yaml"), main)
-	writeFile(t, filepath.Join(dir, "pipelines", "count.pipeline.yaml"), "kind: Pipeline\napiVersion: runnel/v1\nname: count\n")
+	writeFile(t, filepath.Join(dir, "pipelines", "count.pipeline.yaml"), "kind: Pipeline\napiVersion: runnel/v1\n")
 
 	var refs struct{ References []files.Reference }
 	rec := do(t, s, "GET", "/api/v1/references/pipelines", "")
 	if err := json.Unmarshal(rec.Body.Bytes(), &refs); err != nil || len(refs.References) != 3 {
 		t.Fatalf("references of the folder: %s %v", rec.Body, err)
 	}
-	if r := refs.References[0]; r.File != "triggers/nightly/count.yaml" || r.Value != "./pipelines/count.pipeline.yaml" || r.Target != "pipelines/count.pipeline.yaml" || r.Line != 6 {
+	if r := refs.References[0]; r.File != "triggers/nightly/count.trigger.yaml" || r.Value != "./pipelines/count.pipeline.yaml" || r.Target != "pipelines/count.pipeline.yaml" || r.Line != 5 {
 		t.Errorf("trigger reference %+v", r)
 	}
 
-	// The trigger and the first call change, the second call (line 10) is not chosen.
+	// The trigger and the first call change, the second call (line 9) is not chosen.
 	body := `{"from": "pipelines/count.pipeline.yaml", "to": "shared/count.pipeline.yaml", "references": [
-		{"file": "triggers/nightly/count.yaml", "line": 6}, {"file": "workflows/main.workflow.yaml", "line": 6}, {"file": "workflows/main.workflow.yaml", "line": 3}]}`
+		{"file": "triggers/nightly/count.trigger.yaml", "line": 5}, {"file": "workflows/main.workflow.yaml", "line": 5}, {"file": "workflows/main.workflow.yaml", "line": 3}]}`
 	rec = do(t, s, "POST", "/api/v1/rename", body)
 	var res files.RenameResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
@@ -133,7 +131,7 @@ links:
 	if len(res.Updated) != 2 || len(res.NotUpdated) != 1 || res.NotUpdated[0].Line != 3 || !strings.Contains(res.NotUpdated[0].Reason, "not found") {
 		t.Errorf("response %+v", res)
 	}
-	if got := readFile(t, filepath.Join(dir, "triggers", "nightly", "count.yaml")); got != strings.Replace(trigger, "./pipelines/", "shared/", 1) {
+	if got := readFile(t, filepath.Join(dir, "triggers", "nightly", "count.trigger.yaml")); got != strings.Replace(trigger, "./pipelines/", "shared/", 1) {
 		t.Errorf("trigger:\n%s", got)
 	}
 	want := strings.Replace(main, "{ pipeline: pipelines/count", "{ pipeline: shared/count", 1)
@@ -144,7 +142,7 @@ links:
 	// Moving the folder of the referring file: the file is changed at its new place.
 	rec = do(t, s, "POST", "/api/v1/rename", `{"from": "workflows", "to": "flows/all", "references": []}`)
 	expect(t, rec, http.StatusOK, `"updated": []`)
-	rec = do(t, s, "POST", "/api/v1/rename", `{"from": "shared", "to": "lib", "references": [{"file": "flows/all/main.workflow.yaml", "line": 6}]}`)
+	rec = do(t, s, "POST", "/api/v1/rename", `{"from": "shared", "to": "lib", "references": [{"file": "flows/all/main.workflow.yaml", "line": 5}]}`)
 	expect(t, rec, http.StatusOK, `"flows/all/main.workflow.yaml"`)
 	if got := readFile(t, filepath.Join(dir, "flows", "all", "main.workflow.yaml")); !strings.Contains(got, "{ pipeline: lib/count.pipeline.yaml }") ||
 		!strings.Contains(got, "pipeline: pipelines/count.pipeline.yaml # same pipeline") {
@@ -153,13 +151,13 @@ links:
 
 	// A file in another encoding is not changed, and the reason is given.
 	utf16 := []byte{0xff, 0xfe}
-	for _, r := range "kind: Trigger\napiVersion: runnel/v1\nname: other\ntype: cron\ntarget: lib/count.pipeline.yaml\nwith: { schedule: \"0 2 * * *\" }\n" {
+	for _, r := range "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: lib/count.pipeline.yaml\nwith: { schedule: \"0 2 * * *\" }\n" {
 		utf16 = append(utf16, byte(r), 0)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "triggers", "other.yaml"), utf16, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "triggers", "other.trigger.yaml"), utf16, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	rec = do(t, s, "POST", "/api/v1/rename", `{"from": "lib", "to": "shared", "references": [{"file": "triggers/other.yaml", "line": 5}]}`)
+	rec = do(t, s, "POST", "/api/v1/rename", `{"from": "lib", "to": "shared", "references": [{"file": "triggers/other.trigger.yaml", "line": 4}]}`)
 	expect(t, rec, http.StatusOK, "only UTF-8 files can be changed")
 }
 
@@ -173,17 +171,17 @@ func readFile(t *testing.T, path string) string {
 }
 
 // TestRenameConnection renames a connection file (S20b): connection: in workflows and
-// pipelines and name: in the file change to the new name; an id with the same word in
-// the same line stays.
+// pipelines change to the new name, which comes from the file name (ADR 0032); an id
+// with the same word in the same line stays. Moving the file to another folder keeps the
+// name and needs no change.
 func TestRenameConnection(t *testing.T) {
 	dir, s := newProject(t)
 	s.transforms = transforms.Builtin()
 	s.fileAPI.Transforms = s.transforms
-	conn := "kind: Connection\napiVersion: runnel/v1\nname: app\ntype: sqlite\nwith: { path: out/app.db }\n"
-	writeFile(t, filepath.Join(dir, "connections", "app.yaml"), conn)
+	conn := "kind: Connection\napiVersion: runnel/v1\ntype: sqlite\nwith: { path: out/app.db }\n"
+	writeFile(t, filepath.Join(dir, "connections", "app.connection.yaml"), conn)
 	wf := `kind: Workflow
 apiVersion: runnel/v1
-name: db
 actions:
   - { id: start, type: core.start }
   - { id: app, type: db.execute, with: { connection: app, sql: "DELETE FROM t" } }
@@ -191,18 +189,17 @@ links:
   - { from: start, to: app }
 `
 	writeFile(t, filepath.Join(dir, "workflows", "db.workflow.yaml"), wf)
-	pl := "kind: Pipeline\napiVersion: runnel/v1\nname: read\ntransforms:\n  - id: in\n    type: db.table-input\n    with:\n      connection: \"app\"\n      sql: SELECT * FROM t\n"
+	pl := "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - id: in\n    type: db.table-input\n    with:\n      connection: \"app\"\n      sql: SELECT * FROM t\n"
 	writeFile(t, filepath.Join(dir, "pipelines", "read.pipeline.yaml"), pl)
 
 	var refs struct{ References []files.Reference }
-	rec := do(t, s, "GET", "/api/v1/references/connections/app.yaml", "")
-	if err := json.Unmarshal(rec.Body.Bytes(), &refs); err != nil || len(refs.References) != 3 {
+	rec := do(t, s, "GET", "/api/v1/references/connections/app.connection.yaml", "")
+	if err := json.Unmarshal(rec.Body.Bytes(), &refs); err != nil || len(refs.References) != 2 {
 		t.Fatalf("references: %s %v", rec.Body, err)
 	}
 	want := []files.Reference{
-		{File: "connections/app.yaml", What: "name of the connection", Field: "name", Target: "connections/app.yaml", Value: "app", Line: 3},
-		{File: "pipelines/read.pipeline.yaml", What: "transform in (db.table-input)", Field: "connection", Target: "connections/app.yaml", Value: "app", Line: 8},
-		{File: "workflows/db.workflow.yaml", What: "action app (db.execute)", Field: "connection", Target: "connections/app.yaml", Value: "app", Line: 6},
+		{File: "pipelines/read.pipeline.yaml", What: "transform in (db.table-input)", Field: "connection", Target: "connections/app.connection.yaml", Value: "app", Line: 7},
+		{File: "workflows/db.workflow.yaml", What: "action app (db.execute)", Field: "connection", Target: "connections/app.connection.yaml", Value: "app", Line: 5},
 	}
 	for i, r := range refs.References {
 		if r != want[i] {
@@ -210,20 +207,34 @@ links:
 		}
 	}
 
-	body := `{"from": "connections/app.yaml", "to": "connections/shop.yaml", "references": [
-		{"file": "connections/app.yaml", "line": 3}, {"file": "workflows/db.workflow.yaml", "line": 6}, {"file": "pipelines/read.pipeline.yaml", "line": 8}]}`
+	body := `{"from": "connections/app.connection.yaml", "to": "connections/shop.connection.yaml", "references": [
+		{"file": "workflows/db.workflow.yaml", "line": 5}, {"file": "pipelines/read.pipeline.yaml", "line": 7}]}`
 	rec = do(t, s, "POST", "/api/v1/rename", body)
 	var res files.RenameResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK || len(res.Updated) != 3 || len(res.NotUpdated) != 0 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK || len(res.Updated) != 2 || len(res.NotUpdated) != 0 {
 		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
 	}
 	for file, want := range map[string]string{
-		"connections/shop.yaml":        strings.Replace(conn, "name: app", "name: shop", 1),
-		"workflows/db.workflow.yaml":   strings.Replace(wf, "connection: app", "connection: shop", 1),
-		"pipelines/read.pipeline.yaml": strings.Replace(pl, `connection: "app"`, `connection: "shop"`, 1),
+		"connections/shop.connection.yaml": conn,
+		"workflows/db.workflow.yaml":       strings.Replace(wf, "connection: app", "connection: shop", 1),
+		"pipelines/read.pipeline.yaml":     strings.Replace(pl, `connection: "app"`, `connection: "shop"`, 1),
 	} {
 		if got := readFile(t, filepath.Join(dir, filepath.FromSlash(file))); got != want {
 			t.Errorf("%s:\n%s", file, got)
 		}
+	}
+
+	// Moving the connection to another folder keeps its name: no reference changes.
+	rec = do(t, s, "GET", "/api/v1/references/connections/shop.connection.yaml", "")
+	if err := json.Unmarshal(rec.Body.Bytes(), &refs); err != nil || len(refs.References) != 2 {
+		t.Fatalf("references: %s %v", rec.Body, err)
+	}
+	rec = do(t, s, "POST", "/api/v1/rename", `{"from": "connections/shop.connection.yaml", "to": "crm/shop.connection.yaml", "references": [
+		{"file": "workflows/db.workflow.yaml", "line": 5}]}`)
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK || len(res.Updated) != 0 {
+		t.Fatalf("move: %d %s %v", rec.Code, rec.Body, err)
+	}
+	if got := readFile(t, filepath.Join(dir, "workflows", "db.workflow.yaml")); !strings.Contains(got, "connection: shop") {
+		t.Errorf("after the move:\n%s", got)
 	}
 }

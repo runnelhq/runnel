@@ -5,7 +5,6 @@
 #   runnel run -v examples/transfer/workflows/fetch.workflow.yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: fetch
 actions:
   - id: start
     type: core.start

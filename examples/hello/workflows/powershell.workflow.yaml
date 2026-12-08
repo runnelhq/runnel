@@ -5,7 +5,6 @@
 #   runnel run -v examples/hello/workflows/powershell.workflow.yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: powershell
 parameters:
   - name: FOLDER
     default: workflows

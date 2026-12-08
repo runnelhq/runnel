@@ -7,7 +7,6 @@
 # - "log" appends one line per run to out/runs.log (ifExists: append, Windows line ends).
 kind: Workflow
 apiVersion: runnel/v1
-name: status
 actions:
   - id: start
     type: core.start

@@ -1,6 +1,5 @@
 kind: Pipeline
 apiVersion: runnel/v1
-name: references
 transforms:
   - { id: read, type: csv.input }
   - { id: filter, type: core.filter }

@@ -270,7 +270,7 @@ func (s *Server) savedTrigger(path string) (*model.Trigger, error) {
 		return nil, err
 	}
 	if files.Kind(name) != "trigger" {
-		return nil, reply.Errorf(http.StatusBadRequest, "trigger must be a trigger file (triggers/*.yaml)")
+		return nil, reply.Errorf(http.StatusBadRequest, "trigger must be a trigger file (*"+model.TriggerEnding+")")
 	}
 	data, err := s.proj.ReadFile(name)
 	if err != nil {

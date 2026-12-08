@@ -4,7 +4,6 @@
 #   runnel run -v examples/database/workflows/check.workflow.yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: check
 actions:
   - id: start
     type: core.start

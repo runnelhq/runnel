@@ -16,10 +16,10 @@ func TestSchedulerOff(t *testing.T) {
 	defer func(d time.Duration) { PollInterval = d }(PollInterval)
 	PollInterval = 10 * time.Millisecond
 	dir, f, s, _ := setup(t, map[string]string{
-		"inbox.yaml":  fileTrigger("inbox", ""),
-		"every.yaml":  intervalTrigger("every", "1s", ""),
-		"hourly.yaml": cronTrigger("hourly", "0 * * * *", "  catchUp: latest\n"),
-		"open.yaml":   httpTrigger("open", "GET", "/open", "") + "  auth: none\n",
+		"inbox.trigger.yaml":  fileTrigger("inbox", ""),
+		"every.trigger.yaml":  intervalTrigger("every", "1s", ""),
+		"hourly.trigger.yaml": cronTrigger("hourly", "0 * * * *", "  catchUp: latest\n"),
+		"open.trigger.yaml":   httpTrigger("open", "GET", "/open", "") + "  auth: none\n",
 	})
 	write(t, dir, "workflows/api.workflow.yaml", apiTarget)
 	write(t, dir, "inbox/a.csv", "x\n")
@@ -31,7 +31,7 @@ func TestSchedulerOff(t *testing.T) {
 	done := make(chan struct{})
 	go func() { s.Run(ctx); close(done) }()
 	// A new trigger file is picked up while it runs.
-	write(t, dir, "triggers/later.yaml", intervalTrigger("later", "1s", ""))
+	write(t, dir, "triggers/later.trigger.yaml", intervalTrigger("later", "1s", ""))
 	for deadline := time.Now().Add(5 * time.Second); len(s.List()) < 5; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("not reloaded: %+v", s.List())

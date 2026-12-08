@@ -195,7 +195,7 @@ func checkExample(t *testing.T, def action.Definition, s *schema.Schema) {
 		return
 	}
 	indented := "      " + strings.ReplaceAll(strings.TrimSuffix(def.Example, "\n"), "\n", "\n      ")
-	src := "kind: Workflow\napiVersion: runnel/v1\nname: example\nactions:\n  - id: a\n    type: " + def.Type + "\n    with:\n" + indented + "\n"
+	src := "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - id: a\n    type: " + def.Type + "\n    with:\n" + indented + "\n"
 	w, err := model.ParseWorkflow("example.workflow.yaml", []byte(src))
 	if err != nil {
 		t.Fatalf("example is not valid YAML for with: %v", err)

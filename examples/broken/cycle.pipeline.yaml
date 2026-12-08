@@ -4,7 +4,6 @@
 # - The link from "write" back to "read" closes a cycle: records only flow forward.
 kind: Pipeline
 apiVersion: runnel/v1
-name: cycle
 transforms:
   - { id: read, type: csv.input }
   - { id: filter, type: core.filter }

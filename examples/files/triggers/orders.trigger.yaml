@@ -4,7 +4,6 @@
 # A file counts once it is unchanged over two looks into the folder (every 10s).
 kind: Trigger
 apiVersion: runnel/v1
-name: orders
 description: Reports each new order file
 type: file
 target: workflows/arrived.workflow.yaml

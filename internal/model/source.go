@@ -64,6 +64,34 @@ func (s *source) decode(v any) (err error) {
 	return nil
 }
 
+// decodeBlock decodes the file of a building block like decode; the field name, which
+// the building blocks no longer have (ADR 0032), gets a hint: the name comes from the
+// file name.
+func (s *source) decodeBlock(v any) error {
+	// A file whose kind is another building block than its ending says: only that is
+	// reported, the fields of the other kind would be unknown here (ADR 0032).
+	if n, ok := valueOf(entries(unwrap(s.body)), "kind").(*ast.StringNode); ok {
+		if fileKind := KindOf(s.name); fileKind != "" && n.Value != fileKind && Ending(n.Value) != "" {
+			return Errors{s.errorf("$.kind", "the file name ends with %s (%s), but the file is %s; rename it to %s",
+				Ending(fileKind), article(fileKind), article(n.Value), FileName(n.Value, NameOf(s.name)))}
+		}
+	}
+	err := s.decode(v)
+	es, ok := errors.AsType[Errors](err)
+	if !ok {
+		return err
+	}
+	if kv := keyOf(entries(unwrap(s.body)), "name"); kv != nil {
+		pos := nodePos(kv.Key)
+		for _, e := range es {
+			if e.Pos == pos && strings.HasPrefix(e.Msg, `unknown field "name"`) {
+				e.Msg = fmt.Sprintf(`unknown field "name" (the name comes from the file name: %s)`, NameOf(s.name))
+			}
+		}
+	}
+	return es
+}
+
 // recoverYAML turns a panic of the YAML library on malformed input (found by fuzzing)
 // into an error, so that a broken file cannot crash Runnel.
 func recoverYAML(name string, err *error) {

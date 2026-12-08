@@ -12,7 +12,6 @@ import (
 
 const httpSource = `kind: Trigger
 apiVersion: runnel/v1
-name: customer
 type: http
 target: workflows/customer.workflow.yaml
 with:
@@ -23,7 +22,7 @@ with:
 `
 
 func TestParseHTTPTrigger(t *testing.T) {
-	tr, err := ParseTrigger("triggers/customer.yaml", []byte(httpSource))
+	tr, err := ParseTrigger("triggers/customer.trigger.yaml", []byte(httpSource))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +74,7 @@ func TestParseHTTPTrigger(t *testing.T) {
 		{"maxConcurrentRuns: 3", "maxConcurrentRuns: 3\n  overlap: allow", "overlap is not used by http triggers"},
 	} {
 		src := strings.Replace(httpSource, c.old, c.new, 1)
-		if _, err := ParseTrigger("triggers/t.yaml", []byte(src)); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := ParseTrigger("triggers/t.trigger.yaml", []byte(src)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%q → %q: got %v, want %q", c.old, c.new, err, c.want)
 		}
 	}
@@ -85,11 +84,11 @@ func TestParseHTTPTrigger(t *testing.T) {
 func TestRouteConflicts(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, method, path string) {
-		src := strings.NewReplacer("name: customer", "name: "+name, "method: post", "method: "+method, "/api/customers/{id}/orders", path).Replace(httpSource)
+		src := strings.NewReplacer("method: post", "method: "+method, "/api/customers/{id}/orders", path).Replace(httpSource)
 		if err := os.MkdirAll(filepath.Join(dir, TriggersDir), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, TriggersDir, name+".yaml"), []byte(src), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, TriggersDir, name+TriggerEnding), []byte(src), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -106,7 +105,7 @@ func TestRouteConflicts(t *testing.T) {
 	if strings.Join(names, ",") != "a,c,d" {
 		t.Errorf("triggers %v", names)
 	}
-	if err == nil || !strings.Contains(err.Error(), `b.yaml:8:9: route GET /api/customers/new conflicts with trigger "a" (a.yaml): GET /api/customers/{id}; a request could match both`) ||
+	if err == nil || !strings.Contains(err.Error(), `b.trigger.yaml:7:9: route GET /api/customers/new conflicts with trigger "a" (a.trigger.yaml): GET /api/customers/{id}; a request could match both`) ||
 		!strings.Contains(err.Error(), `route GET /API/customers/{key} conflicts with trigger "a"`) {
 		t.Errorf("problems %v", err)
 	}
@@ -117,14 +116,14 @@ func TestRouteConflicts(t *testing.T) {
 func TestRouteConflictsEnvironments(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, env string) {
-		src := strings.NewReplacer("name: customer", "name: "+name).Replace(httpSource)
+		src := httpSource
 		if env != "" {
 			src = "environment: " + env + "\n" + src
 		}
 		if err := os.MkdirAll(filepath.Join(dir, TriggersDir), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, TriggersDir, name+".yaml"), []byte(src), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, TriggersDir, name+TriggerEnding), []byte(src), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -140,7 +139,7 @@ func TestRouteConflictsEnvironments(t *testing.T) {
 	if strings.Join(names, ",") != "a,b" {
 		t.Errorf("triggers %v", names)
 	}
-	if err == nil || !strings.Contains(err.Error(), `c.yaml:`) || !strings.Contains(err.Error(), `d.yaml:`) || strings.Contains(err.Error(), "b.yaml:") {
+	if err == nil || !strings.Contains(err.Error(), `c.trigger.yaml:`) || !strings.Contains(err.Error(), `d.trigger.yaml:`) || strings.Contains(err.Error(), "b.trigger.yaml:") {
 		t.Errorf("problems %v", err)
 	}
 	if !RoutesOverlap(list[0], list[1]) {
@@ -163,7 +162,7 @@ func TestAuthHintsAreValidYAML(t *testing.T) {
 			ex = strings.ReplaceAll(ex, "NAME", "RUNNEL_TEST_NAME")
 			ex = strings.ReplaceAll(ex, "…", "x")
 			src := strings.Replace(httpSource, `{ token: "${env:RUNNEL_TEST_TOKEN}" }`, ex, 1)
-			if _, err := ParseTrigger("triggers/customer.yaml", []byte(src)); err != nil && strings.Contains(err.Error(), "syntax") {
+			if _, err := ParseTrigger("triggers/customer.trigger.yaml", []byte(src)); err != nil && strings.Contains(err.Error(), "syntax") {
 				t.Errorf("example %s is no valid YAML: %v", ex, err)
 			}
 			n++

@@ -12,7 +12,6 @@ import (
 
 const previewYAML = `kind: Pipeline
 apiVersion: runnel/v1
-name: customers
 parameters:
   - name: INPUT
 transforms:
@@ -91,7 +90,7 @@ func TestPreviewRejected(t *testing.T) {
 		want   string
 	}{
 		{mustJSON(t, map[string]any{"path": "pipelines/p.pipeline.yaml", "content": previewYAML, "transform": "nope", "params": missing}), http.StatusUnprocessableEntity, `the pipeline has no transform`},
-		{previewBody(t, "kind: Pipeline\napiVersion: runnel/v1\nname: x\ntransforms: [\n", nil, 0), http.StatusUnprocessableEntity, "problems"},
+		{previewBody(t, "kind: Pipeline\napiVersion: runnel/v1\ntransforms: [\n", nil, 0), http.StatusUnprocessableEntity, "problems"},
 		{mustJSON(t, map[string]any{"path": "workflows/import.workflow.yaml", "content": "", "transform": "a"}), http.StatusBadRequest, "only pipelines"},
 		{`{"path": 1}`, http.StatusBadRequest, "invalid request"},
 	} {

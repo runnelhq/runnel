@@ -27,7 +27,6 @@ var update = flag.Bool("update", false, "update golden files")
 
 const workflowYAML = `kind: Workflow
 apiVersion: runnel/v1
-name: import
 actions:
   - { id: start, type: core.start }
   - { id: greet, type: core.log, with: { message: "Hello ${TARGET}" } }
@@ -40,13 +39,13 @@ func newProject(t testing.TB) (string, *Server) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "demo")
 	files := map[string]string{
-		"project.yaml":                    "kind: Project\napiVersion: runnel/v1\nname: demo\n",
-		"environments/dev.yaml":           "kind: Environment\napiVersion: runnel/v1\nname: dev\nvariables:\n  TARGET: dev\n",
-		"workflows/import.workflow.yaml":  workflowYAML,
-		"workflows/Archive.workflow.yaml": workflowYAML,
-		"data/in.csv":                     "id;name\n1;a\n",
-		".git/config":                     "hidden",
-		".env":                            "hidden",
+		"project.yaml":                      "kind: Project\napiVersion: runnel/v1\nname: demo\n",
+		"environments/dev.environment.yaml": "kind: Environment\napiVersion: runnel/v1\nvariables:\n  TARGET: dev\n",
+		"workflows/import.workflow.yaml":    workflowYAML,
+		"workflows/Archive.workflow.yaml":   workflowYAML,
+		"data/in.csv":                       "id;name\n1;a\n",
+		".git/config":                       "hidden",
+		".env":                              "hidden",
 	}
 	for name, content := range files {
 		writeFile(t, filepath.Join(dir, name), content)
@@ -165,7 +164,7 @@ func TestTree(t *testing.T) {
 func TestGetFile(t *testing.T) {
 	_, s := newProject(t)
 	rec := do(t, s, "GET", "/api/v1/files/workflows/import.workflow.yaml", "")
-	expect(t, rec, http.StatusOK, "name: import")
+	expect(t, rec, http.StatusOK, "kind: Workflow")
 	if rec.Header().Get("ETag") != project.ETag([]byte(workflowYAML)) || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/yaml") {
 		t.Errorf("headers %v", rec.Header())
 	}
@@ -267,7 +266,6 @@ func TestValidate(t *testing.T) {
 		{"validate-saved.golden.json", `{"path": "workflows/import.workflow.yaml"}`},
 		{"validate-content.golden.json", mustJSON(t, map[string]string{"path": "workflows/import.workflow.yaml", "content": `kind: Workflow
 apiVersion: runnel/v1
-name: import
 actions:
   - { id: start, type: core.start }
   - { id: copy, type: file.shred }
@@ -295,9 +293,9 @@ links:
 
 func TestValidateWithInvalidProject(t *testing.T) {
 	dir, s := newProject(t)
-	writeFile(t, filepath.Join(dir, "environments", "dev.yaml"), "kind: Environment\nname: dev\nvariables: [1]\n")
+	writeFile(t, filepath.Join(dir, "environments", "dev.environment.yaml"), "kind: Environment\nvariables: [1]\n")
 	rec := do(t, s, "POST", "/api/v1/validate", `{"path": "workflows/import.workflow.yaml"}`)
-	expect(t, rec, http.StatusOK, `"file": "environments/dev.yaml"`)
+	expect(t, rec, http.StatusOK, `"file": "environments/dev.environment.yaml"`)
 }
 
 func TestValidateBadRequests(t *testing.T) {
@@ -345,7 +343,7 @@ func TestEditWorkflow(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `- id: log-1`) || !strings.Contains(rec.Body.String(), `{ from: greet, to: log-1, when: failure }`) {
 		t.Errorf("add: status %d: %s", rec.Code, rec.Body)
 	}
-	body = mustJSON(t, map[string]any{"path": "workflows/import.workflow.yaml", "content": "kind: Workflow\napiVersion: runnel/v1\nname: x\nactions:\n  - id: start\n    type: core.start\n    timeout: 5 mins\n",
+	body = mustJSON(t, map[string]any{"path": "workflows/import.workflow.yaml", "content": "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - id: start\n    type: core.start\n    timeout: 5 mins\n",
 		"set": []map[string]any{{"id": "start", "field": "timeout", "value": "5m"}}})
 	rec = do(t, s, "POST", "/api/v1/workflows/edit", body)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `timeout: 5m\n`) {
@@ -354,7 +352,7 @@ func TestEditWorkflow(t *testing.T) {
 	body = mustJSON(t, map[string]any{"path": "workflows/import.workflow.yaml", "content": workflowYAML,
 		"setWorkflow": []map[string]any{{"field": "description", "value": "Imports"}}, "updateLinks": []map[string]any{{"index": 0, "disabled": true}}})
 	rec = do(t, s, "POST", "/api/v1/workflows/edit", body)
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `name: import\ndescription: Imports\n`) ||
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `apiVersion: runnel/v1\ndescription: Imports\n`) ||
 		!strings.Contains(rec.Body.String(), `{ from: start, to: greet, disabled: true }`) {
 		t.Errorf("setWorkflow/updateLinks: status %d: %s", rec.Code, rec.Body)
 	}
@@ -420,10 +418,10 @@ func TestConnectionList(t *testing.T) {
 	if got := list(); got != "[]" {
 		t.Errorf("empty project: %s", got)
 	}
-	writeFile(t, filepath.Join(dir, "connections", "shop.yaml"), "kind: Connection\napiVersion: runnel/v1\nname: shop\ntype: sqlite\nwith: { path: x.db }\n")
-	writeFile(t, filepath.Join(dir, "connections", "api.yaml"), "kind: Connection\napiVersion: runnel/v1\nname: api\ntype: http\nwith: { baseUrl: https://h }\n")
-	writeFile(t, filepath.Join(dir, "connections", "broken.yaml"), "kind: Connection\n")
-	if got := list(); got != "[{api http connections/api.yaml} {shop sqlite connections/shop.yaml}]" {
+	writeFile(t, filepath.Join(dir, "connections", "shop.connection.yaml"), "kind: Connection\napiVersion: runnel/v1\ntype: sqlite\nwith: { path: x.db }\n")
+	writeFile(t, filepath.Join(dir, "connections", "api.connection.yaml"), "kind: Connection\napiVersion: runnel/v1\ntype: http\nwith: { baseUrl: https://h }\n")
+	writeFile(t, filepath.Join(dir, "connections", "broken.connection.yaml"), "kind: Connection\n")
+	if got := list(); got != "[{api http connections/api.connection.yaml} {shop sqlite connections/shop.connection.yaml}]" {
 		t.Errorf("%s", got)
 	}
 	expect(t, do(t, s, "GET", "/api/v1/connections", "", "Origin", "http://evil.example"), http.StatusForbidden, "other origins")

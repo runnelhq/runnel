@@ -1,7 +1,6 @@
 # A small, valid workflow. Check it with:  runnel validate examples/hello
 kind: Workflow
 apiVersion: runnel/v1
-name: hello
 description: Greets, waits a moment and reports success or failure.
 parameters:
   - name: GREETING

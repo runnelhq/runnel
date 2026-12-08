@@ -1,7 +1,6 @@
 # Uses every field of the workflow format at least once.
 kind: Workflow
 apiVersion: runnel/v1
-name: all-fields
 description: |
   Multi-line
   description

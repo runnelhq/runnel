@@ -12,7 +12,7 @@ func triggerProject(t *testing.T, triggers map[string]string) string {
 	dir := t.TempDir()
 	files := map[string]string{
 		"project.yaml":                "kind: Project\napiVersion: runnel/v1\nname: p\n",
-		"workflows/job.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nname: job\nactions:\n  - { id: start, type: core.start }\n",
+		"workflows/job.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n",
 	}
 	for name, content := range triggers {
 		files["triggers/"+name] = content
@@ -29,12 +29,12 @@ func triggerProject(t *testing.T, triggers map[string]string) string {
 	return dir
 }
 
-const cliTrigger = "kind: Trigger\napiVersion: runnel/v1\nname: nightly\ntype: cron\ntarget: workflows/job.workflow.yaml\nwith:\n  schedule: \"0 2 * * *\"\n  timezone: UTC\n"
+const cliTrigger = "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/job.workflow.yaml\nwith:\n  schedule: \"0 2 * * *\"\n  timezone: UTC\n"
 
 func TestTriggersCommand(t *testing.T) {
 	dir := triggerProject(t, map[string]string{
-		"nightly.yaml": cliTrigger,
-		"off.yaml":     strings.Replace(cliTrigger, "name: nightly", "name: off", 1) + "enabled: false\n",
+		"nightly.trigger.yaml": cliTrigger,
+		"off.trigger.yaml":     cliTrigger + "enabled: false\n",
 	})
 	code, out, errOut := run(t, "triggers", dir)
 	if code != 0 || errOut != "" {
@@ -47,31 +47,30 @@ func TestTriggersCommand(t *testing.T) {
 	}
 
 	// Problems are reported like by validate, with exit code 1.
-	dir = triggerProject(t, map[string]string{"bad.yaml": strings.Replace(cliTrigger, `"0 2 * * *"`, `"0 2 * *"`, 1)})
+	dir = triggerProject(t, map[string]string{"bad.trigger.yaml": strings.Replace(cliTrigger, `"0 2 * * *"`, `"0 2 * *"`, 1)})
 	code, out, _ = run(t, "triggers", dir)
-	if code != 1 || !strings.Contains(out, `bad.yaml:7:13: error: invalid schedule "0 2 * *": expected exactly 5 fields, found 4`) || !strings.Contains(out, "No triggers") {
+	if code != 1 || !strings.Contains(out, `bad.trigger.yaml:6:13: error: invalid schedule "0 2 * *": expected exactly 5 fields, found 4`) || !strings.Contains(out, "No triggers") {
 		t.Errorf("exit code %d:\n%s", code, out)
 	}
 }
 
 func TestValidateTriggers(t *testing.T) {
 	dir := triggerProject(t, map[string]string{
-		"ok.yaml":      cliTrigger,
-		"same.yaml":    cliTrigger,
-		"missing.yaml": strings.Replace(strings.Replace(cliTrigger, "name: nightly", "name: missing", 1), "job.workflow.yaml", "gone.workflow.yaml", 1),
-		// Subfolders of triggers/ are checked too (E12).
-		"nightly/again.yaml": cliTrigger,
+		"ok.trigger.yaml":      cliTrigger,
+		"missing.trigger.yaml": strings.Replace(cliTrigger, "job.workflow.yaml", "gone.workflow.yaml", 1),
+		// Triggers in any folder are checked (ADR 0032); names are unique in the project.
+		"sub/ok.trigger.yaml": cliTrigger,
+		"notes.yaml":          cliTrigger, // not a trigger file
 	})
 	code, out, _ := run(t, "validate", dir)
 	if code != 1 {
 		t.Errorf("exit code %d", code)
 	}
 	for _, want := range []string{
-		"missing.yaml:5:9: error: target workflows/gone.workflow.yaml not found in the project",
-		// The first by path keeps the name: nightly/again.yaml sorts before ok.yaml.
-		`ok.yaml:3:7: error: trigger name "nightly" is already used by nightly/again.yaml`,
-		`same.yaml:3:7: error: trigger name "nightly" is already used by nightly/again.yaml`,
-		"1 workflow file and 4 trigger files checked: 3 errors, 0 warnings",
+		"missing.trigger.yaml:4:9: error: target workflows/gone.workflow.yaml not found in the project",
+		`triggers/ok.trigger.yaml: error: trigger name "ok" is also used by triggers/sub/ok.trigger.yaml`,
+		`triggers/sub/ok.trigger.yaml: error: trigger name "ok" is also used by triggers/ok.trigger.yaml`,
+		"1 workflow file and 3 trigger files checked: 3 errors, 0 warnings",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
@@ -92,11 +91,11 @@ func TestTriggersNoProject(t *testing.T) {
 // an environment the project does not have is an error.
 func TestTriggersEnvironment(t *testing.T) {
 	dir := triggerProject(t, map[string]string{
-		"nightly.yaml": cliTrigger + "environment: test\n",
-		"any.yaml":     strings.Replace(cliTrigger, "name: nightly", "name: any", 1),
+		"nightly.trigger.yaml": cliTrigger + "environment: test\n",
+		"any.trigger.yaml":     cliTrigger,
 	})
 	for _, env := range []string{"test", "prod"} {
-		writeFile(t, filepath.Join(dir, "environments", env+".yaml"), "kind: Environment\napiVersion: runnel/v1\nname: "+env+"\n")
+		writeFile(t, filepath.Join(dir, "environments", env+".environment.yaml"), "kind: Environment\napiVersion: runnel/v1\n")
 	}
 	code, out, errOut := run(t, "triggers", "--environment", "prod", dir)
 	if code != 0 || errOut != "" || !strings.Contains(out, "inactive (environment test)") || strings.Count(out, "inactive") != 1 {
@@ -108,5 +107,32 @@ func TestTriggersEnvironment(t *testing.T) {
 	code, _, errOut = run(t, "triggers", "--environment", "stage", dir)
 	if code != 2 || !strings.Contains(errOut, `environment "stage" not found (available: prod, test)`) {
 		t.Errorf("exit code %d, stderr %q", code, errOut)
+	}
+}
+
+// Names of workflows are unique in the project (ADR 0032): validate names both files; an
+// invalid name or a kind against the ending is reported at the file.
+func TestValidateNamesFromFiles(t *testing.T) {
+	const wf = "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n"
+	dir := triggerProject(t, nil)
+	writeFile(t, filepath.Join(dir, "crm", "job.workflow.yaml"), wf)
+	writeFile(t, filepath.Join(dir, "crm", "Big.workflow.yaml"), wf)
+	writeFile(t, filepath.Join(dir, "crm", "load.pipeline.yaml"), wf)
+	writeFile(t, filepath.Join(dir, "crm", "old.workflow.yaml"), wf+"name: older\n")
+	t.Chdir(dir)
+	code, out, _ := run(t, "validate")
+	if code != 1 {
+		t.Errorf("exit code %d", code)
+	}
+	for _, want := range []string{
+		`crm/job.workflow.yaml: error: workflow name "job" is also used by workflows/job.workflow.yaml; names must be unique per kind in the project`,
+		`workflows/job.workflow.yaml: error: workflow name "job" is also used by crm/job.workflow.yaml`,
+		`crm/Big.workflow.yaml: error: invalid workflow name "Big" in the file name (lowercase letters, digits and -, starting with a letter)`,
+		`crm/load.pipeline.yaml:1:7: error: the file name ends with .pipeline.yaml (a pipeline), but the file is a workflow; rename it to load.workflow.yaml`,
+		`crm/old.workflow.yaml:5:1: error: unknown field "name" (the name comes from the file name: old)`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
 	}
 }

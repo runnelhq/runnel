@@ -10,7 +10,6 @@
 #   order mark; an existing file is replaced once all records are written.
 kind: Pipeline
 apiVersion: runnel/v1
-name: orders
 parameters:
   - name: INPUT
     description: CSV file with orders in German format

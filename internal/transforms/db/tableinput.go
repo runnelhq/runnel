@@ -32,7 +32,7 @@ var tableInputDefinition = transform.Definition{
 }
 
 type tableInput struct {
-	Connection string            `json:"connection" doc:"Connection of the database (a file in connections/)" schema:"required,connection=sqlite|sqlserver|postgres,example=app-db"`
+	Connection string            `json:"connection" doc:"Connection of the database (the name of a file <name>.connection.yaml)" schema:"required,connection=sqlite|sqlserver|postgres,example=app-db"`
 	SQL        string            `json:"sql" doc:"The query; values as @name with the value under params, never written into the query" schema:"required,format=runnel-sql,example=SELECT * FROM customers"`
 	Params     map[string]string `json:"params" doc:"Values of the parameters @name of the query; may use ${…}"`
 	Timeout    string            `json:"timeout" doc:"Longest time the query may take, reading all rows included" schema:"format=runnel-duration,default=5m"`

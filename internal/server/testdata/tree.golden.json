@@ -23,11 +23,11 @@
       "type": "dir",
       "children": [
         {
-          "name": "dev.yaml",
-          "path": "environments/dev.yaml",
+          "name": "dev.environment.yaml",
+          "path": "environments/dev.environment.yaml",
           "type": "file",
           "kind": "environment",
-          "size": 75
+          "size": 65
         }
       ]
     },
@@ -41,14 +41,14 @@
           "path": "workflows/Archive.workflow.yaml",
           "type": "file",
           "kind": "workflow",
-          "size": 205
+          "size": 192
         },
         {
           "name": "import.workflow.yaml",
           "path": "workflows/import.workflow.yaml",
           "type": "file",
           "kind": "workflow",
-          "size": 205
+          "size": 192
         }
       ]
     },

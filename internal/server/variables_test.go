@@ -20,10 +20,9 @@ func TestVariables(t *testing.T) {
 	dir, s := newProject(t)
 	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\ndefaultEnvironment: dev\n"+
 		"variables:\n  BASE: D:\\data\n  INBOX: ${BASE}\\inbox\n")
-	writeFile(t, filepath.Join(dir, "environments/prod.yaml"), "kind: Environment\napiVersion: runnel/v1\nname: prod\nvariables:\n  BASE: \\\\server\\data\n")
+	writeFile(t, filepath.Join(dir, "environments/prod.environment.yaml"), "kind: Environment\napiVersion: runnel/v1\nvariables:\n  BASE: \\\\server\\data\n")
 	writeFile(t, filepath.Join(dir, "workflows/vars.workflow.yaml"), `kind: Workflow
 apiVersion: runnel/v1
-name: vars
 parameters:
   - name: DAY
 actions:
@@ -62,7 +61,7 @@ links:
 	}
 	base := vars["BASE"]
 	if base.Project == nil || base.Project.Value != `D:\data` || base.Project.File != "project.yaml" || base.Project.Line != 6 ||
-		base.Environments["prod"] == nil || base.Environments["prod"].Value != `\\server\data` || base.Environments["prod"].File != "environments/prod.yaml" ||
+		base.Environments["prod"] == nil || base.Environments["prod"].Value != `\\server\data` || base.Environments["prod"].File != "environments/prod.environment.yaml" ||
 		base.Environments["dev"] != nil {
 		t.Errorf("BASE %+v", base)
 	}
@@ -71,7 +70,7 @@ links:
 		t.Errorf("uses of BASE %+v", u)
 	}
 	api := vars["API_URL"]
-	if api.Project != nil || len(api.Environments) != 0 || len(api.Uses) != 1 || api.Uses[0].File != "workflows/vars.workflow.yaml" || api.Uses[0].Line != 12 || api.Uses[0].Parameter {
+	if api.Project != nil || len(api.Environments) != 0 || len(api.Uses) != 1 || api.Uses[0].File != "workflows/vars.workflow.yaml" || api.Uses[0].Line != 11 || api.Uses[0].Parameter {
 		t.Errorf("API_URL %+v", api)
 	}
 	if day := vars["DAY"]; len(day.Uses) != 1 || !day.Uses[0].Parameter {
@@ -83,7 +82,7 @@ links:
 	}
 	// TARGET: set in dev only, used by the two workflows of the test project.
 	if target := vars["TARGET"]; len(target.Uses) != 2 || target.Uses[0].File != "workflows/Archive.workflow.yaml" ||
-		target.Environments["dev"] == nil || target.Environments["dev"].Line != 5 {
+		target.Environments["dev"] == nil || target.Environments["dev"].Line != 4 {
 		t.Errorf("TARGET %+v", target)
 	}
 	expect(t, do(t, s, "GET", "/api/v1/variables", "", "Origin", "http://evil.example"), http.StatusForbidden, "other origins")

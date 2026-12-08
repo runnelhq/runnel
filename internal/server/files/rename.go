@@ -19,7 +19,7 @@ import (
 // Renaming and moving files and folders (E11, E12) and the references other files make
 // to them: trigger targets and calls with a fixed path (core.run-workflow,
 // core.run-pipeline), and the names of connections (connection: in actions and
-// transforms, name: in the connection file; S20b). On request, the references are
+// transforms; S20b; the name is the file name, ADR 0032). On request, the references are
 // changed to the new path or name.
 
 // Reference is a place in a file of the project that refers to another file.
@@ -28,7 +28,7 @@ type Reference struct {
 	// What tells how, e.g. "target" or "action call (core.run-workflow)".
 	What string `json:"what"`
 	// Field is the field with the path ("target", "workflow" or "pipeline") or with the
-	// name of a connection ("connection", "name").
+	// name of a connection ("connection").
 	Field string `json:"field"`
 	// Target is the file referred to, relative to the project; for a folder one of its files.
 	Target string `json:"target"`
@@ -165,20 +165,13 @@ func (api *API) updateReferences(res *RenameResponse, refs []Reference, chosen [
 			err = fmt.Errorf("only UTF-8 files can be changed")
 		}
 		var lines []string
+		changed := false
 		if err == nil {
 			lines = strings.Split(string(data), "\n")
-			for _, ref := range byFile[file] {
-				ok := false
-				if ref.Field == "connection" || ref.Field == "name" {
-					ok = replaceAfterField(lines, ref.Line, ref.Field, ref.Value, connectionName(moved(ref.Target, from, to)))
-				} else {
-					ok = replaceInLine(lines, ref.Line, ref.Value, moved(ref.Target, from, to))
-				}
-				if !ok {
-					err = fmt.Errorf("%s was not found in line %d", ref.Value, ref.Line)
-					break
-				}
-			}
+			changed, err = changeReferences(lines, byFile[file], from, to)
+		}
+		if err == nil && !changed {
+			continue
 		}
 		if err == nil {
 			err = api.Proj.WriteFile(at, []byte(strings.Join(lines, "\n")))
@@ -191,6 +184,31 @@ func (api *API) updateReferences(res *RenameResponse, refs []Reference, chosen [
 		}
 		res.Updated = append(res.Updated, at)
 	}
+}
+
+// changeReferences changes the references refs in the lines of their file to the new
+// path (from → to) and reports whether a line changed.
+func changeReferences(lines []string, refs []Reference, from, to string) (bool, error) {
+	changed := false
+	for _, ref := range refs {
+		ok := false
+		if ref.Field == "connection" {
+			// The name comes from the file name: moving the file to another folder keeps
+			// it (ADR 0032).
+			name := model.NameOf(moved(ref.Target, from, to))
+			if name == ref.Value {
+				continue
+			}
+			ok = replaceAfterField(lines, ref.Line, ref.Field, ref.Value, name)
+		} else {
+			ok = replaceInLine(lines, ref.Line, ref.Value, moved(ref.Target, from, to))
+		}
+		if !ok {
+			return false, fmt.Errorf("%s was not found in line %d", ref.Value, ref.Line)
+		}
+		changed = true
+	}
+	return changed, nil
 }
 
 // publicReason is the reason for a reference not updated, without internal details.
@@ -237,11 +255,6 @@ func replaceAfterField(lines []string, line int, field, old, repl string) bool {
 	return true
 }
 
-// connectionName is the name of a connection file: its base name without .yaml.
-func connectionName(file string) string {
-	return strings.TrimSuffix(path.Base(file), ".yaml")
-}
-
 // References lists the saved files that refer to a file, or to a file in a folder.
 // Used before deleting, renaming and moving (E11, E12).
 func (api *API) References(w http.ResponseWriter, r *http.Request) {
@@ -259,16 +272,11 @@ func (api *API) References(w http.ResponseWriter, r *http.Request) {
 func (api *API) references(name string) []Reference {
 	refs := []Reference{}
 	within := func(target string) bool { return target == name || strings.HasPrefix(target, name+"/") }
-	// A connection file: its name in the file and connection: in workflows and pipelines.
+	// A connection file: connection: <name> in workflows and pipelines (the name is the
+	// file name, ADR 0032).
 	conn := ""
-	if path.Dir(name) == model.ConnectionsDir && strings.HasSuffix(name, ".yaml") {
-		conn = connectionName(name)
-		if data, err := api.Proj.Root.ReadFile(filepath.FromSlash(name)); err == nil {
-			if c, err := model.ReadConnection(name, data); c != nil && (err == nil || c.Name == conn) {
-				refs = append(refs, Reference{File: name, What: "name of the connection", Field: "name", Target: name, Value: conn,
-					Line: c.ErrorAt("$.name", "").Pos.Line})
-			}
-		}
+	if model.KindOf(name) == model.KindConnection {
+		conn = model.NameOf(name)
 	}
 	triggers, _ := model.LoadTriggers(api.Proj.Dir) // files with problems are left out
 	for _, t := range triggers {

@@ -7,11 +7,11 @@ import (
 	"testing"
 )
 
-const pluginHead = "kind: Plugin\napiVersion: runnel/v1\nname: iban\nversion: 1.0.0\n"
+const pluginHead = "kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\n"
 
 func writePlugin(t *testing.T, dir, name, body string) {
 	t.Helper()
-	path := filepath.Join(dir, PluginsDir, name, PluginFileName)
+	path := filepath.Join(dir, PluginsDir, name, name+PluginEnding)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -20,10 +20,10 @@ func writePlugin(t *testing.T, dir, name, body string) {
 	}
 }
 
-// plugin.yaml: name like the folder, SemVer, a namespace of its own, executable as text
+// <name>.plugin.yaml: name from the file, like the folder, SemVer, a namespace of its own, executable as text
 // or by operating system inside the folder of the plugin (ADR 0019).
 func TestReadPlugin(t *testing.T) {
-	file := "plugins/iban/plugin.yaml"
+	file := "plugins/iban/iban.plugin.yaml"
 	ok := pluginHead + "namespace: iban\nexecutable:\n  windows: bin/iban.exe\n  linux: bin/iban\nargs: [--quiet]\n"
 	p, err := ReadPlugin(file, []byte(ok))
 	if err != nil {
@@ -47,8 +47,7 @@ func TestReadPlugin(t *testing.T) {
 	}
 
 	for _, tt := range []struct{ body, want string }{
-		{"kind: Plugin\napiVersion: runnel/v1\nname: other\nversion: 1.0.0\nnamespace: iban\nexecutable: x\n", `plugin name "other" must match its folder ("iban")`},
-		{"kind: Plugin\napiVersion: runnel/v1\nname: iban\nnamespace: iban\nexecutable: x\n", `missing required field "version"`},
+		{"kind: Plugin\napiVersion: runnel/v1\nnamespace: iban\nexecutable: x\n", `missing required field "version"`},
 		{pluginHead[:len(pluginHead)-len("version: 1.0.0\n")] + "version: v1\nnamespace: iban\nexecutable: x\n", `invalid version "v1"`},
 		{pluginHead + "executable: x\n", `missing required field "namespace"`},
 		{pluginHead + "namespace: file\nexecutable: x\n", `namespace "file" is reserved`},
@@ -59,11 +58,24 @@ func TestReadPlugin(t *testing.T) {
 		{pluginHead + "namespace: iban\nexecutable: ../other/x.exe\n", "must stay inside the folder of the plugin"},
 		{pluginHead + "namespace: iban\nexecutable:\n  windows: bin/x.exe\n  plan9: bin/x\n", `unknown operating system "plan9"`},
 		{pluginHead + "namespace: iban\nexecutable: [a, b]\n", "executable must be a text or a mapping"},
-		{"kind: Workflow\napiVersion: runnel/v1\nname: iban\nversion: 1.0.0\nnamespace: iban\nexecutable: x\n", `kind must be "Plugin"`},
+		{"kind: Workflow\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: iban\nexecutable: x\n", `the file name ends with .plugin.yaml (a plugin), but the file is a workflow; rename it to iban.workflow.yaml`},
+		{"kind: plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: iban\nexecutable: x\n", `kind must be "Plugin"`},
+		{"kind: Plugin\napiVersion: runnel/v1\nname: iban\nversion: 1.0.0\nnamespace: iban\nexecutable: x\n", `unknown field "name" (the name comes from the file name: iban)`},
 	} {
 		_, err := ReadPlugin(file, []byte(tt.body))
 		if err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%q: %v, want %q", tt.body, err, tt.want)
+		}
+	}
+
+	// The folder of a plugin has its name (ADR 0032); a name against the pattern is an
+	// error at the file.
+	for file, want := range map[string]string{
+		"plugins/iban/other.plugin.yaml": `plugins/iban/other.plugin.yaml: the folder of plugin "other" must have the same name (it is "iban")`,
+		"plugins/Iban/Iban.plugin.yaml":  `plugins/Iban/Iban.plugin.yaml: invalid plugin name "Iban" in the file name`,
+	} {
+		if _, err := ReadPlugin(file, []byte(ok)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", file, err, want)
 		}
 	}
 }
@@ -73,13 +85,14 @@ func TestReadPlugin(t *testing.T) {
 func TestLoadPlugins(t *testing.T) {
 	dir := t.TempDir()
 	plugin := func(name, ns string) string {
-		return "kind: Plugin\napiVersion: runnel/v1\nname: " + name + "\nversion: 1.0.0\nnamespace: " + ns + "\nexecutable: x\n"
+		_ = name // the name is the file name
+		return "kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: " + ns + "\nexecutable: x\n"
 	}
 	writePlugin(t, dir, "iban", plugin("iban", "iban"))
 	writePlugin(t, dir, "a", plugin("a", "shared"))
 	writePlugin(t, dir, "b", plugin("b", "shared"))
 	writePlugin(t, dir, "broken", "kind: Plugin\n")
-	if err := os.MkdirAll(filepath.Join(dir, PluginsDir, "empty"), 0o755); err != nil { // no plugin.yaml: not a plugin
+	if err := os.MkdirAll(filepath.Join(dir, PluginsDir, "empty"), 0o755); err != nil { // no plugin file: not a plugin
 		t.Fatal(err)
 	}
 	plugins, err := LoadPlugins(dir)
@@ -87,7 +100,7 @@ func TestLoadPlugins(t *testing.T) {
 	if err != nil {
 		msg = err.Error()
 	}
-	for _, want := range []string{`plugins/a/plugin.yaml:5:12: namespace "shared" is also used by plugin b`, `namespace "shared" is also used by plugin a`, "plugins/broken/plugin.yaml"} {
+	for _, want := range []string{`plugins/a/a.plugin.yaml:4:12: namespace "shared" is also used by plugin b`, `namespace "shared" is also used by plugin a`, "plugins/broken/broken.plugin.yaml"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("missing %q in\n%s", want, msg)
 		}
@@ -111,7 +124,7 @@ func FuzzReadPlugin(f *testing.F) {
 	f.Add([]byte(pluginHead + "namespace: iban\nexecutable:\n  windows: bin/iban.exe\nargs: [a]\n"))
 	f.Add([]byte(pluginHead + "namespace: iban\nexecutable: [1, {a: b}]\n"))
 	f.Fuzz(func(_ *testing.T, data []byte) {
-		if p, err := ReadPlugin("plugins/iban/plugin.yaml", data); err == nil {
+		if p, err := ReadPlugin("plugins/iban/iban.plugin.yaml", data); err == nil {
 			_, _ = p.ExecutableFor("windows")
 		}
 	})

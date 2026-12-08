@@ -16,7 +16,6 @@ import (
 
 const childWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: child
 parameters:
   - { name: NAME, required: true }
   - { name: COUNT, type: int, default: "1" }
@@ -53,7 +52,6 @@ func project(t *testing.T, files map[string]string) string {
 func parent(with string) string {
 	return `kind: Workflow
 apiVersion: runnel/v1
-name: parent
 parameters:
   - { name: TARGET, default: workflows/child.workflow.yaml }
 outputs:
@@ -210,7 +208,7 @@ func TestRunWorkflowCallFailureOfChild(t *testing.T) {
 
 func TestRunWorkflowCallCancelled(t *testing.T) {
 	dir := project(t, map[string]string{
-		"workflows/slow.workflow.yaml":   "kind: Workflow\napiVersion: runnel/v1\nname: slow\nactions:\n  - { id: start, type: core.start }\n  - { id: wait, type: core.wait, with: { duration: 1h } }\nlinks:\n  - { from: start, to: wait }\n",
+		"workflows/slow.workflow.yaml":   "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n  - { id: wait, type: core.wait, with: { duration: 1h } }\nlinks:\n  - { from: start, to: wait }\n",
 		"workflows/parent.workflow.yaml": parent(`      workflow: workflows/slow.workflow.yaml`),
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)

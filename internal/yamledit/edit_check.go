@@ -155,7 +155,7 @@ func (e *editor) checkDoc() error {
 	return nil
 }
 
-var workflowFields = map[string]bool{"name": true, "description": true, "settings.timeout": true, "settings.maxConcurrentRuns": true,
+var workflowFields = map[string]bool{"description": true, "settings.timeout": true, "settings.maxConcurrentRuns": true,
 	"settings.onError": true}
 
 func checkID(noun, id string) error {

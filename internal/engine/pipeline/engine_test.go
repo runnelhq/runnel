@@ -151,7 +151,7 @@ func (f fn) Process(ctx context.Context, in <-chan transform.Batch, out *transfo
 
 func parse(t testing.TB, body string) *model.Pipeline {
 	t.Helper()
-	p, err := model.ParsePipeline("test.pipeline.yaml", []byte("kind: Pipeline\napiVersion: runnel/v1\nname: test\n"+body))
+	p, err := model.ParsePipeline("test.pipeline.yaml", []byte("kind: Pipeline\napiVersion: runnel/v1\n"+body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,7 +413,7 @@ links:
   - { from: gen, to: pass }
   - { from: pass, to: show }
 `)
-	want := `test.pipeline.yaml:8:53: transform "show": field "stauts" does not exist in the incoming records (did you mean "status"?) (fields: n, status)`
+	want := `test.pipeline.yaml:7:53: transform "show": field "stauts" does not exist in the incoming records (did you mean "status"?) (fields: n, status)`
 	if err == nil || err.Error() != want {
 		t.Errorf("closed:\n got %v\nwant %s", err, want)
 	}
@@ -660,8 +660,8 @@ links:
 	diags := Check(p, Options{Registry: testRegistry(c)})
 	got = diags.Error()
 	if len(diags) != 2 || !diags.HasErrors() ||
-		!strings.Contains(got, `test.pipeline.yaml:12:13: transform "route": no data link leads to "rst" (did you mean "rest"?) (links to: small, even, rest)`) ||
-		!strings.Contains(got, `test.pipeline.yaml:9:7: warning: transform "route": the link to "rest" gets no records`) {
+		!strings.Contains(got, `test.pipeline.yaml:11:13: transform "route": no data link leads to "rst" (did you mean "rest"?) (links to: small, even, rest)`) ||
+		!strings.Contains(got, `test.pipeline.yaml:8:7: warning: transform "route": the link to "rest" gets no records`) {
 		t.Errorf("diags:\n%s", got)
 	}
 }
@@ -803,7 +803,7 @@ transforms:
   - { id: gen, type: core.generate-rows, copies: 2, with: { count: 1 } }
 `)
 	diags := Check(p, Options{Registry: testRegistry(c)})
-	if len(diags) != 1 || !strings.Contains(diags[0].Error(), `test.pipeline.yaml:6:50: transform "gen": core.generate-rows cannot run in several copies`) {
+	if len(diags) != 1 || !strings.Contains(diags[0].Error(), `test.pipeline.yaml:5:50: transform "gen": core.generate-rows cannot run in several copies`) {
 		t.Errorf("copies of an input: %v", diags)
 	}
 	p = parse(t, "settings: { batchSize: 50, bufferSize: 200 }\ntransforms:\n  - { id: gen, type: core.generate-rows, with: { count: 1 } }\n")
@@ -829,7 +829,7 @@ links:
 `
 	got := Check(parse(t, body), Options{Registry: testRegistry(c)}).Error()
 	for _, want := range []string{
-		`test.pipeline.yaml:7:7: transform "open": the fields of its records are not all known, but settings.strict requires it`,
+		`test.pipeline.yaml:6:7: transform "open": the fields of its records are not all known, but settings.strict requires it`,
 		`transform "log": field "m" does not exist in the incoming records`,
 	} {
 		if !strings.Contains(got, want) {

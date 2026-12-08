@@ -10,7 +10,6 @@
 # Without the header, with another signature or a changed body the answer is 401.
 kind: Trigger
 apiVersion: runnel/v1
-name: github
 description: Reports pushes that GitHub sends as a signed webhook
 type: http
 target: workflows/push.workflow.yaml

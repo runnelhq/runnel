@@ -7,7 +7,7 @@ import (
 	"unicode/utf16"
 )
 
-const encodingWorkflow = "kind: Workflow\napiVersion: runnel/v1\nname: enc\ndescription: |\n  Grüße\n  zweite Zeile\nactions:\n  - { id: start, type: core.start, description: \"Größe\" }\n"
+const encodingWorkflow = "kind: Workflow\napiVersion: runnel/v1\ndescription: |\n  Grüße\n  zweite Zeile\nactions:\n  - { id: start, type: core.start, description: \"Größe\" }\n"
 
 func utf16Bytes(s string, order binary.AppendByteOrder, bom []byte) []byte {
 	units := utf16.Encode([]rune(s))
@@ -41,7 +41,7 @@ func TestEncodings(t *testing.T) {
 }
 
 func TestInvalidEncoding(t *testing.T) {
-	latin1 := []byte("kind: Workflow\napiVersion: runnel/v1\nname: x\ndescription: Gr\xfc\xdfe\n")
+	latin1 := []byte("kind: Workflow\napiVersion: runnel/v1\ndescription: Gr\xfc\xdfe\n")
 	if _, err := ParseWorkflow("latin1.workflow.yaml", latin1); err == nil || !strings.Contains(err.Error(), "not valid UTF-8") {
 		t.Errorf("latin-1: %v", err)
 	}

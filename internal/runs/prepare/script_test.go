@@ -18,7 +18,6 @@ import (
 func scriptWorkflow(with string) string {
 	return `kind: Workflow
 apiVersion: runnel/v1
-name: js
 parameters:
   - name: FOLDER
     default: data
@@ -115,7 +114,6 @@ func TestScriptActionChecks(t *testing.T) {
 func scriptPipeline(with string) string {
 	return `kind: Pipeline
 apiVersion: runnel/v1
-name: js
 parameters:
   - name: LABEL
     default: total

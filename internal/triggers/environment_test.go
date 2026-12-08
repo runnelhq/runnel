@@ -15,15 +15,15 @@ import (
 func envSetup(t *testing.T, env string) (*fake, *Scheduler, *time.Time) {
 	t.Helper()
 	dir, f, s, now := setup(t, map[string]string{
-		"test-cron.yaml":  cronTrigger("test-cron", "*/15 * * * *", "  catchUp: latest\n") + "environment: test\n",
-		"prod-cron.yaml":  cronTrigger("prod-cron", "*/15 * * * *", "  catchUp: latest\n") + "environment: prod\n",
-		"any-cron.yaml":   cronTrigger("any-cron", "*/15 * * * *", ""),
-		"test-api.yaml":   httpTrigger("test-api", "GET", "/orders/{ID}", "environment: test\n") + "  auth: none\n",
-		"prod-api.yaml":   httpTrigger("prod-api", "GET", "/orders/{ID}", "environment: prod\n") + "  auth: none\n",
-		"test-inbox.yaml": fileTrigger("test-inbox", "environment: test\n"),
+		"test-cron.trigger.yaml":  cronTrigger("test-cron", "*/15 * * * *", "  catchUp: latest\n") + "environment: test\n",
+		"prod-cron.trigger.yaml":  cronTrigger("prod-cron", "*/15 * * * *", "  catchUp: latest\n") + "environment: prod\n",
+		"any-cron.trigger.yaml":   cronTrigger("any-cron", "*/15 * * * *", ""),
+		"test-api.trigger.yaml":   httpTrigger("test-api", "GET", "/orders/{ID}", "environment: test\n") + "  auth: none\n",
+		"prod-api.trigger.yaml":   httpTrigger("prod-api", "GET", "/orders/{ID}", "environment: prod\n") + "  auth: none\n",
+		"test-inbox.trigger.yaml": fileTrigger("test-inbox", "environment: test\n"),
 	})
-	write(t, dir, "environments/test.yaml", "kind: Environment\napiVersion: runnel/v1\nname: test\n")
-	write(t, dir, "environments/prod.yaml", "kind: Environment\napiVersion: runnel/v1\nname: prod\n")
+	write(t, dir, "environments/test.environment.yaml", "kind: Environment\napiVersion: runnel/v1\n")
+	write(t, dir, "environments/prod.environment.yaml", "kind: Environment\napiVersion: runnel/v1\n")
 	write(t, dir, "workflows/api.workflow.yaml", apiTarget)
 	write(t, dir, "inbox/a.csv", "x\n")
 	s.opts.Environment = env

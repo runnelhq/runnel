@@ -3,7 +3,6 @@
 # (overlap: skip, the default).
 kind: Trigger
 apiVersion: runnel/v1
-name: hourly
 description: Greets every hour
 type: interval
 target: workflows/hello.workflow.yaml

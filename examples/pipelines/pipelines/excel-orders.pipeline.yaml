@@ -12,7 +12,6 @@
 #   stay dates. ifExists: sheet would replace only this sheet in an existing workbook.
 kind: Pipeline
 apiVersion: runnel/v1
-name: excel-orders
 parameters:
   - name: OUTPUT
     description: CSV file to write

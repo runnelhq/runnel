@@ -36,7 +36,7 @@ type PipelineLinkUpdate struct {
 
 var (
 	transformFields = map[string]bool{"copies": true, "distribution": true, "maxErrors": true}
-	pipelineFields  = map[string]bool{"name": true, "description": true, "settings.batchSize": true,
+	pipelineFields  = map[string]bool{"description": true, "settings.batchSize": true,
 		"settings.bufferSize": true, "settings.strict": true, "settings.onError": true, "settings.maxErrors": true}
 )
 

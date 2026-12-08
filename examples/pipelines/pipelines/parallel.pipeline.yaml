@@ -9,7 +9,6 @@
 #   links are known, so a typo in a field name is always an error.
 kind: Pipeline
 apiVersion: runnel/v1
-name: parallel
 parameters:
   - name: ROWS
     type: int

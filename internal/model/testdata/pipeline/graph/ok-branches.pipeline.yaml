@@ -1,7 +1,6 @@
 # One source, two outputs and a transform with two inputs: no problems.
 kind: Pipeline
 apiVersion: runnel/v1
-name: branches
 transforms:
   - { id: read, type: csv.input }
   - { id: big, type: core.filter }

@@ -173,12 +173,12 @@ func TestOnErrorSettings(t *testing.T) {
 		}
 	}
 
-	_, err = ParseWorkflow("a.workflow.yaml", []byte("kind: Workflow\napiVersion: runnel/v1\nname: a\nsettings:\n  onError: x.pipeline.yaml\n"+
+	_, err = ParseWorkflow("a.workflow.yaml", []byte("kind: Workflow\napiVersion: runnel/v1\nsettings:\n  onError: x.pipeline.yaml\n"+
 		"actions:\n  - { id: start, type: core.start }\n"))
-	if err == nil || !strings.Contains(err.Error(), "a.workflow.yaml:5:12: onError \"x.pipeline.yaml\" must be a workflow file") {
+	if err == nil || !strings.Contains(err.Error(), "a.workflow.yaml:4:12: onError \"x.pipeline.yaml\" must be a workflow file") {
 		t.Errorf("workflow: %v", err)
 	}
-	pl, err := ParsePipeline("a.pipeline.yaml", []byte("kind: Pipeline\napiVersion: runnel/v1\nname: a\nsettings:\n  onError: none\n"))
+	pl, err := ParsePipeline("a.pipeline.yaml", []byte("kind: Pipeline\napiVersion: runnel/v1\nsettings:\n  onError: none\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

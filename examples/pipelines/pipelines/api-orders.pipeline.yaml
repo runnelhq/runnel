@@ -8,7 +8,6 @@
 #   in German format.
 kind: Pipeline
 apiVersion: runnel/v1
-name: api-orders
 parameters:
   - name: OUTPUT
     description: NDJSON file to write

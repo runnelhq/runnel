@@ -10,7 +10,6 @@ import (
 const editSource = `# Nightly import – comments must survive edits.
 kind: Workflow
 apiVersion: runnel/v1
-name: edit
 actions:
   # the entry point
   - id: start
@@ -72,7 +71,7 @@ func TestEditWorkflowKeepsComments(t *testing.T) {
 }
 
 func TestEditWorkflowCreatesLayout(t *testing.T) {
-	src := "kind: Workflow\napiVersion: runnel/v1\nname: x\nactions:\n  - { id: start, type: core.start }\n  - { id: log, type: core.log, with: { message: hi } }\nlinks:\n  - { from: start, to: log }"
+	src := "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n  - { id: log, type: core.log, with: { message: hi } }\nlinks:\n  - { from: start, to: log }"
 	got := edit(t, src, WorkflowEdit{Move: map[string]model.Point{"log": {X: 280, Y: 40}, "start": {X: 40, Y: 40}}})
 	want := src + "\nlayout:\n  start: { x: 40, y: 40 }\n  log: { x: 280, y: 40 }\n"
 	if got != want {
@@ -117,7 +116,7 @@ func TestEditWorkflowErrors(t *testing.T) {
 		{editSource, WorkflowEdit{DeleteLinks: []int{9}}, "cannot delete link #10"},
 		{editSource, WorkflowEdit{UpdateLinks: []LinkUpdate{{Index: 0, When: new("maybe")}}}, "not supported here"},
 		{strings.Replace(editSource, "actions:\n", "links2: x\nactions:\n", 1), WorkflowEdit{}, "unknown field"},
-		{"kind: Workflow\napiVersion: runnel/v1\nname: x\nactions: [{ id: a, type: core.start }]\n", WorkflowEdit{Add: []NewAction{{ID: "b", Type: "core.log"}}}, "flow style"},
+		{"kind: Workflow\napiVersion: runnel/v1\nactions: [{ id: a, type: core.start }]\n", WorkflowEdit{Add: []NewAction{{ID: "b", Type: "core.log"}}}, "flow style"},
 		{editSource, WorkflowEdit{Set: []SetField{{ID: "nope", Field: "timeout", Value: "1s"}}}, `cannot change action "nope": it does not exist`},
 		{editSource, WorkflowEdit{Set: []SetField{{ID: "wait", Field: "type", Value: "core.log"}}}, `field "type" cannot be changed here`},
 		{editSource, WorkflowEdit{Set: []SetField{{ID: "wait", Field: "with.a b", Value: "x"}}}, `cannot be changed here`},
@@ -149,7 +148,7 @@ func TestEditWorkflowAdd(t *testing.T) {
 }
 
 func TestEditWorkflowAddCreatesLists(t *testing.T) {
-	head := "kind: Workflow\napiVersion: runnel/v1\nname: x\n"
+	head := "kind: Workflow\napiVersion: runnel/v1\n"
 	for _, tt := range []struct{ src, want string }{
 		{head, head + "actions:\n  - id: start\n    type: core.start\n  - id: log\n    type: core.log\nlinks:\n  - { from: start, to: log }\n"},
 		{head + "actions: []\nlinks: []\n", head + "actions:\n  - id: start\n    type: core.start\n  - id: log\n    type: core.log\nlinks:\n  - { from: start, to: log }\n"},
@@ -305,13 +304,12 @@ func TestEditWorkflowSetWorkflow(t *testing.T) {
 		field    WorkflowField
 		old, new string
 	}{
-		{"rename", WorkflowField{Field: "name", Value: "nightly"}, "name: edit\n", "name: nightly\n"},
-		{"description after the name", WorkflowField{Field: "description", Value: "Runs at night"},
-			"name: edit\n", "name: edit\ndescription: Runs at night\n"},
+		{"description after the header", WorkflowField{Field: "description", Value: "Runs at night"},
+			"apiVersion: runnel/v1\n", "apiVersion: runnel/v1\ndescription: Runs at night\n"},
 		{"settings before the actions", WorkflowField{Field: "settings.maxConcurrentRuns", Value: float64(1)},
-			"name: edit\nactions:\n", "name: edit\nsettings:\n  maxConcurrentRuns: 1\nactions:\n"},
+			"apiVersion: runnel/v1\nactions:\n", "apiVersion: runnel/v1\nsettings:\n  maxConcurrentRuns: 1\nactions:\n"},
 		{"error workflow (S72b)", WorkflowField{Field: "settings.onError", Value: "none"},
-			"name: edit\nactions:\n", "name: edit\nsettings:\n  onError: none\nactions:\n"},
+			"apiVersion: runnel/v1\nactions:\n", "apiVersion: runnel/v1\nsettings:\n  onError: none\nactions:\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got := edit(t, editSource, WorkflowEdit{SetWorkflow: []WorkflowField{tt.field}})
@@ -321,7 +319,7 @@ func TestEditWorkflowSetWorkflow(t *testing.T) {
 		})
 	}
 	// Existing settings get a further entry; removing the description removes its lines.
-	src := strings.Replace(editSource, "name: edit\n", "name: edit\ndescription: |\n  two\n  lines\nsettings:\n  timeout: 2h\n", 1)
+	src := strings.Replace(editSource, "apiVersion: runnel/v1\n", "apiVersion: runnel/v1\ndescription: |\n  two\n  lines\nsettings:\n  timeout: 2h\n", 1)
 	got := edit(t, src, WorkflowEdit{SetWorkflow: []WorkflowField{{Field: "settings.maxConcurrentRuns", Value: float64(2)}}})
 	if !strings.Contains(got, "settings:\n  timeout: 2h\n  maxConcurrentRuns: 2\nactions:") {
 		t.Errorf("got:\n%s", got)

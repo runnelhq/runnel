@@ -3,7 +3,6 @@
 # outputs of the workflow would be the answer (200), a failed run gives 500.
 kind: Trigger
 apiVersion: runnel/v1
-name: answer
 description: Answers with a greeting
 type: http
 target: workflows/answer.workflow.yaml

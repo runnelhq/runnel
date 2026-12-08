@@ -10,7 +10,6 @@ import (
 	"io"
 	"maps"
 	"net/http"
-	"path"
 	"slices"
 	"strings"
 	"time"
@@ -133,7 +132,7 @@ func CanTrust() bool {
 
 func (a *API) infoOf(r *http.Request, p *model.Plugin, store plugintrust.Store, uses []Use) Info {
 	info := Info{Name: p.Name, Version: p.Version, Namespace: p.Namespace, Description: p.Description,
-		Folder: path.Join(model.PluginsDir, p.Name), Executable: p.Executable, Args: p.Args, Uses: []Use{}}
+		Folder: a.Proj.Relative(p.Dir), Executable: p.Executable, Args: p.Args, Uses: []Use{}}
 	info.Program, _ = p.ExecutableFor("")
 	info.Files, info.Bytes, _ = plugintrust.Size(p.Dir)
 	for _, u := range uses {
@@ -192,7 +191,6 @@ func (a *API) pluginUses() []Use {
 	_, _ = a.Proj.WalkYAML(func(p string, data []byte) {
 		var doc struct {
 			Kind    string `yaml:"kind"`
-			Name    string `yaml:"name"`
 			Type    string `yaml:"type"`
 			Actions []struct {
 				ID   string `yaml:"id"`
@@ -216,7 +214,7 @@ func (a *API) pluginUses() []Use {
 				uses = append(uses, Use{File: p, Kind: "transform", ID: t.ID, Type: t.Type})
 			}
 		case model.KindConnection:
-			uses = append(uses, Use{File: p, Kind: "connection", ID: doc.Name, Type: doc.Type})
+			uses = append(uses, Use{File: p, Kind: "connection", ID: model.NameOf(p), Type: doc.Type})
 		}
 	})
 	return uses
@@ -300,7 +298,7 @@ func (a *API) pluginFor(w http.ResponseWriter, r *http.Request, change bool) (*m
 	plugins, _ := model.LoadPlugins(a.Proj.Dir)
 	p := plugins[r.PathValue("name")]
 	if p == nil {
-		reply.Error(w, http.StatusNotFound, fmt.Sprintf("plugin %q not found, or its plugin.yaml has errors (see Problems)", r.PathValue("name")))
+		reply.Error(w, http.StatusNotFound, fmt.Sprintf("plugin %q not found, or its file %s has errors (see Problems)", r.PathValue("name"), model.FileName(model.KindPlugin, r.PathValue("name"))))
 		return nil, plugintrust.Store{}, false
 	}
 	store, err := plugin.DefaultStore()

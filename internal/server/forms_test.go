@@ -14,9 +14,9 @@ import (
 // in its text, keeping the rest.
 func TestEditConnectionForm(t *testing.T) {
 	_, s := newProject(t)
-	text := "kind: Connection\napiVersion: runnel/v1\nname: db\ntype: sqlite\nwith:\n  path: out/app.db  # the file\n"
+	text := "kind: Connection\napiVersion: runnel/v1\ntype: sqlite\nwith:\n  path: out/app.db  # the file\n"
 	body := func(set string) string {
-		b, _ := json.Marshal(map[string]any{"path": "connections/db.yaml", "content": text})
+		b, _ := json.Marshal(map[string]any{"path": "connections/db.connection.yaml", "content": text})
 		if set == "" {
 			return string(b)
 		}
@@ -34,7 +34,7 @@ func TestEditConnectionForm(t *testing.T) {
 	expect(t, do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"name","value":"x"}`)), http.StatusBadRequest, "cannot be set")
 	expect(t, do(t, s, "POST", "/api/v1/forms/edit", `{"path":"workflows/a.workflow.yaml","content":""}`), http.StatusBadRequest, "only connection, trigger and environment files")
 	// A file that does not read has no connection for the form.
-	if rec := do(t, s, "POST", "/api/v1/forms/edit", `{"path":"connections/db.yaml","content":"kind: ["}`); rec.Code != 200 || strings.Contains(rec.Body.String(), `"connection"`) {
+	if rec := do(t, s, "POST", "/api/v1/forms/edit", `{"path":"connections/db.connection.yaml","content":"kind: ["}`); rec.Code != 200 || strings.Contains(rec.Body.String(), `"connection"`) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 	expect(t, do(t, s, "POST", "/api/v1/forms/edit", `{"path":"../x.yaml","content":""}`), http.StatusBadRequest, "")
@@ -45,9 +45,9 @@ func TestEditConnectionForm(t *testing.T) {
 // next times, the fields a new type removed.
 func TestEditTriggerForm(t *testing.T) {
 	_, s := newProject(t)
-	text := "kind: Trigger\napiVersion: runnel/v1\nname: nightly\ntype: cron\ntarget: workflows/a.workflow.yaml\nparams:\n  DAY: today\nwith:\n  schedule: \"0 2 * * 1-5\"\n  timezone: Europe/Berlin\n"
+	text := "kind: Trigger\napiVersion: runnel/v1\ntype: cron\ntarget: workflows/a.workflow.yaml\nparams:\n  DAY: today\nwith:\n  schedule: \"0 2 * * 1-5\"\n  timezone: Europe/Berlin\n"
 	body := func(set string) string {
-		b, _ := json.Marshal(map[string]any{"path": "triggers/nightly.yaml", "content": text})
+		b, _ := json.Marshal(map[string]any{"path": "triggers/nightly.trigger.yaml", "content": text})
 		if set == "" {
 			return string(b)
 		}
@@ -76,12 +76,12 @@ func TestEditTriggerForm(t *testing.T) {
 		t.Fatalf("%+v %v", res, err)
 	}
 	expect(t, do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"target","value":null}`)), http.StatusBadRequest, "cannot be removed")
-	if rec := do(t, s, "POST", "/api/v1/forms/edit", `{"path":"triggers/x.yaml","content":"with: [1]"}`); rec.Code != 200 || strings.Contains(rec.Body.String(), `"trigger"`) {
+	if rec := do(t, s, "POST", "/api/v1/forms/edit", `{"path":"triggers/x.trigger.yaml","content":"with: [1]"}`); rec.Code != 200 || strings.Contains(rec.Body.String(), `"trigger"`) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 	// The signature (E24a): a variant as a mapping in the mapping, then one field of it;
 	// deeper or other paths are refused.
-	text = "kind: Trigger\napiVersion: runnel/v1\nname: hook\ntype: http\ntarget: workflows/a.workflow.yaml\nwith:\n  method: POST\n  path: /hook\n  auth:\n    token: ${secret:hook-token}\n"
+	text = "kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: workflows/a.workflow.yaml\nwith:\n  method: POST\n  path: /hook\n  auth:\n    token: ${secret:hook-token}\n"
 	res = editing.FormEditResponse{}
 	rec = do(t, s, "POST", "/api/v1/forms/edit", body(`{"field":"with.auth","map":[{"key":"hmac","value":[{"key":"secret","value":"${secret:hook-hmac}"}]}]}`))
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || !strings.HasSuffix(res.Content, "  auth:\n    hmac:\n      secret: ${secret:hook-hmac}\n") || res.Trigger == nil {
@@ -153,8 +153,8 @@ func TestTriggerSchemaVariants(t *testing.T) {
 // of secretStore: inline only by name, never their values.
 func TestEditSettingsForm(t *testing.T) {
 	_, s := newProject(t)
-	env := "kind: Environment\napiVersion: runnel/v1\nname: prod\nvariables:\n  HOST: db01\n  PORT: 1433\nsecretStore: inline\nsecrets:\n  token: Pa55word\n"
-	b, _ := json.Marshal(map[string]any{"path": "environments/prod.yaml", "content": env, "set": map[string]any{"field": "secrets.api", "value": "an0ther"}})
+	env := "kind: Environment\napiVersion: runnel/v1\nvariables:\n  HOST: db01\n  PORT: 1433\nsecretStore: inline\nsecrets:\n  token: Pa55word\n"
+	b, _ := json.Marshal(map[string]any{"path": "environments/prod.environment.yaml", "content": env, "set": map[string]any{"field": "secrets.api", "value": "an0ther"}})
 	rec := do(t, s, "POST", "/api/v1/forms/edit", string(b))
 	var res editing.FormEditResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || res.Environment == nil || res.Environment.Name != "prod" ||
@@ -171,7 +171,7 @@ func TestEditSettingsForm(t *testing.T) {
 		res.Project.DefaultEnvironment != "dev" || res.Content != "kind: Project\napiVersion: runnel/v1\nname: demo\ndefaultEnvironment: dev\n" {
 		t.Fatalf("%+v %v", res, err)
 	}
-	b, _ = json.Marshal(map[string]any{"path": "environments/prod.yaml", "content": env, "set": map[string]any{"field": "name", "value": "qa"}})
+	b, _ = json.Marshal(map[string]any{"path": "environments/prod.environment.yaml", "content": env, "set": map[string]any{"field": "name", "value": "qa"}})
 	expect(t, do(t, s, "POST", "/api/v1/forms/edit", string(b)), http.StatusBadRequest, "cannot be set")
 	expect(t, do(t, s, "POST", "/api/v1/forms/edit", `{"path":"data/in.csv","content":""}`), http.StatusBadRequest, "only connection, trigger and environment files")
 }

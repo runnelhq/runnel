@@ -32,11 +32,11 @@ func hmacSetup(t testing.TB) (*fake, *Scheduler, time.Time) {
 	t.Setenv("RUNNEL_TEST_HMAC", hmacSecret)
 	auth := func(s string) string { return "  auth:\n    hmac:\n      secret: ${env:RUNNEL_TEST_HMAC}\n" + s }
 	dir, f, s, now := setup(t, map[string]string{
-		"github.yaml":  httpTrigger("github", "POST", "/github", "") + auth("      header: X-Hub-Signature-256\n      prefix: \"sha256=\"\n") + "  maxConcurrentRuns: 0\n",
-		"shopify.yaml": httpTrigger("shopify", "POST", "/shopify", "") + auth("      header: X-Shopify-Hmac-Sha256\n      encoding: base64\n"),
-		"stripe.yaml": httpTrigger("stripe", "POST", "/stripe", "") + auth("      header: Stripe-Signature\n      key: v1\n      payload: \"{timestamp}.{body}\"\n"+
+		"github.trigger.yaml":  httpTrigger("github", "POST", "/github", "") + auth("      header: X-Hub-Signature-256\n      prefix: \"sha256=\"\n") + "  maxConcurrentRuns: 0\n",
+		"shopify.trigger.yaml": httpTrigger("shopify", "POST", "/shopify", "") + auth("      header: X-Shopify-Hmac-Sha256\n      encoding: base64\n"),
+		"stripe.trigger.yaml": httpTrigger("stripe", "POST", "/stripe", "") + auth("      header: Stripe-Signature\n      key: v1\n      payload: \"{timestamp}.{body}\"\n"+
 			"      timestamp: { key: t }\n"),
-		"slack.yaml": httpTrigger("slack", "POST", "/slack", "") + auth("      header: X-Slack-Signature\n      prefix: \"v0=\"\n      algorithm: sha512\n"+
+		"slack.trigger.yaml": httpTrigger("slack", "POST", "/slack", "") + auth("      header: X-Slack-Signature\n      prefix: \"v0=\"\n      algorithm: sha512\n"+
 			"      payload: \"v0:{timestamp}:{body}\"\n      timestamp: { header: X-Slack-Request-Timestamp, maxAge: 1m }\n"),
 	})
 	write(t, dir, "workflows/api.workflow.yaml", apiTarget)
@@ -140,7 +140,7 @@ func TestHTTPTriggerHMAC(t *testing.T) {
 // The secret of an hmac trigger is checked when the project is loaded.
 func TestHMACSecretChecked(t *testing.T) {
 	_, _, s, _ := setup(t, map[string]string{
-		"gh.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: gh\ntype: http\ntarget: workflows/job.workflow.yaml\nwith:\n  method: POST\n  path: /gh\n" +
+		"gh.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: workflows/job.workflow.yaml\nwith:\n  method: POST\n  path: /gh\n" +
 			"  auth: { hmac: { secret: \"${env:RUNNEL_TEST_NO_HMAC}\", header: X-Hub-Signature-256 } }\n",
 	})
 	if p := s.Problems(); len(p) != 1 || !strings.Contains(p[0].Error(), "environment variable RUNNEL_TEST_NO_HMAC with the HMAC secret is not set") {
@@ -166,7 +166,7 @@ func BenchmarkHTTPTriggerHMAC(b *testing.B) {
 // BenchmarkCheckSignature is the check alone.
 func BenchmarkCheckSignature(b *testing.B) {
 	b.Setenv("RUNNEL_TEST_HMAC", hmacSecret)
-	tr, err := model.ParseTrigger("triggers/gh.yaml", []byte(httpTrigger("github", "POST", "/github", "")+
+	tr, err := model.ParseTrigger("triggers/gh.trigger.yaml", []byte(httpTrigger("github", "POST", "/github", "")+
 		"  auth: { hmac: { secret: \"${env:RUNNEL_TEST_HMAC}\", header: X-Hub-Signature-256, prefix: \"sha256=\" } }\n"))
 	if err != nil {
 		b.Fatal(err)

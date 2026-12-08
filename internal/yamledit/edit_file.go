@@ -26,16 +26,18 @@ type FileField struct {
 // formFields are the fields of each kind the form sets, in the order a new one is
 // inserted: a missing field goes after the last of the fields before it that exists.
 // Fields with "." take a name below them.
+// Connections, triggers and environments have no field name: their name is the file
+// name (ADR 0032); that of the project is a field of project.yaml.
 var formFields = map[string][]string{
-	model.KindConnection:  {"name", "description", "type", "with."},
-	model.KindTrigger:     {"name", "description", "type", "target", "environment", "params.", "enabled", "with."},
-	model.KindEnvironment: {"name", "description", "variables.", "secretStore", "secrets."},
+	model.KindConnection:  {"description", "type", "with."},
+	model.KindTrigger:     {"description", "type", "target", "environment", "params.", "enabled", "with."},
+	model.KindEnvironment: {"description", "variables.", "secretStore", "secrets."},
 	model.KindProject:     {"name", "description", "defaultEnvironment", "variables.", "secretStore", "secrets.", "settings."},
 }
 
-// fixedName are the kinds whose name the form does not change: it is the file name
-// (environments) or what other files refer to (connections, triggers).
-var fixedName = map[string]bool{model.KindConnection: true, model.KindTrigger: true, model.KindEnvironment: true}
+// headFields start every file; a new field of the form goes after them (e.g. a new
+// description after apiVersion), but the form does not set them.
+var headFields = []string{"kind", "apiVersion"}
 
 // EditFile sets a field in the text of a connection, trigger, environment or project
 // file (formFields) and returns the new
@@ -48,7 +50,7 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 	order := formFields[kind]
 	field, sub, nested := strings.Cut(f.Field, ".")
 	deep := kind == model.KindTrigger && model.HMACPath(f.Field)
-	if !nested && field == "name" && fixedName[kind] || !slices.Contains(order, field+map[bool]string{true: "."}[nested]) || nested && !configKeyPattern.MatchString(sub) && !deep {
+	if !slices.Contains(order, field+map[bool]string{true: "."}[nested]) || nested && !configKeyPattern.MatchString(sub) && !deep {
 		return nil, nil, fmt.Errorf("field %q cannot be set in the form", f.Field)
 	}
 	m, err := nestedMaps(f.Map)
@@ -81,7 +83,7 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 		}
 		value = inFileOrder(m, existing)
 	}
-	if err := e.setField(top, e.insertAfter(order, field), "", f.Field, value); err != nil {
+	if err := e.setField(top, e.insertAfter(append(slices.Clone(headFields), order...), field), "", f.Field, value); err != nil {
 		return nil, nil, err
 	}
 	if kind == model.KindTrigger && field == "type" {

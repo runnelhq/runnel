@@ -18,7 +18,6 @@ func TestHTTPTriggerParamsAreData(t *testing.T) {
 	dir, s := newRunProject(t)
 	writeFile(t, filepath.Join(dir, "workflows", "echo.workflow.yaml"), `kind: Workflow
 apiVersion: runnel/v1
-name: echo
 parameters:
   - { name: Q }
   - { name: FIXED }
@@ -27,7 +26,7 @@ outputs:
 actions:
   - { id: start, type: core.start }
 `)
-	writeFile(t, filepath.Join(dir, "triggers", "echo.yaml"), "kind: Trigger\napiVersion: runnel/v1\nname: echo\ntype: http\n"+
+	writeFile(t, filepath.Join(dir, "triggers", "echo.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: http\n"+
 		"target: workflows/echo.workflow.yaml\nparams: { FIXED: \"${env:RUNNEL_K22_FIXED}\" }\n"+
 		"with: { method: GET, path: /echo, auth: none, response: run, timeout: 5s }\n")
 	s.triggers.Reload()

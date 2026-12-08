@@ -10,7 +10,6 @@
 # - "tag" adds the source and the batch number of the run (an expression, once per run).
 kind: Pipeline
 apiVersion: runnel/v1
-name: customers
 parameters:
   - name: BATCH
     description: Number of the import batch

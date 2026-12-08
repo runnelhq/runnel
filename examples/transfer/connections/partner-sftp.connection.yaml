@@ -4,7 +4,6 @@
 # server with this fingerprint.
 kind: Connection
 apiVersion: runnel/v1
-name: partner-sftp
 description: SFTP server of the partner
 type: sftp
 with:

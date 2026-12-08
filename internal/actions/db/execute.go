@@ -31,7 +31,7 @@ var executeDefinition = action.Definition{
 }
 
 type executeAction struct {
-	Connection string            `json:"connection" doc:"Connection of the database (a file in connections/)" schema:"required,connection=sqlite|sqlserver|postgres,example=app-db"`
+	Connection string            `json:"connection" doc:"Connection of the database (the name of a file <name>.connection.yaml)" schema:"required,connection=sqlite|sqlserver|postgres,example=app-db"`
 	SQL        string            `json:"sql" doc:"The statement; values as @name with the value under params, never written into the statement" schema:"required,format=runnel-sql,example=DELETE FROM orders WHERE status = 'cancelled'"`
 	Params     map[string]string `json:"params" doc:"Values of the parameters @name of the statement; may use ${…} and {{ … }}"`
 	Timeout    string            `json:"timeout" doc:"Longest time the statement may take" schema:"format=runnel-duration,default=5m"`

@@ -83,7 +83,7 @@ func (o *Output) WithConnections(conns connection.Resolver) *Output {
 	return o
 }
 
-// Connection returns a connection of the project (connections/<name>.yaml, ADR 0022)
+// Connection returns a connection of the project (<name>.connection.yaml, ADR 0022/0032)
 // with variables and secrets resolved for the environment of the run. Its values must
 // not be logged.
 func (o *Output) Connection(ctx context.Context, name string) (connection.Resolved, error) {

@@ -31,10 +31,10 @@ func secretProject(t *testing.T) (string, *Server, *logLines) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	t.Setenv(secretstore.MasterKeyEnv, testKeyA)
-	writeFile(t, filepath.Join(dir, "environments", "dev.yaml"), "kind: Environment\napiVersion: runnel/v1\nname: dev\nsecretStore: inline\nsecrets:\n  erp-password: Inline-Pa55\n")
-	writeFile(t, filepath.Join(dir, "environments", "test.yaml"), "kind: Environment\napiVersion: runnel/v1\nname: test\nsecretStore: env\n")
-	writeFile(t, filepath.Join(dir, "environments", "prod.yaml"), "kind: Environment\napiVersion: runnel/v1\nname: prod\n")
-	writeFile(t, filepath.Join(dir, "connections", "erp.yaml"), "kind: Connection\napiVersion: runnel/v1\nname: erp\ntype: postgres\nwith:\n  host: h\n  database: d\n  user: u\n  password: ${secret:erp-password}\n")
+	writeFile(t, filepath.Join(dir, "environments", "dev.environment.yaml"), "kind: Environment\napiVersion: runnel/v1\nsecretStore: inline\nsecrets:\n  erp-password: Inline-Pa55\n")
+	writeFile(t, filepath.Join(dir, "environments", "test.environment.yaml"), "kind: Environment\napiVersion: runnel/v1\nsecretStore: env\n")
+	writeFile(t, filepath.Join(dir, "environments", "prod.environment.yaml"), "kind: Environment\napiVersion: runnel/v1\n")
+	writeFile(t, filepath.Join(dir, "connections", "erp.connection.yaml"), "kind: Connection\napiVersion: runnel/v1\ntype: postgres\nwith:\n  host: h\n  database: d\n  user: u\n  password: ${secret:erp-password}\n")
 	log := &logLines{}
 	s.info, s.warn = log.add, log.add
 	s.secretAPI.Info, s.secretAPI.Warn = log.add, log.add
@@ -158,7 +158,7 @@ func TestSecretsUnused(t *testing.T) {
 		t.Errorf("unused: %+v", info.Local.Unused)
 	}
 	// Read only from env in all environments: the value in the local store is unused.
-	writeFile(t, filepath.Join(dir, "connections", "erp.yaml"), "kind: Connection\napiVersion: runnel/v1\nname: erp\ntype: postgres\nwith:\n  host: h\n  database: d\n  user: u\n  password: ${secret:env/erp-password}\n")
+	writeFile(t, filepath.Join(dir, "connections", "erp.connection.yaml"), "kind: Connection\napiVersion: runnel/v1\ntype: postgres\nwith:\n  host: h\n  database: d\n  user: u\n  password: ${secret:env/erp-password}\n")
 	info = secretsOf(t, s)
 	if len(info.Local.Unused) != 2 {
 		t.Errorf("unused: %+v", info.Local.Unused)

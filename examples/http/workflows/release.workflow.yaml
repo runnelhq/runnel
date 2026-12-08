@@ -8,7 +8,6 @@
 # - Status 404 (no release) fails "fetch"; the failure link reports that too.
 kind: Workflow
 apiVersion: runnel/v1
-name: release
 parameters:
   - name: REPO
     description: Repository as owner/name

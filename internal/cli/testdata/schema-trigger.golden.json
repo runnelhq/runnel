@@ -16,13 +16,6 @@
         "runnel/v1"
       ]
     },
-    "name": {
-      "type": "string",
-      "description": "Name of the trigger",
-      "examples": [
-        "nightly-import"
-      ]
-    },
     "description": {
       "type": "string",
       "description": "What the trigger starts and why"
@@ -230,7 +223,6 @@
   "required": [
     "kind",
     "apiVersion",
-    "name",
     "type",
     "target"
   ],

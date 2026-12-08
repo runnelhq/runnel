@@ -4,7 +4,6 @@
 # FILE is the path of the file; the trigger sets it (with.param).
 kind: Workflow
 apiVersion: runnel/v1
-name: arrived
 parameters:
   - name: FILE
     description: Path of the new file

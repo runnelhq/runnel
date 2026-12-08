@@ -22,7 +22,6 @@ func project(t *testing.T, files map[string]string) string {
 
 const triggerTarget = `kind: Workflow
 apiVersion: runnel/v1
-name: target
 parameters:
   - { name: DAYS, type: int, required: true }
   - { name: MODE, enum: [full, delta], default: delta }
@@ -32,7 +31,7 @@ actions:
 
 func trigger(t *testing.T, body string) *model.Trigger {
 	t.Helper()
-	tr, err := model.ParseTrigger("triggers/t.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\nname: t\ntype: cron\nwith: { schedule: \"0 2 * * *\" }\n"+body))
+	tr, err := model.ParseTrigger("triggers/t.trigger.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\ntype: cron\nwith: { schedule: \"0 2 * * *\" }\n"+body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,9 +40,9 @@ func trigger(t *testing.T, body string) *model.Trigger {
 
 func TestCheckTrigger(t *testing.T) {
 	dir := project(t, map[string]string{
-		"workflows/target.workflow.yaml": triggerTarget,
-		"workflows/broken.workflow.yaml": "kind: Workflow\n",
-		"environments/dev.yaml":          "kind: Environment\napiVersion: runnel/v1\nname: dev\n",
+		"workflows/target.workflow.yaml":    triggerTarget,
+		"workflows/broken.workflow.yaml":    "kind: Workflow\n",
+		"environments/dev.environment.yaml": "kind: Environment\napiVersion: runnel/v1\n",
 	})
 	p, err := model.LoadProject(dir)
 	if err != nil {
@@ -76,7 +75,6 @@ func TestCheckTrigger(t *testing.T) {
 func TestCheckFileTrigger(t *testing.T) {
 	dir := project(t, map[string]string{"workflows/target.workflow.yaml": `kind: Workflow
 apiVersion: runnel/v1
-name: target
 parameters:
   - { name: FILE, required: true }
   - { name: FILES, type: json }
@@ -90,7 +88,7 @@ actions:
 	}
 	file := func(with, params string) *model.Trigger {
 		t.Helper()
-		tr, err := model.ParseTrigger("triggers/f.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\nname: f\ntype: file\ntarget: workflows/target.workflow.yaml\n"+params+"with:\n  folder: in\n"+with))
+		tr, err := model.ParseTrigger("triggers/f.trigger.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\ntype: file\ntarget: workflows/target.workflow.yaml\n"+params+"with:\n  folder: in\n"+with))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -127,7 +125,7 @@ func TestCheckHTTPTrigger(t *testing.T) {
 	}
 	http := func(path, auth, params string) *model.Trigger {
 		t.Helper()
-		tr, err := model.ParseTrigger("triggers/h.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\nname: h\ntype: http\ntarget: workflows/target.workflow.yaml\n"+
+		tr, err := model.ParseTrigger("triggers/h.trigger.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: workflows/target.workflow.yaml\n"+
 			params+"with:\n  method: GET\n  path: "+path+"\n  auth: "+auth+"\n"))
 		if err != nil {
 			t.Fatal(err)
@@ -142,7 +140,7 @@ func TestCheckHTTPTrigger(t *testing.T) {
 	// A short token can be guessed: a warning, the trigger stays usable (threat model, B2).
 	t.Setenv("RUNNEL_TEST_TOKEN", strings.Repeat("x", MinTokenLength-1))
 	errs := CheckTrigger(http("/days/{DAYS}", `{ token: "${env:RUNNEL_TEST_TOKEN}" }`, "params: { MODE: full }\n"), p, dir, nil, "")
-	if len(errs) != 1 || errs.HasErrors() || !strings.Contains(errs.Error(), "h.yaml:10:18: warning: the token has fewer than 32 characters") ||
+	if len(errs) != 1 || errs.HasErrors() || !strings.Contains(errs.Error(), "h.trigger.yaml:9:18: warning: the token has fewer than 32 characters") ||
 		strings.Contains(errs.Error(), strings.Repeat("x", 8)) {
 		t.Errorf("short token: %v", errs)
 	}
@@ -174,14 +172,14 @@ const secretToken = "t0ken-from-secret-0123456789abcdef"
 // the trigger's environment, and compared like a token from an environment variable.
 func TestHTTPTriggerSecretToken(t *testing.T) {
 	dir := project(t, map[string]string{
-		"workflows/target.workflow.yaml": triggerTarget,
-		"environments/prod.yaml":         "kind: Environment\napiVersion: runnel/v1\nname: prod\nsecretStore: env\n",
+		"workflows/target.workflow.yaml":     triggerTarget,
+		"environments/prod.environment.yaml": "kind: Environment\napiVersion: runnel/v1\nsecretStore: env\n",
 	})
 	p, err := model.LoadProject(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tr, err := model.ParseTrigger("triggers/h.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\nname: h\ntype: http\ntarget: workflows/target.workflow.yaml\n"+
+	tr, err := model.ParseTrigger("triggers/h.trigger.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\ntype: http\ntarget: workflows/target.workflow.yaml\n"+
 		"environment: prod\nwith:\n  method: GET\n  path: /days/{DAYS}\n  auth: { token: \"${secret:RUNNEL_TEST_TOKEN}\" }\n"))
 	if err != nil {
 		t.Fatal(err)

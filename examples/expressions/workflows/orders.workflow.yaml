@@ -7,7 +7,6 @@
 # - The outputs read the parameters and the results of the actions.
 kind: Workflow
 apiVersion: runnel/v1
-name: orders
 parameters:
   - name: ORDERS
     type: int

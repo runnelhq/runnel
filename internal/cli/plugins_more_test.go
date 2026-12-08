@@ -33,8 +33,8 @@ func TestPluginsTrustAnswers(t *testing.T) {
 	if other == "" {
 		other = "windows"
 	}
-	writeFile(t, filepath.Join(dir, "plugins", "elsewhere", "plugin.yaml"),
-		"kind: Plugin\napiVersion: runnel/v1\nname: elsewhere\nversion: 1.0.0\nnamespace: elsewhere\nexecutable:\n  "+other+": bin/x\n")
+	writeFile(t, filepath.Join(dir, "plugins", "elsewhere", "elsewhere.plugin.yaml"),
+		"kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: elsewhere\nexecutable:\n  "+other+": bin/x\n")
 	if code, out, _ := run(t, "plugins", dir); code != 0 || !strings.Contains(out, "– (none for "+runtime.GOOS+")") {
 		t.Errorf("no program for %s: %d\n%s", runtime.GOOS, code, out)
 	}
@@ -45,7 +45,7 @@ func TestPluginsTrustAnswers(t *testing.T) {
 func TestPluginsTrustRefusals(t *testing.T) {
 	empty := t.TempDir()
 	writeFile(t, filepath.Join(empty, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: empty\n")
-	if code, out, _ := run(t, "plugins", "trust", empty, "--yes"); code != 0 || !strings.Contains(out, "No plugins in "+filepath.Join(displayPath(empty), "plugins")) {
+	if code, out, _ := run(t, "plugins", "trust", empty, "--yes"); code != 0 || !strings.Contains(out, "No plugins in "+displayPath(empty)) {
 		t.Errorf("trust without plugins: %d %s", code, out)
 	}
 	for _, args := range [][]string{{"plugins", "trust", t.TempDir(), "--yes"}, {"plugins", "untrust", t.TempDir()}} {

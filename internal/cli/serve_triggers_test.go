@@ -169,7 +169,7 @@ func (s served) listRuns(t *testing.T, trigger, query string, ended bool) []stri
 func TestServeExampleGreet(t *testing.T) {
 	dir := copyExample(t, "hello")
 	t.Setenv("RUNNEL_TEST_GREET_TOKEN", "geheim")
-	editFile(t, dir, "triggers/greet-default.yaml", "  auth: none\n", "  auth: { token: \"${env:RUNNEL_TEST_GREET_TOKEN}\" }\n")
+	editFile(t, dir, "triggers/greet-default.trigger.yaml", "  auth: none\n", "  auth: { token: \"${env:RUNNEL_TEST_GREET_TOKEN}\" }\n")
 	s := serveExample(t, dir)
 
 	r := request(t, "POST", s.triggers+"/greet/Moin", "", "")
@@ -213,7 +213,7 @@ func TestServeExampleGreet(t *testing.T) {
 func TestServeExampleAnswer(t *testing.T) {
 	dir := copyExample(t, "hello")
 	// history: errors is the default with response: run; keep the runs to read their log.
-	editFile(t, dir, "triggers/answer.yaml", "  timeout: 10s\n", "  timeout: 10s\n  history: all\n")
+	editFile(t, dir, "triggers/answer.trigger.yaml", "  timeout: 10s\n", "  timeout: 10s\n  history: all\n")
 	s := serveExample(t, dir)
 
 	r := request(t, "GET", s.triggers+"/answer/Anna", "", "")
@@ -231,7 +231,7 @@ func TestServeExampleAnswer(t *testing.T) {
 
 	// Too slow: 504 after the timeout (1 s instead of 10 s), the run ends later anyway.
 	const workflow = "workflows/answer.workflow.yaml"
-	editFile(t, dir, "triggers/answer.yaml", "  timeout: 10s\n", "  timeout: 1s\n")
+	editFile(t, dir, "triggers/answer.trigger.yaml", "  timeout: 10s\n", "  timeout: 1s\n")
 	editFile(t, dir, workflow, "  - { from: start, to: reply }\n", "  - { from: start, to: slow }\n  - { from: slow, to: reply }\n")
 	editFile(t, dir, workflow, "  - id: reply\n", "  - id: slow\n    type: core.wait\n    with: { duration: 2s }\n  - id: reply\n")
 	waitReload(t, s, "GET", "/answer/Anna", http.StatusGatewayTimeout)
@@ -246,7 +246,6 @@ func TestServeExampleAnswer(t *testing.T) {
 	// Without http.response the outputs of the workflow are the answer.
 	if err := os.WriteFile(filepath.Join(dir, "workflows", "answer.workflow.yaml"), []byte(`kind: Workflow
 apiVersion: runnel/v1
-name: answer
 parameters:
   - { name: NAME, required: true }
 outputs:
@@ -282,7 +281,7 @@ func waitReload(t *testing.T, s served, method, path string, status int) {
 // pipeline, 404 without one and 400 for a number that is none.
 func TestServeExampleCustomer(t *testing.T) {
 	dir := copyExample(t, "pipelines")
-	editFile(t, dir, "triggers/customer.yaml", "  timeout: 10s\n", "  timeout: 10s\n  history: all\n")
+	editFile(t, dir, "triggers/customer.trigger.yaml", "  timeout: 10s\n", "  timeout: 10s\n  history: all\n")
 	s := serveExample(t, dir)
 
 	r := request(t, "GET", s.triggers+"/api/customers/4711", "", "")
@@ -352,7 +351,7 @@ func TestServeExampleManyCalls(t *testing.T) {
 
 	// The change is picked up once an ended run is kept: a run still running is listed
 	// also with history: errors.
-	editFile(t, dir, "triggers/answer.yaml", "  timeout: 10s\n", "  timeout: 10s\n  history: all\n")
+	editFile(t, dir, "triggers/answer.trigger.yaml", "  timeout: 10s\n", "  timeout: 10s\n  history: all\n")
 	for deadline := time.Now().Add(20 * time.Second); len(s.endedRunIDs(t, "http:answer", "")) == 0; {
 		request(t, "GET", s.triggers+"/answer/Anna", "", "")
 		if time.Now().After(deadline) {

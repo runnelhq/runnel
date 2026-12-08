@@ -10,7 +10,6 @@
 #   failure link reports it.
 kind: Workflow
 apiVersion: runnel/v1
-name: nightly
 parameters:
   - name: SOUTH_ORDERS
     type: int

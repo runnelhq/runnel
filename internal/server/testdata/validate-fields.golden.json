@@ -4,7 +4,7 @@
   "problems": [
     {
       "file": "workflows/import.workflow.yaml",
-      "line": 5,
+      "line": 4,
       "column": 45,
       "path": "$.actions[0].timeout",
       "severity": "error",
@@ -12,7 +12,7 @@
     },
     {
       "file": "workflows/import.workflow.yaml",
-      "line": 5,
+      "line": 4,
       "column": 59,
       "path": "$.actions[0].join",
       "severity": "error",

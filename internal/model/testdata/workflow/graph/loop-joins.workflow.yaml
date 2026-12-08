@@ -2,7 +2,6 @@
 # outside; done has one incoming link from the loop and needs no warning.
 kind: Workflow
 apiVersion: runnel/v1
-name: loop-joins
 actions:
   - { id: start, type: core.start }
   - { id: prepare, type: core.log }

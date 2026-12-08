@@ -66,7 +66,7 @@ const FormatSource = "runnel-source"
 // e.g. "to" of core.switch (E14b): the editor offers the targets of the links.
 const FormatTarget = "runnel-target"
 
-// FormatConnection marks the name of a connection (connections/<name>.yaml, ADR 0022);
+// FormatConnection marks the name of a connection (<name>.connection.yaml, ADR 0022/0032);
 // ConnectionKey lists the connection types the field accepts.
 const FormatConnection = "runnel-connection"
 

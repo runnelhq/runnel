@@ -19,7 +19,6 @@ import (
 
 const pipelineYAML = `kind: Pipeline
 apiVersion: runnel/v1
-name: customers
 transforms:
   - id: read
     type: csv.input
@@ -116,7 +115,6 @@ func TestRunPipeline(t *testing.T) {
 	s := pipelineServer(t)
 	writeFile(t, filepath.Join(s.proj.Dir, "pipelines", "numbers.pipeline.yaml"), `kind: Pipeline
 apiVersion: runnel/v1
-name: numbers
 transforms:
   - { id: gen, type: core.generate-rows, with: { count: 10, numberField: n } }
   - id: even
@@ -139,7 +137,7 @@ links:
 		t.Errorf("link rows %v", d.LinkRows)
 	}
 	// A pipeline with problems is not started.
-	writeFile(t, filepath.Join(s.proj.Dir, "pipelines", "broken.pipeline.yaml"), "kind: Pipeline\napiVersion: runnel/v1\nname: broken\ntransforms:\n  - { id: x, type: core.nope }\n")
+	writeFile(t, filepath.Join(s.proj.Dir, "pipelines", "broken.pipeline.yaml"), "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - { id: x, type: core.nope }\n")
 	rec := do(t, s, "POST", "/api/v1/runs", `{"path": "pipelines/broken.pipeline.yaml"}`)
 	expect(t, rec, http.StatusUnprocessableEntity, "the pipeline cannot be started")
 }
@@ -150,7 +148,6 @@ func TestEditPipelineRenameTargets(t *testing.T) {
 	s := pipelineServer(t)
 	content := `kind: Pipeline
 apiVersion: runnel/v1
-name: route
 transforms:
   - { id: gen, type: core.generate-rows, with: { count: 1 } }
   - id: check

@@ -20,9 +20,10 @@ func Builtin() *connection.Registry {
 	return r
 }
 
-// example returns a connection file of a type for the catalog (Definition.Example); with
-// are the fields under with:, each line indented by two spaces.
+// example returns a connection file of a type for the catalog (Definition.Example), named
+// <name>.connection.yaml (the name is the file name, ADR 0032); with are the fields
+// under with:, each line indented by two spaces.
 func example(name, description, typ, with string) string {
-	return "kind: Connection\napiVersion: runnel/v1\nname: " + name + "\ndescription: " + description +
+	return "# " + name + ".connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: " + description +
 		"\ntype: " + typ + "\nwith:\n" + with
 }

@@ -2,7 +2,6 @@
 # out/sharepoint-orders.csv; the rows also go back to the workflow (core.to-result).
 kind: Pipeline
 apiVersion: runnel/v1
-name: sharepoint-orders
 parameters:
   - name: FILE
     description: Unpacked CSV file

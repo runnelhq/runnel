@@ -4,7 +4,6 @@
 #   runnel run -v --param REGION=north examples/sub-workflows/workflows/import-region.workflow.yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: import-region
 description: Imports the orders of one region
 parameters:
   - name: REGION

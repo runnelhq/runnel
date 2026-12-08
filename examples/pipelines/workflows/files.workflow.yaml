@@ -6,7 +6,6 @@
 # - "report" uses the returned records: results.check.output.records.
 kind: Workflow
 apiVersion: runnel/v1
-name: files
 parameters:
   - name: MIN_SIZE
     type: int

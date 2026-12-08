@@ -33,14 +33,14 @@ const healthBody = `{
   "disk": {"path": "C:\\ProgramData\\runnel\\history", "freeBytes": 1, "totalBytes": 2}
 }`
 
-const badTrigger = `{"file": "triggers/bad.yaml", "line": 4, "column": 9, "severity": "error", "message": "target workflows/x.workflow.yaml does not exist"}`
+const badTrigger = `{"file": "triggers/bad.trigger.yaml", "line": 4, "column": 9, "severity": "error", "message": "target workflows/x.workflow.yaml does not exist"}`
 
 // healthStub serves a health report with the status (and its HTTP status code).
 func healthStub(t *testing.T, status string) string {
 	t.Helper()
 	body := strings.NewReplacer("%STATUS%", status, "%SCHEDULER%", map[bool]string{true: "fail", false: "ok"}[status == "fail"],
 		"%TRIGGERS%", map[bool]string{true: "ok", false: "degraded"}[status == "ok"],
-		"%TRIGGERMSG%", map[bool]string{true: "all trigger files loaded", false: "1 trigger file with errors, not loaded: triggers/bad.yaml"}[status == "ok"],
+		"%TRIGGERMSG%", map[bool]string{true: "all trigger files loaded", false: "1 trigger file with errors, not loaded: triggers/bad.trigger.yaml"}[status == "ok"],
 		"%PROBLEMS%", map[bool]string{true: "", false: badTrigger}[status == "ok"],
 		"%SCHEDMSG%", map[bool]string{true: "the scheduler of the triggers is not running", false: "running, 2 of 3 triggers active"}[status == "fail"]).Replace(healthBody)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +82,7 @@ func TestHealthJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &h); err != nil || code != 1 {
 		t.Fatalf("exit code %d, output %q: %v", code, out, err)
 	}
-	if h.Status != "degraded" || len(h.Checks) != 3 || h.Runs.LastFailed == nil || h.Scheduler.Problems[0].File != "triggers/bad.yaml" {
+	if h.Status != "degraded" || len(h.Checks) != 3 || h.Runs.LastFailed == nil || h.Scheduler.Problems[0].File != "triggers/bad.trigger.yaml" {
 		t.Errorf("health %+v", h)
 	}
 }

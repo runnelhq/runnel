@@ -36,7 +36,7 @@ func onErrorProject(t *testing.T, settings string) string {
 		}
 	}
 	write(model.ProjectFile, "kind: Project\napiVersion: runnel/v1\nname: p\nsettings:\n"+settings)
-	write("workflows/on-error.workflow.yaml", "kind: Workflow\napiVersion: runnel/v1\nname: on-error\n"+
+	write("workflows/on-error.workflow.yaml", "kind: Workflow\napiVersion: runnel/v1\n"+
 		"parameters:\n  - { name: FAILED_RUN }\n  - { name: FAILED_ACTION }\n  - { name: FAILED_ERROR }\n  - { name: OTHER, default: x }\n"+
 		"actions:\n  - { id: start, type: core.start }\n")
 	return dir
@@ -139,7 +139,7 @@ func TestErrorRunNotLimited(t *testing.T) {
 
 func TestStartFailure(t *testing.T) {
 	dir := onErrorProject(t, "  onError: workflows/on-error.workflow.yaml\n")
-	data := []byte("kind: Workflow\napiVersion: runnel/v1\nname: a\n" + failBody)
+	data := []byte("kind: Workflow\napiVersion: runnel/v1\n" + failBody)
 	if _, ok := StartFailure(dir, "workflows/a.workflow.yaml", data, "cron:a", "", false, &LimitError{"full"}); ok {
 		t.Error("limit reported")
 	}
@@ -154,7 +154,7 @@ func TestStartFailure(t *testing.T) {
 		f.Run.Error != "secret TOKEN is not set" || f.Run.FinishedAt == nil {
 		t.Fatalf("%+v %v", f, ok)
 	}
-	spec := ErrorSpec(f, dir, filepath.Join(dir, "workflows", "on-error.workflow.yaml"), []byte("kind: Workflow\napiVersion: runnel/v1\nname: e\n"+
+	spec := ErrorSpec(f, dir, filepath.Join(dir, "workflows", "on-error.workflow.yaml"), []byte("kind: Workflow\napiVersion: runnel/v1\n"+
 		"parameters:\n  - { name: FAILED_RUN }\n  - { name: FAILED_PATH }\nactions:\n  - { id: start, type: core.start }\n"))
 	if spec.Trigger != TriggerError || spec.Parent != "" || spec.Env != "prod" || len(spec.Params) != 2 ||
 		spec.Params["FAILED_RUN"] != "" || spec.Params["FAILED_PATH"] != "workflows/a.workflow.yaml" {

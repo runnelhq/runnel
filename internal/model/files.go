@@ -1,0 +1,417 @@
+package model
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// Files of the building blocks (ADR 0032): the kind of a file comes from the ending of
+// its name, its name from the file name without the ending; the folder has no meaning.
+// project.yaml is the only fixed file name (the anchor of the project folder).
+
+// Endings of the files of the building blocks.
+const (
+	WorkflowEnding    = ".workflow.yaml"
+	PipelineEnding    = ".pipeline.yaml"
+	EnvironmentEnding = ".environment.yaml"
+	ConnectionEnding  = ".connection.yaml"
+	TriggerEnding     = ".trigger.yaml"
+	PluginEnding      = ".plugin.yaml"
+)
+
+// blockKinds are the kinds of building blocks with their endings, in the order of messages.
+var blockKinds = []struct{ kind, ending string }{
+	{KindWorkflow, WorkflowEnding},
+	{KindPipeline, PipelineEnding},
+	{KindEnvironment, EnvironmentEnding},
+	{KindConnection, ConnectionEnding},
+	{KindTrigger, TriggerEnding},
+	{KindPlugin, PluginEnding},
+}
+
+// BlockKinds returns the kinds of building blocks: Workflow, Pipeline, Environment,
+// Connection, Trigger and Plugin.
+func BlockKinds() []string {
+	out := make([]string, len(blockKinds))
+	for i, k := range blockKinds {
+		out[i] = k.kind
+	}
+	return out
+}
+
+// Ending returns the file name ending of a kind of building block, e.g.
+// ".connection.yaml"; "" for other kinds.
+func Ending(kind string) string {
+	for _, k := range blockKinds {
+		if k.kind == kind {
+			return k.ending
+		}
+	}
+	return ""
+}
+
+// KindOf returns the kind of building block of a file by the ending of its name, e.g.
+// Connection for crm/erp.connection.yaml; "" for other files (also for a file named only
+// by the ending, such as ".workflow.yaml", which is hidden).
+func KindOf(file string) string {
+	base := baseName(file)
+	for _, k := range blockKinds {
+		if len(base) > len(k.ending) && strings.HasSuffix(base, k.ending) {
+			return k.kind
+		}
+	}
+	return ""
+}
+
+// NameOf returns the name of a building block from its file: the file name without its
+// ending (crm/erp.connection.yaml → erp); for files without the ending of a building
+// block without .yaml (or .yml), e.g. a text from the editor or a file given to
+// runnel run.
+func NameOf(file string) string {
+	base := baseName(file)
+	if kind := KindOf(base); kind != "" {
+		return strings.TrimSuffix(base, Ending(kind))
+	}
+	if b, ok := strings.CutSuffix(base, ".yaml"); ok {
+		return b
+	}
+	return strings.TrimSuffix(base, ".yml")
+}
+
+// FileName returns the file name of a building block: name and ending, e.g. erp.connection.yaml.
+func FileName(kind, name string) string { return name + Ending(kind) }
+
+// baseName is the last element of a path with / or \ (files written on Windows).
+func baseName(file string) string { return path.Base(slash(file)) }
+
+// ValidName reports whether a name of a building block is valid: lowercase letters,
+// digits and -, starting with a letter (like the names of plugins and types).
+func ValidName(name string) bool { return pluginNamePattern.MatchString(name) }
+
+// nameRule describes valid names for messages.
+const nameRule = "lowercase letters, digits and -, starting with a letter"
+
+// blockName returns the name of the building block read from the file of src and checks
+// it: a file with the ending of its kind needs a valid name; a file with the ending of
+// another kind is an error (the content must match the ending). Files without an ending
+// of a building block (tests, texts from the editor) get the name of their base name.
+func blockName(src *source, kind string) (string, Errors) {
+	name := NameOf(src.name)
+	switch fileKind := KindOf(src.name); {
+	case fileKind == "":
+		return name, nil
+	case fileKind != kind:
+		return name, Errors{src.errorf("$.kind", "the file name ends with %s (%s), but the file is read as %s; rename it to %s",
+			Ending(fileKind), article(fileKind), article(kind), FileName(kind, name))}
+	case !ValidName(name):
+		return name, Errors{{File: src.name, Msg: fmt.Sprintf("invalid %s name %q in the file name (%s)", strings.ToLower(kind), name, nameRule)}}
+	}
+	return name, nil
+}
+
+// article returns the kind in lowercase with "a" or "an".
+func article(kind string) string {
+	k := strings.ToLower(kind)
+	if strings.ContainsAny(k[:1], "aeiou") {
+		return "an " + k
+	}
+	return "a " + k
+}
+
+// Block is a building block found in the project folder.
+type Block struct {
+	Kind string
+	Name string
+	// Path is the file relative to the project folder, with "/".
+	Path string
+}
+
+// Blocks is the directory of the building blocks of a project (ScanProject): the files
+// by kind and name, and the problems with names. A nil *Blocks has no blocks. Blocks with problems (invalid or
+// duplicate names, a plugin outside a folder of its own) are not in it.
+type Blocks struct {
+	// Dir is the project folder as passed to ScanProject.
+	Dir string
+	// found are all files with an ending, also those with problems.
+	found  []Block
+	list   []Block
+	byKind map[string]map[string]Block
+	errs   map[string]Errors
+}
+
+// MaxProjectEntries limits the files and folders ScanProject reads (ADR 0032): large data
+// folders do not belong in the project folder. A variable for tests.
+var MaxProjectEntries = 100_000
+
+// ErrTooManyEntries is returned (wrapped) by ScanProject beyond MaxProjectEntries.
+var ErrTooManyEntries = errors.New("too many files and folders in the project folder")
+
+// ScanProject walks the project folder dir once and returns its building blocks: the
+// files with the ending of a kind (ADR 0032). It reads only folders, opens no file,
+// leaves out hidden files and folders (".…") and symbolic links, and does not descend
+// into the folder of a plugin (a folder with a *.plugin.yaml): it is closed, nothing in
+// it is a building block of the project. Problems with names are kept by kind (Errors);
+// the error is for a folder that cannot be read or more than MaxProjectEntries entries.
+func ScanProject(dir string) (*Blocks, error) {
+	s := &scan{dir: dir, b: &Blocks{Dir: dir, byKind: map[string]map[string]Block{}, errs: map[string]Errors{}}}
+	if err := s.walk(""); err != nil {
+		return nil, err
+	}
+	s.index()
+	return s.b, nil
+}
+
+type scan struct {
+	dir     string
+	entries int
+	found   []Block
+	b       *Blocks
+}
+
+// walk reads the folder rel (relative to the project, "/"; "" for the project folder).
+func (s *scan) walk(rel string) error {
+	entries, err := os.ReadDir(filepath.Join(s.dir, filepath.FromSlash(rel)))
+	if err != nil {
+		if rel == "" {
+			return err
+		}
+		return nil // a folder that cannot be read (e.g. no permission) has no building blocks
+	}
+	s.entries += len(entries)
+	if s.entries > MaxProjectEntries {
+		return fmt.Errorf("%w: more than %d (%d found so far); move large data folders out of the project folder",
+			ErrTooManyEntries, MaxProjectEntries, s.entries)
+	}
+	if rel != "" && s.plugin(rel, entries) {
+		return nil
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasPrefix(name, ".") {
+			continue
+		}
+		p := path.Join(rel, name)
+		switch {
+		case e.Type().IsDir():
+			if err := s.walk(p); err != nil {
+				return err
+			}
+		case !e.Type().IsRegular():
+			// symbolic links and other special files are left out
+		case KindOf(name) == KindPlugin && rel == "":
+			s.problem(KindPlugin, p, fmt.Sprintf("a plugin needs a folder of its own, named like the plugin: %s/%s",
+				NameOf(name), name))
+		case KindOf(name) != "":
+			s.found = append(s.found, Block{Kind: KindOf(name), Name: NameOf(name), Path: p})
+		}
+	}
+	return nil
+}
+
+// plugin records the plugin of the folder rel if it has a *.plugin.yaml and reports
+// whether it has one: the folder is then closed.
+func (s *scan) plugin(rel string, entries []os.DirEntry) bool {
+	var files []string
+	for _, e := range entries {
+		if name := e.Name(); e.Type().IsRegular() && !strings.HasPrefix(name, ".") && KindOf(name) == KindPlugin {
+			files = append(files, name)
+		}
+	}
+	switch len(files) {
+	case 0:
+		return false
+	case 1:
+		s.found = append(s.found, Block{Kind: KindPlugin, Name: NameOf(files[0]), Path: path.Join(rel, files[0])})
+	default:
+		for _, f := range files {
+			s.problem(KindPlugin, path.Join(rel, f), fmt.Sprintf("the folder %s has more than one plugin file (%s); a plugin is one folder with one file <name>.plugin.yaml",
+				rel, strings.Join(files, ", ")))
+		}
+	}
+	return true
+}
+
+func (s *scan) problem(kind, rel, msg string) {
+	s.b.errs[kind] = append(s.b.errs[kind], &Error{File: s.b.File(rel), Msg: msg})
+}
+
+// index checks the names and keeps the blocks without problems by kind and name.
+func (s *scan) index() {
+	slices.SortFunc(s.found, func(a, b Block) int { return strings.Compare(a.Path, b.Path) })
+	s.b.found = s.found
+	byName := map[string][]Block{}
+	for _, b := range s.found {
+		if !ValidName(b.Name) {
+			s.problem(b.Kind, b.Path, fmt.Sprintf("invalid %s name %q in the file name (%s)", strings.ToLower(b.Kind), b.Name, nameRule))
+			continue
+		}
+		key := b.Kind + "\x00" + b.Name
+		byName[key] = append(byName[key], b)
+	}
+	for _, b := range s.found {
+		same := byName[b.Kind+"\x00"+b.Name]
+		switch {
+		case len(same) == 0: // invalid name
+		case len(same) > 1:
+			var others []string
+			for _, o := range same {
+				if o.Path != b.Path {
+					others = append(others, o.Path)
+				}
+			}
+			s.problem(b.Kind, b.Path, DuplicateName(b.Kind, b.Name, others))
+		default:
+			s.b.list = append(s.b.list, b)
+			if s.b.byKind[b.Kind] == nil {
+				s.b.byKind[b.Kind] = map[string]Block{}
+			}
+			s.b.byKind[b.Kind][b.Name] = b
+		}
+	}
+	for _, es := range s.b.errs {
+		es.Sort()
+	}
+}
+
+// All returns the building blocks without problems, sorted by path.
+func (b *Blocks) All() []Block {
+	if b == nil {
+		return nil
+	}
+	return slices.Clone(b.list)
+}
+
+// Of returns the building blocks of a kind without problems, sorted by path.
+func (b *Blocks) Of(kind string) []Block {
+	if b == nil {
+		return nil
+	}
+	var out []Block
+	for _, x := range b.list {
+		if x.Kind == kind {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// Files returns the files of a kind for reading (see File), also those whose names
+// have problems, sorted by path.
+func (b *Blocks) Files(kind string) []string {
+	if b == nil {
+		return nil
+	}
+	var out []string
+	for _, x := range b.found {
+		if x.Kind == kind {
+			out = append(out, filepath.FromSlash(b.File(x.Path)))
+		}
+	}
+	return out
+}
+
+// Others returns the files (relative to the project, "/") of the building blocks of a
+// kind with a name, but rel: those that make the name of rel used twice. Files whose
+// names have other problems count as well.
+func (b *Blocks) Others(kind, name, rel string) []string {
+	if b == nil {
+		return nil
+	}
+	var out []string
+	for _, x := range b.found {
+		if x.Kind == kind && x.Name == name && x.Path != slash(rel) {
+			out = append(out, x.Path)
+		}
+	}
+	return out
+}
+
+// DuplicateName is the message for a name of a kind also used by the files others.
+func DuplicateName(kind, name string, others []string) string {
+	return fmt.Sprintf("%s name %q is also used by %s; names must be unique per kind in the project",
+		strings.ToLower(kind), name, strings.Join(others, ", "))
+}
+
+// Find returns the building block of a kind with a name.
+func (b *Blocks) Find(kind, name string) (Block, bool) {
+	if b == nil {
+		return Block{}, false
+	}
+	x, ok := b.byKind[kind][name]
+	return x, ok
+}
+
+// Names returns the names of the building blocks of a kind, sorted.
+func (b *Blocks) Names(kind string) []string {
+	if b == nil {
+		return nil
+	}
+	var out []string
+	for name := range b.byKind[kind] {
+		out = append(out, name)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Errors returns the problems with the names of a kind (invalid, used twice).
+func (b *Blocks) Errors(kind string) Errors {
+	if b == nil {
+		return nil
+	}
+	return slices.Clone(b.errs[kind])
+}
+
+// AllErrors returns the problems with the names of all kinds, sorted.
+func (b *Blocks) AllErrors() Errors {
+	if b == nil {
+		return nil
+	}
+	var out Errors
+	for _, k := range blockKinds {
+		out = append(out, b.errs[k.kind]...)
+	}
+	out.Sort()
+	return out
+}
+
+// File returns the path of a building block for reading and messages: the project
+// folder joined with rel, with "/" (as the files are named in messages).
+func (b *Blocks) File(rel string) string {
+	return filepath.ToSlash(filepath.Join(b.Dir, filepath.FromSlash(rel)))
+}
+
+// readBlocks reads the files of the blocks of a kind with read; problems of all files are
+// collected (with those of the names), the values without errors returned in the order
+// of the paths. An error other than Errors (e.g. a file that cannot be read) stops it.
+func readBlocks[T any](b *Blocks, kind string, read func(file string, data []byte) (T, error)) ([]T, Errors, error) {
+	errs := b.Errors(kind)
+	var out []T
+	for _, x := range b.Of(kind) {
+		file := b.File(x.Path)
+		data, err := os.ReadFile(filepath.FromSlash(file))
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				continue // removed since the scan
+			}
+			return nil, nil, err
+		}
+		v, err := read(file, data)
+		if es, ok := errors.AsType[Errors](err); ok {
+			errs = append(errs, es...)
+			if es.HasErrors() {
+				continue
+			}
+		} else if err != nil {
+			return nil, nil, err
+		}
+		out = append(out, v)
+	}
+	return out, errs, nil
+}

@@ -5,7 +5,6 @@
 # secret release-token (secrets: in project.yaml) and never shows in the log.
 kind: Trigger
 apiVersion: runnel/v1
-name: release
 description: Checks the latest release of a repository on request
 type: http
 target: workflows/release.workflow.yaml

@@ -4,7 +4,6 @@
 #   runnel run -v examples/database/pipelines/enrich.pipeline.yaml
 kind: Pipeline
 apiVersion: runnel/v1
-name: enrich
 transforms:
   - id: orders
     type: core.generate-rows

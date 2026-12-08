@@ -14,7 +14,6 @@ import (
 
 const linksWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: links
 parameters:
   - { name: LONG, default: "%s" }
   - { name: DRY_RUN, type: bool, default: "false" }
@@ -134,7 +133,6 @@ func TestLinkDataLoopsAndErrors(t *testing.T) {
 	defer func() { _ = m.Shutdown(context.Background()) }()
 	id := runSteps(t, m, dir, `kind: Workflow
 apiVersion: runnel/v1
-name: loop
 actions:
   - { id: start, type: core.start }
   - { id: try, type: test.step, with: { text: try, flaky: 2 } }
@@ -169,7 +167,7 @@ links:
 // last step join at the end: 61 links, 42 actions.
 func benchLinksWorkflow() string {
 	var b, links strings.Builder
-	b.WriteString("kind: Workflow\napiVersion: runnel/v1\nname: links\nparameters:\n  - { name: DRY_RUN, type: bool, default: \"false\" }\n")
+	b.WriteString("kind: Workflow\napiVersion: runnel/v1\nparameters:\n  - { name: DRY_RUN, type: bool, default: \"false\" }\n")
 	b.WriteString("actions:\n  - { id: start, type: core.start }\n  - { id: s0, type: test.step, with: { text: s0, size: 3 } }\n")
 	links.WriteString("links:\n  - { from: start, to: s0 }\n")
 	for i := 1; i <= 20; i++ {

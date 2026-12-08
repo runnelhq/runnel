@@ -26,7 +26,7 @@ func TestServiceHistoryAndLog(t *testing.T) {
 	needAdminCI(t, "installs a Windows service")
 	s := newServiceTest(t, "-history")
 	writeFiles(t, s.dir, map[string]string{
-		"workflows/long.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nname: long\nactions:\n" +
+		"workflows/long.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\nactions:\n" +
 			"  - { id: start, type: core.start }\n  - { id: wait, type: core.wait, with: { duration: 5m } }\n" +
 			"links:\n  - { from: start, to: wait }\n",
 	})
@@ -129,7 +129,7 @@ func TestServiceHistoryAndLog(t *testing.T) {
 	// W70: a trigger with a missing target makes the service degraded; runnel health
 	// exits with 1 and names the file.
 	writeFiles(t, s.dir, map[string]string{
-		"triggers/tick.yaml": "kind: Trigger\napiVersion: runnel/v1\nname: tick\ntype: interval\n" +
+		"triggers/tick.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\n" +
 			"target: workflows/missing.workflow.yaml\nwith:\n  every: 1s\n",
 	})
 	s.waitHealth(func(h health) bool { return h.Status == "degraded" })

@@ -7,7 +7,6 @@ import "testing"
 func TestCodeFields(t *testing.T) {
 	src := `kind: Workflow
 apiVersion: runnel/v1
-name: js
 actions:
   - id: js
     type: core.script
@@ -39,7 +38,6 @@ actions:
 func TestCodeFieldsPipeline(t *testing.T) {
 	src := `kind: Pipeline
 apiVersion: runnel/v1
-name: js
 transforms:
   - id: js
     type: core.script

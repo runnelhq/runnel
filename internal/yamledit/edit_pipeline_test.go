@@ -10,7 +10,6 @@ import (
 const pipelineSource = `# Customers – comments must survive edits.
 kind: Pipeline
 apiVersion: runnel/v1
-name: customers
 transforms:
   - id: read
     type: csv.input
@@ -71,7 +70,7 @@ func TestEditPipelineSetAndRename(t *testing.T) {
 		}
 	}
 	got = editPipeline(t, pipelineSource, PipelineEdit{SetPipeline: []WorkflowField{{Field: "settings.strict", Value: true}}})
-	if !strings.Contains(got, "name: customers\nsettings:\n  strict: true\ntransforms:\n") {
+	if !strings.Contains(got, "apiVersion: runnel/v1\nsettings:\n  strict: true\ntransforms:\n") {
 		t.Errorf("settings:\n%s", got)
 	}
 	got = editPipeline(t, got, PipelineEdit{SetPipeline: []WorkflowField{{Field: "settings.onError", Value: "workflows/on-error.workflow.yaml"}}})
@@ -106,7 +105,7 @@ func TestEditPipelineMaxErrors(t *testing.T) {
 	}
 
 	got = editPipeline(t, pipelineSource, PipelineEdit{SetPipeline: []WorkflowField{{Field: "settings.maxErrors", Value: 0}}})
-	if !strings.Contains(got, "name: customers\nsettings:\n  maxErrors: 0\ntransforms:\n") {
+	if !strings.Contains(got, "apiVersion: runnel/v1\nsettings:\n  maxErrors: 0\ntransforms:\n") {
 		t.Errorf("settings.maxErrors:\n%s", got)
 	}
 	got = editPipeline(t, got, PipelineEdit{SetPipeline: []WorkflowField{{Field: "settings.maxErrors", Value: 25}}})
@@ -231,7 +230,6 @@ func TestEditPipelineTypedListAndTexts(t *testing.T) {
 func TestEditPipelineRenameTargets(t *testing.T) {
 	src := `kind: Pipeline
 apiVersion: runnel/v1
-name: route
 transforms:
   - id: route
     type: core.switch

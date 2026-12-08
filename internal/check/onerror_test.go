@@ -21,7 +21,7 @@ func TestCheckOnError(t *testing.T) {
 		}
 		return file
 	}
-	head := "kind: Workflow\napiVersion: runnel/v1\nname: w\nactions:\n  - { id: start, type: core.start }\n"
+	head := "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n"
 	write("ok.workflow.yaml", head+"parameters:\n  - { name: FAILED_RUN, type: string, required: true }\n  - { name: X, default: a }\n")
 	write("extra.workflow.yaml", head+"parameters:\n  - { name: TO, required: true }\n")
 	write("typed.workflow.yaml", head+"parameters:\n  - { name: FAILED_STARTED, type: int }\n")

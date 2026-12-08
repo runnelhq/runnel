@@ -3,7 +3,6 @@
 # event, request.headers its headers (e.g. X-GitHub-Event).
 kind: Workflow
 apiVersion: runnel/v1
-name: push
 actions:
   - id: start
     type: core.start

@@ -9,7 +9,6 @@
 # - "write" writes the contacts with the new fields.
 kind: Pipeline
 apiVersion: runnel/v1
-name: contacts
 parameters:
   - name: OUTPUT
     description: CSV file to write

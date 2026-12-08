@@ -12,7 +12,6 @@ import (
 
 const linksWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: links
 parameters:
   - { name: DRY_RUN, type: bool, default: "true" }
 actions:

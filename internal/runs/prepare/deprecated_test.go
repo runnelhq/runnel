@@ -36,7 +36,6 @@ func deprecatedActions() *action.Registry {
 
 const deprecatedWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: copy
 actions:
   - id: start
     type: core.start
@@ -63,7 +62,7 @@ func TestDeprecatedFieldInWorkflow(t *testing.T) {
 	}
 	// The old field is a warning at its position; the workflow is valid and runs.
 	diags := check(deprecatedWorkflow)
-	want := `w.workflow.yaml:10:18: warning: action "copy": field "overwrite" is deprecated: use ifExists: replace (removed in 2.0)`
+	want := `w.workflow.yaml:9:18: warning: action "copy": field "overwrite" is deprecated: use ifExists: replace (removed in 2.0)`
 	if diags.HasErrors() || diags.Error() != want {
 		t.Errorf("got  %s\nwant %s", diags.Error(), want)
 	}
@@ -95,7 +94,6 @@ func TestDeprecatedFieldInPipeline(t *testing.T) {
 	reg.Register(toResult)
 	text := `kind: Pipeline
 apiVersion: runnel/v1
-name: p
 transforms:
   - id: rows
     type: core.generate-rows
@@ -116,7 +114,7 @@ links:
 		}
 		return check.Pipeline(p, p.Validate(), reg, nil)
 	}
-	want := `p.pipeline.yaml:12:16: warning: transform "result": field "maxRows" is deprecated: use maxRecords (removed in 2.0)`
+	want := `p.pipeline.yaml:11:16: warning: transform "result": field "maxRows" is deprecated: use maxRecords (removed in 2.0)`
 	if diags := check(text); diags.HasErrors() || diags.Error() != want {
 		t.Errorf("got  %s\nwant %s", diags.Error(), want)
 	}

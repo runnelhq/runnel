@@ -1,7 +1,6 @@
 # Valid fields, but problems in the graph.
 kind: Workflow
 apiVersion: runnel/v1
-name: graph
 actions:
   - id: start
     type: core.start

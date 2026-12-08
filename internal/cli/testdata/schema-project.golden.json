@@ -36,7 +36,7 @@
     },
     "defaultEnvironment": {
       "type": "string",
-      "description": "Environment used when a run names none, e.g. dev; the name of a file in environments/",
+      "description": "Environment used when a run names none, e.g. dev; the name of a file \u003cname\u003e.environment.yaml",
       "examples": [
         "dev"
       ]

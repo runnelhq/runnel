@@ -53,7 +53,7 @@ var upsertDefinition = transform.Definition{
 }
 
 type tableOutput struct {
-	Connection string   `json:"connection" doc:"Connection of the database (a file in connections/)" schema:"required,connection=sqlite|sqlserver|postgres,example=app-db"`
+	Connection string   `json:"connection" doc:"Connection of the database (the name of a file <name>.connection.yaml)" schema:"required,connection=sqlite|sqlserver|postgres,example=app-db"`
 	Table      string   `json:"table" doc:"Table to write to, e.g. orders or sales.orders" schema:"required,example=orders"`
 	Fields     []string `json:"fields" doc:"Fields to write, each into the column of the same name; empty: all fields (not those starting with _)" schema:"format=runnel-field"`
 	CommitSize int      `json:"commitSize" doc:"Rows per transaction" schema:"default=1000"`

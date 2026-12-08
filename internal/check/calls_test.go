@@ -11,7 +11,6 @@ import (
 
 const childWorkflow = `kind: Workflow
 apiVersion: runnel/v1
-name: child
 parameters:
   - { name: NAME, required: true }
   - { name: COUNT, type: int, default: "1" }
@@ -48,7 +47,6 @@ func project(t *testing.T, files map[string]string) string {
 func parent(with string) string {
 	return `kind: Workflow
 apiVersion: runnel/v1
-name: parent
 parameters:
   - { name: TARGET, default: workflows/child.workflow.yaml }
 outputs:
@@ -84,8 +82,8 @@ func TestResolve(t *testing.T) {
 func TestCheckCalls(t *testing.T) {
 	dir := project(t, map[string]string{
 		"workflows/child.workflow.yaml":  childWorkflow,
-		"workflows/a.workflow.yaml":      strings.Replace(parent("      workflow: workflows/b.workflow.yaml"), "name: parent", "name: a", 1),
-		"workflows/b.workflow.yaml":      strings.Replace(parent("      workflow: workflows/a.workflow.yaml"), "name: parent", "name: b", 1),
+		"workflows/a.workflow.yaml":      parent("      workflow: workflows/b.workflow.yaml"),
+		"workflows/b.workflow.yaml":      parent("      workflow: workflows/a.workflow.yaml"),
 		"workflows/broken.workflow.yaml": "kind: Workflow\nname: [",
 		"workflows/parent.workflow.yaml": parent("      workflow: workflows/parent.workflow.yaml"),
 	})
@@ -106,16 +104,16 @@ func TestCheckCalls(t *testing.T) {
 		// Values with variables or expressions are checked when the action runs.
 		{"      workflow: workflows/child.workflow.yaml\n      params: { NAME: x, COUNT: \"${N}\", FAIL: \"{{ 1 > 2 }}\" }", ""},
 		// A target only known at run time gets a warning unless allowedTargets restricts it.
-		{"      workflow: \"workflows/${X}.workflow.yaml\"", `:13:17: warning: action "call": the workflow is only known when the action runs; restrict it with allowedTargets, e.g. [workflows/import-*.workflow.yaml]`},
+		{"      workflow: \"workflows/${X}.workflow.yaml\"", `:12:17: warning: action "call": the workflow is only known when the action runs; restrict it with allowedTargets, e.g. [workflows/import-*.workflow.yaml]`},
 		{"      workflow: \"workflows/${X}.workflow.yaml\"\n      allowedTargets: [workflows/import-*.workflow.yaml]", ""},
 		// Calls stay in the project folder.
 		{"      workflow: ../outside.workflow.yaml", `action "call": workflow file ../outside.workflow.yaml lies outside the project folder; only files of the project can be called`},
 		{"      workflow: " + filepath.Join(filepath.Dir(dir), "x.workflow.yaml"), "lies outside the project folder"},
-		{"      workflow: workflows/child.workflow.yaml", `:13:7: action "call": missing required parameter NAME of workflow workflows/child.workflow.yaml`},
+		{"      workflow: workflows/child.workflow.yaml", `:12:7: action "call": missing required parameter NAME of workflow workflows/child.workflow.yaml`},
 		{"      workflow: workflows/child.workflow.yaml\n      params: { NAME: x, COUNT: many, COLOR: red }",
-			`:14:46: action "call": parameter COLOR is not declared by workflow workflows/child.workflow.yaml (declared: NAME, COUNT, FAIL)` + "\n" +
-				`workflows/parent.workflow.yaml:14:33: action "call": parameter COUNT (int): "many" is not a whole number`},
-		{"      workflow: workflows/none.workflow.yaml", `:13:17: action "call": workflow file workflows/none.workflow.yaml not found`},
+			`:13:46: action "call": parameter COLOR is not declared by workflow workflows/child.workflow.yaml (declared: NAME, COUNT, FAIL)` + "\n" +
+				`workflows/parent.workflow.yaml:13:33: action "call": parameter COUNT (int): "many" is not a whole number`},
+		{"      workflow: workflows/none.workflow.yaml", `:12:17: action "call": workflow file workflows/none.workflow.yaml not found`},
 		{"      workflow: workflows/broken.workflow.yaml", `workflow file workflows/broken.workflow.yaml has errors; check it with "runnel validate"`},
 		{"      workflow: workflows/a.workflow.yaml", ""}, // a and b call each other, but not parent
 		{"      workflow: workflows/parent.workflow.yaml", `action "call": the workflow calls itself (parent → parent)`},
@@ -125,7 +123,7 @@ func TestCheckCalls(t *testing.T) {
 			t.Errorf("%s:\n got %s\nwant %s", tt.with, got, tt.want)
 		}
 	}
-	w, _ := model.ParseWorkflow("workflows/a.workflow.yaml", []byte(strings.Replace(parent("      workflow: workflows/b.workflow.yaml"), "name: parent", "name: a", 1)))
+	w, _ := model.ParseWorkflow("workflows/a.workflow.yaml", []byte(parent("      workflow: workflows/b.workflow.yaml")))
 	if errs := Calls(w, dir, filepath.Join(dir, "workflows", "a.workflow.yaml")); len(errs) != 1 || !strings.Contains(errs[0].Error(), "(a → b → a)") {
 		t.Errorf("a → b → a: %v", errs)
 	}
