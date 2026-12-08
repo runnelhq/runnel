@@ -1,6 +1,6 @@
 # ADR 0032: Einheitliche Dateien und Namen der Bausteine
 
-- **Status:** Vorgeschlagen
+- **Status:** Angenommen
 - **Datum:** 2026-12-08
 - **Bezug:** [ADR 0013 – Typnamen und Namensräume](0013-typnamen-namensraeume.md),
   [ADR 0017 – Sub-Workflows](0017-sub-workflows.md), [ADR 0018 – HTTP-Trigger](0018-http-trigger.md),
@@ -31,8 +31,9 @@ Name aus dem Dateinamen, Unterordner erlaubt, Verweis über `project.<name>`). D
 dieser Entscheid für alle Bausteine einführt.
 
 Vor `v1.0.0` sind Brüche der Dateiformate noch möglich (ADR 0029, wie R5a–R5c); danach nur über Abkündigung bis 2.0.
-Der Maintainer hat am 2026-12-08 Weg A gewählt: eine einheitliche Regel **vor dem Release Candidate**. Diese ADR ist
-der Entwurf dazu zur Abstimmung.
+Der Maintainer hat am 2026-12-08 Weg A gewählt: eine einheitliche Regel **vor dem Release Candidate**, und die offenen
+Punkte des Entwurfs entschieden (Muster der Namen, `kind` als Pflicht, freier Ort für Plugins, Editor ohne Mockup,
+kein `runnel migrate`).
 
 ## Entscheidung
 
@@ -126,17 +127,19 @@ Relative Pfade in Actions und Transforms (Eingabedateien, Ordner) beziehen sich 
 - Der Server hält das Ergebnis als Verzeichnis der Bausteine (Art, Name, Pfad) und erneuert es bei Änderungen, wie
   heute beim Neuladen der Trigger.
 
-### 8. Altes Layout und Umstellung
+### 8. Umstellung von Hand, ohne Übergang
 
-- **Erkennen statt still ignorieren:** Findet Runnel `environments/*.yaml`, `connections/*.yaml`, `triggers/**/*.yaml`
-  oder `plugins/*/plugin.yaml` ohne die neue Endung, meldet es einen Fehler mit dem Hinweis auf `runnel migrate`
-  (bei `validate`, `run`, `serve`, `triggers` und im Editor).
-- **`runnel migrate [ordner]`** stellt ein Projekt um: Dateien umbenennen (Ordner bleiben), `name` entfernen, Verweise
-  auf Namen ändern, `target` in `workflow`/`pipeline` umsetzen. Zeilengenau über `internal/yamledit`, Kommentare
-  bleiben. Ohne `--write` zeigt der Befehl nur, was er ändern würde. Namen, die nicht zum Muster passen
-  (`Import_Orders`), schlägt er umgeformt vor (`import-orders`); Namen, die danach doppelt wären, meldet er und ändert
-  nichts. Exit-Code 1, wenn etwas offen bleibt.
-- Der Befehl gehört zu den Zusagen (ADR 0029) und kann frühestens mit 2.0 entfallen.
+Entscheidung des Maintainers (2026-12-08): **Kein Befehl `runnel migrate` und keine Erkennung des alten Layouts.**
+Vor 1.0 gibt es keine Zusagen; 1.0 soll keine Zwischenstände aus der Entwicklung mitschleppen. Umgestellt werden von
+Hand und im Zuge der Schritte:
+
+- die Beispiele, `runnel init`, die Tests und die Doku im Repository des Kerns,
+- die Website,
+- die drei bestehenden offiziellen Plugins (`<name>.plugin.yaml` statt `plugin.yaml`, zeitgleich mit dem Release).
+
+Dateien im alten Layout sind danach einfach keine Bausteine mehr (z. B. `connections/erp.yaml`). Verweise auf sie
+scheitern mit den üblichen Meldungen (`unknown connection "erp"`). Das CHANGELOG nennt unter „Bruch“ eine Tabelle
+alt → neu für eigene Projekte aus den Test-Releases.
 
 ### 9. Editor
 
@@ -145,8 +148,8 @@ Relative Pfade in Actions und Transforms (Eingabedateien, Ordner) beziehen sich 
 - **Umbenennen** ändert den Namen und bietet wie heute an, die Verweise anzupassen (E12) – jetzt über den Namen.
   **Verschieben** ändert keine Verweise mehr.
 - Auswahlfelder für Workflows, Pipelines, Connections und Environments zeigen Namen (mit Ordner als Zusatz).
-- Die Änderungen folgen den vorhandenen Dialogen und Feldern; ob ein Mockup nötig ist, entscheidet der Maintainer beim
-  Schritt.
+- Die Änderungen folgen den vorhandenen Dialogen und Feldern, **ohne Mockup** (Entscheidung des Maintainers
+  2026-12-08).
 
 ## Konsequenzen
 
@@ -156,7 +159,7 @@ Relative Pfade in Actions und Transforms (Eingabedateien, Ordner) beziehen sich 
 - **Projekte nach Themen ordnen:** Alle Dateien eines Themas können in einem Ordner liegen.
 - **Verschieben ist folgenlos,** Umbenennen ändert Verweise. Die Prüfung von Pfaden in Verweisen (`..`, absolute Pfade,
   Endung) entfällt.
-- **Bruch vor 1.0:** Alle bestehenden Projekte müssen umgestellt werden (`runnel migrate`). Betroffen sind die
+- **Bruch vor 1.0:** Alle bestehenden Projekte müssen von Hand umgestellt werden (Abschnitt 8). Betroffen sind die
   Beispiele, die Golden-Dateien, die Basis des Vertragstests (bewusst mitgeändert wie bei R5a), die Schemas der
   Dateiarten, `runnel init`, die Doku und der Testplan. R7 verschiebt sich um diese Schritte.
 - **Run-Historie:** Läufe bleiben über den Pfad der Datei zugeordnet. Eine verschobene Datei beginnt wie heute eine
@@ -171,13 +174,15 @@ Relative Pfade in Actions und Transforms (Eingabedateien, Ordner) beziehen sich 
 Jeder Schritt lässt `main` lauffähig (Beispiele und Tests im selben PR mit umgestellt):
 
 1. **U1 – Erkennen und Laden:** Endungen, Name aus dem Dateinamen, Muster, Eindeutigkeit, `kind` gegen die Endung,
-   `name` entfällt, Verzeichnis der Bausteine mit Grenze, Fehler bei altem Layout; Server (`files.Kind`, Baum,
+   `name` entfällt, Verzeichnis der Bausteine mit Grenze; Server (`files.Kind`, Baum,
    Formulare), `runnel init`, Beispiele, Schemas.
 2. **U2 – Verweise über Namen:** `core.run-workflow`, `core.run-pipeline`, `workflow`/`pipeline` im Trigger, `onError`;
    Prüfung (`internal/check`), Vorbereitung (`internal/runs/prepare`), Trigger, Verweise und Umbenennen im Server.
-3. **U3 – `runnel migrate`.**
-4. **U4 – Editor:** Explorer, „New …“, Auswahlfelder, Umbenennen und Verschieben.
-5. **U5 – Doku:** Konzept, Anleitungen, Testplan, Konzept der zusammengesetzten Bausteine, CHANGELOG unter „Bruch“.
+3. **U3 – Editor** (ohne Mockup): Explorer, „New …“, Auswahlfelder, Umbenennen und Verschieben.
+4. **U4 – Doku:** Konzept, Anleitungen, Testplan, Konzept der zusammengesetzten Bausteine, CHANGELOG unter „Bruch“ mit
+   der Tabelle alt → neu.
+
+Außerhalb des Repositorys, abgestimmt mit dem Release: Website und die drei offiziellen Plugins.
 
 ## Betrachtete Alternativen
 
@@ -189,11 +194,15 @@ Jeder Schritt lässt `main` lauffähig (Beispiele und Tests im selben PR mit umg
 - **Name im Feld `name` statt aus dem Dateinamen:** zwei Stellen für dieselbe Angabe, die auseinanderlaufen können
   (heute bei Connections und Environments nur deshalb geprüft). Verworfen.
 - **Freieres Muster für Namen** (Großbuchstaben, `_`): bequemer beim Umstellen, aber Unterschiede zwischen Windows und
-  Linux und Sonderfälle in Typnamen. Verworfen; `runnel migrate` schlägt die Umformung vor.
+  Linux und Sonderfälle in Typnamen. Verworfen (Entscheidung des Maintainers 2026-12-08).
 - **Additiv in 1.x (Weg B):** neue Form zusätzlich, alte abgekündigt bis 2.0. Kein Druck auf das Release, aber zwei
   Regeln nebeneinander bis 2.0. Vom Maintainer zugunsten von Weg A verworfen.
 - **Plugins weiter fest unter `plugins/`:** wäre die einzige Art mit festem Ordner. Verworfen; der Ordner des Plugins
   bleibt die Einheit, nur seine Lage ist frei.
+- **`kind` weglassen,** weil die Endung die Art bestimmt: Verworfen; eine Datei soll auch allein lesbar bleiben.
+- **Befehl `runnel migrate` und Erkennung des alten Layouts:** Bequem für bestehende Projekte, aber ein zugesagter
+  Befehl bis 2.0 nur für Zwischenstände vor 1.0. Verworfen (Entscheidung des Maintainers 2026-12-08); betroffen sind
+  nur die eigenen Projekte, Beispiele, Website und Plugins, die von Hand umgestellt werden.
 
 ## Sicherheit
 
