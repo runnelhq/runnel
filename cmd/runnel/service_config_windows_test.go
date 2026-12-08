@@ -25,9 +25,10 @@ func (s *serviceTest) openService() (*mgr.Mgr, *mgr.Service) {
 	return m, srv
 }
 
-// checkConfig (W48): what services.msc shows – automatic start (delayed), the account
-// and the recovery: restart after 10 s, 1 and 5 minutes, counted again after a day,
-// also when the server ends with an error.
+// checkConfig (W48): what services.msc shows – the start type given to install (the
+// test installs with --start manual, so that a service left behind does not start with
+// Windows), the account and the recovery: restart after 10 s, 1 and 5 minutes, counted
+// again after a day, also when the server ends with an error.
 func (s *serviceTest) checkConfig(account string) {
 	s.t.Helper()
 	m, srv := s.openService()
@@ -36,8 +37,8 @@ func (s *serviceTest) checkConfig(account string) {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	if cfg.StartType != mgr.StartAutomatic || !cfg.DelayedAutoStart || !strings.EqualFold(cfg.ServiceStartName, account) {
-		s.t.Errorf("start type %d, delayed %v, account %q; want automatic, delayed, %s", cfg.StartType, cfg.DelayedAutoStart, cfg.ServiceStartName, account)
+	if cfg.StartType != mgr.StartManual || cfg.DelayedAutoStart || !strings.EqualFold(cfg.ServiceStartName, account) {
+		s.t.Errorf("start type %d, delayed %v, account %q; want manual, %s", cfg.StartType, cfg.DelayedAutoStart, cfg.ServiceStartName, account)
 	}
 	actions, err := srv.RecoveryActions()
 	if err != nil {
