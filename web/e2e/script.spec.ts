@@ -11,7 +11,7 @@ test.describe.configure({ mode: "serial" });
 const workflowPath = "workflows/script-editor.workflow.yaml";
 const workflow = `kind: Workflow
 apiVersion: runnel/v1
-name: script-editor
+description: script-editor
 actions:
   - id: start
     type: core.start
@@ -41,7 +41,7 @@ layout:
 const pipelinePath = "pipelines/script-editor.pipeline.yaml";
 const pipeline = `kind: Pipeline
 apiVersion: runnel/v1
-name: script-editor
+description: script-editor
 transforms:
   - id: rows
     type: core.generate-rows

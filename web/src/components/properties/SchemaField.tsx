@@ -3,6 +3,7 @@ import { useConnectionTypes, type Schema } from "../../catalog";
 import { graphOf, validate, type Action, type KeyValue, type Problem } from "../../workflow";
 import type { ExprContext } from "../../expressions";
 import { useConnections } from "../../reference";
+import { blockLabel, blocksOf, useProjectFiles } from "../../files";
 import { requestHelp } from "../../help";
 import { SecretInput } from "../SecretField";
 import { ExpressionInput, ScriptInput } from "../lazy";
@@ -268,7 +269,7 @@ function ConnectionField(props: {
   const other = (all ?? []).find((c) => c.name === current);
   const help =
     all && fitting.length === 0
-      ? `No connection of type ${types.join(" or ")} in connections/ yet`
+      ? `No connection of type ${types.join(" or ")} in the project yet`
       : props.schema.description;
   // The help of the type of the chosen connection, or of the first type the step accepts (mockup E15f).
   const helpType = other?.type ?? types[0];
@@ -305,7 +306,7 @@ function ConnectionField(props: {
           <option value="">Not set</option>
           {fitting.map((c) => (
             <option key={c.name} value={c.name}>
-              {types.length > 1 ? `${c.name} (${c.type})` : c.name}
+              {types.length > 1 ? `${blockLabel(c.name, c.file)} (${c.type})` : blockLabel(c.name, c.file)}
             </option>
           ))}
           {current !== "" && !known && (
@@ -348,11 +349,15 @@ function ScriptField(props: {
 /**
  * The parameters a called workflow or pipeline declares, as help for with.params
  * (mockup S25a, state "foreach"), e.g. "Declared by total.pipeline.yaml: FILE (required)".
+ * The call names it by name (ADR 0032); its file is found among the files of the project.
+ * Names with ${…} or {{ … }} are known only when the action runs.
  */
 export function useDeclaredParameters(action: Action): string | undefined {
-  const target =
-    action.type === "core.run-workflow" ? action.with?.workflow : action.type === "core.run-pipeline" ? action.with?.pipeline : undefined;
-  const path = typeof target === "string" && !target.includes("${") && !target.includes("{{") ? target : null;
+  const kind = action.type === "core.run-workflow" ? "workflow" : action.type === "core.run-pipeline" ? "pipeline" : null;
+  const target = kind ? action.with?.[kind] : undefined;
+  const files = useProjectFiles();
+  const name = typeof target === "string" && !target.includes("${") && !target.includes("{{") ? target : null;
+  const path = kind && name ? (blocksOf(files, kind).find((b) => b.name === name)?.path ?? null) : null;
   const [declared, setDeclared] = useState<{ path: string; text: string } | null>(null);
   useEffect(() => {
     if (!path) return;

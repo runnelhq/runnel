@@ -4,7 +4,7 @@ import { pluginOf, trustPlugin, usePlugins, type PluginInfo } from "../../plugin
 import type { Setter } from "./types";
 
 /**
- * The plugin of a plugin.yaml (S52b1): loaded again after each save and reconnect; trusting,
+ * The plugin of a <name>.plugin.yaml (S52b1, ADR 0032): loaded again after each save and reconnect; trusting,
  * removing the approval and checking it again update the explorer, the palette and the checks.
  */
 export function usePluginFile(opts: {

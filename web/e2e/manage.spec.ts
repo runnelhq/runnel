@@ -14,18 +14,18 @@ async function menuOf(page: Page, name: string) {
   return page.getByRole("menu", { name: `Actions for ${name}` });
 }
 
-// A new trigger points to the first workflow of the project. Other specs create and delete
-// workflows on the same server at the same time (e.g. call.workflow.yaml), so this one is
-// first by name and stays while the tests run.
-const firstWorkflow = "workflows/0-first.workflow.yaml";
+// A new trigger starts the first workflow of the project by name (ADR 0032). Other specs
+// create and delete workflows on the same server at the same time (e.g. call.workflow.yaml),
+// so this one is first by name and stays while the tests run.
+const firstWorkflow = "workflows/aa-first.workflow.yaml";
 
 test.beforeAll(async ({ request }) => {
-  const text = "kind: Workflow\napiVersion: runnel/v1\nname: 0-first\nactions:\n  - id: start\n    type: core.start\n";
+  const text = "kind: Workflow\napiVersion: runnel/v1\ndescription: first\nactions:\n  - id: start\n    type: core.start\n";
   expect((await request.put(`/api/v1/files/${firstWorkflow}`, { headers: { "If-Match": "*" }, data: text })).ok()).toBe(true);
 });
 
 test.afterAll(async ({ request }) => {
-  for (const f of [firstWorkflow, "workflows/import.workflow.yaml", "workflows/loader.workflow.yaml", "triggers/new-trigger.yaml"]) {
+  for (const f of [firstWorkflow, "workflows/import.workflow.yaml", "workflows/loader.workflow.yaml", "triggers/new-trigger.trigger.yaml"]) {
     await request.delete(`/api/v1/files/${f}`, { headers: { "If-Match": "*" } });
   }
   await request.delete("/api/v1/folders/archive");
@@ -43,11 +43,16 @@ test("creates a workflow from the template and renames it", async ({ page, reque
   // The new file opens; it is a valid workflow with a start action.
   await expect(page.getByRole("tab", { name: /import\.workflow\.yaml/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("node-start")).toBeVisible();
-  expect(await (await request.get("/api/v1/files/workflows/import.workflow.yaml")).text()).toContain("name: import\n");
+  // The name is the file name (ADR 0032): the file has no field name.
+  expect(await (await request.get("/api/v1/files/workflows/import.workflow.yaml")).text()).not.toContain("name:");
 
   // Renaming: a name in use is reported at the field; the tab follows the new name.
   await (await menuOf(page, "import.workflow.yaml")).getByRole("menuitem", { name: /^Rename/ }).click();
   const rename = tree(page).getByRole("textbox", { name: "New name of import.workflow.yaml" });
+  // Names are lowercase letters, digits and "-" (ADR 0032).
+  await rename.fill("Loader");
+  await rename.press("Enter");
+  await expect(tree(page)).toContainText("Use lowercase letters, digits and “-”, starting with a letter");
   await rename.fill("hello");
   await rename.press("Enter");
   await expect(tree(page)).toContainText("workflows/hello.workflow.yaml already exists");
@@ -58,20 +63,31 @@ test("creates a workflow from the template and renames it", async ({ page, reque
   expect((await request.get("/api/v1/files/workflows/import.workflow.yaml")).status()).toBe(404);
 });
 
-// New → Trigger asks for name, type and target (mockup E20, "new"); the trigger starts
-// disabled with the required fields of its type and opens as a form.
+// New → Trigger asks for name, type and the workflow or pipeline it starts, by name
+// (mockup E20, "new"; ADR 0032); the trigger starts disabled with the required fields of
+// its type and opens as a form.
 test("creates a trigger that starts disabled", async ({ page, request }) => {
   await page.goto("/");
   await expect(row(page, "workflows")).toBeVisible();
   await page.getByRole("button", { name: "New", exact: true }).click();
   await page.getByRole("menu", { name: "New" }).getByRole("menuitem", { name: /^Trigger/ }).click();
   const dialog = page.getByRole("dialog", { name: "New trigger" });
-  await expect(dialog.getByRole("combobox", { name: "Target" })).toHaveValue(firstWorkflow);
+  const starts = dialog.getByRole("combobox", { name: "Starts" });
+  await expect(starts).toHaveValue("workflow:aa-first");
+  await expect(starts.locator("option:checked")).toHaveText("aa-first · workflows/");
+  await expect(dialog).toContainText("Creates triggers/new-trigger.trigger.yaml");
+  // The name must be valid and unique among the triggers, in any folder.
+  const name = dialog.getByRole("textbox", { name: "Name" });
+  await name.fill("New_Trigger");
+  await expect(dialog).toContainText("Use lowercase letters, digits and “-”, starting with a letter");
+  await name.fill("greet");
+  await expect(dialog).toContainText("triggers/greet.trigger.yaml already exists");
+  await name.fill("new-trigger");
   await dialog.getByRole("radio", { name: /Interval/ }).click();
   await dialog.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByRole("tab", { name: /new-trigger\.yaml/ })).toBeVisible();
-  const text = await (await request.get("/api/v1/files/triggers/new-trigger.yaml")).text();
-  expect(text).toBe(`kind: Trigger\napiVersion: runnel/v1\nname: new-trigger\ntype: interval\ntarget: ${firstWorkflow}\nenabled: false\nwith:\n  every: 1h\n`);
+  await expect(page.getByRole("tab", { name: /new-trigger\.trigger\.yaml/ })).toBeVisible();
+  const text = await (await request.get("/api/v1/files/triggers/new-trigger.trigger.yaml")).text();
+  expect(text).toBe(`kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: aa-first\nenabled: false\nwith:\n  every: 1h\n`);
   await expect(page.getByTestId("trigger-form").getByRole("switch", { name: "Enabled" })).toHaveAttribute("aria-checked", "false");
   await expect(page.getByTestId("error-count")).toHaveCount(0);
 });
@@ -110,7 +126,7 @@ test("names the files that refer to a workflow before deleting it", async ({ pag
   await (await menuOf(page, "hello.workflow.yaml")).getByRole("menuitem", { name: "Delete" }).click();
   const dialog = page.getByRole("alertdialog", { name: "Delete hello.workflow.yaml?" });
   await expect(dialog.getByTestId("references")).toContainText("triggers/");
-  await expect(dialog.getByTestId("references")).toContainText("– target");
+  await expect(dialog.getByTestId("references")).toContainText("– trigger");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(row(page, "hello.workflow.yaml")).toBeVisible();
 });

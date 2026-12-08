@@ -37,7 +37,7 @@ test("runs a workflow and shows the status of each action", async ({ page }) => 
   await runButton(page).click();
   const dialog = page.getByRole("dialog", { name: "Run run.workflow.yaml" });
   await expect(dialog.getByLabel("Environment")).toHaveValue("");
-  await expect(dialog.getByLabel("Environment").locator("option:checked")).toHaveText("dev (default)");
+  await expect(dialog.getByLabel("Environment").locator("option:checked")).toHaveText("dev · environments/ (default)");
   await expect(dialog.getByLabel("DELAY_A")).toHaveAttribute("placeholder", "2s (default)");
   await runWith(page, { DELAY_B: "oops" });
 
@@ -169,9 +169,9 @@ test("shows the log of the run, waiting actions and the result in the panel", as
   await expect(node(page, "combine")).toHaveAttribute("data-run", "waiting");
   await expect(log).toContainText("waiting for 1 more incoming link (join: all)");
   await expect(page.getByTestId("log-status")).toContainText("✔ Succeeded", { timeout: 10_000 });
-  await expect(log).toContainText('workflow "parallel" started (environment dev)');
+  await expect(log).toContainText('workflow "run" started (environment dev)');
   await expect(log).toContainText("Both branches are done");
-  await expect(log).toContainText('workflow "parallel" succeeded in 2.');
+  await expect(log).toContainText('workflow "run" succeeded in 2.');
 
   // Debug lines can be hidden; the choice is remembered.
   await expect(log.locator('[data-level="debug"]').first()).toBeVisible();
@@ -206,7 +206,7 @@ test("shows the log of the run, waiting actions and the result in the panel", as
 // Fix: an environment created after the editor was opened did not appear in the run dialog
 // ("The project has no environments."), because the project was only loaded at the start.
 test("offers an environment created after opening the editor", async ({ page, request }) => {
-  await request.delete("/api/v1/files/environments/e2e-new.yaml");
+  await request.delete("/api/v1/files/environments/e2e-new.environment.yaml");
   await open(page);
   await page.getByRole("button", { name: "Run with other values" }).click();
   const dialog = page.getByRole("dialog", { name: "Run run.workflow.yaml" });
@@ -218,11 +218,13 @@ test("offers an environment created after opening the editor", async ({ page, re
   const input = page.getByRole("tree").getByRole("textbox", { name: "Name of the new environment" });
   await input.fill("e2e-new");
   await input.press("Enter");
-  await expect(page.getByRole("tab", { name: /e2e-new\.yaml/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: /e2e-new\.environment\.yaml/ })).toHaveAttribute("aria-selected", "true");
+  // <name>.environment.yaml without the field name (ADR 0032).
+  expect(await (await request.get("/api/v1/files/environments/e2e-new.environment.yaml")).text()).toBe("kind: Environment\napiVersion: runnel/v1\nvariables: {}\n");
 
   await page.getByRole("tab", { name: /run\.workflow\.yaml/ }).click();
   await page.getByRole("button", { name: "Run with other values" }).click();
-  await expect(dialog.getByLabel("Environment").locator("option", { hasText: "e2e-new" })).toHaveCount(1);
+  await expect(dialog.getByLabel("Environment").locator("option", { hasText: "e2e-new · environments/" })).toHaveCount(1);
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await request.delete("/api/v1/files/environments/e2e-new.yaml");
+  await request.delete("/api/v1/files/environments/e2e-new.environment.yaml");
 });

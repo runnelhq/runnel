@@ -7,13 +7,13 @@ import { clipboardText } from "./editor";
 test("the explorer shows the project tree", async ({ page }) => {
   await page.goto("/");
   const tree = page.getByRole("tree", { name: "Project files" });
-  for (const name of ["environments", "dev.yaml", "prod.yaml", "workflows", "hello.workflow.yaml", "project.yaml"]) {
+  for (const name of ["environments", "dev.environment.yaml", "prod.environment.yaml", "workflows", "hello.workflow.yaml", "project.yaml"]) {
     await expect(tree.getByText(name, { exact: true })).toBeVisible();
   }
   // Folders come first and can be collapsed.
   await expect(tree.getByRole("treeitem").first()).toContainText("environments");
   await tree.getByText("environments", { exact: true }).click();
-  await expect(tree.getByText("dev.yaml", { exact: true })).toBeHidden();
+  await expect(tree.getByText("dev.environment.yaml", { exact: true })).toBeHidden();
   await expect(page.getByText("No file open")).toBeVisible();
 });
 
@@ -39,15 +39,15 @@ test("opens files in tabs and shows them as highlighted YAML", async ({ page }) 
   await expect(page.getByTestId("file-summary")).toHaveText(/^YAML · UTF-8 · \d+ lines$/);
 
   // A second file opens a second tab; the explorer marks the active file.
-  await page.getByRole("tree").getByText("dev.yaml").click();
+  await page.getByRole("tree").getByText("dev.environment.yaml").click();
   await expect(page.getByRole("tab")).toHaveCount(2);
-  await expect(page.getByTestId("crumbs")).toHaveText("environments / dev.yaml");
+  await expect(page.getByTestId("crumbs")).toHaveText("environments / dev.environment.yaml");
   await expect(page.getByTestId("kind")).toHaveText("Environment");
   // Environments open as a form (E20b) and are edited in the YAML view as well (E10).
   await expect(page.getByText("Read-only")).toHaveCount(0);
   await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect(page.getByTestId("yaml-editor")).toContainText("kind: Environment");
-  await expect(page.getByRole("treeitem", { name: "dev.yaml" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("treeitem", { name: "dev.environment.yaml" })).toHaveAttribute("aria-selected", "true");
 
   // Opening an open file again only switches tabs.
   await page.getByRole("tab", { name: /hello\.workflow\.yaml/ }).click();
@@ -57,8 +57,8 @@ test("opens files in tabs and shows them as highlighted YAML", async ({ page }) 
   // Closing the active tab activates its neighbour; closing the last shows the empty state.
   await page.getByRole("button", { name: "Close hello.workflow.yaml" }).click();
   await expect(page.getByRole("tab")).toHaveCount(1);
-  await expect(page.getByTestId("crumbs")).toHaveText("environments / dev.yaml");
-  await page.getByRole("button", { name: "Close dev.yaml" }).click();
+  await expect(page.getByTestId("crumbs")).toHaveText("environments / dev.environment.yaml");
+  await page.getByRole("button", { name: "Close dev.environment.yaml" }).click();
   await expect(page.getByText("No file open")).toBeVisible();
   await expect(page.getByTestId("file-summary")).toHaveCount(0);
 });
@@ -84,13 +84,13 @@ test("reports a file that no longer exists", async ({ page }) => {
 });
 
 test("shows files saved as UTF-16 (Notepad \"Unicode\")", async ({ page }) => {
-  const text = "kind: Environment\nname: dev\n# Grüße\n";
+  const text = "kind: Environment\ndescription: dev\n# Grüße\n";
   const body = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, "utf16le")]);
-  await page.route("**/api/v1/files/environments/dev.yaml", (route) =>
+  await page.route("**/api/v1/files/environments/dev.environment.yaml", (route) =>
     route.fulfill({ status: 200, contentType: "application/yaml", body }),
   );
   await page.goto("/");
-  await page.getByRole("tree").getByText("dev.yaml").click();
+  await page.getByRole("tree").getByText("dev.environment.yaml").click();
   await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect(page.getByTestId("yaml-editor")).toContainText("# Grüße");
   await expect(page.getByTestId("file-summary")).toHaveText("YAML · UTF-16 LE · 3 lines");
@@ -113,7 +113,7 @@ test("keeps many tabs usable without a scrollbar", async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 });
   await page.goto("/");
   const tree = page.getByRole("tree");
-  const names = ["dev.yaml", "prod.yaml", "answer.yaml", "greet.yaml", "hourly.yaml", "morning.yaml", "answer.workflow.yaml", "collector.workflow.yaml", "hello.workflow.yaml", "parallel.workflow.yaml", "project.yaml"];
+  const names = ["dev.environment.yaml", "prod.environment.yaml", "answer.trigger.yaml", "greet.trigger.yaml", "hourly.trigger.yaml", "morning.trigger.yaml", "answer.workflow.yaml", "collector.workflow.yaml", "hello.workflow.yaml", "parallel.workflow.yaml", "project.yaml"];
   for (const name of names) await tree.getByText(name, { exact: true }).click();
   const bar = page.getByRole("tablist", { name: "Open files" });
   await expect(bar.getByRole("tab")).toHaveCount(names.length);

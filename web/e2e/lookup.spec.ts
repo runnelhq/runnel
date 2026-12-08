@@ -11,7 +11,7 @@ const fileURL = `/api/v1/files/${path}`;
 // Orders get the name of their customer; customers 1 to 3 exist, order 4 has none.
 const withInfo = `kind: Pipeline
 apiVersion: runnel/v1
-name: lookup
+description: lookup
 transforms:
   - id: customers
     type: core.generate-rows
@@ -121,7 +121,7 @@ test("runs with the lookup data and shows its count", async ({ page, request }) 
 test("offers the incoming transforms as left and right of a merge join", async ({ page, request }) => {
   const join = `kind: Pipeline
 apiVersion: runnel/v1
-name: lookup
+description: lookup
 transforms:
   - { id: orders, type: core.generate-rows, with: { count: 2, numberField: id } }
   - { id: customers, type: core.generate-rows, with: { count: 2, numberField: id } }

@@ -10,7 +10,7 @@ test.describe.configure({ mode: "serial" });
 const path = "workflows/runs-list.workflow.yaml";
 const workflow = `kind: Workflow
 apiVersion: runnel/v1
-name: runs-list
+description: runs-list
 parameters:
   - name: WAIT
     default: 0s

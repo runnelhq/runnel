@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { blocksOf, useProjectFiles } from "../../files";
 import { useCatalog } from "../../catalog";
 import type { FileKind } from "../../files";
 import { insertField, useSchema } from "../../reference";
@@ -30,6 +31,10 @@ export function useReference(opts: {
     fileKind === "project" || fileKind === "environment" || fileKind === "trigger" || fileKind === "connection" ? fileKind : null;
   const refSchema = useSchema(refKind);
   const catalog = useCatalog(graphKind ?? "workflow");
+  // Workflows and pipelines are named by name (ADR 0032): offered for workflow:, pipeline: and onError:.
+  const files = useProjectFiles();
+  const workflows = useMemo(() => blocksOf(files, "workflow").map((b) => b.name), [files]);
+  const pipelines = useMemo(() => blocksOf(files, "pipeline").map((b) => b.name), [files]);
   const assist = useMemo<AssistContext>(
     () => ({
       schema: refKind ? refSchema : null,
@@ -37,8 +42,10 @@ export function useReference(opts: {
       steps: graphKind ? (graphKind === "pipeline" ? "transforms" : "actions") : undefined,
       environments: environments ?? [],
       trigger: refKind === "trigger",
+      workflows,
+      pipelines,
     }),
-    [refKind, refSchema, graphKind, catalog, environments],
+    [refKind, refSchema, graphKind, catalog, environments, workflows, pipelines],
   );
   useEffect(() => {
     if (active) onReference?.(refKind && doc ? { path, kind: refKind, text: doc.text } : null);

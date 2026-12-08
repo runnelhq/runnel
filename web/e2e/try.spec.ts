@@ -12,7 +12,7 @@ test.describe.configure({ mode: "serial" });
 const path = "workflows/try.workflow.yaml";
 const workflow = `kind: Workflow
 apiVersion: runnel/v1
-name: try
+description: try
 parameters:
   - name: DRY_RUN
     type: bool

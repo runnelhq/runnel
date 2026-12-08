@@ -11,7 +11,7 @@ const path = "pipelines/lists.pipeline.yaml";
 const fileURL = `/api/v1/files/${path}`;
 const original = `kind: Pipeline
 apiVersion: runnel/v1
-name: lists
+description: lists
 transforms:
   - id: gen
     type: core.generate-rows

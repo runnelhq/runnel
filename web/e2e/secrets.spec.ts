@@ -10,11 +10,11 @@ test.use({ baseURL: "http://127.0.0.1:7395" });
 test.describe.configure({ mode: "serial" });
 
 const files: Record<string, string> = {
-  "environments/dev.yaml":
-    "kind: Environment\napiVersion: runnel/v1\nname: dev\nsecretStore: inline\nvariables:\n  STAGE: development\nsecrets:\n  e2e-db-password: dev-only\n",
-  "environments/test.yaml": "kind: Environment\napiVersion: runnel/v1\nname: test\nsecretStore: env\n",
-  "connections/e2e-db.yaml":
-    "kind: Connection\napiVersion: runnel/v1\nname: e2e-db\ntype: sqlserver\nwith:\n  host: db01.example.local\n  database: ERP\n  password: ${secret:e2e-db-password}\n",
+  "environments/dev.environment.yaml":
+    "kind: Environment\napiVersion: runnel/v1\ndescription: dev\nsecretStore: inline\nvariables:\n  STAGE: development\nsecrets:\n  e2e-db-password: dev-only\n",
+  "environments/test.environment.yaml": "kind: Environment\napiVersion: runnel/v1\ndescription: test\nsecretStore: env\n",
+  "connections/e2e-db.connection.yaml":
+    "kind: Connection\napiVersion: runnel/v1\ndescription: e2e-db\ntype: sqlserver\nwith:\n  host: db01.example.local\n  database: ERP\n  password: ${secret:e2e-db-password}\n",
 };
 
 test.beforeAll(async ({ request }) => {
@@ -44,7 +44,7 @@ async function mockSecrets(page: Page, change: (json: { secrets: { environments:
 
 async function openField(page: Page) {
   await page.goto("/");
-  await page.getByRole("tree").getByText("e2e-db.yaml", { exact: true }).click();
+  await page.getByRole("tree").getByText("e2e-db.connection.yaml", { exact: true }).click();
   const field = page.getByTestId("connection-form").locator('[data-field="with.password"]');
   await expect(field.getByTestId("secret-environments")).toBeVisible();
   return field;
@@ -107,9 +107,9 @@ test("sets, replaces and deletes a value of the local store at the field", async
   await confirm.getByRole("button", { name: "Delete value" }).click();
   await expect(field.getByTestId("secret-state-prod")).toContainText("⚠ prod missing");
 
-  // "Open dev.yaml" opens the file of the plain text.
-  await dev.getByRole("button", { name: "Open dev.yaml" }).click();
-  await expect(page.getByRole("tab", { name: /dev\.yaml/ })).toBeVisible();
+  // "Open dev.environment.yaml" opens the file of the plain text.
+  await dev.getByRole("button", { name: "Open dev.environment.yaml" }).click();
+  await expect(page.getByRole("tab", { name: /dev\.environment\.yaml/ })).toBeVisible();
 });
 
 test("keeps the value and shows the error of the server", async ({ page }) => {
@@ -155,7 +155,7 @@ test("shows all secrets in the form of project.yaml with filters", async ({ page
   // A click shows the uses and per environment what to do.
   await row.click();
   await expect(overview).toContainText("Used in");
-  await expect(overview.getByRole("button", { name: "connections/e2e-db.yaml:8" })).toBeVisible();
+  await expect(overview.getByRole("button", { name: "connections/e2e-db.connection.yaml:8" })).toBeVisible();
   await expect(overview.locator('[data-env="test"]')).toContainText("Runnel cannot set it");
 
   const filter = (name: string) => overview.getByRole("group", { name: "Filter secrets" }).getByRole("button", { name: new RegExp(name) });

@@ -23,7 +23,7 @@ import { PanelsContext, PropertiesWidth, useLayoutWidths, usePanels } from "./pa
 import { LayoutSwitches } from "./components/LayoutSwitches";
 import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
-import { fetchTree, fullPath, kindOf, movedPath, type Entry } from "./files";
+import { blockName, fetchTree, fullPath, kindOf, movedPath, setProjectFiles, type Entry } from "./files";
 import type { RunView } from "./run";
 import { runsTab, useRunningCount } from "./runs";
 import { useTriggers } from "./forms";
@@ -109,7 +109,7 @@ export function App(props: { openFirst?: string }) {
     reloadReference();
   }, []);
   const onDirty = useCallback((path: string, isDirty: boolean) => {
-    if (!isDirty && (path === "project.yaml" || path.startsWith("environments/"))) loadProject();
+    if (!isDirty && (path === "project.yaml" || kindOf(path) === "environment")) loadProject();
     else if (!isDirty) setVarsKey((k) => k + 1);
     setDirty((d) => {
       if (d.has(path) === isDirty) return d;
@@ -203,7 +203,7 @@ export function App(props: { openFirst?: string }) {
   // Variables used but not set: a badge in the file bar of environments and project.yaml.
   const variableWarning = (path: string) => {
     if (!variables) return null;
-    const envs = path === "project.yaml" ? (variables.environments ?? []) : path.startsWith("environments/") ? [path.slice(13).replace(/\.ya?ml$/, "")] : [];
+    const envs = path === "project.yaml" ? (variables.environments ?? []) : kindOf(path) === "environment" ? [blockName(path)] : [];
     const missing = variables.variables.filter((v) => envs.some((e) => missingIn(v, e)));
     // project.yaml also counts the missing values of secrets (mockup S39f).
     const secrets = path === "project.yaml" ? secretsMissing : 0;
@@ -228,6 +228,8 @@ export function App(props: { openFirst?: string }) {
     return out;
   }, [tree]);
   const allFiles = useMemo(() => [...files].sort(), [files]);
+  // Building blocks are found by name in the files of the project (ADR 0032), also where the tree is not at hand.
+  useEffect(() => setProjectFiles(files), [files]);
   const runFiles = useMemo(() => [...files].filter((p) => p.endsWith(".workflow.yaml") || p.endsWith(".pipeline.yaml")).sort(), [files]);
   // The editor starts with the remembered tabs (E35); without any, with the README.md of the
   // project (E17). A file given at the start comes as the active tab.

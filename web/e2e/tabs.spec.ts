@@ -5,7 +5,7 @@ import { clipboardText } from "./editor";
 // the menu of a tab with closing several files and "Reveal in explorer". Against
 // "runnel serve ../examples/hello"; nothing is saved.
 
-const files = ["dev.yaml", "prod.yaml", "answer.yaml", "greet.yaml", "hourly.yaml", "morning.yaml", "hello.workflow.yaml", "parallel.workflow.yaml", "project.yaml"];
+const files = ["dev.environment.yaml", "prod.environment.yaml", "answer.trigger.yaml", "greet.trigger.yaml", "hourly.trigger.yaml", "morning.trigger.yaml", "hello.workflow.yaml", "parallel.workflow.yaml", "project.yaml"];
 
 async function openAll(page: Page) {
   await page.setViewportSize({ width: 1000, height: 800 });
@@ -38,7 +38,7 @@ test("tabs stay readable and the list goes to any open file", async ({ page }) =
 
   // The button opens it too; × closes a file, Esc the list.
   await all.click();
-  await list.getByRole("button", { name: "Close dev.yaml" }).click();
+  await list.getByRole("button", { name: "Close dev.environment.yaml" }).click();
   await expect(list.getByRole("option")).toHaveCount(files.length - 1);
   await page.keyboard.press("Escape");
   await expect(list).toHaveCount(0);
@@ -50,7 +50,7 @@ test("tabs stay readable and the list goes to any open file", async ({ page }) =
 test("Enter right after typing opens the first match", async ({ page }) => {
   await openAll(page);
   const list = page.getByRole("dialog", { name: "Open files" });
-  for (const [typed, name] of [["hel", "hello.workflow.yaml"], ["dev", "dev.yaml"], ["morn", "morning.yaml"]]) {
+  for (const [typed, name] of [["hel", "hello.workflow.yaml"], ["dev", "dev.environment.yaml"], ["morn", "morning.trigger.yaml"]]) {
     await page.keyboard.press("Control+Shift+L");
     await page.keyboard.type(typed, { delay: 0 });
     await page.keyboard.press("Enter");
@@ -68,16 +68,16 @@ test("Enter right after typing opens the first match", async ({ page }) => {
 
 test("the menu of a tab closes others, those to the right and all", async ({ page }) => {
   await openAll(page);
-  await tab(page, "greet.yaml").click({ button: "right" });
-  const menu = page.getByRole("menu", { name: "Actions for greet.yaml" });
+  await tab(page, "greet.trigger.yaml").click({ button: "right" });
+  const menu = page.getByRole("menu", { name: "Actions for greet.trigger.yaml" });
   await expect(menu.getByRole("menuitem", { name: /Close saved/ })).toContainText("9 files");
   await menu.getByRole("menuitem", { name: "Close to the right" }).click();
-  await expect(tabs(page)).toHaveText(["dev.yaml", "prod.yaml", "answer.yaml", "greet.yaml"]);
-  await tab(page, "prod.yaml").click({ button: "right" });
+  await expect(tabs(page)).toHaveText(["dev.environment.yaml", "prod.environment.yaml", "answer.trigger.yaml", "greet.trigger.yaml"]);
+  await tab(page, "prod.environment.yaml").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Close others" }).click();
-  await expect(tabs(page)).toHaveText(["prod.yaml"]);
-  await expect(tab(page, "prod.yaml")).toHaveAttribute("aria-selected", "true");
-  await tab(page, "prod.yaml").click({ button: "right" });
+  await expect(tabs(page)).toHaveText(["prod.environment.yaml"]);
+  await expect(tab(page, "prod.environment.yaml")).toHaveAttribute("aria-selected", "true");
+  await tab(page, "prod.environment.yaml").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Close all" }).click();
   await expect(page.getByText("No file open")).toBeVisible();
 });
@@ -93,17 +93,17 @@ test("closing several files asks only for those with unsaved changes", async ({ 
   await expect(tab(page, "hello.workflow.yaml")).toHaveAttribute("data-dirty", "true");
 
   // Close saved leaves it open.
-  await tab(page, "dev.yaml").click({ button: "right" });
+  await tab(page, "dev.environment.yaml").click({ button: "right" });
   await page.getByRole("menuitem", { name: /Close saved/ }).click();
   await expect(tabs(page)).toHaveText(["hello.workflow.yaml●"]);
 
   // Close all asks for it; Cancel keeps it.
-  await page.getByRole("tree").getByText("dev.yaml", { exact: true }).click();
-  await tab(page, "dev.yaml").click({ button: "right" });
+  await page.getByRole("tree").getByText("dev.environment.yaml", { exact: true }).click();
+  await tab(page, "dev.environment.yaml").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Close all" }).click();
   const ask = page.getByRole("alertdialog", { name: "Save changes?" });
   await expect(ask).toContainText("workflows/hello.workflow.yaml");
-  await expect(tabs(page)).toHaveCount(1); // dev.yaml closed at once
+  await expect(tabs(page)).toHaveCount(1); // dev.environment.yaml closed at once
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(tabs(page)).toHaveCount(1);
   await page.getByRole("button", { name: "All open files (1)" }).click();
@@ -122,7 +122,7 @@ test("reveals a file in the explorer and copies its path", async ({ page }) => {
   await expect(tree.getByText("hello.workflow.yaml", { exact: true })).toBeVisible();
   await expect(tree.getByRole("treeitem", { name: "workflows" })).toHaveAttribute("aria-expanded", "true");
 
-  await tab(page, "dev.yaml").click({ button: "right" });
+  await tab(page, "dev.environment.yaml").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Copy path" }).click();
-  await expect.poll(() => clipboardText(page)).toMatch(/examples[\\/]hello[\\/]environments[\\/]dev\.yaml$/);
+  await expect.poll(() => clipboardText(page)).toMatch(/examples[\\/]hello[\\/]environments[\\/]dev\.environment\.yaml$/);
 });

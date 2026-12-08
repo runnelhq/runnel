@@ -12,7 +12,7 @@ const path = "workflows/expressions.workflow.yaml";
 const fileURL = `/api/v1/files/${path}`;
 const original = `kind: Workflow
 apiVersion: runnel/v1
-name: orders
+description: orders
 parameters:
   - name: ORDERS
     type: int
@@ -261,7 +261,7 @@ test("offers a variable added to project.yaml without reloading the page", async
 const pipelinePath = "pipelines/record-fields.pipeline.yaml";
 const pipeline = `kind: Pipeline
 apiVersion: runnel/v1
-name: record-fields
+description: record-fields
 transforms:
   - id: rows
     type: core.generate-rows

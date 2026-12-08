@@ -24,9 +24,7 @@ export function WorkflowProperties(props: PropertiesProps & { ctx: ExprContext }
       </div>
       <p className="mx-4 mt-0 mb-2 text-xs text-muted-foreground">Nothing selected – properties of the workflow.</p>
       <WorkflowRun {...props} />
-      <Field label="Name" fieldKey="name" required problems={problemsAt(problems, "$", "name")}>
-        {(p) => <TextInput {...p} value={workflow.name ?? ""} onCommit={(v) => onSetWorkflow("name", v || null)} />}
-      </Field>
+      <FileName name={workflow.name} />
       <Field label="Description" fieldKey="description" problems={problemsAt(problems, "$", "description")}>
         {(p) => (
           <TextInput {...p} multiline value={workflow.description ?? ""} onCommit={(v) => onSetWorkflow("description", v || null)} />
@@ -97,9 +95,7 @@ export function PipelineProperties(props: PropertiesProps & { ctx: ExprContext }
         </div>
       </div>
       <p className="mx-4 mt-0 mb-2 text-xs text-muted-foreground">Nothing selected – properties of the pipeline.</p>
-      <Field label="Name" fieldKey="name" required problems={problemsAt(problems, "$", "name")}>
-        {(p) => <TextInput {...p} value={workflow.name ?? ""} onCommit={(v) => onSetWorkflow("name", v || null)} />}
-      </Field>
+      <FileName name={workflow.name} />
       <Field label="Description" fieldKey="description" problems={problemsAt(problems, "$", "description")}>
         {(p) => (
           <TextInput {...p} multiline value={workflow.description ?? ""} onCommit={(v) => onSetWorkflow("description", v || null)} />
@@ -144,9 +140,18 @@ export function PipelineProperties(props: PropertiesProps & { ctx: ExprContext }
   );
 }
 
+/** The name of a workflow or pipeline: its file name (ADR 0032), changed by renaming the file. */
+function FileName(props: { name?: string }) {
+  return (
+    <Field label="Name" fieldKey="name" help="The name of the file; rename it in the explorer">
+      {() => <div className="flex h-7.5 items-center rounded-md border border-dashed border-border px-2 font-mono text-xs text-muted-foreground">{props.name ?? ""}</div>}
+    </Field>
+  );
+}
+
 /**
  * settings.onError (ADR 0027, S72b): the workflow started when a run fails, as a choice of the
- * workflows of the project. In project.yaml empty means none; in a workflow or pipeline empty
+ * workflows of the project by name (ADR 0032), with their folder. In project.yaml empty means none; in a workflow or pipeline empty
  * means the project default and "none" turns it off. A value that is not a workflow of the
  * project stays selectable, so that its problem shows here.
  */
@@ -159,8 +164,8 @@ export function OnErrorField(props: {
 }) {
   const { kind, value = "", choices } = props;
   const own = kind !== "project";
-  const workflows = (choices?.workflows ?? []).filter((w) => w !== choices?.self);
-  const options = value && !(own && value === "none") && !workflows.includes(value) ? [value, ...workflows] : workflows;
+  const workflows = (choices?.workflows ?? []).filter((w) => w.path !== choices?.self);
+  const options = value && !(own && value === "none") && !workflows.some((w) => w.name === value) ? [{ name: value, path: "", folder: "" }, ...workflows] : workflows;
   const help = own
     ? `Workflow started when a run of this ${kind} fails (not for runs in the editor). Project default: the one of project.yaml`
     : "Workflow started when a run fails (not for runs in the editor); it gets the FAILED_… parameters it declares";
@@ -182,8 +187,8 @@ export function OnErrorField(props: {
             <option value="">None</option>
           )}
           {options.map((w) => (
-            <option key={w} value={w}>
-              {w}
+            <option key={w.path || w.name} value={w.name}>
+              {w.folder ? `${w.name} · ${w.folder}/` : w.name}
             </option>
           ))}
         </select>

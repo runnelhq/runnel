@@ -11,14 +11,14 @@ test.describe.configure({ mode: "serial" });
 const fail = "workflows/e2e-onerror-fail.workflow.yaml";
 const report = "workflows/e2e-onerror-report.workflow.yaml";
 const pipeline = "pipelines/e2e-onerror.pipeline.yaml";
-const trigger = "triggers/e2e-onerror.yaml";
+const trigger = "triggers/e2e-onerror.trigger.yaml";
 
 const files: Record<string, string> = {
   [fail]: `kind: Workflow
 apiVersion: runnel/v1
-name: e2e-onerror-fail
+description: e2e-onerror-fail
 settings:
-  onError: workflows/e2e-missing.workflow.yaml
+  onError: e2e-missing
 actions:
   - id: start
     type: core.start
@@ -31,7 +31,7 @@ links:
 `,
   [report]: `kind: Workflow
 apiVersion: runnel/v1
-name: e2e-onerror-report
+description: e2e-onerror-report
 parameters:
   - name: FAILED_RUN
 actions:
@@ -46,7 +46,7 @@ links:
 `,
   [pipeline]: `kind: Pipeline
 apiVersion: runnel/v1
-name: e2e-onerror
+description: e2e-onerror
 transforms:
   - { id: gen, type: core.generate-rows, with: { count: 1 } }
   - { id: done, type: core.dummy }
@@ -84,12 +84,12 @@ test("sets the error workflow of the project in project.yaml", async ({ page }) 
   const select = field.getByRole("combobox");
   await expect(select).toHaveValue("");
   await expect(select.locator("option").first()).toHaveText("None");
-  // The workflows of the project, no pipelines.
-  await expect(select.locator("option", { hasText: "workflows/on-error.workflow.yaml" })).toHaveCount(1);
-  await expect(select.locator("option", { hasText: pipeline })).toHaveCount(0);
+  // The workflows of the project by name, with their folder (ADR 0032); no pipelines.
+  await expect(select.locator("option[value='on-error']")).toHaveText("on-error · workflows/");
+  await expect(select.locator("option", { hasText: "e2e-onerror · pipelines/" })).toHaveCount(0);
 
-  await select.selectOption("workflows/on-error.workflow.yaml");
-  await expect.poll(() => yaml(page, "Form")).toContain("settings:\n  onError: workflows/on-error.workflow.yaml\n");
+  await select.selectOption("on-error");
+  await expect.poll(() => yaml(page, "Form")).toContain("settings:\n  onError: on-error\n");
   await field.getByRole("combobox").selectOption("");
   await expect.poll(() => yaml(page, "Form")).not.toContain("onError");
 });
@@ -100,18 +100,18 @@ test("sets the error workflow of a workflow, with its problem at the field", asy
   const field = panel.locator('[data-field="settings.onError"]');
   const select = field.getByRole("combobox");
   // The file is missing: the value stays selectable and the problem shows at the field.
-  await expect(select).toHaveValue("workflows/e2e-missing.workflow.yaml");
-  await expect(field.getByRole("alert")).toContainText("error workflow workflows/e2e-missing.workflow.yaml not found");
+  await expect(select).toHaveValue("e2e-missing");
+  await expect(field.getByRole("alert")).toContainText('onError: unknown workflow "e2e-missing"');
   // The project sets none; the workflow itself is not offered.
   await expect(select.locator("option").nth(0)).toHaveText("Project default (none)");
   await expect(select.locator("option").nth(1)).toHaveText("None");
-  await expect(select.locator("option", { hasText: fail })).toHaveCount(0);
+  await expect(select.locator("option", { hasText: "e2e-onerror-fail" })).toHaveCount(0);
 
   await select.selectOption("none");
   await expect.poll(() => yaml(page, "Canvas")).toContain("settings:\n  onError: none\nactions:\n");
   await expect(field.getByRole("alert")).toHaveCount(0);
-  await field.getByRole("combobox").selectOption(report);
-  await expect.poll(() => yaml(page, "Canvas")).toContain(`settings:\n  onError: ${report}\nactions:\n`);
+  await field.getByRole("combobox").selectOption("e2e-onerror-report");
+  await expect.poll(() => yaml(page, "Canvas")).toContain("settings:\n  onError: e2e-onerror-report\nactions:\n");
   await field.getByRole("combobox").selectOption("");
   await expect.poll(() => yaml(page, "Canvas")).not.toContain("settings:");
 });
@@ -128,8 +128,8 @@ test("sets the error workflow of a pipeline", async ({ page }) => {
 // runs every second until the error run is there (the server picks it up within 5 s).
 test("links a failed run and the run of its error workflow in the list of runs", async ({ page, request }) => {
   const put = (path: string, data: string) => request.put(`/api/v1/files/${path}`, { headers: { "If-Match": "*" }, data });
-  await put(fail, files[fail].replace("workflows/e2e-missing.workflow.yaml", report));
-  await put(trigger, `kind: Trigger\napiVersion: runnel/v1\nname: e2e-onerror\ntype: interval\ntarget: ${fail}\nwith:\n  every: 1s\n`);
+  await put(fail, files[fail].replace("e2e-missing", "e2e-onerror-report"));
+  await put(trigger, "kind: Trigger\napiVersion: runnel/v1\ntype: interval\nworkflow: e2e-onerror-fail\nwith:\n  every: 1s\n");
   type Run = { parent?: string; status: string };
   const errorRuns = async () => {
     const res = await request.get(`/api/v1/runs?${new URLSearchParams({ path: report, trigger: "error" })}`);

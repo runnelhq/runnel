@@ -13,7 +13,7 @@ const pipeline = "pipelines/insert.pipeline.yaml";
 const original = readFileSync(new URL("../../examples/hello/workflows/parallel.workflow.yaml", import.meta.url), "utf8");
 const pipelineText = `kind: Pipeline
 apiVersion: runnel/v1
-name: insert
+description: insert
 transforms:
   - { id: gen, type: core.generate-rows, with: { count: 1 } }
   - { id: out, type: core.dummy }

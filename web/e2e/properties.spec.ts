@@ -211,7 +211,10 @@ test("shows and changes the properties of a link", async ({ page }) => {
 test("shows and changes the properties of the workflow", async ({ page }) => {
   await open(page);
   const wf = panel(page).getByTestId("workflow-properties");
-  await expect(field(page, "name").getByRole("textbox")).toHaveValue("parallel");
+  // The name is the file name (ADR 0032): shown, changed by renaming the file.
+  await expect(field(page, "name")).toContainText("properties");
+  await expect(field(page, "name")).toContainText("rename it in the explorer");
+  await expect(field(page, "name").getByRole("textbox")).toHaveCount(0);
   await expect(wf).toContainText("DELAY_A");
   await expect(wf).toContainText("string · optional");
 
@@ -222,13 +225,10 @@ test("shows and changes the properties of the workflow", async ({ page }) => {
   await expect(field(page, "settings.maxConcurrentRuns").getByRole("alert")).toContainText("whole number of 1 or more");
   await field(page, "settings.maxConcurrentRuns").getByRole("textbox").fill("1");
   await field(page, "settings.maxConcurrentRuns").getByRole("textbox").blur();
-  await expect.poll(() => yaml(page)).toContain("name: parallel\ndescription: Two branches\n");
+  await expect.poll(() => yaml(page)).toContain("apiVersion: runnel/v1\ndescription: Two branches\n");
+  expect(await yaml(page)).not.toMatch(/^name:/m);
   expect(await yaml(page)).toContain("settings:\n  maxConcurrentRuns: 1\nactions:\n");
 
-  // An empty name is reported at the field.
-  await field(page, "name").getByRole("textbox").fill("");
-  await field(page, "name").getByRole("textbox").blur();
-  await expect(field(page, "name").getByRole("alert")).toContainText('missing required field "name"');
 });
 
 test("lists the problems below the canvas and jumps to the field", async ({ page }) => {

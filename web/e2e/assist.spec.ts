@@ -7,7 +7,7 @@ import { editorText } from "./editor";
 test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
-const trigger = "triggers/e2e-assist.yaml";
+const trigger = "triggers/e2e-assist.trigger.yaml";
 const workflow = "workflows/e2e-assist.workflow.yaml";
 
 test.beforeEach(async ({ request }) => {
@@ -15,9 +15,9 @@ test.beforeEach(async ({ request }) => {
     headers: { "If-Match": "*" },
     data: `kind: Trigger
 apiVersion: runnel/v1
-name: e2e-assist
+description: e2e-assist
 type: cron
-target: workflows/hello.workflow.yaml
+workflow: hello
 with:
   schedule: "0 7 * * *"
 `,
@@ -26,7 +26,7 @@ with:
     headers: { "If-Match": "*" },
     data: `kind: Workflow
 apiVersion: runnel/v1
-name: e2e-assist
+description: e2e-assist
 actions:
   - id: start
     type: core.start
@@ -65,7 +65,7 @@ const settle = (page: Page) => page.waitForTimeout(100);
 const options = (page: Page) => page.locator(".cm-tooltip.rx-complete li .cm-completionLabel");
 
 test("a trigger suggests the fields not set yet and their values", async ({ page }) => {
-  await open(page, "e2e-assist.yaml");
+  await open(page, "e2e-assist.trigger.yaml");
   // Under with:, typing suggests the fields of with:; schedule is set already.
   await endOf(page, 7);
   await page.keyboard.press("Enter");
@@ -92,7 +92,7 @@ test("a trigger suggests the fields not set yet and their values", async ({ page
   await page.keyboard.press("Enter");
   await page.keyboard.press("Control+Space");
   await expect(options(page)).toContainText(["environment", "params"]);
-  await expect(options(page)).not.toContainText(["name"]);
+  await expect(options(page)).not.toContainText(["description"]);
   await page.keyboard.type("envi");
   await expect(options(page)).toHaveText(["environment"]);
   await settle(page);
@@ -104,8 +104,22 @@ test("a trigger suggests the fields not set yet and their values", async ({ page
   await expect.poll(() => editorText(page)).toContain("\nenvironment: \nwith:");
 });
 
+// Triggers name what they start by name (ADR 0032): the names of the workflows are offered.
+test("a trigger suggests the names of the workflows", async ({ page }) => {
+  await open(page, "e2e-assist.trigger.yaml");
+  await endOf(page, 5);
+  for (let i = 0; i < "hello".length; i++) await page.keyboard.press("Backspace");
+  await page.keyboard.press("Control+Space");
+  await expect(options(page)).toContainText(["answer", "hello", "on-error"]);
+  await page.keyboard.type("paral");
+  await expect(options(page)).toHaveText(["parallel"]);
+  await settle(page);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => editorText(page)).toContain("\nworkflow: parallel\n");
+});
+
 test("hover describes a field", async ({ page }) => {
-  await open(page, "e2e-assist.yaml");
+  await open(page, "e2e-assist.trigger.yaml");
   await page.getByTestId("yaml-editor").getByText("schedule", { exact: true }).hover();
   const tip = page.getByTestId("yaml-hover");
   await expect(tip).toContainText("schedule · text");

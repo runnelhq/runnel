@@ -12,18 +12,18 @@ test.describe.configure({ mode: "serial" });
 const path = "workflows/params.workflow.yaml";
 const original = readFileSync(new URL("../../examples/hello/workflows/parallel.workflow.yaml", import.meta.url), "utf8");
 
-// A workflow that calls hello.workflow.yaml (parameter GREETING).
+// A workflow that calls hello by name (parameter GREETING; ADR 0032).
 const callPath = "workflows/call.workflow.yaml";
 const call = `kind: Workflow
 apiVersion: runnel/v1
-name: call
+description: call
 actions:
   - id: start
     type: core.start
   - id: greet
     type: core.run-workflow
     with:
-      workflow: workflows/hello.workflow.yaml
+      workflow: hello
 links:
   - { from: start, to: greet }
 layout:
@@ -165,7 +165,7 @@ test("repeats an action for each entry and gives parameters to a sub-workflow", 
   await params.getByTestId("map-value-0").getByRole("textbox").fill("Moin");
   await params.getByTestId("map-value-0").getByRole("textbox").blur();
   await expect.poll(() => yaml(page)).toContain(
-    '      workflow: workflows/hello.workflow.yaml\n      params:\n        GREETING: Moin\n    forEach: "{{ [1, 2, 3] }}"\n    parallel: 2\n    continueOnEntryError: true\n',
+    '      workflow: hello\n      params:\n        GREETING: Moin\n    forEach: "{{ [1, 2, 3] }}"\n    parallel: 2\n    continueOnEntryError: true\n',
   );
   await page.getByTestId("node-greet").click();
   await params.getByRole("button", { name: "Remove GREETING" }).click();
@@ -175,13 +175,13 @@ test("repeats an action for each entry and gives parameters to a sub-workflow", 
 test("pipelines have parameters, but no outputs", async ({ page, request }) => {
   await request.put("/api/v1/files/pipelines/params.pipeline.yaml", {
     headers: { "If-Match": "*" },
-    data: "kind: Pipeline\napiVersion: runnel/v1\nname: p\ntransforms:\n  - id: gen\n    type: core.generate-rows\n    with:\n      count: 3\n",
+    data: "kind: Pipeline\napiVersion: runnel/v1\ndescription: p\ntransforms:\n  - id: gen\n    type: core.generate-rows\n    with:\n      count: 3\n",
   });
   await open(page, "params.pipeline.yaml", "node-gen");
   await expect(panel(page).getByRole("button", { name: /^Outputs/ })).toHaveCount(0);
   await panel(page).getByRole("button", { name: "+ Add parameter" }).click();
   await expect(field(page, "parameters[0].name").getByRole("textbox")).toHaveValue("PARAM_1");
-  expect(await yaml(page)).toContain("name: p\nparameters:\n  - name: PARAM_1\ntransforms:");
+  expect(await yaml(page)).toContain("description: p\nparameters:\n  - name: PARAM_1\ntransforms:");
 });
 
 // Values typed before the server has answered the previous change are kept (a slow

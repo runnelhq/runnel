@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isYAML, kindOf } from "../files";
+import { blockName, blocksOf, isYAML, kindOf } from "../files";
 import { graphOf, type GraphKind } from "../workflow";
 import type { Selection } from "./Canvas";
 import type { BottomTab } from "./BottomPanel";
@@ -105,7 +105,7 @@ export function FileView(props: {
   const isTrigger = fileKind === "trigger";
   const settingsKind = fileKind === "environment" || fileKind === "project" ? fileKind : null;
   // Connections, triggers, environments and project.yaml open as a form (mockups S39b,
-  // E20), plugin.yaml as the overview of its plugin (S52b1); "canvas" is the form there.
+  // E20), <name>.plugin.yaml as the overview of its plugin (S52b1); "canvas" is the form there.
   const isForm = isConnection || isTrigger || settingsKind !== null || isPlugin;
   // The fields of the properties panel and the forms are loaded on demand; starting early,
   // they are usually there when they are shown.
@@ -124,7 +124,7 @@ export function FileView(props: {
   // The choices of settings.onError (S72b): the workflows of the project and that of project.yaml.
   const projectOnError = props.project?.onError;
   const onErrorChoices = useMemo<OnErrorChoices>(
-    () => ({ workflows: [...(props.files ?? noFiles)].filter((p) => p.endsWith(".workflow.yaml")).sort(), project: projectOnError, self: path }),
+    () => ({ workflows: blocksOf(props.files ?? noFiles, "workflow"), project: projectOnError, self: path }),
     [props.files, projectOnError, path],
   );
 
@@ -271,7 +271,7 @@ export function FileView(props: {
         openProblems={editsText ? () => setBottomTab("problems") : undefined}
       >
         {isGraph && <RunButtons running={runs.running} onRun={requestRun} onCancel={() => void runs.cancelRun()} />}
-        {isConnection && <TestButton name={path.split("/").pop()!.replace(/\.yaml$/, "")} type={connectionType} onResult={setTestResult} />}
+        {isConnection && <TestButton name={blockName(path)} type={connectionType} onResult={setTestResult} />}
         {isPlugin && pluginInfo && (
           <PluginActions
             info={pluginInfo}

@@ -25,7 +25,7 @@ export function PluginView(props: {
   if (p === null) {
     return (
       <div className="grid flex-1 place-items-center p-8 text-center text-xs text-muted-foreground" role="alert">
-        {props.error ?? "The plugin cannot be read; check its plugin.yaml in the YAML view."}
+        {props.error ?? "The plugin cannot be read; check its .plugin.yaml file in the YAML view."}
       </div>
     );
   }

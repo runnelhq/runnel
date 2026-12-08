@@ -586,7 +586,7 @@ function ConnectionReference(props: { c: ConnectionType; scroller: RefObject<HTM
   if (c.example)
     parts.push({
       title: "Example",
-      sub: <span className="font-mono">connections/&lt;name&gt;.yaml</span>,
+      sub: <span className="font-mono">&lt;name&gt;.connection.yaml</span>,
       body: <Example snippet={c.example} type={c.type} />,
     });
 

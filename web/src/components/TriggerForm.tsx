@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { categoryColor, type Schema } from "../catalog";
 import { useReference, type ExprContext } from "../expressions";
+import { blockLabelOf, blocksOf } from "../files";
 import { useForm, useFormChange, useTriggers, type FieldChange, type TriggerData } from "../forms";
 import { useSchema, useVariables } from "../reference";
 import { graphOf, validate, type Parameter, type Problem } from "../workflow";
@@ -14,8 +15,8 @@ import { SignatureFields, SignatureHelp, signaturePaths } from "./TriggerSignatu
 /**
  * A trigger file as a form (mockup E20, design/mockups/e20-forms.html): the type as
  * cards, the fields of the type from the schema (x-runnel-variants) in sections, the
- * schedule in words with the next times, target and environment as a choice, the
- * parameters of the target as a table; the state on the server (next and last run) in
+ * schedule in words with the next times, the workflow or pipeline it starts (by name,
+ * ADR 0032) and the environment as a choice, the parameters of the target as a table; the state on the server (next and last run) in
  * the head. Each change goes through POST /forms/edit, which changes only its line.
  */
 
@@ -29,13 +30,59 @@ export const triggerKinds: [type: string, label: string, text: string][] = [
 
 const noParams: ExprContext["params"] = [];
 
+/** A workflow or pipeline a trigger can start: value "workflow:<name>" or "pipeline:<name>", with its folder. */
+export interface TargetChoice {
+  value: string;
+  kind: "workflow" | "pipeline";
+  name: string;
+  folder: string;
+}
+
+/** The workflows and pipelines of the project as choices of what a trigger starts. */
+export function targetChoices(files: Iterable<string>): TargetChoice[] {
+  const list = [...files];
+  return (["workflow", "pipeline"] as const).flatMap((kind) => blocksOf(list, kind).map((b) => ({ value: `${kind}:${b.name}`, kind, name: b.name, folder: b.folder })));
+}
+
+/** The kind and name of a choice value ("workflow:import" → ["workflow", "import"]). */
+export function splitTarget(value: string): ["workflow" | "pipeline", string] {
+  const i = value.indexOf(":");
+  return [value.slice(0, i) === "pipeline" ? "pipeline" : "workflow", value.slice(i + 1)];
+}
+
+/** The text of a choice: the name, and the folder as additional text. */
+export const targetLabel = (c: { name: string; folder: string }) => (c.folder ? `${c.name} · ${c.folder}/` : c.name);
+
+/** The choices grouped by kind, Workflows first. */
+export function TargetOptions(props: { choices: TargetChoice[] }) {
+  return (
+    <>
+      {(["workflow", "pipeline"] as const).map((kind) => {
+        const list = props.choices.filter((c) => c.kind === kind);
+        return (
+          list.length > 0 && (
+            <optgroup key={kind} label={kind === "workflow" ? "Workflows" : "Pipelines"}>
+              {list.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {targetLabel(c)}
+                </option>
+              ))}
+            </optgroup>
+          )
+        );
+      })}
+    </>
+  );
+}
+
+
 export function TriggerForm(props: {
   path: string;
   text: string;
   /** Whether the text is saved: the server knows only the saved trigger. */
   saved: boolean;
   problems: Problem[];
-  /** Files of the project, for the choice of the target. */
+  /** Files of the project, for the choice of the workflow or pipeline. */
   files: Set<string>;
   onText: (text: string) => void;
   onError: (message: string) => void;
@@ -110,7 +157,14 @@ export function TriggerForm(props: {
           <div className="min-w-0">
             <h2 className="m-0 text-lg font-semibold">{data.name}</h2>
             <div className="text-xs text-muted-foreground">
-              {kind?.[1] ?? data.type} · starts <span className="font-mono">{data.target}</span>
+              {kind?.[1] ?? data.type} · starts{" "}
+              {data.workflow || data.pipeline ? (
+                <>
+                  {data.workflow ? "workflow" : "pipeline"} <span className="font-mono">{data.workflow || data.pipeline}</span>
+                </>
+              ) : (
+                "nothing yet"
+              )}
             </div>
           </div>
           <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-xs font-medium">
@@ -459,9 +513,15 @@ function TargetSection(props: {
 }) {
   const { data } = props;
   const vars = useVariables(null);
-  const params = useTargetParameters(data.target);
-  const targets = [...props.files].filter((f) => /\.(workflow|pipeline)\.yaml$/.test(f)).sort();
-  if (data.target && !targets.includes(data.target)) targets.unshift(data.target);
+  // The trigger names a workflow or pipeline (ADR 0032); its file comes from the files of the project.
+  const kind = data.workflow ? "workflow" : data.pipeline ? "pipeline" : null;
+  const name = data.workflow || data.pipeline || "";
+  const targetFile = kind ? blocksOf(props.files, kind).find((b) => b.name === name)?.path : undefined;
+  const params = useTargetParameters(targetFile ?? "");
+  const choices = targetChoices(props.files);
+  const value = kind ? `${kind}:${name}` : "";
+  // A name that is no workflow or pipeline of the project stays selectable, so that its problem shows here.
+  const unknown = kind !== null && !choices.some((c) => c.value === value);
   const envs = vars?.environments ?? [];
   // Parameters of the target, then those given here that it does not declare.
   const rows: { name: string; info?: Parameter }[] = (params ?? []).map((p) => ({ name: p.name, info: p }));
@@ -471,20 +531,26 @@ function TargetSection(props: {
   return (
     <Section title="Target">
       <div className="grid grid-cols-[1fr_180px]">
-        <Field label="Workflow or pipeline" fieldKey="target" required problems={props.at("$.target")}>
+        <Field label="Starts" fieldKey={kind ?? "workflow"} required problems={[...props.at("$.workflow"), ...props.at("$.pipeline")]}>
           {(f) => (
             <div className="flex gap-1.5">
-              <select id={f.id} value={data.target} onChange={(e) => props.onChange({ field: "target", value: e.target.value })} className={inputClass(f.invalid, true) + " cursor-pointer"}>
-                {targets.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
+              <select
+                id={f.id}
+                value={value}
+                onChange={(e) => {
+                  const [k, n] = splitTarget(e.target.value);
+                  props.onChange({ field: k, value: n });
+                }}
+                className={inputClass(f.invalid, true) + " cursor-pointer"}
+              >
+                {!kind && <option value="">Choose a workflow or pipeline</option>}
+                {unknown && <option value={value}>{name} (not found)</option>}
+                <TargetOptions choices={choices} />
               </select>
-              {props.onOpenFile && props.files.has(data.target) && (
+              {props.onOpenFile && targetFile && (
                 <button
                   type="button"
-                  onClick={() => props.onOpenFile!(data.target)}
+                  onClick={() => props.onOpenFile!(targetFile)}
                   className="inline-flex h-7.5 shrink-0 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
                 >
                   Open
@@ -499,7 +565,7 @@ function TargetSection(props: {
               <option value="">Default</option>
               {[...new Set([...envs, ...(data.environment ? [data.environment] : [])])].map((e) => (
                 <option key={e} value={e}>
-                  {e}
+                  {blockLabelOf("environment", e, props.files)}
                 </option>
               ))}
             </select>
@@ -560,7 +626,7 @@ function TargetSection(props: {
             </tbody>
           </table>
         )}
-        {data.target && <div className="mt-1 text-2xs text-muted-foreground">The parameters of {data.target.split("/").pop()}; empty: its default</div>}
+        {name && <div className="mt-1 text-2xs text-muted-foreground">The parameters of {name}; empty: its default</div>}
       </div>
     </Section>
   );

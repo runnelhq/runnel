@@ -70,7 +70,7 @@ test("shows a pipeline as a graph with data and error links", async ({ page }) =
   await expect(page.getByTestId("node-types").locator(".react-flow__handle.target")).toHaveCount(1);
   // Without a selection, the panel shows the pipeline.
   await expect(panel(page).getByTestId("pipeline-properties")).toBeVisible();
-  await expect(field(page, "name").getByRole("textbox")).toHaveValue("customers");
+  await expect(field(page, "name")).toContainText("canvas"); // the file name (ADR 0032)
   await expect(panel(page)).toContainText("BATCH");
 
   // The palette lists the transforms by category.
@@ -396,7 +396,7 @@ test("shows the fields of the incoming records and of the links", async ({ page,
 // A pipeline whose filter fails on some records: they go over the error link.
 const checks = `kind: Pipeline
 apiVersion: runnel/v1
-name: checks
+description: checks
 transforms:
   - { id: gen, type: core.generate-rows, with: { count: 5, numberField: n } }
   - id: check

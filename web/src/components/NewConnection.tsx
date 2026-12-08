@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useConnectionTypes, type ConnectionType, type Schema } from "../catalog";
+import { blockNameProblem } from "../files";
 import { usePluginVersion, type HelpKind } from "../help";
 import { useSchema } from "../reference";
 import { Dialog } from "./Dialog";
@@ -13,7 +14,15 @@ import { ConnectionIcon, PlugIcon } from "./Icons";
  * fields of the type with their examples, the form shows the rest. "?" on a card and F1
  * show the help of the type beside the dialog.
  */
-export function NewConnectionDialog(props: { exists: (path: string) => boolean; onCreate: (path: string, text: string) => Promise<string | null>; onCancel: () => void }) {
+export function NewConnectionDialog(props: {
+  /** The folder of the new file ("" for the project folder). */
+  dir: string;
+  exists: (path: string) => boolean;
+  /** The file of another connection with the name of path, if any (names are unique per kind, ADR 0032). */
+  sameName: (path: string) => string | undefined;
+  onCreate: (path: string, text: string) => Promise<string | null>;
+  onCancel: () => void;
+}) {
   const schema = useSchema("connection");
   const variants = schema?.properties?.with?.["x-runnel-variants"] ?? {};
   const catalog = useConnectionTypes();
@@ -22,9 +31,9 @@ export function NewConnectionDialog(props: { exists: (path: string) => boolean; 
   const [type, setType] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [help, setHelp] = useState<{ type: string; kind: HelpKind } | null>(null);
-  const path = `connections/${name}.yaml`;
-  const valid = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name);
-  const problem = !valid ? "Use letters, digits, “-”, “_” and “.”" : props.exists(path) ? `${path} already exists` : error;
+  const path = `${props.dir ? props.dir + "/" : ""}${name}.connection.yaml`;
+  const other = props.sameName(path);
+  const problem = blockNameProblem(name) ?? (props.exists(path) ? `${path} already exists` : other ? `A connection named ${name} already exists: ${other}` : error);
   const create = async () => {
     if (!type || problem) return;
     setError(await props.onCreate(path, connectionTemplate(name, type, variants[type])));
@@ -175,7 +184,8 @@ function TypeCard(props: { c: ConnectionType; checked: boolean; onCheck: () => v
 
 /** The text of a new connection: its required fields with their examples. */
 export function connectionTemplate(name: string, type: string, variant: Schema | undefined): string {
-  const lines = [`kind: Connection`, `apiVersion: runnel/v1`, `name: ${name}`, `type: ${type}`];
+  // The name is the file name (ADR 0032); it is used for the example of sqlite only.
+  const lines = [`kind: Connection`, `apiVersion: runnel/v1`, `type: ${type}`];
   const required = variant?.required ?? [];
   if (required.length > 0) {
     lines.push("with:");

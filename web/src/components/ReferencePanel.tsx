@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { blockFile, blockName } from "../files";
 import { matches } from "../shortcuts";
 import type { Schema } from "../catalog";
 import {
@@ -46,7 +47,7 @@ export function ReferencePanel(props: {
   const [tab, setTab] = useState<"fields" | "variables">(target.kind === "environment" ? "variables" : "fields");
   useEffect(() => setTab(target.kind === "environment" ? "variables" : "fields"), [target.path, target.kind]);
   const showVars = hasVariables && tab === "variables";
-  const env = target.kind === "environment" ? target.path.replace(/^.*\//, "").replace(/\.ya?ml$/, "") : "";
+  const env = target.kind === "environment" ? blockName(target.path) : "";
 
   return (
     <section aria-label={showVars ? "Variables" : "Reference"} className="flex min-h-40 flex-1 flex-col border-t border-sidebar-border">
@@ -329,7 +330,7 @@ function Variables(props: { info: VariablesInfo | null; env: string; onAction: (
   if (!info) return <p className="mx-4 text-xs text-muted-foreground">Loading the variables…</p>;
   const envs = info.environments ?? [];
   const cell = (v: VariableInfo, e: string) => {
-    if (v.environments[e]) return <span className="font-bold text-success" title={`set in environments/${e}.yaml`}>●</span>;
+    if (v.environments[e]) return <span className="font-bold text-success" title={`set in ${blockFile("environment", e)}`}>●</span>;
     if (missingIn(v, e)) return <span className="font-bold text-warning" title={`used, but not set for ${e}`}>⚠</span>;
     if (v.project) return <span className="text-muted-foreground" title="from project.yaml">↑</span>;
     return <span className="text-muted-foreground" title="not set">–</span>;
@@ -456,10 +457,10 @@ function VariableRow(props: {
               {addTo && (
                 <button
                   type="button"
-                  onClick={() => props.onAction({ op: "addVariable", path: `environments/${addTo}.yaml`, name: v.name })}
+                  onClick={() => props.onAction({ op: "addVariable", path: blockFile("environment", addTo), name: v.name })}
                   className="inline-flex h-6 cursor-pointer items-center rounded-md border border-primary bg-primary px-2 text-2xs font-medium text-primary-foreground"
                 >
-                  + Add to {env === addTo ? `${addTo}.yaml` : `environments/${addTo}.yaml`}
+                  + Add to {env === addTo ? `${addTo}.environment.yaml` : blockFile("environment", addTo)}
                 </button>
               )}
             </div>

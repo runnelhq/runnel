@@ -19,7 +19,7 @@ const yaml = async (page: Page) => {
 };
 
 test("edits the variables and secrets of an environment", async ({ page }) => {
-  const form = await open(page, "prod.yaml");
+  const form = await open(page, "prod.environment.yaml");
   await expect(form.getByRole("heading", { name: "prod" })).toBeVisible();
   await expect(form.locator('[data-field="name"]')).toContainText("rename it in the explorer");
   // TARGET is set in project.yaml too: its value there is shown as overridden.

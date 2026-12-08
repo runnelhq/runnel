@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { blockFile, blockLabelOf } from "../files";
 import type { ProjectInfo } from "../api";
 import type { RunSettings } from "../run";
 import type { Parameter } from "../workflow";
@@ -74,7 +75,7 @@ export function RunDialog(props: {
             {def === "" && <option value="">No environment</option>}
             {envs.map((e) => (
               <option key={e} value={e === def ? "" : e}>
-                {e === def ? `${e} (default)` : e}
+                {e === def ? `${blockLabelOf("environment", e)} (default)` : blockLabelOf("environment", e)}
               </option>
             ))}
           </select>
@@ -82,7 +83,7 @@ export function RunDialog(props: {
           <p className="mt-0 text-xs">The project has no environments.</p>
         )}
         {envs.length > 0 && (
-          <div className="mt-1 text-2xs">Variables of environments/{environment || def || "…"}.yaml</div>
+          <div className="mt-1 text-2xs">Variables of {environment || def ? blockFile("environment", environment || def) : "the environment"}</div>
         )}
         {props.parameters.length > 0 && <h3 className="mt-4 mb-2 text-xs font-semibold text-foreground">Parameters</h3>}
         {props.parameters.map((p) => {
