@@ -46,6 +46,11 @@ func TestService(t *testing.T) {
 		t.Errorf("status: %+v", st)
 	}
 
+	// W48: start type, account and recovery as services.msc shows them; after a crash
+	// Windows starts the service again.
+	s.checkConfig("LocalSystem")
+	s.crashAndRecover()
+
 	// W76: without --editor the API of the editor answers 404 editor_off.
 	resp, body := s.get("/api/v1/files/project.yaml")
 	if resp.StatusCode != http.StatusNotFound || !strings.Contains(body, "editor_off") {
