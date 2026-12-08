@@ -126,7 +126,7 @@ func TestServiceHistoryAndLog(t *testing.T) {
 		}
 	}
 
-	// W70: a trigger with a missing target makes the service degraded; runnel health
+	// W70: a trigger with a missing workflow makes the service degraded; runnel health
 	// exits with 1 and names the file.
 	writeFiles(t, s.dir, map[string]string{
 		"triggers/tick.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: interval\n" +
@@ -134,7 +134,7 @@ func TestServiceHistoryAndLog(t *testing.T) {
 	})
 	s.waitHealth(func(h health) bool { return h.Status == "degraded" })
 	out, code := s.try("health", "--service-name", s.name)
-	if code != 1 || !strings.Contains(out, "degraded") || !strings.Contains(out, "tick.yaml") {
+	if code != 1 || !strings.Contains(out, "degraded") || !strings.Contains(out, "tick.trigger.yaml") {
 		t.Errorf("health with a broken trigger: exit code %d\n%s", code, out)
 	}
 }
