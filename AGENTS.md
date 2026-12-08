@@ -157,6 +157,11 @@ Gilt für alles Sichtbare: Editor, Website, Installer, Tray, Grafiken, Dokumente
   Netzlaufwerk, Excel, zweiter Rechner, Browser-Vielfalt); dann mit Begründung im Bereich des Testplans.
 - **Roadmap:** Verschobene Teile behalten ihre Nummer mit „(Teil)“ im Backlog. Umbau-Hinweise am Kopf der Roadmap
   wandern nach Abschluss der Phase in den Abschnitt „Verlauf“ am Ende.
+- **Issues:** Jeder offene Schritt und jede Sammlung von Ideen hat ein Issue (Titel `<Nr.>: <Schritt>`, Labels
+  `art: …`, `bereich: …`, bei Bedarf `mockup nötig`; Milestone `1.0`, `1.1` oder `nach 1.0`). Dort stehen Inhalt, Stand
+  und Diskussion; die Roadmap führt Phasen, Reihenfolge, Abhängigkeiten, erledigte Schritte und den Link zum Issue.
+  Ein neuer Eintrag im Backlog ist ein Issue plus eine Zeile in der Roadmap. Der PR eines Schritts schließt sein Issue
+  mit `Closes #…`; wird ein Schritt geteilt, bekommen die Teile Sub-Issues. Fehler meldet man als Issue mit Label `bug`.
 - **Commit-Nachrichten und PR-Titel deutsch**, Format `<Art oder Schritt>: <Inhalt>`, z. B. `S38c: …`, `Mockup E7c: …`,
   `ADR 0019: …`, `Backlog: …`, `Fix: …`, `Q-Doku: …`.
 - **Nicht tun:** Tests überspringen oder abschwächen, um CI grün zu bekommen; Golden-Dateien ohne Prüfung überschreiben;
