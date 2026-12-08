@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/runnelhq/runnel/internal/model"
 )
 
 // The cache of checked files: a changed file or project is read again; files with
@@ -40,7 +38,7 @@ func TestCache(t *testing.T) {
 	if err != nil || p1 != p2 {
 		t.Fatalf("project not cached: %v", err)
 	}
-	env := filepath.Join(dir, model.EnvironmentsDir, "dev.environment.yaml")
+	env := filepath.Join(dir, "environments", "dev.environment.yaml")
 	if err := os.WriteFile(env, []byte("kind: Environment\napiVersion: runnel/v1\nvariables: { A: two }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

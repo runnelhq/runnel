@@ -35,7 +35,7 @@ func checkParameters(s *source, params []Parameter, roots []string) Errors {
 				add(fmt.Sprintf("%s.enum[%d]", path, j), "parameter %q: allowed value %v", p.Name, err)
 			}
 		}
-		if p.Default != "" && !hasReferences(p.Default) {
+		if p.Default != "" && !IsDynamic(p.Default) {
 			if _, err := p.CheckValue(p.Default); err != nil {
 				add(path+".default", "parameter %q: default value %v", p.Name, err)
 			}

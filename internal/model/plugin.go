@@ -15,11 +15,9 @@ import (
 // plugin with a file <name>.plugin.yaml, the folder named like the plugin; where the
 // folder is in the project is free (ADR 0032). Which types a plugin offers it says
 // itself (describe, S49b); the plugin file only names its namespace.
-const (
-	KindPlugin = "Plugin"
-	// PluginsDir is the folder suggested for plugins: plugins/<name>/<name>.plugin.yaml.
-	PluginsDir = "plugins"
-)
+
+// KindPlugin is the kind of a plugin file.
+const KindPlugin = "Plugin"
 
 // pluginOS are the keys of executable as a mapping: the operating systems of Go.
 var pluginOS = []string{"darwin", "linux", "windows"}

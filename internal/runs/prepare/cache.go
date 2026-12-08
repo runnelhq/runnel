@@ -111,31 +111,9 @@ func loadProject(dir string, blocks *model.Blocks) (*model.Project, error) {
 			return model.LoadProject(dir) // the error of the project, e.g. a missing project.yaml
 		}
 	}
-	return projectCache.get(projectStamp(blocks), blocks.LoadProject)
-}
-
-// projectStamp describes the state of the files of a project: a hash of the files
-// whose content the project holds (with size and time) and of the paths of the others.
-func projectStamp(blocks *model.Blocks) string {
-	h := sha256.New()
-	_, _ = fmt.Fprintf(h, "%s\x00", blocks.Dir)
-	stat := func(f string) {
-		if info, err := os.Stat(f); err == nil {
-			_, _ = fmt.Fprintf(h, "%s %d %d\x00", f, info.Size(), info.ModTime().UnixNano())
-		}
-	}
-	stat(filepath.Join(blocks.Dir, model.ProjectFile))
-	for _, kind := range model.BlockKinds() {
-		for _, f := range blocks.Files(kind) {
-			switch kind {
-			case model.KindEnvironment, model.KindConnection, model.KindPlugin:
-				stat(f)
-			default:
-				_, _ = fmt.Fprintf(h, "%s\x00", f)
-			}
-		}
-	}
-	return fmt.Sprintf("%x", h.Sum(nil))
+	return projectCache.get(blocks.Stamp(
+		[]string{model.KindEnvironment, model.KindConnection, model.KindPlugin},
+		[]string{model.KindWorkflow, model.KindPipeline, model.KindTrigger}), blocks.LoadProject)
 }
 
 // ErrHasErrors is returned by ReadParameters for a file that cannot be read as a

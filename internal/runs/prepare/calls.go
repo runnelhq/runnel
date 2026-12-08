@@ -86,8 +86,11 @@ func (spec Spec) resolve(kind, name string) (*model.Blocks, model.Block, error) 
 	blocks := spec.blocks
 	if blocks == nil {
 		var err error
-		if blocks, err = model.ScanProject(BaseDir(spec.ProjectDir, spec.file())); err != nil {
+		if blocks, err = check.ScanBlocks(spec.ProjectDir, spec.file()); err != nil {
 			return nil, model.Block{}, fmt.Errorf("cannot look up %s %q: %w", model.KindWord(kind), name, err)
+		}
+		if blocks == nil {
+			return nil, model.Block{}, fmt.Errorf("cannot look up %s %q: no project and no file", model.KindWord(kind), name)
 		}
 	}
 	x, err := blocks.Resolve(kind, name)

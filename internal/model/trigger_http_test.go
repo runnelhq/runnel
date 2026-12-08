@@ -85,10 +85,10 @@ func TestRouteConflicts(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, method, path string) {
 		src := strings.NewReplacer("method: post", "method: "+method, "/api/customers/{id}/orders", path).Replace(httpSource)
-		if err := os.MkdirAll(filepath.Join(dir, TriggersDir), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(dir, "triggers"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, TriggersDir, name+TriggerEnding), []byte(src), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "triggers", name+TriggerEnding), []byte(src), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -120,10 +120,10 @@ func TestRouteConflictsEnvironments(t *testing.T) {
 		if env != "" {
 			src = "environment: " + env + "\n" + src
 		}
-		if err := os.MkdirAll(filepath.Join(dir, TriggersDir), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(dir, "triggers"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, TriggersDir, name+TriggerEnding), []byte(src), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "triggers", name+TriggerEnding), []byte(src), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

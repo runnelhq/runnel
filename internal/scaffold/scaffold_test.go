@@ -125,7 +125,7 @@ func TestCreateForceKeepsFiles(t *testing.T) {
 	if got, _ := os.ReadFile(filepath.Join(dir, model.ProjectFile)); string(got) != own {
 		t.Errorf("project.yaml was overwritten: %q", got)
 	}
-	if _, err := os.Stat(filepath.Join(dir, model.TriggersDir, gitKeep)); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, TriggersDir, gitKeep)); err == nil {
 		t.Error(".gitkeep added to a folder with files")
 	}
 	if want := []string{model.ProjectFile, "triggers/"}; !slices.Equal(res.Skipped, want) {

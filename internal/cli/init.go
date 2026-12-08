@@ -19,8 +19,8 @@ func newInitCommand() *cobra.Command {
 		Use:   "init [folder]",
 		Short: "Create a new project",
 		Long: "Creates a new project in folder (or the current directory; created if missing): " + model.ProjectFile + ",\n" +
-			"the folders " + scaffold.WorkflowsDir + "/, " + scaffold.PipelinesDir + "/, " + model.TriggersDir + "/, " +
-			model.EnvironmentsDir + "/ and " + model.ConnectionsDir + "/, the environment " + scaffold.Environment + ",\n" +
+			"the folders " + scaffold.WorkflowsDir + "/, " + scaffold.PipelinesDir + "/, " + scaffold.TriggersDir + "/, " +
+			scaffold.EnvironmentsDir + "/ and " + scaffold.ConnectionsDir + "/, the environment " + scaffold.Environment + ",\n" +
 			"a small example workflow (" + scaffold.ExampleWorkflow + ") and .gitignore.\n\n" +
 			"The project is named after the folder (in lower case, other characters than letters,\n" +
 			"digits, -, _ and . replaced by -), or as given with --name.\n" +

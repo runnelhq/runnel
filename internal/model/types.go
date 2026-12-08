@@ -118,9 +118,3 @@ func (p Parameter) CheckValue(text string) (any, error) {
 	}
 	return nil, fmt.Errorf("%q is not one of the allowed values %s", text, strings.Join(p.Enum, ", "))
 }
-
-// hasReferences reports whether text contains variables or expressions,
-// whose value is only known at run time.
-func hasReferences(text string) bool {
-	return strings.Contains(text, "${") || strings.Contains(text, "{{")
-}

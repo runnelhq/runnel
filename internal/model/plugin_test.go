@@ -11,7 +11,7 @@ const pluginHead = "kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\n"
 
 func writePlugin(t *testing.T, dir, name, body string) {
 	t.Helper()
-	path := filepath.Join(dir, PluginsDir, name, name+PluginEnding)
+	path := filepath.Join(dir, "plugins", name, name+PluginEnding)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestLoadPlugins(t *testing.T) {
 	writePlugin(t, dir, "a", plugin("a", "shared"))
 	writePlugin(t, dir, "b", plugin("b", "shared"))
 	writePlugin(t, dir, "broken", "kind: Plugin\n")
-	if err := os.MkdirAll(filepath.Join(dir, PluginsDir, "empty"), 0o755); err != nil { // no plugin file: not a plugin
+	if err := os.MkdirAll(filepath.Join(dir, "plugins", "empty"), 0o755); err != nil { // no plugin file: not a plugin
 		t.Fatal(err)
 	}
 	plugins, err := LoadPlugins(dir)

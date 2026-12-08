@@ -63,6 +63,9 @@ func Workflow(w *model.Workflow, diags model.Errors, c WorkflowCheck) (model.Err
 	diags = append(diags, DeprecatedInWorkflow(w, c.Registry)...)
 	diags = append(diags, ResultWithJoins(w)...)
 	blocks := c.Blocks
+	if blocks == nil && c.Project != nil {
+		blocks = c.Project.Blocks
+	}
 	if blocks == nil {
 		blocks = Blocks(c.ProjectDir, c.File)
 	}
@@ -87,7 +90,11 @@ func Pipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registr
 	diags = append(diags, p.CheckScript(TransformScriptField(registry))...)
 	if project != nil {
 		diags = append(diags, checkConnectionRefs(PipelineSteps(p, registry), project)...)
-		diags = append(diags, OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, Blocks(project.Dir, ""), "")...)
+		blocks := project.Blocks
+		if blocks == nil {
+			blocks = Blocks(project.Dir, "")
+		}
+		diags = append(diags, OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, blocks, "")...)
 	}
 	diags = append(diags, DeprecatedInPipeline(p, registry)...)
 	if !diags.HasErrors() && registry != nil {

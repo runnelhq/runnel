@@ -367,7 +367,7 @@ func (c *workflowCheck) outputs(list []Output) {
 		switch {
 		case o.Value == "":
 			c.add(path, `output %q: missing required field "value"`, o.Name)
-		case o.Type.Valid() && !hasReferences(o.Value):
+		case o.Type.Valid() && !IsDynamic(o.Value):
 			if _, err := o.Type.Parse(o.Value); err != nil {
 				c.add(path+".value", "output %q: value %v", o.Name, err)
 			}
