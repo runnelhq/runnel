@@ -2,8 +2,10 @@ package db
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -157,5 +159,56 @@ func TestSQLServerUpsert(t *testing.T) {
 	}
 	if v, _ := looked[1].Get("total"); v == nil {
 		t.Errorf("lookup id 2 without default: %#v", looked[1])
+	}
+
+	// W57: notFound: error sends the record without a row to the error link with _error;
+	// the pipeline succeeds.
+	looked, failed, _, err = write(t, lookupDefinition, conn, map[string]any{"table": "runnel_upsert", "notFound": "error",
+		"keys": []any{map[string]any{"field": "customer"}}, "return": []any{map[string]any{"column": "amount", "as": "total"}}},
+		true, order(1, "Grace", "0"), order(2, "Nobody", "0"))
+	if err != nil || len(looked) != 1 || len(failed) != 1 {
+		t.Fatalf("lookup with notFound: error: passed %v, failed %v, %v", looked, failed, err)
+	}
+	if v, _ := failed[0].Get("_error"); !strings.Contains(v.(string), "no row in runnel_upsert matches") || !strings.Contains(v.(string), "Nobody") {
+		t.Errorf("_error = %#v", v)
+	}
+}
+
+// TestSQLServerConcurrentUpsert (W56): several runs upsert the same new key at the same
+// time. The lock of the upsert (UPDLOCK, SERIALIZABLE) lets them wait for each other:
+// one row, no deadlock and no duplicate key.
+func TestSQLServerConcurrentUpsert(t *testing.T) {
+	conn := sqlServerConnection(t)
+	ctx := context.Background()
+	db, err := sqldb.Open(ctx, connections.Builtin(), conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, "DROP TABLE IF EXISTS runnel_totals; CREATE TABLE runnel_totals (customer NVARCHAR(50) PRIMARY KEY, id INT, amount DECIMAL(10,2))"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = db.ExecContext(ctx, "DROP TABLE IF EXISTS runnel_totals") })
+	const runs = 8
+	for round := range 5 {
+		customer := fmt.Sprintf("Kunde %d", round)
+		errs := make(chan error, runs)
+		var wg sync.WaitGroup
+		for i := range runs {
+			wg.Go(func() {
+				_, _, _, err := write(t, upsertDefinition, conn, map[string]any{"table": "runnel_totals", "keys": []any{"customer"}},
+					false, order(int64(i), customer, fmt.Sprintf("%d.50", i)))
+				errs <- err
+			})
+		}
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			if err != nil {
+				t.Errorf("%s: %v", customer, err)
+			}
+		}
+	}
+	if n := count(t, conn, "SELECT COUNT(*) FROM runnel_totals"); n != 5 {
+		t.Errorf("rows: %d, want one per customer", n)
 	}
 }
