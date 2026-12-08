@@ -9,6 +9,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Bausteine in jedem Ordner** ([ADR 0032](docs/adr/0032-einheitliche-dateien-und-namen.md)): Workflows,
+  Pipelines, Environments, Connections, Trigger und Plugins sind Dateien `<name>.<art>.yaml` an beliebiger Stelle im
+  Projekt; die Endung bestimmt die Art, der Dateiname den Namen. So lassen sich alle Dateien eines Themas in einem
+  Ordner halten (`crm/erp.connection.yaml`, `crm/sync.workflow.yaml`, `crm/nightly.trigger.yaml`). Verweise gehen über
+  den Namen; Verschieben ändert nichts, Umbenennen im Editor bietet an, die Verweise anzupassen. „New …“ im
+  Kontextmenü eines Ordners legt den Baustein dort an. Behebt K14 (Environments nur direkt in `environments/`).
 - **SharePoint Online und OneDrive für `transfer.*`** (S92): Der neue Connection-Typ `m365` verbindet alle
   `transfer.*`-Actions über Microsoft Graph mit einer Dokumentbibliothek (`site`, optional `library`) oder dem
   OneDrive eines Benutzers (`user`), angemeldet als App aus Microsoft Entra (`tenant`, `clientId`, `clientSecret`;
@@ -333,6 +339,30 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Bruch
 
+- **Einheitliche Dateien und Namen der Bausteine** ([ADR 0032](docs/adr/0032-einheitliche-dateien-und-namen.md)):
+  Bausteine werden an der Endung erkannt, ihr Name ist der Dateiname, Verweise nennen Namen statt Pfade. Eigene
+  Projekte aus den Test-Releases stellt man von Hand um, ohne Übergang; Dateien im alten Layout
+  sind keine Bausteine mehr, Verweise darauf scheitern mit den üblichen Meldungen.
+
+  | Alt | Neu |
+  |---|---|
+  | `environments/prod.yaml` | `environments/prod.environment.yaml` (Ordner frei) |
+  | `connections/erp.yaml` | `connections/erp.connection.yaml` (Ordner frei) |
+  | `triggers/nightly.yaml` | `triggers/nightly.trigger.yaml` (Ordner frei) |
+  | `plugins/iban/plugin.yaml` | `plugins/iban/iban.plugin.yaml` (Ordner `iban` an beliebiger Stelle) |
+  | `name: …` in Workflows, Pipelines, Environments, Connections, Triggern und Plugins | entfällt; der Name ist der Dateiname ohne Endung (`project.yaml` behält `name`) |
+  | Namen frei (Workflows, Pipelines, Trigger) | Kleinbuchstaben, Ziffern und `-`, beginnend mit einem Buchstaben; eindeutig je Art im Projekt |
+  | Trigger `target: workflows/import.workflow.yaml` | `workflow: import` bzw. `pipeline: count` (genau eines) |
+  | `core.run-workflow` `workflow: workflows/import.workflow.yaml` | `workflow: import` |
+  | `core.run-pipeline` `pipeline: pipelines/count.pipeline.yaml` | `pipeline: count` |
+  | `settings.onError: workflows/on-error.workflow.yaml` | `settings.onError: on-error` (fester Name, ohne `${…}`/`{{ … }}`) |
+  | `allowedTargets: [workflows/import-*.workflow.yaml]` | `allowedTargets: [import-*]` |
+
+  Ein Pfad statt eines Namens meldet den Namen (`workflow "workflows/import.workflow.yaml" is a path; use the name:
+  import`), ein übrig gebliebenes `name:` den Hinweis `the name comes from the file name`. API: `GET /triggers` und das
+  Formular des Triggers nennen `workflow`/`pipeline` statt `target` (`target` ist in `/triggers` der aufgelöste Pfad),
+  `/references` liefert Verweise über Namen, `onError` in `/projects/current` ist ein Name
+  ([docs/dev/API.md](docs/dev/API.md)). `runnel triggers` zeigt als Ziel `workflow <name>`.
 - **Windows-Dienst ohne Editor:** Der Dienst bietet auf `--port` nur noch `GET /api/v1/health`, `/api/v1/version` und
   `/metrics`; der Editor und seine API antworten mit `404` und dem Code `editor_off`. Grund: Die Editor-API hat keine
   Anmeldung, und jeder Prozess auf dem Rechner hätte darüber Workflows mit den Rechten des Dienstkontos ändern und

@@ -26,6 +26,8 @@ schrieb `csv.output` damit neben `runnel.exe` statt ins Projekt.
 **Relative Pfade beziehen sich immer auf den Projektordner** – in allen Actions und Transforms, in Triggern, bei
 „Detect fields“ und in der Datenvorschau. Ohne Projekt (`runnel run` auf eine einzelne Datei ohne `project.yaml`
 darüber) beziehen sie sich auf den Ordner der Workflow- bzw. Pipeline-Datei, wie schon die Aufrufe in ADR 0017.
+*Seit [ADR 0032](0032-einheitliche-dateien-und-namen.md) sind Aufrufe, Ziele von Triggern und `onError` keine Pfade
+mehr, sondern Namen (Nachtrag 2026-12-08); für Pfade in Actions und Transforms gilt diese Entscheidung unverändert.*
 
 - **Absolute Pfade** bleiben unverändert: `C:\…`, UNC-Pfade (`\\server\share\…`), unter Linux `/…`. Ebenso Pfade, die
   unter Windows mit `\` beginnen (relativ zum aktuellen Laufwerk) oder ein Laufwerk ohne `\` nennen (`D:x`) – sie sind
@@ -60,3 +62,11 @@ darüber) beziehen sie sich auf den Ordner der Workflow- bzw. Pipeline-Datei, wi
 Keine neue Angriffsfläche. Relative Pfade können weiter mit `..` aus dem Projektordner hinausführen und absolute
 Pfade überall hin zeigen – Workflows und Pipelines sind Code des Projekts mit den Rechten von Runnel (wie bisher).
 Die Datei-API des Editors (`/files`) bleibt davon getrennt auf den Projektordner beschränkt.
+
+## Nachtrag 2026-12-08 (ADR 0032): Verweise sind keine Pfade mehr
+
+Verweise zwischen Bausteinen – `core.run-workflow`, `core.run-pipeline`, `workflow:`/`pipeline:` im Trigger (vorher
+`target`), `settings.onError` – nennen seit [ADR 0032](0032-einheitliche-dateien-und-namen.md) Namen statt Pfade; die
+erste Zeile der Tabelle im Kontext ist damit überholt. Ohne Projekt gelten die Bausteine im Ordner der aufrufenden
+Datei. Relative Pfade in Actions, Transforms und Triggern (Eingabedateien, Ordner von Datei-Triggern) beziehen sich
+weiter auf den Projektordner bzw. ohne Projekt auf den Ordner der Datei; `${PROJECT_DIR}` bleibt.

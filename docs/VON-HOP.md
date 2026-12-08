@@ -10,7 +10,7 @@ Palette jedes Wort für sich in Typ, Name und Beschreibung; „set field value�
 | Apache Hop | Runnel |
 |---|---|
 | Projekt | Projektordner mit `project.yaml` |
-| Environment | Environment (`environments/<name>.yaml`) |
+| Environment | Environment (`<name>.environment.yaml`, Ordner frei) |
 | Workflow, Pipeline (`.hwf`, `.hpl`, XML) | Workflow, Pipeline (`*.workflow.yaml`, `*.pipeline.yaml`, YAML) |
 | Action, Transform | Action, Transform; Typnamen `<namensraum>.<name>`, z. B. `core.filter` ([ADR 0013](adr/0013-typnamen-namensraeume.md)) |
 | Hop | Link ([ADR 0009](adr/0009-begriff-link.md)) |
@@ -22,7 +22,7 @@ Palette jedes Wort für sich in Typ, Name und Beschreibung; „set field value�
 | Rows distribution / Copy rows | `distribution: roundRobin` bzw. `copy` |
 | Variablen `${NAME}` | `${NAME}` wie in Hop; dazu `${env:…}` und `${secret:…}`, Ausdrücke in `{{ … }}` ([ADR 0006](adr/0006-ausdruckssprache.md)) |
 | Parameter von Workflow und Pipeline | `parameters` mit Typ, Standardwert und Pflicht |
-| Metadaten: Relational Database Connection | Connection (`connections/<name>.yaml`, [ADR 0022](adr/0022-connections-secrets.md)) |
+| Metadaten: Relational Database Connection | Connection (`<name>.connection.yaml`, Ordner frei, [ADR 0022](adr/0022-connections-secrets.md)) |
 | Hop GUI | Editor im Browser (`runnel serve`) |
 | `hop-run` | `runnel run` |
 | Hop Server, Scheduler | Trigger (Zeitplan, Intervall, Ordner, HTTP) im Server bzw. Windows-Dienst (`runnel service`) |

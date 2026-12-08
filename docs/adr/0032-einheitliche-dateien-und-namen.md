@@ -109,8 +109,9 @@ Relative Pfade in Actions und Transforms (Eingabedateien, Ordner) beziehen sich 
 - Ein Plugin ist ein Ordner mit einer Datei `<name>.plugin.yaml`; der Ordner muss wie heute `<name>` heißen. Wo der
   Ordner liegt, ist frei (Vorschlag weiter `plugins/<name>/`).
 - **Der Ordner eines Plugins ist abgeschlossen:** Dateien darin zählen nicht als Bausteine des Projekts (die
-  zusammengesetzten Bausteine eines Plugins bekommen später dessen Namensraum, nicht `project`), ein Plugin im Ordner
-  eines Plugins ist ein Fehler. Die Freigabe hasht weiter den ganzen Ordner (ADR 0019).
+  zusammengesetzten Bausteine eines Plugins bekommen später dessen Namensraum, nicht `project`); Runnel sucht darin
+  nicht weiter, ein Plugin im Ordner eines Plugins wird nicht gefunden (Nachtrag 2026-12-08; im Entwurf: „ist ein
+  Fehler“). Die Freigabe hasht weiter den ganzen Ordner (ADR 0019).
 
 ### 6. Ausnahmen
 
@@ -138,7 +139,7 @@ Hand und im Zuge der Schritte:
 - die drei bestehenden offiziellen Plugins (`<name>.plugin.yaml` statt `plugin.yaml`, zeitgleich mit dem Release).
 
 Dateien im alten Layout sind danach einfach keine Bausteine mehr (z. B. `connections/erp.yaml`). Verweise auf sie
-scheitern mit den üblichen Meldungen (`unknown connection "erp"`). Das CHANGELOG nennt unter „Bruch“ eine Tabelle
+scheitern mit den üblichen Meldungen (z. B. `connection "erp" not found (no file erp.connection.yaml in the project; …)`). Das CHANGELOG nennt unter „Bruch“ eine Tabelle
 alt → neu für eigene Projekte aus den Test-Releases.
 
 ### 9. Editor
@@ -171,7 +172,8 @@ alt → neu für eigene Projekte aus den Test-Releases.
 
 ### Umsetzung in Schritten
 
-Jeder Schritt lässt `main` lauffähig (Beispiele und Tests im selben PR mit umgestellt):
+Jeder Schritt lässt `main` lauffähig (Beispiele und Tests im selben PR mit umgestellt). Umgesetzt wurden U1–U4 auf
+Wunsch des Maintainers in **einem** PR, mit je einem Commit je Schritt:
 
 1. **U1 – Erkennen und Laden:** Endungen, Name aus dem Dateinamen, Muster, Eindeutigkeit, `kind` gegen die Endung,
    `name` entfällt, Verzeichnis der Bausteine mit Grenze; Server (`files.Kind`, Baum,
@@ -209,3 +211,40 @@ Außerhalb des Repositorys, abgestimmt mit dem Release: Website und die drei off
 Keine neue Angriffsfläche. Verweise sind Namen nach festem Muster statt Pfaden; damit entfallen Pfade mit `..` oder
 absoluten Angaben in Verweisen. Der Durchlauf des Projekts folgt keinen symbolischen Links und ist in der Zahl der
 Einträge begrenzt. Der Ordner eines Plugins bleibt abgeschlossen und mit Freigabe über den Hash geschützt (ADR 0019).
+
+## Nachtrag 2026-12-08 (U1–U3)
+
+Beim Umsetzen festgelegt:
+
+- **Probleme mit Namen** (ungültig, doppelt): Bei Workflows, Pipelines und Triggern stehen sie an der Datei; die
+  übrigen Dateien des Projekts bleiben nutzbar, nur die betroffene nicht. Bei Environments, Connections und Plugins
+  sind sie Fehler des Projekts, wie bisher jeder Fehler in diesen Dateien. Die Meldung an einem doppelten Namen nennt
+  die anderen Dateien (`connection name "erp" is also used by crm/erp.connection.yaml; names must be unique per kind in
+  the project`).
+- **Feld `name`:** ein unbekanntes Feld mit Hinweis, `unknown field "name" (the name comes from the file name: erp)`.
+- **`kind` passt nicht zur Endung:** gemeldet wird allein dieser Fehler an `$.kind` (z. B. `the file name ends with
+  .trigger.yaml (a trigger), but the file is a workflow; rename it to x.workflow.yaml`), nicht die Felder, die die
+  andere Art nicht kennt.
+- **Plugins:** Ein Plugin im Ordner eines Plugins wird nicht gefunden (der Durchlauf steigt nicht in Plugin-Ordner ab),
+  statt ein Fehler zu sein; Abschnitt 5 ist angepasst. Fehler sind zwei `.plugin.yaml` in einem Ordner, eine
+  `.plugin.yaml` direkt im Projektordner und ein Ordner, der anders heißt als das Plugin.
+- **Ein Name, den mehrere Dateien tragen,** ist auch beim Verweis ein Fehler, der die Dateien nennt (`unknown workflow
+  "import" (the name is used by more than one file: a/import.workflow.yaml, b/import.workflow.yaml)`). Ein Name der
+  anderen Art bekommt den Hinweis `(count is a pipeline)`, sonst ein Vorschlag.
+- **`onError`** ist ein fester Name: `${…}` und `{{ … }}` sind dort ein Fehler (`variables and expressions are not
+  allowed here`), anders als bei `core.run-workflow` und `core.run-pipeline`.
+- **`allowedTargets`** (ADR 0008, Nachtrag S25b) enthält Muster für Namen (`import-*`); ein Muster wie ein Pfad (mit
+  `/`, `\` oder `.yaml`) ist ein Fehler.
+- **Ohne Projekt** (`runnel run` auf eine Datei ohne `project.yaml` darüber) werden Namen unter den Bausteinen im
+  Ordner der aufrufenden Datei aufgelöst.
+- **Meldungen** nennen Bausteine mit Namen (`workflow child failed: …`; `runnel triggers` zeigt als Ziel `workflow
+  job`). Das Server-Log nennt beim Start eines Triggers `started workflow <name>`.
+- **API:** `GET /triggers` liefert `workflow` bzw. `pipeline` (Name) und `target` als aufgelösten Pfad (`""`, wenn
+  unbekannt); das Formular des Triggers setzt `workflow`/`pipeline` statt `target`; `/references` liefert Verweise
+  über Namen (`field`: `workflow`, `pipeline`, `onError`, `connection`); `ProjectInfo.onError` ist ein Name;
+  `POST /runs` mit einem Trigger, dessen Ziel unbekannt ist, antwortet `422` mit der Meldung an `$.workflow` bzw.
+  `$.pipeline` ([API.md](../dev/API.md)).
+- **Editor (U3):** „New …“ im Kontextmenü eines Ordners legt den Baustein dort an, „New“ im Kopf des Explorers im
+  üblichen Ordner der Art; der Name wird gegen das Muster und die Namen derselben Art geprüft. Auswahlfelder zeigen
+  „name · ordner/“; das Feld „Name“ von Workflows und Pipelines ist nur lesbar („The name of the file; rename it in
+  the explorer“). Umbenennen fragt nach Verweisen nur, wenn sich der Name ändert; Verschieben fragt nichts.

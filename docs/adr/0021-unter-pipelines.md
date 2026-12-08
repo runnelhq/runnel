@@ -193,3 +193,10 @@ Abgestimmt mit dem Maintainer (Mockup S23b).
   leere Werte zuletzt); sonst hält die Pipeline mit einer Meldung an. Join-Arten `inner`, `left` und `full`; `right`
   gibt es bewusst nicht – dafür die Eingänge tauschen. Gleiche Schlüssel auf beiden Seiten ergeben alle Kombinationen.
   Felder gleichen Namens behalten den Wert des linken Datensatzes.
+
+## Nachtrag 2026-12-08 (ADR 0032): Ziele über Namen
+
+Die Executor-Transforms und der Transform `core.run-pipeline` (geplant) nennen ihr Ziel wie die Actions über den
+**Namen**, nicht über einen Pfad: `pipeline: clean-addresses` statt `pipeline: pipelines/clean-addresses.pipeline.yaml`
+([ADR 0032](0032-einheitliche-dateien-und-namen.md), Abschnitt 3; `allowedTargets` mit Mustern für Namen, ADR 0008,
+Nachtrag 2026-12-08). Die Beispiele oben mit Pfaden gelten sinngemäß.

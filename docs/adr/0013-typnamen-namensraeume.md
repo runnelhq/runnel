@@ -147,10 +147,11 @@ SDKs und offizielle Plugins liegen in eigenen Repositorys der Organisation `runn
     - crates.io: `runnel-sdk`.
     - npm: `@runnelhq/sdk`.
   - **Release-Archive von Plugins:** `runnel-plugin-<name>_<version>_<os>_<arch>.zip`. Darin liegt der fertige Ordner
-    `<name>/` mit `plugin.yaml`, ausführbaren Dateien, `LICENSE` und `THIRD_PARTY_NOTICES`, dazu `SHA256SUMS`.
+    `<name>/` mit `plugin.yaml` (seit ADR 0032 `<name>.plugin.yaml`, Nachtrag 2026-12-08), ausführbaren Dateien,
+    `LICENSE` und `THIRD_PARTY_NOTICES`, dazu `SHA256SUMS`.
   - **GitHub-Topic** `runnel-plugin`.
 - **Name und Namensraum:** `<name>` des Repositorys ist gleich `name:` in `plugin.yaml` und gleich dem Ordner unter
-  `plugins/`. Bei offiziellen Plugins ist er auch der Namensraum, kurz und ohne Präfix, z. B. `iban`, `ldap`, `pdf`.
+  `plugins/` (seit ADR 0032: gleich dem Dateinamen `<name>.plugin.yaml` und dem Ordner, siehe Nachtrag 2026-12-08). Bei offiziellen Plugins ist er auch der Namensraum, kurz und ohne Präfix, z. B. `iban`, `ldap`, `pdf`.
 - **Plugins von anderen:**
   - Empfohlen ist das Repository `runnel-plugin-<name>` in der eigenen Organisation.
   - Für den Namensraum empfiehlt sich ein Präfix der Firma oder des Autors, z. B. `contoso-sap`, damit es keine
@@ -170,3 +171,12 @@ Namensraum ist schon vor der Umsetzung reserviert, damit kein Plugin ihn belegt:
 ist beim Laden ein Fehler (`namespace "project" is reserved for the building blocks of a project`). Eingebaute
 Actions und Transforms nutzen ihn nicht; der Vertragstest prüft das. In `internal/model/namespaces.go` steht er als
 `ProjectNamespace` getrennt von der Liste der eingebauten Namensräume.
+
+## Nachtrag 2026-12-08 (ADR 0032): Datei des Plugins
+
+Seit [ADR 0032](0032-einheitliche-dateien-und-namen.md) heißt die Datei eines Plugins `<name>.plugin.yaml` statt
+`plugin.yaml` und hat kein Feld `name`: Der Name des Plugins ist der Dateiname ohne Endung und gleich dem Ordner, der
+an beliebiger Stelle im Projekt liegen darf (Vorschlag `plugins/<name>/`). Für die Namen gilt weiter: Name des
+Repositorys `plugin-<name>` bzw. `runnel-plugin-<name>`, gleich dem Namen des Plugins; das Release-Archiv enthält den
+Ordner `<name>/` mit `<name>.plugin.yaml`. Namensräume und ihre Regeln ändern sich nicht. Die Beispiele oben mit
+`plugin.yaml` und `name:` gelten sinngemäß.

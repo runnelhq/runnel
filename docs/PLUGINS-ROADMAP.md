@@ -44,6 +44,7 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 | P1 | Referenz in `describe` | `outputs`, `records`, `errors`, `limits` in beiden SDKs anbieten und in den offiziellen Plugins füllen, damit Editor und Website die volle Hilfe zeigen (Format: Nachtrag E15b zu ADR 0014) | E15b ✅ |
 | P2 | IDs im Go-SDK | Prüfung der JSON-RPC-IDs wie im Rust-SDK (ganze Zahl im Bereich von int64 oder Text, sonst `-32600`; Nachtrag zu ADR 0019) | – |
 | P3 | Ideen für `plugin-ldap` | `ldap.lookup` je Datensatz (Transform), Passwörter in Active Directory setzen | – |
+| P4 | Datei nach ADR 0032 | `plugin.yaml` der drei offiziellen Plugins in `<name>.plugin.yaml` umbenennen und `name:` entfernen ([ADR 0032](adr/0032-einheitliche-dateien-und-namen.md), Abschnitt 8); zeitgleich mit dem Release von Runnel, das ADR 0032 enthält | U1 ✅ |
 
 ## Ideen für neue Plugins (nach 1.0)
 
@@ -124,7 +125,7 @@ einer Fachanwendung vor einem Import anpassen, nach einer neuen Datei eine Softw
   [Bedrohungsmodells](BEDROHUNGSMODELL.md) in verschärfter Form. Vor der Umsetzung daher: Eintrag im Bedrohungsmodell,
   Freigabe nur je Rechner (ADR 0019), Empfehlung „nur im Dienst ohne `--editor`“, und eine Eingrenzung in der
   Freigabe bzw. in `with:` (erlaubte Registry-Pfade, Ordner, Paketquellen), damit eine Änderung im Projekt nicht
-  beliebige Stellen des Rechners erreicht. Ob die Eingrenzung den Kern braucht (Feld in `plugin.yaml`), klärt eine ADR.
+  beliebige Stellen des Rechners erreicht. Ob die Eingrenzung den Kern braucht (Feld in `<name>.plugin.yaml`), klärt eine ADR.
 - **Umsetzung:** Go mit `sdk-go` über die Windows-API (`golang.org/x/sys/windows/registry`, `msiexec`), ohne
   PowerShell; die Dateibausteine (P43, P44) auch unter Linux. Zu prüfen: Microsoft DSC v3 (`dsc.exe`, eigene Lizenz
   prüfen) als Grundlage mit vielen fertigen Ressourcen – mehr Umfang, aber eine weitere Laufzeitabhängigkeit auf dem
@@ -148,7 +149,7 @@ Diese Punkte ändern Runnel selbst und werden als Schritt in der [Roadmap](ROADM
 
 - **`secrets.get`:** Methode im Plugin-Protokoll für Secret-Quellen aus Plugins (ADR 0022, „später“; Backlog-Zeile
   „Secret-Quellen“ der Roadmap).
-- ✅ **Mindestversion von Runnel in `plugin.yaml`:** `requires: ">=1.2"`, damit ein Plugin ältere Versionen klar
+- ✅ **Mindestversion von Runnel in `plugin.yaml` (seit ADR 0032 `<name>.plugin.yaml`):** `requires: ">=1.2"`, damit ein Plugin ältere Versionen klar
   ablehnt (S88, [PLUGINS.md](dev/PLUGINS.md)). Die SDKs und ihre Vorlagen sollten das Feld in ihren Beispielen zeigen.
 - **`example` und `errors` für Connection-Typen aus Plugins:** Eingebaute Typen haben sie seit E15e; `describe` nimmt
   sie bei Connection-Typen noch nicht an ([PLUGINS.md](dev/PLUGINS.md)).
@@ -160,7 +161,7 @@ Diese Punkte ändern Runnel selbst und werden als Schritt in der [Roadmap](ROADM
     geplanten Bibliotheken. Konzept: [ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md). Pilot: P16
     `plugin-notify`, danach P10 `plugin-msgraph` als Fall mit YAML und Programm.
   - **B. Rückruf an den Host:** Methode wie `host.execute` im Protokoll, mit der ein Plugin eine Kern-Action ausführen
-    lässt und `output` zurückbekommt; erlaubte Typen in `plugin.yaml` und bei der Freigabe angezeigt, Connections nur
+    lässt und `output` zurückbekommt; erlaubte Typen in `<name>.plugin.yaml` und bei der Freigabe angezeigt, Connections nur
     über den Namen (ohne Werte), Grenzen für Tiefe und Zeit, zunächst nur Actions. Neue Sicherheitsgrenze, braucht eine
     ADR; nach 1.0 additiv möglich, daher erst, wenn ein Plugin es braucht.
   - **C. Kern als Go-Bibliothek** (`pkg/`): nicht verfolgt – hilft nur Go-Plugins und koppelt die Versionen.

@@ -48,6 +48,9 @@ with:
   history: errors                          # all | errors | none (Standard: all bei accepted, errors bei run)
 ```
 
+*Seit [ADR 0032](0032-einheitliche-dateien-und-namen.md): Datei `customer.trigger.yaml` ohne `name:`, statt `target:`
+`pipeline: customer` bzw. `workflow: <name>` (Nachtrag 2026-12-08).*
+
 - **Routing:** Methode und Pfad sind je Projekt eindeutig; Konflikte (auch über Platzhalter, z. B. `/a/{x}` und `/a/b`)
   meldet `runnel validate` beim Laden aller Trigger. Ein deaktivierter Trigger antwortet `404`.
 - **Eingaben:** Pfad-Platzhalter, Query und die Felder eines JSON-Objekts im Body werden zu den typisierten `parameters`
@@ -251,3 +254,12 @@ Regeln für HMAC (S38d):
 - **Mindestlänge des Tokens:** Ein Token unter 32 Zeichen ist erratbar. `runnel validate` und der Editor melden es als
   Warnung an `with.auth.token`; der Server schreibt sie für Trigger im Netz (nicht `127.0.0.1`) beim Laden ins Log.
   Der Trigger bleibt nutzbar. Die Meldung nennt weder das Token noch seine Länge.
+
+## Nachtrag 2026-12-08 (ADR 0032): Datei und Ziel des Triggers
+
+Seit [ADR 0032](0032-einheitliche-dateien-und-namen.md) ist ein Trigger eine Datei `<name>.trigger.yaml` an
+beliebiger Stelle im Projekt; der Name kommt aus dem Dateinamen (kein Feld `name`). Statt `target:` mit einem Pfad nennt
+der Trigger genau eines von `workflow: <name>` oder `pipeline: <name>`. Auslöser (`http:<name>`), Routing, Absicherung
+und Antworten bleiben unverändert. `POST /api/v1/runs` mit `{"trigger": "<pfad>"}` nennt weiter den Pfad der
+Trigger-Datei; ist der Name des Ziels im Projekt unbekannt, antwortet der Server mit `422` und der Meldung an
+`$.workflow` bzw. `$.pipeline`.

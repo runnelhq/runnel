@@ -99,7 +99,7 @@ Rechners, physischer Zugriff.
 | Ausdrucks-Injection | Werte von außen sind eine Ebene ohne Auswertung (`TestLiteralLayer`); Ausdrücke haben Grenzen je Text und ein Budget je Auswertung mit Abbruch (`internal/expr/limit.go`, `budget.go`; Fuzzing `FuzzEvaluate`, `FuzzTry`) |
 | SQL-Injection | Werte nur als Parameter `@name`, Ausdrücke im SQL-Text sind ein Fehler, Bezeichner nur über geprüfte Felder (`internal/sqldb`) |
 | Formel-Injection in Excel | Text wird nie als Formel geschrieben ([ADR 0024](adr/0024-excel-lesen-schreiben.md)) |
-| Fremde Dateien starten | Ziele von Unter-Workflows und -Pipelines nur im Projekt, dynamisch nur mit `allowedTargets` ([ADR 0008](adr/0008-ausfuehrungsvarianten.md), [ADR 0021](adr/0021-unter-pipelines.md)) |
+| Fremde Dateien starten | Unter-Workflows, -Pipelines, Ziele von Triggern und Fehler-Workflows nur über ihren Namen (Muster `^[a-z][a-z0-9-]*$`, keine Pfade mit `..` oder absolute Pfade; [ADR 0032](adr/0032-einheitliche-dateien-und-namen.md)) und nur aus dem Projekt; dynamisch nur mit `allowedTargets` (Muster für Namen) ([ADR 0008](adr/0008-ausfuehrungsvarianten.md), [ADR 0021](adr/0021-unter-pipelines.md)) |
 | Argumente für Programme | `shell.run` ohne Shell; das Programm nimmt nur Variablen, keine Ausdrücke; Batch-Argumente werden geprüft (`internal/proc`) |
 | Weitergabe an den Fehler-Workflow | nur feste, maskierte Werte, keine Parameter des fehlgeschlagenen Laufs ([ADR 0027](adr/0027-fehler-workflow.md)) |
 

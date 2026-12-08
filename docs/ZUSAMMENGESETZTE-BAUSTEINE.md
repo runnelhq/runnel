@@ -41,12 +41,15 @@ Aus der Backlog-Zeile und der Plugin-Roadmap; vom Maintainer am 2026-12-03 best�
 
 ### Dateien und Quellen
 
-- **Dateien:** `<name>.action.yaml` in `actions/` und `<name>.transform.yaml` in `transforms/`.
+- **Dateien:** `<name>.action.yaml` und `<name>.transform.yaml` an beliebiger Stelle im Projekt, nach der Regel für
+  alle Bausteine ([ADR 0032](adr/0032-einheitliche-dateien-und-namen.md)): Die Endung bestimmt die Art, der Ordner hat
+  keine Bedeutung; `actions/` und `transforms/` sind nur Vorschläge (bis 2026-12-08 als feste Ordner geplant).
 - **Zwei Quellen:**
   - **Projekt:** sichtbar und bearbeitbar, zum Entwickeln; keine Freigabe, weil Teil des Projekts.
-  - **Plugins:** dieselben Ordner im Plugin-Ordner. Im Editor lesbar, nicht bearbeitbar (eine Änderung hebt die
+  - **Plugins:** dieselben Dateien im Ordner des Plugins (beliebige Unterordner; der Ordner ist abgeschlossen, seine
+    Dateien zählen nicht als Bausteine des Projekts, ADR 0032 Abschnitt 5). Im Editor lesbar, nicht bearbeitbar (eine Änderung hebt die
     Freigabe über den Hash auf). Vor der Freigabe prüfbar, z. B. auf `shell.run`.
-- **Plugins ohne Programm:** `executable` in `plugin.yaml` wird optional – ein Plugin nur mit YAML-Bausteinen, nur mit
+- **Plugins ohne Programm:** `executable` in `<name>.plugin.yaml` wird optional – ein Plugin nur mit YAML-Bausteinen, nur mit
   Programm oder beides. YAML-Bausteine nutzen Kern-Bausteine und die Actions des eigenen Programms; Runnel kennt sie,
   ohne den Prozess zu starten. Auch ein Plugin nur mit YAML braucht die Freigabe.
 - **Gemeinsame Bausteine für mehrere Projekte** kommen über Plugins (vormals Backlog „Bibliotheken“): mit Version,
@@ -77,8 +80,8 @@ Aus der Backlog-Zeile und der Plugin-Roadmap; vom Maintainer am 2026-12-03 best�
 - **Im Projekt** fester Namensraum `project`, reserviert wie `core` (kein Plugin darf ihn nennen; schon vor der
   Umsetzung reserviert, damit kein Plugin ihn belegt).
 - **Name aus dem Dateinamen:** `actions/clean-address.action.yaml` → `project.clean-address`; Kleinbuchstaben, Ziffern,
-  `-`. Unterordner sind erlaubt, gehen aber nicht in den Namen ein (Verschieben ändert den Typ nicht); zwei Dateien mit
-  demselben Namen sind ein Fehler.
+  `-`. Der Ordner geht nicht in den Namen ein (Verschieben ändert den Typ nicht); zwei Dateien derselben Art mit
+  demselben Namen sind ein Fehler – wie bei allen Bausteinen (ADR 0032).
 - **Actions und Transforms** haben getrennte Namensräume ([ADR 0013](adr/0013-typnamen-namensraeume.md)):
   `project.clean` darf es als Action und als Transform geben.
 - **In Plugins** der Namensraum des Plugins; derselbe Name aus Programm und YAML ist ein Fehler.
@@ -245,13 +248,13 @@ Action ist ein unbekannter Typ und umgekehrt. Mischen geht nur über die vorhand
 
 | Richtung | Brücke | Baustein im Projekt | Baustein aus einem Plugin |
 |---|---|---|---|
-| Action → Pipeline | `core.run-pipeline` mit Pfad zu einer Pipeline | ja | nein (Pfade zeigen ins Projekt, siehe Typen unter 3.) |
+| Action → Pipeline | `core.run-pipeline` mit dem Namen einer Pipeline | ja | nein (der Name meint eine Pipeline des Projekts, siehe Typen unter 3.) |
 | Action → Pipeline | Action mit Pipeline als Inhalt (unten) | ja | ja |
-| Transform → Workflow | Workflow Executor als Transform (geplant mit S25, noch nicht umgesetzt) | später | nein (Pfade) |
+| Transform → Workflow | Workflow Executor als Transform (geplant mit S25, noch nicht umgesetzt) | später | nein (Workflows des Projekts) |
 | Transform → Workflow | Transform mit Workflow als Inhalt (unten) | später | später |
 
 Ein Plugin, das dieselbe Logik als Action und als Transform anbieten will, liefert zwei Bausteine mit demselben Namen
-(z. B. `tax.add-vat` in `actions/` und in `transforms/`).
+(z. B. `tax.add-vat` als `add-vat.action.yaml` und als `add-vat.transform.yaml`).
 
 **Action mit Pipeline als Inhalt (Entscheidung des Maintainers 2026-12-03, Teil von 1.1):** Eine zusammengesetzte
 Action darf statt `actions:` eine Pipeline als Inhalt haben (`transforms:` und `links:`); beides zugleich ist ein
@@ -524,14 +527,14 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
   | eigener Namensraum (`project.*` bzw. `<plugin>.*`, auch Plugin-Typen mit Programm) | ja | ja |
   | freigegebene Plugins des Projekts | ja | nein (Punkt 5) |
   | `project.*` aus einem Plugin | – | nein – das Plugin hängt nicht vom Inhalt eines Projekts ab |
-  | `core.run-workflow`, `core.run-pipeline` | ja | nein – ihre Pfade zeigen ins Projekt; stattdessen eigene Bausteine |
+  | `core.run-workflow`, `core.run-pipeline` | ja | nein – ihre Namen meinen Workflows und Pipelines des Projekts; stattdessen eigene Bausteine |
   | `http.response` | nein | nein – die Antwort an den HTTP-Aufrufer ist eine Wirkung nach außen; sie gibt der Workflow selbst (Entscheidung 2026-12-03) |
   | `shell.*`, `core.script` | ja | ja, bei der Freigabe hervorgehoben |
 
   Ein Baustein im Projekt darf alle Typen nutzen, die ein Workflow des Projekts nutzen kann (geprüft werden nur Selbstaufruf und Tiefe 10). Ein
   Baustein aus einem Plugin muss in jedem Projekt gleich funktionieren. Ein nicht erlaubter Typ ist ein Fehler beim
   Laden, z. B. `type core.run-workflow is not allowed in a composite action of a plugin; use a composite action of the
-  plugin instead`. Lockerungen (z. B. eine Liste anderer Plugins in `plugin.yaml`) lassen sich ohne Bruch ergänzen.
+  plugin instead`. Lockerungen (z. B. eine Liste anderer Plugins in `<name>.plugin.yaml`) lassen sich ohne Bruch ergänzen.
 - **Typen bei der Freigabe anzeigen:** `type` enthält keine Ausdrücke, Runnel liest die genutzten Typen also vollständig
   aus den Dateien – das Plugin muss sie nicht angeben. `runnel plugins` und die Freigabe zeigen sie, hervorgehoben
   `shell.*`, `core.script` und Datei-Actions. Eine geänderte YAML-Datei ändert den Hash des Plugin-Ordners und braucht
@@ -558,7 +561,7 @@ innerer Schritt ohne eigenen Fehler-Link nicht verarbeiten kann (hier `core.calc
   den Dateien; `runnel plugins` und die Freigabe zeigen sie (z. B. `graph.microsoft.com, login.microsoftonline.com`),
   Hosts aus `with:` oder einer Connection als „Host vom Aufrufer“. Beim Lauf erzwingt Runnel nichts – das bräuchte einen
   Proxy oder eine Sandbox, eine neue Sicherheitsgrenze mit eigener ADR; auch Plugins mit Programm erreichen heute
-  beliebige Hosts. Eine Liste erlaubter Hosts in `plugin.yaml`, beim Lauf geprüft, lässt sich ohne Bruch ergänzen.
+  beliebige Hosts. Eine Liste erlaubter Hosts in `<name>.plugin.yaml`, beim Lauf geprüft, lässt sich ohne Bruch ergänzen.
   Bausteine im Projekt: keine Anzeige und keine Grenze, wie bei Workflows (Hosts sind keine Eingabe von außen).
 - Gehört in den Abschnitt „Sicherheit“ der ADR (neue Angriffsfläche nach [AGENTS.md](../AGENTS.md#sicherheit)).
 
@@ -628,7 +631,7 @@ Abhängigkeiten zwischen Plugins. Entschieden (Tabelle unter 3.): zunächst nur 
   anzupassen.
 - **Umzug ins Plugin:** keine automatische Anpassung (zwei Quellen), aber eine Meldung, die hilft:
   `unknown type project.add-vat; plugin "tax" provides tax.add-vat`.
-- **`requires` in `plugin.yaml`:** für alle Plugins, nicht nur für YAML-Bausteine (z. B. `requires: ">=1.2"`); beim
+- **`requires` in `<name>.plugin.yaml`:** für alle Plugins, nicht nur für YAML-Bausteine (z. B. `requires: ">=1.2"`); beim
   Laden mit klarer Meldung abgelehnt statt mit einer Kette von „unknown type“. Steht in der
   [Plugin-Roadmap](PLUGINS-ROADMAP.md#abhängigkeiten-vom-kern); ein eigener kleiner Schritt vor den Plugin-Bausteinen.
 
@@ -650,8 +653,8 @@ Mockup vor der Umsetzung (AGENTS.md, „Oberfläche“). Reihenfolge:
 
 ### 10. Berührung mit anderen Entscheidungen (Entscheidung des Maintainers 2026-12-03)
 
-- **Vorlagen ([ADR 0030](adr/0030-vorlagen-katalog.md)):** Vorlagen dürfen `actions/` und `transforms/` mitbringen – es
-  sind gewöhnliche Dateien des Projekts. Es gelten die vorhandenen Regeln: vorhandene Dateien werden nie
+- **Vorlagen ([ADR 0030](adr/0030-vorlagen-katalog.md)):** Vorlagen dürfen `.action.yaml`- und `.transform.yaml`-Dateien
+  mitbringen – es sind gewöhnliche Dateien des Projekts. Es gelten die vorhandenen Regeln: vorhandene Dateien werden nie
   überschrieben, `minVersion` der Vorlage deckt die Runnel-Version ab.
 - **Stabilität ([ADR 0029](adr/0029-stabilitaet-versionen.md)):** geplant als erstes Feature für **Version 1.1**; die
   Entwicklung beginnt nach 1.0, diese Datei ist das ausführliche Konzept dafür. Als neue Dateiart in einer
@@ -669,7 +672,7 @@ Nach 1.0, als erstes Feature für 1.1:
 2. Bausteine aus dem Projekt: Actions (Engine, Prüfung, Katalog), auch mit Pipeline als Inhalt, und `internal`.
 3. Mockup und Editor (Punkt 9, Schritte 1–3).
 4. Transforms, nach dem Mapping (S56); Ausdrücke in Feldnamen (S83) sind umgesetzt.
-5. `requires` in `plugin.yaml`, dann Plugins als weitere Quelle (`executable` optional, Freigabe mit Anzeige der Typen
+5. `requires` in `<name>.plugin.yaml`, dann Plugins als weitere Quelle (`executable` optional, Freigabe mit Anzeige der Typen
    und Hosts). **Pilot:** P16 `plugin-notify` ([Plugin-Roadmap](PLUGINS-ROADMAP.md#ideen-für-neue-plugins-nach-10)),
    nur aus YAML-Bausteinen (`http.request`, `mail.send`); prüft Plugins ohne `executable`, Secrets und Connections über
    `with:`, die Anzeige fester Hosts bei der Freigabe, Maskierung und Fehlermeldungen. Danach P10 `plugin-msgraph` mit
@@ -698,3 +701,6 @@ Vorher schon: der Namensraum `project` ist reserviert, damit kein Plugin ihn bel
 - **2026-12-03:** `plugin-notify` (P16) als Pilot für Plugins mit zusammengesetzten Bausteinen vorgemerkt.
 - **2026-12-03:** Vorschlag für eigene Icons (Name eines eingebauten Icons, später Pfaddaten) aufgenommen, noch nicht
   entschieden.
+- **2026-12-08:** An [ADR 0032](adr/0032-einheitliche-dateien-und-namen.md) angepasst: `.action.yaml` und
+  `.transform.yaml` an beliebiger Stelle (`actions/` und `transforms/` nur Vorschläge), `<name>.plugin.yaml`, Verweise
+  von `core.run-workflow`/`core.run-pipeline` über Namen statt Pfade.

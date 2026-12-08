@@ -33,7 +33,9 @@ Weitere offene Punkte:
 
 ### 1. Connection-Dateien
 
-Eine Connection ist eine Datei **`connections/<name>.yaml`** im Projekt, versioniert mit Git wie Workflows.
+Eine Connection ist eine Datei **`connections/<name>.yaml`** im Projekt, versioniert mit Git wie Workflows. *Seit
+[ADR 0032](0032-einheitliche-dateien-und-namen.md): `<name>.connection.yaml` in einem beliebigen Ordner, ohne Feld
+`name`; ebenso `<name>.environment.yaml` (Nachtrag 2026-12-08).*
 
 ```yaml
 # connections/erp-sql.yaml
@@ -258,7 +260,8 @@ Der Editor bietet „Test connection“ über `POST /api/v1/connections/{name}/t
 Für `Project`, `Environment`, `Trigger`, `Connection`, `SecretStore`, `Plugin` und später `RunConfig` gilt:
 
 - `kind` und `apiVersion` sind Pflicht.
-- Wo es einen Ordner je Art gibt, gilt **Name gleich Dateiname**.
+- Wo es einen Ordner je Art gibt, gilt **Name gleich Dateiname**. *Seit ADR 0032 für alle Bausteine: der Name ist der
+  Dateiname ohne Endung `.<art>.yaml`, ohne Feld `name` (Nachtrag 2026-12-08).*
 - Unbekannte Felder sind ein Fehler.
 - `validate` prüft die Datei.
 - Der Explorer zeigt die Datei mit eigenem Symbol.
@@ -398,7 +401,7 @@ Abgestimmt mit dem Maintainer vor der Umsetzung.
   `decimal`, `DATE` als `date`, `DATETIME`/`TIMESTAMP` als `datetime`, `BOOLEAN` als `bool`, `NULL` als leer); sonst der
   Typ, den der Treiber liefert. Das Schema am Ausgang ist offen: Die Spalten stehen erst beim Lauf fest, und das Prüfen
   einer Pipeline öffnet keine Datenbank. Beim Umbenennen einer Connection passt der Editor `connection:` in Workflows und
-  Pipelines und `name:` in der Datei an (wie E12).
+  Pipelines und `name:` in der Datei an (wie E12; seit ADR 0032 nur noch `connection:`, die Datei hat kein `name:`).
 - **S20c, SQL Server und PostgreSQL:** Treiber `microsoft/go-mssqldb` (BSD-3, mit `golang-sql/civil`, Apache 2.0) und
   `jackc/pgx/v5` (MIT), beide reines Go; die Binärdatei wird um etwa 5 MB größer. SQL Server ohne `user` meldet sich mit
   dem Windows-Konto an, unter dem Runnel läuft (nur unter Windows); `encrypt` ist standardmäßig an. PostgreSQL prüft
@@ -902,3 +905,18 @@ Die Pools leben so lange wie der Prozess, also `runnel run`, `runnel serve` oder
 `cmd/runnel` sie mit `sqldb.Close`, damit die Datenbankserver ihre Sitzungen ordentlich beenden. Pools zu geänderten
 Verbindungsangaben werden bewusst nicht vorher geschlossen. Ein laufender Lauf könnte den alten Pool noch nutzen,
 etwa bei zwei Environments mit derselben Connection. Ungenutzte Verbindungen schließen ohnehin nach 5 Minuten.
+
+## Nachtrag 2026-12-08 (ADR 0032): Dateien und Namen
+
+- **Dateien:** Connections sind Dateien `<name>.connection.yaml`, Environments `<name>.environment.yaml`, beide an
+  beliebiger Stelle im Projekt ([ADR 0032](0032-einheitliche-dateien-und-namen.md)); `connections/` und `environments/`
+  legt `runnel init` nur als Vorschlag an. Dateien im alten Layout (`connections/erp.yaml`) sind keine Bausteine mehr;
+  ein Verweis darauf scheitert mit `connection "erp" not found (no file erp.connection.yaml in the project; …)`.
+- **Name:** der Dateiname ohne Endung, Kleinbuchstaben, Ziffern und `-`, beginnend mit einem Buchstaben; ein Feld
+  `name` gibt es nicht mehr (`unknown field "name" (the name comes from the file name: erp)`). Ungültige oder doppelte
+  Namen von Connections und Environments sind Fehler des Projekts.
+- **Standard-Environment:** Fehlt die Datei, meldet die Prüfung `default environment "x" not found (no file
+  x.environment.yaml in the project)`.
+- Verweise bleiben unverändert über den Namen (`connection: erp`, `--environment prod`, `environment:` im Trigger);
+  Umbenennen der Datei passt `connection:` auf Wunsch an, Verschieben ändert nichts. `SecretStore` (geplant) folgt
+  derselben Regel.

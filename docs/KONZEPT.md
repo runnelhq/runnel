@@ -84,26 +84,51 @@ Ein Ordner im Dateisystem – die Einheit für Versionierung (Git), Deployment u
 
 ```
 my-project/
-├─ project.yaml              # Name, Version, Default-Environment
+├─ project.yaml                        # Name, Version, Default-Environment (fester Name im Wurzelordner)
 ├─ environments/
-│   ├─ dev.yaml              # Variablen je Umgebung
-│   └─ prod.yaml
+│   ├─ dev.environment.yaml            # Variablen je Umgebung
+│   └─ prod.environment.yaml
 ├─ connections/
-│   └─ erp-sql.yaml          # DB-/HTTP-/SMTP-/SFTP-/FTPS-Verbindungen (ohne Klartext-Secrets, ADR 0022)
+│   └─ erp-sql.connection.yaml         # DB-/HTTP-/SMTP-/SFTP-/FTPS-Verbindungen (ohne Klartext-Secrets, ADR 0022)
 ├─ secret-stores/
-│   └─ company-vault.yaml    # Secret-Quellen, z. B. ein Tresor (ohne Werte, ADR 0022)
+│   └─ company-vault.yaml              # Secret-Quellen, z. B. ein Tresor (ohne Werte, ADR 0022; geplant)
 ├─ triggers/
-│   └─ nightly-import.yaml   # Cron, HTTP, Datei-Überwachung, Intervall
+│   └─ nightly-import.trigger.yaml     # Cron, HTTP, Datei-Überwachung, Intervall
 ├─ run-configs/
-│   └─ local-fast.yaml       # Wie wird ausgeführt (Puffer, Logging, Sampling …)
+│   └─ local-fast.yaml                 # Wie wird ausgeführt (Puffer, Logging, Sampling …; geplant)
 ├─ workflows/
 │   └─ nightly-import.workflow.yaml
 ├─ pipelines/
 │   └─ customers-to-crm.pipeline.yaml
+├─ crm/                                # oder alles eines Themas in einem Ordner:
+│   ├─ crm.connection.yaml
+│   ├─ sync.workflow.yaml
+│   └─ sync-hourly.trigger.yaml
 ├─ plugins/
-│   └─ sap-rfc/               # plugin.yaml + ausführbare Datei (ADR 0019)
-└─ scripts/                  # gemeinsam genutzte JS-/PowerShell-Skripte
+│   └─ sap-rfc/                        # sap-rfc.plugin.yaml + ausführbare Datei (ADR 0019)
+└─ scripts/                            # gemeinsam genutzte JS-/PowerShell-Skripte (fester Ordner für require, ADR 0028)
 ```
+
+Seit [ADR 0032](adr/0032-einheitliche-dateien-und-namen.md) ist jeder Baustein eine Datei `<name>.<art>.yaml` an
+beliebiger Stelle im Projekt (`.workflow.yaml`, `.pipeline.yaml`, `.environment.yaml`, `.connection.yaml`,
+`.trigger.yaml`, `.plugin.yaml`):
+
+- **Die Endung bestimmt die Art,** der Ordner hat keine Bedeutung. `runnel init` legt `workflows/`, `pipelines/`,
+  `triggers/`, `environments/` und `connections/` nur als Vorschlag an. `kind` bleibt Pflicht und muss zur Endung
+  passen. Andere `.yaml`-Dateien sind Daten und werden nicht geöffnet.
+- **Der Name ist der Dateiname ohne Endung** (`crm/crm.connection.yaml` → Connection `crm`): Kleinbuchstaben, Ziffern
+  und `-`, beginnend mit einem Buchstaben (`^[a-z][a-z0-9-]*$`), eindeutig je Art im Projekt; gleiche Namen
+  verschiedener Arten sind erlaubt. Ein Feld `name` gibt es in den Bausteinen nicht (nur in `project.yaml`).
+  Ungültige oder doppelte Namen meldet die Prüfung bei Workflows, Pipelines und Triggern an der Datei, bei
+  Environments, Connections und Plugins als Fehler des Projekts.
+- **Verweise nennen Namen, nie Pfade:** `core.run-workflow` (`workflow: import`), `core.run-pipeline`
+  (`pipeline: count`), Trigger (`workflow:` oder `pipeline:`), `settings.onError`, `connection:`, Environments.
+  Verschieben einer Datei ändert nichts, Umbenennen ändert den Namen.
+- **Plugins** sind ein Ordner `<name>` mit der Datei `<name>.plugin.yaml`, an beliebiger Stelle (Vorschlag
+  `plugins/<name>/`); was darin liegt, zählt nicht als Baustein des Projekts.
+- Runnel durchläuft den Projektordner einmal, ohne versteckte Dateien und Ordner (`.…`), ohne symbolische Links und
+  ohne die Ordner von Plugins; höchstens 100.000 Einträge.
+- **Fest** bleiben nur `project.yaml` im Wurzelordner und `scripts/` (Sicherheitsgrenze für `require`, ADR 0028).
 
 ### 2.2 Workflow (Ablaufsteuerung)
 
@@ -143,7 +168,7 @@ Links können deaktiviert werden (bleiben im Design, werden nicht ausgeführt).
   0. Eingebaut: `PROJECT_DIR` – absoluter Pfad des Projektordners ([ADR 0020](adr/0020-relative-pfade.md))
   1. Standardwerte der Workflow-Parameter (`parameters[].default`)
   2. Project (`project.yaml`, Abschnitt `variables`)
-  3. Environment (`environments/<name>.yaml`; Auswahl per `--environment`, sonst `defaultEnvironment` des Projekts;
+  3. Environment (`<name>.environment.yaml`; Auswahl per `--environment`, sonst `defaultEnvironment` des Projekts;
      auf einem Server mit `--environment` dessen Environment statt `defaultEnvironment`, seit S84,
      [ADR 0031](adr/0031-environment-des-servers.md))
   4. Beim Start übergebene Parameter (CLI `--param KEY=VALUE`, HTTP-Anfrage, Trigger, aufrufende Action). Sie sind
@@ -191,10 +216,9 @@ variables:
 ```
 
 ```yaml
-# environments/prod.yaml – der Name muss dem Dateinamen entsprechen
+# environments/prod.environment.yaml – der Name prod kommt aus dem Dateinamen
 kind: Environment
 apiVersion: runnel/v1
-name: prod
 variables:
   BASE: \\fileserver\data
 ```
@@ -205,10 +229,9 @@ Wiederverwendbare Metadaten-Objekte (DB, HTTP-API, SMTP, SFTP, KI-Anbieter, MCP-
 [ADR 0022](adr/0022-connections-secrets.md):
 
 ```yaml
-# connections/erp-sql.yaml
+# connections/erp-sql.connection.yaml – Name erp-sql
 kind: Connection
 apiVersion: runnel/v1
-name: erp-sql                     # = Dateiname
 type: sqlserver
 with:
   host: ${ERP_HOST}               # Unterschiede je Environment über Variablen
@@ -245,7 +268,7 @@ Details: [ADR 0008](adr/0008-ausfuehrungsvarianten.md).
 |---|---|
 | Workflow oder einzelne Pipeline direkt ausführen | CLI, Editor, API, Trigger |
 | **Run-Konfiguration** (wie wird ausgeführt; S42, Backlog) | Metadaten-Objekt `RunConfig` (`local`, später `remote`): Puffergrößen, Parallelität, Sampling, Log-Level, Timeout. Auswahl per CLI, Editor, Trigger oder aufrufender Action |
-| Dynamisches Ziel | `pipeline: "pipelines/import-${MANDANT}.pipeline.yaml"`, immer im Projektordner, optional eingeschränkt über `allowedTargets` (seit S25b) |
+| Dynamisches Ziel | `pipeline: "import-${MANDANT}"` (Name, aufgelöst beim Ausführen, seit ADR 0032), immer im Projekt, optional eingeschränkt über `allowedTargets` (seit S25b) |
 | Ausführung pro Datensatz (Pipeline) | `core.pipeline-executor`, `core.workflow-executor` – pro Datensatz, pro Gruppe fester Größe oder pro Feldwechsel (`groupBy`), höchstens `copies` Läufe gleichzeitig; Ausgänge wie bei `core.switch`: `results` (ein Datensatz je Lauf), `rows` (Datensätze aus `core.to-result`), alle übrigen Daten-Links die Eingangsdatensätze ([ADR 0021](adr/0021-unter-pipelines.md), geplant als S25c–e) |
 | Ausführung pro Datensatz (Workflow) | `forEach` an jeder Action (seit S24b), optional `parallel`, z. B. an `core.run-pipeline` / `core.run-workflow` |
 | Datensätze zwischen Pipelines weitergeben | `core.to-result` / `core.from-result` |
@@ -315,7 +338,7 @@ flowchart LR
 
 | Modus | Befehl | Einsatz |
 |---|---|---|
-| Neues Projekt | `runnel init [ordner] [--name <name>] [--force]` (seit R9) | Legt `project.yaml`, die Ordner `workflows/`, `pipelines/`, `triggers/`, `environments/`, `connections/`, das Environment `dev`, einen Beispiel-Workflow und `.gitignore` an. Exit-Code: 0 angelegt, 1 Datei nicht schreibbar, 2 nichts angelegt (Ordner nicht leer, ungültiger Name, falscher Aufruf); `--force` ergänzt nur fehlende Dateien |
+| Neues Projekt | `runnel init [ordner] [--name <name>] [--force]` (seit R9) | Legt `project.yaml`, die Ordner `workflows/`, `pipelines/`, `triggers/`, `environments/`, `connections/` (Vorschläge, ADR 0032), das Environment `dev` (`environments/dev.environment.yaml`), einen Beispiel-Workflow und `.gitignore` an. Exit-Code: 0 angelegt, 1 Datei nicht schreibbar, 2 nichts angelegt (Ordner nicht leer, ungültiger Name, falscher Aufruf); `--force` ergänzt nur fehlende Dateien |
 | Einmal-Ausführung | `runnel run <datei> [--environment prod] [--param k=v]` (`--run-config` mit S42, Backlog) | Aufgabenplanung, CI, Skripte. Exit-Code: 0 erfolgreich, 1 fehlgeschlagen, 2 nicht gestartet (auch bei falschem Aufruf, seit R5a), 130 abgebrochen |
 | Server | `runnel serve [projektordner] [--port 7300] [--triggers 127.0.0.1:7301] [--stop-timeout] [--no-triggers]` | Editor + Scheduler + HTTP-Trigger (eigener Listener). Ohne Projekt im Ordner und darüber startet er trotzdem; der Editor zeigt „No project here“ und legt mit „Create project“ ein Projekt wie `runnel init` im Ordner des Servers an, danach bedient der Server es ohne Neustart (seit R10). `--no-triggers`: Trigger nur anzeigen, nicht starten – zum Bearbeiten, während der Windows-Dienst sie ausführt. `--environment prod` (seit S84, [ADR 0031](adr/0031-environment-des-servers.md)): Läufe ohne Environment nutzen `prod`, Trigger anderer Environments sind nicht aktiv |
 | Desktop | `runnel desktop` (geplant) | Server + WebView2-Fenster (Einzelplatz) |
@@ -324,7 +347,7 @@ flowchart LR
 | Trigger anzeigen | `runnel triggers [projektordner] [--environment <name>]` | Trigger mit Zeitplan und nächstem Zeitpunkt; mit `--environment` wie auf einem Server mit diesem Environment (andere als `inactive`, seit S84) |
 | Läufe anzeigen | `runnel runs [projektordner] [lauf-id] [--status] [--path] [--trigger] [--before] [--limit] [--json]` (seit S26b) | Läufe aus der Run-Historie (Server, Dienst, `runnel run`), einer mit Knoten und Log |
 | Katalog | `runnel catalog [typ] [--json]` · `runnel catalog --expressions [--json]` | Actions, Transforms und Connection-Typen mit Schema (Connection-Typen seit E15e auch mit Beispiel, Fehlern und Angabe zu „Test connection“) · Namen und Funktionen der Ausdrücke; als JSON mit `version` auch an jedem Release (`runnel-catalog.json`, `runnel-expressions.json`, seit E15a) |
-| Schemas der Dateien | `runnel schema <art>` | JSON Schema von `project.yaml`, Environments, Triggern, Connections und `plugin.yaml` (seit S58 bzw. S49a), z. B. für VS Code mit `# yaml-language-server: $schema=…` |
+| Schemas der Dateien | `runnel schema <art>` | JSON Schema von `project.yaml`, Environments, Triggern, Connections und Plugins (`<name>.plugin.yaml`; seit S58 bzw. S49a), z. B. für VS Code mit `# yaml-language-server: $schema=…` |
 | Secrets | `runnel secret set <name> [projektordner] [--from-file <datei>] [--base64]` · `runnel secret list [projektordner]` · `runnel secret delete <name> [projektordner]` (seit S39d1) · `runnel secret missing [projektordner]` (seit S39d2) · jeweils mit `--service` für den Store des Windows-Dienstes (seit S39d2, als Administrator) | Lokalen Secret-Store des Benutzers bzw. Dienstes pflegen (Wert verdeckt von der Konsole, von stdin oder aus einer Datei, nie als Argument; Schlüssel unter Windows per DPAPI, sonst bzw. wenn gesetzt aus `RUNNEL_MASTER_KEY`); `missing` nennt je Environment die nicht gesetzten Secrets des Projekts, Exit-Code 1, wenn eines fehlt, 2, wenn das Projekt nicht gelesen werden kann ([ADR 0022](adr/0022-connections-secrets.md)) |
 | Plugins | `runnel plugins [trust\|untrust] [projektordner] [--plugin <name>] [--yes] [--service]` (seit S49a) | Plugins anzeigen (freigegebene mit ihren Typen, seit S49b1) und für das Projekt auf diesem Rechner freigeben ([ADR 0019](adr/0019-plugin-protokoll.md), Nachtrag; [docs/dev/PLUGINS.md](dev/PLUGINS.md)) |
 | Zustand | `runnel health [--addr 127.0.0.1:7300] [--service-name <name>] [--json]` (seit S43a) | Zustand des laufenden Servers bzw. Dienstes für Monitoring. Exit-Code: 0 `ok`, 1 `degraded`, 2 `fail`, 3 nicht erreichbar oder falscher Aufruf |
@@ -408,10 +431,9 @@ aber in einem eigenen `layout`-Block, damit Logik-Diffs nicht vom Verschieben ei
 ### 5.1 Workflow
 
 ```yaml
-# workflows/nightly-import.workflow.yaml
+# workflows/nightly-import.workflow.yaml – Name nightly-import
 kind: Workflow
 apiVersion: runnel/v1
-name: nightly-import
 description: Lädt Kunden aus dem ERP und überträgt sie ins CRM
 parameters:
   - name: IMPORT_DATE
@@ -433,7 +455,7 @@ actions:
   - id: load
     type: core.run-pipeline
     with:
-      pipeline: pipelines/customers-to-crm.pipeline.yaml
+      pipeline: customers-to-crm          # Name der Pipeline (ADR 0032)
       params:
         FILE: "${INBOX}\\customers_${IMPORT_DATE}.csv"
     retry: { attempts: 3, backoff: 1m }
@@ -498,10 +520,9 @@ Regeln des Workflow-Formats (umgesetzt in `internal/model`):
 ### 5.2 Pipeline
 
 ```yaml
-# pipelines/customers-to-crm.pipeline.yaml
+# pipelines/customers-to-crm.pipeline.yaml – Name customers-to-crm
 kind: Pipeline
 apiVersion: runnel/v1
-name: customers-to-crm
 parameters:
   - name: FILE
 settings:
@@ -591,11 +612,11 @@ Regeln des Pipeline-Formats (umgesetzt in `internal/model`, Stand S12; das Beisp
 ### 5.3 Trigger
 
 ```yaml
+# triggers/nightly-import.trigger.yaml – Name nightly-import
 kind: Trigger
 apiVersion: runnel/v1
-name: nightly-import
 type: cron
-target: workflows/nightly-import.workflow.yaml   # relativ zum Projekt; auch Pipelines möglich
+workflow: nightly-import   # Name des Workflows; oder pipeline: <name> (genau eines)
 environment: prod          # leer: Environment des Servers bzw. Standard-Environment des Projekts;
                            # auf einem Server mit anderem --environment nicht aktiv (ADR 0031)
 params:                    # Werte für die Parameter des Ziels (fest oder ${…})
@@ -609,7 +630,9 @@ with:
   catchUpWithin: 24h       # höchstens so alt (Standard 24h, höchstens 168h)
 ```
 
-Trigger-Dateien liegen unter `triggers/` (`*.yaml`, auch in Unterordnern wie `triggers/nightly/`; versteckte Ordner `.…` zählen nicht); ihre Namen sind im ganzen Projekt eindeutig. Gestartet wird nur, solange `runnel serve` läuft; geänderte Dateien
+Trigger-Dateien enden auf `.trigger.yaml` und liegen in einem beliebigen Ordner des Projekts (Vorschlag `triggers/`;
+versteckte Ordner `.…` zählen nicht); ihr Name ist der Dateiname ohne Endung und im ganzen Projekt eindeutig (ADR 0032).
+Bis ADR 0032 nannte `target:` den Pfad des Ziels. Gestartet wird nur, solange `runnel serve` läuft; geänderte Dateien
 übernimmt der Server ohne Neustart. Verpasste Zeitpunkte (Server lief nicht) werden ohne `catchUp` nicht nachgeholt. `runnel triggers`
 listet die Trigger mit ihrem nächsten Zeitpunkt, `runnel validate` prüft sie (Zeitplan, Ziel, Environment, Parameter).
 `overlap: skip` startet keinen Lauf, solange der vorige dieses Triggers läuft. Felder unter `with:`, die der Typ nicht
@@ -641,7 +664,7 @@ Datei-Überwachung (seit S38):
 
 ```yaml
 type: file
-target: workflows/import.workflow.yaml
+workflow: import
 with:
   folder: inbox            # Ordner (bis R5a: path): relativ zum Projekt oder absolut, auch \\server\freigabe\eingang
   pattern: "orders-*.csv"  # Dateiname, Groß-/Kleinschreibung egal; Standard *
@@ -677,7 +700,7 @@ HTTP-Trigger (seit S38a; Grundlage [ADR 0018](adr/0018-http-trigger.md)) – ein
 
 ```yaml
 type: http
-target: workflows/import.workflow.yaml
+workflow: import
 params: { MODE: full }       # feste Werte; die Anfrage kann sie nicht ändern
 with:
   method: POST               # GET, POST, PUT, PATCH, DELETE
@@ -744,7 +767,7 @@ with:
     | Stripe | `{ secret: …, header: Stripe-Signature, key: v1, payload: "{timestamp}.{body}", timestamp: { key: t } }` |
     | Slack | `{ secret: …, header: X-Slack-Signature, prefix: "v0=", payload: "v0:{timestamp}:{body}", timestamp: { header: X-Slack-Request-Timestamp } }` |
 
-    Beispiel: `examples/http/triggers/github.yaml` mit einem `curl`-Aufruf, dessen Signatur `openssl` berechnet.
+    Beispiel: `examples/http/triggers/github.trigger.yaml` mit einem `curl`-Aufruf, dessen Signatur `openssl` berechnet.
 - **Parameter:** Pfad-Platzhalter, Query und Body (JSON-Objekt oder Formular `application/x-www-form-urlencoded`) werden
   zu Parametern des Ziels; bei gleichem Namen gilt Pfad vor Query vor Body. Nicht deklarierte Felder werden ignoriert,
   feste `params` des Triggers gewinnen. JSON-Werte, die kein Text sind, kommen als JSON-Text an (für Parameter vom Typ
@@ -778,7 +801,7 @@ with:
   - Läufe von HTTP-Triggern haben im Lauf-Speicher ein eigenes Limit (die letzten 100), damit viele Anfragen die Läufe
     aus Editor und Zeitplänen nicht verdrängen.
   - Geprüfte Workflows und Pipelines (nach Inhalt der Datei), das Projekt (nach Stand von `project.yaml` und
-    `environments/`) und übersetzte Ausdrücke werden zwischengespeichert; eine geänderte Datei wird beim nächsten Start
+    den Environments) und übersetzte Ausdrücke werden zwischengespeichert; eine geänderte Datei wird beim nächsten Start
     neu geprüft. Aufgerufene Workflows werden beim Aufruf geprüft. Richtwert: ein kleiner Workflow mit Antwort braucht
     etwa 0,23 ms je Anfrage auf einem Kern, parallel auf vier Kernen etwa 0,08 ms
     (`go test ./internal/server -run XXX -bench HTTPTrigger`).
@@ -955,13 +978,13 @@ type Transform interface {
 ### 6.5 Fehler-Workflow
 
 Festgelegt in [ADR 0027](adr/0027-fehler-workflow.md) (seit S72a): `settings.onError` in `project.yaml` nennt einen
-Workflow des Projekts (Pfad relativ zum Projekt), der nach jedem fehlgeschlagenen Lauf startet; ein Workflow oder eine
+Workflow des Projekts über seinen Namen (fest, ohne `${…}` und `{{ … }}`; bis ADR 0032 ein Pfad), der nach jedem fehlgeschlagenen Lauf startet; ein Workflow oder eine
 Pipeline kann unter `settings.onError` einen anderen nennen oder mit `none` abschalten.
 
 ```yaml
 # project.yaml
 settings:
-  onError: workflows/fehler-melden.workflow.yaml
+  onError: fehler-melden     # Name des Workflows
 ```
 
 - **Wann:** Ein Lauf aus einem Trigger, dem Dienst oder `runnel run` endet mit `failed` – auch, wenn er schon vor dem
@@ -980,7 +1003,7 @@ settings:
 - **`runnel run`:** Der Fehler-Workflow läuft danach synchron im selben Prozess (stderr: `on error: started …` und das
   Ergebnis); der Exit-Code bleibt der des Laufs. `--no-on-error` schaltet ihn ab.
 - **Historie:** Auslöser `error`, Eltern-Lauf (`parent`, Spalte `parent_id`) ist der fehlgeschlagene Lauf.
-- **Prüfung:** `validate` und der Editor melden an `settings.onError`: Datei fehlt oder ist kein Workflow, weitere
+- **Prüfung:** `validate` und der Editor melden an `settings.onError`: unbekannter Name (mit Vorschlag, z. B. „… is a pipeline“), ein Pfad statt eines Namens, weitere
   Pflichtparameter, `FAILED_*` mit anderem Typ als `string`; ein Workflow, der sich selbst nennt, bekommt eine
   Warnung (dort gilt dann die Einstellung des Projekts).
 - **Editor (S72b):** Feld „On error“ im Formular von `project.yaml` und in den Einstellungen von Workflow und Pipeline
@@ -1048,8 +1071,9 @@ Go-eigene Plugins (`plugin`-Paket) funktionieren unter Windows nicht – deshalb
 ([ADR 0019](adr/0019-plugin-protokoll.md)); `hashicorp/go-plugin` wird bewusst nicht verwendet (Lizenz, Port unter
 Windows, gRPC für andere Sprachen).
 
-- Plugin = Ordner `plugins/<name>/` im Projekt mit `plugin.yaml` (`kind: Plugin`) und ausführbarer Datei; Plugins
-  gibt es nur im Projekt.
+- Plugin = Ordner `<name>` im Projekt mit `<name>.plugin.yaml` (`kind: Plugin`) und ausführbarer Datei; der Ordner
+  liegt an beliebiger Stelle (Vorschlag `plugins/<name>/`, ADR 0032), was darin liegt, zählt nicht als Baustein des
+  Projekts. Plugins gibt es nur im Projekt.
 - Jedes Plugin hat **einen eigenen Namensraum** (`namespace:`) und bietet nur Typen darin an; die Namensräume der
   eingebauten Bausteine sind reserviert ([ADR 0013](adr/0013-typnamen-namensraeume.md)). Welche Typen es anbietet,
   meldet es mit `describe`.
@@ -1076,16 +1100,15 @@ Windows, gRPC für andere Sprachen).
   Prüfung ihre Felder, mit `transform.detectFields` bieten sie „Felder ermitteln“ (S50b).
 - Protokoll ab `protocolVersion: 1`, Änderungen darin nur additiv; `executable` je Betriebssystem; ein Plugin
   bearbeitet ohne Angabe von `concurrency` eine Anfrage nach der anderen.
-- `requires: ">=1.2"` in `plugin.yaml` nennt die älteste Version von Runnel, mit der das Plugin läuft; eine ältere
+- `requires: ">=1.2"` in `<name>.plugin.yaml` nennt die älteste Version von Runnel, mit der das Plugin läuft; eine ältere
   lädt es nicht (S88, [ADR 0029](adr/0029-stabilitaet-versionen.md), Nachtrag).
 - SDKs in eigenen Repositorys: Go (Referenz, `runnelhq/sdk-go`, S51: Actions, Connection-Typen und Transforms), später Python, C#/.NET, Rust, Node – jeweils dünne Wrapper;
   verbindlich ist die Beschreibung des Protokolls in `docs/dev/PLUGINS.md`.
 
 ```yaml
-# plugins/sap-rfc/plugin.yaml
+# plugins/sap-rfc/sap-rfc.plugin.yaml – Name sap-rfc (= Ordner)
 kind: Plugin
 apiVersion: runnel/v1
-name: sap-rfc
 version: 1.0.0
 namespace: sap
 executable: sap-rfc-plugin.exe
@@ -1359,7 +1382,7 @@ Workflow des Projekts auf und wartet auf sein Ende.
 - id: north
   type: core.run-workflow
   with:
-    workflow: workflows/import-region.workflow.yaml   # relativ zum Projektordner
+    workflow: import-region      # Name des Workflows (ADR 0032), nicht der Pfad
     params:
       REGION: north
       ORDERS: "{{ params.LIMIT }}"
@@ -1369,22 +1392,24 @@ Workflow des Projekts auf und wartet auf sein Ende.
   Environment; seine `outputs` sind `result.output` der Action, z. B. `{{ results.north.output.IMPORTED }}`.
 - Scheitert das Kind, scheitert die Action; ein Abbruch bricht auch das Kind ab.
 - Meldungen des Kinds erscheinen im Log der Action als `import-region/check: …`.
-- Feste Aufrufe prüft schon `runnel validate` (Datei, Parameter, Typen, Selbstaufruf); Pfade mit `${…}`/`{{ … }}` erst
-  beim Lauf. Für mehrere Aufrufe dient `forEach` (seit S24b); `runConfig:` folgt mit S42 (Backlog).
-- **Ziele absichern (seit S25b):** Aufgerufen werden nur Dateien im Projektordner, auch nicht über `..` oder absolute
-  Pfade. Steht das Ziel erst beim Lauf fest (z. B. aus einem Parameter eines HTTP-Triggers), schränkt
-  `allowedTargets: [workflows/import-*.workflow.yaml]` es weiter ein; ohne meldet `runnel validate` eine Warnung.
+- Feste Aufrufe prüft schon `runnel validate` (Name, Parameter, Typen, Selbstaufruf); ein Pfad statt eines Namens ist
+  ein Fehler mit Hinweis (`workflow "workflows/import.workflow.yaml" is a path; use the name: import`), ein unbekannter
+  Name bekommt einen Vorschlag. Namen mit `${…}`/`{{ … }}` werden erst beim Lauf aufgelöst; ohne Projekt im Ordner der
+  aufrufenden Datei. Für mehrere Aufrufe dient `forEach` (seit S24b); `runConfig:` folgt mit S42 (Backlog).
+- **Ziele absichern (seit S25b):** Aufgerufen werden nur Workflows des Projekts über ihren Namen. Steht das Ziel erst
+  beim Lauf fest (z. B. aus einem Parameter eines HTTP-Triggers), schränkt `allowedTargets: [import-*]` (Muster für
+  Namen; ein Muster wie ein Pfad ist ein Fehler) es weiter ein; ohne meldet `runnel validate` eine Warnung.
   Gilt ebenso für `core.run-pipeline` ([ADR 0008](adr/0008-ausfuehrungsvarianten.md), Nachtrag S25b).
 
 **Pipelines aus Workflows (umgesetzt mit S18):** `core.run-pipeline` ruft eine Pipeline des Projekts auf, mit denselben
-Regeln wie `core.run-workflow` (nur `params`, Pfade relativ zum Projektordner, Log mit Präfix
+Regeln wie `core.run-workflow` (nur `params`, Name statt Pfad, Log mit Präfix
 `customers/<transform>: …`, Prüfung fester Aufrufe vorab, Abbruch bricht die Pipeline ab).
 
 ```yaml
 - id: prepare
   type: core.run-pipeline
   with:
-    pipeline: pipelines/customers.pipeline.yaml
+    pipeline: customers
     params:
       BATCH: ${BATCH}
 ```
@@ -1407,7 +1432,7 @@ Action kann sich für jeden Eintrag einer Liste wiederholen – neben `retry` un
   parallel: 2                            # Einträge gleichzeitig, Standard 1 (höchstens 64)
   continueOnEntryError: true             # Standard false (bis R5a: stopOnError, umgekehrt)
   with:
-    pipeline: pipelines/total.pipeline.yaml
+    pipeline: total
     params:
       FILE: "{{ row.path }}"             # row = aktueller Eintrag
 ```

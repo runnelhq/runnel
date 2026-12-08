@@ -69,6 +69,8 @@ Ausdrücke enthalten:
 - Ist es dynamisch, gibt der Validator einen **Hinweis** aus; die Prüfung erfolgt beim Start der Action.
   Optional schränkt `allowedTargets: ["pipelines/import-*.pipeline.yaml"]` die erlaubten Ziele ein (Glob).
   Präzisiert mit S25b (siehe Nachtrag): Ziele liegen immer im Projektordner, der Hinweis ist eine Warnung.
+  *Seit [ADR 0032](0032-einheitliche-dateien-und-namen.md) sind Ziele Namen (`pipeline: "import-${MANDANT}"`,
+  `allowedTargets: [import-*]`), siehe Nachtrag 2026-12-08.*
 
 ### 3. Ausführung pro Datensatz
 
@@ -133,7 +135,8 @@ Action zu wiederholen:
 
 ### 4. Trigger für Pipelines
 
-Trigger dürfen direkt auf Pipelines zeigen (`target: pipelines/x.pipeline.yaml`), nicht nur auf Workflows.
+Trigger dürfen direkt auf Pipelines zeigen (`target: pipelines/x.pipeline.yaml`), nicht nur auf Workflows. *Seit
+ADR 0032 `pipeline: x` statt `target:` (Nachtrag 2026-12-08).*
 
 ### 5. Teilausführung im Editor
 
@@ -213,7 +216,8 @@ Abstimmung mit dem Maintainer zur Umsetzung von 3c:
 - **`allowedTargets`:** Liste von Mustern relativ zum Projektordner (`*`, `?`, `[abc]`; `*` überschreitet keine
   Ordnergrenze; unter Windows ohne Unterscheidung der Groß- und Kleinschreibung). Ist sie gesetzt, muss das Ziel
   (bereinigt, mit `/`) einem Muster entsprechen, sonst scheitert die Action mit „… is not one of the allowed targets“.
-  Ungültige feste Muster meldet schon `runnel validate`.
+  Ungültige feste Muster meldet schon `runnel validate`. *Seit ADR 0032 Muster für Namen statt Pfade (Nachtrag
+  2026-12-08).*
 - **Warnung statt Hinweis:** Ein Ziel mit `${…}` oder `{{ … }}` ohne `allowedTargets` meldet `runnel validate` (und
   der Editor) als Warnung; der Lauf startet trotzdem.
 
@@ -231,3 +235,16 @@ heißt jetzt `continueOnEntryError` (Standard `false`): `true` lässt alle Eintr
 wenn einer fehlschlug; `false` beendet beim ersten Fehler die übrigen Einträge. Gleiche Polarität wie
 `continueOnError`, das für die Action als Ganzes gilt. Der alte Name `stopOnError` ist ein unbekanntes Feld
 (bewusster Bruch vor 1.0, ADR 0029). Die Beispiele oben mit `stopOnError` gelten sinngemäß.
+
+## Nachtrag 2026-12-08 (ADR 0032): Ziele über Namen
+
+- **Ziele sind Namen:** `core.run-workflow`, `core.run-pipeline` und Trigger nennen Workflows und Pipelines über ihren
+  Namen (Dateiname ohne Endung), z. B. `pipeline: "import-${MANDANT}"`; Trigger mit `workflow:` oder `pipeline:` statt
+  `target:` ([ADR 0032](0032-einheitliche-dateien-und-namen.md), Abschnitt 3). Ein dynamischer Name wird beim
+  Ausführen der Action aufgelöst; ein unbekannter Name lässt sie scheitern.
+- **Nur Bausteine des Projekts:** Ein Name meint immer einen Baustein des Projekts (ohne Projekt: im Ordner der
+  aufrufenden Datei); Pfade mit `..` oder absolute Pfade gibt es in Verweisen nicht mehr.
+- **`allowedTargets`** enthält Muster für Namen (`*`, `?`, `[abc]`), z. B. `[import-*]`. Ein Muster wie ein Pfad (mit
+  `/` oder `\` oder der Endung `.yaml`) ist ein Fehler: `allowedTargets: "workflows/import-*.workflow.yaml" is a path;
+  give names with wildcards, e.g. import-*`. Groß- und Kleinschreibung zählen (Namen sind klein geschrieben).
+- Die Warnung für dynamische Ziele ohne `allowedTargets` bleibt.

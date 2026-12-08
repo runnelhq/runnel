@@ -42,7 +42,6 @@ settings:
 ```yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: tick
 actions:
   - { id: start, type: core.start }
   - { id: a, type: core.wait, with: { duration: 2s } }
@@ -60,7 +59,6 @@ links:
 ```yaml
 kind: Pipeline
 apiVersion: runnel/v1
-name: numbers
 transforms:
   - id: rows
     type: core.generate-rows
@@ -82,7 +80,6 @@ links:
 ```yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: arrived
 parameters:
   - { name: FILE, required: true }
 actions:
@@ -99,7 +96,6 @@ links:
 ```yaml
 kind: Workflow
 apiVersion: runnel/v1
-name: fail
 actions:
   - { id: start, type: core.start }
   - { id: broken, type: core.check, with: { condition: "{{ false }}", message: "failing on purpose" } }
@@ -107,14 +103,13 @@ links:
   - { from: start, to: broken }
 ```
 
-`triggers\tick.yaml`, `triggers\numbers.yaml`, `triggers\inbox.yaml`, `triggers\fail.yaml`
+`triggers\tick.trigger.yaml`, `triggers\numbers.trigger.yaml`, `triggers\inbox.trigger.yaml`, `triggers\fail.trigger.yaml` (der Name kommt aus dem Dateinamen, ADR 0032)
 
 ```yaml
 kind: Trigger
 apiVersion: runnel/v1
-name: tick
 type: interval
-target: workflows/tick.workflow.yaml
+workflow: tick
 with:
   every: 1m
 ```
@@ -122,9 +117,8 @@ with:
 ```yaml
 kind: Trigger
 apiVersion: runnel/v1
-name: numbers
 type: cron
-target: pipelines/numbers.pipeline.yaml
+pipeline: numbers
 with:
   schedule: "*/5 * * * *"
 ```
@@ -132,9 +126,8 @@ with:
 ```yaml
 kind: Trigger
 apiVersion: runnel/v1
-name: inbox
 type: file
-target: workflows/arrived.workflow.yaml
+workflow: arrived
 with:
   folder: inbox
   pattern: "*.txt"
@@ -144,9 +137,8 @@ with:
 ```yaml
 kind: Trigger
 apiVersion: runnel/v1
-name: fail
 type: interval
-target: workflows/fail.workflow.yaml
+workflow: fail
 with:
   every: 15m
   history: errors

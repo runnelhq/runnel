@@ -42,10 +42,16 @@ runnel run demo/workflows/hello.workflow.yaml
 
 `runnel init [ordner]` legt ein neues Projekt an (ohne Ordner im aktuellen Verzeichnis; fehlende Ordner werden
 erstellt): `project.yaml`, die Ordner `workflows/`, `pipelines/`, `triggers/`, `environments/` und `connections/`, das
-Environment `dev`, den Beispiel-Workflow `workflows/hello.workflow.yaml` und eine `.gitignore`. Der Name des Projekts
+Environment `dev` (`environments/dev.environment.yaml`), den Beispiel-Workflow `workflows/hello.workflow.yaml` und eine `.gitignore`. Der Name des Projekts
 kommt aus dem Ordnernamen (klein geschrieben, andere Zeichen als Buchstaben, Ziffern, `-`, `_` und `.` werden zu `-`)
 oder aus `--name`. Einen nicht leeren Ordner (außer `.git`) lehnt der Befehl mit Exit-Code 2 ab; mit `--force` ergänzt
 er nur die fehlenden Dateien und überschreibt nichts. Danach öffnet `runnel serve demo` das Projekt im Editor.
+
+Die Ordner sind nur ein Vorschlag ([ADR 0032](docs/adr/0032-einheitliche-dateien-und-namen.md)): Jeder Baustein ist
+eine Datei `<name>.<art>.yaml` an beliebiger Stelle im Projekt (`.workflow.yaml`, `.pipeline.yaml`,
+`.environment.yaml`, `.connection.yaml`, `.trigger.yaml`, `.plugin.yaml`); der Name ist der Dateiname ohne Endung
+(Kleinbuchstaben, Ziffern und `-`) und je Art eindeutig. Bausteine verweisen über diesen Namen aufeinander, z. B.
+`workflow: import` in einem Trigger oder in `core.run-workflow`; Verschieben in einen anderen Ordner ändert nichts.
 
 Es geht auch ohne Terminal-Befehl zum Anlegen: `runnel serve` in einem leeren Ordner startet den Server trotzdem, und
 der Editor zeigt „No project here“ mit „Create project“ – das legt dieselben Dateien wie `runnel init` im Ordner des
@@ -76,7 +82,7 @@ runnel validate examples/hello
 ```
 
 `runnel validate [pfad...]` prüft Workflows, Pipelines und Trigger (`*.workflow.yaml`, `*.pipeline.yaml`,
-`triggers/**/*.yaml`; Ordner werden rekursiv durchsucht) auf
+`*.trigger.yaml`; Ordner werden rekursiv durchsucht) auf
 Syntax- und Feldfehler, Links auf unbekannte Actions, Zyklen ohne `loop: true`, unerreichbare Actions, nicht
 definierte Variablen sowie – wie vor einem Lauf – unbekannte Action-Typen und ungültige Konfigurationen (`with:`). Das zugehörige Projekt (`project.yaml` im Ordner oder darüber) und seine Environments werden
 mitgeprüft; Variablen gegen jedes Environment oder nur gegen eines (`--environment prod`). Mit `--param KEY=VALUE` lassen
@@ -117,7 +123,7 @@ Administrator).
 runnel triggers examples/hello
 ```
 
-`runnel triggers [projektordner]` listet die Trigger des Projekts (`triggers/`, auch in Unterordnern) mit Zeitplan, Ziel und nächstem
+`runnel triggers [projektordner]` listet die Trigger des Projekts (`*.trigger.yaml` in jedem Ordner) mit Zeitplan, Ziel (z. B. `workflow hello`) und nächstem
 Zeitpunkt. Solange `runnel serve` läuft, starten sie ihre Workflows bzw. Pipelines: zu festen Zeiten (Cron-Ausdruck mit
 Zeitzone), in einem festen Abstand (`interval`), für neue Dateien in einem Ordner (`file`, z. B.
 `runnel serve examples/files`) oder auf Anfrage per HTTP (`http`, eigener Listener auf `127.0.0.1:7301`, z. B.

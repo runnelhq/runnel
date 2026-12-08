@@ -48,7 +48,9 @@ wird nicht verwendet; einige Ideen daraus (Handshake, Protokollversion, Log übe
 
 - Ein Plugin ist ein Ordner **`plugins/<name>/`** im Projekt mit **`plugin.yaml`** und der ausführbaren Datei.
   Plugins gibt es **nur im Projekt**: Ein Projektordner enthält alles, was er zum Laufen braucht (Git, Deployment);
-  einen Ordner für alle Projekte oder Plugin-Pfade in `project.yaml` gibt es nicht.
+  einen Ordner für alle Projekte oder Plugin-Pfade in `project.yaml` gibt es nicht. *Seit
+  [ADR 0032](0032-einheitliche-dateien-und-namen.md): Datei `<name>.plugin.yaml` ohne `name:`, der Ordner `<name>` an
+  beliebiger Stelle im Projekt (Nachtrag 2026-12-08).*
 
   ```yaml
   kind: Plugin
@@ -382,7 +384,7 @@ Muster. Verbindlich ist das Protokoll, nicht ein SDK:
 S49 ist geteilt: S49a (Datei `plugin.yaml` und Freigabe), S49b (Protokoll und Actions), S49c (Connection-Typen; im
 Nachtrag davor „S49b“ genannt). Präzisierungen bei der Umsetzung von S49a:
 
-- **`plugin.yaml`:** `name` wie der Ordner, `version` nach SemVer, `namespace` und `name` aus Kleinbuchstaben, Ziffern
+- **`plugin.yaml`** (seit ADR 0032 `<name>.plugin.yaml`, Nachtrag 2026-12-08)**:** `name` wie der Ordner, `version` nach SemVer, `namespace` und `name` aus Kleinbuchstaben, Ziffern
   und `-`; ein Namensraum, den zwei Plugins nennen, ist bei beiden ein Fehler, keines wird geladen. Ein Fehler in einer
   Plugin-Datei ist ein Fehler des Projekts, wie bei Connections.
 - **`executable`:** ein Pfad im Ordner des Plugins (ohne `..`), ein absoluter Pfad oder ein Befehl des Rechners (z. B.
@@ -608,3 +610,15 @@ Befunde aus `runnelhq/sdk-rust` (v0.1.0) und `runnelhq/plugin-faker` (v0.1.0, Ru
 - **Rust-SDK:** Schemas aus Rust-Structs mit `#[derive(Config)]`, dieselben wie im Go-SDK; Laufzeit ohne async
   (Threads und Channels). Durchsatz eines Stroms mit fünf Feldern (vier Kerne): etwa 450.000 Records/s mit dem
   Test-Client, etwa 380.000 mit Runnel.
+
+## Nachtrag 2026-12-08 (ADR 0032): Datei und Ort des Plugins
+
+- **Datei:** `<name>.plugin.yaml` statt `plugin.yaml`; der Name des Plugins ist der Dateiname ohne Endung, ein Feld
+  `name` gibt es nicht mehr. Der Ordner muss wie das Plugin heißen (`the folder of plugin "iban" must have the same
+  name …`), liegt aber an beliebiger Stelle im Projekt (Vorschlag `plugins/<name>/`,
+  [ADR 0032](0032-einheitliche-dateien-und-namen.md), Abschnitt 5).
+- **Abgeschlossen:** Dateien im Ordner eines Plugins zählen nicht als Bausteine des Projekts; Runnel durchsucht ihn
+  nicht weiter, ein Plugin in einem Plugin-Ordner wird also nicht gefunden. Zwei `.plugin.yaml` in einem Ordner und
+  eine `.plugin.yaml` direkt im Projektordner sind Fehler. Ungültige oder doppelte Namen sind Fehler des Projekts, wie
+  bisher Fehler in Plugin-Dateien.
+- Freigabe (Hash über den ganzen Ordner), `initialize` (nennt den Namen des Plugins) und Protokoll bleiben unverändert.
