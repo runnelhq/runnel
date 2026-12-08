@@ -30,17 +30,9 @@ func ScanSecrets(name string, data []byte) ([]SecretUse, error) {
 		return nil, err
 	}
 	var uses []SecretUse
-	for _, sc := range src.scalars() {
-		refs, err := vars.Parse(sc.value)
-		if err != nil {
-			continue
-		}
-		for _, r := range refs {
-			if r.Kind == vars.KindSecret {
-				uses = append(uses, SecretUse{Name: r.Name, Store: r.Store, Pos: sc.pos})
-			}
-		}
-	}
+	src.refs(vars.KindSecret, func(r vars.Ref, pos Position) {
+		uses = append(uses, SecretUse{Name: r.Name, Store: r.Store, Pos: pos})
+	})
 	return uses, nil
 }
 
@@ -53,17 +45,9 @@ func ScanVariables(name string, data []byte) (uses []VarUse, params []string, er
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, sc := range src.scalars() {
-		refs, err := vars.Parse(sc.value)
-		if err != nil {
-			continue
-		}
-		for _, r := range refs {
-			if r.Kind == vars.KindVar {
-				uses = append(uses, VarUse{Name: r.Name, Pos: sc.pos, Default: r.HasDefault})
-			}
-		}
-	}
+	src.refs(vars.KindVar, func(r vars.Ref, pos Position) {
+		uses = append(uses, VarUse{Name: r.Name, Pos: pos, Default: r.HasDefault})
+	})
 	return uses, parameterNames(src.body), nil
 }
 
@@ -114,4 +98,20 @@ func (e *Environment) VariablePos(name string) Position {
 		return Position{}
 	}
 	return e.src.pos(keyPath("$.variables", name))
+}
+
+// refs calls fn for each reference of a kind in the values of the file, with the position
+// of its value; malformed references are left out (validate reports them).
+func (s *source) refs(kind vars.Kind, fn func(r vars.Ref, pos Position)) {
+	for _, sc := range s.scalars() {
+		refs, err := vars.Parse(sc.value)
+		if err != nil {
+			continue
+		}
+		for _, r := range refs {
+			if r.Kind == kind {
+				fn(r, sc.pos)
+			}
+		}
+	}
 }

@@ -107,31 +107,33 @@ func Pipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registr
 // DeprecatedInWorkflow warns about each renamed or deprecated field in the actions of
 // a workflow, with the replacement (ADR 0029, section 4).
 func DeprecatedInWorkflow(w *model.Workflow, reg *action.Registry) model.Errors {
-	var diags model.Errors
-	for i, a := range w.Actions {
-		if reg == nil {
-			break
-		}
-		if def, ok := reg.Lookup(a.Type); ok {
-			for _, u := range action.FindDeprecated(a.With, def.Deprecated) {
-				diags = append(diags, w.WarningAt(fmt.Sprintf("$.actions[%d].with%s", i, u.Path), "action %q: %s", a.ID, u.Message))
-			}
-		}
+	if reg == nil {
+		return nil
 	}
-	return diags
+	return WorkflowSteps(w, reg).deprecated(func(typ string) []action.Deprecated {
+		def, _ := reg.Lookup(typ)
+		return def.Deprecated
+	})
 }
 
 // DeprecatedInPipeline is DeprecatedInWorkflow for the transforms of a pipeline.
 func DeprecatedInPipeline(p *model.Pipeline, reg *transform.Registry) model.Errors {
+	if reg == nil {
+		return nil
+	}
+	return PipelineSteps(p, reg).deprecated(func(typ string) []action.Deprecated {
+		def, _ := reg.Lookup(typ)
+		return def.Deprecated
+	})
+}
+
+// deprecated warns about the renamed or deprecated fields of the steps; fields returns
+// them for a step type.
+func (s Steps) deprecated(fields func(typ string) []action.Deprecated) model.Errors {
 	var diags model.Errors
-	for i, t := range p.Transforms {
-		if reg == nil {
-			break
-		}
-		if def, ok := reg.Lookup(t.Type); ok {
-			for _, u := range action.FindDeprecated(t.With, def.Deprecated) {
-				diags = append(diags, p.WarningAt(fmt.Sprintf("$.transforms[%d].with%s", i, u.Path), "transform %q: %s", t.ID, u.Message))
-			}
+	for i, typ := range s.types {
+		for _, u := range action.FindDeprecated(s.withs[i], fields(typ)) {
+			diags = append(diags, s.warningAt(fmt.Sprintf("$.%s[%d].with%s", s.list, i, u.Path), "%s %q: %s", s.noun, s.ids[i], u.Message))
 		}
 	}
 	return diags

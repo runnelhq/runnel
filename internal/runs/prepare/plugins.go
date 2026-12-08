@@ -14,22 +14,23 @@ import (
 
 // pluginStreams runs the transforms of plugins of a pipeline run; nil without a project.
 func pluginStreams(projectDir, environment string, mask *vars.Mask) transform.PluginRunner {
-	if projectDir == "" {
-		return nil
+	if s := newPluginSession(projectDir, environment, mask); s != nil {
+		return s
 	}
-	store, err := plugin.DefaultStore()
-	if err != nil {
-		return nil
-	}
-	var m func(string) string
-	if mask != nil {
-		m = mask.String
-	}
-	return plugin.NewSession(projectDir, environment, store, m)
+	return nil // not a typed nil in the interface
 }
 
 // pluginSession runs the actions of plugins of a run; nil without a project.
 func pluginSession(projectDir, environment string, mask *vars.Mask) action.PluginRunner {
+	if s := newPluginSession(projectDir, environment, mask); s != nil {
+		return s
+	}
+	return nil
+}
+
+// newPluginSession starts the plugins of a run on demand; nil without a project or
+// without the store of the trusted plugins.
+func newPluginSession(projectDir, environment string, mask *vars.Mask) *plugin.Session {
 	if projectDir == "" {
 		return nil
 	}

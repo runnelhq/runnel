@@ -373,3 +373,28 @@ func seqValues(n ast.Node) []ast.Node {
 	}
 	return nil
 }
+
+// readFile reads a workflow or pipeline: newBlock makes the value for the parsed source.
+// The value is returned also when only fields are invalid (with the problems as error),
+// and is nil only if the file cannot be decoded at all.
+func readFile[T interface{ validate() error }](name string, data []byte, newBlock func(*source) T) (T, error) {
+	var none T
+	src, err := parseSource(name, data)
+	if err != nil {
+		return none, err
+	}
+	v := newBlock(src)
+	if err := src.decodeBlock(v); err != nil {
+		return none, err
+	}
+	return v, v.validate()
+}
+
+// parseFile returns the value of readFile only if it has no problems.
+func parseFile[T any](v T, err error) (T, error) {
+	if err != nil {
+		var none T
+		return none, err
+	}
+	return v, nil
+}
