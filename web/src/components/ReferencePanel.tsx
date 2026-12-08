@@ -8,7 +8,6 @@ import {
   shortText,
   typeLabel,
   triggerTypes,
-  typesOf,
   useSchema,
   type ReferenceKind,
   type VariableInfo,
@@ -120,9 +119,11 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
     for (const [key, s] of Object.entries(schema.properties)) {
       if (target.kind === "trigger" && key === "with") {
         const req = s.required ?? [];
+        // The fields of the type: those of its variant (model.TriggerFields on the server).
+        const own = s["x-runnel-variants"]?.[triggerType]?.properties ?? {};
         for (const [k, ws] of Object.entries(s.properties ?? {})) {
           const f = { key: k, parent: "with", schema: ws, required: req.includes(k) };
-          if (typesOf(ws.description).includes(triggerType)) typed.push(f);
+          if (k in own) typed.push(f);
           else other.push(f);
         }
         continue;

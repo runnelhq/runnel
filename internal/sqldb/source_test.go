@@ -11,6 +11,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
+	"github.com/runnelhq/runnel/internal/paths"
 )
 
 func conn(typ string, with map[string]any) connection.Resolved {
@@ -125,5 +126,26 @@ func TestEngines(t *testing.T) {
 	}
 	if d := DialectOf(connections.TypeSQLite); d.Update("t", []string{"k"}, []string{"v"}) != `UPDATE "t" SET "v" = ? WHERE "k" = ?` {
 		t.Errorf("update without lock: %s", d.Update("t", []string{"k"}, []string{"v"}))
+	}
+}
+
+// Close ends the pools; a later Open opens the database again.
+func TestClose(t *testing.T) {
+	ctx := paths.WithBase(context.Background(), t.TempDir())
+	c := conn(connections.TypeSQLite, map[string]any{"path": "a.db"})
+	db, err := Open(ctx, connections.Builtin(), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	Close()
+	if err := db.PingContext(ctx); err == nil || !strings.Contains(err.Error(), "closed") {
+		t.Errorf("after Close: %v", err)
+	}
+	again, err := Open(ctx, connections.Builtin(), c)
+	if err != nil || again == db {
+		t.Fatalf("open again: %v", err)
+	}
+	if err := again.PingContext(ctx); err != nil {
+		t.Error(err)
 	}
 }

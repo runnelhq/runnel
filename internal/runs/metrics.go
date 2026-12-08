@@ -1,6 +1,7 @@
 package runs
 
 import (
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -15,7 +16,7 @@ import (
 // other in a manager of the CLI.
 var (
 	MetricStatuses = []workflow.Status{workflow.Succeeded, workflow.Failed, workflow.Cancelled}
-	MetricTriggers = []string{"editor", model.TriggerCron, model.TriggerInterval, model.TriggerFile, model.TriggerHTTP, TriggerError, "other"}
+	MetricTriggers = slices.Concat([]string{"editor"}, model.TriggerTypes(), []string{TriggerError, "other"})
 )
 
 // DurationBuckets are the upper bounds in seconds of the histogram of run durations:
@@ -93,16 +94,11 @@ func triggerIndex(trigger string) int {
 	switch kind {
 	case "":
 		return 0
-	case model.TriggerCron:
-		return 1
-	case model.TriggerInterval:
-		return 2
-	case model.TriggerFile:
-		return 3
-	case model.TriggerHTTP:
-		return 4
-	case TriggerError:
-		return 5
+	case "editor", "other":
+		return len(MetricTriggers) - 1
+	}
+	if i := slices.Index(MetricTriggers, kind); i >= 0 {
+		return i
 	}
 	return len(MetricTriggers) - 1
 }

@@ -32,6 +32,17 @@ const (
 	TriggerHTTP     = "http"
 )
 
+// triggerTypes are the trigger types in the order of messages and the editor.
+var triggerTypes = []string{TriggerCron, TriggerInterval, TriggerFile, TriggerHTTP}
+
+// TriggerTypes returns the trigger types: cron, interval, file and http.
+func TriggerTypes() []string { return slices.Clone(triggerTypes) }
+
+// triggerTypeList names the types for messages: "cron, interval, file or http".
+func triggerTypeList() string {
+	return strings.Join(triggerTypes[:len(triggerTypes)-1], ", ") + " or " + triggerTypes[len(triggerTypes)-1]
+}
+
 // Overlap modes of a trigger whose previous run is still running.
 const (
 	// OverlapSkip does not start a run while the previous one runs (the default).
@@ -309,12 +320,12 @@ func (t *Trigger) validate() error {
 	if t.Name != "" && !idPattern.MatchString(t.Name) {
 		errs = append(errs, s.errorf("$.name", "invalid trigger name %q (letters, digits, - and _, starting with a letter)", t.Name))
 	}
-	switch t.Type {
-	case TriggerCron, TriggerFile, TriggerInterval, TriggerHTTP:
-	case "":
-		errs = append(errs, s.errorf("$", `missing required field "type" (expected cron, interval, file or http)`))
+	switch {
+	case slices.Contains(triggerTypes, t.Type):
+	case t.Type == "":
+		errs = append(errs, s.errorf("$", `missing required field "type" (expected %s)`, triggerTypeList()))
 	default:
-		errs = append(errs, s.errorf("$.type", "unknown trigger type %q (expected cron, interval, file or http)", t.Type))
+		errs = append(errs, s.errorf("$.type", "unknown trigger type %q (expected %s)", t.Type, triggerTypeList()))
 	}
 	switch {
 	case t.Target == "":

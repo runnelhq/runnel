@@ -897,3 +897,8 @@ Für eine neue Datenbank wie MySQL oder Oracle kommen eine Funktion und ein Eint
 Verbindung. Ein Test prüft, dass `connection=` jeder `db.*`-Action und jedes `db.*`-Transforms genau `sqldb.Types()`
 nennt. Test connection (`internal/conntest`) baut seine Tabelle aus `sqldb.Types()` und `transfer.Types()`. Ein
 weiterer Test verlangt für jeden eingebauten Connection-Typ einen Test.
+
+Die Pools leben so lange wie der Prozess, also `runnel run`, `runnel serve` oder der Dienst. Am Ende schließt
+`cmd/runnel` sie mit `sqldb.Close`, damit die Datenbankserver ihre Sitzungen ordentlich beenden. Pools zu geänderten
+Verbindungsangaben werden bewusst nicht vorher geschlossen. Ein laufender Lauf könnte den alten Pool noch nutzen,
+etwa bei zwei Environments mit derselben Connection. Ungenutzte Verbindungen schließen ohnehin nach 5 Minuten.

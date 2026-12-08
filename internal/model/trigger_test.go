@@ -1,8 +1,10 @@
 package model
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -260,5 +262,15 @@ func TestTriggerCatchUp(t *testing.T) {
 	_, err = ParseTrigger("i.yaml", []byte(interval))
 	if want := "i.yaml:8:12: catchUp is not used by interval triggers (fields: every, overlap, history)"; err == nil || err.Error() != want {
 		t.Errorf("interval: %v, want %s", err, want)
+	}
+}
+
+// Every trigger type names its fields under with:, and only the types do.
+func TestTriggerTypesHaveFields(t *testing.T) {
+	if !slices.Equal(slices.Sorted(maps.Keys(fieldsOf)), slices.Sorted(slices.Values(TriggerTypes()))) {
+		t.Errorf("fieldsOf has %v, types are %v", slices.Sorted(maps.Keys(fieldsOf)), TriggerTypes())
+	}
+	if triggerTypeList() != "cron, interval, file or http" {
+		t.Errorf("list %q", triggerTypeList())
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/runnelhq/runnel/internal/cli"
+	"github.com/runnelhq/runnel/internal/sqldb"
 )
 
 func main() {
@@ -20,6 +21,10 @@ func main() {
 func run() int {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	// The database pools live as long as the process (runnel run, serve, the service):
+	// closed at its end, so that servers end their sessions instead of finding the
+	// connections dropped.
+	defer sqldb.Close()
 
 	// First Ctrl+C (or SIGTERM): cancel the run cleanly. Second: exit immediately.
 	signals := make(chan os.Signal, 2)

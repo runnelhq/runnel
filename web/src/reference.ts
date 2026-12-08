@@ -196,15 +196,18 @@ export function missingIn(v: VariableInfo, env: string): boolean {
   return !v.project && !v.environments[env] && v.uses.some((u) => !u.parameter && !u.default);
 }
 
-/** Trigger types: fields under with: name the types they belong to (S58 descriptions). */
+/**
+ * Trigger types, for texts only: which fields belong to a type comes from the variants of
+ * the schema (model.TriggerFields); the trigger schema names the types in the enum of type.
+ */
 export const triggerTypes = ["cron", "interval", "file", "http"];
 
 /**
- * typesOf returns the trigger types a field of with: applies to: its description starts
- * each part (separated by "; ") with the types before a colon, e.g. "cron, interval:
- * …" or "file: …; http: …".
+ * typesOf returns the trigger types a description names at the start of its parts
+ * (separated by "; ") before a colon, e.g. "cron, interval: …" or "file: …; http: …";
+ * shortText leaves them out.
  */
-export function typesOf(description = ""): string[] {
+function typesOf(description = ""): string[] {
   const out = new Set<string>();
   for (const part of description.split("; ")) {
     const head = part.split(":")[0];
