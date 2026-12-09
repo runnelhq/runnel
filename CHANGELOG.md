@@ -214,6 +214,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **„Run“ (F5) tat still nichts** (E39), solange der Editor einen Workflow oder eine Pipeline noch prüfte oder die
+  Datei Fehler hatte. „Run“ und ▾ sind dann deaktiviert, der Tooltip nennt den Grund (Anzahl der Fehler und erste
+  Zeile); während des ersten Prüfens zeigt die Leiste „Checking…“ auch auf dem Canvas.
 - **Klick auf eine Action im Canvas ging verloren**, wenn im selben Moment eine Änderung (z. B. aus einem Feld der
   Eigenschaften) oder das Ende eines Laufs ankam; die vorige Auswahl blieb stehen. Vor allem auf langsamen Rechnern.
 - **Speichern im Editor scheiterte unter Windows mit „Access is denied“**, wenn der Server dieselbe Datei im selben

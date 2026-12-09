@@ -228,3 +228,51 @@ test("offers an environment created after opening the editor", async ({ page, re
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await request.delete("/api/v1/files/environments/e2e-new.environment.yaml");
 });
+
+// Mockup E39: Run has nothing to start until the server has checked the file; a click (or F5)
+// did nothing, silently. Now the button is disabled and names the reason.
+test("Run waits until the workflow has loaded", async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/validate", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByRole("tree").getByText("run.workflow.yaml", { exact: true }).click();
+  await expect(runButton(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(runButton(page)).toHaveAttribute("title", "Run (F5) · available once the workflow has loaded");
+  await expect(page.getByRole("button", { name: "Run with other values" })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByTestId("checking")).toBeVisible();
+  // A click and F5 start nothing and open no dialog.
+  await runButton(page).click({ force: true });
+  await page.keyboard.press("F5");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  release();
+  await expect(node(page, "fetch-b")).toBeVisible();
+  await expect(runButton(page)).not.toHaveAttribute("aria-disabled");
+  await expect(runButton(page)).toHaveAttribute("title", "Run (F5)");
+  await expect(page.getByTestId("checking")).toHaveCount(0);
+  // Once loaded, the click starts: the workflow has parameters, so the dialog asks for them.
+  await runButton(page).click();
+  await expect(page.getByRole("dialog", { name: "Run run.workflow.yaml" })).toBeVisible();
+});
+
+test("Run is disabled while the workflow has errors", async ({ page, request }) => {
+  await request.put(`/api/v1/files/${path}`, { headers: { "If-Match": "*" }, data: original.replace("actions:", "actions: [") });
+  await page.goto("/");
+  await page.getByRole("tree").getByText("run.workflow.yaml", { exact: true }).click();
+  await expect(page.getByText("This workflow can’t be shown as a graph")).toBeVisible();
+  await expect(runButton(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(runButton(page)).toHaveAttribute("title", /^Run \(F5\) · fix the errors in this workflow first\n\d+ errors? · line \d+$/);
+  await page.keyboard.press("F5");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByTestId("run-status")).toHaveCount(0);
+
+  // The same in the YAML view.
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
+  await expect(runButton(page)).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
+  await request.put(`/api/v1/files/${path}`, { headers: { "If-Match": "*" }, data: original });
+});

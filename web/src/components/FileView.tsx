@@ -24,7 +24,7 @@ import type { PaletteTarget } from "./Palette";
 import type { ReferenceAction, ReferenceTarget } from "./ReferencePanel";
 import { useCatalogVersion } from "../catalog";
 import { ViewSwitch } from "./fileview/controls";
-import { EditButtons, EditError, FileBar, RunButtons, RunTargetButton } from "./fileview/FileBar";
+import { EditButtons, EditError, FileBar, RunButtons, RunTargetButton, runBlocked } from "./fileview/FileBar";
 import { FileBottomPanel } from "./fileview/FileBottomPanel";
 import { ConflictDialog, UnsavedDialog } from "./fileview/FileDialogs";
 import { FileNotice, NotAGraph } from "./fileview/notices";
@@ -267,10 +267,13 @@ export function FileView(props: {
         editsText={editsText}
         validation={validation}
         variableWarning={props.variableWarning}
-        checking={editsText && view === "yaml" && (file.typing || checking)}
+        // While the file is checked for the first time, also on the canvas (mockup E39).
+        checking={editsText && ((view === "yaml" && (file.typing || checking)) || (isGraph && !graph && !validation))}
         openProblems={editsText ? () => setBottomTab("problems") : undefined}
       >
-        {isGraph && <RunButtons running={runs.running} onRun={requestRun} onCancel={() => void runs.cancelRun()} />}
+        {graphKind && (
+          <RunButtons running={runs.running} blocked={runBlocked(graphKind, validation, !!graph)} onRun={requestRun} onCancel={() => void runs.cancelRun()} />
+        )}
         {isConnection && <TestButton name={blockName(path)} type={connectionType} onResult={setTestResult} />}
         {isPlugin && pluginInfo && (
           <PluginActions

@@ -168,12 +168,13 @@ export function useFileRun(opts: {
   );
   const requestRun = useCallback(
     (dialog: boolean) => {
-      if (running) return;
+      // Nothing to start before the server has checked the file, or while it has errors (mockup E39).
+      if (running || !graph) return;
       flushTyping.current?.();
       if (docRef.current && docRef.current.text !== docRef.current.saved) setUnsavedAsk({ dialog });
       else proceedRun(dialog);
     },
-    [running, proceedRun, flushTyping, docRef],
+    [running, graph, proceedRun, flushTyping, docRef],
   );
 
   // "Try it" in the expression editor (E25b): the last run started in the editor with its data, own data with the environment of the run settings.

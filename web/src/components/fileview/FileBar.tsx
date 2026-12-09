@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { keyHint } from "../../shortcuts";
 import { fullPath, kindLabel, kindOf } from "../../files";
 import { runTriggerTarget } from "../../forms";
-import type { Validation } from "../../workflow";
+import type { GraphKind, Validation } from "../../workflow";
 import { ChevronIcon, LockIcon, PlayIcon, RedoIcon, SaveIcon, StopIcon, UndoIcon } from "../Icons";
 import { Badge, CopyPath, IconButton } from "./controls";
 import type { Toast } from "./types";
@@ -107,8 +107,25 @@ export function EditError(props: { message: string; onDismiss: () => void }) {
   );
 }
 
-/** Run (F5) with the arrow for other values, or Cancel while a run is on its way (mockup E8). */
-export function RunButtons(props: { running: boolean; onRun: (dialog: boolean) => void; onCancel: () => void }) {
+/**
+ * Why Run has nothing to start yet (mockup E39), or null when it can start: the server has not
+ * checked the file yet, or the file has errors and is not shown as a graph.
+ */
+export function runBlocked(kind: GraphKind, validation: Validation | null, runnable: boolean): string | null {
+  if (runnable) return null;
+  if (!validation) return `available once the ${kind} has loaded`;
+  const first = validation.problems.find((p) => p.severity === "error");
+  const count = `${validation.errors} ${validation.errors === 1 ? "error" : "errors"}`;
+  return `fix the errors in this ${kind} first\n${count}${first?.line ? ` · line ${first.line}` : ""}`;
+}
+
+/**
+ * Run (F5) with the arrow for other values, or Cancel while a run is on its way (mockup E8).
+ * With blocked, the reason there is nothing to start yet (mockup E39): both stay focusable
+ * (aria-disabled) and name the reason in their tooltip.
+ */
+export function RunButtons(props: { running: boolean; blocked?: string | null; onRun: (dialog: boolean) => void; onCancel: () => void }) {
+  const blocked = props.blocked ?? null;
   return props.running ? (
     <button
       type="button"
@@ -123,21 +140,23 @@ export function RunButtons(props: { running: boolean; onRun: (dialog: boolean) =
     <span className="inline-flex">
       <button
         type="button"
-        title="Run (F5)"
-        onClick={() => props.onRun(false)}
-        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-l-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted"
+        title={blocked ? `Run (F5) · ${blocked}` : "Run (F5)"}
+        aria-disabled={blocked ? true : undefined}
+        onClick={() => !blocked && props.onRun(false)}
+        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-l-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted aria-disabled:cursor-default aria-disabled:opacity-50"
       >
-        <span className="text-status-success">
+        <span className={blocked ? "text-muted-foreground" : "text-status-success"}>
           <PlayIcon width={14} height={14} />
         </span>
         Run
       </button>
       <button
         type="button"
-        title="Run with other values… (Shift+F5)"
+        title={blocked ? `Run with other values… (Shift+F5) · ${blocked}` : "Run with other values… (Shift+F5)"}
         aria-label="Run with other values"
-        onClick={() => props.onRun(true)}
-        className="inline-grid h-7 w-7 cursor-pointer place-items-center rounded-r-md border border-l-0 border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+        aria-disabled={blocked ? true : undefined}
+        onClick={() => !blocked && props.onRun(true)}
+        className="inline-grid h-7 w-7 cursor-pointer place-items-center rounded-r-md border border-l-0 border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:text-muted-foreground"
       >
         <ChevronIcon open width={14} height={14} />
       </button>
