@@ -308,6 +308,8 @@ Nummer und ihren Inhalt (im Issue); Abhängigkeiten sind angegeben.
 | S90 | Windows-Freigaben mit eigener Anmeldung (Connection `smb`) | [#508](https://github.com/runnelhq/runnel/issues/508) | S57a–S57c (`transfer.*`); ADR-Nachtrag vorab; Samba als Container in der CI wie SFTP/FTPS (Q-CI); manuell gegen eine Windows-Freigabe (Testplan) |
 | S91 | WebDAV (Connection `webdav`) | [#509](https://github.com/runnelhq/runnel/issues/509) | S57a–S57c (`transfer.*`); WebDAV-Server als Container in der CI (z. B. `rclone serve webdav` oder Apache mit `mod_dav`) |
 | S93 | Microsoft 365: Mail senden über Graph (`mail.send` mit Connection `m365`) | [#510](https://github.com/runnelhq/runnel/issues/510) | S92; S62a, S62b (`mail.send`); nachgebauter Graph-Server in den Go-Tests; manuell gegen einen eigenen Tenant |
+| S94 | `http.request` mit Connection `m365` (Microsoft Graph) | [#549](https://github.com/runnelhq/runnel/issues/549) | S92; ADR-Nachtrag (ADR 0022) vorab; nachgebauter Graph-Server in den Go-Tests; manuell gegen einen eigenen Tenant |
+| S95 | Site und Bibliothek der Connection `m365` in `http.request` | [#550](https://github.com/runnelhq/runnel/issues/550) | S94; Form der Platzhalter vorab abstimmen |
 | Q-FileFS | `file.*` und `transfer.*` auf einer Grundlage | [#511](https://github.com/runnelhq/runnel/issues/511) | nach 1.0; vorher Entwurf (Abgrenzung der Unterschiede local/remote); alle Tests von `file.*` und `transfer.*` als Absicherung |
 | Q-Xyflow13 | React Flow 13 im Editor | [#512](https://github.com/runnelhq/runnel/issues/512) | nach 1.0 |
 
