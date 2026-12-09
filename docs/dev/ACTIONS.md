@@ -275,7 +275,7 @@ Pflicht:
 
 ## 8. Dokumentation und Beispiel im selben PR
 
-- Bausteinliste im [Konzept, Kap. 12](../KONZEPT.md#12-mitgelieferte-bausteine-zielumfang) bzw. Roadmap-Schritt als erledigt markieren.
+- Bausteinliste im [Konzept, Kap. 12](../KONZEPT.md#12-mitgelieferte-bausteine-zielumfang) aktualisieren; das Issue des Schritts schließt der PR (`Closes #…`).
 - Konfigurationsfelder über `doc`-Tags beschreiben (Grundlage für Eigenschaftsdialog und Werkzeugbeschreibung);
   Besonderheiten zusätzlich im Kommentar der Definition.
 - Bei Bedarf ein Beispiel-Workflow unter `examples/`, der in `internal/cli/validate_test.go` mitgeprüft wird. Ein neues

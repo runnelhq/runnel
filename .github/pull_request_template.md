@@ -4,10 +4,10 @@ Regeln: AGENTS.md. Nicht zutreffende Abschnitte mit „Keine“ bzw. „Entfäll
 -->
 
 ## Art
-<!-- genau eine: Schritt (Nr.), Mockup, ADR, Roadmap/Backlog, Fix, Qualität; gibt es ein Issue, dazu „Closes #…“ -->
+<!-- genau eine: Schritt (Nr.), Mockup, ADR, Roadmap, Fix, Qualität; gibt es ein Issue, dazu „Closes #…“ -->
 
 ## Inhalt
-<!-- Was ändert sich und warum; Entscheidungen fürs Review; Roadmap (Schritt ✅), Doku, CHANGELOG-Eintrag -->
+<!-- Was ändert sich und warum; Entscheidungen fürs Review; Doku, CHANGELOG-Eintrag -->
 
 ## Golden-Dateien
 <!-- Neue und geänderte Golden-Dateien mit Begründung (welche Datei, warum); sonst „Keine geändert“ -->

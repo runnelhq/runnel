@@ -2,24 +2,21 @@
 
 Die Phasen aus dem [Konzept (Kap. 15)](KONZEPT.md#15-roadmap) sind hier in **kleine, einzeln prüfbare Schritte** zerlegt.
 
-Erledigte Schritte sind mit ✅ markiert.
+Erledigte Schritte sind mit ✅ markiert. Seit dem 2026-12-09 ist diese Datei ein **Archiv** der Phasen und der bis
+dahin erledigten Schritte; sie wird nicht mehr fortgeschrieben (siehe [Verlauf](#verlauf)).
 
-Offene Schritte und Ideen haben je ein [Issue](https://github.com/runnelhq/runnel/issues) mit Labels (`art: …`,
-`bereich: …`, `mockup nötig`) und Milestone (`1.0`, `1.1`, `nach 1.0`). Inhalt, Stand und Diskussion stehen im Issue;
-die Roadmap führt Phasen, Reihenfolge, Abhängigkeiten und erledigte Schritte.
+**Offene Schritte und Ideen stehen nur in den [Issues](https://github.com/runnelhq/runnel/issues)**: Titel `<Nr.>: <Schritt>`, Labels (`art: …`,
+`bereich: …`, `mockup nötig`), Milestone (`1.0`, `1.1`, …; ohne Milestone: nach Bedarf). Im Issue stehen Inhalt,
+„Prüfen“, Abhängigkeiten („Hängt ab von“), Stand und Diskussion; die Reihenfolge innerhalb eines Milestones, wenn
+nötig, in dessen Beschreibung. Erledigt ist ein Schritt, wenn sein Issue geschlossen ist.
 
 ## Regeln für jeden Schritt
 
 Es gelten die Regeln aus [AGENTS.md](../AGENTS.md) (PR-Größe und Teilen, Tests, Doku im selben PR, Mockup vor
 Oberfläche, Sicherheit). Hier nur, was die Roadmap betrifft:
 
-- **Spalte „Prüfen“:** wie man das Ergebnis des Schritts selbst ausprobiert.
-- **Nummern bleiben:** ADRs und PRs verweisen auf sie. Geteilte Schritte bekommen Ziffern (`S38b1`, `S38b2`),
-  verschobene Teile behalten ihre Nummer mit „(Teil)“ im Backlog.
-- **Umbau-Hinweise** stehen während einer Phase am Kopf und danach im Abschnitt [Verlauf](#verlauf).
-
-Bausteine, die vorerst nicht benötigt werden (z. B. Excel, XML), stehen im [Backlog](#backlog) und
-werden bei Bedarf als eigener kleiner Schritt eingeplant.
+- **Nummern bleiben:** ADRs und PRs verweisen auf sie. Geteilte Schritte bekommen Ziffern (`S38b1`, `S38b2`) und
+  Sub-Issues; verschobene Teile bleiben als Issue mit „(Teil)“ im Titel offen.
 
 Offizielle Plugins und SDKs haben eine eigene [Roadmap der Plugins und SDKs](PLUGINS-ROADMAP.md).
 
@@ -195,7 +192,8 @@ ansprechbar, auch als kleiner Dienst mit Antwort aus Workflow oder Pipeline. Der
 ## Phase 1.0 – Stabilisierung
 
 Vor dem ersten stabilen Release: Zusagen nach [ADR 0029](adr/0029-stabilitaet-versionen.md) festlegen und prüfbar
-machen, letzte Durchsicht, Release Candidate. Die Schritte haben eine eigene Reihe `R1`, `R2` … (Release).
+machen, letzte Durchsicht, Release Candidate. Die Schritte haben eine eigene Reihe `R1`, `R2` … (Release). Offen:
+[Milestone 1.0](https://github.com/runnelhq/runnel/issues?q=is%3Aissue+is%3Aopen+milestone%3A1.0).
 
 | Nr. | Schritt | Inhalt | Prüfen |
 |---|---|---|---|
@@ -253,93 +251,22 @@ machen, letzte Durchsicht, Release Candidate. Die Schritte haben eine eigene Rei
 | S92 ✅ | Microsoft 365: SharePoint und OneDrive (Connection `m365` für `transfer.*`) | Wunsch des Maintainers 2026-12-07, aus dem Backlog: Connection-Typ `m365` ([ADR 0022](adr/0022-connections-secrets.md), Nachtrag S92) für alle `transfer.*`-Actions; damit gehen Muster und Unterordner in Dokumentbibliotheken (`transfer.list` mit `pattern` und `recursive`). Felder `tenant`, `clientId`, `clientSecret` (nur Secret), `site` (z. B. `contoso.sharepoint.com/sites/finance`, auch die Adresse aus dem Browser) mit optionaler `library` (Anzeigename oder letzter Teil der Adresse, sonst die Standardbibliothek; unbekannte nennt die vorhandenen) oder `user` für OneDrive, `timeout`, `graphUrl` und `loginUrl` für nationale Clouds. Neues Paket `internal/msgraph` (Anmeldung über `internal/oauth`, 429/503/504 mit `Retry-After` höchstens dreimal, abgelaufenes Token einmal erneuert, Token nur an den Host von Graph). Abbildung: `list` über `children` mit `@odata.nextLink`, `download` über `/content` mit Weiterleitung ohne Token, `upload` **ohne temporäre Datei** (bis 4 MiB ein `PUT`, darüber Upload-Session in Teilen von 10 MiB; die Datei erscheint erst vollständig, eine ersetzte behält ihre Versionen), `move` mit `PATCH` von `parentReference`, `delete` in den Papierkorb, `mkdir`, `exists`, `wait`; Namen mit `" * : < > ? / \ \|` oder Punkt/Leerzeichen am Ende als verständlicher Fehler. Nicht abgebildet: Ein- und Auschecken, Versionen, Spalten. Ohne neue Abhängigkeit; Beispiel `examples/transfer/workflows/sharepoint-zips.workflow.yaml` (alle ZIP-Dateien eines Ordners mit Unterordnern). Additiv nach ADR 0029. Ersetzt den Teil Dateien von P10 ([Plugins](PLUGINS-ROADMAP.md)) | Go-Tests gegen einen nachgebauten Graph-Server (`internal/actions/transfer/graph*_test.go`: Anmeldung, Bibliothek, Seiten, Weiterleitung, Upload in Teilen, Abbruch, 429, 401, Namen) und `internal/msgraph`; gegen einen eigenen Tenant `TestRealM365` mit `RUNNEL_TEST_M365` und `RUNNEL_TEST_M365_SECRET` bzw. Testplan W79; `runnel validate examples/transfer` |
 | U1–U4 ✅ ([#529](https://github.com/runnelhq/runnel/issues/529)) | Einheitliche Dateien und Namen der Bausteine | Entscheidung des Maintainers 2026-12-08 nach [ADR 0032](adr/0032-einheitliche-dateien-und-namen.md) (Weg A, bewusster Bruch vor 1.0, Basis des Vertragstests mitgeändert), auf Wunsch des Maintainers in einem PR mit je einem Commit: **U1** jeder Baustein ist eine Datei `<name>.<art>.yaml` an beliebiger Stelle (`.workflow`, `.pipeline`, `.environment`, `.connection`, `.trigger`, `.plugin`), Name aus dem Dateinamen (`^[a-z][a-z0-9-]*$`, eindeutig je Art), kein Feld `name`, `kind` passend zur Endung, ein Durchlauf des Projekts (`model.ScanProject`, höchstens 100.000 Einträge, ohne versteckte Dateien, Links und Plugin-Ordner), `runnel init`, Beispiele und Schemas umgestellt; **U2** Verweise über Namen statt Pfade (`core.run-workflow`, `core.run-pipeline`, `workflow:`/`pipeline:` im Trigger statt `target:`, `settings.onError`, `allowedTargets` mit Mustern für Namen), Prüfung, Vorbereitung, Trigger, `/references` und Umbenennen im Server; **U3** Editor: „New …“ im gewählten Ordner mit Prüfung des Namens, Auswahl über Namen („name · ordner/“), Name von Workflows und Pipelines nur lesbar, Verschieben ohne Rückfrage zu Verweisen; **U4** Doku, Testplan, Konzept der zusammengesetzten Bausteine, CHANGELOG unter „Bruch“ mit Tabelle alt → neu. Behebt K14 | `bin/runnel validate examples`; `bin/runnel triggers examples/hello` (Spalte Ziel `workflow hello`); `bin/runnel init` in einem leeren Ordner legt `environments/dev.environment.yaml` an; eine Connection in einen Ordner `crm/` verschieben und `bin/runnel validate` erneut; im Editor (`bin/runnel serve examples/hello`) per Rechtsklick auf einen Ordner „New trigger…“, im Formular „Starts“ wählen, einen Workflow umbenennen und die Verweise anpassen lassen; Go-Tests, Playwright |
 | E39 ✅ ([#546](https://github.com/runnelhq/runnel/issues/546)) | Run nur, wenn der Workflow laufen kann | Fehler im Editor; Umsetzung nach freigegebenem Mockup E39 ([`e39-run-ready.html`](../design/mockups/e39-run-ready.html)): „Run“ und ▾ (und F5, Shift+F5) bleiben deaktiviert, bis `/validate` einen Graphen liefert – während des ersten Prüfens mit „Checking…“ auch auf dem Canvas, bei Fehlern mit Anzahl und erster Zeile im Tooltip; vorher tat ein Klick still nichts | Playwright `e2e/run.spec.ts` (Run während des Ladens und bei Fehlern deaktiviert) |
-| R7 ([#474](https://github.com/runnelhq/runnel/issues/474)) | Release Candidate `v0.1.0-rc.1` | Vorab das Test-Release `v0.1.0-alpha.13` (2026-11-27, CHANGELOG und Basis des Vertragstests erneuert); daran der manuelle Test unter Windows, danach Korrekturen und der Release Candidate mit CHANGELOG; manueller Test unter Windows nach [TESTPLAN](TESTPLAN.md): W9–W15, W17, W18, W20–W27, W68–W78 (W74–W78 kamen nach `v0.1.0-alpha.13` hinzu, W76–W78 erst nach `v0.1.0-alpha.18`); bestanden mit `v0.1.0-alpha.18`: W9–W14, W17 (2026-12-03); inzwischen automatisiert ([Testplan 2.5](TESTPLAN.md#25-früher-manuell-jetzt-automatisiert)): W15, W18 und W70 ganz, W20–W27 bis auf den Rest in der Checkliste, W68, W69, W71–W73 und W76–W78 zum Teil (Container für SFTP/FTPS, Windows-Dienst in der CI); manuell bleiben W74, W75 und bei den übrigen der Kern unter „Hier zählt vor allem“ | Testplan, Eintrag im Verlauf des Testplans |
 
 > **Nicht für 1.0** (Entscheidung des Maintainers 2026-11-26): der MCP-Server (S53) und das Signieren von `runnel.exe`
-> (Code-Signing, TESTPLAN K9). Beide stehen im [Backlog](#backlog).
+> (Code-Signing, TESTPLAN K9). Beide sind Issues ohne Milestone.
 
 ---
 
 ## Backlog
 
-Werden bei Bedarf als eigener Schritt (je ein PR) eingeplant. Reihenfolge ist offen. Der Inhalt steht im Issue; wird ein
-Schritt eingeplant, kommt er mit seinem Inhalt in die Tabelle seiner Phase.
+Offene Schritte stehen nur noch in den Issues: [Milestone 1.1](https://github.com/runnelhq/runnel/issues?q=is%3Aissue+is%3Aopen+milestone%3A1.1), [ohne Milestone](https://github.com/runnelhq/runnel/issues?q=is%3Aissue+is%3Aopen+no%3Amilestone+-label%3A%22art%3A+idee%22) (nach Bedarf),
+[Sammlungen von Ideen](https://github.com/runnelhq/runnel/issues?q=is%3Aissue+is%3Aopen+label%3A%22art%3A+idee%22) (Label `art: idee`) und [Fehler](https://github.com/runnelhq/runnel/issues?q=is%3Aissue+is%3Aopen+label%3Abug) (Label `bug`). Bekannte Einschränkungen stehen
+im [Testplan, Kap. 3](TESTPLAN.md#3-bekannte-einschränkungen), erledigte Fehler im [CHANGELOG](../CHANGELOG.md).
 
 ### Zurückgestellt (Tiefe vor Breite)
 
-Geplante Schritte, die vorerst hinter dem Ziel „erst in die Tiefe, dann in die Breite“ zurückstehen. Sie behalten ihre
-Nummer und ihren Inhalt (im Issue); Abhängigkeiten sind angegeben.
-
-| Nr. | Schritt | Issue | Hängt ab von / Hinweis |
-|---|---|---|---|
-| S29 | Resume | [#475](https://github.com/runnelhq/runnel/issues/475) | S26 |
-| S36 | Teilausführung | [#476](https://github.com/runnelhq/runnel/issues/476) | – |
-| S24 (Teil) | Ergebnis-Datensätze auslagern | [#477](https://github.com/runnelhq/runnel/issues/477) | S24a |
-| S39d (Teil) | Lokaler Secret-Store: Erweiterungen | [#478](https://github.com/runnelhq/runnel/issues/478) | S39d2; überschneidet sich mit S39e und S39f/S39g |
-| S39e | Gemeinsamer Store und Pflege | [#479](https://github.com/runnelhq/runnel/issues/479) | S39d |
-| S56 | Mapping: Engine und Prüfung | [#480](https://github.com/runnelhq/runnel/issues/480) | ADR 0021 |
-| S56b | Mockup: Mapping-Knoten und Executor-Ausgänge | [#481](https://github.com/runnelhq/runnel/issues/481) | S56 |
-| S56c | Mapping im Editor | [#482](https://github.com/runnelhq/runnel/issues/482) | S56b |
-| S25c | Pipeline-Executor je Datensatz (Teil von S25) | [#483](https://github.com/runnelhq/runnel/issues/483) | S56 |
-| S25d | Executor: Gruppen und Ergebnisse (Teil von S25) | [#484](https://github.com/runnelhq/runnel/issues/484) | S25c |
-| S25e | Workflow-Executor (Teil von S25) | [#485](https://github.com/runnelhq/runnel/issues/485) | S25d |
-| S45 | Samples | [#486](https://github.com/runnelhq/runnel/issues/486) | S26 |
-| S40b | Netzwerkbetrieb des Editors | [#487](https://github.com/runnelhq/runnel/issues/487) | S40a (TLS); bis dahin Editor nur auf `127.0.0.1` |
-| S42 | Run-Konfigurationen | [#488](https://github.com/runnelhq/runnel/issues/488) | – |
-| S41 (Teil) | Dienstverwaltung im Editor | [#489](https://github.com/runnelhq/runnel/issues/489) | S41; Mockup vorab; bei Zugriff über das Netz S40b |
-| S37 (Teil) | Run-Queue | [#490](https://github.com/runnelhq/runnel/issues/490) | S37 |
-| S74 | Trigger nach einem anderen Lauf | [#491](https://github.com/runnelhq/runnel/issues/491) | S72a (Muster Fehler-Workflow) |
-| S47 | Desktop-Modus | [#492](https://github.com/runnelhq/runnel/issues/492) | – |
-| S48 | Installer | [#493](https://github.com/runnelhq/runnel/issues/493) | nur bei Bedarf |
-| S53 | MCP-Server (vormals S11a) | [#494](https://github.com/runnelhq/runnel/issues/494) | MCP Inspector; Claude Desktop/Claude Code ruft `examples/hello` auf |
-| E25c | Ausdrücke ausprobieren: Preview und Playground | [#495](https://github.com/runnelhq/runnel/issues/495) | E25b; Playwright |
-| E25d | Ausdrücke ausprobieren: reguläre Ausdrücke | [#496](https://github.com/runnelhq/runnel/issues/496) | E25b; Go-Tests, Playwright |
-| E31 | Schnelle Korrekturen bei Meldungen | [#497](https://github.com/runnelhq/runnel/issues/497) | Mockup vorab |
-| E32 | Vorlagen für neue Dateien | [#498](https://github.com/runnelhq/runnel/issues/498) | ADR 0030; Mockup vorab |
-| E33 | Ausdrücke: Feinschliff für `record` | [#499](https://github.com/runnelhq/runnel/issues/499) | S77, S79 |
-| E34 | Benachrichtigung am Ende eines Laufs | [#500](https://github.com/runnelhq/runnel/issues/500) | Mockup vorab |
-| E36 | Palette flackert beim Laden einer Datei | [#501](https://github.com/runnelhq/runnel/issues/501) | E35; Playwright (Fokus und Inhalt der Palette während des Ladens, mit gedrosselter CPU) |
-| E38 | Nicht aktive Trigger im Editor | [#502](https://github.com/runnelhq/runnel/issues/502) | S84; Mockup vorab |
-| S75 | HMAC-Signatur für ausgehende Anfragen (Connection `http`) | [#503](https://github.com/runnelhq/runnel/issues/503) | S38d (Prüfung eingehender Signaturen), S39c2 (Formular der Connections); Mockup vorab |
-| S80 | `http.response` mit Datei | [#504](https://github.com/runnelhq/runnel/issues/504) | ADR 0018 (HTTP-Trigger); Abschnitt „Sicherheit“ prüfen (Pfade, Größe) |
-| S82 | GraphQL mit `http.request` | [#505](https://github.com/runnelhq/runnel/issues/505) | S63c (Paginierung) |
-| S86 | Anleitung: Runnel ausrollen mit Ansible und DSC | [#506](https://github.com/runnelhq/runnel/issues/506) | S85 |
-| S87 | Objektspeicher S3 (Connection `s3`) | [#507](https://github.com/runnelhq/runnel/issues/507) | S57a–S57c (`transfer.*`); ADR-Nachtrag vorab; MinIO als Container in der CI wie SFTP/FTPS (Q-CI) |
-| S90 | Windows-Freigaben mit eigener Anmeldung (Connection `smb`) | [#508](https://github.com/runnelhq/runnel/issues/508) | S57a–S57c (`transfer.*`); ADR-Nachtrag vorab; Samba als Container in der CI wie SFTP/FTPS (Q-CI); manuell gegen eine Windows-Freigabe (Testplan) |
-| S91 | WebDAV (Connection `webdav`) | [#509](https://github.com/runnelhq/runnel/issues/509) | S57a–S57c (`transfer.*`); WebDAV-Server als Container in der CI (z. B. `rclone serve webdav` oder Apache mit `mod_dav`) |
-| S93 | Microsoft 365: Mail senden über Graph (`mail.send` mit Connection `m365`) | [#510](https://github.com/runnelhq/runnel/issues/510) | S92; S62a, S62b (`mail.send`); nachgebauter Graph-Server in den Go-Tests; manuell gegen einen eigenen Tenant |
-| S94 | `http.request` mit Connection `m365` (Microsoft Graph) | [#549](https://github.com/runnelhq/runnel/issues/549) | S92; ADR-Nachtrag (ADR 0022) vorab; nachgebauter Graph-Server in den Go-Tests; manuell gegen einen eigenen Tenant |
-| S95 | Site und Bibliothek der Connection `m365` in `http.request` | [#550](https://github.com/runnelhq/runnel/issues/550) | S94; Form der Platzhalter vorab abstimmen |
-| Q-FileFS | `file.*` und `transfer.*` auf einer Grundlage | [#511](https://github.com/runnelhq/runnel/issues/511) | nach 1.0; vorher Entwurf (Abgrenzung der Unterschiede local/remote); alle Tests von `file.*` und `transfer.*` als Absicherung |
-| Q-Xyflow13 | React Flow 13 im Editor | [#512](https://github.com/runnelhq/runnel/issues/512) | nach 1.0 |
-
-### Fehlerbehebungen
-
-Bekannte Fehler und Einschränkungen ([Testplan, Kap. 3](TESTPLAN.md#3-bekannte-einschränkungen)), je ein Fix-PR. Neue Fehler
-stehen als [Issue mit Label `bug`](https://github.com/runnelhq/runnel/issues?q=is%3Aissue+is%3Aopen+label%3Abug).
-
-Derzeit keine offenen; erledigte stehen im [CHANGELOG](../CHANGELOG.md).
-
-### Weitere Bausteine
-
-Sammlungen von Ideen je Bereich, je ein Issue; bei Bedarf in einzelne Schritte geteilt.
-
-| Bereich | Issue |
-|---|---|
-| Kommunikation | [#513](https://github.com/runnelhq/runnel/issues/513) |
-| Secret-Quellen | [#514](https://github.com/runnelhq/runnel/issues/514) |
-| Skripte & Programme | [#515](https://github.com/runnelhq/runnel/issues/515) |
-| Dateiformate | [#516](https://github.com/runnelhq/runnel/issues/516) |
-| Dateitransfer | [#517](https://github.com/runnelhq/runnel/issues/517) |
-| Netzwerk-Transforms | [#518](https://github.com/runnelhq/runnel/issues/518) |
-| Datenbanken | [#519](https://github.com/runnelhq/runnel/issues/519) |
-| Editor | [#520](https://github.com/runnelhq/runnel/issues/520) |
-| Transforms | [#521](https://github.com/runnelhq/runnel/issues/521) |
-| KI ([ADR 0012](adr/0012-ki-faehigkeit.md)) | [#522](https://github.com/runnelhq/runnel/issues/522) |
-| Plugins | [#523](https://github.com/runnelhq/runnel/issues/523) |
-| Zusammengesetzte Bausteine | [#524](https://github.com/runnelhq/runnel/issues/524) |
-| Icons für Plugins und Bausteine | [#525](https://github.com/runnelhq/runnel/issues/525) |
-| Später (Konzept) | [#526](https://github.com/runnelhq/runnel/issues/526) |
+Die früheren Tabellen dieses Abschnitts (bis 2026-12-09) stehen in der Git-Historie dieser Datei; ihr Inhalt ist in den
+Issues.
 
 ---
 
@@ -362,3 +289,8 @@ Umbauten der Roadmap, nach Abschluss der jeweiligen Phase hierher verschoben.
 > besprochen und ist zum HTTP-Trigger geworden ([ADR 0018](adr/0018-http-trigger.md)): S38a–S38c, dazu S40a
 > (Listener und TLS) aus S40. Reihenfolge: zuerst die Trigger ohne HTTP und der Windows-Dienst (S37, S38, S41),
 > danach alles zum HTTP-Trigger (S38a, S40a, S38b, S38c).
+>
+> **Issues als einzige Quelle (2026-12-09, Entscheidung des Maintainers):** Offene Schritte stehen nicht mehr in der
+> Roadmap, sondern nur in den Issues (Milestone, Labels, Abhängigkeiten, Reihenfolge in der Beschreibung des
+> Milestones). Ein neuer Schritt ist ein Issue ohne PR; der PR eines Schritts schließt sein Issue und markiert hier
+> nichts mehr. Die Phasen 0.1–1.0 bleiben als Archiv.
