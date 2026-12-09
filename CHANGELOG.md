@@ -214,6 +214,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Klick auf eine Action im Canvas ging verloren**, wenn im selben Moment eine Änderung (z. B. aus einem Feld der
+  Eigenschaften) oder das Ende eines Laufs ankam; die vorige Auswahl blieb stehen. Vor allem auf langsamen Rechnern.
 - **Speichern im Editor scheiterte unter Windows mit „Access is denied“**, wenn der Server dieselbe Datei im selben
   Moment las (z. B. beim Prüfen des Projekts oder beim Neuladen der Trigger). Das Speichern versucht es jetzt bis zu
   zwei Sekunden lang erneut.
