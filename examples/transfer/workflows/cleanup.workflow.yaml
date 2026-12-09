@@ -1,0 +1,69 @@
+# Tidies up the archive on the SFTP server once the partner signals with the file
+# /outgoing/ready.txt that a new delivery is complete:
+# - "folder" creates /outgoing/archive if it is missing (transfer.mkdir).
+# - "ready" waits up to MAX_WAIT for ready.txt (transfer.wait); without it, "late" reports
+#   that over the failure link.
+# - "old" checks whether the archive holds anything (transfer.exists); only then "purge"
+#   deletes it with its subfolders (transfer.delete, recursive).
+# - "signal" deletes ready.txt so that the next delivery can signal again.
+#   runnel run -v examples/transfer/workflows/cleanup.workflow.yaml
+#   runnel run -v --param MAX_WAIT=1h examples/transfer/workflows/cleanup.workflow.yaml
+kind: Workflow
+apiVersion: runnel/v1
+parameters:
+  - name: MAX_WAIT
+    description: How long to wait for /outgoing/ready.txt
+    default: 1m
+outputs:
+  - name: DELETED
+    value: "{{ len(results.purge?.output ?? []) }}"
+actions:
+  - id: start
+    type: core.start
+  - id: folder
+    type: transfer.mkdir
+    with:
+      connection: partner-sftp
+      path: /outgoing/archive
+  - id: ready
+    type: transfer.wait
+    with:
+      connection: partner-sftp
+      path: /outgoing/ready.txt
+      interval: 10s
+      maxWait: ${MAX_WAIT}
+  - id: old
+    type: transfer.exists
+    with:
+      connection: partner-sftp
+      path: /outgoing/archive/*
+  - id: purge
+    type: transfer.delete
+    with:
+      connection: partner-sftp
+      path: /outgoing/archive/*
+      recursive: true
+  - id: clean
+    type: core.log
+    with:
+      message: The archive on the server is already empty
+  - id: signal
+    type: transfer.delete
+    with:
+      connection: partner-sftp
+      path: /outgoing/ready.txt
+    join: first
+  - id: late
+    type: core.log
+    with:
+      message: The partner has not signalled a delivery within ${MAX_WAIT} (no /outgoing/ready.txt)
+      level: warn
+links:
+  - { from: start, to: folder }
+  - { from: folder, to: ready }
+  - { from: ready, to: old }
+  - { from: ready, to: late, when: failure }
+  - { from: old, to: purge }
+  - { from: old, to: clean, when: failure }
+  - { from: purge, to: signal }
+  - { from: clean, to: signal }
