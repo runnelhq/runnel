@@ -147,4 +147,4 @@ func TestUpper(t *testing.T) {
 - [ ] Werte mit Variablen werden in `Process` geprüft; `Emit`-Fehler werden zurückgegeben
 - [ ] `Init` meldet das Ausgabeschema und alle gelesenen Felder (`ic.Use`), mit Tests
 - [ ] Tests mit `transformtest`, Vertragstest grün, Katalog-Goldens geprüft
-- [ ] KONZEPT Kap. 12.2 und ROADMAP aktualisiert, ggf. Beispiel unter `examples/`
+- [ ] KONZEPT Kap. 12.2 aktualisiert, Issue mit `Closes #…` verknüpft, ggf. Beispiel unter `examples/`

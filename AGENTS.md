@@ -2,13 +2,13 @@
 
 Kompakte Projektregeln für KI-Coding-Agenten (Claude Code, Copilot, Codex u. a.) und Menschen. **Diese Datei ist die
 einzige verbindliche Quelle der Regeln;** [CONTRIBUTING.md](CONTRIBUTING.md) beschreibt den Ablauf, die
-[Roadmap](docs/ROADMAP.md) nur Schritt-spezifisches – beide verweisen hierher.
+[Roadmap](docs/ROADMAP.md) ist ein Archiv der erledigten Phasen; offene Schritte stehen in den Issues.
 
 ## Projekt
 
 **Runnel** – leichtgewichtige Workflow- und Datenintegrations-Plattform für Windows (Alternative zu n8n/Make, Modell
 nach Apache Hop): eine `runnel.exe` in Go, Workflows/Pipelines als YAML. Konzept: [docs/KONZEPT.md](docs/KONZEPT.md),
-Entscheidungen: [docs/adr/](docs/adr/README.md), Plan: [docs/ROADMAP.md](docs/ROADMAP.md).
+Entscheidungen: [docs/adr/](docs/adr/README.md), offene Schritte: [Issues](https://github.com/runnelhq/runnel/issues) (Milestones), erledigte Phasen: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Befehle
 
@@ -102,7 +102,7 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
   ausgenommen). Ausnahmen für einzelne Funktionen gibt es nicht mehr; eine neue nur mit
   Begründung im PR.
 - **Windows-first:** Pfade über `path/filepath`, UNC-Pfade, Kodierungen (BOM, UTF-16), CRLF berücksichtigen.
-- **Kein Vorgriff:** nur umsetzen, was der aktuelle Roadmap-Schritt verlangt; Nicht-Unterstütztes klar melden statt still ignorieren.
+- **Kein Vorgriff:** nur umsetzen, was der aktuelle Schritt (sein Issue) verlangt; Nicht-Unterstütztes klar melden statt still ignorieren.
 
 ## Sicherheit
 
@@ -132,15 +132,15 @@ Gilt für alles Sichtbare: Editor, Website, Installer, Tray, Grafiken, Dokumente
 
 ## Arbeitsweise
 
-- **Arten von PRs:** Schritt (ein Roadmap-Schritt), Mockup (vor einer Oberfläche), ADR, Roadmap/Backlog, Fix,
+- **Arten von PRs:** Schritt (ein Issue `<Nr.>: …`), Mockup (vor einer Oberfläche), ADR, Roadmap, Fix,
   Qualität (Doku, Regeln, Refactoring ohne neue Funktion). Jeder PR hat genau eine Art.
-- **Ein Roadmap-Schritt = ein PR.** Richtwert: **≤ ca. 800 geänderte Zeilen Produktivcode** (Go, TS/TSX); Tests,
+- **Ein Schritt = ein PR.** Richtwert: **≤ ca. 800 geänderte Zeilen Produktivcode** (Go, TS/TSX); Tests,
   Golden-Dateien, Doku, Beispiele, Mockups, generierte Dateien und Lockfiles zählen nicht mit. Gesamt-Diff über ca.
   2.000 Zeilen nur nach Absprache. Zeichnet sich ein größerer Schritt ab, wird er **vor** der Umsetzung geteilt
-  (`S38b1`, `S38b2` …; Kern vor Erweiterungen, Server vor Editor) und die Teilung in der Roadmap vermerkt.
+  (`S38b1`, `S38b2` …; Kern vor Erweiterungen, Server vor Editor) und die Teilung als Sub-Issues vermerkt.
 - **Lauffähig nach jedem PR:** `main` baut, alle Tests sind grün, nichts ist „halb fertig“ freigeschaltet; jeder Schritt
   nennt unter „Prüfen“, wie man das Ergebnis ausprobiert (bei Bedarf mit Beispiel unter `examples/`).
-- **Doku im selben PR:** betroffene Stellen in Konzept, Roadmap (Schritt mit ✅ markieren), ADRs, README, `docs/dev/`;
+- **Doku im selben PR:** betroffene Stellen in Konzept, ADRs, README, `docs/dev/`;
   für Anwender sichtbare Änderungen ein Eintrag in [CHANGELOG.md](CHANGELOG.md) unter „Unveröffentlicht“ (Neu,
   Behoben, Abgekündigt, Bruch; ADR 0029). Neue Pakete, Befehle oder Make-Ziele → Struktur- und Befehlstabelle in
   dieser Datei.
@@ -155,14 +155,15 @@ Gilt für alles Sichtbare: Editor, Website, Installer, Tray, Grafiken, Dokumente
 - **Neue Abhängigkeiten** nur mit Begründung im PR; Lizenz muss MIT-kompatibel sein (ADR 0004); Versionen fest pinnen.
 - **Manuelle Tests** ([TESTPLAN](docs/TESTPLAN.md)) nur für das, was sich nicht automatisieren lässt (Windows-Dienst,
   Netzlaufwerk, Excel, zweiter Rechner, Browser-Vielfalt); dann mit Begründung im Bereich des Testplans.
-- **Roadmap:** Verschobene Teile behalten ihre Nummer mit „(Teil)“ im Backlog. Umbau-Hinweise am Kopf der Roadmap
-  wandern nach Abschluss der Phase in den Abschnitt „Verlauf“ am Ende.
-- **Issues:** Jeder offene Schritt und jede Sammlung von Ideen hat ein Issue (Titel `<Nr.>: <Schritt>`, Labels
-  `art: …`, `bereich: …`, bei Bedarf `mockup nötig`; Milestone `1.0`, `1.1` oder `nach 1.0`). Dort stehen Inhalt, Stand
-  und Diskussion; die Roadmap führt Phasen, Reihenfolge, Abhängigkeiten, erledigte Schritte und den Link zum Issue.
-  Ein neuer Eintrag im Backlog ist ein Issue plus eine Zeile in der Roadmap. Der PR eines Schritts schließt sein Issue
-  mit `Closes #…`; wird ein Schritt geteilt, bekommen die Teile Sub-Issues. Fehler meldet man als Issue mit Label `bug`.
+- **Issues sind die einzige Quelle für offene Schritte** (seit 2026-12-09; die [Roadmap](docs/ROADMAP.md) ist ein
+  Archiv der Phasen bis 1.0 und wird nicht fortgeschrieben). Jeder offene Schritt und jede Sammlung von Ideen hat ein
+  Issue: Titel `<Nr.>: <Schritt>` (nächste freie Nummer der Reihe), Labels `art: …`, `bereich: …`, bei Bedarf
+  `mockup nötig`; Milestone `1.0`, `1.1` … oder keiner (nach Bedarf). Im Issue stehen Inhalt, „Prüfen“, „Hängt ab
+  von“, Stand und Diskussion; eine Reihenfolge innerhalb eines Milestones, wenn nötig, in dessen Beschreibung. Ein
+  neuer Schritt ist nur ein Issue, ohne PR. Der PR eines Schritts schließt sein Issue mit `Closes #…`; wird ein
+  Schritt geteilt, bekommen die Teile Sub-Issues; verschobene Teile bleiben als Issue mit „(Teil)“ im Titel offen.
+  Fehler meldet man als Issue mit Label `bug`.
 - **Commit-Nachrichten und PR-Titel deutsch**, Format `<Art oder Schritt>: <Inhalt>`, z. B. `S38c: …`, `Mockup E7c: …`,
-  `ADR 0019: …`, `Backlog: …`, `Fix: …`, `Q-Doku: …`.
+  `ADR 0019: …`, `Fix: …`, `Q-Doku: …`.
 - **Nicht tun:** Tests überspringen oder abschwächen, um CI grün zu bekommen; Golden-Dateien ohne Prüfung überschreiben;
   Secrets in Code, Tests oder Logs; Änderungen an Release-/CI-Workflows ohne Auftrag.

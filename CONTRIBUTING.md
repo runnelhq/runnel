@@ -12,8 +12,8 @@ Danke für dein Interesse! Diese Seite beschreibt, wie Beiträge ablaufen. **Die
 
 ## Ablauf
 
-1. **Thema wählen:** ein offenes [Issue](https://github.com/runnelhq/runnel/issues); jeder offene Schritt der
-   [Roadmap](docs/ROADMAP.md) hat eines (filtern nach Milestone und den Labels `art: …` und `bereich: …`). Größere
+1. **Thema wählen:** ein offenes [Issue](https://github.com/runnelhq/runnel/issues); jeder offene Schritt ist ein Issue
+   (filtern nach Milestone und den Labels `art: …` und `bereich: …`). Größere
    Vorhaben vorher im Issue abstimmen; gibt es noch keines, zuerst eines anlegen.
 2. **Branch anlegen** von `main`.
 3. **Umsetzen** nach den Regeln in [AGENTS.md](AGENTS.md) (PR-Größe, Tests, Doku, Sicherheit, Mockup vor Oberfläche).
