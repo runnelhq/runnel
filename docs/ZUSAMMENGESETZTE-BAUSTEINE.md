@@ -18,7 +18,7 @@ Typische Fälle:
 - **Im Projekt:** wiederkehrende Abläufe als ein Baustein, z. B. `project.clean-address` (Transform) oder
   `project.archive-and-notify` (Action).
 - **In Plugins:** vorkonfigurierte Kern-Bausteine mit etwas Zusatzlogik, ohne dass das Plugin HTTP, Anmeldung und
-  Paginierung selbst mitbringen muss – z. B. `msgraph.upload` aus `http.request` mit einer `http`-Connection,
+  Paginierung selbst mitbringen muss – z. B. `msgraph.upload` aus `http.request` mit einer Connection `m365` (S94, [#549](https://github.com/runnelhq/runnel/issues/549); vorher `http`),
   `msgraph.upload-chunk` aus dem Programm des Plugins und `core.check`.
 
 ## Einordnung
