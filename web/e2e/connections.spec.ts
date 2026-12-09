@@ -137,6 +137,29 @@ test("edits a connection in the form and tests it", async ({ page }) => {
   await expect(result).toContainText("Environment prod · GET https://api.example.com/: the API refused the sign-in (401 Unauthorized)");
 });
 
+test("Ctrl+S right after typing in the form saves the last change (#556)", async ({ page, request }) => {
+  // The answers of the form come late, as on a slow server: saving waits for them.
+  await page.route("**/api/v1/forms/edit", async (route) => {
+    if (route.request().postDataJSON().set) await new Promise((r) => setTimeout(r, 400));
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByRole("tree").getByText("e2e-api.connection.yaml", { exact: true }).click();
+  const form = page.getByTestId("connection-form");
+  const url = form.getByRole("region", { name: "API" }).locator('[data-field="with.baseUrl"]').getByRole("textbox");
+  await expect(url).toHaveText("https://api.example.com/");
+  // Typing and saving at once: the input still waits for the pause, the field keeps the focus.
+  await url.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("v2/");
+  await page.keyboard.press("Control+s");
+  // The file on the server gets the new address, and nothing is left unsaved afterwards.
+  const saved = () => request.get("/api/v1/files/connections/e2e-api.connection.yaml").then((r) => r.text());
+  await expect.poll(saved).toBe(files["connections/e2e-api.connection.yaml"].replace("https://api.example.com/", "https://api.example.com/v2/"));
+  await expect(page.getByTestId("unsaved")).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /e2e-api\.connection\.yaml/ })).not.toHaveAttribute("data-dirty");
+});
+
 test("tests a database connection for real", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("tree").getByText("e2e-shop.connection.yaml", { exact: true }).click();

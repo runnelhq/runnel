@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { categoryColor } from "../catalog";
 import { blockLabelOf, useProjectFiles, type Block } from "../files";
-import { useForm, useFormChange, type FieldChange, type SettingsData } from "../forms";
+import { useForm, useFormChange, type FieldChange, type RunEdit, type SettingsData } from "../forms";
 import { missingIn, useSecrets, useVariables, type VariableInfo } from "../reference";
 import type { Problem } from "../workflow";
 import { ChevronIcon, LinesIcon, PlusIcon, ProjectIcon, TrashIcon } from "./Icons";
@@ -50,7 +50,7 @@ export function SettingsForm(props: {
   problems: Problem[];
   /** Workflows of the project, for settings.onError of project.yaml (S72b). */
   workflows?: Block[];
-  onText: (text: string) => void;
+  runEdit: RunEdit;
   onError: (message: string) => void;
 }) {
   const { kind, path, text, onError } = props;
@@ -61,7 +61,7 @@ export function SettingsForm(props: {
   // All secrets of the project in the form of project.yaml (mockup S39f).
   const secrets = useSecrets(kind === "project" ? `${props.saved}:${path}` : null);
   const [more, setMore] = useState(false);
-  const apply = useFormChange(path, text, props.onText, onError);
+  const apply = useFormChange(path, props.runEdit, onError);
   const change = (c: FieldChange) => apply(c).then(() => undefined);
 
   if (data === undefined) return <div className="flex-1" aria-busy="true" />;

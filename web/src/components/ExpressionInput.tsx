@@ -25,7 +25,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { scan, suggest, tokens, type ExprContext, type Located, type TokenKind } from "../expressions";
-import { applyDelay } from "./properties/types";
+import { applyDelay, waitForPause } from "./properties/types";
 
 /** Classes of the tokens (index.css, section "Expression editor"). */
 const tokenClass: Record<TokenKind, string> = {
@@ -351,7 +351,12 @@ export function ExpressionInput(props: ExpressionInputProps) {
       v.focus();
       v.dispatch({ selection: { anchor: v.state.doc.length } });
     }
+    // Saving applies a change still waiting for the pause (#556).
+    const done = waitForPause(() => {
+      if (timer.current && !large) commit();
+    });
     return () => {
+      done();
       // eslint-disable-next-line react-hooks/exhaustive-deps -- the parent's ref to this editor is cleared, not a node rendered by React
       if (props.viewRef) props.viewRef.current = null;
       // A change still waiting for the pause is applied when the field goes away.
