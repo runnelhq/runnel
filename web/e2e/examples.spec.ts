@@ -5,16 +5,17 @@ import { expect, test, type Page } from "@playwright/test";
 // (manual tests W30, W33, W42 and W45 of docs/TESTPLAN.md), each on a copy of its example
 // (e2e/serve-copy.mjs), since the runs write files.
 
-/** Opens a workflow, runs it (with the defaults of its parameters) and waits for the end. */
+/**
+ * Opens a workflow, runs it with the defaults of its parameters and waits for the end. All
+ * workflows here have parameters and run once on their copy, so the editor always asks for
+ * the values first; waiting for that dialog only for a short time left the run unstarted
+ * when it opened late (Edge on Windows).
+ */
 async function run(page: Page, file: string, status = "✔ Succeeded") {
   await page.goto("/");
   await page.getByRole("tree").getByText(file, { exact: true }).click();
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: `Run ${file}` });
-  // Workflows with parameters ask for their values at the first run.
-  if (await dialog.waitFor({ timeout: 3_000 }).then(() => true, () => false)) {
-    await dialog.getByRole("button", { name: "Run" }).click();
-  }
+  await page.getByRole("dialog", { name: `Run ${file}` }).getByRole("button", { name: "Run" }).click();
   await expect(page.getByTestId("log-status")).toContainText(status, { timeout: 20_000 });
   return page.getByRole("log", { name: "Run log" });
 }
