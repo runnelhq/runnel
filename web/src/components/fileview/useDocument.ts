@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { APIError, fetchFile, saveFile } from "../../files";
 import { validate, type Validation } from "../../workflow";
+import { applyWaiting } from "../properties/types";
 import type { Doc, FileHandle, History, State } from "./types";
 
 const historyLimit = 100;
@@ -143,6 +144,8 @@ export function useDocument(
   const save = useCallback(
     async (overwrite = false): Promise<boolean> => {
       flushTyping.current?.();
+      // Fields of the canvas and the forms still waiting for the pause, then all edits on their way (#556).
+      applyWaiting();
       await pending.current?.catch(() => undefined);
       const current = docRef.current;
       if (!current) return false;

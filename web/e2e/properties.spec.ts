@@ -119,6 +119,24 @@ test("changes the configuration; typing in one field is one undo step", async ({
   await expect.poll(() => yaml(page)).toContain("      message: Both branches are done\n  - id: report-error\n");
 });
 
+test("Ctrl+S right after typing in a field saves the last change (#556)", async ({ page, request }) => {
+  // The changes come back late, as on a slow server: saving waits for them.
+  await page.route("**/api/v1/workflows/edit", async (route) => {
+    await new Promise((r) => setTimeout(r, 400));
+    await route.continue();
+  });
+  await open(page);
+  await select(page, "combine");
+  const message = field(page, "with.message").getByRole("textbox");
+  await message.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" now");
+  await page.keyboard.press("Control+s");
+  const saved = () => request.get(fileURL).then((r) => r.text());
+  await expect.poll(saved).toBe(original.replace("message: Both branches are done", "message: Both branches are done now"));
+  await expect(page.getByTestId("unsaved")).toHaveCount(0);
+});
+
 test("reports problems at the field while typing", async ({ page }) => {
   await open(page);
   await select(page, "combine");

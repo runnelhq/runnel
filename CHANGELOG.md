@@ -214,6 +214,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Strg+S speicherte nach schneller Änderung einen alten Stand** (#556): Wer in einem Feld eines Formulars
+  (Connection, Trigger, Environment, `project.yaml`) oder in den Eigenschaften am Canvas tippte und sofort speicherte,
+  speicherte den Stand vor der letzten Änderung. Speichern übernimmt jetzt zuerst das Feld, in dem der Cursor steht,
+  und wartet, bis alle Änderungen angekommen sind.
 - **„Run“ (F5) tat still nichts** (E39), solange der Editor einen Workflow oder eine Pipeline noch prüfte oder die
   Datei Fehler hatte. „Run“ und ▾ sind dann deaktiviert, der Tooltip nennt den Grund (Anzahl der Fehler und erste
   Zeile); während des ersten Prüfens zeigt die Leiste „Checking…“ auch auf dem Canvas.

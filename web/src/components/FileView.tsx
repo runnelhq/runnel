@@ -312,7 +312,7 @@ export function FileView(props: {
             problems={validation?.problems ?? []}
             result={testResult}
             onHelp={(type) => setHelp({ type, kind: "connection", back: false })}
-            onText={(next) => setText(next, "push")}
+            runEdit={file.runEdit}
             onError={setEditError}
           />
         ) : view === "canvas" && isPlugin ? (
@@ -333,6 +333,7 @@ export function FileView(props: {
             problems={validation?.problems ?? []}
             files={props.files ?? noFiles}
             onText={(next) => setText(next, "push")}
+            runEdit={file.runEdit}
             onError={setEditError}
             onOpenFile={props.onOpenFile}
           />
@@ -345,7 +346,7 @@ export function FileView(props: {
             projectDir={props.projectDir}
             problems={validation?.problems ?? []}
             workflows={onErrorChoices.workflows}
-            onText={(next) => setText(next, "push")}
+            runEdit={file.runEdit}
             onError={setEditError}
           />
         ) : view === "canvas" && isDoc ? (

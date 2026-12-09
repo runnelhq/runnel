@@ -5,7 +5,7 @@ import { useReference, type ExprContext } from "../expressions";
 import { useSchema, useVariables } from "../reference";
 import type { Problem } from "../workflow";
 import { ChevronIcon, ConnectionIcon, PlugIcon } from "./Icons";
-import { useForm, useFormChange, type FieldChange } from "../forms";
+import { useForm, useFormChange, type FieldChange, type RunEdit } from "../forms";
 import { SchemaField } from "./properties/SchemaField";
 
 /**
@@ -32,7 +32,7 @@ export function ConnectionForm(props: {
   result: TestResult | null;
   /** Opens the help of the connection type ("?" next to the type, mockup E15f). */
   onHelp: (type: string) => void;
-  onText: (text: string) => void;
+  runEdit: RunEdit;
   onError: (message: string) => void;
 }) {
   const { path, text, onError } = props;
@@ -44,7 +44,7 @@ export function ConnectionForm(props: {
   const ref = useReference();
   const ctx = useMemo<ExprContext>(() => ({ ref, params: noParams, actions: [] }), [ref]);
 
-  const apply = useFormChange(path, text, props.onText, onError);
+  const apply = useFormChange(path, props.runEdit, onError);
   const change = (c: FieldChange) => void apply(c);
 
   if (data === undefined || !schema) return <div className="flex-1" aria-busy="true" />;

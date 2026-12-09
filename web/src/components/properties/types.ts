@@ -76,3 +76,19 @@ export interface LinkChange {
 
 /** Pause after typing before a change is applied (decision for mockup E7). */
 export const applyDelay = 500;
+
+/** The fields of the open views, each applying its input if it still waits for the pause. */
+const waiting = new Set<() => void>();
+
+/** waitForPause adds a field to the inputs that saving applies first (#556); the result removes it again. */
+export function waitForPause(apply: () => void): () => void {
+  waiting.add(apply);
+  return () => {
+    waiting.delete(apply);
+  };
+}
+
+/** applyWaiting applies all inputs still waiting for the pause, e.g. before Ctrl+S saves the file. */
+export function applyWaiting() {
+  for (const apply of [...waiting]) apply();
+}

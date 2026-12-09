@@ -17,7 +17,7 @@ import { EditorState, StateEffect, StateField, type Range } from "@codemirror/st
 import { Decoration, EditorView, keymap, lineNumbers, type DecorationSet } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
 import { fetchTree, type Entry } from "../files";
-import { applyDelay } from "./properties/types";
+import { applyDelay, waitForPause } from "./properties/types";
 
 /** What the code of core.script sees (ADR 0028): the names offered as suggestions. */
 export interface ScriptContext {
@@ -255,7 +255,12 @@ export function ScriptInput(props: {
       }),
     });
     view.current = v;
+    // Saving applies a change still waiting for the pause (#556).
+    const done = waitForPause(() => {
+      if (timer.current) commit();
+    });
     return () => {
+      done();
       // A change still waiting for the pause is applied when the field goes away.
       if (timer.current) commit();
       v.destroy();

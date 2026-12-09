@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { categoryColor, type Schema } from "../catalog";
 import { useReference, type ExprContext } from "../expressions";
 import { blockLabelOf, blocksOf } from "../files";
-import { useForm, useFormChange, useTriggers, type FieldChange, type TriggerData } from "../forms";
+import { useForm, useFormChange, useTriggers, type FieldChange, type RunEdit, type TriggerData } from "../forms";
 import { useSchema, useVariables } from "../reference";
 import { graphOf, validate, type Parameter, type Problem } from "../workflow";
 import { ChevronIcon, CopyIcon, PauseIcon, TriggerIcon, TriggerTypeIcon } from "./Icons";
@@ -85,6 +85,7 @@ export function TriggerForm(props: {
   /** Files of the project, for the choice of the workflow or pipeline. */
   files: Set<string>;
   onText: (text: string) => void;
+  runEdit: RunEdit;
   onError: (message: string) => void;
   onOpenFile?: (path: string) => void;
 }) {
@@ -98,7 +99,7 @@ export function TriggerForm(props: {
   const ref = useReference();
   const ctx = useMemo<ExprContext>(() => ({ ref, params: noParams, actions: [] }), [ref]);
 
-  const apply = useFormChange(path, text, props.onText, onError);
+  const apply = useFormChange(path, props.runEdit, onError);
   const change = (c: FieldChange) => {
     const before = text;
     const done = apply(c);

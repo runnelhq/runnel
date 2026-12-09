@@ -191,6 +191,7 @@ test("sets maxErrors of a transform and of the pipeline (S17e)", async ({ page }
 
   // settings.maxErrors in the properties of the pipeline; an invalid value is kept and reported.
   // The YAML view selects the transform at its cursor, so the pipeline is selected again after it.
+  // Leaving a field sends the change to the server: the text is read again until it has arrived.
   const pipelineYaml = async () => {
     const text = await yaml(page);
     await page.locator(".react-flow__pane").click({ position: { x: 10, y: 10 } });
@@ -203,14 +204,14 @@ test("sets maxErrors of a transform and of the pipeline (S17e)", async ({ page }
   await all.fill("-1");
   await all.blur();
   await expect(field(page, "settings.maxErrors").getByRole("alert")).toContainText("expected a whole number of 0 or more");
-  expect(await pipelineYaml()).toContain("settings:\n  maxErrors: -1\ntransforms:\n");
+  await expect.poll(pipelineYaml).toContain("settings:\n  maxErrors: -1\ntransforms:\n");
   await all.fill("${MAX_ERRORS}");
   await all.blur();
   await expect(field(page, "settings.maxErrors").getByRole("alert")).toHaveCount(0);
-  expect(await pipelineYaml()).toContain("settings:\n  maxErrors: ${MAX_ERRORS}\ntransforms:\n");
+  await expect.poll(pipelineYaml).toContain("settings:\n  maxErrors: ${MAX_ERRORS}\ntransforms:\n");
   await all.fill("");
   await all.blur();
-  expect(await pipelineYaml()).not.toContain("settings:");
+  await expect.poll(pipelineYaml).not.toContain("settings:");
 });
 
 test("changes the settings of the pipeline and jumps to problems", async ({ page }) => {

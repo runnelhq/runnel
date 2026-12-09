@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiBase } from "./api";
 import type { FieldValue } from "./components/properties/types";
 
@@ -143,36 +143,29 @@ export async function runTriggerTarget(trigger: string): Promise<{ id: string; t
   return { id: body.id, target: body.path ?? "" };
 }
 
+/** The edits of a file one after the other (useDocument's runEdit); saving waits for them. */
+export type RunEdit = (change: (text: string) => Promise<string>, field?: string, onError?: (message: string) => void) => Promise<string | null>;
+
 /**
  * useFormChange applies changes of a form one after another, each to the text the one
  * before returned: two quick changes (e.g. leaving a field by choosing in another) must
- * not both start from the same text, or the second would undo the first.
+ * not both start from the same text, or the second would undo the first. They go through
+ * the edits of the file, so that saving waits for them (#556).
  */
-export function useFormChange(path: string, text: string, onText: (text: string) => void, onError: (message: string) => void) {
-  const latest = useRef(text);
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const pending = useRef(0);
-  // Changes from outside (undo, the YAML view) count once nothing is under way.
-  if (pending.current === 0) latest.current = text;
+export function useFormChange(path: string, runEdit: RunEdit, onError: (message: string) => void) {
   return useCallback(
-    (c: FieldChange): Promise<FormResult | null> => {
-      pending.current++;
-      const next = queue.current.then(() =>
-        editForm(path, latest.current, c).then(
-          (r) => {
-            latest.current = r.content;
-            onText(r.content);
-            return r;
-          },
-          (e: Error) => {
-            onError(e.message);
-            return null;
-          },
-        ),
+    async (c: FieldChange): Promise<FormResult | null> => {
+      let result: FormResult | null = null;
+      const next = await runEdit(
+        async (text) => {
+          result = await editForm(path, text, c);
+          return result.content;
+        },
+        undefined,
+        onError,
       );
-      queue.current = next.finally(() => pending.current--);
-      return next;
+      return next === null ? null : result;
     },
-    [path, onText, onError],
+    [path, runEdit, onError],
   );
 }

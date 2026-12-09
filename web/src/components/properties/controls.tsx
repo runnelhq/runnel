@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Problem } from "../../workflow";
 import { ChevronIcon } from "../Icons";
-import { applyDelay } from "./types";
+import { applyDelay, waitForPause } from "./types";
 
 export function Section(props: {
   title: string;
@@ -126,8 +126,14 @@ export function TextInput(props: {
     committed.current = value;
     if (!focused.current) setText(value);
   }, [value]);
-  // A change still waiting for the pause is applied when the field goes away.
-  useEffect(() => () => pending.current(), []);
+  // A change still waiting for the pause is applied before saving and when the field goes away.
+  useEffect(() => {
+    const done = waitForPause(() => pending.current());
+    return () => {
+      done();
+      pending.current();
+    };
+  }, []);
 
   const commit = (v: string) => {
     clearTimeout(timer.current ?? undefined);
