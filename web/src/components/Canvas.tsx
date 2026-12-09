@@ -254,7 +254,15 @@ function Graph(props: CanvasProps) {
   );
   useEffect(() => {
     if (renaming) selectedRef.current = new Set([renaming]);
-    setNodes(computed.map((n) => ({ ...n, selected: selectedRef.current.has(n.id) })));
+    setNodes((ns) => {
+      // React Flow selects on pointerdown and reports it only after the next render: a workflow
+      // arriving in between (an edit applied on the blur of a field) must not drop that click.
+      // The selection of the shown nodes counts unless one of them is gone (renamed, deleted).
+      const shown = ns.filter((n) => n.selected).map((n) => n.id);
+      const keep = !renaming && shown.every((id) => computed.some((n) => n.id === id));
+      const selected = keep ? new Set(shown) : selectedRef.current;
+      return computed.map((n) => ({ ...n, selected: selected.has(n.id) }));
+    });
   }, [computed, renaming, setNodes]);
   useEffect(() => {
     if (!selection) return;
