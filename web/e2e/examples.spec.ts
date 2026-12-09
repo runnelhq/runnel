@@ -8,12 +8,13 @@ import { expect, test, type Page } from "@playwright/test";
 /**
  * Opens a workflow, runs it with the defaults of its parameters and waits for the end. All
  * workflows here have parameters and run once on their copy, so the editor always asks for
- * the values first; waiting for that dialog only for a short time left the run unstarted
- * when it opened late (Edge on Windows).
+ * the values first. Run is clicked only once the workflow is shown on the canvas: a click
+ * while it was still loading started nothing (Edge on Windows).
  */
 async function run(page: Page, file: string, status = "✔ Succeeded") {
   await page.goto("/");
   await page.getByRole("tree").getByText(file, { exact: true }).click();
+  await expect(page.getByTestId("node-start")).toBeVisible();
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await page.getByRole("dialog", { name: `Run ${file}` }).getByRole("button", { name: "Run" }).click();
   await expect(page.getByTestId("log-status")).toContainText(status, { timeout: 20_000 });

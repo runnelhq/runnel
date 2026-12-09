@@ -19,11 +19,16 @@ func TestHistory(t *testing.T) {
 			s = spec("actions:\n  - { id: start, type: core.start }\n  - { id: stop, type: core.abort }\nlinks:\n  - { from: start, to: stop }\n")
 		}
 		s.Params, s.History, s.Trigger = map[string]string{"DELAY": delay}, history, "http:t"
-		run, _, err := m.Start("workflows/a.workflow.yaml", s)
+		pend, _, err := m.PrepareRun("workflows/a.workflow.yaml", s)
 		if err != nil {
 			t.Fatal(err)
 		}
-		d, ok := m.Wait(context.Background(), run.ID)
+		run, err := m.Launch(pend)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Not Wait by id: a short run with history none or errors may already be dropped.
+		d, ok := m.WaitLaunched(context.Background(), pend)
 		if !ok {
 			t.Fatalf("%s: not found", history)
 		}
