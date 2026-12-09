@@ -1,0 +1,42 @@
+# Lists all folders and files of a SharePoint document library, with all subfolders, and
+# writes them to the run log: folders end with "/", files show their size and the time
+# of the last change. Needs the connection sharepoint (see there):
+#   runnel run -v examples/transfer/workflows/sharepoint-list.workflow.yaml
+#   runnel run -v --param FOLDER=Exports examples/transfer/workflows/sharepoint-list.workflow.yaml
+# transfer.list returns at most 10,000 entries; for a larger library start in a subfolder
+# (FOLDER). The outputs FOLDERS and FILES count the entries, ENTRIES is the whole list.
+kind: Workflow
+apiVersion: runnel/v1
+parameters:
+  - name: FOLDER
+    type: string
+    description: Folder in the document library; / is the top folder
+    default: /
+outputs:
+  - name: FOLDERS
+    type: int
+    value: "{{ count(results.list.output, #.folder) }}"
+  - name: FILES
+    type: int
+    value: "{{ count(results.list.output, !#.folder) }}"
+  - name: ENTRIES
+    value: "{{ results.list.output }}"
+actions:
+  - id: start
+    type: core.start
+  - id: list
+    type: transfer.list
+    with:
+      connection: sharepoint
+      folder: "{{ params.FOLDER }}"
+      recursive: true
+      include: all
+  - id: show
+    type: core.log
+    with:
+      message: |-
+        {{ count(results.list.output, #.folder) }} folders and {{ count(results.list.output, !#.folder) }} files in {{ params.FOLDER }}:
+        {{ join(map(results.list.output, #.folder ? #.path + "/" : #.path + " (" + string(#.size) + " bytes, " + formatDate(#.modified, "dd.MM.yyyy HH:mm") + ")"), "\n") }}
+links:
+  - { from: start, to: list }
+  - { from: list, to: show }
