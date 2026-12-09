@@ -1,7 +1,7 @@
 # Mockups
 
 Entwürfe für Oberflächen, die vor der Umsetzung freigegeben werden ([Handbuch, Kap. 9](../README.md#9-mockups)).
-Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
+Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25 und E39); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
 zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entwurf).
 
 | Mockup | Schritt | Zustände | Status |
@@ -48,6 +48,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`e29-shortcuts.html`](e29-shortcuts.html) | E29 – Übersicht der Tastenkürzel | `dialog`, `filter`, `mac`, `menu` | freigegeben mit PR #457; umgesetzt mit E29 (Nachtrag in den Entscheidungen) |
 | [`e30-panels.html`](e30-panels.html) | E30 – Panels ausblenden, Arbeitsfläche maximieren | `default`, `no-sidebar`, `no-panels`, `maximized`, `narrow` | freigegeben mit PR #457; umgesetzt mit E30 (Nachtrag unter Entscheidungen) |
 | [`website-vergleich.html`](website-vergleich.html) | Website – Vergleichsseite und Abschnitt „Warum Runnel?“ | `page`, `choose`, `home`, `mobile` | zur Freigabe |
+| [`e39-run-ready.html`](e39-run-ready.html) | E39 – Run nur, wenn der Workflow laufen kann ([#546](https://github.com/runnelhq/runnel/issues/546)) | `loading`, `ready`, `errors`, `yaml` | zur Freigabe |
 
 ## Entscheidungen
 

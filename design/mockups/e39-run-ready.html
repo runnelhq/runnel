@@ -1,0 +1,277 @@
+<!doctype html>
+<!--
+  Mockup E39 – Run only when the workflow can run. Today a click on Run (and F5) does nothing
+  while the opened workflow or pipeline is still being checked by the server, and nothing when
+  the file can't be shown as a graph: the editor has no workflow to start yet, and says nothing.
+  Now the button shows it: disabled, with the reason in its tooltip.
+  Builds on the approved mockups E4 (shell), E5 (canvas), E8 (Run, Cancel) and E9 (YAML view,
+  "can't be shown as a graph"). Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                                   (default light)
+    state = loading | ready | errors | yaml                (default loading)
+    controls = 0                         hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>run ready – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  .mono, code { font-family: var(--rn-font-mono); }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Shell (E4) */
+  .app { display: grid; grid-template-rows: 48px 1fr 24px; height: 100vh; position: relative; }
+  .app.with-controls { height: calc(100vh - 40px); }
+  .body { display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
+  header { display: flex; align-items: center; gap: var(--rn-space-4); padding: 0 var(--rn-space-4); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: var(--rn-space-2); }
+  .brand .on-dark { display: none; }
+  [data-theme="dark"] .brand .on-light { display: none; }
+  [data-theme="dark"] .brand .on-dark { display: inline; }
+  .divider { width: 1px; height: 24px; background: var(--border); }
+  .label { font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .spacer { flex: 1; }
+  .segmented { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .segmented button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 3px 8px;
+                      border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .segmented button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .segmented svg.i { width: 14px; height: 14px; }
+  aside { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar); color: var(--sidebar-foreground);
+          border-right: 1px solid var(--sidebar-border); }
+  .panel-title { display: flex; align-items: center; height: 36px; padding: 0 8px 0 16px; flex: none; }
+  .tree { list-style: none; margin: 0; padding: 0 8px; }
+  .row { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--rn-radius-sm); white-space: nowrap; }
+  .row.selected { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+  .row .kind { color: var(--muted-foreground); display: inline-flex; }
+  .row.selected .kind { color: var(--accent-foreground); }
+  .chev { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .d1 { padding-left: 26px; }
+  .count { margin-left: auto; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .tabs { display: flex; height: 36px; border-bottom: 1px solid var(--border); background: var(--muted); flex: none; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-right: 1px solid var(--border); color: var(--muted-foreground); }
+  .tab.active { background: var(--background); color: var(--foreground); box-shadow: inset 0 2px 0 var(--primary); margin-bottom: -1px; }
+  .filebar { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-bottom: 1px solid var(--border); flex: none; position: relative; }
+  .crumbs { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .crumbs b { color: var(--foreground); font-weight: 500; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+           font-size: var(--rn-text-2xs); font-weight: 600; background: var(--danger-soft); color: var(--destructive); }
+  .checking { display: inline-flex; align-items: center; gap: 6px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .spin { width: 11px; height: 11px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; display: inline-block; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input);
+         border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; white-space: nowrap; }
+  .btn svg.i { width: 14px; height: 14px; }
+  .btn .play { color: var(--status-success); display: inline-flex; }
+  .btn.split { border-radius: var(--rn-radius-md) 0 0 var(--rn-radius-md); }
+  .btn.arrow { border-radius: 0 var(--rn-radius-md) var(--rn-radius-md) 0; margin-left: -1px; width: 28px; padding: 0; justify-content: center; color: var(--muted-foreground); }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  /* New in E39: Run as the other disabled buttons of the file bar (Save), the play symbol without its colour. */
+  .btn[aria-disabled="true"] { opacity: .5; cursor: default; }
+  .btn[aria-disabled="true"] .play { color: var(--muted-foreground); }
+  .btn.hover { background: var(--muted); }
+  .tip { position: absolute; z-index: 6; padding: 6px 9px; background: var(--rn-tiefe-900); color: var(--rn-tiefe-0); border-radius: var(--rn-radius-md);
+         box-shadow: var(--rn-shadow-lg); font-size: var(--rn-text-2xs); line-height: 1.45; max-width: 300px; }
+  [data-theme="dark"] .tip { border: 1px solid var(--border); }
+  .tip b { font-weight: 600; }
+  .tip .k { font-family: var(--rn-font-mono); opacity: .75; }
+  .tip::before { content: ""; position: absolute; top: -5px; left: 22px; width: 10px; height: 10px; background: var(--rn-tiefe-900); transform: rotate(45deg); }
+  footer { display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--border);
+           background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  footer .ok { color: var(--success); }
+
+  /* Canvas (E5) */
+  .canvas { position: relative; flex: 1; min-height: 0; overflow: hidden; background-color: var(--canvas);
+            background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px); background-size: 16px 16px; }
+  svg.edges { position: absolute; left: 0; top: 0; overflow: visible; }
+  .edge { fill: none; stroke-width: 2; stroke: var(--link-always); }
+  .node { position: absolute; width: 176px; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 10px;
+          background: var(--node); border: 1px solid var(--node-border); border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-sm); }
+  .node .text { min-width: 0; line-height: 1.25; }
+  .node .id { font-weight: 600; white-space: nowrap; }
+  .node .type { font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); color: var(--muted-foreground); white-space: nowrap; }
+  .tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--rn-radius-md); color: var(--rn-tiefe-0); flex: none; }
+  .tile.flow { background: var(--rn-kategorie-fluss); }
+  .tile.net { background: var(--rn-kategorie-netzwerk); }
+  .tile.db { background: var(--rn-kategorie-datenbank); }
+  .tile.gen { background: var(--rn-kategorie-allgemein); }
+  .port { position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--node); border: 1.5px solid var(--node-border); }
+  .port.in { left: -5px; } .port.out { right: -5px; }
+
+  /* "Can't be shown as a graph" (E9) */
+  .notgraph { display: grid; place-items: center; padding: 32px; }
+  .card { max-width: 440px; border: 1px solid var(--border); border-radius: var(--rn-radius-xl); background: var(--card); padding: 24px 28px; text-align: center; box-shadow: var(--rn-shadow-md); }
+  .card .sym { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--danger-soft); color: var(--destructive); font-weight: 700; font-size: 18px; }
+  .card h2 { margin: 12px 0 4px; font-size: var(--rn-text-md); font-weight: 600; }
+  .card p { margin: 0 0 12px; color: var(--muted-foreground); }
+  .card pre { margin: 0 0 16px; padding: 8px 10px; border-radius: var(--rn-radius-md); background: var(--muted); text-align: left; font-size: var(--rn-text-xs); white-space: pre-wrap; }
+
+  /* YAML view (E9) */
+  .code { flex: 1; overflow: auto; padding: 8px 0 24px; font-family: var(--rn-font-mono); font-size: var(--rn-text-sm); line-height: 1.7; }
+  .line { display: grid; grid-template-columns: 20px 40px 1fr; }
+  .line.err { background: var(--danger-soft); }
+  .mark { color: var(--destructive); text-align: center; font-weight: 700; }
+  .ln { text-align: right; padding-right: 16px; color: var(--rn-tiefe-400); }
+  [data-theme="dark"] .ln { color: var(--rn-tiefe-600); }
+  .src { white-space: pre; }
+  .wavy { text-decoration: underline wavy var(--destructive); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+
+  /* Bottom panel (E8) */
+  .bottom { height: 132px; border-top: 1px solid var(--border); flex: none; display: flex; flex-direction: column; }
+  .btabs { display: flex; gap: 2px; height: 32px; align-items: center; padding: 0 8px; border-bottom: 1px solid var(--border); background: var(--muted); }
+  .btab { padding: 4px 10px; font-size: var(--rn-text-xs); color: var(--muted-foreground); border-radius: var(--rn-radius-sm); display: inline-flex; gap: 6px; align-items: center; }
+  .btab.on { background: var(--background); color: var(--foreground); font-weight: 500; }
+  .btab .n { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--rn-radius-full); background: var(--danger-soft); color: var(--destructive); font-size: 10px; font-weight: 700; }
+  .prow { display: grid; grid-template-columns: 20px 1fr 180px 90px; gap: 8px; align-items: center; padding: 4px 12px; font-size: var(--rn-text-xs); border-bottom: 1px solid var(--border); }
+  .prow .x { color: var(--destructive); font-weight: 700; }
+  .prow .w { color: var(--muted-foreground); }
+  .empty { padding: 12px 16px; font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E39</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="loading" href="#">loading</a> <a data-state="ready" href="#">ready</a>
+  <a data-state="errors" href="#">errors</a> <a data-state="yaml" href="#">yaml</a>
+</div>
+
+<div class="app" id="app">
+  <header>
+    <div class="brand">
+      <img src="../logo/runnel-icon.svg" alt="" width="20" height="20">
+      <img class="on-light" src="../logo/runnel-wordmark.svg" alt="Runnel" height="15">
+      <img class="on-dark" src="../logo/runnel-wordmark-inverse.svg" alt="Runnel" height="15">
+    </div>
+    <div class="divider"></div>
+    <span class="label">Project</span><b>orders</b>
+    <span class="mono" style="font-size:12px;color:var(--muted-foreground)">D:\flows\orders</span>
+  </header>
+  <div class="body">
+    <aside>
+      <div class="panel-title"><span class="label">Explorer</span></div>
+      <ul class="tree" id="tree"></ul>
+    </aside>
+    <main>
+      <div class="tabs" id="tabs"></div>
+      <div class="filebar" id="filebar"></div>
+      <div style="display:flex;flex-direction:column;flex:1;min-height:0" id="view"></div>
+    </main>
+  </div>
+  <footer id="status"></footer>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "loading";
+  const controls = params.get("controls") !== "0";
+  document.documentElement.dataset.theme = theme;
+  if (!controls) document.getElementById("mock").remove();
+  else {
+    document.getElementById("app").classList.add("with-controls");
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+  const icon = (d, size = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${size}px;height:${size}px">${d}</svg>`;
+  const chev = '<svg class="i chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  const I = {
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    wf: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h3a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/>',
+    proj: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    play: '<path d="M7 5l12 7-12 7z" fill="currentColor"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    canvas: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h4a3 3 0 0 1 3 3V14"/>',
+    code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
+    start: '<path d="M7 5l12 7-12 7z"/>',
+    http: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+    db: '<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/>',
+    log: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  };
+  const file = "workflows/import.workflow.yaml";
+  const name = file.split("/").pop();
+  const view = state === "yaml" ? "yaml" : "canvas";
+
+  // Explorer as today.
+  const rows = [["folder", "workflows", 0, "2"], ["wf", "import.workflow.yaml", 1], ["wf", "report.workflow.yaml", 1], ["proj", "project.yaml", 0]];
+  document.getElementById("tree").innerHTML = rows.map(([k, n, d, c]) =>
+    `<li><div class="row ${d ? "d1" : ""} ${n === name ? "selected" : ""}">` + (k === "folder" ? chev : `<span style="width:12px"></span>`) +
+    `<span class="kind">${icon(I[k])}</span>${n}${c ? `<span class="count">${c}</span>` : ""}</div></li>`).join("");
+  document.getElementById("tabs").innerHTML = `<div class="tab active">${icon(I.wf)} ${name} ×</div>`;
+
+  // Run (E8) – new: disabled (aria-disabled, not focus-less) while there is no workflow to start, with the reason as tooltip.
+  // F5 and Shift+F5 follow the button: they do nothing while it is disabled.
+  const ready = state === "ready";
+  const reason = state === "loading"
+    ? `<b>Run (F5)</b> · available once the workflow has loaded`
+    : `<b>Run (F5)</b> · fix the errors in this workflow first<br><span class="k">1 error · line 7</span>`;
+  const run = `<span style="display:inline-flex">
+      <button class="btn split ${ready ? "" : "hover"}" ${ready ? 'title="Run (F5)"' : 'aria-disabled="true"'}><span class="play">${icon(I.play, 14)}</span>Run</button>
+      <button class="btn arrow" ${ready ? "" : 'aria-disabled="true"'} aria-label="Run with other values">${icon(I.down, 14)}</button></span>`;
+  const checking = state === "loading" ? `<span class="checking"><span class="spin"></span>Checking…</span>` : "";
+  const badge = state === "errors" || state === "yaml" ? `<span class="badge">✖ 1</span>` : "";
+  document.getElementById("filebar").innerHTML = `<span class="crumbs"><b>${file}</b></span>${badge}${checking}<div class="spacer"></div>
+    ${run}
+    <button class="btn primary" aria-disabled="true">Save</button>
+    <div class="segmented"><button aria-pressed="${view === "canvas"}">${icon(I.canvas, 14)}Canvas</button><button aria-pressed="${view === "yaml"}">${icon(I.code, 14)}YAML</button></div>`;
+  if (!ready) {
+    // The tooltip as it shows on hover (title); placed below the button.
+    const bar = document.getElementById("filebar");
+    requestAnimationFrame(() => {
+      const b = bar.querySelector(".btn.split").getBoundingClientRect(), f = bar.getBoundingClientRect();
+      bar.insertAdjacentHTML("beforeend", `<div class="tip" role="tooltip" style="left:${b.left - f.left - 8}px;top:${b.bottom - f.top + 8}px">${reason}</div>`);
+    });
+  }
+
+  // The view below the file bar.
+  const node = (x, y, cls, ic, id, type) => `<div class="node" style="left:${x}px;top:${y}px"><span class="port in"></span>
+      <span class="tile ${cls}">${icon(I[ic], 15)}</span><span class="text"><div class="id">${id}</div><div class="type">${type}</div></span><span class="port out"></span></div>`;
+  let main = "";
+  if (state === "loading") {
+    main = `<div class="canvas" aria-busy="true"></div>`;
+  } else if (state === "ready") {
+    main = `<div class="canvas"><svg class="edges" width="900" height="300">
+        <path class="edge" d="M236 146 C 262 146, 262 146, 288 146"/><path class="edge" d="M464 146 C 490 146, 490 146, 516 146"/><path class="edge" d="M692 146 C 718 146, 718 146, 744 146"/></svg>
+        ${node(60, 120, "flow", "start", "start", "core.start")}${node(288, 120, "net", "http", "fetch", "http.request")}
+        ${node(516, 120, "db", "db", "store", "db.execute")}${node(744, 120, "gen", "log", "done", "core.log")}</div>`;
+  } else if (state === "errors") {
+    main = `<div class="canvas notgraph" role="alert"><div class="card"><span class="sym">✖</span>
+        <h2>This workflow can’t be shown as a graph</h2>
+        <p>The file has errors. Fix them in the YAML view; your changes are kept.</p>
+        <pre>${file}:7:5\nmapping values are not allowed in this context</pre>
+        <button class="btn">${icon(I.code, 14)}Show YAML at line 7</button></div></div>`;
+  } else {
+    const lines = [
+      ["apiVersion: runnel/v1"], ["description: Imports the orders of the night"], ["actions:"],
+      ["  - id: start"], ["    type: core.start"], ["  - id: fetch"],
+      ["    type: http.request<span class=wavy>: GET</span>", 1], ["    with:"], ["      connection: shop"], ["      path: /orders"],
+    ];
+    main = `<div class="code">${lines.map(([s, e], i) => `<div class="line ${e ? "err" : ""}"><span class="mark">${e ? "✖" : ""}</span><span class="ln">${i + 1}</span><span class="src">${s}</span></div>`).join("")}</div>`;
+  }
+  const problems = state === "errors" || state === "yaml";
+  const bottom = `<div class="bottom"><div class="btabs"><span class="btab ${problems ? "on" : ""}">Problems${problems ? '<span class="n">1</span>' : ""}</span>
+      <span class="btab ${problems ? "" : "on"}">Log</span><span class="btab">Data</span></div>
+      ${problems
+        ? `<div class="prow"><span class="x">✖</span><span>mapping values are not allowed in this context</span><span class="w">fetch · type</span><span class="w">line 7:5</span></div>`
+        : `<div class="empty">${ready ? "No run yet. Run (F5) starts the saved workflow." : ""}</div>`}</div>`;
+  document.getElementById("view").innerHTML = main + bottom;
+
+  document.getElementById("status").innerHTML = `<span class="ok">● Connected</span><span class="mono" style="font-size:11px">127.0.0.1:7310</span>` +
+    `<span>Workflow</span><span class="spacer"></span><span>Runnel v1.0.0</span>`;
+</script>
+</body>
+</html>

@@ -299,6 +299,7 @@ Nummer und ihren Inhalt (im Issue); Abhängigkeiten sind angegeben.
 | E34 | Benachrichtigung am Ende eines Laufs | [#500](https://github.com/runnelhq/runnel/issues/500) | Mockup vorab |
 | E36 | Palette flackert beim Laden einer Datei | [#501](https://github.com/runnelhq/runnel/issues/501) | E35; Playwright (Fokus und Inhalt der Palette während des Ladens, mit gedrosselter CPU) |
 | E38 | Nicht aktive Trigger im Editor | [#502](https://github.com/runnelhq/runnel/issues/502) | S84; Mockup vorab |
+| E39 | Run nur, wenn der Workflow laufen kann | [#546](https://github.com/runnelhq/runnel/issues/546) | Mockup `e39-run-ready.html` vorab; Playwright (Run während des Ladens und bei Fehlern deaktiviert) |
 | S75 | HMAC-Signatur für ausgehende Anfragen (Connection `http`) | [#503](https://github.com/runnelhq/runnel/issues/503) | S38d (Prüfung eingehender Signaturen), S39c2 (Formular der Connections); Mockup vorab |
 | S80 | `http.response` mit Datei | [#504](https://github.com/runnelhq/runnel/issues/504) | ADR 0018 (HTTP-Trigger); Abschnitt „Sicherheit“ prüfen (Pfade, Größe) |
 | S82 | GraphQL mit `http.request` | [#505](https://github.com/runnelhq/runnel/issues/505) | S63c (Paginierung) |
