@@ -1,0 +1,19 @@
+# Reads data/customers.csv and inserts each customer as a new row into the table
+# customers with db.table-output (S21). The workflow import creates and empties the
+# table first, then runs this pipeline:
+#   runnel run -v examples/database/workflows/import.workflow.yaml
+kind: Pipeline
+apiVersion: runnel/v1
+transforms:
+  - id: read
+    type: csv.input
+    with:
+      path: data/customers.csv
+  - id: write
+    type: db.table-output
+    with:
+      connection: shop
+      table: customers
+      commitSize: 100
+links:
+  - { from: read, to: write }
