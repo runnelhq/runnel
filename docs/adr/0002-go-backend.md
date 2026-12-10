@@ -42,7 +42,7 @@ Begründung:
 
 - Es wird immer eine **vom Go-Projekt unterstützte Version** verwendet (unterstützt werden jeweils die zwei neuesten
   Hauptversionen); nur diese erhalten Sicherheitskorrekturen der Standardbibliothek.
-- `go.mod` legt die Hauptversion (`go 1.26`) und den Mindest-Patchstand (`toolchain go1.26.11`) fest; die CI verwendet
+- `go.mod` legt die Hauptversion (`go 1.26`) und den Mindest-Patchstand (`toolchain go1.26.12`) fest; die CI verwendet
   zusätzlich jeweils den neuesten Patch (`check-latest`). `govulncheck` meldet veraltete Stände automatisch.
 
 ## Konsequenzen
