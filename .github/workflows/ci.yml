@@ -204,6 +204,31 @@ jobs:
           path: web/playwright-report/
           retention-days: 7
 
+  # The files of the example pipelines in LibreOffice Calc (TESTPLAN W36, W38, W39, W43, W64):
+  # TestLibreOffice lets Calc read the CSV files and workbooks as a spreadsheet program would
+  # and compares the cells. A job of its own, so that the installation runs beside the tests.
+  libreoffice:
+    name: LibreOffice
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install LibreOffice Calc
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libreoffice-calc-nogui
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Test
+        env:
+          RUNNEL_TEST_LIBREOFFICE: soffice
+          # The test fails instead of skipping when LibreOffice is missing.
+          RUNNEL_TEST_LIBREOFFICE_REQUIRED: "1"
+        run: |
+          soffice --version
+          go test -run TestLibreOffice -v ./internal/cli/
+
   # The editor in further browsers (TESTPLAN W19–W27): Firefox on Linux, Edge on Windows.
   # Only on main, once a week and by hand, so that the time of a pull request stays the same.
   browsers:

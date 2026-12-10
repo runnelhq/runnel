@@ -1,0 +1,136 @@
+== orders-export.xlsx
+orders-export!A1 string "Nr"
+orders-export!B1 string "Datum"
+orders-export!C1 string "Kunde"
+orders-export!D1 string "Betrag"
+orders-export!A2 int 1001
+orders-export!B2 date 2026-11-19
+orders-export!C2 string "Müller GmbH"
+orders-export!D2 decimal 1234.5
+orders-export!A3 int 1003
+orders-export!B3 date 2026-11-20
+orders-export!C3 string "Weber, Anna"
+orders-export!D3 int 12500
+== customers-crm.xlsx
+customers-crm!A1 string "externalId"
+customers-crm!B1 string "companyName"
+customers-crm!C1 string "revenue"
+customers-crm!D1 string "source"
+customers-crm!E1 string "batch"
+customers-crm!A2 int 4711
+customers-crm!B2 string "Müller GmbH"
+customers-crm!C2 int 12500
+customers-crm!D2 string "runnel"
+customers-crm!E2 int 42
+customers-crm!A3 int 4713
+customers-crm!B3 string "Weber, Anna"
+customers-crm!C3 decimal 980.5
+customers-crm!D3 string "runnel"
+customers-crm!E3 int 42
+== customers-rejected.xlsx
+customers-rejected!A1 string "kdnr"
+customers-rejected!B1 string "name"
+customers-rejected!C1 string "umsatz"
+customers-rejected!D1 string "ort"
+customers-rejected!E1 string "telefon"
+customers-rejected!F1 string "_error"
+customers-rejected!G1 string "_errorField"
+customers-rejected!H1 string "_errorTransform"
+customers-rejected!A2 int 4714
+customers-rejected!B2 string "Klein KG"
+customers-rejected!C2 string "k. A."
+customers-rejected!D2 string "Essen"
+customers-rejected!F2 string "record 4, field \"umsatz\": \"k. A.\" is not a number"
+customers-rejected!G2 string "umsatz"
+customers-rejected!H2 string "types"
+== orders-per-day.xlsx
+orders-per-day!A1 string "Datum"
+orders-per-day!B1 string "orders"
+orders-per-day!C1 string "total"
+orders-per-day!D1 string "average"
+orders-per-day!E1 string "largest"
+orders-per-day!F1 string "customers"
+orders-per-day!A2 date 2026-11-20
+orders-per-day!B2 int 1
+orders-per-day!C2 int 12500
+orders-per-day!D2 int 12500
+orders-per-day!E2 int 12500
+orders-per-day!F2 string "Weber, Anna"
+orders-per-day!A3 date 2026-11-19
+orders-per-day!B3 int 2
+orders-per-day!C3 decimal 1324.4
+orders-per-day!D3 decimal 662.2
+orders-per-day!E3 decimal 1234.5
+orders-per-day!F3 string "Müller GmbH / Schmidt & Söhne"
+== excel-orders.xlsx
+Bestellungen!A1 string "Nr"
+Bestellungen!B1 string "Kunde"
+Bestellungen!C1 string "Betrag"
+Bestellungen!D1 string "Datum"
+Bestellungen!E1 string "Bezahlt"
+Bestellungen!A2 int 1001
+Bestellungen!B2 string "Müller GmbH"
+Bestellungen!C2 decimal 1234.5
+Bestellungen!D2 date 2026-11-19
+Bestellungen!E2 bool true
+Bestellungen!A3 int 1002
+Bestellungen!B3 string "Schmidt & Söhne"
+Bestellungen!C3 decimal 89.9
+Bestellungen!D3 date 2026-11-19
+Bestellungen!E3 bool false
+Bestellungen!A4 int 1003
+Bestellungen!B4 string "Weber, Anna"
+Bestellungen!C4 int 12500
+Bestellungen!D4 date 2026-11-20
+Bestellungen!E4 bool true
+Bestellungen!A5 int 1005
+Bestellungen!B5 string "Braun AG"
+Bestellungen!C5 int 15800
+Bestellungen!D5 date 2026-11-21
+Bestellungen!E5 bool false
+Bestellungen!A6 int 1006
+Bestellungen!B6 string "Neumann OHG"
+Bestellungen!C6 int 420
+Bestellungen!D6 date 2026-11-21
+Bestellungen!E6 bool true
+== cover.xlsx
+Deckblatt!A1 string "Bestellungen gesamt"
+Deckblatt!B1 decimal 30044.4
+Deckblatt!A2 string "Anzahl"
+Deckblatt!B2 int 5
+Bestellungen!A1 string "Nr"
+Bestellungen!B1 string "Kunde"
+Bestellungen!C1 string "Betrag"
+Bestellungen!A2 int 1001
+Bestellungen!B2 string "Müller GmbH"
+Bestellungen!C2 decimal 1234.5
+Bestellungen!A3 int 1002
+Bestellungen!B3 string "Schmidt & Söhne"
+Bestellungen!C3 decimal 89.9
+Bestellungen!A4 int 1003
+Bestellungen!B4 string "Weber, Anna"
+Bestellungen!C4 int 12500
+Bestellungen!A5 int 1005
+Bestellungen!B5 string "Braun AG"
+Bestellungen!C5 int 15800
+Bestellungen!A6 int 1006
+Bestellungen!B6 string "Neumann OHG"
+Bestellungen!C6 int 420
+== own.xlsx
+Daten!A1 string "Kunde"
+Daten!B1 string "Betrag"
+Daten!C1 string "Datum"
+Daten!D1 string "Zeit"
+Daten!E1 string "Netto"
+Daten!A2 string "Müller & Söhne"
+Daten!B2 decimal 1234.56
+Daten!C2 date 2026-11-19
+Daten!D2 datetime 2026-11-19 08:30:00
+Daten!E2 decimal 1037.44537815126
+Daten!A3 string "Weber, Anna"
+Daten!B3 decimal 0.1
+Daten!C3 date 2026-02-28
+Daten!D3 datetime 2026-02-28 23:59:00
+Daten!E3 error #DIV/0!
+Daten!A100004 string "Ende"
+Daten!B100004 int 7
