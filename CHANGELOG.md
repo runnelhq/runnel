@@ -214,6 +214,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Abgelehnte Anmeldung am OpenSSH-Server von Windows** (`sftp`) meldete „handshake failed: unexpected message type
+  51 (expected 60)“ statt „sign-in … failed: wrong user, password or key“, z. B. bei falschem Passwort oder einem
+  Benutzer ohne die Gruppe „OpenSSH Users“. `transfer.wait` versuchte es deshalb bis zum Timeout weiter, statt sofort
+  zu enden.
 - **Strg+S speicherte nach schneller Änderung einen alten Stand** (#556): Wer in einem Feld eines Formulars
   (Connection, Trigger, Environment, `project.yaml`) oder in den Eigenschaften am Canvas tippte und sofort speicherte,
   speicherte den Stand vor der letzten Änderung. Speichern übernimmt jetzt zuerst das Feld, in dem der Cursor steht,

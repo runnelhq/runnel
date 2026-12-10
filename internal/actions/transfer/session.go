@@ -149,10 +149,19 @@ func dial(ctx context.Context, cfg connections.SFTP) (*session, error) {
 	if ke, ok := errors.AsType[*hostKeyError](err); ok {
 		return nil, ke
 	}
-	if strings.Contains(err.Error(), "unable to authenticate") {
+	if signInRefused(err) {
 		return nil, &signInError{fmt.Sprintf("sign-in to %s as %s failed: wrong user, password or key", s.addr, cfg.User)}
 	}
 	return nil, fmt.Errorf("cannot connect to %s: %w", s.addr, plainSSH(err))
+}
+
+// signInRefused reports an error of the SSH library for a refused sign-in. Besides
+// "unable to authenticate" this is the failure of keyboard-interactive before a question
+// (message 51 instead of 60): the OpenSSH server of Windows answers so after a wrong
+// password or for a user it does not allow, and the library reports it as a protocol error.
+func signInRefused(err error) bool {
+	msg := err.Error()
+	return strings.Contains(msg, "unable to authenticate") || strings.Contains(msg, "unexpected message type 51 (expected 60)")
 }
 
 // address checks host, port (empty: fallback) and timeout of a connection.
