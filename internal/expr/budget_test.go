@@ -270,3 +270,40 @@ func TestBudgetStop(t *testing.T) {
 		t.Errorf("= %v, %v", v, err)
 	}
 }
+
+// TestPadFill: whole repetitions of the fill and the rest; a byte that is no UTF-8 becomes
+// U+FFFD, as before the fill was copied in repetitions.
+func TestPadFill(t *testing.T) {
+	for _, c := range []struct {
+		s, with string
+		n       int
+		left    bool
+		want    string
+	}{
+		{"7", "ab", 6, true, "ababa7"},
+		{"7", "äöü", 8, false, "7äöüäöüä"},
+		{"7", "a\xffb", 4, true, "a�b7"},
+		{"7", "a\xffb", 3, false, "7a�"},
+		{"Grüße", "-", 7, false, "Grüße--"},
+		{"Grüße", "-", 5, true, "Grüße"},
+	} {
+		got, err := pad(nil, "padLeft", []any{c.s, c.n, c.with}, c.left)
+		if err != nil || got != c.want {
+			t.Errorf("pad(%q, %d, %q, left=%v) = %q, %v; want %q", c.s, c.n, c.with, c.left, got, err, c.want)
+		}
+	}
+}
+
+// BenchmarkPad pads to the largest length with a fill of one and of three characters.
+func BenchmarkPad(b *testing.B) {
+	for _, with := range []string{"0", "äöü"} {
+		b.Run(with, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := pad(nil, "padLeft", []any{"7", MaxPadLength, with}, true); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

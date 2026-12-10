@@ -296,20 +296,13 @@ func pad(b *budget, name string, p []any, left bool) (any, error) {
 		return s, nil
 	}
 	// The fill repeats the characters of with up to missing (a byte that is no UTF-8
-	// becomes U+FFFD); its length is counted before the text is made.
-	fill := func(write func(rune)) {
-		for n := missing; n > 0; {
-			for _, r := range with {
-				if n == 0 {
-					break
-				}
-				write(r)
-				n--
-			}
-		}
-	}
-	size := len(s)
-	fill(func(r rune) { size += utf8.RuneLen(r) })
+	// becomes U+FFFD); its length is counted before the text is made. Whole repetitions
+	// are copied in blocks: character by character, a fill of 1 Mi characters took long
+	// enough to matter when an expression pads many texts (TestBudgetTotal).
+	chars := []rune(with)
+	unit, rest := string(chars), string(chars[:missing%len(chars)])
+	times := missing / len(chars)
+	size := len(s) + times*len(unit) + len(rest)
 	if err := b.text(size); err != nil {
 		return nil, err
 	}
@@ -318,7 +311,18 @@ func pad(b *budget, name string, p []any, left bool) (any, error) {
 	if !left {
 		out.WriteString(s)
 	}
-	fill(func(r rune) { out.WriteRune(r) })
+	// The repetitions double from the text already written (as strings.Repeat does, but
+	// without a second text of the same size): Grow keeps the buffer in place.
+	start, fill := out.Len(), times*len(unit)
+	if times > 0 {
+		out.WriteString(unit)
+	}
+	for done := len(unit); done < fill; {
+		n := min(done, fill-done)
+		out.WriteString(out.String()[start : start+n])
+		done += n
+	}
+	out.WriteString(rest)
 	if left {
 		out.WriteString(s)
 	}
