@@ -34,6 +34,8 @@ Entscheidung des Maintainers 2026-11-26:
 | [`runnelhq/plugin-iban`](https://github.com/runnelhq/plugin-iban) | Plugin | Go | veröffentlicht (S51) | IBAN prüfen |
 | [`runnelhq/plugin-ldap`](https://github.com/runnelhq/plugin-ldap) | Plugin | Go | veröffentlicht (S51) | Verzeichnisse abfragen (LDAP, Active Directory) |
 | [`runnelhq/plugin-faker`](https://github.com/runnelhq/plugin-faker) | Plugin | Rust | v0.1.0 | Testdaten erzeugen und pseudonymisieren |
+| [`runnelhq/plugin-pdf`](https://github.com/runnelhq/plugin-pdf) | Plugin | Rust | umgesetzt (P13) | PDF lesen, bearbeiten und erzeugen |
+| [`runnelhq/plugin-einvoice`](https://github.com/runnelhq/plugin-einvoice) | Plugin | Go | umgesetzt (P18) | E-Rechnungen (XRechnung, ZUGFeRD/Factur-X) lesen und prüfen |
 
 Die aktuellen Versionen stehen in den Releases der Repositorys.
 
@@ -43,8 +45,8 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 |---|---|---|---|
 | P1 | Referenz in `describe` | `outputs`, `records`, `errors`, `limits` in beiden SDKs anbieten und in den offiziellen Plugins füllen, damit Editor und Website die volle Hilfe zeigen (Format: Nachtrag E15b zu ADR 0014) | E15b ✅ |
 | P2 | IDs im Go-SDK | Prüfung der JSON-RPC-IDs wie im Rust-SDK (ganze Zahl im Bereich von int64 oder Text, sonst `-32600`; Nachtrag zu ADR 0019) | – |
-| P3 | Ideen für `plugin-ldap` | `ldap.lookup` je Datensatz (Transform), Passwörter in Active Directory setzen | – |
-| P4 | Datei nach ADR 0032 | `plugin.yaml` der drei offiziellen Plugins in `<name>.plugin.yaml` umbenennen und `name:` entfernen ([ADR 0032](adr/0032-einheitliche-dateien-und-namen.md), Abschnitt 8); zeitgleich mit dem Release von Runnel, das ADR 0032 enthält | U1 ✅ |
+| P3 ✅ | Ideen für `plugin-ldap` | `ldap.lookup` je Datensatz (Transform), Passwörter in Active Directory setzen | – |
+| P4 ✅ | Datei nach ADR 0032 | `plugin.yaml` der drei offiziellen Plugins in `<name>.plugin.yaml` umbenennen und `name:` entfernen ([ADR 0032](adr/0032-einheitliche-dateien-und-namen.md), Abschnitt 8); zeitgleich mit dem Release von Runnel, das ADR 0032 enthält | U1 ✅ |
 
 ## Ideen für neue Plugins (nach 1.0)
 
@@ -53,12 +55,12 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 | P10 | `plugin-msgraph` | Microsoft 365 über Microsoft Graph, soweit nicht im Kern: Dateien (SharePoint, OneDrive) sind seit S92 als Connection `m365` im Kern, Mail senden ist als S93 geplant, Mail abrufen ebenfalls im Kern; Teams-Nachrichten in einen Kanal gehen über einen Webhook von „Workflows“ mit `http.request` (Beispiel). Übrig bleiben z. B. Listen in SharePoint (Einträge lesen und schreiben), Kalender, Teams mit delegierter Anmeldung | Connection `m365` (S92); `http.request` mit `m365` (S94, [#549](https://github.com/runnelhq/runnel/issues/549)) für Bausteine aus YAML wie `msgraph.libraries` |
 | P11 | `plugin-google` | Google Drive, Gmail | – |
 | P12 | `plugin-elo` | ELO ECM/DMS | – |
-| P13 | `plugin-pdf` | PDF lesen, bearbeiten und erzeugen: Text, Formulare und Anhänge lesen (auch die XML einer ZUGFeRD-Rechnung), zusammenführen, aufteilen, stempeln, verschlüsseln, Berichte und Vorlagen als PDF; Bausteine und Notizen unter [PDF](#pdf-plugin-pdf) | – |
+| P13 ✅ | `plugin-pdf` | Umgesetzt in [`runnelhq/plugin-pdf`](https://github.com/runnelhq/plugin-pdf). PDF lesen, bearbeiten und erzeugen: Text, Formulare und Anhänge lesen (auch die XML einer ZUGFeRD-Rechnung), zusammenführen, aufteilen, stempeln, verschlüsseln, Berichte und Vorlagen als PDF; Bausteine und Notizen unter [PDF](#pdf-plugin-pdf) | – |
 | P14 | SAP, DATEV | Anbindung je nach Bedarf | – |
 | P15 | Tresore | z. B. Azure Key Vault als Secret-Quelle | `secrets.get` im Protokoll |
 | P16 | `plugin-notify` | Benachrichtigungen nur aus YAML-Bausteinen, ohne Programm: `notify.teams`, `notify.slack`, `notify.webhook` (aus `http.request`, Webhook-Adresse als Secret über `with:`), `notify.mail` (aus `mail.send` mit `smtp`-Connection über `with:`), `notify.run-failed` für Fehler-Workflows (ADR 0027), nutzt die übrigen Bausteine des Plugins. Pilot für Plugins ohne `executable` (Freigabe mit Typen und festen Hosts, Maskierung, Fehlermeldungen mit Präfix); CI gegen einen lokalen Testserver | zusammengesetzte Bausteine aus Plugins ([ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md), Reihenfolge Schritt 5) |
 | P17 | `plugin-azure` | Azure Blob Storage (nicht S3-kompatibel, daher nicht im Kern wie S3 mit S87): Dateien auflisten, hoch- und herunterladen, löschen, verschieben in eigenen Actions; Anmeldung mit Schlüssel, SAS oder Entra ID; ggf. zusammen mit Azure Key Vault (P15) | – |
-| P18 | `plugin-einvoice` | E-Rechnungen (XRechnung, ZUGFeRD/Factur-X) lesen und prüfen, später schreiben; unabhängig von PDF, die XML aus einer ZUGFeRD-PDF holt P13; Bausteine und Notizen unter [E-Rechnungen](#e-rechnungen-plugin-einvoice) | P13 nur für ZUGFeRD-PDFs |
+| P18 ✅ | `plugin-einvoice` | Umgesetzt in [`runnelhq/plugin-einvoice`](https://github.com/runnelhq/plugin-einvoice). E-Rechnungen (XRechnung, ZUGFeRD/Factur-X) lesen und prüfen, später schreiben; unabhängig von PDF, die XML aus einer ZUGFeRD-PDF holt P13; Bausteine und Notizen unter [E-Rechnungen](#e-rechnungen-plugin-einvoice) | P13 nur für ZUGFeRD-PDFs |
 
 ## Ideen für weitere Bausteine
 
@@ -138,7 +140,7 @@ einer Fachanwendung vor einem Import anpassen, nach einer neuen Datei eine Softw
 
 ### PDF (`plugin-pdf`)
 
-Notizen 2026-12-10 zu P13. Typische Aufgaben: Dokumente zusammenstellen (zusammenführen, aufteilen, stempeln, mit
+Notizen 2026-12-10 zu P13, vor der Umsetzung in [`runnelhq/plugin-pdf`](https://github.com/runnelhq/plugin-pdf); maßgeblich sind jetzt README und CHANGELOG dort. Typische Aufgaben: Dokumente zusammenstellen (zusammenführen, aufteilen, stempeln, mit
 Passwort versenden), Berichte und Briefe aus Daten erzeugen, Text aus PDFs lesen und die XML einer ZUGFeRD-Rechnung
 herausholen. Mit dem Inhalt einer Rechnung macht das Plugin nichts; das ist P18
 ([E-Rechnungen](#e-rechnungen-plugin-einvoice)).
@@ -195,7 +197,7 @@ herausholen. Mit dem Inhalt einer Rechnung macht das Plugin nichts; das ist P18
 
 ### E-Rechnungen (`plugin-einvoice`)
 
-Notizen 2026-12-10 zu P18. Seit 2025 müssen Firmen in Deutschland E-Rechnungen empfangen können, ab 2027 bzw. 2028
+Notizen 2026-12-10 zu P18, vor der Umsetzung in [`runnelhq/plugin-einvoice`](https://github.com/runnelhq/plugin-einvoice); maßgeblich sind jetzt README und CHANGELOG dort. Seit 2025 müssen Firmen in Deutschland E-Rechnungen empfangen können, ab 2027 bzw. 2028
 auch senden. Die XRechnung ist reines XML ohne PDF, bei ZUGFeRD/Factur-X steckt dasselbe XML in einer PDF/A-3. Deshalb
 ein eigenes Plugin, unabhängig von PDF: Bei ZUGFeRD holt `pdf.attachments` (P52) die XML heraus, danach ist der Weg
 für beide Formen gleich.
