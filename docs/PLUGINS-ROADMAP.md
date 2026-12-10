@@ -257,6 +257,24 @@ Diese Punkte ändern Runnel selbst und werden als Schritt in der [Roadmap](ROADM
   ablehnt (S88, [PLUGINS.md](dev/PLUGINS.md)). Die SDKs und ihre Vorlagen sollten das Feld in ihren Beispielen zeigen.
 - **`example` und `errors` für Connection-Typen aus Plugins:** Eingebaute Typen haben sie seit E15e; `describe` nimmt
   sie bei Connection-Typen noch nicht an ([PLUGINS.md](dev/PLUGINS.md)).
+- **Mehrere Programme je Plugin** (Idee 2026-12-10, erst, wenn ein Plugin es braucht): Heute nennt `executable` genau
+  ein Programm je Betriebssystem, alle Typen eines Namensraums gehen dorthin. Ein Plugin, dessen Teile in
+  verschiedenen Sprachen am besten zu bauen sind (z. B. P13: Erzeugen mit Typst in Rust, Bearbeiten mit `pdfcpu` in
+  Go), muss heute in zwei Plugins mit zwei Namensräumen zerfallen oder selbst ein Hilfsprogramm starten (und
+  Abbruch, Prozessbaum, Logs und Grenzen neu lösen); Wege ohne Kern wären auch eine Bibliothek über C (cgo, erschwert
+  das Bauen für Windows) oder WebAssembly mit `wazero` (nicht jede Bibliothek läuft dort). Vorschlag: `parts` als
+  Alternative zu `executable` in `<name>.plugin.yaml`, je Teil `name` und `executable` (wie heute je Betriebssystem),
+  ein Namensraum, eine Version und ein `requires` für das ganze Plugin:
+  - Runnel fragt jeden Teil mit `describe` und führt die Typen zusammen; meldet ein Typ in zwei Teilen, wird das
+    Plugin nicht geladen (Meldung nennt beide Teile). Connection-Typen meldet nur ein Teil; den Wert löst Runnel
+    selbst auf und gibt ihn jedem Teil, der ihn braucht.
+  - Aufrufe gehen an den Teil, der den Typ gemeldet hat; ein Teil startet erst, wenn ein Lauf einen seiner Typen
+    braucht. Protokoll und SDKs bleiben gleich: Jeder Teil ist ein normales Plugin-Programm.
+  - Freigabe unverändert (der Hash über den Ordner deckt alle Programme ab); Logs und Fehlermeldungen nennen den Teil;
+    `runnel plugins` und die Plugin-Ansicht im Editor zeigen die Teile (Oberfläche erst mit Mockup).
+  - Additiv, nach 1.0 möglich (ADR 0029); braucht einen Nachtrag zu ADR 0019 und ADR 0032 bzw. eine ADR.
+  - Kosten für das Plugin: zwei Toolchains in der CI, zwei Programme je Release (unter Windows zweimal Virenscanner
+    und später Signatur). Für P13 zuerst prüfen, ob Rust allein reicht (`lopdf` statt `pdfcpu`).
 - **Kern-Bausteine in Plugins nutzen** (Idee, noch kein Beschluss): Viele Plugins wären vorkonfigurierte Kern-Bausteine
   mit etwas Zusatzlogik (z. B. `plugin-msgraph` um `http.request`). Heute geht das nicht; ein Plugin muss HTTP,
   Anmeldung und Paginierung selbst mitbringen. Wege:
