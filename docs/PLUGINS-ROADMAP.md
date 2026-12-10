@@ -34,6 +34,8 @@ Entscheidung des Maintainers 2026-11-26:
 | [`runnelhq/plugin-iban`](https://github.com/runnelhq/plugin-iban) | Plugin | Go | veröffentlicht (S51) | IBAN prüfen |
 | [`runnelhq/plugin-ldap`](https://github.com/runnelhq/plugin-ldap) | Plugin | Go | veröffentlicht (S51) | Verzeichnisse abfragen (LDAP, Active Directory) |
 | [`runnelhq/plugin-faker`](https://github.com/runnelhq/plugin-faker) | Plugin | Rust | v0.1.0 | Testdaten erzeugen und pseudonymisieren |
+| [`runnelhq/plugin-pdf`](https://github.com/runnelhq/plugin-pdf) | Plugin | Rust | umgesetzt (P13) | PDF lesen, bearbeiten und erzeugen |
+| [`runnelhq/plugin-einvoice`](https://github.com/runnelhq/plugin-einvoice) | Plugin | Go | umgesetzt (P18) | E-Rechnungen (XRechnung, ZUGFeRD/Factur-X) lesen und prüfen |
 
 Die aktuellen Versionen stehen in den Releases der Repositorys.
 
@@ -43,8 +45,8 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 |---|---|---|---|
 | P1 | Referenz in `describe` | `outputs`, `records`, `errors`, `limits` in beiden SDKs anbieten und in den offiziellen Plugins füllen, damit Editor und Website die volle Hilfe zeigen (Format: Nachtrag E15b zu ADR 0014) | E15b ✅ |
 | P2 | IDs im Go-SDK | Prüfung der JSON-RPC-IDs wie im Rust-SDK (ganze Zahl im Bereich von int64 oder Text, sonst `-32600`; Nachtrag zu ADR 0019) | – |
-| P3 | Ideen für `plugin-ldap` | `ldap.lookup` je Datensatz (Transform), Passwörter in Active Directory setzen | – |
-| P4 | Datei nach ADR 0032 | `plugin.yaml` der drei offiziellen Plugins in `<name>.plugin.yaml` umbenennen und `name:` entfernen ([ADR 0032](adr/0032-einheitliche-dateien-und-namen.md), Abschnitt 8); zeitgleich mit dem Release von Runnel, das ADR 0032 enthält | U1 ✅ |
+| P3 ✅ | Ideen für `plugin-ldap` | `ldap.lookup` je Datensatz (Transform), Passwörter in Active Directory setzen | – |
+| P4 ✅ | Datei nach ADR 0032 | `plugin.yaml` der drei offiziellen Plugins in `<name>.plugin.yaml` umbenennen und `name:` entfernen ([ADR 0032](adr/0032-einheitliche-dateien-und-namen.md), Abschnitt 8); zeitgleich mit dem Release von Runnel, das ADR 0032 enthält | U1 ✅ |
 
 ## Ideen für neue Plugins (nach 1.0)
 
@@ -53,50 +55,53 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 | P10 | `plugin-msgraph` | Microsoft 365 über Microsoft Graph, soweit nicht im Kern: Dateien (SharePoint, OneDrive) sind seit S92 als Connection `m365` im Kern, Mail senden ist als S93 geplant, Mail abrufen ebenfalls im Kern; Teams-Nachrichten in einen Kanal gehen über einen Webhook von „Workflows“ mit `http.request` (Beispiel). Übrig bleiben z. B. Listen in SharePoint (Einträge lesen und schreiben), Kalender, Teams mit delegierter Anmeldung | Connection `m365` (S92); `http.request` mit `m365` (S94, [#549](https://github.com/runnelhq/runnel/issues/549)) für Bausteine aus YAML wie `msgraph.libraries` |
 | P11 | `plugin-google` | Google Drive, Gmail | – |
 | P12 | `plugin-elo` | ELO ECM/DMS | – |
-| P13 | `plugin-pdf` | PDF lesen, bearbeiten und erzeugen: Text, Formulare und Anhänge lesen (auch die XML einer ZUGFeRD-Rechnung), zusammenführen, aufteilen, stempeln, verschlüsseln, Berichte und Vorlagen als PDF; Bausteine und Notizen unter [PDF](#pdf-plugin-pdf) | – |
+| P13 ✅ | `plugin-pdf` | Umgesetzt in [`runnelhq/plugin-pdf`](https://github.com/runnelhq/plugin-pdf). PDF lesen, bearbeiten und erzeugen: Text, Formulare und Anhänge lesen (auch die XML einer ZUGFeRD-Rechnung), zusammenführen, aufteilen, stempeln, verschlüsseln, Berichte und Vorlagen als PDF; Bausteine und Notizen unter [PDF](#pdf-plugin-pdf) | – |
 | P14 | SAP, DATEV | Anbindung je nach Bedarf | – |
 | P15 | Tresore | z. B. Azure Key Vault als Secret-Quelle | `secrets.get` im Protokoll |
 | P16 | `plugin-notify` | Benachrichtigungen nur aus YAML-Bausteinen, ohne Programm: `notify.teams`, `notify.slack`, `notify.webhook` (aus `http.request`, Webhook-Adresse als Secret über `with:`), `notify.mail` (aus `mail.send` mit `smtp`-Connection über `with:`), `notify.run-failed` für Fehler-Workflows (ADR 0027), nutzt die übrigen Bausteine des Plugins. Pilot für Plugins ohne `executable` (Freigabe mit Typen und festen Hosts, Maskierung, Fehlermeldungen mit Präfix); CI gegen einen lokalen Testserver | zusammengesetzte Bausteine aus Plugins ([ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md), Reihenfolge Schritt 5) |
 | P17 | `plugin-azure` | Azure Blob Storage (nicht S3-kompatibel, daher nicht im Kern wie S3 mit S87): Dateien auflisten, hoch- und herunterladen, löschen, verschieben in eigenen Actions; Anmeldung mit Schlüssel, SAS oder Entra ID; ggf. zusammen mit Azure Key Vault (P15) | – |
-| P18 | `plugin-einvoice` | E-Rechnungen (XRechnung, ZUGFeRD/Factur-X) lesen und prüfen, später schreiben; unabhängig von PDF, die XML aus einer ZUGFeRD-PDF holt P13; Bausteine und Notizen unter [E-Rechnungen](#e-rechnungen-plugin-einvoice) | P13 nur für ZUGFeRD-PDFs |
+| P18 ✅ | `plugin-einvoice` | Umgesetzt in [`runnelhq/plugin-einvoice`](https://github.com/runnelhq/plugin-einvoice). E-Rechnungen (XRechnung, ZUGFeRD/Factur-X) lesen und prüfen, später schreiben; unabhängig von PDF, die XML aus einer ZUGFeRD-PDF holt P13; Bausteine und Notizen unter [E-Rechnungen](#e-rechnungen-plugin-einvoice) | P13 nur für ZUGFeRD-PDFs |
 
 ## Ideen für weitere Bausteine
 
 Notizen zu Actions und Transforms, die als Plugin kommen könnten. Eine Zeile je Thema; Actions liefern einen Wert für
 den Workflow, Transforms Datensätze für Pipelines (z. B. eine Zeile je Laufwerk oder Dienst).
 
-### System (`plugin-system`)
+### Windows-Dienste (`plugin-services`)
 
-Zustand des eigenen Rechners abfragen, zunächst **nur die aktuellen Werte**, und Windows-Dienste steuern. Vergleiche mit Grenzwerten, Meldung beim
-Wechsel des Zustands und Verlauf über die Zeit gehören nicht dazu; geprüft wird im Workflow mit `core.check`.
+Windows-Dienste abfragen, bedienen und einstellen. Hervorgegangen aus der früheren Idee `plugin-system`
+(Entscheidung des Maintainers 2026-12-10):
+
+- P30–P32 (Laufwerke, CPU, Speicher) kommen in den Kern: [S97, #570](https://github.com/runnelhq/runnel/issues/570).
+- P36 (Prüfsumme) kommt in den Kern: [S96, #569](https://github.com/runnelhq/runnel/issues/569).
+- P35 (erweiterte Angaben zu Dateien) ist gestrichen, weil zu speziell. Einzelne Angaben wie `created` oder
+  Attribute später nach Bedarf als Option von `file.list`; Besitzer, Berechtigungen und Versionen bleiben Aufgabe von
+  `shell.powershell`.
+
+**Abgrenzung:** `plugin-services` beobachtet und bedient Dienste. Bleibende Änderungen am übrigen Rechner (Registry,
+Software, Konfigurationsdateien) gehören in [`plugin-machine`](#konfiguration-des-rechners-plugin-machine), mit
+eigener Freigabe. Die Einstellungen eines Dienstes (P46) liegen trotzdem hier, weil sie zum Thema gehören und
+dieselben Rechte brauchen wie Starten und Stoppen.
 
 | Nr. | Baustein | Art | Inhalt |
 |---|---|---|---|
-| P30 | `system.disk` | Action, Transform | Laufwerke bzw. Ordner (auch UNC-Pfade): `free`, `total`, `percentFree`; ohne Angabe alle lokalen Laufwerke |
-| P31 | `system.cpu` | Action | mittlere Auslastung über eine kurze Messdauer (`duration`, Standard 5 s, mit Obergrenze): `percent`, `cores` |
-| P32 | `system.memory` | Action | Arbeitsspeicher: `used`, `total`, `percent` |
-| P33 | `system.services` | Action, Transform | Windows-Dienste nach Namen oder Muster (`MSSQL*`): `name`, `displayName`, `state`, `startType` |
-| P34 | `system.service-start`, `system.service-stop`, `system.service-restart` | Action | Windows-Dienst starten, stoppen bzw. neu starten und warten, bis er läuft bzw. steht (`timeout`); Output der Zustand danach; abhängige Dienste nur mit ausdrücklicher Option |
-| P35 | `system.file-info` | Action, Transform | Angaben zu Dateien und Ordnern über `file.list` hinaus (dort: `path`, `name`, `size`, `modified`, `folder`): `created`, `accessed`, Attribute (`readOnly`, `hidden`, `system`, `archive`), Besitzer (`owner`, z. B. `DOMAIN\user`), Berechtigungen als Liste der ACL-Einträge (`account`, `rights`, `allow`/`deny`, `inherited`), Version von `.exe`/`.dll`; nur lesen |
-| P36 | `system.file-hash` | Action, Transform | Prüfsumme einer Datei (`sha256`, wahlweise weitere), gestreamt gelesen |
+| P33 | `service.list` | Action, Transform | Windows-Dienste nach Namen oder Muster (`MSSQL*`): `name`, `displayName`, `state`, `startType` |
+| P34 | `service.start`, `service.stop`, `service.restart` | Action | Dienst starten, stoppen bzw. neu starten und warten, bis er läuft bzw. steht (`timeout`); Output der Zustand danach; abhängige Dienste nur mit ausdrücklicher Option |
+| P46 | `service.config` | Action | Starttyp, Konto und Beschreibung eines Dienstes setzen (bisher `machine.service-config`); Passwort des Kontos nur als `${secret:…}`; Output `changed`, `before`, `after` wie in `plugin-machine` |
 
-- **Plattformen:** Windows über die Windows-API (`golang.org/x/sys/windows`), ohne PowerShell; `disk`, `cpu` und
-  `memory` auch unter Linux, `system.services` nur unter Windows mit klarer Meldung auf anderen Systemen.
-- **Alternative zu P34:** eine Action `system.service` mit `do: start|stop|restart` statt drei Actions. Drei getrennte
+- **Plattformen:** nur Windows, über die Windows-API (`golang.org/x/sys/windows/svc/mgr`), ohne PowerShell; auf
+  anderen Systemen eine klare Meldung. systemd unter Linux (`systemctl` bzw. D-Bus) wäre eine Option für später,
+  erst auf Nachfrage; deshalb heißt das Plugin allgemein `plugin-services`.
+- **Alternative zu P34:** eine Action `service.control` mit `do: start|stop|restart` statt drei Actions. Drei getrennte
   Namen sind leichter zu finden und zu dokumentieren (Katalog, Hilfe, Icons); eine Action hält die gemeinsamen Optionen
   (`timeout`, abhängige Dienste) an einer Stelle. Entschieden wird bei der Umsetzung.
-- **Dateien (P35, P36):** Besitzer und Berechtigungen über die Sicherheits-API von Windows; Kontonamen aus dem Active
-  Directory können langsam sein (Zwischenspeicher je Lauf). Unter Linux nur, was es dort gibt (`readOnly` aus den
-  Rechten, Besitzer als Benutzername). Rechte setzen gehört nicht dazu.
-- **Rechte:** Abfragen gehen ohne Administratorrechte, auch im Dienst als LocalService. Starten, Stoppen und Neustart
-  brauchen das Recht am jeweiligen Dienst (meist Administrator); fehlt es, eine verständliche Meldung (Testplan unter
-  Windows).
+- **Rechte:** Abfragen gehen ohne Administratorrechte, auch im Dienst als LocalService. Starten, Stoppen, Neustart und
+  Einstellungen brauchen das Recht am jeweiligen Dienst (meist Administrator); fehlt es, eine verständliche Meldung
+  (Testplan unter Windows). Einen Dienst zu stoppen kann einen Server lahmlegen; das steht in der Hilfe der Actions.
 - **Nur der eigene Rechner;** andere Rechner (Remote-SCM, WMI) wären ein eigenes Thema.
-- **Sprache:** Go mit `sdk-go`. Den freien Platz liest Runnel für `/health` schon selbst (`internal/server/health/diskfree_*.go`).
-- **Später, nicht Teil des Plugins:** Grenzwerte und Meldung beim Wechsel brauchen einen Zustand zwischen Läufen im
-  Kern (wäre ein Schritt der [Roadmap](ROADMAP.md) mit ADR).
-- **Ändern des Rechners** (Software, Registry, Konfigurationsdateien) gehört nicht in `plugin-system`, sondern in ein
-  eigenes Plugin mit eigener Freigabe: siehe [`plugin-machine`](#konfiguration-des-rechners-plugin-machine).
+- **Sprache:** Go mit `sdk-go`. Gemeinsamer Code für die Windows-API mit `plugin-machine`: beide Plugins können in
+  einem Repository liegen (zwei Plugin-Ordner, ein gemeinsames Go-Paket, ein Release) oder in zwei; entschieden wird
+  bei der Umsetzung.
 
 ### Konfiguration des Rechners (`plugin-machine`)
 
@@ -110,11 +115,11 @@ einer Fachanwendung vor einem Import anpassen, nach einer neuen Datei eine Softw
 |---|---|---|---|
 | P40 | `machine.registry` | Action | Schlüssel bzw. Wert unter `HKLM`/`HKCU` (`path`, `name`, `type`: `string`, `expandString`, `dword`, `qword`, `multiString`, `binary`; `view: 64\|32`) mit `state: present\|absent` |
 | P41 | `machine.package` | Action | Software installieren bzw. entfernen: MSI (`msiexec` mit Protokoll, erkannt am ProductCode bzw. an Name und Version), EXE-Installer mit Argumenten und Erkennung über den Uninstall-Eintrag der Registry, später `winget`; `state: present\|absent`, `version`; Output mit `rebootRequired` (Exit-Code 3010) |
-| P42 | `machine.packages` | Transform | Installierte Software aus den Uninstall-Einträgen (64 und 32 Bit): `name`, `version`, `publisher`, `installDate`, `productCode`; nur lesen |
+| P42 | ~~`machine.packages`~~ | – | Gestrichen (2026-12-10, zu speziell); die Liste der installierten Software braucht nur P41 intern, um den Sollzustand zu prüfen |
 | P43 | `machine.ini`, `machine.json-set`, `machine.xml-set` | Action | Einen Wert in einer Konfigurationsdatei setzen oder entfernen (Abschnitt und Schlüssel, JSON-Pfad, XPath); Kodierung, BOM und Zeilenenden bleiben, Kommentare in INI und XML auch; Sicherung der alten Datei auf Wunsch |
 | P44 | `machine.line` | Action | Eine Zeile in einer Textdatei sicherstellen oder entfernen (wie `lineinfile`: Muster, Position) |
 | P45 | `machine.env` | Action | Umgebungsvariable des Systems bzw. Benutzers setzen oder entfernen, `PATH` als Liste (Eintrag hinzufügen/entfernen) |
-| P46 | `machine.service-config` | Action | Starttyp, Konto und Beschreibung eines Windows-Dienstes (Starten und Stoppen: P34 in `plugin-system`) |
+| P46 → `plugin-services` | ~~`machine.service-config`~~ | – | Verschoben nach [`plugin-services`](#windows-dienste-plugin-services) als `service.config` |
 
 - **Sollzustand statt Befehl:** Jede Action prüft zuerst und ändert nur bei Abweichung (idempotent). Output einheitlich
   `changed` (bool), `before` und `after` (für Secrets nur maskiert), damit Workflows mit `core.check` bzw. Links darauf
@@ -134,11 +139,11 @@ einer Fachanwendung vor einem Import anpassen, nach einer neuen Datei eine Softw
 - **Abgrenzung:** Kein Ersatz für Ansible, DSC oder Intune bei vielen Rechnern; nur der eigene Rechner, keine
   Fernsteuerung anderer Rechner. Was heute schon geht: `shell.powershell` – das Plugin bringt Formulare, Prüfung vor
   dem Lauf, `changed` und den Probelauf.
-- **Teilung:** zuerst P40 und P43 (häufig, ohne Installer-Eigenheiten), dann P41/P42, dann der Rest.
+- **Teilung:** zuerst P40 und P43 (häufig, ohne Installer-Eigenheiten), dann P41, dann der Rest.
 
 ### PDF (`plugin-pdf`)
 
-Notizen 2026-12-10 zu P13. Typische Aufgaben: Dokumente zusammenstellen (zusammenführen, aufteilen, stempeln, mit
+Notizen 2026-12-10 zu P13, vor der Umsetzung in [`runnelhq/plugin-pdf`](https://github.com/runnelhq/plugin-pdf); maßgeblich sind jetzt README und CHANGELOG dort. Typische Aufgaben: Dokumente zusammenstellen (zusammenführen, aufteilen, stempeln, mit
 Passwort versenden), Berichte und Briefe aus Daten erzeugen, Text aus PDFs lesen und die XML einer ZUGFeRD-Rechnung
 herausholen. Mit dem Inhalt einer Rechnung macht das Plugin nichts; das ist P18
 ([E-Rechnungen](#e-rechnungen-plugin-einvoice)).
@@ -179,7 +184,7 @@ herausholen. Mit dem Inhalt einer Rechnung macht das Plugin nichts; das ist P18
 - **Nicht in der ersten Version:** Texterkennung (OCR) für Scans (Tesseract ist groß und schwer zu verteilen; eigenes
   Plugin oder später), digitale Signaturen (PAdES, braucht Zertifikate und Zeitstempel), Tabellen aus PDFs erkennen
   (unzuverlässig; Text je Seite mit regulären Ausdrücken deckt die meisten Fälle ab), Drucken (eher
-  [`plugin-system`](#system-plugin-system)), ZUGFeRD erzeugen (XML an PDF/A-3 anhängen; zusammen mit dem Schreiben in
+  ein eigenes Plugin), ZUGFeRD erzeugen (XML an PDF/A-3 anhängen; zusammen mit dem Schreiben in
   P18, wenn danach gefragt wird).
 - **Sicherheit:** PDFs von außen sind nicht vertrauenswürdig. Grenzen für Dateigröße, Seiten, entpackte Streams,
   Anzahl der Objekte und Zeit (wie `internal/xlsx`); JavaScript in der PDF wird nie ausgeführt, Links nie aufgerufen;
@@ -195,7 +200,7 @@ herausholen. Mit dem Inhalt einer Rechnung macht das Plugin nichts; das ist P18
 
 ### E-Rechnungen (`plugin-einvoice`)
 
-Notizen 2026-12-10 zu P18. Seit 2025 müssen Firmen in Deutschland E-Rechnungen empfangen können, ab 2027 bzw. 2028
+Notizen 2026-12-10 zu P18, vor der Umsetzung in [`runnelhq/plugin-einvoice`](https://github.com/runnelhq/plugin-einvoice); maßgeblich sind jetzt README und CHANGELOG dort. Seit 2025 müssen Firmen in Deutschland E-Rechnungen empfangen können, ab 2027 bzw. 2028
 auch senden. Die XRechnung ist reines XML ohne PDF, bei ZUGFeRD/Factur-X steckt dasselbe XML in einer PDF/A-3. Deshalb
 ein eigenes Plugin, unabhängig von PDF: Bei ZUGFeRD holt `pdf.attachments` (P52) die XML heraus, danach ist der Weg
 für beide Formen gleich.
