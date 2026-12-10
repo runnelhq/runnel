@@ -6,6 +6,8 @@ on:
   pull_request:
   schedule:
     - cron: "17 5 * * 1" # weekly, to catch newly published vulnerabilities
+  # By hand on a branch, e.g. for the jobs that run only on main.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -203,10 +205,10 @@ jobs:
           retention-days: 7
 
   # The editor in further browsers (TESTPLAN W19–W27): Firefox on Linux, Edge on Windows.
-  # Only on main and once a week, so that the time of a pull request stays the same.
+  # Only on main, once a week and by hand, so that the time of a pull request stays the same.
   browsers:
     name: Editor (${{ matrix.browser }})
-    if: github.event_name == 'push' || github.event_name == 'schedule'
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -245,6 +247,42 @@ jobs:
           name: playwright-report-${{ matrix.browser }}
           path: web/playwright-report/
           retention-days: 7
+
+  # SQL Server on Windows (TESTPLAN W55): Express with the named instance SQLEXPRESS, sign-in
+  # with the Windows account of the runner and the self-signed certificate of the server.
+  # Installing takes several minutes, so like the browsers only on main, weekly and by hand.
+  sqlserver-windows:
+    name: SQL Server (Windows)
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Install SQL Server Express
+        shell: pwsh
+        run: |
+          choco install sql-server-express --version=2022.16.0.20260305 -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Express listens only on shared memory after the installation; host and instance
+          # as in a company network need TCP (dynamic port) and the SQL Server Browser.
+          $key = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server' |
+            Where-Object { $_.PSChildName -like 'MSSQL*.SQLEXPRESS' } | Select-Object -First 1
+          $tcp = "$($key.PSPath)\MSSQLServer\SuperSocketNetLib\Tcp"
+          Set-ItemProperty $tcp -Name Enabled -Value 1
+          Set-ItemProperty "$tcp\IPAll" -Name TcpDynamicPorts -Value '0'
+          Set-ItemProperty "$tcp\IPAll" -Name TcpPort -Value ''
+          Restart-Service 'MSSQL$SQLEXPRESS'
+          Set-Service SQLBrowser -StartupType Automatic
+          Start-Service SQLBrowser
+          # The test fails instead of skipping when the server is missing.
+          "RUNNEL_TEST_DATABASES=required" >> $env:GITHUB_ENV
+          "RUNNEL_TEST_SQLSERVER_WINDOWS=localhost:SQLEXPRESS" >> $env:GITHUB_ENV
+      - name: Test
+        run: go test -run TestSQLServerWindows -v ./internal/transforms/db/
 
   build:
     name: Build

@@ -49,7 +49,12 @@ func sqlServerConnection(t *testing.T) connection.Resolved {
 // TestSQLServer (W55): parameters @name, also used twice and with umlauts, DECIMAL as an
 // exact number, DATE, DATETIMEOFFSET, BIT and UNIQUEIDENTIFIER as text like in SSMS.
 func TestSQLServer(t *testing.T) {
-	conn := sqlServerConnection(t)
+	checkSQLServerTypes(t, sqlServerConnection(t))
+}
+
+// checkSQLServerTypes writes and reads the table of TestSQLServer through conn; it is
+// shared with TestSQLServerWindows.
+func checkSQLServerTypes(t *testing.T, conn connection.Resolved) {
 	ctx := context.Background()
 	db, err := sqldb.Open(ctx, connections.Builtin(), conn)
 	if err != nil {
