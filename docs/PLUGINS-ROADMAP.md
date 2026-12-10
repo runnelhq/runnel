@@ -80,14 +80,14 @@ Wechsel des Zustands und Verlauf über die Zeit gehören nicht dazu; geprüft wi
 | P33 | `system.services` | Action, Transform | Windows-Dienste nach Namen oder Muster (`MSSQL*`): `name`, `displayName`, `state`, `startType` |
 | P34 | `system.service-start`, `system.service-stop`, `system.service-restart` | Action | Windows-Dienst starten, stoppen bzw. neu starten und warten, bis er läuft bzw. steht (`timeout`); Output der Zustand danach; abhängige Dienste nur mit ausdrücklicher Option |
 | P35 | `system.file-info` | Action, Transform | Angaben zu Dateien und Ordnern über `file.list` hinaus (dort: `path`, `name`, `size`, `modified`, `folder`): `created`, `accessed`, Attribute (`readOnly`, `hidden`, `system`, `archive`), Besitzer (`owner`, z. B. `DOMAIN\user`), Berechtigungen als Liste der ACL-Einträge (`account`, `rights`, `allow`/`deny`, `inherited`), Version von `.exe`/`.dll`; nur lesen |
-| P36 | `system.file-hash` | Action, Transform | Prüfsumme einer Datei (`sha256`, wahlweise weitere), gestreamt gelesen |
+| P36 → Kern | ~~`system.file-hash`~~ | – | Prüfsumme einer Datei; kommt statt als Plugin in den Kern: `file.hash`, Option `hash` in `file.list`, `verify` beim Kopieren ([S96, #569](https://github.com/runnelhq/runnel/issues/569)) |
 
 - **Plattformen:** Windows über die Windows-API (`golang.org/x/sys/windows`), ohne PowerShell; `disk`, `cpu` und
   `memory` auch unter Linux, `system.services` nur unter Windows mit klarer Meldung auf anderen Systemen.
 - **Alternative zu P34:** eine Action `system.service` mit `do: start|stop|restart` statt drei Actions. Drei getrennte
   Namen sind leichter zu finden und zu dokumentieren (Katalog, Hilfe, Icons); eine Action hält die gemeinsamen Optionen
   (`timeout`, abhängige Dienste) an einer Stelle. Entschieden wird bei der Umsetzung.
-- **Dateien (P35, P36):** Besitzer und Berechtigungen über die Sicherheits-API von Windows; Kontonamen aus dem Active
+- **Dateien (P35):** Besitzer und Berechtigungen über die Sicherheits-API von Windows; Kontonamen aus dem Active
   Directory können langsam sein (Zwischenspeicher je Lauf). Unter Linux nur, was es dort gibt (`readOnly` aus den
   Rechten, Besitzer als Benutzername). Rechte setzen gehört nicht dazu.
 - **Rechte:** Abfragen gehen ohne Administratorrechte, auch im Dienst als LocalService. Starten, Stoppen und Neustart
