@@ -284,6 +284,54 @@ jobs:
       - name: Test
         run: go test -run TestSQLServerWindows -v ./internal/transforms/db/
 
+  # The OpenSSH server of Windows (TESTPLAN W68 (1)–(3), (5)): the optional feature with a
+  # local user, a password and a key with a passphrase; TestRealSFTP as against the container
+  # on Linux. Only on main, weekly and by hand like the jobs above.
+  sftp-windows:
+    name: SFTP (Windows)
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Start OpenSSH server
+        shell: pwsh
+        run: |
+          $pw = "Rn1-" + [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(16))
+          "::add-mask::$pw"
+          Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 | Out-Null
+          # The first start creates C:\ProgramData\ssh with the host keys and sshd_config.
+          Start-Service sshd
+          Stop-Service sshd
+          New-LocalUser runnel -Password (ConvertTo-SecureString $pw -AsPlainText -Force) -PasswordNeverExpires | Out-Null
+          # sshd_config of Windows allows only the groups administrators and "OpenSSH Users".
+          Add-LocalGroupMember -Group 'OpenSSH Users' -Member runnel
+          $dir = Join-Path $env:RUNNER_TEMP sftp
+          New-Item -ItemType Directory $dir | Out-Null
+          ssh-keygen -q -t ed25519 -N $pw -C runnel-test -f "$dir\id"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The profile of the new user exists only after the first sign-in, so its key is in
+          # a file of the server, readable only by SYSTEM, the administrators and the user.
+          $keys = Join-Path $env:ProgramData 'ssh\runnel_authorized_keys'
+          Copy-Item "$dir\id.pub" $keys
+          icacls $keys /inheritance:r /grant 'SYSTEM:F' 'Administrators:F' 'runnel:R' | Out-Null
+          Add-Content (Join-Path $env:ProgramData 'ssh\sshd_config') "`nMatch User runnel`n`tAuthorizedKeysFile __PROGRAMDATA__/ssh/runnel_authorized_keys"
+          Start-Service sshd
+          # The tests fail instead of skipping when the server is missing.
+          "RUNNEL_TEST_TRANSFER=required" >> $env:GITHUB_ENV
+          "RUNNEL_TEST_SFTP=127.0.0.1:22:runnel:${pw}:." >> $env:GITHUB_ENV
+          "RUNNEL_TEST_SFTP_KEY=$dir\id" >> $env:GITHUB_ENV
+      - name: Test
+        run: go test -run TestRealSFTP -v ./internal/actions/transfer/
+      - name: Log of the OpenSSH server
+        if: failure()
+        shell: pwsh
+        run: Get-WinEvent -LogName OpenSSH/Operational -MaxEvents 30 | Sort-Object TimeCreated | Format-Table -AutoSize -Wrap TimeCreated, Message
+
   build:
     name: Build
     needs: [lint, vulncheck, test, editor]
