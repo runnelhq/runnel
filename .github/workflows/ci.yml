@@ -265,7 +265,7 @@ jobs:
       - name: Install SQL Server Express
         shell: pwsh
         run: |
-          choco install sql-server-express -y --no-progress
+          choco install sql-server-express --version=2022.16.0.20260305 -y --no-progress
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # Express listens only on shared memory after the installation; host and instance
           # as in a company network need TCP (dynamic port) and the SQL Server Browser.
