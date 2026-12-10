@@ -310,6 +310,10 @@ jobs:
           New-LocalUser runnel -Password (ConvertTo-SecureString $pw -AsPlainText -Force) -PasswordNeverExpires | Out-Null
           # sshd_config of Windows allows only the groups administrators and "OpenSSH Users".
           Add-LocalGroupMember -Group 'OpenSSH Users' -Member runnel
+          # The first sign-in creates the profile of the user, which can take longer than the
+          # timeout of the connection (15s): create it before the tests.
+          $cred = [pscredential]::new('runnel', (ConvertTo-SecureString $pw -AsPlainText -Force))
+          Start-Process cmd.exe -ArgumentList '/c', 'exit' -Credential $cred -LoadUserProfile -WorkingDirectory $env:SystemRoot -Wait
           $dir = Join-Path $env:RUNNER_TEMP sftp
           New-Item -ItemType Directory $dir | Out-Null
           ssh-keygen -q -t ed25519 -N $pw -C runnel-test -f "$dir\id"
