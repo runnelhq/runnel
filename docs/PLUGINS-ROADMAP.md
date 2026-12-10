@@ -53,11 +53,12 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 | P10 | `plugin-msgraph` | Microsoft 365 über Microsoft Graph, soweit nicht im Kern: Dateien (SharePoint, OneDrive) sind seit S92 als Connection `m365` im Kern, Mail senden ist als S93 geplant, Mail abrufen ebenfalls im Kern; Teams-Nachrichten in einen Kanal gehen über einen Webhook von „Workflows“ mit `http.request` (Beispiel). Übrig bleiben z. B. Listen in SharePoint (Einträge lesen und schreiben), Kalender, Teams mit delegierter Anmeldung | Connection `m365` (S92); `http.request` mit `m365` (S94, [#549](https://github.com/runnelhq/runnel/issues/549)) für Bausteine aus YAML wie `msgraph.libraries` |
 | P11 | `plugin-google` | Google Drive, Gmail | – |
 | P12 | `plugin-elo` | ELO ECM/DMS | – |
-| P13 | `plugin-pdf` | PDF lesen und erzeugen | – |
+| P13 | `plugin-pdf` | PDF lesen, bearbeiten und erzeugen: Text, Formulare und Anhänge lesen (auch die XML einer ZUGFeRD-Rechnung), zusammenführen, aufteilen, stempeln, verschlüsseln, Berichte und Vorlagen als PDF; Bausteine und Notizen unter [PDF](#pdf-plugin-pdf) | – |
 | P14 | SAP, DATEV | Anbindung je nach Bedarf | – |
 | P15 | Tresore | z. B. Azure Key Vault als Secret-Quelle | `secrets.get` im Protokoll |
 | P16 | `plugin-notify` | Benachrichtigungen nur aus YAML-Bausteinen, ohne Programm: `notify.teams`, `notify.slack`, `notify.webhook` (aus `http.request`, Webhook-Adresse als Secret über `with:`), `notify.mail` (aus `mail.send` mit `smtp`-Connection über `with:`), `notify.run-failed` für Fehler-Workflows (ADR 0027), nutzt die übrigen Bausteine des Plugins. Pilot für Plugins ohne `executable` (Freigabe mit Typen und festen Hosts, Maskierung, Fehlermeldungen mit Präfix); CI gegen einen lokalen Testserver | zusammengesetzte Bausteine aus Plugins ([ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md), Reihenfolge Schritt 5) |
 | P17 | `plugin-azure` | Azure Blob Storage (nicht S3-kompatibel, daher nicht im Kern wie S3 mit S87): Dateien auflisten, hoch- und herunterladen, löschen, verschieben in eigenen Actions; Anmeldung mit Schlüssel, SAS oder Entra ID; ggf. zusammen mit Azure Key Vault (P15) | – |
+| P18 | `plugin-einvoice` | E-Rechnungen (XRechnung, ZUGFeRD/Factur-X) lesen und prüfen, später schreiben; unabhängig von PDF, die XML aus einer ZUGFeRD-PDF holt P13; Bausteine und Notizen unter [E-Rechnungen](#e-rechnungen-plugin-einvoice) | P13 nur für ZUGFeRD-PDFs |
 
 ## Ideen für weitere Bausteine
 
@@ -134,6 +135,109 @@ einer Fachanwendung vor einem Import anpassen, nach einer neuen Datei eine Softw
   Fernsteuerung anderer Rechner. Was heute schon geht: `shell.powershell` – das Plugin bringt Formulare, Prüfung vor
   dem Lauf, `changed` und den Probelauf.
 - **Teilung:** zuerst P40 und P43 (häufig, ohne Installer-Eigenheiten), dann P41/P42, dann der Rest.
+
+### PDF (`plugin-pdf`)
+
+Notizen 2026-12-10 zu P13. Typische Aufgaben: Dokumente zusammenstellen (zusammenführen, aufteilen, stempeln, mit
+Passwort versenden), Berichte und Briefe aus Daten erzeugen, Text aus PDFs lesen und die XML einer ZUGFeRD-Rechnung
+herausholen. Mit dem Inhalt einer Rechnung macht das Plugin nichts; das ist P18
+([E-Rechnungen](#e-rechnungen-plugin-einvoice)).
+
+**Lesen**
+
+| Nr. | Baustein | Art | Inhalt |
+|---|---|---|---|
+| P50 | `pdf.info` | Action | Seiten, Titel, Autor, Datum, verschlüsselt, PDF/A, hat Text (oder nur Scan), Formularfelder, Anhänge |
+| P51 | `pdf.text` | Action, Transform | Text je Seite; als Transform ein Datensatz je Seite (`file`, `page`, `text`); Werte wie Rechnungsnummer oder Betrag danach mit Ausdrücken (`replaceRegex`) |
+| P52 | `pdf.attachments` | Action | Eingebettete Dateien auflisten bzw. in einen Ordner schreiben; erkennt ZUGFeRD/Factur-X und gibt Profil und Pfad der XML zurück |
+| P53 | `pdf.form-read` | Action, Transform | Felder eines PDF-Formulars als Datensatz |
+
+**Bearbeiten**
+
+| Nr. | Baustein | Art | Inhalt |
+|---|---|---|---|
+| P54 | `pdf.merge` | Action | Mehrere Dateien bzw. Seitenbereiche zu einer PDF |
+| P55 | `pdf.split` | Action | Je Seite, nach Bereichen oder alle n Seiten |
+| P56 | `pdf.pages` | Action | Seiten auswählen, sortieren, drehen |
+| P57 | `pdf.stamp` | Action | Text oder Bild als Stempel bzw. Wasserzeichen, mit Ausdrücken (z. B. `Bezahlt am {{ … }}`) |
+| P58 | `pdf.encrypt`, `pdf.decrypt` | Action | Passwort nur als `${secret:…}` |
+| P59 | `pdf.form-fill` | Action | Formular füllen, wahlweise ohne weitere Bearbeitung (flatten) |
+| P60 | `pdf.metadata` | Action | Titel, Autor usw. setzen |
+
+**Erzeugen**
+
+| Nr. | Baustein | Art | Inhalt |
+|---|---|---|---|
+| P61 | `pdf.output` | Transform | Wie `excel.output`: Datensätze als Tabelle mit Spalten, Formaten (`#.##0,00`), Kopf- und Fußzeile, Seitenzahlen, Hoch- oder Querformat; ohne Vorlage, für schnelle Berichte |
+| P62 | `pdf.render` | Action, Transform | Vorlage mit Daten; als Transform eine PDF je Datensatz (Serienbrief, Lieferschein, Mahnung) |
+
+- **Vorlagen für P62:** [Typst](https://typst.app) (Apache 2.0) als Bibliothek: ohne Browser und ohne Netz, bei
+  gleichen Daten immer dasselbe Ergebnis, Tabellen, Schriften und Logos. Vorlagen nur aus `templates/` des Projekts
+  (wie Skripte nur aus `scripts/`). Alternative HTML/CSS über Microsoft Edge im Headless-Modus (auf jedem Windows
+  vorhanden): bekannter, aber ein fremder Prozess mit Browser-Engine und schwerer abzusichern; höchstens später als
+  Option.
+- **Nicht in der ersten Version:** Texterkennung (OCR) für Scans (Tesseract ist groß und schwer zu verteilen; eigenes
+  Plugin oder später), digitale Signaturen (PAdES, braucht Zertifikate und Zeitstempel), Tabellen aus PDFs erkennen
+  (unzuverlässig; Text je Seite mit regulären Ausdrücken deckt die meisten Fälle ab), Drucken (eher
+  [`plugin-system`](#system-plugin-system)), ZUGFeRD erzeugen (XML an PDF/A-3 anhängen; zusammen mit dem Schreiben in
+  P18, wenn danach gefragt wird).
+- **Sicherheit:** PDFs von außen sind nicht vertrauenswürdig. Grenzen für Dateigröße, Seiten, entpackte Streams,
+  Anzahl der Objekte und Zeit (wie `internal/xlsx`); JavaScript in der PDF wird nie ausgeführt, Links nie aufgerufen;
+  ein Fuzz-Ziel für das Lesen; Passwörter maskiert; Typst-Vorlagen laden nur Dateien aus dem Projekt.
+- **Sprache und Bibliotheken:** Lizenz MIT-kompatibel (ADR 0004), damit fallen iText und MuPDF (AGPL) und Poppler
+  (GPL) weg. Rust: `typst` (Erzeugen, sehr gut), `lopdf` (Bearbeiten), `pdf-extract` (Text, mittel). Go: `pdfcpu`
+  (Bearbeiten sehr vollständig: Zusammenführen, Aufteilen, Stempel, Passwort, Formulare, Anhänge), `go-pdf/fpdf`
+  (Erzeugen ohne Vorlagen), Text lesen schwach. **Empfehlung:** Rust mit `sdk-rust`, vor allem wegen Typst. Vorher
+  eine kurze Machbarkeitsprüfung, wie gut der Text deutscher Rechnungen herauskommt (Umlaute, Spalten); ist er zu
+  schwach, kommt pdfium (BSD) als Bibliothek infrage.
+- **Teilung:** P13a Lesen (P50–P53, größter Nutzen), P13b Bearbeiten (P54–P60), P13c Erzeugen (zuerst P61, dann P62).
+- **Beispiel:** Eingangsrechnungen als ZUGFeRD-PDF zusammen mit P18 (siehe dort).
+
+### E-Rechnungen (`plugin-einvoice`)
+
+Notizen 2026-12-10 zu P18. Seit 2025 müssen Firmen in Deutschland E-Rechnungen empfangen können, ab 2027 bzw. 2028
+auch senden. Die XRechnung ist reines XML ohne PDF, bei ZUGFeRD/Factur-X steckt dasselbe XML in einer PDF/A-3. Deshalb
+ein eigenes Plugin, unabhängig von PDF: Bei ZUGFeRD holt `pdf.attachments` (P52) die XML heraus, danach ist der Weg
+für beide Formen gleich.
+
+**Warum nicht `xml.input`:** Es gibt zwei Syntaxen (CII bei ZUGFeRD/Factur-X und XRechnung, UBL bei XRechnung und
+Peppol), in denen dasselbe Feld an ganz verschiedenen Stellen steht, viele Ebenen und Namensräume und mehrere Profile
+(MINIMUM bis EXTENDED, XRECHNUNG) mit unterschiedlichen Pflichtfeldern. Mit `xml.input` müsste jeder Anwender
+Dutzende Pfade selbst pflegen.
+
+| Nr. | Baustein | Art | Inhalt |
+|---|---|---|---|
+| P70 | `einvoice.detect` | Action | Format (CII oder UBL), Profil und Version; Unbekanntes klar melden statt still falsch zu lesen |
+| P71 | `einvoice.read` | Action | Kopf der Rechnung als Output, mit denselben Feldnamen für CII und UBL nach den Begriffen der EN 16931 (siehe unten) |
+| P72 | `einvoice.lines`, `einvoice.taxes` | Transform | Ein Datensatz je Position (Artikel, Menge, Einheit, Preis, Betrag, Steuersatz) bzw. je Steuersatz |
+| P73 | `einvoice.check` | Action | Vereinfachte Prüfung ohne Java (siehe unten): `valid` und eine Liste von Meldungen mit Regel und Text |
+| P74 | `einvoice.view` | Action | Lesbare Ansicht als HTML bzw. mit `pdf.render` (P62) als PDF, für Freigabe und Archiv |
+| P75 | `einvoice.write` | Action | Später: aus Kopf und Positionen eine XRechnung (CII oder UBL); mit P13 zusätzlich ZUGFeRD (PDF/A-3 mit angehängter XML) |
+
+Felder von P71 (Auswahl, in Klammern der Begriff der EN 16931):
+
+| Bereich | Felder |
+|---|---|
+| Kopf | `number` (BT-1), `date` (BT-2), `dueDate` (BT-9), `currency` (BT-5), `buyerReference` bzw. Leitweg-ID (BT-10), Bestellnummer (BT-13) |
+| Verkäufer | Name (BT-27), USt-IdNr. (BT-31), Steuernummer (BT-32), Adresse |
+| Zahlung | IBAN (BT-84), Verwendungszweck (BT-83), Zahlungsbedingungen bzw. Skonto als Text (BT-20) |
+| Summen | netto (BT-109), Steuer (BT-110), brutto (BT-112), zu zahlen (BT-115) |
+
+- **Prüfung (P73):** Rechnen (Summe der Positionen gleich netto, Steuer je Satz, netto plus Steuer gleich brutto),
+  Pflichtfelder je Profil, Datumsformate, IBAN (gemeinsamer Code mit `plugin-iban` prüfen). Die vollständige amtliche
+  Prüfung (KoSIT-Validator mit Schematron) läuft nur in Java; das Plugin nennt seine Prüfung deshalb ausdrücklich
+  „vereinfacht“. Wer die amtliche braucht, ruft den Validator über `shell.run` auf.
+- **Nicht Teil des Plugins:** Buchen, Freigabe-Abläufe, Abgleich mit Bestellungen, Export nach DATEV (P14). Das sind
+  Workflows aus vorhandenen Bausteinen.
+- **Beispiel für `examples/`:** Ordner bzw. Postfach → `pdf.attachments` (bei PDF) → `einvoice.read` →
+  `einvoice.check` → `db.lookup` des Kreditors über die USt-IdNr. → `db.upsert` ins Eingangsbuch → Ansicht und
+  Original nach SharePoint (Connection `m365`) → bei Fehlern `mail.send` an die Buchhaltung.
+- **Sicherheit:** Rechnungen kommen von außen. XML ohne externe Entitäten (kein XXE) und ohne Nachladen von Schemas aus
+  dem Netz; Grenzen für Größe, Tiefe und Anzahl der Positionen; ein Fuzz-Ziel für beide Syntaxen.
+- **Sprache:** Go mit `sdk-go` oder Rust mit `sdk-rust`; das XML ist in beiden einfach zu lesen. Gemeinsamer Code mit
+  `plugin-iban` spricht für Go.
+- **Teilung:** zuerst Lesen und Prüfen (P70–P73), dann die Ansicht (P74), das Schreiben (P75) erst mit der Pflicht zum
+  Senden bzw. auf Nachfrage; es ist aufwendiger (Pflichtfelder, Codelisten, PDF/A).
 
 ## Ideen für neue SDKs (nach 1.0)
 
