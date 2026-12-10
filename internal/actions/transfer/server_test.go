@@ -76,6 +76,11 @@ func newTestServer(t testing.TB) *testServer {
 			}
 			return nil, errors.New("unknown key")
 		},
+		// Like the OpenSSH server of Windows after a wrong password: keyboard-interactive is
+		// offered but refused at once, without a question.
+		KeyboardInteractiveCallback: func(ssh.ConnMetadata, ssh.KeyboardInteractiveChallenge) (*ssh.Permissions, error) {
+			return nil, errors.New("refused")
+		},
 	}
 	config.AddHostKey(hostKey)
 	l, err := net.Listen("tcp", "127.0.0.1:0")
