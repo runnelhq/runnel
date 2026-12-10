@@ -325,6 +325,10 @@ jobs:
           "RUNNEL_TEST_SFTP_KEY=$dir\id" >> $env:GITHUB_ENV
       - name: Test
         run: go test -run TestRealSFTP -v ./internal/actions/transfer/
+      - name: Log of the OpenSSH server
+        if: failure()
+        shell: pwsh
+        run: Get-WinEvent -LogName OpenSSH/Operational -MaxEvents 50 | Sort-Object TimeCreated | Format-Table -AutoSize -Wrap TimeCreated, Message
 
   build:
     name: Build
