@@ -214,6 +214,16 @@ jobs:
       - name: Install LibreOffice Calc
         run: |
           sudo apt-get update -q
+          # Some ubuntu-latest runners came without the Ubuntu sources (only the one of
+          # Microsoft), so the package was missing: add the Ubuntu mirror of Azure, signed
+          # with the keyring of the image, and try again.
+          if ! apt-cache show libreoffice-calc-nogui >/dev/null 2>&1; then
+            echo "::warning::Ubuntu package sources missing on the runner, adding them"
+            codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+            printf 'Types: deb\nURIs: http://azure.archive.ubuntu.com/ubuntu/\nSuites: %s %s-updates %s-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+              "$codename" "$codename" "$codename" | sudo tee /etc/apt/sources.list.d/runnel-ubuntu.sources >/dev/null
+            sudo apt-get update -q
+          fi
           sudo apt-get install -y -q --no-install-recommends libreoffice-calc-nogui
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
