@@ -214,6 +214,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Sicherheitslücken in Go und `golang.org/x/net`:** Runnel wird mit Go 1.26.12 und `golang.org/x/net` v0.64.0
+  gebaut (GO-2026-7049, GO-2026-7051, GO-2026-7052 in `net/http` bzw. HTTP/2).
 - **Abgelehnte Anmeldung am OpenSSH-Server von Windows** (`sftp`) meldete „handshake failed: unexpected message type
   51 (expected 60)“ statt „sign-in … failed: wrong user, password or key“, z. B. bei falschem Passwort oder einem
   Benutzer ohne die Gruppe „OpenSSH Users“. `transfer.wait` versuchte es deshalb bis zum Timeout weiter, statt sofort
