@@ -317,7 +317,7 @@ jobs:
           $keys = Join-Path $env:ProgramData 'ssh\runnel_authorized_keys'
           Copy-Item "$dir\id.pub" $keys
           icacls $keys /inheritance:r /grant 'SYSTEM:F' 'Administrators:F' 'runnel:R' | Out-Null
-          Add-Content (Join-Path $env:ProgramData 'ssh\sshd_config') "`nMatch User runnel`n`tAuthorizedKeysFile __PROGRAMDATA__/ssh/runnel_authorized_keys"
+          Add-Content (Join-Path $env:ProgramData 'ssh\sshd_config') "`nLogLevel DEBUG`nMatch User runnel`n`tAuthorizedKeysFile __PROGRAMDATA__/ssh/runnel_authorized_keys"
           Start-Service sshd
           # The tests fail instead of skipping when the server is missing.
           "RUNNEL_TEST_TRANSFER=required" >> $env:GITHUB_ENV
@@ -328,7 +328,11 @@ jobs:
       - name: Log of the OpenSSH server
         if: failure()
         shell: pwsh
-        run: Get-WinEvent -LogName OpenSSH/Operational -MaxEvents 50 | Sort-Object TimeCreated | Format-Table -AutoSize -Wrap TimeCreated, Message
+        run: |
+          Get-CimInstance Win32_Service -Filter "Name='sshd'" | Format-List PathName, StartName
+          Get-Content (Join-Path $env:ProgramData 'ssh\sshd_config') | Where-Object { $_ -match '^\s*[^#\s]' }
+          Get-ChildItem (Join-Path $env:ProgramData 'ssh\logs') -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 40 }
+          Get-WinEvent -LogName OpenSSH/Operational -MaxEvents 30 | Sort-Object TimeCreated | Format-Table -AutoSize -Wrap TimeCreated, Message
 
   build:
     name: Build
