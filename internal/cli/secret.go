@@ -38,7 +38,8 @@ func newSecretCommand() *cobra.Command {
 		Short: "Manage the local secret store of a project",
 		Long: "Sets, lists and deletes the secrets of a project in the local secret store (ADR 0022), read by\n" +
 			"${secret:NAME} (unless secretStore says otherwise) and ${secret:local/NAME}; missing lists those\n" +
-			"the project uses but are not set. The values lie outside the project, encrypted with AES-256-GCM:\n" +
+			"the project uses but are not set; copy takes secrets of the user over to the Windows service. The\n" +
+			"values lie outside the project, encrypted with AES-256-GCM:\n" +
 			"for the user in %LOCALAPPDATA%\\runnel\\secrets (elsewhere <config>/runnel/secrets), with --service\n" +
 			"for the Windows service in %ProgramData%\\runnel\\secrets (as administrator). On Windows the key is\n" +
 			"protected with DPAPI; if " + secretstore.MasterKeyEnv + " is set (32 random bytes in base64), it is the key\n" +
@@ -92,7 +93,7 @@ func newSecretCommand() *cobra.Command {
 	for _, c := range []*cobra.Command{set, list, del, missing} {
 		c.Flags().BoolVar(&o.service, "service", false, "the store of the Windows service instead of the user (needs administrator rights)")
 	}
-	cmd.AddCommand(set, list, del, missing)
+	cmd.AddCommand(set, list, del, missing, newSecretCopyCommand())
 	return cmd
 }
 

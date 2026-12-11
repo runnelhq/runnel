@@ -9,6 +9,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Secrets in den Store des Dienstes übernehmen** (S122): `runnel secret copy --to-service [NAME…] [projektordner]`
+  kopiert Secrets eines Projekts vom Store des Benutzers in den des Windows-Dienstes auf demselben Rechner (als
+  Administrator), ohne sie mit `secret set --service` neu einzugeben. Ohne Namen alle, die der Benutzer gesetzt hat;
+  jeder Wert wird für den Store des Dienstes neu verschlüsselt und nie angezeigt. Vorhandene Secrets des Dienstes
+  bleiben, `--overwrite` ersetzt sie; Ausgabe je Name `copied`, `skipped` oder `missing`, auch mit `--json`.
 - **`runnel run --json` und `--params-file`** (S118): `--json` schreibt nach dem Lauf ein JSON-Objekt auf stdout im
   Format von `runnel runs --json <id>` bzw. `GET /api/v1/runs/{id}` (Lauf-ID, Status, Zeiten, Outputs, Zähler je
   Transform, Fehler je Schritt) und das Log auf stderr; ein Lauf, der nicht starten konnte (Exit-Code 2), meldet
