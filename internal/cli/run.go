@@ -43,6 +43,11 @@ type runOptions struct {
 	history, historyDir string
 	// noOnError starts no error workflow when the run fails (ADR 0027).
 	noOnError bool
+	// json prints the result as JSON on stdout and the log on stderr (S118).
+	json bool
+	// paramsFile holds parameter values ("-": stdin, read from in); --param wins.
+	paramsFile string
+	in         io.Reader
 }
 
 func newRunCommand() *cobra.Command {
@@ -60,17 +65,20 @@ func newRunCommand() *cobra.Command {
 			"as set by --history or settings.history.cli in project.yaml (default all).\n\n" +
 			"When the run fails, the error workflow of settings.onError (project.yaml, or the file itself) runs\n" +
 			"afterwards in the same environment; the exit code stays that of the failed run. --no-on-error turns it off.\n\n" +
+			"--params-file reads parameter values from a JSON or YAML object (\"-\": stdin); --param overrides them.\n\n" +
+			"--json prints the result as one JSON object on stdout when the run has ended (as GET /api/v1/runs/{id}\n" +
+			"of the server; status notStarted with the problems if it could not start) and the log on stderr.\n\n" +
 			"Exit codes: 0 succeeded, 1 failed, 2 not started (invalid file or arguments), 130 cancelled.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if strings.HasSuffix(args[0], pipelineSuffix) {
-				return runPipeline(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), args[0], opts)
-			}
-			return runWorkflow(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), args[0], opts)
+			opts.in = cmd.InOrStdin()
+			return runFile(cmd.Context(), cmd.OutOrStdout(), cmd.ErrOrStderr(), args[0], opts)
 		},
 	}
 	cmd.Flags().StringVar(&opts.env, "environment", "", "environment of the project to use")
 	cmd.Flags().StringArrayVar(&opts.params, "param", nil, "parameter `KEY=VALUE` (repeatable)")
+	cmd.Flags().StringVar(&opts.paramsFile, "params-file", "", "read parameters from a JSON or YAML `file` (\"-\": stdin); --param takes precedence")
+	cmd.Flags().BoolVar(&opts.json, "json", false, "print the result as JSON on stdout and the log on stderr")
 	cmd.Flags().BoolVarP(&opts.verbose, "verbose", "v", false, "also log debug messages and every action or transform start and end (--log-level debug)")
 	logFlags(cmd, &opts.log)
 	cmd.Flags().StringVar(&opts.history, "history", "", "which ended runs are kept in the run history: all, errors or none; empty: settings.history.cli of the project, else all")
@@ -79,16 +87,33 @@ func newRunCommand() *cobra.Command {
 	return cmd
 }
 
-func runWorkflow(ctx context.Context, out, errOut io.Writer, file string, opts runOptions) error {
-	r, err := prepareRun(out, errOut, file, opts)
+// runFile runs a workflow or a pipeline file; with --json the log goes to errOut and the
+// result to out (S118).
+func runFile(ctx context.Context, out, errOut io.Writer, file string, opts runOptions) error {
+	logOut := out
+	if opts.json {
+		logOut = errOut
+	}
+	prep := prepareRun
+	if strings.HasSuffix(file, pipelineSuffix) {
+		prep = preparePipelineRun
+	}
+	r, err := prep(logOut, errOut, file, opts)
 	if err != nil {
 		if _, ok := errors.AsType[errExitCode](err); !ok {
 			_, _ = fmt.Fprintln(errOut, "Error:", err)
 		}
 		r.onError(ctx, errOut) // r is set if the failure has an error workflow
+		if opts.json {
+			_ = writeJSON(out, notStartedResult(file, err))
+		}
 		return errExitCode(exitNotRun)
 	}
-	return r.execute(ctx, errOut)
+	code := r.execute(ctx, errOut)
+	if opts.json {
+		_ = writeJSON(out, r.result(file))
+	}
+	return code
 }
 
 // prepareRun loads and checks everything needed for a run. Problems in files are
@@ -145,7 +170,7 @@ func notStarted(out, errOut io.Writer, file, projectDir, path string, data []byt
 	}
 	if diags, ok := errors.AsType[model.Errors](err); ok {
 		printDiags(errOut, diags)
-		return r, errExitCode(exitNotRun)
+		return r, problemsError{diags}
 	}
 	if errors.Is(err, prepare.ErrMissingParameters) {
 		err = fmt.Errorf("%w (set with --param NAME=VALUE)", err)

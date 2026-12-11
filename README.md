@@ -77,6 +77,17 @@ läuft dieser danach im selben Environment ([ADR 0027](docs/adr/0027-fehler-work
 Laufs, `--no-on-error` schaltet ihn ab. Ein Beispiel ist `examples/hello/workflows/on-error.workflow.yaml`; im Editor
 heißt die Einstellung „On error“.
 
+Für Skripte und CI: `--params-file <datei>` liest die Parameter aus einem JSON- oder YAML-Objekt (`-` liest von stdin;
+Texte, Zahlen und Wahrheitswerte wie geschrieben, Objekte und Listen als JSON-Text; höchstens 1 MiB); `--param` hat
+Vorrang. `--json` schreibt nach dem Lauf ein JSON-Objekt auf stdout – dasselbe Format wie `runnel runs --json <id>` und
+`GET /api/v1/runs/{id}` (Lauf-ID, Status, Zeiten, Outputs, Zähler je Transform, Fehler je Schritt) – und das Log auf
+stderr. Konnte der Lauf nicht starten (Exit-Code `2`), steht dort `"status": "notStarted"` mit `error` und, bei Fehlern
+in Dateien, `problems` (Format wie `/validate`). Format und Beispiel: [docs/dev/API.md](docs/dev/API.md#ergebnis-von-runnel-run---json).
+
+```bash
+runnel run --json --params-file params.json examples/hello/workflows/hello.workflow.yaml > result.json
+```
+
 ```bash
 runnel validate examples/hello
 ```

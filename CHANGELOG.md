@@ -9,6 +9,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **`runnel run --json` und `--params-file`** (S118): `--json` schreibt nach dem Lauf ein JSON-Objekt auf stdout im
+  Format von `runnel runs --json <id>` bzw. `GET /api/v1/runs/{id}` (Lauf-ID, Status, Zeiten, Outputs, Zähler je
+  Transform, Fehler je Schritt) und das Log auf stderr; ein Lauf, der nicht starten konnte (Exit-Code 2), meldet
+  `"status": "notStarted"` mit den Fehlern der Dateien. `--params-file <datei>` liest die Parameter aus einem JSON- oder
+  YAML-Objekt (`-` für stdin, höchstens 1 MiB); `--param` hat Vorrang. Für Skripte, CI und die Aufgabenplanung.
 - **Bausteine in jedem Ordner** ([ADR 0032](docs/adr/0032-einheitliche-dateien-und-namen.md)): Workflows,
   Pipelines, Environments, Connections, Trigger und Plugins sind Dateien `<name>.<art>.yaml` an beliebiger Stelle im
   Projekt; die Endung bestimmt die Art, der Dateiname den Namen. So lassen sich alle Dateien eines Themas in einem
