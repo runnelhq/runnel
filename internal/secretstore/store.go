@@ -304,37 +304,54 @@ var ErrOtherKey = errors.New("the secrets of this project were stored with anoth
 
 // Set stores the value of a secret of a project (replacing an earlier one).
 func (s *Store) Set(projectDir, name, value string, now time.Time) error {
+	_, err := s.put(projectDir, name, value, now, true)
+	return err
+}
+
+// SetNew stores the value of a secret of a project unless it is set already; false if it
+// was. The check and the write are one step under the lock of the store.
+func (s *Store) SetNew(projectDir, name, value string, now time.Time) (bool, error) {
+	return s.put(projectDir, name, value, now, false)
+}
+
+func (s *Store) put(projectDir, name, value string, now time.Time, replace bool) (bool, error) {
 	if !vars.ValidSecretName(name) {
-		return fmt.Errorf("invalid secret name %q (letters, digits, ., - and _)", name)
+		return false, fmt.Errorf("invalid secret name %q (letters, digits, ., - and _)", name)
 	}
 	if len(value) > MaxValue {
-		return fmt.Errorf("the value is larger than %d MB", MaxValue>>20)
+		return false, fmt.Errorf("the value is larger than %d MB", MaxValue>>20)
 	}
 	key, err := projectKey(projectDir)
 	if err != nil {
-		return err
+		return false, err
 	}
 	k, err := s.key(true)
 	if err != nil {
-		return err
+		return false, err
 	}
 	gcm, err := newGCM(k.enc)
 	if err != nil {
-		return err
+		return false, err
 	}
 	nonce := make([]byte, nonceSize)
 	if _, err := rand.Read(nonce); err != nil {
-		return err
+		return false, err
 	}
 	sealed := gcm.Seal(nil, nonce, []byte(value), aad(key, name))
-	return s.update(key, func(f *file) (bool, error) {
+	written := false
+	err = s.update(key, func(f *file) (bool, error) {
+		if _, exists := f.Secrets[name]; exists && !replace {
+			return false, nil
+		}
 		if len(f.Secrets) > 0 && f.KeyID != k.id {
 			return false, ErrOtherKey
 		}
 		f.KeyID = k.id
 		f.Secrets[name] = entry{Nonce: nonce, Value: sealed, Updated: now.UTC()}
+		written = true
 		return true, nil
 	})
+	return written, err
 }
 
 // Delete removes a secret of a project; false if it was not set. It needs no key.

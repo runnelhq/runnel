@@ -129,6 +129,7 @@ Rechners, physischer Zugriff.
 | Secret in Log, Historie, Vorschau, Ereignissen, Fehlern | Maskierung aller aufgelösten Werte ab 4 Zeichen (`internal/vars/mask.go`), Test für die Historie |
 | Secret an falschen Empfänger | Zugang einer HTTP-Connection nur an deren Host; Folgeseiten nur gleicher Host; Mail-Passwort nie unverschlüsselt; SFTP nur mit bekanntem Hostschlüssel; Token von `m365` nur an Microsoft Graph, Download- und Upload-Adressen ohne Token |
 | Gleichzeitiges Schreiben | Sperre `<datei>.lock` (`LockFileEx`/`flock`) |
+| Weg vom Benutzer zum Dienst (`runnel secret copy --to-service`, S122) | nur auf demselben Rechner und als Administrator (Ordner des Dienstes); Werte nur im Speicher, je Wert mit dem Schlüssel des Dienstes neu verschlüsselt und an Projekt und Namen gebunden, nie angezeigt; vorhandene Werte des Dienstes nur mit `--overwrite` ersetzt (Prüfen und Schreiben in einem Schritt unter der Sperre); keine Richtung vom Dienst zum Benutzer und kein Export in eine Datei |
 
 Ein Programm oder Plugin, dem ein Secret übergeben wird, kann es beliebig weitergeben; die Maskierung schützt nur die
 Ausgaben von Runnel (Annahme 1).

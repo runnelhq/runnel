@@ -766,6 +766,18 @@ S39d ist geteilt (Store und CLI vor DPAPI und Dienst): S39d1 setzt den Store mit
   Dateien, Dateien über 4 MB gelten als Daten); kaputte Dateien meldet `validate`. Exit-Code 0, wenn nichts fehlt, 1,
   wenn eines fehlt, 2, wenn das Projekt nicht gelesen werden kann (wie `validate`, R5a). `missing` braucht keinen
   Schlüssel (Namen stehen im Klartext). `env` prüft die Umgebung der Konsole, nicht die des Dienstes.
+- **`runnel secret copy --to-service [NAME…] [projektordner]` (Nachtrag S122):** übernimmt Secrets eines Projekts
+  vom Store des Benutzers in den des Dienstes auf demselben Rechner, ohne sie neu einzugeben (entwickelt unter dem
+  eigenen Konto, betrieben als Dienst). Ohne Namen alle, die der Benutzer gesetzt hat; das letzte Argument ist der
+  Projektordner, wenn es ein Ordner ist. Jeder Wert wird mit dem Schlüssel des Benutzers entschlüsselt und mit dem des
+  Dienstes neu verschlüsselt (an Projekt und Namen gebunden), nie angezeigt. Vorhandene Secrets des Dienstes bleiben
+  (`skipped`), `--overwrite` ersetzt sie; Prüfen und Schreiben geschehen in einem Schritt unter der Sperre des Stores
+  (`Store.SetNew`). Ausgabe je Name `copied`, `skipped`, `missing` (Tabelle oder `--json` mit `{"secrets": [{"name",
+  "state"}]}`); Exit-Code 1, wenn ein genanntes Secret beim Benutzer fehlt, 2, wenn nichts kopiert werden kann
+  (Aufruf, Rechte, Projekt). Ist `RUNNEL_MASTER_KEY` gesetzt, ist er der Schlüssel beider Stores (wie bei `secret set
+  --service`, s. o.). Bewusst nur in diese Richtung: Werte des Dienstes wandern nicht in Stores von Benutzern; ein
+  Export in eine Datei entfällt (eine Datei mit allen Secrets wäre eine neue Angriffsfläche). `--to-service` ist
+  Pflicht, damit die Richtung im Aufruf steht.
 - **Keine neue Abhängigkeit:** DPAPI über `golang.org/x/sys/windows` (schon im Modul); Rechte des Ordners wie bei
   Log, Zertifikaten und Run-Historie des Dienstes (`internal/winsvc`).
 

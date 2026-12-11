@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/base64"
 	"os"
 	"path/filepath"
@@ -55,5 +56,32 @@ func TestSecretDPAPI(t *testing.T) {
 	t.Setenv(secretstore.MasterKeyEnv, base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789ABCDEF")))
 	if code, _, errOut := runIn(t, "x", "secret", "set", "api-token", dir); code != 1 || !strings.Contains(errOut, "stored with another key") {
 		t.Errorf("set with RUNNEL_MASTER_KEY: %d %q", code, errOut)
+	}
+}
+
+// TestSecretCopyDPAPI (S122): without RUNNEL_MASTER_KEY a copy decrypts with the key of
+// the user (DPAPI for the user) and encrypts anew with the key of the service store (DPAPI
+// for the computer, as the Windows service reads it); missing --service then finds it.
+func TestSecretCopyDPAPI(t *testing.T) {
+	dir := secretTestProject(t)
+	t.Setenv(secretstore.MasterKeyEnv, "")
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	const value = "Dpapi-Copy-Value"
+	if code, _, errOut := runIn(t, value, "secret", "set", "api-token", dir); code != 0 {
+		t.Fatalf("set: %s", errOut)
+	}
+	service := &secretstore.Store{Dir: filepath.Join(t.TempDir(), "service"), Machine: true}
+	code, out, err := copyTest(t, service, dir, nil, secretCopyOptions{toService: true})
+	if code != 0 || err != nil || !strings.Contains(out, "api-token  copied") {
+		t.Fatalf("copy: %d %v\n%s", code, err, out)
+	}
+	if v, ok, err := service.Get(dir, "api-token"); err != nil || !ok || v != value {
+		t.Errorf("service store: %q %v %v", v, ok, err)
+	}
+	user, _ := secretstore.User()
+	userKey, _ := os.ReadFile(filepath.Join(user.Dir, "key.dpapi"))
+	serviceKey, err := os.ReadFile(filepath.Join(service.Dir, "key.dpapi"))
+	if err != nil || bytes.Equal(userKey, serviceKey) {
+		t.Errorf("service store without its own key: %v", err)
 	}
 }
