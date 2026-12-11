@@ -88,6 +88,8 @@ dieselben Rechte brauchen wie Starten und Stoppen.
 | P33 | `service.list` | Action, Transform | Windows-Dienste nach Namen oder Muster (`MSSQL*`): `name`, `displayName`, `state`, `startType` |
 | P34 | `service.start`, `service.stop`, `service.restart` | Action | Dienst starten, stoppen bzw. neu starten und warten, bis er läuft bzw. steht (`timeout`); Output der Zustand danach; abhängige Dienste nur mit ausdrücklicher Option |
 | P46 | `service.config` | Action | Starttyp, Konto und Beschreibung eines Dienstes setzen (bisher `machine.service-config`); Passwort des Kontos nur als `${secret:…}`; Output `changed`, `before`, `after` wie in `plugin-machine` |
+| P37 | `service.events` | Action, Transform | Einträge der Windows-Ereignisanzeige lesen (Protokoll wie `System` oder `Application`, Quelle, Ebene, Ereignis-ID, Zeitraum), z. B. „Fehler eines Dienstes in der letzten Stunde“; als Transform ein Datensatz je Eintrag (`time`, `level`, `source`, `id`, `message`), mit Grenze für die Anzahl |
+| P38 | `service.write-event` | Action | Eintrag in die Ereignisanzeige schreiben (Quelle, Ebene, Ereignis-ID, Text), damit Überwachungen wie SCOM oder Checkmk Fehler eines Workflows sehen; eine eigene Quelle anzulegen braucht einmal Administratorrechte |
 
 - **Plattformen:** nur Windows, über die Windows-API (`golang.org/x/sys/windows/svc/mgr`), ohne PowerShell; auf
   anderen Systemen eine klare Meldung. systemd unter Linux (`systemctl` bzw. D-Bus) wäre eine Option für später,
@@ -98,6 +100,7 @@ dieselben Rechte brauchen wie Starten und Stoppen.
 - **Rechte:** Abfragen gehen ohne Administratorrechte, auch im Dienst als LocalService. Starten, Stoppen, Neustart und
   Einstellungen brauchen das Recht am jeweiligen Dienst (meist Administrator); fehlt es, eine verständliche Meldung
   (Testplan unter Windows). Einen Dienst zu stoppen kann einen Server lahmlegen; das steht in der Hilfe der Actions.
+- **Ereignisanzeige (P37, P38)** (ergänzt 2026-12-11): liegt hier, weil sie nur unter Windows sinnvoll ist und meist zusammen mit Diensten gebraucht wird; die Namen folgen dem einen Namensraum je Plugin (`service.*`). Lesen geht über `golang.org/x/sys/windows` (`EvtQuery`), ohne PowerShell; das Protokoll `Security` braucht besondere Rechte und bleibt außen vor, bis es jemand braucht. Unter Linux wäre das Gegenstück das Journal von systemd, zusammen mit systemd für P33/P34.
 - **Nur der eigene Rechner;** andere Rechner (Remote-SCM, WMI) wären ein eigenes Thema.
 - **Sprache:** Go mit `sdk-go`. Gemeinsamer Code für die Windows-API mit `plugin-machine`: beide Plugins können in
   einem Repository liegen (zwei Plugin-Ordner, ein gemeinsames Go-Paket, ein Release) oder in zwei; entschieden wird
