@@ -33,7 +33,12 @@
         {
           "name": "workflow",
           "type": "string",
-          "description": "Name of the workflow"
+          "description": "Name of the workflow; in workflows"
+        },
+        {
+          "name": "pipeline",
+          "type": "string",
+          "description": "Name of the pipeline; in pipelines"
         },
         {
           "name": "environment",
@@ -48,14 +53,50 @@
         {
           "name": "lastError",
           "type": "string",
-          "description": "Error of the last failed action; empty if none failed"
+          "description": "Error of the last failed action; empty if none failed; in workflows"
+        }
+      ]
+    },
+    {
+      "name": "action",
+      "type": "map",
+      "description": "The action the expression belongs to (with, forEach); in workflows, not in link conditions, defaults or outputs",
+      "example": "{{ action.id }}",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "Id of the action"
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Type of the action, e.g. core.log"
+        }
+      ]
+    },
+    {
+      "name": "transform",
+      "type": "map",
+      "description": "The transform the expression belongs to; in pipelines, the same for all copies",
+      "example": "{{ transform.id }}",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "Id of the transform"
+        },
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Type of the transform, e.g. core.calculate"
         }
       ]
     },
     {
       "name": "result",
       "type": "map",
-      "description": "Result of the action the link starts from (in link conditions)",
+      "description": "Result of the action the link starts from: in link conditions; in the configuration of an action, the result of the action whose link started it (with several incoming links the one that finished last, so use results there)",
       "example": "{{ result.success }}",
       "fields": [
         {
@@ -324,7 +365,7 @@
       "name": "padLeft",
       "signature": "padLeft(text, length, fill)",
       "type": "string",
-      "description": "Fills on the left up to a length, e.g. 007; fill defaults to a space",
+      "description": "Fills on the left up to a length, e.g. 007; fill defaults to a space; length at most 1048576",
       "example": "{{ padLeft('7', 3, '0') }}",
       "group": "Text"
     },
@@ -332,7 +373,7 @@
       "name": "padRight",
       "signature": "padRight(text, length, fill)",
       "type": "string",
-      "description": "Fills on the right up to a length",
+      "description": "Fills on the right up to a length; fill defaults to a space; length at most 1048576",
       "example": "{{ padRight('ab', 4) }}",
       "group": "Text"
     },
@@ -526,6 +567,14 @@
       "type": "any",
       "description": "The last entry; nil for an empty list",
       "example": "{{ last(['a', 'b']) }}",
+      "group": "Numbers and lists"
+    },
+    {
+      "name": "append",
+      "signature": "append(list, list2, …)",
+      "type": "list",
+      "description": "A new list with the entries of all lists in order, e.g. the files of two folders; nil counts as an empty list",
+      "example": "{{ append(['a.csv'], ['b.txt', 'c.txt']) }}",
       "group": "Numbers and lists"
     },
     {

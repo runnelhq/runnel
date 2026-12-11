@@ -91,6 +91,23 @@
           "default": "skip",
           "x-runnel-group": "More"
         },
+        "catchUp": {
+          "type": "string",
+          "description": "cron: what happens to times missed while the server was not running: none leaves them out, latest starts one run for the latest missed time when the server starts (needs the run history)",
+          "enum": [
+            "none",
+            "latest"
+          ],
+          "default": "none",
+          "x-runnel-group": "More"
+        },
+        "catchUpWithin": {
+          "type": "string",
+          "description": "cron: with catchUp: latest, how old a missed time may be at most; older ones are left out (at most 168h)",
+          "format": "runnel-duration",
+          "default": "24h",
+          "x-runnel-group": "More"
+        },
         "every": {
           "type": "string",
           "description": "interval: time between two runs, e.g. 15m",
@@ -170,7 +187,7 @@
           "x-runnel-group": "When"
         },
         "auth": {
-          "description": "http: none, or a token the caller sends as Authorization: Bearer, e.g. { token: ${secret:import-token} } or { token: ${env:IMPORT_TOKEN} }",
+          "description": "http: none, a token the caller sends as Authorization: Bearer, e.g. { token: \"${secret:import-token}\" } or { token: \"${env:IMPORT_TOKEN}\" }, or a signature of the body in a header, e.g. { hmac: { secret: \"${secret:github-webhook}\", header: X-Hub-Signature-256, prefix: sha256= } } with algorithm (sha256, sha512), encoding (hex, base64), key, payload and timestamp",
           "x-runnel-group": "Sign-in"
         },
         "response": {

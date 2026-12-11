@@ -7,6 +7,14 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ## Unveröffentlicht
 
+## v1.0.0-rc.2 – 2026-12-11
+
+Zweiter Release Candidate für 1.0; fasst alles seit `v0.1.0-alpha.13` (2026-11-27) zusammen, auch `v0.1.0-alpha.14`
+bis `v0.1.0-alpha.25` und `v1.0.0-rc.1`, die keinen eigenen Abschnitt hatten. Neu gegenüber `v1.0.0-rc.1` sind
+`runnel run --json` und `--params-file` (S118), `runnel secret copy --to-service` (S122) und der Build mit Go 1.26.12
+und `golang.org/x/net` v0.64.0 (Sicherheitskorrekturen). Ab diesem Stand prüft der Vertragstest jede Änderung gegen
+diese Version (ADR 0029).
+
 ### Neu
 
 - **Secrets in den Store des Dienstes übernehmen** (S122): `runnel secret copy --to-service [NAME…] [projektordner]`
