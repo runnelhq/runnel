@@ -27,9 +27,16 @@
       "type": "string",
       "description": "What the project does; shown in the editor"
     },
+    "requires": {
+      "type": "string",
+      "description": "Oldest version of Runnel the project works with, e.g. \u003e=1.2; an older Runnel reports an error instead of running it",
+      "examples": [
+        "\u003e=1.2"
+      ]
+    },
     "defaultEnvironment": {
       "type": "string",
-      "description": "Environment used when a run names none, e.g. dev; the name of a file in environments/",
+      "description": "Environment used when a run names none, e.g. dev; the name of a file \u003cname\u003e.environment.yaml",
       "examples": [
         "dev"
       ]
@@ -63,9 +70,10 @@
       "properties": {
         "defaultJoin": {
           "type": "string",
-          "description": "When an action with several incoming links starts, if it sets no join: all (every link decided), first or each",
+          "description": "When an action with several incoming links starts, if it sets no join: all (every link decided), allSucceeded (every link fired, else skipped), first or each",
           "enum": [
             "all",
+            "allSucceeded",
             "first",
             "each"
           ],
@@ -105,9 +113,9 @@
         },
         "onError": {
           "type": "string",
-          "description": "Workflow started when a run of the project fails (not for runs in the editor), relative to the project; it gets the FAILED_… parameters it declares. A workflow or pipeline can set its own or none",
+          "description": "Workflow started when a run of the project fails (not for runs in the editor), by name (its file name without .workflow.yaml); it gets the FAILED_… parameters it declares. A workflow or pipeline can set its own or none",
           "examples": [
-            "workflows/on-error.workflow.yaml"
+            "on-error"
           ]
         }
       },

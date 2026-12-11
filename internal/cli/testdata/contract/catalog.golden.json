@@ -279,9 +279,9 @@
         "properties": {
           "pipeline": {
             "type": "string",
-            "description": "Pipeline file, relative to the project folder",
+            "description": "Pipeline to run, by name (its file name without .pipeline.yaml)",
             "examples": [
-              "pipelines/import.pipeline.yaml"
+              "import"
             ]
           },
           "params": {
@@ -291,7 +291,7 @@
           },
           "allowedTargets": {
             "type": "array",
-            "description": "Pipeline files this action may call, with wildcards and relative to the project folder, e.g. pipelines/import-*.pipeline.yaml; for a pipeline given by a variable or expression",
+            "description": "Names of the pipelines this action may call, with wildcards, e.g. import-*; for a pipeline given by a variable or expression",
             "items": {
               "type": "string"
             }
@@ -305,7 +305,7 @@
         ],
         "additionalProperties": false
       },
-      "example": "pipeline: pipelines/customers.pipeline.yaml\nparams:\n  BATCH: \"42\"\n",
+      "example": "pipeline: customers\nparams:\n  BATCH: \"42\"\n",
       "outputs": [
         {
           "name": "output.transforms",
@@ -323,7 +323,7 @@
           "description": "The records that reached core.to-result, each as an object"
         }
       ],
-      "errors": "Fails when the pipeline stops with an error or cannot be started (file outside the project folder or missing, parameter not declared or invalid), when the pipeline is not in allowedTargets and when records is not a list. Records on error links do not fail the action.",
+      "errors": "Fails when the pipeline stops with an error or cannot be started (unknown name, parameter not declared or invalid), when the pipeline is not in allowedTargets and when records is not a list. Records on error links do not fail the action.",
       "limits": [
         "output.records holds at most maxRecords of core.to-result (default 100,000)."
       ]
@@ -340,9 +340,9 @@
         "properties": {
           "workflow": {
             "type": "string",
-            "description": "Workflow file, relative to the project folder",
+            "description": "Workflow to run, by name (its file name without .workflow.yaml)",
             "examples": [
-              "workflows/import.workflow.yaml"
+              "import"
             ]
           },
           "params": {
@@ -352,7 +352,7 @@
           },
           "allowedTargets": {
             "type": "array",
-            "description": "Workflow files this action may call, with wildcards and relative to the project folder, e.g. workflows/import-*.workflow.yaml; for a workflow given by a variable or expression",
+            "description": "Names of the workflows this action may call, with wildcards, e.g. import-*; for a workflow given by a variable or expression",
             "items": {
               "type": "string"
             }
@@ -363,7 +363,7 @@
         ],
         "additionalProperties": false
       },
-      "example": "workflow: workflows/import-region.workflow.yaml\nparams:\n  REGION: north\n",
+      "example": "workflow: import-region\nparams:\n  REGION: north\n",
       "outputs": [
         {
           "name": "output",
@@ -371,7 +371,7 @@
           "description": "The outputs of the called workflow by name, e.g. output.ROWS"
         }
       ],
-      "errors": "Fails when the workflow fails, cannot be started (file outside the project folder or missing, parameter not declared or invalid, calls itself) or is not in allowedTargets; cancelling the run cancels the called workflow."
+      "errors": "Fails when the workflow fails, cannot be started (unknown name, parameter not declared or invalid, calls itself) or is not in allowedTargets; cancelling the run cancels the called workflow."
     },
     {
       "type": "core.script",
@@ -496,7 +496,7 @@
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the database (a file in connections/)",
+            "description": "Connection of the database (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "app-db"
@@ -560,7 +560,7 @@
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the database (a file in connections/)",
+            "description": "Connection of the database (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "app-db"
@@ -1192,7 +1192,7 @@
           },
           "connection": {
             "type": "string",
-            "description": "Connection of the API (a file in connections/) with base address and sign-in; empty: url is a full address",
+            "description": "Connection of the API (the name of a file \u003cname\u003e.connection.yaml) with base address and sign-in; empty: url is a full address",
             "format": "runnel-connection",
             "examples": [
               "shop-api"
@@ -1485,7 +1485,7 @@
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the mail server (a file in connections/)",
+            "description": "Connection of the mail server (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "mail"
@@ -1822,14 +1822,14 @@
       "kind": "action",
       "category": "network",
       "label": "Delete Files on Server",
-      "description": "Deletes files or folders on a server (SFTP, FTPS or FTP); output: the deleted paths",
+      "description": "Deletes files or folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the deleted paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the server (a file in connections/)",
+            "description": "Connection of the server (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "partner-sftp"
@@ -1837,12 +1837,13 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "path": {
             "type": "string",
-            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively",
+            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)",
             "examples": [
               "/outgoing/*.csv"
             ]
@@ -1893,14 +1894,14 @@
       "kind": "action",
       "category": "network",
       "label": "Download Files",
-      "description": "Downloads files or folders from a server (SFTP, FTPS or FTP); output: the downloaded files",
+      "description": "Downloads files or folders from a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the downloaded files",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the server (a file in connections/)",
+            "description": "Connection of the server (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "partner-sftp"
@@ -1908,12 +1909,13 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "source": {
             "type": "string",
-            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively",
+            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)",
             "examples": [
               "/outgoing/*.csv"
             ]
@@ -1973,14 +1975,14 @@
       "kind": "action",
       "category": "network",
       "label": "File Exists on Server",
-      "description": "Checks whether files or folders exist on a server (SFTP, FTPS or FTP); output: the matching paths",
+      "description": "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the server (a file in connections/)",
+            "description": "Connection of the server (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "partner-sftp"
@@ -1988,12 +1990,13 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "path": {
             "type": "string",
-            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively",
+            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)",
             "examples": [
               "/outgoing/*.csv"
             ]
@@ -2040,14 +2043,14 @@
       "kind": "action",
       "category": "network",
       "label": "List Files on Server",
-      "description": "Lists the files of a folder on a server (SFTP, FTPS or FTP); output: path, name, size, modified and folder of each entry",
+      "description": "Lists the files of a folder on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the server (a file in connections/)",
+            "description": "Connection of the server (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "partner-sftp"
@@ -2055,7 +2058,8 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "folder": {
@@ -2067,7 +2071,7 @@
           },
           "pattern": {
             "type": "string",
-            "description": "Names to include, with wildcards that match case-sensitively, e.g. *.csv",
+            "description": "Names to include, with wildcards that match case-sensitively (with m365 ignoring case), e.g. *.csv",
             "default": "*"
           },
           "recursive": {
@@ -2137,14 +2141,14 @@
       "kind": "action",
       "category": "network",
       "label": "Create Folder on Server",
-      "description": "Creates a folder with its parent folders on a server (SFTP, FTPS or FTP); output: the path",
+      "description": "Creates a folder with its parent folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the path",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the server (a file in connections/)",
+            "description": "Connection of the server (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "partner-sftp"
@@ -2152,7 +2156,8 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "path": {
@@ -2193,14 +2198,14 @@
       "kind": "action",
       "category": "network",
       "label": "Move Files on Server",
-      "description": "Moves or renames files or folders on a server (SFTP, FTPS or FTP); output: the new paths",
+      "description": "Moves or renames files or folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the new paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the server (a file in connections/)",
+            "description": "Connection of the server (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "partner-sftp"
@@ -2208,12 +2213,13 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "source": {
             "type": "string",
-            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively",
+            "description": "File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)",
             "examples": [
               "/outgoing/*.csv"
             ]
@@ -2268,14 +2274,14 @@
       "kind": "action",
       "category": "network",
       "label": "Upload Files",
-      "description": "Uploads files or folders to a server (SFTP, FTPS or FTP); output: the uploaded files",
+      "description": "Uploads files or folders to a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the uploaded files",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the server (a file in connections/)",
+            "description": "Connection of the server (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "partner-sftp"
@@ -2283,7 +2289,8 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "source": {
@@ -2342,14 +2349,14 @@
       "kind": "action",
       "category": "network",
       "label": "Wait for File on Server",
-      "description": "Waits until files exist on a server (SFTP, FTPS or FTP); output: the matching paths",
+      "description": "Waits until files exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the server (a file in connections/)",
+            "description": "Connection of the server (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "partner-sftp"
@@ -2357,12 +2364,13 @@
             "x-runnel-connection": [
               "sftp",
               "ftps",
-              "ftp"
+              "ftp",
+              "m365"
             ]
           },
           "path": {
             "type": "string",
-            "description": "File to wait for on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively",
+            "description": "File to wait for on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)",
             "examples": [
               "/outgoing/*.csv"
             ]
@@ -2436,6 +2444,7 @@
                 "name": {
                   "type": "string",
                   "description": "Name of the field; an existing field of the same name gets the new value",
+                  "format": "runnel-new-field",
                   "examples": [
                     "total"
                   ]
@@ -2446,7 +2455,8 @@
                   "format": "runnel-text",
                   "examples": [
                     "{{ record.price * record.quantity }}"
-                  ]
+                  ],
+                  "x-runnel-expressions": true
                 }
               },
               "required": [
@@ -2494,12 +2504,14 @@
                 "name": {
                   "type": "string",
                   "description": "Name of the field",
+                  "format": "runnel-new-field",
                   "examples": [
                     "source"
                   ]
                 },
                 "value": {
-                  "description": "Value of the field: text, number, true/false, or an expression evaluated once per run, e.g. {{ now() }}"
+                  "description": "Value of the field: text, number, true/false, or an expression evaluated once per run, e.g. {{ now() }}",
+                  "x-runnel-expressions": true
                 }
               },
               "required": [
@@ -2661,7 +2673,8 @@
             "description": "Expression that must be true for a record to pass, e.g. {{ record.amount \u003e 0 }}; a comparison with an empty value is false",
             "examples": [
               "{{ record.amount \u003e 0 }}"
-            ]
+            ],
+            "x-runnel-expressions": true
           },
           "else": {
             "type": "string",
@@ -2723,6 +2736,7 @@
                 "name": {
                   "type": "string",
                   "description": "Name of the field",
+                  "format": "runnel-new-field",
                   "examples": [
                     "status"
                   ]
@@ -2739,7 +2753,8 @@
           },
           "numberField": {
             "type": "string",
-            "description": "Name of a field for the number of the record, starting at 1; empty: none"
+            "description": "Name of a field for the number of the record, starting at 1; empty: none",
+            "format": "runnel-new-field"
           }
         },
         "required": [
@@ -2790,6 +2805,7 @@
                 "name": {
                   "type": "string",
                   "description": "Name of the new field",
+                  "format": "runnel-new-field",
                   "examples": [
                     "total"
                   ]
@@ -2865,11 +2881,20 @@
       "kind": "transform",
       "category": "output",
       "label": "Log",
-      "description": "Writes records to the run log and passes them on",
+      "description": "Writes records or a text per record to the run log and passes the records on",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "message": {
+            "type": "string",
+            "description": "Text to write instead of the record, evaluated for every written record; may span several lines and contain expressions in {{ … }}, e.g. {{ record.name }}. Empty: the record is written (fields)",
+            "format": "runnel-text",
+            "examples": [
+              "Customer {{ record.kdnr }}: {{ record.name }}"
+            ],
+            "x-runnel-expressions": true
+          },
           "level": {
             "type": "string",
             "description": "Log level of the messages",
@@ -2888,7 +2913,7 @@
           },
           "fields": {
             "type": "array",
-            "description": "Fields to write, in this order; empty: all fields",
+            "description": "Fields to write, in this order; empty: all fields. No effect with message",
             "items": {
               "type": "string",
               "format": "runnel-field"
@@ -2897,10 +2922,11 @@
         },
         "additionalProperties": false
       },
-      "example": "fields: [kdnr, name]\n",
+      "example": "message: \"Customer {{ record.kdnr }}: {{ record.name }}\"\nevery: 1000\n",
+      "recordErrors": true,
       "parallel": true,
-      "records": "Passes all records on unchanged to all data links; writes every n-th of them (every) to the run log.",
-      "errors": "Stops the pipeline only for an invalid level."
+      "records": "Passes all records on unchanged to all data links; writes every n-th of them (every) to the run log: the record (its fields) or, with message, the text.",
+      "errors": "A record whose message cannot be evaluated goes unchanged to the error link instead of the data links; without one, the pipeline stops. Stops the pipeline for an invalid level."
     },
     {
       "type": "core.map-values",
@@ -2922,7 +2948,8 @@
           },
           "as": {
             "type": "string",
-            "description": "Field for the result; empty: the field itself"
+            "description": "Field for the result; empty: the field itself",
+            "format": "runnel-new-field"
           },
           "values": {
             "type": "array",
@@ -3099,6 +3126,7 @@
                 "name": {
                   "type": "string",
                   "description": "Name of the field",
+                  "format": "runnel-new-field",
                   "examples": [
                     "amount"
                   ]
@@ -3186,6 +3214,7 @@
                 "as": {
                   "type": "string",
                   "description": "New name of the field; empty: the name stays",
+                  "format": "runnel-new-field",
                   "examples": [
                     "customerId"
                   ]
@@ -3233,6 +3262,7 @@
           "name": {
             "type": "string",
             "description": "Name of the field for the number; an existing field of the same name gets the number",
+            "format": "runnel-new-field",
             "examples": [
               "position"
             ]
@@ -3359,7 +3389,8 @@
             "type": "array",
             "description": "Fields for the parts, in order; more parts than fields stay together in the last one, missing parts are empty. Not with asRecords",
             "items": {
-              "type": "string"
+              "type": "string",
+              "format": "runnel-new-field"
             }
           },
           "asRecords": {
@@ -3368,7 +3399,8 @@
           },
           "numberField": {
             "type": "string",
-            "description": "With asRecords: field for the position of the part, starting at 1"
+            "description": "With asRecords: field for the position of the part, starting at 1",
+            "format": "runnel-new-field"
           },
           "keepEmpty": {
             "type": "boolean",
@@ -3459,7 +3491,8 @@
                 },
                 "as": {
                   "type": "string",
-                  "description": "Field for the value; empty: the name of the lookup field"
+                  "description": "Field for the value; empty: the name of the lookup field",
+                  "format": "runnel-new-field"
                 },
                 "default": {
                   "description": "Value when no lookup record matches; missing: an empty value"
@@ -3540,7 +3573,8 @@
                   "format": "runnel-text",
                   "examples": [
                     "{{ record.amount \u003e 0 }}"
-                  ]
+                  ],
+                  "x-runnel-expressions": true
                 },
                 "to": {
                   "type": "string",
@@ -3652,6 +3686,7 @@
                 "name": {
                   "type": "string",
                   "description": "Name of the field",
+                  "format": "runnel-new-field",
                   "examples": [
                     "amount"
                   ]
@@ -3725,10 +3760,11 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "CSV file to write, relative to the project folder or absolute",
+            "description": "CSV file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.csv",
             "examples": [
               "C:\\out\\orders.csv"
-            ]
+            ],
+            "x-runnel-expressions": true
           },
           "delimiter": {
             "type": "string",
@@ -3821,7 +3857,7 @@
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the database (a file in connections/)",
+            "description": "Connection of the database (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "app-db"
@@ -3882,7 +3918,8 @@
                 },
                 "as": {
                   "type": "string",
-                  "description": "Field for the value; empty: the name of the column"
+                  "description": "Field for the value; empty: the name of the column",
+                  "format": "runnel-new-field"
                 },
                 "default": {
                   "description": "Value when no row matches; missing: an empty value"
@@ -3961,7 +3998,7 @@
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the database (a file in connections/)",
+            "description": "Connection of the database (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "app-db"
@@ -4019,7 +4056,7 @@
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the database (a file in connections/)",
+            "description": "Connection of the database (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "app-db"
@@ -4083,7 +4120,7 @@
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the database (a file in connections/)",
+            "description": "Connection of the database (the name of a file \u003cname\u003e.connection.yaml)",
             "format": "runnel-connection",
             "examples": [
               "app-db"
@@ -4206,6 +4243,7 @@
                 "name": {
                   "type": "string",
                   "description": "Name of the field",
+                  "format": "runnel-new-field",
                   "examples": [
                     "amount"
                   ]
@@ -4279,10 +4317,11 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Workbook to write (.xlsx or .xlsm), relative to the project folder or absolute",
+            "description": "Workbook to write (.xlsx or .xlsm), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xlsx",
             "examples": [
               "out/orders.xlsx"
-            ]
+            ],
+            "x-runnel-expressions": true
           },
           "sheet": {
             "type": "string",
@@ -4545,6 +4584,7 @@
                 "name": {
                   "type": "string",
                   "description": "Name of the field",
+                  "format": "runnel-new-field",
                   "examples": [
                     "amount"
                   ]
@@ -4615,10 +4655,11 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "JSON or NDJSON file to write, relative to the project folder or absolute",
+            "description": "JSON or NDJSON file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.json",
             "examples": [
               "out/orders.json"
-            ]
+            ],
+            "x-runnel-expressions": true
           },
           "format": {
             "type": "string",
@@ -4718,6 +4759,7 @@
                 "name": {
                   "type": "string",
                   "description": "Name of the field",
+                  "format": "runnel-new-field",
                   "examples": [
                     "amount"
                   ]
@@ -4791,10 +4833,11 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "XML file to write (UTF-8), relative to the project folder or absolute",
+            "description": "XML file to write (UTF-8), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xml",
             "examples": [
               "out/orders.xml"
-            ]
+            ],
+            "x-runnel-expressions": true
           },
           "root": {
             "type": "string",
@@ -4880,6 +4923,8 @@
       "type": "ftp",
       "label": "FTP",
       "description": "A server for file transfer over FTP without encryption; only with insecure: true",
+      "category": "network",
+      "icon": "server",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4933,12 +4978,17 @@
           "user"
         ],
         "additionalProperties": false
-      }
+      },
+      "example": "# legacy-ftp.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Old FTP server in the plant network\ntype: ftp\nwith:\n  host: ftp.plant.local\n  insecure: true\n  user: runnel\n  password: ${secret:legacy-ftp-password}\n",
+      "errors": "Fails without insecure: true (use ftps if the server offers TLS), and when the server does not answer within timeout or refuses the sign-in (user or password).",
+      "test": "Connects without encryption (only with insecure: true), signs in and lists the start folder. Nothing is written."
     },
     {
       "type": "ftps",
       "label": "FTPS",
       "description": "A server for file transfer over FTP with TLS",
+      "category": "network",
+      "icon": "server",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5012,12 +5062,17 @@
           "user"
         ],
         "additionalProperties": false
-      }
+      },
+      "example": "# partner-ftps.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: FTPS server of the partner\ntype: ftps\nwith:\n  host: ftp.example.com\n  tls: explicit\n  user: runnel\n  password: ${secret:partner-ftps-password}\n",
+      "errors": "Fails when the certificate of the server is not trusted by the system and fingerprint is not set, naming the SHA256 fingerprint of the certificate to check with the administrator of the server, and when the certificate does not match fingerprint. Also fails when the server does not answer within timeout, does not offer AUTH TLS (tls: explicit) or refuses the sign-in.",
+      "test": "Connects, starts TLS, checks the certificate (trusted by the system or matching fingerprint), signs in and lists the start folder. Nothing is written."
     },
     {
       "type": "http",
       "label": "HTTP API",
       "description": "An HTTP API with its base address and sign-in, e.g. a REST API",
+      "category": "network",
+      "icon": "globe",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5180,12 +5235,104 @@
           "baseUrl"
         ],
         "additionalProperties": false
-      }
+      },
+      "example": "# shop-api.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: REST API of the shop\ntype: http\nwith:\n  baseUrl: https://api.example.com/v1/\n  headers:\n    Accept: application/json\n  auth: bearer\n  token: ${secret:shop-api-token}\n",
+      "errors": "Fails when baseUrl is no http:// or https:// address, a field of the chosen auth is missing (e.g. token for bearer), a sign-in would be sent unencrypted over http:// to another computer, the certificate of the server is not trusted, or with oauth2 tokenUrl is no https:// address or the token request is refused. Requests to another host than that of baseUrl are refused, so that the sign-in goes nowhere else.",
+      "test": "Sends GET to baseUrl with the headers and the sign-in of the connection (with oauth2 after getting a token). Any answer counts as reached, except 401 and 403: the API refused the sign-in."
+    },
+    {
+      "type": "m365",
+      "label": "Microsoft 365",
+      "description": "SharePoint Online or OneDrive through Microsoft Graph, signed in as an application",
+      "category": "network",
+      "icon": "server",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "tenant": {
+            "type": "string",
+            "description": "Tenant in Microsoft Entra (ID or domain, e.g. contoso.onmicrosoft.com)",
+            "examples": [
+              "contoso.onmicrosoft.com"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Application (client) ID of the registered application",
+            "examples": [
+              "00000000-0000-0000-0000-000000000000"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "Client secret of the application; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-group": "Sign-in"
+          },
+          "site": {
+            "type": "string",
+            "description": "SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host",
+            "examples": [
+              "contoso.sharepoint.com/sites/finance"
+            ],
+            "x-runnel-group": "Files"
+          },
+          "library": {
+            "type": "string",
+            "description": "Document library of the site by its name, e.g. Documents or Shared Documents; empty: the default library of the site",
+            "examples": [
+              "Documents"
+            ],
+            "x-runnel-group": "Files"
+          },
+          "user": {
+            "type": "string",
+            "description": "User whose OneDrive is used instead of a site, as mail address or ID",
+            "examples": [
+              "reports@contoso.com"
+            ],
+            "x-runnel-group": "Files"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time to get a token and find the library or OneDrive",
+            "format": "runnel-duration",
+            "default": "15s",
+            "x-runnel-group": "More"
+          },
+          "graphUrl": {
+            "type": "string",
+            "description": "Address of Microsoft Graph for a national cloud (https://)",
+            "default": "https://graph.microsoft.com/v1.0/",
+            "x-runnel-group": "More"
+          },
+          "loginUrl": {
+            "type": "string",
+            "description": "Address of the sign-in for a national cloud (https://)",
+            "default": "https://login.microsoftonline.com/",
+            "x-runnel-group": "More"
+          }
+        },
+        "required": [
+          "tenant",
+          "clientId",
+          "clientSecret"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# sharepoint.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Document library of the finance site\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n  clientSecret: ${secret:m365-client-secret}\n  site: contoso.sharepoint.com/sites/finance\n  library: Documents\n",
+      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when both or neither of site and user are set, and when Microsoft Graph does not answer within timeout.",
+      "test": "Gets a token, finds the document library of site (or the OneDrive of user) and lists its top folder. Nothing is written."
     },
     {
       "type": "postgres",
       "label": "PostgreSQL",
       "description": "A PostgreSQL database",
+      "category": "database",
+      "icon": "database",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5254,12 +5401,17 @@
           "user"
         ],
         "additionalProperties": false
-      }
+      },
+      "example": "# shop-db.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Database of the shop\ntype: postgres\nwith:\n  host: db01.example.local\n  database: shop\n  user: runnel\n  password: ${secret:shop-db-password}\n",
+      "errors": "Fails when the server does not answer within timeout, user or password are refused, the database does not exist, or the server offers no TLS while sslMode is not disable. With verify-full (the default) and verify-ca the certificate of the server must be trusted; verify-full also checks that it names host.",
+      "test": "Connects and signs in like a run, then pings the server and reads its version. Nothing is written."
     },
     {
       "type": "sftp",
       "label": "SFTP",
       "description": "A server for file transfer over SSH",
+      "category": "network",
+      "icon": "server",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5327,12 +5479,17 @@
           "user"
         ],
         "additionalProperties": false
-      }
+      },
+      "example": "# partner-sftp.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: SFTP server of the partner\ntype: sftp\nwith:\n  host: sftp.example.com\n  hostKey: SHA256:ExampleFingerprintOfTheServerHostKeyAbcdefg\n  user: runnel\n  privateKey: ${secret:partner-sftp-key}\n",
+      "errors": "Fails without hostKey, naming the fingerprint of the server to check with its administrator, and when the host key does not match hostKey; Runnel never trusts a host key on first use. Also fails when the server does not answer within timeout, the sign-in is refused (user, password or key), neither password nor privateKey is set, privateKey is no PEM key or needs passphrase, or the server offers no SFTP.",
+      "test": "Connects, checks the host key against hostKey, signs in and lists the start folder; without hostKey it names the fingerprint of the server. Nothing is written."
     },
     {
       "type": "smtp",
       "label": "SMTP",
       "description": "A mail server for sending mails",
+      "category": "network",
+      "icon": "mail",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5469,12 +5626,17 @@
           "host"
         ],
         "additionalProperties": false
-      }
+      },
+      "example": "# mail.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Office 365 mailbox that sends the reports\ntype: smtp\nwith:\n  host: smtp.office365.com\n  auth: oauth2\n  user: reports@example.com\n  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n  clientSecret: ${secret:smtp-client-secret}\n  from: Reports \u003creports@example.com\u003e\n",
+      "errors": "Fails when the server does not answer within timeout, does not offer STARTTLS (tls: starttls), has a certificate that is not trusted, offers no sign-in or refuses it, and with oauth2 when user, clientId, clientSecret or tenant (or tokenUrl) is missing or the token request is refused. A password or token is never sent unencrypted (tls: none) to another computer.",
+      "test": "Connects, starts TLS as set in tls and signs in (with oauth2 after getting a token), then ends the dialog. No mail is sent."
     },
     {
       "type": "sqlite",
       "label": "SQLite",
       "description": "A database in a single file, e.g. for local data and tests",
+      "category": "database",
+      "icon": "database-file",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5498,12 +5660,17 @@
           "path"
         ],
         "additionalProperties": false
-      }
+      },
+      "example": "# shop.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Orders of the shop\ntype: sqlite\nwith:\n  path: data/shop.db\n",
+      "errors": "Fails when the folder of the database file cannot be created, the file is not an SQLite database or, with readOnly: true, does not exist. A locked database is waited for up to 5 seconds.",
+      "test": "Opens the database file and reads the version of SQLite. A file that does not exist yet is reported, not created; a run creates it."
     },
     {
       "type": "sqlserver",
       "label": "SQL Server",
       "description": "A Microsoft SQL Server database, with a user or with the Windows account Runnel runs as",
+      "category": "database",
+      "icon": "database",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5578,7 +5745,10 @@
           "database"
         ],
         "additionalProperties": false
-      }
+      },
+      "example": "# erp-db.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: ERP database\ntype: sqlserver\nwith:\n  host: db01.example.local\n  database: ERP\n  user: runnel\n  password: ${secret:erp-db-password}\n",
+      "errors": "Fails when the server does not answer within timeout, the login is refused, the database cannot be opened or the certificate of the server is not trusted (unless trustServerCertificate: true), and when both port and instance are set. Without user the Windows account Runnel runs as signs in, which works only on Windows.",
+      "test": "Connects and signs in like a run, then pings the server and reads its version. Nothing is written."
     }
   ]
 }
