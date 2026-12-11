@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -13,19 +11,7 @@ import (
 	"github.com/runnelhq/runnel/internal/transforms"
 )
 
-// runPipeline runs a pipeline file (roadmap S13b) with the same flags and exit codes as a workflow.
-func runPipeline(ctx context.Context, out, errOut io.Writer, file string, opts runOptions) error {
-	r, err := preparePipelineRun(out, errOut, file, opts)
-	if err != nil {
-		if _, ok := errors.AsType[errExitCode](err); !ok {
-			_, _ = fmt.Fprintln(errOut, "Error:", err)
-		}
-		r.onError(ctx, errOut) // r is set if the failure has an error workflow
-		return errExitCode(exitNotRun)
-	}
-	return r.execute(ctx, errOut)
-}
-
+// preparePipelineRun prepares a pipeline file (roadmap S13b) like prepareRun a workflow.
 func preparePipelineRun(out, errOut io.Writer, file string, opts runOptions) (*cliRun, error) {
 	params, err := checkRunOptions(out, opts)
 	if err != nil {

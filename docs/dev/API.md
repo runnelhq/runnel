@@ -368,6 +368,33 @@ Läufe liegen **nur im Speicher**: die letzten 100, dazu die letzten 100 von HTT
 `history: errors` nur, wenn sie gescheitert sind, mit `history: none` gar nicht), laufende werden nie verworfen. Beim Beenden des Servers (Strg+C)
 werden laufende Läufe abgebrochen. Die dauerhafte Historie folgt mit S26 (zurückgestellt, siehe Backlog der Roadmap), ohne dass sich diese API ändert.
 
+### Ergebnis von `runnel run --json`
+
+`runnel run --json` (S118) schreibt nach dem Lauf – und nach einem Fehler-Workflow – **ein** JSON-Objekt auf stdout,
+im Format von `GET /runs/{id}` (oben: `Run` mit `actions` und `log`); das Log geht auf stderr. Outputs sind wie im Lauf
+maskiert. Sind Outputs und Parameter zusammen größer als 1 MiB, entfallen sie wie in der Historie, und `error` nennt
+das (`outputs and parameters not shown: more than 1048576 bytes`), auch bei `status` `succeeded`. Der Exit-Code
+bleibt (`0`, `1`, `2`, `130`).
+
+Konnte der Lauf nicht starten (Exit-Code `2`: Fehler in Dateien, fehlende Parameter, falscher Aufruf), lautet das
+Objekt:
+
+```json
+{
+  "path": "workflows/import.workflow.yaml",
+  "kind": "workflow",
+  "status": "notStarted",
+  "error": "the file has 1 error(s)",
+  "problems": [
+    { "file": "workflows/import.workflow.yaml", "line": 17, "column": 27, "path": "$.links[1].to", "severity": "error",
+      "message": "link #2 (download → imprt): unknown action \"imprt\" (did you mean \"import\"?)" }
+  ]
+}
+```
+
+`path` ist die Datei wie angegeben, `problems` (Format wie `/validate`) gibt es nur bei Fehlern in Dateien. Beide
+Formate sind Zusagen nach [ADR 0029](../adr/0029-stabilitaet-versionen.md); neue Felder können dazukommen.
+
 ## Daten je Schritt (`/runs/{id}/steps`)
 
 Seit E23a hält der Server für den **letzten im Editor gestarteten Lauf** eines Workflows (`POST /runs` mit `path`, ohne

@@ -18,7 +18,7 @@ const runTriggerCLI = "cli"
 
 // checkRunOptions checks the options of "runnel run" before anything is loaded.
 func checkRunOptions(out io.Writer, opts runOptions) (map[string]string, error) {
-	params, err := parseParams(opts.params)
+	params, err := runParams(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -68,6 +68,10 @@ type cliRun struct {
 	projectDir string
 	file       string
 	failure    *runs.Failure
+	// detail is the state of the run when it ended; nil if it did not start.
+	detail *runs.Detail
+	// launchErr is why it did not start.
+	launchErr error
 }
 
 // newCLIRun chooses which runs are kept (--history, else settings.history.cli, else
@@ -123,6 +127,7 @@ func (r *cliRun) launch(ctx context.Context, errOut io.Writer) error {
 	defer r.close()
 	run, err := r.m.Launch(r.pend)
 	if err != nil {
+		r.launchErr = err
 		_, _ = fmt.Fprintln(errOut, "Error:", err)
 		return errExitCode(exitNotRun)
 	}
@@ -131,6 +136,7 @@ func (r *cliRun) launch(ctx context.Context, errOut io.Writer) error {
 	// Not Wait by id: a run whose history drops it (errors, none) may already have
 	// ended and left memory, and would be reported as failed.
 	d, _ := r.m.WaitLaunched(context.Background(), r.pend)
+	r.detail = &d
 	switch d.Status {
 	case workflow.Succeeded:
 		return nil
