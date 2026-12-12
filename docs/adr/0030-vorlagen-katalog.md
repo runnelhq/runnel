@@ -1,6 +1,6 @@
 # ADR 0030: Vorlagen aus einem Katalog
 
-- **Status:** Vorgeschlagen
+- **Status:** Angenommen (2026-12-12, siehe Nachtrag)
 - **Datum:** 2026-11-30
 - **Bezug:** [ADR 0019 – Plugin-Protokoll](0019-plugin-protokoll.md) (Freigabe fremder Inhalte),
   [ADR 0020 – Relative Pfade](0020-relative-pfade.md), [ADR 0029 – Stabilität und Versionen](0029-stabilitaet-versionen.md);
@@ -46,6 +46,8 @@ webhook-github/
     workflows/github-push.workflow.yaml
   …
 ```
+
+*(Nachtrag 2026-12-12: Pfade unter `files/` enthalten `{name}`, Format von `index.json` mit `format` – siehe unten.)*
 
 `index.json` nennt je Vorlage `id`, `name`, `description` (englisch, ADR 0015), `kind` (`workflow`, `pipeline` oder
 `solution` für mehrere Dateien), `minVersion` (kleinste Runnel-Version, die alle verwendeten Bausteine und Felder kennt)
@@ -173,3 +175,25 @@ nichts ausgeführt wird, bevor der Benutzer die Datei geprüft und gestartet hat
   eine Signatur folgt als Nachtrag, ohne das Format von `index.json` zu brechen (zusätzliches Feld bzw. Datei daneben).
 - **Option des Servers:** Name (z. B. `--templates-url`) und ob sie in den Einstellungen des Windows-Dienstes steht, wird
   bei der Umsetzung festgelegt; bis dahin gilt `RUNNEL_TEMPLATES_URL`.
+
+## Nachtrag 2026-12-12 (Annahme, E32)
+
+Angenommen vom Maintainer. Der Katalog [`runnelhq/templates`](https://github.com/runnelhq/templates) steht und setzt
+die Entscheidung um; seine README ist die Referenz für Format und Regeln. Präzisierungen gegenüber dem Text oben:
+
+- **ADR 0032:** Jede YAML-Datei einer Vorlage ist ein Baustein `<name>.<art>.yaml`; der Name des Bausteins ist der
+  Dateiname, ein Feld `name` gibt es nicht. Jeder Pfad enthält `{name}` (z. B. `workflows/{name}.workflow.yaml`),
+  Verweise zwischen den Dateien laufen über Namen (`workflow: "{name}"`, `connection: "{name}"`), nie über Pfade. Der
+  Ordner ist frei; die Vorlagen nutzen die Ordner, die `runnel init` vorschlägt. Erlaubte Namen für `{name}`:
+  Kleinbuchstaben, Ziffern und einzelne Bindestriche, mit einem Buchstaben am Anfang, höchstens 40 Zeichen; `{name}`
+  wird nicht ersetzt, wenn es an eine weitere Klammer grenzt (`{{name}}` bleibt ein Ausdruck).
+- **`index.json`:** hat ein Feld `format` (zunächst `1`); ein Runnel, das das Format nicht kennt, bietet den Katalog
+  nicht an. `files` nennt alle Dateien des Ordners einer Vorlage, auch `template.yaml` und `recipe.md`. Neue Felder
+  kommen additiv dazu (ADR 0029), z. B. später die Signatur.
+- **Zusammengesetzte Bausteine** ([ZUSAMMENGESETZTE-BAUSTEINE.md](../ZUSAMMENGESETZTE-BAUSTEINE.md), Punkt 10):
+  Vorlagen dürfen `.action.yaml`- und `.transform.yaml`-Dateien mitbringen, sobald Runnel sie kennt (über
+  `minVersion`); das ist eine Erweiterung der Regeln im Katalog, keine Änderung dieser ADR.
+- **Tag `v1`:** wird im Katalog spätestens mit dem Release von `v1.0.0` gesetzt; bis dahin prüft die CI des Katalogs
+  gegen Vorabversionen.
+- **Umsetzung in Runnel** geteilt in E32a (Server: holen, prüfen, zwischenspeichern, anlegen), E32b (Mockup) und E32c
+  (Editor); siehe [Issue 498](https://github.com/runnelhq/runnel/issues/498). Die Signatur von `index.json` bleibt „Später“.
