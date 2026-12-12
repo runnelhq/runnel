@@ -1,6 +1,6 @@
 # ADR 0030: Vorlagen aus einem Katalog
 
-- **Status:** Angenommen (2026-12-12, siehe Nachtrag)
+- **Status:** Angenommen (2026-12-12, siehe Nachträge)
 - **Datum:** 2026-11-30
 - **Bezug:** [ADR 0019 – Plugin-Protokoll](0019-plugin-protokoll.md) (Freigabe fremder Inhalte),
   [ADR 0020 – Relative Pfade](0020-relative-pfade.md), [ADR 0029 – Stabilität und Versionen](0029-stabilitaet-versionen.md);
@@ -92,6 +92,8 @@ Eine Vorlage erzeugt eine Datei (Workflow oder Pipeline) **oder eine ganze Lösu
 Pipelines, Trigger, Connections, Environments, Skripte unter `scripts/` und Markdown-Dokumente. Die Pfade in
 `template.yaml` sind relativ zum Projekt (ADR 0020) und dürfen einen Namen enthalten, den der Benutzer beim Anlegen
 wählt (`{name}`, z. B. `workflows/{name}.workflow.yaml`), damit eine Vorlage mehrmals angelegt werden kann.
+
+*(Nachtrag 2026-12-12, Lösungen: keine Environments in Vorlagen; Connections immer neu, Umstellen von Hand – siehe unten.)*
 
 - **Nichts wird überschrieben:** Gibt es eine Zieldatei schon, zeigt der Dialog das vor dem Anlegen; der Benutzer wählt
   einen anderen Namen. Angelegt wird nur ganz oder gar nicht.
@@ -197,3 +199,25 @@ die Entscheidung um; seine README ist die Referenz für Format und Regeln. Präz
   holt erst ab dieser Version Vorlagen. Bis dahin prüft die CI des Katalogs gegen Vorabversionen und Releases.
 - **Umsetzung in Runnel** geteilt in E32a (Server: holen, prüfen, zwischenspeichern, anlegen), E32b (Mockup) und E32c
   (Editor); siehe [Issue 498](https://github.com/runnelhq/runnel/issues/498). Die Signatur von `index.json` bleibt „Später“.
+
+## Nachtrag 2026-12-12 (Lösungen, E32)
+
+Der Katalog besteht bisher nur aus Lösungen (`kind: solution`, mehrere Dateien im Ordner `{name}/`). Präzisierungen für
+die Umsetzung (E32a–c):
+
+- **Einstieg:** Der Haupteinstieg im Editor ist „New from template…“ (Explorer und Menü) mit Vorlagen und Lösungen;
+  „New workflow“ und „New pipeline“ verweisen zusätzlich auf die Vorlagen ihrer Art. Abschnitt 5 bleibt inhaltlich
+  gleich.
+- **Connections einer Lösung** werden immer neu angelegt (`{name}.connection.yaml`). Wer eine vorhandene Connection
+  nutzen will, stellt die Verweise nach dem Anlegen von Hand um (Umbenennen mit Verweisen bzw. Feld `connection`) und
+  löscht die neue Datei. Eine Wahl „Use existing“ im Dialog ist eine spätere Ausbaustufe (E47,
+  [Issue 637](https://github.com/runnelhq/runnel/issues/637)); bis dahin bleibt es bei „keine Eingaben außer dem Namen“.
+- **Secrets und Variablen mit festen Namen** (z. B. `${secret:GITHUB_TOKEN}`, `${GITHUB_URL}`) teilen sich alle
+  Instanzen einer Lösung im Projekt; das ist gewollt (derselbe Dienst, ein Zugang). Die Vorschau zeigt je Secret und
+  Variable, ob es schon gesetzt bzw. in `project.yaml` vorhanden ist; vorhandene Variablen werden weiterhin nie geändert.
+- **Keine Environments in Vorlagen:** Environments gelten für das ganze Projekt (`dev`, `prod`) und passen nicht zu
+  `{name}`. Abweichend von Abschnitt 5 bietet Runnel eine Vorlage mit `.environment.yaml` nicht an; Werte je Environment
+  kommen über `variables`. Die Regel wird im Katalog ergänzt.
+- **Nach dem Anlegen** zeigt der Explorer den neuen Ordner, der Editor öffnet die Hauptdatei und zeigt das Rezept. Die
+  Hauptdatei ist der erste Workflow in `files`, sonst die erste Pipeline; ein eigenes Feld in `template.yaml` ist nicht
+  nötig.
