@@ -88,6 +88,9 @@ test("suggests names after {{ and inserts them", async ({ page }) => {
   await page.waitForTimeout(100); // see interactionDelay below
   await page.keyboard.press("Enter");
   await expect(message(page)).toHaveText("Checking ${TARGET} {{ params.ORDERS }}");
+  // A check of the text while it was typed (e.g. "{{ par }}": unknown name) may still mark a part of
+  // it and split the highlighting; the check after the pause removes the mark.
+  await expect(message(page).locator(".rx-error, .rx-bracket")).toHaveCount(0);
   await expect(message(page).locator(".rx-root")).toHaveText("params");
 
   // Leaving the field applies it (Enter adds a line: the message may span several lines).
