@@ -193,7 +193,7 @@ die Entscheidung um; seine README ist die Referenz für Format und Regeln. Präz
 - **Zusammengesetzte Bausteine** ([ZUSAMMENGESETZTE-BAUSTEINE.md](../ZUSAMMENGESETZTE-BAUSTEINE.md), Punkt 10):
   Vorlagen dürfen `.action.yaml`- und `.transform.yaml`-Dateien mitbringen, sobald Runnel sie kennt (über
   `minVersion`); das ist eine Erweiterung der Regeln im Katalog, keine Änderung dieser ADR.
-- **Tag `v1`:** wird im Katalog spätestens mit dem Release von `v1.0.0` gesetzt; bis dahin prüft die CI des Katalogs
-  gegen Vorabversionen.
+- **Tag `v1`:** wird im Katalog spätestens mit dem Release gesetzt, das E32a enthält (geplant 1.1); `runnel serve`
+  holt erst ab dieser Version Vorlagen. Bis dahin prüft die CI des Katalogs gegen Vorabversionen und Releases.
 - **Umsetzung in Runnel** geteilt in E32a (Server: holen, prüfen, zwischenspeichern, anlegen), E32b (Mockup) und E32c
   (Editor); siehe [Issue 498](https://github.com/runnelhq/runnel/issues/498). Die Signatur von `index.json` bleibt „Später“.
