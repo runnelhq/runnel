@@ -29,6 +29,15 @@ in `internal/cli/testdata/contract/`:
 | `catalog.golden.json` | `runnel catalog --json` (wie `runnel-catalog.json` im Release und `GET /api/v1/catalog`) |
 | `catalog-expressions.golden.json` | `runnel catalog --expressions --json` (wie `runnel-expressions.json`) |
 | `schema-project.golden.json`, `schema-environment.golden.json`, `schema-trigger.golden.json`, `schema-connection.golden.json`, `schema-plugin.golden.json` | `runnel schema <art>` |
+| `cli-run.golden.json`, `cli-run-not-started.golden.json` | `runnel run --json` (Lauf beendet bzw. nicht gestartet) |
+| `cli-runs.golden.json`, `cli-runs-detail.golden.json` | `runnel runs --json` und `runnel runs --json <id>` |
+| `cli-health.golden.json` | `runnel health --json` (wie `GET /api/v1/health`) |
+| `cli-version.golden.json` | `runnel version --json` |
+| `cli-service-install.golden.json`, `cli-service-status.golden.json` | `runnel service install --json`, `runnel service status --json` |
+| `cli-secret-copy.golden.json` | `runnel secret copy --json` |
+
+Die Dateien `cli-*` erzeugt `TestCLIOutputGoldens` (`internal/cli/contract_cli_test.go`) aus den Typen, die die
+Befehle ausgeben, mit einem Beispielwert in jedem Feld; `TestCLIOutputGoldensComplete` meldet ein neues Feld ohne Wert.
 
 Der Test meldet mit JSON-Pfad, wenn gegenüber der Basis
 - ein Schlüssel fehlt (z. B. ein Feld, eine Action, eine Funktion, ein Standardwert),
@@ -36,6 +45,9 @@ Der Test meldet mit JSON-Pfad, wenn gegenüber der Basis
 - ein `type` oder `default` einen anderen Wert hat,
 - ein Wert aus `enum` oder `x-runnel-connection` fehlt,
 - ein Feld neu in `required` steht.
+
+Bei den Ausgaben der CLI (`cli-*`) zählen nur Schlüssel und JSON-Typen: Die Werte sind Beispiele, und neue Werte
+regelt der Nachtrag „Unbekannte Werte in Ausgaben“ von ADR 0029.
 
 Neue Schlüssel, Typen, Felder und Werte sind erlaubt, ebenso geänderte Texte. Frei sind auch `example`, `examples`,
 `limits`, `x-runnel-only` und `x-runnel-group` (Hilfe und Anzeige im Editor). Listen von Objekten werden nach `name`
@@ -46,7 +58,7 @@ bzw. `type` verglichen, nicht nach ihrer Reihenfolge.
 
 ```bash
 cp internal/cli/testdata/catalog.golden.json internal/cli/testdata/catalog-expressions.golden.json \
-   internal/cli/testdata/schema-*.golden.json internal/cli/testdata/contract/
+   internal/cli/testdata/schema-*.golden.json internal/cli/testdata/cli-*.golden.json internal/cli/testdata/contract/
 ```
 
 `go test ./internal/cli -update` ändert die Basis nicht. Ein PR, der den Test rot macht, bricht eine Zusage: Das Feld

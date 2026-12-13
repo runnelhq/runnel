@@ -155,7 +155,8 @@ dauerhafter Mechanismus für umbenannte Felder; Test für Golden-Dateien gegen d
 - Basis in `internal/cli/testdata/contract/`: `catalog.golden.json`, `catalog-expressions.golden.json`,
   `schema-project.golden.json`, `schema-environment.golden.json`, `schema-trigger.golden.json`,
   `schema-connection.golden.json`, `schema-plugin.golden.json`. Weitere JSON-Ausgaben der CLI (`version`, `runs`,
-  `health` mit `--json`) haben keine Golden-Datei und werden von ihren Tests feldweise geprüft.
+  `health` mit `--json`) haben keine Golden-Datei und werden von ihren Tests feldweise geprüft. *(Überholt, siehe
+  Nachtrag 2026-12-13: Die JSON-Ausgaben der CLI gehören zur Basis.)*
 - `TestContractGoldens` (`internal/cli/contract_test.go`): Jeder Pfad der Basis besteht mit gleichem JSON-Typ; `type`
   und `default` behalten ihren Wert; Werte aus `enum` und `x-runnel-connection` bleiben; kein Feld kommt zu `required`
   hinzu. Frei sind Texte sowie `example`, `examples`, `limits`, `x-runnel-only`, `x-runnel-group`. Listen von Objekten
@@ -232,3 +233,14 @@ unterscheiden wir offene und geschlossene Wertemengen.
 - Labels der Metriken regelt der Nachtrag S43b; neue Werte dort sind schon additiv.
 - `docs/dev/API.md` fasst das in den Grundsätzen zusammen (Zeile „Werte“) und kennzeichnet die geschlossenen
   Wertemengen dort, wo sie beschrieben sind. Was nicht als geschlossen gekennzeichnet ist, ist offen.
+
+## Nachtrag 2026-12-13: JSON-Ausgaben der CLI in der Basis (#620)
+
+- Die Basis in `internal/cli/testdata/contract/` umfasst auch die JSON-Ausgaben der CLI: je Befehl mit `--json` eine
+  Datei `cli-*.golden.json` (`run`, `runs`, `health`, `version`, `service install`, `service status`, `secret copy`).
+  `TestCLIOutputGoldens` erzeugt sie aus den Typen, die die Befehle ausgeben, mit einem Beispielwert in jedem Feld.
+- Verglichen werden nur Schlüssel und JSON-Typen. `type`, `default` und Werte in Listen sind in diesen Dateien
+  Beispiele; neue Werte regelt der Nachtrag „Unbekannte Werte in Ausgaben“. Geschlossene Wertemengen prüft der Test
+  nicht, sie sind in `docs/dev/API.md` beschrieben.
+- Erste Basis ist der Stand von `v1.0.0-rc.2`, an dem sich bis `v1.0.0` nichts an den Ausgaben ändert; der Release
+  von 1.0 erneuert sie wie die übrigen Dateien.

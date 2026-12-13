@@ -1,0 +1,16 @@
+{
+  "path": "workflows/import.workflow.yaml",
+  "kind": "workflow",
+  "status": "notStarted",
+  "error": "the file has 1 error(s)",
+  "problems": [
+    {
+      "file": "workflows/import.workflow.yaml",
+      "line": 4,
+      "column": 9,
+      "path": "$.actions[0].with",
+      "severity": "error",
+      "message": "unknown field \"sorce\""
+    }
+  ]
+}

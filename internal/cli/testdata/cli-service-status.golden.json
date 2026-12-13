@@ -1,0 +1,15 @@
+{
+  "name": "runnel",
+  "displayName": "Runnel",
+  "description": "Runnel triggers",
+  "state": "running",
+  "start": "automatic",
+  "account": "NT SERVICE\\runnel",
+  "command": "\"C:\\Program Files\\Runnel\\runnel.exe\" service run",
+  "program": "C:\\Program Files\\Runnel\\runnel.exe",
+  "project": "D:\\flows",
+  "options": {
+    "port": "7400"
+  },
+  "log": "C:\\ProgramData\\runnel\\logs\\runnel.log"
+}

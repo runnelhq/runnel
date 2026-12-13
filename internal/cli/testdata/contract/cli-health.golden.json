@@ -1,0 +1,66 @@
+{
+  "status": "degraded",
+  "version": "v1.0.0",
+  "uptimeSeconds": 7384,
+  "startedAt": "2026-12-15T08:00:00Z",
+  "project": {
+    "name": "flows",
+    "dir": "D:\\flows"
+  },
+  "checks": [
+    {
+      "name": "triggers",
+      "status": "degraded",
+      "message": "1 trigger file with errors"
+    }
+  ],
+  "scheduler": {
+    "running": true,
+    "off": true,
+    "environment": "prod",
+    "triggers": 3,
+    "active": 2,
+    "inactive": 1,
+    "problems": [
+      {
+        "file": "triggers/bad.trigger.yaml",
+        "line": 4,
+        "column": 9,
+        "path": "$.with",
+        "severity": "error",
+        "message": "workflow \"x\" does not exist"
+      }
+    ]
+  },
+  "runs": {
+    "running": 1,
+    "lastFailed": {
+      "id": "01JD",
+      "time": "2026-12-15T08:01:00Z",
+      "path": "workflows/import.workflow.yaml",
+      "trigger": "cron:nightly",
+      "error": "boom"
+    },
+    "onErrorQueue": 1
+  },
+  "history": {
+    "enabled": true,
+    "path": "C:\\ProgramData\\runnel\\history",
+    "writable": true,
+    "sizeBytes": 1024,
+    "error": "disk full"
+  },
+  "disk": {
+    "path": "C:\\ProgramData",
+    "freeBytes": 1,
+    "totalBytes": 2,
+    "error": "not readable"
+  },
+  "listener": {
+    "configured": "0.0.0.0:7443",
+    "running": true,
+    "address": "0.0.0.0:7443",
+    "tls": true,
+    "notAfter": "2026-12-15T08:03:00Z"
+  }
+}
