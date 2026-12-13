@@ -69,3 +69,20 @@ Bruch wartet auf die nächste Major-Version.
 Release Candidate, wurde sie erneuert (Entscheidung des Maintainers vom 2026-11-27), damit der Test gegen den Stand
 prüft, der unter Windows getestet wird. Jeder weitere Release Candidate erneuert sie wie ein Release. Ein bewusster Bruch vor 1.0 (z. B. aus der Durchsicht der
 Namen, R5) ändert die Basis im selben PR; der PR-Text nennt das unter „Golden-Dateien“ und „Stabilität (ADR 0029)“.
+
+### Beispiele von 1.0
+
+Die Beispiele aus `v1.0.0` müssen mit jeder 1.x durch `validate` gehen und gleich laufen (ADR 0029, Abschnitt 7).
+Dafür liegt in `internal/cli/testdata/contract/v1/` eine feste Kopie von `examples/` mit zwei Ergebnissen:
+
+| Datei | Prüft |
+|---|---|
+| `validate.golden` | `TestContractExamplesValidate`: `runnel validate examples` meldet kein neues Problem; dieselben Fehler bleiben an derselben Stelle (`examples/broken` hat sie mit Absicht), neu erlaubt ist nur eine Warnung zu Abgekündigtem. Die Texte dürfen sich ändern. |
+| `runs.golden.json` | `TestContractExamplesRun`: Die Workflows und Pipelines aus `hello`, `expressions`, `files`, `sub-workflows`, `database` und `pipelines` laufen in fester Reihenfolge mit demselben Status und denselben Outputs und legen dieselben Dateien an. Ordner der Kopie, Datum und Dauer in Millisekunden sind ersetzt (`<examples>`, `<date>`, `<n> ms`); `powershell` und `program` hängen vom Betriebssystem ab und laufen nicht mit. |
+
+Die Kopie ist der Stand von `v1.0.0-rc.2`; ändert sich `examples/` bis `v1.0.0` noch, erneuert der Release von 1.0
+sie (Ordner löschen, `git archive HEAD examples | tar -x -C internal/cli/testdata/contract/v1/`, dann beide
+Ergebnisse neu erzeugen). Danach ändert sie sich erst mit der nächsten Major-Version, die eine neue Kopie
+(`v2/`) anlegt. Die Ergebnisse erzeugt `go test ./internal/cli -run TestContractExamples`, wenn die Datei fehlt
+(der Test schlägt dann einmal fehl und bittet um Durchsicht); `-update` ändert sie nicht. Ein roter Test heißt: Ein
+Beispiel von 1.0 läuft anders – das ist ein Bruch, auch wenn sich das Beispiel unter `examples/` inzwischen geändert hat.

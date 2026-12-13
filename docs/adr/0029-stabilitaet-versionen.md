@@ -244,3 +244,16 @@ unterscheiden wir offene und geschlossene Wertemengen.
   nicht, sie sind in `docs/dev/API.md` beschrieben.
 - Erste Basis ist der Stand von `v1.0.0-rc.2`, an dem sich bis `v1.0.0` nichts an den Ausgaben ändert; der Release
   von 1.0 erneuert sie wie die übrigen Dateien.
+
+## Nachtrag 2026-12-13: Beispiele von 1.0 im Vertragstest (#621)
+
+- Die Beispiele von 1.0 liegen als feste Kopie in `internal/cli/testdata/contract/v1/examples/` (Stand
+  `v1.0.0-rc.2`, an dem sich bis `v1.0.0` nichts ändert). Die Beispiele unter `examples/` dürfen sich in 1.x weiter
+  ändern; geprüft wird die Kopie.
+- `validate`: Dieselben Fehler bleiben an derselben Stelle, kein neues Problem; neu erlaubt ist nur eine Warnung zu
+  Abgekündigtem (Abschnitt 4). Texte zählen nicht.
+- „Gleich laufen“ heißt: derselbe Status (`succeeded`, `failed`, `notStarted`) und dieselben Outputs je Workflow und
+  Pipeline in fester Reihenfolge, dieselben angelegten Dateien. Ordner, Datum und Dauer sind ersetzt. Beispiele, die
+  vom Betriebssystem abhängen (`powershell`, `program`), Netz oder Server brauchen (`http`, `mail`, `transfer`)
+  oder mit Absicht Fehler haben (`broken`), laufen nicht mit; `validate` prüft sie.
+- Die Kopie und ihre Ergebnisse ändern sich nur mit einer Major-Version ([RELEASE.md](../dev/RELEASE.md)).

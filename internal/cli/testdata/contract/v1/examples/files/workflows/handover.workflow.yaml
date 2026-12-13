@@ -1,0 +1,55 @@
+# Hands a file over between two programs through a drop folder: "export" stands for the
+# program that writes the file (file.write into out/drop/), "wait" waits until a CSV
+# file is there and its size has not changed for a second (file.wait, stableFor), and
+# "move" moves it into out/done/ (file.move), replacing an older one so that the
+# example can run again. Without "export", "wait" gives up after MAX_WAIT; the failure
+# link reports that.
+#   runnel run -v examples/files/workflows/handover.workflow.yaml
+kind: Workflow
+apiVersion: runnel/v1
+parameters:
+  - name: MAX_WAIT
+    description: How long to wait for the file
+    default: 10s
+outputs:
+  - name: MOVED
+    value: "{{ results.move?.output ?? [] }}"
+actions:
+  - id: start
+    type: core.start
+  - id: export
+    type: file.write
+    with:
+      path: out/drop/report.csv
+      content: |
+        day,orders
+        {{ formatDate(today(), 'yyyy-MM-dd') }},42
+      lineEnds: crlf
+  - id: wait
+    type: file.wait
+    with:
+      path: out/drop/*.csv
+      interval: 200ms
+      stableFor: 1s
+      maxWait: ${MAX_WAIT}
+  - id: move
+    type: file.move
+    with:
+      source: out/drop/*.csv
+      target: out/done
+      ifExists: replace
+  - id: report
+    type: core.log
+    with:
+      message: "Moved {{ len(results.move.output) }} file(s) to out/done"
+  - id: missing
+    type: core.log
+    with:
+      message: No CSV file arrived in out/drop within ${MAX_WAIT}
+      level: warn
+links:
+  - { from: start, to: export }
+  - { from: export, to: wait }
+  - { from: wait, to: move }
+  - { from: wait, to: missing, when: failure }
+  - { from: move, to: report }
