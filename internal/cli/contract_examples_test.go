@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -160,32 +161,48 @@ func TestContractExamplesRun(t *testing.T) {
 }
 
 // isoDate finds dates like 2026-12-15 that examples take from the time of the run,
-// milliseconds the time an action took.
+// milliseconds the time an action took, backslashes the separators of Windows paths (also
+// doubled, when an output is JSON text with paths).
 var (
 	isoDate      = regexp.MustCompile(`\d{4}-\d{2}-\d{2}`)
 	milliseconds = regexp.MustCompile(`\b\d+ ms\b`)
+	backslashes  = regexp.MustCompile(`\\+`)
 )
 
 // normalizeOutputs writes the folder of the copy as "<examples>", paths with "/", dates
 // as "<date>" and durations as "<n> ms", so that the results are the same on every
 // computer and every day.
 func normalizeOutputs(res exampleResult, root string) exampleResult {
-	if res.Outputs == nil {
-		return res
+	roots := []string{backslashes.ReplaceAllString(root, "/")}
+	if long, err := filepath.EvalSymlinks(root); err == nil && long != root {
+		roots = append(roots, backslashes.ReplaceAllString(long, "/")) // Windows: long name instead of RUNNER~1
 	}
-	data, _ := json.Marshal(res.Outputs)
-	s := string(data)
-	for _, r := range []string{root, filepath.ToSlash(root)} {
-		quoted, _ := json.Marshal(r)
-		s = strings.ReplaceAll(s, strings.Trim(string(quoted), `"`), "<examples>")
+	for k, v := range res.Outputs {
+		res.Outputs[k] = normalizeValue(v, roots)
 	}
-	s = strings.ReplaceAll(s, `\\`, "/")
-	s = isoDate.ReplaceAllString(s, "<date>")
-	s = milliseconds.ReplaceAllString(s, "<n> ms")
-	var out map[string]any
-	_ = json.Unmarshal([]byte(s), &out)
-	res.Outputs = out
 	return res
+}
+
+// normalizeValue normalizes every text in an output value.
+func normalizeValue(v any, roots []string) any {
+	switch v := v.(type) {
+	case string:
+		s := backslashes.ReplaceAllString(v, "/")
+		for _, r := range roots {
+			s = strings.ReplaceAll(s, r, "<examples>")
+		}
+		s = isoDate.ReplaceAllString(s, "<date>")
+		return milliseconds.ReplaceAllString(s, "<n> ms")
+	case []any:
+		for i, e := range v {
+			v[i] = normalizeValue(e, roots)
+		}
+	case map[string]any:
+		for k, e := range v {
+			v[k] = normalizeValue(e, roots)
+		}
+	}
+	return v
 }
 
 // exampleFiles lists the files below root, relative and with "/".
@@ -215,4 +232,21 @@ func writeContractBaseline(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 	t.Fatalf("%s was missing and has been written; check it and run the test again", path)
+}
+
+func TestNormalizeOutputs(t *testing.T) {
+	res := exampleResult{Outputs: map[string]any{
+		"MOVED":  `["C:\\Users\\RUNNER~1\\Temp\\001\\examples\\files\\out\\done\\report.csv"]`,
+		"FOLDER": `C:\Users\RUNNER~1\Temp\001\examples\files\out\archive\2026-12-15`,
+		"TOOK":   []any{"succeeded after 12 ms"},
+	}}
+	got := normalizeOutputs(res, `C:\Users\RUNNER~1\Temp\001\examples`).Outputs
+	want := map[string]any{
+		"MOVED":  `["<examples>/files/out/done/report.csv"]`,
+		"FOLDER": "<examples>/files/out/archive/<date>",
+		"TOOK":   []any{"succeeded after <n> ms"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
 }
