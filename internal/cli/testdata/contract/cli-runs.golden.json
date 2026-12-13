@@ -1,0 +1,31 @@
+{
+  "runs": [
+    {
+      "id": "01JFZ8Q4M2S7W3E5R6T7Y8U9I0",
+      "path": "workflows/import.workflow.yaml",
+      "kind": "workflow",
+      "name": "import",
+      "trigger": "http:orders",
+      "client": "192.0.2.10",
+      "catchUp": "2026-12-15T08:00:00Z",
+      "parent": "01JFZ8Q4M2S7W3E5R6T7Y8U9I1",
+      "environment": "prod",
+      "params": {
+        "DAY": "2026-12-15"
+      },
+      "status": "succeeded",
+      "startedAt": "2026-12-15T08:01:00Z",
+      "finishedAt": "2026-12-15T08:02:00Z",
+      "durationMs": 60000,
+      "error": "action \"mail\" failed: timeout",
+      "outputs": {
+        "file": "out/orders.csv",
+        "rows": 500
+      },
+      "linkRows": [
+        500,
+        498
+      ]
+    }
+  ]
+}

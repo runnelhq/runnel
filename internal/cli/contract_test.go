@@ -15,7 +15,8 @@ import (
 // are updated only by the release process (docs/dev/RELEASE.md), never with -update.
 const contractDir = "testdata/contract"
 
-// The JSON outputs promised by ADR 0029 (catalog, expressions, schemas of the file kinds)
+// The JSON outputs promised by ADR 0029 (catalog, expressions, schemas of the file kinds,
+// the outputs of the CLI with --json)
 // may only grow: every path of the baseline must still exist with the same type, no enum
 // value may disappear, no default or type may change and no field may become required.
 func TestContractGoldens(t *testing.T) {
@@ -27,7 +28,7 @@ func TestContractGoldens(t *testing.T) {
 		name := filepath.Base(base)
 		t.Run(name, func(t *testing.T) {
 			old, cur := readJSON(t, base), readJSON(t, filepath.Join("testdata", name))
-			breaks := contractBreaks(old, cur)
+			breaks := contractBreaks(old, cur, contractValues(name))
 			for _, p := range breaks {
 				t.Errorf("%s: %s", name, p)
 			}
@@ -56,14 +57,23 @@ func readJSON(t *testing.T, path string) any {
 // type is not a break.
 var contractFree = map[string]bool{"example": true, "examples": true, "limits": true, "x-runnel-only": true, "x-runnel-group": true}
 
-// contractBreaks lists what cur breaks of old, each with its JSON path.
-func contractBreaks(old, cur any) []string {
+// contractValues reports whether the values in a baseline file are part of the
+// contract: in the catalog and the schemas a type, default or enum value keeps its value.
+// The JSON outputs of the CLI (cli-*.golden.json) hold sample values; only their keys and
+// JSON types count, new values follow ADR 0029 (addendum "Unbekannte Werte in Ausgaben").
+func contractValues(name string) bool {
+	return !strings.HasPrefix(name, "cli-")
+}
+
+// contractBreaks lists what cur breaks of old, each with its JSON path; values tells
+// whether types, defaults and enum values must keep their value (see contractValues).
+func contractBreaks(old, cur any, values bool) []string {
 	var out []string
-	compareContract("$", "", old, cur, &out)
+	compareContract("$", "", old, cur, values, &out)
 	return out
 }
 
-func compareContract(path, key string, old, cur any, out *[]string) {
+func compareContract(path, key string, old, cur any, values bool, out *[]string) {
 	add := func(format string, args ...any) { *out = append(*out, path+": "+fmt.Sprintf(format, args...)) }
 	if kindOf(old) != kindOf(cur) {
 		add("type changed from %s to %s", kindOf(old), kindOf(cur))
@@ -81,13 +91,13 @@ func compareContract(path, key string, old, cur any, out *[]string) {
 				*out = append(*out, fmt.Sprintf("%s.%s: removed", path, k))
 				continue
 			}
-			compareContract(path+"."+k, k, o[k], cv, out)
+			compareContract(path+"."+k, k, o[k], cv, values, out)
 		}
 	case []any:
-		compareList(path, key, o, cur.([]any), out)
+		compareList(path, key, o, cur.([]any), values, out)
 	default:
 		// Defaults and types (of schemas, outputs, functions) keep their value.
-		if (key == "default" || key == "type") && !reflect.DeepEqual(old, cur) {
+		if values && (key == "default" || key == "type") && !reflect.DeepEqual(old, cur) {
 			add("changed from %v to %v", old, cur)
 		}
 	}
@@ -96,7 +106,7 @@ func compareContract(path, key string, old, cur any, out *[]string) {
 // compareList compares lists: those of objects by their name or type, enum values and
 // accepted connection types as sets that may only grow, required fields as a set that
 // may only shrink. Other lists of values (texts) are free.
-func compareList(path, key string, old, cur []any, out *[]string) {
+func compareList(path, key string, old, cur []any, values bool, out *[]string) {
 	if objectList(old) {
 		curBy := byIdentity(cur)
 		for id, o := range byIdentity(old) {
@@ -105,8 +115,11 @@ func compareList(path, key string, old, cur []any, out *[]string) {
 				*out = append(*out, fmt.Sprintf("%s[%s]: removed", path, id))
 				continue
 			}
-			compareContract(fmt.Sprintf("%s[%s]", path, id), "", o, c, out)
+			compareContract(fmt.Sprintf("%s[%s]", path, id), "", o, c, values, out)
 		}
+		return
+	}
+	if !values {
 		return
 	}
 	missing := func(from, in []any) []string {
@@ -244,7 +257,40 @@ func TestContractBreaks(t *testing.T) {
 			if err := json.Unmarshal([]byte(cur), &c); err != nil {
 				t.Fatal(err)
 			}
-			if got := contractBreaks(o, c); !slices.Equal(got, tt.want) {
+			if got := contractBreaks(o, c, true); !slices.Equal(got, tt.want) {
+				t.Errorf("got  %q\nwant %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// In a JSON output of the CLI only keys and JSON types count: sample values, among them
+// a status or a type, may change.
+func TestContractBreaksOutput(t *testing.T) {
+	base := `{"id": "01J", "status": "succeeded", "durationMs": 5, "params": {"DAY": "x"},
+	  "actions": [{"id": "read", "type": "csv.input", "status": "succeeded", "counts": {"read": 1}}],
+	  "changes": ["account"]}`
+	for _, tt := range []struct {
+		name, from, to string
+		want           []string
+	}{
+		{"new key", `"id": "01J"`, `"id": "01J", "client": "x"`, nil},
+		{"other values", `"status": "succeeded", "durationMs": 5`, `"status": "running", "durationMs": 7`, nil},
+		{"other type of an action", `"type": "csv.input"`, `"type": "json.input"`, []string{"$.actions[csv.input]: removed"}},
+		{"other text list", `["account"]`, `["password", "start"]`, nil},
+		{"key removed", `, "durationMs": 5`, ``, []string{"$.durationMs: removed"}},
+		{"nested key removed", `"counts": {"read": 1}`, `"counts": {}`, []string{"$.actions[csv.input].counts.read: removed"}},
+		{"type changed", `"durationMs": 5`, `"durationMs": "5"`, []string{"$.durationMs: type changed from number to string"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var o, c any
+			if err := json.Unmarshal([]byte(base), &o); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal([]byte(strings.Replace(base, tt.from, tt.to, 1)), &c); err != nil {
+				t.Fatal(err)
+			}
+			if got := contractBreaks(o, c, false); !slices.Equal(got, tt.want) {
 				t.Errorf("got  %q\nwant %q", got, tt.want)
 			}
 		})

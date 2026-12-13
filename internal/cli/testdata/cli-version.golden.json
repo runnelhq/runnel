@@ -1,0 +1,9 @@
+{
+  "version": "v1.0.0",
+  "commit": "0123456789ab",
+  "date": "2026-12-15T08:00:00Z",
+  "modified": true,
+  "goVersion": "go1.26.12",
+  "os": "windows",
+  "arch": "amd64"
+}
