@@ -1,6 +1,6 @@
 # Bedrohungsmodell
 
-Stand: 2026-12-04 (vor 1.0). Dieses Dokument fasst zusammen, was Runnel schützt, wem es vertraut, wo Angriffe ansetzen
+Stand: 2026-12-04, gilt für 1.0. Dieses Dokument fasst zusammen, was Runnel schützt, wem es vertraut, wo Angriffe ansetzen
 können und welche Maßnahmen dagegen wirken. Die Entscheidungen selbst stehen in den ADRs (Abschnitte „Sicherheit“) und
 im [Konzept, Kap. 8](KONZEPT.md#8-sicherheit); hier sind sie nach Angriffsfläche geordnet, mit Verweisen auf Code und
 Tests. Offene Punkte stehen in [Abschnitt 5](#5-befunde).

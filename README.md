@@ -20,17 +20,18 @@ Konzept und technische Architektur: [docs/KONZEPT.md](docs/KONZEPT.md) · Umstie
 
 ## Verwendung
 
-Noch vor Version 1.0 (Stand: Phase 0.5 abgeschlossen, siehe [Roadmap](docs/ROADMAP.md)):
+Version 1.0 – was Runnel kann (Überblick im [Changelog](CHANGELOG.md)):
 
-- **Workflows** mit den Basis-Actions (`core.start`, `core.log`, `core.wait`, `core.success`, `core.abort`,
-  `core.dummy`), Sub-Workflows und Pipelines als Schritt (`core.run-workflow`, `core.run-pipeline`), Datei-Actions
-  (`file.exists`, `file.wait`, `file.copy`, `file.move`, `file.delete`, `file.mkdir`, `file.list`, `file.read`, `file.write`) der Antwort an
-  HTTP-Aufrufer (`http.response`) und JavaScript (`core.script`); Ausdrücke `{{ … }}`, `forEach`, Retry und Timeouts.
-- **Pipelines** mit CSV (`csv.input`, `csv.output`), Filtern, Umwandeln, Verteilen, Sortieren und Gruppieren,
-  Datensätzen von und zu Workflows, JavaScript je Datensatz (`core.script`) sowie der Antwort an HTTP-Aufrufer
-  (`http.response`).
-- **Editor** im Browser für Workflows und Pipelines, **Trigger** (Zeitplan, Intervall, Ordner, HTTP) und der Betrieb
-  als **Windows-Dienst**.
+- **Workflows** aus Actions: Dateien und Ordner (`file.*`), ZIP-Archive (`archive.*`), Programme und PowerShell
+  (`shell.*`), HTTP-Anfragen (`http.request`), Mails (`mail.send`), SQL (`db.*`), Austausch über SFTP, FTPS, FTP,
+  SharePoint Online und OneDrive (`transfer.*`), Unter-Workflows und Pipelines als Schritt, JavaScript
+  (`core.script`); Bedingungen an Links, parallele Zweige, `forEach`, Retry, Timeouts und ein Fehler-Workflow.
+- **Pipelines** aus Transforms: CSV, Excel, JSON, XML und Datenbanktabellen (SQLite, SQL Server, PostgreSQL) lesen
+  und schreiben; filtern, berechnen, umwandeln, sortieren, gruppieren, Dubletten entfernen, nachschlagen und
+  zusammenführen – als Strom, auch für große Dateien.
+- **Ausdrücke** `{{ … }}` mit Funktionen für Texte, Zahlen, Datumswerte und Listen (`runnel catalog --expressions`).
+- **Editor** im Browser (`runnel serve`), **Trigger** (Zeitplan, Intervall, Ordner, HTTP) und der Betrieb als
+  **Windows-Dienst**; Run-Historie, Connections und Secrets je Environment, Plugins.
 
 Die vollständige Liste der Bausteine zeigt `runnel catalog`.
 
@@ -245,20 +246,20 @@ Vorher den Changelog abschließen und die Basis des Vertragstests erneuern, sieh
 [docs/dev/RELEASE.md](docs/dev/RELEASE.md).
 
 **Über GitHub (ohne lokales Git):** *Actions → Release → Run workflow*, Branch `main` lassen, Version eintragen
-(z. B. `v0.1.0`) und starten. Der Workflow testet, baut, erzeugt das Tag und veröffentlicht das Release; danach lädt er die Archive aus dem Release und prüft Prüfsummen und Herkunft wie unter „Herkunft prüfen“.
+(z. B. `v1.0.0`) und starten. Der Workflow testet, baut, erzeugt das Tag und veröffentlicht das Release; danach lädt er die Archive aus dem Release und prüft Prüfsummen und Herkunft wie unter „Herkunft prüfen“.
 
 **Per Tag:**
 
 ```bash
-git tag -a v0.1.0 -m "Runnel v0.1.0"
+git tag -a v1.0.0 -m "Runnel v1.0.0"
 ```
 
 ```bash
-git push origin v0.1.0
+git push origin v1.0.0
 ```
 
-Versionen mit Bindestrich (z. B. `v0.1.0-rc.1`) werden als Vorabversion veröffentlicht. Lokal lassen sich die Archive
-mit `make package VERSION=v0.1.0` erzeugen (Ausgabe in `dist/`).
+Versionen mit Bindestrich (z. B. `v1.1.0-rc.1`) werden als Vorabversion veröffentlicht. Lokal lassen sich die Archive
+mit `make package VERSION=v1.0.0` erzeugen (Ausgabe in `dist/`).
 
 ### Herkunft prüfen
 
@@ -266,7 +267,7 @@ Jedes Release-Archiv ist mit einer signierten Herkunftsbestätigung (SLSA Build 
 Prüfen mit der [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify runnel_0.1.0_windows_amd64.zip --repo runnelhq/runnel
+gh attestation verify runnel_1.0.0_windows_amd64.zip --repo runnelhq/runnel
 ```
 
 ### Aktualisieren

@@ -8,6 +8,16 @@ Repository geschehen. Grundlage: [ADR 0029](../adr/0029-stabilitaet-versionen.md
 In [CHANGELOG.md](../../CHANGELOG.md) wird „Unveröffentlicht“ zur neuen Version (`## v1.2.0 – 2027-03-01`), darüber
 kommt ein leerer Abschnitt „Unveröffentlicht“. „Bruch“ gibt es nur in einer Major-Version.
 
+**Für Anwender schreiben:** Ein Eintrag beginnt mit dem, was Anwender davon haben oder tun müssen, in ihren Worten;
+Schrittnummern, ADRs und Issues stehen höchstens am Ende in Klammern.
+
+**Major-Version:** Eine Major-Version (`v1.0.0`, `v2.0.0` …) beginnt mit dem Abschnitt „Überblick“ vor „Neu“: was
+Runnel kann (nach Themen, ohne Schrittnummern), was die Version zusagt ([ADR 0029](../adr/0029-stabilitaet-versionen.md)),
+erste Schritte und der Umstieg (bei 1.0 von den Vorabversionen, danach von der vorigen Major-Version). Die Abschnitte der Vorabversionen
+bleiben darunter unverändert. Der Überblick entsteht vor dem Release unter „Unveröffentlicht“; beim Release ersetzt er
+auf GitHub den erzeugten Text des Releases (von Hand, *Edit release*), weil `--generate-notes` nur die Titel der PRs
+auflistet.
+
 ## 2. Basis des Vertragstests
 
 Die JSON-Ausgaben, die ADR 0029 zusagt, dürfen in 1.x nur wachsen. `TestContractGoldens` in

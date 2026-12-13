@@ -2,7 +2,7 @@
 //
 // Version, Commit and Date are set at build time via -ldflags, e.g.:
 //
-//	go build -ldflags "-X github.com/runnelhq/runnel/internal/version.Version=v0.1.0" ./cmd/runnel
+//	go build -ldflags "-X github.com/runnelhq/runnel/internal/version.Version=v1.0.0" ./cmd/runnel
 //
 // For builds without ldflags (e.g. plain "go build" or "go install"), commit and
 // date are taken from the VCS information embedded by the Go toolchain.
@@ -17,7 +17,7 @@ import (
 
 // Build-time variables, overridable via -ldflags "-X ...".
 var (
-	// Version is the release version, e.g. "v0.1.0". Defaults to "dev".
+	// Version is the release version, e.g. "v1.0.0". Defaults to "dev".
 	Version = "dev"
 	// Commit is the git commit hash the binary was built from.
 	Commit = ""
@@ -81,7 +81,7 @@ func (i Info) ShortCommit() string {
 }
 
 // String formats the information as a single line, e.g.
-// "runnel v0.1.0 (commit 85d0221a1b2c, 2026-11-18T21:38:00Z, go1.24.7, windows/amd64)".
+// "runnel v1.0.0 (commit 85d0221a1b2c, 2026-11-18T21:38:00Z, go1.24.7, windows/amd64)".
 func (i Info) String() string {
 	details := make([]string, 0, 4)
 	if c := i.ShortCommit(); c != "" {

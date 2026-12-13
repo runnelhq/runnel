@@ -10,7 +10,7 @@ von Plugins, `secrets.get` –, steht als Schritt in der [Roadmap](ROADMAP.md). 
 CHANGELOG.
 
 **Zeitpunkt:** Mit 1.0 sagt Runnel das Plugin-Protokoll stabil zu ([ADR 0029](adr/0029-stabilitaet-versionen.md)).
-Empfehlung: Neue Plugins beginnen nach 1.0; bis dahin werden nur bestehende Plugins und SDKs gepflegt.
+Neue Plugins beginnen mit 1.1; bis zum Release von 1.0 werden nur bestehende Plugins und SDKs gepflegt.
 
 ## Kern oder Plugin
 

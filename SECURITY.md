@@ -11,8 +11,9 @@ Wir bestätigen den Eingang in der Regel innerhalb einer Woche und stimmen Beheb
 
 ## Unterstützte Versionen
 
-Runnel ist vor Version 1.0. Behoben wird jeweils in der neuesten Version; ältere Vorabversionen erhalten keine
-Korrekturen.
+Sicherheitskorrekturen erscheinen als Patch-Release der neuesten Minor-Version von 1.x (z. B. `v1.1.1`). Ältere
+Minor-Versionen und die Vorabversionen vor 1.0 erhalten keine Korrekturen; ein Update innerhalb von 1.x braucht keine
+Änderung am Projekt ([ADR 0029](docs/adr/0029-stabilitaet-versionen.md)).
 
 ## Sicherheitsmodell in Kürze
 
