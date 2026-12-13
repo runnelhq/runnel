@@ -7,6 +7,61 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ## Unveröffentlicht
 
+### Überblick
+
+Runnel 1.0 ist die erste stabile Version. Eine einzige `runnel.exe` automatisiert wiederkehrende Aufgaben und
+Datenflüsse unter Windows (auch Linux) – ohne Runtime und ohne externe Datenbank. Alle Definitionen sind YAML-Dateien
+in einem Projektordner, die sich mit Git verwalten lassen.
+
+- **Workflows** steuern Abläufe aus Schritten: Dateien und Ordner, ZIP-Archive, Programme und PowerShell,
+  HTTP-Anfragen, Mails, SQL und der Austausch über SFTP, FTPS, FTP, SharePoint Online und OneDrive. Dazu Bedingungen an
+  den Verbindungen, parallele Zweige, Schleifen über Listen, Wiederholen bei Fehlern, Zeitlimits, Unter-Workflows und
+  ein Fehler-Workflow, der bei einem Fehlschlag startet.
+- **Pipelines** verarbeiten Daten Datensatz für Datensatz: CSV, Excel, JSON, XML und Tabellen in SQLite, SQL Server
+  oder PostgreSQL lesen und schreiben; filtern, berechnen, umwandeln, sortieren, gruppieren, Dubletten entfernen,
+  nachschlagen und zusammenführen. Große Dateien fließen als Strom durch und müssen nicht in den Speicher passen.
+- **Ausdrücke** `{{ … }}` mit einer dokumentierten Bibliothek für Texte, Zahlen, Datumswerte und Listen; für
+  Sonderfälle JavaScript.
+- **Editor im Browser** (`runnel serve`): Workflows und Pipelines auf einer Arbeitsfläche zeichnen, Formulare mit
+  Hilfe zu jedem Baustein, YAML mit Vervollständigung, Prüfung schon beim Tippen, Testlauf mit den Daten jedes
+  Schritts, Datenvorschau, Ausdrücke ausprobieren, Suche im Projekt und die Historie der Läufe.
+- **Trigger und Betrieb:** Zeitpläne, Intervalle, überwachte Ordner und HTTP-Aufrufe (Webhooks mit Token oder
+  Signatur, auf Wunsch mit TLS). Runnel läuft im Vordergrund oder als Windows-Dienst; Historie der Läufe, Zustand für
+  das Monitoring (`runnel health`) und Metriken für Prometheus.
+- **Connections und Secrets:** Zugangsdaten zentral je Projekt, getrennt nach Umgebungen wie `dev` und `prod`.
+  Passwörter und Tokens stehen nie in den Dateien des Projekts, sondern kommen aus Umgebungsvariablen oder dem
+  verschlüsselten lokalen Secret-Store (unter Windows mit DPAPI geschützt); in Log und Ergebnissen sind sie maskiert.
+- **Erweiterbar:** Plugins in beliebiger Sprache über ein offenes Protokoll (Go-SDK `runnelhq/sdk-go`), freigegeben je
+  Projekt.
+- **Sicher eingestellt:** Editor und API sind nur vom eigenen Rechner aus erreichbar, HTTP-Trigger im Netz nur mit
+  TLS und Anmeldung. Grenzen für Größe, Zeit und gleichzeitige Läufe schützen vor Überlastung; der Windows-Dienst
+  bietet keinen Editor an.
+- **Für Skripte und CI:** feste Exit-Codes, Ausgabe als JSON (`--json`) und `runnel validate`, das ein Projekt ohne
+  Lauf prüft.
+
+**Was ab 1.0 gilt:** Dateien des Projekts, Ausdrücke, Befehle mit Exit-Codes und `--json`, das Plugin-Protokoll,
+HTTP-Trigger und die öffentlichen Endpunkte der API funktionieren mit allen Versionen 1.x weiter. Neue Versionen
+fügen nur hinzu; was entfallen soll, steht vorher unter „Abgekündigt“ und entfällt frühestens mit 2.0
+([ADR 0029](docs/adr/0029-stabilitaet-versionen.md)). Ein Projekt, das neuere Funktionen braucht, nennt die
+Mindestversion in `project.yaml` (`requires: ">=1.1"`).
+
+**Erste Schritte:** `runnel init demo` legt ein Projekt mit Beispiel an, `runnel serve demo` öffnet es im Editor.
+Mehr im [README](README.md).
+
+**Umstieg von einer Vorabversion:** Vor 1.0 haben sich Dateiformate und Namen noch ohne Übergang geändert. Wer ein
+Projekt aus einer Vorabversion weiterverwendet, stellt es einmal von Hand um; `runnel validate` zeigt die Stellen mit
+Datei und Zeile. Die wichtigsten Änderungen:
+
+- Dateien heißen `<name>.<art>.yaml` (z. B. `prod.environment.yaml`, `erp.connection.yaml`), der Name kommt aus dem
+  Dateinamen, und Verweise nennen Namen statt Pfade (`workflow: import`) – seit `v1.0.0-rc.2`.
+- Der Windows-Dienst hat keinen Editor mehr; wer ihn dort braucht, installiert den Dienst mit
+  `runnel service install --editor` neu – seit `v1.0.0-rc.2`.
+- Umbenannte Felder, Typen und Optionen der CLI (z. B. `--env` → `--environment`, `integer` → `int`) – seit
+  `v0.1.0-alpha.13`.
+
+Die Einzelheiten stehen unter „Bruch“ in den Abschnitten der Vorabversionen weiter unten; diese Abschnitte beschreiben
+die Entwicklung bis 1.0 und richten sich an Tester der Vorabversionen.
+
 ## v1.0.0-rc.2 – 2026-12-11
 
 Zweiter Release Candidate für 1.0; fasst alles seit `v0.1.0-alpha.13` (2026-11-27) zusammen, auch `v0.1.0-alpha.14`
