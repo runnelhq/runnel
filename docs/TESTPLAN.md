@@ -1,6 +1,6 @@
 # Testplan und bekannte Einschränkungen
 
-Stand: nach Phase 0.5 (S38c). Dieses Dokument beschreibt, wie der aktuelle Stand geprüft wird – automatisch
+Stand: 1.0. Dieses Dokument beschreibt, wie der aktuelle Stand geprüft wird – automatisch
 und manuell unter Windows – und welche Einschränkungen bekannt sind.
 
 ## 1. Automatische Prüfungen
@@ -61,7 +61,7 @@ Für Stabilität über Wochen (Speicher, Handles, Historie, Log-Rotation, Trigge
 ### 2.1 Installation, CLI und Windows-Besonderheiten
 
 - [ ] **W1** – `.\runnel.exe version`
-  - Erwartet: die Version des Releases (z. B. `v0.1.0-rc.1`), `windows/amd64`; ggf. SmartScreen-Warnung beim ersten Start (exe noch nicht signiert)
+  - Erwartet: die Version des Releases (z. B. `v1.0.0`), `windows/amd64`; ggf. SmartScreen-Warnung beim ersten Start (exe noch nicht signiert)
 - [ ] **W9** – Workflow mit `core.wait` von `1h` in einer echten Konsole starten, dann **Strg+C**
   - Erwartet: „Cancelling…“, `cancelled after …`, Exit-Code 130
   - Schon automatisch: Abbruch mit Exit-Code 130 – `TestInterrupt` (unter Windows mit Strg+Break an die Prozessgruppe)

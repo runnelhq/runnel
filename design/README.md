@@ -330,7 +330,7 @@ Nicht erlaubt:
 - Abweichende Formen wie „RunNel“, „Run-nel“, „runnel.exe“ als Produktname.
 - „runnel“ am Satzanfang – umformulieren: „Der Befehl `runnel run` startet …“.
 
-Die Ausgabe von `runnel version` („runnel v0.1.0 …“) nennt den Befehl, nicht das Produkt, und bleibt klein.
+Die Ausgabe von `runnel version` („runnel v1.0.0 …“) nennt den Befehl, nicht das Produkt, und bleibt klein.
 
 ### 7.2 Ton
 

@@ -246,20 +246,20 @@ Vorher den Changelog abschließen und die Basis des Vertragstests erneuern, sieh
 [docs/dev/RELEASE.md](docs/dev/RELEASE.md).
 
 **Über GitHub (ohne lokales Git):** *Actions → Release → Run workflow*, Branch `main` lassen, Version eintragen
-(z. B. `v0.1.0`) und starten. Der Workflow testet, baut, erzeugt das Tag und veröffentlicht das Release; danach lädt er die Archive aus dem Release und prüft Prüfsummen und Herkunft wie unter „Herkunft prüfen“.
+(z. B. `v1.0.0`) und starten. Der Workflow testet, baut, erzeugt das Tag und veröffentlicht das Release; danach lädt er die Archive aus dem Release und prüft Prüfsummen und Herkunft wie unter „Herkunft prüfen“.
 
 **Per Tag:**
 
 ```bash
-git tag -a v0.1.0 -m "Runnel v0.1.0"
+git tag -a v1.0.0 -m "Runnel v1.0.0"
 ```
 
 ```bash
-git push origin v0.1.0
+git push origin v1.0.0
 ```
 
-Versionen mit Bindestrich (z. B. `v0.1.0-rc.1`) werden als Vorabversion veröffentlicht. Lokal lassen sich die Archive
-mit `make package VERSION=v0.1.0` erzeugen (Ausgabe in `dist/`).
+Versionen mit Bindestrich (z. B. `v1.1.0-rc.1`) werden als Vorabversion veröffentlicht. Lokal lassen sich die Archive
+mit `make package VERSION=v1.0.0` erzeugen (Ausgabe in `dist/`).
 
 ### Herkunft prüfen
 
@@ -267,7 +267,7 @@ Jedes Release-Archiv ist mit einer signierten Herkunftsbestätigung (SLSA Build 
 Prüfen mit der [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh attestation verify runnel_0.1.0_windows_amd64.zip --repo runnelhq/runnel
+gh attestation verify runnel_1.0.0_windows_amd64.zip --repo runnelhq/runnel
 ```
 
 ### Aktualisieren
