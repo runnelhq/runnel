@@ -20,17 +20,18 @@ Konzept und technische Architektur: [docs/KONZEPT.md](docs/KONZEPT.md) · Umstie
 
 ## Verwendung
 
-Noch vor Version 1.0 (Stand: Phase 0.5 abgeschlossen, siehe [Roadmap](docs/ROADMAP.md)):
+Version 1.0 – was Runnel kann (Überblick im [Changelog](CHANGELOG.md)):
 
-- **Workflows** mit den Basis-Actions (`core.start`, `core.log`, `core.wait`, `core.success`, `core.abort`,
-  `core.dummy`), Sub-Workflows und Pipelines als Schritt (`core.run-workflow`, `core.run-pipeline`), Datei-Actions
-  (`file.exists`, `file.wait`, `file.copy`, `file.move`, `file.delete`, `file.mkdir`, `file.list`, `file.read`, `file.write`) der Antwort an
-  HTTP-Aufrufer (`http.response`) und JavaScript (`core.script`); Ausdrücke `{{ … }}`, `forEach`, Retry und Timeouts.
-- **Pipelines** mit CSV (`csv.input`, `csv.output`), Filtern, Umwandeln, Verteilen, Sortieren und Gruppieren,
-  Datensätzen von und zu Workflows, JavaScript je Datensatz (`core.script`) sowie der Antwort an HTTP-Aufrufer
-  (`http.response`).
-- **Editor** im Browser für Workflows und Pipelines, **Trigger** (Zeitplan, Intervall, Ordner, HTTP) und der Betrieb
-  als **Windows-Dienst**.
+- **Workflows** aus Actions: Dateien und Ordner (`file.*`), ZIP-Archive (`archive.*`), Programme und PowerShell
+  (`shell.*`), HTTP-Anfragen (`http.request`), Mails (`mail.send`), SQL (`db.*`), Austausch über SFTP, FTPS, FTP,
+  SharePoint Online und OneDrive (`transfer.*`), Unter-Workflows und Pipelines als Schritt, JavaScript
+  (`core.script`); Bedingungen an Links, parallele Zweige, `forEach`, Retry, Timeouts und ein Fehler-Workflow.
+- **Pipelines** aus Transforms: CSV, Excel, JSON, XML und Datenbanktabellen (SQLite, SQL Server, PostgreSQL) lesen
+  und schreiben; filtern, berechnen, umwandeln, sortieren, gruppieren, Dubletten entfernen, nachschlagen und
+  zusammenführen – als Strom, auch für große Dateien.
+- **Ausdrücke** `{{ … }}` mit Funktionen für Texte, Zahlen, Datumswerte und Listen (`runnel catalog --expressions`).
+- **Editor** im Browser (`runnel serve`), **Trigger** (Zeitplan, Intervall, Ordner, HTTP) und der Betrieb als
+  **Windows-Dienst**; Run-Historie, Connections und Secrets je Environment, Plugins.
 
 Die vollständige Liste der Bausteine zeigt `runnel catalog`.
 
