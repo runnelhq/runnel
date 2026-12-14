@@ -36,7 +36,7 @@ export function PropertiesPanel(props: PropertiesProps) {
   const count = actions.length + selected.links.length;
   const scroller = useRef<HTMLDivElement>(null);
   const ref = useReference();
-  const ctx = useMemo(() => exprContext(ref, workflow), [ref, workflow]);
+  const ctx = useMemo(() => exprContext(ref, workflow, props.head), [ref, workflow, props.head]);
   // The width is shared with the sidebar: while the panel is shown, the sidebar gives way after it (mockup E27).
   const { width, onOpen } = usePropertiesWidth();
   useEffect(() => {

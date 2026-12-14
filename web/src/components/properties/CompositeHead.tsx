@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { categoryColor, categoryLabel } from "../../catalog";
 import type { ExprContext } from "../../expressions";
+import { fetchReferences, type Reference } from "../../files";
+import { openFile } from "../../reference";
 import {
   compositeFieldTypes,
   compositeFormats,
@@ -109,6 +111,7 @@ export function CompositeHead(props: PropertiesProps & { head: CompositeAction; 
           {(p) => <TextInput {...p} multiline mono value={head.example ?? ""} placeholder={`type: project.${head.name}`} onCommit={(v) => onSetWorkflow("example", v || null)} />}
         </Field>
       </Section>
+      {props.path && <UsedBy path={props.path} />}
     </div>
   );
 }
@@ -229,4 +232,59 @@ function outputsSpec(head: CompositeAction, ctx: ExprContext): EntryListSpec<Nam
       </>
     ),
   };
+}
+
+/**
+ * The saved workflows and building blocks whose steps call this composite action
+ * (GET /references, mockup E44 "Used by"), by file with the ids of the steps; a click
+ * opens the file. Read again when the window gets the focus back.
+ */
+function UsedBy(props: { path: string }) {
+  const [refs, setRefs] = useState<Reference[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      fetchReferences(props.path).then(
+        (r) => live && (setRefs(r.filter((x) => x.field === "type")), setFailed(false)),
+        () => live && setFailed(true),
+      );
+    void load();
+    window.addEventListener("focus", load);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", load);
+    };
+  }, [props.path]);
+  const byFile = new Map<string, string[]>();
+  for (const r of refs ?? []) byFile.set(r.file, [...(byFile.get(r.file) ?? []), r.what.replace(/^action /, "")]);
+  const n = byFile.size;
+  return (
+    <Section title="Used by" summary={refs ? `${n} ${n === 1 ? "file" : "files"}` : ""}>
+      <div data-testid="used-by" className="mx-4 mb-3 text-xs">
+        {failed ? (
+          <p className="m-0 text-muted-foreground">The files that use it could not be read.</p>
+        ) : refs === null ? (
+          <p className="m-0 text-muted-foreground">Looking for steps that use it…</p>
+        ) : n === 0 ? (
+          <p className="m-0 text-muted-foreground">No saved workflow or building block uses it yet.</p>
+        ) : (
+          <ul className="m-0 list-none p-0">
+            {[...byFile].map(([file, steps]) => (
+              <li key={file} className="flex items-baseline gap-2 py-0.5">
+                <button
+                  type="button"
+                  onClick={() => openFile(file)}
+                  className="min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left font-mono text-xs text-primary hover:underline"
+                >
+                  {file}
+                </button>
+                <span className="ml-auto shrink-0 font-mono text-2xs text-muted-foreground">{steps.join(", ")}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Section>
+  );
 }

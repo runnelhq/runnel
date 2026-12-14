@@ -24,6 +24,9 @@ function reference(ctx: ExprContext): [string, RefEntry[]][] {
     const access = recordAccess(f.name);
     context.push({ name: access, type: f.type ?? "field", description: "Field of the incoming record", insert: access });
   }
+  for (const f of ctx.with ?? []) {
+    context.push({ name: `with.${f.name}`, type: f.type ?? "string", description: f.description ?? "Field of the call", insert: `with.${f.name}` });
+  }
   for (const p of ctx.params) {
     const parts = ["Parameter"];
     if (p.default) parts.push(`default ${p.default}`);
