@@ -49,7 +49,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`e30-panels.html`](e30-panels.html) | E30 – Panels ausblenden, Arbeitsfläche maximieren | `default`, `no-sidebar`, `no-panels`, `maximized`, `narrow` | freigegeben mit PR #457; umgesetzt mit E30 (Nachtrag unter Entscheidungen) |
 | [`website-vergleich.html`](website-vergleich.html) | Website – Vergleichsseite und Abschnitt „Warum Runnel?“ | `page`, `choose`, `home`, `mobile` | zur Freigabe |
 | [`e39-run-ready.html`](e39-run-ready.html) | E39 – Run nur, wenn der Workflow laufen kann ([#546](https://github.com/runnelhq/runnel/issues/546)) | `loading`, `ready`, `errors`, `yaml` | freigegeben mit PR #547; umgesetzt mit E39 |
-| [`s129d-plugin-uses.html`](s129d-plugin-uses.html) | S129d – Was die Bausteine eines Plugins nutzen, in Übersicht und Freigabe ([#685](https://github.com/runnelhq/runnel/issues/685)) | `untrusted`, `trust`, `trusted`, `program` | zur Freigabe |
+| [`s129d-plugin-uses.html`](s129d-plugin-uses.html) | S129d – Was die Bausteine eines Plugins nutzen, in Übersicht und Freigabe ([#685](https://github.com/runnelhq/runnel/issues/685)) | `untrusted`, `trust`, `trusted`, `program` | freigegeben mit PR #689; umgesetzt mit S129d |
 
 ## Entscheidungen
 

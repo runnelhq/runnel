@@ -24,6 +24,8 @@ type Usage struct {
 	Hosts []string `json:"hosts"`
 	// CallerHosts: a host comes from the caller, from a field under with: or a connection.
 	CallerHosts bool `json:"callerHosts"`
+	// Files is the number of composite actions read (S129d).
+	Files int `json:"files"`
 }
 
 // urlFields are the fields with an address of the built-in action types.
@@ -63,7 +65,7 @@ func Uses(cs []*model.CompositeAction, reg *action.Registry) Usage {
 			}
 		}
 	}
-	u := Usage{Types: sortedKeys(types), Hosts: sortedKeys(hosts), CallerHosts: caller, Highlighted: []string{}}
+	u := Usage{Types: sortedKeys(types), Hosts: sortedKeys(hosts), CallerHosts: caller, Highlighted: []string{}, Files: len(cs)}
 	for _, t := range u.Types {
 		if Highlighted(t) {
 			u.Highlighted = append(u.Highlighted, t)

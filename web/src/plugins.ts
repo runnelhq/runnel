@@ -14,6 +14,19 @@ export interface PluginType {
   type: string;
   label: string;
   description?: string;
+  /** The file of a composite action, relative to the project (S129d). */
+  file?: string;
+}
+
+/** What the composite actions of a plugin use, read from their files (S129b). */
+export interface CompositeUsage {
+  types: string[];
+  /** Types that run programs or code or work with files. */
+  highlighted: string[];
+  hosts: string[];
+  /** A host comes from the step that calls the action (with: or a connection). */
+  callerHosts: boolean;
+  files: number;
 }
 
 /** A step or connection of the project with a type of the plugin. */
@@ -34,7 +47,8 @@ export interface PluginInfo {
   description?: string;
   folder: string;
   program?: string;
-  executable: string | Record<string, string>;
+  /** Missing for a plugin of composite actions only (ADR 0034). */
+  executable?: string | Record<string, string>;
   args?: string[];
   files: number;
   bytes: number;
@@ -44,6 +58,8 @@ export interface PluginInfo {
   user?: Approval;
   service?: Approval;
   types?: { actions: PluginType[]; transforms: PluginType[]; connectionTypes: PluginType[] };
+  /** Only for a plugin with composite actions, in every state. */
+  composite?: CompositeUsage;
   uses: PluginUse[];
 }
 

@@ -63,7 +63,7 @@ func Blocks(base *action.Registry, projectDir string, store plugintrust.Store) *
 			continue
 		}
 		var e entry
-		readBlocks(p, &e)
+		readBlocks(projectDir, p, &e)
 		reg, _ = withBlocks(reg, projectDir, p, e)
 	}
 	return reg
@@ -81,10 +81,12 @@ func withBlocks(reg *action.Registry, projectDir string, p *model.Plugin, e entr
 	return reg, append(errs, more...)
 }
 
-// readBlocks reads the composite actions of the plugin p into e: their files, and their
-// descriptors with the types of its program; the same type from the program and from a
-// file is an error at the file, the type of the program stays.
-func readBlocks(p *model.Plugin, e *entry) {
+// readBlocks reads the composite actions of the plugin p of the project in projectDir into
+// e: their files, and their descriptors (with the file relative to the project) with the
+// types of its program; the same type from the program and from a file is an error at
+// the file, the type of the program stays.
+func readBlocks(projectDir string, p *model.Plugin, e *entry) {
+	origin := composite.Origin{Dir: p.Dir, Folder: folderOf(projectDir, p.Dir)}
 	blocks, err := model.ScanPlugin(p.Dir)
 	var cs []*model.CompositeAction
 	if err == nil {
@@ -106,7 +108,7 @@ func readBlocks(p *model.Plugin, e *entry) {
 		}
 		e.blocks = append(e.blocks, c)
 		d := composite.Descriptor(c, typ)
-		d.Plugin = p.Name
+		d.Plugin, d.File = p.Name, origin.FileOf(c)
 		e.desc.Actions = append(e.desc.Actions, d)
 	}
 }

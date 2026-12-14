@@ -87,7 +87,7 @@ func TestCLIOutputGoldens(t *testing.T) {
 			Program: "bin/graph.exe", Status: "trusted", Error: "describe: timeout",
 			Types: []pluginType{{Type: "graph.send", Kind: "action", Description: "Sends a message"}},
 			Composite: &composite.Usage{Types: []string{"core.start", "http.request", "shell.run"},
-				Highlighted: []string{"shell.run"}, Hosts: []string{"graph.microsoft.com"}, CallerHosts: true}}}},
+				Highlighted: []string{"shell.run"}, Hosts: []string{"graph.microsoft.com"}, CallerHosts: true, Files: 2}}}},
 		"cli-service-install.golden.json": installResult{Name: "runnel", Project: `D:\flows`, Created: true, Changed: true,
 			Changes: []string{"account"}, Restarted: true, State: "running"},
 		"cli-service-status.golden.json": serviceStatus{Name: "runnel", DisplayName: "Runnel", Description: "Runnel triggers",

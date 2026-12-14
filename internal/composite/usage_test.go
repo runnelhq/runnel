@@ -37,14 +37,14 @@ links:
 `)
 	u := Uses([]*model.CompositeAction{upload}, actions.Builtin())
 	got, _ := json.Marshal(u)
-	want := `{"types":["archive.zip","core.start","http.request"],"highlighted":["archive.zip"],"hosts":["graph.microsoft.com"],"callerHosts":false}`
+	want := `{"types":["archive.zip","core.start","http.request"],"highlighted":["archive.zip"],"hosts":["graph.microsoft.com"],"callerHosts":false,"files":1}`
 	if string(got) != want {
 		t.Errorf("upload:\n got %s\nwant %s", got, want)
 	}
 
 	u = Uses([]*model.CompositeAction{upload, query}, actions.Builtin())
 	got, _ = json.Marshal(u)
-	want = `{"types":["archive.zip","core.script","core.start","db.execute","http.request"],"highlighted":["archive.zip","core.script"],"hosts":["graph.microsoft.com"],"callerHosts":true}`
+	want = `{"types":["archive.zip","core.script","core.start","db.execute","http.request"],"highlighted":["archive.zip","core.script"],"hosts":["graph.microsoft.com"],"callerHosts":true,"files":2}`
 	if string(got) != want {
 		t.Errorf("both:\n got %s\nwant %s", got, want)
 	}

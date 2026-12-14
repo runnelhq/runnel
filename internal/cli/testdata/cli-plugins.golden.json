@@ -26,7 +26,8 @@
         "hosts": [
           "graph.microsoft.com"
         ],
-        "callerHosts": true
+        "callerHosts": true,
+        "files": 2
       }
     }
   ]

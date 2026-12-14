@@ -220,7 +220,7 @@ func lookup(ctx context.Context, projectDir string, p *model.Plugin, store plugi
 			}
 		}
 		if e.hint == "" {
-			readBlocks(p, &e)
+			readBlocks(projectDir, p, &e)
 		}
 	}
 	catalog.Lock()

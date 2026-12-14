@@ -39,6 +39,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Plugins als Quelle und öffnen ihre Datei über „Open definition“. Die Datei im Plugin-Ordner öffnet nur zum Lesen,
   mit Hinweis auf das Plugin, „Open plugin“ und „Used by“; eine Änderung würde die Freigabe zurücknehmen. Der Katalog
   nennt die Datei im Feld `file` (#684).
+- **Was Bausteine aus Plugins nutzen, im Editor:** Die Übersicht eines Plugins und der Dialog „Trust plugin …?“ zeigen
+  schon vor der Freigabe die Typen der Schritte in seinen Bausteinen (hervorgehoben mit „!“, was Programme oder Code
+  ausführt oder mit Dateien arbeitet) und die festen Hosts bzw. „host from the caller“. Nach der Freigabe stehen die
+  Bausteine unter „Types“ mit Link auf ihre Datei. `GET /api/v1/plugins` nennt dafür `file` je Baustein und `files`
+  unter `composite`, ebenso `runnel plugins --json` (#685).
 - **Innere Schritte von Bausteinen in der API:** `GET /api/v1/runs/{id}/steps` und `/steps/{action}` nehmen
   `call=<action>[:<lauf>[:<eintrag>]]` und liefern die Daten der Schritte im Inhalt einer Action `project.<name>` aus
   dem letzten Lauf des Editors, verschachtelt mit `/` (#678).

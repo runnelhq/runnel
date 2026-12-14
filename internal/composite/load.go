@@ -83,7 +83,7 @@ func (l *loader) definitions() []action.Definition {
 			d = withCodeDir(d, l.origin.Dir)
 		}
 		d.Plugin = l.origin.Plugin
-		d.File = l.file(c)
+		d.File = l.origin.FileOf(c)
 		if l.broken[typ] {
 			d.New = func(map[string]any) (action.Action, error) {
 				return nil, fmt.Errorf("the composite action %s cannot be used because of errors in %s", typ, c.File())
@@ -94,17 +94,17 @@ func (l *loader) definitions() []action.Definition {
 	return defs
 }
 
-// file returns the file of the composite action c of a plugin relative to the project
-// (Origin.Folder); "" in the project.
-func (l *loader) file(c *model.CompositeAction) string {
-	if l.origin.Folder == "" {
+// FileOf returns the file of the composite action c of a plugin relative to the project
+// with "/" (Folder); "" in the project or outside the plugin folder.
+func (o Origin) FileOf(c *model.CompositeAction) string {
+	if o.Folder == "" {
 		return ""
 	}
-	rel, err := filepath.Rel(l.origin.Dir, filepath.FromSlash(c.File()))
+	rel, err := filepath.Rel(o.Dir, filepath.FromSlash(c.File()))
 	if err != nil || !filepath.IsLocal(rel) {
 		return ""
 	}
-	return path.Join(l.origin.Folder, filepath.ToSlash(rel))
+	return path.Join(o.Folder, filepath.ToSlash(rel))
 }
 
 // check checks the composite action typ after the composite actions it calls, against a
