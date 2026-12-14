@@ -1,0 +1,4 @@
+forbidden.action.yaml:3:1: unknown field "name" (the name comes from the file name: forbidden)
+forbidden.action.yaml:5:1: unknown field "parameters" (a composite action takes its values as fields under with:)
+forbidden.action.yaml:7:1: unknown field "settings" (a composite action has no settings; set timeout, retry and continueOnError on the action that uses it)
+forbidden.action.yaml:9:1: unknown field "transforms" (a pipeline as content of a composite action is not supported yet)

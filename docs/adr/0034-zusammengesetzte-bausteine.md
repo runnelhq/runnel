@@ -212,3 +212,15 @@ Eintrag im [Bedrohungsmodell](../BEDROHUNGSMODELL.md), Abschnitt 4.5.
 
 Entscheidungen des Maintainers vom 2026-12-02, 2026-12-03 und 2026-12-12 (Teilung: in 1.1 nur Actions), gesammelt im
 Konzept; die ADR fasst sie zusammen und wird mit dem PR zu #610 abgestimmt.
+
+## Nachtrag 2026-12-14 (S127a): Secrets und Prüfung
+
+- **Secrets im Inhalt:** Ein Feld `format: secret` des Bausteins darf nur in ein Feld für Secrets einer inneren Action,
+  und zwar genau als `{{ with.<feld> }}`. Die Engine setzt den Wert dort unmittelbar ein; er wird nie Teil der Werte
+  von Ausdrücken. In jedem anderen Feld, in `forEach`, in Bedingungen von Links und in `outputs` ist ein solches Feld
+  ein Fehler, ebenso `{{ with }}` als Ganzes, wenn der Baustein Secrets hat.
+- **Connections im Inhalt:** Ein Feld `format: connection` darf nur in ein Feld für Connections; seine
+  `connectionTypes` müssen angegeben und eine Teilmenge der Typen sein, die die innere Action annimmt.
+- **Feste Pfade** im Inhalt prüft Runnel erst, wenn die eingebauten Pfad-Felder im Schema als Pfade erkennbar sind;
+  das ist ein eigener Schritt (S127c) vor der Freischaltung in S127b.
+- **Unbekannte Kategorie** ist eine Warnung; der Baustein steht dann in der Gruppe seines Projekts oder Plugins.

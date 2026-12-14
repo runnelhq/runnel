@@ -63,3 +63,21 @@ func FuzzParseTrigger(f *testing.F) {
 		_ = routesConflict(t, t)
 	})
 }
+
+// FuzzParseCompositeAction checks that arbitrary input never makes parsing or validation
+// of a composite action panic.
+func FuzzParseCompositeAction(f *testing.F) {
+	files, _ := filepath.Glob(filepath.Join("testdata", "action", "*", "*.action.yaml"))
+	for _, file := range files {
+		if data, err := os.ReadFile(file); err == nil {
+			f.Add(data)
+		}
+	}
+	f.Fuzz(func(_ *testing.T, data []byte) {
+		c, err := ParseCompositeAction("fuzz.action.yaml", data)
+		if err != nil {
+			return
+		}
+		_ = c.Validate()
+	})
+}

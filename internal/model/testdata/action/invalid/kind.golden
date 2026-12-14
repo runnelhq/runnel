@@ -1,0 +1,1 @@
+kind.action.yaml:2:7: kind must be "Action", got "Workflow"

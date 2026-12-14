@@ -1,0 +1,3 @@
+apiVersion: runnel/v1
+kind: Action
+label: Bad name

@@ -1,0 +1,13 @@
+fields.action.yaml:1:1: missing required field "label" (the name shown in the editor, e.g. "Archive and Mail")
+fields.action.yaml:5:10: invalid field name "1st" (letters, digits and _, not starting with a digit)
+fields.action.yaml:6:36: field "count": default value x is not of type integer
+fields.action.yaml:6:51: field "count": allowed value two is not of type integer
+fields.action.yaml:7:17: field "flag": invalid type "bool" (expected string, integer, number, boolean)
+fields.action.yaml:9:35: field "key": a field for a secret has no default value; the caller passes it, e.g. ${secret:NAME}
+fields.action.yaml:10:29: field "plain": connectionTypes needs format connection
+fields.action.yaml:11:33: field "big": format text needs type string
+fields.action.yaml:12:18: field "odd": invalid format "url" (expected connection, secret, text)
+fields.action.yaml:14:17: output "path": invalid type "text" (expected string, integer, number, boolean, datetime, list, object, any)
+fields.action.yaml:14:30: output "path": expression {{ params.x }}: unknown name params; a composite action sees only the fields under with:, e.g. {{ with.name }}
+fields.action.yaml:15:12: output "empty": missing required field "value"
+fields.action.yaml:16:17: output "env": ${env:HOME} is not available in a composite action; pass the value as a field under with:, e.g. {{ with.name }}

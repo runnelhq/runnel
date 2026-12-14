@@ -37,7 +37,7 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
 |---|---|
 | `cmd/runnel/` | Einstiegspunkt, Signalbehandlung |
 | `internal/cli/` | Befehle (`version`, `init`, `validate`, `run`, `runs`, `catalog`, `schema`, `serve`, `triggers`, `service`, `plugins`, `health`, `secret`) |
-| `internal/model/` | Dateiformate (Workflow, Pipeline, Project, Environment, Trigger, Connection, Plugin), Laden, Feld- und Graph-Prüfung, Namensräume; Bausteine an der Endung `<name>.<art>.yaml` erkennen, Name aus dem Dateinamen, ein Durchlauf des Projekts mit Grenze (`files.go`: `ScanProject`, `Blocks`; ADR 0032), Verweise über Namen auflösen mit Vorschlägen (`refnames.go`) |
+| `internal/model/` | Dateiformate (Workflow, Pipeline, Project, Environment, Trigger, Connection, Plugin), Laden, Feld- und Graph-Prüfung, Namensräume; Bausteine an der Endung `<name>.<art>.yaml` erkennen, Name aus dem Dateinamen, ein Durchlauf des Projekts mit Grenze (`files.go`: `ScanProject`, `Blocks`; ADR 0032), Verweise über Namen auflösen mit Vorschlägen (`refnames.go`), zusammengesetzte Actions `<name>.action.yaml` lesen und prüfen (`composite.go`; ADR 0034) |
 | `internal/yamledit/` | Dateien für den Editor zeilengenau ändern, Kommentare bleiben: Canvas von Workflows und Pipelines (`edit.go`: Änderungen anwenden; `edit_check.go`: prüfen; `edit_set.go`: Felder setzen; `edit_items.go`: Schritte und Links einfügen und entfernen; `edit_rename.go`: umbenennen; `edit_lines.go`: Zeilen und Knoten; `edit_pipeline.go`: Pipelines), Listen wie Parameter und Outputs (`edit_entries.go`), Formulare für Connections, Trigger, Environments und `project.yaml` (`edit_file.go`), Kopieren und Einfügen von Knoten (`clipboard.go`); liest die Dateien über `internal/model` |
 | `internal/vars/` | `${…}`-Variablen und Ebenen |
 | `internal/paths/` | Relative Pfade von Actions und Transforms auflösen: Bezugsordner eines Laufs im Kontext (Projektordner, ADR 0020) |
@@ -73,6 +73,7 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
 | `internal/version/` | Versionsinformationen (`runnel version`, `/api/v1/version`) |
 | `internal/action/` | Schnittstelle Engine ↔ Actions, Registry, Descriptors |
 | `internal/actions/` | eingebaute Actions: `actions.go` (`Builtin()`), je Namensraum ein Paket, eine Datei je Action |
+| `internal/composite/` | Zusammengesetzte Actions (ADR 0034): Descriptor und Schema aus dem Kopf, Prüfung gegen die Registry (verbotene Typen, Secrets nur als `{{ with.<feld> }}` in Feldern für Secrets, Connections mit passenden Typen), Kreise zwischen Bausteinen |
 | `internal/connection/` | Schnittstelle zu den Connection-Typen (ADR 0022): Registry mit Schema je Typ, aufgelöste Connection (`Resolved`) |
 | `internal/connections/` | eingebaute Connection-Typen: `connections.go` (`Builtin()`), eine Datei je Typ (z. B. `sqlite.go`) |
 | `internal/conntest/` | Connections testen für den Editor (S39c1): Tabelle je Typ aus `sqldb.Types()` (`sqldb.Check`: Ping und Version), `transfer.Types()` (`transfer.Check`), `http` und `smtp` (`Check` der Actions); nichts wird geschrieben oder gesendet |

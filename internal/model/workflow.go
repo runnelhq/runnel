@@ -256,7 +256,7 @@ var (
 // validate checks each field on its own. References between elements
 // (e.g. links to existing actions) are checked separately.
 func (w *Workflow) validate() error {
-	c := &workflowCheck{s: w.src}
+	c := &workflowCheck{s: w.src, roots: workflowRoots}
 	c.errs = append(c.errs, checkHeader(c.s, w.Kind, KindWorkflow, w.APIVersion)...)
 	var nameErrs Errors
 	w.Name, nameErrs = blockName(c.s, KindWorkflow)
@@ -275,8 +275,28 @@ func (w *Workflow) validate() error {
 
 // workflowCheck collects the problems found by (*Workflow).validate in file order.
 type workflowCheck struct {
-	s    *source
-	errs Errors
+	s     *source
+	errs  Errors
+	roots rootSet
+}
+
+// rootSet are the names expressions may use: in links and outputs, in the configuration
+// of an action and in that of an action with forEach.
+// hint adds to the message of an expression with an unknown name, if it has something to say.
+type rootSet struct {
+	workflow, action, row []string
+	hint                  func(msg string) string
+}
+
+// workflowRoots are the names of a workflow (ADR 0006).
+var workflowRoots = rootSet{expr.WorkflowRoots, expr.ActionRoots, expr.RowRoots, workflowHint}
+
+// workflowHint explains with, which only composite actions have (ADR 0034).
+func workflowHint(msg string) string {
+	if strings.HasSuffix(msg, "unknown name with") {
+		return "; with is only available in composite actions"
+	}
+	return ""
 }
 
 func (c *workflowCheck) add(path, format string, args ...any) {
@@ -290,12 +310,12 @@ func (c *workflowCheck) checkExprIn(path, label, text string, roots []string) {
 		return
 	}
 	if err := expr.Check(text, roots); err != nil {
-		c.add(path, "%s: %v", label, err)
+		c.add(path, "%s: %v%s", label, err, c.roots.hint(err.Error()))
 	}
 }
 
 func (c *workflowCheck) checkExpr(path, label, text string) {
-	c.checkExprIn(path, label, text, expr.WorkflowRoots)
+	c.checkExprIn(path, label, text, c.roots.workflow)
 }
 
 // checkWith checks the expressions in the configuration of an action. The
@@ -422,19 +442,19 @@ func (c *workflowCheck) actionForEach(path, label string, a *Action) []string {
 		if a.ContinueOnEntryError {
 			c.add(path+".continueOnEntryError", "%s: continueOnEntryError is only possible with forEach", label)
 		}
-		return expr.ActionRoots
+		return c.roots.action
 	}
 	if !expr.Contains(a.ForEach) {
 		c.add(path+".forEach", "%s: forEach must be an expression that returns a list, e.g. \"{{ results.list.output }}\"", label)
 	} else {
-		c.checkExprIn(path+".forEach", label+" forEach", a.ForEach, expr.ActionRoots)
+		c.checkExprIn(path+".forEach", label+" forEach", a.ForEach, c.roots.action)
 	}
 	if a.Parallel < 0 || a.Parallel > MaxParallel {
 		c.add(path+".parallel", "%s: parallel must be between 1 and %d (0 or missing: 1)", label, MaxParallel)
 	}
 	// Even an invalid forEach is meant as a loop: with may use row, so that the
 	// mistake is reported once at forEach and not again as "unknown name row".
-	return expr.RowRoots
+	return c.roots.row
 }
 
 func (c *workflowCheck) actionRetry(path, label string, r *Retry) {
