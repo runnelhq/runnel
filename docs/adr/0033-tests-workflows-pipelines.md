@@ -47,6 +47,8 @@ params:
 inputs:
   read-numbers:
     file: tests/data/numbers.csv
+  read-limits:
+    path: tests/data/limits.xlsx   # read by excel.input with its own settings
 expect:
   write-even:
     file: tests/data/even.csv
@@ -89,6 +91,12 @@ einzelne Bausteine aus. Die Engines kennen keine Testläufe.
   ein nicht umwandelbarer Wert ist ein Fehler mit Zeile und Feld. Erlaubt für Transforms ohne eingehenden Datenlink
   und für Transforms, die beim Lauf von außen nachschlagen (z. B. `db.lookup`, dann als Tabelle der
   Nachschlagedaten).
+- **`inputs` mit `path` (nur Dateiquellen):** Statt fester Datensätze liest eine Quelle, die eine Datei liest
+  (`csv.input`, `excel.input`, `json.input`, `xml.input` und weitere mit einem Feld `path`), mit ihren eigenen
+  Einstellungen (Blatt, Kodierung, Trenner, Datums- und Zahlenformate, `fields`) eine Testdatei:
+  `read-orders: { path: tests/data/orders.xlsx }`. Ersetzt wird nur der Wert von `path`; so prüft der Test auch, wie
+  die Datei gelesen wird. Welche Quellen das erlauben, sagt ein Merkmal im Descriptor (S117a). `path` schließt `file`
+  und `records` aus; für `expect` gibt es `path` nicht.
 - **`expect`:** Transform-ID → `file` oder `records`, dazu `order` (`exact` Standard, oder `any`), `tolerance` (absolute
   Abweichung für Zahlen, Standard `0`) und `ignore` (Felder, die nicht verglichen werden). Runnel fängt die Datensätze
   ab, die dieser Transform weitergibt. Ein Ziel (Kategorie `output`) schreibt dabei nicht, sondern übergibt seine
@@ -187,6 +195,9 @@ Eintrag im [Bedrohungsmodell](../BEDROHUNGSMODELL.md) mit S117a.
 
 ## Betrachtete Alternativen
 
+- **Beliebiger Transform als Quelle der Testdaten** (`inputs: read: { type: excel.input, with: … }`): am
+  flexibelsten, macht Testdateien aber umfangreicher und die Prüfung aufwendiger; `path` für Dateiquellen deckt den
+  häufigen Fall ab. Lässt sich später additiv ergänzen.
 - **Testmodus in den Engines** (jeder Transform und jede Action kennt „Test“): mehr Code in jedem Baustein, Plugins
   müssten mitziehen; der Austausch vor dem Start leistet dasselbe ohne Änderung der Bausteine.
 - **Echte Aufrufe per Schalter** (`--allow-external`): bequem, aber eine Testdatei sähe dann nicht mehr, was sie
@@ -197,5 +208,6 @@ Eintrag im [Bedrohungsmodell](../BEDROHUNGSMODELL.md) mit S117a.
 
 ## Abstimmung
 
-Ansatz und Entscheidungen 1–4 des Maintainers vom 2026-12-12 in #593; die Einzelheiten (Format der Testdaten, Namen
-der Felder, Exit-Codes, Grenzen) werden mit dem PR zu #629 abgestimmt.
+Ansatz und Entscheidungen 1–4 des Maintainers vom 2026-12-12 in #593. Die Einzelheiten (Format der Testdaten mit
+`path` für Dateiquellen, Namen der Felder, Exit-Codes, Grenzen, `--update`) hat der Maintainer am 2026-12-14 im PR
+zu #629 bestätigt.
