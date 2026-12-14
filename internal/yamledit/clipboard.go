@@ -153,13 +153,35 @@ func count(n int, noun string) string {
 // list directly under a key. The item ends before the next item or the next key of the
 // document; blank lines and comments at its end belong to what follows.
 func itemText(lines []string, top []*ast.MappingValueNode, items []ast.Node, i int) ([]string, error) {
-	start := minLine(items[i])
+	start, end, err := itemRange(lines, top, items, i)
+	if err != nil {
+		return nil, err
+	}
+	indent := leadingSpace(lines[start-1])
+	out := make([]string, 0, end-start+1)
+	for _, l := range lines[start-1 : end] {
+		switch {
+		case strings.TrimSpace(l) == "":
+			out = append(out, "")
+		case strings.HasPrefix(l, indent):
+			out = append(out, "  "+l[len(indent):])
+		default:
+			out = append(out, "  "+strings.TrimLeft(l, " \t"))
+		}
+	}
+	return out, nil
+}
+
+// itemRange returns the first and last line (1-based) of the list item items[i], see
+// itemText.
+func itemRange(lines []string, top []*ast.MappingValueNode, items []ast.Node, i int) (start, end int, err error) {
+	start = minLine(items[i])
 	first := lines[start-1]
 	indent := leadingSpace(first)
 	if !strings.HasPrefix(first[len(indent):], "- ") || (i > 0 && maxLine(items[i-1]) >= start) {
-		return nil, errors.New("it shares a line with others; change it in the YAML file")
+		return 0, 0, errors.New("it shares a line with others; change it in the YAML file")
 	}
-	end := len(lines)
+	end = len(lines)
 	if i+1 < len(items) {
 		end = minLine(items[i+1]) - 1
 	} else {
@@ -175,18 +197,7 @@ func itemText(lines []string, top []*ast.MappingValueNode, items []ast.Node, i i
 		}
 		end--
 	}
-	out := make([]string, 0, end-start+1)
-	for _, l := range lines[start-1 : end] {
-		switch {
-		case strings.TrimSpace(l) == "":
-			out = append(out, "")
-		case strings.HasPrefix(l, indent):
-			out = append(out, "  "+l[len(indent):])
-		default:
-			out = append(out, "  "+strings.TrimLeft(l, " \t"))
-		}
-	}
-	return out, nil
+	return start, end, nil
 }
 
 // clipSteps is pasted text: its steps as written and its links and positions.

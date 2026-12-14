@@ -50,7 +50,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`website-vergleich.html`](website-vergleich.html) | Website – Vergleichsseite und Abschnitt „Warum Runnel?“ | `page`, `choose`, `home`, `mobile` | zur Freigabe |
 | [`e39-run-ready.html`](e39-run-ready.html) | E39 – Run nur, wenn der Workflow laufen kann ([#546](https://github.com/runnelhq/runnel/issues/546)) | `loading`, `ready`, `errors`, `yaml` | freigegeben mit PR #547; umgesetzt mit E39 |
 | [`s129d-plugin-uses.html`](s129d-plugin-uses.html) | S129d – Was die Bausteine eines Plugins nutzen, in Übersicht und Freigabe ([#685](https://github.com/runnelhq/runnel/issues/685)) | `untrusted`, `trust`, `trusted`, `program` | freigegeben mit PR #689; umgesetzt mit S129d |
-| [`e45-extract.html`](e45-extract.html) | E45/E43 – Auswahl als Baustein bzw. als eigenen Workflow auslagern: Kontextmenü, Dialog mit Vorschau (Felder bzw. Parameter, Outputs, Links, neue Datei, Änderungen), Ergebnis, Ablehnung mit Gründen ([#616](https://github.com/runnelhq/runnel/issues/616), [#597](https://github.com/runnelhq/runnel/issues/597)) | `select`, `block`, `workflow`, `result`, `rejected` | zur Freigabe |
+| [`e45-extract.html`](e45-extract.html) | E45/E43 – Auswahl als Baustein bzw. als eigenen Workflow auslagern: Kontextmenü, Dialog mit Vorschau (Felder bzw. Parameter, Outputs, Links, neue Datei, Änderungen), Ergebnis, Ablehnung mit Gründen ([#616](https://github.com/runnelhq/runnel/issues/616), [#597](https://github.com/runnelhq/runnel/issues/597)) | `select`, `block`, `workflow`, `result`, `rejected` | freigegeben mit PR #691 |
 
 ## Entscheidungen
 

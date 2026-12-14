@@ -1,0 +1,51 @@
+# Downloads the orders of a day, unpacks them and imports them.
+kind: Workflow
+apiVersion: runnel/v1
+parameters:
+  - name: DAY
+    type: string
+    required: true
+outputs:
+  - name: FILES
+    value: "{{ len(results.list.output) }}"
+actions:
+  - id: start
+    type: core.start
+  - id: download
+    type: http.download
+    with:
+      url: https://shop.example/export/{{ params.DAY }}.zip
+      target: in/orders.zip
+  # Unpacks only the CSV files.
+  - id: extract
+    type: archive.extract
+    with:
+      source: "{{ results.download.output.path }}"
+      target: work/{{ params.DAY }}
+      pattern: "*.csv"
+  - id: list
+    type: file.list
+    with:
+      folder: ${WORK}/{{ params.DAY }}
+  - id: import
+    type: core.run-pipeline
+    with:
+      pipeline: import
+      params: { FILES: "{{ results.list.output }}" }
+  - id: report
+    type: core.log
+    with:
+      message: "{{ len(results.list.output) }} files of {{ params.DAY }}"
+links:
+  - { from: start, to: download }
+  - { from: download, to: extract }
+  - { from: extract, to: list }
+  - { from: list, to: import }
+  - { from: list, to: report, when: failure }
+layout:
+  start: { x: 40, y: 120 }
+  download: { x: 280, y: 120 }
+  extract: { x: 520, y: 120 }
+  list: { x: 760, y: 120 }
+  import: { x: 1000, y: 40 }
+  report: { x: 1000, y: 200 }
