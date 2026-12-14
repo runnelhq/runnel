@@ -359,3 +359,10 @@ Projekt Pipelines mit `core.run-pipeline` auf; Bausteine aus Plugins (#615) kön
   ändert das Plugin außerhalb des Editors und gibt es neu frei.
 - **Fehler und Verwendung:** `POST /validate` meldet für eine solche Datei die Fehler wie `runnel validate`; „Used by“
   kommt aus `uses` von `GET /api/v1/plugins`.
+
+## Nachtrag 2026-12-14 (S129d): Typen und Hosts bei der Freigabe im Editor
+
+- Umsetzung nach dem Mockup `design/mockups/s129d-plugin-uses.html` (freigegeben mit PR #689): Übersicht des Plugins
+  und Dialog der Freigabe zeigen die Listen aus S129b; hervorgehobene Typen tragen „!“ und eine Legende.
+- `GET /api/v1/plugins` bekommt additiv `types.actions[].file` (Datei des Bausteins) und `composite.files` (Zahl der
+  gelesenen Bausteine); `runnel plugins --json` gibt `files` ebenso aus.

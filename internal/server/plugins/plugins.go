@@ -93,6 +93,8 @@ type Type struct {
 	Type        string `json:"type"`
 	Label       string `json:"label"`
 	Description string `json:"description,omitempty"`
+	// File is the file of a composite action, relative to the project (S129d).
+	File string `json:"file,omitempty"`
 }
 
 // Use is a step or connection of the project with a type of the plugin, found in
@@ -177,7 +179,7 @@ func (a *API) infoOf(r *http.Request, p *model.Plugin, store plugintrust.Store, 
 	info.State = StateTrusted
 	info.Types = &Types{Actions: []Type{}, Transforms: []Type{}, ConnectionTypes: []Type{}}
 	for _, a := range d.Actions {
-		info.Types.Actions = append(info.Types.Actions, Type{Type: a.Type, Label: a.Label, Description: a.Description})
+		info.Types.Actions = append(info.Types.Actions, Type{Type: a.Type, Label: a.Label, Description: a.Description, File: a.File})
 	}
 	for _, t := range d.Transforms {
 		info.Types.Transforms = append(info.Types.Transforms, Type{Type: t.Type, Label: t.Label, Description: t.Description})

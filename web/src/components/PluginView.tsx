@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { categoryColor } from "../catalog";
-import { formatBytes, shortHash, type PluginInfo, type PluginUse } from "../plugins";
+import { formatBytes, shortHash, type CompositeUsage, type PluginInfo, type PluginUse } from "../plugins";
 import { Dialog } from "./Dialog";
 import { ChevronIcon, CopyIcon, PlugIcon, ReloadIcon, ShieldIcon } from "./Icons";
 
@@ -8,7 +8,8 @@ import { ChevronIcon, CopyIcon, PlugIcon, ReloadIcon, ShieldIcon } from "./Icons
  * The overview of a plugin (mockup S52, design/mockups/s52-plugins.html): the state of its
  * approval for the user and the Windows service, its types once trusted, where the project
  * uses it and its program. Nothing here starts the plugin: the server starts only trusted
- * plugins to learn their types (S52a).
+ * plugins to learn their types (S52a). What its composite actions use comes from their
+ * files, also before the approval (mockup S129d, design/mockups/s129d-plugin-uses.html).
  */
 export function PluginView(props: {
   info: PluginInfo | null | undefined;
@@ -47,8 +48,23 @@ export function PluginView(props: {
             </div>
           </div>
         </div>
-        <p className="mt-0 mb-3 ml-12 text-xs text-muted-foreground">Runs as a program of its own, started by Runnel for each run</p>
+        <p className="mt-0 mb-3 ml-12 text-xs text-muted-foreground">
+          {!p.executable
+            ? "Composite actions from YAML, no program of its own: Runnel starts nothing for this plugin"
+            : p.composite
+              ? "Runs as a program of its own, started by Runnel for each run; brings composite actions from YAML as well"
+              : "Runs as a program of its own, started by Runnel for each run"}
+        </p>
         <Status p={p} serviceApprovals={props.serviceApprovals} canTrust={props.canTrust} onTrust={props.onTrust} onRetry={props.onRetry} />
+        {p.composite && (
+          <Section title="What its composite actions use" count={files_(p.composite.files)}>
+            <Usage usage={p.composite} />
+            <p className="m-0 mb-2 text-2xs text-muted-foreground">
+              Read from the {files_(p.composite.files)} <span className="font-mono">*.action.yaml</span> in the folder of the plugin, also before it is trusted. A hint
+              for the review: hosts in connections, scripts or programs are not listed, and Runnel does not hold runs to these hosts.
+            </p>
+          </Section>
+        )}
         <Section title="Types" count={p.types ? countTypes(p) : undefined}>
           <Types p={p} onOpenFile={props.onOpenFile} />
         </Section>
@@ -72,7 +88,13 @@ export function PluginView(props: {
             <dd className="m-0 font-mono text-2xs">{p.folder}</dd>
             <dt className="text-muted-foreground">Program</dt>
             <dd className="m-0">
-              {p.program ? <span className="font-mono text-2xs">{p.program}</span> : <span className="text-warning">⚠ none for this computer</span>}
+              {!p.executable ? (
+                <span className="text-muted-foreground">none – composite actions only</span>
+              ) : p.program ? (
+                <span className="font-mono text-2xs">{p.program}</span>
+              ) : (
+                <span className="text-warning">⚠ none for this computer</span>
+              )}
               {typeof p.executable === "object" && (
                 <span className="text-muted-foreground">
                   {" "}
@@ -97,6 +119,58 @@ export function PluginView(props: {
         </Section>
       </div>
     </div>
+  );
+}
+
+const files_ = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
+
+/**
+ * The types of the inner steps and the hosts of the composite actions (mockup S129d):
+ * those that run programs or code or work with files are marked with "!" and named in
+ * the legend, never by colour alone.
+ */
+export function Usage(props: { usage: CompositeUsage }) {
+  const u = props.usage;
+  const chip = "inline-flex h-5 items-center gap-1 rounded-sm border px-1.75 font-mono text-[11px] whitespace-nowrap";
+  return (
+    <>
+      <dl className="m-0 mb-2 grid grid-cols-[110px_1fr] items-baseline gap-x-3 gap-y-2 text-xs" data-testid="composite-usage">
+        <dt className="text-muted-foreground">Types</dt>
+        <dd className="m-0 flex flex-wrap gap-1">
+          {u.types.map((t) =>
+            u.highlighted.includes(t) ? (
+              <span key={t} title="Runs programs or code or works with files" className={chip + " border-transparent bg-warning-soft font-semibold text-warning"}>
+                <span className="font-sans font-bold">!</span>
+                {t}
+              </span>
+            ) : (
+              <span key={t} className={chip + " border-border bg-muted text-foreground"}>
+                {t}
+              </span>
+            ),
+          )}
+        </dd>
+        <dt className="text-muted-foreground">Hosts</dt>
+        <dd className="m-0 flex flex-wrap gap-1">
+          {u.hosts.map((h) => (
+            <span key={h} className={chip + " border-border bg-muted text-foreground"}>
+              {h}
+            </span>
+          ))}
+          {u.callerHosts && (
+            <span title="An address or connection comes from the step that calls the action (with:)" className={chip + " border-border bg-muted font-sans text-muted-foreground italic"}>
+              host from the caller
+            </span>
+          )}
+          {u.hosts.length === 0 && !u.callerHosts && <span className="text-muted-foreground">none</span>}
+        </dd>
+      </dl>
+      {u.highlighted.length > 0 && (
+        <p className="m-0 mb-2 text-2xs text-muted-foreground">
+          <span className="font-bold text-warning">!</span> runs programs or code or works with files
+        </p>
+      )}
+    </>
   );
 }
 
@@ -199,7 +273,11 @@ function Status(props: { p: PluginInfo; serviceApprovals: boolean; canTrust: boo
         "✓",
         "Trusted on this computer",
         <>
-          {muted("Runnel starts it for runs, checks and the editor. A change to any file in its folder takes the approval back.")}
+          {muted(
+            p.executable
+              ? "Runnel starts it for runs, checks and the editor. A change to any file in its folder takes the approval back."
+              : "Its composite actions are in the palette and can run. A change to any file in its folder takes the approval back.",
+          )}
           <div className="mt-2 grid grid-cols-[130px_1fr] items-center gap-x-3 gap-y-1.5 text-2xs">
             <span className="text-muted-foreground">Your account</span>
             <span>
@@ -214,7 +292,7 @@ function Status(props: { p: PluginInfo; serviceApprovals: boolean; canTrust: boo
                     `✓ trusted on ${date(p.service.trusted)}`
                   ) : (
                     <>
-                      ! not trusted – runs of the service do not start it · as administrator: <Command text={service} />
+                      ! not trusted – runs of the service {p.executable ? "do not start it" : "cannot use it"} · as administrator: <Command text={service} />
                     </>
                   )}
                 </span>
@@ -263,7 +341,9 @@ function Status(props: { p: PluginInfo; serviceApprovals: boolean; canTrust: boo
         "Not trusted on this computer",
         <>
           {muted(
-            "Runnel does not start this plugin – not to list its types, not to check workflows and not in runs – until you trust it. This protects you from code that came with a copied or downloaded project.",
+            !p.composite
+              ? "Runnel does not start this plugin – not to list its types, not to check workflows and not in runs – until you trust it. This protects you from code that came with a copied or downloaded project."
+              : `${p.executable ? "Runnel does not start this plugin, and its composite actions cannot be used," : "Its composite actions cannot be used –"} not in the palette, not in checks and not in runs – until you trust it. What they use is read from their files below; nothing was started.`,
           )}
           {trustButton("Review and trust…")}
         </>,
@@ -278,7 +358,13 @@ function Types(props: { p: PluginInfo; onOpenFile: (path: string) => void }) {
     const types = [...new Map(p.uses.map((u) => [u.kind + u.type, u])).values()];
     return (
       <div className="mb-2 rounded-md border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
-        {p.state === "error" ? "The types are shown once the plugin starts." : "Runnel learns the types by starting the plugin, so they are shown once it is trusted."}
+        {p.state === "error"
+          ? "The types are shown once the plugin starts."
+          : !p.executable
+            ? "The composite actions are listed once the plugin is trusted."
+            : p.composite
+              ? "Runnel learns the types of the program by starting it, so they are listed once it is trusted, with the composite actions."
+              : "Runnel learns the types by starting the plugin, so they are shown once it is trusted."}
         {types.length > 0 && (
           <>
             {" "}
@@ -297,10 +383,13 @@ function Types(props: { p: PluginInfo; onOpenFile: (path: string) => void }) {
       </div>
     );
   }
-  const rows: [string, string, string | undefined, PluginUse[]][] = [
-    ...p.types.actions.map((t) => ["Action", t.type, t.description, p.uses.filter((u) => u.kind === "action" && u.type === t.type)] as const),
-    ...p.types.transforms.map((t) => ["Transform", t.type, t.description, p.uses.filter((u) => u.kind === "transform" && u.type === t.type)] as const),
-    ...p.types.connectionTypes.map((t) => ["Connection type", t.type, t.description, p.uses.filter((u) => u.kind === "connection" && u.type === t.type)] as const),
+  // A composite action names its file (S129d): its kind is "Composite action", with a link to the file.
+  const rows: [string, string, string | undefined, PluginUse[], string | undefined][] = [
+    ...p.types.actions.map(
+      (t) => [t.file ? "Composite action" : "Action", t.type, t.description, p.uses.filter((u) => u.kind === "action" && u.type === t.type), t.file] as const,
+    ),
+    ...p.types.transforms.map((t) => ["Transform", t.type, t.description, p.uses.filter((u) => u.kind === "transform" && u.type === t.type), undefined] as const),
+    ...p.types.connectionTypes.map((t) => ["Connection type", t.type, t.description, p.uses.filter((u) => u.kind === "connection" && u.type === t.type), undefined] as const),
   ].map((r) => [...r]);
   if (rows.length === 0) return <p className="m-0 mb-2 text-xs text-muted-foreground">The plugin offers no types.</p>;
   return (
@@ -315,13 +404,27 @@ function Types(props: { p: PluginInfo; onOpenFile: (path: string) => void }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(([kind, type, description, uses]) => (
+          {rows.map(([kind, type, description, uses, file]) => (
             <tr key={kind + type} className="border-t border-border align-top">
               <td className="py-1.5 pr-2">
-                <span className="inline-flex h-4.5 items-center rounded-sm border border-border px-1.5 text-[10px] font-semibold whitespace-nowrap text-muted-foreground">{kind}</span>
+                <span
+                  className={
+                    "inline-flex h-4.5 items-center rounded-sm border px-1.5 text-[10px] font-semibold whitespace-nowrap " +
+                    (file ? "border-primary text-primary" : "border-border text-muted-foreground")
+                  }
+                >
+                  {kind}
+                </span>
               </td>
               <td className="py-1.5 pr-2 font-mono whitespace-nowrap">{type}</td>
-              <td className="py-1.5 pr-2">{description}</td>
+              <td className="py-1.5 pr-2">
+                {description}
+                {file && (
+                  <div>
+                    <FileLink path={file} onOpen={props.onOpenFile} />
+                  </div>
+                )}
+              </td>
               <td className="py-1.5 text-right whitespace-nowrap text-muted-foreground">
                 {uses.length === 0 ? (
                   "not used"
@@ -358,8 +461,9 @@ export function TrustDialog(props: { p: PluginInfo; projectDir?: string; busy: b
       ]}
     >
       <p className="mt-0 mb-3.5 text-xs text-muted-foreground">
-        A plugin is a program. Once trusted, Runnel starts it with the rights of your account – to list its types, to check workflows and in runs – and gives it the
-        connections and secrets its steps name.
+        {p.executable
+          ? `A plugin is a program. Once trusted, Runnel starts it with the rights of your account – to list its types, to check workflows and in runs – and gives it the connections and secrets its steps name.${p.composite ? " Its composite actions run as part of the calling workflow." : ""}`
+          : "This plugin has no program; Runnel starts nothing for it. Once trusted, its composite actions can be used in workflows and run with the rights of your account, with the connections and secrets the calling steps give them."}
       </p>
       <dl className="m-0 mb-3 grid grid-cols-[110px_1fr] items-baseline gap-x-2.5 gap-y-1.5 text-xs">
         <dt className="text-muted-foreground">Name</dt>
@@ -369,7 +473,9 @@ export function TrustDialog(props: { p: PluginInfo; projectDir?: string; busy: b
         <dt className="text-muted-foreground">Folder</dt>
         <dd className="m-0 font-mono text-2xs break-all">{folder}</dd>
         <dt className="text-muted-foreground">Program</dt>
-        <dd className="m-0 font-mono text-2xs">{p.program ?? "– none for this computer"}</dd>
+        <dd className="m-0 font-mono text-2xs">
+          {!p.executable ? <span className="font-sans text-xs text-muted-foreground">– none, composite actions only</span> : (p.program ?? "– none for this computer")}
+        </dd>
         <dt className="text-muted-foreground">Files</dt>
         <dd className="m-0">
           {p.files} · {formatBytes(p.bytes)}
@@ -381,6 +487,15 @@ export function TrustDialog(props: { p: PluginInfo; projectDir?: string; busy: b
         <dt className="text-muted-foreground">Trusted for</dt>
         <dd className="m-0">this project · this computer · your account</dd>
       </dl>
+      {p.composite && (
+        <div className="mb-3 rounded-md border border-border px-3 pt-2.5 pb-1" data-testid="trust-usage">
+          <h4 className="m-0 mb-2 text-xs font-semibold">
+            Its composite actions use <span className="font-normal text-muted-foreground">· {files_(p.composite.files)}, read without starting anything</span>
+          </h4>
+          <Usage usage={p.composite} />
+          {p.executable && <p className="m-0 mb-2 text-2xs text-muted-foreground">The types of the program itself are listed once it is trusted and started.</p>}
+        </div>
+      )}
       <div className="mb-2.5 flex gap-2 rounded-sm bg-warning-soft px-2.5 py-2 text-2xs text-warning">
         <ShieldIcon width={14} height={14} className="shrink-0" />
         <span>

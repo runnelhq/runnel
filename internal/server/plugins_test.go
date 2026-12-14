@@ -282,7 +282,7 @@ links:
 		t.Fatalf("plugin %+v", p)
 	}
 	if c := p.Composite; strings.Join(c.Types, ",") != "core.start,db.execute,shell.run" || strings.Join(c.Highlighted, ",") != "shell.run" ||
-		len(c.Hosts) != 0 || !c.CallerHosts {
+		len(c.Hosts) != 0 || !c.CallerHosts || c.Files != 1 {
 		t.Errorf("composite %+v", c)
 	}
 	// Once trusted, the catalog names the file of the block for the editor, and /validate
@@ -294,6 +294,10 @@ links:
 	}
 	if i := slices.IndexFunc(cat.Actions, func(d action.Descriptor) bool { return d.Type == "demo.query" }); i < 0 || cat.Actions[i].File != "plugins/demo/actions/query.action.yaml" {
 		t.Errorf("actions %+v", cat.Actions)
+	}
+	// GET /plugins names the file of the composite action among its types (S129d).
+	if p = getPlugins(t, s).Plugins[0]; p.Types == nil || len(p.Types.Actions) != 1 || p.Types.Actions[0].File != "plugins/demo/actions/query.action.yaml" {
+		t.Errorf("types %+v", p.Types)
 	}
 	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path":"plugins/demo/actions/query.action.yaml"}`), http.StatusOK, `"errors": 0`)
 	writeFile(t, filepath.Join(dir, "plugins", "demo", "actions", "query.action.yaml"), "apiVersion: runnel/v1\nkind: Action\nlabel: Query\nactions:\n  - { id: start, type: core.start }\n  - { id: x, type: no.such }\nlinks:\n  - { from: start, to: x }\n")
