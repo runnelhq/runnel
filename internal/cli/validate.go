@@ -38,7 +38,9 @@ func newValidateCommand() *cobra.Command {
 			"Pipeline files (*" + pipelineSuffix + ") are checked for syntax errors, invalid fields,\n" +
 			"links to unknown transforms, cycles, unknown transform types and invalid configurations.\n" +
 			"Trigger files (*" + model.TriggerEnding + " in a project) are checked for invalid fields and schedules,\n" +
-			"missing targets and environments, and parameters the target does not declare.\n\n" +
+			"missing targets and environments, and parameters the target does not declare.\n" +
+			"Composite actions (*" + model.ActionEnding + " in a project) are checked for invalid fields,\n" +
+			"their content against the action types, circles and fixed paths.\n\n" +
 			"Paths can be files or directories; directories are searched recursively.\n" +
 			"Without a path, the current directory is checked.\n\n" +
 			"The project (project.yaml in the workflow's directory or above) and its environments\n" +
@@ -71,9 +73,10 @@ func validate(cmd *cobra.Command, args []string, opts validateOptions) error {
 		return err
 	}
 	if len(files) == 0 {
-		return fmt.Errorf("no workflow, pipeline or trigger files (*%s, *%s, *%s) found in %s", workflowSuffix, pipelineSuffix, model.TriggerEnding, strings.Join(args, ", "))
+		return fmt.Errorf("no workflow, pipeline, trigger or action files (*%s, *%s, *%s, *%s) found in %s",
+			workflowSuffix, pipelineSuffix, model.TriggerEnding, model.ActionEnding, strings.Join(args, ", "))
 	}
-	v := &validator{out: cmd.OutOrStdout(), opts: opts, params: params, projects: map[string]*model.Project{}, blocks: map[string]*model.Blocks{},
+	v := &validator{out: cmd.OutOrStdout(), opts: opts, params: params, projects: map[string]*model.Project{}, blocks: map[string]*model.Blocks{}, composites: map[string]model.Errors{},
 		registry: actions.Builtin(), transforms: transforms.Builtin()}
 	return v.run(files)
 }
@@ -91,7 +94,9 @@ type validator struct {
 	// projects caches loaded projects by absolute directory; nil if loading failed.
 	projects map[string]*model.Project
 	// blocks caches the building blocks of projects by absolute directory (ADR 0032).
-	blocks             map[string]*model.Blocks
+	blocks map[string]*model.Blocks
+	// composites caches the problems of the composite actions of projects by directory.
+	composites         map[string]model.Errors
 	registry           *action.Registry
 	transforms         *transform.Registry
 	nErrors, nWarnings int
@@ -104,13 +109,15 @@ func (v *validator) run(files []string) error {
 		}
 		v.duplicate(file)
 	}
-	var workflows, pipelines, triggers int
+	var workflows, pipelines, triggers, actionFiles int
 	for _, f := range files {
 		switch {
 		case strings.HasSuffix(f, pipelineSuffix):
 			pipelines++
 		case isTriggerFile(f):
 			triggers++
+		case isActionFile(f):
+			actionFiles++
 		default:
 			workflows++
 		}
@@ -119,7 +126,7 @@ func (v *validator) run(files []string) error {
 	for _, c := range []struct {
 		n    int
 		noun string
-	}{{workflows, "workflow file"}, {pipelines, "pipeline file"}, {triggers, "trigger file"}} {
+	}{{workflows, "workflow file"}, {pipelines, "pipeline file"}, {triggers, "trigger file"}, {actionFiles, "action file"}} {
 		if c.n > 0 {
 			parts = append(parts, plural(c.n, c.noun))
 		}
@@ -143,6 +150,9 @@ func (v *validator) file(file string) error {
 	}
 	if isTriggerFile(file) {
 		return v.trigger(file)
+	}
+	if isActionFile(file) {
+		return v.action(file)
 	}
 	w, err := model.LoadWorkflow(file)
 	if err != nil {
@@ -346,7 +356,7 @@ func plural(n int, word string) string {
 }
 
 // findFiles expands the given paths: files are taken as they are,
-// directories are searched recursively for workflow and pipeline files (hidden directories are skipped).
+// directories are searched recursively for workflow, pipeline, trigger and action files (hidden directories are skipped).
 func findFiles(paths []string) ([]string, error) {
 	var files []string
 	for _, p := range paths {
@@ -365,7 +375,7 @@ func findFiles(paths []string) ([]string, error) {
 			if d.IsDir() && path != p && strings.HasPrefix(d.Name(), ".") {
 				return filepath.SkipDir
 			}
-			if !d.IsDir() && (strings.HasSuffix(d.Name(), workflowSuffix) || strings.HasSuffix(d.Name(), pipelineSuffix) || isTriggerFile(path)) {
+			if !d.IsDir() && (strings.HasSuffix(d.Name(), workflowSuffix) || strings.HasSuffix(d.Name(), pipelineSuffix) || isTriggerFile(path) || isActionFile(path)) {
 				files = append(files, path)
 			}
 			return nil

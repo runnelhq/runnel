@@ -12,7 +12,7 @@ export interface Entry {
 }
 
 /** Kinds of files; documents (.md) and images since E17. */
-export type FileKind = "workflow" | "pipeline" | "project" | "environment" | "trigger" | "connection" | "plugin" | "document" | "image" | "binary" | "runs" | "other";
+export type FileKind = "workflow" | "pipeline" | "project" | "environment" | "trigger" | "connection" | "plugin" | "action" | "document" | "image" | "binary" | "runs" | "other";
 
 /** Error of the file API with its HTTP status (404: file not found). */
 export class APIError extends Error {
@@ -253,6 +253,7 @@ export function kindOf(path: string): FileKind {
   const block = blockKindOf(path);
   if (block) return block;
   if (path === "project.yaml") return "project";
+  if (/[^/]\.action\.yaml$/.test(path)) return "action"; // a composite action (ADR 0034), shown as text
   if (/\.md$/i.test(path)) return "document";
   if (isImage(path)) return "image";
   if (isBinary(path)) return "binary";
@@ -267,6 +268,7 @@ export const kindLabel: Record<FileKind, string> = {
   trigger: "Trigger",
   connection: "Connection",
   plugin: "Plugin",
+  action: "Action",
   document: "Document",
   image: "Image",
   binary: "Binary file",

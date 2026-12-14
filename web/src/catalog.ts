@@ -122,13 +122,15 @@ export const transformCategoryLabel: Record<string, string> = {
 
 /**
  * The group of a type in the palette: its category; a type of a plugin without one of the
- * categories (empty category) gets a group of its plugin, "plugin:<name>".
+ * categories (empty category) gets a group of its plugin, "plugin:<name>", a composite
+ * action of the project (project.<name>, ADR 0034) the group "project".
  */
-export const paletteGroup = (d: Descriptor) => d.category || (d.plugin ? `plugin:${d.plugin}` : "general");
+export const paletteGroup = (d: Descriptor) =>
+  d.category || (d.plugin ? `plugin:${d.plugin}` : d.type.startsWith("project.") ? "project" : "general");
 
-/** Name of a group of the palette: that of the category, "Plugin: <name>" for a plugin. */
+/** Name of a group of the palette: that of the category, "Plugin: <name>" for a plugin, "Project" for composite actions of the project. */
 export const groupLabel = (group: string, labels: Record<string, string>) =>
-  labels[group] ?? (group.startsWith("plugin:") ? `Plugin: ${group.slice("plugin:".length)}` : group);
+  labels[group] ?? (group.startsWith("plugin:") ? `Plugin: ${group.slice("plugin:".length)}` : group === "project" ? "Project" : group);
 
 /** Colour of the tile of a type; general for an unknown category. */
 export const tileColor = (d: Descriptor) => categoryColor[d.category] ?? categoryColor.general;

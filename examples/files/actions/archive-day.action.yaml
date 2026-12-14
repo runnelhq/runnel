@@ -1,0 +1,60 @@
+# A composite action (ADR 0034): used in workflows of this project as project.archive-day,
+# like a built-in action; see workflows/daily-archive.workflow.yaml.
+# - Everything comes in under with:; the paths are relative to the project folder.
+# - "folder" creates <archive>/<today>, "copy" copies the files into it.
+# - The outputs are the folder and the number of files (result.output of the caller).
+apiVersion: runnel/v1
+kind: Action
+label: Archive Files of the Day
+description: Copies files into a folder of the day in an archive folder
+category: files
+with:
+  source:
+    type: string
+    required: true
+    description: Files to archive, relative to the project folder; wildcards in the name, e.g. inbox/*.csv
+    example: inbox/*.csv
+  archive:
+    type: string
+    default: out/archive
+    description: Archive folder; a subfolder per day is created in it
+outputs:
+  folder:
+    type: string
+    description: The folder of the day
+    value: "{{ results.folder.output }}"
+  files:
+    type: integer
+    description: Number of copied files
+    value: "{{ len(results.copy.output) }}"
+errors: Fails when no file matches source.
+example: |
+  type: project.archive-day
+  with:
+    source: inbox/*.csv
+actions:
+  - id: start
+    type: core.start
+  - id: folder
+    type: file.mkdir
+    with:
+      path: "{{ with.archive }}/{{ formatDate(today(), 'yyyy-MM-dd') }}"
+  - id: copy
+    type: file.copy
+    with:
+      source: "{{ with.source }}"
+      target: "{{ results.folder.output }}"
+      ifExists: replace
+  - id: report
+    type: core.log
+    with:
+      message: "{{ len(results.copy.output) }} files in {{ results.folder.output }}"
+links:
+  - { from: start, to: folder }
+  - { from: folder, to: copy }
+  - { from: copy, to: report }
+layout:
+  start:  { x: 40, y: 120 }
+  folder: { x: 280, y: 120 }
+  copy:   { x: 520, y: 120 }
+  report: { x: 760, y: 120 }

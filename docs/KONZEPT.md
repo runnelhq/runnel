@@ -100,6 +100,8 @@ my-project/
 │   └─ nightly-import.workflow.yaml
 ├─ pipelines/
 │   └─ customers-to-crm.pipeline.yaml
+├─ actions/
+│   └─ archive-day.action.yaml         # zusammengesetzte Action project.archive-day (ADR 0034, seit 1.1)
 ├─ crm/                                # oder alles eines Themas in einem Ordner:
 │   ├─ crm.connection.yaml
 │   ├─ sync.workflow.yaml
@@ -111,7 +113,7 @@ my-project/
 
 Seit [ADR 0032](adr/0032-einheitliche-dateien-und-namen.md) ist jeder Baustein eine Datei `<name>.<art>.yaml` an
 beliebiger Stelle im Projekt (`.workflow.yaml`, `.pipeline.yaml`, `.environment.yaml`, `.connection.yaml`,
-`.trigger.yaml`, `.plugin.yaml`):
+`.trigger.yaml`, `.plugin.yaml`; seit 1.1 `.action.yaml`, [ADR 0034](adr/0034-zusammengesetzte-bausteine.md)):
 
 - **Die Endung bestimmt die Art,** der Ordner hat keine Bedeutung. `runnel init` legt `workflows/`, `pipelines/`,
   `triggers/`, `environments/` und `connections/` nur als Vorschlag an. `kind` bleibt Pflicht und muss zur Endung
@@ -1149,6 +1151,17 @@ Der Editor rendert Palette und Eigenschaftsdialog **vollständig aus dem Descrip
 kann als Action (in Workflows) und als Transform (in Pipelines) existieren, z. B. `http.request`. Ein Namensraum gehört
 genau einem Anbieter – Runnel selbst, einem Plugin oder einer MCP-Connection (`mcp-<connection>`)
 ([ADR 0013](adr/0013-typnamen-namensraeume.md)).
+
+### 7.5 Zusammengesetzte Actions (seit 1.1)
+
+Eine Datei `<name>.action.yaml` (`kind: Action`) im Projekt ist eine eigene Action aus Kern-Bausteinen
+([ADR 0034](adr/0034-zusammengesetzte-bausteine.md)): Der Kopf (`label`, `description`, `category`, `with` mit den
+Feldern, `outputs`, `errors`, `example`) ist ihr Descriptor, der Inhalt (`actions`, `links`, `layout`) ein Workflow
+ohne Parameter. Workflows des Projekts rufen sie als `project.<name>` auf; Palette, Reference und Formular im Editor,
+`runnel catalog` und `runnel validate` behandeln sie wie eingebaute Actions. Innen stehen die Werte unter
+`{{ with.<feld> }}`; `${…}`, Trigger, Unter-Workflows und Fehler-Workflows gibt es dort nicht. Fehler eines Bausteins
+meldet `runnel validate` in seiner Datei, ein Aufrufer bekommt einen Hinweis darauf. Ein fester Pfad außerhalb des
+Projektordners ist im Projekt eine Warnung. Beispiel: `examples/files/actions/archive-day.action.yaml`.
 
 ---
 

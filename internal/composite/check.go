@@ -16,12 +16,25 @@ var notAllowed = map[string]string{
 	"http.response": "the answer to the caller of an http trigger is given by the workflow itself",
 }
 
-// Check checks the content of the composite action c against the action types of reg:
-// types no composite action may use, fields of format secret (they go only, as they are,
-// into fields for secrets) and fields of format connection (their connectionTypes must
-// suit the inner field). Unknown types and configurations are reported by the engine.
-func Check(c *model.CompositeAction, reg *action.Registry) model.Errors {
-	k := &checker{c: c, reg: reg}
+// Source is where a composite action comes from (ADR 0034, section 6).
+type Source int
+
+// Sources of composite actions.
+const (
+	// InProject: a <name>.action.yaml in the project folder; fixed paths that leave the
+	// project folder are warnings (decision of 2026-12-14, Nachtrag S127b2).
+	InProject Source = iota
+	// InPlugin: a composite action of a plugin; fixed paths that leave its folder are errors.
+	InPlugin
+)
+
+// Check checks the content of the composite action c from src against the action types
+// of reg: types no composite action may use, fields of format secret (they go only, as
+// they are, into fields for secrets), fields of format connection (their connectionTypes
+// must suit the inner field) and fixed paths. Unknown types and configurations are
+// reported by the engine (Load).
+func Check(c *model.CompositeAction, reg *action.Registry, src Source) model.Errors {
+	k := &checker{c: c, reg: reg, src: src}
 	for i := range c.Actions {
 		k.action(i, &c.Actions[i])
 	}
@@ -37,6 +50,7 @@ func Check(c *model.CompositeAction, reg *action.Registry) model.Errors {
 type checker struct {
 	c    *model.CompositeAction
 	reg  *action.Registry
+	src  Source
 	errs model.Errors
 }
 

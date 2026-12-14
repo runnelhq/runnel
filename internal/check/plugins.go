@@ -4,8 +4,10 @@ import (
 	"context"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/composite"
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
+	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/plugin"
 	"github.com/runnelhq/runnel/internal/transform"
 )
@@ -25,6 +27,40 @@ func WithPlugins(reg *action.Registry, projectDir string) *action.Registry {
 		return reg
 	}
 	return plugin.Registry(context.Background(), reg, projectDir, store)
+}
+
+// ProjectActions returns reg with the action types of the project in projectDir: those of
+// its trusted plugins (WithPlugins) and its composite actions project.<name> (ADR 0034).
+// blocks are the building blocks of the project if known; nil: the folder is walked. The
+// problems of the files of composite actions are reported when they are checked
+// (CompositeActions); reg itself without a project.
+func ProjectActions(reg *action.Registry, projectDir string, blocks *model.Blocks) *action.Registry {
+	if reg == nil || projectDir == "" {
+		return reg
+	}
+	reg = WithPlugins(reg, projectDir)
+	if blocks == nil || blocks.Dir != projectDir {
+		blocks = Blocks(projectDir, "")
+	}
+	out, _, err := composite.Load(reg, blocks)
+	if err != nil {
+		return reg // a file that cannot be read: reported when the project is checked
+	}
+	return out
+}
+
+// CompositeActions returns the problems of the composite actions of the project in
+// projectDir, by file (as named in the messages), on top of the action types of reg and
+// of the trusted plugins.
+func CompositeActions(reg *action.Registry, projectDir string, blocks *model.Blocks) (model.Errors, error) {
+	if blocks == nil || blocks.Dir != projectDir {
+		var err error
+		if blocks, err = model.ScanProject(projectDir); err != nil {
+			return nil, err
+		}
+	}
+	_, errs, err := composite.Load(WithPlugins(reg, projectDir), blocks)
+	return errs, err
 }
 
 // WithPluginTransforms returns reg with the transform types of the trusted plugins of

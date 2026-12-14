@@ -479,3 +479,27 @@ func TestSchedulerTargetMoved(t *testing.T) {
 		t.Errorf("after the rename: %+v %v", s.List(), p)
 	}
 }
+
+// A composite action (ADR 0034) added or changed reloads the triggers, so that their
+// checks and runs use it.
+func TestSchedulerCompositeActionChanged(t *testing.T) {
+	dir, _, s, _ := setup(t, map[string]string{"on.trigger.yaml": cronTrigger("on", "* * * * *", "")})
+	sig := s.signature()
+	file := filepath.Join(dir, "actions", "greet.action.yaml")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("label: A\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s.signature() == sig {
+		t.Fatal("the new composite action was not noticed")
+	}
+	sig = s.signature()
+	if err := os.WriteFile(file, []byte("label: Changed\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s.signature() == sig {
+		t.Error("the changed composite action was not noticed")
+	}
+}

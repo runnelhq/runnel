@@ -16,6 +16,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/server/editing"
@@ -255,6 +256,26 @@ func TestCatalog(t *testing.T) {
 	if i < 0 || c.ConnectionTypes[i].Test == "" || c.ConnectionTypes[i].Errors == "" || c.ConnectionTypes[i].Example == "" || c.ConnectionTypes[i].Plugin != "" {
 		t.Errorf("connection types %+v", c.ConnectionTypes)
 	}
+}
+
+// The composite actions of the project (ADR 0034) are in the catalog as project.<name>,
+// with the fields of their head; their files have the kind action.
+func TestCatalogCompositeAction(t *testing.T) {
+	dir, s := newProject(t)
+	writeFile(t, filepath.Join(dir, "actions", "greet.action.yaml"), "apiVersion: runnel/v1\nkind: Action\nlabel: Greet\n"+
+		"with:\n  name: { required: true }\nactions:\n  - { id: start, type: core.start }\n")
+	var c editing.Catalog
+	if err := json.Unmarshal(do(t, s, "GET", "/api/v1/catalog", "").Body.Bytes(), &c); err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(c.Actions, func(d action.Descriptor) bool { return d.Type == "project.greet" })
+	if i < 0 || c.Actions[i].Label != "Greet" || c.Actions[i].Schema == nil || len(c.Actions[i].Schema.Required) != 1 {
+		t.Fatalf("actions %+v", c.Actions)
+	}
+	if kind := files.Kind("actions/greet.action.yaml"); kind != "action" {
+		t.Errorf("kind %q", kind)
+	}
+	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path": "actions/greet.action.yaml"}`), http.StatusBadRequest, "can be validated")
 }
 
 func TestValidate(t *testing.T) {

@@ -127,7 +127,7 @@ type Prepared struct {
 // environment or parameters as plain errors.
 func Prepare(spec Spec) (*Prepared, error) {
 	p := &Prepared{}
-	spec.Registry = check.WithPlugins(spec.Registry, spec.ProjectDir) // actions of plugins (S49b2)
+	spec.Registry = check.ProjectActions(spec.Registry, spec.ProjectDir, spec.blocks) // of plugins (S49b2) and composite actions (ADR 0034)
 	w, diags, err := parseWorkflow(spec.Name, spec.Data)
 	if err != nil {
 		return p, err

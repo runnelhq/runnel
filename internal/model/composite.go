@@ -331,6 +331,13 @@ func (c *CompositeAction) ErrorAt(path, format string, args ...any) *Error {
 	return c.src.errorf(path, format, args...)
 }
 
+// LoadCompositeActions reads the composite actions of the project (<name>.action.yaml, ADR
+// 0034); those with errors are left out, their problems and those of the names are
+// returned with them (warnings too).
+func (b *Blocks) LoadCompositeActions() ([]*CompositeAction, Errors, error) {
+	return readBlocks(b, KindAction, ReadCompositeAction)
+}
+
 // File returns the name of the file as given to ParseCompositeAction.
 func (c *CompositeAction) File() string { return c.src.name }
 
