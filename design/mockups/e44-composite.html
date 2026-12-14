@@ -1,0 +1,634 @@
+<!doctype html>
+<!--
+  Mockup E44a – Composite building blocks in the editor (ADR 0034, concept §9).
+  1. Display and head: a composite action shows in the palette and in the reference (help) in
+     its category, with one fixed, shared symbol and the source ("Project" or the name of the
+     plugin). On the canvas of a workflow it is a step like any other; "Open definition" (or a
+     double-click) opens its file. The file <name>.action.yaml has the views Canvas and YAML;
+     with nothing selected, the properties panel shows the head: label, description, category,
+     internal, the fields under with:, the outputs, errors and example – where a workflow shows
+     its parameters and outputs (E7c). State "form" shows the alternative of a third view
+     "Form" for the head, for the decision of the maintainer. From a plugin the file opens read only.
+  2. Try it: "Try…" runs the block on its own with a form for the values under with:,
+     prefilled from example; the run appears like other runs from the editor (E8, S26e).
+  3. Data of the inner steps: opened from a run of a workflow (tab "Data" of the outer step,
+     E23), the block shows the run on its canvas and the data of each inner step; with several
+     calls or forEach a selector chooses the call or the entry.
+  "Save as building block" is not part of this mockup (#616).
+  Builds on the approved mockups E4 (shell), E6b (palette), E7/E7c (properties, parameters),
+  E8 (run), E9 (YAML), E15c (help), E23 (data per step), S26e (runs) and S52 (plugins).
+  Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                                                                  (default light)
+    state = palette | help | head | form | yaml | plugin | try | tryrun | inner           (default palette)
+    controls = 0                                                 hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>files – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  .mono, code { font-family: var(--rn-font-mono); }
+  a { color: var(--primary); }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Shell (E4) */
+  .app { display: grid; grid-template-rows: 48px 1fr 24px; height: 100vh; position: relative; }
+  .app.with-controls { height: calc(100vh - 40px); }
+  .body { display: grid; grid-template-columns: 290px 1fr; min-height: 0; }
+  header { display: flex; align-items: center; gap: var(--rn-space-4); padding: 0 var(--rn-space-4); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: var(--rn-space-2); }
+  .brand .on-dark { display: none; }
+  [data-theme="dark"] .brand .on-light { display: none; }
+  [data-theme="dark"] .brand .on-dark { display: inline; }
+  .divider { width: 1px; height: 24px; background: var(--border); }
+  .label { font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .spacer { flex: 1; }
+  .segmented { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .segmented button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 3px 8px;
+                      border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); cursor: pointer; }
+  .segmented button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .segmented button.new { outline: 1.5px dashed var(--primary); outline-offset: 1px; }
+  .segmented svg.i { width: 14px; height: 14px; }
+  aside.side { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar); color: var(--sidebar-foreground);
+               border-right: 1px solid var(--sidebar-border); }
+  .panel-title { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 8px 0 16px; flex: none; }
+  .tree { list-style: none; margin: 0; padding: 0 8px; flex: none; }
+  .row { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--rn-radius-sm); white-space: nowrap; }
+  .row.selected { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+  .row .kind { color: var(--muted-foreground); display: inline-flex; }
+  .row > span:first-child, .row > svg { flex: none; }
+  .row.selected .kind { color: var(--accent-foreground); }
+  .row .tag { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .chev { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .d1 { padding-left: 26px; }
+  .count { margin-left: auto; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .icon-btn { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: var(--rn-radius-sm);
+              background: transparent; color: var(--muted-foreground); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .tabs { display: flex; height: 36px; border-bottom: 1px solid var(--border); background: var(--muted); flex: none; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-right: 1px solid var(--border); color: var(--muted-foreground); white-space: nowrap; }
+  .tab.active { background: var(--background); color: var(--foreground); box-shadow: inset 0 2px 0 var(--primary); margin-bottom: -1px; }
+  .filebar { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-bottom: 1px solid var(--border); flex: none; white-space: nowrap; }
+  .crumbs { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .crumbs b { color: var(--foreground); font-weight: 500; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+           font-size: var(--rn-text-2xs); font-weight: 600; background: var(--secondary); color: var(--secondary-foreground); white-space: nowrap; }
+  .badge.ok { background: var(--success-soft); color: var(--success); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input);
+         border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; white-space: nowrap; }
+  .btn.small { height: 24px; padding: 0 8px; font-size: var(--rn-text-2xs); }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .btn.ghost { border-color: transparent; background: transparent; }
+  .btn.split { border-radius: var(--rn-radius-md) 0 0 var(--rn-radius-md); }
+  .btn.split + .btn { border-radius: 0 var(--rn-radius-md) var(--rn-radius-md) 0; margin-left: -1px; padding: 0 6px; }
+  .btn svg.i { width: 13px; height: 13px; }
+  .btn kbd { font: 10px var(--rn-font-mono); opacity: .75; }
+  .btn.dim { opacity: .5; }
+  footer { display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--border);
+           background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  footer .ok { color: var(--success); }
+
+  /* Palette (E6b) – lower part of the sidebar */
+  .palette { flex: 1; min-height: 0; border-top: 1px solid var(--sidebar-border); display: flex; flex-direction: column; }
+  .search { margin: 0 12px 8px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--input);
+            border-radius: var(--rn-radius-md); background: var(--background); color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  .pgroup { padding: 0 8px; }
+  .pgroup h5 { display: flex; align-items: center; gap: 4px; margin: 6px 0 2px; padding: 0 8px; font-size: var(--rn-text-2xs); font-weight: 600;
+               color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .05em; }
+  .pitem { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 8px; border-radius: var(--rn-radius-md); white-space: nowrap; }
+  .pitem.hover { background: var(--accent); color: var(--accent-foreground); }
+  .pitem .tile { width: 22px; height: 22px; border-radius: var(--rn-radius-sm); }
+  .pitem .tile svg.i { width: 13px; height: 13px; }
+  .pitem .nm { overflow: hidden; text-overflow: ellipsis; font-size: var(--rn-text-xs); }
+  .pitem .q { margin-left: auto; display: grid; place-items: center; width: 20px; height: 20px; border-radius: var(--rn-radius-sm);
+              border: 1px solid var(--border); font-size: 11px; font-weight: 600; color: var(--muted-foreground); }
+  .src { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: var(--rn-radius-sm); border: 1px solid var(--border);
+         font-size: 10px; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; background: var(--background); }
+  .pitem .src { margin-left: auto; }
+  .pitem .src + .q { margin-left: 4px; }
+  .callout { position: absolute; z-index: 6; max-width: 250px; padding: 7px 10px; border-radius: var(--rn-radius-md); background: var(--popover);
+             color: var(--popover-foreground); border: 1px solid var(--border); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-2xs); line-height: 1.45; }
+  .callout b { font-size: var(--rn-text-xs); display: block; }
+  .callout .mono { font-size: 10px; color: var(--muted-foreground); }
+
+  /* Tiles: category colour; composite blocks have one fixed symbol */
+  .tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--rn-radius-md);
+          background: var(--rn-kategorie-allgemein); color: var(--rn-tiefe-0); flex: none; }
+  .tile.files { background: var(--rn-kategorie-dateien); }
+  .tile.flow { background: var(--rn-kategorie-fluss); }
+  .tile.out { background: var(--rn-kategorie-ausgabe); }
+  .tile.net { background: var(--rn-kategorie-netzwerk); }
+  .tile.exec { background: var(--rn-kategorie-ausfuehrung); }
+
+  /* Canvas (design/README.md 6.1) */
+  .split2 { display: grid; grid-template-columns: 1fr 340px; flex: 1; min-height: 0; }
+  .work { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .canvas { position: relative; flex: 1; overflow: hidden; background-color: var(--canvas);
+            background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px); background-size: 16px 16px; min-height: 0; }
+  .stage { position: absolute; left: 0; top: 0; }
+  svg.edges { position: absolute; left: 0; top: 0; overflow: visible; }
+  .edge { fill: none; stroke-width: 2; stroke: var(--link-success); }
+  .node { position: absolute; width: 176px; height: 52px; display: flex; align-items: center; gap: 10px;
+          padding: 0 12px 0 10px; background: var(--node); border: 1px solid var(--node-border);
+          border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-sm); }
+  .node.selected { outline: 2px solid var(--node-selected); outline-offset: 1px; }
+  .node .text { min-width: 0; line-height: 1.25; }
+  .node .id { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node .type { font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .port { position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%;
+          background: var(--node); border: 1.5px solid var(--node-border); }
+  .port.in { left: -5px; }
+  .port.out { right: -5px; }
+  .marker { position: absolute; top: -9px; right: -9px; display: grid; place-items: center; width: 20px; height: 20px;
+            border-radius: 50%; font-size: 11px; font-weight: 700; color: var(--rn-tiefe-0); box-shadow: var(--rn-shadow-sm); }
+  .marker.succeeded { background: var(--status-success); }
+  .marker.failed { background: var(--status-failed); }
+  .datasign { position: absolute; right: 10px; bottom: -9px; display: inline-flex; align-items: center; gap: 3px; height: 17px; padding: 0 5px;
+              border-radius: var(--rn-radius-full); background: var(--card); border: 1px solid var(--border); box-shadow: var(--rn-shadow-sm);
+              font: 600 10px/1 var(--rn-font-mono); color: var(--muted-foreground); }
+  .node.selected .datasign { border-color: var(--node-selected); color: var(--foreground); }
+  .ctxmenu { position: absolute; z-index: 5; width: 220px; padding: 4px; background: var(--popover); color: var(--popover-foreground);
+             border: 1px solid var(--border); border-radius: var(--rn-radius-md); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-xs); }
+  .ctxmenu div { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: var(--rn-radius-sm); }
+  .ctxmenu div.on { background: var(--accent); color: var(--accent-foreground); }
+  .ctxmenu kbd { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .ctxmenu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+
+  /* Run banner above the canvas (inner steps from a run) */
+  .runbar { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 16px; border-bottom: 1px solid var(--border);
+            background: var(--accent); font-size: var(--rn-text-xs); flex: none; white-space: nowrap; }
+  .runbar .sym { color: var(--primary); font-weight: 700; }
+  .runbar .pick { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 1px solid var(--input);
+                  border-radius: var(--rn-radius-md); background: var(--background); }
+  .runbar .pick svg.i { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .readonly { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 16px; border-bottom: 1px solid var(--border);
+              background: var(--muted); font-size: var(--rn-text-xs); color: var(--muted-foreground); flex: none; }
+
+  /* Properties (E7, E7c) */
+  .props { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); background: var(--background); }
+  .props .panel-title { border-bottom: 1px solid var(--border); flex: none; }
+  .pbody { padding: 12px 16px 24px; overflow: auto; font-size: var(--rn-text-xs); min-height: 0; flex: 1; }
+  .ph { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .ph h3 { margin: 0; font-size: var(--rn-text-sm); font-weight: 600; }
+  .ph .t { font-family: var(--rn-font-mono); font-size: 11px; color: var(--muted-foreground); display: flex; align-items: center; gap: 6px; }
+  .ph-desc { color: var(--muted-foreground); margin: 0 0 12px; font-size: var(--rn-text-2xs); }
+  .field { margin-bottom: 12px; }
+  .field > label { display: flex; align-items: baseline; gap: 6px; font-size: var(--rn-text-xs); font-weight: 500; margin-bottom: 4px; }
+  .field .key { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .field .req { color: var(--destructive); font-weight: 700; }
+  .input { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 9px; border: 1px solid var(--input); border-radius: var(--rn-radius-md);
+           background: var(--background); font-size: var(--rn-text-xs); min-width: 0; }
+  .input.mono { font-family: var(--rn-font-mono); }
+  .input.placeholder { color: var(--muted-foreground); }
+  .input.area { align-items: flex-start; min-height: 46px; }
+  .input.focus { border-color: var(--ring); outline: 3px solid color-mix(in srgb, var(--ring) 22%, transparent); }
+  .input.ro { background: var(--muted); color: var(--muted-foreground); }
+  .input .caret-d { margin-left: auto; color: var(--muted-foreground); display: inline-flex; }
+  .input .caret-d svg.i { width: 12px; height: 12px; }
+  .expr { color: var(--expression); }
+  .help { font-size: var(--rn-text-2xs); color: var(--muted-foreground); margin-top: 3px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .check { display: inline-flex; align-items: flex-start; gap: 8px; font-size: var(--rn-text-xs); }
+  .check small { display: block; color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .box { width: 14px; height: 14px; margin-top: 2px; border: 1px solid var(--input); border-radius: 3px; display: inline-grid; place-items: center;
+         background: var(--background); font-size: 10px; flex: none; }
+  .box.on { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+  .section { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px; }
+  .section h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: var(--rn-text-xs); font-weight: 600; }
+  .section h4 .sum { margin-left: auto; font-weight: 400; color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .plist { border: 1px solid var(--border); border-radius: var(--rn-radius-md); overflow: hidden; margin-bottom: 6px; }
+  .prm + .prm { border-top: 1px solid var(--border); }
+  .prm .head { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 6px; white-space: nowrap; }
+  .prm .head b { font-family: var(--rn-font-mono); font-size: 11px; font-weight: 600; }
+  .prm .head .val { overflow: hidden; text-overflow: ellipsis; color: var(--muted-foreground); font-family: var(--rn-font-mono); font-size: 10px; }
+  .prm .head small { margin-left: auto; color: var(--muted-foreground); font-size: 10px; }
+  .prm.open { background: var(--muted); }
+  .prm .form { padding: 4px 10px 2px; }
+  .add-row { display: inline-block; color: var(--primary); font-size: var(--rn-text-2xs); font-weight: 500; margin: 0 0 12px 2px; }
+  .snippet { margin: 0; padding: 8px 10px; border-radius: var(--rn-radius-md); background: var(--muted); border: 1px solid var(--border);
+             font: 11px/1.6 var(--rn-font-mono); white-space: pre; overflow: auto; }
+  .callers { list-style: none; margin: 0 0 8px; padding: 0; }
+  .callers li { padding: 2px 0; }
+  .callers a { font-family: var(--rn-font-mono); font-size: 11px; }
+  .callers .k { color: var(--muted-foreground); margin-left: 6px; }
+  .info { display: flex; gap: 8px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); background: var(--muted); border-radius: var(--rn-radius-sm); padding: 7px 9px; margin-bottom: 12px; }
+  .info .sym { color: var(--primary); font-weight: 700; }
+
+  /* Help (E15c) */
+  .helpbody h2 { margin: 0; font-size: var(--rn-text-md); }
+  .helpbody .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 10px; }
+  .helpbody p { margin: 0 0 10px; }
+  .htable { width: 100%; border-collapse: collapse; font-size: var(--rn-text-2xs); margin-bottom: 10px; }
+  .htable th { text-align: left; font-weight: 600; color: var(--muted-foreground); padding: 2px 6px 4px 0; }
+  .htable td { border-top: 1px solid var(--border); padding: 5px 6px 5px 0; vertical-align: top; }
+  .htable td.n { font-family: var(--rn-font-mono); white-space: nowrap; }
+
+  /* YAML (E9) */
+  .yaml { flex: 1; overflow: auto; background: var(--background); font: 12px/1.65 var(--rn-font-mono); padding: 8px 0; min-height: 0; }
+  .yl { display: grid; grid-template-columns: 48px 1fr; white-space: pre; }
+  .yl .n { text-align: right; padding-right: 14px; color: var(--muted-foreground); user-select: none; }
+  .yl .c { color: var(--muted-foreground); }
+  .yl .k { color: var(--primary); }
+  .yl .s { color: var(--success); }
+  .yl .x { color: var(--expression); }
+
+  /* Form view (alternative) */
+  .formwrap { flex: 1; overflow: auto; background: var(--background); min-height: 0; }
+  .fview { max-width: 860px; margin: 0 auto; padding: 16px 28px 40px; font-size: var(--rn-text-xs); }
+  .fview .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  .ftable { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+  .ftable th { text-align: left; font-size: 10px; font-weight: 600; color: var(--muted-foreground); padding: 2px 8px 6px 0; }
+  .ftable td { border-top: 1px solid var(--border); padding: 5px 8px 5px 0; vertical-align: middle; }
+  .ftable td .input { min-height: 26px; padding: 2px 7px; }
+  .ftable td.c { text-align: center; }
+
+  /* Bottom panel (E8, E23) */
+  .bottom { flex: none; border-top: 1px solid var(--border); background: var(--background); display: flex; flex-direction: column; min-height: 0; }
+  .tabs2 { display: flex; align-items: center; height: 32px; padding: 0 8px; gap: 2px; flex: none; border-bottom: 1px solid var(--border); }
+  .t2 { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--rn-radius-sm);
+        font-size: var(--rn-text-xs); color: var(--muted-foreground); white-space: nowrap; }
+  .t2.active { background: var(--muted); color: var(--foreground); font-weight: 500; }
+  .tabs2 .follow { margin-left: auto; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .dhead { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--border); flex: none; white-space: nowrap; font-size: var(--rn-text-xs); }
+  .dhead .tile { width: 24px; height: 24px; border-radius: var(--rn-radius-sm); }
+  .dhead .tile svg.i { width: 14px; height: 14px; }
+  .dhead .mono { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .dhead .m { color: var(--muted-foreground); }
+  .st { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+        font-size: var(--rn-text-2xs); font-weight: 600; white-space: nowrap; }
+  .st.succeeded { background: var(--success-soft); color: var(--success); }
+  .panes { display: grid; grid-template-columns: 1fr 1fr; flex: 1; min-height: 0; }
+  .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .pane + .pane { border-left: 1px solid var(--border); }
+  .phead { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; flex: none; border-bottom: 1px solid var(--border); }
+  .phead .sub { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .ir { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 4px 12px; border-bottom: 1px solid var(--border); font-size: var(--rn-text-2xs); }
+  .ir .k { font-family: var(--rn-font-mono); font-weight: 500; }
+  .ir .v { font-family: var(--rn-font-mono); overflow-wrap: anywhere; }
+  .ir .v .src { display: block; color: var(--expression); font-size: 10px; }
+  .ir .v .src::before { content: "from "; color: var(--muted-foreground); font-family: var(--rn-font-sans); }
+  .ir .v .num { color: var(--expression); }
+  .logl { display: grid; grid-template-columns: 92px 44px 1fr; gap: 8px; padding: 3px 12px; font: 11px/1.5 var(--rn-font-mono); white-space: nowrap; }
+  .logl .t { color: var(--muted-foreground); }
+  .logl .lv { color: var(--primary); }
+  .logl .m { overflow: hidden; text-overflow: ellipsis; }
+  .logl .pre { color: var(--muted-foreground); }
+
+  /* Dialog (E8 run dialog) */
+  .scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--rn-tiefe-950) 40%, transparent); display: grid; place-items: center; z-index: 10; }
+  .dialog { width: 540px; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--rn-radius-lg);
+            box-shadow: var(--rn-shadow-lg); padding: 18px 20px 16px; font-size: var(--rn-text-xs); }
+  .dialog h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: var(--rn-text-md); font-weight: 600; }
+  .dialog .intro { color: var(--muted-foreground); margin: 0 0 14px; }
+  .dialog .foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  .dialog .foot small { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .from-ex { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: var(--rn-radius-sm); background: var(--expression-soft);
+             color: var(--expression); font-size: 10px; font-weight: 600; margin-left: 6px; }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E44a</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="palette" href="#">palette</a> <a data-state="help" href="#">help</a> <a data-state="head" href="#">head</a>
+  <a data-state="form" href="#">form</a> <a data-state="yaml" href="#">yaml</a> <a data-state="plugin" href="#">plugin</a>
+  <a data-state="try" href="#">try</a> <a data-state="tryrun" href="#">tryrun</a> <a data-state="inner" href="#">inner</a>
+</div>
+
+<div class="app" id="app">
+  <header>
+    <div class="brand">
+      <img src="../logo/runnel-icon.svg" alt="" width="20" height="20">
+      <img class="on-light" src="../logo/runnel-wordmark.svg" alt="Runnel" height="15">
+      <img class="on-dark" src="../logo/runnel-wordmark-inverse.svg" alt="Runnel" height="15">
+    </div>
+    <div class="divider"></div>
+    <span class="label">Project</span><b>files</b>
+    <span class="mono" style="font-size:12px;color:var(--muted-foreground)">C:\Runnel\projects\files</span>
+    <div class="spacer"></div>
+    <div class="segmented">
+      <button aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>System</button>
+      <button><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Light</button>
+      <button><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside class="side" id="side"></aside>
+    <main>
+      <div class="tabs" id="tabs"></div>
+      <div class="filebar" id="filebar"></div>
+      <div style="display:flex;flex-direction:column;flex:1;min-height:0" id="view"></div>
+    </main>
+  </div>
+  <footer id="status"></footer>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "palette";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.getElementById("app").classList.add("with-controls");
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+  const icon = (d, size = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${size}px;height:${size}px">${d}</svg>`;
+  const chev = '<svg class="i chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  const chevRight = '<svg class="i chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+  const I = {
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    wf: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h3a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/>',
+    proj: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    // New: the fixed, shared symbol of every composite building block (no icon in the head, decision 2026-12-02):
+    // a frame with three connected steps inside – "a workflow as one block".
+    composite: '<rect x="3" y="3" width="18" height="18" rx="3.5"/><circle cx="8" cy="12" r="1.7"/><circle cx="16" cy="8" r="1.7"/><circle cx="16" cy="16" r="1.7"/><path d="M9.5 11.2l5-2.4M9.5 12.8l5 2.4"/>',
+    start: '<path d="M8 5l11 7-11 7z"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    move: '<path d="M4 12h14M14 7l5 5-5 5"/>',
+    mkdir: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/>',
+    del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    log: '<path d="M5 6h14M5 10h14M5 14h9M5 18h6"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+    code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
+    form: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+    play: '<path d="M8 5l11 7-11 7z"/>',
+    flask: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    right: '<path d="M9 6l6 6-6 6"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    reload: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    back: '<path d="M15 6l-6 6 6 6"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    plug: '<path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/>',
+    upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+  };
+  const tile = (cls, ic, size) => `<span class="tile ${cls}" ${size ? `style="width:${size}px;height:${size}px"` : ""}>${icon(I[ic], size ? Math.round(size * .57) : 16)}</span>`;
+
+  const onBlock = ["head", "form", "yaml", "plugin", "try", "tryrun", "inner"].includes(state);
+  const onWorkflow = state === "palette" || state === "help";
+  const plugin = state === "plugin";
+
+  // ---------- Sidebar: explorer, palette below for workflows and blocks ----------
+  const rows = [["folder", "actions", 0, "2"], ["composite", "archive-day.action.yaml", 1], ["composite", "day-folder.action.yaml", 1, "", "internal"],
+    ["folder", "plugins", 0, "1"], ["plug", "msgraph", 1], ...(state === "plugin" ? [["composite", "upload.action.yaml", 2]] : []),
+    ["folder", "workflows", 0, "1"], ["wf", "daily-archive.workflow.yaml", 1], ["proj", "project.yaml", 0]];
+  const open = onWorkflow ? "daily-archive.workflow.yaml" : plugin ? "upload.action.yaml" : "archive-day.action.yaml";
+  const tree = rows.map(([k, n, d, c, t]) =>
+    `<li><div class="row ${d ? "d1" : ""} ${n === open ? "selected" : ""}" ${d === 2 ? 'style="padding-left:52px"' : ""}>` +
+    (k === "folder" ? chev : k === "plug" ? (plugin ? chev : chevRight) : `<span style="width:12px"></span>`) +
+    `<span class="kind">${icon(I[k])}</span>${n}${c ? `<span class="count">${c}</span>` : ""}${t ? `<span class="tag">${t}</span>` : ""}</div></li>`).join("");
+  const pitem = (cls, ic, name, src, hover) => `<div class="pitem ${hover ? "hover" : ""}">${tile(cls, ic, 22)}<span class="nm">${name}</span>${src ? `<span class="src" title="Composite action from ${src === "Project" ? "the project" : "plugin " + src}">${src}</span>` : ""}<span class="q">?</span></div>`;
+  const palette = `<div class="palette"><div class="panel-title"><span class="label">Palette</span></div>
+      <div class="search">${icon(I.search, 13)}Search actions</div>
+      <div class="pgroup"><h5>${chev}Files</h5>
+        ${pitem("files", "composite", "Archive Files of the Day", "Project", state === "palette")}
+        ${pitem("files", "copy", "Copy Files")}${pitem("files", "mkdir", "Create Folder")}${pitem("files", "del", "Delete Files")}${pitem("files", "move", "Move Files")}</div>
+      <div class="pgroup"><h5>${chev}Network</h5>
+        ${pitem("net", "composite", "Upload to SharePoint", "msgraph")}${pitem("net", "upload", "HTTP Request")}</div>
+      <div class="pgroup"><h5>${chevRight}Flow</h5></div><div class="pgroup"><h5>${chevRight}Output</h5></div></div>`;
+  document.getElementById("side").innerHTML = `<div class="panel-title"><span class="label">Explorer</span><span><button class="icon-btn" aria-label="New">${icon(I.plus, 15)}</button><button class="icon-btn" aria-label="Reload">${icon(I.reload, 14)}</button></span></div>
+    <ul class="tree">${tree}</ul>` + (plugin ? "" : palette);
+
+  // ---------- Tabs and file bar ----------
+  const tabs = document.getElementById("tabs"), fb = document.getElementById("filebar");
+  const views = (active, withForm) => `<div class="segmented"><button aria-pressed="${active === "canvas"}">${icon(I.wf, 14)}Canvas</button>` +
+    (withForm ? `<button class="new" aria-pressed="${active === "form"}">${icon(I.form, 14)}Form</button>` : "") +
+    `<button aria-pressed="${active === "yaml"}">${icon(I.code, 14)}YAML</button></div>`;
+  if (onWorkflow) {
+    tabs.innerHTML = `<div class="tab active">${icon(I.wf)} daily-archive.workflow.yaml ×</div><div class="tab">${icon(I.composite)} archive-day.action.yaml ×</div>`;
+    fb.innerHTML = `<span class="crumbs">workflows / <b>daily-archive.workflow.yaml</b></span><span class="badge">Workflow</span><div class="spacer"></div>
+      <span style="display:inline-flex"><button class="btn split">${icon(I.play, 13)}Run</button><button class="btn" aria-label="Environment">dev ${icon(I.down, 12)}</button></span>
+      <button class="btn dim">Save <kbd>Ctrl+S</kbd></button>${views("canvas")}`;
+  } else if (plugin) {
+    tabs.innerHTML = `<div class="tab active">${icon(I.composite)} upload.action.yaml ×</div>`;
+    fb.innerHTML = `<span class="crumbs">plugins / msgraph / actions / <b>upload.action.yaml</b></span><span class="badge">Composite action</span><span class="badge">${icon(I.lock, 11)}Read only</span><div class="spacer"></div>
+      <button class="btn">${icon(I.flask, 13)}Try…</button>${views("canvas")}`;
+  } else {
+    const runTab = state === "inner" ? `<div class="tab">${icon(I.wf)} daily-archive.workflow.yaml ×</div>` : "";
+    tabs.innerHTML = runTab + `<div class="tab active">${icon(I.composite)} archive-day.action.yaml ×</div>`;
+    const v = state === "yaml" ? "yaml" : state === "form" ? "form" : "canvas";
+    fb.innerHTML = `<span class="crumbs">actions / <b>archive-day.action.yaml</b></span><span class="badge">Composite action</span>
+      ${state === "form" ? "" : `<span class="badge" title="Type for workflows of this project"><span class="mono">project.archive-day</span></span>`}<div class="spacer"></div>
+      <span style="display:inline-flex"><button class="btn split">${icon(I.flask, 13)}Try…</button><button class="btn" aria-label="Environment">dev ${icon(I.down, 12)}</button></span>
+      <button class="btn dim">Save <kbd>Ctrl+S</kbd></button>${views(v, state === "form")}`;
+  }
+
+  // ---------- Canvas helpers ----------
+  const node = (x, y, id, type, cls, ic, o = {}) => `<div class="node ${o.sel ? "selected" : ""}" style="left:${x}px;top:${y}px"><span class="port in"></span>
+      ${tile(cls, ic)}<div class="text"><div class="id">${id}</div><div class="type">${type}</div></div><span class="port out"></span>
+      ${o.st ? `<span class="marker ${o.st}">${o.st === "succeeded" ? "✔" : "✖"}</span>` : ""}${o.data ? `<span class="datasign">${o.data}</span>` : ""}</div>`;
+  const edge = (x1, x2, y = 26) => `<path class="edge" d="M${x1} ${y} C ${x1 + 30} ${y}, ${x2 - 30} ${y}, ${x2} ${y}"/>`;
+  const stage = (inner, x = 36, y = 70) => `<div class="canvas"><div class="stage" style="transform:translate(${x}px,${y}px) scale(.78);transform-origin:0 0">
+      <svg class="edges" width="900" height="200">${edge(176, 216)}${edge(392, 432)}${edge(608, 648)}</svg>${inner}</div></div>`;
+  const run = state === "tryrun" || state === "inner";
+  const blockNodes = (o = {}) => plugin ? stage(
+    node(0, 0, "start", "core.start", "flow", "start") +
+    node(216, 0, "drive", "msgraph.find-drive", "net", "composite") +
+    node(432, 0, "upload", "http.request", "net", "upload") +
+    node(648, 0, "check", "core.check", "flow", "code"), 28, 90) : stage(
+    node(0, 0, "start", "core.start", "flow", "start", { st: run && "succeeded" }) +
+    node(216, 0, "folder", "project.day-folder", "files", "composite", { st: run && "succeeded", data: run && "1" }) +
+    node(432, 0, "copy", "file.copy", "files", "copy", { st: run && "succeeded", data: run && (state === "inner" ? "12" : "3"), sel: o.sel === "copy" }) +
+    node(648, 0, "report", "core.log", "out", "log", { st: run && "succeeded" }), 28, o.y ?? 90);
+
+  // ---------- Properties ----------
+  const field = (label, body, o = {}) => `<div class="field"><label>${label}${o.req ? '<span class="req" title="Required">*</span>' : ""}${o.key ? `<span class="key">${o.key}</span>` : ""}</label>${body}${o.help ? `<div class="help">${o.help}</div>` : ""}</div>`;
+  const input = (v, cls = "") => `<div class="input ${cls}">${v}</div>`;
+  const sel = (v, cls = "") => `<div class="input ${cls}"><span>${v}</span><span class="caret-d">${icon(I.down)}</span></div>`;
+  const check = (on, label, small) => `<div class="field"><div class="check"><span class="box ${on ? "on" : ""}">${on ? "✔" : ""}</span><span>${label}${small ? `<small>${small}</small>` : ""}</span></div></div>`;
+  const section = (title, body, sum, closed) => `<div class="section"><h4>${closed ? chevRight : chev}${title}${sum ? `<span class="sum">${sum}</span>` : ""}</h4>${closed ? "" : body}</div>`;
+  const prm = (name, val, sub, form) => `<div class="prm ${form ? "open" : ""}"><div class="head">${form ? chev : chevRight}<b>${name}</b><span class="val">${val}</span><small>${sub}</small></div>${form ? `<div class="form">${form}</div>` : ""}</div>`;
+  const ro = plugin ? "ro" : "";
+
+  function headPanel() {
+    // The head of the block: where a workflow shows its parameters and outputs (E7c), with nothing selected.
+    const sourceForm = field("Name", input("source", `mono ${ro}`), { req: true, key: "with.source" }) +
+      `<div class="row2" style="margin-bottom:12px"><div>${field("Type", sel("string", ro), { key: "type" })}</div><div style="padding-top:22px">${check(true, "Required")}</div></div>` +
+      field("Example", input("inbox/*.csv", `mono ${ro}`), { key: "example", help: "Prefills “Try…” and shows in the help" }) +
+      field("Description", input("Files to archive, relative to the project folder; wildcards in the name, e.g. inbox/*.csv", `area ${ro}`), { key: "description" });
+    const name = plugin ? "Upload to SharePoint" : "Archive Files of the Day";
+    return `<div class="ph">${tile(plugin ? "net" : "files", "composite")}<div><h3>Composite action</h3><div class="t">${plugin ? "msgraph.upload" : "project.archive-day"}</div></div></div>
+      <p class="ph-desc">Nothing selected – the head of the block: how workflows see it in the palette, the properties and the help.</p>` +
+      field("Label", input(name, ro), { req: true, key: "label" }) +
+      field("Description", input(plugin ? "Uploads a file to a document library in SharePoint or OneDrive" : "Copies files into a folder of the day in an archive folder", `area ${ro}`), { key: "description" }) +
+      `<div class="row2"><div>${field("Category", sel(plugin ? "Network" : "Files", ro), { key: "category" })}</div><div style="padding-top:22px">${check(false, "Internal", "Only for other blocks")}</div></div>` +
+      section("Fields under with:", `<div class="plist">${plugin ? prm("connection", "", "connection m365 · required") + prm("file", "", "string · required") + prm("folder", "/", "string · default") : prm("source", "inbox/*.csv", "string · required", sourceForm) + prm("archive", "out/archive", "string · default")}</div>${plugin ? "" : '<span class="add-row">+ Add field</span>'}`, plugin ? "3" : "2") +
+      section("Outputs", `<div class="plist">${plugin ? prm("itemId", "{{ results.upload.output.body.id }}", "string") + prm("webUrl", "{{ results.upload.output.body.webUrl }}", "string") : prm("folder", "{{ results.folder.output.folder }}", "string") + prm("files", "{{ len(results.copy.output) }}", "integer")}</div>${plugin ? "" : '<span class="add-row">+ Add output</span>'}`, "2", state === "head") +
+      section("Errors", "", "1 line", true) + section("Example", "", "3 lines", true) +
+      section("Used by", `<ul class="callers"><li><a href="#">workflows/daily-archive.workflow.yaml</a><span class="k">orders, settings</span></li></ul>`, "1 file", plugin);
+  }
+
+  function stepPanel() {
+    // The step "orders" in the workflow: like any action; the type links to its definition.
+    return `<div class="ph">${tile("files", "composite")}<div><h3>Archive Files of the Day</h3><div class="t">project.archive-day <span class="src">Project</span></div></div></div>
+      <p class="ph-desc">Composite action of this project · <a href="#">Open definition</a> <span class="mono" style="font-size:10px">F12</span> · <a href="#">Help</a></p>` +
+      field("ID", input("orders", "mono"), { req: true, key: "id" }) +
+      section("With", field("Source", input("inbox/*.csv", "mono"), { req: true, key: "source", help: "Files to archive, relative to the project folder; wildcards in the name, e.g. inbox/*.csv" }) +
+        field("Archive", input("out/archive", "mono placeholder"), { key: "archive", help: "Archive folder; a subfolder per day is created in it · default <span class='mono'>out/archive</span>" }), "2 fields") +
+      section("Outputs", `<div class="info"><span class="sym">i</span><span><span class="mono">results.orders.output.folder</span> (string) · <span class="mono">results.orders.output.files</span> (integer)</span></div>`, "2") +
+      section("Execution", "", "defaults", true);
+  }
+
+  function helpPanel() {
+    return `<div class="helpbody"><div class="ph">${tile("files", "composite")}<div><h2>Archive Files of the Day</h2><div class="t">project.archive-day</div></div></div>
+      <div class="meta"><span class="src">Project</span><span class="badge">Composite action</span><span class="badge">Files</span>
+        <a href="#" style="margin-left:auto;font-size:var(--rn-text-2xs)">${"Open definition"}</a></div>
+      <p>Copies files into a folder of the day in an archive folder.</p>
+      <p style="color:var(--muted-foreground);font-size:var(--rn-text-2xs)">Defined in <a href="#" class="mono">actions/archive-day.action.yaml</a>; the steps inside run as part of the calling step.</p>
+      <div class="label" style="margin:10px 0 4px">Fields</div>
+      <table class="htable"><thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead><tbody>
+        <tr><td class="n">source <span style="color:var(--destructive)">*</span></td><td>string</td><td>Files to archive, relative to the project folder; wildcards in the name, e.g. inbox/*.csv</td></tr>
+        <tr><td class="n">archive</td><td>string</td><td>Archive folder; a subfolder per day is created in it. Default <span class="mono">out/archive</span></td></tr></tbody></table>
+      <div class="label" style="margin:10px 0 4px">Outputs</div>
+      <table class="htable"><tbody><tr><td class="n">folder</td><td>string</td><td>The folder of the day</td></tr><tr><td class="n">files</td><td>integer</td><td>Number of copied files</td></tr></tbody></table>
+      <div class="label" style="margin:10px 0 4px">Errors</div><p>Fails when no file matches source.</p>
+      <div class="label" style="margin:10px 0 4px">Example</div><pre class="snippet">type: project.archive-day
+with:
+  source: inbox/*.csv</pre></div>`;
+  }
+
+  // ---------- Views ----------
+  const view = document.getElementById("view");
+  const props = (title, body, back) => `<aside class="props"><div class="panel-title">${back ? `<button class="btn small ghost">${icon(I.back, 12)}Properties</button>` : `<span class="label">${title}</span>`}<button class="icon-btn" aria-label="Close">${icon(I.close, 12)}</button></div><div class="pbody">${body}</div></aside>`;
+
+  if (onWorkflow) {
+    const nodes = stage(
+      node(0, 0, "start", "core.start", "flow", "start") +
+      node(216, 0, "orders", "project.archive-day", "files", "composite", { sel: true }) +
+      node(432, 0, "settings", "project.archive-day", "files", "composite") +
+      node(648, 0, "report", "core.log", "out", "log"), 28, 90);
+    view.innerHTML = `<div class="split2"><div class="work">${nodes}</div>${state === "help" ? props("Help", helpPanel(), true) : props("Action", stepPanel())}</div>`;
+    if (state === "palette") {
+      // Context menu of the step: "Open definition" next to the usual entries.
+      document.querySelector(".canvas").insertAdjacentHTML("beforeend", `<div class="ctxmenu" style="left:250px;top:170px">
+        <div class="on">${icon(I.ext, 14)}Open definition<kbd>F12</kbd></div><div>${icon(I.code, 14)}Show in YAML</div><hr>
+        <div>${icon(I.copy, 14)}Copy<kbd>Ctrl+C</kbd></div><div>${icon(I.del, 14)}Delete<kbd>Del</kbd></div></div>`);
+      document.getElementById("app").insertAdjacentHTML("beforeend", `<div class="callout" style="left:228px;top:${document.getElementById("mock") ? 452 : 412}px">
+        <b>Archive Files of the Day</b><span class="mono">project.archive-day</span><br>Copies files into a folder of the day in an archive folder.<br>
+        <span style="color:var(--muted-foreground)">Composite action · Project · actions/archive-day.action.yaml</span></div>`);
+    }
+  } else if (state === "yaml") {
+    const y = [
+      ["c", "# A composite action (ADR 0034): used in workflows of this project as project.archive-day,"],
+      ["c", "# like a built-in action; see workflows/daily-archive.workflow.yaml."],
+      ["", '<span class="k">apiVersion</span>: runnel/v1'], ["", '<span class="k">kind</span>: Action'],
+      ["", '<span class="k">label</span>: Archive Files of the Day'],
+      ["", '<span class="k">description</span>: Copies files into a folder of the day in an archive folder'],
+      ["", '<span class="k">category</span>: files'], ["", '<span class="k">with</span>:'], ["", '  <span class="k">source</span>:'],
+      ["", '    <span class="k">type</span>: string'], ["", '    <span class="k">required</span>: true'],
+      ["", '    <span class="k">description</span>: Files to archive, relative to the project folder; wildcards in the name, e.g. inbox/*.csv'],
+      ["", '    <span class="k">example</span>: inbox/*.csv'], ["", '  <span class="k">archive</span>:'], ["", '    <span class="k">type</span>: string'],
+      ["", '    <span class="k">default</span>: out/archive'], ["", '<span class="k">outputs</span>:'], ["", '  <span class="k">folder</span>:'], ["", '    <span class="k">type</span>: string'],
+      ["", '    <span class="k">value</span>: <span class="s">"<span class="x">{{ results.folder.output.folder }}</span>"</span>'],
+      ["", '  <span class="k">files</span>:'], ["", '    <span class="k">type</span>: integer'],
+      ["", '    <span class="k">value</span>: <span class="s">"<span class="x">{{ len(results.copy.output) }}</span>"</span>'],
+      ["", '<span class="k">errors</span>: Fails when no file matches source.'], ["", '<span class="k">actions</span>:'],
+      ["", '  - <span class="k">id</span>: start'], ["", '    <span class="k">type</span>: core.start'], ["", '  - <span class="k">id</span>: folder'],
+      ["", '    <span class="k">type</span>: project.day-folder'], ["", '    <span class="k">with</span>:'],
+      ["", '      <span class="k">parent</span>: <span class="s">"<span class="x">{{ with.archive }}</span>"</span>'],
+      ["", '  - <span class="k">id</span>: copy'], ["", '    <span class="k">type</span>: file.copy'], ["", '    <span class="k">with</span>:'],
+      ["", '      <span class="k">source</span>: <span class="s">"<span class="x">{{ with.source }}</span>"</span>']];
+    view.innerHTML = `<div class="yaml">${y.map(([c, t], i) => `<div class="yl"><span class="n">${i + 1}</span><span class="${c}">${t}</span></div>`).join("")}</div>`;
+  } else if (state === "form") {
+    // Alternative: the head as a view of its own, full width – fields and outputs as tables.
+    const fr = (n, t, req, def, ex, d) => `<tr><td>${input(n, "mono")}</td><td>${sel(t)}</td><td class="c"><span class="box ${req ? "on" : ""}">${req ? "✔" : ""}</span></td>
+      <td>${input(def || "–", `mono ${def ? "" : "placeholder"}`)}</td><td>${input(ex || "–", `mono ${ex ? "" : "placeholder"}`)}</td><td>${input(d)}</td></tr>`;
+    view.innerHTML = `<div class="formwrap"><div class="fview">
+      <div class="ph">${tile("files", "composite", 36)}<div><h3 style="font-size:var(--rn-text-lg)">Archive Files of the Day</h3><div class="t">project.archive-day · composite action</div></div></div>
+      <p class="ph-desc" style="margin-left:46px">The head of the block as a view of its own: the same values as in the properties panel, with room for many fields.</p>
+      <div class="grid">${field("Label", input("Archive Files of the Day"), { req: true, key: "label" })}${field("Category", sel("Files"), { key: "category" })}</div>
+      ${field("Description", input("Copies files into a folder of the day in an archive folder", "area"), { key: "description" })}
+      ${check(false, "Internal", "Only for other blocks of the project; not in the palette")}
+      ${section("Fields under with:", `<table class="ftable"><thead><tr><th style="width:120px">Name</th><th style="width:100px">Type</th><th style="width:60px;text-align:center">Required</th><th style="width:120px">Default</th><th style="width:120px">Example</th><th>Description</th></tr></thead><tbody>
+        ${fr("source", "string", true, "", "inbox/*.csv", "Files to archive, relative to the project folder; wildcards …")}
+        ${fr("archive", "string", false, "out/archive", "", "Archive folder; a subfolder per day is created in it")}</tbody></table><span class="add-row">+ Add field</span>`, "2")}
+      ${section("Outputs", `<table class="ftable"><thead><tr><th style="width:120px">Name</th><th style="width:100px">Type</th><th>Value</th><th>Description</th></tr></thead><tbody>
+        <tr><td>${input("folder", "mono")}</td><td>${sel("string")}</td><td>${input('<span class="expr">{{ results.folder.output.folder }}</span>', "mono")}</td><td>${input("The folder of the day")}</td></tr>
+        <tr><td>${input("files", "mono")}</td><td>${sel("integer")}</td><td>${input('<span class="expr">{{ len(results.copy.output) }}</span>', "mono")}</td><td>${input("Number of copied files")}</td></tr></tbody></table><span class="add-row">+ Add output</span>`, "2")}
+      ${section("Errors", field("", input("Fails when no file matches source.", "area"), { key: "errors" }))}
+      ${section("Example", `<pre class="snippet">type: project.archive-day\nwith:\n  source: inbox/*.csv</pre>`, "", false)}
+    </div></div>`;
+  } else {
+    // Canvas of the block, with the head or the data of the run.
+    let top = "", bottom = "", panel;
+    if (plugin) top = `<div class="readonly">${icon(I.lock, 14)}<span>From plugin <b style="color:var(--foreground)">msgraph</b> 1.0.0 – read only. A change would take the approval of the plugin back.</span><span class="spacer"></span><a href="#">Open plugin</a></div>`;
+    if (state === "inner") {
+      top = `<div class="runbar"><span class="sym">i</span><span>Run <a href="#" class="mono">01JF8Q2M4ZT1</a> of <a href="#" class="mono">daily-archive.workflow.yaml</a> · dev · 2 min ago</span>
+        <span class="spacer"></span><span>Call</span><span class="pick"><b class="mono">orders</b> · 1 of 2 ${icon(I.down)}</span>
+        <button class="btn small ghost">${icon(I.close, 12)}Close run</button></div>`;
+    }
+    if (run) {
+      const inner = state === "inner";
+      const dh = `<div class="dhead">${tile("files", "copy")}<b>copy</b><span class="mono">file.copy</span>${inner ? '<span class="mono">· in <b style="color:var(--foreground)">orders</b> (project.archive-day)</span>' : ""}
+        <span class="st succeeded">✔ Succeeded</span><span class="m">0.2s</span></div>`;
+      const inp = `<div class="pane"><div class="phead"><span class="label">Input</span><span class="sub">with: as it reached the step</span></div>
+        <div class="ir"><span class="k">source</span><span class="v">inbox/*.csv<span class="src">{{ with.source }}</span></span></div>
+        <div class="ir"><span class="k">target</span><span class="v">out/archive/2026-12-14<span class="src">{{ results.folder.output.folder }}</span></span></div>
+        <div class="ir"><span class="k">ifExists</span><span class="v">replace</span></div></div>`;
+      const out = `<div class="pane"><div class="phead"><span class="label">Output</span><span class="sub mono">results.copy.output</span><span class="spacer"></span><span class="sub">${inner ? "12" : "3"} entries</span></div>
+        <div class="ir" style="grid-template-columns:36px 1fr"><span class="k">[0]</span><span class="v">out/archive/2026-12-14/orders-0812.csv</span></div>
+        <div class="ir" style="grid-template-columns:36px 1fr"><span class="k">[1]</span><span class="v">out/archive/2026-12-14/orders-0915.csv</span></div>
+        <div class="ir" style="grid-template-columns:36px 1fr"><span class="k">[2]</span><span class="v">out/archive/2026-12-14/orders-1030.csv</span></div></div>`;
+      if (inner) {
+        bottom = `<div class="bottom" style="height:270px"><div class="tabs2"><span class="t2">Problems</span><span class="t2">Log</span><span class="t2 active">Data</span><span class="follow">Inner step of the run · follows the selection</span></div>${dh}<div class="panes">${inp}${out}</div></div>`;
+      } else {
+        const lg = [["10:41:07.102", "info", '<span class="pre">folder:</span> created out/archive/2026-12-14'],
+          ["10:41:07.311", "info", '<span class="pre">copy:</span> copied 3 files'],
+          ["10:41:07.315", "info", '<span class="pre">report:</span> 3 files in out/archive/2026-12-14'],
+          ["10:41:07.316", "info", 'succeeded in 0.4s · outputs: folder = "out/archive/2026-12-14", files = 3']];
+        bottom = `<div class="bottom" style="height:250px"><div class="tabs2"><span class="t2">Problems</span><span class="t2 active">Log</span><span class="t2">Data</span><span class="t2">Runs</span>
+          <span class="follow"><span class="st succeeded">✔ Succeeded</span> Try of project.archive-day · run <a href="#" class="mono">01JF8R7C0K3N</a> · dev</span></div>
+          ${lg.map(([t, lv, m]) => `<div class="logl"><span class="t">${t}</span><span class="lv">${lv}</span><span class="m">${m}</span></div>`).join("")}
+          <div class="section" style="margin:6px 12px 0"><h4>${chev}Outputs<span class="sum">result.output of the block</span></h4>
+            <div class="ir" style="border:0;padding:2px 0"><span class="k">folder</span><span class="v">"out/archive/2026-12-14"</span></div>
+            <div class="ir" style="border:0;padding:2px 0"><span class="k">files</span><span class="v"><span class="num">3</span></span></div></div></div>`;
+      }
+    }
+    panel = state === "inner" ? props("Action", `<div class="ph">${tile("files", "copy")}<div><h3>copy</h3><div class="t">file.copy</div></div></div>
+        <p class="ph-desc">Inner step of <b>orders</b> in the run; the fields are those of the file, the values of the run are in the tab “Data”.</p>` +
+        field("Source", input('<span class="expr">{{ with.source }}</span>', "mono"), { req: true, key: "source" }) +
+        field("Target", input('<span class="expr">{{ results.folder.output.folder }}</span>', "mono"), { req: true, key: "target" }) +
+        field("If exists", sel("replace"), { key: "ifExists" }))
+      : props(plugin ? "Composite action · read only" : "Composite action", headPanel());
+    view.innerHTML = top + `<div class="split2"><div class="work">${blockNodes({ sel: state === "inner" ? "copy" : "", y: run ? 60 : 90 })}${bottom}</div>${panel}</div>`;
+  }
+
+  // ---------- Try it: a form for the values under with:, prefilled from example ----------
+  if (state === "try") {
+    document.getElementById("app").insertAdjacentHTML("beforeend", `<div class="scrim"><div class="dialog" role="dialog" aria-label="Try composite action">
+      <h2>${tile("files", "composite")}Try Archive Files of the Day</h2>
+      <p class="intro">Runs <span class="mono">project.archive-day</span> on its own, like a step with these values. The steps inside really run: files are copied.</p>
+      ${field(`Source <span class="from-ex">from example</span>`, input("inbox/*.csv", "mono focus"), { req: true, key: "with.source", help: "Files to archive, relative to the project folder; wildcards in the name, e.g. inbox/*.csv" })}
+      ${field("Archive", input("out/archive", "mono placeholder"), { key: "with.archive", help: "Archive folder; a subfolder per day is created in it · empty: default <span class='mono'>out/archive</span>" })}
+      <div class="row2">${field("Environment", sel("dev"), { key: "" })}<div></div></div>
+      <div class="info"><span class="sym">i</span><span>The values are kept for the next try (per user, not in the file). The run appears under Runs like other runs from the editor.</span></div>
+      <div class="foot"><button class="btn ghost">Reset to example</button><span class="spacer"></span><button class="btn">Cancel</button><button class="btn primary">${icon(I.play, 13)}Run</button></div>
+    </div></div>`);
+  }
+
+  document.getElementById("status").innerHTML = `<span class="ok">● Connected</span><span class="mono" style="font-size:11px">127.0.0.1:7300</span>` +
+    `<span>${onWorkflow ? "Workflow · 4 actions" : "Composite action · 4 actions"}</span><span class="spacer"></span><span>Runnel v1.1.0-dev</span>`;
+</script>
+</body>
+</html>
