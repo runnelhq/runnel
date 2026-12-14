@@ -95,3 +95,69 @@ func TestInternalCompositeAction(t *testing.T) {
 		t.Errorf("catalog project.greet: exit %d, %s", code, out)
 	}
 }
+
+// A plugin without a program brings composite actions (ADR 0034, S129a): unknown until
+// trusted, then checked by runnel validate, run as <namespace>.<name> with code from the
+// folder of the plugin, and listed by runnel plugins and runnel catalog.
+func TestCompositeActionsOfPlugin(t *testing.T) {
+	dir := t.TempDir()
+	writeProjectFile(t, dir, "project.yaml", "apiVersion: runnel/v1\nkind: Project\nname: demo\n")
+	writeProjectFile(t, dir, "plugins/greet/greet.plugin.yaml", "kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: greet\n")
+	writeProjectFile(t, dir, "plugins/greet/actions/hello.action.yaml", "apiVersion: runnel/v1\nkind: Action\nlabel: Hello\n"+
+		"description: Says hello\nwith:\n  name: { required: true }\noutputs:\n  text: { value: \"{{ results.say.output.text }}\" }\n"+
+		"actions:\n  - { id: start, type: core.start }\n"+
+		"  - { id: say, type: core.script, with: { file: scripts/hello.js, params: { name: \"{{ with.name }}\" } } }\n"+
+		"links:\n  - { from: start, to: say }\n")
+	writeProjectFile(t, dir, "plugins/greet/scripts/hello.js", "return { text: 'hello ' + params.name }\n")
+	use := writeProjectFile(t, dir, "workflows/use.workflow.yaml", "kind: Workflow\napiVersion: runnel/v1\n"+
+		"outputs:\n  - { name: TEXT, value: \"{{ results.g.output.text }}\" }\n"+
+		"actions:\n  - { id: start, type: core.start }\n  - { id: g, type: greet.hello, with: { name: Ada } }\n"+
+		"links:\n  - { from: start, to: g }\n")
+
+	code, out, _ := run(t, "validate", dir)
+	if code != 1 || !strings.Contains(out, `use.workflow.yaml:7:20: error: action "g": plugin "greet" is not trusted on this computer`) {
+		t.Errorf("validate untrusted: %d\n%s", code, out)
+	}
+	code, out, _ = run(t, "plugins", dir)
+	if !strings.Contains(out, "greet  1.0.0    greet      – (composite actions only)  not trusted") {
+		t.Errorf("plugins untrusted: %d\n%s", code, out)
+	}
+	if code, _, errOut := run(t, "plugins", "trust", dir, "--yes"); code != 0 {
+		t.Fatal(errOut)
+	}
+	if code, out, errOut := run(t, "validate", dir); code != 0 || !strings.Contains(out, "1 workflow file and 1 action file checked: 0 errors") {
+		t.Errorf("validate trusted: %d\n%s%s", code, out, errOut)
+	}
+	code, out, errOut := run(t, "run", "-v", "--history", "none", use)
+	if code != 0 || !strings.Contains(out, `output TEXT = "hello Ada"`) {
+		t.Fatalf("run: exit %d, %s%s", code, out, errOut)
+	}
+	if _, out, _ := run(t, "plugins", dir); !strings.Contains(out, "Types of greet:\n  greet.hello  action  Says hello\n") {
+		t.Errorf("plugins trusted:\n%s", out)
+	}
+	t.Chdir(filepath.Join(dir, "workflows"))
+	if code, out, _ := run(t, "catalog", "greet.hello"); code != 0 || !strings.Contains(out, "action greet.hello – Hello") {
+		t.Errorf("catalog: exit %d, %s", code, out)
+	}
+
+	// A type the composite actions of plugins must not use is an error at its file; the
+	// changed file needs a new approval.
+	writeProjectFile(t, dir, "plugins/greet/actions/hello.action.yaml", "apiVersion: runnel/v1\nkind: Action\nlabel: Hello\n"+
+		"actions:\n  - { id: start, type: core.start }\n  - { id: w, type: core.run-workflow, with: { workflow: use } }\n"+
+		"links:\n  - { from: start, to: w }\n")
+	if code, _, errOut := run(t, "plugins", "trust", dir, "--yes"); code != 0 {
+		t.Fatal(errOut)
+	}
+	code, out, _ = run(t, "validate", dir)
+	for _, want := range []string{
+		`plugins/greet/actions/hello.action.yaml:6:20: error: action "w": type core.run-workflow is not allowed in a composite action of a plugin`,
+		`use.workflow.yaml:7:41: error: action "g" (greet.hello): the composite action greet.hello cannot be used because of errors in`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if code != 1 {
+		t.Errorf("exit %d", code)
+	}
+}

@@ -38,6 +38,10 @@ type entry struct {
 	tests       map[string]bool // connection types the plugin can test
 	desc        Description     // its types as described, for the editor (S52a)
 	hint        string
+	// blocks are its composite actions without problems of reading (ADR 0034), blockErrs
+	// the problems of their files.
+	blocks    []*model.CompositeAction
+	blockErrs model.Errors
 }
 
 // catalog caches the types of plugins by folder, so that the hash of a plugin and its
@@ -51,11 +55,8 @@ var catalog = struct {
 // projectDir (describe) and hints for the namespaces of plugins that cannot be used: not
 // trusted, changed since trusted, or failing to start. Without plugins it returns base.
 func Registry(ctx context.Context, base *action.Registry, projectDir string, store plugintrust.Store) *action.Registry {
-	defs, hints, ok := pluginTypes(ctx, projectDir, store, func(e entry) []action.Definition { return e.defs })
-	if !ok {
-		return base
-	}
-	return base.With(defs, hints)
+	reg, _ := Actions(ctx, base, projectDir, store)
+	return reg
 }
 
 // Transforms returns base with the transform types of the trusted plugins of the project
@@ -213,8 +214,13 @@ func lookup(ctx context.Context, projectDir string, p *model.Plugin, store plugi
 	case st.State == plugintrust.Changed:
 		e.hint = fmt.Sprintf(`plugin %q changed since it was trusted; check it and run "runnel plugins trust" again`, p.Name)
 	default:
-		if err = describe(ctx, projectDir, p, store, &e); err != nil {
-			e.hint = err.Error()
+		if p.HasProgram() {
+			if err = describe(ctx, projectDir, p, store, &e); err != nil {
+				e.hint = err.Error()
+			}
+		}
+		if e.hint == "" {
+			readBlocks(p, &e)
 		}
 	}
 	catalog.Lock()

@@ -820,7 +820,8 @@ GET /api/v1/plugins
 | `state` | `trusted`, `not-trusted`, `changed` (seit der Freigabe geändert) oder `error` (nicht prüfbar oder startet nicht; Grund in `message`) |
 | `hash` | SHA-256 des Plugin-Ordners jetzt – das, was eine Freigabe bestätigt |
 | `user`, `service` | gespeicherte Freigabe des Kontos bzw. des Windows-Dienstes; `current: false`, wenn sich das Plugin seitdem geändert hat; fehlt ohne Freigabe |
-| `types` | Typen aus `describe`, nur bei `trusted`. Runnel startet dafür freigegebene Plugins, deren Typen noch nicht zwischengespeichert sind; andere startet es nie |
+| `program`, `executable` | Programm für diesen Rechner bzw. wie in `<name>.plugin.yaml`; beide fehlen bei einem Plugin nur mit zusammengesetzten Actions (ADR 0034) |
+| `types` | Typen aus `describe`, nur bei `trusted`, dazu unter `actions` die zusammengesetzten Actions aus dem Plugin-Ordner. Runnel startet dafür freigegebene Plugins mit Programm, deren Typen noch nicht zwischengespeichert sind; andere startet es nie |
 | `uses` | Schritte und Connections mit Typen des Plugins, aus den Dateien des Projekts gelesen, ohne das Plugin zu starten |
 | `serviceApprovals` | es gibt Freigaben für den Windows-Dienst (Windows) |
 | `canTrust` | der Editor darf freigeben; `false`, wenn Runnel als Windows-Dienst läuft |

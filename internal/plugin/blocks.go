@@ -1,0 +1,111 @@
+package plugin
+
+import (
+	"context"
+	"fmt"
+	"slices"
+
+	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/composite"
+	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/plugintrust"
+)
+
+// Composite actions of plugins (ADR 0034, S129a): files <name>.action.yaml in the folder
+// of a trusted plugin are the action types <namespace>.<name>, read without starting its
+// program. They may use the built-in types and those of their plugin only.
+
+// Actions returns base with the action types of the trusted plugins of the project in
+// projectDir: those their programs describe and their composite actions; hints for the
+// namespaces of plugins that cannot be used (not trusted, changed, failing to start).
+// The problems are those of the files of the composite actions, for runnel validate.
+func Actions(ctx context.Context, base *action.Registry, projectDir string, store plugintrust.Store) (*action.Registry, model.Errors) {
+	if projectDir == "" {
+		return base, nil
+	}
+	plugins, _ := model.LoadPlugins(projectDir) // problems of the files are reported with the project
+	if len(plugins) == 0 {
+		return base, nil
+	}
+	var defs []action.Definition
+	hints := map[string]string{}
+	entries := make([]entry, 0, len(plugins))
+	names := slices.Sorted(mapKeys(plugins))
+	for _, name := range names {
+		e := lookup(ctx, projectDir, plugins[name], store)
+		defs = append(defs, e.defs...)
+		if e.hint != "" {
+			hints[plugins[name].Namespace] = e.hint
+		}
+		entries = append(entries, e)
+	}
+	reg := base.With(defs, hints)
+	var errs model.Errors
+	for i, name := range names {
+		var more model.Errors
+		reg, more = withBlocks(reg, plugins[name], entries[i])
+		errs = append(errs, more...)
+	}
+	errs.Sort()
+	return reg, errs
+}
+
+// Blocks returns base with the composite actions of the trusted plugins of the project in
+// projectDir, without starting any plugin (runnel catalog); those using types of the
+// program of their plugin cannot be checked here and fail when used.
+func Blocks(base *action.Registry, projectDir string, store plugintrust.Store) *action.Registry {
+	plugins, _ := model.LoadPlugins(projectDir)
+	reg := base
+	for _, name := range slices.Sorted(mapKeys(plugins)) {
+		p := plugins[name]
+		if st, err := Check(projectDir, p, store); err != nil || st.State != plugintrust.Trusted {
+			continue
+		}
+		var e entry
+		readBlocks(p, &e)
+		reg, _ = withBlocks(reg, p, e)
+	}
+	return reg
+}
+
+// withBlocks returns reg with the composite actions of the plugin p as read into e, and
+// the problems of their files.
+func withBlocks(reg *action.Registry, p *model.Plugin, e entry) (*action.Registry, model.Errors) {
+	errs := slices.Clone(e.blockErrs)
+	if len(e.blocks) == 0 {
+		return reg, errs
+	}
+	reg, more := composite.LoadActions(reg, e.blocks, composite.Origin{
+		Namespace: p.Namespace, Source: composite.InPlugin, Plugin: p.Name, Dir: p.Dir})
+	return reg, append(errs, more...)
+}
+
+// readBlocks reads the composite actions of the plugin p into e: their files, and their
+// descriptors with the types of its program; the same type from the program and from a
+// file is an error at the file, the type of the program stays.
+func readBlocks(p *model.Plugin, e *entry) {
+	blocks, err := model.ScanPlugin(p.Dir)
+	var cs []*model.CompositeAction
+	if err == nil {
+		cs, e.blockErrs, err = blocks.LoadCompositeActions()
+	}
+	if err != nil {
+		e.hint = fmt.Sprintf("plugin %q: its composite actions cannot be read: %v", p.Name, err)
+		return
+	}
+	program := map[string]bool{}
+	for _, d := range e.desc.Actions {
+		program[d.Type] = true
+	}
+	for _, c := range cs {
+		typ := composite.Type(p.Namespace, c)
+		if program[typ] {
+			e.blockErrs = append(e.blockErrs, c.ErrorAt("$", "the program of plugin %q offers the action %s too; rename the file or the action of the program", p.Name, typ))
+			continue
+		}
+		e.blocks = append(e.blocks, c)
+		d := composite.Descriptor(c, typ)
+		d.Plugin = p.Name
+		e.desc.Actions = append(e.desc.Actions, d)
+	}
+}

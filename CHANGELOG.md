@@ -25,6 +25,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Wer nutzt einen Baustein:** Der Kopf einer `.action.yaml` nennt unter „Used by“ die gespeicherten Workflows und
   Bausteine, die ihn aufrufen. Beim Umbenennen der Datei passt der Editor auf Wunsch `type: project.<name>` dort an.
   Ausdrücke im Inhalt schlagen `with.<feld>` vor statt `params`, `vars` und `env` (#672).
+- **Bausteine aus Plugins:** Ein Plugin kann Actions aus YAML mitbringen, Dateien `<name>.action.yaml` in seinem
+  Ordner, nutzbar als `<namespace>.<name>`; `executable` in `<name>.plugin.yaml` ist dafür optional, ein Plugin nur aus
+  YAML startet keinen Prozess. Die Bausteine brauchen die Freigabe des Plugins, dürfen nur eingebaute Typen und die des
+  eigenen Plugins nutzen und lesen Code-Dateien aus dem Plugin-Ordner. `runnel validate` meldet ihre Fehler an der
+  Datei im Plugin-Ordner, `runnel plugins` und `runnel catalog` nennen sie. `GET /api/v1/plugins` lässt `program` und
+  `executable` bei Plugins ohne Programm weg (#682).
 - **Innere Schritte von Bausteinen in der API:** `GET /api/v1/runs/{id}/steps` und `/steps/{action}` nehmen
   `call=<action>[:<lauf>[:<eintrag>]]` und liefern die Daten der Schritte im Inhalt einer Action `project.<name>` aus
   dem letzten Lauf des Editors, verschachtelt mit `/` (#678).

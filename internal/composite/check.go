@@ -34,7 +34,13 @@ const (
 // must suit the inner field) and fixed paths. Unknown types and configurations are
 // reported by the engine (Load).
 func Check(c *model.CompositeAction, reg *action.Registry, src Source) model.Errors {
-	k := &checker{c: c, reg: reg, src: src}
+	return check(c, reg, Origin{Namespace: model.ProjectNamespace, Source: src})
+}
+
+// check checks c like Check, from origin: a composite action of a plugin may use only the
+// built-in types and those of its plugin, and its code files stay in the plugin folder.
+func check(c *model.CompositeAction, reg *action.Registry, origin Origin) model.Errors {
+	k := &checker{c: c, reg: reg, src: origin.Source, ns: origin.Namespace}
 	for i := range c.Actions {
 		k.action(i, &c.Actions[i])
 	}
@@ -51,6 +57,7 @@ type checker struct {
 	c    *model.CompositeAction
 	reg  *action.Registry
 	src  Source
+	ns   string // namespace of the composite action
 	errs model.Errors
 }
 
@@ -64,6 +71,11 @@ func (k *checker) action(i int, a *model.Action) {
 	if why, ok := notAllowed[a.Type]; ok {
 		k.add(path+".type", "%s: type %s is not allowed in a composite action; %s", label, a.Type, why)
 	}
+	if k.src == InPlugin {
+		if why := pluginTypeProblem(a.Type, k.ns); why != "" {
+			k.add(path+".type", "%s: %s", label, why)
+		}
+	}
 	k.noSecret(path+".forEach", label+" forEach", a.ForEach)
 	var props schema.Properties
 	d, ok := k.reg.Descriptor(a.Type)
@@ -71,8 +83,8 @@ func (k *checker) action(i int, a *model.Action) {
 		props = d.Schema.Properties
 	}
 	// Composite actions of the project may use its internal ones; those of plugins
-	// (S129) only the internal ones of their plugin.
-	if ok && d.Internal && (k.src != InProject || model.TypeNamespace(a.Type) != model.ProjectNamespace) {
+	// (S129a) only the internal ones of their plugin.
+	if ok && d.Internal && model.TypeNamespace(a.Type) != k.ns {
 		k.add(path+".type", "%s: %s", label, InternalUse(a.Type))
 	}
 	for _, name := range sortedKeys(a.With) {
@@ -83,12 +95,44 @@ func (k *checker) action(i int, a *model.Action) {
 			k.secretField(fpath, label, a.With[name])
 		case prop != nil && prop.Format == schema.FormatConnection:
 			k.connectionField(fpath, label, prop, a.With[name])
+		case prop != nil && prop.Format == schema.FormatScript && prop.Path && k.src == InPlugin:
+			k.codeFile(fpath, label, name, a.With[name])
 		default:
 			if prop != nil && prop.Path {
 				k.fixedPaths(fpath, label, name, a.With[name])
 			}
 			k.noSecretIn(fpath, label, a.With[name])
 		}
+	}
+}
+
+// pluginTypeProblem tells why a composite action of the plugin with namespace own must
+// not use the type typ (ADR 0034, section 6); "" if it may: built-in types and those of
+// its own plugin, also of its program.
+func pluginTypeProblem(typ, own string) string {
+	ns := model.TypeNamespace(typ)
+	switch {
+	case typ == "core.run-workflow" || typ == "core.run-pipeline":
+		return fmt.Sprintf("type %s is not allowed in a composite action of a plugin; its names mean files of a project, use a composite action of the plugin instead", typ)
+	case ns == own || model.IsBuiltinNamespace(ns):
+		return ""
+	case ns == model.ProjectNamespace:
+		return fmt.Sprintf("type %s is not allowed in a composite action of a plugin; a plugin does not depend on the project", typ)
+	}
+	return fmt.Sprintf("type %s is not allowed in a composite action of a plugin; it may use the built-in types and those of its own plugin (%s.*)", typ, own)
+}
+
+// codeFile checks a code file (file of core.script and shell.powershell) in a composite
+// action of a plugin: a fixed path inside the folder of the plugin, against which it is
+// resolved when it runs (ADR 0034).
+func (k *checker) codeFile(path, label, field string, v any) {
+	f, ok := v.(string)
+	switch {
+	case !ok || f == "":
+	case expressions.MatchString(f):
+		k.add(path, "%s: field %q: the code file of a composite action of a plugin must be fixed, without {{ … }}", label, field)
+	case pathProblem(f) != "":
+		k.add(path, "%s: field %q: code file %q leaves the folder of the plugin; code of a plugin stays in its folder", label, field, f)
 	}
 }
 

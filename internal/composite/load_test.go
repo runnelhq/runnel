@@ -148,8 +148,9 @@ func TestLoadInternal(t *testing.T) {
 		t.Fatal(err)
 	}
 	i := slices.IndexFunc(all, func(c *model.CompositeAction) bool { return c.Name == "user" })
-	got := Check(all[i], reg, InPlugin)
-	if len(got) != 1 || !strings.Contains(got[0].Error(), "project.helper is internal; only composite actions of the project can use it") {
+	got := check(all[i], reg, Origin{Namespace: "tax", Source: InPlugin})
+	if len(got) != 2 || !strings.Contains(got.Error(), "project.helper is internal; only composite actions of the project can use it") ||
+		!strings.Contains(got.Error(), "type project.helper is not allowed in a composite action of a plugin; a plugin does not depend on the project") {
 		t.Errorf("errors %v", got)
 	}
 }

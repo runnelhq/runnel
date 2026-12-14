@@ -318,3 +318,21 @@ Projekt Pipelines mit `core.run-pipeline` auf; Bausteine aus Plugins (#615) kön
   bekommen sie nicht.
 - **API:** `GET /runs/{id}/steps` und `/steps/{action}` wählen den Aufruf mit
   `call=<action>[:<run>[:<entry>]]`, Ebenen mit `/` (`docs/dev/API.md`).
+
+## Nachtrag 2026-12-14 (S129a): Bausteine aus Plugins
+
+- **Laden:** `ScanPlugin` sucht `<name>.action.yaml` in allen Unterordnern eines Plugin-Ordners (andere Dateien sind
+  dort keine Bausteine); derselbe Name zweimal ist ein Fehler an beiden („unique per kind in the plugin“). Runnel liest
+  die Dateien erst nach der Freigabe; ohne Programm startet es keinen Prozess, mit Programm erst `describe` und dann die
+  Dateien. Nennt `describe` denselben Typ wie eine Datei, gilt der des Programms, und die Datei bekommt einen Fehler.
+- **Prüfung:** Die Regeln aus Abschnitt 6 gelten beim Laden; ein nicht erlaubter Typ ist ein Fehler an der Zeile von
+  `type`. Ein Baustein mit Fehlern bleibt als Typ bekannt wie im Projekt. `runnel validate` meldet die Fehler an der
+  Datei im Plugin-Ordner; Plugins mit Programm prüfen die Bausteine gegen dessen Typen.
+- **Code-Dateien:** `file` von `core.script` und `shell.powershell` (Format `runnel-script` mit `x-runnel-path`) muss in
+  einem Plugin-Baustein fest sein (ohne `{{ … }}`) und im Plugin-Ordner bleiben. Beim Lauf löst Runnel Code-Dateien und
+  `require` relativ zum Plugin-Ordner auf (`paths.CodeBase` im Kontext des Inhalts); Daten bleiben relativ zum
+  Projektordner.
+- **Anzeige:** `runnel plugins` nennt die Bausteine unter „Types of …“, `runnel catalog` liest die Bausteine
+  freigegebener Plugins, ohne ein Programm zu starten. `GET /api/v1/plugins` führt sie unter `types.actions` und lässt
+  `program` und `executable` bei Plugins ohne Programm weg. Genutzte Typen und feste Hosts folgen mit S129b (#683),
+  der Editor mit S129c und S129d (#684, #685).

@@ -17,6 +17,7 @@ import (
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/plugin"
 	"github.com/runnelhq/runnel/internal/schema"
 	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/transform"
@@ -116,8 +117,9 @@ func newCatalogCommand() *cobra.Command {
 }
 
 // projectActions returns reg with the composite actions of the project of the current
-// folder (ADR 0034); reg itself outside a project. Their problems are left to runnel
-// validate; the types of plugins are not added, so that no plugin is started.
+// folder and of its trusted plugins (ADR 0034); reg itself outside a project. Their
+// problems are left to runnel validate; the types of the programs of plugins are not
+// added, so that no plugin is started.
 func projectActions(reg *action.Registry) *action.Registry {
 	root, found, err := model.FindProjectDir(".")
 	if err != nil || !found {
@@ -126,6 +128,9 @@ func projectActions(reg *action.Registry) *action.Registry {
 	blocks, err := model.ScanProject(root)
 	if err != nil {
 		return reg
+	}
+	if store, err := trustStore(); err == nil {
+		reg = plugin.Blocks(reg, root, store)
 	}
 	out, _, err := composite.Load(reg, blocks)
 	if err != nil {

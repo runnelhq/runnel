@@ -43,3 +43,32 @@ func Resolve(ctx context.Context, p string) string {
 func rooted(p string) bool {
 	return p[0] == '/' || p[0] == '\\'
 }
+
+type codeKey struct{}
+
+// WithCodeBase returns a context in which code files (file of core.script and
+// shell.powershell, require of scripts) refer to dir: the folder of a plugin for the
+// content of its composite actions (ADR 0034); data paths keep the base of the run.
+func WithCodeBase(ctx context.Context, dir string) context.Context {
+	if dir == "" {
+		return ctx
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	return context.WithValue(ctx, codeKey{}, dir)
+}
+
+// CodeBase returns the folder of code files of ctx: the one of WithCodeBase, else the
+// base of the run.
+func CodeBase(ctx context.Context) string {
+	if dir, ok := ctx.Value(codeKey{}).(string); ok {
+		return dir
+	}
+	return Base(ctx)
+}
+
+// ResolveCode resolves a code file like Resolve, against CodeBase.
+func ResolveCode(ctx context.Context, p string) string {
+	return Resolve(context.WithValue(ctx, baseKey{}, CodeBase(ctx)), p)
+}

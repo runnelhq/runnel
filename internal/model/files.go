@@ -186,11 +186,25 @@ func ScanProject(dir string) (*Blocks, error) {
 	return s.b, nil
 }
 
+// ScanPlugin walks the folder of a plugin like ScanProject and returns its composite
+// actions (<name>.action.yaml in any of its folders, ADR 0034); other files are not
+// building blocks there. Messages name the files below dir.
+func ScanPlugin(dir string) (*Blocks, error) {
+	s := &scan{dir: dir, inPlugin: true, b: &Blocks{Dir: dir, byKind: map[string]map[string]Block{}, errs: map[string]Errors{}}}
+	if err := s.walk(""); err != nil {
+		return nil, err
+	}
+	s.index()
+	return s.b, nil
+}
+
 type scan struct {
-	dir     string
-	entries int
-	found   []Block
-	b       *Blocks
+	dir string
+	// inPlugin: the folder of a plugin (ScanPlugin); only composite actions count.
+	inPlugin bool
+	entries  int
+	found    []Block
+	b        *Blocks
 }
 
 // walk reads the folder rel (relative to the project, "/"; "" for the project folder).
@@ -207,7 +221,7 @@ func (s *scan) walk(rel string) error {
 		return fmt.Errorf("%w: more than %d (%d found so far); move large data folders out of the project folder",
 			ErrTooManyEntries, MaxProjectEntries, s.entries)
 	}
-	if rel != "" && s.plugin(rel, entries) {
+	if rel != "" && !s.inPlugin && s.plugin(rel, entries) {
 		return nil
 	}
 	for _, e := range entries {
@@ -223,6 +237,10 @@ func (s *scan) walk(rel string) error {
 			}
 		case !e.Type().IsRegular():
 			// symbolic links and other special files are left out
+		case s.inPlugin:
+			if KindOf(name) == KindAction {
+				s.found = append(s.found, Block{Kind: KindAction, Name: NameOf(name), Path: p})
+			}
 		case KindOf(name) == KindPlugin && rel == "":
 			s.problem(KindPlugin, p, fmt.Sprintf("a plugin needs a folder of its own, named like the plugin: %s/%s",
 				NameOf(name), name))
@@ -284,7 +302,11 @@ func (s *scan) index() {
 					others = append(others, o.Path)
 				}
 			}
-			s.problem(b.Kind, b.Path, DuplicateName(b.Kind, b.Name, others))
+			msg := DuplicateName(b.Kind, b.Name, others)
+			if s.inPlugin {
+				msg = strings.TrimSuffix(msg, "the project") + "the plugin"
+			}
+			s.problem(b.Kind, b.Path, msg)
 		default:
 			s.b.list = append(s.b.list, b)
 			if s.b.byKind[b.Kind] == nil {

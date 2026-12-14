@@ -36,3 +36,21 @@ func TestResolve(t *testing.T) {
 		t.Error("an empty base must not be set")
 	}
 }
+
+func TestCodeBase(t *testing.T) {
+	base, code := t.TempDir(), t.TempDir()
+	ctx := WithBase(context.Background(), base)
+	if CodeBase(ctx) != base || ResolveCode(ctx, "s.js") != filepath.Join(base, "s.js") {
+		t.Errorf("without a code base: %q", CodeBase(ctx))
+	}
+	ctx = WithCodeBase(ctx, code)
+	if got := ResolveCode(ctx, "scripts/s.js"); got != filepath.Join(code, "scripts", "s.js") {
+		t.Errorf("ResolveCode = %q", got)
+	}
+	if got := Resolve(ctx, "data/in.csv"); got != filepath.Join(base, "data", "in.csv") {
+		t.Errorf("data paths keep the base: %q", got)
+	}
+	if WithCodeBase(ctx, "") != ctx {
+		t.Error("an empty code base must keep the context")
+	}
+}
