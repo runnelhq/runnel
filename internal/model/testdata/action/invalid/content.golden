@@ -1,0 +1,6 @@
+content.action.yaml:9:14: action "log": ${TIMEOUT} is not available in a composite action; pass the value as a field under with:, e.g. {{ with.name }}
+content.action.yaml:11:16: action "log": expression {{ vars.x }}: unknown name vars; a composite action sees only the fields under with:, e.g. {{ with.name }}
+content.action.yaml:11:16: action "log": ${NAME} is not available in a composite action; pass the value as a field under with:, e.g. {{ with.name }}
+content.action.yaml:12:21: action "log": ${secret:token} is not available in a composite action; pass the value as a field under with:, e.g. {{ with.name }}
+content.action.yaml:15:14: action "each" forEach: expression {{ params.list }}: unknown name params; a composite action sees only the fields under with:, e.g. {{ with.name }}
+content.action.yaml:18:35: link #1: ${X} is not available in a composite action; pass the value as a field under with:, e.g. {{ with.name }}

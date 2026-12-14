@@ -1,0 +1,53 @@
+apiVersion: runnel/v1
+kind: Action
+label: Archive and Mail
+description: Packs the files of a folder into a ZIP archive and sends it by mail
+category: files
+with:
+  folder:
+    type: string
+    required: true
+    description: Folder to pack, relative to the project folder
+    example: out
+  to: { type: string, required: true, description: "Addresses, separated by commas" }
+  mail: { type: string, format: connection, connectionTypes: [smtp], description: Connection of the mail server }
+  attempts: { type: integer, default: 3, enum: [1, 3, 5] }
+outputs:
+  path:
+    type: string
+    description: Path of the archive
+    value: "{{ results.pack.output.path }}"
+  run: { value: "{{ run.id }}" }
+errors: Fails when the folder is empty or the mail cannot be sent.
+limits: [At most 100 files.]
+example: |
+  type: project.archive-and-mail
+  with:
+    folder: out
+internal: true
+actions:
+  - id: start
+    type: core.start
+  - id: pack
+    type: archive.create
+    retry: { attempts: 2 }
+    with:
+      source: "{{ with.folder }}/*"
+      target: "archive/{{ formatDate(now(), 'yyyyMMdd') }}.zip"
+  - id: send
+    type: mail.send
+    forEach: "{{ split(with.to, ',') }}"
+    with:
+      connection: "{{ with.mail }}"
+      to: "{{ row }}"
+      subject: "{{ action.id }} {{ result }}"
+  - id: script
+    type: core.script
+    with:
+      code: "const s = '${not a variable}';"
+links:
+  - { from: start, to: pack }
+  - { from: pack, to: send, when: "{{ results.pack.success }}" }
+  - { from: send, to: script }
+layout:
+  start: { x: 0, y: 0 }

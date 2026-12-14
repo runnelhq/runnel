@@ -1,0 +1,11 @@
+apiVersion: runnel/v1
+kind: Action
+name: forbidden
+label: Forbidden
+parameters:
+  - name: x
+settings:
+  timeout: 1m
+transforms: []
+actions:
+  - { id: start, type: core.start }

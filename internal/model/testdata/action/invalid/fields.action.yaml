@@ -1,0 +1,18 @@
+apiVersion: runnel/v1
+kind: Action
+category: other
+with:
+  1st: { type: string }
+  count: { type: integer, default: "x", enum: [1, two] }
+  flag: { type: bool }
+  mail: { format: connection, connectionTypes: [smtp] }
+  key: { format: secret, default: abc }
+  plain: { connectionTypes: [smtp] }
+  big: { type: integer, format: text }
+  odd: { format: url }
+outputs:
+  path: { type: text, value: "{{ params.x }}" }
+  empty: { type: string }
+  env: { value: "${env:HOME}" }
+actions:
+  - { id: start, type: core.start }

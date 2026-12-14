@@ -1,0 +1,19 @@
+apiVersion: runnel/v1
+kind: Action
+label: Content
+actions:
+  - id: start
+    type: core.start
+  - id: log
+    type: core.log
+    timeout: ${TIMEOUT}
+    with:
+      message: "${NAME} {{ vars.x }} {{ env.HOME }} {{ request.body }}"
+      nested: [{ a: "${secret:token}" }]
+  - id: each
+    type: core.log
+    forEach: "{{ params.list }}"
+    with: { message: "{{ row }}" }
+links:
+  - { from: start, to: log, when: "{{ with.go && '${X}' != '' }}" }
+  - { from: log, to: each }

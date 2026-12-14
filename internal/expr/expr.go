@@ -44,6 +44,17 @@ var ActionRoots = append(append([]string(nil), WorkflowRoots...), "action")
 // forEach can refer to: the names of ActionRoots and row, the current entry (S24b).
 var RowRoots = append(append([]string(nil), ActionRoots...), "row")
 
+// CompositeRoots are the names an expression in a composite action can refer to (ADR
+// 0034): with, the fields of the call, the outer run and the results of the inner
+// actions; no vars, params, env or request.
+var CompositeRoots = []string{"with", "run", "result", "results"}
+
+// CompositeActionRoots are CompositeRoots with action, for the configuration of an inner action.
+var CompositeActionRoots = append(append([]string(nil), CompositeRoots...), "action")
+
+// CompositeRowRoots are CompositeActionRoots with row, for an inner action with forEach.
+var CompositeRowRoots = append(append([]string(nil), CompositeActionRoots...), "row")
+
 // TransformRoots are the names an expression in the configuration of a pipeline
 // transform evaluated once per run can refer to (core.constant): vars, params, env, run
 // and transform, the id and type of the transform itself (S78).
