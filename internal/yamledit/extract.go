@@ -33,6 +33,8 @@ type Extract struct {
 	// Fields and Outputs rename or type the values found, by their key (ExtractValue.Key).
 	Fields  map[string]ValueName `json:"fields,omitempty"`
 	Outputs map[string]ValueName `json:"outputs,omitempty"`
+	// Catalog gives the types of the project; nil: types only from parameters.
+	Catalog Catalog `json:"-"`
 }
 
 // ValueName is the name and type chosen for a field or an output; empty keeps the proposal.
@@ -199,13 +201,14 @@ func (e *extraction) ranges(key string) [][2]int {
 func (e *extraction) run() (Extracted, error) {
 	inner, innerLinks := e.scanInside()
 	e.scanOutside()
+	e.problems = append(e.problems, e.valueReasons()...)
 	if len(e.problems) > 0 {
 		return Extracted{}, &Refusal{Reasons: e.problems}
 	}
 	if err := e.fields.name(e.x.Fields, e.fieldType, "field"); err != nil {
 		return Extracted{}, err
 	}
-	if err := e.outputs.name(e.x.Outputs, nil, "output"); err != nil {
+	if err := e.outputs.name(e.x.Outputs, e.outputType, "output"); err != nil {
 		return Extracted{}, err
 	}
 
@@ -225,21 +228,6 @@ func (e *extraction) run() (Extracted, error) {
 	}
 	return Extracted{Action: action, Workflow: workflow, Fields: e.fields.list(), Outputs: e.outputs.list(),
 		Links: links, References: refs}, nil
-}
-
-// fieldType proposes the type of a field: that of a parameter, string for a secret.
-func (e *extraction) fieldType(v *ExtractValue) string {
-	if v.Secret {
-		return "string"
-	}
-	if name, ok := strings.CutPrefix(v.Key, "params."); ok {
-		for _, p := range e.w.Parameters {
-			if p.Name == name && slices.Contains(model.FieldTypes, string(p.Type)) {
-				return string(p.Type)
-			}
-		}
-	}
-	return ""
 }
 
 // scanInside collects the fields from the selected actions and the links between them

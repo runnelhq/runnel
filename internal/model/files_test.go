@@ -263,3 +263,43 @@ func BenchmarkScanProject(b *testing.B) {
 		}
 	}
 }
+
+// TestBlocksWithNew: a file about to be created is a block of the copy only, once.
+func TestBlocksWithNew(t *testing.T) {
+	dir := t.TempDir()
+	write := func(rel, content string) {
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("project.yaml", "kind: Project\napiVersion: runnel/v1\nname: p\n")
+	write("actions/old.action.yaml", "kind: Action\napiVersion: runnel/v1\nlabel: Old\nactions:\n  - { id: start, type: core.start }\n")
+	b, err := ScanProject(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := "kind: Action\napiVersion: runnel/v1\nlabel: New\nactions:\n  - { id: start, type: core.start }\n"
+	c, ok := b.WithNew("actions/new.action.yaml", []byte(text))
+	if !ok {
+		t.Fatal("WithNew refused a new name")
+	}
+	if _, found := c.Find(KindAction, "new"); !found || len(c.Of(KindAction)) != 2 {
+		t.Errorf("the copy has %v", c.Of(KindAction))
+	}
+	if _, found := b.Find(KindAction, "new"); found || len(b.All()) != 1 {
+		t.Errorf("the original changed: %v", b.All())
+	}
+	cs, errs, err := c.LoadCompositeActions()
+	if err != nil || len(errs) > 0 || len(cs) != 2 {
+		t.Errorf("load: %d actions, %v, %v", len(cs), errs, err)
+	}
+	for _, rel := range []string{"other/old.action.yaml", "actions/new.txt", "actions/Bad.action.yaml"} {
+		if _, ok := b.WithNew(rel, []byte(text)); ok {
+			t.Errorf("WithNew(%s) accepted", rel)
+		}
+	}
+}

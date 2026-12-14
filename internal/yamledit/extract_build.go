@@ -27,6 +27,7 @@ func (e *extraction) reasons() []Reason {
 		out = append(out, Reason{Text: fmt.Sprintf("%s lies between the selected actions but is not selected", strings.Join(gap, ", ")),
 			Hint: "A selection must be one connected piece: select it too.", Select: gap})
 	}
+	out = append(out, e.typeReasons()...)
 	return append(out, e.linkReasons()...)
 }
 

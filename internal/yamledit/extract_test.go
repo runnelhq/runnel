@@ -321,3 +321,60 @@ func TestFieldName(t *testing.T) {
 		}
 	}
 }
+
+// fakeCatalog answers like the catalog of the project for the types of the example.
+type fakeCatalog struct{}
+
+func (fakeCatalog) NotAllowed(typ string) string {
+	if typ == "http.download" {
+		return "it is not allowed here"
+	}
+	return ""
+}
+
+func (fakeCatalog) OutputType(typ, path string) string {
+	return map[string]string{"http.download output.path": "string", "file.list output": "list",
+		"file.list output[].size": "integer"}[typ+" "+path]
+}
+
+func (fakeCatalog) FieldType(typ, field string) string {
+	return map[string]string{"file.list folder": "string", "archive.extract pattern": "string"}[typ+" "+field]
+}
+
+func TestExtractTypesFromCatalog(t *testing.T) {
+	res, err := ExtractWorkflow(extractName, readExtractWorkflow(t), Extract{IDs: []string{"extract", "list"}, Name: "unpack",
+		Label: "Unpack", Catalog: fakeCatalog{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	types := map[string]string{}
+	for _, v := range append(res.Fields, res.Outputs...) {
+		types[v.Name] = v.Type
+	}
+	want := map[string]string{"source": "string", "day": "string", "work": "string", "list": "list"}
+	for name, typ := range want {
+		if types[name] != typ {
+			t.Errorf("type of %s = %q, want %q (all: %v)", name, types[name], typ, types)
+		}
+	}
+	if !strings.Contains(res.Action, "    type: list") {
+		t.Errorf("the output has no type list:\n%s", res.Action)
+	}
+}
+
+func TestExtractRefusedByCatalog(t *testing.T) {
+	daily := readExtractWorkflow(t)
+	for _, tt := range []struct {
+		ids  []string
+		want string
+	}{
+		{[]string{"import"}, "import takes {{ results.list.output }}, a list, from outside"},
+		{[]string{"download"}, "download uses http.download, which a building block cannot use"},
+	} {
+		_, err := ExtractWorkflow(extractName, daily, Extract{IDs: tt.ids, Name: "unpack", Label: "Unpack", Catalog: fakeCatalog{}})
+		r, ok := errors.AsType[*Refusal](err)
+		if !ok || len(r.Reasons) != 1 || r.Reasons[0].Text != tt.want {
+			t.Errorf("%v: got %v, want refusal %q", tt.ids, err, tt.want)
+		}
+	}
+}

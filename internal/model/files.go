@@ -164,6 +164,34 @@ func (b *Blocks) WithContent(rel string, data []byte) *Blocks {
 	return &c
 }
 
+// WithNew returns a copy of b with a new building block rel (relative to the project
+// folder, with "/") read from data, e.g. a file about to be created (E45). It is false
+// if rel has no ending of a kind or an invalid name, or a block of its kind and name
+// exists; b itself is not changed.
+func (b *Blocks) WithNew(rel string, data []byte) (*Blocks, bool) {
+	rel = slash(rel)
+	kind, name := KindOf(rel), NameOf(rel)
+	if b == nil || kind == "" || !ValidName(name) || len(b.Others(kind, name, "")) > 0 {
+		return nil, false
+	}
+	c := b.WithContent(rel, data)
+	nb := Block{Kind: kind, Name: name, Path: rel}
+	byPath := func(x, y Block) int { return strings.Compare(x.Path, y.Path) }
+	c.found = append(slices.Clone(b.found), nb)
+	slices.SortFunc(c.found, byPath)
+	c.list = append(slices.Clone(b.list), nb)
+	slices.SortFunc(c.list, byPath)
+	c.byKind = make(map[string]map[string]Block, len(b.byKind)+1)
+	for k, m := range b.byKind {
+		c.byKind[k] = maps.Clone(m)
+	}
+	if c.byKind[kind] == nil {
+		c.byKind[kind] = map[string]Block{}
+	}
+	c.byKind[kind][name] = nb
+	return c, true
+}
+
 // MaxProjectEntries limits the files and folders ScanProject reads (ADR 0032): large data
 // folders do not belong in the project folder. A variable for tests.
 var MaxProjectEntries = 100_000
