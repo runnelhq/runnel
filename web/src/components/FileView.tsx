@@ -46,6 +46,9 @@ export function fileSummary(path: string, text: string, encoding: string): strin
   return [isYAML(path) ? "YAML" : /\.md$/i.test(path) ? "Markdown" : "Text", encoding, `${lines} ${lines === 1 ? "line" : "lines"}`].join(" · ");
 }
 
+/** A composite action does not run on its own ("Try…" comes with E44b3). */
+const noRun = () => {};
+
 /** The path of an input as written, if it has variables (shown in "Detect fields"). */
 function rawPathOf(v: unknown): string | undefined {
   return typeof v === "string" && v.includes("${") ? v : undefined;
@@ -93,8 +96,10 @@ export function FileView(props: {
 }) {
   const { path, active, epoch, onSummary, onPalette, onDirty, onRegister, onRun } = props;
   const fileKind = kindOf(path);
-  // Workflows and pipelines are graphs: shown on the canvas and edited there.
-  const graphKind: GraphKind | null = fileKind === "workflow" || fileKind === "pipeline" ? fileKind : null;
+  // Workflows and pipelines are graphs: shown on the canvas and edited there. A composite action
+  // (ADR 0034, E44b2b1) is a workflow inside, with its head in the properties panel; it does not run on its own.
+  const isAction = fileKind === "action";
+  const graphKind: GraphKind | null = fileKind === "workflow" || fileKind === "pipeline" ? fileKind : isAction ? "workflow" : null;
   const isGraph = graphKind !== null;
   // Files edited as text in the YAML view (E9, E10): graphs and the other files of a project.
   // Documents (E17) show "canvas" as the formatted view ("Preview") and "yaml" as the text.
@@ -150,7 +155,7 @@ export function FileView(props: {
     properties: isGraph && !!graph && view === "canvas",
     bottomTab,
     setBottomTab,
-    available: (t) => (t === "preview" ? false : t === "data" ? graphKind === "workflow" : t !== "log" || isGraph),
+    available: (t) => (t === "preview" ? false : t === "data" ? graphKind === "workflow" && !isAction : t !== "log" || (isGraph && !isAction)),
   });
   const onView = props.onView;
   useEffect(() => {
@@ -162,12 +167,12 @@ export function FileView(props: {
     if (!doc) return onSummary(null);
     onSummary(
       view === "canvas" && graph
-        ? `${graph.kind === "pipeline" ? "Pipeline" : "Workflow"} · ${graph.actions?.length ?? 0} ${steps} · ${graph.links?.length ?? 0} links`
+        ? `${graph.kind === "pipeline" ? "Pipeline" : isAction ? "Composite action" : "Workflow"} · ${graph.actions?.length ?? 0} ${steps} · ${graph.links?.length ?? 0} links`
         : fileSummary(path, doc.text, doc.encoding) + (view === "yaml" && editsText && cursor ? ` · ${cursor}` : ""),
     );
-  }, [active, doc, path, view, graph, steps, onSummary, editsText, cursor]);
+  }, [active, doc, path, view, graph, steps, onSummary, editsText, cursor, isAction]);
 
-  const edits = useCanvasEdits({ path, graph, graphKind, docRef, pending: file.pending, runEdit: file.runEdit, setToast, setSelection });
+  const edits = useCanvasEdits({ path, graph, graphKind, head: validation?.action, docRef, pending: file.pending, runEdit: file.runEdit, setToast, setSelection });
   // While a rename from the panel is on its way, the canvas briefly has no selection; keep the new id.
   const renamedTo = useRef<string | null>(null);
   const onSelect = useCallback((next: Selection) => {
@@ -215,7 +220,7 @@ export function FileView(props: {
 
   // Copy, cut and paste work on an editable canvas (E16).
   const canvasEdit = isGraph && view === "canvas" && !!graph;
-  useShortcuts({ active, isGraph, editsText, canvasEdit, selection, pointer: edits.pointer, save, doUndo, doRedo, requestRun, cancelRun: runs.cancelRun, copy: edits.copy, paste: edits.paste });
+  useShortcuts({ active, isGraph, editsText, canvasEdit, selection, pointer: edits.pointer, save, doUndo, doRedo, requestRun: isAction ? noRun : requestRun, cancelRun: runs.cancelRun, copy: edits.copy, paste: edits.paste });
   // The type of a connection file, for F1 in its form and the tooltip of Test connection (mockup E15f).
   const connectionType = isConnection ? (/^type:[ \t]*["']?([\w.-]+)/m.exec(doc?.text ?? "")?.[1] ?? "") : "";
   const { help, setHelp } = useHelp({ active, enabled: isGraph || isConnection, graphKind, selection, graph, panel, view, connectionType });
@@ -262,7 +267,8 @@ export function FileView(props: {
       <FileBar
         path={path}
         projectDir={props.projectDir}
-        compact={isGraph}
+        compact={isGraph && !isAction}
+        typeName={isAction && graph ? `project.${blockName(path)}` : undefined}
         narrow={isConnection && !!help}
         editsText={editsText}
         validation={validation}
@@ -271,7 +277,7 @@ export function FileView(props: {
         checking={editsText && ((view === "yaml" && (file.typing || checking)) || (isGraph && !graph && !validation))}
         openProblems={editsText ? () => setBottomTab("problems") : undefined}
       >
-        {graphKind && (
+        {graphKind && !isAction && (
           <RunButtons running={runs.running} blocked={runBlocked(graphKind, validation, !!graph)} onRun={requestRun} onCancel={() => void runs.cancelRun()} />
         )}
         {isConnection && <TestButton name={blockName(path)} type={connectionType} onResult={setTestResult} />}
@@ -411,8 +417,8 @@ export function FileView(props: {
             workflow={graph ?? null}
             defaultJoin={props.project?.defaultJoin}
             pipeline={graphKind === "pipeline"}
-            log={isGraph}
-            graphKind={graphKind}
+            log={isGraph && !isAction}
+            graphKind={isAction ? null : graphKind}
             preview={preview}
             setPreview={setPreview}
             startPreview={startPreview}
@@ -454,6 +460,7 @@ export function FileView(props: {
         <TryContext.Provider value={runs.trySource}>
         <PropertiesPanel
           workflow={graph}
+          head={validation?.action}
           defaultJoin={props.project?.defaultJoin}
           onOpenPlugin={(name) => props.onOpenFile?.(pluginFile(name))}
           schemas={validation?.schemas}
@@ -464,7 +471,7 @@ export function FileView(props: {
           links={linkResults}
           onShowLink={showLink}
           onShowInLog={showInLog}
-          onShowData={graphKind === "workflow" ? showData : undefined}
+          onShowData={graphKind === "workflow" && !isAction ? showData : undefined}
           onSet={edits.onSet}
           onSetWorkflow={edits.onSetWorkflow}
           onSetMap={edits.onSetMap}

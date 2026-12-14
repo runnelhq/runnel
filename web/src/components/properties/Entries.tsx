@@ -8,15 +8,77 @@ import { ExpressionField } from "./ExpressionField";
 
 type Entry = Parameter | Output;
 
+/** What a list of entries shows of each entry and how it finds its problems. */
+export interface EntryListSpec<T> {
+  /** The key of the list in edits and in data-field, e.g. "parameters" or "with". */
+  list: EntryEdit["list"];
+  title: string;
+  noun: string;
+  items: T[];
+  nameOf: (item: T) => string;
+  /** The value shown in the closed row and the line below the name (type, required …). */
+  valueOf: (item: T) => string;
+  subOf: (item: T) => string;
+  /** The YAML path of an entry, e.g. "$.parameters[0]" or "$.with.source". */
+  pathOf: (item: T, index: number) => string;
+  /** The name of a new entry, e.g. PARAM_1. */
+  newName: (taken: Set<string>) => string;
+  /** The fields of an opened entry. */
+  form: (item: T, index: number, row: EntryRowContext) => ReactNode;
+}
+
+/** What the form of an opened entry gets from its row. */
+export interface EntryRowContext {
+  /** The YAML path of the entry and the data-field key of one of its fields. */
+  base: string;
+  key: (field: string) => string;
+  /** Problems of one field, including those of the entry that name it as missing. */
+  at: (field: string) => Problem[];
+  set: (field: string, value: EntryEdit["value"]) => void;
+  /** The name field with its checks; help: what renaming does not change. */
+  name: (help: string) => ReactNode;
+}
+
 /**
  * The parameters (workflows and pipelines) or outputs (workflows) as rows; a click opens
  * a row as a form (mockup design/mockups/e7c-parameters.html). "+ Add" appends an entry
  * whose name is selected for typing, ↑/↓ change the order, Delete removes it (with Undo).
  */
 export function EntrySection(props: PropertiesProps & { list: "parameters" | "outputs"; ctx: ExprContext; defaultOpen?: boolean }) {
-  const { list, workflow, problems, focus, onEntry } = props;
-  const items: Entry[] = (list === "parameters" ? workflow.parameters : workflow.outputs) ?? [];
-  const noun = list === "parameters" ? "parameter" : "output";
+  const { list, workflow } = props;
+  const params = list === "parameters";
+  const spec: EntryListSpec<Entry> = {
+    list,
+    title: params ? "Parameters" : "Outputs",
+    noun: params ? "parameter" : "output",
+    items: (params ? workflow.parameters : workflow.outputs) ?? [],
+    nameOf: (e) => e.name,
+    valueOf: (e) => (params ? ((e as Parameter).default ?? "") : ((e as Output).value ?? "")),
+    subOf: (e) => (e.type ?? "string") + (params ? ` · ${(e as Parameter).required ? "required" : "optional"}` : ""),
+    pathOf: (_, i) => `$.${list}[${i}]`,
+    newName: (taken) => nextName(params ? "PARAM" : "OUTPUT", taken),
+    form: (item, _, row) => <EntryForm list={list} item={item} row={row} ctx={props.ctx} />,
+  };
+  return <EntryList spec={spec} problems={props.problems} focus={props.focus} onEntry={props.onEntry} defaultOpen={props.defaultOpen} />;
+}
+
+/** The first name base_1, base_2 … that is not taken. */
+export function nextName(base: string, taken: Set<string>): string {
+  let n = 1;
+  while (taken.has(`${base}_${n}`)) n++;
+  return `${base}_${n}`;
+}
+
+/** A section with a list of named entries as rows that open as a form (E7c; fields of a composite action, E44b2b1). */
+export function EntryList<T>(props: {
+  spec: EntryListSpec<T>;
+  problems: Problem[];
+  focus?: PropertiesProps["focus"];
+  onEntry?: (edit: EntryEdit) => void;
+  defaultOpen?: boolean;
+}) {
+  const { spec, problems, focus, onEntry } = props;
+  const { list, items } = spec;
   const [open, setOpen] = useState<number | null>(null);
   const [added, setAdded] = useState<number | null>(null);
   // A problem or field to show opens its row (and the section).
@@ -26,32 +88,28 @@ export function EntrySection(props: PropertiesProps & { list: "parameters" | "ou
     if (target) setOpen(Number(target[1]));
   }, [reveal]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new focus request (seq) opens the row; target follows from it
   const add = () => {
-    const names = new Set(items.map((e) => e.name));
-    const base = list === "parameters" ? "PARAM" : "OUTPUT";
-    let n = 1;
-    while (names.has(`${base}_${n}`)) n++;
-    onEntry?.({ list, op: "add", name: `${base}_${n}` });
+    onEntry?.({ list, op: "add", name: spec.newName(new Set(items.map(spec.nameOf))) });
     setOpen(items.length);
     setAdded(items.length);
   };
-  const own = (p: Problem) => new RegExp(`^\\$\\.${list}\\[\\d+\\]`).test(p.path ?? "");
+  const paths = items.map(spec.pathOf);
+  const ownOf = (path: string) => (p: Problem) => p.path === path || !!p.path?.startsWith(path + ".") || !!p.path?.startsWith(path + "[");
+  const own = (p: Problem) => paths.some((path) => ownOf(path)(p));
   return (
-    <Section title={list === "parameters" ? "Parameters" : "Outputs"} summary={String(items.length)} defaultOpen={props.defaultOpen} reveal={reveal}>
+    <Section title={spec.title} summary={String(items.length)} defaultOpen={props.defaultOpen} reveal={reveal}>
       <div data-field={list}>
         {items.length > 0 && (
-          <div role="list" aria-label={list === "parameters" ? "Parameters" : "Outputs"} className="mx-4 mb-2 rounded-md border border-border">
+          <div role="list" aria-label={spec.title} className="mx-4 mb-2 rounded-md border border-border">
             {items.map((item, i) => (
               <EntryRow
                 key={i}
-                list={list}
+                spec={spec}
                 index={i}
-                count={items.length}
                 item={item}
                 open={open === i}
                 selectName={added === i}
-                taken={new Set(items.filter((_, j) => j !== i).map((e) => e.name))}
-                problems={problems.filter((p) => p.path === `$.${list}[${i}]` || p.path?.startsWith(`$.${list}[${i}].`))}
-                ctx={props.ctx}
+                taken={new Set(items.filter((_, j) => j !== i).map(spec.nameOf))}
+                problems={problems.filter(ownOf(paths[i]))}
                 onToggle={() => {
                   setOpen(open === i ? null : i);
                   setAdded(null);
@@ -73,7 +131,7 @@ export function EntrySection(props: PropertiesProps & { list: "parameters" | "ou
             onClick={add}
             className="mx-4 mb-3 cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-primary"
           >
-            + Add {noun}
+            + Add {spec.noun}
           </button>
         )}
       </div>
@@ -81,40 +139,55 @@ export function EntrySection(props: PropertiesProps & { list: "parameters" | "ou
   );
 }
 
-/** One parameter or output as a row with name, value and type; opened, its fields as a form below. */
-function EntryRow(props: {
-  list: "parameters" | "outputs";
+/** One entry as a row with name, value and type; opened, its fields as a form below. */
+function EntryRow<T>(props: {
+  spec: EntryListSpec<T>;
   index: number;
-  count: number;
-  item: Entry;
+  item: T;
   open: boolean;
   /** The entry was just added: its name is selected for typing. */
   selectName: boolean;
   taken: Set<string>;
   problems: Problem[];
-  ctx: ExprContext;
   onToggle: () => void;
   onEntry: (e: EntryEdit) => void;
 }) {
-  const { list, index, item, problems } = props;
-  const param = list === "parameters" ? (item as Parameter) : null;
-  const output = list === "outputs" ? (item as Output) : null;
-  const noun = param ? "parameter" : "output";
-  const base = `$.${list}[${index}]`;
+  const { spec, index, item, problems } = props;
+  const { list } = spec;
+  const count = spec.items.length;
+  const name = spec.nameOf(item);
+  const base = spec.pathOf(item, index);
   const key = (f: string) => `${list}[${index}].${f}`;
   // Problems of the entry itself name the missing field, e.g. 'missing required field "value"'.
   const missing = (p: Problem) => (p.path === base ? p.message.match(/missing required field "(\w+)"/)?.[1] : undefined);
   const at = (f: string) => [...problems.filter((p) => missing(p) === f && f !== "name"), ...problemsAt(problems, base, f)];
   const set = (field: string, value: EntryEdit["value"]) => props.onEntry({ list, op: "set", index, field, value });
-  const value = param ? (param.default ?? "") : (output?.value ?? "");
+  const value = spec.valueOf(item);
   const hasError = problems.some((p) => p.severity === "error");
+  const row: EntryRowContext = {
+    base,
+    key,
+    at,
+    set,
+    name: (help) => (
+      <EntryName
+        fieldKey={key("name")}
+        name={name}
+        taken={props.taken}
+        select={props.selectName}
+        help={help}
+        problems={[...problems.filter((p) => p.path === base && (missing(p) ?? "name") === "name"), ...problemsAt(problems, base, "name")]}
+        onRename={(to) => set("name", to)}
+      />
+    ),
+  };
   // An opened row is scrolled into view (decision for mockup E7c).
-  const row = useRef<HTMLDivElement>(null);
+  const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (props.open) row.current?.scrollIntoView?.({ block: "nearest" });
+    if (props.open) el.current?.scrollIntoView?.({ block: "nearest" });
   }, [props.open]);
   return (
-    <div ref={row} role="listitem" data-testid={`${list}-${index}`} className={"border-b border-border last:border-b-0" + (props.open ? " bg-accent/40" : "")}>
+    <div ref={el} role="listitem" data-testid={`${list}-${index}`} className={"border-b border-border last:border-b-0" + (props.open ? " bg-accent/40" : "")}>
       <button
         type="button"
         aria-expanded={props.open}
@@ -125,119 +198,21 @@ function EntryRow(props: {
         }
       >
         <ChevronIcon open={props.open} width={12} height={12} className="text-muted-foreground" />
-        <b className={"truncate font-mono" + (hasError ? " text-destructive" : "")}>{item.name || "(no name)"}</b>
+        <b className={"truncate font-mono" + (hasError ? " text-destructive" : "")}>{name || "(no name)"}</b>
         <span className="max-w-30 truncate font-mono">
           {hasError && <span className="font-bold text-destructive">✖ </span>}
           {value}
         </span>
-        <small className="col-start-2 col-end-4 font-mono text-2xs text-muted-foreground">
-          {item.type ?? "string"}
-          {param ? ` · ${param.required ? "required" : "optional"}` : ""}
-        </small>
+        <small className="col-start-2 col-end-4 font-mono text-2xs text-muted-foreground">{spec.subOf(item)}</small>
       </button>
       {props.open && (
         <div className="bg-background pt-2.5">
-          <EntryName
-            fieldKey={key("name")}
-            name={item.name}
-            taken={props.taken}
-            select={props.selectName}
-            problems={[...problems.filter((p) => p.path === base && (missing(p) ?? "name") === "name"), ...problemsAt(problems, base, "name")]}
-            onRename={(to) => set("name", to)}
-          />
-          <div className="grid grid-cols-2">
-            <Field label="Type" fieldKey={key("type")} keyLabel="type" problems={at("type")}>
-              {(p) => (
-                <select
-                  id={p.id}
-                  value={item.type ?? "string"}
-                  aria-invalid={p.invalid}
-                  onChange={(e) => set("type", e.target.value === "string" ? null : e.target.value)}
-                  className={inputClass(p.invalid)}
-                >
-                  {valueTypes.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            {param && (
-              <div className="pt-5.5">
-                <Check
-                  fieldKey={key("required")}
-                  checked={param.required ?? false}
-                  label="Required"
-                  help="required"
-                  problems={at("required")}
-                  onChange={(on) => set("required", on)}
-                />
-              </div>
-            )}
-          </div>
-          {param ? (
-            <>
-              <ExpressionField
-                label="Default"
-                fieldKey={key("default")}
-                keyLabel="default"
-                help={
-                  param.required
-                    ? "Not used while the parameter is required"
-                    : "Used when the run gives no value; may be an expression {{ … }}"
-                }
-                problems={at("default")}
-                value={param.default ?? ""}
-                placeholder="Empty: none"
-                ctx={props.ctx}
-                owner={item.name}
-                onCommit={(v) => set("default", v || null)}
-              />
-              <ChipsField
-                label="Allowed values"
-                fieldKey={key("enum")}
-                keyLabel="enum"
-                help="Empty: any value. With values, the run dialog offers a selection"
-                values={param.enum ?? []}
-                problems={at("enum")}
-                onChange={(values) => set("enum", values.length > 0 ? values : null)}
-              />
-            </>
-          ) : (
-            <ExpressionField
-              label="Value"
-              fieldKey={key("value")}
-              keyLabel="value"
-              required
-              help="Evaluated when the workflow has succeeded; results.<id> are the results of the actions"
-              problems={at("value")}
-              value={output?.value ?? ""}
-              placeholder="e.g. {{ results.combine.output }}"
-              ctx={props.ctx}
-              owner={item.name}
-              onCommit={(v) => set("value", v)}
-            />
-          )}
-          <Field label="Description" fieldKey={key("description")} keyLabel="description" problems={at("description")}>
-            {(p) => (
-              <TextInput
-                {...p}
-                value={item.description ?? ""}
-                placeholder={param ? "Shown in the run dialog" : "Optional note"}
-                onCommit={(v) => set("description", v || null)}
-              />
-            )}
-          </Field>
+          {spec.form(item, index, row)}
           <div className="flex items-center gap-1 px-4 pb-2.5">
             <SmallIconButton title="Move up" disabled={index === 0} onClick={() => props.onEntry({ list, op: "move", index, by: -1 })}>
               <ArrowUpIcon width={14} height={14} />
             </SmallIconButton>
-            <SmallIconButton
-              title="Move down"
-              disabled={index === props.count - 1}
-              onClick={() => props.onEntry({ list, op: "move", index, by: 1 })}
-            >
+            <SmallIconButton title="Move down" disabled={index === count - 1} onClick={() => props.onEntry({ list, op: "move", index, by: 1 })}>
               <ArrowDownIcon width={14} height={14} />
             </SmallIconButton>
             <button
@@ -247,12 +222,113 @@ function EntryRow(props: {
               className="ml-auto inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-md border border-destructive bg-background px-2.5 text-xs font-medium text-destructive hover:bg-danger-soft"
             >
               <TrashIcon width={14} height={14} />
-              Delete {noun}
+              Delete {spec.noun}
             </button>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** The fields of a parameter or an output. */
+function EntryForm(props: { list: "parameters" | "outputs"; item: Entry; row: EntryRowContext; ctx: ExprContext }) {
+  const { list, item, row } = props;
+  const { key, at, set } = row;
+  const param = list === "parameters" ? (item as Parameter) : null;
+  const output = list === "outputs" ? (item as Output) : null;
+  return (
+    <>
+      {row.name("References to it (${…}, params.…) are not renamed")}
+      <div className="grid grid-cols-2">
+        <TypeField fieldKey={key("type")} types={valueTypes} value={item.type} problems={at("type")} onSet={(t) => set("type", t)} />
+        {param && (
+          <div className="pt-5.5">
+            <Check
+              fieldKey={key("required")}
+              checked={param.required ?? false}
+              label="Required"
+              help="required"
+              problems={at("required")}
+              onChange={(on) => set("required", on)}
+            />
+          </div>
+        )}
+      </div>
+      {param ? (
+        <>
+          <ExpressionField
+            label="Default"
+            fieldKey={key("default")}
+            keyLabel="default"
+            help={param.required ? "Not used while the parameter is required" : "Used when the run gives no value; may be an expression {{ … }}"}
+            problems={at("default")}
+            value={param.default ?? ""}
+            placeholder="Empty: none"
+            ctx={props.ctx}
+            owner={item.name}
+            onCommit={(v) => set("default", v || null)}
+          />
+          <ChipsField
+            label="Allowed values"
+            fieldKey={key("enum")}
+            keyLabel="enum"
+            help="Empty: any value. With values, the run dialog offers a selection"
+            values={param.enum ?? []}
+            problems={at("enum")}
+            onChange={(values) => set("enum", values.length > 0 ? values : null)}
+          />
+        </>
+      ) : (
+        <ExpressionField
+          label="Value"
+          fieldKey={key("value")}
+          keyLabel="value"
+          required
+          help="Evaluated when the workflow has succeeded; results.<id> are the results of the actions"
+          problems={at("value")}
+          value={output?.value ?? ""}
+          placeholder="e.g. {{ results.combine.output }}"
+          ctx={props.ctx}
+          owner={item.name}
+          onCommit={(v) => set("value", v)}
+        />
+      )}
+      <DescriptionField fieldKey={key("description")} value={item.description} problems={at("description")} placeholder={param ? "Shown in the run dialog" : "Optional note"} onSet={(v) => set("description", v)} />
+    </>
+  );
+}
+
+/** The type of an entry as a selection; the first type is the default and is written as no type. */
+export function TypeField(props: { fieldKey: string; types: string[]; value?: string; problems: Problem[]; onSet: (type: string | null) => void }) {
+  const first = props.types[0];
+  return (
+    <Field label="Type" fieldKey={props.fieldKey} keyLabel="type" problems={props.problems}>
+      {(p) => (
+        <select
+          id={p.id}
+          value={props.value ?? first}
+          aria-invalid={p.invalid}
+          onChange={(e) => props.onSet(e.target.value === first ? null : e.target.value)}
+          className={inputClass(p.invalid)}
+        >
+          {props.types.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+
+/** The description of an entry; empty removes it. */
+export function DescriptionField(props: { fieldKey: string; value?: string; problems: Problem[]; placeholder: string; onSet: (v: string | null) => void }) {
+  return (
+    <Field label="Description" fieldKey={props.fieldKey} keyLabel="description" problems={props.problems}>
+      {(p) => <TextInput {...p} value={props.value ?? ""} placeholder={props.placeholder} onCommit={(v) => props.onSet(v || null)} />}
+    </Field>
   );
 }
 
@@ -279,6 +355,7 @@ function EntryName(props: {
   taken: Set<string>;
   /** Select the name, e.g. for a new entry. */
   select: boolean;
+  help: string;
   problems: Problem[];
   onRename: (to: string) => void;
 }) {
@@ -306,7 +383,7 @@ function EntryName(props: {
       fieldKey={props.fieldKey}
       keyLabel="name"
       required
-      help="References to it (${…}, params.…) are not renamed"
+      help={props.help}
       problems={props.problems}
       localError={text !== props.name ? error : null}
     >
@@ -330,7 +407,7 @@ function EntryName(props: {
 }
 
 /** A list of short texts as chips: × removes one, Enter in the field adds one. */
-function ChipsField(props: {
+export function ChipsField(props: {
   label: string;
   fieldKey: string;
   keyLabel: string;

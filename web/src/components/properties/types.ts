@@ -1,7 +1,7 @@
 import type { Selection } from "../Canvas";
 import type { LinkResults } from "../../links";
 import type { RunView } from "../../run";
-import type { EntryEdit, KeyValue, Problem, TransformSchemas, Workflow } from "../../workflow";
+import type { CompositeAction, EntryEdit, KeyValue, Problem, TransformSchemas, Workflow } from "../../workflow";
 import type { SettableKind } from "../LinkKinds";
 import type { Block } from "../../files";
 
@@ -10,6 +10,8 @@ export type FieldValue = string | number | boolean | null;
 
 export interface PropertiesProps {
   workflow: Workflow;
+  /** A composite action (E44b2b1): its head is shown when nothing is selected; workflow is its content. */
+  head?: CompositeAction;
   /** Workflows: settings.defaultJoin of project.yaml, the join of actions without one (mockup E26). */
   defaultJoin?: string;
   /** Opens the overview of a plugin (S52b2), e.g. from the message of a step whose plugin cannot be used. */

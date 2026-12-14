@@ -1,0 +1,232 @@
+import { useState } from "react";
+import { categoryColor, categoryLabel } from "../../catalog";
+import type { ExprContext } from "../../expressions";
+import {
+  compositeFieldTypes,
+  compositeFormats,
+  compositeOutputTypes,
+  type CompositeAction,
+  type CompositeField,
+  type CompositeOutput,
+} from "../../workflow";
+import { CompositeIcon } from "../Icons";
+import { Check, Field, inputClass, problemsAt, Section, TextInput } from "./controls";
+import { ChipsField, DescriptionField, EntryList, nextName, TypeField, type EntryListSpec, type EntryRowContext } from "./Entries";
+import { ExpressionField } from "./ExpressionField";
+import type { PropertiesProps } from "./types";
+
+type NamedField = CompositeField & { name: string };
+type NamedOutput = CompositeOutput & { name: string };
+
+/** A value of the file as text in a field: numbers and true/false as written, lists and maps as JSON. */
+const shown = (v: unknown) => (v === undefined || v === null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
+
+/** A typed text as the value of a field of that type: a number for integer and number, true/false for boolean. */
+export function typedValue(text: string, type?: string): string | number | boolean {
+  const t = text.trim();
+  if ((type === "integer" || type === "number") && t !== "" && !Number.isNaN(Number(t))) return Number(t);
+  if (type === "boolean" && (t === "true" || t === "false")) return t === "true";
+  return text;
+}
+
+/**
+ * The head of a composite action when nothing is selected (mockup design/mockups/e44-composite.html,
+ * state "head"): how workflows see the block in the palette, the properties and the help.
+ */
+export function CompositeHead(props: PropertiesProps & { head: CompositeAction; ctx: ExprContext }) {
+  const { head, problems, onSetWorkflow } = props;
+  const [labelError, setLabelError] = useState<string | null>(null);
+  const at = (field: string) => problemsAt(problems, "$", field);
+  return (
+    <div data-testid="composite-head">
+      <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
+        <span className="grid size-8 shrink-0 place-items-center rounded-md text-white" style={{ background: categoryColor[head.category ?? ""] ?? categoryColor.general }}>
+          <CompositeIcon />
+        </span>
+        <div className="min-w-0">
+          <h3 className="m-0 text-base leading-tight font-semibold">Composite action</h3>
+          <div className="truncate font-mono text-2xs text-muted-foreground">project.{head.name}</div>
+        </div>
+      </div>
+      <p className="mx-4 mt-0 mb-2 text-xs text-muted-foreground">
+        Nothing selected – the head of the block: how workflows see it in the palette, the properties and the help.
+      </p>
+      <Field label="Label" fieldKey="label" required problems={at("label")} localError={labelError}>
+        {(p) => (
+          <TextInput
+            {...p}
+            value={head.label}
+            onCommit={(v) => {
+              setLabelError(v.trim() === "" ? "Enter a label; it is the name in the palette" : null);
+              if (v.trim() !== "") onSetWorkflow("label", v);
+            }}
+          />
+        )}
+      </Field>
+      <Field label="Description" fieldKey="description" problems={at("description")}>
+        {(p) => <TextInput {...p} multiline value={head.description ?? ""} onCommit={(v) => onSetWorkflow("description", v || null)} />}
+      </Field>
+      <div className="grid grid-cols-2">
+        <Field label="Category" fieldKey="category" problems={at("category")}>
+          {(p) => (
+            <select
+              id={p.id}
+              value={head.category ?? ""}
+              aria-invalid={p.invalid}
+              onChange={(e) => onSetWorkflow("category", e.target.value || null)}
+              className={inputClass(p.invalid)}
+            >
+              <option value="">Project</option>
+              {Object.entries(categoryLabel).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+              {head.category && !(head.category in categoryLabel) && <option value={head.category}>{head.category}</option>}
+            </select>
+          )}
+        </Field>
+        <div className="pt-5.5">
+          <Check
+            fieldKey="internal"
+            checked={head.internal ?? false}
+            label="Internal"
+            help="Only for other blocks"
+            problems={at("internal")}
+            onChange={(on) => onSetWorkflow("internal", on)}
+          />
+        </div>
+      </div>
+      <EntryList spec={fieldsSpec(head)} problems={problems} focus={props.focus} onEntry={props.onEntry} />
+      <EntryList spec={outputsSpec(head, props.ctx)} problems={problems} focus={props.focus} onEntry={props.onEntry} defaultOpen={false} />
+      <Section title="Errors" summary={lines(head.errors)} defaultOpen={false}>
+        <Field label="When it fails" fieldKey="errors" keyLabel="errors" help="Shown in the help of the block" problems={at("errors")}>
+          {(p) => <TextInput {...p} multiline value={head.errors ?? ""} placeholder="e.g. Fails when no file matches source." onCommit={(v) => onSetWorkflow("errors", v || null)} />}
+        </Field>
+      </Section>
+      <Section title="Example" summary={lines(head.example)} defaultOpen={false}>
+        <Field label="Step in a workflow" fieldKey="example" keyLabel="example" help="YAML shown in the help of the block" problems={at("example")}>
+          {(p) => <TextInput {...p} multiline mono value={head.example ?? ""} placeholder={`type: project.${head.name}`} onCommit={(v) => onSetWorkflow("example", v || null)} />}
+        </Field>
+      </Section>
+    </div>
+  );
+}
+
+/** The number of lines of a text for the summary of its section. */
+const lines = (text?: string) => {
+  const n = text ? text.replace(/\n$/, "").split("\n").length : 0;
+  return n === 0 ? "" : `${n} ${n === 1 ? "line" : "lines"}`;
+};
+
+/** The YAML path of a key under with: or outputs: as in the problems (model.KeyPath), e.g. $.with.'source'. */
+const keyPath = (base: string, name: string) => (/['\\]/.test(name) ? base : `${base}.'${name}'`);
+
+function fieldsSpec(head: CompositeAction): EntryListSpec<NamedField> {
+  return {
+    list: "with",
+    title: "Fields under with:",
+    noun: "field",
+    items: (head.fieldNames ?? []).map((name) => ({ ...head.with?.[name], name })),
+    nameOf: (f) => f.name,
+    valueOf: (f) => shown(f.default ?? f.example),
+    subOf: (f) => [f.type ?? "string", f.format, f.required ? "required" : f.default !== undefined ? "default" : "optional"].filter(Boolean).join(" · "),
+    pathOf: (f) => keyPath("$.with", f.name),
+    newName: (taken) => nextName("field", taken),
+    form: (f, _, row) => <FieldForm field={f} row={row} />,
+  };
+}
+
+/** The fields of an entry under with: (ADR 0034). */
+function FieldForm(props: { field: NamedField; row: EntryRowContext }) {
+  const { field: f, row } = props;
+  const { key, at, set } = row;
+  const typed = (v: string) => (v === "" ? null : typedValue(v, f.type));
+  const string = (f.type ?? "string") === "string";
+  return (
+    <>
+      {row.name("References to it ({{ with.… }}) are not renamed")}
+      <div className="grid grid-cols-2">
+        <TypeField fieldKey={key("type")} types={compositeFieldTypes} value={f.type} problems={at("type")} onSet={(t) => set("type", t)} />
+        <div className="pt-5.5">
+          <Check fieldKey={key("required")} checked={f.required ?? false} label="Required" help="required" problems={at("required")} onChange={(on) => set("required", on || null)} />
+        </div>
+      </div>
+      <Field label="Default" fieldKey={key("default")} keyLabel="default" help={f.required ? "Not used while the field is required" : "Used when the step gives no value"} problems={at("default")}>
+        {(p) => <TextInput {...p} mono value={shown(f.default)} placeholder="Empty: none" onCommit={(v) => set("default", typed(v))} />}
+      </Field>
+      <ChipsField
+        label="Allowed values"
+        fieldKey={key("enum")}
+        keyLabel="enum"
+        help="Empty: any value. With values, the step offers a selection"
+        values={(f.enum ?? []).map(shown)}
+        problems={at("enum")}
+        onChange={(values) => set("enum", values.length > 0 ? values.map((v) => typedValue(v, f.type)) : null)}
+      />
+      {(string || f.format) && (
+        <Field label="Format" fieldKey={key("format")} keyLabel="format" help="connection: a connection of the project; secret: masked; text: several lines" problems={at("format")}>
+          {(p) => (
+            <select id={p.id} value={f.format ?? ""} aria-invalid={p.invalid} onChange={(e) => set("format", e.target.value || null)} className={inputClass(p.invalid)}>
+              <option value="">none</option>
+              {compositeFormats.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
+      {(f.format === "connection" || (f.connectionTypes?.length ?? 0) > 0) && (
+        <ChipsField
+          label="Connection types"
+          fieldKey={key("connectionTypes")}
+          keyLabel="connectionTypes"
+          help="Empty: any connection, e.g. sqlserver, m365"
+          values={f.connectionTypes ?? []}
+          problems={at("connectionTypes")}
+          onChange={(values) => set("connectionTypes", values.length > 0 ? values : null)}
+        />
+      )}
+      <Field label="Example" fieldKey={key("example")} keyLabel="example" help="Shows in the help" problems={at("example")}>
+        {(p) => <TextInput {...p} mono value={shown(f.example)} onCommit={(v) => set("example", typed(v))} />}
+      </Field>
+      <DescriptionField fieldKey={key("description")} value={f.description} problems={at("description")} placeholder="Shown with the field in the step" onSet={(v) => set("description", v)} />
+    </>
+  );
+}
+
+function outputsSpec(head: CompositeAction, ctx: ExprContext): EntryListSpec<NamedOutput> {
+  return {
+    list: "outputs",
+    title: "Outputs",
+    noun: "output",
+    items: (head.outputNames ?? []).map((name) => ({ value: "", ...head.outputs?.[name], name })),
+    nameOf: (o) => o.name,
+    valueOf: (o) => o.value,
+    subOf: (o) => o.type ?? "string",
+    pathOf: (o) => keyPath("$.outputs", o.name),
+    newName: (taken) => nextName("output", taken),
+    form: (o, _, row) => (
+      <>
+        {row.name("References to it (results.<step>.output.…) are not renamed")}
+        <TypeField fieldKey={row.key("type")} types={compositeOutputTypes} value={o.type} problems={row.at("type")} onSet={(t) => row.set("type", t)} />
+        <ExpressionField
+          label="Value"
+          fieldKey={row.key("value")}
+          keyLabel="value"
+          required
+          help="Evaluated when the inner steps have succeeded; results.<id> are their results"
+          problems={row.at("value")}
+          value={o.value}
+          placeholder="e.g. {{ results.copy.output }}"
+          ctx={ctx}
+          owner={o.name}
+          onCommit={(v) => row.set("value", v)}
+        />
+        <DescriptionField fieldKey={row.key("description")} value={o.description} problems={row.at("description")} placeholder="Shown in the help" onSet={(v) => row.set("description", v)} />
+      </>
+    ),
+  };
+}

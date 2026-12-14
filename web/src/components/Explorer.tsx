@@ -25,7 +25,7 @@ import { NewTriggerDialog } from "./NewTrigger";
 import { useTriggers } from "../forms";
 import { useConnections } from "../reference";
 import { Dialog } from "./Dialog";
-import { ChevronIcon, CollapseAllIcon, ConnectionIcon, CopyIcon, FolderIcon, GotoFileIcon, KindIcon, SearchIcon, MoveIcon, PauseIcon, PipelineIcon, PlugIcon, PlusIcon, ProjectIcon, ReloadIcon, TrashIcon, WorkflowIcon } from "./Icons";
+import { ChevronIcon, CollapseAllIcon, CompositeIcon, ConnectionIcon, CopyIcon, FolderIcon, GotoFileIcon, KindIcon, SearchIcon, MoveIcon, PauseIcon, PipelineIcon, PlugIcon, PlusIcon, ProjectIcon, ReloadIcon, TrashIcon, WorkflowIcon } from "./Icons";
 import { usePlugins, type PluginInfo } from "../plugins";
 import { refreshCatalog, useConnectionTypes } from "../catalog";
 
@@ -857,7 +857,7 @@ function NameRow(props: {
         >
           <input
             ref={ref}
-            aria-label={props.kind ? `Name of the new ${props.kind}` : `New name of ${props.entry?.name}`}
+            aria-label={props.kind ? `Name of the new ${newKinds[props.kind].label.toLowerCase()}` : `New name of ${props.entry?.name}`}
             aria-invalid={!!error}
             value={name}
             disabled={busy}
@@ -933,12 +933,12 @@ function ContextMenu(props: {
   );
   // Building blocks go into any folder (ADR 0032); "New" of the project proposes the usual folder of each kind.
   const kindItems = (dir?: string) =>
-    (["workflow", "pipeline", "trigger", "environment", "connection", "document"] as const).map((k) =>
+    (["workflow", "pipeline", "action", "trigger", "environment", "connection", "document"] as const).map((k) =>
       k === "connection"
         ? item(dir === undefined ? "Connection" : "New connection…", <ConnectionIcon />, () => props.onNewConnection(dir), { hint: dir === undefined ? "connections/" : undefined })
         : item(
-            dir === undefined ? newKinds[k].label : `New ${k}…`,
-            k === "workflow" ? <WorkflowIcon /> : k === "pipeline" ? <PipelineIcon /> : <KindIcon kind={k} />,
+            dir === undefined ? newKinds[k].label : `New ${newKinds[k].label.toLowerCase()}…`,
+            k === "workflow" ? <WorkflowIcon /> : k === "pipeline" ? <PipelineIcon /> : k === "action" ? <CompositeIcon /> : <KindIcon kind={k} />,
             () => props.onCreate(k, dir),
             { hint: dir === undefined ? newKinds[k].folder + "/" : undefined },
           ),

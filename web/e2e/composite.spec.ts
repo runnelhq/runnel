@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { editorText } from "./editor";
 
 // Composite actions of the project (ADR 0034, S127b2): a <name>.action.yaml appears in the
 // palette as project.<name>, in the group "Project" without a known category, and its
@@ -83,4 +84,79 @@ test("a composite action shows its source and opens its definition", async ({ pa
   await page.keyboard.press("Escape");
   await page.getByTestId("node-greet").dblclick({ position: { x: 12, y: 12 } });
   await expect(definition).toHaveAttribute("aria-selected", "true");
+});
+
+// The building block as a file (mockup E44, state "head"; E44b2b1): canvas and YAML, the head
+// in the properties panel when nothing is selected, edits through POST /actions/edit.
+test("a composite action opens on the canvas with its head in the panel", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("treeitem", { name: "e2e-greet.action.yaml" }).click();
+  await expect(page.getByTestId("node-say")).toBeVisible();
+  await expect(page.getByTestId("kind")).toHaveText("Composite action");
+  await expect(page.getByTestId("type-name")).toHaveText("project.e2e-greet");
+  // It does not run on its own ("Try…" comes later).
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toHaveCount(0);
+
+  const head = page.getByTestId("composite-head");
+  await expect(head).toContainText("project.e2e-greet");
+  await expect(head.getByLabel("Label")).toHaveValue("E2E Greet");
+  await head.getByLabel("Label").fill("E2E Greeting");
+  await head.getByLabel("Label").press("Tab");
+  await head.getByLabel("Category").selectOption("files");
+  // The checkbox follows the file: it is checked once the server has changed the text.
+  await head.getByRole("checkbox", { name: /Internal/ }).click();
+  await expect(head.getByRole("checkbox", { name: /Internal/ })).toBeChecked();
+
+  // The field under with: opens as a form; a new field gets a type and is required.
+  const fields = head.getByRole("list", { name: "Fields under with:" });
+  await expect(fields.getByTestId("with-0")).toContainText("name");
+  await expect(fields.getByTestId("with-0")).toContainText("string · required");
+  await head.getByRole("button", { name: "+ Add field" }).click();
+  const added = fields.getByTestId("with-1");
+  await expect(added.getByLabel("Name")).toBeFocused();
+  await added.getByLabel("Name").fill("times");
+  await added.getByLabel("Name").press("Enter");
+  await expect(added).toContainText("times");
+  await added.getByLabel("Type").selectOption("integer");
+  await added.getByLabel("Default").fill("2");
+  await added.getByLabel("Default").press("Tab");
+  await expect(added).toContainText("integer · default");
+
+  // An output with an expression as its value.
+  await head.getByRole("button", { name: /^Outputs/ }).click();
+  await head.getByRole("button", { name: "+ Add output" }).click();
+  await expect(head.getByTestId("outputs-0").getByLabel("Name")).toHaveValue("output_1");
+
+  // A step from the palette goes into the content.
+  const target = (await page.getByTestId("node-say").boundingBox())!;
+  const canvas = (await page.getByTestId("canvas").boundingBox())!;
+  await page.getByTestId("palette-core.wait").dragTo(page.getByTestId("canvas"), {
+    targetPosition: { x: target.x - canvas.x + target.width / 2, y: target.y - canvas.y + 200 },
+  });
+  await page.getByRole("textbox", { name: "Action id" }).press("Enter");
+  await expect(page.getByTestId("node-wait-1")).toBeVisible();
+
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
+  const text = await editorText(page);
+  expect(text).toContain("label: E2E Greeting\n");
+  expect(text).toContain("category: files\ninternal: true\n");
+  expect(text).toMatch(/ {2}times:\n {4}type: integer\n {4}default: 2\n/);
+  expect(text).toContain("outputs:\n  output_1:\n");
+  expect(text).toContain("type: core.wait");
+});
+
+// New → Building block (E44b2b1): actions/<name>.action.yaml with core.start, the label from the name.
+test("creates a building block from the template", async ({ page, request }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menu", { name: "New" }).getByRole("menuitem", { name: /^Building block/ }).click();
+  const input = page.getByRole("tree").getByRole("textbox", { name: "Name of the new building block" });
+  await expect(input).toHaveValue("new-block");
+  await input.fill("e2e-new-block");
+  await input.press("Enter");
+  await expect(page.getByRole("tab", { name: /e2e-new-block\.action\.yaml/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("node-start")).toBeVisible();
+  await expect(page.getByTestId("composite-head").getByLabel("Label")).toHaveValue("E2e New Block");
+  await expect(page.getByTestId("error-count")).toHaveCount(0);
+  await request.delete("/api/v1/files/actions/e2e-new-block.action.yaml", { headers: { "If-Match": "*" } });
 });
