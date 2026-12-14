@@ -157,7 +157,13 @@ export function ActionNode({ data, selected, positionAbsoluteY, height }: NodePr
           <span
             className="block truncate font-semibold"
             title={data.onStartRename ? "Double-click to rename" : undefined}
-            onDoubleClick={data.onStartRename}
+            onDoubleClick={
+              data.onStartRename &&
+              ((e) => {
+                e.stopPropagation(); // not also "Open definition" of the step
+                data.onStartRename!();
+              })
+            }
           >
             {data.id}
           </span>

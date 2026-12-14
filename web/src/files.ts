@@ -147,9 +147,9 @@ function concat(head: number[], body: Uint8Array): Uint8Array<ArrayBuffer> {
 }
 
 /** Kinds of building blocks (ADR 0032): a file <name>.<kind>.yaml anywhere in the project. */
-export type BlockKind = "workflow" | "pipeline" | "environment" | "connection" | "trigger" | "plugin";
+export type BlockKind = "workflow" | "pipeline" | "environment" | "connection" | "trigger" | "plugin" | "action";
 
-export const blockKinds: BlockKind[] = ["workflow", "pipeline", "environment", "connection", "trigger", "plugin"];
+export const blockKinds: BlockKind[] = ["workflow", "pipeline", "environment", "connection", "trigger", "plugin", "action"];
 
 /** The ending of the file of a building block, e.g. ".connection.yaml". */
 export const blockEnding = (kind: BlockKind) => `.${kind}.yaml`;
@@ -225,6 +225,7 @@ export const defaultFolder: Record<BlockKind, string> = {
   connection: "connections",
   trigger: "triggers",
   plugin: "plugins",
+  action: "actions",
 };
 
 /**
@@ -253,7 +254,6 @@ export function kindOf(path: string): FileKind {
   const block = blockKindOf(path);
   if (block) return block;
   if (path === "project.yaml") return "project";
-  if (/[^/]\.action\.yaml$/.test(path)) return "action"; // a composite action (ADR 0034), shown as text
   if (/\.md$/i.test(path)) return "document";
   if (isImage(path)) return "image";
   if (isBinary(path)) return "binary";

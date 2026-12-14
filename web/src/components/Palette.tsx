@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { matches } from "../shortcuts";
 import { requestHelp } from "../help";
-import { categoryLabel, groupLabel, paletteDrag, paletteGroup, paletteMime, tileColor, transformCategoryLabel, useCatalog, type Descriptor } from "../catalog";
+import { categoryLabel, compositeSource, groupLabel, isComposite, paletteDrag, paletteGroup, paletteMime, tileColor, transformCategoryLabel, useCatalog, type Descriptor } from "../catalog";
 import { ActionIcon, ChevronIcon, SearchIcon } from "./Icons";
 
 /** What the palette needs to know about the open file. */
@@ -177,6 +177,7 @@ function Item(props: { d: Descriptor; editable: boolean; blocked: boolean; onHel
         <span className="block truncate">{d.label}</span>
         <small className="block truncate font-mono text-[10px] text-muted-foreground">{d.type}</small>
       </span>
+      {isComposite(d.type) && <SourceChip d={d} className="ml-auto" />}
       {/* "?" on the tile under the mouse or in focus (mockup E15c), like the buttons of the explorer. */}
       <button
         type="button"
@@ -184,10 +185,26 @@ function Item(props: { d: Descriptor; editable: boolean; blocked: boolean; onHel
         aria-label={`Help for ${d.type}`}
         title="Help (F1)"
         onClick={props.onHelp}
-        className="ml-auto grid size-5.5 shrink-0 cursor-pointer place-items-center rounded-md border border-transparent bg-transparent text-xs leading-none font-semibold text-muted-foreground opacity-0 group-hover:opacity-100 hover:border-border hover:bg-accent hover:text-accent-foreground focus-visible:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+        className={(isComposite(d.type) ? "" : "ml-auto ") + "grid size-5.5 shrink-0 cursor-pointer place-items-center rounded-md border border-transparent bg-transparent text-xs leading-none font-semibold text-muted-foreground opacity-0 group-hover:opacity-100 hover:border-border hover:bg-accent hover:text-accent-foreground focus-visible:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"}
       >
         ?
       </button>
     </li>
+  );
+}
+
+/** Where a composite action comes from (mockup E44a): "Project" or the name of its plugin. */
+export function SourceChip(props: { d: Descriptor; className?: string }) {
+  const source = compositeSource(props.d);
+  return (
+    <span
+      title={`Composite action from ${props.d.plugin ? `plugin ${source}` : "the project"}`}
+      className={
+        "inline-flex h-4 shrink-0 items-center rounded-sm border border-border bg-background px-1.25 font-sans text-[10px] font-semibold whitespace-nowrap text-muted-foreground " +
+        (props.className ?? "")
+      }
+    >
+      {source}
+    </span>
   );
 }

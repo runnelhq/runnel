@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useHelpRequests, type HelpRequest } from "../../help";
 import { matches } from "../../shortcuts";
+import { compositeFile, isComposite } from "../../catalog";
+import { openFile } from "../../reference";
 import type { GraphKind, Workflow } from "../../workflow";
 import type { Selection } from "../Canvas";
 import type { HelpTarget } from "../HelpPanel";
@@ -79,7 +81,8 @@ export function useShortcuts(opts: {
 
 /**
  * The help of a building block (mockup E15c), shown in place of the properties panel: requests of the
- * palette, and F1 for the selected step or in the form of a connection. Opened from the palette, there is
+ * palette, and F1 for the selected step or in the form of a connection.
+ * F12 opens the definition of a selected composite action (mockup E44a). Opened from the palette, there is
  * only × (decision for mockup E15c); from the field connection of a step, "‹ Properties" goes back (mockup E15f).
  */
 export function useHelp(opts: {
@@ -104,8 +107,18 @@ export function useHelp(opts: {
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (!matches(e, "help") || e.defaultPrevented) return;
+      if (e.defaultPrevented) return;
       const s = f1State.current;
+      // F12 on a selected composite action opens the file that defines it (mockup E44a).
+      if (matches(e, "openDefinition")) {
+        const one = s.graphKind === "workflow" && s.view === "canvas" && s.selection.actions.length === 1 ? s.graph?.actions?.find((a) => a.id === s.selection.actions[0]) : undefined;
+        if (one && isComposite(one.type)) {
+          e.preventDefault();
+          openFile(compositeFile(one.type));
+        }
+        return;
+      }
+      if (!matches(e, "help")) return;
       if (s.connectionType && s.view === "canvas") {
         e.preventDefault();
         setHelp({ type: s.connectionType, kind: "connection", back: false });
