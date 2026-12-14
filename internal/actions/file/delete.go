@@ -28,7 +28,7 @@ var deleteDefinition = action.Definition{
 }
 
 type deleteAction struct {
-	Path      string `json:"path" doc:"File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.tmp" schema:"required,example=C:\\work\\*.tmp"`
+	Path      string `json:"path" doc:"File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.tmp" schema:"required,example=C:\\work\\*.tmp,path"`
 	Recursive bool   `json:"recursive" doc:"Also delete folders with everything in them" schema:"default=false"`
 	IfMissing string `json:"ifMissing" doc:"If nothing matches the path: skip (nothing is deleted) or fail" schema:"enum=skip|fail,default=skip"`
 }

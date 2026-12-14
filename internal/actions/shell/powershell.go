@@ -51,11 +51,11 @@ const (
 
 type powershellAction struct {
 	Script    string            `json:"script" doc:"The script; no ${…} or {{ … }} – values come as params" schema:"format=runnel-script"`
-	File      string            `json:"file" doc:"A script file instead of script, relative to the project folder, e.g. scripts/cleanup.ps1" schema:"format=runnel-script"`
+	File      string            `json:"file" doc:"A script file instead of script, relative to the project folder, e.g. scripts/cleanup.ps1" schema:"format=runnel-script,path"`
 	Params    map[string]any    `json:"params" doc:"Named parameters of the script (param(...)); numbers, true/false, lists and objects keep their type; may use ${…} and {{ … }}"`
 	Format    string            `json:"format" doc:"text, or json to read the last JSON value of stdout (e.g. of ConvertTo-Json) into output.value" schema:"enum=text|json,default=text"`
 	Edition   string            `json:"edition" doc:"auto: PowerShell 7 (pwsh) if installed, else Windows PowerShell 5.1; pwsh or windows to choose one" schema:"enum=auto|pwsh|windows,default=auto"`
-	Workdir   string            `json:"workdir" doc:"Working folder, relative to the project folder; empty: the project folder"`
+	Workdir   string            `json:"workdir" doc:"Working folder, relative to the project folder; empty: the project folder" schema:"path"`
 	Env       map[string]string `json:"env" doc:"Further environment variables, e.g. secrets ($env:NAME in the script)" schema:"format=runnel-secret"`
 	MaxOutput string            `json:"maxOutput" doc:"Largest size of stdout and of stderr kept, e.g. 500KB or 10MB; more is dropped (truncated)" schema:"default=1MB"`
 	Timeout   string            `json:"timeout" doc:"Longest time the script may run; then it ends with all processes it started" schema:"format=runnel-duration,default=10m"`

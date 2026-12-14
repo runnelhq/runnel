@@ -48,8 +48,8 @@ var extractDefinition = action.Definition{
 }
 
 type extract struct {
-	Source   string `json:"source" doc:"Archive to unpack, relative to the project folder or absolute" schema:"required,example=inbox/delivery.zip"`
-	Target   string `json:"target" doc:"Folder to unpack into; it is created if missing" schema:"required,example=inbox/delivery"`
+	Source   string `json:"source" doc:"Archive to unpack, relative to the project folder or absolute" schema:"required,example=inbox/delivery.zip,path"`
+	Target   string `json:"target" doc:"Folder to unpack into; it is created if missing" schema:"required,example=inbox/delivery,path"`
 	Format   string `json:"format" doc:"Format of the archive; auto: by the ending of source, else by its content" schema:"enum=auto|zip|tar|tar.gz,default=auto"`
 	Pattern  string `json:"pattern" doc:"Only files whose name matches, e.g. *.csv; empty: all files" schema:"example=*.csv"`
 	IfExists string `json:"ifExists" doc:"If files exist in the folder: replace them, skip them, or fail before anything is written" schema:"enum=replace|skip|fail,default=fail"`

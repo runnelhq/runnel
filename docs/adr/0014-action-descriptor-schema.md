@@ -165,6 +165,10 @@ Die Nachträge E14a, E14b und S58 sind mit E15b nach Themen zusammengefasst ([Re
   Engine Werte, die beim Start übergeben wurden, so ein, dass sie Text bleiben ([ADR 0006, Nachtrag
   K22](0006-ausdruckssprache.md#nachtrag-2026-12-03-k22)). In Workflows wertet die Engine alle Texte aus; Actions
   brauchen die Option nicht.
+- **Option `path`** (seit S127c, `x-runnel-path: true`): kennzeichnet eine lokale Datei oder einen lokalen Ordner,
+  auch eine Liste davon, relativ zum Projektordner oder absolut ([ADR 0020](0020-relative-pfade.md)). Ein
+  Schlüsselwort statt eines Formats, weil Felder mit Code-Dateien schon das Format `runnel-script` haben.
+  Zusammengesetzte Actions prüfen daran feste Pfade ([ADR 0034](0034-zusammengesetzte-bausteine.md)).
 
 ### Beispiel im Descriptor (E14b)
 

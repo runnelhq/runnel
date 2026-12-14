@@ -152,6 +152,23 @@ actions:
 			`field "web": action "c" does not accept connections of type http (accepted: smtp)`,
 			`action "a": field "none" is not a connection`,
 		}},
+		{"paths", `with:
+  folder: {}
+actions:
+  - { id: start, type: core.start }
+  - { id: ok, type: file.copy, with: { source: "in/*.csv", target: "{{ with.folder }}" } }
+  - { id: abs, type: file.read, with: { path: "C:\\temp\\a.txt" } }
+  - { id: up, type: archive.create, with: { source: "out/../../x", target: "a.zip" } }
+  - { id: mail, type: mail.send, with: { to: x, subject: y, attachments: [out/a.pdf, /etc/passwd] } }
+  - { id: const, type: file.delete, with: { path: "{{ 'C:/temp' }}/x" } }
+  - { id: list, type: file.read, with: { path: "{{ results.ok.output.files[0] }}" } }
+  - { id: msg, type: core.log, with: { message: "C:\\temp" } }
+`, []string{
+			`action "abs": field "path": fixed path "C:\\temp\\a.txt" leaves the project folder; pass it as a field under with:`,
+			`action "up": field "source": fixed path "out/../../x" leaves the project folder`,
+			`action "mail": field "attachments": fixed path "/etc/passwd" leaves the project folder`,
+			`action "const": field "path": path "{{ 'C:/temp' }}/x" starts with an expression that uses no value of with: or of an inner step`,
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -197,6 +214,72 @@ func TestCircles(t *testing.T) {
 	for i, w := range want {
 		if errs[i].Error() != w {
 			t.Errorf("circle %d = %q, want %q", i, errs[i].Error(), w)
+		}
+	}
+}
+
+func TestPathProblem(t *testing.T) {
+	leaves := []string{
+		"/etc", `\data`, `\\server\share\x`, `C:\temp`, "c:temp", "D:/x", "..", "../x", "a/../..", `a\..\..\b`,
+		"./../x", "{{ with.a }}/../..", "out/{{ with.name }}/../../..", "{{ 'C:/x' }}", "{{ run.id }}/x",
+	}
+	for _, p := range leaves {
+		if pathProblem(p) == "" {
+			t.Errorf("pathProblem(%q) = \"\", want a problem", p)
+		}
+	}
+	inside := []string{
+		"", "a.txt", "out/*.csv", `out\a.csv`, "a/../b", "./a", "a/./b/..", "{{ with.folder }}", "{{ with.dir }}/../x",
+		"out/{{ with.name }}.csv", "{{ results.list.output.files[0] }}", "..a/b", "C", "{{ with.a + }}",
+	}
+	for _, p := range inside {
+		if problem := pathProblem(p); problem != "" {
+			t.Errorf("pathProblem(%q) = %q, want none", p, problem)
+		}
+	}
+}
+
+// TestPathFields checks that the fields of built-in actions that name local files or
+// folders are marked as paths (schema option path), so that composite actions keep fixed
+// paths in the project folder; fields on a server (transfer.*) are not.
+func TestPathFields(t *testing.T) {
+	want := map[string]bool{
+		"archive.create.source": true, "archive.create.target": true, "archive.extract.source": true,
+		"archive.extract.target": true, "core.script.file": true, "file.copy.source": true, "file.copy.target": true,
+		"file.delete.path": true, "file.exists.path": true, "file.list.folder": true, "file.mkdir.path": true,
+		"file.move.source": true, "file.move.target": true, "file.read.path": true, "file.wait.path": true,
+		"file.write.path": true, "http.request.saveTo": true, "mail.send.attachments": true,
+		"shell.powershell.file": true, "shell.powershell.workdir": true, "shell.run.workdir": true,
+		"transfer.download.target": true, "transfer.upload.source": true,
+	}
+	reg := actions.Builtin()
+	got := map[string]bool{}
+	for _, d := range reg.Descriptors() {
+		if d.Schema == nil {
+			continue
+		}
+		for _, p := range d.Schema.Properties {
+			key := d.Type + "." + p.Name
+			if p.Schema.Format == schema.FormatProgram {
+				// A program, not data: through PATH or absolute, e.g. C:\Program Files\…
+				// (ADR 0023); it takes no expressions, so a caller cannot choose it.
+				continue
+			}
+			if p.Schema.Path {
+				got[key] = true
+			} else if strings.Contains(p.Schema.Description, "relative to the project folder") {
+				t.Errorf("%s names a file relative to the project folder but is not marked as a path", key)
+			}
+		}
+	}
+	for key := range want {
+		if !got[key] {
+			t.Errorf("%s is not marked as a path", key)
+		}
+	}
+	for key := range got {
+		if !want[key] {
+			t.Errorf("%s is marked as a path; add it to the test if that is right", key)
 		}
 	}
 }

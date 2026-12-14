@@ -37,7 +37,7 @@ var listDefinition = action.Definition{
 }
 
 type listAction struct {
-	Folder    string `json:"folder" doc:"Folder to list, relative to the project folder or absolute" schema:"required,example=C:\\in"`
+	Folder    string `json:"folder" doc:"Folder to list, relative to the project folder or absolute" schema:"required,example=C:\\in,path"`
 	Pattern   string `json:"pattern" doc:"Names to include, with wildcards, e.g. *.csv" schema:"default=*"`
 	Recursive bool   `json:"recursive" doc:"Also list the subfolders" schema:"default=false"`
 	Include   string `json:"include" doc:"What to list" schema:"enum=files|folders|all,default=files"`

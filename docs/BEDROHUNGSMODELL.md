@@ -124,7 +124,7 @@ Rechners, physischer Zugriff.
   Typen (hervorgehoben `shell.*`, `core.script`, Datei-Actions) und die festen Hosts. Erlaubt sind nur eingebaute Typen
   und der eigene Namensraum, nicht `project.*`, `core.run-workflow`, `core.run-pipeline` und `http.response`. Secrets,
   Variablen und Umgebungsvariablen nur über `with:` vom Aufrufer (Secrets nur in Feldern mit `format: secret`, maskiert);
-  feste Pfade bleiben im Projekt-, Code im Plugin-Ordner; Kreise abgelehnt, Tiefe 10. Hosts werden beim Lauf nicht
+  feste Pfade bleiben im Projekt-, Code im Plugin-Ordner (geprüft beim Laden an `x-runnel-path`, ohne Auswertung – berechnete Pfade fängt nur die Freigabe ab); Kreise abgelehnt, Tiefe 10. Hosts werden beim Lauf nicht
   erzwungen, wie bei Plugins mit Programm.
 
 ### 4.6 Secrets ([ADR 0022](adr/0022-connections-secrets.md))

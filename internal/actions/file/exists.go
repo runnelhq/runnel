@@ -28,7 +28,7 @@ var existsDefinition = action.Definition{
 }
 
 type exists struct {
-	Path string `json:"path" doc:"File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv" schema:"required,example=C:\\in\\*.csv"`
+	Path string `json:"path" doc:"File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv" schema:"required,example=C:\\in\\*.csv,path"`
 	// Include is called as in file.list (R5b, before: kind any|file|folder).
 	Include string `json:"include" doc:"What has to exist: files, folders or all (both)" schema:"enum=all|files|folders,default=all"`
 }

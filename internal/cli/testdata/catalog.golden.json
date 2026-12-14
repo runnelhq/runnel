@@ -16,14 +16,16 @@
             "description": "File or folder to pack, relative to the project folder or absolute; wildcards are allowed in the name, e.g. out/*.csv",
             "examples": [
               "out/*.csv"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "target": {
             "type": "string",
             "description": "Archive to write, e.g. archive/export.zip",
             "examples": [
               "archive/export.zip"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "format": {
             "type": "string",
@@ -87,14 +89,16 @@
             "description": "Archive to unpack, relative to the project folder or absolute",
             "examples": [
               "inbox/delivery.zip"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "target": {
             "type": "string",
             "description": "Folder to unpack into; it is created if missing",
             "examples": [
               "inbox/delivery"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "format": {
             "type": "string",
@@ -391,7 +395,8 @@
           "file": {
             "type": "string",
             "description": "A .js file instead of script, relative to the project folder, e.g. scripts/total.js",
-            "format": "runnel-script"
+            "format": "runnel-script",
+            "x-runnel-path": true
           },
           "params": {
             "type": "object",
@@ -648,14 +653,16 @@
             "description": "File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv",
             "examples": [
               "C:\\in\\*.csv"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "target": {
             "type": "string",
             "description": "Target folder, relative to the project folder or absolute; for a single file also a new file name",
             "examples": [
               "D:\\archive"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "ifExists": {
             "type": "string",
@@ -699,7 +706,8 @@
             "description": "File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.tmp",
             "examples": [
               "C:\\work\\*.tmp"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "recursive": {
             "type": "boolean",
@@ -746,7 +754,8 @@
             "description": "File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv",
             "examples": [
               "C:\\in\\*.csv"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "include": {
             "type": "string",
@@ -789,7 +798,8 @@
             "description": "Folder to list, relative to the project folder or absolute",
             "examples": [
               "C:\\in"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "pattern": {
             "type": "string",
@@ -865,7 +875,8 @@
             "description": "Folder to create, relative to the project folder or absolute",
             "examples": [
               "D:\\archive\\2026"
-            ]
+            ],
+            "x-runnel-path": true
           }
         },
         "required": [
@@ -898,14 +909,16 @@
             "description": "File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv",
             "examples": [
               "C:\\in\\*.csv"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "target": {
             "type": "string",
             "description": "Target folder, relative to the project folder or absolute; for a single file also a new file name",
             "examples": [
               "D:\\archive"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "ifExists": {
             "type": "string",
@@ -949,7 +962,8 @@
             "description": "File to read, relative to the project folder or absolute",
             "examples": [
               "config/settings.json"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "format": {
             "type": "string",
@@ -1045,7 +1059,8 @@
             "description": "File to wait for, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv",
             "examples": [
               "C:\\in\\*.csv"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "interval": {
             "type": "string",
@@ -1101,7 +1116,8 @@
             "description": "File to write, relative to the project folder or absolute; missing folders are created",
             "examples": [
               "out/status.txt"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "content": {
             "description": "What to write: a text, or with format: json any value, e.g. {{ results.query.output.rows }}"
@@ -1246,7 +1262,8 @@
             "description": "Saves a successful answer (status 2xx) as a file instead of reading it, e.g. a ZIP or PDF; relative to the project folder or absolute. Written to a temporary file first, so no half file remains; output: path and size instead of body",
             "examples": [
               "inbox/export.zip"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "ifExists": {
             "type": "string",
@@ -1549,7 +1566,8 @@
             "description": "Files to attach, relative to the project folder; at most 25 MB together",
             "items": {
               "type": "string"
-            }
+            },
+            "x-runnel-path": true
           }
         },
         "required": [
@@ -1600,7 +1618,8 @@
           "file": {
             "type": "string",
             "description": "A script file instead of script, relative to the project folder, e.g. scripts/cleanup.ps1",
-            "format": "runnel-script"
+            "format": "runnel-script",
+            "x-runnel-path": true
           },
           "params": {
             "type": "object",
@@ -1628,7 +1647,8 @@
           },
           "workdir": {
             "type": "string",
-            "description": "Working folder, relative to the project folder; empty: the project folder"
+            "description": "Working folder, relative to the project folder; empty: the project folder",
+            "x-runnel-path": true
           },
           "env": {
             "type": "object",
@@ -1726,7 +1746,8 @@
           },
           "workdir": {
             "type": "string",
-            "description": "Working folder, relative to the project folder; empty: the project folder"
+            "description": "Working folder, relative to the project folder; empty: the project folder",
+            "x-runnel-path": true
           },
           "env": {
             "type": "object",
@@ -1925,7 +1946,8 @@
             "description": "Local folder, relative to the project folder or absolute; for a single file also a new file name",
             "examples": [
               "inbox/"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "ifExists": {
             "type": "string",
@@ -2298,7 +2320,8 @@
             "description": "Local file or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv",
             "examples": [
               "outbox/*.csv"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "target": {
             "type": "string",

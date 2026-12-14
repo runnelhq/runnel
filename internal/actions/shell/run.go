@@ -36,7 +36,7 @@ type runAction struct {
 	Program   string            `json:"program" doc:"Program to start: a name found through PATH, or a path relative to the project folder; may use variables of the project, but no parameters of the workflow and no expressions" schema:"required,format=runnel-program,example=robocopy"`
 	Args      []string          `json:"args" doc:"Arguments, one per entry; each is passed as one argument, never read by a shell, and may use ${…} and {{ … }}"`
 	OKCodes   []int             `json:"okCodes" doc:"Exit codes that count as success; empty: 0 only"`
-	Workdir   string            `json:"workdir" doc:"Working folder, relative to the project folder; empty: the project folder"`
+	Workdir   string            `json:"workdir" doc:"Working folder, relative to the project folder; empty: the project folder" schema:"path"`
 	Env       map[string]string `json:"env" doc:"Further environment variables; the only place for secrets (${secret:…}), as arguments are visible to other users" schema:"format=runnel-secret"`
 	Input     *string           `json:"input" doc:"Text for stdin; missing: stdin is empty, so that a program waiting for input does not hang"`
 	Encoding  string            `json:"encoding" doc:"Encoding of stdout and stderr; auto: UTF-8, else the OEM code page of Windows" schema:"enum=auto|utf-8|oem|windows-1252,default=auto"`

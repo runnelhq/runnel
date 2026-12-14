@@ -186,6 +186,9 @@ actions:
 - Je Lauf ein Prozess je Plugin, gestartet beim ersten Aufruf, beendet am Ende des Laufs. Zeilen auf stderr stehen im
   Log der Action; Secrets des Laufs sind darin und in Fehlern und `output` maskiert.
 - Die Umgebung enthält keine Variablen mit Tokens der HTTP-Trigger des Projekts.
+- Ein Feld mit einer lokalen Datei oder einem lokalen Ordner (auch eine Liste davon) sollte `"x-runnel-path": true`
+  tragen wie die eingebauten Actions (ADR 0014): Zusammengesetzte Actions prüfen daran, dass feste Pfade im
+  Projektordner bleiben (ADR 0034).
 
 ## Transforms
 

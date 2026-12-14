@@ -50,7 +50,7 @@ type sendAction struct {
 	Subject     string   `json:"subject" doc:"Subject; line breaks become spaces" schema:"required,example=Import finished"`
 	Body        string   `json:"body" doc:"Text of the mail"`
 	HTML        string   `json:"html" doc:"Text of the mail as HTML; with body, mail programs show the HTML and keep the text as an alternative"`
-	Attachments []string `json:"attachments" doc:"Files to attach, relative to the project folder; at most 25 MB together"`
+	Attachments []string `json:"attachments" doc:"Files to attach, relative to the project folder; at most 25 MB together" schema:"path"`
 }
 
 func newSend(with map[string]any) (action.Action, error) {
