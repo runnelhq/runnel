@@ -95,11 +95,11 @@ func (a *scriptAction) Execute(ctx context.Context, ec *action.ExecContext) (act
 	if a.File != "" {
 		var err error
 		name = filepath.ToSlash(a.File)
-		if code, err = script.ReadFile(paths.Resolve(ctx, a.File), a.File); err != nil {
+		if code, err = script.ReadFile(paths.ResolveCode(ctx, a.File), a.File); err != nil {
 			return action.Result{}, err
 		}
 	}
-	rt := script.New(script.Options{Dir: paths.Base(ctx), Log: ec.Log})
+	rt := script.New(script.Options{Dir: paths.CodeBase(ctx), Log: ec.Log})
 	fn, err := rt.Compile(name, code, "params")
 	if err != nil {
 		return action.Result{}, err

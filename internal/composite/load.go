@@ -19,11 +19,30 @@ func Load(base *action.Registry, blocks *model.Blocks) (*action.Registry, model.
 	if err != nil || len(cs) == 0 {
 		return base, errs, err
 	}
-	l := &loader{types: map[string]*model.CompositeAction{}, broken: map[string]bool{}}
+	reg, more := LoadActions(base, cs, Origin{Namespace: model.ProjectNamespace, Source: InProject})
+	errs = append(errs, more...)
+	errs.Sort()
+	return reg, errs, nil
+}
+
+// Origin is where composite actions come from: their namespace and source, and for a
+// plugin its folder, against which their code files are resolved (ADR 0034).
+type Origin struct {
+	Namespace string
+	Source    Source
+	// Plugin and Dir are the name and folder of the plugin; "" in the project.
+	Plugin, Dir string
+}
+
+// LoadActions returns base with the composite actions cs from origin as types
+// <namespace>.<name>, and their problems: circles, the checks of Check and of the engine
+// for the content. Those with errors stay in the registry and fail when used (Load).
+func LoadActions(base *action.Registry, cs []*model.CompositeAction, origin Origin) (*action.Registry, model.Errors) {
+	l := &loader{types: map[string]*model.CompositeAction{}, broken: map[string]bool{}, origin: origin}
 	for _, c := range cs {
-		l.types[Type(model.ProjectNamespace, c)] = c
+		l.types[Type(origin.Namespace, c)] = c
 	}
-	errs = append(errs, Circles(l.types)...)
+	errs := Circles(l.types)
 	for typ := range l.types {
 		if circle(l.types, typ, []string{typ}, map[string]bool{}) != nil {
 			l.broken[typ] = true
@@ -38,14 +57,14 @@ func Load(base *action.Registry, blocks *model.Blocks) (*action.Registry, model.
 		errs = append(errs, l.check(typ, base, done)...)
 	}
 	reg = base.With(l.definitions(), nil) // with the final state of broken
-	errs.Sort()
-	return reg, errs, nil
+	return reg, errs
 }
 
 type loader struct {
 	types  map[string]*model.CompositeAction
 	broken map[string]bool
 	reg    func() *action.Registry
+	origin Origin
 }
 
 // definitions returns the action types of the composite actions; those with errors (in
@@ -55,6 +74,10 @@ func (l *loader) definitions() []action.Definition {
 	for _, typ := range sortedKeys(l.types) {
 		c := l.types[typ]
 		d := Definition(c, typ, l.reg)
+		if l.origin.Dir != "" {
+			d = withCodeDir(d, l.origin.Dir)
+		}
+		d.Plugin = l.origin.Plugin
 		if l.broken[typ] {
 			d.New = func(map[string]any) (action.Action, error) {
 				return nil, fmt.Errorf("the composite action %s cannot be used because of errors in %s", typ, c.File())
@@ -83,7 +106,7 @@ func (l *loader) check(typ string, base *action.Registry, done map[string]bool) 
 		return errs // in a circle, reported by Circles
 	}
 	reg := base.With(l.definitions(), nil)
-	own := append(Check(c, reg, InProject), workflow.Check(c.Content, workflow.Options{Registry: reg, Call: &workflow.Call{}})...)
+	own := append(check(c, reg, l.origin), workflow.Check(c.Content, workflow.Options{Registry: reg, Call: &workflow.Call{}})...)
 	if own.HasErrors() {
 		l.broken[typ] = true
 	}

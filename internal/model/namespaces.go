@@ -44,3 +44,9 @@ func TypeNamespace(typ string) string {
 func IsReservedNamespace(ns string) bool {
 	return slices.Contains(reservedNamespaces, ns) || ns == ProjectNamespace || strings.HasPrefix(ns, mcpNamespacePrefix)
 }
+
+// IsBuiltinNamespace reports whether a namespace belongs to the actions and transforms
+// built into Runnel (also those planned), unlike project, plugins and MCP connections.
+func IsBuiltinNamespace(ns string) bool {
+	return slices.Contains(reservedNamespaces, ns)
+}

@@ -16,6 +16,7 @@ import (
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/schema"
 )
 
@@ -39,12 +40,28 @@ func Definition(c *model.CompositeAction, typ string, reg func() *action.Registr
 	}
 }
 
+// withCodeDir returns the definition d of a composite action of a plugin: the code files
+// of its content (file of core.script and shell.powershell, require) are resolved
+// against dir, the folder of the plugin (ADR 0034).
+func withCodeDir(d action.Definition, dir string) action.Definition {
+	create := d.New
+	d.New = func(with map[string]any) (action.Action, error) {
+		a, err := create(with)
+		if c, ok := a.(*call); ok {
+			c.codeDir = dir
+		}
+		return a, err
+	}
+	return d
+}
+
 // call is one use of a composite action with its configuration.
 type call struct {
-	c    *model.CompositeAction
-	typ  string
-	with map[string]any
-	reg  func() *action.Registry
+	c       *model.CompositeAction
+	typ     string
+	with    map[string]any
+	reg     func() *action.Registry
+	codeDir string // folder of the plugin; "" in the project
 }
 
 type depthKey struct{}
@@ -57,6 +74,7 @@ func (a *call) Execute(ctx context.Context, ec *action.ExecContext) (action.Resu
 			strings.Join(append(slices.Clone(chain), a.typ), " → "))
 	}
 	ctx = context.WithValue(ctx, depthKey{}, append(slices.Clone(chain), a.typ))
+	ctx = paths.WithCodeBase(ctx, a.codeDir)
 
 	with, secrets, err := fieldValues(a.c, a.with)
 	if err != nil {

@@ -14,7 +14,9 @@ import (
 // Plugins (ADR 0019): actions and transforms in their own processes, one folder per
 // plugin with a file <name>.plugin.yaml, the folder named like the plugin; where the
 // folder is in the project is free (ADR 0032). Which types a plugin offers it says
-// itself (describe, S49b); the plugin file only names its namespace.
+// itself (describe, S49b); the plugin file only names its namespace. A plugin may also
+// bring composite actions, files <name>.action.yaml in its folder (ADR 0034); without an
+// executable it has only those, and no process starts.
 
 // KindPlugin is the kind of a plugin file.
 const KindPlugin = "Plugin"
@@ -36,8 +38,9 @@ type Plugin struct {
 	Version     string `yaml:"version" json:"version" doc:"Version of the plugin (SemVer), e.g. 1.2.0" schema:"required,example=1.0.0"`
 	Description string `yaml:"description,omitempty" json:"description,omitempty" doc:"What the plugin does"`
 	Namespace   string `yaml:"namespace" json:"namespace" doc:"Namespace of the types the plugin offers, e.g. iban for iban.validate; not one of Runnel's own (core, file, http, …)" schema:"required,example=iban"`
-	// Executable is a path or a mapping by operating system (windows, linux, darwin).
-	Executable any      `yaml:"executable" json:"executable" doc:"Program of the plugin, relative to its folder (e.g. bin/iban.exe), a command of the computer (e.g. python), or a mapping by operating system: windows, linux, darwin" schema:"required"`
+	// Executable is a path or a mapping by operating system (windows, linux, darwin); nil
+	// for a plugin with composite actions only (ADR 0034).
+	Executable any      `yaml:"executable,omitempty" json:"executable,omitempty" doc:"Program of the plugin, relative to its folder (e.g. bin/iban.exe), a command of the computer (e.g. python), or a mapping by operating system: windows, linux, darwin; without it the plugin has only composite actions (files <name>.action.yaml in its folder)"`
 	Args       []string `yaml:"args,omitempty" json:"args,omitempty" doc:"Arguments of the program, e.g. [main.py] for a script; files in the folder of the plugin are relative to it"`
 	Requires   string   `yaml:"requires,omitempty" json:"requires,omitempty" doc:"Oldest version of Runnel the plugin works with, e.g. >=1.2; an older Runnel does not load the plugin" schema:"example=>=1.2"`
 
@@ -99,8 +102,7 @@ func (p *Plugin) checkExecutable() Errors {
 		}
 	}
 	switch v := p.Executable.(type) {
-	case nil:
-		errs = append(errs, p.src.errorf("$", `missing required field "executable" (e.g. bin/plugin.exe)`))
+	case nil: // composite actions only (ADR 0034)
 	case string:
 		check("$.executable", v)
 	case map[string]any:
@@ -129,6 +131,10 @@ func escapes(rel string) bool {
 	clean := filepath.Clean(filepath.FromSlash(rel))
 	return clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator))
 }
+
+// HasProgram reports whether the plugin has a program (executable); a plugin without one
+// has only composite actions and never starts a process (ADR 0034).
+func (p *Plugin) HasProgram() bool { return p.Executable != nil }
 
 // ExecutableFor returns the executable of the plugin for an operating system (runtime.GOOS
 // if empty); false if the plugin has none for it.

@@ -19,14 +19,19 @@ var builtinConnectionTypes = connections.Builtin()
 // projectDir and hints for those that cannot be used (ADR 0019, S49b2); reg itself
 // without a project, without plugins or without a configuration folder for approvals.
 func WithPlugins(reg *action.Registry, projectDir string) *action.Registry {
-	if reg == nil || projectDir == "" {
-		return reg
+	out, _ := withPlugins(reg, projectDir)
+	return out
+}
+
+// withPlugins is WithPlugins with the problems of the composite actions of the trusted
+// plugins (ADR 0034).
+func withPlugins(reg *action.Registry, projectDir string) (*action.Registry, model.Errors) {
+	if reg != nil && projectDir != "" {
+		if store, err := plugin.DefaultStore(); err == nil {
+			return plugin.Actions(context.Background(), reg, projectDir, store)
+		}
 	}
-	store, err := plugin.DefaultStore()
-	if err != nil {
-		return reg
-	}
-	return plugin.Registry(context.Background(), reg, projectDir, store)
+	return reg, nil // without a configuration folder for approvals no plugin is usable
 }
 
 // ProjectActions returns reg with the action types of the project in projectDir: those of
@@ -50,8 +55,8 @@ func ProjectActions(reg *action.Registry, projectDir string, blocks *model.Block
 }
 
 // CompositeActions returns the problems of the composite actions of the project in
-// projectDir, by file (as named in the messages), on top of the action types of reg and
-// of the trusted plugins.
+// projectDir and of its trusted plugins, by file (as named in the messages), on top of
+// the action types of reg.
 func CompositeActions(reg *action.Registry, projectDir string, blocks *model.Blocks) (model.Errors, error) {
 	if blocks == nil || blocks.Dir != projectDir {
 		var err error
@@ -59,7 +64,10 @@ func CompositeActions(reg *action.Registry, projectDir string, blocks *model.Blo
 			return nil, err
 		}
 	}
-	_, errs, err := composite.Load(WithPlugins(reg, projectDir), blocks)
+	reg, errs := withPlugins(reg, projectDir)
+	_, more, err := composite.Load(reg, blocks)
+	errs = append(errs, more...)
+	errs.Sort()
 	return errs, err
 }
 

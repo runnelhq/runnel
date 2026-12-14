@@ -38,6 +38,13 @@ func TestReadPlugin(t *testing.T) {
 	if p.Dir != filepath.FromSlash("plugins/iban") || p.File() != file {
 		t.Errorf("dir %q file %q", p.Dir, p.File())
 	}
+	// Without executable: composite actions only (ADR 0034).
+	yamlOnly, err := ReadPlugin(file, []byte(pluginHead+"namespace: iban\n"))
+	if err != nil || yamlOnly.HasProgram() {
+		t.Errorf("plugin without executable: %v", err)
+	} else if _, ok := yamlOnly.ExecutableFor(""); ok {
+		t.Error("a plugin without executable has no program for this system")
+	}
 	script, err := ReadPlugin(file, []byte(pluginHead+"namespace: iban\nexecutable: python\nargs: [main.py]\n"))
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +61,6 @@ func TestReadPlugin(t *testing.T) {
 		{pluginHead + "namespace: mcp-github\nexecutable: x\n", `namespace "mcp-github" is reserved`},
 		{pluginHead + "namespace: project\nexecutable: x\n", `namespace "project" is reserved for the building blocks of a project`},
 		{pluginHead + "namespace: Iban\nexecutable: x\n", `invalid namespace "Iban"`},
-		{pluginHead + "namespace: iban\n", `missing required field "executable"`},
 		{pluginHead + "namespace: iban\nexecutable: ../other/x.exe\n", "must stay inside the folder of the plugin"},
 		{pluginHead + "namespace: iban\nexecutable:\n  windows: bin/x.exe\n  plan9: bin/x\n", `unknown operating system "plan9"`},
 		{pluginHead + "namespace: iban\nexecutable: [a, b]\n", "executable must be a text or a mapping"},

@@ -47,8 +47,8 @@ type Info struct {
 	Namespace   string   `json:"namespace"`
 	Description string   `json:"description,omitempty"`
 	Folder      string   `json:"folder"`
-	Program     string   `json:"program,omitempty"` // for this computer; empty: none
-	Executable  any      `json:"executable"`
+	Program     string   `json:"program,omitempty"`    // for this computer; empty: none
+	Executable  any      `json:"executable,omitempty"` // nil: composite actions only (ADR 0034)
 	Args        []string `json:"args,omitempty"`
 	Files       int      `json:"files"`
 	Bytes       int64    `json:"bytes"`

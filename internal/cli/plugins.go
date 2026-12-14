@@ -19,7 +19,6 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/plugin"
 	"github.com/runnelhq/runnel/internal/plugintrust"
-	"github.com/runnelhq/runnel/internal/version"
 	"github.com/runnelhq/runnel/internal/winsvc"
 )
 
@@ -138,7 +137,10 @@ func listPlugins(ctx context.Context, out io.Writer, dir string) error {
 	var trusted []*model.Plugin
 	for _, p := range plugins {
 		program, ok := p.ExecutableFor("")
-		if !ok {
+		switch {
+		case !p.HasProgram():
+			program = "– (composite actions only)"
+		case !ok:
 			program = "– (none for " + runtime.GOOS + ")"
 		}
 		status := statusText(store, root, p)
@@ -150,12 +152,14 @@ func listPlugins(ctx context.Context, out io.Writer, dir string) error {
 	if err := tw.Flush(); err != nil {
 		return err
 	}
-	// Trusted plugins are started to show their types (describe, S49b1).
+	// Trusted plugins are started to show their types (describe, S49b1); their composite
+	// actions are read from their folders (ADR 0034).
 	for _, p := range trusted {
 		_, _ = fmt.Fprintf(out, "\nTypes of %s:\n", p.Name)
-		types, err := describePlugin(ctx, root, p)
-		if err != nil {
-			_, _ = fmt.Fprintf(out, "  error: %v\n", err)
+		plugin.Forget(p) // started again, not from a cache of this process
+		types, hint := plugin.Types(ctx, root, p, store)
+		if hint != "" {
+			_, _ = fmt.Fprintf(out, "  error: %s\n", hint)
 			continue
 		}
 		tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
@@ -174,16 +178,6 @@ func listPlugins(ctx context.Context, out io.Writer, dir string) error {
 		_ = tw.Flush()
 	}
 	return nil
-}
-
-// describePlugin starts a trusted plugin, asks for its types and ends it again.
-func describePlugin(ctx context.Context, root string, p *model.Plugin) (plugin.Description, error) {
-	pr, err := plugin.Start(ctx, p, plugin.Options{ProjectDir: root, RunnelVersion: version.Version})
-	if err != nil {
-		return plugin.Description{}, err
-	}
-	defer func() { _ = pr.Close() }()
-	return pr.Describe(ctx)
 }
 
 // statusText describes the approval of a plugin for the list.

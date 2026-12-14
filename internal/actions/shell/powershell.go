@@ -138,7 +138,7 @@ func (a *powershellAction) Execute(ctx context.Context, ec *action.ExecContext) 
 	if err != nil {
 		return action.Result{}, err
 	}
-	script := paths.Resolve(ctx, a.File)
+	script := paths.ResolveCode(ctx, a.File)
 	if a.File == "" {
 		if script, err = write("script.ps1", a.Script); err != nil {
 			return action.Result{}, err

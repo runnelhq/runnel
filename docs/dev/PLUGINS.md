@@ -6,7 +6,8 @@ Programm in beliebiger Sprache, das Runnel als Kindprozess startet und über JSO
 Nachtrag 2026-11-24).
 
 Diese Datei ist die verbindliche Beschreibung für Plugins und SDKs. Stand: **S50b**, Ablage nach ADR 0032 – Ablage, `<name>.plugin.yaml`, Freigabe,
-Protokoll, Actions in Workflows, eigene Connection-Typen und Transforms in Pipelines mit Schema und „Felder ermitteln“.
+Protokoll, Actions in Workflows, eigene Connection-Typen und Transforms in Pipelines mit Schema und „Felder ermitteln“;
+dazu **S129a**: [zusammengesetzte Actions](#zusammengesetzte-actions) aus YAML, auch in Plugins ohne Programm.
 
 In Go schreibt man Plugins am einfachsten mit dem [Go-SDK](https://github.com/runnelhq/sdk-go) (S51), in Rust mit dem
 [Rust-SDK](https://github.com/runnelhq/sdk-rust) (Crate `runnel-plugin`, gleicher Umfang, dieselben Transkripte in
@@ -65,7 +66,7 @@ requires: ">=1.2"           # optional: älteste Version von Runnel, mit der das
 | Name | kein Feld: der Dateiname ohne `.plugin.yaml`, wie der Ordner; Kleinbuchstaben, Ziffern und `-`, beginnt mit einem Buchstaben |
 | `version` | SemVer (`1.2.0`, `2.0.0-beta.1`) |
 | `namespace` | wie der Name gebildet; nicht einer der eingebauten (`core`, `file`, `http`, …, siehe `runnel catalog`) und nicht `mcp-…`; zwei Plugins eines Projekts dürfen nicht denselben nennen |
-| `executable` | Pfad im Ordner des Plugins (ohne `..`), absoluter Pfad oder ein Befehl des Rechners (z. B. `python` mit `args: [main.py]`); als Zuordnung je Betriebssystem. Fehlt der Eintrag für das laufende System, wird das Plugin nicht geladen |
+| `executable` | Pfad im Ordner des Plugins (ohne `..`), absoluter Pfad oder ein Befehl des Rechners (z. B. `python` mit `args: [main.py]`); als Zuordnung je Betriebssystem. Fehlt der Eintrag für das laufende System, wird das Plugin nicht geladen. Optional: Ohne `executable` hat das Plugin nur [zusammengesetzte Actions](#zusammengesetzte-actions), und Runnel startet nie einen Prozess |
 | `args` | Argumente des Programms; Dateien im Ordner des Plugins sind relativ zu ihm |
 | `requires` | optional: älteste Version von Runnel, mit der das Plugin läuft, als `">=MAJOR.MINOR"` oder `">=MAJOR.MINOR.PATCH"` (in Anführungszeichen). Eine ältere Version lädt das Plugin nicht und meldet `plugin "msgraph" needs Runnel 1.2.0 or newer (this is v1.0.3)`; ein Release Candidate zählt als seine Version (`v1.2.0-rc.1` erfüllt `>=1.2`). Ein Build ohne Version (`dev`) prüft nicht und warnt nur. Eine Obergrenze gibt es nicht: Eine neue Major-Version von Runnel erkennt das Plugin an `protocolVersion` im Handshake |
 
@@ -189,6 +190,41 @@ actions:
 - Ein Feld mit einer lokalen Datei oder einem lokalen Ordner (auch eine Liste davon) sollte `"x-runnel-path": true`
   tragen wie die eingebauten Actions (ADR 0014): Zusammengesetzte Actions prüfen daran, dass feste Pfade im
   Projektordner bleiben (ADR 0034).
+
+## Zusammengesetzte Actions
+
+Ein Plugin kann Actions auch aus YAML mitbringen ([ADR 0034](../adr/0034-zusammengesetzte-bausteine.md), Abschnitt 6):
+Dateien `<name>.action.yaml` in seinem Ordner, in beliebigen Unterordnern, im selben Format wie im Projekt. Sie sind
+die Typen `<namespace>.<name>`, z. B. `tax.add-vat` aus `plugins/tax/actions/add-vat.action.yaml`. Ein Plugin kann nur
+solche Dateien haben (ohne `executable`), nur ein Programm oder beides.
+
+```yaml
+# plugins/tax/tax.plugin.yaml – ohne Programm
+kind: Plugin
+apiVersion: runnel/v1
+version: 1.0.0
+namespace: tax
+requires: ">=1.1"           # ältere Versionen kennen Plugins ohne Programm nicht
+```
+
+- **Freigabe** wie bei jedem Plugin: Der Hash erfasst auch die YAML-Dateien und Skripte. Ohne Freigabe liest Runnel
+  die Bausteine nicht; ein Workflow mit `tax.add-vat` bekommt denselben Hinweis wie bei einem Plugin mit Programm.
+  `runnel plugins` nennt sie unter „Types of …“ als `action`, `runnel catalog tax.add-vat` beschreibt sie (ohne ein
+  Programm zu starten).
+- **Erlaubte Typen im Inhalt:** die eingebauten und die des eigenen Namensraums, auch die Actions des eigenen Programms
+  und interne Bausteine (`internal: true`) des Plugins. Nicht erlaubt sind `project.*` (ein Plugin hängt nicht vom
+  Projekt ab), Typen anderer Plugins, `core.run-workflow` und `core.run-pipeline` (ihre Namen meinen Dateien eines
+  Projekts) sowie `http.response`. Eine Pipeline als Inhalt gibt es in 1.1 nicht.
+- **Pfade:** Daten relativ zum Projektordner wie überall; ein fester Pfad außerhalb ist ein Fehler (im Projekt nur
+  eine Warnung). **Code-Dateien** (`file` von `core.script` und `shell.powershell`) sind fest, ohne `{{ … }}`, und
+  liegen im Plugin-Ordner: Runnel löst sie relativ zu ihm auf, ebenso `require` in Skripten (aus `scripts/` des
+  Plugins).
+- **Fehler** meldet `runnel validate` an der Zeile der Datei im Plugin-Ordner; ein Baustein mit Fehlern bleibt bekannt,
+  und sein Aufrufer bekommt `the composite action tax.add-vat cannot be used because of errors in …`. Zwei Dateien
+  mit demselben Namen im Plugin sind ein Fehler an beiden; nennt das Programm denselben Typ (`describe`), gilt der des
+  Programms, und die Datei bekommt einen Fehler.
+- Secrets, Variablen und Umgebungsvariablen sieht ein Baustein nicht; Werte kommen nur über `with:` vom Aufrufer,
+  Secrets nur in Feldern mit `format: secret` (maskiert).
 
 ## Transforms
 

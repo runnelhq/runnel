@@ -125,7 +125,10 @@ Rechners, physischer Zugriff.
   und der eigene Namensraum, nicht `project.*`, `core.run-workflow`, `core.run-pipeline` und `http.response`. Secrets,
   Variablen und Umgebungsvariablen nur über `with:` vom Aufrufer (Secrets nur in Feldern mit `format: secret`, maskiert);
   feste Pfade bleiben im Projekt-, Code im Plugin-Ordner (geprüft beim Laden an `x-runnel-path`, ohne Auswertung – berechnete Pfade fängt nur die Freigabe ab); Kreise abgelehnt, Tiefe 10. Hosts werden beim Lauf nicht
-  erzwungen, wie bei Plugins mit Programm.
+  erzwungen, wie bei Plugins mit Programm. Umsetzung (S129a): Ohne Freigabe liest Runnel die Dateien nicht; ein Plugin
+  ohne Programm startet nie einen Prozess. Code-Dateien (`file` von `core.script` und `shell.powershell`) müssen fest
+  sein (ohne `{{ … }}`) und werden relativ zum Plugin-Ordner aufgelöst, `require` nur aus dessen `scripts/` – ein
+  Skript des Projekts mit demselben Namen wird nie geladen.
 
 ### 4.6 Secrets ([ADR 0022](adr/0022-connections-secrets.md))
 
