@@ -8,7 +8,19 @@ export interface StepSummary {
   runs: number;
   status: string;
   entries?: number;
+  /** A composite action whose inner steps have data (GET /runs/{id}/steps?call=…, E44b4a). */
+  calls?: boolean;
 }
+
+/** A call of a composite action in a run: its step, the execution (from 1) and the entry of forEach (0: none). */
+export interface CallRef {
+  action: string;
+  run: number;
+  entry: number;
+}
+
+/** The parameter call of the API: <action>:<run>[:<entry>] per level, levels separated by / (E44b4a). */
+export const callParam = (chain: CallRef[]) => chain.map((c) => [c.action, Math.max(c.run, 1), ...(c.entry ? [c.entry] : [])].join(":")).join("/");
 
 /** A place where the server cut the data to its limits (1 MB per step or entry). */
 export interface Truncation {
@@ -57,19 +69,21 @@ export async function getJSON<T>(path: string): Promise<T> {
 }
 
 /** The actions with data of a run; null when the server keeps no data for it (404). */
-export async function fetchSteps(runId: string): Promise<StepSummary[] | null> {
+export async function fetchSteps(runId: string, call: CallRef[] = []): Promise<StepSummary[] | null> {
+  const qs = call.length > 0 ? `?call=${encodeURIComponent(callParam(call))}` : "";
   try {
-    return (await getJSON<{ steps: StepSummary[] }>(`/runs/${encodeURIComponent(runId)}/steps`)).steps ?? [];
+    return (await getJSON<{ steps: StepSummary[] }>(`/runs/${encodeURIComponent(runId)}/steps${qs}`)).steps ?? [];
   } catch (e) {
     if (e instanceof APIError && e.status === 404) return null;
     throw e;
   }
 }
 
-export function fetchStep(runId: string, action: string, run?: number, entry?: number): Promise<StepData> {
+export function fetchStep(runId: string, action: string, run?: number, entry?: number, call: CallRef[] = []): Promise<StepData> {
   const q = new URLSearchParams();
   if (run) q.set("run", String(run));
   if (entry) q.set("entry", String(entry));
+  if (call.length > 0) q.set("call", callParam(call));
   const qs = q.toString();
   return getJSON<StepData>(`/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(action)}${qs ? `?${qs}` : ""}`);
 }

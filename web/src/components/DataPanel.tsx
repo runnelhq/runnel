@@ -2,12 +2,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { tileColor, useCatalog } from "../catalog";
 import { allSucceededSkip, formatDuration, type RunView } from "../run";
 import { effectiveJoin, JoinChip, JoinSymbol, joinTip } from "../join";
-import { fetchStep, joinPath, keyPath, plural, typeOf, type StepData, type StepSummary, type Truncation } from "../stepdata";
+import { callParam, fetchStep, joinPath, keyPath, plural, typeOf, type CallRef, type StepData, type StepSummary, type Truncation } from "../stepdata";
 import type { Workflow } from "../workflow";
 import type { LinkOutcome, LinkResults } from "../links";
 import { LinkRow, statusChip } from "./LinkResults";
 import { ago } from "./SecretField";
-import { ActionIcon, BackIcon, BracesIcon, ChevronIcon, CopyIcon, ExternalIcon, HistoryIcon, LockIcon, PlayIcon } from "./Icons";
+import { ActionIcon, BackIcon, BracesIcon, ChevronIcon, CompositeIcon, CopyIcon, ExternalIcon, HistoryIcon, LockIcon, PlayIcon } from "./Icons";
 import { ColumnSplit } from "./Splitter";
 
 /** The steps with data of a run; steps is null when the server keeps none for it. */
@@ -48,17 +48,22 @@ export function DataPanel(props: {
   onOpenRuns: () => void;
   /** settings.defaultJoin of project.yaml, the join of steps without one (mockup E26). */
   defaultJoin?: string;
+  /** The steps are those inside a call of a composite action (mockup E44a, state inner): the call and its step. */
+  call?: { chain: CallRef[]; action: string; type: string };
+  /** Opens the file of a composite action with the call shown (mockup E44a, state inner). */
+  onOpenCall?: (actionId: string, type: string, run: number, entry: number) => void;
 }) {
   const { run, actionId, steps } = props;
+  const chain = props.call?.chain;
   const summary = steps?.steps?.find((s) => s.actionId === actionId);
   const [pos, setPos] = useState<{ key: string; run?: number; entry?: number }>({ key: "" });
-  const posKey = `${run?.id}|${actionId}`;
+  const posKey = `${run?.id}|${callParam(chain ?? [])}|${actionId}`;
   const at = pos.key === posKey ? pos : { key: posKey };
   const choose = (p: { run?: number; entry?: number }) => setPos({ ...at, ...p, key: posKey });
   // entry 0: "All entries" chosen; undefined: not chosen yet.
   const entryNo = at.entry || undefined;
-  const base = useStep(summary && run ? run.id : null, actionId, at.run, undefined);
-  const entry = useStep(summary && run && entryNo ? run.id : null, actionId, at.run, entryNo);
+  const base = useStep(summary && run ? run.id : null, actionId, at.run, undefined, chain);
+  const entry = useStep(summary && run && entryNo ? run.id : null, actionId, at.run, entryNo, chain);
   // A failed entry of forEach is shown at once (mockup E23, state failed).
   const failedEntry = base?.entries?.find((e) => e.status === "failed")?.index;
   useEffect(() => {
@@ -97,8 +102,23 @@ export function DataPanel(props: {
       <ExternalIcon width={11} height={11} />
     </span>
   );
-  const headOf = (status: string, durationMs: number | undefined, extra?: ReactNode, d?: StepData) => (
-    <Head id={actionId} type={type} status={status} durationMs={durationMs} data={d} retries={props.workflow.actions?.find((a) => a.id === actionId)?.retry?.attempts} extra={extra} runLink={runLink} />
+  const headOf = (status: string, durationMs: number | undefined, extra?: ReactNode, d?: StepData, open?: ReactNode) => (
+    <Head
+      id={actionId}
+      type={type}
+      status={status}
+      durationMs={durationMs}
+      data={d}
+      retries={props.workflow.actions?.find((a) => a.id === actionId)?.retry?.attempts}
+      extra={extra}
+      call={props.call}
+      runLink={
+        <>
+          {open}
+          {runLink}
+        </>
+      }
+    />
   );
   const ran = (steps?.steps ?? []).filter((s) => s.status !== "skipped").map((s) => s.actionId);
   // The incoming and outgoing links of the step with their results (mockup E23d).
@@ -223,12 +243,24 @@ export function DataPanel(props: {
   });
   // A step with several incoming links (or a loop link) names the link that started it (mockup E23d, state join).
   const by = base.startedBy !== undefined ? props.links?.links.get(base.startedBy) : undefined;
+  // A composite action of the project: its steps with the data of this execution or entry (mockup E44a, state inner).
+  const openCall = summary.calls && props.onOpenCall && type.startsWith("project.") && (
+    <button
+      type="button"
+      title="Open the composite action with the data of its steps in this run"
+      onClick={() => props.onOpenCall!(actionId, type, base.run, entryNo ?? (entries.length > 0 ? (failedEntry ?? 1) : 0))}
+      className={smallButton}
+    >
+      <CompositeIcon width={12} height={12} />
+      Open definition
+    </button>
+  );
   const byText = by && `${by.from} → ${by.to}`;
   const joined = incoming.length > 1 || incoming.some((o) => o.loop);
   const join = effectiveJoin(action?.join, props.defaultJoin);
   return box(
     <>
-      {headOf(base.status, base.durationMs, [extra, byText && `started by ${byText}`].filter(Boolean).join(" · ") || undefined, shown ?? base)}
+      {headOf(base.status, base.durationMs, [extra, byText && `started by ${byText}`].filter(Boolean).join(" · ") || undefined, shown ?? base, openCall)}
       {joined && (
         <div data-testid="incoming-links" className="shrink-0 border-b border-border px-3 pt-1.5 pb-2">
           <div className="flex h-5.5 items-center gap-2 text-2xs text-muted-foreground">
@@ -298,19 +330,20 @@ const joinText: Record<string, string> = {
 };
 
 /** Loads the data of an execution or entry of a step; the last one stays while the next loads. */
-function useStep(runId: string | null, action: string | null, run?: number, entry?: number): StepData | null {
+function useStep(runId: string | null, action: string | null, run?: number, entry?: number, chain?: CallRef[]): StepData | null {
   const [data, setData] = useState<StepData | null>(null);
+  const call = callParam(chain ?? []);
   useEffect(() => {
     if (!runId || !action) return setData(null);
     let live = true;
-    fetchStep(runId, action, run, entry).then(
+    fetchStep(runId, action, run, entry, chain).then(
       (d) => live && setData(d),
       () => live && setData(null),
     );
     return () => {
       live = false;
     };
-  }, [runId, action, run, entry]);
+  }, [runId, action, run, entry, call]); // eslint-disable-line react-hooks/exhaustive-deps -- chain is in call
   return data;
 }
 
@@ -326,7 +359,17 @@ function Empty(props: { icon: ReactNode; title: string; children?: ReactNode; wi
   );
 }
 
-function Head(props: { id: string; type: string; status: string; durationMs?: number; data?: StepData; retries?: number; extra?: ReactNode; runLink: ReactNode }) {
+function Head(props: {
+  id: string;
+  type: string;
+  status: string;
+  durationMs?: number;
+  data?: StepData;
+  retries?: number;
+  extra?: ReactNode;
+  call?: { action: string; type: string };
+  runLink: ReactNode;
+}) {
   const d = useCatalog("workflow").get(props.type);
   const [text, cls] = statusChip[props.status] ?? statusChip.cancelled;
   const attempts = props.data?.attempts ?? 0;
@@ -339,6 +382,11 @@ function Head(props: { id: string; type: string; status: string; durationMs?: nu
       <span className="flex items-baseline gap-1.5">
         <b className="font-semibold">{props.id}</b>
         <span className="font-mono text-2xs text-muted-foreground">{props.type}</span>
+        {props.call && (
+          <span data-testid="data-call" className="font-mono text-2xs text-muted-foreground">
+            · in <b className="text-foreground">{props.call.action}</b> ({props.call.type})
+          </span>
+        )}
       </span>
       <span className="flex items-center gap-2 text-xs text-muted-foreground">
         <span data-testid="data-status" className={`inline-flex h-5 items-center rounded-full px-2 text-2xs font-semibold ${cls}`}>

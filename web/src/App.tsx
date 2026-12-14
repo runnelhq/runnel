@@ -18,6 +18,7 @@ import { Palette, type PaletteTarget } from "./components/Palette";
 import { ReferencePanel, type ReferenceAction, type ReferenceTarget } from "./components/ReferencePanel";
 import { reloadReference } from "./expressions";
 import { missingIn, missingSecrets, openFileEvent, useSecrets, useVariables } from "./reference";
+import { openCallEvent, type CallView } from "./calls";
 import { ResizeHandle, Splitter, useExplorerHeight } from "./components/Splitter";
 import { PanelsContext, PropertiesWidth, useLayoutWidths, usePanels } from "./panels";
 import { LayoutSwitches } from "./components/LayoutSwitches";
@@ -72,6 +73,8 @@ export function App(props: { openFirst?: string }) {
   const triggers = useTriggers(`${epoch}:${varsKey}`);
   // A run of the history to open on the canvas, and a filter for the list of runs (S26e2).
   const [showRun, setShowRun] = useState<{ path: string; id: string; seq: number } | null>(null);
+  // A call of a composite action to show in its file, from the tab "Data" (mockup E44a, state inner).
+  const [showCall, setShowCall] = useState<(CallView & { seq: number }) | null>(null);
   const [runsRequest, setRunsRequest] = useState<{ filter: { path?: string }; seq: number } | null>(null);
   const [dirty, setDirty] = useState<Set<string>>(new Set());
   // Files with unsaved changes waiting for "Save changes?", one after the other (E21).
@@ -191,6 +194,15 @@ export function App(props: { openFirst?: string }) {
     const onOpen = (e: Event) => open((e as CustomEvent<string>).detail);
     window.addEventListener(openFileEvent, onOpen);
     return () => window.removeEventListener(openFileEvent, onOpen);
+  }, [open]);
+  useEffect(() => {
+    const onCall = (e: Event) => {
+      const v = (e as CustomEvent<CallView>).detail;
+      open(v.path);
+      setShowCall((c) => ({ ...v, seq: (c?.seq ?? 0) + 1 }));
+    };
+    window.addEventListener(openCallEvent, onCall);
+    return () => window.removeEventListener(openCallEvent, onCall);
   }, [open]);
   // Requests of the reference go to their file, which opens if needed.
   const onReferenceAction = useCallback(
@@ -439,6 +451,7 @@ export function App(props: { openFirst?: string }) {
                       files={files}
                       onOpenFile={open}
                       showRun={showRun?.path === path ? showRun : null}
+                      showCall={showCall?.path === path ? showCall : null}
                       initialView={views[path]}
                       onView={onView}
                       onRunsOf={(p) => {

@@ -304,6 +304,11 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
           </div>
         </div>
       </div>
+      {props.innerOf && (
+        <p data-testid="inner-hint" className="mx-4 mt-0 mb-2 text-2xs text-muted-foreground">
+          Inner step of <b className="text-foreground">{props.innerOf}</b> in the run; the fields are those of the file, the values of the run are in the tab “Data”.
+        </p>
+      )}
       {d && isComposite(action.type) && (
         <p data-testid="composite-hint" className="mx-4 mt-0 mb-2 text-2xs text-muted-foreground">
           Composite action {d.plugin ? `of plugin ${compositeSource(d)}` : "of this project"} ·{" "}

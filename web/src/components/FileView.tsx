@@ -33,6 +33,11 @@ import { noFiles, type FileHandle, type View } from "./fileview/types";
 import { useCanvasEdits } from "./fileview/useCanvasEdits";
 import { useDocument, useValidation } from "./fileview/useDocument";
 import { useFileRun } from "./fileview/useFileRun";
+import { useCallView } from "./fileview/useCallView";
+import { CallBar } from "./fileview/CallBar";
+import { openCall, type CallView } from "../calls";
+import { compositeFile } from "../catalog";
+import type { CallRef } from "../stepdata";
 import { usePluginFile } from "./fileview/usePluginFile";
 import { usePreview } from "./fileview/usePreview";
 import { useReference } from "./fileview/useReference";
@@ -88,6 +93,8 @@ export function FileView(props: {
   variableWarning?: { count: number; text: string } | null;
   /** A run of the run history to show on the canvas (S26e2); seq changes with every request. */
   showRun?: { id: string; seq: number } | null;
+  /** A call of this composite action in a run to show on its canvas (mockup E44a, state inner); seq changes with every request. */
+  showCall?: (CallView & { seq: number }) | null;
   /** Opens the list of runs filtered by this file. */
   onRunsOf?: (path: string) => void;
   /** The remembered view of the tab (mockup E35), and where changes of the view go. */
@@ -141,6 +148,9 @@ export function FileView(props: {
   const catalogVersion = useCatalogVersion();
   const { validation, checking } = useValidation(editsText && !isDoc, path, doc?.text, catalogVersion);
   const graph = useMemo(() => graphOf(validation), [validation]);
+  // A composite action can show a call from a run with the data of its steps (mockup E44a, state inner).
+  const call = useCallView({ request: isAction ? props.showCall : null, graph, epoch, selection, setSelection, setBottomTab });
+  const inner = !!call.view;
   const steps = graphKind === "pipeline" ? "transforms" : "actions";
   const hasCanvas = isGraph || isDoc || isForm;
   // The properties are shown or hidden for all files (mockup E30).
@@ -155,7 +165,7 @@ export function FileView(props: {
     properties: isGraph && !!graph && view === "canvas",
     bottomTab,
     setBottomTab,
-    available: (t) => (t === "preview" ? false : t === "data" ? graphKind === "workflow" && !isAction : t !== "log" || (isGraph && !isAction)),
+    available: (t) => (t === "preview" ? false : t === "data" ? graphKind === "workflow" && (!isAction || inner) : t !== "log" || (isGraph && !isAction)),
   });
   const onView = props.onView;
   useEffect(() => {
@@ -212,6 +222,16 @@ export function FileView(props: {
     endPreview,
   });
   const { run, shownRun, linkResults, showLink, showData, requestRun, proceedRun, unsavedAsk } = runs;
+  // "Open definition" in the tab "Data": the file of the composite action with this call of the run.
+  const openInner = useCallback(
+    (chain: CallRef[], actionId: string, type: string, n: number, entry: number) => {
+      const from = call.view ?? (shownRun && { runId: shownRun.id, workflow: path, environment: shownRun.environment, started: shownRun.started });
+      if (!from) return;
+      const { runId, workflow, environment, started } = from;
+      openCall({ path: compositeFile(type), runId, workflow, environment, started, chain: [...chain, { action: actionId, run: n, entry }] });
+    },
+    [call.view, shownRun, path],
+  );
   const openExpression = useCallback((index: number) => {
     setSelection({ actions: [], links: [index] });
     setPanel(true);
@@ -307,6 +327,7 @@ export function FileView(props: {
           onHide={runs.hideRun}
         />
       )}
+      {isAction && view === "canvas" && <CallBar call={call} onOpenRuns={(w) => props.onRunsOf?.(w)} />}
       <div className="flex min-h-0 flex-1">
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {!doc ? (
@@ -398,10 +419,10 @@ export function FileView(props: {
             onSelect={onSelect}
             selection={selection}
             problemsInPanel={showPanel}
-            run={preview?.result && graph ? previewRun(preview.result, graph, preview.upTo) : shownRun}
-            stepData={preview ? undefined : runs.stepData}
-            onShowData={showData}
-            links={preview ? null : linkResults}
+            run={inner ? call.run : preview?.result && graph ? previewRun(preview.result, graph, preview.upTo) : shownRun}
+            stepData={inner ? call.stepData : preview ? undefined : runs.stepData}
+            onShowData={inner ? call.showData : showData}
+            links={inner ? call.linkResults : preview ? null : linkResults}
             card={runs.cardRequest}
             onOpenExpression={editable ? openExpression : undefined}
             preview={preview ? { upTo: preview.upTo, limit: preview.limit, onClose: endPreview } : null}
@@ -424,6 +445,8 @@ export function FileView(props: {
             startPreview={startPreview}
             endPreview={endPreview}
             runs={runs}
+            call={isAction ? { state: call, type: `project.${blockName(path)}` } : null}
+            onOpenCall={openInner}
             onShowInLog={showInLog}
             onOpenRuns={() => props.onRunsOf?.(path)}
             problems={validation?.problems ?? []}
@@ -468,8 +491,9 @@ export function FileView(props: {
           selected={selection}
           problems={validation?.problems ?? []}
           focus={focusField}
-          run={shownRun}
-          links={linkResults}
+          run={inner ? null : shownRun}
+          links={inner ? null : linkResults}
+          innerOf={call.view?.chain.at(-1)?.action}
           onShowLink={showLink}
           onShowInLog={showInLog}
           onShowData={graphKind === "workflow" && !isAction ? showData : undefined}

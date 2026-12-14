@@ -285,3 +285,66 @@ test("shows runs without data and output cut to the limit", async ({ page }) => 
   await data(page).getByRole("button", { name: "Show in Log" }).click();
   await expect(page.getByRole("log", { name: "Run log" })).toBeVisible();
 });
+
+// The inner steps of a composite action (#679, mockup E44a, state inner): "Open definition" in the
+// tab "Data" opens the block with the call of the run; the bar above its canvas chooses the call
+// (entries of forEach), the tab "Data" shows the data of the inner steps, "Close run" ends it.
+test("shows the data of the steps inside a composite action", async ({ page, request }) => {
+  const files: Record<string, string> = {
+    "actions/e2e-echo.action.yaml":
+      "apiVersion: runnel/v1\nkind: Action\nlabel: E2E Echo\nwith:\n  name: { required: true }\nactions:\n  - { id: start, type: core.start }\n" +
+      '  - id: say\n    type: core.script\n    with:\n      params: { name: "{{ with.name }}" }\n      script: |\n        return { echo: "hello " + params.name };\n' +
+      "links:\n  - { from: start, to: say }\n",
+    "workflows/calls.workflow.yaml":
+      "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n  - { id: one, type: project.e2e-echo, with: { name: Ada } }\n" +
+      '  - { id: each, type: project.e2e-echo, forEach: "{{ [\\"Bo\\", \\"Cy\\"] }}", with: { name: "{{ row }}" } }\n' +
+      "links:\n  - { from: start, to: one }\n  - { from: one, to: each }\n",
+  };
+  for (const [p, body] of Object.entries(files)) {
+    expect((await request.put(`/api/v1/files/${p}`, { headers: { "If-Match": "*" }, data: body })).ok()).toBe(true);
+  }
+  await page.goto("/");
+  await page.getByRole("tree").getByText("calls.workflow.yaml", { exact: true }).click();
+  await expect(node(page, "one")).toBeVisible();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("dialog", { name: "Run calls.workflow.yaml" }).getByRole("button", { name: "Run" }).click();
+  await expect(page.getByTestId("log-status")).toContainText("✔ Succeeded", { timeout: 10_000 });
+
+  // A step with a composite action: "Open definition" with the run.
+  await page.getByTestId("data-sign-one").click();
+  await expect(page.getByTestId("data-head")).toContainText("project.e2e-echo");
+  await data(page).getByRole("button", { name: "Open definition" }).click();
+  await expect(page.getByRole("tab", { name: /e2e-echo\.action\.yaml/ })).toHaveAttribute("aria-selected", "true");
+  const bar = page.getByTestId("call-bar");
+  await expect(bar).toContainText("calls.workflow.yaml");
+  await expect(bar).toContainText("one");
+  await expect(bar.getByLabel("Call")).toBeDisabled();
+
+  // Status and data sign at the inner steps; their data in the tab "Data".
+  await expect(page.getByTestId("data-sign-say")).toBeVisible();
+  await page.getByTestId("data-sign-say").click();
+  await expect(page.getByTestId("data-head")).toContainText("say");
+  await expect(page.getByTestId("data-call")).toContainText("in one (project.e2e-echo)");
+  await expect(page.getByTestId("data-input").getByTestId("input-params.name")).toContainText('"Ada"');
+  await expect(page.getByTestId("data-input").getByTestId("input-params.name")).toContainText("{{ with.name }}");
+  await expect(page.getByTestId("data-output")).toContainText("hello Ada");
+  await expect(page.getByTestId("inner-hint")).toContainText("Inner step of one in the run");
+
+  // forEach: one call per entry, chosen above the canvas.
+  await page.getByRole("tab", { name: /calls\.workflow\.yaml/ }).click();
+  await page.getByTestId("data-sign-each").click();
+  await data(page).getByRole("button", { name: "Open definition" }).click();
+  await expect(bar).toContainText("each");
+  const pick = bar.getByLabel("Call");
+  await expect(pick).toHaveValue("0");
+  await expect(pick.locator("option")).toHaveText(["1 of 2 – entry 1", "2 of 2 – entry 2"]);
+  await page.getByTestId("data-sign-say").click();
+  await expect(page.getByTestId("data-output")).toContainText("hello Bo");
+  await pick.selectOption("1");
+  await expect(page.getByTestId("data-output")).toContainText("hello Cy");
+
+  // Close run: the block without the run.
+  await bar.getByRole("button", { name: "Close run" }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByTestId("data-sign-say")).toHaveCount(0);
+});

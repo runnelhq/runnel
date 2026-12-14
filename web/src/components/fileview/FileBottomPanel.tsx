@@ -3,13 +3,16 @@ import type { GraphKind } from "../../workflow";
 import { BottomPanel } from "../BottomPanel";
 import { DataPanel } from "../DataPanel";
 import { PreviewPanel } from "../PreviewPanel";
+import type { CallRef } from "../../stepdata";
 import type { Setter } from "./types";
+import type { CallViewState } from "./useCallView";
 import type { FileRun } from "./useFileRun";
 import type { Preview } from "./usePreview";
 
 /**
  * The panel below the canvas with its tabs: problems, log, the data preview of a pipeline (S44)
- * and the data of each step of a workflow (mockup E23).
+ * and the data of each step of a workflow (mockup E23), also of the steps inside a call of a composite
+ * action (mockup E44a, state inner).
  */
 export function FileBottomPanel({
   graphKind,
@@ -21,6 +24,8 @@ export function FileBottomPanel({
   onShowInLog,
   onOpenRuns,
   defaultJoin,
+  call,
+  onOpenCall,
   ...rest
 }: Omit<ComponentProps<typeof BottomPanel>, "preview" | "data"> & {
   graphKind: GraphKind | null;
@@ -33,9 +38,15 @@ export function FileBottomPanel({
   onOpenRuns: () => void;
   /** settings.defaultJoin of project.yaml (mockup E26). */
   defaultJoin?: string;
+  /** A composite action showing a call from a run: its steps replace those of the run of the file. */
+  call?: { state: CallViewState; type: string } | null;
+  onOpenCall: (chain: CallRef[], actionId: string, type: string, run: number, entry: number) => void;
 }) {
   const graph = rest.workflow;
-  const { shownRun, dataAction } = runs;
+  const inner = call?.state.view ? call.state : null;
+  const shownRun = inner ? inner.run : runs.shownRun;
+  const dataAction = inner ? inner.dataAction : runs.dataAction;
+  const chain = inner?.chain ?? [];
   return (
     <BottomPanel
       {...rest}
@@ -62,20 +73,23 @@ export function FileBottomPanel({
           : null
       }
       data={
-        graphKind === "workflow" && graph
+        (graphKind === "workflow" || inner) && graph
           ? {
               failed: !!dataAction && shownRun?.actions[dataAction]?.status === "failed",
               following: !!shownRun,
+              inner: !!inner,
               content: (
                 <DataPanel
                   workflow={graph}
                   defaultJoin={defaultJoin}
                   run={shownRun}
-                  steps={runs.stepsOfRun}
-                  links={runs.linkResults}
-                  onShowLink={runs.showLink}
+                  steps={inner ? inner.steps : runs.stepsOfRun}
+                  links={inner ? inner.linkResults : runs.linkResults}
+                  onShowLink={inner ? undefined : runs.showLink}
                   actionId={dataAction}
-                  onSelect={runs.showData}
+                  onSelect={inner ? inner.showData : runs.showData}
+                  call={inner && call ? { chain, action: chain[chain.length - 1].action, type: call.type } : undefined}
+                  onOpenCall={(id, type, run, entry) => onOpenCall(chain, id, type, run, entry)}
                   onRun={() => runs.requestRun(false)}
                   onShowInLog={onShowInLog}
                   onOpenRuns={onOpenRuns}

@@ -96,7 +96,8 @@ export function BottomPanel(props: {
   /** The data preview of a pipeline (S44): its content, whether it failed, and how to end it. */
   preview?: { content: ReactNode; failed: boolean; onClose: () => void } | null;
   /** The data of the chosen step in the last run of a workflow (mockup E23): its content and whether that step failed. */
-  data?: { content: ReactNode; failed: boolean; following: boolean } | null;
+  /** inner: the data of a step inside a call of a composite action (mockup E44a, state inner). */
+  data?: { content: ReactNode; failed: boolean; following: boolean; inner?: boolean } | null;
   problems: Problem[];
   tab: BottomTab | null;
   onTab: (tab: BottomTab | null) => void;
@@ -191,7 +192,9 @@ export function BottomPanel(props: {
           }}
         />
       )}
-      {props.data?.following && tab === "data" && <span className="ml-auto text-2xs text-muted-foreground">Follows the selection on the canvas</span>}
+      {props.data?.following && tab === "data" && (
+        <span className="ml-auto text-2xs text-muted-foreground">{props.data.inner ? "Inner step of the run · follows the selection" : "Follows the selection on the canvas"}</span>
+      )}
       {tab === "search" && <CloseSearch />}
       {props.preview && tabButton("preview", "Preview", props.preview.failed && failedMark)}
       {props.preview && (

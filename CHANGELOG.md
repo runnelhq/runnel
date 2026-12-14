@@ -28,6 +28,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Innere Schritte von Bausteinen in der API:** `GET /api/v1/runs/{id}/steps` und `/steps/{action}` nehmen
   `call=<action>[:<lauf>[:<eintrag>]]` und liefern die Daten der Schritte im Inhalt einer Action `project.<name>` aus
   dem letzten Lauf des Editors, verschachtelt mit `/` (#678).
+- **Innere Schritte von Bausteinen im Editor:** Im Tab „Data“ eines Schritts `project.<name>` öffnet „Open definition“
+  den Baustein mit dem Lauf: Status und Daten an seinen Schritten, Eingabe und Ausgabe im Tab „Data“, über dem Canvas
+  die Auswahl des Aufrufs (Ausführungen, Einträge von `forEach`) und „Close run“ (#679).
 
 ## v1.0.0 – 2026-12-13
 
