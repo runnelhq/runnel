@@ -16,6 +16,8 @@ import (
 
 	"github.com/goccy/go-yaml"
 
+	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/composite"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/plugin"
 	"github.com/runnelhq/runnel/internal/plugintrust"
@@ -27,6 +29,9 @@ import (
 // API answers the requests for plugins; create it with its fields set.
 type API struct {
 	Proj *project.Folder
+	// Registry holds the built-in actions: their schemas tell which fields of the
+	// composite actions of a plugin name a connection (nil: none known).
+	Registry *action.Registry
 	// Info and Warn write to the server log.
 	Info, Warn func(string)
 }
@@ -62,7 +67,10 @@ type Info struct {
 	Service *Approval `json:"service,omitempty"`
 	// Types are those of describe, only for a trusted plugin that started.
 	Types *Types `json:"types,omitempty"`
-	Uses  []Use  `json:"uses"`
+	// Composite is what the composite actions of the plugin use, read from their
+	// files in every state (S129b); absent without such actions.
+	Composite *composite.Usage `json:"composite,omitempty"`
+	Uses      []Use            `json:"uses"`
 }
 
 // Approval is a stored approval; Current is false if the plugin changed since.
@@ -135,6 +143,9 @@ func (a *API) infoOf(r *http.Request, p *model.Plugin, store plugintrust.Store, 
 		Folder: a.Proj.Relative(p.Dir), Executable: p.Executable, Args: p.Args, Uses: []Use{}}
 	info.Program, _ = p.ExecutableFor("")
 	info.Files, info.Bytes, _ = plugintrust.Size(p.Dir)
+	if u, ok, err := plugin.Uses(p, a.Registry); err == nil && ok {
+		info.Composite = &u
+	}
 	for _, u := range uses {
 		if u.Type == p.Namespace || strings.HasPrefix(u.Type, p.Namespace+".") || strings.HasPrefix(u.Type, p.Namespace+"-") {
 			info.Uses = append(info.Uses, u)

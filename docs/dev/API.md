@@ -811,7 +811,9 @@ GET /api/v1/plugins
           "types": { "actions": [ { "type": "iban.check", "label": "Check IBAN", "description": "…" } ],
                      "transforms": [ … ], "connectionTypes": [ … ] },
           "uses": [ { "file": "workflows/sync.workflow.yaml", "kind": "action", "id": "verify", "type": "iban.check" },
-                    { "file": "connections/bank.connection.yaml", "kind": "connection", "id": "bank", "type": "iban-registry" } ] } ],
+                    { "file": "connections/bank.connection.yaml", "kind": "connection", "id": "bank", "type": "iban-registry" } ],
+          "composite": { "types": [ "core.start", "http.request" ], "highlighted": [],
+                         "hosts": [ "openiban.com" ], "callerHosts": false } } ],
         "serviceApprovals": true, "canTrust": true }
 ```
 
@@ -822,6 +824,7 @@ GET /api/v1/plugins
 | `user`, `service` | gespeicherte Freigabe des Kontos bzw. des Windows-Dienstes; `current: false`, wenn sich das Plugin seitdem geändert hat; fehlt ohne Freigabe |
 | `program`, `executable` | Programm für diesen Rechner bzw. wie in `<name>.plugin.yaml`; beide fehlen bei einem Plugin nur mit zusammengesetzten Actions (ADR 0034) |
 | `types` | Typen aus `describe`, nur bei `trusted`, dazu unter `actions` die zusammengesetzten Actions aus dem Plugin-Ordner. Runnel startet dafür freigegebene Plugins mit Programm, deren Typen noch nicht zwischengespeichert sind; andere startet es nie |
+| `composite` | nur bei einem Plugin mit zusammengesetzten Actions, in jedem Zustand (auch ohne Freigabe), aus ihren Dateien gelesen (S129b): `types` der Schritte im Inhalt, davon `highlighted` die, die Programme oder Code ausführen oder mit Dateien arbeiten (`shell.*`, `core.script`, `file.*`, `archive.*`), `hosts` (feste Hosts der Adressen) und `callerHosts` (ein Host kommt vom Aufrufer, aus `with:` oder einer Connection); siehe [PLUGINS.md](PLUGINS.md#zusammengesetzte-actions) |
 | `uses` | Schritte und Connections mit Typen des Plugins, aus den Dateien des Projekts gelesen, ohne das Plugin zu starten |
 | `serviceApprovals` | es gibt Freigaben für den Windows-Dienst (Windows) |
 | `canTrust` | der Editor darf freigeben; `false`, wenn Runnel als Windows-Dienst läuft |

@@ -109,3 +109,19 @@ func readBlocks(p *model.Plugin, e *entry) {
 		e.desc.Actions = append(e.desc.Actions, d)
 	}
 }
+
+// Uses returns what the composite actions of the plugin p use (types, hosts), read from
+// its files without loading them, so that it can be shown before p is trusted (ADR
+// 0034); reg gives the schemas of the built-in types. ok is false without composite
+// actions; files with errors are left out (they cannot run).
+func Uses(p *model.Plugin, reg *action.Registry) (u composite.Usage, ok bool, err error) {
+	blocks, err := model.ScanPlugin(p.Dir)
+	if err != nil {
+		return u, false, err
+	}
+	cs, _, err := blocks.LoadCompositeActions()
+	if err != nil || len(cs) == 0 {
+		return u, false, err
+	}
+	return composite.Uses(cs, reg), true, nil
+}

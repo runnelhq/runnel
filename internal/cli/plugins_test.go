@@ -178,3 +178,52 @@ func TestPluginValidateAndRun(t *testing.T) {
 		t.Errorf("run trusted: %d\n%s%s", code, out, errOut)
 	}
 }
+
+// A plugin with composite actions only: runnel plugins and the approval show what they
+// use, read from the files before the plugin is trusted (S129b).
+func TestPluginsCompositeUsage(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\n")
+	writeFile(t, filepath.Join(dir, "plugins", "graph", "graph.plugin.yaml"), "kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: graph\n")
+	writeFile(t, filepath.Join(dir, "plugins", "graph", "actions", "upload.action.yaml"), `apiVersion: runnel/v1
+kind: Action
+label: Upload
+with:
+  path: { required: true }
+actions:
+  - { id: start, type: core.start }
+  - { id: zip, type: archive.zip, with: { source: "{{ with.path }}", target: out.zip } }
+  - { id: put, type: http.request, with: { url: "https://graph.microsoft.com/v1.0/{{ with.path }}", method: PUT } }
+links:
+  - { from: start, to: zip }
+  - { from: zip, to: put }
+`)
+	code, out, errOut := run(t, "plugins", dir)
+	want := "NAME   VERSION  NAMESPACE  PROGRAM                     STATUS\n" +
+		"graph  1.0.0    graph      – (composite actions only)  not trusted\n\n" +
+		"Composite actions of graph (read from their files):\n" +
+		"  uses:    archive.zip (!), core.start, http.request\n" +
+		"  hosts:   graph.microsoft.com\n" +
+		"  (!) runs programs or code or works with files\n"
+	if code != 0 || out != want {
+		t.Errorf("plugins: %d %s\n got:\n%s\nwant:\n%s", code, errOut, out, want)
+	}
+
+	code, out, _ = run(t, "plugins", "--json", dir)
+	if code != 0 || !strings.Contains(out, `"highlighted": [
+          "archive.zip"
+        ]`) || strings.Contains(out, `"program"`) || strings.Contains(out, `"types": [
+        {`) {
+		t.Errorf("plugins --json: %d\n%s", code, out)
+	}
+
+	var buf bytes.Buffer
+	if err := trustPlugins(&buf, strings.NewReader("n\n"), dir, pluginsOptions{}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"  program: – (composite actions only)\n", "  uses:    archive.zip (!), core.start, http.request\n", "  hosts:   graph.microsoft.com\n", "Plugin graph is not trusted."} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("missing %q in\n%s", want, buf.String())
+		}
+	}
+}

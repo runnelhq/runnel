@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/runnelhq/runnel/internal/composite"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
@@ -81,6 +82,12 @@ func TestCLIOutputGoldens(t *testing.T) {
 		"cli-health.golden.json":      report,
 		"cli-version.golden.json": version.Info{Version: "v1.0.0", Commit: "0123456789ab", Date: "2026-12-15T08:00:00Z",
 			Modified: true, GoVersion: "go1.26.12", OS: "windows", Arch: "amd64"},
+		// runnel plugins --json: a trusted plugin with a program and composite actions.
+		"cli-plugins.golden.json": pluginList{[]pluginEntry{{Name: "graph", Version: "1.2.0", Namespace: "graph",
+			Program: "bin/graph.exe", Status: "trusted", Error: "describe: timeout",
+			Types: []pluginType{{Type: "graph.send", Kind: "action", Description: "Sends a message"}},
+			Composite: &composite.Usage{Types: []string{"core.start", "http.request", "shell.run"},
+				Highlighted: []string{"shell.run"}, Hosts: []string{"graph.microsoft.com"}, CallerHosts: true}}}},
 		"cli-service-install.golden.json": installResult{Name: "runnel", Project: `D:\flows`, Created: true, Changed: true,
 			Changes: []string{"account"}, Restarted: true, State: "running"},
 		"cli-service-status.golden.json": serviceStatus{Name: "runnel", DisplayName: "Runnel", Description: "Runnel triggers",

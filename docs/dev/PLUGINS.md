@@ -92,6 +92,9 @@ runnel plugins untrust D:\flows --plugin iban
   `changed since trusted` oder `not trusted`.
 - `runnel plugins trust` zeigt Name, Version, Namensraum, Ordner, Programm und den **Hash des Ordners** und fragt je
   Plugin nach. `--plugin <name>` wählt einzelne, `--yes` gibt ohne Rückfrage frei (für Skripte).
+- Bringt ein Plugin [zusammengesetzte Actions](#zusammengesetzte-actions) mit, zeigen beide Befehle schon **vor der
+  Freigabe**, was sie nutzen (siehe dort). `runnel plugins --json` gibt die Liste als JSON aus
+  (`{"plugins": [{"name", "version", "namespace", "program", "status", "types", "error", "composite"}]}`).
 - **Hash:** SHA-256 über alle Dateien des Plugin-Ordners (Pfad, Länge, Inhalt). Jede Änderung, z. B. ein neues
   Programm nach einem Update, hebt die Freigabe auf; danach erneut `trust`. Verknüpfungen im Ordner sind nicht
   erlaubt; höchstens 1 GB und 10.000 Dateien.
@@ -225,6 +228,24 @@ requires: ">=1.1"           # ältere Versionen kennen Plugins ohne Programm nic
   Programms, und die Datei bekommt einen Fehler.
 - Secrets, Variablen und Umgebungsvariablen sieht ein Baustein nicht; Werte kommen nur über `with:` vom Aufrufer,
   Secrets nur in Feldern mit `format: secret` (maskiert).
+
+**Was die Bausteine nutzen** (S129b): `runnel plugins`, `runnel plugins trust` und der Editor
+([`GET /plugins`](API.md#plugins), Feld `composite`) lesen die Bausteine aus ihren Dateien, ohne Freigabe und ohne
+etwas zu starten, und zeigen:
+
+```text
+Composite actions of graph (read from their files):
+  uses:    archive.zip (!), core.start, http.request
+  hosts:   graph.microsoft.com, host from the caller
+  (!) runs programs or code or works with files
+```
+
+- `uses`: die Typen der Schritte im Inhalt. Hervorgehoben (`(!)`) sind `shell.*`, `core.script`, `file.*` und
+  `archive.*`: Sie starten Programme, führen Code aus oder arbeiten mit Dateien.
+- `hosts`: die festen Hosts der Adressen in den Dateien (`url` von `http.request`), z. B. `graph.microsoft.com` aus
+  `https://graph.microsoft.com/v1.0/{{ with.path }}`. Steht der Host in einem Ausdruck (`{{ with.url }}`) oder kommt er
+  aus einer Connection (unter `with:`), heißt es „host from the caller“. Die Angabe ist ein Hinweis zur Prüfung vor der
+  Freigabe; beim Lauf erzwingt Runnel sie nicht.
 
 ## Transforms
 

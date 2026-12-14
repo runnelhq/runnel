@@ -2,20 +2,18 @@ package cli
 
 import (
 	"bufio"
-	"context"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/plugin"
 	"github.com/runnelhq/runnel/internal/plugintrust"
@@ -29,6 +27,7 @@ type pluginsOptions struct {
 }
 
 func newPluginsCommand() *cobra.Command {
+	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "plugins [project-dir]",
 		Short: "List the plugins of a project and whether they are trusted on this computer",
@@ -37,12 +36,15 @@ func newPluginsCommand() *cobra.Command {
 			"(ADR 0019, ADR 0032). A plugin is a program that runs with the\n" +
 			"rights of Runnel; it only starts once it is trusted on this computer for this project\n" +
 			"(\"runnel plugins trust\"). Any change in its folder voids the approval. Trusted plugins\n" +
-			"are started to list the types they offer.",
+			"are started to list the types they offer. For composite actions (<name>.action.yaml in\n" +
+			"the folder of a plugin) it shows the types and fixed hosts they use, also before the\n" +
+			"plugin is trusted.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return listPlugins(cmd.Context(), cmd.OutOrStdout(), dirArg(args))
+			return listPlugins(cmd.Context(), cmd.OutOrStdout(), dirArg(args), asJSON)
 		},
 	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the plugins as JSON")
 	var o pluginsOptions
 	trust := &cobra.Command{
 		Use:   "trust [project-dir]",
@@ -119,67 +121,6 @@ func trustStore() (plugintrust.Store, error) {
 	return plugintrust.DefaultStore(winsvc.TrustDir())
 }
 
-func listPlugins(ctx context.Context, out io.Writer, dir string) error {
-	root, plugins, err := projectPlugins(out, dir, nil)
-	if err != nil {
-		return err
-	}
-	if len(plugins) == 0 {
-		_, _ = fmt.Fprintf(out, "No plugins in %s.\n", displayPath(root))
-		return nil
-	}
-	store, err := trustStore()
-	if err != nil {
-		return err
-	}
-	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "NAME\tVERSION\tNAMESPACE\tPROGRAM\tSTATUS")
-	var trusted []*model.Plugin
-	for _, p := range plugins {
-		program, ok := p.ExecutableFor("")
-		switch {
-		case !p.HasProgram():
-			program = "– (composite actions only)"
-		case !ok:
-			program = "– (none for " + runtime.GOOS + ")"
-		}
-		status := statusText(store, root, p)
-		if strings.HasPrefix(status, string(plugintrust.Trusted)) {
-			trusted = append(trusted, p)
-		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", p.Name, p.Version, p.Namespace, program, status)
-	}
-	if err := tw.Flush(); err != nil {
-		return err
-	}
-	// Trusted plugins are started to show their types (describe, S49b1); their composite
-	// actions are read from their folders (ADR 0034).
-	for _, p := range trusted {
-		_, _ = fmt.Fprintf(out, "\nTypes of %s:\n", p.Name)
-		plugin.Forget(p) // started again, not from a cache of this process
-		types, hint := plugin.Types(ctx, root, p, store)
-		if hint != "" {
-			_, _ = fmt.Fprintf(out, "  error: %s\n", hint)
-			continue
-		}
-		tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-		for _, d := range types.Actions {
-			_, _ = fmt.Fprintf(tw, "  %s\taction\t%s\n", d.Type, d.Description)
-		}
-		for _, d := range types.Transforms {
-			_, _ = fmt.Fprintf(tw, "  %s\ttransform\t%s\n", d.Type, d.Description)
-		}
-		for _, c := range types.Connections {
-			_, _ = fmt.Fprintf(tw, "  %s\tconnection\t%s\n", c.Type, c.Description)
-		}
-		if len(types.Actions)+len(types.Transforms)+len(types.Connections) == 0 {
-			_, _ = fmt.Fprintln(tw, "  (none)")
-		}
-		_ = tw.Flush()
-	}
-	return nil
-}
-
 // statusText describes the approval of a plugin for the list.
 func statusText(store plugintrust.Store, root string, p *model.Plugin) string {
 	st, err := store.Check(root, p.Name, p.Dir)
@@ -222,9 +163,11 @@ func trustPlugins(out io.Writer, in io.Reader, dir string, o pluginsOptions, now
 			_, _ = fmt.Fprintf(out, "Plugin %s is already trusted.\n", p.Name)
 			continue
 		}
-		program, _ := p.ExecutableFor("")
-		_, _ = fmt.Fprintf(out, "Plugin %s %s (namespace %s)\n  folder:  %s\n  program: %s %s\n  hash:    %s\n",
-			p.Name, p.Version, p.Namespace, displayPath(p.Dir), program, strings.Join(p.Args, " "), st.Hash)
+		_, _ = fmt.Fprintf(out, "Plugin %s %s (namespace %s)\n  folder:  %s\n  program: %s\n  hash:    %s\n",
+			p.Name, p.Version, p.Namespace, displayPath(p.Dir), strings.TrimSpace(programText(p)+" "+strings.Join(p.Args, " ")), st.Hash)
+		if u, ok, _ := plugin.Uses(p, actions.Builtin()); ok {
+			printUsage(out, u)
+		}
 		if st.State == plugintrust.Changed {
 			_, _ = fmt.Fprintln(out, "  Files of the plugin changed since it was trusted.")
 		}

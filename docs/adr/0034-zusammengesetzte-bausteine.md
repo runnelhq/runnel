@@ -336,3 +336,16 @@ Projekt Pipelines mit `core.run-pipeline` auf; Bausteine aus Plugins (#615) kön
   freigegebener Plugins, ohne ein Programm zu starten. `GET /api/v1/plugins` führt sie unter `types.actions` und lässt
   `program` und `executable` bei Plugins ohne Programm weg. Genutzte Typen und feste Hosts folgen mit S129b (#683),
   der Editor mit S129c und S129d (#684, #685).
+
+## Nachtrag 2026-12-14 (S129b): Genutzte Typen und Hosts
+
+- **Quelle:** Runnel liest die Bausteine eines Plugins dafür aus den Dateien, auch ohne Freigabe, und startet nichts.
+  `type` enthält keine Ausdrücke, die Liste der Typen ist also vollständig. Hervorgehoben sind `shell.*`,
+  `core.script`, `file.*` und `archive.*`.
+- **Hosts:** Adressen der eingebauten Actions stehen in 1.1 nur in `url` von `http.request`. Ein Host ist fest, wenn
+  zwischen `http(s)://` und dem ersten `/`, `?` oder `#` kein `{{` steht; Runnel zeigt ihn kleingeschrieben ohne Port.
+  Sonst, bei einer Adresse relativ zu einer Connection oder bei einem Feld mit `format: connection` unter `with:` eines
+  Schritts gilt „Host vom Aufrufer“ (`callerHosts`). Hosts in Connections, Skripten oder Programmen erfasst die Anzeige
+  nicht; sie bleibt ein Hinweis (Abschnitt Sicherheit).
+- **Ausgabe:** `runnel plugins` und `runnel plugins trust` (Zeilen `uses` und `hosts`), `runnel plugins --json` (neu,
+  Feld `composite`) und `GET /api/v1/plugins` (Feld `composite`, additiv).

@@ -228,3 +228,20 @@ func TestPluginBlocksWithProgram(t *testing.T) {
 		t.Errorf("demo.twice: %+v", d)
 	}
 }
+
+// Uses reads what the composite actions of a plugin use from their files, without an
+// approval and without starting anything (S129b).
+func TestPluginUses(t *testing.T) {
+	dir, _ := blockProject(t, map[string]string{"actions/hello.action.yaml": hello})
+	p := &model.Plugin{Name: "greet", Namespace: "greet", Dir: filepath.Join(dir, "plugins", "greet")}
+	u, ok, err := Uses(p, actions.Builtin())
+	if err != nil || !ok || strings.Join(u.Types, ",") != "core.script,core.start" || strings.Join(u.Highlighted, ",") != "core.script" {
+		t.Errorf("uses %+v %v %v", u, ok, err)
+	}
+
+	dir, _ = blockProject(t, nil)
+	p.Dir = filepath.Join(dir, "plugins", "greet")
+	if _, ok, err := Uses(p, actions.Builtin()); ok || err != nil {
+		t.Errorf("without composite actions: %v %v", ok, err)
+	}
+}
