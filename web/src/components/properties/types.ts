@@ -43,6 +43,8 @@ export interface PropertiesProps {
   schemas?: Record<string, TransformSchemas>;
   /** The current or last run, to show the result of the selected action (mockup E8). */
   run?: RunView | null;
+  /** A composite action showing a call from a run (mockup E44a, state inner): the step of that call. */
+  innerOf?: string;
   /** Workflows: the results of the links in that run (mockup E23d), and how to show the card of one. */
   links?: LinkResults | null;
   onShowLink?: (index: number) => void;
