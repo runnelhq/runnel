@@ -12,6 +12,8 @@ export interface PropertiesProps {
   workflow: Workflow;
   /** A composite action (E44b2b1): its head is shown when nothing is selected; workflow is its content. */
   head?: CompositeAction;
+  /** The open file, e.g. to list what calls a composite action ("Used by"). */
+  path?: string;
   /** Workflows: settings.defaultJoin of project.yaml, the join of actions without one (mockup E26). */
   defaultJoin?: string;
   /** Opens the overview of a plugin (S52b2), e.g. from the message of a step whose plugin cannot be used. */

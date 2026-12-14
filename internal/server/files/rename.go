@@ -34,6 +34,9 @@ type Reference struct {
 	// Value is the name as written in the file, e.g. "count".
 	Value string `json:"value"`
 	Line  int    `json:"line"`
+	// prefix comes before the name in Value: "project." for the type of a step that
+	// calls a composite action (ADR 0034), so that renaming keeps it.
+	prefix string
 }
 
 // RefKey names a reference to change when renaming: its file and line.
@@ -191,7 +194,7 @@ func (api *API) updateReferences(res *RenameResponse, refs []Reference, chosen [
 func changeReferences(lines []string, refs []Reference, from, to string) (bool, error) {
 	changed := false
 	for _, ref := range refs {
-		name := model.NameOf(moved(ref.Target, from, to))
+		name := ref.prefix + model.NameOf(moved(ref.Target, from, to))
 		if name == ref.Value {
 			continue
 		}
@@ -243,8 +246,8 @@ func (api *API) References(w http.ResponseWriter, r *http.Request) {
 	reply.JSON(w, http.StatusOK, map[string][]Reference{"references": api.references(name)})
 }
 
-// references returns the places that refer by name to the workflow, pipeline or
-// connection file name, or to such files in the folder name. References within the
+// references returns the places that refer by name to the workflow, pipeline,
+// connection or composite action file name, or to such files in the folder name. References within the
 // folder itself count too.
 func (api *API) references(name string) []Reference {
 	refs := []Reference{}
@@ -283,6 +286,8 @@ func (api *API) references(name string) []Reference {
 			refs = append(refs, api.workflowRefs(x.Path, found, conns)...)
 		case model.KindPipeline:
 			refs = append(refs, api.pipelineRefs(x.Path, found, conns)...)
+		case model.KindAction:
+			refs = append(refs, api.compositeRefs(x.Path, found)...)
 		}
 	}
 	return refs
@@ -296,7 +301,7 @@ type lookup func(kind, name string) (target string, ok bool)
 func referred(blocks *model.Blocks, name string) map[string]string {
 	out := map[string]string{}
 	add := func(kind, n, file string) {
-		if kind == model.KindWorkflow || kind == model.KindPipeline || kind == model.KindConnection {
+		if kind == model.KindWorkflow || kind == model.KindPipeline || kind == model.KindConnection || kind == model.KindAction {
 			out[kind+"\x00"+n] = file
 		}
 	}
@@ -333,6 +338,7 @@ func (api *API) workflowRefs(p string, found lookup, conns bool) []Reference {
 		return nil
 	}
 	refs := onErrorRef(p, wf.Settings.OnError, wf.ErrorAt, found)
+	refs = append(refs, typeRefs(p, wf.Actions, wf.ErrorAt, found)...)
 	if conns {
 		refs = append(refs, connectionRefs(p, check.WorkflowSteps(wf, check.ProjectActions(api.Registry, api.Proj.Dir, nil)), found)...)
 	}
@@ -354,6 +360,40 @@ func (api *API) workflowRefs(p string, found lookup, conns bool) []Reference {
 	}
 	return refs
 }
+
+// compositeRefs returns the steps of the composite action file p that call one of the
+// composite actions asked about (ADR 0034). Files that cannot be read have none.
+func (api *API) compositeRefs(p string, found lookup) []Reference {
+	data, err := api.Proj.Root.ReadFile(filepath.FromSlash(p))
+	if err != nil {
+		return nil
+	}
+	c, err := model.ParseCompositeAction(p, data)
+	if err != nil {
+		return nil
+	}
+	return typeRefs(p, c.Actions, c.ErrorAt, found)
+}
+
+// typeRefs returns the steps of the file p whose type project.<name> names one of the
+// composite actions asked about (ADR 0034); renaming the file changes the type.
+func typeRefs(p string, actions []model.Action, errorAt func(path, format string, args ...any) *model.Error, found lookup) []Reference {
+	var refs []Reference
+	for i, a := range actions {
+		name, ok := strings.CutPrefix(a.Type, compositePrefix)
+		if !ok {
+			continue
+		}
+		if target, ok := found(model.KindAction, name); ok && target != p {
+			refs = append(refs, Reference{File: p, What: "action " + a.ID, Field: "type", Target: target, Value: a.Type, prefix: compositePrefix,
+				Line: errorAt(fmt.Sprintf("$.actions[%d].type", i), "").Pos.Line})
+		}
+	}
+	return refs
+}
+
+// compositePrefix starts the type of a composite action of the project (ADR 0034).
+const compositePrefix = "project."
 
 // pipelineRefs returns the places of the pipeline file p that refer by name to the
 // files asked about: settings.onError and connections.

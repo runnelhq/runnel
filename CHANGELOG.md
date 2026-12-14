@@ -22,6 +22,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Bausteine im Editor bearbeiten:** Eine Datei `.action.yaml` öffnet auf dem Canvas wie ein Workflow; ohne Auswahl
   zeigt das Panel „Properties“ den Kopf mit Label, Beschreibung, Kategorie, `internal`, den Feldern unter `with`, den
   Outputs, Fehlern und Beispiel. New → Building block legt `actions/<name>.action.yaml` an (#671).
+- **Wer nutzt einen Baustein:** Der Kopf einer `.action.yaml` nennt unter „Used by“ die gespeicherten Workflows und
+  Bausteine, die ihn aufrufen. Beim Umbenennen der Datei passt der Editor auf Wunsch `type: project.<name>` dort an.
+  Ausdrücke im Inhalt schlagen `with.<feld>` vor statt `params`, `vars` und `env` (#672).
 
 ## v1.0.0 – 2026-12-13
 

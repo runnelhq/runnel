@@ -286,3 +286,47 @@ links:
 		t.Errorf("after the move:\n%s", got)
 	}
 }
+
+// Steps that call a composite action (ADR 0034) refer to it by type project.<name>:
+// /references lists them in workflows and other composite actions (E44b2b2, "Used by"),
+// and renaming the file changes the type.
+func TestRenameCompositeAction(t *testing.T) {
+	dir, s := newProject(t)
+	greet := "apiVersion: runnel/v1\nkind: Action\nlabel: Greet\nactions:\n  - { id: start, type: core.start }\n"
+	writeFile(t, filepath.Join(dir, "actions", "greet.action.yaml"), greet)
+	twice := "apiVersion: runnel/v1\nkind: Action\nlabel: Twice\nactions:\n  - { id: start, type: core.start }\n  - id: one\n    type: project.greet\n"
+	writeFile(t, filepath.Join(dir, "actions", "twice.action.yaml"), twice)
+	wf := "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n  - { id: hi, type: \"project.greet\" }\n  - { id: other, type: project.greeting }\n"
+	writeFile(t, filepath.Join(dir, "workflows", "hi.workflow.yaml"), wf)
+
+	var refs struct{ References []files.Reference }
+	rec := do(t, s, "GET", "/api/v1/references/actions/greet.action.yaml", "")
+	if err := json.Unmarshal(rec.Body.Bytes(), &refs); err != nil || len(refs.References) != 2 {
+		t.Fatalf("references: %s %v", rec.Body, err)
+	}
+	want := []files.Reference{
+		{File: "actions/twice.action.yaml", What: "action one", Field: "type", Target: "actions/greet.action.yaml", Value: "project.greet", Line: 7},
+		{File: "workflows/hi.workflow.yaml", What: "action hi", Field: "type", Target: "actions/greet.action.yaml", Value: "project.greet", Line: 5},
+	}
+	for i, r := range refs.References {
+		if r != want[i] {
+			t.Errorf("reference %d = %+v, want %+v", i, r, want[i])
+		}
+	}
+
+	body := `{"from": "actions/greet.action.yaml", "to": "actions/welcome.action.yaml", "references": [
+		{"file": "workflows/hi.workflow.yaml", "line": 5}, {"file": "actions/twice.action.yaml", "line": 7}]}`
+	rec = do(t, s, "POST", "/api/v1/rename", body)
+	var res files.RenameResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK || len(res.Updated) != 2 || len(res.NotUpdated) != 0 {
+		t.Fatalf("%d %s %v", rec.Code, rec.Body, err)
+	}
+	for file, want := range map[string]string{
+		"workflows/hi.workflow.yaml": strings.Replace(wf, `type: "project.greet"`, `type: "project.welcome"`, 1),
+		"actions/twice.action.yaml":  strings.Replace(twice, "type: project.greet", "type: project.welcome", 1),
+	} {
+		if got := readFile(t, filepath.Join(dir, filepath.FromSlash(file))); got != want {
+			t.Errorf("%s:\n%s", file, got)
+		}
+	}
+}

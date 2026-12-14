@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiBase } from "./api";
-import type { Parameter, Workflow } from "./workflow";
+import type { CompositeAction, Parameter, Workflow } from "./workflow";
 
 /**
  * Expressions in the editor (roadmap S35, mockup design/mockups/s35-expressions.html):
@@ -84,6 +84,8 @@ export interface ExprContext {
    * empty while they are unknown. Missing where there is no record.
    */
   record?: { name: string; type?: string }[];
+  /** A composite action (ADR 0034): its fields under with: (with.<name>); missing elsewhere. */
+  with?: { name: string; type?: string; description?: string }[];
 }
 
 /** The root record of a transform; the reference of the server only has those of workflows. */
@@ -99,7 +101,18 @@ export function recordAccess(name: string): string {
   return /^[A-Za-z_]\w*$/.test(name) ? `record.${name}` : `record[${JSON.stringify(name)}]`;
 }
 
-export function exprContext(ref: ExprReference, wf: Workflow): ExprContext {
+/** The root with of a composite action; the reference of the server only has those of workflows. */
+const withRoot: ExprDoc = { name: "with", type: "map", description: "The fields of the call of the composite action, by name, e.g. with.source" };
+
+/** Names a composite action may use (expr.CompositeRowRoots): no params, vars, env or request. */
+const compositeRoots = new Set(["run", "result", "results", "action", "row"]);
+
+export function exprContext(ref: ExprReference, wf: Workflow, head?: CompositeAction): ExprContext {
+  if (head) {
+    const roots = [withRoot, ...ref.roots.filter((r) => compositeRoots.has(r.name))];
+    const fields = (head.fieldNames ?? []).map((name) => ({ name, type: head.with?.[name]?.type ?? "string", description: head.with?.[name]?.description }));
+    return { ref: { ...ref, roots, variables: [] }, params: [], actions: (wf.actions ?? []).map((a) => a.id), with: fields };
+  }
   // A pipeline has no results of actions; record follows with the fields of the links (S25a2).
   if (wf.kind === "pipeline") {
     return { ref: { ...ref, roots: ref.roots.filter((r) => r.name !== "result" && r.name !== "results" && r.name !== "action") }, params: wf.parameters ?? [], actions: [] };
@@ -308,6 +321,11 @@ export function suggest(text: string, pos: number, ctx: ExprContext, explicit = 
         return { from, options: ctx.actions.map((id) => ({ label: id, apply: id, detail: "result", info: `Result of action ${id}`, kind: "field" })) };
       case "record":
         return { from, options: (ctx.record ?? []).map(recordField) };
+      case "with":
+        return {
+          from,
+          options: (ctx.with ?? []).map((f) => ({ label: f.name, apply: f.name, detail: f.type ?? "string", info: f.description ?? "Field of the call", kind: "field" as const })),
+        };
       default:
         return root.fields ? { from, options: fieldsOf(root.fields) } : null;
     }

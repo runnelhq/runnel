@@ -357,7 +357,7 @@ export async function renamePath(from: string, to: string, references: Reference
 export interface Reference {
   file: string;
   what: string;
-  /** The field with the name: "workflow", "pipeline", "onError" or "connection". */
+  /** The field with the name: "workflow", "pipeline", "onError", "connection" or "type" (a step calling a composite action). */
   field: string;
   /** The file referred to; for a folder one of its files. */
   target: string;

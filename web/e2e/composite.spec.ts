@@ -160,3 +160,32 @@ test("creates a building block from the template", async ({ page, request }) => 
   await expect(page.getByTestId("error-count")).toHaveCount(0);
   await request.delete("/api/v1/files/actions/e2e-new-block.action.yaml", { headers: { "If-Match": "*" } });
 });
+
+// Used by and with.<field> (E44b2b2): the head lists the saved files whose steps call the
+// block; expressions inside know the fields under with: instead of params, vars and env.
+test("a composite action lists its callers and suggests its fields in expressions", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("treeitem", { name: "e2e-greet.action.yaml" }).click();
+  const usedBy = page.getByTestId("used-by");
+  await expect(usedBy).toContainText("workflows/e2e-composite.workflow.yaml");
+  await expect(usedBy).toContainText("greet");
+
+  await page.getByTestId("node-say").click();
+  const message = page.getByRole("region", { name: "Properties" }).locator('[data-field="with.message"]').getByRole("textbox");
+  await message.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" {{");
+  const suggestions = page.getByRole("listbox");
+  await expect(suggestions.getByRole("option", { name: /^C with map/ })).toBeVisible();
+  await expect(suggestions.getByRole("option", { name: /params/ })).toHaveCount(0);
+  await page.keyboard.type("with.");
+  await expect(suggestions.getByRole("option")).toHaveCount(1);
+  await expect(suggestions.getByRole("option").first()).toContainText("name");
+  await expect(suggestions.getByRole("option").first()).toContainText("string");
+  await page.keyboard.press("Escape");
+
+  // A click on a caller opens it.
+  await page.getByTestId("canvas").click({ position: { x: 12, y: 12 } });
+  await usedBy.getByRole("button", { name: "workflows/e2e-composite.workflow.yaml" }).click();
+  await expect(page.getByRole("tab", { name: /e2e-composite\.workflow\.yaml/ })).toHaveAttribute("aria-selected", "true");
+});

@@ -461,6 +461,7 @@ export function FileView(props: {
         <PropertiesPanel
           workflow={graph}
           head={validation?.action}
+          path={path}
           defaultJoin={props.project?.defaultJoin}
           onOpenPlugin={(name) => props.onOpenFile?.(pluginFile(name))}
           schemas={validation?.schemas}
