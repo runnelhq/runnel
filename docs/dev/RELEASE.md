@@ -70,6 +70,12 @@ Release Candidate, wurde sie erneuert (Entscheidung des Maintainers vom 2026-11-
 prüft, der unter Windows getestet wird. Jeder weitere Release Candidate erneuert sie wie ein Release. Ein bewusster Bruch vor 1.0 (z. B. aus der Durchsicht der
 Namen, R5) ändert die Basis im selben PR; der PR-Text nennt das unter „Golden-Dateien“ und „Stabilität (ADR 0029)“.
 
+### Transkripte des Plugin-Protokolls
+
+`internal/plugin/testdata/protocol/` hält das Protokoll von 1.0 fest (`TestTranscripts`, [PLUGINS.md](PLUGINS.md#transkripte-des-protokolls)).
+Ein Release ändert die Transkripte nicht; neue kommen nur mit einer neuen Version des Protokolls. Ändert sich bis
+`v1.0.0` noch etwas am Protokoll, erneuert der Release von 1.0 sie und gibt die Kopien an die SDKs weiter.
+
 ### Beispiele von 1.0
 
 Die Beispiele aus `v1.0.0` müssen mit jeder 1.x durch `validate` gehen und gleich laufen (ADR 0029, Abschnitt 7).

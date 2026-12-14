@@ -257,3 +257,16 @@ unterscheiden wir offene und geschlossene Wertemengen.
   vom Betriebssystem abhängen (`powershell`, `program`), Netz oder Server brauchen (`http`, `mail`, `transfer`)
   oder mit Absicht Fehler haben (`broken`), laufen nicht mit; `validate` prüft sie.
 - Die Kopie und ihre Ergebnisse ändern sich nur mit einer Major-Version ([RELEASE.md](../dev/RELEASE.md)).
+
+## Nachtrag 2026-12-14: Transkripte des Plugin-Protokolls (#622)
+
+- Die Transkripte liegen in `internal/plugin/testdata/protocol/` (`handshake.txt`, `action.txt`, `stream.txt`,
+  `cancel.txt`), Stand `v1.0.0` (an `internal/plugin` und `internal/jsonrpc` hat sich seit `v1.0.0-rc.2` nichts
+  geändert). Format und Plugin (`golden`) sind die der SDKs, damit es wirklich dieselben Dateien sind: Das Go- und das
+  Rust-SDK bestehen `handshake.txt`, `action.txt` und `stream.txt` unverändert; `cancel.txt` braucht in ihrem Plugin
+  `golden` noch eine wartende Action.
+- `TestTranscripts` spielt die Seite des Plugins ab und prüft die Nachrichten des Hosts: Jeder Schlüssel des
+  Transkripts muss da sein, mit gleichem Wert; neue Schlüssel sind erlaubt. Werte, die vom Rechner abhängen, stehen
+  als `"<any>"`.
+- Runnel hält das Original; die SDKs kopieren es (offene Arbeit P5 in `docs/PLUGINS-ROADMAP.md`). Die Transkripte
+  ändern sich nur mit einer neuen Version des Protokolls.

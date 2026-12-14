@@ -15,7 +15,8 @@ In Go schreibt man Plugins am einfachsten mit dem [Go-SDK](https://github.com/ru
 Connection-Typ mit Test, Actions und eine Eingabe mit „Felder ermitteln“) und
 [`plugin-faker`](https://github.com/runnelhq/plugin-faker) (Rust: Eingabe mit `transform.init`, Transform zum
 Pseudonymisieren, Action). Die Tests von Runnel nutzen kein SDK, sondern sprechen das
-Protokoll direkt (`internal/plugin/plugintest`).
+Protokoll direkt (`internal/plugin/plugintest`); mit den SDKs teilen sie die
+[Transkripte des Protokolls](#transkripte-des-protokolls).
 
 ## Ablage
 
@@ -316,3 +317,42 @@ Plugin-Transform offen.
 
 `runnel plugins <projekt>` startet freigegebene Plugins und zeigt ihre Typen; Fehler beim Start oder in `describe`
 stehen dort. Von Hand lässt sich ein Plugin mit `RUNNEL_PLUGIN=1` starten und die Zeilen oben eintippen.
+
+### Transkripte des Protokolls
+
+Das Protokoll von 1.0 ist in festen Transkripten beschrieben (ADR 0029, Abschnitt 7): in Runnel unter
+`internal/plugin/testdata/protocol/`, in den SDKs unter `testdata/protocol/`. Eine Nachricht je Zeile, `→ ` vor dem,
+was der Host sendet, `← ` vor der Antwort des Plugins; Zeilen mit `#` sind Kommentare. Das Plugin der Transkripte ist
+das Test-Plugin `golden` der SDKs (`golden.echo`, `golden.upper`, Connection-Typ `golden`).
+
+| Datei | Inhalt |
+|---|---|
+| `handshake.txt` | `initialize`, `describe`, `shutdown` |
+| `action.txt` | `action.execute` mit aufgelöster Connection, Fehler einer Action, `connection.test` (geht und scheitert) |
+| `stream.txt` | Transform als Strom: `transform.open`, `transform.batch` (Felder nur beim ersten), je `emit` ein `$/ack` des Hosts, Ziel aus der Konfiguration, Fehler-Link, `transform.end`, `transform.closed` |
+| `cancel.txt` | `$/cancelRequest` nach einem Timeout; der Host wartet nicht auf die Antwort |
+
+Beide Seiten prüfen sich an denselben Dateien:
+
+- **Runnel** (`TestTranscripts` in `internal/plugin/transcript_test.go`) spielt die Zeilen `←` als Plugin ab und prüft
+  jede Nachricht des Hosts gegen ihre Zeile `→`: Jeder Schlüssel der Zeile muss da sein, mit gleichem Wert; neue
+  Schlüssel sind erlaubt, fehlende nicht. `"<any>"` steht für Werte, die vom Rechner abhängen (Version von Runnel,
+  Projektordner). Ein Host, der ein Feld nicht mehr sendet, macht den Test rot.
+- **Die SDKs** (`golden_test.go` in `sdk-go`, `tests/golden.rs` in `sdk-rust`) schicken die Zeilen `→` an ihr Plugin
+  `golden` und vergleichen dessen Antworten mit den Zeilen `←`. `"<any>"` kommt dort als Text an; `golden` beachtet
+  diese Felder nicht.
+
+Die Transkripte ändern sich nur mit einer neuen Version des Protokolls, nie, damit ein Test grün wird. Die Dateien in
+Runnel sind das Original; die SDKs übernehmen sie als Kopie, unverändert, und gleichen sie ab, wenn Runnel eine neue
+Version des Protokolls hat (Diff der Ordner). Eigene Transkripte der SDKs (z. B. `errors.txt` mit Fehlern des Hosts,
+die Runnel nicht macht) bleiben daneben bestehen.
+
+**Stand der SDKs (Dezember 2026, Runnel 1.0):**
+
+| SDK | `handshake.txt`, `action.txt`, `stream.txt` | `cancel.txt` |
+|---|---|---|
+| [`sdk-go`](https://github.com/runnelhq/sdk-go) | Die Dateien aus Runnel laufen unverändert mit `go test -run TestGoldenTranscripts` (geprüft für #622). Im Repository liegen noch die älteren eigenen Fassungen gleichen Namens (von Hand geschriebene Anfragen, z. B. `initialize` ohne `encodings`); sie werden durch die Kopien aus Runnel ersetzt. | Noch nicht: `golden` braucht eine Action, die bis `$/cancelRequest` wartet (`golden.echo` mit dem Text `wait`, Antwort `-32800` mit `cancelled`). |
+| [`sdk-rust`](https://github.com/runnelhq/sdk-rust) | Wie im Go-SDK: Die Dateien aus Runnel laufen unverändert mit `cargo test --test golden`. | Wie im Go-SDK. |
+
+Bis die SDKs die Kopien übernommen haben, prüfen sie das Protokoll mit ihren eigenen, älteren Transkripten; die
+Übernahme ist eine offene Arbeit in [PLUGINS-ROADMAP.md](../PLUGINS-ROADMAP.md) (P5).
