@@ -111,6 +111,12 @@ func TestForErrors(t *testing.T) {
 			S string `json:"s" schema:"requird"`
 		}{}, `field "s": unknown schema option "requird"`},
 		{struct {
+			N int `json:"n" schema:"path"`
+		}{}, `field "n": path is only allowed for texts and lists of texts`},
+		{struct {
+			M map[string]string `json:"m" schema:"path"`
+		}{}, `field "m": path is only allowed for texts and lists of texts`},
+		{struct {
 			L []string `json:"l" schema:"default=a"`
 		}{}, `field "l": default: values are only supported`},
 		{struct {
@@ -205,5 +211,21 @@ func TestSchemaForFileUsesYAMLNames(t *testing.T) {
 	sc, err := ForFile(file{})
 	if err != nil || len(sc.Properties) != 1 || sc.Properties[0].Name != "name" {
 		t.Fatalf("%+v, %v", sc, err)
+	}
+}
+
+func TestPathOption(t *testing.T) {
+	s, err := For(struct {
+		File  string   `json:"file" schema:"path"`
+		Files []string `json:"files" schema:"path"`
+		Name  string   `json:"name"`
+	}{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(s.Properties)
+	want := `{"file":{"type":"string","x-runnel-path":true},"files":{"type":"array","items":{"type":"string"},"x-runnel-path":true},"name":{"type":"string"}}`
+	if string(data) != want {
+		t.Errorf("schema = %s\nwant     %s", data, want)
 	}
 }

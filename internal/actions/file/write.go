@@ -42,7 +42,7 @@ var writeDefinition = action.Definition{
 }
 
 type writeFile struct {
-	Path     string `json:"path" doc:"File to write, relative to the project folder or absolute; missing folders are created" schema:"required,example=out/status.txt"`
+	Path     string `json:"path" doc:"File to write, relative to the project folder or absolute; missing folders are created" schema:"required,example=out/status.txt,path"`
 	Content  any    `json:"content" doc:"What to write: a text, or with format: json any value, e.g. {{ results.query.output.rows }}"`
 	Format   string `json:"format" doc:"text writes the content as text (other values as JSON), json writes the value as formatted JSON" schema:"enum=text|json,default=text"`
 	Encoding string `json:"encoding" doc:"Encoding of the file; utf-8-bom lets Excel and older Windows programs recognize umlauts, utf-16 is little endian with byte order mark (as in csv.output)" schema:"enum=utf-8|utf-8-bom|windows-1252|utf-16,default=utf-8"`

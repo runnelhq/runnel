@@ -64,6 +64,9 @@ func (k *checker) action(i int, a *model.Action) {
 		case prop != nil && prop.Format == schema.FormatConnection:
 			k.connectionField(fpath, label, prop, a.With[name])
 		default:
+			if prop != nil && prop.Path {
+				k.fixedPaths(fpath, label, name, a.With[name])
+			}
 			k.noSecretIn(fpath, label, a.With[name])
 		}
 	}

@@ -20,6 +20,8 @@
 //	    connection=sqlite; format runnel-connection and "x-runnel-connection", ADR 0022).
 //	    expressions (a text whose {{ … }} the transform evaluates; "x-runnel-expressions",
 //	    K22).
+//	    path (a local file or folder, relative to the project folder or absolute, ADR
+//	    0020; "x-runnel-path", for texts and lists of texts, S127c).
 //	    Values must not contain commas.
 package schema
 
@@ -130,6 +132,10 @@ type Schema struct {
 	// Expressions marks a text whose {{ … }} the transform evaluates (option expressions):
 	// the engine keeps values given at start text there (K22).
 	Expressions bool `json:"x-runnel-expressions,omitempty"`
+	// Path marks a local file or folder, or a list of them (option path): relative to
+	// the project folder or absolute (ADR 0020). A composite action may only use fixed
+	// paths in the project folder (ADR 0034).
+	Path bool `json:"x-runnel-path,omitempty"`
 	// Variants: see VariantsKey; the schema of this mapping by the value of the sibling
 	// field type, e.g. with: of a connection file.
 	Variants map[string]*Schema `json:"x-runnel-variants,omitempty"`
@@ -324,6 +330,12 @@ func applyOptions(s *Schema, o options, path string) error {
 	if o.expressions && s.Type != "string" && s.Type != "" {
 		return fmt.Errorf("%s: expressions is only allowed for texts and values of any type", describe(path))
 	}
+	if o.path {
+		if s.Type != "string" && (s.Type != "array" || s.Items == nil || s.Items.Type != "string") {
+			return fmt.Errorf("%s: path is only allowed for texts and lists of texts", describe(path))
+		}
+		s.Path = true
+	}
 	if o.only != "" {
 		field, values, ok := strings.Cut(o.only, ":")
 		if !ok || field == "" || values == "" {
@@ -414,6 +426,7 @@ type options struct {
 	group        string
 	connection   []string
 	expressions  bool
+	path         bool
 	err          error
 }
 
@@ -475,6 +488,8 @@ func parseOptions(tag string) options {
 			o.connection = strings.Split(value, "|")
 		case key == "expressions" && !hasValue:
 			o.expressions = true
+		case key == "path" && !hasValue:
+			o.path = true
 		default:
 			o.err = fmt.Errorf("unknown schema option %q", opt)
 		}

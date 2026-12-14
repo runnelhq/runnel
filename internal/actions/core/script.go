@@ -40,7 +40,7 @@ var scriptDefinition = action.Definition{
 
 type scriptAction struct {
 	Script string         `json:"script" doc:"JavaScript, the body of a function: params holds the values, return gives output; ${…} and {{ … }} in it are plain text" schema:"format=runnel-script"`
-	File   string         `json:"file" doc:"A .js file instead of script, relative to the project folder, e.g. scripts/total.js" schema:"format=runnel-script"`
+	File   string         `json:"file" doc:"A .js file instead of script, relative to the project folder, e.g. scripts/total.js" schema:"format=runnel-script,path"`
 	Params map[string]any `json:"params" doc:"Values for the script as params.NAME; may use ${…} and {{ … }}, a value of its own may be ${secret:…}" schema:"format=runnel-params"`
 	// Timeout is a limit of its own, like that of shell.* (R5b): a script that never ends
 	// does not hold the run.

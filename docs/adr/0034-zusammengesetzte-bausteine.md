@@ -221,6 +221,19 @@ Konzept; die ADR fasst sie zusammen und wird mit dem PR zu #610 abgestimmt.
   ein Fehler, ebenso `{{ with }}` als Ganzes, wenn der Baustein Secrets hat.
 - **Connections im Inhalt:** Ein Feld `format: connection` darf nur in ein Feld für Connections; seine
   `connectionTypes` müssen angegeben und eine Teilmenge der Typen sein, die die innere Action annimmt.
-- **Feste Pfade** im Inhalt prüft Runnel erst, wenn die eingebauten Pfad-Felder im Schema als Pfade erkennbar sind;
-  das ist ein eigener Schritt (S127c) vor der Freischaltung in S127b.
+- **Feste Pfade** im Inhalt: siehe Nachtrag S127c.
 - **Unbekannte Kategorie** ist eine Warnung; der Baustein steht dann in der Gruppe seines Projekts oder Plugins.
+
+## Nachtrag 2026-12-14 (S127c): Feste Pfade
+
+- **Erkennen:** Felder mit lokalen Dateien oder Ordnern tragen im Schema `x-runnel-path: true` (Option `path`, ADR
+  0014), auch die Code-Dateien (`file` von `core.script` und `shell.powershell`). Nicht dazu gehören Pfade auf einem
+  Server (`transfer.*`) und Programme (`program` von `shell.run`, Format `runnel-program`): Ein Programm liegt oft
+  außerhalb des Projekts und nimmt keine Ausdrücke an. Plugin-Actions können die Option ebenfalls setzen.
+- **Regel:** Ein Pfad im Inhalt darf nicht absolut sein (auch `C:\…`, `C:…`, `\\server\…` und `\…`, auf jedem
+  System geprüft) und nicht mit `..` über den Projektordner hinaus führen. Ein Teil mit `{{ … }}` zählt als ein
+  Ordner. Beginnt der Pfad mit einem Ausdruck auf `with`, `result`, `results`, `action` oder `row`, darf dieser Teil
+  absolut sein (Pfad des Aufrufers oder eines inneren Schritts); ein folgendes `..` darf ihn nicht verlassen. Ein
+  Ausdruck am Anfang ohne solche Werte (z. B. `{{ 'C:/temp' }}`) ist ein Fehler.
+- **Leitplanke, keine Grenze:** Die Prüfung wertet nichts aus und fängt Versehen ab; einen berechneten Pfad kann sie
+  nicht ausschließen. Die Grenze für Bausteine aus Plugins bleibt die Freigabe (Abschnitt Sicherheit).

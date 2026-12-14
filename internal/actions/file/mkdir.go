@@ -28,7 +28,7 @@ var mkdirDefinition = action.Definition{
 }
 
 type mkdir struct {
-	Path string `json:"path" doc:"Folder to create, relative to the project folder or absolute" schema:"required,example=D:\\archive\\2026"`
+	Path string `json:"path" doc:"Folder to create, relative to the project folder or absolute" schema:"required,example=D:\\archive\\2026,path"`
 }
 
 func newMkdir(with map[string]any) (action.Action, error) {

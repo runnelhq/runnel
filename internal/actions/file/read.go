@@ -46,7 +46,7 @@ var readDefinition = action.Definition{
 }
 
 type readFile struct {
-	Path      string `json:"path" doc:"File to read, relative to the project folder or absolute" schema:"required,example=config/settings.json"`
+	Path      string `json:"path" doc:"File to read, relative to the project folder or absolute" schema:"required,example=config/settings.json,path"`
 	Format    string `json:"format" doc:"How the content is read: text, lines (a list without line ends) or json (a value, e.g. {{ results.read.output.value.customers }})" schema:"enum=text|lines|json,default=text"`
 	Encoding  string `json:"encoding" doc:"Encoding of the file; auto recognizes UTF-8 with or without byte order mark and UTF-16" schema:"enum=auto|utf-8|windows-1252|utf-16,default=auto"`
 	IfMissing string `json:"ifMissing" doc:"If the file does not exist: fail, or go on with empty content (output missing: true)" schema:"enum=fail|empty,default=fail"`

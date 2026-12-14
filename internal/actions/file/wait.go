@@ -32,7 +32,7 @@ var waitDefinition = action.Definition{
 }
 
 type wait struct {
-	Path      string `json:"path" doc:"File to wait for, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv" schema:"required,example=C:\\in\\*.csv"`
+	Path      string `json:"path" doc:"File to wait for, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv" schema:"required,example=C:\\in\\*.csv,path"`
 	Interval  string `json:"interval" doc:"How often to look, e.g. 5s or 1m" schema:"format=runnel-duration,default=5s"`
 	MaxWait   string `json:"maxWait" doc:"Give up and fail after this time; 0: wait until the action's timeout or the end of the run" schema:"format=runnel-duration,default=1h"`
 	StableFor string `json:"stableFor" doc:"The size of the files must not change for this time, e.g. 10s; empty: do not check" schema:"format=runnel-duration,example=10s"`
