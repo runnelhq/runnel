@@ -254,3 +254,34 @@ func TestPluginFile(t *testing.T) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }
+
+// A plugin with composite actions only: GET /plugins shows what they use before the
+// plugin is trusted, read from the files (S129b).
+func TestPluginsAPIComposite(t *testing.T) {
+	dir, s := newProject(t)
+	cfg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	t.Setenv("APPDATA", cfg)
+	writeFile(t, filepath.Join(dir, "plugins", "demo", "demo.plugin.yaml"), "kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: demo\n")
+	writeFile(t, filepath.Join(dir, "plugins", "demo", "actions", "query.action.yaml"), `apiVersion: runnel/v1
+kind: Action
+label: Query
+with:
+  db: { format: connection, connectionTypes: [sqlite] }
+actions:
+  - { id: start, type: core.start }
+  - { id: q, type: db.execute, with: { connection: "{{ with.db }}", sql: select 1 } }
+  - { id: run, type: shell.run, with: { program: tool.exe } }
+links:
+  - { from: start, to: q }
+  - { from: q, to: run }
+`)
+	p := getPlugins(t, s).Plugins[0]
+	if p.State != plugins.StateNotTrusted || p.Executable != nil || p.Program != "" || p.Composite == nil {
+		t.Fatalf("plugin %+v", p)
+	}
+	if c := p.Composite; strings.Join(c.Types, ",") != "core.start,db.execute,shell.run" || strings.Join(c.Highlighted, ",") != "shell.run" ||
+		len(c.Hosts) != 0 || !c.CallerHosts {
+		t.Errorf("composite %+v", c)
+	}
+}
