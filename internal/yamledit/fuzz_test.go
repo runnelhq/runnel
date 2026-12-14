@@ -1,6 +1,7 @@
 package yamledit
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/runnelhq/runnel/internal/model"
@@ -19,6 +20,26 @@ func FuzzPaste(f *testing.F) {
 			if p, _ := model.ReadPipeline("p.pipeline.yaml", out); p == nil {
 				t.Fatalf("accepted %q, but the result cannot be read:\n%s", text, out)
 			}
+		}
+	})
+}
+
+// FuzzExtractSelection: moving a selection into a building block (E45) never makes the editor
+// panic, and what it accepts gives two readable files.
+func FuzzExtractSelection(f *testing.F) {
+	f.Add(extractSmall, "b")
+	f.Add(extractSmall, "a,b")
+	f.Add("kind: Workflow\napiVersion: runnel/v1\nactions:\n  - id: start\n    type: core.start\n  - id: x\n    type: core.log\n    with:\n      message: ${A}{{ params.B }}\n", "x")
+	f.Fuzz(func(t *testing.T, text, ids string) {
+		res, err := ExtractWorkflow("w.workflow.yaml", []byte(text), Extract{IDs: strings.Split(ids, ","), Name: "moved", Label: "Moved"})
+		if err != nil {
+			return
+		}
+		if w, _ := model.ReadWorkflow("w.workflow.yaml", []byte(res.Workflow)); w == nil {
+			t.Fatalf("accepted, but the workflow cannot be read:\n%s", res.Workflow)
+		}
+		if c, _ := model.ReadCompositeAction("moved.action.yaml", []byte(res.Action)); c == nil {
+			t.Fatalf("accepted, but the building block cannot be read:\n%s", res.Action)
 		}
 	})
 }

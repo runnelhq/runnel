@@ -97,6 +97,7 @@ fuzz:
 	go test ./internal/model -run '^$$' -fuzz FuzzParseTrigger -fuzztime $(FUZZTIME)
 	go test ./internal/model -run '^$$' -fuzz FuzzParseCompositeAction -fuzztime $(FUZZTIME)
 	go test ./internal/yamledit -run '^$$' -fuzz FuzzPaste -fuzztime $(FUZZTIME)
+	go test ./internal/yamledit -run '^$$' -fuzz FuzzExtractSelection -fuzztime $(FUZZTIME)
 	go test ./internal/format -run '^$$' -fuzz FuzzParse -fuzztime $(FUZZTIME)
 	go test ./internal/transforms/csv -run '^$$' -fuzz FuzzInput -fuzztime $(FUZZTIME)
 	go test ./internal/transforms/csv -run '^$$' -fuzz FuzzDetectFields -fuzztime $(FUZZTIME)
