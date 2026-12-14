@@ -66,8 +66,11 @@ func (a *call) Execute(ctx context.Context, ec *action.ExecContext) (action.Resu
 	for n, o := range a.c.Outputs {
 		outputs[n] = o.Value
 	}
+	reg := a.reg()
+	steps, ctx := workflow.CallSteps(ctx, a.c.Content, reg) // in a run of the editor (E44b4a)
 	r, err := workflow.Prepare(a.c.Content, workflow.Options{
-		Registry:    a.reg(),
+		Registry:    reg,
+		Steps:       steps,
 		RunID:       ec.RunID,
 		Observer:    logTo(ec),
 		Connections: ec.Connection,

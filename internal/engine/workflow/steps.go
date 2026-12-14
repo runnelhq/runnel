@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"context"
 	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
@@ -76,6 +77,38 @@ type LinkEval struct {
 	When  string
 	Parts []expr.Part
 	Err   error
+}
+
+// CallTrace is a StepTrace that also keeps the steps inside a composite action (E44b4a).
+type CallTrace interface {
+	// Call returns the recorder for the content w of the call in entry (from 1; 0 without
+	// forEach), with the action types reg of the run; nil: none.
+	Call(entry int, w *model.Workflow, reg *action.Registry) StepRecorder
+}
+
+type callStepsKey struct{}
+
+// withCallSteps passes the recorder of the content of a composite action called by the
+// attempt of entry to the action, if trace keeps calls.
+func withCallSteps(ctx context.Context, trace StepTrace, entry int) context.Context {
+	ct, ok := trace.(CallTrace)
+	if !ok {
+		return context.WithValue(ctx, callStepsKey{}, nil)
+	}
+	return context.WithValue(ctx, callStepsKey{}, func(w *model.Workflow, reg *action.Registry) StepRecorder {
+		return ct.Call(entry, w, reg)
+	})
+}
+
+// CallSteps returns the recorder for the content w of a composite action that the
+// current action runs (Options.Steps of its runner), and ctx without it, so that the
+// actions inside do not take it; nil: the data of the steps inside is not kept.
+func CallSteps(ctx context.Context, w *model.Workflow, reg *action.Registry) (StepRecorder, context.Context) {
+	f, _ := ctx.Value(callStepsKey{}).(func(*model.Workflow, *action.Registry) StepRecorder)
+	if f == nil {
+		return nil, ctx
+	}
+	return f(w, reg), context.WithValue(ctx, callStepsKey{}, nil)
 }
 
 // StepTrace collects the data of one execution of an action. Attempt and Entry may be

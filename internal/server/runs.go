@@ -21,6 +21,7 @@ import (
 	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
+	"github.com/runnelhq/runnel/internal/stepdata"
 	"github.com/runnelhq/runnel/internal/triggers"
 )
 
@@ -133,7 +134,12 @@ func (s *Server) handleGetRun(w http.ResponseWriter, r *http.Request) {
 // handleSteps lists the actions with data in the last run started in the editor (E23a).
 func (s *Server) handleSteps(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	list, err := s.runs.Steps(id)
+	call, err := stepdata.ParseCall(r.URL.Query().Get("call"))
+	if err != nil {
+		reply.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	list, err := s.runs.Steps(id, call...)
 	if err != nil {
 		reply.Error(w, http.StatusNotFound, err.Error())
 		return
@@ -154,7 +160,8 @@ func (s *Server) handleLinks(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleStep returns the input and output of an action in the last run started in the
-// editor (E23a): ?run= chooses the execution (loops, join each), ?entry= an entry of forEach.
+// editor (E23a): ?run= chooses the execution (loops, join each), ?entry= an entry of
+// forEach, ?call= a call of a composite action the action is inside of (E44b4a).
 func (s *Server) handleStep(w http.ResponseWriter, r *http.Request) {
 	var n [2]int
 	for i, name := range []string{"run", "entry"} {
@@ -169,7 +176,12 @@ func (s *Server) handleStep(w http.ResponseWriter, r *http.Request) {
 		}
 		n[i] = x
 	}
-	d, err := s.runs.StepData(r.PathValue("id"), r.PathValue("action"), n[0], n[1])
+	call, err := stepdata.ParseCall(r.URL.Query().Get("call"))
+	if err != nil {
+		reply.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	d, err := s.runs.StepData(r.PathValue("id"), r.PathValue("action"), n[0], n[1], call...)
 	if err != nil {
 		reply.Error(w, http.StatusNotFound, err.Error())
 		return

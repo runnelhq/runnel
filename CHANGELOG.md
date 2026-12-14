@@ -25,6 +25,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Wer nutzt einen Baustein:** Der Kopf einer `.action.yaml` nennt unter „Used by“ die gespeicherten Workflows und
   Bausteine, die ihn aufrufen. Beim Umbenennen der Datei passt der Editor auf Wunsch `type: project.<name>` dort an.
   Ausdrücke im Inhalt schlagen `with.<feld>` vor statt `params`, `vars` und `env` (#672).
+- **Innere Schritte von Bausteinen in der API:** `GET /api/v1/runs/{id}/steps` und `/steps/{action}` nehmen
+  `call=<action>[:<lauf>[:<eintrag>]]` und liefern die Daten der Schritte im Inhalt einer Action `project.<name>` aus
+  dem letzten Lauf des Editors, verschachtelt mit `/` (#678).
 
 ## v1.0.0 – 2026-12-13
 

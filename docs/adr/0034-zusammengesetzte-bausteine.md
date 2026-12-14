@@ -305,3 +305,16 @@ Projekt Pipelines mit `core.run-pipeline` auf; Bausteine aus Plugins (#615) kön
   Editor ihre Felder auch innerhalb anderer Bausteine kennt. Palette, „Insert step…“, die Suche der Hilfe und die
   Vervollständigung im YAML-Editor lassen sie weg, ebenso die Liste von `runnel catalog`; `runnel catalog
   project.<name>` zeigt einen internen Baustein mit Hinweis.
+
+## Nachtrag 2026-12-14 (E44b4a): Daten der inneren Schritte
+
+- **Je Aufruf statt Präfix:** Der Recorder eines Laufs aus dem Editor hält die inneren Schritte nicht unter
+  `<äußere Action>/<innerer Schritt>`, sondern je Aufruf: je Ausführung der äußeren Action und je Eintrag von
+  `forEach` ein eigener Recorder für den Inhalt, bei `retry` der des letzten Versuchs. So bleiben mehrere Aufrufe und
+  Einträge getrennt, und ein Baustein in einem Baustein bekommt seinen Recorder ebenso. Alle teilen die Sperre, die
+  Maskierung und die Grenze von 20 MB des Laufs.
+- **Weitergabe:** Die Engine gibt der Action über den Kontext eine Funktion, die den Recorder für den Inhalt anlegt
+  (`workflow.CallSteps`); nur eine zusammengesetzte Action nutzt sie. Aufgerufene Workflows (`core.run-workflow`)
+  bekommen sie nicht.
+- **API:** `GET /runs/{id}/steps` und `/steps/{action}` wählen den Aufruf mit
+  `call=<action>[:<run>[:<entry>]]`, Ebenen mit `/` (`docs/dev/API.md`).
