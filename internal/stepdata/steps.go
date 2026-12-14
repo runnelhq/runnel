@@ -100,6 +100,9 @@ type Summary struct {
 	Runs     int             `json:"runs"`
 	Status   workflow.Status `json:"status"`
 	Entries  int             `json:"entries,omitempty"`
+	// Calls is set when the action is a composite action with data of the steps inside
+	// (GET /runs/{id}/steps?call=…, E44b4a).
+	Calls bool `json:"calls,omitempty"`
 }
 
 // Recorder keeps the data of the steps of one run in memory (workflow.StepRecorder).
@@ -110,8 +113,9 @@ type Recorder struct {
 	project *model.Project
 	order   []string // action ids in the order of the file
 
-	mu      sync.Mutex
-	used    int
+	// shared holds the lock and the bytes kept, shared with the recorders of the calls
+	// of composite actions in the run (E44b4a).
+	*shared
 	execs   map[string][]*stepExec
 	sources map[string]map[string]string // by action id
 	conns   map[string]*Connection       // by name; nil: cannot be shown
@@ -126,6 +130,13 @@ type Recorder struct {
 	start   map[string]map[string]any // vars, params, run
 	cuts    []Truncation
 	seq     int
+}
+
+// shared is the lock and the budget of a run, for its recorder and those of the calls of
+// composite actions in it.
+type shared struct {
+	mu   sync.Mutex
+	used int
 }
 
 type stepExec struct {
@@ -143,11 +154,14 @@ type stepExec struct {
 	// failure is the error the engine keeps in results (masked).
 	begin, end int
 	failure    string
+	// call keeps the steps inside a composite action (E44b4a), of the last attempt.
+	call *Recorder
 }
 
 type entryData struct {
 	status workflow.Status
 	io     IO
+	call   *Recorder
 }
 
 // New returns a recorder for a run of the workflow w (workflow.StepRecorder): reg holds
@@ -155,7 +169,12 @@ type entryData struct {
 // the connection types of the project, called once when a step first uses a connection.
 func New(w *model.Workflow, reg *action.Registry, mask *vars.Mask, resolve connection.Resolver, p *model.Project,
 	types func() *connection.Registry) *Recorder {
-	r := &Recorder{reg: reg, mask: mask, resolve: resolve, project: p, typesOf: types, execs: map[string][]*stepExec{},
+	return newRecorder(&shared{}, w, reg, mask, resolve, p, types)
+}
+
+func newRecorder(sh *shared, w *model.Workflow, reg *action.Registry, mask *vars.Mask, resolve connection.Resolver, p *model.Project,
+	types func() *connection.Registry) *Recorder {
+	r := &Recorder{shared: sh, reg: reg, mask: mask, resolve: resolve, project: p, typesOf: types, execs: map[string][]*stepExec{},
 		sources: map[string]map[string]string{}, conns: map[string]*Connection{}, links: make([]linkData, len(w.Links)),
 		actions: map[string]*model.Action{}, start: map[string]map[string]any{}}
 	for i, l := range w.Links {
@@ -523,7 +542,8 @@ func (r *Recorder) Steps() []Summary {
 			continue
 		}
 		last := execs[len(execs)-1]
-		out = append(out, Summary{ActionID: id, Type: last.a.Type, Runs: len(execs), Status: last.status, Entries: len(last.entries)})
+		out = append(out, Summary{ActionID: id, Type: last.a.Type, Runs: len(execs), Status: last.status, Entries: len(last.entries),
+			Calls: hasCalls(execs)})
 	}
 	return out
 }

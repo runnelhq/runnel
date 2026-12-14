@@ -422,7 +422,17 @@ GET /api/v1/runs/{id}/steps
 ```
 
 `steps` nennt die Actions mit Daten in der Reihenfolge der Datei (für das Zeichen `{ }` am Knoten): `runs` Ausführungen
-(Schleifen, `join: each`), `status` der letzten, `entries` die Einträge von `forEach`.
+(Schleifen, `join: each`), `status` der letzten, `entries` die Einträge von `forEach`. `calls: true` (seit E44b4a) hat ein Schritt,
+der eine zusammengesetzte Action nutzt und Daten ihrer inneren Schritte hat.
+
+**Innere Schritte zusammengesetzter Actions** (seit E44b4a, [ADR 0034](../adr/0034-zusammengesetzte-bausteine.md)): Beide
+Endpunkte nehmen `call=<action>[:<run>[:<entry>]]` und liefern dann die Schritte bzw. die Daten des Inhalts dieses
+Aufrufs, mit denselben Feldern und Regeln (Maskierung, Referenzen der Secrets, `inputSources` mit den Texten der
+Datei des Bausteins). `run` wählt die Ausführung des äußeren Schritts (Standard die letzte), `entry` den Eintrag von
+`forEach` – bei `forEach` gehört jeder Aufruf zu einem Eintrag, ohne `entry` gibt es dann keinen. Eine Action in einem
+Baustein, der in einem anderen steckt, erreicht man mit `/` (höchstens 10 Ebenen), z. B.
+`GET /runs/{id}/steps/copy?call=orders:1:2/folder`. Bei `retry` bleiben die Daten des letzten Versuchs. Die Daten der
+inneren Schritte zählen zur Grenze von 20 MB des Laufs. Ein ungültiges `call` gibt `400`, ein Aufruf ohne Daten `404`.
 
 ```
 GET /api/v1/runs/{id}/steps/{action}[?run=N][&entry=N]

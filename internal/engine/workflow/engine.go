@@ -350,6 +350,9 @@ func (r *Runner) executeWithRetry(ctx context.Context, runID string, a *model.Ac
 		retry = *a.Retry
 		attempts = max(retry.Attempts, 1)
 	}
+	if trace != nil || ctx.Value(callStepsKey{}) != nil { // not for the actions of a called workflow
+		ctx = withCallSteps(ctx, trace, entry)
+	}
 	for attempt := 1; ; attempt++ {
 		res, with, err := r.attempt(ctx, runID, a, scope, values, prefix)
 		if trace != nil {

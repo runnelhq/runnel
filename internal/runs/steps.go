@@ -10,22 +10,24 @@ import (
 // was not the last run started in the editor, or it is a pipeline (E23a).
 var ErrNoStepData = errors.New("no data kept for this run")
 
-// Steps lists the actions with data of the last run started in the editor (E23a).
-func (m *Manager) Steps(runID string) ([]stepdata.Summary, error) {
-	rec := m.stepsOf(runID)
-	if rec == nil {
-		return nil, ErrNoStepData
+// Steps lists the actions with data of the last run started in the editor (E23a), or
+// with call those inside that call of a composite action (E44b4a).
+func (m *Manager) Steps(runID string, call ...stepdata.CallRef) ([]stepdata.Summary, error) {
+	rec, err := m.stepsIn(runID, call)
+	if err != nil {
+		return nil, err
 	}
 	return rec.Steps(), nil
 }
 
 // StepData returns the data of an action in the last run started in the editor (E23a):
-// execution run (from 1; 0: the last) and entry of forEach (from 1; 0: the whole step).
-// stepdata.ErrNoStep: no such action, execution or entry.
-func (m *Manager) StepData(runID, actionID string, run, entry int) (stepdata.Data, error) {
-	rec := m.stepsOf(runID)
-	if rec == nil {
-		return stepdata.Data{}, ErrNoStepData
+// execution run (from 1; 0: the last) and entry of forEach (from 1; 0: the whole step);
+// with call of an action inside that call of a composite action (E44b4a).
+// stepdata.ErrNoStep: no such action, execution, entry or call.
+func (m *Manager) StepData(runID, actionID string, run, entry int, call ...stepdata.CallRef) (stepdata.Data, error) {
+	rec, err := m.stepsIn(runID, call)
+	if err != nil {
+		return stepdata.Data{}, err
 	}
 	d, err := rec.Step(actionID, run, entry)
 	d.RunID = runID
@@ -50,6 +52,15 @@ func (m *Manager) ExprContext(runID string, f stepdata.ExprField) (stepdata.Expr
 		return stepdata.ExprContext{}, ErrNoStepData
 	}
 	return rec.ExprContext(f)
+}
+
+// stepsIn returns the recorder of the run, or of the call in it.
+func (m *Manager) stepsIn(runID string, call []stepdata.CallRef) (*stepdata.Recorder, error) {
+	rec := m.stepsOf(runID)
+	if rec == nil {
+		return nil, ErrNoStepData
+	}
+	return rec.In(call)
 }
 
 func (m *Manager) stepsOf(runID string) *stepdata.Recorder {
