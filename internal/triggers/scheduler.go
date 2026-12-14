@@ -590,7 +590,7 @@ func (s *Scheduler) signature() string {
 	}
 	// The targets by name (ADR 0032): a workflow or pipeline added, removed, renamed or
 	// moved changes the file a trigger starts.
-	return blocks.Stamp([]string{model.KindEnvironment, model.KindTrigger}, []string{model.KindWorkflow, model.KindPipeline})
+	return blocks.Stamp([]string{model.KindEnvironment, model.KindTrigger, model.KindAction}, []string{model.KindWorkflow, model.KindPipeline})
 }
 
 // List returns the triggers with their next time and last result.

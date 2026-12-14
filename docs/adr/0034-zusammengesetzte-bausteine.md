@@ -261,3 +261,28 @@ Konzept; die ADR fasst sie zusammen und wird mit dem PR zu #610 abgestimmt.
   (`composite actions are nested more than 10 deep: project.a → …`).
 - **Noch nicht freigeschaltet:** Runnel erkennt `.action.yaml` erst mit S127b2; bis dahin ist die Ausführung nur über
   Tests erreichbar. Daten je Schritt (Recorder) der inneren Schritte folgen mit dem Editor.
+
+## Nachtrag 2026-12-14 (S127b2): Freischaltung im Projekt
+
+- **Erkennen:** `ScanProject` liest `<name>.action.yaml` in jedem Ordner des Projekts wie die anderen Bausteine;
+  derselbe Name zweimal ist ein Fehler an beiden Dateien. Eine Datei mit dieser Endung, aber anderer `kind`, bekommt
+  dieselbe Meldung wie bei den anderen Arten (umbenennen).
+- **Registry je Projekt:** Auf die eingebauten Actions und die freigegebenen Plugins kommen die Typen
+  `project.<name>` (`composite.Load`, aufgerufen über `check.ProjectActions`) – für `runnel run`, `runnel validate`,
+  den Server (Katalog, Prüfung, Läufe) und `runnel catalog` im Projektordner (dort ohne Plugins zu starten). Ein
+  Baustein mit Fehlern (Kopf, Inhalt, Prüfung aus S127a, Kreis) bleibt als Typ bekannt, damit ein Aufrufer statt
+  „unknown action type“ die Ursache sieht: `the composite action project.<name> cannot be used because of errors in
+  <datei>`. Die Fehler selbst meldet `runnel validate` an der Zeile in der Datei des Bausteins. Bausteine, die andere
+  aufrufen, werden nach diesen geprüft; ein Kreis macht alle Bausteine darin unbrauchbar.
+- **Feste Pfade (Entscheidung des Maintainers vom 2026-12-14):** Im Projekt ist ein Pfad außerhalb des Projektordners
+  (Nachtrag S127c) eine **Warnung** mit dem Hinweis, den Pfad als Feld unter `with:` zu übergeben; erst Bausteine aus
+  Plugins machen daraus einen Fehler. Der Baustein läuft im Projekt also weiter, bricht aber beim Umzug in ein Plugin.
+- **Änderungen:** Der Server baut die Registry je Vorbereitung eines Laufs neu; eine geänderte `.action.yaml` wirkt
+  also beim nächsten Lauf. Der Zwischenspeicher geprüfter Dateien hängt nur am Inhalt der Datei selbst und muss nicht
+  geleert werden. Der Scheduler der Trigger nimmt die Bausteine in seinen Stand auf und lädt die Trigger bei einer
+  Änderung neu.
+- **Editor:** Bausteine stehen ohne Neuladen in Palette und Reference (Gruppe „Project“, solange der Kopf keine
+  `category` nennt) und haben das Formular aus ihrem Kopf; der Baum kennt die Art `action`. Prüfen im Editor
+  (`POST …/validate`) lehnt eine `.action.yaml` ab (400); das übernimmt `runnel validate`. Eigenes Symbol, Anzeige des
+  Inhalts, Ausprobieren und Daten innerer Schritte folgen nach einem Mockup.
+- **Historie und Schrittdaten** zeigen nur die äußere Action.

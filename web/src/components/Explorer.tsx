@@ -165,6 +165,18 @@ export function Explorer(props: {
   }, [pluginsKey]);
 
   const all = flatten(props.tree);
+  // A composite action added, removed or changed (ADR 0034): its type in the palette and
+  // the panel, and the checks of open files, follow (by path and size of its file).
+  const actionsKey = all
+    .filter((e) => e.kind === "action")
+    .map((e) => `${e.path}:${e.size ?? ""}`)
+    .join(",");
+  const lastActionsKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!props.tree) return;
+    if (lastActionsKey.current !== null && lastActionsKey.current !== actionsKey) refreshCatalog();
+    lastActionsKey.current = actionsKey;
+  }, [actionsKey, props.tree]);
   const exists = (path: string) => all.some((e) => e.path.toLowerCase() === path.toLowerCase());
   /** Another building block of the same kind with the name of path (names are unique per kind, ADR 0032). */
   const sameName = (path: string, except?: string) => {

@@ -334,7 +334,7 @@ func (api *API) workflowRefs(p string, found lookup, conns bool) []Reference {
 	}
 	refs := onErrorRef(p, wf.Settings.OnError, wf.ErrorAt, found)
 	if conns {
-		refs = append(refs, connectionRefs(p, check.WorkflowSteps(wf, check.WithPlugins(api.Registry, api.Proj.Dir)), found)...)
+		refs = append(refs, connectionRefs(p, check.WorkflowSteps(wf, check.ProjectActions(api.Registry, api.Proj.Dir, nil)), found)...)
 	}
 	for i, a := range wf.Actions {
 		kind := check.CallKinds[a.Type]

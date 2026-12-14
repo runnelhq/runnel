@@ -1,7 +1,10 @@
 # Eine neue Action entwickeln
 
 Anleitung für eingebaute Actions (Bausteine in Workflows). Für Transforms (Pipelines) gilt ergänzend
-[TRANSFORMS.md](TRANSFORMS.md); eine Anleitung für Plugins folgt mit S49–S51.
+[TRANSFORMS.md](TRANSFORMS.md); eine Anleitung für Plugins folgt mit S49–S51. Eine Action aus Kern-Bausteinen ohne
+Go-Code ist eine zusammengesetzte Action `<name>.action.yaml` im Projekt (Typ `project.<name>`,
+[ADR 0034](../adr/0034-zusammengesetzte-bausteine.md), [Konzept Kap. 7.5](../KONZEPT.md#75-zusammengesetzte-actions-seit-11));
+Code dazu in `internal/composite`.
 
 Grundlagen: [ADR 0013](../adr/0013-typnamen-namensraeume.md) (Typnamen, Namensräume, Code-Aufbau),
 [ADR 0014](../adr/0014-action-descriptor-schema.md) (Descriptor, Schema aus dem Konfigurations-Struct),

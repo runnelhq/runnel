@@ -1,1 +1,1 @@
-kind.action.yaml:2:7: kind must be "Action", got "Workflow"
+kind.action.yaml:2:7: the file name ends with .action.yaml (an action), but the file is a workflow; rename it to kind.workflow.yaml

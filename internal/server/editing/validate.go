@@ -45,7 +45,7 @@ func NewCatalog(actions *action.Registry, transforms *transform.Registry) Catalo
 
 // ServeCatalog answers GET /catalog with the actions, transforms and connection types.
 func (api *API) ServeCatalog(w http.ResponseWriter, _ *http.Request) {
-	c := NewCatalog(check.WithPlugins(api.Registry, api.Proj.Dir), check.WithPluginTransforms(api.Transforms, api.Proj.Dir))
+	c := NewCatalog(check.ProjectActions(api.Registry, api.Proj.Dir, api.blocks()), check.WithPluginTransforms(api.Transforms, api.Proj.Dir))
 	c.ConnectionTypes = check.ConnectionTypes(api.Proj.Dir).Descriptors()
 	reply.JSON(w, http.StatusOK, c)
 }
@@ -232,7 +232,7 @@ func (api *API) Validate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := files.Kind(name)
-	if kind == "other" {
+	if kind == "other" || kind == "action" { // composite actions: runnel validate (ADR 0034)
 		reply.Error(w, http.StatusBadRequest, "only workflows, pipelines, project.yaml, environments, triggers, connections and plugins can be validated")
 		return
 	}

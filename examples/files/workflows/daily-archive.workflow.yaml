@@ -1,0 +1,38 @@
+# Uses the composite action project.archive-day of actions/archive-day.action.yaml twice
+# (ADR 0034); for example:
+#   runnel run -v examples/files/workflows/daily-archive.workflow.yaml
+# - "orders" archives the order files with the default archive folder.
+# - "settings" archives the configuration into another archive folder.
+# - The outputs use the result of each call (folder and files of the composite action).
+kind: Workflow
+apiVersion: runnel/v1
+outputs:
+  - name: ORDERS
+    value: "{{ results.orders.output.files }}"
+  - name: FOLDER
+    value: "{{ results.orders.output.folder }}"
+actions:
+  - id: start
+    type: core.start
+  - id: orders
+    type: project.archive-day
+    with:
+      source: inbox/*.csv
+  - id: settings
+    type: project.archive-day
+    with:
+      source: config/*.json
+      archive: out/archive-config
+  - id: report
+    type: core.log
+    with:
+      message: "Archived {{ results.orders.output.files }} order files and {{ results.settings.output.files }} configuration files"
+links:
+  - { from: start, to: orders }
+  - { from: orders, to: settings }
+  - { from: settings, to: report }
+layout:
+  start:    { x: 40, y: 120 }
+  orders:   { x: 280, y: 120 }
+  settings: { x: 520, y: 120 }
+  report:   { x: 760, y: 120 }

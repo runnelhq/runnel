@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/runnelhq/runnel/internal/expr"
+	"github.com/runnelhq/runnel/internal/model"
 )
 
 // fixedPaths reports fixed paths of a path field (schema option path; a text or a list
@@ -15,7 +16,16 @@ import (
 func (k *checker) fixedPaths(path, label, field string, v any) {
 	switch v := v.(type) {
 	case string:
-		if problem := pathProblem(v); problem != "" {
+		problem := pathProblem(v)
+		switch {
+		case problem == "":
+		case k.src == InProject:
+			// In the project only a warning: it works there, but breaks in a plugin.
+			e := k.c.ErrorAt(path, "%s: field %q: %s; this breaks when the action moves into a plugin, pass it as a field under with:, e.g. {{ with.folder }}",
+				label, field, problem)
+			e.Severity = model.SeverityWarning
+			k.errs = append(k.errs, e)
+		default:
 			k.add(path, "%s: field %q: %s; pass it as a field under with:, e.g. {{ with.folder }}", label, field, problem)
 		}
 	case []any:

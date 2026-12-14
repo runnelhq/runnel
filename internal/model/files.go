@@ -34,10 +34,11 @@ var blockKinds = []struct{ kind, ending string }{
 	{KindConnection, ConnectionEnding},
 	{KindTrigger, TriggerEnding},
 	{KindPlugin, PluginEnding},
+	{KindAction, ActionEnding},
 }
 
 // BlockKinds returns the kinds of building blocks: Workflow, Pipeline, Environment,
-// Connection, Trigger and Plugin.
+// Connection, Trigger, Plugin and Action (composite actions, ADR 0034).
 func BlockKinds() []string {
 	out := make([]string, len(blockKinds))
 	for i, k := range blockKinds {

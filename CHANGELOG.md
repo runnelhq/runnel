@@ -7,6 +7,16 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ## Unveröffentlicht
 
+### Neu
+
+- **Eigene Actions aus Bausteinen:** Eine Datei `<name>.action.yaml` im Projekt fasst wiederkehrende Schritte zu einer
+  Action zusammen – mit eigenen Feldern unter `with:`, Ergebnissen (`outputs`), Hilfe und Kategorie. Workflows rufen
+  sie als `project.<name>` auf; im Editor steht sie in Palette und Reference und hat ein Formular wie eine eingebaute
+  Action. `runnel validate` prüft sie mit Zeile und Spalte, `runnel catalog project.<name>` zeigt ihre Beschreibung.
+  Beispiel: `examples/files/actions/archive-day.action.yaml` (ADR 0034, #611).
+
+## v1.0.0 – 2026-12-13
+
 ### Überblick
 
 Runnel 1.0 ist die erste stabile Version. Eine einzige `runnel.exe` automatisiert wiederkehrende Aufgaben und

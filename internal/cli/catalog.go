@@ -13,8 +13,10 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/actions"
+	"github.com/runnelhq/runnel/internal/composite"
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
+	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/schema"
 	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/transform"
@@ -47,7 +49,9 @@ func newCatalogCommand() *cobra.Command {
 			"or describes one type and its configuration fields. A name can exist as action and as\n" +
 			"transform (e.g. core.log); both are shown then. With --json, prints the descriptors in\n" +
 			"the form the server returns from /api/v1/catalog, with the version and the connection\n" +
-			"types. With --expressions, lists the names and functions of expressions instead.",
+			"types. With --expressions, lists the names and functions of expressions instead.\n" +
+			"In a project folder, the composite actions of the project (project.<name>) are\n" +
+			"listed too.",
 		Example: "  runnel catalog\n" +
 			"  runnel catalog core.wait\n" +
 			"  runnel catalog sftp\n" +
@@ -55,7 +59,7 @@ func newCatalogCommand() *cobra.Command {
 			"  runnel catalog --expressions --json > runnel-expressions.json",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			acts, trs, conns := actions.Builtin(), transforms.Builtin(), connections.Builtin()
+			acts, trs, conns := projectActions(actions.Builtin()), transforms.Builtin(), connections.Builtin()
 			out := cmd.OutOrStdout()
 			switch {
 			case expressions && len(args) > 0:
@@ -109,6 +113,25 @@ func newCatalogCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print descriptors with their JSON Schema")
 	cmd.Flags().BoolVar(&expressions, "expressions", false, "list the names and functions of expressions")
 	return cmd
+}
+
+// projectActions returns reg with the composite actions of the project of the current
+// folder (ADR 0034); reg itself outside a project. Their problems are left to runnel
+// validate; the types of plugins are not added, so that no plugin is started.
+func projectActions(reg *action.Registry) *action.Registry {
+	root, found, err := model.FindProjectDir(".")
+	if err != nil || !found {
+		return reg
+	}
+	blocks, err := model.ScanProject(root)
+	if err != nil {
+		return reg
+	}
+	out, _, err := composite.Load(reg, blocks)
+	if err != nil {
+		return reg
+	}
+	return out
 }
 
 // entry is an action, a transform or a connection type as the catalog shows it.
