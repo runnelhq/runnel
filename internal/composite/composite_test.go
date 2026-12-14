@@ -10,7 +10,7 @@ import (
 	"github.com/runnelhq/runnel/internal/schema"
 )
 
-func parse(t *testing.T, name, text string) *model.CompositeAction {
+func parse(t testing.TB, name, text string) *model.CompositeAction {
 	t.Helper()
 	c, err := model.ParseCompositeAction(name, []byte("apiVersion: runnel/v1\nkind: Action\n"+text))
 	if err != nil {

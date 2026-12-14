@@ -65,6 +65,35 @@ type Options struct {
 	Plugins action.PluginRunner
 	// Steps receives the input and output of each step (E23a); nil: none.
 	Steps StepRecorder
+	// Call is set when the runner executes the content of a composite action (ADR
+	// 0034); nil for a workflow.
+	Call *Call
+}
+
+// Call is the call of a composite action whose content a runner executes (ADR 0034):
+// expressions see with (and no vars, params, env or request), run is that of the
+// outer run, and Result.Outputs holds the values of Outputs.
+type Call struct {
+	// With holds the values of the fields of the call, without those of format secret.
+	With map[string]any
+	// Secrets holds the values of the fields of format secret. A field for a secret of an
+	// inner action that is exactly {{ with.<name> }} gets the value as it is; it never
+	// becomes a value of expressions.
+	Secrets map[string]string
+	// Run is run of the outer run (id, workflow, environment, startedAt, lastError).
+	Run map[string]any
+	// Outputs are the outputs by name, usually expressions on the results of the inner
+	// actions; a value that is one expression keeps its type.
+	Outputs map[string]string
+}
+
+// roots returns the names expressions may use: those of a workflow, or with those of a
+// composite action.
+func (o *Options) roots() (link, step []string) {
+	if o.Call != nil {
+		return expr.CompositeRoots, expr.CompositeRowRoots
+	}
+	return expr.WorkflowRoots, expr.RowRoots
 }
 
 // Status is the final state of a run.
@@ -167,12 +196,13 @@ func Prepare(w *model.Workflow, opts Options) (*Runner, error) {
 		}
 	}
 
+	linkRoots, _ := opts.roots()
 	for i, l := range w.Links {
 		if l.Disabled {
 			continue
 		}
 		if kind, _ := l.Condition(); kind == model.OnExpression {
-			if err := expr.Check(l.When, expr.WorkflowRoots); err != nil {
+			if err := expr.Check(l.When, linkRoots); err != nil {
 				errs = append(errs, w.ErrorAt(fmt.Sprintf("$.links[%d].when", i), "link #%d: %v", i+1, err))
 			}
 		}
@@ -261,6 +291,9 @@ func (r *Runner) Run(ctx context.Context) Result {
 // outputs evaluates the workflow outputs after a successful run, with the results of
 // all actions (results) available to expressions.
 func (r *Runner) outputs(ctx context.Context, rc *runContext) (map[string]any, error) {
+	if call := r.opts.Call; call != nil {
+		return r.callOutputs(ctx, rc, call)
+	}
 	if len(r.w.Outputs) == 0 {
 		return nil, nil
 	}
@@ -278,6 +311,21 @@ func (r *Runner) outputs(ctx context.Context, rc *runContext) (map[string]any, e
 		if out[o.Name], err = o.Type.Parse(text); err != nil {
 			return nil, fmt.Errorf("output %q: %w", o.Name, err)
 		}
+	}
+	return out, nil
+}
+
+// callOutputs evaluates the outputs of a composite action, keeping the type of a value
+// that is one expression; the composite action checks the types.
+func (r *Runner) callOutputs(ctx context.Context, rc *runContext, call *Call) (map[string]any, error) {
+	values := rc.values(nil)
+	out := make(map[string]any, len(call.Outputs))
+	for name, text := range call.Outputs {
+		v, err := r.evalText(ctx, text, nil, values)
+		if err != nil {
+			return nil, fmt.Errorf("output %q: %w", name, err)
+		}
+		out[name] = v
 	}
 	return out, nil
 }
@@ -345,6 +393,7 @@ func (r *Runner) attempt(ctx context.Context, runID string, a *model.Action, sco
 		Connection: r.opts.Connections,
 		Plugins:    r.opts.Plugins,
 	}
+	ec.Run, _ = values["run"].(map[string]any)
 	if r.opts.Workflows != nil {
 		ec.RunWorkflow = func(ctx context.Context, name string, params map[string]string) (map[string]any, error) {
 			return r.opts.Workflows(ctx, action.WorkflowCall{Name: name, Params: params, Log: ec.Log})

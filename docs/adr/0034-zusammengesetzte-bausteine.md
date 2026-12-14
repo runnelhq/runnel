@@ -237,3 +237,27 @@ Konzept; die ADR fasst sie zusammen und wird mit dem PR zu #610 abgestimmt.
   Ausdruck am Anfang ohne solche Werte (z. B. `{{ 'C:/temp' }}`) ist ein Fehler.
 - **Leitplanke, keine Grenze:** Die Prüfung wertet nichts aus und fängt Versehen ab; einen berechneten Pfad kann sie
   nicht ausschließen. Die Grenze für Bausteine aus Plugins bleibt die Freigabe (Abschnitt Sicherheit).
+
+## Nachtrag 2026-12-14 (S127b1): Ausführung
+
+- **Ablauf:** Je Ausführung der äußeren Action (auch je Eintrag von `forEach` und je Versuch von `retry`) bereitet
+  Runnel den Inhalt mit der Workflow-Engine vor und führt ihn aus – ohne eigene Lauf-ID, ohne Historie, mit den
+  Standardwerten von Runnel (kein `defaultJoin` des Projekts). Abbruch und `timeout` der äußeren Action wirken über den
+  Kontext. Prozesse von Plugins gehören zum äußeren Lauf und bleiben offen. Der Mehraufwand je Aufruf liegt bei etwa
+  0,1 ms (`BenchmarkCompositeCall`).
+- **Werte unter `with`:** Standardwerte aus dem Kopf, dann Typen nach dem Kopf (`integer` als ganze Zahl, `number`,
+  `boolean`, `datetime`, Listen und Objekte); ein Wert, der nicht passt oder nicht in `enum` steht, lässt die äußere
+  Action mit Name des Feldes scheitern. Fehlende Pflichtfelder und unbekannte Felder meldet schon die Prüfung vor dem
+  Lauf. `run` ist der äußere Lauf; `run.lastError` beginnt leer und zeigt Fehler innerer Schritte.
+- **Ende:** Die `outputs` werden nach einem erfolgreichen Ende (auch über `core.success`) berechnet; ein Wert, der
+  genau ein Ausdruck ist, behält seinen Typ und wird nach dem Typ im Kopf umgewandelt. `core.abort` lässt die äußere
+  Action mit seiner Meldung scheitern, ein nicht behandelter Fehler eines inneren Schritts mit
+  `action "<innerer Schritt>" failed: …`.
+- **Meldungen:** Ein Log-Eintrag eines inneren Schritts erscheint als Log der äußeren Action mit Präfix
+  `<innerer Schritt>: …`; die äußere Action steht wie bei jeder Meldung davor (das ergibt `<äußere Action>` und
+  `<innerer Schritt>` aus Abschnitt 4). Start und Ende innerer Schritte kommen als Debug. Die Maskierung des äußeren
+  Laufs gilt, weil alles über dessen Log geht.
+- **Tiefe:** Die Kette der Bausteine liegt im Kontext; bei mehr als 10 scheitert die äußere Action mit der Kette
+  (`composite actions are nested more than 10 deep: project.a → …`).
+- **Noch nicht freigeschaltet:** Runnel erkennt `.action.yaml` erst mit S127b2; bis dahin ist die Ausführung nur über
+  Tests erreichbar. Daten je Schritt (Recorder) der inneren Schritte folgen mit dem Editor.
