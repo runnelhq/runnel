@@ -324,6 +324,22 @@ mit den Meldungen – auch, wenn der Name unter `workflow`/`pipeline` im Projekt
 die **gespeicherte** Datei; vorher wird sie wie bei `runnel run` geprüft. Seit S25a3 lassen sich auch Pipelines
 (`*.pipeline.yaml`) starten.
 
+Seit E44b3a startet `path` auch eine **zusammengesetzte Action** (`*.action.yaml`, [ADR 0034](../adr/0034-zusammengesetzte-bausteine.md))
+für sich, wie „Try…“ im Editor:
+
+```json
+POST /api/v1/runs
+{ "path": "actions/archive-day.action.yaml", "environment": "dev", "with": { "source": "inbox/*.csv" } }
+```
+
+`with` hält die Werte ihrer Felder als JSON, wie unter `with:` eines Schritts, der sie nutzt, und wird geprüft wie ein
+solcher Aufruf: fehlende Pflichtfelder, Typen und erlaubte Werte, unbekannte Felder, Connections, `${secret:…}` nur in
+Feldern für Secrets; eine interne Action (`internal: true`) kann kein Workflow aufrufen, also auch kein Start (alles
+`400`). `params` ist hier nicht erlaubt, `with` nur bei zusammengesetzten Actions (`400`). Fehler in der Datei selbst
+oder in Bausteinen, die sie nutzt, geben `422` wie bei einem Workflow. Der Lauf (`kind` `workflow`, `name` der Name
+der Action, `path` ihre Datei, ohne `trigger`) meldet unter `actions` und im `log` die **inneren** Schritte mit ihren
+IDs; `outputs` sind die Outputs der Action. Die Werte unter `with` stehen nicht in der Run-Historie.
+
 | Antwort | Bedeutung |
 |---|---|
 | `201` + `Run`, Header `Location` | Lauf gestartet; er läuft im Hintergrund weiter |
