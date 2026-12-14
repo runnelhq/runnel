@@ -345,6 +345,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST "+APIPrefix+"/validate", s.editAPI.Validate)
 	mux.HandleFunc("POST "+APIPrefix+"/workflows/edit", s.editAPI.EditWorkflow)
 	mux.HandleFunc("POST "+APIPrefix+"/pipelines/edit", s.editAPI.EditPipeline)
+	mux.HandleFunc("POST "+APIPrefix+"/actions/edit", s.editAPI.EditAction)
 	mux.HandleFunc("POST "+APIPrefix+"/copy", s.editAPI.Copy)
 	mux.HandleFunc("POST "+APIPrefix+"/pipelines/fields", s.editAPI.DetectFields)
 	mux.HandleFunc("POST "+APIPrefix+"/preview", s.editAPI.Preview)

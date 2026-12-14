@@ -210,6 +210,9 @@ type ValidateResponse struct {
 	Workflow *model.Workflow `json:"workflow,omitempty"`
 	// Pipeline is the parsed pipeline (transforms, links, layout …), for pipeline files (S25a).
 	Pipeline *model.Pipeline `json:"pipeline,omitempty"`
+	// Action is the head of a composite action (ADR 0034: label, fields under with:,
+	// outputs …); its content, the inner actions, is in Workflow (E44b1).
+	Action *model.CompositeAction `json:"action,omitempty"`
 	// Schemas are the fields of the records around each transform of a pipeline, by
 	// transform id (S25a2); missing if the pipeline has errors in its fields or graph.
 	Schemas map[string]pipeline.TransformSchemas `json:"schemas,omitempty"`
@@ -232,8 +235,8 @@ func (api *API) Validate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := files.Kind(name)
-	if kind == "other" || kind == "action" { // composite actions: runnel validate (ADR 0034)
-		reply.Error(w, http.StatusBadRequest, "only workflows, pipelines, project.yaml, environments, triggers, connections and plugins can be validated")
+	if kind == "other" {
+		reply.Error(w, http.StatusBadRequest, "only workflows, pipelines, composite actions, project.yaml, environments, triggers, connections and plugins can be validated")
 		return
 	}
 	var data []byte
@@ -250,6 +253,19 @@ func (api *API) Validate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reply.JSON(w, http.StatusOK, api.Response(diags))
+		return
+	}
+	if kind == "action" {
+		c, diags, err := api.validateAction(name, data)
+		if err != nil {
+			reply.Err(w, err)
+			return
+		}
+		res := api.Response(diags)
+		if c != nil {
+			res.Action, res.Workflow = c, c.Content
+		}
+		reply.JSON(w, http.StatusOK, res)
 		return
 	}
 	if kind == "pipeline" {

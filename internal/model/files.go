@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -145,6 +146,22 @@ type Blocks struct {
 	list   []Block
 	byKind map[string]map[string]Block
 	errs   map[string]Errors
+	// content are texts read instead of the saved files (WithContent), by Path.
+	content map[string][]byte
+}
+
+// WithContent returns a copy of b that reads the block rel (relative to the project
+// folder, with "/") from data instead of its saved file, e.g. the unsaved state of the
+// editor; b itself is not changed.
+func (b *Blocks) WithContent(rel string, data []byte) *Blocks {
+	if b == nil {
+		return nil
+	}
+	c := *b
+	c.content = make(map[string][]byte, len(b.content)+1)
+	maps.Copy(c.content, b.content)
+	c.content[slash(rel)] = data
+	return &c
 }
 
 // MaxProjectEntries limits the files and folders ScanProject reads (ADR 0032): large data
@@ -397,7 +414,11 @@ func readBlocks[T any](b *Blocks, kind string, read func(file string, data []byt
 	var out []T
 	for _, x := range b.Of(kind) {
 		file := b.File(x.Path)
-		data, err := os.ReadFile(filepath.FromSlash(file))
+		data, ok := b.content[x.Path]
+		var err error
+		if !ok {
+			data, err = os.ReadFile(filepath.FromSlash(file))
+		}
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				continue // removed since the scan
