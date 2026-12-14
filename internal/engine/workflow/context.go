@@ -2,6 +2,7 @@ package workflow
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
@@ -27,6 +28,8 @@ type runContext struct {
 	// request is the request of the caller of an http trigger; nil (untyped) otherwise,
 	// so that request == nil holds in expressions.
 	request any
+	// with holds the fields of the call of a composite action (Options.Call).
+	with map[string]any
 }
 
 // newRunContext evaluates expressions in parameter defaults and prepares the context.
@@ -44,6 +47,18 @@ func (r *Runner) newRunContext(ctx context.Context, runID string, started time.T
 		},
 		results: map[string]any{},
 		request: requestValue(r.opts.Request),
+	}
+	if call := r.opts.Call; call != nil {
+		// A composite action sees only its fields and the outer run (ADR 0034).
+		c.env, c.with = nil, call.With
+		if c.with == nil {
+			c.with = map[string]any{}
+		}
+		c.run = maps.Clone(call.Run)
+		if c.run == nil {
+			c.run = map[string]any{}
+		}
+		c.run["lastError"] = ""
 	}
 
 	// Defaults of parameters that were not given may be expressions; they are evaluated
@@ -89,6 +104,14 @@ func (c *runContext) fill(scope *vars.Scope, params []model.Parameter) {
 // the expression refers to (nil if none). Maps are copied, so that an action running
 // in its own goroutine is not affected by later results.
 func (c *runContext) values(result any) map[string]any {
+	if c.with != nil {
+		return map[string]any{
+			"with":    c.with,
+			"run":     maps.Clone(c.run),
+			"results": maps.Clone(c.results),
+			"result":  result,
+		}
+	}
 	return map[string]any{
 		"vars":    c.vars,
 		"params":  c.params,
@@ -119,7 +142,8 @@ func (r *Runner) template(text string) (*expr.Template, error) {
 	if t, ok := r.templates.Load(text); ok {
 		return t.(*expr.Template), nil
 	}
-	t, err := expr.Compile(text, expr.RowRoots) // row is checked when the file is read
+	_, roots := r.opts.roots()
+	t, err := expr.Compile(text, roots) // row is checked when the file is read
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +266,7 @@ func (r *Runner) evalField(ctx context.Context, kinds *withKinds, k string, v an
 		// A mapping of secrets, e.g. env of shell.run: each value like a field for a secret.
 		return evalMap(k, m, func(x any) (any, error) {
 			if s, isText := x.(string); isText {
-				return expandSecret(s, scope)
+				return r.secret(s, scope)
 			}
 			return x, nil
 		})
@@ -258,7 +282,7 @@ func (r *Runner) evalField(ctx context.Context, kinds *withKinds, k string, v an
 	case isString && kinds.secret[k]:
 		// A secret (ADR 0022): ${…} only, no expressions, so that the value never
 		// becomes the source of an expression or part of its error messages.
-		e, err = expandSecret(s, scope)
+		e, err = r.secret(s, scope)
 	default:
 		e, err = r.evalValue(ctx, v, scope, values)
 		if _, isText := e.(string); err == nil && kinds.text[k] && !isText && e != nil {
@@ -326,6 +350,24 @@ func expandText(text string, scope *vars.Scope) (string, error) {
 		return text, nil
 	}
 	return scope.Expand(text)
+}
+
+// secret resolves a field for a secret: ${…}, or in a composite action a field of the
+// call of format secret as it is, {{ with.<name> }} (ADR 0034, checked when the file
+// is read); a field that was not given is empty.
+func (r *Runner) secret(text string, scope *vars.Scope) (string, error) {
+	if call := r.opts.Call; call != nil && expr.Contains(text) {
+		t, err := r.template(text)
+		if err != nil {
+			return "", err
+		}
+		name, ok := t.Member("with")
+		if !ok {
+			return "", errors.New("a field for a secret takes a field of format secret as it is, e.g. {{ with.password }}")
+		}
+		return call.Secrets[name], nil
+	}
+	return expandSecret(text, scope)
 }
 
 // expandSecret resolves a field for a secret; without a scope it stays as it is.

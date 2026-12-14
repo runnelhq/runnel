@@ -49,6 +49,10 @@ type ExecContext struct {
 	// Plugins runs actions of plugins in their processes of this run (ADR 0019); nil
 	// where plugins are not supported.
 	Plugins PluginRunner
+	// Run is run of expressions (id, workflow, environment, startedAt, lastError) as the
+	// action saw it; nil where the caller of the engine does not set it. A composite
+	// action passes it on to its content (ADR 0034).
+	Run map[string]any
 }
 
 // PluginRunner runs the actions of plugins in the processes of one run (ADR 0019): one
