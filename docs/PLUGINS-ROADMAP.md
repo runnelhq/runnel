@@ -47,6 +47,7 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 | P2 | IDs im Go-SDK | Prüfung der JSON-RPC-IDs wie im Rust-SDK (ganze Zahl im Bereich von int64 oder Text, sonst `-32600`; Nachtrag zu ADR 0019) | – |
 | P3 ✅ | Ideen für `plugin-ldap` | `ldap.lookup` je Datensatz (Transform), Passwörter in Active Directory setzen | – |
 | P4 ✅ | Datei nach ADR 0032 | `plugin.yaml` der drei offiziellen Plugins in `<name>.plugin.yaml` umbenennen und `name:` entfernen ([ADR 0032](adr/0032-einheitliche-dateien-und-namen.md), Abschnitt 8); zeitgleich mit dem Release von Runnel, das ADR 0032 enthält | U1 ✅ |
+| P5 | Transkripte aus Runnel | `handshake.txt`, `action.txt` und `stream.txt` aus `internal/plugin/testdata/protocol/` von Runnel in `testdata/protocol/` beider SDKs kopieren (sie ersetzen die älteren gleichen Namens, `errors.txt` bleibt); für `cancel.txt` in `golden` eine Action, die bis `$/cancelRequest` wartet (`golden.echo` mit `wait`, Antwort `-32800`). Abgleich bei jeder neuen Version des Protokolls ([PLUGINS.md](dev/PLUGINS.md#transkripte-des-protokolls)) | [#622](https://github.com/runnelhq/runnel/issues/622) |
 
 ## Ideen für neue Plugins (nach 1.0)
 

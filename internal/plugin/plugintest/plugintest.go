@@ -9,6 +9,7 @@
 //	outside     describes core.echo (outside its namespace)
 //	conn-outside describes connection type sql (outside its namespace)
 //	bad-to, close-error, same-fields: see transforms.go
+//	transcript  plays the plugin in the transcript of TranscriptEnv, see transcript.go
 //
 // The text "fail" fails, "sleep" takes 300 ms, "crash" ends the process, "hang" waits for
 // $/cancelRequest.
@@ -38,6 +39,10 @@ func serve(mode string) {
 	if os.Getenv("RUNNEL_PLUGIN") != "1" {
 		fmt.Fprintln(os.Stderr, "this is a Runnel plugin")
 		os.Exit(2)
+	}
+	if mode == "transcript" {
+		replay()
+		return
 	}
 	var mu sync.Mutex
 	out := bufio.NewWriter(os.Stdout)
