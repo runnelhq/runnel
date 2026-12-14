@@ -1,8 +1,12 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { keyHint, matches } from "../shortcuts";
+import { openFile } from "../reference";
 import {
   categoryLabel,
+  compositeFile,
+  compositeSource,
   connectionColor,
+  isComposite,
   tileColor,
   transformCategoryLabel,
   useCatalog,
@@ -177,6 +181,25 @@ function OriginBadge(props: { plugin?: string }) {
   );
 }
 
+const linkButton = "cursor-pointer border-0 bg-transparent p-0 text-primary underline underline-offset-2";
+
+/** The badges of a composite action (mockup E44a, state help): kind, category, source and "Open definition". */
+function CompositeBadges(props: { d: Descriptor; category: string }) {
+  const { d } = props;
+  return (
+    <>
+      <Badge>Composite action</Badge>
+      <Badge tone="outline">{props.category}</Badge>
+      <Badge tone="outline" title={`Composite action from ${d.plugin ? `plugin ${d.plugin}` : "the project"}`}>
+        {compositeSource(d)}
+      </Badge>
+      <button type="button" onClick={() => openFile(compositeFile(d.type))} className={linkButton + " ml-auto text-2xs"} title={`Open definition (${keyHint("openDefinition")})`}>
+        Open definition
+      </button>
+    </>
+  );
+}
+
 const smallButton =
   "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2 text-2xs font-medium text-foreground hover:bg-muted";
 
@@ -347,6 +370,7 @@ function Reference(props: {
   const outTitle = action ? "Output" : "Fields set";
   const text = (s: string) => <RefText text={s} known={props.known} onOpen={props.onOpen} />;
   const category = (action ? categoryLabel : transformCategoryLabel)[d.category] ?? (d.category ? d.category : "General");
+  const composite = action && isComposite(d.type);
 
   const parts: Part[] = [];
   if (fields.length)
@@ -462,18 +486,37 @@ function Reference(props: {
       label={d.label}
       type={d.type}
       badges={
-        <>
-          <Badge>{kindName(kind)}</Badge>
-          <Badge tone="outline">{category}</Badge>
-          <OriginBadge plugin={d.plugin} />
-          {d.recordErrors && (
-            <Badge tone="outline" title="Records that fail go to the error link">
-              Error link for records
-            </Badge>
-          )}
-        </>
+        composite ? (
+          <CompositeBadges d={d} category={category} />
+        ) : (
+          <>
+            <Badge>{kindName(kind)}</Badge>
+            <Badge tone="outline">{category}</Badge>
+            <OriginBadge plugin={d.plugin} />
+            {d.recordErrors && (
+              <Badge tone="outline" title="Records that fail go to the error link">
+                Error link for records
+              </Badge>
+            )}
+          </>
+        )
       }
-      description={d.description}
+      description={
+        composite ? (
+          <>
+            {d.description}
+            <span className="mt-1.5 block text-2xs text-muted-foreground">
+              Defined in{" "}
+              <button type="button" onClick={() => openFile(compositeFile(d.type))} className={linkButton + " font-mono"}>
+                {compositeFile(d.type)}
+              </button>
+              ; the steps inside run as part of the calling step.
+            </span>
+          </>
+        ) : (
+          d.description
+        )
+      }
       parts={parts}
       barEnd={
         props.pair && (

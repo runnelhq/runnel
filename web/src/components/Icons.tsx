@@ -530,8 +530,26 @@ const actionIcons: Record<string, ReactNode> = {
   ),
 };
 
-/** Icon of an action or transform type; known types without an own icon get a generic one, unknown types "?". */
+/**
+ * The one symbol of all composite actions (mockup E44a): a frame with three connected steps
+ * inside – a workflow as one block.
+ */
+export const CompositeIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="3" y="3" width="18" height="18" rx="3.5" />
+    <circle cx="8" cy="12" r="1.7" />
+    <circle cx="16" cy="8" r="1.7" />
+    <circle cx="16" cy="16" r="1.7" />
+    <path d="M9.5 11.2l5-2.4M9.5 12.8l5 2.4" />
+  </Icon>
+);
+
+/**
+ * Icon of an action or transform type; known types without an own icon get a generic one,
+ * composite actions of the project (project.<name>) their fixed symbol, unknown types "?".
+ */
 export function ActionIcon({ type, known, ...p }: P & { type: string; known: boolean }) {
+  if (known && type.startsWith("project.")) return <CompositeIcon {...p} />;
   if (!known) {
     return (
       <Icon {...p}>

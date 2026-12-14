@@ -16,6 +16,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Beispiel: `examples/files/actions/archive-day.action.yaml` (ADR 0034, #611).
 - **Hilfsbausteine:** Mit `internal: true` im Kopf nutzen nur andere Bausteine des Projekts eine Action; Workflows
   bekommen beim Prüfen einen Fehler, Palette und `runnel catalog` zeigen sie nicht (#659).
+- **Bausteine im Editor erkennen:** Eigene Actions aus Bausteinen haben ein eigenes Symbol, stehen in der Palette in
+  ihrer Kategorie mit der Quelle „Project“ und öffnen ihre Datei über „Open definition“ – in der Hilfe, im Kontextmenü
+  des Schritts, mit F12 oder per Doppelklick auf den Schritt (#668).
 
 ## v1.0.0 – 2026-12-13
 

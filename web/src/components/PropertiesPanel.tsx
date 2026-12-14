@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { tileColor, useCatalog, type Schema } from "../catalog";
+import { compositeFile, compositeSource, isComposite, tileColor, useCatalog, type Schema } from "../catalog";
+import { openFile } from "../reference";
+import { keyHint } from "../shortcuts";
 import { stepsKey, type Action, type Problem } from "../workflow";
 import { ActionIcon, CloseIcon, EyeIcon, PlugIcon } from "./Icons";
 import { pluginInMessage } from "../plugins";
@@ -299,6 +301,19 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
           </div>
         </div>
       </div>
+      {d && isComposite(action.type) && (
+        <p data-testid="composite-hint" className="mx-4 mt-0 mb-2 text-2xs text-muted-foreground">
+          Composite action {d.plugin ? `of plugin ${compositeSource(d)}` : "of this project"} ·{" "}
+          <button
+            type="button"
+            onClick={() => openFile(compositeFile(action.type))}
+            className="cursor-pointer border-0 bg-transparent p-0 text-primary underline underline-offset-2"
+          >
+            Open definition
+          </button>{" "}
+          <kbd className="font-mono text-[10px]">{keyHint("openDefinition")}</kbd>
+        </p>
+      )}
       {!d && blocked ? (
         <div role="alert" className="mx-4 mt-1 mb-3 flex gap-2 rounded-md bg-danger-soft px-3 py-2.5 text-xs">
           <span className="font-bold text-destructive">✕</span>

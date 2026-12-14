@@ -16,7 +16,8 @@ import {
   type EdgeTypes,
   type NodeTypes,
 } from "@xyflow/react";
-import { categoryColor, paletteDrag, paletteMime, tileColor, useCatalog } from "../catalog";
+import { categoryColor, compositeFile, isComposite, paletteDrag, paletteMime, tileColor, useCatalog } from "../catalog";
+import { openFile } from "../reference";
 import {
   cannotInsert,
   closesCycle,
@@ -36,7 +37,7 @@ import type { RunView } from "../run";
 import type { LinkResults } from "../links";
 import type { StepSummary } from "../stepdata";
 import { ActionNode, type ActionNodeType } from "./ActionNode";
-import { ActionIcon, CopyIcon, CutIcon, EyeIcon, FitIcon, LayoutIcon, MinusIcon, PasteIcon, PlusIcon, TrashIcon } from "./Icons";
+import { ActionIcon, CompositeIcon, CopyIcon, CutIcon, EyeIcon, FitIcon, LayoutIcon, MinusIcon, PasteIcon, PlusIcon, TrashIcon } from "./Icons";
 import { LinkEdge, linkPath, pipelineKinds, type LinkEdgeType } from "./LinkEdge";
 import type { SettableKind } from "./LinkKinds";
 import { Legend, LinkCard } from "./LinkResults";
@@ -405,6 +406,12 @@ function Graph(props: CanvasProps) {
     [catalog, workflow.kind],
   );
 
+  /** The file that defines a step that is a composite action (mockup E44a), or null. */
+  const definitionOf = (id: string) => {
+    const type = workflow.actions?.find((a) => a.id === id)?.type;
+    return type && isComposite(type) && catalog.has(type) ? compositeFile(type) : null;
+  };
+
   const openContext = (e: ReactMouseEvent | MouseEvent, ids: string[]) => {
     e.preventDefault();
     if (!editable || !onClipboard) return;
@@ -603,6 +610,10 @@ function Graph(props: CanvasProps) {
           setContext(null);
         }}
         onNodeContextMenu={onNodeContextMenu}
+        onNodeDoubleClick={(_, node) => {
+          const file = definitionOf(node.id);
+          if (file) openFile(file);
+        }}
         onSelectionContextMenu={(e, ns) => openContext(e, ns.map((n) => n.id))}
         onPaneContextMenu={(e) => openContext(e, [])}
         onMoveStart={() => {
@@ -701,6 +712,7 @@ function Graph(props: CanvasProps) {
         <ContextMenu
           {...context}
           pipeline={pipeline}
+          definition={context.ids.length === 1 ? definitionOf(context.ids[0]) : null}
           canPaste={!!canPaste}
           onClose={() => setContext(null)}
           onClipboard={(op) => onClipboard?.(op, context.ids)}
@@ -718,6 +730,8 @@ function ContextMenu(props: {
   y: number;
   ids: string[];
   pipeline: boolean;
+  /** The file of the selected step if it is a composite action: "Open definition" (mockup E44a). */
+  definition: string | null;
   canPaste: boolean;
   onClose: () => void;
   onClipboard: (op: "copy" | "cut") => void;
@@ -753,6 +767,12 @@ function ContextMenu(props: {
       style={{ left: props.x, top: props.y }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {props.definition && (
+        <>
+          {item("Open definition", keyHint("openDefinition"), <CompositeIcon width={15} height={15} />, () => openFile(props.definition!))}
+          <hr className="mx-0 my-1 border-0 border-t border-border" />
+        </>
+      )}
       {ids.length > 0 && item("Cut", keyHint("clipboard", undefined, 1), <CutIcon width={15} height={15} />, () => props.onClipboard("cut"))}
       {ids.length > 0 && item("Copy", keyHint("clipboard"), <CopyIcon width={15} height={15} />, () => props.onClipboard("copy"))}
       {item("Paste", keyHint("clipboard", undefined, 2), <PasteIcon width={15} height={15} />, props.onPaste, !props.canPaste)}

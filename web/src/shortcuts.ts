@@ -70,6 +70,7 @@ export const shortcuts = {
   // Ctrl+V comes as a paste event of the browser, not as a key.
   clipboard: { label: "Copy / cut / paste steps", group: "Canvas", keys: ["Ctrl+C", "Ctrl+X"], display: ["Ctrl+C", "Ctrl+X", "Ctrl+V"] },
   delete: { label: "Delete selection", group: "Canvas", keys: [], display: ["Del"] },
+  openDefinition: { label: "Open definition of a composite action", group: "Canvas", keys: ["F12"], where: "also: double-click on the step" },
   linkKind: {
     label: "Link kind: data / error / info",
     group: "Canvas",

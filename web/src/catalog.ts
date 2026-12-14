@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiBase } from "./api";
+import { blockFile } from "./files";
 
 /** A JSON Schema as generated from a configuration struct (ADR 0014); only what the editor needs. */
 export interface Schema {
@@ -133,6 +134,15 @@ export const paletteGroup = (d: Descriptor) =>
 /** Name of a group of the palette: that of the category, "Plugin: <name>" for a plugin, "Project" for composite actions of the project. */
 export const groupLabel = (group: string, labels: Record<string, string>) =>
   labels[group] ?? (group.startsWith("plugin:") ? `Plugin: ${group.slice("plugin:".length)}` : group === "project" ? "Project" : group);
+
+/** A composite action of the project (project.<name>, ADR 0034): a building block made of other actions. */
+export const isComposite = (type: string) => type.startsWith("project.") && type.length > "project.".length;
+
+/** The source of a composite action, shown beside it (mockup E44a): "Project" or the name of its plugin. */
+export const compositeSource = (d: Descriptor) => d.plugin ?? "Project";
+
+/** The file that defines a composite action: <name>.action.yaml in the project, found by its name (ADR 0032). */
+export const compositeFile = (type: string, files?: Iterable<string>) => blockFile("action", type.slice("project.".length), files);
 
 /** Colour of the tile of a type; general for an unknown category. */
 export const tileColor = (d: Descriptor) => categoryColor[d.category] ?? categoryColor.general;
