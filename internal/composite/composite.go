@@ -4,6 +4,7 @@
 package composite
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/runnelhq/runnel/internal/action"
@@ -24,7 +25,7 @@ func Descriptor(c *model.CompositeAction, typ string) action.Descriptor {
 	}
 	d := action.Descriptor{
 		Type: typ, Kind: "action", Category: category, Label: c.Label, Description: c.Description,
-		Schema: Schema(c), Example: c.Example,
+		Schema: Schema(c), Example: c.Example, Internal: c.Internal,
 		Reference: action.Reference{Errors: c.Errors, Limits: c.Limits},
 	}
 	for _, n := range c.OutputNames {
@@ -64,4 +65,14 @@ func Schema(c *model.CompositeAction) *schema.Schema {
 		}
 	}
 	return s
+}
+
+// InternalUse is the message for a use of the internal composite action typ (internal:
+// true, ADR 0034) outside composite actions of its namespace.
+func InternalUse(typ string) string {
+	owner := "the plugin " + model.TypeNamespace(typ)
+	if model.TypeNamespace(typ) == model.ProjectNamespace {
+		owner = "the project"
+	}
+	return fmt.Sprintf("%s is internal; only composite actions of %s can use it", typ, owner)
 }

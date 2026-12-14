@@ -870,7 +870,7 @@ function SearchHelp(props: {
       ...[...props.transforms.values()].map((d) => ({ d, kind: "pipeline" as const })),
     ];
     const blocks: Found[] = all
-      .filter(({ d }) => match(`${d.type} ${d.label} ${d.description}`))
+      .filter(({ d }) => !d.internal && match(`${d.type} ${d.label} ${d.description}`))
       .sort((a, b) => a.d.label.localeCompare(b.d.label) || a.kind.localeCompare(b.kind))
       .map(({ d, kind }) => ({ type: d.type, label: d.label, kind, tile: <Tile d={d} size={22} icon={13} radius="rounded-sm" /> }));
     // Below connection types, the building blocks are shortened (mockup E15f).

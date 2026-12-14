@@ -264,6 +264,8 @@ func TestCatalogCompositeAction(t *testing.T) {
 	dir, s := newProject(t)
 	writeFile(t, filepath.Join(dir, "actions", "greet.action.yaml"), "apiVersion: runnel/v1\nkind: Action\nlabel: Greet\n"+
 		"with:\n  name: { required: true }\nactions:\n  - { id: start, type: core.start }\n")
+	writeFile(t, filepath.Join(dir, "actions", "helper.action.yaml"), "apiVersion: runnel/v1\nkind: Action\nlabel: Helper\n"+
+		"internal: true\nactions:\n  - { id: start, type: core.start }\n")
 	var c editing.Catalog
 	if err := json.Unmarshal(do(t, s, "GET", "/api/v1/catalog", "").Body.Bytes(), &c); err != nil {
 		t.Fatal(err)
@@ -271,6 +273,10 @@ func TestCatalogCompositeAction(t *testing.T) {
 	i := slices.IndexFunc(c.Actions, func(d action.Descriptor) bool { return d.Type == "project.greet" })
 	if i < 0 || c.Actions[i].Label != "Greet" || c.Actions[i].Schema == nil || len(c.Actions[i].Schema.Required) != 1 {
 		t.Fatalf("actions %+v", c.Actions)
+	}
+	// An internal one is in the catalog for the editor, marked; the palette leaves it out.
+	if i := slices.IndexFunc(c.Actions, func(d action.Descriptor) bool { return d.Type == "project.helper" }); i < 0 || !c.Actions[i].Internal || c.Actions[i-1].Internal {
+		t.Errorf("internal: %+v", c.Actions)
 	}
 	if kind := files.Kind("actions/greet.action.yaml"); kind != "action" {
 		t.Errorf("kind %q", kind)

@@ -1,0 +1,35 @@
+# An internal composite action (internal: true, ADR 0034): a helper of
+# archive-day.action.yaml. Composite actions of this project can use it as
+# project.day-folder; workflows cannot, and the editor leaves it out of the palette.
+apiVersion: runnel/v1
+kind: Action
+label: Folder of the Day
+description: Creates a subfolder named after today's date
+category: files
+internal: true
+with:
+  parent:
+    type: string
+    required: true
+    description: Folder to create the subfolder in, relative to the project folder
+outputs:
+  folder:
+    type: string
+    description: The folder of the day
+    value: "{{ results.folder.output }}"
+example: |
+  type: project.day-folder
+  with:
+    parent: out/archive
+actions:
+  - id: start
+    type: core.start
+  - id: folder
+    type: file.mkdir
+    with:
+      path: "{{ with.parent }}/{{ formatDate(today(), 'yyyy-MM-dd') }}"
+links:
+  - { from: start, to: folder }
+layout:
+  start:  { x: 40, y: 120 }
+  folder: { x: 280, y: 120 }

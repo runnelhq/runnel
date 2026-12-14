@@ -142,10 +142,14 @@ type entry struct {
 	ref                               action.Reference
 	// test and example: of a connection type only (E15e).
 	test, example string
+	// internal: a composite action only composite actions may use (ADR 0034); not in
+	// the list of all types.
+	internal bool
 }
 
 func actionEntry(d action.Descriptor) entry {
-	return entry{kind: "action", typ: d.Type, category: d.Category, label: d.Label, description: d.Description, schema: d.Schema, ref: d.Reference}
+	return entry{kind: "action", typ: d.Type, category: d.Category, label: d.Label, description: d.Description, schema: d.Schema,
+		ref: d.Reference, internal: d.Internal}
 }
 
 func transformEntry(d transform.Descriptor) entry {
@@ -200,7 +204,7 @@ func printCatalog(w io.Writer, all []entry) error {
 	}{{"action", action.Categories}, {"transform", transform.Categories}} {
 		var of []entry
 		for _, e := range all {
-			if e.kind == kind.name {
+			if e.kind == kind.name && !e.internal {
 				of = append(of, e)
 			}
 		}
@@ -277,6 +281,9 @@ func printDescriptor(w io.Writer, e entry) error {
 		p.printf("%s %s – %s (category %s)\n%s\n", e.kind, e.typ, e.label, e.category, e.description)
 	} else {
 		p.printf("%s %s – %s\n%s\n", e.kind, e.typ, e.label, e.description)
+	}
+	if e.internal {
+		p.printf("%s.\n", composite.InternalUse(e.typ))
 	}
 	if len(e.schema.Properties) == 0 {
 		p.printf("\nNo configuration.\n")

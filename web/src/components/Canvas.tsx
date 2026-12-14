@@ -400,7 +400,7 @@ function Graph(props: CanvasProps) {
   const insertable = useMemo(
     () =>
       [...catalog.values()]
-        .filter((d) => !cannotInsert(workflow.kind ?? "workflow", d.type, d.category))
+        .filter((d) => !d.internal && !cannotInsert(workflow.kind ?? "workflow", d.type, d.category))
         .sort((a, b) => a.label.localeCompare(b.label)),
     [catalog, workflow.kind],
   );

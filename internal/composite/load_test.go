@@ -3,6 +3,7 @@ package composite
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -122,5 +123,33 @@ func BenchmarkLoad(b *testing.B) {
 		if _, errs, err := Load(base, blocks); err != nil || len(errs) > 0 {
 			b.Fatal(err, errs)
 		}
+	}
+}
+
+// An internal composite action can be used by the composite actions of the project;
+// one of a plugin may use only the internal ones of its plugin.
+func TestLoadInternal(t *testing.T) {
+	blocks := project(t, map[string]string{
+		"helper.action.yaml": "label: Helper\ninternal: true\nactions:\n  - { id: start, type: core.start }\n",
+		"user.action.yaml":   "label: User\nactions:\n  - { id: start, type: core.start }\n  - { id: h, type: project.helper }\nlinks:\n  - { from: start, to: h }\n",
+	})
+	reg, errs, err := Load(actions.Builtin(), blocks)
+	if err != nil || len(errs) > 0 {
+		t.Fatal(err, errs)
+	}
+	if d, _ := reg.Descriptor("project.helper"); !d.Internal {
+		t.Errorf("descriptor %+v", d)
+	}
+	if d, _ := reg.Descriptor("project.user"); d.Internal {
+		t.Errorf("descriptor %+v", d)
+	}
+	all, _, err := blocks.LoadCompositeActions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(all, func(c *model.CompositeAction) bool { return c.Name == "user" })
+	got := Check(all[i], reg, InPlugin)
+	if len(got) != 1 || !strings.Contains(got[0].Error(), "project.helper is internal; only composite actions of the project can use it") {
+		t.Errorf("errors %v", got)
 	}
 }

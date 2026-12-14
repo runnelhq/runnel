@@ -66,8 +66,14 @@ func (k *checker) action(i int, a *model.Action) {
 	}
 	k.noSecret(path+".forEach", label+" forEach", a.ForEach)
 	var props schema.Properties
-	if d, ok := k.reg.Descriptor(a.Type); ok && d.Schema != nil {
+	d, ok := k.reg.Descriptor(a.Type)
+	if ok && d.Schema != nil {
 		props = d.Schema.Properties
+	}
+	// Composite actions of the project may use its internal ones; those of plugins
+	// (S129) only the internal ones of their plugin.
+	if ok && d.Internal && (k.src != InProject || model.TypeNamespace(a.Type) != model.ProjectNamespace) {
+		k.add(path+".type", "%s: %s", label, InternalUse(a.Type))
 	}
 	for _, name := range sortedKeys(a.With) {
 		fpath := path + ".with." + name

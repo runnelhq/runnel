@@ -29,7 +29,7 @@ func Definition(c *model.CompositeAction, typ string, reg func() *action.Registr
 	d := Descriptor(c, typ)
 	return action.Definition{
 		Type: typ, Category: d.Category, Label: d.Label, Description: d.Description,
-		Example: d.Example, Schema: d.Schema, Reference: d.Reference,
+		Example: d.Example, Schema: d.Schema, Reference: d.Reference, Internal: d.Internal,
 		New: func(with map[string]any) (action.Action, error) {
 			if err := schema.CheckConfig(d.Schema, with); err != nil {
 				return nil, err

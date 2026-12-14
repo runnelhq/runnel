@@ -167,6 +167,9 @@ type Definition struct {
 	Category string
 	// Plugin is the name of the plugin the type comes from; empty for built-in types.
 	Plugin string
+	// Internal marks a composite action only composite actions of its namespace may use
+	// (internal: true, ADR 0034); the editor leaves it out of the palette.
+	Internal bool
 	// Label is the short display name in the editor, e.g. "Log" (English, title case).
 	Label string
 	// Description is one short English sentence without a final period.
@@ -207,6 +210,8 @@ type Descriptor struct {
 	Example string `json:"example,omitempty"`
 	// Plugin: see Definition.Plugin.
 	Plugin string `json:"plugin,omitempty"`
+	// Internal: see Definition.Internal.
+	Internal bool `json:"internal,omitempty"`
 	Reference
 }
 
@@ -293,6 +298,7 @@ func (r *Registry) Register(d Definition) {
 		Schema:      s,
 		Example:     d.Example,
 		Plugin:      d.Plugin,
+		Internal:    d.Internal,
 		Reference:   d.Reference,
 	}
 }

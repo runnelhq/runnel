@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/composite"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
@@ -61,6 +62,7 @@ func Workflow(w *model.Workflow, diags model.Errors, c WorkflowCheck) (model.Err
 		diags = append(diags, checkConnectionRefs(WorkflowSteps(w, c.Registry), c.Project)...)
 	}
 	diags = append(diags, DeprecatedInWorkflow(w, c.Registry)...)
+	diags = append(diags, InternalInWorkflow(w, c.Registry)...)
 	diags = append(diags, ResultWithJoins(w)...)
 	blocks := c.Blocks
 	if blocks == nil && c.Project != nil {
@@ -114,6 +116,21 @@ func DeprecatedInWorkflow(w *model.Workflow, reg *action.Registry) model.Errors 
 		def, _ := reg.Lookup(typ)
 		return def.Deprecated
 	})
+}
+
+// InternalInWorkflow reports each action of a workflow whose type is an internal
+// composite action (internal: true, ADR 0034): only composite actions may use it.
+func InternalInWorkflow(w *model.Workflow, reg *action.Registry) model.Errors {
+	if reg == nil {
+		return nil
+	}
+	var diags model.Errors
+	for i, a := range w.Actions {
+		if d, ok := reg.Descriptor(a.Type); ok && d.Internal {
+			diags = append(diags, w.ErrorAt(fmt.Sprintf("$.actions[%d].type", i), "action %q: %s", a.ID, composite.InternalUse(a.Type)))
+		}
+	}
+	return diags
 }
 
 // DeprecatedInPipeline is DeprecatedInWorkflow for the transforms of a pipeline.

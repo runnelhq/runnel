@@ -1163,7 +1163,9 @@ ohne Parameter. Workflows des Projekts rufen sie als `project.<name>` auf; Palet
 und Pipelines des Projekts ruft ein Baustein wie gewohnt mit `core.run-workflow` bzw. `core.run-pipeline` auf (nur in
 Bausteinen aus Plugins nicht erlaubt); eine Pipeline als Inhalt kommt mit 1.2. Fehler eines Bausteins
 meldet `runnel validate` in seiner Datei, ein Aufrufer bekommt einen Hinweis darauf. Ein fester Pfad außerhalb des
-Projektordners ist im Projekt eine Warnung. Beispiel: `examples/files/actions/archive-day.action.yaml`.
+Projektordners ist im Projekt eine Warnung. Ein Baustein mit `internal: true` ist ein Hilfsteil: Nur andere Bausteine
+dürfen ihn nutzen, Palette und `runnel catalog` zeigen ihn nicht. Beispiel: `examples/files/actions/archive-day.action.yaml`
+mit dem internen Hilfsbaustein `day-folder.action.yaml`.
 
 ---
 

@@ -14,6 +14,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   sie als `project.<name>` auf; im Editor steht sie in Palette und Reference und hat ein Formular wie eine eingebaute
   Action. `runnel validate` prüft sie mit Zeile und Spalte, `runnel catalog project.<name>` zeigt ihre Beschreibung.
   Beispiel: `examples/files/actions/archive-day.action.yaml` (ADR 0034, #611).
+- **Hilfsbausteine:** Mit `internal: true` im Kopf nutzen nur andere Bausteine des Projekts eine Action; Workflows
+  bekommen beim Prüfen einen Fehler, Palette und `runnel catalog` zeigen sie nicht (#659).
 
 ## v1.0.0 – 2026-12-13
 

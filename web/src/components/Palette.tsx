@@ -47,6 +47,7 @@ export function Palette(props: { target: PaletteTarget | null }) {
     // core.calculate (the name of the transform in Apache Hop).
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const match = (d: Descriptor) => {
+      if (d.internal) return false;
       const text = `${d.type} ${d.label} ${d.description}`.toLowerCase();
       return words.every((w) => text.includes(w));
     };
