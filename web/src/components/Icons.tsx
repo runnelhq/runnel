@@ -1,4 +1,5 @@
 import type { ReactNode, SVGProps } from "react";
+import { isComposite } from "../catalog";
 
 // Line icons in the style of the mockups: 24 × 24, stroke = currentColor.
 function Icon({ children, ...props }: SVGProps<SVGSVGElement> & { children: ReactNode }) {
@@ -546,10 +547,10 @@ export const CompositeIcon = (p: P) => (
 
 /**
  * Icon of an action or transform type; known types without an own icon get a generic one,
- * composite actions of the project (project.<name>) their fixed symbol, unknown types "?".
+ * composite actions (of the project or a plugin) their fixed symbol, unknown types "?".
  */
 export function ActionIcon({ type, known, ...p }: P & { type: string; known: boolean }) {
-  if (known && type.startsWith("project.")) return <CompositeIcon {...p} />;
+  if (known && isComposite(type)) return <CompositeIcon {...p} />;
   if (!known) {
     return (
       <Icon {...p}>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiBase } from "./api";
-import { APIError, blockFile, blockKindOf, blockName } from "./files";
+import { APIError, blockFile, blockKindOf, blockName, blocksOf, folderOf } from "./files";
 
 /** The approval of a plugin as stored; current is false if the plugin changed since. */
 export interface Approval {
@@ -143,3 +143,15 @@ export function pluginInMessage(message: string): { name: string; title: string 
 
 /** The file that opens the overview of a plugin: <folder>/<name>.plugin.yaml, wherever its folder is (ADR 0032). */
 export const pluginFile = (name: string) => blockFile("plugin", name);
+
+/**
+ * The plugin whose folder holds path (S129c), e.g. msgraph for
+ * plugins/msgraph/actions/upload.action.yaml: the folder of a <name>.plugin.yaml among files; null outside.
+ */
+export function pluginOfFolder(path: string, files: Iterable<string>): string | null {
+  for (const b of blocksOf(files, "plugin")) {
+    const dir = folderOf(b.path);
+    if (dir && path.startsWith(dir + "/")) return b.name;
+  }
+  return null;
+}

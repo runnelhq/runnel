@@ -1,3 +1,4 @@
+import { createContext } from "react";
 import type { Selection } from "../Canvas";
 import type { LinkResults } from "../../links";
 import type { RunView } from "../../run";
@@ -14,6 +15,11 @@ export interface PropertiesProps {
   head?: CompositeAction;
   /** The open file, e.g. to list what calls a composite action ("Used by"). */
   path?: string;
+  /**
+   * A composite action of a plugin (S129c, mockup E44a state plugin): the file is read only;
+   * type is its type, uses the steps of the project with it (null while not known).
+   */
+  plugin?: { name: string; type: string; uses: { file: string; id: string }[] | null };
   /** Workflows: settings.defaultJoin of project.yaml, the join of actions without one (mockup E26). */
   defaultJoin?: string;
   /** Opens the overview of a plugin (S52b2), e.g. from the message of a step whose plugin cannot be used. */
@@ -98,3 +104,10 @@ export function waitForPause(apply: () => void): () => void {
 export function applyWaiting() {
   for (const apply of [...waiting]) apply();
 }
+
+/**
+ * The panel shows a file that may not be changed (S129c: a composite action of a plugin):
+ * fields, checkboxes and the editors of expressions and scripts are disabled, entries
+ * cannot be added, moved or deleted.
+ */
+export const ReadOnly = createContext(false);

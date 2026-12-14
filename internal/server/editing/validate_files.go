@@ -109,7 +109,12 @@ func (api *API) validateAction(name string, data []byte) (*model.CompositeAction
 		return nil, nil, err
 	}
 	if !slices.ContainsFunc(blocks.Of(model.KindAction), func(b model.Block) bool { return b.Path == name }) {
-		// Not a block of the project (e.g. a name that is not allowed): only its own fields.
+		// Not a block of the project: one of a trusted plugin (read only in the editor, S129c)
+		// has the problems runnel validate reports for the saved file; others (e.g. a name
+		// that is not allowed) only their own fields.
+		if all, err := check.CompositeActions(api.Registry, api.Proj.Dir, blocks); err == nil && len(all.Of(file)) > 0 {
+			return c, all.Of(file), nil
+		}
 		return c, append(diags, blocks.Errors(model.KindAction).Of(file)...), nil
 	}
 	all, err := check.CompositeActions(api.Registry, api.Proj.Dir, blocks.WithContent(name, data))

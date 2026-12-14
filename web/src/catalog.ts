@@ -47,6 +47,8 @@ export interface Descriptor {
   plugin?: string;
   /** A composite action only composite actions may use (internal: true, ADR 0034): not in the palette. */
   internal?: boolean;
+  /** The file of a composite action of a plugin, relative to the project, e.g. plugins/msgraph/actions/upload.action.yaml (S129c). */
+  file?: string;
   /** Actions: the parts of result.output; transforms: the fields set, "<…>" for names from the configuration (E15b). */
   outputs?: OutputField[];
   /** Transforms: which records it passes on and over which links (E15b). */
@@ -135,14 +137,21 @@ export const paletteGroup = (d: Descriptor) =>
 export const groupLabel = (group: string, labels: Record<string, string>) =>
   labels[group] ?? (group.startsWith("plugin:") ? `Plugin: ${group.slice("plugin:".length)}` : group === "project" ? "Project" : group);
 
-/** A composite action of the project (project.<name>, ADR 0034): a building block made of other actions. */
-export const isComposite = (type: string) => type.startsWith("project.") && type.length > "project.".length;
+/**
+ * A composite action (ADR 0034): a building block made of other actions, of the project
+ * (project.<name>) or of a plugin (with the file of its definition in the catalog, S129c).
+ */
+export const isComposite = (type: string) => (type.startsWith("project.") && type.length > "project.".length) || !!loaded?.workflow.get(type)?.file;
 
 /** The source of a composite action, shown beside it (mockup E44a): "Project" or the name of its plugin. */
 export const compositeSource = (d: Descriptor) => d.plugin ?? "Project";
 
-/** The file that defines a composite action: <name>.action.yaml in the project, found by its name (ADR 0032). */
-export const compositeFile = (type: string, files?: Iterable<string>) => blockFile("action", type.slice("project.".length), files);
+/**
+ * The file that defines a composite action: <name>.action.yaml in the project, found by its
+ * name (ADR 0032), or the file in the folder of its plugin as the catalog names it (S129c).
+ */
+export const compositeFile = (type: string, files?: Iterable<string>) =>
+  loaded?.workflow.get(type)?.file ?? blockFile("action", type.slice("project.".length), files);
 
 /** Colour of the tile of a type; general for an unknown category. */
 export const tileColor = (d: Descriptor) => categoryColor[d.category] ?? categoryColor.general;
@@ -162,17 +171,22 @@ export type CatalogKind = "workflow" | "pipeline";
 type Catalogs = Record<CatalogKind, Map<string, Descriptor>> & { connection: Map<string, ConnectionType> };
 
 let cache: Promise<Catalogs> | null = null;
+// The catalog last loaded, for what only needs a type (isComposite, compositeFile).
+let loaded: Catalogs | null = null;
 
 function load(): Promise<Catalogs> {
   cache ??= fetch(`${apiBase}/catalog`)
     .then((r) =>
       r.ok ? (r.json() as Promise<{ actions?: Descriptor[]; transforms?: Descriptor[]; connectionTypes?: ConnectionType[] }>) : Promise.reject(new Error(r.statusText)),
     )
-    .then((c) => ({
-      workflow: new Map((c.actions ?? []).map((d) => [d.type, d])),
-      pipeline: new Map((c.transforms ?? []).map((d) => [d.type, d])),
-      connection: new Map((c.connectionTypes ?? []).map((d) => [d.type, d])),
-    }))
+    .then((c) => {
+      loaded = {
+        workflow: new Map((c.actions ?? []).map((d) => [d.type, d])),
+        pipeline: new Map((c.transforms ?? []).map((d) => [d.type, d])),
+        connection: new Map((c.connectionTypes ?? []).map((d) => [d.type, d])),
+      };
+      return loaded;
+    })
     .catch((err: unknown) => {
       cache = null; // retry on the next use
       throw err;

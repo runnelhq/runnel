@@ -6,21 +6,24 @@ import type { Setter } from "./types";
 /**
  * The plugin of a <name>.plugin.yaml (S52b1, ADR 0032): loaded again after each save and reconnect; trusting,
  * removing the approval and checking it again update the explorer, the palette and the checks.
+ * Also the plugin of a composite action in its folder (block, S129c), e.g. for its version.
  */
 export function usePluginFile(opts: {
   path: string;
   isPlugin: boolean;
+  /** The plugin whose folder holds the file, a composite action of it; null otherwise. */
+  block: string | null;
   epoch: number;
   etag: string | undefined;
   onReloadExplorer: () => void;
   setEditError: Setter<string | null>;
 }) {
-  const { path, isPlugin, epoch, etag, onReloadExplorer, setEditError } = opts;
-  const plugins = usePlugins(isPlugin ? `${epoch}:${etag ?? ""}` : null);
+  const { path, isPlugin, block, epoch, etag, onReloadExplorer, setEditError } = opts;
+  const plugins = usePlugins(isPlugin || block ? `${epoch}:${etag ?? ""}` : null);
   const [pluginOverride, setPluginOverride] = useState<PluginInfo | null>(null);
   const [trusting, setTrusting] = useState<"dialog" | "busy" | null>(null);
-  const pluginName = isPlugin ? pluginOf(path) : null;
-  const pluginInfo: PluginInfo | null | undefined = !isPlugin
+  const pluginName = isPlugin ? pluginOf(path) : block;
+  const pluginInfo: PluginInfo | null | undefined = !pluginName
     ? undefined
     : pluginOverride?.name === pluginName
       ? pluginOverride

@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Problem } from "../../workflow";
 import { ChevronIcon } from "../Icons";
-import { applyDelay, waitForPause } from "./types";
+import { applyDelay, ReadOnly, waitForPause } from "./types";
+
+export { ReadOnly };
 
 export function Section(props: {
   title: string;
@@ -54,6 +56,7 @@ export function Field(props: {
   children: (p: { id: string; labelId: string; invalid: boolean }) => ReactNode;
 }) {
   const [id] = useState(() => `field-${++nextFieldId}`);
+  const readOnly = useContext(ReadOnly);
   const errors = [...(props.localError ? [props.localError] : []), ...(props.messages ?? (props.problems ?? []).map((p) => p.message))];
   const invalid = errors.length > 0;
   return (
@@ -70,13 +73,19 @@ export function Field(props: {
           {props.keyLabel ?? props.fieldKey}
         </span>
       </label>
-      {props.children({ id, labelId: `${id}-label`, invalid })}
+      {readOnly ? (
+        <fieldset disabled className="contents">
+          {props.children({ id, labelId: `${id}-label`, invalid })}
+        </fieldset>
+      ) : (
+        props.children({ id, labelId: `${id}-label`, invalid })
+      )}
       {invalid ? (
         <div role="alert" className="mt-1 text-2xs text-destructive">
           {errors.map((e, i) => (
             <div key={i}>✖ {e}</div>
           ))}
-          {props.fixes?.map((f) => (
+          {!readOnly && props.fixes?.map((f) => (
             <button
               key={f.label}
               type="button"
@@ -98,7 +107,8 @@ export const inputClass = (invalid: boolean, mono?: boolean, variable?: boolean)
   "block w-full min-h-7.5 rounded-md border bg-background px-2 outline-none focus:outline-2 " +
   (variable ? "text-expression " : "text-foreground ") +
   (mono ? "font-mono text-xs " : "text-sm ") +
-  (invalid ? "border-destructive outline-2 outline-danger-soft" : "border-input focus:border-ring focus:outline-ring/25");
+  (invalid ? "border-destructive outline-2 outline-danger-soft" : "border-input focus:border-ring focus:outline-ring/25") +
+  " disabled:bg-muted disabled:text-muted-foreground";
 
 /**
  * A text field that applies its value after a pause in typing and when it is left.
@@ -224,11 +234,13 @@ export function Check(props: {
   problems?: Problem[];
   onChange: (on: boolean) => void;
 }) {
+  const readOnly = useContext(ReadOnly);
   return (
     <div className="mb-3 px-4" data-field={props.fieldKey}>
       <label className="flex cursor-pointer items-start gap-2 text-xs">
         <input
           type="checkbox"
+          disabled={readOnly}
           checked={props.checked}
           onChange={(e) => props.onChange(e.target.checked)}
           className="mt-0.5 size-4 shrink-0 accent-primary"

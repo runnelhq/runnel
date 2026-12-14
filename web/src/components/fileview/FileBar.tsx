@@ -37,6 +37,8 @@ export function FileBar(props: {
   openProblems?: () => void;
   /** A composite action: the type workflows use it with, e.g. project.archive-day (mockup E44). */
   typeName?: string;
+  /** Why a file the editor could change is read only, e.g. a composite action of a plugin (S129c). */
+  readOnly?: string;
   children: ReactNode;
 }) {
   const { path, compact, narrow, validation, openProblems } = props;
@@ -53,12 +55,12 @@ export function FileBar(props: {
         !narrow && <Badge testId="kind">{kindLabel[kindOf(path)]}</Badge>
       )}
       {props.typeName && (
-        <Badge testId="type-name" title="Type for workflows of this project">
+        <Badge testId="type-name" title={props.readOnly ? "Type for workflows" : "Type for workflows of this project"}>
           <span className="font-mono">{props.typeName}</span>
         </Badge>
       )}
-      {!props.editsText && (
-        <Badge title="This file can be changed in your text editor">
+      {(!props.editsText || props.readOnly) && (
+        <Badge testId="read-only" title={props.readOnly ?? "This file can be changed in your text editor"}>
           <LockIcon width={12} height={12} />
           Read-only
         </Badge>

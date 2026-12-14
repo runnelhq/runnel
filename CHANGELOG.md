@@ -35,6 +35,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Typen der Schritte in den Bausteinen eines Plugins (hervorgehoben `shell.*`, `core.script`, `file.*`, `archive.*`)
   und die festen Hosts ihrer Adressen bzw. „host from the caller“. `runnel plugins --json` gibt die Liste als JSON aus;
   `GET /api/v1/plugins` hat dafür das Feld `composite` (#683).
+- **Bausteine aus Plugins im Editor:** Sie haben das Symbol der Bausteine, stehen in der Palette mit dem Namen des
+  Plugins als Quelle und öffnen ihre Datei über „Open definition“. Die Datei im Plugin-Ordner öffnet nur zum Lesen,
+  mit Hinweis auf das Plugin, „Open plugin“ und „Used by“; eine Änderung würde die Freigabe zurücknehmen. Der Katalog
+  nennt die Datei im Feld `file` (#684).
 - **Innere Schritte von Bausteinen in der API:** `GET /api/v1/runs/{id}/steps` und `/steps/{action}` nehmen
   `call=<action>[:<lauf>[:<eintrag>]]` und liefern die Daten der Schritte im Inhalt einer Action `project.<name>` aus
   dem letzten Lauf des Editors, verschachtelt mit `/` (#678).

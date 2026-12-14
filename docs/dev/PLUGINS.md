@@ -247,6 +247,10 @@ Composite actions of graph (read from their files):
   aus einer Connection (unter `with:`), heißt es „host from the caller“. Die Angabe ist ein Hinweis zur Prüfung vor der
   Freigabe; beim Lauf erzwingt Runnel sie nicht.
 
+**Im Editor** (S129c) stehen die Bausteine eines freigegebenen Plugins in der Palette mit dem Namen des Plugins als
+Quelle; „Open definition“ öffnet ihre Datei nur zum Lesen, denn eine Änderung nähme die Freigabe zurück. Geändert
+wird ein Baustein im Plugin selbst, danach gibt man das Plugin neu frei.
+
 ## Transforms
 
 Ein Transform eines Plugins bekommt die Records seines Eingangs als Strom und schreibt Records auf seine Ausgänge.

@@ -13,7 +13,7 @@ import { loadRunSettings, saveRunSettings, type RunView } from "../run";
 import { CodeView } from "./CodeView";
 import { ConnectionForm, TestButton, type TestResult } from "./ConnectionForm";
 import { PluginActions, PluginView, TrustDialog } from "./PluginView";
-import { pluginFile, reloadPlugin, untrustPlugin } from "../plugins";
+import { pluginFile, pluginOfFolder, reloadPlugin, untrustPlugin } from "../plugins";
 import { TriggerForm } from "./TriggerForm";
 import { Canvas, MarkdownView, SettingsForm, YamlEditor, preloadFields } from "./lazy";
 import { HelpPanel } from "./HelpPanel";
@@ -27,7 +27,7 @@ import { ViewSwitch } from "./fileview/controls";
 import { EditButtons, EditError, FileBar, RunButtons, RunTargetButton, runBlocked } from "./fileview/FileBar";
 import { FileBottomPanel } from "./fileview/FileBottomPanel";
 import { ConflictDialog, UnsavedDialog } from "./fileview/FileDialogs";
-import { FileNotice, NotAGraph } from "./fileview/notices";
+import { FileNotice, NotAGraph, PluginBlockNotice } from "./fileview/notices";
 import { ToastMessage, useToast } from "./fileview/ToastMessage";
 import { noFiles, type FileHandle, type View } from "./fileview/types";
 import { useCanvasEdits } from "./fileview/useCanvasEdits";
@@ -53,6 +53,8 @@ export function fileSummary(path: string, text: string, encoding: string): strin
 
 /** A composite action does not run on its own ("Try…" comes with E44b3). */
 const noRun = () => {};
+/** The edits of a file that is read only change nothing (S129c). */
+const refuseEdit = async () => null;
 
 /** The path of an input as written, if it has variables (shown in "Detect fields"). */
 function rawPathOf(v: unknown): string | undefined {
@@ -106,6 +108,10 @@ export function FileView(props: {
   // Workflows and pipelines are graphs: shown on the canvas and edited there. A composite action
   // (ADR 0034, E44b2b1) is a workflow inside, with its head in the properties panel; it does not run on its own.
   const isAction = fileKind === "action";
+  // A composite action in the folder of a plugin (S129c) opens read only: a change would take
+  // the approval of the plugin back. Its type is <namespace>.<name>.
+  const blockPlugin = isAction ? pluginOfFolder(path, props.files ?? noFiles) : null;
+  const readOnly = blockPlugin !== null;
   const graphKind: GraphKind | null = fileKind === "workflow" || fileKind === "pipeline" ? fileKind : isAction ? "workflow" : null;
   const isGraph = graphKind !== null;
   // Files edited as text in the YAML view (E9, E10): graphs and the other files of a project.
@@ -142,8 +148,9 @@ export function FileView(props: {
 
   const file = useDocument(path, epoch, onDirty, onRegister);
   const { state, doc, dirty, docRef, setText, doUndo, doRedo, save, setEditError, flushTyping } = file;
-  const plugin = usePluginFile({ path, isPlugin, epoch, etag: doc?.etag, onReloadExplorer: props.onReloadExplorer, setEditError });
+  const plugin = usePluginFile({ path, isPlugin, block: blockPlugin, epoch, etag: doc?.etag, onReloadExplorer: props.onReloadExplorer, setEditError });
   const { plugins, pluginInfo, pluginAction } = plugin;
+  const typeName = blockPlugin ? `${pluginInfo?.namespace ?? blockPlugin}.${blockName(path)}` : `project.${blockName(path)}`;
 
   const catalogVersion = useCatalogVersion();
   const { validation, checking } = useValidation(editsText && !isDoc, path, doc?.text, catalogVersion);
@@ -182,7 +189,7 @@ export function FileView(props: {
     );
   }, [active, doc, path, view, graph, steps, onSummary, editsText, cursor, isAction]);
 
-  const edits = useCanvasEdits({ path, graph, graphKind, head: validation?.action, docRef, pending: file.pending, runEdit: file.runEdit, setToast, setSelection });
+  const edits = useCanvasEdits({ path, graph, graphKind, head: validation?.action, docRef, pending: file.pending, runEdit: readOnly ? refuseEdit : file.runEdit, setToast, setSelection });
   // While a rename from the panel is on its way, the canvas briefly has no selection; keep the new id.
   const renamedTo = useRef<string | null>(null);
   const onSelect = useCallback((next: Selection) => {
@@ -271,8 +278,8 @@ export function FileView(props: {
 
   if (state.status === "error") return <FileNotice path={path} code={state.code} message={state.message} onReloadExplorer={props.onReloadExplorer} />;
 
-  const editable = isGraph && !!graph;
-  const showPanel = editable && view === "canvas" && panel;
+  const editable = isGraph && !!graph && !readOnly;
+  const showPanel = isGraph && !!graph && view === "canvas" && panel;
   // "Show <id> in YAML" only while the help is that of the selected step (decision for mockup E15c).
   const helpStep =
     help?.step && help.kind === graphKind && selection.actions.length === 1 && selection.actions[0] === help.step && graph?.actions?.find((a) => a.id === help.step)?.type === help.type
@@ -288,7 +295,8 @@ export function FileView(props: {
         path={path}
         projectDir={props.projectDir}
         compact={isGraph && !isAction}
-        typeName={isAction && graph ? `project.${blockName(path)}` : undefined}
+        typeName={isAction && graph ? typeName : undefined}
+        readOnly={blockPlugin ? `A composite action of plugin ${blockPlugin}: a change would take the approval of the plugin back` : undefined}
         narrow={isConnection && !!help}
         editsText={editsText}
         validation={validation}
@@ -311,12 +319,13 @@ export function FileView(props: {
           />
         )}
         {isTrigger && <RunTargetButton path={path} dirty={dirty} onToast={setToast} />}
-        {editsText && <EditButtons canUndo={file.canUndo} canRedo={file.canRedo} dirty={dirty} onUndo={doUndo} onRedo={doRedo} onSave={() => void save()} />}
+        {editsText && !readOnly && <EditButtons canUndo={file.canUndo} canRedo={file.canRedo} dirty={dirty} onUndo={doUndo} onRedo={doRedo} onSave={() => void save()} />}
         {isDoc && <ViewSwitch view={view} onView={switchView} document />}
         {isForm && <ViewSwitch view={view} onView={switchView} form overview={isPlugin} />}
         {isGraph && <ViewSwitch view={view} onView={switchView} pipeline={graphKind === "pipeline"} notAGraph={!!validation && !graph} />}
       </FileBar>
       {file.editError && <EditError message={file.editError} onDismiss={() => setEditError(null)} />}
+      {blockPlugin && <PluginBlockNotice plugin={blockPlugin} version={pluginInfo?.version} onOpenPlugin={() => props.onOpenFile?.(pluginFile(blockPlugin))} />}
       {isGraph && run?.history && (
         <RunInfoBar
           run={run}
@@ -378,7 +387,7 @@ export function FileView(props: {
           />
         ) : view === "canvas" && isDoc ? (
           <MarkdownView text={doc.text} path={path} files={props.files ?? noFiles} onOpen={(p) => props.onOpenFile?.(p)} />
-        ) : view === "yaml" && editsText ? (
+        ) : view === "yaml" && editsText && !readOnly ? (
           <YamlEditor
             text={doc.text}
             markdown={isDoc}
@@ -445,7 +454,7 @@ export function FileView(props: {
             startPreview={startPreview}
             endPreview={endPreview}
             runs={runs}
-            call={isAction ? { state: call, type: `project.${blockName(path)}` } : null}
+            call={isAction ? { state: call, type: typeName } : null}
             onOpenCall={openInner}
             onShowInLog={showInLog}
             onOpenRuns={() => props.onRunsOf?.(path)}
@@ -485,6 +494,11 @@ export function FileView(props: {
           workflow={graph}
           head={validation?.action}
           path={path}
+          plugin={
+            blockPlugin
+              ? { name: blockPlugin, type: typeName, uses: pluginInfo ? pluginInfo.uses.filter((u) => u.kind === "action" && u.type === typeName) : null }
+              : undefined
+          }
           defaultJoin={props.project?.defaultJoin}
           onOpenPlugin={(name) => props.onOpenFile?.(pluginFile(name))}
           schemas={validation?.schemas}

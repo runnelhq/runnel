@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 
 	"github.com/runnelhq/runnel/internal/action"
@@ -43,7 +44,7 @@ func Actions(ctx context.Context, base *action.Registry, projectDir string, stor
 	var errs model.Errors
 	for i, name := range names {
 		var more model.Errors
-		reg, more = withBlocks(reg, plugins[name], entries[i])
+		reg, more = withBlocks(reg, projectDir, plugins[name], entries[i])
 		errs = append(errs, more...)
 	}
 	errs.Sort()
@@ -63,20 +64,20 @@ func Blocks(base *action.Registry, projectDir string, store plugintrust.Store) *
 		}
 		var e entry
 		readBlocks(p, &e)
-		reg, _ = withBlocks(reg, p, e)
+		reg, _ = withBlocks(reg, projectDir, p, e)
 	}
 	return reg
 }
 
-// withBlocks returns reg with the composite actions of the plugin p as read into e, and
-// the problems of their files.
-func withBlocks(reg *action.Registry, p *model.Plugin, e entry) (*action.Registry, model.Errors) {
+// withBlocks returns reg with the composite actions of the plugin p of the project in
+// projectDir as read into e, and the problems of their files.
+func withBlocks(reg *action.Registry, projectDir string, p *model.Plugin, e entry) (*action.Registry, model.Errors) {
 	errs := slices.Clone(e.blockErrs)
 	if len(e.blocks) == 0 {
 		return reg, errs
 	}
 	reg, more := composite.LoadActions(reg, e.blocks, composite.Origin{
-		Namespace: p.Namespace, Source: composite.InPlugin, Plugin: p.Name, Dir: p.Dir})
+		Namespace: p.Namespace, Source: composite.InPlugin, Plugin: p.Name, Dir: p.Dir, Folder: folderOf(projectDir, p.Dir)})
 	return reg, append(errs, more...)
 }
 
@@ -124,4 +125,14 @@ func Uses(p *model.Plugin, reg *action.Registry) (u composite.Usage, ok bool, er
 		return u, false, err
 	}
 	return composite.Uses(cs, reg), true, nil
+}
+
+// folderOf returns the folder dir of a plugin relative to the project in projectDir with
+// "/", e.g. plugins/tax; "" if it is not below it.
+func folderOf(projectDir, dir string) string {
+	rel, err := filepath.Rel(projectDir, dir)
+	if err != nil || !filepath.IsLocal(rel) {
+		return ""
+	}
+	return filepath.ToSlash(rel)
 }

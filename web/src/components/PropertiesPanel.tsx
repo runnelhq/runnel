@@ -8,7 +8,7 @@ import { pluginInMessage } from "../plugins";
 import { exprContext, useReference, withRecord, type ExprContext } from "../expressions";
 import type { ScriptContext } from "./ScriptInput";
 import type { FieldValue, PropertiesProps } from "./properties/types";
-import { Check, Field, ProblemList, Section, Segmented, TextInput } from "./properties/controls";
+import { Check, Field, ProblemList, ReadOnly, Section, Segmented, TextInput } from "./properties/controls";
 import { LinkProperties, PipelineLinkProperties } from "./properties/LinkProperties";
 import { SchemaField, useDeclaredParameters } from "./properties/SchemaField";
 import { ForEachSection, RetryFields, TransformExecution } from "./properties/Execution";
@@ -75,7 +75,7 @@ export function PropertiesPanel(props: PropertiesProps) {
         className="inset-y-0 -left-0.75 w-1.5"
       />
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-border pr-2 pl-4">
-        <span className="label-caps">Properties</span>
+        <span className="label-caps">{props.plugin ? "Properties · read only" : "Properties"}</span>
         <button
           type="button"
           title="Hide properties"
@@ -87,6 +87,7 @@ export function PropertiesPanel(props: PropertiesProps) {
         </button>
       </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-auto pb-4">
+        <ReadOnly.Provider value={!!props.plugin}>
         {action ? (
           // The key resets all fields when another action is selected.
           <ActionProperties key={action.id} {...props} ctx={ctx} action={action} index={index} />
@@ -107,6 +108,7 @@ export function PropertiesPanel(props: PropertiesProps) {
         ) : (
           <WorkflowProperties {...props} ctx={ctx} />
         )}
+        </ReadOnly.Provider>
       </div>
     </section>
   );

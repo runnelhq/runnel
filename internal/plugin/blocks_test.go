@@ -134,7 +134,7 @@ func TestPluginBlocks(t *testing.T) {
 	Forget(&model.Plugin{Dir: filepath.Join(dir, "plugins", "greet")})
 	reg, _ = Actions(context.Background(), actions.Builtin(), dir, store)
 	d, ok := reg.Descriptor("greet.hello")
-	if !ok || d.Plugin != "greet" || d.Label != "Hello" {
+	if !ok || d.Plugin != "greet" || d.Label != "Hello" || d.File != "plugins/greet/actions/hello.action.yaml" {
 		t.Fatalf("descriptor %+v", d)
 	}
 	res := runUse(t, dir, store, "greet.hello", "{ name: Ada }")
