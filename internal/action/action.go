@@ -170,6 +170,9 @@ type Definition struct {
 	// Internal marks a composite action only composite actions of its namespace may use
 	// (internal: true, ADR 0034); the editor leaves it out of the palette.
 	Internal bool
+	// File is the file of a composite action of a plugin, relative to the project folder
+	// with "/", e.g. plugins/msgraph/actions/upload.action.yaml (ADR 0034); empty otherwise.
+	File string
 	// Label is the short display name in the editor, e.g. "Log" (English, title case).
 	Label string
 	// Description is one short English sentence without a final period.
@@ -212,6 +215,8 @@ type Descriptor struct {
 	Plugin string `json:"plugin,omitempty"`
 	// Internal: see Definition.Internal.
 	Internal bool `json:"internal,omitempty"`
+	// File: see Definition.File.
+	File string `json:"file,omitempty"`
 	Reference
 }
 
@@ -299,6 +304,7 @@ func (r *Registry) Register(d Definition) {
 		Example:     d.Example,
 		Plugin:      d.Plugin,
 		Internal:    d.Internal,
+		File:        d.File,
 		Reference:   d.Reference,
 	}
 }

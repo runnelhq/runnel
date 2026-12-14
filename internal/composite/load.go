@@ -2,6 +2,8 @@ package composite
 
 import (
 	"fmt"
+	"path"
+	"path/filepath"
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
@@ -32,6 +34,9 @@ type Origin struct {
 	Source    Source
 	// Plugin and Dir are the name and folder of the plugin; "" in the project.
 	Plugin, Dir string
+	// Folder is the folder of the plugin relative to the project with "/", e.g.
+	// plugins/msgraph: the descriptors name their files below it (Definition.File).
+	Folder string
 }
 
 // LoadActions returns base with the composite actions cs from origin as types
@@ -78,6 +83,7 @@ func (l *loader) definitions() []action.Definition {
 			d = withCodeDir(d, l.origin.Dir)
 		}
 		d.Plugin = l.origin.Plugin
+		d.File = l.file(c)
 		if l.broken[typ] {
 			d.New = func(map[string]any) (action.Action, error) {
 				return nil, fmt.Errorf("the composite action %s cannot be used because of errors in %s", typ, c.File())
@@ -86,6 +92,19 @@ func (l *loader) definitions() []action.Definition {
 		defs = append(defs, d)
 	}
 	return defs
+}
+
+// file returns the file of the composite action c of a plugin relative to the project
+// (Origin.Folder); "" in the project.
+func (l *loader) file(c *model.CompositeAction) string {
+	if l.origin.Folder == "" {
+		return ""
+	}
+	rel, err := filepath.Rel(l.origin.Dir, filepath.FromSlash(c.File()))
+	if err != nil || !filepath.IsLocal(rel) {
+		return ""
+	}
+	return path.Join(l.origin.Folder, filepath.ToSlash(rel))
 }
 
 // check checks the composite action typ after the composite actions it calls, against a

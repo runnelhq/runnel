@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/plugin"
 	"github.com/runnelhq/runnel/internal/plugin/plugintest"
@@ -284,4 +285,20 @@ links:
 		len(c.Hosts) != 0 || !c.CallerHosts {
 		t.Errorf("composite %+v", c)
 	}
+	// Once trusted, the catalog names the file of the block for the editor, and /validate
+	// reports its problems as runnel validate does, also those beyond its own fields (S129c).
+	expect(t, do(t, s, "POST", "/api/v1/plugins/demo/trust", mustJSON(t, map[string]string{"hash": p.Hash})), http.StatusOK, `"trusted"`)
+	var cat editing.Catalog
+	if err := json.Unmarshal(do(t, s, "GET", "/api/v1/catalog", "").Body.Bytes(), &cat); err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(cat.Actions, func(d action.Descriptor) bool { return d.Type == "demo.query" }); i < 0 || cat.Actions[i].File != "plugins/demo/actions/query.action.yaml" {
+		t.Errorf("actions %+v", cat.Actions)
+	}
+	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path":"plugins/demo/actions/query.action.yaml"}`), http.StatusOK, `"errors": 0`)
+	writeFile(t, filepath.Join(dir, "plugins", "demo", "actions", "query.action.yaml"), "apiVersion: runnel/v1\nkind: Action\nlabel: Query\nactions:\n  - { id: start, type: core.start }\n  - { id: x, type: no.such }\nlinks:\n  - { from: start, to: x }\n")
+	writeFile(t, filepath.Join(dir, "plugins", "demo", "demo.plugin.yaml"), "kind: Plugin\napiVersion: runnel/v1\nversion: 1.0.0\nnamespace: demo\n")
+	p = getPlugins(t, s).Plugins[0]
+	expect(t, do(t, s, "POST", "/api/v1/plugins/demo/trust", mustJSON(t, map[string]string{"hash": p.Hash})), http.StatusOK, `"trusted"`)
+	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path":"plugins/demo/actions/query.action.yaml"}`), http.StatusOK, "type no.such is not allowed in a composite action of a plugin")
 }

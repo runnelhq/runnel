@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MutableRefObject } from "react";
+import { useContext, useEffect, useRef, type MutableRefObject } from "react";
 import { keyHint } from "../shortcuts";
 import {
   autocompletion,
@@ -25,7 +25,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { scan, suggest, tokens, type ExprContext, type Located, type TokenKind } from "../expressions";
-import { applyDelay, waitForPause } from "./properties/types";
+import { applyDelay, ReadOnly, waitForPause } from "./properties/types";
 
 /** Classes of the tokens (index.css, section "Expression editor"). */
 const tokenClass: Record<TokenKind, string> = {
@@ -262,6 +262,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
   submitRef.current = props.onSubmit;
   const large = props.large ?? false;
   const committed = useRef(props.value);
+  const readOnly = useContext(ReadOnly);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -321,6 +322,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
           problemField,
           contextual(ctx),
           props.placeholder ? placeholderExt(props.placeholder) : [],
+          readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [],
           EditorView.contentAttributes.of({
             "aria-labelledby": props.labelId,
             "aria-multiline": props.multiline ? "true" : "false",
@@ -366,7 +368,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
     };
     // The editor is created once; value, problems and context follow in the effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.multiline, large]);
+  }, [props.multiline, large, readOnly]);
 
   // Changes from outside (e.g. after undo or a reload) replace the text unless it is being edited.
   useEffect(() => {

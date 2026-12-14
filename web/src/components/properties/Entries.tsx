@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { entryNamePattern, valueTypes, type EntryEdit, type Output, type Parameter, type Problem } from "../../workflow";
 import { ArrowDownIcon, ArrowUpIcon, ChevronIcon, TrashIcon } from "../Icons";
 import type { ExprContext } from "../../expressions";
 import type { PropertiesProps } from "./types";
-import { Check, Field, inputClass, ProblemList, problemsAt, Section, TextInput } from "./controls";
+import { Check, Field, inputClass, ProblemList, problemsAt, ReadOnly, Section, TextInput } from "./controls";
 import { ExpressionField } from "./ExpressionField";
 
 type Entry = Parameter | Output;
@@ -79,6 +79,7 @@ export function EntryList<T>(props: {
 }) {
   const { spec, problems, focus, onEntry } = props;
   const { list, items } = spec;
+  const readOnly = useContext(ReadOnly);
   const [open, setOpen] = useState<number | null>(null);
   const [added, setAdded] = useState<number | null>(null);
   // A problem or field to show opens its row (and the section).
@@ -125,7 +126,7 @@ export function EntryList<T>(props: {
           </div>
         )}
         <ProblemList problems={problemsAt(problems, "$", list).filter((p) => !own(p))} />
-        {onEntry && (
+        {onEntry && !readOnly && (
           <button
             type="button"
             onClick={add}
@@ -155,6 +156,7 @@ function EntryRow<T>(props: {
   const { spec, index, item, problems } = props;
   const { list } = spec;
   const count = spec.items.length;
+  const readOnly = useContext(ReadOnly);
   const name = spec.nameOf(item);
   const base = spec.pathOf(item, index);
   const key = (f: string) => `${list}[${index}].${f}`;
@@ -208,7 +210,7 @@ function EntryRow<T>(props: {
       {props.open && (
         <div className="bg-background pt-2.5">
           {spec.form(item, index, row)}
-          <div className="flex items-center gap-1 px-4 pb-2.5">
+          <div className={readOnly ? "hidden" : "flex items-center gap-1 px-4 pb-2.5"}>
             <SmallIconButton title="Move up" disabled={index === 0} onClick={() => props.onEntry({ list, op: "move", index, by: -1 })}>
               <ArrowUpIcon width={14} height={14} />
             </SmallIconButton>

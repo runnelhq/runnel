@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import {
   autocompletion,
   closeBrackets,
@@ -17,7 +17,7 @@ import { EditorState, StateEffect, StateField, type Range } from "@codemirror/st
 import { Decoration, EditorView, keymap, lineNumbers, type DecorationSet } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
 import { fetchTree, type Entry } from "../files";
-import { applyDelay, waitForPause } from "./properties/types";
+import { applyDelay, ReadOnly, waitForPause } from "./properties/types";
 
 /** What the code of core.script sees (ADR 0028): the names offered as suggestions. */
 export interface ScriptContext {
@@ -198,6 +198,7 @@ export function ScriptInput(props: {
   const commitRef = useRef(props.onCommit);
   commitRef.current = props.onCommit;
   const committed = useRef(props.value);
+  const readOnly = useContext(ReadOnly);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -238,6 +239,7 @@ export function ScriptInput(props: {
             ...defaultKeymap,
           ]),
           problemField,
+          readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [],
           EditorView.contentAttributes.of({ "aria-labelledby": props.labelId, "aria-multiline": "true", spellcheck: "false" }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged && u.transactions.some((t) => t.isUserEvent("input") || t.isUserEvent("delete") || t.isUserEvent("undo") || t.isUserEvent("redo"))) {
@@ -267,7 +269,7 @@ export function ScriptInput(props: {
       view.current = null;
     };
     // The editor is created once; value and problems follow in the effects below.
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [readOnly]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Changes from outside (e.g. after undo or a reload) replace the text unless it is being edited.
   useEffect(() => {

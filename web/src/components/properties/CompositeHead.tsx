@@ -47,7 +47,7 @@ export function CompositeHead(props: PropertiesProps & { head: CompositeAction; 
         </span>
         <div className="min-w-0">
           <h3 className="m-0 text-base leading-tight font-semibold">Composite action</h3>
-          <div className="truncate font-mono text-2xs text-muted-foreground">project.{head.name}</div>
+          <div className="truncate font-mono text-2xs text-muted-foreground">{props.plugin?.type ?? `project.${head.name}`}</div>
         </div>
       </div>
       <p className="mx-4 mt-0 mb-2 text-xs text-muted-foreground">
@@ -111,7 +111,7 @@ export function CompositeHead(props: PropertiesProps & { head: CompositeAction; 
           {(p) => <TextInput {...p} multiline mono value={head.example ?? ""} placeholder={`type: project.${head.name}`} onCommit={(v) => onSetWorkflow("example", v || null)} />}
         </Field>
       </Section>
-      {props.path && <UsedBy path={props.path} />}
+      {props.plugin ? <PluginUsedBy uses={props.plugin.uses} /> : props.path && <UsedBy path={props.path} />}
     </div>
   );
 }
@@ -258,13 +258,29 @@ function UsedBy(props: { path: string }) {
   }, [props.path]);
   const byFile = new Map<string, string[]>();
   for (const r of refs ?? []) byFile.set(r.file, [...(byFile.get(r.file) ?? []), r.what.replace(/^action /, "")]);
-  const n = byFile.size;
+  return <UsedByList byFile={refs ? byFile : null} failed={failed} />;
+}
+
+/**
+ * The steps of the project with the type of a composite action of a plugin (S129c), from
+ * GET /plugins (uses), by file; null while not known.
+ */
+function PluginUsedBy(props: { uses: { file: string; id: string }[] | null }) {
+  const byFile = new Map<string, string[]>();
+  for (const u of props.uses ?? []) byFile.set(u.file, [...(byFile.get(u.file) ?? []), u.id]);
+  return <UsedByList byFile={props.uses ? byFile : null} failed={false} />;
+}
+
+/** The section "Used by": files with the ids of their steps; null while they are looked for. */
+function UsedByList(props: { byFile: Map<string, string[]> | null; failed: boolean }) {
+  const { byFile, failed } = props;
+  const n = byFile?.size ?? 0;
   return (
-    <Section title="Used by" summary={refs ? `${n} ${n === 1 ? "file" : "files"}` : ""}>
+    <Section title="Used by" summary={byFile ? `${n} ${n === 1 ? "file" : "files"}` : ""}>
       <div data-testid="used-by" className="mx-4 mb-3 text-xs">
         {failed ? (
           <p className="m-0 text-muted-foreground">The files that use it could not be read.</p>
-        ) : refs === null ? (
+        ) : byFile === null ? (
           <p className="m-0 text-muted-foreground">Looking for steps that use it…</p>
         ) : n === 0 ? (
           <p className="m-0 text-muted-foreground">No saved workflow or building block uses it yet.</p>

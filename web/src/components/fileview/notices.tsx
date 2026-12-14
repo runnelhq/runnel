@@ -1,5 +1,5 @@
 import type { GraphKind, Validation } from "../../workflow";
-import { CodeIcon, FileIcon, ReloadIcon } from "../Icons";
+import { CodeIcon, FileIcon, LockIcon, ReloadIcon } from "../Icons";
 import { SmallButton } from "./controls";
 
 /** Shown instead of the canvas when the file cannot be read as a workflow. */
@@ -71,6 +71,26 @@ export function FileNotice(props: { path: string; code?: number; message: string
           Reload explorer
         </SmallButton>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A composite action of a plugin opens read only (S129c, mockup E44a state plugin): a change
+ * would take the approval of the plugin back. "Open plugin" opens its <name>.plugin.yaml.
+ */
+export function PluginBlockNotice(props: { plugin: string; version?: string; onOpenPlugin: () => void }) {
+  return (
+    <div data-testid="plugin-block-notice" className="flex shrink-0 items-center gap-2 border-b border-border bg-muted px-4 py-1.5 text-xs text-muted-foreground">
+      <LockIcon width={14} height={14} className="shrink-0" />
+      <span>
+        From plugin <b className="text-foreground">{props.plugin}</b>
+        {props.version && ` ${props.version}`} – read only. A change would take the approval of the plugin back.
+      </span>
+      <span className="flex-1" />
+      <button type="button" onClick={props.onOpenPlugin} className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-xs text-primary underline">
+        Open plugin
+      </button>
     </div>
   );
 }

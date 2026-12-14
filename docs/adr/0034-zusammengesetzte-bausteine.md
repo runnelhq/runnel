@@ -349,3 +349,13 @@ Projekt Pipelines mit `core.run-pipeline` auf; Bausteine aus Plugins (#615) kön
   nicht; sie bleibt ein Hinweis (Abschnitt Sicherheit).
 - **Ausgabe:** `runnel plugins` und `runnel plugins trust` (Zeilen `uses` und `hosts`), `runnel plugins --json` (neu,
   Feld `composite`) und `GET /api/v1/plugins` (Feld `composite`, additiv).
+
+## Nachtrag 2026-12-14 (S129c): Bausteine aus Plugins im Editor
+
+- **Katalog:** Der Descriptor eines Bausteins aus einem Plugin hat das Feld `file` (Datei relativ zum Projektordner,
+  mit `/`), additiv in `GET /api/v1/catalog`. Daran erkennt der Editor Bausteine anderer Namensräume als `project`.
+- **Nur lesen:** Eine `.action.yaml` im Ordner eines Plugins öffnet im Editor ohne Speichern und ohne Änderungen am
+  Canvas oder im Panel; eine Änderung würde den Hash und damit die Freigabe ändern. Wer den Baustein ändern will,
+  ändert das Plugin außerhalb des Editors und gibt es neu frei.
+- **Fehler und Verwendung:** `POST /validate` meldet für eine solche Datei die Fehler wie `runnel validate`; „Used by“
+  kommt aus `uses` von `GET /api/v1/plugins`.
