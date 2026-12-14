@@ -108,6 +108,8 @@ export interface CanvasProps {
   preview?: { upTo: string; limit: number; onClose: () => void } | null;
   /** Copy or cut the given actions (context menu, E16). */
   onClipboard?: (op: "copy" | "cut", ids: string[]) => void;
+  /** "Save as building block…" for the given actions (context menu, E45); workflows only. */
+  onExtract?: (ids: string[]) => void;
   /** Paste at the given position (context menu); null without a position. */
   onPaste?: (at: { x: number; y: number } | null) => void;
   /** Something was copied, so the context menu offers Paste. */
@@ -716,6 +718,7 @@ function Graph(props: CanvasProps) {
           canPaste={!!canPaste}
           onClose={() => setContext(null)}
           onClipboard={(op) => onClipboard?.(op, context.ids)}
+          onExtract={props.onExtract && !pipeline ? () => props.onExtract!(context.ids) : undefined}
           onPaste={() => onPaste?.(context.at)}
           onDelete={() => onDelete?.(context.ids, [])}
         />
@@ -735,6 +738,8 @@ function ContextMenu(props: {
   canPaste: boolean;
   onClose: () => void;
   onClipboard: (op: "copy" | "cut") => void;
+  /** "Save as building block…" (mockup E45, state "select"). */
+  onExtract?: () => void;
   onPaste: () => void;
   onDelete: () => void;
 }) {
@@ -770,6 +775,12 @@ function ContextMenu(props: {
       {props.definition && (
         <>
           {item("Open definition", keyHint("openDefinition"), <CompositeIcon width={15} height={15} />, () => openFile(props.definition!))}
+          <hr className="mx-0 my-1 border-0 border-t border-border" />
+        </>
+      )}
+      {ids.length > 0 && props.onExtract && (
+        <>
+          {item("Save as building block…", "", <CompositeIcon width={15} height={15} />, props.onExtract)}
           <hr className="mx-0 my-1 border-0 border-t border-border" />
         </>
       )}
