@@ -84,6 +84,7 @@ zugesagt, nicht im Netz erreichbar.
 | POST | `/pipelines/edit` | intern | dasselbe für Pipelines (S25a), siehe unten |
 | POST | `/actions/edit` | intern | dasselbe für zusammengesetzte Actions (E44b1), siehe unten |
 | POST | `/copy` | intern | Actions oder Transforms als YAML-Text für die Zwischenablage kopieren (E16), siehe unten |
+| POST | `/extract` | intern | Auswahl eines Workflows als Baustein speichern (E45): Vorschau beider Dateien oder Speichern, siehe unten |
 | POST | `/pipelines/fields` | intern | Felder eines Eingabe-Transforms ermitteln (S46), siehe unten |
 | POST | `/preview` | intern | Datenvorschau einer Pipeline bis zu einem Transform (S44), siehe unten |
 | POST | `/runs` | **öffentlich** | Lauf starten, siehe unten |
@@ -756,6 +757,54 @@ POST /api/v1/pipelines/edit
 - **Ablehnungen (`400`):** Actions in einer Pipeline bzw. Transforms in einem Workflow („Actions can't be pasted into a
   pipeline“), Text ohne Schritte („the clipboard holds no actions or transforms“), ein Eintrag ohne `id`, ein nicht
   unterstützter Link, mehr als 1 MiB Text. `/copy` lehnt unbekannte IDs, eine leere Auswahl und andere Dateien ab.
+
+### Auswahl als Baustein speichern (`/extract`)
+
+Die gewählten Actions eines Workflows werden zu einer neuen zusammengesetzten Action (ADR 0034); an ihre Stelle tritt
+ein Schritt vom Typ `project.<name>` (E45, Mockup `design/mockups/e45-extract.html`). Was die Auswahl von außen
+liest, wird ein Feld unter `with:`, das der neue Schritt übergibt; was später daraus gelesen wird, ein Output. Die
+Links hängen am neuen Schritt. Ohne `save` schreibt der Server nichts und zeigt beide Dateien (Vorschau); mit `save`
+schreibt er beide zusammen.
+
+```json
+POST /api/v1/extract
+{ "path": "workflows/daily-import.workflow.yaml", "content": "kind: Workflow\n…",
+  "file": "actions/unpack.action.yaml", "ids": ["extract", "list"], "label": "Unpack orders",
+  "fields": { "params.DAY": { "name": "day" } }, "outputs": { "results.list.output": { "name": "files" } } }
+
+→ 200 { "action": "# Moved from …\napiVersion: runnel/v1\nkind: Action\n…", "workflow": "kind: Workflow\n…",
+        "fields": [{ "key": "params.DAY", "name": "day", "type": "string", "value": "{{ params.DAY }}",
+                     "usedBy": [{ "step": "extract", "field": "target" }] } …],
+        "outputs": [{ "key": "results.list.output", "name": "files", "type": "list", … }],
+        "links": [{ "from": "download", "to": "unpack", "was": ["download → extract"] } …], "references": 3,
+        "file": "actions/unpack.action.yaml", "errors": 0, "warnings": 0, "problems": [], "saved": false }
+```
+
+- **Anfrage:** `content` ist der Text im Editor (auch ungespeichert), `file` die neue Datei; ihr Name ist der des
+  Bausteins (`name` darf fehlen, sonst muss er passen). `step` ist die ID des neuen Schritts (Standard: der Name),
+  `description` kommt in den Kopf. `fields` und `outputs` benennen bzw. typisieren die gefundenen Werte über ihren
+  `key`.
+- **Typen:** aus den Parametern des Workflows, den Outputs der Actions im Katalog (ein Teil, den der Katalog nur über
+  seine Einträge kennt, z. B. `output[].path`, ist eine Liste), sonst aus dem Schema des Felds, das den Wert empfängt;
+  ein Secret ist ein Feld vom Typ `string` mit `format: secret`.
+- **Prüfung:** die neue Datei wie mit `runnel validate` zusammen mit den anderen Bausteinen des Projekts, der geänderte
+  Workflow gegen das Projekt mit dem neuen Baustein; `problems` nennt beide Dateien.
+- **Speichern** (`save: true`, `etag` des gespeicherten Workflows, auf dem `content` beruht): unter der Sperre des
+  Projekts zuerst die neue Datei, dann der Workflow; scheitert der zweite Schritt, wird die neue Datei wieder entfernt.
+  Antwort wie die Vorschau mit `saved: true` und dem neuen `etag` des Workflows. Hat eine der Dateien Fehler, wird nicht
+  gespeichert (`422`).
+- **Ablehnungen:** `400` für eine ungültige Anfrage (unbekannte ID, leere Auswahl, Name oder Bezeichnung fehlt, `file`
+  keine `*.action.yaml`, `path` kein Workflow, Pfad außerhalb des Projekts); `428` beim Speichern ohne `etag`; `409`,
+  wenn der Workflow inzwischen geändert wurde oder ein Baustein des Namens schon existiert (auch in einem anderen
+  Ordner); `413` über 10 MiB; `422` mit `reasons`, wenn sich die Auswahl nicht sauber verschieben lässt, z. B. die
+  Start-Action, eine Lücke in der Auswahl (`select` nennt die Actions, die dazu gehören), ein Typ, den ein Baustein nicht
+  nutzen darf (`http.response`), oder eine Liste bzw. ein Objekt von außen, das kein Feld unter `with:` aufnimmt:
+
+```json
+→ 422 { "error": "the selection cannot be saved as a building block",
+        "reasons": [{ "text": "list lies between the selected actions but is not selected",
+                      "hint": "A selection must be one connected piece: select it too.", "select": ["list"] }] }
+```
 
 ## Felder ermitteln (`/pipelines/fields`)
 

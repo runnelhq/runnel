@@ -16,6 +16,9 @@ var notAllowed = map[string]string{
 	"http.response": "the answer to the caller of an http trigger is given by the workflow itself",
 }
 
+// NotAllowed returns why no composite action may use the action type typ, or "".
+func NotAllowed(typ string) string { return notAllowed[typ] }
+
 // Source is where a composite action comes from (ADR 0034, section 6).
 type Source int
 

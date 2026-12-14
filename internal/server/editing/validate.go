@@ -325,7 +325,12 @@ func (api *API) validate(name string, data []byte) (*model.Workflow, model.Error
 		return nil, diags, nil
 	}
 	diags = append(diags, wf.Validate()...)
-	blocks := api.blocks()
+	return api.checkWorkflow(name, wf, diags, api.blocks())
+}
+
+// checkWorkflow checks a workflow read from name against the project with blocks, after
+// the problems of its fields diags.
+func (api *API) checkWorkflow(name string, wf *model.Workflow, diags model.Errors, blocks *model.Blocks) (*model.Workflow, model.Errors, error) {
 	diags = append(diags, duplicateName(name, blocks)...)
 
 	p, err := api.loadProject(blocks)
