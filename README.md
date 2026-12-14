@@ -258,7 +258,9 @@ git tag -a v1.0.0 -m "Runnel v1.0.0"
 git push origin v1.0.0
 ```
 
-Versionen mit Bindestrich (z. B. `v1.1.0-rc.1`) werden als Vorabversion veröffentlicht. Lokal lassen sich die Archive
+Versionen mit Bindestrich (z. B. `v1.1.0-rc.1`) werden als Vorabversion veröffentlicht. Ein Patch-Release nach dem
+ersten Schritt der nächsten Minor-Version kommt nicht von `main`, sondern per Tag vom Branch `release/1.<n>`, siehe
+[Patch-Release](docs/dev/RELEASE.md#3-patch-release). Lokal lassen sich die Archive
 mit `make package VERSION=v1.0.0` erzeugen (Ausgabe in `dist/`).
 
 ### Herkunft prüfen

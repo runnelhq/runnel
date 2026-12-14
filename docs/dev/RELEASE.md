@@ -92,3 +92,44 @@ Ergebnisse neu erzeugen). Danach ändert sie sich erst mit der nächsten Major-V
 (`v2/`) anlegt. Die Ergebnisse erzeugt `go test ./internal/cli -run TestContractExamples`, wenn die Datei fehlt
 (der Test schlägt dann einmal fehl und bittet um Durchsicht); `-update` ändert sie nicht. Ein roter Test heißt: Ein
 Beispiel von 1.0 läuft anders – das ist ein Bruch, auch wenn sich das Beispiel unter `examples/` inzwischen geändert hat.
+
+## 3. Patch-Release
+
+Ein Patch (`v1.<n>.1`, `v1.<n>.2` …) enthält nach [ADR 0029](../adr/0029-stabilitaet-versionen.md) nur
+Fehlerbehebungen. Sobald der erste Schritt der nächsten Minor-Version auf `main` liegt, kommt er deshalb nicht mehr von
+`main`.
+
+**Regel:** Fehler werden normalerweise mit der nächsten Minor-Version ausgeliefert. Ein Branch `release/1.<n>` ab dem
+Tag `v1.<n>.0` entsteht **nur bei Bedarf**: wenn ein Fix nicht bis zur nächsten Minor-Version warten kann (Sicherheit,
+Datenverlust, Absturz ohne Umgehung). Die Entscheidung trifft der Maintainer im Issue des Fehlers.
+
+**Ablauf:**
+
+1. Branch anlegen, falls es ihn noch nicht gibt:
+
+   ```bash
+   git switch -c release/1.0 v1.0.0
+   ```
+
+   ```bash
+   git push -u origin release/1.0
+   ```
+
+2. Der Fix kommt wie jeder andere als PR auf `main` (Art `Fix`, mit Test). Sein Eintrag im Changelog steht unter
+   „Unveröffentlicht“ → „Behoben“ mit dem Hinweis auf den Patch, z. B. „… (auch in v1.0.1)“.
+3. Danach ein zweiter PR auf `release/1.<n>` mit dem Cherry-Pick (`git cherry-pick -x <commit>`), Titel
+   `Fix (1.0): …`. Lässt sich der Fix nicht ohne neues Feld oder neues Verhalten übertragen, ist er kein Patch und
+   wartet auf die Minor-Version.
+4. Im Branch wird der Changelog wie in Abschnitt 1 abgeschlossen, mit der Patch-Version (`## v1.0.1 – 2027-02-03`)
+   und nur dem Abschnitt „Behoben“.
+5. Tag auf den Stand des Branches, wie unter [README – Release erstellen](../../README.md#release-erstellen) „Per
+   Tag“. Der Release-Workflow startet bei jedem Tag `v*`, egal auf welchem Branch; der Start über *Run workflow*
+   erlaubt dagegen nur `main`.
+
+**Basis des Vertragstests:** Ein Patch fügt nichts hinzu; die Basis in `internal/cli/testdata/contract/` bleibt im
+Branch die des Minor-Tags, und der Patch erneuert sie nicht. Die Transkripte und die Beispiele von 1.0 bleiben ohnehin
+gleich.
+
+**Workflows:** Die CI läuft für PRs auf jeden Branch, also auch auf `release/*`, aber nicht für Pushes dorthin. Eine
+CI für Pushes auf `release/*` und eine Prüfung im Release-Workflow, dass die Version eine Patch-Version des Branches
+ist, kommen erst mit dem ersten Patch oder vorher auf Wunsch des Maintainers (#619).

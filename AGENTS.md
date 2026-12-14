@@ -147,6 +147,8 @@ Gilt für alles Sichtbare: Editor, Website, Installer, Tray, Grafiken, Dokumente
 - **Stabilität (ADR 0029):** Ab `v1.0.0` nur additive Änderungen an den Zusagen (Dateiformate, Ausdrücke, CLI mit
   Exit-Codes und `--json`, Plugin-Protokoll, HTTP-Trigger, öffentliche Endpunkte in `docs/dev/API.md`); Umbenennen
   oder Entfernen nur über Abkündigung bis zur nächsten Major-Version. Die PR-Vorlage fragt danach.
+  Fehler kommen mit der nächsten Minor-Version; ein Patch-Release über einen Branch `release/1.<n>` nur bei Bedarf
+  (Fix auf `main`, dann Cherry-Pick, [docs/dev/RELEASE.md](docs/dev/RELEASE.md#3-patch-release)).
 - **ADR nötig** bei: neuem Dateityp oder `kind`, geänderter Ausführungssemantik, neuer Laufzeitabhängigkeit, neuer
   Netzwerk- oder Sicherheitsgrenze, Namens- oder Sprachregeln, Abkehr von einer bestehenden ADR. **Nicht nötig** bei
   neuen Actions/Transforms nach bestehenden Regeln, neuen Optionen und Editor-Funktionen nach freigegebenem Mockup.
