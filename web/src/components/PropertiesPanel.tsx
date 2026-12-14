@@ -15,6 +15,7 @@ import { ForEachSection, RetryFields, TransformExecution } from "./properties/Ex
 import { LastRun } from "./properties/RunResults";
 import { FieldsSection, IdField, IncomingFields, LookupData, OpenHelp } from "./properties/ActionSections";
 import { PipelineProperties, WorkflowProperties } from "./properties/FileProperties";
+import { CompositeHead } from "./properties/CompositeHead";
 import { effectiveJoin, isJoinMode, JoinSymbol, joinModes, joinName, joinTitle } from "../join";
 import { usePropertiesWidth } from "../panels";
 import { ResizeHandle } from "./Splitter";
@@ -99,6 +100,8 @@ export function PropertiesPanel(props: PropertiesProps) {
           <p className="mx-4 my-4 text-xs text-muted-foreground">
             {count} elements selected. Select one {workflow.kind === "pipeline" ? "transform" : "action"} or link to see its properties.
           </p>
+        ) : props.head ? (
+          <CompositeHead {...props} head={props.head} ctx={ctx} />
         ) : workflow.kind === "pipeline" ? (
           <PipelineProperties {...props} ctx={ctx} />
         ) : (

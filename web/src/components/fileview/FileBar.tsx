@@ -35,6 +35,8 @@ export function FileBar(props: {
   checking: boolean;
   /** The badges open the list of problems below the canvas, also from the YAML view. */
   openProblems?: () => void;
+  /** A composite action: the type workflows use it with, e.g. project.archive-day (mockup E44). */
+  typeName?: string;
   children: ReactNode;
 }) {
   const { path, compact, narrow, validation, openProblems } = props;
@@ -49,6 +51,11 @@ export function FileBar(props: {
         <CopyPath path={props.projectDir ? fullPath(props.projectDir, path) : path} compact />
       ) : (
         !narrow && <Badge testId="kind">{kindLabel[kindOf(path)]}</Badge>
+      )}
+      {props.typeName && (
+        <Badge testId="type-name" title="Type for workflows of this project">
+          <span className="font-mono">{props.typeName}</span>
+        </Badge>
       )}
       {!props.editsText && (
         <Badge title="This file can be changed in your text editor">

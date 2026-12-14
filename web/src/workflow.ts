@@ -94,9 +94,52 @@ export interface Validation {
   problems: Problem[];
   workflow?: Workflow;
   pipeline?: Pipeline;
+  /** Composite actions (ADR 0034): the head; the inner actions are in workflow (E44b1). */
+  action?: CompositeAction;
   /** Pipelines: the fields around each transform, by id; missing while the file has errors in its fields or links. */
   schemas?: Record<string, TransformSchemas>;
 }
+
+/** A field under with: of a composite action (model.CompositeField). */
+export interface CompositeField {
+  type?: string;
+  description?: string;
+  required?: boolean;
+  default?: unknown;
+  enum?: unknown[];
+  format?: string;
+  connectionTypes?: string[];
+  example?: unknown;
+}
+
+/** An output of a composite action (model.CompositeOutput). */
+export interface CompositeOutput {
+  type?: string;
+  description?: string;
+  value: string;
+}
+
+/** The head of a composite action as returned by POST /validate (model.CompositeAction). */
+export interface CompositeAction {
+  name: string;
+  label: string;
+  description?: string;
+  category?: string;
+  internal?: boolean;
+  with?: Record<string, CompositeField>;
+  /** The names under with: in the order of the file. */
+  fieldNames?: string[];
+  outputs?: Record<string, CompositeOutput>;
+  outputNames?: string[];
+  errors?: string;
+  example?: string;
+}
+
+/** Types of the fields under with: and of the outputs of a composite action (model.FieldTypes, model.OutputTypes). */
+export const compositeFieldTypes = ["string", "integer", "number", "boolean"];
+export const compositeOutputTypes = ["string", "integer", "number", "boolean", "datetime", "list", "object", "any"];
+/** Formats of a field of type string (model.FieldFormats). */
+export const compositeFormats = ["connection", "secret", "text"];
 
 /** Fields of the records on a link (record.Schema, ADR 0007). */
 export interface RecordSchema {
@@ -239,17 +282,17 @@ export interface WorkflowEdit {
   entries?: EntryEdit[];
 }
 
-/** A change of the list of parameters or outputs (see yamledit.EntryEdit). */
+/** A change of the list of parameters or outputs, or of the fields under with: of a composite action (see yamledit.EntryEdit). */
 export interface EntryEdit {
-  list: "parameters" | "outputs";
+  list: "parameters" | "outputs" | "with";
   op: "add" | "set" | "delete" | "move";
   index?: number;
   /** add: the name of the new entry. */
   name?: string;
   /** set: name, description, type, default, required, enum (parameters) or value (outputs). */
   field?: string;
-  /** set: a text, true/false or the allowed values; null removes the field. */
-  value?: string | boolean | string[] | null;
+  /** set: a text, number, true/false or a list (allowed values, connection types); null removes the field. */
+  value?: string | number | boolean | (string | number | boolean)[] | null;
   /** move: -1 (up) or 1 (down). */
   by?: number;
 }
@@ -364,9 +407,13 @@ export function pipelineEdit(edit: WorkflowEdit): PipelineEdit {
 }
 
 /** Applies an edit to the text on the server and returns the new text (not saved). */
+/** The endpoint that edits a file on the canvas: composite actions (E44b1) have their own. */
+const editURL = (path: string, kind: GraphKind) =>
+  `${apiBase}/${kind === "pipeline" ? "pipelines" : path.endsWith(".action.yaml") ? "actions" : "workflows"}/edit`;
+
 export async function editWorkflow(path: string, content: string, edit: WorkflowEdit, kind: GraphKind = "workflow"): Promise<string> {
   const payload = kind === "pipeline" ? pipelineEdit(edit) : edit;
-  const res = await fetch(`${apiBase}/${kind === "pipeline" ? "pipelines" : "workflows"}/edit`, {
+  const res = await fetch(editURL(path, kind), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path, content, ...payload }),
@@ -413,7 +460,7 @@ export async function pasteSteps(
   paste: { text: string; at?: { x: number; y: number } },
   kind: GraphKind,
 ): Promise<{ content: string; pasted: Pasted }> {
-  const res = await fetch(`${apiBase}/${kind === "pipeline" ? "pipelines" : "workflows"}/edit`, {
+  const res = await fetch(editURL(path, kind), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path, content, paste }),

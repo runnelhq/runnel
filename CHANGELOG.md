@@ -19,6 +19,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Bausteine im Editor erkennen:** Eigene Actions aus Bausteinen haben ein eigenes Symbol, stehen in der Palette in
   ihrer Kategorie mit der Quelle „Project“ und öffnen ihre Datei über „Open definition“ – in der Hilfe, im Kontextmenü
   des Schritts, mit F12 oder per Doppelklick auf den Schritt (#668).
+- **Bausteine im Editor bearbeiten:** Eine Datei `.action.yaml` öffnet auf dem Canvas wie ein Workflow; ohne Auswahl
+  zeigt das Panel „Properties“ den Kopf mit Label, Beschreibung, Kategorie, `internal`, den Feldern unter `with`, den
+  Outputs, Fehlern und Beispiel. New → Building block legt `actions/<name>.action.yaml` an (#671).
 
 ## v1.0.0 – 2026-12-13
 

@@ -649,6 +649,8 @@ export function KindIcon({ kind, ...p }: P & { kind: string | undefined }) {
       return <WorkflowIcon {...p} />;
     case "pipeline":
       return <PipelineIcon {...p} />;
+    case "action":
+      return <CompositeIcon {...p} />;
     case "environment":
       return <LinesIcon {...p} />;
     case "project":

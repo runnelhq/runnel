@@ -268,7 +268,7 @@ export const kindLabel: Record<FileKind, string> = {
   trigger: "Trigger",
   connection: "Connection",
   plugin: "Plugin",
-  action: "Action",
+  action: "Composite action",
   document: "Document",
   image: "Image",
   binary: "Binary file",
@@ -377,11 +377,12 @@ export async function fetchReferences(path: string): Promise<Reference[]> {
 }
 
 /** What can be created in the explorer (mockup E11), with its usual folder and file name ending. */
-export type NewKind = "workflow" | "pipeline" | "trigger" | "environment" | "document" | "file" | "folder";
+export type NewKind = "workflow" | "pipeline" | "action" | "trigger" | "environment" | "document" | "file" | "folder";
 
 export const newKinds: Record<NewKind, { label: string; folder: string; suffix: string; name: string }> = {
   workflow: { label: "Workflow", folder: "workflows", suffix: ".workflow.yaml", name: "new-workflow" },
   pipeline: { label: "Pipeline", folder: "pipelines", suffix: ".pipeline.yaml", name: "new-pipeline" },
+  action: { label: "Building block", folder: "actions", suffix: ".action.yaml", name: "new-block" },
   trigger: { label: "Trigger", folder: "triggers", suffix: ".trigger.yaml", name: "new-trigger" },
   environment: { label: "Environment", folder: "environments", suffix: ".environment.yaml", name: "new-environment" },
   document: { label: "Document", folder: "docs", suffix: ".md", name: "new-document" },
@@ -400,6 +401,13 @@ export function template(kind: NewKind, name: string): string {
       return head("Workflow") + "actions:\n  - id: start\n    type: core.start\nlayout:\n  start: { x: 40, y: 120 }\n";
     case "pipeline":
       return head("Pipeline") + "transforms:\n  - id: rows\n    type: core.generate-rows\n    with:\n      count: 3\nlayout:\n  rows: { x: 40, y: 120 }\n";
+    case "action":
+      // A composite action (ADR 0034): its label is the name in the palette, e.g. new-block → New Block.
+      return (
+        head("Action") +
+        `label: ${name.split(/[-_]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") || name}\n` +
+        "actions:\n  - id: start\n    type: core.start\nlayout:\n  start: { x: 40, y: 120 }\n"
+      );
     case "environment":
       return head("Environment") + "variables: {}\n";
     case "document":

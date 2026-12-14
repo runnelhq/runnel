@@ -9,6 +9,7 @@ import {
   splitLink,
   splitNote,
   validate,
+  type CompositeAction,
   type EntryEdit,
   type GraphKind,
   type KeyValue,
@@ -37,13 +38,15 @@ export function useCanvasEdits(opts: {
   path: string;
   graph: Workflow | undefined;
   graphKind: GraphKind | null;
+  /** The head of a composite action (E44b2b1): its fields under with: and its outputs are its entries. */
+  head?: CompositeAction;
   docRef: RefObject<Doc | null>;
   pending: RefObject<Promise<unknown> | null>;
   runEdit: (change: (text: string) => Promise<string>, field?: string, onError?: (message: string) => void) => Promise<string | null>;
   setToast: Setter<Toast | null>;
   setSelection: Setter<Selection>;
 }) {
-  const { path, graph, graphKind, docRef, pending, runEdit, setToast, setSelection } = opts;
+  const { path, graph, graphKind, head, docRef, pending, runEdit, setToast, setSelection } = opts;
   const steps = graphKind === "pipeline" ? "transforms" : "actions";
   const [renaming, setRenaming] = useState<string | null>(null);
   // Changes when something was copied, so that the context menu offers Paste.
@@ -208,12 +211,16 @@ export function useCanvasEdits(opts: {
   // Parameters and outputs (E7c): typing in one field of an entry is one undo step; a deleted entry can be restored.
   const onEntry = useCallback(
     async (e: EntryEdit) => {
-      const name = e.op === "delete" ? (e.list === "parameters" ? graph?.parameters : graph?.outputs)?.[e.index ?? 0]?.name : undefined;
+      const names = head
+        ? (e.list === "with" ? head.fieldNames : head.outputNames)
+        : (e.list === "parameters" ? graph?.parameters : graph?.outputs)?.map((x) => x.name);
+      const name = e.op === "delete" ? names?.[e.index ?? 0] : undefined;
       const key = e.op === "set" ? `${e.list}:${e.index}:${e.field}` : undefined;
       const next = await applyEdit({ entries: [e] }, key);
-      if (next !== null && e.op === "delete") setToast({ text: `Deleted ${e.list === "parameters" ? "parameter" : "output"} ${name ?? ""}`.trim(), undo: true });
+      const noun = e.list === "parameters" ? "parameter" : e.list === "with" ? "field" : "output";
+      if (next !== null && e.op === "delete") setToast({ text: `Deleted ${noun} ${name ?? ""}`.trim(), undo: true });
     },
-    [applyEdit, graph, setToast],
+    [applyEdit, graph, head, setToast],
   );
   const onLinkKind = useCallback(
     (index: number, kind: SettableKind) =>
