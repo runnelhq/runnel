@@ -31,6 +31,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   eigenen Plugins nutzen und lesen Code-Dateien aus dem Plugin-Ordner. `runnel validate` meldet ihre Fehler an der
   Datei im Plugin-Ordner, `runnel plugins` und `runnel catalog` nennen sie. `GET /api/v1/plugins` lässt `program` und
   `executable` bei Plugins ohne Programm weg (#682).
+- **Auswahl als Baustein speichern:** Im Editor legt „Save as building block…“ im Kontextmenü ausgewählter Actions
+  eines Workflows eine Datei `<name>.action.yaml` an und setzt einen Schritt `project.<name>` an ihre Stelle. Der
+  Dialog schlägt Felder unter `with`, Outputs und Links vor, zeigt beide Dateien als Vorschau und schreibt erst beim
+  Speichern; nicht verschiebbare Auswahlen lehnt er mit Gründen ab (#616, #694).
 - **Was Bausteine aus Plugins nutzen:** `runnel plugins` und `runnel plugins trust` zeigen schon vor der Freigabe die
   Typen der Schritte in den Bausteinen eines Plugins (hervorgehoben `shell.*`, `core.script`, `file.*`, `archive.*`)
   und die festen Hosts ihrer Adressen bzw. „host from the caller“. `runnel plugins --json` gibt die Liste als JSON aus;

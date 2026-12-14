@@ -6,6 +6,7 @@ import type { BottomTab } from "./BottomPanel";
 import { RunDialog } from "./RunDialog";
 import { RunInfoBar } from "./RunInfoBar";
 import { DetectFieldsDialog } from "./DetectFieldsDialog";
+import { ExtractDialog } from "./ExtractDialog";
 import { TryContext } from "../tryit";
 import { previewRun } from "../preview";
 import type { ProjectInfo } from "../api";
@@ -22,7 +23,7 @@ import { PropertiesPanel } from "./PropertiesPanel";
 import type { OnErrorChoices } from "./properties/types";
 import type { PaletteTarget } from "./Palette";
 import type { ReferenceAction, ReferenceTarget } from "./ReferencePanel";
-import { useCatalogVersion } from "../catalog";
+import { refreshCatalog, useCatalogVersion } from "../catalog";
 import { ViewSwitch } from "./fileview/controls";
 import { EditButtons, EditError, FileBar, RunButtons, RunTargetButton, runBlocked } from "./fileview/FileBar";
 import { FileBottomPanel } from "./fileview/FileBottomPanel";
@@ -137,6 +138,8 @@ export function FileView(props: {
   const [logFocus, setLogFocus] = useState<{ actionId: string; seq: number } | null>(null);
   // A field of the properties panel to show and focus, e.g. after clicking a problem.
   const [focusField, setFocusField] = useState<{ key: string; seq: number; expand?: boolean } | null>(null);
+  // The actions being saved as a building block (E45).
+  const [extracting, setExtracting] = useState<string[] | null>(null);
   // The transform whose fields are being detected (S46).
   const [detecting, setDetecting] = useState<string | null>(null);
   // The choices of settings.onError (S72b): the workflows of the project and that of project.yaml.
@@ -420,6 +423,7 @@ export function FileView(props: {
             onInsert={editable ? (a, l, p) => void edits.onInsert(a, l, p) : undefined}
             onLinkKind={editable ? edits.onLinkKind : undefined}
             onClipboard={editable ? (op, ids) => void edits.copy(ids, op === "cut") : undefined}
+            onExtract={editable && graphKind === "workflow" && !isAction ? setExtracting : undefined}
             onPaste={editable ? edits.pasteFromMenu : undefined}
             canPaste={edits.canPaste}
             pointer={edits.pointer}
@@ -583,6 +587,35 @@ export function FileView(props: {
       {plugin.trusting && pluginInfo && (
         <TrustDialog p={pluginInfo} projectDir={props.projectDir ?? undefined} busy={plugin.trusting === "busy"} onTrust={() => void plugin.trust()} onCancel={() => plugin.setTrusting(null)} />
       )}
+      {extracting && doc && (
+        <ExtractDialog
+          key={extracting.join(",")}
+          path={path}
+          content={doc.text}
+          etag={doc.etag}
+          ids={extracting}
+          actionIds={(graph?.actions ?? []).map((a) => a.id)}
+          folders={actionFolders(props.files)}
+          onCancel={() => setExtracting(null)}
+          onSelect={(ids) => {
+            setSelection({ actions: ids, links: [] });
+            setExtracting(ids);
+          }}
+          onSaved={(res, step) => {
+            setExtracting(null);
+            file.load(true);
+            props.onReloadExplorer();
+            refreshCatalog();
+            setSelection({ actions: [], links: [] });
+            setToast({
+              text: `Created ${res.file} and put ${step} in place of ${extracting.length} ${extracting.length === 1 ? "action" : "actions"}`,
+              detail: "both files are saved",
+              status: "ok",
+              open: { label: "Open building block", path: res.file },
+            });
+          }}
+        />
+      )}
       {file.conflict && (
         <ConflictDialog
           path={path}
@@ -597,3 +630,11 @@ export function FileView(props: {
     </>
   );
 }
+
+/** The folders the new file of a building block can go into: actions first, then those with composite actions (E45). */
+function actionFolders(files?: Set<string>): string[] {
+  const folders = new Set(["actions"]);
+  for (const f of files ?? []) if (f.endsWith(".action.yaml") && f.includes("/")) folders.add(f.slice(0, f.lastIndexOf("/")));
+  return [...folders];
+}
+

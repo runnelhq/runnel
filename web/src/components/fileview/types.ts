@@ -9,6 +9,8 @@ export interface Toast {
   detail?: string;
   status?: "ok" | "error";
   undo?: boolean;
+  /** A file to open from the message, e.g. a new building block (E45). */
+  open?: { label: string; path: string };
 }
 
 /** A loaded file: the text shown (possibly changed), the saved text and its ETag. */
