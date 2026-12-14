@@ -34,6 +34,7 @@
 | [0030](0030-vorlagen-katalog.md) | Vorlagen aus einem Katalog | Angenommen |
 | [0031](0031-environment-des-servers.md) | Environment des Servers | Angenommen |
 | [0032](0032-einheitliche-dateien-und-namen.md) | Einheitliche Dateien und Namen der Bausteine | Angenommen |
+| [0034](0034-zusammengesetzte-bausteine.md) | Zusammengesetzte Bausteine (Actions und Transforms aus YAML, aus Projekt und Plugins) | Angenommen |
 
 ## Wann eine ADR?
 

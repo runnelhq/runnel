@@ -119,6 +119,13 @@ Rechners, physischer Zugriff.
 - Ausgaben des Plugins (Typen, Ports, Ziele von `emit`, Namensraum) prüft der Host; Secrets nur in der `config` von
   Bausteinen, die sie nennen, und maskiert in allem, was zurückkommt.
 - Die Umgebung des Plugins enthält keine Variablen, die Runnel für Geheimnisse nutzt.
+- Zusammengesetzte Bausteine aus Plugins ([ADR 0034](adr/0034-zusammengesetzte-bausteine.md), ab 1.1; auch Plugins
+  ohne Programm): YAML im Plugin-Ordner, vom Hash der Freigabe erfasst. Vor der Freigabe zeigt Runnel die genutzten
+  Typen (hervorgehoben `shell.*`, `core.script`, Datei-Actions) und die festen Hosts. Erlaubt sind nur eingebaute Typen
+  und der eigene Namensraum, nicht `project.*`, `core.run-workflow`, `core.run-pipeline` und `http.response`. Secrets,
+  Variablen und Umgebungsvariablen nur über `with:` vom Aufrufer (Secrets nur in Feldern mit `format: secret`, maskiert);
+  feste Pfade bleiben im Projekt-, Code im Plugin-Ordner; Kreise abgelehnt, Tiefe 10. Hosts werden beim Lauf nicht
+  erzwungen, wie bei Plugins mit Programm.
 
 ### 4.6 Secrets ([ADR 0022](adr/0022-connections-secrets.md))
 
