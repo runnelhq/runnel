@@ -1,0 +1,605 @@
+<!doctype html>
+<!--
+  Mockup E45/E43 – Move a selection into a file of its own (#616, #597; concept
+  ZUSAMMENGESETZTE-BAUSTEINE.md §9 step 4). One dialog for both targets:
+  - "Save as building block…" (E45): the selected actions become a composite action
+    actions/<name>.action.yaml and are replaced by one step of type project.<name>.
+  - "Move to new workflow…" (E43): they become a workflow workflows/<name>.workflow.yaml and
+    are replaced by one step of type core.run-workflow.
+  Runnel finds what the selection takes from outside (results of earlier steps, params of the
+  workflow): these become fields under with: (block) or parameters (workflow), and the step in
+  their place passes the old expressions. What later steps or links use of the selection becomes
+  outputs; their expressions are rewritten to the new step. Links into and out of the selection
+  are hung onto the new step, with their conditions. The dialog shows the new file and the
+  changes of the workflow before anything is written; Cancel changes nothing. Save writes both
+  files at once (like moving with references, E12).
+  A selection that cannot be moved cleanly is refused with the reasons (state "rejected").
+  Pipelines (E43) are not part of this mockup: they wait for the pipeline executor (#483, #484).
+  Builds on the approved mockups E4 (shell), E7/E7c (properties, parameters), E9 (YAML),
+  E12 (move with references), E16 (selection, copy and paste) and E44a (composite actions).
+  Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                                              (default light)
+    state = select | block | workflow | result | rejected              (default select)
+    controls = 0                              hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>files – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  .mono, code { font-family: var(--rn-font-mono); }
+  a { color: var(--primary); }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Shell (E4) */
+  .app { display: grid; grid-template-rows: 48px 1fr 24px; height: 100vh; position: relative; }
+  .app.with-controls { height: calc(100vh - 40px); }
+  .body { display: grid; grid-template-columns: 290px 1fr; min-height: 0; }
+  header { display: flex; align-items: center; gap: var(--rn-space-4); padding: 0 var(--rn-space-4); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: var(--rn-space-2); }
+  .brand .on-dark { display: none; }
+  [data-theme="dark"] .brand .on-light { display: none; }
+  [data-theme="dark"] .brand .on-dark { display: inline; }
+  .divider { width: 1px; height: 24px; background: var(--border); }
+  .label { font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .spacer { flex: 1; }
+  .segmented { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .segmented button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 3px 8px;
+                      border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); cursor: pointer; }
+  .segmented button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .segmented button.new { outline: 1.5px dashed var(--primary); outline-offset: 1px; }
+  .segmented svg.i { width: 14px; height: 14px; }
+  aside.side { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar); color: var(--sidebar-foreground);
+               border-right: 1px solid var(--sidebar-border); }
+  .panel-title { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 8px 0 16px; flex: none; }
+  .tree { list-style: none; margin: 0; padding: 0 8px; flex: none; }
+  .row { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--rn-radius-sm); white-space: nowrap; }
+  .row.selected { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+  .row .kind { color: var(--muted-foreground); display: inline-flex; }
+  .row > span:first-child, .row > svg { flex: none; }
+  .row.selected .kind { color: var(--accent-foreground); }
+  .row .tag { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .chev { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .d1 { padding-left: 26px; }
+  .count { margin-left: auto; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .icon-btn { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: var(--rn-radius-sm);
+              background: transparent; color: var(--muted-foreground); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .tabs { display: flex; height: 36px; border-bottom: 1px solid var(--border); background: var(--muted); flex: none; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-right: 1px solid var(--border); color: var(--muted-foreground); white-space: nowrap; }
+  .tab.active { background: var(--background); color: var(--foreground); box-shadow: inset 0 2px 0 var(--primary); margin-bottom: -1px; }
+  .filebar { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-bottom: 1px solid var(--border); flex: none; white-space: nowrap; }
+  .crumbs { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .crumbs b { color: var(--foreground); font-weight: 500; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+           font-size: var(--rn-text-2xs); font-weight: 600; background: var(--secondary); color: var(--secondary-foreground); white-space: nowrap; }
+  .badge.ok { background: var(--success-soft); color: var(--success); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input);
+         border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; white-space: nowrap; }
+  .btn.small { height: 24px; padding: 0 8px; font-size: var(--rn-text-2xs); }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .btn.ghost { border-color: transparent; background: transparent; }
+  .btn.split { border-radius: var(--rn-radius-md) 0 0 var(--rn-radius-md); }
+  .btn.split + .btn { border-radius: 0 var(--rn-radius-md) var(--rn-radius-md) 0; margin-left: -1px; padding: 0 6px; }
+  .btn svg.i { width: 13px; height: 13px; }
+  .btn kbd { font: 10px var(--rn-font-mono); opacity: .75; }
+  .btn.dim { opacity: .5; }
+  footer { display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--border);
+           background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  footer .ok { color: var(--success); }
+
+  /* Palette (E6b) – lower part of the sidebar */
+  .palette { flex: 1; min-height: 0; border-top: 1px solid var(--sidebar-border); display: flex; flex-direction: column; }
+  .search { margin: 0 12px 8px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--input);
+            border-radius: var(--rn-radius-md); background: var(--background); color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  .pgroup { padding: 0 8px; }
+  .pgroup h5 { display: flex; align-items: center; gap: 4px; margin: 6px 0 2px; padding: 0 8px; font-size: var(--rn-text-2xs); font-weight: 600;
+               color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .05em; }
+  .pitem { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 8px; border-radius: var(--rn-radius-md); white-space: nowrap; }
+  .pitem.hover { background: var(--accent); color: var(--accent-foreground); }
+  .pitem .tile { width: 22px; height: 22px; border-radius: var(--rn-radius-sm); }
+  .pitem .tile svg.i { width: 13px; height: 13px; }
+  .pitem .nm { overflow: hidden; text-overflow: ellipsis; font-size: var(--rn-text-xs); }
+  .pitem .q { margin-left: auto; display: grid; place-items: center; width: 20px; height: 20px; border-radius: var(--rn-radius-sm);
+              border: 1px solid var(--border); font-size: 11px; font-weight: 600; color: var(--muted-foreground); }
+  .src { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: var(--rn-radius-sm); border: 1px solid var(--border);
+         font-size: 10px; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; background: var(--background); }
+  .pitem .src { margin-left: auto; }
+  .pitem .src + .q { margin-left: 4px; }
+  .callout { position: absolute; z-index: 6; max-width: 250px; padding: 7px 10px; border-radius: var(--rn-radius-md); background: var(--popover);
+             color: var(--popover-foreground); border: 1px solid var(--border); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-2xs); line-height: 1.45; }
+  .callout b { font-size: var(--rn-text-xs); display: block; }
+  .callout .mono { font-size: 10px; color: var(--muted-foreground); }
+
+  /* Tiles: category colour; composite blocks have one fixed symbol */
+  .tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--rn-radius-md);
+          background: var(--rn-kategorie-allgemein); color: var(--rn-tiefe-0); flex: none; }
+  .tile.files { background: var(--rn-kategorie-dateien); }
+  .tile.flow { background: var(--rn-kategorie-fluss); }
+  .tile.out { background: var(--rn-kategorie-ausgabe); }
+  .tile.net { background: var(--rn-kategorie-netzwerk); }
+  .tile.exec { background: var(--rn-kategorie-ausfuehrung); }
+
+  /* Canvas (design/README.md 6.1) */
+  .split2 { display: grid; grid-template-columns: 1fr 340px; flex: 1; min-height: 0; }
+  .work { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .canvas { position: relative; flex: 1; overflow: hidden; background-color: var(--canvas);
+            background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px); background-size: 16px 16px; min-height: 0; }
+  .stage { position: absolute; left: 0; top: 0; }
+  svg.edges { position: absolute; left: 0; top: 0; overflow: visible; }
+  .edge { fill: none; stroke-width: 2; stroke: var(--link-success); }
+  .node { position: absolute; width: 176px; height: 52px; display: flex; align-items: center; gap: 10px;
+          padding: 0 12px 0 10px; background: var(--node); border: 1px solid var(--node-border);
+          border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-sm); }
+  .node.selected { outline: 2px solid var(--node-selected); outline-offset: 1px; }
+  .node .text { min-width: 0; line-height: 1.25; }
+  .node .id { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node .type { font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .port { position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%;
+          background: var(--node); border: 1.5px solid var(--node-border); }
+  .port.in { left: -5px; }
+  .port.out { right: -5px; }
+  .marker { position: absolute; top: -9px; right: -9px; display: grid; place-items: center; width: 20px; height: 20px;
+            border-radius: 50%; font-size: 11px; font-weight: 700; color: var(--rn-tiefe-0); box-shadow: var(--rn-shadow-sm); }
+  .marker.succeeded { background: var(--status-success); }
+  .marker.failed { background: var(--status-failed); }
+  .datasign { position: absolute; right: 10px; bottom: -9px; display: inline-flex; align-items: center; gap: 3px; height: 17px; padding: 0 5px;
+              border-radius: var(--rn-radius-full); background: var(--card); border: 1px solid var(--border); box-shadow: var(--rn-shadow-sm);
+              font: 600 10px/1 var(--rn-font-mono); color: var(--muted-foreground); }
+  .node.selected .datasign { border-color: var(--node-selected); color: var(--foreground); }
+  .ctxmenu { position: absolute; z-index: 5; width: 220px; padding: 4px; background: var(--popover); color: var(--popover-foreground);
+             border: 1px solid var(--border); border-radius: var(--rn-radius-md); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-xs); }
+  .ctxmenu div { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: var(--rn-radius-sm); }
+  .ctxmenu div.on { background: var(--accent); color: var(--accent-foreground); }
+  .ctxmenu kbd { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .ctxmenu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+
+  /* Run banner above the canvas (inner steps from a run) */
+  .runbar { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 16px; border-bottom: 1px solid var(--border);
+            background: var(--accent); font-size: var(--rn-text-xs); flex: none; white-space: nowrap; }
+  .runbar .sym { color: var(--primary); font-weight: 700; }
+  .runbar .pick { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 1px solid var(--input);
+                  border-radius: var(--rn-radius-md); background: var(--background); }
+  .runbar .pick svg.i { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .readonly { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 16px; border-bottom: 1px solid var(--border);
+              background: var(--muted); font-size: var(--rn-text-xs); color: var(--muted-foreground); flex: none; }
+
+  /* Properties (E7, E7c) */
+  .props { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); background: var(--background); }
+  .props .panel-title { border-bottom: 1px solid var(--border); flex: none; }
+  .pbody { padding: 12px 16px 24px; overflow: auto; font-size: var(--rn-text-xs); min-height: 0; flex: 1; }
+  .ph { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .ph h3 { margin: 0; font-size: var(--rn-text-sm); font-weight: 600; }
+  .ph .t { font-family: var(--rn-font-mono); font-size: 11px; color: var(--muted-foreground); display: flex; align-items: center; gap: 6px; }
+  .ph-desc { color: var(--muted-foreground); margin: 0 0 12px; font-size: var(--rn-text-2xs); }
+  .field { margin-bottom: 12px; }
+  .field > label { display: flex; align-items: baseline; gap: 6px; font-size: var(--rn-text-xs); font-weight: 500; margin-bottom: 4px; }
+  .field .key { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .field .req { color: var(--destructive); font-weight: 700; }
+  .input { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 9px; border: 1px solid var(--input); border-radius: var(--rn-radius-md);
+           background: var(--background); font-size: var(--rn-text-xs); min-width: 0; }
+  .input.mono { font-family: var(--rn-font-mono); }
+  .input.placeholder { color: var(--muted-foreground); }
+  .input.area { align-items: flex-start; min-height: 46px; }
+  .input.focus { border-color: var(--ring); outline: 3px solid color-mix(in srgb, var(--ring) 22%, transparent); }
+  .input.ro { background: var(--muted); color: var(--muted-foreground); }
+  .input .caret-d { margin-left: auto; color: var(--muted-foreground); display: inline-flex; }
+  .input .caret-d svg.i { width: 12px; height: 12px; }
+  .expr { color: var(--expression); }
+  .help { font-size: var(--rn-text-2xs); color: var(--muted-foreground); margin-top: 3px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .check { display: inline-flex; align-items: flex-start; gap: 8px; font-size: var(--rn-text-xs); }
+  .check small { display: block; color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .box { width: 14px; height: 14px; margin-top: 2px; border: 1px solid var(--input); border-radius: 3px; display: inline-grid; place-items: center;
+         background: var(--background); font-size: 10px; flex: none; }
+  .box.on { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+  .section { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px; }
+  .section h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: var(--rn-text-xs); font-weight: 600; }
+  .section h4 .sum { margin-left: auto; font-weight: 400; color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .plist { border: 1px solid var(--border); border-radius: var(--rn-radius-md); overflow: hidden; margin-bottom: 6px; }
+  .prm + .prm { border-top: 1px solid var(--border); }
+  .prm .head { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px 0 6px; white-space: nowrap; }
+  .prm .head b { font-family: var(--rn-font-mono); font-size: 11px; font-weight: 600; }
+  .prm .head .val { overflow: hidden; text-overflow: ellipsis; color: var(--muted-foreground); font-family: var(--rn-font-mono); font-size: 10px; }
+  .prm .head small { margin-left: auto; color: var(--muted-foreground); font-size: 10px; }
+  .prm.open { background: var(--muted); }
+  .prm .form { padding: 4px 10px 2px; }
+  .add-row { display: inline-block; color: var(--primary); font-size: var(--rn-text-2xs); font-weight: 500; margin: 0 0 12px 2px; }
+  .snippet { margin: 0; padding: 8px 10px; border-radius: var(--rn-radius-md); background: var(--muted); border: 1px solid var(--border);
+             font: 11px/1.6 var(--rn-font-mono); white-space: pre; overflow: auto; }
+  .callers { list-style: none; margin: 0 0 8px; padding: 0; }
+  .callers li { padding: 2px 0; }
+  .callers a { font-family: var(--rn-font-mono); font-size: 11px; }
+  .callers .k { color: var(--muted-foreground); margin-left: 6px; }
+  .info { display: flex; gap: 8px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); background: var(--muted); border-radius: var(--rn-radius-sm); padding: 7px 9px; margin-bottom: 12px; }
+  .info .sym { color: var(--primary); font-weight: 700; }
+
+  /* Help (E15c) */
+  .helpbody h2 { margin: 0; font-size: var(--rn-text-md); }
+  .helpbody .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 10px; }
+  .helpbody p { margin: 0 0 10px; }
+  .htable { width: 100%; border-collapse: collapse; font-size: var(--rn-text-2xs); margin-bottom: 10px; }
+  .htable th { text-align: left; font-weight: 600; color: var(--muted-foreground); padding: 2px 6px 4px 0; }
+  .htable td { border-top: 1px solid var(--border); padding: 5px 6px 5px 0; vertical-align: top; }
+  .htable td.n { font-family: var(--rn-font-mono); white-space: nowrap; }
+
+  /* YAML (E9) */
+  .yaml { flex: 1; overflow: auto; background: var(--background); font: 12px/1.65 var(--rn-font-mono); padding: 8px 0; min-height: 0; }
+  .yl { display: grid; grid-template-columns: 48px 1fr; white-space: pre; }
+  .yl .n { text-align: right; padding-right: 14px; color: var(--muted-foreground); user-select: none; }
+  .yl .c { color: var(--muted-foreground); }
+  .yl .k { color: var(--primary); }
+  .yl .s { color: var(--success); }
+  .yl .x { color: var(--expression); }
+
+  /* Form view (alternative) */
+  .formwrap { flex: 1; overflow: auto; background: var(--background); min-height: 0; }
+  .fview { max-width: 860px; margin: 0 auto; padding: 16px 28px 40px; font-size: var(--rn-text-xs); }
+  .fview .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  .ftable { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+  .ftable th { text-align: left; font-size: 10px; font-weight: 600; color: var(--muted-foreground); padding: 2px 8px 6px 0; }
+  .ftable td { border-top: 1px solid var(--border); padding: 5px 8px 5px 0; vertical-align: middle; }
+  .ftable td .input { min-height: 26px; padding: 2px 7px; }
+  .ftable td.c { text-align: center; }
+
+  /* Bottom panel (E8, E23) */
+  .bottom { flex: none; border-top: 1px solid var(--border); background: var(--background); display: flex; flex-direction: column; min-height: 0; }
+  .tabs2 { display: flex; align-items: center; height: 32px; padding: 0 8px; gap: 2px; flex: none; border-bottom: 1px solid var(--border); }
+  .t2 { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--rn-radius-sm);
+        font-size: var(--rn-text-xs); color: var(--muted-foreground); white-space: nowrap; }
+  .t2.active { background: var(--muted); color: var(--foreground); font-weight: 500; }
+  .tabs2 .follow { margin-left: auto; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .dhead { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--border); flex: none; white-space: nowrap; font-size: var(--rn-text-xs); }
+  .dhead .tile { width: 24px; height: 24px; border-radius: var(--rn-radius-sm); }
+  .dhead .tile svg.i { width: 14px; height: 14px; }
+  .dhead .mono { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .dhead .m { color: var(--muted-foreground); }
+  .st { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+        font-size: var(--rn-text-2xs); font-weight: 600; white-space: nowrap; }
+  .st.succeeded { background: var(--success-soft); color: var(--success); }
+  .panes { display: grid; grid-template-columns: 1fr 1fr; flex: 1; min-height: 0; }
+  .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .pane + .pane { border-left: 1px solid var(--border); }
+  .phead { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; flex: none; border-bottom: 1px solid var(--border); }
+  .phead .sub { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .ir { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 4px 12px; border-bottom: 1px solid var(--border); font-size: var(--rn-text-2xs); }
+  .ir .k { font-family: var(--rn-font-mono); font-weight: 500; }
+  .ir .v { font-family: var(--rn-font-mono); overflow-wrap: anywhere; }
+  .ir .v .src { display: block; color: var(--expression); font-size: 10px; }
+  .ir .v .src::before { content: "from "; color: var(--muted-foreground); font-family: var(--rn-font-sans); }
+  .ir .v .num { color: var(--expression); }
+  .logl { display: grid; grid-template-columns: 92px 44px 1fr; gap: 8px; padding: 3px 12px; font: 11px/1.5 var(--rn-font-mono); white-space: nowrap; }
+  .logl .t { color: var(--muted-foreground); }
+  .logl .lv { color: var(--primary); }
+  .logl .m { overflow: hidden; text-overflow: ellipsis; }
+  .logl .pre { color: var(--muted-foreground); }
+
+  /* Dialog (E8 run dialog) */
+  .scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--rn-tiefe-950) 40%, transparent); display: grid; place-items: center; z-index: 10; }
+  .dialog { width: 540px; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--rn-radius-lg);
+            box-shadow: var(--rn-shadow-lg); padding: 18px 20px 16px; font-size: var(--rn-text-xs); }
+  .dialog h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: var(--rn-text-md); font-weight: 600; }
+  .dialog .intro { color: var(--muted-foreground); margin: 0 0 14px; }
+  .dialog .foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  .dialog .foot small { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .from-ex { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: var(--rn-radius-sm); background: var(--expression-soft);
+             color: var(--expression); font-size: 10px; font-weight: 600; margin-left: 6px; }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+
+  /* Selection on the canvas (E16) */
+  .selframe { position: absolute; border: 1.5px dashed var(--node-selected); border-radius: var(--rn-radius-lg);
+              background: color-mix(in srgb, var(--node-selected) 6%, transparent); }
+  .selframe .cap { position: absolute; left: 8px; top: -11px; height: 20px; padding: 0 8px; display: inline-flex; align-items: center;
+                   border-radius: var(--rn-radius-full); background: var(--node-selected); color: var(--primary-foreground);
+                   font-size: var(--rn-text-2xs); font-weight: 600; }
+  .edge.cross { stroke-dasharray: 6 4; }
+  .ctxmenu div.new { outline: 1.5px dashed var(--primary); outline-offset: -1.5px; }
+  .ctxmenu svg.i { width: 14px; height: 14px; color: var(--muted-foreground); }
+  .canvas-hint { position: absolute; left: 16px; bottom: 14px; display: flex; align-items: center; gap: 8px; font-size: var(--rn-text-2xs);
+                 color: var(--muted-foreground); }
+  .canvas-hint kbd { font: 10px var(--rn-font-mono); border: 1px solid var(--border); border-radius: var(--rn-radius-sm); padding: 1px 4px; background: var(--background); }
+
+  /* Extract dialog */
+  .dialog.wide { width: 1000px; max-height: 720px; display: flex; flex-direction: column; padding: 0; }
+  .dialog.wide > .dh { padding: 16px 20px 10px; border-bottom: 1px solid var(--border); }
+  .dialog.wide .intro { margin: 0; }
+  .xcols { display: grid; grid-template-columns: 470px 1fr; flex: 1; min-height: 0; }
+  .xleft { padding: 14px 20px; overflow: auto; border-right: 1px solid var(--border); }
+  .xright { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--background); }
+  .xright .tabs2 { border-bottom: 1px solid var(--border); }
+  .xright .yaml { font-size: 11px; line-height: 1.6; }
+  .dialog.wide .foot { margin: 0; padding: 12px 20px; border-top: 1px solid var(--border); }
+  .target { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .target .label { font-size: var(--rn-text-xs); font-weight: 500; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .xtable { width: 100%; border-collapse: collapse; margin-bottom: 4px; font-size: var(--rn-text-2xs); }
+  .xtable th { text-align: left; font-size: 10px; font-weight: 600; color: var(--muted-foreground); padding: 0 6px 5px 0; }
+  .xtable td { border-top: 1px solid var(--border); padding: 4px 6px 4px 0; vertical-align: top; }
+  .xtable td .input { min-height: 24px; padding: 1px 6px; font-size: var(--rn-text-2xs); }
+  .xtable .from { font-family: var(--rn-font-mono); color: var(--expression); overflow-wrap: anywhere; }
+  .xtable .used { display: block; color: var(--muted-foreground); font-size: 10px; font-family: var(--rn-font-sans); }
+  .links { margin: 0; padding: 0; list-style: none; font-size: var(--rn-text-2xs); }
+  .links li { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+  .links .arrow { color: var(--muted-foreground); }
+  .links .cond { margin-left: auto; color: var(--muted-foreground); }
+  .yl.add { background: var(--success-soft); }
+  .yl.del { background: var(--danger-soft); }
+  .yl.add .n::after { content: "+"; margin-left: 4px; color: var(--success); }
+  .yl.del .n::after { content: "−"; margin-left: 4px; color: var(--destructive); }
+  .yl.gap .n, .yl.gap span { color: var(--muted-foreground); }
+
+  /* Result toast and refusal */
+  .toast { position: absolute; right: 20px; bottom: 44px; z-index: 6; width: 400px; display: flex; gap: 10px; padding: 10px 12px;
+           background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: var(--rn-radius-md);
+           box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-xs); }
+  .toast .sym { color: var(--success); font-weight: 700; }
+  .toast small { display: block; color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .reasons { margin: 0 0 4px; padding: 0; list-style: none; }
+  .reasons li { display: flex; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border); }
+  .reasons .sym { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--warning-soft);
+                  color: var(--warning); font-size: 11px; font-weight: 700; }
+  .reasons small { display: block; color: var(--muted-foreground); font-size: var(--rn-text-2xs); margin-top: 2px; }
+  .tag.new { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: var(--rn-radius-sm); background: var(--success-soft);
+             color: var(--success); font-size: 10px; font-weight: 600; margin-left: 6px; }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E45/E43</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="select" href="#">select</a> <a data-state="block" href="#">block</a> <a data-state="workflow" href="#">workflow</a>
+  <a data-state="result" href="#">result</a> <a data-state="rejected" href="#">rejected</a>
+</div>
+
+
+<div class="app" id="app">
+  <header>
+    <div class="brand">
+      <img src="../logo/runnel-icon.svg" alt="" width="20" height="20">
+      <img class="on-light" src="../logo/runnel-wordmark.svg" alt="Runnel" height="15">
+      <img class="on-dark" src="../logo/runnel-wordmark-inverse.svg" alt="Runnel" height="15">
+    </div>
+    <div class="divider"></div>
+    <span class="label">Project</span><b>files</b>
+    <span class="mono" style="font-size:12px;color:var(--muted-foreground)">C:\Runnel\projects\files</span>
+    <div class="spacer"></div>
+    <div class="segmented">
+      <button aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>System</button>
+      <button><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Light</button>
+      <button><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside class="side" id="side"></aside>
+    <main>
+      <div class="tabs" id="tabs"></div>
+      <div class="filebar" id="filebar"></div>
+      <div style="display:flex;flex-direction:column;flex:1;min-height:0" id="view"></div>
+    </main>
+  </div>
+  <footer id="status"></footer>
+</div>
+
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "select";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.getElementById("app").classList.add("with-controls");
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+  const icon = (d, size = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${size}px;height:${size}px">${d}</svg>`;
+  const chev = '<svg class="i chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  const chevRight = '<svg class="i chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+  const I = {
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    wf: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h3a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/>',
+    proj: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    // New: the fixed, shared symbol of every composite building block (no icon in the head, decision 2026-12-02):
+    // a frame with three connected steps inside – "a workflow as one block".
+    composite: '<rect x="3" y="3" width="18" height="18" rx="3.5"/><circle cx="8" cy="12" r="1.7"/><circle cx="16" cy="8" r="1.7"/><circle cx="16" cy="16" r="1.7"/><path d="M9.5 11.2l5-2.4M9.5 12.8l5 2.4"/>',
+    start: '<path d="M8 5l11 7-11 7z"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    move: '<path d="M4 12h14M14 7l5 5-5 5"/>',
+    mkdir: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/>',
+    del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    log: '<path d="M5 6h14M5 10h14M5 14h9M5 18h6"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+    code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
+    form: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+    play: '<path d="M8 5l11 7-11 7z"/>',
+    flask: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    right: '<path d="M9 6l6 6-6 6"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    reload: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    back: '<path d="M15 6l-6 6 6 6"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    plug: '<path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/>',
+    upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+  };
+  const tile = (cls, ic, size) => `<span class="tile ${cls}" ${size ? `style="width:${size}px;height:${size}px"` : ""}>${icon(I[ic], size ? Math.round(size * .57) : 16)}</span>`;
+
+  I.archive = '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v4M12 10v2M12 14v2"/>';
+  I.list = '<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>';
+  I.download = '<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>';
+  I.table = '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M9 10v9"/>';
+  I.extract = '<path d="M4 7h16M6 7v12h12V7M10 11h4"/>';
+
+  const toBlock = state === "block";
+  const toWorkflow = state === "workflow";
+  const done = state === "result";
+  const rejected = state === "rejected";
+
+  // ---------- Sidebar ----------
+  const rows = [["folder", "actions", 0, done ? "2" : "1"], ["composite", "archive-day.action.yaml", 1],
+    ...(done ? [["composite", "unpack.action.yaml", 1, "", "new"]] : []),
+    ["folder", "pipelines", 0, "1"], ["table", "import.pipeline.yaml", 1],
+    ["folder", "workflows", 0, "2"], ["wf", "daily-import.workflow.yaml", 1], ["wf", "status.workflow.yaml", 1], ["proj", "project.yaml", 0]];
+  document.getElementById("side").innerHTML = `<div class="panel-title"><span class="label">Explorer</span><span><button class="icon-btn" aria-label="New">${icon(I.plus, 15)}</button><button class="icon-btn" aria-label="Reload">${icon(I.reload, 14)}</button></span></div>
+    <ul class="tree">${rows.map(([k, n, d, c, t]) =>
+      `<li><div class="row ${d ? "d1" : ""} ${n === "daily-import.workflow.yaml" ? "selected" : ""}">` + (k === "folder" ? chev : `<span style="width:12px"></span>`) +
+      `<span class="kind">${icon(I[k])}</span>${n}${c ? `<span class="count">${c}</span>` : ""}${t ? `<span class="tag new">${t}</span>` : ""}</div></li>`).join("")}</ul>`;
+
+  // ---------- Tabs and file bar ----------
+  document.getElementById("tabs").innerHTML = `<div class="tab active">${icon(I.wf)} daily-import.workflow.yaml ×</div>`;
+  document.getElementById("filebar").innerHTML = `<span class="crumbs">workflows / <b>daily-import.workflow.yaml</b></span><span class="badge">Workflow</span><div class="spacer"></div>
+    <span style="display:inline-flex"><button class="btn split">${icon(I.play, 13)}Run</button><button class="btn" aria-label="Environment">dev ${icon(I.down, 12)}</button></span>
+    <button class="btn dim">Save <kbd>Ctrl+S</kbd></button><div class="segmented"><button aria-pressed="true">${icon(I.wf, 14)}Canvas</button><button aria-pressed="false">${icon(I.code, 14)}YAML</button></div>`;
+
+  // ---------- Canvas ----------
+  const node = (x, y, id, type, cls, ic, o = {}) => `<div class="node ${o.sel ? "selected" : ""}" style="left:${x}px;top:${y}px"><span class="port in"></span>
+      ${tile(cls, ic)}<div class="text"><div class="id">${id}</div><div class="type">${type}</div></div><span class="port out"></span></div>`;
+  // A link from the out port of a node at (x1, y1) to the in port of a node at (x2, y2).
+  const link = (x1, y1, x2, y2, cls = "") => {
+    const a = x1 + 176, b = y1 + 26, c = x2, d = y2 + 26;
+    return `<path class="edge ${cls}" d="M${a} ${b} C ${a + 30} ${b}, ${c - 30} ${d}, ${c} ${d}"/>`;
+  };
+  const Y = 70, X = [0, 216, 432, 648, 864];
+  const selected = rejected ? ["extract", "import"] : (done ? ["unpack"] : ["extract", "list"]);
+  const S = id => selected.includes(id);
+  let nodes, edges, frame = "";
+  if (done) {
+    nodes = node(X[0], Y, "start", "core.start", "flow", "start") + node(X[1], Y, "download", "http.download", "net", "download") +
+      node(X[2], Y, "unpack", "project.unpack", "files", "composite", { sel: true }) +
+      node(X[3], 0, "import", "core.run-pipeline", "exec", "table") + node(X[3], 140, "report", "core.log", "out", "log");
+    edges = link(X[0], Y, X[1], Y) + link(X[1], Y, X[2], Y) + link(X[2], Y, X[3], 0) + link(X[2], Y, X[3], 140);
+  } else {
+    nodes = node(X[0], Y, "start", "core.start", "flow", "start") + node(X[1], Y, "download", "http.download", "net", "download") +
+      node(X[2], Y, "extract", "archive.extract", "files", "archive", { sel: S("extract") }) +
+      node(X[3], Y, "list", "file.list", "files", "list", { sel: S("list") }) +
+      node(X[4], 0, "import", "core.run-pipeline", "exec", "table", { sel: S("import") }) + node(X[4], 140, "report", "core.log", "out", "log");
+    // Links that cross the border of the selection are dashed: they will hang on the new step.
+    const cin = rejected ? "" : "cross", cout = rejected ? "" : "cross";
+    edges = link(X[0], Y, X[1], Y) + link(X[1], Y, X[2], Y, cin) + link(X[2], Y, X[3], Y) + link(X[3], Y, X[4], 0, cout) + link(X[3], Y, X[4], 140, cout);
+    if (!rejected) frame = `<div class="selframe" style="left:${X[2] - 14}px;top:${Y - 24}px;width:${176 + 216 + 28}px;height:${52 + 40}px"><span class="cap">2 selected</span></div>`;
+  }
+  const stage = `<div class="canvas"><div class="stage" style="transform:translate(40px,${done ? 150 : 140}px) scale(.85);transform-origin:0 0">
+      ${frame}<svg class="edges" width="1100" height="240">${edges}</svg>${nodes}</div>
+      <div class="canvas-hint">Select several actions with <kbd>Shift</kbd>+click or a frame, then right-click</div></div>`;
+  document.getElementById("view").innerHTML = `<div class="work" style="flex:1">${stage}</div>`;
+  const canvas = document.querySelector(".canvas");
+
+  if (state === "select") {
+    // Context menu of a selection of several actions: the two new entries next to copy and delete (E16).
+    canvas.insertAdjacentHTML("beforeend", `<div class="ctxmenu" style="left:520px;top:268px;width:250px">
+      <div class="on new">${icon(I.composite)}Save as building block…</div><div class="new">${icon(I.wf)}Move to new workflow…</div><hr>
+      <div>${icon(I.copy)}Copy<kbd>Ctrl+C</kbd></div><div>${icon(I.move)}Cut<kbd>Ctrl+X</kbd></div><div>${icon(I.del)}Delete<kbd>Del</kbd></div></div>`);
+  }
+
+  // ---------- The dialog ----------
+  const field = (label, body, o = {}) => `<div class="field"><label>${label}${o.req ? '<span class="req" title="Required">*</span>' : ""}${o.key ? `<span class="key">${o.key}</span>` : ""}</label>${body}${o.help ? `<div class="help">${o.help}</div>` : ""}</div>`;
+  const input = (v, cls = "") => `<div class="input ${cls}">${v}</div>`;
+  const sel = (v, cls = "") => `<div class="input ${cls}"><span>${v}</span><span class="caret-d">${icon(I.down)}</span></div>`;
+  const section = (title, body, sum) => `<div class="section"><h4>${chev}${title}${sum ? `<span class="sum">${sum}</span>` : ""}</h4>${body}</div>`;
+  const x = s => `<span class="x">${s}</span>`;
+  const yaml = lines => `<div class="yaml">${lines.map(([c, t], i) => `<div class="yl ${c}"><span class="n">${c === "gap" ? "⋮" : i + 1}</span><span>${t}</span></div>`).join("")}</div>`;
+  const k = s => `<span class="k">${s}</span>`;
+  const q = s => `<span class="s">"${s}"</span>`;
+
+  if (toBlock || toWorkflow) {
+    const W = toWorkflow;
+    const ref = n => W ? `params.${n.toUpperCase()}` : `with.${n}`;
+    const valueRows = [["source", "string", "{{ results.download.output.path }}", "extract · source"],
+      ["day", "string", "{{ params.DAY }}", "extract · target, list · folder"]];
+    const values = `<table class="xtable"><thead><tr><th style="width:96px">Name</th><th style="width:78px">Type</th><th>Value from this workflow</th></tr></thead><tbody>
+      ${valueRows.map(([n, t, v, u]) => `<tr><td>${input(W ? n.toUpperCase() : n, "mono")}</td><td>${sel(t)}</td><td><span class="from">${v}</span><span class="used">used by ${u}</span></td></tr>`).join("")}</tbody></table>`;
+    const outputs = `<table class="xtable"><thead><tr><th style="width:96px">Name</th><th style="width:78px">Type</th><th>Value inside</th></tr></thead><tbody>
+      <tr><td>${input(W ? "FILES" : "files", "mono")}</td><td>${sel("list")}</td><td><span class="from">{{ results.list.output }}</span><span class="used">used by import · params, report · message</span></td></tr></tbody></table>`;
+    const outRef = `results.unpack.output.${W ? "FILES" : "files"}`;
+    const links = `<ul class="links">
+      <li><b class="mono">download</b><span class="arrow">→</span><b class="mono">unpack</b><span class="cond">was download → extract</span></li>
+      <li><b class="mono">unpack</b><span class="arrow">→</span><b class="mono">import</b><span class="cond">was list → import</span></li>
+      <li><b class="mono">unpack</b><span class="arrow">→</span><b class="mono">report</b><span class="cond">was list → report · when: failure</span></li></ul>
+      <div class="info" style="margin:6px 0 0"><span class="sym">i</span><span>2 expressions in later steps now read <span class="mono">${outRef}</span> instead of <span class="mono">results.list.output</span>.</span></div>`;
+    const left = `
+      <div class="target"><span class="label">Move into</span><div class="segmented"><button aria-pressed="${!W}">${icon(I.composite, 14)}Building block</button><button aria-pressed="${W}">${icon(I.wf, 14)}Workflow</button></div></div>
+      <div class="row2">${field("Name", input("unpack", "mono focus"), { req: true, key: W ? "file name" : "type project.unpack" })}
+        ${field(W ? "Description" : "Label", input(W ? "Unpacks the orders of a day" : "Unpack Orders"), { req: !W, key: W ? "description" : "label" })}</div>
+      <div class="row2">${field("New file", sel(W ? "workflows/unpack.workflow.yaml" : "actions/unpack.action.yaml", "mono"), { key: "" })}
+        ${field("Step in its place", input("unpack", "mono"), { key: "id" })}</div>
+      ${section(W ? "Parameters" : "Fields under with:", values, "2 values from outside")}
+      ${section("Outputs", outputs, "1 used later")}
+      ${section("Links", links, "3 hung on unpack")}`;
+
+    // Right side: the new file (block) or the changes of this workflow (workflow), the other one as a tab.
+    const newBlock = [["c", "# Moved from workflows/daily-import.workflow.yaml"], ["", `${k("apiVersion")}: runnel/v1`], ["", `${k("kind")}: Action`],
+      ["", `${k("label")}: Unpack Orders`], ["", `${k("category")}: files`], ["", `${k("with")}:`], ["", `  ${k("source")}:`], ["", `    ${k("type")}: string`],
+      ["", `    ${k("required")}: true`], ["", `  ${k("day")}:`], ["", `    ${k("type")}: string`], ["", `    ${k("required")}: true`],
+      ["", `${k("outputs")}:`], ["", `  ${k("files")}:`], ["", `    ${k("type")}: list`], ["", `    ${k("value")}: ${q(x("{{ results.list.output }}"))}`],
+      ["", `${k("actions")}:`], ["", `  - ${k("id")}: start`], ["", `    ${k("type")}: core.start`], ["", `  - ${k("id")}: extract`],
+      ["", `    ${k("type")}: archive.extract`], ["", `    ${k("with")}:`], ["", `      ${k("source")}: ${q(x("{{ with.source }}"))}`],
+      ["", `      ${k("target")}: ${q(`work/${x("{{ with.day }}")}`)}`], ["", `      ${k("pattern")}: ${q("*.csv")}`], ["", `  - ${k("id")}: list`],
+      ["", `    ${k("type")}: file.list`], ["", `    ${k("with")}:`], ["", `      ${k("folder")}: ${q(`work/${x("{{ with.day }}")}`)}`],
+      ["", `${k("links")}:`], ["", `  - { ${k("from")}: start, ${k("to")}: extract }`], ["", `  - { ${k("from")}: extract, ${k("to")}: list }`]];
+    const changes = [["gap", "parameters: DAY … (unchanged)"], ["", `${k("actions")}:`], ["gap", "start, download (unchanged)"],
+      ["del", `  - ${k("id")}: extract`], ["del", `    ${k("type")}: archive.extract`], ["del", "    … 4 lines"], ["del", `  - ${k("id")}: list`], ["del", `    ${k("type")}: file.list`], ["del", "    … 2 lines"],
+      ["add", `  - ${k("id")}: unpack`], ["add", `    ${k("type")}: ${W ? "core.run-workflow" : "project.unpack"}`], ["add", `    ${k("with")}:`],
+      ...(W ? [["add", `      ${k("workflow")}: unpack`], ["add", `      ${k("params")}:`]] : []),
+      ["add", `${W ? "  " : ""}      ${k(W ? "SOURCE" : "source")}: ${q(x("{{ results.download.output.path }}"))}`],
+      ["add", `${W ? "  " : ""}      ${k(W ? "DAY" : "day")}: ${q(x("{{ params.DAY }}"))}`],
+      ["", `  - ${k("id")}: import`], ["", `    ${k("type")}: core.run-pipeline`], ["", `    ${k("with")}:`], ["", `      ${k("pipeline")}: import`],
+      ["del", `      ${k("params")}: { ${k("FILES")}: ${q(x("{{ results.list.output }}"))} }`], ["add", `      ${k("params")}: { ${k("FILES")}: ${q(x(`{{ ${outRef} }}`))} }`],
+      ["gap", "report: message rewritten the same way"], ["", `${k("links")}:`], ["", `  - { ${k("from")}: start, ${k("to")}: download }`],
+      ["del", `  - { ${k("from")}: download, ${k("to")}: extract }`], ["del", `  - { ${k("from")}: extract, ${k("to")}: list }`],
+      ["del", `  - { ${k("from")}: list, ${k("to")}: import }`], ["del", `  - { ${k("from")}: list, ${k("to")}: report, ${k("when")}: failure }`],
+      ["add", `  - { ${k("from")}: download, ${k("to")}: unpack }`], ["add", `  - { ${k("from")}: unpack, ${k("to")}: import }`],
+      ["add", `  - { ${k("from")}: unpack, ${k("to")}: report, ${k("when")}: failure }`]];
+    const right = `<div class="tabs2"><span class="t2 ${W ? "" : "active"}">${icon(W ? I.wf : I.composite, 13)}${W ? "unpack.workflow.yaml" : "unpack.action.yaml"}<span class="tag new">new</span></span>
+      <span class="t2 ${W ? "active" : ""}">${icon(I.wf, 13)}daily-import.workflow.yaml<span class="sum" style="color:var(--muted-foreground)">changes</span></span></div>${yaml(W ? changes : newBlock)}`;
+    const title = W ? "Move to new workflow" : "Save as building block";
+    const intro = W
+      ? `Moves the 2 selected actions into a workflow of their own and calls it with <span class="mono">core.run-workflow</span> in their place. Nothing is written until you choose Move.`
+      : `Moves the 2 selected actions into a composite action and puts one step of type <span class="mono">project.unpack</span> in their place. Nothing is written until you choose Save.`;
+    document.getElementById("app").insertAdjacentHTML("beforeend", `<div class="scrim"><div class="dialog wide" role="dialog" aria-label="${title}">
+      <div class="dh"><h2>${tile("files", W ? "wf" : "composite")}${title}</h2><p class="intro">${intro}</p></div>
+      <div class="xcols"><div class="xleft">${left}</div><div class="xright">${right}</div></div>
+      <div class="foot"><small>Changes 2 files: creates ${W ? "workflows/unpack.workflow.yaml" : "actions/unpack.action.yaml"}, changes daily-import.workflow.yaml</small><span class="spacer" style="flex:1"></span>
+        <button class="btn">Cancel</button><button class="btn primary">${W ? "Move" : "Save"}</button></div></div></div>`);
+  }
+
+  if (done) {
+    document.querySelector(".work").insertAdjacentHTML("beforeend", `<div class="toast" role="status"><span class="sym">✔</span><div>
+      Created <a href="#" class="mono">actions/unpack.action.yaml</a> and put <b class="mono">unpack</b> in place of 2 actions.
+      <small>Both files are saved; the step behaves as before. <a href="#">Open building block</a> <span class="mono" style="font-size:10px">F12</span></small></div></div>`);
+  }
+
+  if (rejected) {
+    document.getElementById("app").insertAdjacentHTML("beforeend", `<div class="scrim"><div class="dialog" role="alertdialog" aria-label="Cannot save as building block" style="width:560px">
+      <h2>${tile("files", "composite")}Cannot save as building block</h2>
+      <p class="intro">The 2 selected actions <b class="mono">extract</b> and <b class="mono">import</b> cannot be moved into one block:</p>
+      <ul class="reasons">
+        <li><span class="sym">!</span><span><b class="mono">list</b> lies between the selected actions but is not selected.
+          <small>A selection must be one connected piece: select list too, or leave out import.</small></span></li>
+        <li><span class="sym">!</span><span><b class="mono">import</b> takes <span class="mono">{{ results.list.output }}</span>, a list, from outside.
+          <small>Fields under with: are text, numbers or yes/no. As a workflow the list could be a parameter.</small></span></li></ul>
+      <div class="foot"><span class="spacer" style="flex:1"></span><button class="btn">Close</button><button class="btn primary">Select list too</button></div></div></div>`);
+  }
+
+  document.getElementById("status").innerHTML = `<span class="ok">● Connected</span><span class="mono" style="font-size:11px">127.0.0.1:7300</span>` +
+    `<span>Workflow · ${done ? "5" : "6"} actions${done ? "" : ` · ${selected.length} selected`}</span><span class="spacer"></span><span>Runnel v1.1.0-dev</span>`;
+</script>
+</body>
+</html>
