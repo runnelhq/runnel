@@ -287,9 +287,10 @@ Diese Punkte ändern Runnel selbst und werden als Schritt in der [Roadmap](ROADM
 - **Kern-Bausteine in Plugins nutzen** (Idee, noch kein Beschluss): Viele Plugins wären vorkonfigurierte Kern-Bausteine
   mit etwas Zusatzlogik (z. B. `plugin-msgraph` um `http.request`). Heute geht das nicht; ein Plugin muss HTTP,
   Anmeldung und Paginierung selbst mitbringen. Wege:
-  - **A. Zusammengesetzte Bausteine** ohne Code (Empfehlung): Ein Plugin bringt YAML-Bausteine in `actions/` und
-    `transforms/` mit, lesbar im Editor; `executable` wird optional. Plugins übernehmen damit die Aufgabe der früher
-    geplanten Bibliotheken. Konzept: [ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md). Pilot: P16
+  - **A. Zusammengesetzte Bausteine** ohne Code (gewählt, [ADR 0034](adr/0034-zusammengesetzte-bausteine.md)): Ein
+    Plugin bringt YAML-Bausteine (`<name>.action.yaml`, `<name>.transform.yaml`) mit, lesbar im Editor; `executable`
+    wird optional. Plugins übernehmen damit die Aufgabe der früher geplanten Bibliotheken. Konzept:
+    [ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md). Pilot: P16
     `plugin-notify`, danach P10 `plugin-msgraph` als Fall mit YAML und Programm.
   - **B. Rückruf an den Host:** Methode wie `host.execute` im Protokoll, mit der ein Plugin eine Kern-Action ausführen
     lässt und `output` zurückbekommt; erlaubte Typen in `<name>.plugin.yaml` und bei der Freigabe angezeigt, Connections nur

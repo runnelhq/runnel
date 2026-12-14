@@ -1,0 +1,214 @@
+# ADR 0034: Zusammengesetzte Bausteine
+
+- **Status:** Angenommen
+- **Datum:** 2026-12-14
+- **Bezug:** [ADR 0006 – Ausdruckssprache](0006-ausdruckssprache.md), [ADR 0013 – Typnamen und Namensräume](0013-typnamen-namensraeume.md),
+  [ADR 0014 – Descriptor und Schema](0014-action-descriptor-schema.md), [ADR 0017 – Sub-Workflows](0017-sub-workflows.md),
+  [ADR 0019 – Plugin-Protokoll](0019-plugin-protokoll.md), [ADR 0020 – Relative Pfade](0020-relative-pfade.md),
+  [ADR 0021 – Unter-Pipelines](0021-unter-pipelines.md), [ADR 0022 – Connections und Secrets](0022-connections-secrets.md),
+  [ADR 0025 – Einheitliche Parameter](0025-einheitliche-parameter.md), [ADR 0029 – Stabilität und Versionen](0029-stabilitaet-versionen.md),
+  [ADR 0032 – Einheitliche Dateien und Namen](0032-einheitliche-dateien-und-namen.md);
+  Konzept mit Vorgeschichte und Beispielen: [Zusammengesetzte Bausteine](../ZUSAMMENGESETZTE-BAUSTEINE.md); Issues #524, #610
+
+## Kontext
+
+Wiederkehrende Abläufe lassen sich heute nur als eigene Datei mit `core.run-workflow` bzw. `core.run-pipeline` und
+`params` wiederverwenden. Der Aufruf sieht im Editor nicht wie ein Baustein aus: Er hat kein Schema der Parameter, keine
+Hilfe, keine Formate (Pfad, Connection, Secret), und jeder Aufruf ist ein eigener Lauf. Plugins können eigene Bausteine
+nur mit einem Programm liefern, das HTTP, Anmeldung und Paginierung selbst mitbringt, obwohl Runnel all das schon hat.
+
+Das Konzept [ZUSAMMENGESETZTE-BAUSTEINE.md](../ZUSAMMENGESETZTE-BAUSTEINE.md) hat dafür drei Wege verglichen:
+zusammengesetzte Bausteine aus YAML (A), einen Rückruf des Plugins an den Host (B) und den Kern als Go-Bibliothek (C).
+Der Maintainer hat A gewählt und zwischen 2026-12-02 und 2026-12-12 alle offenen Fragen entschieden. ADR 0032 hat die
+Dateien (`<name>.action.yaml`, `<name>.transform.yaml`) und ADR 0013 den Namensraum `project` schon vorbereitet.
+
+Diese ADR hält die Entscheidungen für **Actions und Transforms** fest, damit sie später nicht wieder geöffnet werden
+muss. Umgesetzt werden in 1.1 nur Actions (#611, #612, #614, #615, #616); Transforms folgen nach dem Mapping (S56,
+#480, #481) mit #617.
+
+## Entscheidung
+
+### 1. Datei, Art und Name
+
+- **Dateien** `<name>.action.yaml` mit `kind: Action` und `<name>.transform.yaml` mit `kind: Transform`, an beliebiger
+  Stelle (ADR 0032; `actions/` und `transforms/` sind nur Vorschläge). Ein eigenes `kind` statt eines Workflows mit
+  Kopf: Die Datei lässt sich nicht versehentlich starten oder von einem Trigger aufrufen.
+- **Begriffe:** Oberfläche *composite action*, *composite transform*, Oberbegriff *composite building blocks*; Doku
+  „zusammengesetzte Action“, „zusammengesetzter Transform“, „zusammengesetzte Bausteine“.
+- **Typ** `<namensraum>.<name>`, der Name aus dem Dateinamen (Kleinbuchstaben, Ziffern, `-`), der Ordner geht nicht
+  ein. Namensraum im Projekt `project` (reserviert, ADR 0013), in einem Plugin der des Plugins. Actions und Transforms
+  haben getrennte Namensräume: `project.clean` darf es als Action und als Transform geben.
+- **Fehler:** zwei Dateien derselben Art mit demselben Namen (ADR 0032); in einem Plugin derselbe Name aus Programm und
+  YAML.
+
+### 2. Kopf als Descriptor
+
+Der Kopf liefert die vollständige Definition, wie der Descriptor eines eingebauten Bausteins (ADR 0014) oder
+`describe` eines Plugins. Katalog, Editor, Hilfe, Schema-Prüfung und Website behandeln den Baustein wie jeden anderen.
+
+| Feld | Inhalt |
+|---|---|
+| `label`, `description` | Texte, englisch (ADR 0015) |
+| `category` | eine der festen Kategorien: Actions `general`, `execution`, `files`, `network`, `database`; Transforms `input`, `transform`, `flow`, `execution`, `combine`, `output`. Ohne oder unbekannt: eigene Gruppe (Projekt bzw. Plugin) mit der allgemeinen Farbe |
+| `with` | Map der Felder, kompakt geschrieben: je Feld `type`, `description`, `required`, `default`, `enum`, `format` (`path`, `connection` mit `connectionTypes`, `secret`, `target`, `field`, mehrzeiliger Text), `example`. Runnel erzeugt daraus das JSON Schema; Regeln nach ADR 0025. Listen und verschachtelte Felder erst, wenn ein Fall sie braucht |
+| `outputs` | Map nach Namen, ohne Präfix `output.`. Action: je Output `type`, `description` und `value` (Ausdruck); der Aufrufer liest `{{ results.<id>.output.<name> }}`. Transform: die Felder, die er setzt, ohne `value`; ein Name vom Aufrufer in spitzen Klammern (`<vatField>`) |
+| `records` | nur Transform: Text, was mit den Datensätzen geschieht |
+| `errors`, `limits`, `example` | wie bei eingebauten Bausteinen |
+| `internal` | `true`: nicht in Palette und Reference, nur von Bausteinen desselben Namensraums nutzbar |
+
+Es gibt **kein `icon`**: Alle zusammengesetzten Bausteine zeigen ein festes, gemeinsames Symbol. Eigene Icons sind
+eine übergreifende Frage für Plugins und Bausteine und kommen, wenn überhaupt, additiv mit einem eigenen Schritt.
+
+### 3. Inhalt
+
+- **Artenrein:** Eine Action enthält Actions (Inhalt wie ein Workflow), ein Transform Transforms (Inhalt wie eine
+  Pipeline). Ein Typ der anderen Art ist ein unbekannter Typ.
+- **Action mit Pipeline als Inhalt:** Eine Action darf statt `actions:` eine Pipeline enthalten (`transforms:`,
+  `links:`); beides zugleich ist ein Fehler. Sie läuft einmal je Ausführung der Action wie `core.run-pipeline`:
+  Datensätze kommen bei Bedarf über ein Feld unter `with:` zu `core.from-result` und gehen über `core.to-result` als
+  `output.records` heraus, mit denselben Grenzen. Kein neues `kind`. Wie `outputs` dort die Zähler der Transforms
+  lesen, legt die Umsetzung fest (#612).
+- **Transform mit Workflow als Inhalt** (je Datensatz) ist möglich und lässt sich ohne Bruch ergänzen, ist aber nicht
+  Teil dieser Entscheidung; Voraussetzung ist der Workflow Executor (S25c–e).
+- **Nicht vorgesehen:** eine Pipeline eingebettet in einen Schritt (`core.run-pipeline` mit `pipeline:` statt Name).
+  Zusammensetzen mit internen Bausteinen deckt dieselben Fälle ab, ohne Canvas im Canvas.
+- **Erlaubte Teile:** `actions` bzw. `transforms`, `links`, `layout`. Nicht erlaubt sind `name` (Name aus der Datei),
+  `parameters` (statt dessen `with`), `outputs` als Liste (statt dessen die Map im Kopf) und **jedes** `settings`
+  (`timeout`, `onError`, `maxConcurrentRuns`, `bufferSize`, `batchSize`, `strict`, `maxErrors`): Was den Lauf steuert,
+  übernimmt die äußere Action bzw. Pipeline. `validate` nennt den Ersatz (`settings.timeout is not allowed in a
+  composite action; set timeout on the action that uses it`). In den Schritten sind alle ihre Optionen erlaubt.
+- **Transforms und ihre Anschlüsse:** genau ein `core.from-result`, außer bei `category: input` (dann keines); ohne
+  `core.to-result` nur bei `category: output`. Ein Widerspruch ist ein Fehler mit Hinweis (`transform has no
+  core.from-result; set category: input`). Die Vorschau überspringt jeden Baustein, der innen, auch verschachtelt,
+  einen Transform der Kategorie `output` enthält. Zunächst ein Eingang und höchstens ein Ausgang; weitere Eingänge,
+  Info-Links und Ziele erst, wenn ein Fall sie braucht.
+
+### 4. Ausführung
+
+- **Kein eigener Lauf:** Der Baustein läuft in der äußeren Action wie eine eingebaute: keine eigene Lauf-ID, kein
+  eigener Eintrag in der Historie. Abbrechen, `timeout`, `retry`, `forEach` und `onError` der äußeren Action gelten für
+  den ganzen Inhalt; jede Ausführung (auch parallel mit `forEach`) hat ihren eigenen inneren Zustand.
+- **Standardwerte von Runnel**, nicht die Einstellungen des Projekts (z. B. `join: all` statt `defaultJoin`): Ein
+  Baustein verhält sich im Projekt und im Plugin gleich.
+- **Alles kommt über `with:`.** Ein Baustein sieht nur, was der Aufrufer übergibt.
+
+  | Wurzel im Inhalt | Bedeutung |
+  |---|---|
+  | `with` | die Felder des Aufrufs (neuer Wurzelname nach ADR 0006, nur hier; in Workflows und Pipelines ein Fehler mit Hinweis) |
+  | `result`, `results`, `action`, `row` | nur die inneren Schritte; das `row` der äußeren Action kommt über `with:` |
+  | `record`, `transform` | im Transform bzw. in der Pipeline als Inhalt wie in jeder Pipeline |
+  | `run` | der äußere Lauf |
+  | `params`, `vars`, `${NAME}`, `env`, `${env:…}`, `${secret:…}`, `request` | nicht erlaubt – Fehler beim Laden mit Hinweis auf `with:` |
+
+- **Ende und Ergebnis** wie bei einem Workflow: Folgt auf eine Action kein Link, entscheidet ihr Ergebnis; ein nicht
+  behandelter Fehler lässt die äußere Action fehlschlagen. `core.success` und `core.abort` beenden nur den Baustein; die
+  Meldung von `core.abort` wird zur Fehlermeldung der äußeren Action. Kann ein Output nicht berechnet werden, weil sein
+  Schritt nicht gelaufen ist, schlägt die äußere Action mit Name des Outputs und des Schritts fehl. Der Baustein schreibt
+  nur `output`; die übrigen Felder des Ergebnisses setzt die Engine.
+- **Fehler eines Datensatzes** (Transform): Kann ein innerer Schritt ohne eigenen Fehler-Link einen Datensatz nicht
+  verarbeiten, geht er an den Fehler-Link des äußeren Transforms, sonst stoppt die Pipeline. Er zählt für `maxErrors`
+  der äußeren Pipeline.
+- **Selbstaufruf** ist ein Fehler beim Laden. `type` enthält keine Ausdrücke, Runnel findet also jeden Kreis über
+  mehrere Bausteine und nennt ihn (`project.a calls itself: project.a → project.b → project.a`). Beim Lauf gilt
+  zusätzlich eine Tiefe von höchstens 10 für Bausteine aus Projekt und Plugins zusammen.
+- **Meldungen:** Log und Fehler beim Lauf mit Präfix `<äußere Action>/<innerer Schritt>: …`; innere Start- und
+  Endmeldungen als Debug. Fehler beim Laden mit Position in der Datei des Bausteins (`datei:zeile:spalte: …`, bei
+  Plugins mit dem Pfad im Plugin-Ordner) und einer Meldung an der Zeile des Aufrufers. Historie und Daten je Schritt
+  zeigen die äußere Action; der Recorder speichert die inneren Schritte unter `<äußere Action>/<innerer Schritt>` mit
+  denselben Grenzen, gezeigt werden sie in einem späteren Schritt des Editors.
+
+### 5. Connections, Secrets, Variablen und Pfade
+
+- **Connections** über ein Feld mit `format: connection` und `connectionTypes` (im Schema `runnel-connection` mit
+  `x-runnel-connection`, ADR 0022). `validate` prüft beim Aufrufer Existenz und Typ der Connection, im Baustein, dass
+  `connectionTypes` zum inneren Schritt passt.
+- **Secrets** nur über Connections oder über ein Feld mit `format: secret`, das der Aufrufer mit `${secret:NAME}`
+  füllt. Im Inhalt darf ein solches Feld nur in Felder mit `format: secret` gehen; der Wert bleibt maskiert.
+- **Variablen und Umgebungsvariablen** des Projekts sieht kein Baustein, anders als ein Sub-Workflow (ADR 0017).
+- **Pfade:** Daten relativ zum Projektordner (ADR 0020), auch aus `with:`. Ein fester Pfad im Baustein muss relativ
+  sein und im Projektordner bleiben; ein absoluter Pfad oder ein `..` hinaus ist ein Fehler beim Laden (`fixed path
+  "C:\temp" leaves the project folder; pass it as a field under with:`). Pfade aus `with:` sind nicht beschränkt.
+  Code-Dateien (`file:` bei `core.script` und `shell.powershell`, `require`) eines Plugin-Bausteins liegen im
+  Plugin-Ordner und bleiben darin; Runnel erkennt solche Felder an einem eigenen Format im Schema.
+
+### 6. Zwei Quellen
+
+- **Projekt:** sichtbar und bearbeitbar, ohne Freigabe (Teil des Projekts). Ein Baustein im Projekt darf alle Typen
+  nutzen, die ein Workflow bzw. eine Pipeline des Projekts nutzen kann, außer `http.response`.
+- **Plugins:** dieselben Dateien im Ordner des Plugins (der Ordner ist abgeschlossen, ADR 0032 Abschnitt 5); im Editor
+  lesbar, nicht bearbeitbar. `executable` in `<name>.plugin.yaml` wird optional: ein Plugin nur mit YAML, nur mit
+  Programm oder beides. Runnel kennt die YAML-Bausteine, ohne den Prozess zu starten. Auch ein Plugin nur aus YAML
+  braucht die Freigabe; `requires` gilt wie für jedes Plugin.
+- **Erlaubte Typen:**
+
+  | Typen im Inhalt | im Projekt | aus einem Plugin |
+  |---|---|---|
+  | eingebaute Typen | ja | ja |
+  | eigener Namensraum (auch Typen des Plugin-Programms) | ja | ja |
+  | freigegebene Plugins des Projekts | ja | nein |
+  | `project.*` | ja | nein – ein Plugin hängt nicht vom Projekt ab |
+  | `core.run-workflow`, `core.run-pipeline` | ja | nein – ihre Namen meinen Dateien des Projekts |
+  | `http.response` | nein | nein – die Antwort an den Aufrufer gibt der Workflow selbst |
+  | `shell.*`, `core.script` | ja | ja, bei der Freigabe hervorgehoben |
+
+  Ein nicht erlaubter Typ ist ein Fehler beim Laden (`type core.run-workflow is not allowed in a composite action of a
+  plugin; use a composite action of the plugin instead`). Lockerungen lassen sich ohne Bruch ergänzen.
+- **Gemeinsame Bausteine für mehrere Projekte** kommen über Plugins (Version, Namensraum, Freigabe). Ein zentraler
+  Ordner oder Aufrufe in andere Projekte sind nicht vorgesehen; ebenso kein Befehl zum Verpacken.
+
+### 7. Änderungen und Umzug
+
+- Der Kopf ist ein Descriptor, die Prüfung der Felder unter `with:` beim Aufrufer greift also von selbst. Ändert sich
+  ein Baustein, prüft der Editor die Aufrufer neu.
+- Umbenennen der Datei im Editor bietet an, `type:` in allen Aufrufern anzupassen (wie E12).
+- Beim Umzug ins Plugin ändert sich der Name einmal; die Meldung hilft (`unknown type project.add-vat; plugin "tax"
+  provides tax.add-vat`).
+
+## Sicherheit
+
+Neue Angriffsfläche ist der Inhalt von Plugins ohne Programm: YAML, das in fremden Projekten Kern-Bausteine mit den
+Rechten des Kontos ausführt. Bausteine im Projekt bringen keine neue Fläche – sie können nichts, was ein Workflow des
+Projekts nicht auch kann (Restrisiko R1 im Bedrohungsmodell).
+
+- **Freigabe wie bei Plugins mit Programm** (ADR 0019): SHA-256 über den ganzen Plugin-Ordner, also auch über die
+  YAML-Dateien und Skripte; jede Änderung hebt die Freigabe auf. Ohne Freigabe werden die Bausteine weder geladen noch
+  geprüft.
+- **Anzeige vor der Freigabe:** `type` enthält keine Ausdrücke; Runnel liest die genutzten Typen vollständig aus den
+  Dateien. `runnel plugins` und die Freigabe zeigen sie, hervorgehoben `shell.*`, `core.script` und Datei-Actions.
+  Ebenso die **festen Hosts** (z. B. `graph.microsoft.com`); Hosts aus `with:` oder einer Connection erscheinen als
+  „Host vom Aufrufer“. Beim Lauf erzwingt Runnel keine Hosts – das bräuchte einen Proxy oder eine Sandbox, eine neue
+  Sicherheitsgrenze mit eigener ADR; auch Plugins mit Programm erreichen beliebige Hosts. Eine Liste erlaubter Hosts in
+  `<name>.plugin.yaml` lässt sich ohne Bruch ergänzen.
+- **Keine Geheimnisse ohne den Aufrufer:** Kein Baustein liest Secrets, Variablen oder Umgebungsvariablen per Name. Ein
+  Plugin-Baustein bekommt Zugangsdaten nur über Connections oder Felder mit `format: secret`, die der Aufrufer
+  ausdrücklich füllt; die Werte bleiben in Log, Fehlern und Daten je Schritt maskiert.
+- **Dateien:** feste Pfade bleiben im Projektordner, Code im Plugin-Ordner; Pfade außerhalb kommen nur vom Aufrufer.
+- **Keine Wirkung auf den äußeren Lauf:** kein `settings`, kein `http.response`, kein Fehler-Workflow; `core.abort`
+  beendet nur den Baustein.
+- **Grenzen:** Tiefe 10, Kreise beim Laden abgelehnt; Abbruch, Zeitlimits und Grenzen der äußeren Action gelten für
+  den Inhalt. Eine Pipeline als Inhalt hat die Grenzen von `core.run-pipeline` (`maxRows`).
+- **Tests für Ablehnungen** gehören zu den Umsetzungsschritten: verbotene Typen und Wurzeln, feste Pfade außerhalb,
+  Kreise und Tiefe, Secrets außerhalb von `format: secret`, Plugin-Bausteine ohne Freigabe.
+
+Eintrag im [Bedrohungsmodell](../BEDROHUNGSMODELL.md), Abschnitt 4.5.
+
+## Konsequenzen
+
+- Zwei neue Dateiarten und der Wurzelname `with` in Ausdrücken; additiv in einer Minor-Version (ADR 0029). Mit dem
+  Release von 1.1 werden das Format der Action und `with` eine Zusage, das Format des Transforms erst mit seiner
+  Umsetzung. Bis zum Release ist nichts Halbes freigeschaltet: Dateien `.action.yaml` erkennt Runnel erst ab dem
+  Schritt, der sie vollständig ausführt.
+- Die Engine braucht keine neue Art von Lauf; der Baustein läuft als Action bzw. als Teil der Pipeline. Für Transforms
+  ist das Mapping (S56, ADR 0021) die Grundlage.
+- Plugins ohne Programm (`executable` optional) ändern `<name>.plugin.yaml` additiv; ältere Runnel-Versionen lehnen
+  ein solches Plugin über `requires` mit klarer Meldung ab.
+- Der Editor braucht ein Mockup (Anzeige und Kopf, Ausprobieren, Daten der inneren Schritte; später „Save as building
+  block“), bevor er umgesetzt wird.
+- Vorlagen (ADR 0030) dürfen `.action.yaml`- und `.transform.yaml`-Dateien mitbringen; es gelten deren Regeln.
+- Nicht Teil dieser Entscheidung: MCP (S53), eigene Icons, Rückruf an den Host (Weg B), Transform mit Workflow als
+  Inhalt. Alles lässt sich ohne Bruch ergänzen.
+
+## Abstimmung
+
+Entscheidungen des Maintainers vom 2026-12-02, 2026-12-03 und 2026-12-12 (Teilung: in 1.1 nur Actions), gesammelt im
+Konzept; die ADR fasst sie zusammen und wird mit dem PR zu #610 abgestimmt.

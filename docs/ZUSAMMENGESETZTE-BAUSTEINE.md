@@ -1,11 +1,11 @@
 # Zusammengesetzte Bausteine – Konzept
 
-- **Stand:** Konzept, Entscheidungen des Maintainers eingetragen; Beschluss folgt mit der ADR (Backlog der
-  [Roadmap](ROADMAP.md), Zeile „Zusammengesetzte Bausteine“). Geplant als erstes Feature für **Version 1.1**; die
-  Entwicklung beginnt nach 1.0.
-- **Zweck dieser Datei:** Alles zu diesem Thema an einer Stelle. Roadmap und
-  [Roadmap der Plugins](PLUGINS-ROADMAP.md) verweisen hierher. Beschlüsse fallen in einer ADR (Reihenfolge unten);
-  danach wird diese Datei zur Vorgeschichte der ADR und die Entscheidungen stehen dort.
+- **Stand:** Beschlossen mit [ADR 0034](adr/0034-zusammengesetzte-bausteine.md) (2026-12-14); die Entscheidungen
+  stehen dort. Diese Datei ist die Vorgeschichte mit Begründungen, Skizzen und Beispielen. In **Version 1.1** kommen nur
+  zusammengesetzte **Actions** (Entscheidung des Maintainers 2026-12-12); Transforms folgen nach dem Mapping (S56).
+  Offene Schritte stehen in den Issues (#524 mit Teilung und Reihenfolge).
+- **Zweck dieser Datei:** Alles zu diesem Thema an einer Stelle; die [Roadmap der Plugins](PLUGINS-ROADMAP.md)
+  verweist hierher. Bei einem Widerspruch gilt die ADR.
 
 ## Ziel
 
@@ -666,22 +666,23 @@ Mockup vor der Umsetzung (AGENTS.md, „Oberfläche“). Reihenfolge:
 
 ## Reihenfolge
 
-Nach 1.0, als erstes Feature für 1.1:
+Teilung des Maintainers vom 2026-12-12 (#524), als erstes Feature für 1.1:
 
-1. ADR (Punkte 1–5, Abschnitt „Sicherheit“).
-2. Bausteine aus dem Projekt: Actions (Engine, Prüfung, Katalog), auch mit Pipeline als Inhalt, und `internal`.
-3. Mockup und Editor (Punkt 9, Schritte 1–3).
-4. Transforms, nach dem Mapping (S56); Ausdrücke in Feldnamen (S83) sind umgesetzt.
-5. `requires` in `<name>.plugin.yaml`, dann Plugins als weitere Quelle (`executable` optional, Freigabe mit Anzeige der Typen
-   und Hosts). **Pilot:** P16 `plugin-notify` ([Plugin-Roadmap](PLUGINS-ROADMAP.md#ideen-für-neue-plugins-nach-10)),
-   nur aus YAML-Bausteinen (`http.request`, `mail.send`); prüft Plugins ohne `executable`, Secrets und Connections über
+1. #610: ADR 0034 (Punkte 1–5, Abschnitt „Sicherheit“).
+2. #611: zusammengesetzte Actions aus dem Projekt (Laden, Prüfung, Katalog, Ausführung).
+3. #612: Action mit Pipeline als Inhalt und `internal`.
+4. #613 Mockup, dann #614: Editor (Punkt 9, Schritte 1–3).
+5. #615: Plugins als weitere Quelle (`executable` optional, Freigabe mit Anzeige der Typen und Hosts). **Pilot:** P16
+   `plugin-notify` ([Plugin-Roadmap](PLUGINS-ROADMAP.md#ideen-für-neue-plugins-nach-10)) im eigenen Repository, nur aus
+   YAML-Bausteinen (`http.request`, `mail.send`); prüft Plugins ohne `executable`, Secrets und Connections über
    `with:`, die Anzeige fester Hosts bei der Freigabe, Maskierung und Fehlermeldungen. Danach P10 `plugin-msgraph` mit
-   YAML und Programm.
-6. „Save as building block“ (Punkt 9, Schritt 4).
+   YAML und Programm. `requires` in `<name>.plugin.yaml` ist schon umgesetzt.
+6. #616: „Save as building block“ (Punkt 9, Schritt 4; eigenes Mockup).
 
-Später, nicht Teil von 1.1: Transform mit Workflow als Inhalt, nach dem Workflow Executor (S25c–e).
+Später, ohne Milestone: #617 zusammengesetzte Transforms, nach dem Mapping (S56, #480, #481); Ausdrücke in Feldnamen
+(S83) sind umgesetzt. Danach Transform mit Workflow als Inhalt, nach dem Workflow Executor (S25c–e).
 
-Vorher schon: der Namensraum `project` ist reserviert, damit kein Plugin ihn belegt.
+Der Namensraum `project` ist seit 1.0 reserviert.
 
 ## Verlauf
 
@@ -704,3 +705,5 @@ Vorher schon: der Namensraum `project` ist reserviert, damit kein Plugin ihn bel
 - **2026-12-08:** An [ADR 0032](adr/0032-einheitliche-dateien-und-namen.md) angepasst: `.action.yaml` und
   `.transform.yaml` an beliebiger Stelle (`actions/` und `transforms/` nur Vorschläge), `<name>.plugin.yaml`, Verweise
   von `core.run-workflow`/`core.run-pipeline` über Namen statt Pfade.
+- **2026-12-12:** Teilung: in 1.1 nur Actions (#610–#616), Transforms später (#617).
+- **2026-12-14:** Beschluss mit [ADR 0034](adr/0034-zusammengesetzte-bausteine.md); `requires` war schon umgesetzt.
