@@ -58,6 +58,34 @@ func (api *API) EditWorkflow(w http.ResponseWriter, r *http.Request) {
 	writeEdit(w, api, "workflow", out, nil, err)
 }
 
+// EditAction changes the text of a composite action (<name>.action.yaml, E44b1) like
+// EditWorkflow: its content on the canvas, the fields of its head (setWorkflow) and the
+// entries under with: and outputs:. It does not save; pasting is not supported yet.
+func (api *API) EditAction(w http.ResponseWriter, r *http.Request) {
+	var req editRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+64*1024))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
+		return
+	}
+	name, err := project.Path(req.Path)
+	if err != nil {
+		reply.Err(w, err)
+		return
+	}
+	if files.Kind(name) != "action" {
+		reply.Error(w, http.StatusBadRequest, "only composite actions (*.action.yaml) can be edited here")
+		return
+	}
+	if req.Paste != nil {
+		reply.Error(w, http.StatusBadRequest, "pasting into a composite action is not supported yet")
+		return
+	}
+	out, err := yamledit.EditAction(name, []byte(req.Content), req.WorkflowEdit)
+	writeEdit(w, api, "composite action", out, nil, err)
+}
+
 // pipelineEditRequest applies changes made on the canvas of a pipeline (S25a).
 type pipelineEditRequest struct {
 	Path    string          `json:"path"`

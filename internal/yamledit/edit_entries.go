@@ -119,6 +119,14 @@ func flowList(values []string) string {
 	return "[" + strings.Join(parts, ", ") + "]"
 }
 
+// entryNoun names an entry of a list in messages: parameter, output or field (with:).
+func entryNoun(list string) string {
+	if list == "with" {
+		return "field"
+	}
+	return strings.TrimSuffix(list, "s")
+}
+
 // checkEntries checks the entry edits against the lists of the file.
 func (e *editor) checkEntries() error {
 	if len(e.edit.Entries) > 1 {
@@ -129,11 +137,16 @@ func (e *editor) checkEntries() error {
 		if !ok {
 			return fmt.Errorf("the %s has no list %q", e.d.docNoun, en.List)
 		}
-		noun := strings.TrimSuffix(en.List, "s")
+		noun := entryNoun(en.List)
 		switch en.Op {
 		case "add":
 			if strings.TrimSpace(en.Name) == "" {
 				return fmt.Errorf("cannot add %s: the name is empty", noun)
+			}
+			if e.d.action != nil {
+				if err := e.checkMapEntry(en); err != nil {
+					return fmt.Errorf("cannot add %s: %w", noun, err)
+				}
 			}
 			continue
 		case "set", "delete", "move":
@@ -149,19 +162,60 @@ func (e *editor) checkEntries() error {
 				return fmt.Errorf("cannot move %s #%d there", noun, en.Index+1)
 			}
 		case "set":
-			fields := parameterFields
-			if en.List == "outputs" {
-				fields = outputFields
-			}
-			if !slices.Contains(fields, en.Field) {
+			if !slices.Contains(e.entryFields(en.List), en.Field) {
 				return fmt.Errorf("field %q of a %s cannot be changed here", en.Field, noun)
 			}
-			if _, err := entryValue(en); err != nil {
+			if err := e.checkEntryValue(en); err != nil {
 				return fmt.Errorf("cannot change %s #%d: %w", noun, en.Index+1, err)
 			}
 		}
 	}
 	return nil
+}
+
+// entryFields returns the fields of the entries of a list that can be set.
+func (e *editor) entryFields(list string) []string {
+	switch {
+	case list == "outputs":
+		return outputFields
+	case e.d.action != nil:
+		return withFields
+	}
+	return parameterFields
+}
+
+// checkEntryValue checks the value of a field to set of an entry.
+func (e *editor) checkEntryValue(en EntryEdit) error {
+	if _, err := e.entryValue(en); err != nil {
+		return err
+	}
+	if e.d.action != nil {
+		return e.checkMapEntry(en)
+	}
+	return nil
+}
+
+// entryValue returns the value to write for a set like the function entryValue; the
+// fields of a composite action also take a number or true/false as default and example,
+// and texts as connectionTypes.
+func (e *editor) entryValue(en EntryEdit) (any, error) {
+	if e.d.action != nil && en.List == "with" {
+		switch v := en.Value.(type) {
+		case bool, float64, int:
+			if en.Field == "default" || en.Field == "example" {
+				return v, nil
+			}
+		}
+		if en.Field == "connectionTypes" {
+			en.Field = "enum"
+			v, err := entryValue(en)
+			if err != nil {
+				err = errors.New(strings.Replace(err.Error(), "enum", "connectionTypes", 1))
+			}
+			return v, err
+		}
+	}
+	return entryValue(en)
 }
 
 // entryValue returns the value to write for a set: a text, true (required) or the
@@ -218,7 +272,7 @@ func entryValue(en EntryEdit) (any, error) {
 // applyEntries applies the entry edits.
 func (e *editor) applyEntries() error {
 	for _, en := range e.edit.Entries {
-		noun := strings.TrimSuffix(en.List, "s")
+		noun := entryNoun(en.List)
 		if err := e.applyEntry(en); err != nil {
 			return fmt.Errorf("cannot change the %s: %w", noun, err)
 		}
@@ -227,6 +281,9 @@ func (e *editor) applyEntries() error {
 }
 
 func (e *editor) applyEntry(en EntryEdit) error {
+	if e.d.action != nil {
+		return e.applyMapEntry(en)
+	}
 	key := keyOf(e.top, en.List)
 	var seq *ast.SequenceNode
 	if key != nil {

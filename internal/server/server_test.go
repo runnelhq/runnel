@@ -281,7 +281,82 @@ func TestCatalogCompositeAction(t *testing.T) {
 	if kind := files.Kind("actions/greet.action.yaml"); kind != "action" {
 		t.Errorf("kind %q", kind)
 	}
-	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path": "actions/greet.action.yaml"}`), http.StatusBadRequest, "can be validated")
+}
+
+// TestValidateCompositeAction checks a composite action for the editor (E44b1): the head
+// and the content for the canvas, and the problems of this file with the unsaved text.
+func TestValidateCompositeAction(t *testing.T) {
+	dir, s := newProject(t)
+	writeFile(t, filepath.Join(dir, "actions", "greet.action.yaml"), "apiVersion: runnel/v1\nkind: Action\nlabel: Greet\n"+
+		"with:\n  name: { required: true }\nactions:\n  - { id: start, type: core.start }\n")
+	// Another composite action with an error: its problem belongs to its own file.
+	writeFile(t, filepath.Join(dir, "actions", "broken.action.yaml"), "apiVersion: runnel/v1\nkind: Action\nlabel: Broken\n"+
+		"actions:\n  - { id: start, type: core.nothing }\n")
+	var res editing.ValidateResponse
+	rec := do(t, s, "POST", "/api/v1/validate", `{"path": "actions/greet.action.yaml"}`)
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if res.Errors != 0 || res.Action == nil || res.Action.Label != "Greet" || !slices.Equal(res.Action.FieldNames, []string{"name"}) ||
+		res.Workflow == nil || len(res.Workflow.Actions) != 1 {
+		t.Fatalf("saved: %s", rec.Body)
+	}
+	// The unsaved text: an unknown type and a field of with: that is not used correctly.
+	body := mustJSON(t, map[string]string{"path": "actions/greet.action.yaml", "content": "apiVersion: runnel/v1\nkind: Action\nlabel: Greet\n" +
+		"actions:\n  - { id: start, type: core.start }\n  - { id: say, type: core.lgo }\nlinks:\n  - { from: start, to: say }\n"})
+	rec = do(t, s, "POST", "/api/v1/validate", body)
+	res = editing.ValidateResponse{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if res.Errors != 1 || len(res.Problems) != 1 || res.Problems[0].File != "actions/greet.action.yaml" || res.Problems[0].Line != 6 ||
+		!strings.Contains(res.Problems[0].Message, "core.lgo") || res.Workflow == nil || len(res.Workflow.Actions) != 2 {
+		t.Fatalf("content: %s", rec.Body)
+	}
+	// A syntax error: the problem, but no head and no content.
+	rec = do(t, s, "POST", "/api/v1/validate", mustJSON(t, map[string]string{"path": "actions/greet.action.yaml", "content": "kind: [\n"}))
+	res = editing.ValidateResponse{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || res.Errors == 0 || res.Action != nil || res.Workflow != nil {
+		t.Fatalf("syntax: %s", rec.Body)
+	}
+}
+
+// A composite action is edited like a workflow: its content on the canvas, its head and
+// the entries under with: and outputs: (E44b1).
+func TestEditCompositeAction(t *testing.T) {
+	_, s := newProject(t)
+	src := "apiVersion: runnel/v1\nkind: Action\nlabel: Greet\nwith:\n  name: { required: true }\nactions:\n  - { id: start, type: core.start }\n"
+	edit := func(req map[string]any) *httptest.ResponseRecorder {
+		req["path"] = "actions/greet.action.yaml"
+		if _, ok := req["content"]; !ok {
+			req["content"] = src
+		}
+		return do(t, s, "POST", "/api/v1/actions/edit", mustJSON(t, req))
+	}
+	for _, c := range []struct {
+		req  map[string]any
+		want string
+	}{
+		{map[string]any{"add": []any{map[string]any{"id": "say", "type": "core.log"}}}, "  - id: say\n    type: core.log\n"},
+		{map[string]any{"setWorkflow": []any{map[string]any{"field": "description", "value": "Greets"}}}, "label: Greet\ndescription: Greets\nwith:"},
+		{map[string]any{"entries": []any{map[string]any{"list": "with", "op": "set", "index": 0, "field": "type", "value": "string"}}},
+			"  name: { required: true, type: string }\n"},
+		{map[string]any{"entries": []any{map[string]any{"list": "outputs", "op": "add", "name": "text"}}},
+			"outputs:\n  text:\n    value: \"\"\nactions:"},
+	} {
+		rec := edit(c.req)
+		var res editing.EditResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK || !strings.Contains(res.Content, c.want) {
+			t.Errorf("%v: %d %s, want %q", c.req, rec.Code, rec.Body, c.want)
+		}
+	}
+	expect(t, edit(map[string]any{"setWorkflow": []any{map[string]any{"field": "label", "value": nil}}}), http.StatusBadRequest, "label: the field is required")
+	expect(t, edit(map[string]any{"content": "kind: [\n"}), http.StatusUnprocessableEntity, "the composite action has errors")
+	expect(t, edit(map[string]any{"paste": map[string]any{"text": "actions: []"}}), http.StatusBadRequest, "not supported yet")
+	expect(t, do(t, s, "POST", "/api/v1/actions/edit", mustJSON(t, map[string]any{"path": "workflows/import.workflow.yaml", "content": workflowYAML})),
+		http.StatusBadRequest, "only composite actions")
+	expect(t, do(t, s, "POST", "/api/v1/actions/edit", mustJSON(t, map[string]any{"path": "../x.action.yaml", "content": ""})),
+		http.StatusBadRequest, "")
 }
 
 func TestValidate(t *testing.T) {
@@ -327,7 +402,7 @@ func TestValidateWithInvalidProject(t *testing.T) {
 
 func TestValidateBadRequests(t *testing.T) {
 	_, s := newProject(t)
-	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path": "data/in.csv"}`), http.StatusBadRequest, "only workflows, pipelines, project.yaml, environments, triggers, connections and plugins")
+	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path": "data/in.csv"}`), http.StatusBadRequest, "only workflows, pipelines, composite actions, project.yaml, environments, triggers, connections and plugins")
 	expect(t, do(t, s, "POST", "/api/v1/validate", `{"file": "x"}`), http.StatusBadRequest, "invalid request")
 	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path": "../x.workflow.yaml"}`), http.StatusBadRequest, "invalid path")
 	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path": "workflows/none.workflow.yaml"}`), http.StatusNotFound, "file not found")

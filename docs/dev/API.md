@@ -79,9 +79,10 @@ zugesagt, nicht im Netz erreichbar.
 | GET | `/catalog` | **öffentlich** | `{"actions": [Descriptor …], "transforms": [Descriptor …]}` ([ADR 0014](../adr/0014-action-descriptor-schema.md)); `kind` ist `action` bzw. `transform`; Typen von Plugins mit `plugin` (Name) und ohne passende Kategorie mit leerer `category`; zusammengesetzte Actions des Projekts als `project.<name>` mit dem Descriptor aus ihrem Kopf (seit S127b2, ADR 0034), interne (`internal: true`) mit `"internal": true` – nicht für die Palette (seit S136); seit E15b mit `outputs`, `records`, `errors` und `limits`, wo beschrieben; abgekündigte Felder im Schema mit `deprecated: true` und `x-runnel-replacement` (seit R4, ADR 0029). seit E15g mit `connectionTypes` (Connection-Typen mit `type`, `label`, `description`, `schema`, `example`, `errors`, `test`, seit S92 `category` (`database`, `network`) und `icon` (Zeichen im Editor: `database`, `database-file`, `globe`, `mail`, `server`) für die eingebauten Typen, auch die der freigegebenen Plugins mit `plugin` und ohne `example` und `errors`; für die Hilfe des Editors). `runnel catalog --json` gibt dieselben Schlüssel für die eingebauten Typen aus, dazu `version` (E15a; `connectionTypes` seit E15e mit `example`, `errors` und `test`) |
 | GET | `/expressions` | **öffentlich** | Referenz für den Ausdruckseditor (S35): `{"roots": [Doc …], "functions": [Doc …], "variables": [{name, value, source} …]}`; `Doc` = `{name, signature?, type, description, example?, group?, fields?}` aus `internal/expr/docs.go`; `variables` aus `project.yaml` und dem Standard-Environment (Wert wie in der Datei, `source` z. B. `environments/dev.environment.yaml`). Ist das Projekt fehlerhaft, fehlen nur die Variablen. `runnel catalog --expressions --json` gibt `roots` und `functions` ohne Server aus, mit `version` statt `variables` (E15a) |
 | POST | `/expressions/eval` | intern | Ausdruck ausprobieren (E25a): Wert, Typ, Teile und Fehler mit dem Kontext eines Felds im letzten Lauf des Editors oder mit Daten des Editors, siehe [Ausdrücke ausprobieren](#ausdrücke-ausprobieren-expressionseval) |
-| POST | `/validate` | intern | Workflow oder Pipeline prüfen, siehe unten |
+| POST | `/validate` | intern | Workflow, Pipeline, zusammengesetzte Action oder andere Datei des Projekts prüfen, siehe unten |
 | POST | `/workflows/edit` | intern | Änderung vom Canvas auf den Text anwenden (nicht speichern), siehe unten |
 | POST | `/pipelines/edit` | intern | dasselbe für Pipelines (S25a), siehe unten |
+| POST | `/actions/edit` | intern | dasselbe für zusammengesetzte Actions (E44b1), siehe unten |
 | POST | `/copy` | intern | Actions oder Transforms als YAML-Text für die Zwischenablage kopieren (E16), siehe unten |
 | POST | `/pipelines/fields` | intern | Felder eines Eingabe-Transforms ermitteln (S46), siehe unten |
 | POST | `/preview` | intern | Datenvorschau einer Pipeline bis zu einem Transform (S44), siehe unten |
@@ -255,7 +256,13 @@ Konfiguration und verwendete Felder der Transforms (ADR 0007); die Pfade lauten 
 Environments, Connections, Plugins und Trigger (Felder und Zeitplan, gegen das Projekt Workflow bzw. Pipeline,
 Environment und Parameter); die Antwort hat dann nur `problems`, `errors` und `warnings`. Seit ADR 0032 erkennt der
 Server die Art an der Endung (`*.environment.yaml`, `*.trigger.yaml` … in jedem Ordner) und meldet an jeder Datei
-eines Bausteins, wenn eine andere gespeicherte Datei derselben Art denselben Namen hat. Andere Dateien: `400`.
+eines Bausteins, wenn eine andere gespeicherte Datei derselben Art denselben Namen hat. Seit E44b1 auch zusammengesetzte
+Actions (`*.action.yaml`, ADR 0034): geprüft wird wie bei `runnel validate` mit dem Projekt (Kopf, Inhalt, Typen gegen
+die Registry, Secrets, Connections, Kreise zwischen Bausteinen) – ein ungespeicherter Stand mit `content` zählt dabei
+statt der gespeicherten Datei; `problems` enthält nur die Meldungen dieser Datei. Die Antwort hat zusätzlich `action`
+(der Kopf wie in `model.CompositeAction`: `label`, `description`, `category`, `internal`, `with`, `outputs`, `errors`,
+`limits`, `example`, die Reihenfolge in `fieldNames` und `outputNames`) und `workflow` (der Inhalt als Graph wie bei
+Workflows); bei Syntaxfehlern fehlen beide. Andere Dateien: `400`.
 
 ```json
 {
@@ -685,6 +692,19 @@ POST /api/v1/pipelines/edit
 | `setPipeline` | `description`, `settings.batchSize`, `settings.bufferSize`, `settings.strict`, `settings.onError`, `settings.maxErrors` (S17e) |
 | `entries` | nur `parameters` (Pipelines haben keine Outputs) |
 
+### Zusammengesetzte Actions (`/actions/edit`)
+
+Wie `/workflows/edit`, für `*.action.yaml` (E44b1, ADR 0034): der Inhalt auf dem Canvas (`move`, `delete`, `add`,
+`rename`, `addLinks`, `deleteLinks`, `updateLinks`, `set` wie dort), dazu der Kopf und die Felder des Aufrufs.
+Einfügen (`paste`) gibt es hier noch nicht (`400`).
+
+| Feld | Unterschied zu `/workflows/edit` |
+|---|---|
+| `setWorkflow` | Felder des Kopfs: `label` (Pflicht, `null` oder leer: `400`), `description`, `category`, `internal` (`true`/`false`; `false` entfernt das Feld), `errors`, `example` (mehrzeilig als `\|`-Block). Ein fehlendes Feld kommt an seine Stelle in der Reihenfolge des Formats (`kind`, `apiVersion`, `label`, `description`, `category`, `internal`, `with`, `outputs`, `errors`, `limits`, `example`) |
+| `entries` | `list`: `with` oder `outputs` – Zuordnungen, deren Schlüssel der Name ist; `index` zählt in der Reihenfolge der Datei. `op` `add` hängt einen Eintrag im Block-Stil an (`type: string` bzw. `value: ""`), ein fehlendes `with:`/`outputs:` entsteht an seiner Stelle, `with: {}` wird ersetzt; `delete` entfernt mit dem letzten Eintrag den ganzen Schlüssel; `move` wie bei Parametern; `set` mit `field: name` benennt den Schlüssel um (Name aus Buchstaben, Ziffern, `-` und `_`, eindeutig, sonst `400`). Felder unter `with`: `name`, `type`, `description`, `required`, `default`, `enum`, `format`, `connectionTypes` (Liste von Texten), `example`; `default` und `example` dürfen auch Zahlen und `true`/`false` sein. Felder unter `outputs`: `name`, `type`, `description`, `value`. Ein einzeiliger Eintrag (`name: { … }`) wird neu geschrieben, mit seinem Kommentar; ein ganzer Block im Flow-Stil (`outputs: { … }`) lässt sich nicht ändern |
+
+Antworten wie bei `/workflows/edit`; `422`, wenn die Datei nicht als zusammengesetzte Action lesbar ist, `400` für
+andere Dateien.
 
 ### Kopieren und Einfügen (`/copy`, `paste`)
 

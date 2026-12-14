@@ -151,8 +151,40 @@ func (e *editor) checkDoc() error {
 		if err := checkSetField(SetField{Field: "with.x", Value: f.Value}, nil); err != nil {
 			return fmt.Errorf("%s: only a text, a number or true/false can be set here", f.Field)
 		}
+		if e.d.action != nil {
+			if err := checkActionField(f); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
+}
+
+// checkActionField checks a field of the head of a composite action: label is
+// required, internal is true or false, the others are texts.
+func checkActionField(f WorkflowField) error {
+	switch v := f.Value.(type) {
+	case nil:
+		if f.Field == "label" {
+			return errors.New("label: the field is required")
+		}
+		return nil
+	case bool:
+		if f.Field == "internal" {
+			return nil
+		}
+	case string:
+		if f.Field == "label" && strings.TrimSpace(v) == "" {
+			return errors.New("label: the field is required")
+		}
+		if f.Field != "internal" {
+			return nil
+		}
+	}
+	if f.Field == "internal" {
+		return errors.New("internal: expected true or false")
+	}
+	return fmt.Errorf("%s: expected a text", f.Field)
 }
 
 var workflowFields = map[string]bool{"description": true, "settings.timeout": true, "settings.maxConcurrentRuns": true,

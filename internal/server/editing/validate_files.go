@@ -2,6 +2,7 @@ package editing
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
@@ -93,4 +94,27 @@ func duplicateName(name string, blocks *model.Blocks) model.Errors {
 		return model.Errors{{File: name, Msg: model.DuplicateName(kind, model.NameOf(name), others)}}
 	}
 	return nil
+}
+
+// validateAction checks a composite action like "runnel validate" (ADR 0034): its fields,
+// and with the other composite actions of the project its content against the action
+// types, circles and fixed paths – with data instead of the saved file. It returns the
+// parsed composite action (nil if it cannot be read) and the problems of this file.
+func (api *API) validateAction(name string, data []byte) (*model.CompositeAction, model.Errors, error) {
+	blocks := api.blocks()
+	file := blocks.File(name)
+	c, err := model.ReadCompositeAction(file, data)
+	var diags model.Errors
+	if err != nil && !errors.As(err, &diags) {
+		return nil, nil, err
+	}
+	if !slices.ContainsFunc(blocks.Of(model.KindAction), func(b model.Block) bool { return b.Path == name }) {
+		// Not a block of the project (e.g. a name that is not allowed): only its own fields.
+		return c, append(diags, blocks.Errors(model.KindAction).Of(file)...), nil
+	}
+	all, err := check.CompositeActions(api.Registry, api.Proj.Dir, blocks.WithContent(name, data))
+	if err != nil {
+		return nil, nil, err
+	}
+	return c, all.Of(file), nil
 }

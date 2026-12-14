@@ -92,6 +92,17 @@ func (es Errors) Error() string {
 	return strings.Join(msgs, "\n")
 }
 
+// Of returns the problems of one file, as it is named in the messages.
+func (es Errors) Of(file string) Errors {
+	var out Errors
+	for _, e := range es {
+		if e.File == file {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 // Sort orders the list by file and position.
 func (es Errors) Sort() {
 	slices.SortStableFunc(es, func(a, b *Error) int {

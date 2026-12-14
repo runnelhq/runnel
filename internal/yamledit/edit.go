@@ -105,43 +105,50 @@ func EditWorkflow(name string, data []byte, edit WorkflowEdit) ([]byte, error) {
 		if d == nil {
 			return nil, nil, err
 		}
-		g := &graphEdit{Move: edit.Move, Delete: edit.Delete, Add: edit.Add, Rename: edit.Rename,
-			DeleteLinks: edit.DeleteLinks, Set: edit.Set, SetDoc: edit.SetWorkflow, Entries: edit.Entries}
-		for _, l := range edit.AddLinks {
-			if err := checkWhen(l.When); err != nil {
-				return nil, nil, fmt.Errorf("cannot add link from %q to %q: %w", l.From, l.To, err)
-			}
-			g.AddLinks = append(g.AddLinks, workflowLinkItem(l))
-		}
-		if len(edit.UpdateLinks) > 0 {
-			g.UpdateLinks = map[int]linkItem{}
-		}
-		changed := map[int]model.Link{} // several updates of one link add up
-		for _, u := range edit.UpdateLinks {
-			if u.Index < 0 || u.Index >= len(w.Links) {
-				return nil, nil, fmt.Errorf("cannot change link #%d: it does not exist", u.Index+1)
-			}
-			l, ok := changed[u.Index]
-			if !ok {
-				l = w.Links[u.Index]
-			}
-			if u.When != nil {
-				if err := checkWhen(*u.When); err != nil {
-					return nil, nil, fmt.Errorf("cannot change link #%d: %w", u.Index+1, err)
-				}
-				l.When = *u.When
-			}
-			if u.Loop != nil {
-				l.Loop = *u.Loop
-			}
-			if u.Disabled != nil {
-				l.Disabled = *u.Disabled
-			}
-			changed[u.Index] = l
-			g.UpdateLinks[u.Index] = workflowLinkItem(l)
-		}
-		return d, g, nil
+		g, err := workflowEdit(edit, w.Links)
+		return d, g, err
 	})
+}
+
+// workflowEdit translates an edit of a workflow or of the content of a composite action
+// with the links of the file.
+func workflowEdit(edit WorkflowEdit, links []model.Link) (*graphEdit, error) {
+	g := &graphEdit{Move: edit.Move, Delete: edit.Delete, Add: edit.Add, Rename: edit.Rename,
+		DeleteLinks: edit.DeleteLinks, Set: edit.Set, SetDoc: edit.SetWorkflow, Entries: edit.Entries}
+	for _, l := range edit.AddLinks {
+		if err := checkWhen(l.When); err != nil {
+			return nil, fmt.Errorf("cannot add link from %q to %q: %w", l.From, l.To, err)
+		}
+		g.AddLinks = append(g.AddLinks, workflowLinkItem(l))
+	}
+	if len(edit.UpdateLinks) > 0 {
+		g.UpdateLinks = map[int]linkItem{}
+	}
+	changed := map[int]model.Link{} // several updates of one link add up
+	for _, u := range edit.UpdateLinks {
+		if u.Index < 0 || u.Index >= len(links) {
+			return nil, fmt.Errorf("cannot change link #%d: it does not exist", u.Index+1)
+		}
+		l, ok := changed[u.Index]
+		if !ok {
+			l = links[u.Index]
+		}
+		if u.When != nil {
+			if err := checkWhen(*u.When); err != nil {
+				return nil, fmt.Errorf("cannot change link #%d: %w", u.Index+1, err)
+			}
+			l.When = *u.When
+		}
+		if u.Loop != nil {
+			l.Loop = *u.Loop
+		}
+		if u.Disabled != nil {
+			l.Disabled = *u.Disabled
+		}
+		changed[u.Index] = l
+		g.UpdateLinks[u.Index] = workflowLinkItem(l)
+	}
+	return g, nil
 }
 
 // workflowDoc reads a workflow for the line editor. Field errors (e.g. an invalid
@@ -196,6 +203,11 @@ type graphDoc struct {
 	lists   map[string]int
 	params  []model.Parameter
 	outputs []model.Output
+	// order is the order of the keys of the file for inserting a missing field of the
+	// document (composite actions); action is the composite action as read, whose
+	// lists with: and outputs: are mappings.
+	order  []string
+	action *model.CompositeAction
 }
 
 type linkRef struct{ From, To string }

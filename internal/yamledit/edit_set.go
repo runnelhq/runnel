@@ -134,6 +134,12 @@ func (e *editor) setDoc(f WorkflowField) error {
 	if head == nil {
 		head = keyOf(e.top, "kind")
 	}
+	if after, ok := e.orderedAfter(f.Field); ok {
+		if f.Field == "internal" && f.Value == false {
+			f.Value = nil // false is the default
+		}
+		return e.setField(e.top, after, "", f.Field, f.Value)
+	}
 	switch {
 	case f.Field == "description" && head != nil:
 		after = maxLine(head)
