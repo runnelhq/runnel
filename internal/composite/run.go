@@ -66,15 +66,10 @@ func (a *call) Execute(ctx context.Context, ec *action.ExecContext) (action.Resu
 	for n, o := range a.c.Outputs {
 		outputs[n] = o.Value
 	}
-	inner, ctx := workflow.InnerObserver(ctx)
-	observer := logTo(ec)
-	if inner != nil {
-		observer = actionEvents(inner)
-	}
 	r, err := workflow.Prepare(a.c.Content, workflow.Options{
 		Registry:    a.reg(),
 		RunID:       ec.RunID,
-		Observer:    observer,
+		Observer:    logTo(ec),
 		Connections: ec.Connection,
 		Plugins:     keepOpen(ec.Plugins),
 		Workflows:   workflows(ec),
@@ -88,9 +83,6 @@ func (a *call) Execute(ctx context.Context, ec *action.ExecContext) (action.Resu
 	switch {
 	case res.Status == workflow.Succeeded:
 		out, err := outputValues(a.c, res.Outputs)
-		if inner != nil && err == nil {
-			inner(workflow.Event{Kind: workflow.RunFinished, RunID: ec.RunID, Status: res.Status, Outputs: out})
-		}
 		return action.Result{Output: out}, err
 	case ctx.Err() != nil:
 		return action.Result{}, ctx.Err()
@@ -125,16 +117,6 @@ func logTo(ec *action.ExecContext) func(workflow.Event) {
 	}
 }
 
-// actionEvents passes the events of the inner actions to f, not those of the start and
-// end of the content: the outer run reports them (Options.Inner).
-func actionEvents(f func(workflow.Event)) func(workflow.Event) {
-	return func(e workflow.Event) {
-		if e.Kind != workflow.RunStarted && e.Kind != workflow.RunFinished {
-			f(e)
-		}
-	}
-}
-
 // openPlugins runs actions of plugins in the processes of the outer run, which are
 // closed when that run ends, not when the content of a composite action does.
 type openPlugins struct{ action.PluginRunner }
@@ -164,21 +146,6 @@ func pipelines(ec *action.ExecContext) action.PipelineRunner {
 	return func(ctx context.Context, c action.PipelineCall) (map[string]any, error) {
 		return ec.RunPipeline(ctx, c.Name, c.Params, c.Rows)
 	}
-}
-
-// CheckValues checks the values given for the fields of c before a run of c on its own
-// (Try in the editor, E44b3a): their types and allowed values. Text with ${…} or {{ … }}
-// is checked when the run has resolved it, as for a step of a workflow.
-func CheckValues(c *model.CompositeAction, given map[string]any) error {
-	fixed := make(map[string]any, len(given))
-	for n, v := range given {
-		if s, ok := v.(string); ok && (strings.Contains(s, "${") || expr.Contains(s)) {
-			continue
-		}
-		fixed[n] = v
-	}
-	_, _, err := fieldValues(c, fixed)
-	return err
 }
 
 // fieldValues returns the values of the fields of the call with their types and

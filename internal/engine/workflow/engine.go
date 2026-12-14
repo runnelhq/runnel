@@ -68,23 +68,6 @@ type Options struct {
 	// Call is set when the runner executes the content of a composite action (ADR
 	// 0034); nil for a workflow.
 	Call *Call
-	// Inner receives the events of the content of the first composite action the run
-	// calls, with the ids of the inner actions and the secrets masked, instead of its log
-	// (Try in the editor, E44b3a); nil: none.
-	Inner func(Event)
-}
-
-type innerKey struct{}
-
-// InnerObserver returns the observer for the events of the content of a composite
-// action (Options.Inner) and ctx without it, so that nested composite actions log as
-// usual; nil if there is none.
-func InnerObserver(ctx context.Context) (func(Event), context.Context) {
-	f, _ := ctx.Value(innerKey{}).(func(Event))
-	if f == nil {
-		return nil, ctx
-	}
-	return f, context.WithValue(ctx, innerKey{}, nil)
 }
 
 // Call is the call of a composite action whose content a runner executes (ADR 0034):
@@ -258,9 +241,6 @@ func (r *Runner) Run(ctx context.Context) Result {
 		defer r.opts.Plugins.Close() // the processes of the plugins end with the run
 	}
 	ctx = paths.WithBase(ctx, r.opts.BaseDir)
-	if r.opts.Inner != nil {
-		ctx = context.WithValue(ctx, innerKey{}, func(e Event) { r.emitTo(r.opts.Inner, e) })
-	}
 	now := r.opts.Now
 	started := now()
 	runID := r.opts.RunID
@@ -456,16 +436,13 @@ func (r *Runner) log(runID string, a *model.Action, level slog.Level, msg string
 
 // emit passes an event to the observer. Events come from the scheduler and from
 // running actions (log messages); the observer is called by one goroutine at a time.
-func (r *Runner) emit(e Event) { r.emitTo(r.opts.Observer, e) }
-
-// emitTo passes an event to the observer f with the secrets of the run masked.
-func (r *Runner) emitTo(f func(Event), e Event) {
+func (r *Runner) emit(e Event) {
 	if m := r.opts.Mask; m != nil {
 		e.Message, e.Err, e.Outputs = m.String(e.Message), m.Error(e.Err), m.Map(e.Outputs)
 	}
-	if f != nil {
+	if r.opts.Observer != nil {
 		r.emitMu.Lock()
 		defer r.emitMu.Unlock()
-		f(e)
+		r.opts.Observer(e)
 	}
 }

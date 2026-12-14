@@ -25,9 +25,6 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Wer nutzt einen Baustein:** Der Kopf einer `.action.yaml` nennt unter „Used by“ die gespeicherten Workflows und
   Bausteine, die ihn aufrufen. Beim Umbenennen der Datei passt der Editor auf Wunsch `type: project.<name>` dort an.
   Ausdrücke im Inhalt schlagen `with.<feld>` vor statt `params`, `vars` und `env` (#672).
-- **Bausteine für sich laufen lassen (API):** `POST /api/v1/runs` startet eine Datei `<name>.action.yaml` mit Werten
-  unter `with`, geprüft wie ein Aufruf aus einem Workflow; der Lauf meldet die inneren Schritte und die Outputs des
-  Bausteins (#675).
 
 ## v1.0.0 – 2026-12-13
 

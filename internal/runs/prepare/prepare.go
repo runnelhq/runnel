@@ -87,11 +87,6 @@ type Spec struct {
 	chain []caller
 	// strict rejects parameters the workflow does not declare (called workflows).
 	strict bool
-	// Try runs the composite action of the file on its own (E44b3a): Name, File and Data
-	// are those of its file <name>.action.yaml; nil: a workflow.
-	Try *Try
-	// inner receives the events of the inner actions of a Try (workflow.Options.Inner).
-	inner func(workflow.Event)
 }
 
 // BaseDir is the folder relative paths of a run refer to (ADR 0020): the project folder,
@@ -131,21 +126,12 @@ type Prepared struct {
 // model.Errors (including the warnings found at that stage); problems with the
 // environment or parameters as plain errors.
 func Prepare(spec Spec) (*Prepared, error) {
-	if spec.Try != nil {
-		return prepareTry(spec)
-	}
 	p := &Prepared{}
+	spec.Registry = check.ProjectActions(spec.Registry, spec.ProjectDir, spec.blocks) // of plugins (S49b2) and composite actions (ADR 0034)
 	w, diags, err := parseWorkflow(spec.Name, spec.Data)
 	if err != nil {
 		return p, err
 	}
-	return p, prepareWorkflow(spec, p, w, diags)
-}
-
-// prepareWorkflow checks and prepares the run of the parsed workflow w, with the
-// problems diags found so far, into p.
-func prepareWorkflow(spec Spec, p *Prepared, w *model.Workflow, diags model.Errors) error {
-	spec.Registry = check.ProjectActions(spec.Registry, spec.ProjectDir, spec.blocks) // of plugins (S49b2) and composite actions (ADR 0034)
 	p.Workflow = w
 	if spec.blocks == nil && (spec.ProjectDir != "" || hasCalls(w)) {
 		spec.blocks = check.Blocks(spec.ProjectDir, spec.file())
@@ -161,20 +147,19 @@ func prepareWorkflow(spec Spec, p *Prepared, w *model.Workflow, diags model.Erro
 	diags = append(diags, check.InternalInWorkflow(w, spec.Registry)...)
 	if diags.HasErrors() {
 		diags.Sort()
-		return diags
+		return p, diags
 	}
 	p.Warnings = diags
 
-	var err error
 	if p.Project, p.Env, err = scope(spec.ProjectDir, spec.blocks, spec.Env, spec.Name); err != nil {
-		return err
+		return p, err
 	}
 
 	if p.Undeclared, err = checkParams(w.Parameters, StartParams(spec.TriggerParams, spec.Params)); err != nil {
-		return err
+		return p, err
 	}
 	if spec.strict && len(p.Undeclared) > 0 {
-		return fmt.Errorf("parameter(s) %v not declared by workflow %q (declared: %s)", p.Undeclared, w.Name, declared(w))
+		return p, fmt.Errorf("parameter(s) %v not declared by workflow %q (declared: %s)", p.Undeclared, w.Name, declared(w))
 	}
 
 	var defaultJoin model.JoinMode
@@ -187,11 +172,11 @@ func prepareWorkflow(spec Spec, p *Prepared, w *model.Workflow, diags model.Erro
 	}
 	scope, mask := secretScope(withTriggerParams(model.Scope(w, p.Project, p.Env, spec.Params, spec.Secrets), spec.TriggerParams))
 	if errs := resolveSecrets(w, scope, spec.Registry); len(errs) > 0 {
-		return errs
+		return p, errs
 	}
 	conns := connectionResolver(p.Project, p.Env, spec.Secrets, mask)
 	if errs := check.ResolveConnections(check.WorkflowSteps(w, spec.Registry), conns); len(errs) > 0 {
-		return errs
+		return p, errs
 	}
 	var steps workflow.StepRecorder
 	if spec.StepData {
@@ -215,9 +200,8 @@ func prepareWorkflow(spec Spec, p *Prepared, w *model.Workflow, diags model.Erro
 		Respond:     spec.Respond,
 		BaseDir:     BaseDir(spec.ProjectDir, spec.file()),
 		Steps:       steps,
-		Inner:       spec.inner,
 	})
-	return err
+	return p, err
 }
 
 // declared lists the parameter names of a workflow for messages.

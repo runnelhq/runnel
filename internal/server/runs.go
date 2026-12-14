@@ -24,15 +24,13 @@ import (
 	"github.com/runnelhq/runnel/internal/triggers"
 )
 
-// startRequest starts a run of a saved workflow or pipeline file, of a saved composite
-// action with the values With of its fields ("Try…", E44b3a), or the target of a saved
-// trigger file with its environment and parameters ("Run target now", E20a).
+// startRequest starts a run of a saved workflow or pipeline file, or the target of a
+// saved trigger file with its environment and parameters ("Run target now", E20a).
 type startRequest struct {
 	Path        string            `json:"path,omitempty"`
 	Trigger     string            `json:"trigger,omitempty"`
 	Environment string            `json:"environment,omitempty"`
 	Params      map[string]string `json:"params,omitempty"`
-	With        map[string]any    `json:"with,omitempty"`
 }
 
 func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
@@ -47,7 +45,7 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 	// The data of the steps is kept for the last run of a file (E23a), not of a trigger.
 	opts := startOptions{env: req.Environment, params: req.Params, noOnError: true, stepData: true}
 	if req.Trigger != "" {
-		if req.Path != "" || req.Environment != "" || len(req.Params) > 0 || req.With != nil {
+		if req.Path != "" || req.Environment != "" || len(req.Params) > 0 {
 			reply.Error(w, http.StatusBadRequest, "a run of a trigger takes path, environment and params from the trigger")
 			return
 		}
@@ -69,13 +67,9 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := files.Kind(name)
-	if msg := startable(kind, req); msg != "" {
-		reply.Error(w, http.StatusBadRequest, msg)
+	if kind != "workflow" && kind != "pipeline" {
+		reply.Error(w, http.StatusBadRequest, "only workflow and pipeline files (*.workflow.yaml, *.pipeline.yaml) can be run")
 		return
-	}
-	if kind == "action" {
-		kind, opts.try = "composite action", &prepare.Try{With: req.With}
-		opts.stepData = false // the data of the inner steps: E44b4
 	}
 	data, err := s.proj.ReadFile(name)
 	if err != nil {
@@ -100,21 +94,6 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Location", APIPrefix+"/runs/"+run.ID)
 		reply.JSON(w, http.StatusCreated, run)
 	}
-}
-
-// startable returns why a file of kind cannot be started with req; "" if it can.
-func startable(kind string, req startRequest) string {
-	switch {
-	case kind == "action":
-		if len(req.Params) > 0 {
-			return "a composite action takes the values of its fields under with, not params"
-		}
-	case kind != "workflow" && kind != "pipeline":
-		return "only workflow, pipeline and composite action files (*.workflow.yaml, *.pipeline.yaml, *.action.yaml) can be run"
-	case req.With != nil:
-		return "with is only for composite actions (*.action.yaml); a " + kind + " takes params"
-	}
-	return ""
 }
 
 func (s *Server) handleListRuns(w http.ResponseWriter, r *http.Request) {
@@ -413,8 +392,7 @@ type startOptions struct {
 	request       map[string]any  // workflows (http triggers)
 	rows          []record.Record // pipelines (JSON list of an http request)
 	respond       action.Responder
-	catchUp       time.Time    // the missed time a cron run catches up (S37b)
-	try           *prepare.Try // a composite action on its own (E44b3a)
+	catchUp       time.Time // the missed time a cron run catches up (S37b)
 }
 
 // startFile starts a run of the saved workflow or pipeline name of the project. The
@@ -433,7 +411,7 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 		pend, _, err = s.runs.PrepareRun(name, prepare.Spec{Name: name, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name)), Data: data,
 			ProjectDir: s.proj.Dir, Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
 			Client: o.client, Request: o.request, Respond: o.respond, History: o.history, NoOnError: o.noOnError,
-			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets, Try: o.try})
+			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets})
 	}
 	if err != nil {
 		return runs.Run{}, nil, err

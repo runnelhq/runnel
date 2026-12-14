@@ -305,17 +305,3 @@ Projekt Pipelines mit `core.run-pipeline` auf; Bausteine aus Plugins (#615) kön
   Editor ihre Felder auch innerhalb anderer Bausteine kennt. Palette, „Insert step…“, die Suche der Hilfe und die
   Vervollständigung im YAML-Editor lassen sie weg, ebenso die Liste von `runnel catalog`; `runnel catalog
   project.<name>` zeigt einen internen Baustein mit Hinweis.
-
-## Nachtrag 2026-12-14 (E44b3a): Ausprobieren
-
-- **Eigener Lauf nur zum Ausprobieren:** „Try…“ im Editor (`POST /runs` mit der Datei und Werten unter `with`) startet
-  einen Lauf, der den Baustein so aufruft wie ein Schritt eines Workflows: ein Workflow im Speicher mit `core.start` und
-  einem Schritt vom Typ `project.<name>`, geprüft wie eine Datei (Pflichtfelder, unbekannte Felder, Connections,
-  Secrets nur in Feldern für Secrets, interne Bausteine sind ein Fehler). Vor dem Lauf prüft Runnel zusätzlich Typen
-  und erlaubte Werte, soweit ein Wert kein `${…}` oder `{{ … }}` enthält; im Workflow geschieht das erst beim Lauf.
-  Ein Lauf eines Bausteins außerhalb des Editors (Trigger, `runnel run`) bleibt ausgeschlossen.
-- **Meldungen:** In diesem Lauf melden die inneren Schritte Start, Ende und Log mit ihren eigenen IDs (Status auf dem
-  Canvas des Bausteins) statt mit Präfix im Log der äußeren Action; der aufrufende Schritt erscheint nicht. Das gilt nur
-  für die erste Ebene, verschachtelte Bausteine melden sich wie in Abschnitt 4. Die Maskierung des Laufs gilt auch für
-  diese Meldungen. Die `outputs` des Bausteins (nach Typ umgewandelt) sind die des Laufs. Die Werte unter `with`
-  kommen nicht in die Historie.
