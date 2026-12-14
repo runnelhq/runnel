@@ -23,8 +23,8 @@ Der Maintainer hat A gewählt und zwischen 2026-12-02 und 2026-12-12 alle offene
 Dateien (`<name>.action.yaml`, `<name>.transform.yaml`) und ADR 0013 den Namensraum `project` schon vorbereitet.
 
 Diese ADR hält die Entscheidungen für **Actions und Transforms** fest, damit sie später nicht wieder geöffnet werden
-muss. Umgesetzt werden in 1.1 nur Actions (#611, #612, #614, #615, #616); Transforms folgen nach dem Mapping (S56,
-#480, #481) mit #617.
+muss. Umgesetzt werden in 1.1 nur Actions (#611, #659, #614, #615, #616); die Action mit Pipeline als Inhalt (#612) und die
+Transforms (#617) folgen mit 1.2 nach dem Mapping (S56, #480, #481; Nachtrag vom 2026-12-14).
 
 ## Entscheidung
 
@@ -286,3 +286,11 @@ Konzept; die ADR fasst sie zusammen und wird mit dem PR zu #610 abgestimmt.
   (`POST …/validate`) lehnt eine `.action.yaml` ab (400); das übernimmt `runnel validate`. Eigenes Symbol, Anzeige des
   Inhalts, Ausprobieren und Daten innerer Schritte folgen nach einem Mockup.
 - **Historie und Schrittdaten** zeigen nur die äußere Action.
+
+## Nachtrag 2026-12-14: Pipeline als Inhalt mit 1.2
+
+Die Action mit Pipeline als Inhalt (Abschnitt 3, #612) kommt nicht mit 1.1, sondern mit 1.2 zusammen mit dem Mapping
+(#480, #481) und den zusammengesetzten Transforms (#617): Alle drei brauchen denselben Umbau der Pipeline-Engine, damit
+Transforms Werte unter `with` auswerten. Die Entscheidungen in Abschnitt 3 bleiben. Bis dahin rufen Bausteine im
+Projekt Pipelines mit `core.run-pipeline` auf; Bausteine aus Plugins (#615) können in 1.1 keine Pipelines nutzen.
+`internal: true` (Abschnitt 2) bleibt in 1.1 (#659). Entscheidung des Maintainers.

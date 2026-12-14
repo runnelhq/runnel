@@ -1159,7 +1159,9 @@ Eine Datei `<name>.action.yaml` (`kind: Action`) im Projekt ist eine eigene Acti
 Feldern, `outputs`, `errors`, `example`) ist ihr Descriptor, der Inhalt (`actions`, `links`, `layout`) ein Workflow
 ohne Parameter. Workflows des Projekts rufen sie als `project.<name>` auf; Palette, Reference und Formular im Editor,
 `runnel catalog` und `runnel validate` behandeln sie wie eingebaute Actions. Innen stehen die Werte unter
-`{{ with.<feld> }}`; `${…}`, Trigger, Unter-Workflows und Fehler-Workflows gibt es dort nicht. Fehler eines Bausteins
+`{{ with.<feld> }}`; `${…}`, `settings` (auch kein Fehler-Workflow) und `http.response` gibt es dort nicht. Workflows
+und Pipelines des Projekts ruft ein Baustein wie gewohnt mit `core.run-workflow` bzw. `core.run-pipeline` auf (nur in
+Bausteinen aus Plugins nicht erlaubt); eine Pipeline als Inhalt kommt mit 1.2. Fehler eines Bausteins
 meldet `runnel validate` in seiner Datei, ein Aufrufer bekommt einen Hinweis darauf. Ein fester Pfad außerhalb des
 Projektordners ist im Projekt eine Warnung. Beispiel: `examples/files/actions/archive-day.action.yaml`.
 
