@@ -1,0 +1,41 @@
+# Imports customers from a CSV file into the table customers: creates the table if
+# needed, empties it so that the example can run again, runs the pipeline
+# import-customers (db.table-output, S21) and counts the rows with db.query.
+#   runnel run -v examples/database/workflows/import.workflow.yaml
+kind: Workflow
+apiVersion: runnel/v1
+outputs:
+  - name: CUSTOMERS
+    value: "{{ results.count.output.value }}"
+actions:
+  - id: start
+    type: core.start
+  - id: table
+    type: db.execute
+    with:
+      connection: shop
+      sql: CREATE TABLE IF NOT EXISTS customers (customer TEXT PRIMARY KEY, city TEXT, since TEXT)
+  - id: empty
+    type: db.execute
+    with:
+      connection: shop
+      sql: DELETE FROM customers
+  - id: import
+    type: core.run-pipeline
+    with:
+      pipeline: import-customers
+  - id: count
+    type: db.query
+    with:
+      connection: shop
+      sql: SELECT COUNT(*) FROM customers
+  - id: report
+    type: core.log
+    with:
+      message: "{{ results.count.output.value }} customers in the table"
+links:
+  - { from: start, to: table }
+  - { from: table, to: empty }
+  - { from: empty, to: import }
+  - { from: import, to: count }
+  - { from: count, to: report }

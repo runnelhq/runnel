@@ -1,0 +1,205 @@
+{
+  "runs": {
+    "database/pipelines/enrich.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "database/pipelines/import-customers.pipeline.yaml": {
+      "status": "failed"
+    },
+    "database/pipelines/report.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "database/pipelines/totals.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "database/workflows/check.workflow.yaml": {
+      "status": "failed"
+    },
+    "database/workflows/import.workflow.yaml": {
+      "status": "succeeded",
+      "outputs": {
+        "CUSTOMERS": "4"
+      }
+    },
+    "database/workflows/orders.workflow.yaml": {
+      "status": "succeeded",
+      "outputs": {
+        "CLEANED": "0"
+      }
+    },
+    "expressions/workflows/orders.workflow.yaml": {
+      "status": "succeeded",
+      "outputs": {
+        "CHECKED": "succeeded after <n> ms",
+        "SIZE": "small"
+      }
+    },
+    "files/workflows/archive.workflow.yaml": {
+      "status": "succeeded",
+      "outputs": {
+        "FILES": "2",
+        "FOLDER": "<examples>/files/out/archive/<date>"
+      }
+    },
+    "files/workflows/arrived.workflow.yaml": {
+      "status": "notStarted"
+    },
+    "files/workflows/bundle.workflow.yaml": {
+      "status": "succeeded",
+      "outputs": {
+        "FILES": "2"
+      }
+    },
+    "files/workflows/handover.workflow.yaml": {
+      "status": "succeeded",
+      "outputs": {
+        "MOVED": "[\"<examples>/files/out/done/report.csv\"]"
+      }
+    },
+    "files/workflows/status.workflow.yaml": {
+      "status": "succeeded"
+    },
+    "hello/workflows/answer.workflow.yaml": {
+      "status": "notStarted"
+    },
+    "hello/workflows/collector.workflow.yaml": {
+      "status": "succeeded"
+    },
+    "hello/workflows/hello.workflow.yaml": {
+      "status": "succeeded",
+      "outputs": {
+        "MESSAGE": "Hello, World!"
+      }
+    },
+    "hello/workflows/on-error.workflow.yaml": {
+      "status": "succeeded"
+    },
+    "hello/workflows/parallel.workflow.yaml": {
+      "status": "succeeded"
+    },
+    "hello/workflows/script.workflow.yaml": {
+      "status": "succeeded",
+      "outputs": {
+        "GROSS": "23.5"
+      }
+    },
+    "pipelines/pipelines/api-orders.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/contacts.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/customer-api.pipeline.yaml": {
+      "status": "notStarted"
+    },
+    "pipelines/pipelines/customers.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/daily.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/excel-orders.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/files.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/inventory.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/numbers.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/orders-enrich.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/orders-join.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/orders.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/parallel.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/people.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/routing.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/script.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/segments.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/pipelines/total.pipeline.yaml": {
+      "status": "notStarted"
+    },
+    "pipelines/pipelines/xml-orders.pipeline.yaml": {
+      "status": "succeeded"
+    },
+    "pipelines/workflows/each-file.workflow.yaml": {
+      "status": "succeeded",
+      "outputs": {
+        "FILES": 2
+      }
+    },
+    "pipelines/workflows/files.workflow.yaml": {
+      "status": "succeeded",
+      "outputs": {
+        "LARGE": 1
+      }
+    },
+    "pipelines/workflows/import.workflow.yaml": {
+      "status": "succeeded",
+      "outputs": {
+        "EXPORTED": 2,
+        "REJECTED": 1
+      }
+    },
+    "sub-workflows/workflows/import-region.workflow.yaml": {
+      "status": "notStarted"
+    },
+    "sub-workflows/workflows/nightly.workflow.yaml": {
+      "status": "succeeded",
+      "outputs": {
+        "TOTAL": 37
+      }
+    }
+  },
+  "created": [
+    "database/out/orders-Grace.csv",
+    "database/out/shop.db",
+    "files/out/archive/<date>/orders-1.csv",
+    "files/out/archive/<date>/orders-2.csv",
+    "files/out/done/report.csv",
+    "files/out/orders.zip",
+    "files/out/runs.log",
+    "files/out/status.json",
+    "files/out/unpacked/orders-1.csv",
+    "files/out/unpacked/orders-2.csv",
+    "pipelines/out/contacts.csv",
+    "pipelines/out/customers-crm.csv",
+    "pipelines/out/customers-key-accounts.csv",
+    "pipelines/out/customers-rejected.csv",
+    "pipelines/out/customers-standard.csv",
+    "pipelines/out/excel-orders.csv",
+    "pipelines/out/excel-orders.xlsx",
+    "pipelines/out/excel-rejected.csv",
+    "pipelines/out/inventory.csv",
+    "pipelines/out/orders-enriched.csv",
+    "pipelines/out/orders-export.csv",
+    "pipelines/out/orders-gross.csv",
+    "pipelines/out/orders-joined.csv",
+    "pipelines/out/orders-per-day.csv",
+    "pipelines/out/orders-rejected.csv",
+    "pipelines/out/orders-routed.csv",
+    "pipelines/out/orders.ndjson",
+    "pipelines/out/people.csv",
+    "pipelines/out/xml-orders-export.xml",
+    "pipelines/out/xml-orders.csv",
+    "pipelines/out/xml-rejected.csv"
+  ]
+}
