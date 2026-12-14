@@ -44,6 +44,8 @@ export interface Descriptor {
   infoInput?: boolean;
   /** The plugin the type comes from; missing for built-in types. */
   plugin?: string;
+  /** A composite action only composite actions may use (internal: true, ADR 0034): not in the palette. */
+  internal?: boolean;
   /** Actions: the parts of result.output; transforms: the fields set, "<…>" for names from the configuration (E15b). */
   outputs?: OutputField[];
   /** Transforms: which records it passes on and over which links (E15b). */

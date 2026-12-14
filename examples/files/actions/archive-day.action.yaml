@@ -1,7 +1,8 @@
 # A composite action (ADR 0034): used in workflows of this project as project.archive-day,
 # like a built-in action; see workflows/daily-archive.workflow.yaml.
 # - Everything comes in under with:; the paths are relative to the project folder.
-# - "folder" creates <archive>/<today>, "copy" copies the files into it.
+# - "folder" creates <archive>/<today> with the internal helper
+#   project.day-folder (day-folder.action.yaml), "copy" copies the files into it.
 # - The outputs are the folder and the number of files (result.output of the caller).
 apiVersion: runnel/v1
 kind: Action
@@ -22,7 +23,7 @@ outputs:
   folder:
     type: string
     description: The folder of the day
-    value: "{{ results.folder.output }}"
+    value: "{{ results.folder.output.folder }}"
   files:
     type: integer
     description: Number of copied files
@@ -36,19 +37,19 @@ actions:
   - id: start
     type: core.start
   - id: folder
-    type: file.mkdir
+    type: project.day-folder
     with:
-      path: "{{ with.archive }}/{{ formatDate(today(), 'yyyy-MM-dd') }}"
+      parent: "{{ with.archive }}"
   - id: copy
     type: file.copy
     with:
       source: "{{ with.source }}"
-      target: "{{ results.folder.output }}"
+      target: "{{ results.folder.output.folder }}"
       ifExists: replace
   - id: report
     type: core.log
     with:
-      message: "{{ len(results.copy.output) }} files in {{ results.folder.output }}"
+      message: "{{ len(results.copy.output) }} files in {{ results.folder.output.folder }}"
 links:
   - { from: start, to: folder }
   - { from: folder, to: copy }

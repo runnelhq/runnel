@@ -185,7 +185,9 @@ function complete(get: () => AssistContext) {
       const key = value[3];
       let options: Completion[];
       if (key === "type" && isStep(ctx, path)) {
-        options = [...ctx.catalog.values()].map((d) => ({ label: d.type, detail: d.label, info: d.description, type: "type" }));
+        options = [...ctx.catalog.values()]
+          .filter((d) => !d.internal)
+          .map((d) => ({ label: d.type, detail: d.label, info: d.description, type: "type" }));
       } else {
         const s = mappingSchema(ctx, lines, path, item)?.properties?.[key];
         if (!s) return null;

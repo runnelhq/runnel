@@ -144,6 +144,7 @@ func Prepare(spec Spec) (*Prepared, error) {
 	diags = append(diags, w.CheckProgram(check.ActionProgramField(spec.Registry))...)
 	diags = append(diags, w.CheckScript(check.ActionScriptField(spec.Registry))...)
 	diags = append(diags, check.DeprecatedInWorkflow(w, spec.Registry)...)
+	diags = append(diags, check.InternalInWorkflow(w, spec.Registry)...)
 	if diags.HasErrors() {
 		diags.Sort()
 		return p, diags

@@ -294,3 +294,14 @@ Die Action mit Pipeline als Inhalt (Abschnitt 3, #612) kommt nicht mit 1.1, sond
 Transforms Werte unter `with` auswerten. Die Entscheidungen in Abschnitt 3 bleiben. Bis dahin rufen Bausteine im
 Projekt Pipelines mit `core.run-pipeline` auf; Bausteine aus Plugins (#615) können in 1.1 keine Pipelines nutzen.
 `internal: true` (Abschnitt 2) bleibt in 1.1 (#659). Entscheidung des Maintainers.
+
+## Nachtrag 2026-12-14 (S136): Interne Bausteine
+
+- **Prüfung:** Ein Workflow, der einen Baustein mit `internal: true` nutzt, bekommt einen Fehler an der Zeile des Typs
+  (`action "g": project.load-orders is internal; only composite actions of the project can use it`) – bei
+  `runnel validate`, im Editor und vor jedem Lauf. Bausteine des Projekts dürfen die internen Bausteine des Projekts
+  nutzen; Bausteine aus Plugins (#615) nur die internen ihres Plugins.
+- **Katalog:** `GET /catalog` und `runnel catalog --json` liefern interne Bausteine mit `"internal": true`, damit der
+  Editor ihre Felder auch innerhalb anderer Bausteine kennt. Palette, „Insert step…“, die Suche der Hilfe und die
+  Vervollständigung im YAML-Editor lassen sie weg, ebenso die Liste von `runnel catalog`; `runnel catalog
+  project.<name>` zeigt einen internen Baustein mit Hinweis.
