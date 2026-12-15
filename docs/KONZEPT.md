@@ -816,7 +816,7 @@ with:
   `maxConcurrentRuns` des Triggers oder `settings.maxConcurrentRuns` des Projekts erreicht: `429`; Server wird beendet: `503`. Der Lauf trägt
   `trigger = http:<name>` und die Adresse des Aufrufers (`client`).
 
-Nach einem anderen Lauf (seit S74a geprüft, Grundlage [ADR 0035](adr/0035-trigger-nach-lauf.md)) – startet das Ziel,
+Nach einem anderen Lauf (seit S74a geprüft, seit S74b ausgelöst; Grundlage [ADR 0035](adr/0035-trigger-nach-lauf.md)) – startet das Ziel,
 wenn ein Lauf eines anderen Workflows oder einer anderen Pipeline des Projekts geendet hat:
 
 ```yaml
@@ -828,9 +828,22 @@ with:
   overlap: skip
 ```
 
-- **Stand S74a:** `runnel validate`, der Editor und der Server prüfen `after`-Trigger; der Server lädt sie, **startet
-  aber noch keine Läufe** (Warnung bei `validate`, Hinweis im Server-Log, `runnel triggers` zeigt „not supported
-  yet“). Das Auslösen folgt mit S74b (#726), die Daten des auslösenden Laufs als `trigger.run` mit S74c (#727).
+- **Was auslöst (seit S74b):** jeder beendete Lauf eines Triggers im Server oder Dienst (Zeitplan, Intervall, Ordner,
+  HTTP und `after` selbst), dessen Datei der Auslöser ist und dessen Status in `status` steht. **Nicht** auslösen:
+  Läufe aus dem Editor (auch „Run target now“), Fehler-Workflows, `runnel run` und aufgerufene Workflows, Pipelines
+  und zusammengesetzte Actions (es zählt nur der äußere Lauf). Ein Lauf eines Triggers, der nicht startete (z. B.
+  fehlendes Secret oder Parameter), löst mit `failed` aus; an Grenzen gleichzeitiger Läufe (`maxConcurrentRuns`) und
+  beim Beenden des Servers abgewiesene Starts lösen nicht aus (wie beim Fehler-Workflow).
+- Hören mehrere Trigger auf denselben Lauf, startet jeder sein Ziel, jeder nach seinem `overlap`; unabhängig davon
+  startet bei einem Fehler der Fehler-Workflow (`settings.onError`). Das Ziel läuft im Environment des Triggers und
+  unter den Grenzen des Servers für gleichzeitige Läufe.
+- Der gestartete Lauf trägt den Trigger `after:<name>` und als Eltern-Lauf (`parent`) den Auslöser; die Liste der
+  Läufe findet ihn mit `GET /api/v1/runs?parent=<id>`. Das Server-Log meldet `trigger "<name>": started workflow x
+  after run <id>, run <id>`.
+- **Ketten** sind höchstens 10 Läufe lang (`triggers.MaxChain`, der erste mitgezählt): Der Lauf, der der elfte wäre,
+  startet nicht; das Server-Log nennt die Kette (`a chain of after triggers has at most 10 runs: workflow a → … →
+  workflow k`), `GET /triggers` zeigt sie unter `last.error`.
+- Die Daten des auslösenden Laufs als `trigger.run` in Ausdrücken folgen mit S74c (#727).
 - Der Lauf, auf den der Trigger wartet, steht unter `with.workflow` bzw. `with.pipeline` (genau eines) und muss im
   Projekt liegen; `status` ist eine Liste ohne doppelte Werte, eine leere Liste ist ein Fehler.
 - **Kreise** sind ein Fehler: Startet ein `after`-Trigger einen Lauf, nach dem (über weitere `after`-Trigger) wieder

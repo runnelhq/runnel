@@ -1,0 +1,13 @@
+# Starts the workflow goodbye after each run of hello that started on this server, e.g.
+# from the triggers hourly and morning, when it succeeded or failed (ADR 0035). Runs
+# from the editor start no after triggers. See the chain in the list of runs: the run
+# of goodbye has the run of hello as parent.
+kind: Trigger
+apiVersion: runnel/v1
+description: Says goodbye after each greeting
+type: after
+workflow: goodbye
+environment: dev
+with:
+  workflow: hello
+  status: [succeeded, failed]

@@ -254,5 +254,5 @@ func checkAfter(t *model.Trigger, blocks *model.Blocks, env string) model.Errors
 	if cycle := model.AfterCycle(t, active); cycle != nil {
 		return model.Errors{t.ErrorAt(t.SourceField(), "runs would start each other without end: %s; remove one of the after triggers of this cycle", strings.Join(cycle, " → "))}
 	}
-	return model.Errors{t.WarningAt("$.type", "%s; the trigger is checked, but starts nothing", AfterNotSupported)}
+	return nil
 }

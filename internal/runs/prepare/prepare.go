@@ -66,7 +66,7 @@ type Spec struct {
 	// errors or none (runs of http triggers, S38b2).
 	History string
 	// Parent is the run this one belongs to (Run.Parent): the failed run of an error
-	// workflow (ADR 0027).
+	// workflow (ADR 0027), the run that started an after trigger (ADR 0035).
 	Parent string
 	// NoOnError starts no error workflow when the run fails (ADR 0027), e.g. for runs of
 	// the editor or with runnel run --no-on-error.

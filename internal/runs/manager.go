@@ -52,7 +52,8 @@ type Run struct {
 	// latest, S37b).
 	CatchUp *time.Time `json:"catchUp,omitempty"`
 	// Parent is the run this one belongs to: for an error workflow (trigger error) the
-	// failed run it reports (ADR 0027).
+	// failed run it reports (ADR 0027), for a run of an after trigger the run that
+	// started it (ADR 0035).
 	Parent      string            `json:"parent,omitempty"`
 	Environment string            `json:"environment,omitempty"`
 	Params      map[string]string `json:"params,omitempty"`
@@ -140,6 +141,8 @@ type Manager struct {
 	onEnd func(Run)
 	// onFailed receives each failed run with an error workflow (ADR 0027).
 	onFailed func(Failure)
+	// onAfter receives each ended run that starts after triggers (ADR 0035).
+	onAfter func(Run, []string)
 	// lastFailed is the last run that failed and byTrigger the status of the last ended
 	// run of each trigger, since the start (GET /health, S43a).
 	lastFailed *Run
@@ -170,6 +173,10 @@ type entry struct {
 	logSeq int64
 	// onError is the error workflow of the run (ADR 0027); empty: none.
 	onError string
+	// after is set for runs that start after triggers when they end, chain names the
+	// runs of a chain of after triggers before this one (ADR 0035; Pending.After).
+	after bool
+	chain []string
 }
 
 // NewManager creates a manager. Runs are cancelled by Shutdown.
@@ -203,6 +210,15 @@ func (m *Manager) OnFailed(fn func(Failure)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.onFailed = fn
+}
+
+// OnAfter calls fn for each ended run that starts after triggers (Pending.After, ADR
+// 0035), whatever its history, with the chain of the run (Pending.Chain). fn runs in the
+// goroutine of the ended run, after its waiters were told. Call it before the first run.
+func (m *Manager) OnAfter(fn func(r Run, chain []string)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.onAfter = fn
 }
 
 // CloseHistory writes what is queued for the history and stops writing to it. It does

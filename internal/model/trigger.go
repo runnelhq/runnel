@@ -130,6 +130,9 @@ type Trigger struct {
 	hmac *HMAC
 	// targetFile is the file of the target found by ResolveTarget.
 	targetFile string
+	// sourceFile is the file of the run an after trigger waits for, found by
+	// ResolveSource.
+	sourceFile string
 }
 
 // UseSecrets sets how the trigger reads secrets (ADR 0022): the stores of its

@@ -33,6 +33,9 @@ type PipelineSpec struct {
 	RunID    string
 	// Trigger names what started the run, e.g. "cron:nightly"; empty: started by hand.
 	Trigger string
+	// Parent is the run this one belongs to (Run.Parent): the run that started an after
+	// trigger (ADR 0035).
+	Parent string
 	// Client is the address of the caller of an http trigger.
 	Client string
 	// CatchUp is the missed time of a cron schedule the run catches up (catchUp:

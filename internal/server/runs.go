@@ -338,10 +338,17 @@ func (s *Server) startTrigger(t *model.Trigger, r triggers.StartRequest) (trigge
 	}
 	trigger := t.Type + ":" + t.Name
 	run, pend, err := s.startFile(name, data, startOptions{env: t.Environment, params: params, triggerParams: fixed, trigger: trigger,
-		client: r.Client, request: r.Request, respond: r.Respond, history: r.History, rows: rows, catchUp: r.CatchUp})
-	// A run that fails before it starts (e.g. a missing secret) is reported too (ADR 0027).
-	if f, ok := runs.StartFailure(s.proj.Dir, name, data, trigger, t.Environment, false, err); ok {
+		client: r.Client, request: r.Request, respond: r.Respond, history: r.History, rows: rows, catchUp: r.CatchUp,
+		parent: r.Parent, after: true, chain: r.Chain})
+	// A run that fails before it starts (e.g. a missing secret) is reported too (ADR 0027)
+	// and starts the after triggers that wait for failed runs (ADR 0035).
+	f, ok := runs.StartFailure(s.proj.Dir, name, data, trigger, t.Environment, false, err)
+	if ok {
 		s.onError.Add(f)
+	}
+	if f.Run.Path != "" {
+		// In its own goroutine: the scheduler may be starting this trigger.
+		go s.triggers.RunEnded(triggers.Ended{Path: name, Kind: f.Run.Kind, Name: f.Run.Name, Status: string(workflow.Failed), Chain: r.Chain})
 	}
 	if err != nil {
 		return triggers.Started{}, err
@@ -405,6 +412,12 @@ type startOptions struct {
 	rows          []record.Record // pipelines (JSON list of an http request)
 	respond       action.Responder
 	catchUp       time.Time // the missed time a cron run catches up (S37b)
+	// parent is the run that started an after trigger (ADR 0035).
+	parent string
+	// after: the run starts the after triggers that wait for it when it ends, chain names
+	// the runs of a chain of after triggers before it (runs of triggers, ADR 0035).
+	after bool
+	chain []string
 }
 
 // startFile starts a run of the saved workflow or pipeline name of the project. The
@@ -418,16 +431,17 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 	if files.Kind(name) == "pipeline" {
 		pend, _, err = s.runs.PreparePipelineRun(name, prepare.PipelineSpec{Name: name, Data: data, ProjectDir: s.proj.Dir,
 			Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.transforms, Trigger: o.trigger, Client: o.client,
-			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets})
+			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets, Parent: o.parent})
 	} else {
 		pend, _, err = s.runs.PrepareRun(name, prepare.Spec{Name: name, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name)), Data: data,
 			ProjectDir: s.proj.Dir, Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
 			Client: o.client, Request: o.request, Respond: o.respond, History: o.history, NoOnError: o.noOnError,
-			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets})
+			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets, Parent: o.parent})
 	}
 	if err != nil {
 		return runs.Run{}, nil, err
 	}
+	pend.After, pend.Chain = o.after, o.chain
 	run, err := s.runs.Launch(pend)
 	if err != nil {
 		return runs.Run{}, nil, err
