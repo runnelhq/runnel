@@ -23,6 +23,7 @@ var outputDefinition = transform.Definition{
 	Type:         "csv.output",
 	RecordErrors: true,
 	Category:     transform.CategoryOutput,
+	Reach:        action.Outside,
 	Label:        "CSV Output",
 	Description:  "Writes records to a CSV file and passes them on",
 	Example:      "path: out/orders.csv\nfields:\n  - { name: Datum, format: dd.MM.yyyy }\n  - { name: Betrag, format: \"#.##0,00\" }\n",

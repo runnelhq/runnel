@@ -19,6 +19,7 @@ var splitFieldDefinition = transform.Definition{
 	Parallel:    true,
 	Type:        "core.split-field",
 	Category:    transform.CategoryTransform,
+	Reach:       action.Inside,
 	Label:       "Split Field",
 	Description: "Splits the text of a field into several fields or into one record per part",
 	Example:     "field: name\nseparator: \", \"\ninto: [lastName, firstName]\n",

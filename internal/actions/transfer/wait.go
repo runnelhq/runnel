@@ -20,6 +20,7 @@ import (
 var waitDefinition = action.Definition{
 	Type:        "transfer.wait",
 	Category:    action.CategoryNetwork,
+	Reach:       action.Outside,
 	Label:       "Wait for File on Server",
 	Description: "Waits until files exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths",
 	Example:     "connection: partner-sftp\npath: /outgoing/*.csv\ninterval: 1m\nmaxWait: 2h\nstableFor: 30s\n",

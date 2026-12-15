@@ -15,6 +15,7 @@ import (
 var checkDefinition = action.Definition{
 	Type:        "core.check",
 	Category:    action.CategoryGeneral,
+	Reach:       action.Inside,
 	Label:       "Check Condition",
 	Description: "Fails with a message when a condition is false",
 	Example:     "condition: \"{{ len(results.list.output) > 0 }}\"\nmessage: No order files in the inbox\n",

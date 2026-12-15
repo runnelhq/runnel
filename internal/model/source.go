@@ -64,6 +64,19 @@ func (s *source) decode(v any) (err error) {
 	return nil
 }
 
+// decodeNode decodes a part of the document into v like decode, e.g. a field whose
+// form depends on another field.
+func (s *source) decodeNode(n ast.Node, v any) (err error) {
+	defer recoverYAML(s.name, &err)
+	if errs := unknownFields(s.name, n, reflect.TypeOf(v)); len(errs) > 0 {
+		return errs
+	}
+	if err := yaml.NodeToValue(n, v, yaml.Strict()); err != nil {
+		return Errors{s.decodeError(err)}
+	}
+	return nil
+}
+
 // decodeBlock decodes the file of a building block like decode; the field name, which
 // the building blocks no longer have (ADR 0032), gets a hint: the name comes from the
 // file name.

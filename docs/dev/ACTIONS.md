@@ -57,6 +57,7 @@ Kopieren und Konfliktprüfung).
 var copyDefinition = action.Definition{
 	Type:        "file.copy",
 	Category:    action.CategoryFiles,
+	Reach:       action.Outside,
 	Label:       "Copy Files",
 	Description: "Copies files or folders",
 	Config:      copyAction{},
@@ -129,6 +130,10 @@ Regeln:
 - **Zeitangaben** als `string` übernehmen und in `Execute` mit `model.Duration(s).Value()` umwandeln.
 - **Actions ohne Konfiguration** lassen `Config` weg und lehnen jedes Feld ab (`len(with) > 0` → Fehler); Vorlage: `core/dummy.go`.
 - **Kategorie** (`Category`): eine der Konstanten `action.Category…` (Gruppe in der Palette).
+- **Reichweite** (`Reach`, seit S117a1, [ADR 0033](../adr/0033-tests-workflows-pipelines.md)): `action.Inside`, wenn die
+  Action nur im Lauf arbeitet (Werte, Ausdrücke, Log), sonst `action.Outside` (Dateien, Netz, Datenbanken, Programme);
+  `action.ByContent` nur für Aufrufe anderer Workflows und Pipelines. Pflicht für eingebaute Actions
+  (`internal/actions/reach_test.go`); der Katalog zeigt daraus `external`, Tests verlangen dafür einen Mock.
 - **Bezeichnung** (`Label`): kurzer englischer Anzeigename mit Großbuchstaben am Anfang, z. B. `Copy Files`.
 - **Beschreibung** (`Description`): ein kurzer englischer Satz ohne Punkt; erscheint in der Palette des Editors.
 - Kommentar über der Definition: was die Action tut, Besonderheiten.

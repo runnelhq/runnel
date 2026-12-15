@@ -22,6 +22,7 @@ import (
 var lookupDefinition = transform.Definition{
 	Type:         "db.lookup",
 	Category:     transform.CategoryCombine,
+	Reach:        action.Outside,
 	Label:        "Database Lookup",
 	Description:  "Adds the columns of the matching row of a database table to each record",
 	Example:      "connection: app-db\ntable: customers\nkeys:\n  - { field: customerId, column: id }\nreturn:\n  - { column: name, as: customerName }\n",

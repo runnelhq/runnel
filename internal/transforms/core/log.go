@@ -22,6 +22,7 @@ var logDefinition = transform.Definition{
 	Type:         "core.log",
 	RecordErrors: true,
 	Category:     transform.CategoryOutput,
+	Reach:        action.Inside,
 	Label:        "Log",
 	Description:  "Writes records or a text per record to the run log and passes the records on",
 	Example:      "message: \"Customer {{ record.kdnr }}: {{ record.name }}\"\nevery: 1000\n",

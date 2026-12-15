@@ -22,6 +22,7 @@ import (
 var listDefinition = transform.Definition{
 	Type:        "file.list",
 	Category:    transform.CategoryInput,
+	Reach:       action.Outside,
 	Label:       "List Files",
 	Description: "Reads the files of a folder as records: path, name, extension, size, modified and folder",
 	Example:     "folder: inbox\npattern: \"*.csv\"\nrecursive: true\n",

@@ -18,6 +18,7 @@ import (
 var moveDefinition = action.Definition{
 	Type:        "file.move",
 	Category:    action.CategoryFiles,
+	Reach:       action.Outside,
 	Label:       "Move Files",
 	Description: "Moves files or folders; output: the new paths",
 	Example:     "source: inbox/orders.csv\ntarget: done/\n",

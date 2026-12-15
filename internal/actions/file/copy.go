@@ -14,6 +14,7 @@ import (
 var copyDefinition = action.Definition{
 	Type:        "file.copy",
 	Category:    action.CategoryFiles,
+	Reach:       action.Outside,
 	Label:       "Copy Files",
 	Description: "Copies files or folders; output: the copied files",
 	Example:     "source: inbox/*.csv\ntarget: archive/\nifExists: replace\n",

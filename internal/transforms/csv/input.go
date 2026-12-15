@@ -24,6 +24,8 @@ var inputDefinition = transform.Definition{
 	Type:         "csv.input",
 	RecordErrors: true,
 	Category:     transform.CategoryInput,
+	Reach:        action.Outside,
+	FileSource:   true,
 	Label:        "CSV Input",
 	Description:  "Reads the rows of a CSV file as records",
 	Example:      "path: data/orders.csv\ndelimiter: \";\"\nfields:\n  - { name: Nr, type: int }\n  - { name: Betrag, type: decimal, format: \"#.##0,00\" }\n",

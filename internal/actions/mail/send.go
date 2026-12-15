@@ -21,6 +21,7 @@ import (
 var sendDefinition = action.Definition{
 	Type:        "mail.send",
 	Category:    action.CategoryNetwork,
+	Reach:       action.Outside,
 	Label:       "Send Mail",
 	Description: "Sends a mail through a mail server, with text or HTML and attachments",
 	Example:     "connection: mail\nto: ${ADMIN_MAIL}\nsubject: \"Import failed: {{ run.id }}\"\nbody: \"{{ run.lastError }}\"\n",

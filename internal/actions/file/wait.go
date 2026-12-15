@@ -19,6 +19,7 @@ import (
 var waitDefinition = action.Definition{
 	Type:        "file.wait",
 	Category:    action.CategoryFiles,
+	Reach:       action.Outside,
 	Label:       "Wait for File",
 	Description: "Waits until files exist; output: the matching paths",
 	Example:     "path: inbox/*.csv\nmaxWait: 30m\nstableFor: 10s\n",

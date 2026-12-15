@@ -27,6 +27,7 @@ import (
 var downloadDefinition = action.Definition{
 	Type:        "transfer.download",
 	Category:    action.CategoryNetwork,
+	Reach:       action.Outside,
 	Label:       "Download Files",
 	Description: "Downloads files or folders from a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the downloaded files",
 	Example:     "connection: partner-sftp\nsource: /outgoing/*.csv\ntarget: inbox/\nifExists: replace\n",

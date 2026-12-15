@@ -15,6 +15,7 @@ import (
 var fromResultDefinition = transform.Definition{
 	Type:        "core.from-result",
 	Category:    transform.CategoryExecution,
+	Reach:       action.Inside,
 	Label:       "Records from Workflow",
 	Description: "Passes on the records the calling workflow gave to the pipeline (rows)",
 	Config:      fromResult{},

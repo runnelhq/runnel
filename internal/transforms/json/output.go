@@ -31,6 +31,7 @@ var outputDefinition = transform.Definition{
 	Type:         "json.output",
 	RecordErrors: true,
 	Category:     transform.CategoryOutput,
+	Reach:        action.Outside,
 	Label:        "JSON Output",
 	Description:  "Writes records to a JSON or NDJSON file and passes them on",
 	Example:      "path: out/orders.json\nfields:\n  - { name: id }\n  - { name: day, format: dd.MM.yyyy }\n",

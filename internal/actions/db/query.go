@@ -22,6 +22,7 @@ import (
 var queryDefinition = action.Definition{
 	Type:        "db.query",
 	Category:    action.CategoryDatabase,
+	Reach:       action.Outside,
 	Label:       "Query SQL",
 	Description: "Reads the rows of an SQL query into the workflow; output: rows, count, first and value",
 	Example:     "connection: app-db\nsql: SELECT COUNT(*) AS open FROM orders WHERE status = @status\nparams:\n  status: open\n",

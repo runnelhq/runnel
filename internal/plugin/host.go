@@ -6,6 +6,7 @@ package plugin
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -240,6 +241,32 @@ type ConnectionType struct {
 	Test bool `json:"test"`
 }
 
+// decodeDescription reads the answer to describe. A type of a plugin acts outside the run
+// unless it says "external": false (ADR 0033): absent counts as true.
+func decodeDescription(raw json.RawMessage) (Description, error) {
+	var res Description
+	if err := json.Unmarshal(raw, &res); err != nil {
+		return Description{}, err
+	}
+	type reach struct {
+		External *bool `json:"external"`
+	}
+	var r struct {
+		Actions    []reach `json:"actions"`
+		Transforms []reach `json:"transforms"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return Description{}, err
+	}
+	for i := range res.Actions {
+		res.Actions[i].External = r.Actions[i].External == nil || *r.Actions[i].External
+	}
+	for i := range res.Transforms {
+		res.Transforms[i].External = r.Transforms[i].External == nil || *r.Transforms[i].External
+	}
+	return res, nil
+}
+
 // Describe returns the types of the plugin (describe), checked: action and transform
 // types in the namespace of the plugin, of their kind, with a schema of the
 // configuration; connection types named like the namespace or "<namespace>-…", with a
@@ -247,11 +274,15 @@ type ConnectionType struct {
 func (pr *Process) Describe(ctx context.Context) (Description, error) {
 	ctx, cancel := context.WithTimeout(ctx, StartTimeout)
 	defer cancel()
-	var res Description
 	fail := func(format string, args ...any) (Description, error) {
 		return Description{}, fmt.Errorf("plugin %s: "+format, append([]any{pr.plugin.Name}, args...)...)
 	}
-	if err := pr.call(ctx, "describe", struct{}{}, &res); err != nil {
+	var raw json.RawMessage
+	if err := pr.call(ctx, "describe", struct{}{}, &raw); err != nil {
+		return fail("describe: %w", err)
+	}
+	res, err := decodeDescription(raw)
+	if err != nil {
 		return fail("describe: %w", err)
 	}
 	seen := map[string]bool{}

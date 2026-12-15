@@ -22,6 +22,9 @@ internal/transforms/<namensraum>/
   eingetragen.
 - **Kategorie** (`transform.Category…`): `input`, `transform`, `flow`, `execution`, `combine`, `output`
   (KONZEPT Kap. 12.2).
+- **Reichweite** (`Reach`, seit S117a1, ADR 0033) wie bei Actions: `core.*` sind `action.Inside`, alle anderen
+  `action.Outside` (`internal/transforms/reach_test.go`). Liest eine Quelle eine Datei aus dem Feld `path`, setzt sie
+  `FileSource: true`; ein Test kann dann nur den Pfad tauschen.
 - **Namen der Parameter** nach [ADR 0025](../adr/0025-einheitliche-parameter.md), wie bei Actions; in Pipelines
   `maxRecords`, bei Dateien `fields[].from` (Lesen) und `fields[].as` (Schreiben), `fields[].format` als Runnel-Muster.
 - **Konfiguration** wie bei Actions mit `transform.DecodeConfig` und Tags (`doc`, `schema`). Zahlenfelder als `int`

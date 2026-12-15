@@ -20,6 +20,7 @@ import (
 var moveDefinition = action.Definition{
 	Type:        "transfer.move",
 	Category:    action.CategoryNetwork,
+	Reach:       action.Outside,
 	Label:       "Move Files on Server",
 	Description: "Moves or renames files or folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the new paths",
 	Example:     "connection: partner-sftp\nsource: /outgoing/*.csv\ntarget: /outgoing/archive/\n",

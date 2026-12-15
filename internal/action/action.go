@@ -155,6 +155,28 @@ const (
 	CategoryDatabase  = "database"
 )
 
+// Reach tells whether a type acts outside the run: sends, writes, calls or reads from
+// outside the project's run (ADR 0033). A test runs such a type only with test data, a
+// mock or allowExternal.
+type Reach int
+
+const (
+	// ReachUnset is the zero value; built-in types must not keep it.
+	ReachUnset Reach = iota
+	// Inside means the type works only on the data of the run (e.g. core.log, core.filter).
+	Inside
+	// Outside means the type sends, writes, calls or reads outside the run (files, databases,
+	// network, programs). Types of plugins count as Outside unless they say otherwise.
+	Outside
+	// ByContent means the type runs another workflow or pipeline and acts outside if it does
+	// (core.run-workflow, core.run-pipeline).
+	ByContent
+)
+
+// External reports whether a test must replace the type or allow it: all but Inside, so
+// a type that does not say counts as acting outside.
+func (r Reach) External() bool { return r != Inside }
+
 // Categories lists all categories in palette order.
 var Categories = []string{CategoryGeneral, CategoryExecution, CategoryFiles, CategoryNetwork, CategoryDatabase}
 
@@ -173,6 +195,8 @@ type Definition struct {
 	// File is the file of a composite action of a plugin, relative to the project folder
 	// with "/", e.g. plugins/msgraph/actions/upload.action.yaml (ADR 0034); empty otherwise.
 	File string
+	// Reach tells whether the type acts outside the run (ADR 0033); built-in types set it.
+	Reach Reach
 	// Label is the short display name in the editor, e.g. "Log" (English, title case).
 	Label string
 	// Description is one short English sentence without a final period.
@@ -215,6 +239,8 @@ type Descriptor struct {
 	Plugin string `json:"plugin,omitempty"`
 	// Internal: see Definition.Internal.
 	Internal bool `json:"internal,omitempty"`
+	// External: the type acts outside the run (Definition.Reach, ADR 0033).
+	External bool `json:"external,omitempty"`
 	// File: see Definition.File.
 	File string `json:"file,omitempty"`
 	Reference
@@ -304,6 +330,7 @@ func (r *Registry) Register(d Definition) {
 		Example:     d.Example,
 		Plugin:      d.Plugin,
 		Internal:    d.Internal,
+		External:    d.Reach.External(),
 		File:        d.File,
 		Reference:   d.Reference,
 	}

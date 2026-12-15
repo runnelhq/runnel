@@ -19,6 +19,7 @@ import (
 var listDefinition = action.Definition{
 	Type:        "transfer.list",
 	Category:    action.CategoryNetwork,
+	Reach:       action.Outside,
 	Label:       "List Files on Server",
 	Description: "Lists the files of a folder on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
 	Example:     "connection: partner-sftp\nfolder: /outgoing\npattern: \"*.csv\"\n",

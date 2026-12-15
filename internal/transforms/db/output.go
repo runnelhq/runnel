@@ -23,6 +23,7 @@ import (
 var tableOutputDefinition = transform.Definition{
 	Type:         "db.table-output",
 	Category:     transform.CategoryOutput,
+	Reach:        action.Outside,
 	Label:        "Table Output",
 	Description:  "Inserts each record as a new row into a database table",
 	Example:      "connection: app-db\ntable: orders\nfields: [id, customer, amount]\ncommitSize: 1000\n",
@@ -39,6 +40,7 @@ var tableOutputDefinition = transform.Definition{
 var upsertDefinition = transform.Definition{
 	Type:         "db.upsert",
 	Category:     transform.CategoryOutput,
+	Reach:        action.Outside,
 	Label:        "Insert or Update",
 	Description:  "Updates the row with the same keys in a database table, or inserts the record as a new row",
 	Example:      "connection: app-db\ntable: customers\nkeys: [id]\nfields: [id, name, email]\n",

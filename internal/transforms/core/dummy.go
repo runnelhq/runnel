@@ -14,6 +14,7 @@ var dummyDefinition = transform.Definition{
 	Parallel:    true,
 	Type:        "core.dummy",
 	Category:    transform.CategoryFlow,
+	Reach:       action.Inside,
 	Label:       "Dummy",
 	Description: "Passes all records on unchanged",
 	New: func(with map[string]any) (transform.Transform, error) {

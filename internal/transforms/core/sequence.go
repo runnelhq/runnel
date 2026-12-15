@@ -17,6 +17,7 @@ import (
 var sequenceDefinition = transform.Definition{
 	Type:        "core.sequence",
 	Category:    transform.CategoryTransform,
+	Reach:       action.Inside,
 	Label:       "Sequence",
 	Description: "Numbers the records in the order they arrive, also per group",
 	Example:     "name: position\nstart: 10\nstep: 10\ngroupBy: [Nr]\n",

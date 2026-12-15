@@ -22,6 +22,7 @@ var filterDefinition = transform.Definition{
 	Type:         "core.filter",
 	RecordErrors: true,
 	Category:     transform.CategoryTransform,
+	Reach:        action.Inside,
 	Label:        "Filter",
 	Description:  "Passes on the records for which a condition is true",
 	Example:      "condition: \"{{ record.umsatz > 0 && record.ort != '' }}\"\nelse: rejected\n",

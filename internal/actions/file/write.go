@@ -27,6 +27,7 @@ import (
 var writeDefinition = action.Definition{
 	Type:        "file.write",
 	Category:    action.CategoryFiles,
+	Reach:       action.Outside,
 	Label:       "Write File",
 	Description: "Writes a text or a value as JSON to a file, replacing it or appending; output: path and size",
 	Example:     "path: out/status.json\nformat: json\ncontent: \"{{ {'run': run.id, 'ok': true} }}\"\n",

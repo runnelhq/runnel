@@ -26,6 +26,8 @@ var inputDefinition = transform.Definition{
 	Type:         "json.input",
 	RecordErrors: true,
 	Category:     transform.CategoryInput,
+	Reach:        action.Outside,
+	FileSource:   true,
 	Label:        "JSON Input",
 	Description:  "Reads the objects of a JSON or NDJSON file as records",
 	Example:      "path: data/orders.json\nrecords: data.items\nfields:\n  - { name: id, type: int }\n  - { name: city, from: address.city }\n",

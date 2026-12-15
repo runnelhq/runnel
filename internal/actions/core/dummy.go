@@ -9,6 +9,7 @@ import "github.com/runnelhq/runnel/internal/action"
 var dummyDefinition = action.Definition{
 	Type:        "core.dummy",
 	Category:    action.CategoryGeneral,
+	Reach:       action.Inside,
 	Label:       "Dummy",
 	Description: "Does nothing; collects branches into one point",
 	New:         newNoop("core.dummy"),

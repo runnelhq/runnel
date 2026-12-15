@@ -22,6 +22,8 @@ var inputDefinition = transform.Definition{
 	Type:         "excel.input",
 	RecordErrors: true,
 	Category:     transform.CategoryInput,
+	Reach:        action.Outside,
+	FileSource:   true,
 	Label:        "Excel Input",
 	Description:  "Reads the rows of a sheet of an Excel workbook (.xlsx) as records",
 	Example:      "path: data/orders.xlsx\nsheet: Orders\nrange: A3\nfields:\n  - { name: Nr, type: int }\n  - { name: Date, type: date }\n  - { name: Amount, type: decimal }\n",

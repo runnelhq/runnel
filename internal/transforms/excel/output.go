@@ -28,6 +28,7 @@ var outputDefinition = transform.Definition{
 	Type:         "excel.output",
 	RecordErrors: true,
 	Category:     transform.CategoryOutput,
+	Reach:        action.Outside,
 	Label:        "Excel Output",
 	Description:  "Writes records to a sheet of an Excel workbook (.xlsx) and passes them on",
 	Example:      "path: out/orders.xlsx\nsheet: Orders\nfields:\n  - { name: Nr }\n  - { name: Amount, format: \"#.##0,00\" }\n  - { name: Date, format: dd.MM.yyyy }\n  - { name: Share, excelFormat: 0.0% }\n",

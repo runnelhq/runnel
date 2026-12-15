@@ -21,6 +21,7 @@ import (
 var scriptDefinition = action.Definition{
 	Type:        "core.script",
 	Category:    action.CategoryExecution,
+	Reach:       action.Inside,
 	Label:       "JavaScript",
 	Description: "Runs JavaScript with params; output: the value of return",
 	Example:     "params:\n  orders: \"{{ results.load.output.rows }}\"\n  rate: 0.19\nscript: |\n  const sum = params.orders.reduce((s, o) => s + Number(o.amount), 0);\n  console.log(`${params.orders.length} orders`);\n  return { net: sum, gross: sum * (1 + params.rate) };\n",

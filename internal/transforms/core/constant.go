@@ -18,6 +18,7 @@ var constantDefinition = transform.Definition{
 	Parallel:    true,
 	Type:        "core.constant",
 	Category:    transform.CategoryTransform,
+	Reach:       action.Inside,
 	Label:       "Add Constants",
 	Description: "Adds fields with the same value to every record",
 	Example:     "fields:\n  - { name: source, value: runnel }\n  - { name: batch, value: \"{{ params.BATCH }}\" }\n",

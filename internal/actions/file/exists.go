@@ -16,6 +16,7 @@ import (
 var existsDefinition = action.Definition{
 	Type:        "file.exists",
 	Category:    action.CategoryFiles,
+	Reach:       action.Outside,
 	Label:       "File Exists",
 	Description: "Checks whether files or folders exist; output: the matching paths",
 	Example:     "path: inbox/orders-*.csv\ninclude: files\n",

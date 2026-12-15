@@ -25,6 +25,7 @@ import (
 var uploadDefinition = action.Definition{
 	Type:        "transfer.upload",
 	Category:    action.CategoryNetwork,
+	Reach:       action.Outside,
 	Label:       "Upload Files",
 	Description: "Uploads files or folders to a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the uploaded files",
 	Example:     "connection: partner-sftp\nsource: outbox/*.csv\ntarget: /incoming/\n",

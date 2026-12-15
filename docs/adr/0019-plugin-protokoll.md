@@ -622,3 +622,11 @@ Befunde aus `runnelhq/sdk-rust` (v0.1.0) und `runnelhq/plugin-faker` (v0.1.0, Ru
   eine `.plugin.yaml` direkt im Projektordner sind Fehler. Ungültige oder doppelte Namen sind Fehler des Projekts, wie
   bisher Fehler in Plugin-Dateien.
 - Freigabe (Hash über den ganzen Ordner), `initialize` (nennt den Namen des Plugins) und Protokoll bleiben unverändert.
+
+## Nachtrag 2026-12-15 (S117a1, ADR 0033): `external` im Descriptor
+
+- `describe` nimmt je Action und Transform optional `"external": false` an: Der Typ liest und ändert nichts außerhalb
+  des Laufs (keine Dateien, kein Netz, keine Datenbank, keine Programme). **Ohne Angabe gilt `true`**; ein Test
+  (`kind: Test`, [ADR 0033](0033-tests-workflows-pipelines.md)) braucht für solche Typen einen Mock oder
+  `allowExternal`. Der Katalog zeigt `"external": true`.
+- Additiv: Plugins ohne die Angabe verhalten sich wie bisher; nur Tests behandeln ihre Typen vorsichtig.

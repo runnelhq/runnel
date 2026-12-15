@@ -26,6 +26,7 @@ import (
 var readDefinition = action.Definition{
 	Type:        "file.read",
 	Category:    action.CategoryFiles,
+	Reach:       action.Outside,
 	Label:       "Read File",
 	Description: "Reads a small text file into the workflow, as text, lines or JSON; output: content, value or lines, size and modified",
 	Example:     "path: config/customers.json\nformat: json\n",

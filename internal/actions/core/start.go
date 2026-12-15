@@ -6,6 +6,7 @@ import "github.com/runnelhq/runnel/internal/action"
 var startDefinition = action.Definition{
 	Type:        "core.start",
 	Category:    action.CategoryGeneral,
+	Reach:       action.Inside,
 	Label:       "Start",
 	Description: "Entry point of the workflow",
 	New:         newNoop("core.start"),

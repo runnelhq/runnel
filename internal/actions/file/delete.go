@@ -16,6 +16,7 @@ import (
 var deleteDefinition = action.Definition{
 	Type:        "file.delete",
 	Category:    action.CategoryFiles,
+	Reach:       action.Outside,
 	Label:       "Delete Files",
 	Description: "Deletes files or folders; output: the deleted paths",
 	Example:     "path: out/*.tmp\n",

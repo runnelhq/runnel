@@ -17,6 +17,7 @@ import (
 var deleteDefinition = action.Definition{
 	Type:        "transfer.delete",
 	Category:    action.CategoryNetwork,
+	Reach:       action.Outside,
 	Label:       "Delete Files on Server",
 	Description: "Deletes files or folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the deleted paths",
 	Example:     "connection: partner-sftp\npath: /outgoing/*.csv\n",

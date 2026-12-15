@@ -21,6 +21,8 @@ var inputDefinition = transform.Definition{
 	Type:         "xml.input",
 	RecordErrors: true,
 	Category:     transform.CategoryInput,
+	Reach:        action.Outside,
+	FileSource:   true,
 	Label:        "XML Input",
 	Description:  "Reads the elements of an XML file as records",
 	Example:      "path: data/orders.xml\nrecords: orders/order\nfields:\n  - { name: id, from: \"@id\", type: int }\n  - { name: customer, from: customer/name }\n  - { name: amount, type: decimal }\n",
