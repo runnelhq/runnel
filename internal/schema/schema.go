@@ -392,12 +392,18 @@ func applyOptions(s *Schema, o options, path string) error {
 		}
 		s.Examples = []any{v}
 	}
+	// The values of a list of texts are the values of each text, e.g. the states of an
+	// after trigger (ADR 0035).
+	target := s
+	if s.Type == "array" && s.Items != nil && s.Items.Type == "string" {
+		target = s.Items
+	}
 	for _, e := range o.enum {
-		v, err := parseValue(s.Type, e)
+		v, err := parseValue(target.Type, e)
 		if err != nil {
 			return fmt.Errorf("%s: enum: %w", describe(path), err)
 		}
-		s.Enum = append(s.Enum, v)
+		target.Enum = append(target.Enum, v)
 	}
 	return nil
 }

@@ -25,7 +25,7 @@ var DurationBuckets = []float64{0.1, 0.5, 1, 5, 10, 30, 60, 300, 900, 1800, 3600
 
 // Metrics counts the ended runs since the start of the process; safe for concurrent use.
 type Metrics struct {
-	runs [3][7]atomic.Uint64
+	runs [3][8]atomic.Uint64
 	// buckets counts per status the runs up to each bound (not cumulative); the last
 	// one those above all bounds.
 	buckets [3][13]atomic.Uint64
@@ -36,7 +36,7 @@ type Metrics struct {
 // MetricsSnapshot is the state of Metrics at one time, indexed like MetricStatuses,
 // MetricTriggers and DurationBuckets; Buckets are cumulative as in Prometheus.
 type MetricsSnapshot struct {
-	Runs    [3][7]uint64
+	Runs    [3][8]uint64
 	Buckets [3][12]uint64
 	Count   [3]uint64
 	Sum     [3]float64

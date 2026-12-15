@@ -816,6 +816,29 @@ with:
   `maxConcurrentRuns` des Triggers oder `settings.maxConcurrentRuns` des Projekts erreicht: `429`; Server wird beendet: `503`. Der Lauf trägt
   `trigger = http:<name>` und die Adresse des Aufrufers (`client`).
 
+Nach einem anderen Lauf (seit S74a geprüft, Grundlage [ADR 0035](adr/0035-trigger-nach-lauf.md)) – startet das Ziel,
+wenn ein Lauf eines anderen Workflows oder einer anderen Pipeline des Projekts geendet hat:
+
+```yaml
+type: after
+workflow: send-report          # Ziel wie bei jedem Trigger
+with:
+  workflow: nightly-import     # der Lauf, auf den der Trigger wartet, über den Namen; oder pipeline: <name>
+  status: [succeeded, failed]  # succeeded | failed | cancelled; Standard [succeeded]
+  overlap: skip
+```
+
+- **Stand S74a:** `runnel validate`, der Editor und der Server prüfen `after`-Trigger; der Server lädt sie, **startet
+  aber noch keine Läufe** (Warnung bei `validate`, Hinweis im Server-Log, `runnel triggers` zeigt „not supported
+  yet“). Das Auslösen folgt mit S74b (#726), die Daten des auslösenden Laufs als `trigger.run` mit S74c (#727).
+- Der Lauf, auf den der Trigger wartet, steht unter `with.workflow` bzw. `with.pipeline` (genau eines) und muss im
+  Projekt liegen; `status` ist eine Liste ohne doppelte Werte, eine leere Liste ist ein Fehler.
+- **Kreise** sind ein Fehler: Startet ein `after`-Trigger einen Lauf, nach dem (über weitere `after`-Trigger) wieder
+  sein eigener Auslöser startet, nennt die Meldung den Kreis, z. B. `workflow import → workflow report → workflow
+  import`. Es zählen die eingeschalteten Trigger, die auf dem Server laufen (ohne `--environment` alle, sonst die ohne
+  Environment und die des Servers); jeder Trigger des Kreises wird nicht aktiv.
+- Umbenennen oder Verschieben im Editor passt `with.workflow` bzw. `with.pipeline` an wie die anderen Verweise.
+
 ---
 
 ## 6. Ausführungs-Engine
@@ -1235,7 +1258,7 @@ Transaktionen; laufende Läufe bleiben. `history: all|errors|none` gilt an allen
 - **Metriken (seit S43b):** `GET /api/v1/metrics` (gleich auch `GET /metrics`, der Standardpfad von Prometheus) im
   Textformat 0.0.4 von Prometheus, von Hand geschrieben, ohne Client-Bibliothek; Schutz wie `/health`. Zähler und
   Histogramm der beendeten Läufe seit dem Start des Prozesses nach `status` und Art des Auslösers (`editor`, `cron`,
-  `interval`, `file`, `http`, `error`, `other`), laufende Läufe, Scheduler, Trigger nach Zustand, Warteschlange der
+  `interval`, `file`, `http`, `after`, `error`, `other`), laufende Läufe, Scheduler, Trigger nach Zustand, Warteschlange der
   Fehler-Workflows, Historie, freier Platz, Listener und Ende des Zertifikats – aus denselben Quellen wie `/health`.
   Labels mit wenigen Werten: keine Pfade, keine Namen von Workflows oder Triggern, keine Parameter oder Secrets.
   Zählen am Ende eines Laufs mit atomaren Zählern ([API](dev/API.md#metriken-metrics)).

@@ -9,6 +9,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Trigger nach einem anderen Lauf (Vorbereitung):** Trigger-Dateien kennen den Typ `after` mit `with.workflow`
+  bzw. `with.pipeline` (der Lauf, auf den der Trigger wartet) und `with.status` (`succeeded`, `failed`,
+  `cancelled`). `runnel validate`, der Editor und der Server prüfen sie, auch auf Kreise zwischen solchen Triggern;
+  Umbenennen im Editor passt die Verweise an. Läufe starten sie noch nicht: Das folgt in einem späteren Schritt
+  (ADR 0035, #725).
 - **Tests von Pipelines:** `runnel test [pfad]` führt Testdateien `<name>.test.yaml` aus: Die Pipeline liest Testdaten
   (CSV, JSON oder Datensätze in der Testdatei) statt ihrer Quellen, Ziele schreiben nichts, und die Datensätze an den
   Transforms unter `expect` werden mit den erwarteten verglichen – mit Reihenfolge, Toleranz und ignorierten Feldern.

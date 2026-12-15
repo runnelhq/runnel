@@ -67,6 +67,7 @@ func CheckTrigger(t *model.Trigger, p *model.Project, blocks *model.Blocks, loca
 		errs = append(errs, t.ErrorAt("$.environment", "environment %q not found (%s)", t.Environment, hint))
 	}
 	errs = append(errs, checkCatchUp(t)...)
+	errs = append(errs, checkAfter(t, blocks, env)...)
 	t.UseSecrets(model.SecretLookup(p, triggerEnvironment(t, p, env), local))
 	params, what, err := TargetParams(t, blocks)
 	if located, ok := errors.AsType[*model.Error](err); ok {
@@ -224,4 +225,34 @@ func triggerEnvironment(t *model.Trigger, p *model.Project, server string) *mode
 		name = p.DefaultEnvironment
 	}
 	return p.Environments[name]
+}
+
+// checkAfter checks an after trigger against the project (ADR 0035): the run it waits
+// for is a workflow or pipeline of the project, and runs started by after triggers do
+// not start each other without end. Only the triggers that start runs on a server with
+// the environment env count; t replaces the one with its name.
+func checkAfter(t *model.Trigger, blocks *model.Blocks, env string) model.Errors {
+	if t.Type != model.TriggerAfter || blocks == nil {
+		return nil
+	}
+	if _, err := t.ResolveSource(blocks); err != nil {
+		if located, ok := errors.AsType[*model.Error](err); ok {
+			return model.Errors{located}
+		}
+		return nil
+	}
+	all, _ := blocks.LoadTriggers() // files with problems are reported for themselves
+	var active []*model.Trigger
+	for _, u := range all {
+		if u.Environment == "" || env == "" || u.Environment == env {
+			active = append(active, u)
+		}
+	}
+	if t.Environment != "" && env != "" && t.Environment != env {
+		return nil // starts no runs on this server
+	}
+	if cycle := model.AfterCycle(t, active); cycle != nil {
+		return model.Errors{t.ErrorAt(t.SourceField(), "runs would start each other without end: %s; remove one of the after triggers of this cycle", strings.Join(cycle, " → "))}
+	}
+	return model.Errors{t.WarningAt("$.type", "%s; the trigger is checked, but starts nothing", AfterNotSupported)}
 }

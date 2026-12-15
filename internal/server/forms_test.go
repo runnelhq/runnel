@@ -124,7 +124,7 @@ func TestTriggerSchemaVariants(t *testing.T) {
 	}
 	v := sc.Properties["with"].Variants
 	// history for every type since S26c, catchUp and catchUpWithin for cron since S37b.
-	if len(v) != 4 || len(v["cron"].Properties) != 6 || v["cron"].Properties["catchUp"].Group != "More" || v["cron"].Properties["history"].Group != "More" || v["cron"].Properties["schedule"].Group != "When" || v["http"].Properties["auth"].Group != "Sign-in" ||
+	if len(v) != 5 || len(v["after"].Properties) != 5 || v["after"].Properties["status"].Group != "When" || len(v["cron"].Properties) != 6 || v["cron"].Properties["catchUp"].Group != "More" || v["cron"].Properties["history"].Group != "More" || v["cron"].Properties["schedule"].Group != "When" || v["http"].Properties["auth"].Group != "Sign-in" ||
 		strings.Join(v["http"].Required, ",") != "method,path,auth" {
 		t.Fatalf("%+v", v)
 	}

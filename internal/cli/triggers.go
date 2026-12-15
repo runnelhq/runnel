@@ -54,6 +54,8 @@ func newTriggersCommand() *cobra.Command {
 					next := "disabled"
 					switch {
 					case !t.IsEnabled():
+					case t.Type == model.TriggerAfter:
+						next = "not supported yet"
 					case triggers.InactiveReason(t, env) != "":
 						next = "inactive (environment " + t.Environment + ")"
 					case t.Type == model.TriggerFile:
