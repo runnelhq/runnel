@@ -46,20 +46,24 @@ func TestRunLogLines(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Shutdown(context.Background()); _ = s.Close() })
+	// The line is written after the run has ended (Wait returns before it), so the test
+	// waits for the line of the first run before it starts the second.
+	waitLines := func(n int) []string {
+		var lines []string
+		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			if lines = strings.Split(strings.TrimSpace(out.String()), "\n"); len(lines) == n && lines[0] != "" {
+				return lines
+			}
+		}
+		t.Fatalf("want %d lines, log:\n%s", n, out.String())
+		return nil
+	}
 	ok := startRun(t, s, `{"path": "workflows/wait.workflow.yaml", "environment": "dev"}`)
 	s.runs.Wait(context.Background(), ok.ID)
+	waitLines(1)
 	failed := startRun(t, s, `{"path": "workflows/fail.workflow.yaml"}`)
 	s.runs.Wait(context.Background(), failed.ID)
-
-	var lines []string
-	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-		if lines = strings.Split(strings.TrimSpace(out.String()), "\n"); len(lines) == 2 {
-			break
-		}
-	}
-	if len(lines) != 2 {
-		t.Fatalf("log:\n%s", out.String())
-	}
+	lines := waitLines(2)
 	if !strings.Contains(lines[0], " INFO  run succeeded run="+ok.ID+" path=workflows/wait.workflow.yaml status=succeeded durationMs=") {
 		t.Errorf("line 1: %s", lines[0])
 	}
