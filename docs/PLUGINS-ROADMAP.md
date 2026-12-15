@@ -59,8 +59,9 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 | P13 ✅ | `plugin-pdf` | Umgesetzt in [`runnelhq/plugin-pdf`](https://github.com/runnelhq/plugin-pdf). PDF lesen, bearbeiten und erzeugen: Text, Formulare und Anhänge lesen (auch die XML einer ZUGFeRD-Rechnung), zusammenführen, aufteilen, stempeln, verschlüsseln, Berichte und Vorlagen als PDF; Bausteine und Notizen unter [PDF](#pdf-plugin-pdf) | – |
 | P14 | SAP, DATEV | Anbindung je nach Bedarf | – |
 | P15 | Tresore | z. B. Azure Key Vault als Secret-Quelle | `secrets.get` im Protokoll |
-| P16 | `plugin-notify` | Benachrichtigungen nur aus YAML-Bausteinen, ohne Programm: `notify.teams`, `notify.slack`, `notify.webhook` (aus `http.request`, Webhook-Adresse als Secret über `with:`), `notify.mail` (aus `mail.send` mit `smtp`-Connection über `with:`), `notify.run-failed` für Fehler-Workflows (ADR 0027), nutzt die übrigen Bausteine des Plugins. Pilot für Plugins ohne `executable` (Freigabe mit Typen und festen Hosts, Maskierung, Fehlermeldungen mit Präfix); CI gegen einen lokalen Testserver | zusammengesetzte Bausteine aus Plugins ([ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md), Reihenfolge Schritt 5) |
+| P16 | `plugin-notify` | **Zurückgestellt (2026-12-15):** Benachrichtigungen (`notify.teams`, `notify.slack`, `notify.webhook`, `notify.mail`, `notify.run-failed`) hängen zu wenig zusammen für ein Plugin – wer nur Teams informieren will, holt nicht alle Kanäle ins Projekt. Sie kommen als einzelne `.action.yaml` in `examples/` bzw. als Vorlage (ADR 0030), die man ins Projekt kopiert. Pilot für Plugins ohne `executable` ist jetzt P19 | – |
 | P17 | `plugin-azure` | Azure Blob Storage (nicht S3-kompatibel, daher nicht im Kern wie S3 mit S87): Dateien auflisten, hoch- und herunterladen, löschen, verschieben in eigenen Actions; Anmeldung mit Schlüssel, SAS oder Entra ID; ggf. zusammen mit Azure Key Vault (P15) | – |
+| P19 | `plugin-backup` | Sicherung und Aufbewahrung nur aus YAML-Bausteinen, ohne Programm: Ordner und SQL-Server-Datenbanken sichern, prüfen, auf einen Server laden und nach Generationen aufräumen; Bausteine und Notizen unter [Sicherung](#sicherung-plugin-backup). Pilot für Plugins ohne `executable` (statt P16) | S96 ([#569](https://github.com/runnelhq/runnel/issues/569)) für Prüfsummen; S138 ([#723](https://github.com/runnelhq/runnel/issues/723)) für Tests im Plugin-Ordner |
 | P18 ✅ | `plugin-einvoice` | Umgesetzt in [`runnelhq/plugin-einvoice`](https://github.com/runnelhq/plugin-einvoice). E-Rechnungen (XRechnung, ZUGFeRD/Factur-X) lesen und prüfen, später schreiben; unabhängig von PDF, die XML aus einer ZUGFeRD-PDF holt P13; Bausteine und Notizen unter [E-Rechnungen](#e-rechnungen-plugin-einvoice) | P13 nur für ZUGFeRD-PDFs |
 
 ## Ideen für weitere Bausteine
@@ -248,6 +249,56 @@ Felder von P71 (Auswahl, in Klammern der Begriff der EN 16931):
 - **Teilung:** zuerst Lesen und Prüfen (P70–P73), dann die Ansicht (P74), das Schreiben (P75) erst mit der Pflicht zum
   Senden bzw. auf Nachfrage; es ist aufwendiger (Pflichtfelder, Codelisten, PDF/A).
 
+### Sicherung (`plugin-backup`)
+
+Notizen 2026-12-15 zu P19. Ziel sind die Sicherungsskripte kleiner Windows-Umgebungen: `robocopy` mit Datum im
+Ordnernamen, `forfiles /D -30 … del` zum Aufräumen, Sicherungen von SQL Server Express (ohne SQL Server Agent) über
+die Aufgabenplanung. Runnel hat alle Teile im Kern (`archive.*`, `file.*`, `transfer.*`, `db.execute`, Trigger); was
+fehlt, sind die Regeln dazwischen – Namen, Aufbewahrung, Prüfung, Überwachung. Das Plugin ist nur YAML und ein
+Skript für `core.script`, ohne Programm.
+
+**Warum ein Plugin, keine Vorlage:** Die Bausteine hängen zusammen (wer sichert, will auch aufräumen, auslagern und
+überwachen) und teilen sich die Auswahl nach Generationen (P86). Ein Fehler in der Aufbewahrung kostet Daten; das
+spricht für Version, Tests und Release statt einer kopierten Datei je Projekt. **Warum nicht im Kern:** Regeln für die
+Aufbewahrung und SQL Server sind zu speziell; der Kern bleibt bei den allgemeinen Teilen.
+
+| Nr. | Baustein | Art | Inhalt |
+|---|---|---|---|
+| P80 | `backup.folder` | Action | Ordner oder Dateien als Archiv mit Zeitstempel im Namen (`<prefix>-yyyyMMdd-HHmmss.zip` bzw. `.tar.gz`), Prüfsumme als `.sha256` daneben; Output `path`, `size`, `hash`. Aus `archive.create`, `file.hash` (S96), `file.write` |
+| P81 | `backup.sqlserver` | Action | `BACKUP DATABASE … WITH CHECKSUM` über eine Connection `sqlserver` aus `with:`, danach `RESTORE VERIFYONLY`; Optionen `copyOnly`, `compression` (Standard aus, Express kann es nicht); Name der Datei wie bei P80; Output `path`. Aus `db.execute` |
+| P82 | `backup.rotate` | Action | Aufbewahrung nach Generationen in einem lokalen Ordner: `keepLast`, `daily`, `weekly`, `monthly`, `yearly`, `dryRun`; Output `kept`, `deleted`. Aus `file.list`, `backup.select`, `file.delete` mit `forEach` |
+| P83 | `backup.offsite` | Action | Sicherung samt `.sha256` auf einen Server laden (SFTP, FTPS, FTP, SharePoint/OneDrive über `m365`; Connection aus `with:`), Größe danach mit `transfer.list` vergleichen, dort wie P82 aufräumen. Aus `transfer.upload`, `transfer.list`, `backup.select`, `transfer.delete` |
+| P84 | `backup.verify` | Action | Prüfsumme gegen die `.sha256`, Archiv zur Probe in einen Arbeitsordner aus `with:` entpacken und wieder löschen; Output `ok`, `files`. Aus `file.hash`, `archive.extract`, `file.delete` |
+| P85 | `backup.check-age` | Action | Für die Überwachung: Die neueste Sicherung in einem Ordner (lokal, mit `connection` auf einem Server) ist höchstens `maxAge` alt, sonst Fehler mit Text für einen Fehler-Workflow (ADR 0027); Output `newest`, `age`. Aus `file.list` bzw. `transfer.list`, `core.check` |
+| P86 | `backup.select` | Action, `internal: true` | Auswahl nach Generationen aus einer Liste mit `name` und `modified`: was bleibt, was weg kann, mit Grund je Datei. `core.script` mit `scripts/select.js` im Plugin-Ordner; reine Funktion, von P82, P83 und P85 genutzt |
+
+- **Zeitpunkt einer Sicherung:** aus dem Zeitstempel im Namen, nicht aus `modified` (ändert sich beim Hochladen auf
+  manche Server); `modified` nur für Dateien, deren Name keinen Zeitstempel hat. Gezählt wird in lokaler Zeit; die
+  Woche beginnt am Montag (ISO 8601).
+- **Löschen nur, was das Plugin kennt:** P82 und P83 berücksichtigen nur Dateien nach dem Muster
+  `<prefix>-yyyyMMdd-HHmmss.<endung>` (und die zugehörige `.sha256`); andere Dateien im Ordner bleiben unberührt. Die
+  neueste Sicherung wird nie gelöscht, auch wenn alle Werte 0 sind. `dryRun` liefert die Auswahl ohne zu löschen.
+  Die Freigabe hebt `file.delete`, `transfer.delete` und `core.script` hervor – hier gewollt: Wer das Plugin freigibt,
+  soll sehen, dass es löscht.
+- **SQL Server:** Der Pfad in P81 ist ein Pfad **auf dem Rechner des SQL Servers** und muss für dessen Dienstkonto
+  schreibbar sein; läuft Runnel auf einem anderen Rechner, eine Freigabe (UNC), die beide erreichen. Das steht in der
+  Hilfe des Bausteins. Datenbank und Pfad gehen als Parameter (`@database`, `@file`) ins SQL, nie als verketteter
+  Text; ob der Treiber `BACKUP` mit Parametern annimmt, wird bei der Umsetzung geprüft. Lange Sicherungen brauchen
+  `timeout` am Schritt des Aufrufers.
+- **Nicht Teil des Plugins:** Wiederherstellen (bleibt Handarbeit mit Anleitung im README), Verschlüsselung der
+  Archive (erst, wenn `archive.create` ein Passwort kann – eigener Schritt im Kern), PostgreSQL über `pg_dump` mit
+  `shell.run` (auf Nachfrage), Sicherung geöffneter Dateien über Schattenkopien (VSS).
+- **Was der Pilot prüft:** Plugin ohne `executable`; Connections über `with:` (`sqlserver`, `sftp`, `m365`) mit
+  Maskierung in Log und Schrittdaten; interne Bausteine (#659) und Bausteine, die Bausteine nutzen; `core.script` mit
+  Code im Plugin-Ordner; hervorgehobene Typen bei der Freigabe; Fehlermeldungen mit Präfix aus inneren Schritten;
+  Tests im Plugin-Ordner (S138) – vor allem für P86, dessen Fehler Daten kosten. **Nicht geprüft** werden feste Hosts
+  (das Plugin hat keine); sie bleiben durch die Tests im Kern (S129b) und später durch P10 abgedeckt.
+- **Beispiel für `examples/` bzw. das README:** Trigger jede Nacht um 2 Uhr → `backup.sqlserver` → `backup.verify` →
+  `backup.offsite` → `backup.rotate`; ein zweiter Workflow morgens mit `backup.check-age`, bei Fehler `mail.send` an
+  die IT.
+- **Teilung:** zuerst P80, P82, P86 (lokal, ohne Server) als v0.1.0; dann P81, P84, P85; zuletzt P83. Ohne S96 kommt
+  die erste Version ohne `.sha256`, P84 prüft dann nur durch Entpacken.
+
 ## Ideen für neue SDKs (nach 1.0)
 
 | Nr. | SDK | Repository |
@@ -290,8 +341,8 @@ Diese Punkte ändern Runnel selbst und werden als Schritt in der [Roadmap](ROADM
   - **A. Zusammengesetzte Bausteine** ohne Code (gewählt, [ADR 0034](adr/0034-zusammengesetzte-bausteine.md)): Ein
     Plugin bringt YAML-Bausteine (`<name>.action.yaml`, `<name>.transform.yaml`) mit, lesbar im Editor; `executable`
     wird optional. Plugins übernehmen damit die Aufgabe der früher geplanten Bibliotheken. Konzept:
-    [ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md). Pilot: P16
-    `plugin-notify`, danach P10 `plugin-msgraph` als Fall mit YAML und Programm.
+    [ZUSAMMENGESETZTE-BAUSTEINE.md](ZUSAMMENGESETZTE-BAUSTEINE.md). Pilot: P19
+    `plugin-backup` (bis 2026-12-15 P16 `plugin-notify`), danach P10 `plugin-msgraph` als Fall mit YAML und Programm.
   - **B. Rückruf an den Host:** Methode wie `host.execute` im Protokoll, mit der ein Plugin eine Kern-Action ausführen
     lässt und `output` zurückbekommt; erlaubte Typen in `<name>.plugin.yaml` und bei der Freigabe angezeigt, Connections nur
     über den Namen (ohne Werte), Grenzen für Tiefe und Zeit, zunächst nur Actions. Neue Sicherheitsgrenze, braucht eine
