@@ -137,8 +137,7 @@ func TestValidateNamesFromFiles(t *testing.T) {
 	}
 }
 
-// After triggers (ADR 0035) show the run they wait for and start no runs yet (S74a);
-// validate reports cycles.
+// After triggers (ADR 0035) show the run they wait for; validate reports cycles.
 func TestTriggersAfter(t *testing.T) {
 	const after = "kind: Trigger\napiVersion: runnel/v1\ntype: after\nworkflow: job\nwith:\n  workflow: other\n  status: [failed]\n"
 	dir := triggerProject(t, map[string]string{"after.trigger.yaml": after})
@@ -146,11 +145,11 @@ func TestTriggersAfter(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, out, _ := run(t, "triggers", dir)
-	if code != 0 || !strings.Contains(out, "after  after  after workflow other (failed)  workflow job  not supported yet") {
+	if code != 0 || !strings.Contains(out, "after  after  after workflow other (failed)  workflow job  when the run ends") {
 		t.Errorf("exit code %d:\n%s", code, out)
 	}
 	code, out, _ = run(t, "validate", dir)
-	if code != 0 || !strings.Contains(out, "after.trigger.yaml:3:7: warning: triggers of type after start no runs yet") {
+	if code != 0 || strings.Contains(out, "after.trigger.yaml") {
 		t.Errorf("exit code %d:\n%s", code, out)
 	}
 	back := strings.NewReplacer("workflow: job", "workflow: other", "workflow: other\n  status", "workflow: job\n  status").Replace(after)

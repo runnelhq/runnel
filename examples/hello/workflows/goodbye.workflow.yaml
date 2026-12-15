@@ -1,0 +1,13 @@
+# Started by the trigger after-hello when a run of hello has ended (ADR 0035).
+kind: Workflow
+apiVersion: runnel/v1
+description: Says goodbye after a greeting.
+actions:
+  - id: start
+    type: core.start
+  - id: bye
+    type: core.log
+    with:
+      message: "Goodbye, ${TARGET}!"
+links:
+  - { from: start, to: bye }

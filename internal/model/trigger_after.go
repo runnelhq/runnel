@@ -79,9 +79,27 @@ func (t *Trigger) ResolveSource(b *Blocks) (Block, error) {
 	kind, name := t.Source()
 	x, err := b.Resolve(kind, name)
 	if err != nil {
+		t.sourceFile = ""
 		return Block{}, t.ErrorAt(t.SourceField(), "%v", err)
 	}
+	t.sourceFile = x.Path
 	return x, nil
+}
+
+// SourceFile returns the file of the run an after trigger waits for, found by
+// ResolveSource, relative to the project with "/"; "" if it was not found (yet).
+func (t *Trigger) SourceFile() string { return t.sourceFile }
+
+// WaitsFor reports whether an ended run of the file path (relative to the project with
+// "/") with the state status starts the after trigger t.
+func (t *Trigger) WaitsFor(path, status string) bool {
+	if t.Type != TriggerAfter || t.sourceFile == "" || t.sourceFile != path {
+		return false
+	}
+	if len(t.With.Status) == 0 {
+		return status == StatusSucceeded
+	}
+	return slices.Contains(t.With.Status, status)
 }
 
 // AfterCycle returns the workflows and pipelines through which runs started by after

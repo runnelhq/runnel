@@ -92,20 +92,13 @@ type entry struct {
 func (e *entry) runs() bool { return e.t.IsEnabled() && e.inactive == "" }
 
 // InactiveReason tells why a trigger starts no runs on a server with the environment
-// env (ADR 0031): it names another environment. Empty: it is active. Triggers of type
-// after start no runs yet (S74a): starting them follows with S74b.
+// env (ADR 0031): it names another environment. Empty: it is active.
 func InactiveReason(t *model.Trigger, env string) string {
-	if t.Type == model.TriggerAfter {
-		return AfterNotSupported
-	}
 	if env == "" || t.Environment == "" || t.Environment == env {
 		return ""
 	}
 	return fmt.Sprintf("for environment %s; this server runs %s", t.Environment, env)
 }
-
-// AfterNotSupported tells why a trigger of type after starts no runs (S74a, ADR 0035).
-const AfterNotSupported = "triggers of type after start no runs yet"
 
 // StartRequest describes a start of a trigger's target.
 type StartRequest struct {
@@ -125,6 +118,12 @@ type StartRequest struct {
 	CatchUp time.Time
 	// Respond answers the waiting caller (http with response: run; http.response).
 	Respond action.Responder
+	// Parent is the id of the run that started an after trigger (ADR 0035); empty for
+	// other types and when that run did not start.
+	Parent string
+	// Chain names the runs of a chain of after triggers before the new run, the first
+	// one first, e.g. ["workflow import", "pipeline load"] (after; MaxChain).
+	Chain []string
 }
 
 // Started is a run that Start has started.
@@ -240,14 +239,11 @@ func (s *Scheduler) Reload() {
 	for _, p := range problems {
 		s.opts.Warn(p.Error())
 	}
-	active, inactive, after := 0, 0, 0
+	active, inactive := 0, 0
 	for _, e := range s.entries {
 		switch {
 		case e.runs():
 			active++
-		case e.inactive == AfterNotSupported:
-			after++
-			s.opts.Warn(fmt.Sprintf("trigger %q: %s", e.t.Name, AfterNotSupported))
 		case e.inactive != "":
 			inactive++
 		}
@@ -269,10 +265,7 @@ func (s *Scheduler) Reload() {
 	if s.opts.Off {
 		s.opts.Log(fmt.Sprintf("triggers: off, %d loaded, none started", len(triggers)))
 	} else if len(triggers) > 0 || len(problems) > 0 {
-		msg := fmt.Sprintf("triggers: %d active, %d disabled, %d with problems", active, len(triggers)-active-inactive-after, len(problemFiles(problems)))
-		if after > 0 {
-			msg += fmt.Sprintf(", %d of type after (no runs yet)", after)
-		}
+		msg := fmt.Sprintf("triggers: %d active, %d disabled, %d with problems", active, len(triggers)-active-inactive, len(problemFiles(problems)))
 		if s.opts.Environment != "" {
 			msg += fmt.Sprintf(", %d for other environments (this server runs %s)", inactive, s.opts.Environment)
 		}
@@ -392,7 +385,7 @@ func (s *Scheduler) fire(e *entry, now time.Time) {
 		s.checkFolder(e, now)
 		return
 	}
-	s.start(e, now, nil, nil, time.Time{})
+	s.start(e, now, StartRequest{History: t.HistoryMode()}, nil)
 }
 
 // catchUp starts one run for the latest missed time of each cron trigger with catchUp:
@@ -427,7 +420,7 @@ func (s *Scheduler) catchUp(now time.Time) {
 			continue
 		}
 		if missed := latestMissed(t, last, now); !missed.IsZero() {
-			s.start(e, now, nil, nil, missed)
+			s.start(e, now, StartRequest{History: t.HistoryMode(), CatchUp: missed}, nil)
 		}
 	}
 }
@@ -472,8 +465,9 @@ func (s *Scheduler) dropEnded(e *entry) {
 // are the files the run is for (file triggers). A file trigger logs a skip or an
 // error only once while it repeats at each check. catchUp is the missed time a run
 // catches up; zero for a regular run.
-func (s *Scheduler) start(e *entry, now time.Time, params map[string]string, files []string, catchUp time.Time) bool {
+func (s *Scheduler) start(e *entry, now time.Time, req StartRequest, files []string) bool {
 	t := e.t
+	catchUp := req.CatchUp
 	s.dropEnded(e)
 	s.mu.Lock()
 	busy := len(e.active) > 0 && t.OverlapMode() == model.OverlapSkip
@@ -496,6 +490,9 @@ func (s *Scheduler) start(e *entry, now time.Time, params map[string]string, fil
 	default:
 		what += fmt.Sprintf(" for %d files", len(files))
 	}
+	if req.Parent != "" {
+		what += " after run " + req.Parent
+	}
 	f.Files = files
 	f.CatchUp = catchUp
 	if !catchUp.IsZero() {
@@ -505,7 +502,7 @@ func (s *Scheduler) start(e *entry, now time.Time, params map[string]string, fil
 	if busy {
 		f.Skipped = true
 		msg = fmt.Sprintf("trigger %q: skipped, the previous run %s is still running (overlap: skip)", t.Name, running)
-	} else if run, err := s.opts.Start(t, StartRequest{Params: params, History: t.HistoryMode(), CatchUp: catchUp}); err != nil {
+	} else if run, err := s.opts.Start(t, req); err != nil {
 		f.Error = err.Error()
 		msg = fmt.Sprintf("trigger %q: %s was not started: %v", t.Name, what, err)
 	} else {

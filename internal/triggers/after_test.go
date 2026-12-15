@@ -1,10 +1,11 @@
 package triggers
 
 import (
+	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
-	"time"
 
 	"github.com/runnelhq/runnel/internal/model"
 )
@@ -43,9 +44,7 @@ func TestCheckAfterTrigger(t *testing.T) {
 		t.Helper()
 		return CheckTrigger(tr, p, blocksOf(t, dir), nil, env)
 	}
-	// Valid: only the warning that after triggers start no runs yet.
-	errs := check(parse("ab", afterTrigger("a", "b", "")), "")
-	if errs.HasErrors() || len(errs) != 1 || !strings.Contains(errs.Error(), "triggers/ab.trigger.yaml:3:7: warning: triggers of type after start no runs yet") {
+	if errs := check(parse("ab", afterTrigger("a", "b", "")), ""); len(errs) != 0 {
 		t.Errorf("valid: %v", errs)
 	}
 	for _, c := range []struct{ name, src, env, want string }{
@@ -81,32 +80,153 @@ func TestCheckAfterTrigger(t *testing.T) {
 	}
 }
 
-// The server loads after triggers without starting runs yet (S74a) and says so; a
-// trigger in a cycle is left out with its problem.
-func TestSchedulerAfterNotYet(t *testing.T) {
+// jobFile is the file of the workflow job of setup.
+const jobFile = "workflows/job.workflow.yaml"
+
+// ended is a run of job that ended with status.
+func ended(id, status string, chain ...string) Ended {
+	return Ended{ID: id, Path: jobFile, Kind: "workflow", Name: "job", Status: status, Chain: chain}
+}
+
+// An ended run starts the after triggers that wait for its workflow and status, each
+// with the run as parent and the chain; triggers in a cycle, disabled ones and those of
+// another environment start nothing.
+func TestSchedulerAfter(t *testing.T) {
 	dir, f, s, now := setup(t, map[string]string{
-		"after.trigger.yaml": afterTrigger("job", "job2", ""),
-		"loop.trigger.yaml":  afterTrigger("job", "job", ""),
+		"done.trigger.yaml":   afterTrigger("job", "two", ""),
+		"failed.trigger.yaml": strings.Replace(afterTrigger("job", "three", ""), "  workflow: job\n", "  workflow: job\n  status: [failed, cancelled]\n", 1),
+		"off.trigger.yaml":    afterTrigger("job", "two", "enabled: false\n"),
+		"loop.trigger.yaml":   afterTrigger("job", "job", ""),
 	})
-	write(t, dir, "workflows/job2.workflow.yaml", simpleWorkflow)
+	write(t, dir, "workflows/two.workflow.yaml", simpleWorkflow)
+	write(t, dir, "workflows/three.workflow.yaml", simpleWorkflow)
 	s.Reload()
-	infos := s.List()
-	if len(infos) != 1 || infos[0].Name != "after" || infos[0].Inactive != AfterNotSupported || infos[0].Schedule != "after workflow job (succeeded)" {
-		t.Fatalf("triggers %+v", infos)
-	}
-	if probs := s.Problems(); len(probs) != 1 || !strings.Contains(probs[0].Error(), "loop.trigger.yaml:6:13: runs would start each other without end: workflow job → workflow job") {
+	if probs := s.Problems(); len(probs) != 1 || !strings.Contains(probs.Error(), "loop.trigger.yaml:6:13: runs would start each other without end: workflow job → workflow job") {
 		t.Errorf("problems %v", probs)
 	}
+	for _, info := range s.List() {
+		if info.Inactive != "" || !info.Next.IsZero() {
+			t.Errorf("trigger %+v", info)
+		}
+	}
+	// No time: Tick starts nothing.
 	if !s.Tick(*now).IsZero() || f.count() != 0 {
-		t.Errorf("runs %d", f.count())
+		t.Fatalf("runs %d", f.count())
 	}
-	*now = now.Add(time.Hour)
-	s.Tick(*now)
-	if f.count() != 0 {
-		t.Errorf("runs %d", f.count())
+
+	s.RunEnded(ended("r1", "succeeded"))
+	if f.count() != 1 || f.started[0] != "done" {
+		t.Fatalf("started %v", f.started)
 	}
-	if !slices.ContainsFunc(f.logs, func(l string) bool { return l == `trigger "after": triggers of type after start no runs yet` }) ||
-		!slices.ContainsFunc(f.logs, func(l string) bool { return strings.HasSuffix(l, ", 1 of type after (no runs yet)") }) {
+	if r := f.requests[0]; r.Parent != "r1" || !slices.Equal(r.Chain, []string{"workflow job"}) || r.History != model.HistoryAll {
+		t.Errorf("request %+v", r)
+	}
+	if !slices.Contains(f.logs, `trigger "done": started workflow two after run r1, run run-1`) {
 		t.Errorf("logs %q", f.logs)
+	}
+	// Another file, or a status the triggers do not wait for: nothing.
+	s.RunEnded(Ended{ID: "r2", Path: "workflows/two.workflow.yaml", Kind: "workflow", Name: "two", Status: "succeeded"})
+	if f.count() != 1 {
+		t.Fatalf("started %v", f.started)
+	}
+	// overlap: skip, the run of done is still running.
+	s.RunEnded(ended("r3", "succeeded"))
+	if f.count() != 1 || !slices.Contains(f.logs, `trigger "done": skipped, the previous run run-1 is still running (overlap: skip)`) {
+		t.Fatalf("started %v, logs %q", f.started, f.logs)
+	}
+	// failed and cancelled start "failed"; a run that did not start has no id.
+	s.RunEnded(ended("", "failed"))
+	s.RunEnded(ended("r5", "cancelled"))
+	if f.count() != 2 || f.started[1] != "failed" || f.requests[1].Parent != "" {
+		t.Fatalf("started %v, requests %+v", f.started, f.requests)
+	}
+	if !slices.Contains(f.logs, `trigger "failed": skipped, the previous run run-2 is still running (overlap: skip)`) {
+		t.Errorf("logs %q", f.logs)
+	}
+	// Off: nothing starts.
+	s.opts.Off = true
+	f.running = map[string]bool{}
+	s.RunEnded(ended("r6", "succeeded"))
+	if f.count() != 2 {
+		t.Errorf("started %v", f.started)
+	}
+}
+
+// Several triggers on the same run each start their target (ADR 0035), each after its
+// own overlap; runs of the same workflow that end at the same time start one run of a
+// trigger with overlap: skip.
+func TestSchedulerAfterSeveral(t *testing.T) {
+	dir, f, s, _ := setup(t, map[string]string{
+		"a.trigger.yaml": afterTrigger("job", "two", ""),
+		"b.trigger.yaml": afterTrigger("job", "two", "") + "  overlap: allow\n",
+	})
+	write(t, dir, "workflows/two.workflow.yaml", simpleWorkflow)
+	s.Reload()
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Go(func() { s.RunEnded(ended(fmt.Sprintf("r%d", i), "succeeded")) })
+	}
+	wg.Wait()
+	counts := map[string]int{}
+	for _, name := range f.started {
+		counts[name]++
+	}
+	if counts["a"] != 1 || counts["b"] != 8 {
+		t.Errorf("started %v", counts)
+	}
+}
+
+// A chain of after triggers has at most MaxChain runs: the run that would be the
+// eleventh does not start, and the log names the chain.
+func TestSchedulerAfterChain(t *testing.T) {
+	dir, f, s, _ := setup(t, map[string]string{"next.trigger.yaml": afterTrigger("job", "two", "")})
+	write(t, dir, "workflows/two.workflow.yaml", simpleWorkflow)
+	s.Reload()
+	chain := func(n int) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = fmt.Sprintf("workflow w%d", i+1)
+		}
+		return out
+	}
+	// The run of job is the ninth; two is the tenth.
+	s.RunEnded(ended("r9", "succeeded", chain(8)...))
+	if f.count() != 1 || len(f.requests[0].Chain) != 9 || f.requests[0].Chain[8] != "workflow job" {
+		t.Fatalf("started %v, requests %+v", f.started, f.requests)
+	}
+	f.running = map[string]bool{}
+	s.RunEnded(ended("r10", "succeeded", chain(9)...))
+	if f.count() != 1 {
+		t.Fatalf("started %v", f.started)
+	}
+	want := `trigger "next": workflow two was not started: a chain of after triggers has at most 10 runs: workflow w1 → workflow w2 → workflow w3 → workflow w4 → workflow w5 → workflow w6 → workflow w7 → workflow w8 → workflow w9 → workflow job → workflow two`
+	if !slices.Contains(f.logs, want) {
+		t.Errorf("logs %q", f.logs)
+	}
+	if last := s.List()[0].Last; last == nil || !strings.HasPrefix(last.Error, "a chain of after triggers has at most 10 runs") {
+		t.Errorf("last %+v", last)
+	}
+}
+
+// BenchmarkRunEnded measures the path of each ended run of the server (ADR 0035): the
+// search for after triggers that wait for it, among 50 triggers that do not.
+func BenchmarkRunEnded(b *testing.B) {
+	triggers := map[string]string{}
+	for i := range 50 {
+		triggers[fmt.Sprintf("t%d.trigger.yaml", i)] = afterTrigger("other", "job", "")
+	}
+	dir, f, s, _ := setup(b, triggers)
+	write(b, dir, "workflows/other.workflow.yaml", simpleWorkflow)
+	s.Reload()
+	if len(s.List()) != 50 || len(s.Problems()) != 0 {
+		b.Fatalf("triggers %d, problems %v", len(s.List()), s.Problems())
+	}
+	r := ended("r1", "succeeded")
+	b.ReportAllocs()
+	for b.Loop() {
+		s.RunEnded(r)
+	}
+	if f.count() != 0 {
+		b.Fatalf("started %d", f.count())
 	}
 }

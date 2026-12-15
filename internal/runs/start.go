@@ -52,6 +52,13 @@ func (m *Manager) newID() (string, error) {
 type Pending struct {
 	// History is all (default), errors or none: which ended runs are kept (S38b2, ADR 0026).
 	History string
+	// After is set for runs of the triggers of the server: when they end, they start the
+	// after triggers that wait for them (ADR 0035, Manager.OnAfter). Runs of the editor
+	// and error workflows start none.
+	After bool
+	// Chain names the runs of a chain of after triggers before this one, the first one
+	// first (triggers.StartRequest.Chain).
+	Chain   []string
 	id      string
 	run     Run
 	env     *model.Environment
@@ -144,7 +151,7 @@ func (m *Manager) PreparePipelineRun(path string, spec prepare.PipelineSpec) (*P
 	}
 	return &Pending{History: spec.History, id: id, env: p.Env, steps: steps, hash: fileHash(spec.Data),
 		run: Run{ID: id, Path: path, Kind: "pipeline", Name: p.Pipeline.Name, Params: prepare.StartParams(spec.TriggerParams, spec.Params), Trigger: spec.Trigger, Client: spec.Client,
-			CatchUp: timeOrNil(spec.CatchUp), LinkRows: make([]int64, len(p.Pipeline.Links))},
+			Parent: spec.Parent, CatchUp: timeOrNil(spec.CatchUp), LinkRows: make([]int64, len(p.Pipeline.Links))},
 		lim:     limitsOf(p.Project, 0),
 		onError: onErrorOf(spec.Trigger, spec.NoOnError, p.Project, p.Pipeline.Settings.OnError, path),
 		start:   func(ctx context.Context) { p.Runner.Run(ctx) }}, p, nil
@@ -165,7 +172,8 @@ func (m *Manager) add(p *Pending) (Run, error) {
 	if p.env != nil {
 		run.Environment = p.env.Name
 	}
-	e := &entry{run: run, byID: map[string]*ActionState{}, cancel: cancel, history: p.History, hash: p.hash, onError: p.onError, done: make(chan struct{})}
+	e := &entry{run: run, byID: map[string]*ActionState{}, cancel: cancel, history: p.History, hash: p.hash, onError: p.onError,
+		after: p.After, chain: p.Chain, done: make(chan struct{})}
 	for _, st := range p.steps {
 		s := &ActionState{ID: st[0], Type: st[1], Status: StatusPending}
 		e.actions = append(e.actions, s)
@@ -207,12 +215,19 @@ func (m *Manager) add(p *Pending) (Run, error) {
 		if onFailed != nil && failed {
 			f = FailureOf(detailOf(e), e.onError)
 		}
+		onAfter := m.onAfter
+		if !e.after {
+			onAfter = nil
+		}
 		m.mu.Unlock()
 		if onEnd != nil && kept {
 			onEnd(run)
 		}
 		if onFailed != nil && failed {
 			onFailed(f)
+		}
+		if onAfter != nil {
+			onAfter(run, e.chain)
 		}
 	})
 	return out, nil

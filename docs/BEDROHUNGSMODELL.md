@@ -102,7 +102,7 @@ Rechners, physischer Zugriff.
 | Fremde Dateien starten | Unter-Workflows, -Pipelines, Ziele von Triggern und Fehler-Workflows nur über ihren Namen (Muster `^[a-z][a-z0-9-]*$`, keine Pfade mit `..` oder absolute Pfade; [ADR 0032](adr/0032-einheitliche-dateien-und-namen.md)) und nur aus dem Projekt; dynamisch nur mit `allowedTargets` (Muster für Namen) ([ADR 0008](adr/0008-ausfuehrungsvarianten.md), [ADR 0021](adr/0021-unter-pipelines.md)) |
 | Argumente für Programme | `shell.run` ohne Shell; das Programm nimmt nur Variablen, keine Ausdrücke; Batch-Argumente werden geprüft (`internal/proc`) |
 | Weitergabe an den Fehler-Workflow | nur feste, maskierte Werte, keine Parameter des fehlgeschlagenen Laufs ([ADR 0027](adr/0027-fehler-workflow.md)) |
-| Kettenreaktion über `after`-Trigger | Kreise sind beim Prüfen und Laden der Trigger ein Fehler, Tiefe einer Kette zur Laufzeit höchstens 10; Starts nur über die Grenzen des Servers und `overlap`; `trigger.run` nur als Daten, `error` maskiert ([ADR 0035](adr/0035-trigger-nach-lauf.md), umgesetzt mit S74) |
+| Kettenreaktion über `after`-Trigger | Kreise sind beim Prüfen und Laden der Trigger ein Fehler, Tiefe einer Kette zur Laufzeit höchstens 10; Starts nur über die Grenzen des Servers und `overlap`; `trigger.run` nur als Daten, `error` maskiert ([ADR 0035](adr/0035-trigger-nach-lauf.md); Kreise seit S74a, Tiefe und Grenzen seit S74b, `trigger.run` mit S74c; `internal/triggers/after.go`, `check.go`) |
 
 ### 4.4 Programme und Skripte
 
