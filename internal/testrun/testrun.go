@@ -13,8 +13,10 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
+	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/runs/prepare"
@@ -42,11 +44,16 @@ type Options struct {
 	Env string
 	// Registry holds the transform types; those of the plugins are added.
 	Registry *transform.Registry
+	// Actions holds the action types for tests of workflows; those of the plugins and the
+	// composite actions of the project are added.
+	Actions *action.Registry
 	// Secrets is the local secret store; secrets are only read for transforms that run
 	// for real (allowExternal).
 	Secrets model.LocalSecrets
-	// Observer receives the events of the run, e.g. for the log; nil: none.
+	// Observer receives the events of the run of a pipeline, e.g. for the log; nil: none.
 	Observer func(pipeline.Event)
+	// WorkflowObserver receives the events of the run of a workflow; nil: none.
+	WorkflowObserver func(workflow.Event)
 }
 
 // Result is the outcome of a test.

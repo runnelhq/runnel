@@ -287,3 +287,24 @@ Bei der Umsetzung (`internal/testrun/update.go`, `internal/yamledit/test_records
   `…, <n> updated`; in `--json` je Test `updated` (`transform`, `file`) und die Summe `updated`. Ein Test, dessen
   Erwartung geschrieben wurde, bleibt `failed`, zählt aber für den Exit-Code nicht: `0`, wenn alle übrigen bestanden
   haben. Scheitert das Schreiben, ist der Test `error` mit „--update: …“.
+
+## Nachtrag 2026-12-15 (S117b1): Tests von Workflows im Kern
+
+Bei der Umsetzung (`internal/testrun/workflow.go`, `internal/testrun/runcompare.go`) präzisiert; `runnel test` führt
+Workflow-Tests erst mit S117b2 aus:
+
+- **Austausch:** Der Workflow wird wie bei `runnel run` vorbereitet (`prepare.Spec.Rewrite`); ein Schritt unter `mocks`
+  bekommt vor dem Start den Typ `core.test-mock`, der statt der Action `output` zurückgibt oder mit `error` scheitert.
+  Feldprüfung, Secrets und Connections des ersetzten Schritts entfallen. `core.start`, `core.success` und `core.abort`
+  lassen sich nicht ersetzen; ein Schritt darf nicht zugleich unter `mocks` und `allowExternal` stehen. Aufgerufene
+  Workflows laufen unverändert.
+- **Wirkung nach außen:** Zusammengesetzte Actions wirken nur dann nicht nach außen, wenn alle Schritte ihres Inhalts
+  es nicht tun (rekursiv); Aufrufe von Workflows oder Pipelines im Inhalt zählen vorsichtshalber als „nach außen“,
+  ebenso Bausteine mit Fehlern oder Kreisen. Im Katalog steht `external` entsprechend. `core.run-workflow` und
+  `core.run-pipeline` mit festem Namen wirken nach außen, wenn ein Schritt bzw. Transform der aufgerufenen Datei es tut.
+- **Vergleich:** `status` vergleicht `success` mit einem erfolgreichen Lauf, sonst `failed`. Ein Output vom Typ `text`
+  (Standard) passt zu einer Zahl oder einem Wahrheitswert der Testdatei, wenn der Text denselben Wert hat (`"3"` zu
+  `3`). Eine Bedingung unter `outputs` sieht den Output als `value` beliebigen Typs. `ran` heißt: der Schritt endete
+  erfolgreich oder gescheitert; `skipped`: er wurde übersprungen. Ein Schritt ohne Ereignis gilt als `not reached`.
+- **Unterschiede:** die Arten `status`, `output`, `not ran` und `not skipped`, mit `step` statt `transform` und `row`.
+

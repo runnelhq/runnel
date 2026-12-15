@@ -1,6 +1,7 @@
 package composite
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"slices"
@@ -152,5 +153,38 @@ func TestLoadInternal(t *testing.T) {
 	if len(got) != 2 || !strings.Contains(got.Error(), "project.helper is internal; only composite actions of the project can use it") ||
 		!strings.Contains(got.Error(), "type project.helper is not allowed in a composite action of a plugin; a plugin does not depend on the project") {
 		t.Errorf("errors %v", got)
+	}
+}
+
+// TestLoadReach: a composite action acts outside the run if a step of its content does,
+// also through other composite actions; one used twice stays inside.
+func TestLoadReach(t *testing.T) {
+	with := map[string]string{"core.log": "{ message: hi }", "file.read": "{ path: a.txt }", "core.run-workflow": "{ workflow: w }"}
+	step := func(label string, types ...string) string {
+		s := "label: " + label + "\nactions:\n  - { id: start, type: core.start }\n"
+		links := ""
+		for i, typ := range types {
+			id := "s" + strconv.Itoa(i)
+			s += "  - { id: " + id + ", type: " + typ + ", with: " + cmp.Or(with[typ], "{}") + " }\n"
+			links += "  - { from: start, to: " + id + " }\n"
+		}
+		return s + "links:\n" + links
+	}
+	blocks := project(t, map[string]string{
+		"log.action.yaml":   step("Log", "core.log"),
+		"twice.action.yaml": step("Twice", "project.log", "project.log"),
+		"read.action.yaml":  step("Read", "file.read"),
+		"outer.action.yaml": step("Outer", "project.twice", "project.read"),
+		"call.action.yaml":  step("Call", "core.run-workflow"),
+	})
+	reg, errs, err := Load(actions.Builtin(), blocks)
+	if err != nil || len(errs) > 0 {
+		t.Fatal(err, errs)
+	}
+	for typ, external := range map[string]bool{"project.log": false, "project.twice": false, "project.read": true, "project.outer": true, "project.call": true} {
+		d, ok := reg.Lookup(typ)
+		if !ok || d.Reach.External() != external {
+			t.Errorf("%s: external %v, want %v", typ, d.Reach.External(), external)
+		}
 	}
 }

@@ -20,7 +20,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Merkmal `external` im Katalog:** `runnel catalog --json` und `/catalog` kennzeichnen Actions und Transforms, die
   nach außen wirken (Dateien, Netz, Datenbanken, Programme), mit `"external": true`, Quellen aus einer Datei mit
   `"fileSource": true`. Plugins können in `describe` `"external": false` angeben; ohne Angabe gelten ihre Typen als
-  „nach außen“. Grundlage für Tests von Pipelines und Workflows (ADR 0033, #701).
+  „nach außen“. Grundlage für Tests von Pipelines und Workflows (ADR 0033, #701). Zusammengesetzte Actions gelten
+  nur als „nach außen“, wenn ein Schritt ihres Inhalts es ist (#710).
 - **Eigene Actions aus Bausteinen:** Eine Datei `<name>.action.yaml` im Projekt fasst wiederkehrende Schritte zu einer
   Action zusammen – mit eigenen Feldern unter `with:`, Ergebnissen (`outputs`), Hilfe und Kategorie. Workflows rufen
   sie als `project.<name>` auf; im Editor steht sie in Palette und Reference und hat ein Formular wie eine eingebaute

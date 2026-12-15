@@ -61,6 +61,7 @@ func LoadActions(base *action.Registry, cs []*model.CompositeAction, origin Orig
 	for _, typ := range sortedKeys(l.types) {
 		errs = append(errs, l.check(typ, base, done)...)
 	}
+	l.base = base
 	reg = base.With(l.definitions(), nil) // with the final state of broken
 	return reg, errs
 }
@@ -70,6 +71,9 @@ type loader struct {
 	broken map[string]bool
 	reg    func() *action.Registry
 	origin Origin
+	// base is the registry without the composite actions; set when they are checked, for
+	// the reach of their content.
+	base *action.Registry
 }
 
 // definitions returns the action types of the composite actions; those with errors (in
@@ -83,6 +87,7 @@ func (l *loader) definitions() []action.Definition {
 			d = withCodeDir(d, l.origin.Dir)
 		}
 		d.Plugin = l.origin.Plugin
+		d.Reach = l.reach(typ, map[string]bool{})
 		d.File = l.origin.FileOf(c)
 		if l.broken[typ] {
 			d.New = func(map[string]any) (action.Action, error) {
@@ -92,6 +97,29 @@ func (l *loader) definitions() []action.Definition {
 		defs = append(defs, d)
 	}
 	return defs
+}
+
+// reach is the reach of a composite action by its content (ADR 0033, section 3): inside
+// the run if every step is, otherwise outside. Calls of workflows or pipelines in the
+// content count as outside, as do types that are unknown or in a circle.
+func (l *loader) reach(typ string, seen map[string]bool) action.Reach {
+	if l.base == nil || l.broken[typ] || seen[typ] {
+		return action.Outside
+	}
+	seen[typ] = true
+	defer delete(seen, typ) // only the path is a circle, not a type used twice
+	for _, a := range l.types[typ].Actions {
+		if _, ok := l.types[a.Type]; ok {
+			if l.reach(a.Type, seen) != action.Inside {
+				return action.Outside
+			}
+			continue
+		}
+		if d, ok := l.base.Lookup(a.Type); !ok || d.Reach != action.Inside {
+			return action.Outside
+		}
+	}
+	return action.Inside
 }
 
 // FileOf returns the file of the composite action c of a plugin relative to the project

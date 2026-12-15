@@ -78,6 +78,12 @@ type Spec struct {
 	// secretstore.Source(secretstore.User), or that of the Windows service; passed on to
 	// called workflows and pipelines. nil: the store local is not available.
 	Secrets model.LocalSecrets
+	// Rewrite replaces parts of the workflow before the run, as a test does (ADR 0033): it
+	// returns the workflow to run and the registry with the types it uses. It is called
+	// after the checks of the file, so that their messages refer to the file; secrets and
+	// connections are then resolved only for the steps that run. Called workflows are not
+	// rewritten. nil: none.
+	Rewrite func(w *model.Workflow, reg *action.Registry) (*model.Workflow, *action.Registry, error)
 
 	// blocks are the building blocks the names of calls refer to (ADR 0032): those of
 	// the project, or without a project those in the folder of the file. Found once per
@@ -150,6 +156,12 @@ func Prepare(spec Spec) (*Prepared, error) {
 		return p, diags
 	}
 	p.Warnings = diags
+	if spec.Rewrite != nil {
+		if w, spec.Registry, err = spec.Rewrite(w, spec.Registry); err != nil {
+			return p, err
+		}
+		p.Workflow = w
+	}
 
 	if p.Project, p.Env, err = scope(spec.ProjectDir, spec.blocks, spec.Env, spec.Name); err != nil {
 		return p, err

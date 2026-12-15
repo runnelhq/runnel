@@ -12,13 +12,22 @@ import (
 	"github.com/runnelhq/runnel/internal/record"
 )
 
-// Kinds of differences.
+// Kinds of differences of a pipeline test.
 const (
 	DiffValue        = "value"
 	DiffMissing      = "missing record"
 	DiffExtra        = "extra record"
 	DiffMissingField = "missing field"
 	DiffExtraField   = "extra field"
+)
+
+// Kinds of differences of a workflow test: the status of the run, an output (Field
+// names it) and a step of ran or skipped (Step names it, Got is how it ended).
+const (
+	DiffStatus     = "status"
+	DiffOutput     = "output"
+	DiffNotRan     = "not ran"
+	DiffNotSkipped = "not skipped"
 )
 
 // MaxDiffs is the largest number of differences kept per test; the comparison goes on
@@ -32,12 +41,14 @@ const maxPairs = 1000
 // Diff is a difference between the expected records of a transform and those it passed
 // on (ADR 0033, section 4).
 type Diff struct {
-	Transform string `json:"transform"`
+	// Transform and Row are given for pipelines, Step for the path of a workflow.
+	Transform string `json:"transform,omitempty"`
 	// Row is the number of the record, from 1: of the expected one, or of the one passed
 	// on for an extra record.
-	Row  int    `json:"row"`
+	Row  int    `json:"row,omitempty"`
+	Step string `json:"step,omitempty"`
 	Kind string `json:"kind"`
-	// Field is the field of a difference in a value or a field.
+	// Field is the field of a difference in a value or a field, or the name of an output.
 	Field string `json:"field,omitempty"`
 	// Expected and Got are null where the kind has no value, e.g. Got of a missing record.
 	Expected any `json:"expected"`
