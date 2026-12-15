@@ -1,6 +1,6 @@
 # ADR 0035: Trigger nach einem anderen Lauf
 
-- **Status:** Vorgeschlagen
+- **Status:** Angenommen
 - **Datum:** 2026-12-15
 - **Bezug:** [ADR 0006 – Ausdruckssprache](0006-ausdruckssprache.md), [ADR 0017 – Sub-Workflows](0017-sub-workflows.md),
   [ADR 0018 – HTTP-Trigger](0018-http-trigger.md), [ADR 0026 – Run-Historie](0026-run-historie.md),
@@ -172,7 +172,7 @@ nach ADR 0029: Warnung von `validate`, Hinweis in Doku und CHANGELOG unter „Ab
 
 ## Abstimmung
 
-Entscheidungen aus #491 (2026-12-12 und 2026-12-13). Noch offen für die Abstimmung des Entwurfs:
+Entscheidungen aus #491 (2026-12-12 und 2026-12-13). In der Abstimmung des Entwurfs (#724, 2026-12-15) bestätigt:
 
-- `trigger.run.counts` für Pipelines (Name und Form der Zähler).
-- `trigger` auch in Pipelines als Ziel (Vorschlag: ja, wie `run`).
+- Pipelines liefern `trigger.run.counts` mit den Zählern je Transform (`read`, `written`, `errors`).
+- `trigger` steht auch in Pipelines als Ziel zur Verfügung, wie `run`.

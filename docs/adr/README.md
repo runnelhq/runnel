@@ -36,7 +36,7 @@
 | [0032](0032-einheitliche-dateien-und-namen.md) | Einheitliche Dateien und Namen der Bausteine | Angenommen |
 | [0033](0033-tests-workflows-pipelines.md) | Tests für Workflows und Pipelines | Angenommen |
 | [0034](0034-zusammengesetzte-bausteine.md) | Zusammengesetzte Bausteine (Actions und Transforms aus YAML, aus Projekt und Plugins) | Angenommen |
-| [0035](0035-trigger-nach-lauf.md) | Trigger nach einem anderen Lauf (`after`) | Vorgeschlagen |
+| [0035](0035-trigger-nach-lauf.md) | Trigger nach einem anderen Lauf (`after`) | Angenommen |
 
 ## Wann eine ADR?
 
