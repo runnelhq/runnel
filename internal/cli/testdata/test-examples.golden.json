@@ -1,0 +1,60 @@
+{
+  "tests": [
+    {
+      "file": "examples/tests/tests/large-orders.test.yaml",
+      "name": "large-orders",
+      "target": {
+        "kind": "pipeline",
+        "name": "orders"
+      },
+      "status": "passed",
+      "durationMs": 0
+    },
+    {
+      "file": "examples/tests/tests/read-file.test.yaml",
+      "name": "read-file",
+      "target": {
+        "kind": "pipeline",
+        "name": "orders"
+      },
+      "status": "passed",
+      "durationMs": 0
+    },
+    {
+      "file": "examples/tests/tests/wrong-gross.test.yaml",
+      "name": "wrong-gross",
+      "target": {
+        "kind": "pipeline",
+        "name": "orders"
+      },
+      "status": "failed",
+      "durationMs": 0,
+      "diffs": [
+        {
+          "transform": "write",
+          "row": 1,
+          "kind": "value",
+          "field": "gross",
+          "expected": 180,
+          "got": 178.5
+        },
+        {
+          "transform": "write",
+          "row": 2,
+          "kind": "extra record",
+          "expected": null,
+          "got": {
+            "amount": 100,
+            "customer": "Dee",
+            "gross": 119,
+            "nr": 4
+          }
+        }
+      ],
+      "diffCount": 2
+    }
+  ],
+  "passed": 2,
+  "failed": 1,
+  "errors": 0
+}

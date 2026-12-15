@@ -1,0 +1,13 @@
+# Passes: the pipeline orders reads tests/data/orders.csv instead of data/orders.csv,
+# and the records that reach "write" are compared with tests/data/large-orders.csv
+# (in this order); out/large-orders.csv is not written.
+kind: Test
+apiVersion: runnel/v1
+description: Keeps orders from 100 and adds the gross amount
+pipeline: orders
+inputs:
+  read:
+    file: tests/data/orders.csv
+expect:
+  write:
+    file: tests/data/large-orders.csv

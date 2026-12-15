@@ -38,9 +38,10 @@ type Diff struct {
 	Row  int    `json:"row"`
 	Kind string `json:"kind"`
 	// Field is the field of a difference in a value or a field.
-	Field    string `json:"field,omitempty"`
-	Expected any    `json:"expected,omitempty"`
-	Got      any    `json:"got,omitempty"`
+	Field string `json:"field,omitempty"`
+	// Expected and Got are null where the kind has no value, e.g. Got of a missing record.
+	Expected any `json:"expected"`
+	Got      any `json:"got"`
 }
 
 // comparison compares the records of one transform.

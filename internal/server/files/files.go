@@ -146,7 +146,11 @@ func sortTree(e *Entry) {
 // Kind classifies a project file by its path: building blocks by the ending of the
 // file name (ADR 0032), project.yaml only in the project folder, then by extension.
 func Kind(p string) string {
-	if kind := model.KindOf(p); kind != "" {
+	switch kind := model.KindOf(p); kind {
+	case "":
+	case model.KindTest:
+		return "other" // the editor opens tests as text until it knows them (ADR 0033)
+	default:
 		return strings.ToLower(kind) // by the ending of the file name (ADR 0032)
 	}
 	switch {

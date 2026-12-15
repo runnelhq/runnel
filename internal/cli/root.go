@@ -29,7 +29,7 @@ func NewRootCommand(out, errOut io.Writer) *cobra.Command {
 	root.SetErr(errOut)
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
 
-	root.AddCommand(newVersionCommand(), newInitCommand(), newValidateCommand(), newRunCommand(), newCatalogCommand(), newServeCommand(), newTriggersCommand(), newRunsCommand(), newServiceCommand(), newSchemaCommand(), newPluginsCommand(), newHealthCommand(), newSecretCommand())
+	root.AddCommand(newVersionCommand(), newInitCommand(), newValidateCommand(), newRunCommand(), newCatalogCommand(), newServeCommand(), newTriggersCommand(), newRunsCommand(), newServiceCommand(), newSchemaCommand(), newPluginsCommand(), newHealthCommand(), newSecretCommand(), newTestCommand())
 	wrapArgs(root)
 	return root
 }

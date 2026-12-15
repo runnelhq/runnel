@@ -1,0 +1,16 @@
+# Fails on purpose: the expected gross amount of Bob is wrong, and Dee is not expected.
+# runnel test shows each difference with transform, row and field.
+kind: Test
+apiVersion: runnel/v1
+description: Shows the differences of a test that fails
+pipeline: orders
+inputs:
+  read:
+    records:
+      - { nr: 1, customer: Ada, amount: 50 }
+      - { nr: 2, customer: Bob, amount: 150 }
+      - { nr: 4, customer: Dee, amount: 100 }
+expect:
+  write:
+    records:
+      - { nr: 2, customer: Bob, amount: 150, gross: 180 }

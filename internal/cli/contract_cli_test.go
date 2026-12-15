@@ -16,6 +16,7 @@ import (
 	"github.com/runnelhq/runnel/internal/secretstore"
 	"github.com/runnelhq/runnel/internal/server/health"
 	"github.com/runnelhq/runnel/internal/server/project"
+	"github.com/runnelhq/runnel/internal/testrun"
 	"github.com/runnelhq/runnel/internal/version"
 )
 
@@ -88,6 +89,16 @@ func TestCLIOutputGoldens(t *testing.T) {
 			Types: []pluginType{{Type: "graph.send", Kind: "action", Description: "Sends a message"}},
 			Composite: &composite.Usage{Types: []string{"core.start", "http.request", "shell.run"},
 				Highlighted: []string{"shell.run"}, Hosts: []string{"graph.microsoft.com"}, CallerHosts: true, Files: 2}}}},
+		// runnel test --json: a test that failed with differences and one with problems in files.
+		"cli-test.golden.json": testReport{Tests: []testOutcome{
+			{File: "tests/orders.test.yaml", Name: "orders", Target: &testTarget{Kind: "pipeline", Name: "orders"},
+				Status: testrun.Failed, DurationMs: 120, Error: "the pipeline failed: transform \"write\" failed",
+				Diffs:     []testrun.Diff{{Transform: "write", Row: 2, Kind: testrun.DiffValue, Field: "amount", Expected: 150, Got: 151}},
+				DiffCount: 3},
+			{File: "tests/bad.test.yaml", Status: testrun.Error, Error: "1 problem in files",
+				Problems: []runProblem{{File: "tests/bad.test.yaml", Line: 4, Column: 3, Path: "$.inputs.read",
+					Severity: "error", Message: "pipeline \"orders\" has no transform \"read\""}}},
+		}, Passed: 1, Failed: 1, Errors: 1},
 		"cli-service-install.golden.json": installResult{Name: "runnel", Project: `D:\flows`, Created: true, Changed: true,
 			Changes: []string{"account"}, Restarted: true, State: "running"},
 		"cli-service-status.golden.json": serviceStatus{Name: "runnel", DisplayName: "Runnel", Description: "Runnel triggers",
@@ -114,6 +125,7 @@ func TestCLIOutputGoldensComplete(t *testing.T) {
 		{"cli-runs-detail.golden.json", runs.Detail{}},
 		{"cli-health.golden.json", health.Report{}},
 		{"cli-version.golden.json", version.Info{}},
+		{"cli-test.golden.json", testReport{}},
 		{"cli-service-install.golden.json", installResult{}},
 		{"cli-service-status.golden.json", serviceStatus{}},
 	} {

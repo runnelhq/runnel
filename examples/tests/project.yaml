@@ -1,0 +1,7 @@
+# Tests of pipelines (ADR 0033). Run them with:
+#   runnel test examples/tests
+# large-orders and read-file pass; wrong-gross fails on purpose to show the differences.
+kind: Project
+apiVersion: runnel/v1
+name: tests
+description: A pipeline with tests that pass and one that fails on purpose

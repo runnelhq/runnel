@@ -99,7 +99,7 @@ links:
 
 func TestValidateNoFiles(t *testing.T) {
 	code, _, errOut := run(t, "validate", t.TempDir())
-	if code != exitUsage || !strings.Contains(errOut, "no workflow, pipeline, trigger or action files (*.workflow.yaml, *.pipeline.yaml, *.trigger.yaml, *.action.yaml)") {
+	if code != exitUsage || !strings.Contains(errOut, "no workflow, pipeline, trigger, action or test files (*.workflow.yaml, *.pipeline.yaml, *.trigger.yaml, *.action.yaml, *.test.yaml)") {
 		t.Errorf("exit code %d, stderr %q", code, errOut)
 	}
 

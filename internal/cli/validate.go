@@ -40,7 +40,9 @@ func newValidateCommand() *cobra.Command {
 			"Trigger files (*" + model.TriggerEnding + " in a project) are checked for invalid fields and schedules,\n" +
 			"missing targets and environments, and parameters the target does not declare.\n" +
 			"Composite actions (*" + model.ActionEnding + " in a project) are checked for invalid fields,\n" +
-			"their content against the action types, circles and fixed paths.\n\n" +
+			"their content against the action types, circles and fixed paths.\n" +
+			"Test files (*" + model.TestEnding + " in a project) are checked for invalid fields, a missing target,\n" +
+			"transforms the target does not have and files of test data that do not exist.\n\n" +
 			"Paths can be files or directories; directories are searched recursively.\n" +
 			"Without a path, the current directory is checked.\n\n" +
 			"The project (project.yaml in the workflow's directory or above) and its environments\n" +
@@ -73,8 +75,8 @@ func validate(cmd *cobra.Command, args []string, opts validateOptions) error {
 		return err
 	}
 	if len(files) == 0 {
-		return fmt.Errorf("no workflow, pipeline, trigger or action files (*%s, *%s, *%s, *%s) found in %s",
-			workflowSuffix, pipelineSuffix, model.TriggerEnding, model.ActionEnding, strings.Join(args, ", "))
+		return fmt.Errorf("no workflow, pipeline, trigger, action or test files (*%s, *%s, *%s, *%s, *%s) found in %s",
+			workflowSuffix, pipelineSuffix, model.TriggerEnding, model.ActionEnding, model.TestEnding, strings.Join(args, ", "))
 	}
 	v := &validator{out: cmd.OutOrStdout(), opts: opts, params: params, projects: map[string]*model.Project{}, blocks: map[string]*model.Blocks{}, composites: map[string]model.Errors{},
 		registry: actions.Builtin(), transforms: transforms.Builtin()}
@@ -109,7 +111,7 @@ func (v *validator) run(files []string) error {
 		}
 		v.duplicate(file)
 	}
-	var workflows, pipelines, triggers, actionFiles int
+	var workflows, pipelines, triggers, actionFiles, tests int
 	for _, f := range files {
 		switch {
 		case strings.HasSuffix(f, pipelineSuffix):
@@ -118,6 +120,8 @@ func (v *validator) run(files []string) error {
 			triggers++
 		case isActionFile(f):
 			actionFiles++
+		case isTestFile(f):
+			tests++
 		default:
 			workflows++
 		}
@@ -126,7 +130,7 @@ func (v *validator) run(files []string) error {
 	for _, c := range []struct {
 		n    int
 		noun string
-	}{{workflows, "workflow file"}, {pipelines, "pipeline file"}, {triggers, "trigger file"}, {actionFiles, "action file"}} {
+	}{{workflows, "workflow file"}, {pipelines, "pipeline file"}, {triggers, "trigger file"}, {actionFiles, "action file"}, {tests, "test file"}} {
 		if c.n > 0 {
 			parts = append(parts, plural(c.n, c.noun))
 		}
@@ -153,6 +157,9 @@ func (v *validator) file(file string) error {
 	}
 	if isActionFile(file) {
 		return v.action(file)
+	}
+	if isTestFile(file) {
+		return v.test(file)
 	}
 	w, err := model.LoadWorkflow(file)
 	if err != nil {
@@ -356,7 +363,7 @@ func plural(n int, word string) string {
 }
 
 // findFiles expands the given paths: files are taken as they are,
-// directories are searched recursively for workflow, pipeline, trigger and action files (hidden directories are skipped).
+// directories are searched recursively for workflow, pipeline, trigger, action and test files (hidden directories are skipped).
 func findFiles(paths []string) ([]string, error) {
 	var files []string
 	for _, p := range paths {
@@ -375,7 +382,7 @@ func findFiles(paths []string) ([]string, error) {
 			if d.IsDir() && path != p && strings.HasPrefix(d.Name(), ".") {
 				return filepath.SkipDir
 			}
-			if !d.IsDir() && (strings.HasSuffix(d.Name(), workflowSuffix) || strings.HasSuffix(d.Name(), pipelineSuffix) || isTriggerFile(path) || isActionFile(path)) {
+			if !d.IsDir() && (strings.HasSuffix(d.Name(), workflowSuffix) || strings.HasSuffix(d.Name(), pipelineSuffix) || isTriggerFile(path) || isActionFile(path) || isTestFile(path)) {
 				files = append(files, path)
 			}
 			return nil

@@ -9,6 +9,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Tests von Pipelines:** `runnel test [pfad]` führt Testdateien `<name>.test.yaml` aus: Die Pipeline liest Testdaten
+  (CSV, JSON oder Datensätze in der Testdatei) statt ihrer Quellen, Ziele schreiben nichts, und die Datensätze an den
+  Transforms unter `expect` werden mit den erwarteten verglichen – mit Reihenfolge, Toleranz und ignorierten Feldern.
+  Die Ausgabe nennt je Unterschied Transform, Zeile und Feld; `--json` für CI, Exit-Code 1 bei einem gescheiterten Test.
+  `runnel validate` prüft Testdateien mit (Ziel, IDs, Dateien). Beispiel: `examples/tests` (ADR 0033, #703).
 - **Merkmal `external` im Katalog:** `runnel catalog --json` und `/catalog` kennzeichnen Actions und Transforms, die
   nach außen wirken (Dateien, Netz, Datenbanken, Programme), mit `"external": true`, Quellen aus einer Datei mit
   `"fileSource": true`. Plugins können in `describe` `"external": false` angeben; ohne Angabe gelten ihre Typen als

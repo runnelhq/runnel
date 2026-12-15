@@ -228,3 +228,53 @@ func TestPipelineNoSecrets(t *testing.T) {
 		t.Fatalf("a real call without the secret: %+v", res)
 	}
 }
+
+// TestPipelineErrorPlace: a transform caught by a test does not move the place of a
+// message about a transform after it in the file.
+func TestPipelineErrorPlace(t *testing.T) {
+	broken := strings.Replace(ordersPipeline, "  - id: write\n", "  - id: half\n    type: core.calculate\n    with:\n      fields:\n        - { name: x, value: \"{{ nope(1) }}\" }\n  - id: write\n", 1)
+	broken = strings.Replace(broken, "  - { from: large, to: write }", "  - { from: large, to: half }\n  - { from: half, to: write }", 1)
+	dir := project(t, map[string]string{"pipelines/orders.pipeline.yaml": broken})
+	res := runTest(t, dir, header+"inputs:\n  read:\n    records: []\nexpect:\n  large:\n    records: []\n")
+	want := filepath.ToSlash(filepath.Join(dir, "pipelines", "orders.pipeline.yaml")) + ":23:7:"
+	if res.Status != Error || res.Err == nil || !strings.Contains(res.Err.Error(), want) {
+		t.Fatalf("result %+v, want an error at %s", res, want)
+	}
+}
+
+func TestCheck(t *testing.T) {
+	dir := project(t, map[string]string{"tests/in.csv": "nr\n1\n", "tests/folder.csv/x": ""})
+	blocks, err := model.ScanProject(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := transforms.Builtin()
+	for _, c := range []struct{ name, test, want string }{
+		{"ok", header + "inputs:\n  read:\n    file: tests/in.csv\nexpect:\n  write:\n    records: []\n", ""},
+		{"path", header + "inputs:\n  read:\n    path: tests/in.csv\n", ""},
+		{"unknown pipeline", "kind: Test\napiVersion: runnel/v1\npipeline: ordres\n", `unknown pipeline "ordres" (did you mean "orders"?)`},
+		{"unknown workflow", "kind: Test\napiVersion: runnel/v1\nworkflow: import\n", `unknown workflow "import"`},
+		{"unknown id", header + "expect:\n  nope:\n    records: []\n", `pipeline "orders" has no transform "nope"`},
+		{"incoming links", header + "inputs:\n  large:\n    records: []\n", `transform "large" has incoming links`},
+		{"missing file", header + "expect:\n  write:\n    file: tests/none.csv\n", "tests/none.csv:"},
+		{"folder", header + "expect:\n  write:\n    file: tests/folder.csv\n", "tests/folder.csv is a folder"},
+		{"missing path", header + "inputs:\n  read:\n    path: tests/none.csv\n", "tests/none.csv:"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tt, err := model.ParseTest("tests/x.test.yaml", []byte(c.test))
+			if err != nil {
+				t.Fatal(err)
+			}
+			errs := Check(tt, blocks, reg)
+			switch {
+			case c.want == "" && len(errs) > 0:
+				t.Errorf("problems: %v", errs)
+			case c.want != "" && !strings.Contains(errs.Error(), c.want):
+				t.Errorf("problems %v, want %q", errs, c.want)
+			}
+		})
+	}
+	if errs := Check(&model.Test{}, nil, reg); errs != nil {
+		t.Errorf("without blocks: %v", errs)
+	}
+}
