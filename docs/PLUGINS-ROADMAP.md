@@ -270,11 +270,14 @@ Aufbewahrung und SQL Server sind zu speziell; der Kern bleibt bei den allgemeine
 | P83 | `backup.offsite` | Action | Sicherung samt `.sha256` auf einen Server laden (SFTP, FTPS, FTP, SharePoint/OneDrive über `m365`; Connection aus `with:`), Größe danach mit `transfer.list` vergleichen, dort wie P82 aufräumen. Aus `transfer.upload`, `transfer.list`, `backup.select`, `transfer.delete` |
 | P84 | `backup.verify` | Action | Prüfsumme gegen die `.sha256`, Archiv zur Probe in einen Arbeitsordner aus `with:` entpacken und wieder löschen; Output `ok`, `files`. Aus `file.hash`, `archive.extract`, `file.delete` |
 | P85 | `backup.check-age` | Action | Für die Überwachung: Die neueste Sicherung in einem Ordner (lokal, mit `connection` auf einem Server) ist höchstens `maxAge` alt, sonst Fehler mit Text für einen Fehler-Workflow (ADR 0027); Output `newest`, `age`. Aus `file.list` bzw. `transfer.list`, `core.check` |
-| P86 | `backup.select` | Action, `internal: true` | Auswahl nach Generationen aus einer Liste mit `name` und `modified`: was bleibt, was weg kann, mit Grund je Datei. `core.script` mit `scripts/select.js` im Plugin-Ordner; reine Funktion, von P82, P83 und P85 genutzt |
+| P86 | `backup.select` | Action, `internal: true` | Listet die Sicherungen eines Ordners (`file.list`) und wählt nach Generationen: was bleibt, was weg kann, mit Grund je Datei. Felder unter `with:` sind nur Text, Zahl und Boolean, deshalb listet der Baustein selbst statt eine Liste zu bekommen; für Server später mit `connection` (`transfer.list`). Regeln in `scripts/select.js` (CommonJS ohne Node-APIs, mit `node --test` getestet); von P82, später P83 und P85 genutzt |
 
 - **Zeitpunkt einer Sicherung:** aus dem Zeitstempel im Namen, nicht aus `modified` (ändert sich beim Hochladen auf
-  manche Server); `modified` nur für Dateien, deren Name keinen Zeitstempel hat. Gezählt wird in lokaler Zeit; die
-  Woche beginnt am Montag (ISO 8601).
+  manche Server); Dateien ohne Zeitstempel im Namen bleiben unberührt. Der Zeitstempel ist die lokale Zeit des Laufs;
+  die Woche beginnt am Montag (ISO 8601).
+- **Release-Archiv:** eines für alle Systeme, `runnel-plugin-backup_<version>.zip`, weil kein Programm darin ist
+  (abweichend von `_<os>_<arch>` in [PLUGINS.md](dev/PLUGINS.md#namen-und-veröffentlichung); dort bei Bedarf als Regel
+  für Plugins ohne Programm nachtragen).
 - **Löschen nur, was das Plugin kennt:** P82 und P83 berücksichtigen nur Dateien nach dem Muster
   `<prefix>-yyyyMMdd-HHmmss.<endung>` (und die zugehörige `.sha256`); andere Dateien im Ordner bleiben unberührt. Die
   neueste Sicherung wird nie gelöscht, auch wenn alle Werte 0 sind. `dryRun` liefert die Auswahl ohne zu löschen.
