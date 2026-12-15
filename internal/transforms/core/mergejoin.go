@@ -20,6 +20,7 @@ import (
 var mergeJoinDefinition = transform.Definition{
 	Type:        "core.merge-join",
 	Category:    transform.CategoryCombine,
+	Reach:       action.Inside,
 	Label:       "Merge Join",
 	Description: "Joins the records of two inputs sorted by the same keys, like a join in a database",
 	Example:     "left: orders\nright: customers\nkeys:\n  - { left: customerId, right: id }\njoin: left\n",

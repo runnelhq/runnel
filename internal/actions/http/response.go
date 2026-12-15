@@ -16,6 +16,7 @@ import (
 var responseDefinition = action.Definition{
 	Type:        "http.response",
 	Category:    action.CategoryNetwork,
+	Reach:       action.Outside,
 	Label:       "HTTP Response",
 	Description: "Answers the caller of an HTTP trigger with status, headers and body; output: sent and status",
 	Example:     "status: 404\nbody:\n  error: \"customer {{ params.KDNR }} not found\"\n",

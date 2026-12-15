@@ -20,6 +20,7 @@ var switchDefinition = transform.Definition{
 	Parallel:     true,
 	Type:         "core.switch",
 	Category:     transform.CategoryFlow,
+	Reach:        action.Inside,
 	Label:        "Switch",
 	Description:  "Passes each record to the link of the first case whose condition is true",
 	Example:      "cases:\n  - { when: \"{{ record.umsatz >= 10000 }}\", to: key-accounts }\n  - { when: \"{{ record.umsatz > 0 }}\", to: standard }\nelse: others\n",

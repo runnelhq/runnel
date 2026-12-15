@@ -16,6 +16,7 @@ import (
 var mkdirDefinition = action.Definition{
 	Type:        "file.mkdir",
 	Category:    action.CategoryFiles,
+	Reach:       action.Outside,
 	Label:       "Create Folder",
 	Description: "Creates a folder with its parent folders; output: the path",
 	Example:     "path: \"archive/{{ formatDate(today(), 'yyyy-MM-dd') }}\"\n",

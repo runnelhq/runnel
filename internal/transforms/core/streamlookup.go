@@ -20,6 +20,7 @@ import (
 var streamLookupDefinition = transform.Definition{
 	Type:         "core.stream-lookup",
 	Category:     transform.CategoryCombine,
+	Reach:        action.Inside,
 	Label:        "Stream Lookup",
 	Description:  "Adds the fields of the matching lookup record to each record; the lookup data comes over an info link",
 	Example:      "keys:\n  - { field: customerId, lookupField: id }\nreturn:\n  - { lookupField: name, as: customerName }\n",

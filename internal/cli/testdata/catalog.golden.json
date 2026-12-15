@@ -55,6 +55,7 @@
         "additionalProperties": false
       },
       "example": "source: out/export\ntarget: archive/export.zip\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.path",
@@ -146,6 +147,7 @@
         "additionalProperties": false
       },
       "example": "source: inbox/delivery.zip\ntarget: inbox/delivery\npattern: \"*.csv\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -310,6 +312,7 @@
         "additionalProperties": false
       },
       "example": "pipeline: customers\nparams:\n  BATCH: \"42\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.transforms",
@@ -368,6 +371,7 @@
         "additionalProperties": false
       },
       "example": "workflow: import-region\nparams:\n  REGION: north\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -541,6 +545,7 @@
         "additionalProperties": false
       },
       "example": "connection: app-db\nsql: DELETE FROM orders WHERE created \u003c @before\nparams:\n  before: ${CUTOFF_DATE}\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.rowsAffected",
@@ -610,6 +615,7 @@
         "additionalProperties": false
       },
       "example": "connection: app-db\nsql: SELECT COUNT(*) AS open FROM orders WHERE status = @status\nparams:\n  status: open\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.rows",
@@ -682,6 +688,7 @@
         "additionalProperties": false
       },
       "example": "source: inbox/*.csv\ntarget: archive/\nifExists: replace\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -730,6 +737,7 @@
         "additionalProperties": false
       },
       "example": "path: out/*.tmp\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -774,6 +782,7 @@
         "additionalProperties": false
       },
       "example": "path: inbox/orders-*.csv\ninclude: files\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -828,6 +837,7 @@
         "additionalProperties": false
       },
       "example": "folder: inbox\npattern: \"*.csv\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output[].path",
@@ -885,6 +895,7 @@
         "additionalProperties": false
       },
       "example": "path: \"archive/{{ formatDate(today(), 'yyyy-MM-dd') }}\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -938,6 +949,7 @@
         "additionalProperties": false
       },
       "example": "source: inbox/orders.csv\ntarget: done/\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -1007,6 +1019,7 @@
         "additionalProperties": false
       },
       "example": "path: config/customers.json\nformat: json\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.content",
@@ -1089,6 +1102,7 @@
         "additionalProperties": false
       },
       "example": "path: inbox/*.csv\nmaxWait: 30m\nstableFor: 10s\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -1169,6 +1183,7 @@
         "additionalProperties": false
       },
       "example": "path: out/status.json\nformat: json\ncontent: \"{{ {'run': run.id, 'ok': true} }}\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.path",
@@ -1386,6 +1401,7 @@
         "additionalProperties": false
       },
       "example": "connection: shop-api\nurl: orders\nquery:\n  status: open\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.status",
@@ -1473,6 +1489,7 @@
         "additionalProperties": false
       },
       "example": "status: 404\nbody:\n  error: \"customer {{ params.KDNR }} not found\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.sent",
@@ -1577,6 +1594,7 @@
         "additionalProperties": false
       },
       "example": "connection: mail\nto: ${ADMIN_MAIL}\nsubject: \"Import failed: {{ run.id }}\"\nbody: \"{{ run.lastError }}\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.messageId",
@@ -1674,6 +1692,7 @@
         "additionalProperties": false
       },
       "example": "script: |\n  param([string]$Folder)\n  Get-ChildItem $Folder | Select-Object Name, Length | ConvertTo-Json\nparams:\n  Folder: data\nformat: json\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.exitCode",
@@ -1800,6 +1819,7 @@
         "additionalProperties": false
       },
       "example": "program: robocopy\nargs: [ data/out, \"\\\\\\\\server\\\\share\\\\in\", \"*.csv\", /MIR ]\nokCodes: [ 0, 1, 2, 3 ]\ntimeout: 10m\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.exitCode",
@@ -1897,6 +1917,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\npath: /outgoing/*.csv\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -1979,6 +2000,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\nsource: /outgoing/*.csv\ntarget: inbox/\nifExists: replace\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -2047,6 +2069,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\npath: /outgoing/orders-*.csv\ninclude: files\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -2125,6 +2148,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\nfolder: /outgoing\npattern: \"*.csv\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output[].path",
@@ -2203,6 +2227,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\npath: \"/outgoing/archive/{{ formatDate(today(), 'yyyy-MM-dd') }}\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -2278,6 +2303,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\nsource: /outgoing/*.csv\ntarget: /outgoing/archive/\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -2355,6 +2381,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\nsource: outbox/*.csv\ntarget: /incoming/\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -2432,6 +2459,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\npath: /outgoing/*.csv\ninterval: 1m\nmaxWait: 2h\nstableFor: 30s\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -3758,6 +3786,8 @@
       "example": "path: data/orders.csv\ndelimiter: \";\"\nfields:\n  - { name: Nr, type: int }\n  - { name: Betrag, type: decimal, format: \"#.##0,00\" }\n",
       "recordErrors": true,
       "detectFields": true,
+      "external": true,
+      "fileSource": true,
       "outputs": [
         {
           "name": "\u003cfields[].name\u003e",
@@ -3865,6 +3895,7 @@
       },
       "example": "path: out/orders.csv\nfields:\n  - { name: Datum, format: dd.MM.yyyy }\n  - { name: Betrag, format: \"#.##0,00\" }\n",
       "recordErrors": true,
+      "external": true,
       "records": "Passes every written record on unchanged to all data links.",
       "errors": "A record with a value that cannot be written in its format or encoding goes to the error link and is not written; without one, the pipeline stops. With ifExists: fail, an existing file stops the pipeline before anything is written. Except with ifExists: append, the file is written to a temporary file first and replaces an existing one only once all records are written, so a failure leaves the old file."
     },
@@ -3996,6 +4027,7 @@
       "example": "connection: app-db\ntable: customers\nkeys:\n  - { field: customerId, column: id }\nreturn:\n  - { column: name, as: customerName }\n",
       "recordErrors": true,
       "parallel": true,
+      "external": true,
       "outputs": [
         {
           "name": "\u003creturn[].as\u003e",
@@ -4061,6 +4093,7 @@
         "additionalProperties": false
       },
       "example": "connection: app-db\nsql: SELECT id, name, amount FROM orders WHERE status = @status\nparams:\n  status: open\n",
+      "external": true,
       "records": "Creates one record per row of the query, one field per column in their order with the type the database returns, and passes it to all data links; it has no incoming links.",
       "errors": "Stops the pipeline when the connection cannot be opened, a parameter @name has no value, the database rejects the query, a column name appears twice, or reading all rows takes longer than timeout.",
       "limits": [
@@ -4125,6 +4158,7 @@
       },
       "example": "connection: app-db\ntable: orders\nfields: [id, customer, amount]\ncommitSize: 1000\n",
       "recordErrors": true,
+      "external": true,
       "records": "Passes every written record on unchanged to all data links, once its transaction is committed.",
       "errors": "When a transaction fails, its rows are written again one by one with an error link, so that only the failing records go there; without one, the pipeline stops and the transactions committed before stay.",
       "limits": [
@@ -4206,6 +4240,7 @@
       },
       "example": "connection: app-db\ntable: customers\nkeys: [id]\nfields: [id, name, email]\n",
       "recordErrors": true,
+      "external": true,
       "records": "Passes every written record on unchanged to all data links, once its transaction is committed.",
       "errors": "When a transaction fails, its rows are written again one by one with an error link, so that only the failing records go there; without one, the pipeline stops and the transactions committed before stay.",
       "limits": [
@@ -4315,6 +4350,8 @@
       "example": "path: data/orders.xlsx\nsheet: Orders\nrange: A3\nfields:\n  - { name: Nr, type: int }\n  - { name: Date, type: date }\n  - { name: Amount, type: decimal }\n",
       "recordErrors": true,
       "detectFields": true,
+      "external": true,
+      "fileSource": true,
       "outputs": [
         {
           "name": "\u003cfields[].name\u003e",
@@ -4418,6 +4455,7 @@
       },
       "example": "path: out/orders.xlsx\nsheet: Orders\nfields:\n  - { name: Nr }\n  - { name: Amount, format: \"#.##0,00\" }\n  - { name: Date, format: dd.MM.yyyy }\n  - { name: Share, excelFormat: 0.0% }\n",
       "recordErrors": true,
+      "external": true,
       "records": "Passes every written record on unchanged to all data links.",
       "errors": "A record with a value Excel cannot hold (more than 32,767 characters in a cell, a date before 1900, NaN) goes to the error link and is not written; without one, the pipeline stops. More than 1,048,576 rows, more than 16,384 columns and an existing workbook with ifExists: fail stop the pipeline. With replace, the workbook is written to a temporary file first.",
       "limits": [
@@ -4468,6 +4506,7 @@
         "additionalProperties": false
       },
       "example": "folder: inbox\npattern: \"*.csv\"\nrecursive: true\n",
+      "external": true,
       "outputs": [
         {
           "name": "path",
@@ -4547,6 +4586,7 @@
         "additionalProperties": false
       },
       "example": "status: 200\nsingle: true\n",
+      "external": true,
       "records": "Passes all records on unchanged to all data links. Once its input has ended, it answers the waiting caller with them as a JSON list (with single, the first record), if it received any; with whenEmpty also without, as a fallback.",
       "errors": "Stops the pipeline when there are more records than maxRecords or the status is invalid. Without a waiting caller, or when the caller has been answered already, it sends nothing.",
       "limits": [
@@ -4653,6 +4693,8 @@
       "example": "path: data/orders.json\nrecords: data.items\nfields:\n  - { name: id, type: int }\n  - { name: city, from: address.city }\n",
       "recordErrors": true,
       "detectFields": true,
+      "external": true,
+      "fileSource": true,
       "outputs": [
         {
           "name": "\u003cfields[].name\u003e",
@@ -4746,6 +4788,7 @@
       },
       "example": "path: out/orders.json\nfields:\n  - { name: id }\n  - { name: day, format: dd.MM.yyyy }\n",
       "recordErrors": true,
+      "external": true,
       "records": "Passes every written record on unchanged to all data links.",
       "errors": "A record with a value that cannot be written (e.g. in its format) goes to the error link and is not written; without one, the pipeline stops. With ifExists: fail, an existing file stops the pipeline. The file is written to a temporary file first and replaces an existing one only once all records are written, so a failure leaves the old file."
     },
@@ -4831,6 +4874,8 @@
       "example": "path: data/orders.xml\nrecords: orders/order\nfields:\n  - { name: id, from: \"@id\", type: int }\n  - { name: customer, from: customer/name }\n  - { name: amount, type: decimal }\n",
       "recordErrors": true,
       "detectFields": true,
+      "external": true,
+      "fileSource": true,
       "outputs": [
         {
           "name": "\u003cfields[].name\u003e",
@@ -4937,6 +4982,7 @@
       },
       "example": "path: out/orders.xml\nroot: orders\nrecord: order\nfields:\n  - { name: id, as: \"@id\" }\n  - { name: customer, as: customer/name }\n  - { name: amount }\n",
       "recordErrors": true,
+      "external": true,
       "records": "Passes every written record on unchanged to all data links.",
       "errors": "A record with an invalid element or attribute name, a control character or a doubled attribute goes to the error link and is not written; without one, the pipeline stops. With ifExists: fail, an existing file stops the pipeline. The file is written to a temporary file first and replaces an existing one only once all records are written, so a failure leaves the old file."
     }

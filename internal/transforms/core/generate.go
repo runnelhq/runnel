@@ -16,6 +16,7 @@ import (
 var generateRowsDefinition = transform.Definition{
 	Type:        "core.generate-rows",
 	Category:    transform.CategoryInput,
+	Reach:       action.Inside,
 	Label:       "Generate Rows",
 	Description: "Creates records with constant fields",
 	Example:     "count: 10\nnumberField: n\nfields:\n  - { name: status, value: new }\n",

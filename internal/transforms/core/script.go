@@ -29,6 +29,7 @@ var scriptDefinition = transform.Definition{
 	Type:         "core.script",
 	RecordErrors: true,
 	Category:     transform.CategoryTransform,
+	Reach:        action.Inside,
 	Label:        "Script",
 	Description:  "Runs JavaScript for every record: return a new record, several or none",
 	Example:      "fields:\n  - { name: name, type: string }\n  - { name: amount, type: decimal }\nscript: |\n  if (!record.name) return null; // drop the record\n  return { name: record.name.trim(), amount: record.amount };\n",

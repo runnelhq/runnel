@@ -19,6 +19,7 @@ import (
 var tableInputDefinition = transform.Definition{
 	Type:        "db.table-input",
 	Category:    transform.CategoryInput,
+	Reach:       action.Outside,
 	Label:       "Table Input",
 	Description: "Reads the rows of an SQL query as records, one field per column",
 	Example:     "connection: app-db\nsql: SELECT id, name, amount FROM orders WHERE status = @status\nparams:\n  status: open\n",

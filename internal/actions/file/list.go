@@ -18,6 +18,7 @@ import (
 var listDefinition = action.Definition{
 	Type:        "file.list",
 	Category:    action.CategoryFiles,
+	Reach:       action.Outside,
 	Label:       "List Files",
 	Description: "Lists the files of a folder; output: path, name, size, modified and folder of each entry",
 	Example:     "folder: inbox\npattern: \"*.csv\"\n",

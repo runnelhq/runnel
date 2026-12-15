@@ -18,6 +18,7 @@ import (
 var executeDefinition = action.Definition{
 	Type:        "db.execute",
 	Category:    action.CategoryDatabase,
+	Reach:       action.Outside,
 	Label:       "Execute SQL",
 	Description: "Runs an SQL statement on a database, e.g. to insert, update or delete rows",
 	Example:     "connection: app-db\nsql: DELETE FROM orders WHERE created < @before\nparams:\n  before: ${CUTOFF_DATE}\n",

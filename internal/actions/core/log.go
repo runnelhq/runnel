@@ -13,6 +13,7 @@ import (
 var logDefinition = action.Definition{
 	Type:        "core.log",
 	Category:    action.CategoryGeneral,
+	Reach:       action.Inside,
 	Label:       "Log",
 	Description: "Writes a message to the run log",
 	Example:     "message: \"Imported {{ results.import.output.write.written }} records\"\nlevel: info\n",

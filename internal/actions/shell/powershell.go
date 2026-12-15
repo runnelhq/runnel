@@ -27,6 +27,7 @@ import (
 var powershellDefinition = action.Definition{
 	Type:        "shell.powershell",
 	Category:    action.CategoryExecution,
+	Reach:       action.Outside,
 	Label:       "PowerShell",
 	Description: "Runs a PowerShell script with named parameters; output: exitCode, stdout, stderr and optionally JSON",
 	Example:     "script: |\n  param([string]$Folder)\n  Get-ChildItem $Folder | Select-Object Name, Length | ConvertTo-Json\nparams:\n  Folder: data\nformat: json\n",

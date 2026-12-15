@@ -32,6 +32,7 @@ import (
 var extractDefinition = action.Definition{
 	Type:        "archive.extract",
 	Category:    action.CategoryFiles,
+	Reach:       action.Outside,
 	Label:       "Extract Archive",
 	Description: "Unpacks a ZIP, TAR or TAR.GZ archive into a folder; output: the unpacked files",
 	Example:     "source: inbox/delivery.zip\ntarget: inbox/delivery\npattern: \"*.csv\"\n",

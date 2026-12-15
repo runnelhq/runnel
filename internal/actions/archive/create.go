@@ -25,6 +25,7 @@ import (
 var createDefinition = action.Definition{
 	Type:        "archive.create",
 	Category:    action.CategoryFiles,
+	Reach:       action.Outside,
 	Label:       "Create Archive",
 	Description: "Packs files and folders into a ZIP, TAR or TAR.GZ archive; output: path, count and size",
 	Example:     "source: out/export\ntarget: archive/export.zip\n",

@@ -16,6 +16,7 @@ import (
 var toResultDefinition = transform.Definition{
 	Type:        "core.to-result",
 	Category:    transform.CategoryExecution,
+	Reach:       action.Inside,
 	Label:       "Records to Workflow",
 	Description: "Returns the records to the calling workflow (output.records) and passes them on",
 	Example:     "maxRecords: 1000\n",

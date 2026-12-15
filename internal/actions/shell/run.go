@@ -20,6 +20,7 @@ import (
 var runDefinition = action.Definition{
 	Type:        "shell.run",
 	Category:    action.CategoryExecution,
+	Reach:       action.Outside,
 	Label:       "Run Program",
 	Description: "Starts a program with arguments, without a shell; output: exitCode, stdout and stderr",
 	Example:     "program: robocopy\nargs: [ data/out, \"\\\\\\\\server\\\\share\\\\in\", \"*.csv\", /MIR ]\nokCodes: [ 0, 1, 2, 3 ]\ntimeout: 10m\n",

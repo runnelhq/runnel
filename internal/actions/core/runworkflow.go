@@ -18,6 +18,7 @@ import (
 var runWorkflowDefinition = action.Definition{
 	Type:        "core.run-workflow",
 	Category:    action.CategoryExecution,
+	Reach:       action.ByContent,
 	Label:       "Run Workflow",
 	Description: "Runs another workflow with parameters; output: its outputs",
 	Example:     "workflow: import-region\nparams:\n  REGION: north\n",

@@ -33,6 +33,7 @@ var outputDefinition = transform.Definition{
 	Type:         "xml.output",
 	RecordErrors: true,
 	Category:     transform.CategoryOutput,
+	Reach:        action.Outside,
 	Label:        "XML Output",
 	Description:  "Writes records as elements of an XML file and passes them on",
 	Example:      "path: out/orders.xml\nroot: orders\nrecord: order\nfields:\n  - { name: id, as: \"@id\" }\n  - { name: customer, as: customer/name }\n  - { name: amount }\n",

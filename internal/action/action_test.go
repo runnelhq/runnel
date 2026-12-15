@@ -23,7 +23,7 @@ func newNothing(map[string]any) (Action, error) {
 func TestRegisterDescriptors(t *testing.T) {
 	r := NewRegistry()
 	r.Register(Definition{Type: "test.copy", Category: CategoryFiles, Label: "Copy", Description: "Copies a file", Config: copyConfig{}, New: newNothing})
-	r.Register(Definition{Type: "test.empty", Category: CategoryGeneral, Label: "Empty", Description: "Does nothing", New: newNothing})
+	r.Register(Definition{Type: "test.empty", Category: CategoryGeneral, Label: "Empty", Description: "Does nothing", Reach: Inside, New: newNothing})
 
 	descs := r.Descriptors()
 	if len(descs) != 2 || descs[0].Type != "test.copy" || descs[1].Type != "test.empty" {

@@ -21,6 +21,7 @@ import (
 var runPipelineDefinition = action.Definition{
 	Type:        "core.run-pipeline",
 	Category:    action.CategoryExecution,
+	Reach:       action.ByContent,
 	Label:       "Run Pipeline",
 	Description: "Runs a pipeline with parameters; output: the counts of its transforms",
 	Example:     "pipeline: customers\nparams:\n  BATCH: \"42\"\n",

@@ -94,6 +94,7 @@ fuzz:
 	go test ./internal/server -run '^$$' -fuzz FuzzEvaluate -fuzztime $(FUZZTIME)
 	go test ./internal/textenc -run '^$$' -fuzz FuzzDecoder -fuzztime $(FUZZTIME)
 	go test ./internal/model -run '^$$' -fuzz FuzzParsePipeline -fuzztime $(FUZZTIME)
+	go test ./internal/model -run '^$$' -fuzz FuzzParseTest -fuzztime $(FUZZTIME)
 	go test ./internal/model -run '^$$' -fuzz FuzzParseTrigger -fuzztime $(FUZZTIME)
 	go test ./internal/model -run '^$$' -fuzz FuzzParseCompositeAction -fuzztime $(FUZZTIME)
 	go test ./internal/yamledit -run '^$$' -fuzz FuzzPaste -fuzztime $(FUZZTIME)

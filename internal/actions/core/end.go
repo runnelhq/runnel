@@ -14,6 +14,7 @@ var (
 	successDefinition = action.Definition{
 		Type:        "core.success",
 		Category:    action.CategoryGeneral,
+		Reach:       action.Inside,
 		Label:       "Success",
 		Description: "Ends the workflow successfully",
 		Example:     "message: Nothing to import today\n",
@@ -32,6 +33,7 @@ var (
 	abortDefinition = action.Definition{
 		Type:        "core.abort",
 		Category:    action.CategoryGeneral,
+		Reach:       action.Inside,
 		Label:       "Abort",
 		Description: "Ends the workflow as failed",
 		Example:     "message: \"No orders found in ${INBOX}\"\n",

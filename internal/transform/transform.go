@@ -298,6 +298,11 @@ type Definition struct {
 	// InfoInput is set for transforms that take lookup data over exactly one info link
 	// (S23b), e.g. core.stream-lookup; they read it with Output.Info.
 	InfoInput bool
+	// Reach tells whether the transform acts outside the run (ADR 0033); built-in types set it.
+	Reach action.Reach
+	// FileSource is set for inputs that read the file in their field path with their own
+	// settings: a test may give another file there (inputs: { <id>: { path: … } }, ADR 0033).
+	FileSource bool
 	// DetectFields proposes the fields of an input transform from the first rows (at most
 	// limit) of its input, for "Detect fields" in the editor (S46); nil if it cannot.
 	// with is the configuration with variables resolved.
@@ -322,6 +327,10 @@ type Descriptor struct {
 	DetectFields bool `json:"detectFields,omitempty"`
 	// InfoInput: the transform takes lookup data over an info link (Definition.InfoInput).
 	InfoInput bool `json:"infoInput,omitempty"`
+	// External: the transform acts outside the run (Definition.Reach, ADR 0033).
+	External bool `json:"external,omitempty"`
+	// FileSource: see Definition.FileSource.
+	FileSource bool `json:"fileSource,omitempty"`
 	// Plugin: see Definition.Plugin.
 	Plugin string `json:"plugin,omitempty"`
 	action.Reference
@@ -364,7 +373,7 @@ func (r *Registry) Register(d Definition) {
 	}
 	r.defs[d.Type] = d
 	r.descriptors[d.Type] = Descriptor{Type: d.Type, Kind: "transform", Category: d.Category, Label: d.Label, Description: d.Description, Schema: s, Example: d.Example, RecordErrors: d.RecordErrors, Parallel: d.Parallel,
-		DetectFields: d.DetectFields != nil, InfoInput: d.InfoInput, Plugin: d.Plugin, Reference: d.Reference}
+		DetectFields: d.DetectFields != nil, InfoInput: d.InfoInput, External: d.Reach.External(), FileSource: d.FileSource, Plugin: d.Plugin, Reference: d.Reference}
 }
 
 // deprecate marks the deprecated fields of d in its schema s and maps them to their new

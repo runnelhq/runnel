@@ -298,7 +298,7 @@ func describe(ctx context.Context, projectDir string, p *model.Plugin, store plu
 func definition(plugin string, d action.Descriptor) action.Definition {
 	return action.Definition{
 		Type: d.Type, Category: d.Category, Plugin: plugin, Label: d.Label, Description: d.Description, Example: d.Example, Schema: d.Schema,
-		Reference: d.Reference,
+		Reference: d.Reference, Reach: reachOf(d.External),
 		New: func(with map[string]any) (action.Action, error) {
 			if err := schema.CheckConfig(d.Schema, with); err != nil {
 				return nil, err
@@ -306,6 +306,14 @@ func definition(plugin string, d action.Descriptor) action.Definition {
 			return &pluginAction{plugin: plugin, typ: d.Type, with: with, schema: d.Schema}, nil
 		},
 	}
+}
+
+// reachOf is the reach of a type of a plugin from describe (ADR 0033).
+func reachOf(external bool) action.Reach {
+	if external {
+		return action.Outside
+	}
+	return action.Inside
 }
 
 // pluginAction is a configured action of a plugin.
@@ -363,7 +371,7 @@ func transformDefinition(projectDir string, p *model.Plugin, store plugintrust.S
 	d := tt.Descriptor
 	def := transform.Definition{
 		Type: d.Type, Category: d.Category, Plugin: p.Name, Label: d.Label, Description: d.Description, Example: d.Example, Schema: d.Schema,
-		RecordErrors: d.RecordErrors, Parallel: d.Parallel, Reference: d.Reference,
+		RecordErrors: d.RecordErrors, Parallel: d.Parallel, Reference: d.Reference, Reach: reachOf(d.External),
 		New: func(with map[string]any) (transform.Transform, error) {
 			if err := schema.CheckConfig(d.Schema, with); err != nil {
 				return nil, err

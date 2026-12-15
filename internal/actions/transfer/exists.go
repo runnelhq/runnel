@@ -15,6 +15,7 @@ import (
 var existsDefinition = action.Definition{
 	Type:        "transfer.exists",
 	Category:    action.CategoryNetwork,
+	Reach:       action.Outside,
 	Label:       "File Exists on Server",
 	Description: "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths",
 	Example:     "connection: partner-sftp\npath: /outgoing/orders-*.csv\ninclude: files\n",

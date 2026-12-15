@@ -14,6 +14,7 @@ import (
 var waitDefinition = action.Definition{
 	Type:        "core.wait",
 	Category:    action.CategoryGeneral,
+	Reach:       action.Inside,
 	Label:       "Wait",
 	Description: "Waits for a given time",
 	Example:     "duration: 30s\n",

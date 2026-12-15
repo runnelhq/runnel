@@ -25,6 +25,7 @@ var calculateDefinition = transform.Definition{
 	Type:         "core.calculate",
 	RecordErrors: true,
 	Category:     transform.CategoryTransform,
+	Reach:        action.Inside,
 	Label:        "Calculate",
 	Description:  "Sets fields for every record: a copy of another field, a fixed value, a default or a calculated value",
 	Example:      "fields:\n  - { name: total, value: \"{{ record.price * record.quantity }}\" }\n  - { name: label, value: \"{{ upper(record.name) }}: {{ record.total }}\" }\n",

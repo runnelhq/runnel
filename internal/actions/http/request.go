@@ -33,6 +33,7 @@ import (
 var requestDefinition = action.Definition{
 	Type:        "http.request",
 	Category:    action.CategoryNetwork,
+	Reach:       action.Outside,
 	Label:       "HTTP Request",
 	Description: "Sends an HTTP request, e.g. to a REST API; output: status, headers and body of the answer",
 	Example:     "connection: shop-api\nurl: orders\nquery:\n  status: open\n",

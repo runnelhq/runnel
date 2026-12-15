@@ -19,6 +19,7 @@ import (
 var dedupeDefinition = transform.Definition{
 	Type:        "core.dedupe",
 	Category:    transform.CategoryCombine,
+	Reach:       action.Inside,
 	Label:       "Remove Duplicates",
 	Description: "Passes on the first record of each combination of values and drops repeated ones",
 	Example:     "fields: [email]\nignoreCase: true\n",

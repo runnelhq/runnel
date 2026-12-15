@@ -17,6 +17,7 @@ var selectFieldsDefinition = transform.Definition{
 	Parallel:    true,
 	Type:        "core.select-fields",
 	Category:    transform.CategoryTransform,
+	Reach:       action.Inside,
 	Label:       "Select Fields",
 	Description: "Keeps, orders and renames fields, or removes fields",
 	Example:     "fields:\n  - { name: kdnr, as: externalId }\n  - { name: name }\n# or instead of fields:\n# remove: [telefon]\n",

@@ -19,6 +19,7 @@ var mapValuesDefinition = transform.Definition{
 	Parallel:    true,
 	Type:        "core.map-values",
 	Category:    transform.CategoryTransform,
+	Reach:       action.Inside,
 	Label:       "Map Values",
 	Description: "Replaces the values of a field by a table, e.g. codes by names",
 	Example:     "field: status\nas: statusText\nvalues:\n  - { from: A, to: Active }\n  - { from: I, to: Inactive }\ndefault: Unknown\n",

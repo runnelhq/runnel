@@ -16,6 +16,7 @@ import (
 var mkdirDefinition = action.Definition{
 	Type:        "transfer.mkdir",
 	Category:    action.CategoryNetwork,
+	Reach:       action.Outside,
 	Label:       "Create Folder on Server",
 	Description: "Creates a folder with its parent folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the path",
 	Example:     "connection: partner-sftp\npath: \"/outgoing/archive/{{ formatDate(today(), 'yyyy-MM-dd') }}\"\n",

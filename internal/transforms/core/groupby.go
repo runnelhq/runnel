@@ -21,6 +21,7 @@ import (
 var groupByDefinition = transform.Definition{
 	Type:         "core.group-by",
 	Category:     transform.CategoryCombine,
+	Reach:        action.Inside,
 	Label:        "Group By",
 	Description:  "Combines records with the same values into one, with count, sum and other aggregates",
 	Example:      "groupBy: [Datum]\naggregates:\n  - { name: orders, function: count }\n  - { name: total, function: sum, field: Betrag }\n",

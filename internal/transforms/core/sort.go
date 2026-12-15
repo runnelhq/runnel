@@ -19,6 +19,7 @@ import (
 var sortDefinition = transform.Definition{
 	Type:         "core.sort",
 	Category:     transform.CategoryCombine,
+	Reach:        action.Inside,
 	Label:        "Sort",
 	Description:  "Sorts the records by fields; keeps all records in memory",
 	Example:      "fields:\n  - { name: total, descending: true }\n  - { name: name, ignoreCase: true }\n",

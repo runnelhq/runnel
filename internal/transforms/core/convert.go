@@ -17,6 +17,7 @@ var convertDefinition = transform.Definition{
 	Type:         "core.convert",
 	RecordErrors: true,
 	Category:     transform.CategoryTransform,
+	Reach:        action.Inside,
 	Label:        "Convert Types",
 	Description:  "Converts fields to another type, with a number or date format",
 	Example:      "fields:\n  - { name: kdnr, type: int }\n  - { name: umsatz, type: decimal, format: \"#.##0,00\" }\n",
