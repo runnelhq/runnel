@@ -58,7 +58,7 @@ func (spec Spec) workflows(envName string) action.WorkflowRunner {
 		child := Spec{
 			Name: x.Path, Data: data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
 			Registry: spec.Registry, Transforms: spec.Transforms, Observer: forward(call.Log), File: file, chain: chain, strict: true,
-			Request: spec.Request, Respond: spec.Respond, Secrets: spec.Secrets, blocks: blocks,
+			Request: spec.Request, Respond: spec.Respond, TriggerRun: spec.TriggerRun, Secrets: spec.Secrets, blocks: blocks,
 		}
 		p, err := Prepare(child)
 		if err != nil {

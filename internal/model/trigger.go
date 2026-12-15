@@ -425,8 +425,16 @@ func (t *Trigger) validate() error {
 	}
 	errs = append(errs, t.checkTarget()...)
 	for _, key := range slices.Sorted(maps.Keys(t.Params)) {
-		if v, ok := t.Params[key].(string); ok && expr.Contains(v) {
-			errs = append(errs, s.errorf(keyPath("$.params", key), "parameter %s: expressions {{ … }} are not supported in triggers; use a fixed value or ${…}", key))
+		v, ok := t.Params[key].(string)
+		switch {
+		case !ok || !expr.Contains(v):
+		case t.Type != TriggerAfter:
+			errs = append(errs, s.errorf(keyPath("$.params", key), "parameter %s: expressions {{ … }} are only supported in after triggers (trigger.run); use a fixed value or ${…}", key))
+		default:
+			// After triggers: the data of the run that started them (ADR 0035).
+			if err := expr.Check(v, expr.TriggerParamRoots); err != nil {
+				errs = append(errs, s.errorf(keyPath("$.params", key), "parameter %s: %v", key, err))
+			}
 		}
 	}
 	switch t.Type {

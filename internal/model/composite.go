@@ -92,7 +92,7 @@ var compositeRoots = rootSet{expr.CompositeRoots, expr.CompositeActionRoots, exp
 
 // compositeHint explains names a composite action does not have.
 func compositeHint(msg string) string {
-	for _, n := range []string{"params", "vars", "env", "request"} {
+	for _, n := range []string{"params", "vars", "env", "request", "trigger"} {
 		if strings.HasSuffix(msg, "unknown name "+n) {
 			return "; a composite action sees only the fields under with:, e.g. {{ with.name }}"
 		}

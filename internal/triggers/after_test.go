@@ -1,6 +1,7 @@
 package triggers
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -228,5 +229,33 @@ func BenchmarkRunEnded(b *testing.B) {
 	}
 	if f.count() != 0 {
 		b.Fatalf("started %d", f.count())
+	}
+}
+
+func TestExprParams(t *testing.T) {
+	src := afterTrigger("a", "b", "params:\n  FROM: \"{{ trigger?.run?.name ?? 'none' }}\"\n  COUNT: \"{{ trigger?.run?.outputs?.COUNT ?? 0 }}\"\n  FIXED: x\n")
+	tr, err := model.ParseTrigger("triggers/ab.trigger.yaml", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Run target now: without a triggering run.
+	got, err := ExprParams(context.Background(), tr, nil)
+	if err != nil || got["FROM"] != "none" || got["COUNT"] != "0" || len(got) != 2 {
+		t.Errorf("without run: %v %v", got, err)
+	}
+	got, err = ExprParams(context.Background(), tr, map[string]any{"name": "a", "outputs": map[string]any{"COUNT": 7}})
+	if err != nil || got["FROM"] != "a" || got["COUNT"] != "7" {
+		t.Errorf("with run: %v %v", got, err)
+	}
+	// Fixed parameters are no expressions; TriggerParams keeps them and leaves out the others.
+	if p := TriggerParams(tr); p["FIXED"] != "x" || p["FROM"] != "" {
+		t.Errorf("trigger params %v", p)
+	}
+	tr, err = model.ParseTrigger("triggers/ab.trigger.yaml", []byte(afterTrigger("a", "b", "params:\n  FROM: \"{{ trigger.run.name }}\"\n")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ExprParams(context.Background(), tr, nil); err == nil || !strings.Contains(err.Error(), "parameter FROM of trigger ab") {
+		t.Errorf("error: %v", err)
 	}
 }

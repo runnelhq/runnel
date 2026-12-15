@@ -42,7 +42,7 @@ type ExprField struct {
 func (r *Recorder) ExprContext(f ExprField) (ExprContext, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	c := ExprContext{Values: map[string]any{"env": map[string]any{}, "request": nil, "result": nil}, Vars: map[string]string{}}
+	c := ExprContext{Values: map[string]any{"env": map[string]any{}, "request": nil, "trigger": nil, "result": nil}, Vars: map[string]string{}}
 	var cutoff int
 	var err error
 	if f.Link >= 0 {

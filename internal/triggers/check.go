@@ -1,6 +1,7 @@
 package triggers
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -10,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/runnelhq/runnel/internal/check"
+	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs/prepare"
 )
@@ -195,13 +197,17 @@ func checkFileParam(t *model.Trigger, params []model.Parameter, what string) mod
 	return nil
 }
 
-// TriggerParams returns the parameters of a trigger as text, as given at start.
+// TriggerParams returns the parameters of a trigger as text, as given at start; those
+// with an expression (after triggers) are left out: ExprParams evaluates them.
 func TriggerParams(t *model.Trigger) map[string]string {
 	if len(t.Params) == 0 {
 		return nil
 	}
 	out := make(map[string]string, len(t.Params))
 	for k, v := range t.Params {
+		if isExpr(v) {
+			continue
+		}
 		if s, ok := check.StaticText(v); ok {
 			out[k] = s
 		} else {
@@ -209,6 +215,42 @@ func TriggerParams(t *model.Trigger) map[string]string {
 		}
 	}
 	return out
+}
+
+// isExpr reports whether a parameter of a trigger file is an expression {{ … }}.
+func isExpr(v any) bool {
+	s, ok := v.(string)
+	return ok && expr.Contains(s)
+}
+
+// ExprParams evaluates the parameters of an after trigger that are expressions {{ … }}
+// with trigger.run, the data of the run that started it (ADR 0035); nil: trigger is nil,
+// e.g. for "Run target now". The values are data: given at start like the values of a
+// request, never expanded again.
+func ExprParams(ctx context.Context, t *model.Trigger, triggerRun map[string]any) (map[string]string, error) {
+	var out map[string]string
+	var trigger any
+	if triggerRun != nil {
+		trigger = map[string]any{"run": triggerRun}
+	}
+	for _, k := range slices.Sorted(maps.Keys(t.Params)) {
+		v := t.Params[k]
+		if !isExpr(v) {
+			continue
+		}
+		tpl, err := expr.Compile(v.(string), expr.TriggerParamRoots)
+		if err == nil {
+			v, err = tpl.Eval(ctx, map[string]any{"trigger": trigger})
+		}
+		if err != nil {
+			return nil, fmt.Errorf("parameter %s of trigger %s: %w", k, t.Name, err)
+		}
+		if out == nil {
+			out = map[string]string{}
+		}
+		out[k] = expr.Format(v)
+	}
+	return out, nil
 }
 
 // triggerEnvironment returns the environment the runs of a trigger use: its own, else

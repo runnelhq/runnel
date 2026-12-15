@@ -79,7 +79,7 @@ func TestParseTriggerErrors(t *testing.T) {
 		{"  timezone: Europe/Berlin", "  timezone: Mars/Olympus", `unknown time zone "Mars/Olympus"`},
 		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  overlap: queue", "overlap: queue is not supported yet"},
 		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  overlap: never", `invalid overlap "never" (expected skip or allow)`},
-		{"  DAYS: 3", "  DAYS: \"{{ 1 + 2 }}\"", "parameter DAYS: expressions {{ … }} are not supported in triggers"},
+		{"  DAYS: 3", "  DAYS: \"{{ 1 + 2 }}\"", "parameter DAYS: expressions {{ … }} are only supported in after triggers"},
 		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  period: 5m", `unknown field "period"`},
 		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUp: all", `triggers/nightly.trigger.yaml:11:12: invalid catchUp "all" (expected none or latest)`},
 		{"  timezone: Europe/Berlin", "  timezone: Europe/Berlin\n  catchUpWithin: 2d", `triggers/nightly.trigger.yaml:11:18: catchUpWithin: invalid duration "2d"`},

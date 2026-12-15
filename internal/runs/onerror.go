@@ -65,15 +65,7 @@ func ErrorWorkflowFile(dir, name string) (string, error) {
 func FailureOf(d Detail, name string) Failure {
 	f := Failure{Run: d.Run, Workflow: name}
 	f.Run.Params, f.Run.Outputs, f.Run.LinkRows = nil, nil, nil // not passed on (ADR 0027, Sicherheit)
-	var first *time.Time
-	for _, a := range d.Actions {
-		if a.Status != workflow.Failed {
-			continue
-		}
-		if f.Action == "" || (a.FinishedAt != nil && (first == nil || a.FinishedAt.Before(*first))) {
-			f.Action, first = a.ID, a.FinishedAt
-		}
-	}
+	f.Action = firstFailed(d)
 	return f
 }
 
@@ -133,11 +125,13 @@ func rfc3339(t *time.Time) string {
 
 // ErrorSpec returns the spec of the run of the error workflow of f (rel its file
 // relative to the project, file on disk, data its content): the declared FAILED_…
-// parameters, trigger error, the failed run as parent and its environment. The caller
+// parameters, trigger.run (ADR 0035), trigger error, the failed run as parent and its
+// environment. The caller
 // sets the registries, the observer, the history and the local secret store.
 func ErrorSpec(f Failure, projectDir, rel, file string, data []byte) prepare.Spec {
 	spec := prepare.Spec{Name: rel, File: file, Data: data,
-		ProjectDir: projectDir, Env: f.Run.Environment, Trigger: TriggerError, Parent: f.Run.ID, Params: map[string]string{}}
+		ProjectDir: projectDir, Env: f.Run.Environment, Trigger: TriggerError, Parent: f.Run.ID, Params: map[string]string{},
+		TriggerRun: f.TriggerRun()}
 	if w, err := model.ParseWorkflow(file, data); err == nil {
 		spec.Params = f.Params(w.Parameters)
 	}

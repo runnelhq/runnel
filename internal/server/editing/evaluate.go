@@ -325,7 +325,7 @@ func (api *API) dataContext(req *evalRequest, kind string) (evalCtx, error) {
 		case ok:
 		case self[name] != nil:
 			v = self[name]
-		case name != "result" && name != "row" && name != "request":
+		case name != "result" && name != "row" && name != "request" && name != "trigger":
 			v = map[string]any{}
 		}
 		c.values[name] = v

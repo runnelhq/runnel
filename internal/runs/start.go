@@ -216,8 +216,11 @@ func (m *Manager) add(p *Pending) (Run, error) {
 			f = FailureOf(detailOf(e), e.onError)
 		}
 		onAfter := m.onAfter
+		var triggerRun map[string]any
 		if !e.after {
 			onAfter = nil
+		} else if onAfter != nil {
+			triggerRun = TriggerRunOf(Detail{Run: run, Actions: e.actions})
 		}
 		m.mu.Unlock()
 		if onEnd != nil && kept {
@@ -227,7 +230,7 @@ func (m *Manager) add(p *Pending) (Run, error) {
 			onFailed(f)
 		}
 		if onAfter != nil {
-			onAfter(run, e.chain)
+			onAfter(run, triggerRun, e.chain)
 		}
 	})
 	return out, nil
