@@ -211,3 +211,31 @@ Eintrag im [Bedrohungsmodell](../BEDROHUNGSMODELL.md) mit S117a.
 Ansatz und Entscheidungen 1–4 des Maintainers vom 2026-12-12 in #593. Die Einzelheiten (Format der Testdaten mit
 `path` für Dateiquellen, Namen der Felder, Exit-Codes, Grenzen, `--update`) hat der Maintainer am 2026-12-14 im PR
 zu #629 bestätigt.
+
+## Nachtrag 2026-12-15 (S117a2): Ablauf eines Pipeline-Tests
+
+Bei der Umsetzung (`internal/testrun`) präzisiert:
+
+- **Austausch über `prepare.PipelineSpec.Rewrite`:** Die Pipeline wird nach dem Prüfen ihrer Dateien umgebaut; Quellen
+  mit Testdaten und abfangende Ziele sind eigene Typen (`core.test-input`, `core.test-capture`), die nur in der
+  Registry eines Testlaufs stehen. Connections und Secrets werden danach nur für die Transforms aufgelöst, die
+  laufen. Das gilt seitdem auch für die Datenvorschau (S44): Ziele, die sie durch `core.dummy` ersetzt, brauchen ihre
+  Connection nicht mehr.
+- **Ziele verwerfen immer:** Auch mit `allowExternal` schreibt ein Ziel nicht; `allowExternal` gilt nur für
+  Transforms, die lesen oder nachschlagen.
+- **Abfangen außerhalb von Zielen:** Für einen Transform in `expect`, der kein Ziel ist, hängt Runnel einen weiteren
+  Datenlink an. Bei `distribution: roundRobin` ist das noch nicht möglich (Fehler). Transforms, die über `to:` an
+  bestimmte Links verteilen (z. B. `core.switch`), geben dem zusätzlichen Link nur die Datensätze ohne eigenes Ziel;
+  `expect` gehört dann an die folgenden Transforms.
+- **`inputs` mit Testdaten** gibt es zunächst nur für Transforms ohne eingehende Links. Testdaten als Tabelle der
+  Nachschlagedaten von `db.lookup` folgen in einem eigenen Schritt; bis dahin braucht ein `db.lookup` im Test
+  `allowExternal`.
+- **CSV:** Eine leere Zelle ist null und gilt im Vergleich auch als gleich zu einem leeren Text, denn CSV kann beides
+  nicht unterscheiden; eine Spalte, die im erhaltenen Datensatz fehlt, ist mit leeren Zellen kein Unterschied.
+  Felder aus Objekten (Testdatei, JSON) haben keine Reihenfolge und stehen nach den Feldern des Schemas nach Namen
+  sortiert.
+- **Ergebnis:** `passed`, `failed` (Lauf gescheitert oder Unterschiede) und `error` (Test konnte nicht laufen: Ziel,
+  IDs, `external`, Testdaten, Zeitlimit). Je Transform bleiben höchstens 1000 Unterschiede erhalten; gezählt werden
+  alle. Bei `order: any` werden gleiche Datensätze über einen Schlüssel ihrer Werte zugeordnet, die übrigen mit
+  `tolerance` paarweise (bis je 1000 übrige Datensätze).
+
