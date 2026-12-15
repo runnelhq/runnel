@@ -56,6 +56,50 @@ func SetTestRecords(name string, data []byte, id string, records [][]KeyValue) (
 	return []byte(res), nil
 }
 
+// SetTestOutputs replaces the expected outputs of a workflow test in the text of a test
+// file (expect.outputs.<name>; runnel test --update, ADR 0033) and returns the new text.
+// Each output keeps its line and is written as one value in flow style; values are those
+// of SetTestRecords. Only the given outputs change; comments and the rest stay, and so
+// do CRLF line endings.
+func SetTestOutputs(name string, data []byte, outputs []KeyValue) ([]byte, error) {
+	text, eol := splitEOL(data)
+	body, err := model.ParseYAML(name, []byte(text))
+	if err != nil {
+		return nil, err
+	}
+	e := &editor{top: entries(body), lines: strings.Split(strings.TrimSuffix(text, "\n"), "\n")}
+	outs := keyOf(entries(valueOf(e.top, "expect")), "outputs")
+	if outs == nil {
+		return nil, errors.New("expect has no outputs")
+	}
+	if m, ok := outs.Value.(*ast.MappingNode); ok && m.IsFlowStyle {
+		return nil, errors.New("expect.outputs is written in flow style ({ … }); write it as a block to update it")
+	}
+	for _, kv := range outputs {
+		entry := keyOf(entries(outs.Value), kv.Key)
+		if entry == nil {
+			return nil, fmt.Errorf("expect.outputs has no entry %q", kv.Key)
+		}
+		prefix, err := e.prefix(entry)
+		if err != nil {
+			return nil, err
+		}
+		v, err := recordValue(kv.Value)
+		if err != nil {
+			return nil, fmt.Errorf("output %s: %w", kv.Key, err)
+		}
+		e.replace(entry, prefix+flowScalar(kv.Key)+": "+v)
+	}
+	res := strings.Join(applyLineEdits(e.lines, e.edits), eol)
+	if strings.HasSuffix(text, "\n") {
+		res += eol
+	}
+	if _, err := model.ParseYAML(name, []byte(strings.ReplaceAll(res, "\r\n", "\n"))); err != nil {
+		return nil, fmt.Errorf("the outputs could not be written to %s: %w", name, err)
+	}
+	return []byte(res), nil
+}
+
 // splitEOL returns the text with LF line endings and the line ending of the file.
 func splitEOL(data []byte) (text, eol string) {
 	text, eol = string(data), "\n"

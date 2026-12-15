@@ -1,0 +1,15 @@
+# Fails on purpose: with one open order the workflow takes the branch "few", and the
+# output OPEN is 1. runnel test shows the output and the steps that differ.
+kind: Test
+apiVersion: runnel/v1
+description: Shows the differences of a workflow test that fails
+workflow: open-orders
+mocks:
+  fetch:
+    output:
+      status: 200
+      body: [{ nr: 1 }]
+expect:
+  outputs:
+    OPEN: 2
+  ran: [many]

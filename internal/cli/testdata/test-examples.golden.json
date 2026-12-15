@@ -11,6 +11,41 @@
       "durationMs": 0
     },
     {
+      "file": "examples/tests/tests/open-orders-few.test.yaml",
+      "name": "open-orders-few",
+      "target": {
+        "kind": "workflow",
+        "name": "open-orders"
+      },
+      "status": "failed",
+      "durationMs": 0,
+      "diffs": [
+        {
+          "kind": "output",
+          "field": "OPEN",
+          "expected": 2,
+          "got": 1
+        },
+        {
+          "step": "many",
+          "kind": "not ran",
+          "expected": null,
+          "got": "skipped"
+        }
+      ],
+      "diffCount": 2
+    },
+    {
+      "file": "examples/tests/tests/open-orders-many.test.yaml",
+      "name": "open-orders-many",
+      "target": {
+        "kind": "workflow",
+        "name": "open-orders"
+      },
+      "status": "passed",
+      "durationMs": 0
+    },
+    {
       "file": "examples/tests/tests/read-file.test.yaml",
       "name": "read-file",
       "target": {
@@ -54,8 +89,8 @@
       "diffCount": 2
     }
   ],
-  "passed": 2,
-  "failed": 1,
+  "passed": 3,
+  "failed": 2,
   "errors": 0,
   "updated": 0
 }

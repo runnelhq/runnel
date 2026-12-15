@@ -308,3 +308,20 @@ Workflow-Tests erst mit S117b2 aus:
   erfolgreich oder gescheitert; `skipped`: er wurde übersprungen. Ein Schritt ohne Ereignis gilt als `not reached`.
 - **Unterschiede:** die Arten `status`, `output`, `not ran` und `not skipped`, mit `step` statt `transform` und `row`.
 
+## Nachtrag 2026-12-15 (S117b2): `runnel test` für Workflows
+
+Bei der Umsetzung (`internal/cli/testcmd.go`, `internal/testrun/update.go`, `internal/yamledit/test_records.go`)
+präzisiert:
+
+- **Ausgabe:** Unterschiede als `status: expected …, got …`, `output <name>: expected …, got …` (oder `missing`),
+  `step <id> did not run (<wie er endete>)` und `step <id> was not skipped (…)`; in `--json` mit `kind`, `field` bzw.
+  `step`. Das Log zeigt wie bei `runnel run` die Ausgaben der Schritte und die Outputs.
+- **`--update`:** schreibt nur Outputs mit festem Wert unter `expect.outputs`, deren Vergleich Unterschiede hatte, als
+  Wert in Flow-Schreibweise auf ihrer Zeile (`OPEN: 1`, Listen und Objekte als JSON); Kommentare und übrige Zeilen
+  bleiben, CRLF ebenfalls. Bedingungen, `status`, `ran` und `skipped` bleiben unverändert. Endete der Lauf anders als
+  erwartet (`status`), schreibt es nichts: die Outputs eines solchen Laufs sind keine Erwartung. In `--json` nennt
+  `updated` je Eintrag `output` statt `transform`.
+- **Exit-Code mit `--update`:** Ein gescheiterter Test zählt nur dann nicht mehr, wenn alle seine Unterschiede
+  geschrieben wurden; bleiben z. B. Unterschiede bei `ran`, meldet die Ausgabe „still failing“ und der Exit-Code ist 1.
+  Für Pipeline-Tests ändert sich nichts, da dort alle Unterschiede geschrieben werden.
+

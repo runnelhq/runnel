@@ -12,7 +12,7 @@ import (
 var (
 	// The parts of the output of runnel test that change from run to run: durations,
 	// times of log lines and run ids.
-	testDuration = regexp.MustCompile(`(test\.yaml \(pipeline \w+\)) [0-9.]+(µs|ms|s|m)`)
+	testDuration = regexp.MustCompile(`(test\.yaml \((?:pipeline|workflow) [\w-]+\)) [0-9.]+(µs|ms|s|m)`)
 	testLogTime  = regexp.MustCompile(`(?m)^\d\d:\d\d:\d\d\.\d{3} `)
 	testRunID    = regexp.MustCompile(`run [0-9A-Z]{26}`)
 	testMs       = regexp.MustCompile(`"durationMs": \d+`)
@@ -133,7 +133,7 @@ func TestTestExitCodes(t *testing.T) {
 		{"missing", []string{filepath.Join(dir, "nothing")}, 2, nil},
 		{"no tests", []string{filepath.Join(dir, "pipelines")}, 2, []string{"no test files (*.test.yaml) found"}},
 		{"too many args", []string{dir, dir}, 2, nil},
-		{"workflow", []string{filepath.Join(dir, "tests", "flow.test.yaml")}, 1, []string{"ERROR", "tests of workflows are not supported yet"}},
+		{"workflow", []string{filepath.Join(dir, "tests", "flow.test.yaml")}, 1, []string{"ERROR", "(workflow import)", `"import"`}},
 		{"invalid file", []string{filepath.Join(dir, "tests", "bad.test.yaml")}, 1, []string{"ERROR", "bad.test.yaml:4:1: error:", `"foo"`}},
 		{"failed", []string{filepath.Join(dir, "tests", "count.test.yaml")}, 1, []string{"FAILED", "out row 2: extra record {\"nr\":2}"}},
 		{"all", []string{dir}, 1, []string{"3 tests: 0 passed, 1 failed, 2 with errors"}},
@@ -324,5 +324,72 @@ func TestTestUpdateOutside(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(outside); string(got) != "nr\n1\n" {
 		t.Errorf("the file outside the project was changed: %q", got)
+	}
+}
+
+// TestTestUpdateWorkflow: --update writes outputs with fixed values into the test file;
+// a test with other differences still fails, and one whose status differs writes nothing.
+func TestTestUpdateWorkflow(t *testing.T) {
+	flow := `kind: Workflow
+apiVersion: runnel/v1
+outputs:
+  - { name: COUNT, type: int, value: "{{ len(results.fetch.output) }}" }
+  - { name: FIRST, value: "{{ results.fetch.output[0] }}" }
+  - { name: ALL, type: json, value: "{{ toJSON(results.fetch.output) }}" }
+actions:
+  - { id: start, type: core.start }
+  - { id: fetch, type: http.request, with: { url: "https://example.invalid" } }
+  - { id: done, type: core.log, with: { message: done } }
+links:
+  - { from: start, to: fetch }
+  - { from: fetch, to: done }
+`
+	head := testFileHead + "workflow: fetch\nmocks:\n  fetch:\n    output: [a, b]\n"
+	dir := testProject(t, map[string]string{
+		"workflows/fetch.workflow.yaml": flow,
+		"tests/outputs.test.yaml": strings.ReplaceAll(head+"expect:\n  outputs:\n    # the number\n    COUNT: 1\n"+
+			"    FIRST: \"{{ value == 'a' }}\"\n    ALL: [x]\n", "\n", "\r\n"),
+		"tests/ran.test.yaml":    head + "expect:\n  outputs:\n    COUNT: 1\n  skipped: [done]\n",
+		"tests/status.test.yaml": head + "expect:\n  status: failed\n  outputs:\n    COUNT: 1\n",
+	})
+	tests := filepath.Join(dir, "tests")
+	code, out, errOut := run(t, "test", "--update", tests)
+	if code != 1 {
+		t.Errorf("exit code %d, want 1\n%s%s", code, out, errOut)
+	}
+	for _, s := range []string{
+		"output COUNT: expected 1, got 2",
+		"output ALL: expected [\"x\"], got [\"a\",\"b\"]",
+		"updated the expectation of output COUNT in " + filepath.ToSlash(filepath.Join(tests, "outputs.test.yaml")),
+		"updated the expectation of output ALL in",
+		"step done was not skipped (succeeded)",
+		"still failing: --update writes only fixed values under outputs",
+		"status: expected failed, got success",
+		"not updated: the status differs; --update writes only outputs",
+		"3 tests: 0 passed, 3 failed, 0 with errors, 2 updated",
+	} {
+		if !strings.Contains(out, s) {
+			t.Errorf("output lacks %q:\n%s", s, out)
+		}
+	}
+	got, err := os.ReadFile(filepath.Join(tests, "outputs.test.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.ReplaceAll(head+"expect:\n  outputs:\n    # the number\n    COUNT: 2\n"+
+		"    FIRST: \"{{ value == 'a' }}\"\n    ALL: [\"a\",\"b\"]\n", "\n", "\r\n")
+	if string(got) != want {
+		t.Errorf("outputs.test.yaml:\n%s\nwant:\n%s", got, want)
+	}
+	if got, _ := os.ReadFile(filepath.Join(tests, "status.test.yaml")); !strings.Contains(string(got), "COUNT: 1") {
+		t.Errorf("status.test.yaml was changed:\n%s", got)
+	}
+	code, out, _ = run(t, "test", filepath.Join(tests, "outputs.test.yaml"))
+	if code != 0 {
+		t.Errorf("after --update: exit code %d, want 0\n%s", code, out)
+	}
+	code, out, _ = run(t, "test", "--update", filepath.Join(tests, "ran.test.yaml"))
+	if code != 1 || !strings.Contains(out, "not updated: --update writes only fixed values under outputs") {
+		t.Errorf("ran, its output already updated: exit code %d, want 1\n%s", code, out)
 	}
 }

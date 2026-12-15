@@ -1,4 +1,12 @@
 PASSED examples/tests/tests/large-orders.test.yaml (pipeline orders) <duration>
+FAILED examples/tests/tests/open-orders-few.test.yaml (workflow open-orders) <duration>
+  output OPEN: expected 2, got 1
+  step many did not run (skipped)
+<time> INFO  workflow "open-orders" started, run <id>
+<time> INFO  [few] 1 open orders
+<time> INFO  output OPEN = 1
+<time> INFO  workflow "open-orders" succeeded in <duration>
+PASSED examples/tests/tests/open-orders-many.test.yaml (workflow open-orders) <duration>
 PASSED examples/tests/tests/read-file.test.yaml (pipeline orders) <duration>
 FAILED examples/tests/tests/wrong-gross.test.yaml (pipeline orders) <duration>
   write row 1 field gross: expected 180, got 178.5
@@ -10,4 +18,4 @@ FAILED examples/tests/tests/wrong-gross.test.yaml (pipeline orders) <duration>
 <time> INFO  [gross] read 2, written 2 in <duration>
 <time> INFO  [write] read 2, written 0 in <duration>
 <time> INFO  pipeline "orders" succeeded in <duration>
-3 tests: 2 passed, 1 failed, 0 with errors
+5 tests: 3 passed, 2 failed, 0 with errors

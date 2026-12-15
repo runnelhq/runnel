@@ -71,10 +71,36 @@ type Result struct {
 	caught  *catcher
 	mask    *vars.Mask
 	changed []string
+	// workflow, outputs and notUpdated are kept for tests of workflows: the comparison
+	// ran, the outputs of the run (masked by the engine), and why Update writes nothing.
+	// changed holds the outputs with differences there.
+	workflow   bool
+	outputs    map[string]any
+	notUpdated string
 }
 
 // Compared reports whether the comparison ran: only then Update can write.
-func (r Result) Compared() bool { return r.caught != nil }
+func (r Result) Compared() bool { return r.caught != nil || r.workflow }
+
+// Resolved reports whether the n expectations Update wrote cover every difference, so
+// that the test passes next time: for pipelines all transforms with differences are
+// written; for workflows only outputs with fixed values, not status, ran or skipped.
+func (r Result) Resolved(n int) bool {
+	return n > 0 && (!r.workflow || n == r.DiffCount)
+}
+
+// NotUpdated tells why Update writes nothing for a failed test; "" if it may write.
+func (r Result) NotUpdated() string {
+	switch {
+	case !r.Compared():
+		return "the test failed before the comparison"
+	case r.notUpdated != "":
+		return r.notUpdated
+	case r.workflow && len(r.changed) == 0:
+		return "--update writes only fixed values under outputs"
+	}
+	return ""
+}
 
 // Pipeline runs the test of a pipeline.
 func Pipeline(ctx context.Context, t *model.Test, opts Options) Result {
