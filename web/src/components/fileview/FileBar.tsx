@@ -3,7 +3,7 @@ import { keyHint } from "../../shortcuts";
 import { fullPath, kindLabel, kindOf } from "../../files";
 import { runTriggerTarget } from "../../forms";
 import type { GraphKind, Validation } from "../../workflow";
-import { ChevronIcon, LockIcon, PlayIcon, RedoIcon, SaveIcon, StopIcon, UndoIcon } from "../Icons";
+import { ChevronIcon, FlaskIcon, LockIcon, PlayIcon, RedoIcon, SaveIcon, StopIcon, UndoIcon } from "../Icons";
 import { Badge, CopyPath, IconButton } from "./controls";
 import type { Toast } from "./types";
 
@@ -52,7 +52,12 @@ export function FileBar(props: {
       {compact ? (
         <CopyPath path={props.projectDir ? fullPath(props.projectDir, path) : path} compact />
       ) : (
-        !narrow && <Badge testId="kind">{kindLabel[kindOf(path)]}</Badge>
+        !narrow && (
+          <Badge testId="kind">
+            {kindOf(path) === "test" && <FlaskIcon width={12} height={12} />}
+            {kindLabel[kindOf(path)]}
+          </Badge>
+        )
       )}
       {props.typeName && (
         <Badge testId="type-name" title={props.readOnly ? "Type for workflows" : "Type for workflows of this project"}>
@@ -170,6 +175,25 @@ export function RunButtons(props: { running: boolean; blocked?: string | null; o
         <ChevronIcon open width={14} height={14} />
       </button>
     </span>
+  );
+}
+
+/** "Run test" (F5) of a test file (mockup E46a); it runs the saved file, saving changes first. */
+export function RunTestButton(props: { running: boolean; dirty: boolean; onRun: () => void }) {
+  return (
+    <button
+      type="button"
+      title={props.running ? "The test is running" : props.dirty ? "Saves the file and runs the test (F5)" : "Runs the test (F5)"}
+      aria-disabled={props.running ? true : undefined}
+      onClick={() => !props.running && props.onRun()}
+      className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted aria-disabled:cursor-default aria-disabled:opacity-50"
+    >
+      <span className="text-status-success">
+        <PlayIcon width={14} height={14} />
+      </span>
+      Run test
+      <kbd className="font-mono text-[10px] opacity-75">F5</kbd>
+    </button>
   );
 }
 

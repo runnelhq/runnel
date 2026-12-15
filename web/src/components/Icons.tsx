@@ -635,6 +635,14 @@ export const DocumentIcon = (p: P) => (
   </Icon>
 );
 
+/** Test files (mockup E46a): a flask. */
+export const FlaskIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" />
+    <path d="M7 15h10" />
+  </Icon>
+);
+
 export const ImageIcon = (p: P) => (
   <Icon {...p}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -662,6 +670,8 @@ export function KindIcon({ kind, ...p }: P & { kind: string | undefined }) {
       return <DocumentIcon {...p} />;
     case "image":
       return <ImageIcon {...p} />;
+    case "test":
+      return <FlaskIcon {...p} />;
     case "runs":
       return <HistoryIcon {...p} />;
     default:

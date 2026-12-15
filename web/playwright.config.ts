@@ -24,6 +24,8 @@ const offPort = 7390;
 /** Ports of the servers on copies of examples/sub-workflows and examples/pipelines (log of the examples in the editor). */
 const subWorkflowsPort = 7389;
 const pipelinesPort = 7388;
+/** Port of the server on a copy of examples/tests (test files in the editor, E46b). */
+const testsPort = 7387;
 
 /**
  * The browser of the run: chromium by default; the CI runs firefox (Linux) and msedge
@@ -165,6 +167,14 @@ export default defineConfig({
     {
       command: `node e2e/serve-copy.mjs ${pipelinesPort} --example=pipelines --no-triggers`,
       url: `http://127.0.0.1:${pipelinesPort}/api/v1/version`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      gracefulShutdown,
+    },
+    {
+      // Test files (e2e/tests.spec.ts): a copy, because a test saves the file it runs.
+      command: `node e2e/serve-copy.mjs ${testsPort} --example=tests --no-triggers`,
+      url: `http://127.0.0.1:${testsPort}/api/v1/version`,
       reuseExistingServer: false,
       timeout: 30_000,
       gracefulShutdown,

@@ -74,6 +74,11 @@ type Result struct {
 	RunStatus string
 	Outputs   map[string]any
 	Steps     map[string]string
+	// Inputs counts the records of the test data of a pipeline test by transform id
+	// (not for inputs with path); NotRun are the outputs that write nothing in the test
+	// (E46b2). Both are kept once the pipeline was rewritten.
+	Inputs map[string]int
+	NotRun []Replaced
 
 	// caught, mask and changed are kept when the comparison ran, for Update: the records
 	// caught, the mask of the secrets of the run and the transforms with differences.
@@ -144,8 +149,23 @@ func runPipeline(ctx context.Context, t *model.Test, opts Options) Result {
 	}
 	p := &plan{test: t, projectDir: opts.ProjectDir, sources: map[string][]record.Record{}, schemas: map[string]record.Schema{},
 		caught: &catcher{records: map[string][]record.Record{}}}
+	res := p.run(ctx, opts, b.Path, src, want)
+	if len(p.sources) > 0 {
+		res.Inputs = make(map[string]int, len(p.sources))
+		for id, recs := range p.sources {
+			res.Inputs[id] = len(recs)
+		}
+	}
+	res.NotRun = p.notRun
+	return res
+}
+
+// run prepares and runs the pipeline of the test in file (relative to the project) and
+// compares the records caught with want.
+func (p *plan) run(ctx context.Context, opts Options, file string, src []byte, want map[string]data) Result {
+	t := p.test
 	prep, err := prepare.Pipeline(prepare.PipelineSpec{
-		Name: filepath.ToSlash(filepath.Join(opts.ProjectDir, filepath.FromSlash(b.Path))), Data: src, ProjectDir: opts.ProjectDir, Env: cmp.Or(opts.Env, t.Environment),
+		Name: filepath.ToSlash(filepath.Join(opts.ProjectDir, filepath.FromSlash(file))), Data: src, ProjectDir: opts.ProjectDir, Env: cmp.Or(opts.Env, t.Environment),
 		Params: params(t.Params), Registry: opts.Registry, Secrets: opts.Secrets, NoOnError: true,
 		Observer: opts.Observer, Rewrite: p.rewrite,
 	})

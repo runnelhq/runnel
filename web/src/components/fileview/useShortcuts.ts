@@ -24,17 +24,24 @@ export function useShortcuts(opts: {
   doUndo: () => void;
   doRedo: () => void;
   requestRun: (dialog: boolean) => void;
+  /** F5 of a test file: runs the test (E46b). */
+  runTest?: () => void;
   cancelRun: () => Promise<void> | void;
   copy: (ids: string[], cut: boolean) => Promise<void>;
   paste: (text: string, at: { x: number; y: number } | null) => Promise<void>;
 }) {
-  const { active, isGraph, editsText, canvasEdit, selection, pointer, save, doUndo, doRedo, requestRun, cancelRun, copy, paste } = opts;
+  const { active, isGraph, editsText, canvasEdit, selection, pointer, save, doUndo, doRedo, requestRun, runTest, cancelRun, copy, paste } = opts;
   useEffect(() => {
     if (!active || !editsText) return;
     const onKey = (e: KeyboardEvent) => {
       if (isGraph && (matches(e, "run") || matches(e, "runDialog"))) {
         e.preventDefault(); // instead of reloading the page
         requestRun(e.shiftKey);
+        return;
+      }
+      if (runTest && matches(e, "run")) {
+        e.preventDefault();
+        runTest();
         return;
       }
       if (isGraph && matches(e, "cancelRun")) {
@@ -63,7 +70,7 @@ export function useShortcuts(opts: {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, isGraph, editsText, save, doUndo, doRedo, requestRun, cancelRun, canvasEdit, selection, copy]);
+  }, [active, isGraph, editsText, save, doUndo, doRedo, requestRun, runTest, cancelRun, canvasEdit, selection, copy]);
 
   // Ctrl+V on the canvas pastes at the mouse (E16); in text fields it pastes text as usual.
   useEffect(() => {

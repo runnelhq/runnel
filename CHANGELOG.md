@@ -25,6 +25,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Testdateien im Editor:** `runnel schema test` gibt das JSON Schema der Testdatei aus (auch für VS Code). Der
   Editor öffnet `<name>.test.yaml` im YAML-Editor mit Vervollständigung, Hover und Reference und prüft sie beim
   Tippen wie `runnel validate` – Meldungen an der Zeile und unter Problems (#632).
+- **Tests im Editor ausführen:** Testdateien öffnen mit der Ansicht „Result“: „Run test“ (F5) führt den Test aus
+  und zeigt das Ergebnis mit Zeit, Ziel, Testdaten und Mocks – bei Pipelines die erwarteten und erhaltenen
+  Datensätze je Transform in einer Tabelle (= gleich, ≠ Feld unterscheidet sich, + nicht erwartet, − fehlt), bei
+  Workflows Status, Outputs und den Pfad des Laufs auf einem kleinen Canvas. Ein Test, der nicht laufen kann, nennt
+  den Grund mit Stelle und „Show in YAML“. Testdateien tragen im Explorer einen Kolben und nach dem Lauf ✔, ✖ oder !
+  (#718).
 - **Merkmal `external` im Katalog:** `runnel catalog --json` und `/catalog` kennzeichnen Actions und Transforms, die
   nach außen wirken (Dateien, Netz, Datenbanken, Programme), mit `"external": true`, Quellen aus einer Datei mit
   `"fileSource": true`. Plugins können in `describe` `"external": false` angeben; ohne Angabe gelten ihre Typen als

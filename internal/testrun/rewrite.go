@@ -36,6 +36,15 @@ type plan struct {
 	sources map[string][]record.Record
 	schemas map[string]record.Schema
 	caught  *catcher
+	// notRun are the outputs that the rewrite replaced: they write nothing.
+	notRun []Replaced
+}
+
+// Replaced is an output of a pipeline that writes nothing in a test: its records are
+// discarded or, if it is under expect, compared.
+type Replaced struct {
+	ID   string `json:"id"`
+	Type string `json:"type"`
 }
 
 // ref is the configuration of the transforms of a test: the id of the transform they
@@ -70,9 +79,11 @@ func (p *plan) rewrite(pl *model.Pipeline, reg *transform.Registry) (*model.Pipe
 		case ok:
 			t = replaced(t, inputType)
 		case def.Category == transform.CategoryOutput && expected:
+			p.notRun = append(p.notRun, Replaced{ID: t.ID, Type: t.Type})
 			t = replaced(t, captureType)
 			expected = false // the output itself catches
 		case def.Category == transform.CategoryOutput:
+			p.notRun = append(p.notRun, Replaced{ID: t.ID, Type: t.Type})
 			t = model.Transform{ID: t.ID, Type: "core.dummy"} // writes nothing
 		}
 		out.Transforms = append(out.Transforms, t)

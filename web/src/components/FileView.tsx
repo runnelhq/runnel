@@ -25,7 +25,10 @@ import type { PaletteTarget } from "./Palette";
 import type { ReferenceAction, ReferenceTarget } from "./ReferencePanel";
 import { refreshCatalog, useCatalogVersion } from "../catalog";
 import { ViewSwitch } from "./fileview/controls";
-import { EditButtons, EditError, FileBar, RunButtons, RunTargetButton, runBlocked } from "./fileview/FileBar";
+import { EditButtons, EditError, FileBar, RunButtons, RunTargetButton, RunTestButton, runBlocked } from "./fileview/FileBar";
+import { useTestFile } from "./fileview/useTestFile";
+import { statusLook } from "../tests";
+import { TestView } from "./TestView";
 import { FileBottomPanel } from "./fileview/FileBottomPanel";
 import { ConflictDialog, UnsavedDialog } from "./fileview/FileDialogs";
 import { FileNotice, NotAGraph, PluginBlockNotice } from "./fileview/notices";
@@ -119,6 +122,7 @@ export function FileView(props: {
   // Documents (E17) show "canvas" as the formatted view ("Preview") and "yaml" as the text.
   const isDoc = fileKind === "document";
   const isPlugin = fileKind === "plugin";
+  const isTest = fileKind === "test";
   const editsText = isGraph || isDoc || fileKind === "project" || fileKind === "environment" || fileKind === "trigger" || fileKind === "connection" || isPlugin || fileKind === "test";
   const isConnection = fileKind === "connection";
   const isTrigger = fileKind === "trigger";
@@ -151,6 +155,7 @@ export function FileView(props: {
 
   const file = useDocument(path, epoch, onDirty, onRegister);
   const { state, doc, dirty, docRef, setText, doUndo, doRedo, save, setEditError, flushTyping } = file;
+  const test = useTestFile({ path, isTest, save, setEditError });
   const plugin = usePluginFile({ path, isPlugin, block: blockPlugin, epoch, etag: doc?.etag, onReloadExplorer: props.onReloadExplorer, setEditError });
   const { plugins, pluginInfo, pluginAction } = plugin;
   const typeName = blockPlugin ? `${pluginInfo?.namespace ?? blockPlugin}.${blockName(path)}` : `project.${blockName(path)}`;
@@ -162,7 +167,7 @@ export function FileView(props: {
   const call = useCallView({ request: isAction ? props.showCall : null, graph, epoch, selection, setSelection, setBottomTab });
   const inner = !!call.view;
   const steps = graphKind === "pipeline" ? "transforms" : "actions";
-  const hasCanvas = isGraph || isDoc || isForm;
+  const hasCanvas = isGraph || isDoc || isForm || isTest;
   // The properties are shown or hidden for all files (mockup E30).
   const { panel, setPanel } = useProperties();
   const views = useViews({ initial: hasCanvas ? (props.initialView ?? "canvas") : "yaml", doc, graph, graphKind, selection, setSelection, setPanel, setFocusField });
@@ -186,11 +191,13 @@ export function FileView(props: {
     if (!active) return;
     if (!doc) return onSummary(null);
     onSummary(
-      view === "canvas" && graph
+      view === "canvas" && isTest && test.result?.target
+        ? `Test · ${test.result.target.kind} ${test.result.target.name} · ${statusLook[test.result.status].symbol} ${test.result.status}`
+        : view === "canvas" && graph
         ? `${graph.kind === "pipeline" ? "Pipeline" : isAction ? "Composite action" : "Workflow"} · ${graph.actions?.length ?? 0} ${steps} · ${graph.links?.length ?? 0} links`
         : fileSummary(path, doc.text, doc.encoding) + (view === "yaml" && editsText && cursor ? ` · ${cursor}` : ""),
     );
-  }, [active, doc, path, view, graph, steps, onSummary, editsText, cursor, isAction]);
+  }, [active, doc, path, view, graph, steps, onSummary, editsText, cursor, isAction, isTest, test.result]);
 
   const edits = useCanvasEdits({ path, graph, graphKind, head: validation?.action, docRef, pending: file.pending, runEdit: readOnly ? refuseEdit : file.runEdit, setToast, setSelection });
   // While a rename from the panel is on its way, the canvas briefly has no selection; keep the new id.
@@ -250,7 +257,7 @@ export function FileView(props: {
 
   // Copy, cut and paste work on an editable canvas (E16).
   const canvasEdit = isGraph && view === "canvas" && !!graph;
-  useShortcuts({ active, isGraph, editsText, canvasEdit, selection, pointer: edits.pointer, save, doUndo, doRedo, requestRun: isAction ? noRun : requestRun, cancelRun: runs.cancelRun, copy: edits.copy, paste: edits.paste });
+  useShortcuts({ active, isGraph, editsText, canvasEdit, selection, pointer: edits.pointer, save, doUndo, doRedo, requestRun: isAction ? noRun : requestRun, runTest: isTest ? () => void test.run() : undefined, cancelRun: runs.cancelRun, copy: edits.copy, paste: edits.paste });
   // The type of a connection file, for F1 in its form and the tooltip of Test connection (mockup E15f).
   const connectionType = isConnection ? (/^type:[ \t]*["']?([\w.-]+)/m.exec(doc?.text ?? "")?.[1] ?? "") : "";
   const { help, setHelp } = useHelp({ active, enabled: isGraph || isConnection, graphKind, selection, graph, panel, view, connectionType });
@@ -322,8 +329,10 @@ export function FileView(props: {
           />
         )}
         {isTrigger && <RunTargetButton path={path} dirty={dirty} onToast={setToast} />}
+        {isTest && <RunTestButton running={test.running} dirty={dirty} onRun={() => void test.run()} />}
         {editsText && !readOnly && <EditButtons canUndo={file.canUndo} canRedo={file.canRedo} dirty={dirty} onUndo={doUndo} onRedo={doRedo} onSave={() => void save()} />}
         {isDoc && <ViewSwitch view={view} onView={switchView} document />}
+        {isTest && <ViewSwitch view={view} onView={switchView} test />}
         {isForm && <ViewSwitch view={view} onView={switchView} form overview={isPlugin} />}
         {isGraph && <ViewSwitch view={view} onView={switchView} pipeline={graphKind === "pipeline"} notAGraph={!!validation && !graph} />}
       </FileBar>
@@ -387,6 +396,17 @@ export function FileView(props: {
             workflows={onErrorChoices.workflows}
             runEdit={file.runEdit}
             onError={setEditError}
+          />
+        ) : view === "canvas" && isTest ? (
+          <TestView
+            path={path}
+            text={doc.text}
+            result={test.result}
+            running={test.running}
+            focusLine={views.focusLine}
+            onRun={() => void test.run()}
+            onOpenFile={(p) => props.onOpenFile?.(p)}
+            onShowInYAML={showInYAML}
           />
         ) : view === "canvas" && isDoc ? (
           <MarkdownView text={doc.text} path={path} files={props.files ?? noFiles} onOpen={(p) => props.onOpenFile?.(p)} />

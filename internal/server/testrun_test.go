@@ -56,6 +56,10 @@ func TestRunPipelineTest(t *testing.T) {
 	if res.Target == nil || res.Target.Kind != "pipeline" || res.Target.Name != "orders" || res.Target.Path != "pipelines/orders.pipeline.yaml" {
 		t.Errorf("target %+v", res.Target)
 	}
+	if su := res.Setup; su == nil || len(su.Inputs) != 1 || su.Inputs[0].ID != "read" || su.Inputs[0].Records == nil || *su.Inputs[0].Records != 3 ||
+		len(su.NotRun) != 1 || su.NotRun[0].ID != "write" || su.NotRun[0].Type != "csv.output" || su.Expect != nil {
+		t.Errorf("setup %+v", res.Setup)
+	}
 	if len(res.Records) != 1 {
 		t.Fatalf("records %+v", res.Records)
 	}
@@ -106,6 +110,10 @@ func TestRunWorkflowTest(t *testing.T) {
 	}
 	if res.Steps["fetch"] != "succeeded" || res.Steps["few"] != "succeeded" || res.Steps["many"] != "skipped" || res.Records != nil {
 		t.Errorf("steps %+v", res.Steps)
+	}
+	if su := res.Setup; su == nil || strings.Join(su.Mocks, ",") != "fetch" || su.Expect == nil || su.Expect.Outputs["OPEN"] != float64(2) ||
+		strings.Join(su.Expect.Ran, ",") != "many" || su.Inputs != nil || su.NotRun != nil {
+		t.Errorf("setup %+v", res.Setup)
 	}
 	if len(res.Changes) != 1 || len(res.Changes[0].Outputs) != 1 || !strings.Contains(res.Changes[0].Content, "OPEN: 1") || res.NotAccepted == "" {
 		t.Errorf("changes %+v, %q", res.Changes, res.NotAccepted)
