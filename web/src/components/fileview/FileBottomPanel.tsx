@@ -3,6 +3,8 @@ import type { GraphKind } from "../../workflow";
 import { BottomPanel } from "../BottomPanel";
 import { DataPanel } from "../DataPanel";
 import { PreviewPanel } from "../PreviewPanel";
+import { TestsPanel } from "../TestsPanel";
+import { useFailedTests } from "../../tests";
 import type { CallRef } from "../../stepdata";
 import type { Setter } from "./types";
 import type { CallViewState } from "./useCallView";
@@ -26,8 +28,11 @@ export function FileBottomPanel({
   defaultJoin,
   call,
   onOpenCall,
+  testTarget,
+  onOpenFile,
+  onReloadExplorer,
   ...rest
-}: Omit<ComponentProps<typeof BottomPanel>, "preview" | "data"> & {
+}: Omit<ComponentProps<typeof BottomPanel>, "preview" | "data" | "tests"> & {
   graphKind: GraphKind | null;
   preview: Preview | null;
   setPreview: Setter<Preview | null>;
@@ -41,7 +46,12 @@ export function FileBottomPanel({
   /** A composite action showing a call from a run: its steps replace those of the run of the file. */
   call?: { state: CallViewState; type: string } | null;
   onOpenCall: (chain: CallRef[], actionId: string, type: string, run: number, entry: number) => void;
+  /** The pipeline or workflow of the file, for the tab "Tests" (mockup E46a, state list); null: no tab. */
+  testTarget: { kind: "pipeline" | "workflow"; name: string } | null;
+  onOpenFile: (path: string) => void;
+  onReloadExplorer: () => void;
 }) {
+  const failedTests = useFailedTests(testTarget?.kind ?? "", testTarget?.name ?? "");
   const graph = rest.workflow;
   const inner = call?.state.view ? call.state : null;
   const shownRun = inner ? inner.run : runs.shownRun;
@@ -50,6 +60,7 @@ export function FileBottomPanel({
   return (
     <BottomPanel
       {...rest}
+      tests={testTarget ? { failed: failedTests, content: <TestsPanel target={testTarget} onOpenFile={onOpenFile} onReloadExplorer={onReloadExplorer} /> } : null}
       preview={
         preview && graphKind === "pipeline"
           ? {

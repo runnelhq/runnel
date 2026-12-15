@@ -31,6 +31,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Workflows Status, Outputs und den Pfad des Laufs auf einem kleinen Canvas. Ein Test, der nicht laufen kann, nennt
   den Grund mit Stelle und „Show in YAML“. Testdateien tragen im Explorer einen Kolben und nach dem Lauf ✔, ✖ oder !
   (#718).
+- **Erwartungen übernehmen und alle Tests ausführen:** „Accept actual…“ übernimmt bei einem gescheiterten Test die
+  erhaltenen Datensätze bzw. Outputs als Erwartung wie `runnel test --update` und zeigt die Änderung der Datei
+  vorher; danach läuft der Test auf Wunsch erneut. Der Tab „Tests“ unter einer Pipeline oder einem Workflow listet
+  deren Tests (oder alle des Projekts) mit dem letzten Ergebnis und der ersten Abweichung, „Run all“ führt sie
+  nacheinander aus, „New test…“ legt eine Testdatei an; „Run tests in folder“ im Kontextmenü des Explorers führt die
+  Tests eines Ordners aus (#719).
 - **Merkmal `external` im Katalog:** `runnel catalog --json` und `/catalog` kennzeichnen Actions und Transforms, die
   nach außen wirken (Dateien, Netz, Datenbanken, Programme), mit `"external": true`, Quellen aus einer Datei mit
   `"fileSource": true`. Plugins können in `describe` `"external": false` angeben; ohne Angabe gelten ihre Typen als

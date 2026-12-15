@@ -4,7 +4,7 @@ import { useProjectSearch } from "../search";
 import { SearchPanel, searchBadge } from "./SearchPanel";
 import { formatDuration, type RunView } from "../run";
 import { problemTarget, type Problem, type Workflow } from "../workflow";
-import { BracesIcon, ChevronIcon, SearchIcon } from "./Icons";
+import { BracesIcon, ChevronIcon, FlaskIcon, SearchIcon } from "./Icons";
 import { pluginInMessage } from "../plugins";
 import { ResizeHandle, useObservedSize, useStoredSize } from "./Splitter";
 
@@ -51,10 +51,10 @@ function where(wf: Workflow, p: Problem): string {
   return `${wf.kind === "pipeline" ? "Pipeline" : "Workflow"}${field}`;
 }
 
-export type BottomTab = "problems" | "log" | "preview" | "data" | "search";
+export type BottomTab = "problems" | "log" | "preview" | "data" | "search" | "tests";
 
 /** Height of the panel below its tabs: the default per tab (as before E27) and the smallest; at most 70 % of the room below the file bar. */
-const bottomHeights: Record<BottomTab, number> = { problems: 168, log: 198, preview: 230, data: 412, search: 300 };
+const bottomHeights: Record<BottomTab, number> = { problems: 168, log: 198, preview: 230, data: 412, search: 300, tests: 230 };
 const minBottom = 120;
 
 const debugKey = "runnel.log.debug";
@@ -98,6 +98,8 @@ export function BottomPanel(props: {
   /** The data of the chosen step in the last run of a workflow (mockup E23): its content and whether that step failed. */
   /** inner: the data of a step inside a call of a composite action (mockup E44a, state inner). */
   data?: { content: ReactNode; failed: boolean; following: boolean; inner?: boolean } | null;
+  /** The tests of the project (mockup E46a, state list): the list and how many failed in this session. */
+  tests?: { content: ReactNode; failed: number } | null;
   problems: Problem[];
   tab: BottomTab | null;
   onTab: (tab: BottomTab | null) => void;
@@ -133,6 +135,8 @@ export function BottomPanel(props: {
       props.preview?.content
     ) : tab === "data" ? (
       props.data?.content
+    ) : tab === "tests" ? (
+      props.tests?.content
     ) : tab === "search" ? (
       <SearchPanel />
     ) : tab === "log" && props.log !== false ? (
@@ -180,6 +184,19 @@ export function BottomPanel(props: {
             Data
           </>,
           props.data.failed && failedMark,
+        )}
+      {props.tests &&
+        tabButton(
+          "tests",
+          <>
+            <FlaskIcon width={13} height={13} />
+            Tests
+          </>,
+          props.tests.failed > 0 && (
+            <span data-testid="tests-failed" className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-danger-soft px-1.25 text-[10px] font-semibold text-destructive">
+              ✖ {props.tests.failed}
+            </span>
+          ),
         )}
       {search && (
         <SearchTab
