@@ -1,0 +1,213 @@
+# ADR 0033: Tests für Workflows und Pipelines
+
+- **Status:** Angenommen
+- **Datum:** 2026-12-14
+- **Bezug:** [ADR 0014 – Descriptor und Schema](0014-action-descriptor-schema.md), [ADR 0019 – Plugin-Protokoll](0019-plugin-protokoll.md),
+  [ADR 0020 – Relative Pfade](0020-relative-pfade.md), [ADR 0022 – Connections und Secrets](0022-connections-secrets.md),
+  [ADR 0026 – Run-Historie](0026-run-historie.md), [ADR 0027 – Fehler-Workflow](0027-fehler-workflow.md),
+  [ADR 0029 – Stabilität und Versionen](0029-stabilitaet-versionen.md), [ADR 0032 – Einheitliche Dateien und Namen](0032-einheitliche-dateien-und-namen.md),
+  [ADR 0034 – Zusammengesetzte Bausteine](0034-zusammengesetzte-bausteine.md); Issues #593 (S117), #629
+
+## Kontext
+
+Workflows und Pipelines lassen sich heute nur prüfen (`runnel validate`) oder echt ausführen. Ob eine Pipeline nach
+einer Änderung noch dieselben Daten liefert oder ein Workflow noch denselben Weg nimmt, sieht man erst im Betrieb. Bei
+gewachsenen Projekten traut sich dann niemand mehr an Änderungen. Apache Hop löst das mit „Unit Tests“: feste
+Eingabedaten, erwartete Ausgaben, Vergleich.
+
+Ein Test darf dabei nichts nach außen bewirken: keine Mail senden, keine Tabelle ändern, keine Datei überschreiben.
+Er soll ohne echte Secrets laufen, damit er auch in einer CI (GitHub Actions, Azure DevOps) läuft.
+
+Der Maintainer hat Ansatz und offene Fragen am 2026-12-12 in #593 entschieden. Diese ADR hält sie fest und legt die
+Einzelheiten fest, die die Umsetzung (S117a–c, Editor nach Mockup) braucht.
+
+## Entscheidung
+
+### 1. Datei und Art
+
+- **Datei** `<name>.test.yaml` mit `kind: Test` an beliebiger Stelle im Projekt (ADR 0032, neue Zeile der Tabelle);
+  `tests/` ist nur ein Vorschlag. Name aus dem Dateinamen, eindeutig unter den Tests.
+- **Eine Datei ist ein Test.** Mehrere Fälle für dasselbe Ziel sind mehrere Dateien; eine Liste von Fällen in einer
+  Datei lässt sich später additiv ergänzen.
+- **Ziel über den Namen** wie beim Trigger: `workflow: <name>` **oder** `pipeline: <name>`, genau eines. Ein Pfad statt
+  eines Namens ist ein Fehler mit Hinweis (ADR 0032, Abschnitt 3).
+- **Eingaben des Laufs:** `params` (geprüft wie bei `runnel run`) und `environment` (Name; ohne Angabe das
+  `defaultEnvironment` des Projekts). Variablen kommen nur aus dem Environment.
+- **Testdaten** liegen frei im Projekt; Pfade sind relativ zum Projektordner (ADR 0020) und bleiben in ihm.
+- `description` (Text) und `timeout` (Dauer, Standard `5m`) sind optional.
+
+```yaml
+# tests/numbers-even.test.yaml
+apiVersion: runnel/v1
+kind: Test
+description: Keeps only even numbers.
+pipeline: numbers
+params:
+  LIMIT: 10
+inputs:
+  read-numbers:
+    file: tests/data/numbers.csv
+  read-limits:
+    path: tests/data/limits.xlsx   # read by excel.input with its own settings
+expect:
+  write-even:
+    file: tests/data/even.csv
+    order: any
+    tolerance: 0.001
+    ignore: [loadedAt]
+```
+
+```yaml
+# tests/archive-empty-day.test.yaml
+apiVersion: runnel/v1
+kind: Test
+workflow: daily-archive
+params:
+  DAY: "2026-12-01"
+mocks:
+  list-files:
+    output: []
+  notify:
+    output: { status: sent }
+expect:
+  status: success
+  outputs:
+    archived: 0
+    note: "{{ value startsWith 'nothing' }}"
+  ran: [start, list-files, notify]
+  skipped: [zip, upload]
+```
+
+### 2. Austausch vor dem Start, Engines unverändert
+
+`runnel test` bereitet den Lauf wie `runnel run` vor (gemeinsam über `internal/runs/prepare`) und tauscht danach
+einzelne Bausteine aus. Die Engines kennen keine Testläufe.
+
+**Pipelines:**
+
+- **`inputs`:** Transform-ID → `file` (CSV mit Kopfzeile in UTF-8, oder JSON als Liste von Objekten; erkannt an der
+  Endung) oder `records` (Liste von Objekten in der Testdatei). Der Transform liest dann nicht von außen, sondern gibt
+  diese Datensätze mit seinem bisherigen Ausgangsschema weiter; Werte werden in die Typen des Schemas umgewandelt,
+  ein nicht umwandelbarer Wert ist ein Fehler mit Zeile und Feld. Erlaubt für Transforms ohne eingehenden Datenlink
+  und für Transforms, die beim Lauf von außen nachschlagen (z. B. `db.lookup`, dann als Tabelle der
+  Nachschlagedaten).
+- **`inputs` mit `path` (nur Dateiquellen):** Statt fester Datensätze liest eine Quelle, die eine Datei liest
+  (`csv.input`, `excel.input`, `json.input`, `xml.input` und weitere mit einem Feld `path`), mit ihren eigenen
+  Einstellungen (Blatt, Kodierung, Trenner, Datums- und Zahlenformate, `fields`) eine Testdatei:
+  `read-orders: { path: tests/data/orders.xlsx }`. Ersetzt wird nur der Wert von `path`; so prüft der Test auch, wie
+  die Datei gelesen wird. Welche Quellen das erlauben, sagt ein Merkmal im Descriptor (S117a). `path` schließt `file`
+  und `records` aus; für `expect` gibt es `path` nicht.
+- **`expect`:** Transform-ID → `file` oder `records`, dazu `order` (`exact` Standard, oder `any`), `tolerance` (absolute
+  Abweichung für Zahlen, Standard `0`) und `ignore` (Felder, die nicht verglichen werden). Runnel fängt die Datensätze
+  ab, die dieser Transform weitergibt. Ein Ziel (Kategorie `output`) schreibt dabei nicht, sondern übergibt seine
+  Eingabe dem Vergleich.
+- **Ziele ohne Eintrag in `expect` verwerfen ihre Daten** (Entscheidung 1 vom 2026-12-12). Ein Test schreibt nie in
+  echte Dateien, Tabellen oder Mappen.
+- Quellen ohne Eintrag in `inputs`, die von außen lesen, brauchen eine Freigabe (`allowExternal`, Abschnitt 3); sonst
+  scheitert der Test vor dem Start mit klarer Meldung.
+
+**Workflows:**
+
+- **`mocks`:** Schritt-ID → `output` (beliebiger Wert, wird `results.<id>.output`) oder `error` (Text; der Schritt
+  scheitert damit, `onError` des Schritts und die Links verhalten sich wie im Lauf). Der Schritt wird nicht
+  ausgeführt; `forEach` ruft den Mock je Eintrag auf.
+- **`expect`:** `status` (`success` oder `failed`), `outputs` (Name → Wert oder Ausdruck), `ran` und `skipped` (Listen
+  von Schritt-IDs, der genommene Pfad; ein nicht genannter Schritt wird nicht geprüft). Ein Ausdruck in `outputs`
+  ist eine Bedingung mit der Wurzel `value` (erhaltener Wert) und muss `true` ergeben.
+- Jede Angabe in `expect` ist optional; ohne `status` wird `success` erwartet.
+
+### 3. Wirkung nach außen
+
+- **Merkmal im Descriptor:** `external: true` (ADR 0014, additiv) bei Actions und Transforms, die nach außen wirken
+  oder von außen lesen: z. B. `mail.send`, `db.*`, `transfer.*`, `http.*`, `shell.*`, Datei-Actions, Quellen und Ziele
+  mit Dateien oder Datenbanken. Die Liste der eingebauten Typen legt S117a fest; der Vertragstest prüft, dass jeder Typ
+  das Merkmal bewusst setzt.
+- **Zusammengesetzte Actions und Aufrufe** (`core.run-workflow`, `core.run-pipeline`) wirken nach außen, wenn ein
+  Schritt ihres Inhalts es tut; ein Name aus einem Ausdruck gilt als „nach außen“.
+- **Plugin-Typen gelten als „nach außen“**, solange das Plugin in `describe` nicht `external: false` erklärt
+  (Erweiterung des Plugin-Protokolls, additiv; ADR 0019).
+- **Ohne Mock bzw. Testdaten und ohne Freigabe scheitert der Test** vor dem Start, mit allen betroffenen Schritten in
+  einer Meldung. Eine echte Ausführung ist nur über die Testdatei freigegeben: `allowExternal: [<id>, …]`
+  (Entscheidung 2). Einen Schalter auf der Kommandozeile gibt es nicht.
+
+### 4. Vergleich und Ausgabe
+
+- **Werte** werden nach dem Typ verglichen: Zahlen mit `tolerance`, Zeitpunkte als Zeitpunkt (unabhängig von der
+  Zeitzone der Schreibweise), Texte genau, Listen und Objekte rekursiv. Felder, die nur auf einer Seite stehen, sind
+  ein Unterschied.
+- **`order: any`** vergleicht die Datensätze als Multimenge; die Ausgabe nennt fehlende und überzählige Datensätze.
+- **Ausgabe je Unterschied** mit Transform bzw. Output, Zeile, Feld, erwartet und erhalten; im Text höchstens 20 je
+  Test, mit `--json` alle bis zur Grenze aus Abschnitt 6.
+
+### 5. CLI
+
+- **`runnel test [pfad]`:** eine Testdatei oder ein Ordner (alle `*.test.yaml` darunter); ohne Pfad der aktuelle Ordner.
+  Tests laufen nacheinander. `--environment` überschreibt das Environment aller Tests.
+- **Exit-Codes** wie `validate`: `0` alle Tests bestanden, `1` mindestens ein Test gescheitert oder fehlerhaft, `2`
+  nichts getestet (falsche Argumente, Pfad fehlt, keine Tests gefunden).
+- **`--json`:** je Test Datei, Ziel, Ergebnis (`passed`, `failed`, `error`), Dauer, Probleme und Unterschiede; dazu die
+  Summen.
+- **`--update`** schreibt die erhaltenen Daten als neue Erwartung: in die Datei unter `file` (im selben Format) bzw. in
+  `records` und feste Werte unter `outputs` der Testdatei (Kommentare bleiben, `internal/yamledit`). Ausdrücke,
+  `status`, `ran` und `skipped` ändert `--update` nicht. Tests, die vor dem Vergleich scheitern, schreiben nichts.
+- `runnel validate` prüft auch Testdateien (Ziel vorhanden, IDs in `inputs`, `expect`, `mocks`, `allowExternal`
+  vorhanden und passend, Pfade im Projekt).
+
+### 6. Ablauf eines Testlaufs
+
+- **Ohne Run-Historie** (auch nicht als eigene Art), **ohne Trigger, ohne Fehler-Workflow** (Entscheidung 3);
+  `settings.history` und `onError` auf Ebene von Projekt, Workflow und Pipeline wirken nicht.
+- **Secrets und Connections** werden nur für Schritte und Transforms aufgelöst, die wirklich ausgeführt werden. Ein
+  Test mit Mocks und Testdaten läuft ohne Secrets; fehlt ein Secret für einen freigegebenen echten Aufruf, nennt die
+  Meldung den Schritt und das Secret (ADR 0022).
+- **Grenzen:** `timeout` je Test; Testdaten höchstens 64 MiB je Datei und 100 000 Datensätze je Eintrag in `inputs`
+  bzw. `expect`; abgefangene Datensätze ebenso höchstens 100 000 je Transform (darüber scheitert der Test mit
+  Hinweis). Die übrigen Grenzen des Laufs (Zeitlimits, Puffer, Ausdrücke) gelten unverändert.
+- Logs der Schritte erscheinen mit `-v`, sonst nur bei gescheiterten Tests.
+
+## Sicherheit
+
+Keine neue Angriffsfläche von außen: `runnel test` ist ein lokaler Befehl, der Dateien des Projekts liest, wie
+`runnel run`. Die Regeln verhindern, dass ein Test unbemerkt wirkt:
+
+- **Nichts nach außen ohne ausdrückliche Freigabe in der Datei:** Ziele verwerfen ihre Daten, Typen mit `external`
+  brauchen Mock, Testdaten oder `allowExternal`; Plugin-Typen gelten ohne Erklärung als „nach außen“. Wer einen Test
+  in der CI startet, sieht an der Testdatei, was er wirklich ausführt.
+- **Testdaten und `--update`** lesen und schreiben nur im Projektordner (ADR 0020); Pfade außerhalb sind ein Fehler.
+- **Secrets** werden nur für echte Aufrufe aufgelöst und bleiben in Log, Unterschieden und `--json` maskiert. Erwartete
+  Daten mit maskierten Werten vergleichen nicht gegen das Secret.
+- **Grenzen** für Größe, Anzahl und Zeit wie in Abschnitt 6.
+- **Tests für Ablehnungen** gehören zu den Umsetzungsschritten: Typ mit `external` ohne Mock, Pfad außerhalb des
+  Projekts, zu große Testdaten, Zeitlimit, `--update` ohne Vergleich.
+
+Eintrag im [Bedrohungsmodell](../BEDROHUNGSMODELL.md) mit S117a.
+
+## Konsequenzen
+
+- Neue Dateiart `kind: Test`, neuer Befehl `runnel test` mit Exit-Codes und `--json`, neues Merkmal `external` im
+  Descriptor und in `describe`: additiv in einer Minor-Version, mit dem Release Zusagen nach ADR 0029.
+- Die Engines bleiben unverändert; der Austausch liegt in der Vorbereitung des Laufs.
+- **Teilung:** S117a Pipelines in der CLI (Austausch, Vergleich, `--json`, `--update`, Beispiel mit grünem und rotem
+  Test), S117b Workflows mit Mocks, Pfad und Outputs, S117c Schema der Testdatei für Editor und YAML-Vervollständigung,
+  danach Mockup und Editor (Tests anzeigen und ausführen, Unterschiede erwartet/erhalten).
+- Nicht Teil dieser Entscheidung: mehrere Fälle je Datei, eigene Variablen je Test, parallele Tests, Abdeckung. Alles
+  lässt sich ohne Bruch ergänzen.
+
+## Betrachtete Alternativen
+
+- **Beliebiger Transform als Quelle der Testdaten** (`inputs: read: { type: excel.input, with: … }`): am
+  flexibelsten, macht Testdateien aber umfangreicher und die Prüfung aufwendiger; `path` für Dateiquellen deckt den
+  häufigen Fall ab. Lässt sich später additiv ergänzen.
+- **Testmodus in den Engines** (jeder Transform und jede Action kennt „Test“): mehr Code in jedem Baustein, Plugins
+  müssten mitziehen; der Austausch vor dem Start leistet dasselbe ohne Änderung der Bausteine.
+- **Echte Aufrufe per Schalter** (`--allow-external`): bequem, aber eine Testdatei sähe dann nicht mehr, was sie
+  bewirkt; vom Maintainer abgelehnt.
+- **Testläufe in der Historie als eigene Art:** vom Maintainer abgelehnt; Tests sind kein Betrieb.
+- **Tests im Workflow bzw. in der Pipeline selbst:** vermischt Betrieb und Prüfung und macht jede Teständerung zu einer
+  Änderung am Workflow.
+
+## Abstimmung
+
+Ansatz und Entscheidungen 1–4 des Maintainers vom 2026-12-12 in #593. Die Einzelheiten (Format der Testdaten mit
+`path` für Dateiquellen, Namen der Felder, Exit-Codes, Grenzen, `--update`) hat der Maintainer am 2026-12-14 im PR
+zu #629 bestätigt.
