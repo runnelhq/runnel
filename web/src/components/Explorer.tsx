@@ -11,6 +11,7 @@ import {
   fetchReferences,
   movedPath,
   newKinds,
+  isTest,
   projectFile,
   projectTemplate,
   renamePath,
@@ -25,10 +26,10 @@ import { NewTriggerDialog } from "./NewTrigger";
 import { useTriggers } from "../forms";
 import { useConnections } from "../reference";
 import { Dialog } from "./Dialog";
-import { ChevronIcon, CollapseAllIcon, CompositeIcon, ConnectionIcon, CopyIcon, FolderIcon, GotoFileIcon, KindIcon, SearchIcon, MoveIcon, PauseIcon, PipelineIcon, PlugIcon, PlusIcon, ProjectIcon, ReloadIcon, TrashIcon, WorkflowIcon } from "./Icons";
+import { ChevronIcon, CollapseAllIcon, CompositeIcon, ConnectionIcon, CopyIcon, FolderIcon, GotoFileIcon, KindIcon, SearchIcon, MoveIcon, PauseIcon, PipelineIcon, PlayIcon, PlugIcon, PlusIcon, ProjectIcon, ReloadIcon, TrashIcon, WorkflowIcon } from "./Icons";
 import { usePlugins, type PluginInfo } from "../plugins";
 import { refreshCatalog, useConnectionTypes } from "../catalog";
-import { statusLook, useTestResult } from "../tests";
+import { runTests, statusLook, useTestResult } from "../tests";
 
 /** Changes of the project files made in the explorer, for the tabs (E11). */
 export interface ExplorerChanges {
@@ -512,6 +513,10 @@ export function Explorer(props: {
           projectMissing={!!props.tree && !exists(projectFile)}
           onCreateProject={() => void createProject()}
           onNewConnection={(dir) => startCreate("connection", dir)}
+          onRunTests={(paths) => {
+            setMenu(null);
+            void runTests(paths);
+          }}
         />
       )}
       {newConnection !== null && changes && (
@@ -887,6 +892,14 @@ function NameRow(props: {
   );
 }
 
+/** The test files in a folder and its subfolders, sorted. */
+function testsIn(dir: Entry): string[] {
+  const out: string[] = [];
+  const walk = (e: Entry) => (e.type === "dir" ? e.children?.forEach(walk) : isTest(e.path) && out.push(e.path));
+  walk(dir);
+  return out.sort();
+}
+
 function ContextMenu(props: {
   menu: Menu;
   projectDir: string | null;
@@ -899,6 +912,8 @@ function ContextMenu(props: {
   projectMissing: boolean;
   onCreateProject: () => void;
   onNewConnection: (dir?: string) => void;
+  /** Runs the tests of a folder one after the other (mockup E46a, state list). */
+  onRunTests: (paths: string[]) => void;
 }) {
   const { menu } = props;
   const ref = useRef<HTMLDivElement>(null);
@@ -962,7 +977,9 @@ function ContextMenu(props: {
     ];
   } else if (entry.type === "dir") {
     const empty = (entry.children?.length ?? 0) === 0;
+    const tests = testsIn(entry);
     content = [
+      ...(tests.length > 0 ? [item("Run tests in folder", <PlayIcon />, () => props.onRunTests(tests), { hint: String(tests.length) }), sep("s0")] : []),
       <div key="l" className="label-caps px-2 pt-1.5 pb-0.5">{entry.name}</div>,
       ...kindItems(entry.path),
       item("New file…", <KindIcon kind="other" />, () => props.onCreate("file", entry.path)),

@@ -6,6 +6,7 @@ import type { BottomTab } from "./BottomPanel";
 import { RunDialog } from "./RunDialog";
 import { RunInfoBar } from "./RunInfoBar";
 import { DetectFieldsDialog } from "./DetectFieldsDialog";
+import { AcceptDialog } from "./AcceptDialog";
 import { ExtractDialog } from "./ExtractDialog";
 import { TryContext } from "../tryit";
 import { previewRun } from "../preview";
@@ -155,7 +156,7 @@ export function FileView(props: {
 
   const file = useDocument(path, epoch, onDirty, onRegister);
   const { state, doc, dirty, docRef, setText, doUndo, doRedo, save, setEditError, flushTyping } = file;
-  const test = useTestFile({ path, isTest, save, setEditError });
+  const test = useTestFile({ path, isTest, save, reload: () => file.load(true), setEditError });
   const plugin = usePluginFile({ path, isPlugin, block: blockPlugin, epoch, etag: doc?.etag, onReloadExplorer: props.onReloadExplorer, setEditError });
   const { plugins, pluginInfo, pluginAction } = plugin;
   const typeName = blockPlugin ? `${pluginInfo?.namespace ?? blockPlugin}.${blockName(path)}` : `project.${blockName(path)}`;
@@ -405,6 +406,7 @@ export function FileView(props: {
             running={test.running}
             focusLine={views.focusLine}
             onRun={() => void test.run()}
+            onAccept={() => void test.startAccept()}
             onOpenFile={(p) => props.onOpenFile?.(p)}
             onShowInYAML={showInYAML}
           />
@@ -482,6 +484,9 @@ export function FileView(props: {
             onOpenCall={openInner}
             onShowInLog={showInLog}
             onOpenRuns={() => props.onRunsOf?.(path)}
+            testTarget={!isAction && (graphKind === "pipeline" || graphKind === "workflow") ? { kind: graphKind, name: blockName(path) } : null}
+            onOpenFile={(p) => props.onOpenFile?.(p)}
+            onReloadExplorer={props.onReloadExplorer}
             problems={validation?.problems ?? []}
             tab={bottomTab}
             onTab={setBottomTab}
@@ -606,6 +611,14 @@ export function FileView(props: {
       )}
       {plugin.trusting && pluginInfo && (
         <TrustDialog p={pluginInfo} projectDir={props.projectDir ?? undefined} busy={plugin.trusting === "busy"} onTrust={() => void plugin.trust()} onCancel={() => plugin.setTrusting(null)} />
+      )}
+      {test.accept && (
+        <AcceptDialog
+          state={test.accept}
+          workflow={test.result?.target?.kind === "workflow"}
+          onCancel={test.cancelAccept}
+          onAccept={(again) => void test.confirmAccept(again)}
+        />
       )}
       {extracting && doc && (
         <ExtractDialog

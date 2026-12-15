@@ -3,7 +3,7 @@ import { tileColor, useCatalog } from "../catalog";
 import { fieldType, statusLook, valueText, type TestDiff, type TestRecords, type TestResult, type TestRow, type TestSetup } from "../tests";
 import { graphOf, validate, type Problem, type Workflow } from "../workflow";
 import { CodeView } from "./CodeView";
-import { ActionIcon, CodeIcon, FlaskIcon, LinesIcon, PipelineIcon, PlayIcon, WorkflowIcon } from "./Icons";
+import { ActionIcon, CheckIcon, CodeIcon, FlaskIcon, LinesIcon, PipelineIcon, PlayIcon, WorkflowIcon } from "./Icons";
 import { TestPath, type PathStep } from "./TestPath";
 
 const plural = (n: number, one: string, more = one + "s") => `${n} ${n === 1 ? one : more}`;
@@ -22,6 +22,8 @@ export function TestView(props: {
   /** The line of the test file shown in the view of an error. */
   focusLine: number | null;
   onRun: () => void;
+  /** "Accept actual…" (E46b3): only for a failed test. */
+  onAccept: () => void;
   onOpenFile: (path: string) => void;
   onShowInYAML: (line: number) => void;
 }) {
@@ -55,7 +57,7 @@ export function TestView(props: {
   return (
     <div data-testid="test-result" data-status={result.status} className="min-h-0 flex-1 overflow-auto bg-background">
       <div className="max-w-260 px-7 pt-4.5 pb-10 text-xs">
-        <Summary result={result} running={props.running} onOpenFile={props.onOpenFile} />
+        <Summary result={result} running={props.running} onOpenFile={props.onOpenFile} onAccept={props.onAccept} />
         {result.status === "error" || (result.error && !result.records && !result.runStatus) ? (
           <ErrorBox result={result} path={props.path} text={props.text} focusLine={props.focusLine} onOpenFile={props.onOpenFile} onShowInYAML={props.onShowInYAML} />
         ) : (
@@ -109,37 +111,49 @@ export function StatusChip(props: { status: TestResult["status"]; small?: boolea
   );
 }
 
-function Summary(props: { result: TestResult; running: boolean; onOpenFile: (path: string) => void }) {
+function Summary(props: { result: TestResult; running: boolean; onOpenFile: (path: string) => void; onAccept: () => void }) {
   const { result } = props;
   const target = result.target;
   const headline = result.status === "error" ? "The test did not run" : result.diffCount > 0 ? plural(result.diffCount, "difference") : "No differences";
   return (
-    <div className="mb-4.5 rounded-lg border border-border bg-card px-4 py-3.5">
-      <h2 className="m-0 flex items-center gap-2.5 text-md font-semibold">
-        <StatusChip status={result.status} />
-        <span data-testid="test-headline">{headline}</span>
-        <span className="text-2xs font-normal text-muted-foreground">
-          {result.status === "error" ? clock(result.ranAt) : `ran ${clock(result.ranAt)} · ${result.durationMs} ms`}
-        </span>
-        {props.running && <Running />}
-      </h2>
-      {result.description && <p className="mt-0.5 mb-2 text-muted-foreground">{result.description}</p>}
-      {target && (
-        <dl className="m-0 grid grid-cols-[90px_1fr] gap-x-3 gap-y-0.75 text-2xs">
-          <Fact label={target.kind === "workflow" ? "Workflow" : "Pipeline"}>
-            {target.kind === "workflow" ? <WorkflowIcon width={13} height={13} /> : <PipelineIcon width={13} height={13} />}
-            {target.path ? (
-              <button type="button" onClick={() => props.onOpenFile(target.path!)} className="cursor-pointer border-0 bg-transparent p-0 font-mono text-[11px] text-primary underline">
-                {target.name}
-              </button>
-            ) : (
-              <span className="font-mono text-[11px]">{target.name}</span>
-            )}
-            {target.path && <span className="text-muted-foreground">{target.path}</span>}
-          </Fact>
-          {result.setup && <SetupFacts setup={result.setup} compared={new Set(result.records?.map((r) => r.transform))} />}
-        </dl>
-      )}
+    <div className="mb-4.5 flex items-start gap-4 rounded-lg border border-border bg-card px-4 py-3.5">
+      <div className="min-w-0 flex-1">
+        <h2 className="m-0 flex items-center gap-2.5 text-md font-semibold">
+          <StatusChip status={result.status} />
+          <span data-testid="test-headline">{headline}</span>
+          <span className="text-2xs font-normal text-muted-foreground">
+            {result.status === "error" ? clock(result.ranAt) : `ran ${clock(result.ranAt)} · ${result.durationMs} ms`}
+          </span>
+          {props.running && <Running />}
+        </h2>
+        {result.description && <p className="mt-0.5 mb-2 text-muted-foreground">{result.description}</p>}
+        {target && (
+          <dl className="m-0 grid grid-cols-[90px_1fr] gap-x-3 gap-y-0.75 text-2xs">
+            <Fact label={target.kind === "workflow" ? "Workflow" : "Pipeline"}>
+              {target.kind === "workflow" ? <WorkflowIcon width={13} height={13} /> : <PipelineIcon width={13} height={13} />}
+              {target.path ? (
+                <button type="button" onClick={() => props.onOpenFile(target.path!)} className="cursor-pointer border-0 bg-transparent p-0 font-mono text-[11px] text-primary underline">
+                  {target.name}
+                </button>
+              ) : (
+                <span className="font-mono text-[11px]">{target.name}</span>
+              )}
+              {target.path && <span className="text-muted-foreground">{target.path}</span>}
+            </Fact>
+            {result.setup && <SetupFacts setup={result.setup} compared={new Set(result.records?.map((r) => r.transform))} />}
+          </dl>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={props.onAccept}
+        disabled={result.status !== "failed" || props.running}
+        title={result.status === "failed" ? "Make the actual results the expected ones" : "Only a failed test has results to accept"}
+        className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-default disabled:opacity-50 disabled:hover:bg-background"
+      >
+        <CheckIcon width={13} height={13} />
+        Accept actual…
+      </button>
     </div>
   );
 }

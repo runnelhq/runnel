@@ -1,10 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Test files in the editor (E46b2, mockup E46a) on a copy of examples/tests: the view
+// Test files in the editor (E46b2, E46b3, mockup E46a) on a copy of examples/tests: the view
 // "Result" with Run test (F5), the records of a pipeline test, status, outputs and path of a
-// workflow test, a test that cannot run, and the marks in the explorer.
+// workflow test, a test that cannot run, the marks in the explorer, "Accept actual…", the tab
+// "Tests" below a pipeline and "Run tests in folder".
 
 test.use({ baseURL: "http://127.0.0.1:7387" });
+// One after the other: tests change files of the copy, and the server runs two tests at a time.
+test.describe.configure({ mode: "default" });
 
 async function open(page: Page, file: string) {
   await page.goto("/");
@@ -92,4 +95,90 @@ test("shows why a test cannot run and where", async ({ page }) => {
   await expect(page.getByRole("tree").getByTestId("test-mark")).toHaveText("!");
   await error.getByRole("button", { name: "Show in YAML" }).click();
   await expect(page.getByRole("button", { name: "YAML", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+/** Replaces the text of the open file in the view YAML and goes back to Result. */
+async function replaceText(page: Page, text: string) {
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.insertText(text);
+  await page.getByRole("button", { name: "Result", exact: true }).click();
+}
+
+test("accepts the actual records after showing the change", async ({ page }) => {
+  await open(page, "read-file.test.yaml");
+  await replaceText(
+    page,
+    "kind: Test\napiVersion: runnel/v1\npipeline: orders\ninputs:\n  read:\n    records:\n      - { nr: 2, customer: Bob, amount: 150 }\n" +
+      "expect:\n  write:\n    records:\n      - { nr: 2, customer: Bob, amount: 150, gross: 1 }\n",
+  );
+  const accept = page.getByRole("button", { name: "Accept actual…" });
+  await page.getByRole("button", { name: "Run test F5" }).click();
+  await expect(page.getByTestId("test-headline")).toHaveText("1 difference");
+  await expect(accept).toBeEnabled();
+  await accept.click();
+
+  const dialog = page.getByRole("dialog", { name: "Accept actual records" });
+  await expect(dialog).toContainText("The records that reached write become the expected ones");
+  await expect(dialog).toContainText("records under expect.write");
+  const preview = dialog.getByTestId("accept-preview");
+  await expect(preview.locator('[data-kind="del"]')).toContainText("gross: 1");
+  await expect(preview.locator('[data-kind="add"]')).toContainText("178.5");
+  await expect(dialog).toContainText("Changes 1 file.");
+  await expect(dialog.getByRole("checkbox", { name: /Run the test again afterwards/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Accept" }).click();
+
+  // The file is written, the tab shows it, and the test runs again and passes.
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("test-status")).toHaveText("✔ Passed");
+  await expect(accept).toBeDisabled();
+  await page.getByRole("button", { name: "YAML", exact: true }).click();
+  await expect(page.locator(".cm-content")).toContainText("178.5");
+});
+
+test("lists the tests of a pipeline, runs them and creates a new one", async ({ page }) => {
+  await page.goto("/");
+  const tree = page.getByRole("tree");
+  const folder = tree.getByRole("treeitem", { name: "pipelines", exact: true });
+  if ((await folder.getAttribute("aria-expanded")) !== "true") await folder.getByText("pipelines", { exact: true }).click();
+  await tree.getByText("orders.pipeline.yaml", { exact: true }).click();
+  await page.getByRole("button", { name: "Tests", exact: true }).click();
+
+  const panel = page.getByTestId("tests-panel");
+  await expect(panel.getByRole("button", { name: "This pipeline · 3" })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByTestId("test-row")).toHaveCount(3);
+  await panel.getByRole("button", { name: "Run all" }).click();
+  await expect(panel.getByTestId("tests-summary")).toContainText("1 failed");
+  const wrong = panel.getByTestId("test-row").filter({ hasText: "wrong-gross.test.yaml" });
+  await expect(wrong).toContainText("✖ Failed");
+  await expect(wrong).toContainText("pipeline orders");
+  await expect(wrong).toContainText("write row 1 field gross: expected 180, got 178.5 · +1 more");
+  await expect(panel.getByTestId("test-row").filter({ hasText: "large-orders.test.yaml" })).toContainText("✔ Passed");
+  await expect(page.getByTestId("tests-failed")).toHaveText("✖ 1");
+
+  // All tests of the project, with those of the workflow not run yet.
+  await panel.getByRole("button", { name: /^All · / }).click();
+  await expect(panel.getByTestId("test-row").filter({ hasText: "open-orders-few.test.yaml" })).toContainText("workflow open-orders");
+
+  // A new test of the pipeline opens in its own tab.
+  await panel.getByRole("button", { name: "New test…" }).click();
+  const dialog = page.getByRole("dialog", { name: "New test" });
+  await expect(dialog.getByRole("textbox", { name: "Name of the new test" })).toHaveValue("orders");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByTestId("kind")).toHaveText("Test");
+  await expect(page.getByRole("tab", { name: /orders\.test\.yaml/ })).toBeVisible();
+});
+
+test("runs the tests of a folder from the explorer", async ({ page }) => {
+  await page.goto("/");
+  const tree = page.getByRole("tree");
+  const folder = tree.getByRole("treeitem", { name: "tests", exact: true });
+  await expect(folder).toBeVisible();
+  if ((await folder.getAttribute("aria-expanded")) !== "true") await folder.getByText("tests", { exact: true }).click();
+  await folder.getByText("tests", { exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: /Run tests in folder/ }).click();
+  const mark = (file: string) => tree.getByRole("treeitem", { name: file }).getByTestId("test-mark");
+  await expect(mark("wrong-gross.test.yaml")).toHaveText("✖");
+  await expect(mark("large-orders.test.yaml")).toHaveText("✔");
 });

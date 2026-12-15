@@ -636,6 +636,12 @@ export const DocumentIcon = (p: P) => (
 );
 
 /** Test files (mockup E46a): a flask. */
+export const CheckIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 12l5 5L20 6" />
+  </Icon>
+);
+
 export const FlaskIcon = (p: P) => (
   <Icon {...p}>
     <path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3" />

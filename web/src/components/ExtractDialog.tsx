@@ -364,7 +364,7 @@ function Reasons(props: { reasons: Reason[] }) {
   );
 }
 
-function Tab(props: { active: boolean; onClick: () => void; children: ReactNode }) {
+export function Tab(props: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -379,7 +379,7 @@ function Tab(props: { active: boolean; onClick: () => void; children: ReactNode 
 }
 
 /** A line of YAML with its number, added or removed lines marked (+ and −). */
-function YamlLine(props: { line: DiffLine; n?: number }) {
+export function YamlLine(props: { line: DiffLine; n?: number }) {
   const { kind, text } = props.line;
   const bg = kind === "add" ? "bg-success-soft" : kind === "del" ? "bg-danger-soft" : "";
   const mark = kind === "add" ? "+" : kind === "del" ? "−" : kind === "gap" ? "⋮" : (props.n ?? "");
