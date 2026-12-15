@@ -339,3 +339,17 @@ präzisiert:
   Vervollständigung, Hover und Reference aus dem Schema; `/validate` prüft sie wie `runnel validate` (Felder, Ziel,
   IDs, Dateien), die Meldungen stehen an der Zeile und unter Problems. Eine eigene Ansicht (Tests anzeigen und
   ausführen) folgt nach Mockup.
+
+## Nachtrag 2026-12-15 (E46b1): Tests aus dem Editor
+
+- **Endpunkt:** `POST /api/v1/tests/run` (intern, [API.md](../dev/API.md#tests-ausführen-testsrun)) führt eine
+  gespeicherte Testdatei aus wie `runnel test`, mit denselben Regeln für Ziele, Mocks und `allowExternal`. Die
+  Antwort enthält über `--json` hinaus, was die Ansicht nach Mockup E46a zeigt: für Pipelines die erwarteten und
+  erhaltenen Datensätze je Transform Zeile für Zeile (`same`, `diff`, `missing`, `extra`; bei `order: any` gelten
+  Paare innerhalb der Toleranz als gleich), für Workflows den Status, die Outputs und wie jeder Schritt endete; dazu
+  das Log ohne Details.
+- **„Accept actual“:** Mit `accept` liefert der Server die Änderung von `--update` als neuen Inhalt der Dateien, ohne
+  zu schreiben (`testrun.Changes`; `testrun.Update` schreibt dieselben Änderungen). Der Editor zeigt sie und speichert
+  über `PUT /files` mit ETag – so gelten der Konfliktschutz und die Sperre des Servers wie bei jeder anderen Änderung.
+- **Grenzen:** höchstens zwei Tests gleichzeitig, fünf Minuten je Test unabhängig von seinem `timeout`, 500 Zeilen je
+  Transform und 500 Zeilen Log in der Antwort.

@@ -259,6 +259,17 @@ func (r *pathRecorder) of(id string) string {
 	return notReached
 }
 
+// all returns how each step that started or was skipped ended.
+func (r *pathRecorder) all() map[string]string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make(map[string]string, len(r.status))
+	for id, s := range r.status {
+		out[id] = string(s)
+	}
+	return out
+}
+
 // reacher finds out whether a step acts outside the run (ADR 0033, section 3): by its
 // type, and for calls of workflows and pipelines by their content.
 type reacher struct {

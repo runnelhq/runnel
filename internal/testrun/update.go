@@ -28,6 +28,15 @@ type Updated struct {
 	File   string `json:"file"`
 }
 
+// Change is the new content of a file that Update writes.
+type Change struct {
+	// File is the path relative to the project folder, with slashes.
+	File    string
+	Content []byte
+	// Updated are the expectations the new content holds.
+	Updated []Updated
+}
+
 // Update writes the records that the transforms with differences passed on as their new
 // expectation (runnel test --update, ADR 0033, section 5): into the file under file (CSV
 // or JSON, as before) or into records of the test file, whose other lines stay. Values
@@ -35,13 +44,34 @@ type Updated struct {
 // files are only written inside the project folder. testFile is the path of the test
 // file as given to the command.
 func Update(t *model.Test, res Result, projectDir, testFile string) ([]Updated, error) {
+	changes, err := Changes(t, res, projectDir, testFile)
+	var out []Updated
+	for _, c := range changes {
+		if werr := writeProjectFile(projectDir, c.File, c.Content); werr != nil {
+			if len(c.Updated) == 1 && c.Updated[0].Transform != "" && c.File == c.Updated[0].File {
+				werr = fmt.Errorf("expect of %q: %w", c.Updated[0].Transform, werr)
+			}
+			return out, werr
+		}
+		out = append(out, c.Updated...)
+	}
+	return out, err
+}
+
+// Changes returns the files Update writes with their new content, without writing them
+// (for the editor, E46b). On an error, the changes before it are returned with it.
+func Changes(t *model.Test, res Result, projectDir, testFile string) ([]Change, error) {
 	if !res.Compared() {
 		return nil, errors.New("the test did not get to the comparison; nothing was updated")
 	}
 	if res.workflow {
-		return updateOutputs(res, projectDir, testFile)
+		c, err := outputChanges(res, projectDir, testFile)
+		if c == nil {
+			return nil, err
+		}
+		return []Change{*c}, err
 	}
-	var out []Updated
+	var out []Change
 	var yamlIDs []string
 	for _, id := range res.changed {
 		exp := t.ExpectRecords[id]
@@ -50,25 +80,19 @@ func Update(t *model.Test, res Result, projectDir, testFile string) ([]Updated, 
 			continue
 		}
 		raw, err := fileData(exp.File, res.maskedRecords(id), existing(projectDir, exp.File))
-		if err == nil {
-			err = writeProjectFile(projectDir, exp.File, raw)
-		}
 		if err != nil {
 			return out, fmt.Errorf("expect of %q: %w", id, err)
 		}
-		out = append(out, Updated{Transform: id, File: exp.File})
+		out = append(out, Change{File: exp.File, Content: raw, Updated: []Updated{{Transform: id, File: exp.File}}})
 	}
 	if len(yamlIDs) == 0 {
 		return out, nil
 	}
-	rel, err := projectPath(projectDir, testFile)
+	rel, src, err := testSource(projectDir, testFile)
 	if err != nil {
 		return out, err
 	}
-	src, err := readProjectFile(projectDir, rel)
-	if err != nil {
-		return out, err
-	}
+	c := Change{File: rel}
 	for _, id := range yamlIDs {
 		recs, err := yamlRecords(res.maskedRecords(id))
 		if err == nil {
@@ -77,27 +101,31 @@ func Update(t *model.Test, res Result, projectDir, testFile string) ([]Updated, 
 		if err != nil {
 			return out, fmt.Errorf("expect of %q: %w", id, err)
 		}
+		c.Updated = append(c.Updated, Updated{Transform: id, File: filepath.ToSlash(testFile)})
 	}
-	if err := writeProjectFile(projectDir, rel, src); err != nil {
-		return out, err
-	}
-	for _, id := range yamlIDs {
-		out = append(out, Updated{Transform: id, File: filepath.ToSlash(testFile)})
-	}
-	return out, nil
+	c.Content = src
+	return append(out, c), nil
 }
 
-// updateOutputs writes the outputs of a workflow run with differences as fixed values
-// under expect.outputs of the test file; conditions, status, ran and skipped stay.
-func updateOutputs(res Result, projectDir, testFile string) ([]Updated, error) {
+// testSource returns the path of the test file relative to the project folder and its
+// content.
+func testSource(projectDir, testFile string) (string, []byte, error) {
+	rel, err := projectPath(projectDir, testFile)
+	if err != nil {
+		return "", nil, err
+	}
+	src, err := readProjectFile(projectDir, rel)
+	return rel, src, err
+}
+
+// outputChanges sets the outputs of a workflow run with differences as fixed values
+// under expect.outputs of the test file; conditions, status, ran and skipped stay. nil:
+// nothing to write.
+func outputChanges(res Result, projectDir, testFile string) (*Change, error) {
 	if len(res.changed) == 0 || res.notUpdated != "" {
 		return nil, nil
 	}
-	rel, err := projectPath(projectDir, testFile)
-	if err != nil {
-		return nil, err
-	}
-	src, err := readProjectFile(projectDir, rel)
+	rel, src, err := testSource(projectDir, testFile)
 	if err != nil {
 		return nil, err
 	}
@@ -112,14 +140,11 @@ func updateOutputs(res Result, projectDir, testFile string) ([]Updated, error) {
 	if src, err = yamledit.SetTestOutputs(testFile, src, kvs); err != nil {
 		return nil, err
 	}
-	if err := writeProjectFile(projectDir, rel, src); err != nil {
-		return nil, err
-	}
-	out := make([]Updated, len(res.changed))
+	c := &Change{File: rel, Content: src, Updated: make([]Updated, len(res.changed))}
 	for i, name := range res.changed {
-		out[i] = Updated{Output: name, File: filepath.ToSlash(testFile)}
+		c.Updated[i] = Updated{Output: name, File: filepath.ToSlash(testFile)}
 	}
-	return out, nil
+	return c, nil
 }
 
 // maskedRecords returns the records caught at a transform with the values of secrets

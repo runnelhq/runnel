@@ -63,7 +63,11 @@ func compareRun(ctx context.Context, exp *model.TestRun, run workflow.Result, pa
 			diffs = append(diffs, Diff{Kind: DiffNotSkipped, Step: id, Got: s})
 		}
 	}
-	res := Result{Status: Passed, Diffs: diffs, DiffCount: len(diffs), outputs: run.Outputs, changed: changed, workflow: true}
+	res := Result{Status: Passed, Diffs: diffs, DiffCount: len(diffs), outputs: run.Outputs, changed: changed, workflow: true,
+		RunStatus: got, Outputs: make(map[string]any, len(run.Outputs)), Steps: path.all()}
+	for k, v := range run.Outputs {
+		res.Outputs[k] = record.JSONValue(v)
+	}
 	if got != cmp.Or(exp.Status, model.TestSuccess) {
 		res.changed = nil // the outputs of a run that ended otherwise are no expectation
 		res.notUpdated = "the status differs; --update writes only outputs"

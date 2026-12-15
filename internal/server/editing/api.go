@@ -38,6 +38,10 @@ type API struct {
 	// ConnectionTestTimeout limits a test of a connection (ADR 0022, section 8;
 	// DefaultConnectionTestTimeout).
 	ConnectionTestTimeout time.Duration
+	// TestTimeout ends a test run from the editor (DefaultTestTimeout); TestSlots limits
+	// the tests at once (TestConcurrency); required.
+	TestTimeout time.Duration
+	TestSlots   chan struct{}
 }
 
 // Defaults of the limits of the API.

@@ -188,6 +188,12 @@ Ausgaben von Runnel (Annahme 1).
   gilt als „nach außen“. Ersetzte Schritte lösen weder Secrets noch Connections auf (`TestWorkflowNoSecrets`).
   `--update` schreibt bei Workflows nur in die Testdatei im Projektordner (`os.Root`), nur Outputs, die die Engine
   bereits maskiert hat (`TestTestUpdateWorkflow`).
+- Aus dem Editor (`POST /api/v1/tests/run`, E46b1) gelten dieselben Regeln wie für die API in 4.1 (nur lokal,
+  `Origin` und Host geprüft): nur gespeicherte Testdateien `*.test.yaml` im Projektordner, höchstens zwei Tests
+  gleichzeitig (`429`), höchstens fünf Minuten je Test unabhängig von seinem `timeout`, Anfrage höchstens 64 KiB,
+  Log höchstens 500 Zeilen (`TestRunTestRefused`, `TestRunTestError`). Mit `accept` liefert der Server die Änderung
+  von `--update` nur als Text und schreibt nichts (`TestRunPipelineTest`); gespeichert wird über `PUT /files` mit
+  ETag. Werte von Secrets sind auch in den Zeilen erwartet/erhalten maskiert (`TestRowsMasked`).
 
 ### 4.10 Daten auf der Platte
 
