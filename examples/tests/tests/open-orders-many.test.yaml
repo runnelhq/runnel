@@ -1,0 +1,17 @@
+# Passes: the request to the shop API does not run; the mock answers with three orders,
+# so the workflow takes the branch "many".
+kind: Test
+apiVersion: runnel/v1
+description: Logs many open orders
+workflow: open-orders
+mocks:
+  fetch:
+    output:
+      status: 200
+      body: [{ nr: 1 }, { nr: 2 }, { nr: 3 }]
+expect:
+  status: success
+  outputs:
+    OPEN: 3
+  ran: [many]
+  skipped: [few]

@@ -22,8 +22,10 @@ import (
 // Updated names an expectation that Update wrote: the transform and the file, a data
 // file relative to the project folder or the test file.
 type Updated struct {
-	Transform string `json:"transform"`
-	File      string `json:"file"`
+	Transform string `json:"transform,omitempty"`
+	// Output is the output of a workflow, in place of Transform.
+	Output string `json:"output,omitempty"`
+	File   string `json:"file"`
 }
 
 // Update writes the records that the transforms with differences passed on as their new
@@ -35,6 +37,9 @@ type Updated struct {
 func Update(t *model.Test, res Result, projectDir, testFile string) ([]Updated, error) {
 	if !res.Compared() {
 		return nil, errors.New("the test did not get to the comparison; nothing was updated")
+	}
+	if res.workflow {
+		return updateOutputs(res, projectDir, testFile)
 	}
 	var out []Updated
 	var yamlIDs []string
@@ -78,6 +83,41 @@ func Update(t *model.Test, res Result, projectDir, testFile string) ([]Updated, 
 	}
 	for _, id := range yamlIDs {
 		out = append(out, Updated{Transform: id, File: filepath.ToSlash(testFile)})
+	}
+	return out, nil
+}
+
+// updateOutputs writes the outputs of a workflow run with differences as fixed values
+// under expect.outputs of the test file; conditions, status, ran and skipped stay.
+func updateOutputs(res Result, projectDir, testFile string) ([]Updated, error) {
+	if len(res.changed) == 0 || res.notUpdated != "" {
+		return nil, nil
+	}
+	rel, err := projectPath(projectDir, testFile)
+	if err != nil {
+		return nil, err
+	}
+	src, err := readProjectFile(projectDir, rel)
+	if err != nil {
+		return nil, err
+	}
+	kvs := make([]yamledit.KeyValue, len(res.changed))
+	for i, name := range res.changed {
+		v, err := plain(res.outputs[name])
+		if err != nil {
+			return nil, fmt.Errorf("output %s: %w", name, err)
+		}
+		kvs[i] = yamledit.KeyValue{Key: name, Value: v}
+	}
+	if src, err = yamledit.SetTestOutputs(testFile, src, kvs); err != nil {
+		return nil, err
+	}
+	if err := writeProjectFile(projectDir, rel, src); err != nil {
+		return nil, err
+	}
+	out := make([]Updated, len(res.changed))
+	for i, name := range res.changed {
+		out[i] = Updated{Output: name, File: filepath.ToSlash(testFile)}
 	}
 	return out, nil
 }

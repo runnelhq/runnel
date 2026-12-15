@@ -31,6 +31,7 @@ func compareRun(ctx context.Context, exp *model.TestRun, run workflow.Result, pa
 		exp = &model.TestRun{}
 	}
 	var diffs []Diff
+	var changed []string // outputs with a fixed value that differs, for Update
 	got := model.TestFailed
 	if run.Status == workflow.Succeeded {
 		got = model.TestSuccess
@@ -47,6 +48,9 @@ func compareRun(ctx context.Context, exp *model.TestRun, run workflow.Result, pa
 		}
 		if equal, err := matches(ctx, want, v); err != nil || !equal {
 			diffs = append(diffs, Diff{Kind: DiffOutput, Field: name, Expected: want, Got: v})
+			if c, _ := condition(want); c == nil && err == nil {
+				changed = append(changed, name)
+			}
 		}
 	}
 	for _, id := range exp.Ran {
@@ -59,7 +63,11 @@ func compareRun(ctx context.Context, exp *model.TestRun, run workflow.Result, pa
 			diffs = append(diffs, Diff{Kind: DiffNotSkipped, Step: id, Got: s})
 		}
 	}
-	res := Result{Status: Passed, Diffs: diffs, DiffCount: len(diffs)}
+	res := Result{Status: Passed, Diffs: diffs, DiffCount: len(diffs), outputs: run.Outputs, changed: changed, workflow: true}
+	if got != cmp.Or(exp.Status, model.TestSuccess) {
+		res.changed = nil // the outputs of a run that ended otherwise are no expectation
+		res.notUpdated = "the status differs; --update writes only outputs"
+	}
 	if len(diffs) > 0 {
 		res.Status = Failed
 	}

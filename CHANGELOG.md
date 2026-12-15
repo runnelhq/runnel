@@ -17,6 +17,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   `runnel test --update` schreibt, was gescheiterte Tests erhalten haben, als neue Erwartung: in die CSV- oder
   JSON-Datei unter `file` (im selben Format) bzw. in `records` der Testdatei; Tests, die vor dem Vergleich scheitern,
   schreiben nichts (#704).
+- **Tests von Workflows:** Eine Testdatei mit `workflow:` ersetzt Schritte unter `mocks` durch einen festen Output
+  oder einen Fehler und vergleicht Status, Outputs (Wert oder Bedingung mit `value`) und welche Schritte liefen
+  (`ran`) oder übersprungen wurden (`skipped`). Schritte, die nach außen wirken, brauchen einen Mock oder
+  `allowExternal`. `runnel test --update` schreibt Outputs mit Unterschieden als feste Werte in die Testdatei.
+  Beispiel: `examples/tests/workflows/open-orders.workflow.yaml` (ADR 0033, #710, #711).
 - **Merkmal `external` im Katalog:** `runnel catalog --json` und `/catalog` kennzeichnen Actions und Transforms, die
   nach außen wirken (Dateien, Netz, Datenbanken, Programme), mit `"external": true`, Quellen aus einer Datei mit
   `"fileSource": true`. Plugins können in `describe` `"external": false` angeben; ohne Angabe gelten ihre Typen als

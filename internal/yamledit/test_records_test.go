@@ -54,3 +54,26 @@ func TestSetTestRecordsRefusals(t *testing.T) {
 		})
 	}
 }
+
+func TestSetTestOutputs(t *testing.T) {
+	src := "kind: Test\nworkflow: w\nexpect:\n  outputs:\n    COUNT: 1 # old\n    MAP:\n      a: 1\n    KEEP: \"{{ value > 0 }}\"\n  ran: [x]\n"
+	got, err := SetTestOutputs("t.test.yaml", []byte(src), []KeyValue{
+		{Key: "COUNT", Value: json.Number("2")}, {Key: "MAP", Value: map[string]any{"b": "x: y"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "kind: Test\nworkflow: w\nexpect:\n  outputs:\n    COUNT: 2\n    MAP: {\"b\":\"x: y\"}\n    KEEP: \"{{ value > 0 }}\"\n  ran: [x]\n"
+	if string(got) != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	for _, c := range []struct{ src, want string }{
+		{"kind: Test\nexpect:\n  outputs: { COUNT: 1 }\n", "flow style"},
+		{"kind: Test\nexpect:\n  outputs:\n    OTHER: 1\n", `no entry "COUNT"`},
+		{"kind: Test\nexpect:\n  status: success\n", "has no outputs"},
+	} {
+		if _, err := SetTestOutputs("t.test.yaml", []byte(c.src), []KeyValue{{Key: "COUNT", Value: "2"}}); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: error %v, want %q", c.src, err, c.want)
+		}
+	}
+}

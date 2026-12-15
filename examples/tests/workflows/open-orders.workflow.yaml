@@ -1,0 +1,31 @@
+# Asks the shop API for the open orders and logs whether there are many; for example:
+#   runnel run examples/tests/workflows/open-orders.workflow.yaml
+# The tests open-orders-*.test.yaml replace the request with a mock, so they run
+# without the API:
+#   runnel test examples/tests
+kind: Workflow
+apiVersion: runnel/v1
+outputs:
+  - name: OPEN
+    description: Number of open orders
+    type: int
+    value: "{{ len(results.fetch.output.body) }}"
+actions:
+  - id: start
+    type: core.start
+  - id: fetch
+    type: http.request
+    with:
+      url: https://shop.example/api/orders?status=open
+  - id: many
+    type: core.log
+    with:
+      message: "{{ len(results.fetch.output.body) }} open orders, more than usual"
+  - id: few
+    type: core.log
+    with:
+      message: "{{ len(results.fetch.output.body) }} open orders"
+links:
+  - { from: start, to: fetch }
+  - { from: fetch, to: many, when: "{{ len(result.output.body) > 2 }}" }
+  - { from: fetch, to: few, when: "{{ len(result.output.body) <= 2 }}" }

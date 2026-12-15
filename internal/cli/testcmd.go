@@ -17,6 +17,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/logfile"
 	"github.com/runnelhq/runnel/internal/model"
@@ -42,10 +43,12 @@ func newTestCommand() *cobra.Command {
 	var opts testOptions
 	cmd := &cobra.Command{
 		Use:   "test [path]",
-		Short: "Run the tests of pipelines",
+		Short: "Run the tests of pipelines and workflows",
 		Long: "Runs tests (*" + model.TestEnding + "): a pipeline with test data instead of what its sources read,\n" +
-			"compared with the expected records (ADR 0033). Outputs write nothing; a transform that\n" +
-			"reaches outside the run needs test data or allowExternal in the test file.\n\n" +
+			"compared with the expected records, or a workflow with mocks in place of steps, compared\n" +
+			"with its expected status, outputs and steps (ADR 0033). Outputs of pipelines write\n" +
+			"nothing; a transform or step that reaches outside the run needs test data or a mock, or\n" +
+			"allowExternal in the test file.\n\n" +
 			"The path is a test file or a folder (all test files below it); without a path, the\n" +
 			"current folder. Tests run one after another and are not kept in the run history.\n" +
 			"--environment overrides the environment of every test.\n\n" +
@@ -54,9 +57,12 @@ func newTestCommand() *cobra.Command {
 			"--update writes the records a failed test got as its new expectation: into the file\n" +
 			"under file (CSV or JSON, as before) or into records of the test file, whose other\n" +
 			"lines and comments stay. Only transforms with differences are written; a test that\n" +
-			"fails before the comparison writes nothing. Check the changes before you keep them.\n\n" +
-			"Exit codes: 0 all tests passed (with --update: or were updated), 1 a test failed or\n" +
-			"could not run,\n" +
+			"fails before the comparison writes nothing. For workflows, --update writes the outputs\n" +
+			"with differences as fixed values under outputs; conditions, status, ran and skipped\n" +
+			"stay, and a test whose status differs writes nothing. Check the changes before you\n" +
+			"keep them.\n\n" +
+			"Exit codes: 0 all tests passed (with --update: or all their differences were written),\n" +
+			"1 a test failed or could not run,\n" +
 			"2 nothing tested (invalid arguments, a path that does not exist, no test files found).",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -115,6 +121,8 @@ type testOutcome struct {
 	DiffCount  int            `json:"diffCount,omitempty"`
 	// Updated are the expectations --update wrote.
 	Updated []testrun.Updated `json:"updated,omitempty"`
+	// resolved: Updated covers every difference, the test no longer counts as failed.
+	resolved bool
 }
 
 type testTarget struct {
@@ -151,6 +159,7 @@ func runTests(ctx context.Context, out, errOut io.Writer, args []string, opts te
 		logOut = errOut
 	}
 	report := testReport{Tests: []testOutcome{}}
+	unresolved := 0 // failed tests whose differences --update did not all write
 	for _, file := range files {
 		o := runTest(ctx, logOut, file, opts)
 		report.Tests = append(report.Tests, o)
@@ -161,6 +170,9 @@ func runTests(ctx context.Context, out, errOut io.Writer, args []string, opts te
 			report.Failed++
 			if len(o.Updated) > 0 {
 				report.Updated++
+			}
+			if !o.resolved {
+				unresolved++
 			}
 		default:
 			report.Errors++
@@ -181,7 +193,7 @@ func runTests(ctx context.Context, out, errOut io.Writer, args []string, opts te
 	switch {
 	case ctx.Err() != nil:
 		return errExitCode(ExitCancelled)
-	case report.Failed-report.Updated+report.Errors > 0:
+	case unresolved+report.Errors > 0:
 		return errExitCode(1)
 	}
 	return nil
@@ -235,11 +247,15 @@ func runTest(ctx context.Context, out io.Writer, file string, opts testOptions) 
 		var err error
 		o.Updated, err = testrun.Update(t, res, root, file)
 		switch {
-		case !res.Compared():
-			notUpdated = "not updated: the test failed before the comparison"
+		case res.NotUpdated() != "":
+			notUpdated = "not updated: " + res.NotUpdated()
 		case err != nil:
 			// Written are only the expectations in Updated; the test stays failed.
 			o.Status, o.Error = testrun.Error, "--update: "+err.Error()
+		case res.Resolved(len(o.Updated)):
+			o.resolved = true
+		default:
+			notUpdated = "still failing: --update writes only fixed values under outputs"
 		}
 	}
 	if !opts.json {
@@ -269,17 +285,19 @@ func execTest(ctx context.Context, log io.Writer, file string, opts testOptions)
 		return testrun.Result{Status: testrun.Error, Err: fmt.Errorf("a test needs a project: no %s in its folder or above", model.ProjectFile)}, t, ""
 	}
 	kind, name := t.Target()
-	if kind != model.KindPipeline {
-		return testrun.Result{Status: testrun.Error, Err: errors.New("tests of workflows are not supported yet")}, t, ""
-	}
 	rl, err := newRunLogger(log, runOptions{verbose: opts.verbose, log: logOptions{level: "info", format: logfile.FormatText}}, name, nil)
 	if err != nil {
 		return testrun.Result{Status: testrun.Error, Err: err}, t, ""
 	}
-	logger := &pipelineLogger{runLogger: *rl}
 	root = displayPath(dir)
-	return testrun.Pipeline(ctx, t, testrun.Options{ProjectDir: root, Env: opts.env, Registry: transforms.Builtin(),
-		Secrets: userSecrets(), Observer: func(e pipeline.Event) { logger.event(e) }}), t, root
+	topts := testrun.Options{ProjectDir: root, Env: opts.env, Registry: transforms.Builtin(), Secrets: userSecrets()}
+	if kind == model.KindWorkflow {
+		topts.Actions, topts.WorkflowObserver = actions.Builtin(), rl.event
+		return testrun.Workflow(ctx, t, topts), t, root
+	}
+	logger := &pipelineLogger{runLogger: *rl}
+	topts.Observer = func(e pipeline.Event) { logger.event(e) }
+	return testrun.Pipeline(ctx, t, topts), t, root
 }
 
 // testError returns the text of the error of a test and the problems in files it names.
@@ -331,7 +349,11 @@ func printOutcome(out io.Writer, o testOutcome, d time.Duration) {
 		p.printf("  … and %d more (all with --json, up to %d per transform)\n", n, testrun.MaxDiffs)
 	}
 	for _, u := range o.Updated {
-		p.printf("  updated the expectation of %s in %s\n", u.Transform, filepath.ToSlash(u.File))
+		what := u.Transform
+		if u.Output != "" {
+			what = "output " + u.Output
+		}
+		p.printf("  updated the expectation of %s in %s\n", what, filepath.ToSlash(u.File))
 	}
 }
 
@@ -339,6 +361,17 @@ func printOutcome(out io.Writer, o testOutcome, d time.Duration) {
 func diffText(d testrun.Diff) string {
 	at := fmt.Sprintf("%s row %d", d.Transform, d.Row)
 	switch d.Kind {
+	case testrun.DiffStatus:
+		return fmt.Sprintf("status: expected %s, got %s", d.Expected, d.Got)
+	case testrun.DiffOutput:
+		if d.Got == nil {
+			return fmt.Sprintf("output %s: missing (expected %s)", d.Field, diffValue(d.Expected))
+		}
+		return fmt.Sprintf("output %s: expected %s, got %s", d.Field, diffValue(d.Expected), diffValue(d.Got))
+	case testrun.DiffNotRan:
+		return fmt.Sprintf("step %s did not run (%s)", d.Step, d.Got)
+	case testrun.DiffNotSkipped:
+		return fmt.Sprintf("step %s was not skipped (%s)", d.Step, d.Got)
 	case testrun.DiffValue:
 		return fmt.Sprintf("%s field %s: expected %s, got %s", at, d.Field, diffValue(d.Expected), diffValue(d.Got))
 	case testrun.DiffMissingField:

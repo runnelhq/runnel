@@ -1,7 +1,8 @@
-# Tests of pipelines (ADR 0033). Run them with:
+# Tests of pipelines and workflows (ADR 0033). Run them with:
 #   runnel test examples/tests
-# large-orders and read-file pass; wrong-gross fails on purpose to show the differences.
+# large-orders, read-file and open-orders-many pass; wrong-gross and open-orders-few fail
+# on purpose to show the differences.
 kind: Project
 apiVersion: runnel/v1
 name: tests
-description: A pipeline with tests that pass and one that fails on purpose
+description: A pipeline and a workflow with tests that pass and some that fail on purpose

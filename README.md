@@ -105,15 +105,18 @@ Exit-Code 1 (mit `--strict` auch bei Warnungen), bei einem falschen Aufruf oder 
 runnel test examples/tests
 ```
 
-`runnel test [pfad]` führt Tests von Pipelines aus (`*.test.yaml`, [ADR 0033](docs/adr/0033-tests-workflows-pipelines.md)):
+`runnel test [pfad]` führt Tests von Pipelines und Workflows aus (`*.test.yaml`, [ADR 0033](docs/adr/0033-tests-workflows-pipelines.md)):
 die Pipeline läuft mit Testdaten statt ihrer Quellen, Ziele schreiben nichts, und die Datensätze an den Transforms unter
-`expect` werden mit den erwarteten verglichen. Ein Pfad ist eine Testdatei oder ein Ordner (alle Testdateien darunter),
+`expect` werden mit den erwarteten verglichen. Ein Workflow läuft mit Mocks statt der Schritte unter `mocks`; verglichen
+werden Status, Outputs und welche Schritte liefen oder übersprungen wurden. Schritte und Transforms, die nach außen
+wirken, brauchen Testdaten oder einen Mock, sonst `allowExternal`. Ein Pfad ist eine Testdatei oder ein Ordner (alle Testdateien darunter),
 ohne Pfad der aktuelle Ordner. Je Test erscheinen Ergebnis (`PASSED`, `FAILED`, `ERROR`) und Unterschiede mit Transform,
 Zeile und Feld (höchstens 20 je Test), bei nicht bestandenen Tests auch das Log des Laufs (mit `-v` bei allen);
 `--environment` gilt für alle Tests, `--json` gibt alle Ergebnisse als JSON aus. `--update` schreibt, was ein gescheiterter
-Test erhalten hat, als neue Erwartung in die Datei unter `file` bzw. in `records` der Testdatei (Kommentare außerhalb
-bleiben); die Änderungen vor dem Übernehmen prüfen, z. B. mit `git diff`. Exit-Code 0, wenn alle bestanden haben (mit
-`--update`: oder ihre Erwartung geschrieben wurde), 1 bei einem gescheiterten oder fehlerhaften Test, 2, wenn nichts
+Test erhalten hat, als neue Erwartung in die Datei unter `file` bzw. in `records` der Testdatei, bei Workflows als feste
+Werte unter `outputs` (Kommentare außerhalb bleiben; Bedingungen, `status`, `ran` und `skipped` ändert es nicht); die
+Änderungen vor dem Übernehmen prüfen, z. B. mit `git diff`. Exit-Code 0, wenn alle bestanden haben (mit `--update`: oder
+alle ihre Unterschiede geschrieben wurden), 1 bei einem gescheiterten oder fehlerhaften Test, 2, wenn nichts
 getestet wurde. `runnel validate` prüft Testdateien mit.
 
 ```bash
