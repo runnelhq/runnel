@@ -245,7 +245,7 @@ Bei der Umsetzung (`internal/cli/testcmd.go`, `internal/testrun/check.go`) präz
 
 - **Testdateien sind Bausteine** nach ADR 0032 (Zeile in der Tabelle): `ScanProject` erkennt `.test.yaml`, ein Name,
   den zwei Testdateien tragen, ist ein Fehler. Der Editor öffnet Testdateien bis zum Schritt für den Editor als Text
-  (`kind` `other` im Baum); beim Umbenennen einer Pipeline passt er Verweise aus Tests noch nicht an.
+  (`kind` `other` im Baum; seit S117c `test` und im YAML-Editor, siehe Nachtrag); beim Umbenennen einer Pipeline passt er Verweise aus Tests noch nicht an.
 - **`runnel validate`** prüft Testdateien ohne Lauf: Felder, Ziel vorhanden, IDs in `inputs`, `expect` und
   `allowExternal` vorhanden und passend (keine eingehenden Links bei Testdaten, `path` nur bei Dateiquellen, kein
   `roundRobin` in `expect`), Dateien unter `file` und `path` im Projektordner vorhanden (auch über Links nicht
@@ -325,3 +325,17 @@ präzisiert:
   geschrieben wurden; bleiben z. B. Unterschiede bei `ran`, meldet die Ausgabe „still failing“ und der Exit-Code ist 1.
   Für Pipeline-Tests ändert sich nichts, da dort alle Unterschiede geschrieben werden.
 
+## Nachtrag 2026-12-15 (S117c): Schema der Testdatei
+
+Bei der Umsetzung (`internal/model/formats.go`, `internal/schema`, `internal/server/editing/validate_files.go`)
+präzisiert:
+
+- **Schema:** `runnel schema test` und `GET /api/v1/schemas/test` geben das JSON Schema der Testdatei aus. `expect`
+  ist in der Datei je nach Ziel verschieden; das Schema beschreibt beides zugleich: die Felder eines Workflow-Tests
+  (`status`, `outputs`, `ran`, `skipped`) als Eigenschaften und für Pipelines die erwarteten Datensätze je Transform
+  als `additionalProperties`. Dafür kann ein Dateiformat für Felder vom Typ `any` eine Form nur für das Schema angeben
+  (`schema.Types`); gelesen wird die Datei weiter wie bisher.
+- **Editor:** Der Baum meldet Testdateien als `kind` `test` (statt `other`). Der Editor öffnet sie im YAML-Editor mit
+  Vervollständigung, Hover und Reference aus dem Schema; `/validate` prüft sie wie `runnel validate` (Felder, Ziel,
+  IDs, Dateien), die Meldungen stehen an der Zeile und unter Problems. Eine eigene Ansicht (Tests anzeigen und
+  ausführen) folgt nach Mockup.

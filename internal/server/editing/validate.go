@@ -236,7 +236,7 @@ func (api *API) Validate(w http.ResponseWriter, r *http.Request) {
 	}
 	kind := files.Kind(name)
 	if kind == "other" {
-		reply.Error(w, http.StatusBadRequest, "only workflows, pipelines, composite actions, project.yaml, environments, triggers, connections and plugins can be validated")
+		reply.Error(w, http.StatusBadRequest, "only workflows, pipelines, composite actions, tests, project.yaml, environments, triggers, connections and plugins can be validated")
 		return
 	}
 	var data []byte
@@ -246,7 +246,7 @@ func (api *API) Validate(w http.ResponseWriter, r *http.Request) {
 		reply.Err(w, err)
 		return
 	}
-	if kind == "project" || kind == "environment" || kind == "trigger" || kind == "connection" || kind == "plugin" {
+	if kind == "project" || kind == "environment" || kind == "trigger" || kind == "connection" || kind == "plugin" || kind == "test" {
 		diags, err := api.validateText(kind, name, data)
 		if err != nil {
 			reply.Err(w, err)

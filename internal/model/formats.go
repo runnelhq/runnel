@@ -11,6 +11,19 @@ var fileFormats = map[string]any{
 	"trigger":     Trigger{},
 	"connection":  Connection{},
 	"plugin":      Plugin{},
+	"test":        Test{},
+}
+
+// SchemaTypes describes expect: of a test file in its schema (S117c): the fields of a
+// workflow test and, for a pipeline, the expected records by transform id. The file is
+// read into Test.Expect and checked by kind in ParseTest.
+func (Test) SchemaTypes() map[string]any { return map[string]any{"expect": testExpect{}} }
+
+// testExpect is the shape of expect: for the schema only.
+type testExpect struct {
+	TestRun `yaml:",inline"`
+	// Records are the expected records of a pipeline, by transform id.
+	Records map[string]TestData `yaml:",inline"`
 }
 
 // FileFormat returns the struct of a file kind (project, environment, trigger, connection) for its

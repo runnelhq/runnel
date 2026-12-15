@@ -9,6 +9,7 @@ test.describe.configure({ mode: "serial" });
 
 const trigger = "triggers/e2e-assist.trigger.yaml";
 const workflow = "workflows/e2e-assist.workflow.yaml";
+const testFile = "tests/e2e-assist.test.yaml";
 
 test.beforeEach(async ({ request }) => {
   await request.put(`/api/v1/files/${trigger}`, {
@@ -43,6 +44,7 @@ links:
 test.afterAll(async ({ request }) => {
   await request.delete(`/api/v1/files/${trigger}`);
   await request.delete(`/api/v1/files/${workflow}`);
+  await request.delete(`/api/v1/files/${testFile}`);
 });
 
 async function open(page: Page, name: string) {
@@ -116,6 +118,32 @@ test("a trigger suggests the names of the workflows", async ({ page }) => {
   await settle(page);
   await page.keyboard.press("Enter");
   await expect.poll(() => editorText(page)).toContain("\nworkflow: parallel\n");
+});
+
+// Test files (S117c): the fields of a test from its schema, also those under expect:.
+test("a test suggests its fields and those under expect", async ({ page, request }) => {
+  await request.put(`/api/v1/files/${testFile}`, {
+    headers: { "If-Match": "*" },
+    data: "kind: Test\napiVersion: runnel/v1\nworkflow: hello\nexpect:\n  status: success\n",
+  });
+  await open(page, "e2e-assist.test.yaml");
+  await expect(page.getByTestId("kind")).toHaveText("Test");
+  await endOf(page, 5);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("ski");
+  await expect(options(page)).toHaveText(["skipped"]);
+  await page.keyboard.press("Escape");
+
+  await endOf(page, 3);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+Space");
+  await expect(options(page)).toContainText(["mocks", "timeout"]);
+  await expect(options(page)).not.toContainText(["workflow"]);
+  await page.keyboard.type("moc");
+  await expect(options(page)).toHaveText(["mocks"]);
+  await settle(page);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => editorText(page)).toContain("workflow: hello\nmocks:");
 });
 
 test("hover describes a field", async ({ page }) => {

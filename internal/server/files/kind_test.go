@@ -8,7 +8,7 @@ func TestKind(t *testing.T) {
 	for file, want := range map[string]string{
 		"workflows/import.workflow.yaml": "workflow",
 		"actions/day.action.yaml":        "action",
-		"tests/orders.test.yaml":         "other",
+		"tests/orders.test.yaml":         "test",
 		"project.yaml":                   "project",
 		"README.md":                      "document",
 		"notes.yaml":                     "other",

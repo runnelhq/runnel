@@ -229,3 +229,40 @@ func TestPathOption(t *testing.T) {
 		t.Errorf("schema = %s\nwant     %s", data, want)
 	}
 }
+
+// typedFile has a field of type any whose shape SchemaTypes gives (S117c).
+type typedFile struct {
+	Expect any `yaml:"expect" doc:"What is expected"`
+	Other  any `yaml:"other"`
+}
+
+type typedExpect struct {
+	Status string `yaml:"status" doc:"Status"`
+	// The other keys of expect: records by id.
+	Records map[string]struct {
+		File string `yaml:"file"`
+	} `yaml:",inline"`
+}
+
+func (typedFile) SchemaTypes() map[string]any { return map[string]any{"expect": typedExpect{}} }
+
+func TestSchemaTypesAndInlineMap(t *testing.T) {
+	sc, err := ForFile(typedFile{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect, _ := sc.Properties.Lookup("expect")
+	if expect == nil || expect.Description != "What is expected" || expect.Type != "object" {
+		t.Fatalf("expect: %+v", expect)
+	}
+	if st, _ := expect.Properties.Lookup("status"); st == nil || st.Type != "string" || len(expect.Properties) != 1 {
+		t.Errorf("properties: %+v", expect.Properties)
+	}
+	rest, ok := expect.AdditionalProperties.(*Schema)
+	if !ok || rest.Type != "object" || rest.Properties[0].Name != "file" {
+		t.Errorf("additionalProperties: %#v", expect.AdditionalProperties)
+	}
+	if other, _ := sc.Properties.Lookup("other"); other == nil || other.Type != "" {
+		t.Errorf("other stays any: %+v", other)
+	}
+}

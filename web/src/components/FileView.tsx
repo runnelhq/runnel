@@ -119,7 +119,7 @@ export function FileView(props: {
   // Documents (E17) show "canvas" as the formatted view ("Preview") and "yaml" as the text.
   const isDoc = fileKind === "document";
   const isPlugin = fileKind === "plugin";
-  const editsText = isGraph || isDoc || fileKind === "project" || fileKind === "environment" || fileKind === "trigger" || fileKind === "connection" || isPlugin;
+  const editsText = isGraph || isDoc || fileKind === "project" || fileKind === "environment" || fileKind === "trigger" || fileKind === "connection" || isPlugin || fileKind === "test";
   const isConnection = fileKind === "connection";
   const isTrigger = fileKind === "trigger";
   const settingsKind = fileKind === "environment" || fileKind === "project" ? fileKind : null;

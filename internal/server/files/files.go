@@ -148,8 +148,6 @@ func sortTree(e *Entry) {
 func Kind(p string) string {
 	switch kind := model.KindOf(p); kind {
 	case "":
-	case model.KindTest:
-		return "other" // the editor opens tests as text until it knows them (ADR 0033)
 	default:
 		return strings.ToLower(kind) // by the ending of the file name (ADR 0032)
 	}

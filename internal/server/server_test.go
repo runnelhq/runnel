@@ -402,7 +402,7 @@ func TestValidateWithInvalidProject(t *testing.T) {
 
 func TestValidateBadRequests(t *testing.T) {
 	_, s := newProject(t)
-	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path": "data/in.csv"}`), http.StatusBadRequest, "only workflows, pipelines, composite actions, project.yaml, environments, triggers, connections and plugins")
+	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path": "data/in.csv"}`), http.StatusBadRequest, "only workflows, pipelines, composite actions, tests, project.yaml, environments, triggers, connections and plugins")
 	expect(t, do(t, s, "POST", "/api/v1/validate", `{"file": "x"}`), http.StatusBadRequest, "invalid request")
 	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path": "../x.workflow.yaml"}`), http.StatusBadRequest, "invalid path")
 	expect(t, do(t, s, "POST", "/api/v1/validate", `{"path": "workflows/none.workflow.yaml"}`), http.StatusNotFound, "file not found")
@@ -477,7 +477,7 @@ func TestSchemas(t *testing.T) {
 	_, s := newProject(t)
 	expect(t, do(t, s, "GET", "/api/v1/schemas/trigger", ""), http.StatusOK, `"schedule"`)
 	expect(t, do(t, s, "GET", "/api/v1/schemas/environment", ""), http.StatusOK, `"variables"`)
-	expect(t, do(t, s, "GET", "/api/v1/schemas/workflow-x", ""), http.StatusNotFound, `no schema for \"workflow-x\" (kinds: connection, environment, plugin, project, trigger)`)
+	expect(t, do(t, s, "GET", "/api/v1/schemas/workflow-x", ""), http.StatusNotFound, `no schema for \"workflow-x\" (kinds: connection, environment, plugin, project, test, trigger)`)
 	expect(t, do(t, s, "GET", "/api/v1/schemas/project", "", "Origin", "http://evil.example"), http.StatusForbidden, "other origins")
 }
 
