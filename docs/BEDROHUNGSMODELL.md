@@ -164,14 +164,29 @@ Ausgaben von Runnel (Annahme 1).
 - Pipelines halten Datensätze in gepufferten Kanälen mit Backpressure; Transforms, die im Speicher sammeln
   (z. B. `core.group-by`, `core.sort`, `core.dedupe`), nennen ihre Grenzen in der Referenz.
 
-### 4.9 Daten auf der Platte
+### 4.9 Tests von Pipelines und Workflows ([ADR 0033](adr/0033-tests-workflows-pipelines.md))
+
+- Ein Test (`kind: Test`) läuft lokal wie `runnel run`, aber ohne Historie, Trigger und Fehler-Workflow
+  (`internal/testrun`). Er darf nichts unbemerkt nach außen bewirken: Ziele (Kategorie `output`) verwerfen ihre Daten
+  oder übergeben sie dem Vergleich, auch mit `allowExternal`; Typen mit `external` ohne Testdaten und ohne
+  `allowExternal` lassen den Test vor dem Start scheitern, alle in einer Meldung (`TestPipelineRejected`,
+  `TestPipelinePassed` prüft, dass nichts geschrieben wird). Typen von Plugins gelten ohne `external: false` als
+  „nach außen“.
+- Testdaten liest Runnel nur aus dem Projektordner, auch über Links nicht hinaus (`os.Root`,
+  `TestReadProjectFile`); höchstens 64 MiB je Datei und 100.000 Datensätze je Eintrag; abgefangene Datensätze
+  ebenso höchstens 100.000 je Transform; `timeout` je Test (Standard 5 Minuten). CSV und JSON der Testdaten haben ein
+  Fuzz-Ziel (`FuzzReadData`).
+- Secrets und Connections werden nur für Transforms aufgelöst, die wirklich laufen (`TestPipelineNoSecrets`); Werte
+  in den Unterschieden sind maskiert.
+
+### 4.10 Daten auf der Platte
 
 - Run-Historie und Logs liegen außerhalb des Projekts und werden nicht über die Datei-API ausgeliefert; Ordner des
   Dienstes nur für Dienstkonto, Administratoren und SYSTEM ([ADR 0026](adr/0026-run-historie.md)).
 - Zertifikat der Trigger, Freigaben der Plugins und Secret-Store des Dienstes unter `%ProgramData%\runnel` mit
   denselben Rechten.
 
-### 4.10 Lieferkette (A5)
+### 4.11 Lieferkette (A5)
 
 - Abhängigkeiten fest gepinnt, Lizenz MIT-kompatibel ([ADR 0004](adr/0004-lizenz-mit.md)); `govulncheck` in jeder CI
   und wöchentlich; Dependabot mit Wartezeit von 7 Tagen.

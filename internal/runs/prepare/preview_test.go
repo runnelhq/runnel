@@ -86,3 +86,32 @@ func TestPreview(t *testing.T) {
 		t.Errorf("unknown transform: %v", err)
 	}
 }
+
+// TestPreviewOutputWithoutSecret: the preview replaces outputs, so their connections and
+// secrets are not needed (S117a2).
+func TestPreviewOutputWithoutSecret(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"project.yaml":        "kind: Project\napiVersion: runnel/v1\nname: preview\n",
+		"crm.connection.yaml": "kind: Connection\napiVersion: runnel/v1\ntype: postgres\nwith:\n  host: db.example.com\n  database: crm\n  user: app\n  password: ${secret:env/RUNNEL_TEST_MISSING_PASSWORD}\n",
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	text := "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - { id: gen, type: core.generate-rows, with: { count: 2 } }\n" +
+		"  - { id: save, type: db.table-output, with: { connection: crm, table: rows } }\nlinks:\n  - { from: gen, to: save }\n"
+	p, err := Pipeline(PipelineSpec{Name: "load.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Registry: transforms.Builtin(),
+		Preview: &PreviewSpec{UpTo: "gen", Limit: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := p.Runner.Run(context.Background()); res.Status != pipeline.Succeeded {
+		t.Fatalf("%s: %v", res.Status, res.Err)
+	}
+	if _, err := Pipeline(PipelineSpec{Name: "load.pipeline.yaml", Data: []byte(text), ProjectDir: dir, Registry: transforms.Builtin()}); err == nil ||
+		!strings.Contains(err.Error(), "RUNNEL_TEST_MISSING_PASSWORD") {
+		t.Errorf("a real run without the secret: %v", err)
+	}
+}

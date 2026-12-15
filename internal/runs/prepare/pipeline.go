@@ -10,6 +10,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/transform"
+	"github.com/runnelhq/runnel/internal/vars"
 )
 
 // PipelineSpec describes a pipeline run to prepare, like Spec for workflows.
@@ -50,6 +51,10 @@ type PipelineSpec struct {
 	NoOnError bool
 	// Preview runs only a part of the pipeline as data preview (S44); nil: all of it.
 	Preview *PreviewSpec
+	// Rewrite replaces parts of the pipeline before the run, as a test does (ADR 0033): it
+	// returns the pipeline to run and the registry with the types it uses. Connections and
+	// secrets are then resolved only for the transforms that run. nil: none.
+	Rewrite func(pl *model.Pipeline, reg *transform.Registry) (*model.Pipeline, *transform.Registry, error)
 
 	// blocks: see Spec.blocks (the project of a called pipeline).
 	blocks *model.Blocks
@@ -67,6 +72,8 @@ type PreparedPipeline struct {
 	Undeclared []string
 	// Preview relates the links of a preview to those of the pipeline (PipelineSpec.Preview).
 	Preview Preview
+	// Mask hides the values of the secrets of the run, e.g. in the differences of a test.
+	Mask *vars.Mask
 }
 
 // Pipeline loads, checks and prepares a pipeline run (roadmap S13b). Problems in
@@ -103,12 +110,18 @@ func Pipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 		limit := min(max(spec.Preview.Limit, 1), MaxPreviewLimit)
 		opts.InputLimit, opts.SampleRows = limit, limit
 	}
+	if spec.Rewrite != nil {
+		if run, spec.Registry, err = spec.Rewrite(run, spec.Registry); err != nil {
+			return p, err
+		}
+	}
 	if errs := append(pl.CheckSQL(check.TransformSQLField(spec.Registry)), pl.CheckScript(check.TransformScriptField(spec.Registry))...); len(errs) > 0 {
 		return p, errs
 	}
 	scope, mask := secretScope(withTriggerParams(model.PipelineScope(pl, p.Project, p.Env, spec.Params, spec.Secrets), spec.TriggerParams))
+	p.Mask = mask
 	conns := connectionResolver(p.Project, p.Env, spec.Secrets, mask)
-	if errs := check.ResolveConnections(check.PipelineSteps(pl, spec.Registry), conns); len(errs) > 0 {
+	if errs := check.ResolveConnections(check.PipelineSteps(run, spec.Registry), conns); len(errs) > 0 {
 		return p, errs
 	}
 	p.Runner, err = pipeline.Prepare(run, pipeline.Options{

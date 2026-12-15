@@ -1,0 +1,149 @@
+// Package testrun runs the tests of pipelines (ADR 0033): it prepares the run like
+// runnel run, replaces inputs, outputs and the transforms in expect before the start and
+// compares the records caught with the expected ones. The engine does not know tests.
+// A test run has no history, no triggers and no error workflow.
+package testrun
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/runnelhq/runnel/internal/check"
+	"github.com/runnelhq/runnel/internal/engine/pipeline"
+	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/record"
+	"github.com/runnelhq/runnel/internal/runs/prepare"
+	"github.com/runnelhq/runnel/internal/transform"
+	"github.com/runnelhq/runnel/internal/vars"
+)
+
+// Results of a test.
+const (
+	// Passed: the run succeeded and every transform passed on the expected records.
+	Passed = "passed"
+	// Failed: the run failed, or records differ.
+	Failed = "failed"
+	// Error: the test could not run, e.g. a transform acts outside the run without test
+	// data, test data are missing or too large, or the time is up.
+	Error = "error"
+)
+
+// Options configure test runs.
+type Options struct {
+	// ProjectDir is the project folder; the test, its target and its data are in it.
+	ProjectDir string
+	// Env overrides the environment of the test; empty: that of the test, else the
+	// default environment of the project.
+	Env string
+	// Registry holds the transform types; those of the plugins are added.
+	Registry *transform.Registry
+	// Secrets is the local secret store; secrets are only read for transforms that run
+	// for real (allowExternal).
+	Secrets model.LocalSecrets
+	// Observer receives the events of the run, e.g. for the log; nil: none.
+	Observer func(pipeline.Event)
+}
+
+// Result is the outcome of a test.
+type Result struct {
+	Status string
+	// Err tells why the test could not run (Error) or why its run failed (Failed).
+	Err error
+	// Diffs are the differences, at most MaxDiffs per transform; DiffCount counts all.
+	Diffs     []Diff
+	DiffCount int
+	Duration  time.Duration
+}
+
+// Pipeline runs the test of a pipeline.
+func Pipeline(ctx context.Context, t *model.Test, opts Options) Result {
+	started := time.Now()
+	res := runPipeline(ctx, t, opts)
+	res.Duration = time.Since(started)
+	return res
+}
+
+func runPipeline(ctx context.Context, t *model.Test, opts Options) Result {
+	kind, name := t.Target()
+	if kind != model.KindPipeline {
+		return Result{Status: Error, Err: errors.New("tests of workflows are not supported yet")}
+	}
+	blocks, err := model.ScanProject(opts.ProjectDir)
+	if err != nil {
+		return Result{Status: Error, Err: err}
+	}
+	b, err := blocks.Resolve(model.KindPipeline, name)
+	if err != nil {
+		return Result{Status: Error, Err: t.ErrorAt(t.TargetField(), "%v", err)}
+	}
+	src, err := os.ReadFile(filepath.Join(opts.ProjectDir, filepath.FromSlash(b.Path)))
+	if err != nil {
+		return Result{Status: Error, Err: fmt.Errorf("%s: %w", b.Path, err)}
+	}
+	want := map[string]data{}
+	for _, id := range sortedKeys(t.ExpectRecords) {
+		if want[id], err = loadData(opts.ProjectDir, t.ExpectRecords[id]); err != nil {
+			return Result{Status: Error, Err: t.ErrorAt("$.expect."+id, "expect of %q: %v", id, err)}
+		}
+	}
+	p := &plan{test: t, projectDir: opts.ProjectDir, sources: map[string][]record.Record{}, schemas: map[string]record.Schema{},
+		caught: &catcher{records: map[string][]record.Record{}}}
+	prep, err := prepare.Pipeline(prepare.PipelineSpec{
+		Name: b.Path, Data: src, ProjectDir: opts.ProjectDir, Env: cmp.Or(opts.Env, t.Environment),
+		Params: params(t.Params), Registry: opts.Registry, Secrets: opts.Secrets, NoOnError: true,
+		Observer: opts.Observer, Rewrite: p.rewrite,
+	})
+	if err != nil {
+		return Result{Status: Error, Err: err}
+	}
+	timeout, _ := t.Timeout.Value()
+	timeout = cmp.Or(timeout, model.DefaultTestTimeout)
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	run := prep.Runner.Run(runCtx)
+	switch {
+	case errors.Is(runCtx.Err(), context.DeadlineExceeded):
+		return Result{Status: Error, Err: fmt.Errorf("the test took longer than its timeout of %s", timeout)}
+	case run.Status != pipeline.Succeeded:
+		return Result{Status: Failed, Err: fmt.Errorf("the pipeline %s: %w", run.Status, run.Err)}
+	}
+	return compareAll(t, want, p.caught, prep.Mask)
+}
+
+// compareAll compares the records caught with the expected ones, transform by transform.
+func compareAll(t *model.Test, want map[string]data, caught *catcher, mask *vars.Mask) Result {
+	res := Result{Status: Passed}
+	for _, id := range sortedKeys(t.ExpectRecords) {
+		diffs, n := compare(id, t.ExpectRecords[id], want[id], caught.get(id))
+		for _, d := range diffs {
+			d.Expected, d.Got = mask.Value(d.Expected), mask.Value(d.Got)
+			res.Diffs = append(res.Diffs, d)
+		}
+		res.DiffCount += n
+	}
+	if res.DiffCount > 0 {
+		res.Status = Failed
+	}
+	return res
+}
+
+// params returns the parameters of the test as text, as given at start.
+func params(in map[string]any) map[string]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		if s, ok := check.StaticText(v); ok {
+			out[k] = s
+		} else {
+			out[k] = fmt.Sprint(v)
+		}
+	}
+	return out
+}

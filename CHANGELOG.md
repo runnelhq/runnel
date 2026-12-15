@@ -59,6 +59,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   den Baustein mit dem Lauf: Status und Daten an seinen Schritten, Eingabe und Ausgabe im Tab „Data“, über dem Canvas
   die Auswahl des Aufrufs (Ausführungen, Einträge von `forEach`) und „Close run“ (#679).
 
+### Behoben
+
+- **Datenvorschau ohne Secrets der Ziele:** Die Vorschau einer Pipeline löst Connections und Secrets nur noch für die
+  Transforms auf, die sie ausführt; ein Ziel mit einer Connection, deren Secret fehlt, verhindert sie nicht mehr (#702).
+
 ## v1.0.0 – 2026-12-13
 
 ### Überblick
