@@ -1,0 +1,5 @@
+[
+  {"nr": 1, "customer": "Smith, Jr.", "amount": 150, "gross": 178.5},
+  {"nr": 2, "customer": "123", "amount": 200.5, "gross": 238.595},
+  {"nr": 4, "customer": null, "amount": 1000.25, "gross": 1190.2975}
+]

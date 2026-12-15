@@ -58,7 +58,16 @@ type Result struct {
 	Diffs     []Diff
 	DiffCount int
 	Duration  time.Duration
+
+	// caught, mask and changed are kept when the comparison ran, for Update: the records
+	// caught, the mask of the secrets of the run and the transforms with differences.
+	caught  *catcher
+	mask    *vars.Mask
+	changed []string
 }
+
+// Compared reports whether the comparison ran: only then Update can write.
+func (r Result) Compared() bool { return r.caught != nil }
 
 // Pipeline runs the test of a pipeline.
 func Pipeline(ctx context.Context, t *model.Test, opts Options) Result {
@@ -117,7 +126,7 @@ func runPipeline(ctx context.Context, t *model.Test, opts Options) Result {
 
 // compareAll compares the records caught with the expected ones, transform by transform.
 func compareAll(t *model.Test, want map[string]data, caught *catcher, mask *vars.Mask) Result {
-	res := Result{Status: Passed}
+	res := Result{Status: Passed, caught: caught, mask: mask}
 	for _, id := range sortedKeys(t.ExpectRecords) {
 		diffs, n := compare(id, t.ExpectRecords[id], want[id], caught.get(id))
 		for _, d := range diffs {
@@ -125,6 +134,9 @@ func compareAll(t *model.Test, want map[string]data, caught *catcher, mask *vars
 			res.Diffs = append(res.Diffs, d)
 		}
 		res.DiffCount += n
+		if n > 0 {
+			res.changed = append(res.changed, id)
+		}
 	}
 	if res.DiffCount > 0 {
 		res.Status = Failed

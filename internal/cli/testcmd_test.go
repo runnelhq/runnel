@@ -225,3 +225,104 @@ func TestValidateTests(t *testing.T) {
 		t.Errorf("the valid test has problems:\n%s", out)
 	}
 }
+
+// TestTestUpdate writes what failed tests got as their new expectation: records in the
+// test file (comments and CRLF stay), a CSV file (byte order mark and CRLF stay) and a
+// JSON file; the written data are compared with golden files, and the tests pass after.
+// Tests that fail before the comparison write nothing.
+func TestTestUpdate(t *testing.T) {
+	pipeline, err := os.ReadFile("../../examples/tests/pipelines/orders.pipeline.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs := "inputs:\n  read:\n    records:\n" +
+		"      - { nr: 1, customer: \"Smith, Jr.\", amount: 150 }\n" +
+		"      - { nr: 2, customer: \"123\", amount: 200.5 }\n" +
+		"      - { nr: 3, customer: \"a: b # c\", amount: 99 }\n" +
+		"      - { nr: 4, customer: null, amount: 1000.25 }\n"
+	head := testFileHead + "pipeline: orders\n" + inputs
+	yamlTest := strings.ReplaceAll("# The records are written below.\n"+head+
+		"expect:\n  write:\n    # one record per line\n    records:\n      - { nr: 1, gross: 1 }   # wrong\n    order: exact\n", "\n", "\r\n")
+	dir := testProject(t, map[string]string{
+		"pipelines/orders.pipeline.yaml": string(pipeline),
+		"tests/yaml.test.yaml":           yamlTest,
+		"tests/csv.test.yaml":            head + "expect:\n  write:\n    file: tests/data/csv.csv\n",
+		"tests/data/csv.csv":             "\ufeffnr,gross\r\n1,1\r\n",
+		"tests/json.test.yaml":           head + "expect:\n  write:\n    file: tests/data/json.json\n    order: any\n",
+		"tests/data/json.json":           "[]\n",
+		"tests/early/missing.test.yaml":  head + "expect:\n  write:\n    file: tests/data/missing.csv\n",
+		"pipelines/boom.pipeline.yaml": `kind: Pipeline
+apiVersion: runnel/v1
+transforms:
+  - { id: gen, type: core.generate-rows, with: { count: "1", numberField: nr } }
+  - { id: calc, type: core.calculate, with: { fields: [{ name: x, value: "{{ int('x') }}" }] } }
+  - { id: out, type: csv.output, with: { path: out/x.csv } }
+links:
+  - { from: gen, to: calc }
+  - { from: calc, to: out }
+`,
+		"tests/early/fails.test.yaml": testFileHead + "pipeline: boom\nexpect:\n  out:\n    records: [{ nr: 1 }]\n",
+	})
+	tests := filepath.Join(dir, "tests")
+
+	code, out, errOut := run(t, "test", "--update", tests)
+	if code != 1 { // the tests in tests/early fail before the comparison
+		t.Errorf("exit code %d, want 1\n%s%s", code, out, errOut)
+	}
+	for _, s := range []string{
+		"updated the expectation of write in tests/data/csv.csv",
+		"updated the expectation of write in tests/data/json.json",
+		"updated the expectation of write in " + filepath.ToSlash(filepath.Join(tests, "yaml.test.yaml")),
+		"not updated: the test failed before the comparison",
+		"5 tests: 0 passed, 4 failed, 1 with errors, 3 updated",
+		"the pipeline failed: transform \"calc\"",
+	} {
+		if !strings.Contains(out, s) {
+			t.Errorf("output lacks %q:\n%s", s, out)
+		}
+	}
+	for file, golden := range map[string]string{
+		"tests/yaml.test.yaml": "update-yaml.golden", "tests/data/csv.csv": "update-csv.golden",
+		"tests/data/json.json": "update-json.golden",
+	} {
+		got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		compareTestGolden(t, filepath.Join("testdata", golden), strings.ReplaceAll(string(got), "\r", "<CR>"))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "tests", "data", "missing.csv")); !os.IsNotExist(err) {
+		t.Errorf("a test that failed before the comparison wrote its file: %v", err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(tests, "early", "fails.test.yaml")); !strings.HasSuffix(string(got), "    records: [{ nr: 1 }]\n") {
+		t.Errorf("a test whose run failed was updated:\n%s", got)
+	}
+
+	code, out, _ = run(t, "test", tests)
+	if code != 1 || !strings.Contains(out, "5 tests: 3 passed, 1 failed, 1 with errors") || !strings.Contains(out, "FAILED "+filepath.ToSlash(filepath.Join(tests, "early", "fails.test.yaml"))) {
+		t.Errorf("after --update: exit code %d, want 1 with 3 passed:\n%s", code, out)
+	}
+	code, out, _ = run(t, "test", "--update", filepath.Join(tests, "csv.test.yaml"))
+	if code != 0 || !strings.Contains(out, "1 test: 1 passed, 0 failed, 0 with errors, 0 updated") {
+		t.Errorf("--update of a test that passes: exit code %d, want 0:\n%s", code, out)
+	}
+}
+
+// TestTestUpdateOutside: --update does not write outside the project folder; a file of
+// test data outside it is an error before the run.
+func TestTestUpdateOutside(t *testing.T) {
+	dir := testProject(t, map[string]string{
+		"tests/out.test.yaml": testFileHead + "pipeline: count\nexpect:\n  out:\n    file: ../outside.csv\n",
+	})
+	outside := filepath.Join(filepath.Dir(dir), "outside.csv")
+	if err := os.WriteFile(outside, []byte("nr\n1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := run(t, "test", "--update", filepath.Join(dir, "tests"))
+	if code != 1 || !strings.Contains(out, "ERROR") || strings.Contains(out, "updated the expectation") {
+		t.Errorf("exit code %d, want 1 with an error and nothing updated:\n%s%s", code, out, errOut)
+	}
+	if got, _ := os.ReadFile(outside); string(got) != "nr\n1\n" {
+		t.Errorf("the file outside the project was changed: %q", got)
+	}
+}

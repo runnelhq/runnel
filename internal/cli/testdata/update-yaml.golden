@@ -1,0 +1,19 @@
+# The records are written below.<CR>
+kind: Test<CR>
+apiVersion: runnel/v1<CR>
+pipeline: orders<CR>
+inputs:<CR>
+  read:<CR>
+    records:<CR>
+      - { nr: 1, customer: "Smith, Jr.", amount: 150 }<CR>
+      - { nr: 2, customer: "123", amount: 200.5 }<CR>
+      - { nr: 3, customer: "a: b # c", amount: 99 }<CR>
+      - { nr: 4, customer: null, amount: 1000.25 }<CR>
+expect:<CR>
+  write:<CR>
+    # one record per line<CR>
+    records:<CR>
+      - { nr: 1, customer: "Smith, Jr.", amount: 150, gross: 178.5 }<CR>
+      - { nr: 2, customer: "123", amount: 200.5, gross: 238.595 }<CR>
+      - { nr: 4, customer: null, amount: 1000.25, gross: 1190.2975 }<CR>
+    order: exact<CR>

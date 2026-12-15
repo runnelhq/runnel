@@ -262,3 +262,28 @@ Bei der Umsetzung (`internal/cli/testcmd.go`, `internal/testrun/check.go`) präz
   steht auf stderr.
 - **Meldungen der Pipeline** nennen ihre Datei relativ zum aktuellen Ordner wie bei `runnel run`; die Transforms, die
   ein Test zum Abfangen anhängt, stehen hinter denen der Datei, damit Meldungen an der richtigen Stelle stehen.
+
+## Nachtrag 2026-12-15 (S117a4): `runnel test --update`
+
+Bei der Umsetzung (`internal/testrun/update.go`, `internal/yamledit/test_records.go`) präzisiert:
+
+- **Was geschrieben wird:** nur die Einträge unter `expect`, deren Vergleich Unterschiede hatte, und nur bei Tests, die
+  bis zum Vergleich gekommen sind (Ergebnis `failed` ohne Fehler des Laufs). Ein Test, dessen Lauf scheitert, zeigt
+  „not updated: the test failed before the comparison“; Tests mit `error` schreiben ebenfalls nichts. Datensätze stehen
+  in der Reihenfolge, in der der Transform sie weitergegeben hat, auch bei `order: any`; ignorierte Felder werden mit
+  geschrieben. `order`, `tolerance` und `ignore` bleiben.
+- **Dateien unter `file`:** CSV mit Kopfzeile aus allen Feldern in der Reihenfolge ihres Auftretens, Werte als Text wie
+  bei `csv.output` ohne Format, `null` als leere Zelle; JSON als Liste mit einem Objekt je Zeile, Felder in der
+  Reihenfolge des Datensatzes. BOM und CRLF der alten Datei bleiben. Geschrieben wird über eine temporäre Datei daneben
+  und Umbenennen, über `os.Root` nur im Projektordner (auch über Links nicht außerhalb).
+- **`records` in der Testdatei:** nur die Zeilen von `records` werden ersetzt, ein Datensatz je Zeile in Flow-Schreibweise
+  (`- { nr: 1, gross: 178.5 }`), eine leere Liste als `records: []`; Kommentare zwischen den alten Datensätzen gehen
+  verloren, alle übrigen Zeilen und CRLF bleiben. Ein Eintrag in Flow-Schreibweise (`write: { records: … }`) ist ein
+  Fehler; dann die Testdatei von Hand ändern.
+- **Werte:** Zahlen als Zahlen; Dezimalzahlen, die ein float64 nicht genau hält, als Text, damit sie beim nächsten
+  Vergleich genau gleich sind. Datum und Zeitpunkt als Text nach ISO 8601, Binärdaten als Text, Listen und Objekte als
+  JSON. Werte von Secrets bleiben maskiert (`***`); ein Test mit Secrets in den Daten passt danach nicht.
+- **Ausgabe und Exit-Code:** je geschriebenem Eintrag `updated the expectation of <transform> in <datei>`, am Ende
+  `…, <n> updated`; in `--json` je Test `updated` (`transform`, `file`) und die Summe `updated`. Ein Test, dessen
+  Erwartung geschrieben wurde, bleibt `failed`, zählt aber für den Exit-Code nicht: `0`, wenn alle übrigen bestanden
+  haben. Scheitert das Schreiben, ist der Test `error` mit „--update: …“.

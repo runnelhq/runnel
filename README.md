@@ -110,8 +110,11 @@ die Pipeline läuft mit Testdaten statt ihrer Quellen, Ziele schreiben nichts, u
 `expect` werden mit den erwarteten verglichen. Ein Pfad ist eine Testdatei oder ein Ordner (alle Testdateien darunter),
 ohne Pfad der aktuelle Ordner. Je Test erscheinen Ergebnis (`PASSED`, `FAILED`, `ERROR`) und Unterschiede mit Transform,
 Zeile und Feld (höchstens 20 je Test), bei nicht bestandenen Tests auch das Log des Laufs (mit `-v` bei allen);
-`--environment` gilt für alle Tests, `--json` gibt alle Ergebnisse als JSON aus. Exit-Code 0, wenn alle bestanden haben,
-1 bei einem gescheiterten oder fehlerhaften Test, 2, wenn nichts getestet wurde. `runnel validate` prüft Testdateien mit.
+`--environment` gilt für alle Tests, `--json` gibt alle Ergebnisse als JSON aus. `--update` schreibt, was ein gescheiterter
+Test erhalten hat, als neue Erwartung in die Datei unter `file` bzw. in `records` der Testdatei (Kommentare außerhalb
+bleiben); die Änderungen vor dem Übernehmen prüfen, z. B. mit `git diff`. Exit-Code 0, wenn alle bestanden haben (mit
+`--update`: oder ihre Erwartung geschrieben wurde), 1 bei einem gescheiterten oder fehlerhaften Test, 2, wenn nichts
+getestet wurde. `runnel validate` prüft Testdateien mit.
 
 ```bash
 runnel serve examples/hello
