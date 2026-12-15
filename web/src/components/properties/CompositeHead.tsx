@@ -144,13 +144,20 @@ function fieldsSpec(head: CompositeAction): EntryListSpec<NamedField> {
 function FieldForm(props: { field: NamedField; row: EntryRowContext }) {
   const { field: f, row } = props;
   const { key, at, set } = row;
-  const typed = (v: string) => (v === "" ? null : typedValue(v, f.type));
-  const string = (f.type ?? "string") === "string";
+  // The chosen type counts at once: until the server has changed the file, f.type is still the old
+  // one, and a default typed right after choosing the type would be written as text.
+  const [chosen, setChosen] = useState<{ from?: string; to?: string } | null>(null);
+  const type = chosen && chosen.from === f.type ? chosen.to : f.type;
+  const typed = (v: string) => (v === "" ? null : typedValue(v, type));
+  const string = (type ?? "string") === "string";
   return (
     <>
       {row.name("References to it ({{ with.… }}) are not renamed")}
       <div className="grid grid-cols-2">
-        <TypeField fieldKey={key("type")} types={compositeFieldTypes} value={f.type} problems={at("type")} onSet={(t) => set("type", t)} />
+        <TypeField fieldKey={key("type")} types={compositeFieldTypes} value={type} problems={at("type")} onSet={(t) => {
+            setChosen({ from: f.type, to: t ?? undefined });
+            set("type", t);
+          }} />
         <div className="pt-5.5">
           <Check fieldKey={key("required")} checked={f.required ?? false} label="Required" help="required" problems={at("required")} onChange={(on) => set("required", on || null)} />
         </div>
@@ -165,7 +172,7 @@ function FieldForm(props: { field: NamedField; row: EntryRowContext }) {
         help="Empty: any value. With values, the step offers a selection"
         values={(f.enum ?? []).map(shown)}
         problems={at("enum")}
-        onChange={(values) => set("enum", values.length > 0 ? values.map((v) => typedValue(v, f.type)) : null)}
+        onChange={(values) => set("enum", values.length > 0 ? values.map((v) => typedValue(v, type)) : null)}
       />
       {(string || f.format) && (
         <Field label="Format" fieldKey={key("format")} keyLabel="format" help="connection: a connection of the project; secret: masked; text: several lines" problems={at("format")}>
