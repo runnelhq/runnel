@@ -239,3 +239,26 @@ Bei der Umsetzung (`internal/testrun`) präzisiert:
   alle. Bei `order: any` werden gleiche Datensätze über einen Schlüssel ihrer Werte zugeordnet, die übrigen mit
   `tolerance` paarweise (bis je 1000 übrige Datensätze).
 
+## Nachtrag 2026-12-15 (S117a3): `runnel test` und `validate`
+
+Bei der Umsetzung (`internal/cli/testcmd.go`, `internal/testrun/check.go`) präzisiert:
+
+- **Testdateien sind Bausteine** nach ADR 0032 (Zeile in der Tabelle): `ScanProject` erkennt `.test.yaml`, ein Name,
+  den zwei Testdateien tragen, ist ein Fehler. Der Editor öffnet Testdateien bis zum Schritt für den Editor als Text
+  (`kind` `other` im Baum); beim Umbenennen einer Pipeline passt er Verweise aus Tests noch nicht an.
+- **`runnel validate`** prüft Testdateien ohne Lauf: Felder, Ziel vorhanden, IDs in `inputs`, `expect` und
+  `allowExternal` vorhanden und passend (keine eingehenden Links bei Testdaten, `path` nur bei Dateiquellen, kein
+  `roundRobin` in `expect`), Dateien unter `file` und `path` im Projektordner vorhanden (auch über Links nicht
+  außerhalb). Fehler der Pipeline selbst meldet `validate` an der Pipeline. Bei Tests von Workflows prüft es bis
+  S117b nur das Ziel; `runnel test` meldet sie als `error` („not supported yet“).
+- **Ausgabe als Text:** je Test eine Zeile `PASSED|FAILED|ERROR <datei> (pipeline <name>) <dauer>`, darunter Probleme
+  mit Position bzw. der Fehler und höchstens 20 Unterschiede (`<transform> row <n> field <feld>: expected <wert>, got
+  <wert>`, Werte als JSON, auf 200 Zeichen gekürzt), dann das Log des Laufs für nicht bestandene Tests (mit `-v` für
+  alle), am Ende `<n> tests: <p> passed, <f> failed, <e> with errors`. Ein Pfad, der weder Testdatei noch Ordner ist,
+  ist ein Aufruffehler (Exit-Code 2); Strg+C beendet mit 130 wie `runnel run`.
+- **`--json`:** ein Objekt `{tests: [...], passed, failed, errors}`; je Test `file`, `name`, `target` (`kind`, `name`),
+  `status`, `durationMs`, `error`, `problems` (wie bei `runnel run --json`), `diffs` und `diffCount`. In `diffs` stehen
+  `expected` und `got` immer, `null` wo die Art keinen Wert hat (z. B. `got` eines fehlenden Datensatzes). Das Log
+  steht auf stderr.
+- **Meldungen der Pipeline** nennen ihre Datei relativ zum aktuellen Ordner wie bei `runnel run`; die Transforms, die
+  ein Test zum Abfangen anhängt, stehen hinter denen der Datei, damit Meldungen an der richtigen Stelle stehen.

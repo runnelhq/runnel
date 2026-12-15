@@ -1,0 +1,38 @@
+# Keeps the orders of at least MIN_AMOUNT and adds the gross amount; for example:
+#   runnel run examples/tests/pipelines/orders.pipeline.yaml
+# The tests in tests/ run it with test data instead of data/orders.csv and compare the
+# records instead of writing out/large-orders.csv:
+#   runnel test examples/tests
+kind: Pipeline
+apiVersion: runnel/v1
+parameters:
+  - name: MIN_AMOUNT
+    description: Smallest amount of an order to keep
+    type: decimal
+    default: "100"
+transforms:
+  - id: read
+    type: csv.input
+    with:
+      path: data/orders.csv
+      fields:
+        - { name: nr, type: int }
+        - { name: customer }
+        - { name: amount, type: decimal }
+  - id: large
+    type: core.filter
+    with:
+      condition: "{{ record.amount >= params.MIN_AMOUNT }}"
+  - id: gross
+    type: core.calculate
+    with:
+      fields:
+        - { name: gross, value: "{{ record.amount * 1.19 }}" }
+  - id: write
+    type: csv.output
+    with:
+      path: out/large-orders.csv
+links:
+  - { from: read, to: large }
+  - { from: large, to: gross }
+  - { from: gross, to: write }

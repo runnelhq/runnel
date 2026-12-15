@@ -94,7 +94,7 @@ func runPipeline(ctx context.Context, t *model.Test, opts Options) Result {
 	p := &plan{test: t, projectDir: opts.ProjectDir, sources: map[string][]record.Record{}, schemas: map[string]record.Schema{},
 		caught: &catcher{records: map[string][]record.Record{}}}
 	prep, err := prepare.Pipeline(prepare.PipelineSpec{
-		Name: b.Path, Data: src, ProjectDir: opts.ProjectDir, Env: cmp.Or(opts.Env, t.Environment),
+		Name: filepath.ToSlash(filepath.Join(opts.ProjectDir, filepath.FromSlash(b.Path))), Data: src, ProjectDir: opts.ProjectDir, Env: cmp.Or(opts.Env, t.Environment),
 		Params: params(t.Params), Registry: opts.Registry, Secrets: opts.Secrets, NoOnError: true,
 		Observer: opts.Observer, Rewrite: p.rewrite,
 	})

@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -107,6 +109,15 @@ type TestRun struct {
 // The ids and files it names are checked with the project and the target.
 func ParseTest(name string, data []byte) (*Test, error) {
 	return parseFile(readFile(name, data, func(s *source) *Test { return &Test{src: s} }))
+}
+
+// LoadTest reads and parses a test file.
+func LoadTest(path string) (*Test, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTest(filepath.ToSlash(path), data)
 }
 
 // File returns the name of the file as given to ParseTest.

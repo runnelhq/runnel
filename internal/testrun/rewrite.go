@@ -59,6 +59,7 @@ func (p *plan) rewrite(pl *model.Pipeline, reg *transform.Registry) (*model.Pipe
 	out := *pl
 	out.Transforms = make([]model.Transform, 0, len(pl.Transforms)+len(p.test.ExpectRecords))
 	out.Links = slices.Clone(pl.Links)
+	var captures []model.Transform
 	for _, t := range pl.Transforms {
 		def, _ := reg.Lookup(t.Type)
 		_, expected := p.test.ExpectRecords[t.ID]
@@ -76,10 +77,13 @@ func (p *plan) rewrite(pl *model.Pipeline, reg *transform.Registry) (*model.Pipe
 		}
 		out.Transforms = append(out.Transforms, t)
 		if expected {
-			out.Transforms = append(out.Transforms, model.Transform{ID: capturePrefix + t.ID, Type: captureType, With: map[string]any{"id": t.ID}})
+			captures = append(captures, model.Transform{ID: capturePrefix + t.ID, Type: captureType, With: map[string]any{"id": t.ID}})
 			out.Links = append(out.Links, model.PipelineLink{From: t.ID, To: capturePrefix + t.ID})
 		}
 	}
+	// at the end: the transforms of the file keep their index, by which messages find
+	// their place in the file
+	out.Transforms = append(out.Transforms, captures...)
 	if err := p.checkExternal(&out, reg); err != nil {
 		return nil, nil, err
 	}
@@ -119,9 +123,9 @@ func (p *plan) checkIDs(pl *model.Pipeline, reg *transform.Registry) model.Error
 		if missing(path, id) {
 			continue
 		}
-		def, _ := reg.Lookup(byID[id].Type)
+		def, known := reg.Lookup(byID[id].Type) // unknown types are reported with the pipeline
 		switch {
-		case t.Inputs[id].Path != "" && !def.FileSource:
+		case t.Inputs[id].Path != "" && known && !def.FileSource:
 			errs = append(errs, t.ErrorAt(path+".path", "transform %q (%s) does not read a file from path; give records or a file instead", id, byID[id].Type))
 		case t.Inputs[id].Path == "" && incoming[id]:
 			errs = append(errs, t.ErrorAt(path, "transform %q has incoming links; test data can only replace transforms without them", id))

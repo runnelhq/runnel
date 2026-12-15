@@ -18,6 +18,7 @@ func TestKindAndNameOf(t *testing.T) {
 		"x.pipeline.yaml":                       {KindPipeline, "x"},
 		"dev.environment.yaml":                  {KindEnvironment, "dev"},
 		"nightly.trigger.yaml":                  {KindTrigger, "nightly"},
+		"tests/large-orders.test.yaml":          {KindTest, "large-orders"},
 		"plugins/iban/iban.plugin.yaml":         {KindPlugin, "iban"},
 		"project.yaml":                          {"", "project"},
 		"notes.yaml":                            {"", "notes"},

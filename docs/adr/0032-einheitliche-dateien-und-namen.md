@@ -50,6 +50,7 @@ Jeder Baustein ist eine Datei `<name>.<art>.yaml` an beliebiger Stelle im Projek
 | Trigger | `.trigger.yaml` | `Trigger` |
 | Plugin | `.plugin.yaml` | `Plugin` |
 | zusammengesetzte Action / zusammengesetzter Transform (später) | `.action.yaml` / `.transform.yaml` | `Action` / `Transform` |
+| Test (seit S117a3, [ADR 0033](0033-tests-workflows-pipelines.md)) | `.test.yaml` | `Test` |
 
 - **Der Ordner hat keine Bedeutung.** `runnel init` legt weiter `workflows/`, `pipelines/`, `triggers/`,
   `environments/` und `connections/` an, als Vorschlag; ebenso gut steht alles eines Themas in einem Ordner

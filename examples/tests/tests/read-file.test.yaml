@@ -1,0 +1,18 @@
+# Passes: "read" reads tests/data/orders.csv itself, with its own fields and types
+# (path), and the records after "large" are compared in any order with those below.
+kind: Test
+apiVersion: runnel/v1
+description: A lower minimum keeps one more order
+pipeline: orders
+params:
+  MIN_AMOUNT: "99"
+inputs:
+  read:
+    path: tests/data/orders.csv
+expect:
+  large:
+    order: any
+    records:
+      - { nr: 4, customer: Dee, amount: 100 }
+      - { nr: 2, customer: Bob, amount: 150 }
+      - { nr: 3, customer: Cy, amount: 99.99 }
