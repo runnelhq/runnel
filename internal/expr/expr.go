@@ -225,8 +225,12 @@ func compileProgram(code string, roots []string) (*program, error) {
 	for _, r := range roots {
 		env[r] = types.TypeOf(map[string]any{})
 	}
-	if _, ok := env["row"]; ok {
-		env["row"] = types.Any
+	// row (a record) and value (an expected value in a test) may hold
+	// anything, not only a map.
+	for _, r := range []string{"row", "value"} {
+		if _, ok := env[r]; ok {
+			env[r] = types.Any
+		}
 	}
 	if err := checkCalls(code); err != nil {
 		return nil, err

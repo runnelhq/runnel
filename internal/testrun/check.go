@@ -13,8 +13,8 @@ import (
 // Check checks a test against its project without running it (runnel validate, ADR 0033
 // section 5): its target exists and, for a pipeline, the transforms it names exist and
 // fit what it does with them, and the files of its test data are in the project folder.
-// Problems of the pipeline itself are reported with the pipeline; the ids in mocks of a
-// workflow are checked with the tests of workflows.
+// For a workflow, the steps in mocks, allowExternal, ran and skipped and the outputs in
+// expect exist. Problems of the pipeline or workflow itself are reported with it.
 func Check(t *model.Test, blocks *model.Blocks, reg *transform.Registry) model.Errors {
 	if blocks == nil {
 		return nil // the project folder cannot be walked: reported with the project
@@ -25,7 +25,13 @@ func Check(t *model.Test, blocks *model.Blocks, reg *transform.Registry) model.E
 		return model.Errors{t.ErrorAt(t.TargetField(), "%v", err)}
 	}
 	errs := checkFiles(t, blocks.Dir)
-	if kind != model.KindPipeline {
+	if kind == model.KindWorkflow {
+		w, err := model.LoadWorkflow(filepath.FromSlash(blocks.File(b.Path)))
+		if err != nil {
+			return errs // reported with the workflow
+		}
+		errs = append(errs, (&workflowPlan{test: t}).checkIDs(w)...)
+		errs.Sort()
 		return errs
 	}
 	pl, err := model.LoadPipeline(filepath.FromSlash(blocks.File(b.Path)))

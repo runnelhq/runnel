@@ -182,6 +182,10 @@ Ausgaben von Runnel (Annahme 1).
   und Umbenennen; eine Testdatei außerhalb ist ein Fehler), und nur nach einem Vergleich: Tests, die vorher scheitern,
   schreiben nichts (`TestUpdateRejected`, `TestTestUpdate`, `TestTestUpdateOutside`). Werte von Secrets bleiben in den
   geschriebenen Daten maskiert (`TestUpdateMasked`).
+- In Tests von Workflows laufen Schritte, die nach außen wirken, nur mit `allowExternal`; sonst brauchen sie einen
+  Ersatz unter `mocks`, alle fehlenden nennt eine Meldung vor dem Start (`TestWorkflowRejected`). Zusammengesetzte
+  Actions und Aufrufe anderer Workflows und Pipelines zählen nach ihrem Inhalt; ein Name aus Variablen oder Ausdrücken
+  gilt als „nach außen“. Ersetzte Schritte lösen weder Secrets noch Connections auf (`TestWorkflowNoSecrets`).
 
 ### 4.10 Daten auf der Platte
 
