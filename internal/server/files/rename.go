@@ -15,7 +15,8 @@ import (
 )
 
 // Renaming and moving files and folders (E11, E12) and the references other files make
-// to them by name (ADR 0032): the workflow or pipeline of a trigger, calls with a fixed
+// to them by name (ADR 0032): the workflow or pipeline of a trigger (and the one an
+// after trigger waits for, ADR 0035), calls with a fixed
 // name (core.run-workflow, core.run-pipeline), settings.onError of project.yaml,
 // workflows and pipelines, and the names of connections (connection: in actions and
 // transforms; S20b). The name is the file name: on request, renaming changes the
@@ -269,6 +270,14 @@ func (api *API) references(name string) []Reference {
 		if target, ok := found(kind, value); ok {
 			refs = append(refs, Reference{File: api.Proj.Relative(t.File()), What: "trigger", Field: strings.ToLower(kind), Target: target, Value: value,
 				Line: t.ErrorAt(t.TargetField(), "").Pos.Line})
+		}
+		if t.Type != model.TriggerAfter {
+			continue
+		}
+		kind, value = t.Source()
+		if target, ok := found(kind, value); ok {
+			refs = append(refs, Reference{File: api.Proj.Relative(t.File()), What: "trigger (after)", Field: strings.ToLower(kind), Target: target, Value: value,
+				Line: t.ErrorAt(t.SourceField(), "").Pos.Line})
 		}
 	}
 	if data, err := api.Proj.Root.ReadFile(model.ProjectFile); err == nil {

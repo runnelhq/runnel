@@ -21,18 +21,19 @@ import (
 const KindTrigger = "Trigger"
 
 // Trigger types (KONZEPT, chapter 2.7): cron (roadmap S37), file and interval (S38),
-// http (S38a, ADR 0018).
+// http (S38a, ADR 0018), after (S74, ADR 0035).
 const (
 	TriggerCron     = "cron"
 	TriggerFile     = "file"
 	TriggerInterval = "interval"
 	TriggerHTTP     = "http"
+	TriggerAfter    = "after"
 )
 
 // triggerTypes are the trigger types in the order of messages and the editor.
-var triggerTypes = []string{TriggerCron, TriggerInterval, TriggerFile, TriggerHTTP}
+var triggerTypes = []string{TriggerCron, TriggerInterval, TriggerFile, TriggerHTTP, TriggerAfter}
 
-// TriggerTypes returns the trigger types: cron, interval, file and http.
+// TriggerTypes returns the trigger types: cron, interval, file, http and after.
 func TriggerTypes() []string { return slices.Clone(triggerTypes) }
 
 // triggerTypeList names the types for messages: "cron, interval, file or http".
@@ -78,6 +79,16 @@ const (
 	MaxCatchUpWithin     = 7 * 24 * time.Hour
 )
 
+// States of a run that start an after trigger (with.status, ADR 0035).
+const (
+	StatusSucceeded = "succeeded"
+	StatusFailed    = "failed"
+	StatusCancelled = "cancelled"
+)
+
+// afterStatuses are the states with.status may name, in the order of messages.
+var afterStatuses = []string{StatusSucceeded, StatusFailed, StatusCancelled}
+
 // Defaults and limits of file, interval and http triggers.
 const (
 	DefaultFileInterval = 10 * time.Second
@@ -95,8 +106,8 @@ type Trigger struct {
 	// Name comes from the file name (ADR 0032), e.g. nightly for nightly.trigger.yaml.
 	Name        string `yaml:"-" json:"name"`
 	Description string `yaml:"description,omitempty" json:"description,omitempty" doc:"What the trigger starts and why"`
-	// Type is cron, interval, file or http.
-	Type string `yaml:"type" json:"type" doc:"When the trigger starts runs: cron (schedule), interval (fixed time between runs), file (new files in a folder) or http (a call to an address)" schema:"required,enum=cron|interval|file|http"`
+	// Type is cron, interval, file, http or after.
+	Type string `yaml:"type" json:"type" doc:"When the trigger starts runs: cron (schedule), interval (fixed time between runs), file (new files in a folder), http (a call to an address) or after (another run has ended)" schema:"required,enum=cron|interval|file|http|after"`
 	// Workflow or Pipeline names what the trigger starts (ADR 0032): exactly one of them,
 	// by name (the file name without the ending).
 	Workflow string `yaml:"workflow,omitempty" json:"workflow,omitempty" doc:"Workflow to start, by name (its file name without .workflow.yaml); a trigger starts either a workflow or a pipeline" schema:"example=import"`
@@ -134,9 +145,17 @@ type TriggerSettings struct {
 	Schedule string `yaml:"schedule,omitempty" json:"schedule,omitempty" doc:"cron: when to run, as minute hour day-of-month month day-of-week, e.g. 0 2 * * 1-5, or @hourly, @daily, @weekly, @monthly" schema:"example=0 2 * * 1-5,group=When"`
 	// Timezone of the schedule, e.g. Europe/Berlin; empty: the time zone of the computer.
 	Timezone string `yaml:"timezone,omitempty" json:"timezone,omitempty" doc:"cron: time zone of the schedule, e.g. Europe/Berlin; empty: the time zone of the computer" schema:"example=Europe/Berlin,group=When"`
+	// Workflow or Pipeline names the run that starts an after trigger, by name (ADR
+	// 0035): exactly one of them.
+	Workflow string `yaml:"workflow,omitempty" json:"workflow,omitempty" doc:"after: start when a run of this workflow has ended, by name; either a workflow or a pipeline" schema:"example=import,group=When"`
+	Pipeline string `yaml:"pipeline,omitempty" json:"pipeline,omitempty" doc:"after: start when a run of this pipeline has ended, by name; either a workflow or a pipeline" schema:"example=count,group=When"`
+	// Status lists the states of the ended run that start the trigger (after):
+	// succeeded, failed, cancelled; empty: succeeded.
+	Status []string `yaml:"status,omitempty" json:"status,omitempty" doc:"after: the states of the ended run that start the trigger: succeeded, failed, cancelled; empty: succeeded" schema:"enum=succeeded|failed|cancelled,group=When"`
+
 	// Overlap decides what happens while the previous run of the trigger still runs:
 	// skip (default) or allow.
-	Overlap string `yaml:"overlap,omitempty" json:"overlap,omitempty" doc:"cron, interval, file: what happens while the previous run still runs: skip it or allow another run" schema:"enum=skip|allow,default=skip,group=More"`
+	Overlap string `yaml:"overlap,omitempty" json:"overlap,omitempty" doc:"cron, interval, file, after: what happens while the previous run still runs: skip it or allow another run" schema:"enum=skip|allow,default=skip,group=More"`
 	// CatchUp is none (default) or latest: when the server starts, one run for the latest
 	// time missed since the last run of the trigger in the run history (S37b).
 	CatchUp string `yaml:"catchUp,omitempty" json:"catchUp,omitempty" doc:"cron: what happens to times missed while the server was not running: none leaves them out, latest starts one run for the latest missed time when the server starts (needs the run history)" schema:"enum=none|latest,default=none,group=More"`
@@ -416,8 +435,10 @@ func (t *Trigger) validate() error {
 		errs = append(errs, t.checkFile()...)
 	case TriggerHTTP:
 		errs = append(errs, t.checkHTTP()...)
+	case TriggerAfter:
+		errs = append(errs, t.checkAfter()...)
 	}
-	if t.Type == TriggerCron || t.Type == TriggerInterval || t.Type == TriggerFile {
+	if t.Type == TriggerCron || t.Type == TriggerInterval || t.Type == TriggerFile || t.Type == TriggerAfter {
 		errs = append(errs, t.checkOverlap()...)
 	}
 	switch t.With.History {
@@ -440,6 +461,7 @@ var fieldsOf = map[string][]string{
 	TriggerInterval: {"every", "overlap", "history"},
 	TriggerFile:     {"folder", "pattern", "interval", "param", "mode", "existing", "overlap", "history"},
 	TriggerHTTP:     {"method", "path", "auth", "response", "timeout", "maxConcurrentRuns", "history"},
+	TriggerAfter:    {"workflow", "pipeline", "status", "overlap", "history"},
 }
 
 // TriggerFields returns the fields under with: a trigger type uses, e.g. schedule,
@@ -456,6 +478,7 @@ func (t *Trigger) unusedFields() Errors {
 		"method": t.With.Method != "", "auth": t.With.Auth != nil, "response": t.With.Response != "", "maxConcurrentRuns": t.With.MaxConcurrentRuns != nil,
 		"timeout": t.With.Timeout != "", "history": t.With.History != "",
 		"catchUp": t.With.CatchUp != "", "catchUpWithin": t.With.CatchUpWithin != "",
+		"workflow": t.With.Workflow != "", "pipeline": t.With.Pipeline != "", "status": t.With.Status != nil,
 	}
 	var errs Errors
 	for _, f := range slices.Sorted(maps.Keys(set)) {
@@ -656,7 +679,7 @@ func IsTriggerFile(rel string) bool {
 }
 
 // Describe tells when a trigger starts runs, e.g. "0 2 * * 1-5 (Europe/Berlin)",
-// "every 15m" or "new *.csv in inbox".
+// "every 15m", "new *.csv in inbox" or "after workflow import (succeeded)".
 func (t *Trigger) Describe() string {
 	switch t.Type {
 	case TriggerCron:
@@ -667,6 +690,8 @@ func (t *Trigger) Describe() string {
 		return fmt.Sprintf("new %s in %s", t.FilePattern(), t.With.Folder)
 	case TriggerHTTP:
 		return t.HTTPMethod() + " " + t.With.Path
+	case TriggerAfter:
+		return t.SourceText() + " (" + strings.Join(t.AfterStatuses(), ", ") + ")"
 	}
 	return t.Type
 }

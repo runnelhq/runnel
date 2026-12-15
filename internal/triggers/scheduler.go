@@ -92,13 +92,20 @@ type entry struct {
 func (e *entry) runs() bool { return e.t.IsEnabled() && e.inactive == "" }
 
 // InactiveReason tells why a trigger starts no runs on a server with the environment
-// env (ADR 0031): it names another environment. Empty: it is active.
+// env (ADR 0031): it names another environment. Empty: it is active. Triggers of type
+// after start no runs yet (S74a): starting them follows with S74b.
 func InactiveReason(t *model.Trigger, env string) string {
+	if t.Type == model.TriggerAfter {
+		return AfterNotSupported
+	}
 	if env == "" || t.Environment == "" || t.Environment == env {
 		return ""
 	}
 	return fmt.Sprintf("for environment %s; this server runs %s", t.Environment, env)
 }
+
+// AfterNotSupported tells why a trigger of type after starts no runs (S74a, ADR 0035).
+const AfterNotSupported = "triggers of type after start no runs yet"
 
 // StartRequest describes a start of a trigger's target.
 type StartRequest struct {
@@ -233,11 +240,14 @@ func (s *Scheduler) Reload() {
 	for _, p := range problems {
 		s.opts.Warn(p.Error())
 	}
-	active, inactive := 0, 0
+	active, inactive, after := 0, 0, 0
 	for _, e := range s.entries {
 		switch {
 		case e.runs():
 			active++
+		case e.inactive == AfterNotSupported:
+			after++
+			s.opts.Warn(fmt.Sprintf("trigger %q: %s", e.t.Name, AfterNotSupported))
 		case e.inactive != "":
 			inactive++
 		}
@@ -259,7 +269,10 @@ func (s *Scheduler) Reload() {
 	if s.opts.Off {
 		s.opts.Log(fmt.Sprintf("triggers: off, %d loaded, none started", len(triggers)))
 	} else if len(triggers) > 0 || len(problems) > 0 {
-		msg := fmt.Sprintf("triggers: %d active, %d disabled, %d with problems", active, len(triggers)-active-inactive, len(problemFiles(problems)))
+		msg := fmt.Sprintf("triggers: %d active, %d disabled, %d with problems", active, len(triggers)-active-inactive-after, len(problemFiles(problems)))
+		if after > 0 {
+			msg += fmt.Sprintf(", %d of type after (no runs yet)", after)
+		}
 		if s.opts.Environment != "" {
 			msg += fmt.Sprintf(", %d for other environments (this server runs %s)", inactive, s.opts.Environment)
 		}

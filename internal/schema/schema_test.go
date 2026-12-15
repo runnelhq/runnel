@@ -230,6 +230,25 @@ func TestPathOption(t *testing.T) {
 	}
 }
 
+// The values of a list of texts with enum are those of each text (ADR 0035).
+func TestEnumOfList(t *testing.T) {
+	s, err := For(struct {
+		Status []string `json:"status" schema:"enum=succeeded|failed"`
+	}{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(s.Properties)
+	if want := `{"status":{"type":"array","items":{"type":"string","enum":["succeeded","failed"]}}}`; string(data) != want {
+		t.Errorf("schema = %s\nwant     %s", data, want)
+	}
+	if _, err := For(struct {
+		N []int `json:"n" schema:"enum=1|x"`
+	}{}); err == nil {
+		t.Error("enum of a list of numbers")
+	}
+}
+
 // typedFile has a field of type any whose shape SchemaTypes gives (S117c).
 type typedFile struct {
 	Expect any `yaml:"expect" doc:"What is expected"`

@@ -200,7 +200,7 @@ export function missingIn(v: VariableInfo, env: string): boolean {
  * Trigger types, for texts only: which fields belong to a type comes from the variants of
  * the schema (model.TriggerFields); the trigger schema names the types in the enum of type.
  */
-export const triggerTypes = ["cron", "interval", "file", "http"];
+export const triggerTypes = ["cron", "interval", "file", "http", "after"];
 
 /**
  * typesOf returns the trigger types a description names at the start of its parts

@@ -11,6 +11,7 @@ runnel_runs_total{status="succeeded",trigger="cron"} 1
 runnel_runs_total{status="succeeded",trigger="interval"} 0
 runnel_runs_total{status="succeeded",trigger="file"} 0
 runnel_runs_total{status="succeeded",trigger="http"} 0
+runnel_runs_total{status="succeeded",trigger="after"} 0
 runnel_runs_total{status="succeeded",trigger="error"} 0
 runnel_runs_total{status="succeeded",trigger="other"} 0
 runnel_runs_total{status="failed",trigger="editor"} 0
@@ -18,6 +19,7 @@ runnel_runs_total{status="failed",trigger="cron"} 0
 runnel_runs_total{status="failed",trigger="interval"} 0
 runnel_runs_total{status="failed",trigger="file"} 0
 runnel_runs_total{status="failed",trigger="http"} 1
+runnel_runs_total{status="failed",trigger="after"} 0
 runnel_runs_total{status="failed",trigger="error"} 0
 runnel_runs_total{status="failed",trigger="other"} 0
 runnel_runs_total{status="cancelled",trigger="editor"} 0
@@ -25,6 +27,7 @@ runnel_runs_total{status="cancelled",trigger="cron"} 0
 runnel_runs_total{status="cancelled",trigger="interval"} 0
 runnel_runs_total{status="cancelled",trigger="file"} 0
 runnel_runs_total{status="cancelled",trigger="http"} 0
+runnel_runs_total{status="cancelled",trigger="after"} 0
 runnel_runs_total{status="cancelled",trigger="error"} 1
 runnel_runs_total{status="cancelled",trigger="other"} 0
 # HELP runnel_runs_running Runs running now.

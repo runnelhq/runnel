@@ -136,3 +136,29 @@ func TestValidateNamesFromFiles(t *testing.T) {
 		}
 	}
 }
+
+// After triggers (ADR 0035) show the run they wait for and start no runs yet (S74a);
+// validate reports cycles.
+func TestTriggersAfter(t *testing.T) {
+	const after = "kind: Trigger\napiVersion: runnel/v1\ntype: after\nworkflow: job\nwith:\n  workflow: other\n  status: [failed]\n"
+	dir := triggerProject(t, map[string]string{"after.trigger.yaml": after})
+	if err := os.WriteFile(filepath.Join(dir, "workflows", "other.workflow.yaml"), []byte("kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ := run(t, "triggers", dir)
+	if code != 0 || !strings.Contains(out, "after  after  after workflow other (failed)  workflow job  not supported yet") {
+		t.Errorf("exit code %d:\n%s", code, out)
+	}
+	code, out, _ = run(t, "validate", dir)
+	if code != 0 || !strings.Contains(out, "after.trigger.yaml:3:7: warning: triggers of type after start no runs yet") {
+		t.Errorf("exit code %d:\n%s", code, out)
+	}
+	back := strings.NewReplacer("workflow: job", "workflow: other", "workflow: other\n  status", "workflow: job\n  status").Replace(after)
+	if err := os.WriteFile(filepath.Join(dir, "triggers", "back.trigger.yaml"), []byte(back), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ = run(t, "validate", dir)
+	if code != 1 || !strings.Contains(out, "back.trigger.yaml:6:13: error: runs would start each other without end: workflow job → workflow other → workflow job") {
+		t.Errorf("exit code %d:\n%s", code, out)
+	}
+}

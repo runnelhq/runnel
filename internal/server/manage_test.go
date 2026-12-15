@@ -62,12 +62,16 @@ func TestRename(t *testing.T) {
 	}
 }
 
-// TestReferences lists the places that name a workflow (ADR 0032): triggers, calls and
+// TestReferences lists the places that name a workflow (ADR 0032): triggers (also the
+// workflow an after trigger waits for, ADR 0035), calls and
 // settings.onError of project.yaml, workflows and pipelines.
 func TestReferences(t *testing.T) {
 	dir, s := newProject(t)
 	writeFile(t, filepath.Join(dir, "triggers", "nightly.trigger.yaml"),
 		"kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: import\nwith: { schedule: \"0 2 * * *\" }\n")
+	// An after trigger names the workflow it waits for under with (ADR 0035).
+	writeFile(t, filepath.Join(dir, "triggers", "after.trigger.yaml"),
+		"kind: Trigger\napiVersion: runnel/v1\ntype: after\nworkflow: report\nwith:\n  workflow: import\n")
 	writeFile(t, filepath.Join(dir, "workflows", "main.workflow.yaml"), `kind: Workflow
 apiVersion: runnel/v1
 actions:
@@ -88,6 +92,7 @@ settings:
 	}
 	const target = "workflows/import.workflow.yaml"
 	want := []files.Reference{
+		{File: "triggers/after.trigger.yaml", What: "trigger (after)", Field: "workflow", Target: target, Value: "import", Line: 6},
 		{File: "triggers/nightly.trigger.yaml", What: "trigger", Field: "workflow", Target: target, Value: "import", Line: 4},
 		{File: "project.yaml", What: "error workflow", Field: "onError", Target: target, Value: "import", Line: 5},
 		{File: "pipelines/p.pipeline.yaml", What: "error workflow", Field: "onError", Target: target, Value: "import", Line: 4},
@@ -109,6 +114,7 @@ settings:
 	expect(t, rec, http.StatusOK, `"path": "flows/load.workflow.yaml"`)
 	for file, text := range map[string]string{
 		"triggers/nightly.trigger.yaml": "\nworkflow: load\n",
+		"triggers/after.trigger.yaml":   "\nworkflow: report\nwith:\n  workflow: load\n",
 		"project.yaml":                  "  onError: load\n",
 		"pipelines/p.pipeline.yaml":     "  onError: load\n",
 		"workflows/main.workflow.yaml":  "with: { workflow: load } }\n  - { id: pipe, type: core.run-pipeline, with: { pipeline: import } }\n",

@@ -22,12 +22,13 @@
     },
     "type": {
       "type": "string",
-      "description": "When the trigger starts runs: cron (schedule), interval (fixed time between runs), file (new files in a folder) or http (a call to an address)",
+      "description": "When the trigger starts runs: cron (schedule), interval (fixed time between runs), file (new files in a folder), http (a call to an address) or after (another run has ended)",
       "enum": [
         "cron",
         "interval",
         "file",
-        "http"
+        "http",
+        "after"
       ]
     },
     "workflow": {
@@ -81,9 +82,38 @@
           ],
           "x-runnel-group": "When"
         },
+        "workflow": {
+          "type": "string",
+          "description": "after: start when a run of this workflow has ended, by name; either a workflow or a pipeline",
+          "examples": [
+            "import"
+          ],
+          "x-runnel-group": "When"
+        },
+        "pipeline": {
+          "type": "string",
+          "description": "after: start when a run of this pipeline has ended, by name; either a workflow or a pipeline",
+          "examples": [
+            "count"
+          ],
+          "x-runnel-group": "When"
+        },
+        "status": {
+          "type": "array",
+          "description": "after: the states of the ended run that start the trigger: succeeded, failed, cancelled; empty: succeeded",
+          "items": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "x-runnel-group": "When"
+        },
         "overlap": {
           "type": "string",
-          "description": "cron, interval, file: what happens while the previous run still runs: skip it or allow another run",
+          "description": "cron, interval, file, after: what happens while the previous run still runs: skip it or allow another run",
           "enum": [
             "skip",
             "allow"
