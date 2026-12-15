@@ -33,14 +33,14 @@ func TestCompare(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diffs, n := compare("w", model.TestData{}, csvWant, got); n != 0 {
+	if diffs, n, _ := compare("w", model.TestData{}, csvWant, got); n != 0 {
 		t.Errorf("CSV: %d differences %+v", n, diffs)
 	}
 	jsonWant, err := readJSON([]byte(`[{"n":1,"amount":9.95,"at":"2026-12-01T10:00:00Z","ok":true,"tags":["a",2]},{"n":2,"amount":5,"at":"2026-12-01T10:00:00Z","ok":false,"tags":null}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diffs, n := compare("w", model.TestData{}, jsonWant, got); n != 0 {
+	if diffs, n, _ := compare("w", model.TestData{}, jsonWant, got); n != 0 {
 		t.Errorf("JSON: %d differences %+v", n, diffs)
 	}
 }
@@ -48,7 +48,7 @@ func TestCompare(t *testing.T) {
 func TestCompareDiffs(t *testing.T) {
 	got := []record.Record{rec("n", int64(1), "x", "a", "extra", int64(1)), rec("n", int64(2), "x", "b")}
 	want := data{records: []record.Record{rec("n", int64(1), "x", "A"), rec("n", int64(2), "x", "b", "y", nil), rec("n", int64(3))}}
-	diffs, n := compare("w", model.TestData{}, want, got)
+	diffs, n, _ := compare("w", model.TestData{}, want, got)
 	wantDiffs := []string{
 		"1 value x A a", "1 extra field extra <nil> 1", "2 missing field y <nil> <nil>", "3 missing record  map[n:3] <nil>",
 	}
@@ -65,14 +65,14 @@ func TestCompareDiffs(t *testing.T) {
 func TestCompareAnyOrder(t *testing.T) {
 	got := []record.Record{rec("n", int64(1), "v", 1.0), rec("n", int64(2), "v", 2.0), rec("n", int64(2), "v", 2.0)}
 	want := data{records: []record.Record{rec("n", int64(2), "v", 2.004), rec("n", int64(1), "v", 1.0), rec("n", int64(3), "v", 3.0)}}
-	diffs, n := compare("w", model.TestData{Order: model.OrderAny, Tolerance: 0.01}, want, got)
+	diffs, n, _ := compare("w", model.TestData{Order: model.OrderAny, Tolerance: 0.01}, want, got)
 	if n != 2 || diffs[0].Kind != DiffMissing || diffs[0].Row != 3 || diffs[1].Kind != DiffExtra {
 		t.Fatalf("%d differences %+v", n, diffs)
 	}
-	if _, n := compare("w", model.TestData{Order: model.OrderAny}, want, got); n != 4 {
+	if _, n, _ := compare("w", model.TestData{Order: model.OrderAny}, want, got); n != 4 {
 		t.Errorf("without tolerance %d differences, want 4", n)
 	}
-	if _, n := compare("w", model.TestData{Ignore: []string{"v"}}, data{records: want.records[:2]}, got[1:]); n != 1 {
+	if _, n, _ := compare("w", model.TestData{Ignore: []string{"v"}}, data{records: want.records[:2]}, got[1:]); n != 1 {
 		t.Errorf("with ignore: %d differences, want 1 (n differs in row 2)", n)
 	}
 }
@@ -82,7 +82,7 @@ func TestCompareLimit(t *testing.T) {
 	for i := range MaxDiffs + 10 {
 		got = append(got, rec("n", int64(i)))
 	}
-	diffs, n := compare("w", model.TestData{}, data{}, got)
+	diffs, n, _ := compare("w", model.TestData{}, data{}, got)
 	if n != MaxDiffs+10 || len(diffs) != MaxDiffs {
 		t.Errorf("%d differences kept of %d", len(diffs), n)
 	}
@@ -191,7 +191,7 @@ func BenchmarkCompare(b *testing.B) {
 		b.Run(c.order, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				if _, n := compare("w", model.TestData{Order: c.order}, c.want, got); n != 0 {
+				if _, n, _ := compare("w", model.TestData{Order: c.order}, c.want, got); n != 0 {
 					b.Fatalf("%d differences", n)
 				}
 			}
@@ -213,8 +213,56 @@ func FuzzReadData(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if _, n := compare("w", model.TestData{Order: model.OrderAny}, d, d.records); n != 0 {
+		if _, n, _ := compare("w", model.TestData{Order: model.OrderAny}, d, d.records); n != 0 {
 			t.Errorf("%d differences of data with themselves", n)
 		}
 	})
+}
+
+// marks returns the marks of the rows with the fields that differ, e.g. "diff:x".
+func marks(rows []Row) string {
+	var out []string
+	for _, r := range rows {
+		s := r.Mark
+		if len(r.Fields) > 0 {
+			s += ":" + strings.Join(r.Fields, "+")
+		}
+		out = append(out, s)
+	}
+	return strings.Join(out, " ")
+}
+
+// The rows of Records pair each expected record with the one it was compared with (E46b).
+func TestCompareRows(t *testing.T) {
+	got := []record.Record{rec("n", int64(1), "x", "a", "extra", int64(1)), rec("n", int64(2), "x", "b")}
+	want := data{records: []record.Record{rec("n", int64(1), "x", "A"), rec("n", int64(2), "x", "b", "y", nil), rec("n", int64(3))}}
+	_, _, recs := compare("w", model.TestData{}, want, got)
+	if m := marks(recs.Rows); m != "diff:x+extra diff:y missing" {
+		t.Errorf("exact: %s", m)
+	}
+	if recs.Order != model.OrderExact || recs.Expected != 3 || recs.Got != 2 || strings.Join(recs.Fields, ",") != "n,x,extra,y" {
+		t.Errorf("exact: %+v", recs)
+	}
+	if r := recs.Rows[2]; r.Expected["n"] != int64(3) || r.Got != nil {
+		t.Errorf("missing row %+v", r)
+	}
+
+	// Any order: equal records and those within the tolerance are the same, in the order
+	// of the expected ones; the rest is missing or extra.
+	got = []record.Record{rec("n", int64(1), "v", 1.0), rec("n", int64(2), "v", 2.0), rec("n", int64(2), "v", 2.0)}
+	want = data{records: []record.Record{rec("n", int64(2), "v", 2.004), rec("n", int64(1), "v", 1.0), rec("n", int64(3), "v", 3.0)}}
+	_, _, recs = compare("w", model.TestData{Order: model.OrderAny, Tolerance: 0.01}, want, got)
+	if m := marks(recs.Rows); m != "same same missing extra" || recs.Rows[0].Got["v"] != 2.0 || recs.Rows[3].Expected != nil {
+		t.Errorf("any order: %s %+v", m, recs.Rows)
+	}
+
+	// At most MaxRows rows, More counts the rest.
+	got = nil
+	for i := range MaxRows + 3 {
+		got = append(got, rec("n", int64(i)))
+	}
+	_, _, recs = compare("w", model.TestData{}, data{records: got}, got)
+	if len(recs.Rows) != MaxRows || recs.More != 3 || recs.Rows[0].Mark != RowSame {
+		t.Errorf("%d rows, %d more", len(recs.Rows), recs.More)
+	}
 }

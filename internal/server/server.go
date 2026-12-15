@@ -171,7 +171,8 @@ func New(opts Options) (*Server, error) {
 	s.pluginAPI = &plugins.API{Proj: proj, Registry: opts.Registry, Info: s.info, Warn: s.warn}
 	s.editAPI = &editing.API{Proj: proj, Registry: opts.Registry, Transforms: opts.Transforms, Secrets: s.secrets, Runs: s.runs,
 		EvalTimeout: editing.DefaultEvalTimeout, EvalSlots: make(chan struct{}, editing.EvalConcurrency),
-		ConnectionTestTimeout: editing.DefaultConnectionTestTimeout}
+		ConnectionTestTimeout: editing.DefaultConnectionTestTimeout,
+		TestTimeout:           editing.DefaultTestTimeout, TestSlots: make(chan struct{}, editing.TestConcurrency)}
 	s.fileAPI = &files.API{Proj: proj, Registry: opts.Registry, Transforms: opts.Transforms}
 	if opts.HistoryDir != "" {
 		s.openHistory(opts.HistoryDir, opts.Log)
@@ -350,6 +351,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST "+APIPrefix+"/extract", s.editAPI.Extract)
 	mux.HandleFunc("POST "+APIPrefix+"/pipelines/fields", s.editAPI.DetectFields)
 	mux.HandleFunc("POST "+APIPrefix+"/preview", s.editAPI.Preview)
+	mux.HandleFunc("POST "+APIPrefix+"/tests/run", s.editAPI.RunTest)
 	mux.HandleFunc("POST "+APIPrefix+"/runs", s.handleStartRun)
 	mux.HandleFunc("GET "+APIPrefix+"/runs", s.handleListRuns)
 	mux.HandleFunc("GET "+APIPrefix+"/runs/{id}", s.handleGetRun)

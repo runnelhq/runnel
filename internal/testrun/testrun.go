@@ -65,6 +65,15 @@ type Result struct {
 	Diffs     []Diff
 	DiffCount int
 	Duration  time.Duration
+	// Records are the rows of each transform under expect of a pipeline test whose
+	// comparison ran (E46b); values of secrets are masked.
+	Records []Records
+	// RunStatus, Outputs and Steps are kept for workflow tests whose comparison ran:
+	// how the run ended (success or failed), its outputs and how each step that started
+	// or was skipped ended.
+	RunStatus string
+	Outputs   map[string]any
+	Steps     map[string]string
 
 	// caught, mask and changed are kept when the comparison ran, for Update: the records
 	// caught, the mask of the secrets of the run and the transforms with differences.
@@ -161,11 +170,15 @@ func runPipeline(ctx context.Context, t *model.Test, opts Options) Result {
 func compareAll(t *model.Test, want map[string]data, caught *catcher, mask *vars.Mask) Result {
 	res := Result{Status: Passed, caught: caught, mask: mask}
 	for _, id := range sortedKeys(t.ExpectRecords) {
-		diffs, n := compare(id, t.ExpectRecords[id], want[id], caught.get(id))
+		diffs, n, recs := compare(id, t.ExpectRecords[id], want[id], caught.get(id))
 		for _, d := range diffs {
 			d.Expected, d.Got = mask.Value(d.Expected), mask.Value(d.Got)
 			res.Diffs = append(res.Diffs, d)
 		}
+		for i, r := range recs.Rows {
+			recs.Rows[i].Expected, recs.Rows[i].Got = maskedMap(mask, r.Expected), maskedMap(mask, r.Got)
+		}
+		res.Records = append(res.Records, recs)
 		res.DiffCount += n
 		if n > 0 {
 			res.changed = append(res.changed, id)
@@ -175,6 +188,19 @@ func compareAll(t *model.Test, want map[string]data, caught *catcher, mask *vars
 		res.Status = Failed
 	}
 	return res
+}
+
+// maskedMap returns the values of a record as JSON values with the values of secrets
+// masked; nil stays nil.
+func maskedMap(mask *vars.Mask, m map[string]any) map[string]any {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		out[k] = mask.Value(record.JSONValue(v))
+	}
+	return out
 }
 
 // params returns the parameters of the test as text, as given at start.

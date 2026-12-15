@@ -87,6 +87,7 @@ zugesagt, nicht im Netz erreichbar.
 | POST | `/extract` | intern | Auswahl eines Workflows als Baustein speichern (E45): Vorschau beider Dateien oder Speichern, siehe unten |
 | POST | `/pipelines/fields` | intern | Felder eines Eingabe-Transforms ermitteln (S46), siehe unten |
 | POST | `/preview` | intern | Datenvorschau einer Pipeline bis zu einem Transform (S44), siehe unten |
+| POST | `/tests/run` | intern | Testdatei ausführen wie `runnel test`, auf Wunsch mit der Änderung von `--update` ohne Schreiben (E46b1), siehe unten |
 | POST | `/runs` | **öffentlich** | Lauf starten, siehe unten |
 | GET | `/runs` | **öffentlich** | `{"runs": [Run …]}`, neueste zuerst: laufende und kürzlich beendete aus dem Speicher, dazu die aus der Run-Historie (seit S26a). Filter (S26b): `status`, `path` (Datei im Projekt), `trigger` (z. B. `cron:nightly`, `cli` für `runnel run`, `error` für Fehler-Workflows, `editor` für Läufe ohne Trigger – aus dem Editor oder mit `POST /runs`, seit S26e1), `parent` (Lauf-ID: die Läufe, die zu diesem gehören, z. B. der Fehler-Lauf eines fehlgeschlagenen Laufs; seit S72b), `before` (Lauf-ID: ältere Läufe, nächste Seite), `limit` (Standard 200, höchstens 1.000; sonst `400`) |
 | GET | `/runs/{id}` | **öffentlich** | Lauf mit `actions` (Status je Knoten) und `log`, auch aus der Run-Historie; `500`, wenn sie nicht lesbar ist (Details im Server-Log) |
@@ -919,3 +920,46 @@ POST /api/v1/preview
 
 Antworten: `422` mit `problems` (Format wie `/validate`), wenn die Pipeline Fehler hat, `422` für einen unbekannten
 Transform, `429`, wenn schon zwei Vorschauen laufen, `400` für andere Dateien.
+
+## Tests ausführen (`/tests/run`)
+
+„Run test“ im Editor (E46b, [ADR 0033](../adr/0033-tests-workflows-pipelines.md)): Der Server führt eine Testdatei
+aus wie `runnel test` – gespeichert, nicht der Text im Editor –, ohne Run-Historie, Trigger und Fehler-Workflow; der
+Test erscheint nicht unter `/runs` und nicht in `/events`. Mit `"accept": true` liefert ein gescheiterter Test
+zusätzlich die Dateien, die `runnel test --update` ändern würde, mit ihrem neuen Inhalt; **geschrieben wird nichts**,
+der Editor speichert sie über `PUT /files/{path}`. Das Environment ist das der Anfrage, sonst das der Testdatei, sonst
+das des Servers.
+
+```json
+POST /api/v1/tests/run
+{ "path": "tests/wrong-gross.test.yaml", "environment": "dev", "accept": true }
+
+→ 200 { "file": "tests/wrong-gross.test.yaml", "name": "wrong-gross", "description": "Shows the differences …",
+        "target": { "kind": "pipeline", "name": "orders", "path": "pipelines/orders.pipeline.yaml" },
+        "status": "failed", "durationMs": 1, "diffCount": 2,
+        "diffs": [ { "transform": "write", "row": 1, "kind": "value", "field": "gross", "expected": 180, "got": 178.5 }, … ],
+        "records": [ { "transform": "write", "order": "exact", "fields": [ "nr", "customer", "amount", "gross" ],
+                       "expected": 1, "got": 2,
+                       "rows": [ { "mark": "diff", "fields": [ "gross" ],
+                                   "expected": { "nr": 2, "customer": "Bob", "amount": 150, "gross": 180 },
+                                   "got": { "nr": 2, "customer": "Bob", "amount": 150, "gross": 178.5 } },
+                                 { "mark": "extra", "got": { "nr": 4, "customer": "Dee", "amount": 100, "gross": 119 } } ] } ],
+        "log": [ { "time": "2026-12-15T14:28:38.321Z", "level": "info", "msg": "pipeline \"orders\" started" }, … ],
+        "changes": [ { "path": "tests/wrong-gross.test.yaml", "content": "# Fails on purpose …", "transforms": [ "write" ] } ] }
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `status` | `passed`, `failed` oder `error` (der Test konnte nicht laufen) wie bei `runnel test --json` |
+| `target` | Workflow oder Pipeline des Tests mit ihrer Datei (`path` fehlt, wenn sie nicht gefunden wird); fehlt, wenn die Testdatei nicht lesbar ist |
+| `error`, `problems` | warum der Test nicht lief oder sein Lauf scheiterte; `problems` (Format wie `/validate`) für Fehler mit Stelle in einer Datei, z. B. ein Schritt ohne Mock, der nach außen wirkt |
+| `diffs`, `diffCount` | die Unterschiede wie bei `runnel test --json` (höchstens 1.000, `diffCount` zählt alle) |
+| `records` | nur Pipelines: je Transform unter `expect` die erwarteten und erhaltenen Datensätze Zeile für Zeile; `mark` ist `same`, `diff` (`fields` unterscheiden sich), `missing` (nur `expected`) oder `extra` (nur `got`); bei `order: any` in der Reihenfolge der erwarteten, gleiche auch innerhalb der Toleranz; `fields` in der Reihenfolge der erhaltenen Datensätze; höchstens 500 Zeilen je Transform, `more` zählt den Rest; Werte von Secrets maskiert |
+| `runStatus`, `outputs`, `steps` | nur Workflows, wenn der Vergleich lief: `success` oder `failed`, die Outputs des Laufs und je Schritt, der begann oder übersprungen wurde, wie er endete (`succeeded`, `failed`, `skipped` …); Mocks enden wie echte Schritte |
+| `log` | Zeilen des Laufs ohne Details (wie `runnel test` ohne `-v`), höchstens 500 (`logTruncated`), je Zeile höchstens 2.000 Zeichen |
+| `changes`, `notAccepted` | nur mit `accept` und bei `failed`: je Datei `path` (relativ zum Projekt), neuer `content` und was er enthält (`transforms` bzw. `outputs`); `notAccepted` sagt, warum nichts oder nicht alles übernommen wird (z. B. ein anderer Status) |
+
+Grenzen: höchstens zwei Tests gleichzeitig (`429`), höchstens fünf Minuten je Test unabhängig von seinem `timeout`
+(dann `status: error`), Anfrage höchstens 64 KiB (`413`). Antworten: `400` für andere Dateien als `*.test.yaml` und
+ungültige Pfade, `404`, wenn die Datei fehlt; eine Testdatei mit Fehlern gibt `200` mit `status: error` und
+`problems`.

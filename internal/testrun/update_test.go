@@ -1,6 +1,7 @@
 package testrun
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,7 +43,7 @@ func TestUpdateRoundTrip(t *testing.T) {
 	got := sample()
 	check := func(name string, want data, expect model.TestData) {
 		t.Helper()
-		if diffs, n := compare("write", expect, want, got); n > 0 {
+		if diffs, n, _ := compare("write", expect, want, got); n > 0 {
 			t.Errorf("%s: %d differences: %+v", name, n, diffs)
 		}
 	}
@@ -146,5 +147,25 @@ func TestUpdateMasked(t *testing.T) {
 	got, _ := os.ReadFile(filepath.Join(dir, "tests", "large.csv"))
 	if strings.Contains(string(got), "s3cr3t") {
 		t.Errorf("the secret was written: %q", got)
+	}
+}
+
+// TestRowsMasked: values of secrets stay masked in the rows for the editor (E46b).
+func TestRowsMasked(t *testing.T) {
+	tt, err := model.ParseTest("t.test.yaml", []byte(header+"expect:\n  write:\n    records:\n      - { token: x }\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := record.Make(1)
+	r.Set("token", "Bearer s3cr3t-value")
+	mask := &vars.Mask{}
+	mask.Add("s3cr3t-value")
+	want := map[string]data{"write": {records: []record.Record{rec("token", "x")}}}
+	res := compareAll(tt, want, &catcher{records: map[string][]record.Record{"write": {r}}}, mask)
+	if len(res.Records) != 1 || len(res.Records[0].Rows) != 1 {
+		t.Fatalf("records %+v", res.Records)
+	}
+	if got := fmt.Sprint(res.Records[0].Rows[0].Got); strings.Contains(got, "s3cr3t") || !strings.Contains(got, "Bearer") {
+		t.Errorf("row %s", got)
 	}
 }
