@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
-import { CodeIcon, CopyIcon, EyeIcon, FormIcon, LinesIcon, PipelineIcon, WorkflowIcon } from "../Icons";
+import { CodeIcon, CopyIcon, EyeIcon, FlaskIcon, FormIcon, LinesIcon, PipelineIcon, WorkflowIcon } from "../Icons";
 import type { View } from "./types";
 
-export function ViewSwitch(props: { view: View; onView: (v: View) => void; pipeline?: boolean; notAGraph?: boolean; document?: boolean; form?: boolean; overview?: boolean }) {
-  const views: [View, string, typeof CodeIcon][] = props.document
+export function ViewSwitch(props: { view: View; onView: (v: View) => void; pipeline?: boolean; notAGraph?: boolean; document?: boolean; form?: boolean; overview?: boolean; test?: boolean }) {
+  const views: [View, string, typeof CodeIcon][] = props.test
+    ? [
+        ["canvas", "Result", FlaskIcon],
+        ["yaml", "YAML", CodeIcon],
+      ]
+    : props.document
     ? [
         ["canvas", "Preview", EyeIcon],
         ["yaml", "Text", LinesIcon],

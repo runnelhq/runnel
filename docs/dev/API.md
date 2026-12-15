@@ -936,6 +936,7 @@ POST /api/v1/tests/run
 
 → 200 { "file": "tests/wrong-gross.test.yaml", "name": "wrong-gross", "description": "Shows the differences …",
         "target": { "kind": "pipeline", "name": "orders", "path": "pipelines/orders.pipeline.yaml" },
+        "setup": { "inputs": [ { "id": "read", "records": 3 } ], "notRun": [ { "id": "write", "type": "csv.output" } ] },
         "status": "failed", "durationMs": 1, "diffCount": 2,
         "diffs": [ { "transform": "write", "row": 1, "kind": "value", "field": "gross", "expected": 180, "got": 178.5 }, … ],
         "records": [ { "transform": "write", "order": "exact", "fields": [ "nr", "customer", "amount", "gross" ],
@@ -952,6 +953,7 @@ POST /api/v1/tests/run
 |---|---|
 | `status` | `passed`, `failed` oder `error` (der Test konnte nicht laufen) wie bei `runnel test --json` |
 | `target` | Workflow oder Pipeline des Tests mit ihrer Datei (`path` fehlt, wenn sie nicht gefunden wird); fehlt, wenn die Testdatei nicht lesbar ist |
+| `setup` | was die Testdatei gibt, für die Zusammenfassung im Editor: `inputs` (je Transform mit Testdaten die Zahl der Datensätze in `records` – aus der Testdatei oder `file` –, bzw. `path`, den die Quelle selbst liest), `notRun` (Ziele der Pipeline mit Typ, die im Test nichts schreiben), `mocks` (IDs), `allowExternal` und bei Workflows `expect` (`status`, `outputs`, `ran`, `skipped` wie in der Datei); fehlt, wenn die Testdatei nicht lesbar ist |
 | `error`, `problems` | warum der Test nicht lief oder sein Lauf scheiterte; `problems` (Format wie `/validate`) für Fehler mit Stelle in einer Datei, z. B. ein Schritt ohne Mock, der nach außen wirkt |
 | `diffs`, `diffCount` | die Unterschiede wie bei `runnel test --json` (höchstens 1.000, `diffCount` zählt alle) |
 | `records` | nur Pipelines: je Transform unter `expect` die erwarteten und erhaltenen Datensätze Zeile für Zeile; `mark` ist `same`, `diff` (`fields` unterscheiden sich), `missing` (nur `expected`) oder `extra` (nur `got`); bei `order: any` in der Reihenfolge der erwarteten, gleiche auch innerhalb der Toleranz; `fields` in der Reihenfolge der erhaltenen Datensätze; höchstens 500 Zeilen je Transform, `more` zählt den Rest; Werte von Secrets maskiert |

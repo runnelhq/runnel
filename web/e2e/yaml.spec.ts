@@ -213,6 +213,8 @@ test.describe("other files of the project", () => {
       await page.goto("/");
       await page.getByRole("tree").getByText("e2e.test.yaml", { exact: true }).click();
       await expect(page.getByTestId("kind")).toHaveText("Test");
+      // Tests open with their result (E46b2); the YAML view is one click away.
+      await page.getByRole("button", { name: "YAML", exact: true }).click();
       await expect(page.getByText("Read-only")).toHaveCount(0);
       await expect(page.getByRole("region", { name: "Reference" }).getByTestId("field-workflow")).toContainText("✓ line 3");
       await retype(page, "ran: [greet]", "greet]".length, "nope]");

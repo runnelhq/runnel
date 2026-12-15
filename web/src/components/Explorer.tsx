@@ -28,6 +28,7 @@ import { Dialog } from "./Dialog";
 import { ChevronIcon, CollapseAllIcon, CompositeIcon, ConnectionIcon, CopyIcon, FolderIcon, GotoFileIcon, KindIcon, SearchIcon, MoveIcon, PauseIcon, PipelineIcon, PlugIcon, PlusIcon, ProjectIcon, ReloadIcon, TrashIcon, WorkflowIcon } from "./Icons";
 import { usePlugins, type PluginInfo } from "../plugins";
 import { refreshCatalog, useConnectionTypes } from "../catalog";
+import { statusLook, useTestResult } from "../tests";
 
 /** Changes of the project files made in the explorer, for the tabs (E11). */
 export interface ExplorerChanges {
@@ -771,6 +772,7 @@ function Node(props: {
             ) : (
               <span className="font-mono text-[10px] text-muted-foreground">{typeTag}</span>
             ))}
+          {entry.kind === "test" && <TestMark path={entry.path} />}
           {props.marks?.has(entry.path) && (
             <span data-testid="explorer-mark" title={props.marks.get(entry.path)!.title} className="text-[10px] font-semibold text-warning">
               {props.marks.get(entry.path)!.text}
@@ -1201,5 +1203,19 @@ function PluginState({ plugin }: { plugin: PluginInfo }) {
         {sign}
       </span>
     </>
+  );
+}
+
+/** The result of the last run of a test file in this session (mockup E46a): ✔, ✖ or !. */
+function TestMark(props: { path: string }) {
+  const { result, running } = useTestResult(props.path);
+  if (running) return <span data-testid="test-mark" title="Running" className="size-2.25 animate-spin rounded-full border-2 border-primary border-r-transparent motion-reduce:animate-none" />;
+  if (!result) return null;
+  const look = statusLook[result.status];
+  const color = { success: "text-success", danger: "text-destructive", warning: "text-warning" }[look.tone];
+  return (
+    <span data-testid="test-mark" data-status={result.status} title={look.label} className={`text-[11px] font-bold ${color}`}>
+      {look.symbol}
+    </span>
   );
 }

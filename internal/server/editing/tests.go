@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,8 +51,10 @@ type TestResponse struct {
 	Name        string      `json:"name"`
 	Description string      `json:"description,omitempty"`
 	Target      *testTarget `json:"target,omitempty"`
-	Status      string      `json:"status"`
-	DurationMs  int64       `json:"durationMs"`
+	// Setup is what the test file gives and replaces, for the summary of the editor.
+	Setup      *testSetup `json:"setup,omitempty"`
+	Status     string     `json:"status"`
+	DurationMs int64      `json:"durationMs"`
 	// Error tells why the test could not run or why its run failed; Problems are the
 	// problems in files it names.
 	Error     string            `json:"error,omitempty"`
@@ -77,6 +81,39 @@ type testTarget struct {
 	Name string `json:"name"`
 	// Path is the file of the target relative to the project; empty if not found.
 	Path string `json:"path,omitempty"`
+}
+
+// testSetup is what a test file gives: test data, mocks, the expected result of a
+// workflow, and the outputs of a pipeline that write nothing in the test.
+type testSetup struct {
+	Inputs        []testInput        `json:"inputs,omitempty"`
+	NotRun        []testrun.Replaced `json:"notRun,omitempty"`
+	Mocks         []string           `json:"mocks,omitempty"`
+	AllowExternal []string           `json:"allowExternal,omitempty"`
+	Expect        *model.TestRun     `json:"expect,omitempty"`
+}
+
+// testInput is the test data of a transform: records (counted), a file or a path the
+// source reads itself.
+type testInput struct {
+	ID      string `json:"id"`
+	Records *int   `json:"records,omitempty"`
+	File    string `json:"file,omitempty"`
+	Path    string `json:"path,omitempty"`
+}
+
+// setupOf returns the setup of a test; counts are the records of its test data.
+func setupOf(t *model.Test, res testrun.Result) *testSetup {
+	s := &testSetup{NotRun: res.NotRun, Mocks: slices.Sorted(maps.Keys(t.Mocks)), AllowExternal: t.AllowExternal, Expect: t.ExpectRun}
+	for _, id := range slices.Sorted(maps.Keys(t.Inputs)) {
+		in := t.Inputs[id]
+		ti := testInput{ID: id, File: in.File, Path: in.Path}
+		if n, ok := res.Inputs[id]; ok {
+			ti.Records = &n
+		}
+		s.Inputs = append(s.Inputs, ti)
+	}
+	return s
 }
 
 type testLogLine struct {
@@ -167,6 +204,7 @@ func (api *API) runTest(ctx context.Context, name, file string, t *model.Test, r
 		out.Diffs = []testrun.Diff{}
 	}
 	out.Records, out.RunStatus, out.Outputs, out.Steps = res.Records, res.RunStatus, res.Outputs, res.Steps
+	out.Setup = setupOf(t, res)
 	if res.Err != nil {
 		out.Error, out.Problems = api.testError(res.Err)
 		if ctx.Err() != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
