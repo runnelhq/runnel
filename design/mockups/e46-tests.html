@@ -1,0 +1,560 @@
+<!doctype html>
+<!--
+  Mockup E46a – Tests in the editor (#633, part of #593; ADR 0033). A test file
+  <name>.test.yaml opens with the view "Result" next to "YAML": what the test runs, the button
+  "Run test" and the outcome of its last run in this session.
+  - Pipelines: the expected and the actual records of each transform under expect: as one
+    table, row by row: = same, ≠ a field differs (expected struck through, actual next to it),
+    + a record that was not expected, − an expected record that did not come.
+  - Workflows: status, outputs (expected / actual) and the path of the run on a small canvas:
+    which steps ran, which were skipped, which were mocks; ran: and skipped: of the test at
+    the steps they name.
+  - "Accept actual" does what runnel test --update does: the dialog shows the change of the
+    file before anything is written (records of the test file or its CSV/JSON file; outputs
+    with fixed values), then the test runs again.
+  - The tab "Tests" in the bottom panel lists the tests of the project (or of the open
+    workflow or pipeline) with their last result; "Run all" runs them one after the other.
+  - A test that cannot run (e.g. a step that would send mail without a mock) shows the
+    reason and where it is, instead of differences.
+  Builds on the approved mockups E4 (shell), E8 (run, bottom panel), E9 (YAML), E23 (step
+  data on the canvas), E23d (skipped links) and E45 (dialog with changes). Static, design
+  tokens only.
+
+  Query parameters:
+    theme = light | dark                                          (default light)
+    state = pipeline | workflow | accept | list | error            (default pipeline)
+    controls = 0                          hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tests – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  .mono, code { font-family: var(--rn-font-mono); }
+  a { color: var(--primary); }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Shell (E4) */
+  .app { display: grid; grid-template-rows: 48px 1fr 24px; height: 100vh; position: relative; }
+  .app.with-controls { height: calc(100vh - 40px); }
+  .body { display: grid; grid-template-columns: 280px 1fr; min-height: 0; }
+  header { display: flex; align-items: center; gap: var(--rn-space-4); padding: 0 var(--rn-space-4); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: var(--rn-space-2); }
+  .brand .on-dark { display: none; }
+  [data-theme="dark"] .brand .on-light { display: none; }
+  [data-theme="dark"] .brand .on-dark { display: inline; }
+  .divider { width: 1px; height: 24px; background: var(--border); }
+  .label { font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .spacer { flex: 1; }
+  .segmented { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .segmented button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 3px 8px;
+                      border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); cursor: pointer; }
+  .segmented button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .segmented button.new { outline: 1.5px dashed var(--primary); outline-offset: 1px; }
+  .segmented svg.i { width: 14px; height: 14px; }
+  aside.side { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar); color: var(--sidebar-foreground);
+               border-right: 1px solid var(--sidebar-border); }
+  .panel-title { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 8px 0 16px; flex: none; }
+  .tree { list-style: none; margin: 0; padding: 0 8px; flex: none; }
+  .row { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--rn-radius-sm); white-space: nowrap; }
+  .row.selected { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+  .row .kind { color: var(--muted-foreground); display: inline-flex; }
+  .row.selected .kind { color: var(--accent-foreground); }
+  .row .res { margin-left: auto; font-size: 11px; font-weight: 700; }
+  .row .count { margin-left: auto; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .chev { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .d1 { padding-left: 26px; }
+  .icon-btn { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: var(--rn-radius-sm);
+              background: transparent; color: var(--muted-foreground); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .tabs { display: flex; height: 36px; border-bottom: 1px solid var(--border); background: var(--muted); flex: none; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-right: 1px solid var(--border); color: var(--muted-foreground); white-space: nowrap; }
+  .tab.active { background: var(--background); color: var(--foreground); box-shadow: inset 0 2px 0 var(--primary); margin-bottom: -1px; }
+  .filebar { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-bottom: 1px solid var(--border); flex: none; white-space: nowrap; }
+  .crumbs { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .crumbs b { color: var(--foreground); font-weight: 500; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+           font-size: var(--rn-text-2xs); font-weight: 600; background: var(--secondary); color: var(--secondary-foreground); white-space: nowrap; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input);
+         border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; white-space: nowrap; }
+  .btn.small { height: 24px; padding: 0 8px; font-size: var(--rn-text-2xs); }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .btn.ghost { border-color: transparent; background: transparent; }
+  .btn.new { outline: 1.5px dashed var(--primary); outline-offset: 1px; }
+  .btn svg.i { width: 13px; height: 13px; }
+  .btn kbd { font: 10px var(--rn-font-mono); opacity: .75; }
+  .btn.dim { opacity: .5; }
+  footer { display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--border);
+           background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  footer .ok { color: var(--success); }
+
+  /* Status: colour only with its symbol (ADR 0011) */
+  .st { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: var(--rn-radius-full);
+        font-size: var(--rn-text-xs); font-weight: 600; white-space: nowrap; }
+  .st.passed { background: var(--success-soft); color: var(--success); }
+  .st.failed { background: var(--danger-soft); color: var(--destructive); }
+  .st.error { background: var(--warning-soft); color: var(--warning); }
+  .st.running { background: var(--accent); color: var(--primary); }
+  .st.small { height: 18px; padding: 0 7px; font-size: var(--rn-text-2xs); }
+  .ok-c { color: var(--success); }
+  .fail-c { color: var(--destructive); }
+  .warn-c { color: var(--warning); }
+  .muted { color: var(--muted-foreground); }
+
+  /* Result view */
+  .result { flex: 1; overflow: auto; min-height: 0; background: var(--background); }
+  .rwrap { max-width: 1040px; padding: 18px 28px 40px; font-size: var(--rn-text-xs); }
+  .summary { display: grid; grid-template-columns: 1fr auto; gap: 6px 24px; padding: 14px 16px; border: 1px solid var(--border);
+             border-radius: var(--rn-radius-lg); background: var(--card); margin-bottom: 18px; }
+  .summary h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--rn-text-md); font-weight: 600; }
+  .summary .when { font-size: var(--rn-text-2xs); color: var(--muted-foreground); font-weight: 400; }
+  .summary .desc { color: var(--muted-foreground); margin: 2px 0 8px; }
+  .summary .acts { display: flex; align-items: flex-start; gap: 8px; }
+  .facts { display: grid; grid-template-columns: 90px 1fr; gap: 3px 12px; font-size: var(--rn-text-2xs); }
+  .facts dt { color: var(--muted-foreground); }
+  .facts dd { margin: 0; display: flex; align-items: center; gap: 6px; }
+  .facts dd .mono { font-size: 11px; }
+  .src { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: var(--rn-radius-sm); border: 1px solid var(--border);
+         font-size: 10px; font-weight: 600; color: var(--muted-foreground); white-space: nowrap; background: var(--background); }
+  .src.mock { border-style: dashed; color: var(--primary); border-color: var(--primary); }
+  .sec { margin-bottom: 18px; }
+  .sec > h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: var(--rn-text-sm); font-weight: 600; }
+  .sec > h3 .sum { margin-left: auto; font-weight: 400; color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .sec > h3 .tile { width: 22px; height: 22px; border-radius: var(--rn-radius-sm); }
+  .sec > h3 .tile svg.i { width: 13px; height: 13px; }
+  .sec > h3 .mono { font-size: var(--rn-text-xs); }
+
+  /* Records: expected and actual in one table */
+  .rtable { width: 100%; border-collapse: collapse; border: 1px solid var(--border); border-radius: var(--rn-radius-md); overflow: hidden;
+            font-size: var(--rn-text-2xs); }
+  .rtable th { text-align: left; font-size: 10px; font-weight: 600; color: var(--muted-foreground); padding: 6px 10px; background: var(--muted);
+               border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .rtable th .ty { font-weight: 400; margin-left: 4px; font-family: var(--rn-font-mono); }
+  .rtable td { padding: 6px 10px; border-top: 1px solid var(--border); font-family: var(--rn-font-mono); white-space: nowrap; vertical-align: top; }
+  .rtable td.mark { width: 34px; text-align: center; font-family: var(--rn-font-sans); font-weight: 700; }
+  .rtable td.n { width: 40px; color: var(--muted-foreground); }
+  .rtable td.what { font-family: var(--rn-font-sans); color: var(--muted-foreground); }
+  .rtable tr.same td.mark { color: var(--success); }
+  .rtable tr.diff td.mark { color: var(--destructive); }
+  .rtable tr.extra td.mark, .rtable tr.missing td.mark { color: var(--destructive); }
+  .rtable tr.extra { background: color-mix(in srgb, var(--danger-soft) 55%, transparent); }
+  .rtable tr.missing td:not(.mark):not(.what) { text-decoration: line-through; color: var(--muted-foreground); }
+  .rtable td.cdiff { background: var(--danger-soft); }
+  .exp { text-decoration: line-through; color: var(--muted-foreground); margin-right: 6px; }
+  .act { font-weight: 600; color: var(--foreground); }
+  .legend { display: flex; gap: 14px; margin-top: 6px; font-size: 10px; color: var(--muted-foreground); }
+  .legend b { font-weight: 700; margin-right: 3px; }
+
+  /* Outputs of a workflow */
+  .otable { border-collapse: collapse; font-size: var(--rn-text-2xs); min-width: 520px; border: 1px solid var(--border); }
+  .otable th { text-align: left; font-size: 10px; font-weight: 600; color: var(--muted-foreground); padding: 6px 10px; background: var(--muted); border-bottom: 1px solid var(--border); }
+  .otable td { padding: 6px 10px; border-top: 1px solid var(--border); font-family: var(--rn-font-mono); }
+  .otable td.mark { width: 34px; text-align: center; font-weight: 700; font-family: var(--rn-font-sans); }
+  .otable tr.diff td.act-c { background: var(--danger-soft); font-weight: 600; }
+
+  /* Canvas (design/README.md 6.1) */
+  .canvas { position: relative; overflow: hidden; background-color: var(--canvas);
+            background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px); background-size: 16px 16px; }
+  .canvas.mini { height: 190px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); }
+  .stage { position: absolute; left: 0; top: 0; }
+  svg.edges { position: absolute; left: 0; top: 0; overflow: visible; }
+  .edge { fill: none; stroke-width: 2; stroke: var(--link-success); }
+  .edge.skipped { stroke: var(--status-skipped); stroke-dasharray: 5 5; }
+  .node { position: absolute; width: 176px; height: 52px; display: flex; align-items: center; gap: 10px;
+          padding: 0 12px 0 10px; background: var(--node); border: 1px solid var(--node-border);
+          border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-sm); }
+  .node.skipped { opacity: .6; border-style: dashed; }
+  .node.mocked { border: 1.5px dashed var(--primary); }
+  .node.expected { outline: 2px solid var(--destructive); outline-offset: 2px; opacity: 1; }
+  .node .text { min-width: 0; line-height: 1.25; }
+  .node .id { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node .type { font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .port { position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%;
+          background: var(--node); border: 1.5px solid var(--node-border); }
+  .port.in { left: -5px; }
+  .port.out { right: -5px; }
+  .marker { position: absolute; top: -9px; right: -9px; display: grid; place-items: center; width: 20px; height: 20px;
+            border-radius: 50%; font-size: 11px; font-weight: 700; color: var(--rn-tiefe-0); box-shadow: var(--rn-shadow-sm); }
+  .marker.succeeded { background: var(--status-success); }
+  .marker.skipped { background: var(--status-skipped); }
+  .marker.mock { background: var(--primary); }
+  .flag { position: absolute; left: 10px; bottom: -10px; display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px;
+          border-radius: var(--rn-radius-full); font-size: 10px; font-weight: 600; white-space: nowrap; box-shadow: var(--rn-shadow-sm); }
+  .flag.fail { background: var(--destructive); color: var(--destructive-foreground); }
+  .flag.ok { background: var(--success-soft); color: var(--success); border: 1px solid var(--success); }
+  .flag.mock { background: var(--card); color: var(--primary); border: 1px dashed var(--primary); }
+  .tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--rn-radius-md);
+          background: var(--rn-kategorie-allgemein); color: var(--rn-tiefe-0); flex: none; }
+  .tile.files { background: var(--rn-kategorie-dateien); }
+  .tile.flow { background: var(--rn-kategorie-fluss); }
+  .tile.out { background: var(--rn-kategorie-ausgabe); }
+  .tile.net { background: var(--rn-kategorie-netzwerk); }
+  .tile.calc { background: var(--rn-kategorie-transformation); }
+  .canvas-legend { position: absolute; right: 10px; top: 8px; display: flex; gap: 12px; font-size: 10px; color: var(--muted-foreground); }
+  .canvas-legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .dot { display: inline-grid; place-items: center; width: 13px; height: 13px; border-radius: 50%; font-size: 8px; font-weight: 700; color: var(--rn-tiefe-0); }
+  .dot.succeeded { background: var(--status-success); }
+  .dot.skipped { background: var(--status-skipped); }
+  .dot.mock { background: var(--primary); }
+
+  /* Messages */
+  .info { display: flex; gap: 8px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); background: var(--muted); border-radius: var(--rn-radius-sm); padding: 7px 9px; margin-top: 8px; }
+  .info .sym { color: var(--primary); font-weight: 700; }
+  .errbox { display: flex; gap: 10px; padding: 12px 14px; border: 1px solid var(--warning); border-radius: var(--rn-radius-md); background: var(--warning-soft); }
+  .errbox .sym { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--warning); color: var(--rn-tiefe-0); font-weight: 700; font-size: 12px; }
+  .errbox b { display: block; font-size: var(--rn-text-xs); }
+  .errbox .where { font-family: var(--rn-font-mono); font-size: 11px; }
+  .errbox .acts { display: flex; gap: 8px; margin-top: 8px; }
+  details.log { margin-top: 6px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); }
+  details.log summary { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; font-size: var(--rn-text-2xs); font-weight: 600; cursor: pointer; }
+  details.log summary .sum { margin-left: auto; font-weight: 400; color: var(--muted-foreground); }
+  .logl { display: grid; grid-template-columns: 92px 44px 1fr; gap: 8px; padding: 2px 12px; font: 11px/1.5 var(--rn-font-mono); white-space: nowrap; }
+  .logl .t { color: var(--muted-foreground); }
+  .logl .lv { color: var(--primary); }
+
+  /* Bottom panel (E8, E23) */
+  .work { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .work .canvas.full { flex: 1; min-height: 0; }
+  .bottom { flex: none; height: 300px; border-top: 1px solid var(--border); background: var(--background); display: flex; flex-direction: column; min-height: 0; }
+  .tabs2 { display: flex; align-items: center; height: 32px; padding: 0 8px; gap: 2px; flex: none; border-bottom: 1px solid var(--border); }
+  .t2 { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--rn-radius-sm);
+        font-size: var(--rn-text-xs); color: var(--muted-foreground); white-space: nowrap; }
+  .t2.active { background: var(--muted); color: var(--foreground); font-weight: 500; }
+  .t2.new { outline: 1.5px dashed var(--primary); outline-offset: -1.5px; }
+  .t2 .n { font-size: 10px; font-weight: 700; }
+  .ttool { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-bottom: 1px solid var(--border); flex: none; font-size: var(--rn-text-xs); }
+  .ttool .sum { color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .tlist { flex: 1; overflow: auto; min-height: 0; }
+  .trow { display: grid; grid-template-columns: 84px 250px 170px 60px 1fr; align-items: center; gap: 10px; height: 34px; padding: 0 12px;
+          border-bottom: 1px solid var(--border); font-size: var(--rn-text-2xs); white-space: nowrap; }
+  .trow.head { height: 28px; font-size: 10px; font-weight: 600; color: var(--muted-foreground); background: var(--muted); }
+  .trow.hover { background: var(--accent); }
+  .trow .f { font-family: var(--rn-font-mono); font-size: 11px; display: flex; align-items: center; gap: 6px; }
+  .trow .tg { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); }
+  .trow .d { color: var(--muted-foreground); text-align: right; font-family: var(--rn-font-mono); }
+  .trow .first { overflow: hidden; text-overflow: ellipsis; font-family: var(--rn-font-mono); font-size: 11px; }
+  .spin { width: 11px; height: 11px; border: 2px solid var(--primary); border-right-color: transparent; border-radius: 50%; display: inline-block; }
+
+  /* YAML (E9) and the dialog with the change (E45) */
+  .yaml { overflow: auto; background: var(--background); font: 11px/1.6 var(--rn-font-mono); padding: 8px 0; min-height: 0; }
+  .yl { display: grid; grid-template-columns: 48px 1fr; white-space: pre; }
+  .yl .n { text-align: right; padding-right: 14px; color: var(--muted-foreground); user-select: none; }
+  .yl .k { color: var(--primary); }
+  .yl .c { color: var(--muted-foreground); }
+  .yl.add { background: var(--success-soft); }
+  .yl.del { background: var(--danger-soft); }
+  .yl.add .n::after { content: "+"; margin-left: 4px; color: var(--success); }
+  .yl.del .n::after { content: "−"; margin-left: 4px; color: var(--destructive); }
+  .yl.err { background: var(--warning-soft); }
+  .scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--rn-tiefe-950) 40%, transparent); display: grid; place-items: center; z-index: 10; }
+  .dialog { width: 680px; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--rn-radius-lg);
+            box-shadow: var(--rn-shadow-lg); font-size: var(--rn-text-xs); display: flex; flex-direction: column; }
+  .dialog .dh { padding: 16px 20px 12px; border-bottom: 1px solid var(--border); }
+  .dialog h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: var(--rn-text-md); font-weight: 600; }
+  .dialog .intro { color: var(--muted-foreground); margin: 0; }
+  .dialog .ftabs { display: flex; gap: 2px; padding: 6px 12px 0; border-bottom: 1px solid var(--border); }
+  .dialog .foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }
+  .dialog .foot small { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .check { display: flex; align-items: flex-start; gap: 8px; padding: 10px 20px 0; font-size: var(--rn-text-xs); }
+  .check small { display: block; color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .box { width: 14px; height: 14px; margin-top: 2px; border: 1px solid var(--input); border-radius: 3px; display: inline-grid; place-items: center;
+         background: var(--background); font-size: 10px; flex: none; }
+  .box.on { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+
+  .ctxmenu { position: absolute; z-index: 5; width: 230px; padding: 4px; background: var(--popover); color: var(--popover-foreground);
+             border: 1px solid var(--border); border-radius: var(--rn-radius-md); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-xs); }
+  .ctxmenu div { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: var(--rn-radius-sm); }
+  .ctxmenu div.on { background: var(--accent); color: var(--accent-foreground); }
+  .ctxmenu div.new { outline: 1.5px dashed var(--primary); outline-offset: -1.5px; }
+  .ctxmenu svg.i { width: 14px; height: 14px; color: var(--muted-foreground); }
+  .ctxmenu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E46a</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="pipeline" href="#">pipeline</a> <a data-state="workflow" href="#">workflow</a> <a data-state="accept" href="#">accept</a>
+  <a data-state="list" href="#">list</a> <a data-state="error" href="#">error</a>
+</div>
+
+<div class="app" id="app">
+  <header>
+    <div class="brand">
+      <img src="../logo/runnel-icon.svg" alt="" width="20" height="20">
+      <img class="on-light" src="../logo/runnel-wordmark.svg" alt="Runnel" height="15">
+      <img class="on-dark" src="../logo/runnel-wordmark-inverse.svg" alt="Runnel" height="15">
+    </div>
+    <div class="divider"></div>
+    <span class="label">Project</span><b>tests</b>
+    <span class="mono" style="font-size:12px;color:var(--muted-foreground)">C:\Runnel\projects\tests</span>
+    <div class="spacer"></div>
+    <div class="segmented">
+      <button aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>System</button>
+      <button><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Light</button>
+      <button><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside class="side" id="side"></aside>
+    <main>
+      <div class="tabs" id="tabs"></div>
+      <div class="filebar" id="filebar"></div>
+      <div style="display:flex;flex-direction:column;flex:1;min-height:0" id="view"></div>
+    </main>
+  </div>
+  <footer id="status"></footer>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "pipeline";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.getElementById("app").classList.add("with-controls");
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+  const icon = (d, size = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${size}px;height:${size}px">${d}</svg>`;
+  const chev = '<svg class="i chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  const I = {
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    wf: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h3a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/>',
+    table: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M9 10v9"/>',
+    proj: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+    // New: the symbol of test files in the explorer, the tab and the badge: a flask.
+    flask: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
+    start: '<path d="M8 5l11 7-11 7z"/>',
+    play: '<path d="M8 5l11 7-11 7z"/>',
+    code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
+    check: '<path d="M5 12l5 5 9-10"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    reload: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+    log: '<path d="M5 6h14M5 10h14M5 14h9M5 18h6"/>',
+    net: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    filter: '<path d="M4 5h16l-6 8v6l-4-2v-4z"/>',
+    calc: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M8 16h2M12 16h2"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    accept: '<path d="M4 12l5 5L20 6"/>',
+    ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  };
+  const tile = (cls, ic, size) => `<span class="tile ${cls}" ${size ? `style="width:${size}px;height:${size}px"` : ""}>${icon(I[ic], size ? Math.round(size * .57) : 16)}</span>`;
+  const passed = '<span class="res ok-c" title="Passed">✔</span>', failed = '<span class="res fail-c" title="Failed">✖</span>', errored = '<span class="res warn-c" title="Error">!</span>';
+
+  // The file open in each state.
+  const open = { pipeline: "wrong-gross.test.yaml", accept: "wrong-gross.test.yaml", workflow: "open-orders-few.test.yaml",
+    list: "orders.pipeline.yaml", error: "daily-report.test.yaml" }[state];
+  const isTest = open.endsWith(".test.yaml");
+
+  // ---------- Sidebar: test files with the flask and the result of their last run in this session ----------
+  const res = {
+    "daily-report.test.yaml": state === "error" ? errored : "",
+    "large-orders.test.yaml": state === "list" ? passed : "",
+    "open-orders-few.test.yaml": state === "workflow" || state === "list" ? failed : "",
+    "open-orders-many.test.yaml": state === "list" ? passed : "",
+    "read-file.test.yaml": state === "list" ? passed : "",
+    "wrong-gross.test.yaml": state === "list" || state === "pipeline" || state === "accept" ? failed : "",
+  };
+  const rows = [["folder", "data", 0, "1"], ["folder", "pipelines", 0, "1"], ["table", "orders.pipeline.yaml", 1],
+    ["folder", "tests", 0, "6"], ["folder", "data", 1, "2"],
+    ...Object.keys(res).map(n => ["flask", n, 1]),
+    ["folder", "workflows", 0, "2"], ["wf", "daily-report.workflow.yaml", 1], ["wf", "open-orders.workflow.yaml", 1], ["proj", "project.yaml", 0]];
+  document.getElementById("side").innerHTML = `<div class="panel-title"><span class="label">Explorer</span><span><button class="icon-btn" aria-label="New">${icon(I.plus, 15)}</button><button class="icon-btn" aria-label="Reload">${icon(I.reload, 14)}</button></span></div>
+    <ul class="tree">${rows.map(([k, n, d, c]) =>
+      `<li><div class="row ${d ? "d1" : ""} ${n === open ? "selected" : ""}" ${state === "list" && n === "tests" ? 'style="background:var(--muted)"' : ""}>` + (k === "folder" ? chev : `<span style="width:12px"></span>`) +
+      `<span class="kind">${icon(I[k])}</span>${n}${c ? `<span class="count">${c}</span>` : ""}${res[n] ?? ""}</div></li>`).join("")}</ul>`;
+  const side = document.getElementById("side");
+
+  // ---------- Tabs and file bar ----------
+  const kindIcon = isTest ? I.flask : I.table;
+  document.getElementById("tabs").innerHTML = `<div class="tab active">${icon(kindIcon)} ${open} ×</div>`;
+  if (isTest) {
+    document.getElementById("filebar").innerHTML = `<span class="crumbs">tests / <b>${open}</b></span><span class="badge">${icon(I.flask, 12)}Test</span><div class="spacer"></div>
+      <button class="btn new">${icon(I.play, 13)}Run test <kbd>F5</kbd></button>
+      <button class="btn dim">Save <kbd>Ctrl+S</kbd></button><div class="segmented"><button aria-pressed="true" class="new">${icon(I.flask, 14)}Result</button><button aria-pressed="false">${icon(I.code, 14)}YAML</button></div>`;
+  } else {
+    document.getElementById("filebar").innerHTML = `<span class="crumbs">pipelines / <b>${open}</b></span><span class="badge">Pipeline</span><div class="spacer"></div>
+      <span style="display:inline-flex"><button class="btn">${icon(I.play, 13)}Run</button></span>
+      <button class="btn dim">Save <kbd>Ctrl+S</kbd></button><div class="segmented"><button aria-pressed="true">${icon(I.table, 14)}Canvas</button><button aria-pressed="false">${icon(I.code, 14)}YAML</button></div>`;
+  }
+
+  // ---------- Canvas helpers ----------
+  const node = (x, y, id, type, cls, ic, o = {}) => `<div class="node ${o.cls ?? ""}" style="left:${x}px;top:${y}px"><span class="port in"></span>
+      ${tile(cls, ic)}<div class="text"><div class="id">${id}</div><div class="type">${type}</div></div><span class="port out"></span>
+      ${o.marker ? `<span class="marker ${o.marker}">${{ succeeded: "✓", skipped: "–", mock: "M" }[o.marker]}</span>` : ""}${o.flag ?? ""}</div>`;
+  const link = (x1, y1, x2, y2, cls = "") => {
+    const a = x1 + 176, b = y1 + 26, c = x2, d = y2 + 26;
+    return `<path class="edge ${cls}" d="M${a} ${b} C ${a + 30} ${b}, ${c - 30} ${d}, ${c} ${d}"/>`;
+  };
+  const logLines = lines => lines.map(([t, m]) => `<div class="logl"><span class="t">14:28:38.${t}</span><span class="lv">INFO</span><span>${m}</span></div>`).join("");
+
+  const view = document.getElementById("view");
+
+  // ---------- Result of a pipeline test ----------
+  if (state === "pipeline" || state === "accept") {
+    const cell = v => `<td>${v}</td>`;
+    const table = `<table class="rtable"><thead><tr><th></th><th>Row</th><th>nr<span class="ty">int</span></th><th>customer<span class="ty">string</span></th>
+        <th>amount<span class="ty">decimal</span></th><th>gross<span class="ty">decimal</span></th><th style="width:100%"></th></tr></thead><tbody>
+      <tr class="diff"><td class="mark" title="A field differs">≠</td><td class="n">1</td>${cell("2")}${cell("Bob")}${cell("150")}
+        <td class="cdiff"><span class="exp">180</span><span class="act">178.5</span></td><td class="what">gross: expected 180, got 178.5</td></tr>
+      <tr class="extra"><td class="mark" title="Not expected">+</td><td class="n">2</td>${cell("4")}${cell("Dee")}${cell("100")}${cell("119")}<td class="what">not expected</td></tr>
+    </tbody></table>
+    <div class="legend"><span><b class="ok-c">=</b>same</span><span><b class="fail-c">≠</b>a field differs: <span class="exp" style="margin:0">expected</span> actual</span><span><b class="fail-c">+</b>not expected</span><span><b class="fail-c">−</b>expected, did not come</span></div>`;
+    view.innerHTML = `<div class="result"><div class="rwrap">
+      <div class="summary">
+        <div>
+          <h2><span class="st failed">✖ Failed</span>2 differences<span class="when">ran 14:28:38 · 1 ms</span></h2>
+          <p class="desc">Shows the differences of a test that fails</p>
+          <dl class="facts">
+            <dt>Pipeline</dt><dd>${icon(I.table, 13)}<a href="#" class="mono">orders</a><span class="muted">pipelines/orders.pipeline.yaml</span></dd>
+            <dt>Test data</dt><dd><b class="mono">read</b><span class="muted">← 3 records in this file</span></dd>
+            <dt>Not run</dt><dd><b class="mono">write</b><span class="muted">csv.output writes nothing in a test; its records are compared</span></dd>
+          </dl>
+        </div>
+        <div class="acts"><button class="btn new">${icon(I.accept, 13)}Accept actual…</button></div>
+      </div>
+      <div class="sec">
+        <h3>${tile("files", "table", 22)}<span class="mono">write</span><span class="muted" style="font-weight:400;font-size:var(--rn-text-2xs)">records that reach the transform · order: exact</span>
+          <span class="sum">1 expected · 2 actual · 1 differs · 1 not expected</span></h3>
+        ${table}
+      </div>
+      <details class="log"><summary>${icon(I.log, 13)}Log of the run<span class="sum">7 lines</span></summary></details>
+    </div></div>`;
+  }
+
+  // ---------- Result of a workflow test ----------
+  if (state === "workflow") {
+    const X = [0, 216, 432];
+    const nodes = node(X[0], 64, "start", "core.start", "flow", "start", { marker: "succeeded" }) +
+      node(X[1], 64, "fetch", "http.request", "net", "net", { cls: "mocked", marker: "mock", flag: '<span class="flag mock">mock: status 200, 1 order</span>' }) +
+      node(X[2], 0, "many", "core.log", "out", "log", { cls: "skipped expected", marker: "skipped", flag: '<span class="flag fail">✖ expected to run</span>' }) +
+      node(X[2], 128, "few", "core.log", "out", "log", { marker: "succeeded" });
+    const edges = link(X[0], 64, X[1], 64) + link(X[1], 64, X[2], 0, "skipped") + link(X[1], 64, X[2], 128);
+    view.innerHTML = `<div class="result"><div class="rwrap">
+      <div class="summary">
+        <div>
+          <h2><span class="st failed">✖ Failed</span>2 differences<span class="when">ran 14:28:38 · 2 ms</span></h2>
+          <p class="desc">Shows the differences of a workflow test that fails</p>
+          <dl class="facts">
+            <dt>Workflow</dt><dd>${icon(I.wf, 13)}<a href="#" class="mono">open-orders</a><span class="muted">workflows/open-orders.workflow.yaml</span></dd>
+            <dt>Mocks</dt><dd><b class="mono">fetch</b><span class="src mock">mock</span><span class="muted">does not send the request; gives the output of the test</span></dd>
+          </dl>
+        </div>
+        <div class="acts"><button class="btn new">${icon(I.accept, 13)}Accept actual…</button></div>
+      </div>
+      <div class="sec"><h3>Status<span class="sum">expected success (default)</span></h3>
+        <span class="st small passed">✔ succeeded</span> <span class="muted" style="margin-left:6px">as expected</span></div>
+      <div class="sec"><h3>Outputs<span class="sum">1 compared · 1 differs</span></h3>
+        <table class="otable"><thead><tr><th></th><th>Name</th><th>Expected</th><th>Actual</th></tr></thead><tbody>
+          <tr class="diff"><td class="mark fail-c" title="Differs">≠</td><td>OPEN</td><td>2</td><td class="act-c">1</td></tr></tbody></table></div>
+      <div class="sec"><h3>Path<span class="sum">ran: many · skipped: – · 1 differs</span></h3>
+        <div class="canvas mini"><div class="stage" style="transform:translate(28px,22px) scale(.82);transform-origin:0 0">
+          <svg class="edges" width="700" height="200">${edges}</svg>${nodes}</div>
+          <div class="canvas-legend"><span><i class="dot succeeded">✓</i>ran</span><span><i class="dot skipped">–</i>skipped</span><span><i class="dot mock">M</i>mock</span></div></div>
+        <div class="info"><span class="sym">i</span><span>Steps the test does not name under <span class="mono">ran</span> or <span class="mono">skipped</span> (here <b class="mono">few</b>) are shown, not compared. Click a step to see its data (E23).</span></div></div>
+      <details class="log" open><summary>${icon(I.log, 13)}Log of the run<span class="sum">4 lines</span></summary>
+        ${logLines([["321", 'workflow "open-orders" started'], ["322", "[few] 1 open orders"], ["322", "output OPEN = 1"], ["322", 'workflow "open-orders" succeeded in 0s']])}</details>
+    </div></div>`;
+  }
+
+  // ---------- Accept actual: the change before it is written ----------
+  if (state === "accept") {
+    const k = s => `<span class="k">${s}</span>`;
+    const lines = [["", 0, `${k("pipeline")}: orders`], ["", 0, `${k("inputs")}:`], ["c", 0, "  … read: 3 records (unchanged)"], ["", 15, `${k("expect")}:`], ["", 16, `  ${k("write")}:`],
+      ["", 17, `    ${k("records")}:`], ["del", 18, `      - { ${k("nr")}: 2, ${k("customer")}: Bob, ${k("amount")}: 150, ${k("gross")}: 180 }`],
+      ["add", 18, `      - { ${k("nr")}: 2, ${k("customer")}: Bob, ${k("amount")}: 150, ${k("gross")}: 178.5 }`],
+      ["add", 19, `      - { ${k("nr")}: 4, ${k("customer")}: Dee, ${k("amount")}: 100, ${k("gross")}: 119 }`]];
+    const yaml = `<div class="yaml" style="max-height:260px">${lines.map(([c, n, t]) => `<div class="yl ${c === "c" ? "" : c}"><span class="n">${n || "⋮"}</span><span class="${c === "c" ? "c" : ""}">${t}</span></div>`).join("")}</div>`;
+    document.getElementById("app").insertAdjacentHTML("beforeend", `<div class="scrim"><div class="dialog" role="dialog" aria-label="Accept actual records">
+      <div class="dh"><h2>${icon(I.accept, 18)}Accept actual records</h2>
+        <p class="intro">The records that reached <b class="mono">write</b> become the expected ones, as with <span class="mono">runnel test --update</span>. Comments and the other lines of the file stay.</p></div>
+      <div class="ftabs"><span class="t2 active">${icon(I.flask, 13)}wrong-gross.test.yaml<span class="muted" style="font-size:10px">records under expect.write</span></span></div>
+      ${yaml}
+      <label class="check"><span class="box on">✓</span><span>Run the test again afterwards<small>It should pass; differences that cannot be written (e.g. a different status) stay.</small></span></label>
+      <div class="foot"><small>Changes 1 file. The open tab has no unsaved changes.</small><span class="spacer"></span>
+        <button class="btn">Cancel</button><button class="btn primary">Accept</button></div></div></div>`);
+  }
+
+  // ---------- The tab "Tests" in the bottom panel of a pipeline ----------
+  if (state === "list") {
+    const X = [0, 216, 432, 648];
+    const nodes = node(X[0], 0, "read", "csv.input", "files", "table") + node(X[1], 0, "large", "core.filter", "flow", "filter") +
+      node(X[2], 0, "gross", "core.calculate", "calc", "calc") + node(X[3], 0, "write", "csv.output", "files", "table");
+    const edges = link(X[0], 0, X[1], 0) + link(X[1], 0, X[2], 0) + link(X[2], 0, X[3], 0);
+    const trow = (st, f, kind, target, d, first, o = "") => `<div class="trow ${o}"><span>${st}</span><span class="f">${icon(I.flask, 13)}${f}</span>
+      <span class="tg">${icon(kind === "pipeline" ? I.table : I.wf, 12)}${kind} ${target}</span><span class="d">${d}</span><span class="first">${first}</span></div>`;
+    const P = '<span class="st small passed">✔ Passed</span>', F = '<span class="st small failed">✖ Failed</span>', R = '<span class="st small running"><i class="spin"></i>Running</span>';
+    view.innerHTML = `<div class="work">
+      <div class="canvas full"><div class="stage" style="transform:translate(60px,90px) scale(.9);transform-origin:0 0"><svg class="edges" width="900" height="80">${edges}</svg>${nodes}</div></div>
+      <div class="bottom">
+        <div class="tabs2"><span class="t2">Problems</span><span class="t2">Log</span><span class="t2">Preview</span>
+          <span class="t2 active new">${icon(I.flask, 13)}Tests <span class="n fail-c">✖ 1</span></span></div>
+        <div class="ttool"><button class="btn small new">${icon(I.play, 12)}Run all</button>
+          <div class="segmented"><button aria-pressed="true">This pipeline · 3</button><button aria-pressed="false">All · 6</button></div>
+          <span class="sum">2 passed · 1 failed · 14:29:02</span><span class="spacer"></span><button class="btn small ghost">${icon(I.plus, 12)}New test…</button></div>
+        <div class="tlist">
+          <div class="trow head"><span>Result</span><span>Test</span><span>Runs</span><span style="text-align:right">Time</span><span>First difference</span></div>
+          ${trow(P, "large-orders.test.yaml", "pipeline", "orders", "3 ms", '<span class="muted">Keeps orders from 100 and adds the gross amount</span>')}
+          ${trow(P, "read-file.test.yaml", "pipeline", "orders", "1 ms", '<span class="muted">A lower minimum keeps one more order</span>')}
+          ${trow(F, "wrong-gross.test.yaml", "pipeline", "orders", "1 ms", 'write row 1 field gross: expected 180, got 178.5 <span class="muted">· +1 more</span>', "hover")}
+        </div>
+      </div></div>`;
+    // The explorer: run the tests of a folder from its context menu.
+    side.insertAdjacentHTML("beforeend", `<div class="ctxmenu" style="left:130px;top:188px">
+      <div class="on new">${icon(I.play)}Run tests in folder</div><div>${icon(I.plus)}New file…</div><div>${icon(I.folder)}New folder…</div><hr><div>Rename…</div></div>`);
+  }
+
+  // ---------- A test that cannot run ----------
+  if (state === "error") {
+    const k = s => `<span class="k">${s}</span>`;
+    const lines = [[1, `${k("kind")}: Test`], [2, `${k("apiVersion")}: runnel/v1`], [3, `${k("workflow")}: daily-report`], [4, `${k("mocks")}:`], [5, `  ${k("query")}:`],
+      [6, `    ${k("output")}: { ${k("rows")}: 12 }`], [7, `${k("expect")}:`], [8, `  ${k("ran")}: [mail]`]];
+    view.innerHTML = `<div class="result"><div class="rwrap">
+      <div class="summary">
+        <div>
+          <h2><span class="st error">! Error</span>The test did not run<span class="when">14:31:10</span></h2>
+          <p class="desc">Mails the daily report</p>
+          <dl class="facts">
+            <dt>Workflow</dt><dd>${icon(I.wf, 13)}<a href="#" class="mono">daily-report</a><span class="muted">workflows/daily-report.workflow.yaml</span></dd>
+            <dt>Mocks</dt><dd><b class="mono">query</b><span class="src mock">mock</span></dd>
+          </dl>
+        </div>
+        <div class="acts"><button class="btn dim">${icon(I.accept, 13)}Accept actual…</button></div>
+      </div>
+      <div class="errbox"><span class="sym">!</span><div>
+        <b>Step <span class="mono">mail</span> (mail.send) reaches outside and has no mock</b>
+        <span>A test does not send mail. Add a mock for <span class="mono">mail</span>, or name it under <span class="mono">allowExternal</span> to really send it.</span>
+        <div class="where">tests/daily-report.test.yaml:4:1</div>
+        <div class="acts"><button class="btn small">${icon(I.code, 12)}Show in YAML</button><a href="#" style="font-size:var(--rn-text-2xs);align-self:center">Open the step in daily-report</a></div>
+      </div></div>
+      <div class="sec" style="margin-top:18px"><h3>${icon(I.code, 14)}tests/daily-report.test.yaml<span class="sum">nothing was compared</span></h3>
+        <div class="yaml" style="border:1px solid var(--border);border-radius:var(--rn-radius-md)">${lines.map(([n, t]) => `<div class="yl ${n === 4 ? "err" : ""}"><span class="n">${n}</span><span>${t}</span></div>`).join("")}</div></div>
+    </div></div>`;
+  }
+
+  // ---------- Status bar ----------
+  const status = { pipeline: "Test · pipeline orders · ✖ failed", accept: "Test · pipeline orders · ✖ failed", workflow: "Test · workflow open-orders · ✖ failed",
+    list: "Pipeline · 4 transforms · 3 tests", error: "Test · workflow daily-report · ! error" }[state];
+  document.getElementById("status").innerHTML = `<span class="ok">● Connected</span><span class="mono" style="font-size:11px">127.0.0.1:7300</span>` +
+    `<span>${status}</span><span class="spacer"></span><span>Runnel v1.1.0-dev</span>`;
+</script>
+</body>
+</html>
