@@ -13,7 +13,7 @@ import (
 func newSchemaCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "schema <kind>",
-		Short: "Print the JSON Schema of a file kind (project, environment, trigger)",
+		Short: "Print the JSON Schema of a file kind (project, environment, trigger, test …)",
 		Long: "Prints the JSON Schema of a file kind: its fields with type, description, allowed\n" +
 			"values and defaults, as the editor and the server (/api/v1/schemas/<kind>) use it.\n" +
 			"Editors with JSON Schema support for YAML can use it, e.g. VS Code with a line\n" +

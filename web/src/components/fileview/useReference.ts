@@ -28,7 +28,7 @@ export function useReference(opts: {
 }): AssistContext {
   const { path, active, fileKind, graphKind, doc, docRef, environments, onReference, request, flushTyping, setText, showInYAML } = opts;
   const refKind =
-    fileKind === "project" || fileKind === "environment" || fileKind === "trigger" || fileKind === "connection" ? fileKind : null;
+    fileKind === "project" || fileKind === "environment" || fileKind === "trigger" || fileKind === "connection" || fileKind === "test" ? fileKind : null;
   const refSchema = useSchema(refKind);
   const catalog = useCatalog(graphKind ?? "workflow");
   // Workflows and pipelines are named by name (ADR 0032): offered for workflow:, pipeline: and onError:.

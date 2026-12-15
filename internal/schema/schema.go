@@ -294,11 +294,19 @@ func forType(t reflect.Type, path string, seen []reflect.Type, tag string) (*Sch
 func forStruct(t reflect.Type, path string, seen []reflect.Type, tag string) (*Schema, error) {
 	s := &Schema{Type: "object", AdditionalProperties: false}
 	for _, f := range fieldsBy(t, tag) {
+		if f.inline {
+			values, err := forType(f.typ.Elem(), path+"{}", seen, tag)
+			if err != nil {
+				return nil, err
+			}
+			s.AdditionalProperties = values
+			continue
+		}
 		fieldPath := join(path, f.name)
 		if f.options.err != nil {
 			return nil, fmt.Errorf("%s: %w", describe(fieldPath), f.options.err)
 		}
-		fs, err := forType(f.typ, fieldPath, seen, tag)
+		fs, err := forType(schemaType(t, f), fieldPath, seen, tag)
 		if err != nil {
 			return nil, err
 		}
@@ -414,6 +422,29 @@ type field struct {
 	doc     string
 	typ     reflect.Type
 	options options
+	// inline marks a map with the tag ",inline": its keys are further fields of the
+	// mapping, their values of the type of the map (additionalProperties).
+	inline bool
+}
+
+// Types is implemented by a struct with fields of type any whose shape is known:
+// the value of a field name is a struct that describes the field in the schema, e.g.
+// expect: of a test file (S117c). Reading the file still decodes into the field itself.
+type Types interface {
+	SchemaTypes() map[string]any
+}
+
+// schemaType returns the type that describes field f of struct t in the schema.
+func schemaType(t reflect.Type, f field) reflect.Type {
+	if f.typ.Kind() != reflect.Interface {
+		return f.typ
+	}
+	if st, ok := reflect.TypeAssert[Types](reflect.Zero(t)); ok {
+		if v, ok := st.SchemaTypes()[f.name]; ok {
+			return reflect.TypeOf(v)
+		}
+	}
+	return f.typ
 }
 
 type options struct {
@@ -438,7 +469,11 @@ func fields(t reflect.Type) []field { return fieldsBy(t, "json") }
 func fieldsBy(t reflect.Type, tag string) []field {
 	var out []field
 	for f := range t.Fields() {
-		name, _, _ := strings.Cut(f.Tag.Get(tag), ",")
+		name, opts, _ := strings.Cut(f.Tag.Get(tag), ",")
+		if name == "" && opts == "inline" && f.Type.Kind() == reflect.Map && f.Type.Key().Kind() == reflect.String {
+			out = append(out, field{typ: f.Type, inline: true})
+			continue
+		}
 		if f.Anonymous && name == "" {
 			et := f.Type
 			if et.Kind() == reflect.Pointer {

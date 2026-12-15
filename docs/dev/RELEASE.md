@@ -28,7 +28,7 @@ in `internal/cli/testdata/contract/`:
 |---|---|
 | `catalog.golden.json` | `runnel catalog --json` (wie `runnel-catalog.json` im Release und `GET /api/v1/catalog`) |
 | `catalog-expressions.golden.json` | `runnel catalog --expressions --json` (wie `runnel-expressions.json`) |
-| `schema-project.golden.json`, `schema-environment.golden.json`, `schema-trigger.golden.json`, `schema-connection.golden.json`, `schema-plugin.golden.json` | `runnel schema <art>` |
+| `schema-project.golden.json`, `schema-environment.golden.json`, `schema-trigger.golden.json`, `schema-connection.golden.json`, `schema-plugin.golden.json`, `schema-test.golden.json` | `runnel schema <art>` |
 | `cli-run.golden.json`, `cli-run-not-started.golden.json` | `runnel run --json` (Lauf beendet bzw. nicht gestartet) |
 | `cli-runs.golden.json`, `cli-runs-detail.golden.json` | `runnel runs --json` und `runnel runs --json <id>` |
 | `cli-health.golden.json` | `runnel health --json` (wie `GET /api/v1/health`) |

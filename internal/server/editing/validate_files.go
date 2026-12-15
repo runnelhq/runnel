@@ -6,12 +6,14 @@ import (
 
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/testrun"
 	"github.com/runnelhq/runnel/internal/triggers"
 )
 
-// validateText checks project.yaml, an environment or a trigger file from the text in the
-// editor (E10), like "runnel validate": fields and, for a trigger, its target, environment
-// and parameters against the project and its name against the other trigger files.
+// validateText checks project.yaml, an environment, a trigger, a connection, a plugin or a
+// test file from the text in the editor (E10, S117c), like "runnel validate": fields and, for
+// a trigger, its target, environment and parameters against the project, for a test its
+// target, IDs and files; and its name against the other files of its kind.
 func (api *API) validateText(kind, name string, data []byte) (model.Errors, error) {
 	blocks := api.blocks()
 	diags, err := api.validateKind(kind, name, data, blocks)
@@ -47,6 +49,11 @@ func (api *API) validateKind(kind, name string, data []byte, blocks *model.Block
 		}
 	case "plugin":
 		_, err = model.ReadPlugin(name, data)
+	case "test":
+		var t *model.Test
+		if t, err = model.ParseTest(name, data); err == nil {
+			return testrun.Check(t, blocks, api.Transforms), nil
+		}
 	case "trigger":
 		var t *model.Trigger
 		if t, err = model.ParseTrigger(name, data); err == nil {

@@ -205,6 +205,24 @@ test.describe("other files of the project", () => {
     }
   });
 
+  // Tests (S117c): edited as text and checked against their target like runnel validate.
+  test("edits a test and checks the steps it names", async ({ page, request }) => {
+    const url = "/api/v1/files/tests/e2e.test.yaml";
+    await request.put(url, { headers: { "If-Match": "*" }, data: "kind: Test\napiVersion: runnel/v1\nworkflow: hello\nexpect:\n  ran: [greet]\n" });
+    try {
+      await page.goto("/");
+      await page.getByRole("tree").getByText("e2e.test.yaml", { exact: true }).click();
+      await expect(page.getByTestId("kind")).toHaveText("Test");
+      await expect(page.getByText("Read-only")).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Reference" }).getByTestId("field-workflow")).toContainText("✓ line 3");
+      await retype(page, "ran: [greet]", "greet]".length, "nope]");
+      await expect(page.getByTestId("error-count")).toHaveText("✖ 1");
+      await expect(page.locator(".ry-tooltip")).toContainText('no step "nope"');
+    } finally {
+      await request.delete(url);
+    }
+  });
+
   test("other files stay read-only", async ({ page, request }) => {
     await request.put("/api/v1/files/notes.txt", { headers: { "If-Match": "*" }, data: "notes\n" });
     await page.goto("/");

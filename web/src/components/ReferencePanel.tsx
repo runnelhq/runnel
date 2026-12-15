@@ -31,7 +31,7 @@ export type ReferenceAction =
   | { op: "addVariable"; path: string; name: string };
 
 /**
- * Lower part of the sidebar for project.yaml, environments and triggers (mockup E18):
+ * Lower part of the sidebar for project.yaml, environments, triggers, connections and tests (mockup E18):
  * "Fields" of the file kind from its schema (S58) with Insert, and for project.yaml and
  * environments "Variables" – every ${…} of the project, where it is set and where it is
  * missing (E18a).
@@ -42,7 +42,8 @@ export function ReferencePanel(props: {
   onAction: (a: ReferenceAction) => void;
 }) {
   const { target } = props;
-  const hasVariables = target.kind !== "trigger";
+  // Tests (S117c) name values directly: ${…} has no meaning there.
+  const hasVariables = target.kind !== "trigger" && target.kind !== "test";
   // Environments open with Variables, project.yaml with Fields (decision for mockup E18).
   const [tab, setTab] = useState<"fields" | "variables">(target.kind === "environment" ? "variables" : "fields");
   useEffect(() => setTab(target.kind === "environment" ? "variables" : "fields"), [target.path, target.kind]);
@@ -87,6 +88,15 @@ interface Field {
   schema: Schema;
   required: boolean;
 }
+
+/** The name of the group of the fields of the file itself. */
+const groupName: Record<ReferenceKind, string> = {
+  trigger: "All triggers",
+  project: "project.yaml",
+  connection: "Connection",
+  environment: "Environment",
+  test: "Test",
+};
 
 function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction) => void }) {
   const { target } = props;
@@ -139,8 +149,7 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
     }
     const q = query.trim().toLowerCase();
     const match = (f: Field) => !q || f.key.toLowerCase().includes(q) || (f.schema.description ?? "").toLowerCase().includes(q);
-    const name =
-      target.kind === "trigger" ? "All triggers" : target.kind === "project" ? "project.yaml" : target.kind === "connection" ? "Connection" : "Environment";
+    const name = groupName[target.kind];
     const out: { name: string; fields: Field[]; closed?: boolean }[] = [{ name, fields: top.filter(match) }];
     if (target.kind === "trigger") {
       if (triggerType) out.push({ name: `with: for ${triggerType}`, fields: typed.filter(match) });

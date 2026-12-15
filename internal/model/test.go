@@ -90,7 +90,7 @@ type TestData struct {
 
 // TestMock is the fixed result of a step of a workflow: an output or an error.
 type TestMock struct {
-	Output any    `yaml:"output,omitempty" json:"output,omitempty" doc:"Value the step gives as results.<id>.output"`
+	Output any    `yaml:"output,omitempty" json:"output,omitempty" doc:"Value the step gives as its output"`
 	Error  string `yaml:"error,omitempty" json:"error,omitempty" doc:"The step fails with this text"`
 
 	// HasOutput is set when the field output is given, also as null.

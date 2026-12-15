@@ -22,6 +22,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   (`ran`) oder übersprungen wurden (`skipped`). Schritte, die nach außen wirken, brauchen einen Mock oder
   `allowExternal`. `runnel test --update` schreibt Outputs mit Unterschieden als feste Werte in die Testdatei.
   Beispiel: `examples/tests/workflows/open-orders.workflow.yaml` (ADR 0033, #710, #711).
+- **Testdateien im Editor:** `runnel schema test` gibt das JSON Schema der Testdatei aus (auch für VS Code). Der
+  Editor öffnet `<name>.test.yaml` im YAML-Editor mit Vervollständigung, Hover und Reference und prüft sie beim
+  Tippen wie `runnel validate` – Meldungen an der Zeile und unter Problems (#632).
 - **Merkmal `external` im Katalog:** `runnel catalog --json` und `/catalog` kennzeichnen Actions und Transforms, die
   nach außen wirken (Dateien, Netz, Datenbanken, Programme), mit `"external": true`, Quellen aus einer Datei mit
   `"fileSource": true`. Plugins können in `describe` `"external": false` angeben; ohne Angabe gelten ihre Typen als

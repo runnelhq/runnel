@@ -12,7 +12,7 @@ export interface Entry {
 }
 
 /** Kinds of files; documents (.md) and images since E17. */
-export type FileKind = "workflow" | "pipeline" | "project" | "environment" | "trigger" | "connection" | "plugin" | "action" | "document" | "image" | "binary" | "runs" | "other";
+export type FileKind = "workflow" | "pipeline" | "project" | "environment" | "trigger" | "connection" | "plugin" | "action" | "test" | "document" | "image" | "binary" | "runs" | "other";
 
 /** Error of the file API with its HTTP status (404: file not found). */
 export class APIError extends Error {
@@ -254,6 +254,7 @@ export function kindOf(path: string): FileKind {
   const block = blockKindOf(path);
   if (block) return block;
   if (path === "project.yaml") return "project";
+  if (isTest(path)) return "test";
   if (/\.md$/i.test(path)) return "document";
   if (isImage(path)) return "image";
   if (isBinary(path)) return "binary";
@@ -269,6 +270,7 @@ export const kindLabel: Record<FileKind, string> = {
   connection: "Connection",
   plugin: "Plugin",
   action: "Composite action",
+  test: "Test",
   document: "Document",
   image: "Image",
   binary: "Binary file",
@@ -288,6 +290,12 @@ export const isImage = (path: string) => /\.(png|jpe?g|gif|webp|svg)$/i.test(pat
  */
 export const isBinary = (path: string) =>
   /\.(exe|dll|so|dylib|bin|msi|com|sys|zip|7z|gz|tgz|tar|rar|jar|class|pyc|db|sqlite3?|mdb|accdb|xlsx|xls|xlsm|docx|doc|pptx|pdf)$/i.test(path);
+
+/** Test files (ADR 0033): <name>.test.yaml anywhere in the project, as the server's fileKind "test". */
+export const isTest = (path: string) => {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  return base.length > ".test.yaml".length && base.endsWith(".test.yaml");
+};
 
 export const isYAML = (path: string) => /\.ya?ml$/i.test(path);
 
