@@ -37,9 +37,38 @@
           "message": "pipeline \"orders\" has no transform \"read\""
         }
       ]
+    },
+    {
+      "file": "tests/large.test.yaml",
+      "name": "large",
+      "target": {
+        "kind": "pipeline",
+        "name": "orders"
+      },
+      "status": "failed",
+      "durationMs": 80,
+      "diffs": [
+        {
+          "transform": "write",
+          "row": 1,
+          "kind": "missing record",
+          "expected": {
+            "nr": 1
+          },
+          "got": null
+        }
+      ],
+      "diffCount": 1,
+      "updated": [
+        {
+          "transform": "write",
+          "file": "tests/data/large.csv"
+        }
+      ]
     }
   ],
   "passed": 1,
-  "failed": 1,
-  "errors": 1
+  "failed": 2,
+  "errors": 1,
+  "updated": 1
 }

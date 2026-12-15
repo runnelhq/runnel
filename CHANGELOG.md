@@ -14,6 +14,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Transforms unter `expect` werden mit den erwarteten verglichen – mit Reihenfolge, Toleranz und ignorierten Feldern.
   Die Ausgabe nennt je Unterschied Transform, Zeile und Feld; `--json` für CI, Exit-Code 1 bei einem gescheiterten Test.
   `runnel validate` prüft Testdateien mit (Ziel, IDs, Dateien). Beispiel: `examples/tests` (ADR 0033, #703).
+  `runnel test --update` schreibt, was gescheiterte Tests erhalten haben, als neue Erwartung: in die CSV- oder
+  JSON-Datei unter `file` (im selben Format) bzw. in `records` der Testdatei; Tests, die vor dem Vergleich scheitern,
+  schreiben nichts (#704).
 - **Merkmal `external` im Katalog:** `runnel catalog --json` und `/catalog` kennzeichnen Actions und Transforms, die
   nach außen wirken (Dateien, Netz, Datenbanken, Programme), mit `"external": true`, Quellen aus einer Datei mit
   `"fileSource": true`. Plugins können in `describe` `"external": false` angeben; ohne Angabe gelten ihre Typen als

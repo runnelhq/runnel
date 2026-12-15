@@ -35,6 +35,7 @@ type testOptions struct {
 	env     string
 	verbose bool
 	json    bool
+	update  bool
 }
 
 func newTestCommand() *cobra.Command {
@@ -50,7 +51,12 @@ func newTestCommand() *cobra.Command {
 			"--environment overrides the environment of every test.\n\n" +
 			"The log of a run is shown for tests that did not pass, and with -v for all.\n" +
 			"--json prints the results as one JSON object on stdout and the logs on stderr.\n\n" +
-			"Exit codes: 0 all tests passed, 1 a test failed or could not run,\n" +
+			"--update writes the records a failed test got as its new expectation: into the file\n" +
+			"under file (CSV or JSON, as before) or into records of the test file, whose other\n" +
+			"lines and comments stay. Only transforms with differences are written; a test that\n" +
+			"fails before the comparison writes nothing. Check the changes before you keep them.\n\n" +
+			"Exit codes: 0 all tests passed (with --update: or were updated), 1 a test failed or\n" +
+			"could not run,\n" +
 			"2 nothing tested (invalid arguments, a path that does not exist, no test files found).",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -60,6 +66,7 @@ func newTestCommand() *cobra.Command {
 	cmd.Flags().StringVar(&opts.env, "environment", "", "environment of the project for all tests")
 	cmd.Flags().BoolVarP(&opts.verbose, "verbose", "v", false, "show the log of every test, with every transform start and end")
 	cmd.Flags().BoolVar(&opts.json, "json", false, "print the results as JSON on stdout and the logs on stderr")
+	cmd.Flags().BoolVar(&opts.update, "update", false, "write what failed tests got as their new expectation")
 	return cmd
 }
 
@@ -106,6 +113,8 @@ type testOutcome struct {
 	Problems   []runProblem   `json:"problems,omitempty"`
 	Diffs      []testrun.Diff `json:"diffs,omitempty"`
 	DiffCount  int            `json:"diffCount,omitempty"`
+	// Updated are the expectations --update wrote.
+	Updated []testrun.Updated `json:"updated,omitempty"`
 }
 
 type testTarget struct {
@@ -119,6 +128,8 @@ type testReport struct {
 	Passed int           `json:"passed"`
 	Failed int           `json:"failed"`
 	Errors int           `json:"errors"`
+	// Updated counts the failed tests whose expectations --update wrote.
+	Updated int `json:"updated"`
 }
 
 // runTests runs the tests below the path of args. A test that did not pass ends with
@@ -148,6 +159,9 @@ func runTests(ctx context.Context, out, errOut io.Writer, args []string, opts te
 			report.Passed++
 		case testrun.Failed:
 			report.Failed++
+			if len(o.Updated) > 0 {
+				report.Updated++
+			}
 		default:
 			report.Errors++
 		}
@@ -158,12 +172,16 @@ func runTests(ctx context.Context, out, errOut io.Writer, args []string, opts te
 	if opts.json {
 		_ = writeJSON(out, report)
 	} else {
-		_, _ = fmt.Fprintf(out, "%s: %d passed, %d failed, %d with errors\n", plural(len(report.Tests), "test"), report.Passed, report.Failed, report.Errors)
+		updated := ""
+		if opts.update {
+			updated = fmt.Sprintf(", %d updated", report.Updated)
+		}
+		_, _ = fmt.Fprintf(out, "%s: %d passed, %d failed, %d with errors%s\n", plural(len(report.Tests), "test"), report.Passed, report.Failed, report.Errors, updated)
 	}
 	switch {
 	case ctx.Err() != nil:
 		return errExitCode(ExitCancelled)
-	case report.Failed+report.Errors > 0:
+	case report.Failed-report.Updated+report.Errors > 0:
 		return errExitCode(1)
 	}
 	return nil
@@ -203,7 +221,7 @@ func findTests(path string) ([]string, error) {
 func runTest(ctx context.Context, out io.Writer, file string, opts testOptions) testOutcome {
 	o := testOutcome{File: filepath.ToSlash(file), Status: testrun.Error}
 	var log bytes.Buffer
-	res, t := execTest(ctx, &log, file, opts)
+	res, t, root := execTest(ctx, &log, file, opts)
 	if t != nil {
 		kind, name := t.Target()
 		o.Name, o.Target = t.Name, &testTarget{Kind: model.KindWord(kind), Name: name}
@@ -212,8 +230,23 @@ func runTest(ctx context.Context, out io.Writer, file string, opts testOptions) 
 	if res.Err != nil {
 		o.Error, o.Problems = testError(res.Err)
 	}
+	notUpdated := ""
+	if opts.update && res.Status == testrun.Failed {
+		var err error
+		o.Updated, err = testrun.Update(t, res, root, file)
+		switch {
+		case !res.Compared():
+			notUpdated = "not updated: the test failed before the comparison"
+		case err != nil:
+			// Written are only the expectations in Updated; the test stays failed.
+			o.Status, o.Error = testrun.Error, "--update: "+err.Error()
+		}
+	}
 	if !opts.json {
 		printOutcome(out, o, res.Duration)
+		if notUpdated != "" {
+			_, _ = fmt.Fprintf(out, "  %s\n", notUpdated)
+		}
 	}
 	if opts.verbose || o.Status != testrun.Passed {
 		_, _ = log.WriteTo(out)
@@ -222,29 +255,31 @@ func runTest(ctx context.Context, out io.Writer, file string, opts testOptions) 
 }
 
 // execTest reads the test and runs it in its project; t is nil if it cannot be read.
-func execTest(ctx context.Context, log io.Writer, file string, opts testOptions) (testrun.Result, *model.Test) {
+// root is the project folder as passed to the run.
+func execTest(ctx context.Context, log io.Writer, file string, opts testOptions) (res testrun.Result, t *model.Test, root string) {
 	t, err := model.LoadTest(file)
 	if err != nil {
-		return testrun.Result{Status: testrun.Error, Err: err}, nil
+		return testrun.Result{Status: testrun.Error, Err: err}, nil, ""
 	}
-	root, found, err := model.FindProjectDir(filepath.Dir(file))
+	dir, found, err := model.FindProjectDir(filepath.Dir(file))
 	switch {
 	case err != nil:
-		return testrun.Result{Status: testrun.Error, Err: err}, t
+		return testrun.Result{Status: testrun.Error, Err: err}, t, ""
 	case !found:
-		return testrun.Result{Status: testrun.Error, Err: fmt.Errorf("a test needs a project: no %s in its folder or above", model.ProjectFile)}, t
+		return testrun.Result{Status: testrun.Error, Err: fmt.Errorf("a test needs a project: no %s in its folder or above", model.ProjectFile)}, t, ""
 	}
 	kind, name := t.Target()
 	if kind != model.KindPipeline {
-		return testrun.Result{Status: testrun.Error, Err: errors.New("tests of workflows are not supported yet")}, t
+		return testrun.Result{Status: testrun.Error, Err: errors.New("tests of workflows are not supported yet")}, t, ""
 	}
 	rl, err := newRunLogger(log, runOptions{verbose: opts.verbose, log: logOptions{level: "info", format: logfile.FormatText}}, name, nil)
 	if err != nil {
-		return testrun.Result{Status: testrun.Error, Err: err}, t
+		return testrun.Result{Status: testrun.Error, Err: err}, t, ""
 	}
 	logger := &pipelineLogger{runLogger: *rl}
-	return testrun.Pipeline(ctx, t, testrun.Options{ProjectDir: displayPath(root), Env: opts.env, Registry: transforms.Builtin(),
-		Secrets: userSecrets(), Observer: func(e pipeline.Event) { logger.event(e) }}), t
+	root = displayPath(dir)
+	return testrun.Pipeline(ctx, t, testrun.Options{ProjectDir: root, Env: opts.env, Registry: transforms.Builtin(),
+		Secrets: userSecrets(), Observer: func(e pipeline.Event) { logger.event(e) }}), t, root
 }
 
 // testError returns the text of the error of a test and the problems in files it names.
@@ -294,6 +329,9 @@ func printOutcome(out io.Writer, o testOutcome, d time.Duration) {
 	}
 	if n := o.DiffCount - min(len(o.Diffs), maxTextDiffs); n > 0 {
 		p.printf("  … and %d more (all with --json, up to %d per transform)\n", n, testrun.MaxDiffs)
+	}
+	for _, u := range o.Updated {
+		p.printf("  updated the expectation of %s in %s\n", u.Transform, filepath.ToSlash(u.File))
 	}
 }
 

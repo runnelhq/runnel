@@ -178,6 +178,10 @@ Ausgaben von Runnel (Annahme 1).
   Fuzz-Ziel (`FuzzReadData`).
 - Secrets und Connections werden nur für Transforms aufgelöst, die wirklich laufen (`TestPipelineNoSecrets`); Werte
   in den Unterschieden sind maskiert.
+- `runnel test --update` schreibt nur in den Projektordner, auch über Links nicht hinaus (`os.Root`, temporäre Datei
+  und Umbenennen; eine Testdatei außerhalb ist ein Fehler), und nur nach einem Vergleich: Tests, die vorher scheitern,
+  schreiben nichts (`TestUpdateRejected`, `TestTestUpdate`, `TestTestUpdateOutside`). Werte von Secrets bleiben in den
+  geschriebenen Daten maskiert (`TestUpdateMasked`).
 
 ### 4.10 Daten auf der Platte
 
