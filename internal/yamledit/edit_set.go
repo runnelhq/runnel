@@ -247,6 +247,17 @@ func entryLines(indent, key string, value any) ([]string, error) {
 		return []string{indent + key + ": " + yamlScalar(v)}, nil
 	case rawValue:
 		return []string{indent + key + ": " + string(v)}, nil
+	case []any:
+		// A list of texts, e.g. with.status of an after trigger (S74d), in flow style.
+		items := make([]string, len(v))
+		for i, item := range v {
+			text, ok := item.(string)
+			if !ok {
+				return nil, fmt.Errorf("unsupported value in the list %q: %T", key, item)
+			}
+			items[i] = yamlScalar(text)
+		}
+		return []string{indent + key + ": [" + strings.Join(items, ", ") + "]"}, nil
 	case mappingList:
 		lines := []string{indent + key + ":"}
 		for _, item := range v {

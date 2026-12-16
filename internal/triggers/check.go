@@ -293,8 +293,22 @@ func checkAfter(t *model.Trigger, blocks *model.Blocks, env string) model.Errors
 	if t.Environment != "" && env != "" && t.Environment != env {
 		return nil // starts no runs on this server
 	}
-	if cycle := model.AfterCycle(t, active); cycle != nil {
-		return model.Errors{t.ErrorAt(t.SourceField(), "runs would start each other without end: %s; remove one of the after triggers of this cycle", strings.Join(cycle, " → "))}
+	if cycle, via := model.AfterCycle(t, active); cycle != nil {
+		return model.Errors{t.ErrorAt(t.SourceField(), "runs would start each other without end: %s; remove one of the after triggers of this cycle: %s", strings.Join(cycle, " → "), orList(via))}
 	}
 	return nil
+}
+
+// orList joins names as "a", "a or b" or "a, b or c"; a name that repeats counts once.
+func orList(names []string) string {
+	var list []string
+	for _, n := range names {
+		if !slices.Contains(list, n) {
+			list = append(list, n)
+		}
+	}
+	if len(list) < 2 {
+		return strings.Join(list, "")
+	}
+	return strings.Join(list[:len(list)-1], ", ") + " or " + list[len(list)-1]
 }

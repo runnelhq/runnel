@@ -104,6 +104,8 @@ export function FileView(props: {
   showCall?: (CallView & { seq: number }) | null;
   /** Opens the list of runs filtered by this file. */
   onRunsOf?: (path: string) => void;
+  /** Shows a run in the list of runs, e.g. the run whose end started an after trigger (S74d). */
+  onShowRun?: (id: string) => void;
   /** The remembered view of the tab (mockup E35), and where changes of the view go. */
   initialView?: View;
   onView?: (path: string, view: View) => void;
@@ -385,6 +387,7 @@ export function FileView(props: {
             runEdit={file.runEdit}
             onError={setEditError}
             onOpenFile={props.onOpenFile}
+            onShowRun={props.onShowRun}
           />
         ) : view === "canvas" && settingsKind ? (
           <SettingsForm

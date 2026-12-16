@@ -136,6 +136,43 @@ func TestEditFileTrigger(t *testing.T) {
 	}
 }
 
+// An after trigger (S74d): the states as a list of texts, the run it waits for as one of
+// with.workflow and with.pipeline.
+func TestEditFileAfterTrigger(t *testing.T) {
+	text := "kind: Trigger\napiVersion: runnel/v1\ntype: after\nworkflow: report\nwith:\n  workflow: import # waits\n  status:\n    - failed\n  overlap: skip\n"
+	cases := []struct {
+		f    FileField
+		want string
+	}{
+		{FileField{Field: "with.status", Value: []any{"succeeded", "failed"}}, "  workflow: import # waits\n  status: [succeeded, failed]\n  overlap: skip\n"},
+		{FileField{Field: "with.status", Value: nil}, "  workflow: import # waits\n  overlap: skip\n"},
+		{FileField{Field: "with.pipeline", Value: "count"}, "with:\n  status:\n    - failed\n  overlap: skip\n  pipeline: count\n"},
+		{FileField{Field: "with.workflow", Value: "export"}, "with:\n  workflow: export # waits\n  status:\n"},
+	}
+	for _, c := range cases {
+		out, _, err := EditFile(model.KindTrigger, "triggers/report.trigger.yaml", []byte(text), c.f)
+		if err != nil {
+			t.Fatalf("%+v: %v", c.f, err)
+		}
+		if !strings.Contains(string(out), c.want) {
+			t.Errorf("%+v:\n%s\nwant containing %q", c.f, out, c.want)
+		}
+		if _, err := model.ParseTrigger("triggers/report.trigger.yaml", out); err != nil {
+			t.Errorf("%+v: result: %v", c.f, err)
+		}
+	}
+	// Setting the pipeline when the workflow is the only field under with: keeps with:.
+	out, _, err := EditFile(model.KindTrigger, "triggers/report.trigger.yaml", []byte("kind: Trigger\napiVersion: runnel/v1\ntype: after\nworkflow: report\nwith:\n  workflow: import\n"), FileField{Field: "with.pipeline", Value: "count"})
+	if err != nil || !strings.HasSuffix(string(out), "with:\n  pipeline: count\n") {
+		t.Errorf("only field: %v\n%s", err, out)
+	}
+	for _, v := range []any{[]any{1}, []any{map[string]any{}}} {
+		if _, _, err := EditFile(model.KindTrigger, "triggers/report.trigger.yaml", []byte(text), FileField{Field: "with.status", Value: v}); err == nil || !strings.Contains(err.Error(), "unsupported value") {
+			t.Errorf("%v: %v", v, err)
+		}
+	}
+}
+
 // The forms of environments and project.yaml (E20b): variables and secrets by name, the
 // fields of the project; the name of an environment stays.
 func TestEditFileEnvironmentAndProject(t *testing.T) {

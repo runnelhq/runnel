@@ -52,8 +52,8 @@ func TestCheckAfterTrigger(t *testing.T) {
 		{"ab", afterTrigger("missing", "b", ""), "", `triggers/ab.trigger.yaml:6:13: unknown workflow "missing"`},
 		{"ab", strings.Replace(afterTrigger("a", "b", ""), "  workflow: a", "  pipeline: a", 1), "", `unknown pipeline "a" (a is a workflow)`},
 		// c → a closes the cycle a → b → c → a.
-		{"ca", afterTrigger("c", "a", ""), "", "triggers/ca.trigger.yaml:6:13: runs would start each other without end: workflow c → workflow a → workflow b → workflow c; remove one of the after triggers of this cycle"},
-		{"self", afterTrigger("a", "a", ""), "", "runs would start each other without end: workflow a → workflow a"},
+		{"ca", afterTrigger("c", "a", ""), "", "triggers/ca.trigger.yaml:6:13: runs would start each other without end: workflow c → workflow a → workflow b → workflow c; remove one of the after triggers of this cycle: ca, ab or bc"},
+		{"self", afterTrigger("a", "a", ""), "", "runs would start each other without end: workflow a → workflow a; remove one of the after triggers of this cycle: self"},
 		// The edited content counts, not the file: bc now starts a.
 		{"bc", afterTrigger("b", "a", ""), "", "workflow b → workflow a → workflow b"},
 		// On a server with environment dev a trigger for prod starts nothing, so only
@@ -124,6 +124,19 @@ func TestSchedulerAfter(t *testing.T) {
 	}
 	if !slices.Contains(f.logs, `trigger "done": started workflow two after run r1, run run-1`) {
 		t.Errorf("logs %q", f.logs)
+	}
+	// GET /triggers: the run waited for and the parent of the last start (S74d).
+	for _, info := range s.List() {
+		switch info.Name {
+		case "done":
+			if info.After == nil || info.After.Workflow != "job" || !slices.Equal(info.After.Status, []string{"succeeded"}) || info.Last == nil || info.Last.Parent != "r1" || info.Last.RunID != "run-1" {
+				t.Errorf("done: %+v, after %+v, last %+v", info, info.After, info.Last)
+			}
+		case "failed":
+			if info.After == nil || !slices.Equal(info.After.Status, []string{"failed", "cancelled"}) {
+				t.Errorf("failed: after %+v", info.After)
+			}
+		}
 	}
 	// Another file, or a status the triggers do not wait for: nothing.
 	s.RunEnded(Ended{ID: "r2", Path: "workflows/two.workflow.yaml", Kind: "workflow", Name: "two", Status: "succeeded"})

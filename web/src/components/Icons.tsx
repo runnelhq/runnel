@@ -752,7 +752,10 @@ export const FormIcon = (p: P) => (
   </Icon>
 );
 
-/** Kinds of triggers (mockup E20): calendar (cron), circular arrow (interval), folder with arrow (file), arrow into a box (http). */
+/**
+ * Kinds of triggers (mockup E20): calendar (cron), circular arrow (interval), folder with arrow (file), arrow into a box (http),
+ * a checked box with an arrow (after, mockup S74d).
+ */
 export const TriggerTypeIcon = ({ type, ...p }: P & { type: string }) => (
   <Icon {...p}>
     {type === "cron" ? (
@@ -761,6 +764,11 @@ export const TriggerTypeIcon = ({ type, ...p }: P & { type: string }) => (
       <path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" />
     ) : type === "file" ? (
       <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9.5 13.5L12 16l2.5-2.5" />
+    ) : type === "after" ? (
+      <>
+        <rect x="3" y="7" width="8" height="10" rx="1.5" />
+        <path d="M5.5 12l1.5 1.5 2.5-3M14 12h7M18 9l3 3-3 3" />
+      </>
     ) : (
       <path d="M4 12h11M11 8l4 4-4 4M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
     )}

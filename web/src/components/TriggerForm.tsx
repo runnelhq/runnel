@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { categoryColor, type Schema } from "../catalog";
 import { useReference, type ExprContext } from "../expressions";
 import { blockLabelOf, blocksOf } from "../files";
-import { useForm, useFormChange, useTriggers, type FieldChange, type RunEdit, type TriggerData } from "../forms";
+import { useForm, useFormChange, useTriggers, type FieldChange, type RunEdit, type TriggerData, type TriggersInfo } from "../forms";
 import { useSchema, useVariables } from "../reference";
 import { graphOf, validate, type Parameter, type Problem } from "../workflow";
 import { ChevronIcon, CopyIcon, PauseIcon, TriggerIcon, TriggerTypeIcon } from "./Icons";
@@ -10,6 +10,7 @@ import { explainTriggersOff } from "./StatusBar";
 import { Field, TextInput, inputClass } from "./properties/controls";
 import { SchemaField } from "./properties/SchemaField";
 import { SecretInput } from "./SecretField";
+import { AfterFields, afterSource } from "./TriggerAfter";
 import { SignatureFields, SignatureHelp, signaturePaths } from "./TriggerSignature";
 
 /**
@@ -26,6 +27,7 @@ export const triggerKinds: [type: string, label: string, text: string][] = [
   ["interval", "Interval", "Every few minutes"],
   ["file", "Folder", "New files in a folder"],
   ["http", "HTTP call", "A call to an address"],
+  ["after", "After a run", "When another run ends"],
 ];
 
 const noParams: ExprContext["params"] = [];
@@ -88,8 +90,12 @@ export function TriggerForm(props: {
   runEdit: RunEdit;
   onError: (message: string) => void;
   onOpenFile?: (path: string) => void;
+  /** Shows a run in the list of runs: the run whose end started an after trigger (S74d). */
+  onShowRun?: (id: string) => void;
 }) {
   const { path, text, onError } = props;
+  // The triggers of the server: the state of this one, the chains of after triggers (S74d).
+  const triggers = useTriggers(props.saved);
   const form = useForm(path, text);
   const data = form === undefined ? undefined : (form?.trigger ?? null);
   const [more, setMore] = useState(false);
@@ -197,10 +203,10 @@ export function TriggerForm(props: {
           />
           <span className="font-mono text-[10px]">description</span>
         </label>
-        <ServerState path={path} type={data.type} saved={props.saved} enabled={enabled} />
+        <ServerState path={path} type={data.type} saved={props.saved} enabled={enabled} list={triggers} source={data.type === "after" ? afterSource(data.with) : undefined} onShowRun={props.onShowRun} />
 
         <Section title="When">
-          <div role="radiogroup" aria-label="Type" className="mx-4 mb-3 grid grid-cols-4 gap-2">
+          <div role="radiogroup" aria-label="Type" className="mx-4 mb-3 grid grid-cols-5 gap-2">
             {triggerKinds.map(([t, label, what]) => (
               <TypeCard key={t} type={t} label={label} text={what} checked={t === data.type} onClick={() => t !== data.type && change({ field: "type", value: t })} />
             ))}
@@ -223,7 +229,11 @@ export function TriggerForm(props: {
               </button>
             </div>
           )}
-          {sections.get("When")!.map(fieldOf)}
+          {data.type === "after" ? (
+            <AfterFields data={data} files={props.files} problems={props.problems} triggers={triggers?.triggers ?? null} onChange={change} onOpenFile={props.onOpenFile} />
+          ) : (
+            sections.get("When")!.map(fieldOf)
+          )}
           {data.type === "cron" && data.schedule && <ScheduleReading schedule={data.schedule} />}
           {data.type === "http" && <Address method={String(data.with.method ?? "")} path={String(data.with.path ?? "")} />}
         </Section>
@@ -289,18 +299,37 @@ function TypeCard(props: { type: string; label: string; text: string; checked: b
 
 export { TypeCard as TriggerTypeCard };
 
+const shortId = (id: string) => `${id.slice(0, 5)}…${id.slice(-2)}`;
+
 const dateTime = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-/** Next and last run of the saved trigger on the server (GET /triggers). */
-function ServerState(props: { path: string; type: string; saved: boolean; enabled: boolean }) {
-  const list = useTriggers(props.saved);
+/**
+ * Next and last run of the saved trigger on the server (GET /triggers); for an after trigger
+ * the run it waits for and the run whose end started the last one (mockup S74d).
+ */
+function ServerState(props: {
+  path: string;
+  type: string;
+  saved: boolean;
+  enabled: boolean;
+  list: TriggersInfo | null;
+  source?: { kind: string; name: string };
+  onShowRun?: (id: string) => void;
+}) {
+  const { list, source } = props;
   if (list?.off) return <OffNote http={props.type === "http"} />;
   const t = list?.triggers.find((x) => x.file === props.path);
   let next: React.ReactNode = null;
-  if (!props.saved) next = <span>Next run after saving</span>;
+  if (!props.saved) next = <span>{source ? "Starts after saving" : "Next run after saving"}</span>;
   else if (!props.enabled) next = <span>Disabled: starts no runs</span>;
-  else if (t?.next) {
+  else if (source?.name) {
+    next = (
+      <span>
+        Starts when a run of {source.kind} <b className="font-mono font-semibold text-foreground">{source.name}</b> ends
+      </span>
+    );
+  } else if (t?.next) {
     next = (
       <span>
         Next {t.type === "file" ? "look into the folder" : "run"} <b className="font-semibold text-foreground">{dateTime(t.next)}</b>
@@ -315,8 +344,35 @@ function ServerState(props: { path: string; type: string; saved: boolean; enable
       {last && (
         <span>
           Last run{" "}
-          {last.error ? <span className="font-bold text-destructive">✕</span> : last.skipped ? "skipped" : <span className="font-bold text-success">✓</span>} {dateTime(last.time)}
-          {last.runId && <span className="font-mono"> · {last.runId.slice(0, 5)}…{last.runId.slice(-2)}</span>}
+          {last.error ? (
+            <span className="font-bold text-destructive" title={last.error}>
+              ✕
+            </span>
+          ) : last.skipped ? (
+            "skipped"
+          ) : (
+            <span className="font-bold text-success">✓</span>
+          )}{" "}
+          {dateTime(last.time)}
+          {last.runId && <span className="font-mono"> · {shortId(last.runId)}</span>}
+          {last.parent && (
+            <>
+              {" "}
+              after{" "}
+              {props.onShowRun ? (
+                <button
+                  type="button"
+                  title={`Show run ${last.parent}`}
+                  onClick={() => props.onShowRun!(last.parent!)}
+                  className="cursor-pointer border-0 bg-transparent p-0 font-mono text-2xs text-primary underline underline-offset-2"
+                >
+                  {shortId(last.parent)}
+                </button>
+              ) : (
+                <span className="font-mono">{shortId(last.parent)}</span>
+              )}
+            </>
+          )}
         </span>
       )}
     </div>
@@ -627,7 +683,18 @@ function TargetSection(props: {
             </tbody>
           </table>
         )}
-        {name && <div className="mt-1 text-2xs text-muted-foreground">The parameters of {name}; empty: its default</div>}
+        {name && (
+          <div className="mt-1 text-2xs text-muted-foreground">
+            The parameters of {name}; empty: its default.
+            {data.type === "after" && (
+              <>
+                {" "}
+                In an after trigger <span className="font-mono">{"{{ … }}"}</span> may use <span className="font-mono">trigger.run</span>, the run that ended; with{" "}
+                <b className="font-semibold">Run target now</b> it is <span className="font-mono">nil</span>.
+              </>
+            )}
+          </div>
+        )}
       </div>
     </Section>
   );

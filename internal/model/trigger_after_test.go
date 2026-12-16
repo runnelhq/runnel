@@ -89,40 +89,45 @@ func TestAfterCycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	all := []*Trigger{ab, bc, ca, cron}
-	if got := strings.Join(AfterCycle(ab, all), " → "); got != "workflow a → workflow b → workflow c → workflow a" {
-		t.Errorf("cycle of ab: %s", got)
+	if got, via := AfterCycle(ab, all); strings.Join(got, " → ") != "workflow a → workflow b → workflow c → workflow a" || strings.Join(via, ", ") != "ab, bc, ca" {
+		t.Errorf("cycle of ab: %s by %s", got, via)
 	}
-	if got := strings.Join(AfterCycle(ca, all), " → "); got != "workflow c → workflow a → workflow b → workflow c" {
-		t.Errorf("cycle of ca: %s", got)
+	if got, via := AfterCycle(ca, all); strings.Join(got, " → ") != "workflow c → workflow a → workflow b → workflow c" || strings.Join(via, ", ") != "ca, ab, bc" {
+		t.Errorf("cycle of ca: %s by %s", got, via)
+	}
+	// Of two triggers for one step, the first by name.
+	ab2 := after(t, "aa", "a", "b", true)
+	if _, via := AfterCycle(ca, []*Trigger{ab, ab2, bc, ca}); strings.Join(via, ", ") != "ca, aa, bc" {
+		t.Errorf("two for one step: %s", via)
 	}
 	// A disabled trigger breaks the cycle; a disabled trigger itself is in none.
 	off := after(t, "bc", "b", "c", false)
-	if got := AfterCycle(ab, []*Trigger{ab, off, ca}); got != nil {
+	if got, _ := AfterCycle(ab, []*Trigger{ab, off, ca}); got != nil {
 		t.Errorf("with a disabled trigger: %v", got)
 	}
-	if got := AfterCycle(off, all); got != nil {
+	if got, _ := AfterCycle(off, all); got != nil {
 		t.Errorf("disabled: %v", got)
 	}
 	// t replaces the trigger with its name: the edited file counts, not the saved one.
 	edited := after(t, "ca", "c", "d", true)
-	if got := AfterCycle(edited, all); got != nil {
+	if got, _ := AfterCycle(edited, all); got != nil {
 		t.Errorf("edited: %v", got)
 	}
-	if got := AfterCycle(ab, []*Trigger{ab, bc, edited}); got != nil {
+	if got, _ := AfterCycle(ab, []*Trigger{ab, bc, edited}); got != nil {
 		t.Errorf("with the edited trigger: %v", got)
 	}
 	// A trigger on its own source; other triggers are no cycle.
 	self := after(t, "self", "a", "a", true)
-	if got := strings.Join(AfterCycle(self, nil), " → "); got != "workflow a → workflow a" {
-		t.Errorf("self: %s", got)
+	if got, via := AfterCycle(self, nil); strings.Join(got, " → ") != "workflow a → workflow a" || strings.Join(via, ", ") != "self" {
+		t.Errorf("self: %s by %s", got, via)
 	}
-	if got := AfterCycle(cron, all); got != nil {
+	if got, _ := AfterCycle(cron, all); got != nil {
 		t.Errorf("cron: %v", got)
 	}
 	// Pipelines and workflows of the same name are different.
 	p := after(t, "p", "b", "b", true)
 	p.Workflow, p.Pipeline = "", "b"
-	if got := AfterCycle(p, nil); got != nil {
+	if got, _ := AfterCycle(p, nil); got != nil {
 		t.Errorf("pipeline b after workflow b: %v", got)
 	}
 }

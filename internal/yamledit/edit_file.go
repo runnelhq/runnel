@@ -48,6 +48,21 @@ func (e *editor) removeOtherTargets(field string) {
 	}
 }
 
+// sourceFields name the run an after trigger waits for (ADR 0035): one of them; setting
+// one removes the other (S74d).
+var sourceFields = []string{"with.workflow", "with.pipeline"}
+
+// removeOtherSource removes the field of sourceFields under with: that is not field.
+func (e *editor) removeOtherSource(field string) {
+	other := sourceFields[0]
+	if field == other {
+		other = sourceFields[1]
+	}
+	if kv := keyOf(entries(valueOf(e.top, "with")), strings.TrimPrefix(other, "with.")); kv != nil {
+		e.remove(kv)
+	}
+}
+
 // headFields start every file; a new field of the form goes after them (e.g. a new
 // description after apiVersion), but the form does not set them.
 var headFields = []string{"kind", "apiVersion"}
@@ -109,6 +124,9 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 	}
 	if kind == model.KindTrigger && slices.Contains(targetFields, field) {
 		e.removeOtherTargets(field)
+	}
+	if kind == model.KindTrigger && value != nil && slices.Contains(sourceFields, f.Field) {
+		e.removeOtherSource(f.Field)
 	}
 	res := strings.Join(applyLineEdits(e.lines, e.edits), eol)
 	if strings.HasSuffix(text, "\n") || e.atEnd {
