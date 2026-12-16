@@ -124,6 +124,9 @@ type StartRequest struct {
 	// Chain names the runs of a chain of after triggers before the new run, the first
 	// one first, e.g. ["workflow import", "pipeline load"] (after; MaxChain).
 	Chain []string
+	// TriggerRun is trigger.run in expressions (after, ADR 0035): the data of the run
+	// that started the trigger, for its target and the expressions in its params.
+	TriggerRun map[string]any
 }
 
 // Started is a run that Start has started.

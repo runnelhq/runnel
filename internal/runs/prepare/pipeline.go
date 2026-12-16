@@ -46,6 +46,8 @@ type PipelineSpec struct {
 	Rows []record.Record
 	// Respond answers the waiting caller of an http trigger (http.response, S38c).
 	Respond action.Responder
+	// TriggerRun as in Spec.
+	TriggerRun map[string]any
 	// History: see Spec.History.
 	History string
 	// Secrets: see Spec.Secrets.
@@ -140,6 +142,7 @@ func Pipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 		RunID:       spec.RunID,
 		Rows:        spec.Rows,
 		Respond:     spec.Respond,
+		Trigger:     triggerOf(spec.TriggerRun),
 		BaseDir:     BaseDir(spec.ProjectDir, cmp.Or(spec.File, spec.Name)),
 	})
 	if err == nil {

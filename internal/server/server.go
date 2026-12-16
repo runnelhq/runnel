@@ -191,8 +191,8 @@ func New(opts Options) (*Server, error) {
 }
 
 // afterRun starts the after triggers that wait for an ended run of a trigger (ADR 0035).
-func (s *Server) afterRun(r runs.Run, chain []string) {
-	s.triggers.RunEnded(triggers.Ended{ID: r.ID, Path: r.Path, Kind: r.Kind, Name: r.Name, Status: string(r.Status), Chain: chain})
+func (s *Server) afterRun(r runs.Run, triggerRun map[string]any, chain []string) {
+	s.triggers.RunEnded(triggers.Ended{ID: r.ID, Path: r.Path, Kind: r.Kind, Name: r.Name, Status: string(r.Status), Chain: chain, Data: triggerRun})
 }
 
 // environmentError explains an --environment the project does not have (ADR 0031).

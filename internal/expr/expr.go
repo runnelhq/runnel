@@ -33,7 +33,7 @@ const MaxLength = 4096
 const maxNodes = 2000
 
 // WorkflowRoots are the names a workflow expression can refer to (ADR 0006).
-var WorkflowRoots = []string{"vars", "params", "env", "run", "result", "results", "request"}
+var WorkflowRoots = []string{"vars", "params", "env", "run", "result", "results", "request", "trigger"}
 
 // ActionRoots are the names an expression in the configuration (with, forEach) of a
 // workflow action can refer to: the workflow names and action, the id and type of the
@@ -57,8 +57,13 @@ var CompositeRowRoots = append(append([]string(nil), CompositeActionRoots...), "
 
 // TransformRoots are the names an expression in the configuration of a pipeline
 // transform evaluated once per run can refer to (core.constant): vars, params, env, run
-// and transform, the id and type of the transform itself (S78).
-var TransformRoots = []string{"vars", "params", "env", "run", "transform"}
+// trigger (the run that started an after trigger, ADR 0035) and transform, the id and
+// type of the transform itself (S78).
+var TransformRoots = []string{"vars", "params", "env", "run", "trigger", "transform"}
+
+// TriggerParamRoots are the names an expression in the params of an after trigger can
+// refer to (ADR 0035): trigger, the run that started it.
+var TriggerParamRoots = []string{"trigger"}
 
 // NameRoots are the names an expression in a field that names a field of the records can
 // refer to (S83), e.g. name of core.calculate: values that are fixed before the run, so

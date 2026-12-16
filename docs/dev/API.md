@@ -324,7 +324,8 @@ POST /api/v1/runs
 Environment und ihren `params` („Run target now“, E20a; `trigger` des Laufs wie beim Trigger selbst, z. B.
 `cron:nightly`); `path`, `environment` und `params` sind dann nicht erlaubt (`400`), ein Trigger mit Fehlern gibt `422`
 mit den Meldungen – auch, wenn der Name unter `workflow`/`pipeline` im Projekt nicht zu finden ist (Meldung an
-`$.workflow` bzw. `$.pipeline`). Gestartet wird
+`$.workflow` bzw. `$.pipeline`). Ausdrücke in `params` eines `after`-Triggers werden mit `trigger` = `nil` ausgewertet
+(seit S74c, [ADR 0035](../adr/0035-trigger-nach-lauf.md)); ein Fehler dabei gibt `422` mit der Meldung. Gestartet wird
 die **gespeicherte** Datei; vorher wird sie wie bei `runnel run` geprüft. Seit S25a3 lassen sich auch Pipelines
 (`*.pipeline.yaml`) starten.
 

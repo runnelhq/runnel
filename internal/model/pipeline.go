@@ -13,7 +13,7 @@ const KindPipeline = "Pipeline"
 
 // PipelineRoots are the names an expression in a pipeline parameter may use; the
 // record of a transform ("record") follows with the pipeline engine (roadmap S13/S14).
-var PipelineRoots = []string{"vars", "params", "env", "run"}
+var PipelineRoots = []string{"vars", "params", "env", "run", "trigger"}
 
 // Pipeline is the content of a *.pipeline.yaml file: transforms connected by links,
 // through which records flow (KONZEPT, chapter 2.3). The format grows with the

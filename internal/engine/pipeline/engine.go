@@ -49,6 +49,9 @@ type Options struct {
 	Rows []record.Record
 	// Respond answers the waiting caller of an http trigger (http.response, S38c); nil if none.
 	Respond action.Responder
+	// Trigger is trigger in expressions (ADR 0035): run, the run that started an after
+	// trigger or the failed run of an error workflow; nil otherwise.
+	Trigger map[string]any
 	// BaseDir is the folder relative paths of transforms refer to (ADR 0020): the
 	// project folder, or the folder of the pipeline file; empty: the working directory.
 	BaseDir string
@@ -334,8 +337,8 @@ type port struct {
 	batch transform.Batch
 }
 
-// values returns what expressions see besides the record (ADR 0006): vars, params, env
-// and run. They are the same for all transforms and records of a run; each transform
+// values returns what expressions see besides the record (ADR 0006): vars, params, env,
+// run and trigger. They are the same for all transforms and records of a run; each transform
 // adds transform (node.values).
 func (r *Runner) values(runID string, started time.Time) map[string]any {
 	scope := r.opts.Scope
@@ -348,5 +351,14 @@ func (r *Runner) values(runID string, started time.Time) map[string]any {
 		"params": params,
 		"env":    model.Environ(),
 		"run":    map[string]any{"id": runID, "pipeline": r.p.Name, "environment": r.opts.Environment, "startedAt": started},
+		// An untyped nil without one, so that trigger == nil holds.
+		"trigger": triggerValue(r.opts.Trigger),
 	}
+}
+
+func triggerValue(t map[string]any) any {
+	if t == nil {
+		return nil
+	}
+	return t
 }

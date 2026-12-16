@@ -14,8 +14,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   `cancelled`). `runnel validate`, der Editor und der Server prüfen sie, auch auf Kreise zwischen solchen Triggern;
   Umbenennen im Editor passt die Verweise an. Seit #726 starten sie ihr Ziel, wenn ein Lauf eines
   Triggers im Server endet (nicht Läufe aus dem Editor und nicht Fehler-Workflows), mit dem Auslöser als Eltern-Lauf;
-  Ketten sind höchstens 10 Läufe lang. Beispiel: `examples/hello/triggers/after-hello.trigger.yaml` (ADR 0035, #725,
-  #726).
+  Ketten sind höchstens 10 Läufe lang. Seit #727 sehen Ziel und `params:` des Triggers den auslösenden Lauf als
+  `trigger.run` in Ausdrücken (`status`, `outputs`, `error`, bei Pipelines `counts` je Transform u. a.); auch
+  Fehler-Workflows bekommen ihn. Beispiel: `examples/hello/triggers/after-hello.trigger.yaml` (ADR 0035, #725,
+  #726, #727).
 - **Tests von Pipelines:** `runnel test [pfad]` führt Testdateien `<name>.test.yaml` aus: Die Pipeline liest Testdaten
   (CSV, JSON oder Datensätze in der Testdatei) statt ihrer Quellen, Ziele schreiben nichts, und die Datensätze an den
   Transforms unter `expect` werden mit den erwarteten verglichen – mit Reihenfolge, Toleranz und ignorierten Feldern.

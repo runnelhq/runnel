@@ -222,6 +222,76 @@
           "description": "Address of the caller"
         }
       ]
+    },
+    {
+      "name": "trigger",
+      "type": "map",
+      "description": "What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; nil if the run was started otherwise; in workflows, pipelines and the params of after triggers",
+      "example": "{{ trigger?.run?.outputs?.count ?? 0 }}",
+      "fields": [
+        {
+          "name": "run",
+          "type": "map",
+          "description": "The run that started this one",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "description": "Id of the run; empty if it did not start"
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "description": "Name of the workflow or pipeline"
+            },
+            {
+              "name": "path",
+              "type": "string",
+              "description": "File of the workflow or pipeline, relative to the project"
+            },
+            {
+              "name": "status",
+              "type": "string",
+              "description": "succeeded, failed or cancelled"
+            },
+            {
+              "name": "trigger",
+              "type": "string",
+              "description": "Trigger of that run, e.g. cron:nightly"
+            },
+            {
+              "name": "started",
+              "type": "date",
+              "description": "Start of the run"
+            },
+            {
+              "name": "finished",
+              "type": "date",
+              "description": "End of the run"
+            },
+            {
+              "name": "action",
+              "type": "string",
+              "description": "First failed action or transform; empty unless failed"
+            },
+            {
+              "name": "error",
+              "type": "string",
+              "description": "Reason of the failure, secrets masked; empty unless failed"
+            },
+            {
+              "name": "outputs",
+              "type": "map",
+              "description": "Outputs of a workflow; empty for pipelines and error workflows"
+            },
+            {
+              "name": "counts",
+              "type": "map",
+              "description": "Records per transform of a pipeline, by id: read, written, errors; empty for workflows"
+            }
+          ]
+        }
+      ]
     }
   ],
   "functions": [

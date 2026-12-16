@@ -126,3 +126,19 @@ func TestAfterCycle(t *testing.T) {
 		t.Errorf("pipeline b after workflow b: %v", got)
 	}
 }
+
+func TestAfterTriggerExpressionParams(t *testing.T) {
+	src := afterSource + "params:\n  FROM: \"{{ trigger.run.name }}\"\n  FIXED: x\n"
+	if _, err := ParseTrigger("a.trigger.yaml", []byte(src)); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ value, want string }{
+		{`"{{ run.name }}"`, "parameter FROM:"},
+		{`"{{ trigger.run.name +  }}"`, "parameter FROM:"},
+	} {
+		bad := afterSource + "params:\n  FROM: " + c.value + "\n"
+		if _, err := ParseTrigger("a.trigger.yaml", []byte(bad)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", c.value, err, c.want)
+		}
+	}
+}

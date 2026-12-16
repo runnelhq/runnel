@@ -843,7 +843,20 @@ with:
 - **Ketten** sind höchstens 10 Läufe lang (`triggers.MaxChain`, der erste mitgezählt): Der Lauf, der der elfte wäre,
   startet nicht; das Server-Log nennt die Kette (`a chain of after triggers has at most 10 runs: workflow a → … →
   workflow k`), `GET /triggers` zeigt sie unter `last.error`.
-- Die Daten des auslösenden Laufs als `trigger.run` in Ausdrücken folgen mit S74c (#727).
+- **`trigger.run` in Ausdrücken (seit S74c):** Das Ziel bekommt den auslösenden Lauf als Wurzel `trigger` in
+  Workflows und Pipelines und in `params:` des `after`-Triggers: `trigger.run.id`, `.name`, `.path`, `.status`,
+  `.trigger` (Trigger des Auslösers, z. B. `cron:nightly`), `.started`, `.finished` (Datum), `.action` und `.error`
+  (nur bei `failed`; der Fehlertext maskiert wie im Log), `.outputs` (Outputs eines Workflows, maskiert wie in der
+  Historie) und `.counts` (bei Pipelines die Zähler je Transform: `read`, `written`, `errors`). Aufgerufene Workflows
+  und Pipelines sehen dasselbe `trigger`. Ohne auslösenden Lauf (andere Trigger, Editor, „Run target now“, `runnel run`)
+  ist `trigger` `nil`; Ausdrücke prüfen das mit `{{ trigger?.run?.status ?? 'none' }}`. Die Werte sind Daten und
+  werden nie als `${…}` oder Ausdruck ausgewertet.
+- **Ausdrücke in `params:`** gibt es nur bei `after`-Triggern; sie sehen nur `trigger` und werden beim Start
+  ausgewertet (das Ergebnis als Text wie ein beim Start übergebener Wert). Ein Fehler dabei zählt wie ein Start, der
+  nicht gelingt (Server-Log, Fehler-Workflow, `after` mit `failed`); „Run target now“ wertet sie mit `trigger` = `nil`
+  aus und antwortet bei einem Fehler mit `422`. Bei anderen Triggern ist `{{ … }}` in `params:` ein Fehler.
+- **Fehler-Workflows** (`settings.onError`, ADR 0027) bekommen den fehlgeschlagenen Lauf ebenfalls als `trigger.run`
+  (ohne `outputs`); die Parameter `FAILED_…` bleiben unverändert.
 - Der Lauf, auf den der Trigger wartet, steht unter `with.workflow` bzw. `with.pipeline` (genau eines) und muss im
   Projekt liegen; `status` ist eine Liste ohne doppelte Werte, eine leere Liste ist ein Fehler.
 - **Kreise** sind ein Fehler: Startet ein `after`-Trigger einen Lauf, nach dem (über weitere `after`-Trigger) wieder
@@ -1035,6 +1048,7 @@ settings:
   `FAILED_PATH`, `FAILED_NAME`, `FAILED_ACTION` (erste fehlgeschlagene Action bzw. Transform), `FAILED_ERROR` (maskiert),
   `FAILED_TRIGGER`, `FAILED_STARTED`, `FAILED_FINISHED` (RFC 3339). Er läuft im Environment des fehlgeschlagenen Laufs;
   dessen Parameter gehen nicht über.
+  Seit S74c sieht er den fehlgeschlagenen Lauf auch als `trigger.run` in Ausdrücken (ohne `outputs`; ADR 0035).
 - **Server und Dienst:** höchstens ein Fehler-Lauf gleichzeitig, bis zu 20 Fehler warten; weitere werden mit der
   Warnung `on-error queue full: …` im Server-Log verworfen. Beim Beenden läuft ein laufender Fehler-Lauf wie andere
   Läufe zu Ende (`--stop-timeout`), wartende werden verworfen und im Log genannt. `settings.maxConcurrentRuns` zählt

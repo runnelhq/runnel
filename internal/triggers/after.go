@@ -28,6 +28,8 @@ type Ended struct {
 	Status string
 	// Chain names the runs of the chain before this one (StartRequest.Chain).
 	Chain []string
+	// Data is trigger.run for the runs the after triggers start (StartRequest.TriggerRun).
+	Data map[string]any
 }
 
 // link describes the run in a chain, e.g. "workflow import".
@@ -67,7 +69,7 @@ func (s *Scheduler) RunEnded(r Ended) {
 		// Counting the running runs and starting one is atomic (overlap: skip), as runs
 		// of the same workflow can end at the same time.
 		e.startMu.Lock()
-		s.start(e, now, StartRequest{History: e.t.HistoryMode(), Parent: r.ID, Chain: chain}, nil)
+		s.start(e, now, StartRequest{History: e.t.HistoryMode(), Parent: r.ID, Chain: chain, TriggerRun: r.Data}, nil)
 		e.startMu.Unlock()
 	}
 }

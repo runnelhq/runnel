@@ -9,6 +9,7 @@ names
   results    map  Results of the actions that have run, by action id
   row        any  The current entry of forEach; only in actions with forEach
   request    map  The request of the caller of an http trigger; nil if the run was not started by one
+  trigger    map  What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; nil if the run was started otherwise; in workflows, pipelines and the params of after triggers
 functions / Date
   today()                    date     Today, 00:00 local time
   now()                      date     The current date and time

@@ -63,6 +63,21 @@ var Roots = []Doc{
 		{Name: "body", Type: "any", Description: "The body: the JSON value, the fields of a form, or the text"},
 		{Name: "client", Type: "string", Description: "Address of the caller"},
 	}, Example: "{{ request?.body?.customer?.id }}"},
+	{Name: "trigger", Type: "map", Description: "What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; nil if the run was started otherwise; in workflows, pipelines and the params of after triggers", Fields: []Doc{
+		{Name: "run", Type: "map", Description: "The run that started this one", Fields: []Doc{
+			{Name: "id", Type: "string", Description: "Id of the run; empty if it did not start"},
+			{Name: "name", Type: "string", Description: "Name of the workflow or pipeline"},
+			{Name: "path", Type: "string", Description: "File of the workflow or pipeline, relative to the project"},
+			{Name: "status", Type: "string", Description: "succeeded, failed or cancelled"},
+			{Name: "trigger", Type: "string", Description: "Trigger of that run, e.g. cron:nightly"},
+			{Name: "started", Type: "date", Description: "Start of the run"},
+			{Name: "finished", Type: "date", Description: "End of the run"},
+			{Name: "action", Type: "string", Description: "First failed action or transform; empty unless failed"},
+			{Name: "error", Type: "string", Description: "Reason of the failure, secrets masked; empty unless failed"},
+			{Name: "outputs", Type: "map", Description: "Outputs of a workflow; empty for pipelines and error workflows"},
+			{Name: "counts", Type: "map", Description: "Records per transform of a pipeline, by id: read, written, errors; empty for workflows"},
+		}},
+	}, Example: "{{ trigger?.run?.outputs?.count ?? 0 }}"},
 }
 
 // Functions describes the functions of expressions: the library of Runnel (ADR 0006)

@@ -52,6 +52,9 @@ type Options struct {
 	// Request is the request of the caller of an http trigger (request in expressions,
 	// S38b1); nil otherwise.
 	Request map[string]any
+	// Trigger is trigger in expressions (ADR 0035): run, the run that started an after
+	// trigger or the failed run of an error workflow; nil otherwise.
+	Trigger map[string]any
 	// Respond answers the waiting caller of an http trigger (http.response); nil if none.
 	Respond action.Responder
 	// BaseDir is the folder relative paths of actions refer to (ADR 0020): the project

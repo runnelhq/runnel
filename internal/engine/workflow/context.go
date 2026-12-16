@@ -28,6 +28,8 @@ type runContext struct {
 	// request is the request of the caller of an http trigger; nil (untyped) otherwise,
 	// so that request == nil holds in expressions.
 	request any
+	// trigger is trigger in expressions (Options.Trigger); nil (untyped) without one.
+	trigger any
 	// with holds the fields of the call of a composite action (Options.Call).
 	with map[string]any
 }
@@ -47,6 +49,7 @@ func (r *Runner) newRunContext(ctx context.Context, runID string, started time.T
 		},
 		results: map[string]any{},
 		request: requestValue(r.opts.Request),
+		trigger: requestValue(r.opts.Trigger),
 	}
 	if call := r.opts.Call; call != nil {
 		// A composite action sees only its fields and the outer run (ADR 0034).
@@ -120,6 +123,7 @@ func (c *runContext) values(result any) map[string]any {
 		"results": maps.Clone(c.results),
 		"result":  result,
 		"request": c.request,
+		"trigger": c.trigger,
 	}
 }
 
@@ -336,6 +340,8 @@ func (r *Runner) evalValue(ctx context.Context, v any, scope *vars.Scope, values
 	return v, nil
 }
 
+// requestValue returns r, or an untyped nil for a nil map, so that == nil holds in
+// expressions (request, trigger).
 func requestValue(r map[string]any) any {
 	if r == nil {
 		return nil

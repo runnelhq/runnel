@@ -142,7 +142,7 @@ type Manager struct {
 	// onFailed receives each failed run with an error workflow (ADR 0027).
 	onFailed func(Failure)
 	// onAfter receives each ended run that starts after triggers (ADR 0035).
-	onAfter func(Run, []string)
+	onAfter func(Run, map[string]any, []string)
 	// lastFailed is the last run that failed and byTrigger the status of the last ended
 	// run of each trigger, since the start (GET /health, S43a).
 	lastFailed *Run
@@ -213,9 +213,10 @@ func (m *Manager) OnFailed(fn func(Failure)) {
 }
 
 // OnAfter calls fn for each ended run that starts after triggers (Pending.After, ADR
-// 0035), whatever its history, with the chain of the run (Pending.Chain). fn runs in the
-// goroutine of the ended run, after its waiters were told. Call it before the first run.
-func (m *Manager) OnAfter(fn func(r Run, chain []string)) {
+// 0035), whatever its history, with trigger.run for the runs it starts (TriggerRunOf)
+// and the chain of the run (Pending.Chain). fn runs in the goroutine of the ended run,
+// after its waiters were told. Call it before the first run.
+func (m *Manager) OnAfter(fn func(r Run, triggerRun map[string]any, chain []string)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.onAfter = fn

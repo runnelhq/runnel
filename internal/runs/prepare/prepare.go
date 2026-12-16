@@ -62,6 +62,10 @@ type Spec struct {
 	// called workflows (S38b1).
 	Request map[string]any
 	Respond action.Responder
+	// TriggerRun is trigger.run in expressions (ADR 0035): the run that started an after
+	// trigger or the failed run of an error workflow (TriggerRunOf); nil: trigger is nil.
+	// It is passed on to called workflows and pipelines, like request.
+	TriggerRun map[string]any
 	// History decides whether the run is kept when it has ended: all (default),
 	// errors or none (runs of http triggers, S38b2).
 	History string
@@ -209,6 +213,7 @@ func Prepare(spec Spec) (*Prepared, error) {
 		Workflows:   spec.workflows(envName),
 		Pipelines:   spec.pipelines(envName),
 		Request:     spec.Request,
+		Trigger:     triggerOf(spec.TriggerRun),
 		Respond:     spec.Respond,
 		BaseDir:     BaseDir(spec.ProjectDir, spec.file()),
 		Steps:       steps,
@@ -294,4 +299,13 @@ func checkParams(parameters []model.Parameter, params map[string]string) ([]stri
 	}
 	slices.Sort(undeclared)
 	return undeclared, nil
+}
+
+// triggerOf returns trigger in expressions (ADR 0035): run, the run that started this
+// one; nil without one.
+func triggerOf(run map[string]any) map[string]any {
+	if run == nil {
+		return nil
+	}
+	return map[string]any{"run": run}
 }

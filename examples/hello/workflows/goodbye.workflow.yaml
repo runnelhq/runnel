@@ -1,13 +1,21 @@
-# Started by the trigger after-hello when a run of hello has ended (ADR 0035).
+# Started by the trigger after-hello when a run of hello has ended (ADR 0035); the
+# trigger passes the status and the greeting of that run from trigger.run.
 kind: Workflow
 apiVersion: runnel/v1
 description: Says goodbye after a greeting.
+parameters:
+  - name: STATUS
+    description: How the greeting ended
+    default: unknown
+  - name: GREETING
+    description: The greeting that was logged
+    default: nothing
 actions:
   - id: start
     type: core.start
   - id: bye
     type: core.log
     with:
-      message: "Goodbye, ${TARGET}!"
+      message: "Goodbye, ${TARGET}! The greeting ${STATUS}: ${GREETING}"
 links:
   - { from: start, to: bye }
