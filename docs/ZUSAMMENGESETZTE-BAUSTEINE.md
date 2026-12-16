@@ -673,10 +673,12 @@ Teilung des Maintainers vom 2026-12-12 (#524), als erstes Feature für 1.1:
 2. #611: zusammengesetzte Actions aus dem Projekt (Laden, Prüfung, Katalog, Ausführung).
 3. #659: interne Bausteine (`internal: true`), abgeteilt aus #612.
 4. #613 Mockup, dann #614: Editor (Punkt 9, Schritte 1–3).
-5. #615: Plugins als weitere Quelle (`executable` optional, Freigabe mit Anzeige der Typen und Hosts). **Pilot:** P16
-   `plugin-notify` ([Plugin-Roadmap](PLUGINS-ROADMAP.md#ideen-für-neue-plugins-nach-10)) im eigenen Repository, nur aus
-   YAML-Bausteinen (`http.request`, `mail.send`); prüft Plugins ohne `executable`, Secrets und Connections über
-   `with:`, die Anzeige fester Hosts bei der Freigabe, Maskierung und Fehlermeldungen. Danach P10 `plugin-msgraph` mit
+5. #615: Plugins als weitere Quelle (`executable` optional, Freigabe mit Anzeige der Typen und Hosts). **Pilot:** P19
+   `plugin-backup` ([Plugin-Roadmap](PLUGINS-ROADMAP.md#sicherung-plugin-backup)) im eigenen Repository, nur aus
+   YAML-Bausteinen und einem Skript (`archive.*`, `file.*`, `transfer.*`, `db.execute`, `core.script`); prüft Plugins
+   ohne `executable`, Connections über `with:`, interne Bausteine, die Hervorhebung bei der Freigabe, Maskierung und
+   Fehlermeldungen. Feste Hosts hat es nicht; die prüfen die Tests im Kern (S129b). Bis 2026-12-15 war P16
+   `plugin-notify` der Pilot. Danach P10 `plugin-msgraph` mit
    YAML und Programm. `requires` in `<name>.plugin.yaml` ist schon umgesetzt.
 6. #616: „Save as building block“ (Punkt 9, Schritt 4; eigenes Mockup).
 
@@ -712,3 +714,6 @@ Der Namensraum `project` ist seit 1.0 reserviert.
 - **2026-12-14:** Beschluss mit [ADR 0034](adr/0034-zusammengesetzte-bausteine.md); `requires` war schon umgesetzt.
 - **2026-12-14:** Action mit Pipeline als Inhalt (#612) nach 1.2, zusammen mit Mapping und Transforms; `internal: true`
   bleibt als #659 in 1.1.
+- **2026-12-15:** Pilot für Plugins mit zusammengesetzten Bausteinen ist P19 `plugin-backup` statt P16
+  `plugin-notify`: Benachrichtigungen hängen zu wenig zusammen und kommen als einzelne Bausteine in `examples/` bzw.
+  als Vorlage.
