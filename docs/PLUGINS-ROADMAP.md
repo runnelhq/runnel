@@ -275,9 +275,9 @@ Aufbewahrung und SQL Server sind zu speziell; der Kern bleibt bei den allgemeine
 - **Zeitpunkt einer Sicherung:** aus dem Zeitstempel im Namen, nicht aus `modified` (ändert sich beim Hochladen auf
   manche Server); Dateien ohne Zeitstempel im Namen bleiben unberührt. Der Zeitstempel ist die lokale Zeit des Laufs;
   die Woche beginnt am Montag (ISO 8601).
-- **Release-Archiv:** eines für alle Systeme, `runnel-plugin-backup_<version>.zip`, weil kein Programm darin ist
-  (abweichend von `_<os>_<arch>` in [PLUGINS.md](dev/PLUGINS.md#namen-und-veröffentlichung); dort bei Bedarf als Regel
-  für Plugins ohne Programm nachtragen).
+- **Repository und Release-Archiv** nach der Regel für Plugins ohne Programm in
+  [PLUGINS.md](dev/PLUGINS.md#namen-und-veröffentlichung): Plugin-Ordner `backup/` im Repository, ein Archiv
+  `runnel-plugin-backup_<version>.zip` für alle Systeme.
 - **Löschen nur, was das Plugin kennt:** P82 und P83 berücksichtigen nur Dateien nach dem Muster
   `<prefix>-yyyyMMdd-HHmmss.<endung>` (und die zugehörige `.sha256`); andere Dateien im Ordner bleiben unberührt. Die
   neueste Sicherung wird nie gelöscht, auch wenn alle Werte 0 sind. `dryRun` liefert die Auswahl ohne zu löschen.

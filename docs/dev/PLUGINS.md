@@ -115,6 +115,14 @@ Dienst bleibt `runnel plugins trust --service` vorbehalten.
 - **Release-Archiv:** `runnel-plugin-<name>_<version>_<os>_<arch>.zip` mit dem fertigen Ordner `<name>/` (`<name>.plugin.yaml`,
   Programme, `LICENSE`, `THIRD_PARTY_NOTICES`) und `SHA256SUMS`. Installieren: in den Projektordner entpacken (Vorschlag `plugins/`), dann
   `runnel plugins trust`.
+- **Plugins ohne Programm** (nur [zusammengesetzte Actions](#zusammengesetzte-actions)):
+  - Im Repository liegt der Plugin-Ordner als Unterordner `<name>/`, genau so, wie er ins Projekt kommt; der Ordner
+    heißt wie das Plugin (sonst lädt Runnel es nicht). Tests, Beispiele und CI liegen daneben und gehören weder ins
+    Archiv noch in den Hash der Freigabe. Skripte lesen den Namen aus `<name>/<name>.plugin.yaml`, statt ihn fest zu
+    nennen. Vorbild: [`plugin-backup`](https://github.com/runnelhq/plugin-backup).
+  - Ein Archiv für alle Systeme: `runnel-plugin-<name>_<version>.zip`, ohne `_<os>_<arch>`.
+  - Dateien mit Zeilenende LF (`.gitattributes`: `* text=auto eol=lf`), damit der Hash der Freigabe nach einem
+    Checkout unter Windows derselbe ist.
 - **Versionen:** SemVer-Tags, unabhängig von Runnel; die Version in `<name>.plugin.yaml` passt zum Tag.
 - GitHub-Topic `runnel-plugin`.
 
