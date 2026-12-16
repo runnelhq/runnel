@@ -17,7 +17,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Ketten sind höchstens 10 Läufe lang. Seit #727 sehen Ziel und `params:` des Triggers den auslösenden Lauf als
   `trigger.run` in Ausdrücken (`status`, `outputs`, `error`, bei Pipelines `counts` je Transform u. a.); auch
   Fehler-Workflows bekommen ihn. Beispiel: `examples/hello/triggers/after-hello.trigger.yaml` (ADR 0035, #725,
-  #726, #727).
+  #726, #727). Seit #728 im Editor: Typ „After a run“ im Formular mit dem Lauf, auf den der Trigger wartet, den
+  Status als Schalter und der Kette der Läufe (ein Kreis rot am Feld), in „New → Trigger“, und in der Liste der Läufe
+  mit Chip `after:<name>` und Verweisen in beide Richtungen („after run …“, „started … (Trigger)“); `GET /triggers`
+  nennt dazu `after` und `last.parent`. Die Meldung zu einem Kreis nennt die `after`-Trigger des Kreises.
 - **Tests von Pipelines:** `runnel test [pfad]` führt Testdateien `<name>.test.yaml` aus: Die Pipeline liest Testdaten
   (CSV, JSON oder Datensätze in der Testdatei) statt ihrer Quellen, Ziele schreiben nichts, und die Datensätze an den
   Transforms unter `expect` werden mit den erwarteten verglichen – mit Reihenfolge, Toleranz und ignorierten Feldern.

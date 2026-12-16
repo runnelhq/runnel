@@ -15,6 +15,7 @@ import {
   PencilIcon,
   ReloadIcon,
   TerminalIcon,
+  TriggerTypeIcon,
   WorkflowIcon,
 } from "./Icons";
 
@@ -38,18 +39,23 @@ export function RunsView(props: {
   /** Opens the run on the canvas of its file (S26e2). */
   onOpenRun: (path: string, id: string) => void;
   onSummary: (text: string | null) => void;
-  /** Sets the filter, e.g. "All runs of this file" from the canvas; seq changes with every request. */
-  request?: { filter: RunFilter; seq: number } | null;
+  /**
+   * Sets the filter, e.g. "All runs of this file" from the canvas, and selects a run, e.g. the run
+   * whose end started an after trigger (S74d); seq changes with every request.
+   */
+  request?: { filter: RunFilter; select?: string; seq: number } | null;
 }) {
   const [filter, setFilter] = useState<RunFilter>({});
+  const [selected, setSelected] = useState<string | null>(null);
   const { request } = props;
   useEffect(() => {
-    if (request) setFilter(request.filter);
+    if (!request) return;
+    setFilter(request.filter);
+    if (request.select) setSelected(request.select);
   }, [request]);
   const [runs, setRuns] = useState<RunInfo[] | null>(null);
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const { onSummary, active, tick } = props;
 
@@ -225,7 +231,8 @@ export function RunsView(props: {
   );
 }
 
-const rowClass = "grid grid-cols-[104px_64px_52px_minmax(120px,1fr)_minmax(96px,150px)_48px] items-center gap-2.5 px-4 whitespace-nowrap";
+// The trigger column holds after:<name> (mockup S74d).
+const rowClass = "grid grid-cols-[104px_64px_52px_minmax(120px,1fr)_minmax(96px,210px)_40px] items-center gap-2.5 px-4 whitespace-nowrap";
 
 const statusInfo: Record<RunStatus, { symbol: string; text: string; color: string; dot: string }> = {
   running: { symbol: "", text: "Running", color: "text-status-running", dot: "bg-status-running" },
@@ -247,12 +254,17 @@ export function RunStatusLabel({ status }: { status: RunStatus }) {
   );
 }
 
-/** The trigger as a chip: schedule, http call, runnel run or the editor. */
+/** The trigger as a chip: schedule, http call, the end of another run (after), runnel run or the editor. */
 export function TriggerChip({ trigger }: { trigger?: string }) {
+  if (trigger?.startsWith("after:")) return <Chip trigger={trigger} icon={<TriggerTypeIcon type="after" width={11} height={11} className="shrink-0" />} />;
   const Icon = !trigger ? PencilIcon : trigger === "cli" ? TerminalIcon : trigger === errorTrigger ? AlertIcon : trigger.startsWith("http:") ? GlobeIcon : ClockIcon;
+  return <Chip trigger={trigger} icon={<Icon width={11} height={11} className="shrink-0" />} />;
+}
+
+function Chip({ trigger, icon }: { trigger?: string; icon: React.ReactNode }) {
   return (
     <span className={"inline-flex h-5 max-w-full items-center gap-1 truncate rounded-full bg-secondary px-2 text-[10px] font-medium text-secondary-foreground " + (trigger && trigger !== errorTrigger ? "font-mono" : "")}>
-      <Icon width={11} height={11} className="shrink-0" />
+      {icon}
       <span className="truncate">{triggerLabel(trigger)}</span>
     </span>
   );
@@ -379,7 +391,7 @@ function FilterSelect(props: { label: string; value: string; all?: string; optio
 function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (path: string) => void; onOpenRun: () => void; onSelectRun: (id: string) => void; tick: number }) {
   const r = props.run;
   const [log, setLog] = useState(false);
-  const related = useRelatedRun(r, props.tick);
+  const related = useRelatedRuns(r, props.tick);
   const failed = r.actions.filter((a) => a.status === "failed").length;
   const trigger = r.trigger && props.triggers.find((t) => `${t.type}:${t.name}` === r.trigger);
   const params = Object.entries(r.params ?? {});
@@ -400,23 +412,28 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
           {r.finishedAt && ` – ${timeOf(r.finishedAt)}`}
           {r.status !== "running" && ` · ${formatDuration(r.durationMs)}`}
         </div>
-        {related && (
-          <div className="mt-1 text-2xs text-muted-foreground" data-testid="run-relation">
-            {related.kind === "for" ? "for run" : "reported by"}{" "}
-            {related.run ? (
-              <button
-                type="button"
-                title={related.run.id}
-                onClick={() => props.onSelectRun(related.run!.id)}
-                className="cursor-pointer border-0 bg-transparent p-0 text-left font-mono text-2xs break-all text-primary underline"
-              >
-                {runLabel(related.run)}
-              </button>
-            ) : (
-              <span className="font-mono" title="The run is no longer in the run history">
-                {related.id}
+        {related.length > 0 && (
+          <div className="mt-1 flex flex-col gap-0.5 text-2xs text-muted-foreground" data-testid="run-relation">
+            {related.map((x) => (
+              <span key={x.kind + x.id}>
+                {relationText[x.kind]}{" "}
+                {x.run ? (
+                  <button
+                    type="button"
+                    title={x.run.id}
+                    onClick={() => props.onSelectRun(x.run!.id)}
+                    className="cursor-pointer border-0 bg-transparent p-0 text-left font-mono text-2xs break-all text-primary underline"
+                  >
+                    {runLabel(x.run)}
+                  </button>
+                ) : (
+                  <span className="font-mono" title="The run is no longer in the run history">
+                    {x.id}
+                  </span>
+                )}
+                {x.via && <span className="font-mono"> ({x.via})</span>}
               </span>
-            )}
+            ))}
           </div>
         )}
       </div>
@@ -521,33 +538,56 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
   );
 }
 
+type RelationKind = "for" | "after" | "reported" | "started";
+
+const relationText: Record<RelationKind, string> = { for: "for run", after: "after run", reported: "reported by", started: "started" };
+
+/** A run linked to a run; run is missing when it is no longer kept, via names the after trigger. */
+interface Relation {
+  kind: RelationKind;
+  id: string;
+  run?: RunInfo;
+  via?: string;
+}
+
+/** How many runs an ended run started, at most, that the details list. */
+const startedRuns = 20;
+
 /**
- * The run linked to a run (ADR 0027, S72b): for a run of the error workflow the failed run it
- * reports ("for run …", its parent), for a failed run the run of the error workflow that
- * reports it ("reported by …"), again when runs start (tick), since that run starts after the
- * failed one has ended. run is missing when the failed run is no longer kept.
+ * The runs linked to a run, again when runs start (tick), since those it started start after it
+ * has ended: its parent, for a run of the error workflow the failed run it reports ("for run …",
+ * ADR 0027, S72b), for a run of an after trigger the run whose end started it ("after run …",
+ * S74d); then the runs it started: the run of the error workflow that reports it ("reported by …")
+ * and those of after triggers ("started … (trigger)").
  */
-function useRelatedRun(r: RunDetail, tick: number): { kind: "for" | "reported"; id: string; run?: RunInfo } | null {
-  const [related, setRelated] = useState<{ kind: "for" | "reported"; id: string; run?: RunInfo } | null>(null);
-  const { id, parent, status } = r;
-  const reports = r.trigger === errorTrigger && !!parent;
+function useRelatedRuns(r: RunDetail, tick: number): Relation[] {
+  const [related, setRelated] = useState<Relation[]>([]);
+  const { id, parent, status, trigger } = r;
+  const parentKind: RelationKind | null = !parent ? null : trigger === errorTrigger ? "for" : trigger?.startsWith("after:") ? "after" : null;
   useEffect(() => {
     let live = true;
-    if (reports) {
-      fetchRun(parent!).then(
-        (p) => live && setRelated({ kind: "for", id: parent!, run: p }),
-        () => live && setRelated({ kind: "for", id: parent! }),
-      );
-    } else if (status === "failed") {
-      fetchRuns({ parent: id }, undefined, 1).then(
-        (list) => live && setRelated(list[0] ? { kind: "reported", id: list[0].id, run: list[0] } : null),
-        () => live && setRelated(null),
-      );
-    } else setRelated(null);
+    const up: Promise<Relation[]> = parentKind
+      ? fetchRun(parent!).then(
+          (p) => [{ kind: parentKind, id: parent!, run: p }],
+          () => [{ kind: parentKind, id: parent! }],
+        )
+      : Promise.resolve([]);
+    const down: Promise<Relation[]> =
+      status === "running"
+        ? Promise.resolve([])
+        : fetchRuns({ parent: id }, undefined, startedRuns).then(
+            (list) =>
+              list.flatMap((c): Relation[] =>
+                c.trigger === errorTrigger ? [{ kind: "reported", id: c.id, run: c }] : c.trigger?.startsWith("after:") ? [{ kind: "started", id: c.id, run: c, via: c.trigger.slice(6) }] : [],
+              ),
+            () => [],
+          );
+    // The error workflow first, then the after triggers.
+    void Promise.all([up, down]).then(([a, b]) => live && setRelated([...a, ...b.filter((x) => x.kind === "reported"), ...b.filter((x) => x.kind === "started")]));
     return () => {
       live = false;
     };
-  }, [id, parent, status, reports, tick]);
+  }, [id, parent, status, parentKind, tick]);
   return related;
 }
 

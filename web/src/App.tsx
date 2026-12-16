@@ -75,7 +75,7 @@ export function App(props: { openFirst?: string }) {
   const [showRun, setShowRun] = useState<{ path: string; id: string; seq: number } | null>(null);
   // A call of a composite action to show in its file, from the tab "Data" (mockup E44a, state inner).
   const [showCall, setShowCall] = useState<(CallView & { seq: number }) | null>(null);
-  const [runsRequest, setRunsRequest] = useState<{ filter: { path?: string }; seq: number } | null>(null);
+  const [runsRequest, setRunsRequest] = useState<{ filter: { path?: string }; select?: string; seq: number } | null>(null);
   const [dirty, setDirty] = useState<Set<string>>(new Set());
   // Files with unsaved changes waiting for "Save changes?", one after the other (E21).
   const [closingQueue, setClosingQueue] = useState<string[]>([]);
@@ -457,6 +457,10 @@ export function App(props: { openFirst?: string }) {
                       onRunsOf={(p) => {
                         open(runsTab);
                         setRunsRequest((r) => ({ filter: { path: p }, seq: (r?.seq ?? 0) + 1 }));
+                      }}
+                      onShowRun={(id) => {
+                        open(runsTab);
+                        setRunsRequest((r) => ({ filter: {}, select: id, seq: (r?.seq ?? 0) + 1 }));
                       }}
                     />
                   )}

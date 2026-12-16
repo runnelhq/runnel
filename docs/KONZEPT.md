@@ -861,9 +861,16 @@ with:
   Projekt liegen; `status` ist eine Liste ohne doppelte Werte, eine leere Liste ist ein Fehler.
 - **Kreise** sind ein Fehler: Startet ein `after`-Trigger einen Lauf, nach dem (über weitere `after`-Trigger) wieder
   sein eigener Auslöser startet, nennt die Meldung den Kreis, z. B. `workflow import → workflow report → workflow
-  import`. Es zählen die eingeschalteten Trigger, die auf dem Server laufen (ohne `--environment` alle, sonst die ohne
-  Environment und die des Servers); jeder Trigger des Kreises wird nicht aktiv.
+  import`, und die `after`-Trigger seiner Schritte (seit S74d, z. B. `…; remove one of the after triggers of this
+  cycle: import-after-report or report-after-import`). Es zählen die eingeschalteten Trigger, die auf dem Server
+  laufen (ohne `--environment` alle, sonst die ohne Environment und die des Servers); jeder Trigger des Kreises wird
+  nicht aktiv.
 - Umbenennen oder Verschieben im Editor passt `with.workflow` bzw. `with.pipeline` an wie die anderen Verweise.
+- **Im Editor (seit S74d):** Typ „After a run“ im Formular mit „Wait for“ (Workflow oder Pipeline über den Namen),
+  „When it ended“ als Schalter und der **Kette** der Läufe, die die `after`-Trigger des Projekts um diesen Trigger
+  starten (bei einem Kreis rot, mit den Triggern des Kreises); „New → Trigger“ fragt zusätzlich, worauf der Trigger
+  wartet. Die Liste der Läufe zeigt den Chip `after:<name>` und verknüpft beide Richtungen: „after run …“ beim
+  gestarteten Lauf, „started … (Trigger)“ beim auslösenden.
 
 ---
 

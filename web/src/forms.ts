@@ -16,7 +16,8 @@ export interface MapEntry {
 /** A change of one field: e.g. description, type, with.<name>, params.<NAME> or with.auth.hmac.<name>. */
 export interface FieldChange {
   field: string;
-  value?: FieldValue;
+  /** A list of texts, e.g. with.status of an after trigger (S74d). */
+  value?: FieldValue | string[];
   map?: MapEntry[];
 }
 
@@ -106,7 +107,10 @@ export interface TriggerInfo {
   target: string;
   enabled: boolean;
   next?: string;
-  last?: { time: string; runId?: string; skipped?: boolean; error?: string };
+  /** parent: the run whose end started it (after triggers, S74d). */
+  last?: { time: string; runId?: string; skipped?: boolean; error?: string; parent?: string };
+  /** The run an after trigger waits for: workflow or pipeline by name, the states that start it (S74d). */
+  after?: { workflow?: string; pipeline?: string; status: string[] };
 }
 
 /** The answer of GET /triggers; off: the server starts no runs of them (runnel serve --no-triggers, E37). */

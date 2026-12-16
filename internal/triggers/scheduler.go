@@ -162,6 +162,8 @@ type Fired struct {
 	Error   string `json:"error,omitempty"`
 	// CatchUp is the missed time the run caught up (catchUp: latest).
 	CatchUp time.Time `json:"catchUp,omitzero"`
+	// Parent is the run whose end started the run (after triggers, ADR 0035).
+	Parent string `json:"parent,omitempty"`
 }
 
 // Info describes a trigger for the API and the command line.
@@ -183,6 +185,16 @@ type Info struct {
 	Inactive string    `json:"inactive,omitempty"`
 	Next     time.Time `json:"next,omitzero"`
 	Last     *Fired    `json:"last,omitempty"`
+	// After is the run an after trigger waits for (S74d), for the chains in the editor.
+	After *AfterInfo `json:"after,omitempty"`
+}
+
+// AfterInfo describes the run an after trigger waits for: the workflow or pipeline by
+// name and the states that start the trigger.
+type AfterInfo struct {
+	Workflow string   `json:"workflow,omitempty"`
+	Pipeline string   `json:"pipeline,omitempty"`
+	Status   []string `json:"status"`
 }
 
 // New creates a scheduler; call Reload before Tick, or Run.
@@ -498,6 +510,7 @@ func (s *Scheduler) start(e *entry, now time.Time, req StartRequest, files []str
 	}
 	f.Files = files
 	f.CatchUp = catchUp
+	f.Parent = req.Parent
 	if !catchUp.IsZero() {
 		what += " to catch up " + catchUp.Format("2006-01-02 15:04 MST")
 	}
@@ -642,6 +655,10 @@ func InfoOf(t *model.Trigger, next time.Time, last *Fired) Info {
 	if t.Type != model.TriggerCron {
 		schedule = t.Describe()
 	}
-	return Info{Name: t.Name, File: filepath.ToSlash(t.File()), Type: t.Type, Workflow: t.Workflow, Pipeline: t.Pipeline, Target: t.TargetFile(), Schedule: schedule,
+	info := Info{Name: t.Name, File: filepath.ToSlash(t.File()), Type: t.Type, Workflow: t.Workflow, Pipeline: t.Pipeline, Target: t.TargetFile(), Schedule: schedule,
 		Timezone: tz, Enabled: t.IsEnabled(), Next: next, Last: last}
+	if t.Type == model.TriggerAfter {
+		info.After = &AfterInfo{Workflow: t.With.Workflow, Pipeline: t.With.Pipeline, Status: t.AfterStatuses()}
+	}
+	return info
 }

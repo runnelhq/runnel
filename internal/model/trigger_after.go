@@ -106,13 +106,16 @@ func (t *Trigger) WaitsFor(path, status string) bool {
 // triggers would start each other without end, beginning and ending with the run t
 // waits for, e.g. ["workflow a", "workflow b", "workflow a"]; nil if t is in no cycle.
 // triggers are the triggers of the project that start runs; t replaces the one with
-// its name, so that a file being edited counts with its new content.
-func AfterCycle(t *Trigger, triggers []*Trigger) []string {
+// its name, so that a file being edited counts with its new content. via names the
+// after trigger of each step, t first: via[i] starts path[i+1] after path[i]; of
+// several, the first by name.
+func AfterCycle(t *Trigger, triggers []*Trigger) (path, via []string) {
 	if t.Type != TriggerAfter || !t.IsEnabled() {
-		return nil
+		return nil, nil
 	}
 	node := func(kind, name string) string { return KindWord(kind) + " " + name }
 	next := map[string][]string{}
+	by := map[[2]string]string{}
 	for _, u := range triggers {
 		if u.Name == t.Name {
 			continue
@@ -120,9 +123,13 @@ func AfterCycle(t *Trigger, triggers []*Trigger) []string {
 		if u.Type == TriggerAfter && u.IsEnabled() {
 			from, to := node(u.Source()), node(u.Target())
 			next[from] = append(next[from], to)
+			if name, ok := by[[2]string{from, to}]; !ok || u.Name < name {
+				by[[2]string{from, to}] = u.Name
+			}
 		}
 	}
 	start, first := node(t.Source()), node(t.Target())
+	by[[2]string{start, first}] = t.Name
 	// Breadth first from the target of t back to its source: the shortest cycle.
 	prev := map[string]string{first: start}
 	queue := []string{first}
@@ -130,7 +137,12 @@ func AfterCycle(t *Trigger, triggers []*Trigger) []string {
 		n := queue[0]
 		queue = queue[1:]
 		if n == start {
-			return cyclePath(prev, start)
+			path = cyclePath(prev, start)
+			via = make([]string, len(path)-1)
+			for i := range via {
+				via[i] = by[[2]string{path[i], path[i+1]}]
+			}
+			return path, via
 		}
 		targets := slices.Clone(next[n])
 		slices.Sort(targets)
@@ -141,7 +153,7 @@ func AfterCycle(t *Trigger, triggers []*Trigger) []string {
 			}
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // cyclePath follows prev back from start to start: start → … → start.

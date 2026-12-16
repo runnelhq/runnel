@@ -15,6 +15,7 @@ import {
   type VariablesInfo,
 } from "../reference";
 import { ChevronIcon, SearchIcon } from "./Icons";
+import { useReference } from "../expressions";
 
 /** The open file the panel helps with. */
 export interface ReferenceTarget {
@@ -87,6 +88,8 @@ interface Field {
   parent: string;
   schema: Schema;
   required: boolean;
+  /** A field of an expression, e.g. trigger.run.status (S74d): its type, nothing to insert. */
+  exprType?: string;
 }
 
 /** The name of the group of the fields of the file itself. */
@@ -106,6 +109,7 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
   const [others, setOthers] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const lines = useMemo(() => fieldLines(target.text), [target.text]);
+  const ref = useReference();
   const triggerType = target.kind === "trigger" ? (/^type:\s*(\w+)/m.exec(target.text)?.[1] ?? "") : "";
   const connectionType = target.kind === "connection" ? (/^type:\s*([\w-]+)/m.exec(target.text)?.[1] ?? "") : "";
 
@@ -150,7 +154,7 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
     const q = query.trim().toLowerCase();
     const match = (f: Field) => !q || f.key.toLowerCase().includes(q) || (f.schema.description ?? "").toLowerCase().includes(q);
     const name = groupName[target.kind];
-    const out: { name: string; fields: Field[]; closed?: boolean }[] = [{ name, fields: top.filter(match) }];
+    const out: { name: string; fields: Field[]; closed?: boolean; note?: string }[] = [{ name, fields: top.filter(match) }];
     if (target.kind === "trigger") {
       if (triggerType) out.push({ name: `with: for ${triggerType}`, fields: typed.filter(match) });
       // The fields of a signature below auth (E24a), when the file has one.
@@ -159,12 +163,18 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
         const fields = Object.entries(hmac.properties ?? {}).map(([k, hs]) => ({ key: k, parent: "with.auth.hmac", schema: hs, required: hmac.required?.includes(k) ?? false }));
         out.push({ name: "auth.hmac", fields: fields.filter(match) });
       }
+      // The fields of trigger.run for {{ … }} in params of an after trigger (S74c, mockup S74d).
+      const run = triggerType === "after" ? ref.roots.find((r) => r.name === "trigger")?.fields?.find((f) => f.name === "run") : undefined;
+      if (run?.fields) {
+        const fields = run.fields.map((d) => ({ key: d.name, parent: "trigger.run", schema: { description: d.description }, required: false, exprType: d.type }));
+        out.push({ name: "trigger.run in params", note: "The run that ended; nil with Run target now", fields: fields.filter(match) });
+      }
       const otherTypes = ((schema.properties.type?.enum as string[] | undefined) ?? triggerTypes).filter((t) => t !== triggerType);
       out.push({ name: `Other types: ${otherTypes.join(", ")}`, fields: other.filter(match), closed: !others && !q });
     }
     if (typed.length > 0 && target.kind === "connection") out.push({ name: `with: for ${connectionType}`, fields: typed.filter(match) });
     return out;
-  }, [schema, target.kind, triggerType, connectionType, query, others, lines]);
+  }, [schema, target.kind, triggerType, connectionType, query, others, lines, ref]);
 
   const type = triggerType || connectionType;
   const where = type ? `${target.path} · type ${type}` : target.path;
@@ -208,6 +218,7 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
               {g.name}
               <span className="ml-auto text-2xs font-normal text-muted-foreground">{g.fields.length}</span>
             </button>
+            {!g.closed && g.note && <p className="mx-4 mt-0 mb-1 text-2xs text-muted-foreground">{g.note}</p>}
             {!g.closed && (
               <ul className="m-0 mb-1 list-none px-2 py-0">
                 {g.fields.map((f) => {
@@ -252,7 +263,7 @@ function FieldItem(props: {
       <span className={"font-mono text-xs " + (line && !props.open ? "font-normal text-muted-foreground" : "font-medium text-foreground")}>{f.key}</span>
       {f.required && <span className="font-bold text-destructive">*</span>}
       {line && !props.open && <span className="text-[10px] text-success">✓ line {line}</span>}
-      <span className="ml-auto rounded-sm border border-border px-1.25 text-[10px] text-muted-foreground">{typeLabel(s)}</span>
+      <span className="ml-auto rounded-sm border border-border px-1.25 text-[10px] text-muted-foreground">{f.exprType ?? typeLabel(s)}</span>
     </span>
   );
   if (!props.open) {
@@ -307,7 +318,7 @@ function FieldItem(props: {
           </>
         )}
       </dl>
-      {!line && (
+      {!line && !f.exprType && (
         <pre className="m-0 mb-2 overflow-hidden rounded-sm bg-muted px-2 py-1.5 font-mono text-2xs leading-normal">
           {(f.parent ? f.parent.split(".").map((p, i) => `${"  ".repeat(i)}${p}:\n`).join("") + "  ".repeat(f.parent.split(".").length) : "") +
             f.key +
@@ -315,6 +326,7 @@ function FieldItem(props: {
             (s.type === "object" || s.type === "array" ? "" : " " + placeholder(s))}
         </pre>
       )}
+      {!f.exprType && (
       <div className="flex items-center gap-1.5">
         {line ? (
           <button type="button" onClick={() => props.onGoto(line)} className="inline-flex h-6 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium">
@@ -329,6 +341,7 @@ function FieldItem(props: {
           </>
         )}
       </div>
+      )}
     </li>
   );
 }

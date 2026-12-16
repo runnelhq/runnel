@@ -19,7 +19,10 @@ export interface RunInfo {
   name: string;
   /** cron:<name>, http:<name>, cli, error …; missing for runs started in the editor. */
   trigger?: string;
-  /** The run this one belongs to: for the error workflow (trigger error), the failed run it reports (ADR 0027). */
+  /**
+   * The run this one belongs to: for the error workflow (trigger error), the failed run it reports (ADR 0027);
+   * for an after trigger (after:<name>), the run whose end started it (ADR 0035).
+   */
   parent?: string;
   client?: string;
   environment?: string;

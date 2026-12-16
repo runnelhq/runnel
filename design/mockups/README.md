@@ -1,7 +1,7 @@
 # Mockups
 
 Entwürfe für Oberflächen, die vor der Umsetzung freigegeben werden ([Handbuch, Kap. 9](../README.md#9-mockups)).
-Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25, E44, S129d und S74d); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
+Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25, E44 und S129d); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
 zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entwurf).
 
 | Mockup | Schritt | Zustände | Status |
@@ -52,7 +52,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`s129d-plugin-uses.html`](s129d-plugin-uses.html) | S129d – Was die Bausteine eines Plugins nutzen, in Übersicht und Freigabe ([#685](https://github.com/runnelhq/runnel/issues/685)) | `untrusted`, `trust`, `trusted`, `program` | freigegeben mit PR #689; umgesetzt mit S129d |
 | [`e45-extract.html`](e45-extract.html) | E45/E43 – Auswahl als Baustein bzw. als eigenen Workflow auslagern: Kontextmenü, Dialog mit Vorschau (Felder bzw. Parameter, Outputs, Links, neue Datei, Änderungen), Ergebnis, Ablehnung mit Gründen ([#616](https://github.com/runnelhq/runnel/issues/616), [#597](https://github.com/runnelhq/runnel/issues/597)) | `select`, `block`, `workflow`, `result`, `rejected` | freigegeben mit PR #691 |
 | [`e46-tests.html`](e46-tests.html) | E46a – Tests im Editor: Ansicht „Result“ einer Testdatei mit „Run test“, Unterschiede als Tabelle (Pipelines) bzw. Status, Outputs und Pfad auf dem Canvas (Workflows), „Accept actual“ mit Änderung der Datei, Tab „Tests“ im unteren Bereich mit „Run all“, Test mit Fehler vor dem Vergleich ([#633](https://github.com/runnelhq/runnel/issues/633)) | `pipeline`, `workflow`, `accept`, `list`, `error` | freigegeben mit PR #716; `pipeline`, `workflow` und `error` umgesetzt mit E46b2, `accept` und `list` mit E46b3 |
-| [`s74d-after.html`](s74d-after.html) | S74d – Trigger nach einem anderen Lauf im Editor: Typ „After a run“ im Formular mit Auslöser, Status und Kette, Kreis als Fehler am Feld, „New → Trigger“, Läufe mit `after:<name>` in beide Richtungen verknüpft ([#728](https://github.com/runnelhq/runnel/issues/728), ADR 0035) | `form`, `cycle`, `new`, `runs`, `parent` | zur Freigabe |
+| [`s74d-after.html`](s74d-after.html) | S74d – Trigger nach einem anderen Lauf im Editor: Typ „After a run“ im Formular mit Auslöser, Status und Kette, Kreis als Fehler am Feld, „New → Trigger“, Läufe mit `after:<name>` in beide Richtungen verknüpft ([#728](https://github.com/runnelhq/runnel/issues/728), ADR 0035) | `form`, `cycle`, `new`, `runs`, `parent` | freigegeben mit #733; umgesetzt mit S74d |
 
 ## Entscheidungen
 

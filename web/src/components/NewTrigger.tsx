@@ -8,7 +8,8 @@ import { splitTarget, TargetOptions, targetChoices, TriggerTypeCard, triggerKind
 /**
  * "New → Trigger" (mockup E20, state "new"): name, type and the workflow or pipeline it
  * starts (by name, ADR 0032); the trigger starts disabled with the required fields of its
- * type, the form shows the rest.
+ * type, the form shows the rest. An after trigger also asks for the run it waits for (mockup
+ * S74d).
  */
 export function NewTriggerDialog(props: {
   /** The folder of the new file ("" for the project folder). */
@@ -25,6 +26,7 @@ export function NewTriggerDialog(props: {
   const [type, setType] = useState("cron");
   const choices = targetChoices(props.files);
   const [target, setTarget] = useState(choices[0]?.value ?? "workflow:main");
+  const [source, setSource] = useState(choices[0]?.value ?? "workflow:main");
   const [error, setError] = useState<string | null>(null);
   const path = `${props.dir ? props.dir + "/" : ""}${name}.trigger.yaml`;
   const other = props.sameName(path);
@@ -32,13 +34,13 @@ export function NewTriggerDialog(props: {
   const create = async () => {
     if (problem) return;
     const [kind, targetName] = splitTarget(target);
-    setError(await props.onCreate(path, triggerTemplate(name, type, kind, targetName)));
+    setError(await props.onCreate(path, triggerTemplate(name, type, kind, targetName, splitTarget(source))));
   };
   return (
     <Dialog
       title="New trigger"
       form
-      wide
+      wide="xl"
       icon={<TriggerIcon width={14} height={14} />}
       iconClass="bg-accent text-accent-foreground"
       onCancel={props.onCancel}
@@ -70,29 +72,48 @@ export function NewTriggerDialog(props: {
       <div className="mb-1 text-xs font-medium" id="new-trigger-type">
         Type
       </div>
-      <div role="radiogroup" aria-labelledby="new-trigger-type" className="mb-3 grid grid-cols-4 gap-2">
+      <div role="radiogroup" aria-labelledby="new-trigger-type" className="mb-3 grid grid-cols-5 gap-2">
         {triggerKinds.map(([t, label, text]) => (
           <TriggerTypeCard key={t} type={t} label={label} text={text} checked={t === type} onClick={() => setType(t)} />
         ))}
       </div>
-      <label className="mb-1 block text-xs font-medium" htmlFor="new-trigger-target">
-        Starts
-      </label>
-      <select id="new-trigger-target" value={target} onChange={(e) => setTarget(e.target.value)} className={inputClass(false, true) + " cursor-pointer"}>
-        <TargetOptions choices={choices} />
-      </select>
+      <div className={type === "after" ? "grid grid-cols-2 gap-3" : ""}>
+        {type === "after" && (
+          <div>
+            <label className="mb-1 block text-xs font-medium" htmlFor="new-trigger-source">
+              Wait for
+            </label>
+            <select id="new-trigger-source" value={source} onChange={(e) => setSource(e.target.value)} className={inputClass(false, true) + " cursor-pointer"}>
+              <TargetOptions choices={choices} />
+            </select>
+            <div className="mt-1 text-2xs text-muted-foreground">Starts after each run of it that succeeded</div>
+          </div>
+        )}
+        <div>
+          <label className="mb-1 block text-xs font-medium" htmlFor="new-trigger-target">
+            Starts
+          </label>
+          <select id="new-trigger-target" value={target} onChange={(e) => setTarget(e.target.value)} className={inputClass(false, true) + " cursor-pointer"}>
+            <TargetOptions choices={choices} />
+          </select>
+        </div>
+      </div>
       <p className="mt-3 mb-0 text-2xs text-muted-foreground">Starts disabled; enable it in the form when it fits.</p>
     </Dialog>
   );
 }
 
-/** The text of a new trigger: disabled, with the required fields of its type; the name is the file name (ADR 0032). */
-export function triggerTemplate(name: string, type: string, kind: "workflow" | "pipeline", target: string): string {
+/**
+ * The text of a new trigger: disabled, with the required fields of its type; the name is the file name (ADR 0032);
+ * source is the run an after trigger waits for.
+ */
+export function triggerTemplate(name: string, type: string, kind: "workflow" | "pipeline", target: string, source?: ["workflow" | "pipeline", string]): string {
   const with_: Record<string, string> = {
     cron: '  schedule: "0 2 * * 1-5"\n',
     interval: "  every: 1h\n",
     file: "  folder: inbox\n  pattern: \"*.csv\"\n",
     http: `  method: POST\n  path: /hooks/${name}\n  auth:\n    token: \${secret:${name}-token}\n`,
+    after: source ? `  ${source[0]}: ${source[1]}\n` : "",
   };
   return `kind: Trigger\napiVersion: runnel/v1\ntype: ${type}\n${kind}: ${target}\nenabled: false\nwith:\n${with_[type]}`;
 }
