@@ -1,0 +1,674 @@
+<!doctype html>
+<!--
+  Mockup S74d – Triggers after another run in the editor (ADR 0035, issue #728).
+  The trigger form gets a fifth type "After a run": what it waits for (a workflow or pipeline
+  of the project, by name) and the states that start it as toggles; the chain of after
+  triggers it is part of; a cycle as an error at the field. The parameters of the target may
+  use trigger.run (S74c); the reference lists its fields. "New → Trigger" offers the type.
+  The list of runs shows the trigger after:<name> with its own symbol and links the runs
+  both ways: "after run …" at the run that was started, "started …" at the run that ended.
+  Builds on the approved mockups E20 (forms), E24 (sign-in) and S26d (runs) as they are
+  implemented today. Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                                       (default light)
+    state = form | cycle | new | runs | parent                 (default form)
+    controls = 0                           hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>after triggers – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  .mono, code { font-family: var(--rn-font-mono); }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Shell (E4) */
+  .app { display: grid; grid-template-rows: 48px 1fr 24px; height: 100vh; position: relative; }
+  .app.with-controls { height: calc(100vh - 40px); }
+  .body { display: grid; grid-template-columns: 280px 1fr; min-height: 0; }
+  header { display: flex; align-items: center; gap: var(--rn-space-4); padding: 0 var(--rn-space-4); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: var(--rn-space-2); }
+  .brand .on-dark { display: none; }
+  [data-theme="dark"] .brand .on-light { display: none; }
+  [data-theme="dark"] .brand .on-dark { display: inline; }
+  .divider { width: 1px; height: 24px; background: var(--border); }
+  .label { font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .spacer { flex: 1; }
+  .segmented { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .segmented button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 3px 8px;
+                      border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); cursor: pointer; }
+  .segmented button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .segmented svg.i { width: 14px; height: 14px; }
+  aside { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar); color: var(--sidebar-foreground);
+          border-right: 1px solid var(--sidebar-border); }
+  .panel-title { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 8px 0 16px; flex: none; }
+  .tree { list-style: none; margin: 0; padding: 0 8px; flex: none; }
+  .row { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--rn-radius-sm); white-space: nowrap; }
+  .row.selected { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+  .row .kind { color: var(--muted-foreground); display: inline-flex; }
+  .row.selected .kind { color: var(--accent-foreground); }
+  .row .tag { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .chev { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .d1 { padding-left: 26px; }
+  .count { margin-left: auto; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .icon-btn { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: var(--rn-radius-sm);
+              background: transparent; color: var(--muted-foreground); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .tabs { display: flex; height: 36px; border-bottom: 1px solid var(--border); background: var(--muted); flex: none; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-right: 1px solid var(--border); color: var(--muted-foreground); }
+  .tab.active { background: var(--background); color: var(--foreground); box-shadow: inset 0 2px 0 var(--primary); margin-bottom: -1px; }
+  .filebar { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-bottom: 1px solid var(--border); flex: none; }
+  .crumbs { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .crumbs b { color: var(--foreground); font-weight: 500; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+           font-size: var(--rn-text-2xs); font-weight: 600; background: var(--secondary); color: var(--secondary-foreground); }
+  .badge.warn { background: var(--warning-soft); color: var(--warning); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input);
+         border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; white-space: nowrap; }
+  .btn.small { height: 24px; padding: 0 8px; font-size: var(--rn-text-2xs); }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .btn.danger { color: var(--destructive); }
+  .btn.split { border-radius: var(--rn-radius-md) 0 0 var(--rn-radius-md); }
+  .btn.split + .btn { border-radius: 0 var(--rn-radius-md) var(--rn-radius-md) 0; margin-left: -1px; padding: 0 6px; }
+  .btn svg.i { width: 13px; height: 13px; }
+  .btn kbd { font: 10px var(--rn-font-mono); opacity: .75; }
+  footer { display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--border);
+           background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  footer .ok { color: var(--success); }
+
+  /* Form (from S39b) */
+  .formwrap { flex: 1; overflow: auto; background: var(--background); }
+  .form { max-width: 680px; margin: 0 auto; padding: 16px 28px 40px; }
+  .conn-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  .tile { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--rn-radius-md);
+          background: var(--rn-kategorie-datenbank); color: var(--rn-tiefe-0); flex: none; }
+  .tile.net { background: var(--rn-kategorie-netzwerk); }
+  .tile svg.i { width: 20px; height: 20px; }
+  .conn-head h2 { margin: 0; font-size: var(--rn-text-lg); font-weight: 600; }
+  .conn-head .sub { font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .lead { font-size: var(--rn-text-xs); color: var(--muted-foreground); margin: 0 0 12px 48px; }
+  .sec { border-top: 1px solid var(--border); padding: 10px 0 4px; }
+  .sec h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: var(--rn-text-sm); font-weight: 600; }
+  .sec h3 .count { font-weight: 400; margin-left: 4px; }
+  .sec.closed h3 { color: var(--muted-foreground); font-weight: 500; margin-bottom: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 140px; gap: 0 16px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 120px 160px; gap: 0 14px; }
+  .fld { margin-bottom: 10px; position: relative; }
+  .fld .lab { display: flex; align-items: baseline; gap: 6px; font-size: var(--rn-text-xs); font-weight: 500; margin-bottom: 4px; }
+  .fld .lab .key { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .fld .lab .req { color: var(--destructive); font-weight: 700; }
+  .inp { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px; border: 1px solid var(--input); border-radius: var(--rn-radius-md);
+         background: var(--background); font-size: var(--rn-text-xs); min-width: 0; }
+  .inp.mono { font-family: var(--rn-font-mono); }
+  .inp.ph { color: var(--muted-foreground); }
+  .inp.focus { border-color: var(--ring); outline: 3px solid color-mix(in srgb, var(--ring) 22%, transparent); }
+  .inp.warn { border-color: var(--warning); }
+  .inp .caret-d { margin-left: auto; color: var(--muted-foreground); }
+  .inp .v { color: var(--expression); background: var(--expression-soft); border-radius: 3px; padding: 0 3px; font-family: var(--rn-font-mono); }
+  .help { font-size: var(--rn-text-2xs); color: var(--muted-foreground); margin-top: 3px; }
+  .note { display: flex; gap: 6px; align-items: flex-start; font-size: var(--rn-text-2xs); margin-top: 4px; padding: 5px 8px; border-radius: var(--rn-radius-sm); }
+  .note.warn { background: var(--warning-soft); color: var(--warning); }
+  .note.warn b { color: var(--foreground); font-weight: 600; }
+  .note .act { margin-left: auto; }
+  .check { display: inline-flex; align-items: center; gap: 8px; font-size: var(--rn-text-xs); }
+  .box { width: 14px; height: 14px; border: 1px solid var(--input); border-radius: 3px; display: inline-grid; place-items: center; background: var(--background); }
+  .box.on { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+  .box svg.i { width: 11px; height: 11px; stroke-width: 2.4; }
+  .wavy { text-decoration: underline wavy var(--warning); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+
+  /* Secret field (new in S39f): only the reference, the state per environment */
+  .secret { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 4px 3px 9px; border: 1px solid var(--input);
+            border-radius: var(--rn-radius-md); background: var(--muted); font-size: var(--rn-text-xs); }
+  .secret.focus { border-color: var(--ring); outline: 3px solid color-mix(in srgb, var(--ring) 22%, transparent); background: var(--background); }
+  .secret .lock { color: var(--muted-foreground); display: inline-flex; }
+  .secret .ref { font-family: var(--rn-font-mono); color: var(--expression); }
+  .secret .ref i { font-style: normal; color: var(--muted-foreground); }
+  .secret .envs { display: inline-flex; gap: 4px; margin-left: auto; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--rn-radius-full);
+          font-size: 10px; font-weight: 600; background: var(--success-soft); color: var(--success); white-space: nowrap; }
+  .pill.miss { background: var(--warning-soft); color: var(--warning); }
+  .pill.soon { background: var(--warning-soft); color: var(--warning); }
+  .pill.plain { background: var(--danger-soft); color: var(--destructive); }
+  .pill .src { font-weight: 400; opacity: .85; }
+  .menu { position: absolute; left: 0; right: 0; top: 58px; z-index: 4; background: var(--popover); color: var(--popover-foreground);
+          border: 1px solid var(--border); border-radius: var(--rn-radius-md); box-shadow: var(--rn-shadow-lg); padding: 4px; font-size: var(--rn-text-xs); }
+  .menu .mh { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted-foreground); padding: 6px 8px 2px; }
+  .menu .mi { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--rn-radius-sm); }
+  .menu .mi.hl { background: var(--accent); color: var(--accent-foreground); }
+  .menu .mi .n { font-family: var(--rn-font-mono); }
+  .menu .mi .n b { background: color-mix(in srgb, var(--ring) 22%, transparent); font-weight: 600; border-radius: 2px; }
+  .menu .mi .d { margin-left: auto; display: inline-flex; gap: 4px; }
+  .menu .sep { height: 1px; background: var(--border); margin: 4px 0; }
+  .menu .new { color: var(--primary); font-weight: 500; }
+
+  /* Test result bar */
+  .result { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--rn-radius-md);
+            border: 1px solid var(--border); font-size: var(--rn-text-xs); }
+  .result.ok { background: var(--success-soft); border-color: transparent; }
+  .result.ok .sym { color: var(--success); font-weight: 700; }
+  .result.fail { background: var(--danger-soft); border-color: transparent; }
+  .result.fail .sym { color: var(--destructive); font-weight: 700; }
+  .result .t { font-weight: 600; }
+  .result .m { color: var(--muted-foreground); font-size: var(--rn-text-2xs); margin-top: 2px; }
+  .result ul { margin: 6px 0 0; padding-left: 16px; }
+  .result .close { margin-left: auto; }
+  .spin { width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; display: inline-block; }
+
+  /* Reference / Variables / Secrets in the sidebar (E18, "Secrets" new in S39f) */
+  .ctx { margin-top: 8px; border-top: 1px solid var(--sidebar-border); display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .ctx-head { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px 0 16px; flex: none; }
+  .ctx-head .segmented { margin-left: auto; }
+  .ctx-head .segmented button { padding: 2px 6px; font-size: var(--rn-text-2xs); }
+  .ctx-sub { margin: -4px 16px 8px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); flex: none; }
+  .scroll { overflow: auto; flex: 1; padding-bottom: 12px; }
+  .grp { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 16px; font-size: var(--rn-text-xs); font-weight: 600; }
+  .grp .count { font-weight: 400; }
+  .fl { list-style: none; margin: 0 0 4px; padding: 0 8px; }
+  .f { padding: 4px 8px; border-radius: var(--rn-radius-md); }
+  .f .top { display: flex; align-items: center; gap: 6px; }
+  .f .name { font: 500 var(--rn-text-xs) var(--rn-font-mono); }
+  .f .type { margin-left: auto; font-size: 10px; color: var(--muted-foreground); padding: 0 5px; border: 1px solid var(--border); border-radius: var(--rn-radius-sm); }
+  .f .there { font-size: 10px; color: var(--success); }
+  .f .short { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .vt { width: calc(100% - 16px); margin: 0 8px; border-collapse: collapse; font-size: var(--rn-text-xs); }
+  .vt th { font-size: 10px; font-weight: 600; color: var(--muted-foreground); text-align: center; padding: 2px 2px 4px; }
+  .vt th:first-child { text-align: left; padding-left: 8px; }
+  .vt th.cur { color: var(--foreground); }
+  .vt td { text-align: center; padding: 4px 2px; border-top: 1px solid var(--sidebar-border); }
+  .vt td:first-child { text-align: left; padding-left: 8px; font: 500 var(--rn-text-xs) var(--rn-font-mono); }
+  .vt td small { display: block; font: 10px var(--rn-font-sans); color: var(--muted-foreground); }
+  .vt td.cur { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+  .vt .set { color: var(--success); font-weight: 700; }
+  .vt .miss { color: var(--warning); font-weight: 700; }
+  .vt .plain { color: var(--destructive); font-weight: 700; }
+  .vt .src { display: block; font: 9px var(--rn-font-mono); color: var(--muted-foreground); }
+  .vt tr.open td { background: var(--card); }
+  .vdetail { margin: 0 8px 8px; padding: 8px 10px; border: 1px solid var(--border); border-top: 0; border-radius: 0 0 var(--rn-radius-md) var(--rn-radius-md);
+             background: var(--card); font-size: var(--rn-text-2xs); }
+  .vdetail .lvl { display: grid; grid-template-columns: 52px 1fr; gap: 2px 8px; margin-bottom: 8px; }
+  .vdetail .lvl span:nth-child(odd) { color: var(--muted-foreground); }
+  .vdetail .uses { margin: 0 0 8px; padding: 0; list-style: none; }
+  .vdetail .uses a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; font-family: var(--rn-font-mono); font-size: 10px; }
+  .vdetail .warnline { color: var(--warning); margin-bottom: 6px; }
+  .vdetail .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .legend { margin: 8px 16px 0; font-size: 10px; color: var(--muted-foreground); line-height: 1.6; }
+
+  /* YAML of the environment (E9) */
+  .code { flex: 1; overflow: auto; padding: 8px 0 24px; font-family: var(--rn-font-mono); font-size: var(--rn-text-sm); line-height: 1.7; }
+  .line { display: grid; grid-template-columns: 20px 40px 1fr; }
+  .ln { text-align: right; padding-right: 16px; color: var(--rn-tiefe-400); }
+  [data-theme="dark"] .ln { color: var(--rn-tiefe-600); }
+  .src2 { white-space: pre; }
+  .k { font-weight: var(--rn-font-weight-medium); }
+  .s { color: var(--rn-tiefe-700); }
+  [data-theme="dark"] .s { color: var(--rn-tiefe-300); }
+
+  /* Dialogs */
+  .scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--rn-tiefe-950) 40%, transparent); display: grid; place-items: center; z-index: 10; }
+  .dialog { width: 520px; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--rn-radius-lg);
+            box-shadow: var(--rn-shadow-lg); padding: 18px 20px 16px; }
+  .dialog.wide { width: 620px; }
+  .dialog h2 { margin: 0 0 4px; font-size: var(--rn-text-md); font-weight: 600; }
+  .dialog .intro { font-size: var(--rn-text-xs); color: var(--muted-foreground); margin: 0 0 14px; }
+  .dialog .foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+  .dialog .foot small { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .type { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--background); }
+  .type.sel { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .type .tile { width: 28px; height: 28px; }
+  .type .tile svg.i { width: 16px; height: 16px; }
+  .type b { display: block; font-size: var(--rn-text-xs); }
+  .type div span { font-size: 10px; color: var(--muted-foreground); line-height: 1.35; display: block; }
+  .where { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; font-size: var(--rn-text-xs); align-items: center; margin-bottom: 12px; }
+  .where span:nth-child(odd) { color: var(--muted-foreground); }
+  .dots { letter-spacing: 2px; }
+  .info { display: flex; gap: 8px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); background: var(--muted); border-radius: var(--rn-radius-sm); padding: 7px 9px; margin-top: 10px; }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+
+  /* New in E20: forms of triggers, environments and project.yaml */
+  .tile.trig { background: var(--rn-kategorie-ausfuehrung); }
+  .tile.env { background: var(--rn-kategorie-allgemein); }
+  .tile.proj { background: var(--rn-kategorie-fluss); }
+  .conn-head .head-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .sw { display: inline-flex; align-items: center; gap: 8px; font-size: var(--rn-text-xs); font-weight: 500; }
+  .sw .track { width: 30px; height: 17px; border-radius: var(--rn-radius-full); background: var(--input); position: relative; flex: none; }
+  .sw .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--background); box-shadow: var(--rn-shadow-sm); }
+  .sw.on .track { background: var(--primary); }
+  .sw.on .track::after { left: 15px; }
+  .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 12px 48px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .strip b { color: var(--foreground); font-weight: 600; }
+  .strip .ok { color: var(--success); font-weight: 700; }
+  .strip a { color: var(--primary); font-family: var(--rn-font-mono); }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .cards .type { padding: 8px; gap: 8px; }
+  .cards .tile { width: 24px; height: 24px; background: var(--muted); color: var(--muted-foreground); }
+  .cards .type.sel .tile { background: var(--rn-kategorie-ausfuehrung); color: var(--rn-tiefe-0); }
+  .cards .tile svg.i { width: 14px; height: 14px; }
+  .reading { margin-top: 4px; padding: 7px 9px; border-radius: var(--rn-radius-sm); background: var(--muted); font-size: var(--rn-text-2xs); }
+  .reading b { font-weight: 600; }
+  .reading ol { margin: 4px 0 0; padding-left: 16px; font-family: var(--rn-font-mono); color: var(--muted-foreground); }
+  .addr { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 9px; border: 1px solid var(--border); border-radius: var(--rn-radius-md);
+          background: var(--muted); font: var(--rn-text-xs) var(--rn-font-mono); margin-bottom: 4px; }
+  .addr .m { font-weight: 700; color: var(--primary); }
+  .addr .btn { margin-left: auto; }
+  .kv { width: 100%; border-collapse: collapse; font-size: var(--rn-text-xs); margin-bottom: 6px; }
+  .kv th { font-size: 10px; font-weight: 600; color: var(--muted-foreground); text-align: left; padding: 0 6px 4px; }
+  .kv td { padding: 3px 6px; border-top: 1px solid var(--border); vertical-align: middle; }
+  .kv td.name { font: 500 var(--rn-text-xs) var(--rn-font-mono); white-space: nowrap; }
+  .kv td.name small { display: block; font: 10px var(--rn-font-sans); color: var(--muted-foreground); }
+  .kv td .inp { height: 26px; }
+  .kv td.other { color: var(--muted-foreground); font-family: var(--rn-font-mono); font-size: 11px; }
+  .kv td.other s { text-decoration-color: var(--muted-foreground); }
+  .kv td.act { width: 28px; text-align: right; }
+  .kv tr.miss td { background: var(--warning-soft); }
+  .kv tr.miss td.name { color: var(--warning); }
+  .kv .tagx { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--rn-radius-full); font: 600 10px var(--rn-font-sans);
+              background: var(--secondary); color: var(--secondary-foreground); white-space: nowrap; }
+  .kv .tagx.over { background: var(--expression-soft); color: var(--expression); }
+  .addrow { display: inline-flex; align-items: center; gap: 6px; font-size: var(--rn-text-xs); color: var(--primary); font-weight: 500; border: 0; background: none; padding: 4px 0; }
+  .note.info { background: var(--muted); color: var(--muted-foreground); }
+  .note.danger { background: var(--danger-soft); color: var(--destructive); }
+  .note.danger b, .note.info b { color: var(--foreground); font-weight: 600; }
+  .ro { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px; border: 1px dashed var(--border); border-radius: var(--rn-radius-md);
+        font: var(--rn-text-xs) var(--rn-font-mono); color: var(--muted-foreground); }
+  .hdr-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input);
+             border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; }
+  .hdr-btn.on { background: var(--accent); color: var(--accent-foreground); border-color: var(--accent); }
+  .hdr-btn .live { display: inline-grid; place-items: center; min-width: 18px; height: 16px; padding: 0 5px; border-radius: var(--rn-radius-full);
+                   font-size: 10px; font-weight: 600; background: color-mix(in srgb, var(--status-running) 16%, transparent); color: var(--status-running); }
+  .runsview { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .filters { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+  .filters .label { margin-right: 2px; }
+  .fsel { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 10px; border: 1px solid var(--input);
+          border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); white-space: nowrap; }
+  .fsel .k { color: var(--muted-foreground); }
+  .fsel.set { border-color: var(--ring); background: var(--accent); color: var(--accent-foreground); }
+  .fsel.set .k { color: inherit; opacity: .8; }
+  .fsel.open { outline: 2px solid color-mix(in srgb, var(--ring) 25%, transparent); border-color: var(--ring); }
+  .fsel .clear { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 2px; border-radius: 50%; font-size: 11px; }
+  .linkbtn { border: 0; background: none; padding: 0 4px; font-size: var(--rn-text-xs); color: var(--primary); font-weight: 500; }
+  .livedot { display: inline-flex; align-items: center; gap: 6px; font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .livedot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+  .rtable { flex: 1; overflow: auto; font-size: var(--rn-text-xs); }
+  .rrow { display: grid; grid-template-columns: 104px 64px 48px minmax(120px, 1fr) 128px 36px; align-items: center; gap: 10px;
+          height: 34px; padding: 0 16px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .rrow > * { overflow: hidden; text-overflow: ellipsis; }
+  .rrow.head { position: sticky; top: 0; height: 28px; background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-2xs); font-weight: 600; z-index: 1; }
+  .rrow.head .sort::after { content: " ↓"; }
+  .rrow.sel { background: var(--accent); color: var(--accent-foreground); }
+  .rrow .num { text-align: right; font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); }
+  .rrow .m { font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); }
+  .rrow .dim { color: var(--muted-foreground); }
+  .rrow.sel .dim { color: inherit; opacity: .8; }
+  .rrow .file { display: inline-flex; align-items: center; gap: 6px; }
+  .rrow .file svg.i { width: 14px; height: 14px; color: var(--muted-foreground); }
+  .rrow .file .dir { color: var(--muted-foreground); }
+  .rrow.sel .file .dir, .rrow.sel .file svg.i { color: inherit; opacity: .75; }
+  .trg { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: var(--rn-radius-full);
+         background: var(--secondary); color: var(--secondary-foreground); font: 500 10px var(--rn-font-mono); }
+  .trg svg.i { width: 11px; height: 11px; }
+  .trg.editor { font-family: var(--rn-font-sans); }
+  .st { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .st .dot { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 9px; color: var(--rn-tiefe-0); flex: none; }
+  .st.succeeded { color: var(--status-success); } .st.succeeded .dot { background: var(--status-success); }
+  .st.failed { color: var(--status-failed); } .st.failed .dot { background: var(--status-failed); }
+  .st.cancelled { color: var(--muted-foreground); } .st.cancelled .dot { background: var(--status-skipped); }
+  .st.running { color: var(--status-running); } .st.running .dot { background: var(--status-running); }
+  .st .dot .spin { width: 8px; height: 8px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .9s linear infinite; color: var(--rn-tiefe-0); }
+  .more { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  .more .btn { height: 26px; }
+  .daysep { height: 24px; display: flex; align-items: center; padding: 0 16px; font-size: var(--rn-text-2xs); font-weight: 600;
+            color: var(--muted-foreground); border-bottom: 1px solid var(--border); background: var(--background); }
+  .fmenu { position: absolute; z-index: 4; width: 200px; padding: 4px; background: var(--popover); color: var(--popover-foreground);
+           border: 1px solid var(--border); border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-sm); }
+  .fmenu .mi { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: var(--rn-radius-sm); }
+  .fmenu .mi.active { background: var(--accent); color: var(--accent-foreground); }
+  .fmenu .mi .ck { width: 14px; text-align: center; font-size: 11px; }
+  .fmenu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+  .empty { flex: 1; display: grid; place-items: center; }
+  .empty .box { max-width: 420px; text-align: center; color: var(--muted-foreground); }
+  .empty .symbol { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--muted); color: var(--muted-foreground); }
+  .empty .symbol svg.i { width: 22px; height: 22px; }
+  .empty h2 { margin: 12px 0 4px; font-size: var(--rn-text-md); color: var(--foreground); }
+  .empty p { margin: 0 0 8px; }
+
+  /* Details of the selected run in the right panel */
+  .rd-head { padding: 14px 16px 8px; }
+  .rd-head .st { font-size: var(--rn-text-sm); }
+  .rd-head h3 { margin: 6px 0 2px; font: 600 var(--rn-text-sm) var(--rn-font-mono); word-break: break-all; }
+  .rd-head .sub { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .rd-actions { display: flex; gap: 8px; padding: 4px 16px 12px; }
+  .kvl { display: grid; grid-template-columns: 92px 1fr; gap: 6px 10px; padding: 0 16px 12px; font-size: var(--rn-text-xs); }
+  .kvl dt { color: var(--muted-foreground); }
+  .kvl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .kvl .mono { font-size: var(--rn-text-2xs); }
+  .kvl a { color: var(--primary); }
+  .errbox { margin: 0 16px 12px; padding: 8px 10px; border-radius: var(--rn-radius-md); background: var(--danger-soft); color: var(--destructive); font-size: var(--rn-text-xs); }
+  .errbox small { display: block; color: var(--muted-foreground); font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); }
+  .alist { margin: 0 16px 12px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); font-size: var(--rn-text-xs); }
+  .alist .ai { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; height: 28px; padding: 0 10px; border-bottom: 1px solid var(--border); }
+  .alist .ai:last-child { border-bottom: 0; }
+  .alist .ai .mono { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .alist .s { font-weight: 700; font-size: 11px; text-align: center; }
+  .alist .s.succeeded { color: var(--status-success); } .alist .s.failed { color: var(--status-failed); } .alist .s.skipped { color: var(--muted-foreground); }
+
+
+  /* New in S74d */
+  .row .tag { flex: none; }
+  .rrow { grid-template-columns: 104px 64px 60px minmax(120px, 1fr) 210px 40px; }
+  .cards.five { grid-template-columns: repeat(5, 1fr); }
+  .waitfor { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+  .waitfor .segmented button { padding: 4px 8px; }
+  .inp.err { border-color: var(--destructive); }
+  .note.danger a, .note.info a { color: var(--primary); font-family: var(--rn-font-mono); text-decoration: underline; text-underline-offset: 2px; }
+  .toggles { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tg { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input); border-radius: var(--rn-radius-full);
+        background: var(--background); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .tg .s { font-weight: 700; font-size: 11px; }
+  .tg.on { border-color: var(--primary); background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+  .tg.on.succeeded .s { color: var(--status-success); }
+  .tg.on.failed .s { color: var(--status-failed); }
+  .tg .ck { width: 12px; text-align: center; font-size: 10px; }
+  .chain { margin-top: 4px; padding: 7px 9px; border-radius: var(--rn-radius-sm); background: var(--muted); font-size: var(--rn-text-2xs); }
+  .chain b { font-weight: 600; }
+  .chain .steps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 5px; }
+  .chain .stp { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--rn-radius-sm);
+                background: var(--background); font-family: var(--rn-font-mono); }
+  .chain .stp svg.i { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .chain .stp.me { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .chain .stp.bad { border-color: var(--destructive); color: var(--destructive); }
+  .chain .arr { color: var(--muted-foreground); font-family: var(--rn-font-mono); }
+  .chain .by { font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .chain .foot { margin-top: 5px; color: var(--muted-foreground); }
+  .badge.err { background: var(--danger-soft); color: var(--destructive); }
+  .refgrp { font-size: 10px; color: var(--muted-foreground); padding: 0 16px 4px; }
+  .rel { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .rel a { color: var(--primary); font-family: var(--rn-font-mono); text-decoration: underline; text-underline-offset: 2px; }
+  .rel .via { font-family: var(--rn-font-mono); }
+  .runsmain { display: grid; grid-template-columns: 1fr 340px; flex: 1; min-height: 0; }
+  .rdpanel { border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+  .rdpanel .panel-title { border-bottom: 1px solid var(--border); }
+  .rrow .ind { color: var(--muted-foreground); font-family: var(--rn-font-mono); margin-right: 2px; }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup S74d</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="form" href="#">form</a> <a data-state="cycle" href="#">cycle</a> <a data-state="new" href="#">new</a>
+  <a data-state="runs" href="#">runs</a> <a data-state="parent" href="#">parent</a>
+</div>
+
+<div class="app" id="app">
+  <header>
+    <div class="brand">
+      <img src="../logo/runnel-icon.svg" alt="" width="20" height="20">
+      <img class="on-light" src="../logo/runnel-wordmark.svg" alt="Runnel" height="15">
+      <img class="on-dark" src="../logo/runnel-wordmark-inverse.svg" alt="Runnel" height="15">
+    </div>
+    <div class="divider"></div>
+    <span class="label">Project</span><b>orders</b>
+    <span class="mono" style="font-size:12px;color:var(--muted-foreground)">C:\Runnel\projects\orders</span>
+    <div class="spacer"></div>
+    <span id="hdr"></span>
+    <div class="segmented">
+      <button aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>System</button>
+      <button><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Light</button>
+      <button><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside>
+      <div class="panel-title"><span class="label">Explorer</span><span id="tree-actions"></span></div>
+      <ul class="tree" id="tree"></ul>
+      <section class="ctx" id="ctx" aria-label="Reference"></section>
+    </aside>
+    <main id="main">
+      <div class="tabs" id="tabs"></div>
+      <div class="filebar" id="filebar"></div>
+      <div style="display:flex;flex:1;min-height:0" id="view"></div>
+    </main>
+  </div>
+  <footer id="status"></footer>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "form";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.getElementById("app").classList.add("with-controls");
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+  const icon = (d, size = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${size}px;height:${size}px">${d}</svg>`;
+  const chev = '<svg class="i chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  const chevRight = '<svg class="i chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+  const I = {
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    wf: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h3a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/>',
+    pl: '<path d="M3 6h5l3 6h10M3 18h5l3-6"/><circle cx="20" cy="12" r="1.5"/>',
+    env: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+    proj: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    trig: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+    cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+    every: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+    inbox: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9.5 13.5L12 16l2.5-2.5"/>',
+    call: '<path d="M4 12h11M11 8l4 4-4 4"/><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/>',
+    // New in S74d: "after a run" – a finished step (checked box) with an arrow to the next one.
+    after: '<rect x="3" y="7" width="8" height="10" rx="1.5"/><path d="M5.5 12l1.5 1.5 2.5-3M14 12h7M18 9l3 3-3 3"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+    alert: '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
+    form: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+    code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    open: '<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+    play: '<path d="M7 5l12 7-12 7z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    reload: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  };
+  const isRuns = state === "runs" || state === "parent";
+  const files = { form: "triggers/report-after-import.trigger.yaml", cycle: "triggers/import-after-report.trigger.yaml", new: "triggers/report-after-import.trigger.yaml" };
+  const file = files[state] || files.form;
+  const name = file.split("/").pop();
+
+  // Header: the list of runs (S26d) is a view of its own.
+  document.getElementById("hdr").innerHTML = `<button class="hdr-btn ${isRuns ? "on" : ""}" style="margin-right:12px">${icon(I.list, 14)}Runs</button>`;
+
+  // Explorer: after triggers carry the tag "after" like the other types.
+  document.getElementById("tree-actions").innerHTML =
+    `<button class="icon-btn" aria-label="New">${icon(I.plus, 15)}</button><button class="icon-btn" aria-label="Reload explorer">${icon(I.reload, 14)}</button>`;
+  const rows = [["folder", "pipelines", 0, "1"], ["pl", "count-orders.pipeline.yaml", 1],
+    ["folder", "triggers", 0, state === "cycle" ? "5" : "4"], ["trig", "archive-after-report.trigger.yaml", 1, "", "after"],
+    ...(state === "cycle" ? [["trig", "import-after-report.trigger.yaml", 1, "", "after"]] : []),
+    ["trig", "import-hook.trigger.yaml", 1, "", "http"], ["trig", "nightly-import.trigger.yaml", 1, "", "cron"], ["trig", "report-after-import.trigger.yaml", 1, "", "after"],
+    ["folder", "workflows", 0, "4"], ["wf", "archive.workflow.yaml", 1], ["wf", "import.workflow.yaml", 1], ["wf", "notify.workflow.yaml", 1], ["wf", "report.workflow.yaml", 1],
+    ["proj", "project.yaml", 0]];
+  document.getElementById("tree").innerHTML = rows.map(([k, n, d, c, t]) =>
+    `<li><div class="row ${d ? "d1" : ""} ${!isRuns && n === name ? "selected" : ""}">` +
+    (k === "folder" ? chev : `<span style="width:12px"></span>`) +
+    `<span class="kind">${icon(I[k])}</span><span style="overflow:hidden;text-overflow:ellipsis">${n}</span>${c ? `<span class="count">${c}</span>` : ""}${t ? `<span class="tag">${t}</span>` : ""}</div></li>`).join("");
+
+  // Building blocks of the form, as implemented (E20, TriggerForm).
+  const fld = (label, key, inner, o = {}) => `<div class="fld"><div class="lab">${label}${o.req ? '<span class="req">*</span>' : ""}<span class="key">${key}</span></div>${inner}${o.help ? `<div class="help">${o.help}</div>` : ""}${o.after || ""}</div>`;
+  const inp = (v, o = {}) => `<div class="inp ${o.mono ? "mono" : ""} ${o.ph ? "ph" : ""} ${o.cls || ""}">${v}${o.select ? `<span class="caret-d">${icon(I.down, 13)}</span>` : ""}</div>`;
+  const sec = (title, body, o = {}) => o.closed
+    ? `<div class="sec closed"><h3>${chevRight}${title}<span class="count">${o.closed}</span></h3></div>`
+    : `<div class="sec"><h3>${chev}${title}${o.count ? `<span class="count">${o.count}</span>` : ""}</h3>${body}</div>`;
+  const head = (title, sub, right = "") => `<div class="conn-head"><span class="tile trig">${icon(I.trig, 20)}</span><div><h2>${title}</h2><div class="sub">${sub}</div></div>${right ? `<div class="head-right">${right}</div>` : ""}</div>`;
+  const sw = (on) => `<span class="sw ${on ? "on" : ""}"><span class="track"></span>Enabled<span class="mono" style="color:var(--muted-foreground);font-size:10px;font-weight:400">enabled</span></span>`;
+
+  // Five types: "After a run" joins the four of E20.
+  const types = [["cron", "cal", "Schedule", "At set times"], ["interval", "every", "Interval", "Every few minutes"],
+    ["file", "inbox", "Folder", "New files in a folder"], ["http", "call", "HTTP call", "A call to an address"], ["after", "after", "After a run", "When another run ends"]];
+  const typeCards = (sel) => `<div class="cards five" role="radiogroup" aria-label="Type">${types.map(([t, ic, n, d]) =>
+    `<div class="type ${t === sel ? "sel" : ""}" role="radio"><span class="tile">${icon(I[ic])}</span><div><b>${n}</b><span>${d}</span></div></div>`).join("")}</div>`;
+
+  // What the trigger waits for: workflow or pipeline, then the name, like the target (ADR 0032).
+  const waitFor = (kind, n, o = {}) => fld("Wait for", kind === "workflow" ? "with.workflow" : "with.pipeline",
+    `<div class="waitfor"><div class="segmented"><button aria-pressed="${kind === "workflow"}">${icon(I.wf, 14)}Workflow</button><button aria-pressed="${kind === "pipeline"}">${icon(I.pl, 14)}Pipeline</button></div>
+      ${inp(`<span class="mono">${n}</span><span style="color:var(--muted-foreground);font-size:10px">workflows/${n}.workflow.yaml</span><button class="btn small" style="margin-left:auto">${icon(I.open, 12)}Open</button>`, { select: 1, cls: o.err ? "err" : "" })}</div>`,
+    { req: 1, help: o.help, after: o.after });
+  // The states that start it: toggles; none chosen means succeeded (the default).
+  const tg = (s, sym, on) => `<span class="tg ${s} ${on ? "on" : ""}" role="checkbox" aria-checked="${on}"><span class="ck">${on ? "✓" : ""}</span><span class="s">${sym}</span>${s}</span>`;
+  const statuses = (on) => fld("When it ended", "with.status", `<div class="toggles">${tg("succeeded", "✔", on.includes("succeeded"))}${tg("failed", "✖", on.includes("failed"))}${tg("cancelled", "■", on.includes("cancelled"))}</div>`,
+    { help: "None chosen: succeeded. Runs from the editor and of error workflows start nothing." });
+  const stp = (kind, n, o = {}) => `<span class="stp ${o.me ? "me" : ""} ${o.bad ? "bad" : ""}">${icon(kind === "pipeline" ? I.pl : I.wf)}${n}</span>`;
+  const arr = (by) => `<span class="arr">→</span>${by ? `<span class="by">${by}</span><span class="arr">→</span>` : ""}`;
+
+  // Target with parameters; values may use trigger.run (S74c).
+  const prow = (n, sub, v, o = {}) => `<tr><td class="name">${n}<small>${sub}</small></td><td>${inp(v, { mono: 1, ph: o.ph, cls: o.cls })}</td><td class="act"></td></tr>`;
+  const ex = (s) => `<span class="v">${s}</span>`;
+  const target = (n, paramRows, help) => sec("Target", `
+      <div class="grid2" style="grid-template-columns:1fr 180px">
+        ${fld("Starts", "workflow", inp(`${icon(I.wf, 14)}<span class="mono">${n}</span><span style="color:var(--muted-foreground);font-size:10px">workflows/${n}.workflow.yaml</span><button class="btn small" style="margin-left:auto">${icon(I.open, 12)}Open</button>`, { select: 1 }), { req: 1 })}
+        ${fld("Environment", "environment", inp("prod", { select: 1, mono: 1 }), { help: "Empty: the default environment (dev)" })}
+      </div>
+      <div class="fld"><div class="lab">Parameters<span class="key">params</span></div>
+        <table class="kv"><thead><tr><th style="width:160px">Parameter of the target</th><th>Value</th><th style="width:28px"></th></tr></thead><tbody>${paramRows}</tbody></table>
+        <div class="help">${help}</div></div>`);
+
+  const view = document.getElementById("view");
+  const tabsEl = document.getElementById("tabs"), filebar = document.getElementById("filebar");
+  const dirty = state === "cycle";
+  if (!isRuns) {
+    tabsEl.innerHTML = `<div class="tab active">${icon(I.trig)} ${name} ${dirty ? "●" : "×"}</div>`;
+    filebar.innerHTML = `<span class="crumbs"><b>${file}</b></span><span class="badge">Trigger</span>${state === "cycle" ? '<span class="badge err">✖ 1</span>' : ""}<div class="spacer"></div>
+      <button class="btn">${icon(I.play, 13)}Run target now</button>
+      <button class="btn ${dirty ? "primary" : ""}" ${dirty ? "" : 'style="opacity:.5"'}>Save <kbd>Ctrl+S</kbd></button>
+      <div class="segmented"><button aria-pressed="true">${icon(I.form, 14)}Form</button><button>${icon(I.code, 14)}YAML</button></div>`;
+  }
+
+  let body = "";
+  if (state === "form" || state === "new") {
+    body = head("report-after-import", "After a run · starts workflow <span class=mono>report</span>", sw(true)) +
+      `<p class="lead">Sends the report when the import has ended <span class="mono" style="font-size:10px">description</span></p>
+      <div class="strip"><span>Starts when a run of workflow <b class="mono">import</b> ends</span><span>Last run <span class="ok">✓</span> Tue 15 Dec, 02:14 · <span class="mono">01JF8…Q4</span> after <a href="#">01JF8…7K</a></span></div>
+      ${sec("When", typeCards("after") + waitFor("workflow", "import") + statuses(["succeeded", "failed"]) + `
+        <div class="chain"><b>Chain of runs</b> – started by triggers of this project, at most 10 runs
+          <div class="steps">${stp("workflow", "import")}${arr("report-after-import")}${stp("workflow", "report", { me: 1 })}${arr("archive-after-report")}${stp("workflow", "archive")}</div>
+          <div class="foot">import starts from <a class="mono" style="color:var(--primary)">nightly-import</a> (cron) and <a class="mono" style="color:var(--primary)">import-hook</a> (http)</div></div>`)}
+      ${target("report",
+        prow("STATUS", "text · default manual", ex("{{ trigger?.run?.status ?? 'manual' }}")) +
+        prow("IMPORTED", "number · default 0", ex("{{ trigger?.run?.outputs?.COUNT ?? 0 }}")) +
+        prow("RECIPIENTS", "text · default sales@example.com", "sales@example.com", { ph: 1 }),
+        "The parameters of <span class=mono>report</span>; empty: its default. In an after trigger <span class=mono>{{ … }}</span> may use <span class=mono>trigger.run</span>, the run that ended; with <b>Run target now</b> it is <span class=mono>nil</span>.")}
+      ${sec("More", "", { closed: "overlap, history" })}`;
+  } else if (state === "cycle") {
+    // A new trigger would close a cycle: the error at the field, the cycle in the chain.
+    body = head("import-after-report", "After a run · starts workflow <span class=mono>import</span>", sw(true)) +
+      `<p class="lead" style="color:var(--muted-foreground)">What the trigger starts and why <span class="mono" style="font-size:10px">description</span></p>
+      <div class="strip"><span>Starts after saving</span></div>
+      ${sec("When", typeCards("after") + waitFor("workflow", "report", { err: 1,
+        after: `<div class="note danger"><span>✖</span><span><b>Runs would start each other without end:</b> workflow report → workflow import → workflow report. Remove one of the after triggers of this cycle: this one or <a>report-after-import</a>.</span></div>` }) +
+        statuses(["succeeded"]) + `
+        <div class="chain"><b>Chain of runs</b> – a cycle
+          <div class="steps">${stp("workflow", "report", { bad: 1 })}${arr("import-after-report")}${stp("workflow", "import", { me: 1, bad: 1 })}${arr("report-after-import")}${stp("workflow", "report", { bad: 1 })}<span class="arr">↻</span></div></div>`)}
+      ${target("import", prow("DAY", "date · required", ex("{{ formatDate(today(), 'yyyy-MM-dd') }}")), "The parameters of <span class=mono>import</span>; empty: its default.")}
+      ${sec("More", "", { closed: "overlap, history" })}`;
+  }
+  if (!isRuns) view.innerHTML = `<div class="formwrap"><div class="form">${body}</div></div>`;
+
+  // The list of runs (S26d as implemented) with after triggers.
+  if (isRuns) {
+    document.getElementById("main").innerHTML = `<div class="runsmain"><div class="runsview" id="runsview"></div><section class="rdpanel" id="rd"></section></div>`;
+    const chip = (t) => {
+      const ic = !t ? null : t === "error" ? I.alert : t.startsWith("http:") ? I.globe : t.startsWith("after:") ? I.after : I.clock;
+      return `<span class="trg ${t === "error" ? "editor" : ""}">${icon(ic, 11)}${t === "error" ? "Error workflow" : t}</span>`;
+    };
+    const st = (s) => `<span class="st ${s}"><span class="dot">${s === "succeeded" ? "✔" : "✖"}</span>${s === "succeeded" ? "Succeeded" : "Failed"}</span>`;
+    const runs = [
+      ["succeeded", "02:16", "1.4s", "wf", "archive.workflow.yaml", "after:archive-after-report", "prod"],
+      ["succeeded", "02:14", "2.1s", "wf", "report.workflow.yaml", "after:report-after-import", "prod", state === "runs"],
+      ["succeeded", "02:14", "0.8s", "pl", "count-orders.pipeline.yaml", "after:count-after-import", "prod"],
+      ["succeeded", "02:00", "13m 52s", "wf", "import.workflow.yaml", "cron:nightly-import", "prod"],
+      ["succeeded", "01:03", "1.9s", "wf", "report.workflow.yaml", "after:report-after-import", "prod"],
+      ["succeeded", "01:03", "0.4s", "wf", "notify.workflow.yaml", "error", "prod"],
+      ["failed", "01:02", "48s", "wf", "import.workflow.yaml", "http:import-hook", "prod", state === "parent"],
+    ];
+    document.getElementById("runsview").innerHTML = `<div class="filters"><span class="label">Filter</span>
+        <span class="fsel"><span class="k">Status</span> All${icon(I.down, 12)}</span><span class="fsel"><span class="k">File</span> All${icon(I.down, 12)}</span>
+        <span class="fsel"><span class="k">Trigger</span> All${icon(I.down, 12)}</span><span class="spacer"></span><span class="livedot">Live</span></div>
+      <div class="rtable"><div class="rrow head"><span>Status</span><span class="sort">Started</span><span class="num">Duration</span><span>File</span><span>Trigger</span><span>Env.</span></div>
+        <div class="daysep">Today · Tue 15 Dec</div>
+        ${runs.map(([s, t, d, k, f, tr, env, sel]) => `<div class="rrow ${sel ? "sel" : ""}">${st(s)}<span class="m">${t}</span><span class="num">${d}</span>
+          <span class="file">${icon(I[k])}${f}</span><span>${chip(tr)}</span><span class="m">${env}</span></div>`).join("")}
+        <div class="more">7 runs</div></div>`;
+    const rel = (lines) => `<div class="rel" data-testid="run-relation">${lines.map(([w, f, id, via]) => `<span>${w} <a>${f} · ${id}…</a>${via ? ` <span class="via">(${via})</span>` : ""}</span>`).join("")}</div>`;
+    const detail = state === "runs"
+      ? { s: "succeeded", f: "report.workflow.yaml", when: "Tue 15 Dec 02:14:03 – 02:14:05 · 2.1s",
+          rel: rel([["after run", "import.workflow.yaml", "01JF8M2K7K", ""], ["started", "archive.workflow.yaml", "01JF8M3Q1C", "archive-after-report"]]),
+          trig: `<a class="mono">triggers/report-after-import.trigger.yaml</a> <span style="color:var(--muted-foreground)">(after)</span>`,
+          params: "STATUS = succeeded<br>IMPORTED = 1234",
+          acts: [["succeeded", "start", "core.start", "0ms"], ["succeeded", "render", "core.template", "0.3s"], ["succeeded", "send", "mail.send", "1.7s"]] }
+      : { s: "failed", f: "import.workflow.yaml", when: "Tue 15 Dec 01:02:11 – 01:02:59 · 48s",
+          rel: rel([["reported by", "notify.workflow.yaml", "01JF8J0B5D", ""], ["started", "report.workflow.yaml", "01JF8J0C2A", "report-after-import"]]),
+          err: "load: connection to erp-sql refused",
+          trig: `<a class="mono">triggers/import-hook.trigger.yaml</a> <span style="color:var(--muted-foreground)">(http)</span>`,
+          params: "DAY = 2026-12-15",
+          acts: [["succeeded", "start", "core.start", "0ms"], ["succeeded", "fetch", "http.request", "2.4s"], ["failed", "load", "db.execute", "45s"]] };
+    document.getElementById("rd").innerHTML = `<div class="panel-title"><span class="label">Run</span><button class="icon-btn" aria-label="Close the run">${icon(I.close, 12)}</button></div>
+      <div class="rd-head">${st(detail.s)}<h3>${detail.f}</h3><div class="sub">${detail.when}</div>${detail.rel}</div>
+      <div class="rd-actions"><button class="btn primary">${icon(I.wf, 14)}Open on canvas</button><button class="btn">${icon(I.copy, 14)}Copy ID</button></div>
+      ${detail.err ? `<div class="errbox">✖ ${detail.err}</div>` : ""}
+      <dl class="kvl"><dt>Run ID</dt><dd class="mono">${state === "runs" ? "01JF8M3K2Q4V7T9W1X5YB8C0D4" : "01JF8J0A9R2C6E8G0H3KM5N7P1"}</dd>
+        <dt>File</dt><dd><a class="mono">workflows/${detail.f}</a></dd><dt>Trigger</dt><dd>${detail.trig}</dd>
+        <dt>Environment</dt><dd class="mono">prod</dd><dt>Parameters</dt><dd class="mono">${detail.params}</dd></dl>
+      <div class="sec" style="padding:8px 16px 0"><h3 style="font-size:var(--rn-text-xs)">${chev}Actions<span class="count" style="margin-left:auto;font-family:var(--rn-font-mono)">${detail.acts.length}${detail.s === "failed" ? " · 1 failed" : ""}</span></h3></div>
+      <div class="alist">${detail.acts.map(([s, id, t, d]) => `<div class="ai"><span class="s ${s}">${s === "failed" ? "✖" : "✔"}</span><span>${id} <span class="mono">${t}</span></span><span class="mono">${d}</span></div>`).join("")}</div>`;
+  }
+
+  document.getElementById("status").innerHTML = `<span class="ok">● Connected</span><span class="mono" style="font-size:11px">127.0.0.1:7300</span>` +
+    `<span>${isRuns ? "Runs" : "Trigger · after"}</span>${dirty ? '<span style="color:var(--foreground)">● Unsaved changes</span>' : ""}<span class="spacer"></span><span>Runnel v1.1.0-dev</span>`;
+
+  // Reference: the fields of with: for after and, for the parameters, trigger.run (S74c).
+  const ctx = document.getElementById("ctx");
+  const f = (n, type, short, inside) => `<li class="f"><div class="top"><span class="name">${n}</span>${inside ? `<span class="there">✓ line ${inside}</span>` : ""}<span class="type">${type}</span></div>${inside ? "" : `<div class="short">${short}</div>`}</li>`;
+  if (!isRuns) {
+    ctx.innerHTML = `<div class="ctx-head"><span class="label">Reference</span></div>
+      <div class="ctx-sub">Fields of <span class="mono">${name}</span> · type after</div>
+      <div class="scroll"><div class="grp">${chev}with: for <span class="mono">after</span></div><ul class="fl">` +
+      f("workflow", "name", "", 8) + f("pipeline", "name", "Or a pipeline to wait for") + (state === "cycle" ? f("status", "list", "", 9) : f("status", "list", "", 9)) +
+      f("overlap", "choice", "skip or allow while the previous run runs") + f("history", "choice", "Which ended runs are kept") +
+      `</ul><div class="grp">${chev}<span class="mono">trigger.run</span> in params</div><div class="refgrp">The run that ended; nil with Run target now</div><ul class="fl">` +
+      f("status", "string", "succeeded, failed or cancelled") + f("outputs", "map", "Outputs of a workflow") + f("counts", "map", "Per transform of a pipeline: read, written, errors") +
+      f("error", "string", "Only when it failed; masked") + f("name", "string", "Name of the workflow or pipeline") + `</ul></div>`;
+  } else ctx.remove();
+
+  // New → Trigger offers the type; for after it asks what to wait for.
+  if (state === "new") {
+    document.getElementById("app").insertAdjacentHTML("beforeend", `<div class="scrim"><div class="dialog wide" role="dialog" aria-label="New trigger" style="width:700px">
+      <h2>New trigger</h2><p class="intro">A trigger starts a workflow or pipeline while <span class="mono">runnel serve</span> or the service runs.</p>
+      ${fld("Name", "name", inp('archive-after-report<span style="display:inline-block;width:1px;height:14px;background:var(--foreground)"></span>', { mono: 1, cls: "focus" }), { help: "Creates <span class=mono>triggers/archive-after-report.trigger.yaml</span>" })}
+      <div class="lab" style="font-size:var(--rn-text-xs);font-weight:500;margin:4px 0">Type</div>
+      ${typeCards("after")}
+      <div class="grid2" style="grid-template-columns:1fr 1fr">
+        ${fld("Wait for", "with.workflow", inp(`${icon(I.wf, 14)}<span class="mono">report</span>`, { select: 1 }), { help: "Starts after each run of it that succeeded" })}
+        ${fld("Starts", "workflow", inp(`${icon(I.wf, 14)}<span class="mono">archive</span>`, { select: 1 }))}
+      </div>
+      <div class="foot"><small>Starts disabled; enable it in the form.</small><span class="spacer"></span><button class="btn">Cancel</button><button class="btn primary">Create</button></div>
+    </div></div>`);
+  }
+</script>
+</body>
+</html>
