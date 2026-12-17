@@ -5,7 +5,8 @@
 // it with the servers of its backends (sftp, ftps, ftp, m365).
 //
 // A Tree is a file system with what it can (Caps) and how its messages name it (Where,
-// e.g. " on the server"). Paths are POSIX paths; a missing entry is fs.ErrNotExist.
+// e.g. " on the server"). Paths are POSIX paths, or those of the operating system with
+// Caps.OSPaths; a missing entry is fs.ErrNotExist.
 package fileops
 
 import (
@@ -30,9 +31,12 @@ type FS interface {
 
 // Caps are what a file system can or does differently from SFTP.
 type Caps struct {
-	// FoldCase: names that differ only in case are the same file (SharePoint, OneDrive);
-	// wildcards then match ignoring case.
+	// FoldCase: names that differ only in case are the same file (SharePoint, OneDrive,
+	// Windows); wildcards then match ignoring case.
 	FoldCase bool
+	// OSPaths: paths are those of the operating system (path/filepath) instead of POSIX
+	// paths, e.g. C:\in\a.csv or \\server\share on Windows (the local file system).
+	OSPaths bool
 }
 
 // Tree is a file system for the shared operations.
@@ -116,13 +120,13 @@ func SafeName(name string) bool {
 	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`)
 }
 
-// MatchName reports whether a name matches a wildcard pattern (path.Match), ignoring case
-// where the file system does (FoldCase).
+// MatchName reports whether a name matches a wildcard pattern (path.Match, or
+// filepath.Match with OSPaths), ignoring case where the file system does (FoldCase).
 func (t *Tree) MatchName(pattern, name string) bool {
 	if t.Caps.FoldCase {
 		pattern, name = strings.ToLower(pattern), strings.ToLower(name)
 	}
-	ok, _ := path.Match(pattern, name)
+	ok, _ := t.match(pattern, name)
 	return ok
 }
 
@@ -145,18 +149,18 @@ func (t *Tree) Find(p string, follow bool, limit int) ([]Entry, error) {
 	if strings.TrimSpace(p) == "" {
 		return nil, errors.New("no path given")
 	}
-	if !HasWildcard(p) {
+	if !t.hasWildcard(p) {
 		info, err := t.Lookup(p, follow)
 		if info == nil || err != nil {
 			return nil, err
 		}
 		return []Entry{{p, info}}, nil
 	}
-	dir, pattern := path.Split(p)
+	dir, pattern := t.split(p)
 	if dir == "" {
 		dir = "."
 	}
-	if _, err := path.Match(pattern, ""); err != nil {
+	if _, err := t.match(pattern, ""); err != nil {
 		return nil, fmt.Errorf("invalid wildcard pattern %q", pattern)
 	}
 	if info, err := t.Stat(dir); info == nil || err != nil {
@@ -173,7 +177,7 @@ func (t *Tree) Find(p string, follow bool, limit int) ([]Entry, error) {
 		}
 		info := e
 		if follow && e.Mode()&fs.ModeSymlink != 0 {
-			if info, err = t.Stat(path.Join(dir, e.Name())); err != nil {
+			if info, err = t.Stat(t.join(dir, e.Name())); err != nil {
 				return nil, err
 			}
 			if info == nil {
@@ -183,7 +187,7 @@ func (t *Tree) Find(p string, follow bool, limit int) ([]Entry, error) {
 		if limit > 0 && len(out) == limit {
 			return nil, fmt.Errorf("more than %d entries%s match %q; narrow the pattern", limit, t.Where, p)
 		}
-		out = append(out, Entry{path.Join(dir, e.Name()), info})
+		out = append(out, Entry{t.join(dir, e.Name()), info})
 	}
 	return out, nil
 }

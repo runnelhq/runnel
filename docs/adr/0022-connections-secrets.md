@@ -1020,3 +1020,18 @@ ReadDir, MkdirAll, Rename, Remove, RemoveDir); `fileops.Tree` verbindet es mit s
 Wiederverbinden) bleibt in `transfer`. Meldungen und Verhalten sind unverändert. Die `file.*`-Actions folgen über ein
 lokales Dateisystem (#740, #741).
 
+## Nachtrag 2026-12-17 (Q-FileFS c, #740): Lokales Dateisystem im gemeinsamen Kern
+
+Das lokale Dateisystem ist ein Dateisystem des Kerns (`localFS` in `internal/actions/file/local.go`). Seine Fähigkeiten:
+
+- `FoldCase` nur unter Windows.
+- `OSPaths`: Pfade des Betriebssystems über `path/filepath` mit Laufwerken und UNC-Pfaden, so wie `paths.Resolve` sie
+  liefert (ADR 0020); kein `os.Root`.
+- Keine Grenze der Einträge und kein Zusatz in den Meldungen.
+- Die Gründe der Fehler kommen wie bisher aus `os`.
+
+`file.exists`, `file.wait`, `file.mkdir` und `file.Walk` (die Action und der Transform `file.list`) laufen über den
+Kern. `file.Match`, `file.NameMatches` und `file.ErrNoFolder` bleiben für `archive.*`, `transfer.upload` und den
+Transform. Ausgaben und Meldungen sind gleich. Nur der Fehler eines unlesbaren Ordners beim Auflisten heißt jetzt
+„cannot read folder …“ wie bei `transfer.list`. `file.copy`, `file.move` und `file.delete` folgen mit #741.
+

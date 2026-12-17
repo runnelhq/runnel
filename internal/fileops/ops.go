@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 	"strings"
 	"time"
 )
@@ -21,7 +20,7 @@ func (t *Tree) Walk(ctx context.Context, dir string, recursive bool, fn func(p s
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		p := path.Join(dir, e.Name())
+		p := t.join(dir, e.Name())
 		if err := fn(p, e); err != nil {
 			return err
 		}
@@ -152,7 +151,7 @@ func (t *Tree) RemoveAll(ctx context.Context, p string, info fs.FileInfo) error 
 			if !SafeName(e.Name()) {
 				return fmt.Errorf("cannot delete %q: the server sent the unsafe name %q", p, e.Name())
 			}
-			if err := t.RemoveAll(ctx, path.Join(p, e.Name()), e); err != nil {
+			if err := t.RemoveAll(ctx, t.join(p, e.Name()), e); err != nil {
 				return err
 			}
 		}

@@ -155,3 +155,33 @@ func TestKind(t *testing.T) {
 		}
 	}
 }
+
+func TestOSPaths(t *testing.T) {
+	_, root := newTree(t, "in/a.csv", "in/b.txt", "tree/x.txt")
+	// dirFS without a root takes the paths as they are.
+	tr := &Tree{FS: dirFS{}, Caps: Caps{OSPaths: true}}
+	in := filepath.Join(root, "in")
+	got, err := tr.Match(filepath.Join(in, "*.csv"))
+	if want := []string{filepath.Join(in, "a.csv")}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("Match = %v %v, want %v", got, err, want)
+	}
+	found, err := tr.Find(filepath.Join(in, "a.csv"), false, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A target ending with the separator of the system is a folder.
+	pairs, err := tr.Targets(found, filepath.Join(in, "a.csv"), filepath.Join(root, "out")+string(filepath.Separator), "")
+	if want := filepath.Join(root, "out", "a.csv"); err != nil || pairs[0].To != want {
+		t.Fatalf("Targets = %v %v, want %s", pairs, err, want)
+	}
+	if err := tr.Move(pairs[0], ""); err != nil {
+		t.Error(err)
+	}
+	tree := filepath.Join(root, "tree")
+	if err := tr.Move(MovePair{From: tree, To: filepath.Join(tree, "sub"), Dir: true}, ""); err == nil {
+		t.Error("move into itself accepted")
+	}
+	if tr.within(tree+"2", tree) || tr.within(tree, tree) || !tr.within(filepath.Join(tree, "a", "b"), tree) {
+		t.Error("within")
+	}
+}

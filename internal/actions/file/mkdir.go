@@ -3,9 +3,7 @@ package file
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
-	"os"
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/paths"
@@ -50,15 +48,13 @@ func (a *mkdir) Execute(ctx context.Context, ec *action.ExecContext) (action.Res
 	// The output is the folder with the project folder in front of a relative path, so
 	// that later actions find it wherever they look (ADR 0020).
 	folder := paths.Resolve(ctx, a.Path)
-	if info, err := os.Stat(folder); err == nil {
-		if !info.IsDir() {
-			return action.Result{}, fmt.Errorf("cannot create folder %q: a file with this name exists", a.Path)
-		}
+	created, err := local().Mkdir(folder, a.Path)
+	if err != nil {
+		return action.Result{}, err
+	}
+	if !created {
 		ec.Logf(slog.LevelDebug, "folder %s exists already", a.Path)
 		return action.Result{Output: folder}, nil
-	}
-	if err := os.MkdirAll(folder, 0o755); err != nil {
-		return action.Result{}, fmt.Errorf("cannot create folder %q: %w", a.Path, plain(err))
 	}
 	ec.Logf(slog.LevelDebug, "created folder %s", a.Path)
 	return action.Result{Output: folder}, nil
