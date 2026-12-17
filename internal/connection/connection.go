@@ -35,6 +35,9 @@ type Definition struct {
 	// Warn returns warnings about the fields under with: by field, e.g. a switched off
 	// certificate check (ADR 0022); nil: none.
 	Warn func(with map[string]any) map[string]string
+	// Use checks a step that uses a connection of the type (S94): the type of the step and
+	// the fields under with: of the connection and of the step; nil: nothing to check.
+	Use func(step string, conn, with map[string]any) []Problem
 	// Schema is the schema of the fields under with: where there is no Config, as for the
 	// connection types of plugins (ADR 0019, S49c).
 	Schema *schema.Schema
@@ -203,6 +206,22 @@ func (r *Registry) Warnings(typ string, with map[string]any) map[string]string {
 		return nil
 	}
 	return d.Warn(with)
+}
+
+// Problem is a finding of Definition.Use about a field under with: of a step.
+type Problem struct {
+	Field, Message string
+	// Error stops the run; otherwise a warning.
+	Error bool
+}
+
+// Uses returns the problems of a step of type step that uses a connection of type typ.
+func (r *Registry) Uses(typ, step string, conn, with map[string]any) []Problem {
+	d, ok := r.defs[typ]
+	if !ok || d.Use == nil {
+		return nil
+	}
+	return d.Use(step, conn, with)
 }
 
 // Decode is Check for the resolved fields, filling the configuration struct of the type.

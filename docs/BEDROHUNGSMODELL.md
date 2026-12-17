@@ -152,7 +152,10 @@ Ausgaben von Runnel (Annahme 1).
 - Microsoft 365 (`m365`, S92): nur https zu `loginUrl` und `graphUrl`; Folgeseiten nur auf dem Host von Graph;
   Weiterleitungen und Upload-Sessions ohne Token und nur mit https; Antworten als JSON höchstens 4 MiB, Wiederholungen
   bei Drosselung höchstens dreimal mit höchstens 1 Minute Wartezeit (`internal/msgraph`, Tests in `msgraph_test.go`
-  und `internal/actions/transfer/graph_test.go`).
+  und `internal/actions/transfer/graph_test.go`). `http.request` mit `m365` (S94): `url` nur relativ zu `graphUrl`,
+  volle Adressen schon bei `validate` ein Fehler, Folgeseiten auf demselben Host; `site`, `library` und `user`
+  begrenzen diese Anfragen nicht, nur die Rechte der App (Empfehlung: eigene App mit `Sites.Selected`; Tests in
+  `internal/actions/http/graph_test.go`).
 - „Test connection“ nur für gespeicherte Connections, 15 s, ohne Werte in der Antwort.
 - Vorlagen-Katalog ([ADR 0030](adr/0030-vorlagen-katalog.md)): nur HTTPS, nur auf Anfrage des Editors, SHA-256 je
   Datei, Größen- und Zeitgrenzen, nur Textdateien ohne `..`, nichts wird ausgeführt, Trigger ausgeschaltet.

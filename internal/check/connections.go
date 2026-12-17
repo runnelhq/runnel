@@ -175,6 +175,14 @@ func checkConnectionRefs(s Steps, p *model.Project) model.Errors {
 			errs = append(errs, s.errorAt(path, "%s %q: %s", s.noun, id, model.UnknownConnection(p, name)))
 		case len(types) > 0 && !slices.Contains(types, c.Type):
 			errs = append(errs, s.errorAt(path, "%s %q: connection %q is of type %s; %s needs %s", s.noun, id, name, c.Type, s.types[i], strings.Join(types, " or ")))
+		default:
+			for _, pr := range connectionTypes(p).Uses(c.Type, s.types[i], c.With, s.withs[i]) {
+				at, field := s.warningAt, fmt.Sprintf("$.%s[%d].with.%s", s.list, i, pr.Field)
+				if pr.Error {
+					at = s.errorAt
+				}
+				errs = append(errs, at(field, "%s %q: connection %q: %s", s.noun, id, name, pr.Message))
+			}
 		}
 	})
 	return errs

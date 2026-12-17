@@ -10,7 +10,8 @@
 # send-ftps sends the same files to an FTPS server (S57c): set FTPS_HOST and FTPS_USER
 # below and the password in FTPS_PASSWORD. sharepoint-zips downloads ZIP files from a
 # document library in SharePoint Online (S92), sharepoint-list lists all its folders and
-# files: set M365_TENANT, M365_CLIENT_ID and SHAREPOINT_SITE below and the client secret
+# files, sharepoint-libraries lists the document libraries of a site through Microsoft
+# Graph with http.request (S94): set M365_TENANT, M365_CLIENT_ID and SHAREPOINT_SITE below and the client secret
 # in M365_CLIENT_SECRET.
 kind: Project
 apiVersion: runnel/v1

@@ -932,3 +932,34 @@ etwa bei zwei Environments mit derselben Connection. Ungenutzte Verbindungen sch
 - Verweise bleiben unverändert über den Namen (`connection: erp`, `--environment prod`, `environment:` im Trigger);
   Umbenennen der Datei passt `connection:` auf Wunsch an, Verschieben ändert nichts. `SecretStore` (geplant) folgt
   derselben Regel.
+
+## Nachtrag 2026-12-17 (S94): `http.request` mit `m365`
+
+- **Zweite Verwendung von `m365`:** `http.request` nimmt neben `http` eine Connection vom Typ `m365` an
+  (`connection=http|m365`). Eine App-Registrierung reicht so für `transfer.*` und für eigene Abfragen an Microsoft
+  Graph, z. B. die Dokumentbibliotheken einer Site (`sites/<host>:/<pfad>:/drives`, Beispiel
+  `examples/transfer/workflows/sharepoint-libraries.workflow.yaml`). Grundlage für Bausteine wie `msgraph.libraries`.
+- **Adressen:** `url` ist mit `m365` nur relativ zu `graphUrl` (Standard `https://graph.microsoft.com/v1.0/`; ein
+  führender `/` ist ebenfalls relativ). Eine volle Adresse ist ein Fehler – bei `validate` am Feld `url`, wenn sie
+  fest ist, sonst beim Lauf vor der ersten Anfrage –, auch auf dem Host von Graph (z. B. `beta/` statt `v1.0/`
+  verlangt eine eigene Connection mit dieser `graphUrl`). Folgeseiten (`paginate` mit `style: url`,
+  `next: "@odata.nextLink"`) bleiben wie bei `http` auf dem Host der ersten Seite; 429 und 503 wiederholt
+  `retryAfter` wie bisher, 401 holt einmal ein neues Token.
+- **Anmeldung:** Token der App (Client Credentials, Scope `<graphUrl-Host>/.default`) aus `internal/msgraph`, derselbe
+  Zwischenspeicher wie für `transfer.*`. Die Anmeldearten von `http.request` sind seitdem eine kleine Schnittstelle
+  (`signer`: Anfrage anmelden, auf 401 reagieren) mit einer Tabelle für `bearer`, `basic`, `apiKey` und `oauth2` statt
+  eines `switch`; weitere Arten (HMAC, Zertifikat, OAuth mit Benutzer) kommen als Einträge dazu.
+- **Connection ohne Bibliothek:** Für Abfragen an Graph genügen `tenant`, `clientId` und `clientSecret`. Fehlen `site`
+  und `user`, warnt nicht mehr die Connection, sondern `validate` an jedem `transfer.*`-Schritt, der sie benutzt
+  („the connection names no library …“). Dafür hat ein Connection-Typ die Prüfung `Use` (`connection.Definition`):
+  Befunde zu einem Schritt, der die Connection benutzt, je Feld des Schritts als Fehler oder Warnung. Sind beide
+  gesetzt, warnt weiter die Connection.
+- **Verbindung testen:** holt immer das Token; mit `site` bzw. `user` sucht sie zusätzlich die Bibliothek bzw. das
+  OneDrive und listet den obersten Ordner wie bisher, ohne beide nur das Token („signed in to Microsoft Graph as
+  <clientId>; no site or user is set, so no library was checked“). Spätere Felder (z. B. ein Postfach für Mail)
+  ergänzen den Test auf dieselbe Weise.
+- **Sicherheit:** `site`, `library` und `user` begrenzen `http.request` nicht: Eine Anfrage erreicht alles, was die App
+  in Microsoft Entra darf. Die Grenze ziehen nur die Rechte der App (`Sites.Selected` je Site); empfohlen ist eine
+  eigene App und Connection für Abfragen an Graph. Das Token geht nur an den Host von `graphUrl` (https, außer an den
+  eigenen Rechner in Tests); Tests für die Ablehnung voller Adressen, fremder Hosts von Folgeseiten und `graphUrl` ohne
+  https in `internal/actions/http/graph_test.go`.

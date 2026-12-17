@@ -1223,18 +1223,19 @@
           },
           "connection": {
             "type": "string",
-            "description": "Connection of the API (the name of a file \u003cname\u003e.connection.yaml) with base address and sign-in; empty: url is a full address",
+            "description": "Connection of the API (the name of a file \u003cname\u003e.connection.yaml) with base address and sign-in: http, or m365 for Microsoft Graph; empty: url is a full address",
             "format": "runnel-connection",
             "examples": [
               "shop-api"
             ],
             "x-runnel-connection": [
-              "http"
+              "http",
+              "m365"
             ]
           },
           "url": {
             "type": "string",
-            "description": "Address with http:// or https://, e.g. https://api.example.com/orders; with connection relative to its baseUrl, e.g. orders",
+            "description": "Address with http:// or https://, e.g. https://api.example.com/orders; with connection relative to its baseUrl, e.g. orders; with an m365 connection only relative to Microsoft Graph, e.g. sites/contoso.sharepoint.com:/sites/finance:/drives",
             "examples": [
               "https://api.example.com/orders"
             ]
@@ -1449,7 +1450,7 @@
           "description": "With saveTo and ifExists: skip, true if the file existed and nothing was requested"
         }
       ],
-      "errors": "Fails on status 400 and above (unless failOnError: false; the message shows the beginning of the answer), when there is no answer within timeout, the answer is larger than maxSize, the API asks to wait longer than retryAfter.maxWait, or paginate exceeds its limits or leads to another host. With saveTo and ifExists: fail, fails before the request when the file exists; a failed download leaves no file.",
+      "errors": "Fails on status 400 and above (unless failOnError: false; the message shows the beginning of the answer), when there is no answer within timeout, the answer is larger than maxSize, the API asks to wait longer than retryAfter.maxWait, or paginate exceeds its limits or leads to another host. With an m365 connection, fails when url is a full address or the token request is refused. With saveTo and ifExists: fail, fails before the request when the file exists; a failed download leaves no file.",
       "limits": [
         "timeout limits each request (default 60s; with paginate per page); the timeout of the action limits all together.",
         "maxSize limits the answer (default 10MB, per page with paginate) or with saveTo the file (default 1GB).",
@@ -5312,7 +5313,7 @@
     {
       "type": "m365",
       "label": "Microsoft 365",
-      "description": "SharePoint Online or OneDrive through Microsoft Graph, signed in as an application",
+      "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request",
       "category": "network",
       "icon": "server",
       "schema": {
@@ -5343,7 +5344,7 @@
           },
           "site": {
             "type": "string",
-            "description": "SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host",
+            "description": "SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host; transfer actions need site or user, http.request neither",
             "examples": [
               "contoso.sharepoint.com/sites/finance"
             ],
@@ -5393,8 +5394,8 @@
         "additionalProperties": false
       },
       "example": "# sharepoint.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Document library of the finance site\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n  clientSecret: ${secret:m365-client-secret}\n  site: contoso.sharepoint.com/sites/finance\n  library: Documents\n",
-      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when both or neither of site and user are set, and when Microsoft Graph does not answer within timeout.",
-      "test": "Gets a token, finds the document library of site (or the OneDrive of user) and lists its top folder. Nothing is written."
+      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request is a full address, and when Microsoft Graph does not answer within timeout.",
+      "test": "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder. Nothing is written."
     },
     {
       "type": "postgres",

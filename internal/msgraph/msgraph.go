@@ -243,6 +243,27 @@ func (c *Client) JSON(ctx context.Context, r Request, out any) error {
 	return nil
 }
 
+// Base returns the address of Graph the client calls; it ends with a slash.
+func (c *Client) Base() *url.URL {
+	u := *c.base
+	return &u
+}
+
+// Credentials returns the sign-in of the application: its token is valid only for the host
+// of Base.
+func (c *Client) Credentials() oauth.ClientCredentials { return c.creds }
+
+// SignIn gets a token, e.g. to test a connection that names no library (S94).
+func (c *Client) SignIn(ctx context.Context) error {
+	if _, err := oauth.Token(ctx, c.creds); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return &SignInError{err}
+	}
+	return nil
+}
+
 // send makes one request.
 func (c *Client) send(ctx context.Context, r Request) (*http.Response, error) {
 	u, auth, err := c.target(r)
