@@ -9,6 +9,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Vorlagen aus dem Katalog (Server):** `runnel serve` liest auf Anfrage des Editors die Vorlagen und Lösungen aus
+  dem Katalog `runnelhq/templates` (Tag `v1`) und gibt sie über `GET /api/v1/templates` und
+  `GET /api/v1/templates/{id}` weiter: Dateien, Rezept, Variablen und Hauptdatei. Jede Datei wird gegen ihre SHA-256
+  geprüft; Größen- und Zeitgrenzen, Weiterleitungen nur zum selben Host. Der Stand liegt neben der Run-Historie und
+  wird höchstens einmal am Tag geprüft; ohne Netz gilt der zwischengespeicherte. `--templates-url` bzw.
+  `RUNNEL_TEMPLATES_URL` stellt einen Spiegel ein (nur `https://`), `off` schaltet den Katalog ab. Anlegen und Dialog
+  im Editor folgen (#753).
 - **Objektspeicher S3:** Der neue Connection-Typ `s3` bringt alle `transfer.*`-Actions auf Buckets bei AWS und bei
   S3-kompatiblen Speichern wie MinIO, Cloudflare R2, Backblaze B2 oder Wasabi (`endpoint`, `region`, `bucket`,
   `pathStyle`, `accessKey`, `secretKey`, `insecure`, `timeout`). Ordner sind Präfixe der Namen: `transfer.mkdir`

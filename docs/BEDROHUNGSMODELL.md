@@ -185,8 +185,19 @@ Ausgaben von Runnel (Annahme 1).
   Exchange Online über RBAC for Applications auf die nötigen Postfächer beschränken (Tests in
   `internal/actions/mail/graph_test.go`).
 - „Test connection“ nur für gespeicherte Connections, 15 s, ohne Werte in der Antwort.
-- Vorlagen-Katalog ([ADR 0030](adr/0030-vorlagen-katalog.md)): nur HTTPS, nur auf Anfrage des Editors, SHA-256 je
-  Datei, Größen- und Zeitgrenzen, nur Textdateien ohne `..`, nichts wird ausgeführt, Trigger ausgeschaltet.
+- Vorlagen-Katalog ([ADR 0030](adr/0030-vorlagen-katalog.md), E32a1): der Server fragt nur auf Anfrage des Editors
+  (`GET /templates`), nie aus Läufen oder Triggern, höchstens einmal am Tag nach `index.json` und nur bei der
+  eingestellten Adresse; `off` schaltet ihn ab. Nur `https://`, `http://` nur zu diesem Rechner, ohne Benutzer und
+  Query in der Adresse; Weiterleitungen nur zum selben Host und Schema. `User-Agent` nur `runnel/<version>`, keine
+  Angaben über das Projekt. 10 s je Anfrage, `index.json` 256 KiB und 200 Vorlagen, 1 MiB je Datei, 50 Dateien und
+  4 MiB je Vorlage. Jede Datei muss Größe und SHA-256 aus `index.json` haben, sonst wird die Vorlage nicht angelegt
+  (auch Dateien aus dem Zwischenspeicher werden beim Lesen geprüft). Pfade nur relativ mit `/`, ohne `..`, `.`,
+  versteckte Teile, Laufwerk und `:`, Endungen `.yaml`, `.yml`, `.md` und `.js` nur unter `scripts/`. Fehlerantworten
+  ohne Adresse und Grund, Einzelheiten im Server-Log. Wer die Adresse ändert, vertraut dem Spiegel; eine Signatur von
+  `index.json` ist für später vorgesehen. Angelegt wird erst mit E32a2 (nichts überschreiben, ganz oder gar nicht);
+  nichts wird ausgeführt, Trigger sind ausgeschaltet. Tests in `internal/templates/templates_test.go` (falsche
+  Prüfsumme, zu große Datei, Zeitüberschreitung, Weiterleitung auf anderen Host, Pfad mit `..`, `http://` auf fremden
+  Host) und `internal/server/templates_test.go`; Fuzzing `FuzzParseIndex`.
 
 ### 4.8 Dateien und Antworten von außen (A3)
 
@@ -229,6 +240,8 @@ Ausgaben von Runnel (Annahme 1).
 
 ### 4.10 Daten auf der Platte
 
+- Zwischenspeicher des Vorlagen-Katalogs im Ordner der Run-Historie (`templates/`), Dateien nach SHA-256 benannt und
+  beim Lesen erneut geprüft; Ordner nur für das Konto (`0700`).
 - Run-Historie und Logs liegen außerhalb des Projekts und werden nicht über die Datei-API ausgeliefert; Ordner des
   Dienstes nur für Dienstkonto, Administratoren und SYSTEM ([ADR 0026](adr/0026-run-historie.md)).
 - Zertifikat der Trigger, Freigaben der Plugins und Secret-Store des Dienstes unter `%ProgramData%\runnel` mit

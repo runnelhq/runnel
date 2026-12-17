@@ -19,6 +19,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/secretstore"
 	"github.com/runnelhq/runnel/internal/server"
+	"github.com/runnelhq/runnel/internal/templates"
 	"github.com/runnelhq/runnel/internal/transforms"
 	"github.com/runnelhq/runnel/internal/version"
 )
@@ -34,6 +35,7 @@ func newServeCommand() *cobra.Command {
 	var logOpts logOptions
 	var noTriggers bool
 	var environment string
+	var templatesURL string
 	cmd := &cobra.Command{
 		Use:   "serve [project-dir]",
 		Short: "Start the server for a project (API for the editor)",
@@ -67,7 +69,7 @@ func newServeCommand() *cobra.Command {
 			return runServer(cmd.Context(), serveConfig{Dir: dir, Port: port, StopTimeout: stopTimeout, Triggers: listen, TLSDir: userTLSDir(),
 				HistoryDir: historyDir, Logger: logger, Log: func(m string) { logger.Info(m) }, Warn: func(m string) { logger.Warn(m) },
 				Print: func(msg string) { cmd.Println(msg) }, StopHint: "; press Ctrl+C to stop", AllowNoProject: true, Secrets: userSecrets(),
-				NoTriggers: noTriggers, Environment: environment})
+				NoTriggers: noTriggers, Environment: environment, TemplatesURL: templatesURL})
 		},
 	}
 	cmd.Flags().IntVar(&port, "port", DefaultPort, "TCP port on 127.0.0.1 (0 picks a free port)")
@@ -76,6 +78,8 @@ func newServeCommand() *cobra.Command {
 	environmentFlag(cmd, &environment)
 	cmd.Flags().DurationVar(&stopTimeout, "stop-timeout", 0, "time running runs get to end when stopping, before they are cancelled (e.g. 30s; 0: cancel at once)")
 	historyDirFlag(cmd, &historyDir, defaultHistoryHint)
+	cmd.Flags().StringVar(&templatesURL, "templates-url", "", "address of the template catalog of the editor, \""+templates.Off+"\" for none; empty: $"+
+		templates.EnvURL+", else "+templates.DefaultURL)
 	logFlags(cmd, &logOpts)
 	return cmd
 }
@@ -114,6 +118,9 @@ type serveConfig struct {
 	Service *server.ServicePage
 	// Environment is the environment of the server (--environment, ADR 0031).
 	Environment string
+	// TemplatesURL is the address of the template catalog (--templates-url, ADR 0030);
+	// empty: RUNNEL_TEMPLATES_URL, else the default.
+	TemplatesURL string
 }
 
 // environmentFlag adds --environment of the server (ADR 0031) to "runnel serve" and
@@ -166,6 +173,12 @@ func runServer(ctx context.Context, c serveConfig) error {
 	if c.StopTimeout < 0 {
 		return fmt.Errorf("invalid --stop-timeout %s (expected 0 or more, e.g. 30s)", c.StopTimeout)
 	}
+	if c.TemplatesURL == "" {
+		c.TemplatesURL = os.Getenv(templates.EnvURL)
+	}
+	if err := templates.CheckURL(c.TemplatesURL); err != nil {
+		return err
+	}
 	root, err := serveDir(c.Dir, c.AllowNoProject)
 	if err != nil {
 		return err
@@ -179,7 +192,8 @@ func runServer(ctx context.Context, c serveConfig) error {
 	}
 	srv, err := server.Open(server.Options{Dir: root, Registry: actions.Builtin(), Transforms: transforms.Builtin(), Log: c.Log, Warn: c.Warn,
 		TriggerListen: c.Triggers.Address, TriggerTLS: tlsConfig, HistoryDir: c.HistoryDir, Logger: c.Logger,
-		Secrets: c.Secrets, NoTriggers: c.NoTriggers, NoEditor: c.NoEditor, Service: c.Service, Environment: c.Environment})
+		Secrets: c.Secrets, NoTriggers: c.NoTriggers, NoEditor: c.NoEditor, Service: c.Service, Environment: c.Environment,
+		TemplatesURL: c.TemplatesURL})
 	if err != nil {
 		return err
 	}

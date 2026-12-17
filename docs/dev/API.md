@@ -96,6 +96,8 @@ zugesagt, nicht im Netz erreichbar.
 | GET | `/runs/{id}/steps/{action}` | intern | Ein- und Ausgabe einer Action in diesem Lauf (E23a), siehe [Daten je Schritt](#daten-je-schritt-runsidsteps) |
 | GET | `/runs/{id}/links` | intern | Ergebnis der Links in diesem Lauf (E23d1), siehe [Ergebnis der Links](#ergebnis-der-links-runsidlinks) |
 | GET | `/events` | intern | Live-Ereignisse (Server-Sent Events), siehe unten |
+| GET | `/templates` | intern | Vorlagen aus dem Katalog (E32a1, [ADR 0030](../adr/0030-vorlagen-katalog.md)), siehe [Vorlagen](#vorlagen-templates) |
+| GET | `/templates/{id}` | intern | Dateien, Rezept und Variablen einer Vorlage, siehe [Vorlagen](#vorlagen-templates) |
 | GET | `/plugins` | intern | Plugins des Projekts (S52a), siehe [Plugins](#plugins) |
 | POST | `/plugins/{name}/trust` | intern | Plugin für das Konto des Servers freigeben, siehe unten |
 | POST | `/plugins/{name}/untrust` | intern | Freigabe zurücknehmen, siehe unten |
@@ -888,6 +890,58 @@ entsprechen: So gilt die Freigabe genau dem, was im Editor zu sehen war. Antwort
 sich das Plugin seitdem geändert hat, `404` unbekanntes oder fehlerhaftes Plugin, `403`, wenn Runnel als Windows-Dienst
 läuft. `…/untrust` nimmt die Freigabe des Kontos zurück, `…/reload` verwirft den Zwischenspeicher und prüft und
 startet das Plugin erneut (z. B. nach einem Fehler beim Start). Freigeben und Zurücknehmen stehen im Server-Log.
+
+## Vorlagen (`/templates`)
+
+Der Server holt den Katalog der Vorlagen ([ADR 0030](../adr/0030-vorlagen-katalog.md), seit E32a1) nur auf Anfrage
+des Editors: `index.json` und die Dateien einer Vorlage über HTTPS von `--templates-url` bzw. `RUNNEL_TEMPLATES_URL`,
+sonst vom Tag `v1` (`https://raw.githubusercontent.com/runnelhq/templates/v1/`); `off` schaltet den Katalog ab. Er
+nutzt den Proxy der Umgebung (`HTTPS_PROXY`) und die Zertifikate des Systems, der `User-Agent` ist nur
+`runnel/<version>`. Grenzen: 10 s je Anfrage, `index.json` höchstens 256 KiB und 200 Vorlagen, je Datei 1 MiB, je
+Vorlage 50 Dateien und 4 MiB; Weiterleitungen nur zum selben Host. Eine Vorlage, deren Datei nicht zu Größe und
+SHA-256 aus `index.json` passt, wird nicht angelegt. Nicht angeboten werden Vorlagen mit Fehlern in `index.json`
+(Pfade mit `..`, falsche Endungen, Grenzen; im Server-Log), mit `minVersion` über der laufenden Version (ein
+Entwicklungsbuild bietet alle an) und mit `.environment.yaml`. Kennt der Server das `format` von `index.json`
+nicht, bietet er keinen Katalog an.
+
+Zwischenspeicher im Ordner der Run-Historie unter `templates/` (`--history-dir`, Standard
+`%LOCALAPPDATA%\runnel\history\templates`): `index.json` mit `ETag` und die Dateien nach ihrer SHA-256. Der Server
+fragt den Katalog höchstens einmal am Tag (`If-None-Match`); scheitert die Anfrage, nutzt er den zwischengespeicherten
+Stand und fragt erst nach 5 Minuten wieder.
+
+`GET /templates` antwortet immer `200`:
+
+```json
+{
+  "checked": "2026-12-17T08:00:00Z",
+  "templates": [
+    {"id": "csv-to-database", "name": "CSV to database", "description": "Reads a CSV file, …", "kind": "solution", "minVersion": "v0.1.0-alpha.23"}
+  ]
+}
+```
+
+- `kind`: `workflow`, `pipeline` oder `solution` (mehrere Dateien).
+- `offline: true`: Der Katalog war nicht erreichbar; die Vorlagen sind der zwischengespeicherte Stand von `checked`.
+- `problem`: Satz ohne interne Angaben, warum es keine Vorlagen gibt (nicht erreichbar und nichts zwischengespeichert,
+  neueres Format); Einzelheiten im Server-Log. `templates` ist dann leer.
+- `off: true`: Der Katalog ist abgeschaltet.
+
+`GET /templates/{id}` liefert die Vorlage mit Inhalt:
+
+```json
+{
+  "id": "open-meteo", "name": "Open-Meteo weather", "description": "…", "kind": "solution", "minVersion": "v0.1.0-alpha.23",
+  "recipe": "# Open-Meteo weather\n…",
+  "files": [{"path": "{name}/{name}.connection.yaml", "content": "kind: Connection\n…"}, {"path": "{name}/{name}.workflow.yaml", "content": "…"}],
+  "variables": [{"name": "OPEN_METEO_URL", "description": "Base address of the Open-Meteo API", "default": "https://api.open-meteo.com/v1/"}],
+  "main": "{name}/{name}.workflow.yaml"
+}
+```
+
+`files` in der Reihenfolge von `template.yaml`, Pfade relativ zum Projekt mit `{name}`; `main` ist der erste
+Workflow, sonst die erste Pipeline. `404` (`template_not_found`), wenn der Katalog die Vorlage nicht anbietet oder
+abgeschaltet ist; `502` (`template_unavailable`), wenn eine Datei nicht geladen werden kann, nicht zu `index.json` passt
+oder `template.yaml` nicht zu den Dateien passt – Einzelheiten im Server-Log. Das Anlegen folgt mit E32a2.
 
 ## Datenvorschau (`/preview`)
 
