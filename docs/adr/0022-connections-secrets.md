@@ -1111,3 +1111,73 @@ Vorab zu S90, damit die neue Laufzeitabhängigkeit vor der Umsetzung entschieden
     mit einer Freigabe und einer mit `smb encrypt = required`) statt als Container. Die gepflegten Images liegen auf
     ghcr.io und ließen sich in der Umgebung der Umsetzung nicht laden; so wie in der CI ist es auch lokal geprüft.
     Unter Windows läuft der Test nicht; eine Windows-Freigabe prüft TESTPLAN W80.
+
+## Nachtrag 2026-12-17 (S87, #507): Objektspeicher mit `s3`
+
+Vorab zu S87, damit die neue Laufzeitabhängigkeit und die Abbildung auf die Actions vor der Umsetzung entschieden
+sind (wie bei S90).
+
+- **Typ `s3`:** Buckets bei AWS und bei S3-kompatiblen Speichern (MinIO, Cloudflare R2, Backblaze B2, Wasabi,
+  Hetzner, IONOS, Ceph …) für alle `transfer.*`-Actions. Das Protokoll steckt in der Connection (ADR 0013); ein
+  Workflow wechselt von `sftp` auf `s3` nur über eine andere Connection. Azure Blob ist nicht S3-kompatibel und kommt
+  als Plugin.
+- **Bibliothek – Abweichung vom Vorschlag im Issue:** `github.com/aws/aws-sdk-go-v2/service/s3` (Apache-2.0) statt
+  `github.com/minio/minio-go/v7`. Verglichen am 2026-12-17 mit den Funktionen, die Runnel braucht (Auflisten,
+  Hochladen auch in Teilen, Herunterladen, Kopieren, Löschen, Bucket prüfen):
+
+  | | `aws-sdk-go-v2` (nur `service/s3`) | `minio-go/v7` v7.4.1 |
+  |---|---|---|
+  | `runnel.exe` größer um | etwa 0,4 MB | etwa 0,9 MB |
+  | neue Module | 13, alle von AWS (`aws-sdk-go-v2`, `smithy-go`), Apache-2.0 | 12 von sieben Herkünften (MIT, BSD, Apache-2.0) |
+  | Pflege | offizielles SDK von AWS, laufend veröffentlicht (zuletzt 2026-12-15) | gepflegt (117 Commits 2026, zuletzt 2026-12-14) |
+
+  Den Ausschlag geben Größe, Herkunft und Lizenz der Module. Dazu kommt: Der freie Server von MinIO wird nicht mehr
+  weiterentwickelt (letzter Stand auf dem Go-Proxy vom Februar 2026; das Image `minio/minio` war am 2026-12-17 auf
+  Docker Hub nicht mehr frei abrufbar); der Client hängt am selben Unternehmen. Eine eigene Signatur SigV4 käme ohne
+  neue Module aus, aber Signatur, XML, Teile beim Hochladen und die Eigenheiten der Anbieter selbst zu pflegen ist mehr
+  Risiko als die Abhängigkeit.
+  - Genutzt wird nur `service/s3` mit seinen internen Modulen; kein `config` (keine Profile, keine Rollen, keine
+    Variablen `AWS_*`) und kein `feature/s3/manager` (abgekündigt; der Nachfolger `transfermanager` ist v0 und bringt
+    STS und SSO mit). Das Hochladen in Teilen setzt Runnel selbst auf die Aufrufe von `service/s3`.
+  - Prüfsummen nur, wo der Speicher sie verlangt (`RequestChecksumCalculation` und `ResponseChecksumValidation` auf
+    „when required“): Die Standardwerte des SDK seit 2025 lehnen manche S3-kompatible Speicher ab.
+  - Versionen fest gepinnt; aktualisiert wird mit den übrigen Abhängigkeiten.
+- **Felder:** `endpoint` (leer: AWS; sonst die Adresse des Speichers mit `https://`), `region` (bei AWS Pflicht; sonst
+  leer: `us-east-1`, z. B. `auto` bei R2), `bucket`, `accessKey`, `secretKey` (Secret, Pflicht), `pathStyle`
+  (Adressen `https://host/bucket` statt `https://bucket.host`; für MinIO und manche Anbieter nötig) und `timeout`
+  (Standard 15 s für das Verbinden und jede Anfrage ohne Daten). `http://` nur für `127.0.0.1`/`localhost` (Tests)
+  oder mit `insecure: true` und Warnung bei der Prüfung, wie bei `ftp`. Rollen von EC2, Profile und temporäre
+  Schlüssel (STS) später, wenn sie gebraucht werden (kein Vorgriff).
+- **Abbildung auf die Actions:**
+  - Pfade sind Schlüssel im Bucket mit `/`; `/` und leer sind die Wurzel des Buckets. Groß/klein wird unterschieden.
+  - **Ordner sind Präfixe:** Einen Ordner gibt es, wenn ein Objekt mit dem Präfix `<ordner>/` existiert.
+    `transfer.mkdir` legt ein leeres Objekt `<ordner>/` an (so wie die Konsolen von AWS und MinIO), damit ein leerer
+    Ordner sichtbar bleibt; Hochladen legt keine Ordner an. Ein Ordner verschwindet mit seinem letzten Objekt.
+  - Platzhalter über das Auflisten des Präfixes mit Trennzeichen `/`, mit den Grenzen wie bei `sftp`.
+  - **Hochladen in einem Schritt, ohne temporäre Datei:** Ein Objekt ist erst sichtbar, wenn es vollständig ist.
+    Bis 16 MiB mit einer Anfrage, darüber in Teilen zu 16 MiB (höchstens 10 000 Teile, also etwa 156 GiB); ein
+    abgebrochener Upload in Teilen wird verworfen (`AbortMultipartUpload`). Im Speicher liegt höchstens ein Teil.
+  - **`transfer.move` ist Kopieren und Löschen**, nicht atomar: Bricht es zwischen beiden ab, liegt die Datei an
+    beiden Orten, nie an keinem. Bis 5 GiB mit einer Kopie auf dem Server, darüber in Teilen (`UploadPartCopy`); die
+    Daten laufen nicht durch Runnel. Ein Ordner wird Objekt für Objekt verschoben, höchstens 10 000 Objekte; mehr wird
+    vor dem ersten Kopieren abgelehnt.
+  - `ifExists` prüft vorher, ob das Ziel existiert; ohne Sperre kann ein anderer Schreiber dazwischenkommen.
+  - Die Änderungszeit ist die Zeit des Hochladens; S3 kann sie nicht setzen (`Chtimes` ohne Wirkung). Beim
+    Herunterladen bekommt die Datei diese Zeit.
+  - Versionierung und Objekt-Sperre des Buckets wirken wie beim Speicher eingestellt; Runnel liest nur die aktuelle
+    Version.
+- **Fähigkeiten im gemeinsamen Kern (`fileops.Caps`):** keine neuen. Ordner als Präfixe, Verschieben als Kopieren und
+  Löschen und das Hochladen in einem Schritt stecken in der Implementierung von `FS` und `directFS` für `s3`; der Kern
+  ruft weiter `MkdirAll`, `Rename` und `Put` auf. Eine neue Fähigkeit kommt erst, wenn der Kern sich je Speicher
+  anders verhalten muss.
+- **Eine Verbindung je Ausführung** einer Action, wie bei den anderen Typen (ein HTTP-Client mit eigenem Pool).
+- **Verbindung testen:** prüft mit `HeadBucket` und einem Auflisten von höchstens einem Objekt, dass Bucket und
+  Schlüssel stimmen („signed in to … as <accessKey>; bucket … is readable“); geschrieben wird nichts. Abgelehnte
+  Schlüssel (`InvalidAccessKeyId`, `SignatureDoesNotMatch`, 403) zählen wie ein falsches Passwort (`transfer.wait`
+  endet sofort).
+- **Sicherheit:** ausgehend nur zum Endpunkt der Connection; Weiterleitungen nur innerhalb desselben Hosts.
+  `secretKey` steht in keiner Meldung und keinem Log; Fehler des Speichers werden ohne Header und Anfrage gemeldet.
+  Eintrag im Bedrohungsmodell mit der Umsetzung.
+- **Tests:** gegen einen S3-kompatiblen Server in der CI (Linux), wie SFTP, FTPS und SMB (`TestRealS3`).
+  Statt MinIO (siehe oben) `versitygw` (Apache-2.0, gepflegt, Image `versity/versitygw` auf Docker Hub fest gepinnt)
+  mit einem Bucket im Dateisystem des Runners. Gegen AWS und einen weiteren Anbieter manuell (TESTPLAN).
