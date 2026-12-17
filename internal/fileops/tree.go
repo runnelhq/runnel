@@ -2,7 +2,7 @@
 // #511): finding entries by a path with wildcards, walking folders, deleting with content,
 // creating folders and pairing entries with the targets of a move. The actions themselves
 // (their fields, timeouts, connections and logs) stay in their packages; transfer.* uses
-// it with the servers of its backends (sftp, ftps, ftp, m365, smb).
+// it with the servers of its backends (sftp, ftps, ftp, m365, smb, s3, webdav).
 //
 // A Tree is a file system with what it can (Caps) and how its messages name it (Where,
 // e.g. " on the server"). Paths are POSIX paths, or those of the operating system with

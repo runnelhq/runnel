@@ -106,8 +106,8 @@ jobs:
           # Samba (S90) on the runner itself, SMB 2 and 3 only, no guest: a share and one that
           # requires encryption, below /srv (the user runnel cannot enter the home of the
           # runner). smbd starts in the background while Go is set up.
-          sudo apt-get update -qq && sudo apt-get install -y -qq samba >/dev/null
-          sudo systemctl stop smbd nmbd 2>/dev/null || true
+          sudo apt-get update -qq && sudo apt-get install -y -qq samba apache2 >/dev/null
+          sudo systemctl stop smbd nmbd apache2 2>/dev/null || true
           sudo useradd -M -s /usr/sbin/nologin runnel
           smb=/srv/runnel-smb
           sudo mkdir -p "$smb/upload" "$smb/secret" "$smb/state"
@@ -122,6 +122,23 @@ jobs:
             | sudo tee "$smb/smb.conf" >/dev/null
           printf '%s\n%s\n' "$pw" "$pw" | sudo smbpasswd -c "$smb/smb.conf" -s -a runnel >/dev/null
           sudo smbd -s "$smb/smb.conf" -D
+          # Apache with mod_dav (S91) on the runner as well: the folder /dav/ with Basic sign-in
+          # on 127.0.0.1 only, below /srv like Samba.
+          dav=/srv/runnel-dav
+          sudo mkdir -p "$dav/www/dav" "$dav/lock"
+          sudo chown www-data "$dav/www/dav" "$dav/lock"
+          printf '%s\n' "$pw" | sudo htpasswd -ic "$dav/htpasswd" runnel 2>/dev/null
+          m=/usr/lib/apache2/modules
+          printf '%s\n' "ServerName localhost" "Listen 127.0.0.1:8088" "PidFile $dav/httpd.pid" "ErrorLog $dav/error.log" \
+            "LoadModule mpm_event_module $m/mod_mpm_event.so" "LoadModule authz_core_module $m/mod_authz_core.so" \
+            "LoadModule authz_user_module $m/mod_authz_user.so" "LoadModule authn_core_module $m/mod_authn_core.so" \
+            "LoadModule authn_file_module $m/mod_authn_file.so" "LoadModule auth_basic_module $m/mod_auth_basic.so" \
+            "LoadModule dav_module $m/mod_dav.so" "LoadModule dav_fs_module $m/mod_dav_fs.so" \
+            "User www-data" "Group www-data" "<Directory />" "AllowOverride None" "</Directory>" \
+            "DocumentRoot $dav/www" "DavLockDB $dav/lock/DavLock" \
+            "<Location /dav/>" "Dav On" "AuthType Basic" "AuthName runnel" "AuthUserFile $dav/htpasswd" \
+            "Require valid-user" "</Location>" | sudo tee "$dav/httpd.conf" >/dev/null
+          sudo apache2 -f "$dav/httpd.conf" -k start
           # versitygw (S87): an S3-compatible storage with the bucket runnel as a folder; the
           # free server of MinIO is no longer maintained (ADR 0022).
           mkdir -p "$dir/s3/runnel"
@@ -138,6 +155,7 @@ jobs:
             echo "RUNNEL_TEST_SMB=127.0.0.1:4455:runnel:$pw:upload"
             echo "RUNNEL_TEST_SMB_ENCRYPTED=secret"
             echo "RUNNEL_TEST_S3=http://127.0.0.1:7070|runnel|$pw|runnel"
+            echo "RUNNEL_TEST_WEBDAV=http://127.0.0.1:8088/dav/|runnel|$pw"
           } >> "$GITHUB_ENV"
       # Mailpit for mail.send (W60): one server with STARTTLS (self-signed certificate) and a
       # password, one without TLS and sign-in like a relay; the tests read the mails through
@@ -191,6 +209,8 @@ jobs:
           (exec 3<>/dev/tcp/127.0.0.1/4455) 2>/dev/null || { sudo sh -c 'cat /srv/runnel-smb/state/log.*'; exit 1; }
           for _ in $(seq 30); do curl -s -o /dev/null http://127.0.0.1:7070/ && break; sleep 1; done
           curl -s -o /dev/null http://127.0.0.1:7070/ || { docker logs s3; exit 1; }
+          for _ in $(seq 30); do curl -s -o /dev/null http://127.0.0.1:8088/ && break; sleep 1; done
+          curl -s -o /dev/null http://127.0.0.1:8088/ || { sudo cat /srv/runnel-dav/error.log; exit 1; }
       - name: Wait for mail servers
         if: runner.os == 'Linux'
         run: |

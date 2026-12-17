@@ -1866,7 +1866,7 @@
       "kind": "action",
       "category": "network",
       "label": "Delete Files on Server",
-      "description": "Deletes files or folders on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the deleted paths",
+      "description": "Deletes files or folders on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the deleted paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1884,7 +1884,8 @@
               "ftp",
               "m365",
               "smb",
-              "s3"
+              "s3",
+              "webdav"
             ]
           },
           "path": {
@@ -1941,7 +1942,7 @@
       "kind": "action",
       "category": "network",
       "label": "Download Files",
-      "description": "Downloads files or folders from a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the downloaded files",
+      "description": "Downloads files or folders from a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the downloaded files",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1959,7 +1960,8 @@
               "ftp",
               "m365",
               "smb",
-              "s3"
+              "s3",
+              "webdav"
             ]
           },
           "source": {
@@ -2026,7 +2028,7 @@
       "kind": "action",
       "category": "network",
       "label": "File Exists on Server",
-      "description": "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the matching paths",
+      "description": "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the matching paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2044,7 +2046,8 @@
               "ftp",
               "m365",
               "smb",
-              "s3"
+              "s3",
+              "webdav"
             ]
           },
           "path": {
@@ -2097,7 +2100,7 @@
       "kind": "action",
       "category": "network",
       "label": "List Files on Server",
-      "description": "Lists the files of a folder on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
+      "description": "Lists the files of a folder on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2115,7 +2118,8 @@
               "ftp",
               "m365",
               "smb",
-              "s3"
+              "s3",
+              "webdav"
             ]
           },
           "folder": {
@@ -2198,7 +2202,7 @@
       "kind": "action",
       "category": "network",
       "label": "Create Folder on Server",
-      "description": "Creates a folder with its parent folders on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the path",
+      "description": "Creates a folder with its parent folders on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the path",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2216,7 +2220,8 @@
               "ftp",
               "m365",
               "smb",
-              "s3"
+              "s3",
+              "webdav"
             ]
           },
           "path": {
@@ -2258,7 +2263,7 @@
       "kind": "action",
       "category": "network",
       "label": "Move Files on Server",
-      "description": "Moves or renames files or folders on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the new paths",
+      "description": "Moves or renames files or folders on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the new paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2276,7 +2281,8 @@
               "ftp",
               "m365",
               "smb",
-              "s3"
+              "s3",
+              "webdav"
             ]
           },
           "source": {
@@ -2337,7 +2343,7 @@
       "kind": "action",
       "category": "network",
       "label": "Upload Files",
-      "description": "Uploads files or folders to a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the uploaded files",
+      "description": "Uploads files or folders to a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the uploaded files",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2355,7 +2361,8 @@
               "ftp",
               "m365",
               "smb",
-              "s3"
+              "s3",
+              "webdav"
             ]
           },
           "source": {
@@ -2416,7 +2423,7 @@
       "kind": "action",
       "category": "network",
       "label": "Wait for File on Server",
-      "description": "Waits until files exist on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the matching paths",
+      "description": "Waits until files exist on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the matching paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2434,7 +2441,8 @@
               "ftp",
               "m365",
               "smb",
-              "s3"
+              "s3",
+              "webdav"
             ]
           },
           "path": {
@@ -6000,6 +6008,57 @@
       "example": "# erp-db.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: ERP database\ntype: sqlserver\nwith:\n  host: db01.example.local\n  database: ERP\n  user: runnel\n  password: ${secret:erp-db-password}\n",
       "errors": "Fails when the server does not answer within timeout, the login is refused, the database cannot be opened or the certificate of the server is not trusted (unless trustServerCertificate: true), and when both port and instance are set. Without user the Windows account Runnel runs as signs in, which works only on Windows.",
       "test": "Connects and signs in like a run, then pings the server and reads its version. Nothing is written."
+    },
+    {
+      "type": "webdav",
+      "label": "WebDAV folder",
+      "description": "A folder on a WebDAV server such as Nextcloud, ownCloud or a storage box",
+      "category": "network",
+      "icon": "server",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Address of the folder on the server; paths of the actions are relative to it, e.g. https://cloud.example.com/remote.php/dav/files/runnel/",
+            "examples": [
+              "https://cloud.example.com/remote.php/dav/files/runnel/"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "user": {
+            "type": "string",
+            "description": "User name",
+            "examples": [
+              "runnel"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "password": {
+            "type": "string",
+            "description": "Password of the user, e.g. an app password of Nextcloud; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-group": "Sign-in"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time to connect and sign in",
+            "format": "runnel-duration",
+            "default": "15s",
+            "x-runnel-group": "More"
+          }
+        },
+        "required": [
+          "url",
+          "user",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# cloud-archive.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Archive folder in Nextcloud\ntype: webdav\nwith:\n  url: https://cloud.example.com/remote.php/dav/files/runnel/archive/\n  user: runnel\n  password: ${secret:cloud-archive-password}\n",
+      "errors": "Fails when the server does not answer within timeout, refuses user or password, url is no folder on the server, or url uses http:// for another host than this computer: the password would travel unencrypted. The certificate of the server must be trusted by Windows. Redirects are not followed; set url to the address the server names.",
+      "test": "Signs in and lists the folder of url (PROPFIND). Nothing is written."
     }
   ]
 }

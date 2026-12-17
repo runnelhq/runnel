@@ -43,7 +43,7 @@ Grenzen in der Übersicht:
  Browser (Webseiten) ──✕ Origin/Host-Prüfung ──► Editor-API auf 127.0.0.1 ──► Dateien, Läufe, Secrets setzen
  Lokale Prozesse/Benutzer ──────────────────────► Editor-API auf 127.0.0.1   (siehe Befund B1)
  Lauf ──► Programme, Skripte, Plugins (Kindprozesse, Konto des Prozesses)
- Lauf ──► Datenbanken, HTTP, Mail, SFTP/FTPS, SMB, S3, Microsoft 365 (TLS, Hostschlüssel, Signatur, Zugang nur an eigenen Host)
+ Lauf ──► Datenbanken, HTTP, Mail, SFTP/FTPS, SMB, S3, WebDAV, Microsoft 365 (TLS, Hostschlüssel, Signatur, Zugang nur an eigenen Host)
  Server ──► Vorlagen-Katalog (nur HTTPS, Prüfsummen, nur auf Anfrage des Editors)
 ```
 
@@ -138,7 +138,7 @@ Rechners, physischer Zugriff.
 | Secret im Projekt oder Git | `${secret:…}` nur in Connections, Secret-Quellen und Feldern mit Format `secret`; Werte im Store, in Umgebungsvariablen oder Tresoren; die Quelle `inline` (Klartext in `project.yaml` oder einem Environment) ist nur für die Entwicklung gedacht, der Editor warnt davor (R7) |
 | Lesen der Datei des Stores | jeder Wert einzeln AES-256-GCM, an Projekt und Namen gebunden; Schlüssel per DPAPI (Benutzer bzw. Rechner + Ordnerrechte beim Dienst) oder aus `RUNNEL_MASTER_KEY` |
 | Secret in Log, Historie, Vorschau, Ereignissen, Fehlern | Maskierung aller aufgelösten Werte ab 4 Zeichen (`internal/vars/mask.go`), Test für die Historie |
-| Secret an falschen Empfänger | Zugang einer HTTP-Connection nur an deren Host; Folgeseiten nur gleicher Host; Mail-Passwort nie unverschlüsselt; SFTP nur mit bekanntem Hostschlüssel; SMB nur mit signierten Nachrichten und ohne Gast; Schlüssel von `s3` nur als Signatur an den Endpunkt, Weiterleitungen nur zum selben Host; Token von `m365` nur an Microsoft Graph, Download- und Upload-Adressen ohne Token |
+| Secret an falschen Empfänger | Zugang einer HTTP-Connection nur an deren Host; Folgeseiten nur gleicher Host; Mail-Passwort nie unverschlüsselt; SFTP nur mit bekanntem Hostschlüssel; SMB nur mit signierten Nachrichten und ohne Gast; Schlüssel von `s3` nur als Signatur an den Endpunkt, Weiterleitungen nur zum selben Host; Passwort von `webdav` nur über `https://` oder an diesen Rechner, keine Weiterleitungen; Token von `m365` nur an Microsoft Graph, Download- und Upload-Adressen ohne Token |
 | Gleichzeitiges Schreiben | Sperre `<datei>.lock` (`LockFileEx`/`flock`) |
 | Weg vom Benutzer zum Dienst (`runnel secret copy --to-service`, S122) | nur auf demselben Rechner und als Administrator (Ordner des Dienstes); Werte nur im Speicher, je Wert mit dem Schlüssel des Dienstes neu verschlüsselt und an Projekt und Namen gebunden, nie angezeigt; vorhandene Werte des Dienstes nur mit `--overwrite` ersetzt (Prüfen und Schreiben in einem Schritt unter der Sperre); keine Richtung vom Dienst zum Benutzer und kein Export in eine Datei |
 
@@ -170,6 +170,15 @@ Ausgaben von Runnel (Annahme 1).
   abgebrochener Upload in Teilen wird verworfen, damit keine Teile beim Speicher liegen bleiben. Ordner verschieben
   ist auf 10 000 Objekte begrenzt, Auflisten auf 100 000 Einträge je Ordner. Tests in
   `internal/actions/transfer/s3_test.go` und gegen versitygw in `realserver_test.go`.
+- WebDAV (`webdav`, S91): nur zum Host von `url`, Anmeldung mit Basic bei jeder Anfrage. `http://` nur für diesen
+  Rechner; zu einem anderen Host lehnt Runnel die Connection ab, `validate` warnt. Weiterleitungen folgt Runnel nicht
+  (sie könnten das Passwort an einen anderen Host oder eine andere Methode schicken); die Meldung nennt die Adresse
+  ohne Query. Das Zertifikat prüft Windows wie bei `http`. Antworten auf `PROPFIND` liest Runnel mit `encoding/xml`
+  (keine externen Entitäten), höchstens 64 MiB und 100 000 Einträge je Ordner; Namen, die keine einzelnen Teile eines
+  Pfads sind, fallen weg. `transfer.delete` ohne `recursive` löscht einen Ordner nur leer (Runnel listet ihn vorher,
+  weil `DELETE` den Inhalt mit löschen würde). Meldungen nennen den Status des Servers, nie seinen Text, Header oder
+  das Passwort. Tests in `internal/actions/transfer/webdav_test.go` (mit `FuzzParseMultistatus`) und gegen Apache mit
+  mod_dav in `realserver_test.go`.
 - `mail.send` mit `m365` (S93): die Mail geht nur an `sendMail` des Absenders unter `graphUrl`, höchstens 3 MB, kein
   Wiederholen, wenn Graph sie angenommen haben könnte (504, Zeitüberschreitung). `Mail.Send` als Application Permission
   erlaubt ohne Beschränkung das Senden aus **jedem** Postfach des Tenants, auch mit fremdem Absender in `from`; die App in

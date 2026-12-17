@@ -33,6 +33,8 @@ import (
 //	RUNNEL_TEST_S3=endpoint|accessKey|secretKey|bucket (versitygw or MinIO, S87), e.g.
 //	http://127.0.0.1:7070|test|testsecret|runnel; folder is a new prefix in the bucket
 //
+//	RUNNEL_TEST_WEBDAV=url|user|password (Apache with mod_dav, S91), e.g.
+//	  http://127.0.0.1:8088/dav/|runnel|secret
 //	RUNNEL_TEST_M365=tenant|clientId|site or user@domain|folder (Microsoft 365, S92) and
 //	RUNNEL_TEST_M365_SECRET=client secret of the application; never in the CI
 //
@@ -273,6 +275,82 @@ func TestRealS3(t *testing.T) {
 	missing["bucket"] = "no-such-bucket-runnel"
 	if _, err := Check(context.Background(), resolved(missing)); err == nil || !strings.Contains(err.Error(), `there is no bucket "no-such-bucket-runnel"`) {
 		t.Errorf("unknown bucket: %v", err)
+	}
+}
+
+// TestRealWebDAV runs the actions against a WebDAV server: sign-in, transfers with umlauts
+// and folders, moving with and without replacing, and the errors of the sign-in.
+func TestRealWebDAV(t *testing.T) {
+	v := os.Getenv("RUNNEL_TEST_WEBDAV")
+	if v == "" {
+		if os.Getenv("RUNNEL_TEST_TRANSFER") == "required" {
+			t.Fatal("RUNNEL_TEST_WEBDAV is not set")
+		}
+		t.Skip("RUNNEL_TEST_WEBDAV is not set")
+	}
+	parts := strings.Split(v, "|")
+	if len(parts) != 3 {
+		t.Fatal("RUNNEL_TEST_WEBDAV must be url|user|password")
+	}
+	with := map[string]any{"type": connections.TypeWebDAV, "url": parts[0], "user": parts[1], "password": parts[2], "timeout": "15s"}
+	folder := fmt.Sprintf("runnel-webdav-%d", time.Now().UnixNano())
+	msg, err := Check(context.Background(), resolved(with))
+	if err != nil || !strings.Contains(msg, " as "+parts[1]+"; folder / has ") {
+		t.Fatalf("Test connection: %q %v", msg, err)
+	}
+	roundTrip(t, with, folder, false)
+
+	project := t.TempDir()
+	ctx := paths.WithBase(context.Background(), project)
+	run := func(def action.Definition, args map[string]any) any {
+		t.Helper()
+		res, _, err := execute(ctx, t, def, with, args)
+		if err != nil {
+			t.Fatalf("%s: %v", def.Type, err)
+		}
+		return res.Output
+	}
+	moved := folder + "-move"
+	t.Cleanup(func() {
+		_, _, _ = execute(context.Background(), t, deleteDefinition, with, map[string]any{"path": moved, "recursive": true})
+	})
+	run(mkdirDefinition, map[string]any{"path": moved + "/empty"})
+	writeFile(t, project, "a b.csv", "a")
+	run(uploadDefinition, map[string]any{"source": "a b.csv", "target": moved + "/in/deep/"})
+	if out := run(listDefinition, map[string]any{"folder": moved, "include": "all"}); !reflect.DeepEqual(paths0(out), []string{moved + "/empty", moved + "/in"}) {
+		t.Errorf("list: %v", out)
+	}
+	if out := run(moveDefinition, map[string]any{"source": moved + "/in/deep/*.csv", "target": moved + "/done/"}); !reflect.DeepEqual(out, []any{moved + "/done/a b.csv"}) {
+		t.Errorf("move: %v", out)
+	}
+	run(moveDefinition, map[string]any{"source": moved + "/done", "target": moved + "/archive"})
+	if out := run(listDefinition, map[string]any{"folder": moved, "recursive": true}); !reflect.DeepEqual(paths0(out), []string{moved + "/archive/a b.csv"}) {
+		t.Errorf("after moving the folder: %v", out)
+	}
+	if _, _, err := execute(ctx, t, uploadDefinition, with, map[string]any{"source": "a b.csv", "target": moved + "/archive/"}); err == nil ||
+		!strings.Contains(err.Error(), "already exists") {
+		t.Errorf("upload onto an existing file: %v", err)
+	}
+	writeFile(t, project, "a b.csv", "new")
+	run(uploadDefinition, map[string]any{"source": "a b.csv", "target": moved + "/archive/", "ifExists": "replace"})
+	run(downloadDefinition, map[string]any{"source": moved + "/archive/a b.csv", "target": "back/"})
+	if got := read(t, project, "back/a b.csv"); got != "new" {
+		t.Errorf("replaced file: %q", got)
+	}
+	// Deleting a folder without recursive fails while it has files.
+	if _, _, err := execute(ctx, t, deleteDefinition, with, map[string]any{"path": moved + "/archive"}); err == nil {
+		t.Error("deleted a folder with files without recursive")
+	}
+
+	wrong := maps.Clone(with)
+	wrong["password"] = "wrong-password"
+	if _, err := Check(context.Background(), resolved(wrong)); !refused(err) || strings.Contains(err.Error(), "wrong-password") {
+		t.Errorf("wrong password: %v", err)
+	}
+	missing := maps.Clone(with)
+	missing["url"] = strings.TrimSuffix(parts[0], "/") + "/no-such-folder-runnel/"
+	if _, err := Check(context.Background(), resolved(missing)); err == nil || !strings.Contains(err.Error(), "there is no such folder") {
+		t.Errorf("unknown folder: %v", err)
 	}
 }
 
