@@ -36,7 +36,8 @@ const defaultConnectTimeout = 15 * time.Second
 type session struct {
 	addr, user string
 	conn       connection.Resolved // for a new connection to remove a temporary file (removeTemp)
-	caps       caps
+	backend    Backend             // likewise
+	caps       Caps
 	fs         remoteFS
 	stop       func() bool
 	dead       atomic.Bool
@@ -79,12 +80,22 @@ func open(ctx context.Context, ec *action.ExecContext, name string) (*session, e
 	return connect(ctx, conn)
 }
 
-// connect signs in to the server of a resolved connection of a type in backends.
+// connect signs in to the server of a resolved connection of a built-in type.
 func connect(ctx context.Context, c connection.Resolved) (*session, error) {
-	b, ok := backends[c.Type]
+	return Builtin().connect(ctx, c)
+}
+
+// connect signs in to the server of a resolved connection of a type in the registry.
+func (r *Registry) connect(ctx context.Context, c connection.Resolved) (*session, error) {
+	b, ok := r.Lookup(c.Type)
 	if !ok {
-		return nil, fmt.Errorf("connection %s has type %s, not %s", c.Name, c.Type, typeList())
+		return nil, fmt.Errorf("connection %s has type %s, not %s", c.Name, c.Type, r.typeList())
 	}
+	return dialWith(ctx, b, c)
+}
+
+// dialWith signs in with a backend; the session closes when ctx ends.
+func dialWith(ctx context.Context, b Backend, c connection.Resolved) (*session, error) {
 	s, err := b.dial(ctx, c)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -92,7 +103,7 @@ func connect(ctx context.Context, c connection.Resolved) (*session, error) {
 		}
 		return nil, fmt.Errorf("connection %s: %w", c.Name, err)
 	}
-	s.conn, s.caps = c, b.caps
+	s.conn, s.backend, s.caps = c, b, b.Caps()
 	s.stop = context.AfterFunc(ctx, s.closeConn)
 	return s, nil
 }

@@ -351,7 +351,7 @@ func (s *session) removeTemp(ctx context.Context, tmp string) error {
 	if !s.closed() && s.within(cctx, cleanupTimeout/3, "removing "+tmp, func() error { return removeFile(s.fs, tmp) }) == nil {
 		return nil
 	}
-	fresh, err := connect(cctx, s.conn)
+	fresh, err := dialWith(cctx, s.backend, s.conn)
 	if err != nil {
 		return err
 	}

@@ -22,7 +22,7 @@ import (
 type tester func(ctx context.Context, c connection.Resolved) (string, error)
 
 // testers returns the test of each built-in connection type: the packages that use a kind
-// of connection name their types (sqldb.Types, transfer.Types), so that a new database or
+// of connection name their types (sqldb.Types, the registry of transfer), so that a new database or
 // protocol can be tested without a change here.
 func testers() map[string]tester {
 	m := map[string]tester{
@@ -32,7 +32,7 @@ func testers() map[string]tester {
 	for _, typ := range sqldb.Types() {
 		m[typ] = sqldb.Check
 	}
-	for _, typ := range transfer.Types() {
+	for _, typ := range transfer.Builtin().Types() {
 		m[typ] = transfer.Check
 	}
 	return m
