@@ -201,7 +201,7 @@ func TestFTPTransferTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.close()
-	info, err := s.stat("big.bin")
+	info, err := s.Stat("big.bin")
 	if err != nil || info == nil {
 		t.Fatal(err)
 	}

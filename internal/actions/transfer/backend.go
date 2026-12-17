@@ -4,9 +4,10 @@ import (
 	"context"
 	"errors"
 	"maps"
-	"path"
 	"slices"
 	"strings"
+
+	"github.com/runnelhq/runnel/internal/fileops"
 
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
@@ -26,11 +27,7 @@ type Backend interface {
 }
 
 // Caps are what the servers of a backend can or do differently from SFTP.
-type Caps struct {
-	// FoldCase: names that differ only in case are the same file (SharePoint, OneDrive);
-	// wildcards then match ignoring case.
-	FoldCase bool
-}
+type Caps = fileops.Caps
 
 // protocol is a built-in backend.
 type protocol struct {
@@ -135,14 +132,4 @@ func (*certError) refusedByServer()    {}
 func refused(err error) bool {
 	var r refusal
 	return errors.As(err, &r)
-}
-
-// matchName reports whether a name matches a wildcard pattern (path.Match), ignoring case on
-// servers that do (foldCase).
-func (s *session) matchName(pattern, name string) bool {
-	if s.caps.FoldCase {
-		pattern, name = strings.ToLower(pattern), strings.ToLower(name)
-	}
-	ok, _ := path.Match(pattern, name)
-	return ok
 }

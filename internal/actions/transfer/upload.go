@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/runnelhq/runnel/internal/fileops"
+
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/actions/file"
 	"github.com/runnelhq/runnel/internal/paths"
@@ -91,18 +93,18 @@ func (a *uploadAction) Execute(ctx context.Context, ec *action.ExecContext) (act
 		files, err := a.upload(ctx, s, timeout, p[0], p[1])
 		written = append(written, files...)
 		if err != nil {
-			return action.Result{Output: list(written)}, err
+			return action.Result{Output: fileops.List(written)}, err
 		}
 	}
-	ec.Logf(slog.LevelInfo, "uploaded %d %s to %s on %s", len(written), plural(len(written), "file"), a.Target, s.addr)
-	return action.Result{Output: list(written)}, nil
+	ec.Logf(slog.LevelInfo, "uploaded %d %s to %s on %s", len(written), fileops.Plural(len(written), "file"), a.Target, s.addr)
+	return action.Result{Output: fileops.List(written)}, nil
 }
 
 // targets pairs each local source with its path on the server and reports conflicts
 // before anything is written (as file.copy).
 func (a *uploadAction) targets(s *session, sources []string) ([][2]string, error) {
 	target := a.Target
-	info, err := s.stat(target)
+	info, err := s.Stat(target)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +116,7 @@ func (a *uploadAction) targets(s *session, sources []string) ([][2]string, error
 			dst = path.Join(target, filepath.Base(src))
 		}
 		pairs[i] = [2]string{src, dst}
-		existing, err := s.stat(dst)
+		existing, err := s.Stat(dst)
 		if err != nil {
 			return nil, err
 		}
@@ -142,7 +144,7 @@ func (a *uploadAction) upload(ctx context.Context, s *session, timeout time.Dura
 	}
 	one := func(local string, info fs.FileInfo, remote string) (bool, error) {
 		err := s.uploadFile(ctx, timeout, local, info, remote, a.IfExists)
-		if errors.Is(err, errSkipped) {
+		if errors.Is(err, fileops.ErrSkipped) {
 			return false, nil
 		}
 		return err == nil, err

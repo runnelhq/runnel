@@ -4,7 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strings"
+
+	"github.com/runnelhq/runnel/internal/fileops"
 
 	"github.com/runnelhq/runnel/internal/action"
 )
@@ -54,7 +55,7 @@ func (a *existsAction) Execute(ctx context.Context, ec *action.ExecContext) (act
 	if err != nil {
 		return action.Result{}, err
 	}
-	kind, err := kindOf(a.Include)
+	kind, err := fileops.KindOf(a.Include)
 	if err != nil {
 		return action.Result{}, err
 	}
@@ -65,66 +66,15 @@ func (a *existsAction) Execute(ctx context.Context, ec *action.ExecContext) (act
 	defer s.close()
 	var found []string
 	err = s.within(ctx, timeout, "checking "+a.Path, func() (err error) {
-		found, err = s.matchKind(a.Path, kind)
+		found, err = s.MatchKind(a.Path, kind, maxEntries)
 		return err
 	})
 	if err != nil {
 		return action.Result{Output: []any{}}, err
 	}
 	if len(found) == 0 {
-		return action.Result{Output: []any{}}, fmt.Errorf("no %s matches %q on the server", kindName(kind), a.Path)
+		return action.Result{Output: []any{}}, fmt.Errorf("no %s matches %q on the server", fileops.KindName(kind), a.Path)
 	}
-	ec.Logf(slog.LevelDebug, "found %d %s for %s on %s", len(found), kindNames(kind, len(found)), a.Path, s.addr)
-	return action.Result{Output: list(found)}, nil
-}
-
-// kindOf checks the value of include when the action runs and returns the kind of
-// matchKind: file, folder or any. include is called as in transfer.list (R5b, before:
-// kind any|file|folder).
-func kindOf(include string) (string, error) {
-	switch include {
-	case "", "all":
-		return "any", nil
-	case "files", "folders":
-		return strings.TrimSuffix(include, "s"), nil
-	}
-	return "", fmt.Errorf("invalid include %q (expected all, files or folders)", include)
-}
-
-// matchKind matches a path on the server and keeps only files, folders or both (kind
-// file, folder or any); at most maxEntries.
-func (s *session) matchKind(p, kind string) ([]string, error) {
-	found, err := s.find(p, true, maxEntries)
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, e := range found {
-		if kind == "file" && e.info.IsDir() || kind == "folder" && !e.info.IsDir() {
-			continue
-		}
-		out = append(out, e.path)
-	}
-	return out, nil
-}
-
-func kindName(kind string) string {
-	switch kind {
-	case "file":
-		return "file"
-	case "folder":
-		return "folder"
-	}
-	return "file or folder"
-}
-
-// kindNames is kindName for a number of entries, e.g. "2 files or folders".
-func kindNames(kind string, n int) string {
-	if n == 1 {
-		return kindName(kind)
-	}
-	if kind == "file" || kind == "folder" {
-		return kind + "s"
-	}
-	return "files or folders"
+	ec.Logf(slog.LevelDebug, "found %d %s for %s on %s", len(found), fileops.KindNames(kind, len(found)), a.Path, s.addr)
+	return action.Result{Output: fileops.List(found)}, nil
 }

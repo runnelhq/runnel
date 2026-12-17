@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net"
 	"os"
 	"slices"
@@ -16,6 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 	"unicode"
+
+	"github.com/runnelhq/runnel/internal/fileops"
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
@@ -34,29 +35,23 @@ const defaultConnectTimeout = 15 * time.Second
 // FTP with or without TLS, or Microsoft Graph (m365). Cancelling the context of the execution closes it, so that no
 // call on the server blocks the run.
 type session struct {
-	addr, user string
-	conn       connection.Resolved // for a new connection to remove a temporary file (removeTemp)
-	backend    Backend             // likewise
-	caps       Caps
-	fs         remoteFS
-	stop       func() bool
-	dead       atomic.Bool
+	addr, user   string
+	conn         connection.Resolved // for a new connection to remove a temporary file (removeTemp)
+	backend      Backend             // likewise
+	fileops.Tree                     // the shared operations on fs, messages with " on the server"
+	fs           remoteFS
+	stop         func() bool
+	dead         atomic.Bool
 }
 
 // remoteFS is what the actions need from a server, whatever the protocol (sftpFS, ftpFS,
 // graphFS).
 // Paths are POSIX paths; a missing entry is fs.ErrNotExist.
 type remoteFS interface {
-	Stat(p string) (fs.FileInfo, error)  // links count as what they point to where the server tells
-	Lstat(p string) (fs.FileInfo, error) // links count as links
-	ReadDir(dir string) ([]fs.FileInfo, error)
-	MkdirAll(dir string) error
+	fileops.FS                          // Stat, Lstat, ReadDir, MkdirAll, Rename, Remove, RemoveDir
 	Create(p string, r io.Reader) error // a new file with the content of r
 	Retrieve(p string, w io.Writer) error
 	Chtimes(p string, t time.Time) // where the server can; otherwise nothing
-	Rename(from, to string, replace bool) error
-	Remove(p string) error
-	RemoveDir(p string) error
 	Getwd() (string, error)
 	Lost(err error) bool // the connection dropped
 	Close()              // ends the connection; calls on the server fail from then on
@@ -103,7 +98,8 @@ func dialWith(ctx context.Context, b Backend, c connection.Resolved) (*session, 
 		}
 		return nil, fmt.Errorf("connection %s: %w", c.Name, err)
 	}
-	s.conn, s.backend, s.caps = c, b, b.Caps()
+	s.conn, s.backend = c, b
+	s.Tree = fileops.Tree{FS: s.fs, Caps: b.Caps(), Where: " on the server", Plain: plain}
 	s.stop = context.AfterFunc(ctx, s.closeConn)
 	return s, nil
 }

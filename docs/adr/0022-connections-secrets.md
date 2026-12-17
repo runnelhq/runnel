@@ -1008,3 +1008,15 @@ ihr Backend, damit das Aufräumen nach einem abgebrochenen Upload dasselbe Proto
 noch nicht exportiert; Backends von außen (Plugins, #523) folgen, wenn die Schnittstelle des Dateisystems im
 gemeinsamen Kern exportiert ist (#739, #511). Keine Änderung für Anwender.
 
+## Nachtrag 2026-12-17 (Q-FileFS b, #739): Gemeinsamer Kern der Datei-Actions
+
+Was die `transfer.*`-Actions auf dem Server tun, ohne Dateien zu übertragen, steht im Paket `internal/fileops`:
+Pfade mit Mustern auflösen (`Find`, `Match`, `MatchKind`; Links folgen oder nicht), Ordner durchlaufen und auflisten
+(`Walk`, `List`), mit Inhalt löschen (`RemoveAll`), Ordner anlegen (`Mkdir`) und Verschieben mit Prüfung aller Ziele
+vor dem ersten Schritt (`Targets`, `Move`). Ein Dateisystem erfüllt die Schnittstelle `fileops.FS` (Stat, Lstat,
+ReadDir, MkdirAll, Rename, Remove, RemoveDir); `fileops.Tree` verbindet es mit seinen Fähigkeiten (`Caps`, bisher
+`FoldCase`), dem Zusatz der Meldungen (`Where`, bei `transfer.*` „ on the server“) und der Aufbereitung seiner Fehler
+(`Plain`). Die Session von `transfer.*` bettet einen `Tree` ein; das Übertragen (Create, Retrieve, temporäre Dateien,
+Wiederverbinden) bleibt in `transfer`. Meldungen und Verhalten sind unverändert. Die `file.*`-Actions folgen über ein
+lokales Dateisystem (#740, #741).
+

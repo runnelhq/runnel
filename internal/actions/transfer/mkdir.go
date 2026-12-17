@@ -3,7 +3,6 @@ package transfer
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"path"
 	"strings"
@@ -61,21 +60,9 @@ func (a *mkdirAction) Execute(ctx context.Context, ec *action.ExecContext) (acti
 	}
 	defer s.close()
 	created := false
-	err = s.within(ctx, timeout, "creating "+folder, func() error {
-		info, err := s.stat(folder)
-		switch {
-		case err != nil:
-			return err
-		case info != nil && !info.IsDir():
-			return fmt.Errorf("cannot create folder %q: a file with this name exists on the server", a.Path)
-		case info != nil:
-			return nil
-		}
-		if err := s.fs.MkdirAll(folder); err != nil {
-			return fmt.Errorf("cannot create folder %q on the server: %w", a.Path, plain(err))
-		}
-		created = true
-		return nil
+	err = s.within(ctx, timeout, "creating "+folder, func() (err error) {
+		created, err = s.Mkdir(folder, a.Path)
+		return err
 	})
 	if err != nil {
 		return action.Result{}, err
