@@ -5,8 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"path"
 	"strings"
+
+	"github.com/runnelhq/runnel/internal/fileops"
 
 	"github.com/runnelhq/runnel/internal/action"
 )
@@ -68,9 +69,16 @@ func (a *moveAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 		return action.Result{}, err
 	}
 	defer s.close()
-	var pairs []movePair
-	err = s.within(ctx, timeout, "checking the files on the server", func() (err error) {
-		pairs, err = a.targets(s)
+	var pairs []fileops.MovePair
+	err = s.within(ctx, timeout, "checking the files on the server", func() error {
+		found, err := s.Find(a.Source, false, maxEntries)
+		if err != nil {
+			return err
+		}
+		if len(found) == 0 {
+			return fmt.Errorf("nothing on the server matches %q", a.Source)
+		}
+		pairs, err = s.Targets(found, a.Source, a.Target, a.IfExists)
 		return err
 	})
 	if err != nil {
@@ -78,98 +86,16 @@ func (a *moveAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 	}
 	var moved []string
 	for _, p := range pairs {
-		ec.Logf(slog.LevelDebug, "moving %s to %s", p.from, p.to)
-		err := s.within(ctx, timeout, "moving "+p.from, func() error { return s.move(p, a.IfExists) })
-		if errors.Is(err, errSkipped) {
+		ec.Logf(slog.LevelDebug, "moving %s to %s", p.From, p.To)
+		err := s.within(ctx, timeout, "moving "+p.From, func() error { return s.Move(p, a.IfExists) })
+		if errors.Is(err, fileops.ErrSkipped) {
 			continue
 		}
 		if err != nil {
-			return action.Result{Output: list(moved)}, err
+			return action.Result{Output: fileops.List(moved)}, err
 		}
-		moved = append(moved, p.to)
+		moved = append(moved, p.To)
 	}
-	ec.Logf(slog.LevelInfo, "moved %d %s to %s on %s", len(moved), plural(len(moved), "item"), a.Target, s.addr)
-	return action.Result{Output: list(moved)}, nil
-}
-
-// movePair is an entry on the server and its new path there.
-type movePair struct {
-	from, to string
-	dir      bool
-}
-
-// targets pairs each matching entry with its new path and reports conflicts before
-// anything is moved (as file.move).
-func (a *moveAction) targets(s *session) ([]movePair, error) {
-	found, err := s.find(a.Source, false, maxEntries)
-	if err != nil {
-		return nil, err
-	}
-	if len(found) == 0 {
-		return nil, fmt.Errorf("nothing on the server matches %q", a.Source)
-	}
-	target, err := s.stat(a.Target)
-	if err != nil {
-		return nil, err
-	}
-	intoFolder := hasWildcard(a.Source) || strings.HasSuffix(a.Target, "/") || target != nil && target.IsDir() && !found[0].info.IsDir()
-	pairs := make([]movePair, len(found))
-	for i, e := range found {
-		dst := a.Target
-		if intoFolder {
-			name := path.Base(e.path)
-			if !remoteName(name) {
-				return nil, fmt.Errorf("cannot move %q: the server sent the unsafe name %q", e.path, name)
-			}
-			dst = path.Join(a.Target, name)
-		}
-		if path.Clean(e.path) == path.Clean(dst) {
-			return nil, fmt.Errorf("%q and %q are the same", e.path, dst)
-		}
-		pairs[i] = movePair{from: e.path, to: dst, dir: e.info.IsDir()}
-		existing, err := s.stat(dst)
-		if err != nil {
-			return nil, err
-		}
-		switch {
-		case existing == nil:
-		case existing.IsDir():
-			return nil, fmt.Errorf("cannot move %q: %q already exists as a folder on the server", e.path, dst)
-		case e.info.IsDir():
-			return nil, fmt.Errorf("cannot move %q: a file %q exists on the server", e.path, dst)
-		case a.IfExists == "" || a.IfExists == "fail":
-			return nil, fmt.Errorf("cannot move %q: %q already exists on the server (set ifExists: replace or skip)", e.path, dst)
-		}
-	}
-	return pairs, nil
-}
-
-// move renames one entry on the server.
-func (s *session) move(p movePair, ifExists string) error {
-	existing, err := s.stat(p.to)
-	if err != nil {
-		return err
-	}
-	if existing != nil {
-		switch {
-		case existing.IsDir():
-			return fmt.Errorf("cannot move %q: %q already exists as a folder on the server", p.from, p.to)
-		case ifExists == "skip":
-			return errSkipped // the source stays where it is
-		case ifExists != "replace":
-			return fmt.Errorf("cannot move %q: %q already exists on the server (set ifExists: replace or skip)", p.from, p.to)
-		}
-	}
-	if src := path.Clean(p.from); p.dir && strings.HasPrefix(path.Clean(p.to), src+"/") {
-		return fmt.Errorf("cannot move %q into itself (%q)", p.from, p.to)
-	}
-	if dir := path.Dir(p.to); dir != "." {
-		if err := s.fs.MkdirAll(dir); err != nil {
-			return fmt.Errorf("cannot create folder %q on the server: %w", dir, plain(err))
-		}
-	}
-	if err := s.fs.Rename(p.from, p.to, existing != nil); err != nil {
-		return fmt.Errorf("cannot move %q to %q on the server: %w", p.from, p.to, plain(err))
-	}
-	return nil
+	ec.Logf(slog.LevelInfo, "moved %d %s to %s on %s", len(moved), fileops.Plural(len(moved), "item"), a.Target, s.addr)
+	return action.Result{Output: fileops.List(moved)}, nil
 }

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/runnelhq/runnel/internal/fileops"
+
 	"github.com/runnelhq/runnel/internal/actions/actiontest"
 )
 
@@ -140,8 +142,8 @@ func testDeleteUnsafeName(t *testing.T, srv *testServer) {
 
 func TestRemoteName(t *testing.T) {
 	for name, want := range map[string]bool{"a.csv": true, "..a": true, ".a": true, "": false, ".": false, "..": false, `..\x`: false, "a/b": false, `a\b`: false} {
-		if got := remoteName(name); got != want {
-			t.Errorf("remoteName(%q) = %v", name, got)
+		if got := fileops.SafeName(name); got != want {
+			t.Errorf("fileops.SafeName(%q) = %v", name, got)
 		}
 	}
 }

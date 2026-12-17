@@ -3,6 +3,8 @@ package transfer
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -86,6 +88,12 @@ func BenchmarkTransfer(b *testing.B) {
 		}
 	})
 	b.Run("move-100", func(b *testing.B) {
+		// With -count the files of the last run may be in b.
+		for _, dir := range []string{"a", "b"} {
+			if err := os.RemoveAll(filepath.Join(srv.root, dir)); err != nil {
+				b.Fatal(err)
+			}
+		}
 		for i := range 100 {
 			writeFile(b, srv.root, fmt.Sprintf("a/%03d.csv", i), "x")
 		}

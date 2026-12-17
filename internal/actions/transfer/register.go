@@ -11,8 +11,10 @@
 // opens one connection and closes it at the end (session.go); there is no pool. The
 // protocol of the connection is behind remoteFS: sftp.go for SFTP, ftp.go for FTPS and FTP
 // (S57c), graph.go for SharePoint Online and OneDrive through Microsoft Graph (S92), which
-// writes files in one step instead of via a temporary file (directFS). Each action lives in a file of its own (<name>.go) with its tests next to it;
-// remote.go holds what they share.
+// writes files in one step instead of via a temporary file (directFS). Each action lives in
+// a file of its own (<name>.go) with its tests next to it; remote.go holds what only they
+// share. Finding, walking, deleting, creating folders and moving come from the shared core
+// of the file actions (internal/fileops), which the session embeds as a fileops.Tree.
 package transfer
 
 import "github.com/runnelhq/runnel/internal/action"

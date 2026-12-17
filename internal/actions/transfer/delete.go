@@ -2,11 +2,10 @@ package transfer
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
-	"path"
+
+	"github.com/runnelhq/runnel/internal/fileops"
 
 	"github.com/runnelhq/runnel/internal/action"
 )
@@ -62,9 +61,9 @@ func (a *deleteAction) Execute(ctx context.Context, ec *action.ExecContext) (act
 		return action.Result{}, err
 	}
 	defer s.close()
-	var found []entry
+	var found []fileops.Entry
 	err = s.within(ctx, timeout, "finding the files on the server", func() (err error) {
-		found, err = s.find(a.Path, false, maxEntries)
+		found, err = s.Find(a.Path, false, maxEntries)
 		return err
 	})
 	if err != nil {
@@ -79,48 +78,18 @@ func (a *deleteAction) Execute(ctx context.Context, ec *action.ExecContext) (act
 	}
 	// Folders are checked first, so that nothing is deleted if one stops the action.
 	for _, e := range found {
-		if e.info.IsDir() && !a.Recursive {
-			return action.Result{Output: []any{}}, fmt.Errorf("cannot delete %q: it is a folder on the server (set recursive: true to delete it with its content)", e.path)
+		if e.Info.IsDir() && !a.Recursive {
+			return action.Result{Output: []any{}}, fmt.Errorf("cannot delete %q: it is a folder on the server (set recursive: true to delete it with its content)", e.Path)
 		}
 	}
 	var deleted []string
 	for _, e := range found {
-		err := s.within(ctx, timeout, "deleting "+e.path, func() error { return s.removeAll(ctx, e.path, e.info) })
+		err := s.within(ctx, timeout, "deleting "+e.Path, func() error { return s.RemoveAll(ctx, e.Path, e.Info) })
 		if err != nil {
-			return action.Result{Output: list(deleted)}, err
+			return action.Result{Output: fileops.List(deleted)}, err
 		}
-		deleted = append(deleted, e.path)
+		deleted = append(deleted, e.Path)
 	}
-	ec.Logf(slog.LevelInfo, "deleted %d %s on %s", len(deleted), plural(len(deleted), "item"), s.addr)
-	return action.Result{Output: list(deleted)}, nil
-}
-
-// removeAll deletes a file or link, or a folder with everything in it, without following
-// links. Something deleted in the meantime is fine.
-func (s *session) removeAll(ctx context.Context, p string, info fs.FileInfo) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	var err error
-	if !info.IsDir() {
-		err = s.fs.Remove(p)
-	} else {
-		entries, rerr := s.readDir(p)
-		if rerr != nil {
-			return rerr
-		}
-		for _, e := range entries {
-			if !remoteName(e.Name()) {
-				return fmt.Errorf("cannot delete %q: the server sent the unsafe name %q", p, e.Name())
-			}
-			if err := s.removeAll(ctx, path.Join(p, e.Name()), e); err != nil {
-				return err
-			}
-		}
-		err = s.fs.RemoveDir(p)
-	}
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("cannot delete %q on the server: %w", p, plain(err))
-	}
-	return nil
+	ec.Logf(slog.LevelInfo, "deleted %d %s on %s", len(deleted), fileops.Plural(len(deleted), "item"), s.addr)
+	return action.Result{Output: fileops.List(deleted)}, nil
 }

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/runnelhq/runnel/internal/fileops"
+
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/actions/file"
 )
@@ -106,12 +108,12 @@ func (a *waitAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 		}
 		if len(found) > 0 {
 			if t.stableFor <= 0 {
-				return action.Result{Output: list(slices.Sorted(maps.Keys(found)))}, nil
+				return action.Result{Output: fileops.List(slices.Sorted(maps.Keys(found)))}, nil
 			}
 			if !maps.Equal(found, sizes) {
 				sizes, stableSince = found, time.Now()
 			} else if time.Since(stableSince) >= t.stableFor {
-				return action.Result{Output: list(slices.Sorted(maps.Keys(found)))}, nil
+				return action.Result{Output: fileops.List(slices.Sorted(maps.Keys(found)))}, nil
 			}
 		}
 		if t.maxWait > 0 && time.Since(start) >= t.maxWait {
@@ -188,14 +190,14 @@ func (w *waiter) gaveUp(changing bool, maxWait time.Duration) error {
 
 // files returns the files a path on the server stands for with their sizes.
 func (s *session) files(p string) (map[string]int64, error) {
-	found, err := s.find(p, true, maxEntries)
+	found, err := s.Find(p, true, maxEntries)
 	if err != nil {
 		return nil, err
 	}
 	out := make(map[string]int64, len(found))
 	for _, e := range found {
-		if !e.info.IsDir() {
-			out[e.path] = e.info.Size()
+		if !e.Info.IsDir() {
+			out[e.Path] = e.Info.Size()
 		}
 	}
 	return out, nil

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/runnelhq/runnel/internal/actions/actiontest"
+	"github.com/runnelhq/runnel/internal/fileops"
 )
 
 func TestMove(t *testing.T) {
@@ -78,7 +79,7 @@ func testMoveIfExists(t *testing.T, srv *testServer) {
 	if f, ok := s.fs.(*sftpFS); ok {
 		f.posixRename = false // FTP has no other way
 	}
-	if err := s.move(movePair{from: "c.csv", to: "done/c.csv"}, "replace"); err != nil || read(t, srv.root, "done/c.csv") != "new c" {
+	if err := s.Move(fileops.MovePair{From: "c.csv", To: "done/c.csv"}, "replace"); err != nil || read(t, srv.root, "done/c.csv") != "new c" {
 		t.Errorf("without posix-rename: %v", err)
 	}
 }

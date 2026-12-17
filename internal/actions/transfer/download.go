@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/runnelhq/runnel/internal/fileops"
+
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/format"
 	"github.com/runnelhq/runnel/internal/paths"
@@ -102,11 +104,11 @@ func (a *downloadAction) Execute(ctx context.Context, ec *action.ExecContext) (a
 		ec.Logf(slog.LevelDebug, "downloading %s to %s", p.remote, p.local)
 		err := d.download(p.remote, p.info, p.local)
 		if err != nil {
-			return action.Result{Output: list(d.written)}, err
+			return action.Result{Output: fileops.List(d.written)}, err
 		}
 	}
-	ec.Logf(slog.LevelInfo, "downloaded %d %s from %s to %s", len(d.written), plural(len(d.written), "file"), s.addr, a.Target)
-	return action.Result{Output: list(d.written)}, nil
+	ec.Logf(slog.LevelInfo, "downloaded %d %s from %s to %s", len(d.written), fileops.Plural(len(d.written), "file"), s.addr, a.Target)
+	return action.Result{Output: fileops.List(d.written)}, nil
 }
 
 // pair is an entry on the server and its local path.
@@ -118,7 +120,7 @@ type pair struct {
 // targets pairs each matching entry on the server with its local path and reports
 // conflicts before anything is written (as file.copy).
 func (a *downloadAction) targets(ctx context.Context, s *session) ([]pair, error) {
-	sources, err := s.match(a.Source)
+	sources, err := s.Match(a.Source)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +130,7 @@ func (a *downloadAction) targets(ctx context.Context, s *session) ([]pair, error
 	target := paths.Resolve(ctx, a.Target)
 	infos := make([]fs.FileInfo, len(sources))
 	for i, src := range sources {
-		if infos[i], err = s.stat(src); err != nil {
+		if infos[i], err = s.Stat(src); err != nil {
 			return nil, err
 		}
 		if infos[i] == nil {
@@ -136,7 +138,7 @@ func (a *downloadAction) targets(ctx context.Context, s *session) ([]pair, error
 		}
 	}
 	endsWithSeparator := strings.HasSuffix(a.Target, "/") || strings.HasSuffix(a.Target, string(filepath.Separator))
-	intoFolder := hasWildcard(a.Source) || endsWithSeparator || isFolder(target) && !infos[0].IsDir()
+	intoFolder := fileops.HasWildcard(a.Source) || endsWithSeparator || isFolder(target) && !infos[0].IsDir()
 	pairs := make([]pair, len(sources))
 	for i, src := range sources {
 		dst := target
@@ -184,7 +186,7 @@ func (d *downloader) download(remote string, info fs.FileInfo, local string) err
 			return d.s.get(remote, info, local, d.a.IfExists, d.max)
 		})
 		switch {
-		case errors.Is(err, errSkipped):
+		case errors.Is(err, fileops.ErrSkipped):
 			return nil
 		case errors.Is(err, errTooLarge):
 			return fmt.Errorf("cannot download %q: it is larger than maxSize %s", remote, cmp.Or(d.a.MaxSize, "1GB"))
@@ -199,7 +201,7 @@ func (d *downloader) download(remote string, info fs.FileInfo, local string) err
 	}
 	var entries []fs.FileInfo
 	err := d.s.within(d.ctx, d.timeout, "reading "+remote, func() (err error) {
-		entries, err = d.s.readDir(remote)
+		entries, err = d.s.ReadDir(remote)
 		return err
 	})
 	if err != nil {

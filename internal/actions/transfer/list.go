@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"path"
 	"strings"
-	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
 )
@@ -89,32 +87,10 @@ func (a *listAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 		return action.Result{}, err
 	}
 	defer s.close()
-	entries := []any{}
-	err = s.within(ctx, timeout, "listing "+a.Folder, func() error {
-		info, err := s.stat(a.Folder)
-		if err != nil {
-			return err
-		}
-		if info == nil || !info.IsDir() {
-			return fmt.Errorf("folder %q does not exist on the server", a.Folder)
-		}
-		return s.walk(ctx, a.Folder, a.Recursive, func(p string, info fs.FileInfo) error {
-			wanted := include == "all" || include == "folders" && info.IsDir() || include == "files" && !info.IsDir()
-			if !wanted || !s.matchName(pattern, info.Name()) {
-				return nil
-			}
-			if len(entries) == maxEntries {
-				return fmt.Errorf("%q has more than %d entries; narrow the list with pattern or without recursive", a.Folder, maxEntries)
-			}
-			entries = append(entries, map[string]any{
-				"path":     p,
-				"name":     info.Name(),
-				"size":     info.Size(),
-				"modified": info.ModTime().Truncate(time.Second),
-				"folder":   info.IsDir(),
-			})
-			return nil
-		})
+	var entries []any
+	err = s.within(ctx, timeout, "listing "+a.Folder, func() (err error) {
+		entries, err = s.List(ctx, a.Folder, pattern, a.Recursive, include, maxEntries)
+		return err
 	})
 	if err != nil {
 		return action.Result{}, err

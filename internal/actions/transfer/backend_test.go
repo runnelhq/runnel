@@ -124,7 +124,7 @@ func TestRegistry(t *testing.T) {
 		t.Errorf("unknown type: %v", err)
 	}
 	s, err := more.connect(context.Background(), connection.Resolved{Name: "x", Type: "fake"})
-	if err != nil || dialed != "x" || !s.caps.FoldCase || s.backend.Type() != "fake" {
+	if err != nil || dialed != "x" || !s.Caps.FoldCase || s.backend.Type() != "fake" {
 		t.Fatalf("connect: %v %q %+v", err, dialed, s)
 	}
 	s.stop()
