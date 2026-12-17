@@ -2,6 +2,7 @@ package file
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -41,7 +42,7 @@ func TestDest(t *testing.T) {
 		t.Errorf("replace: %v", err)
 	}
 	d.Path = filepath.Join(dir, "folder")
-	if err := d.Write(fill("x")); err == nil || err.Error() != `cannot copy "src" to "`+d.Path+`": a folder with this name exists` {
+	if err := d.Write(fill("x")); err == nil || err.Error() != fmt.Sprintf("cannot copy %q to %q: a folder with this name exists", "src", d.Path) {
 		t.Errorf("folder: %v", err)
 	}
 	d.Path = filepath.Join(dir, "broken.txt")
