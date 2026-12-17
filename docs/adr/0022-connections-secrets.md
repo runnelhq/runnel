@@ -1181,3 +1181,14 @@ sind (wie bei S90).
 - **Tests:** gegen einen S3-kompatiblen Server in der CI (Linux), wie SFTP, FTPS und SMB (`TestRealS3`).
   Statt MinIO (siehe oben) `versitygw` (Apache-2.0, gepflegt, Image `versity/versitygw` auf Docker Hub fest gepinnt)
   mit einem Bucket im Dateisystem des Runners. Gegen AWS und einen weiteren Anbieter manuell (TESTPLAN).
+- **Präzisiert bei der Umsetzung:**
+  - Verbindung testen nutzt kein `HeadBucket`: Eine Antwort auf HEAD hat keinen Text, falsche Schlüssel und fehlende
+    Rechte sähen gleich aus (403). Stattdessen listet schon das Verbinden höchstens ein Objekt (`ListObjectsV2`); so
+    scheitern falsche Schlüssel jeder Action sofort. Die Meldung lautet „signed in to <host> (bucket …) as
+    <accessKey>; the bucket can be listed“.
+  - `transfer.mkdir` erreicht das leere Objekt über die optionale Schnittstelle `fileops.DirMaker` (`MakeDir`);
+    `MkdirAll` tut bei `s3` nichts, damit Hochladen und Verschieben keine Ordner-Objekte anlegen. `fileops.Caps`
+    bleibt unverändert.
+  - `timeout` gilt für das Verbinden und dieses erste Auflisten; die einzelnen Aufrufe begrenzt wie bei den anderen
+    Typen das `timeout` der Action. Weiterleitungen folgt Runnel höchstens fünfmal und nur zum selben Host.
+  - In der CI läuft versitygw als Container wie OpenSSH und vsftpd; lokal ist der Test auch gegen MinIO geprüft.

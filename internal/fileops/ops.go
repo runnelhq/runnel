@@ -127,7 +127,11 @@ func (t *Tree) Mkdir(folder, given string) (created bool, err error) {
 	case info != nil:
 		return false, nil
 	}
-	if err := t.FS.MkdirAll(folder); err != nil {
+	mkdir := t.FS.MkdirAll
+	if m, ok := t.FS.(DirMaker); ok {
+		mkdir = m.MakeDir
+	}
+	if err := mkdir(folder); err != nil {
 		return false, fmt.Errorf("cannot create folder %q%s: %w", given, t.Where, t.plain(err))
 	}
 	return true, nil

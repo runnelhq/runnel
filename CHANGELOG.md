@@ -9,6 +9,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Objektspeicher S3:** Der neue Connection-Typ `s3` bringt alle `transfer.*`-Actions auf Buckets bei AWS und bei
+  S3-kompatiblen Speichern wie MinIO, Cloudflare R2, Backblaze B2 oder Wasabi (`endpoint`, `region`, `bucket`,
+  `pathStyle`, `accessKey`, `secretKey`, `insecure`, `timeout`). Ordner sind Präfixe der Namen: `transfer.mkdir`
+  legt einen leeren Ordner als Objekt `<ordner>/` an, Hochladen legt keine Ordner an. Eine Datei erscheint erst
+  vollständig, große in Teilen zu 16 MiB. `transfer.move` kopiert auf dem Speicher und löscht danach; das ist nicht
+  atomar, ein Ordner höchstens mit 10 000 Objekten. Groß- und Kleinschreibung zählt, die Änderungszeit ist die des
+  Hochladens. „Test connection“ listet höchstens ein Objekt des Buckets und schreibt nichts (#507).
 - **Windows-Freigaben mit eigener Anmeldung:** Der neue Connection-Typ `smb` bringt alle `transfer.*`-Actions auf
   Windows-Freigaben und NAS über SMB 2 und 3, angemeldet als eigener Benutzer (`host`, `port`, `share`, `domain`,
   `user`, `password`, `timeout`) statt mit dem Konto, unter dem Runnel läuft. Pfade gelten ab der Wurzel der

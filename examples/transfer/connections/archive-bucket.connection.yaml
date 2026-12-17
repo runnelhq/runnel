@@ -1,0 +1,14 @@
+# A bucket at AWS S3 or an S3-compatible storage (S87). Folders are prefixes of the names;
+# moving copies and deletes. The secret key comes from the environment variable
+# S3_SECRET_KEY. For MinIO, Cloudflare R2, Backblaze B2, Wasabi and others set endpoint, e.g.
+# https://s3.example.com, and pathStyle: true where the storage needs it.
+kind: Connection
+apiVersion: runnel/v1
+description: Bucket for the archive of the exports
+type: s3
+with:
+  region: ${S3_REGION}
+  bucket: ${S3_BUCKET}
+  accessKey: ${S3_ACCESS_KEY}
+  secretKey: ${secret:env/S3_SECRET_KEY}
+  timeout: 15s

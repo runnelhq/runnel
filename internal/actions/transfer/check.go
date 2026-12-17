@@ -39,10 +39,10 @@ func checkToken(ctx context.Context, c connection.Resolved) (string, bool, error
 	return fmt.Sprintf("signed in to Microsoft Graph as %s; no site or user is set, so no library was checked", strings.TrimSpace(cfg.ClientID)), true, nil
 }
 
-// Check signs in to the server of an sftp, ftps, ftp, m365 or smb connection and lists the
+// Check signs in to the server of an sftp, ftps, ftp, m365, smb or s3 connection and lists the
 // folder after the sign-in (m365: the top folder of the library; without site and user only
-// the token), without writing anything (Test connection in the editor, ADR 0022
-// section 8). An unknown host key or certificate fails with the fingerprint to check.
+// the token; s3: at most one object of the bucket, as when connecting), without writing
+// anything (Test connection in the editor, ADR 0022 section 8). An unknown host key or certificate fails with the fingerprint to check.
 func Check(ctx context.Context, c connection.Resolved) (string, error) {
 	if c.Type == connections.TypeM365 {
 		if msg, ok, err := checkToken(ctx, c); ok {
@@ -54,6 +54,9 @@ func Check(ctx context.Context, c connection.Resolved) (string, error) {
 		return "", err
 	}
 	defer s.close()
+	if c.Type == connections.TypeS3 {
+		return fmt.Sprintf("signed in to %s as %s; the bucket can be listed", s.addr, s.user), nil
+	}
 	dir, err := s.fs.Getwd()
 	if err != nil {
 		dir = "."
