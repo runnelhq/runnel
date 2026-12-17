@@ -12,11 +12,13 @@
 # document library in SharePoint Online (S92), sharepoint-list lists all its folders and
 # files, sharepoint-libraries lists the document libraries of a site through Microsoft
 # Graph with http.request (S94): set M365_TENANT, M365_CLIENT_ID and SHAREPOINT_SITE below and the client secret
-# in M365_CLIENT_SECRET.
+# in M365_CLIENT_SECRET. send-smb sends the CSV files to a Windows share (S90): set SMB_HOST,
+# SMB_SHARE, SMB_DOMAIN (empty for a local account of the server) and SMB_USER below and the
+# password in SMB_PASSWORD.
 kind: Project
 apiVersion: runnel/v1
 name: transfer
-description: Fetches and sends files through an sftp, ftps or m365 connection
+description: Fetches and sends files through an sftp, ftps, m365 or smb connection
 variables:
   SFTP_HOST: sftp.example.com
   SFTP_USER: runnel
@@ -26,3 +28,7 @@ variables:
   M365_TENANT: contoso.onmicrosoft.com
   M365_CLIENT_ID: 00000000-0000-0000-0000-000000000000
   SHAREPOINT_SITE: contoso.sharepoint.com/sites/finance
+  SMB_HOST: fileserver.example.com
+  SMB_SHARE: exports
+  SMB_DOMAIN: EXAMPLE
+  SMB_USER: runnel

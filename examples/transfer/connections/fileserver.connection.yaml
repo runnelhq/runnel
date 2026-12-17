@@ -1,0 +1,16 @@
+# A Windows share on a file server or a NAS (SMB 2 or 3, S90), signed in as its own user
+# instead of the account Runnel runs as. The password comes from the environment variable
+# SMB_PASSWORD; for a local account of the server leave domain empty. Runnel requires
+# signed messages and encrypts when the share asks for it (Windows:
+# Set-SmbShare -EncryptData $true).
+kind: Connection
+apiVersion: runnel/v1
+description: Share for exports on the file server
+type: smb
+with:
+  host: ${SMB_HOST}
+  share: ${SMB_SHARE}
+  domain: ${SMB_DOMAIN}
+  user: ${SMB_USER}
+  password: ${secret:env/SMB_PASSWORD}
+  timeout: 15s

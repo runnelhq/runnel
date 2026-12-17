@@ -26,6 +26,9 @@ import (
 //	RUNNEL_TEST_SFTP=host:port:user:password:folder
 //	RUNNEL_TEST_SFTP_KEY=file with the OpenSSH key of the user, protected with the password
 //	RUNNEL_TEST_FTPS=host:port:user:password:folder (TLS explicit)
+//	RUNNEL_TEST_SMB=host:port:user:password:share (Samba, S90); folder is the top folder of
+//	the share, its field share comes from the last part
+//	RUNNEL_TEST_SMB_ENCRYPTED=name of a second share that requires encryption (optional)
 //
 //	RUNNEL_TEST_M365=tenant|clientId|site or user@domain|folder (Microsoft 365, S92) and
 //	RUNNEL_TEST_M365_SECRET=client secret of the application; never in the CI
@@ -118,6 +121,68 @@ func TestRealFTPS(t *testing.T) {
 	with["fingerprint"] = strings.Repeat("AB:", 31) + "AB"
 	if _, err := Check(context.Background(), resolved(with)); err == nil || !strings.Contains(err.Error(), "fingerprint") {
 		t.Errorf("wrong fingerprint: %v", err)
+	}
+}
+
+// TestRealSMB covers S90 against Samba: sign-in, transfers with umlauts and folders, times,
+// moving on the share, wildcards without case, refused sign-in and share, encryption.
+func TestRealSMB(t *testing.T) {
+	with, folder := realServer(t, "RUNNEL_TEST_SMB", connections.TypeSMB)
+	share, folder := path.Dir(folder), path.Base(folder)
+	with["share"] = share
+	checkSignIn(t, with)
+	roundTrip(t, with, folder, true)
+
+	// Moving on the share and wildcards that ignore case.
+	project := t.TempDir()
+	ctx := paths.WithBase(context.Background(), project)
+	writeFile(t, project, "A.CSV", "a")
+	run := func(def action.Definition, args map[string]any) any {
+		t.Helper()
+		res, _, err := execute(ctx, t, def, with, args)
+		if err != nil {
+			t.Fatalf("%s: %v", def.Type, err)
+		}
+		return res.Output
+	}
+	moved := folder + "-move"
+	run(mkdirDefinition, map[string]any{"path": moved})
+	t.Cleanup(func() {
+		_, _, _ = execute(context.Background(), t, deleteDefinition, with, map[string]any{"path": moved, "recursive": true})
+	})
+	run(uploadDefinition, map[string]any{"source": "A.CSV", "target": moved + "/"})
+	if out := run(moveDefinition, map[string]any{"source": moved + "/*.csv", "target": moved + "/done/"}); !reflect.DeepEqual(out, []any{moved + "/done/A.CSV"}) {
+		t.Errorf("move: %v", out)
+	}
+	if out := run(existsDefinition, map[string]any{"path": moved + "/DONE/a.csv"}); len(out.([]any)) != 1 {
+		t.Errorf("exists without case: %v", out)
+	}
+	// Replacing an existing file keeps one file with the new content.
+	writeFile(t, project, "A.CSV", "new")
+	run(uploadDefinition, map[string]any{"source": "A.CSV", "target": moved + "/done/", "ifExists": "replace"})
+	run(downloadDefinition, map[string]any{"source": moved + "/done/A.CSV", "target": "back/"})
+	if read(t, project, "back/A.CSV") != "new" {
+		t.Errorf("replaced: %q", read(t, project, "back/A.CSV"))
+	}
+
+	wrong := maps.Clone(with)
+	wrong["password"] = "wrong-password"
+	if _, err := Check(context.Background(), resolved(wrong)); !refused(err) || strings.Contains(err.Error(), "wrong-password") ||
+		!strings.Contains(err.Error(), "wrong domain, user or password") {
+		t.Errorf("wrong password: %v", err)
+	}
+	missing := maps.Clone(with)
+	missing["share"] = "no-such-share"
+	if _, err := Check(context.Background(), resolved(missing)); err == nil || !strings.Contains(err.Error(), `there is no share "no-such-share"`) {
+		t.Errorf("unknown share: %v", err)
+	}
+	if enc := os.Getenv("RUNNEL_TEST_SMB_ENCRYPTED"); enc != "" {
+		encrypted := maps.Clone(with)
+		encrypted["share"] = enc
+		checkSignIn(t, encrypted)
+		roundTrip(t, encrypted, folder, true)
+	} else if os.Getenv("RUNNEL_TEST_TRANSFER") == "required" {
+		t.Error("RUNNEL_TEST_SMB_ENCRYPTED is not set")
 	}
 }
 

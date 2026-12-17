@@ -34,12 +34,12 @@ func TestBackendTypesInActions(t *testing.T) {
 		if !slices.Equal(got, Builtin().Types()) {
 			t.Errorf("%s: connection=%v, backends have %v", typ, got, Builtin().Types())
 		}
-		if !strings.Contains(def.Description, "SharePoint or OneDrive") {
+		if !strings.Contains(def.Description, "SMB, SharePoint or OneDrive") {
 			t.Errorf("%s: description %q does not name all protocols", typ, def.Description)
 		}
 	}
 	_, err := connect(context.Background(), connection.Resolved{Name: "x", Type: "s3"})
-	if err == nil || err.Error() != "connection x has type s3, not ftp, ftps, m365 or sftp" {
+	if err == nil || err.Error() != "connection x has type s3, not ftp, ftps, m365, sftp or smb" {
 		t.Errorf("%v", err)
 	}
 }
@@ -128,7 +128,7 @@ func TestRegistry(t *testing.T) {
 		t.Fatalf("connect: %v %q %+v", err, dialed, s)
 	}
 	s.stop()
-	if got := Builtin().Types(); !slices.Equal(got, []string{"ftp", "ftps", "m365", "sftp"}) {
+	if got := Builtin().Types(); !slices.Equal(got, []string{"ftp", "ftps", "m365", "sftp", "smb"}) {
 		t.Errorf("builtin: %v", got)
 	}
 }
