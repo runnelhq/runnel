@@ -71,3 +71,12 @@ func (t *Tree) within(p, dir string) bool {
 func (t *Tree) hasWildcard(p string) bool {
 	return strings.ContainsAny(t.base(p), "*?[")
 }
+
+// safeName is SafeName for names of a file system that sends them; the names of the
+// local system (OSPaths) are taken as they are, but for "", "." and "..".
+func (t *Tree) safeName(name string) bool {
+	if t.Caps.OSPaths {
+		return name != "" && name != "." && name != ".."
+	}
+	return SafeName(name)
+}

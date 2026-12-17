@@ -78,7 +78,7 @@ func (a *moveAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 		if len(found) == 0 {
 			return fmt.Errorf("nothing on the server matches %q", a.Source)
 		}
-		pairs, err = s.Targets(found, a.Source, a.Target, a.IfExists)
+		pairs, err = s.Targets(found, a.Source, a.Target, a.IfExists, "move")
 		return err
 	})
 	if err != nil {

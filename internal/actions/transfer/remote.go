@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/runnelhq/runnel/internal/actions/file"
+
 	"github.com/runnelhq/runnel/internal/fileops"
 
 	"github.com/pkg/sftp"
@@ -69,11 +71,6 @@ func checkIfExists(v string) error {
 		return nil
 	}
 	return fmt.Errorf("invalid ifExists %q (expected replace, skip or fail)", v)
-}
-
-// localWildcard is hasWildcard for a local path.
-func localWildcard(p string) bool {
-	return strings.ContainsAny(filepath.Base(p), "*?[")
 }
 
 // localName reports whether a name from the server is safe as the name of a local file:
@@ -236,51 +233,24 @@ func removeFile(f remoteFS, p string) error {
 
 // get downloads one file via a temporary local file, which it renames when complete; at
 // most limit bytes (0: no limit). The file keeps its modification time.
-func (s *session) get(remote string, info fs.FileInfo, local, ifExists string, limit int64) (err error) {
+func (s *session) get(remote string, info fs.FileInfo, local, ifExists string, limit int64) error {
 	if !info.Mode().IsRegular() {
 		return fmt.Errorf("cannot download %q: not a regular file", remote)
 	}
 	if limit > 0 && info.Size() > limit {
 		return fmt.Errorf("cannot download %q: %w", remote, errTooLarge)
 	}
-	if t, err := os.Stat(local); err == nil {
+	d := file.Dest{Path: local, IfExists: ifExists, Verb: "download", Source: remote, Modified: info.ModTime()}
+	return d.Write(func(w io.Writer) error {
+		err := s.fs.Retrieve(remote, &limitWriter{w: w, left: limit})
 		switch {
-		case t.IsDir():
-			return fmt.Errorf("cannot download %q to %q: a folder with this name exists", remote, local)
-		case ifExists == "skip":
-			return fileops.ErrSkipped
-		case ifExists != "replace":
-			return fmt.Errorf("cannot download %q: %q already exists (set ifExists: replace or skip)", remote, local)
-		}
-	}
-	dir := filepath.Dir(local)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("cannot create folder %q: %w", dir, plain(err))
-	}
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(local)+".*.tmp")
-	if err != nil {
-		return fmt.Errorf("cannot write to %q: %w", dir, plain(err))
-	}
-	defer func() {
-		if err != nil {
-			_ = tmp.Close()
-			_ = os.Remove(tmp.Name())
-		}
-	}()
-	if err = s.fs.Retrieve(remote, &limitWriter{w: tmp, left: limit}); err != nil {
-		if errors.Is(err, errTooLarge) {
+		case errors.Is(err, errTooLarge):
 			return fmt.Errorf("cannot download %q: %w", remote, errTooLarge)
+		case err != nil:
+			return fmt.Errorf("cannot download %q to %q: %w", remote, local, plain(err))
 		}
-		return fmt.Errorf("cannot download %q to %q: %w", remote, local, plain(err))
-	}
-	if err = tmp.Close(); err != nil {
-		return fmt.Errorf("cannot write %q: %w", local, plain(err))
-	}
-	_ = os.Chtimes(tmp.Name(), info.ModTime(), info.ModTime())
-	if err = os.Rename(tmp.Name(), local); err != nil {
-		return fmt.Errorf("cannot write %q: %w", local, plain(err))
-	}
-	return nil
+		return nil
+	})
 }
 
 // limitWriter fails with errTooLarge after left bytes; left 0 is no limit.

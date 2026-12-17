@@ -148,7 +148,7 @@ func (t *Tree) RemoveAll(ctx context.Context, p string, info fs.FileInfo) error 
 			return rerr
 		}
 		for _, e := range entries {
-			if !SafeName(e.Name()) {
+			if !t.safeName(e.Name()) {
 				return fmt.Errorf("cannot delete %q: the server sent the unsafe name %q", p, e.Name())
 			}
 			if err := t.RemoveAll(ctx, t.join(p, e.Name()), e); err != nil {

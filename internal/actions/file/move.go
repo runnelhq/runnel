@@ -4,12 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"os"
-	"path/filepath"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/fileops"
 )
 
 // file.move moves files or folders, with the same rules as file.copy. Within a drive
@@ -44,10 +43,8 @@ func (a *moveAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 	if err := ctx.Err(); err != nil {
 		return action.Result{}, err
 	}
-	pairs, err := a.targets(ctx)
-	if err == nil {
-		err = a.check(pairs, "move")
-	}
+	tree := local()
+	pairs, err := a.targets(ctx, tree, "move")
 	if err != nil {
 		return action.Result{}, err
 	}
@@ -56,50 +53,38 @@ func (a *moveAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 		if err := ctx.Err(); err != nil {
 			return action.Result{Output: list(moved)}, err
 		}
-		ec.Logf(slog.LevelDebug, "moving %s to %s", p[0], p[1])
-		err := movePath(ctx, p[0], p[1], a.IfExists)
+		ec.Logf(slog.LevelDebug, "moving %s to %s", p.From, p.To)
+		err := move(ctx, tree, p, a.IfExists)
 		if errors.Is(err, errSkipped) {
 			continue
 		}
 		if err != nil {
 			return action.Result{Output: list(moved)}, err
 		}
-		moved = append(moved, p[1])
+		moved = append(moved, p.To)
 	}
 	ec.Logf(slog.LevelInfo, "moved %d %s to %s", len(moved), plural(len(moved), "item"), a.Target)
 	return action.Result{Output: list(moved)}, nil
 }
 
+// movePath moves a file or folder (move).
 func movePath(ctx context.Context, src, dst, ifExists string) error {
-	if info, err := os.Stat(dst); err == nil {
-		switch {
-		case info.IsDir():
-			return fmt.Errorf("cannot move %q: %q already exists as a folder", src, dst)
-		case ifExists == "skip":
-			return errSkipped // the source stays where it is
-		case ifExists != "replace":
-			return fmt.Errorf("cannot move %q: %q already exists (set ifExists: replace or skip)", src, dst)
-		}
-	}
-	if isFolder(src) && within(dst, src) {
-		return fmt.Errorf("cannot move %q into itself (%q)", src, dst)
-	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return fmt.Errorf("cannot create folder %q: %w", filepath.Dir(dst), plain(err))
-	}
-	err := os.Rename(src, dst)
-	if err == nil {
-		return nil
-	}
-	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
-		return fmt.Errorf("cannot move %q to %q: %w", src, dst, plain(err))
-	}
-	// Another drive or share: copy, then delete the source.
-	if _, err := copyPath(ctx, src, dst, ifExists); err != nil {
+	return move(ctx, local(), fileops.MovePair{From: src, To: dst, Dir: isFolder(src)}, ifExists)
+}
+
+// move moves an entry through the shared core, which checks the target once more:
+// things may have changed since the check of all pairs. Across drives and shares it
+// copies, then deletes the source.
+func move(ctx context.Context, tree *fileops.Tree, p fileops.MovePair, ifExists string) error {
+	err := tree.Move(p, ifExists)
+	if !errors.As(err, new(otherVolume)) {
 		return err
 	}
-	if err := os.RemoveAll(src); err != nil {
-		return fmt.Errorf("copied %q to %q, but cannot delete the source: %w", src, dst, plain(err))
+	if _, err := copyPath(ctx, p.From, p.To, ifExists); err != nil {
+		return err
+	}
+	if err := os.RemoveAll(p.From); err != nil {
+		return fmt.Errorf("copied %q to %q, but cannot delete the source: %w", p.From, p.To, plain(err))
 	}
 	return nil
 }
