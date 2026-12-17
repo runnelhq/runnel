@@ -246,3 +246,17 @@ die Umsetzung (E32a–c):
   interne Angaben) oder `off`; `GET /api/v1/templates/{id}` mit `recipe`, `files`, `variables` und `main` (siehe
   `docs/dev/API.md`). Beide sind intern (ADR 0029). Der Stand je Secret und Variable und das Anlegen folgen mit E32a2
   (#754).
+
+## Nachtrag 2026-12-17 (Umsetzung E32a2, #754)
+
+- **Anlegen:** `POST /api/v1/templates/{id}` mit `name` und `dryRun`. `dryRun` liefert Dateien, neue Variablen,
+  den neuen Text von `project.yaml` und Konflikte, ohne zu schreiben; der Dialog (E32c) zeigt damit vorher, was
+  entsteht. Konflikte sind vorhandene Dateien und Namen, die ein Baustein derselben Art schon trägt (ADR 0032); dann
+  `409` und nichts wird geschrieben. Geschrieben werden erst die Dateien, zuletzt `project.yaml`; scheitert ein
+  Schreiben, werden die geschriebenen Dateien und neu angelegten Ordner wieder entfernt.
+- **`{name}`:** nicht ersetzt, wenn eine weitere geschweifte Klammer angrenzt (`{{name}}` bleibt ein Ausdruck).
+- **Variablen:** fehlende werden mit `default` über die zeilengenaue Bearbeitung ergänzt; vorhandene behalten ihren
+  Wert (`exists: true` in `GET`). Ein `project.yaml`, das sich nicht lesen lässt, verhindert das Anlegen (`422`).
+- **Secrets:** `GET /api/v1/templates/{id}` nennt die Secrets der Vorlage mit ihrem Zustand je Environment wie
+  `GET /secrets`; gesetzt werden sie im Editor wie andere Secrets.
+- **Trigger:** Eine Vorlage, deren Trigger nicht `enabled: false` hat, gilt als fehlerhaft und wird nicht angelegt.

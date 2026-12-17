@@ -595,3 +595,43 @@ func TestRealIndex(t *testing.T) {
 		}
 	}
 }
+
+func TestRender(t *testing.T) {
+	tmpl := &Template{Files: []Content{
+		{Path: "{name}/{name}.workflow.yaml", Content: "# {name}\nmessage: \"{{name}} {{ name }} {name}}{{name}\"\n"},
+	}}
+	got := tmpl.Render("orders")
+	want := Content{Path: "orders/orders.workflow.yaml", Content: "# orders\nmessage: \"{{name}} {{ name }} {name}}{{name}\"\n"}
+	if got[0] != want {
+		t.Errorf("Render = %+v, want %+v", got[0], want)
+	}
+	if tmpl.Files[0].Path != "{name}/{name}.workflow.yaml" {
+		t.Error("Render changed the template")
+	}
+}
+
+func TestValidName(t *testing.T) {
+	for name, want := range map[string]bool{
+		"orders": true, "daily-orders-2": true, strings.Repeat("a", 40): true,
+		"": false, "Orders": false, "2orders": false, "a--b": false, "a-": false, "a_b": false,
+		"a/b": false, "..": false, "a b": false, strings.Repeat("a", 41): false,
+	} {
+		if got := ValidName(name); got != want {
+			t.Errorf("ValidName(%q) = %v", name, got)
+		}
+	}
+}
+
+func TestCheckTriggers(t *testing.T) {
+	for content, ok := range map[string]bool{
+		"kind: Trigger\nenabled: false\n": true,
+		"kind: Trigger\nenabled: true\n":  false,
+		"kind: Trigger\n":                 false,
+		"kind: Trigger\nenabled: [\n":     false,
+	} {
+		err := checkTriggers([]Content{{Path: "x/x.workflow.yaml", Content: "enabled: true\n"}, {Path: "x/x.trigger.yaml", Content: content}})
+		if (err == nil) != ok {
+			t.Errorf("checkTriggers(%q) = %v", content, err)
+		}
+	}
+}

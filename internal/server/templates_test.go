@@ -5,9 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -15,22 +17,33 @@ import (
 	"github.com/runnelhq/runnel/internal/actions"
 )
 
+// helloTemplate is the template "hello" of templateCatalog: a workflow with a secret and
+// an expression with {{name}}, a trigger that is off and a variable.
+var helloTemplate = map[string]string{
+	"template.yaml": "id: hello\nfiles:\n  - path: \"{name}/{name}.workflow.yaml\"\n  - path: \"{name}/{name}.trigger.yaml\"\n" +
+		"variables:\n  - name: GREETING\n    default: hi\n  - name: TARGET\n    default: world\n",
+	"recipe.md": "# Hello\n",
+	"files/{name}/{name}.workflow.yaml": "kind: Workflow\napiVersion: runnel/v1\n# {name}\nsteps:\n  - id: say\n    type: core.log\n" +
+		"    with:\n      message: \"{{ name }} ${secret:API_KEY}\"\n",
+	"files/{name}/{name}.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\nenabled: false\nworkflow: \"{name}\"\n",
+}
+
 // templateCatalog serves a catalog with the template "hello"; damaged serves its
 // workflow with another content than index.json says.
 func templateCatalog(t *testing.T, damaged bool) string {
 	t.Helper()
-	files := map[string]string{
-		"template.yaml":                     "id: hello\nfiles:\n  - path: \"{name}/{name}.workflow.yaml\"\nvariables:\n  - name: GREETING\n    default: hi\n",
-		"recipe.md":                         "# Hello\n",
-		"files/{name}/{name}.workflow.yaml": "kind: Workflow\n",
-	}
+	return templateCatalogOf(t, helloTemplate, damaged)
+}
+
+func templateCatalogOf(t *testing.T, files map[string]string, damaged bool) string {
+	t.Helper()
 	var list []map[string]any
-	for _, p := range []string{"template.yaml", "recipe.md", "files/{name}/{name}.workflow.yaml"} {
+	for _, p := range slices.Sorted(maps.Keys(files)) {
 		sum := sha256.Sum256([]byte(files[p]))
 		list = append(list, map[string]any{"path": p, "size": len(files[p]), "sha256": hex.EncodeToString(sum[:])})
 	}
 	index, _ := json.Marshal(map[string]any{"format": 1, "templates": []map[string]any{{
-		"id": "hello", "name": "Hello", "description": "Says hello.", "kind": "workflow", "minVersion": "v1.0.0", "files": list}}})
+		"id": "hello", "name": "Hello", "description": "Says hello.", "kind": "solution", "minVersion": "v1.0.0", "files": list}}})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/index.json" {
 			_, _ = w.Write(index)

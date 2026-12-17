@@ -383,6 +383,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+APIPrefix+"/triggers", s.handleTriggers)
 	mux.HandleFunc("GET "+APIPrefix+"/templates", s.handleTemplates)
 	mux.HandleFunc("GET "+APIPrefix+"/templates/{id}", s.handleTemplate)
+	mux.HandleFunc("POST "+APIPrefix+"/templates/{id}", s.handleCreateTemplate)
 	mux.HandleFunc("GET "+APIPrefix+"/plugins", s.pluginAPI.List)
 	mux.HandleFunc("POST "+APIPrefix+"/plugins/{name}/trust", s.pluginAPI.Trust)
 	mux.HandleFunc("POST "+APIPrefix+"/plugins/{name}/untrust", s.pluginAPI.Untrust)

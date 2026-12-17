@@ -14,8 +14,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   `GET /api/v1/templates/{id}` weiter: Dateien, Rezept, Variablen und Hauptdatei. Jede Datei wird gegen ihre SHA-256
   geprüft; Größen- und Zeitgrenzen, Weiterleitungen nur zum selben Host. Der Stand liegt neben der Run-Historie und
   wird höchstens einmal am Tag geprüft; ohne Netz gilt der zwischengespeicherte. `--templates-url` bzw.
-  `RUNNEL_TEMPLATES_URL` stellt einen Spiegel ein (nur `https://`), `off` schaltet den Katalog ab. Anlegen und Dialog
-  im Editor folgen (#753).
+  `RUNNEL_TEMPLATES_URL` stellt einen Spiegel ein (nur `https://`), `off` schaltet den Katalog ab. `POST /api/v1/templates/{id}`
+  legt eine Vorlage mit einem Namen an: ganz oder gar nicht, ohne etwas zu überschreiben, fehlende Variablen werden in
+  `project.yaml` ergänzt, Trigger sind aus; `GET` nennt dazu vorhandene Variablen und den Zustand der Secrets. Der
+  Dialog im Editor folgt (#625).
 - **Objektspeicher S3:** Der neue Connection-Typ `s3` bringt alle `transfer.*`-Actions auf Buckets bei AWS und bei
   S3-kompatiblen Speichern wie MinIO, Cloudflare R2, Backblaze B2 oder Wasabi (`endpoint`, `region`, `bucket`,
   `pathStyle`, `accessKey`, `secretKey`, `insecure`, `timeout`). Ordner sind Präfixe der Namen: `transfer.mkdir`
