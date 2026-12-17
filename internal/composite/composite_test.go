@@ -149,7 +149,7 @@ actions:
   - { id: d, type: mail.send, with: { connection: office, to: x, subject: y } }
 `, []string{
 			`field "any": connectionTypes are missing; action "b" accepts smtp`,
-			`field "web": action "c" does not accept connections of type http (accepted: smtp)`,
+			`field "web": action "c" does not accept connections of type http (accepted: smtp, m365)`,
 			`action "a": field "none" is not a connection`,
 		}},
 		{"paths", `with:

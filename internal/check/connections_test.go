@@ -140,6 +140,9 @@ links:
 		{graph + "  user: a@contoso.com\n", "http.request", "url: \"{{ connection.drive }}/root\"", ""},
 		{graph + "  site: contoso.sharepoint.com/sites/finance\n", "http.request", "url: \"{{ connection.site }}/drives\"", ""},
 		{"kind: Connection\napiVersion: runnel/v1\ntype: http\nwith:\n  baseUrl: https://api.example.com/\n", "http.request", "url: \"{{ connection.site }}\"", `connection is only available with a connection of type m365, not http`},
+		{graph, "mail.send", "to: ops@example.com\n      subject: x", `w.workflow.yaml:9:19: action "step": connection "app": the mail has no sender: set from in the action or in the connection`},
+		{graph, "mail.send", "from: reports@contoso.com\n      to: ops@example.com\n      subject: x", ""},
+		{graph + "  from: Reports <reports@contoso.com>\n", "mail.send", "to: ops@example.com\n      subject: x", ""},
 	} {
 		dir := dbProject(t, c.conn)
 		p, err := model.LoadProject(dir)

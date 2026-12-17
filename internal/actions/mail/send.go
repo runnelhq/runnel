@@ -16,14 +16,14 @@ import (
 )
 
 // mail.send sends a mail through the mail server of an smtp connection (ADR 0022,
-// section 7): text, HTML or both, with attachments from files. Output: messageId,
-// recipients and size.
+// section 7) or through Microsoft Graph with an m365 connection (S93): text, HTML or both,
+// with attachments from files. Output: messageId, recipients and size.
 var sendDefinition = action.Definition{
 	Type:        "mail.send",
 	Category:    action.CategoryNetwork,
 	Reach:       action.Outside,
 	Label:       "Send Mail",
-	Description: "Sends a mail through a mail server, with text or HTML and attachments",
+	Description: "Sends a mail through a mail server (smtp) or Microsoft 365 (m365), with text or HTML and attachments",
 	Example:     "connection: mail\nto: ${ADMIN_MAIL}\nsubject: \"Import failed: {{ run.id }}\"\nbody: \"{{ run.lastError }}\"\n",
 	Config:      sendAction{},
 	New:         newSend,
@@ -33,16 +33,19 @@ var sendDefinition = action.Definition{
 			{Name: "output.recipients", Type: "integer", Description: "Number of recipients in to, cc and bcc"},
 			{Name: "output.size", Type: "integer", Description: "Size of the mail in bytes"},
 		},
-		Errors: "Fails when the mail has no sender or recipient, an address or attachment is invalid, the attachments are too large, the server cannot be reached within the timeout of the connection, refuses the sign-in or a recipient, or accepts no mail of this size.",
+		Errors: "Fails when the mail has no sender or recipient, an address or attachment is invalid, the attachments are too large, the server cannot be reached within the timeout of the connection, refuses the sign-in or a recipient, or accepts no mail of this size. " +
+			"With m365 also when the application may not send from the mailbox of the sender (Mail.Send); a timeout or a broken connection is not repeated, as the mail may have been sent. " +
+			"Use smtp for larger mails or a server outside Microsoft, m365 when SMTP AUTH is turned off in the tenant.",
 		Limits: []string{
 			"Attachments may be at most 25 MB together.",
-			"The timeout of the connection limits connecting and sending (default 1m).",
+			"With an m365 connection the whole mail may be at most 3 MB (Microsoft Graph takes 4 MB per request).",
+			"The timeout of the connection limits connecting and sending (smtp: default 1m, m365: default 15s).",
 		},
 	},
 }
 
 type sendAction struct {
-	Connection  string   `json:"connection" doc:"Connection of the mail server (the name of a file <name>.connection.yaml)" schema:"required,connection=smtp,example=mail"`
+	Connection  string   `json:"connection" doc:"Connection of the mail server (the name of a file <name>.connection.yaml): smtp, or m365 to send through Microsoft Graph" schema:"required,connection=smtp|m365,example=mail"`
 	From        string   `json:"from" doc:"Sender, e.g. Runnel <runnel@example.com>; empty: from of the connection" schema:"example=runnel@example.com"`
 	To          string   `json:"to" doc:"Recipients, separated by commas, e.g. ops@example.com, Ada <ada@example.com>" schema:"example=ops@example.com"`
 	Cc          string   `json:"cc" doc:"Recipients of a copy, separated by commas" schema:"example=team@example.com"`
@@ -99,9 +102,17 @@ func (a *sendAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 	if err != nil {
 		return action.Result{}, err
 	}
-	if conn.Type != connections.TypeSMTP {
-		return action.Result{}, fmt.Errorf("connection %s has type %s, not smtp", conn.Name, conn.Type)
+	switch conn.Type {
+	case connections.TypeSMTP:
+		return a.sendSMTP(ctx, ec, conn)
+	case connections.TypeM365:
+		return a.sendGraph(ctx, ec, conn)
 	}
+	return action.Result{}, fmt.Errorf("connection %s has type %s, not smtp or m365", conn.Name, conn.Type)
+}
+
+// sendSMTP sends the mail through the mail server of an smtp connection.
+func (a *sendAction) sendSMTP(ctx context.Context, ec *action.ExecContext, conn connection.Resolved) (action.Result, error) {
 	var cfg connections.SMTP
 	if err := connections.Builtin().Decode(conn, &cfg); err != nil {
 		return action.Result{}, err
@@ -110,11 +121,7 @@ func (a *sendAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 	if err != nil {
 		return action.Result{}, fmt.Errorf("connection %s: %w", conn.Name, err)
 	}
-	msg, err := a.message(ctx, cfg.From)
-	if err != nil {
-		return action.Result{}, err
-	}
-	data, id, err := msg.build()
+	msg, data, id, err := a.build(ctx, cfg.From, false)
 	if err != nil {
 		return action.Result{}, err
 	}
@@ -123,8 +130,27 @@ func (a *sendAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 	if err := srv.send(ctx, msg.From.Address, to, data); err != nil {
 		return action.Result{}, err
 	}
+	return sent(ec, id, to, data), nil
+}
+
+// build reads the fields of the action into a mail and writes it.
+func (a *sendAction) build(ctx context.Context, defaultFrom string, withBcc bool) (*message, []byte, string, error) {
+	msg, err := a.message(ctx, defaultFrom)
+	if err != nil {
+		return nil, nil, "", err
+	}
+	msg.WithBcc = withBcc
+	data, id, err := msg.build()
+	if err != nil {
+		return nil, nil, "", err
+	}
+	return msg, data, id, nil
+}
+
+// sent logs a sent mail and returns the result of the action.
+func sent(ec *action.ExecContext, id string, to []string, data []byte) action.Result {
 	ec.Logf(slog.LevelInfo, "sent mail to %d %s", len(to), plural(len(to), "recipient"))
-	return action.Result{Output: map[string]any{"messageId": id, "recipients": int64(len(to)), "size": int64(len(data))}}, nil
+	return action.Result{Output: map[string]any{"messageId": id, "recipients": int64(len(to)), "size": int64(len(data))}}
 }
 
 // message reads the fields of the action into a mail; defaultFrom is from of the connection.

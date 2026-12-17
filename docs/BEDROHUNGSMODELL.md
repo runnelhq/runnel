@@ -156,6 +156,11 @@ Ausgaben von Runnel (Annahme 1).
   volle Adressen schon bei `validate` ein Fehler, Folgeseiten auf demselben Host; `site`, `library` und `user`
   begrenzen diese Anfragen nicht, nur die Rechte der App (Empfehlung: eigene App mit `Sites.Selected`; Tests in
   `internal/actions/http/graph_test.go`).
+- `mail.send` mit `m365` (S93): die Mail geht nur an `sendMail` des Absenders unter `graphUrl`, höchstens 3 MB, kein
+  Wiederholen, wenn Graph sie angenommen haben könnte (504, Zeitüberschreitung). `Mail.Send` als Application Permission
+  erlaubt ohne Beschränkung das Senden aus **jedem** Postfach des Tenants, auch mit fremdem Absender in `from`; die App in
+  Exchange Online über RBAC for Applications auf die nötigen Postfächer beschränken (Tests in
+  `internal/actions/mail/graph_test.go`).
 - „Test connection“ nur für gespeicherte Connections, 15 s, ohne Werte in der Antwort.
 - Vorlagen-Katalog ([ADR 0030](adr/0030-vorlagen-katalog.md)): nur HTTPS, nur auf Anfrage des Editors, SHA-256 je
   Datei, Größen- und Zeitgrenzen, nur Textdateien ohne `..`, nichts wird ausgeführt, Trigger ausgeschaltet.

@@ -30,6 +30,9 @@ type message struct {
 	Text, HTML  string
 	Attachments []string // paths of files
 	Date        time.Time
+	// WithBcc writes Bcc among the headers: Microsoft Graph reads the recipients of a MIME
+	// mail from its headers and removes Bcc before delivering it (S93).
+	WithBcc bool
 }
 
 // recipients returns the addresses of the envelope: To, Cc and Bcc, each once.
@@ -47,7 +50,7 @@ func (m *message) recipients() []string {
 	return out
 }
 
-// build writes the mail with its headers; Bcc is not among them. It returns the mail and
+// build writes the mail with its headers; Bcc only with WithBcc. It returns the mail and
 // its Message-ID.
 func (m *message) build() ([]byte, string, error) {
 	var b bytes.Buffer
@@ -59,6 +62,9 @@ func (m *message) build() ([]byte, string, error) {
 	}
 	if len(m.Cc) > 0 {
 		header("Cc", addressList(m.Cc))
+	}
+	if m.WithBcc && len(m.Bcc) > 0 {
+		header("Bcc", addressList(m.Bcc))
 	}
 	if len(m.ReplyTo) > 0 {
 		header("Reply-To", addressList(m.ReplyTo))

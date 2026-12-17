@@ -137,6 +137,10 @@ type Request struct {
 	Body []byte
 	// NoAuth sends no token: for addresses Graph hands out (downloads, upload sessions).
 	NoAuth bool
+	// Once marks a request that must not take effect twice, e.g. sending a mail (S93): it
+	// is repeated only when Graph certainly did not take it (429, 503), not after a
+	// timeout of its gateway (504).
+	Once bool
 }
 
 // Error is an answer of Graph with an error status.
@@ -183,7 +187,7 @@ func (e *SignInError) Unwrap() error { return e.Err }
 // Do sends a request and returns the answer with a status below 400; the caller closes its
 // body. A status of 400 or more is an *Error. Graph asking to slow down (429) or not being
 // available (503, 504) repeats the request up to three times, after the wait Graph names
-// (at most a minute); a refused token (401) is renewed once.
+// (at most a minute; with Once not after 504); a refused token (401) is renewed once.
 func (c *Client) Do(ctx context.Context, r Request) (*http.Response, error) {
 	renewed := false
 	for try := 0; ; try++ {
@@ -200,7 +204,7 @@ func (c *Client) Do(ctx context.Context, r Request) (*http.Response, error) {
 			oauth.Forget(c.creds)
 			renewed = true
 			continue
-		case retryable(resp.StatusCode) && try < maxRetries:
+		case retryable(resp.StatusCode) && (!r.Once || resp.StatusCode != http.StatusGatewayTimeout) && try < maxRetries:
 			if err := c.wait(ctx, retryAfter(resp.Header.Get("Retry-After"), try)); err != nil {
 				return nil, err
 			}
