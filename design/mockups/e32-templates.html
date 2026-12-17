@@ -1,0 +1,571 @@
+<!doctype html>
+<!--
+  Mockup E32b – Create from a template (#624; ADR 0030 sections 5 and 6 with the addenda
+  "Lösungen" and E32a2). One dialog "New from template…" for templates and solutions of
+  several files from the catalog runnelhq/templates (server: GET/POST /api/v1/templates, E32a).
+  - Entry: "From template…" at the top of the Explorer's New menu and in the empty project;
+    "Workflow"/"Pipeline" in the same menu show how many templates of their kind exist.
+  - Left: list with search and kind (All, Solutions, Workflows, Pipelines).
+  - Middle: preview of the selected template: Recipe (recipe.md), Files (every file with its
+    content, as it will be written with the chosen name), project.yaml (the new variables).
+    Files that run programs or scripts (shell.*, core.script) are marked and the lines shown.
+  - Right: Name ({name}) with the check of the server (dryRun: invalid name, existing files,
+    names of building blocks taken), then what the template needs: variables (new or kept),
+    secrets with their state per environment, connections (always new, switch by hand), triggers
+    (always off).
+  - States of the catalog: loading, offline with cache (date of the cache), offline without
+    cache, turned off (--templates-url off).
+  - After creating: the new folder in the Explorer, the main file open, the recipe beside it
+    with the next steps; the Problems tab names the missing secret.
+  Builds on the approved mockups E4 (shell), E8 (dialog), E11/E12 (Explorer), E15 (help as
+  side panel) and S39f (secrets). Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                                                       (default light)
+    state = entry | list | files | script | conflict | loading | offline | unreachable | off | created
+                                                                              (default list)
+    controls = 0                                       hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>demo – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  .mono, code { font-family: var(--rn-font-mono); }
+  code { font-size: .92em; background: var(--muted); border-radius: var(--rn-radius-sm); padding: 0 3px; }
+  a { color: var(--primary); }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Shell (E4) */
+  .app { display: grid; grid-template-rows: 48px 1fr 24px; height: 100vh; position: relative; }
+  .app.with-controls { height: calc(100vh - 40px); }
+  .body { display: grid; grid-template-columns: 270px 1fr; min-height: 0; }
+  header { display: flex; align-items: center; gap: var(--rn-space-4); padding: 0 var(--rn-space-4); border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: var(--rn-space-2); }
+  .brand .on-dark { display: none; }
+  [data-theme="dark"] .brand .on-light { display: none; }
+  [data-theme="dark"] .brand .on-dark { display: inline; }
+  .divider { width: 1px; height: 24px; background: var(--border); }
+  .label { font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .spacer { flex: 1; }
+  aside.side { display: flex; flex-direction: column; min-height: 0; background: var(--sidebar); color: var(--sidebar-foreground);
+               border-right: 1px solid var(--sidebar-border); position: relative; }
+  .panel-title { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 8px 0 16px; flex: none; }
+  .tree { list-style: none; margin: 0; padding: 0 8px; }
+  .row { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--rn-radius-sm); white-space: nowrap; font-size: var(--rn-text-xs); }
+  .row.selected { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+  .row.fresh { box-shadow: inset 2px 0 0 var(--primary); }
+  .row .kind { color: var(--muted-foreground); display: inline-flex; }
+  .row .tag { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .chev { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .d1 { padding-left: 26px; }
+  .icon-btn { display: inline-grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: var(--rn-radius-sm);
+              background: transparent; color: var(--muted-foreground); }
+  .icon-btn.on { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .tabs { display: flex; height: 36px; border-bottom: 1px solid var(--border); background: var(--muted); flex: none; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-right: 1px solid var(--border); color: var(--muted-foreground); white-space: nowrap; font-size: var(--rn-text-xs); }
+  .tab.active { background: var(--background); color: var(--foreground); box-shadow: inset 0 2px 0 var(--primary); margin-bottom: -1px; }
+  .filebar { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-bottom: 1px solid var(--border); flex: none; white-space: nowrap; }
+  .crumbs { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .crumbs b { color: var(--foreground); font-weight: 500; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+           font-size: var(--rn-text-2xs); font-weight: 600; background: var(--secondary); color: var(--secondary-foreground); white-space: nowrap; }
+  .badge.ok { background: var(--success-soft); color: var(--success); }
+  .badge.warn { background: var(--warning-soft); color: var(--warning); }
+  .badge.bad { background: var(--danger-soft); color: var(--destructive); }
+  .badge.new { background: var(--accent); color: var(--accent-foreground); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input);
+         border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; white-space: nowrap; }
+  .btn.small { height: 24px; padding: 0 8px; font-size: var(--rn-text-2xs); }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .btn.dim { opacity: .5; }
+  .btn svg.i { width: 13px; height: 13px; }
+  footer { display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--border);
+           background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  footer .ok { color: var(--success); }
+
+  /* Explorer menu (E11) */
+  .ctxmenu { position: absolute; z-index: 5; width: 250px; padding: 4px; background: var(--popover); color: var(--popover-foreground);
+             border: 1px solid var(--border); border-radius: var(--rn-radius-md); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-xs); }
+  .ctxmenu .it { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: var(--rn-radius-sm); }
+  .ctxmenu .it.on { background: var(--accent); color: var(--accent-foreground); }
+  .ctxmenu .it.new { outline: 1.5px dashed var(--primary); outline-offset: -1.5px; }
+  .ctxmenu .it .h { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .ctxmenu .it .tp { margin-left: auto; font-size: 10px; color: var(--primary); }
+  .ctxmenu .it .tp + .h { margin-left: 6px; }
+  .ctxmenu .lb { padding: 6px 8px 2px; }
+  .ctxmenu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+  .ctxmenu svg.i { width: 14px; height: 14px; color: var(--muted-foreground); }
+  .callout { position: absolute; z-index: 6; max-width: 270px; padding: 7px 10px; border-radius: var(--rn-radius-md); background: var(--popover);
+             color: var(--popover-foreground); border: 1px solid var(--border); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-2xs); line-height: 1.45; }
+  .callout b { font-size: var(--rn-text-xs); display: block; }
+
+  /* Welcome of an empty project */
+  .welcome { flex: 1; display: grid; place-items: center; background: var(--canvas);
+             background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px); background-size: 16px 16px; }
+  .welcome .card { width: 460px; padding: 22px 24px; background: var(--card); border: 1px solid var(--border); border-radius: var(--rn-radius-lg);
+                   box-shadow: var(--rn-shadow-sm); font-size: var(--rn-text-xs); }
+  .welcome h2 { margin: 0 0 4px; font-size: var(--rn-text-md); }
+  .welcome p { margin: 0 0 14px; color: var(--muted-foreground); }
+  .welcome .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* Canvas (design/README.md 6.1) */
+  .canvas { position: relative; flex: 1; overflow: hidden; background-color: var(--canvas);
+            background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px); background-size: 16px 16px; min-height: 0; }
+  svg.edges { position: absolute; left: 0; top: 0; overflow: visible; }
+  .edge { fill: none; stroke-width: 2; stroke: var(--link-success); }
+  .node { position: absolute; width: 176px; height: 52px; display: flex; align-items: center; gap: 10px;
+          padding: 0 12px 0 10px; background: var(--node); border: 1px solid var(--node-border);
+          border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-sm); }
+  .node .text { min-width: 0; line-height: 1.25; }
+  .node .id { font-weight: 600; white-space: nowrap; font-size: var(--rn-text-xs); }
+  .node .type { font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); color: var(--muted-foreground); white-space: nowrap; }
+  .tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--rn-radius-md);
+          background: var(--rn-kategorie-allgemein); color: var(--rn-tiefe-0); flex: none; }
+  .tile.net { background: var(--rn-kategorie-netzwerk); }
+  .tile.flow { background: var(--rn-kategorie-fluss); }
+  .tile.out { background: var(--rn-kategorie-ausgabe); }
+  .tile.exec { background: var(--rn-kategorie-ausfuehrung); }
+  .tile svg.i { width: 15px; height: 15px; }
+  .work { display: grid; grid-template-columns: 1fr 360px; flex: 1; min-height: 0; }
+  .work > .left { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .sidepanel { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); background: var(--background); }
+  .sidepanel .panel-title { border-bottom: 1px solid var(--border); }
+  .bottom { flex: none; height: 170px; border-top: 1px solid var(--border); background: var(--background); display: flex; flex-direction: column; }
+  .tabs2 { display: flex; align-items: center; height: 32px; padding: 0 8px; gap: 2px; flex: none; border-bottom: 1px solid var(--border); }
+  .t2 { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--rn-radius-sm);
+        font-size: var(--rn-text-xs); color: var(--muted-foreground); white-space: nowrap; }
+  .t2.active { background: var(--muted); color: var(--foreground); font-weight: 500; }
+  .t2 .n { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--rn-radius-full);
+           font-size: 10px; font-weight: 600; background: var(--warning-soft); color: var(--warning); }
+  .prob { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: start; padding: 6px 14px; border-bottom: 1px solid var(--border);
+          font-size: var(--rn-text-xs); }
+  .prob .sym { font-weight: 700; }
+  .prob .sym.warn { color: var(--warning); }
+  .prob .sym.info { color: var(--primary); }
+  .prob small { display: block; font-family: var(--rn-font-mono); font-size: 10px; color: var(--muted-foreground); }
+  .toast { position: absolute; right: 376px; bottom: 186px; z-index: 6; display: flex; gap: 10px; max-width: 420px; padding: 10px 12px;
+           background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border); border-radius: var(--rn-radius-md);
+           box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-xs); }
+  .toast .sym { color: var(--success); font-weight: 700; }
+  .toast small { display: block; color: var(--muted-foreground); font-size: var(--rn-text-2xs); margin-top: 2px; }
+
+  /* Markdown of the recipe */
+  .md { padding: 14px 18px 24px; overflow: auto; overflow-wrap: anywhere; font-size: var(--rn-text-xs); line-height: 1.55; min-height: 0; flex: 1; }
+  .md h1 { font-size: var(--rn-text-md); margin: 0 0 6px; }
+  .md h2 { font-size: var(--rn-text-sm); margin: 14px 0 4px; }
+  .md p, .md ul, .md ol { margin: 0 0 8px; }
+  .md ul, .md ol { padding-left: 18px; }
+  .md table { border-collapse: collapse; width: 100%; margin-bottom: 8px; font-size: var(--rn-text-2xs); }
+  .md th { text-align: left; color: var(--muted-foreground); font-weight: 600; padding: 2px 6px 4px 0; }
+  .md td { border-top: 1px solid var(--border); padding: 4px 6px 4px 0; vertical-align: top; }
+  .md .fileref { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 9px; border: 1px solid var(--border);
+                 border-radius: var(--rn-radius-md); background: var(--muted); font-family: var(--rn-font-mono); font-size: 11px; }
+  .md .fileref a { margin-left: auto; font-family: var(--rn-font-sans); font-size: var(--rn-text-2xs); }
+  .md .step-done { color: var(--success); font-weight: 700; margin-right: 4px; }
+
+  /* YAML (E9) */
+  .yaml { flex: 1; overflow: auto; background: var(--background); font: 11px/1.6 var(--rn-font-mono); padding: 6px 0; min-height: 0; }
+  .yl { display: grid; grid-template-columns: 40px 1fr; white-space: pre; }
+  .yl .n { text-align: right; padding-right: 12px; color: var(--muted-foreground); user-select: none; }
+  .yl .c { color: var(--muted-foreground); }
+  .yl .k { color: var(--primary); }
+  .yl .x { color: var(--expression); }
+  .yl .nm { background: var(--accent); color: var(--accent-foreground); border-radius: 2px; }
+  .yl.add { background: var(--success-soft); }
+  .yl.add .n::after { content: " +"; color: var(--success); }
+  .yl.mark { background: var(--warning-soft); box-shadow: inset 3px 0 0 var(--warning); }
+
+  /* Dialog (E8) */
+  .scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--rn-tiefe-950) 40%, transparent); display: grid; place-items: center; z-index: 10; }
+  .dialog { width: 1120px; height: 680px; display: flex; flex-direction: column; background: var(--card); color: var(--card-foreground);
+            border: 1px solid var(--border); border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-lg); font-size: var(--rn-text-xs); }
+  .dialog .dh { display: flex; align-items: center; gap: 10px; padding: 14px 18px 12px; border-bottom: 1px solid var(--border); flex: none; }
+  .dialog h2 { margin: 0; font-size: var(--rn-text-md); font-weight: 600; }
+  .dialog .dh .src { margin-left: auto; color: var(--muted-foreground); font-size: var(--rn-text-2xs); display: flex; align-items: center; gap: 8px; }
+  .dialog .foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--border); flex: none; }
+  .dialog .foot small { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .cols { display: grid; grid-template-columns: 280px 1fr 300px; flex: 1; min-height: 0; }
+  .cols > div { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+  .cols > div + div { border-left: 1px solid var(--border); }
+  .banner { display: flex; align-items: flex-start; gap: 8px; padding: 8px 18px; font-size: var(--rn-text-2xs); border-bottom: 1px solid var(--border); flex: none; }
+  .banner.warn { background: var(--warning-soft); }
+  .banner.warn .sym { color: var(--warning); font-weight: 700; }
+  .banner .spacer + .btn { margin-top: -2px; }
+
+  /* List of templates */
+  .search { margin: 10px 12px 8px; height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--input);
+            border-radius: var(--rn-radius-md); background: var(--background); color: var(--muted-foreground); flex: none; }
+  .search.typed { color: var(--foreground); }
+  .chips { display: flex; gap: 4px; padding: 0 12px 8px; flex: none; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--rn-radius-full);
+          font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .chip.on { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+  .chip .c { opacity: .75; }
+  .tlist { overflow: auto; padding: 0 8px 8px; flex: 1; }
+  .titem { display: grid; grid-template-columns: 28px 1fr; gap: 2px 10px; padding: 7px 8px; border-radius: var(--rn-radius-md); }
+  .titem .tile { grid-row: span 2; width: 28px; height: 28px; }
+  .titem b { font-size: var(--rn-text-xs); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .titem span { font-size: var(--rn-text-2xs); color: var(--muted-foreground); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .titem.on { background: var(--accent); color: var(--accent-foreground); }
+  .titem.on span { color: var(--accent-foreground); opacity: .85; }
+  .skel { height: 44px; margin: 4px 8px; border-radius: var(--rn-radius-md); background: var(--muted); }
+  .skel.short { width: 70%; }
+  .empty { flex: 1; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--muted-foreground); }
+  .empty .box { max-width: 420px; }
+  .empty h3 { margin: 8px 0 4px; font-size: var(--rn-text-sm); color: var(--foreground); }
+  .empty p { margin: 0 0 12px; font-size: var(--rn-text-xs); }
+  .empty .big { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--muted); color: var(--muted-foreground); }
+  .empty .big svg.i { width: 20px; height: 20px; }
+
+  /* Preview */
+  .phead { display: flex; align-items: center; gap: 10px; padding: 12px 16px 6px; flex: none; }
+  .phead h3 { margin: 0; font-size: var(--rn-text-sm); }
+  .phead .meta { margin-left: auto; color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .pdesc { padding: 0 16px 8px; color: var(--muted-foreground); flex: none; }
+  .ptabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--border); flex: none; }
+  .ptabs .t2 { border-radius: var(--rn-radius-sm) var(--rn-radius-sm) 0 0; }
+  .ptabs .t2.active { box-shadow: inset 0 -2px 0 var(--primary); background: transparent; }
+  .ptabs .t2 .c { font-size: 10px; color: var(--muted-foreground); }
+  .ptabs .t2 .sym { color: var(--warning); font-weight: 700; }
+  .fsplit { display: grid; grid-template-columns: 220px 1fr; flex: 1; min-height: 0; }
+  .flist { border-right: 1px solid var(--border); padding: 6px; overflow: auto; }
+  .fitem { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: var(--rn-radius-sm); font: 11px var(--rn-font-mono); white-space: nowrap; }
+  .fitem.on { background: var(--accent); color: var(--accent-foreground); }
+  .fitem .k { color: var(--muted-foreground); display: inline-flex; }
+  .fitem .sym { margin-left: auto; color: var(--warning); font-weight: 700; font-family: var(--rn-font-sans); }
+  .fitem .off { margin-left: auto; font: 600 10px var(--rn-font-sans); color: var(--muted-foreground); }
+  .fview { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .fview .fh { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-bottom: 1px solid var(--border); flex: none;
+               font: 11px var(--rn-font-mono); color: var(--muted-foreground); white-space: nowrap; overflow: hidden; }
+  .fdir { display: flex; align-items: center; gap: 6px; padding: 5px 6px 2px; font: 11px var(--rn-font-mono); color: var(--muted-foreground); }
+  .fitem.in { padding-left: 22px; }
+  .note { display: flex; gap: 8px; margin: 8px 12px; padding: 7px 9px; border-radius: var(--rn-radius-md); font-size: var(--rn-text-2xs); flex: none; }
+  .note.warn { background: var(--warning-soft); }
+  .note.warn .sym { color: var(--warning); font-weight: 700; }
+  .note.info { background: var(--muted); color: var(--muted-foreground); }
+  .note.info .sym { color: var(--primary); font-weight: 700; }
+  .note b { color: var(--foreground); }
+
+  /* Right column: name and what the template needs */
+  .setup { padding: 12px 16px; overflow: auto; flex: 1; }
+  .field { margin-bottom: 12px; }
+  .field > label { display: flex; align-items: baseline; gap: 6px; font-size: var(--rn-text-xs); font-weight: 500; margin-bottom: 4px; }
+  .field .req { color: var(--destructive); font-weight: 700; }
+  .input { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 9px; border: 1px solid var(--input); border-radius: var(--rn-radius-md);
+           background: var(--background); font: 12px var(--rn-font-mono); min-width: 0; }
+  .input.focus { border-color: var(--ring); outline: 3px solid color-mix(in srgb, var(--ring) 22%, transparent); }
+  .input.err { border-color: var(--destructive); outline: 3px solid color-mix(in srgb, var(--destructive) 18%, transparent); }
+  .input .ok { margin-left: auto; color: var(--success); font-family: var(--rn-font-sans); font-size: var(--rn-text-2xs); font-weight: 600; }
+  .help { font-size: var(--rn-text-2xs); color: var(--muted-foreground); margin-top: 3px; }
+  .help.err { color: var(--destructive); }
+  .help .mono { color: var(--foreground); }
+  .conflicts { list-style: none; margin: 4px 0 0; padding: 0; font-size: var(--rn-text-2xs); }
+  .conflicts li { display: flex; gap: 6px; padding: 2px 0; }
+  .conflicts .sym { color: var(--destructive); font-weight: 700; }
+  .conflicts .mono { font-size: 10px; }
+  .need { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px; }
+  .need h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: var(--rn-text-xs); font-weight: 600; }
+  .need h4 .sum { margin-left: auto; font-weight: 400; color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .nitem { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; padding: 5px 0; }
+  .nitem + .nitem { border-top: 1px dashed var(--border); }
+  .nitem b { font: 600 11px var(--rn-font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nitem small { grid-column: 1 / -1; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .nitem small .mono { font-size: 10px; }
+  .envs { grid-column: 1 / -1; display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+  .env { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px; border-radius: var(--rn-radius-full); font-size: 10px; font-weight: 600; }
+  .env.set { background: var(--success-soft); color: var(--success); }
+  .env.missing { background: var(--warning-soft); color: var(--warning); }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E32b</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="entry" href="#">entry</a> <a data-state="list" href="#">list</a> <a data-state="files" href="#">files</a>
+  <a data-state="script" href="#">script</a> <a data-state="conflict" href="#">conflict</a> <a data-state="loading" href="#">loading</a>
+  <a data-state="offline" href="#">offline</a> <a data-state="unreachable" href="#">unreachable</a> <a data-state="off" href="#">off</a>
+  <a data-state="created" href="#">created</a>
+</div>
+
+<div class="app" id="app">
+  <header>
+    <div class="brand">
+      <img src="../logo/runnel-icon.svg" alt="" width="20" height="20">
+      <img class="on-light" src="../logo/runnel-wordmark.svg" alt="Runnel" height="15">
+      <img class="on-dark" src="../logo/runnel-wordmark-inverse.svg" alt="Runnel" height="15">
+    </div>
+    <div class="divider"></div>
+    <span class="label">Project</span><b>demo</b>
+    <span class="mono" style="font-size:12px;color:var(--muted-foreground)">C:\Runnel\projects\demo</span>
+    <div class="spacer"></div>
+    <span class="label">Environment</span><span class="badge">dev</span>
+  </header>
+  <div class="body">
+    <aside class="side" id="side"></aside>
+    <main id="main"></main>
+  </div>
+  <footer id="status"></footer>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "list";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.getElementById("app").classList.add("with-controls");
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+
+  const icon = (d, size = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${size}px;height:${size}px">${d}</svg>`;
+  const chev = '<svg class="i chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  const chevRight = '<svg class="i chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+  const I = {
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    wf: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6h3a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3"/>',
+    pipe: '<path d="M3 7h6l3 5-3 5H3"/><path d="M12 12h9"/>',
+    conn: '<path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"/><path d="M12 16v5"/>',
+    trig: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+    proj: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    // The symbol of the catalog: a stack of pages with a star – "ready-made".
+    tpl: '<rect x="4" y="6" width="13" height="15" rx="2"/><path d="M8 3h10a2 2 0 0 1 2 2v12"/><path d="M10.5 10.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    cloudoff: '<path d="M3 3l18 18"/><path d="M8 7.5A5.5 5.5 0 0 1 17.5 10H18a3.5 3.5 0 0 1 2.6 5.8M15 18H7a4 4 0 0 1-1.6-7.7"/>',
+    off: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+    file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+    book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
+    start: '<path d="M8 5l11 7-11 7z"/>',
+    http: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    log: '<path d="M5 6h14M5 12h14M5 18h9"/>',
+    hook: '<path d="M10 14a4 4 0 1 1 4-4v6a3 3 0 1 0 3-3"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
+    shell: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+    folderwatch: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="2"/>',
+    db: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    sheet: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
+    bug: '<path d="M12 8a4 4 0 0 1 4 4v3a4 4 0 0 1-8 0v-3a4 4 0 0 1 4-4zM12 8V5M8 13H4M20 13h-4M6 19l2-2M18 19l-2-2"/>',
+  };
+  const kindIcon = { workflow: I.wf, pipeline: I.pipe, connection: I.conn, trigger: I.trig, project: I.proj, folder: I.folder, md: I.book };
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+  // Catalog (the real templates of runnelhq/templates v1; "zip-archive" is an example for a
+  // template with shell.* and only part of this mockup).
+  const catalog = [
+    ["open-meteo", "solution", "Weather (Open-Meteo)", "Reads the current temperature and wind speed for a place from Open-Meteo, without sign-in.", "net", I.http],
+    ["webhook-github", "solution", "Webhook: GitHub", "Receives push events from GitHub, only with a valid signature (HMAC-SHA256), and logs them.", "net", I.hook],
+    ["watch-folder", "solution", "Watch a folder", "Processes each new CSV file in a folder as soon as it arrives and moves it to done/, or to error/ if it fails.", "", I.folderwatch],
+    ["csv-to-database", "solution", "CSV to database", "Reads a CSV file, converts numbers and dates and inserts or updates the rows in a database table by their key.", "out", I.db],
+    ["api-to-excel", "solution", "API to Excel", "Reads all pages of a JSON API with http.request and writes the items to a sheet of an Excel workbook.", "out", I.sheet],
+    ["mail-attachment", "solution", "Mail with attachment", "Sends a file as an attachment through a mail server (SMTP) and stops with an error if the file is missing or the mail fails.", "net", I.mail],
+    ["error-handling", "solution", "Error handling", "A workflow that cleans up on a failure link and reports failed runs through an error workflow (settings.onError).", "flow", I.bug],
+    ["zip-archive", "solution", "Archive with 7-Zip", "Packs the files of a day into a password-protected archive with 7-Zip and removes the originals.", "exec", I.shell],
+  ];
+  const selectedId = { list: "open-meteo", conflict: "open-meteo", offline: "open-meteo", files: "webhook-github", script: "zip-archive" }[state];
+
+  const tree = (rows) => `<ul class="tree">${rows.map(([path, kind, opts = {}]) => {
+    const depth = opts.d ? " d1" : "";
+    const lead = kind === "folder" ? (opts.open ? chev : chevRight) : '<span style="width:12px"></span>';
+    return `<li class="row${depth}${opts.sel ? " selected" : ""}${opts.fresh ? " fresh" : ""}">${lead}<span class="kind">${icon(kindIcon[kind], 14)}</span>${path}${opts.tag ? `<span class="tag">${opts.tag}</span>` : ""}</li>`;
+  }).join("")}</ul>`;
+
+  // Explorer
+  const created = state === "created";
+  const emptyProject = state === "entry";
+  const baseRows = [["inbox", "folder"], ["orders", "folder", { open: false }], ["out", "folder"], ["project.yaml", "project"]];
+  const rows = emptyProject ? [["project.yaml", "project", { sel: true }]]
+    : created ? [["github-hooks", "folder", { open: true, fresh: true }], ["github-hooks.trigger.yaml", "trigger", { d: true, fresh: true, tag: "off" }],
+        ["github-hooks.workflow.yaml", "workflow", { d: true, sel: true, fresh: true }], ...baseRows]
+    : state === "conflict" ? [...baseRows.slice(0, 3), ["weather", "folder"], ["project.yaml", "project"]] : baseRows;
+  document.getElementById("side").innerHTML = `<div class="panel-title"><span class="label">Explorer</span>
+      <span><button class="icon-btn${state === "entry" ? " on" : ""}" title="New">${icon(I.plus, 14)}</button></span></div>${tree(rows)}`;
+
+  // Main area: canvas with the open file, or the welcome of an empty project
+  const main = document.getElementById("main");
+  if (emptyProject) {
+    main.innerHTML = `<div class="welcome"><div class="card"><h2>Start your project</h2>
+      <p>Create a workflow or pipeline from scratch, or start from a template: ready-made solutions with their files, settings and a recipe.</p>
+      <div class="acts"><button class="btn primary">${icon(I.tpl, 13)}New from template…</button><button class="btn">${icon(I.wf, 13)}New workflow</button>
+        <button class="btn">${icon(I.pipe, 13)}New pipeline</button></div></div></div>`;
+    document.getElementById("side").insertAdjacentHTML("beforeend", `<div class="ctxmenu" style="left:236px;top:36px">
+      <div class="lb label">New</div>
+      <div class="it on new">${icon(I.tpl)}From template…<span class="h">16</span></div>
+      <hr>
+      <div class="it">${icon(I.wf)}Workflow<span class="h">workflows/</span></div>
+      <div class="it">${icon(I.pipe)}Pipeline<span class="h">pipelines/</span></div>
+      <div class="it">${icon(I.conn)}Connection<span class="h">connections/</span></div>
+      <div class="it">${icon(I.trig)}Trigger<span class="h">triggers/</span></div>
+      <div class="it">${icon(I.proj)}Environment<span class="h">environments/</span></div>
+      <hr><div class="it">${icon(I.folder)}Folder</div></div>
+      <div class="callout" style="left:500px;top:44px;width:270px;max-width:none"><b>From template…</b>Opens the catalog. The number is how many templates this Runnel can use;
+        it appears once the catalog was loaded and is left out when the catalog is off or not reachable.
+        A workflow or pipeline template appears here too, as “Workflow · 2 templates”, once the catalog has some (today it has solutions only).</div>`);
+  } else {
+    const nodes = [["start", "core.start", "", I.start, 60, 70], ["report", "core.log", "", I.log, 300, 70]];
+    const canvas = `<div class="canvas"><svg class="edges" width="800" height="300"><path class="edge" d="M236 96 C260 96 276 96 300 96"/></svg>
+      ${nodes.map(([id, type, cat, ic, x, y]) => `<div class="node" style="left:${x}px;top:${y}px"><div class="tile ${cat}">${icon(ic)}</div><div class="text"><div class="id">${id}</div><div class="type">${type}</div></div></div>`).join("")}</div>`;
+    const recipe = `<div class="sidepanel"><div class="panel-title"><span class="label">Recipe · Webhook: GitHub</span><button class="icon-btn" title="Close">✕</button></div>
+      <div class="md"><p>Receive push events from GitHub – only with a valid signature. The trigger refuses other calls with <code>401</code> before a run starts.</p>
+        <h2>What it created</h2>
+        <div class="fileref">${icon(I.trig, 13)}github-hooks/github-hooks.trigger.yaml · off<a href="#">Open</a></div>
+        <div class="fileref">${icon(I.wf, 13)}github-hooks/github-hooks.workflow.yaml<a href="#">Open</a></div>
+        <h2>Setup</h2>
+        <table><tr><th>Name</th><th>Kind</th><th>Meaning</th></tr>
+          <tr><td class="mono">GITHUB_WEBHOOK_SECRET</td><td>Secret</td><td>You choose it yourself and enter the same value in GitHub under <i>Settings → Webhooks</i>.</td></tr></table>
+        <ol><li>Set the secret: <a href="#">Set secret…</a> – the Problems tab asks for it too.</li>
+          <li>In GitHub, add the webhook with the trigger's address as <i>Payload URL</i>, e.g. <span class="mono">https://runnel.example.com:7301/hooks/github-hooks</span>.</li>
+          <li>Switch the trigger on: the switch in <a href="#">github-hooks.trigger.yaml</a>.</li></ol>
+        <p style="color:var(--muted-foreground)">Shown from recipe.md of the template, with the name filled in. It is not written into the project; Help (<span class="mono">F1</span>) → Templates shows it again.</p></div></div>`;
+    main.innerHTML = `<div class="tabs"><div class="tab active">${icon(I.wf, 14)}${created ? "github-hooks.workflow.yaml" : "daily.workflow.yaml"}</div></div>
+      <div class="filebar"><span class="crumbs">${created ? "github-hooks / <b>github-hooks.workflow.yaml</b>" : "orders / <b>daily.workflow.yaml</b>"}</span><span class="badge ok">✔ Valid</span><span class="spacer"></span>
+        <button class="btn primary">${icon(I.start, 12)}Run</button></div>
+      <div class="work"><div class="left">${created ? canvas : '<div class="canvas"></div>'}
+        ${created ? `<div class="bottom"><div class="tabs2"><span class="t2 active">Problems <span class="n">1</span></span><span class="t2">Runs</span><span class="t2">Log</span></div>
+          <div class="prob"><span class="sym warn">!</span><div>Secret <b class="mono">GITHUB_WEBHOOK_SECRET</b> is not set in the local secret store of this project (dev).<small>github-hooks/github-hooks.trigger.yaml:15:15</small></div><button class="btn small">Set secret…</button></div></div>` : ""}</div>
+        ${created ? recipe : ""}</div>`;
+    if (!created) main.querySelector(".work").style.gridTemplateColumns = "1fr";
+    if (created) main.insertAdjacentHTML("beforeend", `<div class="toast" role="status"><span class="sym">✔</span><div>Created <b>github-hooks</b> from Webhook: GitHub: 2 files.
+      <small>Nothing was run; the trigger is off. The recipe beside the canvas lists what to do next.</small></div></div>`);
+  }
+
+  // The dialog
+  const inDialog = !["entry", "created"].includes(state);
+  if (inDialog) {
+    const t = catalog.find(c => c[0] === selectedId);
+    const counts = `<span class="chip on">All <span class="c">16</span></span><span class="chip">Solutions <span class="c">16</span></span><span class="chip">Workflows <span class="c">0</span></span><span class="chip">Pipelines <span class="c">0</span></span>`;
+    const list = `<div class="search${state === "script" ? " typed" : ""}">${icon(I.search, 13)}${state === "script" ? "zip" : "Search templates"}</div><div class="chips">${counts}</div>
+      <div class="tlist">${catalog.filter(c => state !== "script" || c[0] === "zip-archive").map(([id, , name, desc, cat, ic]) =>
+        `<div class="titem${id === selectedId ? " on" : ""}"><div class="tile ${cat}">${icon(ic)}</div><b>${name}</b><span>${desc}</span></div>`).join("")}</div>`;
+    let left = list, middle = "", right = "", banner = "", foot = "";
+    const src = `<span class="src">${icon(I.tpl, 13)}runnelhq/templates · v1</span>`;
+
+    if (state === "loading") {
+      left = `<div class="search">${icon(I.search, 13)}Search templates</div><div class="tlist">${"<div class=skel></div><div class='skel short'></div>".repeat(4)}</div>`;
+      middle = `<div class="empty"><div class="box"><span class="big">${icon(I.tpl)}</span><h3>Loading the catalog…</h3><p>Runnel asks the catalog for templates at most once a day; this can take up to 10 seconds.</p></div></div>`;
+    } else if (state === "unreachable" || state === "off") {
+      const off = state === "off";
+      left = `<div class="search">${icon(I.search, 13)}Search templates</div><div class="empty" style="font-size:var(--rn-text-2xs)">No templates</div>`;
+      middle = `<div class="empty"><div class="box"><span class="big">${icon(off ? I.off : I.cloudoff)}</span>
+        <h3>${off ? "The template catalog is turned off" : "The template catalog cannot be reached"}</h3>
+        <p>${off ? "This server was started with <span class=mono>--templates-url off</span> (or RUNNEL_TEMPLATES_URL=off). Ask whoever runs it, or create workflows and pipelines with New."
+          : "Runnel could not load the templates and has none stored from an earlier visit. Check the connection to the internet or a proxy (HTTPS_PROXY); details are in the server log."}</p>
+        ${off ? "" : `<button class="btn">Try again</button>`}</div></div>`;
+    } else {
+      const name = state === "conflict" ? "weather" : t[0] === "webhook-github" ? "github-hooks" : t[0] === "zip-archive" ? "zip" : "weather";
+      const N = s => s.replaceAll("{name}", `<span class="nm">${name}</span>`);
+      const k = s => `<span class="k">${s}</span>`;
+      const x = s => `<span class="x">${s}</span>`;
+      const c = s => `<span class="c">${s}</span>`;
+      const yaml = (lines, start = 1, marks = {}) => `<div class="yaml">${lines.map((l, i) => `<div class="yl${marks[i + start] ? " " + marks[i + start] : ""}"><span class="n">${i + start}</span><span>${l}</span></div>`).join("")}</div>`;
+
+      if (state === "files") {
+        const trig = [c("# GitHub signs the raw body with HMAC-SHA256 and the secret of the webhook and sends"),
+          c("# X-Hub-Signature-256: sha256=&lt;hex&gt;. Without a valid signature the answer is 401."),
+          c("# Created switched off: set enabled: true once the secret is set."),
+          `${k("kind")}: Trigger`, `${k("apiVersion")}: runnel/v1`, `${k("description")}: Push events from GitHub, only with a valid signature`,
+          `${k("type")}: http`, `${k("enabled")}: false`, `${k("workflow")}: "${N("{name}")}"`, `${k("with")}:`, `  ${k("method")}: POST`,
+          `  ${k("path")}: /hooks/${N("{name}")}`, `  ${k("auth")}:`, `    ${k("hmac")}:`, `      ${k("secret")}: ${x("${secret:GITHUB_WEBHOOK_SECRET}")}`,
+          `      ${k("header")}: X-Hub-Signature-256`, `      ${k("prefix")}: "sha256="`];
+        middle = `<div class="fsplit"><div class="flist">
+            <div class="fdir">${icon(I.folder, 13)}<span>${N("{name}")}/</span><span class="off" style="margin-left:auto">new folder</span></div>
+            <div class="fitem in on"><span class="k">${icon(I.trig, 13)}</span><span>${N("{name}")}.trigger.yaml</span><span class="off">off</span></div>
+            <div class="fitem in"><span class="k">${icon(I.wf, 13)}</span><span>${N("{name}")}.workflow.yaml</span></div>
+            <div class="fitem"><span class="k">${icon(I.book, 13)}</span>recipe.md <span class="off" style="margin-left:4px">not created</span></div></div>
+          <div class="fview"><div class="fh">${name}/${name}.trigger.yaml · 17 lines · as it will be written</div>
+            <div class="note info"><span class="sym">i</span><span>Triggers are always created <b>switched off</b> (<span class="mono">enabled: false</span>). Switch it on in the editor once the secret is set.</span></div>
+            ${yaml(trig, 1, { 8: "mark" })}</div></div>`;
+      } else if (state === "script") {
+        const wf = [c("# Packs the files of a day with 7-Zip; the password comes from a secret."), `${k("kind")}: Workflow`, `${k("apiVersion")}: runnel/v1`,
+          `${k("actions")}:`, `  - ${k("id")}: start`, `    ${k("type")}: core.start`, `  - ${k("id")}: pack`, `    ${k("type")}: shell.run`, `    ${k("with")}:`,
+          `      ${k("program")}: ${x("${SEVENZIP}")}`, `      ${k("args")}: [a, -tzip, ${x("'-p${secret:ZIP_PASSWORD}'")}, out/${N("{name}")}.zip, inbox/${N("{name}")}/*]`,
+          `  - ${k("id")}: clean`, `    ${k("type")}: file.delete`, `    ${k("with")}:`, `      ${k("pattern")}: inbox/${N("{name}")}/*`];
+        middle = `<div class="fsplit"><div class="flist">
+            <div class="fdir">${icon(I.folder, 13)}<span>${N("{name}")}/</span><span class="off" style="margin-left:auto">new folder</span></div>
+            <div class="fitem in on"><span class="k">${icon(I.wf, 13)}</span><span>${N("{name}")}.workflow.yaml</span><span class="sym" title="Runs a program">!</span></div></div>
+          <div class="fview"><div class="fh">${name}/${name}.workflow.yaml · 15 lines · as it will be written</div>
+            <div class="note warn"><span class="sym">!</span><span><b>Runs a program on this computer:</b> <span class="mono">shell.run</span> in line 8 starts <span class="mono">${"${SEVENZIP}"}</span>
+              with the rights of the user who runs Runnel. Read the lines before you create it.</span></div>
+            ${yaml(wf, 1, { 8: "mark", 10: "mark", 11: "mark" })}</div></div>`;
+      } else {
+        middle = `<div class="md">
+          <h1>Weather (Open-Meteo)</h1>
+          <p>Reads the current temperature and wind speed for a place from the <a href="#">Open-Meteo Forecast API</a>. No sign-in – the simplest recipe to try things out. Open-Meteo is free for non-commercial use.</p>
+          <h2>What it creates</h2>
+          <ul><li><code>${name}/${name}.connection.yaml</code> – an <code>http</code> connection to the API, without sign-in.</li>
+            <li><code>${name}/${name}.workflow.yaml</code> – reads the current weather for the place in the parameters <code>LAT</code>, <code>LON</code> and <code>PLACE</code> and logs it; the temperature is the output <code>TEMPERATURE</code>.</li></ul>
+          <h2>Setup</h2>
+          <table><tr><th>Name</th><th>Kind</th><th>Meaning</th></tr><tr><td class="mono">OPEN_METEO_URL</td><td>Variable</td><td>Base address of the API; the default fits.</td></tr></table>
+          <h2>Try it</h2>
+          <p>Run <code>${name}/${name}.workflow.yaml</code>; the log shows <span class="mono">Köln: 7.4 °C, wind 12.3 km/h</span>.</p></div>`;
+      }
+      const tabs = state === "files" || state === "script";
+      const nFiles = { "open-meteo": 2, "webhook-github": 2, "zip-archive": 1 }[t[0]];
+      middle = `<div class="phead"><div class="tile ${t[4]}">${icon(t[5])}</div><h3>${t[2]}</h3><span class="badge">Solution</span>
+          <span class="meta">${nFiles} file${nFiles === 1 ? "" : "s"}${t[0] === "open-meteo" ? " · 1 variable" : ""}${t[0] === "webhook-github" ? " · 1 secret" : ""}${t[0] === "zip-archive" ? " · 1 variable · 1 secret" : ""}</span></div>
+        <div class="pdesc">${t[3]}</div>
+        <div class="ptabs"><span class="t2${tabs ? "" : " active"}">Recipe</span><span class="t2${tabs ? " active" : ""}">Files <span class="c">${nFiles}</span>${state === "script" ? ' <span class="sym">!</span>' : ""}</span>
+          <span class="t2">project.yaml <span class="c">${t[0] === "webhook-github" ? "unchanged" : "+1"}</span></span></div>${middle}`;
+
+      // Right column
+      const conflict = state === "conflict";
+      const nameField = `<div class="field"><label>Name <span class="req">*</span></label>
+        <div class="input ${conflict ? "err" : "focus"}">${name}${conflict ? "" : '<span class="ok">✔ free</span>'}</div>
+        ${conflict ? `<div class="help err">This name is taken in the project:</div><ul class="conflicts">
+            <li><span class="sym">!</span><span><span class="mono">weather/weather.connection.yaml</span> exists</span></li>
+            <li><span class="sym">!</span><span><span class="mono">weather/weather.workflow.yaml</span> exists</span></li></ul>
+            <div class="help">Choose another name, e.g. <a href="#" class="mono">weather-2</a>.</div>`
+          : `<div class="help">Replaces <span class="mono">{name}</span> in file names and content: folder <span class="mono">${name}/</span>. Lower-case letters, digits and dashes.</div>`}</div>`;
+      const vars = t[0] === "open-meteo" ? `<div class="need"><h4>${icon(I.proj, 13)}Variables<span class="sum">project.yaml</span></h4>
+          <div class="nitem"><b>OPEN_METEO_URL</b><span class="badge new">new</span><small>Added with <span class="mono">https://api.open-meteo.com/v1/</span></small></div></div>`
+        : t[0] === "zip-archive" ? `<div class="need"><h4>${icon(I.proj, 13)}Variables<span class="sum">project.yaml</span></h4>
+          <div class="nitem"><b>SEVENZIP</b><span class="badge">exists</span><small>Keeps its value <span class="mono">C:\\Program Files\\7-Zip\\7z.exe</span> – shared with other templates and files.</small></div></div>` : "";
+      const secrets = t[0] === "webhook-github" ? `<div class="need"><h4>${icon(I.key, 13)}Secrets<span class="sum">local store</span></h4>
+          <div class="nitem"><b>GITHUB_WEBHOOK_SECRET</b><span class="badge warn">! not set</span><small>Set it after creating; the trigger stays off until then.</small>
+            <div class="envs"><span class="env missing">! dev</span><span class="env missing">! prod</span></div></div></div>`
+        : t[0] === "zip-archive" ? `<div class="need"><h4>${icon(I.key, 13)}Secrets<span class="sum">local store</span></h4>
+          <div class="nitem"><b>ZIP_PASSWORD</b><span class="badge ok">✔ set</span><small>Already set – used by other files too.</small>
+            <div class="envs"><span class="env set">✔ dev</span><span class="env set">✔ prod</span></div></div></div>` : "";
+      const conns = t[0] === "open-meteo" ? `<div class="need"><h4>${icon(I.conn, 13)}Connections<span class="sum">always new</span></h4>
+          <div class="nitem"><b>${name}</b><span class="badge new">new</span><small>A new <span class="mono">http</span> connection. To use one you already have, change <span class="mono">connection:</span> of <span class="mono">fetch</span> afterwards and delete this one.</small></div></div>` : "";
+      const trigs = t[0] === "webhook-github" ? `<div class="need"><h4>${icon(I.trig, 13)}Triggers<span class="sum">always off</span></h4>
+          <div class="nitem"><b>${name}</b><span class="badge">off</span><small>HTTP on <span class="mono">POST /hooks/${name}</span>; switch it on when the secret is set.</small></div></div>` : "";
+      const runs = t[0] === "zip-archive" ? `<div class="need"><h4>${icon(I.shell, 13)}Runs programs</h4>
+          <div class="nitem"><b>shell.run</b><span class="badge warn">! 1 step</span><small>Step <span class="mono">pack</span> in <span class="mono">zip.workflow.yaml</span>. Nothing runs when you create the files.</small></div></div>` : "";
+      right = `<div class="setup">${nameField}${vars}${secrets}${conns}${trigs}${runs}</div>`;
+      const nVars = t[0] === "open-meteo" ? 1 : 0;
+      foot = `<small>${conflict ? "Nothing can be created with this name." : `Creates ${nFiles} file${nFiles === 1 ? "" : "s"} in <span class="mono">${name}/</span>${nVars ? " and adds 1 variable to project.yaml" : ""}. Nothing is overwritten and nothing runs.`}</small>`;
+      if (state === "offline") banner = `<div class="banner warn"><span class="sym">!</span><span><b>The catalog cannot be reached.</b> These are the templates stored on 12 Dec 2026, checked against their SHA-256 – they work as before.</span><span class="spacer"></span><button class="btn small">Try again</button></div>`;
+    }
+
+    const can = !["loading", "unreachable", "off", "conflict"].includes(state);
+    document.getElementById("app").insertAdjacentHTML("beforeend", `<div class="scrim"><div class="dialog" role="dialog" aria-label="New from template">
+      <div class="dh">${icon(I.tpl, 18)}<h2>New from template</h2>${["off", "unreachable"].includes(state) ? "" : `<span class="src">${src}${state === "offline" ? "<span class=\"badge warn\">! offline</span>" : ""}</span>`}</div>
+      ${banner}
+      <div class="cols" ${["loading", "unreachable", "off"].includes(state) ? 'style="grid-template-columns:280px 1fr"' : ""}><div>${left}</div><div>${middle}</div>${right ? `<div>${right}</div>` : ""}</div>
+      <div class="foot">${foot}<span class="spacer"></span><button class="btn">Cancel</button><button class="btn primary${can ? "" : " dim"}">Create</button></div></div></div>`);
+  }
+
+  document.getElementById("status").innerHTML = `<span class="ok">● Connected</span><span class="mono" style="font-size:11px">127.0.0.1:7300</span>` +
+    `<span>${created ? "Workflow · 2 actions" : emptyProject ? "Empty project" : ""}</span><span class="spacer"></span><span>Runnel v1.1.0-dev</span>`;
+</script>
+</body>
+</html>
