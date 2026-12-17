@@ -1,0 +1,22 @@
+# Uploads the CSV files of outbox/ into exports/ on a Windows share, like send does over
+# SFTP: the action is the same, only the connection differs (S90).
+#   runnel run -v examples/transfer/workflows/send-smb.workflow.yaml
+kind: Workflow
+apiVersion: runnel/v1
+actions:
+  - id: start
+    type: core.start
+  - id: upload
+    type: transfer.upload
+    with:
+      connection: fileserver
+      source: outbox/*.csv
+      target: exports/
+      ifExists: replace
+  - id: done
+    type: core.log
+    with:
+      message: "Uploaded {{ len(result.output) }} files"
+links:
+  - { from: start, to: upload }
+  - { from: upload, to: done }

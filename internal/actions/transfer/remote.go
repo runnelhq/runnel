@@ -20,6 +20,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/fileops"
 
+	"github.com/cloudsoda/go-smb2"
 	"github.com/pkg/sftp"
 
 	"github.com/runnelhq/runnel/internal/model"
@@ -103,6 +104,9 @@ func plain(err error) error {
 	}
 	if se, ok := errors.AsType[*sftp.StatusError](err); ok {
 		return errors.New(strings.TrimPrefix(se.Error(), "sftp: "))
+	}
+	if re, ok := errors.AsType[*smb2.ResponseError](err); ok {
+		return errors.New(strings.TrimPrefix(re.Error(), "response error: "))
 	}
 	if pe, ok := errors.AsType[*fs.PathError](err); ok {
 		return pe.Err

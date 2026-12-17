@@ -39,7 +39,7 @@ func checkToken(ctx context.Context, c connection.Resolved) (string, bool, error
 	return fmt.Sprintf("signed in to Microsoft Graph as %s; no site or user is set, so no library was checked", strings.TrimSpace(cfg.ClientID)), true, nil
 }
 
-// Check signs in to the server of an sftp, ftps, ftp or m365 connection and lists the
+// Check signs in to the server of an sftp, ftps, ftp, m365 or smb connection and lists the
 // folder after the sign-in (m365: the top folder of the library; without site and user only
 // the token), without writing anything (Test connection in the editor, ADR 0022
 // section 8). An unknown host key or certificate fails with the fingerprint to check.

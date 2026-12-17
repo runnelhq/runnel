@@ -1,5 +1,5 @@
 // Package transfer contains the actions of the namespace "transfer" (ADR 0022, section 6):
-// files to and from a server of an sftp, ftps, ftp or m365 connection (S57a: transfer.upload,
+// files to and from a server of an sftp, ftps, ftp, m365 or smb connection (S57a: transfer.upload,
 // transfer.download, transfer.list) and files on it (S57b: transfer.delete, transfer.move,
 // transfer.mkdir, transfer.exists, transfer.wait). Options and results follow the file.*
 // actions of the same name (ADR 0025): wildcards in the last element, ifExists checked

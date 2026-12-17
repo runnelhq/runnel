@@ -18,7 +18,7 @@ var existsDefinition = action.Definition{
 	Category:    action.CategoryNetwork,
 	Reach:       action.Outside,
 	Label:       "File Exists on Server",
-	Description: "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths",
+	Description: "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the matching paths",
 	Example:     "connection: partner-sftp\npath: /outgoing/orders-*.csv\ninclude: files\n",
 	Config:      existsAction{},
 	New:         newExists,
@@ -33,7 +33,7 @@ var existsDefinition = action.Definition{
 }
 
 type existsAction struct {
-	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365,example=partner-sftp"`
+	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365|smb,example=partner-sftp"`
 	Path       string `json:"path" doc:"File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)" schema:"required,example=/outgoing/*.csv"`
 	Include    string `json:"include" doc:"What has to exist: files, folders or all (both)" schema:"enum=all|files|folders,default=all"`
 	Timeout    string `json:"timeout" doc:"Longest time for the check, e.g. 1m; the timeout of the action limits all together" schema:"format=runnel-duration,default=10m"`

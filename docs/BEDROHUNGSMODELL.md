@@ -43,7 +43,7 @@ Grenzen in der Übersicht:
  Browser (Webseiten) ──✕ Origin/Host-Prüfung ──► Editor-API auf 127.0.0.1 ──► Dateien, Läufe, Secrets setzen
  Lokale Prozesse/Benutzer ──────────────────────► Editor-API auf 127.0.0.1   (siehe Befund B1)
  Lauf ──► Programme, Skripte, Plugins (Kindprozesse, Konto des Prozesses)
- Lauf ──► Datenbanken, HTTP, Mail, SFTP/FTPS, Microsoft 365 (TLS, Hostschlüssel, Zugang nur an eigenen Host)
+ Lauf ──► Datenbanken, HTTP, Mail, SFTP/FTPS, SMB, Microsoft 365 (TLS, Hostschlüssel, Signatur, Zugang nur an eigenen Host)
  Server ──► Vorlagen-Katalog (nur HTTPS, Prüfsummen, nur auf Anfrage des Editors)
 ```
 
@@ -138,7 +138,7 @@ Rechners, physischer Zugriff.
 | Secret im Projekt oder Git | `${secret:…}` nur in Connections, Secret-Quellen und Feldern mit Format `secret`; Werte im Store, in Umgebungsvariablen oder Tresoren; die Quelle `inline` (Klartext in `project.yaml` oder einem Environment) ist nur für die Entwicklung gedacht, der Editor warnt davor (R7) |
 | Lesen der Datei des Stores | jeder Wert einzeln AES-256-GCM, an Projekt und Namen gebunden; Schlüssel per DPAPI (Benutzer bzw. Rechner + Ordnerrechte beim Dienst) oder aus `RUNNEL_MASTER_KEY` |
 | Secret in Log, Historie, Vorschau, Ereignissen, Fehlern | Maskierung aller aufgelösten Werte ab 4 Zeichen (`internal/vars/mask.go`), Test für die Historie |
-| Secret an falschen Empfänger | Zugang einer HTTP-Connection nur an deren Host; Folgeseiten nur gleicher Host; Mail-Passwort nie unverschlüsselt; SFTP nur mit bekanntem Hostschlüssel; Token von `m365` nur an Microsoft Graph, Download- und Upload-Adressen ohne Token |
+| Secret an falschen Empfänger | Zugang einer HTTP-Connection nur an deren Host; Folgeseiten nur gleicher Host; Mail-Passwort nie unverschlüsselt; SFTP nur mit bekanntem Hostschlüssel; SMB nur mit signierten Nachrichten und ohne Gast; Token von `m365` nur an Microsoft Graph, Download- und Upload-Adressen ohne Token |
 | Gleichzeitiges Schreiben | Sperre `<datei>.lock` (`LockFileEx`/`flock`) |
 | Weg vom Benutzer zum Dienst (`runnel secret copy --to-service`, S122) | nur auf demselben Rechner und als Administrator (Ordner des Dienstes); Werte nur im Speicher, je Wert mit dem Schlüssel des Dienstes neu verschlüsselt und an Projekt und Namen gebunden, nie angezeigt; vorhandene Werte des Dienstes nur mit `--overwrite` ersetzt (Prüfen und Schreiben in einem Schritt unter der Sperre); keine Richtung vom Dienst zum Benutzer und kein Export in eine Datei |
 
@@ -156,6 +156,13 @@ Ausgaben von Runnel (Annahme 1).
   volle Adressen schon bei `validate` ein Fehler, Folgeseiten auf demselben Host; `site`, `library` und `user`
   begrenzen diese Anfragen nicht, nur die Rechte der App (Empfehlung: eigene App mit `Sites.Selected`; Tests in
   `internal/actions/http/graph_test.go`).
+- Windows-Freigaben (`smb`, S90): nur zu `host:port`, SMB 2 und 3, Anmeldung mit NTLMv2. Runnel verlangt signierte
+  Nachrichten (eine Änderung unterwegs fällt auf) und lehnt eine Anmeldung als Gast ab, auf die ein Server bei
+  falschem Benutzer ausweichen kann. Verschlüsselt wird nur, wenn der Server oder die Freigabe es verlangt; ohne
+  `EncryptData` auf der Freigabe kann ein Mithörer im Netz die Dateien lesen (Empfehlung in der Doku der Connection).
+  Das Passwort steht in keiner Meldung. Die Bibliothek (`cloudsoda/go-smb2`) wertet Antworten des Servers aus; ein
+  bösartiger Server soll den Prozess nicht beenden können (im Fork behoben, Nachtrag S90 zu ADR 0022). Tests in
+  `internal/actions/transfer/smb_test.go` und gegen Samba in `realserver_test.go`.
 - `mail.send` mit `m365` (S93): die Mail geht nur an `sendMail` des Absenders unter `graphUrl`, höchstens 3 MB, kein
   Wiederholen, wenn Graph sie angenommen haben könnte (504, Zeitüberschreitung). `Mail.Send` als Application Permission
   erlaubt ohne Beschränkung das Senden aus **jedem** Postfach des Tenants, auch mit fremdem Absender in `from`; die App in

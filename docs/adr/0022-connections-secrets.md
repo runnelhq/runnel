@@ -1105,5 +1105,9 @@ Vorab zu S90, damit die neue Laufzeitabhängigkeit vor der Umsetzung entschieden
   (`transfer.wait` endet sofort).
 - **Sicherheit:** ausgehend nur zu `host:port`. Das Passwort steht in keiner Meldung. Ohne Signatur keine Verbindung
   (siehe oben). Eintrag im Bedrohungsmodell mit der Umsetzung.
-- **Tests:** Samba als Container in der CI (Linux), wie SFTP und FTPS, mit fest gepinntem Image (`TestRealSMB`);
+- **Tests:** Samba in der CI (Linux), wie SFTP und FTPS (`TestRealSMB`);
   gegen eine echte Windows-Freigabe manuell (TESTPLAN).
+  - Präzisiert bei der Umsetzung: Samba läuft direkt auf dem Runner (`apt-get install samba`, eigene `smb.conf`
+    mit einer Freigabe und einer mit `smb encrypt = required`) statt als Container. Die gepflegten Images liegen auf
+    ghcr.io und ließen sich in der Umgebung der Umsetzung nicht laden; so wie in der CI ist es auch lokal geprüft.
+    Unter Windows läuft der Test nicht; eine Windows-Freigabe prüft TESTPLAN W80.

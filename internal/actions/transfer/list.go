@@ -19,7 +19,7 @@ var listDefinition = action.Definition{
 	Category:    action.CategoryNetwork,
 	Reach:       action.Outside,
 	Label:       "List Files on Server",
-	Description: "Lists the files of a folder on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
+	Description: "Lists the files of a folder on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
 	Example:     "connection: partner-sftp\nfolder: /outgoing\npattern: \"*.csv\"\n",
 	Config:      listAction{},
 	New:         newList,
@@ -40,7 +40,7 @@ var listDefinition = action.Definition{
 }
 
 type listAction struct {
-	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365,example=partner-sftp"`
+	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365|smb,example=partner-sftp"`
 	Folder     string `json:"folder" doc:"Folder on the server, e.g. /outgoing (relative: to the folder after the sign-in, . is that folder)" schema:"required,example=/outgoing"`
 	Pattern    string `json:"pattern" doc:"Names to include, with wildcards that match case-sensitively (with m365 ignoring case), e.g. *.csv" schema:"default=*"`
 	Recursive  bool   `json:"recursive" doc:"Also list the subfolders" schema:"default=false"`

@@ -9,6 +9,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Windows-Freigaben mit eigener Anmeldung:** Der neue Connection-Typ `smb` bringt alle `transfer.*`-Actions auf
+  Windows-Freigaben und NAS über SMB 2 und 3, angemeldet als eigener Benutzer (`host`, `port`, `share`, `domain`,
+  `user`, `password`, `timeout`) statt mit dem Konto, unter dem Runnel läuft. Pfade gelten ab der Wurzel der
+  Freigabe, Platzhalter unterscheiden nicht zwischen Groß und klein, Hochladen schreibt über eine temporäre Datei,
+  `transfer.move` benennt auf derselben Freigabe um. Runnel verlangt signierte Nachrichten und lässt keinen Gast zu;
+  verschlüsselt wird, wenn die Freigabe es verlangt (Windows: `Set-SmbShare -EncryptData $true`). SMB 1 gibt es
+  nicht. „Test connection“ meldet sich an, öffnet die Freigabe und liest ihre Wurzel (#508).
 - **`http.request` mit Microsoft Graph:** `http.request` nimmt auch eine Connection vom Typ `m365` an. Die Anfrage
   geht mit dem Token der App an Microsoft Graph, `url` ist relativ zu `graphUrl` (z. B.
   `sites/contoso.sharepoint.com:/sites/finance:/drives`); eine volle Adresse lehnen `validate` und der Lauf ab, Seiten

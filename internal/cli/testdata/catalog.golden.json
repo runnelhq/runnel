@@ -1866,7 +1866,7 @@
       "kind": "action",
       "category": "network",
       "label": "Delete Files on Server",
-      "description": "Deletes files or folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the deleted paths",
+      "description": "Deletes files or folders on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the deleted paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1882,7 +1882,8 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb"
             ]
           },
           "path": {
@@ -1939,7 +1940,7 @@
       "kind": "action",
       "category": "network",
       "label": "Download Files",
-      "description": "Downloads files or folders from a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the downloaded files",
+      "description": "Downloads files or folders from a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the downloaded files",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1955,7 +1956,8 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb"
             ]
           },
           "source": {
@@ -2022,7 +2024,7 @@
       "kind": "action",
       "category": "network",
       "label": "File Exists on Server",
-      "description": "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths",
+      "description": "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the matching paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2038,7 +2040,8 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb"
             ]
           },
           "path": {
@@ -2091,7 +2094,7 @@
       "kind": "action",
       "category": "network",
       "label": "List Files on Server",
-      "description": "Lists the files of a folder on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
+      "description": "Lists the files of a folder on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2107,7 +2110,8 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb"
             ]
           },
           "folder": {
@@ -2190,7 +2194,7 @@
       "kind": "action",
       "category": "network",
       "label": "Create Folder on Server",
-      "description": "Creates a folder with its parent folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the path",
+      "description": "Creates a folder with its parent folders on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the path",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2206,7 +2210,8 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb"
             ]
           },
           "path": {
@@ -2248,7 +2253,7 @@
       "kind": "action",
       "category": "network",
       "label": "Move Files on Server",
-      "description": "Moves or renames files or folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the new paths",
+      "description": "Moves or renames files or folders on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the new paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2264,7 +2269,8 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb"
             ]
           },
           "source": {
@@ -2325,7 +2331,7 @@
       "kind": "action",
       "category": "network",
       "label": "Upload Files",
-      "description": "Uploads files or folders to a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the uploaded files",
+      "description": "Uploads files or folders to a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the uploaded files",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2341,7 +2347,8 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb"
             ]
           },
           "source": {
@@ -2402,7 +2409,7 @@
       "kind": "action",
       "category": "network",
       "label": "Wait for File on Server",
-      "description": "Waits until files exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths",
+      "description": "Waits until files exist on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the matching paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2418,7 +2425,8 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb"
             ]
           },
           "path": {
@@ -5563,6 +5571,82 @@
       "example": "# partner-sftp.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: SFTP server of the partner\ntype: sftp\nwith:\n  host: sftp.example.com\n  hostKey: SHA256:ExampleFingerprintOfTheServerHostKeyAbcdefg\n  user: runnel\n  privateKey: ${secret:partner-sftp-key}\n",
       "errors": "Fails without hostKey, naming the fingerprint of the server to check with its administrator, and when the host key does not match hostKey; Runnel never trusts a host key on first use. Also fails when the server does not answer within timeout, the sign-in is refused (user, password or key), neither password nor privateKey is set, privateKey is no PEM key or needs passphrase, or the server offers no SFTP.",
       "test": "Connects, checks the host key against hostKey, signs in and lists the start folder; without hostKey it names the fingerprint of the server. Nothing is written."
+    },
+    {
+      "type": "smb",
+      "label": "SMB share",
+      "description": "A Windows share or a NAS over SMB 2 or 3, signed in as its own user",
+      "category": "network",
+      "icon": "server",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Name or address of the server",
+            "examples": [
+              "fileserver.example.com"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "port": {
+            "type": "string",
+            "description": "TCP port; empty: 445",
+            "examples": [
+              "445"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "share": {
+            "type": "string",
+            "description": "Name of the share, without \\\\host\\, e.g. archive",
+            "examples": [
+              "archive"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "domain": {
+            "type": "string",
+            "description": "Domain of the user; empty: an account of the server itself",
+            "examples": [
+              "EXAMPLE"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "user": {
+            "type": "string",
+            "description": "User name for the sign-in",
+            "examples": [
+              "runnel"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "password": {
+            "type": "string",
+            "description": "Password of the user; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-group": "Sign-in"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time to connect and sign in",
+            "format": "runnel-duration",
+            "default": "15s",
+            "x-runnel-group": "More"
+          }
+        },
+        "required": [
+          "host",
+          "share",
+          "user",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# archive-share.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Archive share on the file server\ntype: smb\nwith:\n  host: fileserver.example.com\n  share: archive\n  domain: EXAMPLE\n  user: runnel\n  password: ${secret:archive-share-password}\n",
+      "errors": "Fails when the server does not answer within timeout, the sign-in is refused (domain, user or password), the server would only let in a guest, the share does not exist or the user may not open it, or the server does not sign its messages. SMB 1 is not supported. Runnel encrypts when the server or the share asks for it (Windows: Set-SmbShare -EncryptData $true; Samba: smb encrypt = required).",
+      "test": "Connects, signs in, opens the share and lists its top folder. Nothing is written."
     },
     {
       "type": "smtp",
