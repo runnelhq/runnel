@@ -131,7 +131,7 @@ func dial(ctx context.Context, cfg connections.SFTP) (*session, error) {
 	defer cancel()
 	conn, err := (&net.Dialer{}).DialContext(dctx, "tcp", s.addr)
 	if err != nil {
-		if ctx.Err() == nil && dctx.Err() != nil {
+		if timedOut(ctx, dctx, err) {
 			return nil, fmt.Errorf("cannot connect to %s within %s", s.addr, timeout)
 		}
 		return nil, fmt.Errorf("cannot connect to %s: %w", s.addr, plainNet(err))
@@ -188,6 +188,16 @@ func address(host, port, fallback, timeout string) (string, time.Duration, error
 		return "", 0, err
 	}
 	return net.JoinHostPort(host, port), d, nil
+}
+
+// timedOut reports whether a call failed because dctx, the time for connecting, ran out
+// while ctx, the run, goes on. The dialer stops at the deadline of dctx on its own and can
+// return before dctx.Err() is set, so the error counts as well (#750).
+func timedOut(ctx, dctx context.Context, err error) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	return dctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, os.ErrDeadlineExceeded)
 }
 
 // connectTimeout reads timeout of a connection; empty is defaultConnectTimeout.

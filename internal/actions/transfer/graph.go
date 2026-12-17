@@ -102,7 +102,7 @@ func dialGraph(ctx context.Context, cfg connections.M365) (*session, error) {
 	defer cancel()
 	d, err := c.Drive(dctx, cfg.Site, cfg.Library, cfg.User)
 	if err != nil {
-		if ctx.Err() == nil && dctx.Err() != nil {
+		if timedOut(ctx, dctx, err) {
 			return nil, fmt.Errorf("microsoft Graph did not answer within %s", timeout)
 		}
 		if se, ok := errors.AsType[*msgraph.SignInError](err); ok {

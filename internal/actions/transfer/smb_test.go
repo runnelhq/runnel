@@ -70,8 +70,8 @@ func TestSMBTimeout(t *testing.T) {
 		}
 	}()
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
-	_, err = dialSMB(context.Background(), connections.SMB{Host: "127.0.0.1", Port: port, Share: "a", User: "u", Password: "p", Timeout: "200ms"})
-	if err == nil || !strings.Contains(err.Error(), "did not answer within 200ms") {
+	_, err = dialSMB(context.Background(), connections.SMB{Host: "127.0.0.1", Port: port, Share: "a", User: "u", Password: "p", Timeout: "1s"})
+	if err == nil || !strings.Contains(err.Error(), "did not answer within 1s") {
 		t.Errorf("%v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
