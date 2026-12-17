@@ -1513,20 +1513,21 @@
       "kind": "action",
       "category": "network",
       "label": "Send Mail",
-      "description": "Sends a mail through a mail server, with text or HTML and attachments",
+      "description": "Sends a mail through a mail server (smtp) or Microsoft 365 (m365), with text or HTML and attachments",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the mail server (the name of a file \u003cname\u003e.connection.yaml)",
+            "description": "Connection of the mail server (the name of a file \u003cname\u003e.connection.yaml): smtp, or m365 to send through Microsoft Graph",
             "format": "runnel-connection",
             "examples": [
               "mail"
             ],
             "x-runnel-connection": [
-              "smtp"
+              "smtp",
+              "m365"
             ]
           },
           "from": {
@@ -1613,10 +1614,11 @@
           "description": "Size of the mail in bytes"
         }
       ],
-      "errors": "Fails when the mail has no sender or recipient, an address or attachment is invalid, the attachments are too large, the server cannot be reached within the timeout of the connection, refuses the sign-in or a recipient, or accepts no mail of this size.",
+      "errors": "Fails when the mail has no sender or recipient, an address or attachment is invalid, the attachments are too large, the server cannot be reached within the timeout of the connection, refuses the sign-in or a recipient, or accepts no mail of this size. With m365 also when the application may not send from the mailbox of the sender (Mail.Send); a timeout or a broken connection is not repeated, as the mail may have been sent. Use smtp for larger mails or a server outside Microsoft, m365 when SMTP AUTH is turned off in the tenant.",
       "limits": [
         "Attachments may be at most 25 MB together.",
-        "The timeout of the connection limits connecting and sending (default 1m)."
+        "With an m365 connection the whole mail may be at most 3 MB (Microsoft Graph takes 4 MB per request).",
+        "The timeout of the connection limits connecting and sending (smtp: default 1m, m365: default 15s)."
       ]
     },
     {
@@ -5313,7 +5315,7 @@
     {
       "type": "m365",
       "label": "Microsoft 365",
-      "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request",
+      "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request, mails for mail.send",
       "category": "network",
       "icon": "server",
       "schema": {
@@ -5366,9 +5368,17 @@
             ],
             "x-runnel-group": "Files"
           },
+          "from": {
+            "type": "string",
+            "description": "Sender of the mails of mail.send if the action names none, e.g. Reports \u003creports@contoso.com\u003e; the application sends from this mailbox (Mail.Send)",
+            "examples": [
+              "reports@contoso.com"
+            ],
+            "x-runnel-group": "Mail"
+          },
           "timeout": {
             "type": "string",
-            "description": "Longest time to get a token and find the library or OneDrive",
+            "description": "Longest time to get a token and find the library or OneDrive, or to send a mail",
             "format": "runnel-duration",
             "default": "15s",
             "x-runnel-group": "More"
@@ -5394,8 +5404,8 @@
         "additionalProperties": false
       },
       "example": "# sharepoint.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Document library of the finance site\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n  clientSecret: ${secret:m365-client-secret}\n  site: contoso.sharepoint.com/sites/finance\n  library: Documents\n",
-      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request is a full address, and when Microsoft Graph does not answer within timeout.",
-      "test": "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder. Nothing is written."
+      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request is a full address, when mail.send has no sender or the application may not send from its mailbox (Mail.Send), and when Microsoft Graph does not answer within timeout.",
+      "test": "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder. Nothing is written and no mail is sent, so the permission to send mails (Mail.Send) is not checked."
     },
     {
       "type": "postgres",

@@ -19,6 +19,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   `http.request` mit `m365` die Wurzel `connection`: `{{ connection.site }}` (die Site der Connection, z. B.
   `url: "{{ connection.site }}/drives"`) und `{{ connection.drive }}` (ihre Bibliothek bzw. das OneDrive von `user`);
   fehlt der Teil in der Connection, meldet `validate` das am Feld.
+- **Mail über Microsoft 365:** `mail.send` sendet auch über eine Connection vom Typ `m365` mit Microsoft Graph, z. B.
+  wenn SMTP AUTH im Tenant abgeschaltet ist; ein Workflow wechselt nur die Connection. Die Mail ist dieselbe wie über
+  `smtp` (Text und HTML, `cc`, `bcc`, Anhänge, Outputs `messageId`, `recipients`, `size`), höchstens 3 MB; der Absender
+  ist `from` der Action oder das neue Feld `from` der Connection, sonst meldet `validate` einen Fehler. Die App braucht
+  `Mail.Send`, am besten in Exchange Online auf die nötigen Postfächer beschränkt. Nach einer Zeitüberschreitung wird
+  nicht wiederholt; die Meldung sagt, dass die Mail eventuell gesendet wurde (#510).
 - **Trigger nach einem anderen Lauf:** Trigger-Dateien kennen den Typ `after` mit `with.workflow`
   bzw. `with.pipeline` (der Lauf, auf den der Trigger wartet) und `with.status` (`succeeded`, `failed`,
   `cancelled`). `runnel validate`, der Editor und der Server prüfen sie, auch auf Kreise zwischen solchen Triggern;

@@ -970,3 +970,30 @@ etwa bei zwei Environments mit derselben Connection. Ungenutzte Verbindungen sch
 Benutzer seiner `m365`-Connection beziehen, z. B. `url: "{{ connection.site }}/drives"` oder
 `url: "{{ connection.drive }}/root/children"`; ein Baustein wie `msgraph.libraries` braucht die Site so nicht noch
 einmal als Parameter. Einzelheiten im Nachtrag S95 zu [ADR 0006](0006-ausdruckssprache.md). Keine neue Grenze.
+
+## Nachtrag 2026-12-17 (S93): `mail.send` über die Connection `m365`
+
+- **Versand:** `mail.send` nimmt `connection=smtp|m365`. Mit `m365` geht die Mail als MIME an
+  `POST users/<absender>/sendMail` (Base64, `Content-Type: text/plain`). Die Nachricht baut derselbe Code wie bei `smtp`
+  (Text und HTML, `cc`, `bcc`, `replyTo`, Anhänge, eigene `Message-ID`); die Outputs `messageId`, `recipients` und
+  `size` bleiben gleich. Graph liest die Empfänger aus den Kopfzeilen, deshalb steht `Bcc` bei `m365` im Kopf; Exchange
+  entfernt ihn vor der Zustellung. Ob die Mail unter „Gesendete Elemente“ liegt, entscheidet Graph (kein
+  `saveToSentItems` bei MIME); zu prüfen im Testplan W79 (9).
+- **Absender:** neues Feld `from` an `m365` (Gruppe „Mail“), wie bei `smtp`. Das Postfach in der Adresse ist `from` der
+  Action, sonst `from` der Connection; ein Anzeigename geht in den MIME-Kopf. Fehlt beides, meldet `validate` einen
+  Fehler am Schritt.
+- **Grenze:** höchstens 3 MB je Mail (Graph nimmt 4 MB je Anfrage, Base64 macht die Mail ein Drittel größer); größere
+  Mails lehnt die Action vor dem Senden ab und verweist auf `smtp`. Entwurf mit Upload-Session bräuchte `Mail.ReadWrite`
+  und ist nicht Teil von S93.
+- **Wiederholen** nur bei 429 und 503 (dann hat Graph die Mail nicht angenommen), nicht bei 504, Zeitüberschreitung
+  oder abgebrochener Verbindung; die Meldung sagt dann, dass die Mail eventuell gesendet wurde
+  (`msgraph.Request.Once`). Zeitgrenze ist `timeout` der Connection (Standard 15 s).
+- **Test der Connection:** unverändert (nur Token bzw. Bibliothek); er prüft das Recht zum Senden nicht, die Hilfe sagt
+  das. Keine Testmail.
+- **Rechte:** Application Permission `Mail.Send`, in Exchange Online über **RBAC for Applications** auf bestimmte
+  Postfächer beschränkt (die ältere Application Access Policy geht auch). Ohne Beschränkung darf die App aus jedem
+  Postfach des Tenants senden – Eintrag im [Bedrohungsmodell](../BEDROHUNGSMODELL.md).
+- **`smtp` oder `m365`?** `m365`, wenn SMTP AUTH im Tenant abgeschaltet ist oder je Postfach freigeschaltet werden
+  müsste; `smtp` (mit `auth: oauth2`) für Mails über 3 MB und für Server außerhalb von Microsoft. Die Grenzen von
+  Exchange Online für den Versand gelten bei beiden.
+
