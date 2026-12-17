@@ -16,7 +16,7 @@ func TestDocsExamplesCompile(t *testing.T) {
 		if d.Example == "" {
 			continue
 		}
-		if _, err := Compile(d.Example, append(slices.Clone(RowRoots), "transform")); err != nil {
+		if _, err := Compile(d.Example, append(slices.Clone(RowRoots), "transform", ConnectionRoot)); err != nil {
 			t.Errorf("%s: example %s: %v", d.Name, d.Example, err)
 		}
 		if d.Signature != "" && !strings.HasPrefix(d.Signature, d.Name+"(") {
@@ -32,7 +32,7 @@ func TestDocsComplete(t *testing.T) {
 	for _, r := range Roots {
 		roots = append(roots, r.Name)
 	}
-	want := append(slices.Clone(RowRoots), "transform")
+	want := append(slices.Clone(RowRoots), "transform", ConnectionRoot)
 	if !slices.Equal(slices.Sorted(slices.Values(roots)), slices.Sorted(slices.Values(want))) {
 		t.Errorf("roots %v, want %v", roots, want)
 	}

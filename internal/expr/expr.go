@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -60,6 +61,10 @@ var CompositeRowRoots = append(append([]string(nil), CompositeActionRoots...), "
 // trigger (the run that started an after trigger, ADR 0035) and transform, the id and
 // type of the transform itself (S78).
 var TransformRoots = []string{"vars", "params", "env", "run", "trigger", "transform"}
+
+// ConnectionRoot is the name of the connection of an action in its configuration (S95):
+// only in http.request with an m365 connection, not in the field connection itself.
+const ConnectionRoot = "connection"
 
 // TriggerParamRoots are the names an expression in the params of an after trigger can
 // refer to (ADR 0035): trigger, the run that started it.
@@ -473,6 +478,58 @@ func (t *Template) Members(root string) []string {
 func (t *Template) Uses(root string) bool {
 	names, only := t.OnlyMembers(root)
 	return !only || len(names) > 0
+}
+
+// anyRoots are all names an expression can refer to anywhere; RootUse compiles with them,
+// since it only looks for one root and leaves the check of the others to the file.
+var anyRoots = func() []string {
+	var all []string
+	for _, list := range [][]string{RowRoots, CompositeRowRoots, RecordRoots, {ConnectionRoot}} {
+		for _, r := range list {
+			if !slices.Contains(all, r) {
+				all = append(all, r)
+			}
+		}
+	}
+	return all
+}()
+
+// RootUse looks for root in the {{ … }} expressions of v, a text or a map or list of texts
+// (e.g. the configuration of an action): the names used after it (root.site), and whether
+// it is used in another way (root[name], len(root)), which may need any of them.
+func RootUse(v any, root string) (names []string, other bool) {
+	switch v := v.(type) {
+	case string:
+		if !Contains(v) {
+			return nil, false
+		}
+		t, err := Compile(v, anyRoots)
+		if err != nil {
+			return nil, false // reported by the check of the file
+		}
+		names, only := t.OnlyMembers(root)
+		return names, !only
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(v)) {
+			n, o := RootUse(v[k], root)
+			names, other = appendNew(names, n), other || o
+		}
+	case []any:
+		for _, e := range v {
+			n, o := RootUse(e, root)
+			names, other = appendNew(names, n), other || o
+		}
+	}
+	return names, other
+}
+
+func appendNew(list, add []string) []string {
+	for _, s := range add {
+		if !slices.Contains(list, s) {
+			list = append(list, s)
+		}
+	}
+	return list
 }
 
 // OnlyMembers is like Members, but also reports whether the expressions use root only

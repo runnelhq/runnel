@@ -1,10 +1,13 @@
 package connections
 
 import (
+	"maps"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/runnelhq/runnel/internal/connection"
+	"github.com/runnelhq/runnel/internal/expr"
 )
 
 // TypeM365 is the connection type of Microsoft 365 through Microsoft Graph: a document
@@ -48,15 +51,54 @@ func m365Use(step string, conn, with map[string]any) []connection.Problem {
 			return []connection.Problem{{Field: "connection", Message: "the connection names no library: transfer actions need site (SharePoint) or user (OneDrive) in it"}}
 		}
 	case step == "http.request":
+		problems := graphRefs(conn, with)
 		raw := text(with, "url")
 		if strings.Contains(raw, "{{") || strings.Contains(raw, "${") {
-			return nil
+			return problems
 		}
 		if u, err := url.Parse(raw); err == nil && (u.IsAbs() || u.Host != "") {
-			return []connection.Problem{{Field: "url", Error: true, Message: "with an m365 connection, url is a path relative to Microsoft Graph, e.g. sites/contoso.sharepoint.com:/sites/finance:/drives, not a full address"}}
+			problems = append(problems, connection.Problem{Field: "url", Error: true, Message: "with an m365 connection, url is a path relative to Microsoft Graph, e.g. sites/contoso.sharepoint.com:/sites/finance:/drives, not a full address"})
 		}
+		return problems
 	}
 	return nil
+}
+
+// graphRefs checks connection.site and connection.drive in the fields of http.request
+// (S95) against the parts the connection has.
+func graphRefs(conn, with map[string]any) []connection.Problem {
+	site, user := text(conn, "site") != "", text(conn, "user") != ""
+	var problems []connection.Problem
+	for _, field := range slices.Sorted(maps.Keys(with)) {
+		if field == "connection" {
+			continue
+		}
+		names, _ := expr.RootUse(with[field], expr.ConnectionRoot)
+		switch {
+		case slices.Contains(names, "site") && !site:
+			problems = append(problems, connection.Problem{Field: field, Error: true, Message: "connection.site: the connection has no site"})
+		case slices.Contains(names, "drive") && !site && !user:
+			problems = append(problems, connection.Problem{Field: field, Error: true, Message: "connection.drive: the connection has neither site nor user"})
+		}
+	}
+	return problems
+}
+
+// otherRefs reports connection.… in the fields of http.request with a connection of
+// another type than m365 (S95).
+func otherRefs(typ string) func(step string, conn, with map[string]any) []connection.Problem {
+	return func(step string, _, with map[string]any) []connection.Problem {
+		if step != "http.request" {
+			return nil
+		}
+		var problems []connection.Problem
+		for _, field := range slices.Sorted(maps.Keys(with)) {
+			if names, other := expr.RootUse(with[field], expr.ConnectionRoot); field != "connection" && (len(names) > 0 || other) {
+				problems = append(problems, connection.Problem{Field: field, Error: true, Message: "connection is only available with a connection of type m365, not " + typ})
+			}
+		}
+		return problems
+	}
 }
 
 // text returns a field as trimmed text; empty if it is missing or no text.

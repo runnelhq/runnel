@@ -135,6 +135,11 @@ links:
 		{graph, "transfer.list", "folder: /", `w.workflow.yaml:9:19: warning: action "step": connection "app": the connection names no library: transfer actions need site (SharePoint) or user (OneDrive) in it`},
 		{graph + "  site: contoso.sharepoint.com/sites/finance\n", "transfer.list", "folder: /", ""},
 		{graph + "  user: ${M365_USER}\n", "transfer.list", "folder: /", ""},
+		{graph, "http.request", "url: \"{{ connection.site }}/drives\"", `w.workflow.yaml:10:12: action "step": connection "app": connection.site: the connection has no site`},
+		{graph, "http.request", "url: \"{{ connection.drive }}/root\"", `connection.drive: the connection has neither site nor user`},
+		{graph + "  user: a@contoso.com\n", "http.request", "url: \"{{ connection.drive }}/root\"", ""},
+		{graph + "  site: contoso.sharepoint.com/sites/finance\n", "http.request", "url: \"{{ connection.site }}/drives\"", ""},
+		{"kind: Connection\napiVersion: runnel/v1\ntype: http\nwith:\n  baseUrl: https://api.example.com/\n", "http.request", "url: \"{{ connection.site }}\"", `connection is only available with a connection of type m365, not http`},
 	} {
 		dir := dbProject(t, c.conn)
 		p, err := model.LoadProject(dir)

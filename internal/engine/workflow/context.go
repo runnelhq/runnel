@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -147,7 +148,8 @@ func (r *Runner) template(text string) (*expr.Template, error) {
 		return t.(*expr.Template), nil
 	}
 	_, roots := r.opts.roots()
-	t, err := expr.Compile(text, roots) // row is checked when the file is read
+	// row and connection are checked when the file is read (S24b, S95).
+	t, err := expr.Compile(text, append(slices.Clone(roots), expr.ConnectionRoot))
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +244,14 @@ func (r *Runner) evalWith(ctx context.Context, a *model.Action, scope *vars.Scop
 	kinds := withKinds{map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}}
 	kinds.fill(r, a.Type)
 	out := make(map[string]any, len(a.With))
+	values, err := r.connectionValues(ctx, a, &kinds, scope, values, out)
+	if err != nil {
+		return nil, err
+	}
 	for k, v := range a.With {
+		if _, done := out[k]; done {
+			continue
+		}
 		e, err := r.evalField(ctx, &kinds, k, v, scope, values)
 		if err != nil {
 			return nil, err
@@ -250,6 +259,42 @@ func (r *Runner) evalWith(ctx context.Context, a *model.Action, scope *vars.Scop
 		out[k] = e
 	}
 	return out, nil
+}
+
+// connectionValues adds the root connection to values for the other fields of an action
+// that uses it (S95): with.connection is evaluated first (into out), the connection
+// resolved and its values asked from the action type.
+func (r *Runner) connectionValues(ctx context.Context, a *model.Action, kinds *withKinds, scope *vars.Scope, values, out map[string]any) (map[string]any, error) {
+	def, ok := r.opts.Registry.Lookup(a.Type)
+	if !ok || def.ConnectionValues == nil {
+		return values, nil
+	}
+	rest := maps.Clone(a.With)
+	delete(rest, "connection")
+	names, other := expr.RootUse(rest, expr.ConnectionRoot)
+	if len(names) == 0 && !other {
+		return values, nil
+	}
+	field, err := r.evalField(ctx, kinds, "connection", a.With["connection"], scope, values)
+	if err != nil {
+		return nil, err
+	}
+	out["connection"] = field
+	name, _ := field.(string)
+	if name == "" || r.opts.Connections == nil {
+		return nil, errors.New("connection: expressions with connection need a connection under with.connection")
+	}
+	conn, err := r.opts.Connections(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	v, err := def.ConnectionValues(ctx, conn, func(n string) bool { return other || slices.Contains(names, n) })
+	if err != nil {
+		return nil, err
+	}
+	values = maps.Clone(values)
+	values[expr.ConnectionRoot] = v
+	return values, nil
 }
 
 // evalField evaluates the field k of with by its kind; errors name the field.

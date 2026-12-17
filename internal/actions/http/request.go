@@ -32,14 +32,15 @@ import (
 // limited in size and time; headers are never written to the log, since they often
 // hold tokens. Output: status, headers and body of the answer.
 var requestDefinition = action.Definition{
-	Type:        "http.request",
-	Category:    action.CategoryNetwork,
-	Reach:       action.Outside,
-	Label:       "HTTP Request",
-	Description: "Sends an HTTP request, e.g. to a REST API; output: status, headers and body of the answer",
-	Example:     "connection: shop-api\nurl: orders\nquery:\n  status: open\n",
-	Config:      requestAction{},
-	New:         newRequest,
+	Type:             "http.request",
+	Category:         action.CategoryNetwork,
+	Reach:            action.Outside,
+	Label:            "HTTP Request",
+	Description:      "Sends an HTTP request, e.g. to a REST API; output: status, headers and body of the answer",
+	Example:          "connection: shop-api\nurl: orders\nquery:\n  status: open\n",
+	Config:           requestAction{},
+	New:              newRequest,
+	ConnectionValues: connectionValues,
 	Reference: action.Reference{
 		Outputs: []action.OutputField{
 			{Name: "output.status", Type: "integer", Description: "HTTP status of the answer (the last one with paginate)"},

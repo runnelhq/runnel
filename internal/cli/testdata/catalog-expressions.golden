@@ -1,15 +1,16 @@
 names
-  params     map  Parameters of the workflow, with their declared type
-  vars       map  All variables of the run as text: parameters, project, environment
-  env        map  Environment variables of the operating system
-  run        map  The current run
-  action     map  The action the expression belongs to (with, forEach); in workflows, not in link conditions, defaults or outputs
-  transform  map  The transform the expression belongs to; in pipelines, the same for all copies
-  result     map  Result of the action the link starts from: in link conditions; in the configuration of an action, the result of the action whose link started it (with several incoming links the one that finished last, so use results there)
-  results    map  Results of the actions that have run, by action id
-  row        any  The current entry of forEach; only in actions with forEach
-  request    map  The request of the caller of an http trigger; nil if the run was not started by one
-  trigger    map  What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; nil if the run was started otherwise; in workflows, pipelines and the params of after triggers
+  params      map  Parameters of the workflow, with their declared type
+  vars        map  All variables of the run as text: parameters, project, environment
+  env         map  Environment variables of the operating system
+  run         map  The current run
+  action      map  The action the expression belongs to (with, forEach); in workflows, not in link conditions, defaults or outputs
+  transform   map  The transform the expression belongs to; in pipelines, the same for all copies
+  result      map  Result of the action the link starts from: in link conditions; in the configuration of an action, the result of the action whose link started it (with several incoming links the one that finished last, so use results there)
+  results     map  Results of the actions that have run, by action id
+  row         any  The current entry of forEach; only in actions with forEach
+  request     map  The request of the caller of an http trigger; nil if the run was not started by one
+  connection  map  The connection of the action, as addresses relative to Microsoft Graph: only in http.request with a connection of type m365, not in its field connection
+  trigger     map  What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; nil if the run was started otherwise; in workflows, pipelines and the params of after triggers
 functions / Date
   today()                    date     Today, 00:00 local time
   now()                      date     The current date and time

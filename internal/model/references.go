@@ -25,6 +25,10 @@ var simpleKey = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // the code, e.g. a template literal of JavaScript, not references or expressions.
 var CodeFields = map[string][]string{"core.script": {"script", "init", "end"}}
 
+// ConnectionRootTypes are the action types whose configuration may use the root
+// connection in expressions (S95), except in the field connection itself.
+var ConnectionRootTypes = map[string]bool{"http.request": true}
+
 // codePaths returns the paths of the fields with code in the actions and transforms of
 // a document.
 func codePaths(body ast.Node) map[string]bool {

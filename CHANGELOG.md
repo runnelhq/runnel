@@ -15,7 +15,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   mit `@odata.nextLink` bleiben auf dem Host von Graph. Eine Connection nur für solche Abfragen braucht `tenant`,
   `clientId` und `clientSecret`; ohne `site` und `user` warnt `validate` jetzt an den `transfer.*`-Schritten statt an
   der Connection, und „Test connection“ prüft dann nur das Token. Beispiel:
-  `examples/transfer/workflows/sharepoint-libraries.workflow.yaml` (#549).
+  `examples/transfer/workflows/sharepoint-libraries.workflow.yaml` (#549). Seit #550 kennen Ausdrücke in
+  `http.request` mit `m365` die Wurzel `connection`: `{{ connection.site }}` (die Site der Connection, z. B.
+  `url: "{{ connection.site }}/drives"`) und `{{ connection.drive }}` (ihre Bibliothek bzw. das OneDrive von `user`);
+  fehlt der Teil in der Connection, meldet `validate` das am Feld.
 - **Trigger nach einem anderen Lauf:** Trigger-Dateien kennen den Typ `after` mit `with.workflow`
   bzw. `with.pipeline` (der Lauf, auf den der Trigger wartet) und `with.status` (`succeeded`, `failed`,
   `cancelled`). `runnel validate`, der Editor und der Server prüfen sie, auch auf Kreise zwischen solchen Triggern;

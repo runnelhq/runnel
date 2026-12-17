@@ -27,6 +27,7 @@ var httpDefinition = connection.Definition{
 		"Requests to another host than that of baseUrl are refused, so that the sign-in goes nowhere else.",
 	Test: "Sends GET to baseUrl with the headers and the sign-in of the connection (with oauth2 after getting a token). " +
 		"Any answer counts as reached, except 401 and 403: the API refused the sign-in.",
+	Use: otherRefs(TypeHTTP),
 	Warn: func(with map[string]any) map[string]string {
 		base, _ := with["baseUrl"].(string)
 		if u, err := url.Parse(base); err == nil && u.Scheme == "http" && !httpx.IsLoopback(u.Host) {
