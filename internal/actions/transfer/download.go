@@ -16,6 +16,7 @@ import (
 	"github.com/runnelhq/runnel/internal/fileops"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/actions/file"
 	"github.com/runnelhq/runnel/internal/format"
 	"github.com/runnelhq/runnel/internal/paths"
 )
@@ -137,8 +138,7 @@ func (a *downloadAction) targets(ctx context.Context, s *session) ([]pair, error
 			return nil, fmt.Errorf("%q disappeared from the server", src)
 		}
 	}
-	endsWithSeparator := strings.HasSuffix(a.Target, "/") || strings.HasSuffix(a.Target, string(filepath.Separator))
-	intoFolder := fileops.HasWildcard(a.Source) || endsWithSeparator || isFolder(target) && !infos[0].IsDir()
+	intoFolder := fileops.HasWildcard(a.Source) || file.EndsWithSeparator(a.Target) || file.IsFolder(target) && !infos[0].IsDir()
 	pairs := make([]pair, len(sources))
 	for i, src := range sources {
 		dst := target

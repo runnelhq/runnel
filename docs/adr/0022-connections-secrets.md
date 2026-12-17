@@ -1035,3 +1035,21 @@ Kern. `file.Match`, `file.NameMatches` und `file.ErrNoFolder` bleiben für `arch
 Transform. Ausgaben und Meldungen sind gleich. Nur der Fehler eines unlesbaren Ordners beim Auflisten heißt jetzt
 „cannot read folder …“ wie bei `transfer.list`. `file.copy`, `file.move` und `file.delete` folgen mit #741.
 
+## Nachtrag 2026-12-17 (Q-FileFS d, #741): Kopieren, Verschieben und Löschen über den Kern
+
+`file.copy`, `file.move` und `file.delete` laufen über den Kern. Ziele und Konflikte prüft `fileops.Targets` für
+Kopieren und Verschieben (Parameter `verb`: Ein Ordner wird beim Kopieren in einen vorhandenen Ordner übernommen, beim
+Verschieben ist das ein Konflikt). Was sich wie bisher verhält:
+
+- **Links:** Ein Pfad ohne Muster zählt, wenn er als Ziel des Links besteht. Einträge eines Ordners zählen auch als
+  defekte Links. Gelöscht wird ein Link selbst, nie sein Ziel.
+- **Gleiche Datei:** Dieselbe Datei erkennt ein Dateisystem mit `fileops.SameFiler` (lokal `os.SameFile`).
+- **In sich selbst verschieben:** erkannt mit `filepath.Rel`.
+- **Ziel-Ordner:** Er darf mit `/` oder `\` enden.
+- **Andere Laufwerke und Freigaben:** Scheitert das Umbenennen, kopiert `file.move` und löscht danach die Quelle.
+- **Lokale Namen:** Sie prüft der Kern nicht als „unsichere Namen vom Server“.
+
+Lokale Dateien schreiben `file.copy` und `transfer.download` gemeinsam über `file.Dest`: über eine temporäre Datei im
+Ziel-Ordner, mit `ifExists` und der Zeit der Änderung. `transfer.upload` und `transfer.download` nutzen `file.Match`,
+`file.IsFolder`, `file.HasWildcard` und `file.EndsWithSeparator`. Damit ist Q-FileFS (#511) erledigt.
+

@@ -108,7 +108,7 @@ func (a *uploadAction) targets(s *session, sources []string) ([][2]string, error
 	if err != nil {
 		return nil, err
 	}
-	intoFolder := localWildcard(a.Source) || strings.HasSuffix(target, "/") || info != nil && info.IsDir() && !isFolder(sources[0])
+	intoFolder := file.HasWildcard(a.Source) || strings.HasSuffix(target, "/") || info != nil && info.IsDir() && !file.IsFolder(sources[0])
 	pairs := make([][2]string, len(sources))
 	for i, src := range sources {
 		dst := target
@@ -123,7 +123,7 @@ func (a *uploadAction) targets(s *session, sources []string) ([][2]string, error
 		if existing == nil {
 			continue
 		}
-		srcIsFolder := isFolder(src)
+		srcIsFolder := file.IsFolder(src)
 		switch {
 		case existing.IsDir() && !srcIsFolder:
 			return nil, fmt.Errorf("cannot upload %q: %q already exists as a folder on the server", src, dst)
@@ -185,10 +185,4 @@ func (a *uploadAction) upload(ctx context.Context, s *session, timeout time.Dura
 		return err
 	})
 	return written, err
-}
-
-// isFolder reports whether a local path is an existing folder.
-func isFolder(p string) bool {
-	info, err := os.Stat(p)
-	return err == nil && info.IsDir()
 }

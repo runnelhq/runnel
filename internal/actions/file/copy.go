@@ -40,17 +40,14 @@ func (a *copyAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 	if err := ctx.Err(); err != nil {
 		return action.Result{}, err
 	}
-	pairs, err := a.targets(ctx)
-	if err == nil {
-		err = a.check(pairs, "copy")
-	}
+	pairs, err := a.targets(ctx, local(), "copy")
 	if err != nil {
 		return action.Result{}, err
 	}
 	var written []string
 	for _, p := range pairs {
-		ec.Logf(slog.LevelDebug, "copying %s to %s", p[0], p[1])
-		files, err := copyPath(ctx, p[0], p[1], a.IfExists)
+		ec.Logf(slog.LevelDebug, "copying %s to %s", p.From, p.To)
+		files, err := copyPath(ctx, p.From, p.To, a.IfExists)
 		written = append(written, files...)
 		if err != nil {
 			return action.Result{Output: list(written)}, err

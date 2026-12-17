@@ -109,10 +109,10 @@ func TestMoveAndRemove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tr.Targets(found, "in/*.csv", "done", ""); err == nil {
+	if _, err := tr.Targets(found, "in/*.csv", "done", "", "move"); err == nil {
 		t.Error("existing target accepted without ifExists")
 	}
-	pairs, err := tr.Targets(found, "in/*.csv", "done", "skip")
+	pairs, err := tr.Targets(found, "in/*.csv", "done", "skip", "move")
 	if err != nil || len(pairs) != 2 || pairs[0].To != "done/a.csv" {
 		t.Fatalf("Targets: %v %v", pairs, err)
 	}
@@ -170,7 +170,7 @@ func TestOSPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A target ending with the separator of the system is a folder.
-	pairs, err := tr.Targets(found, filepath.Join(in, "a.csv"), filepath.Join(root, "out")+string(filepath.Separator), "")
+	pairs, err := tr.Targets(found, filepath.Join(in, "a.csv"), filepath.Join(root, "out")+string(filepath.Separator), "", "move")
 	if want := filepath.Join(root, "out", "a.csv"); err != nil || pairs[0].To != want {
 		t.Fatalf("Targets = %v %v, want %s", pairs, err, want)
 	}

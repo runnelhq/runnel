@@ -5,8 +5,9 @@
 // on Windows they match regardless of upper and lower case, like in Explorer. Relative
 // paths refer to the project folder (ADR 0020, package paths). Each action lives in a file of its
 // own (<name>.go) with its tests next to it; Register lists all of them (ADR 0013).
-// file.exists, file.wait, file.mkdir and Walk (file.list) use the shared core of the file
-// actions (internal/fileops) over the local file system (local.go).
+// The actions find, list, create, copy, move and delete through the shared core of the
+// file actions (internal/fileops) over the local file system (local.go); Dest writes a
+// local file via a temporary file (also for transfer.download).
 package file
 
 import (
@@ -20,51 +21,27 @@ import (
 	"strings"
 	"time"
 
+	"github.com/runnelhq/runnel/internal/fileops"
 	"github.com/runnelhq/runnel/internal/paths"
 )
+
+// HasWildcard reports whether the last element of a local path contains wildcards (also
+// for transfer.upload).
+func HasWildcard(path string) bool { return hasWildcard(path) }
 
 // hasWildcard reports whether the last element of a path contains wildcards.
 func hasWildcard(path string) bool {
 	return strings.ContainsAny(filepath.Base(path), "*?[")
 }
 
-// match returns the existing files and folders a path stands for: the path itself, or
-// the entries of its folder whose names match the wildcards of its last element. The
-// result is sorted; a missing path or folder gives no matches and no error.
+// match returns the existing files and folders a path stands for (find).
 func match(path string) ([]string, error) {
-	if path == "" {
-		return nil, errors.New("no path given")
+	found, err := find(local(), path)
+	out := make([]string, len(found))
+	for i, e := range found {
+		out[i] = e.Path
 	}
-	if !hasWildcard(path) {
-		if _, err := os.Stat(path); err != nil {
-			if errors.Is(err, fs.ErrNotExist) {
-				return nil, nil
-			}
-			return nil, fmt.Errorf("cannot read %q: %w", path, plain(err))
-		}
-		return []string{path}, nil
-	}
-	dir, pattern := filepath.Split(path)
-	if dir == "" {
-		dir = "."
-	}
-	if _, err := filepath.Match(pattern, ""); err != nil {
-		return nil, fmt.Errorf("invalid wildcard pattern %q", pattern)
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("cannot read folder %q: %w", dir, plain(err))
-	}
-	var out []string
-	for _, e := range entries {
-		if nameMatches(pattern, e.Name()) {
-			out = append(out, filepath.Join(dir, e.Name()))
-		}
-	}
-	return out, nil
+	return out, err
 }
 
 // Match is match for other namespaces (archive.create): the files and folders a path
@@ -98,11 +75,18 @@ func list(paths []string) []any {
 	return out
 }
 
+// IsFolder reports whether a local path is an existing folder (also for transfer.*).
+func IsFolder(path string) bool { return isFolder(path) }
+
 // isFolder reports whether a path is an existing folder.
 func isFolder(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
 }
+
+// EndsWithSeparator reports whether a local path ends with \ or /, i.e. names a folder
+// (also for transfer.download).
+func EndsWithSeparator(path string) bool { return endsWithSeparator(path) }
 
 // endsWithSeparator reports whether a path ends with \ or /, i.e. names a folder.
 func endsWithSeparator(path string) bool {
@@ -117,7 +101,7 @@ type transfer struct {
 }
 
 // errSkipped marks a file that exists in the target and is skipped (ifExists: skip).
-var errSkipped = errors.New("skipped")
+var errSkipped = fileops.ErrSkipped
 
 // checkIfExists checks the value of ifExists of file.copy and file.move.
 func (t *transfer) checkIfExists() error {
@@ -131,60 +115,26 @@ func (t *transfer) checkIfExists() error {
 	return fmt.Errorf("invalid ifExists %q (expected replace, skip or fail)", t.IfExists)
 }
 
-// targets pairs each source with its destination. Several sources (wildcards) and paths
-// ending with \ go into the target folder; a single file or folder becomes the target.
-func (t *transfer) targets(ctx context.Context) ([][2]string, error) {
+// targets pairs each source with its destination through the shared core (verb copy or
+// move): several sources (wildcards) and targets ending with \ or / go into the target
+// folder; a single file or folder becomes the target. Existing targets are reported before
+// anything is copied or moved, so that a conflict does not leave a half-done transfer.
+func (t *transfer) targets(ctx context.Context, tree *fileops.Tree, verb string) ([]fileops.MovePair, error) {
 	if t.Target == "" {
 		return nil, errors.New("no target given")
 	}
 	target := paths.Resolve(ctx, t.Target)
-	sources, err := match(paths.Resolve(ctx, t.Source))
+	if endsWithSeparator(t.Target) && !endsWithSeparator(target) {
+		target += string(filepath.Separator) // paths.Resolve cleans it away
+	}
+	found, err := find(tree, paths.Resolve(ctx, t.Source))
 	if err != nil {
 		return nil, err
 	}
-	if len(sources) == 0 {
+	if len(found) == 0 {
 		return nil, fmt.Errorf("no file or folder matches %q", t.Source)
 	}
-	intoFolder := hasWildcard(t.Source) || endsWithSeparator(t.Target) || isFolder(target) && !isFolder(sources[0])
-	pairs := make([][2]string, len(sources))
-	for i, s := range sources {
-		dst := target
-		if intoFolder {
-			dst = filepath.Join(target, filepath.Base(s))
-		}
-		if sameFile(s, dst) {
-			return nil, fmt.Errorf("%q and %q are the same", s, dst)
-		}
-		pairs[i] = [2]string{s, dst}
-	}
-	return pairs, nil
-}
-
-// check reports existing targets before anything is copied or moved, so that a conflict
-// does not leave a half-done transfer behind. verb is "copy" or "move".
-func (t *transfer) check(pairs [][2]string, verb string) error {
-	for _, p := range pairs {
-		info, err := os.Stat(p[1])
-		if err != nil {
-			continue
-		}
-		srcIsFolder := isFolder(p[0])
-		switch {
-		case info.IsDir() && (!srcIsFolder || verb == "move"):
-			return fmt.Errorf("cannot %s %q: %q already exists as a folder", verb, p[0], p[1])
-		case !info.IsDir() && srcIsFolder:
-			return fmt.Errorf("cannot %s %q: a file %q exists", verb, p[0], p[1])
-		case !info.IsDir() && (t.IfExists == "" || t.IfExists == "fail"):
-			return fmt.Errorf("cannot %s %q: %q already exists (set ifExists: replace or skip)", verb, p[0], p[1])
-		}
-	}
-	return nil
-}
-
-func sameFile(a, b string) bool {
-	ia, err1 := os.Stat(a)
-	ib, err2 := os.Stat(b)
-	return err1 == nil && err2 == nil && os.SameFile(ia, ib)
+	return tree.Targets(found, t.Source, target, t.IfExists, verb)
 }
 
 // copyPath copies a file, or a folder with everything in it; it returns the files written.
@@ -245,52 +195,25 @@ func within(path, dir string) bool {
 
 // copyFile copies one file via a temporary file, keeps its modification time and
 // stops between blocks when the run is cancelled.
-func copyFile(ctx context.Context, src, dst string, info fs.FileInfo, ifExists string) (err error) {
+func copyFile(ctx context.Context, src, dst string, info fs.FileInfo, ifExists string) error {
 	if !info.Mode().IsRegular() {
 		return fmt.Errorf("cannot copy %q: not a regular file", src)
 	}
-	if t, err := os.Stat(dst); err == nil {
-		switch {
-		case t.IsDir():
-			return fmt.Errorf("cannot copy %q to %q: a folder with this name exists", src, dst)
-		case ifExists == "skip":
-			return errSkipped
-		case ifExists != "replace":
-			return fmt.Errorf("cannot copy %q: %q already exists (set ifExists: replace or skip)", src, dst)
-		}
-	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return fmt.Errorf("cannot create folder %q: %w", filepath.Dir(dst), plain(err))
-	}
-	in, err := os.Open(src)
-	if err != nil {
-		return fmt.Errorf("cannot open %q: %w", src, plain(err))
-	}
-	defer func() { _ = in.Close() }()
-	tmp, err := os.CreateTemp(filepath.Dir(dst), "."+filepath.Base(dst)+".*.tmp")
-	if err != nil {
-		return fmt.Errorf("cannot write to %q: %w", filepath.Dir(dst), plain(err))
-	}
-	defer func() {
+	d := Dest{Path: dst, IfExists: ifExists, Verb: "copy", Source: src, Modified: info.ModTime()}
+	return d.Write(func(w io.Writer) error {
+		in, err := os.Open(src)
 		if err != nil {
-			_ = tmp.Close()
-			_ = os.Remove(tmp.Name())
+			return fmt.Errorf("cannot open %q: %w", src, plain(err))
 		}
-	}()
-	if _, err = io.Copy(tmp, ctxReader{ctx, in}); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
+		defer func() { _ = in.Close() }()
+		if _, err := io.Copy(w, ctxReader{ctx, in}); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return fmt.Errorf("cannot copy %q to %q: %w", src, dst, plain(err))
 		}
-		return fmt.Errorf("cannot copy %q to %q: %w", src, dst, plain(err))
-	}
-	if err = tmp.Close(); err != nil {
-		return fmt.Errorf("cannot write %q: %w", dst, plain(err))
-	}
-	_ = os.Chtimes(tmp.Name(), info.ModTime(), info.ModTime())
-	if err = os.Rename(tmp.Name(), dst); err != nil {
-		return fmt.Errorf("cannot write %q: %w", dst, plain(err))
-	}
-	return nil
+		return nil
+	})
 }
 
 // ctxReader stops reading when the context is cancelled.
