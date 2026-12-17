@@ -1,0 +1,41 @@
+# Lists the document libraries of a SharePoint site with http.request and the connection
+# sharepoint (S94): an m365 connection also serves requests to Microsoft Graph, its url is
+# relative to Graph. site and library of the connection do not limit such requests; the
+# permissions of the application do (Sites.Selected: only the sites granted to it).
+#   runnel run -v examples/transfer/workflows/sharepoint-libraries.workflow.yaml
+#   runnel run -v --param SITE=contoso.sharepoint.com:/sites/sales: examples/transfer/workflows/sharepoint-libraries.workflow.yaml
+# The output LIBRARIES has name, address and ID of each library, e.g. for library: of a
+# connection.
+kind: Workflow
+apiVersion: runnel/v1
+parameters:
+  - name: SITE
+    type: string
+    description: "Site as Graph names it (host:/path:), e.g. contoso.sharepoint.com:/sites/finance:"
+    default: "contoso.sharepoint.com:/sites/finance:"
+outputs:
+  - name: LIBRARIES
+    value: "{{ results.libraries.output.items }}"
+actions:
+  - id: start
+    type: core.start
+  - id: libraries
+    type: http.request
+    with:
+      connection: sharepoint
+      url: sites/{{ params.SITE }}/drives
+      query:
+        $select: id,name,webUrl
+      paginate:
+        style: url
+        items: value
+        next: "@odata.nextLink"
+  - id: show
+    type: core.log
+    with:
+      message: |-
+        Document libraries of {{ params.SITE }} ({{ results.libraries.output.count }}):
+        {{ join(map(results.libraries.output.items, #.name + " (" + #.webUrl + ")"), "\n") }}
+links:
+  - { from: start, to: libraries }
+  - { from: libraries, to: show }

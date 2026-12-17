@@ -7,19 +7,15 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/connection"
-	"github.com/runnelhq/runnel/internal/connections"
 )
 
 // Check sends GET to the base address of an http connection with its headers and
 // sign-in (test of a connection in the editor, S39c1). Any answer means the API was
 // reached; 401 and 403 mean the sign-in was refused.
 func Check(ctx context.Context, c connection.Resolved) (string, error) {
-	p := &api{name: c.Name}
-	if err := connections.Builtin().Decode(c, &p.cfg); err != nil {
+	p, err := open(c)
+	if err != nil {
 		return "", err
-	}
-	if err := p.check(); err != nil {
-		return "", fmt.Errorf("connection %s: %w", c.Name, err)
 	}
 	a := &requestAction{Method: http.MethodGet}
 	retries := 0

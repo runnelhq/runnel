@@ -1,13 +1,15 @@
 package connections
 
 import (
+	"net/url"
 	"strings"
 
 	"github.com/runnelhq/runnel/internal/connection"
 )
 
 // TypeM365 is the connection type of Microsoft 365 through Microsoft Graph: a document
-// library in SharePoint Online or the OneDrive of a user, for transfer.* (S92).
+// library in SharePoint Online or the OneDrive of a user for transfer.* (S92), and
+// requests of http.request to Graph (S94).
 const TypeM365 = "m365"
 
 var m365Definition = connection.Definition{
@@ -15,7 +17,7 @@ var m365Definition = connection.Definition{
 	Label:       "Microsoft 365",
 	Category:    connection.CategoryNetwork,
 	Icon:        "server",
-	Description: "SharePoint Online or OneDrive through Microsoft Graph, signed in as an application",
+	Description: "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request",
 	Config:      M365{},
 	Example: example("sharepoint", "Document library of the finance site", TypeM365,
 		"  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n"+
@@ -23,21 +25,44 @@ var m365Definition = connection.Definition{
 			"  library: Documents\n"),
 	Errors: "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application " +
 		"has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), " +
-		"when the site, the library or the user does not exist, when both or neither of site and user are set, and " +
+		"when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request is a full address, and " +
 		"when Microsoft Graph does not answer within timeout.",
-	Test: "Gets a token, finds the document library of site (or the OneDrive of user) and lists its top folder. " +
+	Test: "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder. " +
 		"Nothing is written.",
 	Warn: func(with map[string]any) map[string]string {
-		site, _ := with["site"].(string)
-		user, _ := with["user"].(string)
-		switch {
-		case strings.TrimSpace(site) == "" && strings.TrimSpace(user) == "":
-			return map[string]string{"site": "transfer actions need site (SharePoint) or user (OneDrive)"}
-		case strings.TrimSpace(site) != "" && strings.TrimSpace(user) != "":
+		if text(with, "site") != "" && text(with, "user") != "" {
 			return map[string]string{"user": "set either site or user; transfer actions cannot use both"}
 		}
 		return nil
 	},
+	Use: m365Use,
+}
+
+// m365Use checks a step that uses an m365 connection (S94): transfer actions need a
+// library (site or user); http.request takes only addresses relative to Microsoft Graph,
+// so that its token goes nowhere else.
+func m365Use(step string, conn, with map[string]any) []connection.Problem {
+	switch {
+	case strings.HasPrefix(step, "transfer."):
+		if text(conn, "site") == "" && text(conn, "user") == "" {
+			return []connection.Problem{{Field: "connection", Message: "the connection names no library: transfer actions need site (SharePoint) or user (OneDrive) in it"}}
+		}
+	case step == "http.request":
+		raw := text(with, "url")
+		if strings.Contains(raw, "{{") || strings.Contains(raw, "${") {
+			return nil
+		}
+		if u, err := url.Parse(raw); err == nil && (u.IsAbs() || u.Host != "") {
+			return []connection.Problem{{Field: "url", Error: true, Message: "with an m365 connection, url is a path relative to Microsoft Graph, e.g. sites/contoso.sharepoint.com:/sites/finance:/drives, not a full address"}}
+		}
+	}
+	return nil
+}
+
+// text returns a field as trimmed text; empty if it is missing or no text.
+func text(with map[string]any, field string) string {
+	s, _ := with[field].(string)
+	return strings.TrimSpace(s)
 }
 
 // M365 are the fields of a connection of type m365.
@@ -45,7 +70,7 @@ type M365 struct {
 	Tenant       string `json:"tenant" doc:"Tenant in Microsoft Entra (ID or domain, e.g. contoso.onmicrosoft.com)" schema:"required,example=contoso.onmicrosoft.com,group=Sign-in"`
 	ClientID     string `json:"clientId" doc:"Application (client) ID of the registered application" schema:"required,example=00000000-0000-0000-0000-000000000000,group=Sign-in"`
 	ClientSecret string `json:"clientSecret" doc:"Client secret of the application; use ${secret:NAME}" schema:"required,format=runnel-secret,group=Sign-in"`
-	Site         string `json:"site" doc:"SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host" schema:"example=contoso.sharepoint.com/sites/finance,group=Files"`
+	Site         string `json:"site" doc:"SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host; transfer actions need site or user, http.request neither" schema:"example=contoso.sharepoint.com/sites/finance,group=Files"`
 	Library      string `json:"library" doc:"Document library of the site by its name, e.g. Documents or Shared Documents; empty: the default library of the site" schema:"example=Documents,group=Files"`
 	User         string `json:"user" doc:"User whose OneDrive is used instead of a site, as mail address or ID" schema:"example=reports@contoso.com,group=Files"`
 	Timeout      string `json:"timeout" doc:"Longest time to get a token and find the library or OneDrive" schema:"format=runnel-duration,default=15s,group=More"`

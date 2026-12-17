@@ -3,14 +3,52 @@ package transfer
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/runnelhq/runnel/internal/connection"
+	"github.com/runnelhq/runnel/internal/connections"
+	"github.com/runnelhq/runnel/internal/msgraph"
 )
 
+// checkToken only gets a token for an m365 connection without site and user, which is used
+// for requests of http.request (S94); ok is false with a library to check.
+func checkToken(ctx context.Context, c connection.Resolved) (string, bool, error) {
+	var cfg connections.M365
+	if err := connections.Builtin().Decode(c, &cfg); err != nil {
+		return "", true, err
+	}
+	if strings.TrimSpace(cfg.Site) != "" || strings.TrimSpace(cfg.User) != "" {
+		return "", false, nil
+	}
+	timeout, err := connectTimeout(cfg.Timeout)
+	if err != nil {
+		return "", true, err
+	}
+	g, err := msgraph.New(msgraph.Config{Tenant: cfg.Tenant, ClientID: cfg.ClientID, ClientSecret: cfg.ClientSecret, GraphURL: cfg.GraphURL, LoginURL: cfg.LoginURL})
+	if err != nil {
+		return "", true, fmt.Errorf("connection %s: %w", c.Name, err)
+	}
+	tctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	if err := g.SignIn(tctx); err != nil {
+		if ctx.Err() == nil && tctx.Err() != nil {
+			return "", true, fmt.Errorf("connection %s: Microsoft Entra did not answer within %s", c.Name, timeout)
+		}
+		return "", true, fmt.Errorf("connection %s: %w", c.Name, err)
+	}
+	return fmt.Sprintf("signed in to Microsoft Graph as %s; no site or user is set, so no library was checked", strings.TrimSpace(cfg.ClientID)), true, nil
+}
+
 // Check signs in to the server of an sftp, ftps, ftp or m365 connection and lists the
-// folder after the sign-in (m365: the top folder of the library), without writing anything (Test connection in the editor, ADR 0022
+// folder after the sign-in (m365: the top folder of the library; without site and user only
+// the token), without writing anything (Test connection in the editor, ADR 0022
 // section 8). An unknown host key or certificate fails with the fingerprint to check.
 func Check(ctx context.Context, c connection.Resolved) (string, error) {
+	if c.Type == connections.TypeM365 {
+		if msg, ok, err := checkToken(ctx, c); ok {
+			return msg, err
+		}
+	}
 	s, err := connect(ctx, c)
 	if err != nil {
 		return "", err

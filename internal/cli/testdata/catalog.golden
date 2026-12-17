@@ -83,7 +83,7 @@ connections
   ftp        FTP            A server for file transfer over FTP without encryption; only with insecure: true
   ftps       FTPS           A server for file transfer over FTP with TLS
   http       HTTP API       An HTTP API with its base address and sign-in, e.g. a REST API
-  m365       Microsoft 365  SharePoint Online or OneDrive through Microsoft Graph, signed in as an application
+  m365       Microsoft 365  Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request
   postgres   PostgreSQL     A PostgreSQL database
   sftp       SFTP           A server for file transfer over SSH
   smtp       SMTP           A mail server for sending mails

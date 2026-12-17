@@ -24,7 +24,8 @@ import (
 	"github.com/runnelhq/runnel/internal/record"
 )
 
-// http.request sends an HTTP request, e.g. to a REST API (roadmap S10). A text body is
+// http.request sends an HTTP request, e.g. to a REST API (roadmap S10), with a connection
+// of type http or m365 (Microsoft Graph, S94). A text body is
 // sent as text, other values (maps, lists) as JSON. An answer in JSON is read into a
 // value that later actions can use, e.g. {{ results.fetch.output.body.items }}.
 // Status 400 and above fail the action unless failOnError is false. The answer is
@@ -51,7 +52,7 @@ var requestDefinition = action.Definition{
 			{Name: "output.size", Type: "integer", Description: "With saveTo, the size of the saved file in bytes"},
 			{Name: "output.skipped", Type: "boolean", Description: "With saveTo and ifExists: skip, true if the file existed and nothing was requested"},
 		},
-		Errors: "Fails on status 400 and above (unless failOnError: false; the message shows the beginning of the answer), when there is no answer within timeout, the answer is larger than maxSize, the API asks to wait longer than retryAfter.maxWait, or paginate exceeds its limits or leads to another host. With saveTo and ifExists: fail, fails before the request when the file exists; a failed download leaves no file.",
+		Errors: "Fails on status 400 and above (unless failOnError: false; the message shows the beginning of the answer), when there is no answer within timeout, the answer is larger than maxSize, the API asks to wait longer than retryAfter.maxWait, or paginate exceeds its limits or leads to another host. With an m365 connection, fails when url is a full address or the token request is refused. With saveTo and ifExists: fail, fails before the request when the file exists; a failed download leaves no file.",
 		Limits: []string{
 			"timeout limits each request (default 60s; with paginate per page); the timeout of the action limits all together.",
 			"maxSize limits the answer (default 10MB, per page with paginate) or with saveTo the file (default 1GB).",
@@ -63,8 +64,8 @@ var requestDefinition = action.Definition{
 
 type requestAction struct {
 	Method      string             `json:"method" doc:"HTTP method" schema:"enum=GET|POST|PUT|PATCH|DELETE|HEAD,default=GET"`
-	Connection  string             `json:"connection" doc:"Connection of the API (the name of a file <name>.connection.yaml) with base address and sign-in; empty: url is a full address" schema:"connection=http,example=shop-api"`
-	URL         string             `json:"url" doc:"Address with http:// or https://, e.g. https://api.example.com/orders; with connection relative to its baseUrl, e.g. orders" schema:"example=https://api.example.com/orders"`
+	Connection  string             `json:"connection" doc:"Connection of the API (the name of a file <name>.connection.yaml) with base address and sign-in: http, or m365 for Microsoft Graph; empty: url is a full address" schema:"connection=http|m365,example=shop-api"`
+	URL         string             `json:"url" doc:"Address with http:// or https://, e.g. https://api.example.com/orders; with connection relative to its baseUrl, e.g. orders; with an m365 connection only relative to Microsoft Graph, e.g. sites/contoso.sharepoint.com:/sites/finance:/drives" schema:"example=https://api.example.com/orders"`
 	Query       map[string]string  `json:"query" doc:"Query parameters, added to the address with encoding, e.g. status: open"`
 	Headers     map[string]string  `json:"headers" doc:"Headers of the request, e.g. Accept; tokens belong into a connection, never into the file"`
 	Body        any                `json:"body" doc:"Body: a text is sent as text, other values (maps, lists, numbers) as JSON"`
@@ -249,7 +250,7 @@ func (a *requestAction) send(ctx context.Context, api *api, method string, u *ur
 	}
 	req.Header.Set("User-Agent", "Runnel")
 	if api != nil {
-		api.headers(req)
+		api.setHeaders(req)
 	}
 	for k, v := range a.Headers {
 		req.Header.Set(k, v)

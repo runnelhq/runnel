@@ -9,6 +9,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **`http.request` mit Microsoft Graph:** `http.request` nimmt auch eine Connection vom Typ `m365` an. Die Anfrage
+  geht mit dem Token der App an Microsoft Graph, `url` ist relativ zu `graphUrl` (z. B.
+  `sites/contoso.sharepoint.com:/sites/finance:/drives`); eine volle Adresse lehnen `validate` und der Lauf ab, Seiten
+  mit `@odata.nextLink` bleiben auf dem Host von Graph. Eine Connection nur für solche Abfragen braucht `tenant`,
+  `clientId` und `clientSecret`; ohne `site` und `user` warnt `validate` jetzt an den `transfer.*`-Schritten statt an
+  der Connection, und „Test connection“ prüft dann nur das Token. Beispiel:
+  `examples/transfer/workflows/sharepoint-libraries.workflow.yaml` (#549).
 - **Trigger nach einem anderen Lauf:** Trigger-Dateien kennen den Typ `after` mit `with.workflow`
   bzw. `with.pipeline` (der Lauf, auf den der Trigger wartet) und `with.status` (`succeeded`, `failed`,
   `cancelled`). `runnel validate`, der Editor und der Server prüfen sie, auch auf Kreise zwischen solchen Triggern;

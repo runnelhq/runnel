@@ -1,5 +1,7 @@
 # A document library in SharePoint Online through Microsoft Graph (S92), used by
-# workflows/sharepoint-zips.workflow.yaml. Needs an application registered in Microsoft
+# workflows/sharepoint-zips.workflow.yaml and sharepoint-list.workflow.yaml; for
+# requests to Microsoft Graph with http.request, too (sharepoint-libraries.workflow.yaml,
+# S94), which only need tenant, clientId and clientSecret. Needs an application registered in Microsoft
 # Entra with the application permission Sites.Selected (access granted to this site,
 # recommended) or Sites.ReadWrite.All, and its client secret in the environment variable
 # M365_CLIENT_SECRET. Tenant, client id and site are variables of project.yaml. For the

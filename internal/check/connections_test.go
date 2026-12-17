@@ -110,3 +110,49 @@ func TestCheckConnectionWarnings(t *testing.T) {
 		}
 	}
 }
+
+// An m365 connection without a library serves http.request; transfer actions warn, a full
+// address in http.request is an error (S94).
+func TestCheckM365Use(t *testing.T) {
+	const graph = "kind: Connection\napiVersion: runnel/v1\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: app\n  clientSecret: ${secret:m365}\n"
+	const wf = `kind: Workflow
+apiVersion: runnel/v1
+actions:
+  - id: start
+    type: core.start
+  - id: step
+    type: STEP
+    with:
+      connection: app
+      WITH
+links:
+  - { from: start, to: step }
+`
+	for _, c := range []struct{ conn, step, with, want string }{
+		{graph, "http.request", "url: sites/contoso.sharepoint.com:/sites/finance:/drives", ""},
+		{graph, "http.request", "url: \"{{ params.url }}\"", ""},
+		{graph, "http.request", "url: https://graph.microsoft.com/beta/users", `w.workflow.yaml:10:12: action "step": connection "app": with an m365 connection, url is a path relative to Microsoft Graph`},
+		{graph, "transfer.list", "folder: /", `w.workflow.yaml:9:19: warning: action "step": connection "app": the connection names no library: transfer actions need site (SharePoint) or user (OneDrive) in it`},
+		{graph + "  site: contoso.sharepoint.com/sites/finance\n", "transfer.list", "folder: /", ""},
+		{graph + "  user: ${M365_USER}\n", "transfer.list", "folder: /", ""},
+	} {
+		dir := dbProject(t, c.conn)
+		p, err := model.LoadProject(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := Connections(p, "").Error(); strings.Contains(got, "site") {
+			t.Errorf("connection without a library warns: %s", got)
+		}
+		src := strings.NewReplacer("STEP", c.step, "WITH", c.with).Replace(wf)
+		w, err := model.ReadWorkflow("w.workflow.yaml", []byte(src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		diags, _ := Workflow(w, nil, WorkflowCheck{Variables: true, Project: p, Registry: actions.Builtin(), Params: map[string]string{"url": "x"}})
+		got := diags.Error()
+		if c.want == "" && got != "" || c.want != "" && !strings.Contains(got, c.want) {
+			t.Errorf("%s %s:\n%s\nwant %q", c.step, c.with, got, c.want)
+		}
+	}
+}

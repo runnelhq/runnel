@@ -66,7 +66,6 @@ func TestGraphConnectErrors(t *testing.T) {
 		{map[string]any{"library": "Reports"}, `site "contoso.sharepoint.com/sites/finance" has no document library "Reports"; there are: Archive, Documents`},
 		{map[string]any{"site": "contoso.sharepoint.com/sites/hr"}, `site "contoso.sharepoint.com/sites/hr" does not exist`},
 		{map[string]any{"site": "contoso.sharepoint.com/Shared Documents"}, `site: "contoso.sharepoint.com/Shared Documents" is not a SharePoint site`},
-		{map[string]any{"site": nil}, "set site (a SharePoint site) or user (a OneDrive)"},
 		{map[string]any{"user": "a@contoso.com"}, "set either site or user, not both"},
 		{map[string]any{"user": "nobody@contoso.com", "site": nil}, `user "nobody@contoso.com" has no OneDrive or does not exist`},
 		{map[string]any{"graphUrl": "http://graph.example.com/v1.0/"}, `graphUrl: "http://graph.example.com/v1.0/" is not an address with https://`},
@@ -80,6 +79,19 @@ func TestGraphConnectErrors(t *testing.T) {
 		if err != nil && strings.Contains(err.Error(), graphSecret) {
 			t.Errorf("%v: the secret is in the message", c.fields)
 		}
+	}
+	// Without site and user (only for http.request, S94) the test only gets a token; a
+	// transfer action fails.
+	noLibrary := resolved(change(g.conn(), map[string]any{"site": nil}))
+	if msg, err := Check(context.Background(), noLibrary); err != nil || !strings.Contains(msg, "signed in to Microsoft Graph as") || !strings.Contains(msg, "no library was checked") {
+		t.Errorf("without site: %q %v", msg, err)
+	}
+	if _, err := connect(context.Background(), noLibrary); err == nil || !strings.Contains(err.Error(), "set site (a SharePoint site) or user (a OneDrive)") {
+		t.Errorf("transfer without site: %v", err)
+	}
+	bad := resolved(change(g.conn(), map[string]any{"site": nil, "clientSecret": "wrong"}))
+	if _, err := Check(context.Background(), bad); err == nil || !strings.Contains(err.Error(), "sign-in at Microsoft Entra failed") || strings.Contains(err.Error(), graphSecret) {
+		t.Errorf("token without site: %v", err)
 	}
 	// A refused sign-in ends transfer.wait at once.
 	_, err := Check(context.Background(), resolved(change(g.conn(), map[string]any{"clientSecret": "wrong"})))
