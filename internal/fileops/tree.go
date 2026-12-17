@@ -29,6 +29,13 @@ type FS interface {
 	RemoveDir(p string) error
 }
 
+// DirMaker is a file system whose folders are there only through what is in them (S3):
+// MkdirAll does nothing, and MakeDir creates an empty folder that stays visible
+// (transfer.mkdir).
+type DirMaker interface {
+	MakeDir(dir string) error
+}
+
 // Caps are what a file system can or does differently from SFTP.
 type Caps struct {
 	// FoldCase: names that differ only in case are the same file (SharePoint, OneDrive,

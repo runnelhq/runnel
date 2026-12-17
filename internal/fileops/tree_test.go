@@ -185,3 +185,28 @@ func TestOSPaths(t *testing.T) {
 		t.Error("within")
 	}
 }
+
+// prefixFS has folders only through what is in them, like S3: MkdirAll does nothing.
+type prefixFS struct {
+	dirFS
+	made []string
+}
+
+func (p *prefixFS) MkdirAll(string) error { return nil }
+func (p *prefixFS) MakeDir(dir string) error {
+	p.made = append(p.made, dir)
+	return p.dirFS.MkdirAll(dir)
+}
+
+// Mkdir creates an empty folder with MakeDir where the file system has it.
+func TestMkdirDirMaker(t *testing.T) {
+	tr, root := newTree(t, "in/a.csv")
+	p := &prefixFS{dirFS: dirFS{root}}
+	tr.FS = p
+	if created, err := tr.Mkdir("out/x", "out/x"); !created || err != nil || !reflect.DeepEqual(p.made, []string{"out/x"}) {
+		t.Errorf("Mkdir: %v %v %v", created, err, p.made)
+	}
+	if created, err := tr.Mkdir("in", "in"); created || err != nil || len(p.made) != 1 {
+		t.Errorf("existing folder: %v %v %v", created, err, p.made)
+	}
+}

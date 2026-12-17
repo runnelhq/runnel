@@ -14,11 +14,12 @@
 # Graph with http.request (S94): set M365_TENANT, M365_CLIENT_ID and SHAREPOINT_SITE below and the client secret
 # in M365_CLIENT_SECRET. send-smb sends the CSV files to a Windows share (S90): set SMB_HOST,
 # SMB_SHARE, SMB_DOMAIN (empty for a local account of the server) and SMB_USER below and the
-# password in SMB_PASSWORD.
+# password in SMB_PASSWORD. send-s3 sends them into a bucket at AWS (S87): set S3_REGION,
+# S3_BUCKET and S3_ACCESS_KEY below and the secret key in S3_SECRET_KEY.
 kind: Project
 apiVersion: runnel/v1
 name: transfer
-description: Fetches and sends files through an sftp, ftps, m365 or smb connection
+description: Fetches and sends files through an sftp, ftps, m365, smb or s3 connection
 variables:
   SFTP_HOST: sftp.example.com
   SFTP_USER: runnel
@@ -32,3 +33,6 @@ variables:
   SMB_SHARE: exports
   SMB_DOMAIN: EXAMPLE
   SMB_USER: runnel
+  S3_REGION: eu-central-1
+  S3_BUCKET: example-archive
+  S3_ACCESS_KEY: AKIAIOSFODNN7EXAMPLE

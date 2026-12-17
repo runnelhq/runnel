@@ -32,7 +32,7 @@ var downloadDefinition = action.Definition{
 	Category:    action.CategoryNetwork,
 	Reach:       action.Outside,
 	Label:       "Download Files",
-	Description: "Downloads files or folders from a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the downloaded files",
+	Description: "Downloads files or folders from a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the downloaded files",
 	Example:     "connection: partner-sftp\nsource: /outgoing/*.csv\ntarget: inbox/\nifExists: replace\n",
 	Config:      downloadAction{},
 	New:         newDownload,
@@ -51,7 +51,7 @@ var downloadDefinition = action.Definition{
 const defaultMaxFile = 1 << 30
 
 type downloadAction struct {
-	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365|smb,example=partner-sftp"`
+	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365|smb|s3,example=partner-sftp"`
 	Source     string `json:"source" doc:"File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)" schema:"required,example=/outgoing/*.csv"`
 	Target     string `json:"target" doc:"Local folder, relative to the project folder or absolute; for a single file also a new file name" schema:"required,example=inbox/,path"`
 	IfExists   string `json:"ifExists" doc:"If a local file exists: replace it, skip it (it stays and is not in the output), or fail before anything is downloaded" schema:"enum=replace|skip|fail,default=fail"`

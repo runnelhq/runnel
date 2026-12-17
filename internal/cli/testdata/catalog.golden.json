@@ -1866,7 +1866,7 @@
       "kind": "action",
       "category": "network",
       "label": "Delete Files on Server",
-      "description": "Deletes files or folders on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the deleted paths",
+      "description": "Deletes files or folders on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the deleted paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1883,7 +1883,8 @@
               "ftps",
               "ftp",
               "m365",
-              "smb"
+              "smb",
+              "s3"
             ]
           },
           "path": {
@@ -1940,7 +1941,7 @@
       "kind": "action",
       "category": "network",
       "label": "Download Files",
-      "description": "Downloads files or folders from a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the downloaded files",
+      "description": "Downloads files or folders from a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the downloaded files",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1957,7 +1958,8 @@
               "ftps",
               "ftp",
               "m365",
-              "smb"
+              "smb",
+              "s3"
             ]
           },
           "source": {
@@ -2024,7 +2026,7 @@
       "kind": "action",
       "category": "network",
       "label": "File Exists on Server",
-      "description": "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the matching paths",
+      "description": "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the matching paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2041,7 +2043,8 @@
               "ftps",
               "ftp",
               "m365",
-              "smb"
+              "smb",
+              "s3"
             ]
           },
           "path": {
@@ -2094,7 +2097,7 @@
       "kind": "action",
       "category": "network",
       "label": "List Files on Server",
-      "description": "Lists the files of a folder on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
+      "description": "Lists the files of a folder on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2111,7 +2114,8 @@
               "ftps",
               "ftp",
               "m365",
-              "smb"
+              "smb",
+              "s3"
             ]
           },
           "folder": {
@@ -2194,7 +2198,7 @@
       "kind": "action",
       "category": "network",
       "label": "Create Folder on Server",
-      "description": "Creates a folder with its parent folders on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the path",
+      "description": "Creates a folder with its parent folders on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the path",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2211,7 +2215,8 @@
               "ftps",
               "ftp",
               "m365",
-              "smb"
+              "smb",
+              "s3"
             ]
           },
           "path": {
@@ -2253,7 +2258,7 @@
       "kind": "action",
       "category": "network",
       "label": "Move Files on Server",
-      "description": "Moves or renames files or folders on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the new paths",
+      "description": "Moves or renames files or folders on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the new paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2270,7 +2275,8 @@
               "ftps",
               "ftp",
               "m365",
-              "smb"
+              "smb",
+              "s3"
             ]
           },
           "source": {
@@ -2331,7 +2337,7 @@
       "kind": "action",
       "category": "network",
       "label": "Upload Files",
-      "description": "Uploads files or folders to a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the uploaded files",
+      "description": "Uploads files or folders to a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the uploaded files",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2348,7 +2354,8 @@
               "ftps",
               "ftp",
               "m365",
-              "smb"
+              "smb",
+              "s3"
             ]
           },
           "source": {
@@ -2409,7 +2416,7 @@
       "kind": "action",
       "category": "network",
       "label": "Wait for File on Server",
-      "description": "Waits until files exist on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the matching paths",
+      "description": "Waits until files exist on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the matching paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2426,7 +2433,8 @@
               "ftps",
               "ftp",
               "m365",
-              "smb"
+              "smb",
+              "s3"
             ]
           },
           "path": {
@@ -5493,6 +5501,85 @@
       "example": "# shop-db.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Database of the shop\ntype: postgres\nwith:\n  host: db01.example.local\n  database: shop\n  user: runnel\n  password: ${secret:shop-db-password}\n",
       "errors": "Fails when the server does not answer within timeout, user or password are refused, the database does not exist, or the server offers no TLS while sslMode is not disable. With verify-full (the default) and verify-ca the certificate of the server must be trusted; verify-full also checks that it names host.",
       "test": "Connects and signs in like a run, then pings the server and reads its version. Nothing is written."
+    },
+    {
+      "type": "s3",
+      "label": "S3 bucket",
+      "description": "A bucket at AWS S3 or an S3-compatible storage such as MinIO, Cloudflare R2, Backblaze B2 or Wasabi",
+      "category": "network",
+      "icon": "server",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "description": "Address of an S3-compatible storage with https://, e.g. https://s3.example.com; empty: AWS",
+            "examples": [
+              "https://s3.example.com"
+            ],
+            "x-runnel-group": "Storage"
+          },
+          "region": {
+            "type": "string",
+            "description": "Region of the bucket, e.g. eu-central-1; required for AWS, otherwise empty: us-east-1 (R2: auto)",
+            "examples": [
+              "eu-central-1"
+            ],
+            "x-runnel-group": "Storage"
+          },
+          "bucket": {
+            "type": "string",
+            "description": "Name of the bucket",
+            "examples": [
+              "example-archive"
+            ],
+            "x-runnel-group": "Storage"
+          },
+          "pathStyle": {
+            "type": "boolean",
+            "description": "Address the bucket as https://host/bucket instead of https://bucket.host; needed for MinIO and some other storages",
+            "default": false,
+            "x-runnel-group": "Storage"
+          },
+          "accessKey": {
+            "type": "string",
+            "description": "Access key ID",
+            "examples": [
+              "AKIAIOSFODNN7EXAMPLE"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "secretKey": {
+            "type": "string",
+            "description": "Secret access key; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-group": "Sign-in"
+          },
+          "insecure": {
+            "type": "boolean",
+            "description": "Allow an endpoint with http:// on another host than this computer; the data travel unencrypted. validate warns",
+            "default": false,
+            "x-runnel-group": "Security"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time to connect and check the keys",
+            "format": "runnel-duration",
+            "default": "15s",
+            "x-runnel-group": "More"
+          }
+        },
+        "required": [
+          "bucket",
+          "accessKey",
+          "secretKey"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# archive-bucket.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Archive bucket at AWS\ntype: s3\nwith:\n  region: eu-central-1\n  bucket: example-archive\n  accessKey: AKIAIOSFODNN7EXAMPLE\n  secretKey: ${secret:archive-bucket-key}\n",
+      "errors": "Fails when the storage does not answer within timeout, refuses the access key or secret key, the bucket does not exist or the key may not list it, or endpoint uses http:// for another host than this computer without insecure: true. Folders are prefixes of the names; moving copies and deletes, which is not atomic.",
+      "test": "Lists at most one object of the bucket with the keys. Nothing is written."
     },
     {
       "type": "sftp",

@@ -1,6 +1,7 @@
 package transfer
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"maps"
@@ -29,6 +30,8 @@ import (
 //	RUNNEL_TEST_SMB=host:port:user:password:share (Samba, S90); folder is the top folder of
 //	the share, its field share comes from the last part
 //	RUNNEL_TEST_SMB_ENCRYPTED=name of a second share that requires encryption (optional)
+//	RUNNEL_TEST_S3=endpoint|accessKey|secretKey|bucket (versitygw or MinIO, S87), e.g.
+//	http://127.0.0.1:7070|test|testsecret|runnel; folder is a new prefix in the bucket
 //
 //	RUNNEL_TEST_M365=tenant|clientId|site or user@domain|folder (Microsoft 365, S92) and
 //	RUNNEL_TEST_M365_SECRET=client secret of the application; never in the CI
@@ -184,6 +187,102 @@ func TestRealSMB(t *testing.T) {
 	} else if os.Getenv("RUNNEL_TEST_TRANSFER") == "required" {
 		t.Error("RUNNEL_TEST_SMB_ENCRYPTED is not set")
 	}
+}
+
+// TestRealS3 covers transfers, folders as prefixes, moves and uploads in parts against an
+// S3-compatible storage (S87).
+func TestRealS3(t *testing.T) {
+	v := os.Getenv("RUNNEL_TEST_S3")
+	if v == "" {
+		if os.Getenv("RUNNEL_TEST_TRANSFER") == "required" {
+			t.Fatal("RUNNEL_TEST_S3 is not set")
+		}
+		t.Skip("RUNNEL_TEST_S3 is not set")
+	}
+	parts := strings.Split(v, "|")
+	if len(parts) != 4 {
+		t.Fatal("RUNNEL_TEST_S3 must be endpoint|accessKey|secretKey|bucket")
+	}
+	with := map[string]any{"type": connections.TypeS3, "endpoint": parts[0], "accessKey": parts[1], "secretKey": parts[2],
+		"bucket": parts[3], "pathStyle": true, "timeout": "15s"}
+	folder := fmt.Sprintf("runnel-s3-%d", time.Now().UnixNano())
+	msg, err := Check(context.Background(), resolved(with))
+	if err != nil || !strings.HasSuffix(msg, "as "+parts[1]+"; the bucket can be listed") {
+		t.Fatalf("Test connection: %q %v", msg, err)
+	}
+	roundTrip(t, with, folder, false)
+
+	project := t.TempDir()
+	ctx := paths.WithBase(context.Background(), project)
+	run := func(def action.Definition, args map[string]any) any {
+		t.Helper()
+		res, _, err := execute(ctx, t, def, with, args)
+		if err != nil {
+			t.Fatalf("%s: %v", def.Type, err)
+		}
+		return res.Output
+	}
+	moved := folder + "-move"
+	t.Cleanup(func() {
+		_, _, _ = execute(context.Background(), t, deleteDefinition, with, map[string]any{"path": moved, "recursive": true})
+	})
+	// An empty folder stays visible; uploading creates no folder objects.
+	run(mkdirDefinition, map[string]any{"path": moved + "/empty"})
+	writeFile(t, project, "a.csv", "a")
+	run(uploadDefinition, map[string]any{"source": "a.csv", "target": moved + "/in/deep/"})
+	if out := run(listDefinition, map[string]any{"folder": moved, "include": "all"}); !reflect.DeepEqual(paths0(out), []string{moved + "/empty", moved + "/in"}) {
+		t.Errorf("list: %v", out)
+	}
+	// Moving a file and a folder copies and deletes; case matters.
+	if out := run(moveDefinition, map[string]any{"source": moved + "/in/deep/*.csv", "target": moved + "/done/"}); !reflect.DeepEqual(out, []any{moved + "/done/a.csv"}) {
+		t.Errorf("move: %v", out)
+	}
+	if _, _, err := execute(ctx, t, existsDefinition, with, map[string]any{"path": moved + "/done/A.csv"}); err == nil {
+		t.Error("exists with another case found the object")
+	}
+	run(moveDefinition, map[string]any{"source": moved + "/done", "target": moved + "/archive"})
+	if out := run(listDefinition, map[string]any{"folder": moved, "recursive": true}); !reflect.DeepEqual(paths0(out), []string{moved + "/archive/a.csv"}) {
+		t.Errorf("after moving the folder: %v", out)
+	}
+	if _, _, err := execute(ctx, t, uploadDefinition, with, map[string]any{"source": "a.csv", "target": moved + "/archive/"}); err == nil ||
+		!strings.Contains(err.Error(), "already exists") {
+		t.Errorf("upload onto an existing object: %v", err)
+	}
+
+	// Uploads and copies in parts, with the smallest part S3 allows.
+	part, copyPart := s3Part, s3CopyPart
+	s3Part, s3CopyPart = 5<<20, 5<<20
+	t.Cleanup(func() { s3Part, s3CopyPart = part, copyPart })
+	big := bytes.Repeat([]byte("0123456789abcdef"), (11<<20)/16)
+	if err := os.WriteFile(filepath.Join(project, "big.bin"), big, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(uploadDefinition, map[string]any{"source": "big.bin", "target": moved + "/big/"})
+	run(moveDefinition, map[string]any{"source": moved + "/big/big.bin", "target": moved + "/big/moved.bin"})
+	run(downloadDefinition, map[string]any{"source": moved + "/big/moved.bin", "target": "back/"})
+	if got, _ := os.ReadFile(filepath.Join(project, "back", "moved.bin")); !bytes.Equal(got, big) {
+		t.Errorf("big file: %d bytes back of %d", len(got), len(big))
+	}
+
+	wrong := maps.Clone(with)
+	wrong["secretKey"] = "wrong-secret-key"
+	if _, err := Check(context.Background(), resolved(wrong)); !refused(err) || strings.Contains(err.Error(), "wrong-secret-key") {
+		t.Errorf("wrong secret key: %v", err)
+	}
+	missing := maps.Clone(with)
+	missing["bucket"] = "no-such-bucket-runnel"
+	if _, err := Check(context.Background(), resolved(missing)); err == nil || !strings.Contains(err.Error(), `there is no bucket "no-such-bucket-runnel"`) {
+		t.Errorf("unknown bucket: %v", err)
+	}
+}
+
+// paths0 returns the paths of the output of transfer.list.
+func paths0(out any) []string {
+	var p []string
+	for _, e := range out.([]any) {
+		p = append(p, e.(map[string]any)["path"].(string))
+	}
+	return p
 }
 
 // checkSignIn runs Test connection of the editor.

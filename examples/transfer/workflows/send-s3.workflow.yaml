@@ -1,0 +1,22 @@
+# Uploads the CSV files of outbox/ into a folder of the day in a bucket, like send does over
+# SFTP: the action is the same, only the connection differs (S87).
+#   runnel run -v examples/transfer/workflows/send-s3.workflow.yaml
+kind: Workflow
+apiVersion: runnel/v1
+actions:
+  - id: start
+    type: core.start
+  - id: upload
+    type: transfer.upload
+    with:
+      connection: archive-bucket
+      source: outbox/*.csv
+      target: "exports/{{ formatDate(now(), 'yyyy-MM-dd') }}/"
+      ifExists: replace
+  - id: done
+    type: core.log
+    with:
+      message: "Uploaded {{ len(result.output) }} files"
+links:
+  - { from: start, to: upload }
+  - { from: upload, to: done }

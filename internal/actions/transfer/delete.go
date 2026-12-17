@@ -18,7 +18,7 @@ var deleteDefinition = action.Definition{
 	Category:    action.CategoryNetwork,
 	Reach:       action.Outside,
 	Label:       "Delete Files on Server",
-	Description: "Deletes files or folders on a server (SFTP, FTPS, FTP, SMB, SharePoint or OneDrive); output: the deleted paths",
+	Description: "Deletes files or folders on a server (SFTP, FTPS, FTP, SMB, S3, SharePoint or OneDrive); output: the deleted paths",
 	Example:     "connection: partner-sftp\npath: /outgoing/*.csv\n",
 	Config:      deleteAction{},
 	New:         newDelete,
@@ -33,7 +33,7 @@ var deleteDefinition = action.Definition{
 }
 
 type deleteAction struct {
-	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365|smb,example=partner-sftp"`
+	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365|smb|s3,example=partner-sftp"`
 	Path       string `json:"path" doc:"File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)" schema:"required,example=/outgoing/*.csv"`
 	Recursive  bool   `json:"recursive" doc:"Also delete folders with everything in them" schema:"default=false"`
 	IfMissing  string `json:"ifMissing" doc:"If nothing matches the path: skip (nothing is deleted) or fail" schema:"enum=skip|fail,default=skip"`

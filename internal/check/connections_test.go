@@ -48,7 +48,7 @@ func writeTestFile(t *testing.T, path, content string) {
 func TestCheckConnection(t *testing.T) {
 	for conn, want := range map[string]string{
 		appConnection: "",
-		strings.Replace(appConnection, "type: sqlite", "type: mysql", 1):            `connections/app.connection.yaml:3:7: unknown connection type "mysql" (available: ftp, ftps, http, m365, postgres, sftp, smb, smtp, sqlite, sqlserver)`,
+		strings.Replace(appConnection, "type: sqlite", "type: mysql", 1):            `connections/app.connection.yaml:3:7: unknown connection type "mysql" (available: ftp, ftps, http, m365, postgres, s3, sftp, smb, smtp, sqlite, sqlserver)`,
 		strings.Replace(appConnection, "path: ${DB_FILE}", "file: x.db", 1):         `connections/app.connection.yaml:5:9: sqlite connection: unknown field "file"`,
 		strings.Replace(appConnection, "path: ${DB_FILE}", "path: ${secret:pw}", 1): `connections/app.connection.yaml:5:9: ${secret:pw} is not allowed here`,
 		strings.Replace(appConnection, "path: ${DB_FILE}", "path: ${NOT_SET}", 1):   `warning: variable "NOT_SET" is not defined`,
