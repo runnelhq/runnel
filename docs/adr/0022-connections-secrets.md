@@ -997,3 +997,14 @@ einmal als Parameter. Einzelheiten im Nachtrag S95 zu [ADR 0006](0006-ausdruckss
   müsste; `smtp` (mit `auth: oauth2`) für Mails über 3 MB und für Server außerhalb von Microsoft. Die Grenzen von
   Exchange Online für den Versand gelten bei beiden.
 
+## Nachtrag 2026-12-17 (Q-FileFS a, #738): Registry der Transfer-Backends als Instanz
+
+Die Protokolle der `transfer.*`-Actions stehen nicht mehr in einer Map auf Paketebene (`backends`), sondern in einer
+`transfer.Registry` als Wert: `Builtin()` liefert eine neue Registry mit `sftp`, `ftps`, `ftp` und `m365`,
+`With(...)` eine Kopie mit weiteren Backends, `Lookup` und `Types` lesen sie. Ein Backend ist eine Schnittstelle
+(`Backend` mit `Type`, `Caps` und dem Verbindungsaufbau); die Fähigkeiten heißen jetzt `Caps` (`FoldCase`). Test
+connection liest die Typen aus `Builtin().Types()` statt `transfer.Supports`/`transfer.Types`; eine Session merkt sich
+ihr Backend, damit das Aufräumen nach einem abgebrochenen Upload dasselbe Protokoll nutzt. Der Verbindungsaufbau ist
+noch nicht exportiert; Backends von außen (Plugins, #523) folgen, wenn die Schnittstelle des Dateisystems im
+gemeinsamen Kern exportiert ist (#739, #511). Keine Änderung für Anwender.
+
