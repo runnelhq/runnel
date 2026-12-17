@@ -211,6 +211,16 @@ func TestServeErrors(t *testing.T) {
 	if code != 1 || !strings.Contains(errOut, "invalid --port 70000") {
 		t.Errorf("invalid port: exit code %d, stderr %q", code, errOut)
 	}
+	code, _, errOut = run(t, "serve", "--templates-url", "http://mirror.example/", ".")
+	if code != 1 || !strings.Contains(errOut, "the template catalog http://mirror.example/ needs https://") {
+		t.Errorf("template catalog over http: exit code %d, stderr %q", code, errOut)
+	}
+	t.Setenv("RUNNEL_TEMPLATES_URL", "ftp://mirror.example/")
+	code, _, errOut = run(t, "serve", ".")
+	if code != 1 || !strings.Contains(errOut, "invalid address of the template catalog") {
+		t.Errorf("RUNNEL_TEMPLATES_URL: exit code %d, stderr %q", code, errOut)
+	}
+	t.Setenv("RUNNEL_TEMPLATES_URL", "")
 	code, _, errOut = run(t, "serve", "--stop-timeout", "-1s", ".")
 	if code != 1 || !strings.Contains(errOut, "invalid --stop-timeout -1s") {
 		t.Errorf("invalid stop timeout: exit code %d, stderr %q", code, errOut)

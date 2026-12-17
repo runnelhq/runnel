@@ -32,8 +32,10 @@ import (
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/server/secrets"
+	"github.com/runnelhq/runnel/internal/templates"
 	"github.com/runnelhq/runnel/internal/transform"
 	"github.com/runnelhq/runnel/internal/triggers"
+	"github.com/runnelhq/runnel/internal/version"
 	"github.com/runnelhq/runnel/internal/webui"
 )
 
@@ -80,6 +82,9 @@ type Options struct {
 	// replaces the default environment of the project for runs that name none, and
 	// triggers of other environments are not active. Empty: none.
 	Environment string
+	// TemplatesURL is the address of the template catalog (ADR 0030): empty for
+	// templates.DefaultURL, templates.Off for none.
+	TemplatesURL string
 }
 
 // Server serves the API for one project.
@@ -127,6 +132,8 @@ type Server struct {
 	noEditor bool
 	// service describes the Windows service for its page (Options.Service).
 	service *ServicePage
+	// templates reads the template catalog (ADR 0030); nil without the editor.
+	templates *templates.Catalog
 }
 
 // New opens the project directory. Close releases it.
@@ -174,6 +181,13 @@ func New(opts Options) (*Server, error) {
 		ConnectionTestTimeout: editing.DefaultConnectionTestTimeout,
 		TestTimeout:           editing.DefaultTestTimeout, TestSlots: make(chan struct{}, editing.TestConcurrency)}
 	s.fileAPI = &files.API{Proj: proj, Registry: opts.Registry, Transforms: opts.Transforms}
+	if !opts.NoEditor {
+		if s.templates, err = templates.New(templates.Options{URL: opts.TemplatesURL, Dir: templatesDir(opts.HistoryDir),
+			Version: version.Version, Warn: s.warn}); err != nil {
+			_ = proj.Close()
+			return nil, err
+		}
+	}
 	if opts.HistoryDir != "" {
 		s.openHistory(opts.HistoryDir, opts.Log)
 	}
@@ -367,6 +381,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+APIPrefix+"/runs/{id}/links", s.handleLinks)
 	mux.HandleFunc("GET "+APIPrefix+"/events", s.handleEvents)
 	mux.HandleFunc("GET "+APIPrefix+"/triggers", s.handleTriggers)
+	mux.HandleFunc("GET "+APIPrefix+"/templates", s.handleTemplates)
+	mux.HandleFunc("GET "+APIPrefix+"/templates/{id}", s.handleTemplate)
 	mux.HandleFunc("GET "+APIPrefix+"/plugins", s.pluginAPI.List)
 	mux.HandleFunc("POST "+APIPrefix+"/plugins/{name}/trust", s.pluginAPI.Trust)
 	mux.HandleFunc("POST "+APIPrefix+"/plugins/{name}/untrust", s.pluginAPI.Untrust)

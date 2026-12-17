@@ -221,3 +221,28 @@ die Umsetzung (E32a–c):
 - **Nach dem Anlegen** zeigt der Explorer den neuen Ordner, der Editor öffnet die Hauptdatei und zeigt das Rezept. Die
   Hauptdatei ist der erste Workflow in `files`, sonst die erste Pipeline; ein eigenes Feld in `template.yaml` ist nicht
   nötig.
+
+## Nachtrag 2026-12-17 (Umsetzung E32a1, #753)
+
+- **Option des Servers:** `runnel serve --templates-url <adresse>`; ohne Option gilt `RUNNEL_TEMPLATES_URL`, sonst die
+  feste Adresse. Der Windows-Dienst hat keine eigene Option; er liest `RUNNEL_TEMPLATES_URL` aus seiner Umgebung. Eine
+  ungültige Adresse (z. B. `http://` zu einem anderen Rechner, Benutzer oder Query in der Adresse) verhindert den
+  Start.
+- **Zwischenspeicher:** im Ordner der Run-Historie unter `templates/` (Standard `%LOCALAPPDATA%\runnel\history\templates`);
+  Projektordner dort heißen immer `<name>-<hash>`, der Name ist also frei. Dateien liegen nach ihrer SHA-256 und werden
+  beim Lesen erneut geprüft; ein Stand einer anderen Adresse wird nicht genutzt. Ohne Ordner der Historie nur im
+  Speicher. Nach einer gescheiterten Prüfung fragt der Server 5 Minuten lang nicht erneut, damit der Dialog ohne Netz
+  nicht bei jedem Öffnen 10 s wartet.
+- **Proxy:** Go liest den Proxy aus der Umgebung (`HTTPS_PROXY`, `NO_PROXY`), nicht aus den Internetoptionen von
+  Windows; die Zertifikate kommen aus dem Speicher des Systems.
+- **`minVersion`:** verglichen nach Semantic Versioning mit Vorabversionen (`v0.1.0-alpha.23` < `v1.0.0`); ein Build
+  zwischen Releases zählt als seine Version ohne den Zusatz von `git describe`, ein Entwicklungsbuild (`dev`) bietet
+  alle Vorlagen an.
+- **Fehlerhafte Vorlagen** in `index.json` (Pfade, Grenzen, Prüfsummen ungültig) werden einzeln nicht angeboten und
+  im Server-Log genannt; der übrige Katalog bleibt nutzbar. Zu viele Vorlagen oder ein zu großes `index.json` gelten
+  als nicht erreichbarer Katalog. `template.yaml` wird ohne Prüfung unbekannter Felder gelesen (neue Felder kommen
+  additiv); Pfade dort müssen zu `index.json` passen.
+- **API:** `GET /api/v1/templates` antwortet immer `200` mit `templates`, dazu `offline`, `problem` (ein Satz ohne
+  interne Angaben) oder `off`; `GET /api/v1/templates/{id}` mit `recipe`, `files`, `variables` und `main` (siehe
+  `docs/dev/API.md`). Beide sind intern (ADR 0029). Der Stand je Secret und Variable und das Anlegen folgen mit E32a2
+  (#754).
