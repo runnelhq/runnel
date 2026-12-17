@@ -19,6 +19,7 @@ func Builtin() *connection.Registry {
 	r.Register(m365Definition)
 	r.Register(smbDefinition)
 	r.Register(s3Definition)
+	r.Register(webdavDefinition)
 	return r
 }
 

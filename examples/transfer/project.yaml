@@ -15,11 +15,13 @@
 # in M365_CLIENT_SECRET. send-smb sends the CSV files to a Windows share (S90): set SMB_HOST,
 # SMB_SHARE, SMB_DOMAIN (empty for a local account of the server) and SMB_USER below and the
 # password in SMB_PASSWORD. send-s3 sends them into a bucket at AWS (S87): set S3_REGION,
-# S3_BUCKET and S3_ACCESS_KEY below and the secret key in S3_SECRET_KEY.
+# S3_BUCKET and S3_ACCESS_KEY below and the secret key in S3_SECRET_KEY. send-webdav sends
+# them to a WebDAV folder, e.g. in Nextcloud (S91): set WEBDAV_URL and WEBDAV_USER below and
+# the password in WEBDAV_PASSWORD.
 kind: Project
 apiVersion: runnel/v1
 name: transfer
-description: Fetches and sends files through an sftp, ftps, m365, smb or s3 connection
+description: Fetches and sends files through an sftp, ftps, m365, smb, s3 or webdav connection
 variables:
   SFTP_HOST: sftp.example.com
   SFTP_USER: runnel
@@ -36,3 +38,5 @@ variables:
   S3_REGION: eu-central-1
   S3_BUCKET: example-archive
   S3_ACCESS_KEY: AKIAIOSFODNN7EXAMPLE
+  WEBDAV_URL: https://cloud.example.com/remote.php/dav/files/runnel/archive/
+  WEBDAV_USER: runnel

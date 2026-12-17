@@ -16,6 +16,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   vollständig, große in Teilen zu 16 MiB. `transfer.move` kopiert auf dem Speicher und löscht danach; das ist nicht
   atomar, ein Ordner höchstens mit 10 000 Objekten. Groß- und Kleinschreibung zählt, die Änderungszeit ist die des
   Hochladens. „Test connection“ listet höchstens ein Objekt des Buckets und schreibt nichts (#507).
+- **WebDAV:** Der neue Connection-Typ `webdav` bringt alle `transfer.*`-Actions auf Ordner bei Nextcloud, ownCloud,
+  Storage Boxen und anderen WebDAV-Servern (`url`, `user`, `password`, `timeout`). Pfade sind relativ zu `url`.
+  Hochladen schreibt erst eine temporäre Datei und benennt sie dann um (`MOVE`); die Änderungszeit setzt der Server.
+  `http://` gibt es nur für diesen Rechner, damit das Passwort nie unverschlüsselt reist; Weiterleitungen folgt Runnel
+  nicht, die Meldung nennt die neue Adresse. „Test connection“ meldet sich an und listet den Ordner von `url`, ohne
+  zu schreiben (#509).
 - **Windows-Freigaben mit eigener Anmeldung:** Der neue Connection-Typ `smb` bringt alle `transfer.*`-Actions auf
   Windows-Freigaben und NAS über SMB 2 und 3, angemeldet als eigener Benutzer (`host`, `port`, `share`, `domain`,
   `user`, `password`, `timeout`) statt mit dem Konto, unter dem Runnel läuft. Pfade gelten ab der Wurzel der

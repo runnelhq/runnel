@@ -1,0 +1,12 @@
+# A folder on a WebDAV server such as Nextcloud, ownCloud or a storage box (S91). Paths of
+# the actions are relative to url. The password comes from the environment variable
+# WEBDAV_PASSWORD; for Nextcloud use an app password (Settings > Security).
+kind: Connection
+apiVersion: runnel/v1
+description: Archive folder in Nextcloud
+type: webdav
+with:
+  url: ${WEBDAV_URL}
+  user: ${WEBDAV_USER}
+  password: ${secret:env/WEBDAV_PASSWORD}
+  timeout: 15s

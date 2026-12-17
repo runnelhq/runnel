@@ -688,7 +688,7 @@ export function KindIcon({ kind, ...p }: P & { kind: string | undefined }) {
 /**
  * The sign of a connection type (mockup S39b) by the icon of its descriptor: "database" a
  * cylinder, "database-file" a page (SQLite), "globe" for http, "mail" an envelope, "server"
- * two servers (sftp, ftps, ftp, m365, smb, s3); a cylinder for types without one.
+ * two servers (sftp, ftps, ftp, m365, smb, s3, webdav); a cylinder for types without one.
  */
 export function ConnectionIcon({ icon, ...p }: P & { icon?: string }) {
   switch (icon) {

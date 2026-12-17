@@ -1192,3 +1192,46 @@ sind (wie bei S90).
   - `timeout` gilt für das Verbinden und dieses erste Auflisten; die einzelnen Aufrufe begrenzt wie bei den anderen
     Typen das `timeout` der Action. Weiterleitungen folgt Runnel höchstens fünfmal und nur zum selben Host.
   - In der CI läuft versitygw als Container wie OpenSSH und vsftpd; lokal ist der Test auch gegen MinIO geprüft.
+
+## Nachtrag 2026-12-17 (S91, #509): WebDAV mit `webdav`
+
+- **Typ `webdav`:** Ordner auf WebDAV-Servern (Nextcloud, ownCloud, Hetzner Storage Box, IONOS HiDrive, MagentaCLOUD,
+  IIS, Apache mit mod_dav) für alle `transfer.*`-Actions; das Protokoll steckt in der Connection (ADR 0013).
+  SharePoint und OneDrive bleiben bei `m365`. Ohne neue Abhängigkeit: HTTP und XML aus der Standardbibliothek.
+- **Felder:** `url` (Adresse des Ordners; die Pfade der Actions sind relativ zu ihm), `user`, `password` (Secret,
+  Pflicht, z. B. ein App-Passwort von Nextcloud) und `timeout` (Standard 15 s für Verbinden und Anmelden).
+  - Abweichung vom Issue: `user` und `password` sind Pflicht, Server ohne Anmeldung kommen erst bei Bedarf (kein
+    Vorgriff). Daraus folgt: `http://` ist nur für diesen Rechner erlaubt; zu einem anderen Host ist es ein Fehler,
+    weil das Passwort unverschlüsselt reisen würde (wie bei `http` mit Anmeldung), und `validate` warnt.
+  - Das Zertifikat prüft das Betriebssystem wie bei `http`; ein eigenes Feld dafür kommt erst bei Bedarf. Ein nicht
+    vertrautes Zertifikat zählt wie bei `ftps` als Ablehnung (`transfer.wait` endet sofort).
+  - Anmeldung nur mit Basic, bei jeder Anfrage. Digest und Tokens kommen erst, wenn ein Server sie verlangt.
+- **Abbildung auf die Actions:**
+  - Auflisten mit `PROPFIND` (Tiefe 1, nur `resourcetype`, `getcontentlength` und `getlastmodified`); Platzhalter
+    über das Auflisten. Die Antwort liest Runnel als Strom mit `encoding/xml`, höchstens 64 MiB und 100 000 Einträge je
+    Ordner (wie `s3` und `m365`). Einträge ordnet Runnel über den Pfad ihres `href` zu, Teil für Teil dekodiert; Namen,
+    die keine einzelnen Teile eines Pfads sind, fallen weg. Groß- und Kleinschreibung zählt (keine Fähigkeit
+    `FoldCase`), wie bei Nextcloud.
+  - Hochladen wie bei `sftp` über eine temporäre Datei mit `PUT` (mit `If-None-Match: *`, Größe aus der lokalen
+    Datei) und `MOVE` mit `Overwrite: T` bzw. `F`. Ob das Ersetzen in einem Schritt geschieht, entscheidet der Server.
+    Ordner legt `MKCOL` Ebene für Ebene an.
+  - `transfer.move` ist `MOVE` auf dem Server, auch für Ordner.
+  - `transfer.delete` löscht Dateien mit `DELETE`; einen Ordner nur, wenn er leer ist: Runnel listet ihn vorher, weil
+    `DELETE` auf einem Ordner den Inhalt mitlöschen würde. Mit `recursive: true` löscht der Kern wie bei den anderen
+    Typen von innen nach außen.
+  - Die Änderungszeit setzt der Server; WebDAV kann sie nicht setzen (`Chtimes` ohne Wirkung). Den Header
+    `X-OC-Mtime` von Nextcloud nutzt Runnel nicht (kein Vorgriff).
+- **Weiterleitungen** folgt Runnel nicht: Sie könnten die Anmeldung an einen anderen Host schicken oder die Methode
+  ändern. Die Meldung nennt die neue Adresse ohne Query („… redirects to …; set url to that address“).
+- **Eine Verbindung je Ausführung** einer Action (ein HTTP-Client mit eigenem Pool); `Close` bricht laufende
+  Anfragen ab.
+- **Verbindung testen:** meldet sich an und listet den Ordner von `url` („signed in to <host><pfad> as <user>; folder /
+  has N entries“); geschrieben wird nichts. Schon das Verbinden jeder Action liest den Ordner von `url` (`PROPFIND`
+  mit Tiefe 0), damit ein falsches Passwort oder eine falsche Adresse sofort auffällt; 401 zählt wie ein falsches
+  Passwort.
+- **Sicherheit:** ausgehend nur zum Host von `url`. Das Passwort steht in keiner Meldung; Meldungen nennen den Status
+  des Servers, nicht seinen Text. Eintrag im Bedrohungsmodell.
+- **Tests:** gegen Apache mit mod_dav in der CI (Linux), direkt auf dem Runner wie Samba (`TestRealWebDAV`); in den
+  Unit-Tests gegen den WebDAV-Server von `golang.org/x/net/webdav` (nur in Tests, das Modul ist schon eine
+  Abhängigkeit), so auch unter Windows. Der Parser der Antworten hat ein Fuzz-Ziel (`FuzzParseMultistatus`). Gegen
+  Nextcloud und einen weiteren Anbieter manuell (TESTPLAN W82).
