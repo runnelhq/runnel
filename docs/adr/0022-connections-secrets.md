@@ -1053,3 +1053,57 @@ Lokale Dateien schreiben `file.copy` und `transfer.download` gemeinsam über `fi
 Ziel-Ordner, mit `ifExists` und der Zeit der Änderung. `transfer.upload` und `transfer.download` nutzen `file.Match`,
 `file.IsFolder`, `file.HasWildcard` und `file.EndsWithSeparator`. Damit ist Q-FileFS (#511) erledigt.
 
+
+## Nachtrag 2026-12-17 (S90, #508): Windows-Freigaben mit `smb`
+
+Vorab zu S90, damit die neue Laufzeitabhängigkeit vor der Umsetzung entschieden ist (Entscheidung des Maintainers
+2026-12-12: Nachtrag statt eigener ADR).
+
+- **Typ `smb`:** Windows-Freigaben und NAS über SMB 2 und 3 für alle `transfer.*`-Actions, mit eigener Anmeldung
+  unabhängig vom Konto, unter dem Runnel läuft. Das Protokoll steckt in der Connection wie bei `sftp` und `m365`
+  (ADR 0013); ein Workflow wechselt nur die Connection. `file.*` und der Trigger `file` bleiben beim Konto von Runnel;
+  der Trigger für Freigaben mit eigener Anmeldung ist S131.
+- **Bibliothek:** `github.com/cloudsoda/go-smb2` (BSD-2-Clause), ein Fork von `github.com/hirochachacha/go-smb2`, in
+  reinem Go (läuft unter Linux und in der CI). Geprüft am 2026-12-17:
+  - Das Original hat seit v1.1.0 (März 2022) keine Änderung mehr.
+  - Der Fork wird gepflegt (26 Commits 2026, zuletzt November 2026, mehrere Beitragende). Für Runnel wichtig:
+    Abstürze durch bösartige Antworten eines Servers behoben, eine Panic im Empfang beendet nicht mehr den Prozess,
+    `Dialer.Dial` beachtet die Frist des Kontexts, Fehler in der Zählung der Credits und beim Prüfen von Signaturen
+    behoben.
+  - Der Fork hat keine Tags; die Version ist als Pseudo-Version fest gepinnt (`v0.0.0-20261105190815-95be04a983b8`).
+    Aktualisiert wird bewusst, mit Blick auf die Commits.
+  - Neue Module, weil der Fork Kerberos mitbringt: `github.com/jcmturner/gokrb5/v8` und die übrigen Module von
+    `github.com/jcmturner` (Apache-2.0, `gofork` BSD-3-Clause), `github.com/hashicorp/go-uuid` (MPL-2.0: Copyleft nur je Datei, unverändert
+    genutzt, mit MIT vereinbar; Lizenztext in `THIRD_PARTY_NOTICES.txt`), `github.com/cloudsoda/sddl` (MIT),
+    `github.com/geoffgarside/ber` (BSD-3-Clause). Keine GPL/LGPL.
+  - Die `runnel.exe` für Windows wird um etwa 0,8 MB größer (gemessen mit den genutzten Funktionen; das Original
+    wären etwa 0,5 MB). Der Unterschied ist die Pflege wert.
+- **Felder:** `host`, `port` (leer: 445), `share` (Name der Freigabe, ohne `\\host\`), `domain` (leer: die
+  Arbeitsgruppe bzw. lokale Konten des Servers), `user`, `password` (Secret, Pflicht) und `timeout` (Standard 15 s für
+  Verbinden und Anmelden, wie bei `sftp`). Anmeldung mit NTLMv2. Gast und anonyme Anmeldung gibt es nicht; Kerberos
+  kommt erst, wenn es gebraucht wird (kein Vorgriff), obwohl die Bibliothek es kann.
+- **Abweichung vom Issue – kein Feld `encrypt`:** Die Bibliothek verschlüsselt, sobald der Server es für die Sitzung
+  oder die Freigabe verlangt (SMB 3, AES-CCM bzw. AES-GCM), kann es aber nicht selbst anfordern. Ein Feld, das nur
+  scheinbar wirkt, wäre irreführend. Stattdessen:
+  - Runnel verlangt immer **signierte** Nachrichten; ein Server, der nicht signiert, wird abgelehnt. So fällt jede
+    Änderung unterwegs auf.
+  - Für Vertraulichkeit schaltet man die Verschlüsselung auf der Freigabe ein (Windows: `Set-SmbShare -EncryptData
+    $true`, Samba: `smb encrypt = required`); die Doku der Connection sagt das.
+  - Ein Feld kann später additiv kommen, wenn die Bibliothek Verschlüsselung anfordern kann.
+- **Nur SMB 2 und 3** (Dialekte 2.0.2 bis 3.1.1); SMB 1 kann die Bibliothek nicht.
+- **Abbildung auf die Actions** wie bei `sftp`:
+  - Pfade relativ zur Wurzel der Freigabe mit `/` (`/` und leer sind gleich).
+  - Platzhalter über das Auflisten; ohne Unterschied von Groß/klein wie bei `m365` (Fähigkeit `FoldCase`), weil
+    Windows und Samba Namen so vergleichen.
+  - Hochladen über eine temporäre Datei mit Umbenennen; das Umbenennen ersetzt in einem Schritt.
+  - `transfer.move` benennt nur innerhalb derselben Freigabe um.
+  - Grenzen, `ifExists`, Änderungszeiten und die Prüfung der Namen vom Server wie dort.
+  - Verknüpfungen auf der Freigabe (Reparse Points) werden nicht verfolgt.
+- **Eine Verbindung je Ausführung** einer Action, wie bei `sftp`.
+- **Verbindung testen:** meldet sich an, öffnet die Freigabe und liest ihre Wurzel („signed in to … as …; folder /
+  has N entries“); geschrieben wird nichts. Eine abgelehnte Anmeldung zählt wie ein falsches Passwort
+  (`transfer.wait` endet sofort).
+- **Sicherheit:** ausgehend nur zu `host:port`. Das Passwort steht in keiner Meldung. Ohne Signatur keine Verbindung
+  (siehe oben). Eintrag im Bedrohungsmodell mit der Umsetzung.
+- **Tests:** Samba als Container in der CI (Linux), wie SFTP und FTPS, mit fest gepinntem Image (`TestRealSMB`);
+  gegen eine echte Windows-Freigabe manuell (TESTPLAN).
