@@ -5,6 +5,8 @@
 // on Windows they match regardless of upper and lower case, like in Explorer. Relative
 // paths refer to the project folder (ADR 0020, package paths). Each action lives in a file of its
 // own (<name>.go) with its tests next to it; Register lists all of them (ADR 0013).
+// file.exists, file.wait, file.mkdir and Walk (file.list) use the shared core of the file
+// actions (internal/fileops) over the local file system (local.go).
 package file
 
 import (
@@ -15,7 +17,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -74,13 +75,7 @@ func Match(path string) ([]string, error) { return match(path) }
 func NameMatches(pattern, name string) bool { return nameMatches(pattern, name) }
 
 // nameMatches matches a file name against wildcards; on Windows regardless of case.
-func nameMatches(pattern, name string) bool {
-	if runtime.GOOS == "windows" {
-		pattern, name = strings.ToLower(pattern), strings.ToLower(name)
-	}
-	ok, _ := filepath.Match(pattern, name)
-	return ok
-}
+func nameMatches(pattern, name string) bool { return local().MatchName(pattern, name) }
 
 // plain returns the reason of a file system error without the operation and path,
 // which the messages of the actions name themselves.

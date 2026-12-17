@@ -102,29 +102,12 @@ func Walk(ctx context.Context, folder, pattern, include string, recursive bool, 
 	if !isFolder(folder) {
 		return ErrNoFolder
 	}
-	return filepath.WalkDir(folder, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return fmt.Errorf("cannot read %q: %w", p, plain(err))
-		}
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if p == folder {
+	t := local()
+	return t.Walk(ctx, folder, recursive, func(p string, info fs.FileInfo) error {
+		wanted := include == "all" || include == "folders" && info.IsDir() || include == "files" && !info.IsDir()
+		if !wanted || !t.MatchName(pattern, info.Name()) {
 			return nil
 		}
-		wanted := include == "all" || include == "folders" && d.IsDir() || include == "files" && !d.IsDir()
-		if wanted && nameMatches(pattern, d.Name()) {
-			info, err := d.Info()
-			if err != nil {
-				return fmt.Errorf("cannot read %q: %w", p, plain(err))
-			}
-			if err := fn(p, info); err != nil {
-				return err
-			}
-		}
-		if d.IsDir() && !recursive {
-			return filepath.SkipDir
-		}
-		return nil
+		return fn(p, info)
 	})
 }

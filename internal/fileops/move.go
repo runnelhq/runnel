@@ -2,8 +2,6 @@ package fileops
 
 import (
 	"fmt"
-	"path"
-	"strings"
 )
 
 // MovePair is an entry and its new path.
@@ -20,18 +18,18 @@ func (t *Tree) Targets(found []Entry, source, target, ifExists string) ([]MovePa
 	if err != nil {
 		return nil, err
 	}
-	intoFolder := HasWildcard(source) || strings.HasSuffix(target, "/") || info != nil && info.IsDir() && !found[0].Info.IsDir()
+	intoFolder := t.hasWildcard(source) || t.endsWithSeparator(target) || info != nil && info.IsDir() && !found[0].Info.IsDir()
 	pairs := make([]MovePair, len(found))
 	for i, e := range found {
 		dst := target
 		if intoFolder {
-			name := path.Base(e.Path)
+			name := t.base(e.Path)
 			if !SafeName(name) {
 				return nil, fmt.Errorf("cannot move %q: the server sent the unsafe name %q", e.Path, name)
 			}
-			dst = path.Join(target, name)
+			dst = t.join(target, name)
 		}
-		if path.Clean(e.Path) == path.Clean(dst) {
+		if t.clean(e.Path) == t.clean(dst) {
 			return nil, fmt.Errorf("%q and %q are the same", e.Path, dst)
 		}
 		pairs[i] = MovePair{From: e.Path, To: dst, Dir: e.Info.IsDir()}
@@ -68,10 +66,10 @@ func (t *Tree) Move(p MovePair, ifExists string) error {
 			return fmt.Errorf("cannot move %q: %q already exists%s (set ifExists: replace or skip)", p.From, p.To, t.Where)
 		}
 	}
-	if src := path.Clean(p.From); p.Dir && strings.HasPrefix(path.Clean(p.To), src+"/") {
+	if p.Dir && t.within(p.To, p.From) {
 		return fmt.Errorf("cannot move %q into itself (%q)", p.From, p.To)
 	}
-	if dir := path.Dir(p.To); dir != "." {
+	if dir := t.dir(p.To); dir != "." {
 		if err := t.FS.MkdirAll(dir); err != nil {
 			return fmt.Errorf("cannot create folder %q%s: %w", dir, t.Where, t.plain(err))
 		}

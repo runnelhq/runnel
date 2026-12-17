@@ -71,8 +71,9 @@ func (a *wait) Execute(ctx context.Context, ec *action.ExecContext) (action.Resu
 	var sizes map[string]int64 // sizes at the last check, for stableFor
 	var stableSince time.Time
 	ec.Logf(slog.LevelDebug, "waiting for %s", a.Path)
+	tree := local()
 	for {
-		found, err := matchKind(paths.Resolve(ctx, a.Path), "file")
+		found, err := tree.MatchKind(paths.Resolve(ctx, a.Path), "file", 0)
 		if err != nil {
 			return action.Result{}, err
 		}
