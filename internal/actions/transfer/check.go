@@ -31,7 +31,7 @@ func checkToken(ctx context.Context, c connection.Resolved) (string, bool, error
 	tctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	if err := g.SignIn(tctx); err != nil {
-		if ctx.Err() == nil && tctx.Err() != nil {
+		if timedOut(ctx, tctx, err) {
 			return "", true, fmt.Errorf("connection %s: Microsoft Entra did not answer within %s", c.Name, timeout)
 		}
 		return "", true, fmt.Errorf("connection %s: %w", c.Name, err)

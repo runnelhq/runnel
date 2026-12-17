@@ -138,6 +138,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Zeitgrenze beim Verbinden:** Scheitert das Verbinden mit `sftp`, `smb` oder `m365` an `timeout` der Connection,
+  nennt die Meldung jetzt immer die Zeitgrenze („cannot connect to … within 15s“) statt manchmal nur „context deadline
+  exceeded“ (#750).
 - **Datenvorschau ohne Secrets der Ziele:** Die Vorschau einer Pipeline löst Connections und Secrets nur noch für die
   Transforms auf, die sie ausführt; ein Ziel mit einer Connection, deren Secret fehlt, verhindert sie nicht mehr (#702).
 

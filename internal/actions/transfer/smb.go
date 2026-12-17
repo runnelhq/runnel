@@ -140,7 +140,7 @@ func dialSMB(ctx context.Context, cfg connections.SMB) (*session, error) {
 	defer cancel()
 	conn, err := (&net.Dialer{}).DialContext(dctx, "tcp", addr)
 	if err != nil {
-		if ctx.Err() == nil && dctx.Err() != nil {
+		if timedOut(ctx, dctx, err) {
 			return nil, fmt.Errorf("cannot connect to %s within %s", addr, timeout)
 		}
 		return nil, fmt.Errorf("cannot connect to %s: %w", addr, plainNet(err))

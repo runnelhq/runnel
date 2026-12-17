@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"net"
+	"os"
 	"runtime"
 	"strings"
 	"testing"
@@ -171,10 +172,10 @@ func silentServer(t *testing.T) string {
 
 func TestConnectTimeoutAndCancel(t *testing.T) {
 	port := silentServer(t)
-	with := map[string]any{"host": "127.0.0.1", "port": port, "user": "runnel", "password": testPassword, "hostKey": "SHA256:ExampleFingerprintOfTheServerHostKeyAbcdefg", "timeout": "200ms"}
+	with := map[string]any{"host": "127.0.0.1", "port": port, "user": "runnel", "password": testPassword, "hostKey": "SHA256:ExampleFingerprintOfTheServerHostKeyAbcdefg", "timeout": "1s"}
 	start := time.Now()
 	_, err := Check(context.Background(), resolved(with))
-	if err == nil || !strings.Contains(err.Error(), "did not answer within 200ms") {
+	if err == nil || !strings.Contains(err.Error(), "did not answer within 1s") {
 		t.Fatalf("%v", err)
 	}
 	if time.Since(start) > 5*time.Second {
@@ -210,5 +211,31 @@ func TestLocalName(t *testing.T) {
 				t.Errorf("localName(%q) = true", name)
 			}
 		}
+	}
+}
+
+// A dial that stops at its own deadline before the context knows it counts as a timeout
+// (#750); a cancelled run never does.
+func TestTimedOut(t *testing.T) {
+	bg := context.Background()
+	dctx, cancel := context.WithTimeout(bg, time.Hour)
+	defer cancel()
+	dial := &net.OpError{Op: "dial", Net: "tcp", Err: context.DeadlineExceeded}
+	if !timedOut(bg, dctx, dial) || !timedOut(bg, dctx, &net.OpError{Op: "dial", Err: os.ErrDeadlineExceeded}) {
+		t.Error("deadline of the dialer is no timeout")
+	}
+	if timedOut(bg, dctx, errors.New("connection refused")) {
+		t.Error("refused is a timeout")
+	}
+	expired, cancel2 := context.WithTimeout(bg, 0)
+	defer cancel2()
+	<-expired.Done()
+	if !timedOut(bg, expired, errors.New("x")) {
+		t.Error("expired context is no timeout")
+	}
+	run, stop := context.WithCancel(bg)
+	stop()
+	if timedOut(run, expired, dial) {
+		t.Error("cancelled run is a timeout")
 	}
 }
