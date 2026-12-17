@@ -98,6 +98,7 @@ zugesagt, nicht im Netz erreichbar.
 | GET | `/events` | intern | Live-Ereignisse (Server-Sent Events), siehe unten |
 | GET | `/templates` | intern | Vorlagen aus dem Katalog (E32a1, [ADR 0030](../adr/0030-vorlagen-katalog.md)), siehe [Vorlagen](#vorlagen-templates) |
 | GET | `/templates/{id}` | intern | Dateien, Rezept und Variablen einer Vorlage, siehe [Vorlagen](#vorlagen-templates) |
+| POST | `/templates/{id}` | intern | Vorlage mit einem Namen im Projekt anlegen (E32a2), siehe [Vorlagen](#vorlagen-templates) |
 | GET | `/plugins` | intern | Plugins des Projekts (S52a), siehe [Plugins](#plugins) |
 | POST | `/plugins/{name}/trust` | intern | Plugin für das Konto des Servers freigeben, siehe unten |
 | POST | `/plugins/{name}/untrust` | intern | Freigabe zurücknehmen, siehe unten |
@@ -933,7 +934,8 @@ Stand und fragt erst nach 5 Minuten wieder.
   "id": "open-meteo", "name": "Open-Meteo weather", "description": "…", "kind": "solution", "minVersion": "v0.1.0-alpha.23",
   "recipe": "# Open-Meteo weather\n…",
   "files": [{"path": "{name}/{name}.connection.yaml", "content": "kind: Connection\n…"}, {"path": "{name}/{name}.workflow.yaml", "content": "…"}],
-  "variables": [{"name": "OPEN_METEO_URL", "description": "Base address of the Open-Meteo API", "default": "https://api.open-meteo.com/v1/"}],
+  "variables": [{"name": "OPEN_METEO_URL", "description": "Base address of the Open-Meteo API", "default": "https://api.open-meteo.com/v1/", "exists": false}],
+  "secrets": [],
   "main": "{name}/{name}.workflow.yaml"
 }
 ```
@@ -941,7 +943,34 @@ Stand und fragt erst nach 5 Minuten wieder.
 `files` in der Reihenfolge von `template.yaml`, Pfade relativ zum Projekt mit `{name}`; `main` ist der erste
 Workflow, sonst die erste Pipeline. `404` (`template_not_found`), wenn der Katalog die Vorlage nicht anbietet oder
 abgeschaltet ist; `502` (`template_unavailable`), wenn eine Datei nicht geladen werden kann, nicht zu `index.json` passt
-oder `template.yaml` nicht zu den Dateien passt – Einzelheiten im Server-Log. Das Anlegen folgt mit E32a2.
+oder `template.yaml` nicht zu den Dateien passt – Einzelheiten im Server-Log. Seit E32a2 sagt `exists` je Variable, ob
+`project.yaml` sie schon hat (dann bleibt ihr Wert), und `secrets` nennt die Secrets aus `${secret:…}` in den Dateien
+mit ihrem Zustand je Environment wie bei `GET /secrets` (ohne `uses`). Eine Vorlage mit einem
+Trigger ohne `enabled: false` gilt als fehlerhaft (`502`).
+
+`POST /templates/{id}` legt die Vorlage im Projekt an (E32a2): `{"name": "weather", "dryRun": false}`. Der Name ersetzt
+`{name}` in Pfaden und Inhalt – nicht in `{{name}}`, das bleibt ein Ausdruck –; erlaubt sind Kleinbuchstaben, Ziffern
+und einzelne Bindestriche, am Anfang ein Buchstabe, höchstens 40 Zeichen (sonst `400` `invalid_name`). Angelegt wird
+ganz oder gar nicht und nichts wird überschrieben: Gibt es eine der Dateien schon oder hat das Projekt einen Baustein
+derselben Art mit diesem Namen ([ADR 0032](../adr/0032-einheitliche-dateien-und-namen.md)), antwortet der Server `409`
+(`template_conflict`) mit `conflicts` und schreibt nichts. Variablen, die `project.yaml` fehlt, werden mit ihrem
+Standardwert zeilengenau ergänzt (Kommentare bleiben); vorhandene bleiben unverändert. Scheitert ein Schreiben, entfernt
+der Server die schon geschriebenen Dateien und neuen Ordner wieder. Nichts wird ausgeführt; Trigger sind aus.
+
+```json
+{
+  "created": true,
+  "files": ["weather/weather.connection.yaml", "weather/weather.workflow.yaml"],
+  "variables": ["OPEN_METEO_URL"],
+  "projectYaml": "kind: Project\n…",
+  "main": "weather/weather.workflow.yaml"
+}
+```
+
+`201` nach dem Anlegen; mit `dryRun: true` `200` mit `created: false` und denselben Angaben, Konflikte in `conflicts`
+(`[{"path": "…", "message": "…"}]`), ohne zu schreiben – so zeigt der Dialog vorher, was entsteht. `projectYaml` ist
+der neue Text von `project.yaml`, wenn sich die Datei ändert. `422` (`project_invalid`), wenn `project.yaml` nicht
+lesbar ist; `404` und `502` wie bei `GET`.
 
 ## Datenvorschau (`/preview`)
 

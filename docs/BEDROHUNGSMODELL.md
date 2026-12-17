@@ -194,10 +194,15 @@ Ausgaben von Runnel (Annahme 1).
   (auch Dateien aus dem Zwischenspeicher werden beim Lesen geprüft). Pfade nur relativ mit `/`, ohne `..`, `.`,
   versteckte Teile, Laufwerk und `:`, Endungen `.yaml`, `.yml`, `.md` und `.js` nur unter `scripts/`. Fehlerantworten
   ohne Adresse und Grund, Einzelheiten im Server-Log. Wer die Adresse ändert, vertraut dem Spiegel; eine Signatur von
-  `index.json` ist für später vorgesehen. Angelegt wird erst mit E32a2 (nichts überschreiben, ganz oder gar nicht);
-  nichts wird ausgeführt, Trigger sind ausgeschaltet. Tests in `internal/templates/templates_test.go` (falsche
+  `index.json` ist für später vorgesehen. Anlegen (E32a2, `POST /templates/{id}`, wie alle
+  ändernden Endpunkte nur mit passendem `Origin`): ganz oder gar nicht unter der Sperre des Projekts, nichts wird
+  überschrieben (vorhandene Datei oder vergebener Name → `409`, nichts geschrieben), nach einem Schreibfehler werden
+  geschriebene Dateien und neue Ordner entfernt; der Name nur aus Kleinbuchstaben, Ziffern und Bindestrichen, damit er
+  keinen Pfad bilden kann; jeder Pfad wird vor dem Schreiben wie andere Pfade des Projekts geprüft. Nichts wird
+  ausgeführt; eine Vorlage mit einem Trigger ohne `enabled: false` wird abgelehnt. Tests in `internal/templates/templates_test.go` (falsche
   Prüfsumme, zu große Datei, Zeitüberschreitung, Weiterleitung auf anderen Host, Pfad mit `..`, `http://` auf fremden
-  Host) und `internal/server/templates_test.go`; Fuzzing `FuzzParseIndex`.
+  Host) und `internal/server/templates_test.go`,
+  `internal/server/templates_create_test.go` (Konflikte, ungültiger Name, fremder `Origin`, Trigger an, Rückbau); Fuzzing `FuzzParseIndex`.
 
 ### 4.8 Dateien und Antworten von außen (A3)
 

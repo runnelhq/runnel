@@ -82,6 +82,9 @@ func build(e *Entry, files map[string][]byte) (*Template, error) {
 	if len(t.Files) == 0 {
 		return nil, errors.New("template.yaml lists no files")
 	}
+	if err := checkTriggers(t.Files); err != nil {
+		return nil, err
+	}
 	vars, err := variables(ty)
 	if err != nil {
 		return nil, err

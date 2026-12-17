@@ -170,6 +170,40 @@ func (a *API) List(w http.ResponseWriter, _ *http.Request) {
 	reply.JSON(w, http.StatusOK, info)
 }
 
+// States returns the state per environment of secrets the project does not use yet,
+// as List does: for the preview of a template (E32a2). Uses stay empty.
+func (a *API) States(refs []model.SecretUse) []Secret {
+	out := []Secret{}
+	if len(refs) == 0 {
+		return out
+	}
+	local := a.readLocal(&Local{})
+	p, _ := model.LoadProject(a.Proj.Dir)
+	envs := []string{""}
+	if p != nil && len(p.Environments) > 0 {
+		envs = p.EnvironmentNames()
+	}
+	seen := map[string]bool{}
+	for _, r := range refs {
+		key := r.Store + "/" + r.Name
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		si := Secret{Name: r.Name, Store: r.Store, Uses: []Use{}, Environments: map[string]State{}}
+		for _, name := range envs {
+			var env *model.Environment
+			if p != nil {
+				env = p.Environments[name]
+			}
+			si.Environments[name] = localState(p, env, &si, local)
+		}
+		out = append(out, si)
+	}
+	slices.SortFunc(out, func(a, b Secret) int { return strings.Compare(a.Name+"/"+a.Store, b.Name+"/"+b.Store) })
+	return out
+}
+
 // readLocal lists the values of the project in the local store and fills the description
 // of the store; nil if it cannot be read (the details go to the server log once).
 func (a *API) readLocal(info *Local) map[string]secretstore.Info {
