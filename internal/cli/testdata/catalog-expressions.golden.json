@@ -224,6 +224,24 @@
       ]
     },
     {
+      "name": "connection",
+      "type": "map",
+      "description": "The connection of the action, as addresses relative to Microsoft Graph: only in http.request with a connection of type m365, not in its field connection",
+      "example": "{{ connection.drive + \"/root/children\" }}",
+      "fields": [
+        {
+          "name": "site",
+          "type": "string",
+          "description": "The site of the connection, e.g. sites/contoso.sharepoint.com:/sites/finance:; an error if it has none"
+        },
+        {
+          "name": "drive",
+          "type": "string",
+          "description": "Its document library (library, else the default one of site) or the OneDrive of user, e.g. drives/b!xyz or users/a@contoso.com/drive"
+        }
+      ]
+    },
+    {
       "name": "trigger",
       "type": "map",
       "description": "What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; nil if the run was started otherwise; in workflows, pipelines and the params of after triggers",

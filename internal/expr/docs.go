@@ -63,6 +63,10 @@ var Roots = []Doc{
 		{Name: "body", Type: "any", Description: "The body: the JSON value, the fields of a form, or the text"},
 		{Name: "client", Type: "string", Description: "Address of the caller"},
 	}, Example: "{{ request?.body?.customer?.id }}"},
+	{Name: "connection", Type: "map", Description: "The connection of the action, as addresses relative to Microsoft Graph: only in http.request with a connection of type m365, not in its field connection", Fields: []Doc{
+		{Name: "site", Type: "string", Description: "The site of the connection, e.g. sites/contoso.sharepoint.com:/sites/finance:; an error if it has none"},
+		{Name: "drive", Type: "string", Description: "Its document library (library, else the default one of site) or the OneDrive of user, e.g. drives/b!xyz or users/a@contoso.com/drive"},
+	}, Example: "{{ connection.drive + \"/root/children\" }}"},
 	{Name: "trigger", Type: "map", Description: "What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; nil if the run was started otherwise; in workflows, pipelines and the params of after triggers", Fields: []Doc{
 		{Name: "run", Type: "map", Description: "The run that started this one", Fields: []Doc{
 			{Name: "id", Type: "string", Description: "Id of the run; empty if it did not start"},

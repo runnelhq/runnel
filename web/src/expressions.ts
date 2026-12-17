@@ -104,8 +104,8 @@ export function recordAccess(name: string): string {
 /** The root with of a composite action; the reference of the server only has those of workflows. */
 const withRoot: ExprDoc = { name: "with", type: "map", description: "The fields of the call of the composite action, by name, e.g. with.source" };
 
-/** Names a composite action may use (expr.CompositeRowRoots): no params, vars, env or request. */
-const compositeRoots = new Set(["run", "result", "results", "action", "row"]);
+/** Names a composite action may use (expr.CompositeRowRoots and connection, S95): no params, vars, env or request. */
+const compositeRoots = new Set(["run", "result", "results", "action", "row", "connection"]);
 
 export function exprContext(ref: ExprReference, wf: Workflow, head?: CompositeAction): ExprContext {
   if (head) {
@@ -115,7 +115,7 @@ export function exprContext(ref: ExprReference, wf: Workflow, head?: CompositeAc
   }
   // A pipeline has no results of actions; record follows with the fields of the links (S25a2).
   if (wf.kind === "pipeline") {
-    return { ref: { ...ref, roots: ref.roots.filter((r) => r.name !== "result" && r.name !== "results" && r.name !== "action") }, params: wf.parameters ?? [], actions: [] };
+    return { ref: { ...ref, roots: ref.roots.filter((r) => r.name !== "result" && r.name !== "results" && r.name !== "action" && r.name !== "connection") }, params: wf.parameters ?? [], actions: [] };
   }
   return { ref: { ...ref, roots: ref.roots.filter((r) => r.name !== "transform") }, params: wf.parameters ?? [], actions: (wf.actions ?? []).map((a) => a.id) };
 }

@@ -963,3 +963,10 @@ etwa bei zwei Environments mit derselben Connection. Ungenutzte Verbindungen sch
   eigene App und Connection für Abfragen an Graph. Das Token geht nur an den Host von `graphUrl` (https, außer an den
   eigenen Rechner in Tests); Tests für die Ablehnung voller Adressen, fremder Hosts von Folgeseiten und `graphUrl` ohne
   https in `internal/actions/http/graph_test.go`.
+
+## Nachtrag 2026-12-17 (S95): Site und Bibliothek der Connection `m365` in `http.request`
+
+`http.request` kann sich in `url` und den anderen Feldern über die Wurzel `connection` auf Site, Bibliothek bzw.
+Benutzer seiner `m365`-Connection beziehen, z. B. `url: "{{ connection.site }}/drives"` oder
+`url: "{{ connection.drive }}/root/children"`; ein Baustein wie `msgraph.libraries` braucht die Site so nicht noch
+einmal als Parameter. Einzelheiten im Nachtrag S95 zu [ADR 0006](0006-ausdruckssprache.md). Keine neue Grenze.

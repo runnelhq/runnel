@@ -296,6 +296,14 @@ func workflowHint(msg string) string {
 	if strings.HasSuffix(msg, "unknown name with") {
 		return "; with is only available in composite actions"
 	}
+	return connectionHint(msg)
+}
+
+// connectionHint explains connection, which only some actions have (S95).
+func connectionHint(msg string) string {
+	if strings.HasSuffix(msg, "unknown name "+expr.ConnectionRoot) {
+		return "; connection is only available in http.request with a connection of type m365, not in its field connection"
+	}
 	return ""
 }
 
@@ -401,6 +409,15 @@ func (c *workflowCheck) action(i int, a *Action) {
 		for _, field := range fields {
 			delete(with, field) // code, not expressions (ADR 0028)
 		}
+	}
+	if ConnectionRootTypes[a.Type] && with != nil {
+		// The connection of the action in its other fields (S95).
+		with = maps.Clone(with)
+		if conn, ok := with["connection"]; ok {
+			c.checkWith(path+".with.connection", label, conn, roots)
+			delete(with, "connection")
+		}
+		roots = append(slices.Clone(roots), expr.ConnectionRoot)
 	}
 	c.checkWith(path+".with", label, with, roots)
 	if !a.Join.Valid() {

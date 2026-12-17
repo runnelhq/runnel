@@ -222,6 +222,11 @@ type Definition struct {
 	// Deprecated lists renamed and deprecated fields of the configuration (ADR 0029):
 	// Register maps them to their new names before New and marks them in the schema.
 	Deprecated []Deprecated
+	// ConnectionValues returns the value of the root connection in expressions of the
+	// configuration (S95), from the connection under with.connection, resolved; uses tells
+	// whether a name after connection is used (connection.drive), so that only those are
+	// looked up. nil: the action has no such root (model.ConnectionRootTypes).
+	ConnectionValues func(ctx context.Context, c connection.Resolved, uses func(name string) bool) (map[string]any, error)
 }
 
 // Descriptor describes an action type for the editor, the API (/catalog) and tools

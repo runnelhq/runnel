@@ -553,3 +553,26 @@ Vor 1.0 eine Änderung des Verhaltens: Wer `--param 'DIR=${BASE}\in'` übergab u
 Text `${BASE}\in`; ein Wert mit `{{ … }}` wird nicht mehr ausgewertet, ein Text in `{{ ${P} }}` ist ein Fehler. Die
 Beispiele und Tests nutzten das nicht (bis auf einen Test, der das alte Verhalten prüfte). Steht in CHANGELOG unter
 „Behoben“.
+
+## Nachtrag 2026-12-17 (S95): `connection` in `http.request`
+
+- **Neue Wurzel `connection`** in Ausdrücken der Konfiguration von `http.request`, wenn dessen Connection vom Typ
+  `m365` ist: `connection.site` ist die Site der Connection als Adresse relativ zu Graph
+  (`sites/<host>:/<pfad>:`, wie für `transfer.*`), `connection.drive` ihre Bibliothek (`drives/<id>`; ohne
+  `library` die Standardbibliothek `sites/…/drive`) bzw. das OneDrive von `user` (`users/<user>/drive`). Beispiel:
+  `url: "{{ connection.site }}/drives"`. Entscheidung des Maintainers 2026-12-12: die vorhandene Ausdruckssprache statt
+  eigener Platzhalter, keine dritte Syntax neben `${…}` und `{{ … }}`.
+- **Wo:** nur in den Feldern von `http.request` außer `connection` selbst (`model.ConnectionRootTypes`); sonst meldet
+  die Prüfung „unknown name connection; connection is only available in http.request with a connection of type
+  m365, …“. Katalog (`runnel catalog --expressions`) und Vervollständigung im Editor kennen die Wurzel; in Pipelines
+  bietet der Editor sie nicht an.
+- **Auswertung:** Die Engine wertet `with.connection` zuerst aus (auch `{{ with.conn }}` in zusammengesetzten
+  Bausteinen), löst die Connection auf und fragt die Action (`action.Definition.ConnectionValues`) nach den Werten.
+  Nur verwendete Namen werden ermittelt: `connection.site` braucht keine Anfrage, `connection.drive` mit `library`
+  sucht die Bibliothek einmal über Graph (Grenze `timeout` der Connection, Standard 15 s). Ohne Verwendung von
+  `connection` wird nichts aufgelöst.
+- **Fehler an der Zeile:** Fehlt der Teil in der Connection (`connection.site` ohne `site`, `connection.drive` ohne
+  `site` und `user`) oder ist die Connection nicht vom Typ `m365`, meldet `validate` das bei fester Connection am Feld,
+  sonst der Lauf vor der Anfrage.
+- **Sicherheit:** keine neue Grenze; die Werte sind relative Pfade unter `graphUrl`, die Rechte der App bleiben die
+  Grenze (ADR 0022, Nachtrag S94). Zusage nach ADR 0029.

@@ -1,14 +1,18 @@
 package http
 
 import (
+	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 
+	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
 )
 
@@ -62,6 +66,10 @@ func newGraph(t *testing.T) *graphServer {
 				"@odata.nextLink": "http://" + r.Host + "/v1.0/sites/contoso.sharepoint.com:/sites/finance:/drives?$skiptoken=2"})
 		case r.URL.Path == "/v1.0/sites/contoso.sharepoint.com:/sites/finance:/drives":
 			_ = json.NewEncoder(w).Encode(map[string]any{"value": []any{map[string]any{"name": "Reports"}}})
+		case r.URL.Path == "/v1.0/sites/contoso.sharepoint.com:/sites/finance:":
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "contoso.sharepoint.com,1,2"})
+		case r.URL.Path == "/v1.0/sites/contoso.sharepoint.com,1,2/drives":
+			_ = json.NewEncoder(w).Encode(map[string]any{"value": []any{map[string]any{"id": "b!doc", "name": "Documents"}, map[string]any{"id": "b!arc", "name": "Archive"}}})
 		case r.URL.Path == "/v1.0/users":
 			_ = json.NewEncoder(w).Encode(map[string]any{"value": []any{"a"}, "@odata.nextLink": other.URL + "/v1.0/users?$skiptoken=2"})
 		default:
@@ -134,5 +142,56 @@ func TestGraphRequestRejections(t *testing.T) {
 	other["type"] = connections.TypeSMTP
 	if _, err := withConnection(t, other, map[string]any{"url": "users"}); err == nil || !strings.Contains(err.Error(), "has type smtp, not http or m365") {
 		t.Errorf("smtp: %v", err)
+	}
+}
+
+// connection.site and connection.drive of an m365 connection (S95): addresses relative to
+// Graph; only a library by name needs requests.
+func TestGraphConnectionValues(t *testing.T) {
+	g := newGraph(t)
+	values := func(fields map[string]any, used ...string) (map[string]any, error) {
+		with := g.conn()
+		delete(with, "type")
+		maps.Copy(with, fields)
+		uses := func(n string) bool { return slices.Contains(used, n) }
+		return connectionValues(context.Background(), connection.Resolved{Name: "sp", Type: connections.TypeM365, With: with}, uses)
+	}
+	site := map[string]any{"site": "https://contoso.sharepoint.com/sites/finance/Shared%20Documents/Forms/AllItems.aspx"}
+	for _, c := range []struct {
+		fields map[string]any
+		used   []string
+		want   map[string]any
+	}{
+		{site, []string{"site"}, map[string]any{"site": "sites/contoso.sharepoint.com:/sites/finance:"}},
+		{site, []string{"drive"}, map[string]any{"site": "sites/contoso.sharepoint.com:/sites/finance:", "drive": "sites/contoso.sharepoint.com:/sites/finance:/drive"}},
+		{map[string]any{"site": "contoso.sharepoint.com/sites/finance", "library": "archive"}, []string{"drive"}, map[string]any{"site": "sites/contoso.sharepoint.com:/sites/finance:", "drive": "drives/b%21arc"}},
+		{map[string]any{"user": "a b@contoso.com"}, []string{"drive"}, map[string]any{"drive": "users/a%20b@contoso.com/drive"}},
+		{map[string]any{"user": "a@contoso.com"}, nil, map[string]any{}},
+	} {
+		got, err := values(c.fields, c.used...)
+		if err != nil || !maps.Equal(got, c.want) {
+			t.Errorf("%v %v: %v %v, want %v", c.fields, c.used, got, err, c.want)
+		}
+	}
+	// Only the library by name signs in: the first token is refused once (401), then renewed.
+	if n := g.tokens.Load(); n != 2 {
+		t.Errorf("%d token requests, want 2", n)
+	}
+	for _, c := range []struct {
+		fields map[string]any
+		used   string
+		want   string
+	}{
+		{map[string]any{"user": "a@contoso.com"}, "site", "connection.site: connection sp has no site"},
+		{nil, "drive", "connection.drive: connection sp has neither site nor user"},
+		{map[string]any{"site": "contoso.sharepoint.com/sites/finance", "library": "Reports"}, "drive", `connection.drive: connection sp: site "contoso.sharepoint.com/sites/finance" has no document library "Reports"; there are: Archive, Documents`},
+		{map[string]any{"site": "contoso.sharepoint.com/sites/finance", "user": "a@contoso.com"}, "drive", "connection.drive: connection sp has both site and user"},
+	} {
+		if _, err := values(c.fields, c.used); err == nil || err.Error() != c.want {
+			t.Errorf("%v: %v, want %q", c.fields, err, c.want)
+		}
+	}
+	if _, err := connectionValues(context.Background(), connection.Resolved{Name: "api", Type: connections.TypeHTTP}, func(string) bool { return true }); err == nil || !strings.Contains(err.Error(), "need a connection of type m365; api has type http") {
+		t.Errorf("http: %v", err)
 	}
 }

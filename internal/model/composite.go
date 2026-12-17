@@ -97,7 +97,7 @@ func compositeHint(msg string) string {
 			return "; a composite action sees only the fields under with:, e.g. {{ with.name }}"
 		}
 	}
-	return ""
+	return connectionHint(msg)
 }
 
 // hints for fields a composite action does not have.
