@@ -244,6 +244,9 @@ jobs:
       - name: Lint editor
         working-directory: web
         run: npm run lint
+      - name: Unit tests of the editor
+        working-directory: web
+        run: npm run test
       - name: Install Playwright browser
         working-directory: web
         run: npx playwright install --with-deps chromium
