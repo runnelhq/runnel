@@ -157,3 +157,10 @@ export function programSteps(files: { path: string; content: string }[]): Progra
   }
   return out;
 }
+
+/** A template just created (E32c2): what the recipe beside the canvas shows. */
+export interface CreatedTemplate {
+  template: TemplateDetail;
+  name: string;
+  result: TemplateResult;
+}

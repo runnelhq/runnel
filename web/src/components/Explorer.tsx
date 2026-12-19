@@ -24,7 +24,7 @@ import {
 import { NewConnectionDialog } from "./NewConnection";
 import { NewTriggerDialog } from "./NewTrigger";
 import { TemplatesDialog } from "./templates/TemplatesDialog";
-import { fetchTemplates, type TemplateResult } from "../templates";
+import { fetchTemplates, type CreatedTemplate } from "../templates";
 import { useTriggers } from "../forms";
 import { useConnections } from "../reference";
 import { Dialog } from "./Dialog";
@@ -42,6 +42,8 @@ export interface ExplorerChanges {
   onChanged: (paths: string[]) => void;
   /** Whether a file has unsaved changes (it cannot be renamed then). */
   isDirty: (path: string) => boolean;
+  /** A template was created (E32c2): the recipe and the message beside the canvas. */
+  onTemplate?: (created: CreatedTemplate) => void;
   /** Absolute path of the project, for "Copy path". */
   projectDir: string | null;
 }
@@ -126,6 +128,8 @@ export function Explorer(props: {
   reveal?: { path: string; seq: number } | null;
   /** Signs beside files, e.g. ⚠ with the number of missing secrets at project.yaml (mockup S39f). */
   marks?: Map<string, { text: string; title: string }>;
+  /** "New from template…", "New workflow" or "New pipeline" of an empty project (E32c2); seq changes with every request. */
+  create?: { what: "template" | "workflow" | "pipeline"; seq: number } | null;
   /** Quick open and the search in the project (mockup E28): buttons in the header, pressed while open. */
   search?: { quickOpen: boolean; searchOpen: boolean; onQuickOpen: () => void; onSearch: () => void };
 }) {
@@ -143,6 +147,12 @@ export function Explorer(props: {
   const [newTrigger, setNewTrigger] = useState<string | null>(null);
   // The dialog "New from template" (E32c1) is open.
   const [fromTemplate, setFromTemplate] = useState(false);
+  const createRequest = props.create;
+  useEffect(() => {
+    if (!createRequest) return;
+    if (createRequest.what === "template") setFromTemplate(true);
+    else startCreateRef.current(createRequest.what);
+  }, [createRequest]);
   const { changes } = props;
   const folders = useFolders(props.tree?.name);
   const connections = useConnections(props.tree);
@@ -197,6 +207,8 @@ export function Explorer(props: {
     typed.current = null;
     setEditing({ create, dir: dir ?? newKinds[create].folder });
   };
+  const startCreateRef = useRef(startCreate);
+  startCreateRef.current = startCreate;
   const submit = async (name: string): Promise<string | null> => {
     if (!editing || !changes) return null;
     try {
@@ -253,12 +265,14 @@ export function Explorer(props: {
     if (!hasUnsaved(entry)) setEditing({ rename: entry });
   };
   /** A template was created (E32c1): its folders open, the main file opens, project.yaml is read again. */
-  const createdTemplate = (res: TemplateResult) => {
+  const createdTemplate = (created: CreatedTemplate) => {
+    const res = created.result;
     setFromTemplate(false);
     for (const f of res.files) for (let d = parentOf(f); d; d = parentOf(d)) folders.setOpen(d, true);
     props.onReload();
     if (res.variables.length > 0) changes?.onChanged([projectFile]);
     if (res.main) changes?.onCreated(res.main);
+    changes?.onTemplate?.(created);
   };
   /** Creates project.yaml again, named after the project folder (template in files.ts). */
   const createProject = async () => {

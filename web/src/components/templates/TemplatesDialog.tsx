@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createTemplate, fetchTemplate, fetchTemplates, proposedName, validTemplateName, type TemplateDetail, type TemplateKind, type TemplateList, type TemplateResult } from "../../templates";
+import { createTemplate, fetchTemplate, fetchTemplates, proposedName, validTemplateName, type TemplateDetail, type TemplateKind, type TemplateList, type CreatedTemplate } from "../../templates";
 import { CloudOffIcon, OffIcon, SearchIcon, TemplateIcon } from "../Icons";
 import { TemplatePreview } from "./TemplatePreview";
 import { TemplateSetup, folderOf, type NameCheck } from "./TemplateSetup";
@@ -26,7 +26,7 @@ const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-GB", {
  */
 export function TemplatesDialog(props: {
   onCancel: () => void;
-  onCreated: (result: TemplateResult) => void;
+  onCreated: (created: CreatedTemplate) => void;
   /** Whether a path exists in the project ("new folder" in the preview). */
   exists: (path: string) => boolean;
 }) {
@@ -94,7 +94,7 @@ export function TemplatesDialog(props: {
     setCreating(true);
     try {
       const result = await createTemplate(template.id, name, false);
-      if (result.created) return props.onCreated(result);
+      if (result.created) return props.onCreated({ template, name, result });
       setCheck({ state: "done", result });
     } catch (err) {
       setCheck({ state: "error", message: err instanceof Error ? err.message : String(err) });

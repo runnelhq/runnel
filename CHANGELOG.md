@@ -24,6 +24,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Tippen vom Server geprüft; vergebene Dateien und Namen stehen mit einem Vorschlag daneben. Nach „Create“ zeigt der
   Explorer den neuen Ordner und die Hauptdatei ist offen. Ohne Netz gelten die zwischengespeicherten Vorlagen mit
   Hinweis; ist der Katalog nicht erreichbar oder abgeschaltet, sagt der Dialog das (#758).
+  Ein Projekt ohne Workflows und Pipelines bietet „New from template…“, „New workflow“ und „New pipeline“ an. Nach
+  dem Anlegen steht das Rezept mit den angelegten Dateien und den nächsten Schritten neben dem Canvas; fehlende
+  Secrets, die ein Lauf braucht, nennt der Tab „Problems“ mit „Set secret…“ (#759).
 - **Objektspeicher S3:** Der neue Connection-Typ `s3` bringt alle `transfer.*`-Actions auf Buckets bei AWS und bei
   S3-kompatiblen Speichern wie MinIO, Cloudflare R2, Backblaze B2 oder Wasabi (`endpoint`, `region`, `bucket`,
   `pathStyle`, `accessKey`, `secretKey`, `insecure`, `timeout`). Ordner sind Präfixe der Namen: `transfer.mkdir`

@@ -1,11 +1,12 @@
 // Starts a template catalog of its own on this computer (http://127.0.0.1, ADR 0030 allows
 // http only to the loopback) and "runnel serve" on a temporary copy of examples/hello with
-// it (E32c1, e2e/templates.spec.ts). Usage: node serve-templates.mjs <port> [--no-catalog]
+// it (E32c1, e2e/templates.spec.ts). Usage: node serve-templates.mjs <port> [--no-catalog] [--empty]
 // --no-catalog points the server at a port where nothing answers: the catalog cannot be
-// reached and nothing is stored from an earlier visit.
-import { createHash } from "node:crypto";
+// reached and nothing is stored from an earlier visit. --empty starts with a project that has
+// only project.yaml and two environments (E32c2). The local secret store gets a random key.
+import { createHash, randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const port = process.argv[2] ?? "7386";
 const noCatalog = process.argv.includes("--no-catalog");
+const empty = process.argv.includes("--empty");
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 
 // The templates: path in the folder of the template → content.
@@ -101,9 +103,13 @@ catalog.listen(0, "127.0.0.1", () => {
 
 function start(url) {
   const dir = mkdtempSync(join(tmpdir(), "runnel-e2e-"));
-  cpSync(join(repo, "examples", "hello"), dir, { recursive: true });
+  if (empty) {
+    writeFileSync(join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\n");
+    mkdirSync(join(dir, "environments"));
+    for (const env of ["dev", "prod"]) writeFileSync(join(dir, "environments", `${env}.environment.yaml`), "kind: Environment\napiVersion: runnel/v1\n");
+  } else cpSync(join(repo, "examples", "hello"), dir, { recursive: true });
   const config = mkdtempSync(join(tmpdir(), "runnel-e2e-config-"));
-  const env = { ...process.env, XDG_CONFIG_HOME: config, APPDATA: config, LOCALAPPDATA: config };
+  const env = { ...process.env, XDG_CONFIG_HOME: config, APPDATA: config, LOCALAPPDATA: config, RUNNEL_MASTER_KEY: randomBytes(32).toString("base64") };
   const binary = join(repo, "bin", process.platform === "win32" ? "runnel.exe" : "runnel");
   // The cache of the catalog goes beside the run history, in a folder of the copy that the explorer hides.
   const server = spawn(binary, ["serve", dir, "--port", port, "--history-dir", join(dir, ".history"), "--templates-url", url, "--no-triggers"], { stdio: "inherit", env });
