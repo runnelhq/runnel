@@ -26,6 +26,9 @@ const subWorkflowsPort = 7389;
 const pipelinesPort = 7388;
 /** Port of the server on a copy of examples/tests (test files in the editor, E46b). */
 const testsPort = 7387;
+/** Ports of the servers with a template catalog of their own and without a reachable one (E32c1, e2e/serve-templates.mjs). */
+const templatesPort = 7386;
+const noCatalogPort = 7385;
 
 /**
  * The browser of the run: chromium by default; the CI runs firefox (Linux) and msedge
@@ -175,6 +178,22 @@ export default defineConfig({
       // Test files (e2e/tests.spec.ts): a copy, because a test saves the file it runs.
       command: `node e2e/serve-copy.mjs ${testsPort} --example=tests --no-triggers`,
       url: `http://127.0.0.1:${testsPort}/api/v1/version`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      gracefulShutdown,
+    },
+    {
+      // Templates (e2e/templates.spec.ts): a catalog of its own on this computer and a copy of
+      // the example project, because a test creates files.
+      command: `node e2e/serve-templates.mjs ${templatesPort}`,
+      url: `http://127.0.0.1:${templatesPort}/api/v1/version`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      gracefulShutdown,
+    },
+    {
+      command: `node e2e/serve-templates.mjs ${noCatalogPort} --no-catalog`,
+      url: `http://127.0.0.1:${noCatalogPort}/api/v1/version`,
       reuseExistingServer: false,
       timeout: 30_000,
       gracefulShutdown,

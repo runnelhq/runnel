@@ -10,7 +10,9 @@ import { fileURLToPath } from "node:url";
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 const history = mkdtempSync(join(tmpdir(), "runnel-e2e-history-"));
 const binary = join(repo, "bin", process.platform === "win32" ? "runnel.exe" : "runnel");
-const server = spawn(binary, ["serve", ...process.argv.slice(2), "--history-dir", history], { stdio: "inherit" });
+// Without --templates-url the catalog is off: the tests do not ask the one on the internet.
+const catalog = process.argv.includes("--templates-url") ? [] : ["--templates-url", "off"];
+const server = spawn(binary, ["serve", ...process.argv.slice(2), "--history-dir", history, ...catalog], { stdio: "inherit" });
 const stop = () => server.kill("SIGINT");
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);

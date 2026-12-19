@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { highlightLine, type TokenKind } from "../yaml";
 
-const tokenClass: Record<TokenKind, string> = {
+export const tokenClass: Record<TokenKind, string> = {
   comment: "italic text-muted-foreground",
   key: "font-medium text-foreground",
   punct: "text-muted-foreground",
