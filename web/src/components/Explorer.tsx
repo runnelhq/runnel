@@ -23,10 +23,12 @@ import {
 } from "../files";
 import { NewConnectionDialog } from "./NewConnection";
 import { NewTriggerDialog } from "./NewTrigger";
+import { TemplatesDialog } from "./templates/TemplatesDialog";
+import { fetchTemplates, type TemplateResult } from "../templates";
 import { useTriggers } from "../forms";
 import { useConnections } from "../reference";
 import { Dialog } from "./Dialog";
-import { ChevronIcon, CollapseAllIcon, CompositeIcon, ConnectionIcon, CopyIcon, FolderIcon, GotoFileIcon, KindIcon, SearchIcon, MoveIcon, PauseIcon, PipelineIcon, PlayIcon, PlugIcon, PlusIcon, ProjectIcon, ReloadIcon, TrashIcon, WorkflowIcon } from "./Icons";
+import { ChevronIcon, CollapseAllIcon, CompositeIcon, ConnectionIcon, CopyIcon, FolderIcon, GotoFileIcon, KindIcon, SearchIcon, MoveIcon, PauseIcon, PipelineIcon, PlayIcon, PlugIcon, PlusIcon, ProjectIcon, ReloadIcon, TemplateIcon, TrashIcon, WorkflowIcon } from "./Icons";
 import { usePlugins, type PluginInfo } from "../plugins";
 import { refreshCatalog, useConnectionTypes } from "../catalog";
 import { runTests, statusLook, useTestResult } from "../tests";
@@ -139,6 +141,8 @@ export function Explorer(props: {
   // The folder a new connection or trigger is created in, while its dialog is open.
   const [newConnection, setNewConnection] = useState<string | null>(null);
   const [newTrigger, setNewTrigger] = useState<string | null>(null);
+  // The dialog "New from template" (E32c1) is open.
+  const [fromTemplate, setFromTemplate] = useState(false);
   const { changes } = props;
   const folders = useFolders(props.tree?.name);
   const connections = useConnections(props.tree);
@@ -247,6 +251,14 @@ export function Explorer(props: {
     setMenu(null);
     if (entry.path === projectFile) return setProblem(`${projectFile} cannot be renamed: the project needs it`);
     if (!hasUnsaved(entry)) setEditing({ rename: entry });
+  };
+  /** A template was created (E32c1): its folders open, the main file opens, project.yaml is read again. */
+  const createdTemplate = (res: TemplateResult) => {
+    setFromTemplate(false);
+    for (const f of res.files) for (let d = parentOf(f); d; d = parentOf(d)) folders.setOpen(d, true);
+    props.onReload();
+    if (res.variables.length > 0) changes?.onChanged([projectFile]);
+    if (res.main) changes?.onCreated(res.main);
   };
   /** Creates project.yaml again, named after the project folder (template in files.ts). */
   const createProject = async () => {
@@ -507,6 +519,10 @@ export function Explorer(props: {
           projectDir={changes.projectDir}
           onClose={() => setMenu(null)}
           onCreate={startCreate}
+          onFromTemplate={() => {
+            setMenu(null);
+            setFromTemplate(true);
+          }}
           onRename={startRename}
           onMove={startMoveTo}
           onDelete={startDelete}
@@ -538,6 +554,7 @@ export function Explorer(props: {
           }}
         />
       )}
+      {fromTemplate && changes && <TemplatesDialog exists={exists} onCancel={() => setFromTemplate(false)} onCreated={createdTemplate} />}
       {newTrigger !== null && changes && (
         <NewTriggerDialog
           dir={newTrigger}
@@ -905,6 +922,8 @@ function ContextMenu(props: {
   projectDir: string | null;
   onClose: () => void;
   onCreate: (kind: NewKind | "connection", dir?: string) => void;
+  /** Opens the dialog "New from template" (E32c1). */
+  onFromTemplate: () => void;
   onRename: (e: Entry) => void;
   onMove: (e: Entry) => void;
   onDelete: (e: Entry) => void;
@@ -931,6 +950,19 @@ function ContextMenu(props: {
     };
   }, []);
   const entry = menu.entry;
+  // How many templates the catalog offers: shown once loaded, left out when it is off or not reachable.
+  const [templates, setTemplates] = useState<number | null>(null);
+  useEffect(() => {
+    if (entry) return;
+    let current = true;
+    fetchTemplates().then(
+      (l) => current && !l.off && !l.problem && setTemplates(l.templates.length),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [entry]);
   const item = (label: string, icon: React.ReactNode, onClick: () => void, opts: { hint?: string; danger?: boolean; disabled?: boolean } = {}) => (
     <button
       key={label}
@@ -970,6 +1002,8 @@ function ContextMenu(props: {
   if (!entry) {
     content = [
       <div key="l" className="label-caps px-2 pt-1.5 pb-0.5">New</div>,
+      item("From template…", <TemplateIcon />, props.onFromTemplate, { hint: templates === null ? undefined : String(templates) }),
+      sep("s0"),
       ...kindItems(),
       sep("s1"),
       item("Folder", <FolderIcon />, () => props.onCreate("folder", "")),

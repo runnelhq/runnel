@@ -14,7 +14,8 @@ const dir = join(base, "My Flows");
 mkdirSync(dir);
 
 const binary = join(repo, "bin", process.platform === "win32" ? "runnel.exe" : "runnel");
-const server = spawn(binary, ["serve", dir, "--port", port, "--triggers=", "--history-dir", join(base, "history")], { stdio: "inherit" });
+// The catalog is off: the tests do not ask the one on the internet.
+const server = spawn(binary, ["serve", dir, "--port", port, "--triggers=", "--history-dir", join(base, "history"), "--templates-url", "off"], { stdio: "inherit" });
 const stop = () => server.kill("SIGINT");
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);

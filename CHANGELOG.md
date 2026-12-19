@@ -16,8 +16,14 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   wird höchstens einmal am Tag geprüft; ohne Netz gilt der zwischengespeicherte. `--templates-url` bzw.
   `RUNNEL_TEMPLATES_URL` stellt einen Spiegel ein (nur `https://`), `off` schaltet den Katalog ab. `POST /api/v1/templates/{id}`
   legt eine Vorlage mit einem Namen an: ganz oder gar nicht, ohne etwas zu überschreiben, fehlende Variablen werden in
-  `project.yaml` ergänzt, Trigger sind aus; `GET` nennt dazu vorhandene Variablen und den Zustand der Secrets. Der
-  Dialog im Editor folgt (#625).
+  `project.yaml` ergänzt, Trigger sind aus; `GET` nennt dazu vorhandene Variablen und den Zustand der Secrets.
+- **Neu aus Vorlage (Editor):** „From template…“ oben im Menü „New“ des Explorers öffnet den Katalog: Liste mit Suche
+  und Arten, Vorschau mit Rezept, allen Dateien so, wie sie mit dem gewählten Namen geschrieben werden, und den neuen
+  Variablen in `project.yaml`; daneben, was die Vorlage braucht (Variablen, Secrets mit ihrem Zustand je
+  Environment, Connections, Trigger, die immer aus sind, und Schritte, die Programme starten). Der Name wird beim
+  Tippen vom Server geprüft; vergebene Dateien und Namen stehen mit einem Vorschlag daneben. Nach „Create“ zeigt der
+  Explorer den neuen Ordner und die Hauptdatei ist offen. Ohne Netz gelten die zwischengespeicherten Vorlagen mit
+  Hinweis; ist der Katalog nicht erreichbar oder abgeschaltet, sagt der Dialog das (#758).
 - **Objektspeicher S3:** Der neue Connection-Typ `s3` bringt alle `transfer.*`-Actions auf Buckets bei AWS und bei
   S3-kompatiblen Speichern wie MinIO, Cloudflare R2, Backblaze B2 oder Wasabi (`endpoint`, `region`, `bucket`,
   `pathStyle`, `accessKey`, `secretKey`, `insecure`, `timeout`). Ordner sind Präfixe der Namen: `transfer.mkdir`

@@ -26,6 +26,8 @@ const env = { ...process.env, XDG_CONFIG_HOME: config, APPDATA: config, LOCALAPP
 const args = process.argv.slice(3);
 if (args.includes("--secret-key")) env.RUNNEL_MASTER_KEY = randomBytes(32).toString("base64");
 const extra = args.filter((a) => a !== "--secret-key" && !a.startsWith("--example="));
+// Without --templates-url the catalog is off: the tests do not ask the one on the internet.
+if (!extra.includes("--templates-url")) extra.push("--templates-url", "off");
 const server = spawn(binary, ["serve", dir, "--port", port, "--history-dir", join(dir, ".history"), ...extra], { stdio: "inherit", env });
 const stop = () => server.kill("SIGINT");
 process.on("SIGINT", stop);

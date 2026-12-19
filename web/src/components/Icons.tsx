@@ -855,3 +855,28 @@ export const MaximizeIcon = (p: P) => (
     <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
   </Icon>
 );
+
+/** The template catalog: a stack of pages with a star, "ready-made" (mockup E32b). */
+export const TemplateIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="4" y="6" width="13" height="15" rx="2" />
+    <path d="M8 3h10a2 2 0 0 1 2 2v12" />
+    <path d="M10.5 10.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" />
+  </Icon>
+);
+
+/** The catalog cannot be reached (mockup E32b, state unreachable). */
+export const CloudOffIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 3l18 18" />
+    <path d="M8 7.5A5.5 5.5 0 0 1 17.5 10H18a3.5 3.5 0 0 1 2.6 5.8M15 18H7a4 4 0 0 1-1.6-7.7" />
+  </Icon>
+);
+
+/** Turned off (mockup E32b, state off). */
+export const OffIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M5.6 5.6l12.8 12.8" />
+  </Icon>
+);
