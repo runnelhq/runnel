@@ -349,7 +349,9 @@ export function placeholder(s: Schema): string {
   const v = s.examples?.[0] ?? s.default ?? s.enum?.[0];
   if (v === undefined || v === null) return s.type === "string" || !s.type ? '""' : "";
   const text = String(v);
-  return /^[\w./-][\w ./:-]*$/.test(text) && !/^(true|false|yes|no|null|~)$/i.test(text) && typeof v === "string" ? text : JSON.stringify(v);
+  // Plain only where YAML reads it back as the same text: no ": " or ":" at the end (a map), no word YAML reads as another type.
+  const plain = /^[\w./-][\w ./:-]*$/.test(text) && !/:( |$)/.test(text) && !/^(true|false|yes|no|null|~)$/i.test(text);
+  return plain && typeof v === "string" ? text : JSON.stringify(v);
 }
 
 /**

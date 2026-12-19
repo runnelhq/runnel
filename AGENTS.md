@@ -21,12 +21,12 @@ Entscheidungen: [docs/adr/](docs/adr/README.md), offene Schritte: [Issues](https
 | Fuzzing | `make fuzz FUZZTIME=1m` |
 | Benchmarks | `make bench` |
 | Testabdeckung | `make cover` → `bin/cover.html` (Go, auch über Paketgrenzen; misst nur das Betriebssystem, auf dem es läuft) |
-| Editor | `make web` (Build) · `make e2e` (Playwright) · `make lint-web` (Oxlint) · in `web/`: `npm run dev`, `npm run typecheck`, `npm run lint` |
+| Editor | `make web` (Build) · `make e2e` (Playwright) · `make lint-web` (Oxlint) · `make test-web` (Unit-Tests mit Vitest) · in `web/`: `npm run dev`, `npm run typecheck`, `npm run lint`, `npm run test` |
 | Golden-Dateien neu erzeugen | `go test ./internal/<paket> -update` – nur das betroffene Paket, nie `./... -update`; danach Diff prüfen (Pakete mit Golden-Dateien: `cli`, `model`, `scaffold`, `schema`, `server`, `transforms/csv`); die Basis des Vertragstests in `internal/cli/testdata/contract/` (mit den Beispielen von 1.0 in `contract/v1/`) ändert nur der Release ([docs/dev/RELEASE.md](docs/dev/RELEASE.md)) |
 | Ausprobieren | `bin/runnel init demo` (Ordner außerhalb des Repositorys, z. B. unter `%TEMP%`) · `bin/runnel validate examples` · `bin/runnel run -v examples/hello/workflows/hello.workflow.yaml` · `bin/runnel run examples/pipelines/pipelines/numbers.pipeline.yaml` · `bin/runnel run -v examples/files/workflows/daily-archive.workflow.yaml` (zusammengesetzte Action) · `bin/runnel test examples/tests` (zwei Tests scheitern absichtlich, Exit-Code 1; `--update` nur an einer Kopie) · `bin/runnel catalog core.log` · `bin/runnel catalog --expressions` · `bin/runnel schema trigger` · `bin/runnel triggers examples/hello` · `bin/runnel runs examples/hello` · `bin/runnel plugins examples/hello` · `bin/runnel serve examples/hello` · `bin/runnel health` (bei laufendem Server) · `RUNNEL_MASTER_KEY=$(openssl rand -base64 32) bin/runnel secret set NAME demo` (Wert über stdin), `bin/runnel secret list demo`, `bin/runnel secret missing demo` (Exit-Code 1, wenn eines fehlt), `bin/runnel secret delete NAME demo`, `bin/runnel secret copy --to-service demo` (nur Windows, als Administrator) |
 
 **Vor jedem Push:** `make lint` und `make test` müssen grün sein. Bei Änderungen am Editor zusätzlich in `web/`
-`npm run typecheck`, `npm run lint` und die betroffenen Playwright-Tests (`npx playwright test e2e/<datei>`); vollständig prüft die CI.
+`npm run typecheck`, `npm run lint`, `npm run test` und die betroffenen Playwright-Tests (`npx playwright test e2e/<datei>`); vollständig prüft die CI.
 Ist das lokale golangci-lint zu alt für die Go-Version (z. B. in Agent-Umgebungen), mit
 `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...` (für Windows-Code mit `GOOS=windows`).
 Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B. `go test -c -o bin/…`).

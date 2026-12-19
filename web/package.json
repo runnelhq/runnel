@@ -10,6 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings src e2e",
+    "test": "vitest run",
     "e2e": "playwright test"
   },
   "dependencies": {
@@ -37,6 +38,7 @@
     "oxlint": "1.96.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
-    "vite": "8.4.1"
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
   }
 }

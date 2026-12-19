@@ -22,6 +22,7 @@ Der Editor ist eine React-Anwendung in [`web/`](../../web). Sie wird gebaut, in 
 | Entwickeln mit Live-Reload | `bin/runnel serve examples/hello`, dann in `web/`: `npm run dev` → `http://localhost:5173` (leitet `/api` an Port 7300 weiter) |
 | Typen prüfen | in `web/`: `npm run typecheck` |
 | Code prüfen (Oxlint) | `make lint-web` oder in `web/`: `npm run lint` (auch in der CI) |
+| Unit-Tests (Vitest) | `make test-web` oder in `web/`: `npm run test` (`npx vitest` beobachtet die Dateien) |
 | End-to-End-Tests (Playwright) | `make e2e` (baut alles; startet `runnel serve examples/hello` auf Port 7399 und für Tests, die speichern, einen zweiten Server auf einer temporären Kopie auf Port 7398 – `web/e2e/serve-copy.mjs`, mit `--example=<name>` auf einer Kopie eines anderen Beispiels, z. B. für `e2e/examples.spec.ts` auf den Ports 7389 und 7388) |
 
 Ohne Node baut `make build-go` eine exe ohne Editor; `runnel serve` zeigt dann unter `/` einen Hinweis. Die Go-Tests
@@ -70,6 +71,7 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
 - **Abhängigkeiten** nur mit Begründung im PR, Versionen exakt (`--save-exact`), Lizenz MIT-kompatibel (ADR 0004).
   Was in den Build eingeht (`dependencies`), landet automatisch in `THIRD_PARTY_NOTICES.txt` und in der SBOM;
   Werkzeuge gehören in `devDependencies`.
+- **Unit-Tests:** Logik ohne Oberfläche (reine Funktionen in Modulen wie `files.ts`, `workflow.ts`, `reference.ts`, `templates.ts`, `shortcuts.ts`) bekommt Tests mit Vitest in `<modul>.test.ts` neben dem Modul (`web/vitest.config.ts`: Node, ohne Browser und ohne die Plugins von Vite). Sonderfälle wie Kodierungen, CRLF, Namen oder Grenzen gehören hierher, nicht in Playwright. Was der Server, das DOM oder React braucht, prüfen die E2E-Tests.
 - **Tests:** Jede sichtbare Funktion bekommt einen Playwright-Test gegen den echten Server (`web/e2e/`). Die Tests laufen bei jedem PR in Chromium, auf `main` und wöchentlich auch in Firefox (Linux) und Edge (Windows); lokal wählt `E2E_BROWSER` (`chromium`, `firefox`, `msedge`) den Browser. Rechte für die Zwischenablage setzt `playwright.config.ts` je Browser; Text aus der Zwischenablage unter Windows hat CRLF. In Firefox und Edge enthält der HTML-Report (Artefakt `playwright-report-<browser>`) zu jedem fehlgeschlagenen Test einen Trace mit Netzwerk, DOM und Konsole.
 - **Oxlint** (`web/.oxlintrc.json`) prüft `src/` und `e2e/`: alle Regeln der Kategorie `correctness` der Plugins
   `eslint`, `typescript` und `react` als Fehler, dazu `react-hooks/rules-of-hooks` und
