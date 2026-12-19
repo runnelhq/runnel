@@ -137,7 +137,14 @@ export function programSteps(files: { path: string; content: string }[]): Progra
   for (const f of files) {
     const lines = f.content.split(/\r?\n/);
     let step = "";
+    let stepIndent = -1;
     lines.forEach((line, i) => {
+      // A new step (a list entry no deeper than the steps): its id, if any, follows.
+      const item = /^(\s*)-\s/.exec(line);
+      if (item && (stepIndent < 0 || item[1].length <= stepIndent)) {
+        step = "";
+        stepIndent = item[1].length;
+      }
       const id = /^\s*(?:-\s+)?id:\s*["']?([\w-]+)/.exec(line);
       if (id) step = id[1];
       const m = programType.exec(line);
