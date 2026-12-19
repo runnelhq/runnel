@@ -86,6 +86,8 @@ export interface Problem {
   path?: string;
   severity: "error" | "warning";
   message: string;
+  /** A secret of the local store without a value (E32c2): the row offers "Set secret…" for env. */
+  secret?: { name: string; env: string };
 }
 
 export interface Validation {

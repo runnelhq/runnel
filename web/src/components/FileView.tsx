@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { blockName, blocksOf, isYAML, kindOf } from "../files";
-import { graphOf, type GraphKind } from "../workflow";
+import { graphOf, type GraphKind, type Problem } from "../workflow";
 import type { Selection } from "./Canvas";
 import type { BottomTab } from "./BottomPanel";
 import { RunDialog } from "./RunDialog";
@@ -88,6 +88,8 @@ export function FileView(props: {
   onDirty: (path: string, dirty: boolean) => void;
   onRegister: (path: string, handle: FileHandle | null) => void;
   onReloadExplorer: () => void;
+  /** Secrets without a value that a run of this file needs (E32c2), for the tab "Problems". */
+  secretProblems?: Problem[];
   /** Files of the project (paths), for the links of a document (E17). */
   files?: Set<string>;
   /** Opens a file of the project in its tab, e.g. from a link of a document. */
@@ -166,6 +168,12 @@ export function FileView(props: {
   const catalogVersion = useCatalogVersion();
   const { validation, checking } = useValidation(editsText && !isDoc, path, doc?.text, catalogVersion);
   const graph = useMemo(() => graphOf(validation), [validation]);
+  // The panel below also lists the secrets a run needs and that have no value (E32c2).
+  const secretProblems = props.secretProblems;
+  const bottomProblems = useMemo(
+    () => (secretProblems?.length ? [...(validation?.problems ?? []), ...secretProblems] : (validation?.problems ?? [])),
+    [validation, secretProblems],
+  );
   // A composite action can show a call from a run with the data of its steps (mockup E44a, state inner).
   const call = useCallView({ request: isAction ? props.showCall : null, graph, epoch, selection, setSelection, setBottomTab });
   const inner = !!call.view;
@@ -490,7 +498,7 @@ export function FileView(props: {
             testTarget={!isAction && (graphKind === "pipeline" || graphKind === "workflow") ? { kind: graphKind, name: blockName(path) } : null}
             onOpenFile={(p) => props.onOpenFile?.(p)}
             onReloadExplorer={props.onReloadExplorer}
-            problems={validation?.problems ?? []}
+            problems={bottomProblems}
             tab={bottomTab}
             onTab={setBottomTab}
             onOpen={views.openProblem}

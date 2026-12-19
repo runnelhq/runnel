@@ -29,6 +29,8 @@ const testsPort = 7387;
 /** Ports of the servers with a template catalog of their own and without a reachable one (E32c1, e2e/serve-templates.mjs). */
 const templatesPort = 7386;
 const noCatalogPort = 7385;
+/** Port of the server on an empty project with a template catalog of its own (E32c2). */
+const emptyTemplatesPort = 7384;
 
 /**
  * The browser of the run: chromium by default; the CI runs firefox (Linux) and msedge
@@ -194,6 +196,13 @@ export default defineConfig({
     {
       command: `node e2e/serve-templates.mjs ${noCatalogPort} --no-catalog`,
       url: `http://127.0.0.1:${noCatalogPort}/api/v1/version`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      gracefulShutdown,
+    },
+    {
+      command: `node e2e/serve-templates.mjs ${emptyTemplatesPort} --empty`,
+      url: `http://127.0.0.1:${emptyTemplatesPort}/api/v1/version`,
       reuseExistingServer: false,
       timeout: 30_000,
       gracefulShutdown,

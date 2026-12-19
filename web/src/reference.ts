@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { apiBase } from "./api";
 import type { Schema } from "./catalog";
+import { blockKindOf, blockName, fetchFile } from "./files";
+import type { Problem } from "./workflow";
 
 /**
  * Help for project.yaml, environments and triggers (E18b, mockup E18): the fields of the
@@ -129,6 +131,76 @@ export async function changeSecret(name: string, value: string | null, where: { 
 /** Missing values: secret and environment pairs where a used secret is not set (the ⚠ count of project.yaml, mockup S39f). */
 export const missingSecrets = (info: SecretsInfo | null) =>
   (info?.secrets ?? []).reduce((n, s) => n + Object.values(s.environments).filter((e) => e.state === "missing").length, 0);
+
+/**
+ * The secrets of the local store that a run of path needs and that have no value (E32c2,
+ * mockup E32b, state created): used in the file itself or in a trigger that starts it. One
+ * warning per secret and file, at its first use, with the environments that miss it.
+ */
+export function secretProblems(info: SecretsInfo | null, targets: Map<string, string>, path: string): Problem[] {
+  if (!info) return [];
+  const self = `${blockKindOf(path)}:${blockName(path)}`;
+  const files = new Set([path, ...[...targets].filter(([, t]) => t === self).map(([file]) => file)]);
+  const out: Problem[] = [];
+  for (const s of info.secrets) {
+    const envs = Object.entries(s.environments).flatMap(([env, st]) => (st.state === "missing" && st.store === "local" ? [env] : []));
+    if (envs.length === 0) continue;
+    const seen = new Set<string>();
+    for (const u of s.uses) {
+      if (!files.has(u.file) || seen.has(u.file)) continue;
+      seen.add(u.file);
+      const where = envs.filter(Boolean).join(", ");
+      out.push({
+        file: u.file,
+        line: u.line,
+        column: u.column,
+        severity: "warning",
+        message: `Secret ${s.name} is not set in the local secret store of this project${where ? ` (${where})` : ""}.`,
+        secret: { name: s.name, env: envs[0] },
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * What the triggers that use a secret without a value start ("workflow:<name>" or
+ * "pipeline:<name>", by their file), read from their files: the server does not load a
+ * trigger whose secret is missing, so /triggers does not list it (E32c2).
+ */
+export function useTriggerTargets(info: SecretsInfo | null): Map<string, string> {
+  const files = [
+    ...new Set(
+      (info?.secrets ?? [])
+        .filter((s) => Object.values(s.environments).some((e) => e.state === "missing"))
+        .flatMap((s) => s.uses.map((u) => u.file))
+        .filter((f) => blockKindOf(f) === "trigger"),
+    ),
+  ].sort();
+  const key = files.join("\n");
+  const [targets, setTargets] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    let live = true;
+    void Promise.all(
+      key.split("\n").filter(Boolean).map(async (file) => {
+        const text = await fetchFile(file).then((f) => f.text, () => "");
+        const m = /^(workflow|pipeline):\s*["']?([a-z][a-z0-9-]*)/m.exec(text);
+        return [file, m ? `${m[1]}:${m[2]}` : ""] as const;
+      }),
+    ).then((pairs) => live && setTargets(new Map(pairs)));
+    return () => {
+      live = false;
+    };
+  }, [key, info]);
+  return targets;
+}
+
+// "Set secret…" in the problems of a file (E32c2) asks the editor, which holds the dialog.
+export const setSecretEvent = "runnel:set-secret";
+
+export function askSetSecret(secret: { name: string; env: string }) {
+  window.dispatchEvent(new CustomEvent(setSecretEvent, { detail: secret }));
+}
 
 /**
  * Opening a file or the overview of the secrets from a secret field (mockup S39f): the

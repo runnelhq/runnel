@@ -6,6 +6,7 @@ import { formatDuration, type RunView } from "../run";
 import { problemTarget, type Problem, type Workflow } from "../workflow";
 import { BracesIcon, ChevronIcon, FlaskIcon, SearchIcon } from "./Icons";
 import { pluginInMessage } from "../plugins";
+import { askSetSecret, openFile } from "../reference";
 import { ResizeHandle, useObservedSize, useStoredSize } from "./Splitter";
 
 /** Names of fields for "Where", as labelled in the properties panel. */
@@ -343,8 +344,9 @@ function ProblemsTable(props: { workflow: Workflow | null; problems: Problem[]; 
           key={i}
           role="row"
           tabIndex={0}
-          onClick={() => props.onOpen(p)}
-          onKeyDown={(e) => e.key === "Enter" && props.onOpen(p)}
+          // A secret without a value is used in this file or in a trigger that starts it (E32c2): its file opens.
+          onClick={() => (p.secret ? openFile(p.file) : props.onOpen(p))}
+          onKeyDown={(e) => e.key === "Enter" && (p.secret ? openFile(p.file) : props.onOpen(p))}
           className="grid min-h-7.5 cursor-pointer grid-cols-[20px_1fr_180px_90px] items-center gap-2 border-b border-border px-3 py-1 outline-none hover:bg-muted focus-visible:bg-accent focus-visible:text-accent-foreground"
         >
           <span role="cell" className={"font-bold " + (p.severity === "error" ? "text-destructive" : "text-warning")}>
@@ -353,9 +355,21 @@ function ProblemsTable(props: { workflow: Workflow | null; problems: Problem[]; 
           <span role="cell">
             {p.message}
             <PluginLink message={p.message} onOpenPlugin={props.onOpenPlugin} />
+            {p.secret && (
+              <button
+                type="button"
+                className="ml-2 inline-flex h-6 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  askSetSecret(p.secret!);
+                }}
+              >
+                Set secret…
+              </button>
+            )}
           </span>
           <span role="cell" className="truncate font-mono text-2xs text-muted-foreground">
-            {props.workflow ? where(props.workflow, p) : ""}
+            {p.secret ? p.file : props.workflow ? where(props.workflow, p) : ""}
           </span>
           <span role="cell" className="font-mono text-2xs text-muted-foreground">
             {p.line ? `line ${p.line}${p.column ? `:${p.column}` : ""}` : ""}

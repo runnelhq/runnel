@@ -17,7 +17,11 @@ import { ImageView } from "./components/ImageView";
 import { Palette, type PaletteTarget } from "./components/Palette";
 import { ReferencePanel, type ReferenceAction, type ReferenceTarget } from "./components/ReferencePanel";
 import { reloadReference } from "./expressions";
-import { missingIn, missingSecrets, openFileEvent, useSecrets, useVariables } from "./reference";
+import { missingIn, missingSecrets, openFileEvent, secretProblems, setSecretEvent, useSecrets, useTriggerTargets, useVariables } from "./reference";
+import { useSecretActions } from "./components/SecretField";
+import { RecipePanel } from "./components/templates/RecipePanel";
+import { PipelineIcon, TemplateIcon, WorkflowIcon } from "./components/Icons";
+import type { CreatedTemplate } from "./templates";
 import { openCallEvent, type CallView } from "./calls";
 import { ResizeHandle, Splitter, useExplorerHeight } from "./components/Splitter";
 import { PanelsContext, PropertiesWidth, useLayoutWidths, usePanels } from "./panels";
@@ -68,9 +72,39 @@ export function App(props: { openFirst?: string }) {
   const [varsKey, setVarsKey] = useState(0);
   const variables = useVariables(varsKey);
   // Missing values of secrets: ⚠ with their number at project.yaml (mockup S39f).
-  const secretsMissing = missingSecrets(useSecrets(`${epoch}:${varsKey}`));
+  const secretsInfo = useSecrets(`${epoch}:${varsKey}`);
+  const secretsMissing = missingSecrets(secretsInfo);
+  // "Set secret…" in the problems of a file (E32c2) opens the dialog of the secret field.
+  const secretActions = useSecretActions(secretsInfo);
+  const setSecret = secretActions.set;
+  useEffect(() => {
+    const onSet = (e: Event) => {
+      const { name, env } = (e as CustomEvent<{ name: string; env: string }>).detail;
+      const secret = secretsInfo?.secrets.find((s) => s.name === name);
+      if (secret) setSecret({ env, secret }, false);
+    };
+    window.addEventListener(setSecretEvent, onSet);
+    return () => window.removeEventListener(setSecretEvent, onSet);
+  }, [secretsInfo, setSecret]);
+  // A template just created (E32c2): its recipe beside the canvas and a message.
+  const [recipe, setRecipe] = useState<CreatedTemplate | null>(null);
+  const [createdToast, setCreatedToast] = useState<CreatedTemplate | null>(null);
+  useEffect(() => {
+    if (!createdToast) return;
+    const t = setTimeout(() => setCreatedToast(null), 8000);
+    return () => clearTimeout(t);
+  }, [createdToast]);
+  // "New from template…", "New workflow" or "New pipeline" from the start of an empty project.
+  const [createRequest, setCreateRequest] = useState<{ what: "template" | "workflow" | "pipeline"; seq: number } | null>(null);
+  const requestCreate = (what: "template" | "workflow" | "pipeline") => setCreateRequest((r) => ({ what, seq: (r?.seq ?? 0) + 1 }));
   const [run, setRun] = useState<RunView | null>(null);
   const triggers = useTriggers(`${epoch}:${varsKey}`);
+  // The secrets without a value per open file, for its tab "Problems" (E32c2).
+  const triggerTargets = useTriggerTargets(secretsInfo);
+  const secretProblemsOf = useMemo(
+    () => new Map(tabs.map((path) => [path, secretProblems(secretsInfo, triggerTargets, path)])),
+    [tabs, secretsInfo, triggerTargets],
+  );
   // A run of the history to open on the canvas, and a filter for the list of runs (S26e2).
   const [showRun, setShowRun] = useState<{ path: string; id: string; seq: number } | null>(null);
   // A call of a composite action to show in its file, from the tab "Data" (mockup E44a, state inner).
@@ -330,11 +364,16 @@ export function App(props: { openFirst?: string }) {
               onReload={loadTree}
               search={{ quickOpen, searchOpen: search.open, onQuickOpen: () => setQuickOpen((o) => !o), onSearch: () => (search.open ? search.close() : search.show()) }}
               reveal={reveal}
+              create={createRequest}
               marks={secretsMissing > 0 ? new Map([["project.yaml", { text: `⚠ ${secretsMissing}`, title: "Secrets missing for an environment" }]]) : undefined}
               changes={{
                 projectDir: project?.dir ?? null,
                 isDirty: (path) => dirty.has(path),
                 onCreated: open,
+                onTemplate: (created) => {
+                  setRecipe(created);
+                  setCreatedToast(created);
+                },
                 // Tabs of a renamed file or of the files of a renamed folder follow (E11).
                 onRenamed: (from, to) => {
                   const moved = (p: string) => movedPath(p, from, to);
@@ -376,6 +415,8 @@ export function App(props: { openFirst?: string }) {
               </span>
             </div>
           )}
+          <div className="flex min-h-0 flex-1">
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           {active ? (
             <>
               <Tabs
@@ -447,6 +488,7 @@ export function App(props: { openFirst?: string }) {
                       variableWarning={variableWarning(path)}
                       onDirty={onDirty}
                       onRegister={onRegister}
+                      secretProblems={secretProblemsOf.get(path)}
                       onReloadExplorer={loadTree}
                       files={files}
                       onOpenFile={open}
@@ -467,6 +509,30 @@ export function App(props: { openFirst?: string }) {
                 </ErrorBoundary>
               ))}
             </>
+          ) : tree && runFiles.length === 0 ? (
+            // An empty project (E32c2, mockup E32b, state entry): start from scratch or from a template.
+            <div className="grid flex-1 place-items-center bg-canvas bg-[radial-gradient(circle,var(--canvas-grid)_1px,transparent_1.2px)] bg-size-[16px_16px] p-8">
+              <div className="w-125 max-w-full rounded-xl border border-border bg-card px-6 py-5.5 text-xs shadow-sm">
+                <h2 className="m-0 mb-1 text-md font-semibold">Start your project</h2>
+                <p className="m-0 mb-3.5 text-muted-foreground">
+                  Create a workflow or pipeline from scratch, or start from a template: ready-made solutions with their files, settings and a recipe.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className={startButton + " border-primary bg-primary text-primary-foreground"} onClick={() => requestCreate("template")}>
+                    <TemplateIcon width={13} height={13} />
+                    New from template…
+                  </button>
+                  <button type="button" className={startButton + " border-input bg-background hover:bg-muted"} onClick={() => requestCreate("workflow")}>
+                    <WorkflowIcon width={13} height={13} />
+                    New workflow
+                  </button>
+                  <button type="button" className={startButton + " border-input bg-background hover:bg-muted"} onClick={() => requestCreate("pipeline")}>
+                    <PipelineIcon width={13} height={13} />
+                    New pipeline
+                  </button>
+                </div>
+              </div>
+            </div>
           ) : (
             <div className="grid flex-1 place-items-center p-8">
               <div className="max-w-105 text-center">
@@ -476,6 +542,10 @@ export function App(props: { openFirst?: string }) {
               </div>
             </div>
           )}
+          {createdToast && <CreatedToast created={createdToast} />}
+          </div>
+          {recipe && <RecipePanel created={recipe} onOpen={open} onClose={() => setRecipe(null)} />}
+          </div>
           <SearchBottomPanel />
         </main>
         </PropertiesWidth.Provider>
@@ -491,6 +561,7 @@ export function App(props: { openFirst?: string }) {
         onDismissNote={() => setNotReopened(null)}
         onRestore={panels.maximized ? panels.toggleMaximize : null}
       />
+      {secretActions.element}
       {closing && (
         <Dialog
           title="Save changes?"
@@ -525,5 +596,24 @@ export function App(props: { openFirst?: string }) {
     </div>
     </PanelsContext.Provider>
     </SearchContext.Provider>
+  );
+}
+
+const startButton = "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap";
+
+/** The message after creating a template (E32c2, mockup E32b, state created). */
+function CreatedToast(props: { created: CreatedTemplate }) {
+  const { template, name, result } = props.created;
+  const triggers = result.files.filter((f) => blockKindOf(f) === "trigger").length;
+  return (
+    <div role="status" className="absolute right-4 bottom-4 z-30 flex max-w-105 gap-2.5 rounded-md border border-border bg-popover px-3 py-2.5 text-xs text-popover-foreground shadow-md">
+      <span className="font-bold text-success">✔</span>
+      <div>
+        Created <b>{name}</b> from {template.name}: {result.files.length === 1 ? "1 file" : `${result.files.length} files`}.
+        <small className="mt-0.5 block text-2xs text-muted-foreground">
+          Nothing was run{triggers === 0 ? "" : triggers === 1 ? "; the trigger is off" : "; the triggers are off"}. The recipe beside the canvas lists what to do next.
+        </small>
+      </div>
+    </div>
   );
 }
