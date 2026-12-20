@@ -10,6 +10,9 @@
     pipeline, tooltip "Run (F5)", without the arrow for other values (a test asks for no
     parameters). While the test runs: "Running…" with a spinner, not clickable (a test run
     cannot be cancelled).
+  - "Run target now" of a trigger becomes "▶ Run" in the same way, tooltip "Run (F5) · starts
+    the target with the environment and parameters of the trigger"; it starts the target of the
+    saved trigger as before.
   Builds on the approved mockups E7/E8 (compact file bar, Run), E44 (type badge) and E46a
   (tests). Static, design tokens only.
 
@@ -138,7 +141,7 @@
     ["Pipeline", "pipelines/orders.pipeline.yaml", "", "", run + edit + views(["Canvas", I.graph], ["YAML", I.code])],
     ["Test", "tests/orders.test.yaml", `${icon(I.flask, 12)}Test`, "", runTest + edit + views(["Result", I.result], ["YAML", I.code])],
     ["Composite action", "actions/archive-day.action.yaml", "Action", `<span class="badge"><span style="font-family:var(--rn-font-mono)">project.archive-day</span></span>`, edit + views(["Canvas", I.graph], ["YAML", I.code])],
-    ["Trigger", "triggers/nightly.trigger.yaml", "Trigger", `<span class="badge warn">⚠ 1</span>`, `<button class="btn"><span class="play">${icon(I.play, 14)}</span>Run target now</button>` + edit + views(["Form", I.form], ["YAML", I.code])],
+    ["Trigger", "triggers/nightly.trigger.yaml", "Trigger", `<span class="badge warn">⚠ 1</span>`, (after ? mark(`<button class="btn" title="Run (F5) · starts the target with the environment and parameters of the trigger"><span class="play">${icon(I.play, 14)}</span>Run</button>`) : `<button class="btn"><span class="play">${icon(I.play, 14)}</span>Run target now</button>`) + edit + views(["Form", I.form], ["YAML", I.code])],
     ["Connection", "connections/erp.connection.yaml", "Connection", "", `<button class="btn">${icon(I.plug, 14)}Test connection</button>` + edit + views(["Form", I.form], ["YAML", I.code])],
     ["Environment", "environments/prod.environment.yaml", "Environment", "", edit + views(["Form", I.form], ["YAML", I.code])],
     ["Project", "project.yaml", "Project", "", edit + views(["Form", I.form], ["YAML", I.code])],
@@ -147,7 +150,7 @@
 
   document.getElementById("title").textContent = after ? "After: one file bar for every kind" : "Before: two kinds of file bar";
   document.getElementById("lead").textContent = after
-    ? "Name with the path in its tooltip, the copy symbol next to it, no kind badge; the dashed outline marks what changes. Test files run with ▶ Run like workflows and pipelines" + (state === "running" ? " – here while the test runs." : ".")
+    ? "Name with the path in its tooltip, the copy symbol next to it, no kind badge; the dashed outline marks what changes. Tests and triggers run with ▶ Run like workflows and pipelines" + (state === "running" ? " – here while the test runs." : ".")
     : "Workflows and pipelines are compact (E7/E8); all other files show folder / file, a kind badge and Copy path with text at the right end.";
 
   const rows = document.getElementById("rows");
