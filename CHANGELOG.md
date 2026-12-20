@@ -164,6 +164,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   exceeded“ (#750).
 - **Datenvorschau ohne Secrets der Ziele:** Die Vorschau einer Pipeline löst Connections und Secrets nur noch für die
   Transforms auf, die sie ausführt; ein Ziel mit einer Connection, deren Secret fehlt, verhindert sie nicht mehr (#702).
+- **„From last run“ unter „Try it“:** Schaltet man gleich nach dem Öffnen des größeren Editors auf „Own data“, lädt
+  der Editor die Daten des letzten Laufs jetzt trotzdem; „From last run“ bleibt nicht mehr ausgegraut (#802).
 
 ## v1.0.0 – 2026-12-13
 

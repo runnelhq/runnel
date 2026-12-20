@@ -188,6 +188,24 @@ export function useTrial(field: TryField | undefined, fieldKey: string, text: st
     // A new request for each of these; request() reads them.
   }, [src, open, source, ctxKey, text, ownData, retry, field?.action, field?.link, field?.key]);
 
+  // With own data the context of the last run still loads, for "From last run" (#802): the
+  // request of "Last run" ends when the source changes before its answer is there.
+  useEffect(() => {
+    if (!src || !open || source !== "own" || !runId || contextRef.current?.key === ctxKey) return;
+    const req = request(true, true);
+    if (!req) return;
+    const ctl = new AbortController();
+    tryExpression(req, ctl.signal).then(
+      (res) => setContext({ key: ctxKey, data: res.context ?? {} }),
+      (e: unknown) => {
+        if (ctl.signal.aborted) return;
+        if (e instanceof APIError && e.status === 429) setTimeout(() => !ctl.signal.aborted && setRetry((r) => r + 1), 300);
+        else if (e instanceof APIError && e.status === 404) setContext({ key: ctxKey, missing: e.message });
+      },
+    );
+    return () => ctl.abort();
+  }, [src, open, source, runId, ctxKey, retry]);
+
   const shownContext = context?.key === ctxKey ? context : null;
   const testData = source === "run" ? shownContext?.data : ownData;
   const after = result?.afterVariables ?? text;
