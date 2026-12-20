@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 
 	"github.com/shopspring/decimal"
@@ -126,14 +125,14 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 	if err != nil {
 		return err
 	}
-	var rows, failed int64
+	var count transform.ReadCount
 	values := make([]any, len(tb.names))
 	for {
 		n, cells, ok := tb.next()
 		if !ok {
 			break
 		}
-		rows++
+		count.Next()
 		clear(values)
 		var bad error
 		var badField string
@@ -161,11 +160,10 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 		}
 		if bad != nil {
 			// The row goes to an error link with the values of the cells, or stops the pipeline.
-			failed++
 			for i := range fields {
 				fields[i].Value = values[cols[i].index]
 			}
-			if err := out.Fail(record.FromFields(fields), badField, bad); err != nil {
+			if err := count.Fail(out, record.FromFields(fields), badField, bad); err != nil {
 				return err
 			}
 			continue
@@ -177,11 +175,7 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 	if err := tb.rows.Err(); err != nil {
 		return fmt.Errorf("%s: %w", t.Path, err)
 	}
-	msg := fmt.Sprintf("read %d %s from %s", rows, plural(rows, "row"), tb.where)
-	if failed > 0 {
-		msg += fmt.Sprintf(", %d with errors", failed)
-	}
-	out.Logf(slog.LevelInfo, "%s", msg)
+	count.Log(out, "row", tb.where)
 	return nil
 }
 
@@ -272,11 +266,4 @@ func (t *input) columns(tb *table) (columnList, error) {
 		tb.names = append(tb.names, make([]string, len(t.Fields)-len(tb.names))...)
 	}
 	return cols, nil
-}
-
-func plural(n int64, word string) string {
-	if n == 1 {
-		return word
-	}
-	return word + "s"
 }

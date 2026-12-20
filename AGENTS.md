@@ -86,7 +86,7 @@ Die Pakete bilden Schichten; ein Paket importiert nur Pakete seiner oder einer t
 | `internal/sqldb/` | Datenbanken der Connections: Registry je Datenbank (`engine.go`: Treiber, Verbindungsangaben, Dialekt, Test), öffnen (Pool je Datenbank), Parameter `@name` im SQL erkennen und übergeben, SQL zum Schreiben (`write.go`) |
 | `internal/engine/pipeline/` | Pipeline-Engine: Goroutine je Transform, gepufferte Kanäle, Batches, Zähler (`engine.go`: Typen und Prepare; `graph.go`: Struktur der Links, einmal je Pipeline; `schema.go`: Schemas der Links; `expand.go`: `${…}` in der Konfiguration; `run.go`: Lauf, Zähler, Stichproben, Ergebnis; `node.go`: ein Transform mit Ein- und Ausgängen) |
 | `internal/record/` | Record: geordnete Felder (ADR 0007) |
-| `internal/transform/` | Schnittstelle Engine ↔ Transforms, Registry, Descriptors, Warnung für Felder, die csv.output und excel.output nicht schreiben (`unwritten.go`) |
+| `internal/transform/` | Schnittstelle Engine ↔ Transforms, Registry, Descriptors, Zähler und Log der Eingabe-Transforms (`readcount.go`), Warnung für Felder, die csv.output und excel.output nicht schreiben (`unwritten.go`) |
 | `internal/transforms/` | eingebaute Transforms: `transforms.go` (`Builtin()`), Aufbau wie `internal/actions/` |
 | `web/` | Editor (React, Vite, TypeScript, Tailwind); Anleitung `docs/dev/EDITOR.md` |
 | `examples/` | Beispiele, in Tests mitgeprüft |

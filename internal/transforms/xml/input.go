@@ -192,24 +192,19 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	var n, failed int64
+	var count transform.ReadCount
 	err := t.read(ctx, func(r record.Record, line int) (bool, error) {
-		n++
+		n := count.Next()
 		sel, badField, err := t.selectFields(r)
 		if err != nil {
-			failed++
-			return true, out.Fail(r, badField, fmt.Errorf("%s:%d: record %d, field %q: %w", t.Path, line, n, badField, err))
+			return true, count.Fail(out, r, badField, fmt.Errorf("%s:%d: record %d, field %q: %w", t.Path, line, n, badField, err))
 		}
 		return true, out.Emit(sel)
 	})
 	if err != nil {
 		return err
 	}
-	msg := fmt.Sprintf("read %d %s from %s", n, plural(n, "record"), t.Path)
-	if failed > 0 {
-		msg += fmt.Sprintf(", %d with errors", failed)
-	}
-	out.Logf(levelInfo, "%s", msg)
+	count.Log(out, "record", t.Path)
 	return nil
 }
 

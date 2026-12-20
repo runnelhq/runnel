@@ -28,13 +28,6 @@ const (
 
 const levelInfo = slog.LevelInfo
 
-func plural(n int64, word string) string {
-	if n == 1 {
-		return word
-	}
-	return word + "s"
-}
-
 // plain returns the reason of a file system error without the operation and path,
 // which the messages name themselves.
 func plain(err error) error {

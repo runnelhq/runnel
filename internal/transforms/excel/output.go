@@ -203,7 +203,7 @@ func (t *output) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	if err := w.save(file); err != nil {
 		return fmt.Errorf("cannot write %q: %w", t.Path, err)
 	}
-	out.Logf(slog.LevelInfo, "wrote %d %s to %s, sheet %s", n, plural(n, "row"), t.Path, sheet)
+	out.Logf(slog.LevelInfo, "wrote %d %s to %s, sheet %s", n, transform.Plural(n, "row"), t.Path, sheet)
 	return nil
 }
 
