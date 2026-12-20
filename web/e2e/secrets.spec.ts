@@ -45,8 +45,12 @@ async function mockSecrets(page: Page, change: (json: { secrets: { environments:
 async function openField(page: Page) {
   await page.goto("/");
   await page.getByRole("tree").getByText("e2e-db.connection.yaml", { exact: true }).click();
-  const field = page.getByTestId("connection-form").locator('[data-field="with.password"]');
+  const form = page.getByTestId("connection-form");
+  const field = form.locator('[data-field="with.password"]');
   await expect(field.getByTestId("secret-environments")).toBeVisible();
+  // The code fields load on demand; when they replace their stand-ins, Firefox moves the
+  // scroll position of the form, and a click at that moment misses (#795).
+  await expect(form.locator("[aria-busy]")).toHaveCount(0);
   return field;
 }
 
