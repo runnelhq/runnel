@@ -29,7 +29,7 @@ Stand heute:
 - **Ziele:** Sie liegen immer im Projektordner und lassen sich mit `allowedTargets` einschränken (ADR 0008, Nachtrag
   S25b).
 - **Pipeline-Engine:** eine Goroutine je Transform, gepufferte Kanäle mit Batches und Backpressure.
-- **Links:** Es gibt Daten- und Fehler-Links. `info` ist für Lookups (S23) reserviert (umgesetzt mit S23b1, siehe Nachtrag). Verschiedene Ausgänge eines
+- **Links:** Es gibt Daten- und Fehler-Links. `info` ist für Lookups (S23) reserviert (umgesetzt mit S23b1, siehe Nachtrag, Abschnitt „Info-Links“). Verschiedene Ausgänge eines
   Transforms gibt es bisher nur bei `core.switch`: Felder mit `format: runnel-target` (`to:`) nennen die Transforms,
   zu denen ein Daten-Link führt.
 
@@ -79,6 +79,8 @@ Die Bedeutung ist dieselbe: Diese Pipeline ausführen, hier mit dem Datenstrom a
     params:
       COUNTRY: DE
 ```
+
+Seit ADR 0032 nennt `pipeline` den Namen (`clean-addresses`), siehe Nachtrag, Abschnitt „Ziele über Namen“.
 
 - **Engine:** Die Unter-Pipeline läuft im selben Prozess als eigener Lauf mit eigener Lauf-ID. `parent_run_id` folgt
   mit S26. Die Kanäle des Mappings werden mit `core.from-result` bzw. `core.to-result` der Unter-Pipeline verbunden,
@@ -134,6 +136,7 @@ Abgestimmt mit dem Maintainer am 2026-11-22.
 - **Eigene Ein- und Ausgänge `core.mapping-input`/`core.mapping-output`** mit fest deklarierten Feldern (wie Hop):
   verworfen. Sie wären strenger, aber eine Pipeline wäre dann nicht mehr zugleich aus Workflows und vom Executor
   aufrufbar.
+  Felder umbenennen am Ein- und Ausgang wie in Hop regelt der Nachtrag, Abschnitt „Felder umbenennen“, am Transform selbst.
 - **Executor als Option des Mappings** (`core.run-pipeline` mit `per: all | record | group`): verworfen. Ausgänge,
   Parallelität und Parameter je Lauf unterscheiden sich deutlich. Die Executor-Namen bleiben wie in ADR 0009.
 
@@ -162,7 +165,12 @@ Die Schritte und ihre Nummern stehen in der Roadmap.
   Unter-Pipeline nur über das Log.
 - Mapping und Executor im Canvas brauchen ein Mockup, bevor Editor-Teile umgesetzt werden.
 
-## Nachtrag 2026-11-23 (S23b1): Info-Links
+## Nachtrag (zusammengefasst 2026-12-20)
+
+Zusammengefasst aus den Nachträgen vom 2026-11-23 (S23b1, S23c), 2026-12-08 (ADR 0032) und 2026-12-20 (#789, S56);
+der Anlass steht je Abschnitt in Klammern.
+
+### Info-Links (S23b1)
 
 Abgestimmt mit dem Maintainer (Mockup S23b).
 
@@ -180,7 +188,7 @@ Abgestimmt mit dem Maintainer (Mockup S23b).
 - **Grenze:** `core.stream-lookup` hält die Nachschlagedaten im Speicher, höchstens `maxRecords` (Standard 100.000);
   mehr hält die Pipeline an. Für größere Tabellen ist `db.lookup` gedacht.
 
-## Nachtrag 2026-11-23 (S23c): Getrennte Eingänge
+### Getrennte Eingänge (S23c)
 
 - **Bedeutung:** Transforms mit `NamedInputs` (z. B. `core.merge-join`) lesen jeden eingehenden Daten-Link für sich,
   nach der ID des Transforms, von dem er kommt (`Output.Input(from)`), statt alle als einen Strom. Die Konfiguration
@@ -194,14 +202,14 @@ Abgestimmt mit dem Maintainer (Mockup S23b).
   gibt es bewusst nicht – dafür die Eingänge tauschen. Gleiche Schlüssel auf beiden Seiten ergeben alle Kombinationen.
   Felder gleichen Namens behalten den Wert des linken Datensatzes.
 
-## Nachtrag 2026-12-08 (ADR 0032): Ziele über Namen
+### Ziele über Namen (ADR 0032)
 
 Die Executor-Transforms und der Transform `core.run-pipeline` (geplant) nennen ihr Ziel wie die Actions über den
 **Namen**, nicht über einen Pfad: `pipeline: clean-addresses` statt `pipeline: pipelines/clean-addresses.pipeline.yaml`
 ([ADR 0032](0032-einheitliche-dateien-und-namen.md), Abschnitt 3; `allowedTargets` mit Mustern für Namen, ADR 0008,
 Nachtrag 2026-12-08). Die Beispiele oben mit Pfaden gelten sinngemäß.
 
-## Nachtrag 2026-12-20 (#789): Stand der Engine für Mappings
+### Stand der Engine für Mappings (#789)
 
 Vorbereitet mit dem Umbau der Pipeline-Engine ohne neue Funktion (#765):
 
@@ -216,3 +224,57 @@ Vorbereitet mit dem Umbau der Pipeline-Engine ohne neue Funktion (#765):
 - **Kommt mit dem Mapping:** Ein- und Ausgang als Strom (dafür ändert sich `Output.Rows`), das Schema des Eingangs für
   `Init` von `core.from-result`, die Tiefe von höchstens 10 Ebenen und der Selbstaufruf in `internal/runs/prepare`.
   Der Executor erzeugt je Lauf neue Instanzen der Transforms über `Prepare`, weil sich die Parameter je Lauf ändern.
+
+### Felder umbenennen am Ein- und Ausgang (S56)
+
+Abgestimmt mit dem Maintainer nach dem Vergleich mit Hop, dessen Simple Mapping Felder am Ein- und Ausgang umbenennt.
+
+- **Zweck:** Eine Unter-Pipeline erwartet ihre Feldnamen (z. B. `street`), die äußere Pipeline hat andere (z. B.
+  `kdStrasse`). Ohne Umbenennen am Transform bräuchte es davor und danach je ein `core.select-fields`, und dieses
+  entfernt alle nicht genannten Felder.
+- **Felder:** Der Transform `core.run-pipeline` erhält die optionalen Felder `input` und `output`, Listen von
+  `{ name, as }` wie `fields` von `core.select-fields` (gleiche Formate `runnel-field` und `runnel-new-field`, also
+  dieselben Vorschläge im Editor):
+  - `input`: `name` ist ein Feld der eingehenden Datensätze, `as` sein Name in der Unter-Pipeline (bei `core.from-result`).
+  - `output`: `name` ist ein Feld, das bei `core.to-result` der Unter-Pipeline ankommt, `as` sein Name in der äußeren
+    Pipeline.
+
+  ```yaml
+  - id: clean
+    type: core.run-pipeline
+    with:
+      pipeline: clean-addresses
+      input:
+        - { name: kdStrasse, as: street }
+        - { name: kdOrt, as: city }
+      output:
+        - { name: street, as: kdStrasse }
+        - { name: city, as: kdOrt }
+        - { name: valid, as: addressValid }
+  ```
+
+- **Kein Umbenennen zurück von selbst:** `output` nennt jede Rückbenennung ausdrücklich. Hop kann die Namen von
+  `input` am Ausgang umkehren; das ist bei uns verworfen, weil die Unter-Pipeline Felder entfernen, ersetzen oder neu
+  anlegen kann und die Umkehr dann nicht mehr eindeutig ist. Die Datei zeigt so ohne Wissen über die Unter-Pipeline,
+  welche Namen herauskommen.
+- **Nur umbenennen:** Nicht genannte Felder gehen unverändert durch. Ein umbenanntes Feld behält seinen Platz in der
+  Reihenfolge (ADR 0007). Auswählen und Entfernen bleibt bei `core.select-fields`.
+- **Prüfung** (`validate` und vor dem Lauf, mit Position der Zeile):
+  - `name` muss im Schema am Eingang (`input`) bzw. bei `core.to-result` der Unter-Pipeline (`output`) vorkommen, wenn
+    dieses Schema geschlossen ist; sonst gilt dieselbe Meldung wie bei anderen Feldern mit `runnel-field`.
+  - Zwei Einträge mit demselben `name` oder demselben Ergebnis, oder ein `as`, das ein Feld trägt, das nicht selbst
+    umbenannt wird, sind Fehler (wie „would exist twice“ bei `core.select-fields`).
+- **Typsystem:** `Init` der Unter-Pipeline erhält das Schema des Eingangs mit den Namen aus `input`. Das Schema am
+  Ausgang ist das Schema bei `core.to-result` mit den Namen aus `output`. Die Prüfung durch die Unter-Pipeline hindurch
+  (Abschnitt 3) bleibt damit erhalten.
+- **Im Lauf:** Fehlt einem Datensatz ein genanntes Feld, wird nichts umbenannt; das ist kein Fehler. Ist das Schema
+  offen und trägt ein Datensatz schon ein Feld mit dem Namen aus `as`, ersetzt der umbenannte Wert dieses Feld; das
+  Log meldet es einmal je Lauf als Warnung. Das Umbenennen geschieht im Anschluss zum Aufrufer (`caller` in `run.go`)
+  am Datensatz selbst, ohne Kopie; S56 weist die Kosten je Datensatz mit einem Benchmark nach.
+- **Reichweite:** Gilt für das Mapping. Der Pipeline-Executor (Abschnitt 4) übernimmt dieselben Felder für
+  `core.from-result` und `rows`, wenn er umgesetzt wird. Die Action `core.run-pipeline` aus Workflows erhält sie
+  nicht; dort entstehen die Datensätze in einem Ausdruck und lassen sich dort benennen.
+- **Verworfen:**
+  - eine Zuordnung `{ alt: neu }` statt der Liste: kürzer, aber anders als `core.select-fields` und ohne Platz für
+    spätere Angaben je Feld;
+  - deklarierte Felder mit Typ am Eingang der Unter-Pipeline: bleibt verworfen (siehe „Betrachtete Alternativen“).
