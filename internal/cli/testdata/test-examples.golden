@@ -12,10 +12,10 @@ FAILED examples/tests/tests/wrong-gross.test.yaml (pipeline orders) <duration>
   write row 1 field gross: expected 180, got 178.5
   write row 2: extra record {"amount":100,"customer":"Dee","gross":119,"nr":4}
 <time> INFO  pipeline "orders" started, run <id>
-<time> INFO  [read] read 0, written 3 in <duration>
+<time> INFO  [gross] read 2, written 2 in <duration>
 <time> INFO  [large] kept 2 of 3 records, dropped 1
 <time> INFO  [large] read 3, written 2 in <duration>
-<time> INFO  [gross] read 2, written 2 in <duration>
+<time> INFO  [read] read 0, written 3 in <duration>
 <time> INFO  [write] read 2, written 0 in <duration>
 <time> INFO  pipeline "orders" succeeded in <duration>
 5 tests: 3 passed, 2 failed, 0 with errors
