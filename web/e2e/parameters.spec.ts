@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { editorText } from "./editor";
+import { editorText, fillCode } from "./editor";
 import { expect, test, type Page } from "@playwright/test";
 
 // Parameters, outputs and repetition in the properties panel (mockups
@@ -67,7 +67,7 @@ test("changes the fields of a parameter", async ({ page }) => {
   await openRow(page, "parameters", 0);
 
   const def = field(page, "parameters[0].default").getByRole("textbox");
-  await def.fill("5s");
+  await fillCode(def, "5s");
   await def.blur();
   await field(page, "parameters[0].description").getByRole("textbox").fill("Wait of branch A");
   await field(page, "parameters[0].description").getByRole("textbox").blur();
@@ -134,7 +134,7 @@ test("adds an output with an expression", async ({ page }) => {
   // An output needs a value: reported until it is set.
   await expect(field(page, "outputs[0].value").getByRole("alert")).toContainText('missing required field "value"');
   const value = field(page, "outputs[0].value").getByRole("textbox");
-  await value.fill("{{ results.combine.status }}");
+  await fillCode(value, "{{ results.combine.status }}");
   await value.blur();
   await expect(field(page, "outputs[0].value").getByRole("alert")).toHaveCount(0);
   expect(await yaml(page)).toContain('outputs:\n  - name: OUTPUT_1\n    value: "{{ results.combine.status }}"\nactions:');
@@ -149,7 +149,7 @@ test("repeats an action for each entry and gives parameters to a sub-workflow", 
   await expect(section).toContainText("off");
   await section.click();
   const list = field(page, "forEach").getByRole("textbox");
-  await list.fill("[1, 2, 3]");
+  await fillCode(list, "[1, 2, 3]");
   await list.blur();
   await expect(page.getByTestId("node-greet").getByTestId("for-each")).toHaveText("↻ for each");
   await field(page, "parallel").getByRole("button", { name: "More" }).click();
@@ -162,7 +162,7 @@ test("repeats an action for each entry and gives parameters to a sub-workflow", 
   await expect(params).toContainText("Declared by hello.workflow.yaml: GREETING");
   await params.getByRole("button", { name: "+ Add parameter" }).click();
   await params.getByRole("textbox", { name: "Name 1" }).fill("GREETING");
-  await params.getByTestId("map-value-0").getByRole("textbox").fill("Moin");
+  await fillCode(params.getByTestId("map-value-0").getByRole("textbox"), "Moin");
   await params.getByTestId("map-value-0").getByRole("textbox").blur();
   await expect.poll(() => yaml(page)).toContain(
     '      workflow: hello\n      params:\n        GREETING: Moin\n    forEach: "{{ [1, 2, 3] }}"\n    parallel: 2\n    continueOnEntryError: true\n',

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { editorText } from "./editor";
+import { editorText, fillCode } from "./editor";
 
 // Composite actions of the project (ADR 0034, S127b2): a <name>.action.yaml appears in the
 // palette as project.<name>, in the group "Project" without a known category, and its
@@ -10,7 +10,7 @@ test.describe.configure({ mode: "serial" });
 const files: Record<string, string> = {
   "actions/e2e-greet.action.yaml":
     "apiVersion: runnel/v1\nkind: Action\nlabel: E2E Greet\ndescription: Greets someone\nwith:\n  name: { required: true, description: Who is greeted }\n" +
-    "actions:\n  - { id: start, type: core.start }\n  - { id: say, type: core.log, with: { message: \"hello {{ with.name }}\" } }\nlinks:\n  - { from: start, to: say }\n",
+    "actions:\n  - { id: start, type: core.start }\n  - id: say\n    type: core.log\n    with:\n      message: \"hello {{ with.name }}\"\nlinks:\n  - { from: start, to: say }\n",
   // internal: true – only for composite actions, not in the palette (S136).
   "actions/e2e-helper.action.yaml":
     "apiVersion: runnel/v1\nkind: Action\nlabel: E2E Helper\ninternal: true\nactions:\n  - { id: start, type: core.start }\n",
@@ -183,6 +183,8 @@ test("a composite action lists its callers and suggests its fields in expression
   await expect(suggestions.getByRole("option").first()).toContainText("name");
   await expect(suggestions.getByRole("option").first()).toContainText("string");
   await page.keyboard.press("Escape");
+  // Back to the saved text: a half-typed expression would be applied when the field is left (#795).
+  await fillCode(message, "hello {{ with.name }}");
 
   // A click on a caller opens it.
   await page.getByTestId("canvas").click({ position: { x: 12, y: 12 } });

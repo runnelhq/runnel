@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { editorText } from "./editor";
+import { editorText, fillCode } from "./editor";
 
 // The form of a trigger (mockup E20, E20a): type as cards, fields of the type, the
 // schedule in words, the workflow or pipeline it starts by name (ADR 0032), environment and
@@ -104,7 +104,7 @@ test("shows a schedule in words and changes the type with undo", async ({ page }
 
   // A change of the schedule writes its line only; the reading follows.
   const schedule = form.locator('[data-field="with.schedule"]').getByRole("textbox");
-  await schedule.fill("30 6 * * *");
+  await fillCode(schedule, "30 6 * * *");
   await schedule.press("Tab");
   await expect(form.getByTestId("schedule-reading")).toContainText("At 06:30, every day");
   expect(await yaml(page)).toContain('  schedule: 30 6 * * *   # weekdays\n');

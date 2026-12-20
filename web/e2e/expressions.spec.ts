@@ -1,4 +1,4 @@
-import { editorText } from "./editor";
+import { editorText, fillCode } from "./editor";
 import { expect, test, type Page } from "@playwright/test";
 
 // Expression editor (roadmap S35a, mockup design/mockups/s35-expressions.html): fields of
@@ -124,7 +124,7 @@ test("shows the signature of a function and common date patterns", async ({ page
 test("marks an unknown name and offers the correction", async ({ page }) => {
   await open(page);
   await selectCheck(page);
-  await message(page).fill("Last: {{ reslt.output }}");
+  await fillCode(message(page), "Last: {{ reslt.output }}");
   await message(page).blur();
   const field = panel(page).locator('[data-field="with.message"]');
   await expect(field.getByRole("alert")).toContainText("unknown name reslt – did you mean result?");
@@ -146,7 +146,7 @@ test("writes a link condition as an expression", async ({ page }) => {
   await expect(page.getByTestId("unsaved")).toHaveCount(0);
 
   // Without braces, the text is taken as expression.
-  await editor.fill("params.ORDERS > 3 && results.check.success");
+  await fillCode(editor, "params.ORDERS > 3 && results.check.success");
   await editor.blur();
   await expect(page.getByTestId("link-1")).toHaveAttribute("data-kind", "expression");
   await expect.poll(() => yaml(page)).toContain('  - { from: check, to: many, when: "{{ params.ORDERS > 3 && results.check.success }}" }\n');
@@ -156,7 +156,7 @@ test("writes a link condition as an expression", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(editor).toHaveText("{{ params.ORDERS > 3 && results.check.success }}");
   // Ctrl+Space asks for suggestions anywhere.
-  await editor.fill("{{ results.check.");
+  await fillCode(editor, "{{ results.check.");
   await page.keyboard.press("Control+Space");
   await expect(suggestions(page).getByRole("option", { name: /durationMs/ })).toBeVisible();
 
@@ -303,7 +303,7 @@ test("suggests the fields of the incoming records in a pipeline", async ({ page,
   await expect(condition).toHaveText("{{ record.amount > 0 }}");
 
   // The fields of the records from calc: those of rows and the calculated ones, with their type.
-  await condition.fill("{{ record.");
+  await fillCode(condition, "{{ record.");
   await page.keyboard.press("Control+Space");
   const options = suggestions(page).getByRole("option");
   await expect(options.filter({ hasText: "amount" })).toContainText("float");
@@ -339,7 +339,7 @@ test("suggests the fields of the incoming records in a pipeline", async ({ page,
   const list = panel(page).getByTestId("list-fields");
   const second = list.getByRole("listitem", { name: "field 2" });
   await second.getByRole("button", { expanded: false }).click();
-  await second.getByRole("textbox").last().fill("{{ record.");
+  await fillCode(second.getByRole("textbox").last(), "{{ record.");
   await page.keyboard.press("Control+Space");
   await expect(options.filter({ hasText: "gross" })).toContainText("calculated");
   await expect(options.filter({ hasText: "amount" })).toBeVisible();

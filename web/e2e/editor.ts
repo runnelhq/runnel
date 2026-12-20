@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 /**
  * The whole text of the YAML editor (E9). The editor draws only the lines in view, so the
@@ -19,4 +19,17 @@ export async function editorText(page: Page): Promise<string> {
     .getByTestId("yaml-editor")
     .locator(".cm-content")
     .evaluate((el) => (el as unknown as { cmTile: { root: { view: { state: { doc: { toString(): string } } } } } }).cmTile.root.view.state.doc.toString());
+}
+
+/**
+ * Replaces the text of a CodeMirror field (#795). Locator.fill selects the text through
+ * the DOM and inserts at once; CodeMirror takes over that selection only a moment later, so
+ * now and then the text lands before the old one ("30 6 * * *0 2 * * 1-5") or "" deletes
+ * nothing. Ctrl+A goes through the editor's own keymap and sets its selection at once.
+ */
+export async function fillCode(box: Locator, text: string): Promise<void> {
+  await box.click();
+  await box.press("ControlOrMeta+a");
+  if (text === "") await box.press("Delete");
+  else await box.page().keyboard.insertText(text);
 }
