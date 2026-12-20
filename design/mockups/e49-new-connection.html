@@ -1,0 +1,251 @@
+<!doctype html>
+<!--
+  Mockup E49 – A clearer dialog "New connection" (#808). Today (S39b/E15f) every type is a card in
+  a grid of three columns, in alphabetical order; the cards differ in height, long descriptions and
+  "Test" on nearly every card make the grid busy, and one has to read every card to find a type.
+  - Left: the types as a compact list, one row each (sign, label, short note), grouped by purpose:
+    Files (FTP, FTPS, SFTP, SMB share, WebDAV folder, S3 bucket), Databases (PostgreSQL, SQL Server,
+    SQLite), Web and mail (HTTP API, Microsoft 365, SMTP), Plugins (types of approved plugins).
+    ↑/↓ move through the list, typing in the search filters it (label, type, description).
+  - Only exceptions are marked in a row: "No test" when a type offers no Test connection, the plug
+    for a type of a plugin; "Test" is no longer repeated on every type.
+  - Right: the chosen type with its whole description, the fields the new file fills in (required
+    fields with their examples; the form shows the rest), what Test connection does, and Help (F1).
+    Without a choice, a short hint where to start.
+  - Name stays on top with the path of the new file and its check (same rules as today).
+  Implementation note: the groups come from the catalog (a field group per connection type; types
+  of plugins without one are listed under Plugins). Builds on S39b (new connection), E15e/E15f
+  (descriptions, help of a type) and S52 (plugins). Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                              (default light)
+    state = empty | chosen | search | plugin | name   (default chosen)
+    controls = 0                                      hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>new connection – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
+  .mono { font-family: var(--rn-font-mono); }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+  .stage { position: relative; height: 100vh; background: var(--muted); }
+  .stage.with-controls { height: calc(100vh - 40px); }
+  .scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--rn-tiefe-950) 40%, transparent); display: grid; place-items: center; }
+
+  .dialog { width: 820px; background: var(--card); color: var(--card-foreground); border: 1px solid var(--border); border-radius: var(--rn-radius-lg);
+            box-shadow: var(--rn-shadow-lg); padding: 18px 20px 16px; }
+  .dhead { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .dhead .sym { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-foreground); }
+  .dhead h2 { margin: 0; font-size: var(--rn-text-md); font-weight: 600; }
+  .intro { font-size: var(--rn-text-xs); color: var(--muted-foreground); margin: 0 0 12px; }
+  label, .lbl { display: block; font-size: var(--rn-text-xs); font-weight: 500; margin-bottom: 4px; }
+  .input { display: flex; align-items: center; gap: 6px; height: 30px; width: 100%; padding: 0 8px; border: 1px solid var(--input);
+           border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); }
+  .input.focus { border-color: var(--ring); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 25%, transparent); }
+  .input.invalid { border-color: var(--destructive); }
+  .input .ph { color: var(--muted-foreground); }
+  .hint { font-size: var(--rn-text-2xs); color: var(--muted-foreground); margin: 4px 0 12px; }
+  .hint.err { color: var(--destructive); }
+
+  .pick { display: grid; grid-template-columns: 300px 1fr; height: 392px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); overflow: hidden; }
+  .left { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
+  .left .search { padding: 8px; border-bottom: 1px solid var(--border); }
+  .left .search .input { height: 28px; }
+  .list { overflow: auto; padding: 4px 0 8px; }
+  .group { display: flex; align-items: center; gap: 6px; padding: 8px 12px 4px; font-size: var(--rn-text-2xs); font-weight: 600;
+           text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .group .n { margin-left: auto; font-weight: 500; letter-spacing: 0; }
+  .row { display: flex; align-items: center; gap: 9px; height: 34px; margin: 0 6px; padding: 0 8px; border-radius: var(--rn-radius-md); }
+  .row:hover { background: var(--muted); }
+  .row.sel { background: var(--accent); color: var(--accent-foreground); box-shadow: inset 2px 0 0 var(--primary); }
+  .row .t { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .row b { font-size: var(--rn-text-xs); font-weight: 600; }
+  .row .note { font-size: var(--rn-text-2xs); color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; }
+  .row.sel .note { color: inherit; opacity: .8; }
+  .row mark { background: var(--warning-soft); color: inherit; border-radius: 2px; }
+  .chip { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px; border-radius: var(--rn-radius-full);
+          font-size: 10px; font-weight: 600; background: var(--secondary); color: var(--secondary-foreground); }
+  .chip svg.i { width: 11px; height: 11px; }
+  .none { padding: 24px 16px; font-size: var(--rn-text-xs); color: var(--muted-foreground); text-align: center; }
+
+  .tile { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--rn-radius-sm);
+          background: var(--rn-kategorie-netzwerk); color: var(--rn-tiefe-0); flex: none; }
+  .tile svg.i { width: 13px; height: 13px; }
+  .tile.db { background: var(--rn-kategorie-datenbank); }
+  .tile.plug { background: var(--rn-kategorie-allgemein); }
+  .tile.big { width: 40px; height: 40px; border-radius: var(--rn-radius-lg); }
+  .tile.big svg.i { width: 22px; height: 22px; }
+
+  .right { padding: 16px 18px; overflow: auto; min-width: 0; }
+  .dethead { display: flex; align-items: flex-start; gap: 12px; }
+  .dethead h3 { margin: 0; font-size: var(--rn-text-md); font-weight: 600; }
+  .dethead .ty { font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .dethead .help { margin-left: auto; }
+  .desc { font-size: var(--rn-text-xs); margin: 10px 0 14px; }
+  .sec { font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); margin: 0 0 6px; }
+  .fields { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: var(--rn-text-xs); margin: 0 0 6px; }
+  .fields .k { font-family: var(--rn-font-mono); }
+  .fields .v { font-family: var(--rn-font-mono); color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fields .v .sec-chip { font-family: var(--rn-font-sans); }
+  .small { font-size: var(--rn-text-2xs); color: var(--muted-foreground); margin: 0 0 14px; }
+  .box { display: flex; gap: 10px; align-items: flex-start; padding: 9px 11px; border-radius: var(--rn-radius-md); background: var(--muted); font-size: var(--rn-text-2xs); }
+  .box .ic { color: var(--muted-foreground); padding-top: 1px; }
+  .empty { height: 100%; display: grid; place-items: center; text-align: center; color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  .empty .ic { display: grid; place-items: center; width: 40px; height: 40px; margin: 0 auto 8px; border-radius: 50%; background: var(--muted); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input);
+         border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; }
+  .btn.sm { height: 24px; padding: 0 8px; font-size: var(--rn-text-2xs); }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .btn[disabled] { opacity: .5; }
+  kbd { font-family: var(--rn-font-mono); font-size: 10px; opacity: .75; }
+  .foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+  .foot small { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .spacer { flex: 1; }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E49</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="empty" href="#">empty</a> <a data-state="chosen" href="#">chosen</a> <a data-state="search" href="#">search</a>
+  <a data-state="plugin" href="#">plugin</a> <a data-state="name" href="#">name</a>
+</div>
+<div class="stage" id="stage"><div class="scrim"><div class="dialog" id="dialog" role="dialog" aria-label="New connection"></div></div></div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "chosen";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.getElementById("stage").classList.add("with-controls");
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+
+  const icon = (d, s = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px">${d}</svg>`;
+  // Signs of the connection types as in the editor (S39b, Icons.tsx); plugins get the plug.
+  const C = {
+    db: '<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/>',
+    sqlite: '<path d="M6 3h8l4 4v14H6zM14 3v4h4"/><ellipse cx="12" cy="12" rx="3.5" ry="1.4"/><path d="M8.5 12v4c0 .8 1.6 1.4 3.5 1.4s3.5-.6 3.5-1.4v-4"/>',
+    http: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>',
+    smtp: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    srv: '<path d="M4 4h16v6H4zM4 14h16v6H4zM7.5 7h.01M7.5 17h.01M12 10v4"/>',
+    plug: '<path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/>',
+  };
+  const I = {
+    conn: '<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    pointer: '<path d="M15 18l-6-6 6-6"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  };
+  const tile = (k, cls = "", big = false) => `<span class="tile ${cls} ${big ? "big" : ""}">${icon(C[k])}</span>`;
+
+  // [type, sign, class, label, short note, description, required fields [[name, example, secret]], test]
+  const groups = [
+    ["Files", [
+      ["ftp", "srv", "", "FTP", "without encryption", "A server for file transfer over FTP without encryption; only with insecure: true.", [["host", "ftp.example.com"], ["user", "runnel"]], "Signs in and lists the start folder."],
+      ["ftps", "srv", "", "FTPS", "FTP with TLS", "A server for file transfer over FTP with TLS.", [["host", "ftp.example.com"], ["user", "runnel"]], "Signs in over TLS and lists the start folder."],
+      ["sftp", "srv", "", "SFTP", "file transfer over SSH", "A server for file transfer over SSH. The host key is checked against known_hosts or the fingerprint in hostKey – never trusted on first use.", [["host", "sftp.example.com"], ["user", "runnel"]], "Connects, checks the host key, signs in and lists the start folder."],
+      ["smb", "srv", "", "SMB share", "Windows share or NAS", "A Windows share or a NAS over SMB 2 or 3, signed in as its own user.", [["host", "fileserver"], ["share", "exchange"], ["user", "runnel"], ["password", "${secret:SMB_PASSWORD}", true]], "Signs in and lists the root of the share."],
+      ["webdav", "srv", "", "WebDAV folder", "Nextcloud, ownCloud, storage box", "A folder on a WebDAV server such as Nextcloud, ownCloud or a storage box.", [["url", "https://cloud.example.com/remote.php/dav/files/runnel/"], ["user", "runnel"], ["password", "${secret:WEBDAV_PASSWORD}", true]], "Signs in and lists the folder."],
+      ["s3", "srv", "", "S3 bucket", "AWS S3, MinIO, R2, B2, Wasabi", "A bucket at AWS S3 or an S3-compatible storage such as MinIO, Cloudflare R2, Backblaze B2 or Wasabi.", [["bucket", "exports"], ["accessKey", "${secret:S3_ACCESS_KEY}", true], ["secretKey", "${secret:S3_SECRET_KEY}", true]], "Signs in and lists the first objects of the bucket."],
+    ]],
+    ["Databases", [
+      ["postgres", "db", "db", "PostgreSQL", "", "A PostgreSQL database.", [["host", "db.example.com"], ["database", "erp"], ["user", "runnel"]], "Connects and reads the version of the server."],
+      ["sqlserver", "db", "db", "SQL Server", "user or Windows account", "A Microsoft SQL Server database, with a user or with the Windows account Runnel runs as.", [["host", "sql01"], ["database", "erp"]], "Connects and reads the version of the server."],
+      ["sqlite", "sqlite", "db", "SQLite", "a database in one file", "A database in a single file, e.g. for local data and tests.", [["path", "out/<name>.db"]], "Opens the file and reads the version of SQLite."],
+    ]],
+    ["Web and mail", [
+      ["http", "http", "", "HTTP API", "REST API with base address", "An HTTP API with its base address and sign-in, e.g. a REST API.", [["baseUrl", "https://api.example.com/v1/"]], "Sends a request to the base address."],
+      ["m365", "srv", "", "Microsoft 365", "SharePoint, OneDrive, mail", "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request, mails for mail.send.", [["tenant", "contoso.onmicrosoft.com"], ["clientId", "00000000-0000-0000-0000-000000000000"], ["clientSecret", "${secret:M365_CLIENT_SECRET}", true]], "Gets a token and reads the organization."],
+      ["smtp", "smtp", "", "SMTP", "sending mails", "A mail server for sending mails.", [["host", "mail.example.com"]], "Connects, starts TLS and signs in; sends no mail."],
+    ]],
+  ];
+  const plugins = ["Plugins", [
+    ["acme.erp", "plug", "plug", "ACME ERP", "plugin acme 1.2.0", "The ERP of ACME over its REST API, from the plugin acme.", [["tenant", "demo"], ["apiKey", "${secret:ACME_API_KEY}", true]], null],
+  ]];
+  const all = state === "plugin" ? [...groups, plugins] : groups;
+
+  const query = state === "search" ? "sql" : "";
+  const chosenType = { empty: "", chosen: "sftp", search: "sqlserver", plugin: "acme.erp", name: "sftp" }[state];
+  const name = state === "name" ? "erp" : state === "chosen" || state === "search" || state === "plugin" ? "new-connection" : "new-connection";
+  const nameProblem = state === "name" ? "A connection named erp already exists: connections/erp.connection.yaml" : "";
+
+  const highlight = (s) => {
+    if (!query) return s;
+    const i = s.toLowerCase().indexOf(query);
+    return i < 0 ? s : `${s.slice(0, i)}<mark>${s.slice(i, i + query.length)}</mark>${s.slice(i + query.length)}`;
+  };
+  const matches = (t) => !query || [t[0], t[3], t[5]].some((s) => s.toLowerCase().includes(query));
+
+  let list = "";
+  let found = 0;
+  for (const [g, types] of all) {
+    const shown = types.filter(matches);
+    if (shown.length === 0) continue;
+    found += shown.length;
+    list += `<div class="group">${g}<span class="n">${shown.length}</span></div>`;
+    for (const t of shown) {
+      const [type, sign, cls, label, note, , , test] = t;
+      list += `<div class="row ${type === chosenType ? "sel" : ""}" role="radio" aria-checked="${type === chosenType}">${tile(sign, cls)}
+        <span class="t"><b>${highlight(label)}</b><span class="note">${note}</span></span>
+        ${test ? "" : `<span class="chip" title="Test connection is not offered for this type">No test</span>`}
+        ${cls === "plug" ? `<span class="chip" title="A type of the plugin acme">${icon(C.plug, 11)}</span>` : ""}</div>`;
+    }
+  }
+  if (!found) list = `<div class="none">No type matches “${query}”.</div>`;
+
+  const chosen = all.flatMap(([, types]) => types).find((t) => t[0] === chosenType);
+  let right;
+  if (!chosen) {
+    right = `<div class="empty"><div><div class="ic">${icon(I.pointer, 18)}</div>Choose the type of the system on the left.<br>
+      <span style="font-size:var(--rn-text-2xs)">Type to search, ↑ ↓ to move, F1 for its help.</span></div></div>`;
+  } else {
+    const [type, sign, cls, label, , desc, fields, test] = chosen;
+    const fieldRows = fields.map(([k, v, secret]) => `<span class="k">${k}</span><span class="v">${secret ? `<span class="chip sec-chip">${icon(I.lock, 11)}secret</span> ` : ""}${v.replace("<name>", name)}</span>`).join("");
+    right = `<div class="dethead">${tile(sign, cls, true)}<div><h3>${label}</h3><div class="ty">type: ${type}${cls === "plug" ? " · plugin acme 1.2.0" : ""}</div></div>
+        <button class="btn sm help" title="Help for ${label} (F1)">Help <kbd>F1</kbd></button></div>
+      <p class="desc">${desc}</p>
+      <p class="sec">The new file fills in</p>
+      <div class="fields">${fieldRows}</div>
+      <p class="small">Examples to replace; the form shows the other fields of ${label} next.</p>
+      <div class="box"><span class="ic">${icon(C.plug, 14)}</span><span>${test ? `<b>Test connection:</b> ${test}` : `<b>No test for ${label}.</b> Test connection is not offered for this type.`}</span></div>`;
+  }
+
+  const path = `connections/${name}.connection.yaml`;
+  document.getElementById("dialog").innerHTML = `
+    <div class="dhead"><span class="sym">${icon(I.conn, 14)}</span><h2>New connection</h2></div>
+    <p class="intro">A connection holds the address and sign-in of a system in one place; workflows name it with <span class="mono">connection:</span>.</p>
+    <label>Name</label>
+    <div class="input mono ${nameProblem ? "invalid" : state === "empty" ? "focus" : ""}">${name}</div>
+    <div class="hint ${nameProblem ? "err" : ""}">${nameProblem ? "✖ " + nameProblem : `Creates <span class="mono">${path}</span>`}</div>
+    <span class="lbl">Type</span>
+    <div class="pick">
+      <div class="left">
+        <div class="search"><div class="input ${state === "search" ? "focus" : ""}">${icon(I.search, 14)}${query ? query : `<span class="ph">Search types</span>`}</div></div>
+        <div class="list" role="radiogroup" aria-label="Type">${list}</div>
+      </div>
+      <div class="right">${right}</div>
+    </div>
+    <div class="foot"><small>${chosen ? "" : "Choose a type to create the file."}</small><span class="spacer"></span>
+      <button class="btn">Cancel</button><button class="btn primary" ${chosen && !nameProblem ? "" : "disabled"}>Create</button></div>`;
+</script>
+</body>
+</html>
