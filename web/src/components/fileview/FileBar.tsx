@@ -32,7 +32,7 @@ export function FileBar(props: {
   typeName?: string;
   /** Why a file the editor could change is read only, e.g. a composite action of a plugin (S129c). */
   readOnly?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const { path, validation, openProblems } = props;
   return (
@@ -40,7 +40,7 @@ export function FileBar(props: {
       <span className="font-mono text-xs whitespace-nowrap text-muted-foreground" data-testid="crumbs" data-kind={kindLabel[kindOf(path)]} title={path}>
         <b className="font-medium text-foreground">{path.slice(path.lastIndexOf("/") + 1)}</b>
       </span>
-      <CopyPath path={props.projectDir ? fullPath(props.projectDir, path) : path} compact />
+      <CopyPath path={props.projectDir ? fullPath(props.projectDir, path) : path} />
       {props.typeName && (
         <Badge testId="type-name" title={props.readOnly ? "Type for workflows" : "Type for workflows of this project"}>
           <span className="font-mono">{props.typeName}</span>
@@ -133,18 +133,7 @@ export function RunButtons(props: { running: boolean; blocked?: string | null; o
     </button>
   ) : (
     <span className="inline-flex">
-      <button
-        type="button"
-        title={blocked ? `Run (F5) · ${blocked}` : "Run (F5)"}
-        aria-disabled={blocked ? true : undefined}
-        onClick={() => !blocked && props.onRun(false)}
-        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-l-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted aria-disabled:cursor-default aria-disabled:opacity-50"
-      >
-        <span className={blocked ? "text-muted-foreground" : "text-status-success"}>
-          <PlayIcon width={14} height={14} />
-        </span>
-        Run
-      </button>
+      <RunButton split title={blocked ? `Run (F5) · ${blocked}` : "Run (F5)"} disabled={!!blocked} onRun={() => props.onRun(false)} />
       <button
         type="button"
         title={blocked ? `Run with other values… (Shift+F5) · ${blocked}` : "Run with other values… (Shift+F5)"}
@@ -160,22 +149,23 @@ export function RunButtons(props: { running: boolean; blocked?: string | null; o
 }
 
 /**
- * Run (F5) of a test file or a trigger (mockup E48): like Run of a workflow, without the arrow for
- * other values. While a test runs, "Running…" with a spinner; a test run cannot be cancelled.
+ * Run (F5): of a workflow or pipeline left of the arrow for other values (split, RunButtons), of a
+ * test file or a trigger on its own (mockup E48). Disabled stays focusable (aria-disabled) and
+ * names the reason in the title; while a test runs, "Running…" with a spinner.
  */
-export function RunFileButton(props: { title: string; running?: boolean; onRun: () => void }) {
+export function RunButton(props: { title: string; disabled?: boolean; running?: boolean; split?: boolean; onRun: () => void }) {
   return (
     <button
       type="button"
-      title={props.running ? "The test is running" : `Run (F5) · ${props.title}`}
-      aria-disabled={props.running ? true : undefined}
-      onClick={() => !props.running && props.onRun()}
-      className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted aria-disabled:cursor-default aria-disabled:opacity-50"
+      title={props.title}
+      aria-disabled={props.disabled || props.running ? true : undefined}
+      onClick={() => !props.disabled && !props.running && props.onRun()}
+      className={`inline-flex h-7 cursor-pointer items-center gap-1.5 ${props.split ? "rounded-l-md" : "rounded-md"} border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted aria-disabled:cursor-default aria-disabled:opacity-50`}
     >
       {props.running ? (
         <span className="block size-2.25 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" />
       ) : (
-        <span className="text-status-success">
+        <span className={props.disabled ? "text-muted-foreground" : "text-status-success"}>
           <PlayIcon width={14} height={14} />
         </span>
       )}

@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { APIError, fetchBlob, fullPath, kindLabel } from "../files";
+import { APIError, fetchBlob, kindLabel } from "../files";
 import { formatBytes } from "../plugins";
-import { Badge, CopyPath } from "./fileview/controls";
+import { FileBar } from "./fileview/FileBar";
 import { FileNotice } from "./fileview/notices";
-import { LockIcon } from "./Icons";
 
 type State =
   | { status: "loading" }
@@ -70,17 +69,7 @@ export function ImageView(props: {
   const name = path.slice(path.lastIndexOf("/") + 1);
   return (
     <>
-      <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-4">
-        {/* The file bar of every file (mockup E48). */}
-        <span className="font-mono text-xs whitespace-nowrap text-muted-foreground" data-testid="crumbs" data-kind={kindLabel.image} title={path}>
-          <b className="font-medium text-foreground">{name}</b>
-        </span>
-        <CopyPath path={props.projectDir ? fullPath(props.projectDir, path) : path} compact />
-        <Badge title="This file can be changed in your image editor">
-          <LockIcon width={12} height={12} />
-          Read-only
-        </Badge>
-      </div>
+      <FileBar path={path} projectDir={props.projectDir} editsText={false} readOnly="This file can be changed in your image editor" validation={null} checking={false} />
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden p-6">
         {state.status === "loaded" && (
           <img

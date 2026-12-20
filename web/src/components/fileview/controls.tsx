@@ -109,7 +109,8 @@ export function SmallButton(props: { children: React.ReactNode; onClick: () => v
   );
 }
 
-export function CopyPath(props: { path: string; compact?: boolean }) {
+/** "Copy path" as a symbol next to the file name (mockups E7/E8, E48): the full path of the file. */
+export function CopyPath(props: { path: string }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -119,11 +120,10 @@ export function CopyPath(props: { path: string; compact?: boolean }) {
   return (
     <SmallButton
       title="Copy the file path"
-      ariaLabel={props.compact ? (copied ? "Copied" : "Copy path") : undefined}
+      ariaLabel={copied ? "Copied" : "Copy path"}
       onClick={() => navigator.clipboard.writeText(props.path).then(() => setCopied(true), () => setCopied(false))}
     >
-      {copied && props.compact ? "✔" : <CopyIcon width={14} height={14} />}
-      {!props.compact && (copied ? "✔ Copied" : "Copy path")}
+      {copied ? "✔" : <CopyIcon width={14} height={14} />}
     </SmallButton>
   );
 }
