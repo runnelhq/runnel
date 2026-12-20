@@ -3,7 +3,7 @@ import type { Schema } from "../../catalog";
 import type { Problem } from "../../workflow";
 import type { FieldValue } from "./types";
 import { Field, inputClass, TextInput } from "./controls";
-import { numberValue } from "./schemaField";
+import { numberValue } from "./fieldModel";
 
 type InputProps = { label: string; fieldKey: string; required: boolean; schema: Schema; problems: Problem[]; value: unknown; onChange: (value: FieldValue) => void };
 

@@ -61,7 +61,7 @@ web/
       templates/        # Dialog „New from template“ mit Vorschau, Einrichtung und Rezept; Suche, Arten und Zählung (list.ts, mit Unit-Test), Teile des Dialogs (TemplateParts); TemplatesDialog.tsx hält Zustand und Anfragen
       reference/        # Gruppen der Felder in „Fields“ der Reference aus dem Schema, auch je Typ von Trigger und Connection (fields.ts, mit Unit-Test); ReferencePanel.tsx zeigt sie
       help/             # Bausteine der Hilfe: Beispiel mit Kopieren, Text mit Verweisen, Tabelle der Felder, Hervorhebung von Treffern (parts.tsx); HelpPanel.tsx setzt die Seiten zusammen
-      properties/       # Teile des Eigenschaften-Panels (Typen, Bausteine der Felder, Ausdrucksfeld, Felder aus dem Schema mit ihrer Art in `schemaField.ts`, Ausführung, Links, Ergebnisse, Parameter und Outputs, Eigenschaften von Workflow und Pipeline, Kopf und Abschnitte der Action, Logik der Felder einer Action in `actionFields.ts`); PropertiesPanel.tsx setzt sie zusammen (Rahmen und Eigenschaften der Action)
+      properties/       # Teile des Eigenschaften-Panels (Typen, Bausteine der Felder, Ausdrucksfeld, Felder aus dem Schema mit ihrer Art in `fieldModel.ts`, Ausführung, Links, Ergebnisse, Parameter und Outputs, Eigenschaften von Workflow und Pipeline, Kopf und Abschnitte der Action, Logik der Felder einer Action in `actionFields.ts`); PropertiesPanel.tsx setzt sie zusammen (Rahmen und Eigenschaften der Action)
   e2e/                  # Playwright-Tests
 internal/webui/         # go:embed des Builds (dist/ ist nicht im Repository, nur .gitkeep)
 design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Schrift-CDN
