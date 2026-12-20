@@ -57,14 +57,17 @@ export function useFileRun(opts: {
       .map(([id, a]) => ({ id, status: a.status, durationMs: a.durationMs }));
     return { notInRun, gone };
   }, [run, wfNow]);
-  const shownRun =
-    run && wfNow && run.history
-      ? changes && (changes.notInRun.length > 0 || changes.gone.length > 0)
-        ? { ...run, linkRows: {} }
-        : run
-      : run && wfNow && run.signature === structureSignature(wfNow)
-        ? run
-        : null;
+  const shownRun = useMemo(
+    () =>
+      run && wfNow && run.history
+        ? changes && (changes.notInRun.length > 0 || changes.gone.length > 0)
+          ? { ...run, linkRows: {} }
+          : run
+        : run && wfNow && run.signature === structureSignature(wfNow)
+          ? run
+          : null,
+    [run, wfNow, changes],
+  );
   // "Open on canvas" in the list of runs: once the graph is there, the stored run is loaded.
   const shownRequest = useRef(0);
   const openHistoryRun = useCallback(
@@ -113,7 +116,7 @@ export function useFileRun(opts: {
   }, [selection]);
   const stepData = useMemo(
     () => (shownRun && stepsOfRun?.runId === shownRun.id && stepsOfRun.steps ? new Map(stepsOfRun.steps.filter((s) => s.status !== "skipped").map((s) => [s.actionId, s] as const)) : undefined),
-    [shownRun, stepsOfRun], // eslint-disable-line react-hooks/exhaustive-deps -- shownRun is not memoized: a run that no longer matches the workflow is a new object on each render
+    [shownRun, stepsOfRun],
   );
   // The results of the links (mockup E23d): from the server for the last run started in the editor, else derived from the status of the steps.
   const linkResults = useMemo<LinkResults | null>(() => {
@@ -121,7 +124,7 @@ export function useFileRun(opts: {
     const kept = !shownRun.history && stepsOfRun?.runId === shownRun.id ? stepsOfRun.links : null;
     if (kept) return { runId: shownRun.id, derived: false, links: new Map(kept.map((l) => [l.index, l])) };
     return { runId: shownRun.id, derived: true, links: deriveLinks(graph, shownRun) };
-  }, [shownRun, graph, graphKind, stepsOfRun]); // eslint-disable-line react-hooks/exhaustive-deps -- shownRun is not memoized (see above)
+  }, [shownRun, graph, graphKind, stepsOfRun]);
   const [cardRequest, setCardRequest] = useState<{ index: number; seq: number } | null>(null);
   const showLink = useCallback((index: number) => setCardRequest((r) => ({ index, seq: (r?.seq ?? 0) + 1 })), []);
   const dataAction =

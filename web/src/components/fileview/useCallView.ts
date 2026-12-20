@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { CallView } from "../../calls";
 import { deriveLinks, type LinkResults } from "../../links";
 import type { RunView } from "../../run";
@@ -32,12 +32,14 @@ export function useCallView(opts: {
   const { request, graph, epoch, selection, setSelection, setBottomTab } = opts;
   const [view, setView] = useState<CallView | null>(null);
   const seq = request?.seq;
-  useEffect(() => {
+  // Only a new request (a new seq) shows its call.
+  const showRequest = useEffectEvent(() => {
     if (!request) return;
     const { seq: _, ...v } = request;
     setView(v);
     setBottomTab("data");
-  }, [seq]); // eslint-disable-line react-hooks/exhaustive-deps -- a new request has a new seq
+  });
+  useEffect(() => showRequest(), [seq]);
   const key = view ? `${view.runId}|${JSON.stringify(view.chain)}` : "";
   const last = view?.chain.at(-1);
 
@@ -54,7 +56,7 @@ export function useCallView(opts: {
     return () => {
       live = false;
     };
-  }, [parentKey, epoch]); // eslint-disable-line react-hooks/exhaustive-deps -- view and last are in parentKey
+  }, [view, last, parentKey, epoch]);
 
   // The steps inside the call.
   const [steps, setSteps] = useState<(StepsState & { key: string }) | null>(null);
@@ -68,7 +70,7 @@ export function useCallView(opts: {
     return () => {
       live = false;
     };
-  }, [key, epoch]); // eslint-disable-line react-hooks/exhaustive-deps -- view is in key
+  }, [view, key, epoch]);
   const current = steps?.key === key ? steps : null;
 
   const outerStep = outer?.key === parentKey ? outer.step : null;

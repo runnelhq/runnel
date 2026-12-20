@@ -76,8 +76,12 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
 - **Oxlint** (`web/.oxlintrc.json`) prüft `src/` und `e2e/`: alle Regeln der Kategorie `correctness` der Plugins
   `eslint`, `typescript` und `react` als Fehler, dazu `react-hooks/rules-of-hooks` und
   `react-hooks/exhaustive-deps`; Warnungen und ungenutzte `eslint-disable`-Kommentare lassen `npm run lint`
-  scheitern. Wo eine Abhängigkeit eines Hooks absichtlich fehlt, steht
-  `// eslint-disable-line react-hooks/exhaustive-deps -- <Grund>` (Oxlint beachtet `eslint-disable`-Kommentare).
+  scheitern. `exhaustive-deps` wird nicht abgeschaltet (Q-EditorLimits, #769): Soll ein Effekt nur bei einem Teil
+  seiner Werte laufen (z. B. nur bei einer neuen Anfrage `seq`), liest er die übrigen über ein Effect Event
+  (`useEffectEvent` aus React: `const show = useEffectEvent(() => …); useEffect(() => show(), [seq]);`); Werte, die
+  sich nur dem Inhalt nach gleichen (neue Objekte oder Listen), werden mit `useMemo` oder als Text stabil gemacht.
+  Wo eine Ausnahme dennoch nötig ist, steht `// eslint-disable-line react-hooks/exhaustive-deps -- <Grund>` (Oxlint
+  beachtet `eslint-disable`-Kommentare).
   Grenzen für Größe und Komplexität (Q-EditorLimits, #768): `eslint/complexity` 40 je Funktion (zyklomatisch, zählt
   auch `&&` und `?:` im JSX), `eslint/max-lines-per-function` 300 und `eslint/max-lines` 800 je Datei, jeweils ohne
   Leerzeilen und Kommentare; `e2e/` und `*.test.ts` ausgenommen. Was am 2026-12-19 darüber lag, steht unter

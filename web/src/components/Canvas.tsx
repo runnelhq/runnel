@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { keyHint } from "../shortcuts";
 import {
   Background,
@@ -136,6 +136,15 @@ export function Canvas(props: CanvasProps) {
       <Graph {...props} />
     </ReactFlowProvider>
   );
+}
+
+/** The middle of a link, as the position of a card on the grid. */
+function middleOfLink(nodes: { id: string; position: { x: number; y: number } }[], edges: { id: string; source: string; target: string }[], link: string) {
+  const edge = edges.find((x) => x.id === link);
+  const a = nodes.find((n) => n.id === edge?.source)?.position;
+  const b = nodes.find((n) => n.id === edge?.target)?.position;
+  if (!a || !b) return null;
+  return { x: snap((a.x + nodeWidth + b.x) / 2 - nodeWidth / 2), y: snap((a.y + b.y) / 2) };
 }
 
 function Graph(props: CanvasProps) {
@@ -353,14 +362,7 @@ function Graph(props: CanvasProps) {
     }
     return null;
   };
-  /** The middle of a link, as the position of a card on the grid. */
-  const middleOf = (link: string) => {
-    const edge = edges.find((x) => x.id === link);
-    const a = nodes.find((n) => n.id === edge?.source)?.position;
-    const b = nodes.find((n) => n.id === edge?.target)?.position;
-    if (!a || !b) return null;
-    return { x: snap((a.x + nodeWidth + b.x) / 2 - nodeWidth / 2), y: snap((a.y + b.y) / 2) };
-  };
+  const middleOf = (link: string) => middleOfLink(nodes, edges, link);
   const onDragOver = (e: DragEvent) => {
     if (!onAdd || !e.dataTransfer.types.includes(paletteMime)) return;
     e.preventDefault();
@@ -391,12 +393,11 @@ function Graph(props: CanvasProps) {
   const insertInto = useCallback(
     (link: string, type: string) => {
       setMenu(null);
-      const middle = middleOf(link);
+      const middle = middleOfLink(nodes, edges, link);
       if (!onInsert || !middle) return;
       const id = newActionId(workflow, type);
       onInsert({ id, type }, Number(link), withLayout({ [id]: middle }));
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- middleOf reads the current nodes and edges
     [onInsert, workflow, withLayout, nodes, edges],
   );
   /** Types the link menu offers to insert (mockup E22): the palette without those that cannot go between two steps. */
@@ -508,10 +509,10 @@ function Graph(props: CanvasProps) {
     },
     [onSelect, setNodes, setEdges],
   );
-  useEffect(() => {
+  const showCard = useEffectEvent(() => {
     if (props.card) openCard(props.card.index);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a new request
-  }, [props.card?.seq]);
+  });
+  useEffect(() => showCard(), [props.card?.seq]);
   const cardOutcome = card ? links?.links.get(card.index) : undefined;
   const cardLink = card ? workflow.links?.[card.index] : undefined;
 

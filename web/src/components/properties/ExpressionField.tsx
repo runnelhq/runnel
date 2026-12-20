@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { locate, type ExprContext } from "../../expressions";
 import type { TryField } from "../../tryit";
 import type { Problem } from "../../workflow";
@@ -32,9 +32,10 @@ export function ExpressionField(props: {
   const { value, ctx, problems } = props;
   // The larger editor (roadmap S35b) with the text of the field when it was opened.
   const [expanded, setExpanded] = useState<string | null>(null);
+  // Only a new request opens it, with the text of that moment.
+  const expand = useEffectEvent(() => setExpanded(value));
   useEffect(() => {
-    if (props.expandSeq) setExpanded(value);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a new request
+    if (props.expandSeq) expand();
   }, [props.expandSeq]);
   const located = useMemo(
     () => problems.map((p) => ({ problem: p, at: locate(value, p.message, ctx) })),

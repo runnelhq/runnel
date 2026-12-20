@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, type MutableRefObject } from "react";
+import { useContext, useEffect, useEffectEvent, useRef, type MutableRefObject } from "react";
 import { keyHint } from "../shortcuts";
 import {
   autocompletion,
@@ -265,7 +265,10 @@ export function ExpressionInput(props: ExpressionInputProps) {
   const readOnly = useContext(ReadOnly);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // The editor is created again only for these three; value, problems and context follow in the effects below.
+  const initial = useEffectEvent(() => ({ value: props.value, placeholder: props.placeholder, labelId: props.labelId, viewRef: props.viewRef }));
   useEffect(() => {
+    const init = initial();
     const commit = () => {
       clearTimeout(timer.current ?? undefined);
       timer.current = null;
@@ -277,7 +280,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
     const v = new EditorView({
       parent: host.current!,
       state: EditorState.create({
-        doc: props.value,
+        doc: init.value,
         extensions: [
           history(),
           keymap.of([
@@ -321,10 +324,10 @@ export function ExpressionInput(props: ExpressionInputProps) {
           highlight,
           problemField,
           contextual(ctx),
-          props.placeholder ? placeholderExt(props.placeholder) : [],
+          init.placeholder ? placeholderExt(init.placeholder) : [],
           readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [],
           EditorView.contentAttributes.of({
-            "aria-labelledby": props.labelId,
+            "aria-labelledby": init.labelId,
             "aria-multiline": props.multiline ? "true" : "false",
             spellcheck: "false",
           }),
@@ -348,7 +351,9 @@ export function ExpressionInput(props: ExpressionInputProps) {
       }),
     });
     view.current = v;
-    if (props.viewRef) props.viewRef.current = v;
+    // The parent's handle on this editor (not a node rendered by React): cleared again below.
+    const handle = init.viewRef;
+    if (handle) handle.current = v;
     if (large) {
       v.focus();
       v.dispatch({ selection: { anchor: v.state.doc.length } });
@@ -359,15 +364,12 @@ export function ExpressionInput(props: ExpressionInputProps) {
     });
     return () => {
       done();
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- the parent's ref to this editor is cleared, not a node rendered by React
-      if (props.viewRef) props.viewRef.current = null;
+      if (handle?.current === v) handle.current = null;
       // A change still waiting for the pause is applied when the field goes away.
       if (timer.current && !large) commit();
       v.destroy();
       view.current = null;
     };
-    // The editor is created once; value, problems and context follow in the effects below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.multiline, large, readOnly]);
 
   // Changes from outside (e.g. after undo or a reload) replace the text unless it is being edited.

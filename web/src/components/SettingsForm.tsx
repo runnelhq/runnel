@@ -267,9 +267,10 @@ function HistorySection(props: { data: SettingsData; problems: Problem[]; onChan
   // The values with the changes not yet answered by the server: a change right after
   // another one keeps the first.
   const latest = useRef(h);
+  const stored = props.data.settings?.history;
   useEffect(() => {
-    latest.current = h;
-  }, [props.data]); // eslint-disable-line react-hooks/exhaustive-deps -- h comes from props.data
+    latest.current = (stored ?? {}) as HistoryValues;
+  }, [stored]);
   const at = (p: string) => props.problems.filter((x) => x.path === p || !!x.path?.startsWith(p + "."));
   const set = (key: keyof HistoryValues, value: string | number | undefined) => {
     const next = { ...latest.current, [key]: value };

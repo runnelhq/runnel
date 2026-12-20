@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { keyHint, matches } from "../shortcuts";
 import {
   createFile,
@@ -706,14 +706,13 @@ function Node(props: {
   const row = useRef<HTMLDivElement>(null);
   // "Reveal in explorer": the folders of the file open, its row scrolls into view.
   const { reveal } = props;
-  useEffect(() => {
-    if (!reveal) return;
-    if (isDir && reveal.path.startsWith(entry.path + "/")) folders.setOpen(entry.path, true);
-    if (reveal.path === entry.path) {
-      row.current?.scrollIntoView?.({ block: "nearest" });
-      row.current?.focus({ preventScroll: true });
-    }
-  }, [reveal, isDir, entry.path]); // eslint-disable-line react-hooks/exhaustive-deps -- folders: only when a file is revealed
+  const showReveal = useEffectEvent((path: string) => {
+    if (isDir && path.startsWith(entry.path + "/")) folders.setOpen(entry.path, true);
+    if (path !== entry.path) return;
+    row.current?.scrollIntoView?.({ block: "nearest" });
+    row.current?.focus({ preventScroll: true });
+  });
+  useEffect(() => void (reveal && showReveal(reveal.path)), [reveal]);
   // A plugin folder (<name> with a <name>.plugin.yaml, anywhere; ADR 0032) opens the overview
   // of its plugin; its chevron opens the folder. Version and state follow once GET /plugins answered.
   const isPluginDir = isDir && !!entry.children?.some((c) => c.type === "file" && c.name === `${entry.name}.plugin.yaml`);

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { keyHint, matches } from "../shortcuts";
 import { openFile } from "../reference";
 import {
@@ -236,7 +236,8 @@ function Page(props: {
   const [stuck, setStuck] = useState(false);
   const jumped = useRef(false);
 
-  const update = () => {
+  // Reads the parts of this render; the listener below calls it.
+  const update = useEffectEvent(() => {
     const sc = scroller.current;
     if (!sc) return;
     setStuck(sc.scrollTop >= (head.current?.offsetHeight ?? 0));
@@ -253,7 +254,7 @@ function Page(props: {
     });
     if (sc.scrollTop > 0 && sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2) i = sections.length - 1;
     setOn(i);
-  };
+  });
   // Another type starts at the top (the component is keyed by the type).
   useLayoutEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0;
@@ -264,7 +265,6 @@ function Page(props: {
     update();
     sc.addEventListener("scroll", update);
     return () => sc.removeEventListener("scroll", update);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- update is new every render; the listener is set once per type, whose parts it reads
   }, [props.type, scroller]);
 
   const jump = (i: number) => {

@@ -220,6 +220,7 @@ export function YamlEditor(props: {
   const latest = useRef(props);
   latest.current = props;
 
+  // Created once; text, problems and focus follow in the effects below, everything else is read via latest.
   useEffect(() => {
     const flush = () => {
       if (!timer.current) return;
@@ -242,17 +243,17 @@ export function YamlEditor(props: {
     const v = new EditorView({
       parent: host.current!,
       state: EditorState.create({
-        doc: props.text,
+        doc: latest.current.text,
         extensions: [
           problemField, // its gutter with the marks comes before the line numbers (mockup E9)
           lineNumbers(),
           highlightActiveLineGutter(),
           highlightActiveLine(),
           drawSelection(),
-          highlighter(props.markdown ? highlightMarkdownLine : highlightLine),
+          highlighter(latest.current.markdown ? highlightMarkdownLine : highlightLine),
           cursorTooltip,
           hoverProblems,
-          props.markdown ? [] : yamlAssist(() => latest.current.assist ?? noAssist),
+          latest.current.markdown ? [] : yamlAssist(() => latest.current.assist ?? noAssist),
           search({ top: true }),
           indentTwo,
           keymap.of([
@@ -262,7 +263,7 @@ export function YamlEditor(props: {
             ...searchKeymap,
             ...defaultKeymap,
           ]),
-          EditorView.contentAttributes.of({ "aria-label": props.markdown ? "Markdown" : "YAML", spellcheck: "false" }),
+          EditorView.contentAttributes.of({ "aria-label": latest.current.markdown ? "Markdown" : "YAML", spellcheck: "false" }),
           EditorView.updateListener.of((u) => {
             if (u.selectionSet || u.docChanged) {
               // With a selection, its start (mockup E28: "Ln 23, Col 15 (8 selected)").
@@ -282,14 +283,14 @@ export function YamlEditor(props: {
       }),
     });
     view.current = v;
-    props.registerFlush(flush);
+    latest.current.registerFlush(flush);
     return () => {
       flush();
       latest.current.registerFlush(null);
       v.destroy();
       view.current = null;
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- created once; text, problems and focus follow in the effects below, callbacks via latest
+  }, []);
 
   // The text changed elsewhere (undo, redo, a reload): shown unless typed text waits.
   useEffect(() => {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { tileColor, useCatalog } from "../catalog";
 import { allSucceededSkip, formatDuration, type RunView } from "../run";
 import { effectiveJoin, JoinChip, JoinSymbol, joinTip } from "../join";
@@ -66,9 +66,8 @@ export function DataPanel(props: {
   const entry = useStep(summary && run && entryNo ? run.id : null, actionId, at.run, entryNo, chain);
   // A failed entry of forEach is shown at once (mockup E23, state failed).
   const failedEntry = base?.entries?.find((e) => e.status === "failed")?.index;
-  useEffect(() => {
-    if (failedEntry && at.entry === undefined && base?.actionId === actionId && base.runId === run?.id) setPos({ ...at, entry: failedEntry });
-  }, [failedEntry, base, actionId]); // eslint-disable-line react-hooks/exhaustive-deps -- at and run follow base
+  const showFailed = useEffectEvent(() => failedEntry && at.entry === undefined && base?.actionId === actionId && base.runId === run?.id && setPos({ ...at, entry: failedEntry }));
+  useEffect(() => void showFailed(), [failedEntry, base, actionId]);
 
   const box = (content: ReactNode) => (
     <div data-testid="data" className="flex min-h-0 flex-1 flex-col border-t border-border">
@@ -332,18 +331,20 @@ const joinText: Record<string, string> = {
 /** Loads the data of an execution or entry of a step; the last one stays while the next loads. */
 function useStep(runId: string | null, action: string | null, run?: number, entry?: number, chain?: CallRef[]): StepData | null {
   const [data, setData] = useState<StepData | null>(null);
+  // The chain as text: a new array with the same calls loads nothing again.
   const call = callParam(chain ?? []);
+  const calls = useEffectEvent(() => chain);
   useEffect(() => {
     if (!runId || !action) return setData(null);
     let live = true;
-    fetchStep(runId, action, run, entry, chain).then(
+    fetchStep(runId, action, run, entry, calls()).then(
       (d) => live && setData(d),
       () => live && setData(null),
     );
     return () => {
       live = false;
     };
-  }, [runId, action, run, entry, call]); // eslint-disable-line react-hooks/exhaustive-deps -- chain is in call
+  }, [runId, action, run, entry, call]);
   return data;
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { runPreview, type PreviewResult } from "../../preview";
 import { loadRunSettings } from "../../run";
 import type { BottomTab } from "../BottomPanel";
@@ -60,10 +60,14 @@ export function usePreview(opts: {
     setPreview(null);
     setBottomTab((t) => (t === "preview" ? null : t));
   }, [setBottomTab]);
-  // A link selected on the canvas shows its records in the preview.
+  // A link selected on the canvas shows its records in the preview; only a new selection
+  // switches the link, a new preview keeps the shown one.
+  const showLink = useEffectEvent((link: number) => {
+    if (preview?.result?.links[link]) setPreview((p) => p && { ...p, selected: link });
+  });
   useEffect(() => {
     const link = selection.links.length === 1 && selection.actions.length === 0 ? selection.links[0] : undefined;
-    if (link !== undefined && preview?.result?.links[link]) setPreview((p) => p && { ...p, selected: link });
-  }, [selection]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new selection switches the link; a new preview keeps the shown one
+    if (link !== undefined) showLink(link);
+  }, [selection]);
   return { preview, setPreview, startPreview, endPreview };
 }

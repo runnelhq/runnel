@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import {
   extract,
   fieldTypes,
@@ -65,6 +65,8 @@ export function ExtractDialog(props: {
   const request = { path: props.path, content: props.content, file, ids, label: shownLabel, step: shownStep, fields, outputs };
   const key = JSON.stringify(request);
 
+  // The first request goes at once, later ones after a pause in typing.
+  const delay = useEffectEvent(() => (result ? 250 : 0));
   useEffect(() => {
     if (invalid) return;
     const n = ++seq.current;
@@ -84,11 +86,9 @@ export function ExtractDialog(props: {
           },
         );
       },
-      result ? 250 : 0,
+      delay(),
     );
     return () => clearTimeout(t);
-    // result only decides the delay of the first request
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, invalid]);
 
   // Refused before anything could be shown: the reasons alone (state "rejected").

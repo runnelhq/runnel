@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { usePanelsContext } from "../panels";
 import { useProjectSearch } from "../search";
 import { SearchPanel, searchBadge } from "./SearchPanel";
@@ -420,8 +420,8 @@ function LogView(props: {
   }, [lines.length]);
 
   // "Show in log" from the properties panel: the first error of the action, else its first line.
-  useEffect(() => {
-    if (!focus || !run) return;
+  const showFocus = useEffectEvent((focus: { actionId: string }) => {
+    if (!run) return;
     const of = run.log.map((l, i) => ({ ...l, i })).filter((l) => l.actionId === focus.actionId);
     const line = of.find((l) => l.level === "error") ?? of.find((l) => debug || l.level !== "debug") ?? of[0];
     if (!line) return;
@@ -429,7 +429,10 @@ function LogView(props: {
     setHighlight(line.i);
     atEnd.current = false;
     requestAnimationFrame(() => box.current?.querySelector(`[data-line="${line.i}"]`)?.scrollIntoView({ block: "nearest" }));
-  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps -- only on a new request
+  });
+  useEffect(() => {
+    if (focus) showFocus(focus);
+  }, [focus]);
 
   if (!run) {
     return (

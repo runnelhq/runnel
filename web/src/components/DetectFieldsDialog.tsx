@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { DetectError, detectFields, type Detection, type DetectedField } from "../workflow";
 import { DetectIcon } from "./Icons";
 
@@ -33,11 +33,13 @@ export function DetectFieldsDialog(props: {
   const ref = useRef<HTMLDivElement>(null);
   const cancel = useRef(props.onCancel);
   cancel.current = props.onCancel;
+  // The text at opening counts; the dialog is modal.
+  const text = useEffectEvent(() => content);
 
   useEffect(() => {
     let cancelled = false;
     setState({ status: "loading" });
-    detectFields(path, content, transform).then(
+    detectFields(path, text(), transform).then(
       (detection) => !cancelled && setState({ status: "loaded", detection, fields: detection.fields }),
       (err: unknown) =>
         !cancelled &&
@@ -50,8 +52,7 @@ export function DetectFieldsDialog(props: {
     return () => {
       cancelled = true;
     };
-    // The text at opening counts; the dialog is modal.
-  }, [path, transform, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [path, transform, attempt]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && cancel.current();

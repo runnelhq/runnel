@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef } from "react";
+import { useContext, useEffect, useEffectEvent, useRef } from "react";
 import {
   autocompletion,
   closeBrackets,
@@ -201,7 +201,10 @@ export function ScriptInput(props: {
   const readOnly = useContext(ReadOnly);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // The editor is created again only for readOnly; value and problems follow in the effects below.
+  const initial = useEffectEvent(() => ({ value: props.value, labelId: props.labelId }));
   useEffect(() => {
+    const init = initial();
     const commit = () => {
       clearTimeout(timer.current ?? undefined);
       timer.current = null;
@@ -213,7 +216,7 @@ export function ScriptInput(props: {
     const v = new EditorView({
       parent: host.current!,
       state: EditorState.create({
-        doc: props.value,
+        doc: init.value,
         extensions: [
           history(),
           lineNumbers(),
@@ -240,7 +243,7 @@ export function ScriptInput(props: {
           ]),
           problemField,
           readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [],
-          EditorView.contentAttributes.of({ "aria-labelledby": props.labelId, "aria-multiline": "true", spellcheck: "false" }),
+          EditorView.contentAttributes.of({ "aria-labelledby": init.labelId, "aria-multiline": "true", spellcheck: "false" }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged && u.transactions.some((t) => t.isUserEvent("input") || t.isUserEvent("delete") || t.isUserEvent("undo") || t.isUserEvent("redo"))) {
               clearTimeout(timer.current ?? undefined);
@@ -268,8 +271,7 @@ export function ScriptInput(props: {
       v.destroy();
       view.current = null;
     };
-    // The editor is created once; value and problems follow in the effects below.
-  }, [readOnly]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [readOnly]);
 
   // Changes from outside (e.g. after undo or a reload) replace the text unless it is being edited.
   useEffect(() => {

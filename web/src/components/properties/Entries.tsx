@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { entryNamePattern, valueTypes, type EntryEdit, type Output, type Parameter, type Problem } from "../../workflow";
 import { ArrowDownIcon, ArrowUpIcon, ChevronIcon, TrashIcon } from "../Icons";
 import type { ExprContext } from "../../expressions";
@@ -85,9 +85,10 @@ export function EntryList<T>(props: {
   // A problem or field to show opens its row (and the section).
   const target = focus?.key.match(new RegExp(`^${list}\\[(\\d+)\\]`));
   const reveal = target ? focus!.seq : 0;
-  useEffect(() => {
+  const openTarget = useEffectEvent(() => {
     if (target) setOpen(Number(target[1]));
-  }, [reveal]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new focus request (seq) opens the row; target follows from it
+  });
+  useEffect(() => openTarget(), [reveal]);
   const add = () => {
     onEntry?.({ list, op: "add", name: spec.newName(new Set(items.map(spec.nameOf))) });
     setOpen(items.length);

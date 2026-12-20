@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { kindOf, tabName } from "../files";
 import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, CopyIcon, FolderIcon, KindIcon, SaveIcon, SearchIcon } from "./Icons";
 
@@ -52,9 +52,10 @@ export function OpenFilesList(props: {
   // match; kept inside the shown entries.
   const activeIndex = () => Math.max(0, props.paths.indexOf(props.active ?? ""));
   const [index, setIndex] = useState(activeIndex);
-  useEffect(() => {
+  const follow = useEffectEvent(() => {
     if (!query) setIndex(activeIndex());
-  }, [props.paths, props.active]); // eslint-disable-line react-hooks/exhaustive-deps -- typing sets the index itself; only other files or another active file reset it
+  });
+  useEffect(() => follow(), [props.paths, props.active]);
   const selected = Math.min(index, shown.length - 1);
   const choose = (path: string | undefined) => {
     if (!path) return;
