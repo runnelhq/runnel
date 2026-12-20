@@ -54,7 +54,6 @@ export function SettingsForm(props: {
   onError: (message: string) => void;
 }) {
   const { kind, path, text, onError } = props;
-  const files = useProjectFiles();
   const form = useForm(path, text);
   const data = form === undefined ? undefined : ((kind === "project" ? form?.project : form?.environment) ?? null);
   const vars = useVariables(`${props.saved}:${path}`);
@@ -79,40 +78,7 @@ export function SettingsForm(props: {
   return (
     <div className="flex-1 overflow-auto bg-background" data-testid="settings-form">
       <div className="mx-auto max-w-170 px-7 pt-4 pb-10">
-        <div className="mb-1 flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-md text-white" style={{ background: categoryColor[env ? "general" : "flow"] }}>
-            {env ? <LinesIcon width={20} height={20} /> : <ProjectIcon width={20} height={20} />}
-          </span>
-          <div className="min-w-0">
-            <h2 className="m-0 text-lg font-semibold">{data.name}</h2>
-            <div className="truncate text-xs text-muted-foreground">
-              {env ? (
-                <>
-                  Environment · the values of a run with <span className="font-mono">{env}</span>
-                  {vars?.defaultEnvironment === env && " · the default environment"}
-                </>
-              ) : (
-                <>
-                  Project{props.projectDir && <> · <span className="font-mono">{props.projectDir}</span></>}
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-        <label className="mb-3 ml-12 flex items-center gap-2 text-xs text-muted-foreground">
-          <input
-            aria-label="Description"
-            defaultValue={data.description ?? ""}
-            key={data.description ?? ""}
-            placeholder={env ? "What the environment is for, e.g. the production server" : "What the project does"}
-            onBlur={(e) => {
-              const v = e.target.value.trim();
-              if (v !== (data.description ?? "")) void change({ field: "description", value: v === "" ? null : v });
-            }}
-            className="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent py-0.5 text-xs text-muted-foreground outline-none hover:border-border focus:border-ring"
-          />
-          <span className="font-mono text-[10px]">description</span>
-        </label>
+        <SettingsHead data={data} env={env} defaultEnvironment={vars?.defaultEnvironment} projectDir={props.projectDir} onChange={change} />
 
         <Section title={env ? "Environment" : "Project"}>
           {env ? (
@@ -120,35 +86,7 @@ export function SettingsForm(props: {
               {() => <div className="flex h-7.5 items-center rounded-md border border-dashed border-border px-2 font-mono text-xs text-muted-foreground">{env}</div>}
             </Field>
           ) : (
-            <>
-              <Field label="Name" fieldKey="name" required problems={at("$.name")}>
-                {(f) => <TextInput {...f} mono value={data.name} onCommit={(v) => v.trim() && void change({ field: "name", value: v.trim() })} />}
-              </Field>
-              <Field label="Default environment" fieldKey="defaultEnvironment" problems={at("$.defaultEnvironment")} help="Used when a run names none">
-                {(f) => (
-                  <select
-                    id={f.id}
-                    value={data.defaultEnvironment ?? ""}
-                    onChange={(e) => void change({ field: "defaultEnvironment", value: e.target.value || null })}
-                    className={inputClass(f.invalid, true) + " cursor-pointer"}
-                  >
-                    <option value="">None</option>
-                    {[...new Set([...(vars?.environments ?? []), ...(data.defaultEnvironment ? [data.defaultEnvironment] : [])])].map((e) => (
-                      <option key={e} value={e}>
-                        {blockLabelOf("environment", e, files)}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-              <OnErrorField
-                kind="project"
-                value={typeof data.settings?.onError === "string" ? data.settings.onError : undefined}
-                choices={{ workflows: props.workflows ?? [] }}
-                problems={at("$.settings.onError")}
-                onSet={(value) => void change({ field: "settings.onError", value })}
-              />
-            </>
+            <ProjectFields data={data} environments={vars?.environments ?? []} workflows={props.workflows ?? []} problems={props.problems} onChange={change} />
           )}
         </Section>
 
@@ -183,73 +121,168 @@ export function SettingsForm(props: {
 
         {!env && (
           <Section title="Defaults and limits" folded={!more} onToggle={() => setMore((m) => !m)} summary="settings.defaultJoin, settings.maxConcurrentRuns">
-            <Field label="Join of all workflows" fieldKey="settings.defaultJoin" problems={at("$.settings.defaultJoin")}>
-              {(f) => (
-                <>
-                  <select
-                    id={f.id}
-                    value={String(data.settings?.defaultJoin ?? "")}
-                    onChange={(e) => void change({ field: "settings.defaultJoin", value: e.target.value || null })}
-                    className={inputClass(f.invalid) + " cursor-pointer"}
-                  >
-                    <option value="">Not set (all)</option>
-                    {joinChoices.map(([v, text]) => (
-                      <option key={v} value={v}>
-                        {text}
-                      </option>
-                    ))}
-                    {/* A value the choices do not know shows as is and stays. */}
-                    {!["", ...joinModes].includes(String(data.settings?.defaultJoin ?? "")) && (
-                      <option value={String(data.settings?.defaultJoin)}>{String(data.settings?.defaultJoin)}</option>
-                    )}
-                  </select>
-                  <div className="mt-1 text-2xs text-muted-foreground">When an action with several incoming links starts, if it sets no join</div>
-                  {/* The four modes, one sentence each (mockup E26, state project). */}
-                  <div className="mt-1.5 rounded-md bg-muted px-2.5 py-2 text-2xs text-muted-foreground">
-                    <table data-testid="join-modes" className="w-full border-collapse">
-                      <tbody>
-                        {joinModes.map((m) => (
-                          <tr key={m}>
-                            <td className="py-0.5 pr-2 align-top font-mono whitespace-nowrap text-foreground">
-                              <span className="inline-flex min-w-5.5 justify-center">
-                                <JoinSymbol mode={m} />
-                              </span>
-                              {m}
-                            </td>
-                            <td className="py-0.5 pr-2 align-top">{joinExplained[m]}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="mt-1 text-2xs text-muted-foreground">
-                    Applies to all workflows of the project; an action with its own <span className="font-mono">join</span> keeps it.
-                  </div>
-                </>
-              )}
-            </Field>
-            <Field label="Runs at the same time" fieldKey="settings.maxConcurrentRuns" problems={at("$.settings.maxConcurrentRuns")} help="Most runs of the project on the server; empty or 0: no limit">
-              {(f) => (
-                <TextInput
-                  {...f}
-                  mono
-                  value={data.settings?.maxConcurrentRuns === undefined ? "" : String(data.settings.maxConcurrentRuns)}
-                  placeholder="0"
-                  onCommit={(v) => {
-                    const n = Number(v.trim());
-                    if (v.trim() === "") void change({ field: "settings.maxConcurrentRuns", value: null });
-                    else if (Number.isInteger(n) && n >= 0) void change({ field: "settings.maxConcurrentRuns", value: n });
-                    else onError("Runs at the same time: enter a whole number, 0 for no limit");
-                  }}
-                />
-              )}
-            </Field>
+            <ProjectDefaults data={data} problems={props.problems} onChange={change} onError={onError} />
           </Section>
         )}
 
         {!env && <HistorySection data={data} problems={props.problems} onChange={change} onError={onError} />}
       </div>
     </div>
+  );
+}
+
+/** The head of the form: icon, name, what the file is and its description. */
+function SettingsHead(props: { data: SettingsData; env: string | null; defaultEnvironment?: string; projectDir?: string | null; onChange: (c: FieldChange) => Promise<void> }) {
+  const { data, env } = props;
+  const change = props.onChange;
+  return (
+    <>
+      <div className="mb-1 flex items-center gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-md text-white" style={{ background: categoryColor[env ? "general" : "flow"] }}>
+          {env ? <LinesIcon width={20} height={20} /> : <ProjectIcon width={20} height={20} />}
+        </span>
+        <div className="min-w-0">
+          <h2 className="m-0 text-lg font-semibold">{data.name}</h2>
+          <div className="truncate text-xs text-muted-foreground">
+            {env ? (
+              <>
+                Environment · the values of a run with <span className="font-mono">{env}</span>
+                {props.defaultEnvironment === env && " · the default environment"}
+              </>
+            ) : (
+              <>
+                Project{props.projectDir && <> · <span className="font-mono">{props.projectDir}</span></>}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+      <label className="mb-3 ml-12 flex items-center gap-2 text-xs text-muted-foreground">
+        <input
+          aria-label="Description"
+          defaultValue={data.description ?? ""}
+          key={data.description ?? ""}
+          placeholder={env ? "What the environment is for, e.g. the production server" : "What the project does"}
+          onBlur={(e) => {
+            const v = e.target.value.trim();
+            if (v !== (data.description ?? "")) void change({ field: "description", value: v === "" ? null : v });
+          }}
+          className="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent py-0.5 text-xs text-muted-foreground outline-none hover:border-border focus:border-ring"
+        />
+        <span className="font-mono text-[10px]">description</span>
+      </label>
+    </>
+  );
+}
+
+/** The fields of project.yaml at the top: name, default environment and settings.onError (S72b). */
+function ProjectFields(props: { data: SettingsData; environments: string[]; workflows: Block[]; problems: Problem[]; onChange: (c: FieldChange) => Promise<void> }) {
+  const { data } = props;
+  const change = props.onChange;
+  const files = useProjectFiles();
+  const at = (p: string) => props.problems.filter((x) => x.path === p);
+  return (
+    <>
+      <Field label="Name" fieldKey="name" required problems={at("$.name")}>
+        {(f) => <TextInput {...f} mono value={data.name} onCommit={(v) => v.trim() && void change({ field: "name", value: v.trim() })} />}
+      </Field>
+      <Field label="Default environment" fieldKey="defaultEnvironment" problems={at("$.defaultEnvironment")} help="Used when a run names none">
+        {(f) => (
+          <select
+            id={f.id}
+            value={data.defaultEnvironment ?? ""}
+            onChange={(e) => void change({ field: "defaultEnvironment", value: e.target.value || null })}
+            className={inputClass(f.invalid, true) + " cursor-pointer"}
+          >
+            <option value="">None</option>
+            {[...new Set([...(props.environments), ...(data.defaultEnvironment ? [data.defaultEnvironment] : [])])].map((e) => (
+              <option key={e} value={e}>
+                {blockLabelOf("environment", e, files)}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <OnErrorField
+        kind="project"
+        value={typeof data.settings?.onError === "string" ? data.settings.onError : undefined}
+        choices={{ workflows: props.workflows }}
+        problems={at("$.settings.onError")}
+        onSet={(value) => void change({ field: "settings.onError", value })}
+      />
+    </>
+  );
+}
+
+/** The defaults and limits of project.yaml: settings.defaultJoin with its modes (mockup E26) and settings.maxConcurrentRuns. */
+function ProjectDefaults(props: { data: SettingsData; problems: Problem[]; onChange: (c: FieldChange) => Promise<void>; onError: (message: string) => void }) {
+  const { data, onError } = props;
+  const change = props.onChange;
+  const at = (p: string) => props.problems.filter((x) => x.path === p);
+  return (
+    <>
+      <Field label="Join of all workflows" fieldKey="settings.defaultJoin" problems={at("$.settings.defaultJoin")}>
+        {(f) => (
+          <>
+            <select
+              id={f.id}
+              value={String(data.settings?.defaultJoin ?? "")}
+              onChange={(e) => void change({ field: "settings.defaultJoin", value: e.target.value || null })}
+              className={inputClass(f.invalid) + " cursor-pointer"}
+            >
+              <option value="">Not set (all)</option>
+              {joinChoices.map(([v, text]) => (
+                <option key={v} value={v}>
+                  {text}
+                </option>
+              ))}
+              {/* A value the choices do not know shows as is and stays. */}
+              {!["", ...joinModes].includes(String(data.settings?.defaultJoin ?? "")) && (
+                <option value={String(data.settings?.defaultJoin)}>{String(data.settings?.defaultJoin)}</option>
+              )}
+            </select>
+            <div className="mt-1 text-2xs text-muted-foreground">When an action with several incoming links starts, if it sets no join</div>
+            {/* The four modes, one sentence each (mockup E26, state project). */}
+            <div className="mt-1.5 rounded-md bg-muted px-2.5 py-2 text-2xs text-muted-foreground">
+              <table data-testid="join-modes" className="w-full border-collapse">
+                <tbody>
+                  {joinModes.map((m) => (
+                    <tr key={m}>
+                      <td className="py-0.5 pr-2 align-top font-mono whitespace-nowrap text-foreground">
+                        <span className="inline-flex min-w-5.5 justify-center">
+                          <JoinSymbol mode={m} />
+                        </span>
+                        {m}
+                      </td>
+                      <td className="py-0.5 pr-2 align-top">{joinExplained[m]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="mt-1 text-2xs text-muted-foreground">
+              Applies to all workflows of the project; an action with its own <span className="font-mono">join</span> keeps it.
+            </div>
+          </>
+        )}
+      </Field>
+      <Field label="Runs at the same time" fieldKey="settings.maxConcurrentRuns" problems={at("$.settings.maxConcurrentRuns")} help="Most runs of the project on the server; empty or 0: no limit">
+        {(f) => (
+          <TextInput
+            {...f}
+            mono
+            value={data.settings?.maxConcurrentRuns === undefined ? "" : String(data.settings.maxConcurrentRuns)}
+            placeholder="0"
+            onCommit={(v) => {
+              const n = Number(v.trim());
+              if (v.trim() === "") void change({ field: "settings.maxConcurrentRuns", value: null });
+              else if (Number.isInteger(n) && n >= 0) void change({ field: "settings.maxConcurrentRuns", value: n });
+              else onError("Runs at the same time: enter a whole number, 0 for no limit");
+            }}
+          />
+        )}
+      </Field>
+    </>
   );
 }
 

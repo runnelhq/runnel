@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { effectiveJoin, joinModes, joinTitle, JoinSymbol } from "../../join";
+import { withRaw } from "./actionFields";
 import type { Action, Problem } from "../../workflow";
 import type { ExprContext } from "../../expressions";
 import type { FieldValue } from "./types";
@@ -224,3 +226,74 @@ export function ForEachSection(props: {
 
 /** Upper limit of entries at a time (model.MaxParallel). */
 const maxParallel = 64;
+
+
+const joinLabel: Record<string, string> = { all: "All", allSucceeded: "All succeeded", first: "First", each: "Each" };
+
+/** The execution settings of a step of a workflow: timeout, retry, continue on error, join and its timeout (mockup E26). */
+export function WorkflowExecution(props: { action: Action; incoming: number; defaultJoin?: string; at: (field: string) => Problem[]; set: (field: string) => (value: FieldValue) => void }) {
+  const { action, incoming, at, set } = props;
+  return (
+    <>
+      <Field label="Timeout" fieldKey="timeout" help="Per attempt, e.g. 30s or 5m. Empty: no limit" problems={at("timeout")}>
+        {(p) => <TextInput {...p} mono value={action.timeout ?? ""} onCommit={(v) => set("timeout")(v || null)} />}
+      </Field>
+      <RetryFields action={action} problems={[...at("retry")]} onSet={(f, v) => set(`retry.${f}`)(v)} />
+      <Check
+        fieldKey="continueOnError"
+        checked={action.continueOnError ?? false}
+        label="Continue on error"
+        help="Failure links are not followed; the workflow continues as if it succeeded"
+        onChange={(on) => set("continueOnError")(on ? true : null)}
+      />
+      <Field
+        label="Join"
+        fieldKey="join"
+        problems={at("join")}
+        help={
+          action.join === "allSucceeded" ? (
+            <>
+              <b className="font-semibold text-foreground">All succeeded:</b> starts only when every incoming link is followed; if one is not (e.g. its source failed), the
+              action is skipped. <b className="font-semibold text-foreground">All</b> also starts when some links were not followed.
+            </>
+          ) : incoming > 1 ? (
+            action.join ? (
+              "When several incoming links apply: wait for all, start on the first, or run once per link"
+            ) : (
+              `Not set: the project default applies (${effectiveJoin(undefined, props.defaultJoin)})`
+            )
+          ) : (
+            "Only for actions with several incoming links"
+          )
+        }
+      >
+        {() => (
+          <Segmented
+            label="Join"
+            value={action.join}
+            disabled={incoming <= 1 && !action.join}
+            fit
+            titles={Object.fromEntries(joinModes.map((m) => [m, joinTitle(m)]))}
+            options={withRaw(
+              joinModes.map((m) => [
+                m,
+                <>
+                  <JoinSymbol mode={m} />
+                  {joinLabel[m]}
+                </>,
+              ]),
+              action.join,
+            )}
+            onChange={(v) => set("join")(v)}
+          />
+        )}
+      </Field>
+      {/* joinTimeout applies to all and allSucceeded only; with first and each it is hidden (mockup E26). */}
+      {["all", "allSucceeded"].includes(effectiveJoin(action.join, props.defaultJoin)) && (
+        <Field label="Join timeout" fieldKey="joinTimeout" help="Longest wait after the first incoming link, e.g. 30m; then the action fails. Empty: no limit" problems={at("joinTimeout")}>
+          {(p) => <TextInput {...p} mono value={action.joinTimeout ?? ""} onCommit={(v) => set("joinTimeout")(v || null)} />}
+        </Field>
+      )}
+    </>
+  );
+}

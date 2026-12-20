@@ -10,8 +10,10 @@ import { ExpressionInput, ScriptInput } from "../lazy";
 import type { ScriptContext } from "../ScriptInput";
 import { ListField } from "../ListField";
 import type { FieldValue } from "./types";
-import { Check, Field, inputClass, TextInput } from "./controls";
+import { Check, Field, inputClass } from "./controls";
 import { ExpressionField } from "./ExpressionField";
+import { EnumField, NumberField, SourceField } from "./SchemaInputs";
+import { fieldKind, fieldLabel, placeholderOf, splitProblems } from "./schemaField";
 
 /** A field of the configuration, rendered from its JSON Schema. */
 export function SchemaField(props: {
@@ -45,14 +47,12 @@ export function SchemaField(props: {
   };
 }) {
   const { name, schema: s, value } = props;
-  const [localError, setLocalError] = useState<string | null>(null);
-  const label = name.charAt(0).toUpperCase() + name.slice(1).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+  const label = fieldLabel(name);
   const key = `with.${name}`;
-  const scalar = value === undefined || value === null || ["string", "number", "boolean"].includes(typeof value);
-  const plainObject = value !== null && typeof value === "object" && !Array.isArray(value);
+  const kind = fieldKind(s, value, { map: !!props.onChangeMap, list: !!(props.onChangeList && props.onChangeTexts), script: !!props.script, sources: !!props.listEnv?.sources });
 
   // A mapping of names to values (e.g. the parameters given to a sub-workflow, mockup S25a "foreach").
-  if (s.type === "object" && !s.properties && props.onChangeMap && (value === undefined || value === null || plainObject)) {
+  if (kind === "map") {
     return (
       <KeyValueField
         label={label}
@@ -63,18 +63,13 @@ export function SchemaField(props: {
         value={(value ?? {}) as Record<string, unknown>}
         ctx={props.ctx}
         owner={props.owner}
-        onChange={props.onChangeMap}
+        onChange={props.onChangeMap!}
       />
     );
   }
   // A list, edited as table, cards or chips (mockup E14); problems of an entry are shown at it (E14b).
-  const entryAt = (p: Problem) => p.path?.match(new RegExp(`\\.with\\.${name}\\[(\\d+)\\]`));
-  const entryProblems = props.problems.flatMap((p) => {
-    const m = entryAt(p);
-    return m ? [{ index: Number(m[1]), message: p.message, warning: p.severity === "warning" }] : [];
-  });
-  const listProblems = props.problems.filter((p) => !entryAt(p));
-  if (s.type === "array" && props.onChangeList && props.onChangeTexts && (value === undefined || value === null || Array.isArray(value))) {
+  const { entryProblems, listProblems } = splitProblems(props.problems, name);
+  if (kind === "list") {
     return (
       <Field label={label} fieldKey={key} required={props.required} help={s.description} problems={listProblems}>
         {(p) => (
@@ -92,14 +87,14 @@ export function SchemaField(props: {
       </Field>
     );
   }
-  if (!scalar || s.type === "array" || s.type === "object") {
+  if (kind === "yaml") {
     return (
       <Field label={label} fieldKey={key} required={props.required} help={s.description} problems={props.problems}>
         {() => <p className="m-0 rounded-md bg-muted px-2 py-1.5 text-2xs text-muted-foreground">Lists and nested values are changed in the YAML view.</p>}
       </Field>
     );
   }
-  if (s.type === "boolean") {
+  if (kind === "boolean") {
     return (
       <Check
         fieldKey={`with.${name}`}
@@ -112,75 +107,28 @@ export function SchemaField(props: {
     );
   }
   // The transform a data link to this one comes from, e.g. left and right of core.merge-join (S23c).
-  if (s.format === "runnel-source" && props.listEnv?.sources) {
-    const current = value === undefined || value === null ? "" : String(value);
-    const sources = props.listEnv.sources;
-    const options = current === "" || sources.includes(current) ? sources : [...sources, current];
-    return (
-      <Field label={label} fieldKey={key} required={props.required} help={s.description} problems={props.problems}>
-        {(p) => (
-          <select
-            id={p.id}
-            value={current}
-            aria-invalid={p.invalid}
-            onChange={(e) => props.onChange(e.target.value === "" ? null : e.target.value)}
-            className={inputClass(p.invalid) + " font-mono" + (current === "" ? " text-muted-foreground" : "")}
-          >
-            <option value="">Not set</option>
-            {options.map((id) => (
-              <option key={id} value={id}>
-                {sources.includes(id) ? id : `${id} (no data link)`}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-    );
+  if (kind === "source") {
+    return <SourceField label={label} fieldKey={key} required={props.required} schema={s} problems={props.problems} value={value} sources={props.listEnv!.sources!} onChange={props.onChange} />;
   }
   // A secret: only the reference and its state per environment (mockup S39f, S39c2b).
-  if (s.format === "runnel-secret" && s.type === "string" && (value === undefined || value === null || typeof value === "string")) {
+  if (kind === "secret") {
     return (
       <Field label={label} fieldKey={key} required={props.required} help={s.description} problems={props.problems}>
         {(p) => <SecretInput id={p.id} invalid={p.invalid} value={(value as string | undefined) ?? ""} onChange={props.onChange} />}
       </Field>
     );
   }
-  // The connection of a step: those of the project with a fitting type; a name with ${…}
-  // or {{ … }} stays a text field.
-  if (s.format === "runnel-connection" && !/\$\{|\{\{/.test(String(value ?? ""))) {
+  // The connection of a step: those of the project with a fitting type.
+  if (kind === "connection") {
     return <ConnectionField label={label} fieldKey={key} required={props.required} schema={s} problems={props.problems} value={value} onChange={props.onChange} />;
   }
-  if (s.enum && s.enum.length > 0) {
-    const current = value === undefined ? "" : String(value);
-    return (
-      <Field label={label} fieldKey={key} required={props.required} help={s.description} problems={props.problems}>
-        {(p) => (
-          <select
-            id={p.id}
-            value={current}
-            aria-invalid={p.invalid}
-            onChange={(e) => props.onChange(e.target.value === "" ? null : e.target.value)}
-            className={inputClass(p.invalid) + (current === "" ? " text-muted-foreground" : "")}
-          >
-            <option value="">{s.default !== undefined ? `${String(s.default)} (default)` : "Not set"}</option>
-            {s.enum!.map((v) => (
-              <option key={String(v)} value={String(v)}>
-                {String(v)}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-    );
+  if (kind === "enum") {
+    return <EnumField label={label} fieldKey={key} required={props.required} schema={s} problems={props.problems} value={value} onChange={props.onChange} />;
   }
 
-  const numeric = s.type === "integer" || s.type === "number";
-  const example = s.examples?.[0];
-  const placeholder =
-    s.default !== undefined ? `${String(s.default)} (default)` : example !== undefined ? `e.g. ${String(example)}` : undefined;
-  let help = s.description;
-  if (props.required && !help) help = "Required";
-  if (s.format === "runnel-script" && props.script && (value === undefined || value === null || typeof value === "string")) {
+  const placeholder = placeholderOf(s);
+  const help = !s.description && props.required ? "Required" : s.description;
+  if (kind === "script") {
     return (
       <ScriptField
         label={label}
@@ -189,13 +137,13 @@ export function SchemaField(props: {
         required={props.required}
         help={help}
         problems={props.problems}
-        value={value ?? ""}
-        ctx={props.script}
+        value={(value as string | null | undefined) ?? ""}
+        ctx={props.script!}
         onCommit={(v) => props.onChange(v === "" ? null : v)}
       />
     );
   }
-  if (!numeric) {
+  if (kind === "text") {
     // Text fields take ${…} variables and {{ … }} expressions (roadmap S35a).
     const text = value === undefined || value === null ? "" : String(value);
     return (
@@ -215,36 +163,7 @@ export function SchemaField(props: {
       />
     );
   }
-  return (
-    <Field label={label} fieldKey={key} required={props.required} help={help} problems={props.problems} localError={localError}>
-      {(p) => (
-        <TextInput
-          {...p}
-          value={value === undefined || value === null ? "" : String(value)}
-          placeholder={placeholder}
-          mono={numeric || s.format === "runnel-duration"}
-          multiline={s.format === "runnel-text"}
-          onCommit={(v) => {
-            if (v === "") {
-              setLocalError(null);
-              return props.onChange(null);
-            }
-            if (numeric && !v.includes("${") && !v.includes("{{")) {
-              const n = Number(v);
-              if (v.trim() === "" || Number.isNaN(n) || (s.type === "integer" && !Number.isInteger(n))) {
-                setLocalError(s.type === "integer" ? "Enter a whole number" : "Enter a number");
-                return;
-              }
-              setLocalError(null);
-              return props.onChange(n);
-            }
-            setLocalError(null);
-            props.onChange(v);
-          }}
-        />
-      )}
-    </Field>
-  );
+  return <NumberField label={label} fieldKey={key} required={props.required} help={help} schema={s} problems={props.problems} value={value} placeholder={placeholder} onChange={props.onChange} />;
 }
 
 /**
