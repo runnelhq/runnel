@@ -3,7 +3,6 @@ package pipeline
 import (
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
@@ -44,14 +43,10 @@ func Schemas(p *model.Pipeline, opts Options) map[string]TransformSchemas {
 func (r *Runner) checkStrict() model.Errors {
 	errSchemas := r.errSchemas
 	p := r.p
-	index := map[string]int{}
-	for i, t := range p.Transforms {
-		index[t.ID] = i
-	}
 	var diags model.Errors
 	reported := map[int]bool{}
 	for li, l := range p.Links {
-		from := index[l.From]
+		from := r.graph.index[l.From]
 		if l.Type == model.ErrorLink {
 			if errSchemas[from].Open {
 				diags = append(diags, p.ErrorAt(fmt.Sprintf("$.links[%d]", li),
@@ -92,43 +87,18 @@ type schemaInput struct {
 // no cycles): each gets the merged schemas of the transforms before it (ADR 0007).
 func (r *Runner) deriveSchemas() model.Errors {
 	p := r.p
-	index := map[string]int{}
-	for i, t := range p.Transforms {
-		index[t.ID] = i
-	}
 	inputs := make([][]schemaInput, len(p.Transforms))
-	pending := make([]int, len(p.Transforms))
-	next := make([][]int, len(p.Transforms))
-	targets := make([][]string, len(p.Transforms))
 	for _, l := range p.Links {
-		from, to := index[l.From], index[l.To]
-		inputs[to] = append(inputs[to], schemaInput{from, l.Type == model.ErrorLink, l.Type == model.InfoLink})
-		if (l.Type == model.DataLink || l.Type == "") && !slices.Contains(targets[from], l.To) {
-			targets[from] = append(targets[from], l.To)
-		}
-		next[from] = append(next[from], to)
-		pending[to]++
-	}
-	var queue []int
-	for i := range p.Transforms {
-		if pending[i] == 0 {
-			queue = append(queue, i)
-		}
+		to := r.graph.index[l.To]
+		inputs[to] = append(inputs[to], schemaInput{r.graph.index[l.From], l.Type == model.ErrorLink, l.Type == model.InfoLink})
 	}
 	r.schemas = make([]record.Schema, len(p.Transforms))
 	r.errSchemas = make([]record.Schema, len(p.Transforms))
 	r.inputs = make([]*record.Schema, len(p.Transforms))
 	r.infos = make([]*record.Schema, len(p.Transforms))
 	var diags model.Errors
-	for len(queue) > 0 {
-		i := queue[0]
-		queue = queue[1:]
-		diags = append(diags, r.deriveSchema(i, inputs[i], targets[i])...)
-		for _, to := range next[i] {
-			if pending[to]--; pending[to] == 0 {
-				queue = append(queue, to)
-			}
-		}
+	for _, i := range r.graph.order {
+		diags = append(diags, r.deriveSchema(i, inputs[i], r.graph.targets[i])...)
 	}
 	if p.Settings.Strict {
 		diags = append(diags, r.checkStrict()...)

@@ -149,6 +149,7 @@ type Event struct {
 type Runner struct {
 	p          *model.Pipeline
 	opts       Options
+	graph      *graph
 	transforms []transform.Transform
 	// copies holds the further instances of transforms with copies > 1.
 	copies [][]transform.Transform
@@ -182,17 +183,7 @@ func Prepare(p *model.Pipeline, opts Options) (*Runner, error) {
 	diags = append(diags, checkInfoLinks(p, opts.Registry)...)
 	diags = append(diags, checkNamedInputs(p, opts.Registry)...)
 	diags = append(diags, checkMaxErrors(p)...)
-	for i, l := range p.Links {
-		if l.Type != model.ErrorLink {
-			continue
-		}
-		for _, t := range p.Transforms {
-			if def, _ := opts.Registry.Lookup(t.Type); t.ID == l.From && !def.RecordErrors {
-				diags = append(diags, p.WarningAt(fmt.Sprintf("$.links[%d].type", i),
-					"link #%d (%s → %s): %s does not pass records with errors on; the error link is never used", i+1, l.From, l.To, t.Type))
-			}
-		}
-	}
+	diags = append(diags, checkErrorLinks(p, opts.Registry)...)
 	if diags.HasErrors() {
 		return nil, diags.Err()
 	}
@@ -213,7 +204,7 @@ func build(p *model.Pipeline, opts Options) (*Runner, model.Errors) {
 	if opts.BufferSize <= 0 {
 		opts.BufferSize = cmp.Or(p.Settings.BufferSize, DefaultBufferSize)
 	}
-	r := &Runner{p: p, opts: opts, transforms: make([]transform.Transform, len(p.Transforms)),
+	r := &Runner{p: p, opts: opts, graph: newGraph(p), transforms: make([]transform.Transform, len(p.Transforms)),
 		copies: make([][]transform.Transform, len(p.Transforms)), maxErrors: make([]int64, len(p.Transforms))}
 	var errs model.Errors
 	var err error
@@ -222,49 +213,60 @@ func build(p *model.Pipeline, opts Options) (*Runner, model.Errors) {
 	}
 	names := nameValues(p, opts.Scope)
 	for i, t := range p.Transforms {
-		path := fmt.Sprintf("$.transforms[%d]", i)
 		if r.maxErrors[i], err = resolveLimit(t.MaxErrors, opts.Scope); err != nil {
-			errs = append(errs, p.ErrorAt(path+".maxErrors", "transform %q: maxErrors: %v", t.ID, err))
+			errs = append(errs, p.ErrorAt(fmt.Sprintf("$.transforms[%d].maxErrors", i), "transform %q: maxErrors: %v", t.ID, err))
 		}
-		def, ok := opts.Registry.Lookup(t.Type)
-		if hint := opts.Registry.Hint(t.Type); !ok && hint != "" {
-			errs = append(errs, p.ErrorAt(path+".type", "transform %q: %s", t.ID, hint))
-			continue
-		}
-		if !ok {
-			errs = append(errs, p.ErrorAt(path+".type", "transform %q: unknown transform type %q (available: %v)",
-				t.ID, t.Type, opts.Registry.Types()))
-			continue
-		}
-		with, err := expandWith(t.With, opts.Scope, fieldsWith(opts.Registry, t.Type, schema.FormatSecret),
-			fieldsWith(opts.Registry, t.Type, schema.FormatSQL, schema.FormatScript), fieldsWith(opts.Registry, t.Type, schema.FormatParams),
-			expressionPaths(opts.Registry, t.Type))
-		if err == nil && def.Plugin == "" {
-			// The host passes the configuration of a plugin as it is (ADR 0019).
-			with, err = expandNames(with, t.With, namePaths(opts.Registry, t.Type), names)
-		}
-		if err == nil {
-			r.transforms[i], err = def.New(asText(with, opts.Registry, t.Type))
-		}
-		if err != nil {
-			errs = append(errs, p.ErrorAt(withPath(path, err), "transform %q (%s): %v", t.ID, t.Type, err))
-			continue
-		}
-		if t.Copies > 1 && !def.Parallel {
-			errs = append(errs, p.ErrorAt(path+".copies", "transform %q: %s cannot run in several copies (it would read or write the same data more than once)", t.ID, t.Type))
-			continue
-		}
-		// Further copies are separate instances of the same configuration.
-		for range t.Copies - 1 {
-			c, err := def.New(asText(with, opts.Registry, t.Type))
-			if err != nil {
-				errs = append(errs, p.ErrorAt(path+".with", "transform %q (%s): %v", t.ID, t.Type, err))
-				break
-			}
-			r.copies[i] = append(r.copies[i], c)
+		if e := r.create(i, names); e != nil {
+			errs = append(errs, e)
 		}
 	}
 	return r, errs
+}
+
+// create creates transform i with its copies; on a problem it stays nil.
+func (r *Runner) create(i int, names map[string]any) *model.Error {
+	p, reg, t := r.p, r.opts.Registry, r.p.Transforms[i]
+	path := fmt.Sprintf("$.transforms[%d]", i)
+	def, ok := reg.Lookup(t.Type)
+	if hint := reg.Hint(t.Type); !ok && hint != "" {
+		return p.ErrorAt(path+".type", "transform %q: %s", t.ID, hint)
+	}
+	if !ok {
+		return p.ErrorAt(path+".type", "transform %q: unknown transform type %q (available: %v)", t.ID, t.Type, reg.Types())
+	}
+	with, err := r.config(t, def, names)
+	if err == nil {
+		r.transforms[i], err = def.New(asText(with, reg, t.Type))
+	}
+	if err != nil {
+		return p.ErrorAt(withPath(path, err), "transform %q (%s): %v", t.ID, t.Type, err)
+	}
+	if t.Copies > 1 && !def.Parallel {
+		return p.ErrorAt(path+".copies", "transform %q: %s cannot run in several copies (it would read or write the same data more than once)", t.ID, t.Type)
+	}
+	// Further copies are separate instances of the same configuration.
+	for range t.Copies - 1 {
+		c, err := def.New(asText(with, reg, t.Type))
+		if err != nil {
+			return p.ErrorAt(path+".with", "transform %q (%s): %v", t.ID, t.Type, err)
+		}
+		r.copies[i] = append(r.copies[i], c)
+	}
+	return nil
+}
+
+// config returns the configuration of a transform with its ${…} references resolved and,
+// for built-in transforms, the names of other files resolved (ADR 0032).
+func (r *Runner) config(t model.Transform, def transform.Definition, names map[string]any) (map[string]any, error) {
+	reg := r.opts.Registry
+	with, err := expandWith(t.With, r.opts.Scope, fieldsWith(reg, t.Type, schema.FormatSecret),
+		fieldsWith(reg, t.Type, schema.FormatSQL, schema.FormatScript), fieldsWith(reg, t.Type, schema.FormatParams),
+		expressionPaths(reg, t.Type))
+	if err != nil || def.Plugin != "" {
+		// The host passes the configuration of a plugin as it is (ADR 0019).
+		return with, err
+	}
+	return expandNames(with, t.With, namePaths(reg, t.Type), names)
 }
 
 // withPath returns the position of a problem with the configuration of the transform at
@@ -317,6 +319,24 @@ func checkMaxErrors(p *model.Pipeline) model.Errors {
 	if p.Settings.MaxErrors != "" && len(withLinks) == 0 {
 		diags = append(diags, p.WarningAt("$.settings.maxErrors",
 			"settings.maxErrors has no effect: no transform has an error link; a record with errors stops the pipeline"))
+	}
+	return diags
+}
+
+// checkErrorLinks warns about error links from transforms that never pass records with
+// errors on.
+func checkErrorLinks(p *model.Pipeline, reg *transform.Registry) model.Errors {
+	var diags model.Errors
+	for i, l := range p.Links {
+		if l.Type != model.ErrorLink {
+			continue
+		}
+		for _, t := range p.Transforms {
+			if def, _ := reg.Lookup(t.Type); t.ID == l.From && !def.RecordErrors {
+				diags = append(diags, p.WarningAt(fmt.Sprintf("$.links[%d].type", i),
+					"link #%d (%s → %s): %s does not pass records with errors on; the error link is never used", i+1, l.From, l.To, t.Type))
+			}
+		}
 	}
 	return diags
 }

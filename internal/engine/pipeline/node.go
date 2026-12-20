@@ -181,9 +181,28 @@ func (n *node) runCopy(tr transform.Transform) error {
 // output creates the Output an instance of the transform emits its records to.
 func (n *node) output(ps *ports) *transform.Output {
 	x, r, i := n.x, n.x.r, n.i
+	out := transform.NewOutput(n.t.ID, n.emit(ps), n.log).WithValues(n.values).
+		WithResults(x.caller.rows, x.caller.add).WithRespond(r.opts.Respond).
+		WithConnections(r.opts.Connections).WithPlugins(r.opts.Plugins)
+	if li, ok := x.info[i]; ok {
+		out.WithInfo(r.p.Links[li].From, x.links[li])
+	}
+	if n.named != nil {
+		out.WithInputs(n.named)
+	}
+	if len(n.errLinks) > 0 {
+		out.WithErrorLinks(n.errorLinks(ps.errs))
+	}
+	return out.WithTargetIDs(slices.Sorted(maps.Keys(ps.byTarget))).WithTargets(n.emitTo(ps))
+}
+
+// emit returns the function that passes a record to the data links (Emit): to all of
+// them, or in turn to one with distribution roundRobin.
+func (n *node) emit(ps *ports) func(record.Record) error {
+	x, r, i := n.x, n.x.r, n.i
 	next := 0
 	limited := r.opts.InputLimit > 0 && len(x.ins[i]) == 0
-	out := transform.NewOutput(n.t.ID, func(rec record.Record) error {
+	return func(rec record.Record) error {
 		if limited && n.emitted.Add(1) > int64(r.opts.InputLimit) {
 			return errInputLimit
 		}
@@ -194,25 +213,20 @@ func (n *node) output(ps *ports) *transform.Output {
 			return x.add(p, rec)
 		}
 		return x.add(ps.all, rec)
-	}, n.log).WithValues(n.values).WithResults(r.opts.Rows, x.addResult).WithRespond(r.opts.Respond).WithConnections(r.opts.Connections).WithPlugins(r.opts.Plugins)
-	if li, ok := x.info[i]; ok {
-		out.WithInfo(r.p.Links[li].From, x.links[li])
 	}
-	if n.named != nil {
-		out.WithInputs(n.named)
-	}
-	if len(n.errLinks) > 0 {
-		out.WithErrorLinks(n.errorLinks(ps.errs))
-	}
-	out.WithTargetIDs(slices.Sorted(maps.Keys(ps.byTarget))).WithTargets(func(target string, rec record.Record) error {
+}
+
+// emitTo returns the function that passes a record to the data links to one target (EmitTo).
+func (n *node) emitTo(ps *ports) func(string, record.Record) error {
+	x, i := n.x, n.i
+	return func(target string, rec record.Record) error {
 		p := ps.byTarget[target]
 		if p == nil {
 			return fmt.Errorf("no data link leads to %q", target)
 		}
 		x.counts[i].written.Add(1)
 		return x.add(p, rec)
-	})
-	return out
+	}
 }
 
 // errorLinks returns the function that passes a record with errors to the error links.
