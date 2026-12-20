@@ -19,13 +19,6 @@ func Register(r *transform.Registry) {
 
 const levelInfo = slog.LevelInfo
 
-func plural(n int64, word string) string {
-	if n == 1 {
-		return word
-	}
-	return word + "s"
-}
-
 // plain returns the reason of a file system error without the operation and path.
 func plain(err error) error {
 	if pe, ok := errors.AsType[*fs.PathError](err); ok {

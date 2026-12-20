@@ -152,7 +152,7 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 
 	header := t.Header == nil || *t.Header
 	var cols []column // which value goes into which field
-	var rows, failed int64
+	var count transform.ReadCount
 	for {
 		row, err := r.Read()
 		if errors.Is(err, io.EOF) {
@@ -160,9 +160,8 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 		}
 		if errors.Is(err, stdcsv.ErrFieldCount) && cols != nil {
 			// A row with more or fewer values can go to an error link, as text.
-			rows++
-			failed++
-			if err := out.Fail(raw(cols, row), "", t.readError(err)); err != nil {
+			count.Next()
+			if err := count.Fail(out, raw(cols, row), "", t.readError(err)); err != nil {
 				return err
 			}
 			continue
@@ -178,7 +177,7 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 				continue
 			}
 		}
-		rows++
+		count.Next()
 		// The names of the columns are unique (checked by columns): the record is built at once.
 		fields := make([]record.Field, 0, len(cols))
 		var bad error
@@ -194,8 +193,7 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 		}
 		if bad != nil {
 			// The row goes to an error link as text, or stops the pipeline.
-			failed++
-			if err := out.Fail(raw(cols, row), badField, bad); err != nil {
+			if err := count.Fail(out, raw(cols, row), badField, bad); err != nil {
 				return err
 			}
 			continue
@@ -204,11 +202,7 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 			return err
 		}
 	}
-	if failed > 0 {
-		out.Logf(levelInfo, "read %d %s from %s, %d with errors", rows, plural(rows, "row"), t.Path, failed)
-	} else {
-		out.Logf(levelInfo, "read %d %s from %s", rows, plural(rows, "row"), t.Path)
-	}
+	count.Log(out, "row", t.Path)
 	return nil
 }
 

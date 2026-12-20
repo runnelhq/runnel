@@ -173,7 +173,7 @@ func (t *output) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	if err != nil {
 		return err
 	}
-	out.Logf(levelInfo, "wrote %d %s to %s", n, plural(n, "row"), t.Path)
+	out.Logf(levelInfo, "wrote %d %s to %s", n, transform.Plural(n, "row"), t.Path)
 	return nil
 }
 

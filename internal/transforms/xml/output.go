@@ -217,7 +217,7 @@ func (t *output) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 		_ = os.Remove(f.Name())
 		return err
 	}
-	out.Logf(levelInfo, "wrote %d %s to %s", n, plural(n, "record"), t.Path)
+	out.Logf(levelInfo, "wrote %d %s to %s", n, transform.Plural(n, "record"), t.Path)
 	return nil
 }
 
