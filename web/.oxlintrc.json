@@ -23,10 +23,7 @@
     // Exceptions: files above the limits on 2026-12-19, each at its value then, so that they get no worse.
     // Each one is to go away with a part of #763; new files get none.
     { "files": ["src/App.tsx"], "rules": { "eslint/complexity": ["error", { "max": 44 }], "eslint/max-lines-per-function": ["error", { "max": 503, "skipBlankLines": true, "skipComments": true }] } },
-    { "files": ["src/components/ActionNode.tsx"], "rules": { "eslint/complexity": ["error", { "max": 62 }] } },
-    { "files": ["src/components/Canvas.tsx"], "rules": { "eslint/complexity": ["error", { "max": 44 }], "eslint/max-lines-per-function": ["error", { "max": 534, "skipBlankLines": true, "skipComments": true }] } },
     { "files": ["src/components/HelpPanel.tsx"], "rules": { "eslint/max-lines": ["error", { "max": 928, "skipBlankLines": true, "skipComments": true }] } },
-    { "files": ["src/components/LinkEdge.tsx"], "rules": { "eslint/complexity": ["error", { "max": 82 }] } },
     { "files": ["src/components/PropertiesPanel.tsx"], "rules": { "eslint/complexity": ["error", { "max": 75 }] } },
     { "files": ["src/components/ReferencePanel.tsx"], "rules": { "eslint/complexity": ["error", { "max": 43 }] } },
     { "files": ["src/components/SettingsForm.tsx"], "rules": { "eslint/complexity": ["error", { "max": 41 }] } },
