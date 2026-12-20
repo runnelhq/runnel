@@ -175,7 +175,7 @@ test.describe("other files of the project", () => {
   test("checks the workflow a trigger starts", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("tree").getByText("hourly.trigger.yaml", { exact: true }).click();
-    await expect(page.getByTestId("kind")).toHaveText("Trigger");
+    await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Trigger");
     await page.getByRole("button", { name: "YAML", exact: true }).click();
     await retype(page, "workflow: hello", "hello".length, "nope");
     await expect(page.getByTestId("error-count")).toHaveText("✖ 1");
@@ -192,7 +192,7 @@ test.describe("other files of the project", () => {
     try {
       await page.goto("/");
       await page.getByRole("tree").getByText("e2e-db.connection.yaml", { exact: true }).click();
-      await expect(page.getByTestId("kind")).toHaveText("Connection");
+      await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Connection");
       // Connections open as a form (S39c2a); the YAML view is one click away.
       await page.getByRole("button", { name: "YAML", exact: true }).click();
       await expect(page.getByText("Read-only")).toHaveCount(0);
@@ -212,7 +212,7 @@ test.describe("other files of the project", () => {
     try {
       await page.goto("/");
       await page.getByRole("tree").getByText("e2e.test.yaml", { exact: true }).click();
-      await expect(page.getByTestId("kind")).toHaveText("Test");
+      await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Test");
       // Tests open with their result (E46b2); the YAML view is one click away.
       await page.getByRole("button", { name: "YAML", exact: true }).click();
       await expect(page.getByText("Read-only")).toHaveCount(0);

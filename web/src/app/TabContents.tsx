@@ -82,6 +82,7 @@ export function TabContents(props: {
           {kindOf(path) === "image" ? (
             <ImageView
               path={path}
+              projectDir={project?.dir ?? null}
               active={path === active}
               epoch={epoch}
               onSummary={props.onSummary}

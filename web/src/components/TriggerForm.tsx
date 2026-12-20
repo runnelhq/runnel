@@ -690,7 +690,7 @@ function TargetSection(props: {
               <>
                 {" "}
                 In an after trigger <span className="font-mono">{"{{ … }}"}</span> may use <span className="font-mono">trigger.run</span>, the run that ended; with{" "}
-                <b className="font-semibold">Run target now</b> it is <span className="font-mono">nil</span>.
+                <b className="font-semibold">Run</b> of the trigger it is <span className="font-mono">nil</span>.
               </>
             )}
           </div>

@@ -3,7 +3,7 @@ import { keyHint } from "../../shortcuts";
 import { fullPath, kindLabel, kindOf } from "../../files";
 import { runTriggerTarget } from "../../forms";
 import type { GraphKind, Validation } from "../../workflow";
-import { ChevronIcon, FlaskIcon, LockIcon, PlayIcon, RedoIcon, SaveIcon, StopIcon, UndoIcon } from "../Icons";
+import { ChevronIcon, LockIcon, PlayIcon, RedoIcon, SaveIcon, StopIcon, UndoIcon } from "../Icons";
 import { Badge, CopyPath, IconButton } from "./controls";
 import type { Toast } from "./types";
 
@@ -14,20 +14,13 @@ const problemList = (v: Validation, severity: "error" | "warning") =>
     .join("\n");
 
 /**
- * The file bar above a file: name and path, kind, problem badges and "Checking…", then the buttons of
- * the file (children) and "Copy path".
+ * The file bar above a file, the same for every kind (mockup E48, after E7/E8): the name with the
+ * path in its tooltip and "Copy path" as a symbol next to it, problem badges and "Checking…", then
+ * the buttons of the file (children). The kind is in data-kind (the tab shows it with its icon).
  */
 export function FileBar(props: {
   path: string;
   projectDir: string | null;
-  /**
-   * Workflows have the compact file bar of mockups E7/E8 in every view, with or without the
-   * properties panel, so that nothing moves when switching between canvas and YAML: the
-   * name with the path in its tooltip, "Copy path" as a symbol next to it, no kind badge.
-   */
-  compact: boolean;
-  /** With the help beside a connection, the file bar keeps only the name (mockup E15f). */
-  narrow: boolean;
   editsText: boolean;
   validation: Validation | null;
   variableWarning?: { count: number; text: string } | null;
@@ -41,24 +34,13 @@ export function FileBar(props: {
   readOnly?: string;
   children: ReactNode;
 }) {
-  const { path, compact, narrow, validation, openProblems } = props;
-  const slash = path.lastIndexOf("/");
+  const { path, validation, openProblems } = props;
   return (
     <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-4">
-      <span className="font-mono text-xs whitespace-nowrap text-muted-foreground" data-testid="crumbs" title={path}>
-        {slash >= 0 && !compact && !narrow && `${path.slice(0, slash).split("/").join(" / ")} / `}
-        <b className="font-medium text-foreground">{path.slice(slash + 1)}</b>
+      <span className="font-mono text-xs whitespace-nowrap text-muted-foreground" data-testid="crumbs" data-kind={kindLabel[kindOf(path)]} title={path}>
+        <b className="font-medium text-foreground">{path.slice(path.lastIndexOf("/") + 1)}</b>
       </span>
-      {compact ? (
-        <CopyPath path={props.projectDir ? fullPath(props.projectDir, path) : path} compact />
-      ) : (
-        !narrow && (
-          <Badge testId="kind">
-            {kindOf(path) === "test" && <FlaskIcon width={12} height={12} />}
-            {kindLabel[kindOf(path)]}
-          </Badge>
-        )
-      )}
+      <CopyPath path={props.projectDir ? fullPath(props.projectDir, path) : path} compact />
       {props.typeName && (
         <Badge testId="type-name" title={props.readOnly ? "Type for workflows" : "Type for workflows of this project"}>
           <span className="font-mono">{props.typeName}</span>
@@ -104,7 +86,6 @@ export function FileBar(props: {
       )}
       <span className="flex-1" />
       {props.children}
-      {!compact && <CopyPath path={props.projectDir ? fullPath(props.projectDir, path) : path} />}
     </div>
   );
 }
@@ -178,44 +159,36 @@ export function RunButtons(props: { running: boolean; blocked?: string | null; o
   );
 }
 
-/** "Run test" (F5) of a test file (mockup E46a); it runs the saved file, saving changes first. */
-export function RunTestButton(props: { running: boolean; dirty: boolean; onRun: () => void }) {
+/**
+ * Run (F5) of a test file or a trigger (mockup E48): like Run of a workflow, without the arrow for
+ * other values. While a test runs, "Running…" with a spinner; a test run cannot be cancelled.
+ */
+export function RunFileButton(props: { title: string; running?: boolean; onRun: () => void }) {
   return (
     <button
       type="button"
-      title={props.running ? "The test is running" : props.dirty ? "Saves the file and runs the test (F5)" : "Runs the test (F5)"}
+      title={props.running ? "The test is running" : `Run (F5) · ${props.title}`}
       aria-disabled={props.running ? true : undefined}
       onClick={() => !props.running && props.onRun()}
       className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted aria-disabled:cursor-default aria-disabled:opacity-50"
     >
-      <span className="text-status-success">
-        <PlayIcon width={14} height={14} />
-      </span>
-      Run test
-      <kbd className="font-mono text-[10px] opacity-75">F5</kbd>
+      {props.running ? (
+        <span className="block size-2.25 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" />
+      ) : (
+        <span className="text-status-success">
+          <PlayIcon width={14} height={14} />
+        </span>
+      )}
+      {props.running ? "Running…" : "Run"}
     </button>
   );
 }
 
-/** "Run target now" of a trigger: starts the target of the saved trigger. */
-export function RunTargetButton(props: { path: string; dirty: boolean; onToast: (toast: Toast) => void }) {
-  return (
-    <button
-      type="button"
-      title={props.dirty ? "Starts the target of the saved trigger, with its environment and parameters" : "Starts the target with the environment and parameters of the trigger"}
-      onClick={() =>
-        void runTriggerTarget(props.path).then(
-          (r) => props.onToast({ text: `Started a run of ${r.target.split("/").pop()}`, detail: "open the target to follow it", status: "ok" }),
-          (e: Error) => props.onToast({ text: "Could not start the target", detail: e.message, status: "error" }),
-        )
-      }
-      className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted"
-    >
-      <span className="text-status-success">
-        <PlayIcon width={14} height={14} />
-      </span>
-      Run target now
-    </button>
+/** Starts the target of the saved trigger (Run of a trigger, F5). */
+export function runTarget(path: string, onToast: (toast: Toast) => void) {
+  void runTriggerTarget(path).then(
+    (r) => onToast({ text: `Started a run of ${r.target.split("/").pop()}`, detail: "open the target to follow it", status: "ok" }),
+    (e: Error) => onToast({ text: "Could not start the target", detail: e.message, status: "error" }),
   );
 }
 

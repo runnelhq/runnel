@@ -135,7 +135,7 @@ export function useTriggers(key?: unknown): TriggersInfo | null {
   return info;
 }
 
-/** "Run target now" (E20a): starts the target of the saved trigger with its environment and parameters. */
+/** Run of a trigger (E20a, E48): starts the target of the saved trigger with its environment and parameters. */
 export async function runTriggerTarget(trigger: string): Promise<{ id: string; target: string }> {
   const res = await fetch(`${apiBase}/runs`, {
     method: "POST",

@@ -81,7 +81,7 @@ test("reads triggers in subfolders and renames the workflow they start", async (
   await tree(page).getByRole("treeitem", { name: "triggers" }).getByRole("treeitem", { name: dir }).locator(":scope > div").click();
   await tree(page).getByRole("treeitem", { name: "triggers" }).getByRole("treeitem", { name: "organize-main.trigger.yaml" }).click();
   await expect(page.getByRole("tab", { name: /organize-main\.trigger\.yaml/ })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByTestId("kind")).toHaveText("Trigger");
+  await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Trigger");
   await expect(page.getByTestId("error-count")).toHaveCount(0);
 
   // Renaming the workflow offers to change the name in the trigger.

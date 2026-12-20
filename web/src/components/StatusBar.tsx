@@ -144,7 +144,7 @@ function TriggersOff() {
               They start <b>no runs here</b>, and HTTP triggers get no listener.
             </li>
             <li>
-              <b>Run target now</b> and runs from the canvas run here, with your Windows account and your secrets, and stay in your run history.
+              <b>Run</b> of a trigger and runs from the canvas run here, with your Windows account and your secrets, and stay in your run history.
             </li>
           </ul>
           <p className="m-0 text-2xs text-muted-foreground">

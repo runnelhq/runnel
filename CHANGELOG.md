@@ -9,6 +9,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Eine Dateileiste für alle Dateien:** Jede Datei zeigt über ihrem Inhalt wie Workflows und Pipelines nur ihren
+  Namen (Pfad im Tooltip) mit „Copy path“ als Symbol daneben, ohne Badge der Art. Tests und Trigger starten mit
+  „▶ Run“ (F5) wie Workflows und Pipelines; aus „Run test“ und „Run target now“ wird „Run“ (#804).
 - **Vorlagen aus dem Katalog (Server):** `runnel serve` liest auf Anfrage des Editors die Vorlagen und Lösungen aus
   dem Katalog `runnelhq/templates` (Tag `v1`) und gibt sie über `GET /api/v1/templates` und
   `GET /api/v1/templates/{id}` weiter: Dateien, Rezept, Variablen und Hauptdatei. Jede Datei wird gegen ihre SHA-256
@@ -234,6 +237,9 @@ diese Version (ADR 0029).
 
 ### Neu
 
+- **Eine Dateileiste für alle Dateien:** Jede Datei zeigt über ihrem Inhalt wie Workflows und Pipelines nur ihren
+  Namen (Pfad im Tooltip) mit „Copy path“ als Symbol daneben, ohne Badge der Art. Tests und Trigger starten mit
+  „▶ Run“ (F5) wie Workflows und Pipelines; aus „Run test“ und „Run target now“ wird „Run“ (#804).
 - **Secrets in den Store des Dienstes übernehmen** (S122): `runnel secret copy --to-service [NAME…] [projektordner]`
   kopiert Secrets eines Projekts vom Store des Benutzers in den des Windows-Dienstes auf demselben Rechner (als
   Administrator), ohne sie mit `secret set --service` neu einzugeben. Ohne Namen alle, die der Benutzer gesetzt hat;
@@ -629,6 +635,9 @@ Windows mit den Korrekturen daraus.
 
 ### Neu
 
+- **Eine Dateileiste für alle Dateien:** Jede Datei zeigt über ihrem Inhalt wie Workflows und Pipelines nur ihren
+  Namen (Pfad im Tooltip) mit „Copy path“ als Symbol daneben, ohne Badge der Art. Tests und Trigger starten mit
+  „▶ Run“ (F5) wie Workflows und Pipelines; aus „Run test“ und „Run target now“ wird „Run“ (#804).
 - **Plugins** (ADR 0019): `kind: Plugin` mit Freigabe je Projekt (`runnel plugins trust`), Plugin-Protokoll,
   Actions, Transforms und Connection-Typen aus Plugins; Go-SDK `runnelhq/sdk-go`; Plugin-Verwaltung im Editor.
 - **Run-Historie** (ADR 0026): SQLite je Projekt, `runnel runs`, Filter in `GET /api/v1/runs`, Aufbewahrung

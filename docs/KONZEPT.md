@@ -832,7 +832,7 @@ with:
 
 - **Was auslöst (seit S74b):** jeder beendete Lauf eines Triggers im Server oder Dienst (Zeitplan, Intervall, Ordner,
   HTTP und `after` selbst), dessen Datei der Auslöser ist und dessen Status in `status` steht. **Nicht** auslösen:
-  Läufe aus dem Editor (auch „Run target now“), Fehler-Workflows, `runnel run` und aufgerufene Workflows, Pipelines
+  Läufe aus dem Editor (auch „Run“ eines Triggers), Fehler-Workflows, `runnel run` und aufgerufene Workflows, Pipelines
   und zusammengesetzte Actions (es zählt nur der äußere Lauf). Ein Lauf eines Triggers, der nicht startete (z. B.
   fehlendes Secret oder Parameter), löst mit `failed` aus; an Grenzen gleichzeitiger Läufe (`maxConcurrentRuns`) und
   beim Beenden des Servers abgewiesene Starts lösen nicht aus (wie beim Fehler-Workflow).
@@ -850,12 +850,12 @@ with:
   `.trigger` (Trigger des Auslösers, z. B. `cron:nightly`), `.started`, `.finished` (Datum), `.action` und `.error`
   (nur bei `failed`; der Fehlertext maskiert wie im Log), `.outputs` (Outputs eines Workflows, maskiert wie in der
   Historie) und `.counts` (bei Pipelines die Zähler je Transform: `read`, `written`, `errors`). Aufgerufene Workflows
-  und Pipelines sehen dasselbe `trigger`. Ohne auslösenden Lauf (andere Trigger, Editor, „Run target now“, `runnel run`)
+  und Pipelines sehen dasselbe `trigger`. Ohne auslösenden Lauf (andere Trigger, Editor, „Run“ eines Triggers, `runnel run`)
   ist `trigger` `nil`; Ausdrücke prüfen das mit `{{ trigger?.run?.status ?? 'none' }}`. Die Werte sind Daten und
   werden nie als `${…}` oder Ausdruck ausgewertet.
 - **Ausdrücke in `params:`** gibt es nur bei `after`-Triggern; sie sehen nur `trigger` und werden beim Start
   ausgewertet (das Ergebnis als Text wie ein beim Start übergebener Wert). Ein Fehler dabei zählt wie ein Start, der
-  nicht gelingt (Server-Log, Fehler-Workflow, `after` mit `failed`); „Run target now“ wertet sie mit `trigger` = `nil`
+  nicht gelingt (Server-Log, Fehler-Workflow, `after` mit `failed`); „Run“ eines Triggers wertet sie mit `trigger` = `nil`
   aus und antwortet bei einem Fehler mit `422`. Bei anderen Triggern ist `{{ … }}` in `params:` ein Fehler.
 - **Fehler-Workflows** (`settings.onError`, ADR 0027) bekommen den fehlgeschlagenen Lauf ebenfalls als `trigger.run`
   (ohne `outputs`); die Parameter `FAILED_…` bleiben unverändert.
@@ -1050,7 +1050,7 @@ settings:
 
 - **Wann:** Ein Lauf aus einem Trigger, dem Dienst oder `runnel run` endet mit `failed` – auch, wenn er schon vor dem
   Start scheitert (z. B. fehlendes Secret oder Parameter), sobald die Datei bekannt ist. Nicht bei `cancelled`, nicht
-  für Läufe aus dem Editor (auch nicht „Run target now“), nicht für Unterläufe (`core.run-workflow`,
+  für Läufe aus dem Editor (auch nicht „Run“ eines Triggers), nicht für Unterläufe (`core.run-workflow`,
   `core.run-pipeline`; deren Fehler meldet der Aufrufer) und nie für einen Fehler-Lauf selbst. Ein Start über
   `settings.maxConcurrentRuns` und das Beenden des Servers lösen ihn nicht aus.
 - **Parameter:** Nur die, die der Fehler-Workflow deklariert: `FAILED_RUN` (leer, wenn der Lauf nicht startete),

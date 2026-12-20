@@ -87,9 +87,7 @@ test("F1 in the form shows the help of the type; the example is copied", async (
   await page.getByTestId("connection-form").getByRole("textbox", { name: "Description" }).focus();
   await page.keyboard.press("F1");
   await expect(help(page).getByRole("heading", { name: "SFTP" })).toBeVisible();
-  // With the help open, the file bar keeps only the name.
   await expect(page.getByTestId("crumbs")).toHaveText("e2e-help-sftp.connection.yaml");
-  await expect(page.getByTestId("kind")).toHaveCount(0);
   await expect(page.getByTestId("help-badges")).toContainText("Connection type");
   await expect(page.getByTestId("help-badges")).toContainText("Built-in");
   await expect(page.getByTestId("help-badges")).toContainText("Test connection");
@@ -114,7 +112,7 @@ test("F1 in the form shows the help of the type; the example is copied", async (
 
   await page.keyboard.press("Escape");
   await expect(help(page)).toHaveCount(0);
-  await expect(page.getByTestId("kind")).toHaveText("Connection");
+  await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Connection");
 
   // "?" next to the type opens it too; × closes it.
   await page.getByTestId("connection-form").getByRole("button", { name: "Help for SFTP" }).click();
