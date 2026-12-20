@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { javascript } from "@codemirror/lang-javascript";
 import { syntaxHighlighting } from "@codemirror/language";
@@ -93,21 +93,25 @@ export function useTrial(field: TryField | undefined, fieldKey: string, text: st
   const [entry, setEntry] = useState(1);
 
   const ownId = `${field?.action ?? ""}|${field?.link ?? ""}|${fieldKey}`;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- field by its id
-  const defaults = useMemo(() => (src ? JSON.stringify(ownDefaults(src, field), null, 2) : "{}"), [src, ownId]);
+  // The field by its values: the caller passes a new object on each render.
+  const [hasField, fieldAction, fieldLink, fieldName] = [!!field, field?.action, field?.link, field?.key ?? ""];
+  const tried = useMemo<TryField | undefined>(
+    () => (hasField ? { action: fieldAction, link: fieldLink, key: fieldName } : undefined),
+    [hasField, fieldAction, fieldLink, fieldName],
+  );
+  const defaults = useMemo(() => (src ? JSON.stringify(ownDefaults(src, tried), null, 2) : "{}"), [src, tried]);
   const [ownText, setOwn] = useState(() => (src && loadOwn(src.path, ownId)) ?? defaults);
   const parsed = useMemo(() => {
     try {
       const v: unknown = JSON.parse(ownText);
       if (!v || typeof v !== "object" || Array.isArray(v)) return { error: "own data must be an object with names such as params" };
-      const unknown = Object.keys(v).find((k) => src && !ownNames(src, field).includes(k));
-      if (unknown) return { error: `unknown name ${unknown} (expected ${src ? ownNames(src, field).join(", ") : ""})` };
+      const unknown = Object.keys(v).find((k) => src && !ownNames(src, tried).includes(k));
+      if (unknown) return { error: `unknown name ${unknown} (expected ${src ? ownNames(src, tried).join(", ") : ""})` };
       return { data: v as Record<string, unknown> };
     } catch (e) {
       return { error: e instanceof Error ? e.message : String(e) };
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- field by its id
-  }, [ownText, src, ownId]);
+  }, [ownText, src, tried]);
   // The result stays at the last valid data.
   const lastValid = useRef<Record<string, unknown>>({});
   if (parsed.data) lastValid.current = parsed.data;
@@ -126,7 +130,8 @@ export function useTrial(field: TryField | undefined, fieldKey: string, text: st
   const [retry, setRetry] = useState(0);
   const evaluated = useRef(false);
 
-  const request = (run: boolean, includeContext: boolean): TryRequest | null => {
+  // Reads the values of the latest render when the effect below sends a request.
+  const request = useEffectEvent((run: boolean, includeContext: boolean): TryRequest | null => {
     if (!src) return null;
     if (run) {
       if (!runId || !field) return null;
@@ -145,7 +150,7 @@ export function useTrial(field: TryField | undefined, fieldKey: string, text: st
       environment: src.environment || undefined,
       context: { source: "data", data: ownData },
     };
-  };
+  });
 
   useEffect(() => {
     if (!src || !open) return;
@@ -186,8 +191,7 @@ export function useTrial(field: TryField | undefined, fieldKey: string, text: st
       clearTimeout(timer);
       ctl.abort();
     };
-    // request() reads the values below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // A new request for each of these; request() reads them.
   }, [src, open, source, ctxKey, text, ownData, retry, field?.action, field?.link, field?.key]);
 
   const shownContext = context?.key === ctxKey ? context : null;
@@ -747,11 +751,13 @@ function JsonInput(props: { value: string; invalid: boolean; onChange: (text: st
   const view = useRef<EditorView | null>(null);
   const change = useRef(props.onChange);
   change.current = props.onChange;
+  // The text when the editor is created; later values follow in the effect below.
+  const initialText = useEffectEvent(() => props.value);
   useEffect(() => {
     const v = new EditorView({
       parent: host.current!,
       state: EditorState.create({
-        doc: props.value,
+        doc: initialText(),
         extensions: [
           history(),
           lineNumbers(),
@@ -771,8 +777,6 @@ function JsonInput(props: { value: string; invalid: boolean; onChange: (text: st
       v.destroy();
       view.current = null;
     };
-    // Created once; the text follows below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the initial text only; later values follow in the effect below
   }, []);
   // Reset and "From last run" replace the text.
   useEffect(() => {

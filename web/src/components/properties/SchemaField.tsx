@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { useConnectionTypes, type Schema } from "../../catalog";
 import { graphOf, validate, type Action, type KeyValue, type Problem } from "../../workflow";
 import type { ExprContext } from "../../expressions";
@@ -399,7 +399,8 @@ function KeyValueField(props: {
   const [rows, setRows] = useState(fromValue);
   const [error, setError] = useState<string | null>(null);
   const signature = JSON.stringify(props.value);
-  useEffect(() => setRows(fromValue()), [signature]); // eslint-disable-line react-hooks/exhaustive-deps -- signature stands for props.value, a new object every render
+  const reset = useEffectEvent(() => setRows(fromValue()));
+  useEffect(() => reset(), [signature]);
   const commit = (next: { key: string; value: string }[]) => {
     setRows(next);
     const filled = next.filter((r) => r.key.trim() !== "");
