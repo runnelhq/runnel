@@ -27,7 +27,6 @@
     { "files": ["src/components/Canvas.tsx"], "rules": { "eslint/complexity": ["error", { "max": 44 }], "eslint/max-lines-per-function": ["error", { "max": 534, "skipBlankLines": true, "skipComments": true }] } },
     { "files": ["src/components/DataPanel.tsx"], "rules": { "eslint/complexity": ["error", { "max": 96 }], "eslint/max-lines": ["error", { "max": 966, "skipBlankLines": true, "skipComments": true }] } },
     { "files": ["src/components/Explorer.tsx"], "rules": { "eslint/complexity": ["error", { "max": 55 }], "eslint/max-lines-per-function": ["error", { "max": 504, "skipBlankLines": true, "skipComments": true }], "eslint/max-lines": ["error", { "max": 1176, "skipBlankLines": true, "skipComments": true }] } },
-    { "files": ["src/components/FileView.tsx"], "rules": { "eslint/complexity": ["error", { "max": 222 }], "eslint/max-lines-per-function": ["error", { "max": 551, "skipBlankLines": true, "skipComments": true }] } },
     { "files": ["src/components/HelpPanel.tsx"], "rules": { "eslint/max-lines": ["error", { "max": 928, "skipBlankLines": true, "skipComments": true }] } },
     { "files": ["src/components/LinkEdge.tsx"], "rules": { "eslint/complexity": ["error", { "max": 82 }] } },
     { "files": ["src/components/PropertiesPanel.tsx"], "rules": { "eslint/complexity": ["error", { "max": 75 }] } },
