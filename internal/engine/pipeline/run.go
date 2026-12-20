@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/engine/runid"
-	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/transform"
@@ -68,11 +67,9 @@ type execution struct {
 	runID  string
 	values map[string]any
 
+	// graph is the structure of the links, shared by the runs of the Runner.
+	*graph
 	links []chan transform.Batch
-	index map[string]int // transform id → index
-	ins   [][]int        // the incoming data and error links of each transform
-	outs  [][]int        // the outgoing links of each transform
-	info  map[int]int    // transform → its info link, read apart from its data links (S23b)
 
 	counts []counter
 	// errorsAll counts the records on the error links of all transforms, for
@@ -86,8 +83,7 @@ type execution struct {
 	// sampled marks the links whose sample is complete, so that send skips sampleMu.
 	sampled []atomic.Bool
 
-	resultMu sync.Mutex
-	results  []record.Record
+	caller *caller
 
 	failMu  sync.Mutex
 	failure error
@@ -97,27 +93,13 @@ type execution struct {
 
 // newRun creates the channels of the links and the state of a run.
 func (r *Runner) newRun(ctx context.Context, cancel context.CancelCauseFunc, runID string, values map[string]any) *execution {
-	x := &execution{r: r, ctx: ctx, cancel: cancel, runID: runID, values: values, errorsAll: new(atomic.Int64)}
+	x := &execution{r: r, graph: r.graph, ctx: ctx, cancel: cancel, runID: runID, values: values, errorsAll: new(atomic.Int64),
+		caller: &caller{rows: r.opts.Rows}}
 	// One channel per link; the buffer holds BufferSize records in batches.
 	capacity := max(1, r.opts.BufferSize/r.opts.BatchSize)
 	x.links = make([]chan transform.Batch, len(r.p.Links))
 	for i := range x.links {
 		x.links[i] = make(chan transform.Batch, capacity)
-	}
-	x.index = map[string]int{}
-	for i, t := range r.p.Transforms {
-		x.index[t.ID] = i
-	}
-	x.ins = make([][]int, len(r.p.Transforms))
-	x.outs = make([][]int, len(r.p.Transforms))
-	x.info = map[int]int{}
-	for i, l := range r.p.Links {
-		x.outs[x.index[l.From]] = append(x.outs[x.index[l.From]], i)
-		if l.Type == model.InfoLink {
-			x.info[x.index[l.To]] = i
-			continue
-		}
-		x.ins[x.index[l.To]] = append(x.ins[x.index[l.To]], i)
 	}
 	x.counts = make([]counter, len(r.p.Transforms))
 	x.linkRows = make([]atomic.Int64, len(r.p.Links))
@@ -126,11 +108,22 @@ func (r *Runner) newRun(ctx context.Context, cancel context.CancelCauseFunc, run
 	return x
 }
 
-// addResult keeps a result record of the run (core.to-result).
-func (x *execution) addResult(rec record.Record) error {
-	x.resultMu.Lock()
-	defer x.resultMu.Unlock()
-	x.results = append(x.results, rec)
+// caller holds what a run exchanges with the one that started it (ADR 0021): the
+// records core.from-result passes on (Options.Rows) and the result records
+// core.to-result adds (Result.Rows). Workflows pass both as lists; a mapping will
+// connect them as streams instead.
+type caller struct {
+	rows []record.Record
+
+	mu      sync.Mutex
+	results []record.Record
+}
+
+// add keeps a result record of the run; the copies of core.to-result share it.
+func (c *caller) add(rec record.Record) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.results = append(c.results, rec)
 	return nil
 }
 
@@ -201,7 +194,7 @@ func (x *execution) add(p *port, rec record.Record) error {
 // result collects the outcome of the run once all transforms have finished and reports it.
 func (x *execution) result(parent context.Context, started time.Time) Result {
 	r := x.r
-	res := Result{RunID: x.runID, Status: Succeeded, Duration: r.opts.Now().Sub(started), Counts: map[string]Counts{}, Rows: x.results,
+	res := Result{RunID: x.runID, Status: Succeeded, Duration: r.opts.Now().Sub(started), Counts: map[string]Counts{}, Rows: x.caller.results,
 		LinkRows: make([]int64, len(x.linkRows))}
 	if r.opts.SampleRows > 0 {
 		res.Samples = maskSamples(r.opts.Mask, x.samples)

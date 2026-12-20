@@ -200,3 +200,19 @@ Die Executor-Transforms und der Transform `core.run-pipeline` (geplant) nennen i
 **Namen**, nicht über einen Pfad: `pipeline: clean-addresses` statt `pipeline: pipelines/clean-addresses.pipeline.yaml`
 ([ADR 0032](0032-einheitliche-dateien-und-namen.md), Abschnitt 3; `allowedTargets` mit Mustern für Namen, ADR 0008,
 Nachtrag 2026-12-08). Die Beispiele oben mit Pfaden gelten sinngemäß.
+
+## Nachtrag 2026-12-20 (#789): Stand der Engine für Mappings
+
+Vorbereitet mit dem Umbau der Pipeline-Engine ohne neue Funktion (#765):
+
+- **Struktur einmal je Pipeline:** Die Struktur der Links (Index der Transforms, ein- und ausgehende Links, Info-Links,
+  Ziele und Reihenfolge für `Init`) leitet `Prepare` einmal ab (`graph.go`). Ein Lauf legt nur noch Kanäle und Zähler
+  an.
+- **Ein- und Ausgang zum Aufrufer an einer Stelle:** Was `core.from-result` weitergibt und was `core.to-result` sammelt,
+  hält im Lauf ein eigener Typ (`caller` in `run.go`), vorerst als Listen. Das Mapping ersetzt dort die Listen durch
+  Ströme; eine blockierende Senke ergibt die Backpressure bis in die äußere Pipeline.
+- **Schon vorhanden:** Abbruch über den Kontext des Laufs; Log und Zähler über den `Observer`, mit Präfix wie bei
+  Aufrufen aus Workflows (`internal/runs/prepare`).
+- **Kommt mit dem Mapping:** Ein- und Ausgang als Strom (dafür ändert sich `Output.Rows`), das Schema des Eingangs für
+  `Init` von `core.from-result`, die Tiefe von höchstens 10 Ebenen und der Selbstaufruf in `internal/runs/prepare`.
+  Der Executor erzeugt je Lauf neue Instanzen der Transforms über `Prepare`, weil sich die Parameter je Lauf ändern.
