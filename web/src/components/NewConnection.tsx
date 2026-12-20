@@ -5,7 +5,8 @@ import { blockNameProblem } from "../files";
 import { usePluginVersion, type HelpKind } from "../help";
 import { useSchema } from "../reference";
 import { Dialog } from "./Dialog";
-import { CodeText, ConnectionTile, HelpPanel } from "./HelpPanel";
+import { ConnectionTile, HelpPanel } from "./HelpPanel";
+import { CodeText } from "./help/parts";
 import { ConnectionIcon, PlugIcon } from "./Icons";
 
 /**

@@ -8,7 +8,6 @@ import {
   placeholder,
   shortText,
   typeLabel,
-  triggerTypes,
   useSchema,
   type ReferenceKind,
   type VariableInfo,
@@ -16,6 +15,7 @@ import {
 } from "../reference";
 import { ChevronIcon, SearchIcon } from "./Icons";
 import { useReference } from "../expressions";
+import { fieldGroups, type Field } from "./reference/fields";
 
 /** The open file the panel helps with. */
 export interface ReferenceTarget {
@@ -83,24 +83,6 @@ export function ReferencePanel(props: {
   );
 }
 
-interface Field {
-  key: string;
-  parent: string;
-  schema: Schema;
-  required: boolean;
-  /** A field of an expression, e.g. trigger.run.status (S74d): its type, nothing to insert. */
-  exprType?: string;
-}
-
-/** The name of the group of the fields of the file itself. */
-const groupName: Record<ReferenceKind, string> = {
-  trigger: "All triggers",
-  project: "project.yaml",
-  connection: "Connection",
-  environment: "Environment",
-  test: "Test",
-};
-
 function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction) => void }) {
   const { target } = props;
   const schema = useSchema(target.kind);
@@ -126,55 +108,10 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const groups = useMemo(() => {
-    if (!schema?.properties) return [];
-    const top: Field[] = [];
-    const typed: Field[] = [];
-    const other: Field[] = [];
-    for (const [key, s] of Object.entries(schema.properties)) {
-      if (target.kind === "trigger" && key === "with") {
-        const req = s.required ?? [];
-        // The fields of the type: those of its variant (model.TriggerFields on the server).
-        const own = s["x-runnel-variants"]?.[triggerType]?.properties ?? {};
-        for (const [k, ws] of Object.entries(s.properties ?? {})) {
-          const f = { key: k, parent: "with", schema: ws, required: req.includes(k) };
-          if (k in own) typed.push(f);
-          else other.push(f);
-        }
-        continue;
-      }
-      // with: of a connection: the fields of its type (x-runnel-variants).
-      const variant = key === "with" ? s["x-runnel-variants"]?.[connectionType] : undefined;
-      if (variant) {
-        for (const [k, ws] of Object.entries(variant.properties ?? {})) typed.push({ key: k, parent: "with", schema: ws, required: variant.required?.includes(k) ?? false });
-        continue;
-      }
-      top.push({ key, parent: "", schema: s, required: schema.required?.includes(key) ?? false });
-    }
-    const q = query.trim().toLowerCase();
-    const match = (f: Field) => !q || f.key.toLowerCase().includes(q) || (f.schema.description ?? "").toLowerCase().includes(q);
-    const name = groupName[target.kind];
-    const out: { name: string; fields: Field[]; closed?: boolean; note?: string }[] = [{ name, fields: top.filter(match) }];
-    if (target.kind === "trigger") {
-      if (triggerType) out.push({ name: `with: for ${triggerType}`, fields: typed.filter(match) });
-      // The fields of a signature below auth (E24a), when the file has one.
-      const hmac = schema.properties.with?.["x-runnel-variants"]?.[triggerType]?.properties?.auth?.properties?.hmac;
-      if (hmac && lines.has("with.auth.hmac")) {
-        const fields = Object.entries(hmac.properties ?? {}).map(([k, hs]) => ({ key: k, parent: "with.auth.hmac", schema: hs, required: hmac.required?.includes(k) ?? false }));
-        out.push({ name: "auth.hmac", fields: fields.filter(match) });
-      }
-      // The fields of trigger.run for {{ … }} in params of an after trigger (S74c, mockup S74d).
-      const run = triggerType === "after" ? ref.roots.find((r) => r.name === "trigger")?.fields?.find((f) => f.name === "run") : undefined;
-      if (run?.fields) {
-        const fields = run.fields.map((d) => ({ key: d.name, parent: "trigger.run", schema: { description: d.description }, required: false, exprType: d.type }));
-        out.push({ name: "trigger.run in params", note: "The run that ended; nil with Run target now", fields: fields.filter(match) });
-      }
-      const otherTypes = ((schema.properties.type?.enum as string[] | undefined) ?? triggerTypes).filter((t) => t !== triggerType);
-      out.push({ name: `Other types: ${otherTypes.join(", ")}`, fields: other.filter(match), closed: !others && !q });
-    }
-    if (typed.length > 0 && target.kind === "connection") out.push({ name: `with: for ${connectionType}`, fields: typed.filter(match) });
-    return out;
-  }, [schema, target.kind, triggerType, connectionType, query, others, lines, ref]);
+  const groups = useMemo(
+    () => fieldGroups({ schema, kind: target.kind, triggerType, connectionType, query, others, lines, roots: ref.roots }),
+    [schema, target.kind, triggerType, connectionType, query, others, lines, ref],
+  );
 
   const type = triggerType || connectionType;
   const where = type ? `${target.path} · type ${type}` : target.path;

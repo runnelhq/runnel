@@ -38,6 +38,7 @@ web/
     main.tsx            # React-Start
     Root.tsx            # Startseite ohne Projekt (R10) oder der Editor
     App.tsx             # Gerüst: Kopfzeile, Explorer und Palette bzw. Reference, Tabs, Datei, Statusleiste
+    app/                # Teile des Gerüsts: Projekt, Dateibaum und Version laden (useProject), Tabs mit Ansichten, ungespeicherten Änderungen und Schließen (useTabs), gemerkte Tabs und zuletzt geöffnete Dateien (useTabMemory), Tastenkürzel und Ereignisse des Fensters (hooks.ts), nächster aktiver Tab, Dateien des Baums und Warnung zu Variablen (tabs.ts, mit Unit-Test), Inhalt der Tabs (TabContents), Start ohne Datei, Meldung nach einer Vorlage und „Save changes?“ (Start.tsx)
     api.ts              # API-Zugriff, Verbindung (Server-Sent Events)
     runs.ts             # Liste der Läufe: GET /runs mit Filtern und Seiten, Details (S26e1)
     files.ts            # Projektbaum, Dateien laden und speichern, Kodierung erkennen und erhalten
@@ -57,6 +58,9 @@ web/
       datapanel/        # Teile des Tabs „Data“: Schritt, Lauf und Eintrag mit ihren Daten (useStepData), Tabelle, Bereiche, Zeilen des Logs und Zusammenfassung der Einträge (data.ts, mit Unit-Test), Zustände ohne Daten (States), übersprungener Schritt (Skipped), Schritt mit Daten (StepBody) mit eingehenden Links und Einträgen (StepBars), Input (InputPane), Output (OutputPane), Baum (Tree, auch für „Try it“), Fehler und Log (ErrorPane), Kopf, Hinweise und Auswahl (ui); DataPanel.tsx wählt den Zustand
       canvas/           # Teile des Canvas: Knoten und Links aus Workflow, Problemen und Lauf, Regeln für neue Links, Platz der Karte eines Links (graph.ts), Aussehen der Links (linkLook.ts), Bézier-Kurven (paths.ts), Rang der Probleme, Platz des Popovers und Prüfung neuer IDs (node.ts), alle mit Unit-Tests; Auswahl (useSelection), Ablegen aus der Palette (usePaletteDrop), Karte und Legende der Links (useLinkCard), Mitte beim Öffnen des Panels (useKeepMiddle); Teile des Knotens (NodeParts, RenameField) und des Links (LinkMenu mit „Insert step…“, LinkSigns), Kontextmenü, Vorschau beim Ablegen (Ghost), Zoom und Linie beim Ziehen (Controls), Legende und Hinweise (CanvasPanels); Canvas.tsx, ActionNode.tsx und LinkEdge.tsx setzen sie zusammen
       tryit/            # Teile von „Try it“: Ergebnis mit Wert, Fehler, Teilen und Hinweisen (Result), Texte zu Größe, Typ und Fehlern (text.ts, mit Unit-Test); Zustand und Anfragen bleiben in useTrial (TryPanel.tsx)
+      templates/        # Dialog „New from template“ mit Vorschau, Einrichtung und Rezept; Suche, Arten und Zählung (list.ts, mit Unit-Test), Teile des Dialogs (TemplateParts); TemplatesDialog.tsx hält Zustand und Anfragen
+      reference/        # Gruppen der Felder in „Fields“ der Reference aus dem Schema, auch je Typ von Trigger und Connection (fields.ts, mit Unit-Test); ReferencePanel.tsx zeigt sie
+      help/             # Bausteine der Hilfe: Beispiel mit Kopieren, Text mit Verweisen, Tabelle der Felder, Hervorhebung von Treffern (parts.tsx); HelpPanel.tsx setzt die Seiten zusammen
       properties/       # Teile des Eigenschaften-Panels (Typen, Bausteine der Felder, Ausdrucksfeld, Felder aus dem Schema mit ihrer Art in `schemaField.ts`, Ausführung, Links, Ergebnisse, Parameter und Outputs, Eigenschaften von Workflow und Pipeline, Kopf und Abschnitte der Action, Logik der Felder einer Action in `actionFields.ts`); PropertiesPanel.tsx setzt sie zusammen (Rahmen und Eigenschaften der Action)
   e2e/                  # Playwright-Tests
 internal/webui/         # go:embed des Builds (dist/ ist nicht im Repository, nur .gitkeep)
@@ -88,10 +92,9 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   beachtet `eslint-disable`-Kommentare).
   Grenzen für Größe und Komplexität (Q-EditorLimits, #768): `eslint/complexity` 40 je Funktion (zyklomatisch, zählt
   auch `&&` und `?:` im JSX), `eslint/max-lines-per-function` 300 und `eslint/max-lines` 800 je Datei, jeweils ohne
-  Leerzeilen und Kommentare; `e2e/` und `*.test.ts` ausgenommen. Was am 2026-12-19 darüber lag, steht unter
-  `overrides` mit seinem damaligen Wert als Grenze: Diese Dateien dürfen nicht schlechter werden; wer eine davon
-  aufteilt, senkt ihren Wert bzw. nimmt sie aus der Liste (#763). Neue Dateien bekommen keine Ausnahme – eine große
-  Komponente wird in Hooks (`use….ts`) und Teilkomponenten zerlegt.
+  Leerzeilen und Kommentare; `e2e/` und `*.test.ts` ausgenommen. Die Ausnahmen für Dateien, die am 2026-12-19
+  darüber lagen, sind mit #763 entfallen; eine neue gibt es nur mit Begründung im PR. Eine große Komponente wird in
+  Hooks (`use….ts`), reine Logik (`.ts` mit Unit-Test) und Teilkomponenten zerlegt.
   Die Regeln für den React Compiler mit Funden (`set-state-in-effect`, `refs`, `immutability`,
   `preserve-manual-memoization`) sind aus, weil der Editor ihn nicht nutzt und das Befolgen das Verhalten ändern
   würde. Oxlint statt ESLint: typescript-eslint braucht die klassische API des Pakets `typescript`, die TypeScript 7
