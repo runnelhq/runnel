@@ -26,16 +26,22 @@ export interface TableData {
 
 const isObjects = (v: unknown): v is Record<string, unknown>[] => Array.isArray(v) && v.length > 0 && v.every((x) => typeOf(x) === "object");
 
-/** The output if it is a list of objects, else its first part that is one (e.g. items). */
+/**
+ * The output if it is a list of objects, else its first part that is one (e.g. items); rel is the path of the
+ * list below the output, empty for the output itself.
+ */
 export function findTable(v: unknown): TableData | null {
   let found: [string, Record<string, unknown>[]] | undefined;
   if (isObjects(v)) found = ["", v];
-  else if (typeOf(v) === "object") found = Object.entries(v as object).find((e): e is [string, Record<string, unknown>[]] => isObjects(e[1]));
+  else if (typeOf(v) === "object") {
+    const part = Object.entries(v as object).find((e): e is [string, Record<string, unknown>[]] => isObjects(e[1]));
+    if (part) found = [keyPath("", part[0]), part[1]];
+  }
   if (!found) return null;
-  const [key, list] = found;
+  const [rel, list] = found;
   const columns = new Map<string, string>();
   for (const o of list) for (const [k, x] of Object.entries(o)) if (!columns.get(k) || columns.get(k) === "null") columns.set(k, typeOf(x));
-  return { rel: keyPath("", key), list, columns: [...columns] };
+  return { rel, list, columns: [...columns] };
 }
 
 /** "8–12", "3, 5–6". */
