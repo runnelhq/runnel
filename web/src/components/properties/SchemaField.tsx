@@ -13,7 +13,7 @@ import type { FieldValue } from "./types";
 import { Check, Field, inputClass } from "./controls";
 import { ExpressionField } from "./ExpressionField";
 import { EnumField, NumberField, SourceField } from "./SchemaInputs";
-import { fieldKind, fieldLabel, placeholderOf, splitProblems } from "./schemaField";
+import { fieldKind, fieldLabel, placeholderOf, splitProblems } from "./fieldModel";
 
 /** A field of the configuration, rendered from its JSON Schema. */
 export function SchemaField(props: {

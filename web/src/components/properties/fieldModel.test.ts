@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Problem } from "../../workflow";
-import { fieldKind, fieldLabel, numberValue, placeholderOf, splitProblems } from "./schemaField";
+import { fieldKind, fieldLabel, numberValue, placeholderOf, splitProblems } from "./fieldModel";
 
 describe("fieldLabel", () => {
   it("splits camel case into words", () => {
