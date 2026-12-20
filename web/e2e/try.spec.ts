@@ -78,7 +78,11 @@ async function open(page: Page) {
 /** Runs the workflow and waits for its end; the first run of a page asks for the parameters. */
 async function run(page: Page) {
   await page.getByRole("button", { name: "Run", exact: true }).click();
+  // Waits for this run: the status can still show the run of an earlier test on the same server.
+  const started = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/v1/runs"));
   await page.getByRole("dialog", { name: "Run try.workflow.yaml" }).getByRole("button", { name: "Run" }).click();
+  const { id } = (await (await started).json()) as { id: string };
+  await expect(page.getByTitle(id, { exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId("log-status")).toContainText("✔ Succeeded", { timeout: 10_000 });
 }
 
@@ -258,10 +262,17 @@ test("evaluates a link condition with own data, kept in the tab", async ({ page 
   await page.keyboard.press("Backspace");
   await expect(dialog.getByTestId("try-own-status")).not.toContainText("Invalid JSON");
 
-  // Kept in the tab: the dialog opened again shows the own data.
+  // Kept in the tab: the dialog opened again shows the own data. The data of the run comes late,
+  // after the switch to own data, and still loads for "From last run" (#802).
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.route("**/api/v1/expressions/eval", async (route) => {
+    if (route.request().postDataJSON()?.includeContext) await new Promise((r) => setTimeout(r, 1000));
+    await route.continue().catch(() => {});
+  });
   await panel(page).getByTestId("link-expression").getByRole("button", { name: "Open the larger editor" }).click();
   await tryIt.getByRole("button", { name: "Own data", exact: true }).click();
+  await expect(tryIt.getByRole("button", { name: "From last run" })).toBeEnabled();
+  await page.unroute("**/api/v1/expressions/eval");
   await expect(own).toContainText('"count": 12');
   expect(await page.evaluate(() => Object.keys(sessionStorage).filter((k) => k.startsWith("runnel.try:")).length)).toBe(1);
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("runnel.try:")).length)).toBe(0);
