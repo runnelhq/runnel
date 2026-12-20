@@ -1,0 +1,69 @@
+import type { ReactNode } from "react";
+import { isJoinMode, joinName } from "../../join";
+import type { Action, Problem, TransformSchemas, Workflow } from "../../workflow";
+import type { ScriptContext } from "../ScriptInput";
+
+/**
+ * The problems of an action by field: at(field, name) returns those at the field (and, with name, those about it
+ * on with), and remembers them as used; the rest is listed at the top.
+ */
+export function problemsAt(own: Problem[], base: string) {
+  const used = new Set<Problem>();
+  const at = (field: string, name?: string) => {
+    const found = own.filter(
+      (p) =>
+        p.path === `${base}.${field}` ||
+        p.path?.startsWith(`${base}.${field}.`) ||
+        p.path?.startsWith(`${base}.${field}[`) ||
+        (name !== undefined &&
+          p.path === `${base}.with` &&
+          // e.g. 'field "x" …' or, for code (core.script), 'script, line 2: syntax error: …'
+          (p.message.includes(`field "${name}"`) || p.message.includes(`): ${name}, line `))),
+    );
+    found.forEach((p) => used.add(p));
+    return found;
+  };
+  return { at, used };
+}
+
+/** What lists of fields of a transform can offer: the incoming fields, those of the lookup data, sources and targets. */
+export function listEnvOf(workflow: Workflow, action: Action, schemas?: Record<string, TransformSchemas>) {
+  const links = (workflow.links ?? []).filter((l) => !l.disabled);
+  return {
+    fields: schemas?.[action.id]?.input?.fields ?? null,
+    // A field of core.calculate can use the fields calculated before it.
+    sequential: action.type === "core.calculate",
+    infoFields: schemas?.[action.id]?.info?.fields ?? null,
+    sources: [...new Set(links.filter((l) => l.to === action.id && l.type !== "info").map((l) => l.from))],
+    targets: links.filter((l) => l.from === action.id && (l.type ?? "data") === "data").map((l) => l.to),
+  };
+}
+
+/** The code of core.script is JavaScript (S73c): script, and in pipelines also init and end. */
+export function scriptContext(action: Action, pipeline: boolean, name: string, fields: ScriptContext["fields"]): ScriptContext | undefined {
+  if (action.type !== "core.script" || name === "file") return undefined;
+  const params = action.with?.params;
+  return {
+    record: pipeline && name === "script",
+    fields,
+    params: params && typeof params === "object" && !Array.isArray(params) ? Object.keys(params) : [],
+  };
+}
+
+/** The summary of the section "Execution": the settings that differ from the defaults. */
+export function executionSummary(action: Action, pipeline: boolean): string {
+  if (pipeline) return `copies ${action.copies || 1} · ${action.distribution || "copy"}` + (action.maxErrors ? ` · max errors ${action.maxErrors}` : "");
+  return [
+    action.timeout && "timeout",
+    action.retry?.attempts && action.retry.attempts > 1 && `retry ${action.retry.attempts}×`,
+    action.continueOnError && "continue on error",
+    action.join && `join ${isJoinMode(action.join) ? joinName[action.join] : action.join}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Adds a value the choices do not know (e.g. a misspelt join) as is, so that it shows and stays. */
+export function withRaw(options: [string, ReactNode][], value: string | undefined): [string, ReactNode][] {
+  return value && !options.some(([v]) => v === value) ? [...options, [value, value]] : options;
+}

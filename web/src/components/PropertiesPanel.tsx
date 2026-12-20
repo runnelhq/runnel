@@ -1,22 +1,20 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { compositeFile, compositeSource, isComposite, tileColor, useCatalog, type Schema } from "../catalog";
-import { openFile } from "../reference";
-import { keyHint } from "../shortcuts";
-import { stepsKey, type Action, type Problem } from "../workflow";
-import { ActionIcon, CloseIcon, EyeIcon, PlugIcon } from "./Icons";
+import { useEffect, useMemo, useRef } from "react";
+import { useCatalog, type Schema } from "../catalog";
+import { stepsKey, type Action } from "../workflow";
+import { CloseIcon } from "./Icons";
 import { pluginInMessage } from "../plugins";
 import { exprContext, useReference, withRecord, type ExprContext } from "../expressions";
-import type { ScriptContext } from "./ScriptInput";
 import type { FieldValue, PropertiesProps } from "./properties/types";
-import { Check, Field, ProblemList, ReadOnly, Section, Segmented, TextInput } from "./properties/controls";
+import { Field, ProblemList, ReadOnly, Section, TextInput } from "./properties/controls";
 import { LinkProperties, PipelineLinkProperties } from "./properties/LinkProperties";
 import { SchemaField, useDeclaredParameters } from "./properties/SchemaField";
-import { ForEachSection, RetryFields, TransformExecution } from "./properties/Execution";
+import { ForEachSection, TransformExecution, WorkflowExecution } from "./properties/Execution";
+import { ActionHead } from "./properties/ActionHead";
+import { executionSummary, listEnvOf, problemsAt, scriptContext } from "./properties/actionFields";
 import { LastRun } from "./properties/RunResults";
 import { FieldsSection, IdField, IncomingFields, LookupData, OpenHelp } from "./properties/ActionSections";
 import { PipelineProperties, WorkflowProperties } from "./properties/FileProperties";
 import { CompositeHead } from "./properties/CompositeHead";
-import { effectiveJoin, isJoinMode, JoinSymbol, joinModes, joinName, joinTitle } from "../join";
 import { usePropertiesWidth } from "../panels";
 import { ResizeHandle } from "./Splitter";
 
@@ -124,22 +122,7 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
 
   // Problems of this action, by field; the rest is listed at the top.
   const own = problems.filter((p) => p.path === base || p.path?.startsWith(base + "."));
-  const used = new Set<Problem>();
-  const at = (field: string, name?: string) => {
-    const found = own.filter(
-      (p) =>
-        p.path === `${base}.${field}` ||
-        p.path?.startsWith(`${base}.${field}.`) ||
-        p.path?.startsWith(`${base}.${field}[`) ||
-        (name !== undefined &&
-          p.path === `${base}.with` &&
-          // e.g. 'field "x" …' or, for code (core.script), 'script, line 2: syntax error: …'
-          (p.message.includes(`field "${name}"`) || p.message.includes(`): ${name}, line `))),
-    );
-    found.forEach((p) => used.add(p));
-    return found;
-  };
-
+  const { at, used } = problemsAt(own, base);
   const ids = new Set((workflow.actions ?? []).map((a) => a.id));
   const incoming = (workflow.links ?? []).filter((l) => l.to === action.id && !l.disabled).length;
   const schema = d?.schema;
@@ -158,27 +141,10 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
     () => (pipeline && (workflow.links ?? []).some((l) => l.to === action.id && l.type !== "info" && !l.disabled) ? withRecord(props.ctx, inputFields ?? []) : props.ctx),
     [pipeline, workflow.links, action.id, props.ctx, inputFields],
   );
-  const listEnv = {
-    fields: inputFields,
-    // A field of core.calculate can use the fields calculated before it.
-    sequential: action.type === "core.calculate",
-    infoFields: props.schemas?.[action.id]?.info?.fields ?? null,
-    sources: [...new Set((workflow.links ?? []).filter((l) => l.to === action.id && l.type !== "info" && !l.disabled).map((l) => l.from))],
-    targets: (workflow.links ?? []).filter((l) => l.from === action.id && (l.type ?? "data") === "data" && !l.disabled).map((l) => l.to),
-  };
-  // The code of core.script is JavaScript (S73c): script, and in pipelines also init and end.
-  const params = action.with?.params;
-  const scriptCtx = (name: string): ScriptContext | undefined =>
-    action.type === "core.script" && name !== "file"
-      ? {
-          record: pipeline && name === "script",
-          fields: listEnv.fields,
-          params: params && typeof params === "object" && !Array.isArray(params) ? Object.keys(params) : [],
-        }
-      : undefined;
+  const listEnv = listEnvOf(workflow, action, props.schemas);
   const field = ([name, s]: [string, Schema]) => (
     <SchemaField
-      script={scriptCtx(name)}
+      script={scriptContext(action, pipeline, name, listEnv.fields)}
       key={name}
       name={name}
       schema={s}
@@ -197,77 +163,7 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
   );
   const configFields = config.map(field);
   const lookupFields = all.filter(([name]) => lookup && name === "maxRecords").map(field);
-  const execution = (
-    <>
-      <Field label="Timeout" fieldKey="timeout" help="Per attempt, e.g. 30s or 5m. Empty: no limit" problems={at("timeout")}>
-        {(p) => <TextInput {...p} mono value={action.timeout ?? ""} onCommit={(v) => set("timeout")(v || null)} />}
-      </Field>
-      <RetryFields action={action} problems={[...at("retry")]} onSet={(f, v) => set(`retry.${f}`)(v)} />
-      <Check
-        fieldKey="continueOnError"
-        checked={action.continueOnError ?? false}
-        label="Continue on error"
-        help="Failure links are not followed; the workflow continues as if it succeeded"
-        onChange={(on) => set("continueOnError")(on ? true : null)}
-      />
-      <Field
-        label="Join"
-        fieldKey="join"
-        problems={at("join")}
-        help={
-          action.join === "allSucceeded" ? (
-            <>
-              <b className="font-semibold text-foreground">All succeeded:</b> starts only when every incoming link is followed; if one is not (e.g. its source failed), the
-              action is skipped. <b className="font-semibold text-foreground">All</b> also starts when some links were not followed.
-            </>
-          ) : incoming > 1 ? (
-            action.join ? (
-              "When several incoming links apply: wait for all, start on the first, or run once per link"
-            ) : (
-              `Not set: the project default applies (${effectiveJoin(undefined, props.defaultJoin)})`
-            )
-          ) : (
-            "Only for actions with several incoming links"
-          )
-        }
-      >
-        {() => (
-          <Segmented
-            label="Join"
-            value={action.join}
-            disabled={incoming <= 1 && !action.join}
-            fit
-            titles={Object.fromEntries(joinModes.map((m) => [m, joinTitle(m)]))}
-            options={withRaw(
-              joinModes.map((m) => [
-                m,
-                <>
-                  <JoinSymbol mode={m} />
-                  {joinLabel[m]}
-                </>,
-              ]),
-              action.join,
-            )}
-            onChange={(v) => set("join")(v)}
-          />
-        )}
-      </Field>
-      {/* joinTimeout applies to all and allSucceeded only; with first and each it is hidden (mockup E26). */}
-      {["all", "allSucceeded"].includes(effectiveJoin(action.join, props.defaultJoin)) && (
-        <Field label="Join timeout" fieldKey="joinTimeout" help="Longest wait after the first incoming link, e.g. 30m; then the action fails. Empty: no limit" problems={at("joinTimeout")}>
-          {(p) => <TextInput {...p} mono value={action.joinTimeout ?? ""} onCommit={(v) => set("joinTimeout")(v || null)} />}
-        </Field>
-      )}
-    </>
-  );
-  const summary = pipeline
-    ? `copies ${action.copies || 1} · ${action.distribution || "copy"}` + (action.maxErrors ? ` · max errors ${action.maxErrors}` : "")
-    : [
-        action.timeout && "timeout", action.retry?.attempts && action.retry.attempts > 1 && `retry ${action.retry.attempts}×`, action.continueOnError && "continue on error",
-        action.join && `join ${isJoinMode(action.join) ? joinName[action.join] : action.join}`,
-      ]
-        .filter(Boolean)
-        .join(" · ");
+  const summary = executionSummary(action, pipeline);
   const outgoing = (workflow.links ?? []).filter((l) => l.from === action.id && l.type === "data").length;
   // The fields of TransformExecution show their problems themselves, not in the list at the top.
   if (pipeline) ["copies", "distribution", "maxErrors"].forEach((f) => at(f));
@@ -279,89 +175,7 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
 
   return (
     <div data-testid="properties">
-      <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
-        <span
-          className="grid size-8 shrink-0 place-items-center rounded-md"
-          style={d ? { background: tileColor(d), color: "var(--rn-tiefe-0)" } : { background: "var(--rn-tiefe-300)", color: "var(--rn-tiefe-800)" }}
-        >
-          <ActionIcon type={action.type} known={!!d} />
-        </span>
-        <div className="min-w-0">
-          <h3 className="m-0 text-base leading-tight font-semibold">
-            {d?.label ?? (blocked ? `${pipeline ? "Transform" : "Action"} of plugin ${blocked.name}` : `Unknown ${pipeline ? "transform" : "action"} type`)}
-          </h3>
-          <div className="flex items-center gap-1 font-mono text-2xs text-muted-foreground">
-            {action.type}
-            {d && props.onHelp && (
-              <button
-                type="button"
-                aria-label={`Help for ${action.type}`}
-                title="Open help (F1)"
-                onClick={() => props.onHelp!(action.id)}
-                className="grid size-5 cursor-pointer place-items-center rounded-full border border-border bg-transparent font-sans text-xs leading-none font-semibold text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              >
-                ?
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-      {props.innerOf && (
-        <p data-testid="inner-hint" className="mx-4 mt-0 mb-2 text-2xs text-muted-foreground">
-          Inner step of <b className="text-foreground">{props.innerOf}</b> in the run; the fields are those of the file, the values of the run are in the tab “Data”.
-        </p>
-      )}
-      {d && isComposite(action.type) && (
-        <p data-testid="composite-hint" className="mx-4 mt-0 mb-2 text-2xs text-muted-foreground">
-          Composite action {d.plugin ? `of plugin ${compositeSource(d)}` : "of this project"} ·{" "}
-          <button
-            type="button"
-            onClick={() => openFile(compositeFile(action.type))}
-            className="cursor-pointer border-0 bg-transparent p-0 text-primary underline underline-offset-2"
-          >
-            Open definition
-          </button>{" "}
-          <kbd className="font-mono text-[10px]">{keyHint("openDefinition")}</kbd>
-        </p>
-      )}
-      {!d && blocked ? (
-        <div role="alert" className="mx-4 mt-1 mb-3 flex gap-2 rounded-md bg-danger-soft px-3 py-2.5 text-xs">
-          <span className="font-bold text-destructive">✕</span>
-          <div className="min-w-0">
-            <b className="block">{blocked.title}</b>
-            <span className="text-2xs text-muted-foreground">The step cannot run, and its fields are shown once the plugin can be used. Until then, edit them in YAML.</span>
-            {props.onOpenPlugin && (
-              <button
-                type="button"
-                onClick={() => props.onOpenPlugin!(blocked.name)}
-                className="mt-2 flex h-6 cursor-pointer items-center gap-1.5 rounded-md border border-primary bg-primary px-2 text-2xs font-medium text-primary-foreground"
-              >
-                <PlugIcon width={12} height={12} />
-                Open plugin {blocked.name}
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <p className="mx-4 mt-0 mb-2 text-xs text-muted-foreground">
-          {d ? d.description : "This type is not known to this version of Runnel. Change its configuration in the YAML view."}
-        </p>
-      )}
-      {pipeline && d && props.onPreview && (
-        <div className="mx-4 mb-3">
-          <button
-            type="button"
-            onClick={() => props.onPreview!(action.id)}
-            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted"
-          >
-            <EyeIcon width={14} height={14} />
-            Preview data
-          </button>
-          <p className="mt-1 mb-0 text-2xs text-muted-foreground">
-            Runs the pipeline up to <b>{action.id}</b> with the first records of its inputs; nothing is written
-          </p>
-        </div>
-      )}
+      <ActionHead {...props} action={action} d={d} pipeline={pipeline} blocked={blocked} />
       <LastRun {...props} id={action.id} />
       <ProblemList problems={rest} />
       <IdField id={action.id} taken={ids} onRename={(to) => props.onRename(action.id, to)} problems={at("id")} />
@@ -390,18 +204,11 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
         {pipeline ? (
           <TransformExecution action={action} parallel={d ? !!d.parallel : true} outgoing={outgoing} at={at} set={set} />
         ) : (
-          execution
+          <WorkflowExecution action={action} incoming={incoming} defaultJoin={props.defaultJoin} at={at} set={set} />
         )}
       </Section>
       {d && props.onHelp && <OpenHelp onOpen={() => props.onHelp!(action.id)} />}
       {pipeline && <IncomingFields workflow={workflow} action={action} schemas={props.schemas} />}
     </div>
   );
-}
-
-const joinLabel: Record<string, string> = { all: "All", allSucceeded: "All succeeded", first: "First", each: "Each" };
-
-/** Adds a value the choices do not know (e.g. a misspelt join) as is, so that it shows and stays. */
-function withRaw(options: [string, ReactNode][], value: string | undefined): [string, ReactNode][] {
-  return value && !options.some(([v]) => v === value) ? [...options, [value, value]] : options;
 }

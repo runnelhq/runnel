@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { outcomeText, reasonText, type LinkOutcome } from "../../links";
 import { fetchStep } from "../../stepdata";
 import { formatDuration } from "../../run";
+import type { Counts } from "../../runtypes";
 import { OutcomeSign } from "../LinkKinds";
 import type { PropertiesProps } from "./types";
 
@@ -55,12 +56,17 @@ const lastRunText: Record<string, string> = {
   skipped: "Skipped in the last run",
 };
 
-/** Result of the action in the current or last run, with a jump to its lines in the log (mockup E8). */
-export function LastRun(props: PropertiesProps & { id: string }) {
-  const a = props.run?.actions[props.id];
-  // The link that started a step with several incoming links (mockup E23d, state join).
-  const incoming = [...(props.links?.links.values() ?? [])].filter((o) => o.to === props.id && !o.disabled);
-  const ask = !props.links?.derived && incoming.length > 1 && (a?.status === "succeeded" || a?.status === "failed") ? props.run!.id : null;
+/** The look of the result of an action: colours and sign by status. */
+const statusLook: Record<string, [string, string]> = {
+  failed: ["bg-danger-soft text-destructive", "✖ "],
+  succeeded: ["bg-success-soft text-success", "✔ "],
+  skipped: ["bg-muted text-muted-foreground", "– "],
+};
+
+/** The link that started a step with several incoming links (mockup E23d, state join), asked for once the run ended. */
+function useStartedBy(props: PropertiesProps & { id: string }, incoming: LinkOutcome[]) {
+  const status = props.run?.actions[props.id]?.status;
+  const ask = !props.links?.derived && incoming.length > 1 && (status === "succeeded" || status === "failed") ? props.run!.id : null;
   const [startedBy, setStartedBy] = useState<{ key: string; index?: number } | null>(null);
   useEffect(() => {
     if (!ask) return;
@@ -73,20 +79,21 @@ export function LastRun(props: PropertiesProps & { id: string }) {
       live = false;
     };
   }, [ask, props.id]);
-  const by = startedBy?.key === ask + props.id && startedBy.index !== undefined ? props.links?.links.get(startedBy.index) : undefined;
+  return startedBy?.key === ask + props.id && startedBy.index !== undefined ? props.links?.links.get(startedBy.index) : undefined;
+}
+
+/** Result of the action in the current or last run, with a jump to its lines in the log (mockup E8). */
+export function LastRun(props: PropertiesProps & { id: string }) {
+  const a = props.run?.actions[props.id];
+  const incoming = [...(props.links?.links.values() ?? [])].filter((o) => o.to === props.id && !o.disabled);
+  const by = useStartedBy(props, incoming);
   const notFollowed = incoming.find((o) => o.result === "not followed") ?? incoming.find((o) => o.result === "not evaluated");
   if (!a || a.status === "pending") return null;
-  const failed = a.status === "failed";
+  const [look, sign] = statusLook[a.status] ?? ["bg-muted text-foreground", ""];
   return (
-    <div
-      data-testid="last-run"
-      className={
-        "mx-4 mt-0 mb-2.5 rounded-md px-2.5 py-2 text-xs " +
-        (failed ? "bg-danger-soft text-destructive" : a.status === "succeeded" ? "bg-success-soft text-success" : a.status === "skipped" ? "bg-muted text-muted-foreground" : "bg-muted text-foreground")
-      }
-    >
+    <div data-testid="last-run" className={"mx-4 mt-0 mb-2.5 rounded-md px-2.5 py-2 text-xs " + look}>
       <b>
-        {failed ? "✖ " : a.status === "succeeded" ? "✔ " : a.status === "skipped" ? "– " : ""}
+        {sign}
         {props.run?.history ? lastRunText[a.status].replace("in the last run", "in this run") : lastRunText[a.status]}
       </b>
       {a.durationMs !== undefined && ` after ${formatDuration(a.durationMs)}`}
@@ -105,48 +112,66 @@ export function LastRun(props: PropertiesProps & { id: string }) {
           </span>
         </div>
       )}
-      {a.status === "skipped" && notFollowed && (
-        <div data-testid="skipped-by" className="mt-0.5 text-2xs text-muted-foreground">
-          {notFollowed.result === "not followed" ? <OutcomeSign /> : "–"}{" "}
-          <span className="font-mono">
-            {notFollowed.from} → {notFollowed.to}
-          </span>{" "}
-          {outcomeText[notFollowed.result!][1].toLowerCase()}: {notFollowed.reason === "status" ? `${notFollowed.from} ${notFollowed.source?.status}` : reasonText(notFollowed)}
+      {a.status === "skipped" && notFollowed && <SkippedBy link={notFollowed} />}
+      {a.counts && <RunCounts counts={a.counts} />}
+      <RunLinks {...props} status={a.status} />
+    </div>
+  );
+}
+
+/** The incoming link that was not followed, the reason a step was skipped. */
+function SkippedBy({ link }: { link: LinkOutcome }) {
+  return (
+    <div data-testid="skipped-by" className="mt-0.5 text-2xs text-muted-foreground">
+      {link.result === "not followed" ? <OutcomeSign /> : "–"}{" "}
+      <span className="font-mono">
+        {link.from} → {link.to}
+      </span>{" "}
+      {outcomeText[link.result!][1].toLowerCase()}: {link.reason === "status" ? `${link.from} ${link.source?.status}` : reasonText(link)}
+    </div>
+  );
+}
+
+/** The records a transform read and wrote, with lookup records and those sent to error links. */
+function RunCounts({ counts }: { counts: Counts }) {
+  return (
+    <div data-testid="run-counts" className={"mt-1.5 grid gap-1 text-2xs text-muted-foreground " + (counts.info ? "grid-cols-4" : "grid-cols-3")}>
+      {counts.info ? (
+        // Lookup data over the info link (mockup S23b, state "run").
+        <div>
+          <b className="block font-mono text-sm text-foreground tabular-nums">{counts.info.toLocaleString("en-US")}</b>lookup records
         </div>
-      )}
-      {a.counts && (
-        <div data-testid="run-counts" className={"mt-1.5 grid gap-1 text-2xs text-muted-foreground " + (a.counts.info ? "grid-cols-4" : "grid-cols-3")}>
-          {a.counts.info ? (
-            // Lookup data over the info link (mockup S23b, state "run").
-            <div>
-              <b className="block font-mono text-sm text-foreground tabular-nums">{a.counts.info.toLocaleString("en-US")}</b>lookup records
-            </div>
-          ) : null}
-          <div>
-            <b className="block font-mono text-sm text-foreground tabular-nums">{a.counts.read}</b>read
-          </div>
-          <div>
-            <b className="block font-mono text-sm text-foreground tabular-nums">{a.counts.written}</b>written
-          </div>
-          {a.counts.errors ? (
-            <div>
-              <b className="block font-mono text-sm text-destructive tabular-nums">✖ {a.counts.errors}</b>to error links
-            </div>
-          ) : null}
-        </div>
-      )}
-      <div className="mt-1 flex gap-3 text-2xs">
-        {props.onShowData && !props.run?.history && a.status !== "running" && a.status !== "waiting" && (
-          <button type="button" onClick={() => props.onShowData!(props.id)} className={"cursor-pointer border-0 bg-transparent p-0 text-2xs underline " + (a.status === "skipped" ? "text-inherit" : "text-foreground")}>
-            Show data
-          </button>
-        )}
-        {props.onShowInLog && (a.status !== "skipped" || !props.onShowData || props.run?.history) && (
-          <button type="button" onClick={() => props.onShowInLog!(props.id)} className="cursor-pointer border-0 bg-transparent p-0 text-2xs text-foreground underline">
-            Show in log
-          </button>
-        )}
+      ) : null}
+      <div>
+        <b className="block font-mono text-sm text-foreground tabular-nums">{counts.read}</b>read
       </div>
+      <div>
+        <b className="block font-mono text-sm text-foreground tabular-nums">{counts.written}</b>written
+      </div>
+      {counts.errors ? (
+        <div>
+          <b className="block font-mono text-sm text-destructive tabular-nums">✖ {counts.errors}</b>to error links
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** "Show data" (not for runs from the history or while running) and "Show in log". */
+function RunLinks(props: PropertiesProps & { id: string; status: string }) {
+  const { status } = props;
+  return (
+    <div className="mt-1 flex gap-3 text-2xs">
+      {props.onShowData && !props.run?.history && status !== "running" && status !== "waiting" && (
+        <button type="button" onClick={() => props.onShowData!(props.id)} className={"cursor-pointer border-0 bg-transparent p-0 text-2xs underline " + (status === "skipped" ? "text-inherit" : "text-foreground")}>
+          Show data
+        </button>
+      )}
+      {props.onShowInLog && (status !== "skipped" || !props.onShowData || props.run?.history) && (
+        <button type="button" onClick={() => props.onShowInLog!(props.id)} className="cursor-pointer border-0 bg-transparent p-0 text-2xs text-foreground underline">
+          Show in log
+        </button>
+      )}
     </div>
   );
 }
