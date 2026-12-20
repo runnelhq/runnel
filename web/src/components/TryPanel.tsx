@@ -7,7 +7,7 @@ import { Decoration, EditorView, keymap, lineNumbers, type DecorationSet } from 
 import { classHighlighter } from "@lezer/highlight";
 import type { Located } from "../expressions";
 import { APIError } from "../files";
-import { plural, typeOf, type Truncation } from "../stepdata";
+import { typeOf, type Truncation } from "../stepdata";
 import {
   ancestors,
   hasForEach,
@@ -30,21 +30,15 @@ import {
   type TryResult,
   type TrySource,
 } from "../tryit";
-import { Note, Stepper, Tree } from "./DataPanel";
-import { PartRow } from "./LinkResults";
+import { Tree } from "./datapanel/Tree";
+import { Stepper } from "./datapanel/ui";
+import { Result } from "./tryit/Result";
+import { ghostButton, label, segment, textButton } from "./tryit/styles";
+import { lineOfError } from "./tryit/text";
+import { mono } from "./tryit/ui";
 import { ago } from "./SecretField";
-import { BracesIcon, ChevronIcon, CopyIcon, LockIcon, PlayIcon, ReloadIcon } from "./Icons";
+import { BracesIcon, ChevronIcon, PlayIcon, ReloadIcon } from "./Icons";
 import { ColumnSplit } from "./Splitter";
-
-const label = "text-2xs font-semibold tracking-[.06em] text-muted-foreground uppercase";
-const smallButton =
-  "inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-input bg-background px-2 text-2xs font-medium whitespace-nowrap text-foreground hover:bg-muted disabled:cursor-default disabled:opacity-50";
-const ghostButton =
-  "inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-2 text-2xs font-medium whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50";
-const textButton = "cursor-pointer border-0 bg-transparent p-0 text-2xs font-medium whitespace-nowrap text-primary underline underline-offset-2";
-const segment =
-  "inline-flex cursor-pointer items-center rounded-sm border-0 bg-transparent px-2 py-0.75 text-xs whitespace-nowrap text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm disabled:cursor-not-allowed disabled:opacity-50";
-const mono = (t: ReactNode) => <span className="font-mono text-foreground">{t}</span>;
 
 type Source = "run" | "own";
 
@@ -507,213 +501,6 @@ function OwnData(props: { trial: Trial }) {
   );
 }
 
-function typeText(r: TryResult): string {
-  if (r.type === "text") return plural(r.size ?? 0, "character");
-  if (r.type === "list") return plural(r.size ?? 0, "entry", "entries");
-  if (r.type === "object") return plural(r.size ?? 0, "key");
-  return "";
-}
-
-/** A text with the masked secrets (***) shown with a lock. */
-function Masked(props: { text: string; secrets: boolean }) {
-  if (!props.secrets || !props.text.includes("***")) return <>{props.text}</>;
-  return (
-    <>
-      {props.text.split("***").flatMap((s, i) => [
-        ...(i > 0
-          ? [
-              <span key={i} className="inline-flex items-center gap-0.75 text-muted-foreground" title="Secrets show as ***">
-                <LockIcon width={12} height={12} />
-                ***
-              </span>,
-            ]
-          : []),
-        s,
-      ])}
-    </>
-  );
-}
-
-function Result(props: { trial: Trial; owner?: string; onReplace: (from: number, to: number, text: string) => void }) {
-  const t = props.trial;
-  const r = t.result;
-  const err = r?.error;
-  const secrets = !!r?.warnings?.some((w) => w.kind === "secret");
-  const link = t.field?.link !== undefined;
-  const pill = (x: string) => <span className="inline-flex h-4.5 items-center rounded-full border border-border bg-muted px-1.75 font-mono text-[10px] font-semibold text-muted-foreground">{x}</span>;
-  const head = (title: string, right?: ReactNode) => (
-    <div className="mt-1 flex items-center gap-2">
-      <span className={label}>{title}</span>
-      {right && <span className="ml-auto text-2xs text-muted-foreground">{right}</span>}
-    </div>
-  );
-  let body: ReactNode;
-  if (t.failure) {
-    body = (
-      <Note tone="err" flat className="rounded-md">
-        <b className="font-semibold text-destructive">Could not try the expression:</b> {t.failure}
-      </Note>
-    );
-  } else if (!r) {
-    body = <p className="m-0 text-2xs text-muted-foreground">Evaluating …</p>;
-  } else if (err) {
-    const syntax = err.kind === "syntax";
-    const fix = t.marks[0]?.fix;
-    const missing = err.empty && err.keys ? err.empty.slice(err.empty.lastIndexOf(".") + 1) : null;
-    body = (
-      <>
-        <div className="flex items-center gap-2">
-          <span className={label}>Result</span>
-          {pill("error")}
-        </div>
-        <Note tone="err" flat className="rounded-md" testId="try-error">
-          <b className="font-semibold text-destructive">
-            {syntax ? "Syntax error" : "Error"} at line {err.line}, column {err.column}
-            {r.afterVariables ? " (after variables)" : ""}:
-          </b>{" "}
-          {t.hint ?? err.message}
-          {missing && (
-            <>
-              <br />
-              The value has no key {mono(missing)}; its keys are {err.keys!.map((k, i) => [i > 0 ? ", " : "", mono(k)])}.
-            </>
-          )}
-          {fix && (
-            <div className="mt-1.5 flex gap-1.5">
-              <button type="button" className={smallButton} onClick={() => props.onReplace(t.marks[0].from, t.marks[0].to, fix)}>
-                Replace with {fix}
-              </button>
-            </div>
-          )}
-        </Note>
-        {syntax && (
-          <>
-            <div className="rounded-md border border-border bg-card px-2.5 py-2 text-xs text-muted-foreground italic">No value: the expression cannot be read.</div>
-            {head("Parts")}
-            <div className="text-2xs text-muted-foreground">Shown as soon as the expression can be read.</div>
-          </>
-        )}
-      </>
-    );
-  } else {
-    const v = r.value;
-    const ty = r.type ?? "null";
-    const sentence = link ? (ty === "boolean" ? (v ? "the link would be followed" : "the link would not be followed") : "a condition must give true or false") : null;
-    const notes = [typeText(r), !r.keepsType && ty === "text" && !link ? "text around {{ }} makes the result a text" : "", sentence ?? ""].filter(Boolean).join(" · ");
-    body = (
-      <>
-        <div className="flex items-center gap-2">
-          <span className={label}>Result</span>
-          {pill(ty)}
-          <span className="truncate text-2xs text-muted-foreground">{notes}</span>
-          <button
-            type="button"
-            className={smallButton + " ml-auto"}
-            title="Copy the value"
-            onClick={() => void navigator.clipboard?.writeText(typeof v === "string" ? v : JSON.stringify(v, null, 2))}
-          >
-            <CopyIcon width={12} height={12} />
-            Copy
-          </button>
-        </div>
-        <div
-          data-testid="try-value"
-          className={
-            "rounded-md border border-border bg-card font-mono text-sm [overflow-wrap:anywhere] " +
-            (ty === "list" || ty === "object" ? "max-h-45 overflow-auto py-1" : "px-2.5 py-2 ") +
-            (ty === "boolean" || ty === "integer" || ty === "number" ? "font-semibold text-expression" : ty === "null" ? "text-muted-foreground" : "")
-          }
-        >
-          {ty === "list" || ty === "object" ? (
-            <Tree value={v} cuts={[]} selected={null} base="" onSelect={() => undefined} open={[]} label="Result" />
-          ) : typeof v === "string" ? (
-            <Masked text={v} secrets={secrets} />
-          ) : (
-            String(v ?? "null")
-          )}
-        </div>
-      </>
-    );
-  }
-  const parts = r && !t.failure && r.error?.kind !== "syntax" ? (r.parts ?? []) : [];
-  const warn = (kind: string) => r?.warnings?.filter((w) => w.kind === kind) ?? [];
-  const cut = t.cutUsed[0];
-  const ownEnv = t.src.environment || "the default environment";
-  return (
-    <div data-testid="try-result" aria-live="polite" className="flex min-h-0 min-w-0 flex-col gap-2 overflow-auto px-3 pt-2.5 pb-3 border-l border-border">
-      {body}
-      {cut && (
-        <Note tone="warn" flat className="rounded-md" testId="try-cut">
-          <b className="font-semibold">Test data cut:</b> in the last run {mono(cut)} was larger than the editor keeps (1 MB per step){" "}
-          {/\(\d+ of \d+ kept\)/.exec(r?.warnings?.find((w) => w.path === cut)?.message ?? "")?.[0] ?? ""}. The run used all of it, so the result may differ from the run.
-        </Note>
-      )}
-      {warn("result").length > 0 && (
-        <Note tone="warn" flat className="rounded-md">
-          Result larger than 64 KB – shown up to 64 KB. Copy copies the part shown.
-        </Note>
-      )}
-      {warn("dropped").map((w) => (
-        <Note key={w.path} tone="warn" flat className="rounded-md">
-          The last run kept no data of {mono(w.path?.replace(/^results\./, ""))} (limit of the data of a run); its result is empty here.
-        </Note>
-      ))}
-      {secrets && (
-        <Note tone="info" flat className="rounded-md" testId="try-secret">
-          <span className="inline-flex items-center gap-1">
-            <LockIcon width={11} height={11} />
-            {mono("${secret:…}")}
-          </span>{" "}
-          is never resolved when trying: it shows as ***. The run gets the value from the secret store of the environment.
-        </Note>
-      )}
-      {parts.length > 0 && (
-        <>
-          {head("Parts", err ? "evaluated as far as possible" : "values in this context")}
-          <div data-testid="try-parts" className="grid grid-cols-[minmax(0,1fr)_fit-content(35%)_60px] gap-x-3 gap-y-px font-mono text-2xs">
-            {parts.map((p, i) => (
-              <PartRow key={i} part={p} />
-            ))}
-          </div>
-        </>
-      )}
-      {warn("notRun").length > 0 && (
-        <Note tone="info" flat className="rounded-md">
-          {mono(t.field?.action)} did not run in the last run; the test data is that of the steps that ran.
-        </Note>
-      )}
-      {warn("env").length > 0 && (
-        <Note tone="info" flat className="rounded-md">
-          {mono("${env:…}")} is empty when trying: environment variables of the server are not used. Add {mono("env")} to own data to try a value.
-        </Note>
-      )}
-      {r && !t.failure && err?.kind === "runtime" && (
-        <Note tone="info" flat className="rounded-md">
-          {t.source === "run" ? (
-            <>With this data the run would fail at {mono(props.owner)} with the same error.</>
-          ) : (
-            <>A run with this data would fail with the same error.</>
-          )}{" "}
-          Use {mono("?.")} or {mono("coalesce(…)")} for values that may be missing.
-        </Note>
-      )}
-      {r && !t.failure && !err && (
-        <Note tone="info" flat className="rounded-md">
-          {t.source === "run" ? (
-            <>
-              {mono("today()")} and {mono("now()")} give the time of trying, not of the run. The run would get the same value for this step if the data stays the same.
-            </>
-          ) : (
-            <>
-              Names not in the data are empty ({mono("nil")}), as in a run where the value is missing. {mono("${…}")} takes the values of {ownEnv}.
-            </>
-          )}
-        </Note>
-      )}
-    </div>
-  );
-}
-
 // ---------- JSON field of own data ----------
 
 const setErrorLine = StateEffect.define<number | null>();
@@ -730,20 +517,6 @@ const errorLine = StateField.define<DecorationSet>({
   },
   provide: (f) => EditorView.decorations.from(f),
 });
-
-/** The line of a JSON.parse error ("… at position 42" or "(line 3 column 5)"). */
-function lineOfError(text: string): number | null {
-  try {
-    JSON.parse(text);
-    return null;
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : "";
-    const l = /line (\d+)/.exec(msg);
-    if (l) return Number(l[1]);
-    const p = /position (\d+)/.exec(msg);
-    return p ? text.slice(0, Number(p[1])).split("\n").length : null;
-  }
-}
 
 /** Own data as JSON (CodeMirror like the other code fields); an invalid line is marked. */
 function JsonInput(props: { value: string; invalid: boolean; onChange: (text: string) => void }) {
