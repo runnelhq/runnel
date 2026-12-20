@@ -32,6 +32,15 @@ func TestMain(m *testing.M) {
 		fmt.Println(`{"files": 3, "ok": true}`)
 	case "sleep":
 		time.Sleep(time.Minute)
+	case "lines": // eight lines to stderr, exit code 2
+		for i := 1; i <= 8; i++ {
+			fmt.Fprintf(os.Stderr, "line %d\r\n", i)
+		}
+		os.Exit(2)
+	case "big": // more output than a small maxOutput
+		fmt.Print(strings.Repeat("x", 4096))
+	case "pwsh": // a stand-in for PowerShell: what it was given, as JSON
+		fakePowerShell()
 	}
 	os.Exit(0)
 }
