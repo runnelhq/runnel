@@ -25,13 +25,11 @@
     { "files": ["src/App.tsx"], "rules": { "eslint/complexity": ["error", { "max": 44 }], "eslint/max-lines-per-function": ["error", { "max": 503, "skipBlankLines": true, "skipComments": true }] } },
     { "files": ["src/components/ActionNode.tsx"], "rules": { "eslint/complexity": ["error", { "max": 62 }] } },
     { "files": ["src/components/Canvas.tsx"], "rules": { "eslint/complexity": ["error", { "max": 44 }], "eslint/max-lines-per-function": ["error", { "max": 534, "skipBlankLines": true, "skipComments": true }] } },
-    { "files": ["src/components/DataPanel.tsx"], "rules": { "eslint/complexity": ["error", { "max": 96 }], "eslint/max-lines": ["error", { "max": 966, "skipBlankLines": true, "skipComments": true }] } },
     { "files": ["src/components/HelpPanel.tsx"], "rules": { "eslint/max-lines": ["error", { "max": 928, "skipBlankLines": true, "skipComments": true }] } },
     { "files": ["src/components/LinkEdge.tsx"], "rules": { "eslint/complexity": ["error", { "max": 82 }] } },
     { "files": ["src/components/PropertiesPanel.tsx"], "rules": { "eslint/complexity": ["error", { "max": 75 }] } },
     { "files": ["src/components/ReferencePanel.tsx"], "rules": { "eslint/complexity": ["error", { "max": 43 }] } },
     { "files": ["src/components/SettingsForm.tsx"], "rules": { "eslint/complexity": ["error", { "max": 41 }] } },
-    { "files": ["src/components/TryPanel.tsx"], "rules": { "eslint/complexity": ["error", { "max": 64 }] } },
     { "files": ["src/components/properties/RunResults.tsx"], "rules": { "eslint/complexity": ["error", { "max": 52 }] } },
     { "files": ["src/components/properties/SchemaField.tsx"], "rules": { "eslint/complexity": ["error", { "max": 58 }] } },
     { "files": ["src/components/templates/TemplatesDialog.tsx"], "rules": { "eslint/complexity": ["error", { "max": 49 }] } }
