@@ -5,6 +5,7 @@ linters:
   enable:
     - bodyclose
     - copyloopvar
+    - depguard
     - dupl
     - errorlint
     - gocognit
@@ -25,6 +26,188 @@ linters:
       min-complexity: 40
     dupl:
       threshold: 100
+    # Layers of the architecture (docs/dev/ARCHITEKTUR.md): a package imports only packages
+    # of its own or a lower layer. Tests are exempt. A rule per layer names the packages of
+    # the layers above it; "$" at the end of a package means that package only, not the
+    # ones below it (internal/action, not internal/actions).
+    depguard:
+      rules:
+        foundation:
+          files:
+            - "**/internal/record/**"
+            - "**/internal/vars/**"
+            - "**/internal/expr/**"
+            - "**/internal/format/**"
+            - "**/internal/paths/**"
+            - "**/internal/schema/**"
+            - "**/internal/version/**"
+            - "**/internal/textenc/**"
+            - "**/internal/httpx/**"
+            - "**/internal/jsonrpc/**"
+            - "**/internal/logfile/**"
+            - "**/internal/pagination/**"
+            - "**/internal/proc/**"
+            - "**/internal/engine/runid/**"
+            - "**/internal/fileops/**"
+            - "**/internal/tlscert/**"
+            - "**/internal/oauth/**"
+            - "**/internal/msgraph/**"
+            - "**/internal/script/**"
+            - "**/internal/xlsx/**"
+            - "**/internal/search/**"
+            - "**/internal/secretstore/**"
+            - "**/internal/plugintrust/**"
+            - "**/internal/history/**"
+            - "**/internal/templates/**"
+            - "**/internal/webui/**"
+            - "**/internal/winsvc/**"
+            - "!$test"
+          deny:
+            - { pkg: "github.com/runnelhq/runnel/internal/model", desc: "layer model is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/yamledit", desc: "layer model is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/scaffold", desc: "layer model is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/connection$", desc: "layer interfaces is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/action$", desc: "layer interfaces is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/transform$", desc: "layer interfaces is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/connections", desc: "layer blocks is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/sqldb", desc: "layer blocks is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/actions", desc: "layer blocks is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/transforms", desc: "layer blocks is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/conntest", desc: "layer blocks is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/engine/workflow", desc: "layer execution is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/engine/pipeline", desc: "layer execution is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/composite", desc: "layer execution is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/plugin$", desc: "layer execution is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/plugin/", desc: "layer execution is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/stepdata", desc: "layer execution is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/check", desc: "layer checks is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/runs", desc: "layer runs is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/testrun", desc: "layer runs is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/triggers", desc: "layer runs is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/server", desc: "layer frontends is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/cli", desc: "layer frontends is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/cmd/", desc: "layer frontends is above layer foundation" }
+        model:
+          files:
+            - "**/internal/model/**"
+            - "**/internal/yamledit/**"
+            - "**/internal/scaffold/**"
+            - "!$test"
+          deny:
+            - { pkg: "github.com/runnelhq/runnel/internal/connection$", desc: "layer interfaces is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/action$", desc: "layer interfaces is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/transform$", desc: "layer interfaces is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/connections", desc: "layer blocks is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/sqldb", desc: "layer blocks is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/actions", desc: "layer blocks is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/transforms", desc: "layer blocks is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/conntest", desc: "layer blocks is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/engine/workflow", desc: "layer execution is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/engine/pipeline", desc: "layer execution is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/composite", desc: "layer execution is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/plugin$", desc: "layer execution is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/plugin/", desc: "layer execution is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/stepdata", desc: "layer execution is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/check", desc: "layer checks is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/runs", desc: "layer runs is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/testrun", desc: "layer runs is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/triggers", desc: "layer runs is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/server", desc: "layer frontends is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/cli", desc: "layer frontends is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/cmd/", desc: "layer frontends is above layer model" }
+        interfaces:
+          files:
+            - "**/internal/connection/*"
+            - "**/internal/action/*"
+            - "**/internal/transform/*"
+            - "!$test"
+          deny:
+            - { pkg: "github.com/runnelhq/runnel/internal/connections", desc: "layer blocks is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/sqldb", desc: "layer blocks is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/actions", desc: "layer blocks is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/transforms", desc: "layer blocks is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/conntest", desc: "layer blocks is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/engine/workflow", desc: "layer execution is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/engine/pipeline", desc: "layer execution is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/composite", desc: "layer execution is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/plugin$", desc: "layer execution is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/plugin/", desc: "layer execution is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/stepdata", desc: "layer execution is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/check", desc: "layer checks is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/runs", desc: "layer runs is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/testrun", desc: "layer runs is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/triggers", desc: "layer runs is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/server", desc: "layer frontends is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/cli", desc: "layer frontends is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/cmd/", desc: "layer frontends is above layer interfaces" }
+        blocks:
+          files:
+            - "**/internal/connections/**"
+            - "**/internal/sqldb/**"
+            - "**/internal/actions/**"
+            - "**/internal/transforms/**"
+            - "**/internal/conntest/**"
+            - "!$test"
+          deny:
+            - { pkg: "github.com/runnelhq/runnel/internal/engine/workflow", desc: "layer execution is above layer blocks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/engine/pipeline", desc: "layer execution is above layer blocks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/composite", desc: "layer execution is above layer blocks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/plugin$", desc: "layer execution is above layer blocks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/plugin/", desc: "layer execution is above layer blocks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/stepdata", desc: "layer execution is above layer blocks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/check", desc: "layer checks is above layer blocks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/runs", desc: "layer runs is above layer blocks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/testrun", desc: "layer runs is above layer blocks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/triggers", desc: "layer runs is above layer blocks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/server", desc: "layer frontends is above layer blocks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/cli", desc: "layer frontends is above layer blocks" }
+            - { pkg: "github.com/runnelhq/runnel/cmd/", desc: "layer frontends is above layer blocks" }
+        execution:
+          files:
+            - "**/internal/engine/workflow/**"
+            - "**/internal/engine/pipeline/**"
+            - "**/internal/composite/**"
+            - "**/internal/plugin/**"
+            - "**/internal/stepdata/**"
+            - "!$test"
+          deny:
+            - { pkg: "github.com/runnelhq/runnel/internal/check", desc: "layer checks is above layer execution" }
+            - { pkg: "github.com/runnelhq/runnel/internal/runs", desc: "layer runs is above layer execution" }
+            - { pkg: "github.com/runnelhq/runnel/internal/testrun", desc: "layer runs is above layer execution" }
+            - { pkg: "github.com/runnelhq/runnel/internal/triggers", desc: "layer runs is above layer execution" }
+            - { pkg: "github.com/runnelhq/runnel/internal/server", desc: "layer frontends is above layer execution" }
+            - { pkg: "github.com/runnelhq/runnel/internal/cli", desc: "layer frontends is above layer execution" }
+            - { pkg: "github.com/runnelhq/runnel/cmd/", desc: "layer frontends is above layer execution" }
+        checks:
+          files:
+            - "**/internal/check/**"
+            - "!$test"
+          deny:
+            - { pkg: "github.com/runnelhq/runnel/internal/runs", desc: "layer runs is above layer checks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/testrun", desc: "layer runs is above layer checks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/triggers", desc: "layer runs is above layer checks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/server", desc: "layer frontends is above layer checks" }
+            - { pkg: "github.com/runnelhq/runnel/internal/cli", desc: "layer frontends is above layer checks" }
+            - { pkg: "github.com/runnelhq/runnel/cmd/", desc: "layer frontends is above layer checks" }
+        runs:
+          files:
+            - "**/internal/runs/**"
+            - "**/internal/testrun/**"
+            - "**/internal/triggers/**"
+            - "!$test"
+          deny:
+            - { pkg: "github.com/runnelhq/runnel/internal/server", desc: "layer frontends is above layer runs" }
+            - { pkg: "github.com/runnelhq/runnel/internal/cli", desc: "layer frontends is above layer runs" }
+            - { pkg: "github.com/runnelhq/runnel/cmd/", desc: "layer frontends is above layer runs" }
+        # Rules inside a layer (AGENTS.md, Struktur); that prepare does not know the run
+        # manager (internal/runs) needs no rule: the manager imports prepare, and Go has no
+        # import cycles.
+        check:
+          files:
+            - "**/internal/check/**"
+            - "!$test"
+          deny:
+            - { pkg: "github.com/runnelhq/runnel/internal/stepdata", desc: "checks run without a run and its step data" }
     gosec:
       excludes:
         # Runnel reads and writes the files a workflow names (paths from the project and
