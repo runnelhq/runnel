@@ -146,20 +146,43 @@ test("the search finds connection types before actions and transforms", async ({
   await expect(help(page).getByRole("heading", { name: "Upload Files" })).toBeVisible();
 });
 
-test("New → Connection shows the test of each type and opens the help", async ({ page }) => {
+test("New → Connection lists the types by purpose, searches them and shows the chosen one", async ({ page }) => {
   await withPluginTypes(page);
   await page.goto("/");
   await page.getByRole("button", { name: "New", exact: true }).click();
   await page.getByRole("menu", { name: "New" }).getByRole("menuitem", { name: /^Connection/ }).click();
   const dialog = page.getByRole("dialog", { name: "New connection" });
-  await expect(dialog.getByRole("radio", { name: /^SFTP/ })).toContainText("A server for file transfer over SSH");
-  await expect(dialog.getByRole("radio", { name: /^SFTP/ })).toContainText("Test");
-  await expect(dialog.getByRole("radio", { name: /^IBAN service/ })).toContainText("Plugin iban");
-  await expect(dialog.getByRole("radio", { name: /^Archive/ })).toContainText("No test");
+  const types = dialog.getByRole("radiogroup", { name: "Type" });
+  // Grouped by purpose (mockup E49); only exceptions are marked.
+  await expect(types.getByRole("group")).toHaveText([/^Files6/, /^Databases3/, /^Web and mail3/, /^Plugins2/]);
+  await expect(types.getByRole("group", { name: "Files" }).getByRole("radio", { name: /^SFTP/ })).toContainText("file transfer over SSH");
+  await expect(types.getByRole("radio", { name: /^SFTP/ })).not.toContainText("No test");
+  await expect(types.getByRole("group", { name: "Plugins" }).getByRole("radio", { name: /^IBAN service/ })).toContainText("plugin iban");
+  await expect(types.getByRole("radio", { name: /^Archive/ })).toContainText("No test");
   await expect(dialog.getByTestId("chosen-test")).toHaveCount(0);
+  await expect(dialog).toContainText("Choose the type of the system on the left.");
+  await expect(dialog).toContainText("Choose a type to create the file.");
 
-  await dialog.getByRole("radio", { name: /^SFTP/ }).click();
-  await expect(dialog.getByTestId("chosen-test")).toContainText("Test connection for SFTP: connects, checks the host key");
+  // The search filters by label, type and description; ↓ chooses the first match.
+  const search = dialog.getByRole("textbox", { name: "Search types" });
+  await search.fill("sql");
+  await expect(types.getByRole("radio")).toHaveText([/^PostgreSQL/, /^SQL Server/, /^SQLite/]);
+  await search.press("ArrowDown");
+  await search.press("ArrowDown");
+  await expect(types.getByRole("radio", { name: /^SQL Server/ })).toHaveAttribute("aria-checked", "true");
+  await expect(dialog.getByTestId("chosen-type").getByRole("heading")).toHaveText("SQL Server");
+  await search.fill("nothing like it");
+  await expect(types).toContainText("No type matches “nothing like it”.");
+  await search.fill("");
+
+  // The chosen type: description, the fields of the new file with secrets marked, its test.
+  await types.getByRole("radio", { name: /^IBAN service/ }).click();
+  await expect(dialog.getByTestId("chosen-type")).toContainText("type: iban · plugin iban");
+  await expect(dialog.getByTestId("new-fields")).toHaveText("url");
+  await types.getByRole("radio", { name: /^SFTP/ }).click();
+  await expect(dialog.getByTestId("chosen-type")).toContainText("A server for file transfer over SSH");
+  await expect(dialog.getByTestId("new-fields")).toContainText("host");
+  await expect(dialog.getByTestId("chosen-test")).toContainText("Test connection: Connects, checks the host key");
   await dialog.getByRole("button", { name: "Help for SFTP" }).click();
   await expect(help(page).getByRole("heading", { name: "SFTP" })).toBeVisible();
   // Esc closes the help, the dialog stays.
@@ -169,6 +192,7 @@ test("New → Connection shows the test of each type and opens the help", async 
 
   await dialog.getByRole("radio", { name: /^Archive/ }).click();
   await expect(dialog.getByTestId("chosen-test")).toContainText("No test for Archive.");
+  await expect(dialog.getByTestId("new-fields")).toHaveCount(0);
   await dialog.getByRole("textbox", { name: "Name" }).focus();
   await page.keyboard.press("F1");
   await expect(help(page).getByRole("heading", { name: "Archive" })).toBeVisible();

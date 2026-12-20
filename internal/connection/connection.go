@@ -29,6 +29,12 @@ type Definition struct {
 	Category string
 	// Icon names the sign of the type in the editor: one of Icons; empty for plugins.
 	Icon string
+	// Group is the purpose the editor lists the type under in New → Connection (E49):
+	// GroupFiles, GroupDatabases or GroupWeb; empty for plugins (listed under Plugins).
+	Group string
+	// Note is a few English words beside the label in that list, e.g. "file transfer
+	// over SSH", without a final period; empty: none.
+	Note string
 	// Config is the struct the fields under with: are decoded into; fields for secrets
 	// have the format runnel-secret.
 	Config any
@@ -60,6 +66,17 @@ const (
 	CategoryNetwork  = "network"
 )
 
+// Groups of the built-in connection types in New → Connection (Definition.Group, E49), in
+// the order the editor lists them.
+const (
+	GroupFiles     = "files"
+	GroupDatabases = "databases"
+	GroupWeb       = "web"
+)
+
+// Groups are the groups of the built-in connection types in their order.
+var Groups = []string{GroupFiles, GroupDatabases, GroupWeb}
+
 // Icons are the signs the editor draws for connection types (Definition.Icon).
 var Icons = []string{"database", "database-file", "globe", "mail", "server"}
 
@@ -70,6 +87,8 @@ type Descriptor struct {
 	Description string         `json:"description"`
 	Category    string         `json:"category,omitempty"`
 	Icon        string         `json:"icon,omitempty"`
+	Group       string         `json:"group,omitempty"`
+	Note        string         `json:"note,omitempty"`
 	Schema      *schema.Schema `json:"schema"`
 	Example     string         `json:"example,omitempty"`
 	Errors      string         `json:"errors,omitempty"`
@@ -105,7 +124,8 @@ func (r *Registry) Register(d Definition) {
 		}
 	}
 	r.defs[d.Type] = d
-	r.desc[d.Type] = Descriptor{Type: d.Type, Label: d.Label, Description: d.Description, Category: d.Category, Icon: d.Icon, Schema: s,
+	r.desc[d.Type] = Descriptor{Type: d.Type, Label: d.Label, Description: d.Description, Category: d.Category, Icon: d.Icon,
+		Group: d.Group, Note: d.Note, Schema: s,
 		Example: d.Example, Errors: d.Errors, Test: d.Test, Plugin: d.Plugin}
 }
 

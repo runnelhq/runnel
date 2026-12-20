@@ -22,6 +22,8 @@ export function Dialog(props: {
   form?: boolean;
   /** Wider, e.g. for lists of paths; "xl" for a grid of choices (New → Connection). */
   wide?: boolean | "xl";
+  /** A short hint left of the buttons, e.g. why Create is not possible yet. */
+  note?: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const cancel = useRef(props.onCancel);
@@ -64,7 +66,8 @@ export function Dialog(props: {
         <div className="text-muted-foreground [&_b]:text-foreground [&_p]:m-0 [&_p]:mb-2.5 [&_ul]:m-0 [&_ul]:mb-4 [&_ul]:pl-4.5">
           {props.children}
         </div>
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-4 flex items-center justify-end gap-2">
+          {props.note && <small className="mr-auto text-2xs text-muted-foreground">{props.note}</small>}
           {props.actions.map((a, i) => (
             <button
               key={i}

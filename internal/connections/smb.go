@@ -11,6 +11,8 @@ var smbDefinition = connection.Definition{
 	Label:       "SMB share",
 	Category:    connection.CategoryNetwork,
 	Icon:        "server",
+	Group:       connection.GroupFiles,
+	Note:        "Windows share or NAS",
 	Description: "A Windows share or a NAS over SMB 2 or 3, signed in as its own user",
 	Config:      SMB{},
 	Example: example("archive-share", "Archive share on the file server", TypeSMB,

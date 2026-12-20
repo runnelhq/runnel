@@ -15,6 +15,8 @@ var s3Definition = connection.Definition{
 	Label:       "S3 bucket",
 	Category:    connection.CategoryNetwork,
 	Icon:        "server",
+	Group:       connection.GroupFiles,
+	Note:        "AWS S3, MinIO, R2, B2, Wasabi",
 	Description: "A bucket at AWS S3 or an S3-compatible storage such as MinIO, Cloudflare R2, Backblaze B2 or Wasabi",
 	Config:      S3{},
 	Example: example("archive-bucket", "Archive bucket at AWS", TypeS3,

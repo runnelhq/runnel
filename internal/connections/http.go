@@ -16,6 +16,8 @@ var httpDefinition = connection.Definition{
 	Label:       "HTTP API",
 	Category:    connection.CategoryNetwork,
 	Icon:        "globe",
+	Group:       connection.GroupWeb,
+	Note:        "REST API with base address",
 	Description: "An HTTP API with its base address and sign-in, e.g. a REST API",
 	Config:      HTTP{},
 	Example: example("shop-api", "REST API of the shop", TypeHTTP,

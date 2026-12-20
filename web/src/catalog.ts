@@ -67,6 +67,10 @@ export interface ConnectionType {
   category?: string;
   /** The sign in the editor (ConnectionIcon): database, database-file, globe, mail or server; missing for plugins. */
   icon?: string;
+  /** Where New → Connection lists a built-in type (E49): "files", "databases" or "web"; missing for plugins. */
+  group?: string;
+  /** A few words beside the label in New → Connection; missing: none. */
+  note?: string;
   description: string;
   schema?: Schema;
   /** A complete connection file in YAML; missing for plugins. */
