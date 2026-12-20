@@ -41,6 +41,7 @@ Beiträge stehen unter der [MIT-Lizenz](LICENSE) des Projekts (ADR 0004).
 
 | Thema | Dokument |
 |---|---|
+| Schichten der Pakete | [docs/dev/ARCHITEKTUR.md](docs/dev/ARCHITEKTUR.md) |
 | Neue Action entwickeln | [docs/dev/ACTIONS.md](docs/dev/ACTIONS.md) |
 | Server-API | [docs/dev/API.md](docs/dev/API.md) |
 | Editor (Frontend) | [docs/dev/EDITOR.md](docs/dev/EDITOR.md) |

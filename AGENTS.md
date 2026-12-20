@@ -33,6 +33,9 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
 
 ## Struktur
 
+Die Pakete bilden Schichten; ein Paket importiert nur Pakete seiner oder einer tieferen Schicht (geprüft von
+`make lint` mit `depguard`). Schichten, Regeln und wo ein neues Paket hingehört: [docs/dev/ARCHITEKTUR.md](docs/dev/ARCHITEKTUR.md).
+
 | Pfad | Inhalt |
 |---|---|
 | `cmd/runnel/` | Einstiegspunkt, Signalbehandlung |
@@ -149,7 +152,7 @@ Gilt für alles Sichtbare: Editor, Website, Installer, Tray, Grafiken, Dokumente
 - **Doku im selben PR:** betroffene Stellen in Konzept, ADRs, README, `docs/dev/`;
   für Anwender sichtbare Änderungen ein Eintrag in [CHANGELOG.md](CHANGELOG.md) unter „Unveröffentlicht“ (Neu,
   Behoben, Abgekündigt, Bruch; ADR 0029). Neue Pakete, Befehle oder Make-Ziele → Struktur- und Befehlstabelle in
-  dieser Datei.
+  dieser Datei; ein neues Paket zusätzlich in seine Schicht in `.golangci.yml` ([ARCHITEKTUR.md](docs/dev/ARCHITEKTUR.md#neues-paket)).
 - **Stabilität (ADR 0029):** Ab `v1.0.0` nur additive Änderungen an den Zusagen (Dateiformate, Ausdrücke, CLI mit
   Exit-Codes und `--json`, Plugin-Protokoll, HTTP-Trigger, öffentliche Endpunkte in `docs/dev/API.md`); Umbenennen
   oder Entfernen nur über Abkündigung bis zur nächsten Major-Version. Die PR-Vorlage fragt danach.
