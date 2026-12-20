@@ -3,8 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 // End-to-end tests of the editor against a real "runnel serve" with examples/hello.
 // The binary must have been built with the editor: "make e2e" does both.
 const port = 7399;
-/** Port of the server on a temporary copy of the example project (see e2e/serve-copy.mjs). */
-const editPort = 7398;
+// Tests that save files of examples/hello start a server of their own per worker on ports from
+// 7410 (e2e/copy.ts, #795); 7398 was the port of the one server they shared before.
 /** Port of the server on examples/pipelines (documents, E17). */
 const docsPort = 7397;
 /** Port of the server in an empty folder without project (start page, R10; see e2e/serve-empty.mjs). */
@@ -88,14 +88,6 @@ export default defineConfig({
       // only read, and on a server of its own so that other tests start without it.
       command: `node e2e/serve.mjs ../examples/pipelines --port ${docsPort} --triggers=`,
       url: `http://127.0.0.1:${docsPort}/api/v1/version`,
-      reuseExistingServer: false,
-      timeout: 30_000,
-      gracefulShutdown,
-    },
-    {
-      // A copy of the example project for tests that save files (e2e/edit.spec.ts).
-      command: `node e2e/serve-copy.mjs ${editPort}`,
-      url: `http://127.0.0.1:${editPort}/api/v1/version`,
       reuseExistingServer: false,
       timeout: 30_000,
       gracefulShutdown,

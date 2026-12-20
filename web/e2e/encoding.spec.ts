@@ -1,9 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Fix K13: the editor saves a file in the encoding it was opened with (UTF-8 with BOM,
 // UTF-16 LE/BE, Windows-1252) instead of always as UTF-8. Against the server on a
-// temporary copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// temporary copy of examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
 const path = "workflows/encoded.workflow.yaml";

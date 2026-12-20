@@ -1,10 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { clipboardText } from "./editor";
 
 // Copy, cut and paste on the canvas (mockup design/mockups/e16-copy-paste.html): with the
 // keys and the context menu, into another file, with new ids and updated references.
-// Against the server on a temporary copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// Against the server on a temporary copy of examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
 const files: Record<string, string> = {

@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { editorText } from "./editor";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // "Detect fields" (mockup design/mockups/s46-fields.html): csv.input proposes its fields
 // from the first rows of its file; they are checked in a dialog and written to
-// "fields:". Against the server on a temporary copy of examples/hello (e2e/serve-copy.mjs);
+// "fields:". Against the server on a temporary copy of examples/hello (e2e/copy.ts, one per worker);
 // relative paths of inputs refer to the project folder.
-test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const path = "pipelines/fields.pipeline.yaml";

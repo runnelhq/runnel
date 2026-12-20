@@ -1,12 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { clipboardText } from "./editor";
 
 // Help for connection types (mockup design/mockups/e15f-connection-help.html, E15g): from
 // the form of a connection ("?" next to the type, F1), from the search of the help
 // (Ctrl+K), from "New → Connection" ("?" on a card, F1) and from the field connection of a
 // step; a plugin without errors and example shows a neutral note. Against the server on a
-// temporary copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// temporary copy of examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
 const files: Record<string, string> = {

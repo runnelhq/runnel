@@ -1,11 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { editorText } from "./editor";
 
 // Reference instead of the palette (mockup design/mockups/e18-reference.html): the lower
 // part of the sidebar follows the open file – the fields of project.yaml, environments and
 // triggers with Insert, the variables of the project, nothing for documents. Against the
-// server on a temporary copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// server on a temporary copy of examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
 const workflow = "workflows/e2e-vars.workflow.yaml";

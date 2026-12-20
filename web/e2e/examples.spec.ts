@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // The examples run in the editor with the log of the called workflows and pipelines
 // (manual tests W30, W33, W42 and W45 of docs/TESTPLAN.md), each on a copy of its example
-// (e2e/serve-copy.mjs), since the runs write files.
+// (e2e/copy.ts, one per worker), since the runs write files.
 
 /**
  * Opens a workflow, runs it with the defaults of its parameters and waits for the end. All
@@ -54,8 +55,7 @@ test.describe("pipelines", () => {
 });
 
 test.describe("disabled link", () => {
-  test.use({ baseURL: "http://127.0.0.1:7398" });
-  const path = "workflows/examples-disabled.workflow.yaml";
+    const path = "workflows/examples-disabled.workflow.yaml";
   const original = readFileSync(new URL("../../examples/hello/workflows/hello.workflow.yaml", import.meta.url), "utf8");
 
   test.afterAll(async ({ request }) => {

@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { editorText, fillCode } from "./editor";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Parameters, outputs and repetition in the properties panel (mockups
 // design/mockups/e7c-parameters.html and s25a-pipeline.html, state "foreach"), against
-// the server on a temporary copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// the server on a temporary copy of examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
 // Its own copy of parallel.workflow.yaml (parameters DELAY_A and DELAY_B, no outputs).

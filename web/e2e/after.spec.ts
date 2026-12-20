@@ -1,11 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { editorText } from "./editor";
 
 // After triggers in the editor (mockup design/mockups/s74d-after.html, ADR 0035): the type in
 // the form with the run it waits for, the states and the chain of runs, a cycle at its field,
 // "New → Trigger" and the links between runs in the list of runs. Against the server on a
-// temporary copy of examples/hello (e2e/serve-copy.mjs) that runs the triggers.
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// temporary copy of examples/hello (e2e/copy.ts, one per worker) that runs the triggers.
 test.describe.configure({ mode: "serial" });
 
 const workflow = (name: string) => `kind: Workflow

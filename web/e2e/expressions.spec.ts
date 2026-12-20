@@ -1,11 +1,11 @@
 import { editorText, fillCode } from "./editor";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Expression editor (roadmap S35a, mockup design/mockups/s35-expressions.html): fields of
 // the properties panel and link conditions with highlighting, suggestions, signature help
 // and problems at their position. Runs against the server on a temporary copy of
-// examples/hello (e2e/serve-copy.mjs), like edit.spec.ts.
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// examples/hello (e2e/copy.ts, one per worker), like edit.spec.ts.
 test.describe.configure({ mode: "serial" });
 
 const path = "workflows/expressions.workflow.yaml";

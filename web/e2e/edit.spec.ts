@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { editorText } from "./editor";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Editing on the canvas (mockup design/mockups/e6a-edit.html). These tests run against a
-// server on a temporary copy of examples/hello (e2e/serve-copy.mjs) and save files there.
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// server on a temporary copy of examples/hello (e2e/copy.ts, one per worker) and save files there.
 test.describe.configure({ mode: "serial" });
 
 const path = "workflows/parallel.workflow.yaml";
@@ -98,13 +98,13 @@ test("deletes several selected nodes", async ({ page }) => {
   await expect(page.getByTestId("file-summary")).toHaveText("Workflow · 3 actions · 0 links");
 });
 
-test("asks when the file was changed in another browser", async ({ page, browser }) => {
+test("asks when the file was changed in another browser", async ({ page, browser, baseURL }) => {
   await open(page);
   await drag(page, "combine", 40, 0);
   await expect(page.getByTestId("unsaved")).toBeVisible();
 
   // A second browser saves a change first.
-  const context = await browser.newContext({ baseURL: "http://127.0.0.1:7398", viewport: page.viewportSize() });
+  const context = await browser.newContext({ baseURL, viewport: page.viewportSize() });
   const other = await context.newPage();
   await open(other);
   await drag(other, "fetch-a", 0, 40);

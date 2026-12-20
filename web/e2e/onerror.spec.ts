@@ -1,11 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { editorText } from "./editor";
 
 // The error workflow in the editor (ADR 0027, S72b): the field "On error" in project.yaml and
 // in the settings of a workflow and a pipeline, and the links between a failed run and the run
 // of its error workflow in the list of runs. Against the server on a temporary copy of
-// examples/hello (e2e/serve-copy.mjs); nothing is saved except the files of the test.
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// examples/hello (e2e/copy.ts, one per worker); nothing is saved except the files of the test.
 test.describe.configure({ mode: "serial" });
 
 const fail = "workflows/e2e-onerror-fail.workflow.yaml";

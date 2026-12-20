@@ -1,10 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { editorText } from "./editor";
 
 // Suggestions and hover in the YAML editor (E19): field names and allowed values from the
 // schemas of the file kinds (S58), in workflows the types of the catalog and the fields
 // under with: of an action. Against the server on a temporary copy of examples/hello.
-test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const trigger = "triggers/e2e-assist.trigger.yaml";

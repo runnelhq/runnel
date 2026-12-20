@@ -1,9 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Save a selection as a building block (mockup design/mockups/e45-extract.html): the dialog
 // with fields, outputs, links and both files, saving, and a refused selection.
-// Against the server on a temporary copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// Against the server on a temporary copy of examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
 const workflow = "workflows/extract.workflow.yaml";

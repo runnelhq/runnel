@@ -61,6 +61,29 @@ jobs:
       - name: Fuzz parser and variables (5 minutes each)
         run: make fuzz FUZZTIME=5m
 
+  # The Go tests under Windows, repeated and in random order, and once with the race
+  # detector, which the test job runs only under Linux: crashes and failures that a single
+  # run shows only now and then (#799). Weekly and by hand; without the servers of the test
+  # job, whose tests skip without them.
+  stress-windows:
+    name: Stress (Windows, weekly)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Test three times in random order
+        run: go test -count=3 -shuffle=on ./...
+      - name: Test with race detector
+        if: success() || failure()
+        env:
+          CGO_ENABLED: "1"
+        run: go test -race ./...
+
   test:
     name: Test (${{ matrix.os }})
     strategy:

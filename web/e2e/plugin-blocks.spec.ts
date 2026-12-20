@@ -1,11 +1,11 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Composite actions of a plugin (S129c, mockup design/mockups/e44-composite.html, state
 // plugin): in the palette and the help with the name of the plugin as source; "Open
 // definition" opens the file in the folder of the plugin, read only. The plugin has no
 // program (ADR 0034). Before the approval, its overview and the dialog "Trust plugin …?"
 // show what the composite actions use (S129d, design/mockups/s129d-plugin-uses.html). Against the server on a temporary copy of examples/hello.
-test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const files: Record<string, string> = {

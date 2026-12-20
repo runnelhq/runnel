@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { editorText, fillCode } from "./editor";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Properties panel (mockup design/mockups/e7-properties.html), against the server on a
-// temporary copy of examples/hello (e2e/serve-copy.mjs), like edit.spec.ts.
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// temporary copy of examples/hello (e2e/copy.ts, one per worker), like edit.spec.ts.
 test.describe.configure({ mode: "serial" });
 
 // Its own copy of parallel.workflow.yaml: the spec files run in parallel workers on the same server.

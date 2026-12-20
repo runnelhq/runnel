@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { editorText, fillCode } from "./editor";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // The canvas of a pipeline (mockup design/mockups/s25a-pipeline.html, states canvas, link
 // and problems): transforms from the palette, data and error links, the properties of
 // transforms, links and the pipeline. Against the server on a temporary copy of
-// examples/hello (e2e/serve-copy.mjs), like edit.spec.ts.
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// examples/hello (e2e/copy.ts, one per worker), like edit.spec.ts.
 test.describe.configure({ mode: "serial" });
 
 // customers.pipeline.yaml of examples/pipelines, with the layout of the mockup.

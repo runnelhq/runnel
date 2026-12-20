@@ -1,11 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { editorText, fillCode } from "./editor";
 
 // The form of a trigger (mockup E20, E20a): type as cards, fields of the type, the
 // schedule in words, the workflow or pipeline it starts by name (ADR 0032), environment and
 // parameters, "Run target now". Against the
-// server on a temporary copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// server on a temporary copy of examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
 const files: Record<string, string> = {

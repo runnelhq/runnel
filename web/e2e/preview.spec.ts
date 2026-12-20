@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Data preview (mockup design/mockups/s44-preview.html): a pipeline runs up to a transform
 // with the first records of its inputs; nothing is written. Against the server on a
-// temporary copy of examples/hello (e2e/serve-copy.mjs); relative paths of inputs refer
+// temporary copy of examples/hello (e2e/copy.ts, one per worker); relative paths of inputs refer
 // to the project folder.
-test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const path = "pipelines/preview.pipeline.yaml";

@@ -10,7 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const port = process.argv[2] ?? "7398";
+const port = process.argv[2];
+if (!port) throw new Error("usage: node serve-copy.mjs <port> [--example=<name>] [--secret-key] [serve arguments…]");
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 // --example=<name> copies examples/<name> instead of examples/hello.
 const example = process.argv.slice(3).find((a) => a.startsWith("--example="))?.slice("--example=".length) ?? "hello";

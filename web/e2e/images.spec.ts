@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Images and binary files in the editor (R8): images are shown with their dimensions and
 // size instead of as text, binary files (by extension or content) show a notice.
@@ -28,8 +29,7 @@ test.describe("images", () => {
 });
 
 test.describe("files that are not text", () => {
-  test.use({ baseURL: "http://127.0.0.1:7398" });
-  // One worker for both tests: the files are created once and removed after the last one.
+    // One worker for both tests: the files are created once and removed after the last one.
   test.describe.configure({ mode: "serial" });
   const blob = "docs/e2e-blob.dat";
   const svg = "docs/e2e-icon.svg";
