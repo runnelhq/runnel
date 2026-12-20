@@ -1,0 +1,169 @@
+<!doctype html>
+<!--
+  Mockup E48 – One file bar for every kind of file (#804). Today workflows and pipelines have the
+  compact file bar of E7/E8 (name, path in the tooltip, "Copy path" as a symbol next to the name,
+  no kind badge); all other files show the path as "folder / file", a kind badge and
+  "⧉ Copy path" with text at the right end. From now on every file has the compact file bar.
+  - Kept: the badge with the type of a composite action (E44), "Read-only", the badges for
+    errors and warnings, "Checking…"; the buttons of each kind stay where they are.
+  - "Run test" of a test file (E46a: "▶ Run test F5") becomes "▶ Run" like Run of a workflow or
+    pipeline, tooltip "Run (F5)", without the arrow for other values (a test asks for no
+    parameters). While the test runs: "Running…" with a spinner, not clickable (a test run
+    cannot be cancelled).
+  - "Run target now" of a trigger becomes "▶ Run" in the same way, tooltip "Run (F5) · starts
+    the target with the environment and parameters of the trigger"; it starts the target of the
+    saved trigger as before.
+  Builds on the approved mockups E7/E8 (compact file bar, Run), E44 (type badge) and E46a
+  (tests). Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                          (default light)
+    state = after | before | running              (default after)
+    controls = 0                                  hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>file bar – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+  .page { padding: var(--rn-space-6) var(--rn-space-8); display: flex; flex-direction: column; gap: var(--rn-space-4); }
+  h1 { margin: 0; font-size: var(--rn-text-lg); font-weight: 600; }
+  .lead { margin: 0; color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  .rows { display: grid; grid-template-columns: 150px 1fr; border: 1px solid var(--border); border-radius: var(--rn-radius-lg); overflow: hidden; }
+  .kind { display: flex; align-items: center; padding: 0 var(--rn-space-4); font-size: var(--rn-text-xs); color: var(--muted-foreground);
+          background: var(--muted); border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); }
+  .rows > :nth-last-child(-n+2) { border-bottom: 0; }
+
+  .filebar { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); white-space: nowrap; min-width: 0; }
+  .crumbs { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .crumbs b { color: var(--foreground); font-weight: 500; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+           font-size: var(--rn-text-2xs); font-weight: 600; background: var(--secondary); color: var(--secondary-foreground); }
+  .badge svg.i { width: 12px; height: 12px; }
+  .badge.err { background: var(--danger-soft); color: var(--destructive); }
+  .badge.warn { background: var(--warning-soft); color: var(--warning); }
+  .spacer { flex: 1; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input);
+         border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; }
+  .btn svg.i { width: 14px; height: 14px; }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .btn[aria-disabled="true"] { opacity: .5; }
+  .btn kbd { font-family: var(--rn-font-mono); font-size: 10px; opacity: .75; }
+  .play { color: var(--status-success); display: inline-flex; }
+  .spin { width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
+  .icon-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--input);
+              border-radius: var(--rn-radius-md); background: var(--background); color: var(--foreground); }
+  .icon-btn[disabled] { color: var(--muted-foreground); opacity: .5; }
+  .copy { width: 22px; height: 22px; border: 0; }
+  .group { display: inline-flex; gap: 4px; }
+  .splitbtn { display: inline-flex; }
+  .splitbtn .btn:first-child { border-radius: var(--rn-radius-md) 0 0 var(--rn-radius-md); }
+  .splitbtn .btn:last-child { border-radius: 0 var(--rn-radius-md) var(--rn-radius-md) 0; border-left: 0; padding: 0 6px; }
+  .segmented { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .segmented button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 3px 8px;
+                      border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .segmented button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .changed { outline: 2px dashed var(--primary); outline-offset: 2px; border-radius: var(--rn-radius-md); }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E48</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="after" href="#">after</a> <a data-state="before" href="#">before</a> <a data-state="running" href="#">running</a>
+</div>
+<div class="page">
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+  <div class="rows" id="rows"></div>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "after";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+
+  const icon = (d, s = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px">${d}</svg>`;
+  const I = {
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    play: '<path d="M7 5v14l11-7z"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+    save: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>',
+    flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/>',
+    plug: '<path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/>',
+    graph: '<rect x="3" y="4" width="6" height="5" rx="1"/><rect x="15" y="15" width="6" height="5" rx="1"/><path d="M9 6.5h3a2 2 0 0 1 2 2v7a2 2 0 0 0 2 2"/>',
+    code: '<path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>',
+    form: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>',
+    result: '<path d="M4 12l5 5L20 6"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  };
+  const after = state !== "before";
+  const mark = (html) => after ? `<span class="changed">${html}</span>` : html;
+
+  const edit = `<div class="group"><button class="icon-btn" title="Undo (Ctrl+Z)" disabled>${icon(I.undo, 14)}</button>` +
+    `<button class="icon-btn" title="Redo (Ctrl+Y)" disabled>${icon(I.redo, 14)}</button></div>` +
+    `<button class="btn primary" style="opacity:.5">${icon(I.save, 14)}Save</button>`;
+  const views = (a, b) => `<div class="segmented"><button aria-pressed="true">${icon(a[1], 14)}${a[0]}</button><button aria-pressed="false">${icon(b[1], 14)}${b[0]}</button></div>`;
+  const run = `<span class="splitbtn"><button class="btn" title="Run (F5)"><span class="play">${icon(I.play, 14)}</span>Run</button>` +
+    `<button class="btn" aria-label="Run with other values">${icon(I.down, 14)}</button></span>`;
+  const runTest = after
+    ? (state === "running"
+        ? mark(`<button class="btn" aria-disabled="true" title="The test is running"><span class="spin"></span>Running…</button>`)
+        : mark(`<button class="btn" title="Run (F5)"><span class="play">${icon(I.play, 14)}</span>Run</button>`))
+    : `<button class="btn"><span class="play">${icon(I.play, 14)}</span>Run test <kbd>F5</kbd></button>`;
+
+  // kind label, path, kind badge (before), extra badges, buttons
+  const files = [
+    ["Workflow", "workflows/daily-import.workflow.yaml", "", `<span class="badge err">✖ 1</span>`, run + edit + views(["Canvas", I.graph], ["YAML", I.code])],
+    ["Pipeline", "pipelines/orders.pipeline.yaml", "", "", run + edit + views(["Canvas", I.graph], ["YAML", I.code])],
+    ["Test", "tests/orders.test.yaml", `${icon(I.flask, 12)}Test`, "", runTest + edit + views(["Result", I.result], ["YAML", I.code])],
+    ["Composite action", "actions/archive-day.action.yaml", "Action", `<span class="badge"><span style="font-family:var(--rn-font-mono)">project.archive-day</span></span>`, edit + views(["Canvas", I.graph], ["YAML", I.code])],
+    ["Trigger", "triggers/nightly.trigger.yaml", "Trigger", `<span class="badge warn">⚠ 1</span>`, (after ? mark(`<button class="btn" title="Run (F5) · starts the target with the environment and parameters of the trigger"><span class="play">${icon(I.play, 14)}</span>Run</button>`) : `<button class="btn"><span class="play">${icon(I.play, 14)}</span>Run target now</button>`) + edit + views(["Form", I.form], ["YAML", I.code])],
+    ["Connection", "connections/erp.connection.yaml", "Connection", "", `<button class="btn">${icon(I.plug, 14)}Test connection</button>` + edit + views(["Form", I.form], ["YAML", I.code])],
+    ["Environment", "environments/prod.environment.yaml", "Environment", "", edit + views(["Form", I.form], ["YAML", I.code])],
+    ["Project", "project.yaml", "Project", "", edit + views(["Form", I.form], ["YAML", I.code])],
+    ["Other file", "scripts/clean.js", "JavaScript", `<span class="badge">${icon(I.lock, 12)}Read-only</span>`, ""],
+  ];
+
+  document.getElementById("title").textContent = after ? "After: one file bar for every kind" : "Before: two kinds of file bar";
+  document.getElementById("lead").textContent = after
+    ? "Name with the path in its tooltip, the copy symbol next to it, no kind badge; the dashed outline marks what changes. Tests and triggers run with ▶ Run like workflows and pipelines" + (state === "running" ? " – here while the test runs." : ".")
+    : "Workflows and pipelines are compact (E7/E8); all other files show folder / file, a kind badge and Copy path with text at the right end.";
+
+  const rows = document.getElementById("rows");
+  for (const [label, path, kindBadge, extra, buttons] of files) {
+    const slash = path.lastIndexOf("/");
+    const name = path.slice(slash + 1);
+    const compact = after || label === "Workflow" || label === "Pipeline";
+    const copy = `<button class="icon-btn copy" title="Copy the file path" aria-label="Copy path">${icon(I.copy, 13)}</button>`;
+    const bar = compact
+      ? `${(after && label !== "Workflow" && label !== "Pipeline") ? mark(`<span class="crumbs" title="${path}"><b>${name}</b></span> ${copy}`) : `<span class="crumbs" title="${path}"><b>${name}</b></span>${copy}`}${extra}<div class="spacer"></div>${buttons}`
+      : `<span class="crumbs">${slash >= 0 ? path.slice(0, slash).split("/").join(" / ") + " / " : ""}<b>${name}</b></span><span class="badge">${kindBadge}</span>${extra}<div class="spacer"></div>${buttons}<button class="btn">${icon(I.copy, 14)}Copy path</button>`;
+    rows.insertAdjacentHTML("beforeend", `<div class="kind">${label}</div><div class="filebar">${bar}</div>`);
+  }
+</script>
+</body>
+</html>
