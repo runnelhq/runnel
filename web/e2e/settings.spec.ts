@@ -1,10 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { editorText } from "./editor";
 
 // The forms of environments and project.yaml (mockup E20, E20b): variables as a table with
 // the other level, secret store, inline secrets by name only, defaults and limits. Nothing
-// is saved. Against the server on a temporary copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// is saved. Against the server on a temporary copy of examples/hello (e2e/copy.ts, one per worker).
 
 const open = async (page: Page, name: string) => {
   await page.goto("/");

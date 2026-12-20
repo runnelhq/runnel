@@ -1,10 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // The list of runs (mockup design/mockups/s26d-runs.html, S26e1): runs from the run history
 // with filters and the details of a run. Against the server on a temporary copy of
-// examples/hello (e2e/serve-copy.mjs) with its own workflow, so that the runs of other
+// examples/hello (e2e/copy.ts, one per worker) with its own workflow, so that the runs of other
 // tests do not get in the way (the list is filtered by its file).
-test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const path = "workflows/runs-list.workflow.yaml";

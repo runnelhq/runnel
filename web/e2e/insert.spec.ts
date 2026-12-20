@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { editorText } from "./editor";
 
 // Splitting a link (mockup design/mockups/e22-split-link.html): a step dropped from the
 // palette onto a link, or chosen with "Insert step…" in the link menu, goes between the
 // two ends of the link. Against the server on a temporary copy of examples/hello.
-test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const workflow = "workflows/insert.workflow.yaml";

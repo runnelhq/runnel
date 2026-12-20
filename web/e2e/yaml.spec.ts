@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { editorText } from "./editor";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Editing YAML (mockup design/mockups/e9-yaml.html): typing in the YAML view of a
 // workflow, checked after the typing pause with the problems at the line, one undo history
 // with the canvas, and the canvas while the text is no workflow. Against the server on a
-// temporary copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// temporary copy of examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
 const path = "workflows/typed.workflow.yaml";

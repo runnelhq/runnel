@@ -1,11 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { fillCode } from "./editor";
 
 // Lists in the properties panel (mockup design/mockups/e14-lists.html, steps E14a and
 // E14b): tables, cards and chips built from the schema, the fields of the incoming records
 // and the targets of the data links to choose from, problems at the entry, the help. Against the server on a temporary copy of
-// examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
 const path = "pipelines/lists.pipeline.yaml";

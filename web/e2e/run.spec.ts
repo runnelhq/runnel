@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Running in the editor (mockup design/mockups/e8-run.html), against the server on a temporary
-// copy of examples/hello (e2e/serve-copy.mjs), on its own copy of parallel.workflow.yaml.
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// copy of examples/hello (e2e/copy.ts, one per worker), on its own copy of parallel.workflow.yaml.
 test.describe.configure({ mode: "serial" });
 
 const path = "workflows/run.workflow.yaml";

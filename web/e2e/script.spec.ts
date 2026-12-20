@@ -1,11 +1,11 @@
 import { editorText } from "./editor";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // The code fields of core.script (roadmap S73c, ADR 0028): JavaScript highlighting and
 // suggestions for record, params, console and require; problems of the code at their
-// line. Against the server on a temporary copy of examples/hello (e2e/serve-copy.mjs),
+// line. Against the server on a temporary copy of examples/hello (e2e/copy.ts, one per worker),
 // which has scripts/util.js.
-test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const workflowPath = "workflows/script-editor.workflow.yaml";

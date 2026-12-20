@@ -1,11 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { editorText } from "./editor";
 
 // Organizing the project (mockup design/mockups/e12-organize.html): moving files with
 // "Move to…" and by dragging, renaming with an offer to update the references of other
 // files by name (ADR 0032), building blocks in any folder. Against the server on a
-// temporary copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// temporary copy of examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
 const dir = "zz-organize";

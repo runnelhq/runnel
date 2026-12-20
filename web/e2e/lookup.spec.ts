@@ -1,9 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Info links and Stream Lookup in the editor (mockup design/mockups/s23b-info-link.html,
 // states canvas, link, run and problems). Against the server on a temporary copy of
-// examples/hello (e2e/serve-copy.mjs), like pipeline.spec.ts.
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// examples/hello (e2e/copy.ts, one per worker), like pipeline.spec.ts.
 test.describe.configure({ mode: "serial" });
 
 const path = "pipelines/lookup.pipeline.yaml";

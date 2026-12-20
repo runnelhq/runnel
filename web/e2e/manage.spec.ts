@@ -1,9 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Files in the explorer (mockup design/mockups/e11-files.html): creating files from a
 // template and folders, renaming and deleting. Against the server on a temporary copy of
-// examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
 const tree = (page: Page) => page.getByRole("tree", { name: "Project files" });

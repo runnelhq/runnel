@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { editorText } from "./editor";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Creating on the canvas (mockup design/mockups/e6b-create.html): palette, new actions,
 // renaming, links and the link menu. Runs against the server on a temporary copy of
-// examples/hello (e2e/serve-copy.mjs), like edit.spec.ts.
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// examples/hello (e2e/copy.ts, one per worker), like edit.spec.ts.
 test.describe.configure({ mode: "serial" });
 
 // Its own copy of parallel.workflow.yaml: the spec files run in parallel workers on the same server.

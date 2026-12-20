@@ -1,9 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Folders of the explorer: the top level starts open, deeper folders closed; what the
 // user opens or closes is kept per project in the browser; "Collapse all" closes every
-// folder. Against the server on a temporary copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// folder. Against the server on a temporary copy of examples/hello (e2e/copy.ts, one per worker).
 
 const dir = "zz-explorer";
 const files = [`${dir}/deep/inner.workflow.yaml`, `${dir}/top.workflow.yaml`];

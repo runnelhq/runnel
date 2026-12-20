@@ -1,11 +1,11 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
+import { expect, test } from "./copy";
 
 // Plugins in the editor (mockup design/mockups/s52-plugins.html, S52b1): their state in the
 // explorer, the overview, trusting after the dialog, untrusting, a changed plugin and one
 // that cannot start. The plugin is a small Node script that speaks the protocol (ADR 0019).
-// Against the server on a temporary copy of examples/hello (e2e/serve-copy.mjs), whose
+// Against the server on a temporary copy of examples/hello (e2e/copy.ts, one per worker), whose
 // approvals are in a folder of the test.
-test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 // The plugin: answers initialize and describe with one action; "broken" ends at once.

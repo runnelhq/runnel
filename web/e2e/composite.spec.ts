@@ -1,10 +1,10 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import type { APIRequestContext } from "@playwright/test";
+import { expect, test } from "./copy";
 import { editorText, fillCode } from "./editor";
 
 // Composite actions of the project (ADR 0034, S127b2): a <name>.action.yaml appears in the
 // palette as project.<name>, in the group "Project" without a known category, and its
 // fields are those of its head. Against the server on a temporary copy of examples/hello.
-test.use({ baseURL: "http://127.0.0.1:7398" });
 test.describe.configure({ mode: "serial" });
 
 const files: Record<string, string> = {

@@ -1,11 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { editorText } from "./editor";
 
 // Connections in the editor without a form of their own (quality round before S39b):
 // the choice of connection: in the panel, SQL over several lines, and the fields of the
 // connection type in the YAML editor and the Reference. Against the server on a temporary
-// copy of examples/hello (e2e/serve-copy.mjs).
-test.use({ baseURL: "http://127.0.0.1:7398" });
+// copy of examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
 const files: Record<string, string> = {

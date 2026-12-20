@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./copy";
 import { editorText } from "./editor";
 
 // Markdown documents (mockup design/mockups/e17-markdown.html): the formatted view, links to
@@ -35,8 +36,7 @@ test.describe("the README of a project", () => {
 });
 
 test.describe("documents", () => {
-  test.use({ baseURL: "http://127.0.0.1:7398" });
-  test.describe.configure({ mode: "serial" });
+    test.describe.configure({ mode: "serial" });
   const path = "docs/e2e-notes.md";
   const text = `# Notes
 
