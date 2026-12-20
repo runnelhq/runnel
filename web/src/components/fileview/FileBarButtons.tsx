@@ -3,7 +3,7 @@ import { reloadPlugin, untrustPlugin } from "../../plugins";
 import { TestButton } from "../ConnectionForm";
 import { PluginActions } from "../PluginView";
 import { ViewSwitch } from "./controls";
-import { EditButtons, RunButtons, RunFileButton, runBlocked, runTarget } from "./FileBar";
+import { EditButtons, RunButton, RunButtons, runBlocked, runTarget } from "./FileBar";
 import type { FileViewParts } from "./parts";
 
 /** The buttons of the file bar: run, test, the plugin, undo, redo, save and the switch of the views. */
@@ -19,12 +19,18 @@ export function FileBarButtons({ fv }: { fv: FileViewParts }) {
       {traits.isConnection && <TestButton name={blockName(path)} type={fv.connectionType} onResult={fv.setTestResult} />}
       {traits.isPlugin && <PluginButtons fv={fv} />}
       {traits.isTrigger && (
-        <RunFileButton
-          title={file.dirty ? "starts the target of the saved trigger, with its environment and parameters" : "starts the target with the environment and parameters of the trigger"}
+        <RunButton
+          title={`Run (F5) · ${file.dirty ? "starts the target of the saved trigger, with its environment and parameters" : "starts the target with the environment and parameters of the trigger"}`}
           onRun={() => runTarget(path, fv.setToast)}
         />
       )}
-      {traits.isTest && <RunFileButton title={file.dirty ? "saves the file and runs the test" : "runs the test"} running={test.running} onRun={() => void test.run()} />}
+      {traits.isTest && (
+        <RunButton
+          title={test.running ? "The test is running" : `Run (F5) · ${file.dirty ? "saves the file and runs the test" : "runs the test"}`}
+          running={test.running}
+          onRun={() => void test.run()}
+        />
+      )}
       {traits.editsText && !traits.readOnly && (
         <EditButtons canUndo={file.canUndo} canRedo={file.canRedo} dirty={file.dirty} onUndo={file.doUndo} onRedo={file.doRedo} onSave={() => void file.save()} />
       )}
