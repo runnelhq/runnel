@@ -14,7 +14,7 @@ test.describe("images", () => {
     await page.goto("/");
     await tree(page).getByText("customers.png", { exact: true }).click();
     await expect(page.getByRole("tab", { name: /customers\.png/ })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByTestId("kind")).toHaveText("Image");
+    await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Image");
     const img = page.getByTestId("image");
     await expect(img).toHaveAttribute("src", /^blob:/);
     await expect(page.getByTestId("image-info")).toHaveText(/^1040 × 140 px · 34\.1 KB$/);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { APIError, fetchBlob, kindLabel } from "../files";
+import { APIError, fetchBlob, fullPath, kindLabel } from "../files";
 import { formatBytes } from "../plugins";
-import { Badge } from "./fileview/controls";
+import { Badge, CopyPath } from "./fileview/controls";
 import { FileNotice } from "./fileview/notices";
 import { LockIcon } from "./Icons";
 
@@ -17,6 +17,8 @@ type State =
  */
 export function ImageView(props: {
   path: string;
+  /** Absolute path of the project, for "Copy path". */
+  projectDir: string | null;
   active: boolean;
   epoch: number;
   onSummary: (summary: string | null) => void;
@@ -65,16 +67,15 @@ export function ImageView(props: {
   if (!active) return null;
   if (state.status === "error") return <FileNotice path={path} code={state.code} message={state.message} onReloadExplorer={props.onReloadExplorer} />;
 
-  const slash = path.lastIndexOf("/");
-  const name = path.slice(slash + 1);
+  const name = path.slice(path.lastIndexOf("/") + 1);
   return (
     <>
       <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-4">
-        <span className="font-mono text-xs whitespace-nowrap text-muted-foreground" data-testid="crumbs" title={path}>
-          {slash >= 0 && `${path.slice(0, slash).split("/").join(" / ")} / `}
+        {/* The file bar of every file (mockup E48). */}
+        <span className="font-mono text-xs whitespace-nowrap text-muted-foreground" data-testid="crumbs" data-kind={kindLabel.image} title={path}>
           <b className="font-medium text-foreground">{name}</b>
         </span>
-        <Badge testId="kind">{kindLabel.image}</Badge>
+        <CopyPath path={props.projectDir ? fullPath(props.projectDir, path) : path} compact />
         <Badge title="This file can be changed in your image editor">
           <LockIcon width={12} height={12} />
           Read-only

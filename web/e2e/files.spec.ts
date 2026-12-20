@@ -27,7 +27,6 @@ test("opens files in tabs and shows them as highlighted YAML", async ({ page }) 
   // Workflows have the compact file bar in every view: the path in the tooltip, no kind badge.
   await expect(page.getByTestId("crumbs")).toHaveText("hello.workflow.yaml");
   await expect(page.getByTestId("crumbs")).toHaveAttribute("title", "workflows/hello.workflow.yaml");
-  await expect(page.getByTestId("kind")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Copy path" })).toBeVisible();
   // Workflows are edited in the YAML view too (E9): no "Read-only", highlighted as before.
   await expect(page.getByText("Read-only")).toHaveCount(0);
@@ -41,8 +40,11 @@ test("opens files in tabs and shows them as highlighted YAML", async ({ page }) 
   // A second file opens a second tab; the explorer marks the active file.
   await page.getByRole("tree").getByText("dev.environment.yaml").click();
   await expect(page.getByRole("tab")).toHaveCount(2);
-  await expect(page.getByTestId("crumbs")).toHaveText("environments / dev.environment.yaml");
-  await expect(page.getByTestId("kind")).toHaveText("Environment");
+  // The same file bar for every kind (E48): the name with the path in its tooltip.
+  await expect(page.getByTestId("crumbs")).toHaveText("dev.environment.yaml");
+  await expect(page.getByTestId("crumbs")).toHaveAttribute("title", "environments/dev.environment.yaml");
+  await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Environment");
+  await expect(page.getByRole("button", { name: "Copy path" })).toBeVisible();
   // Environments open as a form (E20b) and are edited in the YAML view as well (E10).
   await expect(page.getByText("Read-only")).toHaveCount(0);
   await page.getByRole("button", { name: "YAML", exact: true }).click();
@@ -57,7 +59,7 @@ test("opens files in tabs and shows them as highlighted YAML", async ({ page }) 
   // Closing the active tab activates its neighbour; closing the last shows the empty state.
   await page.getByRole("button", { name: "Close hello.workflow.yaml" }).click();
   await expect(page.getByRole("tab")).toHaveCount(1);
-  await expect(page.getByTestId("crumbs")).toHaveText("environments / dev.environment.yaml");
+  await expect(page.getByTestId("crumbs")).toHaveText("dev.environment.yaml");
   await page.getByRole("button", { name: "Close dev.environment.yaml" }).click();
   await expect(page.getByText("No file open")).toBeVisible();
   await expect(page.getByTestId("file-summary")).toHaveCount(0);
@@ -67,7 +69,7 @@ test("copies the full file path", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("tree").getByText("project.yaml").click();
   await page.getByRole("button", { name: "Copy path" }).click();
-  await expect(page.getByRole("button", { name: "✔ Copied" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   await expect.poll(() => clipboardText(page)).toMatch(/examples[\\/]hello[\\/]project\.yaml$/);
 });
 

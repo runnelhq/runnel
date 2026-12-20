@@ -87,7 +87,7 @@ function triggerGroups(input: GroupInput, typed: Field[], other: Field[], match:
   const run = triggerType === "after" ? roots.find((r) => r.name === "trigger")?.fields?.find((f) => f.name === "run") : undefined;
   if (run?.fields) {
     const fields = run.fields.map((d) => ({ key: d.name, parent: "trigger.run", schema: { description: d.description }, required: false, exprType: d.type }));
-    out.push({ name: "trigger.run in params", note: "The run that ended; nil with Run target now", fields: fields.filter(match) });
+    out.push({ name: "trigger.run in params", note: "The run that ended; nil with Run of the trigger", fields: fields.filter(match) });
   }
   const otherTypes = ((schema?.properties?.type?.enum as string[] | undefined) ?? triggerTypes).filter((t) => t !== triggerType);
   out.push({ name: `Other types: ${otherTypes.join(", ")}`, fields: other.filter(match), closed: !input.others && !input.query.trim() });

@@ -21,10 +21,8 @@ export function FileHeader({ fv }: { fv: FileViewParts }) {
       <FileBar
         path={path}
         projectDir={props.projectDir}
-        compact={isGraph && !isAction}
         typeName={isAction && graph ? fv.typeName : undefined}
         readOnly={blockPlugin ? `A composite action of plugin ${blockPlugin}: a change would take the approval of the plugin back` : undefined}
-        narrow={traits.isConnection && !!fv.help.help}
         editsText={editsText}
         validation={validation}
         variableWarning={props.variableWarning}

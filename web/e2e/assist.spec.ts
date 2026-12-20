@@ -127,7 +127,7 @@ test("a test suggests its fields and those under expect", async ({ page, request
     data: "kind: Test\napiVersion: runnel/v1\nworkflow: hello\nexpect:\n  status: success\n",
   });
   await open(page, "e2e-assist.test.yaml");
-  await expect(page.getByTestId("kind")).toHaveText("Test");
+  await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Test");
   await endOf(page, 5);
   await page.keyboard.press("Enter");
   await page.keyboard.type("ski");

@@ -106,7 +106,7 @@ test("shows the run it waits for, the states and the chain of runs", async ({ pa
 
   // trigger.run in the parameters and in the reference.
   await expect(form.locator('[data-field="params"]')).toContainText("In an after trigger {{ … }} may use trigger.run, the run that ended");
-  await expect(page.getByRole("group", { name: "trigger.run in params" })).toContainText("The run that ended; nil with Run target now");
+  await expect(page.getByRole("group", { name: "trigger.run in params" })).toContainText("The run that ended; nil with Run of the trigger");
 
   // A pipeline instead: the kind first, then the name; the workflow goes.
   await waitFor.getByRole("radio", { name: "Pipeline" }).click();

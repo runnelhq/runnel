@@ -9,6 +9,7 @@ import { MatchFlash } from "./SearchPanel";
 import type { OnErrorChoices } from "./properties/types";
 import { useCatalogVersion, compositeFile } from "../catalog";
 import { useTestFile } from "./fileview/useTestFile";
+import { runTarget } from "./fileview/FileBar";
 import { FileNotice } from "./fileview/notices";
 import { useToast } from "./fileview/ToastMessage";
 import { noFiles } from "./fileview/types";
@@ -51,7 +52,7 @@ export function FileView(props: FileViewProps) {
   const { path, active, epoch, onSummary, onPalette, onDirty, onRegister, onRun } = props;
   const files = props.files ?? noFiles;
   const traits = useMemo(() => fileTraits(path, files), [path, files]);
-  const { fileKind, isAction, blockPlugin, readOnly, graphKind, isGraph, isDoc, isTest, editsText, isConnection, isForm, hasCanvas } = traits;
+  const { fileKind, isAction, blockPlugin, readOnly, graphKind, isGraph, isDoc, isTest, isTrigger, editsText, isConnection, isForm, hasCanvas } = traits;
   // The fields of the properties panel and the forms are loaded on demand; starting early,
   // they are usually there when they are shown.
   useEffect(() => {
@@ -178,7 +179,7 @@ export function FileView(props: FileViewProps) {
 
   // Copy, cut and paste work on an editable canvas (E16).
   const canvasEdit = isGraph && view === "canvas" && !!graph;
-  useShortcuts({ active, isGraph, editsText, canvasEdit, selection, pointer: edits.pointer, save, doUndo, doRedo, requestRun: isAction ? noRun : requestRun, runTest: isTest ? () => void test.run() : undefined, cancelRun: runs.cancelRun, copy: edits.copy, paste: edits.paste });
+  useShortcuts({ active, isGraph, editsText, canvasEdit, selection, pointer: edits.pointer, save, doUndo, doRedo, requestRun: isAction ? noRun : requestRun, runFile: isTest ? () => void test.run() : isTrigger ? () => runTarget(path, setToast) : undefined, cancelRun: runs.cancelRun, copy: edits.copy, paste: edits.paste });
   // The type of a connection file, for F1 in its form and the tooltip of Test connection (mockup E15f).
   const connectionType = isConnection ? connectionTypeOf(doc?.text) : "";
   const helpState = useHelp({ active, enabled: isGraph || isConnection, graphKind, selection, graph, panel, view, connectionType });

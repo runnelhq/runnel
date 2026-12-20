@@ -324,7 +324,7 @@ POST /api/v1/runs
 
 `environment` und `params` sind optional (ohne `environment` gilt das Standard-Environment des Projekts). Statt
 `path` startet `{"trigger": "triggers/nightly.trigger.yaml"}` (Pfad der Trigger-Datei) den Workflow bzw. die Pipeline einer **gespeicherten** Trigger-Datei mit ihrem
-Environment und ihren `params` („Run target now“, E20a; `trigger` des Laufs wie beim Trigger selbst, z. B.
+Environment und ihren `params` („Run“ eines Triggers, E20a; `trigger` des Laufs wie beim Trigger selbst, z. B.
 `cron:nightly`); `path`, `environment` und `params` sind dann nicht erlaubt (`400`), ein Trigger mit Fehlern gibt `422`
 mit den Meldungen – auch, wenn der Name unter `workflow`/`pipeline` im Projekt nicht zu finden ist (Meldung an
 `$.workflow` bzw. `$.pipeline`). Ausdrücke in `params` eines `after`-Triggers werden mit `trigger` = `nil` ausgewertet
@@ -415,7 +415,7 @@ Formate sind Zusagen nach [ADR 0029](../adr/0029-stabilitaet-versionen.md); neue
 Seit E23a hält der Server für den **letzten im Editor gestarteten Lauf** eines Workflows (`POST /runs` mit `path`, ohne
 `trigger`) je Schritt, was die Action bekommen und geliefert hat – für den Tab „Data“ (Mockup E23, Editor mit E23b).
 Nur im Speicher: Ein neuer Lauf aus dem Editor verwirft die Daten des vorigen, ebenso das Beenden des Servers; nichts
-davon geht in die Run-Historie, in Log-Dateien oder an Plugins. Läufe von Triggern (auch „Run target now“), von
+davon geht in die Run-Historie, in Log-Dateien oder an Plugins. Läufe von Triggern (auch „Run“ eines Triggers), von
 `runnel run`, des Dienstes, Fehler-Workflows, aufgerufene Workflows (`core.run-workflow`) und Pipelines haben keine
 Daten. `settings.history.stepData` (Daten in der Historie) folgt später. Seit E25a behält der Server zusätzlich
 `params`, `vars` und `run` vom Start des Laufs (maskiert, je höchstens 1 MB, in der Grenze von 20 MB je Lauf) und die

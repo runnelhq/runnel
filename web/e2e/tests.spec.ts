@@ -21,7 +21,7 @@ async function open(page: Page, file: string) {
 
 test("runs a pipeline test and shows its records", async ({ page }) => {
   await open(page, "wrong-gross.test.yaml");
-  await expect(page.getByTestId("kind")).toHaveText("Test");
+  await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Test");
   await expect(page.getByTestId("test-result")).toContainText("The test has not run in this session.");
   await page.getByTestId("test-result").getByRole("button", { name: "Run test" }).click();
 
@@ -84,8 +84,10 @@ test("shows why a test cannot run and where", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.insertText("kind: Test\napiVersion: runnel/v1\nworkflow: open-orders\nexpect:\n  ran: [nope]\n");
   await page.getByRole("button", { name: "Result", exact: true }).click();
-  // Run test saves the changed file first.
-  await page.getByRole("button", { name: "Run test F5" }).click();
+  // Run saves the changed file first (mockup E48: like Run of a workflow, without the arrow).
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  await expect(run).toHaveAttribute("title", "Run (F5) · saves the file and runs the test");
+  await run.click();
 
   const error = page.getByTestId("test-error");
   await expect(page.getByTestId("test-status")).toHaveText("! Error");
@@ -114,7 +116,7 @@ test("accepts the actual records after showing the change", async ({ page }) => 
       "expect:\n  write:\n    records:\n      - { nr: 2, customer: Bob, amount: 150, gross: 1 }\n",
   );
   const accept = page.getByRole("button", { name: "Accept actual…" });
-  await page.getByRole("button", { name: "Run test F5" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByTestId("test-headline")).toHaveText("1 difference");
   await expect(accept).toBeEnabled();
   await accept.click();
@@ -166,7 +168,7 @@ test("lists the tests of a pipeline, runs them and creates a new one", async ({ 
   const dialog = page.getByRole("dialog", { name: "New test" });
   await expect(dialog.getByRole("textbox", { name: "Name of the new test" })).toHaveValue("orders");
   await dialog.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByTestId("kind")).toHaveText("Test");
+  await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Test");
   await expect(page.getByRole("tab", { name: /orders\.test\.yaml/ })).toBeVisible();
 });
 

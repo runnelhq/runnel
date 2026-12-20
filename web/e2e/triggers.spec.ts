@@ -4,7 +4,7 @@ import { editorText, fillCode } from "./editor";
 
 // The form of a trigger (mockup E20, E20a): type as cards, fields of the type, the
 // schedule in words, the workflow or pipeline it starts by name (ADR 0032), environment and
-// parameters, "Run target now". Against the
+// parameters, Run (E48). Against the
 // server on a temporary copy of examples/hello (e2e/copy.ts, one per worker).
 test.describe.configure({ mode: "serial" });
 
@@ -277,6 +277,15 @@ test("signs the time too and shows the messages at their fields", async ({ page 
 
 test("runs the target of the saved trigger now", async ({ page }) => {
   await open(page, "e2e-nightly.trigger.yaml");
-  await page.getByRole("button", { name: "Run target now" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Started a run of hello.workflow.yaml" })).toBeVisible();
+  // Run like a workflow, without the arrow for other values (mockup E48).
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  await expect(run).toHaveAttribute("title", "Run (F5) · starts the target with the environment and parameters of the trigger");
+  await expect(page.getByRole("button", { name: "Run with other values" })).toHaveCount(0);
+  await run.click();
+  const started = page.getByRole("status").filter({ hasText: "Started a run of hello.workflow.yaml" });
+  await expect(started).toBeVisible();
+  // F5 does the same.
+  await expect(started).toHaveCount(0, { timeout: 10_000 });
+  await page.keyboard.press("F5");
+  await expect(started).toBeVisible();
 });

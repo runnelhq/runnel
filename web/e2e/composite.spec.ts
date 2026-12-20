@@ -92,7 +92,7 @@ test("a composite action opens on the canvas with its head in the panel", async 
   await page.goto("/");
   await page.getByRole("treeitem", { name: "e2e-greet.action.yaml" }).click();
   await expect(page.getByTestId("node-say")).toBeVisible();
-  await expect(page.getByTestId("kind")).toHaveText("Composite action");
+  await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Composite action");
   await expect(page.getByTestId("type-name")).toHaveText("project.e2e-greet");
   // It does not run on its own ("Try…" comes later).
   await expect(page.getByRole("button", { name: "Run", exact: true })).toHaveCount(0);
