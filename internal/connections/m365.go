@@ -20,6 +20,8 @@ var m365Definition = connection.Definition{
 	Label:       "Microsoft 365",
 	Category:    connection.CategoryNetwork,
 	Icon:        "server",
+	Group:       connection.GroupWeb,
+	Note:        "SharePoint, OneDrive, mail",
 	Description: "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request, mails for mail.send",
 	Config:      M365{},
 	Example: example("sharepoint", "Document library of the finance site", TypeM365,

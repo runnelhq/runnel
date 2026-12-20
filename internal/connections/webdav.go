@@ -18,6 +18,8 @@ var webdavDefinition = connection.Definition{
 	Label:       "WebDAV folder",
 	Category:    connection.CategoryNetwork,
 	Icon:        "server",
+	Group:       connection.GroupFiles,
+	Note:        "Nextcloud, ownCloud, storage box",
 	Description: "A folder on a WebDAV server such as Nextcloud, ownCloud or a storage box",
 	Config:      WebDAV{},
 	Example: example("cloud-archive", "Archive folder in Nextcloud", TypeWebDAV,

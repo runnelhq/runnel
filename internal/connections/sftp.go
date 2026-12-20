@@ -10,6 +10,8 @@ var sftpDefinition = connection.Definition{
 	Label:       "SFTP",
 	Category:    connection.CategoryNetwork,
 	Icon:        "server",
+	Group:       connection.GroupFiles,
+	Note:        "file transfer over SSH",
 	Description: "A server for file transfer over SSH",
 	Config:      SFTP{},
 	Example: example("partner-sftp", "SFTP server of the partner", TypeSFTP,

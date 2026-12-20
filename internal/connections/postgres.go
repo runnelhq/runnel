@@ -10,6 +10,7 @@ var postgresDefinition = connection.Definition{
 	Label:       "PostgreSQL",
 	Category:    connection.CategoryDatabase,
 	Icon:        "database",
+	Group:       connection.GroupDatabases,
 	Description: "A PostgreSQL database",
 	Config:      Postgres{},
 	Example: example("shop-db", "Database of the shop", TypePostgres,

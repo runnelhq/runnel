@@ -9,6 +9,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Übersichtlicherer Dialog „New connection“:** Die Typen stehen nach Zweck gruppiert (Files, Databases, Web and
+  mail, Plugins) in einer kompakten Liste mit Suche; rechts zeigt der gewählte Typ seine Beschreibung, die Felder, die
+  die neue Datei vorbelegt, was „Test connection“ prüft, und die Hilfe (F1). Der Katalog (`GET /api/v1/catalog`,
+  `runnel catalog --json`) nennt dafür je eingebautem Connection-Typ `group` und `note` (#808).
 - **Eine Dateileiste für alle Dateien:** Jede Datei zeigt über ihrem Inhalt wie Workflows und Pipelines nur ihren
   Namen (Pfad im Tooltip) mit „Copy path“ als Symbol daneben, ohne Badge der Art. Tests und Trigger starten mit
   „▶ Run“ (F5) wie Workflows und Pipelines; aus „Run test“ und „Run target now“ wird „Run“ (#804).

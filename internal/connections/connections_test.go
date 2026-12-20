@@ -26,6 +26,12 @@ func TestContract(t *testing.T) {
 			if d.Category != connection.CategoryDatabase && d.Category != connection.CategoryNetwork {
 				t.Errorf("category %q: database or network needed", d.Category)
 			}
+			if !slices.Contains(connection.Groups, d.Group) {
+				t.Errorf("group %q: one of %v needed", d.Group, connection.Groups)
+			}
+			if strings.HasSuffix(d.Note, ".") || len(d.Note) > 40 {
+				t.Errorf("note %q: a few words without a final period", d.Note)
+			}
 			if !slices.Contains(connection.Icons, d.Icon) {
 				t.Errorf("icon %q: one of %v needed", d.Icon, connection.Icons)
 			}

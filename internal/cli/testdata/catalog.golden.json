@@ -5021,6 +5021,8 @@
       "description": "A server for file transfer over FTP without encryption; only with insecure: true",
       "category": "network",
       "icon": "server",
+      "group": "files",
+      "note": "without encryption",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5085,6 +5087,8 @@
       "description": "A server for file transfer over FTP with TLS",
       "category": "network",
       "icon": "server",
+      "group": "files",
+      "note": "FTP with TLS",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5169,6 +5173,8 @@
       "description": "An HTTP API with its base address and sign-in, e.g. a REST API",
       "category": "network",
       "icon": "globe",
+      "group": "web",
+      "note": "REST API with base address",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5342,6 +5348,8 @@
       "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request, mails for mail.send",
       "category": "network",
       "icon": "server",
+      "group": "web",
+      "note": "SharePoint, OneDrive, mail",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5437,6 +5445,7 @@
       "description": "A PostgreSQL database",
       "category": "database",
       "icon": "database",
+      "group": "databases",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5516,6 +5525,8 @@
       "description": "A bucket at AWS S3 or an S3-compatible storage such as MinIO, Cloudflare R2, Backblaze B2 or Wasabi",
       "category": "network",
       "icon": "server",
+      "group": "files",
+      "note": "AWS S3, MinIO, R2, B2, Wasabi",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5595,6 +5606,8 @@
       "description": "A server for file transfer over SSH",
       "category": "network",
       "icon": "server",
+      "group": "files",
+      "note": "file transfer over SSH",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5673,6 +5686,8 @@
       "description": "A Windows share or a NAS over SMB 2 or 3, signed in as its own user",
       "category": "network",
       "icon": "server",
+      "group": "files",
+      "note": "Windows share or NAS",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5749,6 +5764,8 @@
       "description": "A mail server for sending mails",
       "category": "network",
       "icon": "mail",
+      "group": "web",
+      "note": "sending mails",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5896,6 +5913,8 @@
       "description": "A database in a single file, e.g. for local data and tests",
       "category": "database",
       "icon": "database-file",
+      "group": "databases",
+      "note": "a database in one file",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5930,6 +5949,8 @@
       "description": "A Microsoft SQL Server database, with a user or with the Windows account Runnel runs as",
       "category": "database",
       "icon": "database",
+      "group": "databases",
+      "note": "user or Windows account",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6015,6 +6036,8 @@
       "description": "A folder on a WebDAV server such as Nextcloud, ownCloud or a storage box",
       "category": "network",
       "icon": "server",
+      "group": "files",
+      "note": "Nextcloud, ownCloud, storage box",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
