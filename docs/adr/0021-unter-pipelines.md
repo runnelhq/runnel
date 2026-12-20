@@ -134,6 +134,7 @@ Abgestimmt mit dem Maintainer am 2026-11-22.
 - **Eigene Ein- und Ausgänge `core.mapping-input`/`core.mapping-output`** mit fest deklarierten Feldern (wie Hop):
   verworfen. Sie wären strenger, aber eine Pipeline wäre dann nicht mehr zugleich aus Workflows und vom Executor
   aufrufbar.
+  Felder umbenennen am Ein- und Ausgang wie in Hop regelt der Nachtrag 2026-12-20 (Umbenennen) am Transform selbst.
 - **Executor als Option des Mappings** (`core.run-pipeline` mit `per: all | record | group`): verworfen. Ausgänge,
   Parallelität und Parameter je Lauf unterscheiden sich deutlich. Die Executor-Namen bleiben wie in ADR 0009.
 
@@ -216,3 +217,57 @@ Vorbereitet mit dem Umbau der Pipeline-Engine ohne neue Funktion (#765):
 - **Kommt mit dem Mapping:** Ein- und Ausgang als Strom (dafür ändert sich `Output.Rows`), das Schema des Eingangs für
   `Init` von `core.from-result`, die Tiefe von höchstens 10 Ebenen und der Selbstaufruf in `internal/runs/prepare`.
   Der Executor erzeugt je Lauf neue Instanzen der Transforms über `Prepare`, weil sich die Parameter je Lauf ändern.
+
+## Nachtrag 2026-12-20 (S56): Felder umbenennen am Ein- und Ausgang
+
+Anlass: Vergleich mit Hop, dessen Simple Mapping Felder am Ein- und Ausgang umbenennt.
+
+- **Zweck:** Eine Unter-Pipeline erwartet ihre Feldnamen (z. B. `street`), die äußere Pipeline hat andere (z. B.
+  `kdStrasse`). Ohne Umbenennen am Transform bräuchte es davor und danach je ein `core.select-fields`, und dieses
+  entfernt alle nicht genannten Felder.
+- **Felder:** Der Transform `core.run-pipeline` erhält die optionalen Felder `input` und `output`, Listen von
+  `{ name, as }` wie `fields` von `core.select-fields` (gleiche Formate `runnel-field` und `runnel-new-field`, also
+  dieselben Vorschläge im Editor):
+  - `input`: `name` ist ein Feld der eingehenden Datensätze, `as` sein Name in der Unter-Pipeline (bei `core.from-result`).
+  - `output`: `name` ist ein Feld, das bei `core.to-result` der Unter-Pipeline ankommt, `as` sein Name in der äußeren
+    Pipeline.
+
+  ```yaml
+  - id: clean
+    type: core.run-pipeline
+    with:
+      pipeline: clean-addresses
+      input:
+        - { name: kdStrasse, as: street }
+        - { name: kdOrt, as: city }
+      output:
+        - { name: street, as: kdStrasse }
+        - { name: city, as: kdOrt }
+        - { name: valid, as: addressValid }
+  ```
+
+- **Kein Umbenennen zurück von selbst:** `output` nennt jede Rückbenennung ausdrücklich. Hop kann die Namen von
+  `input` am Ausgang umkehren; das ist bei uns verworfen, weil die Unter-Pipeline Felder entfernen, ersetzen oder neu
+  anlegen kann und die Umkehr dann nicht mehr eindeutig ist. Die Datei zeigt so ohne Wissen über die Unter-Pipeline,
+  welche Namen herauskommen.
+- **Nur umbenennen:** Nicht genannte Felder gehen unverändert durch. Ein umbenanntes Feld behält seinen Platz in der
+  Reihenfolge (ADR 0007). Auswählen und Entfernen bleibt bei `core.select-fields`.
+- **Prüfung** (`validate` und vor dem Lauf, mit Position der Zeile):
+  - `name` muss im Schema am Eingang (`input`) bzw. bei `core.to-result` der Unter-Pipeline (`output`) vorkommen, wenn
+    dieses Schema geschlossen ist; sonst gilt dieselbe Meldung wie bei anderen Feldern mit `runnel-field`.
+  - Zwei Einträge mit demselben `name` oder demselben Ergebnis, oder ein `as`, das ein Feld trägt, das nicht selbst
+    umbenannt wird, sind Fehler (wie „would exist twice“ bei `core.select-fields`).
+- **Typsystem:** `Init` der Unter-Pipeline erhält das Schema des Eingangs mit den Namen aus `input`. Das Schema am
+  Ausgang ist das Schema bei `core.to-result` mit den Namen aus `output`. Die Prüfung durch die Unter-Pipeline hindurch
+  (Abschnitt 3) bleibt damit erhalten.
+- **Im Lauf:** Fehlt einem Datensatz ein genanntes Feld, wird nichts umbenannt; das ist kein Fehler. Ist das Schema
+  offen und trägt ein Datensatz schon ein Feld mit dem Namen aus `as`, ersetzt der umbenannte Wert dieses Feld; das
+  Log meldet es einmal je Lauf als Warnung. Das Umbenennen geschieht im Anschluss zum Aufrufer (`caller` in `run.go`)
+  am Datensatz selbst, ohne Kopie; S56 weist die Kosten je Datensatz mit einem Benchmark nach.
+- **Reichweite:** Gilt für das Mapping. Der Pipeline-Executor (Abschnitt 4) übernimmt dieselben Felder für
+  `core.from-result` und `rows`, wenn er umgesetzt wird. Die Action `core.run-pipeline` aus Workflows erhält sie
+  nicht; dort entstehen die Datensätze in einem Ausdruck und lassen sich dort benennen.
+- **Verworfen:**
+  - eine Zuordnung `{ alt: neu }` statt der Liste: kürzer, aber anders als `core.select-fields` und ohne Platz für
+    spätere Angaben je Feld;
+  - deklarierte Felder mit Typ am Eingang der Unter-Pipeline: bleibt verworfen (siehe „Betrachtete Alternativen“).
