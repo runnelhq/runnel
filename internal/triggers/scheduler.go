@@ -231,28 +231,67 @@ func (s *Scheduler) Reload() {
 	}
 	s.entries = nil
 	for _, t := range triggers {
-		e := &entry{t: t, inactive: InactiveReason(t, s.opts.Environment)}
-		prev := old[t.Name]
-		if prev != nil {
-			e.last, e.active = prev.last, prev.active
-		}
-		if e.runs() && !s.opts.Off {
-			switch {
-			case t.Type == model.TriggerFile && prev != nil && prev.files != nil && sameWatch(prev.t, t):
-				e.files, e.next = prev.files, prev.next
-			case t.Type == model.TriggerFile:
-				e.files, e.next = newWatch(t, s.opts.Dir), now
-			case t.Type == model.TriggerInterval && prev != nil && !prev.next.IsZero() && prev.t.Type == t.Type && prev.t.EveryValue() == t.EveryValue():
-				e.next = prev.next
-			default:
-				e.next = t.Next(now) // an interval runs first after one interval
-			}
-		}
-		s.entries = append(s.entries, e)
+		s.entries = append(s.entries, s.reloadEntry(t, old[t.Name], now))
 	}
 	s.problems, s.sig = problems, sig
 	for _, p := range problems {
 		s.opts.Warn(p.Error())
+	}
+	s.warnNetwork()
+	s.logReload(len(triggers), problems)
+}
+
+// reloadEntry returns the entry of a trigger read anew, with what it keeps of its entry
+// before (prev, nil for a new trigger).
+func (s *Scheduler) reloadEntry(t *model.Trigger, prev *entry, now time.Time) *entry {
+	e := &entry{t: t, inactive: InactiveReason(t, s.opts.Environment)}
+	if prev != nil {
+		e.last, e.active = prev.last, prev.active
+	}
+	if !e.runs() || s.opts.Off {
+		return e
+	}
+	switch {
+	case t.Type == model.TriggerFile && prev != nil && prev.files != nil && sameWatch(prev.t, t):
+		e.files, e.next = prev.files, prev.next
+	case t.Type == model.TriggerFile:
+		e.files, e.next = newWatch(t, s.opts.Dir), now
+	case t.Type == model.TriggerInterval && prev != nil && !prev.next.IsZero() && prev.t.Type == t.Type && prev.t.EveryValue() == t.EveryValue():
+		e.next = prev.next
+	default:
+		e.next = t.Next(now) // an interval runs first after one interval
+	}
+	return e
+}
+
+// warnNetwork warns of HTTP triggers without auth or with a short token when the
+// listener is reachable from the network.
+func (s *Scheduler) warnNetwork() {
+	if s.opts.Listen == "" || s.opts.Off || s.local() {
+		return
+	}
+	for _, e := range s.entries {
+		if e.t.Type != model.TriggerHTTP || !e.runs() {
+			continue
+		}
+		if e.t.AuthNone() {
+			s.opts.Warn(fmt.Sprintf("trigger %q: auth: none on the network; anyone who reaches %s can start runs", e.t.Name, s.opts.Listen))
+		} else if e.t.HasToken() {
+			if tok, err := e.t.Token(); err == nil && shortToken(tok) {
+				s.opts.Warn(fmt.Sprintf("trigger %q: %s", e.t.Name, shortTokenText))
+			}
+		}
+	}
+}
+
+// logReload logs how many of the loaded triggers are active.
+func (s *Scheduler) logReload(loaded int, problems model.Errors) {
+	if s.opts.Off {
+		s.opts.Log(fmt.Sprintf("triggers: off, %d loaded, none started", loaded))
+		return
+	}
+	if loaded == 0 && len(problems) == 0 {
+		return
 	}
 	active, inactive := 0, 0
 	for _, e := range s.entries {
@@ -263,29 +302,11 @@ func (s *Scheduler) Reload() {
 			inactive++
 		}
 	}
-	if s.opts.Listen != "" && !s.opts.Off && !s.local() {
-		for _, e := range s.entries {
-			if e.t.Type != model.TriggerHTTP || !e.runs() {
-				continue
-			}
-			if e.t.AuthNone() {
-				s.opts.Warn(fmt.Sprintf("trigger %q: auth: none on the network; anyone who reaches %s can start runs", e.t.Name, s.opts.Listen))
-			} else if e.t.HasToken() {
-				if tok, err := e.t.Token(); err == nil && shortToken(tok) {
-					s.opts.Warn(fmt.Sprintf("trigger %q: %s", e.t.Name, shortTokenText))
-				}
-			}
-		}
+	msg := fmt.Sprintf("triggers: %d active, %d disabled, %d with problems", active, loaded-active-inactive, len(problemFiles(problems)))
+	if s.opts.Environment != "" {
+		msg += fmt.Sprintf(", %d for other environments (this server runs %s)", inactive, s.opts.Environment)
 	}
-	if s.opts.Off {
-		s.opts.Log(fmt.Sprintf("triggers: off, %d loaded, none started", len(triggers)))
-	} else if len(triggers) > 0 || len(problems) > 0 {
-		msg := fmt.Sprintf("triggers: %d active, %d disabled, %d with problems", active, len(triggers)-active-inactive, len(problemFiles(problems)))
-		if s.opts.Environment != "" {
-			msg += fmt.Sprintf(", %d for other environments (this server runs %s)", inactive, s.opts.Environment)
-		}
-		s.opts.Log(msg)
-	}
+	s.opts.Log(msg)
 }
 
 // Load reads the triggers of a project and checks them against the project; triggers

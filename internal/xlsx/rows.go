@@ -67,28 +67,17 @@ func (r *Rows) Next() bool {
 	}
 	r.cells = r.cells[:0]
 	for {
-		tok, err := r.d.RawToken()
+		tok, err := r.token() // io.ErrUnexpectedEOF before </sheetData>
 		if err != nil {
-			if errors.Is(err, io.EOF) {
-				err = io.ErrUnexpectedEOF // before </sheetData>
-			}
 			return r.fail(err)
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
 			switch t.Name.Local {
 			case "row":
-				n := r.num + 1
-				if v := attr(t, "r"); v != "" {
-					if n, err = strconv.Atoi(v); err != nil || n < 1 || n > maxRows || n <= r.num {
-						return r.fail(fmt.Errorf("the workbook is damaged: invalid row number %q after row %d", v, r.num))
-					}
+				if err := r.row(t); err != nil {
+					return r.fail(err)
 				}
-				if n > maxRows {
-					return r.fail(fmt.Errorf("the sheet has more than %d rows", maxRows))
-				}
-				r.num = n
-				r.cells = r.cells[:0]
 			case "c":
 				if err := r.cell(t); err != nil {
 					return r.fail(err)
@@ -108,6 +97,33 @@ func (r *Rows) Next() bool {
 	}
 }
 
+// row starts a row <row r="2">.
+func (r *Rows) row(start xml.StartElement) error {
+	n := r.num + 1
+	if v := attr(start, "r"); v != "" {
+		var err error
+		if n, err = strconv.Atoi(v); err != nil || n < 1 || n > maxRows || n <= r.num {
+			return fmt.Errorf("the workbook is damaged: invalid row number %q after row %d", v, r.num)
+		}
+	}
+	if n > maxRows {
+		return fmt.Errorf("the sheet has more than %d rows", maxRows)
+	}
+	r.num = n
+	r.cells = r.cells[:0]
+	return nil
+}
+
+// token reads the next token; the end of the file is io.ErrUnexpectedEOF, since the
+// elements read here end before it.
+func (r *Rows) token() (xml.Token, error) {
+	tok, err := r.d.RawToken()
+	if errors.Is(err, io.EOF) {
+		err = io.ErrUnexpectedEOF
+	}
+	return tok, err
+}
+
 // fail ends reading with an error that names the sheet.
 func (r *Rows) fail(err error) bool {
 	if se, ok := errors.AsType[*xml.SyntaxError](err); ok {
@@ -121,29 +137,16 @@ func (r *Rows) fail(err error) bool {
 
 // cell reads a cell <c r="B2" t="s" s="1"><v>…</v></c> up to its end.
 func (r *Rows) cell(start xml.StartElement) error {
-	col := 1
-	if len(r.cells) > 0 {
-		col = r.cells[len(r.cells)-1].Col + 1
+	col, err := r.column(attr(start, "r"))
+	if err != nil {
+		return err
 	}
-	ref, typ, style := attr(start, "r"), attr(start, "t"), attr(start, "s")
-	if ref != "" {
-		c, row, ok := ParseCell(ref)
-		if !ok || (row != 0 && row != r.num) {
-			return fmt.Errorf("the workbook is damaged: invalid cell %q in row %d", ref, r.num)
-		}
-		col = c
-	}
-	if col > maxColumns || (len(r.cells) > 0 && col <= r.cells[len(r.cells)-1].Col) {
-		return fmt.Errorf("the workbook is damaged: invalid cell %q in row %d", ref, r.num)
-	}
+	typ, style := attr(start, "t"), attr(start, "s")
 	var v []byte
 	text, hasText := "", false
 	for {
-		tok, err := r.d.RawToken()
+		tok, err := r.token()
 		if err != nil {
-			if errors.Is(err, io.EOF) {
-				err = io.ErrUnexpectedEOF
-			}
 			return err
 		}
 		switch t := tok.(type) {
@@ -175,15 +178,32 @@ func (r *Rows) cell(start xml.StartElement) error {
 	}
 }
 
+// column returns the column of a cell from its reference ref (e.g. B2), or the next one
+// without; the columns of a row must grow.
+func (r *Rows) column(ref string) (int, error) {
+	col := 1
+	if len(r.cells) > 0 {
+		col = r.cells[len(r.cells)-1].Col + 1
+	}
+	if ref != "" {
+		c, row, ok := ParseCell(ref)
+		if !ok || (row != 0 && row != r.num) {
+			return 0, fmt.Errorf("the workbook is damaged: invalid cell %q in row %d", ref, r.num)
+		}
+		col = c
+	}
+	if col > maxColumns || (len(r.cells) > 0 && col <= r.cells[len(r.cells)-1].Col) {
+		return 0, fmt.Errorf("the workbook is damaged: invalid cell %q in row %d", ref, r.num)
+	}
+	return col, nil
+}
+
 // chars reads the text of an element up to its end.
 func (r *Rows) chars(end string) ([]byte, error) {
 	var out []byte
 	for {
-		tok, err := r.d.RawToken()
+		tok, err := r.token()
 		if err != nil {
-			if errors.Is(err, io.EOF) {
-				err = io.ErrUnexpectedEOF
-			}
 			return nil, err
 		}
 		switch t := tok.(type) {

@@ -133,42 +133,15 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 			break
 		}
 		count.Next()
-		clear(values)
-		var bad error
-		var badField string
-		for _, c := range cells {
-			i := c.Col - tb.area.col
-			if c.Error != "" {
-				values[i] = c.Error
-				if bad == nil && cols.reads(i) {
-					bad, badField = fmt.Errorf("%s: the cell shows the error %s", tb.cell(c.Col, n), c.Error), cols.name(i)
-				}
-				continue
-			}
-			values[i] = c.Value
-		}
-		fields := make([]record.Field, 0, len(cols))
-		for _, c := range cols {
-			v := values[c.index]
-			if bad == nil && c.typed && v != nil {
-				var err error
-				if v, err = t.convert(tb.book, c.codec, v); err != nil {
-					bad, badField = fmt.Errorf("%s: field %q: %w", tb.cell(tb.area.col+c.index, n), c.name, err), c.name
-				}
-			}
-			fields = append(fields, record.Field{Name: c.name, Value: v})
-		}
+		r, badField, bad := t.record(tb, cols, n, cells, values)
 		if bad != nil {
 			// The row goes to an error link with the values of the cells, or stops the pipeline.
-			for i := range fields {
-				fields[i].Value = values[cols[i].index]
-			}
-			if err := count.Fail(out, record.FromFields(fields), badField, bad); err != nil {
+			if err := count.Fail(out, r, badField, bad); err != nil {
 				return err
 			}
 			continue
 		}
-		if err := out.Emit(record.FromFields(fields)); err != nil {
+		if err := out.Emit(r); err != nil {
 			return err
 		}
 	}
@@ -177,6 +150,43 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 	}
 	count.Log(out, "row", tb.where)
 	return nil
+}
+
+// record returns the record of row n with cells; values is reused from row to row. On
+// the first problem (a cell with an error, a value that does not convert) it returns the
+// record with the values of the cells, the field and the problem.
+func (t *input) record(tb *table, cols columnList, n int, cells []xlsx.Cell, values []any) (record.Record, string, error) {
+	clear(values)
+	var bad error
+	var badField string
+	for _, c := range cells {
+		i := c.Col - tb.area.col
+		if c.Error != "" {
+			values[i] = c.Error
+			if bad == nil && cols.reads(i) {
+				bad, badField = fmt.Errorf("%s: the cell shows the error %s", tb.cell(c.Col, n), c.Error), cols.name(i)
+			}
+			continue
+		}
+		values[i] = c.Value
+	}
+	fields := make([]record.Field, 0, len(cols))
+	for _, c := range cols {
+		v := values[c.index]
+		if bad == nil && c.typed && v != nil {
+			var err error
+			if v, err = t.convert(tb.book, c.codec, v); err != nil {
+				bad, badField = fmt.Errorf("%s: field %q: %w", tb.cell(tb.area.col+c.index, n), c.name, err), c.name
+			}
+		}
+		fields = append(fields, record.Field{Name: c.name, Value: v})
+	}
+	if bad != nil {
+		for i := range fields {
+			fields[i].Value = values[cols[i].index]
+		}
+	}
+	return record.FromFields(fields), badField, bad
 }
 
 // convert converts the value of a cell to the type of a field: text with the pattern,

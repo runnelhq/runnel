@@ -122,32 +122,11 @@ func (a *extract) Execute(ctx context.Context, ec *action.ExecContext) (action.R
 	if err != nil {
 		return action.Result{}, fmt.Errorf("%s: %w", a.Source, err)
 	}
-	tooLarge := fmt.Errorf("%s unpacks to more than %s; set maxSize if this is intended", a.Source, a.maxSizeText())
-
-	// First pass: check every entry before anything is written.
-	var count, skipped int
-	var stated int64
-	err = walk(ctx, f, format, func(m member, _ func() (io.ReadCloser, error)) error {
-		if count++; count > maxFiles {
-			return fmt.Errorf("the archive has more than %d entries; set maxFiles if this is intended", maxFiles)
-		}
-		switch {
-		case m.name == "":
-			return errors.New("an entry would be unpacked outside the folder; nothing is unpacked")
-		case !m.dir && !m.regular:
-			skipped++
-		case m.regular && a.wanted(m):
-			if stated += m.size; stated > maxSize || m.size < 0 {
-				return tooLarge
-			}
-			if (a.IfExists == "" || a.IfExists == "fail") && exists(filepath.Join(target, filepath.FromSlash(m.name))) {
-				return fmt.Errorf("%q already exists in %s (set ifExists: replace or skip)", m.name, a.Target)
-			}
-		}
-		return nil
-	})
+	x := &extraction{extract: a, f: f, format: format, target: target, maxSize: maxSize, maxFiles: maxFiles,
+		tooLarge: fmt.Errorf("%s unpacks to more than %s; set maxSize if this is intended", a.Source, a.maxSizeText())}
+	skipped, err := x.check(ctx)
 	if err != nil {
-		if errors.Is(err, tooLarge) || ctx.Err() != nil {
+		if errors.Is(err, x.tooLarge) || ctx.Err() != nil {
 			return action.Result{}, err
 		}
 		return action.Result{}, fmt.Errorf("%s: %w", a.Source, err)
@@ -155,31 +134,77 @@ func (a *extract) Execute(ctx context.Context, ec *action.ExecContext) (action.R
 	if skipped > 0 {
 		ec.Logf(slog.LevelWarn, "%d %s not unpacked: links and special files are left out", skipped, plural(skipped, "entry"))
 	}
+	written, err := x.unpack(ctx)
+	if err != nil {
+		return action.Result{Output: written}, err
+	}
+	ec.Logf(slog.LevelInfo, "unpacked %d %s from %s into %s", len(written), plural(len(written), "file"), a.Source, a.Target)
+	return action.Result{Output: written}, nil
+}
 
-	// Second pass: unpack. The sizes are counted again, since an archive may state less
-	// than it holds.
+// extraction is one run of archive.extract on an opened archive.
+type extraction struct {
+	*extract
+	f        *os.File
+	format   string
+	target   string
+	maxSize  int64
+	maxFiles int
+	tooLarge error
+}
+
+// check is the first pass: it checks every entry before anything is written and returns
+// the number of links and special files left out.
+func (x *extraction) check(ctx context.Context) (int, error) {
+	var count, skipped int
+	var stated int64
+	err := walk(ctx, x.f, x.format, func(m member, _ func() (io.ReadCloser, error)) error {
+		if count++; count > x.maxFiles {
+			return fmt.Errorf("the archive has more than %d entries; set maxFiles if this is intended", x.maxFiles)
+		}
+		switch {
+		case m.name == "":
+			return errors.New("an entry would be unpacked outside the folder; nothing is unpacked")
+		case !m.dir && !m.regular:
+			skipped++
+		case m.regular && x.wanted(m):
+			if stated += m.size; stated > x.maxSize || m.size < 0 {
+				return x.tooLarge
+			}
+			if (x.IfExists == "" || x.IfExists == "fail") && exists(filepath.Join(x.target, filepath.FromSlash(m.name))) {
+				return fmt.Errorf("%q already exists in %s (set ifExists: replace or skip)", m.name, x.Target)
+			}
+		}
+		return nil
+	})
+	return skipped, err
+}
+
+// unpack is the second pass: it unpacks and returns the files written. The sizes are
+// counted again, since an archive may state less than it holds.
+func (x *extraction) unpack(ctx context.Context) ([]any, error) {
 	written := []any{}
 	var total int64
-	err = walk(ctx, f, format, func(m member, open func() (io.ReadCloser, error)) error {
-		dst := filepath.Join(target, filepath.FromSlash(m.name))
+	err := walk(ctx, x.f, x.format, func(m member, open func() (io.ReadCloser, error)) error {
+		dst := filepath.Join(x.target, filepath.FromSlash(m.name))
 		switch {
-		case m.dir && a.Pattern == "":
+		case m.dir && x.Pattern == "":
 			if err := os.MkdirAll(dst, 0o755); err != nil {
 				return fmt.Errorf("cannot create %q: %w", dst, plain(err))
 			}
 			return nil
-		case !m.regular || !a.wanted(m) || a.IfExists == "skip" && exists(dst):
+		case !m.regular || !x.wanted(m) || x.IfExists == "skip" && exists(dst):
 			return nil
 		}
-		n, err := unpack(ctx, open, dst, maxSize-total)
+		n, err := unpack(ctx, open, dst, x.maxSize-total)
 		total += n
 		switch {
 		case errors.Is(err, errTooLarge):
-			return tooLarge
+			return x.tooLarge
 		case err != nil && ctx.Err() != nil:
 			return ctx.Err()
 		case err != nil:
-			return fmt.Errorf("cannot unpack %q from %s: %w", m.name, a.Source, plain(err))
+			return fmt.Errorf("cannot unpack %q from %s: %w", m.name, x.Source, plain(err))
 		}
 		if !m.modTime.IsZero() {
 			_ = os.Chtimes(dst, m.modTime, m.modTime)
@@ -187,11 +212,7 @@ func (a *extract) Execute(ctx context.Context, ec *action.ExecContext) (action.R
 		written = append(written, dst)
 		return nil
 	})
-	if err != nil {
-		return action.Result{Output: written}, err
-	}
-	ec.Logf(slog.LevelInfo, "unpacked %d %s from %s into %s", len(written), plural(len(written), "file"), a.Source, a.Target)
-	return action.Result{Output: written}, nil
+	return written, err
 }
 
 // wanted reports whether a file matches the pattern.

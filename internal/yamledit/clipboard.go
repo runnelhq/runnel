@@ -320,23 +320,8 @@ func pasteEdit(d *graphDoc, p Paste) (*graphEdit, Pasted, error) {
 	if err != nil {
 		return nil, Pasted{}, err
 	}
-	used := map[string]bool{}
-	for _, id := range d.steps {
-		used[id] = true
-	}
 	res := Pasted{Renamed: map[string]string{}}
-	ids := map[string]string{} // id in the clipboard → id in the file
-	for _, s := range c.steps {
-		id := s.ID
-		if used[id] {
-			id = freeID(id, used)
-			res.Renamed[s.ID] = id
-		}
-		used[id] = true
-		if _, dup := ids[s.ID]; !dup {
-			ids[s.ID] = id
-		}
-	}
+	used, ids := pasteIDs(d, c, res.Renamed)
 
 	g := &graphEdit{Move: map[string]model.Point{}}
 	// Duplicate ids in the pasted text: every step gets its own id.
@@ -371,6 +356,41 @@ func pasteEdit(d *graphDoc, p Paste) (*graphEdit, Pasted, error) {
 		}
 	}
 
+	if err := pasteLinks(d, c, ids, g, &res); err != nil {
+		return nil, Pasted{}, err
+	}
+
+	placeSteps(g.Move, p.At, len(res.Renamed) > 0)
+	if len(res.Renamed) == 0 {
+		res.Renamed = nil
+	}
+	return g, res, nil
+}
+
+// pasteIDs returns the ids in use after the paste and the id in the file of each id in
+// the clipboard; renamed gets the ids that were in use already.
+func pasteIDs(d *graphDoc, c *clipSteps, renamed map[string]string) (used map[string]bool, ids map[string]string) {
+	used = map[string]bool{}
+	for _, id := range d.steps {
+		used[id] = true
+	}
+	ids = map[string]string{} // id in the clipboard → id in the file
+	for _, s := range c.steps {
+		id := s.ID
+		if used[id] {
+			id = freeID(id, used)
+			renamed[s.ID] = id
+		}
+		used[id] = true
+		if _, dup := ids[s.ID]; !dup {
+			ids[s.ID] = id
+		}
+	}
+	return used, ids
+}
+
+// pasteLinks adds the pasted links between pasted steps to g, with the ids in the file.
+func pasteLinks(d *graphDoc, c *clipSteps, ids map[string]string, g *graphEdit, res *Pasted) error {
 	for _, l := range c.links {
 		from, okFrom := ids[l.From]
 		to, okTo := ids[l.To]
@@ -381,23 +401,18 @@ func pasteEdit(d *graphDoc, p Paste) (*graphEdit, Pasted, error) {
 			when, n := renameResults(l.When, res.Renamed, 0)
 			res.References += n
 			if err := checkWhen(when); err != nil {
-				return nil, Pasted{}, fmt.Errorf("cannot paste the link from %q to %q: %w", l.From, l.To, err)
+				return fmt.Errorf("cannot paste the link from %q to %q: %w", l.From, l.To, err)
 			}
 			g.AddLinks = append(g.AddLinks, workflowLinkItem(model.Link{From: from, To: to, When: when, Loop: l.Loop, Disabled: l.Disabled}))
 		} else {
 			if err := checkLinkType(l.Type); err != nil {
-				return nil, Pasted{}, fmt.Errorf("cannot paste the link from %q to %q: %w", l.From, l.To, err)
+				return fmt.Errorf("cannot paste the link from %q to %q: %w", l.From, l.To, err)
 			}
 			g.AddLinks = append(g.AddLinks, pipelineLinkItem(model.PipelineLink{From: from, To: to, Type: l.Type}))
 		}
 		res.Links++
 	}
-
-	placeSteps(g.Move, p.At, len(res.Renamed) > 0)
-	if len(res.Renamed) == 0 {
-		res.Renamed = nil
-	}
-	return g, res, nil
+	return nil
 }
 
 // placeSteps moves the pasted steps to at (their top-left one), or a little away from

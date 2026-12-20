@@ -15,6 +15,25 @@ import (
 // further back: the transform reads the info link to the end first, so the records on its
 // data links would wait for it and the transform before both would stop (deadlock).
 func checkInfoLinks(p *model.Pipeline, reg *transform.Registry) model.Errors {
+	infoOf, errs := infoTargets(p, reg)
+	for i, t := range p.Transforms {
+		d, ok := reg.Lookup(t.Type)
+		if !ok || !d.InfoInput {
+			continue
+		}
+		li, has := infoOf[t.ID]
+		if !has {
+			errs = append(errs, p.ErrorAt(fmt.Sprintf("$.transforms[%d]", i), "transform %q: %s needs an info link with the lookup data", t.ID, t.Type))
+			continue
+		}
+		errs = append(errs, sharedSources(p, t.ID, li)...)
+	}
+	return errs
+}
+
+// infoTargets returns the first info link of each transform it leads to and the problems
+// of info links to transforms that take none or already have one.
+func infoTargets(p *model.Pipeline, reg *transform.Registry) (map[string]int, model.Errors) {
 	var errs model.Errors
 	def := func(id string) (transform.Definition, bool) {
 		for _, t := range p.Transforms {
@@ -24,14 +43,6 @@ func checkInfoLinks(p *model.Pipeline, reg *transform.Registry) model.Errors {
 		}
 		return transform.Definition{}, false
 	}
-	var takers []string
-	for _, t := range p.Transforms {
-		if d, ok := reg.Lookup(t.Type); ok && d.InfoInput {
-			takers = append(takers, t.Type)
-		}
-	}
-	slices.Sort(takers)
-	takers = slices.Compact(takers)
 	infoOf := map[string]int{} // target → index of its first info link
 	for i, l := range p.Links {
 		if l.Type != model.InfoLink {
@@ -43,11 +54,7 @@ func checkInfoLinks(p *model.Pipeline, reg *transform.Registry) model.Errors {
 		case !ok:
 			continue // unknown type, reported elsewhere
 		case !d.InfoInput:
-			only := "only transforms for lookups do, e.g. core.stream-lookup"
-			if len(takers) > 0 {
-				only = "only lookups do (" + strings.Join(takers, ", ") + ")"
-			}
-			errs = append(errs, p.ErrorAt(path+".type", "link #%d (%s → %s): %s takes no info link; %s", i+1, l.From, l.To, d.Type, only))
+			errs = append(errs, p.ErrorAt(path+".type", "link #%d (%s → %s): %s takes no info link; %s", i+1, l.From, l.To, d.Type, infoTakers(p, reg)))
 			continue
 		}
 		if first, dup := infoOf[l.To]; dup {
@@ -56,28 +63,39 @@ func checkInfoLinks(p *model.Pipeline, reg *transform.Registry) model.Errors {
 		}
 		infoOf[l.To] = i
 	}
-	for i, t := range p.Transforms {
-		d, ok := reg.Lookup(t.Type)
-		if !ok || !d.InfoInput {
+	return infoOf, errs
+}
+
+// infoTakers names the types of the pipeline that take an info link, for messages.
+func infoTakers(p *model.Pipeline, reg *transform.Registry) string {
+	var takers []string
+	for _, t := range p.Transforms {
+		if d, ok := reg.Lookup(t.Type); ok && d.InfoInput {
+			takers = append(takers, t.Type)
+		}
+	}
+	if len(takers) == 0 {
+		return "only transforms for lookups do, e.g. core.stream-lookup"
+	}
+	slices.Sort(takers)
+	return "only lookups do (" + strings.Join(slices.Compact(takers), ", ") + ")"
+}
+
+// sharedSources reports the data links of transform id whose records come from a
+// transform that also feeds its info link li.
+func sharedSources(p *model.Pipeline, id string, li int) model.Errors {
+	var errs model.Errors
+	info := before(p, p.Links[li].From)
+	for k, l := range p.Links {
+		if l.To != id || k == li {
 			continue
 		}
-		li, has := infoOf[t.ID]
-		if !has {
-			errs = append(errs, p.ErrorAt(fmt.Sprintf("$.transforms[%d]", i), "transform %q: %s needs an info link with the lookup data", t.ID, t.Type))
-			continue
-		}
-		info := before(p, p.Links[li].From)
-		for k, l := range p.Links {
-			if l.To != t.ID || k == li {
-				continue
-			}
-			for _, x := range p.Transforms { // in file order, for a stable message
-				if info[x.ID] && before(p, l.From)[x.ID] {
-					errs = append(errs, p.ErrorAt(fmt.Sprintf("$.links[%d]", li),
-						"link #%d (%s → %s): the lookup data and the records of link #%d both come from %q; %s reads the lookup data completely first, so they must come from separate transforms",
-						li+1, p.Links[li].From, t.ID, k+1, x.ID, t.ID))
-					break
-				}
+		for _, x := range p.Transforms { // in file order, for a stable message
+			if info[x.ID] && before(p, l.From)[x.ID] {
+				errs = append(errs, p.ErrorAt(fmt.Sprintf("$.links[%d]", li),
+					"link #%d (%s → %s): the lookup data and the records of link #%d both come from %q; %s reads the lookup data completely first, so they must come from separate transforms",
+					li+1, p.Links[li].From, id, k+1, x.ID, id))
+				break
 			}
 		}
 	}
