@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { editorText } from "./editor";
+import { editorText, fillCode } from "./editor";
 import { expect, test, type Page } from "@playwright/test";
 
 // The canvas of a pipeline (mockup design/mockups/s25a-pipeline.html, states canvas, link
@@ -305,7 +305,7 @@ test("core.log writes a message with expressions (S76)", async ({ page, request 
   await page.keyboard.type(" {{");
   await expect(page.getByRole("listbox").getByRole("option", { name: /formatDate/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await message.fill("Customer {{ record.companyName }}: {{ record.revenue }}");
+  await fillCode(message, "Customer {{ record.companyName }}: {{ record.revenue }}");
   await message.blur();
   await expect.poll(() => yaml(page)).toContain('      message: "Customer {{ record.companyName }}: {{ record.revenue }}"\n');
   await page.getByTestId("node-show").click();
@@ -328,14 +328,14 @@ test("the path of an output takes expressions evaluated once per run (S79)", asy
   await expect(page.getByRole("listbox").getByRole("option", { name: /^R id string/ })).toBeVisible();
   await expect(page.getByRole("listbox").getByRole("option", { name: /^R type string/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await path.fill("out/{{ transform.id }}.csv");
+  await fillCode(path, "out/{{ transform.id }}.csv");
   await path.blur();
   await expect.poll(() => yaml(page)).toContain("      path: out/{{ transform.id }}.csv\n");
   await expect(page.getByTestId("error-count")).toHaveCount(0);
 
   // record is not available: one file per run; the problem shows at the field.
   await page.getByTestId("node-write").click();
-  await path.fill("out/{{ record.companyName }}.csv");
+  await fillCode(path, "out/{{ record.companyName }}.csv");
   await path.blur();
   await expect(field(page, "with.path").getByRole("alert")).toContainText("record is not available in path; the path is evaluated once per run");
 });

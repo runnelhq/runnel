@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fillCode } from "./editor";
 
 // Lists in the properties panel (mockup design/mockups/e14-lists.html, steps E14a and
 // E14b): tables, cards and chips built from the schema, the fields of the incoming records
@@ -167,8 +168,8 @@ test("offers the targets of the data links", async ({ page }) => {
   const to = card.getByRole("combobox", { name: "To" });
   await expect(to.getByRole("option")).toHaveText(["to", "sink"]);
   await to.selectOption("sink");
-  // fill, not typing: the editor closes "{{" by itself.
-  await card.getByRole("textbox").first().fill("{{ record.n > 1 }}");
+  // fillCode, not typing: the editor closes "{{" by itself.
+  await fillCode(card.getByRole("textbox").first(), "{{ record.n > 1 }}");
   await card.getByRole("textbox").first().blur();
   await expect(cards.getByRole("listitem", { name: "case 2" })).toBeVisible();
   expect(await saved(page)).toContain('        - { when: "{{ record.n == 1 }}", to: sink }\n        - { when: "{{ record.n > 1 }}", to: sink }\n');

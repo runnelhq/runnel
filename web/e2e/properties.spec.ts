@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { editorText } from "./editor";
+import { editorText, fillCode } from "./editor";
 import { expect, test, type Page } from "@playwright/test";
 
 // Properties panel (mockup design/mockups/e7-properties.html), against the server on a
@@ -94,7 +94,7 @@ test("changes the configuration; typing in one field is one undo step", async ({
   await open(page);
   await select(page, "combine");
   const message = field(page, "with.message").getByRole("textbox");
-  await message.fill("Both done");
+  await fillCode(message, "Both done");
   await message.pressSequentially(" now", { delay: 30 });
   await expect(page.getByTestId("unsaved")).toBeVisible();
   await message.blur();
@@ -102,7 +102,7 @@ test("changes the configuration; typing in one field is one undo step", async ({
 
   // A multi-line text becomes a literal block.
   await select(page, "combine");
-  await field(page, "with.message").getByRole("textbox").fill("line one\nline two");
+  await fillCode(field(page, "with.message").getByRole("textbox"), "line one\nline two");
   await field(page, "with.message").getByRole("textbox").blur();
   await expect.poll(() => yaml(page)).toContain("      message: |-\n        line one\n        line two\n");
 
@@ -140,7 +140,7 @@ test("Ctrl+S right after typing in a field saves the last change (#556)", async 
 test("reports problems at the field while typing", async ({ page }) => {
   await open(page);
   await select(page, "combine");
-  await field(page, "with.message").getByRole("textbox").fill("");
+  await fillCode(field(page, "with.message").getByRole("textbox"), "");
   await field(page, "with.message").getByRole("textbox").blur();
   await expect(field(page, "with.message").getByRole("alert")).toContainText('missing required field "message"');
   await expect(page.getByTestId("node-combine")).toHaveAttribute("data-severity", "error");
@@ -253,7 +253,7 @@ test("lists the problems below the canvas and jumps to the field", async ({ page
   await open(page);
   // Two problems: a missing message (error) and an invalid timeout.
   await select(page, "combine");
-  await field(page, "with.message").getByRole("textbox").fill("");
+  await fillCode(field(page, "with.message").getByRole("textbox"), "");
   await field(page, "with.message").getByRole("textbox").blur();
   await select(page, "fetch-a");
   await field(page, "timeout").getByRole("textbox").fill("5 mins");
