@@ -104,7 +104,9 @@ Temporäre Dateien, Profile und Test-Binaries nicht im Repository ablegen (z. B.
   (`Benchmark…`, `-benchmem`) im selben PR; Werte vorher/nachher im PR-Text. Kein CI-Grenzwert, nur Nachweis.
 - **Komplexität und Duplikate:** Neuer Code bleibt unter den Grenzen von `make lint` (`gocognit` 40, `dupl` 100; Tests
   ausgenommen). Ausnahmen für einzelne Funktionen gibt es nicht mehr; eine neue nur mit
-  Begründung im PR.
+  Begründung im PR. Im Editor gelten die Grenzen von `npm run lint` (`complexity` 40, `max-lines-per-function` 300,
+  `max-lines` 800 ohne Leerzeilen und Kommentare; Tests ausgenommen); die Dateien in der Ausnahmeliste von
+  `web/.oxlintrc.json` dürfen nicht schlechter werden und verlassen die Liste mit den Teilen von #763.
 - **Windows-first:** Pfade über `path/filepath`, UNC-Pfade, Kodierungen (BOM, UTF-16), CRLF berücksichtigen.
 - **Kein Vorgriff:** nur umsetzen, was der aktuelle Schritt (sein Issue) verlangt; Nicht-Unterstütztes klar melden statt still ignorieren.
 

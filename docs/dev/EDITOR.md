@@ -78,6 +78,12 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   `react-hooks/exhaustive-deps`; Warnungen und ungenutzte `eslint-disable`-Kommentare lassen `npm run lint`
   scheitern. Wo eine Abhängigkeit eines Hooks absichtlich fehlt, steht
   `// eslint-disable-line react-hooks/exhaustive-deps -- <Grund>` (Oxlint beachtet `eslint-disable`-Kommentare).
+  Grenzen für Größe und Komplexität (Q-EditorLimits, #768): `eslint/complexity` 40 je Funktion (zyklomatisch, zählt
+  auch `&&` und `?:` im JSX), `eslint/max-lines-per-function` 300 und `eslint/max-lines` 800 je Datei, jeweils ohne
+  Leerzeilen und Kommentare; `e2e/` und `*.test.ts` ausgenommen. Was am 2026-12-19 darüber lag, steht unter
+  `overrides` mit seinem damaligen Wert als Grenze: Diese Dateien dürfen nicht schlechter werden; wer eine davon
+  aufteilt, senkt ihren Wert bzw. nimmt sie aus der Liste (#763). Neue Dateien bekommen keine Ausnahme – eine große
+  Komponente wird in Hooks (`use….ts`) und Teilkomponenten zerlegt.
   Die Regeln für den React Compiler mit Funden (`set-state-in-effect`, `refs`, `immutability`,
   `preserve-manual-memoization`) sind aus, weil der Editor ihn nicht nutzt und das Befolgen das Verhalten ändern
   würde. Oxlint statt ESLint: typescript-eslint braucht die klassische API des Pakets `typescript`, die TypeScript 7
