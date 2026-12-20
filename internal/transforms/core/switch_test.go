@@ -122,3 +122,21 @@ func TestSwitchOldDefault(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// BenchmarkSwitch: 1000 records through two cases and else (#766).
+func BenchmarkSwitch(b *testing.B) {
+	tr, err := switchDefinition.New(map[string]any{"cases": switchCases, "else": "others"})
+	if err != nil {
+		b.Fatal(err)
+	}
+	names := make([]any, 1000)
+	for i := range names {
+		names[i] = []string{"DE", "AT", "US", "FR"}[i%4]
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, _, err := transformtest.RunRouted(context.Background(), tr, countries(names...)...); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

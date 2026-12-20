@@ -96,35 +96,10 @@ func (t *switchRecords) Init(ic *transform.InitContext) (record.Schema, error) {
 }
 
 func (t *switchRecords) Process(ctx context.Context, in <-chan transform.Batch, out *transform.Output) error {
-	counts := make([]int64, len(t.Cases))
-	var read, defaults, dropped, failed int64
+	n := switchCounts{cases: make([]int64, len(t.Cases))}
 	for b := range in {
-	records:
 		for _, r := range b {
-			read++
-			for i, cond := range t.conds {
-				ok, err := cond.Bool(ctx, out, r)
-				if err != nil {
-					failed++
-					if err := out.Fail(r, "", fmt.Errorf("record %d: case %d: %w", read, i+1, err)); err != nil {
-						return err
-					}
-					continue records
-				}
-				if ok {
-					counts[i]++
-					if err := out.EmitTo(t.Cases[i].To, r); err != nil {
-						return err
-					}
-					continue records
-				}
-			}
-			if t.Else == "" {
-				dropped++
-				continue
-			}
-			defaults++
-			if err := out.EmitTo(t.Else, r); err != nil {
+			if err := t.route(ctx, out, r, &n); err != nil {
 				return err
 			}
 		}
@@ -132,31 +107,63 @@ func (t *switchRecords) Process(ctx context.Context, in <-chan transform.Batch, 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// Log per target, e.g. "germany 3, eu 2, others 1, dropped 0".
+	out.Logf(slog.LevelInfo, "%s", t.summary(&n))
+	return nil
+}
+
+// switchCounts are the records of a run per case, else, dropped and failed.
+type switchCounts struct {
+	cases                           []int64
+	read, defaults, dropped, failed int64
+}
+
+// route sends one record to the target of the first case that holds, else to else.
+func (t *switchRecords) route(ctx context.Context, out *transform.Output, r record.Record, n *switchCounts) error {
+	n.read++
+	for i, cond := range t.conds {
+		ok, err := cond.Bool(ctx, out, r)
+		if err != nil {
+			n.failed++
+			return out.Fail(r, "", fmt.Errorf("record %d: case %d: %w", n.read, i+1, err))
+		}
+		if ok {
+			n.cases[i]++
+			return out.EmitTo(t.Cases[i].To, r)
+		}
+	}
+	if t.Else == "" {
+		n.dropped++
+		return nil
+	}
+	n.defaults++
+	return out.EmitTo(t.Else, r)
+}
+
+// summary is the log per target, e.g. "germany 3, eu 2, others 1, dropped 0".
+func (t *switchRecords) summary(n *switchCounts) string {
 	perTarget := map[string]int64{}
 	var order []string
-	add := func(target string, n int64) {
+	add := func(target string, count int64) {
 		if _, ok := perTarget[target]; !ok {
 			order = append(order, target)
 		}
-		perTarget[target] += n
+		perTarget[target] += count
 	}
 	for i, c := range t.Cases {
-		add(c.To, counts[i])
+		add(c.To, n.cases[i])
 	}
 	if t.Else != "" {
-		add(t.Else, defaults)
+		add(t.Else, n.defaults)
 	}
 	parts := make([]string, 0, len(order)+2)
 	for _, target := range order {
 		parts = append(parts, fmt.Sprintf("%s %d", target, perTarget[target]))
 	}
 	if t.Else == "" {
-		parts = append(parts, fmt.Sprintf("dropped %d", dropped))
+		parts = append(parts, fmt.Sprintf("dropped %d", n.dropped))
 	}
-	if failed > 0 {
-		parts = append(parts, fmt.Sprintf("errors %d", failed))
+	if n.failed > 0 {
+		parts = append(parts, fmt.Sprintf("errors %d", n.failed))
 	}
-	out.Logf(slog.LevelInfo, "%s", strings.Join(parts, ", "))
-	return nil
+	return strings.Join(parts, ", ")
 }

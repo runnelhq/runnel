@@ -153,53 +153,56 @@ func (t *streamLookup) Process(ctx context.Context, in <-chan transform.Batch, o
 	}
 	out.Logf(slog.LevelInfo, "loaded %d lookup %s from %s (%d %s)", loaded, plural(loaded, "record", "records"), from, len(table), plural(len(table), "key", "keys"))
 
-	var read, found, missing int
+	var n lookupCounts
 	for b := range in {
 		for _, r := range b {
-			read++
-			id, ok := t.key(r, func(k streamLookupKey) string { return k.Field })
-			e := table[id]
-			if !ok {
-				e = nil // an empty key matches nothing
-			}
-			var problem string
-			switch {
-			case e == nil && t.NotFound == "drop":
-				missing++
-				continue
-			case e == nil && t.NotFound == "error":
-				problem = "no lookup record from " + from + " matches"
-			case e != nil && e.multiple && t.Multiple == "error":
-				problem = "several lookup records from " + from + " match"
-			}
-			if problem != "" {
-				if e == nil {
-					missing++
-				}
-				if err := out.Fail(r, t.Keys[0].Field, fmt.Errorf("record %d: %s %s", read, problem, t.describe(r))); err != nil {
-					return err
-				}
-				continue
-			}
-			if e == nil {
-				missing++
-			} else {
-				found++
-			}
-			for i, rt := range t.Return {
-				v := rt.Default
-				if e != nil {
-					v = e.values[i]
-				}
-				r.Set(rt.As, v)
-			}
-			if err := out.Emit(r); err != nil {
+			if err := t.lookup(out, r, table, from, &n); err != nil {
 				return err
 			}
 		}
 	}
-	out.Logf(slog.LevelInfo, "looked up %d %s: %d found, %d not found", read, plural(read, "record", "records"), found, missing)
+	out.Logf(slog.LevelInfo, "looked up %d %s: %d found, %d not found", n.read, plural(n.read, "record", "records"), n.found, n.missing)
 	return ctx.Err()
+}
+
+// lookupCounts are the records of a run: read, found and not found.
+type lookupCounts struct{ read, found, missing int }
+
+// lookup adds the returned fields of the matching lookup record (or their defaults) to
+// a record and emits it; notFound and multiple decide about records without one match.
+func (t *streamLookup) lookup(out *transform.Output, r record.Record, table map[string]*lookupEntry, from string, n *lookupCounts) error {
+	n.read++
+	id, ok := t.key(r, func(k streamLookupKey) string { return k.Field })
+	e := table[id]
+	if !ok {
+		e = nil // an empty key matches nothing
+	}
+	if e == nil {
+		n.missing++
+	}
+	var problem string
+	switch {
+	case e == nil && t.NotFound == "drop":
+		return nil
+	case e == nil && t.NotFound == "error":
+		problem = "no lookup record from " + from + " matches"
+	case e != nil && e.multiple && t.Multiple == "error":
+		problem = "several lookup records from " + from + " match"
+	}
+	if problem != "" {
+		return out.Fail(r, t.Keys[0].Field, fmt.Errorf("record %d: %s %s", n.read, problem, t.describe(r)))
+	}
+	if e != nil {
+		n.found++
+	}
+	for i, rt := range t.Return {
+		v := rt.Default
+		if e != nil {
+			v = e.values[i]
+		}
+		r.Set(rt.As, v)
+	}
+	return out.Emit(r)
 }
 
 // load reads the lookup data into a table by key.
