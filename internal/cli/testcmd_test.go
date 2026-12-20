@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -17,6 +18,8 @@ var (
 	testRunID    = regexp.MustCompile(`run [0-9A-Z]{26}`)
 	testMs       = regexp.MustCompile(`"durationMs": \d+`)
 	testLogIn    = regexp.MustCompile(` in [0-9.hmsµ]+$`)
+	// A log line of a step or transform, e.g. "<time> INFO  [gross] read 2, written 2".
+	testLogID = regexp.MustCompile(`^<time> \w+ +\[([^\]]+)\] `)
 )
 
 func normalizeTestOutput(s string) string {
@@ -27,8 +30,51 @@ func normalizeTestOutput(s string) string {
 	for i, l := range lines {
 		lines[i] = testLogIn.ReplaceAllString(l, " in <duration>")
 	}
+	sortStepLines(lines)
 	s = strings.Join(lines, "\n")
 	return testMs.ReplaceAllString(s, `"durationMs": 0`)
+}
+
+// sortStepLines sorts each run of consecutive log lines of steps or transforms by their id
+// and keeps the order of the lines of one id: the transforms of a pipeline run in goroutines
+// of their own, so the order of their lines among each other is not fixed (#787).
+func sortStepLines(lines []string) {
+	id := func(l string) string { return testLogID.FindStringSubmatch(l)[1] }
+	for i := 0; i < len(lines); i++ {
+		j := i
+		for j < len(lines) && testLogID.MatchString(lines[j]) {
+			j++
+		}
+		slices.SortStableFunc(lines[i:j], func(a, b string) int { return strings.Compare(id(a), id(b)) })
+		i = max(i, j-1)
+	}
+}
+
+func TestSortStepLines(t *testing.T) {
+	lines := []string{
+		`<time> INFO  pipeline "p" started`,
+		`<time> INFO  [read] read 0, written 3`,
+		`<time> INFO  [write] read 2, written 0`,
+		`<time> INFO  [large] kept 2 of 3 records`,
+		`<time> INFO  [large] read 3, written 2`,
+		`<time> INFO  pipeline "p" succeeded`,
+		`<time> INFO  [b] first`,
+		`<time> INFO  [a] second`,
+	}
+	sortStepLines(lines)
+	want := []string{
+		`<time> INFO  pipeline "p" started`,
+		`<time> INFO  [large] kept 2 of 3 records`,
+		`<time> INFO  [large] read 3, written 2`,
+		`<time> INFO  [read] read 0, written 3`,
+		`<time> INFO  [write] read 2, written 0`,
+		`<time> INFO  pipeline "p" succeeded`,
+		`<time> INFO  [a] second`,
+		`<time> INFO  [b] first`,
+	}
+	if !slices.Equal(lines, want) {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
+	}
 }
 
 // TestTestExamples runs the tests of examples/tests: two pass, one fails on purpose; the
