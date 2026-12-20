@@ -53,6 +53,7 @@ func budgetWork() time.Duration {
 // What one evaluation creates is limited in total (MaxTotal), not only per text: before,
 // map(1..1000, vars.big + 'x') allocated 1 GiB, split(…, ”) in a list function 14 GiB.
 func TestBudgetTotal(t *testing.T) {
+	ref := budgetWork() // once: measured for each case it doubled the time of the package under -race
 	for _, src := range []string{
 		"{{ len(map(1..1000, vars.big + 'x')) }}",
 		"{{ len(map(1..1000, upper(vars.big))) }}",
@@ -72,15 +73,13 @@ func TestBudgetTotal(t *testing.T) {
 		"{{ vars.big }}{{ map(1..100, vars.big + 'x') }}",
 	} {
 		t.Run(src, func(t *testing.T) {
-			ref := budgetWork()
 			_, elapsed, alloc, err := evalLimited(t, src)
 			e, ok := IsError(err)
 			if !ok || e.Msg != "the expression creates more than 67108864 bytes of texts and lists" {
 				t.Fatalf("err = %v", err)
 			}
-			// Time relative to the work of the budget itself, measured just before: the
-			// race detector and a busy runner slow both alike (#700; a fixed 5 s was too
-			// tight under -race). Ending early takes up to 3× that work (normalize, groupBy),
+			// Time relative to the work of the budget itself: the race detector and a
+			// busy runner slow both alike (#700; a fixed 5 s was too tight under -race). Ending early takes up to 3× that work (normalize, groupBy),
 			// going on to the end 12–40× (1000 instead of 64 MiB).
 			if alloc > 3*MaxTotal>>20 || elapsed > 8*ref {
 				t.Errorf("allocated %d MiB in %v (the work of the budget takes %v)", alloc, elapsed, ref)
