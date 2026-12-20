@@ -156,6 +156,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Tabelle im Tab „Data“:** Ist die Ausgabe eines Schritts selbst eine Liste von Objekten, nennt die Tabelle jetzt
+  `output` und die Pfade der Zellen `results.<id>.output[2].<feld>` statt `output[""][2].<feld>`; „Copy path“ und
+  „{{ }}“ kopieren damit einen Pfad, der im Ausdruck funktioniert (#779).
 - **Zeitgrenze beim Verbinden:** Scheitert das Verbinden mit `sftp`, `smb` oder `m365` an `timeout` der Connection,
   nennt die Meldung jetzt immer die Zeitgrenze („cannot connect to … within 15s“) statt manchmal nur „context deadline
   exceeded“ (#750).

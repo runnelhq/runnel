@@ -169,6 +169,27 @@ test("shows input and output of a step as tree, table and JSON with the path of 
   await expect(input.getByTestId("input-maxRows")).toContainText("default");
 });
 
+// An output that is itself a list of objects (#779): the table is the output, its paths start at output[i].
+test("shows an output that is a list as table with the paths of its cells", async ({ page }) => {
+  await open(page);
+  await page.route("**/api/v1/runs/*/steps/orders", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.output = json.output.items;
+    await route.fulfill({ response, json });
+  });
+  await run(page);
+  await page.getByTestId("data-sign-orders").click();
+  await data(page).getByRole("button", { name: "Table" }).click();
+  await expect(data(page)).toContainText("result.output › output · 3 entries · 4 columns");
+  const table = page.getByRole("table", { name: "Output as table" });
+  await table.getByRole("cell", { name: "4.25" }).click();
+  await expect(page.getByTestId("data-path")).toHaveText('results.orders.output[2]["unit price"]');
+  await data(page).getByRole("button", { name: "Copy path" }).click();
+  await expect.poll(() => clipboard(page)).toBe('results.orders.output[2]["unit price"]');
+  await data(page).getByRole("button", { name: "Tree" }).click();
+});
+
 test("the line between input and output can be moved (E27)", async ({ page }) => {
   await open(page);
   await run(page);

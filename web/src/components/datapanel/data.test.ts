@@ -14,6 +14,7 @@ describe("ranges", () => {
 describe("findTable", () => {
   it("takes a list of objects with the columns of all of them", () => {
     const t = findTable([{ a: 1 }, { a: 2, b: "x" }]);
+    expect(t?.rel).toBe("");
     expect(t?.columns).toEqual([
       ["a", "integer"],
       ["b", "string"],
@@ -24,6 +25,11 @@ describe("findTable", () => {
     const t = findTable({ count: 2, items: [{ id: 1 }], other: [{ x: 1 }] });
     expect(t?.rel).toBe("items");
     expect(t?.list).toHaveLength(1);
+  });
+
+  it("writes a key that is no name in brackets", () => {
+    expect(findTable({ "": [{ a: 1 }] })?.rel).toBe('[""]');
+    expect(findTable({ "the rows": [{ a: 1 }] })?.rel).toBe('["the rows"]');
   });
 
   it("prefers a type over null for a column", () => {
