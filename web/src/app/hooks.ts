@@ -67,8 +67,11 @@ export function useTabMemory(m: {
   const [notReopened, setNotReopened] = useState<string[] | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
   const started = useRef(false);
+  // Whether the remembered tabs are back (E36): until then the active tab is not known yet.
+  const [restored, setRestored] = useState(false);
   const start = useEffectEvent((tree: Entry) => {
     started.current = true;
+    setRestored(true);
     const stored = m.dir ? loadTabs(m.dir) : null;
     const restored = stored ? restoreTabs(stored, (p) => m.files.has(p)) : null;
     if (restored && restored.tabs.length > 0) m.restore(restored.tabs, restored.active, restored.views);
@@ -91,5 +94,5 @@ export function useTabMemory(m: {
   useEffect(() => {
     if (memory) saveTabs(memory, tabs, views, active);
   }, [memory, tabs, views, active]);
-  return { notReopened, dismiss: () => setNotReopened(null), recent };
+  return { notReopened, dismiss: () => setNotReopened(null), recent, restored };
 }
