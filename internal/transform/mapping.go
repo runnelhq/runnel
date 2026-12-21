@@ -71,6 +71,12 @@ type MappingCall struct {
 	Params map[string]string
 	// In is the schema of the records it gets at core.from-result.
 	In record.Schema
+	// Later are parameters whose values are known only per run, e.g. from a record of
+	// core.pipeline-executor: they count as given, their values are not checked.
+	Later []string
+	// Check only checks the pipeline and its schema, e.g. in Init of the executor, which
+	// prepares a run per record; Run of the result is not used.
+	Check bool
 }
 
 // Mappings prepares the pipeline of a mapping; Init of the transform calls it

@@ -306,3 +306,29 @@ Präzisierungen bei der Umsetzung von Abschnitt 3 und 5 und des Abschnitts „Fe
   aus Workflows (z. B. `[clean] clean-addresses/upper: read 3, written 3`).
 - **Tests (ADR 0033):** Das Mapping wirkt nach außen, wenn seine Pipeline es tut (`Reach: ByContent`); in Tests von
   Pipelines gilt es wie andere Transforms mit Wirkung nach außen und braucht `allowExternal`.
+
+### Umsetzung des Executors (S25c1)
+
+Präzisierungen bei der Umsetzung von Abschnitt 4 für `groupBy: none` (`groupBy`, `groupSize`, `groupField` und
+`results` folgen mit S25d):
+
+- **Nur feste Namen:** Wie das Mapping nennt der Executor seine Pipeline mit festem Namen; dynamische Ziele (S25b)
+  folgen, wenn nötig, mit einem eigenen Schritt. `validate` prüft damit Datei, Parameter, genau ein
+  `core.from-result`, Selbstaufruf, Tiefe und das Schema vor dem Lauf.
+- **Parameter je Datensatz:** Ein Wert in `params` mit `{{ … }}` wird je Lauf mit `record` ausgewertet und als Text
+  übergeben, wie auf der Kommandozeile; ohne `{{ … }}` ist er fest. Die Prüfung ohne Lauf (`MappingCall.Check`) zählt
+  die Parameter aus dem Datensatz als gegeben (`MappingCall.Later`), ohne ihren Wert zu prüfen; Pflicht und
+  unbekannte Namen prüft sie wie beim Mapping. Felder in den Ausdrücken müssen im Eingang bekannt sein.
+- **Ausgänge:** `rows` muss ein Ziel eines Daten-Links sein (Fehler mit Vorschlag). Die Engine kennt dafür ein Schema
+  je Ziel (`InitContext.SchemaTo`): das Ziel von `rows` bekommt die Felder an `core.to-result` unter den Namen von
+  `output`, alle übrigen Links die eingehenden Datensätze. `/validate` liefert es unter `targets` in `schemas`.
+- **Reihenfolge:** Ein Datensatz geht auf `main`, wenn sein Lauf erfolgreich endete; jedes Ziel bekommt eine eigene
+  Kopie. Scheitert ein Lauf (Parameter, Fehler der Pipeline), geht der Datensatz mit `_error` (`record <n>: …`) auf
+  den Fehler-Link, ohne Fehler-Link hält die Pipeline an. Datensätze, die der Lauf schon an `rows` gab, bleiben dort.
+- **Vorbereitung je Lauf:** Weil sich die Parameter je Datensatz ändern, bereitet jeder Lauf die Pipeline neu vor
+  (die Datei liest sie einmal, geprüft und angelegt wird je Lauf). `BenchmarkExecutor` (1.000 Datensätze, `copies: 2`, Pipeline
+  mit drei Transforms): rund 0,33 ms und 200 KB je Datensatz. Für große Eingaben ist ein Mapping schneller; der
+  Executor lohnt, wenn die Pipeline je Datensatz andere Parameter braucht (Dateinamen, Abfragen).
+- **Log:** Jeder Lauf schreibt das Log seiner Pipeline mit `<pipeline>/<transform>: ` davor; am Ende steht je Kopie
+  `<n> runs of pipeline <name>: <n> succeeded, <n> failed; <n> records for rows`.
+- **Noch nicht:** Zähler der inneren Transforms im Editor und die Beschriftung der Links (S25c2 nach Mockup).

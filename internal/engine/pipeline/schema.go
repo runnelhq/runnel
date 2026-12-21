@@ -24,6 +24,10 @@ type TransformSchemas struct {
 	// Mapped is, for a mapping (core.run-pipeline), the schema at core.to-result of its
 	// pipeline before the renames of output (S56c1); missing otherwise.
 	Mapped *record.Schema `json:"mapped,omitempty"`
+	// Targets are the schemas of the records on the data links to single transforms
+	// where they differ from Output, by the id of the transform (e.g. rows of
+	// core.pipeline-executor); missing otherwise.
+	Targets map[string]record.Schema `json:"targets,omitempty"`
 }
 
 // Schemas derives the schemas of all transforms by id, like Prepare does. Unlike
@@ -35,7 +39,7 @@ func Schemas(p *model.Pipeline, opts Options) map[string]TransformSchemas {
 	out := make(map[string]TransformSchemas, len(p.Transforms))
 	for i, t := range p.Transforms {
 		if _, dup := out[t.ID]; !dup {
-			ts := TransformSchemas{Input: r.inputs[i], Output: r.schemas[i], Errors: r.errSchemas[i], Info: r.infos[i]}
+			ts := TransformSchemas{Input: r.inputs[i], Output: r.schemas[i], Errors: r.errSchemas[i], Info: r.infos[i], Targets: r.targetSchemas[i]}
 			if m, ok := r.transforms[i].(transform.Mapped); ok {
 				if s, ok := m.MappedSchema(); ok {
 					ts.Mapped = &s
@@ -63,7 +67,7 @@ func (r *Runner) checkStrict() model.Errors {
 			}
 			continue
 		}
-		if r.schemas[from].Open && !reported[from] {
+		if r.schemaTo(from, l.To).Open && !reported[from] {
 			reported[from] = true
 			diags = append(diags, p.ErrorAt(fmt.Sprintf("$.transforms[%d]", from),
 				"transform %q: the fields of its records are not all known, but settings.strict requires it (e.g. list them with fields:)", l.From))
@@ -104,6 +108,7 @@ func (r *Runner) deriveSchemas() model.Errors {
 	r.schemas = make([]record.Schema, len(p.Transforms))
 	r.errSchemas = make([]record.Schema, len(p.Transforms))
 	r.inputs = make([]*record.Schema, len(p.Transforms))
+	r.targetSchemas = make([]map[string]record.Schema, len(p.Transforms))
 	r.infos = make([]*record.Schema, len(p.Transforms))
 	var diags model.Errors
 	for _, i := range r.graph.order {
@@ -124,7 +129,7 @@ func (r *Runner) deriveSchema(i int, inputs []schemaInput, targets []string) mod
 	for _, x := range inputs {
 		if x.info {
 			if r.infos[i] == nil { // a second info link is reported by checkInfoLinks
-				s := r.schemas[x.from]
+				s := r.schemaTo(x.from, p.Transforms[i].ID)
 				r.infos[i] = &s
 			}
 			continue
@@ -132,7 +137,7 @@ func (r *Runner) deriveSchema(i int, inputs []schemaInput, targets []string) mod
 		if x.error {
 			in = append(in, errSchemas[x.from])
 		} else {
-			in = append(in, r.schemas[x.from])
+			in = append(in, r.schemaTo(x.from, p.Transforms[i].ID))
 		}
 	}
 	// Merged once: schemas are not changed in place (With and Merge return new ones,
@@ -155,7 +160,7 @@ func (r *Runner) deriveSchema(i int, inputs []schemaInput, targets []string) mod
 		case x.error:
 			named[p.Transforms[x.from].ID] = errSchemas[x.from]
 		default:
-			named[p.Transforms[x.from].ID] = r.schemas[x.from]
+			named[p.Transforms[x.from].ID] = r.schemaTo(x.from, p.Transforms[i].ID)
 		}
 	}
 	r.schemas[i] = record.OpenSchema()
@@ -197,8 +202,18 @@ func (r *Runner) deriveSchema(i int, inputs []schemaInput, targets []string) mod
 		diags = append(diags, p.ErrorAt(base, "transform %q (%s): %v", t.ID, t.Type, err))
 	} else {
 		r.schemas[i] = out
+		r.targetSchemas[i] = ic.TargetSchemas()
 	}
 	return diags
+}
+
+// schemaTo returns the schema of the records transform from passes to the transform with
+// the id to: the one set for that target, else that of its output.
+func (r *Runner) schemaTo(from int, to string) record.Schema {
+	if s, ok := r.targetSchemas[from][to]; ok {
+		return s
+	}
+	return r.schemas[from]
 }
 
 // Check returns the problems Prepare finds – errors and warnings –, e.g. for "runnel validate".
