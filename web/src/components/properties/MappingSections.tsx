@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import {
   callerFields,
   countsArrow,
-  executorType,
+  isExecutor,
   mappingType,
   openMapped,
   openMappingRun,
@@ -26,16 +26,24 @@ import { splitProblems } from "./fieldModel";
 import type { FieldValue } from "./types";
 
 /**
- * The pipeline of a mapping (mockup S56b): a choice of the pipelines of the project by name
- * (ADR 0032) and "Open"; a name that is not found stays as it is.
+ * The pipeline of a mapping or executor, or the workflow of a workflow executor (mockup S56b): a choice of the
+ * pipelines or workflows of the project by name (ADR 0032) and "Open"; a name that is not found stays as it is.
  */
-export function PipelinePick(props: { value: unknown; schema: Schema; problems: Problem[]; from: MappingOrigin | null; onChange: (v: FieldValue) => void }) {
+export function BlockPick(props: {
+  kind: "pipeline" | "workflow";
+  value: unknown;
+  schema: Schema;
+  problems: Problem[];
+  from: MappingOrigin | null;
+  onChange: (v: FieldValue) => void;
+}) {
+  const { kind } = props;
   const files = useProjectFiles();
-  const blocks = blocksOf(files, "pipeline");
+  const blocks = blocksOf(files, kind);
   const name = typeof props.value === "string" ? props.value : "";
   const file = blocks.find((b) => b.name === name)?.path;
   return (
-    <Field label="Pipeline" fieldKey="with.pipeline" required help={props.schema.description} problems={props.problems}>
+    <Field label={kind === "pipeline" ? "Pipeline" : "Workflow"} fieldKey={`with.${kind}`} required help={props.schema.description} problems={props.problems}>
       {(f) => (
         <div className="flex gap-1.5">
           <select
@@ -45,7 +53,7 @@ export function PipelinePick(props: { value: unknown; schema: Schema; problems: 
             onChange={(e) => e.target.value && props.onChange(e.target.value)}
             className={inputClass(f.invalid, true) + " min-w-0 cursor-pointer font-mono"}
           >
-            {!name && <option value="">Choose a pipeline</option>}
+            {!name && <option value="">Choose a {kind}</option>}
             {name && !file && <option value={name}>{name} (not found)</option>}
             {blocks.map((b) => (
               <option key={b.path} value={b.name}>
@@ -57,7 +65,7 @@ export function PipelinePick(props: { value: unknown; schema: Schema; problems: 
             <button
               type="button"
               title={`Open ${name} (double-click on the transform)`}
-              onClick={() => openMapped(file, props.from)}
+              onClick={() => openMapped(file, kind === "pipeline" ? props.from : null)}
               className="inline-flex h-7.5 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
             >
               <ExternalIcon width={12} height={12} />
@@ -78,8 +86,8 @@ const groupKinds: [string, string][] = [
 ];
 
 /**
- * A field of a mapping or executor with a control of its own (mockup S56b): the pipeline as a choice, the group of an
- * executor as a switch; null for the other fields.
+ * A field of a mapping or executor with a control of its own (mockup S56b): the pipeline or workflow as a choice, the
+ * group of an executor as a switch; null for the other fields.
  */
 export function mappingControl(p: {
   name: string;
@@ -89,9 +97,11 @@ export function mappingControl(p: {
   set: (field: string) => (v: FieldValue) => void;
   from: MappingOrigin | null;
 }): ReactNode | null {
-  if (p.name === "pipeline")
-    return <PipelinePick key={p.name} value={p.action.with?.pipeline} schema={p.schema} problems={p.at("with.pipeline", "pipeline")} from={p.from} onChange={p.set("with.pipeline")} />;
-  if (p.name !== "groupBy" || p.action.type !== executorType) return null;
+  if (p.name === "pipeline" || p.name === "workflow") {
+    const at = `with.${p.name}`;
+    return <BlockPick key={p.name} kind={p.name} value={p.action.with?.[p.name]} schema={p.schema} problems={p.at(at, p.name)} from={p.from} onChange={p.set(at)} />;
+  }
+  if (p.name !== "groupBy" || !isExecutor(p.action.type)) return null;
   const value = typeof p.action.with?.groupBy === "string" ? p.action.with.groupBy : "none";
   return (
     <Field key={p.name} label="Group" fieldKey="with.groupBy" keyLabel="groupBy" help={p.schema.description} problems={p.at("with.groupBy", "groupBy")}>
@@ -336,7 +346,7 @@ function CallerRow(props: { caller: MappingCaller }) {
         </button>{" "}
         › {c.transform}
       </span>
-      <span className="text-2xs text-muted-foreground">{type === executorType ? "executor" : "mapping"}</span>
+      <span className="text-2xs text-muted-foreground">{isExecutor(type) ? "executor" : "mapping"}</span>
     </div>
   );
 }

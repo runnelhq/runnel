@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { tileColor, type Descriptor } from "../../catalog";
-import type { ExecutorOutput } from "../../mapping";
+import { namedOutputs, type ExecutorOutput } from "../../mapping";
 import type { LinkKind } from "../../workflow";
 import { ActionIcon, SearchIcon, TrashIcon } from "../Icons";
 import type { LinkEdgeData } from "../LinkEdge";
@@ -18,12 +18,13 @@ export const pipelineKinds: [SettableKind, string, string?][] = [
   ["info", "Info", "I"],
 ];
 
-/** The outputs of an executor in the link menu, with the key that chooses them (mockup S56b, state exlink). */
-export const executorOutputs: [ExecutorOutput, string, string][] = [
-  ["main", "main", "records unchanged"],
-  ["results", "results", "R"],
-  ["rows", "rows", "W"],
-];
+/** The keys that choose the outputs of an executor while the menu is open (mockup S56b, state exlink). */
+const outputKeys: Record<Exclude<ExecutorOutput, "main">, string> = { results: "R", rows: "W", outputs: "O" };
+
+/** The outputs of an executor of type in the link menu, with the key that chooses them (mockup S56b, state exlink). */
+export function executorOutputs(type: string | undefined): [ExecutorOutput, string, string][] {
+  return [["main", "main", "records unchanged"], ...namedOutputs(type).map((o): [ExecutorOutput, string, string] => [o, o, outputKeys[o]])];
+}
 
 /** The link menu (mockup E6b): its kind, "Insert step…" (mockup E22) and delete. */
 export function LinkMenu(props: { data: LinkEdgeData; kind: LinkKind; info: boolean; pipeline: boolean; x: number; y: number }) {
@@ -79,7 +80,7 @@ function OutputItems(props: { data: LinkEdgeData; kind: LinkKind }) {
   const { data, kind } = props;
   return (
     <>
-      {executorOutputs.map(([o, label, note]) => {
+      {executorOutputs(data.executor).map(([o, label, note]) => {
         const on = kind === "data" && data.output === o;
         return (
           <button

@@ -85,6 +85,30 @@ describe("executor", () => {
     expect(ownSection(ex(), false, "rows")).toBe(false);
     expect(mappingParts(true, "core.pipeline-executor")).toEqual({ mapping: false, runs: true, fromResult: false });
   });
+  it("gives a workflow executor the outputs results and outputs instead of rows (S25e2)", () => {
+    const wx = (w: Record<string, unknown>): Action => ({ id: "each", type: "core.workflow-executor", with: { workflow: "check", ...w } }) as Action;
+    expect(executorOutput(wx({ outputs: "sent", results: "runs" }), "sent")).toBe("outputs");
+    expect(executorOutput(wx({ outputs: "sent", results: "runs" }), "runs")).toBe("results");
+    expect(executorOutput(wx({ rows: "sent" }), "sent")).toBe("main");
+    const w = workflow();
+    w.actions![0] = wx({ outputs: "sent" });
+    expect(outputEdit(w, 1, "outputs")).toEqual({ set: [{ id: "each", field: "with.outputs", value: "done" }], updateLinks: [] });
+    expect(outputEdit(w, 0, "results")).toEqual({
+      set: [
+        { id: "each", field: "with.outputs", value: null },
+        { id: "each", field: "with.results", value: "sent" },
+      ],
+      updateLinks: [],
+    });
+    expect(ownSection(wx({}), true, "outputs")).toBe(true);
+    expect(ownSection(wx({}), true, "results")).toBe(true);
+    expect(ownSection(wx({}), true, "groupSize")).toBe(true);
+    expect(ownSection(wx({}), true, "workflow")).toBe(false);
+    expect(ownSection(wx({}), true, "input")).toBe(false);
+    expect(mappingParts(true, "core.workflow-executor")).toEqual({ mapping: false, runs: true, fromResult: false });
+    expect(mappedName(wx({}))).toBe("check");
+    expect(mappedFile(wx({}), ["pipelines/check.pipeline.yaml", "workflows/check.workflow.yaml"])).toBe("workflows/check.workflow.yaml");
+  });
 });
 
 describe("mappedFile", () => {

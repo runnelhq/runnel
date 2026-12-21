@@ -260,11 +260,12 @@ function Graph(props: CanvasProps) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") return setMenu(null);
       if (e.target instanceof HTMLInputElement) return; // the search of "Insert step…"
-      // In a pipeline, D, E and I choose the type of the link (mockups S25a and S23b, state "link"); R and W the outputs results and rows of an executor (mockup S56b).
+      // In a pipeline, D, E and I choose the type of the link (mockups S25a and S23b, state "link"); R, W and O the
+      // outputs results, rows and outputs of an executor (mockup S56b).
       const plain = pipeline && !e.ctrlKey && !e.metaKey && !e.altKey;
       const kind = plain && pipelineKinds.find(([, , key]) => key?.toLowerCase() === e.key.toLowerCase())?.[0];
       const edge = edges.find((x) => x.id === menu);
-      const output = plain && edge?.data?.executor && executorOutputs.find(([, , key]) => key.toLowerCase() === e.key.toLowerCase())?.[0];
+      const output = plain && edge?.data?.executor && executorOutputs(edge.data.executor).find(([, , key]) => key.toLowerCase() === e.key.toLowerCase())?.[0];
       if (output) {
         e.preventDefault();
         setMenu(null);
