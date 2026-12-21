@@ -449,22 +449,40 @@ Parameter `GREETING` als `enum`, Output `MESSAGE`); Claude Code ruft `hello` auf
 
 ### S144: MCP-Client
 
-Issue [#830](https://github.com/runnelhq/runnel/issues/830).
+Issue [#830](https://github.com/runnelhq/runnel/issues/830), geteilt in S144a (stdio) und S144b (HTTP). ADR: „MCP“.
+Umsetzung mit dem offiziellen Go-SDK in `internal/mcp` (siehe [S53](#mcp-eigene-umsetzung-oder-sdk)).
+
+Workflows rufen Tools fremder MCP-Server auf: einen Prozess, den Runnel startet (stdio), oder einen Dienst im Netz
+(Streamable HTTP). Der MCP-Server ist eine **Connection** – wie eine Datenbank oder ein SFTP-Server –, das Tool wird mit
+der Action `mcp.call-tool` aufgerufen.
+
+#### Connection `mcp`
 
 ```yaml
-# connections/github.connection.yaml
+# connections/files.connection.yaml – Server aus npm, auf einen Ordner beschränkt
+kind: Connection
+apiVersion: runnel/v1
 type: mcp
+description: Read-only access to the archive folder
 with:
   transport: stdio
   command: npx
-  args: ["-y", "@modelcontextprotocol/server-github@2026.12.1"]
-  env:
-    GITHUB_PERSONAL_ACCESS_TOKEN: ${secret:github-token}
-  timeout: 5m
+  args: ["-y", "@modelcontextprotocol/server-filesystem@2.5.0", "D:\\archive"]
 ```
 
 ```yaml
-# connections/tickets.connection.yaml
+# connections/erp-tools.connection.yaml – eigenes Programm im Projekt, Secret über env
+type: mcp
+with:
+  transport: stdio
+  command: tools/erp-mcp.exe          # relativ zum Projektordner
+  env:
+    ERP_TOKEN: ${secret:erp-token}
+  timeout: 2m
+```
+
+```yaml
+# connections/tickets.connection.yaml – Dienst im Netz
 type: mcp
 with:
   transport: http
@@ -474,32 +492,152 @@ with:
 ```
 
 ```yaml
-- id: issues
-  type: mcp.call-tool
-  with:
-    connection: github
-    tool: search_issues
-    arguments:
-      q: "repo:acme/erp is:open label:bug"
+# connections/graph-tools.connection.yaml – Dienst mit Anmeldung über Entra ID
+type: mcp
+with:
+  transport: http
+  url: https://mcp.contoso.com/mcp
+  auth: oauth2
+  tokenUrl: https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token
+  clientId: 6f1c…
+  clientSecret: ${secret:graph-tools-secret}
+  scope: api://contoso-mcp/.default
 ```
 
-- **Ergebnis:** `text` (Textteile zusammengefügt), `json` (`structuredContent`, falls geliefert), `content` (alle
-  Teile, Binärdaten ohne Inhalt nur mit Typ und Größe). `isError: true` lässt die Action scheitern, mit dem Text als
-  Grund.
-- **Prozess (stdio):** je Lauf und Connection ein Prozess, beim ersten Gebrauch gestartet, am Ende des Laufs beendet –
-  wie Plugins (ADR 0019), mit Prozessbaum über `internal/proc`. stderr als Log-Zeilen (begrenzt).
-- **Keine Freigabe nötig** – wie bei `shell.run` gilt: wer Projektdateien schreiben darf, darf Programme starten
-  (ADR 0023). **Vorschlag:** `runnel validate` warnt bei `npx`/`uvx`/`pipx run` ohne feste Version des Pakets, weil
-  sonst bei jedem Lauf beliebiger neuer Code geladen werden kann.
-- **HTTP:** Streamable HTTP; `auth: none | bearer | oauth2` (Client Credentials wie bei `http`); Token nur an den Host
-  von `url`.
-- **Nicht unterstützt** (abgelehnt mit klarer Meldung): Sampling (ein fremder Server darf nicht unser Modell auf unsere
-  Kosten nutzen), Elicitation, Roots. Resources und Prompts später nach Bedarf.
-- **Prüfen ohne Code:** `runnel validate` startet keinen Server; die Argumente prüft erst der Lauf gegen
-  `inputSchema`. „Test connection“ (ausdrücklich) startet den Server und listet die Tools.
+| Feld | Gilt für | Bedeutung |
+|---|---|---|
+| `transport` | beide | `stdio` oder `http`, Pflicht |
+| `command` | stdio | Programm, Pflicht; wie `program` bei `shell.run` (ADR 0023): Name über `PATH` oder Pfad relativ zum Projektordner, Variablen des Projekts erlaubt, keine Ausdrücke |
+| `args` | stdio | Argumente, je Eintrag eines, ohne Shell; Regel für Batch-Dateien wie bei `shell.run` (betrifft `npx.cmd` unter Windows) |
+| `env` | stdio | weitere Umgebungsvariablen; **einzige Stelle für Secrets** bei stdio (Argumente sind für andere Benutzer sichtbar) |
+| `workdir` | stdio | Arbeitsordner relativ zum Projektordner; Standard der Projektordner |
+| `url` | http | Adresse des MCP-Endpunkts, Pflicht; `https://`, `http://` nur an Loopback |
+| `auth` und ihre Felder | http | dieselben wie bei der Connection `http`: `none` (Standard), `bearer` (`token`), `basic` (`user`, `password`), `apiKey` (`apiKey`, `apiKeyName`; nur im Header), `oauth2` (Client Credentials: `tokenUrl`, `clientId`, `clientSecret`, `scope`) |
+| `headers` | http | weitere Header jeder Anfrage; Werte auch `${secret:…}` |
+| `timeout` | beide | längste Dauer eines Tool-Aufrufs, Standard 5m; überschreibbar in der Action |
 
-Prüfen: Test-Server in Go für stdio und HTTP; Tests für `isError`, Zeitlimit, Abbruch mitten im Aufruf, zu große
-Antwort, abgestürzten Prozess, Secret aus `env` in der Ausgabe (maskiert).
+Bewusst **nicht** in S144: `tools` (Positivliste, kommt mit S145), OAuth mit Anmeldung eines Benutzers im Browser
+(Authorization Code; für Runnel als Dienst ungeeignet), eigene Zeit für den Start (fest, siehe unten).
+
+#### Action `mcp.call-tool`
+
+```yaml
+- id: list
+  type: mcp.call-tool
+  with:
+    connection: files
+    tool: list_directory
+    arguments:
+      path: "D:\\archive\\{{ formatDate(today(), 'yyyy') }}"
+
+- id: ticket
+  type: mcp.call-tool
+  with:
+    connection: tickets
+    tool: create_ticket
+    arguments:
+      title: "Import failed: {{ run.lastError }}"
+      priority: 2                       # Zahl bleibt Zahl
+      labels: "{{ ['import', params.SOURCE] }}"   # ein Wert, der nur aus einem Ausdruck besteht, behält seinen Typ
+    timeout: 30s
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `connection` | Connection vom Typ `mcp`, Pflicht |
+| `tool` | Name des Tools, Pflicht; Variablen und Ausdrücke erlaubt |
+| `arguments` | Objekt mit den Argumenten; Werte mit `${…}` und `{{ … }}`; ein Wert, der nur aus einem Ausdruck besteht, behält seinen Typ (Zahl, Liste, Objekt) |
+| `timeout` | überschreibt `timeout` der Connection |
+
+Ergebnis `result.output`:
+
+| Teil | Inhalt |
+|---|---|
+| `text` | alle Textteile der Antwort, mit Zeilenumbruch verbunden |
+| `json` | `structuredContent`, falls der Server ihn liefert; sonst, wenn `text` genau ein JSON-Wert ist, dieser; sonst `null` |
+| `content` | alle Teile in Reihenfolge: Text mit `text`; Bild und Audio nur mit `type`, `mimeType`, `size` (ohne Daten); `resource_link` mit `uri`, `name`; eingebettete Ressource mit `uri` und `text` bzw. ohne Binärdaten |
+| `durationMs` | Dauer des Aufrufs |
+
+**Fehler** (die Action scheitert, Fehler-Links greifen):
+
+- Der Server meldet `isError: true` → Grund ist sein Text (maskiert, gekürzt auf 1.000 Zeichen):
+  `tool create_ticket of connection tickets failed: priority must be between 1 and 5`.
+- Unbekanntes Tool → mit Vorschlag aus `tools/list`: `connection files has no tool list_dir (did you mean
+  list_directory?)`.
+- Fehler des Protokolls (z. B. ungültige Argumente als JSON-RPC-Fehler `-32602`) → Meldung des Servers, maskiert.
+- Zeitlimit; Abbruch des Laufs (Runnel sendet `notifications/cancelled`).
+- Start scheitert (Programm nicht gefunden, endet vor dem Handshake, Handshake nicht in 60 s) → mit den letzten 20
+  Zeilen von stderr.
+- Antwort größer als 4 MiB → Fehler statt Kürzen (gekürztes JSON wäre falsch).
+- HTTP: 401/403 (`the MCP server refused the sign-in`), andere Statuscodes, Zertifikat, Weiterleitung.
+
+Ohne eigene Prüfung der Argumente gegen `inputSchema` in S144: das tut der Server, und seine Meldung wird
+durchgereicht. Mit S145 kennt Runnel die Schemas ohnehin für die Formulare.
+
+#### Ablauf
+
+- **Eine Sitzung je Lauf und Connection**, beim ersten Gebrauch geöffnet und am Ende des Laufs geschlossen – wie die
+  Prozesse von Plugins (ADR 0019). Aufgerufene Workflows und zusammengesetzte Actions teilen sie wie bei Plugins.
+- **stdio:** Start mit `internal/proc` im Prozessbaum (Job Object unter Windows), Handshake (`initialize`, Aushandlung der
+  Version durch das SDK) in höchstens 60 s – genug für den ersten Download über `npx`. Ende: stdin schließen, 5 s
+  warten, dann den Prozessbaum beenden. Endet der Prozess mitten im Lauf, scheitern laufende und folgende Aufrufe dieses
+  Laufs mit Exit-Code und den letzten Zeilen von stderr; kein Neustart im selben Lauf.
+- **http:** Sitzung mit `Mcp-Session-Id`, am Ende `DELETE`. Tool-Aufrufe werden **nicht** wiederholt (sie sind nicht
+  idempotent); nur der Ereignis-Strom darf sich neu verbinden (SDK).
+- **Gleichzeitige Aufrufe** (`forEach` mit `parallel`, später Agenten) teilen die Sitzung; höchstens 4 gleichzeitig je
+  Sitzung, weitere warten.
+- **stderr** des Prozesses als Log-Zeilen der Action mit Präfix (`files: …`), maskiert, je Zeile höchstens 1.000 Zeichen,
+  höchstens 100 Zeilen je Lauf, dann ein Hinweis.
+- **Fortschritt:** Runnel sendet ein `progressToken`; `notifications/progress` des Servers erscheinen als Log-Zeilen,
+  höchstens eine je Sekunde.
+- **`tools/list`** einmal je Sitzung (für die Prüfung des Namens), neu nach `notifications/tools/list_changed`.
+- **Fähigkeiten des Clients:** keine. Runnel bietet weder Roots noch Sampling noch Elicitation an; fordert ein Server sie
+  trotzdem an, bekommt er „method not found“. Sampling hieße: der fremde Server nutzt unser Modell auf unsere Kosten.
+
+#### Prüfungen ohne Lauf (`runnel validate`, Editor)
+
+`runnel validate` **startet keinen Server** und baut keine Verbindung auf.
+
+- Fehler: Felder passen nicht zu `transport` (z. B. `url` bei stdio); `command` fehlt oder ist mit Pfad nicht im
+  Projekt zu finden; `${secret:…}` außerhalb von `env`, `headers` und den Feldern der Anmeldung; Anmeldung mit `http://`
+  an einen anderen Rechner; `mcp.call-tool` mit einer Connection anderen Typs.
+- Warnungen: `http://` ohne Anmeldung an einen anderen Rechner; **Paketstarter ohne feste Version** – `npx`, `pnpm dlx`,
+  `bunx`, `uvx`, `pipx run` mit einem Paket ohne `@<version>` bzw. `==<version>`: `args installs the newest version of
+  @modelcontextprotocol/server-filesystem at every start; pin a version, e.g. @modelcontextprotocol/server-filesystem@2.5.0`.
+
+#### Test connection
+
+Startet den Server bzw. verbindet sich, führt den Handshake aus, liest `tools/list` und beendet die Sitzung:
+`reached secure-filesystem-server 2.5.0 (protocol 2026-07-28), 14 tools: read_text_file, list_directory, …`.
+Höchstens 60 s bei stdio, 15 s bei http; wie bei allen Connections nur für gespeicherte Dateien. Der Test startet ein
+Programm – das ist ausdrücklich gewollt und entspricht „Ausführen“, nicht „Öffnen“.
+
+#### Sicherheit
+
+- **Code aus dem Netz:** `npx` und ähnliche laden fremden Code und führen ihn mit den Rechten von Runnel aus (beim
+  Dienst: dessen Konto). Es gilt die Regel von `shell.run` (ADR 0023): Wer Projektdateien schreiben darf, darf
+  Programme starten – keine eigene Freigabe. Gegenmittel: Warnung bei Paketen ohne Version, Empfehlung in der Doku
+  (feste Version, besser ein geprüftes Programm im Projekt oder installiert).
+- **Umgebung:** Der Prozess erbt die Umgebung von Runnel **ohne `RUNNEL_MASTER_KEY`** und ohne die Variablen, aus
+  denen Secrets des Laufs kommen (`${env:…}` in Secret-Feldern), plus `env` der Connection.
+- **Antworten sind Daten:** Größe begrenzt (16 MiB je Nachricht im eigenen stdio-Transport, 4 MiB je Ergebnis),
+  maskiert, nie ausgeführt. Was ein Agent daraus macht, regelt S146 (Prompt-Injection).
+- **HTTP:** Anmeldung nur an den Host von `url`, Weiterleitungen werden nicht verfolgt, Zertifikat immer geprüft,
+  Body der Antworten begrenzt, Zeitlimit.
+- **Windows-Dienst:** `npx` braucht Node.js im `PATH` des Dienstkontos; die Doku empfiehlt dort ein Programm mit
+  absolutem Pfad oder im Projekt.
+- Einträge im Bedrohungsmodell: Lieferkette (Pakete aus npm/PyPI), bösartiger Server (Antworten, Anfragen an den
+  Client), Weitergabe von Secrets an den Server.
+
+#### Teilung und Prüfen
+
+| Teil | Inhalt | Prüfen |
+|---|---|---|
+| **S144a** | `internal/mcp` (Client, eigener stdio-Transport), Connection `mcp` mit `transport: stdio`, `mcp.call-tool`, Prüfungen, Test connection, Umgebung ohne `RUNNEL_MASTER_KEY` | Test-Server in Go (`internal/mcp/mcptest`, wie `plugintest`): Text, `structuredContent`, `isError`, unbekanntes Tool, Zeitlimit, Abbruch mitten im Aufruf, Absturz, zu große Nachricht und Antwort, Anfrage nach Sampling, stderr maskiert; Windows und Linux in der CI; Beispiel unter `examples/ai/` (nur `runnel validate`) |
+| **S144b** | `transport: http` mit Anmeldung, eigener `http.Client` (keine Weiterleitungen, Grenzen) | Test-Server über `httptest`: 401, 403, Weiterleitung abgelehnt, Token nur an den Host, OAuth2 mit Test-Token-Endpunkt, Sitzung beendet |
+
+Doku: Abschnitt in `docs/dev/` bzw. Referenz der Action, Konzept, CHANGELOG; neue Abhängigkeit (SDK) mit Begründung im
+PR von S144a, falls S53 sie nicht schon eingeführt hat.
 
 ### S145: MCP-Server als Plugin-Quelle
 
@@ -861,3 +999,5 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   `runnel triggers` zeigt ihn an.
 - 2026-12-21: MCP mit offiziellem Go-SDK (v1.9.1) vorgeschlagen, gekapselt in `internal/mcp`; Fortschritt nur über
   `notifications/progress` (Logging seit Spec 2026-07-28 abgekündigt).
+- 2026-12-21: S144 konkretisiert (Connection `mcp` mit stdio und HTTP, `mcp.call-tool`, Ablauf, Prüfungen,
+  Sicherheit); geteilt in S144a (stdio) und S144b (HTTP).
