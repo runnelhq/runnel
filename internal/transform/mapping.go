@@ -19,6 +19,13 @@ type Mapping interface {
 	Run(ctx context.Context, s *Stream) error
 }
 
+// Mapped is a transform that runs a mapping: the schema of the records at core.to-result
+// of its pipeline, under the names there, for the editor (S56c1); false while the
+// pipeline is not known or has no core.to-result.
+type Mapped interface {
+	MappedSchema() (record.Schema, bool)
+}
+
 // MappingCall names the pipeline of a mapping and what it gets.
 type MappingCall struct {
 	// Name is the name of the pipeline (ADR 0032).

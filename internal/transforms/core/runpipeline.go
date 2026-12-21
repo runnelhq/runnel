@@ -152,6 +152,15 @@ func (t *runPipeline) Init(ic *transform.InitContext) (record.Schema, error) {
 	return renameSchema(out, t.Output), nil
 }
 
+// MappedSchema returns the schema at core.to-result of the pipeline before the renames
+// of output (transform.Mapped).
+func (t *runPipeline) MappedSchema() (record.Schema, bool) {
+	if t.mapping == nil {
+		return record.Schema{}, false
+	}
+	return t.mapping.Output()
+}
+
 // checkClashes reports a new name that a known field has which is not renamed itself:
 // it would exist twice.
 func checkClashes(ic *transform.InitContext, list string, fields []renameField, s record.Schema, where string) {

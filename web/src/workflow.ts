@@ -160,6 +160,8 @@ export interface TransformSchemas {
   errors: RecordSchema;
   /** Records on its info link (lookup data, S23b); missing without one. */
   info?: RecordSchema;
+  /** A mapping (core.run-pipeline): records at core.to-result of its pipeline, before the renames of output (S56c1). */
+  mapped?: RecordSchema;
 }
 
 /**

@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { JoinChip } from "../../join";
 import { formatDuration, type ActionRun } from "../../run";
 import type { ActionNodeData } from "../ActionNode";
-import { BracesIcon } from "../Icons";
+import { blocksOf, useProjectFiles } from "../../files";
+import { openFile } from "../../reference";
+import { BracesIcon, ExternalIcon, PipelineIcon } from "../Icons";
 import { popoverOffset, runLook } from "./node";
 import { RenameField } from "./RenameField";
 
@@ -20,11 +22,17 @@ function Chip(props: { title: string; testId?: string; children: ReactNode }) {
   );
 }
 
-/** The chips above a node: join, forEach, copies. */
+/** The chips above a node: the pipeline of a mapping, join, forEach, copies. */
 export function NodeChips(props: { data: ActionNodeData; copies: number }) {
   const { data, copies } = props;
   return (
     <span className="absolute -top-5.5 -left-0.5 flex gap-1">
+      {data.mapped && (
+        <Chip title={`Runs the pipeline ${data.mapped}`} testId="mapped">
+          <PipelineIcon width={11} height={11} className="mr-1" />
+          {data.mapped}
+        </Chip>
+      )}
       {data.join && <JoinChip mode={data.join} />}
       {data.forEach && (
         <Chip title="Runs once for each entry of a list (forEach)" testId="for-each">
@@ -38,6 +46,32 @@ export function NodeChips(props: { data: ActionNodeData; copies: number }) {
         </Chip>
       )}
     </span>
+  );
+}
+
+/** The button in a mapping that opens its pipeline (mockup S56b); none while the pipeline is not found. */
+export function OpenMapped(props: { name: string; selected: boolean }) {
+  const files = useProjectFiles();
+  const file = blocksOf(files, "pipeline").find((b) => b.name === props.name)?.path;
+  if (!file) return null;
+  return (
+    <button
+      type="button"
+      data-testid="open-mapped"
+      title={`Open ${props.name} (double-click)`}
+      aria-label={`Open pipeline ${props.name}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        openFile(file);
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+      className={
+        "nodrag ml-auto grid size-5.5 shrink-0 cursor-pointer place-items-center rounded-sm border bg-transparent p-0 text-muted-foreground hover:bg-muted hover:text-foreground" +
+        (props.selected ? " border-border bg-background text-foreground" : " border-transparent")
+      }
+    >
+      <ExternalIcon width={13} height={13} />
+    </button>
   );
 }
 

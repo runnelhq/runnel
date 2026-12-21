@@ -206,6 +206,9 @@ export function setProjectFiles(files: Iterable<string>) {
   projectFilesListeners.forEach((l) => l(projectFiles));
 }
 
+/** The files of the project as last loaded, outside of a component (e.g. for a shortcut). */
+export const projectFilesNow = (): string[] => projectFiles;
+
 /** useProjectFiles returns the files of the project, again after each change of the tree. */
 export function useProjectFiles(): string[] {
   const [files, setFiles] = useState(projectFiles);

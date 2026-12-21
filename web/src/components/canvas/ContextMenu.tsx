@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { openFile } from "../../reference";
 import { keyHint } from "../../shortcuts";
-import { CompositeIcon, CopyIcon, CutIcon, PasteIcon, TrashIcon } from "../Icons";
+import { CompositeIcon, CopyIcon, CutIcon, PasteIcon, PipelineIcon, TrashIcon } from "../Icons";
 
 /** Context menu of the selected actions or of the free canvas (mockup E16, state "copy"). */
 export function ContextMenu(props: {
@@ -9,7 +9,7 @@ export function ContextMenu(props: {
   y: number;
   ids: string[];
   pipeline: boolean;
-  /** The file of the selected step if it is a composite action: "Open definition" (mockup E44a). */
+  /** The file of the selected step if it is a composite action: "Open definition" (mockup E44a); a mapping: "Open pipeline" (S56b). */
   definition: string | null;
   canPaste: boolean;
   onClose: () => void;
@@ -50,7 +50,9 @@ export function ContextMenu(props: {
     >
       {props.definition && (
         <>
-          {item("Open definition", keyHint("openDefinition"), <CompositeIcon width={15} height={15} />, () => openFile(props.definition!))}
+          {props.definition.endsWith(".pipeline.yaml")
+            ? item("Open pipeline", keyHint("openDefinition"), <PipelineIcon width={15} height={15} />, () => openFile(props.definition!))
+            : item("Open definition", keyHint("openDefinition"), <CompositeIcon width={15} height={15} />, () => openFile(props.definition!))}
           <hr className="mx-0 my-1 border-0 border-t border-border" />
         </>
       )}
