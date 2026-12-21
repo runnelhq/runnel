@@ -129,6 +129,16 @@ func (a *downloadAction) targets(ctx context.Context, s *session) ([]pair, error
 		return nil, fmt.Errorf("nothing on the server matches %q", a.Source)
 	}
 	target := paths.Resolve(ctx, a.Target)
+	// With a wildcard or a target ending in a separator, the names of the server become
+	// local names: check them before asking the server again (a server may not find an
+	// entry whose name it lists, e.g. "..\x" on a server that cleans paths).
+	if fileops.HasWildcard(a.Source) || file.EndsWithSeparator(a.Target) {
+		for _, src := range sources {
+			if name := path.Base(src); !localName(name) {
+				return nil, fmt.Errorf("cannot download %q: %q is not allowed as a local file name", src, name)
+			}
+		}
+	}
 	infos := make([]fs.FileInfo, len(sources))
 	for i, src := range sources {
 		if infos[i], err = s.Stat(src); err != nil {

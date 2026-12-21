@@ -214,6 +214,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **`transfer.download` mit unsicheren Namen:** Bei einem Platzhalter in `source` oder einem Ziel mit `/` am Ende
+  prüft die Action die Namen vom Server jetzt, bevor sie den Server erneut fragt. Ein Name wie `..\evil.txt` meldet
+  damit immer „is not allowed as a local file name“, auch bei Servern, die solche Pfade selbst bereinigen (bisher
+  „disappeared from the server“).
 - **Tabelle im Tab „Data“:** Ist die Ausgabe eines Schritts selbst eine Liste von Objekten, nennt die Tabelle jetzt
   `output` und die Pfade der Zellen `results.<id>.output[2].<feld>` statt `output[""][2].<feld>`; „Copy path“ und
   „{{ }}“ kopieren damit einen Pfad, der im Ausdruck funktioniert (#779).
