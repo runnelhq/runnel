@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { ProjectInfo } from "../../api";
 import { deriveLinks, fetchLinks, type LinkResults } from "../../links";
-import { loadRunSettings, StartError, structureSignature, useRun, type RunSettings, type RunView } from "../../run";
+import { mappingRunDetail } from "../../mapping";
+import { loadRunSettings, StartError, structureSignature, useRun, type MappingOf, type RunSettings, type RunView } from "../../run";
 import { fetchRun } from "../../runs";
 import { fetchSteps } from "../../stepdata";
 import type { TrySource } from "../../tryit";
@@ -29,7 +30,7 @@ export function useFileRun(opts: {
   schemas: Validation["schemas"];
   selection: Selection;
   setSelection: Setter<Selection>;
-  showRun?: { id: string; seq: number } | null;
+  showRun?: { id: string; seq: number; mapping?: MappingOf } | null;
   onRun: (run: RunView | null) => void;
   docRef: RefObject<Doc | null>;
   flushTyping: RefObject<(() => void) | null>;
@@ -71,10 +72,14 @@ export function useFileRun(opts: {
   // "Open on canvas" in the list of runs: once the graph is there, the stored run is loaded.
   const shownRequest = useRef(0);
   const openHistoryRun = useCallback(
-    async (id: string) => {
+    async (id: string, mapping?: MappingOf) => {
       if (!graph) return;
       try {
-        showHistoryRun(await fetchRun(id), graph);
+        const d = await fetchRun(id);
+        // The run of a mapping (mockup S56b, state inner): the run of its pipeline, taken from the transform.
+        const shown = mapping ? mappingRunDetail(d, mapping.action) : d;
+        if (!shown) throw new Error(`transform ${mapping!.action} has no run of a pipeline`);
+        showHistoryRun(shown, graph, mapping);
         setBottomTab("log");
         setEditError(null);
       } catch (err) {
@@ -87,7 +92,7 @@ export function useFileRun(opts: {
     const req = showRun;
     if (!req || !graph || shownRequest.current === req.seq) return;
     shownRequest.current = req.seq;
-    void openHistoryRun(req.id);
+    void openHistoryRun(req.id, req.mapping);
   }, [showRun, graph, openHistoryRun]);
   useEffect(() => {
     if (active) onRun(run);

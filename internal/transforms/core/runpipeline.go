@@ -8,6 +8,7 @@ import (
 	"maps"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/expr"
@@ -47,6 +48,8 @@ type runPipeline struct {
 	outNames        map[string]string
 	mapping         transform.Mapping
 	inWarn, outWarn sync.Once
+	// ran is the last run of the pipeline (transform.Mapped).
+	ran atomic.Pointer[transform.MappingRun]
 }
 
 type renameField struct {
@@ -236,5 +239,12 @@ func (t *runPipeline) Process(ctx context.Context, in <-chan transform.Batch, ou
 			return out.Emit(r)
 		}
 	}
-	return t.mapping.Run(ctx, s)
+	run, err := t.mapping.Run(ctx, s)
+	if run != nil {
+		t.ran.Store(run)
+	}
+	return err
 }
+
+// MappingRun returns the last run of the pipeline (transform.Mapped).
+func (t *runPipeline) MappingRun() *transform.MappingRun { return t.ran.Load() }

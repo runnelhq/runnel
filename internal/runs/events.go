@@ -9,6 +9,7 @@ import (
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/history"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/transform"
 )
 
 // pipelineKinds maps the events of a pipeline to those of a workflow: transforms are
@@ -31,7 +32,15 @@ func (m *Manager) recordPipeline(id string, pe pipeline.Event) {
 		c := pe.Counts
 		counts = &c
 	}
-	m.apply(id, we, counts, pe.LinkRows)
+	m.apply(id, we, transformEnd{counts: counts, rows: pe.LinkRows, mapping: pe.Mapping})
+}
+
+// transformEnd is what a transform of a pipeline reports when it has finished: its counts,
+// those of its outgoing links and the run of the pipeline of a mapping (S56c2).
+type transformEnd struct {
+	counts  *pipeline.Counts
+	rows    map[int]int64
+	mapping *transform.MappingRun
 }
 
 // prune drops the oldest finished runs beyond MaxRuns, and those of http triggers
@@ -109,11 +118,12 @@ func (m *Manager) ended(e *entry) bool {
 }
 
 // record applies an event of the engine to the run state and publishes it.
-func (m *Manager) record(id string, we workflow.Event) { m.apply(id, we, nil, nil) }
+func (m *Manager) record(id string, we workflow.Event) { m.apply(id, we, transformEnd{}) }
 
-// apply applies an event to the run state and publishes it; counts and rows are those
-// of a finished transform of a pipeline.
-func (m *Manager) apply(id string, we workflow.Event, counts *pipeline.Counts, rows map[int]int64) {
+// apply applies an event to the run state and publishes it; f is what a finished
+// transform of a pipeline reports.
+func (m *Manager) apply(id string, we workflow.Event, f transformEnd) {
+	counts, rows := f.counts, f.rows
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e := m.runs[id]
@@ -149,12 +159,12 @@ func (m *Manager) apply(id string, we workflow.Event, counts *pipeline.Counts, r
 				a.Status = workflow.Skipped
 				ev.Status = workflow.Skipped
 			}
-			a.Counts = counts
+			a.Counts, a.Mapping = counts, f.mapping
 			if m.recording(e) {
 				m.rec.send(recOp{kind: recNode, run: Run{ID: id}, index: slices.Index(e.actions, a), node: *a})
 			}
 		}
-		ev.Counts, ev.LinkRows = counts, rows
+		ev.Counts, ev.LinkRows, ev.Mapping = counts, rows, f.mapping
 		for li, n := range rows {
 			if li >= 0 && li < len(e.run.LinkRows) {
 				e.run.LinkRows[li] = n

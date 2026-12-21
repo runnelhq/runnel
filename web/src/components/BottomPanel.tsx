@@ -414,7 +414,9 @@ function LogView(props: {
     return () => clearInterval(t);
   }, [running]);
 
-  const lines = (run?.log ?? []).map((l, i) => ({ ...l, i })).filter((l) => debug || l.level !== "debug");
+  // The run of a mapping shows all lines of its pipeline, most of them debug (mockup S56b, state inner).
+  const mapping = run?.history?.mapping;
+  const lines = (run?.log ?? []).map((l, i) => ({ ...l, i })).filter((l) => debug || !!mapping || l.level !== "debug");
   useLayoutEffect(() => {
     if (atEnd.current && box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [lines.length]);
@@ -453,13 +455,17 @@ function LogView(props: {
         </span>
         <span className="truncate font-mono text-2xs" title={run.id}>
           {run.id.slice(0, 12)} · {run.workflow}
-          {run.environment ? ` · ${run.environment}` : ""}
+          {mapping ? ` in ${mapping.action} of ${mapping.run.slice(0, 12)}` : run.environment ? ` · ${run.environment}` : ""}
         </span>
         <span className="flex-1" />
-        <label className="inline-flex cursor-pointer items-center gap-1.5">
-          <input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} className="size-3.5 accent-primary" />
-          Debug
-        </label>
+        {mapping ? (
+          <span className="text-2xs">Only the lines of this pipeline</span>
+        ) : (
+          <label className="inline-flex cursor-pointer items-center gap-1.5">
+            <input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} className="size-3.5 accent-primary" />
+            Debug
+          </label>
+        )}
       </div>
       <div
         ref={box}

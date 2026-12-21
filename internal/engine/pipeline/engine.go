@@ -92,17 +92,9 @@ const (
 	Cancelled Status = "cancelled"
 )
 
-// Counts are the numbers of records of a transform.
-type Counts struct {
-	// Read is the number of records the transform received.
-	Read int64 `json:"read"`
-	// Written is the number of records the transform passed on.
-	Written int64 `json:"written"`
-	// Errors is the number of records the transform passed to its error links.
-	Errors int64 `json:"errors,omitempty"`
-	// Info is the number of records the transform received over its info link (S23b).
-	Info int64 `json:"info,omitempty"`
-}
+// Counts are the numbers of records of a transform (transform.Counts, so that a
+// mapping can report those of its pipeline).
+type Counts = transform.Counts
 
 // Result is the outcome of a run.
 type Result struct {
@@ -147,6 +139,9 @@ type Event struct {
 	Err           error         // TransformFinished, RunFinished
 	Duration      time.Duration // TransformFinished, RunFinished
 	Counts        Counts        // TransformFinished
+	// Mapping is the run of the pipeline of a mapping (core.run-pipeline; S56c2), when
+	// the transform ran it (TransformFinished).
+	Mapping *transform.MappingRun
 	// LinkRows are the numbers of records passed over the outgoing links of the
 	// transform, by link index (TransformFinished).
 	LinkRows map[int]int64

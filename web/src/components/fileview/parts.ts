@@ -1,7 +1,7 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import type { ProjectInfo } from "../../api";
 import type { CallView } from "../../calls";
-import type { RunView } from "../../run";
+import type { MappingOf, RunView } from "../../run";
 import type { CallRef } from "../../stepdata";
 import type { Problem, Workflow } from "../../workflow";
 import type { BottomTab } from "../BottomPanel";
@@ -49,7 +49,7 @@ export interface FileViewProps {
   /** Variables used but not set for this environment (E18b): a warning badge. */
   variableWarning?: { count: number; text: string } | null;
   /** A run of the run history to show on the canvas (S26e2); seq changes with every request. */
-  showRun?: { id: string; seq: number } | null;
+  showRun?: { id: string; seq: number; mapping?: MappingOf } | null;
   /** A call of this composite action in a run to show on its canvas (mockup E44a, state inner); seq changes with every request. */
   showCall?: (CallView & { seq: number }) | null;
   /** Opens the list of runs filtered by this file. */

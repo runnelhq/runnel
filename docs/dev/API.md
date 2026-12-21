@@ -381,6 +381,19 @@ die Felder `workflow`, `started` und `finished` (auch je Action). Bei einem Pipe
 der Transform davor beendet ist. Das Ereignis `action.finished` eines Transforms trägt `counts` und `linkRows` seiner
 ausgehenden Links (`{ "1": 2, "2": 2 }`).
 
+Seit S56c2 trägt ein beendetes Mapping (`core.run-pipeline`, ADR 0021) in `actions` und im Ereignis `action.finished`
+zusätzlich `mapping`: den Lauf seiner Pipeline mit `pipeline` (Name), `runId` (eigene Lauf-ID, wie im Log), `status`,
+`durationMs`, `transforms` (die beendeten Transforms in der Reihenfolge der Pipeline, je `id`, `type`, `status`,
+`durationMs`, `error` und `counts`) und `linkRows` (Datensätze je Link der Pipeline). Die Zeilen ihres Logs stehen
+beim Mapping mit `<pipeline>/<transform>: ` davor.
+
+```json
+"mapping": { "pipeline": "clean-city", "runId": "01MABKQ8B6SS…", "status": "succeeded", "durationMs": 1,
+  "transforms": [{ "id": "in", "type": "core.from-result", "status": "succeeded", "durationMs": 0,
+                   "counts": { "read": 0, "written": 4 } }, …],
+  "linkRows": [4, 4] }
+```
+
 Läufe liegen **nur im Speicher**: die letzten 100, dazu die letzten 100 von HTTP-Triggern (seit S38b2; Läufe mit
 `history: errors` nur, wenn sie gescheitert sind, mit `history: none` gar nicht), laufende werden nie verworfen. Beim Beenden des Servers (Strg+C)
 werden laufende Läufe abgebrochen. Die dauerhafte Historie folgt mit S26 (zurückgestellt, siehe Backlog der Roadmap), ohne dass sich diese API ändert.

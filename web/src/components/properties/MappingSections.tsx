@@ -1,10 +1,11 @@
-import type { Schema } from "../../catalog";
+import { tileColor, useCatalog, type Schema } from "../../catalog";
 import { blockLabel, blocksOf, useProjectFiles } from "../../files";
-import { outgoingOrigins, renamesOf } from "../../mapping";
+import { countsArrow, openMappingRun, outgoingOrigins, renamesOf } from "../../mapping";
 import { openFile } from "../../reference";
 import type { KeyValue, Problem, TransformSchemas } from "../../workflow";
 import { ListField, type ListContext } from "../ListField";
-import { ExternalIcon } from "../Icons";
+import type { RunView } from "../../run";
+import { ActionIcon, ExternalIcon } from "../Icons";
 import { Field, inputClass, Section } from "./controls";
 import { FieldList, NoFields } from "./FieldList";
 import { splitProblems } from "./fieldModel";
@@ -156,5 +157,50 @@ export function MappingParts(props: {
       {side("output")}
       <OutgoingFields schemas={props.schemas} output={props.with?.output} pipeline={name} />
     </>
+  );
+}
+
+/**
+ * The transforms of the pipeline of a mapping in the last run, with their counts (mockup S56b, state run), and "Open
+ * <pipeline> with these counts".
+ */
+export function InsideMapping(props: { run?: RunView | null; id: string; path?: string }) {
+  const catalog = useCatalog("pipeline");
+  const files = useProjectFiles();
+  const m = props.run?.actions[props.id]?.mapping;
+  if (!m || !props.run) return null;
+  const file = blocksOf(files, "pipeline").find((b) => b.name === m.pipeline)?.path;
+  const outer = props.run.history?.mapping ? null : props.run.id;
+  return (
+    <Section title={`Inside ${m.pipeline}`} summary="read → written">
+      <div data-testid="inside-mapping" className="mx-4 mt-0 mb-3 rounded-md border border-border text-xs">
+        {m.transforms.map((t) => {
+          const d = catalog.get(t.type);
+          return (
+            <div key={t.id} role="row" className="flex h-7.5 items-center gap-2 border-b border-border px-2.5">
+              <span
+                className="grid size-5 shrink-0 place-items-center rounded-sm"
+                style={d ? { background: tileColor(d), color: "var(--rn-tiefe-0)" } : { background: "var(--rn-tiefe-300)", color: "var(--rn-tiefe-800)" }}
+              >
+                <ActionIcon type={t.type} known={!!d} width={13} height={13} />
+              </span>
+              <span className="min-w-0 flex-1 truncate font-mono">{t.id}</span>
+              {t.status === "failed" && <span className="text-destructive">✖</span>}
+              <span className="font-mono text-2xs text-muted-foreground tabular-nums">{countsArrow(t.counts)}</span>
+            </div>
+          );
+        })}
+        {file && outer && props.path && (
+          <button
+            type="button"
+            onClick={() => openMappingRun(file, { run: outer, path: props.path!, action: props.id })}
+            className="flex h-7.5 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2.5 text-xs text-primary"
+          >
+            <ExternalIcon width={12} height={12} />
+            Open {m.pipeline} with these counts
+          </button>
+        )}
+      </div>
+    </Section>
   );
 }

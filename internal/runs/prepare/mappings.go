@@ -48,13 +48,16 @@ func (spec PipelineSpec) mappings(envName string) transform.Mappings {
 		m := &mapping{}
 		p, err := Pipeline(PipelineSpec{
 			Name: t.Path, File: filepath.FromSlash(t.File), Data: t.Data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
-			Registry: spec.Registry, Observer: forwardPipeline(m.log), Secrets: spec.Secrets, TriggerRun: spec.TriggerRun,
+			Registry: spec.Registry, Observer: m.observe(forwardPipeline(m.log)), Secrets: spec.Secrets, TriggerRun: spec.TriggerRun,
 			blocks: spec.blocks, chain: t.Chain, callerSchema: &call.In,
 		})
 		if err != nil {
 			return nil, check.MappingError(t.Name, err)
 		}
 		m.name, m.runner = t.Name, p.Runner
+		for _, tr := range p.Pipeline.Transforms {
+			m.order = append(m.order, tr.ID)
+		}
 		if t.ToResult != "" {
 			m.out, m.ok = p.Runner.Schema(t.ToResult)
 		}
@@ -70,6 +73,27 @@ type mapping struct {
 	ok     bool
 	// logTo is the log of the transform, set by Run.
 	logTo func(level slog.Level, msg string)
+	// finished are the transforms of the run that have finished (S56c2); the engine
+	// reports them one at a time.
+	finished map[string]transform.MappedTransform
+	// order are the ids of the transforms of the pipeline in its file.
+	order []string
+}
+
+// observe records the transforms that finish in the run, then passes each event on.
+func (m *mapping) observe(next func(pipeline.Event)) func(pipeline.Event) {
+	return func(e pipeline.Event) {
+		if e.Kind == pipeline.TransformFinished {
+			t := transform.MappedTransform{ID: e.TransformID, Type: e.TransformType, Status: string(e.Status), DurationMs: e.Duration.Milliseconds(), Counts: e.Counts}
+			if e.Err != nil {
+				t.Error = e.Err.Error()
+			}
+			m.finished[e.TransformID] = t
+		}
+		if next != nil {
+			next(e)
+		}
+	}
 }
 
 func (m *mapping) Output() (record.Schema, bool) { return m.out, m.ok }
@@ -81,16 +105,23 @@ func (m *mapping) log(level slog.Level, msg string) {
 	}
 }
 
-func (m *mapping) Run(ctx context.Context, s *transform.Stream) error {
-	m.logTo = s.Log
+func (m *mapping) Run(ctx context.Context, s *transform.Stream) (*transform.MappingRun, error) {
+	m.logTo, m.finished = s.Log, map[string]transform.MappedTransform{}
 	res := m.runner.RunStream(ctx, s)
-	switch res.Status {
-	case pipeline.Succeeded:
-		return nil
-	case pipeline.Cancelled:
-		if err := ctx.Err(); err != nil {
-			return err
+	run := &transform.MappingRun{Pipeline: m.name, RunID: res.RunID, Status: string(res.Status), DurationMs: res.Duration.Milliseconds(),
+		LinkRows: res.LinkRows}
+	for _, id := range m.order {
+		if t, ok := m.finished[id]; ok {
+			run.Transforms = append(run.Transforms, t)
 		}
 	}
-	return fmt.Errorf("pipeline %s failed: %w", m.name, res.Err)
+	switch res.Status {
+	case pipeline.Succeeded:
+		return run, nil
+	case pipeline.Cancelled:
+		if err := ctx.Err(); err != nil {
+			return run, err
+		}
+	}
+	return run, fmt.Errorf("pipeline %s failed: %w", m.name, res.Err)
 }

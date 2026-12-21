@@ -15,7 +15,7 @@ import { LastRun } from "./properties/RunResults";
 import { FieldsSection, IdField, IncomingFields, LookupData, OpenHelp } from "./properties/ActionSections";
 import { PipelineProperties, WorkflowProperties } from "./properties/FileProperties";
 import { CompositeHead } from "./properties/CompositeHead";
-import { MappingParts, PipelinePick } from "./properties/MappingSections";
+import { InsideMapping, MappingParts, PipelinePick } from "./properties/MappingSections";
 import { mappingType } from "../mapping";
 import { usePropertiesWidth } from "../panels";
 import { ResizeHandle } from "./Splitter";
@@ -184,6 +184,7 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
     <div data-testid="properties">
       <ActionHead {...props} action={action} d={d} pipeline={pipeline} blocked={blocked} />
       <LastRun {...props} id={action.id} />
+      {mapping && <InsideMapping run={props.run} id={action.id} path={props.path} />}
       <ProblemList problems={rest} />
       <IdField id={action.id} taken={ids} onRename={(to) => props.onRename(action.id, to)} problems={at("id")} />
       {!pipeline && (

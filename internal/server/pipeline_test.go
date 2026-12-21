@@ -142,6 +142,45 @@ links:
 	expect(t, rec, http.StatusUnprocessableEntity, "the pipeline cannot be started")
 }
 
+// A mapping reports the run of its pipeline with the counts of its transforms (S56c2).
+func TestRunPipelineMapping(t *testing.T) {
+	s := pipelineServer(t)
+	writeFile(t, filepath.Join(s.proj.Dir, "pipelines", "evens.pipeline.yaml"), `kind: Pipeline
+apiVersion: runnel/v1
+transforms:
+  - { id: in, type: core.from-result }
+  - { id: even, type: core.filter, with: { condition: "{{ record.n % 2 == 0 }}" } }
+  - { id: out, type: core.to-result }
+links:
+  - { from: in, to: even }
+  - { from: even, to: out }
+`)
+	writeFile(t, filepath.Join(s.proj.Dir, "pipelines", "outer.pipeline.yaml"), `kind: Pipeline
+apiVersion: runnel/v1
+transforms:
+  - { id: gen, type: core.generate-rows, with: { count: 10, numberField: n } }
+  - { id: map, type: core.run-pipeline, with: { pipeline: evens } }
+  - { id: end, type: core.dummy }
+links:
+  - { from: gen, to: map }
+  - { from: map, to: end }
+`)
+	run := startRun(t, s, `{"path": "pipelines/outer.pipeline.yaml"}`)
+	d := waitRun(t, s, run.ID, func(d runs.Detail) bool { return d.Status != runs.StatusRunning })
+	if d.Status != "succeeded" || len(d.Actions) != 3 {
+		t.Fatalf("run %+v, actions %+v", d.Run, d.Actions)
+	}
+	m := d.Actions[1].Mapping
+	if m == nil || m.Pipeline != "evens" || m.Status != "succeeded" || m.RunID == "" || m.RunID == run.ID ||
+		len(m.Transforms) != 3 || m.Transforms[1].ID != "even" || m.Transforms[1].Type != "core.filter" ||
+		m.Transforms[1].Counts != (pipeline.Counts{Read: 10, Written: 5}) || m.Transforms[2].Status != "succeeded" || fmt.Sprint(m.LinkRows) != "[10 5]" {
+		t.Fatalf("mapping %+v", m)
+	}
+	if d.Actions[0].Mapping != nil || d.Actions[2].Mapping != nil {
+		t.Errorf("other transforms report a mapping: %+v", d.Actions)
+	}
+}
+
 // Renaming a transform on the canvas also changes the fields of other transforms that
 // name it, taken from their schemas (format runnel-target).
 func TestEditPipelineRenameTargets(t *testing.T) {

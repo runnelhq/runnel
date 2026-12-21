@@ -197,6 +197,6 @@ type staticMapping struct {
 
 func (m staticMapping) Output() (record.Schema, bool) { return m.out, m.ok }
 
-func (staticMapping) Run(context.Context, *transform.Stream) error {
-	return errors.New("running pipelines is not available here")
+func (staticMapping) Run(context.Context, *transform.Stream) (*transform.MappingRun, error) {
+	return nil, errors.New("running pipelines is not available here")
 }
