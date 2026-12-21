@@ -20,7 +20,7 @@ Typische Fälle:
 | Eingangsmail klassifizieren und an den richtigen Workflow geben | `ai.chat` mit `schema`, Links mit Bedingung |
 | Freitext in Datensätzen anreichern (Kategorie, Stimmung, Felder aus Text) | `ai.chat` als Transform |
 | Workflows aus Claude Desktop, Claude Code oder anderen Assistenten starten | MCP-Server (`runnel mcp`) |
-| Werkzeuge anderer Anbieter (GitHub, Jira, Datenbanken) in Workflows nutzen | MCP-Client (`mcp.call-tool`, `mcp-<connection>.*`) |
+| Werkzeuge anderer Anbieter (GitHub, Jira, Datenbanken) in Workflows nutzen | MCP-Client (`mcp.call-tool`) |
 | Anfrage bearbeiten, die mehrere Schritte und Nachschlagen braucht | `ai.agent` mit Workflows als Werkzeugen |
 | Fragen zu eigenen Dokumenten beantworten | RAG: `ai.chunk`, `ai.embed`, pgvector, `ai.chat` |
 | Interner Chat für Mitarbeitende („Wo steht Auftrag 4711?“) | Chat-Trigger mit `ai.agent` |
@@ -516,7 +516,7 @@ with:
 | `headers` | http | weitere Header jeder Anfrage; Werte auch `${secret:…}` |
 | `timeout` | beide | längste Dauer eines Tool-Aufrufs, Standard 5m; überschreibbar in der Action |
 
-Bewusst **nicht** in S144: `tools` (Positivliste, kommt mit S145), OAuth mit Anmeldung eines Benutzers im Browser
+Bewusst **nicht** in S144: eine Positivliste `tools` (nicht nötig, siehe S145), OAuth mit Anmeldung eines Benutzers im Browser
 (Authorization Code; für Runnel als Dienst ungeeignet), eigene Zeit für den Start (fest, siehe unten).
 
 #### Action `mcp.call-tool`
@@ -572,7 +572,7 @@ Ergebnis `result.output`:
 - HTTP: 401/403 (`the MCP server refused the sign-in`), andere Statuscodes, Zertifikat, Weiterleitung.
 
 Ohne eigene Prüfung der Argumente gegen `inputSchema` in S144: das tut der Server, und seine Meldung wird
-durchgereicht. Mit S145 kennt Runnel die Schemas ohnehin für die Formulare.
+durchgereicht. Mit S145 prüft der Editor gegen die geladenen Schemas.
 
 #### Ablauf
 
@@ -639,32 +639,116 @@ Programm – das ist ausdrücklich gewollt und entspricht „Ausführen“, nich
 Doku: Abschnitt in `docs/dev/` bzw. Referenz der Action, Konzept, CHANGELOG; neue Abhängigkeit (SDK) mit Begründung im
 PR von S144a, falls S53 sie nicht schon eingeführt hat.
 
-### S145: MCP-Server als Plugin-Quelle
+### S145: Tools eines MCP-Servers im Editor
 
-Issue [#831](https://github.com/runnelhq/runnel/issues/831).
+Issue [#831](https://github.com/runnelhq/runnel/issues/831). Bis 2026-12-21 „MCP-Server als Plugin-Quelle“; nach
+Prüfung der Notwendigkeit (unten) **Vorschlag:** keine eigenen Typen je Tool, sondern Auswahl und Formular für
+`mcp.call-tool` im Editor. Weicht von ADR 0012 Abschnitt 4 („Plugin-Quelle“) ab – festzuhalten in der ADR „MCP“.
 
-Die Tools einer MCP-Connection erscheinen als Action-Typen `mcp-<connection>.<tool>` (ADR 0013), mit Formular aus dem
-`inputSchema`:
+#### Prüfung der Notwendigkeit
 
-```yaml
-- id: issues
-  type: mcp-github.search-issues
-  with:
-    q: "repo:acme/erp is:open label:bug"
+ADR 0012 sah vor, dass die Tools einer MCP-Connection als eigene Actions `mcp-<connection>.<tool>` in der Palette
+erscheinen. Seit S144 kann jeder Workflow jedes Tool mit `mcp.call-tool` aufrufen. Was eigene Typen **zusätzlich**
+bringen würden, und was sie kosten:
+
+| Nutzen eigener Typen | Gibt es auch ohne sie? |
+|---|---|
+| Tools in der Palette finden | Auswahlliste der Tools im Formular von `mcp.call-tool`, nach „Load tools“ |
+| Formular aus `inputSchema` | dasselbe Formular unter `arguments` |
+| Kürzeres YAML (`with:` statt `tool:` + `arguments:`) | nein – zwei Zeilen mehr je Aufruf |
+| Prüfung der Argumente vor dem Lauf | im Editor gegen die geladenen Schemas; `runnel validate` bleibt ohne Server |
+
+| Kosten eigener Typen |
+|---|
+| **Typnamen hängen am Namen der Connection:** Umbenennen der Connection ändert alle Typen und bricht Workflows; ein Namensraum je Connection widerspricht dem Gedanken, dass ein Namensraum einem Anbieter gehört (ADR 0013) |
+| **Typen, die erst nach dem Start eines Programms existieren:** Katalog, Prüfung und Editor bräuchten einen Zwischenspeicher, sonst sind Workflows ohne laufenden Server „ungültig“; Warnungen und veraltete Stände müssten erklärt werden |
+| **Umsetzung der Namen** (`list_directory` → `list-directory`), Kollisionen, Abweichung zwischen Datei und Server |
+| **Stabilität (ADR 0029):** Typnamen sind Zusagen; hier bestimmt sie ein fremder Server, der Tools jederzeit umbenennen kann |
+| Sonderfälle in Katalog, `runnel catalog`, Vertragstest, Formularen und Tests (`reach`, Mocks je Typ) |
+
+**Vergleich mit anderen Werkzeugen** (Recherche 2026-12-21):
+
+| Werkzeug | Tools in Workflows | Tools für Agenten |
+|---|---|---|
+| n8n | **ein** Knoten „MCP Client“: Tool aus einer Liste, die vom Server geholt wird; Argumente als Formular je Parameter („Manual“) oder als JSON | eigener Knoten „MCP Client Tool“ am Agenten: alle Tools, ausgewählte oder alle außer ausgewählten |
+| Make | **ein** Modul „MCP Client“ in Szenarien | „Call a tool“ als Werkzeug des Agenten |
+| Zapier | **eine** Action „Run tool“ (und „Run Read-Only Tool“) von „MCP Client by Zapier“, nur Remote-Server | – |
+| Kestra | – | MCP-Clients (stdio, HTTP, Docker) nur als Werkzeuge der Task `AIAgent` |
+| Copilot Studio | – | Tools eines MCP-Servers erscheinen automatisch als Werkzeuge des Agenten |
+
+Kein Werkzeug macht aus jedem MCP-Tool einen eigenen Baustein der Palette. Üblich ist **ein** allgemeiner Baustein mit
+Auswahl des Tools und Formular aus dem Schema – also `mcp.call-tool` mit guter Unterstützung im Editor – und für Agenten
+eine Auswahl der Tools (bei Runnel: `tools` unter `mcp:` in `ai.agent`, S146).
+
+**Ergebnis:** Eigene Typen sind nicht nötig. Der Nutzen lässt sich im Editor fast vollständig ohne ihre Kosten
+erreichen. Der Namensraum `mcp-<connection>` bleibt reserviert (ADR 0013), wird aber nicht genutzt; additiv nachrüstbar,
+falls sich Bedarf zeigt. Eine Positivliste `tools` in der Connection entfällt ebenfalls: `mcp.call-tool` nennt das Tool
+ausdrücklich, ein Agent hat seine eigene Liste.
+
+#### Inhalt
+
+**Tools laden (Server und CLI).**
+
+```text
+GET /api/v1/connections/{name}/mcp-tools        # startet bzw. verbindet, listet, beendet
+runnel mcp tools <connection> [projekt] [--json]
 ```
 
-- **Woher kennt Runnel die Tools, ohne den Server zu starten?** **Vorschlag:** Zwischenspeicher im Datenordner (nicht
-  im Projekt, wie die Freigaben der Plugins), geschrieben nur auf ausdrücklichen Wunsch: „Load tools“ an der
-  Connection im Editor oder `runnel mcp tools <connection> [projekt]`. Öffnen, Prüfen und Katalog lesen nur den
-  Zwischenspeicher. Fehlt er, meldet `runnel validate` eine **Warnung** (`tools of connection github are not loaded;
-  run runnel mcp tools github`), und der Lauf prüft gegen die Liste, die der Server dann liefert.
-- **Positivliste** `tools: [search_issues, get_issue]` in der Connection (optional): nur diese werden zu Typen.
-- **Namen:** Tool-Namen werden zu Typnamen (klein, `_` und Leerzeichen → `-`); zwei Tools mit demselben Typnamen sind
-  ein Fehler. `mcp-<connection>` folgt den Regeln für Namensräume; der Name der Connection muss dazu passen.
-- `mcp-<connection>.*` ist gleichwertig zu `mcp.call-tool` und nur eine bequemere Form.
+```json
+{
+  "server": { "name": "secure-filesystem-server", "version": "2.5.0", "protocol": "2026-07-28" },
+  "tools": [
+    {
+      "name": "list_directory",
+      "title": "List Directory",
+      "description": "Get a detailed listing of all files and directories in a specified path …",
+      "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] },
+      "readOnly": true
+    }
+  ],
+  "loadedAt": "2026-12-21T10:15:00Z"
+}
+```
 
-Prüfen: Test-Server aus S144; Katalog, Formular-Schema, Prüfung der Argumente, veralteter Zwischenspeicher (Tool
-entfernt → Fehler im Lauf mit Hinweis auf „Load tools“).
+- Nur auf ausdrücklichen Wunsch („Load tools“ bzw. der Befehl) – wie „Test connection“: nur gespeicherte Connections,
+  aufgelöst wie für einen Lauf, höchstens 60 s (stdio) bzw. 15 s (http), höchstens ein Abruf je Connection gleichzeitig.
+- Ergebnis im Speicher des Servers je Connection, bis die Datei der Connection sich ändert oder neu geladen wird; **nicht**
+  im Projekt und nicht im Datenordner (keine veralteten Stände zwischen Sitzungen).
+- Grenzen: höchstens 1.000 Tools, je Beschreibung 4.000 Zeichen und je Schema 256 KiB (darüber gekürzt bzw. ohne Schema
+  mit Hinweis).
+- `runnel mcp tools` zeigt dasselbe in der Konsole – hilfreich ohne Editor und für KI-Assistenten, die YAML schreiben.
+
+**Editor (nach Mockup E51a).** Im Formular von `mcp.call-tool`:
+
+- `tool` als Auswahlliste nach „Load tools“ (Name, Titel, Beschreibung, Hinweis „read-only“); freie Eingabe bleibt
+  möglich, z. B. für Ausdrücke oder ohne geladene Tools.
+- `arguments` als **Formular aus `inputSchema`** (Pflichtfelder, `enum` als Auswahl, Zahlen, Wahrheitswerte, Texte; jedes
+  Feld auch als Ausdruck), umschaltbar auf YAML/JSON. Verschachtelte Objekte und Listen ab der zweiten Ebene sowie
+  Schemas mit `oneOf`/`anyOf` zeigen das Formular nicht, sondern YAML/JSON – wie n8n mit „Manual“ und „JSON“.
+- Hinweise im Panel „Problems“ gegen das geladene Schema: Pflichtargument fehlt, unbekanntes Argument, falscher Typ
+  bei festen Werten, unbekanntes Tool. Ohne geladene Tools keine Hinweise.
+- Dieselbe Liste dient später der Auswahl unter `mcp:` in `ai.agent` (S146, E50).
+
+**Nicht im Inhalt:** eigene Typen je Tool, Positivliste in der Connection, Zwischenspeicher auf der Platte, Prüfung
+gegen Schemas in `runnel validate`.
+
+#### Sicherheit
+
+- „Load tools“ startet ein Programm bzw. verbindet sich – gleiche Regeln wie „Test connection“ (ausdrücklich, nur
+  gespeicherte Connections, Zeitgrenze).
+- Namen, Titel, Beschreibungen und Schemas kommen vom fremden Server: im Editor **nur als Text** dargestellt (kein HTML,
+  kein Markdown mit Links), gekürzt; das Formular folgt nur der unterstützten Teilmenge des Schemas, Tiefe begrenzt.
+- Die API gibt nichts aus der Connection zurück (keine Secrets), nur die Antwort des Servers, maskiert.
+
+#### Teilung und Prüfen
+
+| Teil | Inhalt | Prüfen |
+|---|---|---|
+| **S145** | Endpunkt `GET /connections/{name}/mcp-tools`, Befehl `runnel mcp tools`, Speicher je Connection, Grenzen | Test-Server aus S144a: Liste, Grenzen (zu viele Tools, großes Schema), Zeitgrenze, nicht gespeicherte Connection (404), gleichzeitiger Abruf (409); Golden-Ausgabe von `runnel mcp tools`; `docs/dev/API.md` |
+| **E51a** | Mockup: Auswahl des Tools, Formular der Argumente mit Umschalten, Hinweise | Mockup-PR (hell/dunkel) |
+| **E51b** | Umsetzung im Editor | Vitest für Schema → Formular → YAML; Playwright: laden, auswählen, ausfüllen, umschalten |
+
+Hängt ab von S144a.
 
 ### S146: Agenten (`ai.agent`)
 
@@ -960,7 +1044,7 @@ Nummern vergibt der Maintainer bei der Abstimmung (AGENTS.md). Vorgeschlagene B�
 | ADR | Inhalt | Schritte |
 |---|---|---|
 | Modell-Anbieter und Sprachmodelle | Ü1–Ü8, Connection-Typen, eigene Clients, `ai.chat`, Verbrauch | S140–S143, S147 |
-| MCP | Auswahl der Tools (Trigger-Typ `mcp`), Typen, Client, Zwischenspeicher der Tools, HTTP, Go-SDK (Vorschlag) | S53, S144, S145, S151 |
+| MCP | Auswahl der Tools (Trigger-Typ `mcp`), Typen, Client, keine Typen je Tool (Abkehr von ADR 0012 Abschnitt 4), HTTP, Go-SDK (Vorschlag) | S53, S144, S145, S151 |
 | Agenten | Werkzeuge, Ablauf, Leitplanken, Darstellung (nach Mockup E50a) | S146, E50 |
 | Warten auf Antwort | Status `waiting`, `core.approval`, `core.wait-for`, Verhältnis zu Resume | S149, #591, #475 |
 | Chat-Trigger und Gesprächsgedächtnis | Trigger-Typ `chat`, Protokoll, Speicher, Streaming | S150 |
@@ -971,7 +1055,7 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
 
 1. **Sprachmodelle:** ADR → S140 → S141 → S143 → S142. Liefert den größten Nutzen allein (Klassifizieren,
    Extrahieren) und die Grundlage für alles Weitere.
-2. **MCP:** ADR → S53 → S144 → S145. S53 braucht nur Vorhandenes und kann parallel zu 1 laufen.
+2. **MCP:** ADR → S53 → S144 → S145 → E51. S53 braucht nur Vorhandenes und kann parallel zu 1 laufen.
 3. **Agenten:** ADR → S146 → E50a → E50b. Braucht 1, für MCP-Werkzeuge auch S144.
 4. **RAG:** S147 → S148.
 5. **Freigaben:** gemeinsame ADR mit #591 → S149. Nötig, bevor Agenten mit Außenwirkung empfohlen werden.
@@ -1001,3 +1085,5 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   `notifications/progress` (Logging seit Spec 2026-07-28 abgekündigt).
 - 2026-12-21: S144 konkretisiert (Connection `mcp` mit stdio und HTTP, `mcp.call-tool`, Ablauf, Prüfungen,
   Sicherheit); geteilt in S144a (stdio) und S144b (HTTP).
+- 2026-12-21: S145 geprüft und neu gefasst: keine Typen `mcp-<connection>.<tool>` (Vergleich mit n8n, Make, Zapier,
+  Kestra, Copilot Studio), stattdessen Tools laden und Formular für `mcp.call-tool` im Editor (S145, E51a, E51b).
