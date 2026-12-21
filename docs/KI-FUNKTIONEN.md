@@ -745,8 +745,8 @@ gegen Schemas in `runnel validate`.
 | Teil | Inhalt | Prüfen |
 |---|---|---|
 | **S145** | Endpunkt `GET /connections/{name}/mcp-tools`, Befehl `runnel mcp tools`, Speicher je Connection, Grenzen | Test-Server aus S144a: Liste, Grenzen (zu viele Tools, großes Schema), Zeitgrenze, nicht gespeicherte Connection (404), gleichzeitiger Abruf (409); Golden-Ausgabe von `runnel mcp tools`; `docs/dev/API.md` |
-| **E51a** | Mockup: Auswahl des Tools, Formular der Argumente mit Umschalten, Hinweise | Mockup-PR (hell/dunkel) |
-| **E51b** | Umsetzung im Editor | Vitest für Schema → Formular → YAML; Playwright: laden, auswählen, ausfüllen, umschalten |
+| **E51a** ([#860](https://github.com/runnelhq/runnel/issues/860)) | Mockup: Auswahl des Tools, Formular der Argumente mit Umschalten, Hinweise | Mockup-PR (hell/dunkel) |
+| **E51b** ([#861](https://github.com/runnelhq/runnel/issues/861)) | Umsetzung im Editor | Vitest für Schema → Formular → YAML; Playwright: laden, auswählen, ausfüllen, umschalten |
 
 Hängt ab von S144a.
 
