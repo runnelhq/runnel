@@ -41,8 +41,8 @@ export function SchemaField(props: {
     fields: { name: string; type?: string }[] | null;
     targets: string[];
     infoFields?: { name: string; type?: string }[] | null;
-    /** Each entry with a name is a field the later entries can use (core.calculate). */
-    sequential?: boolean;
+    /** Each entry with a name can be used by the later entries (core.calculate: record, core.set: values). */
+    sequential?: "record" | "values";
     /** Ids of the transforms the data links to this one come from (runnel-source, S23c). */
     sources?: string[];
   };

@@ -24,7 +24,7 @@ import {
   type Tooltip,
   type ViewUpdate,
 } from "@codemirror/view";
-import { scan, suggest, tokens, type ExprContext, type Located, type TokenKind } from "../expressions";
+import { describe, scan, suggest, tokens, type ExprContext, type Located, type TokenKind } from "../expressions";
 import { applyDelay, ReadOnly, waitForPause } from "./properties/types";
 
 /** Classes of the tokens (index.css, section "Expression editor"). */
@@ -87,6 +87,20 @@ function el(tag: string, cls: string, text?: string) {
   return e;
 }
 
+/** A tooltip above a name with a head and a text. */
+function tip(pos: number, end: number, head: string, body: string): Tooltip {
+  return {
+    pos,
+    end,
+    above: true,
+    create: () => {
+      const dom = el("div", "rx-hover");
+      dom.append(el("div", "rx-hover-head", head), el("div", "rx-hover-text", body));
+      return { dom };
+    },
+  };
+}
+
 /** The extensions that need the context of the field (reference, parameters, actions). */
 function contextual(ctx: { current: ExprContext }): Extension {
   const complete = (c: CompletionContext) => {
@@ -137,11 +151,14 @@ function contextual(ctx: { current: ExprContext }): Extension {
     provide: (f) => showTooltip.from(f),
   });
 
-  // Pointing at a variable shows its value, at a function its signature.
+  // Pointing at a variable shows its value, at a function its signature, at a named value its type (S133b).
   const hover = hoverTooltip((view, pos) => {
     const text = view.state.doc.toString();
     const t = tokens(text).find((x) => (x.kind === "var" || x.kind === "fn") && x.from <= pos && pos <= x.to);
-    if (!t) return null;
+    if (!t) {
+      const named = describe(text, pos, ctx.current);
+      return named && tip(named.from, named.to, named.head, named.body);
+    }
     const word = text.slice(t.from, t.to);
     let head: string, body: string;
     if (t.kind === "fn") {
@@ -166,16 +183,7 @@ function contextual(ctx: { current: ExprContext }): Extension {
         return null;
       }
     }
-    return {
-      pos: t.from,
-      end: t.to,
-      above: true,
-      create: () => {
-        const dom = el("div", "rx-hover");
-        dom.append(el("div", "rx-hover-head", head), el("div", "rx-hover-text", body));
-        return { dom };
-      },
-    };
+    return tip(t.from, t.to, head, body);
   });
 
   return [

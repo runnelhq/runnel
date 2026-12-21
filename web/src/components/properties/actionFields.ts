@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { setType } from "../../expressions";
 import { isJoinMode, joinName } from "../../join";
 import type { Action, Problem, TransformSchemas, Workflow } from "../../workflow";
 import type { ScriptContext } from "../ScriptInput";
@@ -31,8 +32,8 @@ export function listEnvOf(workflow: Workflow, action: Action, schemas?: Record<s
   const links = (workflow.links ?? []).filter((l) => !l.disabled);
   return {
     fields: schemas?.[action.id]?.input?.fields ?? null,
-    // A field of core.calculate can use the fields calculated before it.
-    sequential: action.type === "core.calculate",
+    // A field of core.calculate can use the fields calculated before it, a value of core.set the values above it.
+    sequential: action.type === "core.calculate" ? ("record" as const) : action.type === setType ? ("values" as const) : undefined,
     infoFields: schemas?.[action.id]?.info?.fields ?? null,
     sources: [...new Set(links.filter((l) => l.to === action.id && l.type !== "info").map((l) => l.from))],
     targets: links.filter((l) => l.from === action.id && (l.type ?? "data") === "data").map((l) => l.to),
