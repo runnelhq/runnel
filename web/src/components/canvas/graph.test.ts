@@ -138,10 +138,10 @@ describe("buildGraph", () => {
     const g = buildGraph({ ...base, workflow: w });
     expect(g.computed[0].data.mapped).toBe("letter");
     expect(g.computedEdges.map((e) => [e.data?.executor, e.data?.output])).toEqual([
-      [true, "rows"],
-      [true, "main"],
-      [true, undefined],
-      [false, undefined],
+      ["core.pipeline-executor", "rows"],
+      ["core.pipeline-executor", "main"],
+      ["core.pipeline-executor", undefined],
+      [undefined, undefined],
     ]);
   });
 });

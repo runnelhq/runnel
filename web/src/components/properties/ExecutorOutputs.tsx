@@ -1,19 +1,20 @@
-import { executorType } from "../../mapping";
+import { isExecutor, namedOutputs, type ExecutorOutput } from "../../mapping";
 import type { Action, Problem, Workflow } from "../../workflow";
 import type { ReactNode } from "react";
 import { inputClass, Section } from "./controls";
 import type { FieldValue } from "./types";
 
-/** The outputs of an executor that name a target (mockup S56b, state executor), in the order of the mockup. */
-const named: [output: "results" | "rows", note: string][] = [
-  ["results", "a record per run"],
-  ["rows", "from to-result"],
-];
+/** What the outputs of an executor that name a target pass on (mockup S56b, state executor). */
+const notes: Record<Exclude<ExecutorOutput, "main">, string> = {
+  results: "a record per run",
+  rows: "from to-result",
+  outputs: "of the workflow",
+};
 
 /**
- * The outputs of a pipeline executor (mockup S56b, state executor): results and rows choose a data link for a record
- * per run and the records from core.to-result, every other data link gets the records unchanged (main), failed runs
- * go to the error links.
+ * The outputs of an executor (mockup S56b, state executor): results chooses a data link for a record per run, rows
+ * one for the records from core.to-result of a pipeline, outputs one for the outputs of a workflow; every other data
+ * link gets the records unchanged (main), failed runs go to the error links.
  */
 export function ExecutorOutputs(props: {
   workflow: Workflow;
@@ -21,19 +22,20 @@ export function ExecutorOutputs(props: {
   at: (field: string, name?: string) => Problem[];
   set: (field: string) => (v: FieldValue) => void;
 }) {
-  if (props.action.type !== executorType) return null;
-  const problems = named.flatMap(([o]) => props.at(`with.${o}`, o));
+  if (!isExecutor(props.action.type)) return null;
+  const named = namedOutputs(props.action.type);
+  const problems = named.flatMap((o) => props.at(`with.${o}`, o));
   const links = (props.workflow.links ?? []).filter((l) => l.from === props.action.id && !l.disabled);
   const data = links.filter((l) => l.type !== "error" && l.type !== "info").map((l) => l.to);
   const errors = links.filter((l) => l.type === "error").map((l) => l.to);
   const target = (o: string) => (typeof props.action.with?.[o] === "string" ? (props.action.with[o] as string) : "");
-  const main = data.filter((to) => named.every(([o]) => target(o) !== to));
+  const main = data.filter((to) => named.every((o) => target(o) !== to));
   const none = <span className="text-muted-foreground">none</span>;
   return (
     <Section title="Outputs" summary="labels on the links">
       <div data-testid="executor-outputs" className="mx-4 mt-0 mb-3 rounded-md border border-border text-xs">
-        {named.map(([o, note]) => (
-          <Row key={o} name={o} note={note} field={`with.${o}`}>
+        {named.map((o) => (
+          <Row key={o} name={o} note={notes[o]} field={`with.${o}`}>
             <TargetSelect output={o} value={target(o)} data={data} invalid={props.at(`with.${o}`, o).length > 0} onSet={props.set(`with.${o}`)} />
           </Row>
         ))}
@@ -50,7 +52,7 @@ export function ExecutorOutputs(props: {
         </p>
       ))}
       <p className="mx-4 mt-0 mb-3 rounded-md bg-muted px-2.5 py-2 text-2xs text-muted-foreground">
-        results and rows name a target as in core.switch; every other data link gets the records unchanged (main) once their run has succeeded. The
+        {named.join(" and ")} name a target as in core.switch; every other data link gets the records unchanged (main) once their run has succeeded. The
         canvas shows the output on each link; choosing it on a link sets these fields.
       </p>
     </Section>

@@ -349,6 +349,15 @@ const actionIcons: Record<string, ReactNode> = {
       <path d="M8.5 11l7.5-3.5M8.5 13l7.5 3.5" />
     </>
   ),
+  // The workflow executor: the fan of the pipeline executor, to the steps of a workflow.
+  "core.workflow-executor": (
+    <>
+      <circle cx="6" cy="12" r="2.5" />
+      <rect x="16" y="5" width="4" height="4" rx="1" />
+      <rect x="16" y="15" width="4" height="4" rx="1" />
+      <path d="M8.5 11L16 7.5M8.5 13l7.5 3.5" />
+    </>
+  ),
   // Files: a page with a sign for files, a folder for folders and lists (mockup E13).
   "file.copy": <path d="M9 7V3h6l4 4v10h-4M5 7h6l4 4v10H5z" />,
   "file.delete": <path d={`${filePage}M15.5 15.5l5 5M20.5 15.5l-5 5`} />,

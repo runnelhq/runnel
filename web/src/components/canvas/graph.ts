@@ -107,7 +107,7 @@ export function buildGraph(g: GraphInput): { computed: ActionNodeType[]; compute
         preview: !!preview,
         infoTarget: pipeline && !!catalog.get(byId.get(l.to) ?? "")?.infoInput,
         // The links of an executor: the output on data links, the menu chooses it (mockup S56b, states executor and exlink).
-        executor: pipeline && executorOutput(actionOf.get(l.from), l.to) !== null,
+        executor: pipeline && executorOutput(actionOf.get(l.from), l.to) !== null ? actionOf.get(l.from)!.type : undefined,
         output: pipeline && l.type !== "error" && l.type !== "info" ? (executorOutput(actionOf.get(l.from), l.to) ?? undefined) : undefined,
         invalid: badLinks.has(i),
       },

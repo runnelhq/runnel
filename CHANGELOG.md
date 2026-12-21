@@ -14,7 +14,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   eines erfolgreichen Laufs gehen als ein Datensatz an den Transform unter `outputs`, ein Datensatz je Lauf an den
   unter `results`, die Datensätze an die übrigen Daten-Links und gescheiterte Läufe auf den Fehler-Link. Ein Workflow,
   der sich über eine Pipeline selbst aufriefe, ist schon vor dem Lauf ein Fehler. Das Beispiel `customer-checks` zeigt
-  ihn; der Editor zeigt ihn vorerst mit den allgemeinen Feldern (#846).
+  ihn (#846). Im Editor wie der Pipeline-Executor: der Workflow als Auswahl mit „Open“ und als Chip über dem Knoten,
+  „Group“, unter „Outputs“ `results` und `outputs`, die Ausgänge auf den Links und im Link-Menü (`O` für `outputs`) mit
+  den Feldern der Outputs am Link (#847).
 - **Mapping: eine Pipeline als Schritt einer anderen:** Der Transform `core.run-pipeline` gibt die Datensätze durch
   eine andere Pipeline des Projekts, die sie mit `core.from-result` empfängt und mit `core.to-result` zurückgibt, als
   Strom mit Backpressure und ohne Grenze `maxRecords`. `input` und `output` benennen Felder am Ein- und Ausgang um,

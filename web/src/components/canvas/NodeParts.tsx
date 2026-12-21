@@ -4,8 +4,8 @@ import { JoinChip } from "../../join";
 import { formatDuration, type ActionRun } from "../../run";
 import type { ActionNodeData } from "../ActionNode";
 import { blocksOf, useProjectFiles } from "../../files";
-import { CanvasFile, openMapped } from "../../mapping";
-import { BracesIcon, ExternalIcon, PipelineIcon } from "../Icons";
+import { CanvasFile, mappedKind, openMapped } from "../../mapping";
+import { BracesIcon, ExternalIcon, PipelineIcon, WorkflowIcon } from "../Icons";
 import { popoverOffset, runLook } from "./node";
 import { RenameField } from "./RenameField";
 
@@ -28,8 +28,8 @@ export function NodeChips(props: { data: ActionNodeData; copies: number }) {
   return (
     <span className="absolute -top-5.5 -left-0.5 flex gap-1">
       {data.mapped && (
-        <Chip title={`Runs the pipeline ${data.mapped}`} testId="mapped">
-          <PipelineIcon width={11} height={11} className="mr-1" />
+        <Chip title={`Runs the ${mappedKind(data.type)} ${data.mapped}`} testId="mapped">
+          {mappedKind(data.type) === "workflow" ? <WorkflowIcon width={11} height={11} className="mr-1" /> : <PipelineIcon width={11} height={11} className="mr-1" />}
           {data.mapped}
         </Chip>
       )}
@@ -49,18 +49,18 @@ export function NodeChips(props: { data: ActionNodeData; copies: number }) {
   );
 }
 
-/** The button in a mapping that opens its pipeline (mockup S56b); none while the pipeline is not found. */
-export function OpenMapped(props: { name: string; id: string; selected: boolean }) {
+/** The button in a mapping or executor that opens its pipeline or workflow (mockup S56b); none while it is not found. */
+export function OpenMapped(props: { name: string; kind: "pipeline" | "workflow"; id: string; selected: boolean }) {
   const files = useProjectFiles();
   const from = useContext(CanvasFile);
-  const file = blocksOf(files, "pipeline").find((b) => b.name === props.name)?.path;
+  const file = blocksOf(files, props.kind).find((b) => b.name === props.name)?.path;
   if (!file) return null;
   return (
     <button
       type="button"
       data-testid="open-mapped"
       title={`Open ${props.name} (double-click)`}
-      aria-label={`Open pipeline ${props.name}`}
+      aria-label={`Open ${props.kind} ${props.name}`}
       onClick={(e) => {
         e.stopPropagation();
         openMapped(file, from ? { path: from, action: props.id } : null);

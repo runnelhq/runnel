@@ -32,8 +32,8 @@ export interface LinkEdgeData extends Record<string, unknown> {
   infoTarget?: boolean;
   /** The link has an error, e.g. an info link to a transform that takes none: drawn red (mockup S23b). */
   invalid?: boolean;
-  /** Pipelines: the link leaves a core.pipeline-executor; the menu offers its outputs (mockup S56b, state exlink). */
-  executor?: boolean;
+  /** Pipelines: the type of the executor the link leaves; the menu offers its outputs (mockup S56b, state exlink). */
+  executor?: string;
   /** The output of an executor on this data link, shown as a label near the target. */
   output?: ExecutorOutput;
   onOutput?: (output: ExecutorOutput) => void;

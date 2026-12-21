@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { useCatalog } from "../../catalog";
 import type { ExprContext } from "../../expressions";
-import { executorOutput, type ExecutorOutput } from "../../mapping";
+import { executorOutput, namedOutputs, type ExecutorOutput } from "../../mapping";
 
 /** What each output of an executor passes on (mockup S56b, state exlink). */
 const outputText: Record<ExecutorOutput, string> = {
   main: "the records unchanged",
   rows: "the records from core.to-result",
+  outputs: "the outputs of each run that succeeded",
   results: "one record per run",
 };
 import { linkKind, type TransformSchemas } from "../../workflow";
@@ -135,7 +136,7 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
   const from = workflow.actions?.find((a) => a.id === l.from);
   const d = from ? catalog.get(from.type) : undefined;
   const to = workflow.actions?.find((a) => a.id === l.to);
-  // A link of an executor carries its output, main or rows (mockup S56b, state exlink).
+  // A link of an executor carries its output: main, results, rows or outputs (mockup S56b, state exlink).
   const output = executorOutput(from, l.to);
   // Info is offered for transforms that take lookup data (mockup S23b).
   const infoTarget = !!(to && catalog.get(to.type)?.infoInput);
@@ -233,11 +234,7 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
             <Segmented
               label="Output"
               value={output}
-              options={[
-                ["main", "main"],
-                ["results", "results"],
-                ["rows", "rows"],
-              ]}
+              options={[["main", "main"], ...namedOutputs(from?.type).map((o): [string, string] => [o, o])]}
               onChange={(v) => props.onLinkOutput?.(index, v as ExecutorOutput)}
             />
           )}
@@ -258,6 +255,12 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
   );
 }
 
+/** What the records of an output of an executor are, under the fields of its link. */
+const fieldNotes: Partial<Record<ExecutorOutput, string>> = {
+  results: "One record per run, with the values of its parameters.",
+  outputs: "One record per run that succeeded, with the outputs of the workflow.",
+};
+
 /** Fields of the records on a pipeline link (mockup S25a, state "link"); those to the target of rows of an executor differ (S25c1). */
 function LinkFields(props: { kind: "data" | "error" | "info"; schemas?: TransformSchemas; to: string; output: ExecutorOutput | null }) {
   const s = props.schemas;
@@ -265,8 +268,8 @@ function LinkFields(props: { kind: "data" | "error" | "info"; schemas?: Transfor
   return (
     <Section title="Fields on this link" summary={props.output && props.kind === "data" ? props.output : schema ? (schema.open ? "open" : "closed") : undefined}>
       {schema ? <FieldList schema={schema} meta={props.kind === "error"} /> : <NoFields />}
-      {props.output === "results" && props.kind === "data" && (
-        <p className="mx-4 mt-0 mb-3 text-2xs text-muted-foreground">One record per run of the pipeline, with the values of its parameters.</p>
+      {props.kind === "data" && props.output && props.output in fieldNotes && (
+        <p className="mx-4 mt-0 mb-3 text-2xs text-muted-foreground">{fieldNotes[props.output]}</p>
       )}
       {props.kind === "error" && (
         <p className="mx-4 mt-0 mb-3 text-2xs text-muted-foreground">

@@ -1,5 +1,6 @@
 import { Handle, Position, useStore, type Node, type NodeProps } from "@xyflow/react";
 import { useEffect, useState } from "react";
+import { mappedKind } from "../mapping";
 import type { ActionRun } from "../run";
 import type { Problem } from "../workflow";
 import { ActionIcon } from "./Icons";
@@ -13,7 +14,7 @@ export interface ActionNodeData extends Record<string, unknown> {
   join?: string;
   /** Workflows: the action repeats for each entry of a list (forEach), parallel at a time. */
   forEach?: boolean;
-  /** Pipelines: the pipeline a mapping runs (mockup S56b), as a chip with a button that opens it. */
+  /** Pipelines: the pipeline a mapping runs or the workflow of a workflow executor (mockup S56b), as a chip with a button that opens it. */
   mapped?: string;
   parallel?: number;
   /** Pipelines: instances of the transform (shown as a chip and a stack of cards when more than 1). */
@@ -120,7 +121,7 @@ export function ActionNode({ data, selected, positionAbsoluteY, height }: NodePr
         <ActionIcon type={data.type} known={known} />
       </span>
       <NodeText data={data} run={run} duration={duration} />
-      {data.mapped && <OpenMapped name={data.mapped} id={data.id} selected={!!selected} />}
+      {data.mapped && <OpenMapped name={data.mapped} kind={mappedKind(data.type)} id={data.id} selected={!!selected} />}
       {hasOutput && <Handle type="source" position={Position.Right} isConnectable={!!data.connectable} className="runnel-port" />}
       {look && <RunMarker run={run} />}
       {data.stepData && <DataSign id={data.id} selected={!!selected} onShow={data.stepData.onShow} />}

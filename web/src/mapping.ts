@@ -12,22 +12,34 @@ export const mappingType = "core.run-pipeline";
 /** The transform that runs another pipeline once per record: the pipeline executor (ADR 0021, section 4). */
 export const executorType = "core.pipeline-executor";
 
+/** The transform that runs a workflow of the project once per record or group: the workflow executor (ADR 0021, S25e). */
+export const workflowExecutorType = "core.workflow-executor";
+
+/** Whether transforms of type are an executor: of a pipeline or of a workflow. */
+export const isExecutor = (type: string | undefined) => type === executorType || type === workflowExecutorType;
+
 /** Whether transforms of type run a pipeline of the project: a mapping or an executor. */
 export const runsPipeline = (type: string | undefined) => type === mappingType || type === executorType;
 
 /** The transform of a pipeline that receives the records of its caller. */
 export const fromResultType = "core.from-result";
 
-/** The name of the pipeline a mapping or executor runs; null when none is given or it has ${…} or {{ … }}. */
+/** What transforms of type run: the workflow of a workflow executor, else a pipeline. */
+export const mappedKind = (type: string | undefined): "pipeline" | "workflow" => (type === workflowExecutorType ? "workflow" : "pipeline");
+
+/**
+ * The name of the pipeline a mapping or executor runs, or of the workflow of a workflow executor; null when none is
+ * given or it has ${…} or {{ … }}.
+ */
 export function mappedName(action: Action | undefined): string | null {
-  const name = runsPipeline(action?.type) ? action!.with?.pipeline : undefined;
+  const name = runsPipeline(action?.type) || action?.type === workflowExecutorType ? action!.with?.[mappedKind(action!.type)] : undefined;
   return typeof name === "string" && name !== "" && !name.includes("${") && !name.includes("{{") ? name : null;
 }
 
-/** The file of the pipeline a mapping runs, among the files of the project; null if it is not found. */
+/** The file of the pipeline or workflow a mapping or executor runs, among the files of the project; null if it is not found. */
 export function mappedFile(action: Action | undefined, files: Iterable<string>): string | null {
   const name = mappedName(action);
-  return name ? (blocksOf(files, "pipeline").find((b) => b.name === name)?.path ?? null) : null;
+  return name ? (blocksOf(files, mappedKind(action?.type)).find((b) => b.name === name)?.path ?? null) : null;
 }
 
 /** The entries of input or output of a mapping: name → as. */
@@ -174,11 +186,14 @@ export interface MappingOrigin {
 /** The file the canvas shows, so that a mapping on it can open its pipeline with where it came from. */
 export const CanvasFile = createContext<string | null>(null);
 
-/** Which parts of a mapping the panel of a transform shows: those of core.run-pipeline, core.pipeline-executor or core.from-result. */
+/**
+ * Which parts of a mapping the panel of a transform shows: those of core.run-pipeline, of an executor (runs) or of
+ * core.from-result.
+ */
 export function mappingParts(pipeline: boolean, type: string) {
   return {
     mapping: pipeline && type === mappingType,
-    runs: pipeline && runsPipeline(type),
+    runs: pipeline && (runsPipeline(type) || type === workflowExecutorType),
     fromResult: pipeline && type === fromResultType,
   };
 }
@@ -188,40 +203,46 @@ export function mappingParts(pipeline: boolean, type: string) {
  * of their own, groupSize and groupField show only with their kind of group.
  */
 export function ownSection(action: Action, pipeline: boolean, field: string): boolean {
-  if (!pipeline || !runsPipeline(action.type)) return false;
-  if (field === "input" || field === "output") return true;
-  if (action.type !== executorType) return false;
+  if (!pipeline) return false;
+  if (runsPipeline(action.type) && (field === "input" || field === "output")) return true;
+  if (!isExecutor(action.type)) return false;
   const group = action.with?.groupBy;
-  return field === "rows" || field === "results" || (field === "groupSize" && group !== "size") || (field === "groupField" && group !== "field");
+  return (namedOutputs(action.type) as string[]).includes(field) || (field === "groupSize" && group !== "size") || (field === "groupField" && group !== "field");
 }
 
 /**
- * The outputs of an executor (mockup S56b, state executor): rows names the target of the records from core.to-result,
- * results that of a record per run, every other data link is main.
+ * The outputs of an executor (mockup S56b, state executor): results names the target of a record per run, rows that
+ * of the records from core.to-result of a pipeline, outputs that of the outputs of a workflow; every other data link
+ * is main.
  */
-export type ExecutorOutput = "rows" | "results" | "main";
+export type ExecutorOutput = "rows" | "outputs" | "results" | "main";
+
+/** The outputs of an executor of type that name a target, in the order of the mockup. */
+export function namedOutputs(type: string | undefined): Exclude<ExecutorOutput, "main">[] {
+  return type === workflowExecutorType ? ["results", "outputs"] : ["results", "rows"];
+}
 
 /** The output of the link from an executor to the transform to; null when from is no executor. */
 export function executorOutput(from: Action | undefined, to: string): ExecutorOutput | null {
-  if (from?.type !== executorType) return null;
-  return from.with?.rows === to ? "rows" : from.with?.results === to ? "results" : "main";
+  if (!from || !isExecutor(from.type)) return null;
+  return namedOutputs(from.type).find((o) => from.with?.[o] === to) ?? "main";
 }
 
 /**
- * What choosing output on the link index from an executor changes (mockup S56b, state exlink): rows or results name
- * its target, the other output no longer does (that link becomes main); main removes both where they named it. An
- * error link becomes a data link.
+ * What choosing output on the link index from an executor changes (mockup S56b, state exlink): the output names its
+ * target, the other outputs no longer do (that link becomes main); main removes them where they named it. An error
+ * link becomes a data link.
  */
 export function outputEdit(workflow: Workflow, index: number, output: ExecutorOutput): WorkflowEdit | null {
   const l = workflow.links?.[index];
   const from = workflow.actions?.find((a) => a.id === l?.from);
-  if (!l || from?.type !== executorType) return null;
+  if (!l || !from || !isExecutor(from.type)) return null;
+  // The outputs that no longer name the target first, then the one that does.
   const set: SetField[] = [];
-  for (const o of ["rows", "results"] as const) {
-    const named = from.with?.[o] === l.to;
-    if (o === output && !named) set.push({ id: from.id, field: `with.${o}`, value: l.to });
-    if (o !== output && named) set.push({ id: from.id, field: `with.${o}`, value: null });
+  for (const o of namedOutputs(from.type)) {
+    if (o !== output && from.with?.[o] === l.to) set.push({ id: from.id, field: `with.${o}`, value: null });
   }
+  if (output !== "main" && from.with?.[output] !== l.to) set.push({ id: from.id, field: `with.${output}`, value: l.to });
   const updateLinks = l.type === "error" || l.type === "info" ? [{ index, type: "data" }] : [];
   return set.length > 0 || updateLinks.length > 0 ? { set, updateLinks } : null;
 }
@@ -235,7 +256,9 @@ export function originOf(path: string | undefined, action: string): MappingOrigi
 export const openMappedEvent = "runnel:open-mapped";
 
 export function openMapped(file: string, origin: MappingOrigin | null) {
-  window.dispatchEvent(new CustomEvent(openMappedEvent, { detail: { path: file, origin } }));
+  // A workflow (of a workflow executor) is not opened from a mapping: it gets no origin.
+  const from = file.endsWith(".pipeline.yaml") ? origin : null;
+  window.dispatchEvent(new CustomEvent(openMappedEvent, { detail: { path: file, origin: from } }));
 }
 
 /** Opens a pipeline with a transform selected, e.g. the mapping a pipeline was opened from. */
