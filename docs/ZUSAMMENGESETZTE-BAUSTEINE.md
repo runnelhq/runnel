@@ -3,7 +3,7 @@
 - **Stand:** Beschlossen mit [ADR 0034](adr/0034-zusammengesetzte-bausteine.md) (2026-12-14); die Entscheidungen
   stehen dort. Diese Datei ist die Vorgeschichte mit Begründungen, Skizzen und Beispielen. In **Version 1.1** kommen nur
   zusammengesetzte **Actions** (Entscheidung des Maintainers 2026-12-12), ohne Pipeline als Inhalt; diese und die
-  Transforms folgen in 1.2 nach dem Mapping (S56; Entscheidung des Maintainers 2026-12-14).
+  Transforms sind zurückgestellt, bis ein Fall sie braucht (#612, #617; Entscheidung des Maintainers 2026-12-21).
   Offene Schritte stehen in den Issues (#524 mit Teilung und Reihenfolge).
 - **Zweck dieser Datei:** Alles zu diesem Thema an einer Stelle; die [Roadmap der Plugins](PLUGINS-ROADMAP.md)
   verweist hierher. Bei einem Widerspruch gilt die ADR.
@@ -257,7 +257,7 @@ Action ist ein unbekannter Typ und umgekehrt. Mischen geht nur über die vorhand
 Ein Plugin, das dieselbe Logik als Action und als Transform anbieten will, liefert zwei Bausteine mit demselben Namen
 (z. B. `tax.add-vat` als `add-vat.action.yaml` und als `add-vat.transform.yaml`).
 
-**Action mit Pipeline als Inhalt (Entscheidung des Maintainers 2026-12-03; verschoben nach 1.2 am 2026-12-14, #612):** Eine zusammengesetzte
+**Action mit Pipeline als Inhalt (Entscheidung des Maintainers 2026-12-03; zurückgestellt am 2026-12-21, #612):** Eine zusammengesetzte
 Action darf statt `actions:` eine Pipeline als Inhalt haben (`transforms:` und `links:`); beides zugleich ist ein
 Fehler. Sie läuft einmal je Ausführung der Action, wie `core.run-pipeline`: Datensätze kommen bei Bedarf über ein Feld
 unter `with:` als Liste zu `core.from-result` hinein und gehen über `core.to-result` als `output.records` heraus, mit
@@ -682,10 +682,12 @@ Teilung des Maintainers vom 2026-12-12 (#524), als erstes Feature für 1.1:
    YAML und Programm. `requires` in `<name>.plugin.yaml` ist schon umgesetzt.
 6. #616: „Save as building block“ (Punkt 9, Schritt 4; eigenes Mockup).
 
-In 1.2 (Entscheidung des Maintainers 2026-12-14): Mapping (S56, #480, #481), dann #612 Action mit Pipeline als Inhalt
-und #617 zusammengesetzte Transforms. Beide brauchen denselben Umbau der Pipeline-Engine (Werte unter `with` in
-Transforms); bis dahin rufen Bausteine im Projekt Pipelines mit `core.run-pipeline` auf. Ausdrücke in Feldnamen (S83)
-sind umgesetzt. Danach Transform mit Workflow als Inhalt, nach dem Workflow Executor (S25c–e).
+Mapping (S56, #480, #481) ist mit 1.1 umgesetzt. #612 Action mit Pipeline als Inhalt und #617 zusammengesetzte
+Transforms sind zurückgestellt, ohne Milestone (Entscheidung des Maintainers 2026-12-21): Mapping, Executors und
+Bausteine mit `core.run-pipeline` decken das meiste ab, und kein geplantes Plugin braucht sie. Beide brauchen denselben
+Umbau der Pipeline-Engine (Werte unter `with` in Transforms); er gehört zum ersten Schritt, der wieder aufgenommen wird.
+Bis dahin rufen Bausteine im Projekt Pipelines mit `core.run-pipeline` auf. Ausdrücke in Feldnamen (S83)
+sind umgesetzt. Ein Transform mit Workflow als Inhalt käme erst danach; bis dahin dient der Workflow-Executor (S25e).
 
 Der Namensraum `project` ist seit 1.0 reserviert.
 
@@ -717,3 +719,5 @@ Der Namensraum `project` ist seit 1.0 reserviert.
 - **2026-12-15:** Pilot für Plugins mit zusammengesetzten Bausteinen ist P19 `plugin-backup` statt P16
   `plugin-notify`: Benachrichtigungen hängen zu wenig zusammen und kommen als einzelne Bausteine in `examples/` bzw.
   als Vorlage.
+- **2026-12-21:** #612 (Pipeline als Inhalt) und #617 (Transforms) zurückgestellt ohne Milestone, bis ein Fall sie
+  braucht ([ADR 0034, Nachtrag](adr/0034-zusammengesetzte-bausteine.md#nachtrag-2026-12-21-pipeline-als-inhalt-und-transforms-zurückgestellt)).

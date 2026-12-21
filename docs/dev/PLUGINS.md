@@ -225,7 +225,7 @@ requires: ">=1.1"           # ältere Versionen kennen Plugins ohne Programm nic
 - **Erlaubte Typen im Inhalt:** die eingebauten und die des eigenen Namensraums, auch die Actions des eigenen Programms
   und interne Bausteine (`internal: true`) des Plugins. Nicht erlaubt sind `project.*` (ein Plugin hängt nicht vom
   Projekt ab), Typen anderer Plugins, `core.run-workflow` und `core.run-pipeline` (ihre Namen meinen Dateien eines
-  Projekts) sowie `http.response`. Eine Pipeline als Inhalt gibt es in 1.1 nicht.
+  Projekts) sowie `http.response`. Eine Pipeline als Inhalt gibt es nicht (zurückgestellt, #612).
 - **Pfade:** Daten relativ zum Projektordner wie überall; ein fester Pfad außerhalb ist ein Fehler (im Projekt nur
   eine Warnung). **Code-Dateien** (`file` von `core.script` und `shell.powershell`) sind fest, ohne `{{ … }}`, und
   liegen im Plugin-Ordner: Runnel löst sie relativ zu ihm auf, ebenso `require` in Skripten (aus `scripts/` des
