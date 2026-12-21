@@ -3,6 +3,7 @@ import { pluginFile } from "../../plugins";
 import { RunInfoBar } from "../RunInfoBar";
 import { CallBar } from "./CallBar";
 import { MappingBar } from "./MappingBar";
+import { OriginBar } from "./OriginBar";
 import { EditError, FileBar } from "./FileBar";
 import { FileBarButtons } from "./FileBarButtons";
 import { FileBottomPanel } from "./FileBottomPanel";
@@ -35,6 +36,7 @@ export function FileHeader({ fv }: { fv: FileViewParts }) {
       </FileBar>
       {file.editError && <EditError message={file.editError} onDismiss={() => file.setEditError(null)} />}
       {blockPlugin && <PluginBlockNotice plugin={blockPlugin} version={fv.plugin.pluginInfo?.version} onOpenPlugin={() => props.onOpenFile?.(pluginFile(blockPlugin))} />}
+      {isGraph && props.origin && !run?.history?.mapping && <OriginBar path={path} origin={props.origin} />}
       {isGraph && run?.history?.mapping && <MappingBar run={run} onOpenRuns={(p) => props.onRunsOf?.(p)} onClose={runs.hideRun} />}
       {isGraph && run?.history && !run.history.mapping && (
         <RunInfoBar

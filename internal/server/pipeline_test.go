@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
+	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/server/editing"
 	"github.com/runnelhq/runnel/internal/transforms"
@@ -210,6 +212,77 @@ links:
 	for _, want := range []string{"      else: invalid\n", "  - { id: invalid, type: core.dummy }\n", "  - { from: check, to: invalid }\n"} {
 		if !strings.Contains(res.Content, want) {
 			t.Errorf("missing %q in:\n%s", want, res.Content)
+		}
+	}
+}
+
+// The mappings that run a pipeline, with their incoming fields before the renames of
+// input (S56c3); others and those with ${…} in the name are left out.
+func TestPipelineCallers(t *testing.T) {
+	s := pipelineServer(t)
+	writeFile(t, filepath.Join(s.proj.Dir, "pipelines", "inner.pipeline.yaml"), `kind: Pipeline
+apiVersion: runnel/v1
+transforms:
+  - { id: in, type: core.from-result }
+`)
+	writeFile(t, filepath.Join(s.proj.Dir, "pipelines", "sub", "outer.pipeline.yaml"), `kind: Pipeline
+apiVersion: runnel/v1
+transforms:
+  - { id: gen, type: core.generate-rows, with: { count: 1, numberField: n } }
+  - id: map
+    type: core.run-pipeline
+    with:
+      pipeline: inner
+      input:
+        - { name: n, as: number }
+  - { id: other, type: core.run-pipeline, with: { pipeline: "${name}" } }
+links:
+  - { from: gen, to: map }
+`)
+	writeFile(t, filepath.Join(s.proj.Dir, "pipelines", "broken.pipeline.yaml"), `kind: Pipeline
+apiVersion: runnel/v1
+transforms:
+  - { id: call, type: core.run-pipeline, with: { pipeline: inner } }
+  - { id: call, type: core.dummy }
+`)
+	rec := do(t, s, "GET", "/api/v1/pipelines/callers?path=pipelines/inner.pipeline.yaml", "")
+	expect(t, rec, http.StatusOK, `"callers"`)
+	var res struct {
+		Callers []struct {
+			Path, Name, Transform string
+			Fields                *record.Schema
+			Input                 []struct{ Name, As string }
+		}
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Callers) != 2 {
+		t.Fatalf("callers %+v", res.Callers)
+	}
+	broken, outer := res.Callers[0], res.Callers[1]
+	if broken.Name != "broken" || broken.Transform != "call" || broken.Fields != nil {
+		t.Errorf("broken caller %+v", broken)
+	}
+	if outer.Path != "pipelines/sub/outer.pipeline.yaml" || outer.Name != "outer" || outer.Transform != "map" ||
+		outer.Fields == nil || fmt.Sprint(outer.Fields.Names()) != "[n]" || fmt.Sprint(outer.Input) != "[{n number}]" {
+		t.Errorf("outer caller %+v", outer)
+	}
+
+	rec = do(t, s, "GET", "/api/v1/pipelines/callers?path=pipelines/sub/outer.pipeline.yaml", "")
+	expect(t, rec, http.StatusOK, `"callers"`)
+	if got := strings.Join(strings.Fields(rec.Body.String()), ""); got != `{"callers":[]}` {
+		t.Errorf("no callers: %s", got)
+	}
+}
+
+func TestPipelineCallersRejected(t *testing.T) {
+	s := pipelineServer(t)
+	for _, path := range []string{"", "../x.pipeline.yaml", "workflows/hello.workflow.yaml", `pipelines\a.pipeline.yaml`} {
+		rec := do(t, s, "GET", "/api/v1/pipelines/callers?path="+url.QueryEscape(path), "")
+		expect(t, rec, http.StatusBadRequest, `"error"`)
+		if !strings.Contains(rec.Body.String(), `"error"`) || strings.Contains(rec.Body.String(), s.proj.Dir) {
+			t.Errorf("%q: %s", path, rec.Body.String())
 		}
 	}
 }

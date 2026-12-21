@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countsArrow, mappedFile, mappedName, mappingRunDetail, outgoingOrigins, renamesOf } from "./mapping";
+import { callerFields, countsArrow, mappedFile, mappedName, mappingRunDetail, outgoingOrigins, renamesOf } from "./mapping";
 import type { RunDetail } from "./runs";
 import type { Action } from "./workflow";
 
@@ -121,5 +121,46 @@ describe("countsArrow", () => {
   it("leaves out read for a transform that read nothing", () => {
     expect(countsArrow({ read: 0, written: 4 })).toBe("4");
     expect(countsArrow({ read: 4, written: 3 })).toBe("4 → 3");
+  });
+});
+
+describe("callerFields", () => {
+  const caller = (fields: unknown, input: { name: string; as: string }[] = []) =>
+    ({ path: "pipelines/customers-city.pipeline.yaml", name: "customers-city", transform: "city", fields, input }) as Parameters<typeof callerFields>[0];
+  it("puts the names of input in place of the fields and notes their name at the caller", () => {
+    const got = callerFields(
+      caller(
+        {
+          fields: [
+            { name: "kdnr", type: "int" },
+            { name: "ort", type: "string" },
+            { name: "name", type: "string" },
+          ],
+        },
+        [{ name: "ort", as: "city" }],
+      ),
+    );
+    expect(got?.schema.fields).toEqual([
+      { name: "kdnr", type: "int" },
+      { name: "city", type: "string" },
+      { name: "name", type: "string" },
+    ]);
+    expect([...got!.notes]).toEqual([["city", "ort, renamed"]]);
+  });
+  it("drops a field that a rename replaces, and adds a renamed field an open schema may bring", () => {
+    const got = callerFields(
+      caller(
+        { fields: [{ name: "city", type: "string" }, { name: "ort", type: "string" }], open: true },
+        [
+          { name: "ort", as: "city" },
+          { name: "plz", as: "zip" },
+        ],
+      ),
+    );
+    expect(got?.schema).toEqual({ fields: [{ name: "city", type: "string" }, { name: "zip" }], open: true });
+    expect(got?.notes.get("zip")).toBe("plz, renamed");
+  });
+  it("is null when the fields of the caller are not known", () => {
+    expect(callerFields(caller(undefined))).toBeNull();
   });
 });

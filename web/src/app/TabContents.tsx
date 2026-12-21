@@ -1,4 +1,5 @@
 import type { MappingOf } from "../run";
+import type { MappingOrigin } from "../mapping";
 import type { ComponentProps } from "react";
 import { ErrorBoundary, FileError, PanelError } from "../components/ErrorBoundary";
 import { FileView } from "../components/FileView";
@@ -35,6 +36,9 @@ export function TabContents(props: {
   request: { path: string; seq: number; action: ReferenceAction } | null;
   showRun: { path: string; id: string; seq: number; mapping?: MappingOf } | null;
   showCall: (CallView & { seq: number }) | null;
+  showStep: { path: string; id: string; seq: number } | null;
+  /** Where pipelines were opened from (S56c3). */
+  origins: Record<string, MappingOrigin>;
   runsRequest: RunsProps["request"];
   variables: VariablesInfo | null;
   secretsMissing: number;
@@ -113,6 +117,8 @@ export function TabContents(props: {
               onOpenFile={props.onOpen}
               showRun={showRun?.path === path ? showRun : null}
               showCall={showCall?.path === path ? showCall : null}
+              showStep={props.showStep?.path === path ? props.showStep : null}
+              origin={props.origins[path] ?? null}
               initialView={views[path]}
               onView={onView}
               onRunsOf={(p) => props.onRunsOf({ path: p })}

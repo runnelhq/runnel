@@ -21,7 +21,7 @@ import { useLinkCard } from "./canvas/useLinkCard";
 import { usePaletteDrop } from "./canvas/usePaletteDrop";
 import { useSelection } from "./canvas/useSelection";
 import { useProjectFiles } from "../files";
-import { mappedFile } from "../mapping";
+import { CanvasFile, mappedFile, openMapped } from "../mapping";
 
 const nodeTypes: NodeTypes = { action: ActionNode };
 const edgeTypes: EdgeTypes = { link: LinkEdge };
@@ -38,6 +38,8 @@ export interface Selection {
 
 export interface CanvasProps {
   workflow: Workflow;
+  /** The file shown: a mapping opens its pipeline with where it came from (mockup S56b, state open). */
+  path?: string;
   problems: Problem[];
   onShowInYAML: (line: number) => void;
   /** Called with the new positions after nodes were moved (all positions if the file has no complete layout). */
@@ -103,7 +105,9 @@ export interface CanvasProps {
 export function Canvas(props: CanvasProps) {
   return (
     <ReactFlowProvider>
-      <Graph {...props} />
+      <CanvasFile.Provider value={props.path ?? null}>
+        <Graph {...props} />
+      </CanvasFile.Provider>
     </ReactFlowProvider>
   );
 }
@@ -193,6 +197,11 @@ function Graph(props: CanvasProps) {
     if (workflow.kind === "pipeline") return mappedFile(action, files);
     const type = action?.type;
     return type && isComposite(type) && catalog.has(type) ? compositeFile(type) : null;
+  };
+  const openDefinition = (id: string) => {
+    const file = definitionOf(id);
+    if (file && pipeline) openMapped(file, props.path ? { path: props.path, action: id } : null);
+    else if (file) openFile(file);
   };
 
   const openContext = (e: ReactMouseEvent | MouseEvent, ids: string[]) => {
@@ -335,8 +344,7 @@ function Graph(props: CanvasProps) {
         }}
         onNodeContextMenu={onNodeContextMenu}
         onNodeDoubleClick={(_, node) => {
-          const file = definitionOf(node.id);
-          if (file) openFile(file);
+          openDefinition(node.id);
         }}
         onSelectionContextMenu={(e, ns) => openContext(e, ns.map((n) => n.id))}
         onPaneContextMenu={(e) => openContext(e, [])}
@@ -389,6 +397,7 @@ function Graph(props: CanvasProps) {
           {...context}
           pipeline={pipeline}
           definition={context.ids.length === 1 ? definitionOf(context.ids[0]) : null}
+          onOpenDefinition={() => openDefinition(context.ids[0])}
           canPaste={!!canPaste}
           onClose={() => setContext(null)}
           onClipboard={(op) => onClipboard?.(op, context.ids)}

@@ -370,6 +370,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST "+APIPrefix+"/copy", s.editAPI.Copy)
 	mux.HandleFunc("POST "+APIPrefix+"/extract", s.editAPI.Extract)
 	mux.HandleFunc("POST "+APIPrefix+"/pipelines/fields", s.editAPI.DetectFields)
+	mux.HandleFunc("GET "+APIPrefix+"/pipelines/callers", s.editAPI.Callers)
 	mux.HandleFunc("POST "+APIPrefix+"/preview", s.editAPI.Preview)
 	mux.HandleFunc("POST "+APIPrefix+"/tests/run", s.editAPI.RunTest)
 	mux.HandleFunc("POST "+APIPrefix+"/runs", s.handleStartRun)

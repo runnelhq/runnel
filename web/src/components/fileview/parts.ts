@@ -10,6 +10,7 @@ import type { TestResult } from "../ConnectionForm";
 import type { PaletteTarget } from "../Palette";
 import type { OnErrorChoices } from "../properties/types";
 import type { ReferenceAction, ReferenceTarget } from "../ReferencePanel";
+import type { MappingOrigin } from "../../mapping";
 import type { FileTraits } from "./fileKind";
 import type { Toast, FileHandle, View } from "./types";
 import type { useCallView } from "./useCallView";
@@ -52,6 +53,10 @@ export interface FileViewProps {
   showRun?: { id: string; seq: number; mapping?: MappingOf } | null;
   /** A call of this composite action in a run to show on its canvas (mockup E44a, state inner); seq changes with every request. */
   showCall?: (CallView & { seq: number }) | null;
+  /** A transform to select once the canvas has it, e.g. the mapping this pipeline was opened from; seq changes with every request. */
+  showStep?: { id: string; seq: number } | null;
+  /** The mapping this pipeline was opened from (mockup S56b, state open): a bar leads back to it. */
+  origin?: MappingOrigin | null;
   /** Opens the list of runs filtered by this file. */
   onRunsOf?: (path: string) => void;
   /** Shows a run in the list of runs, e.g. the run whose end started an after trigger (S74d). */

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { openFile } from "../../reference";
 import { keyHint } from "../../shortcuts";
 import { CompositeIcon, CopyIcon, CutIcon, PasteIcon, PipelineIcon, TrashIcon } from "../Icons";
 
@@ -11,6 +10,7 @@ export function ContextMenu(props: {
   pipeline: boolean;
   /** The file of the selected step if it is a composite action: "Open definition" (mockup E44a); a mapping: "Open pipeline" (S56b). */
   definition: string | null;
+  onOpenDefinition: () => void;
   canPaste: boolean;
   onClose: () => void;
   onClipboard: (op: "copy" | "cut") => void;
@@ -51,8 +51,8 @@ export function ContextMenu(props: {
       {props.definition && (
         <>
           {props.definition.endsWith(".pipeline.yaml")
-            ? item("Open pipeline", keyHint("openDefinition"), <PipelineIcon width={15} height={15} />, () => openFile(props.definition!))
-            : item("Open definition", keyHint("openDefinition"), <CompositeIcon width={15} height={15} />, () => openFile(props.definition!))}
+            ? item("Open pipeline", keyHint("openDefinition"), <PipelineIcon width={15} height={15} />, props.onOpenDefinition)
+            : item("Open definition", keyHint("openDefinition"), <CompositeIcon width={15} height={15} />, props.onOpenDefinition)}
           <hr className="mx-0 my-1 border-0 border-t border-border" />
         </>
       )}

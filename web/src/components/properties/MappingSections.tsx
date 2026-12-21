@@ -1,7 +1,20 @@
 import { tileColor, useCatalog, type Schema } from "../../catalog";
 import { blockLabel, blocksOf, useProjectFiles } from "../../files";
-import { countsArrow, openMappingRun, outgoingOrigins, renamesOf } from "../../mapping";
-import { openFile } from "../../reference";
+import { useState } from "react";
+import {
+  callerFields,
+  countsArrow,
+  mappingType,
+  openMapped,
+  openMappingRun,
+  openStep,
+  outgoingOrigins,
+  renamesOf,
+  useCallers,
+  type MappingCaller,
+  type MappingOrigin,
+} from "../../mapping";
+import { plural } from "../../stepdata";
 import type { KeyValue, Problem, TransformSchemas } from "../../workflow";
 import { ListField, type ListContext } from "../ListField";
 import type { RunView } from "../../run";
@@ -15,7 +28,7 @@ import type { FieldValue } from "./types";
  * The pipeline of a mapping (mockup S56b): a choice of the pipelines of the project by name
  * (ADR 0032) and "Open"; a name that is not found stays as it is.
  */
-export function PipelinePick(props: { value: unknown; schema: Schema; problems: Problem[]; onChange: (v: FieldValue) => void }) {
+export function PipelinePick(props: { value: unknown; schema: Schema; problems: Problem[]; from: MappingOrigin | null; onChange: (v: FieldValue) => void }) {
   const files = useProjectFiles();
   const blocks = blocksOf(files, "pipeline");
   const name = typeof props.value === "string" ? props.value : "";
@@ -43,7 +56,7 @@ export function PipelinePick(props: { value: unknown; schema: Schema; problems: 
             <button
               type="button"
               title={`Open ${name} (double-click on the transform)`}
-              onClick={() => openFile(file)}
+              onClick={() => openMapped(file, props.from)}
               className="inline-flex h-7.5 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
             >
               <ExternalIcon width={12} height={12} />
@@ -202,5 +215,91 @@ export function InsideMapping(props: { run?: RunView | null; id: string; path?: 
         )}
       </div>
     </Section>
+  );
+}
+
+/**
+ * The callers of a pipeline at its core.from-result (mockup S56b, state open): the mappings that run it, and the
+ * fields one of them passes in, after its renames. With several, a list chooses whose fields are shown; first the
+ * mapping the pipeline was opened from.
+ */
+export function CallerParts(props: { path?: string; origin?: MappingOrigin | null }) {
+  const callers = useCallers(props.path);
+  const [chosen, setChosen] = useState<string | null>(null);
+  if (!callers) return null;
+  const key = (c: MappingCaller) => `${c.path}#${c.transform}`;
+  const origin = props.origin && callers.find((c) => c.path === props.origin!.path && c.transform === props.origin!.action);
+  const caller = callers.find((c) => key(c) === chosen) ?? origin ?? callers[0];
+  const fields = caller && callerFields(caller);
+  const label = (c: MappingCaller) => `${c.name} › ${c.transform}`;
+  return (
+    <>
+      <Section title="Callers" summary={plural(callers.length, "mapping")}>
+        {callers.length > 0 ? (
+          <div data-testid="callers" className="mx-4 mt-0 mb-3 rounded-md border border-border text-xs">
+            {callers.map((c) => (
+              <CallerRow key={key(c)} caller={c} />
+            ))}
+          </div>
+        ) : (
+          <p className="mx-4 mt-0 mb-3 text-xs text-muted-foreground">No mapping runs this pipeline. Started on its own, it gets no records.</p>
+        )}
+      </Section>
+      {caller && (
+        <Section title="Incoming fields" summary={`from ${label(caller)}`}>
+          {callers.length > 1 && (
+            <select
+              aria-label="Fields of the caller"
+              value={key(caller)}
+              onChange={(e) => setChosen(e.target.value)}
+              className={inputClass(false, true) + " mx-4 mb-2 w-[calc(100%-2rem)] cursor-pointer font-mono"}
+            >
+              {callers.map((c) => (
+                <option key={key(c)} value={key(c)}>
+                  {label(c)}
+                </option>
+              ))}
+            </select>
+          )}
+          {fields ? (
+            <div data-testid="caller-fields">
+              <FieldList schema={fields.schema} notes={fields.notes} />
+            </div>
+          ) : (
+            <NoFields />
+          )}
+          <p className="mx-4 mt-0 mb-3 text-2xs text-muted-foreground">
+            The fields as the caller passes them in, after its renames. With several callers, a list chooses whose fields are shown; started on its own, the
+            pipeline gets no records.
+          </p>
+        </Section>
+      )}
+    </>
+  );
+}
+
+/** A mapping that runs the pipeline: its pipeline opens with the mapping selected. */
+function CallerRow(props: { caller: MappingCaller }) {
+  const catalog = useCatalog("pipeline");
+  const d = catalog.get(mappingType);
+  const c = props.caller;
+  return (
+    <div role="row" className="flex h-7.5 items-center gap-2 border-b border-border px-2.5 last:border-b-0">
+      <span className="grid size-5 shrink-0 place-items-center rounded-sm" style={d ? { background: tileColor(d), color: "var(--rn-tiefe-0)" } : undefined}>
+        <ActionIcon type={mappingType} known={!!d} width={13} height={13} />
+      </span>
+      <span className="min-w-0 flex-1 truncate font-mono">
+        <button
+          type="button"
+          title={`Open ${c.path}`}
+          onClick={() => openStep(c.path, c.transform)}
+          className="cursor-pointer border-0 bg-transparent p-0 font-mono text-xs text-primary underline underline-offset-2"
+        >
+          {c.name}
+        </button>{" "}
+        › {c.transform}
+      </span>
+      <span className="text-2xs text-muted-foreground">mapping</span>
+    </div>
   );
 }

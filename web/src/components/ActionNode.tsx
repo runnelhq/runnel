@@ -120,7 +120,7 @@ export function ActionNode({ data, selected, positionAbsoluteY, height }: NodePr
         <ActionIcon type={data.type} known={known} />
       </span>
       <NodeText data={data} run={run} duration={duration} />
-      {data.mapped && <OpenMapped name={data.mapped} selected={!!selected} />}
+      {data.mapped && <OpenMapped name={data.mapped} id={data.id} selected={!!selected} />}
       {hasOutput && <Handle type="source" position={Position.Right} isConnectable={!!data.connectable} className="runnel-port" />}
       {look && <RunMarker run={run} />}
       {data.stepData && <DataSign id={data.id} selected={!!selected} onShow={data.stepData.onShow} />}

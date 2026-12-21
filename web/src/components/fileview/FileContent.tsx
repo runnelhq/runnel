@@ -143,6 +143,7 @@ function FileCanvas({ fv }: { fv: FileViewParts }) {
   return (
     <Canvas
       workflow={graph}
+      path={fv.props.path}
       defaultJoin={fv.props.project?.defaultJoin}
       problems={fv.validation?.problems ?? []}
       onShowInYAML={fv.views.showInYAML}
