@@ -116,4 +116,32 @@ describe("buildGraph", () => {
     expect(g.computedEdges[0].data?.invalid).toBe(true);
     expect(g.auto).toBe("all");
   });
+
+  it("labels the data links of an executor with their output and names its pipeline above it (mockup S56b, state executor)", () => {
+    const w: Workflow = {
+      name: "p",
+      kind: "pipeline",
+      actions: [
+        { id: "each", type: "core.pipeline-executor", with: { pipeline: "letter", rows: "sent" } },
+        { id: "sent", type: "core.log" },
+        { id: "done", type: "core.dummy" },
+        { id: "failed", type: "core.log" },
+        { id: "next", type: "core.dummy" },
+      ],
+      links: [
+        { from: "each", to: "sent" },
+        { from: "each", to: "done" },
+        { from: "each", to: "failed", type: "error" },
+        { from: "done", to: "next" },
+      ],
+    };
+    const g = buildGraph({ ...base, workflow: w });
+    expect(g.computed[0].data.mapped).toBe("letter");
+    expect(g.computedEdges.map((e) => [e.data?.executor, e.data?.output])).toEqual([
+      [true, "rows"],
+      [true, "main"],
+      [true, undefined],
+      [false, undefined],
+    ]);
+  });
 });

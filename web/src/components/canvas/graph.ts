@@ -2,7 +2,7 @@ import { categoryColor, tileColor, type Descriptor } from "../../catalog";
 import { effectiveJoin } from "../../join";
 import { place } from "../../layout";
 import type { LinkResults } from "../../links";
-import { mappedName } from "../../mapping";
+import { executorOutput, mappedName } from "../../mapping";
 import type { RunView } from "../../run";
 import type { StepSummary } from "../../stepdata";
 import { closesCycle, kindOfLink, nodeWidth, pathIndex, problemsByAction, type Link, type Problem, type Workflow } from "../../workflow";
@@ -83,6 +83,7 @@ export function buildGraph(g: GraphInput): { computed: ActionNodeType[]; compute
     };
   });
   const byId = new Map(unique.map((a) => [a.id, a.type]));
+  const actionOf = new Map(unique.map((a) => [a.id, a]));
   const computedEdges: LinkEdgeType[] = (workflow.links ?? [])
     .map((l, i) => ({ l, i }))
     .filter(({ l }) => ids.has(l.from) && ids.has(l.to))
@@ -105,6 +106,9 @@ export function buildGraph(g: GraphInput): { computed: ActionNodeType[]; compute
         rows: pipeline ? run?.linkRows[i] : undefined,
         preview: !!preview,
         infoTarget: pipeline && !!catalog.get(byId.get(l.to) ?? "")?.infoInput,
+        // The links of an executor: the output on data links, the menu chooses it (mockup S56b, states executor and exlink).
+        executor: pipeline && executorOutput(actionOf.get(l.from), l.to) !== null,
+        output: pipeline && l.type !== "error" && l.type !== "info" ? (executorOutput(actionOf.get(l.from), l.to) ?? undefined) : undefined,
         invalid: badLinks.has(i),
       },
     }));

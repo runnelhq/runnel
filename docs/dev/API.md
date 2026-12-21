@@ -86,7 +86,7 @@ zugesagt, nicht im Netz erreichbar.
 | POST | `/copy` | intern | Actions oder Transforms als YAML-Text für die Zwischenablage kopieren (E16), siehe unten |
 | POST | `/extract` | intern | Auswahl eines Workflows als Baustein speichern (E45): Vorschau beider Dateien oder Speichern, siehe unten |
 | POST | `/pipelines/fields` | intern | Felder eines Eingabe-Transforms ermitteln (S46), siehe unten |
-| GET | `/pipelines/callers` | intern | Mappings, die eine Pipeline aufrufen, mit ihren Feldern (S56c3), siehe [Aufrufer einer Pipeline](#aufrufer-einer-pipeline-pipelinescallers) |
+| GET | `/pipelines/callers` | intern | Mappings und Executors, die eine Pipeline aufrufen, mit ihren Feldern (S56c3, S25c2), siehe [Aufrufer einer Pipeline](#aufrufer-einer-pipeline-pipelinescallers) |
 | POST | `/preview` | intern | Datenvorschau einer Pipeline bis zu einem Transform (S44), siehe unten |
 | POST | `/tests/run` | intern | Testdatei ausführen wie `runnel test`, auf Wunsch mit der Änderung von `--update` ohne Schreiben (E46b1), siehe unten |
 | POST | `/runs` | **öffentlich** | Lauf starten, siehe unten |
@@ -832,7 +832,8 @@ POST /api/v1/extract
 ## Aufrufer einer Pipeline (`/pipelines/callers`)
 
 Für das Panel von `core.from-result` (S56c3, [ADR 0021](../adr/0021-unter-pipelines.md)): die Mappings
-(`core.run-pipeline`) des Projekts, die die Pipeline `path` aufrufen. Gelesen werden die gespeicherten Pipelines des
+(`core.run-pipeline`) und seit S25c2 die Executors (`core.pipeline-executor`) des Projekts, die die Pipeline `path`
+aufrufen; `type` nennt den Typ. Gelesen werden die gespeicherten Pipelines des
 Projekts (derselbe begrenzte Durchlauf wie bei `/validate`); eine Datei, die sich nicht lesen lässt, fehlt, ebenso
 Mappings mit `${…}` oder `{{ … }}` im Namen der Pipeline. `fields` sind die eingehenden Felder des Mappings **vor** den
 Umbenennungen von `input` (Format wie `schemas` bei `/validate`); sie fehlen, wenn die aufrufende Pipeline Fehler hat.
@@ -842,7 +843,7 @@ Umbenennungen von `input` (Format wie `schemas` bei `/validate`); sie fehlen, we
 GET /api/v1/pipelines/callers?path=pipelines/clean-city.pipeline.yaml
 
 → 200 { "callers": [
-        { "path": "pipelines/customers-city.pipeline.yaml", "name": "customers-city", "transform": "city",
+        { "path": "pipelines/customers-city.pipeline.yaml", "name": "customers-city", "transform": "city", "type": "core.run-pipeline",
           "fields": { "fields": [{ "name": "kdnr", "type": "int" }, { "name": "name", "type": "string" },
                                  { "name": "ort", "type": "string" }] },
           "input": [{ "name": "ort", "as": "city" }] } ] }

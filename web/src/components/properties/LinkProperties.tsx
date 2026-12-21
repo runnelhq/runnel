@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useCatalog } from "../../catalog";
 import type { ExprContext } from "../../expressions";
+import { executorOutput, type ExecutorOutput } from "../../mapping";
 import { linkKind, type TransformSchemas } from "../../workflow";
 import { TrashIcon } from "../Icons";
 import { linkColors, linkSymbols, type SettableKind } from "../LinkKinds";
@@ -127,6 +128,8 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
   const from = workflow.actions?.find((a) => a.id === l.from);
   const d = from ? catalog.get(from.type) : undefined;
   const to = workflow.actions?.find((a) => a.id === l.to);
+  // A link of an executor carries its output, main or rows (mockup S56b, state exlink).
+  const output = executorOutput(from, l.to);
   // Info is offered for transforms that take lookup data (mockup S23b).
   const infoTarget = !!(to && catalog.get(to.type)?.infoInput);
   const base = `$.links[${index}]`;
@@ -136,7 +139,9 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
     kind === "info" || infoTarget
       ? "Info is offered for transforms that take lookup data (core.stream-lookup); one info link each"
       : kind === "data"
-      ? `Passes the records of ${l.from} on`
+      ? output
+        ? `Passes ${output === "rows" ? "the records from core.to-result" : "the records unchanged"} of ${l.from} on`
+        : `Passes the records of ${l.from} on`
       : d && !d.recordErrors
         ? `${d.type} passes no records to error links`
         : `${d?.type ?? l.from} passes records it cannot process to its error links`;
@@ -206,7 +211,27 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
           />
         )}
       </Field>
-      <LinkFields kind={kind} schemas={props.schemas?.[l.from]} known={props.schemas !== undefined} />
+      {output && kind === "data" && (
+        <Field
+          label="Output"
+          fieldKey="output"
+          keyLabel={`${l.from} · with.rows`}
+          help={output === "rows" ? `Sets rows: ${l.to} on ${l.from}; another link that had this output becomes main` : `Gets the records of ${l.from} unchanged once their run has succeeded`}
+        >
+          {() => (
+            <Segmented
+              label="Output"
+              value={output}
+              options={[
+                ["main", "main"],
+                ["rows", "rows"],
+              ]}
+              onChange={(v) => v !== output && props.onSet(l.from, "with.rows", v === "rows" ? l.to : null)}
+            />
+          )}
+        </Field>
+      )}
+      <LinkFields kind={kind} schemas={props.schemas?.[l.from]} to={l.to} output={output} />
       <div className="px-4">
         <button
           type="button"
@@ -221,11 +246,12 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
   );
 }
 
-/** Fields of the records on a pipeline link (mockup S25a, state "link"). */
-function LinkFields(props: { kind: "data" | "error" | "info"; schemas?: TransformSchemas; known: boolean }) {
-  const schema = props.schemas ? (props.kind === "error" ? props.schemas.errors : props.schemas.output) : undefined;
+/** Fields of the records on a pipeline link (mockup S25a, state "link"); those to the target of rows of an executor differ (S25c1). */
+function LinkFields(props: { kind: "data" | "error" | "info"; schemas?: TransformSchemas; to: string; output: ExecutorOutput | null }) {
+  const s = props.schemas;
+  const schema = s ? (props.kind === "error" ? s.errors : (s.targets?.[props.to] ?? s.output)) : undefined;
   return (
-    <Section title="Fields on this link" summary={schema ? (schema.open ? "open" : "closed") : undefined}>
+    <Section title="Fields on this link" summary={props.output && props.kind === "data" ? props.output : schema ? (schema.open ? "open" : "closed") : undefined}>
       {schema ? <FieldList schema={schema} meta={props.kind === "error"} /> : <NoFields />}
       {props.kind === "error" && (
         <p className="mx-4 mt-0 mb-3 text-2xs text-muted-foreground">

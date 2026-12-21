@@ -185,6 +185,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   gibt, geht an den Transform unter `rows`; die übrigen Daten-Links bekommen den Datensatz unverändert, sobald sein
   Lauf erfolgreich war; gescheiterte Läufe gehen auf den Fehler-Link. `input`, `output` und `copies` wie beim
   Mapping. Beispiel: `examples/pipelines/pipelines/customer-letters.pipeline.yaml` (#841).
+- **Pipeline-Executor im Editor:** Ein `core.pipeline-executor` zeigt seine Pipeline wie ein Mapping als Chip über dem
+  Knoten und öffnet sie ebenso. Seine Daten-Links tragen ihren Ausgang als Beschriftung (`rows` oder `main`); das
+  Link-Menü wählt ihn (`W` für `rows`), das Panel des Links zeigt ihn mit den Feldern, die über den Link kommen. Das
+  Panel des Executors nennt unter „Outputs“ das Ziel von `rows`, die Links von `main` und die Fehler-Links.
+  `core.from-result` nennt Executors unter „Callers“ wie Mappings (#842).
 
 ### Behoben
 

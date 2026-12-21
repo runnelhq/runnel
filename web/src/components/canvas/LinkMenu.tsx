@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { tileColor, type Descriptor } from "../../catalog";
+import type { ExecutorOutput } from "../../mapping";
 import type { LinkKind } from "../../workflow";
 import { ActionIcon, SearchIcon, TrashIcon } from "../Icons";
 import type { LinkEdgeData } from "../LinkEdge";
@@ -17,9 +18,17 @@ export const pipelineKinds: [SettableKind, string, string?][] = [
   ["info", "Info", "I"],
 ];
 
+/** The outputs of an executor in the link menu, with the key that chooses them (mockup S56b, state exlink). */
+export const executorOutputs: [ExecutorOutput, string, string][] = [
+  ["main", "main", "records unchanged"],
+  ["rows", "rows", "W"],
+];
+
 /** The link menu (mockup E6b): its kind, "Insert step…" (mockup E22) and delete. */
 export function LinkMenu(props: { data: LinkEdgeData; kind: LinkKind; info: boolean; pipeline: boolean; x: number; y: number }) {
   const { data, kind, info, pipeline, x, y } = props;
+  // From an executor, the outputs take the place of "Data" (mockup S56b, state exlink).
+  const kinds = pipeline ? pipelineKinds.filter(([k]) => (k !== "info" || data.infoTarget || info) && !(k === "data" && data.executor)) : workflowKinds;
   return (
     <div
       role="menu"
@@ -27,7 +36,8 @@ export function LinkMenu(props: { data: LinkEdgeData; kind: LinkKind; info: bool
       className="nodrag nopan pointer-events-auto absolute z-10 w-63 rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
       style={{ transform: `translate(-50%, 0) translate(${x}px, ${y + 16}px)` }}
     >
-      {(pipeline ? pipelineKinds.filter(([k]) => k !== "info" || data.infoTarget || info) : workflowKinds).map(([k, label, key]) => (
+      {data.executor && <OutputItems data={data} kind={kind} />}
+      {kinds.map(([k, label, key]) => (
         <button
           key={k}
           type="button"
@@ -60,6 +70,35 @@ export function LinkMenu(props: { data: LinkEdgeData; kind: LinkKind; info: bool
         <span className="ml-auto font-mono text-[10px] text-muted-foreground">Del</span>
       </button>
     </div>
+  );
+}
+
+/** The outputs of an executor as entries of the link menu, then a line before the error link. */
+function OutputItems(props: { data: LinkEdgeData; kind: LinkKind }) {
+  const { data, kind } = props;
+  return (
+    <>
+      {executorOutputs.map(([o, label, note]) => {
+        const on = kind === "data" && data.output === o;
+        return (
+          <button
+            key={o}
+            type="button"
+            role="menuitemradio"
+            aria-checked={on}
+            onClick={() => data.onOutput?.(o)}
+            className="flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left hover:bg-muted aria-checked:bg-accent aria-checked:text-accent-foreground"
+          >
+            <span className="grid size-4.5 place-items-center rounded-full border-[1.5px] border-current bg-card text-[10px] font-bold" style={{ color: linkColors.data }}>
+              →
+            </span>
+            {label}
+            <span className="ml-auto font-mono text-[10px] text-muted-foreground">{on ? "✓" : note}</span>
+          </button>
+        );
+      })}
+      <hr className="mx-0 my-1 border-0 border-t border-border" />
+    </>
   );
 }
 

@@ -16,7 +16,8 @@ import { FieldsSection, IdField, IncomingFields, LookupData, OpenHelp } from "./
 import { PipelineProperties, WorkflowProperties } from "./properties/FileProperties";
 import { CompositeHead } from "./properties/CompositeHead";
 import { CallerParts, InsideMapping, MappingParts, PipelinePick } from "./properties/MappingSections";
-import { mappingParts, originOf } from "../mapping";
+import { mappingParts, originOf, ownSection } from "../mapping";
+import { ExecutorOutputs } from "./properties/ExecutorOutputs";
 import { usePropertiesWidth } from "../panels";
 import { ResizeHandle } from "./Splitter";
 
@@ -135,8 +136,9 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
   const all = Object.entries(schema?.properties ?? {}).filter(([name]) => !(detect && name === "fields"));
   // A mapping has its pipeline as a choice and its renames in sections of their own (mockup S56b).
   // core.from-result has no configuration; its callers and their fields have sections of their own (mockup S56b, state open).
-  const { mapping, fromResult } = mappingParts(pipeline, action.type);
-  const config = all.filter(([name]) => !(lookup && name === "maxRecords") && !(mapping && (name === "input" || name === "output")));
+  // An executor has its outputs in a section of their own (mockup S56b, state executor).
+  const { mapping, runs, fromResult } = mappingParts(pipeline, action.type);
+  const config = all.filter(([name]) => !(lookup && name === "maxRecords") && !ownSection(action.type, pipeline, name));
 
   const declared = useDeclaredParameters(action);
   // A transform with incoming data links gets record in its expressions, with the fields
@@ -148,7 +150,7 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
   );
   const listEnv = listEnvOf(workflow, action, props.schemas);
   const field = ([name, s]: [string, Schema]) =>
-    mapping && name === "pipeline" ? (
+    runs && name === "pipeline" ? (
       <PipelinePick key={name} value={action.with?.pipeline} schema={s} problems={at("with.pipeline", "pipeline")}
         from={originOf(props.path, action.id)}
         onChange={set("with.pipeline")}
@@ -209,8 +211,10 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
           )}
         </Section>
       )}
-      {mapping && (
+      {runs && (
         <MappingParts
+          outputs={<ExecutorOutputs workflow={workflow} action={action} at={at} onSet={set("with.rows")} />}
+          outgoing={mapping}
           with={action.with}
           schema={schema}
           schemas={props.schemas?.[action.id]}

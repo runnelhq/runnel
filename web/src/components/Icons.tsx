@@ -341,6 +341,14 @@ const actionIcons: Record<string, ReactNode> = {
     </>
   ),
   "core.run-pipeline": <path d="M3 7h5l3 5-3 5H3M11 12h10M17 8l4 4-4 4" />,
+  "core.pipeline-executor": (
+    <>
+      <circle cx="6" cy="12" r="2.5" />
+      <circle cx="18" cy="7" r="2" />
+      <circle cx="18" cy="17" r="2" />
+      <path d="M8.5 11l7.5-3.5M8.5 13l7.5 3.5" />
+    </>
+  ),
   // Files: a page with a sign for files, a folder for folders and lists (mockup E13).
   "file.copy": <path d="M9 7V3h6l4 4v10h-4M5 7h6l4 4v10H5z" />,
   "file.delete": <path d={`${filePage}M15.5 15.5l5 5M20.5 15.5l-5 5`} />,

@@ -4,17 +4,23 @@ import { getJSON } from "./stepdata";
 import type { MappingOf } from "./run";
 import type { RunDetail } from "./runs";
 import type { Counts, LogLine } from "./runtypes";
-import type { Action, RecordSchema } from "./workflow";
+import type { Action, RecordSchema, SetField, Workflow, WorkflowEdit } from "./workflow";
 
 /** The transform that runs another pipeline as part of a pipeline: a mapping (ADR 0021). */
 export const mappingType = "core.run-pipeline";
 
+/** The transform that runs another pipeline once per record: the pipeline executor (ADR 0021, section 4). */
+export const executorType = "core.pipeline-executor";
+
+/** Whether transforms of type run a pipeline of the project: a mapping or an executor. */
+export const runsPipeline = (type: string | undefined) => type === mappingType || type === executorType;
+
 /** The transform of a pipeline that receives the records of its caller. */
 export const fromResultType = "core.from-result";
 
-/** The name of the pipeline a mapping runs; null when none is given or it has ${…} or {{ … }}. */
+/** The name of the pipeline a mapping or executor runs; null when none is given or it has ${…} or {{ … }}. */
 export function mappedName(action: Action | undefined): string | null {
-  const name = action?.type === mappingType ? action.with?.pipeline : undefined;
+  const name = runsPipeline(action?.type) ? action!.with?.pipeline : undefined;
   return typeof name === "string" && name !== "" && !name.includes("${") && !name.includes("{{") ? name : null;
 }
 
@@ -102,10 +108,11 @@ export function openMappingRun(path: string, mapping: MappingOf) {
 
 /** A mapping that runs a pipeline (GET /pipelines/callers, S56c3). */
 export interface MappingCaller {
-  /** The file of the calling pipeline, its name and the id of the mapping in it. */
+  /** The file of the calling pipeline, its name and the id and type of the mapping or executor in it. */
   path: string;
   name: string;
   transform: string;
+  type?: string;
   /** The incoming fields of the mapping before its renames; missing when they are not known. */
   fields?: RecordSchema;
   input: { name: string; as: string }[];
@@ -167,9 +174,47 @@ export interface MappingOrigin {
 /** The file the canvas shows, so that a mapping on it can open its pipeline with where it came from. */
 export const CanvasFile = createContext<string | null>(null);
 
-/** Which parts of a mapping the panel of a transform shows: those of core.run-pipeline or of core.from-result. */
+/** Which parts of a mapping the panel of a transform shows: those of core.run-pipeline, core.pipeline-executor or core.from-result. */
 export function mappingParts(pipeline: boolean, type: string) {
-  return { mapping: pipeline && type === mappingType, fromResult: pipeline && type === fromResultType };
+  return {
+    mapping: pipeline && type === mappingType,
+    runs: pipeline && runsPipeline(type),
+    fromResult: pipeline && type === fromResultType,
+  };
+}
+
+/** Fields of a mapping or executor shown in sections of their own, not under Configuration: the renames and rows (mockup S56b). */
+export function ownSection(type: string, pipeline: boolean, field: string): boolean {
+  if (!pipeline || !runsPipeline(type)) return false;
+  return field === "input" || field === "output" || (type === executorType && field === "rows");
+}
+
+/** The outputs of an executor (mockup S56b, state executor): rows names the target of the records from core.to-result, every other data link is main. */
+export type ExecutorOutput = "rows" | "main";
+
+/** The output of the link from an executor to the transform to; null when from is no executor. */
+export function executorOutput(from: Action | undefined, to: string): ExecutorOutput | null {
+  if (from?.type !== executorType) return null;
+  return from.with?.rows === to ? "rows" : "main";
+}
+
+/**
+ * What choosing output on the link index from an executor changes (mockup S56b, state exlink): rows names its
+ * target, main removes rows when it named this target; an error link becomes a data link.
+ */
+export function outputEdit(workflow: Workflow, index: number, output: ExecutorOutput): WorkflowEdit | null {
+  const l = workflow.links?.[index];
+  const from = workflow.actions?.find((a) => a.id === l?.from);
+  if (!l || from?.type !== executorType) return null;
+  const rows = from.with?.rows;
+  const set: SetField[] =
+    output === "rows" && rows !== l.to
+      ? [{ id: from.id, field: "with.rows", value: l.to }]
+      : output === "main" && rows === l.to
+        ? [{ id: from.id, field: "with.rows", value: null }]
+        : [];
+  const updateLinks = l.type === "error" || l.type === "info" ? [{ index, type: "data" }] : [];
+  return set.length > 0 || updateLinks.length > 0 ? { set, updateLinks } : null;
 }
 
 /** The mapping id in the file path as the origin of its pipeline; null without a file. */

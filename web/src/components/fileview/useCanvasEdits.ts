@@ -18,6 +18,7 @@ import {
   type Workflow,
   type WorkflowEdit,
 } from "../../workflow";
+import { outputEdit, type ExecutorOutput } from "../../mapping";
 import type { Selection } from "../Canvas";
 import type { SettableKind } from "../LinkKinds";
 import type { FieldValue, LinkChange } from "../properties/types";
@@ -222,6 +223,14 @@ export function useCanvasEdits(opts: {
     },
     [applyEdit, graph, head, setToast],
   );
+  // The output of an executor on a link (mockup S56b, state exlink): rows of the executor, and the link a data link.
+  const onLinkOutput = useCallback(
+    (index: number, output: ExecutorOutput) => {
+      const edit = graph ? outputEdit(graph, index, output) : null;
+      if (edit) void applyEdit(edit);
+    },
+    [applyEdit, graph],
+  );
   const onLinkKind = useCallback(
     (index: number, kind: SettableKind) =>
       void applyEdit({ updateLinks: [kind === "data" || kind === "error" || kind === "info" ? { index, type: kind } : { index, when: kind }] }),
@@ -251,5 +260,6 @@ export function useCanvasEdits(opts: {
     onWriteFields,
     onEntry,
     onLinkKind,
+    onLinkOutput,
   };
 }

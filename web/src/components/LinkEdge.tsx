@@ -1,11 +1,12 @@
 import { BaseEdge, EdgeLabelRenderer, type Edge, type EdgeProps } from "@xyflow/react";
 import type { Descriptor } from "../catalog";
 import type { LinkOutcome } from "../links";
+import type { ExecutorOutput } from "../mapping";
 import type { LinkKind } from "../workflow";
 import type { SettableKind } from "./LinkKinds";
 import { linkLook } from "./canvas/linkLook";
 import { LinkMenu } from "./canvas/LinkMenu";
-import { OutcomeChip, RowsChip } from "./canvas/LinkSigns";
+import { OutcomeChip, OutputChip, RowsChip } from "./canvas/LinkSigns";
 import { infoLinkPath, linkPath } from "./canvas/paths";
 
 export interface LinkEdgeData extends Record<string, unknown> {
@@ -31,6 +32,11 @@ export interface LinkEdgeData extends Record<string, unknown> {
   infoTarget?: boolean;
   /** The link has an error, e.g. an info link to a transform that takes none: drawn red (mockup S23b). */
   invalid?: boolean;
+  /** Pipelines: the link leaves a core.pipeline-executor; the menu offers its outputs (mockup S56b, state exlink). */
+  executor?: boolean;
+  /** The output of an executor on this data link, shown as a label near the target. */
+  output?: ExecutorOutput;
+  onOutput?: (output: ExecutorOutput) => void;
   /** The link menu is open (mockup E6b). */
   menu?: boolean;
   onOpenMenu?: () => void;
@@ -97,6 +103,7 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
         {data?.rows !== undefined && (
           <RowsChip id={id} rows={data.rows} preview={data.preview} kind={kind} info={info} x={x} y={y} sourceX={sourceX} sourceY={sourceY} targetX={targetX} targetY={targetY} />
         )}
+        {data?.output && <OutputChip id={id} output={data.output} selected={!!selected} {...linkPath(sourceX, sourceY, targetX, targetY, 0.72)} />}
         {data?.menu && <LinkMenu data={data} kind={kind} info={info} pipeline={pipeline} x={x} y={y} />}
       </EdgeLabelRenderer>
     </>

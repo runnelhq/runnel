@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { outcomeText, reasonText } from "../../links";
+import type { ExecutorOutput } from "../../mapping";
 import type { LinkEdgeData } from "../LinkEdge";
 import { OutcomeSign } from "../LinkKinds";
 
@@ -63,6 +64,30 @@ export function RowsChip(props: { id: string; rows: number; preview?: boolean; k
       }}
     >
       {data.rows.toLocaleString("en-US")}
+    </span>
+  );
+}
+
+const outputTitles: Record<ExecutorOutput, string> = {
+  rows: "Output rows: the records from core.to-result of the pipeline",
+  main: "The incoming records, unchanged (every data link not named under rows)",
+};
+
+/** The output of an executor on its link, near the target where the links of one source have fanned out (mockup S56b, state executor). */
+export function OutputChip(props: { id: string; output: ExecutorOutput; selected: boolean; x: number; y: number }) {
+  const main = props.output === "main";
+  return (
+    <span
+      data-testid={`output-${props.id}`}
+      title={outputTitles[props.output]}
+      className={
+        "pointer-events-none absolute inline-flex h-4.5 items-center rounded-full border bg-card px-1.75 font-mono text-[10px] leading-none whitespace-nowrap shadow-sm " +
+        (main ? "border-border font-medium text-muted-foreground" : "border-link-always font-semibold text-foreground") +
+        (props.selected ? " outline-2 outline-offset-2 outline-node-selected" : "")
+      }
+      style={{ transform: `translate(-50%, -50%) translate(${props.x}px, ${props.y}px)` }}
+    >
+      {props.output}
     </span>
   );
 }

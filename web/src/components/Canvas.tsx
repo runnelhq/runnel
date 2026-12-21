@@ -15,13 +15,13 @@ import { ContextMenu } from "./canvas/ContextMenu";
 import { ConnectionLine, Controls, DataConnectionLine } from "./canvas/Controls";
 import { Ghost } from "./canvas/Ghost";
 import { buildGraph, canConnect, middleOfLink, newLink, snap, snapGrid, type Positions } from "./canvas/graph";
-import { pipelineKinds } from "./canvas/LinkMenu";
+import { executorOutputs, pipelineKinds } from "./canvas/LinkMenu";
 import { useKeepMiddle } from "./canvas/useKeepMiddle";
 import { useLinkCard } from "./canvas/useLinkCard";
 import { usePaletteDrop } from "./canvas/usePaletteDrop";
 import { useSelection } from "./canvas/useSelection";
 import { useProjectFiles } from "../files";
-import { CanvasFile, mappedFile, openMapped } from "../mapping";
+import { CanvasFile, mappedFile, openMapped, type ExecutorOutput } from "../mapping";
 
 const nodeTypes: NodeTypes = { action: ActionNode };
 const edgeTypes: EdgeTypes = { link: LinkEdge };
@@ -59,6 +59,8 @@ export interface CanvasProps {
   onInsert?: (action: { id: string; type: string }, link: number, positions: Positions) => void;
   /** Called when the kind of a link was chosen in the link menu. */
   onLinkKind?: (index: number, when: SettableKind) => void;
+  /** Sets the output of an executor on a link (mockup S56b, state exlink). */
+  onLinkOutput?: (index: number, output: ExecutorOutput) => void;
   /** Called with the selected actions and links. */
   onSelect?: (selection: Selection) => void;
   /** Selects these actions and links, e.g. after renaming in the properties panel or from the problems. */
@@ -113,7 +115,7 @@ export function Canvas(props: CanvasProps) {
 }
 
 function Graph(props: CanvasProps) {
-  const { workflow, problems, onShowInYAML, onMove, onDelete, onAdd, onRename, onConnect, onLinkKind, renaming, onRenaming, onSelect, selection, problemsInPanel, run, preview } =
+  const { workflow, problems, onShowInYAML, onMove, onDelete, onAdd, onRename, onConnect, onLinkKind, onLinkOutput, renaming, onRenaming, onSelect, selection, problemsInPanel, run, preview } =
     props;
   const { onClipboard, onPaste, canPaste, pointer, onInsert, stepData, onShowData, links, defaultJoin } = props;
   const pipeline = workflow.kind === "pipeline";
@@ -258,9 +260,16 @@ function Graph(props: CanvasProps) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") return setMenu(null);
       if (e.target instanceof HTMLInputElement) return; // the search of "Insert step…"
-      // In a pipeline, D, E and I choose the type of the link (mockups S25a and S23b, state "link").
-      const kind = pipeline && !e.ctrlKey && !e.metaKey && !e.altKey && pipelineKinds.find(([, , key]) => key?.toLowerCase() === e.key.toLowerCase())?.[0];
+      // In a pipeline, D, E and I choose the type of the link (mockups S25a and S23b, state "link"); W the output rows of an executor (mockup S56b).
+      const plain = pipeline && !e.ctrlKey && !e.metaKey && !e.altKey;
+      const kind = plain && pipelineKinds.find(([, , key]) => key?.toLowerCase() === e.key.toLowerCase())?.[0];
       const edge = edges.find((x) => x.id === menu);
+      const output = plain && edge?.data?.executor && executorOutputs.find(([, , key]) => key.toLowerCase() === e.key.toLowerCase())?.[0];
+      if (output) {
+        e.preventDefault();
+        setMenu(null);
+        return onLinkOutput?.(Number(menu), output);
+      }
       // Info only for transforms that take lookup data (mockup S23b).
       if (!kind || (kind === "info" && !edge?.data?.infoTarget)) return;
       e.preventDefault();
@@ -269,7 +278,7 @@ function Graph(props: CanvasProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [menu, pipeline, edges, onLinkKind]);
+  }, [menu, pipeline, edges, onLinkKind, onLinkOutput]);
 
   const shownEdges = useMemo(
     () =>
@@ -283,6 +292,10 @@ function Graph(props: CanvasProps) {
             setMenu(null);
             if (when !== e.data?.kind) onLinkKind?.(Number(e.id), when);
           },
+          onOutput: (output: ExecutorOutput) => {
+            setMenu(null);
+            onLinkOutput?.(Number(e.id), output);
+          },
           onDelete: () => {
             setMenu(null);
             onDelete?.([], [Number(e.id)]);
@@ -294,7 +307,7 @@ function Graph(props: CanvasProps) {
           onInsert: (type: string) => insertInto(e.id, type),
         },
       })),
-    [edges, editable, menu, openMenu, onLinkKind, onDelete, ghost?.link, onInsert, insertable, insertInto, openCard, card?.index],
+    [edges, editable, menu, openMenu, onLinkKind, onLinkOutput, onDelete, ghost?.link, onInsert, insertable, insertInto, openCard, card?.index],
   );
 
   return (

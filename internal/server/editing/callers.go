@@ -15,14 +15,16 @@ import (
 	"github.com/runnelhq/runnel/internal/server/reply"
 )
 
-// mappingCaller is a mapping (core.run-pipeline) that runs a pipeline (S56c3): the
-// panel of its core.from-result shows the fields the mapping passes in.
+// mappingCaller is a mapping (core.run-pipeline) or an executor (core.pipeline-executor,
+// S25c2) that runs a pipeline (S56c3): the panel of its core.from-result shows the fields
+// it passes in.
 type mappingCaller struct {
 	// Path is the file of the calling pipeline relative to the project, Name its name.
 	Path string `json:"path"`
 	Name string `json:"name"`
-	// Transform is the id of the mapping in it.
+	// Transform is the id of the mapping in it, Type its type.
 	Transform string `json:"transform"`
+	Type      string `json:"type"`
 	// Fields are the incoming fields of the mapping before the renames of input;
 	// missing when they are not known (the calling pipeline has errors).
 	Fields *record.Schema `json:"fields,omitempty"`
@@ -68,10 +70,10 @@ func (api *API) callersIn(blocks *model.Blocks, b model.Block, target string) []
 	}
 	var out []mappingCaller
 	for _, t := range p.Transforms {
-		if t.Type != check.ActionTypeRunPipeline || !callsPipeline(blocks, t.With["pipeline"], target) {
+		if !runsPipeline[t.Type] || !callsPipeline(blocks, t.With["pipeline"], target) {
 			continue
 		}
-		out = append(out, mappingCaller{Path: b.Path, Name: b.Name, Transform: t.ID, Input: renamesIn(t.With["input"])})
+		out = append(out, mappingCaller{Path: b.Path, Name: b.Name, Transform: t.ID, Type: t.Type, Input: renamesIn(t.With["input"])})
 	}
 	if len(out) == 0 || err != nil || api.Transforms == nil || p.Validate().HasErrors() {
 		return out
@@ -85,6 +87,9 @@ func (api *API) callersIn(blocks *model.Blocks, b model.Block, target string) []
 	}
 	return out
 }
+
+// runsPipeline are the transforms that run a pipeline with its records at core.from-result.
+var runsPipeline = map[string]bool{check.ActionTypeRunPipeline: true, "core.pipeline-executor": true}
 
 // callsPipeline reports whether the value of the field pipeline of a mapping names the pipeline
 // file target; names with ${…} or {{ … }} are not resolved.

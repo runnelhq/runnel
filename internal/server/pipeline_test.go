@@ -236,8 +236,10 @@ transforms:
       input:
         - { name: n, as: number }
   - { id: other, type: core.run-pipeline, with: { pipeline: "${name}" } }
+  - { id: each, type: core.pipeline-executor, with: { pipeline: inner } }
 links:
   - { from: gen, to: map }
+  - { from: gen, to: each }
 `)
 	writeFile(t, filepath.Join(s.proj.Dir, "pipelines", "broken.pipeline.yaml"), `kind: Pipeline
 apiVersion: runnel/v1
@@ -249,18 +251,22 @@ transforms:
 	expect(t, rec, http.StatusOK, `"callers"`)
 	var res struct {
 		Callers []struct {
-			Path, Name, Transform string
-			Fields                *record.Schema
-			Input                 []struct{ Name, As string }
+			Path, Name, Transform, Type string
+			Fields                      *record.Schema
+			Input                       []struct{ Name, As string }
 		}
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Callers) != 2 {
+	if len(res.Callers) != 3 {
 		t.Fatalf("callers %+v", res.Callers)
 	}
-	broken, outer := res.Callers[0], res.Callers[1]
+	// An executor runs the pipeline as well (S25c2).
+	broken, outer, each := res.Callers[0], res.Callers[1], res.Callers[2]
+	if each.Transform != "each" || each.Type != "core.pipeline-executor" || outer.Type != "core.run-pipeline" || each.Fields == nil {
+		t.Errorf("executor caller %+v", each)
+	}
 	if broken.Name != "broken" || broken.Transform != "call" || broken.Fields != nil {
 		t.Errorf("broken caller %+v", broken)
 	}

@@ -4,6 +4,7 @@ import { graphOf, validate, type Action, type KeyValue, type Problem } from "../
 import type { ExprContext } from "../../expressions";
 import { useConnections } from "../../reference";
 import { blockLabel, blocksOf, useProjectFiles } from "../../files";
+import { runsPipeline } from "../../mapping";
 import { requestHelp } from "../../help";
 import { SecretInput } from "../SecretField";
 import { ExpressionInput, ScriptInput } from "../lazy";
@@ -272,7 +273,7 @@ function ScriptField(props: {
  * Names with ${…} or {{ … }} are known only when the action runs.
  */
 export function useDeclaredParameters(action: Action): string | undefined {
-  const kind = action.type === "core.run-workflow" ? "workflow" : action.type === "core.run-pipeline" ? "pipeline" : null;
+  const kind = action.type === "core.run-workflow" ? "workflow" : runsPipeline(action.type) ? "pipeline" : null;
   const target = kind ? action.with?.[kind] : undefined;
   const files = useProjectFiles();
   const name = typeof target === "string" && !target.includes("${") && !target.includes("{{") ? target : null;
