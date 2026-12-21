@@ -144,3 +144,41 @@ test("a mapping shows the counts inside its pipeline and opens it with them", as
   await expect(bar).toHaveCount(0);
   await expect(page.getByTestId("node-clean").getByTestId("counts")).toHaveCount(0);
 });
+
+// Opened from a mapping (mockup S56b, state open): the tab says from where, a bar leads back,
+// and core.from-result lists the callers with the fields they pass in after their renames.
+test("a pipeline opened from a mapping shows its callers and their fields", async ({ page }) => {
+  await open(page, "customers-city.pipeline.yaml");
+  await page.getByTestId("node-city").getByTestId("open-mapped").click();
+  const inner = page.getByRole("tab", { name: /clean-city\.pipeline\.yaml/ });
+  await expect(inner).toHaveAttribute("aria-selected", "true");
+  await expect(inner).toHaveText(/^clean-city\.pipeline\.yaml\s*↳ city$/);
+  const bar = page.getByTestId("origin-bar");
+  await expect(bar).toHaveText(/^customers-city\.pipeline\.yaml\s*›\s*city\s*· opened from this mapping/);
+  await expect(bar).toContainText("Used by 3 mappings");
+
+  await page.getByTestId("node-in").click();
+  const panel = page.getByTestId("properties");
+  await expect(panel.getByRole("button", { name: /Callers/ })).toContainText("3 mappings");
+  await expect(panel.getByTestId("callers").getByRole("row")).toHaveText([
+    /customers-city › city\s*mapping/,
+    /e2e-broken-city › city\s*mapping/,
+    /e2e-run-city › city\s*mapping/,
+  ]);
+  // First the fields of the mapping the pipeline was opened from.
+  await expect(panel.getByRole("button", { name: /Incoming fields/ })).toContainText("from customers-city › city");
+  const fields = panel.getByTestId("caller-fields").getByRole("listitem");
+  await expect(fields).toHaveText([/^kdnr\s*int/, /^name\s*string/, /^city\s*ort, renamed\s*string/]);
+  await panel.getByRole("combobox", { name: "Fields of the caller" }).selectOption({ label: "e2e-run-city › city" });
+  await expect(fields).toHaveText([/^n\s*int/, /^city\s*ort, renamed\s*string/]);
+
+  // Back to the mapping: its pipeline with the mapping selected.
+  await bar.getByRole("button", { name: "customers-city.pipeline.yaml" }).click();
+  await expect(page.getByRole("tab", { name: /customers-city\.pipeline\.yaml/ })).toHaveAttribute("aria-selected", "true");
+  await expect(panel.getByRole("combobox", { name: /^Pipeline/ })).toHaveValue("clean-city");
+  // Opened from the explorer, the tab keeps where it came from until it is closed.
+  await inner.getByRole("button", { name: "Close clean-city.pipeline.yaml" }).click();
+  await page.getByRole("treeitem", { name: "clean-city.pipeline.yaml" }).click();
+  await expect(page.getByRole("tab", { name: /clean-city\.pipeline\.yaml/ })).not.toContainText("↳");
+  await expect(page.getByTestId("origin-bar")).toHaveCount(0);
+});

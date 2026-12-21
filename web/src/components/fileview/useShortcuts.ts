@@ -4,7 +4,7 @@ import { matches } from "../../shortcuts";
 import { compositeFile, isComposite } from "../../catalog";
 import { openFile } from "../../reference";
 import { projectFilesNow } from "../../files";
-import { mappedFile } from "../../mapping";
+import { mappedFile, openMapped } from "../../mapping";
 import type { GraphKind, Workflow } from "../../workflow";
 import type { Selection } from "../Canvas";
 import type { HelpTarget } from "../HelpPanel";
@@ -95,6 +95,8 @@ export function useShortcuts(opts: {
  * only × (decision for mockup E15c); from the field connection of a step, "‹ Properties" goes back (mockup E15f).
  */
 export function useHelp(opts: {
+  /** The file: F12 on a mapping opens its pipeline with where it came from (mockup S56b, state open). */
+  path: string;
   active: boolean;
   enabled: boolean;
   graphKind: GraphKind | null;
@@ -105,14 +107,14 @@ export function useHelp(opts: {
   /** The type of a connection file, for F1 in its form (mockup E15f). */
   connectionType: string;
 }) {
-  const { active, enabled, graphKind, selection, graph, panel, view, connectionType } = opts;
+  const { path, active, enabled, graphKind, selection, graph, panel, view, connectionType } = opts;
   const [help, setHelp] = useState<HelpTarget | null>(null);
   const onHelpRequest = useCallback((r: HelpRequest) => setHelp({ type: r.type, kind: r.kind, back: r.back }), []);
   useHelpRequests(active && enabled, onHelpRequest);
   // The handler reads the latest state through a ref: re-registering it after each render
   // left a gap in which F1 right after selecting a step still saw the old selection.
-  const f1State = useRef({ graphKind, selection, graph, panel, view, connectionType });
-  f1State.current = { graphKind, selection, graph, panel, view, connectionType };
+  const f1State = useRef({ path, graphKind, selection, graph, panel, view, connectionType });
+  f1State.current = { path, graphKind, selection, graph, panel, view, connectionType };
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
@@ -125,7 +127,8 @@ export function useHelp(opts: {
           s.graphKind === "pipeline" ? mappedFile(one, projectFilesNow()) : s.graphKind === "workflow" && one && isComposite(one.type) ? compositeFile(one.type) : null;
         if (file) {
           e.preventDefault();
-          openFile(file);
+          if (s.graphKind === "pipeline") openMapped(file, { path: s.path, action: one!.id });
+          else openFile(file);
         }
         return;
       }

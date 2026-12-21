@@ -41,6 +41,7 @@ function Properties({ fv }: { fv: FileViewParts }) {
       workflow={graph}
       head={fv.validation?.action}
       path={path}
+      origin={fv.props.origin}
       plugin={blockPlugin ? { name: blockPlugin, type: fv.typeName, uses: info ? info.uses.filter((u) => u.kind === "action" && u.type === fv.typeName) : null } : undefined}
       defaultJoin={fv.props.project?.defaultJoin}
       onOpenPlugin={(name) => onOpenFile?.(pluginFile(name))}

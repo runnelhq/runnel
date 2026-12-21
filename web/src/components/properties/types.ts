@@ -1,3 +1,4 @@
+import type { MappingOrigin } from "../../mapping";
 import { createContext } from "react";
 import type { Selection } from "../Canvas";
 import type { LinkResults } from "../../links";
@@ -15,6 +16,8 @@ export interface PropertiesProps {
   head?: CompositeAction;
   /** The open file, e.g. to list what calls a composite action ("Used by"). */
   path?: string;
+  /** The mapping this pipeline was opened from: its fields are shown first at core.from-result (mockup S56b, state open). */
+  origin?: MappingOrigin | null;
   /**
    * A composite action of a plugin (S129c, mockup E44a state plugin): the file is read only;
    * type is its type, uses the steps of the project with it (null while not known).

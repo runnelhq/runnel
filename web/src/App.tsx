@@ -28,6 +28,7 @@ import { runsTab, useRunningCount } from "./runs";
 import { useTriggers } from "./forms";
 import { useTheme } from "./theme";
 import { useShellKeys, useTabMemory, useWindowEvent } from "./app/hooks";
+import { useMappingOrigins } from "./app/useMappingOrigins";
 import { CreatedToast, NoFile, SaveChanges } from "./app/Start";
 import { filesOf } from "./app/tabs";
 import { useTabs } from "./app/useTabs";
@@ -141,6 +142,7 @@ export function App(props: { openFirst?: string }) {
   });
   // Secret fields open files and the overview of the secrets by an event (mockup S39f).
   useWindowEvent<string>(openFileEvent, open);
+  const { origins, showStep } = useMappingOrigins(tabs, open);
   // "Open with these counts" of a mapping: its pipeline with the run of the mapping (mockup S56b, state inner).
   useWindowEvent<{ path: string; mapping: MappingOf }>(openMappingRunEvent, (v) => {
     open(v.path);
@@ -259,6 +261,7 @@ export function App(props: { openFirst?: string }) {
               <Tabs
                 paths={tabs}
                 active={active}
+                origins={origins}
                 dirty={dirty}
                 onSelect={setActive}
                 onClose={(path) => closeMany([path])}
@@ -286,6 +289,8 @@ export function App(props: { openFirst?: string }) {
                 request={request}
                 showRun={showRun}
                 showCall={showCall}
+                showStep={showStep}
+                origins={origins}
                 runsRequest={runsRequest}
                 variables={variables}
                 secretsMissing={secretsMissing}

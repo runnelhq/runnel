@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { keyHint, matches } from "../shortcuts";
 import { kindOf, tabName } from "../files";
+import type { MappingOrigin } from "../mapping";
 import { ChevronIcon, CloseIcon, KindIcon } from "./Icons";
 import { OpenFilesList, TabMenu } from "./OpenFiles";
 import { DragGhost, DropMarker, EdgeZone, useTabDrag } from "./TabDrag";
@@ -17,6 +18,8 @@ import { DragGhost, DropMarker, EdgeZone, useTabDrag } from "./TabDrag";
 export function Tabs(props: {
   paths: string[];
   active: string | null;
+  /** Pipelines opened from a mapping: "↳ <id>" after the name (mockup S56b, state open). */
+  origins?: Record<string, MappingOrigin>;
   /** Paths with unsaved changes: ● instead of ×, × on hover (mockup E6a). */
   dirty?: Set<string>;
   onSelect: (path: string) => void;
@@ -120,12 +123,13 @@ export function Tabs(props: {
           const active = path === props.active;
           const dirty = props.dirty?.has(path) ?? false;
           const name = tabName(path);
+          const origin = props.origins?.[path];
           return (
             <div
               key={path}
               role="tab"
               aria-selected={active}
-              title={`${path.startsWith(":") ? name : path}${dirty ? " – unsaved changes" : ""} · double-click: maximize`}
+              title={`${path.startsWith(":") ? name : path}${origin ? ` · opened from mapping ${origin.action} of ${tabName(origin.path)}` : ""}${dirty ? " – unsaved changes" : ""} · double-click: maximize`}
               data-dirty={dirty || undefined}
               tabIndex={0}
               onPointerDown={(e) => start(path, e)}
@@ -138,13 +142,15 @@ export function Tabs(props: {
               }}
               onKeyDown={(e) => e.key === "Enter" && props.onSelect(path)}
               className={
-                "flex max-w-60 min-w-40 shrink cursor-default items-center gap-2 border-r border-border pr-3 pl-4 select-none " +
+                (origin ? "max-w-72 " : "max-w-60 ") +
+                "flex min-w-40 shrink cursor-default items-center gap-2 border-r border-border pr-3 pl-4 select-none " +
                 (drag?.path === path ? "opacity-45 " : "") +
                 (active ? "bg-background text-foreground shadow-[inset_0_2px_0_var(--primary)]" : "text-muted-foreground")
               }
             >
               <KindIcon kind={kindOf(path)} className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">{name}</span>
+              {origin && <span className="max-w-24 shrink-0 truncate text-xs text-muted-foreground">↳ {origin.action}</span>}
               <button
                 type="button"
                 title="Close"

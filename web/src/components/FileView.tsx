@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { blocksOf } from "../files";
-import { graphOf } from "../workflow";
+import { graphOf, type Workflow } from "../workflow";
 import type { Selection } from "./Canvas";
 import type { BottomTab } from "./BottomPanel";
 import type { TestResult } from "./ConnectionForm";
@@ -95,6 +95,7 @@ export function FileView(props: FileViewProps) {
   // A composite action can show a call from a run with the data of its steps (mockup E44a, state inner).
   const call = useCallView({ request: isAction ? props.showCall : null, graph, epoch, selection, setSelection, setBottomTab });
   const inner = !!call.view;
+  useShowStep(props.showStep, graph, setSelection);
   // The properties are shown or hidden for all files (mockup E30).
   const { panel, setPanel } = useProperties();
   const views = useViews({ initial: hasCanvas ? (props.initialView ?? "canvas") : "yaml", doc, graph, graphKind, selection, setSelection, setPanel, setFocusField });
@@ -182,7 +183,7 @@ export function FileView(props: FileViewProps) {
   useShortcuts({ active, isGraph, editsText, canvasEdit, selection, pointer: edits.pointer, save, doUndo, doRedo, requestRun: isAction ? noRun : requestRun, runFile: isTest ? () => void test.run() : isTrigger ? () => runTarget(path, setToast) : undefined, cancelRun: runs.cancelRun, copy: edits.copy, paste: edits.paste });
   // The type of a connection file, for F1 in its form and the tooltip of Test connection (mockup E15f).
   const connectionType = isConnection ? connectionTypeOf(doc?.text) : "";
-  const helpState = useHelp({ active, enabled: isGraph || isConnection, graphKind, selection, graph, panel, view, connectionType });
+  const helpState = useHelp({ path, active, enabled: isGraph || isConnection, graphKind, selection, graph, panel, view, connectionType });
 
   // The palette can add actions (transforms) while an editable canvas is shown.
   const canEdit = isGraph && view === "canvas" && !!graph;
@@ -272,4 +273,14 @@ export function FileView(props: FileViewProps) {
       <FileViewDialogs fv={fv} />
     </>
   );
+}
+
+/** Selects a transform once the canvas has it, e.g. the mapping a pipeline was opened from (mockup S56b, state open). */
+function useShowStep(req: FileViewProps["showStep"], graph: Workflow | undefined, setSelection: (s: Selection) => void) {
+  const done = useRef(0);
+  useEffect(() => {
+    if (!req || req.seq === done.current || !graph?.actions?.some((a) => a.id === req.id)) return;
+    done.current = req.seq;
+    setSelection({ actions: [req.id], links: [] });
+  }, [req, graph, setSelection]);
 }

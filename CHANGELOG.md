@@ -25,6 +25,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   unter „Inside <pipeline>“ die Zähler ihrer Transforms; „Open <pipeline> with these counts“ öffnet die Pipeline mit
   Status und Zählern dieses Laufs, einer Leiste mit dem Lauf des Aufrufers und „Close run“ und im Log nur ihren
   Zeilen. Ein Lauf liefert dafür je Mapping `mapping` in `actions` und im Ereignis `action.finished` (#822).
+- **Aufrufer einer Pipeline:** Das Panel von `core.from-result` nennt unter „Callers“ die Mappings, die die Pipeline
+  aufrufen (ein Klick öffnet die aufrufende Pipeline mit dem Mapping), und unter „Incoming fields“ die Felder, die
+  eines davon nach seinen Umbenennungen übergibt; bei mehreren wählt eine Liste. Aus einem Mapping geöffnet, trägt der
+  Tab „↳ <id>“ und eine Leiste führt zurück zum Mapping. Neuer Endpunkt `GET /api/v1/pipelines/callers` (#823).
 - **Übersichtlicherer Dialog „New connection“:** Die Typen stehen nach Zweck gruppiert (Files, Databases, Web and
   mail, Plugins) in einer kompakten Liste mit Suche; rechts zeigt der gewählte Typ seine Beschreibung, die Felder, die
   die neue Datei vorbelegt, was „Test connection“ prüft, und die Hilfe (F1). Der Katalog (`GET /api/v1/catalog`,

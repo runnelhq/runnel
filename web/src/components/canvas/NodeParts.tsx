@@ -1,10 +1,10 @@
 import { NodeToolbar, Position } from "@xyflow/react";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { JoinChip } from "../../join";
 import { formatDuration, type ActionRun } from "../../run";
 import type { ActionNodeData } from "../ActionNode";
 import { blocksOf, useProjectFiles } from "../../files";
-import { openFile } from "../../reference";
+import { CanvasFile, openMapped } from "../../mapping";
 import { BracesIcon, ExternalIcon, PipelineIcon } from "../Icons";
 import { popoverOffset, runLook } from "./node";
 import { RenameField } from "./RenameField";
@@ -50,8 +50,9 @@ export function NodeChips(props: { data: ActionNodeData; copies: number }) {
 }
 
 /** The button in a mapping that opens its pipeline (mockup S56b); none while the pipeline is not found. */
-export function OpenMapped(props: { name: string; selected: boolean }) {
+export function OpenMapped(props: { name: string; id: string; selected: boolean }) {
   const files = useProjectFiles();
+  const from = useContext(CanvasFile);
   const file = blocksOf(files, "pipeline").find((b) => b.name === props.name)?.path;
   if (!file) return null;
   return (
@@ -62,7 +63,7 @@ export function OpenMapped(props: { name: string; selected: boolean }) {
       aria-label={`Open pipeline ${props.name}`}
       onClick={(e) => {
         e.stopPropagation();
-        openFile(file);
+        openMapped(file, from ? { path: from, action: props.id } : null);
       }}
       onDoubleClick={(e) => e.stopPropagation()}
       className={

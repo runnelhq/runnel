@@ -1,4 +1,6 @@
-import { blocksOf } from "./files";
+import { createContext, useEffect, useState } from "react";
+import { blocksOf, useProjectFiles } from "./files";
+import { getJSON } from "./stepdata";
 import type { MappingOf } from "./run";
 import type { RunDetail } from "./runs";
 import type { Counts, LogLine } from "./runtypes";
@@ -6,6 +8,9 @@ import type { Action, RecordSchema } from "./workflow";
 
 /** The transform that runs another pipeline as part of a pipeline: a mapping (ADR 0021). */
 export const mappingType = "core.run-pipeline";
+
+/** The transform of a pipeline that receives the records of its caller. */
+export const fromResultType = "core.from-result";
 
 /** The name of the pipeline a mapping runs; null when none is given or it has ${…} or {{ … }}. */
 export function mappedName(action: Action | undefined): string | null {
@@ -93,4 +98,95 @@ export const openMappingRunEvent = "runnel:open-mapping-run";
 
 export function openMappingRun(path: string, mapping: MappingOf) {
   window.dispatchEvent(new CustomEvent(openMappingRunEvent, { detail: { path, mapping } }));
+}
+
+/** A mapping that runs a pipeline (GET /pipelines/callers, S56c3). */
+export interface MappingCaller {
+  /** The file of the calling pipeline, its name and the id of the mapping in it. */
+  path: string;
+  name: string;
+  transform: string;
+  /** The incoming fields of the mapping before its renames; missing when they are not known. */
+  fields?: RecordSchema;
+  input: { name: string; as: string }[];
+}
+
+/**
+ * The mappings that run the pipeline file path, again after each change of the files of the project; null while
+ * they load or when they cannot be loaded (the panel then shows no callers).
+ */
+export function useCallers(path: string | undefined, enabled = true): MappingCaller[] | null {
+  const files = useProjectFiles();
+  const [callers, setCallers] = useState<{ path: string; list: MappingCaller[] } | null>(null);
+  useEffect(() => {
+    if (!path || !enabled) return;
+    let live = true;
+    getJSON<{ callers: MappingCaller[] }>(`/pipelines/callers?path=${encodeURIComponent(path)}`).then(
+      (r) => live && setCallers({ path, list: r.callers ?? [] }),
+      () => live && setCallers(null),
+    );
+    return () => void (live = false);
+  }, [path, enabled, files]);
+  return callers && callers.path === path ? callers.list : null;
+}
+
+/**
+ * The fields a mapping passes into its pipeline (mockup S56b, state open): the incoming fields with the names of
+ * input in their place, as core.run-pipeline renames them; a renamed field is noted with its name at the caller.
+ */
+export function callerFields(c: MappingCaller): { schema: RecordSchema; notes: Map<string, string> } | null {
+  if (!c.fields) return null;
+  const to = new Map(c.input.map((r) => [r.name, r.as]));
+  const targets = new Set(c.input.map((r) => r.as));
+  const notes = new Map<string, string>();
+  const fields: { name: string; type?: string }[] = [];
+  for (const f of c.fields.fields ?? []) {
+    const as = to.get(f.name);
+    if (as !== undefined) {
+      to.delete(f.name);
+      fields.push({ ...f, name: as });
+      notes.set(as, `${f.name}, renamed`);
+    } else if (!targets.has(f.name)) fields.push(f);
+  }
+  // A field that is not known before the run can still come with an open schema.
+  if (c.fields.open) {
+    for (const [name, as] of to) {
+      if (!fields.some((f) => f.name === as)) fields.push({ name: as });
+      notes.set(as, `${name}, renamed`);
+    }
+  }
+  return { schema: { fields, open: c.fields.open }, notes };
+}
+
+/** Where a pipeline was opened from: the file of the calling pipeline and the id of the mapping (mockup S56b, state open). */
+export interface MappingOrigin {
+  path: string;
+  action: string;
+}
+
+/** The file the canvas shows, so that a mapping on it can open its pipeline with where it came from. */
+export const CanvasFile = createContext<string | null>(null);
+
+/** Which parts of a mapping the panel of a transform shows: those of core.run-pipeline or of core.from-result. */
+export function mappingParts(pipeline: boolean, type: string) {
+  return { mapping: pipeline && type === mappingType, fromResult: pipeline && type === fromResultType };
+}
+
+/** The mapping id in the file path as the origin of its pipeline; null without a file. */
+export function originOf(path: string | undefined, action: string): MappingOrigin | null {
+  return path ? { path, action } : null;
+}
+
+/** Opening the pipeline of a mapping from it (the node, its panel, F12, the menu) tells the tab where it came from. */
+export const openMappedEvent = "runnel:open-mapped";
+
+export function openMapped(file: string, origin: MappingOrigin | null) {
+  window.dispatchEvent(new CustomEvent(openMappedEvent, { detail: { path: file, origin } }));
+}
+
+/** Opens a pipeline with a transform selected, e.g. the mapping a pipeline was opened from. */
+export const openStepEvent = "runnel:open-step";
+
+export function openStep(path: string, id: string) {
+  window.dispatchEvent(new CustomEvent(openStepEvent, { detail: { path, id } }));
 }
