@@ -24,7 +24,7 @@ import {
   type Tooltip,
   type ViewUpdate,
 } from "@codemirror/view";
-import { describe, scan, suggest, tokens, type ExprContext, type Located, type TokenKind } from "../expressions";
+import { describe, extraRoots, scan, suggest, tokens, type ExprContext, type Located, type TokenKind } from "../expressions";
 import { applyDelay, ReadOnly, waitForPause } from "./properties/types";
 
 /** Classes of the tokens (index.css, section "Expression editor"). */
@@ -40,18 +40,22 @@ const tokenClass: Record<TokenKind, string> = {
 
 const kindLetter: Record<string, string> = { param: "P", variable: "V", field: "R", function: "ƒ", root: "C", pattern: "“" };
 
-/** Highlights ${…} and {{ … }} and the parts of expressions. */
-const highlight = ViewPlugin.fromClass(
+/** Highlights again after the names of the context changed (record, E33). */
+const rehighlight = StateEffect.define<null>();
+
+/** Highlights ${…} and {{ … }} and the parts of expressions; record only where the context has it (E33). */
+const highlight = (ctx: { current: ExprContext }) =>
+  ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
     constructor(view: EditorView) {
       this.decorations = this.build(view);
     }
     update(u: ViewUpdate) {
-      if (u.docChanged) this.decorations = this.build(u.view);
+      if (u.docChanged || u.transactions.some((t) => t.effects.some((e) => e.is(rehighlight)))) this.decorations = this.build(u.view);
     }
     build(view: EditorView) {
-      const marks: Range<Decoration>[] = tokens(view.state.doc.toString())
+      const marks: Range<Decoration>[] = tokens(view.state.doc.toString(), extraRoots(ctx.current))
         .filter((t) => t.to > t.from)
         .map((t) => Decoration.mark({ class: tokenClass[t.kind] }).range(t.from, t.to));
       return Decoration.set(marks, true);
@@ -329,7 +333,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
           large ? lineNumbersExt() : [],
           EditorView.lineWrapping,
           autoClose,
-          highlight,
+          highlight(ctx),
           problemField,
           contextual(ctx),
           init.placeholder ? placeholderExt(init.placeholder) : [],
@@ -391,6 +395,11 @@ export function ExpressionInput(props: ExpressionInputProps) {
   useEffect(() => {
     view.current?.dispatch({ effects: setProblems.of(props.problems) });
   }, [props.problems]);
+
+  const hasRecord = !!props.ctx.record;
+  useEffect(() => {
+    view.current?.dispatch({ effects: rehighlight.of(null) });
+  }, [hasRecord]);
 
   return (
     <div className="relative" data-testid={props.testId}>

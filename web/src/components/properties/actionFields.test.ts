@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Action, Problem, Workflow } from "../../workflow";
-import { executionSummary, listEnvOf, problemsAt, scriptContext, withRaw } from "./actionFields";
+import { executionSummary, isOncePerRun, listEnvOf, problemsAt, scriptContext, withRaw } from "./actionFields";
 
 const problem = (path: string, message = "bad"): Problem => ({ file: "w.yaml", severity: "error", path, message });
 
@@ -81,5 +81,15 @@ describe("withRaw", () => {
     expect(withRaw(options, "a")).toBe(options);
     expect(withRaw(options, undefined)).toBe(options);
     expect(withRaw(options, "x")).toEqual([["a", "A"], ["x", "x"]]);
+  });
+});
+
+describe("isOncePerRun", () => {
+  it("knows the fields evaluated once per run (S79)", () => {
+    for (const t of ["csv.output", "excel.output", "json.output", "xml.output"]) expect(isOncePerRun(t, "path")).toBe(true);
+    expect(isOncePerRun("core.constant", "fields")).toBe(true);
+    expect(isOncePerRun("csv.output", "fields")).toBe(false);
+    expect(isOncePerRun("core.filter", "condition")).toBe(false);
+    expect(isOncePerRun("csv.input", "path")).toBe(false);
   });
 });
