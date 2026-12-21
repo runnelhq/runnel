@@ -24,7 +24,7 @@ Dateien (`<name>.action.yaml`, `<name>.transform.yaml`) und ADR 0013 den Namensr
 
 Diese ADR hält die Entscheidungen für **Actions und Transforms** fest, damit sie später nicht wieder geöffnet werden
 muss. Umgesetzt werden in 1.1 nur Actions (#611, #659, #614, #615, #616); die Action mit Pipeline als Inhalt (#612) und die
-Transforms (#617) folgen mit 1.2 nach dem Mapping (S56, #480, #481; Nachtrag vom 2026-12-14).
+Transforms (#617) sind zurückgestellt, bis ein Fall sie braucht (Nachtrag vom 2026-12-21).
 
 ## Entscheidung
 
@@ -289,6 +289,8 @@ Konzept; die ADR fasst sie zusammen und wird mit dem PR zu #610 abgestimmt.
 
 ## Nachtrag 2026-12-14: Pipeline als Inhalt mit 1.2
 
+Überholt durch den Nachtrag vom 2026-12-21 (zurückgestellt ohne Version).
+
 Die Action mit Pipeline als Inhalt (Abschnitt 3, #612) kommt nicht mit 1.1, sondern mit 1.2 zusammen mit dem Mapping
 (#480, #481) und den zusammengesetzten Transforms (#617): Alle drei brauchen denselben Umbau der Pipeline-Engine, damit
 Transforms Werte unter `with` auswerten. Die Entscheidungen in Abschnitt 3 bleiben. Bis dahin rufen Bausteine im
@@ -366,3 +368,21 @@ Projekt Pipelines mit `core.run-pipeline` auf; Bausteine aus Plugins (#615) kön
   und Dialog der Freigabe zeigen die Listen aus S129b; hervorgehobene Typen tragen „!“ und eine Legende.
 - `GET /api/v1/plugins` bekommt additiv `types.actions[].file` (Datei des Bausteins) und `composite.files` (Zahl der
   gelesenen Bausteine); `runnel plugins --json` gibt `files` ebenso aus.
+
+## Nachtrag 2026-12-21: Pipeline als Inhalt und Transforms zurückgestellt
+
+Die Action mit Pipeline als Inhalt (Abschnitt 3, #612) und die zusammengesetzten Transforms (#617) kommen nicht mit
+1.2, sondern erst, wenn ein Fall sie braucht; beide Issues bleiben ohne Milestone offen. Entscheidung des Maintainers.
+
+- **Grund:** Im Projekt decken das Mapping (`core.run-pipeline` als Transform, #480, #481), die Executors (#482 bis
+  #485) und zusammengesetzte Actions mit `core.run-pipeline` das meiste ab: Parameter mit Typen, Formular, Hilfe,
+  Strom mit Backpressure, Umbenennen an Ein- und Ausgang. Kein geplantes Plugin braucht Pipelines in Bausteinen oder
+  Transforms ohne Programm.
+- **Kosten**, die damit entfallen: Umbau der Pipeline-Engine (Wurzel `with` in Transforms), neue Inhalte im
+  Dateiformat (`transforms:` in `.action.yaml`, `kind: Transform`), die mit dem Release Zusagen werden (ADR 0029),
+  und eigene Mockups.
+- **Was bleibt:** Die Entscheidungen in Abschnitt 3 und zu Transforms gelten weiter, wenn die Schritte wieder
+  aufgenommen werden. Der Umbau der Engine gehört dann zum ersten Schritt, der ihn braucht. Bausteine aus Plugins
+  (#615) können bis dahin keine Pipelines nutzen.
+- **Wieder aufnehmen:** #612, wenn ein Plugin eine Pipeline als Inhalt braucht; #617, wenn ein Plugin Transforms ohne
+  Programm liefern will. Fehlen nur die Fehler-Links eines Mappings, wird das ein eigener kleiner Schritt am Mapping.
