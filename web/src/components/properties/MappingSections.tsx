@@ -1,9 +1,10 @@
 import { tileColor, useCatalog, type Schema } from "../../catalog";
 import { blockLabel, blocksOf, useProjectFiles } from "../../files";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   callerFields,
   countsArrow,
+  executorType,
   mappingType,
   openMapped,
   openMappingRun,
@@ -135,8 +136,12 @@ export function OutgoingFields(props: { schemas?: TransformSchemas; output: unkn
   );
 }
 
-/** The sections of a mapping after its configuration (mockup S56b): fields in and out, outgoing fields. */
+/** The sections of a mapping or executor after its configuration (mockup S56b): fields in and out, outgoing fields of a mapping. */
 export function MappingParts(props: {
+  /** Whether the outgoing fields come from the pipeline (a mapping); an executor passes the records on unchanged. */
+  outgoing: boolean;
+  /** The outputs of an executor, before its renames (mockup S56b, state executor). */
+  outputs?: ReactNode;
   with?: Record<string, unknown>;
   schema?: Schema;
   schemas?: TransformSchemas;
@@ -166,9 +171,10 @@ export function MappingParts(props: {
   };
   return (
     <>
+      {props.outputs}
       {side("input")}
       {side("output")}
-      <OutgoingFields schemas={props.schemas} output={props.with?.output} pipeline={name} />
+      {props.outgoing && <OutgoingFields schemas={props.schemas} output={props.with?.output} pipeline={name} />}
     </>
   );
 }
@@ -278,15 +284,16 @@ export function CallerParts(props: { path?: string; origin?: MappingOrigin | nul
   );
 }
 
-/** A mapping that runs the pipeline: its pipeline opens with the mapping selected. */
+/** A mapping or executor that runs the pipeline: its pipeline opens with it selected. */
 function CallerRow(props: { caller: MappingCaller }) {
   const catalog = useCatalog("pipeline");
-  const d = catalog.get(mappingType);
   const c = props.caller;
+  const type = c.type ?? mappingType;
+  const d = catalog.get(type);
   return (
     <div role="row" className="flex h-7.5 items-center gap-2 border-b border-border px-2.5 last:border-b-0">
       <span className="grid size-5 shrink-0 place-items-center rounded-sm" style={d ? { background: tileColor(d), color: "var(--rn-tiefe-0)" } : undefined}>
-        <ActionIcon type={mappingType} known={!!d} width={13} height={13} />
+        <ActionIcon type={type} known={!!d} width={13} height={13} />
       </span>
       <span className="min-w-0 flex-1 truncate font-mono">
         <button
@@ -299,7 +306,7 @@ function CallerRow(props: { caller: MappingCaller }) {
         </button>{" "}
         › {c.transform}
       </span>
-      <span className="text-2xs text-muted-foreground">mapping</span>
+      <span className="text-2xs text-muted-foreground">{type === executorType ? "executor" : "mapping"}</span>
     </div>
   );
 }

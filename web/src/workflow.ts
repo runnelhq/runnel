@@ -162,6 +162,8 @@ export interface TransformSchemas {
   info?: RecordSchema;
   /** A mapping (core.run-pipeline): records at core.to-result of its pipeline, before the renames of output (S56c1). */
   mapped?: RecordSchema;
+  /** Records to single targets that differ from output, by target id: e.g. rows of core.pipeline-executor (S25c1). */
+  targets?: Record<string, RecordSchema>;
 }
 
 /**

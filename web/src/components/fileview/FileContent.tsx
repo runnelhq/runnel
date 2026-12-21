@@ -154,6 +154,7 @@ function FileCanvas({ fv }: { fv: FileViewParts }) {
       onConnect={on(edits.onConnect)}
       onInsert={on((a, l, p) => void edits.onInsert(a, l, p))}
       onLinkKind={on(edits.onLinkKind)}
+      onLinkOutput={on(edits.onLinkOutput)}
       onClipboard={on((op, ids) => void edits.copy(ids, op === "cut"))}
       onExtract={fv.traits.graphKind === "workflow" && !fv.traits.isAction ? on(fv.setExtracting) : undefined}
       onPaste={on(edits.pasteFromMenu)}

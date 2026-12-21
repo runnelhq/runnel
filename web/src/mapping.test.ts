@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { callerFields, countsArrow, mappedFile, mappedName, mappingRunDetail, outgoingOrigins, renamesOf } from "./mapping";
+import { callerFields, countsArrow, executorOutput, mappedFile, mappedName, mappingParts, mappingRunDetail, outgoingOrigins, outputEdit, ownSection, renamesOf } from "./mapping";
 import type { RunDetail } from "./runs";
-import type { Action } from "./workflow";
+import type { Action, Workflow } from "./workflow";
 
 const mapping = (pipeline: unknown): Action => ({ id: "m", type: "core.run-pipeline", with: { pipeline } }) as Action;
 
@@ -16,6 +16,54 @@ describe("mappedName", () => {
     expect(mappedName(mapping(3))).toBeNull();
     expect(mappedName({ id: "c", type: "core.calculate", with: { pipeline: "clean-city" } } as Action)).toBeNull();
     expect(mappedName(undefined)).toBeNull();
+  });
+  it("is the pipeline of an executor as well", () => {
+    expect(mappedName({ id: "e", type: "core.pipeline-executor", with: { pipeline: "letter" } } as Action)).toBe("letter");
+  });
+});
+
+describe("executor", () => {
+  const executor = (rows?: string): Action => ({ id: "each", type: "core.pipeline-executor", with: { pipeline: "letter", ...(rows ? { rows } : {}) } }) as Action;
+  const workflow = (rows?: string): Workflow =>
+    ({
+      kind: "pipeline",
+      actions: [executor(rows), { id: "sent", type: "core.log" }, { id: "done", type: "core.dummy" }, { id: "failed", type: "core.log" }],
+      links: [
+        { from: "each", to: "sent" },
+        { from: "each", to: "done" },
+        { from: "each", to: "failed", type: "error" },
+      ],
+    }) as Workflow;
+
+  it("names the output of each link: rows for its target, main for the others", () => {
+    expect(executorOutput(executor("sent"), "sent")).toBe("rows");
+    expect(executorOutput(executor("sent"), "done")).toBe("main");
+    expect(executorOutput(executor(), "sent")).toBe("main");
+    expect(executorOutput(mapping("letter"), "sent")).toBeNull();
+    expect(executorOutput(undefined, "sent")).toBeNull();
+  });
+  it("sets rows on choosing it, removes it on choosing main, and makes an error link a data link", () => {
+    expect(outputEdit(workflow(), 0, "rows")).toEqual({ set: [{ id: "each", field: "with.rows", value: "sent" }], updateLinks: [] });
+    expect(outputEdit(workflow("sent"), 1, "rows")).toEqual({ set: [{ id: "each", field: "with.rows", value: "done" }], updateLinks: [] });
+    expect(outputEdit(workflow("sent"), 0, "main")).toEqual({ set: [{ id: "each", field: "with.rows", value: null }], updateLinks: [] });
+    expect(outputEdit(workflow("sent"), 2, "main")).toEqual({ set: [], updateLinks: [{ index: 2, type: "data" }] });
+    expect(outputEdit(workflow("sent"), 2, "rows")).toEqual({ set: [{ id: "each", field: "with.rows", value: "failed" }], updateLinks: [{ index: 2, type: "data" }] });
+  });
+  it("changes nothing that is already so, or on a link of another transform", () => {
+    expect(outputEdit(workflow("sent"), 0, "rows")).toBeNull();
+    expect(outputEdit(workflow("sent"), 1, "main")).toBeNull();
+    expect(outputEdit(workflow(), 9, "rows")).toBeNull();
+    expect(outputEdit({ kind: "pipeline", actions: [mapping("x"), { id: "b", type: "core.log" }], links: [{ from: "m", to: "b" }] } as Workflow, 0, "rows")).toBeNull();
+  });
+  it("shows renames and rows in sections of their own", () => {
+    expect(ownSection("core.pipeline-executor", true, "rows")).toBe(true);
+    expect(ownSection("core.pipeline-executor", true, "input")).toBe(true);
+    expect(ownSection("core.pipeline-executor", true, "params")).toBe(false);
+    expect(ownSection("core.run-pipeline", true, "rows")).toBe(false);
+    expect(ownSection("core.run-pipeline", true, "output")).toBe(true);
+    expect(ownSection("core.switch", true, "input")).toBe(false);
+    expect(ownSection("core.pipeline-executor", false, "rows")).toBe(false);
+    expect(mappingParts(true, "core.pipeline-executor")).toEqual({ mapping: false, runs: true, fromResult: false });
   });
 });
 
