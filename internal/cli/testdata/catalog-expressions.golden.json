@@ -242,6 +242,12 @@
       ]
     },
     {
+      "name": "values",
+      "type": "map",
+      "description": "The values above in the list values of core.set, by name, with their type: only in the value of an entry there",
+      "example": "{{ addDays(values.from, 30) }}"
+    },
+    {
       "name": "trigger",
       "type": "map",
       "description": "What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; nil if the run was started otherwise; in workflows, pipelines and the params of after triggers",

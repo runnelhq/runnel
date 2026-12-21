@@ -166,6 +166,8 @@ type Runner struct {
 	emitMu  sync.Mutex
 	// templates caches compiled expressions by text (ADR 0006: compiled once).
 	templates sync.Map
+	// deferred caches the fields each action type evaluates itself, by type (S133a).
+	deferred sync.Map
 }
 
 // Prepare checks that the workflow can be run by this engine: all action types exist,
@@ -400,6 +402,17 @@ func (r *Runner) attempt(ctx context.Context, runID string, a *model.Action, sco
 		Plugins:    r.opts.Plugins,
 	}
 	ec.Run, _ = values["run"].(map[string]any)
+	if m, _ := r.deferred.Load(a.Type); m != nil && m.(map[string]bool) != nil {
+		// Only types with fields they evaluate themselves (S133a; found by evalWith).
+		ec.Eval = func(ctx context.Context, text string, extra map[string]any) (any, error) {
+			v := values
+			if len(extra) > 0 {
+				v = maps.Clone(values)
+				maps.Copy(v, extra)
+			}
+			return r.evalText(ctx, text, scope, v)
+		}
+	}
 	if r.opts.Workflows != nil {
 		ec.RunWorkflow = func(ctx context.Context, name string, params map[string]string) (map[string]any, error) {
 			return r.opts.Workflows(ctx, action.WorkflowCall{Name: name, Params: params, Log: ec.Log})

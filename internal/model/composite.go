@@ -97,6 +97,9 @@ func compositeHint(msg string) string {
 			return "; a composite action sees only the fields under with:, e.g. {{ with.name }}"
 		}
 	}
+	if hint := valuesHint(msg); hint != "" {
+		return hint
+	}
 	return connectionHint(msg)
 }
 
@@ -161,6 +164,11 @@ func (c *CompositeAction) validate() error {
 		h.link(i, l)
 		h.noVariablesIn(fmt.Sprintf("$.links[%d].when", i), fmt.Sprintf("link #%d", i+1), l.When)
 	}
+	texts := actionTexts(c.Actions, c.Links)
+	for _, n := range c.OutputNames {
+		texts = append(texts, exprText{keyPath("$.outputs", n) + ".value", fmt.Sprintf("output %q", n), c.Outputs[n].Value})
+	}
+	h.setRefs(h.sets, texts)
 	errs = append(errs, h.errs...)
 	return errs.errOrNil()
 }

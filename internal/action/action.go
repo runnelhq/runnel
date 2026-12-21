@@ -53,6 +53,13 @@ type ExecContext struct {
 	// action saw it; nil where the caller of the engine does not set it. A composite
 	// action passes it on to its content (ADR 0034).
 	Run map[string]any
+	// Eval evaluates a text of the configuration that the action evaluates itself (fields
+	// with the option expressions in its schema, passed as written): ${…} and {{ … }} like
+	// the other fields, with the values of extra in addition to those of the action (e.g.
+	// values for core.set, S133a). A text that is one expression keeps the type of its
+	// result. nil for actions without such fields and where the caller of the engine does
+	// not support it.
+	Eval func(ctx context.Context, text string, extra map[string]any) (any, error)
 }
 
 // PluginRunner runs the actions of plugins in the processes of one run (ADR 0019): one

@@ -148,8 +148,8 @@ func (r *Runner) template(text string) (*expr.Template, error) {
 		return t.(*expr.Template), nil
 	}
 	_, roots := r.opts.roots()
-	// row and connection are checked when the file is read (S24b, S95).
-	t, err := expr.Compile(text, append(slices.Clone(roots), expr.ConnectionRoot))
+	// row, connection and values are checked when the file is read (S24b, S95, S133a).
+	t, err := expr.Compile(text, append(slices.Clone(roots), expr.ConnectionRoot, expr.ValuesRoot))
 	if err != nil {
 		return nil, err
 	}
@@ -221,11 +221,15 @@ func asText(with map[string]any, reg *action.Registry, typ string) map[string]an
 // withKinds are the kinds of the fields of an action that its schema gives.
 type withKinds struct {
 	text, secret, literal, program, params map[string]bool
+	// deferred are the fields with texts the action evaluates itself (option expressions,
+	// e.g. with.values of core.set, S133a): passed as written, evaluated with
+	// ExecContext.Eval; nil for most types.
+	deferred map[string]bool
 }
 
 // fill sets the kinds of the fields of an action of type typ; the maps are made by the
 // caller, so that they can stay on its stack.
-func (k withKinds) fill(r *Runner, typ string) {
+func (k *withKinds) fill(r *Runner, typ string) {
 	if d, ok := r.opts.Registry.Descriptor(typ); ok && d.Schema != nil {
 		for _, p := range d.Schema.Properties {
 			k.text[p.Name] = p.Schema.Type == "string"
@@ -234,14 +238,32 @@ func (k withKinds) fill(r *Runner, typ string) {
 			k.program[p.Name] = p.Schema.Format == schema.FormatProgram
 			k.params[p.Name] = p.Schema.Format == schema.FormatParams
 		}
+		k.deferred = r.deferredFields(typ, d.Schema)
 	}
+}
+
+// deferredFields returns the top-level fields of an action type that hold texts marked
+// with the option expressions; found once per type and runner.
+func (r *Runner) deferredFields(typ string, s *schema.Schema) map[string]bool {
+	if m, ok := r.deferred.Load(typ); ok {
+		return m.(map[string]bool)
+	}
+	var m map[string]bool
+	for _, p := range s.ExpressionPaths() {
+		if m == nil {
+			m = map[string]bool{}
+		}
+		m[p[0]] = true
+	}
+	r.deferred.Store(typ, m)
+	return m
 }
 
 func (r *Runner) evalWith(ctx context.Context, a *model.Action, scope *vars.Scope, values map[string]any) (map[string]any, error) {
 	if a.With == nil {
 		return nil, nil
 	}
-	kinds := withKinds{map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}}
+	kinds := withKinds{map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, nil}
 	kinds.fill(r, a.Type)
 	out := make(map[string]any, len(a.With))
 	values, err := r.connectionValues(ctx, a, &kinds, scope, values, out)
@@ -250,6 +272,10 @@ func (r *Runner) evalWith(ctx context.Context, a *model.Action, scope *vars.Scop
 	}
 	for k, v := range a.With {
 		if _, done := out[k]; done {
+			continue
+		}
+		if kinds.deferred[k] {
+			out[k] = v
 			continue
 		}
 		e, err := r.evalField(ctx, &kinds, k, v, scope, values)

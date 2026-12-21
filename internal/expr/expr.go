@@ -66,6 +66,10 @@ var TransformRoots = []string{"vars", "params", "env", "run", "trigger", "transf
 // only in http.request with an m365 connection, not in the field connection itself.
 const ConnectionRoot = "connection"
 
+// ValuesRoot is the name of the values above in with.values of core.set (S133a): only
+// there, where the action evaluates them in order (action.ExecContext.Eval).
+const ValuesRoot = "values"
+
 // TriggerParamRoots are the names an expression in the params of an after trigger can
 // refer to (ADR 0035): trigger, the run that started it.
 var TriggerParamRoots = []string{"trigger"}
@@ -484,7 +488,7 @@ func (t *Template) Uses(root string) bool {
 // since it only looks for one root and leaves the check of the others to the file.
 var anyRoots = func() []string {
 	var all []string
-	for _, list := range [][]string{RowRoots, CompositeRowRoots, RecordRoots, {ConnectionRoot}} {
+	for _, list := range [][]string{RowRoots, CompositeRowRoots, RecordRoots, {ConnectionRoot, ValuesRoot}} {
 		for _, r := range list {
 			if !slices.Contains(all, r) {
 				all = append(all, r)
@@ -580,4 +584,65 @@ func (v memberVisitor) Visit(node *ast.Node) {
 			*v.names = append(*v.names, s.Value)
 		}
 	}
+}
+
+// MemberPaths returns the chains of fixed names used after root in the expressions of t,
+// e.g. [period output from] for {{ results.period.output.from }}; a chain stops at the
+// first part that is not a fixed name (results[id], results.x[0]). Every part of a
+// chain also appears on its own ([period], [period output]); duplicates appear once.
+func (t *Template) MemberPaths(root string) [][]string {
+	var out [][]string
+	seen := map[string]bool{}
+	for _, p := range t.parts {
+		if p.prog == nil {
+			continue
+		}
+		tree, err := parser.Parse(p.code)
+		if err != nil {
+			continue
+		}
+		ast.Walk(&tree.Node, memberPathVisitor{root: root, add: func(path []string) {
+			if key := strings.Join(path, "\x00"); !seen[key] {
+				seen[key] = true
+				out = append(out, path)
+			}
+		}})
+	}
+	return out
+}
+
+type memberPathVisitor struct {
+	root string
+	add  func([]string)
+}
+
+func (v memberPathVisitor) Visit(node *ast.Node) {
+	m, ok := (*node).(*ast.MemberNode)
+	if !ok {
+		return
+	}
+	var path []string
+	var n ast.Node = m
+	for {
+		member, ok := n.(*ast.MemberNode)
+		if !ok {
+			break
+		}
+		s, ok := member.Property.(*ast.StringNode)
+		if !ok {
+			return
+		}
+		path = append(path, s.Value)
+		n = member.Node
+	}
+	if id, ok := n.(*ast.IdentifierNode); ok && id.Value == v.root {
+		slices.Reverse(path)
+		v.add(path)
+	}
+}
+
+// CompileChecked compiles s like Check, as it will be after ${…} references have been
+// resolved, and returns the template, e.g. to look at the names it uses.
+func CompileChecked(s string, roots []string) (*Template, error) {
+	return Compile(varRef.ReplaceAllString(s, "0"), roots)
 }

@@ -1,0 +1,50 @@
+# Named values with core.set (S133a). Run it with:
+#   runnel run -v examples/expressions/workflows/monthly-report.workflow.yaml
+#   runnel run -v --param MONTH=2026-02 examples/expressions/workflows/monthly-report.workflow.yaml
+# - "period" computes the reported month once: each value may use the values above it
+#   (values.from) and is converted to its type (date, int).
+# - The following actions and the outputs read them by name with their type, e.g.
+#   results.period.output.until – no long expression repeated in every action.
+kind: Workflow
+apiVersion: runnel/v1
+parameters:
+  - name: MONTH
+    description: Reported month as yyyy-MM (default last month)
+    default: "{{ formatDate(addMonths(today(), -1), 'yyyy-MM') }}"
+outputs:
+  - name: FILE
+    value: "{{ results.period.output.file }}"
+  - name: DAYS
+    type: int
+    value: "{{ results.period.output.days }}"
+actions:
+  - id: start
+    type: core.start
+  - id: period
+    type: core.set
+    with:
+      values:
+        - name: from
+          type: date
+          description: First day of the reported month
+          value: "{{ parseDate(params.MONTH + '-01', 'yyyy-MM-dd') }}"
+        - name: until
+          type: date
+          description: Last day of the reported month
+          value: "{{ addDays(addMonths(values.from, 1), -1) }}"
+        - name: days
+          type: int
+          value: "{{ int(formatDate(values.until, 'dd')) }}"
+        - name: file
+          value: "out/report-{{ formatDate(values.from, 'yyyy-MM') }}.xlsx"
+  - id: report
+    type: core.log
+    with:
+      message: >-
+        Report {{ results.period.output.file }} for
+        {{ formatDate(results.period.output.from, 'dd.MM.yyyy') }} to
+        {{ formatDate(results.period.output.until, 'dd.MM.yyyy') }}
+        ({{ results.period.output.days }} days)
+links:
+  - { from: start, to: period }
+  - { from: period, to: report }

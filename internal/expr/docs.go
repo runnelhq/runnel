@@ -67,6 +67,7 @@ var Roots = []Doc{
 		{Name: "site", Type: "string", Description: "The site of the connection, e.g. sites/contoso.sharepoint.com:/sites/finance:; an error if it has none"},
 		{Name: "drive", Type: "string", Description: "Its document library (library, else the default one of site) or the OneDrive of user, e.g. drives/b!xyz or users/a@contoso.com/drive"},
 	}, Example: "{{ connection.drive + \"/root/children\" }}"},
+	{Name: "values", Type: "map", Description: "The values above in the list values of core.set, by name, with their type: only in the value of an entry there", Example: "{{ addDays(values.from, 30) }}"},
 	{Name: "trigger", Type: "map", Description: "What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; nil if the run was started otherwise; in workflows, pipelines and the params of after triggers", Fields: []Doc{
 		{Name: "run", Type: "map", Description: "The run that started this one", Fields: []Doc{
 			{Name: "id", Type: "string", Description: "Id of the run; empty if it did not start"},

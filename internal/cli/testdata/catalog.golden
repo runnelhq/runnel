@@ -3,6 +3,7 @@ actions / general
   core.check    Check Condition  Fails with a message when a condition is false
   core.dummy    Dummy            Does nothing; collects branches into one point
   core.log      Log              Writes a message to the run log
+  core.set      Set Values       Names values for the following actions, each converted to its type
   core.start    Start            Entry point of the workflow
   core.success  Success          Ends the workflow successfully
   core.wait     Wait             Waits for a given time

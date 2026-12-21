@@ -75,6 +75,7 @@ func usesResult(text string) bool {
 	if !expr.Contains(text) {
 		return false
 	}
-	t, err := expr.Compile(text, expr.RowRoots)
+	// values: the values above in with.values of core.set (S133a).
+	t, err := expr.Compile(text, append(slices.Clone(expr.RowRoots), expr.ValuesRoot))
 	return err == nil && t.Uses("result")
 }
