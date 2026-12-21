@@ -15,6 +15,8 @@ import { LastRun } from "./properties/RunResults";
 import { FieldsSection, IdField, IncomingFields, LookupData, OpenHelp } from "./properties/ActionSections";
 import { PipelineProperties, WorkflowProperties } from "./properties/FileProperties";
 import { CompositeHead } from "./properties/CompositeHead";
+import { MappingParts, PipelinePick } from "./properties/MappingSections";
+import { mappingType } from "../mapping";
 import { usePropertiesWidth } from "../panels";
 import { ResizeHandle } from "./Splitter";
 
@@ -131,7 +133,9 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
   // Transforms with lookup data show its source and limit in a section of their own (mockup S23b).
   const lookup = pipeline && !!d?.infoInput;
   const all = Object.entries(schema?.properties ?? {}).filter(([name]) => !(detect && name === "fields"));
-  const config = all.filter(([name]) => !(lookup && name === "maxRecords"));
+  // A mapping has its pipeline as a choice and its renames in sections of their own (mockup S56b).
+  const mapping = pipeline && action.type === mappingType;
+  const config = all.filter(([name]) => !(lookup && name === "maxRecords") && !(mapping && (name === "input" || name === "output")));
 
   const declared = useDeclaredParameters(action);
   // A transform with incoming data links gets record in its expressions, with the fields
@@ -142,25 +146,28 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
     [pipeline, workflow.links, action.id, props.ctx, inputFields],
   );
   const listEnv = listEnvOf(workflow, action, props.schemas);
-  const field = ([name, s]: [string, Schema]) => (
-    <SchemaField
-      script={scriptContext(action, pipeline, name, listEnv.fields)}
-      key={name}
-      name={name}
-      schema={s}
-      required={schema?.required?.includes(name) ?? false}
-      value={action.with?.[name]}
-      problems={at(`with.${name}`, name)}
-      ctx={ctx}
-      owner={action.id}
-      onChange={set(`with.${name}`)}
-      onChangeMap={props.onSetMap ? (m) => props.onSetMap!(action.id, `with.${name}`, m) : undefined}
-      onChangeList={props.onSetList ? (l) => props.onSetList!(action.id, `with.${name}`, l) : undefined}
-      onChangeTexts={props.onSetTexts ? (t) => props.onSetTexts!(action.id, `with.${name}`, t) : undefined}
-      listEnv={listEnv}
-      mapHelp={name === "params" ? declared : undefined}
-    />
-  );
+  const field = ([name, s]: [string, Schema]) =>
+    mapping && name === "pipeline" ? (
+      <PipelinePick key={name} value={action.with?.pipeline} schema={s} problems={at("with.pipeline", "pipeline")} onChange={set("with.pipeline")} />
+    ) : (
+      <SchemaField
+        script={scriptContext(action, pipeline, name, listEnv.fields)}
+        key={name}
+        name={name}
+        schema={s}
+        required={schema?.required?.includes(name) ?? false}
+        value={action.with?.[name]}
+        problems={at(`with.${name}`, name)}
+        ctx={ctx}
+        owner={action.id}
+        onChange={set(`with.${name}`)}
+        onChangeMap={props.onSetMap ? (m) => props.onSetMap!(action.id, `with.${name}`, m) : undefined}
+        onChangeList={props.onSetList ? (l) => props.onSetList!(action.id, `with.${name}`, l) : undefined}
+        onChangeTexts={props.onSetTexts ? (t) => props.onSetTexts!(action.id, `with.${name}`, t) : undefined}
+        listEnv={listEnv}
+        mapHelp={name === "params" ? declared : undefined}
+      />
+    );
   const configFields = config.map(field);
   const lookupFields = all.filter(([name]) => lookup && name === "maxRecords").map(field);
   const summary = executionSummary(action, pipeline);
@@ -195,6 +202,17 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
             <p className="mx-4 mt-0 mb-3 text-xs text-muted-foreground">This {pipeline ? "transform" : "action"} has no configuration.</p>
           )}
         </Section>
+      )}
+      {mapping && (
+        <MappingParts
+          with={action.with}
+          schema={schema}
+          schemas={props.schemas?.[action.id]}
+          env={{ ...listEnv, ctx }}
+          at={at}
+          onSetList={props.onSetList && ((f, l) => props.onSetList!(action.id, f, l))}
+          onSetTexts={props.onSetTexts && ((f, t) => props.onSetTexts!(action.id, f, t))}
+        />
       )}
       {detect && (
         <FieldsSection value={action.with?.fields} problems={at("with.fields", "fields")} onDetect={props.onDetectFields && (() => props.onDetectFields!(action.id))} />

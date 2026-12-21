@@ -302,7 +302,9 @@ Seit S25a2 enthält die Antwort für Pipelines außerdem `schemas`: die abgeleit
 `input` (Felder der eingehenden Datensätze, zusammengeführt; fehlt bei Transforms ohne eingehende Links), `output`
 (Datensätze auf den Datenlinks) und `errors` (Datensätze auf den Fehlerlinks, mit `_error`, `_errorField`,
 `_errorTransform`); seit S23b1 bei Transforms mit Info-Link `info` (Datensätze des Info-Links, nicht in `input`
-enthalten). In `counts` eines Laufs zählt `info` die Datensätze über den Info-Link. Ein Schema ist `{ "fields": [{ "name": "kdnr", "type": "int" }], "open": true }`; ohne `type` ist der
+enthalten); seit S56c1 bei einem Mapping (`core.run-pipeline`, ADR 0021) `mapped`: die Felder an `core.to-result`
+der aufgerufenen Pipeline unter den Namen dort, vor den Umbenennungen von `output` (fehlt, solange die Pipeline nicht
+bekannt ist). In `counts` eines Laufs zählt `info` die Datensätze über den Info-Link. Ein Schema ist `{ "fields": [{ "name": "kdnr", "type": "int" }], "open": true }`; ohne `type` ist der
 Typ unbekannt, `open` heißt, dass weitere Felder erst beim Lauf bekannt sind. Ein Transform, der wegen eines Fehlers
 nicht angelegt werden kann, gilt als unbekannt (offenes Schema). `schemas` fehlt, solange Felder oder Graph der
 Pipeline Fehler haben (z. B. ein Link auf einen unbekannten Transform).

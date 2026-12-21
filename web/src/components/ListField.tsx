@@ -41,6 +41,12 @@ export function ListField(props: {
   schema: Schema;
   value: unknown;
   env: ListContext;
+  /** Headers of a table instead of the names of the properties, e.g. "Field here" (mockup S56b). */
+  columns?: Record<string, string>;
+  /** A table of two columns with an arrow between them, e.g. renames: name → as (mockup S56b). */
+  arrow?: boolean;
+  /** Text of the button that adds an entry instead of "Add <noun>", e.g. "Rename a field" (mockup S56b). */
+  addLabel?: string;
   /** Problems of single entries, shown at the entry (E14b). */
   problems?: EntryProblem[];
   onList: (list: KeyValue[][] | null) => void;
@@ -193,6 +199,9 @@ function Entries(props: {
   env: ListContext;
   problems?: EntryProblem[];
   noun: string;
+  columns?: Record<string, string>;
+  arrow?: boolean;
+  addLabel?: string;
   onList: (list: KeyValue[][] | null) => void;
 }) {
   const schemaProps = Object.entries(props.items.properties ?? {});
@@ -304,22 +313,40 @@ function Entries(props: {
       }
     >
       <PlusIcon width={13} height={13} />
-      Add {props.noun}
+      {props.addLabel ?? `Add ${props.noun}`}
     </button>
   );
 
   if (table) {
-    const cols = schemaProps.map(([, s]) => (s.type === "boolean" ? "auto" : s.enum ? "88px" : "minmax(0,1fr)")).join(" ");
+    const widths = schemaProps.map(([, s]) => (s.type === "boolean" ? "auto" : s.enum ? "88px" : "minmax(0,1fr)"));
+    const arrow = props.arrow && schemaProps.length === 2;
+    const cols = (arrow ? [widths[0], "10px", widths[1]] : widths).join(" ");
+    // The arrow between the two columns, as a cell of its own.
+    const between = (i: number, key: string) =>
+      arrow && i === 1
+        ? [
+            <span key={key} aria-hidden="true" className="text-center text-xs text-muted-foreground">
+              {key === "h" ? "" : "→"}
+            </span>,
+          ]
+        : [];
     return (
       <div role="table" aria-labelledby={props.labelId} className="rounded-md border border-border" data-testid={`list-${props.name}`}>
         <div role="row" className="grid h-6 items-center gap-1.5 border-b border-border px-1.5" style={{ gridTemplateColumns: `12px ${cols} 14px` }}>
           <span />
-          {schemaProps.map(([k]) => (
-            <span role="columnheader" key={k} id={`${props.labelId}-${k}`} className="truncate text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-              {k.replace(/([a-z])([A-Z])/g, "$1 $2")}
-              {required.has(k) && <span className="text-destructive">*</span>}
-            </span>
-          ))}
+          {schemaProps.flatMap(([k], i) => [
+            ...between(i, "h"),
+            props.columns?.[k] ? (
+              <span role="columnheader" key={k} id={`${props.labelId}-${k}`} className="truncate text-[10px] text-muted-foreground">
+                {props.columns[k]}
+              </span>
+            ) : (
+              <span role="columnheader" key={k} id={`${props.labelId}-${k}`} className="truncate text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+                {k.replace(/([a-z])([A-Z])/g, "$1 $2")}
+                {required.has(k) && <span className="text-destructive">*</span>}
+              </span>
+            ),
+          ])}
           <span />
         </div>
         {rows.map(({ key, item }) => (
@@ -332,9 +359,10 @@ function Entries(props: {
             style={{ gridTemplateColumns: `12px ${cols} 14px` }}
           >
             {handle(key)}
-            {schemaProps.map(([k, s]) => (
-              <Cell key={k} name={k} schema={s} value={item[k]} labelId={`${props.labelId}-${k}`} env={envAt(key)} used={used(k, key)} compact onChange={(v) => change(key, k, v)} />
-            ))}
+            {schemaProps.flatMap(([k, s], i) => [
+              ...between(i, "a"),
+              <Cell key={k} name={k} schema={s} value={item[k]} labelId={`${props.labelId}-${k}`} env={envAt(key)} used={used(k, key)} compact onChange={(v) => change(key, k, v)} />,
+            ])}
             {removeButton(key)}
             {key !== "new" && <RowProblems problems={rowProblems(key)} className="col-span-full" />}
           </div>

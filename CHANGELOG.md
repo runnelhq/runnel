@@ -16,6 +16,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Pipeline hindurch, dazu Parameter, genau ein `core.from-result`, Selbstaufrufe und höchstens 10 Ebenen. Das Log der
   Pipeline steht beim Transform mit `<pipeline>/<transform>: ` davor. `core.from-result` und `core.to-result` heißen
   im Katalog „Records from Caller“ und „Records to Caller“ (#480).
+- **Mapping im Editor:** Ein `core.run-pipeline` zeigt seine Pipeline als Chip über dem Knoten; das Symbol im Knoten,
+  ein Doppelklick, F12 und „Open pipeline“ im Kontextmenü öffnen sie. Das Panel wählt die Pipeline aus denen des
+  Projekts, zeigt die Umbenennungen als Tabellen „Fields in“ und „Fields out“ mit Pfeil (für `output` mit den Feldern
+  an `core.to-result` der Pipeline als Vorschlag) und die ausgehenden Felder mit ihrer Herkunft. `/validate` liefert
+  dafür je Mapping `mapped` in `schemas` (#821).
 - **Übersichtlicherer Dialog „New connection“:** Die Typen stehen nach Zweck gruppiert (Files, Databases, Web and
   mail, Plugins) in einer kompakten Liste mit Suche; rechts zeigt der gewählte Typ seine Beschreibung, die Felder, die
   die neue Datei vorbelegt, was „Test connection“ prüft, und die Hilfe (F1). Der Katalog (`GET /api/v1/catalog`,

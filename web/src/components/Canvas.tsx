@@ -20,6 +20,8 @@ import { useKeepMiddle } from "./canvas/useKeepMiddle";
 import { useLinkCard } from "./canvas/useLinkCard";
 import { usePaletteDrop } from "./canvas/usePaletteDrop";
 import { useSelection } from "./canvas/useSelection";
+import { useProjectFiles } from "../files";
+import { mappedFile } from "../mapping";
 
 const nodeTypes: NodeTypes = { action: ActionNode };
 const edgeTypes: EdgeTypes = { link: LinkEdge };
@@ -114,6 +116,7 @@ function Graph(props: CanvasProps) {
   const catalog = useCatalog(workflow.kind);
   const editable = onMove !== undefined;
   const { screenToFlowPosition } = useReactFlow();
+  const files = useProjectFiles();
   const [menu, setMenu] = useState<string | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   // Context menu of the selection or the free canvas (E16): position in the container and on the canvas.
@@ -184,9 +187,11 @@ function Graph(props: CanvasProps) {
     [catalog, workflow.kind],
   );
 
-  /** The file that defines a step that is a composite action (mockup E44a), or null. */
+  /** The file that defines a step that is a composite action (mockup E44a), or the pipeline of a mapping (S56b), or null. */
   const definitionOf = (id: string) => {
-    const type = workflow.actions?.find((a) => a.id === id)?.type;
+    const action = workflow.actions?.find((a) => a.id === id);
+    if (workflow.kind === "pipeline") return mappedFile(action, files);
+    const type = action?.type;
     return type && isComposite(type) && catalog.has(type) ? compositeFile(type) : null;
   };
 

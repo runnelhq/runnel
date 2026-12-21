@@ -2,6 +2,7 @@ import { categoryColor, tileColor, type Descriptor } from "../../catalog";
 import { effectiveJoin } from "../../join";
 import { place } from "../../layout";
 import type { LinkResults } from "../../links";
+import { mappedName } from "../../mapping";
 import type { RunView } from "../../run";
 import type { StepSummary } from "../../stepdata";
 import { closesCycle, kindOfLink, nodeWidth, pathIndex, problemsByAction, type Link, type Problem, type Workflow } from "../../workflow";
@@ -64,6 +65,7 @@ export function buildGraph(g: GraphInput): { computed: ActionNodeType[]; compute
         type: a.type,
         join: a.join && a.join !== effectiveJoin(undefined, defaultJoin) ? a.join : undefined,
         copies: a.copies,
+        mapped: pipeline ? (mappedName(a) ?? undefined) : undefined,
         forEach: !!a.forEach,
         parallel: a.parallel,
         noInput: pipeline && d?.category === "input",

@@ -21,6 +21,9 @@ type TransformSchemas struct {
 	Errors record.Schema `json:"errors"`
 	// Info is the schema of the records on its info link (S23b); missing without one.
 	Info *record.Schema `json:"info,omitempty"`
+	// Mapped is, for a mapping (core.run-pipeline), the schema at core.to-result of its
+	// pipeline before the renames of output (S56c1); missing otherwise.
+	Mapped *record.Schema `json:"mapped,omitempty"`
 }
 
 // Schemas derives the schemas of all transforms by id, like Prepare does. Unlike
@@ -32,7 +35,13 @@ func Schemas(p *model.Pipeline, opts Options) map[string]TransformSchemas {
 	out := make(map[string]TransformSchemas, len(p.Transforms))
 	for i, t := range p.Transforms {
 		if _, dup := out[t.ID]; !dup {
-			out[t.ID] = TransformSchemas{Input: r.inputs[i], Output: r.schemas[i], Errors: r.errSchemas[i], Info: r.infos[i]}
+			ts := TransformSchemas{Input: r.inputs[i], Output: r.schemas[i], Errors: r.errSchemas[i], Info: r.infos[i]}
+			if m, ok := r.transforms[i].(transform.Mapped); ok {
+				if s, ok := m.MappedSchema(); ok {
+					ts.Mapped = &s
+				}
+			}
+			out[t.ID] = ts
 		}
 	}
 	return out

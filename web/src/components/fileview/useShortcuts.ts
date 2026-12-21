@@ -3,6 +3,8 @@ import { useHelpRequests, type HelpRequest } from "../../help";
 import { matches } from "../../shortcuts";
 import { compositeFile, isComposite } from "../../catalog";
 import { openFile } from "../../reference";
+import { projectFilesNow } from "../../files";
+import { mappedFile } from "../../mapping";
 import type { GraphKind, Workflow } from "../../workflow";
 import type { Selection } from "../Canvas";
 import type { HelpTarget } from "../HelpPanel";
@@ -116,12 +118,14 @@ export function useHelp(opts: {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       const s = f1State.current;
-      // F12 on a selected composite action opens the file that defines it (mockup E44a).
+      // F12 on a selected composite action opens the file that defines it (mockup E44a), on a mapping its pipeline (S56b).
       if (matches(e, "openDefinition")) {
-        const one = s.graphKind === "workflow" && s.view === "canvas" && s.selection.actions.length === 1 ? s.graph?.actions?.find((a) => a.id === s.selection.actions[0]) : undefined;
-        if (one && isComposite(one.type)) {
+        const one = s.view === "canvas" && s.selection.actions.length === 1 ? s.graph?.actions?.find((a) => a.id === s.selection.actions[0]) : undefined;
+        const file =
+          s.graphKind === "pipeline" ? mappedFile(one, projectFilesNow()) : s.graphKind === "workflow" && one && isComposite(one.type) ? compositeFile(one.type) : null;
+        if (file) {
           e.preventDefault();
-          openFile(compositeFile(one.type));
+          openFile(file);
         }
         return;
       }

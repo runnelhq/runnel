@@ -4,7 +4,7 @@ import type { ActionRun } from "../run";
 import type { Problem } from "../workflow";
 import { ActionIcon } from "./Icons";
 import { popoverSpace, runLook, severityRank } from "./canvas/node";
-import { DataSign, NodeChips, NodeText, ProblemsPopover, RunMarker, SeverityMarker } from "./canvas/NodeParts";
+import { DataSign, NodeChips, NodeText, OpenMapped, ProblemsPopover, RunMarker, SeverityMarker } from "./canvas/NodeParts";
 
 export interface ActionNodeData extends Record<string, unknown> {
   id: string;
@@ -13,6 +13,8 @@ export interface ActionNodeData extends Record<string, unknown> {
   join?: string;
   /** Workflows: the action repeats for each entry of a list (forEach), parallel at a time. */
   forEach?: boolean;
+  /** Pipelines: the pipeline a mapping runs (mockup S56b), as a chip with a button that opens it. */
+  mapped?: string;
   parallel?: number;
   /** Pipelines: instances of the transform (shown as a chip and a stack of cards when more than 1). */
   copies?: number;
@@ -98,7 +100,7 @@ export function ActionNode({ data, selected, positionAbsoluteY, height }: NodePr
       // Copies: a second card edge behind the node (mockup S25a).
       style={copies ? { boxShadow: "5px 5px 0 -1px var(--node), 5px 5px 0 0 var(--node-border), var(--rn-shadow-sm)" } : undefined}
     >
-      {(data.join || copies > 0 || data.forEach) && <NodeChips data={data} copies={copies} />}
+      {(data.join || copies > 0 || data.forEach || data.mapped) && <NodeChips data={data} copies={copies} />}
       {hasInput && <Handle type="target" position={Position.Left} isConnectable={!!data.connectable} className="runnel-port" />}
       {data.info && (
         <Handle
@@ -118,6 +120,7 @@ export function ActionNode({ data, selected, positionAbsoluteY, height }: NodePr
         <ActionIcon type={data.type} known={known} />
       </span>
       <NodeText data={data} run={run} duration={duration} />
+      {data.mapped && <OpenMapped name={data.mapped} selected={!!selected} />}
       {hasOutput && <Handle type="source" position={Position.Right} isConnectable={!!data.connectable} className="runnel-port" />}
       {look && <RunMarker run={run} />}
       {data.stepData && <DataSign id={data.id} selected={!!selected} onShow={data.stepData.onShow} />}
