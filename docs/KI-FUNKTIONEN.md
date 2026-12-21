@@ -58,9 +58,8 @@ von den späteren ADRs übernommen.
   (Ollama und die meisten Gateways sprechen das zweite).
 - Eigene Clients halten Grenzen (Größe, Zeit), Weiterleitungen, Maskierung und Fehlertexte in unserer Hand und
   vermeiden drei neue Abhängigkeitsbäume. Vorbild: `internal/msgraph`.
-- Für MCP ist die Abwägung offen (siehe [S53](#s53-mcp-server-über-stdio)): eigene Umsetzung auf
-  `internal/jsonrpc` (wie in ADR 0019 vorgesehen) oder das offizielle Go-SDK, wenn Lizenz (ADR 0004) und Umfang
-  passen. Entscheidung in der ADR „MCP“.
+- Für MCP gilt das Gegenteil: **Vorschlag** offizielles Go-SDK, gekapselt in `internal/mcp` (Abwägung unter
+  [MCP: eigene Umsetzung oder SDK](#mcp-eigene-umsetzung-oder-sdk)). Entscheidung in der ADR „MCP“.
 
 ### Ü2. Daten verlassen den Rechner
 
@@ -399,16 +398,51 @@ claude mcp add erp -- runnel mcp C:\projekte\erp --trigger sales-assistant
 - **Ergebnis:** `outputs` als `structuredContent` mit `outputSchema` aus den Outputs, dazu als Text (JSON) für ältere
   Clients. Ein fehlgeschlagener Lauf ist **kein** Protokollfehler, sondern `isError: true` mit dem maskierten
   Fehlertext (`run.lastError`) – so kann das Modell reagieren.
-- **Fortschritt:** Log-Zeilen des Laufs als `notifications/progress` (wenn der Client ein `progressToken` sendet) bzw.
-  `notifications/message`; begrenzt auf 10 je Sekunde.
+- **Fortschritt:** Log-Zeilen des Laufs als `notifications/progress`, wenn der Client ein `progressToken` sendet;
+  begrenzt auf 10 je Sekunde. Nicht über `notifications/message`: Logging ist seit der Spec 2026-07-28 abgekündigt
+  (SEP-2577).
 - **Abbruch:** `notifications/cancelled` bricht den Lauf ab.
 - **Läufe** wie sonst: Historie mit Auslöser `mcp:<trigger>`, zusätzlich `settings.maxConcurrentRuns` und Zeitlimits des Workflows,
   Fehler-Workflow, Plugins nur mit Freigabe, Secrets aus der Quelle des Benutzers, der `runnel mcp` startet.
 - **stdout** gehört dem Protokoll; Log auf stderr (die Clients zeigen es an).
 - **Nur Tools:** Resources, Prompts und Sampling bietet `runnel mcp` nicht an. Pipelines und zusammengesetzte Actions
   als Tools **später** (ADR 0034 lässt das offen); der Eintrag `tools` ist dafür erweiterbar (`pipeline:`, `action:`).
-- **Umsetzung:** Paket `internal/mcp` (Server und später Client) auf `internal/jsonrpc`; Befehl in
-  `internal/cli/mcp.go`.
+- **Umsetzung:** Paket `internal/mcp` (Server und später Client) auf dem offiziellen Go-SDK (Vorschlag, siehe
+  unten); Befehl in `internal/cli/mcp.go`.
+
+#### MCP: eigene Umsetzung oder SDK
+
+Geprüft am 2026-12-21 mit `github.com/modelcontextprotocol/go-sdk` **v1.9.1** (2026-12-07).
+
+| Kriterium | Eigene Umsetzung auf `internal/jsonrpc` | Offizielles Go-SDK |
+|---|---|---|
+| Spec-Versionen | selbst nachziehen; seit 2024 gab es fünf (2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25, 2026-07-28), mit Aushandlung der Version, Abkündigungen (Logging, Sampling, Roots in 2026-07-28) und neuen Methoden | alle fünf, Aushandlung eingebaut; Versionstabelle im README |
+| Umfang für 1.2 | Server stdio (S53) klein (geschätzt 600–900 Zeilen); dazu Client stdio und HTTP (S144), Server über Streamable HTTP mit Sitzungen und SSE (S151), OAuth (S151b) – zusammen mehrere tausend Zeilen und ein eigener Test gegen fremde Clients | Server, Client, stdio, Streamable HTTP, Prüfung des Bearer-Tokens (`auth`), OAuth-Metadaten (`oauthex`); Conformance-Tests im SDK |
+| `internal/jsonrpc` | müsste um eingehende Anfragen erweitert werden (heute nur `Call`/`Notify` mit Antworten und Notifications), dazu Batches und HTTP | bleibt für Plugins wie es ist |
+| Lizenz (ADR 0004) | MIT | im Übergang von MIT zu **Apache-2.0** (Teile MIT, neue Teile Apache-2.0). Mit MIT verträglich; Runnel enthält schon Apache-2.0 (`cobra`, `aws-sdk-go-v2`), `make notices` nimmt die Lizenztexte auf |
+| Neue Abhängigkeiten | keine | `google/jsonschema-go` (MIT), `segmentio/encoding` (MIT), `yosida95/uritemplate` (BSD-3), `golang.org/x/oauth2`, `x/time` (BSD); `golang-jwt/jwt` nur im Modul, nicht im Server-Pfad |
+| Größe | – | Probe-Programm (Server, Client, HTTP): +2,6 MB gegenüber einem Programm nur mit `net/http`; `runnel` hat heute ~44 MB (`-s -w`) |
+| Go-Version | – | verlangt Go 1.25, Runnel nutzt 1.26 |
+| Stabilität | eigene | SemVer, v1 seit 2025; abgekündigte Teile bleiben mindestens zwölf Monate |
+| Kontrolle über Grenzen | voll | Tools mit rohem JSON Schema (`Tool.InputSchema` ist `any`) und `ToolHandler` ohne Reflection; eigener `Transport` möglich; Body-Grenze für HTTP (`MaxRequestBodyBytes`). **Aber:** der stdio-Transport liest mit `json.Decoder` ohne Größengrenze |
+
+**Vorschlag:** das SDK, mit diesen Regeln:
+
+- **Gekapselt** in `internal/mcp`: Kein anderes Paket importiert das SDK (Regel in `depguard`). Ein Wechsel zu einer
+  eigenen Umsetzung bleibt so auf ein Paket beschränkt.
+- **Eigener stdio-Transport** über die `Transport`-Schnittstelle des SDK: eine Nachricht je Zeile, höchstens 16 MiB wie
+  `internal/jsonrpc`. Wichtig vor allem für den Client (S144), wo ein fremder Server Daten schickt.
+- **Schemas aus Runnel:** `inputSchema` und `outputSchema` erzeugt Runnel aus `parameters` und `outputs` und gibt sie
+  als `json.RawMessage`; Tools über `Server.AddTool` mit `ToolHandler`, nicht über die generische Variante mit
+  Reflection.
+- **Nur Tools anbieten:** keine Resources, Prompts, kein Logging, Sampling oder Roots, auch wenn das SDK sie kann.
+- **Version fest pinnen**, Updates nur mit Blick in die Versionstabelle und das Changelog des SDK; die Transkripte
+  (Golden-Dateien) zeigen Änderungen auf dem Draht.
+- **Im ersten Schritt prüfen:** `make notices` und `make sbom` (`-assert-licenses`) erkennen die gemischte
+  `LICENSE`-Datei des SDK; sonst Ausnahme mit Begründung.
+
+Gegen das SDK spräche nur, wenn 1.2 bei S53 stehen bliebe: Dann wäre die eigene Umsetzung kleiner als die neue
+Abhängigkeit. Mit Client, HTTP und OAuth im Plan überwiegt das SDK deutlich.
 
 Prüfen: MCP Inspector gegen `examples/hello` mit einem neuen Trigger `assistant.trigger.yaml` (Tool `hello` mit dem
 Parameter `GREETING` als `enum`, Output `MESSAGE`); Claude Code ruft `hello` auf; Transkripte (initialize, tools/list, tools/call ok/Fehler, cancel) als Golden-Dateien.
@@ -788,7 +822,7 @@ Nummern vergibt der Maintainer bei der Abstimmung (AGENTS.md). Vorgeschlagene B�
 | ADR | Inhalt | Schritte |
 |---|---|---|
 | Modell-Anbieter und Sprachmodelle | Ü1–Ü8, Connection-Typen, eigene Clients, `ai.chat`, Verbrauch | S140–S143, S147 |
-| MCP | Auswahl der Tools (Trigger-Typ `mcp`), Typen, Client, Zwischenspeicher der Tools, HTTP, eigene Umsetzung oder SDK | S53, S144, S145, S151 |
+| MCP | Auswahl der Tools (Trigger-Typ `mcp`), Typen, Client, Zwischenspeicher der Tools, HTTP, Go-SDK (Vorschlag) | S53, S144, S145, S151 |
 | Agenten | Werkzeuge, Ablauf, Leitplanken, Darstellung (nach Mockup E50a) | S146, E50 |
 | Warten auf Antwort | Status `waiting`, `core.approval`, `core.wait-for`, Verhältnis zu Resume | S149, #591, #475 |
 | Chat-Trigger und Gesprächsgedächtnis | Trigger-Typ `chat`, Protokoll, Speicher, Streaming | S150 |
@@ -825,3 +859,5 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
 - 2026-12-21: S53 festgelegt (Maintainer): Trigger-Typ `mcp` mit Ausnahme von „genau ein Ziel“, Felder minimal
   (`tools[].workflow`; `maxConcurrentRuns`, `timeout`, `history` wie beim HTTP-Trigger), nur `runnel mcp` bedient ihn,
   `runnel triggers` zeigt ihn an.
+- 2026-12-21: MCP mit offiziellem Go-SDK (v1.9.1) vorgeschlagen, gekapselt in `internal/mcp`; Fortschritt nur über
+  `notifications/progress` (Logging seit Spec 2026-07-28 abgekündigt).
