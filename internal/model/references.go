@@ -29,6 +29,10 @@ var CodeFields = map[string][]string{"core.script": {"script", "init", "end"}}
 // connection in expressions (S95), except in the field connection itself.
 var ConnectionRootTypes = map[string]bool{"http.request": true}
 
+// SetType is the action type that names values (S133a): its list with.values is
+// checked here, with the root values (expr.ValuesRoot) in the value of each entry.
+const SetType = "core.set"
+
 // codePaths returns the paths of the fields with code in the actions and transforms of
 // a document.
 func codePaths(body ast.Node) map[string]bool {

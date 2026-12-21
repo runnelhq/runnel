@@ -270,6 +270,11 @@ func (w *Workflow) validate() error {
 	for i, l := range w.Links {
 		c.link(i, l)
 	}
+	texts := actionTexts(w.Actions, w.Links)
+	for i, o := range w.Outputs {
+		texts = append(texts, exprText{fmt.Sprintf("$.outputs[%d].value", i), fmt.Sprintf("output %q", o.Name), o.Value})
+	}
+	c.setRefs(c.sets, texts)
 	return c.errs.errOrNil()
 }
 
@@ -278,6 +283,8 @@ type workflowCheck struct {
 	s     *source
 	errs  Errors
 	roots rootSet
+	// sets are the names of the values of the core.set actions by id (S133a).
+	sets map[string][]string
 }
 
 // rootSet are the names expressions may use: in links and outputs, in the configuration
@@ -295,6 +302,9 @@ var workflowRoots = rootSet{expr.WorkflowRoots, expr.ActionRoots, expr.RowRoots,
 func workflowHint(msg string) string {
 	if strings.HasSuffix(msg, "unknown name with") {
 		return "; with is only available in composite actions"
+	}
+	if hint := valuesHint(msg); hint != "" {
+		return hint
 	}
 	return connectionHint(msg)
 }
@@ -418,6 +428,19 @@ func (c *workflowCheck) action(i int, a *Action) {
 			delete(with, "connection")
 		}
 		roots = append(slices.Clone(roots), expr.ConnectionRoot)
+	}
+	if a.Type == SetType && with != nil {
+		// The values may use the values above them (S133a).
+		with = maps.Clone(with)
+		names := c.setValues(path+".with.values", label, with["values"], roots)
+		// With forEach, output holds the items of the entries (output.items[].output).
+		if a.ID != "" && a.ForEach == "" {
+			if c.sets == nil {
+				c.sets = map[string][]string{}
+			}
+			c.sets[a.ID] = names
+		}
+		delete(with, "values")
 	}
 	c.checkWith(path+".with", label, with, roots)
 	if !a.Join.Valid() {

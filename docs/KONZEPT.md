@@ -1381,7 +1381,7 @@ in beiden Listen (z. B. `http.request`, `core.log`) sind beabsichtigt.
 
 | Kategorie | Actions |
 |---|---|
-| Allgemein | Start, Erfolg, Abbruch, Warten, Dummy (`core.dummy` – Sammelpunkt für Zweige), Variablen setzen, Bedingung prüfen (`core.check`, seit S10), Log schreiben, Schleife (ForEach über Liste/Dateien) |
+| Allgemein | Start, Erfolg, Abbruch, Warten, Dummy (`core.dummy` – Sammelpunkt für Zweige), Werte benennen (`core.set`, seit S133a; keine veränderlichen Variablen), Bedingung prüfen (`core.check`, seit S10), Log schreiben, Schleife (ForEach über Liste/Dateien) |
 | Ausführung | Pipeline ausführen, Workflow ausführen (jeweils mit `forEach`, seit S24b), JavaScript (`core.script`, seit S73a, [ADR 0028](adr/0028-javascript-core-script.md)), PowerShell (`shell.powershell`, seit S61), Programm starten (`shell.run`, seit S60, [ADR 0023](adr/0023-programme-powershell.md)) |
 | Dateien | Existiert, Warten auf Datei, Kopieren, Verschieben, Löschen, Umbenennen, Ordner anlegen, Archiv packen/entpacken (ZIP, TAR, TAR.GZ), Dateiliste |
 | Netzwerk | HTTP-Request (`http.request`, seit S10; mit `http`-Connection für Basis-Adresse und Anmeldung seit S63a, `Retry-After` seit S63b, Paginierung mit `paginate` seit S63c, Download als Datei mit `saveTo` seit S63d, mit `m365`-Connection an Microsoft Graph seit S94, Site und Bibliothek der Connection als `{{ connection.site }}` und `{{ connection.drive }}` seit S95), HTTP-Antwort (`http.response`, seit S38b1), Dateitransfer SFTP/FTPS/FTP (`transfer.*`, Protokoll in der Connection: `transfer.upload`, `transfer.download` und `transfer.list` über eine `sftp`-Connection seit S57a, `transfer.delete`, `transfer.move`, `transfer.mkdir`, `transfer.exists` und `transfer.wait` seit S57b, über `ftps`- und `ftp`-Connections seit S57c, über `m365`-Connections für SharePoint Online und OneDrive seit S92, über `smb`-Connections für Windows-Freigaben mit eigener Anmeldung seit S90, über `s3`-Connections für Buckets bei AWS und S3-kompatiblen Speichern seit S87, über `webdav`-Connections für Nextcloud, ownCloud und andere WebDAV-Server seit S91), Mail senden (`mail.send`, seit S62a: über eine `smtp`-Connection, Text und HTML, Anhänge; über eine `m365`-Connection mit Microsoft Graph bis 3 MB seit S93), Mail abrufen (IMAP) |
@@ -1431,6 +1431,12 @@ seit S54 die Archiv-Actions (siehe unten).
 - **`core.check`** scheitert mit `message`, wenn `condition` falsch ist, z. B. `{{ len(results.list.output) > 0 }}`.
   Anders als ein Bedingungs-Link endet damit die Action als Fehler: Der Fehler-Link meldet es, ohne einen endet der
   Workflow als fehlgeschlagen.
+- **`core.set`** (seit S133a) benennt Werte für die folgenden Actions: `values` ist eine Liste wie die Outputs eines
+  Workflows (`name`, `type`, `description`, `value`). Jeder Wert wird einmal ausgewertet, der Reihe nach, und in seinen
+  Typ umgewandelt wie ein Parameter; der Wert eines Eintrags darf die Werte darüber nutzen
+  (`{{ addDays(values.from, 30) }}`). Danach liest man sie als `{{ results.<id>.output.<name> }}`; einen unbekannten
+  Namen meldet `runnel validate` mit Vorschlag. Bewusst keine veränderlichen Variablen: Ein Wert wird einmal gesetzt,
+  parallele Zweige können sich nicht stören. Beispiel: `examples/expressions/workflows/monthly-report.workflow.yaml`.
 
 **Archiv-Actions (umgesetzt mit S54):** `archive.create` packt Dateien und Ordner in ein Archiv, `archive.extract`
 entpackt eines. Formate: ZIP, TAR und TAR.GZ; `format: auto` wählt nach der Endung (`.zip`, `.tar`, `.tar.gz`, `.tgz`),

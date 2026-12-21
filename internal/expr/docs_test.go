@@ -25,14 +25,14 @@ func TestDocsExamplesCompile(t *testing.T) {
 	}
 }
 
-// Every name of RowRoots (ActionRoots and row) and of TransformRoots and every function
+// Every name of RowRoots (ActionRoots and row), of TransformRoots, connection and values and every function
 // of the library has a description.
 func TestDocsComplete(t *testing.T) {
 	var roots []string
 	for _, r := range Roots {
 		roots = append(roots, r.Name)
 	}
-	want := append(slices.Clone(RowRoots), "transform", ConnectionRoot)
+	want := append(slices.Clone(RowRoots), "transform", ConnectionRoot, ValuesRoot)
 	if !slices.Equal(slices.Sorted(slices.Values(roots)), slices.Sorted(slices.Values(want))) {
 		t.Errorf("roots %v, want %v", roots, want)
 	}

@@ -576,3 +576,21 @@ Beispiele und Tests nutzten das nicht (bis auf einen Test, der das alte Verhalte
   sonst der Lauf vor der Anfrage.
 - **Sicherheit:** keine neue Grenze; die Werte sind relative Pfade unter `graphUrl`, die Rechte der App bleiben die
   Grenze (ADR 0022, Nachtrag S94). Zusage nach ADR 0029.
+
+## Nachtrag 2026-12-21 (S133a): `values` in `core.set`
+
+- **Neue Wurzel `values`** nur im Wert (`value`) eines Eintrags von `with.values` der Action `core.set`: die Werte der
+  Einträge **darüber**, nach Namen und mit ihrem Typ, z. B. `{{ addDays(values.from, 30) }}`. Sonst meldet die
+  Prüfung „unknown name values; values is only available in the value of an entry of with.values of core.set“. Ein
+  Verweis auf sich selbst oder einen Wert darunter ist ein Fehler an der Zeile (`values.until is not set yet; only
+  values above it can be used`), ein unbekannter Name ebenso, mit Vorschlag bei Tippfehlern.
+- **Auswertung durch die Action:** Felder mit der Option `expressions` im Schema einer Action (wie bei Transforms)
+  wertet die Engine nicht vorab aus; sie gehen unverändert an die Action, die sie mit `ExecContext.Eval` auswertet –
+  `${…}` und `{{ … }}` wie in jedem anderen Feld, mit den Werten der Action und zusätzlichen Wurzeln. So rechnet
+  `core.set` die Werte der Reihe nach. Ein Wert, der genau ein Ausdruck ist, behält seinen Typ; dann wandelt
+  `core.set` ihn nach den Regeln der Parameter um (ein Datum wird der Beginn des Tages in lokaler Zeit wie bei
+  Parametern). Werte nach einem Fehler werden nicht ausgewertet.
+- **Namen der Ergebnisse:** `results.<id>.output.<name>` einer `core.set` ohne `forEach` mit einem Namen, den sie nicht
+  setzt, ist ein Fehler an der Zeile, mit Vorschlag. Mit `forEach` hat `output` die Form jeder Schleife (`items`).
+- **Sicherheit:** keine neue Grenze; die Werte sind Ergebnisse wie die anderer Actions und werden im Log und in
+  Fehlern maskiert. Zusage nach ADR 0029 (neue Action, neue Wurzel, additiv).

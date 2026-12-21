@@ -434,6 +434,80 @@
       ]
     },
     {
+      "type": "core.set",
+      "kind": "action",
+      "category": "general",
+      "label": "Set Values",
+      "description": "Names values for the following actions, each converted to its type",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "description": "Values to name, in order; the value of an entry may use the values above it, e.g. values.from",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name of the value, read as results.\u003cid\u003e.output.\u003cname\u003e (letters, digits and _)",
+                  "examples": [
+                    "from"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Type the value is converted to",
+                  "enum": [
+                    "string",
+                    "int",
+                    "decimal",
+                    "float",
+                    "bool",
+                    "date",
+                    "datetime",
+                    "json"
+                  ],
+                  "default": "string"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "What the value means"
+                },
+                "value": {
+                  "type": "string",
+                  "description": "The value: text with ${…} and {{ … }}, evaluated once; may use the values above, e.g. {{ addDays(values.from, 30) }}",
+                  "examples": [
+                    "{{ today() }}"
+                  ],
+                  "x-runnel-expressions": true
+                }
+              },
+              "required": [
+                "name",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "example": "values:\n  - name: from\n    type: date\n    value: \"{{ addMonths(today(), -1) }}\"\n  - name: file\n    value: \"out/report-{{ formatDate(values.from, 'yyyy-MM') }}.xlsx\"\n",
+      "outputs": [
+        {
+          "name": "output.\u003cvalues[].name\u003e",
+          "type": "any",
+          "description": "Each value by its name, converted to its type"
+        }
+      ],
+      "errors": "Fails when a value cannot be evaluated or converted to its type; the values after it are not evaluated."
+    },
+    {
       "type": "core.start",
       "kind": "action",
       "category": "general",

@@ -9,6 +9,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Benannte Werte mit `core.set`:** Die Action rechnet Werte einmal aus und gibt sie den folgenden Actions mit Namen
+  und Typ (`string`, `int`, `decimal`, `float`, `bool`, `date`, `datetime`, `json`) als
+  `{{ results.<id>.output.<name> }}`. Der Wert eines Eintrags darf die Werte darüber nutzen
+  (`{{ addDays(values.from, 30) }}`). Passt ein Wert nicht zu seinem Typ, scheitert die Action mit Name und Wert.
+  `runnel validate` meldet Verweise auf Werte darunter und unbekannte Namen in `results.<id>.output.<name>` an der
+  Zeile, mit Vorschlag. Das Beispiel `monthly-report` zeigt den Zeitraum eines Monatsberichts (#850).
 - **Workflow-Executor:** Der Transform `core.workflow-executor` führt einen Workflow des Projekts je Datensatz oder
   Gruppe aus (`groupBy` wie beim Pipeline-Executor), mit Parametern aus dem ersten Datensatz der Gruppe. Die Outputs
   eines erfolgreichen Laufs gehen als ein Datensatz an den Transform unter `outputs`, ein Datensatz je Lauf an den

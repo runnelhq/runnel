@@ -115,9 +115,10 @@ export function exprContext(ref: ExprReference, wf: Workflow, head?: CompositeAc
   }
   // A pipeline has no results of actions; record follows with the fields of the links (S25a2).
   if (wf.kind === "pipeline") {
-    return { ref: { ...ref, roots: ref.roots.filter((r) => r.name !== "result" && r.name !== "results" && r.name !== "action" && r.name !== "connection") }, params: wf.parameters ?? [], actions: [] };
+    return { ref: { ...ref, roots: ref.roots.filter((r) => !["result", "results", "action", "connection", "values"].includes(r.name)) }, params: wf.parameters ?? [], actions: [] };
   }
-  return { ref: { ...ref, roots: ref.roots.filter((r) => r.name !== "transform") }, params: wf.parameters ?? [], actions: (wf.actions ?? []).map((a) => a.id) };
+  // values only exists in the values of core.set (S133a).
+  return { ref: { ...ref, roots: ref.roots.filter((r) => r.name !== "transform" && r.name !== "values") }, params: wf.parameters ?? [], actions: (wf.actions ?? []).map((a) => a.id) };
 }
 
 // --- Tokens ---------------------------------------------------------------------

@@ -10,7 +10,7 @@ import (
 // Every built-in action says whether it acts outside the run (ADR 0033): a test runs it
 // only with a mock or allowExternal. The lists make a change a conscious decision.
 func TestReach(t *testing.T) {
-	inside := []string{"core.abort", "core.check", "core.dummy", "core.log", "core.script", "core.start", "core.success", "core.wait"}
+	inside := []string{"core.abort", "core.check", "core.dummy", "core.log", "core.script", "core.set", "core.start", "core.success", "core.wait"}
 	byContent := []string{"core.run-pipeline", "core.run-workflow"}
 	r := Builtin()
 	for _, typ := range r.Types() {
