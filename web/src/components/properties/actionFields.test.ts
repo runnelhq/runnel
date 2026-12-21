@@ -41,8 +41,9 @@ describe("listEnvOf", () => {
     };
     const action: Action = { id: "t", type: "core.calculate" };
     const env = listEnvOf(workflow, action, { t: { input: { fields: [{ name: "f" }] }, info: { fields: [{ name: "g" }] } } } as never);
-    expect(env).toEqual({ fields: [{ name: "f" }], sequential: true, infoFields: [{ name: "g" }], sources: ["a"], targets: ["x"] });
-    expect(listEnvOf({ name: "w" }, { id: "t", type: "core.log" })).toEqual({ fields: null, sequential: false, infoFields: null, sources: [], targets: [] });
+    expect(env).toEqual({ fields: [{ name: "f" }], sequential: "record", infoFields: [{ name: "g" }], sources: ["a"], targets: ["x"] });
+    expect(listEnvOf({ name: "w" }, { id: "t", type: "core.log" })).toEqual({ fields: null, sequential: undefined, infoFields: null, sources: [], targets: [] });
+    expect(listEnvOf({ name: "w" }, { id: "t", type: "core.set" }).sequential).toBe("values");
   });
 });
 

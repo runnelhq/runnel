@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiBase } from "./api";
-import type { CompositeAction, Parameter, Workflow } from "./workflow";
+import type { Action, CompositeAction, Parameter, Workflow } from "./workflow";
 
 /**
  * Expressions in the editor (roadmap S35, mockup design/mockups/s35-expressions.html):
@@ -86,6 +86,49 @@ export interface ExprContext {
   record?: { name: string; type?: string }[];
   /** A composite action (ADR 0034): its fields under with: (with.<name>); missing elsewhere. */
   with?: { name: string; type?: string; description?: string }[];
+  /** In a value of core.set: the values above it (values.<name>, S133a); missing elsewhere. */
+  values?: NamedValue[];
+  /** The values of the actions of type core.set without forEach, by id (results.<id>.output.<name>). */
+  sets?: Record<string, NamedValue[]>;
+}
+
+/** A named value of core.set (S133a). */
+export interface NamedValue {
+  name: string;
+  type?: string;
+  description?: string;
+}
+
+/** The action that names values (S133a). */
+export const setType = "core.set";
+
+/** The values an action of type core.set names, in their order; entries without a name are left out. */
+export function setValues(a: Action): NamedValue[] {
+  const list = a.with?.values;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((v) => {
+    if (!v || typeof v !== "object") return [];
+    const e = v as Record<string, unknown>;
+    const name = typeof e.name === "string" ? e.name : "";
+    if (!name) return [];
+    return [{ name, type: typeof e.type === "string" && e.type ? e.type : "string", description: typeof e.description === "string" ? e.description : undefined }];
+  });
+}
+
+/** The values of the actions of type core.set by id; with forEach, output holds the entries instead (items). */
+function setsOf(wf: Workflow): Record<string, NamedValue[]> {
+  const out: Record<string, NamedValue[]> = {};
+  for (const a of wf.actions ?? []) if (a.type === setType && !a.forEach) out[a.id] = setValues(a);
+  return out;
+}
+
+/** The root values in a value of core.set; the reference of the workflow leaves it out (S133a). */
+const valuesRoot: ExprDoc = { name: "values", type: "map", description: "The values above this one in the list, by name, e.g. values.from" };
+
+/** The context of the value of an entry of core.set: values holds the given values above it. */
+export function withValues(ctx: ExprContext, values: NamedValue[]): ExprContext {
+  const roots = ctx.ref.roots.some((r) => r.name === "values") ? ctx.ref.roots : [valuesRoot, ...ctx.ref.roots];
+  return { ...ctx, ref: { ...ctx.ref, roots }, values };
 }
 
 /** The root record of a transform; the reference of the server only has those of workflows. */
@@ -111,14 +154,19 @@ export function exprContext(ref: ExprReference, wf: Workflow, head?: CompositeAc
   if (head) {
     const roots = [withRoot, ...ref.roots.filter((r) => compositeRoots.has(r.name))];
     const fields = (head.fieldNames ?? []).map((name) => ({ name, type: head.with?.[name]?.type ?? "string", description: head.with?.[name]?.description }));
-    return { ref: { ...ref, roots, variables: [] }, params: [], actions: (wf.actions ?? []).map((a) => a.id), with: fields };
+    return { ref: { ...ref, roots, variables: [] }, params: [], actions: (wf.actions ?? []).map((a) => a.id), with: fields, sets: setsOf(wf) };
   }
   // A pipeline has no results of actions; record follows with the fields of the links (S25a2).
   if (wf.kind === "pipeline") {
     return { ref: { ...ref, roots: ref.roots.filter((r) => !["result", "results", "action", "connection", "values"].includes(r.name)) }, params: wf.parameters ?? [], actions: [] };
   }
-  // values only exists in the values of core.set (S133a).
-  return { ref: { ...ref, roots: ref.roots.filter((r) => r.name !== "transform" && r.name !== "values") }, params: wf.parameters ?? [], actions: (wf.actions ?? []).map((a) => a.id) };
+  // values only exists in the values of core.set (S133a); withValues adds it there.
+  return {
+    ref: { ...ref, roots: ref.roots.filter((r) => r.name !== "transform" && r.name !== "values") },
+    params: wf.parameters ?? [],
+    actions: (wf.actions ?? []).map((a) => a.id),
+    sets: setsOf(wf),
+  };
 }
 
 // --- Tokens ---------------------------------------------------------------------
@@ -131,7 +179,7 @@ export interface Token {
   kind: TokenKind;
 }
 
-const rootNames = ["params", "vars", "env", "run", "result", "results"];
+const rootNames = ["params", "vars", "env", "run", "result", "results", "values"];
 
 /**
  * tokens finds ${…} variables and {{ … }} expressions in a value and, inside the
@@ -306,33 +354,73 @@ export function suggest(text: string, pos: number, ctx: ExprContext, explicit = 
   const parts = path.split(".");
   const root = ctx.ref.roots.find((r) => r.name === parts[0]);
   if (!root) return null;
-  const fieldsOf = (docs: ExprDoc[] | undefined): Suggestion[] =>
-    (docs ?? []).map((f) => ({ label: f.name, apply: f.name, detail: f.type, info: f.description, kind: "field" }));
-  if (parts.length === 1) {
-    switch (root.name) {
-      case "params":
-        return { from, options: ctx.params.map((prm) => ({ label: prm.name, apply: prm.name, detail: prm.type ?? "string", info: paramInfo(prm), kind: "param" })) };
-      case "vars": {
-        const names = new Map<string, Suggestion>();
-        for (const v of ctx.ref.variables) names.set(v.name, { label: v.name, apply: v.name, detail: v.value, info: `Variable · ${v.source}`, kind: "variable" });
-        for (const prm of ctx.params) names.set(prm.name, { label: prm.name, apply: prm.name, detail: "string", info: paramInfo(prm), kind: "param" });
-        return { from, options: [...names.values()] };
-      }
-      case "results":
-        return { from, options: ctx.actions.map((id) => ({ label: id, apply: id, detail: "result", info: `Result of action ${id}`, kind: "field" })) };
-      case "record":
-        return { from, options: (ctx.record ?? []).map(recordField) };
-      case "with":
-        return {
-          from,
-          options: (ctx.with ?? []).map((f) => ({ label: f.name, apply: f.name, detail: f.type ?? "string", info: f.description ?? "Field of the call", kind: "field" as const })),
-        };
-      default:
-        return root.fields ? { from, options: fieldsOf(root.fields) } : null;
-    }
-  }
+  if (parts.length === 1) return afterRoot(root, ctx, from);
   if (parts.length === 2 && root.name === "results") return { from, options: fieldsOf(root.fields) };
+  // The values of core.set (S133a): results.<id>.output.<name>.
+  const set = root.name === "results" && parts.length === 3 && parts[2] === "output" ? ctx.sets?.[parts[1]] : undefined;
+  if (set) return { from, options: set.map((v) => ({ label: v.name, apply: v.name, detail: v.type ?? "string", info: v.description ?? `Value of ${parts[1]}`, kind: "field" })) };
   return null;
+}
+
+/** What pointing at a name shows: its type and description. */
+export interface NameInfo {
+  from: number;
+  to: number;
+  head: string;
+  body: string;
+}
+
+/**
+ * describe returns what is known about the named value at pos in an expression: values.<name>
+ * in a value of core.set and results.<id>.output.<name> of a core.set (S133a); null elsewhere.
+ */
+export function describe(text: string, pos: number, ctx: ExprContext): NameInfo | null {
+  const re = /(?<![\w.])(?:values\.([A-Za-z_]\w*)|results\.([A-Za-z_]\w*)\.output\.([A-Za-z_]\w*))(?!\w)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const from = m.index;
+    const to = from + m[0].length;
+    if (pos < from || pos > to) continue;
+    if (place(text, from).in !== "expr") return null;
+    const [path, above, id, name] = m;
+    const v = above !== undefined ? ctx.values?.find((x) => x.name === above) : ctx.sets?.[id]?.find((x) => x.name === name);
+    if (!v) return null;
+    const origin = above !== undefined ? "Value set above" : `Value of ${id} (core.set)`;
+    return { from, to, head: `${path}: ${v.type ?? "string"}`, body: v.description ? `${origin} · ${v.description}` : origin };
+  }
+  return null;
+}
+
+/** The fields of a root of the reference as suggestions. */
+function fieldsOf(docs: ExprDoc[] | undefined): Suggestion[] {
+  return (docs ?? []).map((f) => ({ label: f.name, apply: f.name, detail: f.type, info: f.description, kind: "field" }));
+}
+
+/** The suggestions right after a root and its dot, e.g. params. or results. */
+function afterRoot(root: ExprDoc, ctx: ExprContext, from: number): Suggestions | null {
+  switch (root.name) {
+    case "params":
+      return { from, options: ctx.params.map((prm) => ({ label: prm.name, apply: prm.name, detail: prm.type ?? "string", info: paramInfo(prm), kind: "param" })) };
+    case "vars": {
+      const names = new Map<string, Suggestion>();
+      for (const v of ctx.ref.variables) names.set(v.name, { label: v.name, apply: v.name, detail: v.value, info: `Variable · ${v.source}`, kind: "variable" });
+      for (const prm of ctx.params) names.set(prm.name, { label: prm.name, apply: prm.name, detail: "string", info: paramInfo(prm), kind: "param" });
+      return { from, options: [...names.values()] };
+    }
+    case "results":
+      return { from, options: ctx.actions.map((id) => ({ label: id, apply: id, detail: "result", info: `Result of action ${id}`, kind: "field" })) };
+    case "record":
+      return { from, options: (ctx.record ?? []).map(recordField) };
+    case "values":
+      return { from, options: (ctx.values ?? []).map((v) => ({ label: v.name, apply: v.name, detail: v.type ?? "string", info: v.description ?? "Value set above", kind: "field" as const })) };
+    case "with":
+      return {
+        from,
+        options: (ctx.with ?? []).map((f) => ({ label: f.name, apply: f.name, detail: f.type ?? "string", info: f.description ?? "Field of the call", kind: "field" as const })),
+      };
+    default:
+      return root.fields ? { from, options: fieldsOf(root.fields) } : null;
+  }
 }
 
 /** A field of the incoming record after "record."; a name that is no identifier replaces the dot: record["unit price"]. */

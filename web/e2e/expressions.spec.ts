@@ -346,3 +346,93 @@ test("suggests the fields of the incoming records in a pipeline", async ({ page,
   await expect(options.filter({ hasText: "label" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 });
+
+// core.set (S133b): in a value, values. offers the values above it; elsewhere,
+// results.<id>.output. offers the values of a core.set; pointing at one shows its type.
+const setPath = "workflows/set-values.workflow.yaml";
+const setWorkflow = `kind: Workflow
+apiVersion: runnel/v1
+description: set-values
+actions:
+  - id: start
+    type: core.start
+  - id: period
+    type: core.set
+    with:
+      values:
+        - name: from
+          type: date
+          description: First day of the month
+          value: "{{ today() }}"
+        - name: until
+          type: date
+          value: "{{ addDays(values.from, 30) }}"
+  - id: report
+    type: core.log
+    with:
+      message: "From {{ results.period.output.from }}"
+links:
+  - { from: start, to: period }
+  - { from: period, to: report }
+layout:
+  start: { x: 40, y: 120 }
+  period: { x: 280, y: 120 }
+  report: { x: 520, y: 120 }
+`;
+
+/** Points at the text in a field of expressions: the middle of its first occurrence. */
+async function pointAt(page: Page, field: ReturnType<Page["locator"]>, text: string) {
+  const box = await field.evaluate((el, t) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let all = "";
+    const nodes: [Text, number][] = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      nodes.push([n as Text, all.length]);
+      all += n.textContent ?? "";
+    }
+    const at = all.indexOf(t) + Math.floor(t.length / 2);
+    const [node, start] = nodes.filter(([, s]) => s <= at).pop()!;
+    const range = document.createRange();
+    range.setStart(node, at - start);
+    range.setEnd(node, at - start + 1);
+    const r = range.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  }, text);
+  await page.mouse.move(box.x, box.y);
+}
+
+test("suggests and describes the values of core.set", async ({ page, request }) => {
+  await request.put(`/api/v1/files/${setPath}`, { headers: { "If-Match": "*" }, data: setWorkflow });
+  await page.goto("/");
+  await page.getByRole("tree").getByText("set-values.workflow.yaml", { exact: true }).click();
+
+  // The message of report: the values of period with their type.
+  await page.getByTestId("node-report").click();
+  const msg = message(page);
+  await expect(msg).toHaveText("From {{ results.period.output.from }}");
+  await pointAt(page, msg, "output.from");
+  const tip = page.locator(".rx-hover");
+  await expect(tip).toContainText("results.period.output.from: date");
+  await expect(tip).toContainText("First day of the month");
+  await fillCode(msg, "{{ results.period.output.");
+  await page.keyboard.press("Control+Space");
+  const options = suggestions(page).getByRole("option");
+  await expect(options.filter({ hasText: "from" })).toContainText("date");
+  await expect(options.filter({ hasText: "until" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // The form of period: the values as a list; the second may use the first, not itself.
+  await page.getByTestId("node-period").click();
+  const list = panel(page).getByTestId("list-values");
+  const second = list.getByRole("listitem", { name: "value 2" });
+  await second.getByRole("button", { expanded: false }).click();
+  const value = second.getByRole("textbox").last();
+  await expect(value).toHaveText("{{ addDays(values.from, 30) }}");
+  await pointAt(page, value, "values.from");
+  await expect(tip).toContainText("values.from: date");
+  await fillCode(value, "{{ values.");
+  await page.keyboard.press("Control+Space");
+  await expect(options.filter({ hasText: "from" })).toContainText("date");
+  await expect(options.filter({ hasText: "until" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});

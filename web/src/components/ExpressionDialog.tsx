@@ -27,6 +27,9 @@ function reference(ctx: ExprContext): [string, RefEntry[]][] {
   for (const f of ctx.with ?? []) {
     context.push({ name: `with.${f.name}`, type: f.type ?? "string", description: f.description ?? "Field of the call", insert: `with.${f.name}` });
   }
+  for (const v of ctx.values ?? []) {
+    context.push({ name: `values.${v.name}`, type: v.type ?? "string", description: v.description ?? "Value set above", insert: `values.${v.name}` });
+  }
   for (const p of ctx.params) {
     const parts = ["Parameter"];
     if (p.default) parts.push(`default ${p.default}`);
@@ -42,6 +45,11 @@ function reference(ctx: ExprContext): [string, RefEntry[]][] {
     } else if (root.name === "results") {
       for (const id of ctx.actions) {
         context.push({ name: `results.${id}`, type: "result", description: `Result of ${id}: success, status, output …`, insert: `results.${id}.` });
+        // The values of core.set (S133b).
+        for (const v of ctx.sets?.[id] ?? []) {
+          const name = `results.${id}.output.${v.name}`;
+          context.push({ name, type: v.type ?? "string", description: v.description ?? `Value of ${id}`, insert: name });
+        }
       }
     } else if (root.name === "result" || root.name === "env") {
       context.push({ name: root.name, type: root.type, description: root.description, insert: `${root.name}.` });

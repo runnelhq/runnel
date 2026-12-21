@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type DragEvent, type ReactNode } from "react";
 import { matches } from "../shortcuts";
 import type { Schema } from "../catalog";
-import type { ExprContext } from "../expressions";
+import { withValues, type ExprContext } from "../expressions";
 import type { KeyValue } from "../workflow";
 import { ExpressionInput } from "./lazy";
 import { ChevronIcon, PlusIcon } from "./Icons";
@@ -17,8 +17,11 @@ export interface ListContext {
   targets: string[];
   /** Fields of the records on the info link (lookup data, S23b); null while unknown or without one. */
   infoFields?: { name: string; type?: string }[] | null;
-  /** Each entry with a name is a field the later entries can use in expressions (core.calculate). */
-  sequential?: boolean;
+  /**
+   * Each entry with a name can be used by the later entries in expressions: as a field of
+   * record (core.calculate) or under values (core.set, S133b).
+   */
+  sequential?: "record" | "values";
 }
 
 /** A problem of an entry, located by its index in the list. */
@@ -153,6 +156,17 @@ function Chips(props: {
 const isEmpty = (v: unknown) => v === undefined || v === null || v === "";
 
 /** Whether a property applies to an entry (x-runnel-only: only for some values of a sibling). */
+/** The named entries above one of core.set with their type; a repeated name counts once. */
+function namedAbove(above: Item[]): { name: string; type: string; description?: string }[] {
+  const out: { name: string; type: string; description?: string }[] = [];
+  for (const e of above) {
+    const name = typeof e.name === "string" ? e.name : "";
+    if (!name || out.some((v) => v.name === name)) continue;
+    out.push({ name, type: typeof e.type === "string" && e.type ? e.type : "string", description: typeof e.description === "string" && e.description ? e.description : undefined });
+  }
+  return out;
+}
+
 function applies(s: Schema, item: Item): boolean {
   const only = s["x-runnel-only"];
   return !only || Object.entries(only).every(([k, values]) => values.some((v) => String(v) === String(item[k] ?? "")));
@@ -213,11 +227,13 @@ function Entries(props: {
   const [dragged, setDragged] = useState<number | null>(null);
   const table = schemaProps.length <= 3 && schemaProps.every(([, s]) => s.format !== "runnel-text" && !s["x-runnel-only"]);
 
-  // The context of an entry: with sequential entries, record also has the names of the entries before it.
+  // The context of an entry: with sequential entries, record or values also has the names of the entries before it.
   const envAt = (i: number | "new"): ListContext => {
+    const above = entries.slice(0, i === "new" ? entries.length : i);
+    if (props.env.sequential === "values") return { ...props.env, ctx: withValues(props.env.ctx, namedAbove(above)) };
     const known = props.env.ctx.record;
-    if (!props.env.sequential || !known) return props.env;
-    const before = entries.slice(0, i === "new" ? entries.length : i).map((e) => String(e.name ?? "")).filter((n) => n !== "");
+    if (props.env.sequential !== "record" || !known) return props.env;
+    const before = above.map((e) => String(e.name ?? "")).filter((n) => n !== "");
     const extra = before.filter((n, j) => !known.some((f) => f.name === n) && before.indexOf(n) === j).map((n) => ({ name: n, type: "calculated" }));
     return extra.length > 0 ? { ...props.env, ctx: { ...props.env.ctx, record: [...known, ...extra] } } : props.env;
   };

@@ -1436,7 +1436,7 @@ seit S54 die Archiv-Actions (siehe unten).
   Typ umgewandelt wie ein Parameter; der Wert eines Eintrags darf die Werte darüber nutzen
   (`{{ addDays(values.from, 30) }}`). Danach liest man sie als `{{ results.<id>.output.<name> }}`; einen unbekannten
   Namen meldet `runnel validate` mit Vorschlag. Bewusst keine veränderlichen Variablen: Ein Wert wird einmal gesetzt,
-  parallele Zweige können sich nicht stören. Beispiel: `examples/expressions/workflows/monthly-report.workflow.yaml`.
+  parallele Zweige können sich nicht stören. Beispiel: `examples/expressions/workflows/monthly-report.workflow.yaml`. Im Editor (S133b) schlagen die Felder die Namen mit Typ vor.
 
 **Archiv-Actions (umgesetzt mit S54):** `archive.create` packt Dateien und Ordner in ein Archiv, `archive.extract`
 entpackt eines. Formate: ZIP, TAR und TAR.GZ; `format: auto` wählt nach der Endung (`.zip`, `.tar`, `.tar.gz`, `.tgz`),
