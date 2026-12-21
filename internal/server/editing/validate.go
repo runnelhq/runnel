@@ -305,12 +305,14 @@ func (api *API) validatePipeline(name string, data []byte) (*model.Pipeline, map
 	diags = append(diags, p.Validate()...)
 	blocks := api.blocks()
 	diags = append(diags, duplicateName(name, blocks)...)
+	file := filepath.Join(api.Proj.Dir, filepath.FromSlash(name))
 	var schemas map[string]pipeline.TransformSchemas
 	if !diags.HasErrors() && api.Transforms != nil {
-		schemas = pipeline.Schemas(p, pipeline.Options{Registry: check.WithPluginTransforms(api.Transforms, api.Proj.Dir)})
+		reg := check.WithPluginTransforms(api.Transforms, api.Proj.Dir)
+		schemas = pipeline.Schemas(p, pipeline.Options{Registry: reg, Mappings: check.Mappings(blocks, reg, check.CallerOf(file))})
 	}
 	project, _ := api.loadProject(blocks) // for the connections; a project with errors still counts
-	return p, schemas, check.Pipeline(p, diags, api.Transforms, project), nil
+	return p, schemas, check.Pipeline(p, diags, api.Transforms, project, file), nil
 }
 
 // validate returns the parsed workflow (nil if it cannot be parsed) and all problems.

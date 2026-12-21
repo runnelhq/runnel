@@ -209,7 +209,7 @@ func (v *validator) pipeline(file string) error {
 	if err != nil {
 		return err
 	}
-	v.report(check.Pipeline(p, p.Validate(), v.transforms, project))
+	v.report(check.Pipeline(p, p.Validate(), v.transforms, project, file))
 	return nil
 }
 

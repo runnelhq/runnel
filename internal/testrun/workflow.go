@@ -326,7 +326,8 @@ func (r *reacher) content(kind, file string) bool {
 			return true
 		}
 		for _, t := range pl.Transforms {
-			if def, ok := r.transforms.Lookup(t.Type); !ok || def.Reach.External() {
+			def, ok := r.transforms.Lookup(t.Type)
+			if !ok || def.Reach == action.ByContent && r.call(t.Type, t.With) || def.Reach.External() && def.Reach != action.ByContent {
 				return true
 			}
 		}

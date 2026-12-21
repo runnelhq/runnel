@@ -275,7 +275,7 @@ Details: [ADR 0008](adr/0008-ausfuehrungsvarianten.md).
 | Ausführung pro Datensatz (Workflow) | `forEach` an jeder Action (seit S24b), optional `parallel`, z. B. an `core.run-pipeline` / `core.run-workflow` |
 | Datensätze zwischen Pipelines weitergeben | `core.to-result` / `core.from-result` |
 | Teilausführung | Editor: „Ab hier ausführen“, „Nur diese Action ausführen“, Pipeline-Vorschau bis Transform X |
-| Mapping (wiederverwendbare Unter-Pipeline) | Transform `core.run-pipeline`: Datensätze strömen durch eine andere Pipeline ([ADR 0021](adr/0021-unter-pipelines.md), geplant als S56) |
+| Mapping (wiederverwendbare Unter-Pipeline) | Transform `core.run-pipeline`: Datensätze strömen durch eine andere Pipeline, Felder lassen sich am Ein- und Ausgang umbenennen (`input`, `output`; [ADR 0021](adr/0021-unter-pipelines.md), seit S56) |
 | Später | Remote-Ausführung |
 
 ### 2.9 KI-Funktionen
@@ -988,7 +988,7 @@ type Transform interface {
   einmal, die Pipeline liest sie mit `core.from-result`, sammelt das Ergebnis in `core.to-result` und gibt es erst am
   Ende als `output.rows` zurück. Alles liegt gleichzeitig im Speicher (50.000 Datensätze zu je 2 KB: rund 100 MB, hinein
   und heraus); daher die Grenze `maxRecords` (Standard 100.000). Gut für einige tausend Datensätze, nicht für Millionen.
-- **Strömen mit Backpressure** (Transform `core.run-pipeline`, „Mapping“, geplant: S56, [ADR 0021](adr/0021-unter-pipelines.md)):
+- **Strömen mit Backpressure** (Transform `core.run-pipeline`, „Mapping“, seit S56, [ADR 0021](adr/0021-unter-pipelines.md)):
   Die Unter-Pipeline sitzt wie ein Rohrstück mitten in der Pipeline; die Datensätze fließen in Batches durch die
   Puffer fester Größe, wie zwischen zwei Transforms. Im Speicher liegt immer nur ein kleiner Ausschnitt, gleich ob
   1.000 oder 10 Millionen Datensätze durchlaufen.
@@ -1529,7 +1529,7 @@ Action kann sich für jeden Eintrag einer Liste wiederholen – neben `retry` un
 | Eingabe | CSV, Excel (`excel.input`, seit S67a), JSON/NDJSON, XML (`xml.input`, seit S68a), Fixed-Width, Tabelleneingabe (SQL, `db.table-input` seit S20b), REST-Eingabe (mit Paging), Zeilen generieren, Dateiliste (`file.list`, seit S55: wie die gleichnamige Action, je Eintrag ein Datensatz mit `path`, `name`, `extension`, `size`, `modified`, `folder`) |
 | Transformation | Felder auswählen/umbenennen, Filter, Berechnen (Ausdruck), Wertzuordnung, Feld teilen, Typ konvertieren, String-Funktionen, Datum-Funktionen, JavaScript (`core.script`, seit S73b, Kap. 7.1), Konstante hinzufügen, Sequenz |
 | Fluss | Switch/Case, Kopieren/Verteilen, Anhängen (Append), Dummy, Blockieren bis fertig |
-| Ausführung | Mapping (`core.run-pipeline`: Datensätze strömen durch eine andere Pipeline, S56), Pipeline Executor, Workflow Executor ([ADR 0021](adr/0021-unter-pipelines.md)), In Ergebnis kopieren (`core.to-result`), Aus Ergebnis lesen (`core.from-result`) |
+| Ausführung | Mapping (`core.run-pipeline`: Datensätze strömen durch eine andere Pipeline, seit S56), Pipeline Executor, Workflow Executor ([ADR 0021](adr/0021-unter-pipelines.md)), In Ergebnis kopieren (`core.to-result`), Aus Ergebnis lesen (`core.from-result`) |
 | Kombination | Stream-Lookup (`core.stream-lookup`, seit S23b1), DB-Lookup (`db.lookup`, seit S23a), HTTP-Lookup, Merge-Join (`core.merge-join`, inner/left/full, seit S23c), Sortieren, Gruppieren/Aggregieren, Duplikate entfernen, Pivot/Unpivot |
 | Ausgabe | CSV, Excel (`excel.output`, seit S67b), JSON, XML (`xml.output`, seit S68b), Tabellenausgabe (`db.table-output`, seit S21), Insert/Update (`db.upsert`, seit S21), Löschen, REST-Ausgabe, HTTP-Antwort (`http.response`, seit S38c), Log |
 
@@ -1807,7 +1807,7 @@ Die Phasen sind in **kleine, einzeln prüfbare Schritte** (je ein Pull Request) 
 | **0.6 – Komfort** | S44, S46: Datenvorschau, Felder ermitteln | Rund nutzbares Produkt |
 | **0.7 – Erweiterbarkeit** ✅ | S49–S52: Plugin-Protokoll, Go-SDK, Plugin-Verwaltung (MCP-Server S53 nach 1.0, Backlog) | Eigene Konnektoren |
 | **1.0** | [Phase 1.0 – Stabilisierung](ROADMAP.md#phase-10--stabilisierung): R1–R7 nach [ADR 0029](adr/0029-stabilitaet-versionen.md) (öffentliche API, Changelog, Abkündigen, Vertragstest der Golden-Dateien, Durchsicht der Namen), lokaler Secret-Store (S39d), Release Candidate mit Test unter Windows | Release |
-| **Backlog** | Zurückgestellt nach „Tiefe vor Breite“: S20, S21, S23, S56 (Mapping), S25c–e (Executor), S26, S29, S36, S45, S47, S48; aus dem Betrieb Secret-Quellen (S39b, S39e–g; S39a mit der Quelle `env` sowie S39d1 und S39d2 mit `local` sind umgesetzt), Netzwerkbetrieb des Editors (S40b), Run-Konfigurationen (S42), Wartung & Monitoring (S43: Zustand seit S43a, Metriken seit S43b, Retention seit S26c, Fehler-Workflow seit S72 – erledigt) ([Roadmap](ROADMAP.md#zurückgestellt-tiefe-vor-breite)); KI-Bausteine (LLM, Agenten, MCP-Client, RAG, Freigaben – ADR 0012), Mail, Shell/PowerShell, JavaScript, Excel, XML, SFTP, weitere DB-Treiber und Transforms, SDKs für weitere Sprachen, Remote-Runner u. a. | nach Bedarf, je ein eigener Schritt |
+| **Backlog** | Zurückgestellt nach „Tiefe vor Breite“: S20, S21, S23, S56 (Mapping: Engine und Prüfung umgesetzt, Editor offen), S25c–e (Executor), S26, S29, S36, S45, S47, S48; aus dem Betrieb Secret-Quellen (S39b, S39e–g; S39a mit der Quelle `env` sowie S39d1 und S39d2 mit `local` sind umgesetzt), Netzwerkbetrieb des Editors (S40b), Run-Konfigurationen (S42), Wartung & Monitoring (S43: Zustand seit S43a, Metriken seit S43b, Retention seit S26c, Fehler-Workflow seit S72 – erledigt) ([Roadmap](ROADMAP.md#zurückgestellt-tiefe-vor-breite)); KI-Bausteine (LLM, Agenten, MCP-Client, RAG, Freigaben – ADR 0012), Mail, Shell/PowerShell, JavaScript, Excel, XML, SFTP, weitere DB-Treiber und Transforms, SDKs für weitere Sprachen, Remote-Runner u. a. | nach Bedarf, je ein eigener Schritt |
 
 Die Bausteinlisten in Kap. 12 beschreiben den Zielumfang; was davon wann kommt, regelt die Roadmap.
 

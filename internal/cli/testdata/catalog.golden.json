@@ -2778,14 +2778,14 @@
       "type": "core.from-result",
       "kind": "transform",
       "category": "execution",
-      "label": "Records from Workflow",
-      "description": "Passes on the records the calling workflow gave to the pipeline (rows)",
+      "label": "Records from Caller",
+      "description": "Passes on the records the caller gave to the pipeline: a workflow, a mapping or an http trigger",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "additionalProperties": false
       },
-      "records": "Passes on the records given to the run (rows of core.run-pipeline, the JSON list of a request to an http trigger), their fields in the order of their names; none when the pipeline is started on its own.",
+      "records": "Passes on the records given to the run: from a workflow (records of core.run-pipeline) and an http trigger (the JSON list of the request) their fields in the order of their names, from a mapping (the transform core.run-pipeline) the records as they arrive there; none when the pipeline is started on its own.",
       "errors": "Never fails while the pipeline runs."
     },
     {
@@ -3157,6 +3157,102 @@
       "errors": "Stops the pipeline when an input is not sorted by the keys in ascending order, or when keys cannot be compared (e.g. text with a number).",
       "limits": [
         "Holds only the records of one key of each input in memory, so the inputs may be of any size."
+      ]
+    },
+    {
+      "type": "core.run-pipeline",
+      "kind": "transform",
+      "category": "execution",
+      "label": "Run Pipeline",
+      "description": "Runs a pipeline of the project as part of this one; the records stream through it",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pipeline": {
+            "type": "string",
+            "description": "Pipeline to run, by name (its file name without .pipeline.yaml); it needs exactly one core.from-result",
+            "examples": [
+              "clean-addresses"
+            ]
+          },
+          "params": {
+            "type": "object",
+            "description": "Values for the parameters of the pipeline, by name; ${…} is resolved, {{ … }} is not",
+            "additionalProperties": {}
+          },
+          "input": {
+            "type": "array",
+            "description": "Fields to rename for the pipeline: name in the incoming records, as in the pipeline; others stay as they are",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name of the field",
+                  "format": "runnel-field",
+                  "examples": [
+                    "kdStrasse"
+                  ]
+                },
+                "as": {
+                  "type": "string",
+                  "description": "New name of the field",
+                  "format": "runnel-new-field",
+                  "examples": [
+                    "street"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "as"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "output": {
+            "type": "array",
+            "description": "Fields to rename after the pipeline: name at its core.to-result, as in the outgoing records; others stay as they are",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name of the field",
+                  "format": "runnel-field",
+                  "examples": [
+                    "kdStrasse"
+                  ]
+                },
+                "as": {
+                  "type": "string",
+                  "description": "New name of the field",
+                  "format": "runnel-new-field",
+                  "examples": [
+                    "street"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "as"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "pipeline"
+        ],
+        "additionalProperties": false
+      },
+      "example": "pipeline: clean-addresses\ninput:\n  - { name: kdStrasse, as: street }\noutput:\n  - { name: street, as: kdStrasse }\n",
+      "external": true,
+      "records": "Passes each record to core.from-result of the pipeline and passes on what reaches its core.to-result; without core.to-result it passes on nothing. Fields listed in input and output get their new name in their place, all others stay as they are.",
+      "errors": "Fails when the pipeline cannot be started (unknown name, parameter not declared or invalid, not exactly one core.from-result, calls itself) or stops with an error. Records on error links of the pipeline stay there.",
+      "limits": [
+        "Pipelines run as mappings within each other at most 10 levels deep."
       ]
     },
     {
@@ -3694,8 +3790,8 @@
       "type": "core.to-result",
       "kind": "transform",
       "category": "execution",
-      "label": "Records to Workflow",
-      "description": "Returns the records to the calling workflow (output.records) and passes them on",
+      "label": "Records to Caller",
+      "description": "Returns the records to the caller of the pipeline, a workflow or a mapping, and passes them on",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3709,10 +3805,10 @@
         "additionalProperties": false
       },
       "example": "maxRecords: 1000\n",
-      "records": "Passes all records on unchanged and adds them to the result of the pipeline: core.run-pipeline returns them as output.records.",
-      "errors": "Stops the pipeline when there are more records than maxRecords, or maxRecords is not a whole number of 1 or more.",
+      "records": "Passes all records on unchanged and returns them to the caller: core.run-pipeline in a workflow as output.records, a mapping (the transform core.run-pipeline) to its outgoing links.",
+      "errors": "Stops the pipeline when there are more records than maxRecords for a workflow, or maxRecords is not a whole number of 1 or more.",
       "limits": [
-        "maxRecords limits the records held in memory for the result (default 100,000)."
+        "maxRecords limits the records held in memory for a workflow (default 100,000); a mapping holds none and has no limit."
       ]
     },
     {

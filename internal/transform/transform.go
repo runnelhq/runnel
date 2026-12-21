@@ -49,6 +49,7 @@ type Output struct {
 	infoSrc string
 	inputs  map[string]<-chan Batch
 	plugins PluginRunner
+	stream  *Stream
 }
 
 // PluginRunner runs the transforms of plugins in the processes of one run (ADR 0019,

@@ -45,8 +45,15 @@ type Options struct {
 	RunID string
 	// Now returns the current time; defaults to time.Now.
 	Now func() time.Time
-	// Rows are records passed to the run, read by core.from-result (S24a).
+	// Rows are records passed to the run, read by core.from-result (S24a); a run as
+	// a mapping gets them as a stream instead (RunStream).
 	Rows []record.Record
+	// CallerSchema is the schema of the records the caller passes in, for Init of
+	// core.from-result: that of a mapping (ADR 0021); nil when it is not known.
+	CallerSchema *record.Schema
+	// Mappings prepares the pipelines of mappings (core.run-pipeline, ADR 0021); nil:
+	// their records count as unknown and they cannot run.
+	Mappings transform.Mappings
 	// Respond answers the waiting caller of an http trigger (http.response, S38c); nil if none.
 	Respond action.Responder
 	// Trigger is trigger in expressions (ADR 0035): run, the run that started an after

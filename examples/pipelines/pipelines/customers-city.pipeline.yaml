@@ -1,0 +1,51 @@
+# Runs the pipeline "clean-city" as a step of this one (mapping, ADR 0021, S56).
+# Relative paths refer to the project folder; for example:
+#   runnel run -v examples/pipelines/pipelines/customers-city.pipeline.yaml
+# - "read" reads the customers; their city is in the field ort.
+# - "city" passes each record through "clean-city": ort goes in as city, city comes back
+#   as ort and valid as hasCity; the other fields stay as they are.
+# - "write" writes the result.
+kind: Pipeline
+apiVersion: runnel/v1
+parameters:
+  - name: OUTPUT
+    description: CSV file to write
+    default: out/customers-city.csv
+transforms:
+  - id: read
+    type: csv.input
+    with:
+      path: data/customers.csv
+      delimiter: ";"
+      fields:
+        - { name: kdnr, type: int }
+        - { name: name }
+        - { name: ort }
+  - id: city
+    type: core.run-pipeline
+    with:
+      pipeline: clean-city
+      params:
+        COUNTRY: DE
+      input:
+        - { name: ort, as: city }
+      output:
+        - { name: city, as: ort }
+        - { name: valid, as: hasCity }
+  - id: write
+    type: csv.output
+    with:
+      path: ${OUTPUT}
+      fields:
+        - { name: kdnr }
+        - { name: name }
+        - { name: ort }
+        - { name: hasCity }
+        - { name: country }
+links:
+  - { from: read, to: city }
+  - { from: city, to: write }
+layout:
+  read: { x: 0, y: 0 }
+  city: { x: 240, y: 0 }
+  write: { x: 480, y: 0 }

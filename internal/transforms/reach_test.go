@@ -19,7 +19,10 @@ func TestReach(t *testing.T) {
 		// core.* works on the records of the run (core.log only logs them); the other
 		// namespaces read or write files, databases or answer a caller.
 		want := action.Outside
-		if strings.HasPrefix(typ, "core.") {
+		switch {
+		case typ == "core.run-pipeline": // a mapping: what its pipeline does (ADR 0021)
+			want = action.ByContent
+		case strings.HasPrefix(typ, "core."):
 			want = action.Inside
 		}
 		if d.Reach != want {

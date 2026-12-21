@@ -111,3 +111,45 @@ func (r Record) Map() map[string]any {
 	}
 	return m
 }
+
+// Rename gives fields new names at once, old → new, each keeping its place: a and b can
+// swap their names. A field that is not renamed but has a new name of another one is
+// removed, its value replaced by the renamed one; replaced reports that.
+func (r *Record) Rename(names map[string]string) (replaced bool) {
+	var buf [8]int
+	renamed := buf[:0]
+	for i := range r.fields {
+		if to, ok := names[r.fields[i].Name]; ok {
+			r.fields[i].Name = to
+			renamed = append(renamed, i)
+		}
+	}
+	if len(renamed) == 0 {
+		return false
+	}
+	for j := 0; j < len(r.fields); j++ {
+		if r.clashes(j, renamed) {
+			r.fields = append(r.fields[:j:j], r.fields[j+1:]...)
+			for k, i := range renamed {
+				if i > j {
+					renamed[k] = i - 1
+				}
+			}
+			replaced = true
+			j--
+		}
+	}
+	return replaced
+}
+
+// clashes reports whether field j is not renamed and has the name of a renamed one.
+func (r Record) clashes(j int, renamed []int) bool {
+	clash := false
+	for _, i := range renamed {
+		if i == j {
+			return false
+		}
+		clash = clash || r.fields[i].Name == r.fields[j].Name
+	}
+	return clash
+}

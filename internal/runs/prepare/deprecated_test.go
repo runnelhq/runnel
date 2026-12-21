@@ -112,7 +112,7 @@ links:
 		if err != nil {
 			t.Fatal(err)
 		}
-		return check.Pipeline(p, p.Validate(), reg, nil)
+		return check.Pipeline(p, p.Validate(), reg, nil, "")
 	}
 	want := `p.pipeline.yaml:11:16: warning: transform "result": field "maxRows" is deprecated: use maxRecords (removed in 2.0)`
 	if diags := check(text); diags.HasErrors() || diags.Error() != want {
