@@ -1,0 +1,58 @@
+# Runs the workflow "customer-check" once per customer (workflow executor, ADR 0021,
+# S25e1). Relative paths refer to the project folder; for example:
+#   runnel run -v examples/pipelines/pipelines/customer-checks.pipeline.yaml
+# - "read" reads the customers.
+# - "checks" runs customer-check for each of them with KDNR and ORT from the record;
+#   the outputs of the workflow (MESSAGE, LETTERS) go to "checked" (outputs), the
+#   customer to "done" once its run has succeeded, a record per run (runId, status,
+#   durationMs, error, KDNR, ORT) to "runs" (results), and a customer whose run failed
+#   to "failed" (error link). With groupBy: size and groupSize: 10, the workflow would
+#   run once per ten customers, with the parameters of the first of them.
+kind: Pipeline
+apiVersion: runnel/v1
+transforms:
+  - id: read
+    type: csv.input
+    with:
+      path: data/customers.csv
+      delimiter: ";"
+      fields:
+        - { name: kdnr, type: int }
+        - { name: name }
+        - { name: ort }
+  - id: checks
+    type: core.workflow-executor
+    with:
+      workflow: customer-check
+      params:
+        KDNR: "{{ record.kdnr }}"
+        ORT: "{{ record.ort }}"
+      outputs: checked
+      results: runs
+  - id: checked
+    type: core.log
+    with:
+      fields: [MESSAGE, LETTERS]
+  - id: done
+    type: core.dummy
+  - id: failed
+    type: core.log
+    with:
+      fields: [kdnr, _error]
+  - id: runs
+    type: core.log
+    with:
+      fields: [KDNR, status]
+links:
+  - { from: read, to: checks }
+  - { from: checks, to: checked }
+  - { from: checks, to: done }
+  - { from: checks, to: failed, type: error }
+  - { from: checks, to: runs }
+layout:
+  read: { x: 0, y: 0 }
+  checks: { x: 240, y: 0 }
+  checked: { x: 480, y: -100 }
+  done: { x: 480, y: 0 }
+  failed: { x: 480, y: 100 }
+  runs: { x: 480, y: -200 }

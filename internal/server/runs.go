@@ -452,7 +452,7 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 	}
 	if files.Kind(name) == "pipeline" {
 		pend, _, err = s.runs.PreparePipelineRun(name, prepare.PipelineSpec{Name: name, Data: data, ProjectDir: s.proj.Dir,
-			Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.transforms, Trigger: o.trigger, Client: o.client,
+			Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.transforms, Actions: s.registry, Trigger: o.trigger, Client: o.client,
 			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets, Parent: o.parent, TriggerRun: o.triggerRun})
 	} else {
 		pend, _, err = s.runs.PrepareRun(name, prepare.Spec{Name: name, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name)), Data: data,

@@ -65,6 +65,7 @@ transforms / execution
   core.pipeline-executor  Pipeline Executor    Runs a pipeline of the project once per record or group, with parameters from the record
   core.run-pipeline       Run Pipeline         Runs a pipeline of the project as part of this one; the records stream through it
   core.to-result          Records to Caller    Returns the records to the caller of the pipeline, a workflow, a mapping or an executor, and passes them on
+  core.workflow-executor  Workflow Executor    Runs a workflow of the project once per record or group, with parameters from the record
 transforms / combine
   core.dedupe         Remove Duplicates  Passes on the first record of each combination of values and drops repeated ones
   core.group-by       Group By           Combines records with the same values into one, with count, sum and other aggregates

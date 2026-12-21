@@ -34,6 +34,11 @@ func (spec Spec) pipelines(envName string) action.PipelineRunner {
 			return nil, err
 		}
 		name, file := x.Name, filepath.FromSlash(blocks.File(x.Path))
+		// Through core.workflow-executor, the pipeline could call this workflow again.
+		chain, err := check.Enter(spec.callers(), "pipeline", name, file)
+		if err != nil {
+			return nil, err
+		}
 		data, err := readCalled(file, "pipeline", name)
 		if err != nil {
 			return nil, err
@@ -44,8 +49,8 @@ func (spec Spec) pipelines(envName string) action.PipelineRunner {
 		}
 		p, err := Pipeline(PipelineSpec{
 			Name: x.Path, File: file, Data: data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
-			Registry: spec.Transforms, Observer: forwardPipeline(call.Log), Rows: rows, Secrets: spec.Secrets, blocks: blocks,
-			TriggerRun: spec.TriggerRun,
+			Registry: spec.Transforms, Actions: spec.Registry, Observer: forwardPipeline(call.Log), Rows: rows, Secrets: spec.Secrets, blocks: blocks,
+			TriggerRun: spec.TriggerRun, chain: chain,
 		})
 		if err == nil && len(p.Undeclared) > 0 {
 			err = fmt.Errorf("parameter(s) %v not declared by pipeline %q (declared: %s)", p.Undeclared, p.Pipeline.Name, check.DeclaredOf(p.Pipeline.Parameters))

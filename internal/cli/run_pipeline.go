@@ -5,6 +5,7 @@ import (
 	"io"
 	"path/filepath"
 
+	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/runs/prepare"
@@ -31,6 +32,7 @@ func preparePipelineRun(out, errOut io.Writer, file string, opts runOptions) (*c
 		Env:        opts.env,
 		Params:     params,
 		Registry:   transforms.Builtin(),
+		Actions:    actions.Builtin(),
 		Trigger:    runTriggerCLI,
 		Observer:   func(e pipeline.Event) { logger.event(e) },
 		NoOnError:  opts.noOnError,

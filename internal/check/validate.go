@@ -105,7 +105,7 @@ func Pipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registr
 		if blocks == nil {
 			blocks = Blocks("", file)
 		}
-		diags = append(diags, pipeline.Check(p, pipeline.Options{Registry: registry, Mappings: Mappings(blocks, registry, CallerOf(file))})...)
+		diags = append(diags, pipeline.Check(p, PipelineOptions(blocks, registry, file))...)
 	}
 	diags.Sort()
 	return diags

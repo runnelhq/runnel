@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 
@@ -69,23 +67,11 @@ func FindMapping(blocks *model.Blocks, chain []Caller, call transform.MappingCal
 		return nil, err
 	}
 	t := &MappingTarget{Name: x.Name, Path: x.Path, File: blocks.File(x.Path)}
-	abs := Absolute(t.File)
-	names := make([]string, 0, len(chain)+1)
-	for _, c := range chain {
-		names = append(names, c.Name)
+	if t.Chain, err = Enter(chain, "pipeline", t.Name, t.File); err != nil {
+		return nil, err
 	}
-	path := strings.Join(append(names, t.Name), " → ")
-	if slices.ContainsFunc(chain, func(c Caller) bool { return c.File == abs }) {
-		return nil, fmt.Errorf("pipeline %s calls itself (%s)", t.Name, path)
-	}
-	if len(chain) > MaxMappingDepth {
-		return nil, fmt.Errorf("pipelines are nested more than %d levels deep (%s)", MaxMappingDepth, path)
-	}
-	t.Chain = append(slices.Clone(chain), Caller{File: abs, Name: t.Name})
-	if t.Data, err = os.ReadFile(t.File); errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("unknown pipeline %q (its file was removed)", t.Name)
-	} else if err != nil {
-		return nil, fmt.Errorf("cannot read pipeline %s: %w", t.Name, err)
+	if t.Data, err = readBlock(t.File, "pipeline", t.Name); err != nil {
+		return nil, err
 	}
 	pl, err := model.ParsePipeline(x.Path, t.Data)
 	if err != nil || pl.Validate().HasErrors() {
@@ -95,7 +81,7 @@ func FindMapping(blocks *model.Blocks, chain []Caller, call transform.MappingCal
 	if t.ToResult, err = mappingShape(pl); err != nil {
 		return nil, err
 	}
-	return t, mappingParams(pl, call.Params, call.Later)
+	return t, givenParams("pipeline", pl.Name, pl.Parameters, call.Params, call.Later)
 }
 
 // mappingShape checks that a pipeline has exactly one core.from-result and at most one
@@ -123,9 +109,10 @@ func mappingShape(pl *model.Pipeline) (string, error) {
 	return "", nil
 }
 
-// mappingParams checks the parameters given to the pipeline of a mapping: declared,
-// required ones given and fixed values valid; those of later are given per run.
-func mappingParams(pl *model.Pipeline, given map[string]string, later []string) error {
+// givenParams checks the parameters given to the pipeline of a mapping or the workflow
+// of an executor (kind and name for messages): declared, required ones given and fixed
+// values valid; those of later are given per run.
+func givenParams(kind, name string, declaredParams []model.Parameter, given map[string]string, later []string) error {
 	params := maps.Clone(given)
 	if params == nil {
 		params = map[string]string{}
@@ -135,22 +122,22 @@ func mappingParams(pl *model.Pipeline, given map[string]string, later []string) 
 	}
 	declared := map[string]model.Parameter{}
 	var errs []string
-	for _, p := range pl.Parameters {
+	for _, p := range declaredParams {
 		declared[p.Name] = p
 		if _, given := params[p.Name]; !given && p.Required && p.Default == "" {
-			errs = append(errs, fmt.Sprintf("missing required parameter %s of pipeline %s", p.Name, pl.Name))
+			errs = append(errs, fmt.Sprintf("missing required parameter %s of %s %s", p.Name, kind, name))
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(params)) {
-		p, ok := declared[name]
+	for _, param := range slices.Sorted(maps.Keys(params)) {
+		p, ok := declared[param]
 		switch {
 		case !ok:
-			errs = append(errs, fmt.Sprintf("parameter %s is not declared by pipeline %s (declared: %s)", name, pl.Name, DeclaredOf(pl.Parameters)))
-		case strings.Contains(params[name], "${"):
-			// known when the pipeline runs
+			errs = append(errs, fmt.Sprintf("parameter %s is not declared by %s %s (declared: %s)", param, kind, name, DeclaredOf(declaredParams)))
+		case strings.Contains(params[param], "${"):
+			// known at the run
 		default:
-			if _, err := p.CheckValue(params[name]); err != nil {
-				errs = append(errs, fmt.Sprintf("parameter %s (%s): %v", name, p.Type.OrString(), err))
+			if _, err := p.CheckValue(params[param]); err != nil {
+				errs = append(errs, fmt.Sprintf("parameter %s (%s): %v", param, p.Type.OrString(), err))
 			}
 		}
 	}
@@ -169,7 +156,7 @@ func Mappings(blocks *model.Blocks, reg *transform.Registry, chain []Caller) tra
 		if err != nil {
 			return nil, err
 		}
-		r, err := pipeline.Prepare(t.Pipeline, pipeline.Options{Registry: reg, CallerSchema: &call.In, Mappings: Mappings(blocks, reg, t.Chain)})
+		r, err := pipeline.Prepare(t.Pipeline, pipeline.Options{Registry: reg, CallerSchema: &call.In, Mappings: Mappings(blocks, reg, t.Chain), Workflows: Workflows(blocks, t.Chain)})
 		if err != nil {
 			return nil, MappingError(t.Name, err)
 		}

@@ -235,7 +235,7 @@ func TestPipelineExecutorResultsSchema(t *testing.T) {
 	if !strings.Contains(problems(ic), "groupBy: each of the 2 copies forms its own groups") {
 		t.Errorf("problems %s", problems(ic))
 	}
-	if main := tr.(*pipelineExecutor).main; strings.Join(main, ",") != "ok" {
+	if main := tr.(*pipelineExecutor).ex.main; strings.Join(main, ",") != "ok" {
 		t.Errorf("main %v", main)
 	}
 
