@@ -340,50 +340,69 @@ Issue [#494](https://github.com/runnelhq/runnel/issues/494). ADR: „MCP“ (gem
 Ein KI-Assistent (Claude Desktop, Claude Code, andere MCP-Clients) startet `runnel mcp` als Prozess und ruft
 Workflows des Projekts als Werkzeuge auf.
 
-**Auswahl der Werkzeuge – Vorschlag: Trigger-Typ `mcp`.** Kein Workflow ist ohne ausdrückliche Freigabe sichtbar: Ein
-Assistent soll nicht jeden Workflow starten können, nur weil er im Projekt liegt. Ein MCP-Aufruf ist fachlich ein
-Start von außen – wie ein HTTP-Trigger. Ein Trigger bringt mit, was gebraucht wird: `environment`, `enabled`,
-Neuladen, Prüfung in `runnel validate`, Anzeige in `runnel triggers`, und für S151 Listener, TLS und Token.
+**Auswahl der Werkzeuge: Trigger-Typ `mcp`** (Entscheidung des Maintainers 2026-12-21). Kein Workflow ist ohne
+ausdrückliche Freigabe sichtbar: Ein Assistent soll nicht jeden Workflow starten können, nur weil er im Projekt liegt.
+Ein MCP-Aufruf ist fachlich ein Start von außen – wie ein HTTP-Trigger. Ein Trigger bringt mit, was gebraucht wird:
+`environment`, `enabled`, Neuladen, Prüfung in `runnel validate`, Anzeige in `runnel triggers`, und für S151
+Listener, TLS und Token.
 
 ```yaml
-# triggers/assistant.trigger.yaml – Name assistant
+# triggers/sales-assistant.trigger.yaml – Name sales-assistant
 kind: Trigger
 apiVersion: runnel/v1
+description: Tools for the sales assistant (Claude Desktop, Claude Code)
 type: mcp
 environment: prod
 with:
   tools:
-    - workflow: lookup-customer
-    - workflow: create-offer
-      name: create_offer             # Name des Tools; Standard: Name des Workflows
-      description: Creates an offer in the ERP and returns its number
-      readOnly: false                # Hinweis an den Client (MCP-Annotation); Standard false
     - workflow: order-status
-      readOnly: true
+    - workflow: create-offer
+  maxConcurrentRuns: 2               # Standard 4; 0: keine eigene Grenze
+  timeout: 2m                        # Standard 30s
+  history: all                       # Standard all
 ```
 
 ```text
-runnel mcp C:\projekte\erp --trigger assistant
-claude mcp add erp -- runnel mcp C:\projekte\erp --trigger assistant
+runnel mcp C:\projekte\erp --trigger sales-assistant
+claude mcp add erp -- runnel mcp C:\projekte\erp --trigger sales-assistant
 ```
 
-- Ein Trigger vom Typ `mcp` nennt keine einzelne `workflow:` oben, sondern `with.tools` – eine Ausnahme der
-  Trigger-Regel „genau ein Ziel“, die die ADR festhält. **Alternative:** eigene Dateiart `<name>.mcp.yaml`
-  (`kind: McpServer`) – sauberer getrennt, aber ein neuer `kind` mit allem, was dazugehört (ADR 0032, Editor, Schema).
+**Felder** – bewusst das Nötigste (Entscheidung des Maintainers 2026-12-21: minimal, Erweiterungen additiv):
+
+| Feld | Bedeutung |
+|---|---|
+| `with.tools[].workflow` | Name eines Workflows des Projekts; er wird ein Tool mit seinem Namen und seiner `description` |
+| `with.maxConcurrentRuns` | wie beim HTTP-Trigger (ADR 0018): höchstens so viele Läufe dieses Triggers gleichzeitig, Standard 4, `0` = keine eigene Grenze. Darüber antwortet das Tool mit `isError: true` („too many runs of trigger sales-assistant, try again later“) – das Gegenstück zu `429` |
+| `with.timeout` | wie beim HTTP-Trigger mit `response: run`: so lange wartet der Aufruf auf das Ende des Laufs, Standard 30s. Danach antwortet das Tool mit `isError: true` und der Lauf-ID; der Lauf läuft weiter (wie nach `504`). Abbrechen kann der Client mit `notifications/cancelled` |
+| `with.history` | wie bei den anderen Triggern (`all`, `errors`, `none`); Standard **`all`** – anders als beim HTTP-Trigger mit `response: run` (`errors`), weil jeder Start durch ein Modell nachvollziehbar sein soll (ADR 0012, Leitplanken) |
+
+- **Ausnahme von „genau ein Ziel“** (Entscheidung des Maintainers 2026-12-21): Ein Trigger vom Typ `mcp` hat kein
+  `workflow:`/`pipeline:` auf oberster Ebene, sondern `with.tools`. Auch `params` auf oberster Ebene ist bei `mcp` ein
+  Fehler (es müsste zu allen Workflows passen); die Parameter kommen vom Modell, sonst gelten die Standardwerte.
+- **Später additiv** je Eintrag in `tools`: `name`, `description`, feste `params`, `readOnly` (MCP-Annotation
+  `readOnlyHint`); weitere Arten `pipeline:` und `action:`.
+- **Tool-Name** = Name des Workflows. Die Namen nach ADR 0032 passen zu den Regeln von MCP (Buchstaben, Ziffern,
+  `-`, `_`, `.`), deshalb ohne Umsetzung.
 - **Ohne `--trigger`** nimmt `runnel mcp` den einzigen Trigger vom Typ `mcp`; bei keinem oder mehreren ein Fehler.
-- **Schema eines Tools** aus den `parameters` des Workflows: `description` des Workflows bzw. des Eintrags,
+- **Nur `runnel mcp`, nicht `runnel serve`** (Entscheidung des Maintainers 2026-12-21): Den Trigger bedient der Prozess,
+  den der Client startet; `runnel serve` startet ihn nicht (bis S151 über HTTP). `runnel triggers` und der Editor
+  zeigen ihn trotzdem an, mit „stdio (runnel mcp)“ statt eines nächsten Zeitpunkts. `enabled: false` lässt
+  `runnel mcp` mit Fehler enden; `environment` gilt wie sonst, ein anderes `--environment` ist ein Fehler.
+- **`runnel validate`:** Fehler, wenn ein Workflow aus `tools` fehlt, doppelt genannt ist oder `workflow:`/`params`
+  oben stehen; Warnung, wenn ein Workflow keine `description` hat oder einer seiner Parameter keine (ein Modell braucht
+  sie).
+- **Schema eines Tools** aus den `parameters` des Workflows: `description` des Workflows,
   Parameter mit `description`, `enum`, `default`; `required`, wenn ein Parameter keinen Standardwert hat. Typen:
   `string` → `string`, `int` → `integer`, `float` → `number`, `decimal` → `number` (auch als Text angenommen, damit
   nichts gerundet wird), `bool` → `boolean`, `date` → `string` mit `format: date`, `datetime` → `string` mit
-  `format: date-time`, `json` → ohne Typ. Workflows mit Parametern ohne Beschreibung: Warnung in `runnel validate`
-  (ein Modell braucht sie).
+  `format: date-time`, `json` → ohne Typ.
 - **Ergebnis:** `outputs` als `structuredContent` mit `outputSchema` aus den Outputs, dazu als Text (JSON) für ältere
   Clients. Ein fehlgeschlagener Lauf ist **kein** Protokollfehler, sondern `isError: true` mit dem maskierten
   Fehlertext (`run.lastError`) – so kann das Modell reagieren.
 - **Fortschritt:** Log-Zeilen des Laufs als `notifications/progress` (wenn der Client ein `progressToken` sendet) bzw.
   `notifications/message`; begrenzt auf 10 je Sekunde.
 - **Abbruch:** `notifications/cancelled` bricht den Lauf ab.
-- **Läufe** wie sonst: Historie mit Auslöser `mcp:<trigger>`, `settings.maxConcurrentRuns`, Zeitlimits,
+- **Läufe** wie sonst: Historie mit Auslöser `mcp:<trigger>`, zusätzlich `settings.maxConcurrentRuns` und Zeitlimits des Workflows,
   Fehler-Workflow, Plugins nur mit Freigabe, Secrets aus der Quelle des Benutzers, der `runnel mcp` startet.
 - **stdout** gehört dem Protokoll; Log auf stderr (die Clients zeigen es an).
 - **Nur Tools:** Resources, Prompts und Sampling bietet `runnel mcp` nicht an. Pipelines und zusammengesetzte Actions
@@ -391,8 +410,8 @@ claude mcp add erp -- runnel mcp C:\projekte\erp --trigger assistant
 - **Umsetzung:** Paket `internal/mcp` (Server und später Client) auf `internal/jsonrpc`; Befehl in
   `internal/cli/mcp.go`.
 
-Prüfen: MCP Inspector gegen `examples/hello` mit einem neuen Trigger `assistant.trigger.yaml`; Claude Code ruft
-`answer` auf; Transkripte (initialize, tools/list, tools/call ok/Fehler, cancel) als Golden-Dateien.
+Prüfen: MCP Inspector gegen `examples/hello` mit einem neuen Trigger `assistant.trigger.yaml` (Tool `hello` mit dem
+Parameter `GREETING` als `enum`, Output `MESSAGE`); Claude Code ruft `hello` auf; Transkripte (initialize, tools/list, tools/call ok/Fehler, cancel) als Golden-Dateien.
 
 ### S144: MCP-Client
 
@@ -803,3 +822,6 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
 
 - 2026-12-21: Entwurf. #522 in Sub-Issues geteilt (#826–#839, dazu #494), Milestone 1.2 mit Reihenfolge; die
   bisherigen Themen von 1.2 sind nach 1.1 verschoben.
+- 2026-12-21: S53 festgelegt (Maintainer): Trigger-Typ `mcp` mit Ausnahme von „genau ein Ziel“, Felder minimal
+  (`tools[].workflow`; `maxConcurrentRuns`, `timeout`, `history` wie beim HTTP-Trigger), nur `runnel mcp` bedient ihn,
+  `runnel triggers` zeigt ihn an.
