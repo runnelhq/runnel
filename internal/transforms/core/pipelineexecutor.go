@@ -1,10 +1,8 @@
 package core
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"maps"
 	"slices"
 	"sync"
@@ -16,26 +14,27 @@ import (
 	"github.com/runnelhq/runnel/internal/transform"
 )
 
-// core.pipeline-executor runs another pipeline of the project once per record (ADR
-// 0021, section 4): the record goes in through core.from-result, the parameters can
-// come from it. What reaches core.to-result goes to the transform named by rows; the
-// other data links get the record once its run has succeeded (main), a record whose
-// run fails goes to the error link. copies runs that many pipelines at once.
+// core.pipeline-executor runs another pipeline of the project once per record or group
+// (ADR 0021, section 4): the records go in through core.from-result, the parameters can
+// come from the first of them. What reaches core.to-result goes to the transform named
+// by rows, a record per run to that of results; the other data links get the records
+// once their run has succeeded (main), those of a run that fails go to the error link.
+// copies runs that many pipelines at once.
 var pipelineExecutorDefinition = transform.Definition{
 	Parallel:     true,
 	Type:         "core.pipeline-executor",
 	Category:     transform.CategoryExecution,
 	Reach:        action.ByContent,
 	Label:        "Pipeline Executor",
-	Description:  "Runs a pipeline of the project once per record, with parameters from the record",
-	Example:      "pipeline: customer-orders\nparams:\n  KDNR: \"{{ record.kdnr }}\"\nrows: orders\n",
+	Description:  "Runs a pipeline of the project once per record or group, with parameters from the record",
+	Example:      "pipeline: customer-orders\nparams:\n  KDNR: \"{{ record.kdnr }}\"\nrows: orders\nresults: runs\n",
 	Config:       pipelineExecutor{},
 	New:          newPipelineExecutor,
 	RecordErrors: true,
 	Reference: action.Reference{
-		Records: "Runs the pipeline once for each record, which it receives at core.from-result. The records that reach its core.to-result go to the transform of rows; the other data links get each record unchanged once its run has succeeded. Fields listed in input and output get their new name in their place.",
-		Errors:  "A record whose run fails (parameters not valid, the pipeline stops with an error) goes to the error link; without one, the pipeline stops. Records the pipeline already passed to rows stay there.",
-		Limits:  []string{"copies runs that many pipelines at once.", "Pipelines run within each other at most 10 levels deep."},
+		Records: "Runs the pipeline once for each record, or with groupBy once for each group of records (size: groupSize records; field: records in a row with the same value of groupField), which it receives at core.from-result; params see the first record of the group. The records that reach its core.to-result go to the transform of rows, one record per run (runId, status, rows, durationMs, error and the parameters) to that of results; the other data links get the records unchanged once their run has succeeded. Fields listed in input and output get their new name in their place.",
+		Errors:  "The records of a run that fails (parameters not valid, the pipeline stops with an error) go to the error link; without one, the pipeline stops. Records the pipeline already passed to rows stay there.",
+		Limits:  []string{"copies runs that many pipelines at once; each copy forms its own groups.", "A group holds at most 100,000 records in memory until its run ends; groupSize is at most that.", "Pipelines run within each other at most 10 levels deep."},
 	},
 }
 
@@ -43,8 +42,13 @@ type pipelineExecutor struct {
 	Pipeline string         `json:"pipeline" doc:"Pipeline to run per record, by name (its file name without .pipeline.yaml); it needs exactly one core.from-result" schema:"required,example=customer-orders"`
 	Params   map[string]any `json:"params" doc:"Values for the parameters of the pipeline, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}"`
 	Rows     string         `json:"rows" doc:"Transform for the records that reach core.to-result of the pipeline; a data link must lead there. The other data links get the records unchanged" schema:"format=runnel-target,example=orders"`
-	Input    []renameField  `json:"input" doc:"Fields to rename for the pipeline: name in the incoming records, as in the pipeline; others stay as they are"`
-	Output   []renameField  `json:"output" doc:"Fields to rename in the records for rows: name at core.to-result, as here; others stay as they are"`
+	Results  string         `json:"results" doc:"Transform for one record per run: runId, status, rows, durationMs, error and the parameters; a data link must lead there" schema:"format=runnel-target,example=runs"`
+	// GroupSize is text, so that it can be a variable (${SIZE}).
+	GroupBy    string        `json:"groupBy" doc:"none: a run per record; size: a run per groupSize records; field: a run per records in a row with the same value of groupField" schema:"enum=none|size|field,default=none"`
+	GroupSize  string        `json:"groupSize" doc:"Records per run with groupBy: size, e.g. 100 or ${SIZE}" schema:"example=100"`
+	GroupField string        `json:"groupField" doc:"Field whose value forms the groups with groupBy: field; sort by it first, as only records in a row form a group" schema:"format=runnel-field,example=kdnr"`
+	Input      []renameField `json:"input" doc:"Fields to rename for the pipeline: name in the incoming records, as in the pipeline; others stay as they are"`
+	Output     []renameField `json:"output" doc:"Fields to rename in the records for rows: name at core.to-result, as here; others stay as they are"`
 
 	fixed    map[string]string
 	exprs    map[string]*transform.Expression
@@ -52,11 +56,18 @@ type pipelineExecutor struct {
 	outNames map[string]string
 	in       record.Schema
 	mappings transform.Mappings
-	// main are the targets of the records after their run: all but rows.
+	// main are the targets of the records after their run: all but rows and results.
 	main   []string
 	warn   sync.Once
 	toRows bool
+	// size is the most records of a group: 1 without groupBy, groupSize with size.
+	size int
+	// result is the schema of the records for results.
+	result record.Schema
 }
+
+// maxGroup is the most records a group holds in memory until its run ends.
+const maxGroup = 100_000
 
 func newPipelineExecutor(with map[string]any) (transform.Transform, error) {
 	t := &pipelineExecutor{}
@@ -87,7 +98,44 @@ func newPipelineExecutor(with map[string]any) (transform.Transform, error) {
 	if t.outNames, err = renames("output", t.Output); err != nil {
 		return nil, err
 	}
+	if err := t.parseGroups(); err != nil {
+		return nil, err
+	}
+	// The record per run for results: its fields, then the parameters as text.
+	t.result = record.Schema{}.With("runId", record.String).With("status", record.String).With("rows", record.Int).
+		With("durationMs", record.Int).With("error", record.String)
+	for _, name := range t.paramNames() {
+		if !resultFields[name] {
+			t.result = t.result.With(name, record.String)
+		}
+	}
 	return t, nil
+}
+
+// parseGroups checks groupBy with groupSize and groupField.
+func (t *pipelineExecutor) parseGroups() error {
+	t.size = 1
+	switch t.GroupBy {
+	case "", "none":
+	case "size":
+		n, ok, err := transform.ParseWholeNumber("groupSize", t.GroupSize)
+		if err != nil {
+			return err
+		}
+		// Not ok: ${…} that is resolved only before the run.
+		if (!ok && t.GroupSize == "") || (ok && (n < 1 || n > maxGroup)) {
+			return fmt.Errorf("groupSize: %q is not a whole number from 1 to %d", t.GroupSize, maxGroup)
+		}
+		t.size = int(max(n, 1))
+	case "field":
+		if t.GroupField == "" {
+			return errors.New("groupField: groupBy: field needs the field whose value forms the groups")
+		}
+		t.size = maxGroup
+	default:
+		return fmt.Errorf("groupBy: %q is not none, size or field", t.GroupBy)
+	}
+	return nil
 }
 
 // Init checks the pipeline with the schema of the incoming records under their new
@@ -102,12 +150,23 @@ func (t *pipelineExecutor) Init(ic *transform.InitContext) (record.Schema, error
 			ic.Use(f, "params."+name)
 		}
 	}
+	// A field of another kind of group stays, e.g. after groupBy was changed in the editor.
+	if t.GroupSize != "" && t.GroupBy != "size" {
+		ic.Warn("groupSize", "groupSize is used only with groupBy: size")
+	}
+	if t.GroupField != "" && t.GroupBy != "field" {
+		ic.Warn("groupField", "groupField is used only with groupBy: field")
+	}
+	if t.GroupBy == "field" {
+		ic.Use(t.GroupField, "groupField")
+		if ic.Copies > 1 {
+			ic.Warn("groupBy", fmt.Sprintf("each of the %d copies forms its own groups: records with the same value of %s can run in different groups; use copies: 1", ic.Copies, t.GroupField))
+		}
+	}
 	checkClashes(ic, "input", t.Input, ic.In, "the incoming records")
 	t.in = renameSchema(ic.In, t.Input)
-	t.main = slices.DeleteFunc(slices.Clone(ic.Targets), func(id string) bool { return id == t.Rows })
-	if t.Rows != "" && !slices.Contains(ic.Targets, t.Rows) {
-		ic.Error("rows", fmt.Sprintf("no data link leads to %q%s", t.Rows, model.Suggest(t.Rows, ic.Targets)))
-	}
+	t.main = slices.DeleteFunc(slices.Clone(ic.Targets), func(id string) bool { return id == t.Rows || id == t.Results })
+	t.checkTargets(ic)
 	if ic.Mappings == nil {
 		return ic.In, nil // e.g. the schemas of a test: not checked
 	}
@@ -139,96 +198,23 @@ func (t *pipelineExecutor) Init(ic *transform.InitContext) (record.Schema, error
 	return ic.In, nil
 }
 
-func (t *pipelineExecutor) Process(ctx context.Context, in <-chan transform.Batch, out *transform.Output) error {
-	if t.mappings == nil {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		return errors.New("running pipelines is not available here")
-	}
-	var n executorCounts
-	for b := range in {
-		for _, r := range b {
-			if err := t.runFor(ctx, out, r, &n); err != nil {
-				return err
-			}
+// checkTargets checks that rows and results name targets of data links, not the same,
+// and gives results the schema of its records.
+func (t *pipelineExecutor) checkTargets(ic *transform.InitContext) {
+	for _, f := range []struct{ field, id string }{{"rows", t.Rows}, {"results", t.Results}} {
+		if f.id != "" && !slices.Contains(ic.Targets, f.id) {
+			ic.Error(f.field, fmt.Sprintf("no data link leads to %q%s", f.id, model.Suggest(f.id, ic.Targets)))
 		}
 	}
-	if err := ctx.Err(); err != nil {
-		return err
+	if t.Results != "" && t.Results == t.Rows {
+		ic.Error("results", fmt.Sprintf("rows and results both name %q; each output needs a data link of its own", t.Results))
 	}
-	if n.runs == 0 {
-		return nil // a copy without records has nothing to report
+	if t.Results != "" {
+		ic.SchemaTo(t.Results, t.result)
 	}
-	out.Logf(slog.LevelInfo, "%d runs of pipeline %s: %d succeeded, %d failed; %d records for rows", n.runs, t.Pipeline, n.runs-n.failed, n.failed, n.rows)
-	return nil
 }
 
-// executorCounts are the runs of a transform and the records they passed to rows.
-type executorCounts struct {
-	runs, failed, rows int64
-}
-
-// runFor runs the pipeline for one record and passes the record on: on the links of
-// main once the run succeeded, to the error link when it failed.
-func (t *pipelineExecutor) runFor(ctx context.Context, out *transform.Output, r record.Record, n *executorCounts) error {
-	n.runs++
-	err := t.run(ctx, out, r, n)
-	if ctx.Err() != nil {
-		return context.Cause(ctx)
-	}
-	if err != nil {
-		n.failed++
-		return out.Fail(r, "", fmt.Errorf("record %d: %w", n.runs, err))
-	}
-	for i, target := range t.main {
-		rec := r
-		if i < len(t.main)-1 {
-			rec = r.Clone() // each link gets its own record
-		}
-		if err := out.EmitTo(target, rec); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// run runs the pipeline once with the record as its only input.
-func (t *pipelineExecutor) run(ctx context.Context, out *transform.Output, r record.Record, n *executorCounts) error {
-	params := maps.Clone(t.fixed)
-	for name, e := range t.exprs {
-		v, err := e.Value(ctx, out, r)
-		if err != nil {
-			return fmt.Errorf("params.%s: %w", name, err)
-		}
-		params[name] = expr.Format(v)
-	}
-	m, err := t.mappings(transform.MappingCall{Name: t.Pipeline, Params: params, In: t.in})
-	if err != nil {
-		return err
-	}
-	one := r.Clone() // the pipeline may change it; main gets the record as it came
-	if t.inNames != nil && one.Rename(t.inNames) {
-		t.warnOnce(out, "input")
-	}
-	ch := make(chan transform.Batch, 1)
-	ch <- transform.Batch{one}
-	close(ch)
-	s := &transform.Stream{In: ch, Log: func(l slog.Level, msg string) { out.Logf(l, "%s", msg) }, Emit: func(rec record.Record) error {
-		if !t.toRows {
-			return nil
-		}
-		if t.outNames != nil && rec.Rename(t.outNames) {
-			t.warnOnce(out, "output")
-		}
-		n.rows++
-		return out.EmitTo(t.Rows, rec)
-	}}
-	_, err = m.Run(ctx, s)
-	return err
-}
-
-// warnOnce reports once per run that a renamed field replaced one of the same name.
-func (t *pipelineExecutor) warnOnce(out *transform.Output, list string) {
-	t.warn.Do(func() { out.Logf(slog.LevelWarn, "%s: a renamed field replaced a field of the same name", list) })
+// paramNames are the names of the parameters given in params, in order.
+func (t *pipelineExecutor) paramNames() []string {
+	return slices.Sorted(maps.Keys(t.Params))
 }

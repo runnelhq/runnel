@@ -31,27 +31,30 @@ const open = async (page: Page) => {
   await expect(page.getByTestId("node-letters")).toBeVisible();
 };
 
-/** The output labels of the links of letters: to sent, done and failed. */
-const labels = (page: Page) => [page.getByTestId("output-1"), page.getByTestId("output-2"), page.getByTestId("output-3")];
+/** The output labels of the links of letters: to sent, done, failed and runs. */
+const labels = (page: Page) => [page.getByTestId("output-1"), page.getByTestId("output-2"), page.getByTestId("output-3"), page.getByTestId("output-4")];
 
 test("an executor labels its links and shows its outputs in the panel", async ({ page }) => {
   await open(page);
   const node = page.getByTestId("node-letters");
   await expect(node.getByTestId("mapped")).toHaveText("customer-letter");
-  const [sent, done, failed] = labels(page);
+  const [sent, done, failed, runs] = labels(page);
   await expect(sent).toHaveText("rows");
   await expect(done).toHaveText("main");
   await expect(failed).toHaveCount(0);
+  await expect(runs).toHaveText("results");
 
   await node.click();
   const panel = page.getByTestId("properties");
   await expect(panel.locator('[data-field="with.pipeline"] select')).toHaveValue("customer-letter");
   const outputs = panel.getByTestId("executor-outputs");
+  await expect(outputs.getByLabel("Output results")).toHaveValue("runs");
   await expect(outputs.getByLabel("Output rows")).toHaveValue("sent");
-  await expect(outputs.getByRole("row").nth(1)).toContainText("done");
-  await expect(outputs.getByRole("row").nth(2)).toContainText("failed");
-  // rows is not a field of the configuration, the renames have sections of their own.
+  await expect(outputs.getByRole("row").nth(2)).toContainText("done");
+  await expect(outputs.getByRole("row").nth(3)).toContainText("failed");
+  // rows and results are not fields of the configuration, the renames have sections of their own.
   await expect(panel.locator('[data-field="with.rows"]')).toHaveCount(1);
+  await expect(panel.locator('[data-field="with.results"]')).toHaveCount(1);
   await expect(panel.getByRole("button", { name: /Fields in/ })).toBeVisible();
   await expect(panel.getByRole("button", { name: /Outgoing fields/ })).toHaveCount(0);
 
@@ -89,4 +92,28 @@ test("the link menu chooses the output of a link, and its panel shows it with it
   await output.getByRole("button", { name: "main" }).click();
   await expect(failed).toHaveText("main");
   await expect(panel.getByTestId("fields")).not.toContainText("file");
+});
+
+test("the group of an executor is a switch with the field of its kind, and the link menu chooses results", async ({ page }) => {
+  await open(page);
+  await page.getByTestId("node-letters").click();
+  const panel = page.getByTestId("properties");
+  const group = panel.getByRole("group", { name: "Group" });
+  await expect(group.getByRole("button", { name: "Each record" })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.locator('[data-field="with.groupField"]')).toHaveCount(0);
+  await group.getByRole("button", { name: "By field" }).click();
+  await expect(group.getByRole("button", { name: "By field" })).toHaveAttribute("aria-pressed", "true");
+  // groupBy: field without groupField is an error until the field is given.
+  await expect(panel.locator('[data-field="with.groupField"]')).toBeVisible();
+  await expect(panel.locator('[data-field="with.groupSize"]')).toHaveCount(0);
+  await group.getByRole("button", { name: "By size" }).click();
+  await expect(panel.locator('[data-field="with.groupSize"]')).toBeVisible();
+  await expect(panel.locator('[data-field="with.groupField"]')).toHaveCount(0);
+
+  // R on the link to done: done gets the records per run, runs becomes main.
+  const [, done, , runs] = labels(page);
+  await page.getByTestId("link-2").click();
+  await page.keyboard.press("r");
+  await expect(done).toHaveText("results");
+  await expect(runs).toHaveText("main");
 });

@@ -190,6 +190,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Link-Menü wählt ihn (`W` für `rows`), das Panel des Links zeigt ihn mit den Feldern, die über den Link kommen. Das
   Panel des Executors nennt unter „Outputs“ das Ziel von `rows`, die Links von `main` und die Fehler-Links.
   `core.from-result` nennt Executors unter „Callers“ wie Mappings (#842).
+- **Executor: Gruppen und Ergebnisse:** `groupBy: size` (mit `groupSize`) führt die Pipeline einmal je Gruppe von
+  Datensätzen aus, `groupBy: field` (mit `groupField`) einmal je Folge von Datensätzen mit demselben Wert; `params`
+  sehen den ersten Datensatz der Gruppe, gescheiterte Gruppen gehen ganz auf den Fehler-Link. Der Ausgang `results`
+  bekommt einen Datensatz je Lauf mit `runId`, `status`, `rows`, `durationMs`, `error` und den Parametern. Im Editor
+  wählt „Group“ die Art der Gruppe, `results` steht unter „Outputs“, auf den Links und im Link-Menü (`R`) (#484).
 
 ### Behoben
 

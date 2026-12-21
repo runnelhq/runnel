@@ -16,11 +16,11 @@ import {
   type MappingOrigin,
 } from "../../mapping";
 import { plural } from "../../stepdata";
-import type { KeyValue, Problem, TransformSchemas } from "../../workflow";
+import type { Action, KeyValue, Problem, TransformSchemas } from "../../workflow";
 import { ListField, type ListContext } from "../ListField";
 import type { RunView } from "../../run";
 import { ActionIcon, ExternalIcon } from "../Icons";
-import { Field, inputClass, Section } from "./controls";
+import { Field, inputClass, Section, Segmented } from "./controls";
 import { FieldList, NoFields } from "./FieldList";
 import { splitProblems } from "./fieldModel";
 import type { FieldValue } from "./types";
@@ -66,6 +66,36 @@ export function PipelinePick(props: { value: unknown; schema: Schema; problems: 
           )}
         </div>
       )}
+    </Field>
+  );
+}
+
+/** The kinds of groups of an executor (mockup S56b, state executor). */
+const groupKinds: [string, string][] = [
+  ["none", "Each record"],
+  ["size", "By size"],
+  ["field", "By field"],
+];
+
+/**
+ * A field of a mapping or executor with a control of its own (mockup S56b): the pipeline as a choice, the group of an
+ * executor as a switch; null for the other fields.
+ */
+export function mappingControl(p: {
+  name: string;
+  schema: Schema;
+  action: Action;
+  at: (field: string, name?: string) => Problem[];
+  set: (field: string) => (v: FieldValue) => void;
+  from: MappingOrigin | null;
+}): ReactNode | null {
+  if (p.name === "pipeline")
+    return <PipelinePick key={p.name} value={p.action.with?.pipeline} schema={p.schema} problems={p.at("with.pipeline", "pipeline")} from={p.from} onChange={p.set("with.pipeline")} />;
+  if (p.name !== "groupBy" || p.action.type !== executorType) return null;
+  const value = typeof p.action.with?.groupBy === "string" ? p.action.with.groupBy : "none";
+  return (
+    <Field key={p.name} label="Group" fieldKey="with.groupBy" keyLabel="groupBy" help={p.schema.description} problems={p.at("with.groupBy", "groupBy")}>
+      {() => <Segmented label="Group" value={value} options={groupKinds} onChange={(v) => p.set("with.groupBy")(v === "none" ? null : v)} />}
     </Field>
   );
 }

@@ -2,6 +2,13 @@ import { useState, type ReactNode } from "react";
 import { useCatalog } from "../../catalog";
 import type { ExprContext } from "../../expressions";
 import { executorOutput, type ExecutorOutput } from "../../mapping";
+
+/** What each output of an executor passes on (mockup S56b, state exlink). */
+const outputText: Record<ExecutorOutput, string> = {
+  main: "the records unchanged",
+  rows: "the records from core.to-result",
+  results: "one record per run",
+};
 import { linkKind, type TransformSchemas } from "../../workflow";
 import { TrashIcon } from "../Icons";
 import { linkColors, linkSymbols, type SettableKind } from "../LinkKinds";
@@ -140,7 +147,7 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
       ? "Info is offered for transforms that take lookup data (core.stream-lookup); one info link each"
       : kind === "data"
       ? output
-        ? `Passes ${output === "rows" ? "the records from core.to-result" : "the records unchanged"} of ${l.from} on`
+        ? `Passes ${outputText[output]} of ${l.from} on`
         : `Passes the records of ${l.from} on`
       : d && !d.recordErrors
         ? `${d.type} passes no records to error links`
@@ -215,8 +222,12 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
         <Field
           label="Output"
           fieldKey="output"
-          keyLabel={`${l.from} · with.rows`}
-          help={output === "rows" ? `Sets rows: ${l.to} on ${l.from}; another link that had this output becomes main` : `Gets the records of ${l.from} unchanged once their run has succeeded`}
+          keyLabel={output === "main" ? l.from : `${l.from} · with.${output}`}
+          help={
+            output === "main"
+              ? `Gets the records of ${l.from} unchanged once their run has succeeded`
+              : `Sets ${output}: ${l.to} on ${l.from}; another link that had this output becomes main`
+          }
         >
           {() => (
             <Segmented
@@ -224,9 +235,10 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
               value={output}
               options={[
                 ["main", "main"],
+                ["results", "results"],
                 ["rows", "rows"],
               ]}
-              onChange={(v) => v !== output && props.onSet(l.from, "with.rows", v === "rows" ? l.to : null)}
+              onChange={(v) => props.onLinkOutput?.(index, v as ExecutorOutput)}
             />
           )}
         </Field>
@@ -253,6 +265,9 @@ function LinkFields(props: { kind: "data" | "error" | "info"; schemas?: Transfor
   return (
     <Section title="Fields on this link" summary={props.output && props.kind === "data" ? props.output : schema ? (schema.open ? "open" : "closed") : undefined}>
       {schema ? <FieldList schema={schema} meta={props.kind === "error"} /> : <NoFields />}
+      {props.output === "results" && props.kind === "data" && (
+        <p className="mx-4 mt-0 mb-3 text-2xs text-muted-foreground">One record per run of the pipeline, with the values of its parameters.</p>
+      )}
       {props.kind === "error" && (
         <p className="mx-4 mt-0 mb-3 text-2xs text-muted-foreground">
           The record goes on unchanged, with the message in <code className="font-mono">_error</code>, the field in{" "}

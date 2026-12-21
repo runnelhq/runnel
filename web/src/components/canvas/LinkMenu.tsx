@@ -21,6 +21,7 @@ export const pipelineKinds: [SettableKind, string, string?][] = [
 /** The outputs of an executor in the link menu, with the key that chooses them (mockup S56b, state exlink). */
 export const executorOutputs: [ExecutorOutput, string, string][] = [
   ["main", "main", "records unchanged"],
+  ["results", "results", "R"],
   ["rows", "rows", "W"],
 ];
 

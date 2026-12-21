@@ -3,7 +3,9 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"maps"
 	"strings"
 	"testing"
 
@@ -189,4 +191,157 @@ func formatAll(rs []record.Record) string {
 		s = append(s, Format(r))
 	}
 	return strings.Join(s, " ")
+}
+
+func TestPipelineExecutorGroupConfig(t *testing.T) {
+	for _, tt := range []struct {
+		with map[string]any
+		want string
+	}{
+		{map[string]any{"pipeline": "a", "groupBy": "rows"}, "groupBy"},
+		{map[string]any{"pipeline": "a", "groupBy": "size"}, "groupSize"},
+		{map[string]any{"pipeline": "a", "groupBy": "size", "groupSize": "0"}, "not a whole number from 1 to 100000"},
+		{map[string]any{"pipeline": "a", "groupBy": "size", "groupSize": "100001"}, "not a whole number from 1 to 100000"},
+		{map[string]any{"pipeline": "a", "groupBy": "field"}, "needs the field whose value forms the groups"},
+	} {
+		if _, err := pipelineExecutorDefinition.New(tt.with); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%v: %v, want %q", tt.with, err, tt.want)
+		}
+	}
+	// ${…} is resolved before the run: not checked here.
+	if _, err := pipelineExecutorDefinition.New(map[string]any{"pipeline": "a", "groupBy": "size", "groupSize": "${SIZE}"}); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestPipelineExecutorResultsSchema(t *testing.T) {
+	with := map[string]any{"pipeline": "letter", "rows": "sent", "results": "audit", "groupBy": "field", "groupField": "kdnr",
+		"params": map[string]any{"KDNR": "{{ record.kdnr }}", "OUT": "out", "rows": "x"}}
+	var calls []transform.MappingCall
+	tr := transformtest.New(t, pipelineExecutorDefinition, with)
+	ic := transform.NewInitContext(schemaOf(false, "kdnr", "name"))
+	ic.Targets, ic.Copies = []string{"sent", "ok", "audit"}, 2
+	ic.Mappings = func(c transform.MappingCall) (transform.Mapping, error) {
+		calls = append(calls, c)
+		return fakeMapping{out: schemaOf(false, "kdnr"), ok: true}, nil
+	}
+	if _, err := tr.(transform.Initializer).Init(ic); err != nil {
+		t.Fatal(err)
+	}
+	// One record per run: its fields, then the parameters that do not clash with them.
+	if s := ic.TargetSchemas()["audit"]; strings.Join(s.Names(), ",") != "runId,status,rows,durationMs,error,KDNR,OUT" || s.Open {
+		t.Errorf("results %+v", s)
+	}
+	if !strings.Contains(problems(ic), "groupBy: each of the 2 copies forms its own groups") {
+		t.Errorf("problems %s", problems(ic))
+	}
+	if main := tr.(*pipelineExecutor).main; strings.Join(main, ",") != "ok" {
+		t.Errorf("main %v", main)
+	}
+
+	for _, tt := range []struct {
+		with map[string]any
+		want string
+	}{
+		{map[string]any{"pipeline": "letter", "rows": "sent", "results": "sent"}, `results: rows and results both name "sent"`},
+		{map[string]any{"pipeline": "letter", "results": "adit"}, `results: no data link leads to "adit" (did you mean "audit"?)`},
+		{map[string]any{"pipeline": "letter", "groupBy": "field", "groupField": "kdrn"}, `groupField: field "kdrn" does not exist in the incoming records`},
+		{map[string]any{"pipeline": "letter", "groupSize": "2"}, "groupSize: groupSize is used only with groupBy: size"},
+		{map[string]any{"pipeline": "letter", "groupBy": "size", "groupSize": "2", "groupField": "x"}, "groupField: groupField is used only with groupBy: field"},
+	} {
+		_, ic := initExecutor(t, tt.with, schemaOf(false, "kdnr", "name"), fakeMapping{ok: true, out: record.OpenSchema()}, nil, &calls)
+		if !strings.Contains(problems(ic), tt.want) {
+			t.Errorf("%v: %q, want %q", tt.with, problems(ic), tt.want)
+		}
+	}
+}
+
+func TestPipelineExecutorGroups(t *testing.T) {
+	var runs [][]string
+	// The "pipeline" returns one record per run with the names it got.
+	m := groupMapping{runs: &runs}
+	records := func(kdnrs ...int64) []record.Record {
+		var rs []record.Record
+		for i, k := range kdnrs {
+			rs = append(rs, record.New(record.Field{Name: "kdnr", Value: k}, record.Field{Name: "name", Value: string(rune('a' + i))}))
+		}
+		return rs
+	}
+	for _, tt := range []struct {
+		with map[string]any
+		want string
+	}{
+		{map[string]any{"groupBy": "size", "groupSize": "2"}, "[a b] [c d] [e]"},
+		{map[string]any{"groupBy": "field", "groupField": "kdnr"}, "[a b] [c] [d e]"},
+		{map[string]any{}, "[a] [b] [c] [d] [e]"},
+	} {
+		runs = nil
+		with := map[string]any{"pipeline": "letter", "rows": "sent", "results": "audit", "params": map[string]any{"KDNR": "{{ record.kdnr }}"}}
+		maps.Copy(with, tt.with)
+		var calls []transform.MappingCall
+		tr, _ := initExecutor(t, with, schemaOf(true), m, nil, &calls)
+		tr.(*pipelineExecutor).mappings = func(c transform.MappingCall) (transform.Mapping, error) {
+			if c.Params["KDNR"] == "7" {
+				return nil, errors.New("no letter for 7")
+			}
+			return m, nil
+		}
+		out, _, err := runExecutor(t, tr, records(1, 1, 2, 3, 3)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprint(runs); got != "["+tt.want+"]" {
+			t.Errorf("%v: runs %s, want %s", tt.with, got, tt.want)
+		}
+		// All records go on after their run, one record per run to results.
+		if len(out["ok"]) != 5 || len(out["audit"]) != strings.Count(tt.want, "[") || len(out["sent"]) != len(out["audit"]) {
+			t.Errorf("%v: out %v", tt.with, out)
+		}
+		if got := Format(out["audit"][0]); !strings.Contains(got, `status: "succeeded", rows: 1,`) || !strings.HasSuffix(got, `error: "", KDNR: "1"}`) {
+			t.Errorf("result %s", got)
+		}
+	}
+
+	// A failed run: all records of its group go to the error link, its record says why.
+	runs = nil
+	with := map[string]any{"pipeline": "letter", "results": "audit", "groupBy": "field", "groupField": "kdnr", "params": map[string]any{"KDNR": "{{ record.kdnr }}"}}
+	var calls []transform.MappingCall
+	tr, _ := initExecutor(t, with, schemaOf(true), m, nil, &calls)
+	tr.(*pipelineExecutor).mappings = func(c transform.MappingCall) (transform.Mapping, error) {
+		if c.Params["KDNR"] == "7" {
+			return nil, errors.New("no letter for 7")
+		}
+		return m, nil
+	}
+	out, _, err := runExecutor(t, tr, records(1, 7, 7, 2)...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out["error"]) != 2 || len(out["ok"]) != 2 || len(out["audit"]) != 3 {
+		t.Fatalf("out %v", out)
+	}
+	if msg, _ := out["error"][1].Get("_error"); msg != "run 2: no letter for 7" {
+		t.Errorf("error %v", msg)
+	}
+	if got := Format(out["audit"][1]); got != `{runId: "", status: "failed", rows: 0, durationMs: 0, error: "no letter for 7", KDNR: "7"}` {
+		t.Errorf("failed result %s", got)
+	}
+}
+
+// groupMapping stands in for a pipeline that returns one record per run with the names
+// of the records it got, and notes them in runs.
+type groupMapping struct{ runs *[][]string }
+
+func (m groupMapping) Output() (record.Schema, bool) { return record.OpenSchema(), true }
+
+func (m groupMapping) Run(_ context.Context, s *transform.Stream) (*transform.MappingRun, error) {
+	var names []string
+	for b := range s.In {
+		for _, r := range b {
+			v, _ := r.Get("name")
+			names = append(names, v.(string))
+		}
+	}
+	*m.runs = append(*m.runs, names)
+	return &transform.MappingRun{RunID: "R"}, s.Emit(record.New(record.Field{Name: "count", Value: int64(len(names))}))
 }

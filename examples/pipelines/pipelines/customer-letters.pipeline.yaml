@@ -4,7 +4,10 @@
 # - "read" reads the customers.
 # - "letters" runs customer-letter for each of them with KDNR from the record; what
 #   reaches its core.to-result goes to "sent" (rows), the customer to "done" once its
-#   run has succeeded, and a customer whose run failed to "failed" (error link).
+#   run has succeeded, a record per run (runId, status, rows, durationMs, error, KDNR)
+#   to "runs" (results), and a customer whose run failed to "failed" (error link).
+#   With groupBy: field and groupField: kdnr, customers in a row with the same number
+#   would run together.
 kind: Pipeline
 apiVersion: runnel/v1
 transforms:
@@ -25,6 +28,7 @@ transforms:
       params:
         KDNR: "{{ record.kdnr }}"
       rows: sent
+      results: runs
   - id: sent
     type: core.log
     with:
@@ -35,14 +39,20 @@ transforms:
     type: core.log
     with:
       fields: [kdnr, _error]
+  - id: runs
+    type: core.log
+    with:
+      fields: [KDNR, status, rows]
 links:
   - { from: read, to: letters }
   - { from: letters, to: sent }
   - { from: letters, to: done }
   - { from: letters, to: failed, type: error }
+  - { from: letters, to: runs }
 layout:
   read: { x: 0, y: 0 }
   letters: { x: 240, y: 0 }
   sent: { x: 480, y: -100 }
   done: { x: 480, y: 0 }
   failed: { x: 480, y: 100 }
+  runs: { x: 480, y: -200 }

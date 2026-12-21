@@ -102,21 +102,59 @@ func TestExecutorChecks(t *testing.T) {
 	}
 }
 
-// BenchmarkExecutor measures a run of the pipeline per record: each run prepares the
-// pipeline with the parameters of its record (ADR 0021, section 4).
+// BenchmarkExecutor measures a run of the pipeline per record and per group of 100
+// (S25d): each run prepares the pipeline with the parameters of its first record (ADR
+// 0021, section 4).
 func BenchmarkExecutor(b *testing.B) {
 	const count = 1000
-	dir := project(b, map[string]string{"pipelines/clean.pipeline.yaml": cleanPipeline,
-		"pipelines/main.pipeline.yaml": strings.Replace(executorPipeline(count, executorWith), `'' : 'AT'`, `'DE' : 'AT'`, 1)})
-	b.ReportAllocs()
-	for range b.N {
-		p, _, err := prepareMain(b, dir)
-		if err != nil {
-			b.Fatal(err)
-		}
-		if res := p.Runner.Run(context.Background()); res.Status != pipeline.Succeeded || len(res.Rows) != count {
-			b.Fatalf("%s %v %d", res.Status, res.Err, len(res.Rows))
-		}
+	for _, bb := range []struct{ name, with string }{{"record", ""}, {"group100", "\n      groupBy: size\n      groupSize: 100"}} {
+		b.Run(bb.name, func(b *testing.B) {
+			dir := project(b, map[string]string{"pipelines/clean.pipeline.yaml": cleanPipeline,
+				"pipelines/main.pipeline.yaml": strings.Replace(executorPipeline(count, executorWith+bb.with), `'' : 'AT'`, `'DE' : 'AT'`, 1)})
+			b.ReportAllocs()
+			for range b.N {
+				p, _, err := prepareMain(b, dir)
+				if err != nil {
+					b.Fatal(err)
+				}
+				if res := p.Runner.Run(context.Background()); res.Status != pipeline.Succeeded || len(res.Rows) != count {
+					b.Fatalf("%s %v %d", res.Status, res.Err, len(res.Rows))
+				}
+			}
+			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*count), "ns/record")
+		})
 	}
-	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*count), "ns/record")
+}
+
+// Groups of records with the same value run together; results gets a record per run
+// with its parameters (S25d).
+func TestExecutorGroups(t *testing.T) {
+	main := strings.Replace(executorPipeline(9, `      pipeline: clean
+      params: { COUNTRY: "{{ record.land }}" }
+      rows: out
+      results: runs
+      groupBy: field
+      groupField: land
+      input: [ { name: kdStrasse, as: street } ]`), "copies: 2", "copies: 1", 1)
+	main = strings.Replace(main, "  - { id: done, type: core.dummy }", "  - { id: done, type: core.dummy }\n  - { id: runs, type: core.dummy }", 1)
+	main = strings.Replace(main, "  - { from: per, to: done }", "  - { from: per, to: done }\n  - { from: per, to: runs }", 1)
+	// land: AT AT '' AT AT '' …: groups of two records with AT, one without a country.
+	dir := project(t, map[string]string{"pipelines/clean.pipeline.yaml": cleanRequired, "pipelines/main.pipeline.yaml": main})
+	p, log, err := prepareMain(t, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := p.Runner.Schema("runs"); strings.Join(s.Names(), ",") != "runId,status,rows,durationMs,error,COUNTRY" {
+		t.Errorf("results schema %+v", s)
+	}
+	res := p.Runner.Run(context.Background())
+	if res.Status != pipeline.Succeeded {
+		t.Fatalf("%s: %v\n%s", res.Status, res.Err, log)
+	}
+	if c := res.Counts; c["runs"].Read != 6 || c["out"].Read != 6 || c["done"].Read != 6 || c["failed"].Read != 3 {
+		t.Fatalf("counts %+v\n%s", c, log)
+	}
+	if !strings.Contains(log.String(), "6 runs of pipeline clean: 3 succeeded, 3 failed; 6 records for rows") {
+		t.Errorf("log:\n%s", log)
+	}
 }

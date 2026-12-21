@@ -66,6 +66,7 @@ function Properties({ fv }: { fv: FileViewParts }) {
       onSetTexts={edits.onSetTexts}
       onEntry={(e) => void edits.onEntry(e)}
       onLinkChange={edits.onLinkChange}
+      onLinkOutput={edits.onLinkOutput}
       onDeleteLink={(index) => void edits.onDelete([], [index])}
       onRename={(from, to) => {
         fv.renamedTo.current = to;

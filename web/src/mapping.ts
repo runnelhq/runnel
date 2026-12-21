@@ -183,36 +183,45 @@ export function mappingParts(pipeline: boolean, type: string) {
   };
 }
 
-/** Fields of a mapping or executor shown in sections of their own, not under Configuration: the renames and rows (mockup S56b). */
-export function ownSection(type: string, pipeline: boolean, field: string): boolean {
-  if (!pipeline || !runsPipeline(type)) return false;
-  return field === "input" || field === "output" || (type === executorType && field === "rows");
+/**
+ * Fields of a mapping or executor not shown under Configuration (mockup S56b): the renames and outputs have sections
+ * of their own, groupSize and groupField show only with their kind of group.
+ */
+export function ownSection(action: Action, pipeline: boolean, field: string): boolean {
+  if (!pipeline || !runsPipeline(action.type)) return false;
+  if (field === "input" || field === "output") return true;
+  if (action.type !== executorType) return false;
+  const group = action.with?.groupBy;
+  return field === "rows" || field === "results" || (field === "groupSize" && group !== "size") || (field === "groupField" && group !== "field");
 }
 
-/** The outputs of an executor (mockup S56b, state executor): rows names the target of the records from core.to-result, every other data link is main. */
-export type ExecutorOutput = "rows" | "main";
+/**
+ * The outputs of an executor (mockup S56b, state executor): rows names the target of the records from core.to-result,
+ * results that of a record per run, every other data link is main.
+ */
+export type ExecutorOutput = "rows" | "results" | "main";
 
 /** The output of the link from an executor to the transform to; null when from is no executor. */
 export function executorOutput(from: Action | undefined, to: string): ExecutorOutput | null {
   if (from?.type !== executorType) return null;
-  return from.with?.rows === to ? "rows" : "main";
+  return from.with?.rows === to ? "rows" : from.with?.results === to ? "results" : "main";
 }
 
 /**
- * What choosing output on the link index from an executor changes (mockup S56b, state exlink): rows names its
- * target, main removes rows when it named this target; an error link becomes a data link.
+ * What choosing output on the link index from an executor changes (mockup S56b, state exlink): rows or results name
+ * its target, the other output no longer does (that link becomes main); main removes both where they named it. An
+ * error link becomes a data link.
  */
 export function outputEdit(workflow: Workflow, index: number, output: ExecutorOutput): WorkflowEdit | null {
   const l = workflow.links?.[index];
   const from = workflow.actions?.find((a) => a.id === l?.from);
   if (!l || from?.type !== executorType) return null;
-  const rows = from.with?.rows;
-  const set: SetField[] =
-    output === "rows" && rows !== l.to
-      ? [{ id: from.id, field: "with.rows", value: l.to }]
-      : output === "main" && rows === l.to
-        ? [{ id: from.id, field: "with.rows", value: null }]
-        : [];
+  const set: SetField[] = [];
+  for (const o of ["rows", "results"] as const) {
+    const named = from.with?.[o] === l.to;
+    if (o === output && !named) set.push({ id: from.id, field: `with.${o}`, value: l.to });
+    if (o !== output && named) set.push({ id: from.id, field: `with.${o}`, value: null });
+  }
   const updateLinks = l.type === "error" || l.type === "info" ? [{ index, type: "data" }] : [];
   return set.length > 0 || updateLinks.length > 0 ? { set, updateLinks } : null;
 }

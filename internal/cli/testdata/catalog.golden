@@ -62,7 +62,7 @@ transforms / flow
   core.switch  Switch  Passes each record to the link of the first case whose condition is true
 transforms / execution
   core.from-result        Records from Caller  Passes on the records the caller gave to the pipeline: a workflow, a mapping, an executor or an http trigger
-  core.pipeline-executor  Pipeline Executor    Runs a pipeline of the project once per record, with parameters from the record
+  core.pipeline-executor  Pipeline Executor    Runs a pipeline of the project once per record or group, with parameters from the record
   core.run-pipeline       Run Pipeline         Runs a pipeline of the project as part of this one; the records stream through it
   core.to-result          Records to Caller    Returns the records to the caller of the pipeline, a workflow, a mapping or an executor, and passes them on
 transforms / combine
