@@ -417,7 +417,7 @@ Geprüft am 2026-12-21 mit `github.com/modelcontextprotocol/go-sdk` **v1.9.1** (
 | Kriterium | Eigene Umsetzung auf `internal/jsonrpc` | Offizielles Go-SDK |
 |---|---|---|
 | Spec-Versionen | selbst nachziehen; seit 2024 gab es fünf (2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25, 2026-07-28), mit Aushandlung der Version, Abkündigungen (Logging, Sampling, Roots in 2026-07-28) und neuen Methoden | alle fünf, Aushandlung eingebaut; Versionstabelle im README |
-| Umfang für 1.2 | Server stdio (S53) klein (geschätzt 600–900 Zeilen); dazu Client stdio und HTTP (S144), Server über Streamable HTTP mit Sitzungen und SSE (S151), OAuth (S151b) – zusammen mehrere tausend Zeilen und ein eigener Test gegen fremde Clients | Server, Client, stdio, Streamable HTTP, Prüfung des Bearer-Tokens (`auth`), OAuth-Metadaten (`oauthex`); Conformance-Tests im SDK |
+| Umfang für 1.2 | Server stdio (S53) klein (geschätzt 600–900 Zeilen); dazu Client stdio und HTTP (S144), Server über Streamable HTTP mit SSE (S151), später OAuth – zusammen mehrere tausend Zeilen und ein eigener Test gegen fremde Clients | Server, Client, stdio, Streamable HTTP, Prüfung des Bearer-Tokens (`auth`), OAuth-Metadaten (`oauthex`); Conformance-Tests im SDK |
 | `internal/jsonrpc` | müsste um eingehende Anfragen erweitert werden (heute nur `Call`/`Notify` mit Antworten und Notifications), dazu Batches und HTTP | bleibt für Plugins wie es ist |
 | Lizenz (ADR 0004) | MIT | im Übergang von MIT zu **Apache-2.0** (Teile MIT, neue Teile Apache-2.0). Mit MIT verträglich; Runnel enthält schon Apache-2.0 (`cobra`, `aws-sdk-go-v2`), `make notices` nimmt die Lizenztexte auf |
 | Neue Abhängigkeiten | keine | `google/jsonschema-go` (MIT), `segmentio/encoding` (MIT), `yosida95/uritemplate` (BSD-3), `golang.org/x/oauth2`, `x/time` (BSD); `golang-jwt/jwt` nur im Modul, nicht im Server-Pfad |
@@ -1023,17 +1023,116 @@ outputs:
 
 ### S151: MCP-Server über HTTP
 
-Issue [#839](https://github.com/runnelhq/runnel/issues/839).
+Issue [#839](https://github.com/runnelhq/runnel/issues/839). ADR: „MCP“.
 
-- Derselbe Trigger vom Typ `mcp` (S53) wird von `runnel serve` über **Streamable HTTP** auf dem Listener der
-  HTTP-Trigger angeboten: `POST/GET /mcp/<trigger>`; über stdio weiter mit `runnel mcp`.
-- **Anmeldung:** `auth: token` (Bearer, zeitkonstant verglichen) – Pflicht außer auf Loopback mit ausdrücklichem
-  `auth: none`. OAuth nach der MCP-Spezifikation (Runnel als Resource Server, Anmeldung bei Entra ID o. ä.) als eigener
-  Teilschritt S151b, nur bei Bedarf.
-- **Sitzungen** (`Mcp-Session-Id`): zufällig, im Speicher, höchstens 100 je Trigger, Ablauf nach 30 Minuten ohne
-  Anfrage; Fortschritt über SSE.
-- **Schutz:** Prüfung von `Origin` (DNS-Rebinding, wie beim Editor), TLS im Netz, Body-Grenze 1 MiB, gleichzeitige
-  Läufe. Tests für 401, 403 (fremder `Origin`), 413, 429, abgelaufene Sitzung.
+Derselbe Trigger vom Typ `mcp` (S53), den `runnel mcp` über stdio bedient, wird von `runnel serve` zusätzlich über
+**Streamable HTTP** angeboten – für Assistenten auf anderen Rechnern oder einen Assistenten, der Runnel nicht selbst
+starten soll (z. B. weil Runnel als Windows-Dienst läuft).
+
+```yaml
+# triggers/sales-assistant.trigger.yaml
+kind: Trigger
+apiVersion: runnel/v1
+type: mcp
+environment: prod
+with:
+  tools:
+    - workflow: order-status
+    - workflow: create-offer
+  auth: { token: "${secret:sales-assistant-token}" }   # schaltet HTTP ein
+  maxConcurrentRuns: 2
+  timeout: 2m
+```
+
+```text
+runnel serve C:\projekte\erp --environment prod --triggers 0.0.0.0:7301 --triggers-tls auto
+→ https://erp-server:7301/mcp/sales-assistant
+
+claude mcp add --transport http erp https://erp-server:7301/mcp/sales-assistant \
+  --header "Authorization: Bearer <token>"
+```
+
+#### Festlegungen (Vorschlag)
+
+- **HTTP nur mit `auth`.** Ein Trigger vom Typ `mcp` **ohne** `with.auth` bleibt nur über stdio erreichbar (S53).
+  Mit `auth` bietet ihn `runnel serve` auch über HTTP an. So wird kein Trigger aus S53 durch ein Update plötzlich im
+  Netz sichtbar, und die Wahl der Anmeldung ist zugleich der Schalter. `runnel mcp` (stdio) ignoriert `auth`.
+- **`auth` wie beim HTTP-Trigger** (ADR 0018): `auth: { token: "${secret:…}" }` oder `${env:…}` (Bearer, zeitkonstant
+  verglichen) oder ausdrücklich `auth: none` (Warnung in `runnel validate`, gedacht für Loopback und internes Netz).
+  `hmac` ist bei `mcp` ein Fehler – MCP-Clients signieren keine Bodies.
+- **Ort:** Listener der HTTP-Trigger (`--triggers`, TLS-Regeln aus S40a, `--triggers-insecure`), fester Pfad
+  **`/mcp/<trigger>`**; ein Endpunkt für alle Methoden, wie die Spezifikation es verlangt. Belegt ein HTTP-Trigger
+  denselben Pfad, meldet `runnel validate` den Konflikt wie bei zwei HTTP-Triggern (nur wenn es den MCP-Trigger gibt –
+  bestehende Projekte bleiben gültig).
+- **Zustandslos.** Runnel nutzt den Streamable-HTTP-Handler des SDK mit `Stateless: true`:
+  - Die Spec 2026-07-28 ist zustandslos (SEP-2575, ohne Handshake und ohne `Mcp-Session-Id`); das SDK beantwortet sie
+    **nur** im zustandslosen Modus.
+  - Ältere Clients (bis 2025-11-25) funktionieren auch so: Das SDK legt je Anfrage eine kurzlebige Sitzung an. Runnel
+    braucht keine Sitzung, weil es nur Tools anbietet und nie Anfragen an den Client stellt.
+  - Damit entfallen Sitzungen im Speicher, ihre Grenzen und ihr Ablauf (bis 2026-12-21 so geplant). `GET` (eigener
+    Ereignis-Strom) und `DELETE` (Sitzung beenden) beantwortet Runnel mit `405`.
+- **Antwort:** als SSE-Strom (Fortschritt aus dem Log, dann das Ergebnis) oder als JSON, je nach `Accept` des Clients.
+- **Abbruch:** Bei 2026-07-28 bricht das Schließen der HTTP-Anfrage den Lauf ab (`PropagateRequestCancellation`). Bei
+  älteren Clients erreicht `notifications/cancelled` im zustandslosen Modus den Lauf nicht; er endet spätestens mit
+  `timeout` des Triggers bzw. den Zeitlimits des Workflows. In der Doku als Grenze genannt.
+- **Gleichzeitige Läufe und Zeit** wie in S53: über `maxConcurrentRuns` antwortet das Tool mit `isError: true`, nicht
+  mit `429` (ein Fehler der Transportschicht würde die Clients verwirren); nach `timeout` ebenfalls `isError` mit
+  Lauf-ID, der Lauf läuft weiter. Die Zählung gilt je Prozess: `runnel serve` und ein `runnel mcp` zählen getrennt.
+- **`environment`, `enabled`, Neuladen** wie bei allen Triggern: Ein Trigger eines anderen Environments als das des
+  Servers (ADR 0031) ist nicht aktiv; ein deaktivierter antwortet `404`; geänderte Dateien gelten ohne Neustart. Da es
+  keine Sitzungen gibt, sieht ein Client geänderte Tools bei seinem nächsten `tools/list`.
+- **Historie und Audit:** Auslöser `mcp:<trigger>`, dazu Client-Angaben wie bei HTTP-Triggern (IP, User-Agent;
+  ADR 0005) und `clientInfo` aus MCP; eine Zeile je Aufruf im Server-Log.
+- **`runnel triggers`** zeigt `stdio, https://<listener>/mcp/<trigger>` bzw. nur `stdio (runnel mcp)` ohne `auth`.
+
+#### Antworten auf Ablehnungen
+
+| Fall | Antwort |
+|---|---|
+| Ohne Token, falsches Token | `401` mit `WWW-Authenticate: Bearer` (Prüfung über die Middleware des SDK mit eigenem, zeitkonstantem Vergleich) |
+| `Origin`-Header (Anfrage aus einer Webseite) | `403`, wie bei allen HTTP-Triggern |
+| Fremder Host-Name an einem lokalen Listener (DNS-Rebinding) | `403` (Listener und SDK prüfen das beide) |
+| Body über 1 MiB | `413` |
+| Trigger unbekannt oder deaktiviert | `404` |
+| `GET`, `DELETE`, andere Methoden | `405` |
+| Mehr als `maxConcurrentRuns` | Ergebnis `isError: true` („too many runs …“) |
+| Ungültiges JSON-RPC, unbekannte Methode | Fehler nach JSON-RPC (`-32600`, `-32601`) ohne interne Details |
+
+Browser-basierte Clients, die einen `Origin`-Header senden, werden damit abgelehnt – wie bei HTTP-Triggern. Der MCP
+Inspector funktioniert über seinen lokalen Proxy.
+
+#### Sicherheit
+
+- Neue Angriffsfläche im Netz, aber auf bekanntem Boden: Listener, TLS, Token, Body-Grenze und `Origin`-Prüfung der
+  HTTP-Trigger (ADR 0018, S40a). Der Unterschied: Ein Aufrufer ist meist ein Modell, das Tools nach eigenem Ermessen
+  wählt – daher nur ausdrücklich freigegebene Workflows (S53), `history: all` als Standard und die Empfehlung, über
+  MCP nur lesende oder eng begrenzte Workflows anzubieten.
+- Ein Token je Trigger; mehrere Assistenten mit unterschiedlichen Rechten bekommen verschiedene Trigger.
+- Mit `--triggers-tls auto` müssen Clients dem selbst erzeugten Zertifikat vertrauen (bei Node.js-basierten Clients z. B.
+  über `NODE_EXTRA_CA_CERTS`); die Doku zeigt das.
+- Eintrag im Bedrohungsmodell (Abschnitt HTTP-Trigger erweitern): Token-Diebstahl, Missbrauch durch ein Modell
+  (Prompt-Injection beim Aufrufer), Last.
+
+#### Nicht in S151
+
+- **OAuth** nach der MCP-Spezifikation (Runnel als Resource Server mit Protected Resource Metadata, Tokens z. B. von
+  Entra ID). Clients, die feste Header setzen können (Claude Code, VS Code u. a.), kommen mit dem Token aus; OAuth
+  braucht einen Autorisierungsserver, mit dem die Clients umgehen können (dynamische Registrierung oder
+  Client-ID-Metadaten). **Vorschlag:** kein Schritt in 1.2, sondern Idee, bis ein konkreter Client es verlangt; das SDK
+  bringt die Bausteine mit (`auth.RequireBearerToken`, `ProtectedResourceMetadataHandler`).
+- Eigener Pfad je Trigger (`with.path`), eigener Port, mehrere Tokens je Trigger.
+
+#### Prüfen
+
+- Tests über `httptest` mit dem Listener der Trigger: Aufruf eines Tools mit Ergebnis und Fehler, Client 2026-07-28 und
+  2025-11-25 (Handshake), Fortschritt im SSE-Strom, JSON-Antwort; Ablehnungen `401`, `403` (`Origin`, Host), `404`,
+  `405`, `413`; `maxConcurrentRuns`, `timeout`, Abbruch durch Schließen der Anfrage (2026-07-28); Trigger ohne `auth`
+  nicht erreichbar; Neuladen einer geänderten Datei.
+- Benchmark je Anfrage (`tools/list`, `tools/call` mit einem leeren Workflow) als Nachweis (AGENTS.md, Leistung).
+- Von Hand: Claude Code mit `--transport http` und Token gegen `examples/hello`.
+- Doku (KONZEPT 5.3, `docs/dev/API.md` falls nötig, Bedrohungsmodell), CHANGELOG.
+
+Umfang geschätzt unter 800 Zeilen Produktivcode: keine Teilung.
 
 ---
 
@@ -1044,7 +1143,7 @@ Nummern vergibt der Maintainer bei der Abstimmung (AGENTS.md). Vorgeschlagene B�
 | ADR | Inhalt | Schritte |
 |---|---|---|
 | Modell-Anbieter und Sprachmodelle | Ü1–Ü8, Connection-Typen, eigene Clients, `ai.chat`, Verbrauch | S140–S143, S147 |
-| MCP | Auswahl der Tools (Trigger-Typ `mcp`), Typen, Client, keine Typen je Tool (Abkehr von ADR 0012 Abschnitt 4), HTTP, Go-SDK (Vorschlag) | S53, S144, S145, S151 |
+| MCP | Auswahl der Tools (Trigger-Typ `mcp`), Typen, Client, keine Typen je Tool (Abkehr von ADR 0012 Abschnitt 4), HTTP zustandslos mit Token (OAuth später), Go-SDK (Vorschlag) | S53, S144, S145, S151 |
 | Agenten | Werkzeuge, Ablauf, Leitplanken, Darstellung (nach Mockup E50a) | S146, E50 |
 | Warten auf Antwort | Status `waiting`, `core.approval`, `core.wait-for`, Verhältnis zu Resume | S149, #591, #475 |
 | Chat-Trigger und Gesprächsgedächtnis | Trigger-Typ `chat`, Protokoll, Speicher, Streaming | S150 |
@@ -1071,6 +1170,7 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
 - Budget je Tag oder Monat über die Historie (S143).
 - Gehostetes Chat-Fenster für Endanwender (S150).
 - Pipelines und zusammengesetzte Actions als MCP-Tools (S53).
+- OAuth für den MCP-Server über HTTP (S151).
 - Resources und Prompts von MCP-Servern (S144).
 - Bewertung von Prompts mit Testdaten (`runnel test` mit Toleranz für Text, „LLM als Richter“).
 
@@ -1087,3 +1187,5 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   Sicherheit); geteilt in S144a (stdio) und S144b (HTTP).
 - 2026-12-21: S145 geprüft und neu gefasst: keine Typen `mcp-<connection>.<tool>` (Vergleich mit n8n, Make, Zapier,
   Kestra, Copilot Studio), stattdessen Tools laden und Formular für `mcp.call-tool` im Editor (S145, E51a, E51b).
+- 2026-12-21: S151 konkretisiert: HTTP nur mit `auth` am Trigger, Pfad `/mcp/<trigger>` auf dem Listener der
+  HTTP-Trigger, zustandslos (Spec 2026-07-28 und ältere Clients), keine Sitzungen; OAuth als Idee nach 1.2.
