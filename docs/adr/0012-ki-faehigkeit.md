@@ -2,7 +2,7 @@
 
 - **Status:** Angenommen
 - **Datum:** 2026-11-19
-- **Bezug:** [Konzept, Kap. 2.9 – KI-Funktionen](../KONZEPT.md#29-ki-funktionen), [Roadmap](../ROADMAP.md)
+- **Bezug:** [Konzept, Kap. 2.9 – KI-Funktionen](../KONZEPT.md#29-ki-funktionen), [Roadmap](../ROADMAP.md), Konzept für 1.2: [KI-FUNKTIONEN.md](../KI-FUNKTIONEN.md)
 
 ## Kontext
 

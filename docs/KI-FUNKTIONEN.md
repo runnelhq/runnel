@@ -1,0 +1,805 @@
+# KI-Funktionen – Konzept
+
+- **Stand:** Entwurf zur Vorbereitung von **Version 1.2** (Schwerpunkt KI, Entscheidung des Maintainers 2026-12-21).
+  Grundlage ist [ADR 0012](adr/0012-ki-faehigkeit.md); diese Datei vervollständigt die dort genannten Bausteine
+  Thema für Thema bis zur Entwicklungsreife. Mit **Vorschlag** markierte Punkte sind noch nicht entschieden; sie
+  werden in den genannten ADRs beschlossen. Bei einem Widerspruch gilt die ADR.
+- **Schritte:** Sammlung [#522](https://github.com/runnelhq/runnel/issues/522) mit Sub-Issues, Milestone 1.2 mit
+  Reihenfolge. Diese Datei beschreibt das *Was* und *Warum*; Stand und Diskussion stehen in den Issues.
+
+## Ziel
+
+Runnel soll KI dort nutzbar machen, wo es zu Datenintegration und Automatisierung unter Windows passt – mit
+denselben Eigenschaften wie der Rest: Dateien in Git, `runnel validate` vor dem Lauf, Secrets nur über Secret-Quellen,
+Grenzen für jede Eingabe, nachvollziehbare Läufe.
+
+Typische Fälle:
+
+| Fall | Bausteine |
+|---|---|
+| Eingangsmail klassifizieren und an den richtigen Workflow geben | `ai.chat` mit `schema`, Links mit Bedingung |
+| Freitext in Datensätzen anreichern (Kategorie, Stimmung, Felder aus Text) | `ai.chat` als Transform |
+| Workflows aus Claude Desktop, Claude Code oder anderen Assistenten starten | MCP-Server (`runnel mcp`) |
+| Werkzeuge anderer Anbieter (GitHub, Jira, Datenbanken) in Workflows nutzen | MCP-Client (`mcp.call-tool`, `mcp-<connection>.*`) |
+| Anfrage bearbeiten, die mehrere Schritte und Nachschlagen braucht | `ai.agent` mit Workflows als Werkzeugen |
+| Fragen zu eigenen Dokumenten beantworten | RAG: `ai.chunk`, `ai.embed`, pgvector, `ai.chat` |
+| Interner Chat für Mitarbeitende („Wo steht Auftrag 4711?“) | Chat-Trigger mit `ai.agent` |
+
+## Einordnung: was es schon gibt
+
+| Grundlage | Stand |
+|---|---|
+| Werkzeug-Vertrag: `parameters` mit `type`, `enum`, `description`, dazu `outputs` | S05a ✅ |
+| Ausgabedaten von Actions (`result.output`, `results[...]`) | S08b ✅ |
+| Descriptor mit JSON Schema für jeden Baustein (Katalog, Editor, später MCP und Agenten) | ADR 0014 ✅ |
+| JSON-RPC 2.0 über stdio (`internal/jsonrpc`), Prozessbaum (`internal/proc`) | ADR 0019, ADR 0023 ✅ |
+| Connections mit Schema je Typ, „Test connection“, Secrets nur über `${secret:…}` | ADR 0022 ✅ |
+| Namensräume `ai`, `mcp`, `mcp-<connection>` reserviert | ADR 0013 ✅ |
+| Maskierung bekannter Secret-Werte in Log, Fehlern, Vorschau, Ergebnissen | ✅ |
+| `reach` je Typ: `runnel test` ersetzt Bausteine mit Außenwirkung durch Mocks | ADR 0033 ✅ |
+| Zusammengesetzte Actions `project.<name>` mit Schema aus dem Kopf | ADR 0034 ✅ (1.1) |
+| HTTP-Trigger mit eigenem Listener, TLS, Token, HMAC, Antwort an den Aufrufer | ADR 0018 ✅ |
+| Run-Historie als SQLite je Projekt | ADR 0026 ✅ |
+
+Es fehlen noch: die Connection-Typen für Modelle und MCP, alle Bausteine `ai.*` und `mcp.*`, Warten auf Freigabe
+(Resume #475, `core.wait-for` #591) und Gesprächsgedächtnis.
+
+## Übergreifende Festlegungen
+
+Diese Punkte gelten für alle Themen; sie gehören in die erste ADR („Modell-Anbieter und Sprachmodelle“) und werden
+von den späteren ADRs übernommen.
+
+### Ü1. Abhängigkeiten
+
+**Vorschlag:** Eigene, schlanke Clients für die Anbieter-APIs statt der offiziellen SDKs.
+
+- Gebraucht wird nur ein kleiner Teil: Nachricht senden, Antwort (optional gestreamt), Werkzeugaufrufe, Modelle
+  auflisten, Embeddings. Zwei Protokolle decken alle drei Typen ab: Anthropic Messages und OpenAI Chat Completions
+  (Ollama und die meisten Gateways sprechen das zweite).
+- Eigene Clients halten Grenzen (Größe, Zeit), Weiterleitungen, Maskierung und Fehlertexte in unserer Hand und
+  vermeiden drei neue Abhängigkeitsbäume. Vorbild: `internal/msgraph`.
+- Für MCP ist die Abwägung offen (siehe [S53](#s53-mcp-server-über-stdio)): eigene Umsetzung auf
+  `internal/jsonrpc` (wie in ADR 0019 vorgesehen) oder das offizielle Go-SDK, wenn Lizenz (ADR 0004) und Umfang
+  passen. Entscheidung in der ADR „MCP“.
+
+### Ü2. Daten verlassen den Rechner
+
+Ein Aufruf von `anthropic` oder `openai` schickt Inhalte aus Dateien, Datenbanken oder Mails an einen fremden
+Dienst. Das ist gewollt, muss aber sichtbar sein:
+
+- Der Descriptor der Bausteine sagt es in `errors`/`limits` bzw. der Hilfe; die Connection zeigt den Host.
+- `ollama` bzw. ein `openai`-kompatibler Server im eigenen Netz ist der Weg für Daten, die das Haus nicht verlassen
+  dürfen. Die Doku nennt das ausdrücklich.
+- Eintrag im [Bedrohungsmodell](BEDROHUNGSMODELL.md): Abfluss von Daten an Modell-Anbieter; Restrisiko liegt beim
+  Betreiber (Auswahl des Anbieters, Vertrag zur Auftragsverarbeitung).
+
+### Ü3. Secrets und Prompts
+
+- Schlüssel stehen nur in Connections (`${secret:…}`), nie in Prompts.
+- **Vorschlag:** Enthält ein Prompt, eine Nachricht oder ein Werkzeugergebnis einen bekannten Secret-Wert des Laufs
+  (dieselbe Liste wie für die Maskierung), wird **nichts gesendet** und der Schritt scheitert mit
+  „prompt contains the value of secret NAME“. Maskieren und trotzdem senden würde die Bedeutung still ändern.
+- Antworten, Log, Schrittdaten und Historie werden wie überall maskiert.
+
+### Ü4. Verbrauch sichtbar machen
+
+Jeder Aufruf eines Modells liefert `usage` (Token für Eingabe, Ausgabe, Cache) im Ergebnis, eine Log-Zeile
+(`claude-sonnet-… 1.8s, 2,104 in / 312 out tokens`) und Daten für die Summe je Lauf. Details:
+[S143](#s143-verbrauch-kosten-und-rate-limit).
+
+### Ü5. Grenzen
+
+| Grenze | Vorschlag Standard | Höchstwert | Wo |
+|---|---|---|---|
+| Zeitlimit je Anfrage an ein Modell | 2m | über `timeout` der Action bzw. Connection | Client |
+| Größe einer Antwort | 4 MiB | fest | Client |
+| Größe von Prompt bzw. allen Nachrichten | 1 MiB | fest | Action |
+| Nachrichten in `messages` | 200 | fest | Action |
+| Wiederholungen bei 429/529/5xx | 3, mit `Retry-After` | fest | Client |
+| Schritte eines Agenten (`maxSteps`) | 10 | 50 | `ai.agent` |
+| Ergebnis eines Werkzeugs an das Modell | 64 KiB, gekürzt mit Hinweis | fest | `ai.agent` |
+| Token je Lauf (`maxTokensPerRun`) | keine | – | Connection |
+| Abschnitte je Datensatz (`ai.chunk`) | 10.000 | fest | Transform |
+| Antwort eines MCP-Servers | 16 MiB | fest (`internal/jsonrpc`) | Client |
+
+### Ü6. Tests
+
+- Alle Bausteine, die einen Anbieter oder MCP-Server ansprechen, haben `reach: outside`; `runnel test` ersetzt sie
+  durch Mocks (ADR 0033). Damit sind Workflows mit KI deterministisch testbar.
+- Die Go-Tests nutzen Testdoubles der APIs (`httptest`), nie echte Anbieter. Ein optionaler Test gegen Ollama kann in
+  einer eigenen CI-Stufe laufen, ist aber keine Bedingung für grünes `main`.
+- MCP: ein kleiner Test-Server in Go (stdio und HTTP) im Repository, dazu Transkripte des Protokolls als Golden-Dateien
+  (wie `internal/plugin/testdata/protocol`).
+
+### Ü7. Nicht-Determinismus
+
+Antworten von Modellen schwanken. Runnel versucht das nicht zu verbergen:
+
+- `temperature` ist einstellbar (Standard: der des Anbieters).
+- Strukturierte Ausgabe (`schema`) wird von Runnel **immer** gegen das Schema geprüft, auch wenn der Anbieter sie
+  garantiert. Bei Verstoß scheitert der Schritt; erneut versuchen lässt sich mit dem üblichen `retry` der Action.
+
+### Ü8. Stabilität
+
+Mit dem Release von 1.2 werden Typnamen, Felder und Ausgaben zu Zusagen nach [ADR 0029](adr/0029-stabilitaet-versionen.md).
+Felder deshalb sparsam einführen; was unsicher ist (z. B. Batch-APIs, Bilder), bleibt außen vor, bis es gebraucht wird.
+
+---
+
+## Themen
+
+### S140: Connections für Modell-Anbieter
+
+Issue [#826](https://github.com/runnelhq/runnel/issues/826). ADR: „Modell-Anbieter und Sprachmodelle“.
+
+```yaml
+# connections/claude.connection.yaml – Name claude
+kind: Connection
+apiVersion: runnel/v1
+type: anthropic
+description: Claude für Klassifizierung und Agenten
+with:
+  apiKey: ${secret:anthropic-key}
+  model: claude-sonnet-5-5           # Standardmodell; Actions können ein anderes nennen
+  # baseUrl: https://api.anthropic.com   (Standard; anders z. B. für ein Gateway)
+  # timeout: 2m
+```
+
+```yaml
+# connections/local-llm.connection.yaml
+type: ollama
+with:
+  baseUrl: http://localhost:11434    # Standard
+  model: llama4
+```
+
+```yaml
+# connections/azure-gpt.connection.yaml – OpenAI-kompatibel
+type: openai
+with:
+  baseUrl: https://my-resource.openai.azure.com/openai/v1/
+  apiKey: ${secret:azure-openai-key}
+  model: gpt-5
+```
+
+| Feld | `anthropic` | `openai` | `ollama` |
+|---|---|---|---|
+| `apiKey` (`runnel-secret`) | Pflicht | optional (kompatible Server ohne Schlüssel) | – |
+| `baseUrl` | Standard `https://api.anthropic.com` | Standard `https://api.openai.com/v1` | Standard `http://localhost:11434` |
+| `model` | optional | optional | optional |
+| `headers` (Werte auch `${secret:…}`) | ja | ja | ja |
+| `timeout` | 2m | 2m | 5m (lokale Modelle sind langsamer) |
+| Grenzen und Preise | S143 | S143 | S143 |
+
+Festlegungen und Vorschläge:
+
+- **Drei Typen, zwei Protokolle.** `ollama` nutzt die OpenAI-kompatible Schnittstelle von Ollama; ein eigener Typ
+  lohnt trotzdem wegen anderer Standardwerte, ohne Schlüssel und mit eigenem Test (`/api/tags`).
+- **Modell:** Ist weder in der Connection noch in der Action ein `model` gesetzt, meldet `runnel validate` einen Fehler.
+  Runnel prüft Modellnamen nicht gegen eine Liste (die ändert sich laufend); ein unbekanntes Modell meldet der Anbieter.
+- **Test connection:** listet die Modelle (`GET /v1/models` bzw. `/api/tags`) – erreicht, angemeldet, keine Kosten.
+  Ergebnis „reached, 12 models“; 401/403 = Anmeldung abgelehnt.
+- **Sicherheit:** Schlüssel nur an den Host von `baseUrl`; keine Weiterleitungen folgen; mit Schlüssel und `http://`
+  an einen anderen Rechner als Loopback ein Fehler, ohne Schlüssel eine Warnung (wie bei `http`). Zertifikatsprüfung
+  immer.
+- **Fehlertexte:** Statuscode und Fehlermeldung des Anbieters, maskiert, ohne Body-Dump; z. B. `the provider refused
+  the API key (401)`, `rate limit of the provider reached (429), retried 3 times`.
+- Paket **`internal/llm`** (Schicht wie `internal/msgraph`): Typen für Nachricht, Werkzeug, Antwort, Usage; je
+  Protokoll ein Client; Connection-Typen in `internal/connections/` (`anthropic.go`, `openai.go`, `ollama.go`).
+
+Prüfen: Testdoubles für drei APIs mit 200, 401, 429 + `Retry-After`, 529, Zeitlimit, zu großer Antwort;
+`runnel validate` mit Beispiel-Connections; Golden-Datei des Schemas.
+
+### S141: Sprachmodell aufrufen (`ai.chat`)
+
+Issue [#827](https://github.com/runnelhq/runnel/issues/827).
+
+```yaml
+- id: classify
+  type: ai.chat
+  with:
+    connection: claude
+    model: claude-haiku-5-5          # optional
+    system: |
+      You sort incoming support mails. Answer only with the category.
+    prompt: |
+      Subject: {{ results["read"].output.subject }}
+      {{ results["read"].output.body }}
+    schema:                          # optional: strukturierte Ausgabe
+      type: object
+      properties:
+        category: { type: string, enum: [invoice, complaint, question, other] }
+        urgent:   { type: boolean }
+      required: [category, urgent]
+    maxTokens: 512
+    temperature: 0
+
+links:
+  - { from: classify, to: book-invoice, when: '{{ result.output.json.category == "invoice" }}' }
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `connection` | Connection vom Typ `anthropic`, `openai` oder `ollama` |
+| `model` | überschreibt das Modell der Connection |
+| `system` | System-Prompt |
+| `prompt` | Text der Nutzernachricht |
+| `messages` | Liste `{ role: user \| assistant, content }` für Verläufe (z. B. aus einem Chat-Trigger, S150); mit `prompt` zusammen wird `prompt` als letzte Nutzernachricht angehängt. Eines von beiden ist Pflicht |
+| `schema` | JSON Schema der Antwort (Teilmenge: `type`, `properties`, `required`, `enum`, `items`, `description`) |
+| `maxTokens` | Höchstzahl der Ausgabe-Token (Standard 1024) |
+| `temperature` | 0 bis 1 (Standard: der des Anbieters) |
+| `timeout` | Zeitlimit der Anfrage (Standard der Connection) |
+
+Ergebnis `result.output`:
+
+| Teil | Inhalt |
+|---|---|
+| `text` | Antwort als Text |
+| `json` | mit `schema`: die geprüfte Antwort als Objekt |
+| `model` | tatsächlich genutztes Modell |
+| `stopReason` | `end`, `maxTokens`, `refusal` |
+| `usage` | `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens`; mit Preisen `cost` (S143) |
+
+- **Fehler:** Anbieter nicht erreichbar oder Anmeldung abgelehnt; `stopReason: maxTokens` **mit** `schema` (die
+  Antwort ist dann unvollständig); Antwort verletzt das Schema (`answer does not match schema: urgent is missing`);
+  Ablehnung durch das Modell (`refusal`); Secret im Prompt (Ü3). Ohne `schema` ist `maxTokens` kein Fehler, nur eine
+  Warnung im Log.
+- **Strukturierte Ausgabe:** Runnel nutzt die native Funktion des Anbieters (strukturierte Ausgabe bzw.
+  `response_format: json_schema` bzw. `format` bei Ollama) und prüft danach selbst (Ü7). `runnel validate` prüft, dass
+  `schema` ein gültiges Schema der unterstützten Teilmenge ist.
+- **Schrittdaten im Editor:** gesendete Nachrichten und Antwort, maskiert und mit den Grenzen der Schrittdaten –
+  wichtig zum Verbessern von Prompts.
+- `forEach` funktioniert wie bei jeder Action; für viele Datensätze ist der Transform (S142) gedacht.
+- **Nicht in S141:** Bilder und Dateien als Eingabe, Prompt-Caching als Feld, Streaming (kommt mit S150 als
+  `respond: stream`). Prompt-Caching **Vorschlag:** bei Anthropic den System-Prompt automatisch als cachebar markieren,
+  ohne eigenes Feld.
+
+Prüfen: Beispiel `examples/ai/` (Mail klassifizieren), geprüft von `runnel validate`; Tests gegen Testdoubles für Text,
+Schema erfüllt und verletzt, `maxTokens`, Ablehnung, Secret im Prompt; Vertragstest der Action.
+
+### S142: Sprachmodell je Datensatz (`ai.chat` als Transform)
+
+Issue [#828](https://github.com/runnelhq/runnel/issues/828).
+
+```yaml
+- id: rate
+  type: ai.chat
+  copies: 4                          # parallele Aufrufe
+  with:
+    connection: claude
+    model: claude-haiku-5-5
+    system: Rate the sentiment of a product review.
+    prompt: "{{ record.review_text }}"
+    schema:
+      type: object
+      properties:
+        sentiment: { type: string, enum: [positive, neutral, negative] }
+        topic:     { type: string }
+      required: [sentiment, topic]
+    into: fields                     # Eigenschaften als Felder sentiment, topic
+```
+
+- Ohne `schema` schreibt der Transform die Antwort in das Feld `as` (Standard `answer`). Mit `schema` und
+  `into: fields` werden die Eigenschaften der obersten Ebene einzelne Felder, mit `into: field` ein Feld vom Typ `json`.
+  Die Typen der Felder kommen aus dem Schema (`string` → `string`, `integer` → `int`, `number` → `float`, `boolean`
+  → `bool`, sonst `json`), damit „Felder ermitteln“ und Ziel-Schemas stimmen.
+- `usage` je Datensatz optional als Feld (`usageAs: usage`), sonst nur in der Summe des Laufs.
+- **Fehler je Datensatz** gehen über den Fehler-Link (`recordErrors`), sonst scheitert die Pipeline.
+- **Parallelität:** `copies` wie bei anderen Transforms; die Grenzen der Connection (S143) gelten über alle Kopien und
+  Läufe hinweg.
+- **Budget:** Ist `maxTokensPerRun` erreicht, endet die Pipeline mit `token budget of connection claude reached
+  (500,000 tokens)`; bereits geschriebene Datensätze bleiben geschrieben (wie bei jedem Fehler mitten im Lauf).
+- **Offen, später:** Batch-APIs der Anbieter (günstiger, aber Ergebnis erst nach Minuten bis 24 h) – passt zu
+  Resume/Warten (#475, #591) und ist nicht Teil von 1.2.
+
+Prüfen: Beispiel-Pipeline (Bewertungen aus CSV klassifizieren → CSV); Tests mit Testdouble für Felder aus dem Schema,
+Fehler-Link, Budget; Benchmark je Datensatz gegen ein lokales Testdouble (Mehraufwand von Runnel ohne Netzzeit).
+
+### S143: Verbrauch, Kosten und Rate-Limit
+
+Issue [#829](https://github.com/runnelhq/runnel/issues/829).
+
+```yaml
+type: anthropic
+with:
+  apiKey: ${secret:anthropic-key}
+  model: claude-sonnet-5-5
+  maxRequestsPerMinute: 50
+  maxTokensPerMinute: 200000
+  maxTokensPerRun: 2000000
+  currency: USD
+  prices:                            # je 1 Mio. Token; Runnel bringt keine Preise mit
+    claude-sonnet-5-5: { input: 3.00, output: 15.00, cacheRead: 0.30 }
+    claude-haiku-5-5:  { input: 1.00, output: 5.00 }
+```
+
+- **Erfassen:** Jeder Aufruf meldet `usage` an den Lauf. Die Summe je Lauf, gegliedert nach Connection und Modell
+  (`calls`, Token, `cost` falls Preise bekannt), steht in der Historie (Feld in `runs.data`, keine neue Tabelle) und
+  damit in `runnel runs --json` und `GET /runs/{id}`. Kind-Läufe (Werkzeuge eines Agenten, `core.run-workflow`)
+  zählen beim Kind und zusätzlich in der Summe des obersten Laufs (`usageTotal`).
+- **Metriken** (`/metrics`, S43b): `runnel_ai_requests_total{connection,model,status}`,
+  `runnel_ai_tokens_total{connection,model,kind="input|output|cache_read|cache_write"}`. Kosten nicht als Metrik
+  (Preise sind Konfiguration, nicht Messung).
+- **Preise:** Kein eingebauter Preiskatalog – Preise ändern sich und hängen am Vertrag. Ohne `prices` gibt es Token,
+  aber kein `cost`. Ein Modell ohne Eintrag in `prices` hat `cost` leer.
+- **Rate-Limit** (`maxRequestsPerMinute`, `maxTokensPerMinute`): gilt je Connection **im Prozess** (Server mit
+  Triggern und Editor teilen es; ein separates `runnel run` hat ein eigenes). Ist die Grenze erreicht, **wartet** der
+  Aufruf (Log: `waiting 12s for rate limit of connection claude`), höchstens bis zu seinem Zeitlimit. Token je Minute
+  werden mit der Schätzung „Zeichen / 4“ vorab reserviert und nach der Antwort korrigiert.
+- **Budget** (`maxTokensPerRun`): Summe über den obersten Lauf samt Kind-Läufen; ein Aufruf, der es überschreiten
+  würde, scheitert vorab. Budget je Tag oder Monat **nicht** in 1.2 (bräuchte Abfragen über die Historie; Idee).
+- **Editor:** Zeile „AI usage“ in den Lauf-Details. Mehr als eine Zeile (Tabelle je Modell) nur nach Mockup (in E50a).
+
+Prüfen: Summen über mehrere Aufrufe und Kind-Läufe; Rate-Limit mit steuerbarer Uhr im Test; Budget; Metriken in
+Golden-Ausgabe von `/metrics`.
+
+### S53: MCP-Server über stdio
+
+Issue [#494](https://github.com/runnelhq/runnel/issues/494). ADR: „MCP“ (gemeinsam mit S144, S145, S151).
+
+Ein KI-Assistent (Claude Desktop, Claude Code, andere MCP-Clients) startet `runnel mcp` als Prozess und ruft
+Workflows des Projekts als Werkzeuge auf.
+
+**Auswahl der Werkzeuge – Vorschlag: Trigger-Typ `mcp`.** Kein Workflow ist ohne ausdrückliche Freigabe sichtbar: Ein
+Assistent soll nicht jeden Workflow starten können, nur weil er im Projekt liegt. Ein MCP-Aufruf ist fachlich ein
+Start von außen – wie ein HTTP-Trigger. Ein Trigger bringt mit, was gebraucht wird: `environment`, `enabled`,
+Neuladen, Prüfung in `runnel validate`, Anzeige in `runnel triggers`, und für S151 Listener, TLS und Token.
+
+```yaml
+# triggers/assistant.trigger.yaml – Name assistant
+kind: Trigger
+apiVersion: runnel/v1
+type: mcp
+environment: prod
+with:
+  tools:
+    - workflow: lookup-customer
+    - workflow: create-offer
+      name: create_offer             # Name des Tools; Standard: Name des Workflows
+      description: Creates an offer in the ERP and returns its number
+      readOnly: false                # Hinweis an den Client (MCP-Annotation); Standard false
+    - workflow: order-status
+      readOnly: true
+```
+
+```text
+runnel mcp C:\projekte\erp --trigger assistant
+claude mcp add erp -- runnel mcp C:\projekte\erp --trigger assistant
+```
+
+- Ein Trigger vom Typ `mcp` nennt keine einzelne `workflow:` oben, sondern `with.tools` – eine Ausnahme der
+  Trigger-Regel „genau ein Ziel“, die die ADR festhält. **Alternative:** eigene Dateiart `<name>.mcp.yaml`
+  (`kind: McpServer`) – sauberer getrennt, aber ein neuer `kind` mit allem, was dazugehört (ADR 0032, Editor, Schema).
+- **Ohne `--trigger`** nimmt `runnel mcp` den einzigen Trigger vom Typ `mcp`; bei keinem oder mehreren ein Fehler.
+- **Schema eines Tools** aus den `parameters` des Workflows: `description` des Workflows bzw. des Eintrags,
+  Parameter mit `description`, `enum`, `default`; `required`, wenn ein Parameter keinen Standardwert hat. Typen:
+  `string` → `string`, `int` → `integer`, `float` → `number`, `decimal` → `number` (auch als Text angenommen, damit
+  nichts gerundet wird), `bool` → `boolean`, `date` → `string` mit `format: date`, `datetime` → `string` mit
+  `format: date-time`, `json` → ohne Typ. Workflows mit Parametern ohne Beschreibung: Warnung in `runnel validate`
+  (ein Modell braucht sie).
+- **Ergebnis:** `outputs` als `structuredContent` mit `outputSchema` aus den Outputs, dazu als Text (JSON) für ältere
+  Clients. Ein fehlgeschlagener Lauf ist **kein** Protokollfehler, sondern `isError: true` mit dem maskierten
+  Fehlertext (`run.lastError`) – so kann das Modell reagieren.
+- **Fortschritt:** Log-Zeilen des Laufs als `notifications/progress` (wenn der Client ein `progressToken` sendet) bzw.
+  `notifications/message`; begrenzt auf 10 je Sekunde.
+- **Abbruch:** `notifications/cancelled` bricht den Lauf ab.
+- **Läufe** wie sonst: Historie mit Auslöser `mcp:<trigger>`, `settings.maxConcurrentRuns`, Zeitlimits,
+  Fehler-Workflow, Plugins nur mit Freigabe, Secrets aus der Quelle des Benutzers, der `runnel mcp` startet.
+- **stdout** gehört dem Protokoll; Log auf stderr (die Clients zeigen es an).
+- **Nur Tools:** Resources, Prompts und Sampling bietet `runnel mcp` nicht an. Pipelines und zusammengesetzte Actions
+  als Tools **später** (ADR 0034 lässt das offen); der Eintrag `tools` ist dafür erweiterbar (`pipeline:`, `action:`).
+- **Umsetzung:** Paket `internal/mcp` (Server und später Client) auf `internal/jsonrpc`; Befehl in
+  `internal/cli/mcp.go`.
+
+Prüfen: MCP Inspector gegen `examples/hello` mit einem neuen Trigger `assistant.trigger.yaml`; Claude Code ruft
+`answer` auf; Transkripte (initialize, tools/list, tools/call ok/Fehler, cancel) als Golden-Dateien.
+
+### S144: MCP-Client
+
+Issue [#830](https://github.com/runnelhq/runnel/issues/830).
+
+```yaml
+# connections/github.connection.yaml
+type: mcp
+with:
+  transport: stdio
+  command: npx
+  args: ["-y", "@modelcontextprotocol/server-github@2026.12.1"]
+  env:
+    GITHUB_PERSONAL_ACCESS_TOKEN: ${secret:github-token}
+  timeout: 5m
+```
+
+```yaml
+# connections/tickets.connection.yaml
+type: mcp
+with:
+  transport: http
+  url: https://mcp.tickets.example.com/mcp
+  auth: bearer
+  token: ${secret:tickets-token}
+```
+
+```yaml
+- id: issues
+  type: mcp.call-tool
+  with:
+    connection: github
+    tool: search_issues
+    arguments:
+      q: "repo:acme/erp is:open label:bug"
+```
+
+- **Ergebnis:** `text` (Textteile zusammengefügt), `json` (`structuredContent`, falls geliefert), `content` (alle
+  Teile, Binärdaten ohne Inhalt nur mit Typ und Größe). `isError: true` lässt die Action scheitern, mit dem Text als
+  Grund.
+- **Prozess (stdio):** je Lauf und Connection ein Prozess, beim ersten Gebrauch gestartet, am Ende des Laufs beendet –
+  wie Plugins (ADR 0019), mit Prozessbaum über `internal/proc`. stderr als Log-Zeilen (begrenzt).
+- **Keine Freigabe nötig** – wie bei `shell.run` gilt: wer Projektdateien schreiben darf, darf Programme starten
+  (ADR 0023). **Vorschlag:** `runnel validate` warnt bei `npx`/`uvx`/`pipx run` ohne feste Version des Pakets, weil
+  sonst bei jedem Lauf beliebiger neuer Code geladen werden kann.
+- **HTTP:** Streamable HTTP; `auth: none | bearer | oauth2` (Client Credentials wie bei `http`); Token nur an den Host
+  von `url`.
+- **Nicht unterstützt** (abgelehnt mit klarer Meldung): Sampling (ein fremder Server darf nicht unser Modell auf unsere
+  Kosten nutzen), Elicitation, Roots. Resources und Prompts später nach Bedarf.
+- **Prüfen ohne Code:** `runnel validate` startet keinen Server; die Argumente prüft erst der Lauf gegen
+  `inputSchema`. „Test connection“ (ausdrücklich) startet den Server und listet die Tools.
+
+Prüfen: Test-Server in Go für stdio und HTTP; Tests für `isError`, Zeitlimit, Abbruch mitten im Aufruf, zu große
+Antwort, abgestürzten Prozess, Secret aus `env` in der Ausgabe (maskiert).
+
+### S145: MCP-Server als Plugin-Quelle
+
+Issue [#831](https://github.com/runnelhq/runnel/issues/831).
+
+Die Tools einer MCP-Connection erscheinen als Action-Typen `mcp-<connection>.<tool>` (ADR 0013), mit Formular aus dem
+`inputSchema`:
+
+```yaml
+- id: issues
+  type: mcp-github.search-issues
+  with:
+    q: "repo:acme/erp is:open label:bug"
+```
+
+- **Woher kennt Runnel die Tools, ohne den Server zu starten?** **Vorschlag:** Zwischenspeicher im Datenordner (nicht
+  im Projekt, wie die Freigaben der Plugins), geschrieben nur auf ausdrücklichen Wunsch: „Load tools“ an der
+  Connection im Editor oder `runnel mcp tools <connection> [projekt]`. Öffnen, Prüfen und Katalog lesen nur den
+  Zwischenspeicher. Fehlt er, meldet `runnel validate` eine **Warnung** (`tools of connection github are not loaded;
+  run runnel mcp tools github`), und der Lauf prüft gegen die Liste, die der Server dann liefert.
+- **Positivliste** `tools: [search_issues, get_issue]` in der Connection (optional): nur diese werden zu Typen.
+- **Namen:** Tool-Namen werden zu Typnamen (klein, `_` und Leerzeichen → `-`); zwei Tools mit demselben Typnamen sind
+  ein Fehler. `mcp-<connection>` folgt den Regeln für Namensräume; der Name der Connection muss dazu passen.
+- `mcp-<connection>.*` ist gleichwertig zu `mcp.call-tool` und nur eine bequemere Form.
+
+Prüfen: Test-Server aus S144; Katalog, Formular-Schema, Prüfung der Argumente, veralteter Zwischenspeicher (Tool
+entfernt → Fehler im Lauf mit Hinweis auf „Load tools“).
+
+### S146: Agenten (`ai.agent`)
+
+Issue [#832](https://github.com/runnelhq/runnel/issues/832). ADR: „Agenten“ (präzisiert ADR 0012, Abschnitte 1, 5, 6).
+
+```yaml
+- id: support
+  type: ai.agent
+  with:
+    connection: claude
+    system: |
+      You answer questions of the sales team about orders and customers.
+      Use the tools. If you cannot find something, say so.
+    prompt: "{{ params.QUESTION }}"
+    tools:
+      - workflow: lookup-customer          # Werkzeug = Workflow (Parameter → Schema, Outputs → Ergebnis)
+      - workflow: order-status
+        description: Status and delivery date of an order by its number
+      - action: project.create-ticket      # zusammengesetzte Action
+        with: { queue: sales }             # feste Werte, für das Modell unsichtbar
+        maxCalls: 1
+        approve: true                      # Freigabe vor dem Aufruf (S149)
+      - mcp: tickets                       # MCP-Connection
+        tools: [search_tickets]            # Positivliste innerhalb des Servers (Pflicht)
+    maxSteps: 10
+    schema:                                # optional, wie ai.chat
+      type: object
+      properties: { answer: { type: string }, sources: { type: array, items: { type: string } } }
+      required: [answer]
+```
+
+**Ablauf:** Runnel sendet Prompt und Werkzeugliste an das Modell. Fordert das Modell Werkzeuge an, führt Runnel sie
+aus und gibt die Ergebnisse zurück; das wiederholt sich, bis das Modell ohne Werkzeugaufruf antwortet oder `maxSteps`
+erreicht ist. Die Schleife liegt **in der Action** (ADR 0012); der Workflow-Graph sieht einen Schritt.
+
+**Werkzeuge** (Positivliste, nichts implizit):
+
+| Art | Schema für das Modell | Ausführung |
+|---|---|---|
+| `workflow: <name>` | aus `parameters` (wie S53) | Kind-Lauf wie `core.run-workflow`, Ergebnis = Outputs |
+| `action: project.<name>` | aus dem Kopf der zusammengesetzten Action, ohne die Felder unter `with` | wie ein Aufruf der Action |
+| `mcp: <connection>` + `tools` | `inputSchema` des Servers | wie `mcp.call-tool` |
+
+- **Eingebaute Actions nicht direkt** (Vorschlag): `file.delete` oder `shell.run` mit vom Modell gewählten Argumenten
+  wären zu weit. Wer sie braucht, baut einen Workflow oder eine zusammengesetzte Action mit engem Vertrag – das ist die
+  eigentliche Leitplanke. Plugin-Actions ebenso.
+- Je Werkzeug: `name` (Standard aus dem Ziel), `description` (Standard aus dem Ziel; ohne Beschreibung Warnung),
+  feste Werte (`with` bzw. `params`), `maxCalls`, `approve` (S149).
+- **Mehrere Werkzeugaufrufe in einer Antwort** werden nacheinander ausgeführt (Vorschlag für 1.2; parallel später als
+  Option).
+- **Fehler eines Werkzeugs** (Lauf gescheitert, `isError`) gehen als Fehlerergebnis an das Modell zurück; der Agent
+  scheitert nicht daran. Der Agent scheitert bei: Fehler des Anbieters, `maxSteps` erreicht (`agent stopped after 10
+  steps without an answer`), Budget, Schema verletzt, Abbruch.
+- **Ergebnis** `result.output`: `text`, `json` (mit `schema`), `steps` (je Schritt Werkzeug, Argumente maskiert,
+  Status, Dauer, Lauf-ID des Kind-Laufs), `usage` (Summe), `stopReason`, `messages` (Verlauf für eine Fortsetzung, z. B.
+  im Chat, S150).
+- **Kind-Läufe** erscheinen in der Historie mit `parent_id`; die Aufruftiefe (Agent → Workflow → Agent …) ist wie bei
+  `core.run-workflow` auf 10 begrenzt.
+- **Schrittdaten im Editor:** Verlauf Modell → Werkzeug → Ergebnis je Schritt (wie die inneren Schritte
+  zusammengesetzter Actions, E44b4a).
+
+**Leitplanken** (ADR 0012, Abschnitt 6, konkretisiert):
+
+- Positivliste wie oben; MCP-Tools nur mit Liste (kein „alle Tools des Servers“).
+- Ergebnisse von Werkzeugen werden **maskiert und gekürzt**, bevor sie an das Modell gehen (Ü3, Ü5).
+- **Prompt-Injection:** Inhalte aus Mails, Webseiten oder Tickets können Anweisungen enthalten. Runnel kann das nicht
+  erkennen; es begrenzt den Schaden: nur gelistete Werkzeuge, feste Werte, `maxCalls`, `approve` für Werkzeuge mit
+  Außenwirkung, Budget. Eintrag im Bedrohungsmodell; die Doku empfiehlt `approve` für alles, was schreibt oder sendet.
+- **Vorschlag:** Hinweis (kein Fehler) in `runnel validate`, wenn ein Werkzeug mit Außenwirkung (`reach`) ohne
+  `approve` und ohne `maxCalls` freigegeben ist.
+
+Prüfen: Testdouble des Anbieters mit vorher festgelegter Folge von Werkzeugaufrufen; Tests für Positivliste (Modell
+fordert unbekanntes Werkzeug an → Fehlerergebnis an das Modell), feste Werte, `maxCalls`, `maxSteps`, Fehler eines
+Werkzeugs, Budget, Abbruch während eines Kind-Laufs; Beispiel unter `examples/ai/`.
+
+### E50: Agenten und Werkzeuge im Editor
+
+Issues [#833](https://github.com/runnelhq/runnel/issues/833) (Mockup), [#834](https://github.com/runnelhq/runnel/issues/834).
+
+ADR 0012 sieht einen Link-Typ `tool` vor. Das Mockup soll zwei Wege vergleichen:
+
+| | A: Werkzeuge am Knoten | B: Link-Typ `tool` |
+|---|---|---|
+| Darstellung | Agent-Knoten mit Chips für seine Werkzeuge; Klick öffnet das Ziel | Werkzeuge als eigene Knoten auf der Canvas, mit gestricheltem Link zum Agenten |
+| Format | unverändert (`with.tools`) | Erweiterung von `runnel/v1`: Knoten, die nur über `tool`-Links laufen; Prüfung, Layout, Kopieren, `yamledit` |
+| Aufwand | Editor | Format, Engine-Prüfung, Editor |
+
+**Vorschlag:** A für 1.2. B nur, wenn sich im Mockup zeigt, dass Werkzeuge mit festen Werten auf der Canvas deutlich
+verständlicher sind. Weitere Inhalte des Mockups: Formular von `ai.agent` und `ai.chat` (Werkzeuge hinzufügen, Schema
+der Ausgabe bauen), Verlauf eines Agenten in den Schrittdaten, Zeile „AI usage“ im Lauf (S143).
+
+### S147: Text zerlegen und Embeddings
+
+Issue [#835](https://github.com/runnelhq/runnel/issues/835).
+
+```yaml
+transforms:
+  - id: docs
+    type: file.list
+    with: { folder: handbook, pattern: "*.md", content: text }   # content: neu, siehe unten
+  - id: chunks
+    type: ai.chunk
+    with:
+      field: content
+      size: 1500                       # Zeichen
+      overlap: 200
+  - id: vectors
+    type: ai.embed
+    with:
+      connection: local-llm            # openai oder ollama
+      model: nomic-embed-text
+      field: chunk
+      as: embedding
+  - id: save
+    type: db.upsert
+    with: { connection: knowledge, table: chunks, keys: [path, chunkIndex] }
+```
+
+- **`ai.chunk`** (`reach: inside`, ohne Netz): zerlegt nach Zeichen, mit Vorrang für Grenzen an Absätzen, dann Sätzen,
+  dann Wörtern; `size` und `overlap` in Zeichen (kein Tokenizer als Abhängigkeit). Je Abschnitt ein Datensatz mit
+  allen Feldern der Eingabe plus `chunk`, `chunkIndex`, `chunkCount`; leerer Text ergibt keinen Datensatz.
+  Zeilenenden werden auf `\n` vereinheitlicht.
+- **`ai.embed`** als Transform: Anfragen in Gruppen (`batchSize`, Standard 64), Feld als Liste von Zahlen (Typ `json`);
+  `dimensions` optional (wenn das Modell es kann). Eine Connection vom Typ `anthropic` ist beim Prüfen ein Fehler
+  (Anthropic bietet keine Embeddings; Voyage und andere über `openai`-kompatible Adressen).
+- **`ai.embed` als Action** für einen einzelnen Text, z. B. die Frage beim Suchen (S148): `result.output.embedding`.
+- Verbrauch und Grenzen nach S143.
+- **Woher kommt der Text?** Aus Feldern von Datenbanken, CSV, JSON, Excel oder XML geht es heute. Ganze Textdateien
+  als Datensatz liest kein Transform: **Vorschlag** als Teil von S147 eine Option `content: text` an `file.list`
+  (Transform), die den Inhalt mit Erkennung der Kodierung (`internal/textenc`) in das Feld `content` liest, höchstens
+  10 MiB je Datei. **PDF und Word** nicht – das wäre ein eigener Schritt außerhalb von KI (Idee, siehe unten).
+
+Prüfen: Golden-Tests für `ai.chunk` (Grenzen, Überlappung, Unicode, CRLF), Benchmark je Datensatz; Testdouble für
+Embeddings mit Gruppen und Teilfehlern.
+
+### S148: Vektoren speichern und suchen
+
+Issue [#836](https://github.com/runnelhq/runnel/issues/836).
+
+**Vorschlag: keine eigenen Vektor-Bausteine im Kern.** Die vorhandenen Datenbank-Bausteine reichen, wenn sie eine
+Liste von Zahlen in eine Vektor-Spalte schreiben können:
+
+- **PostgreSQL mit pgvector:** `db.table-output` und `db.upsert` erkennen Spalten vom Typ `vector` und schreiben eine
+  Liste von Zahlen als Vektor. Falsche Länge meldet die Datenbank; Runnel ergänzt den Feldnamen.
+- **SQL Server 2025** hat den Typ `VECTOR` – gleiches Vorgehen.
+- **SQLite:** nicht (die Erweiterung `sqlite-vec` ist mit dem reinen Go-Treiber nicht verfügbar).
+- **Parameter:** Eine Liste von Zahlen als Parameter `@name` übergibt Runnel bei PostgreSQL und SQL Server als
+  Vektor-Text (`[0.12,-0.4,…]`), den `CAST(@q AS vector)` bzw. `CAST(@q AS VECTOR(768))` umwandelt.
+- **Suchen:** mit SQL der Datenbank in `db.query` bzw. `db.lookup`:
+
+```yaml
+- id: question-vector
+  type: ai.embed
+  with: { connection: local-llm, model: nomic-embed-text, text: "{{ params.QUESTION }}" }
+- id: search
+  type: db.query
+  with:
+    connection: knowledge
+    sql: |
+      SELECT path, chunk FROM chunks
+      ORDER BY embedding <=> CAST(@q AS vector) LIMIT 5
+    params: { q: "{{ results['question-vector'].output.embedding }}" }
+- id: answer
+  type: ai.chat
+  with:
+    connection: claude
+    system: Answer only from the given excerpts and name the files.
+    prompt: |
+      Question: {{ params.QUESTION }}
+      Excerpts:
+      {{ join(map(results.search.output.rows, #.path + ":\n" + #.chunk), "\n---\n") }}
+```
+
+- **Als Werkzeug:** Derselbe Ablauf ohne `answer` als Workflow `search-docs` ist ein Werkzeug für `ai.agent`.
+- **Qdrant** und andere Vektor-Datenbanken als **offizielles Plugin** (Eintrag in [PLUGINS-ROADMAP.md](PLUGINS-ROADMAP.md),
+  wenn der Schritt beginnt) – „Tiefe vor Breite“.
+- **Beispiel** `examples/ai/rag/`: Pipeline „Handbuch indizieren“, Workflow „Frage beantworten“, Workflow
+  `search-docs` als Werkzeug; in der CI nur `runnel validate`.
+
+Prüfen: PostgreSQL mit pgvector als Container in der CI (Schreiben, Upsert, Suche, falsche Dimension); SQL Server,
+soweit in der CI verfügbar.
+
+### S149: Freigaben
+
+Issue [#837](https://github.com/runnelhq/runnel/issues/837). ADR: gemeinsam mit [#591](https://github.com/runnelhq/runnel/issues/591)
+(`core.wait-for`), abgestimmt mit [#475](https://github.com/runnelhq/runnel/issues/475) (Resume).
+
+`core.approval` (ADR 0012) und `core.wait-for` (#591) sind derselbe Mechanismus mit verschiedenen Antwortwegen: Ein Lauf
+wartet, bis jemand antwortet oder die Zeit abläuft. **Vorschlag:** eine ADR „Warten auf Antwort“ für beide; ein Status
+`waiting` für Läufe und Actions; eine Tabelle wartender Antworten in der Historie.
+
+```yaml
+- id: confirm
+  type: core.approval
+  with:
+    message: "Credit note of {{ results.calc.output.amount }} EUR for {{ params.CUSTOMER }}?"
+    timeout: 8h
+    onTimeout: reject                # reject (Standard) | approve
+links:
+  - { from: confirm, to: book,   when: success }   # freigegeben
+  - { from: confirm, to: notify, when: failure }   # abgelehnt oder abgelaufen
+```
+
+- **Antworten:** Editor (Liste wartender Läufe mit „Approve“/„Reject“ und Kommentar; Mockup nötig), CLI
+  `runnel runs approve <lauf> <action> [--comment]` bzw. `reject`, API `POST /runs/{id}/approvals/{action}`.
+  `core.wait-for` aus #591 ergänzt später den Weg über einen Link mit Token (Mail).
+- **Ergebnis:** `approved`, `comment`, `answeredAt`, `client` (IP, Rechnername, User-Agent nach ADR 0005 – es gibt
+  keine Benutzer).
+- **Im Agenten:** `approve: true` an einem Werkzeug erzeugt vor dem Aufruf dieselbe Freigabe mit Werkzeug und
+  Argumenten (maskiert). Eine Ablehnung geht mit Kommentar an das Modell zurück („rejected by approver: …“).
+- **Neustart:** Stufe 1 (ohne Resume) – ein wartender Lauf endet beim Beenden des Servers als abgebrochen mit klarer
+  Meldung; Zeitlimit höchstens 24 h. Stufe 2 mit Resume (#475): Lauf übersteht den Neustart, längere Zeitlimits. Die ADR
+  entscheidet, ob 1.2 mit Stufe 1 startet.
+- **Grenzen:** Zeitlimit Pflicht; höchstens 100 wartende Läufe je Projekt; ein wartender Lauf zählt gegen
+  `maxConcurrentRuns` (sonst laufen beliebig viele auf); im Netzbetrieb (S40b) nur mit Zugangsschlüssel.
+- Läufe aus `runnel run` (ohne Server) können nicht warten: `core.approval` scheitert dort mit Hinweis, außer mit
+  `--approve-all` für Tests von Hand. `runnel test` nutzt Mocks.
+
+### S150: Chat-Trigger
+
+Issue [#838](https://github.com/runnelhq/runnel/issues/838). ADR: „Chat-Trigger und Gesprächsgedächtnis“.
+
+```yaml
+# triggers/sales-chat.trigger.yaml
+kind: Trigger
+apiVersion: runnel/v1
+type: chat
+workflow: sales-assistant
+with:
+  path: sales                        # POST /chat/sales auf dem Listener der HTTP-Trigger
+  auth: token
+  token: ${secret:sales-chat-token}
+  memory: 20                         # letzte 20 Nachrichten je Gespräch
+  memoryFor: 7d                      # Aufbewahrung nach der letzten Nachricht
+```
+
+```yaml
+# workflows/sales-assistant.workflow.yaml (Ausschnitt)
+parameters:
+  - { name: MESSAGE,  type: string }
+  - { name: HISTORY,  type: json }   # bisherige Nachrichten [{role, content}]
+  - { name: CONVERSATION, type: string }
+actions:
+  - id: agent
+    type: ai.agent
+    with:
+      connection: claude
+      messages: "{{ params.HISTORY }}"
+      prompt: "{{ params.MESSAGE }}"
+      tools: [ { workflow: order-status } ]
+      respond: stream                # Teile der Antwort sofort an den Aufrufer
+outputs:
+  - { name: ANSWER, value: "{{ results.agent.output.text }}" }
+```
+
+- **Protokoll:** `POST /chat/<path>` mit `{"conversation": "…", "message": "…"}` (ohne `conversation` beginnt ein
+  neues Gespräch). Antwort mit `Accept: text/event-stream` als Server-Sent Events (`start` mit Gesprächs-ID, `delta`,
+  `tool` (nur Name), `done`, `error`), sonst als JSON nach dem Ende. Ein eigenes, kleines Format statt einer Nachbildung
+  fremder Chat-APIs; die Doku zeigt einen Aufruf mit `curl -N` und eine minimale HTML-Seite.
+- **Gedächtnis:** Tabelle `conversations` in der SQLite-Datei des Projekts (ADR 0026): Nachricht des Benutzers und
+  Output `ANSWER` werden nach **erfolgreichem** Lauf angehängt. Der Workflow bekommt die letzten `memory` Nachrichten
+  in `HISTORY`. Aufräumen nach `memoryFor` mit der Retention der Historie. Bezug zu #579 (Zustand zwischen Läufen):
+  getrennt halten, aber dieselbe Datei.
+- **Streaming:** `respond: stream` an `ai.chat`/`ai.agent` schickt Teile an den wartenden Aufrufer – eine Erweiterung
+  von `ExecContext.Respond` (heute eine Antwort, S38b1) um einen Strom. Ohne wartenden Aufrufer ohne Wirkung.
+- **Editor:** Test-Chat am Trigger (Mockup nötig); ein gehostetes Chat-Fenster für Endanwender ist **nicht** Teil von
+  1.2 (Idee).
+- **Sicherheit** wie HTTP-Trigger (ADR 0018): eigener Listener, TLS im Netz, Token oder HMAC, Body-Grenze (64 KiB je
+  Nachricht), gleichzeitige Läufe; Gesprächs-IDs zufällig mit 128 Bit, gebunden an den Trigger; Grenzen für Gespräche
+  je Trigger (10.000) und Nachrichten je Gespräch (`memory`); Inhalte der Gespräche sind personenbezogene Daten
+  (Aufbewahrung, Löschen per CLI `runnel conversations delete`). Tests für 401, 413, 429, falsche Gesprächs-ID.
+
+### S151: MCP-Server über HTTP
+
+Issue [#839](https://github.com/runnelhq/runnel/issues/839).
+
+- Derselbe Trigger vom Typ `mcp` (S53) wird von `runnel serve` über **Streamable HTTP** auf dem Listener der
+  HTTP-Trigger angeboten: `POST/GET /mcp/<trigger>`; über stdio weiter mit `runnel mcp`.
+- **Anmeldung:** `auth: token` (Bearer, zeitkonstant verglichen) – Pflicht außer auf Loopback mit ausdrücklichem
+  `auth: none`. OAuth nach der MCP-Spezifikation (Runnel als Resource Server, Anmeldung bei Entra ID o. ä.) als eigener
+  Teilschritt S151b, nur bei Bedarf.
+- **Sitzungen** (`Mcp-Session-Id`): zufällig, im Speicher, höchstens 100 je Trigger, Ablauf nach 30 Minuten ohne
+  Anfrage; Fortschritt über SSE.
+- **Schutz:** Prüfung von `Origin` (DNS-Rebinding, wie beim Editor), TLS im Netz, Body-Grenze 1 MiB, gleichzeitige
+  Läufe. Tests für 401, 403 (fremder `Origin`), 413, 429, abgelaufene Sitzung.
+
+---
+
+## ADRs
+
+Nummern vergibt der Maintainer bei der Abstimmung (AGENTS.md). Vorgeschlagene Bündelung:
+
+| ADR | Inhalt | Schritte |
+|---|---|---|
+| Modell-Anbieter und Sprachmodelle | Ü1–Ü8, Connection-Typen, eigene Clients, `ai.chat`, Verbrauch | S140–S143, S147 |
+| MCP | Auswahl der Tools (Trigger-Typ `mcp`), Typen, Client, Zwischenspeicher der Tools, HTTP, eigene Umsetzung oder SDK | S53, S144, S145, S151 |
+| Agenten | Werkzeuge, Ablauf, Leitplanken, Darstellung (nach Mockup E50a) | S146, E50 |
+| Warten auf Antwort | Status `waiting`, `core.approval`, `core.wait-for`, Verhältnis zu Resume | S149, #591, #475 |
+| Chat-Trigger und Gesprächsgedächtnis | Trigger-Typ `chat`, Protokoll, Speicher, Streaming | S150 |
+
+S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Bausteinen).
+
+## Reihenfolge
+
+1. **Sprachmodelle:** ADR → S140 → S141 → S143 → S142. Liefert den größten Nutzen allein (Klassifizieren,
+   Extrahieren) und die Grundlage für alles Weitere.
+2. **MCP:** ADR → S53 → S144 → S145. S53 braucht nur Vorhandenes und kann parallel zu 1 laufen.
+3. **Agenten:** ADR → S146 → E50a → E50b. Braucht 1, für MCP-Werkzeuge auch S144.
+4. **RAG:** S147 → S148.
+5. **Freigaben:** gemeinsame ADR mit #591 → S149. Nötig, bevor Agenten mit Außenwirkung empfohlen werden.
+6. **Chat und Netz:** ADR → S150; S151. Neue Angriffsfläche im Netz, deshalb zuletzt.
+
+## Nicht Teil von 1.2 (Ideen)
+
+- **KI im Editor:** Workflow oder Pipeline aus einer Beschreibung erzeugen; ein Modell nutzt `runnel catalog --json`,
+  `runnel schema` und `runnel validate` zur Selbstkorrektur (ADR 0012 nennt das als Stärke des Formats).
+- Bilder, PDF und andere Dateien als Eingabe von `ai.chat`.
+- Text aus PDF und Word lesen (Quelle für RAG) – eigener Schritt außerhalb von KI.
+- Batch-APIs der Anbieter für große Datenmengen (S142).
+- Budget je Tag oder Monat über die Historie (S143).
+- Gehostetes Chat-Fenster für Endanwender (S150).
+- Pipelines und zusammengesetzte Actions als MCP-Tools (S53).
+- Resources und Prompts von MCP-Servern (S144).
+- Bewertung von Prompts mit Testdaten (`runnel test` mit Toleranz für Text, „LLM als Richter“).
+
+## Verlauf
+
+- 2026-12-21: Entwurf. #522 in Sub-Issues geteilt (#826–#839, dazu #494), Milestone 1.2 mit Reihenfolge; die
+  bisherigen Themen von 1.2 sind nach 1.1 verschoben.

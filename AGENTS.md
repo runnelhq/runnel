@@ -90,7 +90,7 @@ Die Pakete bilden Schichten; ein Paket importiert nur Pakete seiner oder einer t
 | `internal/transforms/` | eingebaute Transforms: `transforms.go` (`Builtin()`), Aufbau wie `internal/actions/` |
 | `web/` | Editor (React, Vite, TypeScript, Tailwind); Anleitung `docs/dev/EDITOR.md` |
 | `examples/` | Beispiele, in Tests mitgeprüft |
-| `docs/` | Konzept, Roadmap (dazu `PLUGINS-ROADMAP.md` für offizielle Plugins und SDKs, `ZUSAMMENGESETZTE-BAUSTEINE.md` für das Konzept der zusammengesetzten Bausteine), ADRs, Testplan, Langzeittest als Windows-Dienst (`LANGZEITTEST.md`), Bedrohungsmodell (`BEDROHUNGSMODELL.md`), Entwickleranleitungen (`docs/dev/`) |
+| `docs/` | Konzept, Roadmap (dazu `PLUGINS-ROADMAP.md` für offizielle Plugins und SDKs, `ZUSAMMENGESETZTE-BAUSTEINE.md` für das Konzept der zusammengesetzten Bausteine, `KI-FUNKTIONEN.md` für die KI-Funktionen in 1.2), ADRs, Testplan, Langzeittest als Windows-Dienst (`LANGZEITTEST.md`), Bedrohungsmodell (`BEDROHUNGSMODELL.md`), Entwickleranleitungen (`docs/dev/`) |
 
 ## Konventionen
 

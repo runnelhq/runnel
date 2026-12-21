@@ -280,7 +280,7 @@ Details: [ADR 0008](adr/0008-ausfuehrungsvarianten.md).
 
 ### 2.9 KI-Funktionen
 
-Details: [ADR 0012](adr/0012-ki-faehigkeit.md).
+Details: [ADR 0012](adr/0012-ki-faehigkeit.md); ausgearbeitet für 1.2 in [KI-FUNKTIONEN.md](KI-FUNKTIONEN.md).
 
 | Baustein | Umsetzung |
 |---|---|
