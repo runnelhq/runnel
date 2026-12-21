@@ -81,18 +81,20 @@ func Workflow(w *model.Workflow, diags model.Errors, c WorkflowCheck) (model.Err
 }
 
 // Pipeline checks a pipeline beyond its fields and graph, like before a run: the
-// types, configurations and fields of its transforms (ADR 0007), only if diags (the
-// problems found so far) has no errors and registry is set. The result is sorted.
-func Pipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registry, project *model.Project) model.Errors {
+// types, configurations and fields of its transforms (ADR 0007) and its mappings (ADR
+// 0021), only if diags (the problems found so far) has no errors and registry is set.
+// file is the pipeline file on disk, to find mappings calling it. The result is sorted.
+func Pipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registry, project *model.Project, file string) model.Errors {
+	var blocks *model.Blocks
 	if project != nil {
 		registry = WithPluginTransforms(registry, project.Dir) // transforms of plugins (S50a)
+		blocks = project.Blocks
 	}
 	diags = append(diags, p.CheckSecrets(TransformSecretField(registry), nil)...)
 	diags = append(diags, p.CheckSQL(TransformSQLField(registry))...)
 	diags = append(diags, p.CheckScript(TransformScriptField(registry))...)
 	if project != nil {
 		diags = append(diags, checkConnectionRefs(PipelineSteps(p, registry), project)...)
-		blocks := project.Blocks
 		if blocks == nil {
 			blocks = Blocks(project.Dir, "")
 		}
@@ -100,7 +102,10 @@ func Pipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registr
 	}
 	diags = append(diags, DeprecatedInPipeline(p, registry)...)
 	if !diags.HasErrors() && registry != nil {
-		diags = append(diags, pipeline.Check(p, pipeline.Options{Registry: registry})...)
+		if blocks == nil {
+			blocks = Blocks("", file)
+		}
+		diags = append(diags, pipeline.Check(p, pipeline.Options{Registry: registry, Mappings: Mappings(blocks, registry, CallerOf(file))})...)
 	}
 	diags.Sort()
 	return diags

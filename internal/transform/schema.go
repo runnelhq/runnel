@@ -31,7 +31,13 @@ type InitContext struct {
 	Info *record.Schema
 	// Inputs are the schemas of the incoming data and error links by the id of the
 	// transform they come from (S23c), for transforms with NamedInputs.
-	Inputs   map[string]record.Schema
+	Inputs map[string]record.Schema
+	// Caller is the schema of the records the caller of the run passes in, for
+	// core.from-result: that of a mapping (ADR 0021); nil when it is not known.
+	Caller *record.Schema
+	// Mappings prepares the pipelines of mappings (core.run-pipeline); nil where they
+	// cannot be prepared, e.g. in the schemas of a test.
+	Mappings Mappings
 	problems []Problem
 }
 

@@ -63,6 +63,11 @@ type PipelineSpec struct {
 
 	// blocks: see Spec.blocks (the project of a called pipeline).
 	blocks *model.Blocks
+	// chain are the pipelines of the mappings that lead to this one, itself last (ADR
+	// 0021); nil for a pipeline not run as a mapping.
+	chain []check.Caller
+	// callerSchema is the schema of the records a mapping passes in (ADR 0021).
+	callerSchema *record.Schema
 }
 
 // PreparedPipeline is the result of Pipeline; it is also returned when it fails,
@@ -130,20 +135,22 @@ func Pipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 		return p, errs
 	}
 	p.Runner, err = pipeline.Prepare(run, pipeline.Options{
-		InputLimit:  opts.InputLimit,
-		SampleRows:  opts.SampleRows,
-		Registry:    spec.Registry,
-		Scope:       scope,
-		Mask:        mask,
-		Connections: conns,
-		Plugins:     pluginStreams(spec.ProjectDir, envName, mask),
-		Environment: envName,
-		Observer:    spec.Observer,
-		RunID:       spec.RunID,
-		Rows:        spec.Rows,
-		Respond:     spec.Respond,
-		Trigger:     triggerOf(spec.TriggerRun),
-		BaseDir:     BaseDir(spec.ProjectDir, cmp.Or(spec.File, spec.Name)),
+		InputLimit:   opts.InputLimit,
+		SampleRows:   opts.SampleRows,
+		Registry:     spec.Registry,
+		Scope:        scope,
+		Mask:         mask,
+		Connections:  conns,
+		Plugins:      pluginStreams(spec.ProjectDir, envName, mask),
+		Environment:  envName,
+		Observer:     spec.Observer,
+		RunID:        spec.RunID,
+		Rows:         spec.Rows,
+		CallerSchema: spec.callerSchema,
+		Mappings:     spec.mappings(envName),
+		Respond:      spec.Respond,
+		Trigger:      triggerOf(spec.TriggerRun),
+		BaseDir:      BaseDir(spec.ProjectDir, cmp.Or(spec.File, spec.Name)),
 	})
 	if err == nil {
 		// Warnings of the schemas, e.g. fields that are not known (ADR 0007).

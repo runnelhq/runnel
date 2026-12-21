@@ -176,7 +176,7 @@ func TestScriptTransform(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diags := check.Pipeline(p, nil, transforms.Builtin(), &model.Project{Dir: dir, SecretStore: "env"}); len(diags) > 0 {
+	if diags := check.Pipeline(p, nil, transforms.Builtin(), &model.Project{Dir: dir, SecretStore: "env"}, ""); len(diags) > 0 {
 		t.Fatalf("check: %v", diags)
 	}
 	res, logs, err := runScriptPipeline(t, dir, with)
@@ -235,7 +235,7 @@ func TestScriptTransformChecks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diags := check.Pipeline(p, nil, transforms.Builtin(), &model.Project{Dir: dir, SecretStore: "env"}); !strings.Contains(diags.Error(), "not allowed here") {
+	if diags := check.Pipeline(p, nil, transforms.Builtin(), &model.Project{Dir: dir, SecretStore: "env"}, ""); !strings.Contains(diags.Error(), "not allowed here") {
 		t.Errorf("deep secret: %v", diags)
 	}
 }

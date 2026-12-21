@@ -92,7 +92,8 @@ Seit ADR 0032 nennt `pipeline` den Namen (`clean-addresses`), siehe Nachtrag, Ab
   Unter-Pipeline läuft mit dem eingehenden Schema des Mappings als Schema von `core.from-result`. Damit melden
   Tippfehler in Feldnamen auch durch die Unter-Pipeline hindurch (ADR 0007).
 - **Zähler und Log:** Am Knoten stehen die Zähler des Mappings: gelesen, geschrieben. Das Log der Unter-Pipeline
-  erscheint mit Präfix `<mapping-id>/<transform>: `, wie bei Aufrufen aus Workflows.
+  erscheint mit Präfix `<mapping-id>/<transform>: `, wie bei Aufrufen aus Workflows (umgesetzt als `<pipeline>/<transform>: `
+  im Log des Mappings, siehe Nachtrag).
 
 ### 4. Pipeline-Executor: `core.pipeline-executor`
 
@@ -116,7 +117,8 @@ Wie in ADR 0008 (Abschnitt 3a), mit diesen Festlegungen:
 - **Verschachtelung:** höchstens 10 Ebenen (Mapping in Mapping in …). Ein Selbstaufruf ist ein Fehler, schon bei
   `validate`, wenn die Pfade fest sind.
 - **Feste Ziele** prüft `validate` vollständig: Datei, Parameter, genau ein `core.from-result` bei Mappings, Schema.
-  Dynamische Ziele (S25b) prüft der Lauf.
+  Dynamische Ziele (S25b) prüft der Lauf; das Mapping nennt seine Pipeline nur fest (siehe Nachtrag, Abschnitt
+  „Umsetzung des Mappings“).
 - **Executor:** Die Zahl der Läufe ist nur durch die Eingabe begrenzt. Jeder Lauf hat die Grenzen seiner Pipeline.
   `results` und `rows` liegen nicht im Speicher, sondern strömen weiter.
 
@@ -167,8 +169,8 @@ Die Schritte und ihre Nummern stehen in der Roadmap.
 
 ## Nachtrag (zusammengefasst 2026-12-20)
 
-Zusammengefasst aus den Nachträgen vom 2026-11-23 (S23b1, S23c), 2026-12-08 (ADR 0032) und 2026-12-20 (#789, S56);
-der Anlass steht je Abschnitt in Klammern.
+Zusammengefasst aus den Nachträgen vom 2026-11-23 (S23b1, S23c), 2026-12-08 (ADR 0032) und 2026-12-20 (#789, S56),
+ergänzt am 2026-12-21 um die Umsetzung des Mappings (S56); der Anlass steht je Abschnitt in Klammern.
 
 ### Info-Links (S23b1)
 
@@ -278,3 +280,29 @@ Abgestimmt mit dem Maintainer nach dem Vergleich mit Hop, dessen Simple Mapping 
   - eine Zuordnung `{ alt: neu }` statt der Liste: kürzer, aber anders als `core.select-fields` und ohne Platz für
     spätere Angaben je Feld;
   - deklarierte Felder mit Typ am Eingang der Unter-Pipeline: bleibt verworfen (siehe „Betrachtete Alternativen“).
+
+### Umsetzung des Mappings (S56)
+
+Präzisierungen bei der Umsetzung von Abschnitt 3 und 5 und des Abschnitts „Felder umbenennen“:
+
+- **Nur feste Namen:** Der Transform `core.run-pipeline` nennt seine Pipeline mit festem Namen; `${…}` und `{{ … }}`
+  in `pipeline` sind ein Fehler, `allowedTargets` gibt es am Mapping nicht. Abschnitt 5 („Dynamische Ziele prüft der
+  Lauf“) gilt damit nur für den Executor: Das Schema durch die Pipeline hindurch muss vor dem Lauf feststehen. In
+  `params` wird `${…}` aufgelöst; `{{ … }}` ist ein Fehler, denn es gibt keinen Datensatz, auf den es sich bezöge.
+- **Vorbereiten mit dem Aufrufer:** `Init` des Transforms bereitet die Pipeline über `InitContext.Mappings`
+  (`transform.Mappings`) mit dem Schema des Eingangs vor; Fehler darin (Datei, Parameter, Schema, genau ein
+  `core.from-result`, höchstens ein `core.to-result`, Selbstaufruf, Tiefe) stehen als ein Fehler am Feld `pipeline`.
+  `runnel validate` und der Editor nutzen dafür `check.Mappings` ohne Lauf, die Vorbereitung eines Laufs dieselbe
+  Prüfung (`check.FindMapping`) und bereitet die Pipeline zusätzlich zum Lauf vor (`internal/runs/prepare`). Die
+  Tiefe zählt die Pipelines unterhalb der äußeren: 10 Ebenen sind erlaubt, die elfte ist ein Fehler.
+- **Strom statt Listen:** Der Lauf als Mapping bekommt einen `transform.Stream` (`Runner.RunStream`):
+  `core.from-result` gibt dessen Batches weiter, `core.to-result` gibt jeden Datensatz an den Transform zurück, ohne
+  `maxRecords` und ohne Kopie, wenn danach kein Link folgt.
+- **Umbenennen:** `input` geschieht, wenn `core.from-result` den Datensatz übernimmt (`Stream.Received`), `output`,
+  wenn er das Mapping verlässt; beides am Datensatz selbst (`Record.Rename`). Benchmark (`BenchmarkRename`, zwei von
+  zehn Feldern): rund 190 ns je Datensatz ohne Speicher; `BenchmarkMapping` (100.000 Datensätze, kleine Puffer):
+  mit Mapping und Umbenennen so schnell wie dieselben Transforms direkt in der Pipeline (je rund 1 µs je Datensatz).
+- **Log:** Die Zeilen der Pipeline stehen im Log des Transforms mit `<pipeline>/<transform>: ` davor, wie bei Aufrufen
+  aus Workflows (z. B. `[clean] clean-addresses/upper: read 3, written 3`).
+- **Tests (ADR 0033):** Das Mapping wirkt nach außen, wenn seine Pipeline es tut (`Reach: ByContent`); in Tests von
+  Pipelines gilt es wie andere Transforms mit Wirkung nach außen und braucht `allowExternal`.

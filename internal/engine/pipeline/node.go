@@ -182,7 +182,7 @@ func (n *node) runCopy(tr transform.Transform) error {
 func (n *node) output(ps *ports) *transform.Output {
 	x, r, i := n.x, n.x.r, n.i
 	out := transform.NewOutput(n.t.ID, n.emit(ps), n.log).WithValues(n.values).
-		WithResults(x.caller.rows, x.caller.add).WithRespond(r.opts.Respond).
+		WithResults(x.caller.rows, x.caller.add).WithStream(x.caller.stream).WithRespond(r.opts.Respond).
 		WithConnections(r.opts.Connections).WithPlugins(r.opts.Plugins)
 	if li, ok := x.info[i]; ok {
 		out.WithInfo(r.p.Links[li].From, x.links[li])

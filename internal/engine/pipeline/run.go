@@ -28,6 +28,17 @@ func (r *Runner) emit(e Event) {
 
 // Run executes the pipeline and returns when all transforms have finished.
 func (r *Runner) Run(parent context.Context) Result {
+	return r.run(parent, &caller{rows: r.opts.Rows})
+}
+
+// RunStream executes the pipeline as a mapping (ADR 0021): core.from-result passes on
+// the records of the stream and core.to-result gives its records to the stream instead
+// of collecting them (Result.Rows stays empty).
+func (r *Runner) RunStream(parent context.Context, s *transform.Stream) Result {
+	return r.run(parent, &caller{stream: s})
+}
+
+func (r *Runner) run(parent context.Context, c *caller) Result {
 	parent = paths.WithBase(parent, r.opts.BaseDir)
 	if r.opts.Plugins != nil {
 		defer r.opts.Plugins.Close() // the processes of the plugins end with the run
@@ -44,6 +55,7 @@ func (r *Runner) Run(parent context.Context) Result {
 	defer cancel(nil)
 
 	x := r.newRun(ctx, cancel, runID, values)
+	x.caller = c
 	for i := range r.p.Transforms {
 		x.start(i)
 	}
@@ -93,8 +105,7 @@ type execution struct {
 
 // newRun creates the channels of the links and the state of a run.
 func (r *Runner) newRun(ctx context.Context, cancel context.CancelCauseFunc, runID string, values map[string]any) *execution {
-	x := &execution{r: r, graph: r.graph, ctx: ctx, cancel: cancel, runID: runID, values: values, errorsAll: new(atomic.Int64),
-		caller: &caller{rows: r.opts.Rows}}
+	x := &execution{r: r, graph: r.graph, ctx: ctx, cancel: cancel, runID: runID, values: values, errorsAll: new(atomic.Int64)}
 	// One channel per link; the buffer holds BufferSize records in batches.
 	capacity := max(1, r.opts.BufferSize/r.opts.BatchSize)
 	x.links = make([]chan transform.Batch, len(r.p.Links))
@@ -109,20 +120,25 @@ func (r *Runner) newRun(ctx context.Context, cancel context.CancelCauseFunc, run
 }
 
 // caller holds what a run exchanges with the one that started it (ADR 0021): the
-// records core.from-result passes on (Options.Rows) and the result records
-// core.to-result adds (Result.Rows). Workflows pass both as lists; a mapping will
-// connect them as streams instead.
+// records core.from-result passes on and the result records core.to-result adds.
+// Workflows pass both as lists (Options.Rows, Result.Rows); a mapping connects them as
+// a stream.
 type caller struct {
-	rows []record.Record
+	rows   []record.Record
+	stream *transform.Stream
 
 	mu      sync.Mutex
 	results []record.Record
 }
 
-// add keeps a result record of the run; the copies of core.to-result share it.
+// add keeps a result record of the run, or passes it on to the stream of a mapping;
+// the copies of core.to-result share it.
 func (c *caller) add(rec record.Record) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.stream != nil {
+		return c.stream.Emit(rec)
+	}
 	c.results = append(c.results, rec)
 	return nil
 }

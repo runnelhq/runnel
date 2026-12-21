@@ -160,12 +160,14 @@ func (r *Runner) deriveSchema(i int, inputs []schemaInput, targets []string) mod
 	ic.Strict = p.Settings.Strict
 	ic.Info = r.infos[i]
 	ic.Inputs = named
+	ic.Caller, ic.Mappings = r.opts.CallerSchema, r.opts.Mappings
 	out, err := init.Init(ic)
 	// The copies get the same Init; their problems are those of the first one.
 	for _, c := range r.copies[i] {
 		if ci, ok := c.(transform.Initializer); ok {
 			cic := transform.NewInitContext(merged)
 			cic.Targets, cic.Strict, cic.Info, cic.Inputs = targets, ic.Strict, ic.Info, named
+			cic.Caller, cic.Mappings = ic.Caller, ic.Mappings
 			_, _ = ci.Init(cic)
 		}
 	}

@@ -9,6 +9,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Mapping: eine Pipeline als Schritt einer anderen:** Der Transform `core.run-pipeline` gibt die Datensätze durch
+  eine andere Pipeline des Projekts, die sie mit `core.from-result` empfängt und mit `core.to-result` zurückgibt, als
+  Strom mit Backpressure und ohne Grenze `maxRecords`. `input` und `output` benennen Felder am Ein- und Ausgang um,
+  jedes an seinem Platz; `params` gibt Parameter mit. `runnel validate` und der Editor prüfen die Felder durch die
+  Pipeline hindurch, dazu Parameter, genau ein `core.from-result`, Selbstaufrufe und höchstens 10 Ebenen. Das Log der
+  Pipeline steht beim Transform mit `<pipeline>/<transform>: ` davor. `core.from-result` und `core.to-result` heißen
+  im Katalog „Records from Caller“ und „Records to Caller“ (#480).
 - **Übersichtlicherer Dialog „New connection“:** Die Typen stehen nach Zweck gruppiert (Files, Databases, Web and
   mail, Plugins) in einer kompakten Liste mit Suche; rechts zeigt der gewählte Typ seine Beschreibung, die Felder, die
   die neue Datei vorbelegt, was „Test connection“ prüft, und die Hilfe (F1). Der Katalog (`GET /api/v1/catalog`,

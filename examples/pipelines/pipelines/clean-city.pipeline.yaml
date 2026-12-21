@@ -1,0 +1,29 @@
+# A reusable step for other pipelines (mapping, ADR 0021, S56): the transform
+# core.run-pipeline of "customers-city" passes its records through it. It expects the
+# field city, writes it in capital letters, marks records without a city and adds the
+# country. Started on its own it gets no records; see "customers-city".
+kind: Pipeline
+apiVersion: runnel/v1
+parameters:
+  - name: COUNTRY
+    description: Country for all records
+    default: DE
+transforms:
+  - id: in
+    type: core.from-result
+  - id: clean
+    type: core.calculate
+    with:
+      fields:
+        - { name: city, value: "{{ upper(trim(record.city ?? '')) }}" }
+        - { name: valid, value: "{{ record.city != '' }}" }
+        - { name: country, value: "${COUNTRY}" }
+  - id: out
+    type: core.to-result
+links:
+  - { from: in, to: clean }
+  - { from: clean, to: out }
+layout:
+  in: { x: 0, y: 0 }
+  clean: { x: 240, y: 0 }
+  out: { x: 480, y: 0 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math"
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/record"
@@ -11,21 +12,22 @@ import (
 )
 
 // core.to-result adds the records to the result of the pipeline and passes them on
-// (roadmap S24a; Hop: "Copy rows to result"): core.run-pipeline returns them as
-// output.records. They are held in memory, at most maxRecords.
+// (roadmap S24a; Hop: "Copy rows to result"): the action core.run-pipeline returns them
+// as output.records, held in memory, at most maxRecords; a mapping (the transform
+// core.run-pipeline, ADR 0021) passes them on as a stream, without a limit.
 var toResultDefinition = transform.Definition{
 	Type:        "core.to-result",
 	Category:    transform.CategoryExecution,
 	Reach:       action.Inside,
-	Label:       "Records to Workflow",
-	Description: "Returns the records to the calling workflow (output.records) and passes them on",
+	Label:       "Records to Caller",
+	Description: "Returns the records to the caller of the pipeline, a workflow or a mapping, and passes them on",
 	Example:     "maxRecords: 1000\n",
 	Config:      toResult{},
 	New:         newToResult,
 	Reference: action.Reference{
-		Records: "Passes all records on unchanged and adds them to the result of the pipeline: core.run-pipeline returns them as output.records.",
-		Errors:  "Stops the pipeline when there are more records than maxRecords, or maxRecords is not a whole number of 1 or more.",
-		Limits:  []string{"maxRecords limits the records held in memory for the result (default 100,000)."},
+		Records: "Passes all records on unchanged and returns them to the caller: core.run-pipeline in a workflow as output.records, a mapping (the transform core.run-pipeline) to its outgoing links.",
+		Errors:  "Stops the pipeline when there are more records than maxRecords for a workflow, or maxRecords is not a whole number of 1 or more.",
+		Limits:  []string{"maxRecords limits the records held in memory for a workflow (default 100,000); a mapping holds none and has no limit."},
 	},
 }
 
@@ -53,13 +55,24 @@ func newToResult(with map[string]any) (transform.Transform, error) {
 
 func (t *toResult) Process(_ context.Context, in <-chan transform.Batch, out *transform.Output) error {
 	limit := t.limit
+	// A copy for the result, unless a mapping takes the record over and nothing after
+	// core.to-result gets it too.
+	clone := true
+	if out.Stream() != nil {
+		limit = math.MaxInt64 // a mapping passes them on instead of holding them (ADR 0021)
+		clone = len(out.TargetIDs()) > 0
+	}
 	var n int64
 	for b := range in {
 		for _, r := range b {
 			if n++; n > limit {
 				return fmt.Errorf("more than %d records for the result (maxRecords); they are held in memory – raise maxRecords or reduce the records", limit)
 			}
-			if err := out.AddResult(r.Clone()); err != nil {
+			result := r
+			if clone {
+				result = r.Clone()
+			}
+			if err := out.AddResult(result); err != nil {
 				return err
 			}
 			if err := out.Emit(r); err != nil {

@@ -33,7 +33,7 @@ links:
 `
 
 // project writes a project with the given workflow files (name → content) and returns its folder.
-func project(t *testing.T, files map[string]string) string {
+func project(t testing.TB, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	files["project.yaml"] = "kind: Project\napiVersion: runnel/v1\nname: test\n"
