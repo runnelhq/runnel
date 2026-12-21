@@ -123,6 +123,27 @@ Antworten von Modellen schwanken. Runnel versucht das nicht zu verbergen:
 Mit dem Release von 1.2 werden Typnamen, Felder und Ausgaben zu Zusagen nach [ADR 0029](adr/0029-stabilitaet-versionen.md).
 Felder deshalb sparsam einführen; was unsicher ist (z. B. Batch-APIs, Bilder), bleibt außen vor, bis es gebraucht wird.
 
+### Ü9. Kategorie `ai` in der Palette
+
+Namensräume folgen der Technik (`ai` für Sprachmodelle, `mcp` für das Protokoll, ADR 0013), die Palette dem Zweck. Alle
+KI-Bausteine stehen deshalb in einer **eigenen Kategorie `ai`** (im Editor „AI“), auch wenn ihr Namensraum ein anderer
+ist:
+
+| Palette | Kategorie `ai` | Stelle |
+|---|---|---|
+| Actions | `ai.chat` (S141), `mcp.call-tool` (S144), `ai.agent` (S146), `ai.embed` (S147) | nach `database` |
+| Transforms | `ai.chat` (S142), `ai.chunk`, `ai.embed` (S147) | vor `output` |
+
+- `mcp.call-tool` gehört in die Kategorie `ai`, obwohl es kein Modell aufruft: Wer KI-Funktionen sucht, sucht dort auch
+  MCP. Die Regeln Ü2–Ü7 gelten für die Kategorie **nicht**, sondern nur für Typen, die ein Modell aufrufen.
+- `core.approval` und `core.wait-for` (S149) bleiben in `general`, Vektoren über `db.*` (S148) in `database` bzw. bei
+  ihren Transforms: Sie sind auch ohne KI nützlich.
+- Der erste Schritt mit einem dieser Typen ergänzt die Konstante in `internal/action` bzw. `internal/transform`, die
+  Reihenfolge der Palette und die Übersetzung im Editor; ein Mockup ist für eine weitere Gruppe nicht nötig.
+- Plugins können die Kategorie ab dann im Descriptor nennen (`category: ai`, docs/dev/PLUGINS.md); ältere Versionen von
+  Runnel ordnen sie wie jede unbekannte Kategorie in die Gruppe des Plugins ein.
+- Kategorien sind keine Zusage nach ADR 0029; die Zuordnung lässt sich ändern.
+
 ---
 
 ## Themen
@@ -1149,7 +1170,7 @@ Nummern vergibt der Maintainer bei der Abstimmung (AGENTS.md). Vorgeschlagene B�
 
 | ADR | Inhalt | Schritte |
 |---|---|---|
-| Modell-Anbieter und Sprachmodelle | Ü1–Ü8, Connection-Typen, eigene Clients, `ai.chat`, Verbrauch | S140–S143, S147 |
+| Modell-Anbieter und Sprachmodelle | Ü1–Ü9, Connection-Typen, eigene Clients, `ai.chat`, Verbrauch | S140–S143, S147 |
 | MCP ([ADR 0036](adr/0036-mcp.md), Entwurf) | Auswahl der Tools (Trigger-Typ `mcp`), Typen, Client, keine Typen je Tool (Abkehr von ADR 0012 Abschnitt 4), HTTP zustandslos mit Token (OAuth später), Go-SDK (Vorschlag) | S53, S144, S145, S151 |
 | Agenten | Werkzeuge, Ablauf, Leitplanken, Darstellung (nach Mockup E50a) | S146, E50 |
 | Warten auf Antwort | Status `waiting`, `core.approval`, `core.wait-for`, Verhältnis zu Resume | S149, #591, #475 |
@@ -1196,3 +1217,5 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   Kestra, Copilot Studio), stattdessen Tools laden und Formular für `mcp.call-tool` im Editor (S145, E51a, E51b).
 - 2026-12-21: S151 konkretisiert: HTTP nur mit `auth` am Trigger, Pfad `/mcp/<trigger>` auf dem Listener der
   HTTP-Trigger, zustandslos (Spec 2026-07-28 und ältere Clients), keine Sitzungen; OAuth als Idee nach 1.2.
+- 2026-12-21: Kategorie `ai` in der Palette für alle KI-Bausteine einschließlich `mcp.call-tool` (Ü9); Namensräume
+  bleiben nach Technik getrennt.
