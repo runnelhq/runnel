@@ -84,6 +84,8 @@ export interface ExprContext {
    * empty while they are unknown. Missing where there is no record.
    */
   record?: { name: string; type?: string }[];
+  /** The ids of the transforms the incoming records come from (for the description of record.<name>). */
+  recordFrom?: string[];
   /** A composite action (ADR 0034): its fields under with: (with.<name>); missing elsewhere. */
   with?: { name: string; type?: string; description?: string }[];
   /** In a value of core.set: the values above it (values.<name>, S133a); missing elsewhere. */
@@ -134,9 +136,14 @@ export function withValues(ctx: ExprContext, values: NamedValue[]): ExprContext 
 /** The root record of a transform; the reference of the server only has those of workflows. */
 const recordRoot: ExprDoc = { name: "record", type: "map", description: "The incoming record: its fields by name, e.g. record.amount" };
 
-/** The context of a field of a transform that receives records with the given (known) fields. */
-export function withRecord(ctx: ExprContext, fields: { name: string; type?: string }[]): ExprContext {
-  return { ...ctx, ref: { ...ctx.ref, roots: [recordRoot, ...ctx.ref.roots] }, record: fields };
+/** The context of a field of a transform that receives records with the given (known) fields from the given transforms. */
+export function withRecord(ctx: ExprContext, fields: { name: string; type?: string }[], from: string[] = []): ExprContext {
+  return { ...ctx, ref: { ...ctx.ref, roots: [recordRoot, ...ctx.ref.roots] }, record: fields, recordFrom: from };
+}
+
+/** Names highlighted besides those of every expression: record only where there is an incoming record (E33). */
+export function extraRoots(ctx: ExprContext): string[] {
+  return ctx.record ? ["record"] : [];
 }
 
 /** How a field of the record is written: record.name, or record["unit price"] for a name that is no identifier. */
@@ -186,7 +193,7 @@ const rootNames = ["params", "vars", "env", "run", "result", "results", "values"
  * expressions, the names of the context, function calls, texts and numbers.
  * The kind "expr" covers a whole expression (its background).
  */
-export function tokens(text: string): Token[] {
+export function tokens(text: string, roots: readonly string[] = []): Token[] {
   const out: Token[] = [];
   let i = 0;
   while (i < text.length) {
@@ -203,14 +210,14 @@ export function tokens(text: string): Token[] {
     const close = text.indexOf("}}", e + 2);
     const to = close < 0 ? text.length : close + 2;
     out.push({ from: e, to, kind: "expr" }, { from: e, to: e + 2, kind: "brace" });
-    inner(text, e + 2, close < 0 ? text.length : close, out);
+    inner(text, e + 2, close < 0 ? text.length : close, out, roots);
     if (close >= 0) out.push({ from: close, to: close + 2, kind: "brace" });
     i = to;
   }
   return out;
 }
 
-function inner(text: string, from: number, to: number, out: Token[]) {
+function inner(text: string, from: number, to: number, out: Token[], roots: readonly string[]) {
   const re = /'(?:[^'\\]|\\.)*'?|"(?:[^"\\]|\\.)*"?|\$\{[^}]*\}?|\b\d+(?:\.\d+)?\b|[A-Za-z_]\w*/g;
   re.lastIndex = from;
   const part = text.slice(0, to);
@@ -224,7 +231,7 @@ function inner(text: string, from: number, to: number, out: Token[]) {
     else if (s.startsWith("${")) out.push({ from: start, to: end, kind: "var" });
     else if (/^\d/.test(s)) out.push({ from: start, to: end, kind: "number" });
     else if (before !== "." && text.slice(end).match(/^\s*\(/)) out.push({ from: start, to: end, kind: "fn" });
-    else if (before !== "." && rootNames.includes(s)) out.push({ from: start, to: end, kind: "root" });
+    else if (before !== "." && (rootNames.includes(s) || roots.includes(s))) out.push({ from: start, to: end, kind: "root" });
   }
 }
 
@@ -375,6 +382,8 @@ export interface NameInfo {
  * in a value of core.set and results.<id>.output.<name> of a core.set (S133a); null elsewhere.
  */
 export function describe(text: string, pos: number, ctx: ExprContext): NameInfo | null {
+  const field = ctx.record && describeRecord(text, pos, ctx);
+  if (field) return field;
   const re = /(?<![\w.])(?:values\.([A-Za-z_]\w*)|results\.([A-Za-z_]\w*)\.output\.([A-Za-z_]\w*))(?!\w)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
@@ -389,6 +398,36 @@ export function describe(text: string, pos: number, ctx: ExprContext): NameInfo 
     return { from, to, head: `${path}: ${v.type ?? "string"}`, body: v.description ? `${origin} · ${v.description}` : origin };
   }
   return null;
+}
+
+/** record.<name> or record["<name>"] at pos: the type of the field and where it comes from (E33). */
+function describeRecord(text: string, pos: number, ctx: ExprContext): NameInfo | null {
+  const re = /(?<![\w.])record(?:\.([A-Za-z_]\w*)|\[\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*\])/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const from = m.index;
+    const to = from + m[0].length;
+    if (pos < from || pos > to) continue;
+    if (place(text, from).in !== "expr") return null;
+    const name = m[1] ?? quoted(m[2]);
+    const f = name === null ? undefined : ctx.record?.find((x) => x.name === name);
+    if (!f) return null;
+    if (f.type === "calculated") return { from, to, head: m[0], body: "Calculated above in this list" };
+    const sources = ctx.recordFrom ?? [];
+    const origin = sources.length > 0 ? `Field of the incoming record · from ${sources.join(", ")}` : "Field of the incoming record";
+    return { from, to, head: `${m[0]}: ${f.type ?? "any"}`, body: origin };
+  }
+  return null;
+}
+
+/** The text of a quoted name in record["…"] or record['…'], or null if it cannot be read. */
+function quoted(q: string): string | null {
+  const inside = q.slice(1, -1);
+  try {
+    return q[0] === '"' ? (JSON.parse(q) as string) : (JSON.parse(`"${inside.replace(/\\'/g, "'").replace(/"/g, '\\"')}"`) as string);
+  } catch {
+    return null;
+  }
 }
 
 /** The fields of a root of the reference as suggestions. */

@@ -347,6 +347,69 @@ test("suggests the fields of the incoming records in a pipeline", async ({ page,
   await page.keyboard.press("Escape");
 });
 
+// record in pipelines (E33): pointing at record.<name> shows its type and the transform it
+// comes from; record is highlighted as a name only where records arrive; the path of an output
+// is evaluated once per run (S79) and does not offer record.
+const oncePath = "pipelines/record-once.pipeline.yaml";
+const oncePipeline = `kind: Pipeline
+apiVersion: runnel/v1
+description: record-once
+transforms:
+  - id: rows
+    type: core.generate-rows
+    with:
+      count: 2
+      fields:
+        - { name: amount, value: 9.95 }
+  - id: keep
+    type: core.filter
+    with:
+      condition: "{{ record.amount > 0 }}"
+  - id: out
+    type: csv.output
+    with:
+      path: "out/{{ transform.id }}.csv"
+links:
+  - { from: rows, to: keep }
+  - { from: keep, to: out }
+layout:
+  rows: { x: 40, y: 120 }
+  keep: { x: 280, y: 120 }
+  out: { x: 520, y: 120 }
+`;
+
+test("describes the fields of record and leaves it out where there is none", async ({ page, request }) => {
+  await request.put(`/api/v1/files/${oncePath}`, { headers: { "If-Match": "*" }, data: oncePipeline });
+  await page.goto("/");
+  await page.getByRole("tree").getByText("record-once.pipeline.yaml", { exact: true }).click();
+  await page.getByTestId("node-keep").click();
+  const condition = panel(page).locator('[data-field="with.condition"]').getByRole("textbox");
+  await expect(condition).toHaveText("{{ record.amount > 0 }}");
+  await expect(condition.locator(".rx-root", { hasText: "record" })).toHaveCount(1);
+  await pointAt(page, condition, "amount");
+  const tip = page.locator(".rx-hover");
+  await expect(tip).toContainText("record.amount: float");
+  await expect(tip).toContainText("Field of the incoming record · from rows");
+  // Where records arrive, record is offered.
+  const options = suggestions(page).getByRole("option");
+  const record = options.filter({ has: page.locator(".cm-completionLabel", { hasText: /^record$/ }) });
+  await fillCode(condition, "{{ ");
+  await page.keyboard.press("Control+Space");
+  await expect(record).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  // The path of the output: transform, but no record, also not highlighted.
+  await page.getByTestId("node-out").click();
+  const path = panel(page).locator('[data-field="with.path"]').getByRole("textbox");
+  await expect(path).toHaveText("out/{{ transform.id }}.csv");
+  await fillCode(path, "{{ record.x }} {{ ");
+  await expect(path.locator(".rx-root", { hasText: "record" })).toHaveCount(0);
+  await page.keyboard.press("Control+Space");
+  await expect(options.filter({ has: page.locator(".cm-completionLabel", { hasText: /^transform$/ }) })).toHaveCount(1);
+  await expect(record).toHaveCount(0);
+  await page.keyboard.press("Escape");
+});
+
 // core.set (S133b): in a value, values. offers the values above it; elsewhere,
 // results.<id>.output. offers the values of a core.set; pointing at one shows its type.
 const setPath = "workflows/set-values.workflow.yaml";

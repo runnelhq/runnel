@@ -9,6 +9,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **`record` im Editor:** Beim Zeigen auf `record.<name>` nennt der Editor Typ und Herkunft des Felds (z. B.
+  „record.amount: float – from rows“). `record` ist nur dort hervorgehoben und wird nur dort vorgeschlagen, wo
+  Datensätze ankommen; im Pfad der Ausgabe-Transforms und in `core.constant`, die einmal je Lauf ausgewertet werden,
+  nicht mehr (#499).
 - **Benannte Werte mit `core.set`:** Die Action rechnet Werte einmal aus und gibt sie den folgenden Actions mit Namen
   und Typ (`string`, `int`, `decimal`, `float`, `bool`, `date`, `datetime`, `json`) als
   `{{ results.<id>.output.<name> }}`. Der Wert eines Eintrags darf die Werte darüber nutzen

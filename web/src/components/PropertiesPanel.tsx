@@ -10,7 +10,7 @@ import { LinkProperties, PipelineLinkProperties } from "./properties/LinkPropert
 import { SchemaField, useDeclaredParameters } from "./properties/SchemaField";
 import { ForEachSection, TransformExecution, WorkflowExecution } from "./properties/Execution";
 import { ActionHead } from "./properties/ActionHead";
-import { executionSummary, listEnvOf, problemsAt, scriptContext } from "./properties/actionFields";
+import { executionSummary, isOncePerRun, listEnvOf, problemsAt, scriptContext } from "./properties/actionFields";
 import { LastRun } from "./properties/RunResults";
 import { FieldsSection, IdField, IncomingFields, LookupData, OpenHelp } from "./properties/ActionSections";
 import { PipelineProperties, WorkflowProperties } from "./properties/FileProperties";
@@ -144,10 +144,11 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
   // A transform with incoming data links gets record in its expressions, with the fields
   // of the incoming records where the check knows them (as for runnel-field).
   const inputFields = props.schemas?.[action.id]?.input?.fields ?? null;
-  const ctx = useMemo(
-    () => (pipeline && (workflow.links ?? []).some((l) => l.to === action.id && l.type !== "info" && !l.disabled) ? withRecord(props.ctx, inputFields ?? []) : props.ctx),
-    [pipeline, workflow.links, action.id, props.ctx, inputFields],
-  );
+  const ctx = useMemo(() => {
+    if (!pipeline) return props.ctx;
+    const from = (workflow.links ?? []).filter((l) => l.to === action.id && l.type !== "info" && !l.disabled).map((l) => l.from);
+    return from.length > 0 ? withRecord(props.ctx, inputFields ?? [], [...new Set(from)]) : props.ctx;
+  }, [pipeline, workflow.links, action.id, props.ctx, inputFields]);
   const listEnv = listEnvOf(workflow, action, props.schemas);
   const field = ([name, s]: [string, Schema]) =>
     (runs && mappingControl({ name, schema: s, action, at, set, from: originOf(props.path, action.id) })) || (
@@ -159,7 +160,8 @@ function ActionProperties(props: PropertiesProps & { action: Action; index: numb
         required={schema?.required?.includes(name) ?? false}
         value={action.with?.[name]}
         problems={at(`with.${name}`, name)}
-        ctx={ctx}
+        // Fields evaluated once per run have no record (S79, E33).
+        ctx={isOncePerRun(action.type, name) ? props.ctx : ctx}
         owner={action.id}
         onChange={set(`with.${name}`)}
         onChangeMap={props.onSetMap ? (m) => props.onSetMap!(action.id, `with.${name}`, m) : undefined}
