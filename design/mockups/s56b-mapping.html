@@ -1,0 +1,887 @@
+<!doctype html>
+<!--
+  Mockup S56b – Mapping and executor in the pipeline canvas (ADR 0021). The transform
+  core.run-pipeline (mapping) shows its pipeline above the node and opens it in a tab; its
+  panel edits pipeline, parameters and the renames under input and output with suggestions;
+  after a run the node shows its counts and those of the transforms inside. The opened
+  pipeline names its callers and the fields they pass in. The states "executor" and "exlink"
+  show the outputs results and rows of core.pipeline-executor as labels on its links (not yet
+  implemented; only the labels). Builds on the approved mockups S25a, E14 and E44. Static,
+  design tokens only.
+
+  Query parameters:
+    theme = light | dark                                                   (default light)
+    state = canvas | open | run | inner | problems | executor | exlink    (default canvas)
+    controls = 0                                           hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pipelines – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5;
+    color: var(--foreground); background: var(--background); -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+  code, .mono { font-family: var(--rn-font-mono); }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
+          stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Shell (as approved in mockup E4) */
+  .app { display: grid; grid-template-rows: 48px 1fr 24px; height: 100vh; }
+  .app.with-controls { height: calc(100vh - 40px); }
+  .body { display: grid; grid-template-columns: 248px 1fr; min-height: 0; }
+  header { display: flex; align-items: center; gap: var(--rn-space-4); padding: 0 var(--rn-space-4);
+           border-bottom: 1px solid var(--border); }
+  .brand { display: flex; align-items: center; gap: var(--rn-space-2); }
+  .brand .on-dark { display: none; }
+  [data-theme="dark"] .brand .on-light { display: none; }
+  [data-theme="dark"] .brand .on-dark { display: inline; }
+  .divider { width: 1px; height: 24px; background: var(--border); }
+  .label { font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .spacer { flex: 1; }
+  .segmented { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border);
+               border-radius: var(--rn-radius-md); background: var(--muted); }
+  .segmented button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent;
+                      padding: 3px 8px; border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs);
+                      color: var(--muted-foreground); cursor: pointer; }
+  .segmented button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .segmented svg.i { width: 14px; height: 14px; }
+  aside { background: var(--sidebar); color: var(--sidebar-foreground); border-right: 1px solid var(--sidebar-border); }
+  .panel-title { display: flex; align-items: center; height: 36px; padding: 0 16px; }
+  .tree { list-style: none; margin: 0; padding: 0 8px; }
+  .row { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--rn-radius-sm); white-space: nowrap; }
+  .row.selected { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+  .row .k { color: var(--muted-foreground); }
+  .row.selected .k { color: var(--accent-foreground); }
+  .row .chev { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .d1 { padding-left: 26px; }
+  .count { margin-left: auto; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .tabs { display: flex; height: 36px; border-bottom: 1px solid var(--border); background: var(--muted); }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; border-right: 1px solid var(--border); color: var(--muted-foreground); }
+  .tab.active { background: var(--background); color: var(--foreground); box-shadow: inset 0 2px 0 var(--primary); margin-bottom: -1px; }
+  .filebar { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+  .crumbs { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .crumbs b { color: var(--foreground); font-weight: 500; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+           font-size: var(--rn-text-2xs); font-weight: 600; background: var(--secondary); color: var(--secondary-foreground); }
+  .badge svg.i { width: 12px; height: 12px; }
+  .badge.err { background: var(--danger-soft); color: var(--destructive); }
+  .badge.warn { background: var(--warning-soft); color: var(--warning); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input);
+         border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; }
+  .btn svg.i { width: 14px; height: 14px; }
+  footer { display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--border);
+           background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  footer .ok { color: var(--success); }
+
+  /* Canvas (design/README.md, 6.1 "Canvas-Konventionen") */
+  .canvas {
+    position: relative; flex: 1; overflow: hidden; background-color: var(--canvas);
+    background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px);
+    background-size: 16px 16px;
+  }
+  .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  svg.edges { position: absolute; left: 0; top: 0; overflow: visible; }
+  .edge { fill: none; stroke-width: 2; }
+  .edge.success { stroke: var(--link-success); }
+  .edge.failure { stroke: var(--link-failure); }
+  .edge.always { stroke: var(--link-always); }
+  .edge.expression { stroke: var(--link-expression); }
+  .edge.disabled { stroke: var(--link-disabled); stroke-dasharray: 5 4; }
+  .edge-label {
+    position: absolute; transform: translate(-50%, -50%);
+    display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
+    border-radius: var(--rn-radius-full); background: var(--card); border: 1.5px solid currentColor;
+    font-size: 11px; font-weight: 700; line-height: 1;
+  }
+  .edge-label.success { color: var(--link-success); }
+  .edge-label.failure { color: var(--link-failure); }
+  .edge-label.always { color: var(--link-always); }
+  .edge-label.expression { color: var(--link-expression); }
+
+  .node {
+    position: absolute; width: 176px; height: 52px; display: flex; align-items: center; gap: 10px;
+    padding: 0 12px 0 10px; background: var(--node); border: 1px solid var(--node-border);
+    border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-sm);
+  }
+  .node.selected { outline: 2px solid var(--node-selected); outline-offset: 1px; }
+  .node.has-error { border-color: var(--destructive); }
+  .node.has-warning { border-color: var(--warning); }
+  .tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--rn-radius-md);
+          background: var(--rn-kategorie-allgemein); color: var(--rn-tiefe-0); flex: none; }
+  .tile.unknown { background: var(--rn-tiefe-300); color: var(--rn-tiefe-800); }
+  .node .text { min-width: 0; line-height: 1.25; }
+  .node .id { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node .type { font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .port { position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%;
+          background: var(--node); border: 1.5px solid var(--node-border); }
+  .port.in { left: -5px; }
+  .port.out { right: -5px; }
+  .marker { position: absolute; top: -9px; right: -9px; display: grid; place-items: center; width: 20px; height: 20px;
+            border-radius: 50%; font-size: 11px; font-weight: 700; color: var(--rn-tiefe-0); box-shadow: var(--rn-shadow-sm); }
+  .marker.err { background: var(--destructive); }
+  .marker.warn { background: var(--rn-warnung-600); }
+  .join { position: absolute; left: -2px; top: -22px; padding: 0 6px; height: 18px; display: inline-flex; align-items: center;
+          border-radius: var(--rn-radius-sm); border: 1px solid var(--border); background: var(--card);
+          font: 500 10px/1 var(--rn-font-mono); color: var(--muted-foreground); }
+
+  .popover {
+    position: absolute; width: 288px; padding: 12px 14px; background: var(--popover); color: var(--popover-foreground);
+    border: 1px solid var(--border); border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-md);
+    font-size: var(--rn-text-xs);
+  }
+  .popover h4 { margin: 0 0 6px; font-size: var(--rn-text-xs); font-weight: 600; }
+  .problem { display: grid; grid-template-columns: 16px 1fr; gap: 6px; margin-top: 6px; }
+  .problem .sym.err { color: var(--destructive); }
+  .problem .sym.warn { color: var(--warning); }
+  .problem .where { font-family: var(--rn-font-mono); color: var(--muted-foreground); }
+
+  .controls-panel { position: absolute; left: 16px; bottom: 16px; display: flex; flex-direction: column;
+                    background: var(--card); border: 1px solid var(--border); border-radius: var(--rn-radius-md);
+                    box-shadow: var(--rn-shadow-sm); overflow: hidden; }
+  .controls-panel button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; background: transparent;
+                           color: var(--muted-foreground); border-bottom: 1px solid var(--border); }
+  .controls-panel button:last-child { border-bottom: 0; }
+  .zoom { position: absolute; left: 56px; bottom: 16px; height: 22px; padding: 0 8px; display: inline-flex; align-items: center;
+          background: var(--card); border: 1px solid var(--border); border-radius: var(--rn-radius-sm);
+          font: 11px var(--rn-font-mono); color: var(--muted-foreground); }
+  .hint { position: absolute; right: 16px; top: 16px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
+          background: var(--card); border: 1px solid var(--border); border-radius: var(--rn-radius-full);
+          font-size: var(--rn-text-xs); color: var(--muted-foreground); box-shadow: var(--rn-shadow-sm); }
+  .hint svg.i { width: 14px; height: 14px; }
+
+  .blocked { position: absolute; inset: 0; display: grid; place-items: center; }
+  .blocked .box { max-width: 440px; text-align: center; background: var(--card); border: 1px solid var(--border);
+                  border-radius: var(--rn-radius-xl); padding: 24px 28px; box-shadow: var(--rn-shadow-md); }
+  .blocked .symbol { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+                     background: var(--danger-soft); color: var(--destructive); font-size: var(--rn-text-lg); font-weight: 700; }
+  .blocked h2 { font-size: var(--rn-text-md); margin: 12px 0 4px; }
+  .blocked p { color: var(--muted-foreground); margin: 0 0 12px; }
+  .blocked pre { text-align: left; margin: 0 0 16px; padding: 8px 10px; border-radius: var(--rn-radius-md);
+                 background: var(--muted); font-size: var(--rn-text-xs); white-space: pre-wrap; }
+
+  /* Creating (E6b) */
+  aside.split { display: flex; flex-direction: column; min-height: 0; }
+  aside.split .tree { flex: none; }
+  .palette { margin-top: 8px; border-top: 1px solid var(--sidebar-border); display: flex; flex-direction: column; min-height: 0; }
+  .search { display: flex; align-items: center; gap: 6px; margin: 0 12px 8px; height: 28px; padding: 0 8px;
+            border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); color: var(--muted-foreground); }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; color: var(--foreground); }
+  .search kbd { font: 10px var(--rn-font-mono); padding: 0 4px; border: 1px solid var(--border); border-radius: 3px; }
+  .palette .group { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 16px; font-weight: 600; font-size: var(--rn-text-xs); }
+  .palette .group .count { margin-left: auto; }
+  .items { list-style: none; margin: 0; padding: 0 8px; }
+  .item { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; border-radius: var(--rn-radius-md); cursor: grab; }
+  .item:hover, .item.dragging { background: var(--sidebar-accent); }
+  .item.dragging { outline: 1px dashed var(--node-selected); }
+  .item.disabled { opacity: .45; cursor: not-allowed; }
+  .item .tile { width: 22px; height: 22px; border-radius: var(--rn-radius-sm); }
+  .item .tile svg.i { width: 13px; height: 13px; }
+  .item .t { line-height: 1.2; }
+  .item .t small { display: block; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .palette-hint { margin: 8px 16px; font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .ghost { position: absolute; opacity: .7; border-style: dashed !important; border-color: var(--node-selected) !important; box-shadow: var(--rn-shadow-md); pointer-events: none; }
+  .cursor { position: absolute; width: 18px; height: 18px; pointer-events: none; color: var(--foreground); }
+  .rename { width: 104px; height: 22px; margin: -2px 0 0 -4px; padding: 0 4px; font: 600 var(--rn-text-sm) var(--rn-font-sans);
+            color: var(--foreground); background: var(--background); border: 1px solid var(--ring); border-radius: var(--rn-radius-sm); outline: 2px solid color-mix(in srgb, var(--ring) 25%, transparent); }
+  .field-hint { position: absolute; font-size: var(--rn-text-2xs); color: var(--muted-foreground); background: var(--card); border: 1px solid var(--border);
+                border-radius: var(--rn-radius-sm); padding: 2px 6px; white-space: nowrap; box-shadow: var(--rn-shadow-sm); }
+  .edge.preview { stroke-dasharray: 6 4; }
+  .port.target { width: 14px; height: 14px; margin-top: -7px; left: -8px; border: 2px solid var(--node-selected); background: var(--accent); }
+  .port.source { border-color: var(--node-selected); background: var(--node-selected); }
+  .edge.selected { stroke-width: 3.5; }
+  .edge-label.selected { outline: 2px solid var(--node-selected); outline-offset: 2px; }
+  .menu { position: absolute; width: 196px; padding: 4px; background: var(--popover); color: var(--popover-foreground);
+          border: 1px solid var(--border); border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-sm); }
+  .menu .mi { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border-radius: var(--rn-radius-sm); }
+  .menu .mi.active { background: var(--accent); color: var(--accent-foreground); }
+  .menu .mi .sym { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 10px; font-weight: 700; background: var(--card); }
+  .menu .mi .k { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+  .menu .danger { color: var(--destructive); }
+
+  /* Editing (E6a) */
+  .tab .dirty { width: 18px; text-align: center; color: var(--foreground); font-size: 10px; }
+  .icon-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--input);
+              border-radius: var(--rn-radius-md); background: var(--background); color: var(--foreground); }
+  .icon-btn[disabled] { color: var(--muted-foreground); opacity: .5; }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .btn kbd { font: 10px var(--rn-font-mono); opacity: .75; }
+  .group { display: inline-flex; gap: 4px; }
+  footer .dirty { color: var(--foreground); }
+  .node { cursor: grab; }
+  .node.moved { box-shadow: var(--rn-shadow-md); }
+  .toast { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: inline-flex; align-items: center;
+           gap: 12px; height: 36px; padding: 0 6px 0 14px; background: var(--card); color: var(--card-foreground);
+           border: 1px solid var(--border); border-radius: var(--rn-radius-lg); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-sm); }
+  .toast .btn { height: 26px; }
+  .overlay { position: fixed; inset: 0; background: rgb(14 21 29 / .45); display: grid; place-items: center; z-index: 10; }
+  .dialog { width: 480px; background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border);
+            border-radius: var(--rn-radius-xl); box-shadow: var(--rn-shadow-lg); padding: 20px 24px; }
+  .dialog h2 { margin: 0 0 8px; font-size: var(--rn-text-md); display: flex; align-items: center; gap: 10px; }
+  .dialog h2 .sym { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+                    background: var(--warning-soft); color: var(--warning); font-size: 14px; }
+  .dialog p { margin: 0 0 10px; color: var(--muted-foreground); }
+  .dialog ul { margin: 0 0 16px; padding-left: 18px; color: var(--muted-foreground); }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .btn.danger { color: var(--destructive); border-color: var(--destructive); }
+
+    /* Properties (E7) */
+  .filebar .crumbs, .filebar .badge { white-space: nowrap; }
+  .input { white-space: nowrap; overflow: hidden; }
+  .body { grid-template-columns: 248px 1fr 320px; }
+  .work { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .props { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--border); background: var(--background); }
+  .props .panel-title { justify-content: space-between; padding-right: 8px; border-bottom: 1px solid var(--border); flex: none; }
+  .props-scroll { overflow: auto; flex: 1; padding: 0 0 16px; }
+  .ph { display: flex; gap: 10px; align-items: center; padding: 14px 16px 6px; }
+  .ph .tile { width: 32px; height: 32px; }
+  .ph h3 { margin: 0; font-size: var(--rn-text-base); font-weight: 600; line-height: 1.2; }
+  .ph .t { font: var(--rn-text-2xs) var(--rn-font-mono); color: var(--muted-foreground); }
+  .ph-desc { margin: 0 16px 8px; color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  .section { border-top: 1px solid var(--border); margin-top: 8px; }
+  .section > h4 { display: flex; align-items: center; gap: 6px; margin: 0; height: 34px; padding: 0 16px;
+                  font-size: var(--rn-text-xs); font-weight: 600; }
+  .section > h4 .chev { width: 12px; height: 12px; color: var(--muted-foreground); }
+  .section > h4 .sum { margin-left: auto; font-weight: 400; color: var(--muted-foreground); font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); }
+  .field { padding: 0 16px; margin-bottom: 12px; }
+  .field > label { display: flex; align-items: baseline; gap: 4px; margin-bottom: 4px; font-size: var(--rn-text-xs); font-weight: 500; }
+  .field > label .req { color: var(--destructive); }
+  .field > label .key { margin-left: auto; font: 10px var(--rn-font-mono); color: var(--muted-foreground); font-weight: 400; }
+  .input { display: flex; align-items: center; width: 100%; min-height: 30px; padding: 0 8px; border: 1px solid var(--input);
+           border-radius: var(--rn-radius-md); background: var(--background); color: var(--foreground); font: inherit; }
+  .input.mono { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); }
+  .input.placeholder { color: var(--muted-foreground); }
+  .input.area { align-items: flex-start; min-height: 64px; padding: 6px 8px; white-space: pre-wrap; }
+  .input.focus { border-color: var(--ring); outline: 2px solid color-mix(in srgb, var(--ring) 25%, transparent); }
+  .input.invalid { border-color: var(--destructive); outline: 2px solid var(--danger-soft); }
+  .input.disabled { background: var(--muted); color: var(--muted-foreground); }
+  .input .caret { width: 1px; height: 15px; background: var(--foreground); margin-left: 1px; }
+  .input .var { color: var(--expression); }
+  .select { justify-content: space-between; }
+  .select svg.i { width: 14px; height: 14px; color: var(--muted-foreground); }
+  .help { margin-top: 4px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .help.err { color: var(--destructive); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .check { display: flex; align-items: flex-start; gap: 8px; font-size: var(--rn-text-xs); }
+  .check .box { flex: none; width: 16px; height: 16px; margin-top: 1px; border: 1px solid var(--input); border-radius: var(--rn-radius-sm);
+                display: grid; place-items: center; background: var(--background); font-size: 11px; color: var(--primary-foreground); }
+  .check .box.on { background: var(--primary); border-color: var(--primary); }
+  .check small { display: block; color: var(--muted-foreground); font-size: var(--rn-text-2xs); }
+  .seg { display: flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .seg button { flex: 1; display: inline-flex; justify-content: center; align-items: center; gap: 5px; border: 0; background: transparent;
+                padding: 3px 6px; border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .seg button[aria-pressed="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .seg button[disabled] { opacity: .5; }
+  .seg .sym { font-weight: 700; font-size: 11px; }
+  .note { margin: 0 16px 12px; padding: 8px 10px; border-radius: var(--rn-radius-md); background: var(--muted);
+          font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .readonly { font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); }
+  .list { margin: 0 16px 12px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); }
+  .list .li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: var(--rn-text-xs); }
+  .list .li:last-child { border-bottom: 0; }
+  .list .li small { grid-column: 1 / -1; color: var(--muted-foreground); font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); }
+
+  /* Problems panel below the canvas */
+  .bottom { flex: none; border-top: 1px solid var(--border); background: var(--background); }
+  .bottom .tabs2 { display: flex; align-items: center; height: 32px; padding: 0 8px; gap: 2px; }
+  .bottom .tabs2 .t2 { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--rn-radius-sm);
+                       font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .bottom .tabs2 .t2.active { background: var(--muted); color: var(--foreground); font-weight: 500; }
+  .bottom .tabs2 .n { display: inline-grid; place-items: center; min-width: 18px; height: 16px; padding: 0 5px; border-radius: var(--rn-radius-full);
+                      font-size: 10px; font-weight: 600; background: var(--danger-soft); color: var(--destructive); }
+  .bottom .tabs2 .n.warn { background: var(--warning-soft); color: var(--warning); }
+  .bottom .tabs2 .collapse { margin-left: auto; color: var(--muted-foreground); }
+  .ptable { border-top: 1px solid var(--border); height: 132px; overflow: auto; font-size: var(--rn-text-xs); }
+  .prow { display: grid; grid-template-columns: 20px 1fr 150px 90px; align-items: center; gap: 8px; height: 30px; padding: 0 12px;
+          border-bottom: 1px solid var(--border); }
+  .prow.sel { background: var(--accent); color: var(--accent-foreground); }
+  .prow .sym.err { color: var(--destructive); font-weight: 700; }
+  .prow .sym.warn { color: var(--warning); font-weight: 700; }
+  .prow .where, .prow .line { font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .prow.sel .where, .prow.sel .line { color: inherit; }
+  .phead { color: var(--muted-foreground); font-size: var(--rn-text-2xs); height: 24px; background: var(--muted); }
+  .field.flash .input { box-shadow: 0 0 0 3px var(--danger-soft); }
+
+  /* Running (E8) */
+  .node .runbar { position: absolute; left: 6px; right: 6px; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; }
+  .runbar.running { background: var(--status-running); }
+  .runbar.succeeded { background: var(--status-success); }
+  .runbar.failed { background: var(--status-failed); }
+  .runbar.waiting { background: var(--status-waiting); }
+  .runbar.cancelled { background: var(--status-skipped); }
+  .runbar.skipped { height: 0; border-top: 3px dashed var(--status-skipped); }
+  .marker.running { background: var(--status-running); }
+  .marker.succeeded { background: var(--status-success); }
+  .marker.failed { background: var(--status-failed); }
+  .marker.waiting { background: var(--status-waiting); }
+  .marker.cancelled, .marker.skipped { background: var(--status-skipped); }
+  .marker .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid currentColor; border-right-color: transparent;
+                  border-radius: 50%; animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .node.dim { opacity: .55; }
+  .node .type .dur { color: var(--foreground); }
+  .edge.flow { stroke-dasharray: 6 6; animation: flow 1.2s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -24; } }
+  .edge.dead { opacity: .3; }
+  .edge-label.dead { opacity: .45; }
+  @media (prefers-reduced-motion: reduce) { .edge.flow, .marker .spin { animation: none; } }
+
+  .splitbtn { display: inline-flex; }
+  .splitbtn .btn:first-child { border-radius: var(--rn-radius-md) 0 0 var(--rn-radius-md); }
+  .splitbtn .btn:last-child { border-radius: 0 var(--rn-radius-md) var(--rn-radius-md) 0; border-left: 0; padding: 0 6px; }
+  .btn .play { color: var(--status-success); }
+  .btn.cancel { color: var(--destructive); border-color: var(--destructive); }
+  .runchip { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: var(--rn-radius-full);
+             font-size: var(--rn-text-2xs); font-weight: 600; white-space: nowrap; }
+  .runchip.running { background: color-mix(in srgb, var(--status-running) 14%, transparent); color: var(--status-running); }
+  .runchip.succeeded { background: color-mix(in srgb, var(--status-success) 14%, transparent); color: var(--status-success); }
+  .runchip.cancelled { background: var(--muted); color: var(--muted-foreground); }
+  .runchip .spin { width: 9px; height: 9px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+                   animation: spin .9s linear infinite; }
+
+  .logbar { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px; border-top: 1px solid var(--border);
+            font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .logbar .mono { font-size: var(--rn-text-2xs); }
+  .logbar .spacer { flex: 1; }
+  .log { height: 168px; overflow: auto; border-top: 1px solid var(--border); font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); }
+  .lrow { display: grid; grid-template-columns: 88px 52px 104px 1fr; gap: 8px; align-items: center; min-height: 24px; padding: 0 12px; }
+  .lrow .t { color: var(--muted-foreground); }
+  .lrow .lv { font-weight: 600; }
+  .lrow .lv.debug { color: var(--muted-foreground); }
+  .lrow .lv.info { color: var(--foreground); }
+  .lrow .lv.warn { color: var(--warning); }
+  .lrow .lv.error { color: var(--destructive); }
+  .lrow.error { background: color-mix(in srgb, var(--danger-soft) 70%, transparent); }
+  .lrow .a { color: var(--accent-foreground); background: var(--accent); border-radius: var(--rn-radius-sm); padding: 0 5px;
+             justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lrow .a.none { background: none; color: var(--muted-foreground); }
+  .lrow.sel { outline: 1px solid var(--ring); outline-offset: -1px; }
+  .lastrun { margin: 0 16px 10px; padding: 8px 10px; border-radius: var(--rn-radius-md); font-size: var(--rn-text-xs); }
+  .lastrun.failed { background: var(--danger-soft); color: var(--destructive); }
+  .lastrun small { display: block; color: var(--muted-foreground); font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); }
+  .lastrun a { color: inherit; text-decoration: underline; }
+  .dialog .field { padding: 0; }
+  .dialog h3 { margin: 16px 0 8px; font-size: var(--rn-text-xs); font-weight: 600; }
+  .dialog .btn.primary .play { color: inherit; }
+  .dialog h2 .sym.run { background: color-mix(in srgb, var(--status-success) 14%, transparent); color: var(--status-success); }
+
+  /* Pipelines (S25a) */
+  .filebar { gap: 8px; }
+  .tile.cat-input { background: var(--rn-kategorie-eingabe); }
+  .tile.cat-transform, .tile.cat-combine { background: var(--rn-kategorie-transformation); }
+  .tile.cat-flow { background: var(--rn-kategorie-fluss); }
+  .tile.cat-execution { background: var(--rn-kategorie-ausfuehrung); }
+  .tile.cat-output { background: var(--rn-kategorie-ausgabe); }
+  .edge.data { stroke: var(--link-always); }
+  .edge.error { stroke: var(--link-failure); stroke-dasharray: 7 4; }
+  .edge-label.error { color: var(--link-failure); }
+  /* Record counts on links after a run (design/README.md 6.1 "Zeilenzähler an Links") */
+  .rows { position: absolute; transform: translate(-50%, -50%); height: 20px; padding: 0 7px; display: inline-flex; align-items: center;
+          border-radius: var(--rn-radius-full); background: var(--card); border: 1px solid var(--border); box-shadow: var(--rn-shadow-sm);
+          font: 600 11px/1 var(--rn-font-mono); font-variant-numeric: tabular-nums; color: var(--foreground); white-space: nowrap; }
+  .rows.error { color: var(--link-failure); border-color: var(--link-failure); }
+  /* Chips above a node for settings that change how it runs: copies, distribution, forEach */
+  .chips { position: absolute; left: -2px; top: -22px; display: flex; gap: 4px; }
+  .chips .join { position: static; }
+  .node .counts { white-space: nowrap; font-family: var(--rn-font-mono); font-size: var(--rn-text-2xs); color: var(--foreground); font-variant-numeric: tabular-nums; }
+  .node .counts .e { color: var(--destructive); }
+  /* Stacked look for copies: a second card edge behind the node */
+  .node.stack { box-shadow: 5px 5px 0 -1px var(--node), 5px 5px 0 0 var(--node-border), var(--rn-shadow-sm); }
+  .port.error-src { border-color: var(--link-failure); }
+  /* Fields of a schema (incoming records, records on a link) */
+  .fields { margin: 0 16px 12px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); font-size: var(--rn-text-xs); }
+  .fields .fr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; height: 26px; padding: 0 10px; border-bottom: 1px solid var(--border); }
+  .fields .fr:last-child { border-bottom: 0; }
+  .fields .fr .n { font-family: var(--rn-font-mono); }
+  .fields .fr .ty { font: 10px var(--rn-font-mono); color: var(--muted-foreground); }
+  .fields .fr.meta .n { color: var(--muted-foreground); }
+  .fields .fr.open { color: var(--muted-foreground); font-style: italic; grid-template-columns: 1fr; }
+  .fields .fr.used { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+  .input .expr { color: var(--expression); }
+  .input .rec { color: var(--foreground); font-weight: 600; }
+  .stepper { display: grid; grid-template-columns: 1fr 28px 28px; gap: 0; }
+  .stepper .input { border-radius: var(--rn-radius-md) 0 0 var(--rn-radius-md); }
+  .stepper button { border: 1px solid var(--input); border-left: 0; background: var(--background); color: var(--muted-foreground); }
+  .stepper button:last-child { border-radius: 0 var(--rn-radius-md) var(--rn-radius-md) 0; }
+  .help.warn { color: var(--warning); }
+  .input.warning { border-color: var(--warning); outline: 2px solid var(--warning-soft); }
+  .kv { margin: 0 16px 12px; }
+  .kv .kvr { display: grid; grid-template-columns: 96px 1fr 24px; gap: 6px; margin-bottom: 6px; }
+  .kv .kvr .x { display: grid; place-items: center; color: var(--muted-foreground); }
+  .kv .add { display: inline-flex; align-items: center; gap: 6px; font-size: var(--rn-text-xs); color: var(--primary); }
+  .lastrun.ok { background: color-mix(in srgb, var(--status-success) 12%, transparent); color: var(--status-success); }
+  .lastrun .cnt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 6px; color: var(--foreground); }
+  .lastrun .cnt div { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .lastrun .cnt b { display: block; font: 600 var(--rn-text-sm) var(--rn-font-mono); color: var(--foreground); font-variant-numeric: tabular-nums; }
+  .lastrun .cnt b.e { color: var(--destructive); }
+
+
+  /* S56b: mapping node, link labels of named outputs, renames */
+  .sub { display: inline-flex; align-items: center; gap: 4px; }
+  .sub svg.i { width: 11px; height: 11px; }
+  .node .opensub { display: grid; place-items: center; width: 22px; height: 22px; margin-left: auto; flex: none; border-radius: var(--rn-radius-sm);
+                   color: var(--muted-foreground); border: 1px solid transparent; }
+  .node.selected .opensub { border-color: var(--border); background: var(--background); color: var(--foreground); }
+  .node .opensub svg.i { width: 13px; height: 13px; }
+  .outname { position: absolute; transform: translate(-50%, -50%); height: 18px; padding: 0 7px; display: inline-flex; align-items: center; gap: 4px;
+             border-radius: var(--rn-radius-full); background: var(--card); border: 1px solid var(--link-always); box-shadow: var(--rn-shadow-sm);
+             font: 600 10px/1 var(--rn-font-mono); color: var(--foreground); white-space: nowrap; }
+  .outname.main { border-color: var(--border); color: var(--muted-foreground); font-weight: 500; }
+  .outname.selected { outline: 2px solid var(--node-selected); outline-offset: 2px; }
+  .callbar { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 16px; border-bottom: 1px solid var(--border);
+             background: var(--muted); font-size: var(--rn-text-xs); color: var(--muted-foreground); flex: none; white-space: nowrap; }
+  .callbar b { color: var(--foreground); }
+  .callbar .spacer, .runline .spacer { flex: 1; }
+  .runline { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 16px; border-bottom: 1px solid var(--border);
+             background: var(--accent); font-size: var(--rn-text-xs); flex: none; white-space: nowrap; }
+  .runline .sym { color: var(--primary); font-weight: 700; }
+  .ren { margin: 0 16px 4px; }
+  .ren .rh, .ren .rr { display: grid; grid-template-columns: 1fr 14px 1fr 20px; gap: 6px; align-items: center; }
+  .ren .rh { font-size: 10px; color: var(--muted-foreground); margin-bottom: 4px; }
+  .ren .rr { margin-bottom: 6px; }
+  .ren .ar { color: var(--muted-foreground); text-align: center; }
+  .ren .x { display: grid; place-items: center; color: var(--muted-foreground); }
+  .ren .input { min-height: 28px; }
+  .ren .input.error { border-color: var(--destructive); outline: 2px solid var(--danger-soft); }
+  .ren .help, .ren .add { margin-left: 2px; }
+  .ren .help.err { color: var(--destructive); }
+  .ren .add { display: inline-flex; font-size: var(--rn-text-xs); color: var(--primary); margin: 2px 0 8px 2px; }
+  .ren .anchor { position: relative; }
+  .sugg { position: absolute; z-index: 4; left: 0; top: 32px; width: 200px; padding: 4px; background: var(--popover); color: var(--popover-foreground);
+          border: 1px solid var(--border); border-radius: var(--rn-radius-md); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-xs); }
+  .sugg .sh { padding: 4px 8px 6px; font-size: 10px; color: var(--muted-foreground); }
+  .sugg .so { display: flex; align-items: center; height: 26px; padding: 0 8px; border-radius: var(--rn-radius-sm); font-family: var(--rn-font-mono); }
+  .sugg .so .ty { margin-left: auto; font-size: 10px; color: var(--muted-foreground); }
+  .sugg .so.on { background: var(--accent); color: var(--accent-foreground); }
+  .fields .fr.n3 { grid-template-columns: 1fr auto auto; }
+  .fields .fr .from { font-size: 10px; color: var(--muted-foreground); }
+  .inner { margin: 0 16px 12px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); font-size: var(--rn-text-xs); overflow: hidden; }
+  .inner .ir2 { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-bottom: 1px solid var(--border); }
+  .inner .ir2:last-child { border-bottom: 0; }
+  .inner .ir2 .tile { width: 20px; height: 20px; border-radius: var(--rn-radius-sm); }
+  .inner .ir2 .tile svg.i { width: 12px; height: 12px; }
+  .inner .ir2 .n { font-family: var(--rn-font-mono); }
+  .inner .ir2 .c { font: var(--rn-text-2xs) var(--rn-font-mono); font-variant-numeric: tabular-nums; }
+  .inner .foot { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; background: var(--muted); font-size: var(--rn-text-2xs); color: var(--primary); }
+  .pickrow { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+  .outs { margin: 0 16px 12px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); font-size: var(--rn-text-xs); }
+  .outs .or { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 8px; min-height: 36px; padding: 4px 10px; border-bottom: 1px solid var(--border); }
+  .outs .or:last-child { border-bottom: 0; }
+  .outs .or .input { min-height: 26px; }
+  .outs .or .nm { font: 600 11px var(--rn-font-mono); }
+  .outs .or small { display: block; font-size: 10px; color: var(--muted-foreground); font-weight: 400; font-family: var(--rn-font-sans); }
+  .outs .or .ro { color: var(--muted-foreground); }
+  .input .dd { margin-left: auto; display: inline-flex; color: var(--muted-foreground); }
+  .node .text { flex: 1; }
+  .node .type { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow { height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; }
+  .btn.small { height: 24px; padding: 0 8px; font-size: var(--rn-text-2xs); }
+  .btn.plain { border-color: transparent; background: transparent; }
+  .tab .nest { color: var(--muted-foreground); font-size: 11px; }
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup S56b</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="canvas" href="#">canvas</a> <a data-state="open" href="#">open</a> <a data-state="run" href="#">run</a>
+  <a data-state="inner" href="#">inner</a> <a data-state="problems" href="#">problems</a>
+  <a data-state="executor" href="#">executor</a> <a data-state="exlink" href="#">exlink</a>
+</div>
+
+<div class="app" id="app">
+  <header>
+    <div class="brand">
+      <img src="../logo/runnel-icon.svg" alt="" width="20" height="20">
+      <img class="on-light" src="../logo/runnel-wordmark.svg" alt="Runnel" height="15">
+      <img class="on-dark" src="../logo/runnel-wordmark-inverse.svg" alt="Runnel" height="15">
+    </div>
+    <div class="divider"></div>
+    <span class="label">Project</span><b>pipelines</b>
+    <span class="mono" style="font-size:12px;color:var(--muted-foreground)">C:\Runnel\projects\pipelines</span>
+    <div class="spacer"></div>
+    <div class="segmented">
+      <button aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>System</button>
+      <button><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>Light</button>
+      <button><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Dark</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside class="split">
+      <div class="panel-title label">Explorer</div>
+      <ul class="tree" id="tree"></ul>
+      <section class="palette" aria-label="Palette">
+        <div class="panel-title label">Palette</div>
+        <label class="search">
+          <svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+          <input id="search" aria-label="Search" placeholder="Search transforms">
+          <kbd>/</kbd>
+        </label>
+        <div id="palette"></div>
+      </section>
+    </aside>
+    <main>
+      <div class="tabs" id="tabs"></div>
+      <div class="filebar" id="filebar"></div>
+      <div id="bar"></div>
+      <div class="work">
+        <div class="canvas" id="canvas"></div>
+        <div class="bottom" id="bottom"></div>
+      </div>
+    </main>
+    <section class="props" aria-label="Properties">
+      <div class="panel-title"><span class="label">Properties</span>
+        <button class="icon-btn" style="border:0" title="Hide properties" aria-label="Hide properties">×</button></div>
+      <div class="props-scroll" id="props"></div>
+    </section>
+  </div>
+  <footer id="status"></footer>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "canvas";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.getElementById("app").classList.add("with-controls");
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+  // Which file is open: the caller (customers-city), the mapped pipeline (clean-city) or one with an executor.
+  const inside = state === "open" || state === "inner";
+  const executor = state === "executor" || state === "exlink";
+
+  const icon = (d, size = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${size}px;height:${size}px">${d}</svg>`;
+  const chev = '<svg class="i chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+  const chevRight = '<svg class="i chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+  const down = icon('<path d="M6 9l6 6 6-6"/>', 12);
+  const play = '<path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/>';
+  const ext = '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>';
+  const back = '<path d="M15 6l-6 6 6 6"/>';
+  const icons = {
+    "csv.input": '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
+    "csv.output": '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M12 11v7M9 15l3 3 3-3"/>',
+    "core.from-result": '<path d="M4 12h11M11 8l4 4-4 4"/><path d="M15 4h5v16h-5"/>',
+    "core.to-result": '<path d="M9 12h11M16 8l4 4-4 4"/><path d="M9 4H4v16h5"/>',
+    "core.calculate": '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>',
+    "core.filter": '<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',
+    "core.select-fields": '<path d="M5 6h14M5 12h9M5 18h5"/><path d="M17 15l2 2 3-4"/>',
+    "core.dummy": '<path d="M4 6h5l4 6-4 6H4M13 12h7"/>',
+    "core.log": '<path d="M5 6h14M5 12h14M5 18h9"/>',
+    "core.run-pipeline": '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M8.5 12h7"/><path d="M4 5h16M4 19h16"/>',
+    "core.pipeline-executor": '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="7" r="2"/><circle cx="18" cy="17" r="2"/><path d="M8.5 11l7.5-3.5M8.5 13l7.5 3.5"/>',
+  };
+  const category = {
+    "csv.input": "input", "core.from-result": "execution", "core.to-result": "execution", "core.run-pipeline": "execution",
+    "core.pipeline-executor": "execution", "core.calculate": "transform", "core.filter": "transform", "core.select-fields": "transform",
+    "core.dummy": "flow", "csv.output": "output", "core.log": "output",
+  };
+  const tileOf = (type, size) => `<span class="tile cat-${category[type]}" ${size ? `style="width:${size}px;height:${size}px"` : ""}>${icon(icons[type], size ? Math.round(size * .6) : 16)}</span>`;
+
+  // ---------- Explorer and palette ----------
+  const kind = {
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    pl: '<path d="M3 7h5l3 5-3 5H3"/><path d="M11 12h10M17 8l4 4-4 4"/>',
+    proj: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+  };
+  const file = inside ? "clean-city.pipeline.yaml" : executor ? "customer-details.pipeline.yaml" : "customers-city.pipeline.yaml";
+  const files = [["folder", "data", 0, "2"], ["folder", "pipelines", 0, executor ? "5" : "4"], ["pl", "clean-city.pipeline.yaml", 1],
+                 ...(executor ? [["pl", "customer-details.pipeline.yaml", 1], ["pl", "customer-orders.pipeline.yaml", 1]] : []),
+                 ["pl", "customers-city.pipeline.yaml", 1], ["pl", "numbers.pipeline.yaml", 1], ["proj", "project.yaml", 0]];
+  document.getElementById("tree").innerHTML = files.map(([k, n, d, c]) =>
+    `<li><div class="row ${d ? "d1" : ""} ${n === file ? "selected" : ""}">` +
+    (k === "folder" ? (n === "pipelines" ? chev : chevRight) : `<span style="width:12px"></span>`) +
+    `<span class="k">${icon(kind[k])}</span>${n}${c ? `<span class="count">${c}</span>` : ""}</div></li>`).join("");
+  const groups = [
+    ["Input", [["csv.input", "CSV Input"]], false],
+    ["Transform", [["core.calculate", "Calculate"], ["core.filter", "Filter"], ["core.select-fields", "Select Fields"]], false],
+    ["Execution", [["core.from-result", "Records from Caller"], ["core.to-result", "Records to Caller"], ["core.run-pipeline", "Run Pipeline"],
+                   ...(executor ? [["core.pipeline-executor", "Pipeline Executor"]] : [])], true],
+    ["Output", [["csv.output", "CSV Output"], ["core.log", "Log"]], false],
+  ];
+  document.getElementById("palette").innerHTML = groups.map(([g, items, open]) =>
+    `<div class="group">${open ? chev : chevRight}${g}<span class="count">${items.length}</span></div>` +
+    (open ? `<ul class="items">${items.map(([t, label]) => `<li class="item">${tileOf(t)}<span class="t">${label}<small>${t}</small></span></li>`).join("")}</ul>` : "")).join("");
+
+  // ---------- Tabs, file bar and the bar below it ----------
+  const tab = (name, active, nest) => `<div class="tab ${active ? "active" : ""}">${icon(kind.pl)} ${name}${nest ? ` <span class="nest" title="Opened from the mapping city in customers-city.pipeline.yaml">↳ city</span>` : ""} ×</div>`;
+  document.getElementById("tabs").innerHTML = executor ? tab(file, true)
+    : tab("customers-city.pipeline.yaml", !inside) + (inside ? tab("clean-city.pipeline.yaml", true, true) : "");
+  const problems = state === "problems";
+  document.getElementById("filebar").innerHTML = `
+    <span class="crumbs" title="pipelines/${file}"><b>${file}</b></span>
+    <button class="icon-btn" style="border:0;width:22px;height:22px" title="Copy path" aria-label="Copy path">${icon('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>', 13)}</button>
+    ${problems ? `<span class="badge err" title="2 errors">✖ 2</span>` : ""}
+    <div class="spacer"></div>
+    <span class="splitbtn"><button class="btn" title="Run with dev (F5)"><span class="play">${icon(play, 14)}</span>Run</button>
+      <button class="btn" title="Run with other values…" aria-label="Run with other values">${icon('<path d="M6 9l6 6 6-6"/>', 14)}</button></span>
+    <div class="group">
+      <button class="icon-btn" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>${icon('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', 14)}</button>
+      <button class="icon-btn" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>${icon('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>', 14)}</button>
+    </div>
+    <button class="btn primary" title="Save (Ctrl+S)" style="opacity:.5">${icon('<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>', 14)}Save</button>
+    <div class="segmented" role="group" aria-label="View">
+      <button aria-pressed="true">${icon(kind.pl, 14)}Canvas</button>
+      <button aria-pressed="false">${icon('<path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>', 14)}YAML</button>
+    </div>`;
+  const bar = document.getElementById("bar");
+  if (state === "open") {
+    // The opened pipeline is an ordinary tab of its file; the bar leads back to the mapping it was opened from.
+    bar.innerHTML = `<div class="callbar">${icon(back, 14)}<a href="#">customers-city.pipeline.yaml</a><span>›</span><b class="mono">city</b>
+      <span>· opened from this mapping</span><span class="spacer"></span><span>Used by 1 mapping</span></div>`;
+  } else if (state === "inner") {
+    bar.innerHTML = `<div class="runline"><span class="sym">i</span><span>Run <a href="#" class="mono">01MABKQ8B2FG</a> of <a href="#" class="mono">customers-city.pipeline.yaml</a> · mapping <b class="mono">city</b> · dev · 2 min ago</span>
+      <span class="spacer"></span><button class="btn small plain">${icon('<path d="M6 6l12 12M18 6L6 18"/>', 12)}Close run</button></div>`;
+  }
+
+  // ---------- Graph ----------
+  let nodes, edges;
+  if (inside) {
+    nodes = [{ id: "in", type: "core.from-result", x: 16, y: 150 }, { id: "clean", type: "core.calculate", x: 290, y: 150 },
+             { id: "out", type: "core.to-result", x: 564, y: 150 }];
+    edges = [["in", "clean", "data"], ["clean", "out", "data"]];
+  } else if (executor) {
+    nodes = [{ id: "read", type: "csv.input", x: 16, y: 170 }, { id: "details", type: "core.pipeline-executor", x: 270, y: 170, sub: "customer-orders" },
+             { id: "runs", type: "csv.output", x: 560, y: 20 }, { id: "orders", type: "csv.output", x: 560, y: 120 },
+             { id: "done", type: "core.log", x: 560, y: 220 }, { id: "failed", type: "csv.output", x: 560, y: 320 }];
+    edges = [["read", "details", "data"], ["details", "runs", "data", "results"], ["details", "orders", "data", "rows"],
+             ["details", "done", "data", "main"], ["details", "failed", "error"]];
+  } else {
+    nodes = [{ id: "read", type: "csv.input", x: 16, y: 150 }, { id: "city", type: "core.run-pipeline", x: 290, y: 150, sub: "clean-city" },
+             { id: "write", type: "csv.output", x: 564, y: 150 }];
+    edges = [["read", "city", "data"], ["city", "write", "data"]];
+  }
+  const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+  const selected = { canvas: "city", run: "city", problems: "city", open: "in", inner: "clean", executor: "details" }[state];
+  if (selected) byId[selected].selected = true;
+  if (problems) { byId.city.problem = "err"; byId.write.problem = "err"; }
+  const linkSel = state === "exlink" ? "details>runs" : "";
+  // Counts of the run: [read, written, errors] per transform, records per link (from the log of the example).
+  const ran = state === "run" || state === "inner";
+  const counts = !ran ? {} : inside ? { in: [0, 4, 0], clean: [4, 4, 0], out: [4, 4, 0] } : { read: [0, 4, 0], city: [4, 4, 0], write: [4, 4, 0] };
+  const linkRows = !ran ? {} : inside ? { "in>clean": 4, "clean>out": 4 } : { "read>city": 4, "city>write": 4 };
+
+  const canvas = document.getElementById("canvas");
+  const W = 176, H = 52, zoom = executor ? 0.82 : 0.86;
+  const stage = document.createElement("div");
+  stage.className = "stage";
+  stage.style.transform = `translate(10px, ${executor ? 30 : 24}px) scale(${zoom})`;
+  let svg = `<svg class="edges" width="1200" height="600">`, labels = "";
+  for (const [from, to, type, out] of edges) {
+    const a = byId[from], b = byId[to], key = `${from}>${to}`;
+    const x1 = a.x + W + 4, y1 = a.y + H / 2, x2 = b.x - 4, y2 = b.y + H / 2;
+    const dx = Math.max(40, (x2 - x1) / 2);
+    const d = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+    // Point on the curve: the output name sits near the target, where the links of one source have fanned out.
+    const at = t => { const u = 1 - t; return [u*u*u*x1 + 3*u*u*t*(x1 + dx) + 3*u*t*t*(x2 - dx) + t*t*t*x2, u*u*u*y1 + 3*u*u*t*y1 + 3*u*t*t*y2 + t*t*t*y2]; };
+    const sel = key === linkSel ? "selected" : "";
+    svg += `<path class="edge ${type} ${sel}" d="${d}"/>`;
+    if (type === "error") { const [mx, my] = at(.72); labels += `<span class="edge-label error ${sel}" style="left:${mx}px;top:${my}px">✖</span>`; }
+    if (out) {
+      const [mx, my] = at(.72);
+      const title = { results: "Output results: one record per run of customer-orders", rows: "Output rows: the records from core.to-result of customer-orders", main: "The incoming records, unchanged (every data link not named under results or rows)" }[out];
+      labels += `<span class="outname ${out === "main" ? "main" : ""} ${sel}" style="left:${mx}px;top:${my}px" title="${title}">${out}</span>`;
+    }
+    if (linkRows[key] !== undefined) labels += `<span class="rows" style="left:${(x1 + x2) / 2}px;top:${(y1 + y2) / 2}px" title="${linkRows[key]} records">${linkRows[key]}</span>`;
+  }
+  svg += `</svg>`;
+  const noIn = t => t === "csv.input" || t === "core.from-result";
+  stage.innerHTML = svg + labels + nodes.map(n => {
+    const c = counts[n.id];
+    const sub = c ? `<div class="counts" title="read ${c[0]}, written ${c[1]}, errors ${c[2]}">${noIn(n.type) ? "" : `${c[0]} → `}${c[1]}</div>`
+                  : `<div class="type">${n.type}</div>`;
+    // A mapping and an executor name their pipeline above the node; the button (or a double-click) opens it in a tab.
+    const chip = n.sub ? `<span class="chips"><span class="join sub" title="pipelines/${n.sub}.pipeline.yaml">${icon(kind.pl)}${n.sub}</span></span>` : "";
+    const open = n.sub ? `<span class="opensub" title="Open ${n.sub} (double-click)">${icon(ext)}</span>` : "";
+    const marker = c ? `<span class="marker succeeded" title="succeeded">✔</span>` : n.problem === "err" ? `<span class="marker err" title="1 error">✖</span>` : "";
+    return `
+    <div class="node ${n.selected ? "selected" : ""} ${n.problem === "err" ? "has-error" : ""}" style="left:${n.x}px;top:${n.y}px">
+      ${chip}
+      ${noIn(n.type) ? "" : `<span class="port in"></span>`}
+      ${tileOf(n.type)}
+      <span class="text"><div class="id">${n.id}</div>${sub}</span>${open}
+      ${n.type === "csv.output" || n.type === "core.log" || n.type === "core.to-result" ? "" : `<span class="port out ${n.id === "details" ? "error-src" : ""}"></span>`}
+      ${c ? `<span class="runbar succeeded"></span>` : ""}
+      ${marker}
+    </div>`;
+  }).join("");
+  canvas.append(stage);
+  canvas.insertAdjacentHTML("beforeend", `<div class="controls-panel">
+      <button title="Zoom in">${icon('<path d="M12 5v14M5 12h14"/>', 14)}</button>
+      <button title="Zoom out">${icon('<path d="M5 12h14"/>', 14)}</button>
+      <button title="Fit to view">${icon('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 14)}</button>
+    </div><span class="zoom">${Math.round(zoom * 100)} %</span>`);
+  if (state === "exlink") {
+    // The link menu of S25a, at a link from an executor: the output is chosen like the link type.
+    canvas.insertAdjacentHTML("beforeend", `<div class="menu" style="left:${10 + (byId.details.x - 40) * zoom}px;top:${30 + (byId.details.y + H + 50) * zoom}px;width:212px">
+      <div class="mi"><span class="sym" style="color:var(--link-always)">→</span>main<span class="k">records unchanged</span></div>
+      <div class="mi active"><span class="sym" style="color:var(--link-always)">→</span>results<span class="k">R</span></div>
+      <div class="mi"><span class="sym" style="color:var(--link-always)">→</span>rows<span class="k">W</span></div>
+      <hr><div class="mi"><span class="sym" style="color:var(--link-failure)">✖</span>Error<span class="k">E</span></div>
+      <hr><div class="mi danger">Delete link<span class="k">Del</span></div></div>`);
+  }
+
+  // ---------- Status bar ----------
+  document.getElementById("status").innerHTML =
+    `<span class="ok">● Connected</span><span class="mono" style="font-size:11px">127.0.0.1:7300</span>` +
+    `<span>Pipeline · ${nodes.length} transforms · ${edges.length} links</span>` +
+    (ran ? `<span style="color:var(--status-success)">✔ Last run succeeded · 2 ms</span>` : "") +
+    `<span class="spacer"></span><span>Runnel v1.2.0-dev</span>`;
+
+  // ---------- Below the canvas: Problems | Log ----------
+  const bottom = document.getElementById("bottom");
+  const logTable = logs => `<div class="log" role="log" aria-label="Run log">${logs.map(([t, lv, a, m]) => `<div class="lrow">
+        <span class="t">${t}</span><span class="lv ${lv}">${lv.toUpperCase()}</span><span class="a ${a ? "" : "none"}">${a || "—"}</span><span>${m}</span></div>`).join("")}</div>`;
+  const pre = p => `<span style="color:var(--muted-foreground)">${p}</span>`;
+  if (state === "run") {
+    bottom.innerHTML = `<div class="tabs2"><span class="t2">${chevRight}Problems</span><span class="t2 active">${chev}Log</span></div>
+      <div class="logbar"><span class="runchip succeeded">✔ Succeeded · 2 ms</span><span class="mono">01MABKQ8B2FG · customers-city · dev</span>
+        <span class="spacer"></span><label class="check" style="font-size:var(--rn-text-xs)"><span class="box on">✔</span>Debug</label></div>` + logTable([
+      ["06:13:17.286", "info", "read", "read 4 rows from data/customers.csv"],
+      ["06:13:17.286", "debug", "city", 'pipeline "clean-city" started, run 01MABKQ8B6SS'],
+      ["06:13:17.286", "debug", "city", `${pre("clean-city/in:")} read 0, written 4 in 0s`],
+      ["06:13:17.286", "debug", "city", `${pre("clean-city/clean:")} read 4, written 4 in 0s`],
+      ["06:13:17.286", "debug", "city", `${pre("clean-city/out:")} 4 records for the result`],
+      ["06:13:17.286", "info", "city", 'pipeline "clean-city" succeeded in 1ms'],
+      ["06:13:17.287", "info", "write", "wrote 4 rows to out/customers-city.csv"],
+    ]);
+  } else if (state === "inner") {
+    bottom.innerHTML = `<div class="tabs2"><span class="t2">${chevRight}Problems</span><span class="t2 active">${chev}Log</span></div>
+      <div class="logbar"><span class="runchip succeeded">✔ Succeeded · 1 ms</span><span class="mono">01MABKQ8B6SS · clean-city in city of 01MABKQ8B2FG</span>
+        <span class="spacer"></span><span style="font-size:var(--rn-text-2xs);color:var(--muted-foreground)">Only the lines of this pipeline</span></div>` + logTable([
+      ["06:13:17.286", "debug", "", 'pipeline "clean-city" started, run 01MABKQ8B6SS'],
+      ["06:13:17.286", "debug", "in", "read 0, written 4 in 0s"],
+      ["06:13:17.286", "debug", "clean", "read 4, written 4 in 0s"],
+      ["06:13:17.286", "debug", "out", "4 records for the result"],
+      ["06:13:17.286", "info", "", 'pipeline "clean-city" succeeded in 1ms'],
+    ]);
+  } else if (problems) {
+    bottom.innerHTML = `<div class="tabs2"><span class="t2 active">${chev}Problems <span class="n">2</span></span><span class="t2">${chevRight}Log</span></div>
+      <div class="ptable">
+        <div class="prow phead"><span></span><span>Message</span><span>Where</span><span>Line</span></div>
+        <div class="prow sel"><span class="sym err">✖</span><span>field "valide" does not reach core.to-result of pipeline clean-city (did you mean "valid"?)</span><span class="where">city · with.output</span><span class="line">34:19</span></div>
+        <div class="prow"><span class="sym err">✖</span><span>field "hasCity" does not exist in the incoming records (fields: kdnr, name, ort, valid, country)</span><span class="where">write · with.fields</span><span class="line">43:19</span></div>
+      </div>`;
+  } else {
+    bottom.innerHTML = `<div class="tabs2"><span class="t2">${chevRight}Problems</span><span class="t2">${chevRight}Log</span></div>`;
+  }
+
+  // ---------- Properties ----------
+  const props = document.getElementById("props");
+  const field = (label, body, key, help, cls = "") => `<div class="field ${cls}"><label>${label}<span class="key">${key}</span></label>${body}${help ? `<div class="help ${cls === "warn" ? "warn" : ""}">${help}</div>` : ""}</div>`;
+  const input = (value, cls = "", ph = false) => `<div class="input ${cls} ${ph ? "placeholder" : ""}">${value}</div>`;
+  const select = value => `<div class="input mono">${value}<span class="dd">${down}</span></div>`;
+  const head = (type, title, desc) => `<div class="ph">${tileOf(type)}<div><h3>${title}</h3><div class="t">${type}</div></div></div><p class="ph-desc">${desc}</p>`;
+  const fieldList = rows => `<div class="fields">${rows.map(([n, t, from, cls]) =>
+      `<div class="fr n3 ${cls ?? ""}"><span class="n">${n}</span><span class="from">${from ?? ""}</span><span class="ty">${t}</span></div>`).join("")}</div>`;
+  const pipelinePick = name => `<div class="pickrow">${select(name)}<button class="btn" title="Open ${name} in a tab (double-click on the node)">${icon(ext, 13)}Open</button></div>`;
+  // A rename list: name on the left, new name on the right, with suggestions from the fields on each side.
+  const renames = (left, right, rows, help, add) => `<div class="ren"><div class="rh"><span>${left}</span><span></span><span>${right}</span><span></span></div>` +
+    rows.map(([a, b, err, sugg]) => `<div class="rr"><div class="anchor"><div class="input mono ${err ? "error" : ""}">${a}<span class="dd">${down}</span></div>${sugg ?? ""}</div>
+      <span class="ar">→</span><div class="input mono">${b}</div><span class="x">×</span></div>` + (err && !sugg ? `<div class="help err" style="margin:-2px 0 6px">✖ ${err}</div>` : "")).join("") +
+    `<span class="add">+ ${add}</span>${help ? `<div class="help" style="margin-bottom:10px">${help}</div>` : ""}</div>`;
+
+  const mapping = () => {
+    const err = problems ? 'field "valide" does not reach core.to-result of clean-city (did you mean "valid"?)' : "";
+    const sugg = problems ? `<div class="sugg"><div class="sh">Fields at core.to-result of clean-city</div>
+        <div class="so">kdnr<span class="ty">int</span></div><div class="so">name<span class="ty">string</span></div><div class="so">city<span class="ty">string</span></div>
+        <div class="so on">valid<span class="ty">bool</span></div><div class="so">country<span class="ty">string</span></div></div>` : "";
+    return head("core.run-pipeline", "Run Pipeline", "Passes the records through another pipeline: its core.from-result receives them, its core.to-result returns them") +
+      (state === "run" ? `<div class="lastrun ok"><b>✔ Succeeded in the last run</b> · 1 ms
+        <div class="cnt"><div><b>4</b>read</div><div><b>4</b>written</div><div><b>0</b>errors</div></div>
+        <small>06:13:17 · run of clean-city 01MABKQ8B6SS · <a href="#">Show in log</a></small></div>
+        <div class="section" style="margin:0 0 0;padding-top:10px"><h4 style="padding:0 16px">${chev}Inside clean-city<span class="sum">read → written</span></h4></div>
+        <div class="inner">
+          <div class="ir2">${tileOf("core.from-result", 20)}<span class="n">in</span><span class="c">4</span></div>
+          <div class="ir2">${tileOf("core.calculate", 20)}<span class="n">clean</span><span class="c">4 → 4</span></div>
+          <div class="ir2">${tileOf("core.to-result", 20)}<span class="n">out</span><span class="c">4 → 4</span></div>
+          <div class="foot">${icon(ext, 12)}Open clean-city with these counts</div></div>` : "") +
+      field("ID", input("city"), "id") +
+      `<div class="section"><h4>${chev}Configuration</h4>` +
+      field('Pipeline<span class="req">*</span>', pipelinePick("clean-city"), "with.pipeline", "A pipeline of the project with core.from-result; a fixed name, no variables") +
+      `<div class="field"><label>Parameters<span class="key">with.params</span></label></div>
+       <div class="kv">
+         <div class="kvr"><div class="input mono">COUNTRY</div><div class="input mono">DE</div><span class="x">×</span></div>
+         <span class="add">+ Add parameter</span>
+         <div class="help">Declared by clean-city: COUNTRY (default DE)</div></div></div>` +
+      `<div class="section"><h4>${chev}Fields in<span class="sum">1 renamed · key with.input</span></h4>` +
+      renames("Field here", "Name in clean-city", [["ort", "city"]], "Only renames; the other fields go in as they are", "Rename a field") + `</div>` +
+      `<div class="section"><h4>${chev}Fields out<span class="sum">2 renamed · key with.output</span></h4>` +
+      renames("Field from clean-city", "Name here", [["city", "ort"], [problems ? "valide" : "valid", "hasCity", err, sugg]], "", "Rename a field") + `</div>` +
+      `<div class="section"><h4>${chev}Outgoing fields<span class="sum">after clean-city</span></h4>` +
+      fieldList([["kdnr", "int"], ["name", "string"], ["ort", "string", "city of clean-city"], ["hasCity", "bool", problems ? "" : "valid of clean-city", problems ? "" : "used"],
+                 ...(problems ? [["valid", "bool", "from clean-city"]] : []), ["country", "string", "from clean-city"]]) +
+      `<p class="note">The fields of core.to-result in clean-city, with the names here. Checked through the pipeline: a field missing inside is reported at this transform.</p></div>`;
+  };
+
+  if (state === "canvas" || state === "run" || problems) {
+    props.innerHTML = mapping();
+    // With problems, the panel is scrolled to the field with the error and its suggestions.
+    if (problems) props.scrollTop = props.scrollHeight;
+  } else if (state === "open") {
+    props.innerHTML = head("core.from-result", "Records from Caller", "Receives the records of the caller: a workflow, a mapping or an executor") +
+      field("ID", input("in"), "id") +
+      `<div class="section"><h4>${chev}Callers<span class="sum">1 mapping</span></h4>
+        <div class="inner"><div class="ir2" style="grid-template-columns:22px 1fr auto">${tileOf("core.run-pipeline", 20)}<span class="n"><a href="#">customers-city</a> › city</span><span class="c" style="color:var(--muted-foreground)">mapping</span></div></div></div>` +
+      `<div class="section"><h4>${chev}Incoming fields<span class="sum">from customers-city › city</span></h4>` +
+      fieldList([["kdnr", "int"], ["name", "string"], ["city", "string", "ort, renamed", "used"]]) +
+      `<p class="note">The fields as the caller passes them in, after its renames. With several callers, a list chooses whose fields are shown; started on its own, the pipeline gets no records.</p></div>`;
+  } else if (state === "inner") {
+    props.innerHTML = head("core.calculate", "Calculate", "Adds or replaces fields with expressions") +
+      `<div class="lastrun ok"><b>✔ Succeeded in run 01MABKQ8B6SS</b> · 0 s
+        <div class="cnt"><div><b>4</b>read</div><div><b>4</b>written</div><div><b>0</b>errors</div></div>
+        <small>inside the mapping city of customers-city</small></div>` +
+      field("ID", input("clean"), "id") +
+      `<div class="section"><h4>${chev}Configuration</h4>` +
+      `<div class="field"><label>Fields<span class="req">*</span><span class="key">with.fields</span></label></div>
+       <div class="kv">
+         <div class="kvr" style="grid-template-columns:76px 1fr"><div class="input mono">city</div><div class="input mono"><span class="expr">{{ upper(trim(</span><span class="rec">record</span><span class="expr">.city ?? '')) }}</span></div></div>
+         <div class="kvr" style="grid-template-columns:76px 1fr"><div class="input mono">valid</div><div class="input mono"><span class="expr">{{ </span><span class="rec">record</span><span class="expr">.city != '' }}</span></div></div>
+         <div class="kvr" style="grid-template-columns:76px 1fr"><div class="input mono">country</div><div class="input mono">\${COUNTRY}</div></div></div></div>`;
+  } else if (state === "executor") {
+    props.innerHTML = head("core.pipeline-executor", "Pipeline Executor", "Runs a pipeline once per record or group; outputs results, rows and the records unchanged") +
+      field("ID", input("details"), "id") +
+      `<div class="section"><h4>${chev}Configuration</h4>` +
+      field('Pipeline<span class="req">*</span>', pipelinePick("customer-orders"), "with.pipeline") +
+      `<div class="field"><label>Parameters<span class="key">with.params</span></label></div>
+       <div class="kv">
+         <div class="kvr"><div class="input mono">KDNR</div><div class="input mono"><span class="expr">{{ </span><span class="rec">record</span><span class="expr">.kdnr }}</span></div><span class="x">×</span></div>
+         <span class="add">+ Add parameter</span></div>` +
+      field("Group", `<div class="seg"><button aria-pressed="true">Each record</button><button aria-pressed="false">By size</button><button aria-pressed="false">By field</button></div>`, "groupBy") + `</div>` +
+      `<div class="section"><h4>${chev}Outputs<span class="sum">labels on the links</span></h4>
+        <div class="outs">
+          <div class="or"><span class="nm">results<small>a record per run</small></span>${select("runs")}</div>
+          <div class="or"><span class="nm">rows<small>from to-result</small></span>${select("orders")}</div>
+          <div class="or"><span class="nm">main<small>records unchanged</small></span><span class="ro mono">done</span></div>
+          <div class="or"><span class="nm" style="color:var(--link-failure)">✖ error<small>failed runs</small></span><span class="ro mono">failed</span></div></div>
+        <p class="note">results and rows name a target as in core.switch; every other data link gets the records unchanged (main). The canvas shows the output on each link; choosing it on a link sets these fields.</p></div>`;
+  } else {
+    props.innerHTML = `<div class="ph"><span class="tile" style="background:var(--link-always)">${icon('<path d="M4 12h14M14 7l5 5-5 5"/>')}</span>
+        <div><h3>Link</h3><div class="t">details → runs</div></div></div>
+      <p class="ph-desc">A data link from <b>details</b>; the output decides what it carries.</p>` +
+      field("Type", `<div class="seg"><button aria-pressed="true"><span class="sym" style="color:var(--link-always)">→</span>Data</button><button aria-pressed="false"><span class="sym" style="color:var(--link-failure)">✖</span>Error</button></div>`, "type") +
+      field("Output", `<div class="seg"><button aria-pressed="false">main</button><button aria-pressed="true">results</button><button aria-pressed="false">rows</button></div>`, "details · with.results",
+            "Sets results: runs on details; another link that had this output becomes main") +
+      `<div class="section"><h4>${chev}Fields on this link<span class="sum">results</span></h4>` +
+      fieldList([["runId", "string"], ["status", "string"], ["rows", "int"], ["durationMs", "int"], ["error", "string"], ["KDNR", "string", "parameter"]]) +
+      `<p class="note">One record per run of customer-orders, with the values of its parameters.</p></div>`;
+  }
+</script>
+</body>
+</html>
