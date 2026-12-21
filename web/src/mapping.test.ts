@@ -49,20 +49,40 @@ describe("executor", () => {
     expect(outputEdit(workflow("sent"), 2, "main")).toEqual({ set: [], updateLinks: [{ index: 2, type: "data" }] });
     expect(outputEdit(workflow("sent"), 2, "rows")).toEqual({ set: [{ id: "each", field: "with.rows", value: "failed" }], updateLinks: [{ index: 2, type: "data" }] });
   });
+  it("moves an output: results on the link of rows makes rows free", () => {
+    const w = workflow("sent");
+    w.actions![0].with!.results = "done";
+    expect(executorOutput(w.actions![0], "done")).toBe("results");
+    expect(outputEdit(w, 0, "results")).toEqual({
+      set: [
+        { id: "each", field: "with.rows", value: null },
+        { id: "each", field: "with.results", value: "sent" },
+      ],
+      updateLinks: [],
+    });
+    expect(outputEdit(w, 1, "main")).toEqual({ set: [{ id: "each", field: "with.results", value: null }], updateLinks: [] });
+  });
   it("changes nothing that is already so, or on a link of another transform", () => {
     expect(outputEdit(workflow("sent"), 0, "rows")).toBeNull();
     expect(outputEdit(workflow("sent"), 1, "main")).toBeNull();
     expect(outputEdit(workflow(), 9, "rows")).toBeNull();
     expect(outputEdit({ kind: "pipeline", actions: [mapping("x"), { id: "b", type: "core.log" }], links: [{ from: "m", to: "b" }] } as Workflow, 0, "rows")).toBeNull();
   });
-  it("shows renames and rows in sections of their own", () => {
-    expect(ownSection("core.pipeline-executor", true, "rows")).toBe(true);
-    expect(ownSection("core.pipeline-executor", true, "input")).toBe(true);
-    expect(ownSection("core.pipeline-executor", true, "params")).toBe(false);
-    expect(ownSection("core.run-pipeline", true, "rows")).toBe(false);
-    expect(ownSection("core.run-pipeline", true, "output")).toBe(true);
-    expect(ownSection("core.switch", true, "input")).toBe(false);
-    expect(ownSection("core.pipeline-executor", false, "rows")).toBe(false);
+  it("shows renames, outputs and the fields of other kinds of groups in sections of their own or not at all", () => {
+    const ex = (groupBy?: string): Action => ({ id: "e", type: "core.pipeline-executor", with: groupBy ? { groupBy } : {} }) as Action;
+    expect(ownSection(ex(), true, "rows")).toBe(true);
+    expect(ownSection(ex(), true, "results")).toBe(true);
+    expect(ownSection(ex(), true, "input")).toBe(true);
+    expect(ownSection(ex(), true, "params")).toBe(false);
+    expect(ownSection(ex(), true, "groupBy")).toBe(false);
+    expect(ownSection(ex(), true, "groupSize")).toBe(true);
+    expect(ownSection(ex("size"), true, "groupSize")).toBe(false);
+    expect(ownSection(ex("size"), true, "groupField")).toBe(true);
+    expect(ownSection(ex("field"), true, "groupField")).toBe(false);
+    expect(ownSection(mapping("x"), true, "rows")).toBe(false);
+    expect(ownSection(mapping("x"), true, "output")).toBe(true);
+    expect(ownSection({ id: "s", type: "core.switch" } as Action, true, "input")).toBe(false);
+    expect(ownSection(ex(), false, "rows")).toBe(false);
     expect(mappingParts(true, "core.pipeline-executor")).toEqual({ mapping: false, runs: true, fromResult: false });
   });
 });

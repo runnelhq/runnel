@@ -1,4 +1,4 @@
-import type { MappingOrigin } from "../../mapping";
+import type { ExecutorOutput, MappingOrigin } from "../../mapping";
 import { createContext } from "react";
 import type { Selection } from "../Canvas";
 import type { LinkResults } from "../../links";
@@ -46,6 +46,8 @@ export interface PropertiesProps {
   /** Changes a link; when is success, failure, always or an expression "{{ … }}"; type (pipelines) data or error. */
   onLinkChange: (index: number, change: LinkChange) => void;
   onDeleteLink: (index: number) => void;
+  /** Sets the output of an executor on a link, in one step (mockup S56b, state exlink). */
+  onLinkOutput?: (index: number, output: ExecutorOutput) => void;
   onRename: (from: string, to: string) => void;
   onHide: () => void;
   /** Pipelines: the fields around each transform (/validate), missing while the file has errors in its fields or links. */

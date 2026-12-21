@@ -35,6 +35,8 @@ type InitContext struct {
 	// Caller is the schema of the records the caller of the run passes in, for
 	// core.from-result: that of a mapping (ADR 0021); nil when it is not known.
 	Caller *record.Schema
+	// Copies is the number of copies of the transform (1 or more; 0 where not known).
+	Copies int
 	// Mappings prepares the pipelines of mappings (core.run-pipeline); nil where they
 	// cannot be prepared, e.g. in the schemas of a test.
 	Mappings Mappings

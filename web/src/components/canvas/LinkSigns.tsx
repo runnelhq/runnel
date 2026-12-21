@@ -70,6 +70,7 @@ export function RowsChip(props: { id: string; rows: number; preview?: boolean; k
 
 const outputTitles: Record<ExecutorOutput, string> = {
   rows: "Output rows: the records from core.to-result of the pipeline",
+  results: "Output results: one record per run of the pipeline",
   main: "The incoming records, unchanged (every data link not named under rows)",
 };
 

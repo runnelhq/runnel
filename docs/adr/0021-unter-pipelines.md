@@ -332,3 +332,27 @@ Präzisierungen bei der Umsetzung von Abschnitt 4 für `groupBy: none` (`groupBy
 - **Log:** Jeder Lauf schreibt das Log seiner Pipeline mit `<pipeline>/<transform>: ` davor; am Ende steht je Kopie
   `<n> runs of pipeline <name>: <n> succeeded, <n> failed; <n> records for rows`.
 - **Noch nicht:** Zähler der inneren Transforms im Editor und die Beschriftung der Links (S25c2 nach Mockup).
+
+### Gruppen und Ergebnisse des Executors (S25d)
+
+Präzisierungen bei der Umsetzung von Abschnitt 4 für `groupBy`, `groupSize`, `groupField` und `results`:
+
+- **Gruppen:** `size` bildet Gruppen aus `groupSize` aufeinanderfolgenden Datensätzen (die letzte kann kleiner sein),
+  `field` aus aufeinanderfolgenden Datensätzen mit demselben Wert von `groupField` (Gleichheit wie bei
+  `core.group-by`: 1 = 1.0, `null` eigene Gruppe). Gruppiert wird im Strom, ohne die Eingabe zu sortieren; wer alle
+  Datensätze eines Werts zusammen braucht, sortiert vorher. `params` sehen den ersten Datensatz der Gruppe.
+- **Speicher:** Eine Gruppe bleibt bis zum Ende ihres Laufs im Speicher, weil ihre Datensätze danach auf `main` oder
+  auf den Fehler-Link gehen; höchstens 100.000 Datensätze. `groupSize` darüber ist ein Fehler, eine längere Folge
+  gleicher Werte hält die Pipeline mit Meldung an.
+- **Kopien:** Jede Kopie (`copies`) bildet ihre eigenen Gruppen. Bei `groupBy: field` mit mehr als einer Kopie warnt
+  die Prüfung, weil Datensätze desselben Werts in verschiedene Gruppen geraten können (`InitContext.Copies`).
+- **Felder einer anderen Art:** `groupSize` ohne `groupBy: size` und `groupField` ohne `groupBy: field` sind eine
+  Warnung, kein Fehler, damit das Umschalten der Gruppe im Editor die Datei gültig lässt.
+- **`results`:** ein Datensatz je Lauf, auch für gescheiterte: `runId` (leer, wenn der Lauf nicht starten konnte),
+  `status` (`succeeded` | `failed`), `rows` (Datensätze an `rows` aus diesem Lauf), `durationMs`, `error` (leer bei
+  Erfolg) und je Parameter aus `params` ein Feld als Text in der Reihenfolge der Namen; ein Parameter mit dem Namen
+  eines dieser Felder fehlt dort. Das Schema steht vor dem Lauf fest (`SchemaTo`). `rows` und `results` dürfen nicht
+  dasselbe Ziel nennen.
+- **Leistung:** `BenchmarkExecutor` (1.000 Datensätze, Pipeline mit drei Transforms): je Datensatz rund 0,4 ms, mit
+  `groupSize: 100` rund 10 µs je Datensatz, weil die Pipeline nur einmal je Gruppe vorbereitet wird.
+

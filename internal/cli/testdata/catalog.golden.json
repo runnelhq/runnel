@@ -3164,7 +3164,7 @@
       "kind": "transform",
       "category": "execution",
       "label": "Pipeline Executor",
-      "description": "Runs a pipeline of the project once per record, with parameters from the record",
+      "description": "Runs a pipeline of the project once per record or group, with parameters from the record",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3187,6 +3187,39 @@
             "format": "runnel-target",
             "examples": [
               "orders"
+            ]
+          },
+          "results": {
+            "type": "string",
+            "description": "Transform for one record per run: runId, status, rows, durationMs, error and the parameters; a data link must lead there",
+            "format": "runnel-target",
+            "examples": [
+              "runs"
+            ]
+          },
+          "groupBy": {
+            "type": "string",
+            "description": "none: a run per record; size: a run per groupSize records; field: a run per records in a row with the same value of groupField",
+            "enum": [
+              "none",
+              "size",
+              "field"
+            ],
+            "default": "none"
+          },
+          "groupSize": {
+            "type": "string",
+            "description": "Records per run with groupBy: size, e.g. 100 or ${SIZE}",
+            "examples": [
+              "100"
+            ]
+          },
+          "groupField": {
+            "type": "string",
+            "description": "Field whose value forms the groups with groupBy: field; sort by it first, as only records in a row form a group",
+            "format": "runnel-field",
+            "examples": [
+              "kdnr"
             ]
           },
           "input": {
@@ -3255,14 +3288,15 @@
         ],
         "additionalProperties": false
       },
-      "example": "pipeline: customer-orders\nparams:\n  KDNR: \"{{ record.kdnr }}\"\nrows: orders\n",
+      "example": "pipeline: customer-orders\nparams:\n  KDNR: \"{{ record.kdnr }}\"\nrows: orders\nresults: runs\n",
       "recordErrors": true,
       "parallel": true,
       "external": true,
-      "records": "Runs the pipeline once for each record, which it receives at core.from-result. The records that reach its core.to-result go to the transform of rows; the other data links get each record unchanged once its run has succeeded. Fields listed in input and output get their new name in their place.",
-      "errors": "A record whose run fails (parameters not valid, the pipeline stops with an error) goes to the error link; without one, the pipeline stops. Records the pipeline already passed to rows stay there.",
+      "records": "Runs the pipeline once for each record, or with groupBy once for each group of records (size: groupSize records; field: records in a row with the same value of groupField), which it receives at core.from-result; params see the first record of the group. The records that reach its core.to-result go to the transform of rows, one record per run (runId, status, rows, durationMs, error and the parameters) to that of results; the other data links get the records unchanged once their run has succeeded. Fields listed in input and output get their new name in their place.",
+      "errors": "The records of a run that fails (parameters not valid, the pipeline stops with an error) go to the error link; without one, the pipeline stops. Records the pipeline already passed to rows stay there.",
       "limits": [
-        "copies runs that many pipelines at once.",
+        "copies runs that many pipelines at once; each copy forms its own groups.",
+        "A group holds at most 100,000 records in memory until its run ends; groupSize is at most that.",
         "Pipelines run within each other at most 10 levels deep."
       ]
     },

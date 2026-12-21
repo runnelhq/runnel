@@ -4,40 +4,39 @@ import type { ReactNode } from "react";
 import { inputClass, Section } from "./controls";
 import type { FieldValue } from "./types";
 
+/** The outputs of an executor that name a target (mockup S56b, state executor), in the order of the mockup. */
+const named: [output: "results" | "rows", note: string][] = [
+  ["results", "a record per run"],
+  ["rows", "from to-result"],
+];
+
 /**
- * The outputs of a pipeline executor (mockup S56b, state executor): rows chooses the data link for the records from
- * core.to-result, every other data link gets the records unchanged (main), failed runs go to the error links.
+ * The outputs of a pipeline executor (mockup S56b, state executor): results and rows choose a data link for a record
+ * per run and the records from core.to-result, every other data link gets the records unchanged (main), failed runs
+ * go to the error links.
  */
-export function ExecutorOutputs(props: { workflow: Workflow; action: Action; at: (field: string, name?: string) => Problem[]; onSet: (v: FieldValue) => void }) {
+export function ExecutorOutputs(props: {
+  workflow: Workflow;
+  action: Action;
+  at: (field: string, name?: string) => Problem[];
+  set: (field: string) => (v: FieldValue) => void;
+}) {
   if (props.action.type !== executorType) return null;
-  const problems = props.at("with.rows", "rows");
+  const problems = named.flatMap(([o]) => props.at(`with.${o}`, o));
   const links = (props.workflow.links ?? []).filter((l) => l.from === props.action.id && !l.disabled);
   const data = links.filter((l) => l.type !== "error" && l.type !== "info").map((l) => l.to);
   const errors = links.filter((l) => l.type === "error").map((l) => l.to);
-  const rows = typeof props.action.with?.rows === "string" ? props.action.with.rows : "";
-  const main = data.filter((to) => to !== rows);
+  const target = (o: string) => (typeof props.action.with?.[o] === "string" ? (props.action.with[o] as string) : "");
+  const main = data.filter((to) => named.every(([o]) => target(o) !== to));
   const none = <span className="text-muted-foreground">none</span>;
-  const invalid = problems.length > 0;
   return (
     <Section title="Outputs" summary="labels on the links">
       <div data-testid="executor-outputs" className="mx-4 mt-0 mb-3 rounded-md border border-border text-xs">
-        <Row name="rows" note="from to-result" field="with.rows">
-          <select
-            aria-label="Output rows"
-            value={rows}
-            aria-invalid={invalid}
-            onChange={(e) => props.onSet(e.target.value || null)}
-            className={inputClass(invalid, true) + " cursor-pointer font-mono"}
-          >
-            <option value="">No link</option>
-            {rows && !data.includes(rows) && <option value={rows}>{rows} (no data link)</option>}
-            {data.map((to) => (
-              <option key={to} value={to}>
-                {to}
-              </option>
-            ))}
-          </select>
-        </Row>
+        {named.map(([o, note]) => (
+          <Row key={o} name={o} note={note} field={`with.${o}`}>
+            <TargetSelect output={o} value={target(o)} data={data} invalid={props.at(`with.${o}`, o).length > 0} onSet={props.set(`with.${o}`)} />
+          </Row>
+        ))}
         <Row name="main" note="records unchanged">
           <span className="font-mono text-muted-foreground">{main.length > 0 ? main.join(", ") : none}</span>
         </Row>
@@ -51,8 +50,8 @@ export function ExecutorOutputs(props: { workflow: Workflow; action: Action; at:
         </p>
       ))}
       <p className="mx-4 mt-0 mb-3 rounded-md bg-muted px-2.5 py-2 text-2xs text-muted-foreground">
-        rows names a target as in core.switch; every other data link gets the records unchanged (main) once their run has succeeded. The canvas shows the
-        output on each link; choosing it on a link sets this field.
+        results and rows name a target as in core.switch; every other data link gets the records unchanged (main) once their run has succeeded. The
+        canvas shows the output on each link; choosing it on a link sets these fields.
       </p>
     </Section>
   );
@@ -67,5 +66,27 @@ function Row(props: { name: string; note: string; error?: boolean; field?: strin
       </span>
       <div className="min-w-0">{props.children}</div>
     </div>
+  );
+}
+
+/** The data link of an output: one of the targets of the data links, or none. */
+function TargetSelect(props: { output: string; value: string; data: string[]; invalid: boolean; onSet: (v: FieldValue) => void }) {
+  const { value, data } = props;
+  return (
+    <select
+      aria-label={`Output ${props.output}`}
+      value={value}
+      aria-invalid={props.invalid}
+      onChange={(e) => props.onSet(e.target.value || null)}
+      className={inputClass(props.invalid, true) + " cursor-pointer font-mono"}
+    >
+      <option value="">No link</option>
+      {value && !data.includes(value) && <option value={value}>{value} (no data link)</option>}
+      {data.map((to) => (
+        <option key={to} value={to}>
+          {to}
+        </option>
+      ))}
+    </select>
   );
 }
