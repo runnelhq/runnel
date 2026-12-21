@@ -189,8 +189,8 @@ export function FileView(props: FileViewProps) {
   const canEdit = isGraph && view === "canvas" && !!graph;
   const hasStart = !!graph?.actions?.some((a) => a.type === "core.start");
   useEffect(() => {
-    if (active) onPalette(graphKind ? { kind: graphKind, editable: canEdit, hasStart } : null);
-  }, [active, graphKind, canEdit, hasStart, onPalette]);
+    if (active) onPalette(graphKind ? { path, kind: graphKind, editable: canEdit, hasStart } : null);
+  }, [active, path, graphKind, canEdit, hasStart, onPalette]);
 
   const assist = useReference({
     path,

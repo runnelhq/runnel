@@ -214,6 +214,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Seitenleiste beim Laden einer Datei:** Nach dem Neuladen des Editors und beim Öffnen einer Datei bleibt die
+  Palette (bzw. die Reference) stehen, bis die Datei geladen ist, statt kurz zu verschwinden und neu aufgebaut zu
+  werden; ein Fokus im Suchfeld der Palette bleibt erhalten (#501).
 - **`transfer.download` mit unsicheren Namen:** Bei einem Platzhalter in `source` oder einem Ziel mit `/` am Ende
   prüft die Action die Namen vom Server jetzt, bevor sie den Server erneut fragt. Ein Name wie `..\evil.txt` meldet
   damit immer „is not allowed as a local file name“, auch bei Servern, die solche Pfade selbst bereinigen (bisher

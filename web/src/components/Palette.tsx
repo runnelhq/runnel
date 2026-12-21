@@ -6,6 +6,8 @@ import { ActionIcon, ChevronIcon, SearchIcon } from "./Icons";
 
 /** What the palette needs to know about the open file. */
 export interface PaletteTarget {
+  /** The file the target belongs to (E36: a target of the tab before is not used). */
+  path: string;
   /** A pipeline lists the transforms, a workflow the actions. */
   kind: "workflow" | "pipeline";
   /** The active file is shown as an editable canvas. */

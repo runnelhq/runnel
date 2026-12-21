@@ -30,6 +30,7 @@ import { useTheme } from "./theme";
 import { useShellKeys, useTabMemory, useWindowEvent } from "./app/hooks";
 import { useMappingOrigins } from "./app/useMappingOrigins";
 import { CreatedToast, NoFile, SaveChanges } from "./app/Start";
+import { sidePanelOf } from "./app/sidePanel";
 import { filesOf } from "./app/tabs";
 import { useTabs } from "./app/useTabs";
 import { useProject } from "./app/useProject";
@@ -162,7 +163,6 @@ export function App(props: { openFirst?: string }) {
   );
   // Without an open file the palette stays, with the hint to open a workflow or pipeline.
   const onRuns = active === runsTab;
-  const sidePanel = !active || onRuns || paletteTarget ? "palette" : reference ? "reference" : null;
   // The files of the project, for the links of documents (E17).
   const files = useMemo(() => filesOf(tree), [tree]);
   const allFiles = useMemo(() => [...files].sort(), [files]);
@@ -170,7 +170,7 @@ export function App(props: { openFirst?: string }) {
   useEffect(() => setProjectFiles(files), [files]);
   const runFiles = useMemo(() => [...files].filter((p) => blockKindOf(p) === "workflow" || blockKindOf(p) === "pipeline").sort(), [files]);
   // The editor starts with the remembered tabs (E35).
-  const { notReopened, dismiss: dismissNotReopened, recent } = useTabMemory({
+  const { notReopened, dismiss: dismissNotReopened, recent, restored } = useTabMemory({
     tree,
     ready: projectLoaded,
     dir: project?.dir ?? null,
@@ -182,6 +182,11 @@ export function App(props: { openFirst?: string }) {
     open,
     restore: tabActions.restore,
   });
+  // The panel follows the path of the active tab, also while its file loads; until the
+  // remembered tabs are back, it keeps a quiet place (E36); without the files of the
+  // project they do not come back.
+  const side = sidePanelOf(restored || treeError ? active : undefined, onRuns, paletteTarget, reference);
+  const sidePanel = side.panel;
 
   return (
     <SearchContext.Provider value={search}>
@@ -235,8 +240,14 @@ export function App(props: { openFirst?: string }) {
           {sidePanel && <Splitter container={sidebar} explorer={explorer} height={explorerHeight} onHeight={setExplorerHeight} />}
           {sidePanel && (
             <ErrorBoundary key={sidePanel} fallback={(error, retry) => <PanelError error={error} onRetry={retry} />}>
-              {sidePanel === "palette" && <Palette target={active && !onRuns ? paletteTarget : null} />}
-              {sidePanel === "reference" && reference && <ReferencePanel target={reference} variables={variables} onAction={onReferenceAction} />}
+              {sidePanel === "pending" && <section aria-label="Loading" aria-busy="true" className="flex min-h-40 flex-1 flex-col border-t border-sidebar-border" />}
+              {sidePanel === "palette" && <Palette target={side.palette} />}
+              {sidePanel === "reference" &&
+                (side.reference ? (
+                  <ReferencePanel target={side.reference} variables={variables} onAction={onReferenceAction} />
+                ) : (
+                  <section aria-label="Reference" aria-busy="true" className="flex min-h-40 flex-1 flex-col border-t border-sidebar-border" />
+                ))}
             </ErrorBoundary>
           )}
         </aside>
