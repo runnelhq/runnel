@@ -14,6 +14,7 @@ import (
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/history"
 	"github.com/runnelhq/runnel/internal/stepdata"
+	"github.com/runnelhq/runnel/internal/transform"
 )
 
 // Limits of the in-memory history. The SQLite history (roadmap S26) replaces it.
@@ -91,6 +92,9 @@ type ActionState struct {
 	// Counts are the records a transform of a pipeline read, wrote and passed to its
 	// error links; set when it has finished.
 	Counts *pipeline.Counts `json:"counts,omitempty"`
+	// Mapping is the run of the pipeline of a mapping (core.run-pipeline; S56c2): its
+	// run id, status and counts.
+	Mapping *transform.MappingRun `json:"mapping,omitempty"`
 }
 
 // LogLine is a message of the run log.
@@ -118,6 +122,8 @@ type Event struct {
 	// Counts and LinkRows: a transform of a pipeline has finished (action.finished).
 	Counts   *pipeline.Counts `json:"counts,omitempty"`
 	LinkRows map[int]int64    `json:"linkRows,omitempty"`
+	// Mapping: a mapping has finished, with the run of its pipeline (S56c2).
+	Mapping *transform.MappingRun `json:"mapping,omitempty"`
 }
 
 // Manager starts runs and keeps their state and events in memory.

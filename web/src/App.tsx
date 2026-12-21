@@ -15,6 +15,8 @@ import { useSecretActions } from "./components/SecretField";
 import { RecipePanel } from "./components/templates/RecipePanel";
 import type { CreatedTemplate } from "./templates";
 import { openCallEvent, type CallView } from "./calls";
+import { openMappingRunEvent } from "./mapping";
+import type { MappingOf } from "./run";
 import { ResizeHandle, Splitter, useExplorerHeight } from "./components/Splitter";
 import { PanelsContext, PropertiesWidth, useLayoutWidths, usePanels } from "./panels";
 import { LayoutSwitches } from "./components/LayoutSwitches";
@@ -76,7 +78,7 @@ export function App(props: { openFirst?: string }) {
   // The secrets without a value per open file, for its tab "Problems" (E32c2).
   const triggerTargets = useTriggerTargets(secretsInfo);
   // A run of the history to open on the canvas, and a filter for the list of runs (S26e2).
-  const [showRun, setShowRun] = useState<{ path: string; id: string; seq: number } | null>(null);
+  const [showRun, setShowRun] = useState<{ path: string; id: string; seq: number; mapping?: MappingOf } | null>(null);
   // A call of a composite action to show in its file, from the tab "Data" (mockup E44a, state inner).
   const [showCall, setShowCall] = useState<(CallView & { seq: number }) | null>(null);
   const [runsRequest, setRunsRequest] = useState<{ filter: { path?: string }; select?: string; seq: number } | null>(null);
@@ -139,6 +141,11 @@ export function App(props: { openFirst?: string }) {
   });
   // Secret fields open files and the overview of the secrets by an event (mockup S39f).
   useWindowEvent<string>(openFileEvent, open);
+  // "Open with these counts" of a mapping: its pipeline with the run of the mapping (mockup S56b, state inner).
+  useWindowEvent<{ path: string; mapping: MappingOf }>(openMappingRunEvent, (v) => {
+    open(v.path);
+    setShowRun((r) => ({ path: v.path, id: v.mapping.run, mapping: v.mapping, seq: (r?.seq ?? 0) + 1 }));
+  });
   useWindowEvent<CallView>(openCallEvent, (v) => {
     open(v.path);
     setShowCall((c) => ({ ...v, seq: (c?.seq ?? 0) + 1 }));

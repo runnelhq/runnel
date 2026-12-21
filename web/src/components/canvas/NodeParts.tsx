@@ -104,7 +104,8 @@ export function NodeText(props: { data: ActionNodeData; run?: ActionRun; duratio
           title={`read ${run.counts.read}, written ${run.counts.written}, errors ${run.counts.errors ?? 0}`}
           className="block truncate font-mono text-2xs text-foreground tabular-nums"
         >
-          {data.noInput ? "" : `${run.counts.read} → `}
+          {/* An input, or core.from-result, which gets the records of its caller (mockup S56b, state inner): only what it wrote. */}
+          {data.noInput || data.type === "core.from-result" ? "" : `${run.counts.read} → `}
           {run.counts.written}
           {run.counts.errors ? <span className="text-destructive"> · ✖ {run.counts.errors}</span> : null}
         </span>

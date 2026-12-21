@@ -101,8 +101,12 @@ func (n *node) run() {
 		rows[li] = x.linkRows[li].Load()
 	}
 	end := r.opts.Now()
+	var mapped *transform.MappingRun
+	if m, ok := r.transforms[i].(transform.Mapped); ok {
+		mapped = m.MappingRun()
+	}
 	r.emit(Event{Time: end, Kind: TransformFinished, RunID: x.runID, TransformID: t.ID, TransformType: t.Type,
-		Status: status, Err: err, Duration: end.Sub(start), Counts: c, LinkRows: rows})
+		Status: status, Err: err, Duration: end.Sub(start), Counts: c, LinkRows: rows, Mapping: mapped})
 }
 
 // firstError returns the error of the copies of a transform: that of a copy that

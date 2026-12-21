@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { outcomeText, reasonText, type LinkOutcome } from "../../links";
+import { blockName } from "../../files";
 import { fetchStep } from "../../stepdata";
 import { formatDuration } from "../../run";
 import type { Counts } from "../../runtypes";
@@ -94,7 +95,9 @@ export function LastRun(props: PropertiesProps & { id: string }) {
     <div data-testid="last-run" className={"mx-4 mt-0 mb-2.5 rounded-md px-2.5 py-2 text-xs " + look}>
       <b>
         {sign}
-        {props.run?.history ? lastRunText[a.status].replace("in the last run", "in this run") : lastRunText[a.status]}
+        {props.run?.history
+          ? lastRunText[a.status].replace("in the last run", props.run.history.mapping ? `in run ${props.run.id.slice(0, 12)}` : "in this run")
+          : lastRunText[a.status]}
       </b>
       {a.durationMs !== undefined && ` after ${formatDuration(a.durationMs)}`}
       {a.error && <div className="mt-0.5 font-mono text-2xs text-foreground">{a.error}</div>}
@@ -114,6 +117,17 @@ export function LastRun(props: PropertiesProps & { id: string }) {
       )}
       {a.status === "skipped" && notFollowed && <SkippedBy link={notFollowed} />}
       {a.counts && <RunCounts counts={a.counts} />}
+      {/* A mapping: the run of its pipeline; inside it: the mapping it ran in (mockup S56b, states run and inner). */}
+      {a.mapping && (
+        <div data-testid="mapping-run" className="mt-1 font-mono text-2xs text-muted-foreground">
+          run of {a.mapping.pipeline} {a.mapping.runId.slice(0, 12)}
+        </div>
+      )}
+      {props.run?.history?.mapping && (
+        <div data-testid="mapping-of" className="mt-1 font-mono text-2xs text-muted-foreground">
+          inside the mapping {props.run.history.mapping.action} of {blockName(props.run.history.mapping.path)}
+        </div>
+      )}
       <RunLinks {...props} status={a.status} />
     </div>
   );

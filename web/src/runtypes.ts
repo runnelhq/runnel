@@ -13,6 +13,27 @@ export interface Counts {
   info?: number;
 }
 
+/** A transform of the pipeline of a mapping that has finished (transform.MappedTransform). */
+export interface MappedTransform {
+  id: string;
+  type: string;
+  status: ActionStatus;
+  durationMs: number;
+  error?: string;
+  counts: Counts;
+}
+
+/** The run of the pipeline of a mapping (core.run-pipeline; S56c2, transform.MappingRun). */
+export interface MappingRun {
+  pipeline: string;
+  runId: string;
+  status: RunStatus;
+  durationMs: number;
+  /** In the order of the pipeline. */
+  transforms: MappedTransform[];
+  linkRows?: number[];
+}
+
 /** A line of the run log (mockup E8), worded like "runnel run -v". */
 export interface LogLine {
   time: string;

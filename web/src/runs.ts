@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiBase } from "./api";
-import type { ActionStatus, Counts, LogLine, RunStatus } from "./runtypes";
+import type { ActionStatus, Counts, LogLine, MappingRun, RunStatus } from "./runtypes";
 
 /**
  * The runs of the project from the run history (ADR 0026) for the list of runs (mockup
@@ -38,7 +38,7 @@ export interface RunInfo {
 
 /** A run with its actions and log (GET /runs/{id}). */
 export interface RunDetail extends RunInfo {
-  actions: { id: string; type: string; status: ActionStatus; durationMs?: number; error?: string; runs: number; counts?: Counts; finishedAt?: string }[];
+  actions: { id: string; type: string; status: ActionStatus; durationMs?: number; error?: string; runs: number; counts?: Counts; finishedAt?: string; mapping?: MappingRun }[];
   log: LogLine[];
   logTruncated?: boolean;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mappedFile, mappedName, outgoingOrigins, renamesOf } from "./mapping";
+import { countsArrow, mappedFile, mappedName, mappingRunDetail, outgoingOrigins, renamesOf } from "./mapping";
+import type { RunDetail } from "./runs";
 import type { Action } from "./workflow";
 
 const mapping = (pipeline: unknown): Action => ({ id: "m", type: "core.run-pipeline", with: { pipeline } }) as Action;
@@ -47,5 +48,78 @@ describe("outgoingOrigins", () => {
       ["hasCity", "valid of clean-city"],
       ["country", "from clean-city"],
     ]);
+  });
+});
+
+describe("mappingRunDetail", () => {
+  const line = (actionId: string | undefined, message: string, level: "debug" | "info" = "debug") => ({ time: "2026-12-21T06:13:17.286Z", level, actionId, message });
+  const outer: RunDetail = {
+    id: "OUTER",
+    path: "pipelines/customers-city.pipeline.yaml",
+    kind: "pipeline",
+    name: "customers-city",
+    environment: "dev",
+    status: "succeeded",
+    startedAt: "2026-12-21T06:13:17.280Z",
+    durationMs: 2,
+    actions: [
+      { id: "read", type: "csv.input", status: "succeeded", runs: 1, counts: { read: 0, written: 4 } },
+      {
+        id: "city",
+        type: "core.run-pipeline",
+        status: "succeeded",
+        runs: 1,
+        counts: { read: 4, written: 4 },
+        mapping: {
+          pipeline: "clean-city",
+          runId: "INNER",
+          status: "succeeded",
+          durationMs: 1,
+          linkRows: [4, 4],
+          transforms: [
+            { id: "in", type: "core.from-result", status: "succeeded", durationMs: 0, counts: { read: 0, written: 4 } },
+            { id: "clean", type: "core.calculate", status: "succeeded", durationMs: 0, counts: { read: 4, written: 4 } },
+          ],
+        },
+      },
+    ],
+    log: [
+      line("read", "read 4 rows from data/customers.csv", "info"),
+      line("city", 'pipeline "clean-city" started, run INNER'),
+      line("city", "clean-city/in: read 0, written 4 in 0s"),
+      line("city", "clean-city/clean: read 4, written 4 in 0s"),
+      line("city", 'pipeline "clean-city" succeeded in 1ms', "info"),
+      line("city", "read 4, written 4 in 2ms", "info"),
+    ],
+  };
+
+  it("is the run of the pipeline with the lines of its log under the ids of its transforms", () => {
+    const d = mappingRunDetail(outer, "city")!;
+    expect(d.id).toBe("INNER");
+    expect(d.name).toBe("clean-city");
+    expect(d.environment).toBe("dev");
+    expect(d.linkRows).toEqual([4, 4]);
+    expect(d.actions.map((a) => [a.id, a.status, a.counts?.written])).toEqual([
+      ["in", "succeeded", 4],
+      ["clean", "succeeded", 4],
+    ]);
+    expect(d.log.map((l) => [l.actionId, l.message])).toEqual([
+      [undefined, 'pipeline "clean-city" started, run INNER'],
+      ["in", "read 0, written 4 in 0s"],
+      ["clean", "read 4, written 4 in 0s"],
+      [undefined, 'pipeline "clean-city" succeeded in 1ms'],
+    ]);
+  });
+
+  it("is null for a transform without a run of a pipeline", () => {
+    expect(mappingRunDetail(outer, "read")).toBeNull();
+    expect(mappingRunDetail(outer, "nope")).toBeNull();
+  });
+});
+
+describe("countsArrow", () => {
+  it("leaves out read for a transform that read nothing", () => {
+    expect(countsArrow({ read: 0, written: 4 })).toBe("4");
+    expect(countsArrow({ read: 4, written: 3 })).toBe("4 → 3");
   });
 });

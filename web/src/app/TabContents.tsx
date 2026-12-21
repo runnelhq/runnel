@@ -1,3 +1,4 @@
+import type { MappingOf } from "../run";
 import type { ComponentProps } from "react";
 import { ErrorBoundary, FileError, PanelError } from "../components/ErrorBoundary";
 import { FileView } from "../components/FileView";
@@ -32,7 +33,7 @@ export function TabContents(props: {
   views: TabViews;
   reloads: Record<string, number>;
   request: { path: string; seq: number; action: ReferenceAction } | null;
-  showRun: { path: string; id: string; seq: number } | null;
+  showRun: { path: string; id: string; seq: number; mapping?: MappingOf } | null;
   showCall: (CallView & { seq: number }) | null;
   runsRequest: RunsProps["request"];
   variables: VariablesInfo | null;

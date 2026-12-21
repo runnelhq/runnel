@@ -14,6 +14,23 @@ const files: Record<string, string> = {
   "pipelines/clean-city.pipeline.yaml": example("clean-city.pipeline.yaml"),
   "pipelines/customers-city.pipeline.yaml": example("customers-city.pipeline.yaml"),
   // Fields out with a name that does not reach core.to-result of clean-city.
+  // A mapping that runs without files: four records with a city, through clean-city.
+  "pipelines/e2e-run-city.pipeline.yaml": `kind: Pipeline
+apiVersion: runnel/v1
+transforms:
+  - { id: gen, type: core.generate-rows, with: { count: 4, numberField: n } }
+  - { id: place, type: core.calculate, with: { fields: [{ name: ort, value: " bonn " }] } }
+  - id: city
+    type: core.run-pipeline
+    with:
+      pipeline: clean-city
+      input: [{ name: ort, as: city }]
+  - { id: end, type: core.dummy }
+links:
+  - { from: gen, to: place }
+  - { from: place, to: city }
+  - { from: city, to: end }
+`,
   "pipelines/e2e-broken-city.pipeline.yaml": example("customers-city.pipeline.yaml").replace("{ name: valid, as: hasCity }", "{ name: valide, as: hasCity }"),
 };
 
@@ -89,4 +106,41 @@ test("a name that does not reach the end of the pipeline is reported at its row"
   await page.getByTestId("node-city").click();
   const row = page.getByTestId("properties").getByTestId("list-output").getByRole("row", { name: "entry 2" });
   await expect(row).toContainText('field "valide" does not reach core.to-result of pipeline clean-city (did you mean "valid"?)');
+});
+
+// After a run (mockup S56b, states run and inner): the counts of the transforms inside the
+// pipeline in the panel, and the pipeline opened with them, its own log lines and "Close run".
+test("a mapping shows the counts inside its pipeline and opens it with them", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("treeitem", { name: "e2e-run-city.pipeline.yaml" }).click();
+  await expect(page.getByTestId("node-city")).toBeVisible();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("dialog", { name: "Run e2e-run-city.pipeline.yaml" }).getByRole("button", { name: "Run" }).click();
+  await expect(page.getByTestId("run-status")).toContainText("✔ Last run succeeded", { timeout: 10_000 });
+
+  await page.getByTestId("node-city").click();
+  const panel = page.getByTestId("properties");
+  await expect(panel.getByTestId("mapping-run")).toContainText("run of clean-city");
+  const inside = panel.getByTestId("inside-mapping");
+  await expect(inside.getByRole("row")).toHaveText([/^in\s*4$/, /^clean\s*4 → 4$/, /^out\s*4 → 4$/]);
+  await inside.getByRole("button", { name: "Open clean-city with these counts" }).click();
+
+  const inner = page.getByRole("tab", { name: /clean-city\.pipeline\.yaml/ });
+  await expect(inner).toHaveAttribute("aria-selected", "true");
+  const bar = page.getByTestId("mapping-bar");
+  await expect(bar).toContainText("of e2e-run-city.pipeline.yaml · mapping city");
+  await expect(page.getByTestId("node-in").getByTestId("counts")).toHaveText("4");
+  await expect(page.getByTestId("node-clean").getByTestId("counts")).toHaveText("4 → 4");
+  await expect(page.getByTestId("node-clean")).toHaveAttribute("data-run", "succeeded");
+  await page.getByTestId("node-clean").click();
+  await expect(panel.getByTestId("mapping-of")).toHaveText("inside the mapping city of e2e-run-city");
+  // The log has only the lines of the pipeline, under the ids of its transforms.
+  // (The log is open: a run of the history opens it.)
+  const log = page.getByRole("log", { name: "Run log" });
+  await expect(log).toContainText('pipeline "clean-city" started');
+  await expect(log).not.toContainText("clean-city/");
+  await expect(log).not.toContainText("gen");
+  await bar.getByRole("button", { name: "Close run" }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByTestId("node-clean").getByTestId("counts")).toHaveCount(0);
 });

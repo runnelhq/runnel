@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiBase } from "./api";
 import { APIError } from "./files";
 import type { RunDetail } from "./runs";
-import type { ActionStatus, Counts, LogLine, RunStatus } from "./runtypes";
+import type { ActionStatus, Counts, LogLine, MappingRun, RunStatus } from "./runtypes";
 import type { Problem, Workflow } from "./workflow";
 
 export interface ActionRun {
@@ -13,6 +13,8 @@ export interface ActionRun {
   error?: string;
   /** Pipelines: records read, written and passed to error links, once the transform has finished. */
   counts?: Counts;
+  /** A mapping: the run of its pipeline (S56c2). */
+  mapping?: MappingRun;
   /** When it finished or was skipped, in milliseconds (tells a link that fired after a skip, mockup E26). */
   finished?: number;
   /** Skipped: the reason of the engine, e.g. "join allSucceeded: an incoming link did not fire" (runs started in the editor). */
@@ -47,7 +49,14 @@ export interface RunView {
    * Set for a run opened from the run history (S26e2): its status stays shown when the file
    * changes; the canvas names actions that were not in the run.
    */
-  history?: { trigger?: string; params?: Record<string, string> };
+  history?: { trigger?: string; params?: Record<string, string>; mapping?: MappingOf };
+}
+
+/** The run of a pipeline shown as the mapping it ran in (mockup S56b, state inner): the run, file and transform of the caller. */
+export interface MappingOf {
+  run: string;
+  path: string;
+  action: string;
 }
 
 /** Event of the live stream (GET /events). */
@@ -64,6 +73,7 @@ interface RunEvent {
   outputs?: Record<string, unknown>;
   counts?: Counts;
   linkRows?: Record<string, number>;
+  mapping?: MappingRun;
 }
 
 /** "read 4, written 3, errors 1", like runnel run. */
@@ -201,7 +211,7 @@ export function useRun(path: string) {
           const rows = Object.fromEntries(Object.entries(ev.linkRows).map(([k, v]) => [Number(k), v]));
           setRun((r) => (r && r.id === id ? { ...r, linkRows: { ...r.linkRows, ...rows } } : r));
         }
-        action(ev, { status: (ev.status as ActionStatus) ?? "succeeded", durationMs: ev.durationMs ?? 0, error: ev.error, counts: ev.counts, finished: Date.parse(ev.time) });
+        action(ev, { status: (ev.status as ActionStatus) ?? "succeeded", durationMs: ev.durationMs ?? 0, error: ev.error, counts: ev.counts, mapping: ev.mapping, finished: Date.parse(ev.time) });
       });
       on("action.skipped", (ev) => action(ev, { status: "skipped", reason: ev.message, finished: Date.parse(ev.time) }));
       on("run.finished", (ev) => {
@@ -247,8 +257,8 @@ export function useRun(path: string) {
 
   /** Shows a run of the run history (S26e2): an ended one as it is stored, a running one followed live. */
   const show = useCallback(
-    (d: RunDetail, workflow: Workflow) => {
-      const history = { trigger: d.trigger, params: d.params };
+    (d: RunDetail, workflow: Workflow, mapping?: MappingOf) => {
+      const history = { trigger: d.trigger, params: d.params, mapping };
       const meta = { environment: d.environment ?? "", started: Date.parse(d.startedAt), history };
       if (d.status === "running") return follow(d.id, workflow, meta);
       source.current?.close();
@@ -260,6 +270,7 @@ export function useRun(path: string) {
           durationMs: ran ? (a.durationMs ?? 0) : undefined,
           error: a.error,
           counts: a.counts,
+          mapping: a.mapping,
           finished: a.finishedAt ? Date.parse(a.finishedAt) : undefined,
         };
       }

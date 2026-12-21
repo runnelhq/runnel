@@ -23,7 +23,8 @@ type fakeMapping struct {
 
 func (m fakeMapping) Output() (record.Schema, bool) { return m.out, m.ok }
 
-func (m fakeMapping) Run(_ context.Context, s *transform.Stream) error {
+func (m fakeMapping) Run(_ context.Context, s *transform.Stream) (*transform.MappingRun, error) {
+	run := &transform.MappingRun{Pipeline: "clean", RunID: "inner", Status: "succeeded"}
 	s.Log(slog.LevelInfo, "inner line")
 	for b := range s.In {
 		for i := range b {
@@ -34,11 +35,11 @@ func (m fakeMapping) Run(_ context.Context, s *transform.Stream) error {
 				m.change(&b[i])
 			}
 			if err := s.Emit(b[i]); err != nil {
-				return err
+				return run, err
 			}
 		}
 	}
-	return nil
+	return run, nil
 }
 
 func schemaOf(open bool, names ...string) record.Schema {
@@ -195,6 +196,10 @@ func TestRunPipelineProcess(t *testing.T) {
 	// The log of the pipeline goes to that of the transform; a replaced field is told once.
 	if len(logs) == 0 || logs[0].Msg != "inner line" || len(warnings) != 1 || !strings.Contains(warnings[0], "output: a renamed field replaced") {
 		t.Errorf("logs %v", logs)
+	}
+	// What the pipeline reports of its run stays for the event of the transform (S56c2).
+	if run := tr.(transform.Mapped).MappingRun(); run == nil || run.RunID != "inner" {
+		t.Errorf("run %+v", run)
 	}
 
 	// Without a prepared pipeline it cannot run.

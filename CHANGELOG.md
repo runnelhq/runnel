@@ -21,6 +21,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Projekts, zeigt die Umbenennungen als Tabellen „Fields in“ und „Fields out“ mit Pfeil (für `output` mit den Feldern
   an `core.to-result` der Pipeline als Vorschlag) und die ausgehenden Felder mit ihrer Herkunft. `/validate` liefert
   dafür je Mapping `mapped` in `schemas` (#821).
+- **Zähler im Mapping:** Nach einem Lauf zeigt das Panel eines `core.run-pipeline` die Lauf-ID seiner Pipeline und
+  unter „Inside <pipeline>“ die Zähler ihrer Transforms; „Open <pipeline> with these counts“ öffnet die Pipeline mit
+  Status und Zählern dieses Laufs, einer Leiste mit dem Lauf des Aufrufers und „Close run“ und im Log nur ihren
+  Zeilen. Ein Lauf liefert dafür je Mapping `mapping` in `actions` und im Ereignis `action.finished` (#822).
 - **Übersichtlicherer Dialog „New connection“:** Die Typen stehen nach Zweck gruppiert (Files, Databases, Web and
   mail, Plugins) in einer kompakten Liste mit Suche; rechts zeigt der gewählte Typ seine Beschreibung, die Felder, die
   die neue Datei vorbelegt, was „Test connection“ prüft, und die Hilfe (F1). Der Katalog (`GET /api/v1/catalog`,
