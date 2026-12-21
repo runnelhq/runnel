@@ -79,6 +79,9 @@ func TestServiceHistoryAndLog(t *testing.T) {
 	// of life for 2 minutes (history.StaleAfter).
 	long := s.startRun("workflows/long.workflow.yaml")
 	s.waitRun(long, time.Minute, func(r runInfo) bool { return r.Status == "running" })
+	// The API knows the run before the history has it: it is written in a goroutine of its
+	// own (internal/runs/record.go). Killed before, the run would be lost (#795).
+	s.waitInHistory(hist, long)
 	pid := s.processID()
 	s.program("taskkill", "/F", "/PID", strconv.Itoa(int(pid)))
 	s.waitHealth(func(h health) bool { return h.Status == "ok" })
@@ -202,6 +205,19 @@ func (s *serviceTest) waitRun(id string, timeout time.Duration, ok func(runInfo)
 		}
 	}
 	s.t.Fatalf("run %s not as expected after %s: %+v", id, timeout, r)
+}
+
+// waitInHistory waits until the history file in hist has the run, as runnel runs reads it.
+func (s *serviceTest) waitInHistory(hist, id string) {
+	s.t.Helper()
+	var out string
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		var code int
+		if out, code = s.try("runs", s.dir, id, "--history-dir", hist, "--json"); code == 0 {
+			return
+		}
+	}
+	s.t.Fatalf("run %s not in the history after 30s:\n%s", id, out)
 }
 
 // folderEntries returns the names in a folder; none if it is missing.
