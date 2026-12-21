@@ -1,7 +1,7 @@
 # Mockups
 
 Entwürfe für Oberflächen, die vor der Umsetzung freigegeben werden ([Handbuch, Kap. 9](../README.md#9-mockups)).
-Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25, E44 und S129d); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
+Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25, E44, S56b und S129d); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
 zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entwurf).
 
 | Mockup | Schritt | Zustände | Status |
@@ -54,6 +54,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`e46-tests.html`](e46-tests.html) | E46a – Tests im Editor: Ansicht „Result“ einer Testdatei mit „Run test“, Unterschiede als Tabelle (Pipelines) bzw. Status, Outputs und Pfad auf dem Canvas (Workflows), „Accept actual“ mit Änderung der Datei, Tab „Tests“ im unteren Bereich mit „Run all“, Test mit Fehler vor dem Vergleich ([#633](https://github.com/runnelhq/runnel/issues/633)) | `pipeline`, `workflow`, `accept`, `list`, `error` | freigegeben mit PR #716; `pipeline`, `workflow` und `error` umgesetzt mit E46b2, `accept` und `list` mit E46b3 |
 | [`e48-file-bar.html`](e48-file-bar.html) | E48 – Eine Dateileiste für alle Dateiarten: Name mit dem Pfad im Tooltip und „Copy path“ als Symbol daneben wie bei Workflows (E7/E8), ohne Badge der Art; „▶ Run“ einer Testdatei und eines Triggers wie Run von Workflow und Pipeline, ohne Pfeil, beim Test während des Laufs „Running…“ ([#804](https://github.com/runnelhq/runnel/issues/804)) | `after`, `before`, `running` | freigegeben mit #805; umgesetzt mit E48 |
 | [`e49-new-connection.html`](e49-new-connection.html) | E49 – Übersichtlicherer Dialog „New connection“: Typen nach Zweck gruppiert (Files, Databases, Web and mail, Plugins) als kompakte Liste mit Suche, rechts die Details des gewählten Typs (Beschreibung, vorbelegte Felder, Test connection, Hilfe); markiert nur Abweichungen wie „No test“ und Plugin ([#808](https://github.com/runnelhq/runnel/issues/808)) | `empty`, `chosen`, `search`, `plugin`, `name` | freigegeben mit #809; umgesetzt mit E49 |
+| [`s56b-mapping.html`](s56b-mapping.html) | S56b – Mapping und Executor im Pipeline-Canvas (ADR 0021): `core.run-pipeline` mit seiner Pipeline über dem Knoten und „Open“ (auch Doppelklick) in einem Tab, Panel mit Pipeline, Parametern und den Umbenennungen `input`/`output` mit Vorschlägen und den ausgehenden Feldern, Zähler nach dem Lauf auch der Transforms darin, geöffnete Pipeline mit Aufrufern und deren Feldern an `core.from-result`; Ausgänge `results`/`rows`/`main` des Executors als Beschriftung der Links und Auswahl im Link-Menü ([#481](https://github.com/runnelhq/runnel/issues/481)) | `canvas`, `open`, `run`, `inner`, `problems`, `executor`, `exlink` | zur Freigabe |
 | [`s74d-after.html`](s74d-after.html) | S74d – Trigger nach einem anderen Lauf im Editor: Typ „After a run“ im Formular mit Auslöser, Status und Kette, Kreis als Fehler am Feld, „New → Trigger“, Läufe mit `after:<name>` in beide Richtungen verknüpft ([#728](https://github.com/runnelhq/runnel/issues/728), ADR 0035) | `form`, `cycle`, `new`, `runs`, `parent` | freigegeben mit #733; umgesetzt mit S74d |
 
 ## Entscheidungen
@@ -347,6 +348,7 @@ node design/mockups/screenshots.cjs e35-tabs drag,edge,menu,restored 1440x900
 node design/mockups/screenshots.cjs e46-tests pipeline,workflow,accept,list,error 1440x900
 node design/mockups/screenshots.cjs e48-file-bar after,before,running 1280x640
 node design/mockups/screenshots.cjs e49-new-connection empty,chosen,search,plugin,name
+node design/mockups/screenshots.cjs s56b-mapping canvas,open,run,inner,problems,executor,exlink 1280x860
 ```
 
 Erzeugt je Zustand `…-hell.png` und `…-dunkel.png` (1280 × 800 oder die Größe im dritten Argument, doppelte Auflösung). Voraussetzung: Playwright mit
