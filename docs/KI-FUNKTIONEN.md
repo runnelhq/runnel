@@ -1078,6 +1078,13 @@ claude mcp add --transport http erp https://erp-server:7301/mcp/sales-assistant 
 - **Gleichzeitige Läufe und Zeit** wie in S53: über `maxConcurrentRuns` antwortet das Tool mit `isError: true`, nicht
   mit `429` (ein Fehler der Transportschicht würde die Clients verwirren); nach `timeout` ebenfalls `isError` mit
   Lauf-ID, der Lauf läuft weiter. Die Zählung gilt je Prozess: `runnel serve` und ein `runnel mcp` zählen getrennt.
+- **stdio und HTTP gleichzeitig:** Ein Trigger mit `auth` ist über beide Wege erreichbar – `runnel serve` bedient HTTP,
+  jeder Client startet daneben sein eigenes `runnel mcp`. Es sind getrennte Prozesse: Grenzen (`maxConcurrentRuns` des
+  Triggers und `settings.maxConcurrentRuns`) zählen je Prozess, die Historie ist gemeinsam (SQLite, ADR 0026). Läuft
+  `runnel serve` als Windows-Dienst, nutzt es den Secret-Store und die Plugin-Freigaben des Dienstes, `runnel mcp`
+  die des Benutzers; fehlen dort Secrets, scheitern die Läufe über stdio (Doku: `runnel secret missing`). Nur HTTP
+  ohne stdio ist nicht vorgesehen: Wer `runnel mcp` im Projektordner starten kann, kann die Workflows ohnehin mit
+  `runnel run` starten.
 - **`environment`, `enabled`, Neuladen** wie bei allen Triggern: Ein Trigger eines anderen Environments als das des
   Servers (ADR 0031) ist nicht aktiv; ein deaktivierter antwortet `404`; geänderte Dateien gelten ohne Neustart. Da es
   keine Sitzungen gibt, sieht ein Client geänderte Tools bei seinem nächsten `tools/list`.
