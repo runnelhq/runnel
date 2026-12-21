@@ -7,7 +7,7 @@ toolchain go1.26.12
 require (
 	github.com/dop251/goja v0.0.0-20261125210501-5e92a7e24d0c
 	github.com/expr-lang/expr v1.18.2 // update only if TestExprLangAssumptions passes, after a review of internal/expr/exprlang_internals.go
-	github.com/fclairamb/ftpserverlib v0.34.0
+	github.com/fclairamb/ftpserverlib v0.35.0
 	github.com/goccy/go-yaml v1.19.2
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/jlaffaye/ftp v0.2.4
@@ -18,9 +18,9 @@ require (
 	github.com/spf13/afero v1.16.1
 	github.com/spf13/cobra v1.10.2
 	github.com/xuri/excelize/v2 v2.11.1
-	golang.org/x/crypto v0.60.0
+	golang.org/x/crypto v0.61.0
 	golang.org/x/sys v0.51.0
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 	modernc.org/sqlite v1.64.0
 )
 
@@ -30,7 +30,7 @@ require (
 	github.com/aws/smithy-go v1.31.0
 	github.com/cloudsoda/go-smb2 v0.0.0-20261105190815-95be04a983b8
 	github.com/spf13/pflag v1.1.0
-	golang.org/x/net v0.64.0
+	golang.org/x/net v0.65.0
 )
 
 require (
