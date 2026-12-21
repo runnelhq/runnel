@@ -3953,6 +3953,87 @@
       ]
     },
     {
+      "type": "core.workflow-executor",
+      "kind": "transform",
+      "category": "execution",
+      "label": "Workflow Executor",
+      "description": "Runs a workflow of the project once per record or group, with parameters from the record",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "workflow": {
+            "type": "string",
+            "description": "Workflow to run per record, by name (its file name without .workflow.yaml)",
+            "examples": [
+              "send-invoice"
+            ]
+          },
+          "params": {
+            "type": "object",
+            "description": "Values for the parameters of the workflow, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}",
+            "additionalProperties": {}
+          },
+          "outputs": {
+            "type": "string",
+            "description": "Transform for one record per run that succeeded, with the outputs of the workflow as fields; a data link must lead there. The other data links get the records unchanged",
+            "format": "runnel-target",
+            "examples": [
+              "sent"
+            ]
+          },
+          "results": {
+            "type": "string",
+            "description": "Transform for one record per run: runId, status, durationMs, error and the parameters; a data link must lead there",
+            "format": "runnel-target",
+            "examples": [
+              "runs"
+            ]
+          },
+          "groupBy": {
+            "type": "string",
+            "description": "none: a run per record; size: a run per groupSize records; field: a run per records in a row with the same value of groupField",
+            "enum": [
+              "none",
+              "size",
+              "field"
+            ],
+            "default": "none"
+          },
+          "groupSize": {
+            "type": "string",
+            "description": "Records per run with groupBy: size, e.g. 100 or ${SIZE}",
+            "examples": [
+              "100"
+            ]
+          },
+          "groupField": {
+            "type": "string",
+            "description": "Field whose value forms the groups with groupBy: field; sort by it first, as only records in a row form a group",
+            "format": "runnel-field",
+            "examples": [
+              "kdnr"
+            ]
+          }
+        },
+        "required": [
+          "workflow"
+        ],
+        "additionalProperties": false
+      },
+      "example": "workflow: send-invoice\nparams:\n  KDNR: \"{{ record.kdnr }}\"\noutputs: sent\nresults: runs\n",
+      "recordErrors": true,
+      "parallel": true,
+      "external": true,
+      "records": "Runs the workflow once for each record, or with groupBy once for each group of records (size: groupSize records; field: records in a row with the same value of groupField); params see the first record of the group, the workflow gets no records. The outputs of a run that succeeded go as one record to the transform of outputs, with a field per output of the workflow; one record per run (runId, status, durationMs, error and the parameters) goes to that of results; the other data links get the records unchanged once their run has succeeded.",
+      "errors": "The records of a run that fails (parameters not valid, the workflow fails or cannot be started) go to the error link; without one, the pipeline stops.",
+      "limits": [
+        "copies runs that many workflows at once; each copy forms its own groups.",
+        "A group holds at most 100,000 records in memory until its run ends; groupSize is at most that.",
+        "Workflows and pipelines run within each other at most 10 levels deep."
+      ]
+    },
+    {
       "type": "csv.input",
       "kind": "transform",
       "category": "input",

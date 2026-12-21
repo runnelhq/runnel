@@ -78,7 +78,7 @@ Für Hops `Number` gibt es `float`, für `BigNumber` gibt es `decimal`, für `Ti
 
 Noch ohne Entsprechung, teils im [Backlog](ROADMAP.md#backlog):
 
-- Pipeline executor und Workflow executor je Datensatz (geplant, [ADR 0021](adr/0021-unter-pipelines.md))
+- Pipeline executor und Workflow executor je Datensatz oder Gruppe (`core.pipeline-executor`, `core.workflow-executor`, [ADR 0021](adr/0021-unter-pipelines.md))
 - Row normaliser und denormaliser
 - Cartesian product
 - Database join

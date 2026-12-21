@@ -211,7 +211,7 @@ links:
 		{"      pipeline: main", "pipeline main calls itself (main → main)"},
 		{"      pipeline: self", "pipeline self calls itself (main → self → self)"},
 		{"      pipeline: two", "pipeline two has 2 transforms core.from-result (in, in2); a mapping needs exactly one"},
-		{"      pipeline: level0", "pipelines are nested more than 10 levels deep (main → level0 → level1 → level2 → level3 → level4 → level5 → level6 → level7 → level8 → level9 → level10)"},
+		{"      pipeline: level0", "pipelines and workflows are nested more than 10 levels deep (main → level0 → level1 → level2 → level3 → level4 → level5 → level6 → level7 → level8 → level9 → level10)"},
 		{cleanWith + "\n      extra: 1", `unknown field "extra"`},
 	} {
 		files["pipelines/main.pipeline.yaml"] = mainPipeline(1, tt.with)

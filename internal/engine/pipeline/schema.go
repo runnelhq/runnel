@@ -174,7 +174,7 @@ func (r *Runner) deriveSchema(i int, inputs []schemaInput, targets []string) mod
 	ic.Strict = p.Settings.Strict
 	ic.Info = r.infos[i]
 	ic.Inputs = named
-	ic.Caller, ic.Mappings = r.opts.CallerSchema, r.opts.Mappings
+	ic.Caller, ic.Mappings, ic.Workflows = r.opts.CallerSchema, r.opts.Mappings, r.opts.Workflows
 	ic.Copies = max(t.Copies, 1)
 	out, err := init.Init(ic)
 	// The copies get the same Init; their problems are those of the first one.
@@ -182,7 +182,7 @@ func (r *Runner) deriveSchema(i int, inputs []schemaInput, targets []string) mod
 		if ci, ok := c.(transform.Initializer); ok {
 			cic := transform.NewInitContext(merged)
 			cic.Targets, cic.Strict, cic.Info, cic.Inputs = targets, ic.Strict, ic.Info, named
-			cic.Caller, cic.Mappings, cic.Copies = ic.Caller, ic.Mappings, ic.Copies
+			cic.Caller, cic.Mappings, cic.Workflows, cic.Copies = ic.Caller, ic.Mappings, ic.Workflows, ic.Copies
 			_, _ = ci.Init(cic)
 		}
 	}

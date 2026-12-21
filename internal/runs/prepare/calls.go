@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/runnelhq/runnel/internal/action"
@@ -21,24 +22,18 @@ import (
 // (undeclared ones are an error) and returns its outputs. Its log goes to the log of
 // the calling action, prefixed with "<workflow>/<action>: ".
 
-// caller is a workflow in the chain of calls, to detect workflows calling themselves.
-type caller struct {
-	file string // absolute path
-	name string // for messages
-}
-
 // callChain describes the calls leading to a workflow, e.g. "a → b → a".
-func callChain(chain []caller, last string) string {
+func callChain(chain []check.Caller, last string) string {
 	names := make([]string, 0, len(chain)+1)
 	for _, c := range chain {
-		names = append(names, c.name)
+		names = append(names, c.Name)
 	}
 	return strings.Join(append(names, last), " → ")
 }
 
 // workflows returns the runner for workflows called by the run of spec.
 func (spec Spec) workflows(envName string) action.WorkflowRunner {
-	chain := append(append([]caller(nil), spec.chain...), caller{file: check.Absolute(spec.file()), name: model.NameOf(spec.file())})
+	chain := spec.callers()
 	return func(ctx context.Context, call action.WorkflowCall) (map[string]any, error) {
 		blocks, x, err := spec.resolve(model.KindWorkflow, call.Name)
 		if err != nil {
@@ -47,7 +42,7 @@ func (spec Spec) workflows(envName string) action.WorkflowRunner {
 		name, file := x.Name, filepath.FromSlash(blocks.File(x.Path))
 		abs := check.Absolute(file)
 		for _, c := range chain {
-			if c.file == abs {
+			if c.File == abs {
 				return nil, fmt.Errorf("workflow %s calls itself (%s)", name, callChain(chain, name))
 			}
 		}
@@ -60,24 +55,37 @@ func (spec Spec) workflows(envName string) action.WorkflowRunner {
 			Registry: spec.Registry, Transforms: spec.Transforms, Observer: forward(call.Log), File: file, chain: chain, strict: true,
 			Request: spec.Request, Respond: spec.Respond, TriggerRun: spec.TriggerRun, Secrets: spec.Secrets, blocks: blocks,
 		}
-		p, err := Prepare(child)
-		if err != nil {
-			if diags, ok := errors.AsType[model.Errors](err); ok {
-				return nil, fmt.Errorf("workflow %s cannot be started: %s", name, onlyErrors(diags))
-			}
-			return nil, fmt.Errorf("workflow %s cannot be started: %w", name, err)
-		}
-		res := p.Runner.Run(ctx)
-		switch res.Status {
-		case workflow.Succeeded:
-			return res.Outputs, nil
-		case workflow.Cancelled:
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-		}
-		return nil, fmt.Errorf("workflow %s failed: %w", name, res.Err)
+		res, err := runCalled(ctx, child, name)
+		return res.Outputs, err
 	}
+}
+
+// callers is the chain of calls for the workflows and pipelines the run of spec calls:
+// those that called it, then itself.
+func (spec Spec) callers() []check.Caller {
+	return append(slices.Clone(spec.chain), check.Caller{File: check.Absolute(spec.file()), Name: model.NameOf(spec.file())})
+}
+
+// runCalled prepares and runs a called workflow name; the error says why it could not
+// start or failed.
+func runCalled(ctx context.Context, child Spec, name string) (workflow.Result, error) {
+	p, err := Prepare(child)
+	if err != nil {
+		if diags, ok := errors.AsType[model.Errors](err); ok {
+			return workflow.Result{}, fmt.Errorf("workflow %s cannot be started: %s", name, onlyErrors(diags))
+		}
+		return workflow.Result{}, fmt.Errorf("workflow %s cannot be started: %w", name, err)
+	}
+	res := p.Runner.Run(ctx)
+	switch res.Status {
+	case workflow.Succeeded:
+		return res, nil
+	case workflow.Cancelled:
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+	}
+	return res, fmt.Errorf("workflow %s failed: %w", name, res.Err)
 }
 
 // resolve finds the workflow or pipeline a call names among the building blocks of the

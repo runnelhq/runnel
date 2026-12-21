@@ -1,0 +1,37 @@
+# Checks one customer; the pipeline "customer-checks" runs it once per customer with
+# the workflow executor (ADR 0021, S25e1). On its own, for example:
+#   runnel run -v examples/pipelines/workflows/customer-check.workflow.yaml -p KDNR=4711 -p ORT=Köln
+# - "check" logs the customer; a customer without a town stops the workflow ("stop").
+# - Its outputs MESSAGE and LETTERS go to the transform named by outputs of the executor.
+kind: Workflow
+apiVersion: runnel/v1
+parameters:
+  - name: KDNR
+    type: int
+    required: true
+  - name: ORT
+    default: ""
+outputs:
+  - name: MESSAGE
+    value: "Customer {{ params.KDNR }} in {{ params.ORT }} checked"
+  - name: LETTERS
+    type: int
+    value: "{{ len(params.ORT) }}"
+actions:
+  - id: start
+    type: core.start
+  - id: check
+    type: core.log
+    with:
+      message: "Checking customer {{ params.KDNR }} in {{ params.ORT }}"
+  - id: stop
+    type: core.abort
+    with:
+      message: "customer {{ params.KDNR }} has no town"
+links:
+  - { from: start, to: check }
+  - { from: check, to: stop, when: "{{ params.ORT == '' }}" }
+layout:
+  start: { x: 0, y: 0 }
+  check: { x: 200, y: 0 }
+  stop: { x: 400, y: 0 }

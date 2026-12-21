@@ -40,7 +40,10 @@ type InitContext struct {
 	// Mappings prepares the pipelines of mappings (core.run-pipeline); nil where they
 	// cannot be prepared, e.g. in the schemas of a test.
 	Mappings Mappings
-	problems []Problem
+	// Workflows prepares the workflows of core.workflow-executor; nil where they cannot
+	// be prepared.
+	Workflows Workflows
+	problems  []Problem
 	// targets are schemas for single outgoing data links, set with SchemaTo.
 	targets map[string]record.Schema
 }

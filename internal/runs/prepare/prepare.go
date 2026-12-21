@@ -93,8 +93,9 @@ type Spec struct {
 	// the project, or without a project those in the folder of the file. Found once per
 	// run and shared with the called workflows and pipelines; nil: not looked up yet.
 	blocks *model.Blocks
-	// chain lists the workflows that called this one (core.run-workflow).
-	chain []caller
+	// chain lists the workflows and pipelines that called this one (core.run-workflow,
+	// core.workflow-executor).
+	chain []check.Caller
 	// strict rejects parameters the workflow does not declare (called workflows).
 	strict bool
 }

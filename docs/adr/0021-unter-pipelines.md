@@ -356,3 +356,33 @@ Präzisierungen bei der Umsetzung von Abschnitt 4 für `groupBy`, `groupSize`, `
 - **Leistung:** `BenchmarkExecutor` (1.000 Datensätze, Pipeline mit drei Transforms): je Datensatz rund 0,4 ms, mit
   `groupSize: 100` rund 10 µs je Datensatz, weil die Pipeline nur einmal je Gruppe vorbereitet wird.
 
+### Workflow-Executor (S25e1)
+
+Präzisierungen bei der Umsetzung von `core.workflow-executor` (Abschnitt 4, letzter Punkt), abgestimmt mit dem
+Maintainer am 2026-12-21:
+
+- **Felder:** `workflow` (fester Name wie beim Pipeline-Executor), `params`, `groupBy`, `groupSize`, `groupField`,
+  `outputs` und `results`; `copies` begrenzt die gleichzeitigen Läufe. Gruppen, Parameter je Lauf, `results` und die
+  übrigen Daten-Links (`main`) verhalten sich wie beim Pipeline-Executor; beide teilen denselben Code.
+- **Nur Parameter:** Der Workflow bekommt die Datensätze der Gruppe nicht, nur die Parameter aus ihrem ersten
+  Datensatz. Datensätze an einen Workflow zu geben bleibt offen.
+- **`outputs` statt `rows`:** Je erfolgreichem Lauf geht ein Datensatz mit den `outputs` des Workflows als Feldern an
+  den Transform unter `outputs`, in der Reihenfolge und mit den Typen der Datei des Workflows; das Schema steht vor
+  dem Lauf fest. Ein Workflow ohne `outputs` ergibt eine Warnung. `results` hat kein Feld `rows`: `runId`, `status`,
+  `durationMs`, `error`, dann die Parameter.
+- **Ausführung:** Der Workflow läuft im selben Prozess als eigener Lauf, im Projekt und Environment der Pipeline, mit
+  den Secrets und Plugins wie ein Aufruf mit `core.run-workflow`; er wird je Lauf vorbereitet. Sein Log steht mit
+  `<workflow>/<action>: ` davor im Log des Transforms. Pipelines bekommen dafür die Registry der Actions
+  (`PipelineSpec.Actions`). Ohne sie, in der Vorschau und in Tests von Pipelines, prüft `Init` den Workflow, der Lauf
+  des Executors scheitert aber mit „running workflows is not available here“; so führen Vorschau und Tests keine
+  Workflows mit Wirkung nach außen aus.
+- **Kreise und Tiefe:** Die Kette der Aufrufe enthält Workflows und Pipelines gemeinsam. Ein Workflow, der über eine
+  Pipeline sich selbst erreicht (Workflow → `core.run-pipeline` → Executor → derselbe Workflow), ist ein Fehler vor dem
+  Lauf („workflow child calls itself (parent → child → main → child)“). Die Grenze von 10 Ebenen gilt für Mappings,
+  Executors und Aufrufe von Pipelines aus Workflows über die ganze Kette; Aufrufe von Workflows untereinander
+  (`core.run-workflow`) bleiben wie bisher ohne Grenze der Tiefe, nur Kreise sind ein Fehler.
+- **Prüfung:** `validate` und der Editor finden den Workflow, prüfen Parameter (unbekannte, fehlende, ungültige feste
+  Werte) und das Schema seiner Outputs ohne Lauf (`check.FindWorkflow`, `check.PipelineOptions`).
+- **Leistung:** `BenchmarkWorkflowExecutor` (1.000 Datensätze, Workflow mit drei Actions): rund 0,8 ms je Datensatz, mit
+  `groupSize: 100` rund 12 µs je Datensatz.
+

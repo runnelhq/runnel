@@ -29,6 +29,9 @@ type PipelineSpec struct {
 	Params, TriggerParams map[string]string
 
 	Registry *transform.Registry
+	// Actions are the action types for the workflows of core.workflow-executor (ADR
+	// 0021); nil: they are checked, but cannot run.
+	Actions  *action.Registry
 	Observer func(pipeline.Event)
 	RunID    string
 	// Trigger names what started the run, e.g. "cron:nightly"; empty: started by hand.
@@ -63,8 +66,8 @@ type PipelineSpec struct {
 
 	// blocks: see Spec.blocks (the project of a called pipeline).
 	blocks *model.Blocks
-	// chain are the pipelines of the mappings that lead to this one, itself last (ADR
-	// 0021); nil for a pipeline not run as a mapping.
+	// chain are the workflows and pipelines whose calls lead to this one, itself last
+	// (ADR 0021); nil for a pipeline started on its own.
 	chain []check.Caller
 	// callerSchema is the schema of the records a mapping passes in (ADR 0021).
 	callerSchema *record.Schema
@@ -148,6 +151,7 @@ func Pipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 		Rows:         spec.Rows,
 		CallerSchema: spec.callerSchema,
 		Mappings:     spec.mappings(envName),
+		Workflows:    spec.workflows(envName),
 		Respond:      spec.Respond,
 		Trigger:      triggerOf(spec.TriggerRun),
 		BaseDir:      BaseDir(spec.ProjectDir, cmp.Or(spec.File, spec.Name)),

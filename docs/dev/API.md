@@ -305,7 +305,7 @@ Seit S25a2 enthält die Antwort für Pipelines außerdem `schemas`: die abgeleit
 `_errorTransform`); seit S23b1 bei Transforms mit Info-Link `info` (Datensätze des Info-Links, nicht in `input`
 enthalten); seit S56c1 bei einem Mapping (`core.run-pipeline`, ADR 0021) `mapped`: die Felder an `core.to-result`
 der aufgerufenen Pipeline unter den Namen dort, vor den Umbenennungen von `output` (fehlt, solange die Pipeline nicht
-bekannt ist); seit S25c1 bei einem Transform, dessen Links verschiedene Datensätze bekommen (`core.pipeline-executor`), `targets`: das Schema je Ziel-ID, das von `output` abweicht (beim Executor das Ziel von `rows` mit den Feldern an `core.to-result` nach den Umbenennungen von `output`). In `counts` eines Laufs zählt `info` die Datensätze über den Info-Link. Ein Schema ist `{ "fields": [{ "name": "kdnr", "type": "int" }], "open": true }`; ohne `type` ist der
+bekannt ist); seit S25c1 bei einem Transform, dessen Links verschiedene Datensätze bekommen (`core.pipeline-executor`), `targets`: das Schema je Ziel-ID, das von `output` abweicht (beim Executor das Ziel von `rows` mit den Feldern an `core.to-result` nach den Umbenennungen von `output`, seit S25d das von `results`; beim Workflow-Executor, S25e1, das von `outputs` mit den Outputs des Workflows). In `counts` eines Laufs zählt `info` die Datensätze über den Info-Link. Ein Schema ist `{ "fields": [{ "name": "kdnr", "type": "int" }], "open": true }`; ohne `type` ist der
 Typ unbekannt, `open` heißt, dass weitere Felder erst beim Lauf bekannt sind. Ein Transform, der wegen eines Fehlers
 nicht angelegt werden kann, gilt als unbekannt (offenes Schema). `schemas` fehlt, solange Felder oder Graph der
 Pipeline Fehler haben (z. B. ein Link auf einen unbekannten Transform).

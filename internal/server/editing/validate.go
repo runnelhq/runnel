@@ -309,7 +309,7 @@ func (api *API) validatePipeline(name string, data []byte) (*model.Pipeline, map
 	var schemas map[string]pipeline.TransformSchemas
 	if !diags.HasErrors() && api.Transforms != nil {
 		reg := check.WithPluginTransforms(api.Transforms, api.Proj.Dir)
-		schemas = pipeline.Schemas(p, pipeline.Options{Registry: reg, Mappings: check.Mappings(blocks, reg, check.CallerOf(file))})
+		schemas = pipeline.Schemas(p, check.PipelineOptions(blocks, reg, file))
 	}
 	project, _ := api.loadProject(blocks) // for the connections; a project with errors still counts
 	return p, schemas, check.Pipeline(p, diags, api.Transforms, project, file), nil

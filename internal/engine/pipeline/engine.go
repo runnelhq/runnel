@@ -54,6 +54,9 @@ type Options struct {
 	// Mappings prepares the pipelines of mappings (core.run-pipeline, ADR 0021); nil:
 	// their records count as unknown and they cannot run.
 	Mappings transform.Mappings
+	// Workflows prepares the workflows of core.workflow-executor (ADR 0021); nil: their
+	// outputs count as unknown and they cannot run.
+	Workflows transform.Workflows
 	// Respond answers the waiting caller of an http trigger (http.response, S38c); nil if none.
 	Respond action.Responder
 	// Trigger is trigger in expressions (ADR 0035): run, the run that started an after

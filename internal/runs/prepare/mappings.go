@@ -29,13 +29,19 @@ func (spec PipelineSpec) pipelineFile() string {
 	return spec.Name
 }
 
+// callers is the chain of calls for the pipelines and workflows the run of spec calls,
+// itself last.
+func (spec PipelineSpec) callers() []check.Caller {
+	if spec.chain == nil {
+		return check.CallerOf(spec.pipelineFile())
+	}
+	return spec.chain
+}
+
 // mappings returns what prepares the pipelines of the mappings of the run of spec.
 func (spec PipelineSpec) mappings(envName string) transform.Mappings {
 	file := spec.pipelineFile()
-	chain := spec.chain
-	if chain == nil {
-		chain = check.CallerOf(file)
-	}
+	chain := spec.callers()
 	return func(call transform.MappingCall) (transform.Mapping, error) {
 		if spec.blocks == nil {
 			// Looked up once, for the first mapping; the others share them.
@@ -52,7 +58,7 @@ func (spec PipelineSpec) mappings(envName string) transform.Mappings {
 		m := &mapping{}
 		p, err := Pipeline(PipelineSpec{
 			Name: t.Path, File: filepath.FromSlash(t.File), Data: t.Data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
-			Registry: spec.Registry, Observer: m.observe(forwardPipeline(m.log)), Secrets: spec.Secrets, TriggerRun: spec.TriggerRun,
+			Registry: spec.Registry, Actions: spec.Actions, Observer: m.observe(forwardPipeline(m.log)), Secrets: spec.Secrets, TriggerRun: spec.TriggerRun,
 			blocks: spec.blocks, chain: t.Chain, callerSchema: &call.In,
 		})
 		if err != nil {

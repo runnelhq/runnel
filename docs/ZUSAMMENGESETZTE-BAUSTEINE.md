@@ -251,7 +251,7 @@ Action ist ein unbekannter Typ und umgekehrt. Mischen geht nur über die vorhand
 |---|---|---|---|
 | Action → Pipeline | `core.run-pipeline` mit dem Namen einer Pipeline | ja | nein (der Name meint eine Pipeline des Projekts, siehe Typen unter 3.) |
 | Action → Pipeline | Action mit Pipeline als Inhalt (unten) | ja | ja |
-| Transform → Workflow | Workflow Executor als Transform (geplant mit S25, noch nicht umgesetzt) | später | nein (Workflows des Projekts) |
+| Transform → Workflow | Workflow Executor als Transform (`core.workflow-executor`, S25e1) | ja | nein (Workflows des Projekts) |
 | Transform → Workflow | Transform mit Workflow als Inhalt (unten) | später | später |
 
 Ein Plugin, das dieselbe Logik als Action und als Transform anbieten will, liefert zwei Bausteine mit demselben Namen
