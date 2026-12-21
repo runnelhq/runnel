@@ -159,6 +159,9 @@ type Runner struct {
 	schemas []record.Schema
 	// errSchemas holds the schema of the records each transform passes to error links.
 	errSchemas []record.Schema
+	// targetSchemas holds, for transforms that set them, the schemas of the records on
+	// the data links to single targets (InitContext.SchemaTo); nil for the others.
+	targetSchemas []map[string]record.Schema
 	// inputs holds the merged schema of the incoming records of each transform; nil
 	// for a transform without incoming links.
 	inputs []*record.Schema

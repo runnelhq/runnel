@@ -2779,13 +2779,13 @@
       "kind": "transform",
       "category": "execution",
       "label": "Records from Caller",
-      "description": "Passes on the records the caller gave to the pipeline: a workflow, a mapping or an http trigger",
+      "description": "Passes on the records the caller gave to the pipeline: a workflow, a mapping, an executor or an http trigger",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "additionalProperties": false
       },
-      "records": "Passes on the records given to the run: from a workflow (records of core.run-pipeline) and an http trigger (the JSON list of the request) their fields in the order of their names, from a mapping (the transform core.run-pipeline) the records as they arrive there; none when the pipeline is started on its own.",
+      "records": "Passes on the records given to the run: from a workflow (records of core.run-pipeline) and an http trigger (the JSON list of the request) their fields in the order of their names, from a mapping (the transform core.run-pipeline) the records as they arrive there, from core.pipeline-executor the record of the run; none when the pipeline is started on its own.",
       "errors": "Never fails while the pipeline runs."
     },
     {
@@ -3157,6 +3157,113 @@
       "errors": "Stops the pipeline when an input is not sorted by the keys in ascending order, or when keys cannot be compared (e.g. text with a number).",
       "limits": [
         "Holds only the records of one key of each input in memory, so the inputs may be of any size."
+      ]
+    },
+    {
+      "type": "core.pipeline-executor",
+      "kind": "transform",
+      "category": "execution",
+      "label": "Pipeline Executor",
+      "description": "Runs a pipeline of the project once per record, with parameters from the record",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pipeline": {
+            "type": "string",
+            "description": "Pipeline to run per record, by name (its file name without .pipeline.yaml); it needs exactly one core.from-result",
+            "examples": [
+              "customer-orders"
+            ]
+          },
+          "params": {
+            "type": "object",
+            "description": "Values for the parameters of the pipeline, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}",
+            "additionalProperties": {}
+          },
+          "rows": {
+            "type": "string",
+            "description": "Transform for the records that reach core.to-result of the pipeline; a data link must lead there. The other data links get the records unchanged",
+            "format": "runnel-target",
+            "examples": [
+              "orders"
+            ]
+          },
+          "input": {
+            "type": "array",
+            "description": "Fields to rename for the pipeline: name in the incoming records, as in the pipeline; others stay as they are",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name of the field",
+                  "format": "runnel-field",
+                  "examples": [
+                    "kdStrasse"
+                  ]
+                },
+                "as": {
+                  "type": "string",
+                  "description": "New name of the field",
+                  "format": "runnel-new-field",
+                  "examples": [
+                    "street"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "as"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "output": {
+            "type": "array",
+            "description": "Fields to rename in the records for rows: name at core.to-result, as here; others stay as they are",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name of the field",
+                  "format": "runnel-field",
+                  "examples": [
+                    "kdStrasse"
+                  ]
+                },
+                "as": {
+                  "type": "string",
+                  "description": "New name of the field",
+                  "format": "runnel-new-field",
+                  "examples": [
+                    "street"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "as"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "pipeline"
+        ],
+        "additionalProperties": false
+      },
+      "example": "pipeline: customer-orders\nparams:\n  KDNR: \"{{ record.kdnr }}\"\nrows: orders\n",
+      "recordErrors": true,
+      "parallel": true,
+      "external": true,
+      "records": "Runs the pipeline once for each record, which it receives at core.from-result. The records that reach its core.to-result go to the transform of rows; the other data links get each record unchanged once its run has succeeded. Fields listed in input and output get their new name in their place.",
+      "errors": "A record whose run fails (parameters not valid, the pipeline stops with an error) goes to the error link; without one, the pipeline stops. Records the pipeline already passed to rows stay there.",
+      "limits": [
+        "copies runs that many pipelines at once.",
+        "Pipelines run within each other at most 10 levels deep."
       ]
     },
     {
@@ -3791,7 +3898,7 @@
       "kind": "transform",
       "category": "execution",
       "label": "Records to Caller",
-      "description": "Returns the records to the caller of the pipeline, a workflow or a mapping, and passes them on",
+      "description": "Returns the records to the caller of the pipeline, a workflow, a mapping or an executor, and passes them on",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

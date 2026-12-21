@@ -20,7 +20,7 @@ var toResultDefinition = transform.Definition{
 	Category:    transform.CategoryExecution,
 	Reach:       action.Inside,
 	Label:       "Records to Caller",
-	Description: "Returns the records to the caller of the pipeline, a workflow or a mapping, and passes them on",
+	Description: "Returns the records to the caller of the pipeline, a workflow, a mapping or an executor, and passes them on",
 	Example:     "maxRecords: 1000\n",
 	Config:      toResult{},
 	New:         newToResult,

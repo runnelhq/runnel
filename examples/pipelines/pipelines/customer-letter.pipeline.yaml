@@ -1,0 +1,39 @@
+# Writes a letter file for one customer (pipeline executor, ADR 0021, S25c): the
+# transform core.pipeline-executor of "customer-letters" runs it once per customer and
+# passes the customer to core.from-result and its number as KDNR. It returns the
+# record with the letter and the file to the executor. Started on its own it gets no
+# records; see "customer-letters".
+kind: Pipeline
+apiVersion: runnel/v1
+parameters:
+  - name: KDNR
+    description: Number of the customer
+    type: int
+    required: true
+  - name: OUTDIR
+    description: Folder for the letters
+    default: out
+transforms:
+  - id: in
+    type: core.from-result
+  - id: letter
+    type: core.calculate
+    with:
+      fields:
+        - { name: text, value: "Dear {{ record.name }}, thank you for your orders." }
+        - { name: file, value: "${OUTDIR}/letter-${KDNR}.csv" }
+  - id: write
+    type: csv.output
+    with:
+      path: ${OUTDIR}/letter-${KDNR}.csv
+  - id: out
+    type: core.to-result
+links:
+  - { from: in, to: letter }
+  - { from: letter, to: write }
+  - { from: letter, to: out }
+layout:
+  in: { x: 0, y: 0 }
+  letter: { x: 240, y: 0 }
+  write: { x: 480, y: -80 }
+  out: { x: 480, y: 80 }

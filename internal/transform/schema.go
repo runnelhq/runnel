@@ -39,6 +39,8 @@ type InitContext struct {
 	// cannot be prepared, e.g. in the schemas of a test.
 	Mappings Mappings
 	problems []Problem
+	// targets are schemas for single outgoing data links, set with SchemaTo.
+	targets map[string]record.Schema
 }
 
 // Problem is an error or warning found by Init, located in the configuration.
@@ -112,6 +114,19 @@ func (ic *InitContext) Error(path, message string) {
 func (ic *InitContext) Warn(path, message string) {
 	ic.problems = append(ic.problems, Problem{Path: path, Message: message, Warning: true})
 }
+
+// SchemaTo sets the schema of the records on the data links to the transform target,
+// for a transform that passes other records there than on its other links (e.g. rows of
+// core.pipeline-executor, ADR 0021); the others get the schema Init returns.
+func (ic *InitContext) SchemaTo(target string, s record.Schema) {
+	if ic.targets == nil {
+		ic.targets = map[string]record.Schema{}
+	}
+	ic.targets[target] = s
+}
+
+// TargetSchemas returns the schemas set with SchemaTo, by target; nil without.
+func (ic *InitContext) TargetSchemas() map[string]record.Schema { return ic.targets }
 
 // Problems returns the problems reported so far.
 func (ic *InitContext) Problems() []Problem { return ic.problems }

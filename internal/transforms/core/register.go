@@ -29,5 +29,6 @@ func Register(r *transform.Registry) {
 	r.Register(fromResultDefinition)
 	r.Register(toResultDefinition)
 	r.Register(runPipelineDefinition)
+	r.Register(pipelineExecutorDefinition)
 	r.Register(logDefinition)
 }

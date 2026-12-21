@@ -1,0 +1,48 @@
+# Runs the pipeline "customer-letter" once per customer (pipeline executor, ADR 0021,
+# S25c). Relative paths refer to the project folder; for example:
+#   runnel run -v examples/pipelines/pipelines/customer-letters.pipeline.yaml
+# - "read" reads the customers.
+# - "letters" runs customer-letter for each of them with KDNR from the record; what
+#   reaches its core.to-result goes to "sent" (rows), the customer to "done" once its
+#   run has succeeded, and a customer whose run failed to "failed" (error link).
+kind: Pipeline
+apiVersion: runnel/v1
+transforms:
+  - id: read
+    type: csv.input
+    with:
+      path: data/customers.csv
+      delimiter: ";"
+      fields:
+        - { name: kdnr, type: int }
+        - { name: name }
+        - { name: ort }
+  - id: letters
+    type: core.pipeline-executor
+    copies: 2
+    with:
+      pipeline: customer-letter
+      params:
+        KDNR: "{{ record.kdnr }}"
+      rows: sent
+  - id: sent
+    type: core.log
+    with:
+      fields: [kdnr, file]
+  - id: done
+    type: core.dummy
+  - id: failed
+    type: core.log
+    with:
+      fields: [kdnr, _error]
+links:
+  - { from: read, to: letters }
+  - { from: letters, to: sent }
+  - { from: letters, to: done }
+  - { from: letters, to: failed, type: error }
+layout:
+  read: { x: 0, y: 0 }
+  letters: { x: 240, y: 0 }
+  sent: { x: 480, y: -100 }
+  done: { x: 480, y: 0 }
+  failed: { x: 480, y: 100 }

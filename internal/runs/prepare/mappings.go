@@ -41,6 +41,10 @@ func (spec PipelineSpec) mappings(envName string) transform.Mappings {
 			// Looked up once, for the first mapping; the others share them.
 			spec.blocks = check.Blocks(spec.ProjectDir, file)
 		}
+		if call.Check {
+			// Only the schema, e.g. for the executor, which prepares a run per record.
+			return check.Mappings(spec.blocks, spec.Registry, chain)(call)
+		}
 		t, err := check.FindMapping(spec.blocks, chain, call)
 		if err != nil {
 			return nil, err

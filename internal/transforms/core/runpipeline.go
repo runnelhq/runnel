@@ -84,16 +84,19 @@ func newRunPipeline(with map[string]any) (transform.Transform, error) {
 	return t, nil
 }
 
-// checkName checks the name of the pipeline: a mapping names a fixed pipeline, so that
-// its fields are known before the run (ADR 0021).
-func (t *runPipeline) checkName() error {
+// checkName checks the name of the pipeline (checkPipelineName).
+func (t *runPipeline) checkName() error { return checkPipelineName(t.Pipeline) }
+
+// checkPipelineName checks the name of the pipeline of a mapping or an executor: it
+// names a fixed pipeline, so that its fields are known before the run (ADR 0021).
+func checkPipelineName(name string) error {
 	switch {
-	case t.Pipeline == "":
+	case name == "":
 		return errors.New("no pipeline given")
-	case strings.Contains(t.Pipeline, "${") || expr.Contains(t.Pipeline):
+	case strings.Contains(name, "${") || expr.Contains(name):
 		return errors.New("give the name of the pipeline itself, not ${…} or {{ … }}: its fields must be known before the run")
 	}
-	if msg := model.CheckRefName(model.KindPipeline, t.Pipeline); msg != "" {
+	if msg := model.CheckRefName(model.KindPipeline, name); msg != "" {
 		return errors.New(msg)
 	}
 	return nil

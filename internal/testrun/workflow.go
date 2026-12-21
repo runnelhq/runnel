@@ -297,7 +297,7 @@ func (r *reacher) external(typ string, with map[string]any) bool {
 // variable or an expression, and one that cannot be found, count as outside.
 func (r *reacher) call(typ string, with map[string]any) bool {
 	kind, key := model.KindWorkflow, "workflow"
-	if typ == "core.run-pipeline" {
+	if typ == "core.run-pipeline" || typ == "core.pipeline-executor" {
 		kind, key = model.KindPipeline, "pipeline"
 	}
 	name, ok := check.StaticText(with[key])

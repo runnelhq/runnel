@@ -95,7 +95,7 @@ func FindMapping(blocks *model.Blocks, chain []Caller, call transform.MappingCal
 	if t.ToResult, err = mappingShape(pl); err != nil {
 		return nil, err
 	}
-	return t, mappingParams(pl, call.Params)
+	return t, mappingParams(pl, call.Params, call.Later)
 }
 
 // mappingShape checks that a pipeline has exactly one core.from-result and at most one
@@ -124,8 +124,15 @@ func mappingShape(pl *model.Pipeline) (string, error) {
 }
 
 // mappingParams checks the parameters given to the pipeline of a mapping: declared,
-// required ones given and fixed values valid.
-func mappingParams(pl *model.Pipeline, params map[string]string) error {
+// required ones given and fixed values valid; those of later are given per run.
+func mappingParams(pl *model.Pipeline, given map[string]string, later []string) error {
+	params := maps.Clone(given)
+	if params == nil {
+		params = map[string]string{}
+	}
+	for _, name := range later {
+		params[name] = "${" + name + "}" // known when the pipeline runs
+	}
 	declared := map[string]model.Parameter{}
 	var errs []string
 	for _, p := range pl.Parameters {

@@ -18,11 +18,11 @@ var fromResultDefinition = transform.Definition{
 	Category:    transform.CategoryExecution,
 	Reach:       action.Inside,
 	Label:       "Records from Caller",
-	Description: "Passes on the records the caller gave to the pipeline: a workflow, a mapping or an http trigger",
+	Description: "Passes on the records the caller gave to the pipeline: a workflow, a mapping, an executor or an http trigger",
 	Config:      fromResult{},
 	New:         newFromResult,
 	Reference: action.Reference{
-		Records: "Passes on the records given to the run: from a workflow (records of core.run-pipeline) and an http trigger (the JSON list of the request) their fields in the order of their names, from a mapping (the transform core.run-pipeline) the records as they arrive there; none when the pipeline is started on its own.",
+		Records: "Passes on the records given to the run: from a workflow (records of core.run-pipeline) and an http trigger (the JSON list of the request) their fields in the order of their names, from a mapping (the transform core.run-pipeline) the records as they arrive there, from core.pipeline-executor the record of the run; none when the pipeline is started on its own.",
 		Errors:  "Never fails while the pipeline runs.",
 	},
 }

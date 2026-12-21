@@ -180,6 +180,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Innere Schritte von Bausteinen im Editor:** Im Tab „Data“ eines Schritts `project.<name>` öffnet „Open definition“
   den Baustein mit dem Lauf: Status und Daten an seinen Schritten, Eingabe und Ausgabe im Tab „Data“, über dem Canvas
   die Auswahl des Aufrufs (Ausführungen, Einträge von `forEach`) und „Close run“ (#679).
+- **Pipeline-Executor:** Der Transform `core.pipeline-executor` führt eine andere Pipeline des Projekts einmal je
+  Datensatz aus; `params` mit `{{ record.… }}` werden je Datensatz ausgewertet. Was die Pipeline an `core.to-result`
+  gibt, geht an den Transform unter `rows`; die übrigen Daten-Links bekommen den Datensatz unverändert, sobald sein
+  Lauf erfolgreich war; gescheiterte Läufe gehen auf den Fehler-Link. `input`, `output` und `copies` wie beim
+  Mapping. Beispiel: `examples/pipelines/pipelines/customer-letters.pipeline.yaml` (#841).
 
 ### Behoben
 
