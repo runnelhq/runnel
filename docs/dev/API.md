@@ -659,10 +659,13 @@ data: {"seq":7,"kind":"log","time":"…","runId":"01M7…","actionId":"fetch-a",
 | `action.skipped` | `status: skipped`, `message` (Grund der Engine, seit K3: „no incoming link applies“ bzw. „join allSucceeded: an incoming link did not fire“) |
 | `action.waiting` | `status: waiting`, `message` (z. B. „waiting for 1 more incoming link (join: all)“) – eine Action mit `join: all` oder `allSucceeded` wartet nach einem eingehenden Link auf weitere (seit E8b) |
 | `run.finished` | `status`, `durationMs`, `error`, `outputs` |
-| `reset` | – verpasste Ereignisse sind nicht mehr vorrätig; Zustand über `GET /runs` neu laden |
+| `reset` | – verpasste Ereignisse sind nicht mehr vorrätig oder die Nummer stammt nicht von diesem Server (z. B. nach einem Neustart); Zustand über `GET /runs` neu laden |
 
 - Ohne Angabe liefert der Strom nur **neue** Ereignisse. Mit `Last-Event-ID` (setzt `EventSource` beim Neuverbinden
-  selbst) oder `?since=<seq>` folgen zuerst die verpassten; vorrätig sind die letzten 2.000.
+  selbst) oder `?since=<seq>` folgen zuerst die verpassten; vorrätig sind die letzten 2.000. Stehen beide in der
+  Anfrage, gilt `Last-Event-ID`: `?since=` gilt nur für die erste Verbindung, sonst kämen die Ereignisse beim
+  Neuverbinden doppelt. Eine Nummer über der letzten des Servers (der Zähler beginnt nach einem Neustart neu)
+  ergibt `reset` und danach die neuen Ereignisse.
 - `?run=<id>` liefert nur die Ereignisse eines Laufs.
 - Alle 15 s kommt ein Kommentar (`: ping`), damit Verbindungen offen bleiben. Beim Beenden des Servers endet der Strom.
 

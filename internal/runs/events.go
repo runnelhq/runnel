@@ -201,15 +201,16 @@ func (m *Manager) publish(ev Event) {
 		m.events = m.events[1:]
 	}
 	m.events = append(m.events, ev)
-	for w := range m.waiters {
+	for k, w := range m.waiters {
 		close(w)
-		delete(m.waiters, w)
+		delete(m.waiters, k)
 	}
 }
 
 // EventsSince returns the events after seq. If events after seq were already dropped,
 // complete is false and the client should reload the state of the runs. The returned
-// channel is closed when newer events arrive.
+// channel is closed when newer events arrive; a caller that stops waiting before that
+// hands it to StopWaiting.
 func (m *Manager) EventsSince(seq int64) (events []Event, complete bool, wake <-chan struct{}) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -223,8 +224,23 @@ func (m *Manager) EventsSince(seq int64) (events []Event, complete bool, wake <-
 		}
 	}
 	w := make(chan struct{})
-	m.waiters[w] = struct{}{}
+	m.waiters[w] = w
 	return events, complete, w
+}
+
+// StopWaiting forgets a channel of EventsSince that the caller no longer waits on, e.g.
+// when its client went away; otherwise it stays until the next event.
+func (m *Manager) StopWaiting(wake <-chan struct{}) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.waiters, wake)
+}
+
+// Waiting returns the number of channels of EventsSince not yet closed or forgotten.
+func (m *Manager) Waiting() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.waiters)
 }
 
 // LastSeq returns the sequence number of the latest event.

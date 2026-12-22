@@ -204,6 +204,39 @@ func TestEventsWake(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("subscriber not woken by new events")
 	}
+	if n := m.Waiting(); n != 0 {
+		t.Errorf("waiting after the event: %d, want 0", n)
+	}
+}
+
+// A subscriber that stops waiting before the next event is forgotten (e.g. a closed
+// event stream of a server where no run starts for a long time).
+func TestEventsStopWaiting(t *testing.T) {
+	m := NewManager()
+	defer func() { _ = m.Shutdown(context.Background()) }()
+	_, _, a := m.EventsSince(m.LastSeq())
+	_, _, b := m.EventsSince(m.LastSeq())
+	if n := m.Waiting(); n != 2 {
+		t.Fatalf("waiting %d, want 2", n)
+	}
+	m.StopWaiting(a)
+	m.StopWaiting(a) // twice does no harm
+	if n := m.Waiting(); n != 1 {
+		t.Errorf("waiting after StopWaiting %d, want 1", n)
+	}
+	if _, _, err := m.Start("x", spec("actions:\n  - { id: start, type: core.start }\n")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-b:
+	case <-time.After(5 * time.Second):
+		t.Fatal("remaining subscriber not woken")
+	}
+	select {
+	case <-a:
+		t.Error("forgotten channel was closed")
+	default:
+	}
 }
 
 func TestPrepareErrors(t *testing.T) {

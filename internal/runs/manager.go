@@ -132,12 +132,13 @@ type Manager struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 
-	mu      sync.Mutex
-	runs    map[string]*entry
-	order   []string // run ids, oldest first
-	events  []Event  // the last MaxEvents events
-	seq     int64
-	waiters map[chan struct{}]struct{}
+	mu     sync.Mutex
+	runs   map[string]*entry
+	order  []string // run ids, oldest first
+	events []Event  // the last MaxEvents events
+	seq    int64
+	// waiters are the channels EventsSince handed out, closed by the next event.
+	waiters map[<-chan struct{}]chan struct{}
 	// draining is set by Drain: no new runs are started.
 	draining bool
 	// store and rec keep the runs in the history (ADR 0026); nil: only in memory.
@@ -188,7 +189,7 @@ type entry struct {
 // NewManager creates a manager. Runs are cancelled by Shutdown.
 func NewManager() *Manager {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Manager{ctx: ctx, cancel: cancel, runs: map[string]*entry{}, waiters: map[chan struct{}]struct{}{}}
+	return &Manager{ctx: ctx, cancel: cancel, runs: map[string]*entry{}, waiters: map[<-chan struct{}]chan struct{}{}}
 }
 
 // SetHistory keeps the runs in a history (ADR 0026) besides memory: runs that are no
