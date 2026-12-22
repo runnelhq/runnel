@@ -203,12 +203,18 @@ func (pr *Process) call(ctx context.Context, method string, params, result any) 
 }
 
 // ended is the error of a plugin that ended or broke the protocol, with its last lines
-// of stderr; it waits until the process has ended.
+// of stderr. A process that goes on without a usable connection is ended: at once after
+// something invalid, e.g. a plain line on stdout, else after ShutdownTimeout.
 func (pr *Process) ended() error {
-	<-pr.exited
-	msg := "the plugin ended unexpectedly"
+	msg, wait := "the plugin ended unexpectedly", ShutdownTimeout
 	if e := pr.conn.Err(); e != nil && !errors.Is(e, jsonrpc.ErrClosed) {
-		msg = "the plugin sent something invalid: " + e.Error()
+		msg, wait = "the plugin sent something invalid: "+e.Error(), 0
+	}
+	select {
+	case <-pr.exited:
+	case <-time.After(wait):
+		pr.tree.Kill()
+		<-pr.exited
 	}
 	if last := pr.lastLines(); last != "" {
 		msg += "; last lines: " + last
@@ -413,6 +419,9 @@ func (pr *Process) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), ShutdownTimeout)
 	defer cancel()
 	_ = pr.conn.Call(ctx, "shutdown", struct{}{}, nil)
+	if ctx.Err() != nil {
+		pr.tree.Kill() // before stdin is closed: a write the plugin does not read may hold it
+	}
 	_ = pr.stdin.Close()
 	select {
 	case <-pr.exited:
@@ -425,8 +434,8 @@ func (pr *Process) Close() error {
 }
 
 func (pr *Process) kill() {
-	_ = pr.stdin.Close()
 	pr.tree.Kill()
+	_ = pr.stdin.Close()
 	<-pr.exited
 	pr.tree.Release()
 }

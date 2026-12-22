@@ -188,3 +188,28 @@ func TestWorkflowTimeoutStopsExpression(t *testing.T) {
 		}
 	}
 }
+
+// continueOnError ignores errors of the action, not the end of the run: a run that timed
+// out or was cancelled during its last action did not succeed.
+func TestEndOfRunDespiteContinueOnError(t *testing.T) {
+	const body = `
+actions:
+  - { id: start, type: core.start }
+  - { id: slow, type: core.wait, continueOnError: true, with: { duration: 1h } }
+links:
+  - { from: start, to: slow }
+`
+	res, _ := runWorkflow(t, parse(t, "\nsettings:\n  timeout: 50ms"+body), nil)
+	if res.Status != Failed || res.Err == nil || res.Err.Error() != "workflow timed out after 50ms" {
+		t.Errorf("timeout: %s %v", res.Status, res.Err)
+	}
+	r, err := Prepare(parse(t, body), Options{Registry: testRegistry(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(50*time.Millisecond, cancel)
+	if res := r.Run(ctx); res.Status != Cancelled {
+		t.Errorf("cancelled: %s %v", res.Status, res.Err)
+	}
+}

@@ -32,6 +32,9 @@ type node struct {
 	// values are what its expressions see besides the record: the values of the run and
 	// transform, its id and type (S78); the copies share them.
 	values map[string]any
+	// failure is the first error of one of several copies, which stopped the run.
+	failOnce sync.Once
+	failure  error
 }
 
 // start connects transform i to its links and starts its goroutine.
@@ -76,6 +79,7 @@ func (n *node) run() {
 	for k, tr := range instances {
 		copiesWG.Go(func() {
 			results[k] = n.runCopy(tr)
+			n.stopCopies(results[k])
 		})
 	}
 	copiesWG.Wait()
@@ -84,6 +88,8 @@ func (n *node) run() {
 	// A failure stops the others first; draining the input afterwards ends quickly.
 	status := Succeeded
 	switch {
+	case n.failure != nil:
+		status, err = Failed, n.failure
 	case err != nil && x.ctx.Err() != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.Cause(x.ctx))):
 		status = Cancelled // stopped because another transform failed or the run was cancelled
 	case err != nil:
@@ -107,6 +113,18 @@ func (n *node) run() {
 	}
 	r.emit(Event{Time: end, Kind: TransformFinished, RunID: x.runID, TransformID: t.ID, TransformType: t.Type,
 		Status: status, Err: err, Duration: end.Sub(start), Counts: c, LinkRows: rows, Mapping: mapped})
+}
+
+// stopCopies stops the run when one of several copies of the transform fails: the others
+// would go on with the rest of the input.
+func (n *node) stopCopies(err error) {
+	if err == nil || len(n.x.r.copies[n.i]) == 0 || n.x.ctx.Err() != nil {
+		return
+	}
+	n.failOnce.Do(func() {
+		n.failure = fmt.Errorf("transform %q: %w", n.t.ID, err)
+		n.x.fail(n.failure)
+	})
 }
 
 // firstError returns the error of the copies of a transform: that of a copy that

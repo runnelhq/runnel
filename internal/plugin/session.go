@@ -76,7 +76,7 @@ func (s *Session) process(ctx context.Context, name string, logf func(slog.Level
 		return nil, err
 	}
 	err := s.start(ctx, name)
-	if err != nil {
+	if err != nil && !timedOut(err) { // a retry of the step may start it in time
 		s.failed[name] = err
 	}
 	return s.procs[name], err

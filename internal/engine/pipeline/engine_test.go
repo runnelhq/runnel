@@ -952,3 +952,28 @@ links:
 		}
 	}
 }
+
+// The first copy that fails stops the others at once, not at the end of the input.
+func TestRunCopyFailureStopsTheOthers(t *testing.T) {
+	body := `transforms:
+  - { id: gen, type: core.generate-rows, with: { count: 20000000, numberField: n, fields: [{ name: s, value: a }] } }
+  - id: check
+    type: core.filter
+    copies: 3
+    with: { condition: "{{ record.n == 5 && record.s > 1 }}" }
+links:
+  - { from: gen, to: check }
+`
+	res, _, events := run(context.Background(), t, body, nil)
+	if res.Status != Failed || !strings.HasPrefix(res.Err.Error(), `transform "check": record`) {
+		t.Errorf("%s: %v", res.Status, res.Err)
+	}
+	if n := res.Counts["check"].Read; n > 1000000 {
+		t.Errorf("read %d records after the failure", n)
+	}
+	for _, e := range events {
+		if e.Kind == TransformFinished && e.TransformID == "check" && (e.Status != Failed || strings.Count(e.Err.Error(), "transform ") != 1) {
+			t.Errorf("event %s: %v", e.Status, e.Err)
+		}
+	}
+}

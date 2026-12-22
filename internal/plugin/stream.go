@@ -203,8 +203,8 @@ func (pr *Process) Stream(ctx context.Context, typ string, config map[string]any
 				return err
 			}
 			s.emits.Add(1)
-			if err := pr.conn.Notify("$/ack", map[string]int64{"stream": s.id, "batches": 1}); err != nil {
-				return pr.ended()
+			if err := pr.conn.Notify(ctx, "$/ack", map[string]int64{"stream": s.id, "batches": 1}); err != nil {
+				return pr.notSent(ctx)
 			}
 		case err := <-sent:
 			if err != nil {
@@ -261,16 +261,25 @@ func (pr *Process) send(ctx context.Context, s *stream, in <-chan transform.Batc
 				}
 			}
 			s.credits.Add(-1)
-			if err := pr.conn.Notify("transform.batch", msg); err != nil {
-				return pr.ended()
+			if err := pr.conn.Notify(ctx, "transform.batch", msg); err != nil {
+				return pr.notSent(ctx)
 			}
 			b = b[n:]
 		}
 	}
-	if err := pr.conn.Notify("transform.end", map[string]int64{"stream": s.id}); err != nil {
-		return pr.ended()
+	if err := pr.conn.Notify(ctx, "transform.end", map[string]int64{"stream": s.id}); err != nil {
+		return pr.notSent(ctx)
 	}
 	return nil
+}
+
+// notSent is the error of a message the plugin did not get: the run ended before it read
+// the message, or the plugin did.
+func (pr *Process) notSent(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return pr.ended()
 }
 
 // pass hands the records of a transform.emit to the links of the transform: "main" to

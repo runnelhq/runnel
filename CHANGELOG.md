@@ -218,6 +218,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Plugins halten keinen Lauf mehr fest:** Liest ein Plugin seine Eingabe nicht oder schreibt es eine einfache Textzeile auf stdout, blieb der Lauf hängen und ließ sich nicht abbrechen. Jetzt endet er mit einer Meldung. Startet ein Plugin zu langsam, versucht Runnel es später wieder, statt es bis zur nächsten Änderung seiner Dateien als defekt zu führen.
+- **Zeitlimit und Abbruch mit `continueOnError`:** Endete ein Workflow durch sein Zeitlimit oder einen Abbruch, während seine letzte Action lief, galt er mit `continueOnError` als erfolgreich.
+- **`in` mit Dezimalzahlen:** `{{ record.rate in [7.5, 19] }}` war für Werte vom Typ decimal immer falsch, ebenso Bereiche wie `1..10`. Steht in der Liste nur Text, ist das Ergebnis für eine Zahl jetzt `false` statt eines Fehlers.
+- **Zusammengesetzte Actions** lehnten Dezimalzahlen und ganze Zahlen über 9.007.199.254.740.992 in Feldern und Outputs ab.
+- **`copies`:** Scheitert eine Kopie eines Transforms, stoppen die anderen sofort, statt den Rest der Eingabe zu verarbeiten.
+- **Run-Historie:** Ein Lauf mit einer Fehlermeldung über 1 MiB blieb in der Historie ohne Ende, und Log-Zeilen gleichzeitig beendeter Läufe gingen verloren. Die Meldung wird jetzt gekürzt gespeichert.
+- **`runnel test`:** Mit `order: any` und mehr als 1.000 Datensätzen galten eine leere Zelle der CSV-Datei und ein leerer Text als verschieden.
 - **Editor beschädigte mehrzeilige Texte:** Stand in einem Schritt ein Text in Anführungszeichen, ein Text ohne `|` oder eine Liste in Klammern über mehrere Zeilen, schrieb eine Änderung auf dem Canvas oder im Formular mitten hinein. Kommentare hinter Werten wie `"C:\\data\\"` und `'it''s'` bleiben jetzt ebenfalls stehen.
 - **Optionen, die standardmäßig an sind,** zeigte der Editor als aus, und sie ließen sich nicht abschalten: „Header“ bei CSV und Excel und „Fail on error“ bei `http.request`.
 - **Eingaben gehen im Editor nicht mehr verloren:** Erreicht eine Änderung in einem Feld den Server nicht, gilt die Datei als ungespeichert, und Speichern holt die Änderung nach. „New from template“ verwirft keine ungespeicherten Änderungen an `project.yaml` mehr. Run und „Preview data“ direkt nach dem Tippen berücksichtigen den letzten Text.

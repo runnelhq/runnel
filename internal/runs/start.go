@@ -202,9 +202,11 @@ func (m *Manager) add(p *Pending) (Run, error) {
 	}
 	out := e.run
 	out.LinkRows = slices.Clone(out.LinkRows) // the events change the entry's slice
+	m.wg.Add(1)                               // before m.mu is free: Close waits for every run that was accepted
 	m.mu.Unlock()
 
-	m.wg.Go(func() {
+	go func() {
+		defer m.wg.Done()
 		defer cancel()
 		p.start(ctx)
 		m.mu.Lock()
@@ -232,7 +234,7 @@ func (m *Manager) add(p *Pending) (Run, error) {
 		if onAfter != nil {
 			onAfter(run, triggerRun, e.chain)
 		}
-	})
+	}()
 	return out, nil
 }
 
