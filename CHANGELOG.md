@@ -218,6 +218,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Live-Ereignisse:** Nach einem kurzen Verbindungsabbruch während eines Laufs erscheinen die Zeilen im Log nicht
+  mehr doppelt. Nach einem Neustart des Servers oder Dienstes aktualisiert sich die Liste der Läufe in offenen
+  Editoren wieder sofort statt erst nach vielen neuen Ereignissen. Ein Server ohne Läufe sammelt für offene Editoren
+  keine Wartelisten mehr an; das Log eines laufenden Laufs belastet den Browser weniger.
 - **Seitenleiste beim Laden einer Datei:** Nach dem Neuladen des Editors und beim Öffnen einer Datei bleibt die
   Palette (bzw. die Reference) stehen, bis die Datei geladen ist, statt kurz zu verschwinden und neu aufgebaut zu
   werden; ein Fokus im Suchfeld der Palette bleibt erhalten (#501).

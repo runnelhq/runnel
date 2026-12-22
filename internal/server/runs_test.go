@@ -164,7 +164,13 @@ func readEvents(t *testing.T, sc *bufio.Scanner, n int) []sseEvent {
 
 func openStream(t *testing.T, url string, header ...string) *bufio.Scanner {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	return openStreamCtx(t.Context(), t, url, header...)
+}
+
+// openStreamCtx is openStream for a stream that ends with ctx, e.g. after a timeout.
+func openStreamCtx(ctx context.Context, t *testing.T, url string, header ...string) *bufio.Scanner {
+	t.Helper()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,6 +217,77 @@ func TestEvents(t *testing.T) {
 		t.Errorf("filtered %v", filtered)
 	}
 	expect(t, do(t, s, "GET", "/api/v1/events?since=x", ""), http.StatusBadRequest, "invalid event id")
+}
+
+// A browser reconnects to the same address with Last-Event-ID: the header wins over
+// ?since=0 of the first connection, so that the log of a run does not come twice.
+func TestEventsReconnectHeaderWins(t *testing.T) {
+	_, s := newRunProject(t)
+	ts := httptest.NewServer(s.Handler())
+	t.Cleanup(ts.Close)
+	run := startRun(t, s, `{"path": "workflows/wait.workflow.yaml", "environment": "dev", "params": {"DELAY": "0s"}}`)
+	waitRun(t, s, run.ID, func(d runs.Detail) bool { return d.Status != runs.StatusRunning })
+
+	replay := readEvents(t, openStream(t, ts.URL+"/api/v1/events?since=0&run="+run.ID, "Last-Event-ID", "8"), 2)
+	if replay[0].id != "9" || replay[1].event != "run.finished" {
+		t.Errorf("after reconnect %v, want the events after 8", replay)
+	}
+}
+
+// After a restart of the server its event ids start again: a client with an id from
+// before gets a reset and then the new events, instead of waiting until the ids catch up.
+func TestEventsIDFromBeforeRestart(t *testing.T) {
+	_, s := newRunProject(t)
+	ts := httptest.NewServer(s.Handler())
+	t.Cleanup(ts.Close)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	t.Cleanup(cancel)
+	stream := openStreamCtx(ctx, t, ts.URL+"/api/v1/events", "Last-Event-ID", "3000")
+	if ev := readEvents(t, stream, 1); ev[0].event != "reset" {
+		t.Fatalf("first event %v, want reset", ev)
+	}
+	startRun(t, s, `{"path": "workflows/wait.workflow.yaml", "environment": "dev", "params": {"DELAY": "0s"}}`)
+	if ev := readEvents(t, stream, 1); ev[0].event != "run.started" || ev[0].id != "1" {
+		t.Errorf("next event %v, want run.started with id 1", ev)
+	}
+}
+
+// Pings of an idle stream wait on the same channel; a closed stream forgets it.
+func TestEventsPingsDoNotPileUp(t *testing.T) {
+	old := pingInterval
+	pingInterval = 5 * time.Millisecond
+	t.Cleanup(func() { pingInterval = old })
+	_, s := newRunProject(t)
+	ts := httptest.NewServer(s.Handler())
+	t.Cleanup(ts.Close)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/api/v1/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	sc := bufio.NewScanner(resp.Body)
+	for pings := 0; pings < 20 && sc.Scan(); {
+		if sc.Text() == ": ping" {
+			pings++
+		}
+	}
+	if n := s.runs.Waiting(); n != 1 {
+		t.Errorf("waiting after 20 pings: %d, want 1", n)
+	}
+	cancel()
+	deadline := time.Now().Add(5 * time.Second)
+	for s.runs.Waiting() != 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("waiting after the client left: %d, want 0", s.runs.Waiting())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 func TestEventsResetAndShutdown(t *testing.T) {

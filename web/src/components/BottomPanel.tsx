@@ -394,6 +394,26 @@ const levelClass: Record<string, string> = {
   error: "text-destructive",
 };
 
+/** The state of the run above its log; while it runs, its duration counts on (a timer of its own, not of the whole log). */
+function LogStatus({ run }: { run: RunView }) {
+  const [now, setNow] = useState(() => Date.now());
+  const running = run.status === "running";
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setNow(Date.now()), 200);
+    return () => clearInterval(t);
+  }, [running]);
+  const c = chip[run.status];
+  const ms = run.durationMs ?? (running ? Math.max(0, now - run.started) : undefined);
+  return (
+    <span data-testid="log-status" className={`inline-flex h-5.5 items-center gap-1.5 rounded-full px-2 text-2xs font-semibold ${c.className}`}>
+      {running && <span className="runnel-spin block size-2.25 rounded-full border-2 border-current border-r-transparent" />}
+      {c.text}
+      {ms !== undefined ? ` · ${formatDuration(ms)}` : ""}
+    </span>
+  );
+}
+
 /** The log of the current or last run; it follows new lines while scrolled to the end. */
 function LogView(props: {
   run: RunView | null;
@@ -406,13 +426,6 @@ function LogView(props: {
   const box = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const [highlight, setHighlight] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  const running = run?.status === "running";
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setNow(Date.now()), 200);
-    return () => clearInterval(t);
-  }, [running]);
 
   // The run of a mapping shows all lines of its pipeline, most of them debug (mockup S56b, state inner).
   const mapping = run?.history?.mapping;
@@ -443,16 +456,10 @@ function LogView(props: {
       </p>
     );
   }
-  const c = chip[run.status];
-  const ms = run.durationMs ?? (running ? Math.max(0, now - run.started) : undefined);
   return (
     <>
       <div className="flex h-7.5 shrink-0 items-center gap-2.5 border-t border-border px-3 text-xs text-muted-foreground">
-        <span data-testid="log-status" className={`inline-flex h-5.5 items-center gap-1.5 rounded-full px-2 text-2xs font-semibold ${c.className}`}>
-          {running && <span className="runnel-spin block size-2.25 rounded-full border-2 border-current border-r-transparent" />}
-          {c.text}
-          {ms !== undefined ? ` · ${formatDuration(ms)}` : ""}
-        </span>
+        <LogStatus run={run} />
         <span className="truncate font-mono text-2xs" title={run.id}>
           {run.id.slice(0, 12)} · {run.workflow}
           {mapping ? ` in ${mapping.action} of ${mapping.run.slice(0, 12)}` : run.environment ? ` · ${run.environment}` : ""}

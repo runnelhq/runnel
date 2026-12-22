@@ -208,17 +208,21 @@ func (s *Server) handleCancelRun(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// pingInterval keeps idle event streams open through proxies and detects closed clients.
-const pingInterval = 15 * time.Second
+// pingInterval keeps idle event streams open through proxies and detects closed clients
+// (a variable for tests).
+var pingInterval = 15 * time.Second
 
 // handleEvents streams run events as server-sent events. Each event has its sequence
 // number as id; a client that reconnects with Last-Event-ID (or ?since=) receives the
-// events it missed. If they are no longer available, it receives a "reset" event and
-// should reload the runs. Without either, only new events are sent. ?run= limits the
-// stream to one run.
+// events it missed. If they are no longer available, or the id is one this server never
+// sent (a client from before a restart), it receives a "reset" event and should reload
+// the runs. Without either, only new events are sent. ?run= limits the stream to one run.
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
-	since := s.runs.LastSeq()
-	for _, v := range []string{r.Header.Get("Last-Event-ID"), r.URL.Query().Get("since")} {
+	last := s.runs.LastSeq()
+	since := last
+	// The browser reconnects to the same address with Last-Event-ID: the header wins over
+	// ?since=, which only applies to the first connection (else the events come twice).
+	for _, v := range []string{r.URL.Query().Get("since"), r.Header.Get("Last-Event-ID")} {
 		if v == "" {
 			continue
 		}
@@ -228,6 +232,10 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		since = n
+	}
+	stale := since > last
+	if stale {
+		since = last
 	}
 	runFilter := r.URL.Query().Get("run")
 
@@ -245,7 +253,8 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	defer ping.Stop()
 	for {
 		events, complete, wake := s.runs.EventsSince(since)
-		if !complete {
+		if !complete || stale {
+			stale = false
 			if _, err := fmt.Fprint(w, "event: reset\ndata: {}\n\n"); err != nil {
 				return
 			}
@@ -263,19 +272,31 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		if err := rc.Flush(); err != nil {
+		if err := rc.Flush(); err != nil || !s.waitEvents(w, rc, r, wake, ping) {
+			s.runs.StopWaiting(wake)
 			return
 		}
+	}
+}
+
+// waitEvents waits for wake, writing a ping meanwhile; false when the stream ends. The
+// pings wait on the same channel: a new one per ping would pile up while no run starts.
+func (s *Server) waitEvents(w http.ResponseWriter, rc *http.ResponseController, r *http.Request, wake <-chan struct{}, ping *time.Ticker) bool {
+	for {
 		select {
 		case <-wake:
+			return true
 		case <-ping.C:
 			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil {
-				return
+				return false
+			}
+			if err := rc.Flush(); err != nil {
+				return false
 			}
 		case <-r.Context().Done():
-			return
+			return false
 		case <-s.stop:
-			return
+			return false
 		}
 	}
 }
