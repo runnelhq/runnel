@@ -2,10 +2,8 @@ package editing
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 
@@ -35,8 +33,7 @@ type ConnectionTestResult struct {
 func (api *API) TestConnection(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	var req testRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
-		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
+	if !reply.DecodeOptional(w, r, &req, 4096) {
 		return
 	}
 	p, err := api.Proj.Load()

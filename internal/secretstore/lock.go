@@ -4,65 +4,23 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
-	"time"
+
+	"github.com/runnelhq/runnel/internal/filelock"
 )
 
 // ErrBusy is returned when another process changes the store for longer than lockWait.
 var ErrBusy = errors.New("the local secret store is in use by another process; try again")
 
-// Waiting for another process: changes take milliseconds, so the lock is tried again every
-// lockPoll up to lockWait; a busy file on Windows (a reader has it open) up to busyWait.
-var (
-	lockWait = 10 * time.Second
-	busyWait = time.Second
-)
+// lockWait is how long a change waits for another process.
+var lockWait = filelock.DefaultWait
 
-const lockPoll = 20 * time.Millisecond
-
-// lock takes the exclusive lock of path (a lock file next to the file it guards; it is
-// created and stays), so that only one process at a time reads, changes and writes that
-// file. The lock belongs to the open file, so it ends with the process as well; unlock
-// releases it.
+// lock takes the exclusive lock of path, a file next to the one it guards.
 func lock(path string) (unlock func(), err error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil { //nolint:gosec // folder of the store
-		return nil, err
+	unlock, err = filelock.Lock(path, lockWait)
+	if errors.Is(err, filelock.ErrBusy) {
+		return nil, ErrBusy
 	}
-	fh, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600) //nolint:gosec // path in the store, not from a request
-	if err != nil {
-		return nil, err
-	}
-	deadline := time.Now().Add(lockWait)
-	for {
-		ok, err := tryLock(fh)
-		if ok {
-			return func() {
-				unlockFile(fh)
-				_ = fh.Close()
-			}, nil
-		}
-		if err == nil && time.Now().After(deadline) {
-			err = ErrBusy
-		}
-		if err != nil {
-			_ = fh.Close()
-			return nil, err
-		}
-		time.Sleep(lockPoll)
-	}
-}
-
-// retry calls fn again while it fails with a busy file (Windows: a sharing violation while
-// another process has the file open), up to busyWait.
-func retry(fn func() error) error {
-	deadline := time.Now().Add(busyWait)
-	for {
-		err := fn()
-		if err == nil || !busy(err) || time.Now().After(deadline) {
-			return err
-		}
-		time.Sleep(lockPoll)
-	}
+	return unlock, err
 }
 
 // createOnce returns the content of path. If the file does not exist, it stores the
@@ -76,7 +34,7 @@ func createOnce(path string, create func() ([]byte, error)) ([]byte, error) {
 	}
 	defer unlock()
 	var data []byte
-	err = retry(func() (err error) {
+	err = filelock.Retry(func() (err error) {
 		data, err = os.ReadFile(path) //nolint:gosec // path in the store
 		return err
 	})
@@ -86,31 +44,8 @@ func createOnce(path string, create func() ([]byte, error)) ([]byte, error) {
 	if data, err = create(); err != nil {
 		return nil, err
 	}
-	if err := replace(path, ".key-*.tmp", data); err != nil {
+	if err := filelock.Replace(path, ".key-*.tmp", data); err != nil {
 		return nil, err
 	}
 	return data, nil
-}
-
-// replace writes data to path via a temporary file and a rename, so that a reader sees the
-// old or the new content, never half of it.
-func replace(path, pattern string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), pattern)
-	if err != nil {
-		return err
-	}
-	_, err = tmp.Write(data)
-	if err == nil {
-		err = tmp.Sync()
-	}
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = retry(func() error { return os.Rename(tmp.Name(), path) }) //nolint:gosec // paths in the store
-	}
-	if err != nil {
-		_ = os.Remove(tmp.Name()) //nolint:gosec // temporary file in the store
-	}
-	return err
 }

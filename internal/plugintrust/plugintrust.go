@@ -21,6 +21,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/runnelhq/runnel/internal/filelock"
 )
 
 // Limits of the folder of a plugin for the hash; beyond them it is not loaded.
@@ -155,7 +157,11 @@ func read(path string) ([]Entry, error) {
 	if path == "" {
 		return nil, nil
 	}
-	data, err := os.ReadFile(path)
+	var data []byte
+	err := filelock.Retry(func() (err error) {
+		data, err = os.ReadFile(path)
+		return err
+	})
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -178,20 +184,28 @@ func write(path string, entries []Entry) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".plugins-*.json")
+	return filelock.Replace(path, ".plugins-*.json", append(data, '\n'))
+}
+
+// update reads, changes and writes a file of approvals under its lock (<file>.lock), so
+// that approvals given at the same time (console, editor) never undo each other.
+func update(path string, change func([]Entry) ([]Entry, bool)) error {
+	unlock, err := filelock.Lock(path+".lock", filelock.DefaultWait)
+	if errors.Is(err, filelock.ErrBusy) {
+		return errors.New("the approvals of plugins are in use by another process; try again")
+	}
 	if err != nil {
 		return err
 	}
-	if _, err := tmp.Write(append(data, '\n')); err != nil {
-		_ = tmp.Close()
-		_ = os.Remove(tmp.Name())
+	defer unlock()
+	entries, err := read(path)
+	if err != nil {
 		return err
 	}
-	if err := tmp.Close(); err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
+	if entries, ok := change(entries); ok {
+		return write(path, entries)
 	}
-	return os.Rename(tmp.Name(), path)
+	return nil
 }
 
 // Check returns the approval of the plugin name with the folder pluginDir in a project.
@@ -237,13 +251,10 @@ func (s Store) Trust(projectDir, name, version, hash string, service bool, now t
 	if err != nil {
 		return err
 	}
-	entries, err := read(path)
-	if err != nil {
-		return err
-	}
-	entries = slices.DeleteFunc(entries, func(e Entry) bool { return e.Plugin == name && sameProject(e.Project, key) })
-	entries = append(entries, Entry{Project: key, Plugin: name, Version: version, Hash: hash, Trusted: now.UTC()})
-	return write(path, entries)
+	return update(path, func(entries []Entry) ([]Entry, bool) {
+		entries = slices.DeleteFunc(entries, func(e Entry) bool { return e.Plugin == name && sameProject(e.Project, key) })
+		return append(entries, Entry{Project: key, Plugin: name, Version: version, Hash: hash, Trusted: now.UTC()}), true
+	})
 }
 
 // Untrust removes the approval of a plugin; false if there was none.
@@ -256,16 +267,19 @@ func (s Store) Untrust(projectDir, name string, service bool) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	entries, err := read(path)
-	if err != nil {
+	given := func(e Entry) bool { return e.Plugin == name && sameProject(e.Project, key) }
+	// Without an approval nothing is written, also no lock.
+	if entries, err := read(path); err != nil || !slices.ContainsFunc(entries, given) {
 		return false, err
 	}
-	n := len(entries)
-	entries = slices.DeleteFunc(entries, func(e Entry) bool { return e.Plugin == name && sameProject(e.Project, key) })
-	if len(entries) == n {
-		return false, nil
-	}
-	return true, write(path, entries)
+	removed := false
+	err = update(path, func(entries []Entry) ([]Entry, bool) {
+		n := len(entries)
+		entries = slices.DeleteFunc(entries, given)
+		removed = len(entries) < n
+		return entries, removed
+	})
+	return removed && err == nil, err
 }
 
 func (s Store) file(service bool) (string, error) {

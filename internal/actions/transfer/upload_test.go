@@ -164,7 +164,7 @@ func testUploadTimeout(t *testing.T, srv *testServer) {
 	}
 }
 
-// Servers without posix-rename get an existing file removed before the rename.
+// Servers without posix-rename get an existing file set aside before the rename.
 func TestRenameWithoutPosixRename(t *testing.T) {
 	srv := newTestServer(t)
 	local := writeFile(t, t.TempDir(), "a.csv", "new")

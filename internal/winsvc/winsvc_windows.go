@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -103,12 +104,14 @@ func Install(c Config) error {
 		!strings.Contains(err.Error(), "exists") {
 		return undo(fmt.Errorf("cannot register the event source %q: %w", c.Name, err))
 	}
+	// The folders of the certificate and the history belong to all services together.
+	accounts := append([]string{account}, otherAccounts(m, c.Name)...)
 	if err := prepareLogDir(c.LogDir, account); err != nil {
 		_ = eventlog.Remove(c.Name)
 		return undo(err)
 	}
 	if c.TLSDir != "" {
-		if err := prepareTLSDir(c.TLSDir, account); err != nil {
+		if err := prepareTLSDir(c.TLSDir, accounts...); err != nil {
 			_ = eventlog.Remove(c.Name)
 			return undo(err)
 		}
@@ -124,16 +127,56 @@ func Install(c Config) error {
 		}
 	}
 	if c.HistoryDir != "" {
-		prepare := prepareTLSDir // the history holds outputs and errors of runs (ADR 0026)
+		var err error
 		if c.HistoryShared {
-			prepare = prepareLogDir
+			err = prepareLogDir(c.HistoryDir, account)
+		} else {
+			err = prepareTLSDir(c.HistoryDir, accounts...) // it holds outputs and errors of runs (ADR 0026)
 		}
-		if err := prepare(c.HistoryDir, account); err != nil {
+		if err != nil {
 			_ = eventlog.Remove(c.Name)
 			return undo(err)
 		}
 	}
 	return nil
+}
+
+// otherAccounts returns the accounts of the installed Runnel services but name: a second
+// service with another account must not lock the first out of the folders they share.
+// Services that cannot be read are left out.
+func otherAccounts(m *mgr.Mgr, name string) []string {
+	names, err := m.ListServices()
+	if err != nil {
+		return nil
+	}
+	var accounts []string
+	for _, n := range names {
+		if strings.EqualFold(n, name) {
+			continue
+		}
+		p, err := windows.UTF16PtrFromString(n)
+		if err != nil {
+			continue
+		}
+		h, err := windows.OpenService(m.Handle, p, windows.SERVICE_QUERY_CONFIG)
+		if err != nil {
+			continue
+		}
+		s := &mgr.Service{Name: n, Handle: h}
+		cfg, err := s.Config()
+		_ = s.Close()
+		if err != nil || cfg.ServiceStartName == "" {
+			continue // "" is LocalSystem, which always has access
+		}
+		if args, err := commandArgs(cfg.BinaryPathName); err != nil || !(Info{Args: args}).IsRunnel() {
+			continue
+		}
+		account := NormalizeAccount(cfg.ServiceStartName)
+		if _, _, _, err := windows.LookupSID("", account); account != AccountLocalSystem && err == nil {
+			accounts = append(accounts, account)
+		}
+	}
+	return accounts
 }
 
 // createOrUpdate creates the service, or changes the installed one of the same name if
@@ -214,9 +257,9 @@ func commandArgs(command string) ([]string, error) {
 }
 
 // prepareTLSDir creates the folder of the self-signed certificate and protects it: it
-// holds the private key, so only the account, Administrators and SYSTEM may use it;
+// holds the private key, so only the accounts, Administrators and SYSTEM may use it;
 // inherited permissions (e.g. read for all users of %ProgramData%) are removed.
-func prepareTLSDir(dir, account string) error {
+func prepareTLSDir(dir string, accounts ...string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("cannot create the folder %s: %w", dir, err)
 	}
@@ -229,12 +272,17 @@ func prepareTLSDir(dir, account string) error {
 		}
 		sids = append(sids, sid)
 	}
-	if account != AccountLocalSystem {
+	for _, account := range accounts {
+		if account == AccountLocalSystem {
+			continue
+		}
 		sid, _, _, err := windows.LookupSID("", account)
 		if err != nil {
 			return fmt.Errorf("account %q not found: %w", account, err)
 		}
-		sids = append(sids, sid)
+		if !slices.ContainsFunc(sids, sid.Equals) {
+			sids = append(sids, sid)
+		}
 	}
 	entries := make([]windows.EXPLICIT_ACCESS, len(sids))
 	for i, sid := range sids {

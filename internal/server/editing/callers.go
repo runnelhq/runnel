@@ -70,7 +70,7 @@ func (api *API) callersIn(blocks *model.Blocks, b model.Block, target string) []
 	}
 	var out []mappingCaller
 	for _, t := range p.Transforms {
-		if !runsPipeline[t.Type] || !callsPipeline(blocks, t.With["pipeline"], target) {
+		if check.TransformCallKinds[t.Type] != model.KindPipeline || !callsPipeline(blocks, t.With["pipeline"], target) {
 			continue
 		}
 		out = append(out, mappingCaller{Path: b.Path, Name: b.Name, Transform: t.ID, Type: t.Type, Input: renamesIn(t.With["input"])})
@@ -87,9 +87,6 @@ func (api *API) callersIn(blocks *model.Blocks, b model.Block, target string) []
 	}
 	return out
 }
-
-// runsPipeline are the transforms that run a pipeline with its records at core.from-result.
-var runsPipeline = map[string]bool{check.ActionTypeRunPipeline: true, "core.pipeline-executor": true}
 
 // callsPipeline reports whether the value of the field pipeline of a mapping names the pipeline
 // file target; names with ${…} or {{ … }} are not resolved.

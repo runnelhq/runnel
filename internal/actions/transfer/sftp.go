@@ -54,15 +54,13 @@ func (f *sftpFS) Retrieve(p string, w io.Writer) error {
 }
 
 // Rename renames atomically where the server can (posix-rename@openssh.com), otherwise
-// it removes an existing target first if replace is set.
+// an existing target is set aside first if replace is set (replaceFile).
 func (f *sftpFS) Rename(from, to string, replace bool) error {
 	if f.posixRename {
 		return f.sftp.PosixRename(from, to)
 	}
 	if replace {
-		if err := f.sftp.Remove(to); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
+		return replaceFile(f, f.sftp.Rename, from, to)
 	}
 	return f.sftp.Rename(from, to)
 }

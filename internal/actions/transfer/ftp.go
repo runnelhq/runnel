@@ -388,12 +388,10 @@ func (f *ftpFS) Chtimes(p string, t time.Time) {
 }
 
 // Rename renames with RNFR and RNTO; servers differ when the target exists, so an existing
-// file is removed first if replace is set.
+// file is set aside first if replace is set (replaceFile).
 func (f *ftpFS) Rename(from, to string, replace bool) error {
 	if replace {
-		if err := f.c.Delete(to); err != nil && replyCode(err) != ftp.StatusFileUnavailable {
-			return err
-		}
+		return replaceFile(f, f.c.Rename, from, to)
 	}
 	return f.c.Rename(from, to)
 }

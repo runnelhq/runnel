@@ -23,6 +23,12 @@ const (
 // type: core.run-workflow a workflow, core.run-pipeline a pipeline (ADR 0032).
 var CallKinds = map[string]string{ActionTypeRunWorkflow: model.KindWorkflow, ActionTypeRunPipeline: model.KindPipeline}
 
+// TransformCallKinds are the kinds of building blocks the transforms that call others name,
+// by type (ADR 0021): mappings and the pipeline executor a pipeline, the workflow executor a
+// workflow.
+var TransformCallKinds = map[string]string{ActionTypeRunPipeline: model.KindPipeline, "core.pipeline-executor": model.KindPipeline,
+	"core.workflow-executor": model.KindWorkflow}
+
 // Calls checks the calls of other workflows and pipelines (core.run-workflow,
 // core.run-pipeline) whose name is fixed (ADR 0008, 0032): the name is a name and not a
 // path, the workflow or pipeline exists in blocks (the building blocks of the project)

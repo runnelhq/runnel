@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 )
 
 // DefaultMaxSize is the size from which a log file is rotated; DefaultKeep is the number
@@ -18,15 +19,21 @@ const (
 	DefaultKeep    = 5
 )
 
+// retryRotate is the pause after a rotation that failed, e.g. because a program on Windows
+// has the file open: until then the lines go to the full file.
+const retryRotate = time.Minute
+
 // File is a log file; it is safe for use by several goroutines.
 type File struct {
 	path string
 	max  int64
 	keep int
 
-	mu   sync.Mutex
-	f    *os.File
-	size int64
+	mu     sync.Mutex
+	f      *os.File // nil while the file cannot be opened
+	size   int64
+	closed bool
+	retry  time.Time // earliest next rotation after a failed one
 }
 
 // Open opens the log file at path for appending, creating it and its folder if
@@ -64,15 +71,23 @@ func (l *File) open() error {
 }
 
 // Write appends p, rotating the file first if p would make it larger than the limit.
-// A single write is never split.
+// A single write is never split. A file that cannot be rotated goes on growing rather than
+// losing messages.
 func (l *File) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.f == nil {
+	if l.closed {
 		return 0, os.ErrClosed
 	}
-	if l.size > 0 && l.size+int64(len(p)) > l.max {
-		if err := l.rotate(); err != nil {
+	if l.f != nil && l.size > 0 && l.size+int64(len(p)) > l.max && !time.Now().Before(l.retry) {
+		_ = l.f.Close()
+		l.f = nil
+		if !l.rotate() {
+			l.retry = time.Now().Add(retryRotate)
+		}
+	}
+	if l.f == nil {
+		if err := l.open(); err != nil {
 			return 0, err
 		}
 	}
@@ -81,31 +96,42 @@ func (l *File) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// rotate moves the old files on (<path>.1 to .2 …, the oldest is removed), renames the
-// file to <path>.1 and starts a new one. Windows cannot rename an open file, so it is
-// closed first.
-func (l *File) rotate() error {
-	if err := l.f.Close(); err != nil {
-		return err
+// rotate moves the old files on (<path>.1 to .2 …, the oldest is replaced) and renames the
+// closed file to <path>.1; Windows cannot rename an open file. It reports whether that
+// worked. The file moves out of the way first, so that nothing changes when it is in use;
+// old files move only up to the first free number, so that trying again after a failure
+// in between drops none.
+func (l *File) rotate() bool {
+	next := l.path + ".next"
+	if os.Rename(l.path, next) != nil {
+		return false
 	}
-	l.f = nil
-	_ = os.Remove(fmt.Sprintf("%s.%d", l.path, l.keep))
-	for i := l.keep - 1; i >= 1; i-- {
-		_ = os.Rename(fmt.Sprintf("%s.%d", l.path, i), fmt.Sprintf("%s.%d", l.path, i+1))
+	old := func(i int) string { return fmt.Sprintf("%s.%d", l.path, i) }
+	last := 1
+	for last < l.keep {
+		if _, err := os.Lstat(old(last)); err != nil {
+			break
+		}
+		last++
 	}
-	old := l.path + ".1"
-	if err := os.Rename(l.path, old); err != nil {
-		// Keep writing to the full file rather than losing messages.
-		_ = l.open()
-		return fmt.Errorf("cannot rotate the log file: %w", err)
+	for i := last - 1; i >= 1; i-- {
+		if os.Rename(old(i), old(i+1)) != nil {
+			_ = os.Rename(next, l.path)
+			return false
+		}
 	}
-	return l.open()
+	if os.Rename(next, old(1)) != nil {
+		_ = os.Rename(next, l.path)
+		return false
+	}
+	return true
 }
 
 // Close closes the file.
 func (l *File) Close() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.closed = true
 	if l.f == nil {
 		return nil
 	}

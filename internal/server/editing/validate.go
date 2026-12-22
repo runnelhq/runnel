@@ -1,7 +1,6 @@
 package editing
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -223,10 +222,7 @@ type ValidateResponse struct {
 // types and their configuration.
 func (api *API) Validate(w http.ResponseWriter, r *http.Request) {
 	var req validateRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+1024))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
+	if !reply.Decode(w, r, &req, project.MaxFileSize+1024) {
 		return
 	}
 	name, err := project.Path(req.Path)

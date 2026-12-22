@@ -25,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/runnelhq/runnel/internal/filelock"
 	"github.com/runnelhq/runnel/internal/vars"
 )
 
@@ -170,7 +171,7 @@ func (s *Store) read(key string) (*file, string, error) {
 	path := s.path(key)
 	empty := &file{Version: fileVersion, Project: key, Secrets: map[string]entry{}}
 	var fh *os.File
-	err := retry(func() (err error) {
+	err := filelock.Retry(func() (err error) {
 		fh, err = os.Open(path) //nolint:gosec // path in the store
 		return err
 	})
@@ -210,7 +211,7 @@ func write(path string, f *file) error {
 	if err != nil {
 		return err
 	}
-	return replace(path, ".secrets-*.tmp", append(data, '\n'))
+	return filelock.Replace(path, ".secrets-*.tmp", append(data, '\n'))
 }
 
 // update reads, changes and writes the file of a project under its lock (<file>.lock), so

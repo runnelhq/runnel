@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 
@@ -76,15 +77,32 @@ const MaxSmall = 64 << 10
 // DecodeSmall reads a small JSON request; on an error it answers 400 (413 beyond MaxSmall)
 // and returns false.
 func DecodeSmall(w http.ResponseWriter, r *http.Request, v any) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxSmall))
+	return Decode(w, r, v, MaxSmall)
+}
+
+// Decode reads a JSON request of at most limit bytes without unknown fields; on an error it
+// answers 400 (413 beyond limit) and returns false.
+func Decode(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(v); err != nil {
-		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-			Error(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("request body too large (at most %d KiB)", MaxSmall>>10))
-			return false
-		}
-		Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
+	return decoded(w, dec.Decode(v), limit)
+}
+
+// DecodeOptional is Decode for a request whose body may be empty; unknown fields are ignored.
+func DecodeOptional(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(v)
+	return errors.Is(err, io.EOF) || decoded(w, err, limit)
+}
+
+// decoded answers the error of reading a request, if there is one.
+func decoded(w http.ResponseWriter, err error, limit int64) bool {
+	if err == nil {
+		return true
+	}
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		Error(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("request body too large (at most %d KiB)", limit>>10))
 		return false
 	}
-	return true
+	Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
+	return false
 }

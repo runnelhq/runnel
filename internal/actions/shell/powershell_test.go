@@ -170,6 +170,7 @@ func TestLastJSON(t *testing.T) {
 	for text, want := range map[string]string{
 		`{"a": 1}`:                             "map[a:1]",
 		"starting\nfound 2\n[\n  1,\n  2\n]\n": "[1 2]",
+		`{"id": 9007199254740993, "x": 1.5}`:   "map[id:9007199254740993 x:1.5]",
 		"note {x}\n{\"ok\": true}":             "map[ok:true]",
 	} {
 		v, err := lastJSON(text)

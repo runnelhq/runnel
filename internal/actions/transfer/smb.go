@@ -150,7 +150,8 @@ func dialSMB(ctx context.Context, cfg connections.SMB) (*session, error) {
 	// Closing the connection ends negotiation, sign-in and mount when the time is up.
 	stop := context.AfterFunc(dctx, func() { _ = conn.Close() })
 	err = f.open(dctx, addr, share, cfg)
-	if !stop() {
+	// The library can return when dctx ends before the connection is closed.
+	if !stop() || err != nil && dctx.Err() != nil {
 		_ = conn.Close()
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

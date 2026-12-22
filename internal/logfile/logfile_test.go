@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func read(t *testing.T, path string) string {
@@ -82,5 +83,47 @@ func TestRotateKeep(t *testing.T) {
 	}
 	if _, err := os.Stat(path + ".4"); !os.IsNotExist(err) {
 		t.Errorf(".4: %v", err)
+	}
+}
+
+// A file that cannot be rotated goes on growing: no line is lost, and no old file. Once
+// it can be rotated again, it is.
+func TestRotateFails(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "runnel.log")
+	// Folders with content in the way: a file cannot be renamed to them.
+	block := func(p string) {
+		if err := os.MkdirAll(filepath.Join(p, "x"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l, err := Open(path, 10, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	write := func(line string) {
+		t.Helper()
+		if n, err := l.Write([]byte(line)); err != nil || n != len(line) {
+			t.Fatalf("%q: %d %v", line, n, err)
+		}
+	}
+	write("line A\n")
+	write("line B\n")
+	for _, p := range []string{path + ".next", path + ".2"} {
+		block(p)
+		l.retry = time.Time{}
+		write("line C\n")
+		write("line D\n") // not tried again at once
+		if got := read(t, path); !strings.HasSuffix(got, "line C\nline D\n") || !strings.HasPrefix(got, "line B\n") || read(t, path+".1") != "line A\n" {
+			t.Fatalf("%s in the way: %q, old %q", filepath.Base(p), got, read(t, path+".1"))
+		}
+		if err := os.RemoveAll(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l.retry = time.Time{}
+	write("line E\n")
+	if read(t, path) != "line E\n" || !strings.HasPrefix(read(t, path+".1"), "line B\n") || read(t, path+".2") != "line A\n" {
+		t.Errorf("rotated: %q, %q, %q", read(t, path), read(t, path+".1"), read(t, path+".2"))
 	}
 }

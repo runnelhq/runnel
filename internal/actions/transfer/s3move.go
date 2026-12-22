@@ -137,6 +137,9 @@ func (f *s3FS) Rename(from, to string, replace bool) error {
 	if src == "" || dst == "" {
 		return errors.New("cannot move the top of the bucket")
 	}
+	if src == dst { // e.g. a.csv and /a.csv: the original is deleted after copying
+		return fmt.Errorf("%q and %q are the same", from, to)
+	}
 	head, err := f.c.HeadObject(f.ctx, &s3.HeadObjectInput{Bucket: &f.bucket, Key: &src})
 	if err = s3Err(err); errors.Is(err, fs.ErrNotExist) {
 		return f.moveFolder(src+"/", dst+"/")

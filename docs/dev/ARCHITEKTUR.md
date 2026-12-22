@@ -24,7 +24,7 @@ Ein Pfeil heißt „darf importieren“ und gilt auch über mehrere Schichten hi
 
 | Schicht (Name in `.golangci.yml`) | Pakete unter `internal/` | Aufgabe |
 |---|---|---|
-| Grundlagen (`foundation`) | `record`, `vars`, `expr`, `format`, `paths`, `schema`, `version`, `textenc`, `httpx`, `jsonrpc`, `logfile`, `pagination`, `proc`, `engine/runid`, `fileops`, `tlscert`, `oauth`, `msgraph`, `script`, `xlsx`, `search`, `secretstore`, `plugintrust`, `history`, `templates`, `webui`, `winsvc` | Werkzeuge ohne Wissen über Dateiformate: Datensätze, Ausdrücke, Kodierungen, Prozesse, Speicher |
+| Grundlagen (`foundation`) | `record`, `vars`, `expr`, `format`, `paths`, `schema`, `version`, `textenc`, `httpx`, `jsonrpc`, `logfile`, `pagination`, `proc`, `engine/runid`, `fileops`, `filelock`, `tlscert`, `oauth`, `msgraph`, `script`, `xlsx`, `search`, `secretstore`, `plugintrust`, `history`, `templates`, `webui`, `winsvc` | Werkzeuge ohne Wissen über Dateiformate: Datensätze, Ausdrücke, Kodierungen, Prozesse, Speicher |
 | Modell (`model`) | `model`, `yamledit`, `scaffold` | Dateiformate lesen, prüfen und zeilengenau ändern |
 | Schnittstellen (`interfaces`) | `action`, `transform`, `connection` | Verträge zwischen Engines und Bausteinen, Registries |
 | Bausteine (`blocks`) | `actions`, `actions/*`, `transforms`, `transforms/*`, `connections`, `sqldb`, `conntest` | eingebaute Actions, Transforms und Connection-Typen |

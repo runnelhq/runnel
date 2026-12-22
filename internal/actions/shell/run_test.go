@@ -91,7 +91,7 @@ func TestRun(t *testing.T) {
 	}
 	// format: json reads stdout into output.value; the running time is durationMs (R5b).
 	out, _, err = run(t, dir, "json", map[string]any{"format": "json"})
-	if err != nil || out["value"].(map[string]any)["files"] != float64(3) {
+	if err != nil || out["value"].(map[string]any)["files"] != int64(3) {
 		t.Errorf("json: %#v %v", out, err)
 	}
 	if ms, ok := out["durationMs"].(int64); !ok || ms < 0 {
