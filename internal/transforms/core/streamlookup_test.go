@@ -130,3 +130,19 @@ func BenchmarkStreamLookup(b *testing.B) {
 		}
 	}
 }
+
+// A \x00 in a key does not match another key: ("a\x00", "b") is not ("a", "\x00b").
+func TestStreamLookupKeyWithNullByte(t *testing.T) {
+	info := []record.Record{rec("x", "a\x00", "y", "b", "name", "first"), rec("x", "a", "y", "\x00b", "name", "second")}
+	tr := transformtest.New(t, streamLookupDefinition, map[string]any{
+		"keys":   []any{map[string]any{"field": "x"}, map[string]any{"field": "y"}},
+		"return": []any{map[string]any{"lookupField": "name"}},
+	})
+	out, _, _, err := transformtest.RunWithInfo(context.Background(), tr, info, rec("x", "a", "y", "\x00b"))
+	if err != nil || len(out) != 1 {
+		t.Fatalf("%d records, %v", len(out), err)
+	}
+	if v, _ := out[0].Get("name"); v != "second" {
+		t.Errorf("name %v, want second", v)
+	}
+}

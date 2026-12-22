@@ -126,6 +126,19 @@ func TestOutputFields(t *testing.T) {
 	}
 }
 
+// A correctly encoded U+FFFD ("�") is a valid character of XML and is written.
+func TestOutputReplacementCharacter(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "out.xml")
+	tr := transformtest.New(t, outputDefinition, map[string]any{"path": path})
+	out, failed, _, err := transformtest.RunWithErrorLink(context.Background(), tr, record.New(record.Field{Name: "v", Value: "a\uFFFDb"}))
+	if err != nil || len(out) != 1 || len(failed) != 0 {
+		t.Fatalf("%d %d %v", len(out), len(failed), err)
+	}
+	if b, err := os.ReadFile(path); err != nil || !strings.Contains(string(b), "<v>a\uFFFDb</v>") {
+		t.Errorf("file %s %v", b, err)
+	}
+}
+
 // Values XML cannot hold go to the error link; the file is complete or not written.
 func TestOutputErrors(t *testing.T) {
 	dir := t.TempDir()
@@ -134,18 +147,20 @@ func TestOutputErrors(t *testing.T) {
 	out, failed, _, err := transformtest.RunWithErrorLink(context.Background(), tr,
 		record.New(record.Field{Name: "v", Value: "ok"}),
 		record.New(record.Field{Name: "v", Value: "bell\a"}),
+		record.New(record.Field{Name: "v", Value: "broken \xff"}),
 		record.New(record.Field{Name: "Order Nr", Value: "1"}),
 		record.New(record.Field{Name: "v", Value: math.NaN()}),
 		record.New(record.Field{Name: "v", Value: map[string]any{"bad name": "x"}}),
 	)
-	if err != nil || len(out) != 1 || len(failed) != 4 {
+	if err != nil || len(out) != 1 || len(failed) != 5 {
 		t.Fatalf("%d %d %v", len(out), len(failed), err)
 	}
 	for i, want := range []string{
 		`record 2, field "v": the text contains the character U+0007, which XML cannot hold`,
-		`record 3, field "Order Nr": "Order Nr" is not a valid XML name`,
-		`record 4, field "v": NaN cannot be written in XML`,
-		`record 5, field "v": "bad name" is not a valid XML name`,
+		`record 3, field "v": the text contains the character U+FFFD, which XML cannot hold`,
+		`record 4, field "Order Nr": "Order Nr" is not a valid XML name`,
+		`record 5, field "v": NaN cannot be written in XML`,
+		`record 6, field "v": "bad name" is not a valid XML name`,
 	} {
 		if e, _ := failed[i].Get("_error"); !strings.Contains(fmt.Sprint(e), want) {
 			t.Errorf("%d: %v", i, e)

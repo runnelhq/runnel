@@ -110,7 +110,15 @@ func (t *dedupe) writeKey(b *strings.Builder, v any) {
 	if s, ok := v.(string); ok && t.IgnoreCase {
 		v = strings.ToLower(s)
 	}
-	k := record.Key(v)
-	b.WriteString(strings.ReplaceAll(k, "\x00", "\x00\x01"))
+	writeKeyPart(b, record.Key(v))
+}
+
+// writeKeyPart adds a part to a key of several parts: \x00 in the part is escaped, so
+// that ("a\x00b", "c") and ("a", "b\x00c") give different keys.
+func writeKeyPart(b *strings.Builder, part string) {
+	if strings.IndexByte(part, 0) >= 0 {
+		part = strings.ReplaceAll(part, "\x00", "\x00\x01")
+	}
+	b.WriteString(part)
 	b.WriteString("\x00\x00")
 }

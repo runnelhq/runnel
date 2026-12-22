@@ -21,7 +21,7 @@ func TestErr(t *testing.T) {
 		{Coded(http.StatusConflict, "not_local", "elsewhere"), http.StatusConflict, Body{Error: "elsewhere", Code: "not_local"}},
 		{fmt.Errorf("wrapped: %w", Errorf(http.StatusGone, "gone")), http.StatusGone, Body{Error: "gone"}},
 		{fmt.Errorf("open x: %w", os.ErrNotExist), http.StatusNotFound, Body{Error: "file not found"}},
-		{errors.New("broken"), http.StatusInternalServerError, Body{Error: "broken"}},
+		{errors.New("broken: /secret/path"), http.StatusInternalServerError, Body{Error: InternalMessage}},
 	}
 	for _, tt := range tests {
 		rec := httptest.NewRecorder()
@@ -36,16 +36,47 @@ func TestErr(t *testing.T) {
 	}
 }
 
+type logRecorder struct {
+	*httptest.ResponseRecorder
+	logged []error
+}
+
+func (l *logRecorder) LogError(err error) { l.logged = append(l.logged, err) }
+
+// An unexpected error answers with a general message; its text goes to the server log.
+func TestErrLogsInternalErrors(t *testing.T) {
+	rec := &logRecorder{ResponseRecorder: httptest.NewRecorder()}
+	Err(rec, errors.New("open /secret/path: permission denied"))
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "secret") {
+		t.Errorf("answer %d %s, want 500 without the details", rec.Code, rec.Body.String())
+	}
+	if len(rec.logged) != 1 || !strings.Contains(rec.logged[0].Error(), "/secret/path") {
+		t.Errorf("logged %v, want the error", rec.logged)
+	}
+	// Expected errors are answered as they are and not logged.
+	Err(rec, Errorf(http.StatusBadRequest, "bad"))
+	Err(rec, os.ErrNotExist)
+	if len(rec.logged) != 1 {
+		t.Errorf("logged %v, want only the internal error", rec.logged)
+	}
+}
+
 func TestDecodeSmall(t *testing.T) {
 	var v struct{ Name string }
 	rec := httptest.NewRecorder()
 	if !DecodeSmall(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"name":"a"}`)), &v) || v.Name != "a" {
 		t.Errorf("valid request: %+v, %d", v, rec.Code)
 	}
-	for _, body := range []string{`{"other":1}`, `{`, `{"name":"` + strings.Repeat("x", 64*1024) + `"}`} {
+	for _, body := range []string{`{"other":1}`, `{`} {
 		rec := httptest.NewRecorder()
 		if DecodeSmall(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)), &v) || rec.Code != http.StatusBadRequest {
 			t.Errorf("%.20s: accepted or %d", body, rec.Code)
 		}
+	}
+	// A body beyond MaxSmall is rejected with 413, not cut off (which gave 400 "unexpected EOF").
+	rec = httptest.NewRecorder()
+	big := `{"name":"` + strings.Repeat("x", MaxSmall) + `"}`
+	if DecodeSmall(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(big)), &v) || rec.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("large body: accepted or %d, want 413", rec.Code)
 	}
 }

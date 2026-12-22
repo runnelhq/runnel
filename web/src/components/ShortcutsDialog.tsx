@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { groups, isMac, matches, shortcuts, shownChords, shownKeys, typing, type Shortcut, type ShortcutGroup } from "../shortcuts";
 import { CloseIcon, SearchIcon } from "./Icons";
+import { useReturnFocus } from "./returnFocus";
 
 /**
  * The overview of the keyboard shortcuts (mockup design/mockups/e29-shortcuts.html): a modal dialog with a
@@ -9,6 +10,7 @@ import { CloseIcon, SearchIcon } from "./Icons";
  * they do not run them (decision for mockup E29).
  */
 export function ShortcutsDialog(props: { onClose: () => void; mac?: boolean }) {
+  useReturnFocus();
   const mac = props.mac ?? isMac;
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { DetectError, detectFields, type Detection, type DetectedField } from "../workflow";
 import { DetectIcon } from "./Icons";
+import { useReturnFocus } from "./returnFocus";
 
 /** Types of fields (ADR 0007) as offered in the dialog. */
 const fieldTypes = ["string", "int", "decimal", "float", "bool", "date", "datetime", "json"];
@@ -27,6 +28,7 @@ export function DetectFieldsDialog(props: {
   onCancel: () => void;
   onWrite: (fields: DetectedField[]) => void;
 }) {
+  useReturnFocus();
   const { path, content, transform } = props;
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);

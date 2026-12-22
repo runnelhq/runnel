@@ -3,6 +3,7 @@ import { lineDiff } from "../extract";
 import { Tab, YamlLine } from "./ExtractDialog";
 import type { AcceptState } from "./fileview/useTestFile";
 import { CheckIcon, FlaskIcon, InfoIcon } from "./Icons";
+import { useReturnFocus } from "./returnFocus";
 
 const fileName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
@@ -22,6 +23,7 @@ function names(list: string[]): ReactNode {
  * run again.
  */
 export function AcceptDialog(props: { state: AcceptState; workflow: boolean; onCancel: () => void; onAccept: (again: boolean) => void }) {
+  useReturnFocus();
   const { state } = props;
   const [shown, setShown] = useState(0);
   const [again, setAgain] = useState(true);

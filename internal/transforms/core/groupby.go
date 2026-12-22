@@ -186,8 +186,7 @@ func (t *groupBy) groupKey(r record.Record) ([]any, string) {
 	var key strings.Builder
 	for i, f := range t.GroupBy {
 		values[i], _ = r.Get(f)
-		key.WriteString(record.Key(values[i]))
-		key.WriteByte(0)
+		writeKeyPart(&key, record.Key(values[i]))
 	}
 	return values, key.String()
 }

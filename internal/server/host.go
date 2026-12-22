@@ -132,7 +132,7 @@ func (h *Host) Handler() http.Handler {
 				return
 			}
 			reply.JSON(w, http.StatusNotFound, reply.Body{Error: EditorOffText, Code: CodeEditorOff})
-		}))
+		}), h.warn)
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+APIPrefix+"/project", h.handleGetProject)
@@ -144,7 +144,7 @@ func (h *Host) Handler() http.Handler {
 		}
 		h.empty.ServeHTTP(w, r)
 	})
-	return guard(mux)
+	return guard(mux, h.warn)
 }
 
 // ProjectStatus is the body of GET /project.
@@ -306,6 +306,9 @@ func (h *Host) logf(format string, args ...any) {
 		h.opts.Log(fmt.Sprintf(format, args...))
 	}
 }
+
+// warn writes msg as a warning to the server log.
+func (h *Host) warn(msg string) { h.warnf("%s", msg) }
 
 func (h *Host) warnf(format string, args ...any) {
 	if h.opts.Warn != nil {

@@ -339,7 +339,7 @@ func (s *Server) prune(ctx context.Context, log func(string)) {
 // with Options.NoEditor.
 func (s *Server) Handler() http.Handler {
 	if s.noEditor {
-		return guard(s.monitorHandler())
+		return guard(s.monitorHandler(), s.warn)
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+APIPrefix+"/projects/current", s.fileAPI.Project)
@@ -397,7 +397,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc(APIPrefix+"/", func(w http.ResponseWriter, r *http.Request) {
 		reply.Error(w, http.StatusNotFound, fmt.Sprintf("unknown endpoint %s %s", r.Method, r.URL.Path))
 	})
-	return guard(mux)
+	return guard(mux, s.warn)
 }
 
 // EditorOffText answers the requests of the editor when it is off.
@@ -428,8 +428,9 @@ func (s *Server) monitorHandler() http.Handler {
 const CodeEditorOff = "editor_off"
 
 // guard rejects requests that do not come from a local client of this server.
-func guard(next http.Handler) http.Handler {
+func guard(next http.Handler, warn func(string)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w = logWriter{ResponseWriter: w, r: r, warn: warn}
 		if !httpx.IsLoopback(r.Host) {
 			reply.Error(w, http.StatusForbidden, "requests must be addressed to localhost or 127.0.0.1")
 			return
@@ -441,6 +442,21 @@ func guard(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// logWriter writes the details of unexpected errors that reply.Err answers with a
+// general message to the server log, with the request they belong to.
+type logWriter struct {
+	http.ResponseWriter
+	r    *http.Request
+	warn func(string)
+}
+
+func (l logWriter) LogError(err error) {
+	l.warn(fmt.Sprintf("%s %s: %v", l.r.Method, l.r.URL.Path, err))
+}
+
+// Unwrap gives http.ResponseController the writer of the server (Flush of event streams).
+func (l logWriter) Unwrap() http.ResponseWriter { return l.ResponseWriter }
 
 // logRun writes a line for a run that has ended to the server log (S71): succeeded and
 // cancelled as info, failed as warning, with the fields tools filter on.

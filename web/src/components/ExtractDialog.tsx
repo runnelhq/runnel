@@ -16,6 +16,7 @@ import {
 } from "../extract";
 import { Dialog } from "./Dialog";
 import { ChevronIcon, CompositeIcon, InfoIcon } from "./Icons";
+import { useReturnFocus } from "./returnFocus";
 
 const validName = /^[a-z][a-z0-9-]*$/;
 const input = "h-7 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground outline-none focus:border-ring";
@@ -40,6 +41,7 @@ export function ExtractDialog(props: {
   /** Selects more actions ("Select … too") and opens the dialog again. */
   onSelect: (ids: string[]) => void;
 }) {
+  useReturnFocus();
   const { ids } = props;
   const [name, setName] = useState(() => proposeName(ids, props.actionIds));
   const [label, setLabel] = useState<string | null>(null);

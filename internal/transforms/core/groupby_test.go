@@ -214,3 +214,18 @@ func BenchmarkGroupBy(b *testing.B) {
 		}
 	}
 }
+
+// A \x00 in a value does not merge groups: ("a\x00sb", "c") and ("a", "b\x00sc") stay apart.
+func TestGroupByKeyWithNullByte(t *testing.T) {
+	two := func(x, y string) record.Record {
+		return record.New(record.Field{Name: "x", Value: x}, record.Field{Name: "y", Value: y})
+	}
+	got := runGroup(t, map[string]any{
+		"groupBy":    []any{"x", "y"},
+		"aggregates": []any{map[string]any{"name": "n", "function": "count"}},
+	}, two("a\x00sb", "c"), two("a", "b\x00sc"), two("a\x00sb", "c"))
+	want := `{x: "a\x00sb", y: "c", n: 2}|{x: "a", y: "b\x00sc", n: 1}`
+	if strings.Join(got, "|") != want {
+		t.Errorf("got %s, want %s", strings.Join(got, "|"), want)
+	}
+}

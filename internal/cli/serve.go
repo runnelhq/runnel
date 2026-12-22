@@ -206,7 +206,9 @@ func runServer(ctx context.Context, c serveConfig) error {
 	if err != nil {
 		return fmt.Errorf("cannot listen on port %d (is another runnel serve or service running? use --port): %w", c.Port, err)
 	}
-	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	// IdleTimeout closes kept-alive connections nobody uses; no WriteTimeout, which would end
+	// the event streams of the editor.
+	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 
 	stopped := make(chan struct{})
 	go func() {
