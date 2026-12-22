@@ -12,7 +12,7 @@ test("an error in a file stays in its tab", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("tree").getByText("hello.workflow.yaml", { exact: true }).click();
   const error = page.getByTestId("file-error");
-  await expect(error).toContainText("This file can’t be shown");
+  await expect(error).toContainText("This file cannot be shown");
   await expect(error).toContainText("workflows/hello.workflow.yaml");
   // The rest of the editor works: another file opens and shows its text.
   await page.getByRole("tree").getByText("dev.environment.yaml", { exact: true }).click();
@@ -33,7 +33,7 @@ test("an error in the sidebar stays in its panel", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("tree").getByText("project.yaml", { exact: true }).click();
   const panel = page.getByRole("alert", { name: "Error" });
-  await expect(panel).toContainText("This panel can’t be shown");
+  await expect(panel).toContainText("This panel cannot be shown");
   await expect(panel.getByRole("button", { name: "Try again" })).toBeVisible();
   // The file itself is shown and the explorer still works.
   await expect(page.getByTestId("settings-form")).toBeVisible();

@@ -89,7 +89,7 @@ export function AfterFields(props: {
                   }}
                   className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs aria-checked:border-primary aria-checked:bg-accent aria-checked:text-accent-foreground"
                 >
-                  <span className="grid size-3.5 place-items-center rounded-sm border border-input bg-background text-[9px] text-primary">{on ? "✓" : ""}</span>
+                  <span className="grid size-3.5 place-items-center rounded-sm border border-input bg-background text-[9px] text-primary">{on ? "✔" : ""}</span>
                   <span className={statusColor[s]}>{symbol}</span>
                   {s}
                 </button>

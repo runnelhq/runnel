@@ -118,7 +118,7 @@ test("keeps a syntax error and shows where it is on the canvas", async ({ page }
   await expect(page.getByTestId("not-a-graph")).toBeVisible();
   await page.getByRole("button", { name: "Canvas", exact: true }).click();
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("This workflow can’t be shown as a graph");
+  await expect(alert).toContainText("This workflow cannot be shown as a graph");
   await alert.getByRole("button", { name: /^Show YAML at line \d+$/ }).click();
   await expect(line(page, "type core.wait")).toBeVisible();
 });
@@ -196,7 +196,7 @@ test.describe("other files of the project", () => {
       // Connections open as a form (S39c2a); the YAML view is one click away.
       await page.getByRole("button", { name: "YAML", exact: true }).click();
       await expect(page.getByText("Read-only")).toHaveCount(0);
-      await expect(page.getByRole("region", { name: "Reference" }).getByTestId("field-type")).toContainText("✓ line 4");
+      await expect(page.getByRole("region", { name: "Reference" }).getByTestId("field-type")).toContainText("✔ line 4");
       await retype(page, "path: out/e2e.db", "path".length + ": out/e2e.db".length, "file: x.db");
       await expect(page.getByTestId("error-count")).toHaveText("✖ 1");
       await expect(page.locator(".ry-tooltip")).toContainText('sqlite connection: unknown field "file"');
@@ -216,7 +216,7 @@ test.describe("other files of the project", () => {
       // Tests open with their result (E46b2); the YAML view is one click away.
       await page.getByRole("button", { name: "YAML", exact: true }).click();
       await expect(page.getByText("Read-only")).toHaveCount(0);
-      await expect(page.getByRole("region", { name: "Reference" }).getByTestId("field-workflow")).toContainText("✓ line 3");
+      await expect(page.getByRole("region", { name: "Reference" }).getByTestId("field-workflow")).toContainText("✔ line 3");
       await retype(page, "ran: [greet]", "greet]".length, "nope]");
       await expect(page.getByTestId("error-count")).toHaveText("✖ 1");
       await expect(page.locator(".ry-tooltip")).toContainText('no step "nope"');

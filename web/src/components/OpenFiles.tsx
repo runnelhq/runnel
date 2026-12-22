@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { kindOf, tabName } from "../files";
 import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, CopyIcon, FolderIcon, KindIcon, SaveIcon, SearchIcon } from "./Icons";
+import { CloseButton } from "./CloseButton";
 
 /**
  * Many open files (mockup E21, design/mockups/e21-tabs.html): the list of all open files at
@@ -132,18 +133,16 @@ export function OpenFilesList(props: {
                 ●
               </span>
             )}
-            <button
-              type="button"
-              aria-label={`Close ${nameOf(p)}`}
+            <CloseButton
+              size="row"
+              onMuted
+              label={`Close ${nameOf(p)}`}
               title="Close"
               onClick={(e) => {
                 e.stopPropagation();
                 props.onClose(p);
               }}
-              className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-secondary hover:text-foreground"
-            >
-              <CloseIcon width={12} height={12} />
-            </button>
+            />
           </li>
         ))}
         {shown.length === 0 && <li className="px-2 py-1.5 text-muted-foreground">No open file matches “{query.trim()}”</li>}

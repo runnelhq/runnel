@@ -199,7 +199,7 @@ function FieldItem(props: {
     <span className="flex min-w-0 items-center gap-1.5">
       <span className={"font-mono text-xs " + (line && !props.open ? "font-normal text-muted-foreground" : "font-medium text-foreground")}>{f.key}</span>
       {f.required && <span className="font-bold text-destructive">*</span>}
-      {line && !props.open && <span className="text-[10px] text-success">✓ line {line}</span>}
+      {line && !props.open && <span className="text-[10px] text-success">✔ line {line}</span>}
       <span className="ml-auto rounded-sm border border-border px-1.25 text-[10px] text-muted-foreground">{f.exprType ?? typeLabel(s)}</span>
     </span>
   );

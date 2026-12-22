@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useCatalog, type Schema } from "../catalog";
 import { stepsKey, type Action } from "../workflow";
-import { CloseIcon } from "./Icons";
 import { pluginInMessage } from "../plugins";
 import { exprContext, useReference, withRecord, type ExprContext } from "../expressions";
 import type { FieldValue, PropertiesProps } from "./properties/types";
@@ -20,6 +19,7 @@ import { mappingParts, originOf, ownSection } from "../mapping";
 import { ExecutorOutputs } from "./properties/ExecutorOutputs";
 import { usePropertiesWidth } from "../panels";
 import { ResizeHandle } from "./Splitter";
+import { CloseButton } from "./CloseButton";
 
 /**
  * Properties (mockup design/mockups/e7-properties.html) of the selected action – ID,
@@ -77,15 +77,7 @@ export function PropertiesPanel(props: PropertiesProps) {
       />
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-border pr-2 pl-4">
         <span className="label-caps">{props.plugin ? "Properties · read only" : "Properties"}</span>
-        <button
-          type="button"
-          title="Hide properties"
-          aria-label="Hide properties"
-          onClick={props.onHide}
-          className="grid size-6 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <CloseIcon width={14} height={14} />
-        </button>
+        <CloseButton size="panel" label="Hide properties" onClick={props.onHide} />
       </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-auto pb-4">
         <ReadOnly.Provider value={!!props.plugin}>

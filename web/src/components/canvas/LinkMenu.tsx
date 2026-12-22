@@ -55,7 +55,7 @@ export function LinkMenu(props: { data: LinkEdgeData; kind: LinkKind; info: bool
             {k === "data" ? "→" : linkSymbols[k]}
           </span>
           {label}
-          {kind === k && <span className="ml-auto font-mono text-[10px] text-muted-foreground">✓</span>}
+          {kind === k && <span className="ml-auto font-mono text-[10px] text-muted-foreground">✔</span>}
           {key && <span className={(kind === k ? "ml-2" : "ml-auto") + " font-mono text-[10px] text-muted-foreground"}>{key}</span>}
         </button>
       ))}
@@ -95,7 +95,7 @@ function OutputItems(props: { data: LinkEdgeData; kind: LinkKind }) {
               →
             </span>
             {label}
-            <span className="ml-auto font-mono text-[10px] text-muted-foreground">{on ? "✓" : note}</span>
+            <span className="ml-auto font-mono text-[10px] text-muted-foreground">{on ? "✔" : note}</span>
           </button>
         );
       })}

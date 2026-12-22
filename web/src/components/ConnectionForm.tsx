@@ -171,7 +171,7 @@ function ResultBanner(props: { result: TestResult }) {
       data-testid="test-result"
       className={"mb-3 flex items-start gap-2.5 rounded-md px-3 py-2.5 text-xs " + (r.ok ? "bg-success-soft" : "bg-danger-soft")}
     >
-      <span className={"font-bold " + (r.ok ? "text-success" : "text-destructive")}>{r.ok ? "✓" : "✕"}</span>
+      <span className={"font-bold " + (r.ok ? "text-success" : "text-destructive")}>{r.ok ? "✔" : "✖"}</span>
       <div className="min-w-0">
         <div className="font-semibold break-words">{r.ok ? `Connected in ${r.durationMs} ms` : "The test failed"}</div>
         <div className="mt-0.5 text-2xs break-words text-muted-foreground">

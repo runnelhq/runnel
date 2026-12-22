@@ -80,7 +80,7 @@ test("a connection file suggests the fields of its type", async ({ page }) => {
   // The Reference lists the fields of http under with:.
   const ref = page.getByRole("region", { name: "Reference" });
   const http = ref.getByRole("group", { name: "with: for http" });
-  await expect(http.getByTestId("field-with.baseUrl")).toContainText("✓ line");
+  await expect(http.getByTestId("field-with.baseUrl")).toContainText("✔ line");
   await expect(http.getByTestId("field-with.auth")).toBeVisible();
 
   // Typing under with: suggests them, with their values.
@@ -132,7 +132,7 @@ test("edits a connection in the form and tests it", async ({ page }) => {
   await page.getByRole("combobox", { name: "Environment of the test" }).selectOption("prod");
   await page.getByRole("button", { name: "Test connection" }).click();
   const result = page.getByTestId("test-result");
-  await expect(result).toContainText("✕");
+  await expect(result).toContainText("✖");
   await expect(result).toContainText("The test failed");
   await expect(result).toContainText("Environment prod · GET https://api.example.com/: the API refused the sign-in (401 Unauthorized)");
 });
@@ -165,7 +165,7 @@ test("tests a database connection for real", async ({ page }) => {
   await page.getByRole("tree").getByText("e2e-shop.connection.yaml", { exact: true }).click();
   await page.getByRole("button", { name: "Test connection" }).click();
   // The file does not exist: the test says a run creates it, and creates nothing.
-  await expect(page.getByTestId("test-result")).toContainText("✓");
+  await expect(page.getByTestId("test-result")).toContainText("✔");
   await expect(page.getByTestId("test-result")).toContainText("does not exist yet; a run creates it");
 });
 

@@ -304,9 +304,9 @@ export function NameRow(props: {
 function PluginState({ plugin }: { plugin: PluginInfo }) {
   const [sign, tone, title] =
     plugin.state === "trusted"
-      ? ["✓", "bg-success", "Trusted"]
+      ? ["✔", "bg-success", "Trusted"]
       : plugin.state === "error"
-        ? ["✕", "bg-destructive", "Cannot start"]
+        ? ["✖", "bg-destructive", "Cannot start"]
         : ["!", "bg-warning", plugin.state === "changed" ? "Changed since trusted" : "Not trusted"];
   return (
     <>

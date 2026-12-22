@@ -9,6 +9,7 @@ import { useFolders } from "./explorer/tree";
 import { useDrag } from "./explorer/useDrag";
 import { useFileActions } from "./explorer/useFileActions";
 import { useTreeInfo } from "./explorer/useTreeInfo";
+import { CloseButton } from "./CloseButton";
 
 /** Changes of the project files made in the explorer, for the tabs (E11). */
 export interface ExplorerChanges {
@@ -89,15 +90,7 @@ export function Explorer(props: {
       {problem && (
         <p role="alert" className="mx-2 mt-0 mb-1 flex gap-2 rounded-sm bg-danger-soft px-2 py-1 text-2xs text-destructive">
           ✖ {problem}
-          <button
-            type="button"
-            aria-label="Dismiss"
-            title="Dismiss"
-            className="ml-auto cursor-pointer border-0 bg-transparent p-0 text-muted-foreground"
-            onClick={() => setProblem(null)}
-          >
-            ×
-          </button>
+          <CloseButton size="row" label="Dismiss" className="ml-auto" onClick={() => setProblem(null)} />
         </p>
       )}
       <ul

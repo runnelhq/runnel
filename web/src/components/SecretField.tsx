@@ -436,8 +436,8 @@ function SetSecretDialog(props: { env: string; secret: SecretInfo; replace: bool
     setPasted(paste);
   };
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-tiefe-950/40" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Set value" className="w-135 max-w-[calc(100vw-32px)] rounded-lg border border-border bg-card px-5 pt-4.5 pb-4 text-xs text-card-foreground shadow-lg">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-tiefe-950/45" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
+      <div role="dialog" aria-modal="true" aria-label="Set value" className="w-135 max-w-[calc(100vw-32px)] rounded-xl border border-border bg-popover px-6 py-5 text-xs text-popover-foreground shadow-lg">
         <h2 className="m-0 mb-1 text-md font-semibold">
           {props.replace ? "Replace value of " : "Set value of "}
           <span className="font-mono">{secret.name}</span>

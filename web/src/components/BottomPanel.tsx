@@ -9,6 +9,7 @@ import { pluginInMessage } from "../plugins";
 import { askSetSecret, openFile } from "../reference";
 import { ResizeHandle, useObservedSize, useStoredSize } from "./Splitter";
 import { keyHint } from "../shortcuts";
+import { CloseButton } from "./CloseButton";
 
 /** Names of fields for "Where", as labelled in the properties panel. */
 const fieldLabels: Record<string, string> = {
@@ -217,15 +218,7 @@ export function BottomPanel(props: {
       {tab === "search" && <CloseSearch />}
       {props.preview && tabButton("preview", "Preview", props.preview.failed && failedMark)}
       {props.preview && (
-        <button
-          type="button"
-          title="End the preview"
-          aria-label="End the preview"
-          onClick={props.preview.onClose}
-          className={(tab === "search" ? "" : "ml-auto ") + "cursor-pointer border-0 bg-transparent px-2 text-muted-foreground hover:text-foreground"}
-        >
-          ×
-        </button>
+        <CloseButton size="row" label="End the preview" onClick={props.preview.onClose} className={tab === "search" ? "mx-1" : "mr-1 ml-auto"} />
       )}
     </PanelShell>
   );
@@ -269,15 +262,7 @@ function SearchTab(props: { open: boolean; onClick: () => void }) {
 function CloseSearch() {
   const search = useProjectSearch();
   return (
-    <button
-      type="button"
-      title="Close the search"
-      aria-label="Close the search"
-      onClick={search?.close}
-      className="ml-auto cursor-pointer border-0 bg-transparent px-2 text-muted-foreground hover:text-foreground"
-    >
-      ×
-    </button>
+    <CloseButton size="row" label="Close the search" onClick={search?.close} className="mr-1 ml-auto" />
   );
 }
 

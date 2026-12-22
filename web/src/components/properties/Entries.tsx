@@ -6,6 +6,7 @@ import type { PropertiesProps } from "./types";
 import { Check, Field, inputClass, ProblemList, problemsAt, ReadOnly, Section, TextInput } from "./controls";
 import { ExpressionField } from "./ExpressionField";
 import { keyHint } from "../../shortcuts";
+import { CloseButton } from "../CloseButton";
 
 type Entry = Parameter | Output;
 
@@ -451,14 +452,7 @@ export function ChipsField(props: {
           {values.map((v) => (
             <span key={v} className="inline-flex h-5.5 items-center gap-1 rounded-sm bg-secondary pr-0.5 pl-2 font-mono text-2xs text-secondary-foreground">
               {v}
-              <button
-                type="button"
-                aria-label={`Remove ${v}`}
-                onClick={() => change(values.filter((x) => x !== v))}
-                className="grid size-4 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-muted-foreground hover:text-foreground"
-              >
-                ×
-              </button>
+              <CloseButton size="chip" label={`Remove ${v}`} onClick={() => change(values.filter((x) => x !== v))} />
             </span>
           ))}
           <input

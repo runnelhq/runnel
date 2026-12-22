@@ -346,12 +346,12 @@ function ServerState(props: {
           Last run{" "}
           {last.error ? (
             <span className="font-bold text-destructive" title={last.error}>
-              ✕
+              ✖
             </span>
           ) : last.skipped ? (
             "skipped"
           ) : (
-            <span className="font-bold text-success">✓</span>
+            <span className="font-bold text-success">✔</span>
           )}{" "}
           {dateTime(last.time)}
           {last.runId && <span className="font-mono"> · {shortId(last.runId)}</span>}

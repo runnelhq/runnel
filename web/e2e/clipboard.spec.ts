@@ -85,7 +85,7 @@ async function saved(page: Page, path: string) {
   return (await page.request.get(`/api/v1/files/${path}`)).text();
 }
 
-const toast = (page: Page) => page.getByRole("status").filter({ hasText: /Pasted|Cut|can't|clipboard/ });
+const toast = (page: Page) => page.getByRole("status").filter({ hasText: /Pasted|Cut|cannot|clipboard/ });
 
 test("copies transforms into another pipeline with the link between them", async ({ page }) => {
   await page.goto("/");
@@ -151,7 +151,7 @@ test("does not paste actions into a pipeline", async ({ page }) => {
   await open(page, "clip-b.pipeline.yaml", "sink");
   await page.getByTestId("canvas").hover();
   await page.keyboard.press("ControlOrMeta+v");
-  await expect(toast(page)).toContainText("Actions can't be pasted into a pipeline · the clipboard holds 1 action from clip.workflow.yaml");
+  await expect(toast(page)).toContainText("Actions cannot be pasted into a pipeline · the clipboard holds 1 action from clip.workflow.yaml");
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
 
   // Text that holds no steps.

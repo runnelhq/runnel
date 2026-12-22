@@ -49,7 +49,7 @@ test("project.yaml shows its fields and inserts one", async ({ page }) => {
   const ref = page.getByRole("region", { name: "Reference" });
   await expect(ref.getByRole("button", { name: "Fields" })).toHaveAttribute("aria-pressed", "true");
   // Fields in the file take one line with their line; the others show their short text.
-  await expect(ref.getByTestId("field-defaultEnvironment")).toContainText("✓ line 6");
+  await expect(ref.getByTestId("field-defaultEnvironment")).toContainText("✔ line 6");
   const settings = ref.getByTestId("field-settings");
   await expect(settings).toContainText("Defaults and limits for the runs of the project");
   await settings.click();
@@ -75,8 +75,8 @@ test("a trigger shows the fields of its type and inserts under with:", async ({ 
   const ref = page.getByRole("region", { name: "Reference" });
   await expect(ref.getByRole("button", { name: "Fields" })).toHaveCount(0); // triggers have no variables view
   const cron = ref.getByRole("group", { name: "with: for cron" });
-  await expect(cron.getByTestId("field-with.schedule")).toContainText("✓ line");
-  await expect(cron.getByTestId("field-with.timezone")).toContainText("✓ line");
+  await expect(cron.getByTestId("field-with.schedule")).toContainText("✔ line");
+  await expect(cron.getByTestId("field-with.timezone")).toContainText("✔ line");
   // The fields of the other types are folded away.
   await expect(ref.getByRole("group", { name: /^Other types: interval, file, http/ }).getByTestId("field-with.pattern")).toHaveCount(0);
   const overlap = cron.getByTestId("field-with.overlap");
