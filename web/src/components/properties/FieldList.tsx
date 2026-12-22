@@ -1,4 +1,5 @@
 import type { RecordSchema } from "../../workflow";
+import { errorFields } from "../../rules";
 
 export function NoFields() {
   return (
@@ -7,7 +8,6 @@ export function NoFields() {
 }
 
 /** Error fields added on error links, shown dimmed. */
-const errorFields = new Set(["_error", "_errorField", "_errorTransform"]);
 
 /**
  * A list of fields with their types; an open schema ends with a note on further fields.

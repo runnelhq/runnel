@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { openFile, takeSecretsRequest, type SecretInfo, type SecretsInfo } from "../reference";
+import { openFile, secretsOverviewEvent, takeSecretsRequest, type SecretInfo, type SecretsInfo } from "../reference";
 import { ChevronIcon, ChevronUpIcon, CopyIcon } from "./Icons";
 import { advice, ago, serviceHint, signClass, signOf, smallButton, stateOf, useSecretActions } from "./SecretField";
 
@@ -22,8 +22,8 @@ export function SecretsOverview(props: { info: SecretsInfo | null }) {
   useEffect(() => {
     const show = () => takeSecretsRequest() && top.current?.scrollIntoView({ block: "start" });
     show();
-    window.addEventListener("runnel:secrets-overview", show);
-    return () => window.removeEventListener("runnel:secrets-overview", show);
+    window.addEventListener(secretsOverviewEvent, show);
+    return () => window.removeEventListener(secretsOverviewEvent, show);
   }, []);
   if (!info) return <div ref={top} />;
 

@@ -225,6 +225,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   konnte sie danach nur der eigene Benutzer lesen. Unter Windows wartet das Ersetzen bis zu eine Sekunde, wenn z. B.
   ein Virenscanner die Datei gerade offen hält. Gilt für `csv.output`, `json.output`, `xml.output`, `excel.output`,
   `file.write`, `file.copy`, `transfer.download`, `http.request` mit `saveTo`, `archive.create` und `archive.extract`.
+- **Editor, Namen von Variablen:** Das Formular für Environments und `project.yaml` lässt kein „-“ mehr zu; es empfahl
+  das Zeichen bisher, und die Datei war danach ungültig.
+- **Editor, Referenz:** „Insert“ fügt ein Feld auch in einen Block ein, der in einer Zeile steht, z. B. `with: { a: 1 }`;
+  bisher war die Datei danach kein gültiges YAML mehr.
 - **Editor, Tasten in Dialogen:** Entf, Rücktaste, Strg+V und F5 wirken bei offenem Dialog nicht mehr auf den Canvas
   dahinter. Im großen Ausdrucks-Editor bleibt Tab im Dialog.
 - **Editor, Läufe:** Nach einem Neustart des Servers bleibt ein Lauf nicht mehr auf „Running“ stehen. Mehrere Tabs mit

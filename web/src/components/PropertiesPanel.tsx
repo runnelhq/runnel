@@ -9,7 +9,7 @@ import { LinkProperties, PipelineLinkProperties } from "./properties/LinkPropert
 import { SchemaField, useDeclaredParameters } from "./properties/SchemaField";
 import { ForEachSection, TransformExecution, WorkflowExecution } from "./properties/Execution";
 import { ActionHead } from "./properties/ActionHead";
-import { executionSummary, isOncePerRun, listEnvOf, problemsAt, scriptContext } from "./properties/actionFields";
+import { executionSummary, listEnvOf, problemsAt, scriptContext } from "./properties/actionFields";
 import { LastRun } from "./properties/RunResults";
 import { FieldsSection, IdField, IncomingFields, LookupData, OpenHelp } from "./properties/ActionSections";
 import { PipelineProperties, WorkflowProperties } from "./properties/FileProperties";
@@ -20,6 +20,7 @@ import { ExecutorOutputs } from "./properties/ExecutorOutputs";
 import { usePropertiesWidth } from "../panels";
 import { ResizeHandle } from "./Splitter";
 import { CloseButton } from "./CloseButton";
+import { isOncePerRun } from "../rules";
 
 /**
  * Properties (mockup design/mockups/e7-properties.html) of the selected action – ID,

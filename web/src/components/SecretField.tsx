@@ -5,6 +5,7 @@ import { changeSecret, openFile, openSecretsOverview, reloadSecrets, useSecrets,
 import { Dialog } from "./Dialog";
 import { ChevronIcon, ChevronUpIcon, KeyIcon, LockIcon, ReloadIcon, SearchIcon, ServiceStoreIcon, TrashIcon } from "./Icons";
 import { Modal } from "./Modal";
+import { validNames } from "../rules";
 
 /**
  * A field of format runnel-secret (mockups S39b and S39f): a reference ${secret:…} shows
@@ -16,7 +17,6 @@ import { Modal } from "./Modal";
  */
 
 const refPattern = /^\$\{secret:(?:([A-Za-z][\w-]*)\/)?([A-Za-z0-9_.-]+)\}$/;
-const namePattern = /^[A-Za-z0-9_.-]+$/;
 
 export function SecretInput(props: { id: string; invalid: boolean; value: string; onChange: (value: string | null) => void }) {
   const { value, onChange } = props;
@@ -543,7 +543,7 @@ function Picker(props: { secrets: SecretInfo[]; current: string; onPick: (name: 
   useEffect(() => input.current?.focus(), []);
   const q = query.trim();
   const names = [...new Set(props.secrets.filter((s) => !s.store).map((s) => s.name))].filter((n) => n.toLowerCase().includes(q.toLowerCase()));
-  const canCreate = q !== "" && namePattern.test(q) && !names.includes(q);
+  const canCreate = q !== "" && validNames.secret.test(q) && !names.includes(q);
   return (
     <div
       role="dialog"

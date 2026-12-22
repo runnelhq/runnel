@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiBase } from "./api";
 import type { Action, CompositeAction, Parameter, Workflow } from "./workflow";
+import { compositeRoots } from "./rules";
 
 /**
  * Expressions in the editor (roadmap S35, mockup design/mockups/s35-expressions.html):
@@ -153,9 +154,6 @@ export function recordAccess(name: string): string {
 
 /** The root with of a composite action; the reference of the server only has those of workflows. */
 const withRoot: ExprDoc = { name: "with", type: "map", description: "The fields of the call of the composite action, by name, e.g. with.source" };
-
-/** Names a composite action may use (expr.CompositeRowRoots and connection, S95): no params, vars, env or request. */
-const compositeRoots = new Set(["run", "result", "results", "action", "row", "connection"]);
 
 export function exprContext(ref: ExprReference, wf: Workflow, head?: CompositeAction): ExprContext {
   if (head) {

@@ -1,0 +1,22 @@
+{
+  "names": {
+    "step": "^[A-Za-z][A-Za-z0-9_-]*$",
+    "block": "^[a-z][a-z0-9-]*$",
+    "variable": "^[A-Za-z_][A-Za-z0-9_]*$",
+    "secret": "^[A-Za-z0-9_.-]+$",
+    "configKey": "^[A-Za-z_][A-Za-z0-9_-]*$"
+  },
+  "compositeRoots": ["run", "result", "results", "action", "row", "connection"],
+  "oncePerRun": {
+    "csv.output": ["path"],
+    "excel.output": ["path"],
+    "json.output": ["path"],
+    "xml.output": ["path"],
+    "core.constant": ["fields"]
+  },
+  "executorOutputs": {
+    "core.pipeline-executor": ["results", "rows"],
+    "core.workflow-executor": ["results", "outputs"]
+  },
+  "errorFields": ["_error", "_errorField", "_errorTransform"]
+}

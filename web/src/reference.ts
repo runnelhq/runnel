@@ -209,6 +209,9 @@ export function askSetSecret(secret: { name: string; env: string }) {
 export const openFileEvent = "runnel:open-file";
 let secretsRequested = false;
 
+/** Asks an open project.yaml to show its section "Secrets". */
+export const secretsOverviewEvent = "runnel:secrets-overview";
+
 export function openFile(path: string) {
   window.dispatchEvent(new CustomEvent(openFileEvent, { detail: path }));
 }
@@ -217,7 +220,7 @@ export function openFile(path: string) {
 export function openSecretsOverview() {
   secretsRequested = true;
   openFile("project.yaml");
-  window.dispatchEvent(new Event("runnel:secrets-overview"));
+  window.dispatchEvent(new Event(secretsOverviewEvent));
 }
 
 /** takeSecretsRequest says once whether the overview was asked for. */
@@ -354,11 +357,14 @@ export function placeholder(s: Schema): string {
   return plain && typeof v === "string" ? text : JSON.stringify(v);
 }
 
+/** A key whose map is written in one line, e.g. with: { a: 1 } # comment. */
+const flowMap = /^(\s*[\w-]+:\s*\{)(.*)(\}\s*(?:#.*)?)$/;
+
 /**
  * insertField adds "key: value" to the file: at the top level (parent empty) after the
  * last top-level block, or as the last entry of the block parent (created if missing).
  * Objects and maps get an empty indented line to type into. The value (or the empty line)
- * is selected.
+ * is selected. A block written in one line ({ a: 1 }) gets the field before its "}".
  */
 export function insertField(text: string, parent: string, key: string, schema: Schema): Inserted {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
@@ -375,6 +381,17 @@ export function insertField(text: string, parent: string, key: string, schema: S
     if (start < 0) {
       added.unshift(`${parent}:`);
     } else {
+      const flow = flowMap.exec(lines[start]);
+      if (flow) {
+        const [, open, content, close] = flow;
+        const inner = content.trim().replace(/,$/, "");
+        const text = !block ? value : schema.type === "array" ? "[]" : "{}";
+        const before = `${open} ${inner}${inner && ", "}${key}: `;
+        lines[start] = `${before}${text} ${close}`;
+        const quoted = block || value === '""';
+        const from = before.length + (quoted ? 1 : 0);
+        return { text: lines.join(eol) + eol, line: start + 1, from, to: quoted ? from : before.length + text.length };
+      }
       at = start + 1;
       const inside = (l: string) => (deep ? l.startsWith(indent) : /^\s+\S/.test(l));
       while (at < lines.length && (inside(lines[at]) || lines[at].trim() === "")) at++;

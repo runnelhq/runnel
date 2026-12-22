@@ -32,6 +32,9 @@ test("edits the variables and secrets of an environment", async ({ page }) => {
   await target.getByRole("textbox").fill("Live");
   await target.getByRole("textbox").press("Tab");
   await form.getByRole("button", { name: "Add variable" }).click();
+  // "-" is no part of ${NAME}: the server rejects such a file.
+  await form.getByRole("textbox", { name: "Name of the new variable" }).fill("MY-ARCHIVE");
+  await expect(form).toContainText("Use letters, digits and “_”, not starting with a digit");
   await form.getByRole("textbox", { name: "Name of the new variable" }).fill("ARCHIVE");
   await form.getByRole("textbox", { name: "Name of the new variable" }).press("Enter");
   await expect(form.locator('[data-variable="ARCHIVE"]')).toBeVisible();

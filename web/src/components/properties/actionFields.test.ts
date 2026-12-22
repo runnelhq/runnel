@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Action, Problem, Workflow } from "../../workflow";
-import { executionSummary, isOncePerRun, listEnvOf, problemsAt, scriptContext, withRaw } from "./actionFields";
+import { executionSummary, listEnvOf, problemsAt, scriptContext, withRaw } from "./actionFields";
+import { isOncePerRun } from "../../rules";
 
 const problem = (path: string, message = "bad"): Problem => ({ file: "w.yaml", severity: "error", path, message });
 

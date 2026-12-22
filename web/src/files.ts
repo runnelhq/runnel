@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiBase } from "./api";
+import { validNames } from "./rules";
 
 /** An entry of the project tree (GET /projects/current/tree). */
 export interface Entry {
@@ -157,7 +158,7 @@ export const blockKinds: BlockKind[] = ["workflow", "pipeline", "environment", "
 export const blockEnding = (kind: BlockKind) => `.${kind}.yaml`;
 
 /** Valid names of building blocks: lowercase letters, digits and "-", starting with a letter (ADR 0032). */
-export const blockNamePattern = /^[a-z][a-z0-9-]*$/;
+export const blockNamePattern = validNames.block;
 
 /** The problem of a name for a building block, or null if it is valid. */
 export const blockNameProblem = (name: string) =>
