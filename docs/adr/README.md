@@ -38,6 +38,8 @@
 | [0034](0034-zusammengesetzte-bausteine.md) | Zusammengesetzte Bausteine (Actions und Transforms aus YAML, aus Projekt und Plugins) | Angenommen |
 | [0035](0035-trigger-nach-lauf.md) | Trigger nach einem anderen Lauf (`after`) | Angenommen |
 | [0036](0036-mcp.md) | MCP – Server über stdio und HTTP, Client, Go-SDK | Vorgeschlagen |
+| [0037](0037-modell-anbieter-sprachmodelle.md) | Modell-Anbieter und Sprachmodelle | Vorgeschlagen |
+| [0038](0038-agenten.md) | Agenten | Vorgeschlagen |
 
 ## Wann eine ADR?
 

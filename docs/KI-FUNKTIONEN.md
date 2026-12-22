@@ -1523,9 +1523,9 @@ Nummern vergibt der Maintainer bei der Abstimmung (AGENTS.md). Vorgeschlagene B�
 
 | ADR | Inhalt | Schritte |
 |---|---|---|
-| Modell-Anbieter und Sprachmodelle | Ü1–Ü9, Connection-Typ `ai` mit `api`, eigene Clients, `ai.chat`, Verbrauch | S140–S143 |
+| Modell-Anbieter und Sprachmodelle ([ADR 0037](adr/0037-modell-anbieter-sprachmodelle.md), Entwurf) | Ü1–Ü9, Connection-Typ `ai` mit `api`, eigene Clients, `ai.chat`, Verbrauch | S140–S143 |
 | MCP ([ADR 0036](adr/0036-mcp.md), Entwurf) | Auswahl der Tools (Trigger-Typ `mcp`), Server zum Erstellen (`--authoring`), Typen, Client, keine Typen je Tool (Abkehr von ADR 0012 Abschnitt 4), HTTP zustandslos mit Token (OAuth später), Go-SDK (Vorschlag) | S53, S144, S145, S151, S152 |
-| Agenten | Werkzeuge, Ablauf, Leitplanken, Werkzeuge am Knoten statt Link-Typ `tool` (präzisiert ADR 0012 Abschnitt 5) | S146, E50 |
+| Agenten ([ADR 0038](adr/0038-agenten.md), Entwurf) | Werkzeuge, Ablauf, Leitplanken, Werkzeuge am Knoten statt Link-Typ `tool` (präzisiert ADR 0012 Abschnitt 5) | S146, E50 |
 | Warten auf Antwort (nicht 1.2) | Status `waiting`, `core.approval`, `core.wait-for`, Verhältnis zu Resume | S149, #591, #475 |
 | Chat-Trigger und Gesprächsgedächtnis (nicht 1.2) | Trigger-Typ `chat`, Protokoll, Speicher, Streaming | S150 |
 
@@ -1605,3 +1605,4 @@ KI-Assistent im Editor (E52).
 - 2026-12-22: 1.2 verkleinert (Maintainer): Freigaben, Chat-Trigger und Tools im Editor (S145, E51) ohne Milestone;
   S151 bleibt. KI im Editor in zwei Stufen: S152 (MCP-Server zum Erstellen, `AGENTS.md`) in 1.2, E52 (Assistent im
   Editor) als Idee.
+- 2026-12-22: Entwürfe ADR 0037 (Modell-Anbieter und Sprachmodelle) und ADR 0038 (Agenten).
