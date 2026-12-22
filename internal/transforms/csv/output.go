@@ -16,6 +16,7 @@ import (
 	"github.com/runnelhq/runnel/internal/format"
 	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/record"
+	"github.com/runnelhq/runnel/internal/textenc"
 	"github.com/runnelhq/runnel/internal/transform"
 )
 
@@ -276,7 +277,7 @@ func (s *rowWriter) write(row []string) error {
 		_, err := io.WriteString(s.w, "\"\"\r\n")
 		return err
 	}
-	return s.cw.Write(row)
+	return textenc.WriteCSVRow(s.w, s.cw, row)
 }
 
 // format puts the values of r into s.row; on error it returns the field that cannot be written.
@@ -307,7 +308,7 @@ func (s *rowWriter) writeHeader() error {
 	if s.t.heads != nil {
 		heads = s.t.heads
 	}
-	if err := s.t.writeRow(s.cw, heads, s.check); err != nil {
+	if err := s.t.writeRow(s.w, s.cw, heads, s.check); err != nil {
 		return fmt.Errorf("%s: header: %w", s.t.Path, err)
 	}
 	return nil
@@ -333,7 +334,7 @@ func (s *rowWriter) finish(w, f io.Writer) error {
 	return nil
 }
 
-func (t *output) writeRow(cw *stdcsv.Writer, row []string, check func(string) error) error {
+func (t *output) writeRow(w io.Writer, cw *stdcsv.Writer, row []string, check func(string) error) error {
 	if check != nil {
 		for _, s := range row {
 			if err := check(s); err != nil {
@@ -341,7 +342,7 @@ func (t *output) writeRow(cw *stdcsv.Writer, row []string, check func(string) er
 			}
 		}
 	}
-	return cw.Write(row)
+	return textenc.WriteCSVRow(w, cw, row)
 }
 
 // withinLine reports whether a file ends without a line break, as other programs may

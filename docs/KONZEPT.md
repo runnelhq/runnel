@@ -1688,6 +1688,7 @@ Umgesetzt (Stand S16f): `core.generate-rows`, `core.dummy`, `core.log`, `core.fi
   mischen (`{{ vars.NAME }}` statt `${NAME}`); `runnel validate` prüft Syntax und Namen an der Position des Felds.
 - **Formate:** Zahlenmuster aus `#`, `0` und Trennzeichen (`#.##0,00`, `#,##0.00`, `#'##0.00`); Datumsmuster wie bei
   `formatDate` (`dd.MM.yyyy HH:mm`). Ohne Format: `1234.5` und ISO-Daten. Leere Werte sind `null`, außer bei Text.
+  Trennzeichen, die nicht zum Muster passen, sind ein Fehler: `12.5` bei `#.##0,00`, `1.234` bei `0,00`.
 
 Sortieren/Gruppieren großer Datenmengen: externes Sortieren mit temporären Dateien bei Überschreiten eines Speicherlimits
 (Backlog; seit S22 im Speicher).

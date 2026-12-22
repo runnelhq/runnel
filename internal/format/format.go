@@ -104,21 +104,21 @@ func (c Codec) Parse(s string) (any, error) {
 		p, ok := c.num.plain(s)
 		v, err := strconv.ParseInt(p, 10, 64)
 		if err != nil || !ok {
-			return nil, fmt.Errorf("%q is not a whole number%s", s, c.num.hint())
+			return nil, fmt.Errorf("%q is not a whole number%s", s, c.num.hint(s))
 		}
 		return v, nil
 	case record.Decimal:
 		p, ok := c.num.plain(s)
 		v, err := decimal.NewFromString(p)
 		if err != nil || !ok {
-			return nil, fmt.Errorf("%q is not a number%s", s, c.num.hint())
+			return nil, fmt.Errorf("%q is not a number%s", s, c.num.hint(s))
 		}
 		return v, nil
 	case record.Float:
 		p, ok := c.num.plain(s)
 		v, err := strconv.ParseFloat(p, 64)
 		if err != nil || !ok {
-			return nil, fmt.Errorf("%q is not a number%s", s, c.num.hint())
+			return nil, fmt.Errorf("%q is not a number%s", s, c.num.hint(s))
 		}
 		return v, nil
 	case record.Bool:
@@ -163,7 +163,7 @@ func (c Codec) parseTime(s string) (time.Time, error) {
 		return d.In(time.Local), err
 	}
 	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05", "2006-01-02T15:04:05", time.DateOnly} {
-		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
+		if t, err := record.ParseLocal(layout, s); err == nil {
 			return t, nil
 		}
 	}
@@ -269,7 +269,8 @@ func (n numberFormat) isSet() bool { return n.set }
 
 // plain turns a formatted number into the form Go reads: no grouping, "." for decimals.
 // ok is false if the separators for thousands are not where they belong: 1234.56 and 12.5
-// are no numbers of the format #.##0,00, and must not be read as 123456 and 125.
+// are no numbers of the format #.##0,00, and must not be read as 123456 and 125. The same
+// for a point in a number with a decimal comma: 1.234 is no number of the format 0,00.
 func (n numberFormat) plain(s string) (_ string, ok bool) {
 	s = strings.TrimSpace(s)
 	if n.group != "" && strings.Contains(s, n.group) {
@@ -280,6 +281,10 @@ func (n numberFormat) plain(s string) (_ string, ok bool) {
 		s = strings.ReplaceAll(s, n.group, "")
 	}
 	if n.decimal != "." {
+		if strings.Contains(s, ".") {
+			// 1.234 with 0,00: a point the format does not have, most likely between thousands.
+			return s, false
+		}
 		s = strings.ReplaceAll(s, n.decimal, ".")
 	}
 	return s, true
@@ -299,9 +304,12 @@ func grouped(whole, sep string) bool {
 	return true
 }
 
-func (n numberFormat) hint() string {
+func (n numberFormat) hint(s string) string {
 	if !n.set {
 		return " (expected e.g. 1234.5; set a format like #.##0,00 for other separators)"
+	}
+	if n.decimal == "," && n.group == "" && strings.Contains(s, ".") {
+		return ` (the format has "," for decimals; use #.##0,00 for points between thousands or 0.00 for a decimal point)`
 	}
 	return ""
 }

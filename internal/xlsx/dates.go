@@ -119,7 +119,7 @@ func serial(n decimal.Decimal, k kind, date1904 bool) (any, error) {
 	// A date with a time, also in a date format: keep the time.
 	y, m, d := day.Date()
 	t := time.Duration(ms) * time.Millisecond
-	return time.Date(y, m, d, int(t/time.Hour), int(t/time.Minute%60), int(t/time.Second%60), int(t%time.Second), time.Local), nil
+	return record.LocalTime(y, m, d, int(t/time.Hour), int(t/time.Minute%60), int(t/time.Second%60), int(t%time.Second), time.Local), nil
 }
 
 // clock writes a time of day or a duration ([h]:mm) as text, e.g. 08:30:00 or 25:00:00:

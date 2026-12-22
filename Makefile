@@ -97,6 +97,7 @@ fuzz:
 	go test ./internal/expr -run '^$$' -fuzz FuzzTry -fuzztime $(FUZZTIME)
 	go test ./internal/server -run '^$$' -fuzz FuzzEvaluate -fuzztime $(FUZZTIME)
 	go test ./internal/textenc -run '^$$' -fuzz FuzzDecoder -fuzztime $(FUZZTIME)
+	go test ./internal/textenc -run '^$$' -fuzz FuzzWriteCSVRow -fuzztime $(FUZZTIME)
 	go test ./internal/model -run '^$$' -fuzz FuzzParsePipeline -fuzztime $(FUZZTIME)
 	go test ./internal/model -run '^$$' -fuzz FuzzParseTest -fuzztime $(FUZZTIME)
 	go test ./internal/testrun -run '^$$' -fuzz FuzzReadData -fuzztime $(FUZZTIME)

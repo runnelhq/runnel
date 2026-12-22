@@ -60,3 +60,16 @@ func TestOutputSingleEmptyColumn(t *testing.T) {
 		}
 	}
 }
+
+// A carriage return on its own stays in the text, in values and in the header.
+func TestLoneCarriageReturn(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "out.csv")
+	row := record.New(record.Field{Name: "a\rb", Value: "x\ry"}, record.Field{Name: "c", Value: "1\r\n2"})
+	if _, _, err := write(t, map[string]any{"path": p, "encoding": "utf-8"}, row, row); err != nil {
+		t.Fatal(err)
+	}
+	line := "\"x\ry\",\"1\r\n2\"\r\n"
+	if got, _ := os.ReadFile(p); string(got) != "\"a\rb\",c\r\n"+line+line {
+		t.Errorf("%q", got)
+	}
+}
