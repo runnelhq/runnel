@@ -22,7 +22,7 @@ Typische Fälle:
 | Workflows aus Claude Desktop, Claude Code oder anderen Assistenten starten | MCP-Server (`runnel mcp`) |
 | Werkzeuge anderer Anbieter (GitHub, Jira, Datenbanken) in Workflows nutzen | MCP-Client (`mcp.call-tool`) |
 | Anfrage bearbeiten, die mehrere Schritte und Nachschlagen braucht | `ai.agent` mit Workflows als Werkzeugen |
-| Fragen zu eigenen Dokumenten beantworten | RAG: `ai.chunk`, `ai.embed`, pgvector, `ai.chat` |
+| Fragen zu eigenen Dokumenten beantworten | RAG: `file.read`, `ai.chunk`, `ai.embed`, pgvector, `ai.chat` (nicht in 1.2, S147/S148) |
 | Interner Chat für Mitarbeitende („Wo steht Auftrag 4711?“) | Chat-Trigger mit `ai.agent` |
 
 ## Einordnung: was es schon gibt
@@ -98,7 +98,7 @@ Jeder Aufruf eines Modells liefert `usage` (Token für Eingabe, Ausgabe, Cache) 
 | Schritte eines Agenten (`maxSteps`) | 10 | 50 | `ai.agent` |
 | Ergebnis eines Werkzeugs an das Modell | 64 KiB, gekürzt mit Hinweis | fest | `ai.agent` |
 | Token je Lauf (`maxTokensPerRun`) | keine | – | Connection |
-| Abschnitte je Datensatz (`ai.chunk`) | 10.000 | fest | Transform |
+| Abschnitte je Datensatz (`ai.chunk`, nicht in 1.2) | 10.000 | fest | Transform |
 | Antwort eines MCP-Servers | 16 MiB | fest (`internal/jsonrpc`) | Client |
 
 ### Ü6. Tests
@@ -131,8 +131,8 @@ ist:
 
 | Palette | Kategorie `ai` | Stelle |
 |---|---|---|
-| Actions | `ai.chat` (S141), `mcp.call-tool` (S144), `ai.agent` (S146), `ai.embed` (S147) | nach `database` |
-| Transforms | `ai.chat` (S142), `ai.chunk`, `ai.embed` (S147) | vor `output` |
+| Actions | `ai.chat` (S141), `mcp.call-tool` (S144), `ai.agent` (S146); später `ai.embed` (S147, nicht in 1.2) | nach `database` |
+| Transforms | `ai.chat` (S142); später `ai.chunk`, `ai.embed` (S147, nicht in 1.2) | vor `output` |
 
 - `mcp.call-tool` gehört in die Kategorie `ai`, obwohl es kein Modell aufruft: Wer KI-Funktionen sucht, sucht dort auch
   MCP. Die Regeln Ü2–Ü7 gelten für die Kategorie **nicht**, sondern nur für Typen, die ein Modell aufrufen.
@@ -1069,7 +1069,8 @@ Verbrauch).
 
 ### S147: Text lesen, zerlegen und Embeddings
 
-Issue [#835](https://github.com/runnelhq/runnel/issues/835).
+Issue [#835](https://github.com/runnelhq/runnel/issues/835). **Nicht in 1.2** (Maintainer 2026-12-22): ohne Milestone, nach
+Bedarf; die Punkte dieses Abschnitts und von S148 sind Vorschläge, vor der Umsetzung zu bestätigen.
 
 RAG („Retrieval-Augmented Generation“) heißt: Texte vorab in Abschnitte zerlegen, je Abschnitt einen Vektor
 berechnen und speichern (**Indizieren**, eine Pipeline); bei einer Frage die ähnlichsten Abschnitte suchen und dem
@@ -1160,7 +1161,7 @@ S147b (`ai.embed`).
 
 ### S148: Vektoren speichern und suchen
 
-Issue [#836](https://github.com/runnelhq/runnel/issues/836).
+Issue [#836](https://github.com/runnelhq/runnel/issues/836). **Nicht in 1.2** (siehe S147).
 
 **Vorschlag (bestätigt durch Blick in den Code): keine eigenen Vektor-Bausteine.** Die Datenbank-Bausteine können es
 im Wesentlichen schon:
@@ -1451,7 +1452,7 @@ Nummern vergibt der Maintainer bei der Abstimmung (AGENTS.md). Vorgeschlagene B�
 
 | ADR | Inhalt | Schritte |
 |---|---|---|
-| Modell-Anbieter und Sprachmodelle | Ü1–Ü9, Connection-Typ `ai` mit `api`, eigene Clients, `ai.chat`, Verbrauch | S140–S143, S147 |
+| Modell-Anbieter und Sprachmodelle | Ü1–Ü9, Connection-Typ `ai` mit `api`, eigene Clients, `ai.chat`, Verbrauch | S140–S143 |
 | MCP ([ADR 0036](adr/0036-mcp.md), Entwurf) | Auswahl der Tools (Trigger-Typ `mcp`), Typen, Client, keine Typen je Tool (Abkehr von ADR 0012 Abschnitt 4), HTTP zustandslos mit Token (OAuth später), Go-SDK (Vorschlag) | S53, S144, S145, S151 |
 | Agenten | Werkzeuge, Ablauf, Leitplanken, Werkzeuge am Knoten statt Link-Typ `tool` (präzisiert ADR 0012 Abschnitt 5) | S146, E50 |
 | Warten auf Antwort | Status `waiting`, `core.approval`, `core.wait-for`, Verhältnis zu Resume | S149, #591, #475 |
@@ -1465,12 +1466,13 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
    Extrahieren) und die Grundlage für alles Weitere.
 2. **MCP:** ADR → S53 → S144 → S145 → E51. S53 braucht nur Vorhandenes und kann parallel zu 1 laufen.
 3. **Agenten:** ADR → S146 → E50a → E50b1 → E50b2 → E50b3. Braucht 1, für MCP-Werkzeuge auch S144.
-4. **RAG:** S147 → S148.
-5. **Freigaben:** gemeinsame ADR mit #591 → S149. Nötig, bevor Agenten mit Außenwirkung empfohlen werden.
-6. **Chat und Netz:** ADR → S150; S151. Neue Angriffsfläche im Netz, deshalb zuletzt.
+4. **Freigaben:** gemeinsame ADR mit #591 → S149. Nötig, bevor Agenten mit Außenwirkung empfohlen werden.
+5. **Chat und Netz:** ADR → S150; S151. Neue Angriffsfläche im Netz, deshalb zuletzt.
 
 ## Nicht Teil von 1.2 (Ideen)
 
+- **RAG** (S147, S148; Maintainer 2026-12-22): Issues [#835](https://github.com/runnelhq/runnel/issues/835) und
+  [#836](https://github.com/runnelhq/runnel/issues/836) ohne Milestone, nach Bedarf, mit dem Konzept oben als Vorschlag.
 - **KI im Editor:** Workflow oder Pipeline aus einer Beschreibung erzeugen; ein Modell nutzt `runnel catalog --json`,
   `runnel schema` und `runnel validate` zur Selbstkorrektur (ADR 0012 nennt das als Stärke des Formats).
 - Bilder, PDF und andere Dateien als Eingabe von `ai.chat`.
@@ -1521,3 +1523,4 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
 - 2026-12-22: RAG konkretisiert: Transform `file.read` statt `content: text` an `file.list`, `ai.chunk` und `ai.embed`
   im Detail; S148 ohne eigene Bausteine (Listen als JSON-Text passen zu pgvector und SQL Server 2025), Muster zum
   erneuten Indizieren.
+- 2026-12-22: RAG aus 1.2 genommen (Maintainer): #835 und #836 ohne Milestone, mit den Vorschlägen als Inhalt.
