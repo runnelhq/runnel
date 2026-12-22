@@ -76,9 +76,11 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
 - **Texte englisch** (ADR 0015), Ton nach Handbuch Kap. 7; Zustände nie nur über Farbe (Symbol oder Text dazu).
 - **Menüs, Fokus, Dialoge** (E54): Jedes Menü nutzt `Menu`, `MenuItem` und `MenuLine` (`components/Menu.tsx`) mit
   Aussehen, Tasten und Rückgabe des Fokus. Den Fokusring für Knöpfe, Links und Zeilen setzt `index.css` für alle;
-  Eingabefelder bekommen die Klasse `focus-field`. `outline-none` nur, wo der Fokus anders sichtbar ist. Ein Dialog
-  mit `aria-modal="true"` hält Tab von selbst (`keepFocusInDialog` in `returnFocus.ts`); was daneben erreichbar
-  bleiben soll, trägt `data-beside-dialog`. Tasten am Fenster (Kürzel, Löschen auf dem Canvas) prüfen `modalOpen()`:
+  Eingabefelder bekommen die Klasse `focus-field`. `outline-none` nur, wo der Fokus anders sichtbar ist. Jeder
+  Dialog nutzt `Modal` (`components/Modal.tsx`): Hintergrund, Escape, Klick daneben und Rückgabe des Fokus; Fragen und
+  kleine Formulare nehmen `Dialog`, das darauf aufbaut. Tab bleibt im Dialog (`keepFocusInDialog` in `returnFocus.ts`);
+  was daneben erreichbar bleiben soll, trägt `data-beside-dialog`. Tasten am Fenster (Kürzel, Löschen auf dem
+  Canvas) prüfen `modalOpen()`:
   Bei offenem Dialog gehören sie ihm. `Menu` hält sich selbst im Fenster und im Canvas (`data-menu-bounds`). Symbole auf Statusfarben: `text-background`.
 - **Keine externen Ressourcen:** Der Server setzt eine Content-Security-Policy, die nur eigene Dateien und die eigene
   API erlaubt. Schriften, Icons und Bilder werden mitgebaut.

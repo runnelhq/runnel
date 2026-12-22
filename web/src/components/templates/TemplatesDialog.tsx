@@ -5,7 +5,7 @@ import { TemplatePreview } from "./TemplatePreview";
 import { TemplateSetup, type NameCheck } from "./TemplateSetup";
 import { btn, CatalogState, CreateSummary, Empty, ListLoading, OfflineBanner, primaryBtn, TemplateListPane } from "./TemplateParts";
 import { shownTemplates, type Filter } from "./list";
-import { useReturnFocus } from "../returnFocus";
+import { Modal } from "../Modal";
 
 /** A template being loaded, loaded, or why it cannot be. */
 type Loaded = { id: string; template?: TemplateDetail; error?: string };
@@ -24,7 +24,6 @@ export function TemplatesDialog(props: {
   /** Whether a path exists in the project ("new folder" in the preview). */
   exists: (path: string) => boolean;
 }) {
-  useReturnFocus();
   const [list, setList] = useState<TemplateList | null>(null);
   const [listError, setListError] = useState(false);
   const [query, setQuery] = useState("");
@@ -34,8 +33,6 @@ export function TemplatesDialog(props: {
   const [check, setCheck] = useState<NameCheck | null>(null);
   const [creating, setCreating] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const cancel = useRef(props.onCancel);
-  cancel.current = props.onCancel;
 
   const load = (again: boolean) => {
     setList(null);
@@ -50,9 +47,6 @@ export function TemplatesDialog(props: {
   };
   useEffect(() => {
     load(false);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && cancel.current();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const choose = (id: string) => {
@@ -140,36 +134,33 @@ export function TemplatesDialog(props: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-tiefe-950/45" onMouseDown={(e) => e.target === e.currentTarget && props.onCancel()}>
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label="New from template"
-        className="flex h-170 max-h-[calc(100vh-32px)] w-280 max-w-[calc(100vw-32px)] flex-col rounded-xl border border-border bg-card text-xs text-card-foreground shadow-lg"
-      >
-        <div className="flex flex-none items-center gap-2.5 border-b border-border px-4.5 pt-3.5 pb-3">
-          <TemplateIcon width={18} height={18} />
-          <h2 className="m-0 text-md font-semibold">New from template</h2>
-          {list?.offline && <span className="ml-auto inline-flex h-5 items-center rounded-full bg-warning-soft px-2 text-2xs font-semibold text-warning">! offline</span>}
-        </div>
-        {list?.offline && <OfflineBanner list={list} onRetry={() => load(true)} />}
-        <div className={"grid min-h-0 flex-1 " + (right ? "grid-cols-[280px_1fr_300px]" : "grid-cols-[280px_1fr]")}>
-          <div className="flex min-h-0 min-w-0 flex-col">{left}</div>
-          <div className="flex min-h-0 min-w-0 flex-col border-l border-border">{middle}</div>
-          {right && <div className="flex min-h-0 min-w-0 flex-col border-l border-border">{right}</div>}
-        </div>
-        <div className="flex flex-none items-center gap-2 border-t border-border px-4.5 py-3">
-          {template && <CreateSummary template={template} name={name} check={check} />}
-          <span className="flex-1" />
-          <button type="button" className={btn} onClick={props.onCancel}>
-            Cancel
-          </button>
-          <button type="button" className={primaryBtn} disabled={!ready} onClick={() => void create()}>
-            Create
-          </button>
-        </div>
+    <Modal
+      boxRef={ref}
+      label="New from template"
+      onCancel={props.onCancel}
+      className="flex h-170 max-h-[calc(100vh-32px)] w-280 max-w-[calc(100vw-32px)] flex-col bg-card text-xs text-card-foreground"
+    >
+      <div className="flex flex-none items-center gap-2.5 border-b border-border px-4.5 pt-3.5 pb-3">
+        <TemplateIcon width={18} height={18} />
+        <h2 className="m-0 text-md font-semibold">New from template</h2>
+        {list?.offline && <span className="ml-auto inline-flex h-5 items-center rounded-full bg-warning-soft px-2 text-2xs font-semibold text-warning">! offline</span>}
       </div>
-    </div>
+      {list?.offline && <OfflineBanner list={list} onRetry={() => load(true)} />}
+      <div className={"grid min-h-0 flex-1 " + (right ? "grid-cols-[280px_1fr_300px]" : "grid-cols-[280px_1fr]")}>
+        <div className="flex min-h-0 min-w-0 flex-col">{left}</div>
+        <div className="flex min-h-0 min-w-0 flex-col border-l border-border">{middle}</div>
+        {right && <div className="flex min-h-0 min-w-0 flex-col border-l border-border">{right}</div>}
+      </div>
+      <div className="flex flex-none items-center gap-2 border-t border-border px-4.5 py-3">
+        {template && <CreateSummary template={template} name={name} check={check} />}
+        <span className="flex-1" />
+        <button type="button" className={btn} onClick={props.onCancel}>
+          Cancel
+        </button>
+        <button type="button" className={primaryBtn} disabled={!ready} onClick={() => void create()}>
+          Create
+        </button>
+      </div>
+    </Modal>
   );
 }
