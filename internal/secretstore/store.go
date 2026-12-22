@@ -167,7 +167,7 @@ func decodeFile(data []byte) (*file, error) {
 }
 
 // read returns the file of a project; a missing file has no secrets.
-func (s *Store) read(key string) (*file, string, error) {
+func (s *Store) read(key string) (*file, error) {
 	path := s.path(key)
 	empty := &file{Version: fileVersion, Project: key, Secrets: map[string]entry{}}
 	var fh *os.File
@@ -176,27 +176,27 @@ func (s *Store) read(key string) (*file, string, error) {
 		return err
 	})
 	if errors.Is(err, fs.ErrNotExist) {
-		return empty, path, nil
+		return empty, nil
 	}
 	if err != nil {
-		return nil, path, err
+		return nil, err
 	}
 	defer func() { _ = fh.Close() }()
 	data, err := io.ReadAll(io.LimitReader(fh, maxFile+1))
 	if err != nil {
-		return nil, path, err
+		return nil, err
 	}
 	if len(data) > maxFile {
-		return nil, path, fmt.Errorf("%s is larger than %d MB", path, maxFile>>20)
+		return nil, fmt.Errorf("%s is larger than %d MB", path, maxFile>>20)
 	}
 	f, err := decodeFile(data)
 	if err != nil {
-		return nil, path, fmt.Errorf("%s: %w", path, err)
+		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if f.Project != key {
-		return nil, path, fmt.Errorf("%s belongs to the project %s, not %s", path, f.Project, key)
+		return nil, fmt.Errorf("%s belongs to the project %s, not %s", path, f.Project, key)
 	}
-	return f, path, nil
+	return f, nil
 }
 
 // write replaces the file of a project via a temporary file, so that a reader never sees
@@ -225,7 +225,7 @@ func (s *Store) update(key string, change func(f *file) (bool, error)) error {
 		return err
 	}
 	defer unlock()
-	f, _, err := s.read(key)
+	f, err := s.read(key)
 	if err != nil {
 		return err
 	}
@@ -241,7 +241,7 @@ func (s *Store) List(projectDir string) ([]Info, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, _, err := s.read(key)
+	f, err := s.read(key)
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +259,7 @@ func (s *Store) Has(projectDir, name string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	f, _, err := s.read(key)
+	f, err := s.read(key)
 	if err != nil {
 		return false, err
 	}
@@ -274,7 +274,7 @@ func (s *Store) Get(projectDir, name string) (value string, ok bool, err error) 
 	if err != nil {
 		return "", false, err
 	}
-	f, _, err := s.read(key)
+	f, err := s.read(key)
 	if err != nil {
 		return "", false, err
 	}
@@ -362,7 +362,7 @@ func (s *Store) Delete(projectDir, name string) (bool, error) {
 		return false, err
 	}
 	// Nothing to delete needs no lock: no lock file (and no folder) is made for it.
-	if f, _, err := s.read(key); err != nil {
+	if f, err := s.read(key); err != nil {
 		return false, err
 	} else if _, ok := f.Secrets[name]; !ok {
 		return false, nil

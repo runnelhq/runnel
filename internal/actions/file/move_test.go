@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/runnelhq/runnel/internal/actions/actiontest"
+	"github.com/runnelhq/runnel/internal/fileops"
 )
 
 func TestMove(t *testing.T) {
@@ -49,13 +50,16 @@ func TestMove(t *testing.T) {
 	actiontest.ConfigError(t, moveDefinition, map[string]any{"target": "x"}, `missing required field "source"`)
 }
 
-// movePath checks the target once more when it moves: things may have changed since
+// move checks the target once more when it moves: things may have changed since
 // the check of all pairs (e.g. another program writes the target in between).
-func TestMovePathTargetExists(t *testing.T) {
+func TestMoveTargetExists(t *testing.T) {
 	dir := t.TempDir()
 	tree(t, dir, map[string]string{"a.csv": "A", "out/a.csv": "old", "folder/a.csv/x": "X"})
 	src := filepath.Join(dir, "a.csv")
 	ctx := context.Background()
+	movePath := func(ctx context.Context, src, dst, ifExists string) error {
+		return move(ctx, local(), fileops.MovePair{From: src, To: dst}, ifExists)
+	}
 
 	if err := movePath(ctx, src, filepath.Join(dir, "folder", "a.csv"), "replace"); err == nil || !strings.Contains(err.Error(), "already exists as a folder") {
 		t.Errorf("folder: %v", err)

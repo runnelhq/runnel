@@ -50,17 +50,6 @@ func ReadConnection(name string, data []byte) (*Connection, error) {
 	return c, errs.errOrNil()
 }
 
-// LoadConnections reads the connection files of a project (*.connection.yaml anywhere in
-// it); problems of all files are returned at once as Errors, the connections without
-// errors by name.
-func LoadConnections(dir string) (map[string]*Connection, error) {
-	blocks, err := ScanProject(dir)
-	if err != nil {
-		return nil, err
-	}
-	return blocks.LoadConnections()
-}
-
 // LoadConnections reads the connection files of the directory.
 func (b *Blocks) LoadConnections() (map[string]*Connection, error) {
 	return readByName(b, KindConnection, ReadConnection, func(c *Connection) string { return c.Name })

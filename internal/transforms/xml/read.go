@@ -27,7 +27,7 @@ const textKey = "#text"
 
 // newDecoder returns a decoder for an XML file: a byte order mark of UTF-16 decides
 // the encoding, else the declaration (<?xml … encoding="windows-1252"?>), else UTF-8.
-func newDecoder(r io.Reader) (*stdxml.Decoder, error) {
+func newDecoder(r io.Reader) *stdxml.Decoder {
 	br := bufio.NewReader(r)
 	head, _ := br.Peek(3)
 	var text io.Reader = br
@@ -58,7 +58,7 @@ func newDecoder(r io.Reader) (*stdxml.Decoder, error) {
 		}
 		return nil, fmt.Errorf("the encoding %q is not supported (UTF-8, UTF-16, Windows-1252, ISO-8859-1 and ISO-8859-15 are)", label)
 	}
-	return d, nil
+	return d
 }
 
 // pattern is the path of the elements that are records: element names separated by /,
