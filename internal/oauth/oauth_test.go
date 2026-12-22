@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -118,5 +119,56 @@ func TestCheckURL(t *testing.T) {
 	}
 	if got := MicrosoftTokenURL(" contoso.onmicrosoft.com "); got != "https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/token" {
 		t.Error(got)
+	}
+}
+
+// A token server that does not answer holds up neither other applications nor a caller
+// that gives up, and a request without a deadline ends after requestTimeout.
+func TestTokenServerHangs(t *testing.T) {
+	block := make(chan struct{})
+	asked := make(chan struct{}, 10)
+	hanging := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		asked <- struct{}{}
+		<-block
+	}))
+	t.Cleanup(func() { close(block); hanging.Close() })
+	requestTimeout = 500 * time.Millisecond
+	t.Cleanup(func() { requestTimeout = 30 * time.Second })
+	srv, _ := server(t, http.StatusOK, `{"access_token":"tok","expires_in":3600}`)
+
+	first := make(chan error, 1)
+	go func() {
+		_, err := Token(context.Background(), credentials(hanging.URL))
+		first <- err
+	}()
+	<-asked
+	start := time.Now()
+	if tok, err := Token(context.Background(), credentials(srv.URL)); err != nil || tok != "tok" || time.Since(start) > 400*time.Millisecond {
+		t.Errorf("other application: %q %v after %s", tok, err, time.Since(start))
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := Token(ctx, credentials(hanging.URL)); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled while waiting: %v", err)
+	}
+	if err := <-first; err == nil || !strings.Contains(err.Error(), "no answer within 500ms") {
+		t.Errorf("hanging server: %v", err)
+	}
+}
+
+// Steps that start together share one request.
+func TestTokenIsAskedOnce(t *testing.T) {
+	srv, calls := server(t, http.StatusOK, `{"access_token":"tok-%d","expires_in":3600}`)
+	var wg sync.WaitGroup
+	for range 10 {
+		wg.Go(func() {
+			if tok, err := Token(context.Background(), credentials(srv.URL)); err != nil || tok != "tok-1" {
+				t.Errorf("%q %v", tok, err)
+			}
+		})
+	}
+	wg.Wait()
+	if calls.Load() != 1 {
+		t.Errorf("%d requests", calls.Load())
 	}
 }

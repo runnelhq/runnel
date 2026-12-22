@@ -89,12 +89,19 @@ func (r *historyWriter) close() {
 // maxBatch is the most operations written in one transaction.
 const maxBatch = 1000
 
+// maxFailed is the most ends of runs kept to be written again; beyond it the oldest is
+// given up.
+const maxFailed = 1000
+
 // writerState is what the loop of the historyWriter keeps between transactions.
 type writerState struct {
 	logs    map[string][]history.LogLine // collected, not yet written
 	running map[string]bool              // runs that write a sign of life
 	known   map[string]bool              // runs written to the history, so their actions and log may follow
 	waiting map[string]bool              // runs written at their end in this batch: log lines wait for it
+	// failed are the ends of runs that could not be written, e.g. because another program
+	// had locked the file: they are tried again, so that no run stays "running".
+	failed []recOp
 	// lastWarn and suppressed limit the warnings about write errors to one a minute.
 	lastWarn   time.Time
 	suppressed int
@@ -137,7 +144,8 @@ func (r *historyWriter) loop() {
 				return
 			}
 		case <-flush.C:
-			r.report(st, r.store.Update(ctx, func(tx *history.Tx) error { return st.writeLogs(ctx, tx, "") }))
+			r.retryFailed(ctx, st)
+			r.report(st, r.update(ctx, st, func(tx *history.Tx) error { return st.writeLogs(ctx, tx, "") }))
 		case <-beat.C:
 			ids := make([]string, 0, len(st.running))
 			for id := range st.running {
@@ -170,8 +178,7 @@ func (r *historyWriter) write(ctx context.Context, st *writerState, batch []recO
 		}
 		batch = kept
 	}
-	before := st.clone()
-	err := r.store.Update(ctx, func(tx *history.Tx) error {
+	err := r.update(ctx, st, func(tx *history.Tx) error {
 		for _, op := range batch {
 			if err := r.apply(ctx, tx, st, op); err != nil {
 				return err
@@ -182,18 +189,62 @@ func (r *historyWriter) write(ctx context.Context, st *writerState, batch []recO
 	r.setError(err)
 	if err != nil {
 		r.report(st, err)
-		st.restore(before) // nothing of the batch was written: its log lines are still to do
 		for _, op := range batch {
-			r.report(st, r.store.Update(ctx, func(tx *history.Tx) error { return r.apply(ctx, tx, st, op) }))
+			err := r.update(ctx, st, func(tx *history.Tx) error { return r.apply(ctx, tx, st, op) })
+			r.report(st, err)
+			if err != nil && op.kind == recEnd {
+				st.keepFailed(op)
+			}
 		}
 	}
 	for _, op := range batch {
 		if op.kind == recClose {
-			r.report(st, r.store.Update(ctx, func(tx *history.Tx) error { return st.writeLogs(ctx, tx, "") }))
+			r.retryFailed(ctx, st)
+			r.report(st, r.update(ctx, st, func(tx *history.Tx) error { return st.writeLogs(ctx, tx, "") }))
 			return true
 		}
 	}
 	return false
+}
+
+// update runs fn in a transaction; if it fails, nothing was written, and st is as before:
+// the collected log lines are still to do.
+func (r *historyWriter) update(ctx context.Context, st *writerState, fn func(tx *history.Tx) error) error {
+	before := st.clone()
+	err := r.store.Update(ctx, fn)
+	if err != nil {
+		st.restore(before)
+	}
+	return err
+}
+
+// retryFailed writes the ends of runs that failed before. It stops at the first that fails
+// again, which goes behind the others: a file that stays locked holds up the writer once,
+// and one bad entry does not keep the others back.
+func (r *historyWriter) retryFailed(ctx context.Context, st *writerState) {
+	for range len(st.failed) {
+		op := st.failed[0]
+		st.failed = st.failed[1:]
+		if err := r.update(ctx, st, func(tx *history.Tx) error { return r.apply(ctx, tx, st, op) }); err != nil {
+			r.report(st, err)
+			st.failed = append(st.failed, op)
+			return
+		}
+	}
+}
+
+// keepFailed keeps the end of a run to be written again; beyond maxFailed the oldest is
+// given up, and its run counts as stale once it gives no more signs of life.
+func (st *writerState) keepFailed(op recOp) {
+	if len(st.failed) >= maxFailed {
+		id := st.failed[0].run.ID
+		st.failed = st.failed[1:]
+		delete(st.running, id)
+		delete(st.known, id)
+		delete(st.waiting, id)
+		delete(st.logs, id)
+	}
+	st.failed = append(st.failed, op)
 }
 
 // apply writes one operation in tx.

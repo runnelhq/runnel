@@ -117,7 +117,7 @@ func (api *API) Rename(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := api.Proj.Root.Rename(filepath.FromSlash(from), filepath.FromSlash(to)); err != nil {
+	if err := api.Proj.Rename(filepath.FromSlash(from), filepath.FromSlash(to)); err != nil {
 		reply.Err(w, err)
 		return
 	}

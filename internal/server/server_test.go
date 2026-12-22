@@ -162,6 +162,25 @@ func TestTree(t *testing.T) {
 	golden(t, "tree.golden.json", rec.Body.Bytes())
 }
 
+// A folder without permission hides neither the others in the explorer nor their uses in
+// the lists.
+func TestTreeUnreadableFolder(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a folder this user cannot read")
+	}
+	dir, s := newProject(t)
+	locked := filepath.Join(dir, "locked")
+	writeFile(t, filepath.Join(locked, "a.workflow.yaml"), workflowYAML)
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) }) //nolint:gosec // so that the folder can be removed
+	rec := do(t, s, "GET", "/api/v1/projects/current/tree", "")
+	expect(t, rec, http.StatusOK, `"unreadable": true`)
+	expect(t, rec, http.StatusOK, "import.workflow.yaml")
+	expect(t, do(t, s, "GET", "/api/v1/secrets", ""), http.StatusOK, `"truncated": true`)
+}
+
 func TestGetFile(t *testing.T) {
 	_, s := newProject(t)
 	rec := do(t, s, "GET", "/api/v1/files/workflows/import.workflow.yaml", "")

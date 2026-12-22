@@ -9,6 +9,8 @@ export interface Entry {
   kind?: FileKind;
   size?: number;
   children?: Entry[];
+  /** A folder whose entries cannot be read, e.g. without permission. */
+  unreadable?: boolean;
 }
 
 /** Kinds of files; documents (.md) and images since E17. */

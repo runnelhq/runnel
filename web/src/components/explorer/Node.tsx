@@ -99,7 +99,7 @@ export function Node(props: {
         ref={row}
         tabIndex={props.tabStop === entry.path ? 0 : -1}
         data-row={entry.path}
-        title={binary ? `${entry.path} – a binary file, not shown in the editor` : entry.path}
+        title={binary ? `${entry.path} – a binary file, not shown in the editor` : entry.unreadable ? `${entry.path} – this folder cannot be read, e.g. without permission` : entry.path}
         draggable={!!props.drag && entry.path !== projectFile}
         onDragStart={(e) => props.drag?.onStart(entry, e)}
         onDragEnd={() => props.drag?.onEnd()}
