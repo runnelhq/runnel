@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/atomicfile"
 	"github.com/runnelhq/runnel/internal/model"
 )
 
@@ -57,7 +58,7 @@ type answer struct {
 	data     []byte
 	duration time.Duration
 	// file is the temporary file a successful answer was saved to (saveTo), size its length.
-	file string
+	file *atomicfile.File
 	size int64
 }
 
@@ -69,9 +70,9 @@ type call struct {
 	method  string
 	timeout time.Duration
 	maxSize int64
-	// saveIn is the folder of the file of saveTo: a successful answer is written to a
-	// temporary file there instead of being read into memory.
-	saveIn, saveName string
+	// saveTo is the file of saveTo: a successful answer is written to its temporary file
+	// instead of being read into memory.
+	saveTo string
 }
 
 // where names a request in messages: only scheme, host and path, as the query may hold
@@ -131,7 +132,7 @@ func (c *call) once(ctx context.Context, u *url.URL, where string) (answer, erro
 		return answer{}, requestError(ctx, where, c.timeout, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	if c.saveIn != "" && resp.StatusCode >= 200 && resp.StatusCode < 300 {
+	if c.saveTo != "" && resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		file, size, err := c.save(resp.Body)
 		if err != nil {
 			return answer{}, requestError(ctx, where, c.timeout, err)
@@ -139,7 +140,7 @@ func (c *call) once(ctx context.Context, u *url.URL, where string) (answer, erro
 		return answer{status: resp.StatusCode, text: resp.Status, header: resp.Header, file: file, size: size, duration: time.Since(start)}, nil
 	}
 	limit := c.maxSize
-	if c.saveIn != "" {
+	if c.saveTo != "" {
 		limit = min(limit, defaultMaxSize) // an error answer instead of the file
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))

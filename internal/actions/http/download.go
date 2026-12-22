@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/atomicfile"
 )
 
 // Values of ifExists with saveTo (S63d).
@@ -43,14 +44,13 @@ func (c *call) download(ctx context.Context, u *url.URL, target string) (action.
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return action.Result{}, fmt.Errorf("saveTo: %w", err)
 	}
-	c.saveIn = filepath.Dir(target)
-	c.saveName = filepath.Base(target)
+	c.saveTo = target
 	ans, err := c.fetch(ctx, u)
 	if err != nil {
 		return action.Result{}, err
 	}
 	out := map[string]any{"status": int64(ans.status), "headers": headers(ans.header)}
-	if ans.file == "" {
+	if ans.file == nil {
 		// Not saved: an answer other than 2xx, e.g. 404; like without saveTo.
 		out["body"] = decodeBody(ans.header.Get("Content-Type"), ans.data)
 		c.ec.Logf(slog.LevelInfo, "%s: %s, nothing saved", where, ans.text)
@@ -59,8 +59,7 @@ func (c *call) download(ctx context.Context, u *url.URL, target string) (action.
 		}
 		return action.Result{Output: out}, nil
 	}
-	if err := os.Rename(ans.file, target); err != nil {
-		_ = os.Remove(ans.file)
+	if err := ans.file.Commit(); err != nil {
 		return action.Result{}, fmt.Errorf("saveTo: %w", err)
 	}
 	out["path"] = target
@@ -69,25 +68,22 @@ func (c *call) download(ctx context.Context, u *url.URL, target string) (action.
 	return action.Result{Output: out}, nil
 }
 
-// save writes a body to a temporary file in saveIn, at most maxSize bytes; on an error
-// the file is removed.
-func (c *call) save(body io.Reader) (string, int64, error) {
-	tmp, err := os.CreateTemp(c.saveIn, "."+c.saveName+".*.part")
+// save writes a body to the temporary file of the target, at most maxSize bytes; on an
+// error the file is removed.
+func (c *call) save(body io.Reader) (*atomicfile.File, int64, error) {
+	tmp, err := atomicfile.Create(c.saveTo)
 	if err != nil {
-		return "", 0, err
+		return nil, 0, err
 	}
 	n, err := io.Copy(tmp, io.LimitReader(body, c.maxSize+1))
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
 	if err == nil && n > c.maxSize {
 		err = fmt.Errorf("the file is larger than %s; set maxSize if this is intended", fileSizeText(c.a.MaxSize))
 	}
 	if err != nil {
-		_ = os.Remove(tmp.Name())
-		return "", 0, err
+		tmp.Discard()
+		return nil, 0, err
 	}
-	return tmp.Name(), n, nil
+	return tmp, n, nil
 }
 
 func fileSizeText(s string) string {

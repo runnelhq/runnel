@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/runnelhq/runnel/internal/atomicfile"
 	"github.com/runnelhq/runnel/internal/fileops"
 )
 
@@ -108,7 +109,7 @@ type Dest struct {
 }
 
 // Write writes the file with what fill writes; the errors of fill are returned as they are.
-func (d Dest) Write(fill func(w io.Writer) error) (err error) {
+func (d Dest) Write(fill func(w io.Writer) error) error {
 	if t, err := os.Stat(d.Path); err == nil {
 		switch {
 		case t.IsDir():
@@ -123,26 +124,16 @@ func (d Dest) Write(fill func(w io.Writer) error) (err error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("cannot create folder %q: %w", dir, plain(err))
 	}
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(d.Path)+".*.tmp")
+	tmp, err := atomicfile.Create(d.Path)
 	if err != nil {
 		return fmt.Errorf("cannot write to %q: %w", dir, plain(err))
 	}
-	defer func() {
-		if err != nil {
-			_ = tmp.Close()
-			_ = os.Remove(tmp.Name())
-		}
-	}()
-	if err = fill(tmp); err != nil {
+	defer tmp.Discard()
+	if err := fill(tmp); err != nil {
 		return err
 	}
-	if err = tmp.Close(); err != nil {
-		return fmt.Errorf("cannot write %q: %w", d.Path, plain(err))
-	}
-	if !d.Modified.IsZero() {
-		_ = os.Chtimes(tmp.Name(), d.Modified, d.Modified)
-	}
-	if err = os.Rename(tmp.Name(), d.Path); err != nil {
+	tmp.Modified = d.Modified
+	if err := tmp.Commit(); err != nil {
 		return fmt.Errorf("cannot write %q: %w", d.Path, plain(err))
 	}
 	return nil

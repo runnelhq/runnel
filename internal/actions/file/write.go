@@ -16,6 +16,7 @@ import (
 	"golang.org/x/text/encoding/unicode"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/atomicfile"
 	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/record"
 )
@@ -114,7 +115,7 @@ func (a *writeFile) Execute(ctx context.Context, ec *action.ExecContext) (action
 		if err != nil {
 			return action.Result{}, fmt.Errorf("cannot write %q: %w", a.Path, plain(err))
 		}
-	} else if err := replaceFile(name, data); err != nil {
+	} else if err := atomicfile.Write(name, data); err != nil {
 		return action.Result{}, fmt.Errorf("cannot write %q: %w", a.Path, plain(err))
 	}
 	verb := map[bool]string{true: "appended", false: "wrote"}[appending]
@@ -167,24 +168,4 @@ func encode(text, enc string, bom bool) ([]byte, error) {
 		return []byte(out), err
 	}
 	return nil, fmt.Errorf("invalid encoding %q", enc)
-}
-
-// replaceFile writes data to a temporary file next to name and renames it, so that
-// readers never see half a file.
-func replaceFile(name string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(name), "."+filepath.Base(name)+".*.tmp")
-	if err != nil {
-		return err
-	}
-	_, err = tmp.Write(data)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), name)
-	}
-	if err != nil {
-		_ = os.Remove(tmp.Name())
-	}
-	return err
 }

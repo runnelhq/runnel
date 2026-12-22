@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"math"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +20,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/atomicfile"
 	"github.com/runnelhq/runnel/internal/format"
 	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/record"
@@ -196,26 +196,17 @@ func (t *output) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	case err != nil && !errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
 	}
-	dir, base := filepath.Split(file)
-	if dir == "" {
-		dir = "."
-	}
-	f, err := os.CreateTemp(dir, "."+base+".*.tmp")
+	f, err := atomicfile.Create(file)
 	if err != nil {
 		return fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
 	}
-	n, err := t.write(ctx, f, root, rec, in, out)
-	if cerr := f.Close(); err == nil && cerr != nil {
-		err = fmt.Errorf("cannot write %q: %w", t.Path, plain(cerr))
-	}
-	if err == nil {
-		if rerr := os.Rename(f.Name(), file); rerr != nil {
-			err = fmt.Errorf("cannot write %q: %w", t.Path, plain(rerr))
-		}
-	}
+	defer f.Discard()
+	n, err := t.write(ctx, f.File, root, rec, in, out)
 	if err != nil {
-		_ = os.Remove(f.Name())
 		return err
+	}
+	if err := f.Commit(); err != nil {
+		return fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
 	}
 	out.Logf(levelInfo, "wrote %d %s to %s", n, transform.Plural(n, "record"), t.Path)
 	return nil
