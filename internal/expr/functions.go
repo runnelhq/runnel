@@ -11,6 +11,8 @@ import (
 	"unicode/utf8"
 
 	exprlang "github.com/expr-lang/expr"
+
+	"github.com/runnelhq/runnel/internal/record"
 )
 
 // The function library, part 1 (ADR 0006): dates, text, null and empty values. Of the
@@ -18,9 +20,9 @@ import (
 // The type declarations let compiling find wrong arguments.
 var functions = []exprlang.Option{
 	exprlang.Function("today", func(...any) (any, error) { return today(), nil }, new(func() time.Time)),
-	dateFunc("addDays", func(t time.Time, n int) any { return t.AddDate(0, 0, n) }),
+	dateFunc("addDays", func(t time.Time, n int) any { return record.AddDate(t, 0, n) }),
 	dateFunc("addHours", func(t time.Time, n int) any { return t.Add(time.Duration(n) * time.Hour) }),
-	dateFunc("addMonths", func(t time.Time, n int) any { return t.AddDate(0, n, 0) }),
+	dateFunc("addMonths", func(t time.Time, n int) any { return record.AddDate(t, n, 0) }),
 	exprlang.Function("dayOfWeek", func(p ...any) (any, error) {
 		t, err := toTime(p[0])
 		if err != nil {
@@ -204,7 +206,7 @@ func toTime(v any) (time.Time, error) {
 		return v, nil
 	case string:
 		for _, l := range []string{time.RFC3339Nano, "2006-01-02T15:04:05", "2006-01-02 15:04:05", "2006-01-02"} {
-			if t, err := time.ParseInLocation(l, v, time.Local); err == nil {
+			if t, err := record.ParseLocal(l, v); err == nil {
 				return t, nil
 			}
 		}
@@ -248,8 +250,7 @@ func toString(b *budget, v any) string {
 }
 
 func today() time.Time {
-	y, m, d := time.Now().Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.Local)
+	return record.DateOf(time.Now()).In(time.Local)
 }
 
 // isoWeekday returns 1 for Monday … 7 for Sunday.
@@ -550,7 +551,7 @@ func ParseDate(s, pattern string) (time.Time, error) {
 	if p.layoutErr != nil {
 		return time.Time{}, p.layoutErr
 	}
-	t, err := time.ParseInLocation(p.layout, s, time.Local)
+	t, err := record.ParseLocal(p.layout, s)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("parseDate: %q does not match the pattern %q", brief(s), pattern)
 	}

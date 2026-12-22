@@ -7,7 +7,6 @@ import (
 	"io"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/shopspring/decimal"
 
@@ -315,7 +314,7 @@ func isoDate(s string) (any, error) {
 		return d, nil
 	}
 	for _, layout := range []string{"2006-01-02T15:04:05.999999999", "2006-01-02T15:04:05.999999999Z07:00", "15:04:05.999999999"} {
-		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
+		if t, err := record.ParseLocal(layout, s); err == nil {
 			if layout[0] == '1' {
 				return t.Format("15:04:05"), nil
 			}

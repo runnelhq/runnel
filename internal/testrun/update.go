@@ -16,6 +16,7 @@ import (
 	"github.com/runnelhq/runnel/internal/format"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
+	"github.com/runnelhq/runnel/internal/textenc"
 	"github.com/runnelhq/runnel/internal/yamledit"
 )
 
@@ -230,7 +231,7 @@ func csvData(recs []record.Record, crlf bool) ([]byte, error) {
 	}
 	w := csv.NewWriter(&buf)
 	w.UseCRLF = crlf
-	_ = w.Write(header)
+	_ = textenc.WriteCSVRow(&buf, w, header)
 	row := make([]string, len(header))
 	for i, r := range recs {
 		for j, name := range header {
@@ -241,7 +242,7 @@ func csvData(recs []record.Record, crlf bool) ([]byte, error) {
 			}
 			row[j] = s
 		}
-		_ = w.Write(row)
+		_ = textenc.WriteCSVRow(&buf, w, row)
 	}
 	w.Flush()
 	return buf.Bytes(), w.Error()

@@ -218,6 +218,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Drei stille Datenfehler:** Ein Zahlenformat mit Dezimalkomma und ohne Punkt, z. B. `0,00`, lehnt Werte mit Punkt
+  jetzt ab: `1.234` wurde als 1,234 gelesen statt als 1234. Wer damit Werte wie `12.5` liest, nimmt das Format `0.00`;
+  bei Punkten zwischen Tausendern `#.##0,00`. `csv.output` und `runnel test --update` behalten ein einzelnes `\r`
+  im Text, statt es wegzulassen. In Zeitzonen, die um Mitternacht auf Sommerzeit umstellen (z. B.
+  `America/Santiago`), verrutscht ein Datum an diesem Tag nicht mehr auf den Vortag.
 - **Editor aus einer Hand, Teil 2:** Alle Menüs sehen gleich aus und lassen sich mit ↑ ↓, Pos1 und Ende bedienen;
   danach ist der Fokus wieder dort, wo er war. Der Explorer ist mit Tab ein einziger Halt, die Pfeiltasten gehen
   durch den Baum und öffnen und schließen Ordner. Tab bleibt im offenen Dialog, Enter in einem Eingabefeld von „Save
