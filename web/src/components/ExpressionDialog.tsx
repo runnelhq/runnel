@@ -7,6 +7,7 @@ import type { TryField } from "../tryit";
 import { ExpressionInput } from "./ExpressionInput";
 import { CloseIcon, LockIcon } from "./Icons";
 import { TryPanel, trialStatus, useTrial } from "./TryPanel";
+import { useReturnFocus } from "./returnFocus";
 
 /** An entry of the reference: what is shown and what a click inserts. */
 interface RefEntry {
@@ -96,6 +97,7 @@ export function ExpressionDialog(props: {
   onApply: (value: string) => void;
   onCancel: () => void;
 }) {
+  useReturnFocus();
   const [text, setText] = useState(props.value);
   const [query, setQuery] = useState("");
   const view = useRef<EditorView | null>(null);

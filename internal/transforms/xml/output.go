@@ -424,8 +424,10 @@ func scalarText(v any) (string, error) {
 	default:
 		s = fmt.Sprint(x)
 	}
-	for _, r := range s {
-		if r == utf8.RuneError || (r < 0x20 && r != '\t' && r != '\n' && r != '\r') {
+	for i, r := range s {
+		// RuneError is also a correctly encoded U+FFFD ("�"), which XML can hold; only an invalid byte (size 1) cannot.
+		invalid := r == utf8.RuneError && !strings.HasPrefix(s[i:], "\uFFFD")
+		if invalid || (r < 0x20 && r != '\t' && r != '\n' && r != '\r') {
 			return "", fmt.Errorf("the text contains the character %U, which XML cannot hold", r)
 		}
 	}

@@ -245,8 +245,7 @@ func (t *streamLookup) key(r record.Record, name func(streamLookupKey) string) (
 		if v == nil {
 			return "", false
 		}
-		b.WriteString(expr.Format(v))
-		b.WriteByte(0)
+		writeKeyPart(&b, expr.Format(v))
 	}
 	return b.String(), true
 }

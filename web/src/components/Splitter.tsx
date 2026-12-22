@@ -126,9 +126,12 @@ export function ResizeHandle(props: {
       body.userSelect = before.userSelect;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    // A cancelled pointer (touch taken over by the browser, pen out of range) ends the drag too.
+    window.addEventListener("pointercancel", up);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.shiftKey ? 64 : 16;

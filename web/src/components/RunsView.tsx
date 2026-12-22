@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "../run";
 import type { RunStatus } from "../runtypes";
 import type { TriggerInfo } from "../forms";
@@ -59,8 +59,11 @@ export function RunsView(props: {
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const { onSummary, active, tick } = props;
 
+  // Counts the first pages: an older page asked for before belongs to another list.
+  const listGen = useRef(0);
   // The first page, again when the filter changes or a run starts or ends.
   useEffect(() => {
+    listGen.current++;
     let live = true;
     fetchRuns(filter).then(
       (list) => {
@@ -100,12 +103,14 @@ export function RunsView(props: {
   const loadOlder = () => {
     const last = runs?.[runs.length - 1];
     if (!last) return;
+    const gen = listGen.current;
     fetchRuns(filter, last.id).then(
       (list) => {
+        if (gen !== listGen.current) return;
         setRuns((r) => [...(r ?? []), ...list.filter((x) => !r?.some((y) => y.id === x.id))]);
         setMore(list.length === runsPage);
       },
-      (err: unknown) => setError(err instanceof Error ? err.message : String(err)),
+      (err: unknown) => gen === listGen.current && setError(err instanceof Error ? err.message : String(err)),
     );
   };
 

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 
@@ -24,7 +23,18 @@ func Error(w http.ResponseWriter, status int, msg string) {
 	JSON(w, status, Body{Error: msg})
 }
 
-// Err maps an error to a response; errors from Errorf and Coded carry their status.
+// InternalMessage answers an unexpected error: its text (paths, system messages) stays
+// in the server log.
+const InternalMessage = "internal error; the details are in the server log"
+
+// ErrorLogger is a ResponseWriter of the server that writes the details of unexpected
+// errors to the server log.
+type ErrorLogger interface {
+	LogError(err error)
+}
+
+// Err maps an error to a response; errors from Errorf and Coded carry their status. Other
+// errors answer 500 with InternalMessage; their text goes to the log of w (ErrorLogger).
 func Err(w http.ResponseWriter, err error) {
 	if he, ok := errors.AsType[*statusError](err); ok {
 		JSON(w, he.status, Body{Error: he.msg, Code: he.code})
@@ -34,7 +44,10 @@ func Err(w http.ResponseWriter, err error) {
 	case errors.Is(err, os.ErrNotExist):
 		Error(w, http.StatusNotFound, "file not found")
 	default:
-		Error(w, http.StatusInternalServerError, err.Error())
+		if l, ok := w.(ErrorLogger); ok {
+			l.LogError(err)
+		}
+		Error(w, http.StatusInternalServerError, InternalMessage)
 	}
 }
 
@@ -57,11 +70,19 @@ func Coded(status int, code, msg string) error {
 	return &statusError{status: status, code: code, msg: msg}
 }
 
-// DecodeSmall reads a small JSON request; on an error it answers 400 and returns false.
+// MaxSmall is the largest body DecodeSmall reads.
+const MaxSmall = 64 << 10
+
+// DecodeSmall reads a small JSON request; on an error it answers 400 (413 beyond MaxSmall)
+// and returns false.
 func DecodeSmall(w http.ResponseWriter, r *http.Request, v any) bool {
-	dec := json.NewDecoder(io.LimitReader(r.Body, 64*1024))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxSmall))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			Error(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("request body too large (at most %d KiB)", MaxSmall>>10))
+			return false
+		}
 		Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
 		return false
 	}

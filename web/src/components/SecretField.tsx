@@ -4,6 +4,7 @@ import { fetchVersion } from "../api";
 import { changeSecret, openFile, openSecretsOverview, reloadSecrets, useSecrets, type SecretInfo, type SecretState, type SecretsInfo } from "../reference";
 import { Dialog } from "./Dialog";
 import { ChevronIcon, ChevronUpIcon, KeyIcon, LockIcon, ReloadIcon, SearchIcon, ServiceStoreIcon, TrashIcon } from "./Icons";
+import { useReturnFocus } from "./returnFocus";
 
 /**
  * A field of format runnel-secret (mockups S39b and S39f): a reference ${secret:…} shows
@@ -404,6 +405,7 @@ export function useSecretActions(info: SecretsInfo | null): SecretActions {
  * is allowed, line breaks are kept. An error stays in the dialog with the value in the field.
  */
 function SetSecretDialog(props: { env: string; secret: SecretInfo; replace: boolean; service: boolean; onClose: () => void }) {
+  useReturnFocus();
   const { secret, env } = props;
   const [value, setValue] = useState("");
   const [pasted, setPasted] = useState(false);

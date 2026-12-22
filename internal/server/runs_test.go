@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/transforms"
 	"github.com/runnelhq/runnel/internal/triggers"
 )
@@ -288,6 +290,30 @@ func TestEventsPingsDoNotPileUp(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+}
+
+// An unexpected error answers with a general message; its details go to the server log
+// with the request, and event streams can still flush through the wrapped writer.
+func TestGuardLogsInternalErrors(t *testing.T) {
+	var logged []string
+	h := guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/flush" {
+			if err := http.NewResponseController(w).Flush(); err != nil {
+				t.Errorf("flush: %v", err)
+			}
+			return
+		}
+		reply.Err(w, errors.New("open /home/someone/project/x: permission denied"))
+	}), func(m string) { logged = append(logged, m) })
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/v1/x", nil))
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "someone") || !strings.Contains(rec.Body.String(), reply.InternalMessage) {
+		t.Errorf("answer %d %s", rec.Code, rec.Body.String())
+	}
+	if len(logged) != 1 || logged[0] != "GET /api/v1/x: open /home/someone/project/x: permission denied" {
+		t.Errorf("logged %q", logged)
+	}
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://127.0.0.1/flush", nil))
 }
 
 func TestEventsResetAndShutdown(t *testing.T) {

@@ -180,7 +180,8 @@ function ConnectionField(props: {
   value: unknown;
   onChange: (value: string | null) => void;
 }) {
-  const all = useConnections();
+  // Again when files of the project change, e.g. a new connection.
+  const all = useConnections(useProjectFiles());
   const connectionTypes = useConnectionTypes();
   const types = props.schema["x-runnel-connection"] ?? [];
   const fitting = (all ?? []).filter((c) => types.length === 0 || types.includes(c.type));

@@ -5,6 +5,7 @@ import { TemplatePreview } from "./TemplatePreview";
 import { TemplateSetup, type NameCheck } from "./TemplateSetup";
 import { btn, CatalogState, CreateSummary, Empty, ListLoading, OfflineBanner, primaryBtn, TemplateListPane } from "./TemplateParts";
 import { shownTemplates, type Filter } from "./list";
+import { useReturnFocus } from "../returnFocus";
 
 /** A template being loaded, loaded, or why it cannot be. */
 type Loaded = { id: string; template?: TemplateDetail; error?: string };
@@ -21,6 +22,7 @@ export function TemplatesDialog(props: {
   /** Whether a path exists in the project ("new folder" in the preview). */
   exists: (path: string) => boolean;
 }) {
+  useReturnFocus();
   const [list, setList] = useState<TemplateList | null>(null);
   const [listError, setListError] = useState(false);
   const [query, setQuery] = useState("");

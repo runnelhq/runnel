@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { useReturnFocus } from "./returnFocus";
 
 export interface DialogAction {
   label: ReactNode;
@@ -25,6 +26,7 @@ export function Dialog(props: {
   /** A short hint left of the buttons, e.g. why Create is not possible yet. */
   note?: ReactNode;
 }) {
+  useReturnFocus();
   const ref = useRef<HTMLDivElement>(null);
   const cancel = useRef(props.onCancel);
   cancel.current = props.onCancel;

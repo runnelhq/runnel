@@ -244,7 +244,8 @@ export function useRun(path: string) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ path, environment: settings.environment || undefined, params }),
       });
-      const body = (await res.json()) as { id?: string; environment?: string; error?: string; problems?: Problem[] };
+      // A body that is no JSON (e.g. a proxy in between) gives the status instead of a parse error.
+      const body = (await res.json().catch(() => ({}))) as { id?: string; environment?: string; error?: string; problems?: Problem[] };
       if (!res.ok || !body.id) {
         throw new StartError(body.error ?? `${res.status} ${res.statusText}`, res.status, body.problems);
       }
