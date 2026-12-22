@@ -9,6 +9,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Reihenfolge der Datensätze zugesagt:** Auf einem Weg ohne zusammengeführte Links und ohne `copies` bleiben die
+  Datensätze einer Pipeline in ihrer Reihenfolge, auch in jedem Zweig nach einer Verzweigung. So war es schon bisher;
+  jetzt ist es dokumentiert und durch einen Test abgesichert.
 - **`record` im Editor:** Beim Zeigen auf `record.<name>` nennt der Editor Typ und Herkunft des Felds (z. B.
   „record.amount: float – from rows“). `record` ist nur dort hervorgehoben und wird nur dort vorgeschlagen, wo
   Datensätze ankommen; im Pfad der Ausgabe-Transforms und in `core.constant`, die einmal je Lauf ausgewertet werden,
