@@ -58,6 +58,9 @@ export function useDocument(
   const docRef = useRef<Doc | null>(null);
   docRef.current = doc;
 
+  // Key of the field changed last: further changes of it are one undo step (decision for mockup E7).
+  const lastField = useRef<string | null>(null);
+
   const load = useCallback((force = false) => {
     let cancelled = false;
     fetchFile(path).then(
@@ -77,6 +80,7 @@ export function useDocument(
         keepFailed([]);
         setUndo([]);
         setRedo([]);
+        lastField.current = null; // the next change of the same field is an undo step of its own
       },
       (err: unknown) =>
         !cancelled &&
@@ -99,8 +103,6 @@ export function useDocument(
 
   useEffect(() => onDirty(path, dirty), [path, dirty, onDirty]);
 
-  // Key of the field changed last: further changes of it are one undo step (decision for mockup E7).
-  const lastField = useRef<string | null>(null);
   const setText = useCallback((next: string, history: History) => {
     const current = docRef.current;
     if (!current || current.text === next) return;

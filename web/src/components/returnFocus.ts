@@ -32,6 +32,9 @@ export function useReturnFocus(): Element | null {
   return opener;
 }
 
+/** Whether a modal dialog is open: the keys belong to it, not to the page behind it. */
+export const modalOpen = () => document.querySelector('[aria-modal="true"]') !== null;
+
 const focusable =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]';
 

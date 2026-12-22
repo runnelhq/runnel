@@ -7,7 +7,7 @@ import type { TryField } from "../tryit";
 import { ExpressionInput } from "./ExpressionInput";
 import { LockIcon } from "./Icons";
 import { TryPanel, trialStatus, useTrial } from "./TryPanel";
-import { useReturnFocus } from "./returnFocus";
+import { keepFocusInDialog, useReturnFocus } from "./returnFocus";
 import { CloseButton } from "./CloseButton";
 
 /** An entry of the reference: what is shown and what a click inserts. */
@@ -143,6 +143,7 @@ export function ExpressionDialog(props: {
   // Ctrl+Enter applies (also from the search field). No key reaches the page behind the
   // dialog (Ctrl+S, F5, Delete …).
   const onKeyDown = (e: KeyboardEvent) => {
+    keepFocusInDialog(e.nativeEvent); // its listener on the window does not see the key either
     e.stopPropagation();
     // Saving waits until the dialog is closed; the browser must not save the page either.
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") e.preventDefault();

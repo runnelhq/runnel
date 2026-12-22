@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { modalOpen } from "../components/returnFocus";
 import type { Entry } from "../files";
 import { runsTab } from "../runs";
 import { loadRecent, rememberRecent } from "../search";
@@ -26,7 +27,7 @@ export function useShellKeys(keys: {
   maximize: () => void;
 }) {
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (document.querySelector('[aria-modal="true"]')) return;
+    if (modalOpen()) return;
     if (matches(e, "quickOpen")) keys.quickOpen();
     else if (matches(e, "searchProject")) keys.search();
     else if (matchesChord(e, "F4")) keys.step(1);

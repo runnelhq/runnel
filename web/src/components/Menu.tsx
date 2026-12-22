@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type MouseEventHandler, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type MouseEventHandler, type ReactNode } from "react";
 import { rememberOpener, useReturnFocus } from "./returnFocus";
 
 const entries = '[role^="menuitem"]:not([disabled])';
@@ -27,6 +27,10 @@ export function Menu(props: {
     rememberOpener(ref.current, opener);
     ref.current.querySelector<HTMLElement>(entries)?.focus({ preventScroll: true });
   }, [ref, opener]);
+  // Also after its content changed, e.g. the actions of "Insert step…".
+  useLayoutEffect(() => {
+    if (ref.current) keepInside(ref.current);
+  });
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // The link menu lies inside its link for React: the canvas must not take these keys as its own.
     if (e.key === "Escape" || e.key === "Enter" || e.key === " ") e.stopPropagation();
@@ -55,6 +59,35 @@ export function Menu(props: {
       {props.children}
     </div>
   );
+}
+
+/** The space between a menu and the edge of the window or the canvas. */
+const margin = 8;
+
+/** How far a menu from start to end (px) moves to stay between min and max; its start wins if it is too long. */
+export function shiftInside(start: number, end: number, min: number, max: number): number {
+  return Math.max(Math.min(0, max - end), min - start);
+}
+
+/** Moves a menu that would be cut off at the edge of the window or of the canvas; a longer one scrolls. */
+function keepInside(menu: HTMLElement) {
+  menu.style.translate = "";
+  menu.style.maxHeight = "";
+  menu.style.overflowY = "";
+  const clip = menu.closest("[data-menu-bounds]")?.getBoundingClientRect();
+  const min = { x: Math.max(0, clip?.left ?? 0) + margin, y: Math.max(0, clip?.top ?? 0) + margin };
+  const max = { x: Math.min(window.innerWidth, clip?.right ?? Infinity) - margin, y: Math.min(window.innerHeight, clip?.bottom ?? Infinity) - margin };
+  let box = menu.getBoundingClientRect();
+  if (box.width === 0 || max.y <= min.y) return;
+  const zoom = box.width / menu.offsetWidth; // the link menu is drawn in the zoom of the canvas
+  if (box.height > max.y - min.y) {
+    menu.style.maxHeight = `${(max.y - min.y) / zoom}px`;
+    menu.style.overflowY = "auto";
+    box = menu.getBoundingClientRect();
+  }
+  const x = shiftInside(box.left, box.right, min.x, max.x) / zoom;
+  const y = shiftInside(box.top, box.bottom, min.y, max.y) / zoom;
+  if (x !== 0 || y !== 0) menu.style.translate = `${x}px ${y}px`;
 }
 
 /** The entry a key goes to from entry at (-1: none) of count, round the ends; null for other keys. */

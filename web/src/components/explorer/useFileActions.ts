@@ -39,6 +39,12 @@ export function useFileActions(p: {
   const [editing, setEditing] = useState<Editing | null>(null);
   // The name typed for a new file, kept when its row moves (see NameRow).
   const typed = useRef<string | null>(null);
+  // The row that gets the focus after its name was typed (Node.tsx).
+  const refocus = useRef<string | null>(null);
+  const escape = () => {
+    refocus.current = !editing ? null : "rename" in editing ? editing.rename.path : editing.dir;
+    setEditing(null);
+  };
   const [deleting, setDeleting] = useState<{ entry: Entry; refs: Reference[] | null } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [moveTo, setMoveTo] = useState<Entry | null>(null);
@@ -96,6 +102,7 @@ export function useFileActions(p: {
       const dir = from.includes("/") ? from.slice(0, from.lastIndexOf("/") + 1) : "";
       const to = dir + name + (editing.rename.type === "file" ? suffixOf(from) : "");
       if (to === from) {
+        refocus.current = from;
         setEditing(null);
         return null;
       }
@@ -108,6 +115,7 @@ export function useFileActions(p: {
       if (exists(to) && to.toLowerCase() !== from.toLowerCase()) return `${to} already exists`;
       const other = sameName(to, from);
       if (other) return `A ${blockKindOf(to)} named ${blockName(to)} already exists: ${other}`;
+      refocus.current = from;
       setEditing(null);
       void startMove(from, to, true);
       return null;
@@ -179,6 +187,7 @@ export function useFileActions(p: {
       const res = await renamePath(from, to, refs.map((r) => ({ file: r.file, line: r.line })));
       // the moved entry stays visible: the folders it moved into open
       for (let d = parentOf(to); d; d = parentOf(d)) folders.setOpen(d, true);
+      refocus.current = to;
       onReload();
       changes.onRenamed(from, to);
       if (res.updated.length > 0) changes.onChanged(res.updated);
@@ -224,5 +233,5 @@ export function useFileActions(p: {
     setMenu({ x: e.type === "contextmenu" ? e.clientX : r.left, y: e.type === "contextmenu" ? e.clientY : r.bottom + 4, entry });
   };
 
-  return { menu, setMenu, openMenu, editing, setEditing, typed, deleting, setDeleting, problem, setProblem, moveTo, setMoveTo, moving, setMoving, newConnection, setNewConnection, newTrigger, setNewTrigger, fromTemplate, setFromTemplate, exists, sameName, startCreate, submit, hasUnsaved, startRename, createdTemplate, createProject, startMoveTo, startMove, move, startDelete, confirmDelete };
+  return { refocus, escape, menu, setMenu, openMenu, editing, setEditing, typed, deleting, setDeleting, problem, setProblem, moveTo, setMoveTo, moving, setMoving, newConnection, setNewConnection, newTrigger, setNewTrigger, fromTemplate, setFromTemplate, exists, sameName, startCreate, submit, hasUnsaved, startRename, createdTemplate, createProject, startMoveTo, startMove, move, startDelete, confirmDelete };
 }

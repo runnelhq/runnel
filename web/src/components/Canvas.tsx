@@ -20,6 +20,7 @@ import { useKeepMiddle } from "./canvas/useKeepMiddle";
 import { useLinkCard } from "./canvas/useLinkCard";
 import { usePaletteDrop } from "./canvas/usePaletteDrop";
 import { useSelection } from "./canvas/useSelection";
+import { modalOpen } from "./returnFocus";
 import { useProjectFiles } from "../files";
 import { CanvasFile, mappedFile, openMapped, type ExecutorOutput } from "../mapping";
 
@@ -315,6 +316,7 @@ function Graph(props: CanvasProps) {
   return (
     <div
       ref={container}
+      data-menu-bounds=""
       className="runnel-canvas @container relative min-h-0 flex-1"
       data-testid="canvas"
       onMouseMove={(e) => {
@@ -338,6 +340,8 @@ function Graph(props: CanvasProps) {
         onEdgesChange={onEdgesChange}
         onSelectionChange={onSelectionChange}
         onNodeDragStop={onNodeDragStop}
+        // Delete and Backspace in a dialog must not reach the selected steps behind it.
+        onBeforeDelete={() => Promise.resolve(!modalOpen())}
         onDelete={({ nodes: ns, edges: es }) => {
           const ids = new Set(ns.map((n) => n.id));
           // Links of deleted actions are removed with them.

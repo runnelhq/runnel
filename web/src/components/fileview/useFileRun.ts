@@ -41,7 +41,11 @@ export function useFileRun(opts: {
   const { path, epoch, active, graph, graphKind, project, schemas, selection, setSelection, showRun, onRun, docRef, settle, setBottomTab, setEditError, endPreview } = opts;
   // Running (mockup E8): Run uses the remembered values; the dialog opens on the first run of a
   // workflow with parameters or several environments, or via the arrow. Unsaved changes are asked about.
-  const { run, start: startRun, cancel: cancelRun, show: showHistoryRun, hide: hideRun } = useRun(path);
+  const { run, start: startRun, cancel, show: showHistoryRun, hide: hideRun } = useRun(path, active);
+  const cancelRun = useCallback(
+    () => cancel().catch((err: unknown) => setEditError(`Could not cancel the run: ${err instanceof Error ? err.message : String(err)}`)),
+    [cancel, setEditError],
+  );
   const [runDialog, setRunDialog] = useState(false);
   const [unsavedAsk, setUnsavedAsk] = useState<null | { dialog: boolean }>(null);
   const running = run?.status === "running";
@@ -145,10 +149,16 @@ export function useFileRun(opts: {
     [setSelection, setBottomTab],
   );
 
+  // From the click on Run until the run is shown: a second click or F5 meanwhile must not start another run.
+  const starting = useRef(false);
+  useEffect(() => {
+    starting.current = false;
+  }, [run]);
   const doRun = useCallback(
     async (settings: RunSettings) => {
       const wf = graph;
-      if (!wf) return;
+      if (!wf || starting.current) return;
+      starting.current = true;
       try {
         await startRun(settings, wf);
         // A run ends the data preview: the canvas shows the counts of the run, not those
@@ -157,6 +167,7 @@ export function useFileRun(opts: {
         setBottomTab("log"); // the log opens when a run starts and follows it (mockup E8)
         setEditError(null);
       } catch (err) {
+        starting.current = false;
         const msg = err instanceof Error ? err.message : String(err);
         setEditError(`Could not start the run: ${msg}`);
         if (err instanceof StartError && err.problems.length > 0) setBottomTab("problems");

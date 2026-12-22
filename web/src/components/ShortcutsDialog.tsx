@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { groups, isMac, matches, shortcuts, shownChords, shownKeys, typing, type Shortcut, type ShortcutGroup } from "../shortcuts";
 import { SearchIcon } from "./Icons";
-import { useReturnFocus } from "./returnFocus";
+import { modalOpen, useReturnFocus } from "./returnFocus";
 import { CloseButton } from "./CloseButton";
 
 /**
@@ -169,7 +169,7 @@ export function useShortcutsKey(open: () => void) {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !matches(e, "shortcuts")) return;
       if (e.key === "?" && typing(e.target)) return;
-      if (document.querySelector('[aria-modal="true"]')) return; // not over another dialog
+      if (modalOpen()) return; // not over another dialog
       e.preventDefault();
       latest.current();
     };

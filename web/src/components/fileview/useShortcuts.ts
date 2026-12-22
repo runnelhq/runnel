@@ -9,6 +9,7 @@ import type { GraphKind, Workflow } from "../../workflow";
 import type { Selection } from "../Canvas";
 import type { HelpTarget } from "../HelpPanel";
 import type { View } from "./types";
+import { modalOpen } from "../returnFocus";
 
 /**
  * Keyboard shortcuts of the active tab: Ctrl+S, Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z, F5 (run), Ctrl+. (cancel),
@@ -36,6 +37,13 @@ export function useShortcuts(opts: {
   useEffect(() => {
     if (!active || !editsText) return;
     const onKey = (e: KeyboardEvent) => {
+      if (modalOpen()) {
+        // The browser must not reload or save the page either.
+        if (matches(e, "run") || matches(e, "runDialog") || matches(e, "save")) e.preventDefault();
+        return;
+      }
+      // Holding F5 starts one run, not one after the other.
+      if (e.repeat && (matches(e, "run") || matches(e, "runDialog"))) return e.preventDefault();
       if (isGraph && (matches(e, "run") || matches(e, "runDialog"))) {
         e.preventDefault(); // instead of reloading the page
         requestRun(e.shiftKey);
@@ -78,6 +86,7 @@ export function useShortcuts(opts: {
   useEffect(() => {
     if (!active || !canvasEdit) return;
     const onPaste = (e: ClipboardEvent) => {
+      if (modalOpen()) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
       e.preventDefault();
@@ -119,6 +128,10 @@ export function useHelp(opts: {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      if (modalOpen()) {
+        if (matches(e, "help")) e.preventDefault(); // instead of the help of the browser
+        return;
+      }
       const s = f1State.current;
       // F12 on a selected composite action opens the file that defines it (mockup E44a), on a mapping its pipeline (S56b).
       if (matches(e, "openDefinition")) {
