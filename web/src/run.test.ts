@@ -166,6 +166,17 @@ test("a run started for a tab in the background is followed once the tab is acti
   expect(stream().url).toContain("since=0");
 });
 
+test("a tab closed while its run starts opens no stream", async () => {
+  const { runs, io, streams } = setup();
+  const answer = later<Response>();
+  io.post.mockReturnValueOnce(answer.promise);
+  const start = runs.start({ environment: "", params: {} }, workflow);
+  runs.close();
+  answer.resolve(json(202, { id: "1" }));
+  expect(await start).toBe("1");
+  expect(streams).toHaveLength(0);
+});
+
 test("a run that ended is not followed again", async () => {
   const { runs, stream, streams } = await started();
   stream().send("run.finished", { status: "succeeded" });
@@ -197,6 +208,16 @@ test("after lost events, the server is asked until the run has ended", async () 
   expect(now()).toMatchObject({ status: "failed", error: "crash" });
   await vi.advanceTimersByTimeAsync(10 * askAgain);
   expect(io.fetchRun).toHaveBeenCalledTimes(2);
+});
+
+test("events lost several times do not multiply the questions", async () => {
+  const { io, stream } = await started();
+  io.fetchRun.mockResolvedValue(stored({ status: "running" }));
+  for (let i = 0; i < 5; i++) stream().send("reset");
+  await settled();
+  io.fetchRun.mockClear();
+  await vi.advanceTimersByTimeAsync(3 * askAgain);
+  expect(io.fetchRun).toHaveBeenCalledTimes(3);
 });
 
 test("after lost events, the end of the run fetches what is missing", async () => {

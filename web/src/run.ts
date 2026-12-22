@@ -273,6 +273,7 @@ export function createRun(path: string, io: RunIO, onChange: (run: RunView | nul
     const es = io.openEvents(`${apiBase}/events?run=${encodeURIComponent(f.id)}&since=${f.last}`);
     source = es;
     const current = () => followed === f && !f.ended;
+    let again: ReturnType<typeof setTimeout> | undefined;
     const end = () => {
       f.ended = true;
       if (source === es) es.close();
@@ -283,7 +284,9 @@ export function createRun(path: string, io: RunIO, onChange: (run: RunView | nul
           if (followed !== f || (f.ended && !f.gap)) return;
           if (d.status === "running") {
             // After a crash of the server, the run history names the run failed only after a while.
-            if (f.gap && es.readyState !== closed) setTimeout(() => es.readyState !== closed && void ask(), askAgain);
+            // Only one question waits, however often events were lost.
+            clearTimeout(again);
+            if (f.gap && es.readyState !== closed) again = setTimeout(() => es.readyState !== closed && void ask(), askAgain);
             return;
           }
           f.gap = false;
@@ -356,7 +359,11 @@ export function createRun(path: string, io: RunIO, onChange: (run: RunView | nul
       active = now;
       if (active && followed && !followed.ended) connect(followed);
     },
-    close: () => source?.close(),
+    /** For a tab that is closed or no longer active; a run that is just starting opens no stream either. */
+    close() {
+      active = false;
+      source?.close();
+    },
 
     async start(settings: RunSettings, workflow: Workflow): Promise<string> {
       const params = Object.fromEntries(Object.entries(settings.params).filter(([, v]) => v !== ""));

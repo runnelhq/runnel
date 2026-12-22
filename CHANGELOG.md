@@ -221,6 +221,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Editor, Läufe verfolgen:** Schließt man einen Tab, während sein Lauf gerade startet, bleibt keine Verbindung zum
+  Server mehr offen; mehrere davon konnten den Editor blockieren. Gehen Ereignisse eines Laufs mehrfach verloren, fragt
+  der Editor den Server weiterhin nur alle zehn Sekunden nach dem Stand.
 - **Editor, Neuladen nach einer Unterbrechung:** Was man eingibt oder speichert, während der Editor eine Datei nach
   dem Verbinden neu lädt, geht nicht mehr verloren: weder wenn das Laden scheitert noch wenn die Antwort älter ist als
   das Speichern. Eine Änderung von außen überschreibt er dabei nicht mehr still, sondern meldet den Konflikt.
