@@ -964,13 +964,21 @@ type Transform interface {
 ```
 
 - **Mehrere Eingänge** eines Transforms werden zu einem Strom gemischt (Reihenfolge zwischen den Zweigen nicht
-  festgelegt); **mehrere Ausgänge** bekommen jeden Record (`copy`), ab dem zweiten als Kopie, damit Zweige sich nicht
-  gegenseitig verändern. Mit `distribution: roundRobin` (bis R5b `distribute`) bekommen die Daten-Links die Records reihum (Fehler-Links
+  festgelegt); **mehrere Ausgänge** bekommen jeden Record (`copy`), alle außer dem letzten als Kopie, damit Zweige sich
+  nicht gegenseitig verändern. Mit `distribution: roundRobin` (bis R5b `distribute`) bekommen die Daten-Links die Records reihum (Fehler-Links
   und `EmitTo` bleiben davon unberührt).
 - **Kopien** (`copies: n`): n Goroutinen mit je einer eigenen Instanz des Transforms lesen aus demselben Eingang und
   schreiben in dieselben Links; die Reihenfolge der Records ist danach nicht mehr festgelegt. Zähler und Ereignisse
   gelten für den Transform als Ganzes, Log-Meldungen schreibt jede Kopie selbst. Schlägt eine Kopie fehl, bricht die
   Pipeline ab. Erlaubt nur, wo die Definition es zulässt (`Parallel`).
+- **Reihenfolge** (Zusage): Alle Transforms arbeiten gleichzeitig, aber jeder Link ist eine Warteschlange. Auf einem Weg
+  ohne zusammengeführte Links und ohne `copies` kommen die Records deshalb in der Reihenfolge an, in der sie
+  weitergegeben wurden – auch in jedem Zweig nach einer Verzweigung, nach `core.filter` und `core.switch` und mit
+  `distribution: roundRobin` je Link. **Nicht festgelegt** ist sie nach dem Zusammenführen mehrerer Links in einen
+  Transform (innerhalb eines Zweigs bleibt sie) und nach einem Transform mit `copies`. Transforms wie `core.sort` und
+  `core.group-by` legen ihre Reihenfolge selbst fest; Transforms aus Plugins bestimmen, was sie ausgeben. Wer die
+  ursprüngliche Reihenfolge nach dem Zusammenführen braucht, nummeriert davor mit `core.sequence` und sortiert danach
+  mit `core.sort`.
 - Batches zu 500 Records, Puffer je Link 10.000 Records; je Pipeline änderbar mit `settings.batchSize` und
   `settings.bufferSize` (S17c).
 - Hört ein Transform vor dem Ende seiner Eingabe auf zu lesen, verwirft die Engine den Rest, damit die Transforms davor
