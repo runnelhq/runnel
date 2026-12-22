@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import { apiBase } from "./api";
 import { APIError } from "./files";
-import { fetchRun, type RunDetail } from "./runs";
+import type { RunDetail } from "./runs";
 import type { ActionStatus, Counts, LogLine, MappingRun, RunStatus } from "./runtypes";
 import type { Problem, Workflow } from "./workflow";
 
@@ -203,7 +202,7 @@ export function storedRun(d: RunDetail, signature: string, history?: RunView["hi
 }
 
 /** How long to wait before the server is asked again for a run whose events were lost. */
-const askAgain = 10_000;
+export const askAgain = 10_000;
 
 /** The run a tab follows. */
 interface Followed {
@@ -219,45 +218,83 @@ interface Followed {
   ended: boolean;
 }
 
-/**
- * useRun starts runs of a workflow or pipeline file and follows the last one via the event stream
- * (filtered by run, from its first event on). Only the active tab keeps its stream open: a browser
- * allows six connections to the server, and further tabs with a run would block every other request.
- */
-export function useRun(path: string, active: boolean) {
-  const [run, setRun] = useState<RunView | null>(null);
-  const source = useRef<EventSource | null>(null);
-  const followed = useRef<Followed | null>(null);
-  const activeRef = useRef(active);
+/** The part of EventSource a followed run needs. */
+export type EventStream = Pick<EventSource, "readyState" | "onopen" | "addEventListener" | "close">;
+/** EventSource.CLOSED, also where there is no EventSource (unit tests). */
+const closed = 2;
 
-  // Every event adds its lines to the log (oldest lines are dropped beyond maxLogLines).
-  const connect = useCallback((f: Followed) => {
-    source.current?.close();
-    const es = new EventSource(`${apiBase}/events?run=${encodeURIComponent(f.id)}&since=${f.last}`);
-    source.current = es;
-    const current = () => followed.current === f && !f.ended;
+/** What following a run needs of the server. */
+export interface RunIO {
+  openEvents: (url: string) => EventStream;
+  fetchRun: (id: string) => Promise<RunDetail>;
+  post: (url: string, body?: unknown) => Promise<Response>;
+}
+
+/** What a run changes with an event besides its log. */
+function applyEvent(r: RunView, ev: RunEvent): RunView {
+  const action = (a: Partial<ActionRun>): RunView => ({ ...r, actions: { ...r.actions, [ev.actionId!]: { ...r.actions[ev.actionId!], ...a } as ActionRun } });
+  switch (ev.kind) {
+    case "action.waiting":
+      return action({ status: "waiting" });
+    case "action.started":
+      return action({ status: "running", started: Date.parse(ev.time), durationMs: undefined, error: undefined });
+    case "action.finished": {
+      const next = action({ status: (ev.status as ActionStatus) ?? "succeeded", durationMs: ev.durationMs ?? 0, error: ev.error, counts: ev.counts, mapping: ev.mapping, finished: Date.parse(ev.time) });
+      if (!ev.linkRows) return next;
+      return { ...next, linkRows: { ...r.linkRows, ...Object.fromEntries(Object.entries(ev.linkRows).map(([k, v]) => [Number(k), v])) } };
+    }
+    case "action.skipped":
+      return action({ status: "skipped", reason: ev.message, finished: Date.parse(ev.time) });
+    case "run.finished":
+      return { ...r, status: (ev.status as RunStatus) ?? "succeeded", durationMs: ev.durationMs, error: ev.error, actions: endedActions(r.actions) };
+  }
+  return r;
+}
+
+const eventKinds = ["run.started", "log", "action.waiting", "action.started", "action.finished", "action.skipped", "run.finished"];
+
+/**
+ * Starts runs of a workflow or pipeline file and follows the last one via the event stream (filtered
+ * by run, from its first event on), without React: see useRun. onChange gets every new view of the run.
+ */
+export function createRun(path: string, io: RunIO, onChange: (run: RunView | null) => void) {
+  let run: RunView | null = null;
+  let source: EventStream | null = null;
+  let followed: Followed | null = null;
+  let active = false;
+  const set = (next: RunView | null) => {
+    if (next === run) return;
+    run = next;
+    onChange(run);
+  };
+
+  const connect = (f: Followed) => {
+    source?.close();
+    const es = io.openEvents(`${apiBase}/events?run=${encodeURIComponent(f.id)}&since=${f.last}`);
+    source = es;
+    const current = () => followed === f && !f.ended;
     const end = () => {
       f.ended = true;
-      if (source.current === es) es.close();
+      if (source === es) es.close();
     };
     const ask = (): Promise<void> =>
-      fetchRun(f.id).then(
+      io.fetchRun(f.id).then(
         (d) => {
-          if (followed.current !== f || (f.ended && !f.gap)) return;
+          if (followed !== f || (f.ended && !f.gap)) return;
           if (d.status === "running") {
             // After a crash of the server, the run history names the run failed only after a while.
-            if (f.gap && es.readyState !== EventSource.CLOSED) setTimeout(() => es.readyState !== EventSource.CLOSED && void ask(), askAgain);
+            if (f.gap && es.readyState !== closed) setTimeout(() => es.readyState !== closed && void ask(), askAgain);
             return;
           }
           f.gap = false;
           end();
-          setRun(storedRun(d, f.signature, f.history));
+          set(storedRun(d, f.signature, f.history));
         },
         (err: unknown) => {
           // Without a run history, a restarted server does not know the run; otherwise the next connection asks again.
           if (!current() || !(err instanceof APIError) || err.status !== 404) return;
           end();
-          setRun((r) => (r && r.id === f.id ? { ...r, status: "cancelled", error: "The server no longer knows this run. It was probably restarted.", actions: endedActions(r.actions) } : r));
+          if (run) set({ ...run, status: "cancelled", error: "The server no longer knows this run. It was probably restarted.", actions: endedActions(run.actions) });
         },
       );
     es.onopen = () => {
@@ -268,122 +305,89 @@ export function useRun(path: string, active: boolean) {
       f.gap = true;
       void ask();
     });
-    const update = (ev: RunEvent, change: (r: RunView) => RunView) =>
-      setRun((r) => {
-        if (!r || r.id !== f.id) return r;
-        const next = change(r);
-        const log = [...next.log, ...logLines(ev, next)];
-        return { ...next, log: log.length > maxLogLines ? log.slice(-maxLogLines) : log };
-      });
-    const action = (ev: RunEvent, a: Partial<ActionRun>) =>
-      update(ev, (r) => ({ ...r, actions: { ...r.actions, [ev.actionId!]: { ...r.actions[ev.actionId!], ...a } as ActionRun } }));
-    const on = (kind: string, handle: (ev: RunEvent) => void) =>
+    for (const kind of eventKinds) {
       es.addEventListener(kind, (e) => {
-        if (!current()) return;
+        if (!current() || !run) return;
         const m = e as MessageEvent<string>;
         if (m.lastEventId) f.last = m.lastEventId;
-        handle(JSON.parse(m.data) as RunEvent);
+        const ev = { ...(JSON.parse(m.data) as RunEvent), kind };
+        const next = applyEvent(run, ev);
+        // Every event adds its lines to the log (oldest lines are dropped beyond maxLogLines).
+        const log = [...next.log, ...logLines(ev, next)];
+        if (kind === "run.finished") end();
+        set({ ...next, log: log.length > maxLogLines ? log.slice(-maxLogLines) : log });
+        if (kind === "run.finished" && f.gap) void ask();
       });
-    on("run.started", (ev) => update(ev, (r) => r));
-    on("log", (ev) => update(ev, (r) => r));
-    on("action.waiting", (ev) => action(ev, { status: "waiting" }));
-    on("action.started", (ev) => action(ev, { status: "running", started: Date.parse(ev.time), durationMs: undefined, error: undefined }));
-    on("action.finished", (ev) => {
-      if (ev.linkRows) {
-        const rows = Object.fromEntries(Object.entries(ev.linkRows).map(([k, v]) => [Number(k), v]));
-        setRun((r) => (r && r.id === f.id ? { ...r, linkRows: { ...r.linkRows, ...rows } } : r));
-      }
-      action(ev, { status: (ev.status as ActionStatus) ?? "succeeded", durationMs: ev.durationMs ?? 0, error: ev.error, counts: ev.counts, mapping: ev.mapping, finished: Date.parse(ev.time) });
-    });
-    on("action.skipped", (ev) => action(ev, { status: "skipped", reason: ev.message, finished: Date.parse(ev.time) }));
-    on("run.finished", (ev) => {
-      end();
-      update(ev, (r) => ({ ...r, status: (ev.status as RunStatus) ?? "succeeded", durationMs: ev.durationMs, error: ev.error, actions: endedActions(r.actions) }));
-      if (f.gap) void ask();
-    });
-  }, []);
+    }
+  };
 
-  useEffect(() => {
-    activeRef.current = active;
-    const f = followed.current;
-    if (active && f && !f.ended) connect(f);
-    return () => source.current?.close();
-  }, [active, connect]);
+  const follow = (id: string, workflow: Workflow, meta: { environment: string; started: number; history?: RunView["history"] }) => {
+    const actions: Record<string, ActionRun> = {};
+    for (const a of workflow.actions ?? []) actions[a.id] = { status: "pending" };
+    const signature = structureSignature(workflow);
+    const f: Followed = { id, signature, history: meta.history, last: "0", opened: false, gap: false, ended: false };
+    followed = f;
+    set({
+      id,
+      kind: workflow.kind ?? "workflow",
+      workflow: workflow.name,
+      linkRows: {},
+      log: [],
+      environment: meta.environment,
+      status: "running",
+      started: meta.started,
+      actions,
+      signature,
+      history: meta.history,
+    });
+    if (active) connect(f);
+  };
 
-  const follow = useCallback(
-    (id: string, workflow: Workflow, meta: { environment: string; started: number; history?: RunView["history"] }) => {
-      const actions: Record<string, ActionRun> = {};
-      for (const a of workflow.actions ?? []) actions[a.id] = { status: "pending" };
-      const signature = structureSignature(workflow);
-      setRun({
-        id,
-        kind: workflow.kind ?? "workflow",
-        workflow: workflow.name,
-        linkRows: {},
-        log: [],
-        environment: meta.environment,
-        status: "running",
-        started: meta.started,
-        actions,
-        signature,
-        history: meta.history,
-      });
-      source.current?.close();
-      followed.current = { id, signature, history: meta.history, last: "0", opened: false, gap: false, ended: false };
-      if (activeRef.current) connect(followed.current);
+  /** Shows another run that is not followed, or none. */
+  const replace = (next: RunView | null) => {
+    source?.close();
+    followed = null;
+    set(next);
+  };
+
+  return {
+    /** Only the active tab keeps its stream open: a browser allows six connections to the server. */
+    setActive(now: boolean) {
+      active = now;
+      if (active && followed && !followed.ended) connect(followed);
     },
-    [connect],
-  );
+    close: () => source?.close(),
 
-  const start = useCallback(
-    async (settings: RunSettings, workflow: Workflow) => {
+    async start(settings: RunSettings, workflow: Workflow): Promise<string> {
       const params = Object.fromEntries(Object.entries(settings.params).filter(([, v]) => v !== ""));
-      const res = await fetch(`${apiBase}/runs`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path, environment: settings.environment || undefined, params }),
-      });
+      const res = await io.post(`${apiBase}/runs`, { path, environment: settings.environment || undefined, params });
       // A body that is no JSON (e.g. a proxy in between) gives the status instead of a parse error.
       const body = (await res.json().catch(() => ({}))) as { id?: string; environment?: string; error?: string; problems?: Problem[] };
       if (!res.ok || !body.id) {
         throw new StartError(body.error ?? `${res.status} ${res.statusText}`, res.status, body.problems);
       }
-      const id = body.id;
-      follow(id, workflow, { environment: body.environment ?? settings.environment, started: Date.now() });
-      return id;
+      follow(body.id, workflow, { environment: body.environment ?? settings.environment, started: Date.now() });
+      return body.id;
     },
-    [path, follow],
-  );
 
-  /** Shows a run of the run history (S26e2): an ended one as it is stored, a running one followed live. */
-  const show = useCallback(
-    (d: RunDetail, workflow: Workflow, mapping?: MappingOf) => {
+    /** Shows a run of the run history (S26e2): an ended one as it is stored, a running one followed live. */
+    show(d: RunDetail, workflow: Workflow, mapping?: MappingOf) {
       const history = { trigger: d.trigger, params: d.params, mapping };
-      if (d.status === "running") return follow(d.id, workflow, { environment: d.environment ?? "", started: Date.parse(d.startedAt), history });
-      source.current?.close();
-      followed.current = null;
-      setRun(storedRun(d, structureSignature(workflow), history));
+      if (d.status === "running") follow(d.id, workflow, { environment: d.environment ?? "", started: Date.parse(d.startedAt), history });
+      else replace(storedRun(d, structureSignature(workflow), history));
     },
-    [follow],
-  );
 
-  /** Hides the status of the run shown (× of a run from the history). */
-  const hide = useCallback(() => {
-    source.current?.close();
-    followed.current = null;
-    setRun(null);
-  }, []);
+    /** Hides the status of the run shown (× of a run from the history). */
+    hide: () => replace(null),
 
-
-  const cancel = useCallback(async () => {
-    if (!run || run.status !== "running") return;
-    const res = await fetch(`${apiBase}/runs/${encodeURIComponent(run.id)}/cancel`, { method: "POST" });
-    if (res.ok || res.status === 409) return; // 409: it has just finished
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(body.error ?? `${res.status} ${res.statusText}`);
-  }, [run]);
-
-  return { run, start, cancel, show, hide };
+    async cancel(): Promise<void> {
+      if (!run || run.status !== "running") return;
+      const res = await io.post(`${apiBase}/runs/${encodeURIComponent(run.id)}/cancel`);
+      if (res.ok || res.status === 409) return; // 409: it has just finished
+      const body = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(body.error ?? `${res.status} ${res.statusText}`);
+    },
+  };
 }
 
 /** "1.4 s", "2 min 5 s". */

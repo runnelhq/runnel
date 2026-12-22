@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { ProjectInfo } from "../../api";
 import { deriveLinks, fetchLinks, type LinkResults } from "../../links";
 import { mappingRunDetail } from "../../mapping";
-import { loadRunSettings, StartError, structureSignature, useRun, type MappingOf, type RunSettings, type RunView } from "../../run";
+import { loadRunSettings, StartError, structureSignature, type MappingOf, type RunSettings, type RunView } from "../../run";
+import { useRun } from "../../useRun";
 import { fetchRun } from "../../runs";
 import { fetchSteps } from "../../stepdata";
 import type { TrySource } from "../../tryit";
