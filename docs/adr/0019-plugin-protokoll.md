@@ -27,7 +27,7 @@ Erwogen wurden:
 
 | Variante | Bewertung |
 |---|---|
-| **`hashicorp/go-plugin`** (gRPC) | Bewährt (Terraform, Vault), binär und schnell, Prozessverwaltung inklusive. Aber: Lizenz MPL-2.0 (schwaches Copyleft, nicht MIT-artig, ADR 0004); unter Windows ein TCP-Port auf `127.0.0.1`, den andere lokale Prozesse erreichen (nur mit AutoMTLS geschützt); Plugins in anderen Sprachen brauchen gRPC, Protobuf, den Handshake und den Health-Service – das ist kein dünnes SDK mehr; Records nach ADR 0007 bräuchten ohnehin einen eigenen Protobuf-Werttyp; gRPC und Protobuf vergrößern `runnel.exe` deutlich |
+| **`hashicorp/go-plugin`** (gRPC) | Bewährt (Terraform, Vault), binär und schnell, Prozessverwaltung inklusive. Aber: Lizenz MPL-2.0 (schwaches Copyleft, nicht MIT-artig, ADR 0004; seit deren Nachtrag 2026-12-22 kein Hindernis mehr, die übrigen Gründe bleiben); unter Windows ein TCP-Port auf `127.0.0.1`, den andere lokale Prozesse erreichen (nur mit AutoMTLS geschützt); Plugins in anderen Sprachen brauchen gRPC, Protobuf, den Handshake und den Health-Service – das ist kein dünnes SDK mehr; Records nach ADR 0007 bräuchten ohnehin einen eigenen Protobuf-Werttyp; gRPC und Protobuf vergrößern `runnel.exe` deutlich |
 | **WebAssembly** (z. B. wazero) | Sandbox und ein Format für alle Sprachen. Aber: Bibliotheken mit nativem Code oder eigener Laufzeit (SAP NW RFC SDK, .NET-Treiber, ODBC) laufen darin nicht – gerade die sind der Grund für Plugins |
 | **HTTP-Server je Plugin** | Einfach zu testen, aber wieder ein Port je Plugin und eigene Absicherung |
 | **JSON-RPC 2.0 über stdin/stdout** | Keine Abhängigkeit, kein Port, in jeder Sprache mit Bordmitteln; dasselbe Grundgerüst wie MCP (S53, ADR 0012). Nachteil: JSON ist langsamer als ein Binärformat |

@@ -367,7 +367,7 @@ flowchart LR
 | Single-Binary ohne Runtime | ✅ nativ | ✅ (AOT mit Einschränkungen bei Reflection) | ❌ | ✅ |
 | Nebenläufigkeit für Pipelines | ✅ Goroutinen + Channels ideal | ✅ Channels/Tasks | ⚠️ Single-Thread | ✅ (komplexer) |
 | Windows-Dienst | ✅ `x/sys/windows/svc` | ✅ | ⚠️ | ✅ |
-| DB-Treiber ohne CGO | ✅ MSSQL, Postgres, Oracle, SQLite (MySQL: Treiber MPL-2.0, vorerst nicht, ADR 0022) | ✅ | ✅ | ⚠️ |
+| DB-Treiber ohne CGO | ✅ MSSQL, Postgres, MySQL, Oracle, SQLite | ✅ | ✅ | ⚠️ |
 | Entwicklungsgeschwindigkeit | ✅ hoch | ✅ hoch | ✅ hoch | ⚠️ mittel |
 | Cross-Compile Linux/macOS | ✅ trivial | ✅ | ⚠️ | ✅ |
 
@@ -398,7 +398,8 @@ im PR geprüft und in den `THIRD_PARTY_NOTICES` geführt (ADR 0004, ADR 0022).
 | SQL Server (seit S20c) | `microsoft/go-mssqldb` (inkl. Windows-Authentifizierung) |
 | PostgreSQL (seit S20c) | `jackc/pgx/v5` |
 | Oracle | `sijms/go-ora` (pure Go) |
-| ODBC (optional, Access, Legacy; auch MySQL/MariaDB bis auf Weiteres) | `alexbrainman/odbc` |
+| MySQL/MariaDB (geplant, S153) | `go-sql-driver/mysql` (MPL-2.0, unverändert genutzt) – Nachtrag 2026-12-22 zu [ADR 0022](adr/0022-connections-secrets.md) |
+| ODBC (optional, Access, Legacy) | `alexbrainman/odbc` |
 | Excel | Lesen mit eigenem Reader (`internal/xlsx`: `archive/zip`, `encoding/xml`, seit S67a), Schreiben mit `xuri/excelize/v2` (seit S67b) – [ADR 0024](adr/0024-excel-lesen-schreiben.md) |
 | CSV | `encoding/csv`, Kodierungen mit `golang.org/x/text` (Windows-1252, UTF-16) |
 | SFTP (seit S57a) | `pkg/sftp` v1.13.12 (BSD-2-Clause, mit `kr/fs`, BSD-3-Clause) + `golang.org/x/crypto/ssh` (BSD-3-Clause) |
