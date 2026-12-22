@@ -316,3 +316,45 @@ func TestPrune(t *testing.T) {
 		t.Errorf("again: %d %v", n, err)
 	}
 }
+
+// A file of runnel 1.0 gets the indexes and keeps its version, so 1.0 can still open it.
+func TestIndexesKeepVersion(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	s := open(t, dir)
+	for _, i := range indexes {
+		if _, err := s.db.Exec("DROP INDEX " + i.name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s = open(t, dir)
+	var version, n int
+	if err := s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 1 {
+		t.Errorf("version %d, %v", version, err)
+	}
+	if err := s.db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE name IN ('runs_trigger', 'runs_parent')").Scan(&n); err != nil || n != 2 {
+		t.Errorf("%d indexes, %v", n, err)
+	}
+}
+
+// Listing runs does not wait for another process that is writing.
+func TestFindWhileWriting(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	s, other := open(t, dir), open(t, dir)
+	err := other.Update(ctx, func(tx *Tx) error {
+		if err := tx.PutRun(ctx, Run{ID: "a", Path: "p", Kind: "workflow", Status: "running", Started: time.Now(), Data: []byte(`{}`)}); err != nil {
+			return err
+		}
+		short, cancel := context.WithTimeout(ctx, 2*time.Second) // less than busy_timeout
+		defer cancel()
+		_, err := s.Find(short, Filter{})
+		return err
+	})
+	if err != nil {
+		t.Error(err)
+	}
+}

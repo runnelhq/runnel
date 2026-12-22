@@ -79,7 +79,7 @@ func rest(dec *stdjson.Decoder, tok stdjson.Token, depth int) (any, error) {
 			if err != nil {
 				return nil, err
 			}
-			key := fmt.Sprint(k)
+			key, _ := k.(string) // the decoder only accepts texts as keys
 			if _, twice := m[key]; twice {
 				return nil, stopError{fmt.Errorf("the key %q appears twice in an object", key)}
 			}

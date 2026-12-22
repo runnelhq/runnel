@@ -247,7 +247,7 @@ func objectFrom(dec *stdjson.Decoder, tok stdjson.Token) (record.Record, error) 
 			if err != nil {
 				return record.Record{}, err
 			}
-			key := fmt.Sprint(k)
+			key, _ := k.(string) // the decoder only accepts texts as keys
 			v, err := next(dec, 1)
 			if _, stop := errors.AsType[stopError](err); stop {
 				return record.Record{}, err // a key twice in a nested object

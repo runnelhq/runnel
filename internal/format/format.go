@@ -169,6 +169,9 @@ func (c Codec) Format(v any) (string, error) {
 	case string:
 		return v, nil
 	case int64:
+		if !c.num.isSet() {
+			return strconv.FormatInt(v, 10), nil
+		}
 		return c.num.format(decimal.NewFromInt(v), false), nil
 	case decimal.Decimal:
 		return c.num.format(v, true), nil

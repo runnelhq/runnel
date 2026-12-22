@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -466,17 +467,72 @@ func DateParts(pattern string) ([]DatePart, error) {
 
 // FormatDate formats t with a pattern like "yyyy-MM-dd".
 func FormatDate(t time.Time, pattern string) (string, error) {
-	toks, err := tokens(pattern)
+	p, err := compileDatePattern(pattern)
 	if err != nil {
 		return "", err
 	}
+	b := make([]byte, 0, 64)
+	for _, tok := range p.tokens {
+		if tok.literal {
+			b = append(b, tok.text...)
+		} else {
+			b = t.AppendFormat(b, tok.text)
+		}
+	}
+	return string(b), nil
+}
+
+// datePattern is a pattern read once: its parts for FormatDate and, for ParseDate, the Go
+// layout or the reason why it cannot be read back. It is shared and never changed.
+type datePattern struct {
+	tokens    []dateToken
+	layout    string
+	layoutErr error
+}
+
+// maxDatePatterns limits the patterns kept: a project uses a few, but an expression can
+// build one from the data of each record.
+const maxDatePatterns = 256
+
+var compiledDates = struct {
+	sync.RWMutex
+	byPattern map[string]*datePattern
+}{byPattern: map[string]*datePattern{}}
+
+// compileDatePattern reads a pattern, or returns it from the last times: formatDate,
+// parseDate and the formats of fields use the same few patterns for each record.
+func compileDatePattern(pattern string) (*datePattern, error) {
+	compiledDates.RLock()
+	p := compiledDates.byPattern[pattern]
+	compiledDates.RUnlock()
+	if p != nil {
+		return p, nil
+	}
+	toks, err := tokens(pattern)
+	if err != nil {
+		return nil, err
+	}
+	p = &datePattern{tokens: toks}
+	p.layout, p.layoutErr = parseLayout(pattern, toks)
+	compiledDates.Lock()
+	defer compiledDates.Unlock()
+	if len(compiledDates.byPattern) >= maxDatePatterns {
+		clear(compiledDates.byPattern)
+	}
+	compiledDates.byPattern[strings.Clone(pattern)] = p
+	return p, nil
+}
+
+// parseLayout is the Go layout that reads the parts of a pattern back.
+func parseLayout(pattern string, toks []dateToken) (string, error) {
 	var b strings.Builder
 	for _, tok := range toks {
 		if tok.literal {
-			b.WriteString(tok.text)
-		} else {
-			b.WriteString(t.Format(tok.text))
+			if strings.ContainsAny(tok.text, "0123456789") || slices.ContainsFunc(goLayoutWords, func(w string) bool { return strings.Contains(tok.text, w) }) {
+				return "", fmt.Errorf("date pattern %q: the text %q cannot be read back", pattern, tok.text)
+			}
 		}
+		b.WriteString(tok.text)
 	}
 	return b.String(), nil
 }
@@ -487,20 +543,14 @@ var goLayoutWords = []string{"Jan", "Mon", "MST", "PM", "pm", "_"}
 // ParseDate reads s with a pattern like "dd.MM.yyyy"; without a time zone in the
 // pattern, the local time zone applies.
 func ParseDate(s, pattern string) (time.Time, error) {
-	toks, err := tokens(pattern)
+	p, err := compileDatePattern(pattern)
 	if err != nil {
 		return time.Time{}, err
 	}
-	var b strings.Builder
-	for _, tok := range toks {
-		if tok.literal {
-			if strings.ContainsAny(tok.text, "0123456789") || slices.ContainsFunc(goLayoutWords, func(w string) bool { return strings.Contains(tok.text, w) }) {
-				return time.Time{}, fmt.Errorf("date pattern %q: the text %q cannot be read back", pattern, tok.text)
-			}
-		}
-		b.WriteString(tok.text)
+	if p.layoutErr != nil {
+		return time.Time{}, p.layoutErr
 	}
-	t, err := time.ParseInLocation(b.String(), s, time.Local)
+	t, err := time.ParseInLocation(p.layout, s, time.Local)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("parseDate: %q does not match the pattern %q", brief(s), pattern)
 	}
