@@ -25,6 +25,8 @@ import (
 	"github.com/expr-lang/expr/parser"
 	"github.com/expr-lang/expr/types"
 	"github.com/shopspring/decimal"
+
+	"github.com/runnelhq/runnel/internal/record"
 )
 
 // MaxLength is the longest expression accepted (between the braces).
@@ -451,7 +453,7 @@ func Format(v any) string {
 	case error:
 		return v.Error()
 	}
-	b, err := json.Marshal(v)
+	b, err := json.Marshal(record.JSONValue(v))
 	if err != nil {
 		return fmt.Sprint(v)
 	}

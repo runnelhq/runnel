@@ -390,3 +390,31 @@ func TestDamaged(t *testing.T) {
 		t.Errorf("run of the wrong type: %+v", list)
 	}
 }
+
+// Projects in folders with characters of a URI have their own history each.
+func TestOpenSpecialFolders(t *testing.T) {
+	ctx := context.Background()
+	base := t.TempDir()
+	for _, name := range []string{"C#", "50%20off", "a b"} {
+		var stores []*Store
+		for _, parent := range []string{"one", "two"} {
+			dir, err := ProjectDir(base, filepath.Join(base, parent, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			s, err := Open(ctx, dir)
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			t.Cleanup(func() { _ = s.Close() })
+			if info, err := os.Stat(filepath.Join(dir, FileName)); err != nil || info.Size() == 0 {
+				t.Errorf("%s: the history is not in its folder (%v)", name, err)
+			}
+			stores = append(stores, s)
+		}
+		putRunning(t, stores[0], "a")
+		if runs, err := stores[1].List(ctx, 10); err != nil || len(runs) != 0 {
+			t.Errorf("%s: %d runs of another project, %v", name, len(runs), err)
+		}
+	}
+}
