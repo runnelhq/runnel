@@ -26,6 +26,7 @@ Passwörter in Umgebungsvariablen; beim Windows-Dienst müssten sie am Dienstkon
 Weitere offene Punkte:
 
 - Der MySQL-Treiber `go-sql-driver/mysql` steht in KONZEPT 4.2, ist aber MPL-2.0. Das passt nicht zu ADR 0004.
+  (Überholt: [Nachtrag 2026-12-22](#nachtrag-2026-12-22-815-mysql-und-mariadb-mit-mysql).)
 - `ftp` und `sftp` sind zwei reservierte Namensräume für dasselbe Thema.
 - Ausdrücke im SQL-Text würden SQL-Injection ermöglichen, z. B. mit Parametern eines HTTP-Triggers.
 
@@ -212,6 +213,7 @@ variables: { … }
   den `THIRD_PARTY_NOTICES` geführt.
 - **MySQL/MariaDB entfällt vorerst.** `go-sql-driver/mysql` ist MPL-2.0 und passt nicht zu ADR 0004. Bis eine Lösung
   mit passender Lizenz gefunden ist, geht MySQL über `odbc` oder ein Plugin. Der Typ `mysql` bleibt reserviert.
+  (Überholt: [Nachtrag 2026-12-22](#nachtrag-2026-12-22-815-mysql-und-mariadb-mit-mysql) lässt den Treiber zu.)
 - **Sicherheit der Verbindung:**
   - TLS ist an, wo der Treiber es kann. `encrypt: true` ist Standard bei SQL Server.
   - Zertifikate werden geprüft. `trustServerCertificate: true` gibt es nur als ausdrückliche Option, und `validate`
@@ -303,6 +305,7 @@ Abweichungen bestehender Dateiarten gleicht der Schritt an, der sie zuerst betri
 - **`file.*` mit `connection:` statt eigenem Namensraum:** verworfen (vom Maintainer entschieden). Die lokalen Actions
   bekämen Optionen, die nur für entfernte Server gelten; Fehlerbilder und Grenzen unterscheiden sich.
 - **MySQL mit `go-sql-driver/mysql`:** vorerst verworfen wegen MPL-2.0 (vom Maintainer entschieden).
+  Überholt durch den [Nachtrag 2026-12-22](#nachtrag-2026-12-22-815-mysql-und-mariadb-mit-mysql).
 - **Passwörter bis S39 nur über Umgebungsvariablen:** verworfen. Für den Windows-Dienst ist das umständlich und
   fehleranfällig; ein kleiner Kern des Secret-Stores ist überschaubar.
 - **Ein fest eingebauter Speicher ohne Quellen:** verworfen. Teams mit Tresor müssten Werte doppelt pflegen; mit
@@ -329,7 +332,7 @@ zum Setzen.
   - Ein Muster für alle Arten von Verbindungen.
 - **Negativ:**
   - Mehr Arbeit vor S20: Secret-Quellen mit lokalem Store, Connection-Format und Prüfung.
-  - MySQL fehlt vorerst.
+  - MySQL fehlt vorerst (kommt mit S153, [Nachtrag 2026-12-22](#nachtrag-2026-12-22-815-mysql-und-mariadb-mit-mysql)).
   - Die strengen Regeln (nur Parameter im SQL, Hostschlüssel Pflicht) verlangen mehr Angaben.
 - **Folgen für Dokumente:**
   - ADR 0013 erhält einen Nachtrag: `transfer` statt `ftp`/`sftp`.
@@ -1235,3 +1238,54 @@ sind (wie bei S90).
   Unit-Tests gegen den WebDAV-Server von `golang.org/x/net/webdav` (nur in Tests, das Modul ist schon eine
   Abhängigkeit), so auch unter Windows. Der Parser der Antworten hat ein Fuzz-Ziel (`FuzzParseMultistatus`). Gegen
   Nextcloud und einen weiteren Anbieter manuell (TESTPLAN W82).
+
+## Nachtrag 2026-12-22 (#815): MySQL und MariaDB mit `mysql`
+
+Vorab zu S153 ([#901](https://github.com/runnelhq/runnel/issues/901)), damit die neue Laufzeitabhängigkeit vor der
+Umsetzung entschieden ist. Der Maintainer hat den Treiber am 2026-12-22 zugelassen; „MySQL/MariaDB entfällt vorerst“
+(Abschnitt 5) gilt nicht mehr. Wie bei S90 als Nachtrag statt eigener ADR.
+
+- **Lizenz:** `github.com/go-sql-driver/mysql` steht unter MPL-2.0. Das ist nach der Regel im
+  [Nachtrag zu ADR 0004](0004-lizenz-mit.md#nachtrag-2026-12-22-815-bibliotheken-unter-mpl-20) erlaubt.
+- **Treiber**, geprüft am 2026-12-22 mit v1.11.0 (November 2026):
+  - Reines Go ohne cgo, läuft also ohne Installation unter Windows und Linux. Er wird gepflegt.
+  - Neu in der exe ist außerdem nur `filippo.io/edwards25519` (BSD-3-Clause). `klauspost/compress` steht zwar in der
+    `go.mod` des Treibers, wird aber nicht mitgebaut: Es gehört zur zstd-Kompression, die man eigens einbinden müsste.
+  - Die `runnel.exe` für Windows wird um etwa 0,3 MB größer.
+- **Ein Typ `mysql`** für MySQL und MariaDB. Der Treiber unterstützt MySQL ab 8.0 und MariaDB ab 10.11; die Doku nennt
+  das. Ältere Server werden nicht getestet.
+- **Felder** wie bei `postgres`: `host`, `port` (leer: 3306), `database`, `user`, `password` (Secret), `sslMode` und
+  `timeout`.
+- **TLS** mit denselben Werten wie bei `postgres`: `verify-full` (Standard), `verify-ca`, `require` und `disable`;
+  `validate` warnt bei den letzten beiden. Der Treiber könnte auf eine unverschlüsselte Verbindung ausweichen, wenn
+  der Server kein TLS anbietet. Das nutzt Runnel nicht: Ohne TLS schlägt die Verbindung fehl.
+- **Dialekt:** Namen in `` `x` ``, Platzhalter `?`. `@name` gilt wie bei den anderen Datenbanken.
+- **Upsert in zwei Schritten** wie bei SQL Server: `UPDATE` mit den `keys`, und wenn es keine Zeile gibt, `INSERT`, in
+  einer Transaktion.
+  - Verworfen ist `INSERT … ON DUPLICATE KEY UPDATE`. MySQL nimmt dabei jeden eindeutigen Schlüssel der Tabelle, nicht
+    die angegebenen `keys`. Bei einem weiteren eindeutigen Index, z. B. auf der E-Mail-Adresse, würde still eine andere
+    Zeile geändert. So meldet das `INSERT` stattdessen einen doppelten Schlüssel.
+  - `UPDATE` muss gefundene statt geänderter Zeilen zählen (`clientFoundRows`). Sonst gälte eine Zeile mit gleichen
+    Werten als nicht vorhanden.
+  - Die `keys` brauchen einen eindeutigen Index, wie bei SQLite und PostgreSQL. Ohne ihn legen parallele Läufe eine
+    Zeile doppelt an. Weil das `UPDATE` das nicht selbst bemerkt, prüft Runnel den Index vor dem ersten Datensatz.
+  - Die Transaktion läuft mit `READ COMMITTED`. Scheitert das `INSERT` an einem doppelten Schlüssel, folgt noch einmal
+    das `UPDATE`: Dann war ein paralleler Lauf schneller. Trifft es wieder keine Zeile, ist ein anderer eindeutiger
+    Index verletzt, und der Datensatz ist fehlerhaft.
+  - Bei einem Deadlock (Fehler 1213) rollt die Datenbank die ganze Transaktion zurück. Runnel wiederholt sie begrenzt
+    oft und meldet erst danach einen Fehler.
+  - Ausprobiert am 2026-12-22 gegen MariaDB 10.11 mit acht parallelen Schreibern auf dieselben neuen Schlüssel: Mit
+    diesen Regeln (noch ohne Wiederholung) war der Stand immer richtig, es blieben nur gemeldete Deadlocks. Mit MySQL
+    prüft es S153.
+- **Sicherheit:** ausgehend nur zu `host:port`. Das Passwort steht in keiner Meldung. Fest ausgeschaltet und nicht
+  einstellbar sind:
+  - Dateien des Rechners auf Anforderung des Servers senden (`LOAD DATA LOCAL INFILE`): Ein bösartiger Server könnte
+    sonst Dateien lesen.
+  - Passwörter im Klartext und das alte Verfahren vor MySQL 4.1.
+  - Mehrere Anweisungen in einem Aufruf und das Einsetzen der Parameter in den SQL-Text durch den Treiber.
+  - Eintrag im Bedrohungsmodell mit der Umsetzung.
+- **Typen:** Die Zuordnung zu ADR 0007 legt S153 fest, nach den Regeln aus Abschnitt 5 (`decimal` bleibt exakt). Offen
+  sind dort vor allem `TINYINT(1)`, `BIGINT UNSIGNED`, das Datum `0000-00-00` und die Zeitzone von `DATETIME` und
+  `TIMESTAMP`.
+- **Tests:** gegen MySQL und MariaDB in der CI (Linux), wie bei PostgreSQL. Die Änderung am CI-Workflow gehört zu S153.
+- **ODBC** (S132) bleibt für Access und ältere Systeme vorgesehen, nicht mehr als Weg zu MySQL.
