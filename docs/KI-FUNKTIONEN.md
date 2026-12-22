@@ -888,7 +888,7 @@ Links, `retry`, `timeout`, `forEach`, Fehler-Workflow und `runnel test` unverän
 
 - **Positivliste, nichts implizit.** MCP-Tools nur mit Liste, kein „alle Tools des Servers“. Fordert das Modell ein
   nicht gelistetes Werkzeug an, bekommt es ein Fehlerergebnis (`unknown tool`), der Agent läuft weiter.
-- **Keine eingebauten Actions und keine Plugin-Actions direkt** (Vorschlag): `file.delete` oder `shell.run` mit vom
+- **Keine eingebauten Actions und keine Plugin-Actions direkt** (entschieden 2026-12-22): `file.delete` oder `shell.run` mit vom
   Modell gewählten Argumenten wären zu weit. Wer sie braucht, baut einen Workflow oder eine zusammengesetzte Action mit
   engem Vertrag – das ist die eigentliche Leitplanke. Additiv später möglich.
 - **Je Werkzeug:** `name` (Regeln der Anbieter: `[A-Za-z0-9_-]`, höchstens 64 Zeichen; doppelte Namen sind ein Fehler
@@ -902,7 +902,7 @@ Links, `retry`, `timeout`, `forEach`, Fehler-Workflow und `runnel test` unverän
 #### Ablauf
 
 1. Runnel sendet System-Prompt, Nachrichten und die Werkzeugliste (Namen, Beschreibungen, Schemas) an das Modell.
-2. Antwortet das Modell mit Werkzeugaufrufen, führt Runnel sie **nacheinander** aus (Vorschlag für 1.2; parallel
+2. Antwortet das Modell mit Werkzeugaufrufen, führt Runnel sie **nacheinander** aus (entschieden 2026-12-22; parallel
    später als Option) und schickt die Ergebnisse zurück. Jede Antwort des Modells ist ein Schritt.
 3. Das wiederholt sich, bis das Modell ohne Werkzeugaufruf antwortet. Mit `schema` wird diese Antwort wie bei
    `ai.chat` als strukturierte Ausgabe angefordert und geprüft.
@@ -936,8 +936,9 @@ ADR 0012, Abschnitt 6, konkretisiert:
   erkennen; es begrenzt den Schaden über die Liste oben und Freigaben (S149). Eintrag im Bedrohungsmodell; die Doku
   empfiehlt, als Werkzeuge vor allem lesende Workflows anzubieten und für alles, was schreibt oder sendet, `maxCalls`
   und eine Freigabe.
-- **Freigabe je Werkzeug** (`approve: true`) kommt mit S149, nicht mit S146 – sie braucht den Status `waiting`.
-- **Hinweis** in `runnel validate` (Vorschlag), wenn ein Werkzeug Außenwirkung hat (`reach` seiner Schritte, ADR 0033)
+- **Freigabe je Werkzeug** (`approve: true`) kommt mit S149, nicht mit S146 – sie braucht den Status `waiting`
+  (entschieden 2026-12-22).
+- **Hinweis** in `runnel validate` (entschieden 2026-12-22), wenn ein Werkzeug Außenwirkung hat (`reach` seiner Schritte, ADR 0033)
   und weder `maxCalls` noch (ab S149) `approve` gesetzt ist: `tool create-ticket can write or send; consider maxCalls
   or approve`.
 
@@ -956,7 +957,7 @@ Gedächtnis über Läufe hinweg (kommt mit dem Chat-Trigger, S150), Zusammenfass
 Werkzeugaufrufe, mehrere Agenten, die sich gegenseitig beauftragen (geht über Workflows mit `ai.agent` als Werkzeug,
 aber ohne eigene Funktion), Pipelines als Werkzeuge.
 
-Umfang geschätzt 800–1.000 Zeilen Produktivcode: **Teilung** S146a (Ablauf mit Werkzeugen vom Typ `workflow`, Ergebnis,
+Umfang geschätzt 800–1.000 Zeilen Produktivcode: **Teilung** (entschieden 2026-12-22) S146a (Ablauf mit Werkzeugen vom Typ `workflow`, Ergebnis,
 Grenzen) und S146b (Werkzeuge `action` und `mcp`, Hinweis in `runnel validate`).
 
 ### E50: Agenten und Werkzeuge im Editor
@@ -1341,4 +1342,6 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   Prompt-Caching des System-Prompts bei Anthropic ohne Feld (S141), Preise nur aus der Connection (S143).
 - 2026-12-22: Kosten in Geld aus 1.2 genommen (Idee); S143 erfasst nur Token.
 - 2026-12-22: S146 konkretisiert (Werkzeuge, Namen, feste Werte, Ablauf, Fehler, Grenzen, Tests); `approve` kommt mit S149;
-  Teilung in S146a und S146b vorgeschlagen.
+  Teilung in S146a und S146b.
+- 2026-12-22: Entschieden (Maintainer): keine eingebauten und Plugin-Actions als Werkzeuge, Aufrufe nacheinander,
+  `approve` mit S149, Hinweis in `runnel validate`, Teilung S146a/S146b.
