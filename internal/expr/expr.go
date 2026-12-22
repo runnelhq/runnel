@@ -440,7 +440,13 @@ func Format(v any) string {
 		return strconv.FormatFloat(v, 'f', -1, 64)
 	case float32:
 		return strconv.FormatFloat(float64(v), 'f', -1, 32)
-	case bool, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
+	case bool:
+		return strconv.FormatBool(v)
+	case int:
+		return strconv.Itoa(v)
+	case int64:
+		return strconv.FormatInt(v, 10)
+	case int8, int16, int32, uint, uint8, uint16, uint32, uint64:
 		return fmt.Sprint(v)
 	case error:
 		return v.Error()

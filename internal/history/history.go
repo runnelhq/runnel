@@ -152,6 +152,10 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 		}
 		return nil, fmt.Errorf("cannot open the history %s: %w", path, err)
 	}
+	if err := s.ensureIndexes(ctx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("cannot open the history %s: %w", path, err)
+	}
 	if err := s.MarkStale(ctx, time.Now()); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("cannot open the history %s: %w", path, err)
@@ -266,6 +270,23 @@ func (s *Store) migrate(ctx context.Context) error {
 			if s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&now) == nil && now > v {
 				continue
 			}
+			return err
+		}
+	}
+	return nil
+}
+
+// indexes speed up the filters of Find. They are no migration: a new version of the file
+// would lock out older versions of runnel (ErrNewer), which can use it with more indexes.
+var indexes = []struct{ name, on string }{
+	{"runs_trigger", "runs (trigger, id)"},
+	{"runs_parent", "runs (parent_id, id)"},
+}
+
+// ensureIndexes creates the indexes that the file does not have yet.
+func (s *Store) ensureIndexes(ctx context.Context) error {
+	for _, i := range indexes {
+		if _, err := s.db.ExecContext(ctx, "CREATE INDEX IF NOT EXISTS "+i.name+" ON "+i.on); err != nil {
 			return err
 		}
 	}
@@ -401,10 +422,16 @@ func (t *Tx) Beat(ctx context.Context, ids []string) error {
 
 // MarkStale sets runs without a sign of life for StaleAfter to failed (StaleError); they
 // ended with the process that ran them. Runs of other processes that still run keep
-// writing their sign of life and are not touched.
+// writing their sign of life and are not touched. It looks for such runs first: a change
+// waits for other writers, and each list of runs calls it.
 func (s *Store) MarkStale(ctx context.Context, now time.Time) error {
+	limit := ms(now.Add(-StaleAfter))
+	var stale bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM runs WHERE status = 'running' AND heartbeat < ?)`, limit).Scan(&stale); err != nil || !stale {
+		return err
+	}
 	_, err := s.db.ExecContext(ctx, `UPDATE runs SET status = 'failed', error = ?, finished = heartbeat
-		WHERE status = 'running' AND heartbeat < ?`, StaleError, ms(now.Add(-StaleAfter)))
+		WHERE status = 'running' AND heartbeat < ?`, StaleError, limit)
 	return err
 }
 

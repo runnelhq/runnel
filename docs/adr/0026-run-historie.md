@@ -247,3 +247,11 @@ Beim Umsetzen festgelegt. Zusammengefasst aus den Nachträgen vom 2026-11-24 (S2
   nachgeholt; bei `history: none` oder `errors` des Triggers auch nicht, weil dort nicht jeder Lauf bleibt.
 - **Verpasster Zeitpunkt** (S37b): Ein nachgeholter Lauf speichert ihn als `catchUp` in den Daten des Laufs (JSON wie
   die API); eine neue Spalte braucht es nicht.
+
+## Nachtrag 2026-12-22 (Q-Leistung)
+
+- **Indizes ohne neue Version:** Indizes für die Filter der Liste (`trigger`, `parent_id`) legt Runnel beim Öffnen an,
+  wenn sie fehlen, nicht über eine Migration. Eine höhere `user_version` würde ältere Versionen aussperren, obwohl sie
+  mit zusätzlichen Indizes weiter arbeiten können (z. B. ein Dienst mit 1.0 neben `runnel run` mit 1.1).
+- **Abgebrochene Läufe beim Lesen:** Vor dem Ändern sucht Runnel erst, ob es Läufe ohne Lebenszeichen gibt. Ohne solche
+  Läufe schreibt das Lesen der Historie nichts und wartet nicht auf andere Prozesse.
