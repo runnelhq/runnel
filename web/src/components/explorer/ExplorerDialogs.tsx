@@ -1,4 +1,4 @@
-import { createFile, type Entry } from "../../files";
+import { createFile, projectFile, type Entry } from "../../files";
 import type { ExplorerChanges } from "../Explorer";
 import { Dialog } from "../Dialog";
 import { FolderIcon, KindIcon, TrashIcon } from "../Icons";
@@ -41,7 +41,7 @@ export function ExplorerDialogs(props: {
           }}
         />
       )}
-      {fromTemplate && changes && <TemplatesDialog exists={exists} onCancel={() => setFromTemplate(false)} onCreated={createdTemplate} />}
+      {fromTemplate && changes && <TemplatesDialog exists={exists} onCancel={() => setFromTemplate(false)} onCreated={createdTemplate} projectUnsaved={() => changes.isDirty(projectFile)} />}
       {newTrigger !== null && changes && (
         <NewTriggerDialog
           dir={newTrigger}

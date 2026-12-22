@@ -64,6 +64,18 @@ export async function fetchRuns(filter: RunFilter, before?: string, limit = runs
   return body.runs ?? [];
 }
 
+/**
+ * The runs loaded before that follow the new first page (after "load older"), so that they stay
+ * when a run starts or ends. None if they do not join up with the page, or if one of them was
+ * still running: its status may have changed.
+ */
+export function olderRuns(loaded: RunInfo[], page: RunInfo[]): RunInfo[] {
+  const last = page[page.length - 1];
+  const at = last ? loaded.findIndex((r) => r.id === last.id) : -1;
+  const older = at < 0 ? [] : loaded.slice(at + 1);
+  return older.some((r) => r.status === "running") ? [] : older;
+}
+
 export async function fetchRun(id: string): Promise<RunDetail> {
   const res = await fetch(`${apiBase}/runs/${encodeURIComponent(id)}`);
   const body = (await res.json()) as RunDetail & { error?: string };

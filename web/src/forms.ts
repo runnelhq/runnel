@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiBase } from "./api";
 import type { FieldValue } from "./components/properties/types";
+import { APIError } from "./files";
 
 /**
  * The forms of files with metadata (S39c2a, E20a): POST /forms/edit reads the fields of a
@@ -72,7 +73,7 @@ export async function editForm(path: string, content: string, set?: FieldChange)
     body: JSON.stringify({ path, content, set }),
   });
   const body = await res.json();
-  if (!res.ok) throw new Error(body.error ?? res.statusText);
+  if (!res.ok) throw new APIError(body.error ?? res.statusText, res.status);
   return body as FormResult;
 }
 
@@ -148,7 +149,7 @@ export async function runTriggerTarget(trigger: string): Promise<{ id: string; t
 }
 
 /** The edits of a file one after the other (useDocument's runEdit); saving waits for them. */
-export type RunEdit = (change: (text: string) => Promise<string>, field?: string, onError?: (message: string) => void) => Promise<string | null>;
+export type RunEdit = (change: (text: string) => Promise<string>, field?: string, onError?: (message: string) => void, retryKey?: string) => Promise<string | null>;
 
 /**
  * useFormChange applies changes of a form one after another, each to the text the one
@@ -167,6 +168,7 @@ export function useFormChange(path: string, runEdit: RunEdit, onError: (message:
         },
         undefined,
         onError,
+        `form:${c.field}`,
       );
       return next === null ? null : result;
     },

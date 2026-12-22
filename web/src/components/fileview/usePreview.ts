@@ -21,17 +21,15 @@ export function usePreview(opts: {
   path: string;
   selection: Selection;
   docRef: RefObject<Doc | null>;
-  pending: RefObject<Promise<unknown> | null>;
-  flushTyping: RefObject<(() => void) | null>;
+  settle: () => Promise<boolean>;
   setBottomTab: Setter<BottomTab | null>;
 }) {
-  const { path, selection, docRef, pending, flushTyping, setBottomTab } = opts;
+  const { path, selection, docRef, settle, setBottomTab } = opts;
   const [preview, setPreview] = useState<Preview | null>(null);
   const previewSeq = useRef(0);
   const startPreview = useCallback(
     async (upTo: string, limit?: number) => {
-      flushTyping.current?.();
-      await pending.current?.catch(() => undefined);
+      if (!(await settle())) return; // the message says why
       const current = docRef.current;
       if (!current) return;
       const seq = ++previewSeq.current;
@@ -53,7 +51,7 @@ export function usePreview(opts: {
         if (seq === previewSeq.current) setPreview((p) => p && { ...p, result: null, error: err instanceof Error ? err.message : String(err), loading: false });
       }
     },
-    [path, docRef, pending, flushTyping, setBottomTab],
+    [path, docRef, settle, setBottomTab],
   );
   const endPreview = useCallback(() => {
     previewSeq.current++;
