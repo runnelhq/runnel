@@ -195,13 +195,12 @@ func TestSchedulerProjectWarning(t *testing.T) {
 // Changed trigger files are picked up: a new schedule applies from now on.
 func TestSchedulerReload(t *testing.T) {
 	dir, f, s, now := setup(t, map[string]string{"t.trigger.yaml": cronTrigger("t", "0 12 * * *", "")})
-	sig := s.currentSig()
 	write(t, dir, "triggers/t.trigger.yaml", cronTrigger("t", "0 11 * * *", ""))
 	// The modification time may not change within the resolution of the file system.
 	if err := os.Chtimes(filepath.Join(dir, "triggers/t.trigger.yaml"), time.Now().Add(time.Minute), time.Now().Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	if s.signature() == sig {
+	if !s.changed() {
 		t.Fatal("the change was not noticed")
 	}
 	s.Reload()
@@ -214,9 +213,8 @@ func TestSchedulerReload(t *testing.T) {
 // folder, a moved one and a second one with a used name are noticed on reload.
 func TestSchedulerTriggersAnywhere(t *testing.T) {
 	dir, f, s, now := setup(t, map[string]string{"t.trigger.yaml": cronTrigger("t", "0 12 * * *", "")})
-	sig := s.currentSig()
 	write(t, dir, "crm/import/nightly.trigger.yaml", cronTrigger("nightly", "0 11 * * *", ""))
-	if s.signature() == sig {
+	if !s.changed() {
 		t.Fatal("the new trigger was not noticed")
 	}
 	s.Reload()
@@ -457,14 +455,13 @@ func TestSchedulerTargetMoved(t *testing.T) {
 	if list := s.List(); len(list) != 1 || list[0].Workflow != "job" || list[0].Pipeline != "" || list[0].Target != "workflows/job.workflow.yaml" {
 		t.Fatalf("list %+v", list)
 	}
-	sig := s.signature()
 	if err := os.MkdirAll(filepath.Join(dir, "jobs"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(filepath.Join(dir, "workflows", "job.workflow.yaml"), filepath.Join(dir, "jobs", "job.workflow.yaml")); err != nil {
 		t.Fatal(err)
 	}
-	if s.signature() == sig {
+	if !s.changed() {
 		t.Fatal("the move was not noticed")
 	}
 	s.Reload()
@@ -484,7 +481,6 @@ func TestSchedulerTargetMoved(t *testing.T) {
 // checks and runs use it.
 func TestSchedulerCompositeActionChanged(t *testing.T) {
 	dir, _, s, _ := setup(t, map[string]string{"on.trigger.yaml": cronTrigger("on", "* * * * *", "")})
-	sig := s.signature()
 	file := filepath.Join(dir, "actions", "greet.action.yaml")
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		t.Fatal(err)
@@ -492,14 +488,151 @@ func TestSchedulerCompositeActionChanged(t *testing.T) {
 	if err := os.WriteFile(file, []byte("label: A\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if s.signature() == sig {
+	if !s.changed() {
 		t.Fatal("the new composite action was not noticed")
 	}
-	sig = s.signature()
+	s.Reload()
 	if err := os.WriteFile(file, []byte("label: Changed\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if s.signature() == sig {
+	if !s.changed() {
 		t.Error("the changed composite action was not noticed")
+	}
+}
+
+// broken is appended to a file to give it a syntax error.
+const broken = "\nbroken: [\n"
+
+const goodJob = "kind: Workflow\napiVersion: runnel/v1\nparameters:\n  - { name: FILE }\n  - { name: FILES, type: json }\nactions:\n  - { id: start, type: core.start }\n"
+
+// poll does what Run does when it looks for changes and reports whether it reloaded.
+func poll(s *Scheduler, now *time.Time) bool {
+	*now = now.Add(PollInterval)
+	changed := s.changed()
+	if changed {
+		s.Reload()
+	}
+	return changed
+}
+
+// A trigger left out because its target has errors works again once the target is
+// repaired; nothing else has to change.
+func TestSchedulerTargetRepaired(t *testing.T) {
+	dir, _, s, now := setup(t, map[string]string{"on.trigger.yaml": cronTrigger("on", "* * * * *", "")})
+	write(t, dir, "workflows/job.workflow.yaml", goodJob+broken)
+	s.Reload()
+	if len(s.List()) != 0 || len(s.Problems()) != 1 {
+		t.Fatalf("broken target: %+v %v", s.List(), s.Problems())
+	}
+	if poll(s, now) {
+		t.Error("reloaded although the problem is the same")
+	}
+	write(t, dir, "workflows/job.workflow.yaml", goodJob)
+	if !poll(s, now) || len(s.List()) != 1 || len(s.Problems()) != 0 {
+		t.Errorf("repaired target: %+v %v", s.List(), s.Problems())
+	}
+}
+
+// The same for a token that is set later.
+func TestSchedulerSecretSetLater(t *testing.T) {
+	_, _, s, now := setup(t, map[string]string{"hook.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: job\nwith:\n  method: POST\n  path: /job\n  auth: { token: \"${env:RUNNEL_TEST_LATE_TOKEN}\" }\n"})
+	if len(s.List()) != 0 || len(s.Problems()) == 0 {
+		t.Fatalf("without the token: %+v %v", s.List(), s.Problems())
+	}
+	t.Setenv("RUNNEL_TEST_LATE_TOKEN", strings.Repeat("x", 40))
+	if !poll(s, now) || len(s.List()) != 1 {
+		t.Errorf("with the token: %+v %v", s.List(), s.Problems())
+	}
+}
+
+// A file trigger left out for a while, because its file or its target has errors, does
+// not process its files again, and it does not miss those that came in the meantime.
+func TestSchedulerFileKeepsProcessed(t *testing.T) {
+	for _, existing := range []string{"process", "ignore"} {
+		for _, file := range []string{"triggers/in.trigger.yaml", "workflows/job.workflow.yaml"} {
+			t.Run(existing+" "+file, func(t *testing.T) {
+				trigger := fileTrigger("in", "  existing: "+existing+"\n")
+				dir, f, s, now := setup(t, map[string]string{"in.trigger.yaml": trigger})
+				write(t, dir, "inbox/first.txt", "") // the folder
+				pollFiles(s, now)
+				write(t, dir, "inbox/a.csv", "1")
+				for range 3 {
+					pollFiles(s, now)
+				}
+				if f.count() != 1 {
+					t.Fatalf("before: %v", f.params)
+				}
+				good := map[string]string{"triggers/in.trigger.yaml": trigger, "workflows/job.workflow.yaml": goodJob}[file]
+				write(t, dir, file, good+broken)
+				s.Reload()
+				if len(s.List()) != 0 {
+					t.Fatalf("still active: %+v", s.List())
+				}
+				f.running = map[string]bool{}
+				write(t, dir, "inbox/b.csv", "2")
+				write(t, dir, file, good)
+				s.Reload()
+				for range 3 {
+					pollFiles(s, now)
+				}
+				if f.count() != 2 || !strings.HasSuffix(f.params[1]["FILE"], "b.csv") {
+					t.Errorf("after: %v", f.params)
+				}
+			})
+		}
+	}
+}
+
+// overlap: skip still knows the running run after the trigger was left out for a while.
+func TestSchedulerOverlapAfterProblem(t *testing.T) {
+	trigger := cronTrigger("on", "* * * * *", "  overlap: skip\n")
+	dir, f, s, now := setup(t, map[string]string{"on.trigger.yaml": trigger})
+	*now = now.Add(time.Minute)
+	s.Tick(*now)
+	write(t, dir, "triggers/on.trigger.yaml", trigger+broken)
+	s.Reload()
+	write(t, dir, "triggers/on.trigger.yaml", trigger)
+	s.Reload()
+	*now = now.Add(time.Minute)
+	s.Tick(*now)
+	if l := s.List(); f.count() != 1 || len(l) != 1 || l[0].Last == nil || !l[0].Last.Skipped {
+		t.Errorf("%d runs, %+v", f.count(), l)
+	}
+}
+
+// A removed trigger is forgotten: the same name later is a new trigger.
+func TestSchedulerRemovedIsForgotten(t *testing.T) {
+	trigger := fileTrigger("in", "")
+	dir, f, s, now := setup(t, map[string]string{"in.trigger.yaml": trigger})
+	write(t, dir, "inbox/a.csv", "1")
+	for range 3 {
+		pollFiles(s, now)
+	}
+	if err := os.Remove(filepath.Join(dir, "triggers", "in.trigger.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	s.Reload()
+	write(t, dir, "triggers/in.trigger.yaml", trigger)
+	s.Reload()
+	f.running = map[string]bool{}
+	for range 3 {
+		pollFiles(s, now)
+	}
+	if f.count() != 2 {
+		t.Errorf("runs: %v", f.params)
+	}
+}
+
+// A request that is read while the triggers are loaded again counts for
+// maxConcurrentRuns.
+func TestHTTPLimitAcrossReload(t *testing.T) {
+	_, _, s, _ := setup(t, map[string]string{"hook.trigger.yaml": "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: job\nwith:\n  method: POST\n  path: /job\n  auth: none\n  maxConcurrentRuns: 1\n"})
+	before := s.entries[0]
+	s.Reload()
+	if _, herr := s.http.start(before, StartRequest{}); herr != nil {
+		t.Fatal(herr)
+	}
+	if _, herr := s.http.start(s.entries[0], StartRequest{}); herr == nil || herr.status != 429 {
+		t.Errorf("a second run was started: %+v", herr)
 	}
 }

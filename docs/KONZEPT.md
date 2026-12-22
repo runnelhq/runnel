@@ -638,7 +638,8 @@ with:
 Trigger-Dateien enden auf `.trigger.yaml` und liegen in einem beliebigen Ordner des Projekts (Vorschlag `triggers/`;
 versteckte Ordner `.…` zählen nicht); ihr Name ist der Dateiname ohne Endung und im ganzen Projekt eindeutig (ADR 0032).
 Bis ADR 0032 nannte `target:` den Pfad des Ziels. Gestartet wird nur, solange `runnel serve` läuft; geänderte Dateien
-übernimmt der Server ohne Neustart. Verpasste Zeitpunkte (Server lief nicht) werden ohne `catchUp` nicht nachgeholt. `runnel triggers`
+übernimmt der Server ohne Neustart. Ein Trigger mit Fehlern (auch im Ziel oder wegen eines fehlenden Secrets) startet nichts,
+bis die Ursache behoben ist; das bemerkt der Server von selbst. Verpasste Zeitpunkte (Server lief nicht) werden ohne `catchUp` nicht nachgeholt. `runnel triggers`
 listet die Trigger mit ihrem nächsten Zeitpunkt, `runnel validate` prüft sie (Zeitplan, Ziel, Environment, Parameter).
 `overlap: skip` startet keinen Lauf, solange der vorige dieses Triggers läuft. Felder unter `with:`, die der Typ nicht
 kennt (z. B. `schedule` bei `interval`), sind ein Fehler. `runConfig` (S42) und `overlap: queue` stehen im Backlog.
@@ -695,7 +696,9 @@ with:
   `overlap: allow` (begrenzt durch `settings.maxConcurrentRuns`) oder `mode: batch`.
 - `mode: batch` gibt die Pfade aller bereiten Dateien einer Abfrage als JSON-Liste an `param` (Typ `json`), z. B. für
   `forEach: "{{ params.FILES }}"`.
-- Welche Dateien verarbeitet sind, weiß nur der laufende Server: Nach einem Neustart gilt `existing` erneut.
+- Welche Dateien verarbeitet sind, weiß nur der laufende Server: Nach einem Neustart gilt `existing` erneut. Das
+  Ändern der Trigger-Datei (außer `folder`, `pattern` und `existing`) und ein vorübergehender Fehler in ihr oder im
+  Ziel ändern daran nichts; ein gelöschter oder abgeschalteter Trigger beginnt von vorn.
 
 Ziel-Parameter prüft `runnel validate`: `param` muss das Ziel deklarieren (`string` bzw. `json`, ohne `enum`) und darf
 nicht zusätzlich unter `params` stehen. Ein Trigger startet Workflows und Pipelines gleich; Pipelines bekommen den Pfad
