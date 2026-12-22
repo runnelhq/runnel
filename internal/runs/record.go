@@ -6,8 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -98,6 +100,16 @@ type writerState struct {
 	suppressed int
 }
 
+// clone copies the state before a transaction, for restore.
+func (st *writerState) clone() writerState {
+	return writerState{logs: maps.Clone(st.logs), running: maps.Clone(st.running), known: maps.Clone(st.known), waiting: maps.Clone(st.waiting)}
+}
+
+// restore takes back the changes of a transaction that failed.
+func (st *writerState) restore(before writerState) {
+	st.logs, st.running, st.known, st.waiting = before.logs, before.running, before.known, before.waiting
+}
+
 func (r *historyWriter) loop() {
 	defer close(r.done)
 	ctx := context.Background()
@@ -158,6 +170,7 @@ func (r *historyWriter) write(ctx context.Context, st *writerState, batch []recO
 		}
 		batch = kept
 	}
+	before := st.clone()
 	err := r.store.Update(ctx, func(tx *history.Tx) error {
 		for _, op := range batch {
 			if err := r.apply(ctx, tx, st, op); err != nil {
@@ -169,6 +182,7 @@ func (r *historyWriter) write(ctx context.Context, st *writerState, batch []recO
 	r.setError(err)
 	if err != nil {
 		r.report(st, err)
+		st.restore(before) // nothing of the batch was written: its log lines are still to do
 		for _, op := range batch {
 			r.report(st, r.store.Update(ctx, func(tx *history.Tx) error { return r.apply(ctx, tx, st, op) }))
 		}
@@ -280,7 +294,8 @@ func putRun(ctx context.Context, tx *history.Tx, op recOp) error {
 		// Outputs or parameters too large: keep the run without them, with a note.
 		small := op.run
 		small.Outputs, small.Params = nil, nil
-		small.Error = joinError(small.Error, fmt.Sprintf("outputs and parameters not kept in the history: more than %d bytes", history.MaxDataBytes))
+		small.Error = joinError(shorten(small.Error), fmt.Sprintf("outputs and parameters not kept in the history: more than %d bytes", history.MaxDataBytes))
+		h.Error = small.Error
 		if h.Data, err = json.Marshal(small); err != nil {
 			return err
 		}
@@ -294,6 +309,16 @@ func putRun(ctx context.Context, tx *history.Tx, op recOp) error {
 		}
 	}
 	return nil
+}
+
+// maxError is the longest error of a run kept in the history if the run is too large.
+const maxError = 64 << 10
+
+func shorten(text string) string {
+	if len(text) <= maxError {
+		return text
+	}
+	return strings.ToValidUTF8(text[:maxError], "") + " …"
 }
 
 func joinError(a, b string) string {

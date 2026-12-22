@@ -12,11 +12,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/paths"
+	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/schema"
 )
 
@@ -253,6 +256,26 @@ func convert(typ string, v any) (any, error) {
 }
 
 func toInt(v any) (any, error) {
+	// Exact values first: a float64 has only 53 bits.
+	text := ""
+	switch x := v.(type) {
+	case int:
+		return int64(x), nil
+	case int64:
+		return x, nil
+	case decimal.Decimal:
+		if x.IsInteger() && x.BigInt().IsInt64() {
+			return x.BigInt().Int64(), nil
+		}
+		return nil, fmt.Errorf("%s is not of type integer", expr.Format(v))
+	case json.Number:
+		text = x.String()
+	case string:
+		text = strings.TrimSpace(x)
+	}
+	if n, err := strconv.ParseInt(text, 10, 64); err == nil {
+		return n, nil
+	}
 	f, err := toNumber(v)
 	if err != nil {
 		return nil, errors.New(strings.Replace(err.Error(), "type number", "type integer", 1))
@@ -272,7 +295,7 @@ func toNumber(v any) (any, error) {
 		return float64(x), nil
 	case uint64:
 		return float64(x), nil
-	case float64:
+	case float64, decimal.Decimal: // a decimal stays exact
 		return x, nil
 	case json.Number:
 		return x.Float64()
@@ -298,17 +321,22 @@ func toBool(v any) (any, error) {
 
 // equal compares a value of enum (as written in the file) with a converted value.
 func equal(e, v any) bool {
-	if x, err := convert(typeOf(v), e); err == nil {
-		return x == v
+	x, err := convert(typeOf(v), e)
+	if err != nil {
+		return false
 	}
-	return false
+	if d, ok := v.(decimal.Decimal); ok {
+		y, ok := record.ToDecimal(x)
+		return ok && y.Equal(d)
+	}
+	return x == v
 }
 
 func typeOf(v any) string {
 	switch v.(type) {
 	case int64:
 		return "integer"
-	case float64:
+	case float64, decimal.Decimal:
 		return "number"
 	case bool:
 		return "boolean"

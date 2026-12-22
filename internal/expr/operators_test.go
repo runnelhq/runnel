@@ -170,3 +170,42 @@ func TestRow(t *testing.T) {
 		t.Error("row without forEach accepted")
 	}
 }
+
+// in compares numbers by value like ==: a decimal is found in lists written out, ranges
+// and lists of a record.
+func TestInNumbers(t *testing.T) {
+	d := decimal.RequireFromString
+	fields := map[string]any{"rate": d("7.50"), "three": d("3"), "qty": int64(3), "name": "a", "none": nil,
+		"rates": []any{d("7.5"), d("19")}, "ints": []any{int64(3), "a"}, "map": map[string]any{"a": 1}}
+	for src, want := range map[string]bool{
+		"record.rate in [7.5, 19]":         true,
+		"record.rate in [7, 19]":           false,
+		"record.rate not in [7.5, 19]":     false,
+		"record.three in [1, 2, 3]":        true,
+		"record.three in [1, 'x', 3]":      true,
+		"record.three in [-3, 3]":          true,
+		"record.three in 1..5":             true,
+		"record.rate in 1..10":             false,
+		"record.rate in record.rates":      true,
+		"record.three in record.ints":      true,
+		"record.qty in [record.three, 1]":  true,
+		"record.qty in [1, 3]":             true,
+		"record.qty in [1.5, 3.0]":         true,
+		"record.qty in 1..5":               true,
+		"record.name in ['a', 'b']":        true,
+		"record.name in [1, 2]":            false,
+		"record.name in [1, 'a']":          true,
+		"record.none in [1, 2]":            false,
+		"record.none in [1, nil]":          true,
+		"record.qty in ['3', 'a']":         false,
+		"record.none in ['a', 'b']":        false,
+		"record.rate in ['7.5']":           false,
+		"record.name in record.map":        true,
+		"any(record.rates, # in [19, 20])": true,
+	} {
+		got, err := evalRecord("{{ "+src+" }}", fields)
+		if err != nil || got != want {
+			t.Errorf("%s = %v %v, want %v", src, got, err, want)
+		}
+	}
+}

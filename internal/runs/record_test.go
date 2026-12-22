@@ -317,3 +317,41 @@ func TestHistoryWriterQueueFull(t *testing.T) {
 		t.Errorf("queued %d, warnings %q", len(r.ops), warnings)
 	}
 }
+
+// A run whose error text alone is larger than the history keeps is written with a
+// shortened error; a run that cannot be written at all does not take the log of the
+// others in its batch with it.
+func TestHistoryHugeRuns(t *testing.T) {
+	ctx := context.Background()
+	store, err := history.Open(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	run := func(id string, status workflow.Status) Run {
+		return Run{ID: id, Path: "w", Kind: "workflow", Status: status, StartedAt: time.Now()}
+	}
+	st := &writerState{logs: map[string][]history.LogLine{}, running: map[string]bool{}, known: map[string]bool{}, waiting: map[string]bool{}}
+	var warnings []string
+	w := &historyWriter{store: store, warn: func(msg string) { warnings = append(warnings, msg) }}
+	huge := run("B", workflow.Failed)
+	huge.Error = strings.Repeat("ä", history.MaxDataBytes)
+	w.write(ctx, st, []recOp{{kind: recEnd, run: huge}})
+	if b, ok, err := store.Get(ctx, "B"); err != nil || !ok || b.Run.Status != string(workflow.Failed) || !strings.HasPrefix(b.Run.Error, "ää") || len(b.Run.Error) > 2*maxError {
+		t.Errorf("run B: %v %v %s, error of %d bytes", ok, err, b.Run.Status, len(b.Run.Error))
+	}
+	if len(warnings) != 0 {
+		t.Errorf("warnings %.200q", warnings)
+	}
+
+	a, bad := run("A", workflow.Succeeded), run("C", workflow.Succeeded)
+	bad.Path = strings.Repeat("p", history.MaxDataBytes+1)
+	w.write(ctx, st, []recOp{{kind: recRun, run: a}, {kind: recLog, run: a, line: history.LogLine{Time: time.Now(), Message: "hello"}},
+		{kind: recEnd, run: a}, {kind: recEnd, run: bad}})
+	if d, ok, err := store.Get(ctx, "A"); err != nil || !ok || len(d.Log) != 1 || d.Log[0].Message != "hello" {
+		t.Errorf("run A: %v %v, log %+v", ok, err, d.Log)
+	}
+	if len(warnings) != 1 {
+		t.Errorf("%d warnings, want one for run C", len(warnings))
+	}
+}

@@ -2,13 +2,17 @@ package composite
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
+	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/model"
 )
 
@@ -374,5 +378,38 @@ links:
 		if res := r.Run(context.Background()); res.Status != workflow.Succeeded {
 			b.Fatal(res.Err)
 		}
+	}
+}
+
+// Decimals, e.g. amounts from a database, and whole numbers above 2^53 keep their value
+// as fields and outputs.
+func TestConvertNumbers(t *testing.T) {
+	dec := decimal.RequireFromString
+	for _, tt := range []struct {
+		typ  string
+		v    any
+		want string
+	}{
+		{"number", dec("19.99"), "19.99"},
+		{"number", dec("0.1000000000000000000001"), "0.1000000000000000000001"},
+		{"integer", dec("3.00"), "3"},
+		{"integer", dec("3.5"), "error"},
+		{"integer", dec("99999999999999999999"), "error"},
+		{"integer", int64(9007199254740993), "9007199254740993"},
+		{"integer", "9007199254740993", "9007199254740993"},
+		{"integer", json.Number("9007199254740993"), "9007199254740993"},
+		{"integer", "1e3", "1000"},
+		{"integer", 1e300, "error"},
+	} {
+		got := "error"
+		if v, err := convert(tt.typ, tt.v); err == nil {
+			got = expr.Format(v)
+		}
+		if got != tt.want {
+			t.Errorf("%s %v: %s, want %s", tt.typ, tt.v, got, tt.want)
+		}
+	}
+	if !equal(1.5, dec("1.50")) || equal(1.5, dec("1.51")) {
+		t.Error("a decimal is not compared by its value with enum")
 	}
 }
