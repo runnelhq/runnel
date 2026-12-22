@@ -252,6 +252,39 @@ links:
 	}
 }
 
+// A transform may overwrite the fields of its records at once; the other branches still
+// get the values as they were emitted, whatever the order of the links.
+func TestRunBranchesDoNotSeeChangedValues(t *testing.T) {
+	for _, order := range [][]string{{"a", "b", "c"}, {"b", "a", "c"}, {"b", "c", "a"}} {
+		links := ""
+		for _, to := range order {
+			links += "  - { from: gen, to: " + to + " }\n"
+		}
+		res, c, _ := run(context.Background(), t, `
+transforms:
+  - { id: gen, type: core.generate-rows, with: { count: 50000, fields: [ { name: v, value: 1 } ] } }
+  - { id: a, type: core.calculate, with: { fields: [ { name: v, value: "{{ 2 }}" } ] } }
+  - { id: b, type: test.collect }
+  - { id: c, type: test.collect }
+links:
+`+links, nil)
+		if res.Status != Succeeded {
+			t.Fatalf("%s %v", res.Status, res.Err)
+		}
+		for _, id := range []string{"b", "c"} {
+			wrong := 0
+			for _, rec := range c.recs[id] {
+				if v, _ := rec.Get("v"); v != int64(1) {
+					wrong++
+				}
+			}
+			if len(c.recs[id]) != 50000 || wrong > 0 {
+				t.Errorf("links to %v: %s got %d records, %d with the value of another branch", order, id, len(c.recs[id]), wrong)
+			}
+		}
+	}
+}
+
 func TestRunFailureStopsAllTransforms(t *testing.T) {
 	res, _, events := run(context.Background(), t, `
 transforms:

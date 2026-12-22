@@ -28,6 +28,31 @@ links:
 	}
 }
 
+// BenchmarkRunBranches measures the cost per record of a transform with three links:
+// all but one get copies.
+func BenchmarkRunBranches(b *testing.B) {
+	p := parse(b, `transforms:
+  - { id: gen, type: core.generate-rows, with: { count: 100000, numberField: n } }
+  - { id: x, type: core.dummy }
+  - { id: y, type: core.dummy }
+  - { id: z, type: core.dummy }
+links:
+  - { from: gen, to: x }
+  - { from: gen, to: y }
+  - { from: gen, to: z }
+`)
+	b.ReportAllocs()
+	for b.Loop() {
+		r, err := Prepare(p, Options{Registry: testRegistry(&collected{})})
+		if err != nil {
+			b.Fatal(err)
+		}
+		if res := r.Run(context.Background()); res.Status != Succeeded {
+			b.Fatal(res.Err)
+		}
+	}
+}
+
 // BenchmarkRunSamples measures the cost per record of the data preview (S44): a chain
 // with the samples of each link kept (SampleRows), also with copies of the transforms
 // passing records over the same links, and with small batches (one sample check each).

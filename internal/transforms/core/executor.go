@@ -251,14 +251,8 @@ func (e *executor) runFor(ctx context.Context, out *transform.Output, group []re
 		return nil
 	}
 	for _, r := range group {
-		for i, target := range e.main {
-			rec := r
-			if i < len(e.main)-1 {
-				rec = r.Clone() // each link gets its own record
-			}
-			if err := out.EmitTo(target, rec); err != nil {
-				return err
-			}
+		if err := out.EmitToAll(e.main, r); err != nil {
+			return err
 		}
 	}
 	return nil
