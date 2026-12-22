@@ -266,3 +266,34 @@ func TestCompareRows(t *testing.T) {
 		t.Errorf("%d rows, %d more", len(recs.Rows), recs.More)
 	}
 }
+
+// An empty cell of a CSV file is the same as an empty text, no value and a missing field,
+// also with more records than are compared pair by pair.
+func TestCompareAnyOrderEmptyCSV(t *testing.T) {
+	const n = 3 * (maxPairs + 100)
+	var csv strings.Builder
+	csv.WriteString("n,note\n")
+	var got []record.Record
+	for i := range n {
+		fmt.Fprintf(&csv, "%d,\n", i)
+		r := rec("n", int64(n-1-i))
+		switch i % 3 {
+		case 0:
+			r.Set("note", "")
+		case 1:
+			r.Set("note", nil)
+		}
+		got = append(got, r)
+	}
+	want, err := readCSV([]byte(csv.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diffs, n, _ := compare("w", model.TestData{Order: model.OrderAny}, want, got); n != 0 {
+		t.Errorf("%d differences, first %+v", n, diffs[0])
+	}
+	got[0].Set("other", "") // a field that is not expected stays a difference
+	if _, n, _ := compare("w", model.TestData{Order: model.OrderAny}, want, got); n == 0 {
+		t.Error("the additional field is not reported")
+	}
+}

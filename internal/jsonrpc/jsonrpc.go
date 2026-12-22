@@ -92,6 +92,22 @@ func (c *Conn) write(m message) error {
 	return err
 }
 
+// writeContext writes a message, but does not wait for the other side to read it longer
+// than ctx and the connection last: a pipe that is full blocks. Then the write goes on in
+// the background until it is done or the stream is closed; written gets its result.
+func (c *Conn) writeContext(ctx context.Context, m message) (written <-chan error, err error) {
+	ch := make(chan error, 1)
+	go func() { ch <- c.write(m) }()
+	select {
+	case err := <-ch:
+		return nil, err
+	case <-ctx.Done():
+		return ch, ctx.Err()
+	case <-c.done:
+		return ch, c.Err()
+	}
+}
+
 // Call sends a request and waits for its answer, decoded into result (may be nil). When
 // ctx ends first, the other side gets "$/cancelRequest" with the id and Call returns the
 // error of ctx without waiting.
@@ -114,8 +130,18 @@ func (c *Conn) Call(ctx context.Context, method string, params, result any) erro
 		delete(c.pending, id)
 		c.mu.Unlock()
 	}()
-	if err := c.write(message{ID: &id, Method: method, Params: raw}); err != nil {
-		return fmt.Errorf("cannot send %s: %w", method, err)
+	if written, err := c.writeContext(ctx, message{ID: &id, Method: method, Params: raw}); err != nil {
+		switch {
+		case written == nil:
+			return fmt.Errorf("cannot send %s: %w", method, err)
+		case ctx.Err() != nil:
+			go func() {
+				if <-written == nil { // the request arrived after all
+					c.cancel(id)
+				}
+			}()
+		}
+		return err
 	}
 	select {
 	case m := <-ch:
@@ -131,20 +157,27 @@ func (c *Conn) Call(ctx context.Context, method string, params, result any) erro
 		return nil
 	case <-ctx.Done():
 		// Not waiting for it: a plugin that does not read must not hold up the caller.
-		go func() { _ = c.Notify("$/cancelRequest", map[string]int64{"id": id}) }()
+		go c.cancel(id)
 		return ctx.Err()
 	case <-c.done:
 		return c.Err()
 	}
 }
 
-// Notify sends a notification (no answer).
-func (c *Conn) Notify(method string, params any) error {
+// cancel tells the other side that nobody waits for the answer to a request any more.
+func (c *Conn) cancel(id int64) {
+	_ = c.write(message{Method: "$/cancelRequest", Params: fmt.Appendf(nil, `{"id":%d}`, id)})
+}
+
+// Notify sends a notification (no answer). When ctx ends before the other side reads it,
+// Notify returns the error of ctx.
+func (c *Conn) Notify(ctx context.Context, method string, params any) error {
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return err
 	}
-	return c.write(message{Method: method, Params: raw})
+	_, err = c.writeContext(ctx, message{Method: method, Params: raw})
+	return err
 }
 
 func (c *Conn) read(r io.Reader) {

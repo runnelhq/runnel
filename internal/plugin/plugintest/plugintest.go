@@ -9,9 +9,10 @@
 //	outside     describes core.echo (outside its namespace)
 //	conn-outside describes connection type sql (outside its namespace)
 //	bad-to, close-error, same-fields: see transforms.go
+//	deaf        answers initialize and then reads nothing more
 //	transcript  plays the plugin in the transcript of TranscriptEnv, see transcript.go
 //
-// The text "fail" fails, "sleep" takes 300 ms, "crash" ends the process, "hang" waits for
+// The text "print" writes a plain line to stdout and goes on without an answer; "fail" fails, "sleep" takes 300 ms, "crash" ends the process, "hang" waits for
 // $/cancelRequest.
 package plugintest
 
@@ -82,6 +83,9 @@ func serve(mode string) {
 				name = "other"
 			}
 			answer(req.ID, map[string]any{"protocolVersion": version, "encoding": "json", "name": name, "version": "1.0.0", "concurrency": concurrency})
+			if mode == "deaf" {
+				time.Sleep(time.Hour)
+			}
 		case "describe":
 			typ, connType := "demo.echo", "demo"
 			switch mode {
@@ -128,6 +132,11 @@ func serve(mode string) {
 				case "sleep":
 					time.Sleep(300 * time.Millisecond)
 					answer(id, map[string]any{"output": "slept"})
+				case "print":
+					mu.Lock()
+					defer mu.Unlock()
+					_, _ = out.WriteString("debug: got it\n")
+					_ = out.Flush()
 				case "crash":
 					fmt.Fprintln(os.Stderr, "panic: boom")
 					os.Exit(3)

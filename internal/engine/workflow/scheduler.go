@@ -247,7 +247,7 @@ func (s *scheduler) finished(c completion) {
 	}
 
 	ok, ignored := c.err == nil, false
-	if !ok && a.ContinueOnError {
+	if !ok && a.ContinueOnError && status != Cancelled { // the end of the run is not an error of the action
 		s.r.log(s.runID, a, slog.LevelWarn, fmt.Sprintf("error ignored (continueOnError): %v", c.err))
 		ok, ignored = true, true
 	}

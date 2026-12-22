@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"time"
 
 	exprlang "github.com/expr-lang/expr"
@@ -16,8 +17,8 @@ import (
 // parameters) are replaced by calls of the functions below (ADR 0006): they compute
 // exactly with decimal values (shopspring/decimal) and otherwise behave like the
 // operators of expr-lang. Operators on known types (1 + 2, now() > …) stay as they are,
-// except for those with limits: + on texts, == and != on lists and maps, in with a list
-// that is not written out, and matches with a pattern that is not written out.
+// except for those with limits: + on texts, == and != on lists and maps, in for a list or
+// map in a list that is not written out, and matches with a pattern that is not written out.
 
 // opFuncs are the functions that replace the operators, by operator.
 var opFuncs = map[string]string{
@@ -33,7 +34,7 @@ func (dynamicOps) Visit(node *ast.Node) {
 	case *ast.BinaryNode:
 		fn, ok := opFuncs[n.Operator]
 		switch {
-		case n.Operator == "in" && (dynamic(n.Left) || composite(n.Left)) && !literalList(n.Right):
+		case n.Operator == "in" && (dynamic(n.Left) || composite(n.Left) && !literalList(n.Right)):
 			fn = "_in"
 		case n.Operator == "matches" && !isStringNode(n.Right):
 			fn = "_matches"
@@ -93,6 +94,33 @@ func literalList(n ast.Node) bool {
 	return true
 }
 
+// inNumbers is in for a decimal, or for a number in a list with decimals: numbers are
+// compared by value, as == does. known is false if expr-lang can decide.
+func inNumbers(needle, list any) (found, known bool) {
+	x, ok := toDecimal(needle)
+	if !ok {
+		return false, false
+	}
+	dec := isDecimal(needle)
+	switch l := list.(type) {
+	case []any:
+		for _, e := range l {
+			if !dec && !isDecimal(e) {
+				continue // two plain numbers: compared by expr-lang
+			}
+			if y, ok := toDecimal(e); ok && x.Equal(y) {
+				return true, true
+			}
+		}
+		return false, dec
+	case []int: // a range, e.g. 1..10, or a list written out
+		return dec && slices.ContainsFunc(l, func(e int) bool { return x.Equal(decimal.NewFromInt(int64(e))) }), dec
+	case []float64:
+		return dec && slices.ContainsFunc(l, func(e float64) bool { return x.Equal(decimal.NewFromFloat(e)) }), dec
+	}
+	return false, false
+}
+
 var operators = concatOptions(
 	[]exprlang.Option{exprlang.Patch(dynamicOps{})},
 	arith("_add", "+", decimal.Decimal.Add, add),
@@ -108,6 +136,13 @@ var operators = concatOptions(
 	equal("_ne", true),
 	unlimited("_in", func(_ *budget, p []any) (any, error) {
 		needle, list := p[0], p[1]
+		if found, known := inNumbers(needle, list); known {
+			return found, nil
+		}
+		if l, ok := list.([]string); ok { // a list of texts written out
+			text, ok := needle.(string)
+			return ok && slices.Contains(l, text), nil
+		}
 		if l, ok := list.([]any); ok {
 			if _, nested := needle.([]any); nested {
 				for _, e := range l {

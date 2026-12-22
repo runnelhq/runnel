@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/connection"
@@ -38,6 +39,8 @@ type entry struct {
 	tests       map[string]bool // connection types the plugin can test
 	desc        Description     // its types as described, for the editor (S52a)
 	hint        string
+	err         error     // why describe failed, with its type; its text is in hint
+	until       time.Time // set if the plugin took too long: tried again after this time
 	// blocks are its composite actions without problems of reading (ADR 0034), blockErrs
 	// the problems of their files.
 	blocks    []*model.CompositeAction
@@ -194,6 +197,15 @@ func mapKeys[V any](m map[string]V) func(func(string) bool) {
 	}
 }
 
+// retryAfter is how long a plugin that took too long to start is not started again for
+// describe: the computer may have been busy, but each try takes up to StartTimeout.
+const retryAfter = 30 * time.Second
+
+// timedOut reports whether a plugin did not answer in time or was not waited for.
+func timedOut(err error) bool {
+	return errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)
+}
+
 // lookup returns the cached entry of a plugin, or checks its approval and describes it.
 func lookup(ctx context.Context, projectDir string, p *model.Plugin, store plugintrust.Store) entry {
 	key, _ := filepath.Abs(p.Dir)
@@ -201,7 +213,7 @@ func lookup(ctx context.Context, projectDir string, p *model.Plugin, store plugi
 	catalog.Lock()
 	e, ok := catalog.entries[key]
 	catalog.Unlock()
-	if ok && e.fingerprint == fp {
+	if ok && e.fingerprint == fp && (e.until.IsZero() || time.Now().Before(e.until)) {
 		return e
 	}
 	e = entry{fingerprint: fp}
@@ -216,12 +228,18 @@ func lookup(ctx context.Context, projectDir string, p *model.Plugin, store plugi
 	default:
 		if p.HasProgram() {
 			if err = describe(ctx, projectDir, p, store, &e); err != nil {
-				e.hint = err.Error()
+				e.hint, e.err = err.Error(), err
 			}
 		}
 		if e.hint == "" {
 			readBlocks(projectDir, p, &e)
 		}
+	}
+	if timedOut(e.err) {
+		if ctx.Err() != nil {
+			return e // the caller stopped waiting: this says nothing about the plugin
+		}
+		e.until = time.Now().Add(retryAfter)
 	}
 	catalog.Lock()
 	catalog.entries[key] = e
@@ -232,8 +250,12 @@ func lookup(ctx context.Context, projectDir string, p *model.Plugin, store plugi
 // trusted reports whether a plugin may start now: the cached entry, checked again
 // against its files and the approvals (they may have changed since the registry was made).
 func trusted(ctx context.Context, projectDir string, p *model.Plugin, store plugintrust.Store) error {
-	if e := lookup(ctx, projectDir, p, store); e.hint != "" {
-		return fmt.Errorf("%s", e.hint)
+	e := lookup(ctx, projectDir, p, store)
+	switch {
+	case e.err != nil:
+		return e.err
+	case e.hint != "":
+		return errors.New(e.hint)
 	}
 	return nil
 }

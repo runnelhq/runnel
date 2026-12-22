@@ -100,8 +100,10 @@ type comparison struct {
 	expect model.TestData
 	csv    bool
 	ignore map[string]bool
-	diffs  []Diff
-	count  int
+	// columns are the fields of the expected records, for key.
+	columns map[string]bool
+	diffs   []Diff
+	count   int
 	// rows and more are the rows for Records; differs the fields of the pair compared.
 	rows    []Row
 	more    int
@@ -203,6 +205,12 @@ func (c *comparison) add(d Diff) {
 // is missing or extra.
 func (c *comparison) anyOrder(want, got []record.Record) {
 	types := fieldTypes(got)
+	c.columns = map[string]bool{}
+	for _, r := range want {
+		for _, n := range r.Names() {
+			c.columns[n] = true
+		}
+	}
 	byKey := map[string][]int{}
 	for j, r := range got {
 		k := c.key(r, types)
@@ -262,7 +270,8 @@ func (c *comparison) pairs(want, got []record.Record, left, rest, match []int) (
 }
 
 // key is a text that is the same for records with equal values (ignored fields left
-// out); values of CSV are read in the type of the field in the records passed on.
+// out); values of CSV are read in the type of the field in the records passed on, and an
+// empty text there is the same as no value or a missing field.
 func (c *comparison) key(r record.Record, types map[string]record.Type) string {
 	var b strings.Builder
 	names := r.Names()
@@ -276,6 +285,9 @@ func (c *comparison) key(r record.Record, types map[string]record.Type) string {
 			if cv, err := convert(s, types[n]); err == nil {
 				v = cv
 			}
+		}
+		if c.csv && (v == nil || v == "") && c.columns[n] {
+			continue
 		}
 		b.WriteString(n)
 		b.WriteByte(0)
