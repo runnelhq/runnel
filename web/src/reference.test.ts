@@ -153,6 +153,18 @@ describe("insertField", () => {
     expect([r.line, r.from, r.to]).toEqual([4, 4, 4]);
   });
 
+  it("adds a field to a block written in one line", () => {
+    const number: Schema = { type: "integer", default: 2 };
+    const text = (t: string, parent: string, s = number) => {
+      const r = insertField(t, parent, "b", s);
+      return [r.text, r.text.split("\n")[r.line - 1].slice(r.from, r.to)];
+    };
+    expect(text("with: { a: 1 }\nx: 1\n", "with")).toEqual(["with: { a: 1, b: 2 }\nx: 1\n", "2"]);
+    expect(text("with: {}  # none yet\n", "with")).toEqual(["with: { b: 2 }  # none yet\n", "2"]);
+    expect(text("with:\n  auth: { type: basic, }\n", "with.auth", { type: "string" })).toEqual(['with:\n  auth: { type: basic, b: "" }\n', ""]);
+    expect(text("with: { a: { c: 1 } }\n", "with", { type: "object" })).toEqual(["with: { a: { c: 1 }, b: {} }\n", ""]);
+  });
+
   it("adds a field in a deeper block", () => {
     const text = "with:\n  auth:\n    hmac:\n      secret: x\n  path: /a\n";
     const r = insertField(text, "with.auth.hmac", "header", { type: "string", examples: ["X-Signature"] });

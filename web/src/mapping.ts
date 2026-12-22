@@ -5,6 +5,7 @@ import type { MappingOf } from "./run";
 import type { RunDetail } from "./runs";
 import type { Counts, LogLine } from "./runtypes";
 import type { Action, RecordSchema, SetField, Workflow, WorkflowEdit } from "./workflow";
+import { executorOutputs } from "./rules";
 
 /** The transform that runs another pipeline as part of a pipeline: a mapping (ADR 0021). */
 export const mappingType = "core.run-pipeline";
@@ -219,7 +220,7 @@ export type ExecutorOutput = "rows" | "outputs" | "results" | "main";
 
 /** The outputs of an executor of type that name a target, in the order of the mockup. */
 export function namedOutputs(type: string | undefined): Exclude<ExecutorOutput, "main">[] {
-  return type === workflowExecutorType ? ["results", "outputs"] : ["results", "rows"];
+  return executorOutputs[type ?? ""] ?? executorOutputs[executorType];
 }
 
 /** The output of the link from an executor to the transform to; null when from is no executor. */

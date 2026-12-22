@@ -82,6 +82,9 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   was daneben erreichbar bleiben soll, trägt `data-beside-dialog`. Tasten am Fenster (Kürzel, Löschen auf dem
   Canvas) prüfen `modalOpen()`:
   Bei offenem Dialog gehören sie ihm. `Menu` hält sich selbst im Fenster und im Canvas (`data-menu-bounds`). Symbole auf Statusfarben: `text-background`.
+- **Regeln des Servers,** die der Editor selbst anwendet (z. B. erlaubte Namen beim Tippen), stehen als Daten in
+  `src/rules.json` (über `rules.ts`), nicht als Muster in den Komponenten. `TestEditorRules` in
+  `internal/server/editing` vergleicht sie mit dem Server.
 - **Keine externen Ressourcen:** Der Server setzt eine Content-Security-Policy, die nur eigene Dateien und die eigene
   API erlaubt. Schriften, Icons und Bilder werden mitgebaut.
 - **Abhängigkeiten** nur mit Begründung im PR, Versionen exakt (`--save-exact`), Lizenz MIT-kompatibel (ADR 0004).

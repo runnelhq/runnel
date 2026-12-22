@@ -2,12 +2,12 @@ import { useState } from "react";
 import type { PreviewRecords, PreviewResult } from "../preview";
 import type { Link } from "../workflow";
 import { ReloadIcon } from "./Icons";
+import { errorFields } from "../rules";
 
 /** What the preview shows: the output of the previewed transform or the records of a link (by index). */
 export type PreviewSelection = "output" | number;
 
 const numericTypes = new Set(["int", "decimal", "float"]);
-const errorFields = new Set(["_error", "_errorField", "_errorTransform"]);
 const viewKey = "runnel.preview.view";
 
 /**

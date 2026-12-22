@@ -1,5 +1,6 @@
 import { apiBase } from "./api";
 import { APIError } from "./files";
+import { validNames } from "./rules";
 
 /** The parts of a workflow the canvas shows (model of internal/model, as JSON). */
 export interface Action {
@@ -348,7 +349,7 @@ export function problemTarget(wf: Workflow, p: Problem): ProblemTarget | null {
 }
 
 /** Allowed action ids (as checked by the server). */
-export const idPattern = /^[A-Za-z][A-Za-z0-9_-]*$/;
+export const idPattern = validNames.step;
 
 /** A new id for an action of the given type: its name and the lowest free number, e.g. "log-1". */
 export function newActionId(wf: Workflow, type: string): string {

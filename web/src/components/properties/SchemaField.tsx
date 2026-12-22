@@ -17,6 +17,7 @@ import { Check, Field, inputClass } from "./controls";
 import { ExpressionField } from "./ExpressionField";
 import { EnumField, NumberField, SourceField } from "./SchemaInputs";
 import { fieldKind, fieldLabel, placeholderOf, splitProblems } from "./fieldModel";
+import { validNames } from "../../rules";
 
 /** A field of the configuration, rendered from its JSON Schema. */
 export function SchemaField(props: {
@@ -330,7 +331,7 @@ function KeyValueField(props: {
     setRows(next);
     const filled = next.filter((r) => r.key.trim() !== "");
     const keys = filled.map((r) => r.key.trim());
-    const bad = keys.find((k) => !/^[A-Za-z_][A-Za-z0-9_-]*$/.test(k));
+    const bad = keys.find((k) => !validNames.configKey.test(k));
     const dup = keys.find((k, i) => keys.indexOf(k) !== i);
     if (bad || dup) {
       setError(bad ? `“${bad}”: use letters, digits, - and _, starting with a letter` : `“${dup}” is listed twice`);

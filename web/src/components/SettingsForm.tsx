@@ -9,6 +9,7 @@ import { Field, TextInput, inputClass } from "./properties/controls";
 import { OnErrorField } from "./properties/FileProperties";
 import { JoinSymbol, joinModes } from "../join";
 import { SecretsBadges, SecretsOverview, SecretsReadOnly } from "./SecretsOverview";
+import { validNames } from "../rules";
 
 /**
  * An environment or project.yaml as a form (mockup E20, states "environment" and
@@ -37,8 +38,6 @@ const joinExplained: Record<string, string> = {
   first: "Starts on the first incoming link that is followed.",
   each: "Runs once for each incoming link that is followed.",
 };
-
-const namePattern = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
 export function SettingsForm(props: {
   kind: "environment" | "project";
@@ -382,7 +381,7 @@ function Variables(props: {
   const missing = [...info.values()].filter((v) => !(v.name in data.variables) && (env ? missingIn(v, env) : !v.project && props.environments.every((e) => !v.environments[e]) && v.uses.some((u) => !u.parameter && !u.default)));
   const inherited = env ? [...info.values()].filter((v) => v.project && !(v.name in data.variables)).map((v) => v.name) : [];
   const addName = adding?.trim() ?? "";
-  const addProblem = addName === "" ? null : !namePattern.test(addName) ? "Use letters, digits, “_” and “-”, not starting with a digit" : addName in data.variables ? `${addName} is already set` : null;
+  const addProblem = addName === "" ? null : !validNames.variable.test(addName) ? "Use letters, digits and “_”, not starting with a digit" : addName in data.variables ? `${addName} is already set` : null;
   const add = () => {
     if (!addName || addProblem) return;
     void props.onChange({ field: `variables.${addName}`, value: "" }).then(() => setAdding(null));
@@ -512,7 +511,7 @@ function Tag(props: { children: React.ReactNode }) {
 /** The secrets of secretStore: inline – names only, values are never shown (mockup E20). */
 function InlineSecrets(props: { data: SettingsData; file: string; onChange: (c: FieldChange) => Promise<void> }) {
   const [adding, setAdding] = useState<{ name: string; value: string } | null>(null);
-  const valid = adding !== null && namePattern.test(adding.name) && !props.data.secrets.includes(adding.name) && adding.value !== "";
+  const valid = adding !== null && validNames.configKey.test(adding.name) && !props.data.secrets.includes(adding.name) && adding.value !== "";
   return (
     <div className="mb-3 px-4" data-field="secrets">
       <div className="mb-1 flex items-baseline text-xs font-medium">

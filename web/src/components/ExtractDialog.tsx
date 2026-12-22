@@ -17,8 +17,8 @@ import {
 import { Dialog } from "./Dialog";
 import { ChevronIcon, CompositeIcon, InfoIcon } from "./Icons";
 import { Modal } from "./Modal";
+import { validNames } from "../rules";
 
-const validName = /^[a-z][a-z0-9-]*$/;
 const input = "h-7 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground focus-field";
 
 /**
@@ -58,7 +58,7 @@ export function ExtractDialog(props: {
   const shownLabel = label ?? labelOf(name);
   const shownStep = step ?? name;
   const file = `${folder}/${name}.action.yaml`;
-  const invalid = !validName.test(name)
+  const invalid = !validNames.block.test(name)
     ? "The name may have lowercase letters, digits and -, starting with a letter."
     : !shownLabel.trim()
       ? "The building block needs a label."

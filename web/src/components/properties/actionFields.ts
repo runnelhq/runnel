@@ -40,23 +40,6 @@ export function listEnvOf(workflow: Workflow, action: Action, schemas?: Record<s
   };
 }
 
-/**
- * Fields of transforms that are evaluated once per run, before the first record (S79): the path of the
- * outputs and the values of core.constant. They know no record, so their expressions do not offer it (E33).
- */
-const oncePerRun: Record<string, string> = {
-  "csv.output": "path",
-  "excel.output": "path",
-  "json.output": "path",
-  "xml.output": "path",
-  "core.constant": "fields",
-};
-
-/** Whether the field name of a transform of the given type is evaluated once per run, without a record. */
-export function isOncePerRun(type: string, name: string): boolean {
-  return oncePerRun[type] === name;
-}
-
 /** The code of core.script is JavaScript (S73c): script, and in pipelines also init and end. */
 export function scriptContext(action: Action, pipeline: boolean, name: string, fields: ScriptContext["fields"]): ScriptContext | undefined {
   if (action.type !== "core.script" || name === "file") return undefined;
