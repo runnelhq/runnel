@@ -349,7 +349,7 @@ func writeValue(b *bytes.Buffer, v any) error {
 	case time.Time:
 		writeString(b, v.Format(time.RFC3339Nano))
 	default:
-		data, err := stdjson.Marshal(v)
+		data, err := stdjson.Marshal(record.JSONValue(v))
 		if err != nil {
 			return fmt.Errorf("the value cannot be written in JSON: %w", err)
 		}

@@ -180,7 +180,7 @@ func encodeValue(b *bytes.Buffer, v any) error {
 		b.Write(v2)
 		return nil
 	}
-	data, err := json.Marshal(v)
+	data, err := json.Marshal(record.JSONValue(v))
 	if err != nil {
 		return err
 	}

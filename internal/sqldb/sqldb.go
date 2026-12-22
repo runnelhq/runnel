@@ -107,7 +107,7 @@ func sqliteSource(ctx context.Context, reg *connection.Registry, c connection.Re
 	if cfg.ReadOnly {
 		q.Set("mode", "ro")
 	}
-	return "file:" + filepath.ToSlash(path) + "?" + q.Encode(), nil
+	return paths.SQLite(path, q), nil
 }
 
 func sqlServerSource(_ context.Context, reg *connection.Registry, c connection.Resolved) (string, error) {

@@ -22,24 +22,21 @@ type Proposal struct {
 type candidate struct {
 	typ    record.Type
 	format string
-	shape  *regexp.Regexp
 }
 
 // candidates are the types and formats Propose tries, in this order: the first that
 // every value fits wins.
-// A grouped number must also have the shape of one (shape), as reading it only drops
-// the separators: 19.11.2026 is no number.
 var candidates = []candidate{
-	{record.Int, "", nil},
-	{record.Decimal, "", nil},
-	{record.Decimal, "#.##0,00", regexp.MustCompile(`^[+-]?(\d{1,3}(\.\d{3})*|\d+)(,\d+)?$`)},
-	{record.Decimal, "#,##0.00", regexp.MustCompile(`^[+-]?(\d{1,3}(,\d{3})*|\d+)(\.\d+)?$`)},
-	{record.DateType, "", nil},
-	{record.DateType, "dd.MM.yyyy", nil},
-	{record.DateTime, "", nil},
-	{record.DateTime, "dd.MM.yyyy HH:mm:ss", nil},
-	{record.DateTime, "dd.MM.yyyy HH:mm", nil},
-	{record.Bool, "", nil},
+	{record.Int, ""},
+	{record.Decimal, ""},
+	{record.Decimal, "#.##0,00"},
+	{record.Decimal, "#,##0.00"},
+	{record.DateType, ""},
+	{record.DateType, "dd.MM.yyyy"},
+	{record.DateTime, ""},
+	{record.DateTime, "dd.MM.yyyy HH:mm:ss"},
+	{record.DateTime, "dd.MM.yyyy HH:mm"},
+	{record.Bool, ""},
 }
 
 // Propose proposes a type and format for text values (e.g. a column of a CSV file):
@@ -100,7 +97,7 @@ func (c candidate) failing(values []string, given []int) (failed []int, ok bool)
 	}
 	for _, i := range given {
 		v := strings.TrimSpace(values[i])
-		if _, err := codec.Parse(v); err != nil || (c.shape != nil && !c.shape.MatchString(v)) {
+		if _, err := codec.Parse(v); err != nil {
 			failed = append(failed, i)
 			if len(failed)*2 > len(given) {
 				return nil, false

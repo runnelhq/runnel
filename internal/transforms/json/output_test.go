@@ -122,3 +122,12 @@ func BenchmarkOutput(b *testing.B) {
 		}
 	}
 }
+
+// Exact numbers in objects and lists stay numbers, as in the fields themselves.
+func TestOutputNestedDecimal(t *testing.T) {
+	got := write(t, "out.ndjson", map[string]any{}, record.New(record.Field{Name: "o", Value: map[string]any{
+		"price": decimal.RequireFromString("19.99"), "list": []any{decimal.RequireFromString("1.5")}, "day": day}}))
+	if want := `{"o":{"day":"2026-11-19","list":[1.5],"price":19.99}}` + "\n"; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -100,20 +101,23 @@ func (c Codec) Parse(s string) (any, error) {
 	case record.String:
 		return s, nil
 	case record.Int:
-		v, err := strconv.ParseInt(c.num.plain(s), 10, 64)
-		if err != nil {
+		p, ok := c.num.plain(s)
+		v, err := strconv.ParseInt(p, 10, 64)
+		if err != nil || !ok {
 			return nil, fmt.Errorf("%q is not a whole number%s", s, c.num.hint())
 		}
 		return v, nil
 	case record.Decimal:
-		v, err := decimal.NewFromString(c.num.plain(s))
-		if err != nil {
+		p, ok := c.num.plain(s)
+		v, err := decimal.NewFromString(p)
+		if err != nil || !ok {
 			return nil, fmt.Errorf("%q is not a number%s", s, c.num.hint())
 		}
 		return v, nil
 	case record.Float:
-		v, err := strconv.ParseFloat(c.num.plain(s), 64)
-		if err != nil {
+		p, ok := c.num.plain(s)
+		v, err := strconv.ParseFloat(p, 64)
+		if err != nil || !ok {
 			return nil, fmt.Errorf("%q is not a number%s", s, c.num.hint())
 		}
 		return v, nil
@@ -135,8 +139,14 @@ func (c Codec) Parse(s string) (any, error) {
 		}
 		return t, nil
 	case record.JSON:
+		// Numbers as written: float64 would change whole numbers above 2^53.
 		var v any
-		if err := json.Unmarshal([]byte(s), &v); err != nil {
+		dec := json.NewDecoder(strings.NewReader(s))
+		dec.UseNumber()
+		if err := dec.Decode(&v); err != nil {
+			return nil, fmt.Errorf("%q is not JSON", s)
+		}
+		if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 			return nil, fmt.Errorf("%q is not JSON", s)
 		}
 		return record.Normalize(v)
@@ -195,7 +205,7 @@ func (c Codec) Format(v any) (string, error) {
 	case []byte:
 		return "", errors.New("binary values cannot be written as text")
 	case map[string]any, []any:
-		b, err := json.Marshal(v)
+		b, err := json.Marshal(record.JSONValue(v))
 		return string(b), err
 	}
 	return fmt.Sprint(v), nil
@@ -258,15 +268,35 @@ func parseNumberFormat(p string) (numberFormat, error) {
 func (n numberFormat) isSet() bool { return n.set }
 
 // plain turns a formatted number into the form Go reads: no grouping, "." for decimals.
-func (n numberFormat) plain(s string) string {
+// ok is false if the separators for thousands are not where they belong: 1234.56 and 12.5
+// are no numbers of the format #.##0,00, and must not be read as 123456 and 125.
+func (n numberFormat) plain(s string) (_ string, ok bool) {
 	s = strings.TrimSpace(s)
-	if n.group != "" {
+	if n.group != "" && strings.Contains(s, n.group) {
+		whole, _, _ := strings.Cut(s, n.decimal)
+		if strings.Count(whole, n.group) != strings.Count(s, n.group) || !grouped(whole, n.group) {
+			return s, false
+		}
 		s = strings.ReplaceAll(s, n.group, "")
 	}
 	if n.decimal != "." {
 		s = strings.ReplaceAll(s, n.decimal, ".")
 	}
-	return s
+	return s, true
+}
+
+// grouped reports whether the digits before the decimals are separated in groups of
+// three: 1.234.567, but not 12.34 or 1234.567.
+func grouped(whole, sep string) bool {
+	whole = strings.TrimLeft(whole, "+-")
+	first := true
+	for part := range strings.SplitSeq(whole, sep) {
+		if len(part) == 0 || len(part) > 3 || (!first && len(part) != 3) {
+			return false
+		}
+		first = false
+	}
+	return true
 }
 
 func (n numberFormat) hint() string {

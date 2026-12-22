@@ -1,6 +1,7 @@
 package csv
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	stdcsv "encoding/csv"
@@ -47,6 +48,8 @@ type output struct {
 	codecs []codec
 	cols   []string // columns known before the run (fields or a closed schema)
 	heads  []string // names in the header, with fields (as or name)
+
+	breakLine bool // whether the file to append to ends within a line
 }
 
 // outField is a column of csv.output.
@@ -184,6 +187,7 @@ func (t *output) write(ctx context.Context, f io.Writer, appending bool, comma r
 		return 0, err
 	}
 	s := t.newRowWriter(w, comma, check, appending, out)
+	s.breakLine = t.breakLine
 	for b := range in {
 		for _, r := range b {
 			if err := s.add(r); err != nil {
@@ -201,7 +205,9 @@ func (t *output) write(ctx context.Context, f io.Writer, appending bool, comma r
 type rowWriter struct {
 	t         *output
 	out       *transform.Output
+	w         io.Writer // the encoder below cw
 	cw        *stdcsv.Writer
+	breakLine bool               // whether the file to append to ends within a line
 	check     func(string) error // checks a value against the encoding; nil: any value
 	codecs    map[string]codec   // by field
 	cols      []string
@@ -220,7 +226,7 @@ func (t *output) newRowWriter(w io.Writer, comma rune, check func(string) error,
 	for i, f := range t.Fields {
 		codecs[f.Name] = t.codecs[i]
 	}
-	return &rowWriter{t: t, out: out, cw: cw, check: check, codecs: codecs, cols: t.cols,
+	return &rowWriter{t: t, out: out, w: w, cw: cw, check: check, codecs: codecs, cols: t.cols,
 		header: (t.Header == nil || *t.Header) && !appending, unwritten: transform.Unwritten{}}
 }
 
@@ -246,11 +252,31 @@ func (s *rowWriter) add(r record.Record) error {
 	if len(s.t.Fields) == 0 {
 		s.unwritten.Warn(s.out, r, s.cols)
 	}
-	if err := s.cw.Write(s.row); err != nil {
+	if err := s.write(s.row); err != nil {
 		return fmt.Errorf("cannot write %q: %w", s.t.Path, plain(err))
 	}
 	s.n++
 	return s.out.Emit(r)
+}
+
+// write writes a row, below a last line without a line break.
+func (s *rowWriter) write(row []string) error {
+	if s.breakLine {
+		s.breakLine = false
+		if _, err := io.WriteString(s.w, "\r\n"); err != nil {
+			return err
+		}
+	}
+	if len(row) == 1 && row[0] == "" {
+		// The package csv writes an empty line, which readers skip: the record would be lost.
+		s.cw.Flush()
+		if err := s.cw.Error(); err != nil {
+			return err
+		}
+		_, err := io.WriteString(s.w, "\"\"\r\n")
+		return err
+	}
+	return s.cw.Write(row)
 }
 
 // format puts the values of r into s.row; on error it returns the field that cannot be written.
@@ -318,6 +344,28 @@ func (t *output) writeRow(cw *stdcsv.Writer, row []string, check func(string) er
 	return cw.Write(row)
 }
 
+// withinLine reports whether a file ends without a line break, as other programs may
+// write it: a row appended there would become part of the last line.
+func withinLine(file, encoding string) (bool, error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return false, err
+	}
+	end := make([]byte, min(info.Size(), 3))
+	if _, err := f.ReadAt(end, info.Size()-int64(len(end))); err != nil && !errors.Is(err, io.EOF) {
+		return false, err
+	}
+	if encoding == encUTF16 {
+		return !bytes.HasSuffix(end, []byte{'\n', 0}) && !bytes.HasSuffix(end, []byte{'\r', 0}) && !bytes.Equal(end, []byte{0xFF, 0xFE}), nil
+	}
+	return !bytes.HasSuffix(end, []byte{'\n'}) && !bytes.HasSuffix(end, []byte{'\r'}) && !bytes.Equal(end, []byte{0xEF, 0xBB, 0xBF}), nil
+}
+
 // open opens file (t.Path resolved, ADR 0020) to write into: for replace a temporary file next to the target,
 // renamed when all records are written; for append the file itself.
 func (t *output) open(file string) (f *os.File, appending bool, err error) {
@@ -339,6 +387,9 @@ func (t *output) open(file string) (f *os.File, appending bool, err error) {
 		}
 	case "append":
 		if exists && info.Size() > 0 {
+			if t.breakLine, err = withinLine(file, t.Encoding); err != nil {
+				return nil, false, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
+			}
 			f, err := os.OpenFile(file, os.O_WRONLY|os.O_APPEND, 0)
 			if err != nil {
 				return nil, false, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
