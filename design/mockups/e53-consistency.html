@@ -1,0 +1,239 @@
+<!doctype html>
+<!--
+  Mockup E53 – The editor from one hand (#873). The review in the test phase of 1.1 found places
+  where the same thing looks different. Invisible changes came with #872 (tokens, keyHint); this
+  mockup settles the visible ones. Each state shows the places as they are today and as proposed.
+
+  - symbols: ✓/✕ become ✔/✖, the symbols with a fixed meaning of the corporate design
+    (design/README.md, 7.2), as at the 100 places that use them already. Also for the marks of a
+    chosen entry in menus and check boxes (open question in the PR).
+  - close: three fixed sizes of the close button instead of five sizes of the symbol and four of
+    the button: dialog head 28 px with 14 px symbol, panel head 24 px with 14 px, in a row or on
+    a chip 20 px with 12 px. Always the symbol (no letter ×), radius md, hover with muted
+    background and foreground colour, a name for screen readers.
+  - dialogs: "Set value" (secrets), "New from template" and "Keyboard shortcuts" take the frame
+    of the other dialogs: radius xl, 24 px inside, title text-md, backdrop 45 %. "Keyboard
+    shortcuts" keeps its place at the top (it filters while typing, E29).
+  - wording: "cannot" instead of "can't"/"can’t" (6 places against 81); replaces the texts in
+    the mockups E16, E22 and E39.
+  Builds on the approved mockups E6a (Dialog), E29 (shortcuts), S39f (secrets), E32 (templates),
+  S52 (plugins), S39 (connections), E20 (triggers), E46 (tests). Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                          (default light)
+    state = symbols | close | dialogs | wording   (default symbols)
+    controls = 0                                  hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>one hand – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+  .page { padding: var(--rn-space-6) var(--rn-space-8); display: flex; flex-direction: column; gap: var(--rn-space-4); }
+  h1 { margin: 0; font-size: var(--rn-text-lg); font-weight: 600; }
+  .lead { margin: 0; color: var(--muted-foreground); font-size: var(--rn-text-xs); max-width: 980px; }
+  .rows { display: grid; grid-template-columns: 200px 1fr 1fr; border: 1px solid var(--border); border-radius: var(--rn-radius-lg); overflow: hidden; }
+  .rows > div { padding: 10px 14px; border-bottom: 1px solid var(--border); min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .rows > :nth-last-child(-n+3) { border-bottom: 0; }
+  .rows .head { background: var(--muted); font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase;
+                letter-spacing: .06em; color: var(--muted-foreground); padding-top: 6px; padding-bottom: 6px; }
+  .rows .where { font-size: var(--rn-text-xs); color: var(--muted-foreground); background: var(--muted); border-right: 1px solid var(--border); }
+  .rows .today { border-right: 1px solid var(--border); }
+  .changed { outline: 2px dashed var(--primary); outline-offset: 1px; border-radius: var(--rn-radius-sm); }
+  .stage.changed { outline-offset: -3px; }
+  .note { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .mono { font-family: var(--rn-font-mono); }
+
+  /* fragments of the editor */
+  .dot { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; color: var(--rn-tiefe-0); font-size: 9px; font-weight: 700; }
+  .dot.ok { background: var(--success); } .dot.fail { background: var(--destructive); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full);
+          font-size: var(--rn-text-2xs); font-weight: 600; }
+  .chip.ok { background: var(--success-soft); color: var(--success); } .chip.fail { background: var(--danger-soft); color: var(--destructive); }
+  .banner { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; border-radius: var(--rn-radius-md); font-size: var(--rn-text-xs); width: 100%; }
+  .banner.ok { background: var(--success-soft); } .banner.fail { background: var(--danger-soft); }
+  .banner .s { font-weight: 700; } .banner.ok .s { color: var(--success); } .banner.fail .s { color: var(--destructive); }
+  .banner small { display: block; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .meta { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .meta .ok { color: var(--success); font-weight: 700; } .meta .fail { color: var(--destructive); font-weight: 700; }
+  .marker { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: var(--rn-tiefe-0); font-size: 10px; font-weight: 700; }
+  .marker.ok { background: var(--status-success); } .marker.fail { background: var(--status-failed); }
+  .menu { display: inline-flex; flex-direction: column; min-width: 190px; padding: 4px; border: 1px solid var(--border); border-radius: var(--rn-radius-md);
+          background: var(--popover); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-xs); }
+  .menu span { display: flex; gap: 8px; padding: 4px 8px; border-radius: var(--rn-radius-sm); }
+  .menu span.on { background: var(--muted); }
+  .menu em { margin-left: auto; font-style: normal; font-family: var(--rn-font-mono); font-size: 10px; color: var(--muted-foreground); }
+  .check { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: var(--rn-radius-sm); border: 1px solid var(--input);
+           background: var(--background); color: var(--primary); font-size: 9px; }
+
+  .x { display: inline-grid; place-items: center; border: 0; background: transparent; color: var(--muted-foreground); padding: 0; }
+  .x.dlg { width: 28px; height: 28px; border-radius: var(--rn-radius-md); }
+  .x.panel { width: 24px; height: 24px; border-radius: var(--rn-radius-md); }
+  .x.row { width: 20px; height: 20px; border-radius: var(--rn-radius-sm); }
+  .x.hover { background: var(--muted); color: var(--foreground); }
+  .x.glyph { width: auto; height: auto; font-size: 15px; line-height: 1; }
+  .phead { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px 0 14px; border: 1px solid var(--border); border-radius: var(--rn-radius-md);
+           width: 100%; font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-foreground); }
+  .phead .sp { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 4px 0 8px; border-radius: var(--rn-radius-full); background: var(--muted);
+          font-family: var(--rn-font-mono); font-size: var(--rn-text-xs); }
+  .size { font-family: var(--rn-font-mono); font-size: 10px; color: var(--muted-foreground); }
+
+  .stage { position: relative; width: 100%; height: 180px; border-radius: var(--rn-radius-md); background: var(--muted); overflow: hidden;
+           display: grid; place-items: center; }
+  .backdrop { position: absolute; inset: 0; background: var(--rn-tiefe-950); }
+  .dialog { position: relative; width: 340px; border: 1px solid var(--border); background: var(--popover); color: var(--popover-foreground);
+            box-shadow: var(--rn-shadow-lg); font-size: var(--rn-text-xs); }
+  .dialog h2 { margin: 0 0 6px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .dialog p { margin: 0 0 10px; color: var(--muted-foreground); }
+  .dialog .field { height: 28px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); margin-bottom: 12px; }
+  .dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
+  .btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--input); border-radius: var(--rn-radius-md);
+         background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .spec { font-family: var(--rn-font-mono); font-size: 10px; color: var(--muted-foreground); }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E53</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="symbols" href="#">symbols</a> <a data-state="close" href="#">close</a> <a data-state="dialogs" href="#">dialogs</a> <a data-state="wording" href="#">wording</a>
+</div>
+<div class="page">
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+  <div class="rows" id="rows"></div>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "symbols";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.querySelectorAll("[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+  const icon = (d, s = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px">${d}</svg>`;
+  const X = (s) => icon('<path d="M6 6l12 12M18 6L6 18"/>', s);
+  const mark = (html) => `<span class="changed">${html}</span>`;
+
+  // Each row: where, today, proposed.
+  const views = {
+    symbols: {
+      title: "Symbols: ✔ and ✖ everywhere",
+      lead: "13 places show ✓ or ✕; the corporate design names ✔ ✖ as the symbols with a fixed meaning, and 100 places use them already. Colours and places stay; only the symbol changes (dashed).",
+      rows: (ok, fail) => [
+        ["Explorer: state of a plugin", `<span class="dot ok">${ok}</span> <span class="dot fail">${fail}</span>`],
+        ["Plugin: state and card", `<span class="chip ok">${ok} Trusted</span> <span class="chip fail">${fail} Cannot start</span> <span class="meta">${ok} trusted on 12/18/2026 · version 1.2.0</span>`],
+        ["Connection: Test connection", `<div class="banner ok"><span class="s">${ok}</span><div><b>Connected in 84 ms</b><small>Environment dev · erp.example.com</small></div></div><div class="banner fail"><span class="s">${fail}</span><div><b>The test failed</b><small>dial tcp: connection refused</small></div></div>`],
+        ["Trigger: last run", `<span class="meta">Last run <span class="ok">${ok}</span> 12/22/2026, 06:00 · 01JF…Q2 &nbsp; Last run <span class="fail">${fail}</span> 12/21/2026, 06:00</span>`],
+        ["Properties: step of a plugin that cannot start", `<div class="banner fail"><span class="s">${fail}</span><div><b>The plugin acme cannot start</b><small>The step cannot run, and its fields are shown once the plugin can be used.</small></div></div>`],
+        ["Test of a workflow: path on the canvas", `<span class="marker ok">${ok}</span> ran &nbsp; <span class="marker fail">✖</span> failed`],
+        ["Reference: variable found", `<span class="meta"><span class="ok" style="font-weight:400">${ok} line 12</span></span>`],
+        ["Link menu: chosen type", `<span class="menu"><span class="on">Success<em>${ok}</em></span><span>Error<em></em></span><span>Always<em></em></span></span>`],
+        ["Trigger after a run: chosen statuses", `<span class="check">${ok}</span> succeeded &nbsp; <span class="check"></span> failed`],
+      ],
+    },
+  };
+
+  const rows = document.getElementById("rows");
+  const head = () => rows.insertAdjacentHTML("beforeend", `<div class="head">Where</div><div class="head today">Today</div><div class="head">Proposed</div>`);
+  const add = (where, today, proposed) => rows.insertAdjacentHTML("beforeend", `<div class="where">${where}</div><div class="today">${today}</div><div>${proposed}</div>`);
+
+  if (state === "symbols") {
+    const v = views.symbols;
+    document.getElementById("title").textContent = v.title;
+    document.getElementById("lead").textContent = v.lead;
+    head();
+    const before = v.rows("✓", "✕"), after = v.rows(mark("✔"), mark("✖"));
+    before.forEach(([where, html], i) => add(where, html, after[i][1]));
+  }
+
+  if (state === "close") {
+    document.getElementById("title").textContent = "Close buttons: three sizes";
+    document.getElementById("lead").textContent =
+      "Today the symbol has five sizes (10–15 px), the button four (16–28 px), with radius sm or md, with or without hover, and at five places it is the letter ×. " +
+      "Proposed: dialog head 28 px with a 14 px symbol, panel head 24 px with 14 px, in a row or on a chip 20 px with 12 px; always the symbol, radius md (sm in a row), hover with muted background, and a name for screen readers. Shown with hover.";
+    head();
+    const panel = (label, btn) => `<div class="phead">${label}<span class="sp"></span>${btn}</div>`;
+    add("Dialog head<br><span class=\"size\">Keyboard shortcuts · Expression</span>",
+      `<button class="x dlg hover">${X(15)}</button><span class="spec">28 · 15</span> <button class="x dlg hover">${X(14)}</button><span class="spec">28 · 14</span>`,
+      `${mark(`<button class="x dlg hover">${X(14)}</button>`)}<span class="spec">28 · 14</span>`);
+    add("Panel head<br><span class=\"size\">Help · Properties · Run · Recipe · Link result · Run bar</span>",
+      `<button class="x panel hover" style="width:26px;height:26px">${X(14)}</button><span class="spec">26 · 14</span>
+       <button class="x panel hover" style="border-radius:var(--rn-radius-sm)">${X(14)}</button><span class="spec">24 · 14 · sm</span>
+       <button class="x panel" style="border-radius:var(--rn-radius-sm)">${X(12)}</button><span class="spec">24 · 12 · no hover</span>
+       <button class="x panel hover">${X(13)}</button><span class="spec">24 · 13</span>
+       <button class="x panel" style="width:26px;height:26px">${X(12)}</button><span class="spec">26 · 12 · no hover</span>`,
+      panel("Help", mark(`<button class="x panel hover">${X(14)}</button>`)) + `<span class="spec">24 · 14 · md · hover, for all six</span>`);
+    add("In a row or on a chip<br><span class=\"size\">Open files · legend · message in the explorer · chips · list rows · filter · search · preview</span>",
+      `<button class="x row hover">${X(12)}</button><span class="spec">20 · 12</span>
+       <button class="x glyph">×</button><span class="spec">letter, 15 px</span>
+       <span class="pill">orders<button class="x glyph" style="font-size:13px">×</button></span><span class="spec">letter</span>
+       <button class="x row" style="width:16px;height:16px;border-radius:50%">${X(10)}</button><span class="spec">16 · 10 · round</span>`,
+      `${mark(`<button class="x row hover">${X(12)}</button>`)}<span class="spec">20 · 12 · sm · hover</span>
+       <span class="pill">orders${mark(`<button class="x row" style="width:16px;height:16px">${X(12)}</button>`)}</span><span class="spec">on a chip: 16 · 12</span>`);
+    add("Tab with unsaved changes", `<span class="note">● · × on hover (E6a)</span>`, `<span class="note">unchanged</span>`);
+    add("Bars of a call or mapping", `<span class="note">“✕ Close” with text</span>`, `<span class="note">unchanged (a button with text)</span>`);
+  }
+
+  if (state === "dialogs") {
+    document.getElementById("title").textContent = "Dialogs: one frame";
+    document.getElementById("lead").textContent =
+      "Three dialogs have a frame of their own. Proposed: the frame of all other dialogs (E6a) – radius xl, 24 px inside (20 px above and below), title text-md, backdrop 45 %. " +
+      "Contents, widths and buttons stay; “Keyboard shortcuts” keeps its place at the top, where it filters while typing (E29).";
+    head();
+    const stage = (dlg, alpha) => `<div class="stage"><div class="backdrop" style="opacity:${alpha}"></div>${dlg}</div>`;
+    const dialog = (radius, pad, size, title, body, acts) =>
+      `<div class="dialog" style="border-radius:${radius};padding:${pad}"><h2 style="font-size:${size}">${title}</h2>${body}${acts}</div>`;
+    const setValue = (p) => dialog(p.r, p.pad, p.size, "Set value", `<p>ERP_PASSWORD · environment prod · local store</p><div class="field"></div>`,
+      `<div class="acts"><button class="btn">Cancel</button><button class="btn primary">Save</button></div>`);
+    add("Set value (secrets)<br><span class=\"size\">S39f</span>",
+      stage(setValue({ r: "var(--rn-radius-lg)", pad: "18px 20px 16px", size: "var(--rn-text-md)" }), .40) + `<span class="spec">radius lg · 18/20/16 px · backdrop 40 %</span>`,
+      stage(mark(setValue({ r: "var(--rn-radius-xl)", pad: "20px 24px", size: "var(--rn-text-md)" })), .45) + `<span class="spec">radius xl · 20/24 px · backdrop 45 %</span>`);
+    const tmpl = (a, changed) => `<div class="stage${changed ? " changed" : ""}"><div class="backdrop" style="opacity:${a}"></div><div class="dialog" style="border-radius:var(--rn-radius-xl);padding:0;width:380px">` +
+      `<div style="padding:12px 16px;border-bottom:1px solid var(--border)"><h2 style="font-size:var(--rn-text-md);margin:0">New from template</h2></div>` +
+      `<div style="padding:12px 16px;display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="field" style="height:56px;margin:0"></div><div class="field" style="height:56px;margin:0"></div></div></div></div>`;
+    add("New from template<br><span class=\"size\">E32</span>", tmpl(.40) + `<span class="spec">backdrop 40 %</span>`, tmpl(.45, true) + `<span class="spec">backdrop 45 %</span>`);
+    const keys = (size, x) => `<div class="stage" style="place-items:start center;padding-top:16px"><div class="backdrop" style="opacity:.45"></div><div class="dialog" style="border-radius:var(--rn-radius-xl);padding:0;width:380px">` +
+      `<div style="display:flex;align-items:center;padding:10px 12px 10px 16px;border-bottom:1px solid var(--border)"><h2 style="font-size:${size};margin:0">Keyboard shortcuts</h2><span style="flex:1"></span>${x}</div>` +
+      `<div style="padding:10px 16px"><div class="field" style="margin:0 0 8px"></div><span class="meta">Run · F5 &nbsp; Run with other values… · Shift+F5</span></div></div></div>`;
+    add("Keyboard shortcuts<br><span class=\"size\">E29</span>",
+      keys("var(--rn-text-base)", `<button class="x dlg hover">${X(15)}</button>`) + `<span class="spec">title text-base · close 15 px</span>`,
+      keys(`var(--rn-text-md)`, mark(`<button class="x dlg hover">${X(14)}</button>`)).replace('<h2 style="font-size:var(--rn-text-md);margin:0">Keyboard shortcuts</h2>', mark('<h2 style="font-size:var(--rn-text-md);margin:0">Keyboard shortcuts</h2>')) + `<span class="spec">title text-md · close 14 px</span>`);
+  }
+
+  if (state === "wording") {
+    document.getElementById("title").textContent = "Wording: cannot";
+    document.getElementById("lead").textContent =
+      "81 texts say “cannot”, 6 say “can't” or “can’t”. Proposed: “cannot” everywhere, as in the error messages of the CLI and the server. Replaces the texts in the mockups E16, E22 and E39.";
+    head();
+    for (const [where, before, after] of [
+      ["File that is not a graph<br><span class=\"size\">E39</span>", "This workflow can’t be shown as a graph", "This workflow cannot be shown as a graph"],
+      ["Error in a file or panel", "This file can’t be shown · This panel can’t be shown: …", "This file cannot be shown · This panel cannot be shown: …"],
+      ["Binary file", "Binary file – can't be shown", "Binary file – cannot be shown"],
+      ["Paste into the other kind<br><span class=\"size\">E16</span>", "Actions can't be pasted into a pipeline", "Actions cannot be pasted into a pipeline"],
+      ["Drop on a link<br><span class=\"size\">E22</span>", "csv.input has no input – it can't go between two steps", "csv.input has no input – it cannot go between two steps"],
+    ]) add(where, `<span>${before}</span>`, `<span>${before.split(/can['’]t/).join(mark("cannot"))}</span>`);
+  }
+</script>
+</body>
+</html>
