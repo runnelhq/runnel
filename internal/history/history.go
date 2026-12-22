@@ -20,6 +20,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite" // the driver "sqlite" (pure Go, BSD-3), as for connections (ADR 0022)
+
+	"github.com/runnelhq/runnel/internal/paths"
 )
 
 // Limits of what a run stores (ADR 0026).
@@ -170,7 +172,7 @@ func dsn(path string) string {
 	q.Add("_pragma", "foreign_keys(1)")
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "synchronous(NORMAL)")
-	return "file:" + filepath.ToSlash(path) + "?" + q.Encode()
+	return paths.SQLite(path, q)
 }
 
 // create makes a new history file without racing other processes that open it at the

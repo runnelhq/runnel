@@ -2,6 +2,8 @@ package sqldb
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -147,5 +149,30 @@ func TestClose(t *testing.T) {
 	}
 	if err := again.PingContext(ctx); err != nil {
 		t.Error(err)
+	}
+}
+
+// A folder like C# is part of the path, not the end of it.
+func TestSQLiteSpecialPath(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "C#", "50%20off.db")
+	db, err := Open(context.Background(), connections.Builtin(), conn(connections.TypeSQLite, map[string]any{"path": path}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.ExecContext(context.Background(), "CREATE TABLE t (a)"); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(path); err != nil || info.Size() == 0 {
+		t.Errorf("the database is not at its path: %v", err)
+	}
+}
+
+// Exact numbers in objects and lists stay numbers in the JSON text.
+func TestArgJSON(t *testing.T) {
+	got, err := Arg(map[string]any{"price": decimal.RequireFromString("19.99"), "list": []any{decimal.RequireFromString("1.5")}})
+	if err != nil || got != `{"list":[1.5],"price":19.99}` {
+		t.Errorf("%v, %v", got, err)
 	}
 }

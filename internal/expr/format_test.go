@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/shopspring/decimal"
 )
 
 func BenchmarkFormat(b *testing.B) {
@@ -50,5 +52,12 @@ func TestFormatScalars(t *testing.T) {
 		if got := Format(v); got != fmt.Sprint(v) {
 			t.Errorf("%T: %q, want %v", v, got, v)
 		}
+	}
+}
+
+// Exact numbers in objects and lists stay numbers.
+func TestFormatNestedDecimal(t *testing.T) {
+	if got := Format(map[string]any{"price": decimal.RequireFromString("19.99")}); got != `{"price":19.99}` {
+		t.Error(got)
 	}
 }

@@ -134,7 +134,7 @@ func Arg(v any) (any, error) {
 	case record.Date:
 		return v.In(time.UTC), nil
 	case map[string]any, []any:
-		data, err := json.Marshal(v)
+		data, err := json.Marshal(record.JSONValue(v))
 		if err != nil {
 			return nil, err
 		}
