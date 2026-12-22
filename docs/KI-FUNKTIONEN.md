@@ -54,8 +54,8 @@ von den späteren ADRs übernommen.
 **Vorschlag:** Eigene, schlanke Clients für die Anbieter-APIs statt der offiziellen SDKs.
 
 - Gebraucht wird nur ein kleiner Teil: Nachricht senden, Antwort (optional gestreamt), Werkzeugaufrufe, Modelle
-  auflisten, Embeddings. Zwei Protokolle decken alle drei Typen ab: Anthropic Messages und OpenAI Chat Completions
-  (Ollama und die meisten Gateways sprechen das zweite).
+  auflisten, Embeddings. Zwei Protokolle decken die Anbieter ab: Anthropic Messages und OpenAI Chat Completions
+  (Ollama, Azure OpenAI und die meisten Gateways sprechen das zweite; S140).
 - Eigene Clients halten Grenzen (Größe, Zeit), Weiterleitungen, Maskierung und Fehlertexte in unserer Hand und
   vermeiden drei neue Abhängigkeitsbäume. Vorbild: `internal/msgraph`.
 - Für MCP gilt das Gegenteil: **Vorschlag** offizielles Go-SDK, gekapselt in `internal/mcp` (Abwägung unter
@@ -63,11 +63,11 @@ von den späteren ADRs übernommen.
 
 ### Ü2. Daten verlassen den Rechner
 
-Ein Aufruf von `anthropic` oder `openai` schickt Inhalte aus Dateien, Datenbanken oder Mails an einen fremden
+Ein Aufruf eines Modells über eine Connection vom Typ `ai` schickt Inhalte aus Dateien, Datenbanken oder Mails an einen fremden
 Dienst. Das ist gewollt, muss aber sichtbar sein:
 
 - Der Descriptor der Bausteine sagt es in `errors`/`limits` bzw. der Hilfe; die Connection zeigt den Host.
-- `ollama` bzw. ein `openai`-kompatibler Server im eigenen Netz ist der Weg für Daten, die das Haus nicht verlassen
+- Ein lokaler Server (Ollama, LM Studio, vLLM) mit `api: openai` im eigenen Netz ist der Weg für Daten, die das Haus nicht verlassen
   dürfen. Die Doku nennt das ausdrücklich.
 - Eintrag im [Bedrohungsmodell](BEDROHUNGSMODELL.md): Abfluss von Daten an Modell-Anbieter; Restrisiko liegt beim
   Betreiber (Auswahl des Anbieters, Vertrag zur Auftragsverarbeitung).
@@ -148,67 +148,121 @@ ist:
 
 ## Themen
 
-### S140: Connections für Modell-Anbieter
+### S140: Connection für Modell-Anbieter
 
 Issue [#826](https://github.com/runnelhq/runnel/issues/826). ADR: „Modell-Anbieter und Sprachmodelle“.
+
+#### Braucht es Connections – und eigene je Anbieter?
+
+**Eine Connection ja.** Schlüssel stehen nach ADR 0022 nur in Connections; Grenzen, Budget und Preise (S143) gelten je
+Connection über alle Schritte und Läufe; „Test connection“ braucht ein Ziel; und viele Schritte teilen sich einen
+Anbieter. Ein Feld `apiKey` in jeder Action würde all das zerstreuen.
+
+**Eigene Typen je Anbieter nein.** Der erste Entwurf hatte `anthropic`, `openai` und `ollama`. Bei näherem Hinsehen
+unterscheiden sie sich für den Anwender **nicht in den Feldern**, sondern nur im Protokoll und in Standardwerten:
+
+| Anbieter | Protokoll | Adresse | Anmeldung |
+|---|---|---|---|
+| Anthropic | Anthropic Messages | `https://api.anthropic.com` | Schlüssel |
+| OpenAI | OpenAI-kompatibel | `https://api.openai.com/v1` | Schlüssel |
+| Azure OpenAI (v1-Schnittstelle) | OpenAI-kompatibel | `https://<resource>.openai.azure.com/openai/v1` | Schlüssel im Header `api-key` |
+| Ollama, LM Studio, vLLM (lokal) | OpenAI-kompatibel | z. B. `http://localhost:11434/v1` | keine |
+| Mistral, Groq, OpenRouter, DeepSeek, Gemini (kompatible Adresse), Gateways wie LiteLLM | OpenAI-kompatibel | je Anbieter | Schlüssel |
+
+Andere Werkzeuge haben einen Typ je Anbieter (n8n: Zugangsdaten und „Chat Model“ je Anbieter; Make und Zapier: eine
+App je Anbieter; Kestra: eine Provider-Klasse je Anbieter). Das passt zu einer Oberfläche mit Logos und Katalog, für
+Runnel aber weniger:
+
+- **Environments:** Unterschiede je Environment kommen in Runnel nur über Variablen (ADR 0022, Abschnitt 2). Mit einem
+  Typ kann dieselbe Connection in `dev` ein lokales Ollama und in `prod` Claude nutzen
+  (`api: ${AI_API}`, `baseUrl: ${AI_URL}`, `model: ${AI_MODEL}`). Mit Typen je Anbieter ginge das nicht, weil `type`
+  nicht variabel ist.
+- **Neue Anbieter** brauchen keinen neuen Typ und keine neue Version von Runnel, solange sie eines der beiden Protokolle
+  sprechen – heute fast alle.
+- **Regel bei den bestehenden Typen:** eigener Typ, wenn die Felder sich unterscheiden (`sftp`, `s3`, `smb`, `postgres`,
+  `sqlserver`); hier sind sie gleich.
+- **Benennung:** wie `http` ↔ `http.request` und `mcp` ↔ `mcp.call-tool` heißt der Typ wie der Namensraum der
+  Actions: **`ai`** ↔ `ai.chat`, `ai.agent`, `ai.embed`.
+
+**Vorschlag: ein Connection-Typ `ai` mit dem Feld `api`** (`anthropic` | `openai`). Anthropic bekommt ein eigenes
+Protokoll, weil die OpenAI-kompatible Adresse von Anthropic laut Anbieter zum Ausprobieren gedacht ist und nicht alle
+Funktionen bietet (Prompt-Caching, strukturierte Ausgabe); Einzelheiten bei der Umsetzung gegen die Doku prüfen. Ein
+weiteres Protokoll (z. B. Gemini nativ, Bedrock) wäre ein weiterer Wert von `api` – additiv.
 
 ```yaml
 # connections/claude.connection.yaml – Name claude
 kind: Connection
 apiVersion: runnel/v1
-type: anthropic
-description: Claude für Klassifizierung und Agenten
+type: ai
+description: Claude for classification and agents
 with:
+  api: anthropic
   apiKey: ${secret:anthropic-key}
   model: claude-sonnet-5-5           # Standardmodell; Actions können ein anderes nennen
-  # baseUrl: https://api.anthropic.com   (Standard; anders z. B. für ein Gateway)
-  # timeout: 2m
 ```
 
 ```yaml
-# connections/local-llm.connection.yaml
-type: ollama
+# connections/local.connection.yaml – lokal, ohne Schlüssel
+type: ai
 with:
-  baseUrl: http://localhost:11434    # Standard
+  api: openai
+  baseUrl: http://localhost:11434/v1
   model: llama4
+  timeout: 5m
 ```
 
 ```yaml
-# connections/azure-gpt.connection.yaml – OpenAI-kompatibel
-type: openai
+# connections/azure-gpt.connection.yaml
+type: ai
 with:
-  baseUrl: https://my-resource.openai.azure.com/openai/v1/
-  apiKey: ${secret:azure-openai-key}
+  api: openai
+  baseUrl: https://my-resource.openai.azure.com/openai/v1
+  headers: { api-key: "${secret:azure-openai-key}" }
   model: gpt-5
 ```
 
-| Feld | `anthropic` | `openai` | `ollama` |
-|---|---|---|---|
-| `apiKey` (`runnel-secret`) | Pflicht | optional (kompatible Server ohne Schlüssel) | – |
-| `baseUrl` | Standard `https://api.anthropic.com` | Standard `https://api.openai.com/v1` | Standard `http://localhost:11434` |
-| `model` | optional | optional | optional |
-| `headers` (Werte auch `${secret:…}`) | ja | ja | ja |
-| `timeout` | 2m | 2m | 5m (lokale Modelle sind langsamer) |
-| Grenzen und Preise | S143 | S143 | S143 |
+```yaml
+# connections/assistant.connection.yaml – je Environment ein anderer Anbieter
+type: ai
+with:
+  api: ${AI_API}                     # dev: openai (Ollama), prod: anthropic
+  baseUrl: ${AI_URL}
+  apiKey: ${secret:ai-key}           # dev: beliebiger Wert im lokalen Store (Ollama ignoriert ihn)
+  model: ${AI_MODEL}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `api` | `anthropic` oder `openai` (Pflicht) |
+| `baseUrl` | Standard je `api`: `https://api.anthropic.com` bzw. `https://api.openai.com/v1`; ohne `baseUrl` und mit `api: openai` ist das OpenAI |
+| `apiKey` (`runnel-secret`) | bei `anthropic` Pflicht, bei `openai` optional (lokale Server ohne Schlüssel) |
+| `headers` | zusätzliche Header, Werte auch `${secret:…}` (z. B. `api-key` für Azure, Header eines Gateways) |
+| `model` | Standardmodell; optional |
+| `timeout` | je Anfrage, Standard 2m |
+| `maxRequestsPerMinute`, `maxTokensPerMinute`, `maxTokensPerRun`, `currency`, `prices` | S143 |
 
 Festlegungen und Vorschläge:
 
-- **Drei Typen, zwei Protokolle.** `ollama` nutzt die OpenAI-kompatible Schnittstelle von Ollama; ein eigener Typ
-  lohnt trotzdem wegen anderer Standardwerte, ohne Schlüssel und mit eigenem Test (`/api/tags`).
 - **Modell:** Ist weder in der Connection noch in der Action ein `model` gesetzt, meldet `runnel validate` einen Fehler.
   Runnel prüft Modellnamen nicht gegen eine Liste (die ändert sich laufend); ein unbekanntes Modell meldet der Anbieter.
-- **Test connection:** listet die Modelle (`GET /v1/models` bzw. `/api/tags`) – erreicht, angemeldet, keine Kosten.
-  Ergebnis „reached, 12 models“; 401/403 = Anmeldung abgelehnt.
-- **Sicherheit:** Schlüssel nur an den Host von `baseUrl`; keine Weiterleitungen folgen; mit Schlüssel und `http://`
-  an einen anderen Rechner als Loopback ein Fehler, ohne Schlüssel eine Warnung (wie bei `http`). Zertifikatsprüfung
-  immer.
+- **Fähigkeiten je `api`:** Embeddings gibt es nur mit `openai` (Anthropic bietet keine); `ai.embed` mit einer
+  Connection `api: anthropic` ist ein Fehler in `runnel validate`, sofern `api` nicht aus einer Variablen kommt –
+  sonst beim Lauf.
+- **Test connection:** listet die Modelle (`GET /v1/models` bei beiden Protokollen; Ollama bietet das über seine
+  kompatible Adresse) – erreicht, angemeldet, keine Kosten. Ergebnis „reached, 12 models“; 401/403 = Anmeldung
+  abgelehnt. Bietet ein Server die Liste nicht an (404), gilt „reached“ mit Hinweis.
+- **Sicherheit:** Schlüssel und `headers` nur an den Host von `baseUrl`; keinen Weiterleitungen folgen; mit Schlüssel
+  oder Header mit Secret und `http://` an einen anderen Rechner als Loopback ein Fehler, ohne eine Warnung (wie bei
+  `http`). Zertifikatsprüfung immer. Die Connection zeigt im Editor den Host (Ü2).
 - **Fehlertexte:** Statuscode und Fehlermeldung des Anbieters, maskiert, ohne Body-Dump; z. B. `the provider refused
   the API key (401)`, `rate limit of the provider reached (429), retried 3 times`.
-- Paket **`internal/llm`** (Schicht wie `internal/msgraph`): Typen für Nachricht, Werkzeug, Antwort, Usage; je
-  Protokoll ein Client; Connection-Typen in `internal/connections/` (`anthropic.go`, `openai.go`, `ollama.go`).
+- **Paket `internal/llm`** (Schicht wie `internal/msgraph`): Typen für Nachricht, Werkzeug, Antwort, Usage; je
+  Protokoll ein Client (`anthropic.go`, `openai.go`); Connection-Typ in `internal/connections/ai.go`.
+- **Nicht in S140:** Anmeldung über Entra ID statt Schlüssel (Azure), Bedrock und Vertex mit eigener Signatur; über ein
+  Gateway mit OpenAI-kompatibler Adresse erreichbar.
 
-Prüfen: Testdoubles für drei APIs mit 200, 401, 429 + `Retry-After`, 529, Zeitlimit, zu großer Antwort;
-`runnel validate` mit Beispiel-Connections; Golden-Datei des Schemas.
+Prüfen: Testdoubles für beide Protokolle mit 200, 401, 429 + `Retry-After`, 529, Zeitlimit, zu großer Antwort;
+`runnel validate` mit den Beispiel-Connections oben (auch Variablen je Environment); Golden-Datei des Schemas.
 
 ### S141: Sprachmodell aufrufen (`ai.chat`)
 
@@ -240,7 +294,7 @@ links:
 
 | Feld | Bedeutung |
 |---|---|
-| `connection` | Connection vom Typ `anthropic`, `openai` oder `ollama` |
+| `connection` | Connection vom Typ `ai` |
 | `model` | überschreibt das Modell der Connection |
 | `system` | System-Prompt |
 | `prompt` | Text der Nutzernachricht |
@@ -320,8 +374,9 @@ Fehler-Link, Budget; Benchmark je Datensatz gegen ein lokales Testdouble (Mehrau
 Issue [#829](https://github.com/runnelhq/runnel/issues/829).
 
 ```yaml
-type: anthropic
+type: ai
 with:
+  api: anthropic
   apiKey: ${secret:anthropic-key}
   model: claude-sonnet-5-5
   maxRequestsPerMinute: 50
@@ -893,8 +948,8 @@ transforms:
   allen Feldern der Eingabe plus `chunk`, `chunkIndex`, `chunkCount`; leerer Text ergibt keinen Datensatz.
   Zeilenenden werden auf `\n` vereinheitlicht.
 - **`ai.embed`** als Transform: Anfragen in Gruppen (`batchSize`, Standard 64), Feld als Liste von Zahlen (Typ `json`);
-  `dimensions` optional (wenn das Modell es kann). Eine Connection vom Typ `anthropic` ist beim Prüfen ein Fehler
-  (Anthropic bietet keine Embeddings; Voyage und andere über `openai`-kompatible Adressen).
+  `dimensions` optional (wenn das Modell es kann). Eine Connection mit `api: anthropic` ist beim Prüfen ein Fehler
+  (Anthropic bietet keine Embeddings; Voyage und andere über OpenAI-kompatible Adressen, S140).
 - **`ai.embed` als Action** für einen einzelnen Text, z. B. die Frage beim Suchen (S148): `result.output.embedding`.
 - Verbrauch und Grenzen nach S143.
 - **Woher kommt der Text?** Aus Feldern von Datenbanken, CSV, JSON, Excel oder XML geht es heute. Ganze Textdateien
@@ -1170,7 +1225,7 @@ Nummern vergibt der Maintainer bei der Abstimmung (AGENTS.md). Vorgeschlagene B�
 
 | ADR | Inhalt | Schritte |
 |---|---|---|
-| Modell-Anbieter und Sprachmodelle | Ü1–Ü9, Connection-Typen, eigene Clients, `ai.chat`, Verbrauch | S140–S143, S147 |
+| Modell-Anbieter und Sprachmodelle | Ü1–Ü9, Connection-Typ `ai` mit `api`, eigene Clients, `ai.chat`, Verbrauch | S140–S143, S147 |
 | MCP ([ADR 0036](adr/0036-mcp.md), Entwurf) | Auswahl der Tools (Trigger-Typ `mcp`), Typen, Client, keine Typen je Tool (Abkehr von ADR 0012 Abschnitt 4), HTTP zustandslos mit Token (OAuth später), Go-SDK (Vorschlag) | S53, S144, S145, S151 |
 | Agenten | Werkzeuge, Ablauf, Leitplanken, Darstellung (nach Mockup E50a) | S146, E50 |
 | Warten auf Antwort | Status `waiting`, `core.approval`, `core.wait-for`, Verhältnis zu Resume | S149, #591, #475 |
@@ -1219,3 +1274,5 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   HTTP-Trigger, zustandslos (Spec 2026-07-28 und ältere Clients), keine Sitzungen; OAuth als Idee nach 1.2.
 - 2026-12-21: Kategorie `ai` in der Palette für alle KI-Bausteine einschließlich `mcp.call-tool` (Ü9); Namensräume
   bleiben nach Technik getrennt.
+- 2026-12-22: S140 geprüft: ein Connection-Typ `ai` mit `api: anthropic | openai` statt Typen je Anbieter
+  (`anthropic`, `openai`, `ollama`); Anbieter über `baseUrl`, Wechsel je Environment über Variablen.
