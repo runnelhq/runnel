@@ -30,7 +30,7 @@ export function ActionHead(props: PropertiesProps & { action: Action; d?: Descri
               <button
                 type="button"
                 aria-label={`Help for ${action.type}`}
-                title="Open help (F1)"
+                title={`Open help (${keyHint("help")})`}
                 onClick={() => props.onHelp!(action.id)}
                 className="grid size-5 cursor-pointer place-items-center rounded-full border border-border bg-transparent font-sans text-xs leading-none font-semibold text-muted-foreground hover:bg-accent hover:text-accent-foreground"
               >

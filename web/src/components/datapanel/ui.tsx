@@ -157,7 +157,7 @@ export function PaneHead(props: { title: string; sub: ReactNode; children?: Reac
 }
 
 export function Note(props: { tone: "info" | "warn" | "err"; children: ReactNode; flat?: boolean; className?: string; testId?: string }) {
-  const look = { info: ["i", "bg-muted text-muted-foreground", "rounded-full border-[1.5px] border-current text-[10px]"], warn: ["⚠", "bg-warning-soft text-foreground", "text-[13px] text-warning"], err: ["✖", "bg-danger-soft text-foreground", "text-[13px] text-destructive"] }[props.tone];
+  const look = { info: ["i", "bg-muted text-muted-foreground", "rounded-full border-[1.5px] border-current text-[10px]"], warn: ["⚠", "bg-warning-soft text-foreground", "text-sm text-warning"], err: ["✖", "bg-danger-soft text-foreground", "text-sm text-destructive"] }[props.tone];
   return (
     <div
       role={props.tone === "info" ? undefined : "note"}

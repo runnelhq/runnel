@@ -311,7 +311,7 @@ function PluginState({ plugin }: { plugin: PluginInfo }) {
   return (
     <>
       <span className="font-mono text-[10px] text-muted-foreground">{plugin.version}</span>
-      <span title={title} aria-label={title} data-testid={`plugin-state-${plugin.name}`} className={`inline-grid size-4 place-items-center rounded-full text-[9px] font-bold text-white ${tone}`}>
+      <span title={title} aria-label={title} data-testid={`plugin-state-${plugin.name}`} className={`inline-grid size-4 place-items-center rounded-full text-[9px] font-bold text-tiefe-0 ${tone}`}>
         {sign}
       </span>
     </>
@@ -326,7 +326,7 @@ function TestMark(props: { path: string }) {
   const look = statusLook[result.status];
   const color = { success: "text-success", danger: "text-destructive", warning: "text-warning" }[look.tone];
   return (
-    <span data-testid="test-mark" data-status={result.status} title={look.label} className={`text-[11px] font-bold ${color}`}>
+    <span data-testid="test-mark" data-status={result.status} title={look.label} className={`text-2xs font-bold ${color}`}>
       {look.symbol}
     </span>
   );

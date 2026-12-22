@@ -226,7 +226,7 @@ export function ExtractDialog(props: {
                 <span className="text-muted-foreground">changes</span>
               </Tab>
             </div>
-            <div className="min-h-0 flex-1 overflow-auto py-1.5 font-mono text-[11px] leading-relaxed" data-testid="extract-preview">
+            <div className="min-h-0 flex-1 overflow-auto py-1.5 font-mono text-2xs leading-relaxed" data-testid="extract-preview">
               {result &&
                 (tab === "action"
                   ? result.action.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n").map((t, i) => <YamlLine key={i} line={{ kind: "same", text: t }} n={i + 1} />)

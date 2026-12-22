@@ -14,7 +14,7 @@ export function IncomingLinks(props: { actionId: string; join: string; incoming:
       <div className="flex h-5.5 items-center gap-2 text-2xs text-muted-foreground">
         <span className={label}>Incoming links</span>
         <span className="inline-flex items-baseline font-mono text-foreground">
-          <JoinSymbol mode={join} className="mr-1 text-[11px]" />
+          <JoinSymbol mode={join} className="mr-1 text-2xs" />
           join: {join}
         </span>
         <span>– {joinText[join] ?? ""}</span>

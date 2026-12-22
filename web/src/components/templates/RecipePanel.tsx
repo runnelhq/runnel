@@ -30,7 +30,7 @@ export function RecipePanel(props: { created: CreatedTemplate; onOpen: (path: st
       <div className="min-h-0 flex-1 overflow-auto px-4.5 pt-3.5 pb-6 text-xs [overflow-wrap:anywhere]">
         <h2 className="m-0 mb-1 text-sm font-bold">What it created</h2>
         {result.files.map((f) => (
-          <div key={f} className="mb-2 flex items-center gap-1.5 rounded-md border border-border bg-muted px-2.25 py-1.5 font-mono text-[11px]">
+          <div key={f} className="mb-2 flex items-center gap-1.5 rounded-md border border-border bg-muted px-2.25 py-1.5 font-mono text-2xs">
             <span className="inline-flex text-muted-foreground">
               <KindIcon kind={blockKindOf(f) ?? "other"} width={13} height={13} />
             </span>

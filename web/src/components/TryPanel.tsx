@@ -469,7 +469,7 @@ function RunData(props: { trial: Trial; owner?: string }) {
         {shown ? (
           <Tree key={`${t.runId}|${t.entry}`} value={shown} cuts={cuts} selected={null} base="" onSelect={() => undefined} open={open} label="Test data" used={t.used} cutSign />
         ) : (
-          <p className="m-3 text-2xs text-muted-foreground">Loading the data of the run …</p>
+          <p className="m-3 text-2xs text-muted-foreground">Loading the data of the run…</p>
         )}
       </div>
       <Legend

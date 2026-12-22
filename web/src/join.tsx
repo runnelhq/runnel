@@ -53,7 +53,7 @@ export function JoinChip(props: { mode: string }) {
       data-testid="join"
       className="inline-flex h-4.5 items-center rounded-sm border border-border bg-card px-1.5 font-mono text-[10px] font-medium whitespace-nowrap text-muted-foreground"
     >
-      <JoinSymbol mode={props.mode} className="mr-1 text-[11px]" />
+      <JoinSymbol mode={props.mode} className="mr-1 text-2xs" />
       join: {props.mode}
     </span>
   );

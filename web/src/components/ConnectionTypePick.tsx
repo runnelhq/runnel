@@ -4,6 +4,7 @@ import { usePluginVersion } from "../help";
 import { ConnectionTile } from "./HelpPanel";
 import { CodeText } from "./help/parts";
 import { ArrowLeftIcon, LockIcon, PlugIcon, SearchIcon } from "./Icons";
+import { keyHint } from "../shortcuts";
 
 /** The groups of New → Connection in their order (mockup E49); types of plugins come last. */
 const groupLabels: [string, string][] = [
@@ -190,7 +191,7 @@ function TypeDetails(props: { c: ConnectionType; fields: { key: string; value: s
         <button
           type="button"
           aria-label={`Help for ${c.label}`}
-          title={`Help for ${c.label} (F1)`}
+          title={`Help for ${c.label} (${keyHint("help")})`}
           onClick={props.onHelp}
           className="ml-auto inline-flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
         >

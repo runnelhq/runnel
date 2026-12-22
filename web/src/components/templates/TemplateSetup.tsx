@@ -207,7 +207,7 @@ function Need(props: { icon: ReactNode; title: string; sum?: string; children: R
 function Item(props: { name: string; badge: ReactNode; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-px py-1.25 [&+&]:border-t [&+&]:border-dashed [&+&]:border-border" data-testid="template-need">
-      <b className="truncate font-mono text-[11px] font-semibold">{props.name}</b>
+      <b className="truncate font-mono text-2xs font-semibold">{props.name}</b>
       {props.badge}
       <small className="col-span-2 text-2xs text-muted-foreground">{props.children}</small>
     </div>

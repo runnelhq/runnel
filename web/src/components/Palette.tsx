@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { matches } from "../shortcuts";
+import { keyHint, matches } from "../shortcuts";
 import { requestHelp } from "../help";
 import { categoryLabel, compositeSource, groupLabel, isComposite, paletteDrag, paletteGroup, paletteMime, tileColor, transformCategoryLabel, useCatalog, type Descriptor } from "../catalog";
 import { ActionIcon, ChevronIcon, SearchIcon } from "./Icons";
@@ -185,7 +185,7 @@ function Item(props: { d: Descriptor; editable: boolean; blocked: boolean; onHel
         type="button"
         draggable={false}
         aria-label={`Help for ${d.type}`}
-        title="Help (F1)"
+        title={`Help (${keyHint("help")})`}
         onClick={props.onHelp}
         className={(isComposite(d.type) ? "" : "ml-auto ") + "grid size-5.5 shrink-0 cursor-pointer place-items-center rounded-md border border-transparent bg-transparent text-xs leading-none font-semibold text-muted-foreground opacity-0 group-hover:opacity-100 hover:border-border hover:bg-accent hover:text-accent-foreground focus-visible:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"}
       >

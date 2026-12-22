@@ -147,7 +147,7 @@ function Keys(props: { chords: string[]; mac: boolean }) {
 function Kbd(props: { children: ReactNode; sym?: boolean }) {
   return (
     <kbd
-      className={`inline-grid h-5 min-w-5 place-items-center rounded-[4px] border border-b-2 border-border bg-muted px-1.25 leading-none text-foreground ${props.sym ? "font-sans text-[13px]" : "font-mono text-[11px]"}`}
+      className={`inline-grid h-5 min-w-5 place-items-center rounded-sm border border-b-2 border-border bg-muted px-1.25 leading-none text-foreground ${props.sym ? "font-sans text-sm" : "font-mono text-2xs"}`}
     >
       {props.children}
     </kbd>

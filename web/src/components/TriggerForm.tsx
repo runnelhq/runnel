@@ -158,7 +158,7 @@ export function TriggerForm(props: {
     <div className="flex-1 overflow-auto bg-background" data-testid="trigger-form">
       <div className="mx-auto max-w-170 px-7 pt-4 pb-10">
         <div className="mb-1 flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-md text-white" style={{ background: categoryColor.execution }}>
+          <span className="grid size-9 shrink-0 place-items-center rounded-md text-tiefe-0" style={{ background: categoryColor.execution }}>
             <TriggerIcon width={20} height={20} />
           </span>
           <div className="min-w-0">
@@ -284,7 +284,7 @@ function TypeCard(props: { type: string; label: string; text: string; checked: b
       className="group flex cursor-pointer items-start gap-2 rounded-md border border-border bg-background p-2 text-left aria-checked:border-primary aria-checked:ring-1 aria-checked:ring-primary"
     >
       <span
-        className={"grid size-6 shrink-0 place-items-center rounded-md " + (props.checked ? "text-white" : "bg-muted text-muted-foreground")}
+        className={"grid size-6 shrink-0 place-items-center rounded-md " + (props.checked ? "text-tiefe-0" : "bg-muted text-muted-foreground")}
         style={props.checked ? { background: categoryColor.execution } : undefined}
       >
         <TriggerTypeIcon type={props.type} width={14} height={14} />

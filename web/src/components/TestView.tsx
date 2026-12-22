@@ -132,11 +132,11 @@ function Summary(props: { result: TestResult; running: boolean; onOpenFile: (pat
             <Fact label={target.kind === "workflow" ? "Workflow" : "Pipeline"}>
               {target.kind === "workflow" ? <WorkflowIcon width={13} height={13} /> : <PipelineIcon width={13} height={13} />}
               {target.path ? (
-                <button type="button" onClick={() => props.onOpenFile(target.path!)} className="cursor-pointer border-0 bg-transparent p-0 font-mono text-[11px] text-primary underline">
+                <button type="button" onClick={() => props.onOpenFile(target.path!)} className="cursor-pointer border-0 bg-transparent p-0 font-mono text-2xs text-primary underline">
                   {target.name}
                 </button>
               ) : (
-                <span className="font-mono text-[11px]">{target.name}</span>
+                <span className="font-mono text-2xs">{target.name}</span>
               )}
               {target.path && <span className="text-muted-foreground">{target.path}</span>}
             </Fact>
@@ -455,7 +455,7 @@ function ErrorBox(props: {
         <div className="min-w-0">
           <b className="block text-xs">{first?.message ?? result.error}</b>
           {problems.length > 1 && <span>{plural(problems.length - 1, "more problem")} in files</span>}
-          {first && <div className="font-mono text-[11px]">{where(first)}</div>}
+          {first && <div className="font-mono text-2xs">{where(first)}</div>}
           {first && (
             <div className="mt-2 flex items-center gap-2">
               {here?.line ? (
@@ -504,7 +504,7 @@ function Log(props: { result: TestResult; open: boolean }) {
         </span>
       </summary>
       {log.map((l, i) => (
-        <div key={i} className="grid grid-cols-[92px_44px_1fr] gap-2 px-3 py-0.5 font-mono text-[11px] leading-normal whitespace-nowrap">
+        <div key={i} className="grid grid-cols-[92px_44px_1fr] gap-2 px-3 py-0.5 font-mono text-2xs leading-normal whitespace-nowrap">
           <span className="text-muted-foreground">{new Date(l.time).toLocaleTimeString("en-GB") + "." + String(new Date(l.time).getMilliseconds()).padStart(3, "0")}</span>
           <span className={l.level === "error" ? "text-destructive" : l.level === "warn" ? "text-warning" : "text-primary"}>{l.level.toUpperCase()}</span>
           <span>{l.step ? `[${l.step}] ${l.msg}` : l.msg}</span>

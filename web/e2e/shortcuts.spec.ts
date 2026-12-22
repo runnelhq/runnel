@@ -27,7 +27,7 @@ test("the overview of the shortcuts opens, filters and closes", async ({ page })
   await search.fill("run");
   await expect(dialog.getByText(new RegExp(`^\\d+ of ${total}$`))).toBeVisible();
   await expect(dialog.locator("mark").first()).toHaveText(/run/i);
-  await expect(dialog).toContainText("Run with parameters…");
+  await expect(dialog).toContainText("Run with other values…");
   await expect(dialog).not.toContainText("Undo");
   // By keys too.
   await search.fill("ctrl+shift+l");

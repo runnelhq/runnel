@@ -35,7 +35,7 @@ export function PluginView(props: {
       <div className="mx-auto max-w-190 px-7 pt-4 pb-10">
         <div className="mb-1 flex items-center gap-3">
           <span
-            className={"grid size-9 shrink-0 place-items-center rounded-md " + (p.state === "not-trusted" ? "bg-tiefe-300 text-tiefe-800" : "text-white")}
+            className={"grid size-9 shrink-0 place-items-center rounded-md " + (p.state === "not-trusted" ? "bg-tiefe-300 text-tiefe-800" : "text-tiefe-0")}
             style={p.state === "not-trusted" ? undefined : { background: categoryColor.general }}
           >
             <PlugIcon width={20} height={20} />
@@ -131,7 +131,7 @@ const files_ = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
  */
 export function Usage(props: { usage: CompositeUsage }) {
   const u = props.usage;
-  const chip = "inline-flex h-5 items-center gap-1 rounded-sm border px-1.75 font-mono text-[11px] whitespace-nowrap";
+  const chip = "inline-flex h-5 items-center gap-1 rounded-sm border px-1.75 font-mono text-2xs whitespace-nowrap";
   return (
     <>
       <dl className="m-0 mb-2 grid grid-cols-[110px_1fr] items-baseline gap-x-3 gap-y-2 text-xs" data-testid="composite-usage">

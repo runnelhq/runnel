@@ -65,7 +65,7 @@ export const shortcuts = {
   resizeEnds: { label: "Smallest / largest size", group: "Layout", keys: [], display: ["Home", "End"], where: "on a resize handle" },
 
   run: { label: "Run", group: "Canvas", keys: ["F5"] },
-  runDialog: { label: "Run with parameters…", group: "Canvas", keys: ["Shift+F5"] },
+  runDialog: { label: "Run with other values…", group: "Canvas", keys: ["Shift+F5"] },
   cancelRun: { label: "Stop run", group: "Canvas", keys: ["Ctrl+."] },
   // Ctrl+V comes as a paste event of the browser, not as a key.
   clipboard: { label: "Copy / cut / paste steps", group: "Canvas", keys: ["Ctrl+C", "Ctrl+X"], display: ["Ctrl+C", "Ctrl+X", "Ctrl+V"] },

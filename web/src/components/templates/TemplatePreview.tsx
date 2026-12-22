@@ -104,7 +104,7 @@ function Files(props: { template: TemplateDetail; name: string; programs: Return
         {[...dirs].map(([dir, files]) => (
           <div key={dir}>
             {dir && (
-              <div className="flex items-center gap-1.5 px-1.5 pt-1.5 pb-0.5 font-mono text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-1.5 px-1.5 pt-1.5 pb-0.5 font-mono text-2xs text-muted-foreground">
                 <FolderIcon width={13} height={13} />
                 <span>
                   <Named text={markName(dir, name)} />/
@@ -122,7 +122,7 @@ function Files(props: { template: TemplateDetail; name: string; programs: Return
                   aria-pressed={f === file}
                   onClick={() => setChosen(f.path)}
                   className={
-                    "flex w-full cursor-pointer items-center gap-1.5 rounded-sm border-0 py-1.25 pr-1.5 text-left font-mono text-[11px] whitespace-nowrap " +
+                    "flex w-full cursor-pointer items-center gap-1.5 rounded-sm border-0 py-1.25 pr-1.5 text-left font-mono text-2xs whitespace-nowrap " +
                     (dir ? "pl-5.5 " : "pl-1.5 ") +
                     (f === file ? "bg-accent text-accent-foreground" : "bg-transparent text-foreground hover:bg-muted")
                   }
@@ -145,14 +145,14 @@ function Files(props: { template: TemplateDetail; name: string; programs: Return
           </div>
         ))}
         {t.recipe.trim() !== "" && (
-          <div className="flex items-center gap-1.5 px-1.5 py-1.25 font-mono text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-1.5 px-1.5 py-1.25 font-mono text-2xs text-muted-foreground">
             <BookIcon width={13} height={13} />
             recipe.md <span className="ml-1 font-sans text-[10px] font-semibold">not created</span>
           </div>
         )}
       </div>
       <div className="flex min-h-0 min-w-0 flex-col">
-        <div className="flex h-7.5 flex-none items-center overflow-hidden border-b border-border px-3 font-mono text-[11px] whitespace-nowrap text-muted-foreground">
+        <div className="flex h-7.5 flex-none items-center overflow-hidden border-b border-border px-3 font-mono text-2xs whitespace-nowrap text-muted-foreground">
           {filled} · {plural(lines, "line")} · as it will be written
         </div>
         {trigger && (

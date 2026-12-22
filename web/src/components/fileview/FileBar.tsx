@@ -133,10 +133,10 @@ export function RunButtons(props: { running: boolean; blocked?: string | null; o
     </button>
   ) : (
     <span className="inline-flex">
-      <RunButton split title={blocked ? `Run (F5) · ${blocked}` : "Run (F5)"} disabled={!!blocked} onRun={() => props.onRun(false)} />
+      <RunButton split title={`Run (${keyHint("run")})${blocked ? ` · ${blocked}` : ""}`} disabled={!!blocked} onRun={() => props.onRun(false)} />
       <button
         type="button"
-        title={blocked ? `Run with other values… (Shift+F5) · ${blocked}` : "Run with other values… (Shift+F5)"}
+        title={`Run with other values… (${keyHint("runDialog")})${blocked ? ` · ${blocked}` : ""}`}
         aria-label="Run with other values"
         aria-disabled={blocked ? true : undefined}
         onClick={() => !blocked && props.onRun(true)}
