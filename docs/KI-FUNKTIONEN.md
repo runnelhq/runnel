@@ -960,21 +960,112 @@ aber ohne eigene Funktion), Pipelines als Werkzeuge.
 Umfang geschätzt 800–1.000 Zeilen Produktivcode: **Teilung** (entschieden 2026-12-22) [#863](https://github.com/runnelhq/runnel/issues/863) S146a (Ablauf mit Werkzeugen vom Typ `workflow`, Ergebnis,
 Grenzen) und [#864](https://github.com/runnelhq/runnel/issues/864) S146b (Werkzeuge `action` und `mcp`, Hinweis in `runnel validate`).
 
-### E50: Agenten und Werkzeuge im Editor
+### E50: Agenten und Sprachmodelle im Editor
 
 Issues [#833](https://github.com/runnelhq/runnel/issues/833) (Mockup), [#834](https://github.com/runnelhq/runnel/issues/834).
 
-ADR 0012 sieht einen Link-Typ `tool` vor. Das Mockup soll zwei Wege vergleichen:
+Der Editor soll vier Dinge leisten: zeigen, **welche Werkzeuge** ein Agent hat; Werkzeuge, Prompts und die Form der
+Antwort **ohne YAML** einstellen; nach einem Lauf zeigen, **was das Modell getan hat**; den **Verbrauch** sichtbar
+machen. Heute zeigt das Formular Listen von Objekten wie `tools` nur als Hinweis auf die YAML-Ansicht.
 
-| | A: Werkzeuge am Knoten | B: Link-Typ `tool` |
+#### 1. Canvas: Werkzeuge am Knoten (A) oder eigene Knoten (B)
+
+| | A: Werkzeuge als Chips am Agent-Knoten | B: Werkzeuge als Knoten mit Link-Typ `tool` |
 |---|---|---|
-| Darstellung | Agent-Knoten mit Chips für seine Werkzeuge; Klick öffnet das Ziel | Werkzeuge als eigene Knoten auf der Canvas, mit gestricheltem Link zum Agenten |
-| Format | unverändert (`with.tools`) | Erweiterung von `runnel/v1`: Knoten, die nur über `tool`-Links laufen; Prüfung, Layout, Kopieren, `yamledit` |
-| Aufwand | Editor | Format, Engine-Prüfung, Editor |
+| Darstellung | Zeile unter dem Knoten wie die Chips für `forEach` oder `copies`: „3 tools“ und die Namen mit Symbol je Art | Werkzeuge als eigene Knoten, gestrichelter Link zum Agenten (wie die Unterknoten bei n8n) |
+| Format | unverändert (`with.tools`) | Erweiterung von `runnel/v1`: Knoten, die nur über `tool`-Links laufen; Prüfung, Layout, Kopieren, `yamledit`, Engine |
+| Verhältnis zur Ausführung | passt: Die Schleife liegt in der Action, der Graph sieht einen Schritt (S146) | Knoten, die nie im Ablauf laufen, mitten im Ablauf – erklärungsbedürftig |
+| Aufwand | Editor | Format, Prüfung, Engine, Editor |
 
-**Vorschlag:** A für 1.2. B nur, wenn sich im Mockup zeigt, dass Werkzeuge mit festen Werten auf der Canvas deutlich
-verständlicher sind. Weitere Inhalte des Mockups: Formular von `ai.agent` und `ai.chat` (Werkzeuge hinzufügen, Schema
-der Ausgabe bauen), Verlauf eines Agenten in den Schrittdaten, Zeile „AI usage“ im Lauf (S143).
+**Vorschlag: A.** B widerspricht dem Modell „ein Schritt“ und kostet ein neues Format für ein Problem, das A löst.
+ADR 0012, Abschnitt 5 („später Link-Typ `tool`“) wird in der ADR „Agenten“ entsprechend präzisiert; B bleibt als Idee.
+
+Am Knoten (A):
+
+- Chips mit Symbol je Art (Workflow, zusammengesetzte Action, MCP-Server); höchstens drei, dann „+2“. Ein Klick
+  öffnet das Ziel (Datei des Workflows bzw. der Action, Connection), wie „Open definition“ (E44b2a).
+- Hinweise aus `runnel validate` (Werkzeug fehlt, Außenwirkung ohne `maxCalls`) als Marke am Chip, nicht nur über
+  die Farbe.
+- Nach einem Lauf: Anzahl der Aufrufe je Werkzeug am Chip („order-status ×2“), gescheiterte Aufrufe mit Marke.
+- `ai.chat` und `ai.agent` bekommen eigene Symbole in der Kategorie `ai` (Ü9).
+
+#### 2. Formular von `ai.chat` und `ai.agent`
+
+Abschnitte im Panel (gleich für Action und Transform, wo die Felder es gibt):
+
+| Abschnitt | Inhalt |
+|---|---|
+| Model | `connection` (Auswahl der Connections vom Typ `ai`), `model` (Platzhalter: Modell der Connection), `temperature`, `maxTokens` |
+| Instructions | `system` (mehrzeilig), `prompt` (Ausdruckseditor), `messages` (Ausdruck) |
+| Tools (nur `ai.agent`) | Liste der Werkzeuge, siehe unten |
+| Answer | Form der Antwort (`schema`), siehe unten; beim Transform dazu `into` und `as` |
+| Limits | `maxSteps` (nur `ai.agent`), `timeout`; Grenzen der Connection als Hinweis |
+
+**Werkzeuge** als Karten, „Add tool“ mit Auswahl der Art:
+
+- **Workflow:** Auswahl aus den Workflows des Projekts. Die Parameter des Workflows erscheinen als Zeilen (Name, Typ,
+  Beschreibung). Je Zeile: „set by the model“ (Standard) oder ein fester Wert (Feld `params`). So sieht man, was das
+  Modell ausfüllt – wie beim Hinweis „Declared by …“ von `core.run-workflow`, nur als Tabelle.
+- **Composite action:** Auswahl aus den Typen `project.*`; die Felder aus dem Kopf wie beim Workflow (`with`).
+- **MCP server:** Auswahl der Connections vom Typ `mcp`; „Load tools“ (S145) zeigt die Tools als Kästchen mit
+  Beschreibung und Hinweis „read-only“, ohne Laden ein Textfeld je Name.
+- Je Karte: `name` (Platzhalter: Name des Ziels), `description` (Platzhalter: Beschreibung des Ziels, Warnung ohne),
+  `maxCalls`; Verschieben, Entfernen; Probleme an der Karte (wie Einträge von Listen, E14b).
+- **„What the model sees“** (aufklappbar): die Werkzeugliste, wie sie an das Modell geht (Name, Beschreibung,
+  Schema). Sie kommt vom Server aus der Prüfung (`POST /validate` liefert sie für Schritte vom Typ `ai.agent`), damit
+  Editor und Lauf dieselbe Abbildung nutzen. Wichtig zum Verbessern von Beschreibungen.
+
+**Form der Antwort** (`schema`), gemeinsam für `ai.chat` (Action und Transform) und `ai.agent`:
+
+- Auswahl „Text“ (ohne `schema`) oder „Fields“: Tabelle mit Name, Typ (`string`, `integer`, `number`, `boolean`,
+  Liste, Objekt), Pflicht, erlaubte Werte, Beschreibung. Das deckt die unterstützte Teilmenge (S141) für flache
+  Antworten ab.
+- Verschachtelte Objekte und Listen von Objekten nur in der Ansicht „YAML/JSON“ des Felds; das Formular zeigt sie
+  dann als Hinweis, wie heute bei Listen.
+- Beim Transform zeigt der Abschnitt die Felder, die entstehen (`into: fields`), mit ihren Typen (S142) – dieselbe
+  Anzeige wie die ausgehenden Felder anderer Transforms.
+
+#### 3. Daten eines Laufs: Verlauf des Agenten
+
+Im Tab „Data“ (E23a) zeigt ein Schritt `ai.agent` statt Eingabe/Ausgabe als Baum einen **Verlauf**:
+
+1. je Antwort des Modells eine Zeile: Schritt, Dauer, Token, Text (gekürzt, aufklappbar);
+2. darunter je Werkzeugaufruf: Name, Argumente (maskiert), Status, Dauer, Ergebnis (gekürzt wie an das Modell
+   gesendet); bei einem Kind-Lauf „Open run“ (öffnet den Lauf wie in der Historie);
+3. am Ende die Antwort (`text` bzw. `json` als Baum) und `stopReason`;
+4. bei einem Fehler die Stelle im Verlauf (z. B. „stopped after 10 steps“).
+
+Die Daten kommen aus `result.output` (`steps`, `messages`), maskiert und mit den Grenzen der Schrittdaten; kein neuer
+Endpunkt. „Raw“ schaltet auf den bisherigen Baum. `ai.chat` zeigt Eingabe (gesendete Nachrichten) und Antwort wie
+bisher, dazu Modell und Token im Kopf.
+
+#### 4. Verbrauch im Lauf
+
+- Lauf-Details (`RunInfoBar`, Historie): Zeile „AI usage“ mit Summe aus Aufrufen und Token
+  (`4 calls · 12,480 in / 1,210 out tokens`), aufklappbar zur Tabelle je Connection und Modell; mit Kind-Läufen als
+  „incl. child runs“.
+- Am Schritt im Tab „Data“: Token dieses Schritts im Kopf.
+- Kein Geld (S143).
+
+#### 5. Mockup E50a
+
+Zustände unter `design/mockups/e50-ai.html` (hell und dunkel, PNG): `node` (Agent mit Chips, mit Hinweis, nach einem
+Lauf), `chat-form` (`ai.chat` mit „Fields“), `agent-form` (Werkzeuge: Workflow mit festem Wert, Composite action, MCP
+mit geladenen Tools, „What the model sees“ aufgeklappt), `transform` (`ai.chat` in einer Pipeline mit entstehenden
+Feldern), `trace` (Verlauf mit zwei Werkzeugaufrufen, einer gescheitert), `trace-error` (`maxSteps` erreicht), `usage`
+(Lauf mit Tabelle je Modell). B wird nur in einem Satz als verworfen genannt.
+
+#### 6. Umsetzung E50b, geteilt
+
+| Teil | Inhalt | Hängt ab von |
+|---|---|---|
+| E50b1 | Symbole und Kategorie, Formular von `ai.chat` (Action und Transform) mit „Form der Antwort“, „AI usage“ im Lauf | E50a, S141, S142, S143 |
+| E50b2 | Formular von `ai.agent` mit Werkzeugen und „What the model sees“ (Server: Werkzeugliste in `POST /validate`), Chips am Knoten | E50b1, S146a (MCP-Karten mit S146b und S145) |
+| E50b3 | Verlauf im Tab „Data“, Aufrufe je Werkzeug am Chip | E50b2 |
+
+Prüfen: Vitest für Formular ↔ YAML (Werkzeuge mit festen Werten, Schema-Tabelle ↔ JSON Schema, verschachtelte Schemas
+bleiben unverändert); Playwright je Teil (Werkzeug hinzufügen, fester Wert, Entfernen; Verlauf mit Kind-Lauf;
+Verbrauch).
 
 ### S147: Text zerlegen und Embeddings
 
@@ -1311,6 +1402,7 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
 - Text aus PDF und Word lesen (Quelle für RAG) – eigener Schritt außerhalb von KI.
 - Batch-APIs der Anbieter für große Datenmengen (S142).
 - Budget je Tag oder Monat über die Historie (S143).
+- Werkzeuge als eigene Knoten mit Link-Typ `tool` (E50, Variante B).
 - Agenten mit festgelegten Antworten des Modells testen (S146); parallele Werkzeugaufrufe; Zusammenfassen langer Verläufe.
 - Kosten in Geld: Preise je Modell in der Connection (`prices`, `currency`), `cost` in Ergebnis und Historie (S143).
 - Gehostetes Chat-Fenster für Endanwender (S150).
@@ -1345,3 +1437,5 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   Teilung in S146a und S146b.
 - 2026-12-22: Entschieden (Maintainer): keine eingebauten und Plugin-Actions als Werkzeuge, Aufrufe nacheinander,
   `approve` mit S149, Hinweis in `runnel validate`, Teilung S146a/S146b.
+- 2026-12-22: E50 konkretisiert: Werkzeuge als Chips am Knoten (A) vorgeschlagen, Formulare für `ai.chat` und
+  `ai.agent`, Verlauf im Tab „Data“, Verbrauch im Lauf; Zustände des Mockups; Teilung E50b1–E50b3 vorgeschlagen.
