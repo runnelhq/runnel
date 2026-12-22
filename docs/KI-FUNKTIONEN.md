@@ -716,6 +716,8 @@ PR von S144a, falls S53 sie nicht schon eingeführt hat.
 
 ### S145: Tools eines MCP-Servers im Editor
 
+**Nicht in 1.2** (Maintainer 2026-12-22): ohne Milestone; `mcp.call-tool` funktioniert ohne, Tool und Argumente stehen im YAML.
+
 Issue [#831](https://github.com/runnelhq/runnel/issues/831). Bis 2026-12-21 „MCP-Server als Plugin-Quelle“; nach
 Prüfung der Notwendigkeit (unten) **Vorschlag:** keine eigenen Typen je Tool, sondern Auswahl und Formular für
 `mcp.call-tool` im Editor. Weicht von ADR 0012 Abschnitt 4 („Plugin-Quelle“) ab – festzuhalten in der ADR „MCP“.
@@ -1236,6 +1238,9 @@ Einen eigenen Baustein „synchronisieren“ gibt es nicht in 1.2; zeigt sich de
 
 ### S149: Freigaben
 
+**Nicht in 1.2** (Maintainer 2026-12-22): ohne Milestone; Agenten sind bis dahin über Positivliste, feste Werte und
+`maxCalls` begrenzt.
+
 Issue [#837](https://github.com/runnelhq/runnel/issues/837). ADR: gemeinsam mit [#591](https://github.com/runnelhq/runnel/issues/591)
 (`core.wait-for`), abgestimmt mit [#475](https://github.com/runnelhq/runnel/issues/475) (Resume).
 
@@ -1271,6 +1276,9 @@ links:
   `--approve-all` für Tests von Hand. `runnel test` nutzt Mocks.
 
 ### S150: Chat-Trigger
+
+**Nicht in 1.2** (Maintainer 2026-12-22): ohne Milestone; den Chat für Mitarbeitende decken bis dahin MCP-Clients
+über den MCP-Server ab (S53, S151).
 
 Issue [#838](https://github.com/runnelhq/runnel/issues/838). ADR: „Chat-Trigger und Gesprächsgedächtnis“.
 
@@ -1444,6 +1452,69 @@ Inspector funktioniert über seinen lokalen Proxy.
 
 Umfang geschätzt unter 800 Zeilen Produktivcode: keine Teilung.
 
+### S152: Workflows mit Assistenten erstellen (`runnel mcp --authoring`, `AGENTS.md`)
+
+Issue [#868](https://github.com/runnelhq/runnel/issues/868). ADR: „MCP“ ([ADR 0036](adr/0036-mcp.md), Abschnitt 7). Stufe 1 von „KI im Editor“
+(Maintainer 2026-12-22).
+
+Ein Modell kann Workflows und Pipelines gut schreiben, wenn es die Typen, ihre Felder und die Fehler von
+`runnel validate` sieht – das Format ist dafür gemacht (ADR 0012). Statt selbst ein Modell einzubinden, öffnet S152
+Runnel für die Assistenten, die Anwender schon nutzen (Claude Code, Claude Desktop, VS Code mit Copilot, Cursor):
+
+```text
+claude mcp add runnel -- runnel mcp --authoring C:\projekte\erp
+```
+
+**Werkzeuge** des Servers (Tool-Namen, Beschreibungen und Schemas englisch):
+
+| Tool | Inhalt | Entspricht |
+|---|---|---|
+| `list_types` | Actions, Transforms und Connection-Typen mit Label, Kategorie, Beschreibung; Filter nach Art und Text | `runnel catalog --json` |
+| `describe_type` | Felder (Schema), Beispiel, Outputs, Fehler, Grenzen eines Typs | `runnel catalog <typ>` |
+| `file_schema` | JSON Schema einer Datei-Art (Workflow, Pipeline, Trigger, Connection …) | `runnel schema <art>` |
+| `expression_functions` | Funktionen und Wurzeln der Ausdrücke | `runnel catalog --expressions` |
+| `list_files` | Bausteine des Projekts mit Art und Namen, Connections mit Typ, Namen der Environments und Variablen – ohne Werte | Baum im Editor |
+| `read_file` | Text einer Datei des Projekts | – |
+| `validate` | Prüft eine Datei des Projekts **oder einen übergebenen Inhalt mit Dateinamen**, ohne zu schreiben; Fehler mit Zeile und Spalte | `runnel validate` |
+| `write_file` | nur mit `--allow-write`, siehe unten | – |
+
+- **Nur Tools, nur stdio,** Fortschritt nicht nötig. Der Server startet keine Läufe, Tests, Vorschauen und Programme –
+  `run` oder `test` als Tool sind eine Idee für später.
+- **Lesen:** nur Dateien im Projektordner (Prüfung wie im Server, `os.Root`), höchstens 1 MiB je Datei, höchstens
+  5.000 Einträge in `list_files`; Secret-Werte gibt es in Projektdateien nicht (`${secret:…}`), die Werkzeuge greifen
+  nicht auf den Secret-Store zu.
+- **Schreiben** nur mit `--allow-write`: `write_file` legt Workflows, Pipelines, zusammengesetzte Actions, Tests und
+  `.md`-Dateien an oder ersetzt sie (atomar, nach der Endung der Datei, ADR 0032), prüft danach und liefert die
+  Probleme zurück. **Nicht** schreibbar sind Trigger, Connections, Environments, `project.yaml` und alles unter
+  `plugins/`: Eine vom Modell geschriebene Trigger-Datei würde ein laufender Server ohne Zutun starten. Ohne
+  `--allow-write` schreiben Assistenten mit eigenen Datei-Werkzeugen (Claude Code, Copilot) wie gewohnt selbst; der
+  Server liefert dann Wissen und Prüfung.
+- **`AGENTS.md` im neuen Projekt:** `runnel init` legt eine kurze `AGENTS.md` an (Dateien und Endungen, Werkzeuge
+  `runnel catalog`, `runnel schema`, `runnel validate` bzw. der MCP-Server, „vor dem Abschluss prüfen“, Secrets nur als
+  `${secret:…}`, Beispiele unter `workflows/`). Bestehende Projekte bekommen sie mit `runnel init --force`, das nur
+  fehlende Dateien ergänzt. Golden-Datei von `scaffold` ändert sich.
+- **`--authoring` und `--trigger`** schließen sich aus; ohne beide gilt S53.
+
+Sicherheit: lokaler Prozess mit den Rechten des Benutzers (wie Assistenten mit Datei-Werkzeugen ohnehin); Pfade nur im
+Projekt; keine Secret-Werte; Schreiben nur mit Schalter und ohne Dateien, die etwas auslösen; Prompt-Injection über
+Inhalte von Projektdateien kann ein Modell zu falschen Änderungen bringen – deshalb Schreiben nur ausdrücklich und
+nichts, was ohne Prüfung durch einen Menschen läuft. Eintrag im Bedrohungsmodell.
+
+Prüfen: Transkripte des Protokolls (Golden) für jedes Tool; Ablehnung von Pfaden außerhalb, zu großen Dateien,
+gesperrten Arten beim Schreiben, `write_file` ohne Schalter; `validate` mit übergebenem Inhalt; von Hand mit Claude Code
+(„create a workflow that copies new CSV files from C:\in to C:\archive every hour“), Ergebnis besteht `runnel
+validate`. Doku: Abschnitt „Mit Assistenten arbeiten“ im README des Projekts und in KONZEPT 5.3.
+
+Umfang geschätzt 500–700 Zeilen Produktivcode; hängt ab von S53 (Paket `internal/mcp`, Befehl `runnel mcp`).
+
+### E52: KI-Assistent im Editor (Stufe 2, nicht in 1.2)
+
+Issue [#869](https://github.com/runnelhq/runnel/issues/869), ohne Milestone. Ein Panel im Editor: Beschreibung eingeben, das Modell arbeitet mit denselben
+Werkzeugen wie S152 in einer Schleife mit `validate`, der Vorschlag erscheint als Diff (neue Dateien, Änderungen) und
+wird übernommen oder verworfen. Braucht: Connection `ai` in den Einstellungen des Editors (S140), Agenten-Schleife
+(S146), Mockup, Regeln für den Datenabfluss (Projektdateien gehen an den Anbieter; Hinweis vor dem ersten Senden),
+Grenzen (Runden, Token), Tests mit Testdouble. Eigene ADR oder Nachtrag zur ADR „Agenten“.
+
 ---
 
 ## ADRs
@@ -1453,10 +1524,10 @@ Nummern vergibt der Maintainer bei der Abstimmung (AGENTS.md). Vorgeschlagene B�
 | ADR | Inhalt | Schritte |
 |---|---|---|
 | Modell-Anbieter und Sprachmodelle | Ü1–Ü9, Connection-Typ `ai` mit `api`, eigene Clients, `ai.chat`, Verbrauch | S140–S143 |
-| MCP ([ADR 0036](adr/0036-mcp.md), Entwurf) | Auswahl der Tools (Trigger-Typ `mcp`), Typen, Client, keine Typen je Tool (Abkehr von ADR 0012 Abschnitt 4), HTTP zustandslos mit Token (OAuth später), Go-SDK (Vorschlag) | S53, S144, S145, S151 |
+| MCP ([ADR 0036](adr/0036-mcp.md), Entwurf) | Auswahl der Tools (Trigger-Typ `mcp`), Server zum Erstellen (`--authoring`), Typen, Client, keine Typen je Tool (Abkehr von ADR 0012 Abschnitt 4), HTTP zustandslos mit Token (OAuth später), Go-SDK (Vorschlag) | S53, S144, S145, S151, S152 |
 | Agenten | Werkzeuge, Ablauf, Leitplanken, Werkzeuge am Knoten statt Link-Typ `tool` (präzisiert ADR 0012 Abschnitt 5) | S146, E50 |
-| Warten auf Antwort | Status `waiting`, `core.approval`, `core.wait-for`, Verhältnis zu Resume | S149, #591, #475 |
-| Chat-Trigger und Gesprächsgedächtnis | Trigger-Typ `chat`, Protokoll, Speicher, Streaming | S150 |
+| Warten auf Antwort (nicht 1.2) | Status `waiting`, `core.approval`, `core.wait-for`, Verhältnis zu Resume | S149, #591, #475 |
+| Chat-Trigger und Gesprächsgedächtnis (nicht 1.2) | Trigger-Typ `chat`, Protokoll, Speicher, Streaming | S150 |
 
 S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Bausteinen).
 
@@ -1464,17 +1535,24 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
 
 1. **Sprachmodelle:** ADR → S140 → S141 → S143 → S142. Liefert den größten Nutzen allein (Klassifizieren,
    Extrahieren) und die Grundlage für alles Weitere.
-2. **MCP:** ADR → S53 → S144 → S145 → E51. S53 braucht nur Vorhandenes und kann parallel zu 1 laufen.
+2. **MCP:** ADR → S53 → S152 (Erstellen mit Assistenten) → S144 → S151. S53 und S152 brauchen nur Vorhandenes und
+   können parallel zu 1 laufen.
 3. **Agenten:** ADR → S146 → E50a → E50b1 → E50b2 → E50b3. Braucht 1, für MCP-Werkzeuge auch S144.
-4. **Freigaben:** gemeinsame ADR mit #591 → S149. Nötig, bevor Agenten mit Außenwirkung empfohlen werden.
-5. **Chat und Netz:** ADR → S150; S151. Neue Angriffsfläche im Netz, deshalb zuletzt.
+
+Nicht in 1.2 (2026-12-22): Freigaben (S149), Chat-Trigger (S150), Tools im Editor (S145, E51), RAG (S147, S148),
+KI-Assistent im Editor (E52).
 
 ## Nicht Teil von 1.2 (Ideen)
 
 - **RAG** (S147, S148; Maintainer 2026-12-22): Issues [#835](https://github.com/runnelhq/runnel/issues/835) und
   [#836](https://github.com/runnelhq/runnel/issues/836) ohne Milestone, nach Bedarf, mit dem Konzept oben als Vorschlag.
-- **KI im Editor:** Workflow oder Pipeline aus einer Beschreibung erzeugen; ein Modell nutzt `runnel catalog --json`,
-  `runnel schema` und `runnel validate` zur Selbstkorrektur (ADR 0012 nennt das als Stärke des Formats).
+- **KI-Assistent im Editor** (E52, Stufe 2): Workflow aus einer Beschreibung im Editor erzeugen; Stufe 1 (S152) ist
+  Teil von 1.2.
+- **Freigaben** (S149, [#837](https://github.com/runnelhq/runnel/issues/837)) und **Chat-Trigger** (S150,
+  [#838](https://github.com/runnelhq/runnel/issues/838)): ohne Milestone (Maintainer 2026-12-22), 1.2 bleibt klein.
+- **Tools eines MCP-Servers im Editor** (S145, E51a, E51b; [#831](https://github.com/runnelhq/runnel/issues/831),
+  [#860](https://github.com/runnelhq/runnel/issues/860), [#861](https://github.com/runnelhq/runnel/issues/861)): ohne
+  Milestone.
 - Bilder, PDF und andere Dateien als Eingabe von `ai.chat`.
 - Text aus PDF und Word lesen (Quelle für RAG) – eigener Schritt außerhalb von KI.
 - Zerlegen nach Überschriften (S147); Suche im Speicher ohne Vektor-Datenbank (S148); Baustein zum Synchronisieren
@@ -1524,3 +1602,6 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   im Detail; S148 ohne eigene Bausteine (Listen als JSON-Text passen zu pgvector und SQL Server 2025), Muster zum
   erneuten Indizieren.
 - 2026-12-22: RAG aus 1.2 genommen (Maintainer): #835 und #836 ohne Milestone, mit den Vorschlägen als Inhalt.
+- 2026-12-22: 1.2 verkleinert (Maintainer): Freigaben, Chat-Trigger und Tools im Editor (S145, E51) ohne Milestone;
+  S151 bleibt. KI im Editor in zwei Stufen: S152 (MCP-Server zum Erstellen, `AGENTS.md`) in 1.2, E52 (Assistent im
+  Editor) als Idee.
