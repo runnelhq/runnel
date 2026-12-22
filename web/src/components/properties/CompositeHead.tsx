@@ -42,7 +42,7 @@ export function CompositeHead(props: PropertiesProps & { head: CompositeAction; 
   return (
     <div data-testid="composite-head">
       <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-md text-white" style={{ background: categoryColor[head.category ?? ""] ?? categoryColor.general }}>
+        <span className="grid size-8 shrink-0 place-items-center rounded-md text-tiefe-0" style={{ background: categoryColor[head.category ?? ""] ?? categoryColor.general }}>
           <CompositeIcon />
         </span>
         <div className="min-w-0">

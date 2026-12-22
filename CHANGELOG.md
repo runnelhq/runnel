@@ -218,6 +218,7 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Editor, Tastenkürzel:** Die Tooltips von „Run“, „Run with other values…“, der Hilfe und „Delete“ in Listen nennen die Tasten des Betriebssystems (auf dem Mac z. B. ⇧F5 und ⌘Z statt Shift+F5 und Ctrl+Z). Die Übersicht der Tastenkürzel heißt den Eintrag wie den Knopf „Run with other values…“. Der Knopf zum Schließen einer Meldung im Explorer hat einen Namen für Screenreader.
 - **Editor:** Nach dem Schließen eines Dialogs (Escape, Abbrechen) hat das Element den Fokus wieder, das ihn vorher hatte; die Tastatur arbeitet dort weiter. Die Auswahl der Connection eines Schritts kennt neue Connections, ohne dass man die Datei neu öffnen muss. „Load older“ in „Runs“ mischt keine Läufe eines vorher gewählten Filters mehr in die Liste. Eine Antwort ohne JSON beim Start eines Laufs (z. B. von einem Proxy) zeigt den Status statt einer Meldung des Parsers. Ein abgebrochener Zug an einer Trennlinie (Touch, Stift) lässt Mauszeiger und Textauswahl nicht mehr verstellt.
 - **Server:** Unerwartete Fehler antworten mit einer allgemeinen Meldung; Pfade und Meldungen des Systems stehen nur noch im Server-Log. Zu große kleine Anfragen (Ordner anlegen, Umbenennen, Vorlage anlegen) antworten `413` statt `400`. Unbenutzte Verbindungen des Editors schließt der Server nach 2 Minuten.
 - **`core.group-by`, `core.stream-lookup`:** Werte mit einem Nullbyte führen nicht mehr zu falschen Gruppen oder Treffern.

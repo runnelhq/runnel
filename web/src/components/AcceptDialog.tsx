@@ -78,7 +78,7 @@ export function AcceptDialog(props: { state: AcceptState; workflow: boolean; onC
                 </Tab>
               ))}
             </div>
-            <div data-testid="accept-preview" className="max-h-80 min-h-0 overflow-auto py-1.5 font-mono text-[11px] leading-relaxed">
+            <div data-testid="accept-preview" className="max-h-80 min-h-0 overflow-auto py-1.5 font-mono text-2xs leading-relaxed">
               {lineDiff(file.before, file.content).map((l, i) => (
                 <YamlLine key={i} line={l} />
               ))}

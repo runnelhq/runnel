@@ -36,7 +36,7 @@ export function Named(props: { text: string }) {
 export function TemplateCode(props: { text: string; name: string; added?: Set<number>; marked?: Set<number> }) {
   const lines = markName(props.text, props.name).replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n");
   return (
-    <div data-testid="template-code" className="min-h-0 flex-1 overflow-auto bg-background py-1.5 font-mono text-[11px] leading-[1.6]">
+    <div data-testid="template-code" className="min-h-0 flex-1 overflow-auto bg-background py-1.5 font-mono text-2xs leading-[1.6]">
       {lines.map((line, i) => (
         <div
           key={i}

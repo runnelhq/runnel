@@ -5,6 +5,7 @@ import { PluginActions } from "../PluginView";
 import { ViewSwitch } from "./controls";
 import { EditButtons, RunButton, RunButtons, runBlocked, runTarget } from "./FileBar";
 import type { FileViewParts } from "./parts";
+import { keyHint } from "../../shortcuts";
 
 /** The buttons of the file bar: run, test, the plugin, undo, redo, save and the switch of the views. */
 export function FileBarButtons({ fv }: { fv: FileViewParts }) {
@@ -20,13 +21,13 @@ export function FileBarButtons({ fv }: { fv: FileViewParts }) {
       {traits.isPlugin && <PluginButtons fv={fv} />}
       {traits.isTrigger && (
         <RunButton
-          title={`Run (F5) · ${file.dirty ? "starts the target of the saved trigger, with its environment and parameters" : "starts the target with the environment and parameters of the trigger"}`}
+          title={`Run (${keyHint("run")}) · ${file.dirty ? "starts the target of the saved trigger, with its environment and parameters" : "starts the target with the environment and parameters of the trigger"}`}
           onRun={() => runTarget(path, fv.setToast)}
         />
       )}
       {traits.isTest && (
         <RunButton
-          title={test.running ? "The test is running" : `Run (F5) · ${file.dirty ? "saves the file and runs the test" : "runs the test"}`}
+          title={test.running ? "The test is running" : `Run (${keyHint("run")}) · ${file.dirty ? "saves the file and runs the test" : "runs the test"}`}
           running={test.running}
           onRun={() => void test.run()}
         />

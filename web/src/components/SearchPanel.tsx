@@ -27,7 +27,7 @@ function Toggle(props: { label: string; title: string; pressed: boolean; underli
       aria-pressed={props.pressed}
       onClick={props.onClick}
       className={
-        "inline-grid h-5 min-w-5.5 cursor-pointer place-items-center rounded-sm border border-transparent bg-transparent px-1 font-mono text-[11px] font-semibold text-muted-foreground hover:text-foreground aria-pressed:border-ring aria-pressed:bg-accent aria-pressed:text-accent-foreground" +
+        "inline-grid h-5 min-w-5.5 cursor-pointer place-items-center rounded-sm border border-transparent bg-transparent px-1 font-mono text-2xs font-semibold text-muted-foreground hover:text-foreground aria-pressed:border-ring aria-pressed:bg-accent aria-pressed:text-accent-foreground" +
         (props.underline ? " underline underline-offset-2" : "")
       }
     >

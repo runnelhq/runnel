@@ -251,7 +251,7 @@ export function RunStatusLabel({ status }: { status: RunStatus }) {
   const s = statusInfo[status];
   return (
     <span className={"inline-flex items-center gap-1.5 font-semibold " + s.color}>
-      <span className={"grid size-4 shrink-0 place-items-center rounded-full text-[9px] text-white " + s.dot}>
+      <span className={"grid size-4 shrink-0 place-items-center rounded-full text-[9px] text-tiefe-0 " + s.dot}>
         {status === "running" ? <span className="size-2 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" /> : s.symbol}
       </span>
       {s.text}

@@ -8,6 +8,7 @@ import { BracesIcon, ChevronIcon, FlaskIcon, SearchIcon } from "./Icons";
 import { pluginInMessage } from "../plugins";
 import { askSetSecret, openFile } from "../reference";
 import { ResizeHandle, useObservedSize, useStoredSize } from "./Splitter";
+import { keyHint } from "../shortcuts";
 
 /** Names of fields for "Where", as labelled in the properties panel. */
 const fieldLabels: Record<string, string> = {
@@ -452,7 +453,7 @@ function LogView(props: {
   if (!run) {
     return (
       <p className="m-0 border-t border-border px-3 py-2 text-xs text-muted-foreground">
-        No run yet. Run the {props.pipeline ? "pipeline" : "workflow"} with ▶ Run (F5).
+        No run yet. Run the {props.pipeline ? "pipeline" : "workflow"} with ▶ Run ({keyHint("run")}).
       </p>
     );
   }

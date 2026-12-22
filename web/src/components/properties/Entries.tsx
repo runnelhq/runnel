@@ -5,6 +5,7 @@ import type { ExprContext } from "../../expressions";
 import type { PropertiesProps } from "./types";
 import { Check, Field, inputClass, ProblemList, problemsAt, ReadOnly, Section, TextInput } from "./controls";
 import { ExpressionField } from "./ExpressionField";
+import { keyHint } from "../../shortcuts";
 
 type Entry = Parameter | Output;
 
@@ -220,7 +221,7 @@ function EntryRow<T>(props: {
             </SmallIconButton>
             <button
               type="button"
-              title="Delete (Undo with Ctrl+Z)"
+              title={`Delete (Undo with ${keyHint("undo")})`}
               onClick={() => props.onEntry({ list, op: "delete", index })}
               className="ml-auto inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-md border border-destructive bg-background px-2.5 text-xs font-medium text-destructive hover:bg-danger-soft"
             >

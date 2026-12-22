@@ -116,7 +116,7 @@ export function TestPath(props: { graph: Workflow; steps: Record<string, PathSte
                 <span className="block truncate font-mono text-2xs text-muted-foreground">{a.type}</span>
               </span>
               {marker && (
-                <span title={marker.label} className={`absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-[11px] font-bold text-tiefe-0 shadow-sm ${marker.bg}`}>
+                <span title={marker.label} className={`absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-2xs font-bold text-tiefe-0 shadow-sm ${marker.bg}`}>
                   {marker.symbol}
                 </span>
               )}

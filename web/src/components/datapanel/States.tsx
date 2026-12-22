@@ -3,13 +3,14 @@ import { ago } from "../SecretField";
 import { BracesIcon, ExternalIcon, HistoryIcon, PlayIcon } from "../Icons";
 import { smallButton } from "./styles";
 import { Empty } from "./ui";
+import { keyHint } from "../../shortcuts";
 
 /** Before the first run in the editor. */
 export function NoRun(props: { onRun: () => void }) {
   return (
     <Empty icon={<BracesIcon width={20} height={20} />} title="No run yet">
       <p className="mt-0 mb-2.5">
-        Run the workflow (F5) to see the data of each step: what reached it and what it returned. Select a step on the canvas to show its data here.
+        Run the workflow ({keyHint("run")}) to see the data of each step: what reached it and what it returned. Select a step on the canvas to show its data here.
       </p>
       <button type="button" onClick={props.onRun} className={smallButton.replace("h-5.5", "h-7") + " px-2.5 text-xs"}>
         <PlayIcon width={13} height={13} className="text-status-success" />

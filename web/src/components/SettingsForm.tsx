@@ -138,7 +138,7 @@ function SettingsHead(props: { data: SettingsData; env: string | null; defaultEn
   return (
     <>
       <div className="mb-1 flex items-center gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-md text-white" style={{ background: categoryColor[env ? "general" : "flow"] }}>
+        <span className="grid size-9 shrink-0 place-items-center rounded-md text-tiefe-0" style={{ background: categoryColor[env ? "general" : "flow"] }}>
           {env ? <LinesIcon width={20} height={20} /> : <ProjectIcon width={20} height={20} />}
         </span>
         <div className="min-w-0">

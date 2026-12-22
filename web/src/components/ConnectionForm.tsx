@@ -7,6 +7,7 @@ import type { Problem } from "../workflow";
 import { ChevronIcon, ConnectionIcon, PlugIcon } from "./Icons";
 import { useForm, useFormChange, type FieldChange, type RunEdit } from "../forms";
 import { SchemaField } from "./properties/SchemaField";
+import { keyHint } from "../shortcuts";
 
 /**
  * A connection file as a form (mockup S39b, design/mockups/s39-connections.html): the
@@ -73,7 +74,7 @@ export function ConnectionForm(props: {
     <div className="flex-1 overflow-auto bg-background" data-testid="connection-form">
       <div className="mx-auto max-w-170 px-7 pt-4 pb-10">
         <div className="mb-1 flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-md text-white" style={{ background: connectionColor(types.get(data.type)?.category, types.get(data.type)?.plugin) }}>
+          <span className="grid size-9 shrink-0 place-items-center rounded-md text-tiefe-0" style={{ background: connectionColor(types.get(data.type)?.category, types.get(data.type)?.plugin) }}>
             <ConnectionIcon icon={types.get(data.type)?.icon} width={20} height={20} />
           </span>
           <div className="min-w-0">
@@ -85,7 +86,7 @@ export function ConnectionForm(props: {
                 <button
                   type="button"
                   aria-label={`Help for ${label}`}
-                  title={`Help for ${label} (F1)`}
+                  title={`Help for ${label} (${keyHint("help")})`}
                   onClick={() => props.onHelp(data.type)}
                   className="ml-1 inline-grid size-5 cursor-pointer place-items-center rounded-full border border-border bg-transparent align-middle text-xs leading-none font-semibold text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                 >
