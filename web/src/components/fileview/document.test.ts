@@ -81,6 +81,51 @@ test("a reload keeps what is not saved, also what is entered while it is on its 
   }
 });
 
+test("a reload that fails keeps what was entered meanwhile", async () => {
+  const { doc, io, now } = await loaded("a");
+  const answer = later<FileContent>();
+  io.fetchFile.mockReturnValueOnce(answer.promise);
+  doc.load();
+  doc.setText("mine", "push");
+  answer.reject(offline());
+  await settled();
+  expect(now()).toEqual({ text: "mine", saved: "a", dirty: true });
+});
+
+test("a reload older than a save does not bring back the text before", async () => {
+  const { doc, io, now } = await loaded("a");
+  const answer = later<FileContent>();
+  io.fetchFile.mockReturnValueOnce(answer.promise);
+  doc.load();
+  doc.setText("mine", "push");
+  expect(await doc.save()).toBe(true);
+  answer.resolve(file("a"));
+  await settled();
+  expect(now()).toEqual({ text: "mine", saved: "mine", dirty: false });
+  expect(doc.docRef.current?.etag).toBe('"2"');
+});
+
+test("a reload during an edit does not mix the new version with the edited old text", async () => {
+  const { doc, io, server } = await loaded("a");
+  const slow = later<string>();
+  const first = later<string>();
+  void doc.runEdit(() => first.promise);
+  const edit = doc.runEdit(() => slow.promise);
+  server.text = "theirs";
+  server.version = 9;
+  doc.load();
+  first.resolve("a"); // the second one starts
+  await settled();
+  slow.resolve("a!");
+  await edit;
+  expect(doc.docRef.current).toMatchObject({ text: "a!", etag: '"1"' });
+  // The change made elsewhere is a conflict, not overwritten.
+  expect(await doc.save()).toBe(false);
+  expect(doc.view().conflict).toBe(true);
+  expect(server.text).toBe("theirs");
+  expect(io.saveFile).toHaveBeenCalledTimes(1);
+});
+
 test("a reload keeps a change the server did not get", async () => {
   const { doc, server, now } = await loaded("a");
   await doc.runEdit(() => Promise.reject(offline()), "name");

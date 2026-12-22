@@ -221,6 +221,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Editor, Neuladen nach einer Unterbrechung:** Was man eingibt oder speichert, während der Editor eine Datei nach
+  dem Verbinden neu lädt, geht nicht mehr verloren: weder wenn das Laden scheitert noch wenn die Antwort älter ist als
+  das Speichern. Eine Änderung von außen überschreibt er dabei nicht mehr still, sondern meldet den Konflikt.
 - **Geschriebene Dateien:** Unter Linux behält eine ersetzte Datei ihre Rechte, eine neue bekommt die üblichen; bisher
   konnte sie danach nur der eigene Benutzer lesen. Unter Windows wartet das Ersetzen bis zu eine Sekunde, wenn z. B.
   ein Virenscanner die Datei gerade offen hält. Gilt für `csv.output`, `json.output`, `xml.output`, `excel.output`,
