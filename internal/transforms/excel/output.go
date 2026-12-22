@@ -17,6 +17,7 @@ import (
 	"github.com/xuri/excelize/v2"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/atomicfile"
 	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/record"
@@ -535,26 +536,19 @@ func cmp(field, def int) int {
 // save writes the workbook to a temporary file next to the target and renames it, so
 // that a failed run leaves the old file as it was.
 func (b *book) save(file string) error {
-	dir, base := filepath.Split(file)
-	if dir == "" {
-		dir = "."
-	}
-	tmp, err := os.CreateTemp(dir, "."+base+".*.tmp")
+	tmp, err := atomicfile.Create(file)
 	if err != nil {
 		return plainErr(err)
 	}
+	defer tmp.Discard()
 	b.f.Path = file // the content type follows the extension (.xlsm)
-	_, err = b.f.WriteTo(tmp)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
+	if _, err := b.f.WriteTo(tmp); err != nil {
+		return plainErr(err)
 	}
-	if err == nil {
-		if err = os.Rename(tmp.Name(), file); err != nil && locked(err) {
-			err = errors.New("the file is open in another program, e.g. Excel; close it and run again")
+	if err := tmp.Commit(); err != nil {
+		if locked(err) {
+			return errors.New("the file is open in another program, e.g. Excel; close it and run again")
 		}
-	}
-	if err != nil {
-		_ = os.Remove(tmp.Name())
 		return plainErr(err)
 	}
 	return nil

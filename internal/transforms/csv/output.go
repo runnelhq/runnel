@@ -10,9 +10,9 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/atomicfile"
 	"github.com/runnelhq/runnel/internal/format"
 	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/record"
@@ -155,30 +155,51 @@ func (t *output) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 		return err
 	}
 	file := paths.Resolve(ctx, t.Path)
-	f, appending, err := t.open(file)
+	appending, err := t.prepare(file)
 	if err != nil {
 		return err
 	}
-	n, err := t.write(ctx, f, appending, comma, in, out)
-	if cerr := f.Close(); err == nil && cerr != nil {
-		err = fmt.Errorf("cannot write %q: %w", t.Path, plain(cerr))
-	}
-	if !appending {
-		// replace: the file is complete, or it is not written at all.
-		if err == nil {
-			if rerr := os.Rename(f.Name(), file); rerr != nil {
-				err = fmt.Errorf("cannot write %q: %w", t.Path, plainLink(rerr))
-			}
-		}
-		if err != nil {
-			_ = os.Remove(f.Name())
-		}
+	var n int64
+	if appending {
+		n, err = t.appendTo(ctx, file, comma, in, out)
+	} else {
+		n, err = t.replace(ctx, file, comma, in, out)
 	}
 	if err != nil {
 		return err
 	}
 	out.Logf(levelInfo, "wrote %d %s to %s", n, transform.Plural(n, "row"), t.Path)
 	return nil
+}
+
+// appendTo writes the records at the end of file.
+func (t *output) appendTo(ctx context.Context, file string, comma rune, in <-chan transform.Batch, out *transform.Output) (int64, error) {
+	f, err := os.OpenFile(file, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		return 0, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
+	}
+	n, err := t.write(ctx, f, true, comma, in, out)
+	if cerr := f.Close(); err == nil && cerr != nil {
+		err = fmt.Errorf("cannot write %q: %w", t.Path, plain(cerr))
+	}
+	return n, err
+}
+
+// replace writes file as a whole: it is complete, or it is not written at all.
+func (t *output) replace(ctx context.Context, file string, comma rune, in <-chan transform.Batch, out *transform.Output) (int64, error) {
+	f, err := atomicfile.Create(file)
+	if err != nil {
+		return 0, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
+	}
+	defer f.Discard()
+	n, err := t.write(ctx, f, false, comma, in, out)
+	if err != nil {
+		return n, err
+	}
+	if err := f.Commit(); err != nil {
+		return n, fmt.Errorf("cannot write %q: %w", t.Path, plainLink(err))
+	}
+	return n, nil
 }
 
 // write writes the header and the records to f and passes the records on.
@@ -358,44 +379,27 @@ func withinLine(file, encoding string) (bool, error) {
 	return !bytes.HasSuffix(end, []byte{'\n'}) && !bytes.HasSuffix(end, []byte{'\r'}) && !bytes.Equal(end, []byte{0xEF, 0xBB, 0xBF}), nil
 }
 
-// open opens file (t.Path resolved, ADR 0020) to write into: for replace a temporary file next to the target,
-// renamed when all records are written; for append the file itself.
-func (t *output) open(file string) (f *os.File, appending bool, err error) {
+// prepare checks file (t.Path resolved, ADR 0020) before it is written; appending: the
+// records follow the content it has.
+func (t *output) prepare(file string) (appending bool, err error) {
 	if t.Path == "" {
-		return nil, false, errors.New("path: no file given")
+		return false, errors.New("path: no file given")
 	}
 	info, err := os.Stat(file)
-	exists := err == nil
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, false, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
+	case info.IsDir():
+		return false, fmt.Errorf("cannot write %q: it is a folder", t.Path)
+	case t.IfExists == "fail":
+		return false, fmt.Errorf("%q already exists (ifExists: fail)", t.Path)
+	case t.IfExists != "append" || info.Size() == 0:
+		return false, nil
 	}
-	if exists && info.IsDir() {
-		return nil, false, fmt.Errorf("cannot write %q: it is a folder", t.Path)
+	if t.breakLine, err = withinLine(file, t.Encoding); err != nil {
+		return false, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
 	}
-	switch t.IfExists {
-	case "fail":
-		if exists {
-			return nil, false, fmt.Errorf("%q already exists (ifExists: fail)", t.Path)
-		}
-	case "append":
-		if exists && info.Size() > 0 {
-			if t.breakLine, err = withinLine(file, t.Encoding); err != nil {
-				return nil, false, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
-			}
-			f, err := os.OpenFile(file, os.O_WRONLY|os.O_APPEND, 0)
-			if err != nil {
-				return nil, false, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
-			}
-			return f, true, nil
-		}
-	}
-	dir, base := filepath.Split(file)
-	if dir == "" {
-		dir = "."
-	}
-	f, err = os.CreateTemp(dir, "."+base+".*.tmp")
-	if err != nil {
-		return nil, false, fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
-	}
-	return f, false, nil
+	return true, nil
 }

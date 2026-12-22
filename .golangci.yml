@@ -50,6 +50,7 @@ linters:
             - "**/internal/engine/runid/**"
             - "**/internal/fileops/**"
             - "**/internal/filelock/**"
+            - "**/internal/atomicfile/**"
             - "**/internal/tlscert/**"
             - "**/internal/oauth/**"
             - "**/internal/msgraph/**"

@@ -21,6 +21,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/actions/file"
+	"github.com/runnelhq/runnel/internal/atomicfile"
 	"github.com/runnelhq/runnel/internal/format"
 	"github.com/runnelhq/runnel/internal/paths"
 )
@@ -259,24 +260,19 @@ func unpack(ctx context.Context, open func() (io.ReadCloser, error), dst string,
 		return 0, err
 	}
 	defer func() { _ = r.Close() }()
-	tmp, err := os.CreateTemp(filepath.Dir(dst), "."+filepath.Base(dst)+".*.tmp")
+	tmp, err := atomicfile.Create(dst)
 	if err != nil {
 		return 0, err
 	}
+	defer tmp.Discard()
 	n, err := io.Copy(tmp, io.LimitReader(ctxReader{ctx.Err, r}, limit+1))
 	if err == nil && n > limit {
 		err = errTooLarge
 	}
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), dst)
-	}
 	if err != nil {
-		_ = os.Remove(tmp.Name())
+		return n, err
 	}
-	return n, err
+	return n, tmp.Commit()
 }
 
 // walk calls fn for each entry of the archive in its order; open gives the content of

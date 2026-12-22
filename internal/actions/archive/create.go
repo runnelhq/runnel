@@ -15,6 +15,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/actions/file"
+	"github.com/runnelhq/runnel/internal/atomicfile"
 	"github.com/runnelhq/runnel/internal/paths"
 )
 
@@ -107,19 +108,15 @@ func (a *create) Execute(ctx context.Context, ec *action.ExecContext) (action.Re
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return action.Result{}, fmt.Errorf("cannot write %q: %w", a.Target, plain(err))
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(target), "."+filepath.Base(target)+".*.tmp")
+	tmp, err := atomicfile.Create(target)
 	if err != nil {
 		return action.Result{}, fmt.Errorf("cannot write %q: %w", a.Target, plain(err))
 	}
-	err = write(ctx, tmp, format, entries)
-	if cerr := tmp.Close(); err == nil && cerr != nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), target)
+	defer tmp.Discard()
+	if err = write(ctx, tmp, format, entries); err == nil {
+		err = tmp.Commit()
 	}
 	if err != nil {
-		_ = os.Remove(tmp.Name())
 		if ctx.Err() != nil {
 			return action.Result{}, ctx.Err()
 		}
