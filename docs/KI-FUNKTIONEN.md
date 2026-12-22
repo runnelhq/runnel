@@ -1067,96 +1067,171 @@ Prüfen: Vitest für Formular ↔ YAML (Werkzeuge mit festen Werten, Schema-Tabe
 bleiben unverändert); Playwright je Teil (Werkzeug hinzufügen, fester Wert, Entfernen; Verlauf mit Kind-Lauf;
 Verbrauch).
 
-### S147: Text zerlegen und Embeddings
+### S147: Text lesen, zerlegen und Embeddings
 
 Issue [#835](https://github.com/runnelhq/runnel/issues/835).
 
+RAG („Retrieval-Augmented Generation“) heißt: Texte vorab in Abschnitte zerlegen, je Abschnitt einen Vektor
+berechnen und speichern (**Indizieren**, eine Pipeline); bei einer Frage die ähnlichsten Abschnitte suchen und dem
+Modell mitgeben (**Fragen**, ein Workflow oder ein Werkzeug eines Agenten). S147 liefert die Bausteine fürs
+Indizieren, S148 Speichern und Suchen.
+
 ```yaml
+# pipelines/index-handbook.pipeline.yaml
 transforms:
   - id: docs
     type: file.list
-    with: { folder: handbook, pattern: "*.md", content: text }   # content: neu, siehe unten
+    with: { folder: handbook, pattern: "*.md", recursive: true }
+  - id: read
+    type: file.read                    # neu als Transform
+    with: { field: path, as: content }
   - id: chunks
     type: ai.chunk
-    with:
-      field: content
-      size: 1500                       # Zeichen
-      overlap: 200
+    with: { field: content, size: 1500, overlap: 200 }
   - id: vectors
     type: ai.embed
-    with:
-      connection: local-llm            # openai oder ollama
-      model: nomic-embed-text
-      field: chunk
-      as: embedding
+    with: { connection: local, model: nomic-embed-text, field: chunk, as: embedding }
   - id: save
-    type: db.upsert
-    with: { connection: knowledge, table: chunks, keys: [path, chunkIndex] }
+    type: db.table-output
+    with: { connection: knowledge, table: chunks, fields: [path, chunkIndex, chunk, embedding] }
 ```
 
-- **`ai.chunk`** (`reach: inside`, ohne Netz): zerlegt nach Zeichen, mit Vorrang für Grenzen an Absätzen, dann Sätzen,
-  dann Wörtern; `size` und `overlap` in Zeichen (kein Tokenizer als Abhängigkeit). Je Abschnitt ein Datensatz mit
-  allen Feldern der Eingabe plus `chunk`, `chunkIndex`, `chunkCount`; leerer Text ergibt keinen Datensatz.
-  Zeilenenden werden auf `\n` vereinheitlicht.
-- **`ai.embed`** als Transform: Anfragen in Gruppen (`batchSize`, Standard 64), Feld als Liste von Zahlen (Typ `json`);
-  `dimensions` optional (wenn das Modell es kann). Eine Connection mit `api: anthropic` ist beim Prüfen ein Fehler
-  (Anthropic bietet keine Embeddings; Voyage und andere über OpenAI-kompatible Adressen, S140).
-- **`ai.embed` als Action** für einen einzelnen Text, z. B. die Frage beim Suchen (S148): `result.output.embedding`.
-- Verbrauch und Grenzen nach S143.
-- **Woher kommt der Text?** Aus Feldern von Datenbanken, CSV, JSON, Excel oder XML geht es heute. Ganze Textdateien
-  als Datensatz liest kein Transform: **Vorschlag** als Teil von S147 eine Option `content: text` an `file.list`
-  (Transform), die den Inhalt mit Erkennung der Kodierung (`internal/textenc`) in das Feld `content` liest, höchstens
-  10 MiB je Datei. **PDF und Word** nicht – das wäre ein eigener Schritt außerhalb von KI (Idee, siehe unten).
+#### Text lesen: Transform `file.read`
 
-Prüfen: Golden-Tests für `ai.chunk` (Grenzen, Überlappung, Unicode, CRLF), Benchmark je Datensatz; Testdouble für
-Embeddings mit Gruppen und Teilfehlern.
+Ganze Textdateien als Datensatz liest heute kein Transform. Der erste Entwurf sah dafür eine Option `content: text` an
+`file.list` vor. **Vorschlag stattdessen: Transform `file.read`**, das Gegenstück zur Action `file.read` (gleicher Name,
+gleiche Aufgabe, ADR 0013):
+
+- liest je Datensatz die Datei aus dem Feld `field` (Standard `path`) in das Feld `as` (Standard `content`); Felder
+  `encoding` (wie die Action: `auto` mit `internal/textenc`), `maxSize` (Standard 10MB), `ifMissing` (`fail`,
+  `empty`);
+- dazu die Felder `size` und `modified`, falls sie noch fehlen;
+- Fehler je Datensatz (zu groß, nicht lesbar, nicht dekodierbar, Binärdatei) über den Fehler-Link (`recordErrors`),
+  sonst endet die Pipeline;
+- `reach: outside` wie die Action; Pfade relativ zum Projektordner (ADR 0020).
+
+Vorteile gegenüber der Option an `file.list`: Pfade können aus jeder Quelle kommen (Datenbank, CSV, `transfer.list`
+nach `transfer.download`), und vor dem Lesen kann gefiltert werden – Grundlage für das Indizieren nur geänderter
+Dateien (unten). Gemessen wird der Speicher wie bei anderen Transforms: höchstens `maxSize` je Datensatz im Kanal.
+
+**PDF und Word** liest `file.read` nicht. Für viele Handbücher ist das die wichtigste Quelle; es bleibt trotzdem ein
+eigener Schritt außerhalb von KI (Idee, siehe unten), weil er eine neue Abhängigkeit und eigene Grenzen braucht.
+
+#### Zerlegen: Transform `ai.chunk`
+
+- `reach: inside`, ohne Netz, ohne Modell.
+- `field` (Pflicht), `size` (Zeichen, Standard 1500, höchstens 100.000), `overlap` (Zeichen, Standard 200, kleiner
+  als `size`), `as` (Standard `chunk`).
+- Zerlegt nach Zeichen (Unicode-Codepoints, kein Tokenizer als Abhängigkeit) mit Vorrang für Grenzen an Absätzen
+  (Leerzeile), dann Zeilen, dann Sätzen, dann Wörtern; nur wenn keine Grenze passt, mitten im Wort.
+- Je Abschnitt ein Datensatz mit allen Feldern der Eingabe (ohne das Feld `field`, damit der ganze Text nicht in
+  jedem Abschnitt steht) plus `chunk`, `chunkIndex` (ab 0) und `chunkCount`; leerer Text ergibt keinen Datensatz.
+- Zeilenenden werden auf `\n` vereinheitlicht. **Deterministisch:** derselbe Text ergibt dieselben Abschnitte – nötig,
+  damit erneutes Indizieren dieselben Schlüssel trifft.
+- Höchstens 10.000 Abschnitte je Datensatz (Ü5), darüber Fehler je Datensatz.
+- Nicht in 1.2: Zerlegen nach Überschriften von Markdown mit der Überschrift als Feld (Idee).
+
+#### Embeddings: `ai.embed`
+
+| | Transform | Action |
+|---|---|---|
+| Zweck | viele Abschnitte beim Indizieren | ein Text, z. B. die Frage beim Suchen |
+| Eingabe | `field` | `text` |
+| Ausgabe | Feld `as` (Standard `embedding`) | `result.output.embedding` |
+| Gemeinsam | `connection` (Typ `ai`, nur `api: openai`), `model`, `dimensions` (optional, wenn das Modell es kann), `timeout` | |
+
+- **Gruppen:** Der Transform sendet `batchSize` Texte je Anfrage (Standard 64, höchstens 2.048); `copies` für
+  parallele Anfragen, Rate-Limit der Connection (S143) über alle Kopien.
+- **Typ** des Felds: `json` (Liste von Zahlen). Wird so von `db.*` als Text `[0.12,-0.4,…]` geschrieben (S148).
+- **Fehler:** Lehnt der Anbieter eine Gruppe ab (z. B. Text zu lang für das Modell), wiederholt der Transform die
+  Datensätze der Gruppe einzeln, damit nur die fehlerhaften über den Fehler-Link gehen (wie `db.*` bei Transaktionen).
+- `api: anthropic` ist ein Fehler in `runnel validate` (Anthropic bietet keine Embeddings; andere Anbieter von
+  Embeddings über OpenAI-kompatible Adressen).
+- Verbrauch (Token) nach S143.
+- **Gleiches Modell** für Indizieren und Fragen ist Pflicht, sonst passen die Vektoren nicht zusammen. Runnel kann das
+  nicht prüfen; die Doku empfiehlt eine Connection oder Variable für beide und das Modell als Spalte der Tabelle.
+
+Prüfen: Golden-Tests für `ai.chunk` (Grenzen, Überlappung, Unicode, CRLF, Determinismus, Grenze der Abschnitte);
+Benchmark je Datensatz für `ai.chunk` und `file.read`; Testdouble für Embeddings mit Gruppen, abgelehnter Gruppe und
+Rate-Limit; `file.read` mit Kodierungen, Binärdatei, Fehler-Link; Vertragstests.
+
+Umfang geschätzt 700–900 Zeilen Produktivcode; bei Bedarf Teilung S147a (`file.read` als Transform, `ai.chunk`) und
+S147b (`ai.embed`).
 
 ### S148: Vektoren speichern und suchen
 
 Issue [#836](https://github.com/runnelhq/runnel/issues/836).
 
-**Vorschlag: keine eigenen Vektor-Bausteine im Kern.** Die vorhandenen Datenbank-Bausteine reichen, wenn sie eine
-Liste von Zahlen in eine Vektor-Spalte schreiben können:
+**Vorschlag (bestätigt durch Blick in den Code): keine eigenen Vektor-Bausteine.** Die Datenbank-Bausteine können es
+im Wesentlichen schon:
 
-- **PostgreSQL mit pgvector:** `db.table-output` und `db.upsert` erkennen Spalten vom Typ `vector` und schreiben eine
-  Liste von Zahlen als Vektor. Falsche Länge meldet die Datenbank; Runnel ergänzt den Feldnamen.
-- **SQL Server 2025** hat den Typ `VECTOR` – gleiches Vorgehen.
-- **SQLite:** nicht (die Erweiterung `sqlite-vec` ist mit dem reinen Go-Treiber nicht verfügbar).
-- **Parameter:** Eine Liste von Zahlen als Parameter `@name` übergibt Runnel bei PostgreSQL und SQL Server als
-  Vektor-Text (`[0.12,-0.4,…]`), den `CAST(@q AS vector)` bzw. `CAST(@q AS VECTOR(768))` umwandelt.
-- **Suchen:** mit SQL der Datenbank in `db.query` bzw. `db.lookup`:
+- `db.table-output` und `db.upsert` schreiben Listen als JSON-Text (`internal/sqldb/write.go`). `[0.12,-0.4,…]` ist
+  zugleich das Textformat von **pgvector** und wird von **SQL Server 2025** (`VECTOR`) als JSON-Array angenommen.
+- Ausdrücke machen aus einer Liste denselben Text, wenn sie als Parameter `@q` in `db.query` oder `db.lookup` gehen;
+  `CAST(@q AS vector)` bzw. `CAST(@q AS VECTOR(768))` wandelt ihn um.
+
+S148 ist deshalb vor allem **Nachweis, Doku und Beispiel**; Code nur, wo der Nachweis Lücken zeigt (z. B. Treiber, die
+einen Text nicht in eine Vektor-Spalte schreiben, oder Typen in „Felder ermitteln“).
+
+| Datenbank | Speichern | Suchen | In 1.2 |
+|---|---|---|---|
+| PostgreSQL mit pgvector | Spalte `vector(768)`, Index HNSW | `ORDER BY embedding <=> CAST(@q AS vector)` | ja, mit Test in der CI |
+| SQL Server 2025 | Spalte `VECTOR(768)` | `VECTOR_DISTANCE('cosine', embedding, CAST(@q AS VECTOR(768)))` | ja, soweit in der CI verfügbar, sonst Testplan |
+| SQLite | – | – | nein: `sqlite-vec` ist mit dem reinen Go-Treiber nicht nutzbar |
+| Qdrant, Weaviate, Pinecone … | – | – | als offizielles Plugin nach Bedarf ([PLUGINS-ROADMAP.md](PLUGINS-ROADMAP.md)) |
+
+Für kleine Mengen ohne Vektor-Datenbank (einige tausend Abschnitte) wäre eine Suche im Speicher denkbar
+(`cosineSimilarity` als Funktion in Ausdrücken, Vektoren aus einer JSON-Datei). **Nicht in 1.2** (Idee): Sie
+verführt zu Lösungen, die mit der Menge nicht wachsen.
+
+#### Fragen
 
 ```yaml
-- id: question-vector
-  type: ai.embed
-  with: { connection: local-llm, model: nomic-embed-text, text: "{{ params.QUESTION }}" }
-- id: search
-  type: db.query
-  with:
-    connection: knowledge
-    sql: |
-      SELECT path, chunk FROM chunks
-      ORDER BY embedding <=> CAST(@q AS vector) LIMIT 5
-    params: { q: "{{ results['question-vector'].output.embedding }}" }
-- id: answer
-  type: ai.chat
-  with:
-    connection: claude
-    system: Answer only from the given excerpts and name the files.
-    prompt: |
-      Question: {{ params.QUESTION }}
-      Excerpts:
-      {{ join(map(results.search.output.rows, #.path + ":\n" + #.chunk), "\n---\n") }}
+# workflows/search-docs.workflow.yaml – auch Werkzeug eines Agenten
+parameters:
+  - { name: QUESTION, type: string, required: true, description: Question in natural language }
+outputs:
+  - { name: EXCERPTS, type: json, value: "{{ results.search.output.rows }}" }
+steps:
+  - id: question-vector
+    type: ai.embed
+    with: { connection: local, model: nomic-embed-text, text: "{{ params.QUESTION }}" }
+  - id: search
+    type: db.query
+    with:
+      connection: knowledge
+      sql: |
+        SELECT path, chunk FROM chunks
+        ORDER BY embedding <=> CAST(@q AS vector) LIMIT 5
+      params: { q: "{{ results['question-vector'].output.embedding }}" }
 ```
 
-- **Als Werkzeug:** Derselbe Ablauf ohne `answer` als Workflow `search-docs` ist ein Werkzeug für `ai.agent`.
-- **Qdrant** und andere Vektor-Datenbanken als **offizielles Plugin** (Eintrag in [PLUGINS-ROADMAP.md](PLUGINS-ROADMAP.md),
-  wenn der Schritt beginnt) – „Tiefe vor Breite“.
-- **Beispiel** `examples/ai/rag/`: Pipeline „Handbuch indizieren“, Workflow „Frage beantworten“, Workflow
-  `search-docs` als Werkzeug; in der CI nur `runnel validate`.
+Ein Workflow `answer` ruft `search-docs` auf und gibt die Abschnitte an `ai.chat` („Answer only from the given
+excerpts and name the files“); ein Agent nutzt `search-docs` direkt als Werkzeug (S146).
 
-Prüfen: PostgreSQL mit pgvector als Container in der CI (Schreiben, Upsert, Suche, falsche Dimension); SQL Server,
-soweit in der CI verfügbar.
+#### Erneut indizieren
+
+Ändert sich ein Dokument, müssen seine alten Abschnitte weg – sonst findet die Suche veraltete Texte. Das Beispiel
+zeigt zwei Muster, beide **ohne neue Funktionen**:
+
+1. **Neu aufbauen** (einfach, für kleine Mengen): Ein Workflow leert die Tabelle (`db.execute`) und startet die
+   Pipeline. Kostet bei jedem Lauf die Embeddings aller Dateien.
+2. **Nur Geänderte** (für größere Mengen): Die Pipeline schreibt alle Dateien mit `modified` in eine Tabelle
+   `documents`, vergleicht mit `db.lookup` und liest, zerlegt und berechnet nur geänderte (dafür `file.read` als eigener
+   Transform hinter einem Filter). Danach entfernt ein `db.execute` die Abschnitte geänderter und gelöschter Dateien,
+   bevor die neuen geschrieben werden (Zwischentabelle). Kostet nur die Embeddings der Änderungen.
+
+Einen eigenen Baustein „synchronisieren“ gibt es nicht in 1.2; zeigt sich der Bedarf, ist er additiv möglich.
+
+#### Beispiel und Prüfen
+
+- `examples/ai/rag/`: Pipeline `index-handbook` (Muster 2), Workflows `search-docs` und `answer`, SQL zum Anlegen der
+  Tabellen (PostgreSQL und SQL Server), README; in der CI `runnel validate` und `runnel test` mit Mocks für
+  `ai.embed` und Testdaten statt Datenbank.
+- PostgreSQL mit pgvector als Container in der CI: Schreiben, Upsert, Suche, falsche Dimension (Meldung der Datenbank
+  mit Feldnamen), Index.
+- SQL Server 2025, soweit als Container in der CI nutzbar; sonst Eintrag im Testplan mit Begründung.
+- Doku: Abschnitt „Vektoren“ in den Hinweisen zu Datenbanken (Spaltentyp, Index, Distanz, gleiches Modell).
 
 ### S149: Freigaben
 
@@ -1400,6 +1475,8 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   `runnel schema` und `runnel validate` zur Selbstkorrektur (ADR 0012 nennt das als Stärke des Formats).
 - Bilder, PDF und andere Dateien als Eingabe von `ai.chat`.
 - Text aus PDF und Word lesen (Quelle für RAG) – eigener Schritt außerhalb von KI.
+- Zerlegen nach Überschriften (S147); Suche im Speicher ohne Vektor-Datenbank (S148); Baustein zum Synchronisieren
+  eines Index (S148).
 - Batch-APIs der Anbieter für große Datenmengen (S142).
 - Budget je Tag oder Monat über die Historie (S143).
 - Werkzeuge als eigene Knoten mit Link-Typ `tool` (E50, Variante B).
@@ -1441,3 +1518,6 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   `ai.agent`, Verlauf im Tab „Data“, Verbrauch im Lauf; Zustände des Mockups; Teilung E50b1–E50b3 vorgeschlagen.
 - 2026-12-22: Entschieden (Maintainer): Variante A, Werkzeugliste aus `POST /validate`, Mockup mit sieben Zuständen,
   Teilung E50b1–E50b3.
+- 2026-12-22: RAG konkretisiert: Transform `file.read` statt `content: text` an `file.list`, `ai.chunk` und `ai.embed`
+  im Detail; S148 ohne eigene Bausteine (Listen als JSON-Text passen zu pgvector und SQL Server 2025), Muster zum
+  erneuten Indizieren.
