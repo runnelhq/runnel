@@ -957,8 +957,8 @@ Gedächtnis über Läufe hinweg (kommt mit dem Chat-Trigger, S150), Zusammenfass
 Werkzeugaufrufe, mehrere Agenten, die sich gegenseitig beauftragen (geht über Workflows mit `ai.agent` als Werkzeug,
 aber ohne eigene Funktion), Pipelines als Werkzeuge.
 
-Umfang geschätzt 800–1.000 Zeilen Produktivcode: **Teilung** (entschieden 2026-12-22) S146a (Ablauf mit Werkzeugen vom Typ `workflow`, Ergebnis,
-Grenzen) und S146b (Werkzeuge `action` und `mcp`, Hinweis in `runnel validate`).
+Umfang geschätzt 800–1.000 Zeilen Produktivcode: **Teilung** (entschieden 2026-12-22) [#863](https://github.com/runnelhq/runnel/issues/863) S146a (Ablauf mit Werkzeugen vom Typ `workflow`, Ergebnis,
+Grenzen) und [#864](https://github.com/runnelhq/runnel/issues/864) S146b (Werkzeuge `action` und `mcp`, Hinweis in `runnel validate`).
 
 ### E50: Agenten und Werkzeuge im Editor
 
