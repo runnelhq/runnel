@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { groups, isMac, matches, shortcuts, shownChords, shownKeys, typing, type Shortcut, type ShortcutGroup } from "../shortcuts";
 import { SearchIcon } from "./Icons";
-import { modalOpen, useReturnFocus } from "./returnFocus";
+import { Modal } from "./Modal";
+import { modalOpen } from "./returnFocus";
 import { CloseButton } from "./CloseButton";
 
 /**
@@ -11,23 +12,11 @@ import { CloseButton } from "./CloseButton";
  * they do not run them (decision for mockup E29).
  */
 export function ShortcutsDialog(props: { onClose: () => void; mac?: boolean }) {
-  useReturnFocus();
   const mac = props.mac ?? isMac;
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const close = useRef(props.onClose);
-  close.current = props.onClose;
 
-  useEffect(() => {
-    input.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      close.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useEffect(() => input.current?.focus(), []);
 
   const all = Object.values(shortcuts) as Shortcut[];
   const q = query.trim().toLowerCase();
@@ -44,72 +33,70 @@ export function ShortcutsDialog(props: { onClose: () => void; mac?: boolean }) {
   const byGroup = groups.map((g) => [g, shown.filter((s) => s.group === g)] as [ShortcutGroup, Shortcut[]]).filter(([, l]) => l.length > 0);
 
   return (
-    <div className="fixed inset-0 z-50 bg-tiefe-950/45" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="shortcuts-title"
-        className="absolute top-13 left-1/2 flex max-h-[calc(100%-84px)] w-220 max-w-[calc(100%-32px)] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
-      >
-        <div className="flex h-12 flex-none items-center gap-2.5 pr-3 pl-5">
-          <h2 id="shortcuts-title" className="m-0 text-md font-semibold">
-            Keyboard shortcuts
-          </h2>
-          <CloseButton size="dialog" label="Close" title="Close (Esc)" onClick={props.onClose} className="ml-auto" />
-        </div>
-        <label className="mx-5 mb-3 flex h-8.5 flex-none items-center gap-2 rounded-md border border-input bg-background px-2.5 text-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
-          <SearchIcon width={15} height={15} className="flex-none text-muted-foreground" />
-          <input
-            ref={input}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search actions or keys"
-            aria-label="Search actions or keys"
-            className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
-          />
-          <span className="text-2xs whitespace-nowrap text-muted-foreground" aria-live="polite">
-            {q ? `${shown.length} of ${all.length}` : `${all.length} shortcuts`}
-          </span>
-        </label>
-        <div className="min-h-0 flex-1 columns-2 gap-x-8 overflow-auto border-t border-border px-5 pt-1 pb-4" data-testid="shortcuts">
-          {byGroup.length === 0 && <p className="m-0 pt-3 text-xs text-muted-foreground">No shortcut matches “{query.trim()}”.</p>}
-          {byGroup.map(([g, list]) => (
-            <section key={g} className="break-inside-avoid pt-2.5">
-              <h3 className="label-caps m-0 mb-1">{g}</h3>
-              {list.map((s) => (
-                <div
-                  key={s.label}
-                  className="-mx-1.5 flex min-h-6.5 items-center gap-3 rounded-sm px-1.5 text-xs [&+&]:border-t [&+&]:border-border/60"
-                >
-                  <span className="min-w-0 flex-1">
-                    <Marked text={s.label} q={q} />
-                    {s.where && (
-                      <>
-                        <br />
-                        <small className="text-2xs text-muted-foreground">
-                          <Marked text={s.where} q={q} />
-                        </small>
-                      </>
-                    )}
-                  </span>
-                  <Keys chords={shownChords(s, mac)} mac={mac} />
-                </div>
-              ))}
-            </section>
-          ))}
-        </div>
-        <div className="flex h-9 flex-none items-center gap-4 border-t border-border bg-muted px-5 text-2xs whitespace-nowrap text-muted-foreground">
-          <span>{mac ? "Shown for macOS" : "Shown for Windows and Linux"}</span>
-          <span className="flex-1" />
-          <span className="inline-flex items-center gap-1">
-            Open with <Keys chords={shortcuts.shortcuts.keys} mac={mac} />
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Kbd>Esc</Kbd> closes
-          </span>
-        </div>
+    <Modal
+      top
+      labelledBy="shortcuts-title"
+      onCancel={props.onClose}
+      className="absolute top-13 left-1/2 flex max-h-[calc(100%-84px)] w-220 max-w-[calc(100%-32px)] -translate-x-1/2 flex-col overflow-hidden bg-popover text-popover-foreground"
+    >
+      <div className="flex h-12 flex-none items-center gap-2.5 pr-3 pl-5">
+        <h2 id="shortcuts-title" className="m-0 text-md font-semibold">
+          Keyboard shortcuts
+        </h2>
+        <CloseButton size="dialog" label="Close" title="Close (Esc)" onClick={props.onClose} className="ml-auto" />
       </div>
-    </div>
+      <label className="mx-5 mb-3 flex h-8.5 flex-none items-center gap-2 rounded-md border border-input bg-background px-2.5 text-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
+        <SearchIcon width={15} height={15} className="flex-none text-muted-foreground" />
+        <input
+          ref={input}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search actions or keys"
+          aria-label="Search actions or keys"
+          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
+        />
+        <span className="text-2xs whitespace-nowrap text-muted-foreground" aria-live="polite">
+          {q ? `${shown.length} of ${all.length}` : `${all.length} shortcuts`}
+        </span>
+      </label>
+      <div className="min-h-0 flex-1 columns-2 gap-x-8 overflow-auto border-t border-border px-5 pt-1 pb-4" data-testid="shortcuts">
+        {byGroup.length === 0 && <p className="m-0 pt-3 text-xs text-muted-foreground">No shortcut matches “{query.trim()}”.</p>}
+        {byGroup.map(([g, list]) => (
+          <section key={g} className="break-inside-avoid pt-2.5">
+            <h3 className="label-caps m-0 mb-1">{g}</h3>
+            {list.map((s) => (
+              <div
+                key={s.label}
+                className="-mx-1.5 flex min-h-6.5 items-center gap-3 rounded-sm px-1.5 text-xs [&+&]:border-t [&+&]:border-border/60"
+              >
+                <span className="min-w-0 flex-1">
+                  <Marked text={s.label} q={q} />
+                  {s.where && (
+                    <>
+                      <br />
+                      <small className="text-2xs text-muted-foreground">
+                        <Marked text={s.where} q={q} />
+                      </small>
+                    </>
+                  )}
+                </span>
+                <Keys chords={shownChords(s, mac)} mac={mac} />
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
+      <div className="flex h-9 flex-none items-center gap-4 border-t border-border bg-muted px-5 text-2xs whitespace-nowrap text-muted-foreground">
+        <span>{mac ? "Shown for macOS" : "Shown for Windows and Linux"}</span>
+        <span className="flex-1" />
+        <span className="inline-flex items-center gap-1">
+          Open with <Keys chords={shortcuts.shortcuts.keys} mac={mac} />
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Kbd>Esc</Kbd> closes
+        </span>
+      </div>
+    </Modal>
   );
 }
 

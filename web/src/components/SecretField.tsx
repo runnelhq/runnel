@@ -4,7 +4,7 @@ import { fetchVersion } from "../api";
 import { changeSecret, openFile, openSecretsOverview, reloadSecrets, useSecrets, type SecretInfo, type SecretState, type SecretsInfo } from "../reference";
 import { Dialog } from "./Dialog";
 import { ChevronIcon, ChevronUpIcon, KeyIcon, LockIcon, ReloadIcon, SearchIcon, ServiceStoreIcon, TrashIcon } from "./Icons";
-import { useReturnFocus } from "./returnFocus";
+import { Modal } from "./Modal";
 
 /**
  * A field of format runnel-secret (mockups S39b and S39f): a reference ${secret:…} shows
@@ -405,7 +405,6 @@ export function useSecretActions(info: SecretsInfo | null): SecretActions {
  * is allowed, line breaks are kept. An error stays in the dialog with the value in the field.
  */
 function SetSecretDialog(props: { env: string; secret: SecretInfo; replace: boolean; service: boolean; onClose: () => void }) {
-  useReturnFocus();
   const { secret, env } = props;
   const [value, setValue] = useState("");
   const [pasted, setPasted] = useState(false);
@@ -415,14 +414,7 @@ function SetSecretDialog(props: { env: string; secret: SecretInfo; replace: bool
   const envs = localEnvs(secret);
   const files = [...new Set(secret.uses.map((u) => u.file))];
   const length = [...value].length;
-  const close = useRef(props.onClose);
-  close.current = props.onClose;
-  useEffect(() => {
-    input.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useEffect(() => input.current?.focus(), []);
   const save = () => {
     if (value === "" || busy) return;
     setBusy(true);
@@ -436,94 +428,92 @@ function SetSecretDialog(props: { env: string; secret: SecretInfo; replace: bool
     setPasted(paste);
   };
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-tiefe-950/45" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Set value" className="w-135 max-w-[calc(100vw-32px)] rounded-xl border border-border bg-popover px-6 py-5 text-xs text-popover-foreground shadow-lg">
-        <h2 className="m-0 mb-1 text-md font-semibold">
-          {props.replace ? "Replace value of " : "Set value of "}
-          <span className="font-mono">{secret.name}</span>
-        </h2>
-        <p className="m-0 mb-3.5 text-muted-foreground">
-          {files.length > 0 && <>Used by <span className="font-mono">{files.join(", ")}</span>.</>}
-          {props.replace && " The current value is overwritten."}
-        </p>
-        <div className="mb-3 grid grid-cols-[96px_1fr] items-baseline gap-x-2.5 gap-y-1.5">
-          <span className="text-muted-foreground">{envs.length > 1 ? "Environments" : "Environment"}</span>
-          <b>{names(envs.length > 0 ? envs : [env])}</b>
-          <span className="text-muted-foreground">Stored in</span>
+    <Modal label="Set value" onCancel={props.onClose} className="w-135 max-w-[calc(100vw-32px)] bg-popover px-6 py-5 text-xs text-popover-foreground">
+      <h2 className="m-0 mb-1 text-md font-semibold">
+        {props.replace ? "Replace value of " : "Set value of "}
+        <span className="font-mono">{secret.name}</span>
+      </h2>
+      <p className="m-0 mb-3.5 text-muted-foreground">
+        {files.length > 0 && <>Used by <span className="font-mono">{files.join(", ")}</span>.</>}
+        {props.replace && " The current value is overwritten."}
+      </p>
+      <div className="mb-3 grid grid-cols-[96px_1fr] items-baseline gap-x-2.5 gap-y-1.5">
+        <span className="text-muted-foreground">{envs.length > 1 ? "Environments" : "Environment"}</span>
+        <b>{names(envs.length > 0 ? envs : [env])}</b>
+        <span className="text-muted-foreground">Stored in</span>
+        <span>
+          <span className="font-mono">local</span> – the store of this project on this computer, for your account; encrypted, outside the project folder
+        </span>
+      </div>
+      <div className="mb-1 text-xs font-medium">Value</div>
+      <div
+        ref={input}
+        role="textbox"
+        tabIndex={0}
+        aria-label="Value"
+        aria-multiline="true"
+        data-testid="secret-value"
+        onKeyDown={(e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) {
+            if (e.key === "Backspace") edit("");
+            return; // Ctrl+V pastes (onPaste); Ctrl+C has nothing to copy
+          }
+          if (e.key === "Enter" && !e.shiftKey) save();
+          else if (e.key === "Enter") edit(value + "\n");
+          else if (e.key === "Backspace") edit([...value].slice(0, -1).join(""));
+          else if (e.key === "Delete") edit("");
+          else if (e.key.length === 1 || [...e.key].length === 1) edit(value + e.key);
+          else return;
+          e.preventDefault();
+        }}
+        onPaste={(e) => {
+          e.preventDefault();
+          edit(value + e.clipboardData.getData("text/plain"), true);
+        }}
+        className="flex h-7.5 cursor-text items-center gap-1.5 overflow-hidden rounded-md border border-input bg-background px-2 font-mono text-xs focus-field"
+      >
+        <span className="tracking-[2px] whitespace-nowrap">{"•".repeat(Math.min(length, 48))}</span>
+      </div>
+      <div className="mt-0.75 text-2xs text-muted-foreground" aria-live="polite">
+        {length === 0 ? "Type or paste the value" : `${pasted ? "Pasted from the clipboard · " : ""}${length} ${length === 1 ? "character" : "characters"}`} · multi-line values such as private keys keep their line breaks
+      </div>
+      {error ? (
+        <div role="alert" className="mt-2.5 flex items-start gap-2 rounded-md bg-danger-soft px-2.75 py-2.25 text-2xs leading-normal">
+          <span className="font-bold text-destructive">✖</span>
+          <div>
+            <ErrorText message={error} />
+            <div className="mt-1 text-muted-foreground">The value stays in the field until you close the dialog.</div>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2.5 flex items-start gap-2 rounded-md bg-muted px-2.5 py-2 text-2xs leading-normal text-muted-foreground">
+          <span className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-current text-[10px] font-bold">i</span>
           <span>
-            <span className="font-mono">local</span> – the store of this project on this computer, for your account; encrypted, outside the project folder
+            After saving, the value is never shown again – not here, not in the log or in results.{envs.length <= 1 && " Runs of other environments do not get it."}{" "}
+            {props.service ? (
+              "This server runs as the Windows service and reads its own store."
+            ) : (
+              <>
+                Runs of the Windows service read their own store; set it there as administrator: <span className="font-mono">runnel secret set {secret.name} --service</span>
+              </>
+            )}
           </span>
         </div>
-        <div className="mb-1 text-xs font-medium">Value</div>
-        <div
-          ref={input}
-          role="textbox"
-          tabIndex={0}
-          aria-label="Value"
-          aria-multiline="true"
-          data-testid="secret-value"
-          onKeyDown={(e) => {
-            if (e.ctrlKey || e.metaKey || e.altKey) {
-              if (e.key === "Backspace") edit("");
-              return; // Ctrl+V pastes (onPaste); Ctrl+C has nothing to copy
-            }
-            if (e.key === "Enter" && !e.shiftKey) save();
-            else if (e.key === "Enter") edit(value + "\n");
-            else if (e.key === "Backspace") edit([...value].slice(0, -1).join(""));
-            else if (e.key === "Delete") edit("");
-            else if (e.key.length === 1 || [...e.key].length === 1) edit(value + e.key);
-            else return;
-            e.preventDefault();
-          }}
-          onPaste={(e) => {
-            e.preventDefault();
-            edit(value + e.clipboardData.getData("text/plain"), true);
-          }}
-          className="flex h-7.5 cursor-text items-center gap-1.5 overflow-hidden rounded-md border border-input bg-background px-2 font-mono text-xs focus-field"
+      )}
+      <div className="mt-4 flex items-center justify-end gap-2">
+        <button type="button" onClick={props.onClose} className="inline-flex h-7 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted">
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={value === "" || busy}
+          onClick={save}
+          className="inline-flex h-7 cursor-pointer items-center rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:cursor-default disabled:opacity-50"
         >
-          <span className="tracking-[2px] whitespace-nowrap">{"•".repeat(Math.min(length, 48))}</span>
-        </div>
-        <div className="mt-0.75 text-2xs text-muted-foreground" aria-live="polite">
-          {length === 0 ? "Type or paste the value" : `${pasted ? "Pasted from the clipboard · " : ""}${length} ${length === 1 ? "character" : "characters"}`} · multi-line values such as private keys keep their line breaks
-        </div>
-        {error ? (
-          <div role="alert" className="mt-2.5 flex items-start gap-2 rounded-md bg-danger-soft px-2.75 py-2.25 text-2xs leading-normal">
-            <span className="font-bold text-destructive">✖</span>
-            <div>
-              <ErrorText message={error} />
-              <div className="mt-1 text-muted-foreground">The value stays in the field until you close the dialog.</div>
-            </div>
-          </div>
-        ) : (
-          <div className="mt-2.5 flex items-start gap-2 rounded-md bg-muted px-2.5 py-2 text-2xs leading-normal text-muted-foreground">
-            <span className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-current text-[10px] font-bold">i</span>
-            <span>
-              After saving, the value is never shown again – not here, not in the log or in results.{envs.length <= 1 && " Runs of other environments do not get it."}{" "}
-              {props.service ? (
-                "This server runs as the Windows service and reads its own store."
-              ) : (
-                <>
-                  Runs of the Windows service read their own store; set it there as administrator: <span className="font-mono">runnel secret set {secret.name} --service</span>
-                </>
-              )}
-            </span>
-          </div>
-        )}
-        <div className="mt-4 flex items-center justify-end gap-2">
-          <button type="button" onClick={props.onClose} className="inline-flex h-7 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted">
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={value === "" || busy}
-            onClick={save}
-            className="inline-flex h-7 cursor-pointer items-center rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:cursor-default disabled:opacity-50"
-          >
-            {error ? "Try again" : props.replace ? "Replace value" : "Set value"}
-          </button>
-        </div>
+          {error ? "Try again" : props.replace ? "Replace value" : "Set value"}
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }
 

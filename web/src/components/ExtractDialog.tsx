@@ -16,7 +16,7 @@ import {
 } from "../extract";
 import { Dialog } from "./Dialog";
 import { ChevronIcon, CompositeIcon, InfoIcon } from "./Icons";
-import { useReturnFocus } from "./returnFocus";
+import { Modal } from "./Modal";
 
 const validName = /^[a-z][a-z0-9-]*$/;
 const input = "h-7 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground focus-field";
@@ -41,15 +41,7 @@ export function ExtractDialog(props: {
   /** Selects more actions ("Select … too") and opens the dialog again. */
   onSelect: (ids: string[]) => void;
 }) {
-  useReturnFocus();
   const { ids } = props;
-  // Escape cancels wherever the focus is, as in the other dialogs.
-  const cancel = useEffectEvent(props.onCancel);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && cancel();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
   const [name, setName] = useState(() => proposeName(ids, props.actionIds));
   const [label, setLabel] = useState<string | null>(null);
   const [step, setStep] = useState<string | null>(null);
@@ -141,137 +133,134 @@ export function ExtractDialog(props: {
   const fileName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-tiefe-950/45" onMouseDown={(e) => e.target === e.currentTarget && props.onCancel()}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Save as building block"
-        className="flex max-h-[min(720px,calc(100vh-32px))] w-250 max-w-[calc(100vw-32px)] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && e.target instanceof HTMLInputElement && canSave) save();
-        }}
-      >
-        <div className="border-b border-border px-5 pt-4 pb-2.5">
-          <h2 className="m-0 mb-1.5 flex items-center gap-2.5 text-md font-semibold">
-            <span className="inline-grid size-7 place-items-center rounded-full bg-muted text-muted-foreground">
-              <CompositeIcon width={15} height={15} />
-            </span>
-            Save as building block
-          </h2>
-          <p className="m-0 text-xs text-muted-foreground">
-            Moves the {ids.length === 1 ? "selected action" : `${ids.length} selected actions`} into a composite action and puts one step of type{" "}
-            <span className="font-mono">project.{name}</span> in their place. Nothing is written until you choose Save.
-          </p>
-        </div>
-        <div className="grid min-h-0 flex-1 grid-cols-[470px_1fr]">
-          <div className="overflow-auto border-r border-border px-5 py-3.5">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Name" hint={`type project.${name}`} required>
-                <input autoFocus aria-label="Name" className={input + " font-mono"} value={name} onChange={(e) => setName(e.target.value)} />
-              </Field>
-              <Field label="Label" hint="label" required>
-                <input aria-label="Label" className={input} value={shownLabel} onChange={(e) => setLabel(e.target.value)} />
-              </Field>
-              <Field label="New file">
-                <select aria-label="New file" className={input + " font-mono"} value={folder} onChange={(e) => setFolder(e.target.value)}>
-                  {props.folders.map((f) => (
-                    <option key={f} value={f}>
-                      {f}/{name}.action.yaml
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Step in its place" hint="id">
-                <input aria-label="Step in its place" className={input + " font-mono"} value={shownStep} onChange={(e) => setStep(e.target.value)} />
-              </Field>
-            </div>
-            {invalid && <p className="mt-2 mb-0 text-xs text-destructive">✖ {invalid}</p>}
-            {reasons && <Reasons reasons={reasons} />}
-            {error && !reasons && <p className="mt-2 mb-0 text-xs text-destructive">✖ {error}</p>}
-            {result && (
-              <>
-                <Section title="Fields under with:" sum={count(result.fields.length, "value", "from outside")}>
-                  <Values values={result.fields} types={fieldTypes} chosen={fields} onChoose={setFields} head="Value from this workflow" />
-                </Section>
-                <Section title="Outputs" sum={`${result.outputs.length} used later`}>
-                  <Values values={result.outputs} types={outputTypes} chosen={outputs} onChoose={setOutputs} head="Value inside" />
-                </Section>
-                <Section title="Links" sum={`${result.links.length} hung on ${shownStep}`}>
-                  <ul className="m-0 list-none p-0 text-2xs">
-                    {result.links.map((l, i) => (
-                      <li key={i} className="flex items-center gap-1.5 py-0.75">
-                        <b className="font-mono">{l.from}</b>
-                        <span className="text-muted-foreground">→</span>
-                        <b className="font-mono">{l.to}</b>
-                        <span className="ml-auto text-muted-foreground">
-                          was {l.was.join(", ")}
-                          {l.when ? ` · when: ${l.when}` : ""}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {result.references > 0 && (
-                    <div className="mt-1.5 flex items-start gap-1.5 text-2xs text-muted-foreground">
-                      <InfoIcon width={13} height={13} className="mt-px shrink-0" />
-                      <span>
-                        {count(result.references, "expression")} in later steps now read <span className="font-mono">results.{shownStep}.output…</span> instead of
-                        the results of the moved actions.
+    <Modal
+      label="Save as building block"
+      onCancel={props.onCancel}
+      className="flex max-h-[min(720px,calc(100vh-32px))] w-250 max-w-[calc(100vw-32px)] flex-col bg-popover text-popover-foreground"
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target instanceof HTMLInputElement && canSave) save();
+      }}
+    >
+      <div className="border-b border-border px-5 pt-4 pb-2.5">
+        <h2 className="m-0 mb-1.5 flex items-center gap-2.5 text-md font-semibold">
+          <span className="inline-grid size-7 place-items-center rounded-full bg-muted text-muted-foreground">
+            <CompositeIcon width={15} height={15} />
+          </span>
+          Save as building block
+        </h2>
+        <p className="m-0 text-xs text-muted-foreground">
+          Moves the {ids.length === 1 ? "selected action" : `${ids.length} selected actions`} into a composite action and puts one step of type{" "}
+          <span className="font-mono">project.{name}</span> in their place. Nothing is written until you choose Save.
+        </p>
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-[470px_1fr]">
+        <div className="overflow-auto border-r border-border px-5 py-3.5">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Name" hint={`type project.${name}`} required>
+              <input autoFocus aria-label="Name" className={input + " font-mono"} value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
+            <Field label="Label" hint="label" required>
+              <input aria-label="Label" className={input} value={shownLabel} onChange={(e) => setLabel(e.target.value)} />
+            </Field>
+            <Field label="New file">
+              <select aria-label="New file" className={input + " font-mono"} value={folder} onChange={(e) => setFolder(e.target.value)}>
+                {props.folders.map((f) => (
+                  <option key={f} value={f}>
+                    {f}/{name}.action.yaml
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Step in its place" hint="id">
+              <input aria-label="Step in its place" className={input + " font-mono"} value={shownStep} onChange={(e) => setStep(e.target.value)} />
+            </Field>
+          </div>
+          {invalid && <p className="mt-2 mb-0 text-xs text-destructive">✖ {invalid}</p>}
+          {reasons && <Reasons reasons={reasons} />}
+          {error && !reasons && <p className="mt-2 mb-0 text-xs text-destructive">✖ {error}</p>}
+          {result && (
+            <>
+              <Section title="Fields under with:" sum={count(result.fields.length, "value", "from outside")}>
+                <Values values={result.fields} types={fieldTypes} chosen={fields} onChoose={setFields} head="Value from this workflow" />
+              </Section>
+              <Section title="Outputs" sum={`${result.outputs.length} used later`}>
+                <Values values={result.outputs} types={outputTypes} chosen={outputs} onChoose={setOutputs} head="Value inside" />
+              </Section>
+              <Section title="Links" sum={`${result.links.length} hung on ${shownStep}`}>
+                <ul className="m-0 list-none p-0 text-2xs">
+                  {result.links.map((l, i) => (
+                    <li key={i} className="flex items-center gap-1.5 py-0.75">
+                      <b className="font-mono">{l.from}</b>
+                      <span className="text-muted-foreground">→</span>
+                      <b className="font-mono">{l.to}</b>
+                      <span className="ml-auto text-muted-foreground">
+                        was {l.was.join(", ")}
+                        {l.when ? ` · when: ${l.when}` : ""}
                       </span>
-                    </div>
-                  )}
-                </Section>
-              </>
-            )}
-          </div>
-          <div className="flex min-h-0 min-w-0 flex-col bg-background">
-            <div role="tablist" className="flex h-8 flex-none items-center gap-0.5 border-b border-border px-2">
-              <Tab active={tab === "action"} onClick={() => setTab("action")}>
-                <CompositeIcon width={13} height={13} />
-                {name}.action.yaml
-                <span className="rounded-sm bg-success-soft px-1 text-[10px] text-success">new</span>
-              </Tab>
-              <Tab active={tab === "workflow"} onClick={() => setTab("workflow")}>
-                {fileName(props.path)}
-                <span className="text-muted-foreground">changes</span>
-              </Tab>
-            </div>
-            <div className="min-h-0 flex-1 overflow-auto py-1.5 font-mono text-2xs leading-relaxed" data-testid="extract-preview">
-              {result &&
-                (tab === "action"
-                  ? result.action.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n").map((t, i) => <YamlLine key={i} line={{ kind: "same", text: t }} n={i + 1} />)
-                  : lineDiff(props.content, result.workflow).map((l, i) => <YamlLine key={i} line={l} />))}
-            </div>
-          </div>
+                    </li>
+                  ))}
+                </ul>
+                {result.references > 0 && (
+                  <div className="mt-1.5 flex items-start gap-1.5 text-2xs text-muted-foreground">
+                    <InfoIcon width={13} height={13} className="mt-px shrink-0" />
+                    <span>
+                      {count(result.references, "expression")} in later steps now read <span className="font-mono">results.{shownStep}.output…</span> instead of
+                      the results of the moved actions.
+                    </span>
+                  </div>
+                )}
+              </Section>
+            </>
+          )}
         </div>
-        {problems.length > 0 && (
-          <ul className="m-0 border-t border-border px-5 py-2 text-xs text-destructive" data-testid="extract-problems">
-            {problems.map((p, i) => (
-              <li key={i} className="list-none">
-                {p.file}
-                {p.line ? `:${p.line}` : ""}: {p.message}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="flex items-center gap-2 border-t border-border px-5 py-3">
-          <small className="text-muted-foreground">
-            Changes 2 files: creates <span className="font-mono">{file}</span>, changes <span className="font-mono">{fileName(props.path)}</span>
-          </small>
-          <span className="flex-1" />
-          <button type="button" onClick={props.onCancel} className="inline-flex h-7 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted">
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={!canSave}
-            onClick={save}
-            className="inline-flex h-7 cursor-pointer items-center rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:cursor-default disabled:opacity-50"
-          >
-            Save
-          </button>
+        <div className="flex min-h-0 min-w-0 flex-col bg-background">
+          <div role="tablist" className="flex h-8 flex-none items-center gap-0.5 border-b border-border px-2">
+            <Tab active={tab === "action"} onClick={() => setTab("action")}>
+              <CompositeIcon width={13} height={13} />
+              {name}.action.yaml
+              <span className="rounded-sm bg-success-soft px-1 text-[10px] text-success">new</span>
+            </Tab>
+            <Tab active={tab === "workflow"} onClick={() => setTab("workflow")}>
+              {fileName(props.path)}
+              <span className="text-muted-foreground">changes</span>
+            </Tab>
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto py-1.5 font-mono text-2xs leading-relaxed" data-testid="extract-preview">
+            {result &&
+              (tab === "action"
+                ? result.action.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n").map((t, i) => <YamlLine key={i} line={{ kind: "same", text: t }} n={i + 1} />)
+                : lineDiff(props.content, result.workflow).map((l, i) => <YamlLine key={i} line={l} />))}
+          </div>
         </div>
       </div>
-    </div>
+      {problems.length > 0 && (
+        <ul className="m-0 border-t border-border px-5 py-2 text-xs text-destructive" data-testid="extract-problems">
+          {problems.map((p, i) => (
+            <li key={i} className="list-none">
+              {p.file}
+              {p.line ? `:${p.line}` : ""}: {p.message}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex items-center gap-2 border-t border-border px-5 py-3">
+        <small className="text-muted-foreground">
+          Changes 2 files: creates <span className="font-mono">{file}</span>, changes <span className="font-mono">{fileName(props.path)}</span>
+        </small>
+        <span className="flex-1" />
+        <button type="button" onClick={props.onCancel} className="inline-flex h-7 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted">
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={!canSave}
+          onClick={save}
+          className="inline-flex h-7 cursor-pointer items-center rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:cursor-default disabled:opacity-50"
+        >
+          Save
+        </button>
+      </div>
+    </Modal>
   );
 }
 

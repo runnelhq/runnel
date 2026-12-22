@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { DetectError, detectFields, type Detection, type DetectedField } from "../workflow";
 import { DetectIcon } from "./Icons";
-import { useReturnFocus } from "./returnFocus";
+import { Modal } from "./Modal";
 
 /** Types of fields (ADR 0007) as offered in the dialog. */
 const fieldTypes = ["string", "int", "decimal", "float", "bool", "date", "datetime", "json"];
@@ -28,13 +28,10 @@ export function DetectFieldsDialog(props: {
   onCancel: () => void;
   onWrite: (fields: DetectedField[]) => void;
 }) {
-  useReturnFocus();
   const { path, content, transform } = props;
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
-  const cancel = useRef(props.onCancel);
-  cancel.current = props.onCancel;
   // The text at opening counts; the dialog is modal.
   const text = useEffectEvent(() => content);
 
@@ -57,11 +54,6 @@ export function DetectFieldsDialog(props: {
   }, [path, transform, attempt]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && cancel.current();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  useEffect(() => {
     ref.current?.querySelector<HTMLButtonElement>("[data-primary]")?.focus();
   }, [state.status]);
 
@@ -74,97 +66,94 @@ export function DetectFieldsDialog(props: {
   const button = "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium disabled:cursor-default disabled:opacity-50";
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-tiefe-950/45" onMouseDown={(e) => e.target === e.currentTarget && props.onCancel()}>
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Detect fields"
-        className="flex max-h-[calc(100vh-64px)] w-215 max-w-[calc(100vw-48px)] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
-      >
-        <div className="px-6 pt-4.5 pb-2.5">
-          <h2 className="m-0 mb-2 flex items-center gap-2.5 text-md font-semibold">
-            <span className="inline-grid size-7 place-items-center rounded-full bg-accent text-accent-foreground">
-              <DetectIcon width={15} height={15} />
-            </span>
-            Detect fields of <span className="font-mono">{transform}</span>
-          </h2>
-          {state.status === "loaded" && <Source detection={state.detection} rawPath={props.rawPath} />}
-        </div>
-        {state.status === "loading" && (
-          <p role="status" className="mx-6 my-4 text-xs text-muted-foreground">
-            Reading the first rows…
-          </p>
-        )}
-        {state.status === "error" && (
-          <div role="alert" className="mx-6 my-4 grid grid-cols-[18px_1fr] gap-2 rounded-md bg-danger-soft px-3.5 py-3 text-xs text-destructive">
-            <span>✖</span>
-            <div>
-              <b>The input cannot be read</b>
-              <p className="mt-1 mb-0 text-foreground">
-                {state.message}
-                {state.baseDir && (
-                  <>
-                    {" "}
-                    Relative paths refer to the project folder: <span className="font-mono text-2xs">{state.baseDir}</span>
-                  </>
-                )}
-              </p>
-            </div>
-          </div>
-        )}
-        {state.status === "loaded" && (
-          <div className="overflow-auto border-y border-border">
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr className="text-left text-2xs text-muted-foreground">
-                  {["", "Column", "Type", "Format", "Values read", "Note"].map((h, i) => (
-                    <th
-                      key={i}
-                      className={"sticky top-0 h-7 border-b border-border bg-muted px-2 font-medium " + (i === 0 ? "w-7.5 pl-6" : i === 5 ? "pr-6" : "")}
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {fields.map((f, i) => (
-                  <FieldRow key={i} field={f} onChange={(c) => change(i, c)} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <div className="flex items-center gap-2 px-6 pt-3 pb-4">
-          <p className="m-0 flex-1 text-2xs text-muted-foreground">
-            {state.status === "error"
-              ? "Correct the path in the panel and detect again, or try again once the input is there."
-              : listed
-                ? "Listed fields keep their type and format; new columns are unchecked. Listed fields missing in the input are marked and can be removed."
-                : "A type is proposed only if every value read fits it; you can change it here. Unchecked columns are not read."}
-          </p>
-          <button type="button" onClick={props.onCancel} className={`${button} border-input bg-background hover:bg-muted`}>
-            Cancel
-          </button>
-          {state.status === "error" ? (
-            <button type="button" data-primary onClick={() => setAttempt((a) => a + 1)} className={`${button} border-primary bg-primary text-primary-foreground`}>
-              Try again
-            </button>
-          ) : (
-            <button
-              type="button"
-              data-primary
-              disabled={state.status !== "loaded" || selected.length === 0}
-              onClick={() => props.onWrite(selected)}
-              className={`${button} border-primary bg-primary text-primary-foreground`}
-            >
-              Write {selected.length} {selected.length === 1 ? "field" : "fields"}
-            </button>
-          )}
-        </div>
+    <Modal
+      boxRef={ref}
+      label="Detect fields"
+      onCancel={props.onCancel}
+      className="flex max-h-[calc(100vh-64px)] w-215 max-w-[calc(100vw-48px)] flex-col bg-popover text-popover-foreground"
+    >
+      <div className="px-6 pt-4.5 pb-2.5">
+        <h2 className="m-0 mb-2 flex items-center gap-2.5 text-md font-semibold">
+          <span className="inline-grid size-7 place-items-center rounded-full bg-accent text-accent-foreground">
+            <DetectIcon width={15} height={15} />
+          </span>
+          Detect fields of <span className="font-mono">{transform}</span>
+        </h2>
+        {state.status === "loaded" && <Source detection={state.detection} rawPath={props.rawPath} />}
       </div>
-    </div>
+      {state.status === "loading" && (
+        <p role="status" className="mx-6 my-4 text-xs text-muted-foreground">
+          Reading the first rows…
+        </p>
+      )}
+      {state.status === "error" && (
+        <div role="alert" className="mx-6 my-4 grid grid-cols-[18px_1fr] gap-2 rounded-md bg-danger-soft px-3.5 py-3 text-xs text-destructive">
+          <span>✖</span>
+          <div>
+            <b>The input cannot be read</b>
+            <p className="mt-1 mb-0 text-foreground">
+              {state.message}
+              {state.baseDir && (
+                <>
+                  {" "}
+                  Relative paths refer to the project folder: <span className="font-mono text-2xs">{state.baseDir}</span>
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+      {state.status === "loaded" && (
+        <div className="overflow-auto border-y border-border">
+          <table className="w-full border-collapse text-xs">
+            <thead>
+              <tr className="text-left text-2xs text-muted-foreground">
+                {["", "Column", "Type", "Format", "Values read", "Note"].map((h, i) => (
+                  <th
+                    key={i}
+                    className={"sticky top-0 h-7 border-b border-border bg-muted px-2 font-medium " + (i === 0 ? "w-7.5 pl-6" : i === 5 ? "pr-6" : "")}
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {fields.map((f, i) => (
+                <FieldRow key={i} field={f} onChange={(c) => change(i, c)} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="flex items-center gap-2 px-6 pt-3 pb-4">
+        <p className="m-0 flex-1 text-2xs text-muted-foreground">
+          {state.status === "error"
+            ? "Correct the path in the panel and detect again, or try again once the input is there."
+            : listed
+              ? "Listed fields keep their type and format; new columns are unchecked. Listed fields missing in the input are marked and can be removed."
+              : "A type is proposed only if every value read fits it; you can change it here. Unchecked columns are not read."}
+        </p>
+        <button type="button" onClick={props.onCancel} className={`${button} border-input bg-background hover:bg-muted`}>
+          Cancel
+        </button>
+        {state.status === "error" ? (
+          <button type="button" data-primary onClick={() => setAttempt((a) => a + 1)} className={`${button} border-primary bg-primary text-primary-foreground`}>
+            Try again
+          </button>
+        ) : (
+          <button
+            type="button"
+            data-primary
+            disabled={state.status !== "loaded" || selected.length === 0}
+            onClick={() => props.onWrite(selected)}
+            className={`${button} border-primary bg-primary text-primary-foreground`}
+          >
+            Write {selected.length} {selected.length === 1 ? "field" : "fields"}
+          </button>
+        )}
+      </div>
+    </Modal>
   );
 }
 

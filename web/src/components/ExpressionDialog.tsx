@@ -7,7 +7,8 @@ import type { TryField } from "../tryit";
 import { ExpressionInput } from "./ExpressionInput";
 import { LockIcon } from "./Icons";
 import { TryPanel, trialStatus, useTrial } from "./TryPanel";
-import { keepFocusInDialog, useReturnFocus } from "./returnFocus";
+import { Modal } from "./Modal";
+import { keepFocusInDialog } from "./returnFocus";
 import { CloseButton } from "./CloseButton";
 
 /** An entry of the reference: what is shown and what a click inserts. */
@@ -98,7 +99,6 @@ export function ExpressionDialog(props: {
   onApply: (value: string) => void;
   onCancel: () => void;
 }) {
-  useReturnFocus();
   const [text, setText] = useState(props.value);
   const [query, setQuery] = useState("");
   const view = useRef<EditorView | null>(null);
@@ -183,139 +183,133 @@ export function ExpressionDialog(props: {
   );
 
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-tiefe-950/45"
-      onMouseDown={(e) => e.target === e.currentTarget && props.onCancel()}
+    <Modal
+      label={`Edit ${props.label}`}
+      onCancel={props.onCancel}
+      onKeyDownCapture={onKeyDownCapture}
+      onKeyDown={onKeyDown}
+      className={
+        "grid max-h-[calc(100vh-32px)] max-w-[calc(100vw-32px)] grid-rows-[auto_1fr_auto] overflow-hidden bg-popover text-popover-foreground " +
+        (tryOpen ? "h-203 w-310" : "h-130 w-215")
+      }
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        onKeyDownCapture={onKeyDownCapture}
-        onKeyDown={onKeyDown}
-        aria-label={`Edit ${props.label}`}
-        className={
-          "grid max-h-[calc(100vh-32px)] max-w-[calc(100vw-32px)] grid-rows-[auto_1fr_auto] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg " +
-          (tryOpen ? "h-203 w-310" : "h-130 w-215")
-        }
-      >
-        <div className="flex items-center gap-2.5 border-b border-border px-5 py-3.5">
-          <span
-            className="grid h-6 min-w-6 place-items-center rounded-full border-[1.5px] border-current bg-card px-1 text-xs font-bold"
-            style={{ color: "var(--link-expression)" }}
+      <div className="flex items-center gap-2.5 border-b border-border px-5 py-3.5">
+        <span
+          className="grid h-6 min-w-6 place-items-center rounded-full border-[1.5px] border-current bg-card px-1 text-xs font-bold"
+          style={{ color: "var(--link-expression)" }}
+        >
+          ƒ
+        </span>
+        <h2 id="expression-dialog-title" className="m-0 text-md font-semibold">
+          {props.label}
+        </h2>
+        <span className="font-mono text-2xs text-muted-foreground">
+          {props.owner ? `${props.owner} · ` : ""}
+          {props.fieldKey}
+        </span>
+        <CloseButton size="dialog" label="Close" onClick={props.onCancel} className="ml-auto" />
+      </div>
+      <div className={"grid min-h-0 " + (tryOpen ? "grid-cols-[1fr_272px]" : "grid-cols-[1fr_280px]")}>
+        <div className={"flex min-h-0 min-w-0 flex-col px-5 py-4 " + (tryOpen ? "gap-2" : "gap-2.5")}>
+          <div
+            className={
+              tryOpen
+                ? "max-h-45 min-h-19 shrink-0 overflow-auto [&>div]:h-full [&_.cm-editor]:min-h-19 [&_.runnel-expr]:h-full"
+                : "min-h-0 flex-1 [&>div]:h-full [&_.runnel-expr]:h-full"
+            }
           >
-            ƒ
-          </span>
-          <h2 id="expression-dialog-title" className="m-0 text-md font-semibold">
-            {props.label}
-          </h2>
-          <span className="font-mono text-2xs text-muted-foreground">
-            {props.owner ? `${props.owner} · ` : ""}
-            {props.fieldKey}
-          </span>
-          <CloseButton size="dialog" label="Close" onClick={props.onCancel} className="ml-auto" />
-        </div>
-        <div className={"grid min-h-0 " + (tryOpen ? "grid-cols-[1fr_272px]" : "grid-cols-[1fr_280px]")}>
-          <div className={"flex min-h-0 min-w-0 flex-col px-5 py-4 " + (tryOpen ? "gap-2" : "gap-2.5")}>
-            <div
-              className={
-                tryOpen
-                  ? "max-h-45 min-h-19 shrink-0 overflow-auto [&>div]:h-full [&_.cm-editor]:min-h-19 [&_.runnel-expr]:h-full"
-                  : "min-h-0 flex-1 [&>div]:h-full [&_.runnel-expr]:h-full"
-              }
-            >
-              <ExpressionInput
-                labelId="expression-dialog-title"
-                value={props.value}
-                invalid={tryOpen && !!trial!.result?.error && !trial!.failure}
-                multiline={props.multiline}
-                problems={marks}
-                ctx={props.ctx}
-                large
-                viewRef={view}
-                onChange={setText}
-                onSubmit={() => actions.current.apply(textRef.current)}
-                onCommit={() => undefined}
-                testId="expression-dialog-editor"
-              />
-            </div>
-            {after !== undefined && <AfterVariables text={after} mark={trial!.afterMark} />}
-            <div className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-muted-foreground">
-              <span>
-                <Kbd>{"{{"}</Kbd> expression
-              </span>
-              <span>
-                <Kbd>{"${"}</Kbd> variable
-              </span>
-              <span>
-                <Kbd>Ctrl</Kbd>+<Kbd>Space</Kbd> suggestions
-              </span>
-              <span>Click an entry on the right to insert it</span>
-            </div>
-            {trial && <TryPanel trial={trial} owner={props.owner} onReplace={replace} />}
+            <ExpressionInput
+              labelId="expression-dialog-title"
+              value={props.value}
+              invalid={tryOpen && !!trial!.result?.error && !trial!.failure}
+              multiline={props.multiline}
+              problems={marks}
+              ctx={props.ctx}
+              large
+              viewRef={view}
+              onChange={setText}
+              onSubmit={() => actions.current.apply(textRef.current)}
+              onCommit={() => undefined}
+              testId="expression-dialog-editor"
+            />
           </div>
-          <div className="flex min-h-0 flex-col border-l border-border bg-sidebar">
-            <label className="mx-3 mt-3 mb-2 flex h-7 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-muted-foreground">
-              <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden="true">
-                <circle cx="11" cy="11" r="6" />
-                <path d="M20 20l-4.5-4.5" />
-              </svg>
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search names and functions"
-                aria-label="Search names and functions"
-                className="min-w-0 flex-1 border-0 bg-transparent text-xs text-foreground outline-none"
-              />
-            </label>
-            <div className="min-h-0 flex-1 overflow-auto px-2 pb-3 text-xs" role="list" aria-label="Reference">
-              {shown.length === 0 && <p className="mx-2 my-2 text-muted-foreground">Nothing matches “{query}”.</p>}
-              {shown.map(([group, entries]) => (
-                <div key={group}>
-                  <h5 className="label-caps mx-2 mt-2.5 mb-1">{group}</h5>
-                  {entries.map((e) => (
-                    <button
-                      key={e.name}
-                      type="button"
-                      role="listitem"
-                      title={`Insert ${e.insert.replace(/[.(]$/, "")}`}
-                      // Keeps the cursor of the editor where it is.
-                      onMouseDown={(ev) => ev.preventDefault()}
-                      onClick={() => insert(e)}
-                      className="grid w-full cursor-pointer grid-cols-[1fr_auto] gap-x-2 rounded-sm border-0 bg-transparent px-2 py-1 text-left text-foreground hover:bg-sidebar-accent"
-                    >
-                      <span className="font-mono">{e.name}</span>
-                      <span className="font-mono text-[10px] text-muted-foreground">{e.type}</span>
-                      <small className="col-span-2 text-2xs text-muted-foreground">{e.description}</small>
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </div>
+          {after !== undefined && <AfterVariables text={after} mark={trial!.afterMark} />}
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-muted-foreground">
+            <span>
+              <Kbd>{"{{"}</Kbd> expression
+            </span>
+            <span>
+              <Kbd>{"${"}</Kbd> variable
+            </span>
+            <span>
+              <Kbd>Ctrl</Kbd>+<Kbd>Space</Kbd> suggestions
+            </span>
+            <span>Click an entry on the right to insert it</span>
           </div>
+          {trial && <TryPanel trial={trial} owner={props.owner} onReplace={replace} />}
         </div>
-        <div className="flex items-center gap-2 border-t border-border px-5 py-3">
-          <span className="text-xs text-muted-foreground" data-testid="expression-dialog-status">
-            {status}
-            {tryStatus && <> · {tryStatus}</>} · {keepsType(text) ? "result keeps its type" : "result is text"}
-          </span>
-          <span className="flex-1" />
-          <button
-            type="button"
-            onClick={props.onCancel}
-            className="inline-flex h-7 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => props.onApply(text)}
-            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground"
-          >
-            Apply <span className="font-mono text-[10px] opacity-75">{keyHint("apply")}</span>
-          </button>
+        <div className="flex min-h-0 flex-col border-l border-border bg-sidebar">
+          <label className="mx-3 mt-3 mb-2 flex h-7 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-muted-foreground">
+            <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden="true">
+              <circle cx="11" cy="11" r="6" />
+              <path d="M20 20l-4.5-4.5" />
+            </svg>
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search names and functions"
+              aria-label="Search names and functions"
+              className="min-w-0 flex-1 border-0 bg-transparent text-xs text-foreground outline-none"
+            />
+          </label>
+          <div className="min-h-0 flex-1 overflow-auto px-2 pb-3 text-xs" role="list" aria-label="Reference">
+            {shown.length === 0 && <p className="mx-2 my-2 text-muted-foreground">Nothing matches “{query}”.</p>}
+            {shown.map(([group, entries]) => (
+              <div key={group}>
+                <h5 className="label-caps mx-2 mt-2.5 mb-1">{group}</h5>
+                {entries.map((e) => (
+                  <button
+                    key={e.name}
+                    type="button"
+                    role="listitem"
+                    title={`Insert ${e.insert.replace(/[.(]$/, "")}`}
+                    // Keeps the cursor of the editor where it is.
+                    onMouseDown={(ev) => ev.preventDefault()}
+                    onClick={() => insert(e)}
+                    className="grid w-full cursor-pointer grid-cols-[1fr_auto] gap-x-2 rounded-sm border-0 bg-transparent px-2 py-1 text-left text-foreground hover:bg-sidebar-accent"
+                  >
+                    <span className="font-mono">{e.name}</span>
+                    <span className="font-mono text-[10px] text-muted-foreground">{e.type}</span>
+                    <small className="col-span-2 text-2xs text-muted-foreground">{e.description}</small>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-    </div>
+      <div className="flex items-center gap-2 border-t border-border px-5 py-3">
+        <span className="text-xs text-muted-foreground" data-testid="expression-dialog-status">
+          {status}
+          {tryStatus && <> · {tryStatus}</>} · {keepsType(text) ? "result keeps its type" : "result is text"}
+        </span>
+        <span className="flex-1" />
+        <button
+          type="button"
+          onClick={props.onCancel}
+          className="inline-flex h-7 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={() => props.onApply(text)}
+          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground"
+        >
+          Apply <span className="font-mono text-[10px] opacity-75">{keyHint("apply")}</span>
+        </button>
+      </div>
+    </Modal>
   );
 }
 

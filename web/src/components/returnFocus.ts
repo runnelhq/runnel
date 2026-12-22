@@ -33,7 +33,10 @@ export function useReturnFocus(): Element | null {
 }
 
 /** Whether a modal dialog is open: the keys belong to it, not to the page behind it. */
-export const modalOpen = () => document.querySelector('[aria-modal="true"]') !== null;
+export const modalOpen = () => topModal() !== null;
+
+/** The modal dialog on top, which has the keys. */
+export const topModal = () => [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].pop() ?? null;
 
 const focusable =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]';
@@ -44,7 +47,7 @@ const focusable =
  */
 export function keepFocusInDialog(e: KeyboardEvent) {
   if (e.key !== "Tab" || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
-  const dialog = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')].pop();
+  const dialog = topModal();
   if (!dialog) return;
   const all = [dialog, ...document.querySelectorAll<HTMLElement>("[data-beside-dialog]")]
     .filter((root) => root === dialog || !dialog.contains(root))
