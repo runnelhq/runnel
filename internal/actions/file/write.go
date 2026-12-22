@@ -85,7 +85,7 @@ func (a *writeFile) Execute(ctx context.Context, ec *action.ExecContext) (action
 		text = strings.ReplaceAll(text, "\r\n", "\n")
 	}
 	name := paths.Resolve(ctx, a.Path)
-	_, err = os.Stat(name)
+	info, err := os.Stat(name)
 	exists := err == nil
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return action.Result{}, fmt.Errorf("cannot write %q: %w", a.Path, plain(err))
@@ -95,7 +95,7 @@ func (a *writeFile) Execute(ctx context.Context, ec *action.ExecContext) (action
 	}
 	appending := exists && a.IfExists == "append"
 	// A byte order mark only at the start of the file, not in the middle when appending.
-	data, err := encode(text, a.Encoding, !appending)
+	data, err := encode(text, a.Encoding, !appending || info.Size() == 0)
 	if err != nil {
 		return action.Result{}, err
 	}

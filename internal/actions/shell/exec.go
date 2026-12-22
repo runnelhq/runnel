@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -152,9 +153,10 @@ func maxOutput(n int) int {
 	return n
 }
 
-// hide replaces the given values in a text.
+// hide replaces the given values in a text, the longest first: a value can contain
+// another one, whose replacement would leave the rest of it.
 func hide(text string, values []string) string {
-	for _, v := range values {
+	for _, v := range slices.SortedFunc(slices.Values(values), func(a, b string) int { return cmp.Compare(len(b), len(a)) }) {
 		if len(v) >= 3 {
 			text = strings.ReplaceAll(text, v, "***")
 		}

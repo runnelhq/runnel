@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -189,7 +190,8 @@ func (pr *Process) Stream(ctx context.Context, typ string, config map[string]any
 	sctx, stop := context.WithCancel(ctx)
 	defer stop()
 	sent := make(chan error, 1)
-	go func() { sent <- pr.send(sctx, s, in) }()
+	unsendable := make(chan badRecord)
+	go func() { sent <- pr.send(sctx, s, in, unsendable) }()
 	for {
 		select {
 		case m := <-s.msgs:
@@ -206,6 +208,10 @@ func (pr *Process) Stream(ctx context.Context, typ string, config map[string]any
 			if err := pr.conn.Notify(ctx, "$/ack", map[string]int64{"stream": s.id, "batches": 1}); err != nil {
 				return pr.notSent(ctx)
 			}
+		case bad := <-unsendable:
+			if err := out.Fail(bad.rec, bad.field, bad.err); err != nil {
+				return err
+			}
 		case err := <-sent:
 			if err != nil {
 				return err
@@ -221,10 +227,19 @@ func (pr *Process) Stream(ctx context.Context, typ string, config map[string]any
 	}
 }
 
+// badRecord is a record that cannot be sent to a plugin.
+type badRecord struct {
+	rec   record.Record
+	field string
+	err   error
+}
+
 // send passes the batches of in to the plugin, one transform.batch per credit, and
-// transform.end when in is closed.
-func (pr *Process) send(ctx context.Context, s *stream, in <-chan transform.Batch) error {
+// transform.end when in is closed. Records with a value JSON does not have go to
+// unsendable instead.
+func (pr *Process) send(ctx context.Context, s *stream, in <-chan transform.Batch, unsendable chan<- badRecord) error {
 	var fields []string // the names of the fields last sent
+	var read int64
 	for {
 		var b transform.Batch
 		var ok bool
@@ -235,6 +250,9 @@ func (pr *Process) send(ctx context.Context, s *stream, in <-chan transform.Batc
 		}
 		if !ok {
 			break
+		}
+		if b, ok = sendable(ctx, b, &read, unsendable); !ok {
+			return nil
 		}
 		for len(b) > 0 {
 			// The records up to the first with other fields share one header.
@@ -271,6 +289,45 @@ func (pr *Process) send(ctx context.Context, s *stream, in <-chan transform.Batc
 		return pr.notSent(ctx)
 	}
 	return nil
+}
+
+// sendable returns the records of b that JSON can hold; the others go to unsendable, with
+// their number counted in read. ok is false when ctx ended.
+func sendable(ctx context.Context, b transform.Batch, read *int64, unsendable chan<- badRecord) (good transform.Batch, ok bool) {
+	good = b[:0]
+	for _, rec := range b {
+		*read++
+		i := slices.IndexFunc(rec.Fields(), func(f record.Field) bool { return !finite(f.Value) })
+		if i < 0 {
+			good = append(good, rec)
+			continue
+		}
+		name := rec.Fields()[i].Name
+		bad := badRecord{rec, name, fmt.Errorf("record %d, field %q: a plugin cannot get the value NaN or infinite; check the calculation it comes from, e.g. a division by zero", *read, name)}
+		select {
+		case unsendable <- bad:
+		case <-ctx.Done():
+			return nil, false
+		}
+	}
+	return good, true
+}
+
+// finite reports whether v has no number that is infinite or NaN, which JSON does not have.
+func finite(v any) bool {
+	switch v := v.(type) {
+	case float64:
+		return !math.IsInf(v, 0) && !math.IsNaN(v)
+	case map[string]any:
+		for _, x := range v {
+			if !finite(x) {
+				return false
+			}
+		}
+	case []any:
+		return !slices.ContainsFunc(v, func(x any) bool { return !finite(x) })
+	}
+	return true
 }
 
 // notSent is the error of a message the plugin did not get: the run ended before it read

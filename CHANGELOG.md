@@ -218,6 +218,21 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Mehrzeilige Texte im Editor:** Begann ein Text mit einer Leerzeile und danach eingerückten Zeilen, ging die
+  Einrückung beim Speichern verloren, oder die Änderung wurde mit einem Syntaxfehler abgelehnt. Solche Texte bleiben
+  jetzt genau erhalten.
+- **`layout` in geschweiften Klammern:** Stand `layout` von Hand als `{ … }` in der Datei, gingen beim Löschen einer
+  Action alle Positionen verloren, und das Verschieben scheiterte. Der Editor schreibt es dann mit einer Zeile je
+  Eintrag.
+- **Plugins:** Nach einem Absturz bekommt der nächste Versuch oder Schritt im selben Lauf einen neuen Prozess; bisher
+  scheiterte er sofort wieder. Ein Wert `NaN` oder unendlich (z. B. nach einer Division durch 0) geht auf den
+  Fehler-Link oder hält die Pipeline mit dem Namen des Felds an, statt das Plugin mit „ended unexpectedly“ zu beenden.
+- **`runnel test --update`:** Datensätze, deren einziges Feld leer ist, gehen in CSV-Dateien nicht mehr verloren. Lange
+  ganze Zahlen in JSON-Werten der Testdaten behalten alle Stellen.
+- **`shell.*`:** Enthielt ein Wert aus `env` einen anderen, blieb in Ausgabe und Fehlertext ein Teil sichtbar. Eine
+  Ausgabe, die an `maxOutput` mitten in einem Umlaut endet, ist wieder lesbar.
+- **`file.write`** mit `ifExists: append` schreibt in eine leere Datei die Byte-Reihenfolge-Marke der gewählten
+  Kodierung.
 - **Dateien nach einem Fehler nicht doppelt verarbeiten:** War eine Trigger-Datei oder ihr Ziel vorübergehend
   fehlerhaft, startete ein Datei-Trigger danach für alle Dateien im Ordner erneut, und `overlap: skip` und
   `maxConcurrentRuns` übersahen noch laufende Läufe. Der Server merkt sich den Stand jetzt, bis die Trigger-Datei

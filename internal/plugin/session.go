@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -26,6 +27,7 @@ type Session struct {
 
 	mu     sync.Mutex
 	procs  map[string]*Process
+	dead   []*Process // ended unexpectedly; released with the session
 	failed map[string]error
 
 	logMu   sync.Mutex
@@ -70,7 +72,14 @@ func (s *Session) process(ctx context.Context, name string, logf func(slog.Level
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if pr := s.procs[name]; pr != nil {
-		return pr, nil
+		select {
+		case <-pr.conn.Done():
+			// It crashed or broke the protocol: a retry or the next step gets a new one.
+			s.dead = append(s.dead, pr)
+			delete(s.procs, name)
+		default:
+			return pr, nil
+		}
 	}
 	if err := s.failed[name]; err != nil {
 		return nil, err
@@ -112,8 +121,8 @@ func (s *Session) log(level slog.Level, msg string) {
 // Close ends the processes of the run.
 func (s *Session) Close() {
 	s.mu.Lock()
-	procs := s.procs
-	s.procs = map[string]*Process{}
+	procs := append(slices.Collect(maps.Values(s.procs)), s.dead...)
+	s.procs, s.dead = map[string]*Process{}, nil
 	s.mu.Unlock()
 	var wg sync.WaitGroup
 	for _, pr := range procs {

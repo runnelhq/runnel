@@ -169,3 +169,35 @@ func TestRowsMasked(t *testing.T) {
 		t.Errorf("row %s", got)
 	}
 }
+
+// A record whose only field is empty is not lost in a CSV file.
+func TestUpdateSingleEmptyField(t *testing.T) {
+	var got []record.Record
+	for _, v := range []any{"a", nil, "b", nil} {
+		got = append(got, record.New(record.Field{Name: "v", Value: v}))
+	}
+	for _, crlf := range []bool{false, true} {
+		raw, err := csvData(got, crlf)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := readCSV(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if diffs, n, _ := compare("write", model.TestData{File: "x.csv"}, d, got); n > 0 {
+			t.Errorf("crlf %v: %+v\n%q", crlf, diffs, raw)
+		}
+	}
+}
+
+// Whole numbers in JSON of a test file keep all digits.
+func TestConvertJSONLongNumber(t *testing.T) {
+	v, err := convert(`{"id": 9007199254740993}`, record.JSON)
+	if err != nil || v.(map[string]any)["id"] != int64(9007199254740993) {
+		t.Errorf("%v %v", v, err)
+	}
+	if _, err := convert(`{} x`, record.JSON); err == nil {
+		t.Error("text after the value accepted")
+	}
+}

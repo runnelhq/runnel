@@ -9,7 +9,21 @@ import (
 // WriteCSVRow writes a row with cw, a writer on w. With UseCRLF, encoding/csv drops every
 // carriage return of a value: right for one before a line feed, as \r\n is written then, but
 // one on its own would be lost without notice. Such a row is written with all its characters.
+// A row of one empty value is written as "": encoding/csv writes an empty line, which
+// readers skip.
 func WriteCSVRow(w io.Writer, cw *csv.Writer, row []string) error {
+	if len(row) == 1 && row[0] == "" {
+		cw.Flush()
+		if err := cw.Error(); err != nil {
+			return err
+		}
+		eol := "\n"
+		if cw.UseCRLF {
+			eol = "\r\n"
+		}
+		_, err := io.WriteString(w, `""`+eol)
+		return err
+	}
 	if !cw.UseCRLF || !hasLoneCR(row) {
 		return cw.Write(row)
 	}

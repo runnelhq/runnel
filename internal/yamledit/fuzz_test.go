@@ -3,6 +3,8 @@ package yamledit
 import (
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/runnelhq/runnel/internal/model"
 )
@@ -41,5 +43,18 @@ func FuzzExtractSelection(f *testing.F) {
 		if c, _ := model.ReadCompositeAction("moved.action.yaml", []byte(res.Action)); c == nil {
 			t.Fatalf("accepted, but the building block cannot be read:\n%s", res.Action)
 		}
+	})
+}
+
+// FuzzMultilineText: a text set in the editor is read back exactly.
+func FuzzMultilineText(f *testing.F) {
+	for _, text := range multilineTexts {
+		f.Add(text)
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		if text == "" || !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool { return r != '\n' && r != '\r' && r != '\t' && !unicode.IsPrint(r) }) {
+			t.Skip() // the editor sends texts; an empty one removes the field
+		}
+		checkMultiline(t, text)
 	})
 }

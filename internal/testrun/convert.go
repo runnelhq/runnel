@@ -3,6 +3,7 @@ package testrun
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/runnelhq/runnel/internal/format"
 	"github.com/runnelhq/runnel/internal/record"
@@ -52,6 +53,11 @@ func convert(v any, typ record.Type) (any, error) {
 		}
 		var j any
 		if err := json.Unmarshal([]byte(s), &j); err != nil {
+			return nil, fmt.Errorf("expected JSON: %w", err)
+		}
+		dec := json.NewDecoder(strings.NewReader(s))
+		dec.UseNumber() // whole numbers keep all digits
+		if err := dec.Decode(&j); err != nil {
 			return nil, fmt.Errorf("expected JSON: %w", err)
 		}
 		return record.Normalize(j)

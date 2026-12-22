@@ -268,15 +268,6 @@ func (s *rowWriter) write(row []string) error {
 			return err
 		}
 	}
-	if len(row) == 1 && row[0] == "" {
-		// The package csv writes an empty line, which readers skip: the record would be lost.
-		s.cw.Flush()
-		if err := s.cw.Error(); err != nil {
-			return err
-		}
-		_, err := io.WriteString(s.w, "\"\"\r\n")
-		return err
-	}
 	return textenc.WriteCSVRow(s.w, s.cw, row)
 }
 

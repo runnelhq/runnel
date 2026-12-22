@@ -141,6 +141,44 @@ func TestPluginAction(t *testing.T) {
 	}
 }
 
+// After a crash of the plugin, the next action of the run gets a new process.
+func TestPluginAfterCrash(t *testing.T) {
+	dir := pluginProject(t)
+	trustDemo(t, dir)
+	text := `kind: Workflow
+apiVersion: runnel/v1
+outputs:
+  - name: OUT
+    value: "{{ results.after.output.echo }}"
+actions:
+  - id: start
+    type: core.start
+  - id: crash
+    type: demo.echo
+    continueOnError: true
+    with:
+      text: crash
+  - id: after
+    type: demo.echo
+    with:
+      text: still here
+links:
+  - { from: start, to: crash }
+  - { from: crash, to: after }
+`
+	if err := os.WriteFile(filepath.Join(dir, "workflows", "plugin.workflow.yaml"), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := prepareDemo(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := p.Runner.Run(context.Background())
+	if res.Status != workflow.Succeeded || res.Outputs["OUT"] != "still here" {
+		t.Errorf("run %s: %v %v", res.Status, res.Err, res.Outputs)
+	}
+}
+
 func mustJSON(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
