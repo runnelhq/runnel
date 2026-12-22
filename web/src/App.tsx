@@ -360,6 +360,7 @@ export function App(props: { openFirst?: string }) {
             const path = closing;
             nextClosing();
             if (await handles.current.get(path)?.save()) closeNow([path]);
+            else setActive(path); // the file says why, e.g. that it was changed elsewhere
           }}
         />
       )}

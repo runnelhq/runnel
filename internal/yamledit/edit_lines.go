@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/goccy/go-yaml/ast"
+	"github.com/goccy/go-yaml/token"
 )
 
 // nodesAt returns the nodes at a path in a mapping, e.g. [cases * to]; "*" stands for
@@ -130,13 +131,41 @@ func (r *lineRange) Visit(n ast.Node) ast.Visitor {
 		if r.min == 0 || line < r.min {
 			r.min = line
 		}
-		end := line
-		if lit, ok := n.(*ast.LiteralNode); ok && lit.Value != nil {
-			end += strings.Count(strings.TrimSuffix(lit.Value.Value, "\n"), "\n") + 1
-		}
-		r.max = max(r.max, end)
+		r.max = max(r.max, line+moreLines(n))
+	}
+	switch n := n.(type) {
+	case *ast.LiteralNode:
+		return nil // the position of its text is not the line it starts on
+	case *ast.SequenceNode:
+		r.closing(n.IsFlowStyle, n.End)
+	case *ast.MappingNode:
+		r.closing(n.IsFlowStyle, n.End)
 	}
 	return r
+}
+
+// closing takes the line of the closing bracket of a flow value.
+func (r *lineRange) closing(flow bool, end *token.Token) {
+	if flow && end != nil && end.Position != nil {
+		r.max = max(r.max, end.Position.Line)
+	}
+}
+
+// moreLines is the number of lines a text continues on after the line of its token. Only
+// the source tells: a value has other line breaks (folded lines, "\n" in quotes).
+func moreLines(n ast.Node) int {
+	switch n := n.(type) {
+	case *ast.StringNode:
+		return strings.Count(strings.TrimSpace(n.Token.Origin), "\n")
+	case *ast.LiteralNode:
+		if n.Value == nil || n.Value.Token == nil || strings.TrimSpace(n.Value.Token.Origin) == "" {
+			return 0
+		}
+		source := strings.Count(strings.TrimRight(n.Value.Token.Origin, " \t\n"), "\n") + 1
+		// |+ keeps the empty lines at the end.
+		return max(source, strings.Count(strings.TrimSuffix(n.Value.Value, "\n"), "\n")+1)
+	}
+	return 0
 }
 
 func nodeLines(n ast.Node) lineRange {

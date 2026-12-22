@@ -140,7 +140,7 @@ export function FileView(props: FileViewProps) {
         : next,
     );
   }, [viewRef]);
-  const previews = usePreview({ path, selection, docRef, pending: file.pending, flushTyping, setBottomTab });
+  const previews = usePreview({ path, selection, docRef, settle: file.settle, setBottomTab });
   const { endPreview } = previews;
 
   const runs = useFileRun({
@@ -156,7 +156,7 @@ export function FileView(props: FileViewProps) {
     showRun: props.showRun,
     onRun,
     docRef,
-    flushTyping,
+    settle: file.settle,
     setBottomTab,
     setEditError,
     endPreview,

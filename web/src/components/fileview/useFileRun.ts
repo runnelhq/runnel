@@ -33,12 +33,12 @@ export function useFileRun(opts: {
   showRun?: { id: string; seq: number; mapping?: MappingOf } | null;
   onRun: (run: RunView | null) => void;
   docRef: RefObject<Doc | null>;
-  flushTyping: RefObject<(() => void) | null>;
+  settle: () => Promise<boolean>;
   setBottomTab: Setter<BottomTab | null>;
   setEditError: Setter<string | null>;
   endPreview: () => void;
 }) {
-  const { path, epoch, active, graph, graphKind, project, schemas, selection, setSelection, showRun, onRun, docRef, flushTyping, setBottomTab, setEditError, endPreview } = opts;
+  const { path, epoch, active, graph, graphKind, project, schemas, selection, setSelection, showRun, onRun, docRef, settle, setBottomTab, setEditError, endPreview } = opts;
   // Running (mockup E8): Run uses the remembered values; the dialog opens on the first run of a
   // workflow with parameters or several environments, or via the arrow. Unsaved changes are asked about.
   const { run, start: startRun, cancel: cancelRun, show: showHistoryRun, hide: hideRun } = useRun(path);
@@ -175,14 +175,14 @@ export function useFileRun(opts: {
     [path, graph, project, doRun],
   );
   const requestRun = useCallback(
-    (dialog: boolean) => {
+    async (dialog: boolean) => {
       // Nothing to start before the server has checked the file, or while it has errors (mockup E39).
       if (running || !graph) return;
-      flushTyping.current?.();
-      if (docRef.current && docRef.current.text !== docRef.current.saved) setUnsavedAsk({ dialog });
+      const settled = await settle();
+      if (!settled || (docRef.current && docRef.current.text !== docRef.current.saved)) setUnsavedAsk({ dialog });
       else proceedRun(dialog);
     },
-    [running, graph, proceedRun, flushTyping, docRef],
+    [running, graph, proceedRun, settle, docRef],
   );
 
   // "Try it" in the expression editor (E25b): the last run started in the editor with its data, own data with the environment of the run settings.
@@ -197,7 +197,7 @@ export function useFileRun(opts: {
             run: run && !run.history ? run : null,
             steps: run && stepsOfRun?.runId === run.id ? stepsOfRun.steps : null,
             environment: loadRunSettings(path)?.environment ?? "",
-            onRun: () => requestRun(false),
+            onRun: () => void requestRun(false),
           }
         : null,
     [graph, graphKind, path, schemas, run, stepsOfRun, requestRun],

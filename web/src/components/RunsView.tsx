@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDuration } from "../run";
 import type { RunStatus } from "../runtypes";
 import type { TriggerInfo } from "../forms";
-import { dayLabel, errorTrigger, fetchRun, fetchRuns, runLabel, runsPage, timeOf, triggerLabel, type RunDetail, type RunFilter, type RunInfo } from "../runs";
+import { dayLabel, errorTrigger, fetchRun, fetchRuns, olderRuns, runLabel, runsPage, timeOf, triggerLabel, type RunDetail, type RunFilter, type RunInfo } from "../runs";
 import {
   AlertIcon,
   ChevronIcon,
@@ -54,6 +54,8 @@ export function RunsView(props: {
     if (request.select) setSelected(request.select);
   }, [request]);
   const [runs, setRuns] = useState<RunInfo[] | null>(null);
+  const runsRef = useRef(runs);
+  runsRef.current = runs;
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<RunDetail | null>(null);
@@ -61,15 +63,19 @@ export function RunsView(props: {
 
   // Counts the first pages: an older page asked for before belongs to another list.
   const listGen = useRef(0);
-  // The first page, again when the filter changes or a run starts or ends.
+  // The first page, again when the filter changes or a run starts or ends; then the older runs loaded before stay.
+  const listFilter = useRef<RunFilter | null>(null);
   useEffect(() => {
     listGen.current++;
+    const again = listFilter.current === filter;
+    listFilter.current = filter;
     let live = true;
     fetchRuns(filter).then(
       (list) => {
         if (!live) return;
-        setRuns(list);
-        setMore(list.length === runsPage);
+        const older = again && list.length === runsPage ? olderRuns(runsRef.current ?? [], list) : [];
+        setRuns([...list, ...older]);
+        if (older.length === 0) setMore(list.length === runsPage);
         setError(null);
       },
       (err: unknown) => live && setError(err instanceof Error ? err.message : String(err)),
