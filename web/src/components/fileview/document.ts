@@ -72,6 +72,8 @@ export function createDocument(path: string, io: DocumentIO, onChange: (v: Docum
   const flushTyping: { current: (() => void) | null } = { current: null };
   // The edits on their way to the server, one after the other; saving waits for them.
   const pending: { current: Promise<unknown> | null } = { current: null };
+  // How many of them there are: a reload must not replace the text they work on.
+  let editing = 0;
   let saving: Promise<boolean> | null = null;
   // Changes of fields the server did not get, in their order. A newer change of the same field replaces its old one.
   let failed: FailedEdit[] = [];
@@ -82,18 +84,23 @@ export function createDocument(path: string, io: DocumentIO, onChange: (v: Docum
   // Key of the field changed last: further changes of it are one undo step (decision for mockup E7).
   let lastField: string | null = null;
 
-  /** Loads the file; without force, unsaved changes are kept, also those made meanwhile. The result cancels it. */
+  /**
+   * Loads the file. Without force, an answer counts only if nothing was entered or saved since the
+   * request: unsaved changes are kept, whatever the answer is. The result cancels the load.
+   */
   const load = (force = false) => {
     let cancelled = false;
+    const before = doc();
+    const outdated = () => cancelled || (!force && (view.typing || editing > 0 || isDirty(view) || doc() !== before));
     io.fetchFile(path).then(
       (f) => {
-        if (cancelled || (!force && (view.typing || isDirty(view)))) return;
+        if (outdated()) return;
         failed = [];
         lastField = null; // the next change of the same field is an undo step of its own
         set({ state: { status: "loaded", doc: { text: f.text, saved: f.text, etag: f.etag ?? "*", encoding: f.encoding } }, hasFailed: false, undo: [], redo: [] });
       },
       (err: unknown) => {
-        if (!cancelled) set({ state: { status: "error", code: err instanceof APIError ? err.status : undefined, message: messageOf(err) } });
+        if (!outdated()) set({ state: { status: "error", code: err instanceof APIError ? err.status : undefined, message: messageOf(err) } });
       },
     );
     return () => {
@@ -157,7 +164,8 @@ export function createDocument(path: string, io: DocumentIO, onChange: (v: Docum
         return null;
       }
     };
-    const request = run();
+    editing++; // from here on, also while it waits for the one before
+    const request = run().finally(() => void editing--);
     pending.current = request;
     return request;
   };
