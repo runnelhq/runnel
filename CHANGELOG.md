@@ -218,6 +218,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Dateien nach einem Fehler nicht doppelt verarbeiten:** War eine Trigger-Datei oder ihr Ziel vorübergehend
+  fehlerhaft, startete ein Datei-Trigger danach für alle Dateien im Ordner erneut, und `overlap: skip` und
+  `maxConcurrentRuns` übersahen noch laufende Läufe. Der Server merkt sich den Stand jetzt, bis die Trigger-Datei
+  gelöscht oder der Trigger abgeschaltet wird.
+- **Trigger nach einer Reparatur wieder aktiv:** Ein Trigger, dessen Ziel beim Laden Fehler hatte oder dessen Secret
+  fehlte, blieb nach der Behebung inaktiv, bis sich eine Trigger-Datei änderte oder der Server neu startete. Der Server
+  bemerkt die Behebung jetzt innerhalb von Sekunden.
 - **Falsche Werte in verzweigten Pipelines:** Führten mehrere Links aus einem Transform und überschrieb ein Zweig ein
   vorhandenes Feld (z. B. `core.calculate`, `core.convert`), konnten die geänderten Werte ohne Meldung auch in den
   anderen Zweigen ankommen. Jeder Zweig bekommt jetzt seine Datensätze so, wie sie weitergegeben wurden. Betroffen sind

@@ -9,6 +9,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -69,23 +70,37 @@ type Scheduler struct {
 	entries  []*entry // in the order of the files
 	problems model.Errors
 	sig      string // state of the files the triggers were loaded from
+	// states are the states of the triggers by name. They outlive a reload, also one
+	// that leaves out a trigger because it or its target has errors for now.
+	states map[string]*state
+	// checked is when the problems were last looked at again (changed).
+	checked time.Time
 	// running is set while Run runs (GET /health, S43a).
 	running atomic.Bool
 
 	http httpTriggers
 }
 
+// entry is a trigger as last loaded, with the state it shares with the entries of the
+// same trigger before.
 type entry struct {
-	t      *model.Trigger
+	t *model.Trigger
+	*state
+	// inactive tells why the trigger starts no runs on this server (ADR 0031); empty:
+	// it runs if it is enabled.
+	inactive string
+}
+
+// state is what the server knows of a trigger beyond its file. Scheduler.mu protects it.
+type state struct {
 	next   time.Time
 	last   *Fired
 	active []string // runs started by the trigger that may still run
 	files  *watch   // file triggers
-	// startMu makes counting the running runs and starting one atomic (http).
+	// of is the trigger next and files were worked out for.
+	of *model.Trigger
+	// startMu makes counting the running runs and starting one atomic (http, after).
 	startMu sync.Mutex
-	// inactive tells why the trigger starts no runs on this server (ADR 0031); empty:
-	// it runs if it is enabled.
-	inactive string
 }
 
 // runs reports whether the trigger starts runs on this server: enabled and active.
@@ -208,7 +223,7 @@ func New(opts Options) *Scheduler {
 	if opts.Warn == nil {
 		opts.Warn = opts.Log
 	}
-	s := &Scheduler{opts: opts}
+	s := &Scheduler{opts: opts, states: map[string]*state{}}
 	s.http.s = s
 	return s
 }
@@ -217,23 +232,25 @@ func New(opts Options) *Scheduler {
 // active; their problems are returned by Problems and logged. Triggers keep their last
 // result and running runs; cron times are worked out anew from now, an unchanged
 // interval keeps its next time and a file trigger watching the same files keeps the
-// files it has processed.
+// files it has processed. That also holds for a trigger that was left out in between
+// because of problems, until its file is gone.
 func (s *Scheduler) Reload() {
-	sig := s.signature()
-	triggers, problems := Load(s.opts.Dir, s.opts.Secrets, s.opts.Environment)
+	blocks, err := model.ScanProject(s.opts.Dir)
+	sig := signature(blocks, err)
+	triggers, problems := load(s.opts.Dir, blocks, err, s.opts.Secrets, s.opts.Environment)
 	now := s.opts.Now()
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	old := map[string]*entry{}
-	for _, e := range s.entries {
-		old[e.t.Name] = e
+	if err == nil {
+		names := blocks.Names(model.KindTrigger)
+		maps.DeleteFunc(s.states, func(name string, _ *state) bool { return !slices.Contains(names, name) })
 	}
 	s.entries = nil
 	for _, t := range triggers {
-		s.entries = append(s.entries, s.reloadEntry(t, old[t.Name], now))
+		s.entries = append(s.entries, s.reloadEntry(t, now))
 	}
-	s.problems, s.sig = problems, sig
+	s.problems, s.sig, s.checked = problems, sig, now
 	for _, p := range problems {
 		s.opts.Warn(p.Error())
 	}
@@ -241,25 +258,30 @@ func (s *Scheduler) Reload() {
 	s.logReload(len(triggers), problems)
 }
 
-// reloadEntry returns the entry of a trigger read anew, with what it keeps of its entry
-// before (prev, nil for a new trigger).
-func (s *Scheduler) reloadEntry(t *model.Trigger, prev *entry, now time.Time) *entry {
-	e := &entry{t: t, inactive: InactiveReason(t, s.opts.Environment)}
-	if prev != nil {
-		e.last, e.active = prev.last, prev.active
+// reloadEntry returns the entry of a trigger read anew, with its state brought up to
+// date. s.mu must be held.
+func (s *Scheduler) reloadEntry(t *model.Trigger, now time.Time) *entry {
+	st := s.states[t.Name]
+	if st == nil {
+		st = &state{}
+		s.states[t.Name] = st
 	}
+	e := &entry{t: t, state: st, inactive: InactiveReason(t, s.opts.Environment)}
+	prev := st.of
+	st.of = t
 	if !e.runs() || s.opts.Off {
+		st.next, st.files = time.Time{}, nil
 		return e
 	}
 	switch {
-	case t.Type == model.TriggerFile && prev != nil && prev.files != nil && sameWatch(prev.t, t):
-		e.files, e.next = prev.files, prev.next
+	case t.Type == model.TriggerFile && st.files != nil && sameWatch(prev, t):
+		return e
+	case t.Type == model.TriggerInterval && !st.next.IsZero() && prev.Type == t.Type && prev.EveryValue() == t.EveryValue():
+		return e
 	case t.Type == model.TriggerFile:
-		e.files, e.next = newWatch(t, s.opts.Dir), now
-	case t.Type == model.TriggerInterval && prev != nil && !prev.next.IsZero() && prev.t.Type == t.Type && prev.t.EveryValue() == t.EveryValue():
-		e.next = prev.next
+		st.files, st.next = newWatch(t, s.opts.Dir), now
 	default:
-		e.next = t.Next(now) // an interval runs first after one interval
+		st.files, st.next = nil, t.Next(now) // an interval runs first after one interval
 	}
 	return e
 }
@@ -313,6 +335,12 @@ func (s *Scheduler) logReload(loaded int, problems model.Errors) {
 // with problems are left out and their problems returned. local is the store local,
 // env the environment of the server (see CheckTrigger).
 func Load(dir string, local model.LocalSecrets, env string) ([]*model.Trigger, model.Errors) {
+	blocks, err := model.ScanProject(dir)
+	return load(dir, blocks, err, local, env)
+}
+
+// load is Load with the building blocks of the project, or the error of looking for them.
+func load(dir string, blocks *model.Blocks, err error, local model.LocalSecrets, env string) ([]*model.Trigger, model.Errors) {
 	var problems model.Errors
 	collect := func(err error) {
 		if es, ok := errors.AsType[model.Errors](err); ok {
@@ -321,7 +349,6 @@ func Load(dir string, local model.LocalSecrets, env string) ([]*model.Trigger, m
 			problems = append(problems, &model.Error{File: filepath.ToSlash(dir), Msg: err.Error()})
 		}
 	}
-	blocks, err := model.ScanProject(dir)
 	if err != nil {
 		collect(err)
 		return nil, problems
@@ -591,10 +618,31 @@ func (s *Scheduler) Run(ctx context.Context) {
 			return
 		case <-timer.C:
 		}
-		if s.signature() != s.currentSig() {
+		if s.changed() {
 			s.Reload()
 		}
 	}
+}
+
+// changed reports whether the triggers must be loaded again: a file they depend on has
+// changed or, while there are problems, one of them is gone or new. Problems often have
+// their cause elsewhere, e.g. an error in the target or a secret that is not set yet.
+func (s *Scheduler) changed() bool {
+	blocks, err := model.ScanProject(s.opts.Dir)
+	now := s.opts.Now()
+	s.mu.Lock()
+	changed := signature(blocks, err) != s.sig
+	problems := slices.Clone(s.problems)
+	again := len(problems) > 0 && now.Sub(s.checked) >= PollInterval
+	if again {
+		s.checked = now
+	}
+	s.mu.Unlock()
+	if changed || !again {
+		return changed
+	}
+	_, current := load(s.opts.Dir, blocks, err, s.opts.Secrets, s.opts.Environment)
+	return current.Error() != problems.Error()
 }
 
 // watchFiles reloads changed trigger files until ctx is done, for the list of the
@@ -608,7 +656,7 @@ func (s *Scheduler) watchFiles(ctx context.Context) {
 			return
 		case <-t.C:
 		}
-		if s.signature() != s.currentSig() {
+		if s.changed() {
 			s.Reload()
 		}
 	}
@@ -620,18 +668,11 @@ func (s *Scheduler) Off() bool { return s.opts.Off }
 // Running reports whether Run is running, i.e. triggers start their runs.
 func (s *Scheduler) Running() bool { return s.running.Load() }
 
-func (s *Scheduler) currentSig() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.sig
-}
-
 // signature describes the state of the files triggers depend on: project.yaml, the
 // environments and the trigger files anywhere in the project (ADR 0032), so that a
 // trigger file added, changed, removed or moved is noticed. A project folder that cannot
 // be walked (e.g. too many entries) gives the error, so that Reload reports it.
-func (s *Scheduler) signature() string {
-	blocks, err := model.ScanProject(s.opts.Dir)
+func signature(blocks *model.Blocks, err error) string {
 	if err != nil {
 		return err.Error()
 	}
