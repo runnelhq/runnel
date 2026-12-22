@@ -221,6 +221,15 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Editor, Tasten in Dialogen:** Entf, Rücktaste, Strg+V und F5 wirken bei offenem Dialog nicht mehr auf den Canvas
+  dahinter. Im großen Ausdrucks-Editor bleibt Tab im Dialog.
+- **Editor, Läufe:** Nach einem Neustart des Servers bleibt ein Lauf nicht mehr auf „Running“ stehen. Mehrere Tabs mit
+  laufenden Workflows blockieren den Editor nicht mehr. Gehaltenes oder doppeltes F5 startet einen Lauf statt mehrerer,
+  und ein gescheitertes „Cancel“ wird gemeldet.
+- **Editor, Explorer und Menüs:** Nach dem Umbenennen behält die Zeile den Fokus, Enter auf „⋯“ öffnet das Menü statt der
+  Datei, und Kontextmenüs ragen nicht mehr aus dem Fenster oder dem Canvas.
+- **Editor, Rückgängig:** Die erste Änderung an einem Feld nach dem Neuladen einer Datei lässt sich einzeln rückgängig
+  machen.
 - **Mehrzeilige Texte im Editor:** Begann ein Text mit einer Leerzeile und danach eingerückten Zeilen, ging die
   Einrückung beim Speichern verloren, oder die Änderung wurde mit einem Syntaxfehler abgelehnt. Solche Texte bleiben
   jetzt genau erhalten.

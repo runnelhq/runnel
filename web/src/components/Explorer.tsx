@@ -92,6 +92,7 @@ export function Explorer(props: {
       depth={editing.dir ? editing.dir.split("/").length : 0}
       onSubmit={submit}
       onCancel={() => setEditing(null)}
+      onEscape={actions.escape}
     />
   );
   const dirExists = creatingAt === "" || (creatingAt !== null && all.some((e) => e.type === "dir" && e.path === creatingAt));
@@ -145,6 +146,8 @@ export function Explorer(props: {
             nameRow={dirExists ? nameRow : null}
             onSubmit={submit}
             onCancel={() => setEditing(null)}
+            onEscape={actions.escape}
+            refocus={actions.refocus}
             connectionTypes={connectionTypes}
             connectionIcons={connectionIcons}
             triggersOff={triggersOff}

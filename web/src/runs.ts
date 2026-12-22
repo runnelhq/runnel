@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { apiBase } from "./api";
+import { APIError } from "./files";
 import type { ActionStatus, Counts, LogLine, MappingRun, RunStatus } from "./runtypes";
 
 /**
@@ -79,7 +80,7 @@ export function olderRuns(loaded: RunInfo[], page: RunInfo[]): RunInfo[] {
 export async function fetchRun(id: string): Promise<RunDetail> {
   const res = await fetch(`${apiBase}/runs/${encodeURIComponent(id)}`);
   const body = (await res.json()) as RunDetail & { error?: string };
-  if (!res.ok) throw new Error(body.error ?? `${res.status} ${res.statusText}`);
+  if (!res.ok) throw new APIError(body.error ?? `${res.status} ${res.statusText}`, res.status);
   return body;
 }
 

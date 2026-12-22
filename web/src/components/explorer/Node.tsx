@@ -32,6 +32,8 @@ export function Node(props: {
   nameRow: React.ReactNode;
   onSubmit: (name: string) => Promise<string | null>;
   onCancel: () => void;
+  /** Esc: the row gets the focus back. */
+  onEscape: () => void;
   /** Types of the connection and trigger files by path, for their sign and tag (mockups S39b, E20). */
   connectionTypes: Map<string, string>;
   /** The sign of each connection type by type (catalog). */
@@ -43,6 +45,8 @@ export function Node(props: {
   reveal: { path: string; seq: number } | null;
   marks?: Map<string, { text: string; title: string }>;
   folders: Folders;
+  /** The row that gets the focus once it is there: the name typed in the tree had it before. */
+  refocus: React.RefObject<string | null>;
 }) {
   const { entry, depth, editing, folders } = props;
   const { isDir, isPluginDir, pluginFile, binary, dropDir } = entryInfo(entry);
@@ -64,6 +68,13 @@ export function Node(props: {
   const selected = (!isDir && entry.path === props.selected) || (pluginFile !== null && pluginFile === props.selected);
   const activate = () => (pluginFile ? props.onOpen(pluginFile) : isDir ? setOpen(!open) : binary ? undefined : props.onOpen(entry.path));
   const renaming = editing && "rename" in editing && editing.rename.path === entry.path;
+  const { refocus } = props;
+  useEffect(() => {
+    if (renaming || refocus.current !== entry.path || !row.current) return;
+    refocus.current = null;
+    // Only if the focus was lost with the name, not when it is elsewhere by now.
+    if (document.activeElement === document.body) row.current.focus({ preventScroll: true });
+  });
   const creatingHere = editing && "create" in editing && editing.dir === entry.path;
 
   if (renaming) {
@@ -78,6 +89,7 @@ export function Node(props: {
         depth={depth}
         onSubmit={props.onSubmit}
         onCancel={props.onCancel}
+        onEscape={props.onEscape}
       />
     );
   }
@@ -97,6 +109,7 @@ export function Node(props: {
         onClick={activate}
         onContextMenu={(e) => props.onMenu(e, entry)}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return; // Enter on "⋯" opens its menu
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             activate();
@@ -139,7 +152,6 @@ export function Node(props: {
           plugin={plugin}
           count={isDir && !isPluginDir ? (entry.children?.length ?? 0) : undefined}
           menuOpen={props.menuOpen === entry.path}
-          focusable={props.tabStop === entry.path}
           onMenu={(e) => {
             // The row gets the focus back when the menu closes: the button is hidden then.
             row.current?.focus({ preventScroll: true });
@@ -189,7 +201,6 @@ function RowEnd(props: {
   /** The number of entries of a folder. */
   count?: number;
   menuOpen: boolean;
-  focusable: boolean;
   onMenu: (e: ReactMouseEvent) => void;
 }) {
   const { entry, typeTag, mark, plugin } = props;
@@ -215,7 +226,8 @@ function RowEnd(props: {
         type="button"
         aria-label={`Actions for ${entry.name}`}
         title="More actions"
-        tabIndex={props.focusable ? 0 : -1}
+        // Not a stop of Tab: it is hidden once the row loses the focus. The menu key and Shift+F10 open the menu of a row.
+        tabIndex={-1}
         onClick={props.onMenu}
         className={
           "grid size-5 cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground hover:text-foreground " +
@@ -241,6 +253,7 @@ export function NameRow(props: {
   depth: number;
   onSubmit: (name: string) => Promise<string | null>;
   onCancel: () => void;
+  onEscape: () => void;
 }) {
   const [name, setName] = useState(props.typed ?? props.initial);
   const wasTyped = props.typed != null;
@@ -293,7 +306,7 @@ export function NameRow(props: {
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter") void submit();
-              if (e.key === "Escape") props.onCancel();
+              if (e.key === "Escape") props.onEscape();
             }}
             onBlur={() => !busy && props.onCancel()}
             // As wide as the name, so that it is shown from its start; the ending gives way.
