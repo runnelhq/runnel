@@ -51,7 +51,7 @@ von den späteren ADRs übernommen.
 
 ### Ü1. Abhängigkeiten
 
-**Vorschlag:** Eigene, schlanke Clients für die Anbieter-APIs statt der offiziellen SDKs.
+**Entschieden (2026-12-22):** Eigene, schlanke Clients für die Anbieter-APIs statt der offiziellen SDKs.
 
 - Gebraucht wird nur ein kleiner Teil: Nachricht senden, Antwort (optional gestreamt), Werkzeugaufrufe, Modelle
   auflisten, Embeddings. Zwei Protokolle decken die Anbieter ab: Anthropic Messages und OpenAI Chat Completions
@@ -75,7 +75,7 @@ Dienst. Das ist gewollt, muss aber sichtbar sein:
 ### Ü3. Secrets und Prompts
 
 - Schlüssel stehen nur in Connections (`${secret:…}`), nie in Prompts.
-- **Vorschlag:** Enthält ein Prompt, eine Nachricht oder ein Werkzeugergebnis einen bekannten Secret-Wert des Laufs
+- **Entschieden (2026-12-22):** Enthält ein Prompt, eine Nachricht oder ein Werkzeugergebnis einen bekannten Secret-Wert des Laufs
   (dieselbe Liste wie für die Maskierung), wird **nichts gesendet** und der Schritt scheitert mit
   „prompt contains the value of secret NAME“. Maskieren und trotzdem senden würde die Bedeutung still ändern.
 - Antworten, Log, Schrittdaten und Historie werden wie überall maskiert.
@@ -184,7 +184,7 @@ Runnel aber weniger:
 - **Benennung:** wie `http` ↔ `http.request` und `mcp` ↔ `mcp.call-tool` heißt der Typ wie der Namensraum der
   Actions: **`ai`** ↔ `ai.chat`, `ai.agent`, `ai.embed`.
 
-**Vorschlag: ein Connection-Typ `ai` mit dem Feld `api`** (`anthropic` | `openai`). Anthropic bekommt ein eigenes
+**Entschieden (2026-12-22): ein Connection-Typ `ai` mit dem Feld `api`** (`anthropic` | `openai`). Anthropic bekommt ein eigenes
 Protokoll, weil die OpenAI-kompatible Adresse von Anthropic laut Anbieter zum Ausprobieren gedacht ist und nicht alle
 Funktionen bietet (Prompt-Caching, strukturierte Ausgabe); Einzelheiten bei der Umsetzung gegen die Doku prüfen. Ein
 weiteres Protokoll (z. B. Gemini nativ, Bedrock) wäre ein weiterer Wert von `api` – additiv.
@@ -325,8 +325,9 @@ Ergebnis `result.output`:
   wichtig zum Verbessern von Prompts.
 - `forEach` funktioniert wie bei jeder Action; für viele Datensätze ist der Transform (S142) gedacht.
 - **Nicht in S141:** Bilder und Dateien als Eingabe, Prompt-Caching als Feld, Streaming (kommt mit S150 als
-  `respond: stream`). Prompt-Caching **Vorschlag:** bei Anthropic den System-Prompt automatisch als cachebar markieren,
-  ohne eigenes Feld.
+  `respond: stream`).
+- **Prompt-Caching** (entschieden 2026-12-22): bei `api: anthropic` den System-Prompt automatisch als cachebar
+  markieren, ohne eigenes Feld; bei `api: openai` cachen die Anbieter selbst.
 
 Prüfen: Beispiel `examples/ai/` (Mail klassifizieren), geprüft von `runnel validate`; Tests gegen Testdoubles für Text,
 Schema erfüllt und verletzt, `maxTokens`, Ablehnung, Secret im Prompt; Vertragstest der Action.
@@ -395,7 +396,7 @@ with:
 - **Metriken** (`/metrics`, S43b): `runnel_ai_requests_total{connection,model,status}`,
   `runnel_ai_tokens_total{connection,model,kind="input|output|cache_read|cache_write"}`. Kosten nicht als Metrik
   (Preise sind Konfiguration, nicht Messung).
-- **Preise:** Kein eingebauter Preiskatalog – Preise ändern sich und hängen am Vertrag. Ohne `prices` gibt es Token,
+- **Preise** (entschieden 2026-12-22): Kein eingebauter Preiskatalog – Preise ändern sich und hängen am Vertrag. Ohne `prices` gibt es Token,
   aber kein `cost`. Ein Modell ohne Eintrag in `prices` hat `cost` leer.
 - **Rate-Limit** (`maxRequestsPerMinute`, `maxTokensPerMinute`): gilt je Connection **im Prozess** (Server mit
   Triggern und Editor teilen es; ein separates `runnel run` hat ein eigenes). Ist die Grenze erreicht, **wartet** der
@@ -1276,3 +1277,5 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   bleiben nach Technik getrennt.
 - 2026-12-22: S140 geprüft: ein Connection-Typ `ai` mit `api: anthropic | openai` statt Typen je Anbieter
   (`anthropic`, `openai`, `ollama`); Anbieter über `baseUrl`, Wechsel je Environment über Variablen.
+- 2026-12-22: Entschieden (Maintainer): Typ `ai`, eigene Clients (Ü1), kein Senden bei Secret im Prompt (Ü3),
+  Prompt-Caching des System-Prompts bei Anthropic ohne Feld (S141), Preise nur aus der Connection (S143).
