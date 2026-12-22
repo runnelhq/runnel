@@ -416,6 +416,18 @@ func TestTimeout(t *testing.T) {
 	}
 }
 
+// Closing the dialog while the catalog is asked does not make it count as unreachable.
+func TestCancelledRequestIsNoFailure(t *testing.T) {
+	f := newFake(t)
+	c := newCatalog(t, f.start(), "")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_ = c.List(ctx)
+	if l := c.List(context.Background()); l.Problem != "" || l.Offline || l.Checked.IsZero() {
+		t.Errorf("list after a cancelled request: %+v", l)
+	}
+}
+
 func TestRedirects(t *testing.T) {
 	other := newFake(t)
 	other.add(orders())

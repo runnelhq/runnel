@@ -3,6 +3,7 @@ package runs
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -210,6 +211,54 @@ func TestHistoryWriteErrors(t *testing.T) {
 	if _, err := m.Runs(context.Background()); err == nil {
 		t.Error("reading a closed history reports no error")
 	}
+}
+
+// The end of a run that cannot be written is written once the history works again, with
+// the log: the run does not stay "running".
+func TestHistoryRetriesEnd(t *testing.T) {
+	dir := t.TempDir()
+	m, store, _ := withHistory(t, dir)
+	other, err := sql.Open("sqlite", store.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Close() }()
+	change := func(from, to string) {
+		t.Helper()
+		if _, err := other.ExecContext(context.Background(), "PRAGMA busy_timeout=5000; ALTER TABLE "+from+" RENAME TO "+to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := spec(waitBody)
+	s.Params = map[string]string{"DELAY": "300ms"}
+	run, _, err := m.Start("workflows/test.workflow.yaml", s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := func() (string, int) {
+		r, _, err := store.Get(context.Background(), run.ID)
+		if err != nil {
+			return "", 0
+		}
+		return r.Run.Status, len(r.Log)
+	}
+	wait := func(what string, ok func() bool) {
+		t.Helper()
+		for end := time.Now().Add(15 * time.Second); !ok(); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				status, lines := stored()
+				t.Fatalf("%s: stored as %q with %d lines, last error %q", what, status, lines, m.rec.lastError())
+			}
+		}
+	}
+	wait("start", func() bool { status, _ := stored(); return status == "running" })
+	change("runs", "locked")
+	if d, _ := m.Wait(context.Background(), run.ID); d.Status != workflow.Succeeded {
+		t.Fatalf("run %s", d.Status)
+	}
+	wait("failure", func() bool { return m.rec.lastError() != "" })
+	change("locked", "runs")
+	wait("end", func() bool { status, _ := stored(); return status == "succeeded" })
 }
 
 func TestMergeRuns(t *testing.T) {

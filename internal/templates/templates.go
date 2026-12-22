@@ -241,6 +241,9 @@ func (c *Catalog) refresh(ctx context.Context) (failed bool) {
 		return true
 	}
 	if err := c.check(ctx); err != nil {
+		if ctx.Err() != nil {
+			return true // the request was cancelled, e.g. the dialog closed: says nothing about the catalog
+		}
 		c.failed = now
 		if errors.Is(err, errFormat) {
 			c.index = nil

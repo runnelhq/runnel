@@ -109,11 +109,21 @@ func (f *Folder) WriteFile(name string, data []byte) error {
 	if err := f.Root.WriteFile(tmp, data, 0o644); err != nil {
 		return err
 	}
-	if err := f.rename(tmp, native); err != nil {
+	if err := f.Rename(tmp, native); err != nil {
 		_ = f.Root.Remove(tmp)
 		return err
 	}
 	return nil
+}
+
+// Rename moves a file or folder, replacing a file at newname (paths of the operating system).
+func (f *Folder) Rename(oldname, newname string) error {
+	return retry(func() error { return f.Root.Rename(oldname, newname) })
+}
+
+// Remove deletes a file or an empty folder (path of the operating system).
+func (f *Folder) Remove(name string) error {
+	return retry(func() error { return f.Root.Remove(name) })
 }
 
 func randomSuffix() string {
@@ -129,13 +139,17 @@ func ETag(data []byte) string {
 }
 
 // WalkYAML calls fn with every YAML file of the project (without hidden folders and
-// links) within the limits of the scan; truncated reports files left out. Files that
-// cannot be read are skipped: lists show what they find, validate reports broken files.
+// links) within the limits of the scan; truncated reports files left out, also those of a
+// folder that cannot be read. Files that cannot be read are skipped: lists show what they find, validate reports broken files.
 func (f *Folder) WalkYAML(fn func(path string, data []byte)) (truncated bool, err error) {
 	files := 0
 	err = fs.WalkDir(f.Root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return err
+			if p == "." {
+				return err
+			}
+			truncated = true
+			return fs.SkipDir
 		}
 		if p != "." && (strings.HasPrefix(d.Name(), ".") || d.Type()&fs.ModeSymlink != 0) {
 			if d.IsDir() {

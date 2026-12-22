@@ -80,7 +80,7 @@ func (api *API) DeleteFolder(w http.ResponseWriter, r *http.Request) {
 		reply.Error(w, http.StatusConflict, msg)
 		return
 	}
-	if err := api.Proj.Root.Remove(native); err != nil {
+	if err := api.Proj.Remove(native); err != nil {
 		reply.Err(w, err)
 		return
 	}

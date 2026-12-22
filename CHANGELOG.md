@@ -230,6 +230,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Datei, und Kontextmenüs ragen nicht mehr aus dem Fenster oder dem Canvas.
 - **Editor, Rückgängig:** Die erste Änderung an einem Feld nach dem Neuladen einer Datei lässt sich einzeln rückgängig
   machen.
+- **OAuth-Tokens:** Antwortet ein Token-Server nicht, blockiert das nicht mehr alle anderen Connections mit OAuth. Die
+  Anfrage endet nach 30 Sekunden, auch ohne Zeitlimit am Schritt, und beim Abbrechen des Laufs sofort.
+- **Run-Historie:** Konnte das Ende eines Laufs nicht geschrieben werden, z. B. weil ein anderes Programm die Datei
+  sperrte, blieb der Lauf dort auf „running“ und galt später als gescheitert. Jetzt holt der Server das Schreiben nach.
+- **Nicht lesbare Ordner:** Ein Unterordner ohne Leserecht verhindert nicht mehr, dass der Explorer das Projekt zeigt.
+- **Umbenennen und Löschen unter Windows** scheitern nicht mehr, wenn der Server die Datei im selben Moment liest.
+- **Vorlagen:** Ein abgebrochener Aufruf des Katalogs lässt ihn nicht mehr fünf Minuten lang als nicht erreichbar gelten.
 - **Mehrzeilige Texte im Editor:** Begann ein Text mit einer Leerzeile und danach eingerückten Zeilen, ging die
   Einrückung beim Speichern verloren, oder die Änderung wurde mit einem Syntaxfehler abgelehnt. Solche Texte bleiben
   jetzt genau erhalten.

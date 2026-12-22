@@ -45,6 +45,8 @@ type Entry struct {
 	Kind     string   `json:"kind,omitempty"`
 	Size     int64    `json:"size,omitempty"`
 	Children []*Entry `json:"children,omitempty"`
+	// Unreadable is set for a folder whose entries cannot be read, e.g. without permission.
+	Unreadable bool `json:"unreadable,omitempty"`
 }
 
 // ProjectInfo answers GET /projects/current.
@@ -94,7 +96,14 @@ func (api *API) Tree(w http.ResponseWriter, _ *http.Request) {
 	dirs := map[string]*Entry{".": tree}
 	err := fs.WalkDir(api.Proj.Root.FS(), ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return err
+			if p == "." {
+				return err
+			}
+			// A folder without permission, or removed meanwhile, must not hide the others.
+			if e := dirs[p]; e != nil {
+				e.Unreadable = true
+			}
+			return fs.SkipDir
 		}
 		if p == "." {
 			return nil
@@ -313,7 +322,7 @@ func (api *API) Delete(w http.ResponseWriter, r *http.Request) {
 		err = os.ErrNotExist
 	}
 	if err == nil {
-		err = api.Proj.Root.Remove(filepath.FromSlash(name))
+		err = api.Proj.Remove(filepath.FromSlash(name))
 	}
 	if err != nil {
 		reply.Err(w, err)

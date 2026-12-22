@@ -44,16 +44,45 @@ const maxAnswer = 1 << 20
 // (HTTPS_PROXY).
 var client = &http.Client{Transport: http.DefaultTransport}
 
+// requestTimeout is the longest time a token request takes; an action without a timeout
+// would otherwise wait forever for a server that does not answer (a variable for tests).
+var requestTimeout = 30 * time.Second
+
 type token struct {
 	value   string
 	expires time.Time
 }
 
+// slot holds the token of one application. Whoever has taken busy may read and renew it:
+// callers of the same application share one request, others do not wait for it.
+type slot struct {
+	busy  chan struct{}
+	token token
+}
+
 var (
-	mu     sync.Mutex
-	tokens = map[[32]byte]token{}
-	now    = time.Now
+	mu    sync.Mutex // guards slots, never held during a request
+	slots = map[[32]byte]*slot{}
+	now   = time.Now
 )
+
+// take waits for the slot of c; release gives it back.
+func take(ctx context.Context, c ClientCredentials) (s *slot, release func(), err error) {
+	key := sha256.Sum256([]byte(c.TokenURL + "\x00" + c.ClientID + "\x00" + c.ClientSecret + "\x00" + c.Scope))
+	mu.Lock()
+	s = slots[key]
+	if s == nil {
+		s = &slot{busy: make(chan struct{}, 1)}
+		slots[key] = s
+	}
+	mu.Unlock()
+	select {
+	case s.busy <- struct{}{}:
+		return s, func() { <-s.busy }, nil
+	case <-ctx.Done():
+		return nil, nil, ctx.Err()
+	}
+}
 
 // CheckURL accepts only https addresses, and http to this computer (test servers).
 func CheckURL(raw string) error {
@@ -65,31 +94,40 @@ func CheckURL(raw string) error {
 }
 
 // Token returns an access token, from memory while it is valid for at least five more
-// minutes. The request ends with ctx. Messages never contain the secret.
+// minutes. The request ends with ctx, at the latest after requestTimeout. Messages never contain the secret.
 func Token(ctx context.Context, c ClientCredentials) (string, error) {
 	if err := CheckURL(c.TokenURL); err != nil {
 		return "", err
 	}
-	key := sha256.Sum256([]byte(c.TokenURL + "\x00" + c.ClientID + "\x00" + c.ClientSecret + "\x00" + c.Scope))
-	mu.Lock()
-	defer mu.Unlock()
-	if t, ok := tokens[key]; ok && now().Add(renewBefore).Before(t.expires) {
-		return t.value, nil
-	}
-	t, err := request(ctx, c)
+	s, release, err := take(ctx, c)
 	if err != nil {
 		return "", err
 	}
-	tokens[key] = t
+	defer release()
+	if now().Add(renewBefore).Before(s.token.expires) {
+		return s.token.value, nil
+	}
+	limited, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
+	t, err := request(limited, c)
+	if err != nil {
+		if ctx.Err() == nil && limited.Err() != nil {
+			return "", fmt.Errorf("token request: no answer within %s", requestTimeout)
+		}
+		return "", err
+	}
+	s.token = t
 	return t.value, nil
 }
 
 // Forget drops the token of c, e.g. after the server refused it.
 func Forget(c ClientCredentials) {
-	key := sha256.Sum256([]byte(c.TokenURL + "\x00" + c.ClientID + "\x00" + c.ClientSecret + "\x00" + c.Scope))
-	mu.Lock()
-	delete(tokens, key)
-	mu.Unlock()
+	s, release, err := take(context.Background(), c) // a request takes at most requestTimeout
+	if err != nil {
+		return
+	}
+	s.token = token{}
+	release()
 }
 
 func request(ctx context.Context, c ClientCredentials) (token, error) {

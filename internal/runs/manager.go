@@ -17,7 +17,7 @@ import (
 	"github.com/runnelhq/runnel/internal/transform"
 )
 
-// Limits of the in-memory history. The SQLite history (roadmap S26) replaces it.
+// Limits of the runs kept in memory; the history (ADR 0026) keeps them longer.
 const (
 	// MaxRuns is the number of runs kept; the oldest finished runs are dropped first.
 	MaxRuns = 100
