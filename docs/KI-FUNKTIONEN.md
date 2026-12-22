@@ -402,7 +402,7 @@ with:
   werden mit der Schätzung „Zeichen / 4“ vorab reserviert und nach der Antwort korrigiert.
 - **Budget** (`maxTokensPerRun`): Summe über den obersten Lauf samt Kind-Läufen; ein Aufruf, der es überschreiten
   würde, scheitert vorab. Budget je Tag oder Monat **nicht** in 1.2 (bräuchte Abfragen über die Historie; Idee).
-- **Editor:** Zeile „AI usage“ in den Lauf-Details. Mehr als eine Zeile (Tabelle je Modell) nur nach Mockup (in E50a).
+- **Editor:** Zeile „AI usage“ in den Lauf-Details, aufklappbar zur Tabelle je Connection und Modell (E50, Mockup E50a).
 
 Prüfen: Summen über mehrere Aufrufe und Kind-Läufe; Rate-Limit mit steuerbarer Uhr im Test; Budget; Metriken in
 Golden-Ausgabe von `/metrics`.
@@ -977,7 +977,7 @@ machen. Heute zeigt das Formular Listen von Objekten wie `tools` nur als Hinweis
 | Verhältnis zur Ausführung | passt: Die Schleife liegt in der Action, der Graph sieht einen Schritt (S146) | Knoten, die nie im Ablauf laufen, mitten im Ablauf – erklärungsbedürftig |
 | Aufwand | Editor | Format, Prüfung, Engine, Editor |
 
-**Vorschlag: A.** B widerspricht dem Modell „ein Schritt“ und kostet ein neues Format für ein Problem, das A löst.
+**Entschieden (2026-12-22): A.** B widerspricht dem Modell „ein Schritt“ und kostet ein neues Format für ein Problem, das A löst.
 ADR 0012, Abschnitt 5 („später Link-Typ `tool`“) wird in der ADR „Agenten“ entsprechend präzisiert; B bleibt als Idee.
 
 Am Knoten (A):
@@ -1012,8 +1012,8 @@ Abschnitte im Panel (gleich für Action und Transform, wo die Felder es gibt):
 - Je Karte: `name` (Platzhalter: Name des Ziels), `description` (Platzhalter: Beschreibung des Ziels, Warnung ohne),
   `maxCalls`; Verschieben, Entfernen; Probleme an der Karte (wie Einträge von Listen, E14b).
 - **„What the model sees“** (aufklappbar): die Werkzeugliste, wie sie an das Modell geht (Name, Beschreibung,
-  Schema). Sie kommt vom Server aus der Prüfung (`POST /validate` liefert sie für Schritte vom Typ `ai.agent`), damit
-  Editor und Lauf dieselbe Abbildung nutzen. Wichtig zum Verbessern von Beschreibungen.
+  Schema). Sie kommt vom Server aus der Prüfung (`POST /validate` liefert sie für Schritte vom Typ `ai.agent`; entschieden
+  2026-12-22), damit Editor und Lauf dieselbe Abbildung nutzen. Wichtig zum Verbessern von Beschreibungen.
 
 **Form der Antwort** (`schema`), gemeinsam für `ai.chat` (Action und Transform) und `ai.agent`:
 
@@ -1049,13 +1049,13 @@ bisher, dazu Modell und Token im Kopf.
 
 #### 5. Mockup E50a
 
-Zustände unter `design/mockups/e50-ai.html` (hell und dunkel, PNG): `node` (Agent mit Chips, mit Hinweis, nach einem
+Entschieden 2026-12-22. Zustände unter `design/mockups/e50-ai.html` (hell und dunkel, PNG): `node` (Agent mit Chips, mit Hinweis, nach einem
 Lauf), `chat-form` (`ai.chat` mit „Fields“), `agent-form` (Werkzeuge: Workflow mit festem Wert, Composite action, MCP
 mit geladenen Tools, „What the model sees“ aufgeklappt), `transform` (`ai.chat` in einer Pipeline mit entstehenden
 Feldern), `trace` (Verlauf mit zwei Werkzeugaufrufen, einer gescheitert), `trace-error` (`maxSteps` erreicht), `usage`
 (Lauf mit Tabelle je Modell). B wird nur in einem Satz als verworfen genannt.
 
-#### 6. Umsetzung E50b, geteilt
+#### 6. Umsetzung E50b, geteilt (entschieden 2026-12-22)
 
 | Teil | Inhalt | Hängt ab von |
 |---|---|---|
@@ -1378,7 +1378,7 @@ Nummern vergibt der Maintainer bei der Abstimmung (AGENTS.md). Vorgeschlagene B�
 |---|---|---|
 | Modell-Anbieter und Sprachmodelle | Ü1–Ü9, Connection-Typ `ai` mit `api`, eigene Clients, `ai.chat`, Verbrauch | S140–S143, S147 |
 | MCP ([ADR 0036](adr/0036-mcp.md), Entwurf) | Auswahl der Tools (Trigger-Typ `mcp`), Typen, Client, keine Typen je Tool (Abkehr von ADR 0012 Abschnitt 4), HTTP zustandslos mit Token (OAuth später), Go-SDK (Vorschlag) | S53, S144, S145, S151 |
-| Agenten | Werkzeuge, Ablauf, Leitplanken, Darstellung (nach Mockup E50a) | S146, E50 |
+| Agenten | Werkzeuge, Ablauf, Leitplanken, Werkzeuge am Knoten statt Link-Typ `tool` (präzisiert ADR 0012 Abschnitt 5) | S146, E50 |
 | Warten auf Antwort | Status `waiting`, `core.approval`, `core.wait-for`, Verhältnis zu Resume | S149, #591, #475 |
 | Chat-Trigger und Gesprächsgedächtnis | Trigger-Typ `chat`, Protokoll, Speicher, Streaming | S150 |
 
@@ -1389,7 +1389,7 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
 1. **Sprachmodelle:** ADR → S140 → S141 → S143 → S142. Liefert den größten Nutzen allein (Klassifizieren,
    Extrahieren) und die Grundlage für alles Weitere.
 2. **MCP:** ADR → S53 → S144 → S145 → E51. S53 braucht nur Vorhandenes und kann parallel zu 1 laufen.
-3. **Agenten:** ADR → S146 → E50a → E50b. Braucht 1, für MCP-Werkzeuge auch S144.
+3. **Agenten:** ADR → S146 → E50a → E50b1 → E50b2 → E50b3. Braucht 1, für MCP-Werkzeuge auch S144.
 4. **RAG:** S147 → S148.
 5. **Freigaben:** gemeinsame ADR mit #591 → S149. Nötig, bevor Agenten mit Außenwirkung empfohlen werden.
 6. **Chat und Netz:** ADR → S150; S151. Neue Angriffsfläche im Netz, deshalb zuletzt.
@@ -1439,3 +1439,5 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   `approve` mit S149, Hinweis in `runnel validate`, Teilung S146a/S146b.
 - 2026-12-22: E50 konkretisiert: Werkzeuge als Chips am Knoten (A) vorgeschlagen, Formulare für `ai.chat` und
   `ai.agent`, Verlauf im Tab „Data“, Verbrauch im Lauf; Zustände des Mockups; Teilung E50b1–E50b3 vorgeschlagen.
+- 2026-12-22: Entschieden (Maintainer): Variante A, Werkzeugliste aus `POST /validate`, Mockup mit sieben Zuständen,
+  Teilung E50b1–E50b3.
