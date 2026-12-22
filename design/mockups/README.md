@@ -1,7 +1,7 @@
 # Mockups
 
 Entwürfe für Oberflächen, die vor der Umsetzung freigegeben werden ([Handbuch, Kap. 9](../README.md#9-mockups)).
-Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25, E44 und S129d); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
+Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25, E44, E54 und S129d); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
 zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entwurf).
 
 | Mockup | Schritt | Zustände | Status |
@@ -57,6 +57,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`s56b-mapping.html`](s56b-mapping.html) | S56b – Mapping und Executor im Pipeline-Canvas (ADR 0021): `core.run-pipeline` mit seiner Pipeline über dem Knoten und „Open“ (auch Doppelklick) in einem Tab, Panel mit Pipeline, Parametern und den Umbenennungen `input`/`output` mit Vorschlägen und den ausgehenden Feldern, Zähler nach dem Lauf auch der Transforms darin, geöffnete Pipeline mit Aufrufern und deren Feldern an `core.from-result`; Ausgänge `results`/`rows`/`main` des Executors als Beschriftung der Links und Auswahl im Link-Menü ([#481](https://github.com/runnelhq/runnel/issues/481)) | `canvas`, `open`, `run`, `inner`, `problems`, `executor`, `exlink` | freigegeben mit #820; `canvas` und `problems` umgesetzt mit S56c1, `run` und `inner` mit S56c2, `open` mit S56c3, `executor` und `exlink` mit S25c2 und S25d, für den Workflow-Executor (`outputs` statt `rows`) mit S25e2; vollständig umgesetzt |
 | [`s74d-after.html`](s74d-after.html) | S74d – Trigger nach einem anderen Lauf im Editor: Typ „After a run“ im Formular mit Auslöser, Status und Kette, Kreis als Fehler am Feld, „New → Trigger“, Läufe mit `after:<name>` in beide Richtungen verknüpft ([#728](https://github.com/runnelhq/runnel/issues/728), ADR 0035) | `form`, `cycle`, `new`, `runs`, `parent` | freigegeben mit #733; umgesetzt mit S74d |
 | [`e53-consistency.html`](e53-consistency.html) | E53 – Editor aus einer Hand: ✔/✖ statt ✓/✕, Schließen-Knöpfe in drei Größen (Dialog, Panel, Zeile) mit Symbol und Namen, ein Rahmen für alle Dialoge, „cannot“ statt „can’t“ ([#873](https://github.com/runnelhq/runnel/issues/873)) | `symbols`, `close`, `dialogs`, `wording` | freigegeben mit #874; umgesetzt mit E53 (Schließen-Knöpfe als `CloseButton` in `web/src/components/CloseButton.tsx`) |
+| [`e54-consistency-2.html`](e54-consistency-2.html) | E54 – Editor aus einer Hand, Teil 2: ein Aussehen für die vier Menüs, „Add“ mit Symbol, Symbol der Connection-Dateien, Bedingung eines Links in einer Zeile, ein Fokusring, Fehlermeldungen als „Could not …“ mit ✖, Kontrast von Nebentext (hell) und Statussymbolen (dunkel), Tastatur in Menüs, Baum, Listen und Dialogen ([#881](https://github.com/runnelhq/runnel/issues/881)) | `menus`, `details`, `focus`, `messages`, `contrast`, `keyboard` | zur Freigabe |
 
 ## Entscheidungen
 

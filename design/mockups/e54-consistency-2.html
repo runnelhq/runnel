@@ -1,0 +1,251 @@
+<!doctype html>
+<!--
+  Mockup E54 – The editor from one hand, part 2 (#881). After E53 (symbols, close buttons, dialogs,
+  wording) the second review found the remaining places where the same thing looks or behaves
+  differently. Each state shows them as they are today and as proposed (dashed).
+
+  - menus: the four menus (explorer, open files, canvas, link) look the same: at least 220 px,
+    hover and focus with accent (a chosen entry shows ✔ only), icon slot of 15 px, "Delete" red with a red icon, the pencil
+    as an icon, disabled at 45 %.
+  - details: "+ Add" with the plus icon, the icon of a connection file, the condition of a link
+    in one line, three close buttons left over from E53, dates always in English.
+  - focus: one ring: fields with border and 2 px at 25 %, everything else 2 px full.
+  - messages: "Could not <do>: <reason>", always with the symbol, always the same line.
+  - contrast: secondary text on muted areas and symbols on the state colours in dark mode.
+  - keyboard: how menus, tree, lists and dialogs react to the keyboard.
+  Builds on E11 (explorer), E35 (tabs), E16 (canvas menu), E6b/E22 (link menu), E7 (properties),
+  E53 (close buttons). Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                                                  (default light)
+    state = menus | details | focus | messages | contrast | keyboard      (default menus)
+    controls = 0                                        hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>one hand, part 2 – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+  .page { padding: var(--rn-space-6) var(--rn-space-8); display: flex; flex-direction: column; gap: var(--rn-space-4); }
+  h1 { margin: 0; font-size: var(--rn-text-lg); font-weight: 600; }
+  .lead { margin: 0; color: var(--muted-foreground); font-size: var(--rn-text-xs); max-width: 980px; }
+  .rows { display: grid; grid-template-columns: 200px 1fr 1fr; border: 1px solid var(--border); border-radius: var(--rn-radius-lg); overflow: hidden; }
+  .rows > div { padding: 10px 14px; border-bottom: 1px solid var(--border); min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .rows > :nth-last-child(-n+3) { border-bottom: 0; }
+  .rows .head { background: var(--muted); font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase;
+                letter-spacing: .06em; color: var(--muted-foreground); padding-top: 6px; padding-bottom: 6px; }
+  .rows .where { font-size: var(--rn-text-xs); color: var(--muted-foreground); background: var(--muted); border-right: 1px solid var(--border); }
+  .rows .today { border-right: 1px solid var(--border); }
+  .changed { outline: 2px dashed var(--primary); outline-offset: 1px; border-radius: var(--rn-radius-sm); }
+  .stage.changed { outline-offset: -3px; }
+  .note { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .mono { font-family: var(--rn-font-mono); }
+
+  .spec { font-family: var(--rn-font-mono); font-size: 10px; color: var(--muted-foreground); width: 100%; }
+  kbd { font: 10px/1.6 var(--rn-font-mono); padding: 0 5px; border: 1px solid var(--border); border-radius: var(--rn-radius-sm); background: var(--muted); }
+
+  /* fragments of the editor */
+  .menu { padding: 4px; border: 1px solid var(--border); border-radius: var(--rn-radius-lg); background: var(--popover);
+          color: var(--popover-foreground); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-sm); }
+  .menu .it { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border-radius: var(--rn-radius-sm); white-space: nowrap; }
+  .menu .ic { display: inline-flex; justify-content: center; width: 15px; color: var(--muted-foreground); }
+  .menu .ic svg { width: 15px; height: 15px; }
+  .menu .k { margin-left: auto; font-family: var(--rn-font-mono); font-size: 10px; color: var(--muted-foreground); }
+  .menu .on-muted { background: var(--muted); } .menu .on-accent { background: var(--accent); }
+  .menu .del { color: var(--destructive); } .menu .del.red .ic { color: var(--destructive); }
+  .menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
+  .menu .round { display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 10px; font-weight: 700; }
+  .add { display: inline-flex; align-items: center; gap: 6px; color: var(--primary); font-size: var(--rn-text-xs); font-weight: 500; }
+  .btn { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px solid var(--input); border-radius: var(--rn-radius-md);
+         background: var(--background); font-size: var(--rn-text-2xs); font-weight: 500; }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .tree { width: 230px; padding: 4px 8px; border-radius: var(--rn-radius-md); background: var(--sidebar); color: var(--sidebar-foreground); }
+  .tree div { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 4px; border-radius: var(--rn-radius-sm); }
+  .tree svg { color: var(--muted-foreground); }
+  .seg { display: flex; gap: 2px; width: 288px; padding: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .seg span { flex: 1; padding: 3px 6px; border-radius: var(--rn-radius-sm); text-align: center; font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .seg .on { background: var(--background); color: var(--foreground); box-shadow: var(--rn-shadow-sm); }
+  .seg.fit span { flex: auto; white-space: nowrap; }
+  .x { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: var(--rn-radius-sm); padding: 0; background: transparent; color: var(--muted-foreground); }
+  .x.hover { background: var(--muted); color: var(--foreground); }
+  .chipbar { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--card); font-size: var(--rn-text-xs); }
+  .field { display: flex; align-items: center; width: 200px; height: 30px; padding: 0 8px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-sm); }
+  .f2 { border-color: var(--ring); outline: 2px solid color-mix(in srgb, var(--ring) 25%, transparent); }
+  .f3 { border-color: var(--ring); outline: 3px solid color-mix(in srgb, var(--ring) 22%, transparent); }
+  .f0 { border-color: var(--ring); }
+  .r1 { box-shadow: 0 0 0 1px var(--ring); } .r2 { outline: 2px solid var(--ring); outline-offset: 0; }
+  .browser { outline: 1px solid var(--foreground); outline-offset: 0; }
+  .line { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 10px; border-radius: var(--rn-radius-md); background: var(--danger-soft); color: var(--destructive); font-size: var(--rn-text-xs); }
+  .line .end { margin-left: auto; flex: none; color: var(--muted-foreground); }
+  .line .s { flex: none; }
+  .plain { font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .area { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 12px; border-radius: var(--rn-radius-md); font-size: var(--rn-text-2xs); }
+  .bg-muted { background: var(--muted); } .bg-accent { background: var(--accent); } .bg-card { background: var(--card); border: 1px solid var(--border); }
+  .t-now { color: var(--muted-foreground); }
+  :root { --mock-secondary: var(--rn-tiefe-600); } [data-theme="dark"] { --mock-secondary: var(--rn-tiefe-400); }
+  .t-new { color: var(--mock-secondary); }
+  .node { position: relative; display: flex; align-items: center; gap: 8px; width: 150px; height: 46px; padding: 0 10px; border: 1px solid var(--node-border); border-radius: var(--rn-radius-lg); background: var(--node); font-size: var(--rn-text-sm); font-weight: 600; }
+  .node .tile { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--rn-radius-md); background: var(--rn-kategorie-dateien); color: var(--rn-tiefe-0); }
+  .mk { position: absolute; top: -9px; right: -9px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; font-weight: 700; }
+  .mk.ok { background: var(--status-success); } .mk.fail { background: var(--status-failed); } .mk.wait { background: var(--status-waiting); }
+  .white { color: var(--rn-tiefe-0); } .bgcol { color: var(--background); }
+  .kb { font-size: var(--rn-text-xs); }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E54</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="menus" href="#">menus</a> <a data-state="details" href="#">details</a> <a data-state="focus" href="#">focus</a>
+  <a data-state="messages" href="#">messages</a> <a data-state="contrast" href="#">contrast</a> <a data-state="keyboard" href="#">keyboard</a>
+</div>
+<div class="page">
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+  <div class="rows" id="rows"></div>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "menus";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.querySelectorAll("a[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("a[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+  const icon = (d, s = 16) => `<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px">${d}</svg>`;
+  const I = {
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    cut: '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8 16L18 4M16 16L6 4"/>',
+    move: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13.5 10.5L16 13l-2.5 2.5"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    db: '<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/>',
+    lines: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+    save: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>',
+  };
+  const mark = (html) => `<span class="changed">${html}</span>`;
+  const spec = (t) => `<span class="spec">${t}</span>`;
+  const rows = document.getElementById("rows");
+  const text = (title, lead) => { document.getElementById("title").textContent = title; document.getElementById("lead").textContent = lead; };
+  const head = (a = "Where", b = "Today", c = "Proposed") => rows.insertAdjacentHTML("beforeend", `<div class="head">${a}</div><div class="head today">${b}</div><div class="head">${c}</div>`);
+  const add = (where, today, proposed, step) => rows.insertAdjacentHTML("beforeend", `<div class="where"><span>${where}${step ? `<br><span class="spec">${step}</span>` : ""}</span></div><div class="today">${today}</div><div>${proposed}</div>`);
+
+  if (state === "menus") {
+    text("Menus: one look", "Four menus have four widths, two hover colours and two ways to show Delete. Proposed: at least 220 px (wider only when an entry needs it), hover and keyboard focus with accent, icons in a slot of 15 px, Delete red with a red icon, disabled at 45 %. A background always means “here”: a chosen entry shows ✔ only. Order, texts and shortcuts stay. The second entry is shown with hover.");
+    head();
+    const it = (ic, label, k = "", cls = "") => `<div class="it ${cls}"><span class="ic">${ic}</span>${label}<span class="k">${k}</span></div>`;
+    const menu = (w, items) => `<div class="menu" style="width:${w}px">${items.join("")}</div>`;
+    const hr = "<hr>";
+    const ex = (pen, hov, del) => [it(pen, "Rename", "F2"), it(icon(I.move), "Move to…", "", hov), it(icon(I.trash), "Delete", "", del), hr, it(icon(I.copy), "Copy path")];
+    add("Explorer", menu(236, ex('<span style="font-size:12px">✎</span>', "on-accent", "del")) + spec("236 px · hover accent · letter ✎ · Delete with a grey icon"),
+      menu(220, ex(mark(icon(I.pencil)), "on-accent", "del red").map(h => h.replace('<div class="it del red"><span class="ic">', '<div class="it del red"><span class="ic changed">'))) + spec("220 px · pencil icon · Delete with a red icon"), "E11");
+    const tabs = [it(icon(I.x), "Close"), it("", "Close others", "", "on-accent"), it(icon(I.save), "Close saved", "2 files"), hr, it(icon(I.copy), "Copy path")];
+    add("Open files", menu(232, tabs) + spec("232 px · hover accent"), menu(220, tabs) + spec("220 px"), "E35");
+    const cv = (hov) => [it(icon(I.cut), "Cut", "Ctrl+X"), it(icon(I.copy), "Copy", "Ctrl+C", hov), hr, it(icon(I.trash), "Delete", "Del", "del red")];
+    add("Canvas", menu(196, cv("on-muted")) + spec("196 px · hover muted · disabled 55 %"), mark(menu(220, cv("on-accent"))) + spec("220 px · hover accent · disabled 45 %"), "E16");
+    const lk = (hov, chosen) => {
+      const r = (c, s, l, k, cls = "") => `<div class="it ${cls}"><span class="round" style="color:var(${c})">${s}</span>${l}<span class="k">${k}</span></div>`;
+      return [r("--link-success", "✔", "Success", "✔", chosen), r("--link-failure", "✖", "Failure", "", hov), r("--link-always", "∞", "Always", ""), hr, it(icon(I.trash), "Delete link", "Del", "del red")];
+    };
+    add("Link", menu(252, lk("on-muted", "on-accent")) + spec("252 px · hover muted, chosen accent"), menu(252, lk("on-accent", "")) + spec("252 px stays (search inside) · hover accent, chosen ✔ only"), "E6b, E22");
+  }
+
+  if (state === "details") {
+    text("Details: Add, icons, condition, close, dates", "Places where one of several look-alikes went its own way. Proposed: what most places do already.");
+    head();
+    const plus = icon(I.plus, 13);
+    add("Add a parameter or an output", `<span class="add" style="gap:0">+ Add parameter</span>`, mark(`<span class="add">${plus}Add parameter</span>`) + spec("as “Add variable” and “Add secret” in the settings"), "E7c");
+    add("Add an entry (Params, Headers)", `<span class="add" style="gap:0">+ Add entry</span>`, mark(`<span class="add">${plus}Add entry</span>`), "E7");
+    add("Add a value to a list", `<span class="field" style="color:var(--muted-foreground)">+ Add value</span>`, mark(`<span class="field" style="color:var(--muted-foreground)">Add value</span>`) + spec("a field, not a button: placeholder without a plus"), "E7c");
+    add("Add a variable to an environment", `<span class="btn primary">+ Add to dev.environment.yaml</span>`, mark(`<span class="btn primary">${icon(I.plus, 12)}Add to dev.environment.yaml</span>`), "E18");
+    const tree = (ic) => `<div class="tree"><div>${icon(I.folder, 15)}connections</div><div style="padding-left:20px">${ic}erp-db</div><div>${icon(I.folder, 15)}environments</div><div style="padding-left:20px">${icon(I.lines, 15)}dev</div></div>`;
+    add("Connection file in explorer, tabs, search and recipes", tree(icon(I.file, 15)) + spec("the only kind of block with the icon of any file"), tree(mark(icon(I.db, 15))) + spec("the cylinder, as in “New → Connection”"), "S39b");
+    const seg = (cls) => `<div class="seg ${cls}"><span class="on">✔ Success</span><span>✖ Failure</span><span>∞ Always</span><span>ƒ Expr.</span></div>`;
+    add("Condition of a link<br><span class=\"spec\">narrow panel</span>", seg("").replace("✔ Success", "✔<br>Success"), mark(seg("fit")) + spec("options as wide as their text, one line"), "E7");
+    const cb = (t, b) => `<span class="chipbar">${t}${b}</span>`;
+    const glyph = `<span style="color:var(--muted-foreground)">×</span>`, xb = mark(`<button class="x hover">${icon(I.x, 12)}</button>`);
+    add("Close buttons left over<br><span class=\"spec\">preview on the canvas · note in the status bar · entry of a list</span>",
+      cb("Preview · 100 records", glyph) + cb("1 tab could not be reopened: file no longer exists", glyph), cb("Preview · 100 records", xb) + cb("1 tab could not be reopened: file no longer exists", xb) + spec("the small close button of E53, with hover"), "E53");
+    add("Next and last run of a trigger", `<span class="mono">Di., 22. Dez., 06:00</span>` + spec("language of the browser"), mark(`<span class="mono">Tue 22 Dec, 06:00</span>`) + spec("English, as all other dates in the editor"), "E20");
+  }
+
+  if (state === "focus") {
+    text("Focus: one ring", "Fields have rings of 2 and 3 px or only a border; buttons show the ring of the browser, which differs between Edge, Chrome and Firefox. Proposed: two rules. A field in which you type: border in the focus colour and 2 px at 25 %. Everything you press or choose: 2 px in the full focus colour, only with the keyboard.");
+    head();
+    add("Field in properties, dialogs, forms", `<span class="field f2">orders.csv</span>` + spec("border · 2 px, 25 %"), `<span class="field f2">orders.csv</span>` + spec("stays"));
+    add("Search in Help, value of a secret, setup of a template", `<span class="field f3">orders.csv</span>` + spec("border · 3 px, 20–25 %"), `<span class="field f2">orders.csv</span>` + spec("border · 2 px, 25 %"), "E15, S39f, E32");
+    add("Add a header or a field to a list", `<span class="field f0">Authorization</span>` + spec("border only"), `<span class="field f2">Authorization</span>` + spec("border · 2 px, 25 %"));
+    add("Buttons, tabs, segments, switches", `<span class="btn browser">Test connection</span>` + spec("ring of the browser"), `<span class="btn r2">Test connection</span>` + spec("2 px, focus colour"));
+    add("Rows: explorer", `<div class="tree"><div class="r2" style="outline-offset:0">${icon(I.file, 15)}orders</div></div>` + spec("2 px"), `<div class="tree"><div class="r2">${icon(I.file, 15)}orders</div></div>` + spec("stays"));
+    add("Rows: result of the search", `<div class="tree" style="background:none"><div class="r1 mono" style="font-size:12px">12 &nbsp; path: orders.csv</div></div>` + spec("1 px"), `<div class="tree" style="background:none"><div class="r2 mono" style="font-size:12px;outline-offset:-2px">12 &nbsp; path: orders.csv</div></div>` + spec("2 px, inside the row, so that lists do not cut it off"), "E28");
+    add("Splitter between panels, YAML and JSON editor", `<span class="plain">bar in the focus colour · line at the left</span>`, `<span class="plain">stays: a ring around a whole panel would be too loud</span>`, "E27, E9");
+  }
+
+  if (state === "messages") {
+    text("Messages: what failed, then why", "Error messages of the editor have three beginnings, sometimes no symbol, and are closed by a text or by ×. Proposed: “Could not …: reason” with ✖ in front, long texts aligned behind the symbol, closed with the small close button of E53.");
+    head();
+    const ln = (t, end = "") => `<div class="line">${t}${end ? `<span class="end">${end}</span>` : ""}</div>`;
+    const xb = `<button class="x hover" style="margin:-1px 0">${icon(I.x, 12)}</button>`;
+    const good = (t, end) => ln(`<span class="s">✖</span><span>${t}</span>`, end);
+    add("Below the file bar", ln("✖ Could not start the run: the server is not reachable", "Dismiss"), good("Could not start the run: the server is not reachable", mark(xb)), "E6a");
+    add("Trust a plugin", ln("✖ The plugin was not trusted: the files changed", "Dismiss"), good(`${mark("Could not trust the plugin")}: the files changed`, mark(xb)), "S52");
+    add("Remove the approval · check again", ln("✖ The approval was not removed: …") + ln("✖ The plugin was not checked again: …"), good(`${mark("Could not remove the approval")}: …`) + good(`${mark("Could not check the plugin again")}: …`), "S52");
+    add("Runs", ln("The runs cannot be loaded: the server is not reachable"), good(`${mark("Could not load the runs")}: the server is not reachable`), "E19");
+    add("Explorer: files not loaded", `<span class="plain">Could not load the project files: the server is not reachable</span>` + spec("grey, no symbol"), mark(good("Could not load the project files: the server is not reachable")), "E4");
+    add("What a file or place cannot do", `<span>This workflow cannot be shown as a graph</span>`, `<span>This workflow cannot be shown as a graph</span>` + spec("stays: “cannot” (E53) describes a state, “could not” an attempt that failed"), "E53");
+  }
+
+  if (state === "contrast") {
+    text("Contrast: readable on every area", "The handbook (3.4) promises 4.5 : 1 for all text. Two pairs miss it. Light: secondary text on muted and accent areas. Dark: white symbols on the bright state colours. Switch the theme to see both.");
+    head();
+    const area = (c, n, r) => `<div class="area bg-${n}"><span class="${c}">reads 120 records · updated 12 minutes ago</span><span class="${c} mono" style="font-size:10px">${n} · ${r}</span></div>`;
+    const L = theme === "light";
+    add("Secondary text<br><span class=\"spec\">hints, help below fields, table heads</span>",
+      area("t-now", "card", L ? "4.6 : 1" : "5.8 : 1") + area("t-now", "muted", L ? "4.3 : 1, too low" : "5.3 : 1") + area("t-now", "accent", L ? "4.3 : 1, too low" : "5.6 : 1") + spec(L ? "muted-foreground = tiefe 500" : "muted-foreground = tiefe 400"),
+      (L ? mark : (x) => x)(`<div style="width:100%;display:grid;gap:8px">${area("t-new", "card", L ? "6.8 : 1" : "5.8 : 1") + area("t-new", "muted", L ? "6.4 : 1" : "5.3 : 1") + area("t-new", "accent", L ? "6.3 : 1" : "5.6 : 1")}</div>`) + spec(L ? "muted-foreground = tiefe 600, one token" : "stays in dark mode"));
+    const node = (cls, s, c, n) => `<div class="node" style="margin:8px 14px 4px 0"><span class="tile">${icon(I.file, 16)}</span>${n}<span class="mk ${cls} ${c}">${s}</span></div>`;
+    const all = (c) => node("ok", "✔", c, "read") + node("fail", "✖", c, "write") + node("wait", "⧗", c, "wait");
+    add("Symbols on state colours<br><span class=\"spec\">canvas, explorer, tests, messages</span>",
+      all("white") + spec(L ? "white · ✔ 4.8 : 1 · ✖ 5.5 : 1" : "white · ✔ 2.2 : 1 · ✖ 2.9 : 1, too low"),
+      (L ? (x) => x : mark)(`<span style="display:flex;flex-wrap:wrap">${all("bgcol")}</span>`) + spec(L ? "stays in light mode" : "colour of the background (tiefe 950) · ✔ 8.3 : 1 · ✖ 6.4 : 1"));
+    add("White symbols on category tiles", `<span class="node"><span class="tile">${icon(I.file, 16)}</span>read</span>`, `<span class="node"><span class="tile">${icon(I.file, 16)}</span>read</span>` + spec("stays: the category colours are the same in both themes"));
+  }
+
+  if (state === "keyboard") {
+    text("Keyboard: the same keys everywhere", "Nothing new to see, but to feel: today some menus and lists react to the keyboard and others do not. The proposal follows the usual keys of Windows and of the ARIA patterns.");
+    head();
+    const k = (s) => s.split(" ").map((x) => `<kbd>${x}</kbd>`).join(" ");
+    const p = (h) => `<span class="kb">${h}</span>`;
+    add("Menus (explorer, open files, canvas, link)", p("First entry focused in two of four; the arrows do nothing; focus is lost after closing"),
+      p(`First entry focused · ${k("↑ ↓")} next entry, round the end · ${k("Home End")} first, last · ${k("Enter")} runs · ${k("Esc")} closes and returns the focus`));
+    add("Explorer tree", p("Tab through every file"), p(`One stop for Tab · ${k("↑ ↓")} next row · ${k("→")} opens a folder or enters it · ${k("←")} closes it or goes to its folder · ${k("Home End")} · ${k("Enter")} opens`), "E11");
+    add("List of runs", p(`${k("Enter")} only`), p(`${k("Enter")} and ${k("Space")}`), "E19");
+    add("Dialogs", p("Tab leaves the dialog for the page behind it"), p(`Tab and ${k("Shift+Tab")} stay in the dialog`), "E6a");
+    add("“Save as building block” and “New from template”", p(`${k("Enter")} in a field does nothing`), p(`${k("Enter")} in a field confirms when the button is enabled, ${k("Esc")} cancels, as in all other dialogs`), "E45, E32");
+    add("Names for screen readers", p("Some fields of the properties have no name"), p("Each field is named by its label"));
+  }
+</script>
+</body>
+</html>
