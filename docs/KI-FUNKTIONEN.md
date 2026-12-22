@@ -84,7 +84,7 @@ Dienst. Das ist gewollt, muss aber sichtbar sein:
 
 Jeder Aufruf eines Modells liefert `usage` (Token für Eingabe, Ausgabe, Cache) im Ergebnis, eine Log-Zeile
 (`claude-sonnet-… 1.8s, 2,104 in / 312 out tokens`) und Daten für die Summe je Lauf. Details:
-[S143](#s143-verbrauch-kosten-und-rate-limit).
+[S143](#s143-verbrauch-und-rate-limit).
 
 ### Ü5. Grenzen
 
@@ -154,7 +154,7 @@ Issue [#826](https://github.com/runnelhq/runnel/issues/826). ADR: „Modell-Anbi
 
 #### Braucht es Connections – und eigene je Anbieter?
 
-**Eine Connection ja.** Schlüssel stehen nach ADR 0022 nur in Connections; Grenzen, Budget und Preise (S143) gelten je
+**Eine Connection ja.** Schlüssel stehen nach ADR 0022 nur in Connections; Grenzen und Budget (S143) gelten je
 Connection über alle Schritte und Läufe; „Test connection“ braucht ein Ziel; und viele Schritte teilen sich einen
 Anbieter. Ein Feld `apiKey` in jeder Action würde all das zerstreuen.
 
@@ -239,7 +239,7 @@ with:
 | `headers` | zusätzliche Header, Werte auch `${secret:…}` (z. B. `api-key` für Azure, Header eines Gateways) |
 | `model` | Standardmodell; optional |
 | `timeout` | je Anfrage, Standard 2m |
-| `maxRequestsPerMinute`, `maxTokensPerMinute`, `maxTokensPerRun`, `currency`, `prices` | S143 |
+| `maxRequestsPerMinute`, `maxTokensPerMinute`, `maxTokensPerRun` | S143 |
 
 Festlegungen und Vorschläge:
 
@@ -312,7 +312,7 @@ Ergebnis `result.output`:
 | `json` | mit `schema`: die geprüfte Antwort als Objekt |
 | `model` | tatsächlich genutztes Modell |
 | `stopReason` | `end`, `maxTokens`, `refusal` |
-| `usage` | `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens`; mit Preisen `cost` (S143) |
+| `usage` | `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens` (S143) |
 
 - **Fehler:** Anbieter nicht erreichbar oder Anmeldung abgelehnt; `stopReason: maxTokens` **mit** `schema` (die
   Antwort ist dann unvollständig); Antwort verletzt das Schema (`answer does not match schema: urgent is missing`);
@@ -370,7 +370,7 @@ Issue [#828](https://github.com/runnelhq/runnel/issues/828).
 Prüfen: Beispiel-Pipeline (Bewertungen aus CSV klassifizieren → CSV); Tests mit Testdouble für Felder aus dem Schema,
 Fehler-Link, Budget; Benchmark je Datensatz gegen ein lokales Testdouble (Mehraufwand von Runnel ohne Netzzeit).
 
-### S143: Verbrauch, Kosten und Rate-Limit
+### S143: Verbrauch und Rate-Limit
 
 Issue [#829](https://github.com/runnelhq/runnel/issues/829).
 
@@ -383,21 +383,19 @@ with:
   maxRequestsPerMinute: 50
   maxTokensPerMinute: 200000
   maxTokensPerRun: 2000000
-  currency: USD
-  prices:                            # je 1 Mio. Token; Runnel bringt keine Preise mit
-    claude-sonnet-5-5: { input: 3.00, output: 15.00, cacheRead: 0.30 }
-    claude-haiku-5-5:  { input: 1.00, output: 5.00 }
 ```
 
 - **Erfassen:** Jeder Aufruf meldet `usage` an den Lauf. Die Summe je Lauf, gegliedert nach Connection und Modell
-  (`calls`, Token, `cost` falls Preise bekannt), steht in der Historie (Feld in `runs.data`, keine neue Tabelle) und
+  (`calls`, Token), steht in der Historie (Feld in `runs.data`, keine neue Tabelle) und
   damit in `runnel runs --json` und `GET /runs/{id}`. Kind-Läufe (Werkzeuge eines Agenten, `core.run-workflow`)
   zählen beim Kind und zusätzlich in der Summe des obersten Laufs (`usageTotal`).
 - **Metriken** (`/metrics`, S43b): `runnel_ai_requests_total{connection,model,status}`,
-  `runnel_ai_tokens_total{connection,model,kind="input|output|cache_read|cache_write"}`. Kosten nicht als Metrik
-  (Preise sind Konfiguration, nicht Messung).
-- **Preise** (entschieden 2026-12-22): Kein eingebauter Preiskatalog – Preise ändern sich und hängen am Vertrag. Ohne `prices` gibt es Token,
-  aber kein `cost`. Ein Modell ohne Eintrag in `prices` hat `cost` leer.
+  `runnel_ai_tokens_total{connection,model,kind="input|output|cache_read|cache_write"}`.
+- **Kosten in Geld nicht in 1.2** (entschieden 2026-12-22): Runnel erfasst Token, keine Beträge. Die Token je Lauf,
+  Modell und Connection reichen, um vor dem Ausrollen abzuschätzen, Modelle zu vergleichen, Ausreißer zu finden und
+  Verbrauch zuzuordnen – genau das kann die Abrechnung des Anbieters nicht, die nur je Schlüssel und Tag zählt. Beträge
+  bräuchten gepflegte Preise und zeigten bei veralteten falsche Werte. `prices`, `currency` und `cost` lassen sich
+  additiv ergänzen (Idee).
 - **Rate-Limit** (`maxRequestsPerMinute`, `maxTokensPerMinute`): gilt je Connection **im Prozess** (Server mit
   Triggern und Editor teilen es; ein separates `runnel run` hat ein eigenes). Ist die Grenze erreicht, **wartet** der
   Aufruf (Log: `waiting 12s for rate limit of connection claude`), höchstens bis zu seinem Zeitlimit. Token je Minute
@@ -1252,6 +1250,7 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
 - Text aus PDF und Word lesen (Quelle für RAG) – eigener Schritt außerhalb von KI.
 - Batch-APIs der Anbieter für große Datenmengen (S142).
 - Budget je Tag oder Monat über die Historie (S143).
+- Kosten in Geld: Preise je Modell in der Connection (`prices`, `currency`), `cost` in Ergebnis und Historie (S143).
 - Gehostetes Chat-Fenster für Endanwender (S150).
 - Pipelines und zusammengesetzte Actions als MCP-Tools (S53).
 - OAuth für den MCP-Server über HTTP (S151).
@@ -1279,3 +1278,4 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
   (`anthropic`, `openai`, `ollama`); Anbieter über `baseUrl`, Wechsel je Environment über Variablen.
 - 2026-12-22: Entschieden (Maintainer): Typ `ai`, eigene Clients (Ü1), kein Senden bei Secret im Prompt (Ü3),
   Prompt-Caching des System-Prompts bei Anthropic ohne Feld (S141), Preise nur aus der Connection (S143).
+- 2026-12-22: Kosten in Geld aus 1.2 genommen (Idee); S143 erfasst nur Token.
