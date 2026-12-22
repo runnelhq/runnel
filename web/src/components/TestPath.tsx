@@ -12,10 +12,10 @@ export interface PathStep {
 }
 
 const markerOf: Record<string, { symbol: string; bg: string; label: string }> = {
-  succeeded: { symbol: "✔", bg: "bg-status-success", label: "ran" },
-  failed: { symbol: "✖", bg: "bg-status-failed", label: "failed" },
-  skipped: { symbol: "–", bg: "bg-status-skipped", label: "skipped" },
-  mock: { symbol: "M", bg: "bg-primary", label: "mock" },
+  succeeded: { symbol: "✔", bg: "bg-status-success text-background", label: "ran" },
+  failed: { symbol: "✖", bg: "bg-status-failed text-background", label: "failed" },
+  skipped: { symbol: "–", bg: "bg-status-skipped text-tiefe-0", label: "skipped" },
+  mock: { symbol: "M", bg: "bg-primary text-primary-foreground", label: "mock" },
 };
 
 const scale = 0.82;
@@ -60,7 +60,7 @@ export function TestPath(props: { graph: Workflow; steps: Record<string, PathSte
       <div className="absolute top-2 right-2.5 flex gap-3 text-[10px] text-muted-foreground">
         {(["succeeded", "skipped", "mock"] as const).map((k) => (
           <span key={k} className="inline-flex items-center gap-1">
-            <i className={`inline-grid size-3.25 place-items-center rounded-full text-[8px] font-bold text-tiefe-0 not-italic ${markerOf[k].bg}`}>{markerOf[k].symbol}</i>
+            <i className={`inline-grid size-3.25 place-items-center rounded-full text-[8px] font-bold not-italic ${markerOf[k].bg}`}>{markerOf[k].symbol}</i>
             {markerOf[k].label}
           </span>
         ))}
@@ -116,7 +116,7 @@ export function TestPath(props: { graph: Workflow; steps: Record<string, PathSte
                 <span className="block truncate font-mono text-2xs text-muted-foreground">{a.type}</span>
               </span>
               {marker && (
-                <span title={marker.label} className={`absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-2xs font-bold text-tiefe-0 shadow-sm ${marker.bg}`}>
+                <span title={marker.label} className={`absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-2xs font-bold shadow-sm ${marker.bg}`}>
                   {marker.symbol}
                 </span>
               )}

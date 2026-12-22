@@ -3,6 +3,7 @@ import { tileColor, type Descriptor } from "../../catalog";
 import { namedOutputs, type ExecutorOutput } from "../../mapping";
 import type { LinkKind } from "../../workflow";
 import { ActionIcon, SearchIcon, TrashIcon } from "../Icons";
+import { Menu, MenuItem, menuItemClass, MenuLine } from "../Menu";
 import type { LinkEdgeData } from "../LinkEdge";
 import { linkColors, linkSymbols, type SettableKind } from "../LinkKinds";
 
@@ -32,10 +33,10 @@ export function LinkMenu(props: { data: LinkEdgeData; kind: LinkKind; info: bool
   // From an executor, the outputs take the place of "Data" (mockup S56b, state exlink).
   const kinds = pipeline ? pipelineKinds.filter(([k]) => (k !== "info" || data.infoTarget || info) && !(k === "data" && data.executor)) : workflowKinds;
   return (
-    <div
-      role="menu"
-      aria-label="Link"
-      className="nodrag nopan pointer-events-auto absolute z-10 w-63 rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+    <Menu
+      label="Link"
+      onClose={() => data.onCloseMenu?.()}
+      className="nodrag nopan pointer-events-auto absolute z-10 w-63 [&>[role=menuitem]>span:first-child]:w-4.5"
       style={{ transform: `translate(-50%, 0) translate(${x}px, ${y + 16}px)` }}
     >
       {data.executor && <OutputItems data={data} kind={kind} />}
@@ -46,7 +47,7 @@ export function LinkMenu(props: { data: LinkEdgeData; kind: LinkKind; info: bool
           role="menuitemradio"
           aria-checked={kind === k}
           onClick={() => data.onKind?.(k)}
-          className="flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left hover:bg-muted aria-checked:bg-accent aria-checked:text-accent-foreground"
+          className={menuItemClass}
         >
           <span
             className={"grid size-4.5 place-items-center rounded-full border-[1.5px] border-current bg-card text-[10px] font-bold" + (k === "info" ? " border-dotted" : "")}
@@ -59,19 +60,10 @@ export function LinkMenu(props: { data: LinkEdgeData; kind: LinkKind; info: bool
           {key && <span className={(kind === k ? "ml-2" : "ml-auto") + " font-mono text-[10px] text-muted-foreground"}>{key}</span>}
         </button>
       ))}
-      <hr className="mx-0 my-1 border-0 border-t border-border" />
+      <MenuLine />
       {data.insertable && data.onInsert && <InsertStep types={data.insertable} pipeline={pipeline} onInsert={data.onInsert} />}
-      <button
-        type="button"
-        role="menuitem"
-        onClick={data.onDelete}
-        className="flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left text-destructive hover:bg-muted"
-      >
-        <TrashIcon width={14} height={14} />
-        Delete link
-        <span className="ml-auto font-mono text-[10px] text-muted-foreground">Del</span>
-      </button>
-    </div>
+      <MenuItem label="Delete link" icon={<TrashIcon />} hint="Del" danger onClick={data.onDelete} />
+    </Menu>
   );
 }
 
@@ -89,7 +81,7 @@ function OutputItems(props: { data: LinkEdgeData; kind: LinkKind }) {
             role="menuitemradio"
             aria-checked={on}
             onClick={() => data.onOutput?.(o)}
-            className="flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left hover:bg-muted aria-checked:bg-accent aria-checked:text-accent-foreground"
+            className={menuItemClass}
           >
             <span className="grid size-4.5 place-items-center rounded-full border-[1.5px] border-current bg-card text-[10px] font-bold" style={{ color: linkColors.data }}>
               →
@@ -99,7 +91,7 @@ function OutputItems(props: { data: LinkEdgeData; kind: LinkKind }) {
           </button>
         );
       })}
-      <hr className="mx-0 my-1 border-0 border-t border-border" />
+      <MenuLine />
     </>
   );
 }
@@ -135,10 +127,7 @@ function InsertStep(props: { types: Descriptor[]; pipeline: boolean; onInsert: (
         role="menuitem"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className={
-          "flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 px-2 text-left hover:bg-muted " +
-          (open ? "bg-accent font-medium text-accent-foreground" : "bg-transparent")
-        }
+        className={menuItemClass + (open ? " font-medium" : "")}
       >
         <span aria-hidden className="grid size-4.5 place-items-center text-muted-foreground">
           ⊕

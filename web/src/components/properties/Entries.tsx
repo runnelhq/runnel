@@ -1,6 +1,6 @@
 import { useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { entryNamePattern, valueTypes, type EntryEdit, type Output, type Parameter, type Problem } from "../../workflow";
-import { ArrowDownIcon, ArrowUpIcon, ChevronIcon, TrashIcon } from "../Icons";
+import { ArrowDownIcon, ArrowUpIcon, ChevronIcon, PlusIcon, TrashIcon } from "../Icons";
 import type { ExprContext } from "../../expressions";
 import type { PropertiesProps } from "./types";
 import { Check, Field, inputClass, ProblemList, problemsAt, ReadOnly, Section, TextInput } from "./controls";
@@ -43,7 +43,7 @@ export interface EntryRowContext {
 
 /**
  * The parameters (workflows and pipelines) or outputs (workflows) as rows; a click opens
- * a row as a form (mockup design/mockups/e7c-parameters.html). "+ Add" appends an entry
+ * a row as a form (mockup design/mockups/e7c-parameters.html). "Add" appends an entry
  * whose name is selected for typing, ↑/↓ change the order, Delete removes it (with Undo).
  */
 export function EntrySection(props: PropertiesProps & { list: "parameters" | "outputs"; ctx: ExprContext; defaultOpen?: boolean }) {
@@ -133,9 +133,10 @@ export function EntryList<T>(props: {
           <button
             type="button"
             onClick={add}
-            className="mx-4 mb-3 cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-primary"
+            className="mx-4 mb-3 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs font-medium text-primary"
           >
-            + Add {spec.noun}
+            <PlusIcon width={13} height={13} />
+            Add {spec.noun}
           </button>
         )}
       </div>
@@ -459,7 +460,7 @@ export function ChipsField(props: {
             id={p.id}
             aria-labelledby={p.labelId}
             value={text}
-            placeholder="+ Add value"
+            placeholder="Add value"
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") add();

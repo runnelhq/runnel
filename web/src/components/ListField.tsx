@@ -130,7 +130,7 @@ function Chips(props: {
             add();
             setAdding(false);
           }}
-          className="h-5.5 w-28 rounded-full border border-ring bg-background px-2 font-mono text-xs text-foreground outline-none"
+          className="h-5.5 w-28 rounded-full border border-ring bg-background px-2 font-mono text-xs text-foreground focus-field"
         />
         )
       ) : (
@@ -620,7 +620,7 @@ function FieldCombo(props: {
         }}
         onBlur={() => commit(text.trim())}
         className={
-          "w-full min-w-0 rounded-md border border-input bg-background px-1.5 font-mono text-xs text-foreground outline-none focus:border-ring " +
+          "w-full min-w-0 rounded-md border border-input bg-background px-1.5 font-mono text-xs text-foreground focus-field " +
           (props.compact ? "h-6.5" : "h-7.5")
         }
       />

@@ -7,7 +7,7 @@ import { Dialog } from "./Dialog";
 import { PlayIcon } from "./Icons";
 
 const inputClass =
-  "block w-full min-h-7.5 rounded-md border border-input bg-background px-2 text-sm text-foreground outline-none focus:border-ring focus:outline-2 focus:outline-ring/25";
+  "block w-full min-h-7.5 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-field";
 
 /**
  * Environment and parameters of a run (mockup E8, state "run"). The values are

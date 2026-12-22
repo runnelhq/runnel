@@ -82,7 +82,7 @@ export function NewConnectionDialog(props: {
           }}
           onKeyDown={(e) => e.key === "Enter" && void create()}
           aria-invalid={!!problem}
-          className="block h-7.5 w-full rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:outline-2 focus:outline-ring/25"
+          className="block h-7.5 w-full rounded-md border border-input bg-background px-2 font-mono text-xs focus-field"
         />
         <div className={"mt-1 mb-3 text-2xs " + (problem ? "text-destructive" : "text-muted-foreground")}>
           {problem ? `✖ ${problem}` : <>Creates <span className="font-mono">{path}</span></>}
@@ -101,7 +101,7 @@ export function NewConnectionDialog(props: {
       </div>
       {help &&
         createPortal(
-          <div className="fixed inset-y-0 right-0 z-[60] flex shadow-lg">
+          <div data-beside-dialog className="fixed inset-y-0 right-0 z-[60] flex shadow-lg">
             <HelpPanel target={{ ...help, back: false }} onOpen={(t, kind) => setHelp({ type: t, kind })} onClose={() => setHelp(null)} />
           </div>,
           document.body,

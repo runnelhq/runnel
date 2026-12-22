@@ -17,7 +17,7 @@ const field = (content: string, name: string) => new RegExp(`^${name}:\\s*["']?(
  * The right column of the dialog (mockup E32b): the name with the server's check, then
  * what the template needs – variables, secrets, connections, triggers and programs.
  */
-export function TemplateSetup(props: { template: TemplateDetail; name: string; onName: (name: string) => void; check: NameCheck | null }) {
+export function TemplateSetup(props: { template: TemplateDetail; name: string; onName: (name: string) => void; check: NameCheck | null; onEnter: () => void }) {
   const { template: t, name, check } = props;
   const conflicts = check?.state === "done" ? (check.result.conflicts ?? []) : [];
   const bad = check?.state === "invalid" || conflicts.length > 0 || check?.state === "error";
@@ -38,7 +38,7 @@ export function TemplateSetup(props: { template: TemplateDetail; name: string; o
         <div
           className={
             "flex min-h-7.5 items-center gap-1.5 rounded-md border bg-background px-2.25 py-1 " +
-            (bad ? "border-destructive outline-3 outline-destructive/20" : "border-input focus-within:border-ring focus-within:outline-3 focus-within:outline-ring/22")
+            (bad ? "border-destructive outline-2 outline-danger-soft" : "border-input focus-within:border-ring focus-within:outline-2 focus-within:outline-ring/25")
           }
         >
           <input
@@ -48,19 +48,20 @@ export function TemplateSetup(props: { template: TemplateDetail; name: string; o
             autoComplete="off"
             aria-invalid={bad || undefined}
             onChange={(e) => props.onName(e.target.value.trim())}
+            onKeyDown={(e) => e.key === "Enter" && props.onEnter()}
             className="min-w-0 flex-1 border-0 bg-transparent p-0 font-mono text-xs outline-none"
           />
           {check?.state === "done" && conflicts.length === 0 && <span className="ml-auto text-2xs font-semibold text-success">✔ free</span>}
         </div>
         {check?.state === "invalid" ? (
           <div className="mt-0.75 text-2xs text-destructive">
-            {name === "" ? "Enter a name." : "Use lower-case letters, digits and single dashes, starting with a letter, at most 40 characters."}
+            ✖ {name === "" ? "Enter a name." : "Use lower-case letters, digits and single dashes, starting with a letter, at most 40 characters."}
           </div>
         ) : check?.state === "error" ? (
-          <div className="mt-0.75 text-2xs text-destructive">{check.message}</div>
+          <div className="mt-0.75 text-2xs text-destructive">✖ {check.message}</div>
         ) : conflicts.length > 0 ? (
           <>
-            <div className="mt-0.75 text-2xs text-destructive">This name is taken in the project:</div>
+            <div className="mt-0.75 text-2xs text-destructive">✖ This name is taken in the project:</div>
             <ul className="m-0 mt-1 list-none p-0 text-2xs" data-testid="template-conflicts">
               {conflicts.map((c) => (
                 <li key={c.path + c.message} className="flex gap-1.5 py-0.5">

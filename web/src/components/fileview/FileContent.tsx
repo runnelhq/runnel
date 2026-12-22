@@ -54,7 +54,7 @@ function FileForm({ fv, text }: { fv: FileViewParts; text: string }) {
         serviceApprovals={plugin.plugins.info?.serviceApprovals ?? false}
         canTrust={plugin.plugins.info?.canTrust ?? true}
         onTrust={() => plugin.setTrusting("dialog")}
-        onRetry={() => info && void plugin.pluginAction(() => reloadPlugin(info.name), "The plugin was not checked again")}
+        onRetry={() => info && void plugin.pluginAction(() => reloadPlugin(info.name), "Could not check the plugin again")}
         onOpenFile={openFile}
       />
     );

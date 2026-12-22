@@ -6,6 +6,8 @@ import { useConnections } from "../../reference";
 import { blockLabel, blocksOf, useProjectFiles } from "../../files";
 import { runsPipeline, workflowExecutorType } from "../../mapping";
 import { requestHelp } from "../../help";
+import { CloseButton } from "../CloseButton";
+import { PlusIcon } from "../Icons";
 import { SecretInput } from "../SecretField";
 import { ExpressionInput, ScriptInput } from "../lazy";
 import type { ScriptContext } from "../ScriptInput";
@@ -304,7 +306,7 @@ export function useDeclaredParameters(action: Action): string | undefined {
 
 /**
  * A mapping of names to values, e.g. the parameters given to a sub-workflow: one row per
- * entry with the name and the value (with expressions), × removes, "+ Add" adds a row.
+ * entry with the name and the value (with expressions), × removes, "Add" adds a row.
  * The whole mapping is written when a row is changed.
  */
 function KeyValueField(props: {
@@ -369,23 +371,22 @@ function KeyValueField(props: {
                 testId={`map-value-${i}`}
                 onCommit={(v) => commit(rows.map((r, j) => (j === i ? { ...r, value: v } : r)))}
               />
-              <button
-                type="button"
+              <CloseButton
+                size="row"
                 title="Remove"
-                aria-label={`Remove ${row.key || `row ${i + 1}`}`}
+                label={`Remove ${row.key || `row ${i + 1}`}`}
+                className="mt-1.25 justify-self-center"
                 onClick={() => commit(rows.filter((_, j) => j !== i))}
-                className="grid h-7.5 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                ×
-              </button>
+              />
             </div>
           ))}
           <button
             type="button"
             onClick={() => setRows([...rows, { key: "", value: "" }])}
-            className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-primary"
+            className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs font-medium text-primary"
           >
-            + Add {props.label === "Params" ? "parameter" : "entry"}
+            <PlusIcon width={13} height={13} />
+            Add {props.label === "Params" ? "parameter" : "entry"}
           </button>
         </div>
       )}

@@ -58,7 +58,7 @@ export function StartPage(props: { status: ProjectStatus; onCreated: (created: s
             }}
             aria-invalid={!!error}
             aria-describedby="new-project-hint"
-            className="block h-7.5 w-full rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:outline-2 focus:outline-ring/25 aria-invalid:border-destructive"
+            className="block h-7.5 w-full rounded-md border border-input bg-background px-2 font-mono text-xs focus-field aria-invalid:border-destructive"
           />
           <div id="new-project-hint" role={error ? "alert" : undefined} className={"mt-1 mb-3 text-2xs " + (error ? "text-destructive" : "text-muted-foreground")}>
             {error ? (

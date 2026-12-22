@@ -1,3 +1,4 @@
+import { useState, type KeyboardEvent } from "react";
 import { newKinds, projectFile, type Entry } from "../files";
 import type { CreatedTemplate } from "../templates";
 import { runTests } from "../tests";
@@ -5,7 +6,7 @@ import { ContextMenu } from "./explorer/ContextMenu";
 import { ExplorerDialogs } from "./explorer/ExplorerDialogs";
 import { ExplorerHeader } from "./explorer/ExplorerHeader";
 import { NameRow, Node } from "./explorer/Node";
-import { useFolders } from "./explorer/tree";
+import { treeKey, useFolders, visibleRows } from "./explorer/tree";
 import { useDrag } from "./explorer/useDrag";
 import { useFileActions } from "./explorer/useFileActions";
 import { useTreeInfo } from "./explorer/useTreeInfo";
@@ -57,6 +58,23 @@ export function Explorer(props: {
   const { menu, setMenu, openMenu, editing, setEditing, typed, problem, setProblem, exists, submit, startCreate, startRename } = actions;
   const { drag, dragHandlers } = useDrag({ changes, exists, hasUnsaved: actions.hasUnsaved, setProblem, startMove: actions.startMove });
 
+  // Tab stops once at the tree (mockup E54): at the row last focused, else the open file, else the first.
+  const [lastRow, setLastRow] = useState<string | null>(null);
+  const rows = visibleRows(props.tree?.children ?? [], folders.isOpen);
+  const shown = (path: string | null) => (rows.some((r) => r.entry.path === path) ? path : null);
+  const tabStop = shown(lastRow) ?? shown(props.selected) ?? rows[0]?.entry.path ?? null;
+  const rowOf = (target: EventTarget) => (target instanceof Element ? target.closest<HTMLElement>("[data-row]") : null);
+  const onKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
+    const path = rowOf(e.target)?.dataset.row;
+    if (path === undefined || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    const move = treeKey(e.key, path, rows, folders.isOpen);
+    if (!move) return;
+    e.preventDefault();
+    if (move === "stay") return;
+    if ("open" in move) return folders.setOpen(path, move.open);
+    e.currentTarget.querySelector<HTMLElement>(`[data-row="${CSS.escape(move.go)}"]`)?.focus();
+  };
+
   const creatingAt = editing && "create" in editing ? editing.dir : null;
   const nameRow = editing && "create" in editing && (
     <NameRow
@@ -86,16 +104,24 @@ export function Explorer(props: {
         onCollapse={() => folders.collapseAll((props.tree?.children ?? []).filter((e) => e.type === "dir").map((e) => e.path))}
         onReload={props.onReload}
       />
-      {props.error && <p className="m-0 px-4 text-xs text-muted-foreground">{props.error}</p>}
+      {props.error && (
+        <p role="alert" className="mx-2 mt-0 mb-1 flex gap-2 rounded-sm bg-danger-soft px-2 py-1 text-2xs text-destructive">
+          <span>✖</span>
+          <span className="min-w-0 break-words">{props.error}</span>
+        </p>
+      )}
       {problem && (
         <p role="alert" className="mx-2 mt-0 mb-1 flex gap-2 rounded-sm bg-danger-soft px-2 py-1 text-2xs text-destructive">
-          ✖ {problem}
+          <span>✖</span>
+          <span className="min-w-0 break-words">{problem}</span>
           <CloseButton size="row" label="Dismiss" className="ml-auto" onClick={() => setProblem(null)} />
         </p>
       )}
       <ul
         role="tree"
         aria-label="Project files"
+        onFocus={(e) => setLastRow(rowOf(e.target)?.dataset.row ?? null)}
+        onKeyDown={onKeyDown}
         className={"m-0 min-h-10 list-none overflow-auto rounded-sm px-2 pb-2 " + (drag?.over === "" ? "outline-1 outline-ring outline-dashed -outline-offset-1" : "")}
         onDragOver={(e) => dragHandlers?.onOver("", e)}
         onDrop={(e) => dragHandlers?.onDrop("", e)}
@@ -107,6 +133,7 @@ export function Explorer(props: {
             entry={e}
             depth={0}
             selected={props.selected}
+            tabStop={tabStop}
             onOpen={props.onOpen}
             menuOpen={menu?.entry?.path}
             onMenu={openMenu}

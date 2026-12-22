@@ -111,7 +111,7 @@ test("a composite action opens on the canvas with its head in the panel", async 
   const fields = head.getByRole("list", { name: "Fields under with:" });
   await expect(fields.getByTestId("with-0")).toContainText("name");
   await expect(fields.getByTestId("with-0")).toContainText("string · required");
-  await head.getByRole("button", { name: "+ Add field" }).click();
+  await head.getByRole("button", { name: "Add field" }).click();
   const added = fields.getByTestId("with-1");
   await expect(added.getByLabel("Name")).toBeFocused();
   await added.getByLabel("Name").fill("times");
@@ -124,7 +124,7 @@ test("a composite action opens on the canvas with its head in the panel", async 
 
   // An output with an expression as its value.
   await head.getByRole("button", { name: /^Outputs/ }).click();
-  await head.getByRole("button", { name: "+ Add output" }).click();
+  await head.getByRole("button", { name: "Add output" }).click();
   await expect(head.getByTestId("outputs-0").getByLabel("Name")).toHaveValue("output_1");
 
   // A step from the palette goes into the content.

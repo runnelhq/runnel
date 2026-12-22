@@ -52,8 +52,8 @@ function PluginButtons({ fv }: { fv: FileViewParts }) {
       info={info}
       canTrust={plugin.plugins.info?.canTrust ?? true}
       onTrust={() => plugin.setTrusting("dialog")}
-      onUntrust={() => void plugin.pluginAction(() => untrustPlugin(info.name), "The approval was not removed")}
-      onRetry={() => void plugin.pluginAction(() => reloadPlugin(info.name), "The plugin was not checked again")}
+      onUntrust={() => void plugin.pluginAction(() => untrustPlugin(info.name), "Could not remove the approval")}
+      onRetry={() => void plugin.pluginAction(() => reloadPlugin(info.name), "Could not check the plugin again")}
     />
   );
 }

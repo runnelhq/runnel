@@ -42,8 +42,8 @@ export function SecretInput(props: { id: string; invalid: boolean; value: string
           }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           className={
-            "block min-h-7.5 w-full rounded-md border bg-background px-2 font-mono text-xs outline-none focus:outline-2 " +
-            (plain ? "border-warning focus:outline-warning/25" : "border-input focus:border-ring focus:outline-ring/25")
+            "block min-h-7.5 w-full rounded-md border bg-background px-2 font-mono text-xs " +
+            (plain ? "focus-field-warning border-warning" : "focus-field border-input")
           }
         />
         {plain && (
@@ -479,7 +479,7 @@ function SetSecretDialog(props: { env: string; secret: SecretInfo; replace: bool
             e.preventDefault();
             edit(value + e.clipboardData.getData("text/plain"), true);
           }}
-          className="flex h-7.5 cursor-text items-center gap-1.5 overflow-hidden rounded-md border border-input bg-background px-2 font-mono text-xs outline-none focus:border-ring focus:outline-[3px] focus:outline-ring/22"
+          className="flex h-7.5 cursor-text items-center gap-1.5 overflow-hidden rounded-md border border-input bg-background px-2 font-mono text-xs focus-field"
         >
           <span className="tracking-[2px] whitespace-nowrap">{"•".repeat(Math.min(length, 48))}</span>
         </div>

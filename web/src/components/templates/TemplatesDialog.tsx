@@ -133,7 +133,7 @@ export function TemplatesDialog(props: {
     } else if (template) {
       // An invalid name is not filled in: the preview shows {name}.
       middle = <TemplatePreview key={template.id} template={template} name={validTemplateName(name) ? name : "{name}"} check={result} exists={props.exists} />;
-      right = <TemplateSetup template={template} name={name} onName={setName} check={check} />;
+      right = <TemplateSetup template={template} name={name} onName={setName} check={check} onEnter={() => ready && void create()} />;
     } else if (loaded) {
       middle = <Empty icon={<TemplateIcon width={20} height={20} />} title="Loading the template…" />;
     }

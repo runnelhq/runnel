@@ -142,12 +142,35 @@
   pre {
     font-family: var(--rn-font-mono);
   }
+  /* One focus ring for everything one presses or chooses, with the keyboard only (mockup E54);
+     rows, tabs and entries of lists show it inside, so that their list does not cut it off. */
+  :where(button, a, summary, input[type="checkbox"], input[type="radio"], [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+  }
+  :where([role="tab"], [role="row"], [role="option"], [role="treeitem"]):focus-visible {
+    outline-offset: -2px;
+  }
   /* The open list of a select: selects with a transparent background (filters) would show
      it light on light in the dark scheme on Windows; it takes the colours of a popover. */
   select option,
   select optgroup {
     background-color: var(--popover);
     color: var(--popover-foreground);
+  }
+}
+
+/* A field with the focus (mockup E54): border in the focus colour and a soft ring of 2 px. */
+@utility focus-field {
+  outline: none;
+  &:focus {
+    border-color: var(--ring);
+    outline: 2px solid color-mix(in srgb, var(--ring) 25%, transparent);
+  }
+}
+@utility focus-field-warning {
+  outline: none;
+  &:focus {
+    outline: 2px solid color-mix(in srgb, var(--warning) 25%, transparent);
   }
 }
 

@@ -44,6 +44,7 @@ export function RetryFields(props: { action: Action; problems: Problem[]; onSet:
             />
             <TextInput
               id={`${p.id}-backoff`}
+              name="Backoff"
               invalid={p.invalid}
               mono
               value={retry?.backoff ?? ""}

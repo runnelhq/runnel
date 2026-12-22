@@ -104,10 +104,10 @@ export function Field(props: {
 }
 
 export const inputClass = (invalid: boolean, mono?: boolean, variable?: boolean) =>
-  "block w-full min-h-7.5 rounded-md border bg-background px-2 outline-none focus:outline-2 " +
+  "block w-full min-h-7.5 rounded-md border bg-background px-2 " +
   (variable ? "text-expression " : "text-foreground ") +
   (mono ? "font-mono text-xs " : "text-sm ") +
-  (invalid ? "border-destructive outline-2 outline-danger-soft" : "border-input focus:border-ring focus:outline-ring/25") +
+  (invalid ? "border-destructive outline-2 outline-danger-soft" : "focus-field border-input") +
   " disabled:bg-muted disabled:text-muted-foreground";
 
 /**
@@ -118,6 +118,8 @@ export const inputClass = (invalid: boolean, mono?: boolean, variable?: boolean)
 export function TextInput(props: {
   id: string;
   labelId?: string;
+  /** The name for screen readers of a field without a label, e.g. in a table. */
+  name?: string;
   invalid: boolean;
   value: string;
   placeholder?: string;
@@ -161,6 +163,8 @@ export function TextInput(props: {
   const variable = /^\$\{[^}]+\}$/.test(text.trim());
   const common = {
     id: props.id,
+    "aria-labelledby": props.labelId,
+    "aria-label": props.name,
     value: text,
     placeholder: props.placeholder,
     "aria-invalid": props.invalid,

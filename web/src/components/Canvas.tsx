@@ -289,6 +289,7 @@ function Graph(props: CanvasProps) {
           ...e.data!,
           menu: editable && menu === e.id,
           onOpenMenu: editable ? () => openMenu(e.id) : undefined,
+          onCloseMenu: closeMenu,
           onKind: (when: SettableKind) => {
             setMenu(null);
             if (when !== e.data?.kind) onLinkKind?.(Number(e.id), when);
@@ -308,7 +309,7 @@ function Graph(props: CanvasProps) {
           onInsert: (type: string) => insertInto(e.id, type),
         },
       })),
-    [edges, editable, menu, openMenu, onLinkKind, onLinkOutput, onDelete, ghost?.link, onInsert, insertable, insertInto, openCard, card?.index],
+    [edges, editable, menu, openMenu, closeMenu, onLinkKind, onLinkOutput, onDelete, ghost?.link, onInsert, insertable, insertInto, openCard, card?.index],
   );
 
   return (
