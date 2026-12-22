@@ -56,7 +56,7 @@ Write-Output "token $env:TOKEN"
 		t.Fatalf("%v\n%#v", err, out)
 	}
 	j := out["value"].(map[string]any)
-	if j["name"] != "Ada; Remove-Item *" || j["twice"] != float64(42) || j["tags"] != float64(2) || j["flag"] != true {
+	if j["name"] != "Ada; Remove-Item *" || j["twice"] != int64(42) || j["tags"] != int64(2) || j["flag"] != true {
 		t.Errorf("json %#v", j)
 	}
 	stdout := out["stdout"].(string)
@@ -170,6 +170,7 @@ func TestLastJSON(t *testing.T) {
 	for text, want := range map[string]string{
 		`{"a": 1}`:                             "map[a:1]",
 		"starting\nfound 2\n[\n  1,\n  2\n]\n": "[1 2]",
+		`{"id": 9007199254740993, "x": 1.5}`:   "map[id:9007199254740993 x:1.5]",
 		"note {x}\n{\"ok\": true}":             "map[ok:true]",
 	} {
 		v, err := lastJSON(text)

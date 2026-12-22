@@ -218,6 +218,14 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **`transfer.move` und `transfer.upload` mit `ifExists: replace`** löschten über FTP, FTPS und manche SFTP-Server die vorhandene Datei vor dem Umbenennen. Waren Quelle und Ziel dieselbe Datei (über einen Link oder andere Groß-/Kleinschreibung), ging die einzige Kopie verloren; dasselbe drohte auf S3 bei `a.csv` und `/a.csv`. Jetzt wird die vorhandene Datei erst entfernt, wenn die neue an ihrem Platz ist, und sonst zurückgelegt.
+- **SMB:** Antwortet ein Server nicht rechtzeitig, nennt die Meldung jetzt immer das Zeitlimit.
+- **Umbenennen und Löschen im Editor** übersahen Verweise aus Pipelines (`core.run-pipeline`, `core.pipeline-executor`, `core.workflow-executor`) und aus Testdateien.
+- **Server-Log des Dienstes:** Ließ sich die Log-Datei nicht rotieren, z. B. weil ein anderes Programm sie geöffnet hatte, gingen Zeilen und alte Dateien verloren.
+- **Mehrere Windows-Dienste mit verschiedenen Konten:** Wer einen zweiten installierte, nahm dem ersten den Zugriff auf Zertifikat und Run-Historie.
+- **Freigaben von Plugins,** die gleichzeitig erteilt oder entzogen wurden, überschrieben sich gegenseitig.
+- **`shell.*` mit `format: json`** rundete ganze Zahlen über 9.007.199.254.740.992. Ganze Zahlen sind jetzt integer, wie bei `file.read`.
+- **HTTP-API:** Zu große Anfragen beantwortet der Server überall mit `413` statt teils mit `400`.
 - **Plugins halten keinen Lauf mehr fest:** Liest ein Plugin seine Eingabe nicht oder schreibt es eine einfache Textzeile auf stdout, blieb der Lauf hängen und ließ sich nicht abbrechen. Jetzt endet er mit einer Meldung. Startet ein Plugin zu langsam, versucht Runnel es später wieder, statt es bis zur nächsten Änderung seiner Dateien als defekt zu führen.
 - **Zeitlimit und Abbruch mit `continueOnError`:** Endete ein Workflow durch sein Zeitlimit oder einen Abbruch, während seine letzte Action lief, galt er mit `continueOnError` als erfolgreich.
 - **`in` mit Dezimalzahlen:** `{{ record.rate in [7.5, 19] }}` war für Werte vom Typ decimal immer falsch, ebenso Bereiche wie `1..10`. Steht in der Liste nur Text, ist das Ergebnis für eine Zahl jetzt `false` statt eines Fehlers.

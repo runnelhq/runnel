@@ -49,6 +49,7 @@ linters:
             - "**/internal/proc/**"
             - "**/internal/engine/runid/**"
             - "**/internal/fileops/**"
+            - "**/internal/filelock/**"
             - "**/internal/tlscert/**"
             - "**/internal/oauth/**"
             - "**/internal/msgraph/**"

@@ -1,6 +1,6 @@
 //go:build !windows
 
-package secretstore
+package filelock
 
 import (
 	"errors"

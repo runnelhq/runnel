@@ -36,10 +36,7 @@ type startRequest struct {
 
 func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 	var req startRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
+	if !reply.Decode(w, r, &req, 1<<20) {
 		return
 	}
 	// Runs of the editor and the API start no error workflow, also not "Run target now" (ADR 0027).

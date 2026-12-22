@@ -2,6 +2,8 @@ package transfer
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -68,7 +70,7 @@ func testMoveIfExists(t *testing.T, srv *testServer) {
 	if err != nil || !reflect.DeepEqual(res.Output, []any{"done/b.csv"}) || read(t, srv.root, "done/b.csv") != "new b" {
 		t.Errorf("replace: %v %v", res.Output, err)
 	}
-	// Without posix-rename the existing file is removed first.
+	// Without posix-rename the existing file is set aside first.
 	writeFile(t, srv.root, "c.csv", "new c")
 	writeFile(t, srv.root, "done/c.csv", "old c")
 	s, err := connect(context.Background(), resolved(srv.conn()))
@@ -81,6 +83,18 @@ func testMoveIfExists(t *testing.T, srv *testServer) {
 	}
 	if err := s.Move(fileops.MovePair{From: "c.csv", To: "done/c.csv"}, "replace"); err != nil || read(t, srv.root, "done/c.csv") != "new c" {
 		t.Errorf("without posix-rename: %v", err)
+	}
+	// Two paths of one file: it stays, whatever the server does.
+	if err := os.Symlink(filepath.Join(srv.root, "done"), filepath.Join(srv.root, "link")); err != nil {
+		t.Logf("no links here: %v", err)
+		return
+	}
+	err = s.fs.Rename("done/c.csv", "link/c.csv", true)
+	if read(t, srv.root, "done/c.csv") != "new c" || len(tempFiles(t, srv.root)) != 0 {
+		t.Errorf("the only copy is gone: %v", err)
+	}
+	if _, posix := s.fs.(*smbFS); !posix && (err == nil || !strings.Contains(err.Error(), "are the same file")) {
+		t.Errorf("same file: %v", err)
 	}
 }
 

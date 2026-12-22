@@ -12,6 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/runnelhq/runnel/internal/filelock"
 )
 
 // MasterKeyEnv is the environment variable with the key of the store: 32 random bytes in
@@ -94,7 +96,7 @@ func (s *Store) key(create bool) (keys, error) {
 	}
 	path := filepath.Join(s.Dir, keyFile)
 	var blob []byte
-	err := retry(func() (err error) {
+	err := filelock.Retry(func() (err error) {
 		blob, err = os.ReadFile(path) //nolint:gosec // path in the store
 		return err
 	})

@@ -1,7 +1,6 @@
 package editing
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -34,10 +33,7 @@ type EditResponse struct {
 // text; it does not save. Comments and formatting of untouched lines stay as they are.
 func (api *API) EditWorkflow(w http.ResponseWriter, r *http.Request) {
 	var req editRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+yamledit.MaxPasteSize+64*1024))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
+	if !reply.Decode(w, r, &req, project.MaxFileSize+yamledit.MaxPasteSize+64*1024) {
 		return
 	}
 	name, err := project.Path(req.Path)
@@ -63,10 +59,7 @@ func (api *API) EditWorkflow(w http.ResponseWriter, r *http.Request) {
 // entries under with: and outputs:. It does not save; pasting is not supported yet.
 func (api *API) EditAction(w http.ResponseWriter, r *http.Request) {
 	var req editRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+64*1024))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
+	if !reply.Decode(w, r, &req, project.MaxFileSize+64*1024) {
 		return
 	}
 	name, err := project.Path(req.Path)
@@ -97,10 +90,7 @@ type pipelineEditRequest struct {
 // EditPipeline changes the text of a pipeline like EditWorkflow; it does not save.
 func (api *API) EditPipeline(w http.ResponseWriter, r *http.Request) {
 	var req pipelineEditRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+yamledit.MaxPasteSize+64*1024))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
+	if !reply.Decode(w, r, &req, project.MaxFileSize+yamledit.MaxPasteSize+64*1024) {
 		return
 	}
 	name, err := project.Path(req.Path)
@@ -164,10 +154,7 @@ type copyRequest struct {
 // YAML text for the clipboard.
 func (api *API) Copy(w http.ResponseWriter, r *http.Request) {
 	var req copyRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+64*1024))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
+	if !reply.Decode(w, r, &req, project.MaxFileSize+64*1024) {
 		return
 	}
 	name, err := project.Path(req.Path)

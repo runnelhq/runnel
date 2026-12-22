@@ -336,3 +336,70 @@ func TestRenameCompositeAction(t *testing.T) {
 		}
 	}
 }
+
+// References also come from pipelines that call others (mappings, executors) and from
+// tests; renaming changes them.
+func TestRenamePipelineAndTestReferences(t *testing.T) {
+	dir, s := newProject(t)
+	pipeline := `kind: Pipeline
+apiVersion: runnel/v1
+transforms:
+  - { id: gen, type: core.generate-rows, with: { count: 1 } }
+  - { id: map, type: core.run-pipeline, with: { pipeline: import } }
+  - { id: exec, type: core.pipeline-executor, with: { pipeline: import } }
+  - { id: flow, type: core.workflow-executor, with: { workflow: import } }
+  - { id: other, type: core.filter, with: { pipeline: import } }
+`
+	writeFile(t, filepath.Join(dir, "pipelines", "p.pipeline.yaml"), pipeline)
+	writeFile(t, filepath.Join(dir, "pipelines", "import.pipeline.yaml"), "kind: Pipeline\napiVersion: runnel/v1\n")
+	writeFile(t, filepath.Join(dir, "tests", "flow.test.yaml"), "kind: Test\napiVersion: runnel/v1\nworkflow: import\nexpect: { status: success }\n")
+	writeFile(t, filepath.Join(dir, "tests", "pipe.test.yaml"), "kind: Test\napiVersion: runnel/v1\npipeline: import\n")
+	for _, tt := range []struct {
+		file, to string
+		want     []files.Reference
+	}{
+		{"pipelines/import.pipeline.yaml", "pipelines/load.pipeline.yaml", []files.Reference{
+			{File: "pipelines/p.pipeline.yaml", What: "transform map (core.run-pipeline)", Field: "pipeline", Value: "import", Line: 5},
+			{File: "pipelines/p.pipeline.yaml", What: "transform exec (core.pipeline-executor)", Field: "pipeline", Value: "import", Line: 6},
+			{File: "tests/pipe.test.yaml", What: "test", Field: "pipeline", Value: "import", Line: 3},
+		}},
+		{"workflows/import.workflow.yaml", "workflows/load.workflow.yaml", []files.Reference{
+			{File: "pipelines/p.pipeline.yaml", What: "transform flow (core.workflow-executor)", Field: "workflow", Value: "import", Line: 7},
+			{File: "tests/flow.test.yaml", What: "test", Field: "workflow", Value: "import", Line: 3},
+		}},
+	} {
+		var res struct{ References []files.Reference }
+		rec := do(t, s, "GET", "/api/v1/references/"+tt.file, "")
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+			t.Fatal(err)
+		}
+		var keys []string
+		for i, r := range tt.want {
+			tt.want[i].Target = tt.file
+			keys = append(keys, fmt.Sprintf(`{"file": %q, "line": %d}`, r.File, r.Line))
+		}
+		if !slices.Equal(res.References, tt.want) {
+			t.Errorf("references\n%+v\nwant\n%+v", res.References, tt.want)
+		}
+		rec = do(t, s, "POST", "/api/v1/rename", fmt.Sprintf(`{"from": %q, "to": %q, "references": [%s]}`, tt.file, tt.to, strings.Join(keys, ", ")))
+		expect(t, rec, http.StatusOK, `"notUpdated": []`)
+	}
+	want := strings.Replace(strings.ReplaceAll(pipeline, ": import }", ": load }"), "filter, with: { pipeline: load }", "filter, with: { pipeline: import }", 1)
+	if got := readFile(t, filepath.Join(dir, "pipelines", "p.pipeline.yaml")); got != want {
+		t.Errorf("pipeline:\n%s", got)
+	}
+	if got := readFile(t, filepath.Join(dir, "tests", "flow.test.yaml")); !strings.Contains(got, "\nworkflow: load\n") {
+		t.Errorf("test:\n%s", got)
+	}
+}
+
+// Requests beyond the limit are answered with 413, not as invalid JSON.
+func TestRequestTooLarge(t *testing.T) {
+	_, s := newProject(t)
+	large := `{"path": "` + strings.Repeat("x", 40<<20) + `"}`
+	for _, tt := range []struct{ method, path string }{
+		{"POST", "/api/v1/runs"}, {"POST", "/api/v1/validate"}, {"POST", "/api/v1/workflows/edit"}, {"POST", "/api/v1/preview"},
+	} {
+		expect(t, do(t, s, tt.method, tt.path, large), http.StatusRequestEntityTooLarge, "request body too large")
+	}
+}

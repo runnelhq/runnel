@@ -71,10 +71,7 @@ type PreviewResponse struct {
 // preview is no run: it is not listed and not logged.
 func (api *API) Preview(w http.ResponseWriter, r *http.Request) {
 	var req previewRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, project.MaxFileSize+64*1024))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		reply.Error(w, http.StatusBadRequest, "invalid request: "+err.Error())
+	if !reply.Decode(w, r, &req, project.MaxFileSize+64*1024) {
 		return
 	}
 	name, err := project.Path(req.Path)

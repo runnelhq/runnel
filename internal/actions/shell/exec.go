@@ -13,6 +13,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/format"
+	"github.com/runnelhq/runnel/internal/httpx"
 	"github.com/runnelhq/runnel/internal/proc"
 )
 
@@ -100,22 +101,36 @@ func checkEnvName(name string) error {
 }
 
 // lastJSON reads the output as JSON: all of it, or else the last JSON value, which starts
-// at a line beginning with { or [ (e.g. ConvertTo-Json after other output).
+// at a line beginning with { or [ (e.g. ConvertTo-Json after other output). Whole numbers
+// keep all digits, as with file.read.
 func lastJSON(text string) (any, error) {
-	var v any
-	err := json.Unmarshal([]byte(text), &v)
+	v, err := parseJSON(text)
 	if err == nil {
 		return v, nil
 	}
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	for i, line := range slices.Backward(lines) {
 		if l := strings.TrimSpace(line); strings.HasPrefix(l, "{") || strings.HasPrefix(l, "[") {
-			if json.Unmarshal([]byte(strings.Join(lines[i:], "\n")), &v) == nil {
+			if v, err := parseJSON(strings.Join(lines[i:], "\n")); err == nil {
 				return v, nil
 			}
 		}
 	}
 	return nil, err
+}
+
+func parseJSON(text string) (any, error) {
+	if !json.Valid([]byte(text)) {
+		var v any
+		return nil, json.Unmarshal([]byte(text), &v) // says where and why
+	}
+	dec := json.NewDecoder(strings.NewReader(text))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, err
+	}
+	return httpx.Numbers(v), nil
 }
 
 // outputLimit reads maxOutput, a size like 1MB (ADR 0025); empty is the default.

@@ -167,7 +167,7 @@ func TestStoreFileErrors(t *testing.T) {
 	}
 }
 
-// Trusting writes no temporary files next to the file of approvals.
+// Trusting leaves no temporary files next to the file of approvals, only its lock.
 func TestWriteLeavesNoTemp(t *testing.T) {
 	base := t.TempDir()
 	s := Store{User: filepath.Join(base, "cfg", "trusted-plugins.json")}
@@ -177,7 +177,7 @@ func TestWriteLeavesNoTemp(t *testing.T) {
 		}
 	}
 	names, err := os.ReadDir(filepath.Dir(s.User))
-	if err != nil || len(names) != 1 || names[0].Name() != "trusted-plugins.json" {
+	if err != nil || len(names) != 2 || names[0].Name() != "trusted-plugins.json" || names[1].Name() != "trusted-plugins.json.lock" {
 		t.Errorf("files: %v %v", names, err)
 	}
 	data, _ := os.ReadFile(s.User)

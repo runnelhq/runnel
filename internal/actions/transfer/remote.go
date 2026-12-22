@@ -177,7 +177,7 @@ func (s *session) put(local string, info fs.FileInfo, remote, ifExists string) (
 	}
 	s.fs.Chtimes(tmp, info.ModTime())
 	// The server renames the complete file; where it cannot replace in one step, the
-	// existing file is removed first (ADR 0022, S57a).
+	// existing file is set aside first (ADR 0022, S57a).
 	if err = s.fs.Rename(tmp, remote, existing != nil); err != nil {
 		return tmp, fmt.Errorf("cannot write %q on the server: %w", remote, plain(err))
 	}

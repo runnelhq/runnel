@@ -17,7 +17,7 @@ import (
 // Renaming and moving files and folders (E11, E12) and the references other files make
 // to them by name (ADR 0032): the workflow or pipeline of a trigger (and the one an
 // after trigger waits for, ADR 0035), calls with a fixed
-// name (core.run-workflow, core.run-pipeline), settings.onError of project.yaml,
+// name (core.run-workflow, core.run-pipeline, also of transforms), tests, settings.onError of project.yaml,
 // workflows and pipelines, and the names of connections (connection: in actions and
 // transforms; S20b). The name is the file name: on request, renaming changes the
 // references to the new name; moving to another folder keeps the name and changes none.
@@ -297,6 +297,8 @@ func (api *API) references(name string) []Reference {
 			refs = append(refs, api.pipelineRefs(x.Path, found, conns)...)
 		case model.KindAction:
 			refs = append(refs, api.compositeRefs(x.Path, found)...)
+		case model.KindTest:
+			refs = append(refs, api.testRefs(x.Path, found)...)
 		}
 	}
 	return refs
@@ -352,22 +354,49 @@ func (api *API) workflowRefs(p string, found lookup, conns bool) []Reference {
 		refs = append(refs, connectionRefs(p, check.WorkflowSteps(wf, check.ProjectActions(api.Registry, api.Proj.Dir, nil)), found)...)
 	}
 	for i, a := range wf.Actions {
-		kind := check.CallKinds[a.Type]
-		if kind == "" {
-			continue
-		}
-		key := strings.ToLower(kind)
-		value, ok := check.StaticText(a.With[key])
-		if !ok || value == "" {
-			continue
-		}
-		if target, ok := found(kind, value); ok && target != p {
-			at := fmt.Sprintf("$.actions[%d].with.%s", i, key)
-			refs = append(refs, Reference{File: p, What: fmt.Sprintf("action %s (%s)", a.ID, a.Type), Field: key, Target: target, Value: value,
-				Line: wf.ErrorAt(at, "").Pos.Line})
-		}
+		refs = append(refs, callRef(p, "action", a.ID, a.Type, check.CallKinds[a.Type], a.With, fmt.Sprintf("$.actions[%d]", i), wf.ErrorAt, found)...)
 	}
 	return refs
+}
+
+// callRef returns the reference of a step of the file p that calls a workflow or pipeline
+// (kind; empty: it calls none) by a fixed name; what is action or transform, at the YAML
+// path of the step.
+func callRef(p, what, id, typ, kind string, with map[string]any, at string, errorAt func(path, format string, args ...any) *model.Error, found lookup) []Reference {
+	if kind == "" {
+		return nil
+	}
+	key := strings.ToLower(kind)
+	value, ok := check.StaticText(with[key])
+	if !ok || value == "" {
+		return nil
+	}
+	target, ok := found(kind, value)
+	if !ok || target == p {
+		return nil
+	}
+	return []Reference{{File: p, What: fmt.Sprintf("%s %s (%s)", what, id, typ), Field: key, Target: target, Value: value,
+		Line: errorAt(at+".with."+key, "").Pos.Line}}
+}
+
+// testRefs returns the reference of the test file p to the workflow or pipeline it tests
+// (ADR 0033). Files that cannot be read have none.
+func (api *API) testRefs(p string, found lookup) []Reference {
+	data, err := api.Proj.Root.ReadFile(filepath.FromSlash(p))
+	if err != nil {
+		return nil
+	}
+	t, err := model.ParseTest(p, data)
+	if err != nil {
+		return nil
+	}
+	kind, value := t.Target()
+	target, ok := found(kind, value)
+	if !ok {
+		return nil
+	}
+	return []Reference{{File: p, What: "test", Field: strings.ToLower(kind), Target: target, Value: value,
+		Line: t.ErrorAt(t.TargetField(), "").Pos.Line}}
 }
 
 // compositeRefs returns the steps of the composite action file p that call one of the
@@ -405,7 +434,8 @@ func typeRefs(p string, actions []model.Action, errorAt func(path, format string
 const compositePrefix = "project."
 
 // pipelineRefs returns the places of the pipeline file p that refer by name to the
-// files asked about: settings.onError and connections.
+// files asked about: settings.onError, mappings and executors with a fixed name, and
+// connections.
 func (api *API) pipelineRefs(p string, found lookup, conns bool) []Reference {
 	data, err := api.Proj.Root.ReadFile(filepath.FromSlash(p))
 	if err != nil {
@@ -416,6 +446,9 @@ func (api *API) pipelineRefs(p string, found lookup, conns bool) []Reference {
 		return nil
 	}
 	refs := onErrorRef(p, pl.Settings.OnError, pl.ErrorAt, found)
+	for i, t := range pl.Transforms {
+		refs = append(refs, callRef(p, "transform", t.ID, t.Type, check.TransformCallKinds[t.Type], t.With, fmt.Sprintf("$.transforms[%d]", i), pl.ErrorAt, found)...)
+	}
 	if !conns {
 		return refs
 	}
