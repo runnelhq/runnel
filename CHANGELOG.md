@@ -218,6 +218,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Falsche Werte in verzweigten Pipelines:** Führten mehrere Links aus einem Transform und überschrieb ein Zweig ein
+  vorhandenes Feld (z. B. `core.calculate`, `core.convert`), konnten die geänderten Werte ohne Meldung auch in den
+  anderen Zweigen ankommen. Jeder Zweig bekommt jetzt seine Datensätze so, wie sie weitergegeben wurden. Betroffen sind
+  alle Versionen seit 1.0.0. Dasselbe gilt für Transforms aus Plugins mit mehreren Ausgängen.
 - **Drei stille Datenfehler:** Ein Zahlenformat mit Dezimalkomma und ohne Punkt, z. B. `0,00`, lehnt Werte mit Punkt
   jetzt ab: `1.234` wurde als 1,234 gelesen statt als 1234. Wer damit Werte wie `12.5` liest, nimmt das Format `0.00`;
   bei Punkten zwischen Tausendern `#.##0,00`. `csv.output` und `runnel test --update` behalten ein einzelnes `\r`

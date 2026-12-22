@@ -145,6 +145,22 @@ func (o *Output) EmitTo(target string, r record.Record) error {
 	return o.emitTo(target, r)
 }
 
+// EmitToAll passes a record to the data links that lead to the targets, each with a
+// record of its own. The last one gets r itself, after all copies are made: the
+// transform behind a link may change its record at once.
+func (o *Output) EmitToAll(targets []string, r record.Record) error {
+	for i, target := range targets {
+		rec := r
+		if i < len(targets)-1 {
+			rec = r.Clone()
+		}
+		if err := o.EmitTo(target, rec); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // WithResults sets the records passed to the run (Rows) and where AddResult collects
 // the result records of the run (roadmap S24a); the engine sets them.
 func (o *Output) WithResults(rows []record.Record, add func(record.Record) error) *Output {

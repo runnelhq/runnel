@@ -122,20 +122,10 @@ func (t *filter) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	return nil
 }
 
-// emit passes a record on: to all data links, or with else to all others; a record that
-// goes to several of them is a copy for each but the last.
+// emit passes a record on: to all data links, or with else to all others.
 func (t *filter) emit(out *transform.Output, r record.Record) error {
 	if t.Else == "" {
 		return out.Emit(r)
 	}
-	for i, target := range t.pass {
-		rec := r
-		if i < len(t.pass)-1 {
-			rec = r.Clone()
-		}
-		if err := out.EmitTo(target, rec); err != nil {
-			return err
-		}
-	}
-	return nil
+	return out.EmitToAll(t.pass, r)
 }

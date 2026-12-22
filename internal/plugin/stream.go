@@ -297,15 +297,7 @@ func pass(m emitMsg, out *transform.Output, targets []string) error {
 		var err error
 		switch {
 		case m.to == "main" && others != nil:
-			for i, id := range others {
-				r := rec
-				if i > 0 {
-					r = rec.Clone()
-				}
-				if err = out.EmitTo(id, r); err != nil {
-					break
-				}
-			}
+			err = out.EmitToAll(others, rec)
 		case m.to == "main" && len(targets) > 0:
 			// all data links lead to targets: main has none
 		case m.to == "main":

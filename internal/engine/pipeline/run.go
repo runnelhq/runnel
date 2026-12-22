@@ -165,11 +165,13 @@ func (x *execution) fail(err error) {
 	x.cancel(err)
 }
 
-// send passes a batch to every link of a port; links after the first get copies.
+// send passes a batch to every link of a port. Each link but the last gets copies: the
+// transform behind a link may change its records at once, so the records themselves are
+// passed on only when nobody copies them any more.
 func (x *execution) send(p *port, b transform.Batch) error {
 	for k, l := range p.links {
 		batch := b
-		if k > 0 {
+		if k < len(p.links)-1 {
 			batch = make(transform.Batch, len(b))
 			for j, rec := range b {
 				batch[j] = rec.Clone()
