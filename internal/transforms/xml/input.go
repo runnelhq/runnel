@@ -137,10 +137,7 @@ func (t *input) read(ctx context.Context, each func(r record.Record, line int) (
 		return fmt.Errorf("cannot read %q: %w", t.Path, plain(err))
 	}
 	defer func() { _ = f.Close() }()
-	d, err := newDecoder(f)
-	if err != nil {
-		return err
-	}
+	d := newDecoder(f)
 	var path []string
 	for {
 		if err := ctx.Err(); err != nil {

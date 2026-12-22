@@ -630,26 +630,6 @@ func (b *Blocks) LoadTriggers() ([]*Trigger, error) {
 	return out, errs.errOrNil()
 }
 
-// TriggerFiles returns the trigger files of a project (*.trigger.yaml anywhere in it,
-// not hidden, not in the folder of a plugin), sorted by path; also those whose names
-// are invalid or used twice.
-func TriggerFiles(projectDir string) ([]string, error) {
-	blocks, err := ScanProject(projectDir)
-	if err != nil {
-		return nil, err
-	}
-	return blocks.Files(KindTrigger), nil
-}
-
-// TriggerFileName is the path of a trigger file relative to the project for messages,
-// e.g. "triggers/nightly.trigger.yaml".
-func TriggerFileName(projectDir, file string) string {
-	if rel, err := filepath.Rel(projectDir, file); err == nil && !strings.HasPrefix(rel, "..") {
-		return filepath.ToSlash(rel)
-	}
-	return filepath.Base(file)
-}
-
 // TriggerProjectDir returns the project folder of a trigger file (*.trigger.yaml): the
 // nearest folder above it with a project.yaml. ok is false for other files.
 func TriggerProjectDir(file string) (dir string, ok bool) {
@@ -673,20 +653,6 @@ func TriggerProjectDir(file string) (dir string, ok bool) {
 		return "", false
 	}
 	return dir, true
-}
-
-// IsTriggerFile reports whether a path relative to the project is a trigger file
-// (*.trigger.yaml, not hidden).
-func IsTriggerFile(rel string) bool {
-	if KindOf(rel) != KindTrigger {
-		return false
-	}
-	for part := range strings.SplitSeq(slash(rel), "/") {
-		if part == "" || strings.HasPrefix(part, ".") {
-			return false
-		}
-	}
-	return true
 }
 
 // Describe tells when a trigger starts runs, e.g. "0 2 * * 1-5 (Europe/Berlin)",

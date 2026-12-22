@@ -67,11 +67,6 @@ func (a *moveAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 	return action.Result{Output: list(moved)}, nil
 }
 
-// movePath moves a file or folder (move).
-func movePath(ctx context.Context, src, dst, ifExists string) error {
-	return move(ctx, local(), fileops.MovePair{From: src, To: dst, Dir: isFolder(src)}, ifExists)
-}
-
 // move moves an entry through the shared core, which checks the target once more:
 // things may have changed since the check of all pairs. Across drives and shares it
 // copies, then deletes the source.

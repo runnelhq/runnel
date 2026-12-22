@@ -139,10 +139,7 @@ func repeated(ctx context.Context, path string, limit int) string {
 		return ""
 	}
 	defer func() { _ = f.Close() }()
-	d, err := newDecoder(f)
-	if err != nil {
-		return ""
-	}
+	d := newDecoder(f)
 	counts := map[string]int{}
 	var order []string
 	var stack []string

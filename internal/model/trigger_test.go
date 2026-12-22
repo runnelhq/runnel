@@ -131,7 +131,11 @@ func TestLoadTriggers(t *testing.T) {
 	list, err := LoadTriggers(dir)
 	var names []string
 	for _, tr := range list {
-		names = append(names, tr.Name+"="+TriggerFileName(dir, tr.File()))
+		rel, err := filepath.Rel(dir, tr.File())
+		if err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, tr.Name+"="+filepath.ToSlash(rel))
 	}
 	if got := strings.Join(names, " "); got != "hourly=crm/sub/hourly.trigger.yaml weekly=triggers/weekly.trigger.yaml" {
 		t.Errorf("triggers %s", got)
@@ -145,13 +149,6 @@ func TestLoadTriggers(t *testing.T) {
 			t.Errorf("problems %v, want %s", err, want)
 		}
 	}
-	for rel, want := range map[string]bool{"triggers/a.trigger.yaml": true, "triggers/sub/a.trigger.yaml": true, "crm/a.trigger.yaml": true,
-		"a.trigger.yaml": true, "workflows/a.yaml": false, "triggers/a.yaml": false, "triggers/.old/a.trigger.yaml": false,
-		"triggers/a.txt": false, "triggers.yaml": false, ".trigger.yaml": false} {
-		if IsTriggerFile(rel) != want {
-			t.Errorf("IsTriggerFile(%s) = %v", rel, !want)
-		}
-	}
 	if project, ok := TriggerProjectDir(filepath.Join(dir, "crm", "sub", "hourly.trigger.yaml")); ok {
 		t.Errorf("without project.yaml: %s", project)
 	}
@@ -163,9 +160,6 @@ func TestLoadTriggers(t *testing.T) {
 	}
 	if project, ok := TriggerProjectDir(filepath.Join(dir, "crm", "sub", "hourly.trigger.yaml")); !ok || project != dir {
 		t.Errorf("TriggerProjectDir = %s, %v", project, ok)
-	}
-	if empty, err := TriggerFiles(t.TempDir()); err != nil || len(empty) != 0 {
-		t.Errorf("no triggers: %v, %v", empty, err)
 	}
 }
 

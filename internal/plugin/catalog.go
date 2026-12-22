@@ -54,14 +54,6 @@ var catalog = struct {
 	entries map[string]entry
 }{entries: map[string]entry{}}
 
-// Registry returns base with the action types of the trusted plugins of the project in
-// projectDir (describe) and hints for the namespaces of plugins that cannot be used: not
-// trusted, changed since trusted, or failing to start. Without plugins it returns base.
-func Registry(ctx context.Context, base *action.Registry, projectDir string, store plugintrust.Store) *action.Registry {
-	reg, _ := Actions(ctx, base, projectDir, store)
-	return reg
-}
-
 // Transforms returns base with the transform types of the trusted plugins of the project
 // in projectDir and hints for the namespaces of plugins that cannot be used (S50a).
 func Transforms(ctx context.Context, base *transform.Registry, projectDir string, store plugintrust.Store) *transform.Registry {
