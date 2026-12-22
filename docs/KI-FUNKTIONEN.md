@@ -1059,9 +1059,9 @@ Feldern), `trace` (Verlauf mit zwei Werkzeugaufrufen, einer gescheitert), `trace
 
 | Teil | Inhalt | Hängt ab von |
 |---|---|---|
-| E50b1 | Symbole und Kategorie, Formular von `ai.chat` (Action und Transform) mit „Form der Antwort“, „AI usage“ im Lauf | E50a, S141, S142, S143 |
-| E50b2 | Formular von `ai.agent` mit Werkzeugen und „What the model sees“ (Server: Werkzeugliste in `POST /validate`), Chips am Knoten | E50b1, S146a (MCP-Karten mit S146b und S145) |
-| E50b3 | Verlauf im Tab „Data“, Aufrufe je Werkzeug am Chip | E50b2 |
+| E50b1 ([#865](https://github.com/runnelhq/runnel/issues/865)) | Symbole und Kategorie, Formular von `ai.chat` (Action und Transform) mit „Form der Antwort“, „AI usage“ im Lauf | E50a, S141, S142, S143 |
+| E50b2 ([#866](https://github.com/runnelhq/runnel/issues/866)) | Formular von `ai.agent` mit Werkzeugen und „What the model sees“ (Server: Werkzeugliste in `POST /validate`), Chips am Knoten | E50b1, S146a (MCP-Karten mit S146b und S145) |
+| E50b3 ([#867](https://github.com/runnelhq/runnel/issues/867)) | Verlauf im Tab „Data“, Aufrufe je Werkzeug am Chip | E50b2 |
 
 Prüfen: Vitest für Formular ↔ YAML (Werkzeuge mit festen Werten, Schema-Tabelle ↔ JSON Schema, verschachtelte Schemas
 bleiben unverändert); Playwright je Teil (Werkzeug hinzufügen, fester Wert, Entfernen; Verlauf mit Kind-Lauf;
