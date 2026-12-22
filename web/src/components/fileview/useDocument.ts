@@ -6,6 +6,15 @@ import type { Doc, FileHandle, History, State } from "./types";
 
 const historyLimit = 100;
 
+/** A change of a field that did not reach the server; done again before the next change and before saving. */
+interface FailedEdit {
+  key: string;
+  change: (text: string) => Promise<string>;
+}
+
+/** Whether the server did not get to answer a request: no connection, or an error of its own. Else it rejected the change. */
+const unreachable = (err: unknown) => !(err instanceof APIError) || err.status >= 500;
+
 /**
  * The text of a file (E6a, E9): loading it (again after a reconnect, keeping unsaved changes), the changes with
  * undo and redo, the edits on their way to the server one after the other, and saving with the ETag – a 412
@@ -33,8 +42,16 @@ export function useDocument(
   }, []);
   const flushTyping = useRef<(() => void) | null>(null);
 
+  // Changes of fields the server did not get: the fields still show them, so they count as unsaved.
+  const failed = useRef<FailedEdit[]>([]);
+  const [hasFailed, setHasFailed] = useState(false);
+  const keepFailed = useCallback((edits: FailedEdit[]) => {
+    failed.current = edits;
+    setHasFailed(edits.length > 0);
+  }, []);
+
   const doc = state.status === "loaded" ? state.doc : null;
-  const dirty = doc !== null && doc.text !== doc.saved;
+  const dirty = doc !== null && (doc.text !== doc.saved || hasFailed);
 
   const dirtyRef = useRef(false);
   dirtyRef.current = dirty;
@@ -49,7 +66,7 @@ export function useDocument(
         // typed but not handed over yet, nor text handed over but not rendered yet (the
         // reload after connecting could otherwise undo the last typing before a save).
         if (cancelled) return;
-        const pendingChanges = () => typingRef.current || (docRef.current !== null && docRef.current.text !== docRef.current.saved);
+        const pendingChanges = () => typingRef.current || failed.current.length > 0 || (docRef.current !== null && docRef.current.text !== docRef.current.saved);
         if (!force && (dirtyRef.current || pendingChanges())) return;
         // Also checked against the state itself: an update queued before this one wins.
         setState((s) =>
@@ -57,6 +74,7 @@ export function useDocument(
             ? s
             : { status: "loaded", doc: { text: f.text, saved: f.text, etag: f.etag ?? "*", encoding: f.encoding } },
         );
+        keepFailed([]);
         setUndo([]);
         setRedo([]);
       },
@@ -71,7 +89,7 @@ export function useDocument(
     return () => {
       cancelled = true;
     };
-  }, [path]);
+  }, [path, keepFailed]);
 
   // Load at start and after a reconnect – unless there are unsaved changes, which are kept.
   useEffect(() => {
@@ -106,20 +124,46 @@ export function useDocument(
 
   // The edits on their way to the server, one after the other; saving waits for them.
   const pending = useRef<Promise<unknown> | null>(null);
+  // Changes of fields the server did not get, in their order. A newer change of the same field replaces its old one.
+  const applyFailed = useCallback(
+    async (superseded?: string): Promise<string | null> => {
+      let rejected: string | null = null;
+      while (failed.current.length > 0 && docRef.current) {
+        const [first, ...rest] = failed.current;
+        if (first.key !== superseded) {
+          try {
+            setText(await first.change(docRef.current.text), "push");
+          } catch (err) {
+            if (unreachable(err)) throw err; // still no connection: all stay in their order
+            rejected = err instanceof Error ? err.message : String(err);
+          }
+        }
+        keepFailed(rest);
+      }
+      return rejected;
+    },
+    [setText, keepFailed],
+  );
+  /**
+   * Applies a change to the text. field: changes of the same field are one undo step. retryKey
+   * (default: field) names a change that sets one field; it is kept if the server cannot be
+   * reached, and done again before the next change and before saving.
+   */
   const runEdit = useCallback(
-    (change: (text: string) => Promise<string>, field?: string, onError?: (message: string) => void): Promise<string | null> => {
+    (change: (text: string) => Promise<string>, field?: string, onError?: (message: string) => void, retryKey = field): Promise<string | null> => {
       const run = async () => {
         await pending.current?.catch(() => undefined);
-        const current = docRef.current;
-        if (!current) return null;
+        if (!docRef.current) return null;
         try {
-          const next = await change(current.text);
+          const rejected = await applyFailed(retryKey);
+          const next = await change(docRef.current.text);
           const merge = field !== undefined && lastField.current === field;
           setText(next, merge ? "merge" : "push");
           lastField.current = field ?? null;
-          setEditError(null);
+          setEditError(rejected);
           return next;
         } catch (err) {
+          if (retryKey !== undefined && unreachable(err)) keepFailed([...failed.current.filter((f) => f.key !== retryKey), { key: retryKey, change }]);
           const message = err instanceof Error ? err.message : String(err);
           if (onError) onError(message);
           else setEditError(message);
@@ -130,8 +174,18 @@ export function useDocument(
       pending.current = request;
       return request;
     },
-    [setText],
+    [setText, applyFailed, keepFailed],
   );
+  // Text typed in the YAML view, fields still waiting for the pause (#556), changes the server did
+  // not get, and all edits on their way: afterwards docRef holds all the user entered; false: some
+  // of it could not be applied.
+  const settle = useCallback(async (): Promise<boolean> => {
+    flushTyping.current?.();
+    applyWaiting();
+    await pending.current?.catch(() => undefined);
+    if (failed.current.length > 0) await runEdit((text) => Promise.resolve(text));
+    return failed.current.length === 0;
+  }, [runEdit]);
 
   const doUndo = useCallback(() => {
     if (undo.length > 0) setText(undo[undo.length - 1], "undo");
@@ -140,28 +194,33 @@ export function useDocument(
     if (redo.length > 0) setText(redo[redo.length - 1], "redo");
   }, [redo, setText]);
 
-  // Saving: with the ETag of the loaded text; a 412 means the file was changed elsewhere.
+  // Saving: with the ETag of the loaded text; a 412 means the file was changed elsewhere. One after
+  // the other: a second Ctrl+S needs the ETag the first one gets.
+  const saving = useRef<Promise<boolean> | null>(null);
   const save = useCallback(
-    async (overwrite = false): Promise<boolean> => {
-      flushTyping.current?.();
-      // Fields of the canvas and the forms still waiting for the pause, then all edits on their way (#556).
-      applyWaiting();
-      await pending.current?.catch(() => undefined);
-      const current = docRef.current;
-      if (!current) return false;
-      if (current.text === current.saved && !overwrite) return true;
-      try {
-        const etag = await saveFile(path, current.text, overwrite ? "*" : current.etag, current.encoding);
-        setState((s) => (s.status === "loaded" ? { status: "loaded", doc: { ...s.doc, saved: current.text, etag } } : s));
-        setConflict(false);
-        return true;
-      } catch (err) {
-        if (err instanceof APIError && err.status === 412) setConflict(true);
-        else setEditError(`Could not save: ${err instanceof Error ? err.message : String(err)}`);
-        return false;
-      }
+    (overwrite = false): Promise<boolean> => {
+      const before = saving.current;
+      const run = async () => {
+        const settled = await settle();
+        await before;
+        const current = docRef.current;
+        if (!current || !settled) return false;
+        if (current.text === current.saved && !overwrite) return true;
+        try {
+          const etag = await saveFile(path, current.text, overwrite ? "*" : current.etag, current.encoding);
+          docRef.current = { ...(docRef.current ?? current), saved: current.text, etag }; // visible to the next save right away
+          setState((s) => (s.status === "loaded" ? { status: "loaded", doc: { ...s.doc, saved: current.text, etag } } : s));
+          setConflict(false);
+          return true;
+        } catch (err) {
+          if (err instanceof APIError && err.status === 412) setConflict(true);
+          else setEditError(`Could not save: ${err instanceof Error ? err.message : String(err)}`);
+          return false;
+        }
+      };
+      return (saving.current = run());
     },
-    [path],
+    [path, settle],
   );
 
   useEffect(() => {
@@ -178,6 +237,7 @@ export function useDocument(
     setText,
     runEdit,
     pending,
+    settle,
     canUndo: undo.length > 0,
     canRedo: redo.length > 0,
     doUndo,

@@ -207,7 +207,15 @@ func (e *editor) trailingComment(entry *ast.MappingValueNode) string {
 	end := at + len([]rune(t.Value))
 	if q := line[at]; q == '"' || q == '\'' {
 		end = at + 1
-		for end < len(line) && (line[end] != q || (q == '"' && line[end-1] == '\\')) {
+		for end < len(line) {
+			escaped := (q == '"' && line[end] == '\\') || (q == '\'' && line[end] == q && end+1 < len(line) && line[end+1] == q)
+			if escaped {
+				end += 2 // \" or '' does not end the text
+				continue
+			}
+			if line[end] == q {
+				break
+			}
 			end++
 		}
 		end++

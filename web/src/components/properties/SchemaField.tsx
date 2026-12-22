@@ -96,14 +96,16 @@ export function SchemaField(props: {
     );
   }
   if (kind === "boolean") {
+    // The value written only if it is not the default, which may be true (e.g. header of csv.input).
+    const byDefault = s.default === true;
     return (
       <Check
         fieldKey={`with.${name}`}
-        checked={value === true}
+        checked={value === undefined || value === null ? byDefault : value === true}
         label={label}
         help={s.description}
         problems={props.problems}
-        onChange={(on) => props.onChange(on ? true : null)}
+        onChange={(on) => props.onChange(on === byDefault ? null : on)}
       />
     );
   }

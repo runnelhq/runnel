@@ -218,6 +218,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Editor beschädigte mehrzeilige Texte:** Stand in einem Schritt ein Text in Anführungszeichen, ein Text ohne `|` oder eine Liste in Klammern über mehrere Zeilen, schrieb eine Änderung auf dem Canvas oder im Formular mitten hinein. Kommentare hinter Werten wie `"C:\\data\\"` und `'it''s'` bleiben jetzt ebenfalls stehen.
+- **Optionen, die standardmäßig an sind,** zeigte der Editor als aus, und sie ließen sich nicht abschalten: „Header“ bei CSV und Excel und „Fail on error“ bei `http.request`.
+- **Eingaben gehen im Editor nicht mehr verloren:** Erreicht eine Änderung in einem Feld den Server nicht, gilt die Datei als ungespeichert, und Speichern holt die Änderung nach. „New from template“ verwirft keine ungespeicherten Änderungen an `project.yaml` mehr. Run und „Preview data“ direkt nach dem Tippen berücksichtigen den letzten Text.
+- **Speichern im Editor:** Zweimal schnell Strg+S meldete einen Konflikt, den es nicht gab. Lässt sich eine Datei im Hintergrund beim Schließen nicht speichern, kommt sie nach vorn und zeigt den Grund.
+- **Liste der Läufe:** Nachgeladene ältere Läufe verschwanden, sobald ein Lauf startete oder endete.
 - **Zahlen in falscher Schreibweise sind ein Fehler:** Mit einem Format wie `#.##0,00` las Runnel `1234.56` als 123456 und `12.5` als 125. Trennzeichen für Tausender müssen jetzt an der richtigen Stelle stehen (`1.234,56`); andere Werte sind ein Fehler und gehen, wenn vorhanden, an den Fehler-Link. Das kann Dateien treffen, die bisher ohne Meldung falsch gelesen wurden.
 - **SQLite-Dateien in Ordnern mit `#`, `?` oder `%`:** Der Pfad `C#/app.db` öffnete eine Datei `C`. Wer eine solche Connection nutzt, findet seine Daten in der Datei mit dem abgeschnittenen Namen und benennt sie um. Auch die Run-Historie war betroffen: Projekte in Ordnern wie `C#` teilten sich eine Historie; sie beginnt dort neu.
 - **`csv.output`:** `ifExists: append` hängte die erste neue Zeile an die letzte an, wenn die Datei nicht mit einem Zeilenumbruch endete. Ein leerer Wert in einer Datei mit nur einer Spalte ging beim Einlesen verloren.

@@ -19,6 +19,8 @@ type Loaded = { id: string; template?: TemplateDetail; error?: string };
 export function TemplatesDialog(props: {
   onCancel: () => void;
   onCreated: (created: CreatedTemplate) => void;
+  /** Whether project.yaml has unsaved changes: a template with variables writes them there. */
+  projectUnsaved: () => boolean;
   /** Whether a path exists in the project ("new folder" in the preview). */
   exists: (path: string) => boolean;
 }) {
@@ -84,6 +86,9 @@ export function TemplatesDialog(props: {
 
   const create = async () => {
     if (!template) return;
+    if (result && result.variables.length > 0 && props.projectUnsaved()) {
+      return setCheck({ state: "error", message: "Save or close project.yaml first: it has unsaved changes" });
+    }
     setCreating(true);
     try {
       const result = await createTemplate(template.id, name, false);

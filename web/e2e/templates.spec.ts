@@ -19,6 +19,35 @@ const option = (page: Page, name: string) => page.getByRole("listbox", { name: "
 test.describe("with a catalog", () => {
   test.use({ baseURL: withCatalog });
 
+  test("a template with variables does not discard unsaved changes of project.yaml", async ({ page }) => {
+    // Another test may have added the variable already: the check of the name says that it is new.
+    await page.route("**/api/v1/templates/weather", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const answer = await route.fetch();
+      const body = (await answer.json()) as Record<string, unknown>;
+      await route.fulfill({ response: answer, json: { ...body, variables: ["WEATHER_URL"] } });
+    });
+    await page.goto("/");
+    await page.getByRole("tree").getByText("project.yaml", { exact: true }).click();
+    await page.getByRole("button", { name: "YAML", exact: true }).click();
+    await page.getByTestId("yaml-editor").locator(".cm-line").first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" # mine");
+    await expect(page.getByTestId("unsaved")).toBeVisible();
+
+    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByRole("menu", { name: "New" }).getByRole("menuitem", { name: /^From template…/ }).click();
+    const dialog = page.getByRole("dialog", { name: "New from template" });
+    await dialog.getByRole("option", { name: /^Weather/ }).click();
+    await dialog.getByRole("textbox", { name: "Name" }).fill("weather-unsaved");
+    await expect(dialog).toContainText("✔ free");
+    await dialog.getByRole("button", { name: "Create" }).click();
+    await expect(dialog).toContainText("Save or close project.yaml first: it has unsaved changes");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("unsaved")).toBeVisible();
+    await expect(page.getByTestId("yaml-editor")).toContainText("# mine");
+  });
+
   test("creates a solution with several files and a variable", async ({ page, request }) => {
     const dialog = await openDialog(page, "4");
     await expect(dialog.getByRole("button", { name: /^All/ })).toHaveText("All 4");
