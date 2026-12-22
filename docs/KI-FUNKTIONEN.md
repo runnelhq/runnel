@@ -827,7 +827,11 @@ Hängt ab von S144a.
 
 ### S146: Agenten (`ai.agent`)
 
-Issue [#832](https://github.com/runnelhq/runnel/issues/832). ADR: „Agenten“ (präzisiert ADR 0012, Abschnitte 1, 5, 6).
+Issue [#832](https://github.com/runnelhq/runnel/issues/832). ADR: „Agenten“ (präzisiert ADR 0012, Abschnitte 5 und 6).
+
+Ein Agent ist ein Sprachmodell, das selbst entscheidet, welche Werkzeuge es in welcher Reihenfolge aufruft, bis es
+antworten kann. Anders als bei `mcp.call-tool` (Werkzeug fest im Workflow) wählt das Modell zur Laufzeit – deshalb
+gehören Positivliste und Grenzen zum Kern.
 
 ```yaml
 - id: support
@@ -842,10 +846,9 @@ Issue [#832](https://github.com/runnelhq/runnel/issues/832). ADR: „Agenten“ 
       - workflow: lookup-customer          # Werkzeug = Workflow (Parameter → Schema, Outputs → Ergebnis)
       - workflow: order-status
         description: Status and delivery date of an order by its number
-      - action: project.create-ticket      # zusammengesetzte Action
+      - action: project.create-ticket      # zusammengesetzte Action des Projekts
         with: { queue: sales }             # feste Werte, für das Modell unsichtbar
         maxCalls: 1
-        approve: true                      # Freigabe vor dem Aufruf (S149)
       - mcp: tickets                       # MCP-Connection
         tools: [search_tickets]            # Positivliste innerhalb des Servers (Pflicht)
     maxSteps: 10
@@ -855,49 +858,106 @@ Issue [#832](https://github.com/runnelhq/runnel/issues/832). ADR: „Agenten“ 
       required: [answer]
 ```
 
-**Ablauf:** Runnel sendet Prompt und Werkzeugliste an das Modell. Fordert das Modell Werkzeuge an, führt Runnel sie
-aus und gibt die Ergebnisse zurück; das wiederholt sich, bis das Modell ohne Werkzeugaufruf antwortet oder `maxSteps`
-erreicht ist. Die Schleife liegt **in der Action** (ADR 0012); der Workflow-Graph sieht einen Schritt.
+#### Einordnung
 
-**Werkzeuge** (Positivliste, nichts implizit):
-
-| Art | Schema für das Modell | Ausführung |
+| Werkzeug | Agent als | Werkzeuge |
 |---|---|---|
-| `workflow: <name>` | aus `parameters` (wie S53) | Kind-Lauf wie `core.run-workflow`, Ergebnis = Outputs |
-| `action: project.<name>` | aus dem Kopf der zusammengesetzten Action, ohne die Felder unter `with` | wie ein Aufruf der Action |
-| `mcp: <connection>` + `tools` | `inputSchema` des Servers | wie `mcp.call-tool` |
+| n8n | Knoten „AI Agent“ mit angehängten Unterknoten (Modell, Gedächtnis, Tools) | Knoten, Workflows, MCP |
+| Kestra | Task `AIAgent` in YAML mit Liste `tools` | Flows, Tasks, MCP |
+| Make, Zapier | Agent als eigenes Objekt außerhalb des Ablaufs | Szenarien bzw. Zaps, Apps |
+| **Runnel** | **eine Action im Workflow**, Liste `tools` | **Workflows, zusammengesetzte Actions, MCP-Tools** |
 
-- **Eingebaute Actions nicht direkt** (Vorschlag): `file.delete` oder `shell.run` mit vom Modell gewählten Argumenten
-  wären zu weit. Wer sie braucht, baut einen Workflow oder eine zusammengesetzte Action mit engem Vertrag – das ist die
-  eigentliche Leitplanke. Plugin-Actions ebenso.
-- Je Werkzeug: `name` (Standard aus dem Ziel), `description` (Standard aus dem Ziel; ohne Beschreibung Warnung),
-  feste Werte (`with` bzw. `params`), `maxCalls`, `approve` (S149).
-- **Mehrere Werkzeugaufrufe in einer Antwort** werden nacheinander ausgeführt (Vorschlag für 1.2; parallel später als
-  Option).
-- **Fehler eines Werkzeugs** (Lauf gescheitert, `isError`) gehen als Fehlerergebnis an das Modell zurück; der Agent
-  scheitert nicht daran. Der Agent scheitert bei: Fehler des Anbieters, `maxSteps` erreicht (`agent stopped after 10
-  steps without an answer`), Budget, Schema verletzt, Abbruch.
-- **Ergebnis** `result.output`: `text`, `json` (mit `schema`), `steps` (je Schritt Werkzeug, Argumente maskiert,
-  Status, Dauer, Lauf-ID des Kind-Laufs), `usage` (Summe), `stopReason`, `messages` (Verlauf für eine Fortsetzung, z. B.
-  im Chat, S150).
-- **Kind-Läufe** erscheinen in der Historie mit `parent_id`; die Aufruftiefe (Agent → Workflow → Agent …) ist wie bei
-  `core.run-workflow` auf 10 begrenzt.
-- **Schrittdaten im Editor:** Verlauf Modell → Werkzeug → Ergebnis je Schritt (wie die inneren Schritte
-  zusammengesetzter Actions, E44b4a).
+Runnel bleibt bei ADR 0012: Die Schleife liegt **in der Action**, der Workflow-Graph sieht einen Schritt. So gelten
+Links, `retry`, `timeout`, `forEach`, Fehler-Workflow und `runnel test` unverändert.
 
-**Leitplanken** (ADR 0012, Abschnitt 6, konkretisiert):
+#### Felder
 
-- Positivliste wie oben; MCP-Tools nur mit Liste (kein „alle Tools des Servers“).
-- Ergebnisse von Werkzeugen werden **maskiert und gekürzt**, bevor sie an das Modell gehen (Ü3, Ü5).
+| Feld | Bedeutung |
+|---|---|
+| `connection`, `model`, `system`, `prompt`, `messages`, `schema`, `maxTokens`, `temperature`, `timeout` | wie `ai.chat` (S141); `maxTokens` je Antwort des Modells |
+| `tools` | Liste der Werkzeuge (Pflicht, mindestens eines; sonst ist es `ai.chat`) |
+| `maxSteps` | Höchstzahl der Antworten des Modells, Standard 10, höchstens 50 |
+
+#### Werkzeuge
+
+| Art | Name für das Modell (Standard) | Schema für das Modell | Ausführung | Feste Werte |
+|---|---|---|---|---|
+| `workflow: <name>` | Name des Workflows | aus `parameters` wie beim MCP-Server (S53) | Kind-Lauf wie `core.run-workflow`; Ergebnis = `outputs` | `params` |
+| `action: project.<name>` | Name ohne `project.` | aus dem Kopf der zusammengesetzten Action | wie ein Schritt mit dieser Action; Ergebnis = ihre Outputs | `with` |
+| `mcp: <connection>` + `tools: [...]` | Name des Tools | `inputSchema` des Servers | wie `mcp.call-tool` | – |
+
+- **Positivliste, nichts implizit.** MCP-Tools nur mit Liste, kein „alle Tools des Servers“. Fordert das Modell ein
+  nicht gelistetes Werkzeug an, bekommt es ein Fehlerergebnis (`unknown tool`), der Agent läuft weiter.
+- **Keine eingebauten Actions und keine Plugin-Actions direkt** (Vorschlag): `file.delete` oder `shell.run` mit vom
+  Modell gewählten Argumenten wären zu weit. Wer sie braucht, baut einen Workflow oder eine zusammengesetzte Action mit
+  engem Vertrag – das ist die eigentliche Leitplanke. Additiv später möglich.
+- **Je Werkzeug:** `name` (Regeln der Anbieter: `[A-Za-z0-9_-]`, höchstens 64 Zeichen; doppelte Namen sind ein Fehler
+  in `runnel validate`), `description` (Standard aus dem Ziel; ohne Beschreibung Warnung, weil das Modell sonst rät),
+  feste Werte und `maxCalls` (Standard keine Grenze außer `maxSteps`).
+- **Feste Werte** stehen nicht im Schema für das Modell und überschreiben, was es trotzdem schickt. Ein fester Wert für
+  einen Parameter, den es nicht gibt, ist ein Fehler.
+- **Prüfung der Argumente** vor dem Aufruf gegen das Schema: Ein falscher Typ oder ein fehlendes Pflichtfeld geht als
+  Fehlerergebnis an das Modell zurück (es kann sich korrigieren), ohne einen Lauf zu starten.
+
+#### Ablauf
+
+1. Runnel sendet System-Prompt, Nachrichten und die Werkzeugliste (Namen, Beschreibungen, Schemas) an das Modell.
+2. Antwortet das Modell mit Werkzeugaufrufen, führt Runnel sie **nacheinander** aus (Vorschlag für 1.2; parallel
+   später als Option) und schickt die Ergebnisse zurück. Jede Antwort des Modells ist ein Schritt.
+3. Das wiederholt sich, bis das Modell ohne Werkzeugaufruf antwortet. Mit `schema` wird diese Antwort wie bei
+   `ai.chat` als strukturierte Ausgabe angefordert und geprüft.
+
+- **Ergebnisse an das Modell:** Outputs als JSON, maskiert (Ü3: ein Secret-Wert im Ergebnis bricht ab, es wird nichts
+  gesendet) und auf 64 KiB gekürzt mit Hinweis `[truncated]` (Ü5).
+- **Fehler eines Werkzeugs** (Lauf gescheitert, `isError`, Zeitlimit, unbekanntes Werkzeug, `maxCalls` erreicht) gehen
+  als Fehlerergebnis mit dem maskierten Fehlertext an das Modell; der Agent scheitert nicht daran.
+- **Der Agent scheitert** bei: Fehler des Anbieters (nach den Wiederholungen des Clients), `maxSteps` erreicht (`agent
+  stopped after 10 steps without an answer`), Budget der Connection (S143), Verlauf über 1 MiB (Ü5; kein Kürzen oder
+  Zusammenfassen in 1.2), Schema der Antwort verletzt, Secret im Verlauf, Abbruch, `timeout` der Action. Ein laufender
+  Kind-Lauf wird dabei abgebrochen.
+- **Kind-Läufe** wie bei `core.run-workflow`: dasselbe Environment, eigener Eintrag in der Historie mit `parent_id`,
+  Auslöser `agent:<schritt-id>`, eigene Secrets und Zeitlimits; die Aufruftiefe (Agent → Workflow → Agent …) ist
+  gemeinsam mit Sub-Workflows und Bausteinen auf 10 begrenzt.
+- **Log:** eine Zeile je Schritt (`step 2: order-status (0.4s), 1,830 in / 95 out tokens`), keine Prompts und Ergebnisse
+  im Log (die stehen maskiert in den Schrittdaten).
+
+#### Ergebnis
+
+`result.output`: `text`, `json` (mit `schema`), `stopReason`, `usage` (Summe aller Schritte), `steps` (je Werkzeugaufruf
+Name, Argumente maskiert, Status, Dauer, Lauf-ID eines Kind-Laufs) und `messages` (Verlauf für eine Fortsetzung, z. B.
+im Chat, S150; mit denselben Grenzen).
+
+#### Leitplanken
+
+ADR 0012, Abschnitt 6, konkretisiert:
+
+- Positivliste, feste Werte, `maxCalls`, `maxSteps`, Budget und Rate-Limit der Connection, Aufruftiefe.
 - **Prompt-Injection:** Inhalte aus Mails, Webseiten oder Tickets können Anweisungen enthalten. Runnel kann das nicht
-  erkennen; es begrenzt den Schaden: nur gelistete Werkzeuge, feste Werte, `maxCalls`, `approve` für Werkzeuge mit
-  Außenwirkung, Budget. Eintrag im Bedrohungsmodell; die Doku empfiehlt `approve` für alles, was schreibt oder sendet.
-- **Vorschlag:** Hinweis (kein Fehler) in `runnel validate`, wenn ein Werkzeug mit Außenwirkung (`reach`) ohne
-  `approve` und ohne `maxCalls` freigegeben ist.
+  erkennen; es begrenzt den Schaden über die Liste oben und Freigaben (S149). Eintrag im Bedrohungsmodell; die Doku
+  empfiehlt, als Werkzeuge vor allem lesende Workflows anzubieten und für alles, was schreibt oder sendet, `maxCalls`
+  und eine Freigabe.
+- **Freigabe je Werkzeug** (`approve: true`) kommt mit S149, nicht mit S146 – sie braucht den Status `waiting`.
+- **Hinweis** in `runnel validate` (Vorschlag), wenn ein Werkzeug Außenwirkung hat (`reach` seiner Schritte, ADR 0033)
+  und weder `maxCalls` noch (ab S149) `approve` gesetzt ist: `tool create-ticket can write or send; consider maxCalls
+  or approve`.
 
-Prüfen: Testdouble des Anbieters mit vorher festgelegter Folge von Werkzeugaufrufen; Tests für Positivliste (Modell
-fordert unbekanntes Werkzeug an → Fehlerergebnis an das Modell), feste Werte, `maxCalls`, `maxSteps`, Fehler eines
-Werkzeugs, Budget, Abbruch während eines Kind-Laufs; Beispiel unter `examples/ai/`.
+#### Tests
+
+- `ai.agent` hat `reach: outside`; `runnel test` ersetzt den ganzen Agenten durch einen Mock (ADR 0033). Agenten mit
+  festgelegten Antworten des Modells zu testen („Skript“ für das Modell) ist eine Idee nach 1.2.
+- Go-Tests mit einem Testdouble des Anbieters, das eine vorher festgelegte Folge von Werkzeugaufrufen liefert:
+  Positivliste, unbekanntes Werkzeug, falsche Argumente, feste Werte, `maxCalls`, `maxSteps`, Fehler eines Werkzeugs,
+  Secret im Ergebnis, Budget, Abbruch während eines Kind-Laufs, Tiefe; beide Protokolle (`api: anthropic`, `openai`).
+- Beispiel unter `examples/ai/` (Auskunft zu Bestellungen mit zwei Workflows als Werkzeugen).
+
+#### Nicht in S146
+
+Gedächtnis über Läufe hinweg (kommt mit dem Chat-Trigger, S150), Zusammenfassen langer Verläufe, parallele
+Werkzeugaufrufe, mehrere Agenten, die sich gegenseitig beauftragen (geht über Workflows mit `ai.agent` als Werkzeug,
+aber ohne eigene Funktion), Pipelines als Werkzeuge.
+
+Umfang geschätzt 800–1.000 Zeilen Produktivcode: **Teilung** S146a (Ablauf mit Werkzeugen vom Typ `workflow`, Ergebnis,
+Grenzen) und S146b (Werkzeuge `action` und `mcp`, Hinweis in `runnel validate`).
 
 ### E50: Agenten und Werkzeuge im Editor
 
@@ -1250,6 +1310,7 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
 - Text aus PDF und Word lesen (Quelle für RAG) – eigener Schritt außerhalb von KI.
 - Batch-APIs der Anbieter für große Datenmengen (S142).
 - Budget je Tag oder Monat über die Historie (S143).
+- Agenten mit festgelegten Antworten des Modells testen (S146); parallele Werkzeugaufrufe; Zusammenfassen langer Verläufe.
 - Kosten in Geld: Preise je Modell in der Connection (`prices`, `currency`), `cost` in Ergebnis und Historie (S143).
 - Gehostetes Chat-Fenster für Endanwender (S150).
 - Pipelines und zusammengesetzte Actions als MCP-Tools (S53).
@@ -1279,3 +1340,5 @@ S148 (Vektoren über `db.*`) braucht keine ADR (neue Option an bestehenden Baust
 - 2026-12-22: Entschieden (Maintainer): Typ `ai`, eigene Clients (Ü1), kein Senden bei Secret im Prompt (Ü3),
   Prompt-Caching des System-Prompts bei Anthropic ohne Feld (S141), Preise nur aus der Connection (S143).
 - 2026-12-22: Kosten in Geld aus 1.2 genommen (Idee); S143 erfasst nur Token.
+- 2026-12-22: S146 konkretisiert (Werkzeuge, Namen, feste Werte, Ablauf, Fehler, Grenzen, Tests); `approve` kommt mit S149;
+  Teilung in S146a und S146b vorgeschlagen.
