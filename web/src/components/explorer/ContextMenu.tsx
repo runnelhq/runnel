@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { newKinds, projectFile, type Entry, type NewKind } from "../../files";
 import { fetchTemplates } from "../../templates";
-import { CompositeIcon, ConnectionIcon, CopyIcon, FolderIcon, KindIcon, MoveIcon, PipelineIcon, PlayIcon, ProjectIcon, TemplateIcon, TrashIcon, WorkflowIcon } from "../Icons";
-import { testsIn, type Menu } from "./tree";
+import { CompositeIcon, ConnectionIcon, CopyIcon, FolderIcon, KindIcon, MoveIcon, PencilIcon, PipelineIcon, PlayIcon, ProjectIcon, TemplateIcon, TrashIcon, WorkflowIcon } from "../Icons";
+import { Menu, MenuItem, MenuLine } from "../Menu";
+import { testsIn, type Menu as MenuAt } from "./tree";
 
 /** The menu of the explorer: "New" of the project, or the actions of a folder or file (mockups E11, E12). */
 export function ContextMenu(props: {
-  menu: Menu;
+  menu: MenuAt;
   projectDir: string | null;
   onClose: () => void;
   onCreate: (kind: NewKind | "connection", dir?: string) => void;
@@ -27,7 +28,6 @@ export function ContextMenu(props: {
   const close = useRef(props.onClose);
   close.current = props.onClose;
   useEffect(() => {
-    ref.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
     const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && close.current();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("mousedown", onDown);
@@ -52,21 +52,7 @@ export function ContextMenu(props: {
     };
   }, [entry]);
   const item = (label: string, icon: React.ReactNode, onClick: () => void, opts: { hint?: string; danger?: boolean; disabled?: boolean } = {}) => (
-    <button
-      key={label}
-      type="button"
-      role="menuitem"
-      disabled={opts.disabled}
-      onClick={onClick}
-      className={
-        "flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left text-sm hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent " +
-        (opts.danger ? "text-destructive" : "text-popover-foreground")
-      }
-    >
-      <span aria-hidden="true" className="inline-flex text-muted-foreground">{icon}</span>
-      {label}
-      {opts.hint && <small className="ml-auto font-mono text-[10px] text-muted-foreground">{opts.hint}</small>}
-    </button>
+    <MenuItem key={label} label={label} icon={icon} onClick={onClick} {...opts} />
   );
   // Building blocks go into any folder (ADR 0032); "New" of the project proposes the usual folder of each kind.
   const kindItems = (dir?: string) =>
@@ -85,7 +71,7 @@ export function ContextMenu(props: {
     void navigator.clipboard?.writeText(props.projectDir ? props.projectDir.replace(/[\\/]+$/, "") + sep + path.split("/").join(sep) : path);
     props.onClose();
   };
-  const sep = (key: string) => <hr key={key} className="my-1 border-0 border-t border-border" />;
+  const sep = (key: string) => <MenuLine key={key} />;
   let content;
   if (!entry) {
     content = [
@@ -107,7 +93,7 @@ export function ContextMenu(props: {
       item("New file…", <KindIcon kind="other" />, () => props.onCreate("file", entry.path)),
       item("New folder…", <FolderIcon />, () => props.onCreate("folder", entry.path)),
       sep("s1"),
-      item("Rename", <span className="text-xs">✎</span>, () => props.onRename(entry), { hint: "F2" }),
+      item("Rename", <PencilIcon />, () => props.onRename(entry), { hint: "F2" }),
       item("Move to…", <MoveIcon />, () => props.onMove(entry)),
       item("Delete folder", <TrashIcon />, () => props.onDelete(entry), { danger: true, disabled: !empty, hint: empty ? undefined : "not empty" }),
       sep("s2"),
@@ -117,7 +103,7 @@ export function ContextMenu(props: {
     // project.yaml stays where it is: without it the project is not found (runnel serve).
     const fixed = entry.path === projectFile ? { disabled: true, hint: "required" } : {};
     content = [
-      item("Rename", <span className="text-xs">✎</span>, () => props.onRename(entry), { hint: "F2", ...fixed }),
+      item("Rename", <PencilIcon />, () => props.onRename(entry), { hint: "F2", ...fixed }),
       item("Move to…", <MoveIcon />, () => props.onMove(entry), fixed),
       item("Delete", <TrashIcon />, () => props.onDelete(entry), { danger: true, ...fixed }),
       sep("s1"),
@@ -125,15 +111,9 @@ export function ContextMenu(props: {
     ];
   }
   return (
-    <div
-      ref={ref}
-      role="menu"
-      aria-label={entry ? `Actions for ${entry.name}` : "New"}
-      style={{ left: menu.x, top: menu.y }}
-      className="fixed z-40 w-59 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
-    >
+    <Menu ref={ref} label={entry ? `Actions for ${entry.name}` : "New"} onClose={props.onClose} style={{ left: menu.x, top: menu.y }} className="fixed z-40 min-w-55">
       {content}
-    </div>
+    </Menu>
   );
 }
 

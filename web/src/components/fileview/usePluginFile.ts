@@ -49,7 +49,7 @@ export function usePluginFile(opts: {
   const trust = useCallback(async () => {
     if (!pluginInfo?.hash) return;
     setTrusting("busy");
-    await pluginAction(() => trustPlugin(pluginInfo.name, pluginInfo.hash!), "The plugin was not trusted");
+    await pluginAction(() => trustPlugin(pluginInfo.name, pluginInfo.hash!), "Could not trust the plugin");
     setTrusting(null);
   }, [pluginInfo, pluginAction]);
   return { plugins, pluginInfo, pluginAction, trusting, setTrusting, trust };

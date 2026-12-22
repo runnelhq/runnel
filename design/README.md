@@ -114,7 +114,7 @@ Alle Werte stammen aus `tokens/tokens.json`. Die Namen sind Teil der Marke und w
 | Strom 50 | `#EEF8FD` | Hover-/Akzentflächen (hell) |
 | **Tiefe 950** | `#0E151D` | Dunkler Hintergrund (Editor dunkel, Website-Hero, Social) |
 | **Tiefe 900** | `#19222E` | Text (hell), Karten (dunkel) |
-| Tiefe 500 | `#67778A` | Sekundärtext (hell) |
+| Tiefe 500 | `#67778A` | Linien und Symbole für „übersprungen“ (dunkel) |
 | Tiefe 200 | `#DDE3EA` | Rahmen und Trennlinien (hell) |
 | Tiefe 50 | `#F6F8FA` | Canvas, Seitenleisten (hell) |
 | Weiß | `#FFFFFF` | Hintergrund (hell) |
@@ -166,8 +166,9 @@ Transforms (Kennungen folgen mit den Pipelines). Plugins ohne eigene Kategorie n
 ### 3.4 Kontrast
 
 Alle Text-Kombinationen der semantischen Rollen erfüllen WCAG 2.2 AA (≥ 4,5 : 1), z. B. Strom 600 auf Weiß 5,6 : 1,
-Tiefe 500 auf Weiß 4,6 : 1, Strom 400 auf Tiefe 950 6,7 : 1. Strom 500 (3,9 : 1) und Warnung 600 (3,8 : 1) sind nur
-für Flächen, Linien und großen Text (≥ 18 px fett) zugelassen.
+Tiefe 600 (Sekundärtext) auf Weiß 6,8 : 1 und auf Tiefe 50 6,4 : 1, Strom 400 auf Tiefe 950 6,7 : 1. Strom 500
+(3,9 : 1) und Warnung 600 (3,8 : 1) sind nur für Flächen, Linien und großen Text (≥ 18 px fett) zugelassen. Symbole
+auf Statusfarben (✔ ✖) nehmen `background`: weiß im hellen, Tiefe 950 im dunklen Modus (E54).
 
 ---
 

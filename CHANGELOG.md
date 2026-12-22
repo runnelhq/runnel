@@ -218,6 +218,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Editor aus einer Hand, Teil 2:** Alle Menüs sehen gleich aus und lassen sich mit ↑ ↓, Pos1 und Ende bedienen;
+  danach ist der Fokus wieder dort, wo er war. Der Explorer ist mit Tab ein einziger Halt, die Pfeiltasten gehen
+  durch den Baum und öffnen und schließen Ordner. Tab bleibt im offenen Dialog, Enter in einem Eingabefeld von „Save
+  as building block“ und „New from template“ bestätigt. Fokusring, „Add“, Schließen-Knöpfe und Fehlermeldungen sind
+  überall gleich, Sekundärtext ist im hellen und Statussymbole sind im dunklen Modus besser lesbar (#881).
 - **`transfer.move` und `transfer.upload` mit `ifExists: replace`** löschten über FTP, FTPS und manche SFTP-Server die vorhandene Datei vor dem Umbenennen. Waren Quelle und Ziel dieselbe Datei (über einen Link oder andere Groß-/Kleinschreibung), ging die einzige Kopie verloren; dasselbe drohte auf S3 bei `a.csv` und `/a.csv`. Jetzt wird die vorhandene Datei erst entfernt, wenn die neue an ihrem Platz ist, und sonst zurückgelegt.
 - **SMB:** Antwortet ein Server nicht rechtzeitig, nennt die Meldung jetzt immer das Zeitlimit.
 - **Umbenennen und Löschen im Editor** übersahen Verweise aus Pipelines (`core.run-pipeline`, `core.pipeline-executor`, `core.workflow-executor`) und aus Testdateien.

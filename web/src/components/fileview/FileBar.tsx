@@ -4,6 +4,7 @@ import { fullPath, kindLabel, kindOf } from "../../files";
 import { runTriggerTarget } from "../../forms";
 import type { GraphKind, Validation } from "../../workflow";
 import { ChevronIcon, LockIcon, PlayIcon, RedoIcon, SaveIcon, StopIcon, UndoIcon } from "../Icons";
+import { CloseButton } from "../CloseButton";
 import { Badge, CopyPath, IconButton } from "./controls";
 import type { Toast } from "./types";
 
@@ -93,11 +94,10 @@ export function FileBar(props: {
 /** The line below the file bar when a change, a save or a run could not be done. */
 export function EditError(props: { message: string; onDismiss: () => void }) {
   return (
-    <div role="alert" className="flex shrink-0 items-center gap-3 border-b border-border bg-danger-soft px-4 py-1.5 text-xs text-destructive">
-      ✖ {props.message}
-      <button type="button" className="ml-auto cursor-pointer border-0 bg-transparent text-xs text-muted-foreground" onClick={props.onDismiss}>
-        Dismiss
-      </button>
+    <div role="alert" className="flex shrink-0 items-start gap-2 border-b border-border bg-danger-soft px-4 py-1.5 text-xs text-destructive">
+      <span>✖</span>
+      <span className="min-w-0 break-words">{props.message}</span>
+      <CloseButton size="row" label="Dismiss" className="ml-auto" onClick={props.onDismiss} />
     </div>
   );
 }

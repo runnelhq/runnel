@@ -19,7 +19,7 @@ import { ChevronIcon, CompositeIcon, InfoIcon } from "./Icons";
 import { useReturnFocus } from "./returnFocus";
 
 const validName = /^[a-z][a-z0-9-]*$/;
-const input = "h-7 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground outline-none focus:border-ring";
+const input = "h-7 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground focus-field";
 
 /**
  * "Save as building block…" (E45, mockup design/mockups/e45-extract.html): the selected actions move into a
@@ -43,6 +43,13 @@ export function ExtractDialog(props: {
 }) {
   useReturnFocus();
   const { ids } = props;
+  // Escape cancels wherever the focus is, as in the other dialogs.
+  const cancel = useEffectEvent(props.onCancel);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && cancel();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const [name, setName] = useState(() => proposeName(ids, props.actionIds));
   const [label, setLabel] = useState<string | null>(null);
   const [step, setStep] = useState<string | null>(null);
@@ -140,7 +147,9 @@ export function ExtractDialog(props: {
         aria-modal="true"
         aria-label="Save as building block"
         className="flex max-h-[min(720px,calc(100vh-32px))] w-250 max-w-[calc(100vw-32px)] flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
-        onKeyDown={(e) => e.key === "Escape" && props.onCancel()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && e.target instanceof HTMLInputElement && canSave) save();
+        }}
       >
         <div className="border-b border-border px-5 pt-4 pb-2.5">
           <h2 className="m-0 mb-1.5 flex items-center gap-2.5 text-md font-semibold">
@@ -176,9 +185,9 @@ export function ExtractDialog(props: {
                 <input aria-label="Step in its place" className={input + " font-mono"} value={shownStep} onChange={(e) => setStep(e.target.value)} />
               </Field>
             </div>
-            {invalid && <p className="mt-2 mb-0 text-xs text-destructive">{invalid}</p>}
+            {invalid && <p className="mt-2 mb-0 text-xs text-destructive">✖ {invalid}</p>}
             {reasons && <Reasons reasons={reasons} />}
-            {error && !reasons && <p className="mt-2 mb-0 text-xs text-destructive">{error}</p>}
+            {error && !reasons && <p className="mt-2 mb-0 text-xs text-destructive">✖ {error}</p>}
             {result && (
               <>
                 <Section title="Fields under with:" sum={count(result.fields.length, "value", "from outside")}>

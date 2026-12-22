@@ -176,8 +176,9 @@ export function RunsView(props: {
           </button>
         </div>
         {error && (
-          <div role="alert" className="border-b border-border bg-danger-soft px-4 py-2 text-xs text-destructive">
-            The runs cannot be loaded: {error}
+          <div role="alert" className="flex gap-2 border-b border-border bg-danger-soft px-4 py-2 text-xs text-destructive">
+            <span>✖</span>
+            <span className="min-w-0 break-words">Could not load the runs: {error}</span>
           </div>
         )}
         {runs && runs.length === 0 ? (
@@ -244,10 +245,10 @@ export function RunsView(props: {
 const rowClass = "grid grid-cols-[104px_64px_52px_minmax(120px,1fr)_minmax(96px,210px)_40px] items-center gap-2.5 px-4 whitespace-nowrap";
 
 const statusInfo: Record<RunStatus, { symbol: string; text: string; color: string; dot: string }> = {
-  running: { symbol: "", text: "Running", color: "text-status-running", dot: "bg-status-running" },
-  succeeded: { symbol: "✔", text: "Succeeded", color: "text-status-success", dot: "bg-status-success" },
-  failed: { symbol: "✖", text: "Failed", color: "text-status-failed", dot: "bg-status-failed" },
-  cancelled: { symbol: "■", text: "Cancelled", color: "text-muted-foreground", dot: "bg-status-skipped" },
+  running: { symbol: "", text: "Running", color: "text-status-running", dot: "bg-status-running text-background" },
+  succeeded: { symbol: "✔", text: "Succeeded", color: "text-status-success", dot: "bg-status-success text-background" },
+  failed: { symbol: "✖", text: "Failed", color: "text-status-failed", dot: "bg-status-failed text-background" },
+  cancelled: { symbol: "■", text: "Cancelled", color: "text-muted-foreground", dot: "bg-status-skipped text-tiefe-0" },
 };
 
 /** The status with symbol and word (functional colours never without a symbol). */
@@ -255,7 +256,7 @@ export function RunStatusLabel({ status }: { status: RunStatus }) {
   const s = statusInfo[status];
   return (
     <span className={"inline-flex items-center gap-1.5 font-semibold " + s.color}>
-      <span className={"grid size-4 shrink-0 place-items-center rounded-full text-[9px] text-tiefe-0 " + s.dot}>
+      <span className={"grid size-4 shrink-0 place-items-center rounded-full text-[9px] " + s.dot}>
         {status === "running" ? <span className="size-2 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" /> : s.symbol}
       </span>
       {s.text}
@@ -294,7 +295,11 @@ function RunRow(props: { run: RunInfo; day: boolean; selected: boolean; onSelect
         aria-selected={props.selected}
         tabIndex={0}
         onClick={props.onSelect}
-        onKeyDown={(e) => e.key === "Enter" && props.onSelect()}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault(); // Space would scroll the list
+          props.onSelect();
+        }}
         className={rowClass + " h-8.5 cursor-default border-b border-border " + (props.selected ? "bg-accent text-accent-foreground" : "hover:bg-muted")}
       >
         <span role="cell">

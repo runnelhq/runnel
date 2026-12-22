@@ -451,7 +451,7 @@ function ErrorBox(props: {
   return (
     <>
       <div data-testid="test-error" className="flex gap-2.5 rounded-md border border-warning bg-warning-soft px-3.5 py-3">
-        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-warning text-xs font-bold text-tiefe-0">!</span>
+        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-warning text-xs font-bold text-background">!</span>
         <div className="min-w-0">
           <b className="block text-xs">{first?.message ?? result.error}</b>
           {problems.length > 1 && <span>{plural(problems.length - 1, "more problem")} in files</span>}

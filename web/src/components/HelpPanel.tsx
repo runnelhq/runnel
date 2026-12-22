@@ -741,7 +741,7 @@ function SearchHelp(props: {
 
   return (
     <div className="relative ml-auto">
-      <label className="flex h-6.5 w-60 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs text-muted-foreground focus-within:border-ring focus-within:outline-3 focus-within:outline-ring/20">
+      <label className="flex h-6.5 w-60 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs text-muted-foreground focus-within:border-ring focus-within:outline-2 focus-within:outline-ring/25">
         <SearchIcon width={14} height={14} />
         <input
           ref={input}

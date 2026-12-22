@@ -1,4 +1,5 @@
 import { Panel } from "@xyflow/react";
+import { CloseButton } from "../CloseButton";
 import { EyeIcon, LayoutIcon } from "../Icons";
 import { Legend } from "../LinkResults";
 
@@ -35,15 +36,7 @@ export function HintsPanel(props: { preview?: { upTo: string; limit: number; onC
         >
           <EyeIcon width={14} height={14} />
           Preview up to <b>{props.preview.upTo}</b> · first {props.preview.limit} records · nothing is written
-          <button
-            type="button"
-            title="End the preview"
-            aria-label="End the preview"
-            onClick={props.preview.onClose}
-            className="cursor-pointer border-0 bg-transparent p-0 text-muted-foreground hover:text-foreground"
-          >
-            ×
-          </button>
+          <CloseButton size="row" label="End the preview" onClick={props.preview.onClose} />
         </span>
       )}
       {props.auto !== "none" && (

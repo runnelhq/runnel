@@ -101,7 +101,7 @@ test("changes the fields of a parameter", async ({ page }) => {
 
 test("adds, renames, moves and deletes parameters", async ({ page }) => {
   await open(page);
-  await panel(page).getByRole("button", { name: "+ Add parameter" }).click();
+  await panel(page).getByRole("button", { name: "Add parameter" }).click();
   // The new entry is open, its name selected for typing.
   const name = field(page, "parameters[2].name").getByRole("textbox");
   await expect(name).toBeFocused();
@@ -129,7 +129,7 @@ test("adds, renames, moves and deletes parameters", async ({ page }) => {
 test("adds an output with an expression", async ({ page }) => {
   await open(page);
   await panel(page).getByRole("button", { name: /^Outputs/ }).click();
-  await panel(page).getByRole("button", { name: "+ Add output" }).click();
+  await panel(page).getByRole("button", { name: "Add output" }).click();
   await expect(field(page, "outputs[0].name").getByRole("textbox")).toHaveValue("OUTPUT_1");
   // An output needs a value: reported until it is set.
   await expect(field(page, "outputs[0].value").getByRole("alert")).toContainText('missing required field "value"');
@@ -160,7 +160,7 @@ test("repeats an action for each entry and gives parameters to a sub-workflow", 
   // The parameters of the called workflow: the help names those it declares.
   const params = field(page, "with.params");
   await expect(params).toContainText("Declared by hello.workflow.yaml: GREETING");
-  await params.getByRole("button", { name: "+ Add parameter" }).click();
+  await params.getByRole("button", { name: "Add parameter" }).click();
   await params.getByRole("textbox", { name: "Name 1" }).fill("GREETING");
   await fillCode(params.getByTestId("map-value-0").getByRole("textbox"), "Moin");
   await params.getByTestId("map-value-0").getByRole("textbox").blur();
@@ -179,7 +179,7 @@ test("pipelines have parameters, but no outputs", async ({ page, request }) => {
   });
   await open(page, "params.pipeline.yaml", "node-gen");
   await expect(panel(page).getByRole("button", { name: /^Outputs/ })).toHaveCount(0);
-  await panel(page).getByRole("button", { name: "+ Add parameter" }).click();
+  await panel(page).getByRole("button", { name: "Add parameter" }).click();
   await expect(field(page, "parameters[0].name").getByRole("textbox")).toHaveValue("PARAM_1");
   expect(await yaml(page)).toContain("description: p\nparameters:\n  - name: PARAM_1\ntransforms:");
 });

@@ -40,6 +40,7 @@ export interface LinkEdgeData extends Record<string, unknown> {
   /** The link menu is open (mockup E6b). */
   menu?: boolean;
   onOpenMenu?: () => void;
+  onCloseMenu?: () => void;
   onKind?: (when: SettableKind) => void;
   onDelete?: () => void;
   /** A step from the palette is over the link and goes between its ends (mockup E22). */

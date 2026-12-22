@@ -74,6 +74,11 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   `border-border`, `bg-warning-soft` …), keine Hex-Werte, keine `dark:`-Varianten – das Farbschema wechselt über
   `<html data-theme>` und die Tokens. Schriftgrößen `text-2xs` … `text-xl` entsprechen den Tokens (Basis 13 px).
 - **Texte englisch** (ADR 0015), Ton nach Handbuch Kap. 7; Zustände nie nur über Farbe (Symbol oder Text dazu).
+- **Menüs, Fokus, Dialoge** (E54): Jedes Menü nutzt `Menu`, `MenuItem` und `MenuLine` (`components/Menu.tsx`) mit
+  Aussehen, Tasten und Rückgabe des Fokus. Den Fokusring für Knöpfe, Links und Zeilen setzt `index.css` für alle;
+  Eingabefelder bekommen die Klasse `focus-field`. `outline-none` nur, wo der Fokus anders sichtbar ist. Ein Dialog
+  mit `aria-modal="true"` hält Tab von selbst (`keepFocusInDialog` in `returnFocus.ts`); was daneben erreichbar
+  bleiben soll, trägt `data-beside-dialog`. Symbole auf Statusfarben: `text-background`.
 - **Keine externen Ressourcen:** Der Server setzt eine Content-Security-Policy, die nur eigene Dateien und die eigene
   API erlaubt. Schriften, Icons und Bilder werden mitgebaut.
 - **Abhängigkeiten** nur mit Begründung im PR, Versionen exakt (`--save-exact`), Lizenz MIT-kompatibel (ADR 0004).

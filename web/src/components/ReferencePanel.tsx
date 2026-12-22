@@ -13,7 +13,7 @@ import {
   type VariableInfo,
   type VariablesInfo,
 } from "../reference";
-import { ChevronIcon, SearchIcon } from "./Icons";
+import { ChevronIcon, PlusIcon, SearchIcon } from "./Icons";
 import { useReference } from "../expressions";
 import { fieldGroups, type Field } from "./reference/fields";
 
@@ -417,9 +417,10 @@ function VariableRow(props: {
                 <button
                   type="button"
                   onClick={() => props.onAction({ op: "addVariable", path: blockFile("environment", addTo), name: v.name })}
-                  className="inline-flex h-6 cursor-pointer items-center rounded-md border border-primary bg-primary px-2 text-2xs font-medium text-primary-foreground"
+                  className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-primary bg-primary px-2 text-2xs font-medium text-primary-foreground"
                 >
-                  + Add to {env === addTo ? `${addTo}.environment.yaml` : blockFile("environment", addTo)}
+                  <PlusIcon width={12} height={12} />
+                  Add to {env === addTo ? `${addTo}.environment.yaml` : blockFile("environment", addTo)}
                 </button>
               )}
             </div>

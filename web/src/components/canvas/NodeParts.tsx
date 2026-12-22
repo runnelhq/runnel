@@ -143,7 +143,7 @@ export function RunMarker(props: { run: ActionRun }) {
         role="img"
         aria-label={look.label}
         title={run.error ? `${look.label}: ${run.error}` : look.label}
-        className={`absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-2xs font-bold text-tiefe-0 shadow-sm ${look.marker}`}
+        className={`absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-2xs font-bold shadow-sm ${look.marker}`}
       >
         {run.status === "running" ? (
           <span className="runnel-spin block size-2.5 rounded-full border-2 border-current border-r-transparent" />
@@ -181,7 +181,7 @@ export function SeverityMarker(props: { severity: string }) {
     <span
       aria-label={severity === "error" ? "Error" : "Warning"}
       className={
-        "absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-2xs font-bold text-tiefe-0 shadow-sm " +
+        "absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-2xs font-bold text-background shadow-sm " +
         (severity === "error" ? "bg-destructive" : "bg-warnung-600")
       }
     >

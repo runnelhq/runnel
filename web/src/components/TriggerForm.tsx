@@ -302,7 +302,7 @@ export { TypeCard as TriggerTypeCard };
 const shortId = (id: string) => `${id.slice(0, 5)}…${id.slice(-2)}`;
 
 const dateTime = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /**
  * Next and last run of the saved trigger on the server (GET /triggers); for an after trigger
@@ -407,7 +407,7 @@ function ScheduleReading(props: { schedule: { text?: string; next: string[] } })
       {props.schedule.text && <b className="font-semibold">{props.schedule.text}</b>}
       <ol className="m-0 mt-1 pl-4 font-mono text-muted-foreground">
         {props.schedule.next.map((n) => (
-          <li key={n}>{new Date(n).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</li>
+          <li key={n}>{new Date(n).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</li>
         ))}
       </ol>
     </div>
@@ -664,6 +664,7 @@ function TargetSection(props: {
                       ) : (
                         <TextInput
                           id={`param-${name}`}
+                          name={name}
                           invalid={problems.length > 0}
                           mono
                           value={value === undefined || value === null ? "" : String(value)}

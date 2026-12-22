@@ -103,7 +103,7 @@ test("an environment shows the variables and adds a missing one", async ({ page 
   await expect(page.getByTestId("variable-warning")).toHaveAttribute("title", /E2E_MISSING is used, but not set for prod \(workflows\/e2e-vars\.workflow\.yaml:9\)/);
 
   await row.click();
-  await vars.getByRole("button", { name: "+ Add to prod.environment.yaml" }).click();
+  await vars.getByRole("button", { name: "Add to prod.environment.yaml" }).click();
   // Inserting goes through the file model: wait for it instead of reading once.
   await expect.poll(() => editorText(page)).toContain('\n  E2E_MISSING: ""\n');
   await page.keyboard.type("https://api.example.com");

@@ -11,6 +11,8 @@ export function Node(props: {
   entry: Entry;
   depth: number;
   selected: string | null;
+  /** The row Tab stops at; the arrow keys go to the others (mockup E54). */
+  tabStop: string | null;
   onOpen: (path: string) => void;
   menuOpen?: string;
   onMenu: (e: ReactMouseEvent, entry: Entry) => void;
@@ -83,7 +85,8 @@ export function Node(props: {
     <li role="treeitem" aria-label={entry.name} aria-expanded={isDir ? open : undefined} aria-selected={isDir ? undefined : selected}>
       <div
         ref={row}
-        tabIndex={0}
+        tabIndex={props.tabStop === entry.path ? 0 : -1}
+        data-row={entry.path}
         title={binary ? `${entry.path} – a binary file, not shown in the editor` : entry.path}
         draggable={!!props.drag && entry.path !== projectFile}
         onDragStart={(e) => props.drag?.onStart(entry, e)}
@@ -136,7 +139,12 @@ export function Node(props: {
           plugin={plugin}
           count={isDir && !isPluginDir ? (entry.children?.length ?? 0) : undefined}
           menuOpen={props.menuOpen === entry.path}
-          onMenu={(e) => props.onMenu(e, entry)}
+          focusable={props.tabStop === entry.path}
+          onMenu={(e) => {
+            // The row gets the focus back when the menu closes: the button is hidden then.
+            row.current?.focus({ preventScroll: true });
+            props.onMenu(e, entry);
+          }}
         />
       </div>
       {isDir && (open || creatingHere) && (
@@ -181,6 +189,7 @@ function RowEnd(props: {
   /** The number of entries of a folder. */
   count?: number;
   menuOpen: boolean;
+  focusable: boolean;
   onMenu: (e: ReactMouseEvent) => void;
 }) {
   const { entry, typeTag, mark, plugin } = props;
@@ -206,6 +215,7 @@ function RowEnd(props: {
         type="button"
         aria-label={`Actions for ${entry.name}`}
         title="More actions"
+        tabIndex={props.focusable ? 0 : -1}
         onClick={props.onMenu}
         className={
           "grid size-5 cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground hover:text-foreground " +
@@ -306,12 +316,12 @@ function PluginState({ plugin }: { plugin: PluginInfo }) {
     plugin.state === "trusted"
       ? ["✔", "bg-success", "Trusted"]
       : plugin.state === "error"
-        ? ["✖", "bg-destructive", "Cannot start"]
+        ? ["✖", "bg-status-failed", "Cannot start"]
         : ["!", "bg-warning", plugin.state === "changed" ? "Changed since trusted" : "Not trusted"];
   return (
     <>
       <span className="font-mono text-[10px] text-muted-foreground">{plugin.version}</span>
-      <span title={title} aria-label={title} data-testid={`plugin-state-${plugin.name}`} className={`inline-grid size-4 place-items-center rounded-full text-[9px] font-bold text-tiefe-0 ${tone}`}>
+      <span title={title} aria-label={title} data-testid={`plugin-state-${plugin.name}`} className={`inline-grid size-4 place-items-center rounded-full text-[9px] font-bold text-background ${tone}`}>
         {sign}
       </span>
     </>

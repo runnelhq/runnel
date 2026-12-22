@@ -105,3 +105,47 @@ export function entryInfo(entry: Entry): { isDir: boolean; isPluginDir: boolean;
 export function dropTarget(entry: Entry, dir: string): string | null {
   return dir === parentOf(entry.path) || dir === entry.path || dir.startsWith(entry.path + "/") ? null : dir;
 }
+
+/** A visible row of the tree with the folder it lies in ("" = project). */
+export interface TreeRow {
+  entry: Entry;
+  parent: string;
+}
+
+/** The rows shown, from top to bottom: the entries of open folders follow their folder. */
+export function visibleRows(entries: Entry[], isOpen: (path: string) => boolean, parent = ""): TreeRow[] {
+  return entries.flatMap((entry) => [
+    { entry, parent },
+    ...(entry.type === "dir" && isOpen(entry.path) ? visibleRows(entry.children ?? [], isOpen, entry.path) : []),
+  ]);
+}
+
+/**
+ * What a key does in the tree from the row path (mockup E54, WAI-ARIA tree): go to another
+ * row, open or close the folder; null for other keys.
+ */
+export function treeKey(key: string, path: string, rows: TreeRow[], isOpen: (path: string) => boolean): { go: string } | { open: boolean } | "stay" | null {
+  const at = rows.findIndex((r) => r.entry.path === path);
+  if (at < 0) return null;
+  const { entry, parent } = rows[at];
+  const go = (row: TreeRow | undefined) => (row ? { go: row.entry.path } : "stay");
+  switch (key) {
+    case "ArrowDown":
+      return go(rows[at + 1]);
+    case "ArrowUp":
+      return go(rows[at - 1]);
+    case "Home":
+      return go(rows[0]);
+    case "End":
+      return go(rows[rows.length - 1]);
+    case "ArrowRight":
+      if (entry.type !== "dir") return "stay";
+      if (!isOpen(path)) return { open: true };
+      return rows[at + 1]?.parent === path ? go(rows[at + 1]) : "stay";
+    case "ArrowLeft":
+      if (entry.type === "dir" && isOpen(path)) return { open: false };
+      return parent ? { go: parent } : "stay";
+    default:
+      return null;
+  }
+}

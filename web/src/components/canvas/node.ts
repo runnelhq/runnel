@@ -4,14 +4,14 @@ import { idPattern, type Problem } from "../../workflow";
 export const severityRank = (ps: Problem[]) =>
   ps.some((p) => p.severity === "error") ? "error" : ps.length > 0 ? "warning" : null;
 
-/** Run status: bar colour, symbol (design/README.md 3.2, 6.1). */
+/** Run status: bar colour, symbol (design/README.md 3.2, 6.1); its colour is readable in light and dark (3.4). */
 export const runLook: Record<string, { bar: string; marker: string; symbol: string; label: string }> = {
-  running: { bar: "bg-status-running", marker: "bg-status-running", symbol: "", label: "Running" },
-  waiting: { bar: "bg-status-waiting", marker: "bg-status-waiting", symbol: "⧗", label: "Waiting for further incoming links" },
-  succeeded: { bar: "bg-status-success", marker: "bg-status-success", symbol: "✔", label: "Succeeded" },
-  failed: { bar: "bg-status-failed", marker: "bg-status-failed", symbol: "✖", label: "Failed" },
-  cancelled: { bar: "bg-status-skipped", marker: "bg-status-skipped", symbol: "■", label: "Cancelled" },
-  skipped: { bar: "", marker: "bg-status-skipped", symbol: "–", label: "Skipped" },
+  running: { bar: "bg-status-running", marker: "bg-status-running text-background", symbol: "", label: "Running" },
+  waiting: { bar: "bg-status-waiting", marker: "bg-status-waiting text-background", symbol: "⧗", label: "Waiting for further incoming links" },
+  succeeded: { bar: "bg-status-success", marker: "bg-status-success text-background", symbol: "✔", label: "Succeeded" },
+  failed: { bar: "bg-status-failed", marker: "bg-status-failed text-background", symbol: "✖", label: "Failed" },
+  cancelled: { bar: "bg-status-skipped", marker: "bg-status-skipped text-tiefe-0", symbol: "■", label: "Cancelled" },
+  skipped: { bar: "", marker: "bg-status-skipped text-tiefe-0", symbol: "–", label: "Skipped" },
 };
 
 /** Distance between a node and the popover with its problems. */

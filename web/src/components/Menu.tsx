@@ -1,0 +1,97 @@
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type MouseEventHandler, type ReactNode } from "react";
+import { rememberOpener, useReturnFocus } from "./returnFocus";
+
+const entries = '[role^="menuitem"]:not([disabled])';
+
+/**
+ * A menu (mockup E54): the look of all menus and their keys. The first entry has the focus,
+ * ↑ ↓ go round, Home and End to the ends, Enter runs an entry (a button), Esc closes; then
+ * the focus is back where it was.
+ */
+export function Menu(props: {
+  label: string;
+  onClose: () => void;
+  /** Position and width; at least 220 px. */
+  className: string;
+  style?: CSSProperties;
+  /** For the menus that close on a click beside them. */
+  ref?: React.RefObject<HTMLDivElement | null>;
+  onContextMenu?: MouseEventHandler;
+  children: ReactNode;
+}) {
+  const opener = useReturnFocus();
+  const own = useRef<HTMLDivElement>(null);
+  const ref = props.ref ?? own;
+  useEffect(() => {
+    if (!ref.current) return;
+    rememberOpener(ref.current, opener);
+    ref.current.querySelector<HTMLElement>(entries)?.focus({ preventScroll: true });
+  }, [ref, opener]);
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // The link menu lies inside its link for React: the canvas must not take these keys as its own.
+    if (e.key === "Escape" || e.key === "Enter" || e.key === " ") e.stopPropagation();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      return props.onClose();
+    }
+    if (e.target instanceof HTMLInputElement || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return; // the search of "Insert step…"
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>(entries)];
+    const next = nextIndex(e.key, all.indexOf(document.activeElement as HTMLElement), all.length);
+    if (next === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    all[next]?.focus();
+  };
+  return (
+    <div
+      ref={ref}
+      role="menu"
+      aria-label={props.label}
+      style={props.style}
+      onKeyDown={onKeyDown}
+      onContextMenu={props.onContextMenu}
+      className={"rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md " + props.className}
+    >
+      {props.children}
+    </div>
+  );
+}
+
+/** The entry a key goes to from entry at (-1: none) of count, round the ends; null for other keys. */
+export function nextIndex(key: string, at: number, count: number): number | null {
+  if (count === 0) return null;
+  switch (key) {
+    case "ArrowDown":
+      return (at + 1) % count;
+    case "ArrowUp":
+      return at <= 0 ? count - 1 : at - 1;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}
+
+/** The classes of an entry: a background always means "here" (pointer or focus). */
+export const menuItemClass =
+  "flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left text-sm whitespace-nowrap outline-none hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent";
+
+/** The hint at the end of an entry: a shortcut, a number or a folder. */
+export const menuHintClass = "ml-auto font-mono text-[10px] text-muted-foreground";
+
+/** An entry with an icon (or its empty place) and a hint, e.g. the shortcut. */
+export function MenuItem(props: { label: string; icon?: ReactNode; hint?: string; danger?: boolean; disabled?: boolean; onClick?: () => void }) {
+  return (
+    <button type="button" role="menuitem" disabled={props.disabled} onClick={props.onClick} className={menuItemClass + (props.danger ? " text-destructive" : "")}>
+      <span aria-hidden="true" className={"inline-flex w-3.75 shrink-0 justify-center [&_svg]:size-3.75" + (props.danger ? "" : " text-muted-foreground")}>
+        {props.icon}
+      </span>
+      {props.label}
+      {props.hint && <small className={menuHintClass}>{props.hint}</small>}
+    </button>
+  );
+}
+
+export const MenuLine = () => <hr className="mx-0 my-1 border-0 border-t border-border" />;

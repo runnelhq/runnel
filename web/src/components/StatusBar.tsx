@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Connection } from "../api";
 import { useTriggers } from "../forms";
 import { formatDuration, type RunView } from "../run";
+import { CloseButton } from "./CloseButton";
 import { InfoIcon, MaximizeIcon, PauseIcon } from "./Icons";
 import { keyHint } from "../shortcuts";
 
@@ -115,7 +116,7 @@ function TriggersOff() {
         data-testid="triggers-off"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className={`${chipClass} cursor-pointer ${open ? "border-ring outline-2 outline-ring/20" : ""}`}
+        className={`${chipClass} cursor-pointer ${open ? "border-ring outline-2 outline-ring/25" : ""}`}
       >
         <PauseIcon width={9} height={9} />
         Triggers off
@@ -198,9 +199,7 @@ function ReopenNote(props: { paths: string[]; onDismiss: () => void }) {
     <span aria-live="polite" data-testid="reopen-note" title={`Not reopened: ${props.paths.join(", ")}`} className="inline-flex items-center gap-1.5 text-foreground">
       <InfoIcon width={13} height={13} className="text-muted-foreground" />
       {n === 1 ? "1 tab could not be reopened: file no longer exists" : `${n} tabs could not be reopened: files no longer exist`}
-      <button type="button" aria-label="Dismiss" title="Dismiss" onClick={props.onDismiss} className="cursor-pointer border-0 bg-transparent px-0.5 text-muted-foreground hover:text-foreground">
-        ×
-      </button>
+      <CloseButton size="row" label="Dismiss" onClick={props.onDismiss} />
     </span>
   );
 }

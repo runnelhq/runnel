@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { kindOf, tabName } from "../files";
 import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, CopyIcon, FolderIcon, KindIcon, SaveIcon, SearchIcon } from "./Icons";
 import { CloseButton } from "./CloseButton";
+import { Menu, MenuItem, MenuLine } from "./Menu";
 
 /**
  * Many open files (mockup E21, design/mockups/e21-tabs.html): the list of all open files at
@@ -192,7 +193,6 @@ export function TabMenu(props: {
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, props.onDismiss);
-  useEffect(() => ref.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus(), []);
   const { path, paths } = props;
   const saved = paths.filter((p) => !props.dirty.has(p));
   const index = paths.indexOf(path);
@@ -202,29 +202,10 @@ export function TabMenu(props: {
     f();
   };
   const item = (label: string, onClick: () => void, opts: { icon?: React.ReactNode; hint?: string; disabled?: boolean } = {}) => (
-    <button
-      key={label}
-      type="button"
-      role="menuitem"
-      disabled={opts.disabled}
-      onClick={run(onClick)}
-      className="flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left text-sm text-popover-foreground hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent"
-    >
-      <span aria-hidden="true" className="inline-flex w-3.75 text-muted-foreground">
-        {opts.icon}
-      </span>
-      {label}
-      {opts.hint && <small className="ml-auto font-mono text-[10px] text-muted-foreground">{opts.hint}</small>}
-    </button>
+    <MenuItem key={label} label={label} onClick={run(onClick)} {...opts} />
   );
   return (
-    <div
-      ref={ref}
-      role="menu"
-      aria-label={`Actions for ${nameOf(path)}`}
-      style={{ left: props.x, top: props.y }}
-      className="fixed z-40 w-58 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
-    >
+    <Menu ref={ref} label={`Actions for ${nameOf(path)}`} onClose={props.onDismiss} style={{ left: props.x, top: props.y }} className="fixed z-40 min-w-55">
       {item("Close", () => props.onCloseMany([path]), { icon: <CloseIcon width={14} height={14} /> })}
       {item("Close others", () => props.onCloseMany(paths.filter((p) => p !== path)), { disabled: paths.length < 2 })}
       {item("Close to the right", () => props.onCloseMany(right), { disabled: right.length === 0 })}
@@ -234,7 +215,7 @@ export function TabMenu(props: {
         disabled: saved.length === 0,
       })}
       {item("Close all", () => props.onCloseMany(paths))}
-      <hr className="my-1 border-0 border-t border-border" />
+      <MenuLine />
       {item("Move left", () => props.onMove(path, index - 1), { icon: <ArrowLeftIcon width={14} height={14} />, hint: "Alt+Shift+←", disabled: index <= 0 })}
       {item("Move right", () => props.onMove(path, index + 1), {
         icon: <ArrowRightIcon width={14} height={14} />,
@@ -243,11 +224,11 @@ export function TabMenu(props: {
       })}
       {kindOf(path) !== "runs" && (
         <>
-          <hr className="my-1 border-0 border-t border-border" />
+          <MenuLine />
           {item("Copy path", () => props.onCopyPath(path), { icon: <CopyIcon width={14} height={14} /> })}
           {item("Reveal in explorer", () => props.onReveal(path), { icon: <FolderIcon width={14} height={14} /> })}
         </>
       )}
-    </div>
+    </Menu>
   );
 }

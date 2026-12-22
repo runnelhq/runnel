@@ -100,7 +100,7 @@ test("a composite action of a plugin shows its plugin and opens read only", asyn
   await expect(head.getByLabel("Label")).toBeDisabled();
   await expect(head.getByLabel("Category")).toBeDisabled();
   await expect(head.getByRole("checkbox", { name: /Internal/ })).toBeDisabled();
-  await expect(head.getByRole("button", { name: "+ Add field" })).toHaveCount(0);
+  await expect(head.getByRole("button", { name: "Add field" })).toHaveCount(0);
   // An entry opens to be read; its fields are disabled, it cannot be moved or deleted.
   const fields = head.getByRole("list", { name: "Fields under with:" });
   await fields.getByTestId("with-0").getByRole("button", { expanded: false }).click();

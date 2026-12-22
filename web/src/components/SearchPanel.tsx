@@ -244,7 +244,7 @@ export function SearchPanel() {
                             s.go(i);
                           }}
                           className={
-                            "mx-1.5 grid h-6 cursor-pointer grid-cols-[44px_minmax(0,1fr)] items-center rounded-sm pr-1.5 pl-5.5 whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-ring " +
+                            "mx-1.5 grid h-6 cursor-pointer grid-cols-[44px_minmax(0,1fr)] items-center rounded-sm pr-1.5 pl-5.5 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset " +
                             (current ? "bg-accent text-accent-foreground" : "hover:bg-muted")
                           }
                         >

@@ -62,6 +62,7 @@ export function LinkProperties(props: PropertiesProps & { index: number; ctx: Ex
         {() => (
           <Segmented
             label="Condition"
+            fit
             value={kind}
             options={[
               ["success", "✔ Success"],

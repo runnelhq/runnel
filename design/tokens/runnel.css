@@ -110,7 +110,7 @@
   --secondary: var(--rn-tiefe-100);
   --secondary-foreground: var(--rn-tiefe-800);
   --muted: var(--rn-tiefe-50);
-  --muted-foreground: var(--rn-tiefe-500);
+  --muted-foreground: var(--rn-tiefe-600);
   --accent: var(--rn-strom-50);
   --accent-foreground: var(--rn-strom-800);
   --destructive: var(--rn-fehler-600);

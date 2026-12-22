@@ -412,7 +412,7 @@ function Variables(props: {
                       <small className="block font-sans text-[10px] font-normal text-muted-foreground">{uses(v)}</small>
                     </td>
                     <td className="px-1.5 py-1">
-                      <TextInput id={`variable-${n}`} invalid={problems.length > 0} mono value={String(data.variables[n] ?? "")} onCommit={(value) => void props.onChange({ field: `variables.${n}`, value })} />
+                      <TextInput id={`variable-${n}`} name={n} invalid={problems.length > 0} mono value={String(data.variables[n] ?? "")} onCommit={(value) => void props.onChange({ field: `variables.${n}`, value })} />
                       {problems.map((p, i) => (
                         <div key={i} role="alert" className="mt-0.5 text-2xs text-destructive">
                           ✖ {p.message}
