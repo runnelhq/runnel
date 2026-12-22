@@ -17,7 +17,8 @@ import {
 } from "../catalog";
 import { exampleStep, helpFields, helpGroups, usePluginVersion, useVersion, type HelpKind } from "../help";
 import { Chip, CodeText, Example, FieldRow, FieldTable, Marked, RefText, smallButton, Th } from "./help/parts";
-import { ActionIcon, BackIcon, CloseIcon, CodeIcon, ConnectionIcon, LockIcon, PlugIcon, SearchIcon } from "./Icons";
+import { ActionIcon, BackIcon, CodeIcon, ConnectionIcon, LockIcon, PlugIcon, SearchIcon } from "./Icons";
+import { CloseButton } from "./CloseButton";
 
 /** What the help shows and how it was opened. */
 export interface HelpTarget {
@@ -86,15 +87,7 @@ export function HelpPanel(props: {
           <span className="label-caps">Help</span>
         )}
         <SearchHelp actions={actions} transforms={transforms} connections={connections} onOpen={props.onOpen} />
-        <button
-          type="button"
-          title="Close help"
-          aria-label="Close help"
-          onClick={props.onClose}
-          className="grid size-6.5 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <CloseIcon width={14} height={14} />
-        </button>
+        <CloseButton size="panel" label="Close help" onClick={props.onClose} />
       </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-auto pb-4">
         {d && kind !== "connection" ? (

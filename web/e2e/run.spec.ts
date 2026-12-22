@@ -263,7 +263,7 @@ test("Run is disabled while the workflow has errors", async ({ page, request }) 
   await request.put(`/api/v1/files/${path}`, { headers: { "If-Match": "*" }, data: original.replace("actions:", "actions: [") });
   await page.goto("/");
   await page.getByRole("tree").getByText("run.workflow.yaml", { exact: true }).click();
-  await expect(page.getByText("This workflow can’t be shown as a graph")).toBeVisible();
+  await expect(page.getByText("This workflow cannot be shown as a graph")).toBeVisible();
   await expect(runButton(page)).toHaveAttribute("aria-disabled", "true");
   await expect(runButton(page)).toHaveAttribute("title", /^Run \(F5\) · fix the errors in this workflow first\n\d+ errors? · line \d+$/);
   await page.keyboard.press("F5");

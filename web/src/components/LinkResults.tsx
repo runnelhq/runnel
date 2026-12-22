@@ -2,8 +2,9 @@ import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { tileColor, useCatalog } from "../catalog";
 import { formatDuration } from "../run";
 import { kindText, outcomeText, partValue, reasonText, sourceText, type LinkOutcome, type LinkPart, type LinkResult } from "../links";
-import { ActionIcon, CloseIcon } from "./Icons";
+import { ActionIcon } from "./Icons";
 import { OutcomeSign, linkColors, linkSymbols } from "./LinkKinds";
+import { CloseButton } from "./CloseButton";
 
 /** Status of a step as a chip (mockups E23, E23d). */
 export const statusChip: Record<string, [string, string]> = {
@@ -82,15 +83,7 @@ export function Legend(props: { history: boolean; derived: boolean; onHide: () =
           Value of <span className="font-mono">when</span>
         </span>
       )}
-      <button
-        type="button"
-        aria-label="Hide the legend"
-        title="Hide the legend"
-        onClick={props.onHide}
-        className="grid size-5 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <CloseIcon width={12} height={12} />
-      </button>
+      <CloseButton size="row" label="Hide the legend" onClick={props.onHide} />
     </div>
   );
 }
@@ -161,9 +154,7 @@ export function LinkCard(props: {
         </span>
         <span className="font-mono text-[10px] text-muted-foreground">links[{o.index}]</span>
         <span className="flex-1" />
-        <button type="button" aria-label="Close" onClick={props.onClose} className="grid size-6 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-muted-foreground hover:bg-muted">
-          <CloseIcon width={13} height={13} />
-        </button>
+        <CloseButton size="panel" label="Close" onClick={props.onClose} />
       </div>
       <div className={sec}>
         {head("Condition", <span className="font-mono">when</span>)}

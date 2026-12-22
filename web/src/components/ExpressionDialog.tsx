@@ -5,9 +5,10 @@ import type { EditorView } from "@codemirror/view";
 import { place, recordAccess, tokens, type ExprContext, type Located } from "../expressions";
 import type { TryField } from "../tryit";
 import { ExpressionInput } from "./ExpressionInput";
-import { CloseIcon, LockIcon } from "./Icons";
+import { LockIcon } from "./Icons";
 import { TryPanel, trialStatus, useTrial } from "./TryPanel";
 import { useReturnFocus } from "./returnFocus";
+import { CloseButton } from "./CloseButton";
 
 /** An entry of the reference: what is shown and what a click inserts. */
 interface RefEntry {
@@ -210,14 +211,7 @@ export function ExpressionDialog(props: {
             {props.owner ? `${props.owner} · ` : ""}
             {props.fieldKey}
           </span>
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={props.onCancel}
-            className="ml-auto grid size-7 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <CloseIcon width={14} height={14} />
-          </button>
+          <CloseButton size="dialog" label="Close" onClick={props.onCancel} className="ml-auto" />
         </div>
         <div className={"grid min-h-0 " + (tryOpen ? "grid-cols-[1fr_272px]" : "grid-cols-[1fr_280px]")}>
           <div className={"flex min-h-0 min-w-0 flex-col px-5 py-4 " + (tryOpen ? "gap-2" : "gap-2.5")}>

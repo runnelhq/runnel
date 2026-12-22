@@ -5,6 +5,7 @@ import { withValues, type ExprContext } from "../expressions";
 import type { KeyValue } from "../workflow";
 import { ExpressionInput } from "./lazy";
 import { ChevronIcon, PlusIcon } from "./Icons";
+import { CloseButton } from "./CloseButton";
 
 type Item = Record<string, unknown>;
 
@@ -94,14 +95,7 @@ function Chips(props: {
       {props.texts.map((t, i) => (
         <span role="listitem" key={`${i}:${t}`} className="inline-flex h-5.5 items-center gap-1 rounded-full bg-muted pr-1 pl-2 font-mono text-xs">
           {t}
-          <button
-            type="button"
-            aria-label={`Remove ${t}`}
-            onClick={() => props.onChange(props.texts.filter((_, j) => j !== i))}
-            className="cursor-pointer border-0 bg-transparent p-0 text-sm leading-none text-muted-foreground hover:text-foreground"
-          >
-            ×
-          </button>
+          <CloseButton size="chip" label={`Remove ${t}`} onClick={() => props.onChange(props.texts.filter((_, j) => j !== i))} />
         </span>
       ))}
       {adding ? (
@@ -309,14 +303,7 @@ function Entries(props: {
           },
         };
   const removeButton = (i: number | "new") => (
-    <button
-      type="button"
-      aria-label={i === "new" ? `Remove the new ${props.noun}` : `Remove ${props.noun} ${i + 1}`}
-      onClick={() => remove(i)}
-      className="cursor-pointer border-0 bg-transparent p-0 text-[15px] leading-none text-muted-foreground hover:text-foreground"
-    >
-      ×
-    </button>
+    <CloseButton size="row" label={i === "new" ? `Remove the new ${props.noun}` : `Remove ${props.noun} ${i + 1}`} onClick={() => remove(i)} />
   );
   const addButton = (
     <button

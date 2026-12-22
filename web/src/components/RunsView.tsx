@@ -7,7 +7,6 @@ import {
   AlertIcon,
   ChevronIcon,
   ClockIcon,
-  CloseIcon,
   CopyIcon,
   GlobeIcon,
   HistoryIcon,
@@ -18,6 +17,7 @@ import {
   TriggerTypeIcon,
   WorkflowIcon,
 } from "./Icons";
+import { CloseButton } from "./CloseButton";
 
 /**
  * The list of runs of the project (mockup S26d, states "list", "filter" and "empty"): runs of
@@ -211,9 +211,7 @@ export function RunsView(props: {
           <span className="label-caps">Run</span>
           <span className="flex-1" />
           {selected && (
-            <button type="button" title="Close" aria-label="Close the run" onClick={() => setSelected(null)} className="grid size-6 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-muted-foreground">
-              <CloseIcon width={12} height={12} />
-            </button>
+            <CloseButton size="panel" label="Close the run" title="Close" onClick={() => setSelected(null)} />
           )}
         </div>
         <div className="min-h-0 flex-1 overflow-auto">
@@ -382,9 +380,7 @@ function FilterSelect(props: { label: string; value: string; all?: string; optio
         ))}
       </select>
       {set ? (
-        <button type="button" aria-label={`Clear ${props.label.toLowerCase()}`} title="Clear" onClick={() => props.onChange("")} className="-ml-4 grid size-4 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-inherit">
-          <CloseIcon width={10} height={10} />
-        </button>
+        <CloseButton size="chip" label={`Clear ${props.label.toLowerCase()}`} title="Clear" onClick={() => props.onChange("")} className="-ml-4" />
       ) : (
         <ChevronIcon open width={14} height={14} className="pointer-events-none -ml-4 text-muted-foreground" />
       )}

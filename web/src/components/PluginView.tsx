@@ -270,7 +270,7 @@ function Status(props: { p: PluginInfo; serviceApprovals: boolean; canTrust: boo
     case "trusted":
       return card(
         "ok",
-        "✓",
+        "✔",
         "Trusted on this computer",
         <>
           {muted(
@@ -281,7 +281,7 @@ function Status(props: { p: PluginInfo; serviceApprovals: boolean; canTrust: boo
           <div className="mt-2 grid grid-cols-[130px_1fr] items-center gap-x-3 gap-y-1.5 text-2xs">
             <span className="text-muted-foreground">Your account</span>
             <span>
-              {p.user?.current ? `✓ trusted on ${date(p.user.trusted)} · version ${p.user.version ?? p.version} · SHA-256 ` : "– not trusted · "}
+              {p.user?.current ? `✔ trusted on ${date(p.user.trusted)} · version ${p.user.version ?? p.version} · SHA-256 ` : "– not trusted · "}
               <span className="font-mono">{shortHash(p.hash)}</span>
             </span>
             {props.serviceApprovals && (
@@ -289,7 +289,7 @@ function Status(props: { p: PluginInfo; serviceApprovals: boolean; canTrust: boo
                 <span className="text-muted-foreground">Windows service</span>
                 <span>
                   {p.service?.current ? (
-                    `✓ trusted on ${date(p.service.trusted)}`
+                    `✔ trusted on ${date(p.service.trusted)}`
                   ) : (
                     <>
                       ! not trusted – runs of the service {p.executable ? "do not start it" : "cannot use it"} · as administrator: <Command text={service} />
@@ -327,7 +327,7 @@ function Status(props: { p: PluginInfo; serviceApprovals: boolean; canTrust: boo
     case "error":
       return card(
         "fail",
-        "✕",
+        "✖",
         "The plugin cannot start",
         <>
           {muted(`${p.message ?? ""} Steps that use it show this message and cannot run.`)}
@@ -514,10 +514,10 @@ export function TrustDialog(props: { p: PluginInfo; projectDir?: string; busy: b
 export function PluginActions(props: { info: PluginInfo; canTrust: boolean; onTrust: () => void; onUntrust: () => void; onRetry: () => void }) {
   const { info } = props;
   const badge: Record<PluginInfo["state"], [string, string]> = {
-    trusted: ["✓ Trusted", "bg-success-soft text-success"],
+    trusted: ["✔ Trusted", "bg-success-soft text-success"],
     "not-trusted": ["! Not trusted", "bg-warning-soft text-warning"],
     changed: ["! Changed since trusted", "bg-warning-soft text-warning"],
-    error: ["✕ Cannot start", "bg-danger-soft text-destructive"],
+    error: ["✖ Cannot start", "bg-danger-soft text-destructive"],
   };
   const [text, tone] = badge[info.state];
   const plain = "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted";

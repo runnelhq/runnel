@@ -72,7 +72,7 @@ test("a plugin that is not trusted is shown, trusted after the dialog and untrus
   await dialog.getByRole("button", { name: "Trust plugin" }).click();
   await expect(dialog).toBeHidden();
 
-  await expect(page.getByTestId("plugin-state")).toHaveText("✓ Trusted");
+  await expect(page.getByTestId("plugin-state")).toHaveText("✔ Trusted");
   await expect(view(page)).toContainText("Trusted on this computer");
   await expect(view(page).getByRole("region", { name: "Types" }).getByRole("row", { name: /demo\.echo/ })).toContainText("Returns its text");
   await expect(page.getByTestId("plugin-state-demo")).toHaveAttribute("title", "Trusted");
@@ -92,7 +92,7 @@ test("a changed plugin is trusted again; one that cannot start offers Try again"
   await expect(view(page)).toContainText("Changed since it was trusted");
   await page.getByRole("button", { name: "Trust again…", exact: true }).click();
   await page.getByRole("alertdialog", { name: "Trust plugin demo?" }).getByRole("button", { name: "Trust plugin" }).click();
-  await expect(page.getByTestId("plugin-state")).toHaveText("✓ Trusted");
+  await expect(page.getByTestId("plugin-state")).toHaveText("✔ Trusted");
 
   // The plugin ends at once: after trusting it again (plugin.yaml changed), it cannot start.
   await put(request, "plugins/demo/demo.plugin.yaml", pluginYAML("plugin.mjs, broken"));
@@ -100,7 +100,7 @@ test("a changed plugin is trusted again; one that cannot start offers Try again"
   await row(page).locator("> div").click();
   await page.getByRole("button", { name: "Trust again…", exact: true }).click();
   await page.getByRole("alertdialog", { name: "Trust plugin demo?" }).getByRole("button", { name: "Trust plugin" }).click();
-  await expect(page.getByTestId("plugin-state")).toHaveText("✕ Cannot start");
+  await expect(page.getByTestId("plugin-state")).toHaveText("✖ Cannot start");
   await expect(view(page)).toContainText("cannot open the directory");
   await put(request, "plugins/demo/demo.plugin.yaml", pluginYAML("plugin.mjs"));
   await page.getByRole("button", { name: "Try again" }).first().click();

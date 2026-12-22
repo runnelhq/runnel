@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { groups, isMac, matches, shortcuts, shownChords, shownKeys, typing, type Shortcut, type ShortcutGroup } from "../shortcuts";
-import { CloseIcon, SearchIcon } from "./Icons";
+import { SearchIcon } from "./Icons";
 import { useReturnFocus } from "./returnFocus";
+import { CloseButton } from "./CloseButton";
 
 /**
  * The overview of the keyboard shortcuts (mockup design/mockups/e29-shortcuts.html): a modal dialog with a
@@ -51,18 +52,10 @@ export function ShortcutsDialog(props: { onClose: () => void; mac?: boolean }) {
         className="absolute top-13 left-1/2 flex max-h-[calc(100%-84px)] w-220 max-w-[calc(100%-32px)] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
       >
         <div className="flex h-12 flex-none items-center gap-2.5 pr-3 pl-5">
-          <h2 id="shortcuts-title" className="m-0 text-base font-semibold">
+          <h2 id="shortcuts-title" className="m-0 text-md font-semibold">
             Keyboard shortcuts
           </h2>
-          <button
-            type="button"
-            aria-label="Close"
-            title="Close (Esc)"
-            onClick={props.onClose}
-            className="ml-auto inline-grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <CloseIcon width={15} height={15} />
-          </button>
+          <CloseButton size="dialog" label="Close" title="Close (Esc)" onClick={props.onClose} className="ml-auto" />
         </div>
         <label className="mx-5 mb-3 flex h-8.5 flex-none items-center gap-2 rounded-md border border-input bg-background px-2.5 text-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
           <SearchIcon width={15} height={15} className="flex-none text-muted-foreground" />

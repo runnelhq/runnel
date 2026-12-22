@@ -111,7 +111,7 @@ test("explains when a workflow cannot be shown as a graph", async ({ page }) => 
   await openFile(page, "parallel.workflow.yaml");
 
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("This workflow can’t be shown as a graph");
+  await expect(alert).toContainText("This workflow cannot be shown as a graph");
   await expect(alert).toContainText("workflows/parallel.workflow.yaml:");
   await expect(page.getByTestId("error-count")).toHaveText("✖ 1");
   await expect(alert).toContainText("Fix them in the YAML view; your changes are kept.");

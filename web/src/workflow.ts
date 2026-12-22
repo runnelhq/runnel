@@ -545,9 +545,9 @@ export function fieldsList(fields: { name: string; from?: string; type: string; 
  * pipeline inputs take no input, pipeline outputs pass nothing on.
  */
 export function cannotInsert(kind: GraphKind, type: string, category: string | undefined): string | null {
-  if (kind === "workflow") return type === "core.start" ? `${type} has no input – it can't go between two steps` : null;
-  if (category === "input") return `${type} has no input – it can't go between two steps`;
-  if (category === "output") return `${type} has no output – it can't go between two steps`;
+  if (kind === "workflow") return type === "core.start" ? `${type} has no input – it cannot go between two steps` : null;
+  if (category === "input") return `${type} has no input – it cannot go between two steps`;
+  if (category === "output") return `${type} has no output – it cannot go between two steps`;
   return null;
 }
 

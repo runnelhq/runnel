@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { blockKindOf } from "../../files";
 import { renderMarkdown } from "../../markdown";
 import { fillName, type CreatedTemplate } from "../../templates";
-import { CloseIcon, KindIcon } from "../Icons";
+import { KindIcon } from "../Icons";
+import { CloseButton } from "../CloseButton";
 
 /**
  * The recipe beside the canvas after creating a template (E32c2, mockup
@@ -17,15 +18,7 @@ export function RecipePanel(props: { created: CreatedTemplate; onOpen: (path: st
     <aside aria-label="Recipe" className="flex w-90 flex-none flex-col border-l border-border bg-background">
       <div className="flex h-9 flex-none items-center justify-between border-b border-border pr-2 pl-4">
         <span className="label-caps truncate">Recipe · {template.name}</span>
-        <button
-          type="button"
-          title="Close"
-          aria-label="Close the recipe"
-          onClick={props.onClose}
-          className="inline-grid size-6 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-muted"
-        >
-          <CloseIcon width={14} height={14} />
-        </button>
+        <CloseButton size="panel" label="Close the recipe" title="Close" onClick={props.onClose} />
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-4.5 pt-3.5 pb-6 text-xs [overflow-wrap:anywhere]">
         <h2 className="m-0 mb-1 text-sm font-bold">What it created</h2>

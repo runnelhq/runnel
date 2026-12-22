@@ -60,7 +60,7 @@ export function ActionHead(props: PropertiesProps & { action: Action; d?: Descri
       )}
       {!d && blocked ? (
         <div role="alert" className="mx-4 mt-1 mb-3 flex gap-2 rounded-md bg-danger-soft px-3 py-2.5 text-xs">
-          <span className="font-bold text-destructive">✕</span>
+          <span className="font-bold text-destructive">✖</span>
           <div className="min-w-0">
             <b className="block">{blocked.title}</b>
             <span className="text-2xs text-muted-foreground">The step cannot run, and its fields are shown once the plugin can be used. Until then, edit them in YAML.</span>

@@ -135,7 +135,7 @@ export function TemplatesDialog(props: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-tiefe-950/40" onMouseDown={(e) => e.target === e.currentTarget && props.onCancel()}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-tiefe-950/45" onMouseDown={(e) => e.target === e.currentTarget && props.onCancel()}>
       <div
         ref={ref}
         role="dialog"

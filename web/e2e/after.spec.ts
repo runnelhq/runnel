@@ -165,7 +165,7 @@ test("links the runs of an after trigger both ways", async ({ page, request }) =
   // The form: the last start and the run whose end started it; a click shows that run.
   const form = await open(page, "e2e-after-dst.trigger.yaml");
   const state = form.getByTestId("trigger-state");
-  await expect(state).toContainText("Last run ✓");
+  await expect(state).toContainText("Last run ✔");
   const parent = state.getByRole("button", { name: /…/ });
   const title = (await parent.getAttribute("title"))!;
   await parent.click();

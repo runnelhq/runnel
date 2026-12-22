@@ -128,7 +128,7 @@ export function useCanvasEdits(opts: {
       if (kind !== graphKind) {
         const from = /^# Runnel: (\d+ \w+) and .* from (.+)$/m.exec(text);
         return setToast({
-          text: `${kind === "workflow" ? "Actions" : "Transforms"} can't be pasted into a ${graphKind}`,
+          text: `${kind === "workflow" ? "Actions" : "Transforms"} cannot be pasted into a ${graphKind}`,
           detail: from ? `the clipboard holds ${from[1]} from ${from[2].split("/").pop()}` : undefined,
           status: "error",
         });

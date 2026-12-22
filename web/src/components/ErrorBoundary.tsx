@@ -58,7 +58,7 @@ export function FileError(props: { path: string; error: Error; onRetry: () => vo
   return (
     <div className="grid flex-1 place-items-center p-8" role="alert" data-testid="file-error">
       <Card
-        title="This file can’t be shown"
+        title="This file cannot be shown"
         text="An error in the editor stopped this view. Other files stay open; unsaved changes of this file may be lost."
         detail={`${props.path}\n${props.error.message}`}
       >
@@ -77,7 +77,7 @@ export function PanelError(props: { error: Error; onRetry: () => void }) {
   return (
     <section role="alert" aria-label="Error" className="flex min-h-40 flex-1 flex-col gap-2 border-t border-sidebar-border px-4 py-3">
       <p className="m-0 text-xs">
-        <span className="font-bold text-destructive">✖</span> This panel can’t be shown: {props.error.message}
+        <span className="font-bold text-destructive">✖</span> This panel cannot be shown: {props.error.message}
       </p>
       <div>
         <Button onClick={props.onRetry}>

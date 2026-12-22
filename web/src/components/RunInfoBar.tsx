@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { formatDuration, type RunView } from "../run";
 import { dayLabel, fetchRuns, timeOf } from "../runs";
 import { RunStatusLabel, TriggerChip } from "./RunsView";
-import { CloseIcon, HistoryIcon } from "./Icons";
+import { HistoryIcon } from "./Icons";
+import { CloseButton } from "./CloseButton";
 
 /** Actions of the file that were not in the run, and actions of the run no longer in the file. */
 export interface RunChanges {
@@ -93,15 +94,7 @@ export function RunInfoBar(props: {
         >
           <HistoryIcon width={14} height={14} />
         </button>
-        <button
-          type="button"
-          title="Hide the run"
-          aria-label="Hide the run"
-          onClick={props.onHide}
-          className="grid size-6.5 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-muted-foreground"
-        >
-          <CloseIcon width={12} height={12} />
-        </button>
+        <CloseButton size="panel" label="Hide the run" onClick={props.onHide} />
       </div>
       {c && (c.notInRun.length > 0 || c.gone.length > 0) && (
         <div role="note" data-testid="run-changed" className="flex shrink-0 items-start gap-2.5 border-b border-border bg-warning-soft px-4 py-1.5 text-xs text-foreground">

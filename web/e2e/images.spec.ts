@@ -49,7 +49,7 @@ test.describe("files that are not text", () => {
     await page.goto("/");
     await tree(page).getByText("e2e-blob.dat", { exact: true }).click();
     const notice = page.getByTestId("binary-notice");
-    await expect(notice).toContainText("Binary file – can't be shown");
+    await expect(notice).toContainText("Binary file – cannot be shown");
     await expect(notice).toContainText(blob);
     await expect(page.getByTestId("yaml-editor")).toHaveCount(0);
     await expect(page.getByTestId("file-summary")).toHaveCount(0);

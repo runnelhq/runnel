@@ -12,7 +12,7 @@ export function NotAGraph(props: { path: string; kind: GraphKind; validation: Va
         <span className="inline-grid size-10 place-items-center rounded-full bg-danger-soft text-lg font-bold text-destructive">
           ✖
         </span>
-        <h2 className="mt-3 mb-1 text-md font-semibold">This {props.kind} can’t be shown as a graph</h2>
+        <h2 className="mt-3 mb-1 text-md font-semibold">This {props.kind} cannot be shown as a graph</h2>
         <p className="mt-0 mb-3 text-muted-foreground">The file has errors. Fix them in the YAML view; your changes are kept.</p>
         {first && (
           <pre className="mt-0 mb-4 rounded-md bg-muted px-2.5 py-2 text-left text-xs whitespace-pre-wrap">
@@ -44,7 +44,7 @@ export function FileNotice(props: { path: string; code?: number; message: string
           <span className="inline-grid size-10 place-items-center rounded-full bg-secondary text-muted-foreground">
             <FileIcon width={18} height={18} />
           </span>
-          <h2 className="mt-4 mb-1 text-md font-semibold">Binary file – can't be shown</h2>
+          <h2 className="mt-4 mb-1 text-md font-semibold">Binary file – cannot be shown</h2>
           <p className="mt-0 mb-4 text-muted-foreground">
             <code className="text-xs">{path}</code> is a binary file, e.g. a program, an archive or a database. Open it in the program it belongs to.
           </p>

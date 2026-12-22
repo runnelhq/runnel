@@ -12,7 +12,7 @@ export interface PathStep {
 }
 
 const markerOf: Record<string, { symbol: string; bg: string; label: string }> = {
-  succeeded: { symbol: "✓", bg: "bg-status-success", label: "ran" },
+  succeeded: { symbol: "✔", bg: "bg-status-success", label: "ran" },
   failed: { symbol: "✖", bg: "bg-status-failed", label: "failed" },
   skipped: { symbol: "–", bg: "bg-status-skipped", label: "skipped" },
   mock: { symbol: "M", bg: "bg-primary", label: "mock" },

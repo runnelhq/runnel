@@ -112,7 +112,7 @@ test("in a pipeline an error link stays the first link; an input cannot go betwe
   await open(page, pipeline, "gen");
   // An input transform: the link is not highlighted, the hint says why.
   await dragOver(page, "csv.input", "1");
-  await expect(page.getByTestId("drop-hint")).toContainText("csv.input has no input – it can't go between two steps");
+  await expect(page.getByTestId("drop-hint")).toContainText("csv.input has no input – it cannot go between two steps");
   await expect(page.getByTestId("drop-link-1")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.mouse.up();

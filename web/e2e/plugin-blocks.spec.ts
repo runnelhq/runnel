@@ -52,7 +52,7 @@ test("the overview and the approval show what the composite actions use", async 
   await expect(dialog.getByTestId("trust-usage")).toContainText("2 files, read without starting anything");
   await expect(dialog.getByTestId("trust-usage")).toContainText("!file.delete");
   await dialog.getByRole("button", { name: "Trust plugin" }).click();
-  await expect(page.getByTestId("plugin-state")).toHaveText("✓ Trusted");
+  await expect(page.getByTestId("plugin-state")).toHaveText("✔ Trusted");
 
   // Once trusted: the composite actions with their files; the section stays.
   const types = view.getByRole("region", { name: "Types" });
