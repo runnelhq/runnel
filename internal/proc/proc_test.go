@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // The test binary also serves as the program to run: with RUNNEL_PROC_HELPER set, TestMain
@@ -198,5 +199,31 @@ func TestDecode(t *testing.T) {
 	}
 	if got := decode(latin, EncodingUTF8); got != "K\uFFFDln" {
 		t.Errorf("utf-8: %q", got)
+	}
+}
+
+// An output cut in the middle of a character stays readable; the rest of the character
+// is dropped.
+func TestTruncatedText(t *testing.T) {
+	const text = "Grüße an alle: aaaä€😀"
+	for _, encoding := range []string{"", EncodingAuto, EncodingUTF8} {
+		for n := range len(text) + 1 {
+			l := limited{max: n}
+			_, _ = l.Write([]byte(text))
+			if got := l.text(encoding); !strings.HasPrefix(text, got) || n-len(got) > 3 {
+				t.Errorf("%q, %d bytes: %q", encoding, n, got)
+			}
+		}
+	}
+	// Windows-1252: the last byte is a character of its own.
+	l := limited{max: 3}
+	_, _ = l.Write([]byte("Gr\xfc\xdfe"))
+	if got := l.text(EncodingWindows1252); got != "Grü" {
+		t.Errorf("windows-1252: %q", got)
+	}
+	l = limited{max: 5}
+	_, _ = l.Write([]byte("\xe4bc \xe4\xe4"))
+	if got := l.text(EncodingAuto); utf8.RuneCountInString(got) != 5 {
+		t.Errorf("not UTF-8: %q", got)
 	}
 }

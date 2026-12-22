@@ -135,5 +135,12 @@ func TestWriteFile(t *testing.T) {
 	}
 	actiontest.ConfigError(t, writeDefinition, map[string]any{"path": "a", "ifExists": "keep"}, `invalid ifExists "keep"`)
 	actiontest.ConfigError(t, writeDefinition, map[string]any{"path": "a", "encoding": "ascii"}, `invalid encoding "ascii"`)
+	// An empty file has no byte order mark yet.
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := output(t, writeDefinition, map[string]any{"path": path, "content": "!", "encoding": "utf-8-bom", "ifExists": "append"}); err != nil || read() != "\xEF\xBB\xBF!" {
+		t.Errorf("utf-8-bom append to an empty file: %q %v", read(), err)
+	}
 	actiontest.ConfigError(t, writeDefinition, map[string]any{"path": "a", "encoding": "utf-16le"}, `invalid encoding "utf-16le" (expected utf-8, utf-8-bom, windows-1252, utf-16)`)
 }

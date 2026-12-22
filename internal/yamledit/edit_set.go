@@ -305,7 +305,8 @@ func yamlScalar(s string) string {
 	return strconv.Quote(s)
 }
 
-// literalBlock writes a multi-line text as "|" block; ok is false for texts it cannot hold exactly.
+// literalBlock writes a multi-line text as "|" block; ok is false for texts it cannot hold
+// exactly, e.g. with spaces before the first text, which YAML takes for the indentation.
 func literalBlock(indent, s string) ([]string, bool) {
 	if !strings.Contains(s, "\n") {
 		return nil, false
@@ -324,6 +325,12 @@ func literalBlock(indent, s string) ([]string, bool) {
 		} else {
 			lines = append(lines, indent+"  "+l)
 		}
+	}
+	var back struct {
+		V string `yaml:"v"`
+	}
+	if err := yaml.Unmarshal([]byte(indent+"v: "+strings.Join(lines, "\n")+"\n"), &back); err != nil || back.V != s {
+		return nil, false
 	}
 	return lines, true
 }

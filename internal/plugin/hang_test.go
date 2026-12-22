@@ -53,7 +53,7 @@ func TestPluginThatDoesNotRead(t *testing.T) {
 		s.credits.Store(1)
 		in := make(chan transform.Batch, 1)
 		in <- transform.Batch{record.FromFields([]record.Field{{Name: "a", Value: large}})}
-		if err := pr.send(ctx, s, in); !errors.Is(err, context.DeadlineExceeded) {
+		if err := pr.send(ctx, s, in, nil); !errors.Is(err, context.DeadlineExceeded) {
 			t.Errorf("send: %v", err)
 		}
 	})

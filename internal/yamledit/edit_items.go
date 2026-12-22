@@ -18,6 +18,10 @@ func (e *editor) layout() {
 	if len(layoutEntries) > 0 {
 		indent = strings.Repeat(" ", max(0, layoutEntries[0].Key.GetToken().Position.Column-1))
 	}
+	if m, ok := valueOf(e.top, "layout").(*ast.MappingNode); ok && m.IsFlowStyle && len(layoutEntries) > 0 {
+		e.flowLayout(m)
+		return
+	}
 	layoutLine := func(id string, p model.Point) string {
 		return fmt.Sprintf("%s%s: { x: %s, y: %s }", indent, id, coord(p.X), coord(p.Y))
 	}
@@ -32,20 +36,7 @@ func (e *editor) layout() {
 			e.replace(entry, layoutLine(id, p))
 		}
 	}
-	var added []string
-	order := make([]string, 0, len(e.d.steps)+len(e.edit.Add))
-	order = append(order, e.d.steps...) // in the order of the steps, for a readable file
-	for _, a := range e.edit.Add {
-		order = append(order, a.ID)
-	}
-	for _, r := range e.edit.Insert {
-		order = append(order, r.ID)
-	}
-	for _, id := range order {
-		if p, moved := e.edit.Move[id]; moved && !present[id] && !e.deleted[id] {
-			added = append(added, layoutLine(id, p))
-		}
-	}
+	added := e.newPositions(present, layoutLine)
 	if len(added) == 0 {
 		return
 	}
@@ -59,6 +50,65 @@ func (e *editor) layout() {
 	default:
 		e.insertAtEnd(append([]string{"layout:"}, added...)...)
 	}
+}
+
+// flowLayout is layout for a mapping in braces ({ a: { x: 1, y: 2 } }), whose entries
+// share their lines: once a position changes, it is written with one line per entry.
+func (e *editor) flowLayout(m *ast.MappingNode) {
+	line := func(id string, p model.Point) string {
+		return fmt.Sprintf("  %s: { x: %s, y: %s }", id, coord(p.X), coord(p.Y))
+	}
+	present, changed := map[string]bool{}, false
+	lines := []string{"layout:"}
+	for _, entry := range m.Values {
+		id := entry.Key.GetToken().Value
+		present[id] = true
+		switch p, moved := e.edit.Move[id]; {
+		case e.deleted[id]:
+			changed = true
+		case moved:
+			changed = true
+			lines = append(lines, line(id, p))
+		default:
+			lines = append(lines, "  "+id+": "+flowPoint(entry.Value))
+		}
+	}
+	added := e.newPositions(present, line)
+	if !changed && len(added) == 0 {
+		return
+	}
+	if lines = append(lines, added...); len(lines) == 1 {
+		lines = nil
+	}
+	e.edits = append(e.edits, lineEdit{start: keyOf(e.top, "layout").GetToken().Position.Line, end: maxLine(m), lines: lines})
+}
+
+// flowPoint writes the position of a step as it is in the file, on one line.
+func flowPoint(n ast.Node) string {
+	parts := make([]string, 0, 2)
+	for _, kv := range entries(n) {
+		parts = append(parts, kv.Key.GetToken().Value+": "+kv.Value.GetToken().Value)
+	}
+	return "{ " + strings.Join(parts, ", ") + " }"
+}
+
+// newPositions returns the lines of the moved steps that have no position yet (present).
+func (e *editor) newPositions(present map[string]bool, line func(id string, p model.Point) string) []string {
+	var added []string
+	order := make([]string, 0, len(e.d.steps)+len(e.edit.Add))
+	order = append(order, e.d.steps...) // in the order of the steps, for a readable file
+	for _, a := range e.edit.Add {
+		order = append(order, a.ID)
+	}
+	for _, r := range e.edit.Insert {
+		order = append(order, r.ID)
+	}
+	for _, id := range order {
+		if p, moved := e.edit.Move[id]; moved && !present[id] && !e.deleted[id] {
+			added = append(added, line(id, p))
+		}
+	}
+	return added
 }
 
 // appendItems appends block items (each given as its lines without "- ") to the list

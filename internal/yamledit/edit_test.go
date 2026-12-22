@@ -346,3 +346,55 @@ func edit(t *testing.T, src string, e WorkflowEdit) string {
 	}
 	return string(out)
 }
+
+// A layout in braces is written with one line per entry once a position changes; the
+// other positions stay.
+func TestEditWorkflowFlowLayout(t *testing.T) {
+	head := "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - id: start\n    type: core.start\n  - id: a\n    type: core.log\n"
+	for name, layout := range map[string]string{
+		"one line":      "layout: { start: { x: 1, y: -2.5 }, a: { x: 3, y: 4 } }\n",
+		"several lines": "layout: {\n  start: { x: 1, y: -2.5 },\n  a: { x: 3,\n    y: 4 }\n}\n",
+	} {
+		for _, end := range []string{"", "links: []\n"} {
+			src := head + layout + end
+			for what, c := range map[string]struct {
+				edit WorkflowEdit
+				want string
+			}{
+				"delete": {WorkflowEdit{Delete: []string{"a"}}, "layout:\n  start: { x: 1, y: -2.5 }\n"},
+				"move":   {WorkflowEdit{Move: map[string]model.Point{"a": {X: 5, Y: 6}}}, "layout:\n  start: { x: 1, y: -2.5 }\n  a: { x: 5, y: 6 }\n"},
+				"add": {WorkflowEdit{Add: []NewAction{{ID: "b", Type: "core.log"}}, Move: map[string]model.Point{"b": {X: 7, Y: 8}}},
+					"layout:\n  start: { x: 1, y: -2.5 }\n  a: { x: 3, y: 4 }\n  b: { x: 7, y: 8 }\n"},
+				"nothing": {WorkflowEdit{Set: []SetField{{ID: "a", Field: "description", Value: "x"}}}, layout},
+				"all":     {WorkflowEdit{Delete: []string{"a", "start"}}, ""},
+			} {
+				got := edit(t, src, c.edit)
+				if !strings.HasSuffix(got, c.want+end) || c.want == "" && strings.Contains(got, "layout") {
+					t.Errorf("%s, %s:\n%s", name, what, got)
+				}
+			}
+		}
+	}
+}
+
+// Texts over several lines are read back as they were given.
+func TestEditWorkflowMultilineText(t *testing.T) {
+	for _, text := range multilineTexts {
+		checkMultiline(t, text)
+	}
+}
+
+var multilineTexts = []string{"a\nb", "a\nb\n", "\n    a", "\n  <p>\n  </p>\n", "\n  indented\nplain", "\n", "\n\n", "a\n  ", "a\n  \nb", "a \nb ", " a\nb", "a\n\tb", "a\n# b\n", "a\r\nb"}
+
+func checkMultiline(t *testing.T, text string) {
+	t.Helper()
+	const src = "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - id: a\n    type: core.log\n    with:\n      message: x\n  - id: b\n    type: core.log\n"
+	out, err := EditWorkflow("x.workflow.yaml", []byte(src), WorkflowEdit{Set: []SetField{{ID: "a", Field: "with.message", Value: text}}})
+	if err != nil {
+		t.Fatalf("%q: %v", text, err)
+	}
+	w, problems := model.ReadWorkflow("x.workflow.yaml", out) // the text may be an invalid expression
+	if w == nil || len(w.Actions) != 2 || w.Actions[0].With["message"] != text {
+		t.Errorf("%q is read back differently: %v\n%s", text, problems, out)
+	}
+}

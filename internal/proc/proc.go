@@ -151,7 +151,7 @@ func Run(ctx context.Context, c Command) (Result, error) {
 		err = <-done
 	}
 	res := Result{ExitCode: -1, Duration: time.Since(start), Truncated: stdout.truncated || stderr.truncated,
-		Stdout: decode(stdout.buf.Bytes(), c.Encoding), Stderr: decode(stderr.buf.Bytes(), c.Encoding)}
+		Stdout: stdout.text(c.Encoding), Stderr: stderr.text(c.Encoding)}
 	if cmd.ProcessState != nil {
 		res.ExitCode = cmd.ProcessState.ExitCode()
 	}
@@ -183,6 +183,23 @@ func (l *limited) Write(p []byte) (int, error) {
 	}
 	l.buf.Write(p)
 	return len(p), nil
+}
+
+// text returns what was kept, decoded. The end of an output that was too long can be in
+// the middle of a character of UTF-8: such a rest is dropped.
+func (l *limited) text(encoding string) string {
+	b := l.buf.Bytes()
+	if l.truncated && (encoding == "" || encoding == EncodingAuto || encoding == EncodingUTF8) {
+		for i := 1; i < utf8.UTFMax && i <= len(b); i++ {
+			if rest := b[len(b)-i:]; utf8.RuneStart(rest[0]) {
+				if !utf8.FullRune(rest) && (encoding == EncodingUTF8 || utf8.Valid(b[:len(b)-i])) {
+					b = b[:len(b)-i]
+				}
+				break
+			}
+		}
+	}
+	return decode(b, encoding)
 }
 
 // decode reads the output in an encoding: auto is UTF-8 if valid, else the OEM code
