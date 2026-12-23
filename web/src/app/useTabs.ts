@@ -7,9 +7,10 @@ import { nextActive } from "./tabs";
 /**
  * The open tabs with the active one, their views (canvas or YAML, mockup E35) and the files with unsaved changes.
  * Closing a tab with unsaved changes asks first (decision for mockup E6a); with several files, the saved ones close
- * at once and the others ask one after the other (E21). onSaved is called when a file has no unsaved changes any more.
+ * at once and the others ask one after the other (E21). onSaved is called when a file has no unsaved changes any more; changed tells
+ * whether it had some before (saved or undone), false when the file was only opened or closed.
  */
-export function useTabs(onSaved: (path: string) => void) {
+export function useTabs(onSaved: (path: string, changed: boolean) => void) {
   const [tabs, setTabs] = useState<string[]>([]);
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
@@ -27,9 +28,12 @@ export function useTabs(onSaved: (path: string) => void) {
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [dirty]);
+  // The same at once, without waiting for the next render, for onSaved.
+  const dirtyNow = useRef(new Set<string>());
   const onDirty = useCallback(
     (path: string, isDirty: boolean) => {
-      if (!isDirty) onSaved(path);
+      if (isDirty) dirtyNow.current.add(path);
+      else onSaved(path, dirtyNow.current.delete(path));
       setDirty((d) => {
         if (d.has(path) === isDirty) return d;
         const next = new Set(d);

@@ -22,7 +22,7 @@ import { PanelsContext, PropertiesWidth, useLayoutWidths, usePanels } from "./pa
 import { LayoutSwitches } from "./components/LayoutSwitches";
 import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
-import { blockKindOf, fullPath, kindOf, setProjectFiles } from "./files";
+import { blockKindOf, fullPath, setProjectFiles } from "./files";
 import type { RunView } from "./run";
 import { runsTab, useRunningCount } from "./runs";
 import { useTriggers } from "./forms";
@@ -45,7 +45,7 @@ export function App(props: { openFirst?: string }) {
   // The list of runs (S26e1) follows runs that start and end; after a reconnect it loads again.
   const runsKey = epoch * 1_000_000 + runsTick;
   const running = useRunningCount(runsKey);
-  const { project, projectLoaded, version, tree, treeError, varsKey, bumpVars, loadProject, loadTree } = useProject(epoch);
+  const { project, projectLoaded, version, tree, treeError, varsKey, loadTree, onSaved } = useProject(epoch);
   const [dragging, setDragging] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [paletteTarget, setPaletteTarget] = useState<PaletteTarget | null>(null);
@@ -101,13 +101,6 @@ export function App(props: { openFirst?: string }) {
   const sidebar = useRef<HTMLElement>(null);
   const explorer = useRef<HTMLDivElement>(null);
 
-  const onSaved = useCallback(
-    (path: string) => {
-      if (path === "project.yaml" || kindOf(path) === "environment") loadProject();
-      else bumpVars();
-    },
-    [loadProject, bumpVars],
-  );
   const { tabs, active, setActive, views, onView, dirty, onDirty, open, closeNow, closeMany, closing, nextClosing, cancelClosing, ...tabActions } = useTabs(onSaved);
   const secretProblemsOf = useMemo(
     () => new Map(tabs.map((path) => [path, secretProblems(secretsInfo, triggerTargets, path)])),

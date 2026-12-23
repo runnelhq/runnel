@@ -221,6 +221,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Editor, Palette und Explorer nach dem Speichern:** Ändert man bei einer zusammengesetzten Action Kategorie, Label,
+  Felder oder „Internal“, zeigt die Palette das sofort nach dem Speichern; bisher erst nach dem Neuladen der Seite.
+  Ebenso zeigt der Explorer den neuen Typ einer gespeicherten Connection.
 - **Editor, Läufe verfolgen:** Schließt man einen Tab, während sein Lauf gerade startet, bleibt keine Verbindung zum
   Server mehr offen; mehrere davon konnten den Editor blockieren. Gehen Ereignisse eines Laufs mehrfach verloren, fragt
   der Editor den Server weiterhin nur alle zehn Sekunden nach dem Stand.

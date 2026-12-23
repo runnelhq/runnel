@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
-import { editorText } from "./editor";
+import { editorText, fillCode } from "./editor";
 
 // Connections in the editor without a form of their own (quality round before S39b):
 // the choice of connection: in the panel, SQL over several lines, and the fields of the
@@ -237,5 +237,26 @@ test("creates a connection and shows its type in the explorer", async ({ page, r
     await expect(page.getByRole("tree").getByRole("treeitem", { name: "e2e-new.connection.yaml" })).toContainText("sqlite");
   } finally {
     await request.delete("/api/v1/files/connections/e2e-new.connection.yaml", { headers: { "If-Match": "*" } });
+  }
+});
+
+// The explorer shows the type of a connection beside its name: it follows the saved file,
+// without reloading the page.
+test("the explorer follows the saved type of a connection", async ({ page, request }) => {
+  const path = "connections/e2e-kind.connection.yaml";
+  const text = "kind: Connection\napiVersion: runnel/v1\ntype: ftps\nwith:\n  host: files.example.com\n  user: u\n";
+  expect((await request.put(`/api/v1/files/${path}`, { headers: { "If-Match": "*" }, data: text })).ok()).toBe(true);
+  try {
+    await page.goto("/");
+    const row = page.locator(`[data-row="${path}"]`);
+    await expect(row).toContainText("ftps");
+    await row.click();
+    await page.getByRole("button", { name: "YAML", exact: true }).click();
+    await fillCode(page.getByTestId("yaml-editor").locator(".cm-content"), text.replace("type: ftps", "type: sftp"));
+    await page.keyboard.press("Control+s");
+    await expect(page.getByRole("tab", { name: /e2e-kind\.connection\.yaml/ })).not.toHaveAttribute("data-dirty");
+    await expect(row).toContainText("sftp");
+  } finally {
+    await request.delete(`/api/v1/files/${path}`, { headers: { "If-Match": "*" } });
   }
 });
