@@ -221,6 +221,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Speichern bei voller Platte oder ohne Rechte:** Der Editor nennt jetzt den Grund (Platte voll, Datei
+  schreibgeschützt oder belegt) statt eines internen Fehlers. Ein gescheiterter Versuch lässt keine temporäre Datei `.runnel-….tmp` mehr im Projekt zurück; die alte Datei blieb schon
+  bisher unverändert.
 - **Hängende SFTP-Server:** Antwortete ein SFTP-Server mitten in einer Übertragung nicht mehr, lief die Action trotz
   `timeout` weiter, und auch der Abbruch des Laufs beendete sie nicht. Beides beendet sie jetzt.
 - **SFTP-Uploads zu entfernten Servern sind viel schneller:** `transfer.upload` wartete nach je 32 KB auf die Antwort

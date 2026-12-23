@@ -9,6 +9,9 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"runtime"
+	"slices"
+	"syscall"
 
 	"github.com/runnelhq/runnel/internal/httpx"
 )
@@ -35,7 +38,8 @@ type ErrorLogger interface {
 }
 
 // Err maps an error to a response; errors from Errorf and Coded carry their status. Other
-// errors answer 500 with InternalMessage; their text goes to the log of w (ErrorLogger).
+// errors answer 500 with InternalMessage, a full disk 507 and denied access
+// 403; their text goes to the log of w (ErrorLogger).
 func Err(w http.ResponseWriter, err error) {
 	if he, ok := errors.AsType[*statusError](err); ok {
 		JSON(w, he.status, Body{Error: he.msg, Code: he.code})
@@ -48,8 +52,33 @@ func Err(w http.ResponseWriter, err error) {
 		if l, ok := w.(ErrorLogger); ok {
 			l.LogError(err)
 		}
-		Error(w, http.StatusInternalServerError, InternalMessage)
+		status, msg := system(err)
+		Error(w, status, msg)
 	}
+}
+
+// Codes of Windows for errors that syscall does not name.
+const (
+	winSharingViolation = syscall.Errno(32)
+	winHandleDiskFull   = syscall.Errno(39)
+	winDiskFull         = syscall.Errno(112)
+)
+
+// system returns status and message for an error of the operating system. Those the user can
+// do something about get a message of their own, without the path; all others are internal.
+func system(err error) (status int, msg string) {
+	is := func(codes ...syscall.Errno) bool {
+		return slices.ContainsFunc(codes, func(c syscall.Errno) bool { return errors.Is(err, c) })
+	}
+	windows := runtime.GOOS == "windows"
+	switch {
+	case is(syscall.ENOSPC), windows && is(winHandleDiskFull, winDiskFull):
+		return http.StatusInsufficientStorage, "the disk is full; free some space and try again"
+	// Windows also denies access while another program has the file open.
+	case errors.Is(err, os.ErrPermission), is(syscall.EROFS), windows && is(winSharingViolation):
+		return http.StatusForbidden, "access denied: the file or folder is read-only, or another program is using it"
+	}
+	return http.StatusInternalServerError, InternalMessage
 }
 
 type statusError struct {

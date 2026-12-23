@@ -107,6 +107,7 @@ func (f *Folder) WriteFile(name string, data []byte) error {
 	}
 	tmp := filepath.Join(dir, ".runnel-"+randomSuffix()+".tmp")
 	if err := f.Root.WriteFile(tmp, data, 0o644); err != nil {
+		_ = f.Remove(tmp) // written in part, e.g. on a full disk
 		return err
 	}
 	if err := f.Rename(tmp, native); err != nil {

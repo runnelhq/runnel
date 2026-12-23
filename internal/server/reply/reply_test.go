@@ -8,10 +8,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 )
 
 func TestErr(t *testing.T) {
+	const denied = "access denied: the file or folder is read-only, or another program is using it"
 	tests := []struct {
 		err    error
 		status int
@@ -21,6 +23,9 @@ func TestErr(t *testing.T) {
 		{Coded(http.StatusConflict, "not_local", "elsewhere"), http.StatusConflict, Body{Error: "elsewhere", Code: "not_local"}},
 		{fmt.Errorf("wrapped: %w", Errorf(http.StatusGone, "gone")), http.StatusGone, Body{Error: "gone"}},
 		{fmt.Errorf("open x: %w", os.ErrNotExist), http.StatusNotFound, Body{Error: "file not found"}},
+		{&os.PathError{Op: "write", Path: "/secret/path", Err: syscall.ENOSPC}, http.StatusInsufficientStorage, Body{Error: "the disk is full; free some space and try again"}},
+		{&os.PathError{Op: "open", Path: "/secret/path", Err: syscall.EACCES}, http.StatusForbidden, Body{Error: denied}},
+		{&os.PathError{Op: "open", Path: "/secret/path", Err: syscall.EROFS}, http.StatusForbidden, Body{Error: denied}},
 		{errors.New("broken: /secret/path"), http.StatusInternalServerError, Body{Error: InternalMessage}},
 	}
 	for _, tt := range tests {
