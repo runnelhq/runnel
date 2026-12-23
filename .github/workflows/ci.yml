@@ -289,6 +289,8 @@ jobs:
   libreoffice:
     name: LibreOffice
     runs-on: ubuntu-latest
+    # About 1.5 minutes; the installation once hung for half an hour on a package server.
+    timeout-minutes: 15
     steps:
       - name: Install LibreOffice Calc
         run: |
