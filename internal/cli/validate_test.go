@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/runnelhq/runnel/internal/model"
 )
 
 var update = flag.Bool("update", false, "update golden files")
@@ -165,6 +167,38 @@ func TestValidateProject(t *testing.T) {
 		all.WriteString("exit code " + strconv.Itoa(code) + "\n\n")
 	}
 	compareGoldenFile(t, golden, all.String())
+}
+
+// A project folder that comes close to its limit is a warning, once per project.
+func TestValidateManyFiles(t *testing.T) {
+	defer func(n int) { model.MaxProjectEntries = n }(model.MaxProjectEntries)
+	dir := t.TempDir()
+	write := func(name, content string) {
+		t.Helper()
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("project.yaml", "kind: Project\napiVersion: runnel/v1\nname: p\n")
+	for _, n := range []string{"a", "b"} {
+		write("workflows/"+n+".workflow.yaml", "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n")
+	}
+	for i := range 10 {
+		write("archive/"+strconv.Itoa(i)+".csv", "")
+	}
+	const warning = "project.yaml:1:1: warning: 15 files and folders in the project folder, 10 of them in archive/; no run starts beyond 20: "
+	model.MaxProjectEntries = 20
+	if code, out, errOut := run(t, "validate", dir); code != 0 || strings.Count(out, warning) != 1 || !strings.Contains(out, "0 errors, 1 warning") {
+		t.Errorf("exit code %d:\n%s%s", code, out, errOut)
+	}
+	model.MaxProjectEntries = 30
+	if code, out, _ := run(t, "validate", dir); code != 0 || strings.Contains(out, "warning:") {
+		t.Errorf("exit code %d:\n%s", code, out)
+	}
 }
 
 func TestValidatePipelines(t *testing.T) {

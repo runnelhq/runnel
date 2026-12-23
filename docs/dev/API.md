@@ -130,6 +130,7 @@ Abfragen an die Datenbank; `Cache-Control: no-store`. Statuscode `200` bei `ok` 
     {"name": "runs", "status": "ok", "message": "0 running"},
     {"name": "history", "status": "ok", "message": "writable, 3 MB"},
     {"name": "disk", "status": "ok", "message": "51200 MB free of 102400 MB in C:\\ProgramData\\runnel\\history"},
+    {"name": "folder", "status": "ok", "message": "42 files and folders in the project folder"},
     {"name": "listener", "status": "ok", "message": "http triggers listening on 127.0.0.1:7301"},
     {"name": "certificate", "status": "ok", "message": "valid until 2028-11-20"}
   ],
@@ -152,6 +153,7 @@ im Monitoring). Die Prüfungen:
 | `runs` | – | der letzte beendete Lauf eines aktiven Triggers ist fehlgeschlagen, oder sein letzter Start war nicht möglich | – |
 | `history` | Run-Historie schreibbar, oder ausgeschaltet (Läufe nur im Speicher) | – | sie ließ sich nicht öffnen, oder der letzte Schreibvorgang schlug fehl |
 | `disk` | genug Platz, oder unbekannt (`disk.error`) | im Datenordner ist weniger frei als 1 GiB bzw. 5 % des Laufwerks – der kleinere Wert gilt (kleine Laufwerke) | – |
+| `folder` | höchstens 50.000 Dateien und Ordner im Projektordner | mehr; die Meldung nennt die Zahl und den größten Ordner. Ab 100.000 startet kein Lauf mehr (ADR 0032); auch das meldet die Prüfung | – |
 | `listener` (nur mit `--triggers`) | offen, oder kein HTTP-Trigger aktiv | ein HTTP-Trigger ist aktiv, der Listener aber nicht offen (Port belegt, siehe Server-Log) | – |
 | `certificate` (nur mit HTTPS) | gültig noch mindestens 14 Tage | läuft in weniger als 14 Tagen ab oder ist abgelaufen | – |
 

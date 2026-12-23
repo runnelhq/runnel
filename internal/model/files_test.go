@@ -195,6 +195,39 @@ func TestScanProjectLimit(t *testing.T) {
 	}
 }
 
+// The warning comes from half of the limit on and names the largest folder with all its subfolders.
+func TestFolderSizeWarning(t *testing.T) {
+	files := map[string]string{"project.yaml": "", "workflows/a.workflow.yaml": "", "workflows/b.workflow.yaml": ""}
+	for i := range 6 {
+		files[fmt.Sprintf("archive/2026/%d/x.csv", i)] = ""
+	}
+	dir := writeTree(t, files)
+	b, err := ScanProject(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := FolderSize{Entries: 18, Largest: "archive", InLargest: 13} // 2026, 6 folders, 6 files
+	if b.Size() != want {
+		t.Fatalf("size %+v, want %+v", b.Size(), want)
+	}
+	defer func(n int) { MaxProjectEntries = n }(MaxProjectEntries)
+	MaxProjectEntries = 36
+	if msg := b.Size().Warning(); msg != "" {
+		t.Errorf("at half of the limit: %q", msg)
+	}
+	MaxProjectEntries = 34
+	if msg := b.Size().Warning(); msg != "18 files and folders in the project folder, 13 of them in archive/; no run starts beyond 34: move large data folders out of the project folder" {
+		t.Errorf("warning %q", msg)
+	}
+	if msg := (FolderSize{Entries: 18}).Warning(); !strings.HasPrefix(msg, "18 files and folders in the project folder; ") {
+		t.Errorf("without folders: %q", msg)
+	}
+	var none *Blocks
+	if none.Size().Warning() != "" {
+		t.Error("nil has a warning")
+	}
+}
+
 func TestBlocksNil(t *testing.T) {
 	var b *Blocks
 	if b.All() != nil || b.Of(KindWorkflow) != nil || b.Files(KindTrigger) != nil || b.Names(KindConnection) != nil ||

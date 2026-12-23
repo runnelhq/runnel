@@ -75,6 +75,12 @@ type Scheduler struct {
 	states map[string]*state
 	// checked is when the problems were last looked at again (changed).
 	checked time.Time
+	// folder is the size of the project folder when it was last read; folderErr is set
+	// when it has too many files (model.ErrTooManyEntries). folderWarned is when the
+	// server log last got the warning (noteFolder).
+	folder       model.FolderSize
+	folderErr    error
+	folderWarned time.Time
 	// running is set while Run runs (GET /health, S43a).
 	running atomic.Bool
 
@@ -246,6 +252,7 @@ func (s *Scheduler) Reload() {
 		names := blocks.Names(model.KindTrigger)
 		maps.DeleteFunc(s.states, func(name string, _ *state) bool { return !slices.Contains(names, name) })
 	}
+	s.noteFolder(blocks, err, now)
 	s.entries = nil
 	for _, t := range triggers {
 		s.entries = append(s.entries, s.reloadEntry(t, now))
@@ -631,6 +638,7 @@ func (s *Scheduler) changed() bool {
 	blocks, err := model.ScanProject(s.opts.Dir)
 	now := s.opts.Now()
 	s.mu.Lock()
+	s.noteFolder(blocks, err, now)
 	changed := signature(blocks, err) != s.sig
 	problems := slices.Clone(s.problems)
 	again := len(problems) > 0 && now.Sub(s.checked) >= PollInterval
@@ -643,6 +651,33 @@ func (s *Scheduler) changed() bool {
 	}
 	_, current := load(s.opts.Dir, blocks, err, s.opts.Secrets, s.opts.Environment)
 	return current.Error() != problems.Error()
+}
+
+// folderWarnEvery is how often the server log repeats that the project folder is filling up.
+const folderWarnEvery = 24 * time.Hour
+
+// noteFolder keeps the size of the project folder for Folder and warns in the server log
+// when it comes close to the limit, once a day. Too many files are a problem of the
+// triggers (load), which the log already has. s.mu must be held.
+func (s *Scheduler) noteFolder(blocks *model.Blocks, err error, now time.Time) {
+	switch {
+	case errors.Is(err, model.ErrTooManyEntries):
+		s.folder, s.folderErr = model.FolderSize{}, err
+	case err == nil:
+		s.folder, s.folderErr = blocks.Size(), nil
+	}
+	if msg := s.folder.Warning(); msg != "" && (s.folderWarned.IsZero() || now.Sub(s.folderWarned) >= folderWarnEvery) {
+		s.folderWarned = now
+		s.opts.Warn(msg)
+	}
+}
+
+// Folder returns the size of the project folder when it was last read (every PollInterval
+// while the server runs), or the error that it has too many files.
+func (s *Scheduler) Folder() (model.FolderSize, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.folder, s.folderErr
 }
 
 // watchFiles reloads changed trigger files until ctx is done, for the list of the

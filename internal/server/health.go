@@ -17,6 +17,7 @@ func (s *Server) handleMetrics(w http.ResponseWriter, _ *http.Request) {
 
 // health collects the state of the server for GET /health and GET /metrics (S43).
 func (s *Server) health() health.Report {
+	folder, folderErr := s.triggers.Folder()
 	return health.Build(health.State{
 		Now: s.now(), Started: s.started,
 		Project:     health.Project{Name: s.projectName, Dir: s.proj.Dir},
@@ -26,6 +27,7 @@ func (s *Server) health() health.Report {
 		Runs:     s.runs.Health(), OnErrorQueue: s.onError.Len(),
 		History: s.history, HistoryErr: s.historyErr,
 		DataDir: s.dataDir, DiskFree: s.diskFree,
+		Folder: folder, FolderErr: folderErr,
 		TriggerListen: s.triggerListen, TriggerAddress: s.triggers.HTTPAddress(), TriggerTLS: s.triggerTLS,
 	})
 }
