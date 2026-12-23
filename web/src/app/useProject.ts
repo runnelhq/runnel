@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchProject, fetchVersion, type ProjectInfo } from "../api";
+import { refreshCatalog } from "../catalog";
 import { reloadReference } from "../expressions";
 import { fetchTree, type Entry } from "../files";
+import { reloadAfterSave } from "./tabs";
 
 /**
  * The project, its files and the version of the server, loaded at the start and again on every reconnect (epoch):
@@ -41,10 +43,22 @@ export function useProject(epoch: number) {
       (err: unknown) => setTreeError(`Could not load the project files: ${err instanceof Error ? err.message : err}`),
     );
   }, [loadProject]);
+  // What else shows a file follows once it is saved: the project, the explorer (types of
+  // connections, state of plugins) and the palette (head of a composite action).
+  const onSaved = useCallback(
+    (path: string, changed: boolean) => {
+      const reload = reloadAfterSave(path, changed);
+      if (reload.project) loadProject();
+      if (reload.tree) loadTree();
+      if (reload.vars) bumpVars();
+      if (reload.catalog) refreshCatalog();
+    },
+    [loadProject, loadTree, bumpVars],
+  );
   // Loading does not wait for the event stream.
   useEffect(() => {
     fetchVersion().then((v) => setVersion(v.version), () => setVersion(null));
     loadTree();
   }, [epoch, loadTree]);
-  return { project, projectLoaded, version, tree, treeError, varsKey, bumpVars, loadProject, loadTree };
+  return { project, projectLoaded, version, tree, treeError, varsKey, loadTree, onSaved };
 }

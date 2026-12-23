@@ -145,6 +145,43 @@ test("a composite action opens on the canvas with its head in the panel", async 
   expect(text).toContain("type: core.wait");
 });
 
+// The palette follows a saved head at once: the category (also one whose name is as long as the
+// old one, so that the size of the file stays), the label and "internal".
+test("the palette follows the saved head of a composite action", async ({ page, request }) => {
+  const path = "actions/e2e-moved.action.yaml";
+  await put(request, path, "apiVersion: runnel/v1\nkind: Action\nlabel: E2E Moved\ncategory: general\nactions:\n  - { id: start, type: core.start }\n");
+  try {
+    await page.goto("/");
+    await page.getByRole("treeitem", { name: "e2e-moved.action.yaml" }).click();
+    const palette = page.getByRole("region", { name: "Palette" });
+    const tile = page.getByTestId("palette-project.e2e-moved");
+    const inGroup = (name: string) => palette.getByRole("group", { name, exact: true }).getByTestId("palette-project.e2e-moved");
+    await expect(inGroup("General")).toBeVisible();
+    const head = page.getByTestId("composite-head");
+    const save = async () => {
+      const tab = page.getByRole("tab", { name: /e2e-moved\.action\.yaml/ });
+      await expect(tab).toHaveAttribute("data-dirty");
+      await page.keyboard.press("Control+s");
+      await expect(tab).not.toHaveAttribute("data-dirty");
+    };
+    for (const [value, group] of [["network", "Network"], ["files", "Files"]] as const) {
+      await head.getByLabel("Category").selectOption(value);
+      await save();
+      await expect(inGroup(group)).toBeVisible();
+      await expect(tile).toHaveCount(1);
+    }
+    await head.getByLabel("Label").fill("E2E Renamed");
+    await head.getByLabel("Label").press("Tab");
+    await save();
+    await expect(tile).toContainText("E2E Renamed");
+    await head.getByRole("checkbox", { name: /Internal/ }).click();
+    await save();
+    await expect(tile).toHaveCount(0);
+  } finally {
+    await request.delete(`/api/v1/files/${path}`, { headers: { "If-Match": "*" } });
+  }
+});
+
 // New → Building block (E44b2b1): actions/<name>.action.yaml with core.start, the label from the name.
 test("creates a building block from the template", async ({ page, request }) => {
   await page.goto("/");
