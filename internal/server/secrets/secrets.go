@@ -15,10 +15,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/secretstore"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
+	"github.com/runnelhq/runnel/internal/transform"
 	"github.com/runnelhq/runnel/internal/vars"
 )
 
@@ -37,6 +39,10 @@ const (
 // API answers the requests for secrets; create it with its fields set.
 type API struct {
 	Proj *project.Folder
+	// Actions and Transforms are the built-in types: their schemas tell which fields of a
+	// step name a connection.
+	Actions    *action.Registry
+	Transforms *transform.Registry
 	// Store returns the local secret store (Options.Secrets of the server).
 	Store secretstore.Source
 	Now   func() time.Time
@@ -53,6 +59,10 @@ type Use struct {
 	File   string `json:"file"`
 	Line   int    `json:"line"`
 	Column int    `json:"column"`
+	// NeededBy are the workflows and pipelines whose run reaches this file, e.g. through a
+	// connection of a step or a called pipeline; only for secrets without a value in the
+	// local store.
+	NeededBy []string `json:"neededBy,omitempty"`
 }
 
 // MaxBody limits the body of PUT /secrets/{name}: a value of secretstore.MaxValue
@@ -159,6 +169,7 @@ func (a *API) List(w http.ResponseWriter, _ *http.Request) {
 	slices.SortFunc(info.Secrets, func(a, b Secret) int {
 		return strings.Compare(a.Name+"/"+a.Store, b.Name+"/"+b.Store)
 	})
+	a.addNeededBy(info.Secrets)
 	if local != nil && !truncated {
 		for _, v := range local {
 			if !used[v.Name] {

@@ -62,7 +62,8 @@ export interface SecretInfo {
   name: string;
   /** The store named in the reference (${secret:env/NAME}); empty for the default store. */
   store?: string;
-  uses: { file: string; line: number; column: number }[];
+  /** neededBy: the workflows and pipelines whose run reaches the file (a connection, a called pipeline); only for missing values. */
+  uses: { file: string; line: number; column: number; neededBy?: string[] }[];
   /** By environment ("" without environments): where it comes from, whether it is set, when a local value changed. */
   environments: Record<string, SecretState>;
 }
@@ -134,7 +135,8 @@ export const missingSecrets = (info: SecretsInfo | null) =>
 
 /**
  * The secrets of the local store that a run of path needs and that have no value (E32c2,
- * mockup E32b, state created): used in the file itself or in a trigger that starts it. One
+ * mockup E32b, state created): used in the file itself, in a file its run reaches (a connection
+ * of a step, a called workflow, pipeline or composite action) or in a trigger that starts it. One
  * warning per secret and file, at its first use, with the environments that miss it.
  */
 export function secretProblems(info: SecretsInfo | null, targets: Map<string, string>, path: string): Problem[] {
@@ -147,7 +149,7 @@ export function secretProblems(info: SecretsInfo | null, targets: Map<string, st
     if (envs.length === 0) continue;
     const seen = new Set<string>();
     for (const u of s.uses) {
-      if (!files.has(u.file) || seen.has(u.file)) continue;
+      if (!(files.has(u.file) || u.neededBy?.includes(path)) || seen.has(u.file)) continue;
       seen.add(u.file);
       const where = envs.filter(Boolean).join(", ");
       out.push({

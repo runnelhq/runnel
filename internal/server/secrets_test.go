@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/runnelhq/runnel/internal/secretstore"
 	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/server/secrets"
+	"github.com/runnelhq/runnel/internal/transforms"
 )
 
 const (
@@ -296,5 +298,49 @@ func TestSecretsUnreadable(t *testing.T) {
 	e := errorBody(t, rec.Body.Bytes())
 	if rec.Code != http.StatusInternalServerError || strings.Contains(e.Error, blocked) || !strings.Contains(e.Error, "details are in the server log") {
 		t.Errorf("%d %+v", rec.Code, e)
+	}
+}
+
+// The editor warns in a workflow or pipeline about the secrets its run needs: in the
+// connections of the steps and in what it calls, also through others.
+func TestSecretsNeededBy(t *testing.T) {
+	dir, s, _ := secretProject(t)
+	s.secretAPI.Transforms = transforms.Builtin()
+	head := func(kind string) string { return "kind: " + kind + "\napiVersion: runnel/v1\n" }
+	step := "actions:\n  - id: start\n    type: core.start\n  - id: a\n"
+	link := "links:\n  - { from: start, to: a }\n"
+	for name, text := range map[string]string{
+		"direct.workflow.yaml":  head("Workflow") + step + "    type: db.execute\n    with: { connection: erp, sql: SELECT 1 }\n" + link,
+		"dynamic.workflow.yaml": head("Workflow") + step + "    type: db.execute\n    with: { connection: \"${ERP}\", sql: SELECT 1 }\n" + link,
+		"block.workflow.yaml":   head("Workflow") + step + "    type: project.touch\n" + link,
+		"outer.workflow.yaml":   head("Workflow") + step + "    type: core.run-pipeline\n    with: { pipeline: read }\n" + link,
+		"circle.workflow.yaml":  head("Workflow") + step + "    type: core.run-workflow\n    with: { workflow: circle }\n" + link,
+		"broken.workflow.yaml":  "kind: [",
+		"touch.action.yaml":     head("Action") + "description: Touches the ERP\n" + step + "    type: db.execute\n    with: { connection: erp, sql: SELECT 1 }\n" + link,
+		"read.pipeline.yaml":    head("Pipeline") + "transforms:\n  - id: in\n    type: db.table-input\n    with: { connection: erp, sql: SELECT 1 AS a }\n",
+	} {
+		writeFile(t, filepath.Join(dir, "needs", name), text)
+	}
+	neededBy := func() []string {
+		t.Helper()
+		for _, sec := range secretsOf(t, s).Secrets {
+			if sec.Name == "erp-password" {
+				return sec.Uses[0].NeededBy
+			}
+		}
+		t.Fatal("erp-password is not listed")
+		return nil
+	}
+	want := []string{"needs/block.workflow.yaml", "needs/direct.workflow.yaml", "needs/outer.workflow.yaml", "needs/read.pipeline.yaml"}
+	if got := neededBy(); !slices.Equal(got, want) {
+		t.Errorf("neededBy %q, want %q", got, want)
+	}
+	// With a value nothing is missing and nothing is looked up.
+	user, _ := secretstore.User()
+	if err := user.Set(dir, "erp-password", "V4lue", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got := neededBy(); got != nil {
+		t.Errorf("neededBy of a secret with a value: %q", got)
 	}
 }
