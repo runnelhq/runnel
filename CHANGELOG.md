@@ -221,6 +221,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Hängende SFTP-Server:** Antwortete ein SFTP-Server mitten in einer Übertragung nicht mehr, lief die Action trotz
+  `timeout` weiter, und auch der Abbruch des Laufs beendete sie nicht. Beides beendet sie jetzt.
+- **SFTP-Uploads zu entfernten Servern sind viel schneller:** `transfer.upload` wartete nach je 32 KB auf die Antwort
+  des Servers. Bei 40 ms Laufzeit brauchten 30 MB deshalb 40 s, jetzt 1,4 s; große Dateien konnten am `timeout`
+  scheitern.
 - **Kopieren und Einfügen in zusammengesetzten Actions:** Kopieren und Ausschneiden endeten auf dem Canvas einer
   zusammengesetzten Action mit „Could not copy“ bzw. „Could not cut“, Einfügen mit „Could not paste“. Alle drei
   funktionieren jetzt wie in Workflows, auch zwischen einem Workflow und einer zusammengesetzten Action.

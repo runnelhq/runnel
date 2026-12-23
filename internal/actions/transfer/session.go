@@ -220,7 +220,7 @@ func (s *session) handshake(conn net.Conn, config *ssh.ClientConfig) error {
 	}
 	f := &sftpFS{ssh: ssh.NewClient(c, chans, reqs)}
 	s.fs = f
-	if f.sftp, err = sftp.NewClient(f.ssh); err != nil {
+	if f.sftp, err = sftp.NewClient(f.ssh, sftp.UseConcurrentWrites(true)); err != nil {
 		return fmt.Errorf("the server offers no SFTP: %w", err)
 	}
 	_, f.posixRename = f.sftp.HasExtension("posix-rename@openssh.com")
