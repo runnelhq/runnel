@@ -29,7 +29,9 @@ func (f *sftpFS) Getwd() (string, error)                    { return f.sftp.Getw
 func (f *sftpFS) Lost(err error) bool                       { return errors.Is(err, sftp.ErrSSHFxConnectionLost) }
 
 // Create writes a new file; an existing one is an error. With a local file as r the
-// library writes several parts at once.
+// library writes several parts at once (UseConcurrentWrites in handshake), else each part
+// would wait for the answer to the one before and a distant server would take very long. A
+// failed upload may leave gaps in the file; it is a temporary one then, never the target.
 func (f *sftpFS) Create(p string, r io.Reader) error {
 	out, err := f.sftp.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
 	if err != nil {
@@ -65,11 +67,14 @@ func (f *sftpFS) Rename(from, to string, replace bool) error {
 	return f.sftp.Rename(from, to)
 }
 
+// Close ends the connection. SSH comes first, as it closes the socket at once: closing SFTP
+// waits for an answer of the server, which never comes when it hangs, and then neither the
+// timeout of a call nor cancelling the run would end anything.
 func (f *sftpFS) Close() {
-	if f.sftp != nil {
-		_ = f.sftp.Close()
-	}
 	if f.ssh != nil {
 		_ = f.ssh.Close()
+	}
+	if f.sftp != nil {
+		_ = f.sftp.Close()
 	}
 }
