@@ -76,6 +76,95 @@ layout:
 	}
 }
 
+// TestCopyPasteAction: the content of a composite action is copied and pasted like that of a
+// workflow; its head, the comments and the outputs stay as they are.
+func TestCopyPasteAction(t *testing.T) {
+	const action = `apiVersion: runnel/v1
+kind: Action
+label: Archive # shown in the palette
+with:
+  folder: { required: true }
+outputs:
+  files:
+    value: "{{ results.copy.output }}"
+actions:
+  - id: start
+    type: core.start
+  - id: copy
+    type: file.copy
+    with:
+      from: "{{ with.folder }}/*.csv"
+      to: out
+  # tells the number
+  - id: report
+    type: core.log
+    with:
+      message: "{{ len(results.copy.output) }} files"
+links:
+  - { from: start, to: copy }
+  - { from: copy, to: report, when: "{{ results.copy.status == 'ok' }}" }
+layout:
+  start: { x: 0, y: 0 }
+  copy: { x: 240, y: 0 }
+  report: { x: 480, y: 0 }
+`
+	const name = "actions/archive.action.yaml"
+	c, err := CopyAction(name, []byte(action), []string{"copy", "report"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Steps != 2 || c.Links != 1 || c.Omitted != 1 || !strings.HasPrefix(c.Text, "# Runnel: 2 actions and 1 link from "+name+"\n") {
+		t.Errorf("clip = %+v", c)
+	}
+	for _, eol := range []string{"\n", "\r\n"} {
+		out, p, err := PasteAction(name, []byte(strings.ReplaceAll(action, "\n", eol)), Paste{Text: c.Text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := strings.NewReplacer(
+			"links:\n", `  - id: copy-2
+    type: file.copy
+    with:
+      from: "{{ with.folder }}/*.csv"
+      to: out
+  - id: report-2
+    type: core.log
+    with:
+      message: "{{ len(results['copy-2'].output) }} files"
+links:
+`,
+			"layout:\n", `  - { from: copy-2, to: report-2, when: "{{ results[\"copy-2\"].status == 'ok' }}" }
+layout:
+`).Replace(action) + "  copy-2: { x: 280, y: 40 }\n  report-2: { x: 520, y: 40 }\n"
+		if got := string(out); got != strings.ReplaceAll(want, "\n", eol) {
+			t.Errorf("pasted:\n%s\nwant:\n%s", got, want)
+		}
+		if p.Links != 1 || p.References != 2 || len(p.IDs) != 2 {
+			t.Errorf("pasted = %+v", p)
+		}
+		if _, err := model.ReadCompositeAction(name, out); err != nil {
+			t.Errorf("the result has errors: %v", err)
+		}
+	}
+	// Between a workflow and a composite action, in both directions.
+	if out, _, err := PasteWorkflow("w.workflow.yaml", []byte(clipWorkflow), Paste{Text: c.Text}); err != nil || !strings.Contains(string(out), "  - id: copy\n    type: file.copy\n") {
+		t.Errorf("into a workflow: %v\n%s", err, out)
+	}
+	w, err := CopyWorkflow("w.workflow.yaml", []byte(clipWorkflow), []string{"import"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, _, err := PasteAction(name, []byte(action), Paste{Text: w.Text}); err != nil || !strings.Contains(string(out), "  - id: import\n    type: core.run-pipeline\n") {
+		t.Errorf("into a composite action: %v\n%s", err, out)
+	}
+	if _, _, err := PasteAction(name, []byte(action), Paste{Text: "transforms:\n  - id: x\n    type: core.dummy\n"}); err == nil || !strings.Contains(err.Error(), "Transforms can't be pasted into a composite action") {
+		t.Errorf("transforms: err = %v", err)
+	}
+	if _, err := CopyAction(name, []byte(action), []string{"nope"}); err == nil || !strings.Contains(err.Error(), `"nope"`) {
+		t.Errorf("unknown id: err = %v", err)
+	}
+}
+
 // TestPasteWorkflowSameFile: pasted into the file it was copied from, the actions get new
 // ids, the expressions among them follow (with brackets for ids with "-", in the quotes
 // that fit the line) and the positions move a little.

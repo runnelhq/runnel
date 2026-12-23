@@ -1,6 +1,6 @@
 import type { APIRequestContext } from "@playwright/test";
 import { expect, test } from "./copy";
-import { editorText, fillCode } from "./editor";
+import { clipboardText, editorText, fillCode } from "./editor";
 
 // Composite actions of the project (ADR 0034, S127b2): a <name>.action.yaml appears in the
 // palette as project.<name>, in the group "Project" without a known category, and its
@@ -143,6 +143,43 @@ test("a composite action opens on the canvas with its head in the panel", async 
   expect(text).toMatch(/ {2}times:\n {4}type: integer\n {4}default: 2\n/);
   expect(text).toContain("outputs:\n  output_1:\n");
   expect(text).toContain("type: core.wait");
+});
+
+// Copy, cut and paste (E16) work inside a composite action and between it and a workflow.
+test("copies, cuts and pastes actions of a composite action", async ({ page }) => {
+  const toast = (text: string) => page.getByRole("status").filter({ hasText: text });
+  await page.goto("/");
+  await page.getByRole("treeitem", { name: "e2e-greet.action.yaml" }).click();
+  await page.getByTestId("node-say").click();
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect.poll(() => clipboardText(page)).toContain("# Runnel: 1 action and 0 links from actions/e2e-greet.action.yaml");
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(toast("Pasted 1 action")).toContainText("renamed say to say-2 · 1 link to other actions left out");
+  await expect(page.getByTestId("node-say-2")).toBeVisible();
+  await page.getByTestId("node-say-2").click();
+  await page.keyboard.press("ControlOrMeta+x");
+  await expect(toast("Cut 1 action")).toBeVisible();
+  await expect(page.getByTestId("node-say-2")).toHaveCount(0);
+
+  // Into a workflow, and from there back into the composite action.
+  await page.getByRole("treeitem", { name: "e2e-composite.workflow.yaml" }).click();
+  await expect(page.getByTestId("node-greet")).toBeVisible();
+  await page.getByTestId("canvas").hover();
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(page.getByTestId("node-say-2")).toBeVisible();
+  await page.getByTestId("node-greet").click();
+  await page.keyboard.press("ControlOrMeta+c");
+  await expect.poll(() => clipboardText(page)).toContain("from workflows/e2e-composite.workflow.yaml");
+  await page.getByRole("treeitem", { name: "e2e-greet.action.yaml" }).click();
+  await expect(page.getByTestId("node-say")).toBeVisible();
+  await page.getByTestId("canvas").hover();
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(page.getByTestId("node-greet")).toBeVisible();
+
+  // Transforms do not fit; the message names the kind of file.
+  await page.evaluate(() => navigator.clipboard.writeText("transforms:\n  - id: x\n    type: core.dummy\n"));
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(toast("Transforms cannot be pasted into a composite action")).toBeVisible();
 });
 
 // The palette follows a saved head at once: the category (also one whose name is as long as the

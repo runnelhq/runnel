@@ -20,7 +20,7 @@ import (
 // positions, as in a file. Pasting appends them as written; ids that are already used
 // get a suffix, and references to renamed steps among the pasted ones follow.
 
-// Clip is the text copied from a workflow or pipeline.
+// Clip is the text copied from a workflow, a composite action or a pipeline.
 type Clip struct {
 	Text string `json:"text"`
 	// Steps and Links are the number of copied steps and links.
@@ -30,7 +30,7 @@ type Clip struct {
 	Omitted int `json:"omitted"`
 }
 
-// Paste is text pasted into a workflow or a pipeline.
+// Paste is text pasted into a workflow, a composite action or a pipeline.
 type Paste struct {
 	Text string `json:"text"`
 	// At is the position of the top-left pasted step on the canvas; nil places the
@@ -64,6 +64,15 @@ const pasteOffset = 40
 // positions as YAML text.
 func CopyWorkflow(name string, data []byte, ids []string) (Clip, error) {
 	d, _, err := workflowDoc(name, []byte(strings.ReplaceAll(string(data), "\r\n", "\n")))
+	if d == nil {
+		return Clip{}, err
+	}
+	return copySteps(d, name, string(data), ids)
+}
+
+// CopyAction is CopyWorkflow for the actions inside a composite action.
+func CopyAction(name string, data []byte, ids []string) (Clip, error) {
+	d, _, err := actionDoc(name, []byte(strings.ReplaceAll(string(data), "\r\n", "\n")))
 	if d == nil {
 		return Clip{}, err
 	}
@@ -216,8 +225,9 @@ type clipLink struct {
 	Type     model.LinkType `yaml:"type"`
 }
 
-// readClip reads pasted text with steps under stepsKey ("actions" or "transforms").
-func readClip(text, stepsKey string) (c *clipSteps, err error) {
+// readClip reads pasted text with steps under stepsKey ("actions" or "transforms"); into
+// names the kind of file it is pasted into, e.g. "workflow".
+func readClip(text, stepsKey, into string) (c *clipSteps, err error) {
 	defer func() {
 		if r := recover(); r != nil { // the YAML library panics on some unusual input
 			c, err = nil, errors.New("the pasted text cannot be read; check the YAML structure near unusual syntax such as tags (!) or anchors")
@@ -236,7 +246,6 @@ func readClip(text, stepsKey string) (c *clipSteps, err error) {
 	items := seqValues(valueOf(top, stepsKey))
 	if len(items) == 0 {
 		if len(seqValues(valueOf(top, other))) > 0 {
-			into := map[string]string{"actions": "workflow", "transforms": "pipeline"}[stepsKey]
 			return nil, fmt.Errorf("%s can't be pasted into a %s", strings.ToUpper(other[:1])+other[1:], into)
 		}
 		return nil, errNoSteps
@@ -288,6 +297,11 @@ func PasteWorkflow(name string, data []byte, p Paste) ([]byte, Pasted, error) {
 	return paste(name, data, p, workflowDoc)
 }
 
+// PasteAction is PasteWorkflow for the actions inside a composite action.
+func PasteAction(name string, data []byte, p Paste) ([]byte, Pasted, error) {
+	return paste(name, data, p, actionDoc)
+}
+
 // PastePipeline appends pasted transforms with their links and positions to a pipeline.
 func PastePipeline(name string, data []byte, p Paste) ([]byte, Pasted, error) {
 	return paste(name, data, p, pipelineDoc)
@@ -316,7 +330,7 @@ func paste[T any](name string, data []byte, p Paste, read func(string, []byte) (
 
 // pasteEdit translates pasted text into an edit of the document d.
 func pasteEdit(d *graphDoc, p Paste) (*graphEdit, Pasted, error) {
-	c, err := readClip(p.Text, d.stepsKey)
+	c, err := readClip(p.Text, d.stepsKey, d.docNoun)
 	if err != nil {
 		return nil, Pasted{}, err
 	}

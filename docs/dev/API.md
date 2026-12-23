@@ -733,7 +733,7 @@ POST /api/v1/pipelines/edit
 
 Wie `/workflows/edit`, für `*.action.yaml` (E44b1, ADR 0034): der Inhalt auf dem Canvas (`move`, `delete`, `add`,
 `rename`, `addLinks`, `deleteLinks`, `updateLinks`, `set` wie dort), dazu der Kopf und die Felder des Aufrufs.
-Einfügen (`paste`) gibt es hier noch nicht (`400`).
+Eingefügt wird mit `paste` wie dort.
 
 | Feld | Unterschied zu `/workflows/edit` |
 |---|---|
@@ -745,9 +745,9 @@ andere Dateien.
 
 ### Kopieren und Einfügen (`/copy`, `paste`)
 
-Kopieren und Einfügen auf dem Canvas (E16, Mockup `design/mockups/e16-copy-paste.html`). `/copy` gibt die gewählten
-Actions bzw. Transforms aus dem angezeigten Text zurück – so, wie sie in der Datei stehen, mit den Links zwischen
-ihnen und ihren Positionen. Der Editor legt den Text in die Zwischenablage; er funktioniert damit über Dateien, Tabs
+Kopieren und Einfügen auf dem Canvas (E16, Mockup `design/mockups/e16-copy-paste.html`), auch in zusammengesetzten
+Actions und zwischen ihnen und Workflows. `/copy` gibt die gewählten Actions bzw. Transforms aus dem angezeigten
+Text zurück – so, wie sie in der Datei stehen, mit den Links zwischen ihnen und ihren Positionen. Der Editor legt den Text in die Zwischenablage; er funktioniert damit über Dateien, Tabs
 und Fenster hinweg und lässt sich auch in die YAML-Ansicht oder eine Mail einfügen.
 
 ```json
@@ -759,8 +759,8 @@ POST /api/v1/copy
 ```
 
 `omitted` zählt die Links zu Schritten, die nicht kopiert wurden; sie fehlen im Text. Kommentare vor einem Eintrag und
-Leerzeilen danach gehören nicht dazu. Eingefügt wird mit `paste` an `/workflows/edit` bzw. `/pipelines/edit`, allein
-(nicht zusammen mit anderen Änderungen):
+Leerzeilen danach gehören nicht dazu. Eingefügt wird mit `paste` an `/workflows/edit`, `/actions/edit` bzw.
+`/pipelines/edit`, allein (nicht zusammen mit anderen Änderungen):
 
 ```json
 POST /api/v1/pipelines/edit
@@ -780,8 +780,8 @@ POST /api/v1/pipelines/edit
   `else` von `core.filter`, Ziele von Plugins). `references` zählt die Änderungen.
 - **Position:** `at` ist die linke obere Ecke der eingefügten Schritte (der Editor schickt die Mausposition); ohne
   `at` bleiben die Positionen, bei umbenannten IDs um 40 px versetzt.
-- **Ablehnungen (`400`):** Actions in einer Pipeline bzw. Transforms in einem Workflow („Actions can't be pasted into a
-  pipeline“), Text ohne Schritte („the clipboard holds no actions or transforms“), ein Eintrag ohne `id`, ein nicht
+- **Ablehnungen (`400`):** Actions in einer Pipeline bzw. Transforms in einem Workflow oder einer
+  zusammengesetzten Action („Actions can't be pasted into a pipeline“), Text ohne Schritte („the clipboard holds no actions or transforms“), ein Eintrag ohne `id`, ein nicht
   unterstützter Link, mehr als 1 MiB Text. `/copy` lehnt unbekannte IDs, eine leere Auswahl und andere Dateien ab.
 
 ### Auswahl als Baustein speichern (`/extract`)

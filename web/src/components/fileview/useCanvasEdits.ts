@@ -128,7 +128,7 @@ export function useCanvasEdits(opts: {
       if (kind !== graphKind) {
         const from = /^# Runnel: (\d+ \w+) and .* from (.+)$/m.exec(text);
         return setToast({
-          text: `${kind === "workflow" ? "Actions" : "Transforms"} cannot be pasted into a ${graphKind}`,
+          text: `${kind === "workflow" ? "Actions" : "Transforms"} cannot be pasted into a ${head ? "composite action" : graphKind}`,
           detail: from ? `the clipboard holds ${from[1]} from ${from[2].split("/").pop()}` : undefined,
           status: "error",
         });
@@ -161,7 +161,7 @@ export function useCanvasEdits(opts: {
         undo: true,
       });
     },
-    [graphKind, path, runEdit, setSelection, setToast],
+    [graphKind, head, path, runEdit, setSelection, setToast],
   );
   const pasteFromMenu = useCallback(
     (at: { x: number; y: number } | null) =>
