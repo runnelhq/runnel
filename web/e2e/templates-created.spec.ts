@@ -53,3 +53,25 @@ test("an empty project starts from a template; the recipe and the missing secret
   await recipe.getByRole("button", { name: "Close the recipe" }).click();
   await expect(recipe).toBeHidden();
 });
+
+test("a workflow asks for the missing secret of the connection it uses, also through a pipeline", async ({ page, request }) => {
+  const head = (kind: string) => `kind: ${kind}\napiVersion: runnel/v1\n`;
+  const put = async (path: string, data: string) => expect((await request.put(`/api/v1/files/${path}`, { headers: { "If-Match": "*" }, data })).ok()).toBe(true);
+  await put("crm/crm.connection.yaml", `${head("Connection")}type: postgres\nwith:\n  host: localhost\n  database: crm\n  user: crm\n  password: \${secret:CRM_PASSWORD}\n`);
+  await put("crm/crm.pipeline.yaml", `${head("Pipeline")}transforms:\n  - id: read\n    type: db.table-input\n    with: { connection: crm, sql: SELECT 1 AS a }\n`);
+  await put("crm/crm.workflow.yaml", `${head("Workflow")}actions:\n  - id: start\n    type: core.start\n  - id: load\n    type: core.run-pipeline\n    with: { pipeline: crm }\nlinks:\n  - { from: start, to: load }\n`);
+  await page.goto("/");
+  const row = page.getByRole("table", { name: "Problems" }).getByRole("row").filter({ hasText: "CRM_PASSWORD" });
+  for (const file of ["crm.workflow.yaml", "crm.pipeline.yaml"]) {
+    await page.getByRole("tree", { name: "Project files" }).getByText(file, { exact: true }).click();
+    await page.getByRole("button", { name: /^Problems/ }).click();
+    await expect(row).toContainText("crm/crm.connection.yaml");
+  }
+  // Once it has a value, the warning is gone.
+  await row.getByRole("button", { name: "Set secret…" }).click();
+  const set = page.getByRole("dialog", { name: "Set value" });
+  await page.keyboard.type("e2e-value"); // the field has the focus
+  await set.getByRole("button", { name: "Set value", exact: true }).click();
+  await expect(set).toBeHidden();
+  await expect(row).toHaveCount(0);
+});

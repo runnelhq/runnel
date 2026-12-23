@@ -224,6 +224,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Fehlende Secrets von Connections im Editor:** Der Reiter „Problems“ eines Workflows oder einer Pipeline meldet jetzt
+  auch Secrets ohne Wert in den Connections der Schritte und in aufgerufenen Workflows, Pipelines und zusammengesetzten
+  Actions, mit „Set secret…“. Bisher zeigte er nur die der Datei selbst und ihrer Trigger; der Rest fiel erst beim
+  Ausführen auf, etwa nach dem Anlegen aus einer Vorlage.
 - **Speichern bei voller Platte oder ohne Rechte:** Der Editor nennt jetzt den Grund (Platte voll, Datei
   schreibgeschützt oder belegt) statt eines internen Fehlers. Ein gescheiterter Versuch lässt keine temporäre Datei `.runnel-….tmp` mehr im Projekt zurück; die alte Datei blieb schon
   bisher unverändert.

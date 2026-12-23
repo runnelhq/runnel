@@ -174,7 +174,7 @@ func New(opts Options) (*Server, error) {
 	if s.info == nil {
 		s.info = func(string) {}
 	}
-	s.secretAPI = &secrets.API{Proj: proj, Store: s.secrets, Now: s.now, Info: s.info, Warn: s.warn}
+	s.secretAPI = &secrets.API{Proj: proj, Actions: opts.Registry, Transforms: opts.Transforms, Store: s.secrets, Now: s.now, Info: s.info, Warn: s.warn}
 	s.pluginAPI = &plugins.API{Proj: proj, Registry: opts.Registry, Info: s.info, Warn: s.warn}
 	s.editAPI = &editing.API{Proj: proj, Registry: opts.Registry, Transforms: opts.Transforms, Secrets: s.secrets, Runs: s.runs,
 		EvalTimeout: editing.DefaultEvalTimeout, EvalSlots: make(chan struct{}, editing.EvalConcurrency),

@@ -45,6 +45,15 @@ describe("secretProblems", () => {
     ]);
   });
 
+  it("warns about a connection that the run of the file reaches", () => {
+    const uses = [{ file: "crm.connection.yaml", line: 8, column: 10, neededBy: ["a.workflow.yaml", "b.pipeline.yaml"] }];
+    const crm: SecretsInfo = { environments: ["dev"], secrets: [{ name: "CRM", uses, environments: { dev: { store: "local", state: "missing" } } }] };
+    const found = (path: string) => secretProblems(crm, new Map(), path).map((p) => `${p.file}:${p.line}`);
+    expect(found("a.workflow.yaml")).toEqual(["crm.connection.yaml:8"]);
+    expect(found("b.pipeline.yaml")).toEqual(["crm.connection.yaml:8"]);
+    expect(found("c.workflow.yaml")).toEqual([]);
+  });
+
   it("names no environment in a project without environments", () => {
     const one: SecretsInfo = {
       environments: [],
