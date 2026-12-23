@@ -129,7 +129,8 @@ beliebiger Stelle im Projekt (`.workflow.yaml`, `.pipeline.yaml`, `.environment.
 - **Plugins** sind ein Ordner `<name>` mit der Datei `<name>.plugin.yaml`, an beliebiger Stelle (Vorschlag
   `plugins/<name>/`); was darin liegt, zählt nicht als Baustein des Projekts.
 - Runnel durchläuft den Projektordner einmal, ohne versteckte Dateien und Ordner (`.…`), ohne symbolische Links und
-  ohne die Ordner von Plugins; höchstens 100.000 Einträge.
+  ohne die Ordner von Plugins; höchstens 100.000 Einträge. Ab 50.000 warnen `runnel validate`, das Server-Log (einmal
+  am Tag) und `/health`; große Datenordner gehören nicht in den Projektordner.
 - **Fest** bleiben nur `project.yaml` im Wurzelordner und `scripts/` (Sicherheitsgrenze für `require`, ADR 0028).
 
 ### 2.2 Workflow (Ablaufsteuerung)
@@ -1297,7 +1298,8 @@ Transaktionen; laufende Läufe bleiben. `history: all|errors|none` gilt an allen
   ohne Token), nicht auf dem Listener der HTTP-Trigger. Antwort `ok`, `degraded` (`200`) oder `fail` (`503`) mit
   Prüfungen und Grund je Prüfung: `fail`, wenn der Scheduler der Trigger nicht läuft oder die Run-Historie nicht
   schreibbar ist; `degraded`, wenn eine Trigger-Datei Fehler hat, der letzte Lauf eines aktiven Triggers fehlschlug,
-  im Datenordner weniger als 1 GiB (auf kleinen Laufwerken 5 %) frei ist, der Listener der HTTP-Trigger nicht offen ist
+  im Datenordner weniger als 1 GiB (auf kleinen Laufwerken 5 %) frei ist, der Projektordner mehr als 50.000 Dateien und
+  Ordner enthält, der Listener der HTTP-Trigger nicht offen ist
   oder sein Zertifikat in weniger als 14 Tagen abläuft. Dazu Version, Laufzeit, Projekt, laufende Läufe, letzter
   fehlgeschlagener Lauf, Warteschlange der Fehler-Workflows, Größe der Historie, freier Platz. Die Antwort kommt aus
   dem Speicher, ohne Abfragen an die Datenbank. `runnel health` fragt sie ab und endet mit 0 `ok`, 1 `degraded`,

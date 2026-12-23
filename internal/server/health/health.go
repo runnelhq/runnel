@@ -14,6 +14,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/history"
+	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
@@ -137,6 +138,9 @@ type State struct {
 	// DataDir is the folder whose disk is watched; DiskFree measures it.
 	DataDir  string
 	DiskFree func(dir string) (free, total uint64, err error)
+	// Folder is the size of the project folder; FolderErr tells that it has too many files.
+	Folder    model.FolderSize
+	FolderErr error
 	// TriggerListen is the configured listener of http triggers (empty: none),
 	// TriggerAddress where it listens (empty: not open), TriggerTLS its TLS.
 	TriggerListen  string
@@ -244,6 +248,7 @@ func Build(st State) Report {
 
 	healthHistory(&h, st, rh.HistoryError)
 	healthDisk(&h, st.DataDir, st.DiskFree)
+	healthFolder(&h, st)
 	healthListener(&h, st, httpWanted)
 	return h
 }
@@ -288,6 +293,19 @@ func healthDisk(h *Report, dir string, diskFree func(string) (uint64, uint64, er
 		h.check("disk", Degraded, "low disk space: "+msg)
 	} else {
 		h.check("disk", OK, msg)
+	}
+}
+
+// healthFolder checks the number of files in the project folder: beyond a limit no run
+// starts, and data folders grow without anyone noticing.
+func healthFolder(h *Report, st State) {
+	switch msg := st.Folder.Warning(); {
+	case st.FolderErr != nil:
+		h.check("folder", Degraded, "no run starts: "+st.FolderErr.Error())
+	case msg != "":
+		h.check("folder", Degraded, msg)
+	default:
+		h.check("folder", OK, fmt.Sprintf("%d files and folders in the project folder", st.Folder.Entries))
 	}
 }
 

@@ -147,6 +147,7 @@ type Blocks struct {
 	list   []Block
 	byKind map[string]map[string]Block
 	errs   map[string]Errors
+	size   FolderSize
 	// content are texts read instead of the saved files (WithContent), by Path.
 	content map[string][]byte
 }
@@ -200,6 +201,38 @@ var MaxProjectEntries = 100_000
 // ErrTooManyEntries is returned (wrapped) by ScanProject beyond MaxProjectEntries.
 var ErrTooManyEntries = errors.New("too many files and folders in the project folder")
 
+// FolderSize is how many files and folders ScanProject has read in a project folder.
+type FolderSize struct {
+	// Entries counts all files and folders.
+	Entries int
+	// Largest is the folder directly in the project folder with the most entries, its
+	// subfolders included, and InLargest their number; empty if there is no folder.
+	Largest   string
+	InLargest int
+}
+
+// Size returns the size of the project folder.
+func (b *Blocks) Size() FolderSize {
+	if b == nil {
+		return FolderSize{}
+	}
+	return b.size
+}
+
+// Warning tells in time that the folder comes close to MaxProjectEntries, beyond which no
+// run starts: from half of it on. Empty: there is enough room.
+func (f FolderSize) Warning() string {
+	if f.Entries <= MaxProjectEntries/2 {
+		return ""
+	}
+	most := ""
+	if f.Largest != "" {
+		most = fmt.Sprintf(", %d of them in %s/", f.InLargest, f.Largest)
+	}
+	return fmt.Sprintf("%d files and folders in the project folder%s; no run starts beyond %d: move large data folders out of the project folder",
+		f.Entries, most, MaxProjectEntries)
+}
+
 // ScanProject walks the project folder dir once and returns its building blocks: the
 // files with the ending of a kind (ADR 0032). It reads only folders, opens no file,
 // leaves out hidden files and folders (".…") and symbolic links, and does not descend
@@ -212,6 +245,8 @@ func ScanProject(dir string) (*Blocks, error) {
 		return nil, err
 	}
 	s.index()
+	s.size.Entries = s.entries
+	s.b.size = s.size
 	return s.b, nil
 }
 
@@ -232,12 +267,22 @@ type scan struct {
 	// inPlugin: the folder of a plugin (ScanPlugin); only composite actions count.
 	inPlugin bool
 	entries  int
-	found    []Block
-	b        *Blocks
+	// size gets the largest folder; its Entries are set at the end.
+	size  FolderSize
+	found []Block
+	b     *Blocks
 }
 
 // walk reads the folder rel (relative to the project, "/"; "" for the project folder).
 func (s *scan) walk(rel string) error {
+	if rel != "" && !strings.Contains(rel, "/") { // a folder directly in the project folder
+		before := s.entries
+		defer func() {
+			if n := s.entries - before; n > s.size.InLargest {
+				s.size.Largest, s.size.InLargest = rel, n
+			}
+		}()
+	}
 	entries, err := os.ReadDir(filepath.Join(s.dir, filepath.FromSlash(rel)))
 	if err != nil {
 		if rel == "" {

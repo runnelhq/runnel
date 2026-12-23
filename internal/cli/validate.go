@@ -302,6 +302,9 @@ func (v *validator) project(dir string) (p *model.Project, found bool, err error
 	}
 	if p != nil {
 		v.report(p.Warnings)
+		if msg := v.scan(root).Size().Warning(); msg != "" {
+			v.report(model.Errors{p.WarningAt("$", "%s", msg)})
+		}
 		v.report(p.InlineSecretWarnings())
 		v.report(check.Connections(p, v.opts.env))
 		v.report(check.OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, v.scan(root), ""))

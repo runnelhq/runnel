@@ -2,6 +2,7 @@ package triggers
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -189,6 +190,51 @@ func TestSchedulerProjectWarning(t *testing.T) {
 	s.Tick(*now)
 	if f.count() != 1 {
 		t.Errorf("%d runs, logs %v", f.count(), f.logs)
+	}
+}
+
+// A project folder that fills up is reported once a day in the server log; too many files
+// are an error of the triggers, and Folder tells it.
+func TestSchedulerFolder(t *testing.T) {
+	defer func(n int) { model.MaxProjectEntries = n }(model.MaxProjectEntries)
+	model.MaxProjectEntries = 20
+	dir, f, s, now := setup(t, nil)
+	warnings := func() (n int) {
+		for _, l := range f.logs {
+			if strings.Contains(l, "of them in archive/; no run starts beyond 20") {
+				n++
+			}
+		}
+		return n
+	}
+	if size, err := s.Folder(); err != nil || size.Entries != 3 || warnings() != 0 {
+		t.Fatalf("size %+v, %v, logs %v", size, err, f.logs)
+	}
+	for i := range 10 {
+		write(t, dir, fmt.Sprintf("archive/%d.csv", i), "")
+	}
+	for range 3 { // a data file changes no trigger, but the size is read again
+		if s.changed() {
+			t.Error("a data file reloads the triggers")
+		}
+	}
+	if size, err := s.Folder(); err != nil || size.Entries != 14 || warnings() != 1 {
+		t.Errorf("size %+v, %v, logs %v", size, err, f.logs)
+	}
+	*now = now.Add(24 * time.Hour)
+	s.changed()
+	if warnings() != 2 {
+		t.Errorf("a day later: %v", f.logs)
+	}
+	for i := range 10 {
+		write(t, dir, fmt.Sprintf("archive/b%d.csv", i), "")
+	}
+	if !s.changed() {
+		t.Error("too many files do not reload the triggers")
+	}
+	s.Reload()
+	if _, err := s.Folder(); !errors.Is(err, model.ErrTooManyEntries) || warnings() != 2 || len(s.Problems()) != 1 {
+		t.Errorf("too many files: %v, problems %v, logs %v", err, s.Problems(), f.logs)
 	}
 }
 

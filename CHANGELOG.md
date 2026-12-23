@@ -9,6 +9,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Warnung vor zu vielen Dateien im Projektordner:** Ab 100.000 Dateien und Ordnern startet kein Lauf mehr, etwa wenn
+  ein Archiv im Projektordner wächst. Ab 50.000 warnen jetzt `runnel validate`, das Server-Log (einmal am Tag) und
+  `runnel health` bzw. `/health` (Prüfung `folder`, `degraded`) und nennen den größten Ordner (#912).
 - **Reihenfolge der Datensätze zugesagt:** Auf einem Weg ohne zusammengeführte Links und ohne `copies` bleiben die
   Datensätze einer Pipeline in ihrer Reihenfolge, auch in jedem Zweig nach einer Verzweigung. So war es schon bisher;
   jetzt ist es dokumentiert und durch einen Test abgesichert.

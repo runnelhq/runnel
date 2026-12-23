@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -110,10 +111,13 @@ func TestHealthOK(t *testing.T) {
 	if h.Disk.FreeBytes != 50<<30 || h.Disk.Path == "" || h.Listener != nil {
 		t.Errorf("disk %+v, listener %+v", h.Disk, h.Listener)
 	}
-	for _, name := range []string{"scheduler", "triggers", "runs", "history", "disk"} {
+	for _, name := range []string{"scheduler", "triggers", "runs", "history", "disk", "folder"} {
 		if c := checkOf(h, name); c.Status != health.OK || c.Message == "" {
 			t.Errorf("check %s: %+v", name, c)
 		}
+	}
+	if c := checkOf(h, "folder"); !regexp.MustCompile(`^[1-9]\d* files and folders in the project folder$`).MatchString(c.Message) {
+		t.Errorf("folder: %q", c.Message)
 	}
 	if c := checkOf(h, "scheduler"); c.Message != "running, 1 of 1 triggers active" {
 		t.Errorf("scheduler: %q", c.Message)
