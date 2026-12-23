@@ -221,6 +221,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Kopieren und Einfügen in zusammengesetzten Actions:** Kopieren und Ausschneiden endeten auf dem Canvas einer
+  zusammengesetzten Action mit „Could not copy“ bzw. „Could not cut“, Einfügen mit „Could not paste“. Alle drei
+  funktionieren jetzt wie in Workflows, auch zwischen einem Workflow und einer zusammengesetzten Action.
 - **Editor, Palette und Explorer nach dem Speichern:** Ändert man bei einer zusammengesetzten Action Kategorie, Label,
   Felder oder „Internal“, zeigt die Palette das sofort nach dem Speichern; bisher erst nach dem Neuladen der Seite.
   Ebenso zeigt der Explorer den neuen Typ einer gespeicherten Connection.

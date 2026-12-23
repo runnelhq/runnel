@@ -16,11 +16,18 @@ func FuzzPaste(f *testing.F) {
 	f.Add("actions:\n  - id: x\n    type: core.log\n")
 	f.Add("transforms:\n  - { id: a, type: core.switch, with: { cases: [ { to: a } ] } }\n")
 	pipeline := []byte("kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - id: a\n    type: core.dummy\n")
+	action := []byte("kind: Action\napiVersion: runnel/v1\nlabel: A\nactions:\n  - id: x\n    type: core.start\n")
 	f.Fuzz(func(t *testing.T, text string) {
 		out, _, err := PastePipeline("p.pipeline.yaml", pipeline, Paste{Text: text})
 		if err == nil {
 			if p, _ := model.ReadPipeline("p.pipeline.yaml", out); p == nil {
 				t.Fatalf("accepted %q, but the result cannot be read:\n%s", text, out)
+			}
+		}
+		out, _, err = PasteAction("a.action.yaml", action, Paste{Text: text})
+		if err == nil {
+			if c, _ := model.ReadCompositeAction("a.action.yaml", out); c == nil {
+				t.Fatalf("accepted %q, but the composite action cannot be read:\n%s", text, out)
 			}
 		}
 	})

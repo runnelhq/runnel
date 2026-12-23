@@ -29,9 +29,31 @@ type EditResponse struct {
 	Pasted *yamledit.Pasted `json:"pasted,omitempty"`
 }
 
+// actionsFile is a kind of file whose canvas holds actions.
+type actionsFile struct {
+	kind, noun, refused string
+	edit                func(name string, data []byte, edit yamledit.WorkflowEdit) ([]byte, error)
+	paste               func(name string, data []byte, p yamledit.Paste) ([]byte, yamledit.Pasted, error)
+}
+
 // EditWorkflow changes the text of a workflow (move, delete) and returns the new
 // text; it does not save. Comments and formatting of untouched lines stay as they are.
 func (api *API) EditWorkflow(w http.ResponseWriter, r *http.Request) {
+	api.editActions(w, r, actionsFile{kind: "workflow", noun: "workflow",
+		refused: "only workflow files (*.workflow.yaml) can be edited on the canvas",
+		edit:    yamledit.EditWorkflow, paste: yamledit.PasteWorkflow})
+}
+
+// EditAction changes the text of a composite action (<name>.action.yaml, E44b1) like
+// EditWorkflow: its content on the canvas, the fields of its head (setWorkflow) and the
+// entries under with: and outputs:. It does not save.
+func (api *API) EditAction(w http.ResponseWriter, r *http.Request) {
+	api.editActions(w, r, actionsFile{kind: "action", noun: "composite action",
+		refused: "only composite actions (*.action.yaml) can be edited here",
+		edit:    yamledit.EditAction, paste: yamledit.PasteAction})
+}
+
+func (api *API) editActions(w http.ResponseWriter, r *http.Request, f actionsFile) {
 	var req editRequest
 	if !reply.Decode(w, r, &req, project.MaxFileSize+yamledit.MaxPasteSize+64*1024) {
 		return
@@ -41,42 +63,17 @@ func (api *API) EditWorkflow(w http.ResponseWriter, r *http.Request) {
 		reply.Err(w, err)
 		return
 	}
-	if files.Kind(name) != "workflow" {
-		reply.Error(w, http.StatusBadRequest, "only workflow files (*.workflow.yaml) can be edited on the canvas")
+	if files.Kind(name) != f.kind {
+		reply.Error(w, http.StatusBadRequest, f.refused)
 		return
 	}
 	if req.Paste != nil {
-		out, pasted, err := yamledit.PasteWorkflow(name, []byte(req.Content), *req.Paste)
-		writeEdit(w, api, "workflow", out, &pasted, err)
+		out, pasted, err := f.paste(name, []byte(req.Content), *req.Paste)
+		writeEdit(w, api, f.noun, out, &pasted, err)
 		return
 	}
-	out, err := yamledit.EditWorkflow(name, []byte(req.Content), req.WorkflowEdit)
-	writeEdit(w, api, "workflow", out, nil, err)
-}
-
-// EditAction changes the text of a composite action (<name>.action.yaml, E44b1) like
-// EditWorkflow: its content on the canvas, the fields of its head (setWorkflow) and the
-// entries under with: and outputs:. It does not save; pasting is not supported yet.
-func (api *API) EditAction(w http.ResponseWriter, r *http.Request) {
-	var req editRequest
-	if !reply.Decode(w, r, &req, project.MaxFileSize+64*1024) {
-		return
-	}
-	name, err := project.Path(req.Path)
-	if err != nil {
-		reply.Err(w, err)
-		return
-	}
-	if files.Kind(name) != "action" {
-		reply.Error(w, http.StatusBadRequest, "only composite actions (*.action.yaml) can be edited here")
-		return
-	}
-	if req.Paste != nil {
-		reply.Error(w, http.StatusBadRequest, "pasting into a composite action is not supported yet")
-		return
-	}
-	out, err := yamledit.EditAction(name, []byte(req.Content), req.WorkflowEdit)
-	writeEdit(w, api, "composite action", out, nil, err)
+	out, err := f.edit(name, []byte(req.Content), req.WorkflowEdit)
+	writeEdit(w, api, f.noun, out, nil, err)
 }
 
 // pipelineEditRequest applies changes made on the canvas of a pipeline (S25a).
@@ -166,10 +163,12 @@ func (api *API) Copy(w http.ResponseWriter, r *http.Request) {
 	switch files.Kind(name) {
 	case "workflow":
 		clip, err = yamledit.CopyWorkflow(name, []byte(req.Content), req.IDs)
+	case "action":
+		clip, err = yamledit.CopyAction(name, []byte(req.Content), req.IDs)
 	case "pipeline":
 		clip, err = yamledit.CopyPipeline(name, []byte(req.Content), req.IDs)
 	default:
-		reply.Error(w, http.StatusBadRequest, "only actions of workflows and transforms of pipelines can be copied")
+		reply.Error(w, http.StatusBadRequest, "only actions of workflows and composite actions and transforms of pipelines can be copied")
 		return
 	}
 	var diags model.Errors

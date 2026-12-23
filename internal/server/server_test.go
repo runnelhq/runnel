@@ -371,7 +371,9 @@ func TestEditCompositeAction(t *testing.T) {
 	}
 	expect(t, edit(map[string]any{"setWorkflow": []any{map[string]any{"field": "label", "value": nil}}}), http.StatusBadRequest, "label: the field is required")
 	expect(t, edit(map[string]any{"content": "kind: [\n"}), http.StatusUnprocessableEntity, "the composite action has errors")
-	expect(t, edit(map[string]any{"paste": map[string]any{"text": "actions: []"}}), http.StatusBadRequest, "not supported yet")
+	expect(t, edit(map[string]any{"paste": map[string]any{"text": "actions: []"}}), http.StatusBadRequest, "the clipboard holds no actions or transforms")
+	expect(t, edit(map[string]any{"paste": map[string]any{"text": "transforms:\n  - id: x\n    type: core.dummy\n"}}),
+		http.StatusBadRequest, "Transforms can't be pasted into a composite action")
 	expect(t, do(t, s, "POST", "/api/v1/actions/edit", mustJSON(t, map[string]any{"path": "workflows/import.workflow.yaml", "content": workflowYAML})),
 		http.StatusBadRequest, "only composite actions")
 	expect(t, do(t, s, "POST", "/api/v1/actions/edit", mustJSON(t, map[string]any{"path": "../x.action.yaml", "content": ""})),

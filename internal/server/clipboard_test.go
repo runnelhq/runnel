@@ -38,6 +38,33 @@ func TestCopyAndPaste(t *testing.T) {
 	}
 }
 
+// TestCopyPasteActionAPI: actions of a composite action are copied and pasted into it and
+// into a workflow.
+func TestCopyPasteActionAPI(t *testing.T) {
+	_, s := newProject(t)
+	const action = "kind: Action\napiVersion: runnel/v1\nlabel: Greet\nactions:\n  - id: start\n    type: core.start\n" +
+		"  - id: say\n    type: core.log\n    with:\n      message: hi\nlinks:\n  - { from: start, to: say }\n"
+	rec := do(t, s, "POST", "/api/v1/copy", mustJSON(t, map[string]any{
+		"path": "actions/greet.action.yaml", "content": action, "ids": []string{"say"}}))
+	var clip yamledit.Clip
+	if err := json.Unmarshal(rec.Body.Bytes(), &clip); err != nil || rec.Code != http.StatusOK || clip.Steps != 1 || clip.Omitted != 1 {
+		t.Fatalf("copy: status %d: %s", rec.Code, rec.Body)
+	}
+	for _, c := range []struct{ url, path, content, want string }{
+		{"/api/v1/actions/edit", "actions/greet.action.yaml", action, "  - id: say-2\n    type: core.log\n"},
+		{"/api/v1/workflows/edit", "workflows/import.workflow.yaml", workflowYAML, "  - id: say\n    type: core.log\n"},
+	} {
+		rec := do(t, s, "POST", c.url, mustJSON(t, map[string]any{"path": c.path, "content": c.content, "paste": map[string]any{"text": clip.Text}}))
+		var res editing.EditResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil || rec.Code != http.StatusOK || res.Pasted == nil || !strings.Contains(res.Content, c.want) {
+			t.Errorf("%s: status %d: %s, want %q", c.url, rec.Code, rec.Body, c.want)
+		}
+	}
+	expect(t, do(t, s, "POST", "/api/v1/copy", mustJSON(t, map[string]any{
+		"path": "actions/greet.action.yaml", "content": "kind: [\n", "ids": []string{"say"}})),
+		http.StatusUnprocessableEntity, "prevent copying")
+}
+
 // TestPastePipelineAPI: transforms are pasted through the edit API of pipelines.
 func TestPastePipelineAPI(t *testing.T) {
 	s := pipelineServer(t)
@@ -80,7 +107,7 @@ func TestCopyPasteRejected(t *testing.T) {
 		http.StatusBadRequest, `cannot copy action \"nope\"`)
 	expect(t, do(t, s, "POST", "/api/v1/copy", mustJSON(t, map[string]any{
 		"path": "project.yaml", "content": "kind: Project\n", "ids": []string{"a"}})),
-		http.StatusBadRequest, "only actions of workflows and transforms of pipelines")
+		http.StatusBadRequest, "only actions of workflows and composite actions and transforms of pipelines")
 	expect(t, do(t, s, "POST", "/api/v1/copy", mustJSON(t, map[string]any{
 		"path": "../x.workflow.yaml", "content": workflowYAML, "ids": []string{"start"}})),
 		http.StatusBadRequest, "")
