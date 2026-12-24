@@ -241,6 +241,8 @@ export interface ExpressionInputProps {
   ctx: ExprContext;
   onCommit: (value: string) => void;
   testId?: string;
+  /** Takes the focus when it appears. */
+  autoFocus?: boolean;
   /** Shows ⤢ (and Ctrl+Shift+E) to open the larger editor (roadmap S35b). */
   onExpand?: (text: string) => void;
   /** The larger editor: line numbers, focus at the end, no commit after a pause or on leaving. */
@@ -278,7 +280,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // The editor is created again only for these three; value, problems and context follow in the effects below.
-  const initial = useEffectEvent(() => ({ value: props.value, placeholder: props.placeholder, labelId: props.labelId, viewRef: props.viewRef }));
+  const initial = useEffectEvent(() => ({ value: props.value, placeholder: props.placeholder, labelId: props.labelId, viewRef: props.viewRef, autoFocus: props.autoFocus }));
   useEffect(() => {
     const init = initial();
     const commit = () => {
@@ -366,7 +368,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
     // The parent's handle on this editor (not a node rendered by React): cleared again below.
     const handle = init.viewRef;
     if (handle) handle.current = v;
-    if (large) {
+    if (large || init.autoFocus) {
       v.focus();
       v.dispatch({ selection: { anchor: v.state.doc.length } });
     }

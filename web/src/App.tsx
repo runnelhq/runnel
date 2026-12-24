@@ -135,7 +135,10 @@ export function App(props: { openFirst?: string }) {
     maximize: toggleMaximize,
   });
   // Secret fields open files and the overview of the secrets by an event (mockup S39f).
-  useWindowEvent<string>(openFileEvent, open);
+  useWindowEvent<{ path: string; line?: number }>(openFileEvent, ({ path, line }) => {
+    open(path);
+    if (line) setRequest((r) => ({ path, seq: (r?.seq ?? 0) + 1, action: { op: "goto", path, line } }));
+  });
   const { origins, showStep } = useMappingOrigins(tabs, open);
   // "Open with these counts" of a mapping: its pipeline with the run of the mapping (mockup S56b, state inner).
   useWindowEvent<{ path: string; mapping: MappingOf }>(openMappingRunEvent, (v) => {

@@ -1,11 +1,9 @@
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
-import { useConnectionTypes, type Schema } from "../../catalog";
+import { type Schema } from "../../catalog";
 import { graphOf, validate, type Action, type KeyValue, type Problem } from "../../workflow";
 import type { ExprContext } from "../../expressions";
-import { useConnections } from "../../reference";
-import { blockLabel, blocksOf, useProjectFiles } from "../../files";
+import { blocksOf, useProjectFiles } from "../../files";
 import { runsPipeline, workflowExecutorType } from "../../mapping";
-import { requestHelp } from "../../help";
 import { CloseButton } from "../CloseButton";
 import { PlusIcon } from "../Icons";
 import { SecretInput } from "../SecretField";
@@ -14,6 +12,7 @@ import type { ScriptContext } from "../ScriptInput";
 import { ListField } from "../ListField";
 import type { FieldValue } from "./types";
 import { Check, Field, inputClass } from "./controls";
+import { ConnectionField } from "./ConnectionField";
 import { ExpressionField } from "./ExpressionField";
 import { EnumField, NumberField, SourceField } from "./SchemaInputs";
 import { fieldKind, fieldLabel, placeholderOf, splitProblems } from "./fieldModel";
@@ -124,9 +123,22 @@ export function SchemaField(props: {
       </Field>
     );
   }
-  // The connection of a step: those of the project with a fitting type.
+  // The connection of a step: those of the project with a fitting type, or a variable (E57b).
   if (kind === "connection") {
-    return <ConnectionField label={label} fieldKey={key} required={props.required} schema={s} problems={props.problems} value={value} onChange={props.onChange} />;
+    return (
+      <ConnectionField
+        key={props.owner}
+        label={label}
+        fieldKey={key}
+        required={props.required}
+        schema={s}
+        problems={props.problems}
+        value={value === undefined || value === null ? "" : String(value)}
+        ctx={props.ctx}
+        owner={props.owner}
+        onChange={props.onChange}
+      />
+    );
   }
   if (kind === "enum") {
     return <EnumField label={label} fieldKey={key} required={props.required} schema={s} problems={props.problems} value={value} onChange={props.onChange} />;
@@ -170,78 +182,6 @@ export function SchemaField(props: {
     );
   }
   return <NumberField label={label} fieldKey={key} required={props.required} help={help} schema={s} problems={props.problems} value={value} placeholder={placeholder} onChange={props.onChange} />;
-}
-
-/**
- * The connection of a step (ADR 0022): a choice of the connections of the project whose
- * type the step accepts; a name that is not among them stays selectable and is marked.
- */
-function ConnectionField(props: {
-  label: string;
-  fieldKey: string;
-  required?: boolean;
-  schema: Schema;
-  problems: Problem[];
-  value: unknown;
-  onChange: (value: string | null) => void;
-}) {
-  // Again when files of the project change, e.g. a new connection.
-  const all = useConnections(useProjectFiles());
-  const connectionTypes = useConnectionTypes();
-  const types = props.schema["x-runnel-connection"] ?? [];
-  const fitting = (all ?? []).filter((c) => types.length === 0 || types.includes(c.type));
-  const current = props.value === undefined || props.value === null ? "" : String(props.value);
-  const known = fitting.some((c) => c.name === current);
-  const other = (all ?? []).find((c) => c.name === current);
-  const help =
-    all && fitting.length === 0
-      ? `No connection of type ${types.join(" or ")} in the project yet`
-      : props.schema.description;
-  // The help of the type of the chosen connection, or of the first type the step accepts (mockup E15f).
-  const helpType = other?.type ?? types[0];
-  const label = (helpType && connectionTypes.get(helpType)?.label) || helpType;
-  return (
-    <Field
-      label={props.label}
-      fieldKey={props.fieldKey}
-      required={props.required}
-      help={help}
-      problems={props.problems}
-      labelEnd={
-        helpType && (
-          <button
-            type="button"
-            aria-label={`Help for ${label}`}
-            title={`Help for the connection type ${label}`}
-            onClick={() => requestHelp(helpType, "connection", true)}
-            className="grid size-4 cursor-pointer place-items-center self-center rounded-full border border-border bg-transparent text-[10px] leading-none font-semibold text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-          >
-            ?
-          </button>
-        )
-      }
-    >
-      {(p) => (
-        <select
-          id={p.id}
-          value={current}
-          aria-invalid={p.invalid}
-          onChange={(e) => props.onChange(e.target.value === "" ? null : e.target.value)}
-          className={inputClass(p.invalid) + " font-mono" + (current === "" ? " text-muted-foreground" : "")}
-        >
-          <option value="">Not set</option>
-          {fitting.map((c) => (
-            <option key={c.name} value={c.name}>
-              {types.length > 1 ? `${blockLabel(c.name, c.file)} (${c.type})` : blockLabel(c.name, c.file)}
-            </option>
-          ))}
-          {current !== "" && !known && (
-            <option value={current}>{other ? `${current} (type ${other.type} does not fit)` : `${current} (not found)`}</option>
-          )}
-        </select>
-      )}
-    </Field>
-  );
 }
 
 /** JavaScript of core.script (S73c): problems of the code are marked at their line. */
