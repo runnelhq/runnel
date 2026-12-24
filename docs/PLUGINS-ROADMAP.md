@@ -30,10 +30,10 @@ Entscheidung des Maintainers 2026-11-26:
 | Repository | Art | Sprache | Stand | Inhalt |
 |---|---|---|---|---|
 | [`runnelhq/sdk-go`](https://github.com/runnelhq/sdk-go) | SDK | Go | veröffentlicht (S51) | Handshake, `describe` mit Schema aus Struct-Tags, Actions, Transforms, Connections, Test-Hilfen |
-| [`runnelhq/sdk-rust`](https://github.com/runnelhq/sdk-rust) | SDK | Rust | v0.1.0 | wie das Go-SDK, idiomatisch in Rust |
+| [`runnelhq/sdk-rust`](https://github.com/runnelhq/sdk-rust) | SDK | Rust | v0.4.0 | wie das Go-SDK, idiomatisch in Rust |
 | [`runnelhq/plugin-iban`](https://github.com/runnelhq/plugin-iban) | Plugin | Go | veröffentlicht (S51) | IBAN prüfen |
 | [`runnelhq/plugin-ldap`](https://github.com/runnelhq/plugin-ldap) | Plugin | Go | veröffentlicht (S51) | Verzeichnisse abfragen (LDAP, Active Directory) |
-| [`runnelhq/plugin-faker`](https://github.com/runnelhq/plugin-faker) | Plugin | Rust | v0.1.0 | Testdaten erzeugen und pseudonymisieren |
+| [`runnelhq/plugin-faker`](https://github.com/runnelhq/plugin-faker) | Plugin | Rust | v0.4.0 | Testdaten erzeugen und pseudonymisieren |
 | [`runnelhq/plugin-pdf`](https://github.com/runnelhq/plugin-pdf) | Plugin | Rust | umgesetzt (P13) | PDF lesen, bearbeiten und erzeugen |
 | [`runnelhq/plugin-einvoice`](https://github.com/runnelhq/plugin-einvoice) | Plugin | Go | umgesetzt (P18) | E-Rechnungen (XRechnung, ZUGFeRD/Factur-X) lesen und prüfen |
 
@@ -47,7 +47,7 @@ Die aktuellen Versionen stehen in den Releases der Repositorys.
 | P2 | IDs im Go-SDK | Prüfung der JSON-RPC-IDs wie im Rust-SDK (ganze Zahl im Bereich von int64 oder Text, sonst `-32600`; Nachtrag zu ADR 0019) | – |
 | P3 ✅ | Ideen für `plugin-ldap` | `ldap.lookup` je Datensatz (Transform), Passwörter in Active Directory setzen | – |
 | P4 ✅ | Datei nach ADR 0032 | `plugin.yaml` der drei offiziellen Plugins in `<name>.plugin.yaml` umbenennen und `name:` entfernen ([ADR 0032](adr/0032-einheitliche-dateien-und-namen.md), Abschnitt 8); zeitgleich mit dem Release von Runnel, das ADR 0032 enthält | U1 ✅ |
-| P5 | Transkripte aus Runnel | `handshake.txt`, `action.txt` und `stream.txt` aus `internal/plugin/testdata/protocol/` von Runnel in `testdata/protocol/` beider SDKs kopieren (sie ersetzen die älteren gleichen Namens, `errors.txt` bleibt); für `cancel.txt` in `golden` eine Action, die bis `$/cancelRequest` wartet (`golden.echo` mit `wait`, Antwort `-32800`). Abgleich bei jeder neuen Version des Protokolls ([PLUGINS.md](dev/PLUGINS.md#transkripte-des-protokolls)) | [#622](https://github.com/runnelhq/runnel/issues/622) |
+| P5 | Transkripte aus Runnel | `handshake.txt`, `action.txt` und `stream.txt` aus `internal/plugin/testdata/protocol/` von Runnel in `testdata/protocol/` beider SDKs kopieren (sie ersetzen die älteren gleichen Namens, `errors.txt` bleibt); für `cancel.txt` in `golden` eine Action, die bis `$/cancelRequest` wartet (`golden.echo` mit `wait`, Antwort `-32800`). Abgleich bei jeder neuen Version des Protokolls ([PLUGINS.md](dev/PLUGINS.md#transkripte-des-protokolls)). Stand Dezember 2026: `sdk-rust` erledigt (v0.4.0), `sdk-go` offen | [#622](https://github.com/runnelhq/runnel/issues/622) |
 
 ## Ideen für neue Plugins (nach 1.0)
 

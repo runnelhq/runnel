@@ -424,7 +424,7 @@ die Runnel nicht macht) bleiben daneben bestehen.
 | SDK | `handshake.txt`, `action.txt`, `stream.txt` | `cancel.txt` |
 |---|---|---|
 | [`sdk-go`](https://github.com/runnelhq/sdk-go) | Die Dateien aus Runnel laufen unverändert mit `go test -run TestGoldenTranscripts` (geprüft für #622). Im Repository liegen noch die älteren eigenen Fassungen gleichen Namens (von Hand geschriebene Anfragen, z. B. `initialize` ohne `encodings`); sie werden durch die Kopien aus Runnel ersetzt. | Noch nicht: `golden` braucht eine Action, die bis `$/cancelRequest` wartet (`golden.echo` mit dem Text `wait`, Antwort `-32800` mit `cancelled`). |
-| [`sdk-rust`](https://github.com/runnelhq/sdk-rust) | Wie im Go-SDK: Die Dateien aus Runnel laufen unverändert mit `cargo test --test golden`. | Wie im Go-SDK. |
+| [`sdk-rust`](https://github.com/runnelhq/sdk-rust) | Seit v0.4.0 unveränderte Kopien aus Runnel, geprüft mit `cargo test --test golden`. Die früheren eigenen Fassungen bleiben zusätzlich als `sdk-action.txt` und `sdk-stream.txt` (Umwandlung von Texten, `panic`, `init`, `detectFields`). | Seit v0.4.0 als Kopie: `golden.echo` wartet beim Text `wait` bis `$/cancelRequest` und antwortet mit `-32800` (`cancelled`). |
 
-Bis die SDKs die Kopien übernommen haben, prüfen sie das Protokoll mit ihren eigenen, älteren Transkripten; die
+Bis das Go-SDK die Kopien übernommen hat, prüft es das Protokoll mit seinen eigenen, älteren Transkripten; die
 Übernahme ist eine offene Arbeit in [PLUGINS-ROADMAP.md](../PLUGINS-ROADMAP.md) (P5).
