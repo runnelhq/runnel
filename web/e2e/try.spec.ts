@@ -173,6 +173,42 @@ test("evaluates with the data of the last run: value, parts and the values used"
   await expect(panel(page).locator('[data-field="with.message"]').getByRole("textbox")).toContainText("orders imported");
 });
 
+test("inserts the path of a value of the test data at the cursor", async ({ page }) => {
+  await open(page);
+  await run(page);
+  const dialog = await editMessage(page, "notify");
+  await retype(page, dialog, "{{ results.fetch.output.items }} ");
+  const data = dialog.getByTestId("try-data");
+  await item(data, "results.fetch.output.customer").click(); // opens it
+  await expect(editor(dialog)).toHaveText("{{ results.fetch.output.items }} ");
+
+  // Outside of an expression with {{ }}, inside of it the path alone; Ctrl+Z takes it back.
+  await item(data, "results.fetch.output.customer.name").click();
+  await expect(editor(dialog)).toHaveText("{{ results.fetch.output.items }} {{ results.fetch.output.customer.name }}");
+  await expect(editor(dialog)).toBeFocused();
+  await page.keyboard.type(" + ");
+  await item(data, "results.fetch.output.count").click();
+  await expect(editor(dialog)).toHaveText("{{ results.fetch.output.items }} {{ results.fetch.output.customer.name + results.fetch.output.count }}");
+  await page.keyboard.press("Control+z");
+  await expect(editor(dialog)).not.toContainText("output.count");
+
+  // Lists and objects open on a click; their button inserts them, without opening or closing.
+  await retype(page, dialog, "{{ len(");
+  const items = item(data, "results.fetch.output.items");
+  const expanded = await items.getAttribute("aria-expanded");
+  await items.hover();
+  await items.getByRole("button", { name: "Insert" }).click();
+  await expect(items).toHaveAttribute("aria-expanded", expanded!);
+  await page.keyboard.type(") }}");
+  await expect(editor(dialog)).toHaveText("{{ len(results.fetch.output.items) }}");
+  await expect(dialog.getByTestId("try-value")).toHaveText("3");
+
+  // The tree of a result inserts nothing: its paths are not those of the expression.
+  await retype(page, dialog, "{{ results.fetch.output.customer }}");
+  await expect(dialog.getByRole("tree", { name: "Result" })).toBeVisible();
+  await expect(dialog.getByRole("tree", { name: "Result" }).getByRole("button", { name: "Insert" })).toHaveCount(0);
+});
+
 test("shows a runtime error at its position with a suggestion", async ({ page }) => {
   await open(page);
   await run(page);

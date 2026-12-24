@@ -115,12 +115,13 @@ export function ExpressionDialog(props: {
     .map(([g, entries]) => [g, q ? entries.filter((e) => (e.name + " " + e.description).toLowerCase().includes(q)) : entries] as const)
     .filter(([, entries]) => entries.length > 0);
 
-  const insert = (e: RefEntry) => {
+  /** Inserts a name, function or path at the cursor, with {{ }} around it outside of an expression. */
+  const insert = (code: string) => {
     const v = view.current;
     if (!v) return;
     const { from, to } = v.state.selection.main;
     const inside = place(v.state.doc.toString(), from).in === "expr";
-    const before = inside ? e.insert : `{{ ${e.insert}`;
+    const before = inside ? code : `{{ ${code}`;
     const after = inside ? "" : " }}";
     v.dispatch({
       changes: { from, to, insert: before + after },
@@ -244,9 +245,9 @@ export function ExpressionDialog(props: {
             <span>
               <Kbd>Ctrl</Kbd>+<Kbd>Space</Kbd> suggestions
             </span>
-            <span>Click an entry on the right to insert it</span>
+            <span>Click an entry on the right{tryOpen && trial.source === "run" && trial.context?.data ? " or a value of the test data" : ""} to insert it</span>
           </div>
-          {trial && <TryPanel trial={trial} owner={props.owner} onReplace={replace} />}
+          {trial && <TryPanel trial={trial} owner={props.owner} onReplace={replace} onInsert={insert} />}
         </div>
         <div className="flex min-h-0 flex-col border-l border-border bg-sidebar">
           <label className="mx-3 mt-3 mb-2 flex h-7 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-muted-foreground">
@@ -275,7 +276,7 @@ export function ExpressionDialog(props: {
                     title={`Insert ${e.insert.replace(/[.(]$/, "")}`}
                     // Keeps the cursor of the editor where it is.
                     onMouseDown={(ev) => ev.preventDefault()}
-                    onClick={() => insert(e)}
+                    onClick={() => insert(e.insert)}
                     className="grid w-full cursor-pointer grid-cols-[1fr_auto] gap-x-2 rounded-sm border-0 bg-transparent px-2 py-1 text-left text-foreground hover:bg-sidebar-accent"
                   >
                     <span className="font-mono">{e.name}</span>

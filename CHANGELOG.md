@@ -9,6 +9,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Pfade aus „Try it“ einfügen:** Im großen Ausdruckseditor fügt ein Klick auf einen Wert der Testdaten seinen Pfad am
+  Cursor ein, wie bei den Funktionen rechts, z. B. `results.fetch.output.items[0].name`; außerhalb eines Ausdrucks mit
+  `{{ }}`. Listen und Objekte klappen beim Klick weiter auf; „Insert“ in ihrer Zeile fügt sie ein (#917).
 - **Warnung vor zu vielen Dateien im Projektordner:** Ab 100.000 Dateien und Ordnern startet kein Lauf mehr, etwa wenn
   ein Archiv im Projektordner wächst. Ab 50.000 warnen jetzt `runnel validate`, das Server-Log (einmal am Tag) und
   `runnel health` bzw. `/health` (Prüfung `folder`, `degraded`) und nennen den größten Ordner (#912).
