@@ -84,11 +84,12 @@ type Steps struct {
 	withs              []map[string]any
 	schema             func(typ string) *schema.Schema
 	errorAt, warningAt func(path, format string, args ...any) *model.Error
+	params             []model.Parameter
 }
 
 // WorkflowSteps returns the actions of a workflow with their schemas in reg.
 func WorkflowSteps(w *model.Workflow, reg *action.Registry) Steps {
-	s := Steps{list: "actions", noun: "action", errorAt: w.ErrorAt, warningAt: w.WarningAt,
+	s := Steps{list: "actions", noun: "action", errorAt: w.ErrorAt, warningAt: w.WarningAt, params: w.Parameters,
 		schema: schemaOf(reg, func(d action.Descriptor) *schema.Schema { return d.Schema })}
 	for _, a := range w.Actions {
 		s.add(a.ID, a.Type, a.With)
@@ -98,7 +99,7 @@ func WorkflowSteps(w *model.Workflow, reg *action.Registry) Steps {
 
 // PipelineSteps returns the transforms of a pipeline with their schemas in reg.
 func PipelineSteps(pl *model.Pipeline, reg *transform.Registry) Steps {
-	s := Steps{list: "transforms", noun: "transform", errorAt: pl.ErrorAt, warningAt: pl.WarningAt,
+	s := Steps{list: "transforms", noun: "transform", errorAt: pl.ErrorAt, warningAt: pl.WarningAt, params: pl.Parameters,
 		schema: schemaOf(reg, func(d transform.Descriptor) *schema.Schema { return d.Schema })}
 	for _, t := range pl.Transforms {
 		s.add(t.ID, t.Type, t.With)
@@ -157,36 +158,6 @@ func (s Steps) ConnectionNames(fn func(step, path, name string)) {
 
 // ErrorAt returns the position of a path in the file of the steps.
 func (s Steps) ErrorAt(path string) *model.Error { return s.errorAt(path, "") }
-
-// checkConnectionRefs reports connections named by the steps that the project does not
-// have or whose type does not fit; names with ${…} or {{ … }} are checked when the run
-// starts (warning, like dynamic targets).
-func checkConnectionRefs(s Steps, p *model.Project) model.Errors {
-	var errs model.Errors
-	s.connections(func(i int, path, name string, types []string) {
-		id := s.ids[i]
-		if model.IsDynamic(name) {
-			errs = append(errs, s.warningAt(path, "%s %q: the connection is only known when the run starts; it is checked then", s.noun, id))
-			return
-		}
-		c := p.Connections[name]
-		switch {
-		case c == nil:
-			errs = append(errs, s.errorAt(path, "%s %q: %s", s.noun, id, model.UnknownConnection(p, name)))
-		case len(types) > 0 && !slices.Contains(types, c.Type):
-			errs = append(errs, s.errorAt(path, "%s %q: connection %q is of type %s; %s needs %s", s.noun, id, name, c.Type, s.types[i], strings.Join(types, " or ")))
-		default:
-			for _, pr := range connectionTypes(p).Uses(c.Type, s.types[i], c.With, s.withs[i]) {
-				at, field := s.warningAt, fmt.Sprintf("$.%s[%d].with.%s", s.list, i, pr.Field)
-				if pr.Error {
-					at = s.errorAt
-				}
-				errs = append(errs, at(field, "%s %q: connection %q: %s", s.noun, id, name, pr.Message))
-			}
-		}
-	})
-	return errs
-}
 
 // ResolveConnections resolves the connections named by the steps before the run starts:
 // a missing connection, variable or secret stops the run before it begins, and the

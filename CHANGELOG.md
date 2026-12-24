@@ -9,6 +9,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Connection je Environment geprüft:** Wählt eine Variable die Connection (`connection: ${PARTNER}`, z. B. FTP im Test
+  und SMB in der Produktion), prüfen `runnel validate` und der Editor sie jetzt für jedes Environment. Tippfehler und
+  unpassende Typen fallen vor dem Lauf auf, und „Problems“ nennt auch die fehlenden Secrets dieser Connections (#919).
 - **Pfade aus „Try it“ einfügen:** Im großen Ausdruckseditor fügt ein Klick auf einen Wert der Testdaten seinen Pfad am
   Cursor ein, wie bei den Funktionen rechts, z. B. `results.fetch.output.items[0].name`; außerhalb eines Ausdrucks mit
   `{{ }}`. Listen und Objekte klappen beim Klick weiter auf; „Insert“ in ihrer Zeile fügt sie ein (#917).

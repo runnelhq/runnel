@@ -245,6 +245,8 @@ with:
 
 - `type` wählt die Art; ihre Felder beschreibt ein Schema (Prüfung bei `validate`, Formular im Editor).
 - Bausteine nennen sie mit `connection: <name>`; `validate` prüft Existenz und passenden Typ.
+  Eine andere Connection je Environment wählt eine Variable (`connection: ${PARTNER}`); `validate` prüft sie seit 1.1 je
+  Environment (ADR 0022, Nachtrag E57).
 - Secrets werden **nie im Klartext in YAML** gespeichert, sondern referenziert. Woher sie kommen, bestimmen
   **Secret-Quellen** (`secret-stores/*.yaml`, Standardquelle je Environment): der lokale, verschlüsselte Store
   (`local`, seit S39d1; `shared` später), Umgebungsvariablen (`env`) und später Tresore wie Azure Key Vault oder HashiCorp Vault (Kap. 8).

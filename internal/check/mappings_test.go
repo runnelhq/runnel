@@ -52,7 +52,7 @@ links:
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := Pipeline(p, p.Validate(), transforms.Builtin(), project, file)
+		got := Pipeline(p, p.Validate(), transforms.Builtin(), project, "", file)
 		if tt.want == "" && got.HasErrors() || tt.want != "" && !strings.Contains(got.Error(), tt.want) {
 			t.Errorf("%s:\n%v\nwant %q", tt.with, got, tt.want)
 		}

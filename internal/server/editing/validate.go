@@ -308,7 +308,7 @@ func (api *API) validatePipeline(name string, data []byte) (*model.Pipeline, map
 		schemas = pipeline.Schemas(p, check.PipelineOptions(blocks, reg, file))
 	}
 	project, _ := api.loadProject(blocks) // for the connections; a project with errors still counts
-	return p, schemas, check.Pipeline(p, diags, api.Transforms, project, file), nil
+	return p, schemas, check.Pipeline(p, diags, api.Transforms, project, "", file), nil
 }
 
 // validate returns the parsed workflow (nil if it cannot be parsed) and all problems.
