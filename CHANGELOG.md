@@ -230,6 +230,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Möglicher Absturz unter Windows bei ungültigem YAML:** Ein Tag ohne Liste, wo eine Liste stehen muss, z. B. `links: !`,
+  konnte Runnel unter Windows auf manchen Prozessoren beenden, auch beim Tippen in der YAML-Ansicht. Auslöser ist ein
+  Fehler in Go ([golang/go#81238](https://github.com/golang/go/issues/81238)). Runnel meldet solche Stellen jetzt vorher
+  mit Zeile und Spalte (#799).
 - **Fehlende Secrets von Connections im Editor:** Der Reiter „Problems“ eines Workflows oder einer Pipeline meldet jetzt
   auch Secrets ohne Wert in den Connections der Schritte und in aufgerufenen Workflows, Pipelines und zusammengesetzten
   Actions, mit „Set secret…“. Bisher zeigte er nur die der Datei selbst und ihrer Trigger; der Rest fiel erst beim

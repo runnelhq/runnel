@@ -6,8 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/goccy/go-yaml"
-
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
@@ -143,7 +141,7 @@ func (api *API) EditForm(w http.ResponseWriter, r *http.Request) {
 // not a mapping of the expected shape.
 func readTriggerForm(data []byte, now time.Time) *triggerForm {
 	var t triggerForm
-	if err := yaml.Unmarshal(data, &t); err != nil {
+	if err := model.DecodeYAML(data, &t); err != nil {
 		return nil
 	}
 	if t.Params == nil {
@@ -169,7 +167,7 @@ func readTriggerForm(data []byte, now time.Time) *triggerForm {
 // values of secrets: stay out of the answer. nil when the text is not of that shape.
 func readSettingsForm(data []byte) *settingsForm {
 	var f settingsForm
-	if err := yaml.Unmarshal(data, &f); err != nil {
+	if err := model.DecodeYAML(data, &f); err != nil {
 		return nil
 	}
 	if f.Variables == nil {

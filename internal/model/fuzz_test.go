@@ -3,8 +3,18 @@ package model
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+// noMemoryFault fails if the error comes from a recovered memory fault: on Windows it may
+// damage the memory of the program (checkLists).
+func noMemoryFault(t *testing.T, err error) {
+	t.Helper()
+	if err != nil && strings.Contains(err.Error(), "invalid memory address") {
+		t.Fatal(err)
+	}
+}
 
 // FuzzParseWorkflow checks that arbitrary input never makes parsing, validation or
 // the variable check panic.
@@ -15,8 +25,10 @@ func FuzzParseWorkflow(f *testing.F) {
 			f.Add(data)
 		}
 	}
-	f.Fuzz(func(_ *testing.T, data []byte) {
+	f.Add([]byte("actions: !\nlinks: &a !!str x\n"))
+	f.Fuzz(func(t *testing.T, data []byte) {
 		w, err := ParseWorkflow("fuzz.workflow.yaml", data)
+		noMemoryFault(t, err)
 		if err != nil {
 			return
 		}
@@ -35,8 +47,10 @@ func FuzzParsePipeline(f *testing.F) {
 			f.Add(data)
 		}
 	}
-	f.Fuzz(func(_ *testing.T, data []byte) {
+	f.Add([]byte("transforms: ! {}\nlinks: !\n"))
+	f.Fuzz(func(t *testing.T, data []byte) {
 		p, err := ParsePipeline("fuzz.pipeline.yaml", data)
+		noMemoryFault(t, err)
 		if err != nil {
 			return
 		}
@@ -53,14 +67,15 @@ func FuzzParseTrigger(f *testing.F) {
 			f.Add(data)
 		}
 	}
-	f.Fuzz(func(_ *testing.T, data []byte) {
-		t, err := ParseTrigger("triggers/fuzz.trigger.yaml", data)
+	f.Fuzz(func(t *testing.T, data []byte) {
+		tr, err := ParseTrigger("triggers/fuzz.trigger.yaml", data)
+		noMemoryFault(t, err)
 		if err != nil {
 			return
 		}
-		_ = t.Describe()
-		_ = t.Segments()
-		_ = routesConflict(t, t)
+		_ = tr.Describe()
+		_ = tr.Segments()
+		_ = routesConflict(tr, tr)
 	})
 }
 
@@ -73,8 +88,9 @@ func FuzzParseCompositeAction(f *testing.F) {
 			f.Add(data)
 		}
 	}
-	f.Fuzz(func(_ *testing.T, data []byte) {
+	f.Fuzz(func(t *testing.T, data []byte) {
 		c, err := ParseCompositeAction("fuzz.action.yaml", data)
+		noMemoryFault(t, err)
 		if err != nil {
 			return
 		}

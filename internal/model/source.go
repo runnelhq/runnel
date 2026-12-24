@@ -58,7 +58,7 @@ func (s *source) decode(v any) (err error) {
 	if errs := unknownFields(s.name, s.body, reflect.TypeOf(v)); len(errs) > 0 {
 		return errs
 	}
-	if err := yaml.NodeToValue(s.body, v, yaml.Strict()); err != nil {
+	if err := decodeIn(s.body, s.body, v, yaml.Strict()); err != nil {
 		return Errors{s.decodeError(err)}
 	}
 	return nil
@@ -71,7 +71,7 @@ func (s *source) decodeNode(n ast.Node, v any) (err error) {
 	if errs := unknownFields(s.name, n, reflect.TypeOf(v)); len(errs) > 0 {
 		return errs
 	}
-	if err := yaml.NodeToValue(n, v, yaml.Strict()); err != nil {
+	if err := decodeIn(s.body, n, v, yaml.Strict()); err != nil {
 		return Errors{s.decodeError(err)}
 	}
 	return nil
