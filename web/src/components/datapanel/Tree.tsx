@@ -5,7 +5,9 @@ import { cutText } from "./data";
 
 /**
  * A value as tree (tab "Data", E23); also the test data and the result of "Try it" (E25b), there
- * with the values the expression reads marked (used) and ⚠ at data the run cut (cutSign).
+ * with the values the expression reads marked (used), ⚠ at data the run cut (cutSign) and
+ * paths to insert into the expression (onInsert): a click on a value, or "Insert" in its row,
+ * also for lists and objects, which a click opens.
  */
 export function Tree(props: {
   value: unknown;
@@ -17,6 +19,7 @@ export function Tree(props: {
   label?: string;
   used?: Set<string>;
   cutSign?: boolean;
+  onInsert?: (path: string) => void;
 }) {
   const [open, setOpen] = useState(() => new Set(props.open));
   // Paths to open that come later (the values an expression reads) are opened as well.
@@ -44,11 +47,14 @@ export function Tree(props: {
         aria-expanded={container ? isOpen : undefined}
         aria-selected={props.selected === full}
         title={full}
+        // Keeps the cursor of the expression where it is.
+        onMouseDown={props.onInsert && ((e) => e.preventDefault())}
         onClick={() => {
           props.onSelect(rel);
           if (container) toggle(rel);
+          else props.onInsert?.(full);
         }}
-        className="relative grid min-h-6 cursor-pointer grid-cols-[minmax(150px,210px)_64px_1fr] items-center pr-2.5 pl-1 font-mono text-2xs whitespace-nowrap hover:bg-muted aria-selected:bg-accent aria-selected:text-accent-foreground"
+        className="group relative grid min-h-6 cursor-pointer grid-cols-[minmax(150px,210px)_64px_1fr] items-center pr-2.5 pl-1 font-mono text-2xs whitespace-nowrap hover:bg-muted aria-selected:bg-accent aria-selected:text-accent-foreground"
       >
         {used && <span aria-hidden="true" className="absolute top-1 bottom-1 left-0 w-0.5 rounded-sm bg-expression" />}
         <span className={"flex items-center gap-0.5 overflow-hidden" + (used ? " text-expression" : "")}>
@@ -72,6 +78,19 @@ export function Tree(props: {
                 ? `"${v as string}"` + (cut ? ` … (${cutText(cut)} kept)` : "")
                 : String(v ?? "null")}
         </span>
+        {props.onInsert && (
+          <button
+            type="button"
+            title={`Insert ${full}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              props.onInsert?.(full);
+            }}
+            className="absolute right-1.5 h-5 cursor-pointer rounded-sm border border-input bg-background px-1.5 font-sans text-2xs text-foreground opacity-0 group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100"
+          >
+            Insert
+          </button>
+        )}
       </div>,
     );
     if (container && isOpen) children(v, rel, depth + 1);

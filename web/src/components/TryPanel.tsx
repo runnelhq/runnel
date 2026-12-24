@@ -308,7 +308,7 @@ export function trialStatus(t: Trial | null): ReactNode {
  * "Try it" below the expression (mockup design/mockups/e25-expressions.html): test data of the
  * last run or own data on the left, the result with its type, the parts and errors on the right.
  */
-export function TryPanel(props: { trial: Trial; owner?: string; onReplace: (from: number, to: number, text: string) => void }) {
+export function TryPanel(props: { trial: Trial; owner?: string; onReplace: (from: number, to: number, text: string) => void; onInsert: (path: string) => void }) {
   const t = props.trial;
   const run = t.src.run;
   const empty = t.source === "run" && (!t.runId || !!t.context?.missing);
@@ -368,7 +368,7 @@ export function TryPanel(props: { trial: Trial; owner?: string; onReplace: (from
           <EmptyTry trial={t} owner={props.owner} />
         ) : (
           <ColumnSplit storageKey="runnel.layout.trySplit" defaultWidth={380} className="min-h-0 flex-1">
-            {t.source === "run" ? <RunData trial={t} owner={props.owner} /> : <OwnData trial={t} />}
+            {t.source === "run" ? <RunData trial={t} owner={props.owner} onInsert={props.onInsert} /> : <OwnData trial={t} />}
             <Result trial={t} owner={props.owner} onReplace={props.onReplace} />
           </ColumnSplit>
         ))}
@@ -435,7 +435,7 @@ function Legend(props: { right: ReactNode }) {
 
 const roots = ["params", "vars", "env", "run", "results", "result", "row", "request"];
 
-function RunData(props: { trial: Trial; owner?: string }) {
+function RunData(props: { trial: Trial; owner?: string; onInsert: (path: string) => void }) {
   const t = props.trial;
   const data = t.context?.data;
   // The names in a fixed order, without those that are always empty when trying (env, request).
@@ -467,7 +467,7 @@ function RunData(props: { trial: Trial; owner?: string }) {
       </PaneHead>
       <div className="min-h-0 flex-1 overflow-auto py-0.5" data-testid="try-data">
         {shown ? (
-          <Tree key={`${t.runId}|${t.entry}`} value={shown} cuts={cuts} selected={null} base="" onSelect={() => undefined} open={open} label="Test data" used={t.used} cutSign />
+          <Tree key={`${t.runId}|${t.entry}`} value={shown} cuts={cuts} selected={null} base="" onSelect={() => undefined} open={open} label="Test data" used={t.used} cutSign onInsert={props.onInsert} />
         ) : (
           <p className="m-3 text-2xs text-muted-foreground">Loading the data of the run…</p>
         )}
