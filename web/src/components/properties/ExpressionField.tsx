@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
 import { locate, type ExprContext } from "../../expressions";
 import type { TryField } from "../../tryit";
 import type { Problem } from "../../workflow";
@@ -27,6 +27,10 @@ export function ExpressionField(props: {
   testId?: string;
   /** Opens the larger editor when it changes, e.g. from the card of a link (E23d). */
   expandSeq?: number;
+  /** After the label, and below the input (e.g. the connection per environment, E57b). */
+  labelEnd?: ReactNode;
+  below?: ReactNode;
+  autoFocus?: boolean;
   onCommit: (value: string) => void;
 }) {
   const { value, ctx, problems } = props;
@@ -58,6 +62,7 @@ export function ExpressionField(props: {
       problems={problems}
       messages={messages}
       fixes={fixes}
+      labelEnd={props.labelEnd}
     >
       {(p) => (
         <>
@@ -70,9 +75,11 @@ export function ExpressionField(props: {
             problems={marks}
             ctx={ctx}
             testId={props.testId}
+            autoFocus={props.autoFocus}
             onCommit={props.onCommit}
             onExpand={setExpanded}
           />
+          {props.below}
           {expanded !== null && (
             <ExpressionDialog
               label={props.label}

@@ -9,6 +9,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Neu
 
+- **Connection je Environment im Editor wählen:** Das Feld „Connection“ bietet auch Variablen an, die je Environment eine
+  passende Connection nennen, z. B. `${PARTNER}` mit FTP im Test und SMB in der Produktion. Darunter steht für jedes
+  Environment, welche Connection gilt und ob sie fehlt oder nicht passt; ein Klick öffnet die Variable (#922).
 - **Connection je Environment geprüft:** Wählt eine Variable die Connection (`connection: ${PARTNER}`, z. B. FTP im Test
   und SMB in der Produktion), prüfen `runnel validate` und der Editor sie jetzt für jedes Environment. Tippfehler und
   unpassende Typen fallen vor dem Lauf auf, und „Problems“ nennt auch die fehlenden Secrets dieser Connections (#919).

@@ -67,8 +67,7 @@ describe("fieldKind", () => {
     expect(fieldKind({ type: "string", format: "runnel-source" }, "a", none)).toBe("text");
     expect(fieldKind({ type: "string", format: "runnel-secret" }, "TOKEN", all)).toBe("secret");
     expect(fieldKind({ type: "string", format: "runnel-connection" }, "db", all)).toBe("connection");
-    expect(fieldKind({ type: "string", format: "runnel-connection" }, "${env:DB}", all)).toBe("text");
-    expect(fieldKind({ type: "string", format: "runnel-connection" }, "{{ params.db }}", all)).toBe("text");
+    expect(fieldKind({ type: "string", format: "runnel-connection" }, "${env:DB}", all)).toBe("connection");
     expect(fieldKind({ type: "string", enum: ["a", "b"] }, "a", all)).toBe("enum");
     expect(fieldKind({ type: "string", format: "runnel-script" }, "x()", all)).toBe("script");
     expect(fieldKind({ type: "string", format: "runnel-script" }, "x()", none)).toBe("text");

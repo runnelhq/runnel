@@ -214,8 +214,9 @@ let secretsRequested = false;
 /** Asks an open project.yaml to show its section "Secrets". */
 export const secretsOverviewEvent = "runnel:secrets-overview";
 
-export function openFile(path: string) {
-  window.dispatchEvent(new CustomEvent(openFileEvent, { detail: path }));
+/** line: the line to show, e.g. of a variable (E57b). */
+export function openFile(path: string, line?: number) {
+  window.dispatchEvent(new CustomEvent(openFileEvent, { detail: { path, line } }));
 }
 
 /** openSecretsOverview opens project.yaml as a form at its section "Secrets". */

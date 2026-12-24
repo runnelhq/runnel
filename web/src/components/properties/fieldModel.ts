@@ -53,8 +53,7 @@ export function fieldKind(s: Schema, value: unknown, can: { map: boolean; list: 
   if (s.type === "boolean") return "boolean";
   if (s.format === "runnel-source" && can.sources) return "source";
   if (s.format === "runnel-secret" && s.type === "string" && text) return "secret";
-  // A connection named with ${…} or {{ … }} stays a text field.
-  if (s.format === "runnel-connection" && !/\$\{|\{\{/.test(String(value ?? ""))) return "connection";
+  if (s.format === "runnel-connection") return "connection";
   if (s.enum && s.enum.length > 0) return "enum";
   if (s.format === "runnel-script" && can.script && text) return "script";
   return s.type === "integer" || s.type === "number" ? "number" : "text";
