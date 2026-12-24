@@ -1,0 +1,179 @@
+<!doctype html>
+<!--
+  Mockup E57b – A connection per environment in the properties (#922, part of #919). A variable can
+  choose the connection of a step (connection: ${PARTNER}, FTP in test, SMB in prod); "validate"
+  checks it per environment since E57a. In the form the list offers only fixed names today: the
+  variable must be written in the YAML view, and nothing shows what it means in each environment.
+
+  - choose: the list gets the group "Per environment" with the variables that name a fitting
+    connection, and "Variable or expression…" for everything else.
+  - variable: below the field one line per environment with its connection and type.
+  - problems: a problem stands at the line of its environment.
+  - text: the text field for other values, with the way back to the list.
+  Builds on E7 (properties), S35 (expressions), S39 (connections), E54 (focus, contrast).
+  Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                              (default light)
+    state = choose | variable | problems | text       (default choose)
+    controls = 0                     hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>connection per environment – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font-family: var(--rn-font-sans); font-size: var(--rn-text-sm); line-height: 1.5; color: var(--foreground);
+         background: var(--background); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6;
+          stroke-linecap: round; stroke-linejoin: round; }
+  .page { padding: var(--rn-space-6) var(--rn-space-8); display: flex; flex-direction: column; gap: var(--rn-space-4); }
+  h1 { margin: 0; font-size: var(--rn-text-lg); font-weight: 600; }
+  .lead { margin: 0; color: var(--muted-foreground); font-size: var(--rn-text-xs); max-width: 980px; }
+  .rows { display: grid; grid-template-columns: 200px 1fr 1fr; border: 1px solid var(--border); border-radius: var(--rn-radius-lg); overflow: hidden; }
+  .rows > div { padding: 10px 14px; border-bottom: 1px solid var(--border); min-width: 0; display: flex; align-items: flex-start; align-content: flex-start; gap: 8px; flex-wrap: wrap; }
+  .rows > :nth-last-child(-n+3) { border-bottom: 0; }
+  .rows .head { background: var(--muted); font-size: var(--rn-text-2xs); font-weight: 600; text-transform: uppercase;
+                letter-spacing: .06em; color: var(--muted-foreground); padding-top: 6px; padding-bottom: 6px; }
+  .rows .where { font-size: var(--rn-text-xs); color: var(--muted-foreground); background: var(--muted); border-right: 1px solid var(--border); }
+  .rows .today { border-right: 1px solid var(--border); }
+  .changed { outline: 2px dashed var(--primary); outline-offset: 1px; border-radius: var(--rn-radius-sm); }
+  .stage.changed { outline-offset: -3px; }
+  .note { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .mono { font-family: var(--rn-font-mono); }
+
+  .spec { font-family: var(--rn-font-mono); font-size: 10px; color: var(--muted-foreground); width: 100%; }
+  kbd { font: 10px/1.6 var(--rn-font-mono); padding: 0 5px; border: 1px solid var(--border); border-radius: var(--rn-radius-sm); background: var(--muted); }
+
+  /* the field in the properties panel (287 px wide) */
+  .f { width: 287px; }
+  .f .lab { display: flex; align-items: baseline; gap: 4px; margin-bottom: 6px; font-size: var(--rn-text-xs); font-weight: 500; }
+  .f .req { color: var(--destructive); }
+  .f .q { display: grid; place-items: center; align-self: center; width: 16px; height: 16px; border: 1px solid var(--border); border-radius: 50%; font-size: 10px; font-weight: 600; color: var(--muted-foreground); }
+  .f .key { margin-left: auto; font: 10px/1 var(--rn-font-mono); font-weight: 400; color: var(--muted-foreground); }
+  .box { display: flex; align-items: center; height: 30px; padding: 0 8px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); font: 12px/1 var(--rn-font-mono); white-space: nowrap; }
+  .box .end { margin-left: auto; color: var(--muted-foreground); display: inline-flex; }
+  .box.focus { border-color: var(--ring); outline: 2px solid color-mix(in srgb, var(--ring) 25%, transparent); }
+  .box.warn { border-color: var(--warning); }
+  .box .none { color: var(--muted-foreground); }
+  .tok { padding: 1px 2px; border-radius: var(--rn-radius-sm); background: var(--accent); color: var(--accent-foreground); }
+  .help { margin-top: 6px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .msg { margin-top: 6px; font-size: var(--rn-text-2xs); color: var(--warning-text, var(--foreground)); }
+  .drop { margin-top: 3px; padding: 4px 0; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--popover); color: var(--popover-foreground); box-shadow: var(--rn-shadow-md); font: 12px/1 var(--rn-font-mono); }
+  .drop div { display: flex; align-items: center; height: 26px; padding: 0 10px; white-space: nowrap; }
+  .drop .grp { height: 24px; font: 600 var(--rn-text-2xs)/1 var(--rn-font-sans); color: var(--muted-foreground); }
+  .drop .in { padding-left: 22px; }
+  .drop .on { background: var(--accent); color: var(--accent-foreground); }
+  .drop .off { opacity: .6; font-family: var(--rn-font-sans); }
+  .drop .sans { font-family: var(--rn-font-sans); }
+  .envs { margin-top: 6px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); overflow: hidden; font-size: var(--rn-text-2xs); }
+  .envs .e { display: grid; grid-template-columns: 56px 1fr auto; gap: 0 8px; align-items: center; min-height: 26px; padding: 4px 8px; }
+  .envs .e + .e { border-top: 1px solid var(--border); }
+  .envs .n { color: var(--muted-foreground); }
+  .envs .c { font-family: var(--rn-font-mono); font-size: 11px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .envs .t { font: 10px/1 var(--rn-font-mono); color: var(--muted-foreground); }
+  .envs .why { grid-column: 2 / -1; }
+  .envs .hover { background: var(--accent); }
+  .sym { color: var(--warning); }
+  .link { color: var(--primary); font-size: var(--rn-text-2xs); font-weight: 500; }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px;
+                   font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); }
+  .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock">
+  <b>Mockup E57b</b> theme: <a data-theme="light" href="#">light</a> <a data-theme="dark" href="#">dark</a> · state:
+  <a data-state="choose" href="#">choose</a> <a data-state="variable" href="#">variable</a>
+  <a data-state="problems" href="#">problems</a> <a data-state="text" href="#">text</a>
+</div>
+<div class="page">
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+  <div class="rows" id="rows"></div>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "choose";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.querySelectorAll("a[data-theme]").forEach(a => a.href = `?theme=${a.dataset.theme}&state=${state}`);
+    document.querySelectorAll("a[data-state]").forEach(a => a.href = `?theme=${theme}&state=${a.dataset.state}`);
+  }
+  const icon = (d, s) => `<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px">${d}</svg>`;
+  const down = icon('<path d="M6 9l6 6 6-6"/>', 14);
+  const large = icon('<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>', 13);
+  const mark = (html) => `<div class="changed">${html}</div>`;
+  const spec = (t) => `<span class="spec">${t}</span>`;
+  const rows = document.getElementById("rows");
+  const text = (title, lead) => { document.getElementById("title").textContent = title; document.getElementById("lead").textContent = lead; };
+  const add = (where, today, proposed, step = "") => rows.insertAdjacentHTML("beforeend", `<div class="where"><span>${where}${step ? `<br><span class="spec">${step}</span>` : ""}</span></div><div class="today">${today}</div><div>${proposed}</div>`);
+  rows.insertAdjacentHTML("beforeend", '<div class="head">Case</div><div class="head today">Today</div><div class="head">Proposed</div>');
+
+  const help = '<div class="help">Connection of the server (the name of a file &lt;name&gt;.connection.yaml)</div>';
+  const field = (inner, q = true) => `<div class="f"><div class="lab">Connection <span class="req">*</span>${q ? '<span class="q">?</span>' : ""}<span class="key">with.connection</span></div>${inner}</div>`;
+  const select = (v, cls = "") => `<div class="box ${cls}">${v}<span class="end">${down}</span></div>`;
+  const input = (v, cls = "") => `<div class="box ${cls}">${v}<span class="end">${large}</span></div>`;
+  const tok = (v) => `<span class="tok">${v}</span>`;
+  const none = '<span class="none">Not set</span>';
+  const drop = (items) => `<div class="drop">${items.join("")}</div>`;
+  const it = (t, cls = "") => `<div class="${cls}">${t}</div>`;
+  // One line per environment: name, connection, type; why = the problem at its line.
+  const env = (n, c, t, why = "", cls = "") => `<div class="e ${cls}"><span class="n">${n}</span><span class="c">${c}</span><span class="t">${t}</span>${why ? `<span class="why"><span class="sym">⚠</span> ${why}</span>` : ""}</div>`;
+  const envs = (...e) => `<div class="envs">${e.join("")}</div>`;
+  const warn = (...m) => m.map((x) => `<div class="msg"><span class="sym">⚠</span> ${x}</div>`).join("");
+
+  if (state === "choose") {
+    text("Choose: a connection or a variable", "The list offers only the connections of the project; a variable must be written in the YAML view. Proposed: the group “Per environment” with the variables whose value is a fitting connection in at least one environment, and an entry that turns the field into the text field with ${…} and {{ … }}. Still the list of the browser, as today.");
+    const conns = [it("partner-ftp (ftps)", "in"), it("partner-smb (smb)", "in")];
+    add("Project with a variable for the partner", field(select(none, "focus") + drop([it("Not set", "on"), it("partner-ftp (ftps)"), it("partner-smb (smb)")])),
+      field(select(none, "focus") + mark(drop([it("Not set"), it("Connections", "grp"), ...conns, it("Per environment", "grp"), it("${PARTNER} (ftps, smb)", "in on"), it("Variable or expression…", "sans")]))) + spec("in brackets: the types in the environments"), "test: partner-ftp<br>prod: partner-smb");
+    add("No such variable yet", field(select(none, "focus") + drop([it("Not set", "on"), it("partner-ftp (ftps)"), it("partner-smb (smb)")])),
+      field(select(none, "focus") + mark(drop([it("Not set", "on"), it("Connections", "grp"), ...conns, it("Per environment", "grp"), it("No variable names a connection yet", "in off"), it("Variable or expression…", "sans")]))) + spec("shows that it is possible; variables are added in the environments, as today"));
+  }
+
+  if (state === "variable") {
+    text("Variable: what it means in each environment", "Today a variable is shown as text, without its connections. Proposed: the field stays the list, and below it one line per environment with the connection and its type. A click on a line opens the environment at the variable.");
+    add("Another type per environment", field(input(tok("${PARTNER}")) + help, false),
+      field(select("${PARTNER}") + mark(envs(env("test", "partner-ftp", "ftps", "", "hover"), env("prod", "partner-smb", "smb"))) + help) + spec("first line shown with hover · “?” opens the help of the first connection"));
+    add("Same connection everywhere", field(input(tok("${PARTNER}")) + help, false),
+      field(select("${PARTNER}") + mark(envs(env("all", "partner-ftp", "ftps"))) + help) + spec("one line, also for a project without environments"));
+    add("Fixed connection", field(select("partner-ftp (ftps)") + help), field(select("partner-ftp (ftps)") + help) + spec("stays"));
+  }
+
+  if (state === "problems") {
+    text("Problems: at the environment they belong to", "Since E57a, the check finds a wrong name or type per environment and warns below the field. Proposed: the short reason at the line of the environment instead of the long message; the tab Problems keeps the full text. The colour stays that of a warning, because the other environments still run.");
+    const long = (e, t) => warn(`action "list": environment "${e}": ${t}`);
+    add("Name with a typo", field(input(tok("${PARTNER}"), "warn") + long("prod", 'connection "partner-smbb" not found (no file partner-smbb.connection.yaml in the project; connections: partner-ftp, partner-smb)'), false),
+      field(select("${PARTNER}", "warn") + mark(envs(env("test", "partner-ftp", "ftps"), env("prod", "partner-smbb", "", "Not found")))));
+    add("Type does not fit", field(input(tok("${PARTNER}"), "warn") + long("prod", 'connection "erp-db" is of type postgres; transfer.list needs sftp or ftps or ftp or m365 or smb or s3 or webdav'), false),
+      field(select("${PARTNER}", "warn") + mark(envs(env("test", "partner-ftp", "ftps"), env("prod", "erp-db", "postgres", "Type does not fit this step")))));
+    add("Variable missing in an environment", field(input(tok("${PARTNER}"), "warn") + warn('variable "PARTNER" is not defined in environment "prod"'), false),
+      field(select("${PARTNER}", "warn") + mark(envs(env("test", "partner-ftp", "ftps"), env("prod", "–", "", "PARTNER is not defined here")))) + spec("a click opens prod.environment.yaml"));
+  }
+
+  if (state === "text") {
+    text("Text: everything the list does not offer", "“Variable or expression…” opens the text field that other fields have, with highlighting, suggestions and the large editor. New: the way back to the list, and what is known about the value.");
+    const back = '<span class="link">Choose from list</span>';
+    add("After “Variable or expression…”", `<span class="note">Only in the YAML view</span>`,
+      field(input('<span class="none">${NAME} or {{ … }}</span>', "focus") + mark(`<div class="help" style="margin-top:6px">${back}</div>`)) + spec("empty with focus; the back link keeps the last connection"));
+    add("Name put together", field(input("partner-" + tok("${STAGE}")) + help, false),
+      field(input("partner-" + tok("${STAGE}")) + mark(envs(env("test", "partner-ftp", "ftps"), env("prod", "partner-smb", "smb")) + `<div class="help">${back}</div>`)) + spec("lines per environment as for a variable"));
+    add("Known only when the run starts", field(input(tok("{{ params.partner }}"), "warn") + warn('action "list": the connection is only known when the run starts; it is checked then'), false),
+      field(input(tok("{{ params.partner }}"), "warn") + warn("The connection is only known when the run starts; it is checked then") + mark(`<div class="help">${back}</div>`)) + spec("parameters, ${env:…} and expressions: no lines"));
+  }
+</script>
+</body>
+</html>
