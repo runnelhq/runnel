@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/goccy/go-yaml"
-
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/composite"
 	"github.com/runnelhq/runnel/internal/model"
@@ -211,7 +209,7 @@ func (a *API) pluginUses() []Use {
 				Type string `yaml:"type"`
 			} `yaml:"transforms"`
 		}
-		if yaml.Unmarshal(data, &doc) != nil {
+		if model.DecodeYAML(data, &doc) != nil {
 			return
 		}
 		switch doc.Kind {

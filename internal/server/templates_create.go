@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/goccy/go-yaml"
-
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
@@ -151,7 +149,7 @@ func (s *Server) addVariables(vars []templates.Variable) ([]byte, []string, erro
 	var p struct {
 		Variables map[string]any `yaml:"variables"`
 	}
-	if err := yaml.Unmarshal(data, &p); err != nil {
+	if err := model.DecodeYAML(data, &p); err != nil {
 		return nil, nil, reply.Coded(http.StatusUnprocessableEntity, "project_invalid", "project.yaml cannot be read; fix it first")
 	}
 	added := []string{}

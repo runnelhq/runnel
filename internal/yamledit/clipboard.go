@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/goccy/go-yaml"
 	"github.com/goccy/go-yaml/ast"
 
 	"github.com/runnelhq/runnel/internal/model"
@@ -133,7 +132,7 @@ func copySteps(d *graphDoc, name, text string, ids []string) (Clip, error) {
 	for _, entry := range entries(valueOf(top, "layout")) {
 		id := entry.Key.GetToken().Value
 		var p model.Point
-		if chosen[id] && yaml.NodeToValue(entry.Value, &p) == nil {
+		if chosen[id] && model.DecodeYAMLNode(entry.Value, &p) == nil {
 			layout = append(layout, fmt.Sprintf("  %s: { x: %s, y: %s }", id, coord(p.X), coord(p.Y)))
 		}
 	}
@@ -280,12 +279,12 @@ func readClip(text, stepsKey, into string) (c *clipSteps, err error) {
 		c.steps = append(c.steps, step)
 	}
 	if n := valueOf(top, "links"); n != nil {
-		if err := yaml.NodeToValue(n, &c.links); err != nil {
+		if err := model.DecodeYAMLNode(n, &c.links); err != nil {
 			return nil, errors.New("the links of the pasted text cannot be read")
 		}
 	}
 	if n := valueOf(top, "layout"); n != nil {
-		_ = yaml.NodeToValue(n, &c.layout) // positions are optional
+		_ = model.DecodeYAMLNode(n, &c.layout) // positions are optional
 	}
 	return c, nil
 }
