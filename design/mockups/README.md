@@ -58,6 +58,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`s74d-after.html`](s74d-after.html) | S74d – Trigger nach einem anderen Lauf im Editor: Typ „After a run“ im Formular mit Auslöser, Status und Kette, Kreis als Fehler am Feld, „New → Trigger“, Läufe mit `after:<name>` in beide Richtungen verknüpft ([#728](https://github.com/runnelhq/runnel/issues/728), ADR 0035) | `form`, `cycle`, `new`, `runs`, `parent` | freigegeben mit #733; umgesetzt mit S74d |
 | [`e53-consistency.html`](e53-consistency.html) | E53 – Editor aus einer Hand: ✔/✖ statt ✓/✕, Schließen-Knöpfe in drei Größen (Dialog, Panel, Zeile) mit Symbol und Namen, ein Rahmen für alle Dialoge, „cannot“ statt „can’t“ ([#873](https://github.com/runnelhq/runnel/issues/873)) | `symbols`, `close`, `dialogs`, `wording` | freigegeben mit #874; umgesetzt mit E53 (Schließen-Knöpfe als `CloseButton` in `web/src/components/CloseButton.tsx`) |
 | [`e54-consistency-2.html`](e54-consistency-2.html) | E54 – Editor aus einer Hand, Teil 2: ein Aussehen für die vier Menüs, „Add“ mit Symbol, Symbol der Connection-Dateien, Bedingung eines Links in einer Zeile, ein Fokusring, Fehlermeldungen als „Could not …“ mit ✖, Kontrast von Nebentext (hell) und Statussymbolen (dunkel), Tastatur in Menüs, Baum, Listen und Dialogen ([#881](https://github.com/runnelhq/runnel/issues/881)) | `menus`, `details`, `focus`, `messages`, `contrast`, `keyboard` | freigegeben mit #882; umgesetzt mit E54 (Menüs als `Menu` in `web/src/components/Menu.tsx`) |
+| [`e57b-connection-variable.html`](e57b-connection-variable.html) | E57b – Connection je Environment über eine Variable wählen: Gruppe „Per environment“ in der Liste, darunter je Environment eine Zeile mit Connection und Typ, Probleme an der Zeile ihres Environments, Textfeld für andere Werte mit Weg zurück zur Liste ([#922](https://github.com/runnelhq/runnel/issues/922)) | `choose`, `variable`, `problems`, `text` | wartet auf Freigabe |
 
 ## Entscheidungen
 
@@ -352,6 +353,7 @@ node design/mockups/screenshots.cjs e48-file-bar after,before,running 1280x640
 node design/mockups/screenshots.cjs e49-new-connection empty,chosen,search,plugin,name
 node design/mockups/screenshots.cjs s56b-mapping canvas,open,run,inner,problems,executor,exlink 1280x860
 node design/mockups/screenshots.cjs e53-consistency symbols,close,dialogs,wording 1280x1000
+node design/mockups/screenshots.cjs e57b-connection-variable choose,variable,problems,text 1280x800
 ```
 
 Erzeugt je Zustand `…-hell.png` und `…-dunkel.png` (1280 × 800 oder die Größe im dritten Argument, doppelte Auflösung). Voraussetzung: Playwright mit
