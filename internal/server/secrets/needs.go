@@ -36,8 +36,9 @@ func (a *API) addNeededBy(list []Secret) {
 
 // neededBy returns the workflows and pipelines whose run reaches a file of the project, by
 // that file: the connections their steps name and the workflows, pipelines and composite
-// actions they call, also through others. Names with ${…} or {{ … }} are only known when
-// the run starts and count for nothing, like files that cannot be read.
+// actions they call, also through others. A connection named by variables counts with its
+// value in each environment; other names with ${…} or {{ … }} are only known when the run
+// starts and count for nothing, like files that cannot be read.
 func (a *API) neededBy() map[string][]string {
 	blocks := check.Blocks(a.Proj.Dir, "")
 	if blocks == nil {
@@ -87,8 +88,9 @@ func (a *API) references(blocks *model.Blocks) map[string][]string {
 		name, _ := with[strings.ToLower(kind)].(string)
 		add(from, kind, name)
 	}
+	p, _ := model.LoadProject(a.Proj.Dir) // with errors it counts as far as it was read
 	connections := func(from string, steps check.Steps) {
-		steps.ConnectionNames(func(_, _, name string) { add(from, model.KindConnection, name) })
+		steps.ConnectionNamesIn(p, func(name string) { add(from, model.KindConnection, name) })
 	}
 	ofActions := func(from string, w *model.Workflow) {
 		connections(from, check.WorkflowSteps(w, actions))

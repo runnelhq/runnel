@@ -59,7 +59,7 @@ func Workflow(w *model.Workflow, diags model.Errors, c WorkflowCheck) (model.Err
 	diags = append(diags, w.CheckProgram(ActionProgramField(c.Registry))...)
 	diags = append(diags, w.CheckScript(ActionScriptField(c.Registry))...)
 	if c.Variables && c.Project != nil {
-		diags = append(diags, checkConnectionRefs(WorkflowSteps(w, c.Registry), c.Project)...)
+		diags = append(diags, checkConnectionRefs(WorkflowSteps(w, c.Registry), c.Project, c.Env, c.Params)...)
 	}
 	diags = append(diags, DeprecatedInWorkflow(w, c.Registry)...)
 	diags = append(diags, InternalInWorkflow(w, c.Registry)...)
@@ -83,8 +83,9 @@ func Workflow(w *model.Workflow, diags model.Errors, c WorkflowCheck) (model.Err
 // Pipeline checks a pipeline beyond its fields and graph, like before a run: the
 // types, configurations and fields of its transforms (ADR 0007) and its mappings (ADR
 // 0021), only if diags (the problems found so far) has no errors and registry is set.
+// env limits the check of connections named by variables to one environment (empty: all).
 // file is the pipeline file on disk, to find mappings calling it. The result is sorted.
-func Pipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registry, project *model.Project, file string) model.Errors {
+func Pipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registry, project *model.Project, env, file string) model.Errors {
 	var blocks *model.Blocks
 	if project != nil {
 		registry = WithPluginTransforms(registry, project.Dir) // transforms of plugins (S50a)
@@ -94,7 +95,7 @@ func Pipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registr
 	diags = append(diags, p.CheckSQL(TransformSQLField(registry))...)
 	diags = append(diags, p.CheckScript(TransformScriptField(registry))...)
 	if project != nil {
-		diags = append(diags, checkConnectionRefs(PipelineSteps(p, registry), project)...)
+		diags = append(diags, checkConnectionRefs(PipelineSteps(p, registry), project, env, nil)...)
 		if blocks == nil {
 			blocks = Blocks(project.Dir, "")
 		}

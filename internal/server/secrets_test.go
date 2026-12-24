@@ -321,6 +321,9 @@ func TestSecretsNeededBy(t *testing.T) {
 	} {
 		writeFile(t, filepath.Join(dir, "needs", name), text)
 	}
+	// A connection named by a variable counts with its value in each environment.
+	writeFile(t, filepath.Join(dir, "needs", "env.workflow.yaml"), head("Workflow")+step+"    type: db.execute\n    with: { connection: \"${DB}\", sql: SELECT 1 }\n"+link)
+	writeFile(t, filepath.Join(dir, "environments", "prod.environment.yaml"), "kind: Environment\napiVersion: runnel/v1\nvariables:\n  DB: erp\n")
 	neededBy := func() []string {
 		t.Helper()
 		for _, sec := range secretsOf(t, s).Secrets {
@@ -331,7 +334,7 @@ func TestSecretsNeededBy(t *testing.T) {
 		t.Fatal("erp-password is not listed")
 		return nil
 	}
-	want := []string{"needs/block.workflow.yaml", "needs/direct.workflow.yaml", "needs/outer.workflow.yaml", "needs/read.pipeline.yaml"}
+	want := []string{"needs/block.workflow.yaml", "needs/direct.workflow.yaml", "needs/env.workflow.yaml", "needs/outer.workflow.yaml", "needs/read.pipeline.yaml"}
 	if got := neededBy(); !slices.Equal(got, want) {
 		t.Errorf("neededBy %q, want %q", got, want)
 	}

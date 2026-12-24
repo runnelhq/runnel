@@ -86,6 +86,7 @@ der Datei. So gibt es genau eine Stelle für Unterschiede, und `validate` prüft
   definiert.
 - Namen mit `${…}` oder `{{ … }}` werden beim Lauf geprüft und bekommen bei `validate` eine Warnung, wie dynamische Ziele
   (ADR 0008, Nachtrag S25b).
+  Seit E57 prüft `validate` Namen aus Variablen je Environment, siehe Nachtrag 2026-12-24.
 - Der Baustein erhält die aufgelöste Connection: Variablen und Secrets sind ersetzt. Die Werte erscheinen nie im Log
   oder im Ergebnis.
 
@@ -1289,3 +1290,37 @@ Umsetzung entschieden ist. Der Maintainer hat den Treiber am 2026-12-22 zugelass
   `TIMESTAMP`.
 - **Tests:** gegen MySQL und MariaDB in der CI (Linux), wie bei PostgreSQL. Die Änderung am CI-Workflow gehört zu S153.
 - **ODBC** (S132) bleibt für Access und ältere Systeme vorgesehen, nicht mehr als Weg zu MySQL.
+
+## Nachtrag 2026-12-24 (E57, #919): Connection je Environment
+
+Abschnitt 2 regelt andere **Werte** je Environment in einer Connection. Braucht ein Environment einen anderen **Typ**,
+z. B. FTP im Test und SMB in der Produktion, gibt es zwei Connections, und eine Variable wählt den Namen:
+
+```yaml
+# environments/test.environment.yaml
+variables:
+  PARTNER: partner-ftp
+  PARTNER_IN: /in
+
+# environments/prod.environment.yaml
+variables:
+  PARTNER: partner-smb
+  PARTNER_IN: /import/in
+
+# im Workflow
+type: transfer.list
+with:
+  connection: ${PARTNER}
+  folder: ${PARTNER_IN}
+```
+
+Der Lauf konnte das schon. Neu ist die Prüfung in `validate` und im Editor:
+
+- Besteht der Name nur aus Variablen von Projekt und Environment, wird er **je Environment** aufgelöst und wie ein fester
+  Name geprüft: Die Connection existiert, ihr Typ passt. Die Meldung nennt das Environment. Mit `--environment` zählt nur
+  dieses.
+- Diese Meldungen sind **Warnungen**, auch wo ein fester Name ein Fehler wäre. Sonst wäre ein Workflow, der in den anderen
+  Environments läuft, ungültig, und Dateien, die `validate` in 1.0 annimmt, würden abgelehnt (ADR 0029). Der Lauf im
+  betroffenen Environment scheitert weiterhin mit klarer Meldung.
+- Namen mit `{{ … }}`, `${env:…}` oder Parametern sind weiterhin erst beim Lauf bekannt und bekommen die bisherige Warnung.
+- Der Reiter „Problems“ zählt fehlende Secrets aller so gewählten Connections mit.
