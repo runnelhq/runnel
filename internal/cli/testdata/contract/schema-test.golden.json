@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "description": "Type of the file",
+      "enum": [
+        "Test"
+      ]
+    },
+    "apiVersion": {
+      "type": "string",
+      "description": "Version of the file format",
+      "enum": [
+        "runnel/v1"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "description": "What the test checks"
+    },
+    "workflow": {
+      "type": "string",
+      "description": "Workflow to test, by name; a test runs either a workflow or a pipeline",
+      "examples": [
+        "import"
+      ]
+    },
+    "pipeline": {
+      "type": "string",
+      "description": "Pipeline to test, by name; a test runs either a workflow or a pipeline",
+      "examples": [
+        "count"
+      ]
+    },
+    "params": {
+      "type": "object",
+      "description": "Values for the parameters of the target, by name",
+      "additionalProperties": {}
+    },
+    "environment": {
+      "type": "string",
+      "description": "Environment of the run; empty: the default environment of the project",
+      "examples": [
+        "dev"
+      ]
+    },
+    "timeout": {
+      "type": "string",
+      "description": "Time after which the test fails, e.g. 30s or 5m",
+      "default": "5m"
+    },
+    "inputs": {
+      "type": "object",
+      "description": "Pipeline: test data instead of what a transform reads, by transform id",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "CSV file with a header line or JSON file with a list of objects, relative to the project folder"
+          },
+          "records": {
+            "type": "array",
+            "description": "Records written in the test file",
+            "items": {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          },
+          "path": {
+            "type": "string",
+            "description": "inputs only: file the source reads with its own settings instead of its path, relative to the project folder"
+          },
+          "order": {
+            "type": "string",
+            "description": "expect only: exact compares the records in their order, any regardless of it",
+            "enum": [
+              "exact",
+              "any"
+            ],
+            "default": "exact"
+          },
+          "tolerance": {
+            "type": "number",
+            "description": "expect only: largest difference between numbers that still counts as equal",
+            "default": 0
+          },
+          "ignore": {
+            "type": "array",
+            "description": "expect only: fields that are not compared",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "mocks": {
+      "type": "object",
+      "description": "Workflow: fixed results instead of running a step, by step id",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "output": {
+            "description": "Value the step gives as its output"
+          },
+          "error": {
+            "type": "string",
+            "description": "The step fails with this text"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "allowExternal": {
+      "type": "array",
+      "description": "Steps or transforms that really run although they reach outside (send, write, call)",
+      "items": {
+        "type": "string"
+      }
+    },
+    "expect": {
+      "type": "object",
+      "description": "Pipeline: expected records by transform id; workflow: status, outputs, ran and skipped",
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "Expected end of the run",
+          "enum": [
+            "success",
+            "failed"
+          ],
+          "default": "success"
+        },
+        "outputs": {
+          "type": "object",
+          "description": "Expected outputs of the workflow: a value or a condition {{ … }} with value",
+          "additionalProperties": {}
+        },
+        "ran": {
+          "type": "array",
+          "description": "Steps that must have run",
+          "items": {
+            "type": "string"
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "description": "Steps that must have been skipped",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "CSV file with a header line or JSON file with a list of objects, relative to the project folder"
+          },
+          "records": {
+            "type": "array",
+            "description": "Records written in the test file",
+            "items": {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          },
+          "path": {
+            "type": "string",
+            "description": "inputs only: file the source reads with its own settings instead of its path, relative to the project folder"
+          },
+          "order": {
+            "type": "string",
+            "description": "expect only: exact compares the records in their order, any regardless of it",
+            "enum": [
+              "exact",
+              "any"
+            ],
+            "default": "exact"
+          },
+          "tolerance": {
+            "type": "number",
+            "description": "expect only: largest difference between numbers that still counts as equal",
+            "default": 0
+          },
+          "ignore": {
+            "type": "array",
+            "description": "expect only: fields that are not compared",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "apiVersion"
+  ],
+  "additionalProperties": false
+}
