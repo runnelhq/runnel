@@ -78,6 +78,9 @@ func EditPipeline(name string, data []byte, edit PipelineEdit) ([]byte, error) {
 
 // pipelineDoc reads a pipeline for the line editor.
 func pipelineDoc(name string, text []byte) (*graphDoc, *model.Pipeline, error) {
+	if err := checkLineEnds(string(text)); err != nil {
+		return nil, nil, err
+	}
 	p, err := model.ReadPipeline(name, text)
 	if p == nil {
 		return nil, nil, err

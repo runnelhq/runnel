@@ -154,6 +154,9 @@ func workflowEdit(edit WorkflowEdit, links []model.Link) (*graphEdit, error) {
 // workflowDoc reads a workflow for the line editor. Field errors (e.g. an invalid
 // duration) do not prevent editing; they are fixed by editing.
 func workflowDoc(name string, text []byte) (*graphDoc, *model.Workflow, error) {
+	if err := checkLineEnds(string(text)); err != nil {
+		return nil, nil, err
+	}
 	w, err := model.ReadWorkflow(name, text)
 	if w == nil {
 		return nil, nil, err

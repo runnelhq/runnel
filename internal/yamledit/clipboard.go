@@ -236,6 +236,9 @@ func readClip(text, stepsKey, into string) (c *clipSteps, err error) {
 		return nil, fmt.Errorf("the pasted text is too large (more than %d bytes)", MaxPasteSize)
 	}
 	text = strings.ReplaceAll(text, "\r\n", "\n")
+	if err := checkLineEnds(text); err != nil {
+		return nil, err
+	}
 	body, perr := model.ParseYAML("clipboard", []byte(text))
 	if perr != nil {
 		return nil, errNoSteps

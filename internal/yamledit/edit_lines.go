@@ -1,6 +1,7 @@
 package yamledit
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strconv"
@@ -176,3 +177,13 @@ func nodeLines(n ast.Node) lineRange {
 
 func minLine(n ast.Node) int { return nodeLines(n).min }
 func maxLine(n ast.Node) int { return nodeLines(n).max }
+
+// checkLineEnds refuses a text (with LF line ends) that has single carriage returns: YAML
+// ends a line there, the lines counted here do not, so a change would meet the wrong ones.
+func checkLineEnds(text string) error {
+	before, _, found := strings.Cut(text, "\r")
+	if !found {
+		return nil
+	}
+	return fmt.Errorf("line %d ends with a single carriage return (CR); save the file with LF or CRLF line ends in a text editor first", strings.Count(before, "\n")+1)
+}

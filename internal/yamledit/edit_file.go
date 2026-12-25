@@ -97,6 +97,9 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 		eol = "\r\n"
 	}
 	text = strings.ReplaceAll(text, "\r\n", "\n")
+	if err := checkLineEnds(text); err != nil {
+		return nil, nil, err
+	}
 	body, err := model.ParseYAML(name, []byte(text))
 	if err != nil {
 		return nil, nil, err

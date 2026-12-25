@@ -39,6 +39,7 @@ func FuzzExtractSelection(f *testing.F) {
 	f.Add(extractSmall, "b")
 	f.Add(extractSmall, "a,b")
 	f.Add("kind: Workflow\napiVersion: runnel/v1\nactions:\n  - id: start\n    type: core.start\n  - id: x\n    type: core.log\n    with:\n      message: ${A}{{ params.B }}\n", "x")
+	f.Add("actions:\r[{id: a}]", "a")
 	f.Fuzz(func(t *testing.T, text, ids string) {
 		res, err := ExtractWorkflow("w.workflow.yaml", []byte(text), Extract{IDs: strings.Split(ids, ","), Name: "moved", Label: "Moved"})
 		if err != nil {
