@@ -37,6 +37,7 @@
 | [0033](0033-tests-workflows-pipelines.md) | Tests für Workflows und Pipelines | Angenommen |
 | [0034](0034-zusammengesetzte-bausteine.md) | Zusammengesetzte Bausteine (Actions und Transforms aus YAML, aus Projekt und Plugins) | Angenommen |
 | [0035](0035-trigger-nach-lauf.md) | Trigger nach einem anderen Lauf (`after`) | Angenommen |
+| [0036](0036-zustand-zwischen-laeufen.md) | Zustand zwischen Läufen (`core.get-state`, `core.set-state`) | Angenommen |
 
 ## Wann eine ADR?
 
