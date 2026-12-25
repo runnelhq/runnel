@@ -1,0 +1,74 @@
+{
+  "tests": [
+    {
+      "file": "tests/orders.test.yaml",
+      "name": "orders",
+      "target": {
+        "kind": "pipeline",
+        "name": "orders"
+      },
+      "status": "failed",
+      "durationMs": 120,
+      "error": "the pipeline failed: transform \"write\" failed",
+      "diffs": [
+        {
+          "transform": "write",
+          "row": 2,
+          "kind": "value",
+          "field": "amount",
+          "expected": 150,
+          "got": 151
+        }
+      ],
+      "diffCount": 3
+    },
+    {
+      "file": "tests/bad.test.yaml",
+      "status": "error",
+      "durationMs": 0,
+      "error": "1 problem in files",
+      "problems": [
+        {
+          "file": "tests/bad.test.yaml",
+          "line": 4,
+          "column": 3,
+          "path": "$.inputs.read",
+          "severity": "error",
+          "message": "pipeline \"orders\" has no transform \"read\""
+        }
+      ]
+    },
+    {
+      "file": "tests/large.test.yaml",
+      "name": "large",
+      "target": {
+        "kind": "pipeline",
+        "name": "orders"
+      },
+      "status": "failed",
+      "durationMs": 80,
+      "diffs": [
+        {
+          "transform": "write",
+          "row": 1,
+          "kind": "missing record",
+          "expected": {
+            "nr": 1
+          },
+          "got": null
+        }
+      ],
+      "diffCount": 1,
+      "updated": [
+        {
+          "transform": "write",
+          "file": "tests/data/large.csv"
+        }
+      ]
+    }
+  ],
+  "passed": 1,
+  "failed": 2,
+  "errors": 1,
+  "updated": 1
+}

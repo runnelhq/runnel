@@ -7,6 +7,14 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ## Unveröffentlicht
 
+## v1.1.0-rc.2 – 2026-12-25
+
+Zweiter Release Candidate für 1.1; fasst alles seit `v1.0.0` (2026-12-13) zusammen, auch `v1.1.0-alpha.1` bis
+`v1.1.0-alpha.6` und `v1.1.0-rc.1`, die keinen eigenen Abschnitt hatten. Neu gegenüber `v1.1.0-rc.1` sind die Connection
+je Environment (#919, #922), das Einfügen von Pfaden aus „Try it“ (#917) und zwei Korrekturen: der mögliche Absturz unter
+Windows bei ungültigem YAML (#799) und Dateien mit einzelnen Wagenrückläufen im Editor. Ab diesem Stand prüft der
+Vertragstest jede Änderung gegen diese Version (ADR 0029).
+
 ### Neu
 
 - **Connection je Environment im Editor wählen:** Das Feld „Connection“ bietet auch Variablen an, die je Environment eine

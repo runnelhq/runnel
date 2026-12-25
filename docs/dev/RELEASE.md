@@ -35,6 +35,7 @@ in `internal/cli/testdata/contract/`:
 | `cli-version.golden.json` | `runnel version --json` |
 | `cli-service-install.golden.json`, `cli-service-status.golden.json` | `runnel service install --json`, `runnel service status --json` |
 | `cli-secret-copy.golden.json` | `runnel secret copy --json` |
+| `cli-plugins.golden.json`, `cli-test.golden.json` | `runnel plugins --json`, `runnel test --json` (seit 1.1) |
 
 Die Dateien `cli-*` erzeugt `TestCLIOutputGoldens` (`internal/cli/contract_cli_test.go`) aus den Typen, die die
 Befehle ausgeben, mit einem Beispielwert in jedem Feld; `TestCLIOutputGoldensComplete` meldet ein neues Feld ohne Wert.

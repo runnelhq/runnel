@@ -1,0 +1,34 @@
+{
+  "plugins": [
+    {
+      "name": "graph",
+      "version": "1.2.0",
+      "namespace": "graph",
+      "program": "bin/graph.exe",
+      "status": "trusted",
+      "types": [
+        {
+          "type": "graph.send",
+          "kind": "action",
+          "description": "Sends a message"
+        }
+      ],
+      "error": "describe: timeout",
+      "composite": {
+        "types": [
+          "core.start",
+          "http.request",
+          "shell.run"
+        ],
+        "highlighted": [
+          "shell.run"
+        ],
+        "hosts": [
+          "graph.microsoft.com"
+        ],
+        "callerHosts": true,
+        "files": 2
+      }
+    }
+  ]
+}

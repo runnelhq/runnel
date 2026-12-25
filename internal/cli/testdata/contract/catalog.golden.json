@@ -16,14 +16,16 @@
             "description": "File or folder to pack, relative to the project folder or absolute; wildcards are allowed in the name, e.g. out/*.csv",
             "examples": [
               "out/*.csv"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "target": {
             "type": "string",
             "description": "Archive to write, e.g. archive/export.zip",
             "examples": [
               "archive/export.zip"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "format": {
             "type": "string",
@@ -53,6 +55,7 @@
         "additionalProperties": false
       },
       "example": "source: out/export\ntarget: archive/export.zip\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.path",
@@ -87,14 +90,16 @@
             "description": "Archive to unpack, relative to the project folder or absolute",
             "examples": [
               "inbox/delivery.zip"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "target": {
             "type": "string",
             "description": "Folder to unpack into; it is created if missing",
             "examples": [
               "inbox/delivery"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "format": {
             "type": "string",
@@ -142,6 +147,7 @@
         "additionalProperties": false
       },
       "example": "source: inbox/delivery.zip\ntarget: inbox/delivery\npattern: \"*.csv\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -306,6 +312,7 @@
         "additionalProperties": false
       },
       "example": "pipeline: customers\nparams:\n  BATCH: \"42\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.transforms",
@@ -364,6 +371,7 @@
         "additionalProperties": false
       },
       "example": "workflow: import-region\nparams:\n  REGION: north\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -391,7 +399,8 @@
           "file": {
             "type": "string",
             "description": "A .js file instead of script, relative to the project folder, e.g. scripts/total.js",
-            "format": "runnel-script"
+            "format": "runnel-script",
+            "x-runnel-path": true
           },
           "params": {
             "type": "object",
@@ -423,6 +432,80 @@
         "The console keeps at most 1,000 lines per call, each cut at 8 KiB.",
         "No access to files, network, processes or environment variables; require loads modules from scripts/ of the project only."
       ]
+    },
+    {
+      "type": "core.set",
+      "kind": "action",
+      "category": "general",
+      "label": "Set Values",
+      "description": "Names values for the following actions, each converted to its type",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "description": "Values to name, in order; the value of an entry may use the values above it, e.g. values.from",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name of the value, read as results.\u003cid\u003e.output.\u003cname\u003e (letters, digits and _)",
+                  "examples": [
+                    "from"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Type the value is converted to",
+                  "enum": [
+                    "string",
+                    "int",
+                    "decimal",
+                    "float",
+                    "bool",
+                    "date",
+                    "datetime",
+                    "json"
+                  ],
+                  "default": "string"
+                },
+                "description": {
+                  "type": "string",
+                  "description": "What the value means"
+                },
+                "value": {
+                  "type": "string",
+                  "description": "The value: text with ${…} and {{ … }}, evaluated once; may use the values above, e.g. {{ addDays(values.from, 30) }}",
+                  "examples": [
+                    "{{ today() }}"
+                  ],
+                  "x-runnel-expressions": true
+                }
+              },
+              "required": [
+                "name",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "example": "values:\n  - name: from\n    type: date\n    value: \"{{ addMonths(today(), -1) }}\"\n  - name: file\n    value: \"out/report-{{ formatDate(values.from, 'yyyy-MM') }}.xlsx\"\n",
+      "outputs": [
+        {
+          "name": "output.\u003cvalues[].name\u003e",
+          "type": "any",
+          "description": "Each value by its name, converted to its type"
+        }
+      ],
+      "errors": "Fails when a value cannot be evaluated or converted to its type; the values after it are not evaluated."
     },
     {
       "type": "core.start",
@@ -536,6 +619,7 @@
         "additionalProperties": false
       },
       "example": "connection: app-db\nsql: DELETE FROM orders WHERE created \u003c @before\nparams:\n  before: ${CUTOFF_DATE}\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.rowsAffected",
@@ -605,6 +689,7 @@
         "additionalProperties": false
       },
       "example": "connection: app-db\nsql: SELECT COUNT(*) AS open FROM orders WHERE status = @status\nparams:\n  status: open\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.rows",
@@ -648,14 +733,16 @@
             "description": "File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv",
             "examples": [
               "C:\\in\\*.csv"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "target": {
             "type": "string",
             "description": "Target folder, relative to the project folder or absolute; for a single file also a new file name",
             "examples": [
               "D:\\archive"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "ifExists": {
             "type": "string",
@@ -675,6 +762,7 @@
         "additionalProperties": false
       },
       "example": "source: inbox/*.csv\ntarget: archive/\nifExists: replace\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -699,7 +787,8 @@
             "description": "File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.tmp",
             "examples": [
               "C:\\work\\*.tmp"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "recursive": {
             "type": "boolean",
@@ -722,6 +811,7 @@
         "additionalProperties": false
       },
       "example": "path: out/*.tmp\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -746,7 +836,8 @@
             "description": "File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv",
             "examples": [
               "C:\\in\\*.csv"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "include": {
             "type": "string",
@@ -765,6 +856,7 @@
         "additionalProperties": false
       },
       "example": "path: inbox/orders-*.csv\ninclude: files\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -789,7 +881,8 @@
             "description": "Folder to list, relative to the project folder or absolute",
             "examples": [
               "C:\\in"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "pattern": {
             "type": "string",
@@ -818,6 +911,7 @@
         "additionalProperties": false
       },
       "example": "folder: inbox\npattern: \"*.csv\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output[].path",
@@ -865,7 +959,8 @@
             "description": "Folder to create, relative to the project folder or absolute",
             "examples": [
               "D:\\archive\\2026"
-            ]
+            ],
+            "x-runnel-path": true
           }
         },
         "required": [
@@ -874,6 +969,7 @@
         "additionalProperties": false
       },
       "example": "path: \"archive/{{ formatDate(today(), 'yyyy-MM-dd') }}\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -898,14 +994,16 @@
             "description": "File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv",
             "examples": [
               "C:\\in\\*.csv"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "target": {
             "type": "string",
             "description": "Target folder, relative to the project folder or absolute; for a single file also a new file name",
             "examples": [
               "D:\\archive"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "ifExists": {
             "type": "string",
@@ -925,6 +1023,7 @@
         "additionalProperties": false
       },
       "example": "source: inbox/orders.csv\ntarget: done/\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -949,7 +1048,8 @@
             "description": "File to read, relative to the project folder or absolute",
             "examples": [
               "config/settings.json"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "format": {
             "type": "string",
@@ -993,6 +1093,7 @@
         "additionalProperties": false
       },
       "example": "path: config/customers.json\nformat: json\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.content",
@@ -1045,7 +1146,8 @@
             "description": "File to wait for, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv",
             "examples": [
               "C:\\in\\*.csv"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "interval": {
             "type": "string",
@@ -1074,6 +1176,7 @@
         "additionalProperties": false
       },
       "example": "path: inbox/*.csv\nmaxWait: 30m\nstableFor: 10s\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -1101,7 +1204,8 @@
             "description": "File to write, relative to the project folder or absolute; missing folders are created",
             "examples": [
               "out/status.txt"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "content": {
             "description": "What to write: a text, or with format: json any value, e.g. {{ results.query.output.rows }}"
@@ -1153,6 +1257,7 @@
         "additionalProperties": false
       },
       "example": "path: out/status.json\nformat: json\ncontent: \"{{ {'run': run.id, 'ok': true} }}\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.path",
@@ -1192,18 +1297,19 @@
           },
           "connection": {
             "type": "string",
-            "description": "Connection of the API (the name of a file \u003cname\u003e.connection.yaml) with base address and sign-in; empty: url is a full address",
+            "description": "Connection of the API (the name of a file \u003cname\u003e.connection.yaml) with base address and sign-in: http, or m365 for Microsoft Graph; empty: url is a full address",
             "format": "runnel-connection",
             "examples": [
               "shop-api"
             ],
             "x-runnel-connection": [
-              "http"
+              "http",
+              "m365"
             ]
           },
           "url": {
             "type": "string",
-            "description": "Address with http:// or https://, e.g. https://api.example.com/orders; with connection relative to its baseUrl, e.g. orders",
+            "description": "Address with http:// or https://, e.g. https://api.example.com/orders; with connection relative to its baseUrl, e.g. orders; with an m365 connection only relative to Microsoft Graph, e.g. sites/contoso.sharepoint.com:/sites/finance:/drives",
             "examples": [
               "https://api.example.com/orders"
             ]
@@ -1246,7 +1352,8 @@
             "description": "Saves a successful answer (status 2xx) as a file instead of reading it, e.g. a ZIP or PDF; relative to the project folder or absolute. Written to a temporary file first, so no half file remains; output: path and size instead of body",
             "examples": [
               "inbox/export.zip"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "ifExists": {
             "type": "string",
@@ -1369,6 +1476,7 @@
         "additionalProperties": false
       },
       "example": "connection: shop-api\nurl: orders\nquery:\n  status: open\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.status",
@@ -1416,7 +1524,7 @@
           "description": "With saveTo and ifExists: skip, true if the file existed and nothing was requested"
         }
       ],
-      "errors": "Fails on status 400 and above (unless failOnError: false; the message shows the beginning of the answer), when there is no answer within timeout, the answer is larger than maxSize, the API asks to wait longer than retryAfter.maxWait, or paginate exceeds its limits or leads to another host. With saveTo and ifExists: fail, fails before the request when the file exists; a failed download leaves no file.",
+      "errors": "Fails on status 400 and above (unless failOnError: false; the message shows the beginning of the answer), when there is no answer within timeout, the answer is larger than maxSize, the API asks to wait longer than retryAfter.maxWait, or paginate exceeds its limits or leads to another host. With an m365 connection, fails when url is a full address or the token request is refused. With saveTo and ifExists: fail, fails before the request when the file exists; a failed download leaves no file.",
       "limits": [
         "timeout limits each request (default 60s; with paginate per page); the timeout of the action limits all together.",
         "maxSize limits the answer (default 10MB, per page with paginate) or with saveTo the file (default 1GB).",
@@ -1456,6 +1564,7 @@
         "additionalProperties": false
       },
       "example": "status: 404\nbody:\n  error: \"customer {{ params.KDNR }} not found\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.sent",
@@ -1478,20 +1587,21 @@
       "kind": "action",
       "category": "network",
       "label": "Send Mail",
-      "description": "Sends a mail through a mail server, with text or HTML and attachments",
+      "description": "Sends a mail through a mail server (smtp) or Microsoft 365 (m365), with text or HTML and attachments",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "connection": {
             "type": "string",
-            "description": "Connection of the mail server (the name of a file \u003cname\u003e.connection.yaml)",
+            "description": "Connection of the mail server (the name of a file \u003cname\u003e.connection.yaml): smtp, or m365 to send through Microsoft Graph",
             "format": "runnel-connection",
             "examples": [
               "mail"
             ],
             "x-runnel-connection": [
-              "smtp"
+              "smtp",
+              "m365"
             ]
           },
           "from": {
@@ -1549,7 +1659,8 @@
             "description": "Files to attach, relative to the project folder; at most 25 MB together",
             "items": {
               "type": "string"
-            }
+            },
+            "x-runnel-path": true
           }
         },
         "required": [
@@ -1559,6 +1670,7 @@
         "additionalProperties": false
       },
       "example": "connection: mail\nto: ${ADMIN_MAIL}\nsubject: \"Import failed: {{ run.id }}\"\nbody: \"{{ run.lastError }}\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.messageId",
@@ -1576,10 +1688,11 @@
           "description": "Size of the mail in bytes"
         }
       ],
-      "errors": "Fails when the mail has no sender or recipient, an address or attachment is invalid, the attachments are too large, the server cannot be reached within the timeout of the connection, refuses the sign-in or a recipient, or accepts no mail of this size.",
+      "errors": "Fails when the mail has no sender or recipient, an address or attachment is invalid, the attachments are too large, the server cannot be reached within the timeout of the connection, refuses the sign-in or a recipient, or accepts no mail of this size. With m365 also when the application may not send from the mailbox of the sender (Mail.Send); a timeout or a broken connection is not repeated, as the mail may have been sent. Use smtp for larger mails or a server outside Microsoft, m365 when SMTP AUTH is turned off in the tenant.",
       "limits": [
         "Attachments may be at most 25 MB together.",
-        "The timeout of the connection limits connecting and sending (default 1m)."
+        "With an m365 connection the whole mail may be at most 3 MB (Microsoft Graph takes 4 MB per request).",
+        "The timeout of the connection limits connecting and sending (smtp: default 1m, m365: default 15s)."
       ]
     },
     {
@@ -1600,7 +1713,8 @@
           "file": {
             "type": "string",
             "description": "A script file instead of script, relative to the project folder, e.g. scripts/cleanup.ps1",
-            "format": "runnel-script"
+            "format": "runnel-script",
+            "x-runnel-path": true
           },
           "params": {
             "type": "object",
@@ -1628,7 +1742,8 @@
           },
           "workdir": {
             "type": "string",
-            "description": "Working folder, relative to the project folder; empty: the project folder"
+            "description": "Working folder, relative to the project folder; empty: the project folder",
+            "x-runnel-path": true
           },
           "env": {
             "type": "object",
@@ -1654,6 +1769,7 @@
         "additionalProperties": false
       },
       "example": "script: |\n  param([string]$Folder)\n  Get-ChildItem $Folder | Select-Object Name, Length | ConvertTo-Json\nparams:\n  Folder: data\nformat: json\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.exitCode",
@@ -1726,7 +1842,8 @@
           },
           "workdir": {
             "type": "string",
-            "description": "Working folder, relative to the project folder; empty: the project folder"
+            "description": "Working folder, relative to the project folder; empty: the project folder",
+            "x-runnel-path": true
           },
           "env": {
             "type": "object",
@@ -1779,6 +1896,7 @@
         "additionalProperties": false
       },
       "example": "program: robocopy\nargs: [ data/out, \"\\\\\\\\server\\\\share\\\\in\", \"*.csv\", /MIR ]\nokCodes: [ 0, 1, 2, 3 ]\ntimeout: 10m\n",
+      "external": true,
       "outputs": [
         {
           "name": "output.exitCode",
@@ -1822,7 +1940,7 @@
       "kind": "action",
       "category": "network",
       "label": "Delete Files on Server",
-      "description": "Deletes files or folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the deleted paths",
+      "description": "Deletes files or folders on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the deleted paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1838,7 +1956,10 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb",
+              "s3",
+              "webdav"
             ]
           },
           "path": {
@@ -1876,6 +1997,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\npath: /outgoing/*.csv\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -1894,7 +2016,7 @@
       "kind": "action",
       "category": "network",
       "label": "Download Files",
-      "description": "Downloads files or folders from a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the downloaded files",
+      "description": "Downloads files or folders from a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the downloaded files",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1910,7 +2032,10 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb",
+              "s3",
+              "webdav"
             ]
           },
           "source": {
@@ -1925,7 +2050,8 @@
             "description": "Local folder, relative to the project folder or absolute; for a single file also a new file name",
             "examples": [
               "inbox/"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "ifExists": {
             "type": "string",
@@ -1957,6 +2083,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\nsource: /outgoing/*.csv\ntarget: inbox/\nifExists: replace\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -1975,7 +2102,7 @@
       "kind": "action",
       "category": "network",
       "label": "File Exists on Server",
-      "description": "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths",
+      "description": "Checks whether files or folders exist on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the matching paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1991,7 +2118,10 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb",
+              "s3",
+              "webdav"
             ]
           },
           "path": {
@@ -2025,6 +2155,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\npath: /outgoing/orders-*.csv\ninclude: files\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -2043,7 +2174,7 @@
       "kind": "action",
       "category": "network",
       "label": "List Files on Server",
-      "description": "Lists the files of a folder on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
+      "description": "Lists the files of a folder on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: path, name, size, modified and folder of each entry",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2059,7 +2190,10 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb",
+              "s3",
+              "webdav"
             ]
           },
           "folder": {
@@ -2103,6 +2237,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\nfolder: /outgoing\npattern: \"*.csv\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output[].path",
@@ -2141,7 +2276,7 @@
       "kind": "action",
       "category": "network",
       "label": "Create Folder on Server",
-      "description": "Creates a folder with its parent folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the path",
+      "description": "Creates a folder with its parent folders on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the path",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2157,7 +2292,10 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb",
+              "s3",
+              "webdav"
             ]
           },
           "path": {
@@ -2181,6 +2319,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\npath: \"/outgoing/archive/{{ formatDate(today(), 'yyyy-MM-dd') }}\"\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -2198,7 +2337,7 @@
       "kind": "action",
       "category": "network",
       "label": "Move Files on Server",
-      "description": "Moves or renames files or folders on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the new paths",
+      "description": "Moves or renames files or folders on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the new paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2214,7 +2353,10 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb",
+              "s3",
+              "webdav"
             ]
           },
           "source": {
@@ -2256,6 +2398,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\nsource: /outgoing/*.csv\ntarget: /outgoing/archive/\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -2274,7 +2417,7 @@
       "kind": "action",
       "category": "network",
       "label": "Upload Files",
-      "description": "Uploads files or folders to a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the uploaded files",
+      "description": "Uploads files or folders to a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the uploaded files",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2290,7 +2433,10 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb",
+              "s3",
+              "webdav"
             ]
           },
           "source": {
@@ -2298,7 +2444,8 @@
             "description": "Local file or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv",
             "examples": [
               "outbox/*.csv"
-            ]
+            ],
+            "x-runnel-path": true
           },
           "target": {
             "type": "string",
@@ -2332,6 +2479,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\nsource: outbox/*.csv\ntarget: /incoming/\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -2349,7 +2497,7 @@
       "kind": "action",
       "category": "network",
       "label": "Wait for File on Server",
-      "description": "Waits until files exist on a server (SFTP, FTPS, FTP, SharePoint or OneDrive); output: the matching paths",
+      "description": "Waits until files exist on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the matching paths",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2365,7 +2513,10 @@
               "sftp",
               "ftps",
               "ftp",
-              "m365"
+              "m365",
+              "smb",
+              "s3",
+              "webdav"
             ]
           },
           "path": {
@@ -2409,6 +2560,7 @@
         "additionalProperties": false
       },
       "example": "connection: partner-sftp\npath: /outgoing/*.csv\ninterval: 1m\nmaxWait: 2h\nstableFor: 30s\n",
+      "external": true,
       "outputs": [
         {
           "name": "output",
@@ -2700,14 +2852,14 @@
       "type": "core.from-result",
       "kind": "transform",
       "category": "execution",
-      "label": "Records from Workflow",
-      "description": "Passes on the records the calling workflow gave to the pipeline (rows)",
+      "label": "Records from Caller",
+      "description": "Passes on the records the caller gave to the pipeline: a workflow, a mapping, an executor or an http trigger",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "additionalProperties": false
       },
-      "records": "Passes on the records given to the run (rows of core.run-pipeline, the JSON list of a request to an http trigger), their fields in the order of their names; none when the pipeline is started on its own.",
+      "records": "Passes on the records given to the run: from a workflow (records of core.run-pipeline) and an http trigger (the JSON list of the request) their fields in the order of their names, from a mapping (the transform core.run-pipeline) the records as they arrive there, from core.pipeline-executor the record of the run; none when the pipeline is started on its own.",
       "errors": "Never fails while the pipeline runs."
     },
     {
@@ -3079,6 +3231,243 @@
       "errors": "Stops the pipeline when an input is not sorted by the keys in ascending order, or when keys cannot be compared (e.g. text with a number).",
       "limits": [
         "Holds only the records of one key of each input in memory, so the inputs may be of any size."
+      ]
+    },
+    {
+      "type": "core.pipeline-executor",
+      "kind": "transform",
+      "category": "execution",
+      "label": "Pipeline Executor",
+      "description": "Runs a pipeline of the project once per record or group, with parameters from the record",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pipeline": {
+            "type": "string",
+            "description": "Pipeline to run per record, by name (its file name without .pipeline.yaml); it needs exactly one core.from-result",
+            "examples": [
+              "customer-orders"
+            ]
+          },
+          "params": {
+            "type": "object",
+            "description": "Values for the parameters of the pipeline, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}",
+            "additionalProperties": {}
+          },
+          "rows": {
+            "type": "string",
+            "description": "Transform for the records that reach core.to-result of the pipeline; a data link must lead there. The other data links get the records unchanged",
+            "format": "runnel-target",
+            "examples": [
+              "orders"
+            ]
+          },
+          "results": {
+            "type": "string",
+            "description": "Transform for one record per run: runId, status, rows, durationMs, error and the parameters; a data link must lead there",
+            "format": "runnel-target",
+            "examples": [
+              "runs"
+            ]
+          },
+          "groupBy": {
+            "type": "string",
+            "description": "none: a run per record; size: a run per groupSize records; field: a run per records in a row with the same value of groupField",
+            "enum": [
+              "none",
+              "size",
+              "field"
+            ],
+            "default": "none"
+          },
+          "groupSize": {
+            "type": "string",
+            "description": "Records per run with groupBy: size, e.g. 100 or ${SIZE}",
+            "examples": [
+              "100"
+            ]
+          },
+          "groupField": {
+            "type": "string",
+            "description": "Field whose value forms the groups with groupBy: field; sort by it first, as only records in a row form a group",
+            "format": "runnel-field",
+            "examples": [
+              "kdnr"
+            ]
+          },
+          "input": {
+            "type": "array",
+            "description": "Fields to rename for the pipeline: name in the incoming records, as in the pipeline; others stay as they are",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name of the field",
+                  "format": "runnel-field",
+                  "examples": [
+                    "kdStrasse"
+                  ]
+                },
+                "as": {
+                  "type": "string",
+                  "description": "New name of the field",
+                  "format": "runnel-new-field",
+                  "examples": [
+                    "street"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "as"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "output": {
+            "type": "array",
+            "description": "Fields to rename in the records for rows: name at core.to-result, as here; others stay as they are",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name of the field",
+                  "format": "runnel-field",
+                  "examples": [
+                    "kdStrasse"
+                  ]
+                },
+                "as": {
+                  "type": "string",
+                  "description": "New name of the field",
+                  "format": "runnel-new-field",
+                  "examples": [
+                    "street"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "as"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "pipeline"
+        ],
+        "additionalProperties": false
+      },
+      "example": "pipeline: customer-orders\nparams:\n  KDNR: \"{{ record.kdnr }}\"\nrows: orders\nresults: runs\n",
+      "recordErrors": true,
+      "parallel": true,
+      "external": true,
+      "records": "Runs the pipeline once for each record, or with groupBy once for each group of records (size: groupSize records; field: records in a row with the same value of groupField), which it receives at core.from-result; params see the first record of the group. The records that reach its core.to-result go to the transform of rows, one record per run (runId, status, rows, durationMs, error and the parameters) to that of results; the other data links get the records unchanged once their run has succeeded. Fields listed in input and output get their new name in their place.",
+      "errors": "The records of a run that fails (parameters not valid, the pipeline stops with an error) go to the error link; without one, the pipeline stops. Records the pipeline already passed to rows stay there.",
+      "limits": [
+        "copies runs that many pipelines at once; each copy forms its own groups.",
+        "A group holds at most 100,000 records in memory until its run ends; groupSize is at most that.",
+        "Pipelines run within each other at most 10 levels deep."
+      ]
+    },
+    {
+      "type": "core.run-pipeline",
+      "kind": "transform",
+      "category": "execution",
+      "label": "Run Pipeline",
+      "description": "Runs a pipeline of the project as part of this one; the records stream through it",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pipeline": {
+            "type": "string",
+            "description": "Pipeline to run, by name (its file name without .pipeline.yaml); it needs exactly one core.from-result",
+            "examples": [
+              "clean-addresses"
+            ]
+          },
+          "params": {
+            "type": "object",
+            "description": "Values for the parameters of the pipeline, by name; ${…} is resolved, {{ … }} is not",
+            "additionalProperties": {}
+          },
+          "input": {
+            "type": "array",
+            "description": "Fields to rename for the pipeline: name in the incoming records, as in the pipeline; others stay as they are",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name of the field",
+                  "format": "runnel-field",
+                  "examples": [
+                    "kdStrasse"
+                  ]
+                },
+                "as": {
+                  "type": "string",
+                  "description": "New name of the field",
+                  "format": "runnel-new-field",
+                  "examples": [
+                    "street"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "as"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "output": {
+            "type": "array",
+            "description": "Fields to rename after the pipeline: name at its core.to-result, as in the outgoing records; others stay as they are",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name of the field",
+                  "format": "runnel-field",
+                  "examples": [
+                    "kdStrasse"
+                  ]
+                },
+                "as": {
+                  "type": "string",
+                  "description": "New name of the field",
+                  "format": "runnel-new-field",
+                  "examples": [
+                    "street"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "as"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "pipeline"
+        ],
+        "additionalProperties": false
+      },
+      "example": "pipeline: clean-addresses\ninput:\n  - { name: kdStrasse, as: street }\noutput:\n  - { name: street, as: kdStrasse }\n",
+      "external": true,
+      "records": "Passes each record to core.from-result of the pipeline and passes on what reaches its core.to-result; without core.to-result it passes on nothing. Fields listed in input and output get their new name in their place, all others stay as they are.",
+      "errors": "Fails when the pipeline cannot be started (unknown name, parameter not declared or invalid, not exactly one core.from-result, calls itself) or stops with an error. Records on error links of the pipeline stay there.",
+      "limits": [
+        "Pipelines run as mappings within each other at most 10 levels deep."
       ]
     },
     {
@@ -3616,8 +4005,8 @@
       "type": "core.to-result",
       "kind": "transform",
       "category": "execution",
-      "label": "Records to Workflow",
-      "description": "Returns the records to the calling workflow (output.records) and passes them on",
+      "label": "Records to Caller",
+      "description": "Returns the records to the caller of the pipeline, a workflow, a mapping or an executor, and passes them on",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3631,10 +4020,91 @@
         "additionalProperties": false
       },
       "example": "maxRecords: 1000\n",
-      "records": "Passes all records on unchanged and adds them to the result of the pipeline: core.run-pipeline returns them as output.records.",
-      "errors": "Stops the pipeline when there are more records than maxRecords, or maxRecords is not a whole number of 1 or more.",
+      "records": "Passes all records on unchanged and returns them to the caller: core.run-pipeline in a workflow as output.records, a mapping (the transform core.run-pipeline) to its outgoing links.",
+      "errors": "Stops the pipeline when there are more records than maxRecords for a workflow, or maxRecords is not a whole number of 1 or more.",
       "limits": [
-        "maxRecords limits the records held in memory for the result (default 100,000)."
+        "maxRecords limits the records held in memory for a workflow (default 100,000); a mapping holds none and has no limit."
+      ]
+    },
+    {
+      "type": "core.workflow-executor",
+      "kind": "transform",
+      "category": "execution",
+      "label": "Workflow Executor",
+      "description": "Runs a workflow of the project once per record or group, with parameters from the record",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "workflow": {
+            "type": "string",
+            "description": "Workflow to run per record, by name (its file name without .workflow.yaml)",
+            "examples": [
+              "send-invoice"
+            ]
+          },
+          "params": {
+            "type": "object",
+            "description": "Values for the parameters of the workflow, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}",
+            "additionalProperties": {}
+          },
+          "outputs": {
+            "type": "string",
+            "description": "Transform for one record per run that succeeded, with the outputs of the workflow as fields; a data link must lead there. The other data links get the records unchanged",
+            "format": "runnel-target",
+            "examples": [
+              "sent"
+            ]
+          },
+          "results": {
+            "type": "string",
+            "description": "Transform for one record per run: runId, status, durationMs, error and the parameters; a data link must lead there",
+            "format": "runnel-target",
+            "examples": [
+              "runs"
+            ]
+          },
+          "groupBy": {
+            "type": "string",
+            "description": "none: a run per record; size: a run per groupSize records; field: a run per records in a row with the same value of groupField",
+            "enum": [
+              "none",
+              "size",
+              "field"
+            ],
+            "default": "none"
+          },
+          "groupSize": {
+            "type": "string",
+            "description": "Records per run with groupBy: size, e.g. 100 or ${SIZE}",
+            "examples": [
+              "100"
+            ]
+          },
+          "groupField": {
+            "type": "string",
+            "description": "Field whose value forms the groups with groupBy: field; sort by it first, as only records in a row form a group",
+            "format": "runnel-field",
+            "examples": [
+              "kdnr"
+            ]
+          }
+        },
+        "required": [
+          "workflow"
+        ],
+        "additionalProperties": false
+      },
+      "example": "workflow: send-invoice\nparams:\n  KDNR: \"{{ record.kdnr }}\"\noutputs: sent\nresults: runs\n",
+      "recordErrors": true,
+      "parallel": true,
+      "external": true,
+      "records": "Runs the workflow once for each record, or with groupBy once for each group of records (size: groupSize records; field: records in a row with the same value of groupField); params see the first record of the group, the workflow gets no records. The outputs of a run that succeeded go as one record to the transform of outputs, with a field per output of the workflow; one record per run (runId, status, durationMs, error and the parameters) goes to that of results; the other data links get the records unchanged once their run has succeeded.",
+      "errors": "The records of a run that fails (parameters not valid, the workflow fails or cannot be started) go to the error link; without one, the pipeline stops.",
+      "limits": [
+        "copies runs that many workflows at once; each copy forms its own groups.",
+        "A group holds at most 100,000 records in memory until its run ends; groupSize is at most that.",
+        "Workflows and pipelines run within each other at most 10 levels deep."
       ]
     },
     {
@@ -3735,6 +4205,8 @@
       "example": "path: data/orders.csv\ndelimiter: \";\"\nfields:\n  - { name: Nr, type: int }\n  - { name: Betrag, type: decimal, format: \"#.##0,00\" }\n",
       "recordErrors": true,
       "detectFields": true,
+      "external": true,
+      "fileSource": true,
       "outputs": [
         {
           "name": "\u003cfields[].name\u003e",
@@ -3842,6 +4314,7 @@
       },
       "example": "path: out/orders.csv\nfields:\n  - { name: Datum, format: dd.MM.yyyy }\n  - { name: Betrag, format: \"#.##0,00\" }\n",
       "recordErrors": true,
+      "external": true,
       "records": "Passes every written record on unchanged to all data links.",
       "errors": "A record with a value that cannot be written in its format or encoding goes to the error link and is not written; without one, the pipeline stops. With ifExists: fail, an existing file stops the pipeline before anything is written. Except with ifExists: append, the file is written to a temporary file first and replaces an existing one only once all records are written, so a failure leaves the old file."
     },
@@ -3973,6 +4446,7 @@
       "example": "connection: app-db\ntable: customers\nkeys:\n  - { field: customerId, column: id }\nreturn:\n  - { column: name, as: customerName }\n",
       "recordErrors": true,
       "parallel": true,
+      "external": true,
       "outputs": [
         {
           "name": "\u003creturn[].as\u003e",
@@ -4038,6 +4512,7 @@
         "additionalProperties": false
       },
       "example": "connection: app-db\nsql: SELECT id, name, amount FROM orders WHERE status = @status\nparams:\n  status: open\n",
+      "external": true,
       "records": "Creates one record per row of the query, one field per column in their order with the type the database returns, and passes it to all data links; it has no incoming links.",
       "errors": "Stops the pipeline when the connection cannot be opened, a parameter @name has no value, the database rejects the query, a column name appears twice, or reading all rows takes longer than timeout.",
       "limits": [
@@ -4102,6 +4577,7 @@
       },
       "example": "connection: app-db\ntable: orders\nfields: [id, customer, amount]\ncommitSize: 1000\n",
       "recordErrors": true,
+      "external": true,
       "records": "Passes every written record on unchanged to all data links, once its transaction is committed.",
       "errors": "When a transaction fails, its rows are written again one by one with an error link, so that only the failing records go there; without one, the pipeline stops and the transactions committed before stay.",
       "limits": [
@@ -4183,6 +4659,7 @@
       },
       "example": "connection: app-db\ntable: customers\nkeys: [id]\nfields: [id, name, email]\n",
       "recordErrors": true,
+      "external": true,
       "records": "Passes every written record on unchanged to all data links, once its transaction is committed.",
       "errors": "When a transaction fails, its rows are written again one by one with an error link, so that only the failing records go there; without one, the pipeline stops and the transactions committed before stay.",
       "limits": [
@@ -4292,6 +4769,8 @@
       "example": "path: data/orders.xlsx\nsheet: Orders\nrange: A3\nfields:\n  - { name: Nr, type: int }\n  - { name: Date, type: date }\n  - { name: Amount, type: decimal }\n",
       "recordErrors": true,
       "detectFields": true,
+      "external": true,
+      "fileSource": true,
       "outputs": [
         {
           "name": "\u003cfields[].name\u003e",
@@ -4395,6 +4874,7 @@
       },
       "example": "path: out/orders.xlsx\nsheet: Orders\nfields:\n  - { name: Nr }\n  - { name: Amount, format: \"#.##0,00\" }\n  - { name: Date, format: dd.MM.yyyy }\n  - { name: Share, excelFormat: 0.0% }\n",
       "recordErrors": true,
+      "external": true,
       "records": "Passes every written record on unchanged to all data links.",
       "errors": "A record with a value Excel cannot hold (more than 32,767 characters in a cell, a date before 1900, NaN) goes to the error link and is not written; without one, the pipeline stops. More than 1,048,576 rows, more than 16,384 columns and an existing workbook with ifExists: fail stop the pipeline. With replace, the workbook is written to a temporary file first.",
       "limits": [
@@ -4445,6 +4925,7 @@
         "additionalProperties": false
       },
       "example": "folder: inbox\npattern: \"*.csv\"\nrecursive: true\n",
+      "external": true,
       "outputs": [
         {
           "name": "path",
@@ -4524,6 +5005,7 @@
         "additionalProperties": false
       },
       "example": "status: 200\nsingle: true\n",
+      "external": true,
       "records": "Passes all records on unchanged to all data links. Once its input has ended, it answers the waiting caller with them as a JSON list (with single, the first record), if it received any; with whenEmpty also without, as a fallback.",
       "errors": "Stops the pipeline when there are more records than maxRecords or the status is invalid. Without a waiting caller, or when the caller has been answered already, it sends nothing.",
       "limits": [
@@ -4630,6 +5112,8 @@
       "example": "path: data/orders.json\nrecords: data.items\nfields:\n  - { name: id, type: int }\n  - { name: city, from: address.city }\n",
       "recordErrors": true,
       "detectFields": true,
+      "external": true,
+      "fileSource": true,
       "outputs": [
         {
           "name": "\u003cfields[].name\u003e",
@@ -4723,6 +5207,7 @@
       },
       "example": "path: out/orders.json\nfields:\n  - { name: id }\n  - { name: day, format: dd.MM.yyyy }\n",
       "recordErrors": true,
+      "external": true,
       "records": "Passes every written record on unchanged to all data links.",
       "errors": "A record with a value that cannot be written (e.g. in its format) goes to the error link and is not written; without one, the pipeline stops. With ifExists: fail, an existing file stops the pipeline. The file is written to a temporary file first and replaces an existing one only once all records are written, so a failure leaves the old file."
     },
@@ -4808,6 +5293,8 @@
       "example": "path: data/orders.xml\nrecords: orders/order\nfields:\n  - { name: id, from: \"@id\", type: int }\n  - { name: customer, from: customer/name }\n  - { name: amount, type: decimal }\n",
       "recordErrors": true,
       "detectFields": true,
+      "external": true,
+      "fileSource": true,
       "outputs": [
         {
           "name": "\u003cfields[].name\u003e",
@@ -4914,6 +5401,7 @@
       },
       "example": "path: out/orders.xml\nroot: orders\nrecord: order\nfields:\n  - { name: id, as: \"@id\" }\n  - { name: customer, as: customer/name }\n  - { name: amount }\n",
       "recordErrors": true,
+      "external": true,
       "records": "Passes every written record on unchanged to all data links.",
       "errors": "A record with an invalid element or attribute name, a control character or a doubled attribute goes to the error link and is not written; without one, the pipeline stops. With ifExists: fail, an existing file stops the pipeline. The file is written to a temporary file first and replaces an existing one only once all records are written, so a failure leaves the old file."
     }
@@ -4925,6 +5413,8 @@
       "description": "A server for file transfer over FTP without encryption; only with insecure: true",
       "category": "network",
       "icon": "server",
+      "group": "files",
+      "note": "without encryption",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4989,6 +5479,8 @@
       "description": "A server for file transfer over FTP with TLS",
       "category": "network",
       "icon": "server",
+      "group": "files",
+      "note": "FTP with TLS",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5073,6 +5565,8 @@
       "description": "An HTTP API with its base address and sign-in, e.g. a REST API",
       "category": "network",
       "icon": "globe",
+      "group": "web",
+      "note": "REST API with base address",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5243,9 +5737,11 @@
     {
       "type": "m365",
       "label": "Microsoft 365",
-      "description": "SharePoint Online or OneDrive through Microsoft Graph, signed in as an application",
+      "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request, mails for mail.send",
       "category": "network",
       "icon": "server",
+      "group": "web",
+      "note": "SharePoint, OneDrive, mail",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5274,7 +5770,7 @@
           },
           "site": {
             "type": "string",
-            "description": "SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host",
+            "description": "SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host; transfer actions need site or user, http.request neither",
             "examples": [
               "contoso.sharepoint.com/sites/finance"
             ],
@@ -5296,9 +5792,17 @@
             ],
             "x-runnel-group": "Files"
           },
+          "from": {
+            "type": "string",
+            "description": "Sender of the mails of mail.send if the action names none, e.g. Reports \u003creports@contoso.com\u003e; the application sends from this mailbox (Mail.Send)",
+            "examples": [
+              "reports@contoso.com"
+            ],
+            "x-runnel-group": "Mail"
+          },
           "timeout": {
             "type": "string",
-            "description": "Longest time to get a token and find the library or OneDrive",
+            "description": "Longest time to get a token and find the library or OneDrive, or to send a mail",
             "format": "runnel-duration",
             "default": "15s",
             "x-runnel-group": "More"
@@ -5324,8 +5828,8 @@
         "additionalProperties": false
       },
       "example": "# sharepoint.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Document library of the finance site\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n  clientSecret: ${secret:m365-client-secret}\n  site: contoso.sharepoint.com/sites/finance\n  library: Documents\n",
-      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when both or neither of site and user are set, and when Microsoft Graph does not answer within timeout.",
-      "test": "Gets a token, finds the document library of site (or the OneDrive of user) and lists its top folder. Nothing is written."
+      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request is a full address, when mail.send has no sender or the application may not send from its mailbox (Mail.Send), and when Microsoft Graph does not answer within timeout.",
+      "test": "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder. Nothing is written and no mail is sent, so the permission to send mails (Mail.Send) is not checked."
     },
     {
       "type": "postgres",
@@ -5333,6 +5837,7 @@
       "description": "A PostgreSQL database",
       "category": "database",
       "icon": "database",
+      "group": "databases",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5407,11 +5912,94 @@
       "test": "Connects and signs in like a run, then pings the server and reads its version. Nothing is written."
     },
     {
+      "type": "s3",
+      "label": "S3 bucket",
+      "description": "A bucket at AWS S3 or an S3-compatible storage such as MinIO, Cloudflare R2, Backblaze B2 or Wasabi",
+      "category": "network",
+      "icon": "server",
+      "group": "files",
+      "note": "AWS S3, MinIO, R2, B2, Wasabi",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "description": "Address of an S3-compatible storage with https://, e.g. https://s3.example.com; empty: AWS",
+            "examples": [
+              "https://s3.example.com"
+            ],
+            "x-runnel-group": "Storage"
+          },
+          "region": {
+            "type": "string",
+            "description": "Region of the bucket, e.g. eu-central-1; required for AWS, otherwise empty: us-east-1 (R2: auto)",
+            "examples": [
+              "eu-central-1"
+            ],
+            "x-runnel-group": "Storage"
+          },
+          "bucket": {
+            "type": "string",
+            "description": "Name of the bucket",
+            "examples": [
+              "example-archive"
+            ],
+            "x-runnel-group": "Storage"
+          },
+          "pathStyle": {
+            "type": "boolean",
+            "description": "Address the bucket as https://host/bucket instead of https://bucket.host; needed for MinIO and some other storages",
+            "default": false,
+            "x-runnel-group": "Storage"
+          },
+          "accessKey": {
+            "type": "string",
+            "description": "Access key ID",
+            "examples": [
+              "AKIAIOSFODNN7EXAMPLE"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "secretKey": {
+            "type": "string",
+            "description": "Secret access key; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-group": "Sign-in"
+          },
+          "insecure": {
+            "type": "boolean",
+            "description": "Allow an endpoint with http:// on another host than this computer; the data travel unencrypted. validate warns",
+            "default": false,
+            "x-runnel-group": "Security"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time to connect and check the keys",
+            "format": "runnel-duration",
+            "default": "15s",
+            "x-runnel-group": "More"
+          }
+        },
+        "required": [
+          "bucket",
+          "accessKey",
+          "secretKey"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# archive-bucket.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Archive bucket at AWS\ntype: s3\nwith:\n  region: eu-central-1\n  bucket: example-archive\n  accessKey: AKIAIOSFODNN7EXAMPLE\n  secretKey: ${secret:archive-bucket-key}\n",
+      "errors": "Fails when the storage does not answer within timeout, refuses the access key or secret key, the bucket does not exist or the key may not list it, or endpoint uses http:// for another host than this computer without insecure: true. Folders are prefixes of the names; moving copies and deletes, which is not atomic.",
+      "test": "Lists at most one object of the bucket with the keys. Nothing is written."
+    },
+    {
       "type": "sftp",
       "label": "SFTP",
       "description": "A server for file transfer over SSH",
       "category": "network",
       "icon": "server",
+      "group": "files",
+      "note": "file transfer over SSH",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5485,11 +6073,91 @@
       "test": "Connects, checks the host key against hostKey, signs in and lists the start folder; without hostKey it names the fingerprint of the server. Nothing is written."
     },
     {
+      "type": "smb",
+      "label": "SMB share",
+      "description": "A Windows share or a NAS over SMB 2 or 3, signed in as its own user",
+      "category": "network",
+      "icon": "server",
+      "group": "files",
+      "note": "Windows share or NAS",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Name or address of the server",
+            "examples": [
+              "fileserver.example.com"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "port": {
+            "type": "string",
+            "description": "TCP port; empty: 445",
+            "examples": [
+              "445"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "share": {
+            "type": "string",
+            "description": "Name of the share, without \\\\host\\, e.g. archive",
+            "examples": [
+              "archive"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "domain": {
+            "type": "string",
+            "description": "Domain of the user; empty: an account of the server itself",
+            "examples": [
+              "EXAMPLE"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "user": {
+            "type": "string",
+            "description": "User name for the sign-in",
+            "examples": [
+              "runnel"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "password": {
+            "type": "string",
+            "description": "Password of the user; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-group": "Sign-in"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time to connect and sign in",
+            "format": "runnel-duration",
+            "default": "15s",
+            "x-runnel-group": "More"
+          }
+        },
+        "required": [
+          "host",
+          "share",
+          "user",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# archive-share.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Archive share on the file server\ntype: smb\nwith:\n  host: fileserver.example.com\n  share: archive\n  domain: EXAMPLE\n  user: runnel\n  password: ${secret:archive-share-password}\n",
+      "errors": "Fails when the server does not answer within timeout, the sign-in is refused (domain, user or password), the server would only let in a guest, the share does not exist or the user may not open it, or the server does not sign its messages. SMB 1 is not supported. Runnel encrypts when the server or the share asks for it (Windows: Set-SmbShare -EncryptData $true; Samba: smb encrypt = required).",
+      "test": "Connects, signs in, opens the share and lists its top folder. Nothing is written."
+    },
+    {
       "type": "smtp",
       "label": "SMTP",
       "description": "A mail server for sending mails",
       "category": "network",
       "icon": "mail",
+      "group": "web",
+      "note": "sending mails",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5637,6 +6305,8 @@
       "description": "A database in a single file, e.g. for local data and tests",
       "category": "database",
       "icon": "database-file",
+      "group": "databases",
+      "note": "a database in one file",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5671,6 +6341,8 @@
       "description": "A Microsoft SQL Server database, with a user or with the Windows account Runnel runs as",
       "category": "database",
       "icon": "database",
+      "group": "databases",
+      "note": "user or Windows account",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5749,6 +6421,59 @@
       "example": "# erp-db.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: ERP database\ntype: sqlserver\nwith:\n  host: db01.example.local\n  database: ERP\n  user: runnel\n  password: ${secret:erp-db-password}\n",
       "errors": "Fails when the server does not answer within timeout, the login is refused, the database cannot be opened or the certificate of the server is not trusted (unless trustServerCertificate: true), and when both port and instance are set. Without user the Windows account Runnel runs as signs in, which works only on Windows.",
       "test": "Connects and signs in like a run, then pings the server and reads its version. Nothing is written."
+    },
+    {
+      "type": "webdav",
+      "label": "WebDAV folder",
+      "description": "A folder on a WebDAV server such as Nextcloud, ownCloud or a storage box",
+      "category": "network",
+      "icon": "server",
+      "group": "files",
+      "note": "Nextcloud, ownCloud, storage box",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Address of the folder on the server; paths of the actions are relative to it, e.g. https://cloud.example.com/remote.php/dav/files/runnel/",
+            "examples": [
+              "https://cloud.example.com/remote.php/dav/files/runnel/"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "user": {
+            "type": "string",
+            "description": "User name",
+            "examples": [
+              "runnel"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "password": {
+            "type": "string",
+            "description": "Password of the user, e.g. an app password of Nextcloud; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-group": "Sign-in"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time to connect and sign in",
+            "format": "runnel-duration",
+            "default": "15s",
+            "x-runnel-group": "More"
+          }
+        },
+        "required": [
+          "url",
+          "user",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# cloud-archive.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Archive folder in Nextcloud\ntype: webdav\nwith:\n  url: https://cloud.example.com/remote.php/dav/files/runnel/archive/\n  user: runnel\n  password: ${secret:cloud-archive-password}\n",
+      "errors": "Fails when the server does not answer within timeout, refuses user or password, url is no folder on the server, or url uses http:// for another host than this computer: the password would travel unencrypted. The certificate of the server must be trusted by Windows. Redirects are not followed; set url to the address the server names.",
+      "test": "Signs in and lists the folder of url (PROPFIND). Nothing is written."
     }
   ]
 }
