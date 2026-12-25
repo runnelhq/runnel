@@ -21,6 +21,9 @@ import (
 // float64, and lists and objects of them (written as JSON).
 func SetTestRecords(name string, data []byte, id string, records [][]KeyValue) ([]byte, error) {
 	text, eol := splitEOL(data)
+	if err := checkLineEnds(text); err != nil {
+		return nil, err
+	}
 	body, err := model.ParseYAML(name, []byte(text))
 	if err != nil {
 		return nil, err
@@ -63,6 +66,9 @@ func SetTestRecords(name string, data []byte, id string, records [][]KeyValue) (
 // do CRLF line endings.
 func SetTestOutputs(name string, data []byte, outputs []KeyValue) ([]byte, error) {
 	text, eol := splitEOL(data)
+	if err := checkLineEnds(text); err != nil {
+		return nil, err
+	}
 	body, err := model.ParseYAML(name, []byte(text))
 	if err != nil {
 		return nil, err

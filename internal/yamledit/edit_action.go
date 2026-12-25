@@ -38,6 +38,9 @@ var (
 // actionDoc reads a composite action for the line editor; like workflowDoc, field errors
 // do not prevent editing.
 func actionDoc(name string, text []byte) (*graphDoc, *model.CompositeAction, error) {
+	if err := checkLineEnds(string(text)); err != nil {
+		return nil, nil, err
+	}
 	c, err := model.ReadCompositeAction(name, text)
 	if c == nil {
 		return nil, nil, err

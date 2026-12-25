@@ -233,6 +233,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Dateien mit einzelnen Wagenrückläufen (`\r`) im Editor:** Enden Zeilen einer Datei nur mit `\r` (altes Mac-Format),
+  scheiterten Kopieren und „Save as building block“ mit einem internen Fehler, und eine Änderung konnte die falsche
+  Zeile treffen. Der Editor lehnt die Änderung jetzt ab und nennt die Zeile.
 - **Möglicher Absturz unter Windows bei ungültigem YAML:** Ein Tag ohne Liste, wo eine Liste stehen muss, z. B. `links: !`,
   konnte Runnel unter Windows auf manchen Prozessoren beenden, auch beim Tippen in der YAML-Ansicht. Auslöser ist ein
   Fehler in Go ([golang/go#81238](https://github.com/golang/go/issues/81238)). Runnel meldet solche Stellen jetzt vorher
