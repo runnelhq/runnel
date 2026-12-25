@@ -1,6 +1,6 @@
 # ADR 0036: Zustand zwischen Läufen
 
-- **Status:** Vorgeschlagen
+- **Status:** Angenommen
 - **Datum:** 2026-12-25
 - **Bezug:** [ADR 0005 – Mehrbenutzerbetrieb](0005-mehrbenutzerbetrieb.md), [ADR 0013 – Typnamen](0013-typnamen-namensraeume.md),
   [ADR 0017 – Sub-Workflows](0017-sub-workflows.md), [ADR 0022 – Connections und Secrets](0022-connections-secrets.md),
@@ -203,13 +203,13 @@ Bis S104c speichern Läufe aus dem Editor nie.
 - **Sperre je Schlüssel:** siehe Abschnitt 4.
 - **Schlüssel je Workflow:** Umbenennen verlöre den Stand oder müsste ihn mitziehen.
 
-## Zur Abstimmung
+## Abstimmung
 
-Vorschläge, die der Maintainer bestätigt oder ändert:
+In der Abstimmung des Entwurfs (#929, 2026-12-25) bestätigt:
 
 1. Zwei Actions `core.get-state` und `core.set-state` (Abschnitt 1)
 2. Schlüssel gelten für das ganze Projekt (Abschnitt 2)
 3. Gespeichert wird erst am Ende des äußeren Laufs (Abschnitt 3)
 4. Bei gleichzeitiger Änderung scheitert der spätere Lauf (Abschnitt 4)
-5. `runnel run` speichert, der Editor nicht (Abschnitt 5). #579 schlug vor, dass beide nur auf Wunsch speichern.
-6. Eigene Datei neben der Historie (Abschnitt 6). #579 nannte zuerst eine Tabelle in der Historie.
+5. `runnel run` speichert, der Editor nicht (Abschnitt 5). Abweichend von #579, wonach beide nur auf Wunsch speichern.
+6. Eigene Datei neben der Historie (Abschnitt 6). Abweichend von #579, das zuerst eine Tabelle in der Historie nannte.
