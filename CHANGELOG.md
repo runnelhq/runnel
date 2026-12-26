@@ -7,6 +7,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ## Unveröffentlicht
 
+### Behoben
+
+- **Suche im Projekt kurz doppelt:** Beim Öffnen einer Datei bei geöffneter Suche erschien die Suche unten für einen
+  Moment zweimal.
+
 ## v1.1.0-rc.2 – 2026-12-25
 
 Zweiter Release Candidate für 1.1; fasst alles seit `v1.0.0` (2026-12-13) zusammen, auch `v1.1.0-alpha.1` bis

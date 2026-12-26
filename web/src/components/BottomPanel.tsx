@@ -122,7 +122,8 @@ export function BottomPanel(props: {
   const maximized = !!panels?.maximized;
   const tab: BottomTab | null = maximized ? null : search?.open ? "search" : props.tab;
   const host = search?.host;
-  useEffect(() => host?.(), [host]);
+  // Before the browser draws: otherwise the search shows twice for a moment (here and in SearchBottomPanel).
+  useLayoutEffect(() => host?.(), [host]);
   // A tab opened by the file (e.g. Log when a run starts) takes the place of the search.
   const lastTab = useRef(props.tab);
   const closeSearch = search?.close;
