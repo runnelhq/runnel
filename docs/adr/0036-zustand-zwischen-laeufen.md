@@ -86,7 +86,7 @@ links:
 - Je **Environment** gibt es einen eigenen Stand; ein Lauf in `test` ändert den Stand von `prod` nicht. Läufe ohne
   Environment haben einen eigenen.
 - Erlaubt sind Buchstaben, Ziffern, `.`, `_` und `-`, höchstens 200 Zeichen. `key` darf Ausdrücke enthalten, z. B.
-  `load.{{ item.table }}` in `forEach`.
+  `load.{{ row.table }}` in `forEach`.
 - `runnel validate` **warnt**, wenn mehrere Workflows denselben festen Schlüssel setzen.
 
 ### 3. Ein neuer Wert gilt erst, wenn der ganze Lauf erfolgreich endet

@@ -119,7 +119,7 @@ Trigger-Datei und im Ziel selbst:
 | `trigger.run.counts` | map | bei Pipelines die Zähler je Transform (`read`, `written`, `errors`); bei Workflows leer |
 
 - `trigger` ist `nil`, wenn der Lauf nicht von einem `after`-Trigger oder als Fehler-Workflow gestartet wurde (wie
-  `request` beim HTTP-Trigger); Ausdrücke prüfen das mit `trigger?.run?.…`.
+  `request` beim HTTP-Trigger; der Mail-Trigger setzt `trigger.mail`, siehe [ADR 0037](0037-trigger-neue-mails.md)); Ausdrücke prüfen das mit `trigger?.run?.…`.
 - Die Werte sind Daten, nie Ausdruck oder `${…}`.
 - Mit 1.1 wird `trigger.run` Teil der Zusagen nach ADR 0029 (neue Wurzel in `runnel catalog --expressions` und
   `GET /api/v1/expressions`), ebenso der Trigger-Typ `after` mit seinen Feldern.
