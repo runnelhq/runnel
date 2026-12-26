@@ -1,0 +1,276 @@
+<!doctype html>
+<!--
+  Mockup E55 – A shared set of controls for the editor (#907). E53 and E54 made the same things
+  look the same; the cause stays as long as each place styles its own button. Counted on
+  2026-12-26: 246 <button> with 11 fixed heights, 34 <select> (16 of them monospace), 276 title
+  attributes, 170 texts with 10 px.
+
+  - buttons: two heights (30 and 24 px), five kinds, one set of states; icon buttons 30, 24, 20.
+  - fields: input, select, text area, checkbox, switch, choice; select with search for long lists.
+  - data: table, tooltip, messages of a list without entries.
+  - form: one structure for connections, triggers, project.yaml and the properties.
+  - type: smallest text 10 px (today) or 11 px (approved).
+  - layout-a, layout-b: explorer above palette as today (approved), or areas to switch (rejected).
+  - density: as today (approved), or a little larger (rejected).
+  Builds on E7 (properties), E20 (forms), E53 (close buttons), E54 (focus, menus). Static, design
+  tokens only.
+
+  Query parameters:
+    theme = light | dark                                                       (default light)
+    state = buttons | fields | data | form | type | layout-a | layout-b | density  (default buttons)
+    controls = 0                                        hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controls – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font: 400 var(--rn-text-sm)/1.5 var(--rn-font-sans); color: var(--foreground); background: var(--background); -webkit-font-smoothing: antialiased; }
+  svg.i { flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .page { padding: var(--rn-space-6) var(--rn-space-8); display: flex; flex-direction: column; gap: var(--rn-space-4); }
+  h1 { margin: 0; font-size: var(--rn-text-lg); font-weight: 600; }
+  h2 { margin: 0; font-size: var(--rn-text-sm); font-weight: 600; }
+  .lead { margin: 0; color: var(--muted-foreground); font-size: var(--rn-text-xs); max-width: 1000px; }
+  .note { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .mono { font-family: var(--rn-font-mono); }
+  .grid { display: grid; border: 1px solid var(--border); border-radius: var(--rn-radius-lg); overflow: hidden; }
+  .grid > div { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 14px; border-bottom: 1px solid var(--border); }
+  .grid > .h { padding: 6px 14px; background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-2xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .grid > .w { display: block; background: var(--muted); border-right: 1px solid var(--border); font-size: var(--rn-text-xs); }
+  .grid > .last { border-bottom: 0; }
+  .w .note { display: block; }
+  .cols { display: grid; gap: var(--rn-space-6); align-items: start; }
+  .box { border: 1px solid var(--border); border-radius: var(--rn-radius-lg); overflow: hidden; }
+  .box > .cap { padding: 6px 14px; border-bottom: 1px solid var(--border); background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-2xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .box > .in { padding: 14px; }
+  ul.rules { margin: 0; padding-left: 18px; font-size: var(--rn-text-xs); } ul.rules li { margin-bottom: 3px; }
+
+  /* the controls: --c normal height, --s small height (density) */
+  :root { --c: 30px; --s: 24px; --row: 26px; --t: var(--rn-text-sm); --t2: var(--rn-text-xs); --t3: var(--rn-text-2xs); }
+  .roomy { --c: 34px; --s: 28px; --row: 30px; --t: var(--rn-text-base); --t2: var(--rn-text-sm); --t3: var(--rn-text-xs); }
+  .b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--c); padding: 0 12px; border: 1px solid transparent; border-radius: var(--rn-radius-md);
+       background: transparent; color: var(--foreground); font: 500 var(--t2)/1 var(--rn-font-sans); white-space: nowrap; flex: none; }
+  .b.sm { height: var(--s); padding: 0 8px; gap: 4px; }
+  .b.primary { background: var(--primary); color: var(--primary-foreground); }
+  .b.primary.hov { background: color-mix(in srgb, var(--primary) 88%, var(--foreground)); }
+  .b.secondary { border-color: var(--input); background: var(--background); } .b.secondary.hov { background: var(--muted); }
+  .b.ghost { color: var(--muted-foreground); } .b.ghost.hov { background: var(--muted); color: var(--foreground); }
+  .b.danger { border-color: var(--destructive); background: var(--background); color: var(--status-failed); } .b.danger.hov { background: var(--danger-soft); }
+  .b.link { padding: 0 2px; color: var(--primary); } .b.link.hov { text-decoration: underline; }
+  .b.on { border-color: var(--primary); background: var(--accent); color: var(--accent-foreground); }
+  .b.icon { width: var(--c); padding: 0; } .b.icon.sm { width: var(--s); border-radius: var(--rn-radius-sm); } .b.icon.xs { width: 20px; height: 20px; border-radius: var(--rn-radius-sm); }
+  .foc { outline: 2px solid var(--ring); outline-offset: 0; } .b.primary.foc, .chk.on.foc, .sw.foc { outline-offset: 2px; }
+  .off { opacity: .5; }
+  .spin { animation: spin .9s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+  .f { display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--c); padding: 0 8px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); color: var(--foreground); font-size: var(--t); min-width: 0; }
+  .f.sm { min-height: var(--s); font-size: var(--t2); }
+  .f.mono { font-size: var(--t2); }
+  .f.hov { border-color: var(--status-skipped); }
+  .f.fo { border-color: var(--ring); outline: 2px solid color-mix(in srgb, var(--ring) 25%, transparent); }
+  .f.err { border-color: var(--destructive); outline: 2px solid var(--danger-soft); }
+  .f.dis { background: var(--muted); color: var(--muted-foreground); }
+  .f .end { margin-left: auto; display: inline-flex; color: var(--muted-foreground); }
+  .f .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .f.area { align-items: flex-start; padding: 6px 8px; min-height: 58px; line-height: 1.5; }
+  .ph { color: var(--muted-foreground); }
+  .caret { width: 1px; height: 15px; background: var(--foreground); margin-left: -5px; }
+  .chk { display: inline-grid; place-items: center; flex: none; width: 16px; height: 16px; border: 1px solid var(--input); border-radius: var(--rn-radius-sm); background: var(--background); color: var(--primary-foreground); }
+  .chk.on { border-color: var(--primary); background: var(--primary); } .chk.hov { border-color: var(--status-skipped); } .chk.err { border-color: var(--destructive); }
+  .sw { position: relative; flex: none; width: 30px; height: 18px; border-radius: var(--rn-radius-full); background: var(--status-skipped); }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--background); } .sw.on { background: var(--primary); } .sw.on::after { left: 14px; }
+  .seg { display: inline-flex; gap: 2px; height: var(--c); padding: 2px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); }
+  .seg.sm { height: var(--s); }
+  .seg span { display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; border-radius: var(--rn-radius-sm); font-size: var(--t2); color: var(--muted-foreground); }
+  .seg .on { background: var(--background); color: var(--foreground); font-weight: 500; box-shadow: var(--rn-shadow-sm); }
+  .pop { border: 1px solid var(--border); border-radius: var(--rn-radius-lg); background: var(--popover); box-shadow: var(--rn-shadow-md); padding: 4px; font-size: var(--t); }
+  .pop .o { display: flex; align-items: center; gap: 8px; min-height: var(--c); padding: 0 8px; border-radius: var(--rn-radius-sm); } .pop .o.on { background: var(--accent); }
+  .pop .o .d { margin-left: auto; font-size: var(--t3); color: var(--muted-foreground); }
+  .tip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--rn-radius-sm); background: var(--foreground); color: var(--background); font-size: var(--rn-text-2xs); box-shadow: var(--rn-shadow-md); }
+  kbd { font: 400 var(--rn-text-2xs)/1.5 var(--rn-font-mono); padding: 0 5px; border: 1px solid var(--border); border-radius: var(--rn-radius-sm); background: var(--background); color: var(--muted-foreground); }
+  .tip kbd { border-color: currentColor; background: transparent; color: inherit; }
+
+  .fld { margin-bottom: 12px; } .fld > .l { display: flex; align-items: baseline; gap: 4px; margin-bottom: 4px; font-size: var(--t2); font-weight: 500; }
+  .fld .k { margin-left: auto; font: 400 var(--t3)/1.4 var(--rn-font-mono); color: var(--muted-foreground); }
+  .fld .hp { margin-top: 4px; font-size: var(--t3); color: var(--muted-foreground); } .fld .er { margin-top: 4px; font-size: var(--t3); color: var(--status-failed); }
+  .req { color: var(--status-failed); }
+  .sec { display: flex; align-items: center; gap: 6px; height: 34px; margin-top: 4px; border-top: 1px solid var(--border); font-size: var(--t); font-weight: 600; }
+  .sec svg { color: var(--muted-foreground); } .sec .sum { margin-left: auto; font: 400 var(--t3)/1 var(--rn-font-mono); color: var(--muted-foreground); }
+  .fh { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; } .fh .nm { font-size: var(--rn-text-md); font-weight: 600; line-height: 1.3; } .fh .ty { font-size: var(--t2); color: var(--muted-foreground); }
+  .tile { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--rn-radius-md); background: var(--rn-kategorie-datenbank); color: var(--rn-tiefe-0); }
+  .check { display: flex; gap: 8px; margin-bottom: 12px; } .check .chk { margin-top: 1px; } .check b { display: block; font-size: var(--t2); font-weight: 500; line-height: 18px; } .check span.hp { font-size: var(--t3); color: var(--muted-foreground); }
+
+  table { width: 100%; border-collapse: collapse; font-size: var(--rn-text-xs); }
+  th { height: 28px; padding: 0 10px; background: var(--muted); color: var(--muted-foreground); font-size: var(--rn-text-2xs); font-weight: 600; letter-spacing: .06em; text-align: left; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  td { height: 30px; padding: 0 10px; border-bottom: 1px solid var(--border); } tr:last-child td { border-bottom: 0; }
+  .num { text-align: right; } td.num { font-family: var(--rn-font-mono); } tr.hov td { background: var(--muted); } tr.sel td { background: var(--accent); }
+  .ok { color: var(--success); } .bad { color: var(--status-failed); }
+
+  /* shell for layout and density */
+  .shell { display: grid; grid-template-rows: 48px 1fr 24px; height: 700px; border: 1px solid var(--border); border-radius: var(--rn-radius-lg); overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--border); }
+  .foot { display: flex; align-items: center; gap: 14px; padding: 0 14px; border-top: 1px solid var(--border); background: var(--muted); font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .mid { display: grid; min-height: 0; } .side { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--sidebar); color: var(--sidebar-foreground); border-right: 1px solid var(--border); }
+  .ph2 { display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 8px 0 14px; flex: none; font-size: var(--rn-text-2xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); } .ph2 > span:first-child { margin-right: auto; }
+  .tr { display: flex; align-items: center; gap: 7px; height: var(--row); flex: none; margin: 0 8px; padding: 0 6px; border-radius: var(--rn-radius-sm); font-size: var(--t); white-space: nowrap; } .tr svg { color: var(--muted-foreground); } .tr.on { background: var(--accent); color: var(--accent-foreground); }
+  .tr .n { margin-left: auto; font-size: var(--t3); color: var(--muted-foreground); } .tr .cut { overflow: hidden; text-overflow: ellipsis; }
+  .pa { display: flex; align-items: center; gap: 8px; height: calc(var(--row) + 8px); flex: none; padding: 0 14px; line-height: 1.25; font-size: var(--t); } .pa .tile { width: 22px; height: 22px; border-radius: var(--rn-radius-sm); } .pa small { display: block; font: 400 var(--t3)/1.2 var(--rn-font-mono); color: var(--muted-foreground); }
+  .canvas { position: relative; background: var(--canvas) radial-gradient(var(--canvas-grid) 1px, transparent 1px) 0 0/16px 16px; }
+  .node { position: absolute; display: flex; align-items: center; gap: 8px; width: 176px; height: 46px; padding: 0 10px; border: 1px solid var(--node-border); border-radius: var(--rn-radius-lg); background: var(--node); font-weight: 600; font-size: var(--rn-text-xs); line-height: 1.3; } .node .tile { width: 26px; height: 26px; } .node small { display: block; white-space: nowrap; font: 400 var(--rn-text-2xs)/1.3 var(--rn-font-mono); color: var(--muted-foreground); } .node.on { border-color: var(--node-selected); box-shadow: 0 0 0 1px var(--node-selected); }
+  .wire { position: absolute; height: 2px; background: var(--link-success); }
+  .rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; border-right: 1px solid var(--border); background: var(--sidebar); } .rail .r { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--rn-radius-md); color: var(--muted-foreground); } .rail .r.on { background: var(--accent); color: var(--accent-foreground); } .rail .r.on::before { content: ""; position: absolute; left: -5px; top: 7px; bottom: 7px; width: 2px; background: var(--primary); }
+  .props { padding: 12px 14px; border-left: 1px solid var(--border); overflow: hidden; background: var(--background); }
+
+  .mock-controls { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font: 12px/1 var(--rn-font-mono); background: var(--rn-tiefe-950); color: var(--rn-tiefe-300); }
+  .mock-controls a { color: var(--rn-strom-300); } .mock-controls b { color: var(--rn-tiefe-0); }
+</style>
+</head>
+<body>
+<div class="mock-controls" id="mock"></div>
+<div class="page"><h1 id="title"></h1><p class="lead" id="lead"></p><div id="out"></div></div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = params.get("state") || "buttons";
+  document.documentElement.dataset.theme = theme;
+  const states = ["buttons", "fields", "data", "form", "type", "layout-a", "layout-b", "density"];
+  const mock = document.getElementById("mock");
+  if (params.get("controls") === "0") mock.remove();
+  else mock.innerHTML = `<b>Mockup E55</b> theme: ${["light", "dark"].map((t) => `<a href="?theme=${t}&state=${state}">${t}</a>`).join(" ")} · state: ${states.map((s) => `<a href="?theme=${theme}&state=${s}">${s}</a>`).join(" ")}`;
+
+  const icon = (n, s = 15, c = "") => `<svg class="i ${c}" viewBox="0 0 24 24" width="${s}" height="${s}">${I[n]}</svg>`;
+  const I = {
+    x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 6l6 6-6 6"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    save: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>', search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>', open: '<path d="M14 4h6v6M20 4l-8 8M10 20H4v-6M4 20l8-8"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+    db: '<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/>', flow: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a2 2 0 0 1 2 2v7.5"/>',
+    blocks: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13.5v6M13.5 16.5h6"/>', play: '<path d="M8 5l11 7-11 7z"/>',
+    ring: '<path d="M12 3a9 9 0 1 0 9 9"/>', undo: '<path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10"/>', help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.4 2.2c-.8.4-1.1.9-1.1 1.7M12 16.4h.01"/>', dots: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.6"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>', lines: '<path d="M4 7h16M4 12h16M4 17h10"/>', arrow: '<path d="M4 12h14M13 7l5 5-5 5"/>',
+  };
+  const out = document.getElementById("out");
+  const page = (title, lead, html) => { document.getElementById("title").textContent = title; document.getElementById("lead").innerHTML = lead; out.innerHTML = html; };
+  const btn = (kind, label, cls = "", ic = "") => `<span class="b ${kind} ${cls}">${ic ? icon(ic, 14) : ""}${label}</span>`;
+  const ib = (kind, ic, cls = "") => `<span class="b icon ${kind} ${cls}">${icon(ic, cls.includes("xs") ? 12 : 15)}</span>`;
+  const grid = (cols, heads, rows) => `<div class="grid" style="grid-template-columns:${cols}">${heads.map((h) => `<div class="h">${h}</div>`).join("")}${rows.map((r, i) => r.map((c, j) => `<div class="${j ? "" : "w"} ${i === rows.length - 1 ? "last" : ""}">${c}</div>`).join("")).join("")}</div>`;
+  const who = (a, b) => `<b>${a}</b><span class="note">${b}</span>`;
+  const f = (inner, cls = "") => `<div class="f ${cls}">${inner}</div>`;
+  const sel = (t, cls = "") => f(`<span class="cut">${t}</span><span class="end">${icon("down", 14)}</span>`, cls);
+  const fld = (l, k, c, { req, help, err } = {}) => `<div class="fld"><div class="l">${l}${req ? ' <span class="req">*</span>' : ""}<span class="k">${k}</span></div>${c}${err ? `<div class="er">✖ ${err}</div>` : help ? `<div class="hp">${help}</div>` : ""}</div>`;
+  const sec = (t, sum = "", closed) => `<div class="sec">${icon(closed ? "right" : "down", 13)}${t}<span class="sum">${sum}</span></div>`;
+  const chk = (on, cls = "") => `<span class="chk ${on ? "on" : ""} ${cls}">${on ? icon("check", 12) : ""}</span>`;
+  const check = (on, t, h) => `<div class="check">${chk(on)}<div><b>${t}</b><span class="hp">${h}</span></div></div>`;
+  const tile = (ic, c) => `<span class="tile" style="background:var(--rn-kategorie-${c})">${icon(ic, 15)}</span>`;
+
+  if (state === "buttons") {
+    const row = (kind, label, ic, use) => [who(kind[0].toUpperCase() + kind.slice(1), use), btn(kind, label, "", ic), btn(kind, label, "hov", ic), btn(kind, label, "foc", ic), btn(kind, label, "off", ic), btn(kind, label, "sm", ic)];
+    page("Buttons: two heights, five kinds", "Today: 11 fixed heights from 12 to 34 px. Proposed: <b>30 px</b> in bars, forms and dialogs, as high as a field, so both line up; <b>24 px</b> in panel heads, tables and messages. One filled button per place at most.",
+      grid("230px repeat(5, 1fr)", ["Kind", "Normal · 30", "Hover", "Focus", "Disabled", "Small · 24"], [
+        row("primary", "Save", "save", "the one next step"), row("secondary", "Test connection", "plug", "everything else"), row("ghost", "Collapse", "", "in heads and rows, without a frame"),
+        row("danger", "Delete", "trash", "removes something, always confirmed"), row("link", "Add variable", "plus", "adds an entry to a list"),
+      ]) + `<div style="height:16px"></div>` +
+      grid("230px repeat(5, 1fr)", ["Only a symbol", "Normal", "Hover", "Focus", "Disabled", "Switched on"], [
+        [who("30 px", "file bar, next to a field, head of a dialog"), ib("secondary", "undo") + ib("ghost", "x"), ib("secondary", "undo", "hov") + ib("ghost", "x", "hov"), ib("secondary", "undo", "foc") + ib("ghost", "x", "foc"), ib("secondary", "undo", "off") + ib("ghost", "x", "off"), ib("secondary", "lines", "on")],
+        [who("24 px", "head of a panel"), ib("ghost", "search", "sm") + ib("ghost", "plus", "sm"), ib("ghost", "search", "sm hov"), ib("ghost", "search", "sm foc"), ib("ghost", "search", "sm off"), ib("ghost", "search", "sm on")],
+        [who("20 px", "in a row: file, tab, message"), ib("ghost", "dots", "xs") + ib("ghost", "x", "xs"), ib("ghost", "x", "xs hov"), ib("ghost", "x", "xs foc"), ib("ghost", "x", "xs off"), `<span class="note">–</span>`],
+      ]) + `<div style="height:16px"></div>` +
+      grid("230px 1fr 1fr 1fr", ["Together", "At work", "With a menu", "Dialog"], [[who("Same rules everywhere", "a symbol alone always has a name and a tooltip"),
+        `<span class="b secondary off">${icon("ring", 14, "spin")}Testing…</span><span class="note">keeps its width</span>`,
+        `<span style="display:inline-flex">${btn("secondary", "Run", "", "play").replace('class="b', 'style="border-radius:var(--rn-radius-md) 0 0 var(--rn-radius-md)" class="b')}<span class="b icon secondary" style="border-radius:0 var(--rn-radius-md) var(--rn-radius-md) 0;margin-left:-1px;width:26px">${icon("down", 14)}</span></span>`,
+        `<span style="margin-left:auto;display:flex;gap:8px">${btn("secondary", "Cancel")}${btn("primary", "Create")}</span>`]]));
+  }
+
+  if (state === "fields") {
+    page("Fields: one look, one rule for the font", "A field is 30 px high, in tables 24 px. <b>Monospace only for what is written literally into the file and read as code</b>: paths, SQL, expressions, addresses. Names and choices are in the text font. Today 16 of 34 selects are monospace, often next to one that is not.",
+      grid("200px repeat(5, 1fr)", ["Control", "Normal", "Hover", "Focus", "Disabled", "Error"], [
+        [who("Text", "names, descriptions"), f("Shop database"), f("Shop database", "hov"), f('Shop database<span class="caret"></span>', "fo"), f("Shop database", "dis"), f("Shop database!", "err")],
+        [who("Code", "paths, SQL, expressions"), f("out/shop.db", "mono"), f("out/shop.db", "mono hov"), f('out/shop.db<span class="caret"></span>', "mono fo"), f("out/shop.db", "mono dis"), f("${OUT/shop.db", "mono err")],
+        [who("Choice", "own arrow, the same in each browser"), sel("Not set (local)"), sel("Not set (local)", "hov"), sel("Not set (local)", "fo"), sel("Not set (local)", "dis"), sel("missing-one", "err")],
+        [who("Checkbox", "a setting of the file"), chk(true) + "Read only", chk(false, "hov") + "Read only", chk(true, "foc") + "Read only", `<span class="off" style="display:flex;gap:8px;align-items:center">${chk(true)}Read only</span>`, chk(false, "err") + "Read only"],
+        [who("Switch", "turns the whole thing on or off"), `<span class="sw on"></span>Enabled`, `<span class="sw"></span>Disabled`, `<span class="sw on foc"></span>Enabled`, `<span class="off" style="display:flex;gap:8px;align-items:center"><span class="sw on"></span>Enabled</span>`, `<span class="note">–</span>`],
+        [who("Views", "two to four, one is on"), `<span class="seg"><span class="on">Form</span><span>YAML</span></span>`, `<span class="seg"><span class="on">Form</span><span style="color:var(--foreground)">YAML</span></span>`, `<span class="seg"><span class="on foc">Form</span><span>YAML</span></span>`, `<span class="seg off"><span class="on">Form</span><span>YAML</span></span>`, `<span class="note">–</span>`],
+      ]) + `<div class="cols" style="grid-template-columns:1fr 1fr 1fr;margin-top:16px">
+        <div class="box"><div class="cap">Long list: choice with search</div><div class="in" style="font-size:var(--rn-text-sm)">${sel("shop", "fo")}<div class="pop" style="margin-top:4px">${f(`${icon("search", 14)}<span>sh</span><span class="caret"></span>`, "sm")}<div style="height:4px"></div>
+          <div class="o on">${icon("check", 13)}shop<span class="d">connections/ · sqlite</span></div><div class="o"><span style="width:13px"></span>shop-api<span class="d">connections/ · http</span></div><div class="o"><span style="width:13px"></span>shared-files<span class="d">partner/ · sftp</span></div></div>
+          <p class="note" style="margin:8px 0 0">From about eight entries on: connections, workflows, fields. Name first, folder and type behind it.</p></div></div>
+        <div class="box"><div class="cap">Short list</div><div class="in" style="font-size:var(--rn-text-sm)">${sel("Exponential", "fo")}<div class="pop" style="margin-top:4px"><div class="o"><span style="width:13px"></span>Fixed</div><div class="o on">${icon("check", 13)}Exponential</div></div><p class="note" style="margin:8px 0 0">The same without search. ↑ ↓ and typing choose, Enter takes, Esc closes and keeps the old value.</p></div></div>
+        <div class="box"><div class="cap">Several lines, field with a button</div><div class="in">${f(`<span>SELECT id, total<br>FROM orders</span><span class="end">${icon("open", 14)}</span>`, "mono area")}<div style="display:flex;gap:8px;margin-top:10px">${sel("answer")}${btn("secondary", "Open")}</div><p class="note" style="margin:8px 0 0">The button next to a field is as high as the field.</p></div></div></div>`);
+  }
+
+  if (state === "data") {
+    const tr = (cls, id, st, rec, d, act = "") => `<tr class="${cls}"><td>${id}</td><td>${st}</td><td class="num">${rec}</td><td class="num">${d}</td><td style="width:60px">${act}</td></tr>`;
+    const headr = "<tr><th>Workflow</th><th>Status</th><th class=\"num\">Records</th><th class=\"num\">Duration</th><th></th></tr>";
+    page("Tables and tooltips", "Tables in Runs, Data, Tests, Secrets and Plugins get one head, one row height and one way to show choice, hover and nothing. Tooltips replace 276 title attributes, which show late, never for the keyboard and look different in each browser.",
+      `<div class="cols" style="grid-template-columns:1.5fr 1fr"><div class="box"><div class="cap">Table</div><table>${headr}${tr("", "import", '<span class="ok">✔ succeeded</span>', "1,204", "3.1 s")}${tr("hov", "orders", '<span class="ok">✔ succeeded</span>', "87", "0.4 s", ib("ghost", "dots", "xs"))}${tr("sel", "report", '<span class="bad">✖ failed</span>', "12", "1.8 s", ib("ghost", "dots", "xs"))}${tr("", "check", '<span class="ok">✔ succeeded</span>', "0", "0.1 s")}</table></div>
+       <div class="box"><div class="cap">Without entries</div><table>${headr}</table><div style="padding:26px 14px;text-align:center"><div style="font-weight:500">No runs yet</div><div class="note" style="margin:2px 0 10px">Start a workflow, or wait for a trigger.</div>${btn("secondary", "Open a workflow", "sm")}</div></div></div>
+       <ul class="rules" style="margin-top:14px"><li>Head 28 px, rows 30 px. The second row is hovered, the third is chosen.</li><li>Numbers right and monospace, so that digits line up. Dates and texts left.</li><li>A text that is cut off shows all of it in the tooltip. Buttons of a row appear on hover and on focus.</li></ul>
+       <div style="height:16px"></div>` +
+      grid("230px 1fr 1fr 1fr", ["Tooltip", "Symbol with a key", "Cut text", "Why something is disabled"], [[who("After 0.5 s or on focus", "at once when moving to the next symbol; Esc hides it"),
+        `<span style="display:grid;justify-items:center;gap:5px">${ib("secondary", "save", "foc")}<span class="tip">Save <kbd>Ctrl+S</kbd></span></span>`,
+        `<span style="display:grid;gap:5px"><span class="mono" style="font-size:var(--rn-text-xs)">import-customers.pipelin…</span><span class="tip mono">import-customers.pipeline.yaml</span></span>`,
+        `<span style="display:grid;justify-items:start;gap:5px">${btn("primary", "Run", "off", "play")}<span class="tip">The file has 2 problems</span></span>`]]) +
+      `<ul class="rules" style="margin-top:14px"><li>A tooltip names or explains in a few words. What one needs to know in order to act stands on the page.</li><li>A disabled button keeps its focus, so that the reason can be read with the keyboard.</li><li>Red text uses <span class="mono">--status-failed</span>: in the dark mode <span class="mono">--destructive</span>, used 117 times today, has only 4.5 : 1 on the page and 3.8 on a chosen row.</li></ul>`);
+  }
+
+  const formConn = `<div class="fh">${tile("db", "datenbank")}<div style="flex:1"><div class="nm">shop</div><div class="ty">Connection · SQLite</div></div>${ib("ghost", "help", "sm")}</div>
+      ${fld("Description", "description", f("Orders of the example shop"))}${sec("Database")}${fld("Path", "with.path", f(`out/shop.db<span class="end">${icon("open", 13)}</span>`, "mono"), { req: 1, help: "Database file, relative to the project folder" })}${check(false, "Read only", "Open the database for reading only")}`;
+  const formTrig = `<div class="fh">${tile("clock", "ausfuehrung")}<div style="flex:1"><div class="nm">answer</div><div class="ty">Trigger · HTTP call</div></div><span class="sw on"></span><span style="font-size:var(--rn-text-xs)">Enabled</span></div>
+      ${fld("Description", "description", f("Answers with a greeting"))}${sec("When")}${fld("Path", "with.path", f("answer/{NAME}", "mono err"), { req: 1, err: "The path must start with /" })}${sec("Target")}${fld("Starts", "workflow", `<div style="display:flex;gap:8px">${sel("answer")}${btn("secondary", "Open")}</div>`, { req: 1 })}`;
+  const formProp = `<div class="fh">${tile("db", "datenbank")}<div style="flex:1"><div class="nm" style="font-size:var(--rn-text-base)">Execute SQL</div><div class="ty mono" style="font-size:var(--rn-text-2xs)">db.execute</div></div>${ib("ghost", "help", "sm")}</div>
+      ${fld("ID", "id", f("table"))}${fld("Description", "description", f('<span class="ph">Optional note shown in the run log</span>'))}${sec("Configuration")}${fld("Connection", "with.connection", sel("shop"), { req: 1, help: "Connection of the database" })}${fld("Statement", "with.sql", f(`<span>DELETE FROM orders</span><span class="end">${icon("open", 13)}</span>`, "mono"), { req: 1 })}${sec("For each entry", "off", 1)}`;
+
+  if (state === "form") {
+    page("Forms: one structure for all", "Connections, triggers, environments, project.yaml and the properties are built from the same parts in the same order. Only the width differs: 624 px in the file view, the width of the panel on the right.",
+      `<div class="cols" style="grid-template-columns:1fr 1fr 320px;gap:16px"><div class="box"><div class="cap">Connection</div><div class="in">${formConn}</div></div><div class="box"><div class="cap">Trigger, with a problem</div><div class="in">${formTrig}</div></div><div class="box"><div class="cap">Properties</div><div class="in">${formProp}</div></div></div>
+      <div class="cols" style="grid-template-columns:1fr 1fr;margin-top:16px"><div><h2>Always the same</h2><ul class="rules"><li>Head: tile, name, kind and type; right the switch, then the help.</li><li>Then the description, then sections that open and close.</li><li>A field: label and key in one line, the control, below it the help or the problem, never both.</li><li>A checkbox has its label to the right and its help below the label.</li></ul></div>
+      <div><h2>What changes</h2><ul class="rules"><li>The description is a field everywhere. In files it is plain text today that becomes a field on click.</li><li>Section titles have 13 px everywhere (12 px in the properties today).</li><li>Choices in the text font, without the folder behind the name; it is in the open list.</li><li>The key in 11 px instead of 10.</li></ul></div></div>`);
+  }
+
+  if (state === "type") {
+    const px = (n) => `font-size:${n}px`;
+    const ex = (n) => [
+      ["Key of a field", `<div style="width:100%"><div style="display:flex;align-items:baseline;font-size:12px;font-weight:500">Concurrent runs<span class="mono" style="${px(n)};margin-left:auto;font-weight:400;color:var(--muted-foreground)">settings.maxConcurrentRuns</span></div>${f("4", "mono")}</div>`],
+      ["Type in the palette", `<span class="tile" style="width:22px;height:22px">${icon("db", 13)}</span><span style="line-height:1.25">Execute SQL<small class="mono" style="${px(n)};display:block;color:var(--muted-foreground)">db.execute</small></span>`],
+      ["Step on the canvas", `<span class="node" style="position:static"><span class="tile">${icon("db", 14)}</span><span>write-orders<small style="${px(n)}">db.table-output</small></span></span>`],
+      ["Kind of a file, line of a field", `<span class="mono" style="${px(n)};color:var(--muted-foreground)">sqlite</span><span class="ok" style="${px(n)}">✔ line 8</span><span style="${px(n)};padding:1px 6px;border:1px solid var(--border);border-radius:var(--rn-radius-sm);color:var(--muted-foreground)">choice</span>`],
+      ["Keys", `<kbd style="${px(n)}">Ctrl+Shift+F</kbd>`],
+    ];
+    const a = ex(10), b = ex(11);
+    page("Smallest text: 11 px instead of 10", "10 px stands 170 times in the code, without a token; five texts are even smaller. 11 px has a token already (<span class=\"mono\">--rn-text-2xs</span>). Proposed: 11 px everywhere, no new token, and a check against fixed sizes. At 100 % on a Full HD screen 10 px is hard to read, above all in monospace.",
+      grid("230px 1fr 1fr", ["Where", "Today · 10 px", "Proposed · 11 px"], a.map((r, i) => [who(r[0], ""), r[1], b[i][1]])) +
+      `<ul class="rules" style="margin-top:14px"><li>Lines and rows keep their height; only the text grows by 1 px.</li><li>Long keys have less room: a key that does not fit next to its label is cut and shown in the tooltip.</li><li>Alternative: a token for 10 px. Then the sizes would be in one place, but as small as today.</li></ul>`);
+  }
+
+  const files = [["folder", "connections", 1], ["db", "shop.connection.yaml", "sqlite", 1], ["folder", "data", 1], ["file", "customers.csv", "", 1], ["folder", "pipelines", 4], ["arrow", "enrich.pipeline.yaml", "", 1], ["arrow", "import-customers.pipeline.yaml", "", 1], ["arrow", "report.pipeline.yaml", "", 1], ["arrow", "totals.pipeline.yaml", "", 1], ["folder", "workflows", 3], ["flow", "check.workflow.yaml", "", 1], ["flow", "import.workflow.yaml", "", 1, "on"], ["flow", "orders.workflow.yaml", "", 1], ["lines", "project.yaml", ""]];
+  const tree = files.map(([ic, n, k, deep, on]) => `<div class="tr ${on || ""}" style="${deep ? "padding-left:26px" : ""}">${icon(ic, 15)}<span class="cut">${n}</span><span class="n">${k}</span></div>`).join("");
+  const acts = [["Abort", "core.abort", "x", "allgemein"], ["Check Condition", "core.check", "check", "allgemein"], ["Dummy", "core.dummy", "right", "allgemein"], ["Log", "core.log", "lines", "allgemein"], ["Set Values", "core.set", "plus", "allgemein"], ["Success", "core.success", "check", "allgemein"], ["Wait", "core.wait", "clock", "allgemein"], ["JavaScript", "core.script", "lines", "ausfuehrung"], ["Run Pipeline", "core.run-pipeline", "arrow", "ausfuehrung"], ["Run Program", "shell.run", "play", "ausfuehrung"], ["Run Workflow", "core.run-workflow", "flow", "ausfuehrung"], ["Copy Files", "file.copy", "file", "dateien"], ["Create Folder", "file.mkdir", "folder", "dateien"], ["Delete Files", "file.delete", "trash", "dateien"], ["List Files", "file.list", "lines", "dateien"]];
+  const palette = acts.map(([n, t, ic, c]) => `<div class="pa"><span class="tile" style="background:var(--rn-kategorie-${c})">${icon(ic, 13)}</span><span>${n}<small>${t}</small></span></div>`).join("");
+  const find = (t) => `<div style="padding:0 10px 8px;flex:none">${f(`${icon("search", 14)}<span class="ph">${t}</span><span class="end"><kbd>/</kbd></span>`)}</div>`;
+  const exHead = `<div class="ph2"><span>Explorer</span>${ib("ghost", "search", "sm")}${ib("ghost", "plus", "sm")}</div>`;
+  const node = (x, n, t, ic, c, on) => `<span class="node ${on ? "on" : ""}" style="left:${x}px;top:250px"><span class="tile" style="background:var(--rn-kategorie-${c})">${icon(ic, 14)}</span><span>${n}<small>${t}</small></span></span>`;
+  const canvas = `<div class="canvas"><span class="wire" style="left:196px;top:272px;width:24px"></span><span class="wire" style="left:396px;top:272px;width:24px"></span>${node(20, "start", "core.start", "play", "allgemein")}${node(220, "table", "db.execute", "db", "datenbank", 1)}${node(420, "import", "core.run-pipeline", "arrow", "ausfuehrung")}</div>`;
+  const shell = (cols, left) => `<div class="shell"><div class="bar"><b>runnel</b><span class="note">database</span><span style="margin-left:auto;display:flex;gap:8px">${btn("secondary", "Run", "", "play")}${ib("secondary", "undo")}${btn("primary", "Save", "off", "save")}<span class="seg"><span class="on">Canvas</span><span>YAML</span></span></span></div><div class="mid" style="grid-template-columns:${cols}">${left}${canvas}<div class="props">${formProp}</div></div><div class="foot"><span class="ok">● Connected</span><span>Workflow · 3 actions · 2 links</span></div></div>`;
+
+  if (state === "layout-a") {
+    page("Left side, variant A: explorer above palette", "As today, with the new controls. <b>Recommended.</b> Files and building blocks are both in view, and a block can be dragged without a click before it. Both share the height; the line between them can be moved.",
+      shell("270px 1fr 300px", `<div class="side">${exHead}<div style="flex:0 0 318px;overflow:hidden">${tree}</div><div class="ph2" style="border-top:1px solid var(--border)"><span>Palette</span></div>${find("Search actions")}${palette}</div>`));
+  }
+  if (state === "layout-b") {
+    page("Left side, variant B: areas to switch", "A bar with symbols chooses what is on the left: files, palette or search. Each area has the full height: 15 building blocks are in view instead of 5. The price: one click more between files and palette, 44 px less width for the canvas, and a habit to unlearn.",
+      shell("44px 270px 1fr 300px", `<div class="rail"><span class="r">${icon("folder", 18)}</span><span class="r on">${icon("blocks", 18)}</span><span class="r">${icon("search", 18)}</span></div><div class="side"><div class="ph2"><span>Palette</span></div>${find("Search actions")}${palette}</div>`));
+  }
+  if (state === "density") {
+    const pane = (cls) => `<div class="${cls}" style="display:grid;grid-template-columns:236px 1fr;height:640px;border:1px solid var(--border);border-radius:var(--rn-radius-lg);overflow:hidden"><div class="side">${exHead}<div style="flex:none;height:${cls ? 330 : 330}px;overflow:hidden">${tree}</div><div class="ph2" style="border-top:1px solid var(--border)"><span>Palette</span></div>${find("Search actions")}${palette}</div><div class="props" style="border:0">${formProp}</div></div>`;
+    page("Density: as today or a little larger", "The same content at the same height. Left the size of today: text 13 px, fields 30 px, rows 26 px. <b>Recommended</b>, because Runnel is a dense tool and 11 px as the smallest text already helps reading. Right: text 14 px, fields 34 px, rows 30 px, about an eighth fewer rows in view.",
+      `<div class="cols" style="grid-template-columns:1fr 1fr"><div><h2 style="margin-bottom:8px">As today</h2>${pane("")}</div><div><h2 style="margin-bottom:8px">A little larger</h2>${pane("roomy")}</div></div>
+      <ul class="rules" style="margin-top:14px"><li>Both are two sets of the same sizes. With shared controls it could become a setting later; that is not part of this step.</li><li>Who wants everything larger can use the zoom of the browser already.</li></ul>`);
+  }
+</script>
+</body>
+</html>
