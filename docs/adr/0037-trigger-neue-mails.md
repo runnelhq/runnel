@@ -1,6 +1,6 @@
 # ADR 0037: Trigger für neue Mails
 
-- **Status:** Vorgeschlagen
+- **Status:** Angenommen
 - **Datum:** 2026-12-26
 - **Bezug:** [ADR 0018 – HTTP-Trigger](0018-http-trigger.md), [ADR 0022 – Connections und Secrets](0022-connections-secrets.md),
   [ADR 0026 – Run-Historie](0026-run-historie.md), [ADR 0027 – Fehler-Workflow](0027-fehler-workflow.md),
@@ -183,7 +183,7 @@ Vorher nötig sind #934 und #935, für `m365` #936.
 Mit dem Entwurf in #577 bestätigt (2026-12-26): `move` als Standard, Wiederholen durch den Trigger mit `retry` und `failedTo`,
 kein `after: none` und kein `existing`, `trigger.mail` statt `param`, eigene ADR.
 
-Beim Ausarbeiten dazugekommen, noch zu bestätigen:
+Beim Ausarbeiten dazugekommen und in der Abstimmung (#941, 2026-12-26) bestätigt:
 
 1. Ein Lauf, der gar nicht startet, zählt nicht als Versuch (Abschnitt 3).
 2. Andere Mails warten nicht auf eine gescheiterte (Abschnitt 3).
