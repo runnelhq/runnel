@@ -178,10 +178,15 @@ func (p *Pager) Next(current *url.URL, header http.Header, body any, items []any
 		next = u
 	case "cursor":
 		cursor := text(body, p.c.Next)
-		if cursor == "" || len(items) == 0 {
+		if cursor == "" {
 			return nil, nil
 		}
 		next = p.withParam(current, cursor)
+		// An empty page is not the end while the API names another one, e.g. when it filters
+		// after paging; some name the same cursor again at the end.
+		if len(items) == 0 && next.String() == current.String() {
+			return nil, nil
+		}
 	case "page", "offset":
 		if len(items) == 0 || (p.c.Size > 0 && len(items) < p.c.Size) {
 			return nil, nil

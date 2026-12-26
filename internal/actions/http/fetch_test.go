@@ -159,6 +159,23 @@ func TestPaginate(t *testing.T) {
 	}
 }
 
+// An empty page in between must not end the reading while the API names a next cursor.
+func TestPaginateEmptyPage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(map[string]string{
+			"":  `{"data":[{"id":1}],"next":"b"}`,
+			"b": `{"data":[],"next":"c"}`,
+			"c": `{"data":[{"id":3}],"next":null}`,
+		}[r.URL.Query().Get("cursor")]))
+	}))
+	t.Cleanup(srv.Close)
+	out, _, err := request(t, map[string]any{"url": srv.URL, "paginate": map[string]any{"style": "cursor", "items": "data", "next": "next"}})
+	if err != nil || out["count"] != int64(2) || out["pages"] != int64(3) {
+		t.Fatalf("%v %v", out, err)
+	}
+}
+
 func TestPaginateFailedPage(t *testing.T) {
 	// Page 1 has one item, page 2 fails.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
