@@ -9,6 +9,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Fehlende Einträge bei `http.request` mit Seiten:** Mit `paginate` und `style: cursor` hörte das Lesen an einer leeren
+  Seite auf, auch wenn die API noch eine nächste nannte; die übrigen Einträge fehlten ohne Fehlermeldung. Jetzt endet es
+  erst, wenn kein neuer Cursor mehr kommt.
 - **Suche im Projekt kurz doppelt:** Beim Öffnen einer Datei bei geöffneter Suche erschien die Suche unten für einen
   Moment zweimal.
 

@@ -105,6 +105,15 @@ func TestStyles(t *testing.T) {
 			{"body": map[string]any{"data": list(2), "meta": map[string]any{"next": "c2"}}},
 			{"body": map[string]any{"data": list(2), "meta": map[string]any{"next": ""}}},
 		}, "https://h/api/items?a=1 https://h/api/items?a=1&after=c2"},
+		{"cursor over empty pages", Config{Style: "cursor", Items: "d", Next: "c"}, []map[string]any{
+			{"body": map[string]any{"d": list(0), "c": "x"}},
+			{"body": map[string]any{"d": nil, "c": "y"}},
+			{"body": map[string]any{"d": list(1), "c": nil}},
+		}, "https://h/api/items?a=1 https://h/api/items?a=1&cursor=x https://h/api/items?a=1&cursor=y"},
+		{"same cursor on an empty page", Config{Style: "cursor", Items: "d", Next: "c"}, []map[string]any{
+			{"body": map[string]any{"d": list(1), "c": "x"}},
+			{"body": map[string]any{"d": list(0), "c": "x"}},
+		}, "https://h/api/items?a=1 https://h/api/items?a=1&cursor=x"},
 		{"page with size", Config{Style: "page", Size: 2, SizeParam: "per_page"}, []map[string]any{
 			{"body": list(2)}, {"body": list(2)}, {"body": list(1)},
 		}, "https://h/api/items?a=1&page=1&per_page=2 https://h/api/items?a=1&page=2&per_page=2 https://h/api/items?a=1&page=3&per_page=2"},
@@ -138,6 +147,9 @@ func TestRefusals(t *testing.T) {
 		{"loop", Config{Style: "cursor", Items: "d", Next: "c"}, []map[string]any{
 			{"body": map[string]any{"d": list(1), "c": "x"}}, {"body": map[string]any{"d": list(1), "c": "x"}},
 		}, "page 2 leads to a page read before"},
+		{"empty loop", Config{Style: "cursor", Items: "d", Next: "c"}, []map[string]any{
+			{"body": map[string]any{"d": list(0), "c": "x"}}, {"body": map[string]any{"d": list(0), "c": "y"}}, {"body": map[string]any{"d": list(0), "c": "x"}},
+		}, "page 3 leads to a page read before"},
 		{"max pages", Config{Style: "page", MaxPages: 2}, []map[string]any{{"body": list(1)}, {"body": list(1)}, {"body": list(1)}}, "more than 2 pages"},
 		{"max items", Config{Style: "page", MaxItems: 3}, []map[string]any{{"body": list(2)}, {"body": list(2)}}, "more than 3 items"},
 		{"no list", Config{Style: "link", Items: "data"}, []map[string]any{{"body": map[string]any{"data": "x"}}}, `"data" of page 1 is not a list`},
