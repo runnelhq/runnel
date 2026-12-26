@@ -48,6 +48,32 @@ test("quick open finds files by letters of name and path", async ({ page }) => {
   await expect(overview).toContainText("Next / previous match");
 });
 
+test("the search is shown only once while a file opens and closes", async ({ page }) => {
+  // Counts how often the search is on the page after every change of the page.
+  await page.addInitScript(() => {
+    const w = window as unknown as { most: number };
+    w.most = 0;
+    new MutationObserver(() => {
+      w.most = Math.max(w.most, document.querySelectorAll('[aria-label="Close the search"]').length);
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/");
+  const tree = page.getByRole("tree", { name: "Project files" });
+  await expect(tree).toContainText("powershell.workflow.yaml");
+  await page.keyboard.press("Control+Shift+f");
+  const field = page.getByRole("textbox", { name: "Search in project" });
+  await expect(field).toBeFocused();
+
+  // The file brings its own panel, which takes over the search; without it, the search stands alone.
+  await tree.getByText("powershell.workflow.yaml").click();
+  await expect(page.getByRole("region", { name: "Problems and log" })).toBeVisible();
+  await expect(field).toHaveCount(1);
+  await page.getByRole("button", { name: "Close powershell.workflow.yaml" }).click();
+  await expect(page.getByRole("region", { name: "Problems and log" })).toHaveCount(0);
+  await expect(field).toHaveCount(1);
+  expect(await page.evaluate(() => (window as unknown as { most: number }).most)).toBe(1);
+});
+
 test("the search finds text in the project and jumps to a match", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("tree", { name: "Project files" })).toContainText("powershell.workflow.yaml");
