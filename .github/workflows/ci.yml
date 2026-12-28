@@ -92,7 +92,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      # PostgreSQL and SQL Server for the tests of the db transforms (W55–W57); they start
+      # PostgreSQL, SQL Server, MySQL and MariaDB for the tests of the db transforms (W55–W57); they start
       # in the background while Go is set up. The password is new for every run.
       - name: Start databases
         if: runner.os == 'Linux'
@@ -104,6 +104,8 @@ jobs:
           echo "RUNNEL_TEST_DATABASES=required" >> "$GITHUB_ENV"
           docker run -d --name pg -e POSTGRES_PASSWORD="$pw" -e POSTGRES_DB=runnel_test -p 127.0.0.1:5432:5432 postgres:17.12-alpine
           docker run -d --name mssql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$pw" -p 127.0.0.1:1433:1433 mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+          docker run -d --name mysql -e MYSQL_ROOT_PASSWORD="$pw" -e MYSQL_DATABASE=runnel_test -p 127.0.0.1:3306:3306 mysql:8.4.13
+          docker run -d --name mariadb -e MARIADB_ROOT_PASSWORD="$pw" -e MARIADB_DATABASE=runnel_test -p 127.0.0.1:3307:3306 mariadb:11.8.10
       - name: Start file servers
         if: runner.os == 'Linux'
         run: |
@@ -219,8 +221,15 @@ jobs:
           sqlcmd() { docker exec mssql /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -P "$DB_PASSWORD" "$@"; }
           for _ in $(seq 60); do sqlcmd -Q "SELECT 1" >/dev/null 2>&1 && break; sleep 2; done
           sqlcmd -Q "CREATE DATABASE runnel_test"
+          # Over TCP: while they set up, both servers answer only on their socket.
+          for _ in $(seq 60); do docker exec mysql mysqladmin ping -h 127.0.0.1 --silent >/dev/null 2>&1 && break; sleep 2; done
+          docker exec mysql mysqladmin ping -h 127.0.0.1 --silent || { docker logs mysql; exit 1; }
+          for _ in $(seq 60); do docker exec mariadb mariadb-admin ping -h 127.0.0.1 --silent >/dev/null 2>&1 && break; sleep 2; done
+          docker exec mariadb mariadb-admin ping -h 127.0.0.1 --silent || { docker logs mariadb; exit 1; }
           echo "RUNNEL_TEST_POSTGRES=127.0.0.1:5432:runnel_test:postgres:$DB_PASSWORD" >> "$GITHUB_ENV"
           echo "RUNNEL_TEST_SQLSERVER=127.0.0.1:1433:runnel_test:sa:$DB_PASSWORD" >> "$GITHUB_ENV"
+          echo "RUNNEL_TEST_MYSQL=127.0.0.1:3306:runnel_test:root:$DB_PASSWORD" >> "$GITHUB_ENV"
+          echo "RUNNEL_TEST_MARIADB=127.0.0.1:3307:runnel_test:root:$DB_PASSWORD" >> "$GITHUB_ENV"
       - name: Wait for file servers
         if: runner.os == 'Linux'
         run: |

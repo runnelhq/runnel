@@ -37,6 +37,12 @@ func TestSource(t *testing.T) {
 			"pgx", []string{"postgres://runnel:s3cret@pg:5432/shop?", "sslmode=verify-full", "connect_timeout=30", "application_name=Runnel"}},
 		{conn(connections.TypePostgres, map[string]any{"host": "pg", "port": "6543", "database": "shop", "user": "u", "sslMode": "require"}),
 			"pgx", []string{"@pg:6543/shop?", "sslmode=require"}},
+		{conn(connections.TypeMySQL, map[string]any{"host": "my", "database": "a/b", "user": "runnel", "password": "p@ss:/?"}),
+			"mysql", []string{"runnel:p@ss:/?@tcp(my:3306)/a%2Fb?", "tls=true", "timeout=30s", "clientFoundRows=true", "time_zone=%27%2B00%3A00%27"}},
+		{conn(connections.TypeMySQL, map[string]any{"host": "::1", "port": "3307", "database": "d", "user": "u", "sslMode": "verify-ca", "timeout": "5s"}),
+			"mysql", []string{"u@tcp([::1]:3307)/d?", "tls=runnel-verify-ca", "timeout=5s"}},
+		{conn(connections.TypeMySQL, map[string]any{"host": "my", "database": "d", "user": "u", "sslMode": "require"}), "mysql", []string{"tls=skip-verify"}},
+		{conn(connections.TypeMySQL, map[string]any{"host": "my", "database": "d", "user": "u", "sslMode": "disable"}), "mysql", []string{"tls=false"}},
 	} {
 		driver, dsn, err := source(context.Background(), reg, tt.c)
 		if err != nil || driver != tt.driver {
@@ -54,6 +60,8 @@ func TestSource(t *testing.T) {
 		new(conn(connections.TypePostgres, map[string]any{"host": "h", "port": "99999", "database": "d", "user": "u"})):                  `invalid port "99999"`,
 		new(conn(connections.TypePostgres, map[string]any{"host": "h", "database": "d", "user": "u", "timeout": "10ms"})):                "timeout: invalid duration",
 		new(conn(connections.TypePostgres, map[string]any{"host": "h", "database": "d"})):                                                `missing required field "user"`,
+		new(conn(connections.TypeMySQL, map[string]any{"host": "h", "port": "0", "database": "d", "user": "u"})):                         `invalid port "0"`,
+		new(conn(connections.TypeMySQL, map[string]any{"host": "h", "database": "d", "user": "u:v", "password": "x"})):                   "user must not contain a colon",
 		// connectTimeout is timeout since R5b.
 		new(conn(connections.TypeSQLServer, map[string]any{"host": "h", "database": "d", "connectTimeout": "5s"})): `connection db: unknown field "connectTimeout"`,
 	} {
@@ -84,6 +92,11 @@ func TestStatementPostgres(t *testing.T) {
 	if err != nil || stmt != "SELECT @a" || len(args) != 1 {
 		t.Errorf("%q %v %v", stmt, args, err)
 	}
+	// MySQL: ? without a number, so a name used twice is passed twice.
+	stmt, args, err = Statement(conn(connections.TypeMySQL, nil), "SELECT `@x` FROM t WHERE a = @a AND b = @b OR c = @a", map[string]string{"a": "1", "b": "2"})
+	if err != nil || stmt != "SELECT `@x` FROM t WHERE a = ? AND b = ? OR c = ?" || !slices.Equal(args, []any{"1", "2", "1"}) {
+		t.Errorf("%q %v %v", stmt, args, err)
+	}
 	if _, _, err := Statement(pg, "SELECT @a", nil); err == nil {
 		t.Error("missing parameter")
 	}
@@ -106,7 +119,7 @@ func TestValueBytes(t *testing.T) {
 
 // Only the types of engines are databases; others fail before any driver is used.
 func TestEngines(t *testing.T) {
-	if got := Types(); !slices.Equal(got, []string{connections.TypePostgres, connections.TypeSQLite, connections.TypeSQLServer}) {
+	if got := Types(); !slices.Equal(got, []string{connections.TypeMySQL, connections.TypePostgres, connections.TypeSQLite, connections.TypeSQLServer}) {
 		t.Errorf("types %v", got)
 	}
 	for _, typ := range Types() {

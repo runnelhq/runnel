@@ -48,7 +48,7 @@ test("the panel offers the connections of a fitting type and shows SQL on severa
   await page.getByTestId("node-count").click();
   const choice = field(page, "with.connection").getByRole("combobox");
   await expect(choice).toHaveValue("e2e-shop");
-  // Only sqlite, sqlserver and postgres fit db.query: the http connection is not offered.
+  // Only the types of databases fit db.query: the http connection is not offered.
   await expect(choice.locator("option")).toContainText(["Not set", "e2e-shop · connections/ (sqlite)"]);
   await expect(choice.locator("option", { hasText: "e2e-api" })).toHaveCount(0);
   await expect(field(page, "with.sql").getByRole("textbox")).toHaveText(/SELECT COUNT\(\*\)\s*FROM orders/);

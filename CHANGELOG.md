@@ -7,6 +7,13 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ## Unveröffentlicht
 
+### Neu
+
+- **MySQL und MariaDB:** Der Connection-Typ `mysql` verbindet alle `db.*`-Bausteine mit MySQL (ab 8.0) und MariaDB (ab
+  10.11), mit TLS und geprüftem Zertifikat als Standard. `db.upsert` ändert nur Zeilen mit den angegebenen `keys` und
+  verlangt dafür einen eindeutigen Index. Zu beachten: `BOOLEAN` ist in MySQL eine Zahl (`1` oder `0`), und Zeiten
+  gelten als UTC, auch die von `NOW()`.
+
 ## v1.1.0 – 2026-12-28
 
 Runnel 1.1 bringt Tests für Workflows und Pipelines, eigene Actions aus Bausteinen, Pipelines, die andere Pipelines und

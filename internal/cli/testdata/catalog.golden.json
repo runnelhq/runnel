@@ -587,7 +587,8 @@
             "x-runnel-connection": [
               "sqlite",
               "sqlserver",
-              "postgres"
+              "postgres",
+              "mysql"
             ]
           },
           "sql": {
@@ -652,7 +653,8 @@
             "x-runnel-connection": [
               "sqlite",
               "sqlserver",
-              "postgres"
+              "postgres",
+              "mysql"
             ]
           },
           "sql": {
@@ -4338,7 +4340,8 @@
             "x-runnel-connection": [
               "sqlite",
               "sqlserver",
-              "postgres"
+              "postgres",
+              "mysql"
             ]
           },
           "table": {
@@ -4480,7 +4483,8 @@
             "x-runnel-connection": [
               "sqlite",
               "sqlserver",
-              "postgres"
+              "postgres",
+              "mysql"
             ]
           },
           "sql": {
@@ -4539,7 +4543,8 @@
             "x-runnel-connection": [
               "sqlite",
               "sqlserver",
-              "postgres"
+              "postgres",
+              "mysql"
             ]
           },
           "table": {
@@ -4604,7 +4609,8 @@
             "x-runnel-connection": [
               "sqlite",
               "sqlserver",
-              "postgres"
+              "postgres",
+              "mysql"
             ]
           },
           "table": {
@@ -4635,7 +4641,7 @@
           },
           "keys": {
             "type": "array",
-            "description": "Fields that identify a row; SQLite and PostgreSQL need a unique index on them",
+            "description": "Fields that identify a row; SQLite, PostgreSQL and MySQL need a unique index on them",
             "items": {
               "type": "string",
               "format": "runnel-field"
@@ -5830,6 +5836,87 @@
       "example": "# sharepoint.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Document library of the finance site\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n  clientSecret: ${secret:m365-client-secret}\n  site: contoso.sharepoint.com/sites/finance\n  library: Documents\n",
       "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request is a full address, when mail.send has no sender or the application may not send from its mailbox (Mail.Send), and when Microsoft Graph does not answer within timeout.",
       "test": "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder. Nothing is written and no mail is sent, so the permission to send mails (Mail.Send) is not checked."
+    },
+    {
+      "type": "mysql",
+      "label": "MySQL",
+      "description": "A MySQL (8.0 or later) or MariaDB (10.11 or later) database",
+      "category": "database",
+      "icon": "database",
+      "group": "databases",
+      "note": "also MariaDB",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Name or address of the server",
+            "examples": [
+              "db01.example.local"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "port": {
+            "type": "string",
+            "description": "TCP port; empty: 3306",
+            "examples": [
+              "3306"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "database": {
+            "type": "string",
+            "description": "Name of the database",
+            "examples": [
+              "shop"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "user": {
+            "type": "string",
+            "description": "User name",
+            "examples": [
+              "runnel"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "password": {
+            "type": "string",
+            "description": "Password of the user; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-group": "Sign-in"
+          },
+          "sslMode": {
+            "type": "string",
+            "description": "TLS: verify-full (encrypted, certificate and name checked), verify-ca, require (encrypted, not checked) or disable",
+            "enum": [
+              "verify-full",
+              "verify-ca",
+              "require",
+              "disable"
+            ],
+            "default": "verify-full",
+            "x-runnel-group": "Security"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time to connect; queries and statements have their own timeout in the action or transform",
+            "format": "runnel-duration",
+            "default": "30s",
+            "x-runnel-group": "More"
+          }
+        },
+        "required": [
+          "host",
+          "database",
+          "user"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# web-db.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Database of the web shop\ntype: mysql\nwith:\n  host: db01.example.local\n  database: shop\n  user: runnel\n  password: ${secret:web-db-password}\n",
+      "errors": "Fails when the server does not answer within timeout, user or password are refused, the database does not exist, or the server offers no TLS while sslMode is not disable. With verify-full (the default) and verify-ca the certificate of the server must be trusted; verify-full also checks that it names host. Parameters @name arrive as text, which MySQL does not turn into every type: write 1 and 0 for true and false, and times without T and Z, e.g. 2026-01-31 08:30:00. Times are in UTC, also those of NOW().",
+      "test": "Connects and signs in like a run, then pings the server and reads its version. Nothing is written."
     },
     {
       "type": "postgres",
