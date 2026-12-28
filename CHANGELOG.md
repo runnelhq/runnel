@@ -7,11 +7,69 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ## Unveröffentlicht
 
+## v1.1.0 – 2026-12-28
+
+Runnel 1.1 bringt Tests für Workflows und Pipelines, eigene Actions aus Bausteinen, Pipelines, die andere Pipelines und
+Workflows aufrufen, Vorlagen und neue Speicher für den Dateiaustausch. Dazu kommen viele Korrekturen, einige davon gegen
+stille Datenfehler. Dieser Abschnitt fasst alles seit `v1.0.0` zusammen; die Einzelheiten stehen unter
+`v1.1.0-rc.2` und `v1.1.0-rc.3`.
+
+### Neu
+
+- **Tests:** `runnel test` führt Testdateien `<name>.test.yaml` aus. Pipelines lesen Testdaten statt ihrer Quellen und
+  schreiben nichts; bei Workflows ersetzen Mocks einzelne Schritte. Im Editor zeigt ein Test die erwarteten und
+  erhaltenen Datensätze nebeneinander und übernimmt sie auf Wunsch als neue Erwartung.
+- **Eigene Actions aus Bausteinen:** Wiederkehrende Schritte werden mit „Save as building block…“ zu einer Action
+  `project.<name>` mit eigenen Feldern und Ergebnissen, in der Palette wie eine eingebaute. Auch Plugins können solche
+  Bausteine mitbringen, ganz ohne Programm.
+- **Pipelines aus Pipelines:** `core.run-pipeline` gibt Datensätze durch eine andere Pipeline;
+  `core.pipeline-executor` und `core.workflow-executor` führen eine Pipeline oder einen Workflow je Datensatz oder
+  Gruppe aus.
+- **Neu aus Vorlage:** Der Editor legt fertige Workflows und Pipelines aus einem Katalog an, mit Vorschau und den
+  nächsten Schritten.
+- **Dateiaustausch:** Die `transfer.*`-Actions arbeiten auch mit S3-kompatiblen Speichern, WebDAV (z. B. Nextcloud) und
+  Windows-Freigaben mit eigener Anmeldung (SMB).
+- **Microsoft 365:** `mail.send` sendet über Microsoft Graph, wenn SMTP im Tenant abgeschaltet ist, und `http.request`
+  fragt Graph mit derselben Connection ab.
+- **Trigger nach einem anderen Lauf:** Der Typ `after` startet einen Workflow oder eine Pipeline, wenn ein anderer Lauf
+  endet, je nach Status.
+- **Benannte Werte:** `core.set` rechnet Werte einmal aus und gibt sie mit Namen und Typ weiter.
+- **Connection je Environment:** Eine Variable wählt die Connection, z. B. FTP im Test und SMB in der Produktion. Der
+  Editor bietet sie zur Auswahl an, und `runnel validate` prüft jedes Environment.
+- **Editor:** übersichtlicherer Dialog „New connection“, Typ und Herkunft der Felder beim Zeigen auf `record`, Pfade aus
+  „Try it“ einfügen, einheitliche Menüs und Dialoge, die sich mit der Tastatur bedienen lassen.
+- **Betrieb:** Runnel warnt, bevor ein Projektordner zu viele Dateien für einen Lauf enthält.
+
 ### Behoben
 
+- **Falsche Werte in verzweigten Pipelines:** Überschrieb ein Zweig ein vorhandenes Feld, konnten die geänderten Werte
+  auch in den anderen Zweigen ankommen. Das betraf alle Versionen seit 1.0.0.
+- **Dateien bei `transfer.move` und `transfer.upload`:** Mit `ifExists: replace` konnte die einzige Kopie verloren gehen,
+  wenn Quelle und Ziel dieselbe Datei waren.
+- **Trigger:** Nach einem behobenen Fehler laufen sie von selbst weiter, und Datei-Trigger verarbeiten vorhandene Dateien
+  nicht noch einmal.
+- **SFTP:** Uploads zu entfernten Servern sind viel schneller, und ein Server, der nicht mehr antwortet, hält keinen Lauf
+  mehr fest.
 - **Angelegte Secrets stehen zur Auswahl:** Die Auswahl an einem Secret-Feld, z. B. dem Passwort einer Connection, zeigte
   nur Secrets, die im Projekt schon irgendwo verwendet wurden. Jetzt bietet sie auch die an, die bisher nur in einem
-  Environment, in `project.yaml` oder im lokalen Secret-Store angelegt sind.
+  Environment, in `project.yaml` oder im lokalen Secret-Store angelegt sind (neu seit `v1.1.0-rc.3`).
+- Viele weitere Korrekturen in Editor, Plugins, Windows-Dienst und Run-Historie, siehe `v1.1.0-rc.2` und `v1.1.0-rc.3`.
+
+### Umstieg von 1.0
+
+Projekte aus 1.0 laufen ohne Änderung weiter. In diesen Fällen verhält sich 1.1 durch eine Korrektur anders:
+
+- **Zahlen in falscher Schreibweise sind ein Fehler:** Mit einem Format wie `#.##0,00` las 1.0 `1234.56` still als
+  123456. Jetzt geht ein solcher Wert an den Fehler-Link oder hält die Pipeline an. Enthalten die Dateien Werte mit
+  Punkt, passt das Format `0.00`.
+- **SQLite-Dateien in Ordnern mit `#`, `?` oder `%`:** 1.0 schrieb in eine Datei mit abgeschnittenem Namen, z. B. `C`
+  statt `C#/app.db`. Wer eine solche Connection nutzt, benennt die Datei um. Die Run-Historie eines Projekts in einem
+  solchen Ordner beginnt neu.
+- **Zahlen in Objekten und Listen** stehen in JSON als Zahl statt als Text (`19.99` statt `"19.99"`), z. B. in
+  `json.output` und `http.response`.
+
+Wer neue Funktionen nutzt, trägt in `project.yaml` `requires: ">=1.1"` ein; ältere Versionen lehnen das Projekt dann mit
+einer klaren Meldung ab.
 
 ## v1.1.0-rc.3 – 2026-12-28
 

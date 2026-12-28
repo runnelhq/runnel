@@ -3,7 +3,7 @@
 > Leichtgewichtige Workflow- und Datenintegrations-Plattform für Windows.
 > Eine einzige ausführbare Datei, kein Docker, keine Java-/Node-Runtime, keine externe Datenbank.
 
-Status: Stand von 1.0 (Dezember 2026) · offene Schritte in den [Issues](https://github.com/runnelhq/runnel/issues)
+Status: Stand von 1.1 (Dezember 2026) · offene Schritte in den [Issues](https://github.com/runnelhq/runnel/issues)
 
 ---
 
