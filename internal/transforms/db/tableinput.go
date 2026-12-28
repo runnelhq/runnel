@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/connections"
@@ -91,41 +90,24 @@ func (t *tableInput) Process(ctx context.Context, _ <-chan transform.Batch, out 
 }
 
 func (t *tableInput) read(ctx context.Context, db *sql.DB, stmt string, args []any, out *transform.Output) error {
-	rows, err := db.QueryContext(ctx, stmt, args...)
-	if err != nil {
-		return fmt.Errorf("connection %s: %w", t.Connection, err)
-	}
-	defer func() { _ = rows.Close() }()
-	cols, err := rows.ColumnTypes()
+	rows, err := sqldb.Query(ctx, db, t.Connection, stmt, args)
 	if err != nil {
 		return err
 	}
-	names := make([]string, len(cols))
-	for i, c := range cols {
-		names[i] = c.Name()
-		if slices.Contains(names[:i], names[i]) {
-			return fmt.Errorf("the query returns the column %q twice; give one of them another name with AS", names[i])
-		}
-	}
-	values := make([]any, len(cols))
-	ptrs := make([]any, len(cols))
-	for i := range values {
-		ptrs[i] = &values[i]
-	}
+	defer rows.Close()
+	names := rows.Names()
 	for rows.Next() {
-		if err := rows.Scan(ptrs...); err != nil {
+		values, err := rows.Values()
+		if err != nil {
 			return err
 		}
-		fields := make([]record.Field, len(cols))
-		for i, c := range cols {
-			fields[i] = record.Field{Name: names[i], Value: sqldb.Value(values[i], c.DatabaseTypeName())}
+		fields := make([]record.Field, len(names))
+		for i, n := range names {
+			fields[i] = record.Field{Name: n, Value: values[i]}
 		}
 		if err := out.Emit(record.FromFields(fields)); err != nil {
 			return err
 		}
 	}
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("connection %s: %w", t.Connection, err)
-	}
-	return nil
+	return rows.Err()
 }

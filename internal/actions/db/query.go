@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
@@ -147,47 +146,32 @@ type queryRow struct {
 }
 
 func (a *queryAction) read(ctx context.Context, db *sql.DB, stmt string, args []any, most int) ([]queryRow, error) {
-	rows, err := db.QueryContext(ctx, stmt, args...)
-	if err != nil {
-		return nil, fmt.Errorf("connection %s: %w", a.Connection, err)
-	}
-	defer func() { _ = rows.Close() }()
-	cols, err := rows.ColumnTypes()
+	rows, err := sqldb.Query(ctx, db, a.Connection, stmt, args)
 	if err != nil {
 		return nil, err
 	}
-	names := make([]string, len(cols))
-	for i, c := range cols {
-		names[i] = c.Name()
-		if slices.Contains(names[:i], names[i]) {
-			return nil, fmt.Errorf("the query returns the column %q twice; give one of them another name with AS", names[i])
-		}
-	}
-	values := make([]any, len(cols))
-	ptrs := make([]any, len(cols))
-	for i := range values {
-		ptrs[i] = &values[i]
-	}
+	defer rows.Close()
+	names := rows.Names()
 	var out []queryRow
 	for rows.Next() {
 		if len(out) == most {
 			return nil, fmt.Errorf("the query returns more than %d rows (maxRows); read larger results in a pipeline with db.table-input", most)
 		}
-		if err := rows.Scan(ptrs...); err != nil {
+		values, err := rows.Values()
+		if err != nil {
 			return nil, err
 		}
-		row := queryRow{values: make(map[string]any, len(cols))}
-		for i, c := range cols {
-			v := sqldb.Value(values[i], c.DatabaseTypeName())
-			row.values[names[i]] = v
-			if i == 0 {
-				row.first = v
-			}
+		row := queryRow{values: make(map[string]any, len(names))}
+		for i, n := range names {
+			row.values[n] = values[i]
+		}
+		if len(values) > 0 {
+			row.first = values[0]
 		}
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("connection %s: %w", a.Connection, err)
+		return nil, err
 	}
 	return out, nil
 }

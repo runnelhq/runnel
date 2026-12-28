@@ -292,30 +292,17 @@ func (t *lookup) query(ctx context.Context, stmt *sql.Stmt, timeout time.Duratio
 
 func (t *lookup) read(ctx context.Context, stmt *sql.Stmt, args []any) (lookupResult, error) {
 	var res lookupResult
-	rows, err := stmt.QueryContext(ctx, args...)
+	rows, err := sqldb.QueryPrepared(ctx, stmt, args)
 	if err != nil {
 		return res, err
 	}
-	defer func() { _ = rows.Close() }()
+	defer rows.Close()
 	if !rows.Next() {
 		return res, rows.Err()
 	}
-	types, err := rows.ColumnTypes()
-	if err != nil {
+	if res.values, err = rows.Values(); err != nil { // the only row that is read, so the values stay
 		return res, err
 	}
-	values := make([]any, len(types))
-	ptrs := make([]any, len(types))
-	for i := range values {
-		ptrs[i] = &values[i]
-	}
-	if err := rows.Scan(ptrs...); err != nil {
-		return res, err
-	}
-	for i, c := range types {
-		values[i] = sqldb.Value(values[i], c.DatabaseTypeName())
-	}
-	res.values = values
 	res.multiple = rows.Next()
 	return res, rows.Err()
 }
