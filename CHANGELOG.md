@@ -7,6 +7,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ## Unveröffentlicht
 
+## v1.1.0-rc.3 – 2026-12-28
+
+Dritter Release Candidate für 1.1; enthält gegenüber `v1.1.0-rc.2` nur Fehlerbehebungen und aktualisierte Bibliotheken.
+Alles Neue in 1.1 steht unter `v1.1.0-rc.2`.
+
 ### Behoben
 
 - **Fehlende Einträge bei `http.request` mit Seiten:** Mit `paginate` und `style: cursor` hörte das Lesen an einer leeren
@@ -18,6 +23,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   „Transforms“ in den Details eines Laufs.
 - **Suche im Projekt kurz doppelt:** Beim Öffnen einer Datei bei geöffneter Suche erschien die Suche unten für einen
   Moment zweimal.
+- **Markdown-Dokumente mit präpariertem Inhalt:** Ein Dokument mit bestimmten HTML-Tags oder Adressen konnte die Anzeige
+  im Editor sehr lange blockieren. Behoben mit `markdown-it` 15.1.1.
 
 ## v1.1.0-rc.2 – 2026-12-25
 
