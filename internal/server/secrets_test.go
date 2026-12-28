@@ -167,6 +167,45 @@ func TestSecretsUnused(t *testing.T) {
 	}
 }
 
+// The editor offers secrets that have a value but are not used by any file yet.
+func TestSecretsAvailable(t *testing.T) {
+	dir, s, _ := secretProject(t)
+	user, _ := secretstore.User()
+	if err := user.Set(dir, "local-only", "V4lue-local", time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	project, err := os.ReadFile(filepath.Join(dir, "project.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "project.yaml"), string(project)+"secrets:\n  of-project: V4lue-project\n")
+	writeFile(t, filepath.Join(dir, "environments", "dev.environment.yaml"), "kind: Environment\napiVersion: runnel/v1\nsecretStore: inline\nsecrets:\n  erp-password: V4lue-1\n  dev-only: V4lue-2\n")
+	if rec := do(t, s, "GET", "/api/v1/secrets", ""); strings.Contains(rec.Body.String(), "V4lue") {
+		t.Fatal("a value of a secret in the answer")
+	}
+	info := secretsOf(t, s)
+	if len(info.Secrets) != 1 || info.Secrets[0].Name != "erp-password" {
+		t.Errorf("secrets: %+v", info.Secrets)
+	}
+	names := []string{}
+	for _, si := range info.Available {
+		names = append(names, si.Name)
+	}
+	if strings.Join(names, " ") != "dev-only local-only of-project" {
+		t.Fatalf("available: %v", names)
+	}
+	devOnly, local, ofProject := info.Available[0].Environments, info.Available[1].Environments, info.Available[2].Environments
+	if devOnly["dev"] != (secrets.State{Store: "inline", State: "set"}) || devOnly["prod"] != (secrets.State{Store: "local", State: "missing"}) {
+		t.Errorf("dev-only: %+v", devOnly)
+	}
+	if local["prod"].State != "set" || local["dev"] != (secrets.State{Store: "inline", State: "missing"}) {
+		t.Errorf("local-only: %+v", local)
+	}
+	if ofProject["dev"] != (secrets.State{Store: "inline", State: "set"}) {
+		t.Errorf("of-project: %+v", ofProject)
+	}
+}
+
 func TestSetSecretRejected(t *testing.T) {
 	_, s, log := secretProject(t)
 	big := strings.Repeat("a", secretstore.MaxValue+1)

@@ -26,6 +26,11 @@ export function SecretInput(props: { id: string; invalid: boolean; value: string
   const [open, setOpen] = useState<boolean | null>(null);
   const actions = useSecretActions(secrets);
   const ref = refPattern.exec(value.trim());
+  const togglePicker = () => {
+    // A secret may have been added in another file since the form was opened.
+    if (!picking) reloadSecrets();
+    setPicking(!picking);
+  };
 
   if ((!ref && value !== "") || asText) {
     const plain = value !== "" && !value.includes("${");
@@ -92,7 +97,7 @@ export function SecretInput(props: { id: string; invalid: boolean; value: string
             {expanded ? <ChevronUpIcon width={12} height={12} /> : <ChevronIcon open width={12} height={12} />}
           </button>
         )}
-        <button type="button" onClick={() => setPicking((p) => !p)} className={smallButton}>
+        <button type="button" onClick={togglePicker} className={smallButton}>
           {picking ? "Cancel" : ref ? "Change…" : "Choose…"}
         </button>
       </div>
@@ -123,7 +128,7 @@ export function SecretInput(props: { id: string; invalid: boolean; value: string
       {actions.element}
       {picking && (
         <Picker
-          secrets={secrets?.secrets ?? []}
+          secrets={[...(secrets?.secrets ?? []), ...(secrets?.available ?? [])]}
           current={ref?.[2] ?? ""}
           onPick={(name) => {
             setPicking(false);
@@ -542,7 +547,7 @@ function Picker(props: { secrets: SecretInfo[]; current: string; onPick: (name: 
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
   const q = query.trim();
-  const names = [...new Set(props.secrets.filter((s) => !s.store).map((s) => s.name))].filter((n) => n.toLowerCase().includes(q.toLowerCase()));
+  const names = [...new Set(props.secrets.filter((s) => !s.store).map((s) => s.name))].filter((n) => n.toLowerCase().includes(q.toLowerCase())).sort();
   const canCreate = q !== "" && validNames.secret.test(q) && !names.includes(q);
   return (
     <div
@@ -568,7 +573,7 @@ function Picker(props: { secrets: SecretInfo[]; current: string; onPick: (name: 
         />
       </label>
       <div className="px-2 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Secrets of the project</div>
-      {names.length === 0 && <div className="px-2 py-1 text-muted-foreground">{q ? "No secret with this name yet" : "The project uses no secrets yet"}</div>}
+      {names.length === 0 && <div className="px-2 py-1 text-muted-foreground">{q ? "No secret with this name yet" : "The project has no secrets yet"}</div>}
       {names.map((n) => {
         const info = props.secrets.find((s) => s.name === n && !s.store)!;
         return (

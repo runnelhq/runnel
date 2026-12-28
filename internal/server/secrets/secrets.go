@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -76,8 +77,12 @@ const MaxBody = 2*secretstore.MaxValue + 4096
 type Overview struct {
 	Environments []string `json:"environments"`
 	Secrets      []Secret `json:"secrets"`
-	Truncated    bool     `json:"truncated,omitempty"`
-	Local        Local    `json:"local"`
+	// Available are the secrets that are set, under secrets: of an environment or of
+	// project.yaml or in the local store, but that no file names as ${secret:NAME} yet:
+	// the editor offers them at fields for secrets.
+	Available []Secret `json:"available"`
+	Truncated bool     `json:"truncated,omitempty"`
+	Local     Local    `json:"local"`
 }
 
 // Secret is a secret the project uses: its uses and its state per environment.
@@ -123,7 +128,7 @@ type LocalValue struct {
 
 // List answers GET /secrets: the secrets the project uses and their state.
 func (a *API) List(w http.ResponseWriter, _ *http.Request) {
-	info := Overview{Environments: []string{}, Secrets: []Secret{}, Local: Local{Store: "user", Unused: []LocalValue{}}}
+	info := Overview{Environments: []string{}, Secrets: []Secret{}, Available: []Secret{}, Local: Local{Store: "user", Unused: []LocalValue{}}}
 	byRef := map[string]*Secret{}
 	truncated, err := a.Proj.WalkYAML(func(p string, data []byte) {
 		uses, err := model.ScanSecrets(p, data)
@@ -170,6 +175,20 @@ func (a *API) List(w http.ResponseWriter, _ *http.Request) {
 		return strings.Compare(a.Name+"/"+a.Store, b.Name+"/"+b.Store)
 	})
 	a.addNeededBy(info.Secrets)
+	for _, name := range namesSet(p, local) {
+		if byRef["/"+name] != nil {
+			continue
+		}
+		si := Secret{Name: name, Uses: []Use{}, Environments: map[string]State{}}
+		for _, e := range envs {
+			var env *model.Environment
+			if p != nil {
+				env = p.Environments[e]
+			}
+			si.Environments[e] = localState(p, env, &si, local)
+		}
+		info.Available = append(info.Available, si)
+	}
 	if local != nil && !truncated {
 		for _, v := range local {
 			if !used[v.Name] {
@@ -245,6 +264,22 @@ func (a *API) readLocal(info *Local) map[string]secretstore.Info {
 		m[v.Name] = v
 	}
 	return m
+}
+
+// namesSet returns the sorted names of the secrets that have a value under secrets: of
+// project.yaml or of an environment or in the local store; names a reference
+// ${secret:NAME} cannot hold are left out.
+func namesSet(p *model.Project, local map[string]secretstore.Info) []string {
+	names := slices.Collect(maps.Keys(local))
+	if p != nil {
+		names = slices.AppendSeq(names, maps.Keys(p.Secrets))
+		for _, env := range p.Environments {
+			names = slices.AppendSeq(names, maps.Keys(env.Secrets))
+		}
+	}
+	names = slices.DeleteFunc(names, func(n string) bool { return !vars.ValidSecretName(n) })
+	slices.Sort(names)
+	return slices.Compact(names)
 }
 
 // localState is the state of a secret in an environment; values of the local store come
