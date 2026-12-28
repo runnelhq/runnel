@@ -20,18 +20,20 @@ Konzept und technische Architektur: [docs/KONZEPT.md](docs/KONZEPT.md) · Umstie
 
 ## Verwendung
 
-Version 1.0 – was Runnel kann (Überblick im [Changelog](CHANGELOG.md)):
+Version 1.1 – was Runnel kann (Überblick im [Changelog](CHANGELOG.md)):
 
 - **Workflows** aus Actions: Dateien und Ordner (`file.*`), ZIP-Archive (`archive.*`), Programme und PowerShell
   (`shell.*`), HTTP-Anfragen (`http.request`), Mails (`mail.send`), SQL (`db.*`), Austausch über SFTP, FTPS, FTP,
-  SharePoint Online und OneDrive (`transfer.*`), Unter-Workflows und Pipelines als Schritt, JavaScript
-  (`core.script`); Bedingungen an Links, parallele Zweige, `forEach`, Retry, Timeouts und ein Fehler-Workflow.
+  SMB, WebDAV, S3, SharePoint Online und OneDrive (`transfer.*`), Unter-Workflows und Pipelines als Schritt, eigene
+  Actions aus Bausteinen (`project.*`), JavaScript (`core.script`); Bedingungen an Links, parallele Zweige, `forEach`,
+  Retry, Timeouts und ein Fehler-Workflow.
 - **Pipelines** aus Transforms: CSV, Excel, JSON, XML und Datenbanktabellen (SQLite, SQL Server, PostgreSQL) lesen
   und schreiben; filtern, berechnen, umwandeln, sortieren, gruppieren, Dubletten entfernen, nachschlagen und
-  zusammenführen – als Strom, auch für große Dateien.
+  zusammenführen – als Strom, auch für große Dateien; andere Pipelines und Workflows je Datensatz oder Gruppe aufrufen.
+- **Tests** für Workflows und Pipelines mit Testdaten und Mocks (`runnel test`).
 - **Ausdrücke** `{{ … }}` mit Funktionen für Texte, Zahlen, Datumswerte und Listen (`runnel catalog --expressions`).
-- **Editor** im Browser (`runnel serve`), **Trigger** (Zeitplan, Intervall, Ordner, HTTP) und der Betrieb als
-  **Windows-Dienst**; Run-Historie, Connections und Secrets je Environment, Plugins.
+- **Editor** im Browser (`runnel serve`), **Trigger** (Zeitplan, Intervall, Ordner, HTTP, nach einem anderen Lauf) und
+  der Betrieb als **Windows-Dienst**; Run-Historie, Connections und Secrets je Environment, Plugins.
 
 Die vollständige Liste der Bausteine zeigt `runnel catalog`.
 

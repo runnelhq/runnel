@@ -74,15 +74,16 @@ Für Hops `Number` gibt es `float`, für `BigNumber` gibt es `decimal`, für `Ti
 | JSON output | `json.output` | |
 | XML output | `xml.output` | |
 | Copy rows to result | `core.to-result` | |
+| Simple mapping | `core.run-pipeline` | Pipeline mit `core.from-result` und `core.to-result` (seit 1.1) |
+| Pipeline executor | `core.pipeline-executor` | je Datensatz oder Gruppe (`groupBy`), seit 1.1 |
+| Workflow executor | `core.workflow-executor` | je Datensatz oder Gruppe (`groupBy`), seit 1.1 |
 | REST client | `http.request` (Action) | Als Transform je Datensatz noch nicht vorhanden |
 
 Noch ohne Entsprechung, teils im [Backlog](ROADMAP.md#backlog):
 
-- Pipeline executor und Workflow executor je Datensatz oder Gruppe (`core.pipeline-executor`, `core.workflow-executor`, [ADR 0021](adr/0021-unter-pipelines.md))
 - Row normaliser und denormaliser
 - Cartesian product
 - Database join
-- Mapping (Unter-Pipelines als Baustein)
 
 ## Workflow-Actions
 
