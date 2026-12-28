@@ -77,6 +77,8 @@ export interface SecretState {
 export interface SecretsInfo {
   environments: string[];
   secrets: SecretInfo[];
+  /** Set in an environment, project.yaml or the local store, but not named by any file yet. */
+  available?: SecretInfo[];
   truncated?: boolean;
   /** The local store of this server (S39g1): whose it is, why the editor may not change it, why it cannot be read, values no file uses. */
   local?: { store: "user" | "service"; readOnly?: string; error?: string; unused: { name: string; updated: string }[] };

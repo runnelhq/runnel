@@ -7,6 +7,12 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ## Unveröffentlicht
 
+### Behoben
+
+- **Angelegte Secrets stehen zur Auswahl:** Die Auswahl an einem Secret-Feld, z. B. dem Passwort einer Connection, zeigte
+  nur Secrets, die im Projekt schon irgendwo verwendet wurden. Jetzt bietet sie auch die an, die bisher nur in einem
+  Environment, in `project.yaml` oder im lokalen Secret-Store angelegt sind.
+
 ## v1.1.0-rc.3 – 2026-12-28
 
 Dritter Release Candidate für 1.1; enthält gegenüber `v1.1.0-rc.2` nur Fehlerbehebungen und aktualisierte Bibliotheken.

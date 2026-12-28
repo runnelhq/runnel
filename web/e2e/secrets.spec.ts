@@ -222,3 +222,23 @@ test("explains a local store that cannot be read", async ({ page }) => {
   await prod.getByRole("button", { name: "Check again" }).click();
   await expect.poll(() => calls).toBeGreaterThan(before);
 });
+
+test("offers secrets that are set but not used yet", async ({ page, request }) => {
+  const dev = "/api/v1/files/environments/dev.environment.yaml";
+  const field = await openField(page);
+  try {
+    // Added while the form is open: opening the list loads it again.
+    expect((await request.put(dev, { headers: { "If-Match": "*" }, data: files["environments/dev.environment.yaml"] + "  e2e-new-inline: dev-only\n" })).ok()).toBe(true);
+    expect((await request.put("/api/v1/secrets/e2e-old", { data: { value: "x", store: "local" } })).ok()).toBe(true);
+    await field.getByRole("button", { name: "Change…" }).click();
+    const picker = page.getByRole("dialog", { name: "Choose a secret" });
+    await expect(picker.getByRole("option", { name: /e2e-old/ }).getByTestId("secret-state-prod")).toContainText("● prod local");
+    const inline = picker.getByRole("option", { name: /e2e-new-inline/ });
+    await expect(inline.getByTestId("secret-state-dev")).toContainText("⚠ dev inline");
+    await expect(inline.getByTestId("secret-state-prod")).toContainText("⚠ prod missing");
+    await inline.click();
+    await expect(field.getByTestId("secret")).toContainText("${secret:e2e-new-inline}");
+  } finally {
+    await request.put(dev, { headers: { "If-Match": "*" }, data: files["environments/dev.environment.yaml"] });
+  }
+});
