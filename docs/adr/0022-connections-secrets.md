@@ -1328,7 +1328,7 @@ Der Lauf konnte das schon. Neu ist die Prüfung in `validate` und im Editor:
 ## Nachtrag 2026-12-28 (S153, #901): `mysql` umgesetzt
 
 Umgesetzt wie im [Nachtrag 2026-12-22](#nachtrag-2026-12-22-815-mysql-und-mariadb-mit-mysql), geprüft gegen MySQL 8.0 und
-MariaDB 10.11. Hier steht, was dort offen war oder bei der Umsetzung dazukam.
+MariaDB 10.11, in der CI gegen MySQL 8.4 und MariaDB 11.8. Hier steht, was dort offen war oder bei der Umsetzung dazukam.
 
 **Werte beim Lesen.** Der Treiber liefert Datumswerte als Text, und Runnel wandelt sie um. Seine eigene Umwandlung macht
 aus `2024-00-00` still ein anderes Datum.

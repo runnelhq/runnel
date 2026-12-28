@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -25,9 +24,6 @@ import (
 func onMySQL(t *testing.T, test func(t *testing.T, conn connection.Resolved, db *sql.DB, exec func(stmt string, params map[string]string))) {
 	for _, name := range []string{"RUNNEL_TEST_MYSQL", "RUNNEL_TEST_MARIADB"} {
 		t.Run(strings.ToLower(strings.TrimPrefix(name, "RUNNEL_TEST_")), func(t *testing.T) {
-			if os.Getenv(name) == "" {
-				t.Skipf("%s is not set (host:port:database:user:password)", name)
-			}
 			conn := testServer(t, name, connections.TypeMySQL, map[string]any{"sslMode": "disable"})
 			db, err := sqldb.Open(context.Background(), connections.Builtin(), conn)
 			if err != nil {
