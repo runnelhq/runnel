@@ -401,7 +401,7 @@ im PR geprüft und in den `THIRD_PARTY_NOTICES` geführt (ADR 0004, ADR 0022).
 | SQL Server (seit S20c) | `microsoft/go-mssqldb` (inkl. Windows-Authentifizierung) |
 | PostgreSQL (seit S20c) | `jackc/pgx/v5` |
 | Oracle | `sijms/go-ora` (pure Go) |
-| MySQL/MariaDB (geplant, S153) | `go-sql-driver/mysql` (MPL-2.0, unverändert genutzt) – Nachtrag 2026-12-22 zu [ADR 0022](adr/0022-connections-secrets.md) |
+| MySQL/MariaDB (seit S153) | `go-sql-driver/mysql` (MPL-2.0, unverändert genutzt) – Nachträge 2026-12-22 und S153 zu [ADR 0022](adr/0022-connections-secrets.md) |
 | ODBC (optional, Access, Legacy) | `alexbrainman/odbc` |
 | Excel | Lesen mit eigenem Reader (`internal/xlsx`: `archive/zip`, `encoding/xml`, seit S67a), Schreiben mit `xuri/excelize/v2` (seit S67b) – [ADR 0024](adr/0024-excel-lesen-schreiben.md) |
 | CSV | `encoding/csv`, Kodierungen mit `golang.org/x/text` (Windows-1252, UTF-16) |

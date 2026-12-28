@@ -333,7 +333,7 @@ zum Setzen.
   - Ein Muster für alle Arten von Verbindungen.
 - **Negativ:**
   - Mehr Arbeit vor S20: Secret-Quellen mit lokalem Store, Connection-Format und Prüfung.
-  - MySQL fehlt vorerst (kommt mit S153, [Nachtrag 2026-12-22](#nachtrag-2026-12-22-815-mysql-und-mariadb-mit-mysql)).
+  - MySQL fehlte zunächst (seit S153 vorhanden, [Nachtrag 2026-12-22](#nachtrag-2026-12-22-815-mysql-und-mariadb-mit-mysql)).
   - Die strengen Regeln (nur Parameter im SQL, Hostschlüssel Pflicht) verlangen mehr Angaben.
 - **Folgen für Dokumente:**
   - ADR 0013 erhält einen Nachtrag: `transfer` statt `ftp`/`sftp`.
@@ -1324,3 +1324,44 @@ Der Lauf konnte das schon. Neu ist die Prüfung in `validate` und im Editor:
   betroffenen Environment scheitert weiterhin mit klarer Meldung.
 - Namen mit `{{ … }}`, `${env:…}` oder Parametern sind weiterhin erst beim Lauf bekannt und bekommen die bisherige Warnung.
 - Der Reiter „Problems“ zählt fehlende Secrets aller so gewählten Connections mit.
+
+## Nachtrag 2026-12-28 (S153, #901): `mysql` umgesetzt
+
+Umgesetzt wie im [Nachtrag 2026-12-22](#nachtrag-2026-12-22-815-mysql-und-mariadb-mit-mysql), geprüft gegen MySQL 8.0 und
+MariaDB 10.11. Hier steht, was dort offen war oder bei der Umsetzung dazukam.
+
+**Werte beim Lesen.** Der Treiber liefert Datumswerte als Text, und Runnel wandelt sie um. Seine eigene Umwandlung macht
+aus `2024-00-00` still ein anderes Datum.
+
+| Spalte | Wert in Runnel |
+|---|---|
+| `TINYINT(1)`, `BOOLEAN`, `BIT(1)` | Zahl (`1`, `0`). MySQL kennt keinen eigenen Typ für Wahrheitswerte, und der Treiber unterscheidet `TINYINT(1)` nicht von `TINYINT`. Beim Schreiben wird `true` zu `1` |
+| `BIT(n)`, `BIGINT UNSIGNED` | ganze Zahl; über 9223372036854775807 `decimal`, ohne Verlust |
+| `DECIMAL` | `decimal` |
+| `FLOAT` | Zahl wie angezeigt (`3.14`, nicht `3.140000104904175`) |
+| `DATE` | `date` |
+| `DATETIME` | `datetime` in UTC; die Spalte kennt keine Zeitzone |
+| `TIMESTAMP` | `datetime`, der richtige Zeitpunkt |
+| `0000-00-00` | leer |
+| Datum mit fehlenden Teilen, z. B. `2024-00-00` | Text, unverändert |
+| `TIME`, `JSON`, `ENUM`, `SET` | Text |
+
+- **Zeitzone:** Jede Verbindung läuft mit `time_zone = '+00:00'`. Sonst läse und schriebe Runnel `TIMESTAMP` in der Zeitzone
+  des Servers und hielte sie für UTC. Folge: `NOW()` und `CURDATE()` im SQL liefern ebenfalls UTC.
+- **Parameter `@name`** kommen wie überall als Text an. MySQL wandelt ihn nicht in jeden Typ um: `true` ist beim Schreiben ein
+  Fehler und zählt in einem Vergleich als `0`, ein Zeitpunkt mit `Z` ist beim Schreiben ein Fehler. Im SQL also `1` und `0`
+  und Zeiten als `2026-01-31 08:30:00`. `db.table-output`, `db.upsert` und `db.lookup` übergeben Werte in ihrem Typ und
+  haben das Problem nicht.
+- **Schlüssel im Typ ihrer Spalte** (`internal/sqldb/keys.go`): MySQL vergleicht Text und Zahl als Zahl. Die Zahl `5` träfe
+  auch die Zeile `'05'`, der Text `12-A` die Zeile `12`. `db.upsert` und `db.lookup` lesen deshalb vor dem ersten
+  Datensatz die Typen der Schlüsselspalten: Für eine Textspalte wird die Zahl zu Text, für eine Zahlenspalte ist ein Text, der
+  keine Zahl ist, ein Fehler (wie bei PostgreSQL und SQL Server).
+- **Eindeutiger Index:** geprüft mit `SHOW INDEX`. Es genügt ein eindeutiger Index, dessen Spalten alle zu den `keys`
+  gehören. Ohne ihn scheitert die Pipeline vor dem ersten Datensatz, auch mit Error-Link. Eine Sicht hat keinen Index und
+  geht deshalb nicht.
+- **Deadlock:** Die Transaktion läuft höchstens zehnmal, mit kurzer zufälliger Pause; `timeout` gilt für alle Versuche
+  zusammen. Gemessen mit acht parallelen Schreibern auf dieselben neuen Schlüssel: ohne Wiederholung in jedem Durchgang
+  Deadlocks, mit Wiederholung in 40 Durchgängen je Server keiner und jede Zeile genau einmal.
+- **`verify-ca`** kennt der Treiber nicht; Runnel prüft die Kette des Zertifikats gegen die Stellen des Systems.
+- **Meldungen des Treibers** auf stderr sind aus; die Fehler kommen über den Aufruf zurück.
+- **Tests:** `TestMySQL*` in `internal/transforms/db` gegen beide Server, `internal/sqldb/mysql_test.go` ohne Server.

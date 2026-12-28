@@ -17,7 +17,7 @@ import (
 )
 
 // engine is what Runnel knows about one kind of database: how to open it, how its SQL
-// differs and how to test it. A new database (MySQL, Oracle) is a function for its data
+// differs and how to test it. A new database (Oracle) is a function for its data
 // source name and an entry in engines; the db actions and transforms, Test connection and
 // the check of the connection fields follow from Types.
 type engine struct {
@@ -29,6 +29,9 @@ type engine struct {
 	// positional: the driver has no named arguments; @name becomes the placeholders of
 	// the dialect, the same name the same number.
 	positional bool
+	// unnumbered: the placeholders are all the same (?), so a name used twice is passed
+	// twice.
+	unnumbered bool
 	// noIdle keeps no idle connections, so that a database file is free after each
 	// statement and can be moved or deleted while the server runs (Windows locks open
 	// files).
@@ -57,6 +60,16 @@ var engines = map[string]engine{
 		dialect:    Dialect{open: `"`, close: `"`, mark: numbered("$")},
 		positional: true,
 		version:    "SELECT 'PostgreSQL ' || current_setting('server_version')",
+	},
+	connections.TypeMySQL: {
+		driver: "mysql", source: mysqlSource,
+		dialect: Dialect{
+			open: "`", close: "`", mark: func(int) string { return "?" }, splitUpsert: true,
+			isolation: sql.LevelReadCommitted, duplicate: isMySQL(mysqlDuplicate), deadlock: isMySQL(mysqlDeadlock),
+			unique: mysqlUnique, looseKeys: true,
+		},
+		positional: true, unnumbered: true,
+		version: "SELECT CONCAT(IF(VERSION() LIKE '%MariaDB%', 'MariaDB ', 'MySQL '), SUBSTRING_INDEX(VERSION(), '-', 1))",
 	},
 }
 

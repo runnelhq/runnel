@@ -90,7 +90,7 @@ func TestConnectionPerEnvironmentPipeline(t *testing.T) {
 		t.Fatal(err)
 	}
 	const at = `p.pipeline.yaml:4:56: warning: transform "q": environment `
-	want := at + `"prod": connection "partner-smb" is of type smb; db.table-input needs sqlite or sqlserver or postgres` + "\n" +
+	want := at + `"prod": connection "partner-smb" is of type smb; db.table-input needs sqlite or sqlserver or postgres or mysql` + "\n" +
 		at + `"test": the connection is not known: variable "CONN" is not defined`
 	if got := Pipeline(pl, nil, transforms.Builtin(), p, "", "").Error(); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)

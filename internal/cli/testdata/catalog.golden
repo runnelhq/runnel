@@ -88,6 +88,7 @@ connections
   ftps       FTPS           A server for file transfer over FTP with TLS
   http       HTTP API       An HTTP API with its base address and sign-in, e.g. a REST API
   m365       Microsoft 365  Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request, mails for mail.send
+  mysql      MySQL          A MySQL (8.0 or later) or MariaDB (10.11 or later) database
   postgres   PostgreSQL     A PostgreSQL database
   s3         S3 bucket      A bucket at AWS S3 or an S3-compatible storage such as MinIO, Cloudflare R2, Backblaze B2 or Wasabi
   sftp       SFTP           A server for file transfer over SSH

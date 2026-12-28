@@ -149,6 +149,11 @@ Ausgaben von Runnel (Annahme 1).
 
 - Datenbanken, HTTP, Mail, SFTP, FTPS: TLS mit Zertifikatsprüfung als Standard, Abschalten nur ausdrücklich und mit
   Meldung von `validate`; FTP ohne TLS nur mit `insecure`; Timeouts und Grenzen je Abfrage bzw. Übertragung.
+- MySQL und MariaDB (`mysql`, S153): nur zu `host:port`; ohne TLS schlägt die Verbindung fehl, außer mit
+  `sslMode: disable`. Fest aus und nicht einstellbar sind Dateien dieses Rechners auf Anforderung des Servers
+  (`LOAD DATA LOCAL INFILE`; ein bösartiger Server könnte sonst Dateien lesen), Passwörter im Klartext, das alte
+  Verfahren vor MySQL 4.1, mehrere Anweisungen in einem Aufruf und Werte im SQL-Text. Das Passwort steht in keiner
+  Meldung. Tests in `internal/sqldb/mysql_test.go`.
 - Microsoft 365 (`m365`, S92): nur https zu `loginUrl` und `graphUrl`; Folgeseiten nur auf dem Host von Graph;
   Weiterleitungen und Upload-Sessions ohne Token und nur mit https; Antworten als JSON höchstens 4 MiB, Wiederholungen
   bei Drosselung höchstens dreimal mit höchstens 1 Minute Wartezeit (`internal/msgraph`, Tests in `msgraph_test.go`

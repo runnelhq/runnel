@@ -27,8 +27,8 @@ Version 1.1 – was Runnel kann (Überblick im [Changelog](CHANGELOG.md)):
   SMB, WebDAV, S3, SharePoint Online und OneDrive (`transfer.*`), Unter-Workflows und Pipelines als Schritt, eigene
   Actions aus Bausteinen (`project.*`), JavaScript (`core.script`); Bedingungen an Links, parallele Zweige, `forEach`,
   Retry, Timeouts und ein Fehler-Workflow.
-- **Pipelines** aus Transforms: CSV, Excel, JSON, XML und Datenbanktabellen (SQLite, SQL Server, PostgreSQL) lesen
-  und schreiben; filtern, berechnen, umwandeln, sortieren, gruppieren, Dubletten entfernen, nachschlagen und
+- **Pipelines** aus Transforms: CSV, Excel, JSON, XML und Datenbanktabellen (SQLite, SQL Server, PostgreSQL, MySQL,
+  MariaDB) lesen und schreiben; filtern, berechnen, umwandeln, sortieren, gruppieren, Dubletten entfernen, nachschlagen und
   zusammenführen – als Strom, auch für große Dateien; andere Pipelines und Workflows je Datensatz oder Gruppe aufrufen.
 - **Tests** für Workflows und Pipelines mit Testdaten und Mocks (`runnel test`).
 - **Ausdrücke** `{{ … }}` mit Funktionen für Texte, Zahlen, Datumswerte und Listen (`runnel catalog --expressions`).

@@ -1,6 +1,8 @@
 package sqldb
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -49,6 +51,19 @@ type Dialect struct {
 	// lock is the hint after the table in Update that locks the row until the end of the
 	// transaction, e.g. WITH (UPDLOCK, SERIALIZABLE).
 	lock string
+	// isolation of the transactions of an upsert; 0: the default of the database.
+	isolation sql.IsolationLevel
+	// duplicate recognizes the error of a duplicate key: the Insert of a split upsert came
+	// too late, so Update runs once more; nil: the error stays.
+	duplicate func(error) bool
+	// deadlock recognizes the error after which the database has undone the transaction
+	// and it can run again; nil: never.
+	deadlock func(error) bool
+	// unique returns the columns of each unique index of a quoted table; set where an
+	// upsert does not fail by itself without one on the keys.
+	unique func(ctx context.Context, db *sql.DB, quoted string) ([][]string, error)
+	// looseKeys: the database compares text and numbers loosely, see Keys.
+	looseKeys bool
 }
 
 // DialectOf returns the dialect of a connection type; standard SQL for other types.
@@ -89,8 +104,8 @@ func (d Dialect) Insert(table string, columns []string) string {
 // Upsert returns the statement that inserts a row or, if a row with the same keys
 // exists, updates the columns update (none: leaves the row as it is); the values in the
 // order of columns. SQLite and PostgreSQL use INSERT … ON CONFLICT and need a unique index
-// on the keys. SQL Server has no such statement: Update and Insert are separate there
-// (SplitUpsert).
+// on the keys. SQL Server has no such statement, and that of MySQL takes any unique index of
+// the table instead of the keys: Update and Insert are separate there (SplitUpsert).
 func (d Dialect) Upsert(table string, columns, keys, update []string) string {
 	stmt := d.Insert(table, columns) + " ON CONFLICT (" + d.list(keys, func(_ int, k string) string { return d.Quote(k) }) + ") "
 	if len(update) == 0 {
@@ -100,7 +115,7 @@ func (d Dialect) Upsert(table string, columns, keys, update []string) string {
 }
 
 // SplitUpsert reports whether an upsert runs as UPDATE and, if no row was changed,
-// INSERT (SQL Server) instead of one statement.
+// INSERT (SQL Server, MySQL) instead of one statement.
 func (d Dialect) SplitUpsert() bool { return d.splitUpsert }
 
 // Update returns UPDATE table SET update WHERE keys for SplitUpsert; the values are those

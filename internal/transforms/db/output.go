@@ -53,7 +53,7 @@ var upsertDefinition = transform.Definition{
 }
 
 type tableOutput struct {
-	Connection string   `json:"connection" doc:"Connection of the database (the name of a file <name>.connection.yaml)" schema:"required,connection=sqlite|sqlserver|postgres,example=app-db"`
+	Connection string   `json:"connection" doc:"Connection of the database (the name of a file <name>.connection.yaml)" schema:"required,connection=sqlite|sqlserver|postgres|mysql,example=app-db"`
 	Table      string   `json:"table" doc:"Table to write to, e.g. orders or sales.orders" schema:"required,example=orders"`
 	Fields     []string `json:"fields" doc:"Fields to write, each into the column of the same name; empty: all fields (not those starting with _)" schema:"format=runnel-field"`
 	CommitSize int      `json:"commitSize" doc:"Rows per transaction" schema:"default=1000"`
@@ -62,7 +62,7 @@ type tableOutput struct {
 
 type upsert struct {
 	tableOutput
-	Keys   []string `json:"keys" doc:"Fields that identify a row; SQLite and PostgreSQL need a unique index on them" schema:"required,format=runnel-field"`
+	Keys   []string `json:"keys" doc:"Fields that identify a row; SQLite, PostgreSQL and MySQL need a unique index on them" schema:"required,format=runnel-field"`
 	Update []string `json:"update" doc:"Fields to change in an existing row; empty: all written fields except the keys" schema:"format=runnel-field"`
 }
 
@@ -154,6 +154,9 @@ func (w *writer) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	run := &writeRun{w: w, out: out, target: &sqldb.Target{
 		DB: db, Dialect: sqldb.DialectOf(conn.Type), Table: w.cfg.Table, Keys: w.keys, Update: w.update, Timeout: timeout,
 	}}
+	if err := run.target.Prepare(ctx); err != nil {
+		return err
+	}
 	buf := make([]record.Record, 0, size)
 	for b := range in {
 		for _, r := range b {

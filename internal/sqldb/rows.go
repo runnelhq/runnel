@@ -14,7 +14,7 @@ type Rows struct {
 	// conn is the name of the connection for messages; empty: errors stay as they are.
 	conn   string
 	names  []string
-	types  []string // declared types of the columns
+	kinds  []int // of the columns, see columnKind
 	values []any
 	ptrs   []any // to values, for Scan
 }
@@ -56,10 +56,10 @@ func (r *Rows) columns() error {
 	if err != nil {
 		return err
 	}
-	r.names, r.types = make([]string, len(cols)), make([]string, len(cols))
+	r.names, r.kinds = make([]string, len(cols)), make([]int, len(cols))
 	r.values, r.ptrs = make([]any, len(cols)), make([]any, len(cols))
 	for i, c := range cols {
-		r.names[i], r.types[i] = c.Name(), c.DatabaseTypeName()
+		r.names[i], r.kinds[i] = c.Name(), columnKind(c.DatabaseTypeName())
 		r.ptrs[i] = &r.values[i]
 	}
 	return nil
@@ -84,7 +84,7 @@ func (r *Rows) Values() ([]any, error) {
 		return nil, err
 	}
 	for i, v := range r.values {
-		r.values[i] = Value(v, r.types[i])
+		r.values[i] = value(v, r.kinds[i])
 	}
 	return r.values, nil
 }

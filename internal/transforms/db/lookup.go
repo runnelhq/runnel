@@ -39,7 +39,7 @@ var lookupDefinition = transform.Definition{
 }
 
 type lookup struct {
-	Connection string         `json:"connection" doc:"Connection of the database (the name of a file <name>.connection.yaml)" schema:"required,connection=sqlite|sqlserver|postgres,example=app-db"`
+	Connection string         `json:"connection" doc:"Connection of the database (the name of a file <name>.connection.yaml)" schema:"required,connection=sqlite|sqlserver|postgres|mysql,example=app-db"`
 	Table      string         `json:"table" doc:"Table to look in: table or schema.table" schema:"required,example=customers"`
 	Keys       []lookupKey    `json:"keys" doc:"Fields of the record and the columns they must be equal to" schema:"required"`
 	Return     []lookupReturn `json:"return" doc:"Columns of the matching row added to the record" schema:"required"`
@@ -130,7 +130,7 @@ func (t *lookup) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	stmt, err := t.prepare(ctx, out)
+	stmt, keys, err := t.prepare(ctx, out)
 	if err != nil {
 		return err
 	}
@@ -140,7 +140,7 @@ func (t *lookup) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 		size = *t.Cache
 	}
 	timeout, _ := sqldb.Timeout(t.Timeout)
-	run := &lookupRun{t: t, stmt: stmt, cache: newLRU(size), timeout: timeout}
+	run := &lookupRun{t: t, stmt: stmt, keys: keys, cache: newLRU(size), timeout: timeout}
 	var read, found int
 	for b := range in {
 		for _, r := range b {
@@ -171,15 +171,15 @@ func (t *lookup) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	return ctx.Err()
 }
 
-// prepare opens the database of the connection and prepares the query.
-func (t *lookup) prepare(ctx context.Context, out *transform.Output) (*sql.Stmt, error) {
+// prepare opens the database of the connection and prepares the query and its keys.
+func (t *lookup) prepare(ctx context.Context, out *transform.Output) (*sql.Stmt, *sqldb.Keys, error) {
 	conn, err := out.Connection(ctx, t.Connection)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	db, err := sqldb.Open(ctx, connections.Builtin(), conn)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	keys := make([]string, len(t.Keys))
 	for i, k := range t.Keys {
@@ -189,17 +189,23 @@ func (t *lookup) prepare(ctx context.Context, out *transform.Output) (*sql.Stmt,
 	for i, r := range t.Return {
 		cols[i] = r.Column
 	}
-	stmt, err := db.PrepareContext(ctx, sqldb.DialectOf(conn.Type).Select(t.Table, cols, keys))
+	d := sqldb.DialectOf(conn.Type)
+	types, err := d.Keys(ctx, db, t.Table, keys)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", t.Table, err)
+		return nil, nil, err
 	}
-	return stmt, nil
+	stmt, err := db.PrepareContext(ctx, d.Select(t.Table, cols, keys))
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", t.Table, err)
+	}
+	return stmt, types, nil
 }
 
 // lookupRun is a run of db.lookup: the prepared query and the cache of the answers.
 type lookupRun struct {
 	t       *lookup
 	stmt    *sql.Stmt
+	keys    *sqldb.Keys
 	cache   *lru
 	timeout time.Duration
 	queries int
@@ -214,6 +220,9 @@ func (run *lookupRun) find(ctx context.Context, r record.Record, read int) (look
 	for i, k := range t.Keys {
 		v, _ := r.Get(k.Field)
 		a, err := sqldb.Arg(v)
+		if err == nil {
+			a, err = run.keys.Arg(i, a)
+		}
 		if err != nil {
 			return lookupResult{}, fmt.Errorf("record %d, field %q: %w", read, k.Field, err)
 		}

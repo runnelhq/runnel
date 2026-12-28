@@ -48,7 +48,7 @@ func writeTestFile(t *testing.T, path, content string) {
 func TestCheckConnection(t *testing.T) {
 	for conn, want := range map[string]string{
 		appConnection: "",
-		strings.Replace(appConnection, "type: sqlite", "type: mysql", 1):            `connections/app.connection.yaml:3:7: unknown connection type "mysql" (available: ftp, ftps, http, m365, postgres, s3, sftp, smb, smtp, sqlite, sqlserver, webdav)`,
+		strings.Replace(appConnection, "type: sqlite", "type: oracle", 1):           `connections/app.connection.yaml:3:7: unknown connection type "oracle" (available: ftp, ftps, http, m365, mysql, postgres, s3, sftp, smb, smtp, sqlite, sqlserver, webdav)`,
 		strings.Replace(appConnection, "path: ${DB_FILE}", "file: x.db", 1):         `connections/app.connection.yaml:5:9: sqlite connection: unknown field "file"`,
 		strings.Replace(appConnection, "path: ${DB_FILE}", "path: ${secret:pw}", 1): `connections/app.connection.yaml:5:9: ${secret:pw} is not allowed here`,
 		strings.Replace(appConnection, "path: ${DB_FILE}", "path: ${NOT_SET}", 1):   `warning: variable "NOT_SET" is not defined`,
@@ -97,6 +97,8 @@ func TestCheckConnectionWarnings(t *testing.T) {
 		"kind: Connection\napiVersion: runnel/v1\ntype: sqlserver\nwith:\n  host: db\n  database: d\n  user: u\n  trustServerCertificate: true\n": "connections/app.connection.yaml:8:27: warning: the certificate of the server is not checked",
 		"kind: Connection\napiVersion: runnel/v1\ntype: sqlserver\nwith:\n  host: db\n  database: d\n  user: u\n  encrypt: \"false\"\n":           "warning: the connection is not encrypted (only the login is)",
 		"kind: Connection\napiVersion: runnel/v1\ntype: postgres\nwith:\n  host: db\n  database: d\n  user: u\n  sslMode: disable\n":              "warning: the connection is not encrypted",
+		"kind: Connection\napiVersion: runnel/v1\ntype: mysql\nwith:\n  host: db\n  database: d\n  user: u\n  sslMode: require\n":                 "warning: the certificate of the server is not checked",
+		"kind: Connection\napiVersion: runnel/v1\ntype: mysql\nwith:\n  host: db\n  database: d\n  user: u\n":                                     "",
 		"kind: Connection\napiVersion: runnel/v1\ntype: postgres\nwith:\n  host: db\n  database: d\n  user: u\n":                                  "",
 	} {
 		dir := dbProject(t, conn)

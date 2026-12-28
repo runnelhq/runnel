@@ -19,15 +19,7 @@ var postgresDefinition = connection.Definition{
 		"exist, or the server offers no TLS while sslMode is not disable. With verify-full (the default) and verify-ca " +
 		"the certificate of the server must be trusted; verify-full also checks that it names host.",
 	Test: "Connects and signs in like a run, then pings the server and reads its version. Nothing is written.",
-	Warn: func(with map[string]any) map[string]string {
-		switch v, _ := with["sslMode"].(string); v {
-		case "disable":
-			return map[string]string{"sslMode": "the connection is not encrypted; use it only in a trusted network"}
-		case "require":
-			return map[string]string{"sslMode": "the certificate of the server is not checked; anyone between Runnel and the server could read and change the data"}
-		}
-		return nil
-	},
+	Warn: sslModeWarnings,
 }
 
 // Postgres are the fields of a connection of type postgres.

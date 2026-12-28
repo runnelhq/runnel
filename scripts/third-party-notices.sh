@@ -40,6 +40,11 @@ modules |
       echo "ERROR: no license file found for $path $version" >&2
       exit 1
     fi
+    # The MPL-2.0 asks for the place of the source code (ADR 0004); Runnel uses these
+    # modules unchanged.
+    if { head -qn 5 "$dir"/LICENSE* "$dir"/LICENCE* "$dir"/COPYING* 2>/dev/null || true; } | grep -qi "Mozilla Public License"; then
+      printf '\nSource code (unchanged): https://%s, version %s\n' "$path" "$version"
+    fi
   done
 
 # The editor (web/) is embedded as well: its npm production dependencies and the fonts.
