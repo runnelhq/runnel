@@ -4,8 +4,9 @@ import { connectionColor, useConnectionTypes, type Schema } from "../catalog";
 import { useReference, type ExprContext } from "../expressions";
 import { useSchema, useVariables } from "../reference";
 import type { Problem } from "../workflow";
-import { ChevronIcon, ConnectionIcon, PlugIcon } from "./Icons";
+import { ConnectionIcon, PlugIcon } from "./Icons";
 import { useForm, useFormChange, type FieldChange, type RunEdit } from "../forms";
+import { FormSection } from "./FormSection";
 import { SchemaField } from "./properties/SchemaField";
 import { keyHint } from "../shortcuts";
 
@@ -39,7 +40,6 @@ export function ConnectionForm(props: {
   const { path, text, onError } = props;
   const form = useForm(path, text);
   const data = form === undefined ? undefined : (form?.connection ?? null);
-  const [more, setMore] = useState(false);
   const schema = useSchema("connection");
   const types = useConnectionTypes();
   const ref = useReference();
@@ -112,40 +112,30 @@ export function ConnectionForm(props: {
         </label>
         {props.result && <ResultBanner result={props.result} />}
         {order.map((group) => {
-          const folded = group === "More" && !more;
+          const names = sections.get(group)!.map(([n]) => n);
           return (
-            <section key={group} className="border-t border-border pt-2.5 pb-1" aria-label={group}>
-              <h3 className="m-0 mb-2 flex items-center gap-1.5 text-sm font-semibold">
-                <button
-                  type="button"
-                  aria-expanded={!folded}
-                  onClick={() => group === "More" && setMore((m) => !m)}
-                  className={"-ml-1 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-sm " + (folded ? "font-medium text-muted-foreground" : "font-semibold")}
-                >
-                  <ChevronIcon open={!folded} width={12} height={12} className="text-muted-foreground" />
-                  {group}
-                </button>
-                {folded && <span className="text-2xs font-normal text-muted-foreground">{sections.get(group)!.map(([n]) => n).join(", ")}</span>}
-              </h3>
-              {!folded && (
-                <div className="-mx-4">
-                  {sections.get(group)!.map(([name, s]) => (
-                    <SchemaField
-                      key={name}
-                      name={name}
-                      schema={s}
-                      required={variant?.required?.includes(name) ?? false}
-                      value={data.with[name]}
-                      problems={props.problems.filter((p) => p.path === `$.with.${name}`)}
-                      ctx={ctx}
-                      owner={data.name}
-                      onChange={(value) => change({ field: `with.${name}`, value })}
-                      onChangeMap={(map) => change({ field: `with.${name}`, map })}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
+            <FormSection
+              key={group}
+              title={group}
+              summary={names.join(", ")}
+              defaultOpen={group !== "More"}
+              reveal={props.problems.filter((p) => names.some((n) => p.path === `$.with.${n}`)).length}
+            >
+              {sections.get(group)!.map(([name, s]) => (
+                <SchemaField
+                  key={name}
+                  name={name}
+                  schema={s}
+                  required={variant?.required?.includes(name) ?? false}
+                  value={data.with[name]}
+                  problems={props.problems.filter((p) => p.path === `$.with.${name}`)}
+                  ctx={ctx}
+                  owner={data.name}
+                  onChange={(value) => change({ field: `with.${name}`, value })}
+                  onChangeMap={(map) => change({ field: `with.${name}`, map })}
+                />
+              ))}
+            </FormSection>
           );
         })}
       </div>

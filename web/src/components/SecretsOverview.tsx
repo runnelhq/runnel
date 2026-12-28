@@ -12,15 +12,20 @@ import { advice, ago, serviceHint, signClass, signOf, smallButton, stateOf, useS
 
 type Filter = "all" | "missing" | "plain" | "unused";
 
-export function SecretsOverview(props: { info: SecretsInfo | null }) {
+export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () => void }) {
   const { info } = props;
   const [filter, setFilter] = useState<Filter>("all");
   const [open, setOpen] = useState<string | null>(null);
   const actions = useSecretActions(info);
   const top = useRef<HTMLDivElement>(null);
+  const onShow = useRef(props.onShow);
   // "All secrets of the project…" at a field opens project.yaml here.
   useEffect(() => {
-    const show = () => takeSecretsRequest() && top.current?.scrollIntoView({ block: "start" });
+    const show = () => {
+      if (!takeSecretsRequest()) return;
+      onShow.current(); // opens the section, so scroll after it
+      requestAnimationFrame(() => top.current?.scrollIntoView({ block: "start" }));
+    };
     show();
     window.addEventListener(secretsOverviewEvent, show);
     return () => window.removeEventListener(secretsOverviewEvent, show);

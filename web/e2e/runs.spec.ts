@@ -70,6 +70,10 @@ test("lists the runs of the project with filters and details", async ({ page, re
   const actions = details.getByRole("region", { name: "Actions" });
   await expect(actions).toContainText("2 · 1 failed");
   await expect(actions).toContainText("wait core.wait");
+  await actions.getByRole("button", { name: "Actions" }).click();
+  await expect(actions).not.toContainText("wait core.wait");
+  await expect(actions).toContainText("2 · 1 failed");
+  await actions.getByRole("button", { name: "Actions" }).click();
   await rows.nth(1).click();
   await expect(details).toContainText(ok);
   await expect(details.getByRole("alert")).toHaveCount(0);

@@ -5,8 +5,9 @@ import { blockLabelOf, blocksOf } from "../files";
 import { useForm, useFormChange, useTriggers, type FieldChange, type RunEdit, type TriggerData, type TriggersInfo } from "../forms";
 import { useSchema, useVariables } from "../reference";
 import { graphOf, validate, type Parameter, type Problem } from "../workflow";
-import { ChevronIcon, CopyIcon, PauseIcon, TriggerIcon, TriggerTypeIcon } from "./Icons";
+import { CopyIcon, PauseIcon, TriggerIcon, TriggerTypeIcon } from "./Icons";
 import { explainTriggersOff } from "./StatusBar";
+import { FormSection } from "./FormSection";
 import { Field, TextInput, inputClass } from "./properties/controls";
 import { SchemaField } from "./properties/SchemaField";
 import { SecretInput } from "./SecretField";
@@ -98,7 +99,6 @@ export function TriggerForm(props: {
   const triggers = useTriggers(props.saved);
   const form = useForm(path, text);
   const data = form === undefined ? undefined : (form?.trigger ?? null);
-  const [more, setMore] = useState(false);
   // The fields a new type removed, with the text before it for Undo.
   const [removed, setRemoved] = useState<{ type: string; fields: string[]; before: string } | null>(null);
   const schema = useSchema("trigger");
@@ -135,6 +135,8 @@ export function TriggerForm(props: {
   }
   const order = [...sections.keys()].filter((g) => g !== "More");
   if (sections.has("More")) order.push("More");
+
+  const problemsOf = (group: string) => sections.get(group)!.flatMap(([n]) => at(`$.with.${n}`)).length;
 
   const fieldOf = ([name, s]: [string, Schema]) => {
     if (name === "auth") return <AuthField key={name} name={data.name} value={data.with.auth} problems={at("$.with.auth")} text={text} onChange={change} onText={props.onText} />;
@@ -205,7 +207,7 @@ export function TriggerForm(props: {
         </label>
         <ServerState path={path} type={data.type} saved={props.saved} enabled={enabled} list={triggers} source={data.type === "after" ? afterSource(data.with) : undefined} onShowRun={props.onShowRun} />
 
-        <Section title="When">
+        <FormSection title="When" summary={data.type} reveal={at("$.type").length + problemsOf("When")}>
           <div role="radiogroup" aria-label="Type" className="mx-4 mb-3 grid grid-cols-5 gap-2">
             {triggerKinds.map(([t, label, what]) => (
               <TypeCard key={t} type={t} label={label} text={what} checked={t === data.type} onClick={() => t !== data.type && change({ field: "type", value: t })} />
@@ -236,41 +238,22 @@ export function TriggerForm(props: {
           )}
           {data.type === "cron" && data.schedule && <ScheduleReading schedule={data.schedule} />}
           {data.type === "http" && <Address method={String(data.with.method ?? "")} path={String(data.with.path ?? "")} />}
-        </Section>
-        {sections.has("Sign-in") && <Section title="Sign-in">{sections.get("Sign-in")!.map(fieldOf)}</Section>}
+        </FormSection>
+        {sections.has("Sign-in") && (
+          <FormSection title="Sign-in" summary="with.auth" reveal={at("$.with.auth").length}>
+            {sections.get("Sign-in")!.map(fieldOf)}
+          </FormSection>
+        )}
         <TargetSection data={data} files={props.files} problems={props.problems} at={at} onChange={change} onOpenFile={props.onOpenFile} />
         {order
           .filter((g) => g !== "When" && g !== "Sign-in")
-          .map((g) => {
-            const folded = g === "More" && !more;
-            return (
-              <Section key={g} title={g} folded={folded} onToggle={g === "More" ? () => setMore((m) => !m) : undefined} summary={sections.get(g)!.map(([n]) => n).join(", ")}>
-                {sections.get(g)!.map(fieldOf)}
-              </Section>
-            );
-          })}
+          .map((g) => (
+            <FormSection key={g} title={g} defaultOpen={g !== "More"} reveal={problemsOf(g)} summary={sections.get(g)!.map(([n]) => n).join(", ")}>
+              {sections.get(g)!.map(fieldOf)}
+            </FormSection>
+          ))}
       </div>
     </div>
-  );
-}
-
-function Section(props: { title: string; folded?: boolean; onToggle?: () => void; summary?: string; children: React.ReactNode }) {
-  return (
-    <section className="border-t border-border pt-2.5 pb-1" aria-label={props.title}>
-      <h3 className="m-0 mb-2 flex items-center gap-1.5 text-sm font-semibold">
-        <button
-          type="button"
-          aria-expanded={!props.folded}
-          onClick={props.onToggle}
-          className={"-ml-1 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-sm " + (props.folded ? "font-medium text-muted-foreground" : "font-semibold")}
-        >
-          <ChevronIcon open={!props.folded} width={12} height={12} className="text-muted-foreground" />
-          {props.title}
-        </button>
-        {props.folded && <span className="text-2xs font-normal text-muted-foreground">{props.summary}</span>}
-      </h3>
-      {!props.folded && <div className="-mx-4">{props.children}</div>}
-    </section>
   );
 }
 
@@ -586,7 +569,7 @@ function TargetSection(props: {
   const fromPath = new Set([...String(data.with.path ?? "").matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map((m) => m[1]));
   const fileParam = data.type === "file" ? String(data.with.param ?? "") : "";
   return (
-    <Section title="Target">
+    <FormSection title="Target" summary={name} reveal={["workflow", "pipeline", "environment", "params"].flatMap((f) => props.at(`$.${f}`)).length}>
       <div className="grid grid-cols-[1fr_180px]">
         <Field label="Starts" fieldKey={kind ?? "workflow"} required problems={[...props.at("$.workflow"), ...props.at("$.pipeline")]}>
           {(f) => (
@@ -697,7 +680,7 @@ function TargetSection(props: {
           </div>
         )}
       </div>
-    </Section>
+    </FormSection>
   );
 }
 
