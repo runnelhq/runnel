@@ -12,6 +12,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Fehlende Einträge bei `http.request` mit Seiten:** Mit `paginate` und `style: cursor` hörte das Lesen an einer leeren
   Seite auf, auch wenn die API noch eine nächste nannte; die übrigen Einträge fehlten ohne Fehlermeldung. Jetzt endet es
   erst, wenn kein neuer Cursor mehr kommt.
+- **Abschnitte in Formularen lassen sich einklappen:** In den Formularen von Connections, Triggern, Environments und
+  `project.yaml` reagierte das Dreieck nur bei wenigen Abschnitten. Jetzt klappt jeder ein und aus; tritt in einem
+  eingeklappten ein Problem auf, öffnet er sich. Ebenso die Gruppen im Bereich „Reference“ und „Actions“ bzw.
+  „Transforms“ in den Details eines Laufs.
 - **Suche im Projekt kurz doppelt:** Beim Öffnen einer Datei bei geöffneter Suche erschien die Suche unten für einen
   Moment zweimal.
 

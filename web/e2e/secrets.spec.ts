@@ -151,6 +151,12 @@ test("shows all secrets in the form of project.yaml with filters", async ({ page
   const section = page.getByRole("region", { name: "Secrets" });
   await expect(section).toContainText("⚠ 2 missing");
   await expect(section).toContainText("⚠ dev: plain text");
+  // Folded in the meantime: asking for it again opens the section.
+  await section.getByRole("button", { name: "Secrets", exact: true }).click();
+  await expect(overview).toBeHidden();
+  await page.getByRole("tab", { name: /\.connection\.yaml/ }).click();
+  await field.getByRole("button", { name: "All secrets of the project…" }).click();
+  await expect(overview).toBeInViewport();
   const row = overview.locator('tr[data-secret="e2e-db-password"]');
   await expect(row).toContainText("plain text");
   await expect(row).toContainText("missing");

@@ -79,6 +79,15 @@ test("a trigger shows the fields of its type and inserts under with:", async ({ 
   await expect(cron.getByTestId("field-with.timezone")).toContainText("✔ line");
   // The fields of the other types are folded away.
   await expect(ref.getByRole("group", { name: /^Other types: interval, file, http/ }).getByTestId("field-with.pattern")).toHaveCount(0);
+  // Each group folds with a click on its title; a search still finds the fields in it.
+  const title = cron.getByRole("button", { name: /^with: for cron/ });
+  await title.click();
+  await expect(title).toHaveAttribute("aria-expanded", "false");
+  await expect(cron.getByTestId("field-with.schedule")).toHaveCount(0);
+  await ref.getByRole("textbox", { name: "Search fields" }).fill("schedule");
+  await expect(cron.getByTestId("field-with.schedule")).toBeVisible();
+  await ref.getByRole("textbox", { name: "Search fields" }).fill("");
+  await title.click();
   const overlap = cron.getByTestId("field-with.overlap");
   await overlap.click();
   await expect(overlap).toContainText("Allowed");

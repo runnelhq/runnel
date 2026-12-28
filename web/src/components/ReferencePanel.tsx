@@ -89,6 +89,7 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [others, setOthers] = useState(false);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const search = useRef<HTMLInputElement>(null);
   const lines = useMemo(() => fieldLines(target.text), [target.text]);
   const ref = useReference();
@@ -112,6 +113,17 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
     () => fieldGroups({ schema, kind: target.kind, triggerType, connectionType, query, others, lines, roots: ref.roots }),
     [schema, target.kind, triggerType, connectionType, query, others, lines, ref],
   );
+
+  const toggle = (name: string) => {
+    if (name.startsWith("Other")) return setOthers((o) => !o);
+    setFolded((f) => {
+      const next = new Set(f);
+      if (!next.delete(name)) next.add(name);
+      return next;
+    });
+  };
+  // A search shows its matches in folded groups too.
+  const shown = query.trim() ? groups : groups.map((g) => (folded.has(g.name) ? { ...g, closed: true } : g));
 
   const type = triggerType || connectionType;
   const where = type ? `${target.path} · type ${type}` : target.path;
@@ -140,15 +152,15 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
       </label>
       <div className="min-h-0 flex-1 overflow-auto pb-3">
         {!schema && <p className="mx-4 text-xs text-muted-foreground">Loading the fields…</p>}
-        {groups.map((g) => (
+        {shown.map((g) => (
           <div key={g.name} role="group" aria-label={g.name}>
             <button
               type="button"
               aria-expanded={!g.closed}
-              onClick={() => g.name.startsWith("Other") && setOthers((o) => !o)}
+              onClick={() => toggle(g.name)}
               className={
-                "flex h-6.5 w-full items-center gap-1.5 border-0 bg-transparent px-4 text-xs " +
-                (g.closed ? "cursor-pointer font-medium text-muted-foreground" : "cursor-default font-semibold text-sidebar-foreground")
+                "flex h-6.5 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-xs " +
+                (g.closed ? "font-medium text-muted-foreground" : "font-semibold text-sidebar-foreground")
               }
             >
               <ChevronIcon open={!g.closed} width={12} height={12} className="text-muted-foreground" />

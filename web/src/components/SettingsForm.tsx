@@ -4,7 +4,8 @@ import { blockLabelOf, useProjectFiles, type Block } from "../files";
 import { useForm, useFormChange, type FieldChange, type RunEdit, type SettingsData } from "../forms";
 import { missingIn, useSecrets, useVariables, type VariableInfo } from "../reference";
 import type { Problem } from "../workflow";
-import { ChevronIcon, LinesIcon, PlusIcon, ProjectIcon, TrashIcon } from "./Icons";
+import { LinesIcon, PlusIcon, ProjectIcon, TrashIcon } from "./Icons";
+import { FormSection } from "./FormSection";
 import { Field, TextInput, inputClass } from "./properties/controls";
 import { OnErrorField } from "./properties/FileProperties";
 import { JoinSymbol, joinModes } from "../join";
@@ -17,6 +18,9 @@ import { validNames } from "../rules";
  * as a choice, the secrets of secretStore: inline only by name. Each change goes through
  * POST /forms/edit, which changes only its line.
  */
+
+/** How many problems are at one of the paths or below it. */
+const under = (problems: Problem[], ...paths: string[]) => problems.filter((x) => paths.some((p) => x.path === p || x.path?.startsWith(p + "."))).length;
 
 /** The secret stores that can be set, with what they mean (ADR 0022); shared follows with S39e (R5a). */
 const stores: [string, string][] = [
@@ -58,7 +62,8 @@ export function SettingsForm(props: {
   const vars = useVariables(`${props.saved}:${path}`);
   // All secrets of the project in the form of project.yaml (mockup S39f).
   const secrets = useSecrets(kind === "project" ? `${props.saved}:${path}` : null);
-  const [more, setMore] = useState(false);
+  // Counts how often a field elsewhere asked for all secrets: opens their section.
+  const [asked, setAsked] = useState(0);
   const apply = useFormChange(path, props.runEdit, onError);
   const change = (c: FieldChange) => apply(c).then(() => undefined);
 
@@ -79,7 +84,7 @@ export function SettingsForm(props: {
       <div className="mx-auto max-w-170 px-7 pt-4 pb-10">
         <SettingsHead data={data} env={env} defaultEnvironment={vars?.defaultEnvironment} projectDir={props.projectDir} onChange={change} />
 
-        <Section title={env ? "Environment" : "Project"}>
+        <FormSection title={env ? "Environment" : "Project"} reveal={under(props.problems, "$.name", "$.defaultEnvironment", "$.settings.onError")}>
           {env ? (
             <Field label="Name" fieldKey="name" help="The name of the file; rename it in the explorer">
               {() => <div className="flex h-7.5 items-center rounded-md border border-dashed border-border px-2 font-mono text-xs text-muted-foreground">{env}</div>}
@@ -87,12 +92,13 @@ export function SettingsForm(props: {
           ) : (
             <ProjectFields data={data} environments={vars?.environments ?? []} workflows={props.workflows ?? []} problems={props.problems} onChange={change} />
           )}
-        </Section>
+        </FormSection>
 
         <Variables data={data} env={env} info={info} environments={vars?.environments ?? []} problems={props.problems} onChange={change} />
 
-        <Section
+        <FormSection
           title="Secrets"
+          reveal={under(props.problems, "$.secretStore", "$.secrets") + asked}
           count={env ? data.secrets.length || undefined : secrets?.secrets.length}
           right={env ? undefined : <SecretsBadges info={secrets} />}
         >
@@ -115,13 +121,18 @@ export function SettingsForm(props: {
             )}
           </Field>
           {(data.secrets.length > 0 || data.secretStore === "inline") && <InlineSecrets data={data} file={env ? "this environment" : "project.yaml"} onChange={change} />}
-          {!env && <SecretsOverview info={secrets} />}
-        </Section>
+          {!env && <SecretsOverview info={secrets} onShow={() => setAsked((n) => n + 1)} />}
+        </FormSection>
 
         {!env && (
-          <Section title="Defaults and limits" folded={!more} onToggle={() => setMore((m) => !m)} summary="settings.defaultJoin, settings.maxConcurrentRuns">
+          <FormSection
+            title="Defaults and limits"
+            defaultOpen={false}
+            summary="settings.defaultJoin, settings.maxConcurrentRuns"
+            reveal={under(props.problems, "$.settings.defaultJoin", "$.settings.maxConcurrentRuns")}
+          >
             <ProjectDefaults data={data} problems={props.problems} onChange={change} onError={onError} />
-          </Section>
+          </FormSection>
         )}
 
         {!env && <HistorySection data={data} problems={props.problems} onChange={change} onError={onError} />}
@@ -293,8 +304,6 @@ function ProjectDefaults(props: { data: SettingsData; problems: Problem[]; onCha
 type HistoryValues = { cli?: string; keepDays?: number; maxRuns?: number };
 
 function HistorySection(props: { data: SettingsData; problems: Problem[]; onChange: (c: FieldChange) => Promise<void>; onError: (message: string) => void }) {
-  // Open when project.yaml sets something.
-  const [open, setOpen] = useState(() => props.data.settings?.history !== undefined);
   const h = (props.data.settings?.history ?? {}) as HistoryValues;
   // The values with the changes not yet answered by the server: a change right after
   // another one keeps the first.
@@ -317,7 +326,8 @@ function HistorySection(props: { data: SettingsData; problems: Problem[]; onChan
     else props.onError(`${label}: enter a whole number from 1 to ${max.toLocaleString("en-US")}`);
   };
   return (
-    <Section title="Run history" folded={!open} onToggle={() => setOpen((o) => !o)} summary="settings.history">
+    // Open when project.yaml sets something.
+    <FormSection title="Run history" defaultOpen={stored !== undefined} summary="settings.history" reveal={under(props.problems, "$.settings.history")}>
       <Field label="Runs of runnel run" fieldKey="settings.history.cli" problems={at("$.settings.history.cli")} help="Which runs started on the command line are kept; --history overrides it">
         {(f) => (
           <select id={f.id} value={h.cli ?? ""} onChange={(e) => set("cli", e.target.value || undefined)} className={inputClass(f.invalid) + " cursor-pointer"}>
@@ -334,29 +344,7 @@ function HistorySection(props: { data: SettingsData; problems: Problem[]; onChan
       <Field label="Most runs" fieldKey="settings.history.maxRuns" problems={at("$.settings.history.maxRuns")} help="Only the newest ended runs are kept; empty: 10,000">
         {(f) => <TextInput {...f} mono value={h.maxRuns === undefined ? "" : String(h.maxRuns)} placeholder="10000" onCommit={number("maxRuns", "Most runs", 1_000_000)} />}
       </Field>
-    </Section>
-  );
-}
-
-function Section(props: { title: string; count?: number; folded?: boolean; onToggle?: () => void; summary?: string; right?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section className="border-t border-border pt-2.5 pb-1" aria-label={props.title}>
-      <h3 className="m-0 mb-2 flex items-center gap-1.5 text-sm font-semibold">
-        <button
-          type="button"
-          aria-expanded={!props.folded}
-          onClick={props.onToggle}
-          className={"-ml-1 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-sm " + (props.folded ? "font-medium text-muted-foreground" : "font-semibold")}
-        >
-          <ChevronIcon open={!props.folded} width={12} height={12} className="text-muted-foreground" />
-          {props.title}
-        </button>
-        {props.count !== undefined && <span className="text-2xs font-normal text-muted-foreground">{props.count}</span>}
-        {props.folded && <span className="text-2xs font-normal text-muted-foreground">{props.summary}</span>}
-        {props.right}
-      </h3>
-      {!props.folded && <div className="-mx-4">{props.children}</div>}
-    </section>
+    </FormSection>
   );
 }
 
@@ -387,7 +375,7 @@ function Variables(props: {
     void props.onChange({ field: `variables.${addName}`, value: "" }).then(() => setAdding(null));
   };
   return (
-    <Section title="Variables" count={names.length}>
+    <FormSection title="Variables" count={names.length} reveal={under(props.problems, "$.variables")}>
       <div className="mb-3 px-4" data-field="variables">
         {names.length + missing.length > 0 && (
           <table className="mb-1.5 w-full border-collapse text-xs" aria-label="Variables">
@@ -500,7 +488,7 @@ function Variables(props: {
           </div>
         )}
       </div>
-    </Section>
+    </FormSection>
   );
 }
 

@@ -403,6 +403,7 @@ function FilterSelect(props: { label: string; value: string; all?: string; optio
 function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (path: string) => void; onOpenRun: () => void; onSelectRun: (id: string) => void; tick: number }) {
   const r = props.run;
   const [log, setLog] = useState(false);
+  const [actions, setActions] = useState(true);
   const related = useRelatedRuns(r, props.tick);
   const failed = r.actions.filter((a) => a.status === "failed").length;
   const trigger = r.trigger && props.triggers.find((t) => `${t.type}:${t.name}` === r.trigger);
@@ -503,14 +504,16 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
       </dl>
       <section className="border-t border-border" aria-label="Actions">
         <h4 className="m-0 flex h-8.5 items-center gap-1.5 px-4 text-xs font-semibold">
-          <ChevronIcon open width={12} height={12} className="text-muted-foreground" />
-          {r.kind === "pipeline" ? "Transforms" : "Actions"}
+          <button type="button" aria-expanded={actions} onClick={() => setActions((a) => !a)} className="-ml-1 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs font-semibold">
+            <ChevronIcon open={actions} width={12} height={12} className="text-muted-foreground" />
+            {r.kind === "pipeline" ? "Transforms" : "Actions"}
+          </button>
           <span className="ml-auto font-mono text-2xs font-normal text-muted-foreground">
             {r.actions.length}
             {failed > 0 && ` · ${failed} failed`}
           </span>
         </h4>
-        {r.actions.length > 0 && (
+        {actions && r.actions.length > 0 && (
           <div className="mx-4 mb-3 rounded-md border border-border text-xs">
             {r.actions.map((a) => (
               <div key={a.id} title={a.error} className="grid h-7 grid-cols-[18px_1fr_auto] items-center gap-2 border-b border-border px-2.5 last:border-b-0">
