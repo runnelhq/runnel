@@ -2,13 +2,11 @@ package db
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/connections"
@@ -153,7 +151,9 @@ func (w *writer) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 		size = 1000
 	}
 	timeout, _ := sqldb.Timeout(w.cfg.Timeout)
-	run := &writeRun{w: w, out: out, db: db, d: sqldb.DialectOf(conn.Type), timeout: timeout}
+	run := &writeRun{w: w, out: out, target: &sqldb.Target{
+		DB: db, Dialect: sqldb.DialectOf(conn.Type), Table: w.cfg.Table, Keys: w.keys, Update: w.update, Timeout: timeout,
+	}}
 	buf := make([]record.Record, 0, size)
 	for b := range in {
 		for _, r := range b {
@@ -177,14 +177,17 @@ func (w *writer) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	return nil
 }
 
-// writeRun is a run of db.table-output or db.upsert: the database and the counts.
+// writeRun is a run of db.table-output or db.upsert: the table and the counts.
 type writeRun struct {
 	w               *writer
 	out             *transform.Output
-	db              *sql.DB
-	d               sqldb.Dialect
-	timeout         time.Duration
+	target          *sqldb.Target
 	written, failed int
+}
+
+// write writes records in one transaction.
+func (run *writeRun) write(ctx context.Context, recs []record.Record) error {
+	return run.target.Write(ctx, len(recs), func(i int) (sqldb.Row, error) { return run.w.row(recs[i]) })
 }
 
 // flush writes buf in one transaction and emits its records. If the transaction fails
@@ -193,7 +196,7 @@ func (run *writeRun) flush(ctx context.Context, buf []record.Record) error {
 	if len(buf) == 0 {
 		return nil
 	}
-	err := run.w.write(ctx, run.db, run.d, run.timeout, buf)
+	err := run.write(ctx, buf)
 	switch {
 	case err == nil:
 	case ctx.Err() != nil:
@@ -216,7 +219,7 @@ func (run *writeRun) flush(ctx context.Context, buf []record.Record) error {
 // so that only the rows that fail go to the error link.
 func (run *writeRun) rowByRow(ctx context.Context, buf []record.Record) error {
 	for _, r := range buf {
-		if err := run.w.write(ctx, run.db, run.d, run.timeout, []record.Record{r}); err != nil {
+		if err := run.write(ctx, []record.Record{r}); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -241,116 +244,27 @@ func rows(n int) string {
 	return "rows"
 }
 
-// write writes records in one transaction.
-func (w *writer) write(ctx context.Context, db *sql.DB, d sqldb.Dialect, timeout time.Duration, recs []record.Record) (err error) {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		return w.fail(ctx, timeout, err)
-	}
-	defer func() {
-		if err != nil {
-			_ = tx.Rollback()
-		}
-	}()
-	stmts := map[string]*sql.Stmt{} // by statement text: records with the same fields share one
-	prepare := func(text string) (*sql.Stmt, error) {
-		if s := stmts[text]; s != nil {
-			return s, nil
-		}
-		s, err := tx.PrepareContext(ctx, text)
-		stmts[text] = s
-		return s, err
-	}
-	for _, r := range recs {
-		if err := w.writeOne(ctx, d, prepare, r); err != nil {
-			return w.fail(ctx, timeout, err)
-		}
-	}
-	return w.fail(ctx, timeout, tx.Commit())
-}
-
-// writeOne writes one record with the prepared statements of the transaction.
-func (w *writer) writeOne(ctx context.Context, d sqldb.Dialect, prepare func(string) (*sql.Stmt, error), r record.Record) error {
+// row returns what is written of a record: the named fields, or all that do not start
+// with _.
+func (w *writer) row(r record.Record) (sqldb.Row, error) {
 	cols := w.cfg.Fields
 	if len(cols) == 0 {
-		for _, n := range r.Names() {
+		names := r.Names()
+		cols = make([]string, 0, len(names))
+		for _, n := range names {
 			if !strings.HasPrefix(n, "_") {
 				cols = append(cols, n)
 			}
 		}
 		for _, c := range cols {
 			if err := sqldb.CheckColumn(c); err != nil {
-				return err
+				return sqldb.Row{}, err
 			}
 		}
 	}
-	values := make(map[string]any, len(cols))
-	for _, c := range cols {
-		v, _ := r.Get(c)
-		a, err := sqldb.Arg(v)
-		if err != nil {
-			return fmt.Errorf("field %s: %w", c, err)
-		}
-		values[c] = a
+	values := make([]any, len(cols))
+	for i, c := range cols {
+		values[i], _ = r.Get(c)
 	}
-	args := func(names []string) []any {
-		out := make([]any, len(names))
-		for i, n := range names {
-			out[i] = values[n]
-		}
-		return out
-	}
-	if w.keys == nil {
-		return execOn(ctx, prepare, d.Insert(w.cfg.Table, cols), args(cols))
-	}
-	update := w.update
-	if len(update) == 0 {
-		for _, c := range cols {
-			if !slices.Contains(w.keys, c) {
-				update = append(update, c)
-			}
-		}
-	}
-	if !d.SplitUpsert() {
-		return execOn(ctx, prepare, d.Upsert(w.cfg.Table, cols, w.keys, update), args(cols))
-	}
-	// SQL Server: change the row; if there is none, insert it.
-	set := update
-	if len(set) == 0 {
-		set = w.keys[:1]
-	}
-	s, err := prepare(d.Update(w.cfg.Table, w.keys, update))
-	if err != nil {
-		return err
-	}
-	res, err := s.ExecContext(ctx, append(args(set), args(w.keys)...)...)
-	if err != nil {
-		return err
-	}
-	if n, err := res.RowsAffected(); err != nil || n > 0 {
-		return err
-	}
-	return execOn(ctx, prepare, d.Insert(w.cfg.Table, cols), args(cols))
-}
-
-func execOn(ctx context.Context, prepare func(string) (*sql.Stmt, error), text string, args []any) error {
-	s, err := prepare(text)
-	if err != nil {
-		return err
-	}
-	_, err = s.ExecContext(ctx, args...)
-	return err
-}
-
-// fail words an error of a transaction: a timeout as such, other errors with the table.
-func (w *writer) fail(ctx context.Context, timeout time.Duration, err error) error {
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return fmt.Errorf("writing to %s took longer than %s", w.cfg.Table, timeout)
-	}
-	return fmt.Errorf("%s: %w", w.cfg.Table, err)
+	return sqldb.Row{Columns: cols, Values: values}, nil
 }
