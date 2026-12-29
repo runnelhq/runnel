@@ -96,6 +96,10 @@ zugesagt, nicht im Netz erreichbar.
 | GET | `/runs/{id}/steps` | intern | Schritte mit Daten im letzten im Editor gestarteten Lauf (E23a), siehe [Daten je Schritt](#daten-je-schritt-runsidsteps) |
 | GET | `/runs/{id}/steps/{action}` | intern | Ein- und Ausgabe einer Action in diesem Lauf (E23a), siehe [Daten je Schritt](#daten-je-schritt-runsidsteps) |
 | GET | `/runs/{id}/links` | intern | Ergebnis der Links in diesem Lauf (E23d1), siehe [Ergebnis der Links](#ergebnis-der-links-runsidlinks) |
+| GET | `/state` | intern | Zustand zwischen Läufen (ADR 0036; seit S104c2): `{"values": [{"environment", "key", "type", "text", "truncated", "updated", "rev", "runId", "path"}]}` nach Environment und Schlüssel, ohne Environment unter `""`; `text` ist der Wert als Text (Zahlen ohne Verlust), in der Liste höchstens 200 Zeichen (`truncated`); `rev` ändert sich mit jeder Änderung; ohne `runId` und `path` wurde der Wert von Hand geändert. Es ist der Zustand im Ordner der Run-Historie dieses Servers (`--history-dir`) |
+| GET | `/state/{key}?environment=` | intern | Ein Wert mit ganzem `text` (S104c2); `400` ungültiger Schlüssel, `404` kein Wert |
+| PUT | `/state/{key}?environment=` | intern | Wert ändern, der Typ bleibt (S104c2): `{"text": "…", "rev": 5}`; `200` + Wert. `400` passt nicht zum Typ, über 64 KB oder unbekanntes Feld; `404` kein Wert (neue Werte legt nur `runnel state set` an); `409` (`state_changed`), wenn `rev` nicht mehr stimmt; `413` Body über 512 KiB. Das Server-Log nennt Schlüssel und Environment, nicht den Wert |
+| DELETE | `/state/{key}?environment=&rev=` | intern | Wert löschen (S104c2). `204`; `400` ungültiger Schlüssel oder `rev` fehlt, `404` kein Wert, `409` (`state_changed`) wie bei `PUT` |
 | GET | `/events` | intern | Live-Ereignisse (Server-Sent Events), siehe unten |
 | GET | `/templates` | intern | Vorlagen aus dem Katalog (E32a1, [ADR 0030](../adr/0030-vorlagen-katalog.md)), siehe [Vorlagen](#vorlagen-templates) |
 | GET | `/templates/{id}` | intern | Dateien, Rezept und Variablen einer Vorlage, siehe [Vorlagen](#vorlagen-templates) |

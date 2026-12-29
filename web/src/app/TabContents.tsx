@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { ErrorBoundary, FileError, PanelError } from "../components/ErrorBoundary";
 import { FileView } from "../components/FileView";
 import { ImageView } from "../components/ImageView";
-import { RunsView } from "../components/RunsView";
+import { RunsTab } from "../components/RunsTab";
 import { kindOf } from "../files";
 import type { ProjectInfo } from "../api";
 import type { CallView } from "../calls";
@@ -16,7 +16,7 @@ import type { Problem } from "../workflow";
 import { variableWarning } from "./tabs";
 
 type FileProps = ComponentProps<typeof FileView>;
-type RunsProps = ComponentProps<typeof RunsView>;
+type RunsProps = ComponentProps<typeof RunsTab>;
 
 /**
  * The contents of the open tabs: the list of runs (S26e1) and a view per file. Every tab stays mounted; the inactive
@@ -63,7 +63,7 @@ export function TabContents(props: {
       {tabs.includes(runsTab) && (
         <div className={onRuns ? "flex min-h-0 flex-1" : "hidden"}>
           <ErrorBoundary fallback={(error, retry) => <PanelError error={error} onRetry={retry} />}>
-            <RunsView
+            <RunsTab
               active={onRuns}
               tick={runsKey}
               files={runFiles}

@@ -27,6 +27,8 @@ type Value struct {
 	// RunID and Path are the run that stored the value; empty: it was changed by hand.
 	RunID string `json:"runId,omitempty"`
 	Path  string `json:"path,omitempty"`
+	// Rev is the revision of a stored value; every change gives it a new one.
+	Rev int64 `json:"-"`
 }
 
 // NewValue returns a value changed by hand.
@@ -65,7 +67,7 @@ func rawJSON(typ, text string) (json.RawMessage, error) {
 func List(ctx context.Context, dir string, environment *string) ([]Value, error) {
 	out := []Value{}
 	err := read(ctx, dir, func(db *sql.DB) error {
-		query, args := "SELECT environment, key, type, value, updated, run_id, path FROM state", []any{}
+		query, args := "SELECT environment, key, type, value, updated, run_id, path, rev FROM state", []any{}
 		if environment != nil {
 			query, args = query+" WHERE environment = ?", append(args, *environment)
 		}
@@ -77,7 +79,7 @@ func List(ctx context.Context, dir string, environment *string) ([]Value, error)
 		for rows.Next() {
 			var v Value
 			var text, updated string
-			if err := rows.Scan(&v.Environment, &v.Key, &v.Type, &text, &updated, &v.RunID, &v.Path); err != nil {
+			if err := rows.Scan(&v.Environment, &v.Key, &v.Type, &text, &updated, &v.RunID, &v.Path, &v.Rev); err != nil {
 				return err
 			}
 			if v.Value, err = rawJSON(v.Type, text); err != nil {
@@ -124,6 +126,37 @@ func Put(ctx context.Context, dir string, values []Value) error {
 		}
 		return nil
 	})
+}
+
+// ErrChanged says that a value is no longer the one that was read.
+var ErrChanged = errors.New("the value was changed or deleted in the meantime")
+
+// Replace is Put for a value that is stored under the revision rev; else it fails with
+// ErrChanged.
+func Replace(ctx context.Context, dir string, v Value, rev int64) error {
+	return change(ctx, dir, func(tx *sql.Tx) error {
+		if err := remove(ctx, tx, v.Environment, v.Key, rev); err != nil {
+			return err
+		}
+		return insert(ctx, tx, v.Environment, v.Key, v.Type, v.Text(), v.Updated, Run{})
+	})
+}
+
+// Remove is Delete for a value that is stored under the revision rev; else it fails with
+// ErrChanged.
+func Remove(ctx context.Context, dir, environment, key string, rev int64) error {
+	return change(ctx, dir, func(tx *sql.Tx) error { return remove(ctx, tx, environment, key, rev) })
+}
+
+func remove(ctx context.Context, tx *sql.Tx, environment, key string, rev int64) error {
+	res, err := tx.ExecContext(ctx, "DELETE FROM state WHERE environment = ? AND key = ? AND rev = ?", environment, key, rev)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return cmp.Or(err, ErrChanged)
+	}
+	return nil
 }
 
 // Delete removes the value of a key and reports whether it had one.

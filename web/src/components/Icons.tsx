@@ -642,6 +642,13 @@ export const EmptyStateIcon = (p: P) => (
   </Icon>
 );
 
+/** The state between runs (mockup S104c2): the bookmark of core.get-state and core.set-state. */
+export const StateIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M7 3h10v18l-5-4-5 4z" />
+  </Icon>
+);
+
 /** The list of runs (mockup S26d): a clock with an arrow back. */
 export const HistoryIcon = (p: P) => (
   <Icon {...p}>

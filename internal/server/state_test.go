@@ -4,9 +4,11 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/model"
@@ -93,4 +95,71 @@ links:
 	if d := waitRun(t, s, started.ID, finished); d.Status != "succeeded" || stored() != int64(3) {
 		t.Errorf("trigger: %+v, stored %v", d.Run, stored())
 	}
+}
+
+// The editor lists, changes and deletes the values (S104c2).
+func TestStateAPI(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "demo")
+	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\n")
+	s, err := New(Options{Dir: dir, Registry: actions.Builtin(), UI: fstest.MapFS{}, HistoryDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Shutdown(t.Context()); _ = s.Close() })
+	call := func(method, target, body string, status int, want ...string) {
+		t.Helper()
+		rec := do(t, s, method, "/api/v1/state"+target, body)
+		if rec.Code != status {
+			t.Errorf("%s %s: %d %s, want %d", method, target, rec.Code, rec.Body, status)
+		}
+		for _, w := range want {
+			if !strings.Contains(rec.Body.String(), w) {
+				t.Errorf("%s %s: %s, want %s", method, target, rec.Body, w)
+			}
+		}
+	}
+	rev := func(key string) string {
+		t.Helper()
+		v, ok, err := state.Lookup(t.Context(), s.stateDir, "prod", key)
+		if !ok || err != nil {
+			t.Fatal(ok, err)
+		}
+		return strconv.FormatInt(v.Rev, 10)
+	}
+	call(http.MethodGet, "", "", 200, `"values": []`)
+	call(http.MethodPut, "/n?environment=prod", `{"text":"1","rev":1}`, 404)
+
+	put := func(key string, value any) {
+		t.Helper()
+		v, err := state.NewValue("prod", key, value, time.Now())
+		if err == nil {
+			err = state.Put(t.Context(), s.stateDir, []state.Value{v})
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("n", int64(9007199254740993))
+	put("long", strings.Repeat("ä", 300))
+	call(http.MethodGet, "", "", 200, `"text": "9007199254740993"`, `"truncated": true`, `"text": "`+strings.Repeat("ä", 200)+`"`)
+	call(http.MethodGet, "/long?environment=prod", "", 200, strings.Repeat("ä", 300))
+	call(http.MethodGet, "/n", "", 404) // of another environment
+	call(http.MethodGet, "/a%20b", "", 400, "invalid key")
+
+	seen := rev("n")
+	call(http.MethodPut, "/n?environment=prod", `{"text":"x","rev":`+seen+`}`, 400, "x")
+	call(http.MethodPut, "/n?environment=prod", `{"text":"1","rev":`+seen+`,"type":"string"}`, 400, "unknown field")
+	call(http.MethodPut, "/n?environment=prod", `{"text":"`+strings.Repeat("x", maxStateBody)+`"}`, 413)
+	call(http.MethodPut, "/long?environment=prod", `{"text":"`+strings.Repeat("x", state.MaxValueBytes+1)+`","rev":`+rev("long")+`}`, 400, "more than 65536")
+	call(http.MethodPut, "/n?environment=prod", `{"text":"5","rev":`+seen+`}`, 200, `"text": "5"`, `"type": "int"`)
+	// The value is another one now.
+	call(http.MethodPut, "/n?environment=prod", `{"text":"6","rev":`+seen+`}`, 409, codeStateChanged)
+	call(http.MethodDelete, "/n?environment=prod&rev="+seen, "", 409, codeStateChanged)
+	call(http.MethodDelete, "/n?environment=prod", "", 400)
+	call(http.MethodGet, "/n?environment=prod", "", 200, `"text": "5"`)
+	if rec := do(t, s, http.MethodDelete, "/api/v1/state/n?environment=prod&rev="+rev("n"), "", "Origin", "https://example.com"); rec.Code != http.StatusForbidden {
+		t.Errorf("other origin: %d", rec.Code)
+	}
+	call(http.MethodDelete, "/n?environment=prod&rev="+rev("n"), "", 204)
+	call(http.MethodDelete, "/n?environment=prod&rev=1", "", 404)
 }
