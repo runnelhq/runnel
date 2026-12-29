@@ -87,7 +87,7 @@ func (s *imapTest) with(mode string, change ...string) map[string]any {
 }
 
 // scriptedIMAP answers the commands of a client with fixed lines, for servers the server in
-// Go cannot play: {tag} is the tag of the command.
+// Go cannot play: {tag} is the tag of the command, {close} ends the connection.
 func scriptedIMAP(t *testing.T, greeting string, answers map[string]string) (port string, seen func() string) {
 	t.Helper()
 	answers = maps.Clone(answers) // the test may change its own
@@ -124,7 +124,8 @@ func scriptedIMAP(t *testing.T, greeting string, answers map[string]string) (por
 							answer = a
 						}
 					}
-					if _, err := io.WriteString(conn, strings.ReplaceAll(strings.ReplaceAll(answer, "{tag}", tag), "\n", "\r\n")+"\r\n"); err != nil {
+					answer, _, closed := strings.Cut(answer, "{close}")
+					if _, err := io.WriteString(conn, strings.ReplaceAll(strings.ReplaceAll(answer, "{tag}", tag), "\n", "\r\n")+"\r\n"); err != nil || closed {
 						return
 					}
 				}

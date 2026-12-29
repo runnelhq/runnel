@@ -118,6 +118,8 @@ fuzz:
 	go test ./internal/triggers -run '^$$' -fuzz FuzzRequest -fuzztime $(FUZZTIME)
 	go test ./internal/actions/mail -run '^$$' -fuzz FuzzIMAPAnswer -fuzztime $(FUZZTIME)
 	go test ./internal/actions/mail -run '^$$' -fuzz FuzzMailID -fuzztime $(FUZZTIME)
+	go test ./internal/actions/mail -run '^$$' -fuzz FuzzAttachmentName -fuzztime $(FUZZTIME)
+	go test ./internal/actions/mail -run '^$$' -fuzz FuzzDecodePart -fuzztime $(FUZZTIME)
 	go test ./internal/triggers -run '^$$' -fuzz FuzzSignature -fuzztime $(FUZZTIME)
 	go test ./internal/xlsx -run '^$$' -fuzz FuzzRows -fuzztime $(FUZZTIME)
 	go test ./internal/xlsx -run '^$$' -fuzz FuzzOpen -fuzztime $(FUZZTIME)

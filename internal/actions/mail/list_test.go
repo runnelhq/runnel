@@ -323,6 +323,9 @@ func TestAttachmentNames(t *testing.T) {
 		{"unknown character set", part("application/zip", "", "attachment", map[string]string{"filename*": "x-none''a%20b.zip"}), "mixed", "a b.zip"},
 	} {
 		name, ok := attachmentName(c.part, c.parent)
+		if !ok {
+			name = ""
+		}
 		if name != c.want || ok != (c.want != "") {
 			t.Errorf("%s: %q %v", c.what, name, ok)
 		}
@@ -343,7 +346,7 @@ func TestPartLimits(t *testing.T) {
 		want int
 	}{"deep": {deep, 0}, "wide": {wide, maxParts - 1}} {
 		w := &partWalker{}
-		w.walk(c.bs, "", 0)
+		w.walk(c.bs, "", nil)
 		if !w.cut || len(w.list) != c.want {
 			t.Errorf("%s: cut %v, %d attachments", name, w.cut, len(w.list))
 		}

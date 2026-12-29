@@ -248,7 +248,7 @@ func TestPathFields(t *testing.T) {
 		"archive.extract.target": true, "core.script.file": true, "file.copy.source": true, "file.copy.target": true,
 		"file.delete.path": true, "file.exists.path": true, "file.list.folder": true, "file.mkdir.path": true,
 		"file.move.source": true, "file.move.target": true, "file.read.path": true, "file.wait.path": true,
-		"file.write.path": true, "http.request.saveTo": true, "mail.send.attachments": true,
+		"file.write.path": true, "http.request.saveTo": true, "mail.save-attachments.target": true, "mail.send.attachments": true,
 		"shell.powershell.file": true, "shell.powershell.workdir": true, "shell.run.workdir": true,
 		"transfer.download.target": true, "transfer.upload.source": true,
 	}

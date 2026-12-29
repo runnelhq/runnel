@@ -2,7 +2,6 @@ package mail
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"path"
@@ -10,12 +9,10 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
-	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
 )
 
 const (
-	defaultListTimeout = 10 * time.Minute
 	defaultMaxMessages = 100
 	limitMaxMessages   = 1000
 )
@@ -74,13 +71,6 @@ func newList(with map[string]any) (action.Action, error) {
 	if err := action.DecodeConfig(with, a); err != nil {
 		return nil, err
 	}
-	// Before the run, a field with a placeholder is not known yet.
-	fixed := func(s string) string {
-		if dynamic(s) {
-			return ""
-		}
-		return s
-	}
 	check := *a
 	check.Include, check.From, check.Since = fixed(a.Include), fixed(a.From), fixed(a.Since)
 	check.Attachments, check.Timeout = fixed(a.Attachments), fixed(a.Timeout)
@@ -123,11 +113,9 @@ func (a *listAction) query() (query, time.Duration, error) {
 	if q.since, err = parseSince(strings.TrimSpace(a.Since)); err != nil {
 		return fail(err)
 	}
-	timeout := defaultListTimeout
-	if strings.TrimSpace(a.Timeout) != "" {
-		if timeout, err = model.Duration(a.Timeout).Value(); err != nil || timeout <= 0 {
-			return fail(fmt.Errorf("timeout: %q is not a duration like 30s or 10m", a.Timeout))
-		}
+	timeout, err := timeoutOf(a.Timeout)
+	if err != nil {
+		return fail(err)
 	}
 	return q, timeout, nil
 }
@@ -150,32 +138,26 @@ func parseSince(s string) (time.Time, error) {
 }
 
 func (a *listAction) Execute(ctx context.Context, ec *action.ExecContext) (action.Result, error) {
-	if err := ctx.Err(); err != nil {
-		return action.Result{}, err
-	}
 	q, timeout, err := a.query()
 	if err != nil {
 		return action.Result{}, err
 	}
-	limited, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	box, err := openMailbox(limited, ec, a.Connection)
-	if err == nil {
-		defer box.close()
-		var found listing
-		if found, err = box.list(limited, q); err == nil {
-			a.log(ec, q, found, box.server())
-			out := make([]any, len(found.mails))
-			for i, m := range found.mails {
-				out[i] = m.output()
-			}
-			return action.Result{Output: out}, nil
+	out := []any{}
+	err = withMailbox(ctx, ec, a.Connection, timeout, "listing "+q.folder, func(ctx context.Context, box mailbox) error {
+		found, err := box.list(ctx, q)
+		if err != nil {
+			return err
 		}
+		a.log(ec, q, found, box.server())
+		for _, m := range found.mails {
+			out = append(out, m.output())
+		}
+		return nil
+	})
+	if err != nil {
+		return action.Result{}, err
 	}
-	if ctx.Err() == nil && errors.Is(limited.Err(), context.DeadlineExceeded) {
-		err = fmt.Errorf("listing %s did not finish within %s (timeout)", q.folder, timeout)
-	}
-	return action.Result{}, err
+	return action.Result{Output: out}, nil
 }
 
 func (a *listAction) log(ec *action.ExecContext, q query, found listing, server string) {

@@ -24,6 +24,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Mails auflisten:** `mail.list` listet die Mails eines Ordners über eine `imap`-Connection, älteste zuerst, mit
   Absender, Betreff, Empfängern, Eingang und Anhängen. Filter gibt es nach gelesen/ungelesen, Absender, Betreff, Eingang
   und Namen der Anhänge. Die Mails bleiben ungelesen.
+- **Anhänge speichern:** `mail.save-attachments` speichert die Anhänge einer Mail aus `mail.list` in einen Ordner, mit
+  Muster für die Namen (`*.pdf`) und Grenze je Datei (`maxSize`, Standard 25 MB). Mit `ifExists: rename` wird aus einer
+  zweiten `Rechnung.pdf` `Rechnung (2).pdf`. Bilder aus dem Text, etwa Logos in Signaturen, kommen nur mit
+  `inline: true` dazu.
 
 ### Behoben
 

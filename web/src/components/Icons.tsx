@@ -532,6 +532,13 @@ const actionIcons: Record<string, ReactNode> = {
       <path d="M3 4.5l7 5 7-5M6 17.5h14M6 21h9" />
     </>
   ),
+  // The envelope with an arrow down into a folder line (S101b1).
+  "mail.save-attachments": (
+    <>
+      <rect x="3" y="3" width="14" height="11" rx="1.5" />
+      <path d="M3 4.5l7 5 7-5M19.5 11v7M16.5 15.5l3 3 3-3M9 21h13" />
+    </>
+  ),
   // Map values and split field (S16f, icons chosen by the maintainer from variant A of the proposal).
   "core.map-values": (
     <>

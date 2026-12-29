@@ -69,6 +69,12 @@ func (f *File) Commit() error {
 	return err
 }
 
+// CommitAs is Commit with another target in the same folder.
+func (f *File) CommitAs(target string) error {
+	f.target = target
+	return f.Commit()
+}
+
 // Discard closes and removes the temporary file; the target stays as it was.
 func (f *File) Discard() {
 	if f.ended {

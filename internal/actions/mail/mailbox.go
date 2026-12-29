@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"path"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
+	"github.com/runnelhq/runnel/internal/model"
 )
 
 // mailbox is a mailbox a connection opened. Reading never changes it: folders are opened
@@ -23,6 +25,8 @@ import (
 type mailbox interface {
 	// list returns the mails of a folder that match, oldest first.
 	list(ctx context.Context, q query) (listing, error)
+	// files returns the attachments of a mail; with inline also pictures inside the text.
+	files(ctx context.Context, id string, inline bool) ([]mailFile, error)
 	// server names the server, for the log.
 	server() string
 	close()
@@ -41,6 +45,47 @@ func openMailbox(ctx context.Context, ec *action.ExecContext, name string) (mail
 		return nil, fmt.Errorf("connection %s has type %s, not imap", conn.Name, conn.Type)
 	}
 	return openIMAP(ctx, conn)
+}
+
+// defaultTimeout limits a mail action that reads or changes a mailbox.
+const defaultTimeout = 10 * time.Minute
+
+// fixed returns the value of a field for the check before the run: a field with a
+// placeholder is not known yet.
+func fixed(s string) string {
+	if dynamic(s) {
+		return ""
+	}
+	return s
+}
+
+func timeoutOf(s string) (time.Duration, error) {
+	if strings.TrimSpace(s) == "" {
+		return defaultTimeout, nil
+	}
+	d, err := model.Duration(s).Value()
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("timeout: %q is not a duration like 30s or 10m", s)
+	}
+	return d, nil
+}
+
+// withMailbox opens the mailbox for fn, both within timeout; what names the work.
+func withMailbox(ctx context.Context, ec *action.ExecContext, name string, timeout time.Duration, what string, fn func(context.Context, mailbox) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	limited, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	box, err := openMailbox(limited, ec, name)
+	if err == nil {
+		defer box.close()
+		err = fn(limited, box)
+	}
+	if err != nil && ctx.Err() == nil && errors.Is(limited.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("%s did not finish within %s (timeout)", what, timeout)
+	}
+	return err
 }
 
 // query selects mails of a folder.
@@ -112,6 +157,13 @@ type mailInfo struct {
 type attachment struct {
 	name, typ string
 	size      int64
+}
+
+// mailFile is an attachment that can be loaded: load writes its content, without the encoding
+// for the mail, until to returns an error. maxSize is what to takes.
+type mailFile struct {
+	attachment
+	load func(ctx context.Context, to io.Writer, maxSize int64) error
 }
 
 // output is the entry of a mail in the output of mail.list.

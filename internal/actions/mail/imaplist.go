@@ -273,7 +273,7 @@ func readMail(m *imapclient.FetchMessageBuffer, ref mailRef) imapMail {
 	}
 	if m.BodyStructure != nil {
 		w := &partWalker{}
-		w.walk(m.BodyStructure, "", 0)
+		w.walk(m.BodyStructure, "", nil)
 		out.attachments = w.list
 		out.cut = out.cut || w.cut
 	}
@@ -304,27 +304,41 @@ func addressTexts(list []imap.Address) (out []string, cut bool) {
 
 // partWalker collects the attachments of a mail from its structure.
 type partWalker struct {
+	inline bool // also pictures inside the text
+
 	list  []attachment
-	parts int
+	parts []mailPart // of list
+	count int
 	cut   bool
 }
 
-func (w *partWalker) walk(bs imap.BodyStructure, parent string, depth int) {
-	w.parts++
-	if w.parts > maxParts || depth > maxPartDepth {
+// mailPart finds the content of an attachment in its mail.
+type mailPart struct {
+	path     []int
+	encoding string
+}
+
+func (w *partWalker) walk(bs imap.BodyStructure, parent string, at []int) {
+	w.count++
+	if w.count > maxParts || len(at) > maxPartDepth {
 		w.cut = true
 		return
 	}
 	switch p := bs.(type) {
 	case *imap.BodyStructureMultiPart:
-		for _, child := range p.Children {
-			if w.parts > maxParts {
+		for i, child := range p.Children {
+			if w.count > maxParts {
 				return
 			}
-			w.walk(child, strings.ToLower(p.Subtype), depth+1)
+			w.walk(child, strings.ToLower(p.Subtype), append(slices.Clone(at), i+1))
 		}
 	case *imap.BodyStructureSinglePart:
-		if name, ok := attachmentName(p, parent); ok {
+		name, ok := attachmentName(p, parent)
+		if ok || w.inline && name != "" {
+			if len(at) == 0 {
+				at = []int{1} // the mail is only this part
+			}
+			w.parts = append(w.parts, mailPart{path: at, encoding: p.Encoding})
 			w.list = append(w.list, attachment{name: name, typ: headerText(p.MediaType()), size: decodedSize(p)})
 		}
 	}
@@ -332,6 +346,7 @@ func (w *partWalker) walk(bs imap.BodyStructure, parent string, depth int) {
 
 // attachmentName returns the file name of a part, and whether the part is an attachment:
 // not the text of the mail and not a picture inside the text (e.g. a logo in a signature).
+// Only the picture has a name then.
 func attachmentName(p *imap.BodyStructureSinglePart, parent string) (string, bool) {
 	disposition, name := "", ""
 	if d := p.Disposition(); d != nil {
@@ -346,7 +361,7 @@ func attachmentName(p *imap.BodyStructureSinglePart, parent string) (string, boo
 	// Pictures of the text have a Content-ID that the HTML names. Mail programs also give one
 	// to real attachments; those say so and are not related to a text.
 	if strings.HasPrefix(typ, "image/") && p.ID != "" && (disposition != "attachment" || parent == "related") {
-		return "", false
+		return cmp.Or(name, "image"+pictureEnding(p.Subtype)), false
 	}
 	if name != "" {
 		return name, true
@@ -354,7 +369,8 @@ func attachmentName(p *imap.BodyStructureSinglePart, parent string) (string, boo
 	switch {
 	case typ == "message/rfc822" || typ == "message/global":
 		if p.MessageRFC822 != nil && p.MessageRFC822.Envelope != nil {
-			name = headerText(p.MessageRFC822.Envelope.Subject)
+			// A slash is no path here.
+			name = strings.NewReplacer("/", "_", `\`, "_").Replace(headerText(p.MessageRFC822.Envelope.Subject))
 		}
 		return cmp.Or(name, "message") + ".eml", true
 	case typ == "application/pdf":
@@ -363,6 +379,19 @@ func attachmentName(p *imap.BodyStructureSinglePart, parent string) (string, boo
 		return "attachment", true
 	}
 	return "", false
+}
+
+// pictureEnding is the ending of a file for a kind of picture.
+func pictureEnding(subtype string) string {
+	switch s := strings.ToLower(subtype); s {
+	case "png", "gif", "bmp", "webp", "tiff":
+		return "." + s
+	case "jpeg", "jpg", "pjpeg":
+		return ".jpg"
+	case "svg+xml":
+		return ".svg"
+	}
+	return ""
 }
 
 // decodedSize is the size of a part without its encoding; the server only knows the encoded
