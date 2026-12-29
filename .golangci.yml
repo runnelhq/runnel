@@ -61,6 +61,7 @@ linters:
             - "**/internal/secretstore/**"
             - "**/internal/plugintrust/**"
             - "**/internal/history/**"
+            - "**/internal/state/**"
             - "**/internal/templates/**"
             - "**/internal/webui/**"
             - "**/internal/winsvc/**"

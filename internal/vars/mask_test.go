@@ -64,3 +64,29 @@ func TestMaskLookup(t *testing.T) {
 		t.Errorf("String = %q", got)
 	}
 }
+
+// The mask of a called workflow passes its secrets on; its own values stay apart from those
+// of other calls.
+func TestCollectAndFound(t *testing.T) {
+	var all Mask
+	a, b := Collect(&all), Collect(&all)
+	a.Add("hunter2")
+	if b.Found("hunter2") || !a.Found("x hunter2") || !all.Found("x hunter2") {
+		t.Error("the secret of a must be known to a and to all only")
+	}
+	for _, v := range []any{"***", map[string]any{"hunter2": 1}, []any{1, map[string]any{"a": "hunter2"}}} {
+		if !all.Found(v) {
+			t.Errorf("%v: not found", v)
+		}
+	}
+	for _, v := range []any{"other", 1, nil, []any{"a", 2}} {
+		if all.Found(v) {
+			t.Errorf("%v: found", v)
+		}
+	}
+	Collect(nil).Add("x")
+	var none *Mask
+	if none.Found("***") || (&Mask{}).Found("***") {
+		t.Error("*** is a normal text as long as there are no secrets")
+	}
+}

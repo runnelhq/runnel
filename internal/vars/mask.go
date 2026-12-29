@@ -21,13 +21,20 @@ const minMaskLength = 4
 type Mask struct {
 	mu     sync.RWMutex
 	values []string // longest first, so that a value containing another is replaced whole
+	// also gets every value added here (Collect).
+	also *Mask
 }
+
+// Collect returns a new mask that also adds its values to all, which so gets the secrets
+// of a run and of the workflows and pipelines it calls; all may be nil.
+func Collect(all *Mask) *Mask { return &Mask{also: all} }
 
 // Add registers the value of a secret; values under 4 characters are not masked.
 func (m *Mask) Add(value string) {
 	if m == nil || len(value) < minMaskLength {
 		return
 	}
+	m.also.Add(value)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if slices.Contains(m.values, value) {
@@ -121,4 +128,28 @@ func (m *Mask) Map(v map[string]any) map[string]any {
 	}
 	out, _ := m.Value(v).(map[string]any)
 	return out
+}
+
+// Found reports whether a text in v, also inside maps and lists, contains a secret or, if
+// there are any, the *** of one that was masked before.
+func (m *Mask) Found(v any) bool {
+	switch v := v.(type) {
+	case string:
+		if m == nil {
+			return false
+		}
+		m.mu.RLock()
+		defer m.mu.RUnlock()
+		return len(m.values) > 0 && strings.Contains(v, Masked) ||
+			slices.ContainsFunc(m.values, func(secret string) bool { return strings.Contains(v, secret) })
+	case map[string]any:
+		for k, x := range v {
+			if m.Found(k) || m.Found(x) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(v, m.Found)
+	}
+	return false
 }
