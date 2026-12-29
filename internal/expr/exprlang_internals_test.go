@@ -182,4 +182,24 @@ func TestExprLangAssumptions(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("12 list functions with a value that is no list", func(t *testing.T) {
+		p, err := exprlang.Compile(`map(vars.x, #)`, exprlang.Env(map[string]any{"vars": map[string]any{}}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			v    any
+			kind string
+		}{{5, "int"}, {nil, "zero"}, {map[string]any{"a": 1}, "map"}} {
+			_, err := exprlang.Run(p, map[string]any{"vars": map[string]any{"x": c.v}})
+			first := ""
+			if err != nil {
+				first, _, _ = strings.Cut(err.Error(), "\n")
+			}
+			if m := noList.FindStringSubmatch(positionSuffix.ReplaceAllString(first, "")); m == nil || m[1] != c.kind {
+				changed(t, `a list function with a value that is no list gives "reflect: call of reflect.Value.Len (or Index) on K Value": `+first)
+			}
+		}
+	})
 }

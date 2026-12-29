@@ -46,6 +46,9 @@ package expr
 //     ends with "interface conversion: interface {} is T, not []uint8", T its Go type
 //     (matchesConst). No other instruction converts to []byte, so the message names
 //     matches; replacing the operator would compile the pattern on every evaluation.
+// 12. The list functions with a predicate (7) read a value that is no list by reflection:
+//     "reflect: call of reflect.Value.Len on K Value", for a map "… Value.Index on map
+//     Value", K its kind or zero for nil (noList). No other instruction gives them.
 
 import (
 	"errors"
@@ -170,8 +173,21 @@ func cleanError(err error) string {
 	if m := matchesConst.FindStringSubmatch(msg); m != nil {
 		return operatorError("matches", goTypeName(m[1]), "string").Error()
 	}
+	if m := noList.FindStringSubmatch(msg); m != nil {
+		switch m[1] {
+		case "zero":
+			return "expected a list, got null"
+		case "map":
+			return "expected a list, got a map (a list in it is read by its name, e.g. .items)"
+		}
+		return "expected a list, got " + goTypeName(m[1])
+	}
 	return msg
 }
+
+// noList is the message of a list function for a value that is no list (assumption 12),
+// with its kind.
+var noList = regexp.MustCompile(`^reflect: call of reflect\.Value\.(?:Len|Index) on (\w+) Value$`)
 
 // matchesConst is the message of OpMatchesConst for a value on the left that is not a
 // text (assumption 11), with its Go type.
