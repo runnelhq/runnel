@@ -27,6 +27,10 @@ type mailbox interface {
 	list(ctx context.Context, q query) (listing, error)
 	// files returns the attachments of a mail; with inline also pictures inside the text.
 	files(ctx context.Context, id string, inline bool) ([]mailFile, error)
+	// mark changes the marks of mails and returns how many; move moves them to a folder that
+	// exists. Both change nothing if one of the mails is missing.
+	mark(ctx context.Context, refs []mailRef, m marks) (int, error)
+	move(ctx context.Context, refs []mailRef, target string) (moved, error)
 	// server names the server, for the log.
 	server() string
 	close()
@@ -159,6 +163,15 @@ type attachment struct {
 	size      int64
 }
 
+// marks are the marks to change; nil: as it is.
+type marks struct{ read, flagged *bool }
+
+// moved is the result of a move, also of one that failed in between.
+type moved struct {
+	ids   []string // new ids as far as the server names them
+	count int      // mails moved now, without those that were in the folder already
+}
+
 // mailFile is an attachment that can be loaded: load writes its content, without the encoding
 // for the mail, until to returns an error. maxSize is what to takes.
 type mailFile struct {
@@ -198,6 +211,36 @@ type mailRef struct {
 	folder   string // as the server names it
 	validity uint32
 	uid      uint32
+}
+
+// messageRefs reads the field messages: the id of a mail or a list of them.
+func messageRefs(v any) ([]mailRef, error) {
+	var ids []any
+	switch v := v.(type) {
+	case []any:
+		ids = v
+	case []string:
+		for _, s := range v {
+			ids = append(ids, s)
+		}
+	default:
+		ids = []any{v}
+	}
+	if len(ids) > limitMaxMessages {
+		return nil, fmt.Errorf("messages: %d mails, more than %d", len(ids), limitMaxMessages)
+	}
+	out := make([]mailRef, len(ids))
+	for i, id := range ids {
+		s, ok := id.(string)
+		if !ok {
+			return nil, errors.New("messages: expected the id of a mail from mail.list or a list of them, e.g. map(results.new.output, .id)")
+		}
+		var err error
+		if out[i], err = parseMailRef(strings.TrimSpace(s)); err != nil {
+			return nil, fmt.Errorf("messages: %w", err)
+		}
+	}
+	return out, nil
 }
 
 const mailRefPrefix = "imap1."

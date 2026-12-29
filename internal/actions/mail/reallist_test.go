@@ -81,16 +81,12 @@ func fillFolder(t *testing.T, conn map[string]any) string {
 	if err := c.Login(text("user"), text("password")).Wait(); err != nil {
 		t.Fatal(err)
 	}
-	if c.Caps().Has(imap.CapIMAP4rev2) { // see allowUnicode
-		if _, err := c.Enable(imap.CapIMAP4rev2).Wait(); err != nil {
-			t.Fatal(err)
-		}
-	}
+	(&imapMailbox{c: c}).stayWithRev1()
 	root, err := c.List("", "", nil).Collect()
 	if err != nil || len(root) == 0 {
 		t.Fatal(root, err)
 	}
-	levels := []string{"Büro", fmt.Sprintf("Test%d", time.Now().UnixNano())}
+	levels := []string{"Büro & Co", fmt.Sprintf("Test%d", time.Now().UnixNano())}
 	name := strings.Join(levels, string(root[0].Delim))
 	if err := c.Create(name, nil).Wait(); err != nil {
 		t.Fatal(err)

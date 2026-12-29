@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -47,13 +46,12 @@ func (b *imapMailbox) list(ctx context.Context, q query) (listing, error) {
 	if err != nil {
 		return listing{}, b.srv.fail(ctx, err)
 	}
-	if err := b.allowUnicode(folder); err != nil {
-		return listing{}, b.srv.fail(ctx, err)
-	}
 	data, err := b.examine(folder)
 	if err != nil {
 		if e, ok := errors.AsType[*imap.Error](err); ok && ctx.Err() == nil {
-			err = b.noFolder(q.folder, folder, e)
+			if err = b.noFolder(q.folder, folder, e); err == nil {
+				err = fmt.Errorf("folder %q cannot be opened (the server says: %s)", q.folder, serverText(e))
+			}
 		}
 		return listing{}, b.srv.fail(ctx, err)
 	}
@@ -139,13 +137,9 @@ func (b *imapMailbox) search(q query) ([]imap.UID, error) {
 		return nil, b.tooMuch(err)
 	}
 	set, _ := data.All.(imap.UIDSet)
-	// Counted before the list is made: a few characters can stand for billions of mails.
-	count := int64(0)
-	for _, r := range set {
-		if r.Start == 0 || r.Stop < r.Start {
-			return nil, errors.New("the server sent a list of mails that makes no sense")
-		}
-		count += int64(r.Stop) - int64(r.Start) + 1
+	count := countUIDs(set)
+	if count < 0 {
+		return nil, errors.New("the server sent a list of mails that makes no sense")
 	}
 	if count > maxChecked {
 		return nil, fmt.Errorf("%d mails to check, more than %d; set since, or move mails that are done to another folder", count, maxChecked)
@@ -172,24 +166,6 @@ func (b *imapMailbox) fetch(ctx context.Context, uids []imap.UID, opts *imap.Fet
 	return nil
 }
 
-// allowUnicode prepares for a folder name with letters beyond ASCII. The library writes such
-// a name in UTF-8 as soon as the server offers IMAP4rev2, but a server like Dovecot 2.4 takes
-// UTF-8 only after ENABLE and the older notation (modified UTF-7) until then.
-//
-// It is enabled only when needed: from then on the server writes & as it is, while the
-// library still expects and sends the older &-.
-func (b *imapMailbox) allowUnicode(name string) error {
-	if !strings.ContainsFunc(name, func(r rune) bool { return r > unicode.MaxASCII }) || !b.c.Caps().Has(imap.CapIMAP4rev2) {
-		return nil
-	}
-	if strings.Contains(name, "&") {
-		return fmt.Errorf("folder %q: Runnel cannot open a folder with both & and letters like ä on this server (IMAP4rev2); rename the folder", name)
-	}
-	b.conn.allow(folderBudget)
-	_, err := b.c.Enable(imap.CapIMAP4rev2).Wait()
-	return b.tooMuch(err)
-}
-
 // folderName turns the levels of a folder (with /) into the name on the server, which may
 // separate them with another sign.
 func (b *imapMailbox) folderName(folder string) (string, error) {
@@ -207,7 +183,7 @@ func (b *imapMailbox) folderName(folder string) (string, error) {
 	return strings.ReplaceAll(folder, "/", string(list[0].Delim)), nil
 }
 
-// noFolder explains why a folder cannot be opened, with the folders there are.
+// noFolder returns an error with the folders there are if the folder does not exist.
 func (b *imapMailbox) noFolder(folder, name string, refused *imap.Error) error {
 	b.conn.allow(folderBudget)
 	list, err := b.c.List("", "*", nil).Collect()
@@ -218,7 +194,7 @@ func (b *imapMailbox) noFolder(folder, name string, refused *imap.Error) error {
 	var similar, names []string
 	for _, f := range list {
 		if f.Mailbox == name {
-			return fmt.Errorf("folder %q cannot be opened (the server says: %s)", folder, serverText(refused))
+			return nil
 		}
 		if slices.Contains(f.Attrs, imap.MailboxAttrNoSelect) || slices.Contains(f.Attrs, imap.MailboxAttrNonExistent) {
 			continue

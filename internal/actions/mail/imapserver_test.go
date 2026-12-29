@@ -44,6 +44,7 @@ func startIMAP(t *testing.T, mode string) *imapTest {
 			return mem.NewSession(), nil, nil
 		},
 		InsecureAuth: mode == "none",
+		Caps:         imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapMove: {}, imap.CapUIDPlus: {}},
 		Logger:       log.New(io.Discard, "", 0),
 	}
 	if mode != "none" {

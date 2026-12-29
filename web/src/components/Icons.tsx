@@ -539,6 +539,19 @@ const actionIcons: Record<string, ReactNode> = {
       <path d="M3 4.5l7 5 7-5M19.5 11v7M16.5 15.5l3 3 3-3M9 21h13" />
     </>
   ),
+  // The envelope with a check mark, and with an arrow into a folder (S101b2).
+  "mail.mark": (
+    <>
+      <rect x="3" y="3" width="14" height="11" rx="1.5" />
+      <path d="M3 4.5l7 5 7-5M12.5 18.5l3 3 6-6.5" />
+    </>
+  ),
+  "mail.move": (
+    <>
+      <rect x="3" y="3" width="14" height="11" rx="1.5" />
+      <path d="M3 4.5l7 5 7-5M3 19.5h7M7.5 17l2.5 2.5L7.5 22M13 17.5v4h8.5v-5h-4l-1-1.5H13z" />
+    </>
+  ),
   // Map values and split field (S16f, icons chosen by the maintainer from variant A of the proposal).
   "core.map-values": (
     <>

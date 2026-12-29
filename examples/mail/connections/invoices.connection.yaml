@@ -1,0 +1,12 @@
+# The mailbox that receives the invoices (S101a1). The password comes from the environment
+# variable IMAP_PASSWORD. For Office 365 use auth: oauth2 with tenant, clientId and
+# clientSecret: ${secret:env/IMAP_CLIENT_SECRET}.
+kind: Connection
+apiVersion: runnel/v1
+description: Mailbox for invoices
+type: imap
+with:
+  host: ${IMAP_HOST}
+  user: ${IMAP_USER}
+  password: ${secret:env/IMAP_PASSWORD}
+  timeout: 15s

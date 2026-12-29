@@ -111,6 +111,9 @@ func sample(s *schema.Schema) map[string]any {
 			continue
 		}
 		with[p.Name] = sampleValue(p.Schema)
+		if with[p.Name] == nil && slices.Contains(s.Required, p.Name) {
+			with[p.Name] = "x" // any value, e.g. messages of mail.move
+		}
 	}
 	return with
 }

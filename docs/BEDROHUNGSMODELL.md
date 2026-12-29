@@ -199,7 +199,7 @@ Ausgaben von Runnel (Annahme 1).
   erlaubt ohne Beschränkung das Senden aus **jedem** Postfach des Tenants, auch mit fremdem Absender in `from`; die App in
   Exchange Online über RBAC for Applications auf die nötigen Postfächer beschränken (Tests in
   `internal/actions/mail/graph_test.go`).
-- Mails lesen (`imap`, `mail.list`, `mail.save-attachments`, S101a1, S101a2, S101b1): **Jeder kann eine Mail schicken**, alle Texte darin sind fremder Inhalt.
+- Mails lesen (`imap`, `mail.list`, `mail.save-attachments`, `mail.mark`, `mail.move`, S101a1 bis S101b2): **Jeder kann eine Mail schicken**, alle Texte darin sind fremder Inhalt.
   - Absender sind fälschbar: `from` ist ein Filter, kein Schutz, und vergleicht nur die Adresse, nicht den Namen.
   - Betreff, Namen und Adressen: gültiges UTF-8 in einer Zeile, ohne Steuerzeichen und ohne Zeichen, die die
     Schreibrichtung drehen (`rechnungfdp.exe`), höchstens 1 000 Zeichen; je Mail höchstens 1 000 Adressen und Teile,
@@ -214,9 +214,11 @@ Ausgaben von Runnel (Annahme 1).
     Ordner 8 MB, Suche 16 MB, je 100 Mails 32 MB); höchstens 100 000 Mails je Prüfung.
   - Passwort und Token nur mit TLS (`tls: none` nur zu diesem Rechner), kein Weitermachen ohne STARTTLS oder bei
     `PREAUTH`; ein eigenes Zertifikat nur mit `fingerprint`. Beides steht in keiner Meldung.
-  - Das Postfach wird nur lesend geöffnet (`EXAMINE`).
+  - Lesen öffnet das Postfach nur lesend (`EXAMINE`); nur `mail.mark` und `mail.move` ändern es, und nur die genannten
+    Mails, höchstens 1 000. `mail.move` entfernt eine Mail erst, wenn sie im Zielordner angekommen ist, und bricht ab, wenn
+    der Server dabei auch fremde, zum Löschen markierte Mails entfernen würde. Eine Action zum Löschen gibt es nicht.
   - Tests in `internal/actions/mail/imap_test.go` und `list_test.go` (mit `FuzzIMAPAnswer`, `FuzzMailID`),
-    `saveattachments_test.go` (mit `FuzzAttachmentName`, `FuzzDecodePart`) und gegen Dovecot in
+    `saveattachments_test.go` (mit `FuzzAttachmentName`, `FuzzDecodePart`), `change_test.go` und gegen Dovecot in
     `realimap_test.go` und `reallist_test.go`.
 - „Test connection“ nur für gespeicherte Connections, 15 s, ohne Werte in der Antwort.
 - Vorlagen-Katalog ([ADR 0030](adr/0030-vorlagen-katalog.md), E32a1): der Server fragt nur auf Anfrage des Editors

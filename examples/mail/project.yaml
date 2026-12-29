@@ -1,11 +1,13 @@
-# Example for sending mails (S62a). It sends to a mail server for tests on this computer,
+# Example for sending and fetching mails (S62a, S101b2). The workflow report sends to a mail server for tests on this computer,
 # e.g. Mailpit (https://mailpit.axllent.org): start it, then
 #   runnel run -v examples/mail/workflows/report.workflow.yaml
-# and look at the mail at http://localhost:8025.
+# and look at the mail at http://localhost:8025. For fetch-invoices see there.
 kind: Project
 apiVersion: runnel/v1
 name: mail
-description: Sends a report with an attachment through an smtp connection
+description: Sends a report through an smtp connection and fetches invoices from a mailbox (imap)
 variables:
   SMTP_PORT: "1025"
   ADMIN_MAIL: ops@example.com
+  IMAP_HOST: imap.example.com
+  IMAP_USER: invoices@example.com
