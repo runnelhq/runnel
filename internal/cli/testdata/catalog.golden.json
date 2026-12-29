@@ -3255,6 +3255,7 @@
           "params": {
             "type": "object",
             "description": "Values for the parameters of the pipeline, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}",
+            "x-runnel-expressions": true,
             "additionalProperties": {}
           },
           "rows": {
@@ -4048,6 +4049,7 @@
           "params": {
             "type": "object",
             "description": "Values for the parameters of the workflow, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}",
+            "x-runnel-expressions": true,
             "additionalProperties": {}
           },
           "outputs": {

@@ -21,6 +21,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **Sicherheit, Startwerte in den Executors:** Ein beim Start übergebener Wert, der mit `${NAME}` in `params` von
+  `core.pipeline-executor` oder `core.workflow-executor` steht, wurde als Ausdruck ausgewertet, wenn er `{{ … }}`
+  enthielt. Über einen HTTP-Trigger konnte ein Aufrufer so Variablen und Umgebungsvariablen in den Lauf holen. Solche
+  Werte bleiben jetzt Text, wie überall sonst; innerhalb von `{{ … }}` sind nur Zahlen und `true`/`false` möglich, für
+  andere Werte `params.NAME`. Betroffen ist v1.1.0.
 - **`http.request` mit Connection:** Ein kodierter Schrägstrich in `url` (`projects/gruppe%2Fname`, z. B. bei GitLab)
   bleibt kodiert. Bisher wurde daraus `/`, und die Anfrage ging an eine andere Adresse.
 

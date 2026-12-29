@@ -88,7 +88,7 @@ Rechners, physischer Zugriff.
 | Wiederholte Anfrage | mit `timestamp` nur innerhalb `maxAge`; ohne Zeitstempel schützt nur TLS | Restrisiko R3 |
 | Aufruf aus Webseiten | Anfragen mit `Origin` → `403`; lokal zusätzlich `Host`-Prüfung | `http.go` |
 | Last (A1) | Body ≤ 1 MiB (`413`), `ReadHeaderTimeout` 10 s, `ReadTimeout` 1 min, `maxConcurrentRuns` je Trigger (`429`), `overlap` | `http.go` |
-| Werte als Code | Pfad, Query, Header und Body nur als `params`/`request`, nie als Ausdruck oder `${…}`; dynamische Ziele nur im Projekt und in `allowedTargets` | `TestHTTPTriggerParamsAreData` |
+| Werte als Code | Pfad, Query, Header und Body nur als `params`/`request`, nie als Ausdruck oder `${…}`; dynamische Ziele nur im Projekt und in `allowedTargets` | `TestHTTPTriggerParamsAreData`, `TestExecutorParamsAreData` |
 | Secret im Fehlertext | Token und Signatur nie in Log oder Antwort | Tests der Ablehnungen in `internal/triggers` |
 | Schwaches Token | Tokens unter 32 Zeichen: Warnung von `validate` und im Editor, im Netz zusätzlich im Server-Log (Fix zu B2); Fehlversuche werden nicht gebremst – siehe [B2](#5-befunde) | `TestCheckHTTPTrigger`, `TestHTTPOnNetwork` |
 

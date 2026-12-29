@@ -37,7 +37,7 @@ var pipelineExecutorDefinition = transform.Definition{
 
 type pipelineExecutor struct {
 	Pipeline       string         `json:"pipeline" doc:"Pipeline to run per record, by name (its file name without .pipeline.yaml); it needs exactly one core.from-result" schema:"required,example=customer-orders"`
-	Params         map[string]any `json:"params" doc:"Values for the parameters of the pipeline, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}"`
+	Params         map[string]any `json:"params" doc:"Values for the parameters of the pipeline, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}" schema:"expressions"`
 	Rows           string         `json:"rows" doc:"Transform for the records that reach core.to-result of the pipeline; a data link must lead there. The other data links get the records unchanged" schema:"format=runnel-target,example=orders"`
 	Results        string         `json:"results" doc:"Transform for one record per run: runId, status, rows, durationMs, error and the parameters; a data link must lead there" schema:"format=runnel-target,example=runs"`
 	executorGroups `json:""`
