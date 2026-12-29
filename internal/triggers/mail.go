@@ -117,6 +117,11 @@ func mailConnection(t *model.Trigger, p *model.Project, env *model.Environment) 
 func (s *Scheduler) checkMail(name string, w *mailWatch, ended bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.checkMailLocked(name, w, ended)
+}
+
+// checkMailLocked is checkMail with s.mu held.
+func (s *Scheduler) checkMailLocked(name string, w *mailWatch, ended bool) {
 	if s.stopped && !ended {
 		return
 	}
@@ -371,36 +376,39 @@ func (s *Scheduler) startMails(e *entry, w *mailWatch, found []mail.Mail) {
 	}
 }
 
-// mailEnded decides what happens to a mail whose run has ended, and looks into the folder.
+// mailEnded decides what happens to a mail whose run has ended, and looks into the folder. The
+// new stage and that look come together: in between, the trigger would seem to be idle.
 func (s *Scheduler) mailEnded(name string, w *mailWatch, m *mailWork, out Outcome) {
 	e := s.mailEntry(name, w)
-	left := false
 	s.mu.Lock()
+	stage, due, attempts := mailDone, m.due, m.attempts
 	switch {
 	case out.Status == model.StatusSucceeded:
-		m.stage = mailDone
 	case s.cancelling || e == nil:
 		// The run may have been cancelled because the server stops: the mail stays, the next
 		// start finds it.
-		m.stage, m.due = mailWaiting, s.opts.Now()
+		stage, due = mailWaiting, s.opts.Now()
 	default:
-		m.attempts++
+		attempts++
 		retry := e.t.MailRetry()
 		switch {
-		case m.attempts < retry.Attempts:
-			m.stage, m.due = mailWaiting, s.opts.Now().Add(retry.Wait(m.attempts+1))
+		case attempts < retry.Attempts:
+			stage, due = mailWaiting, s.opts.Now().Add(retry.Wait(attempts+1))
 		case strings.TrimSpace(e.t.With.FailedTo) != "":
-			m.stage = mailFailed
+			stage = mailFailed
 		default:
-			m.stage, left = mailLeft, true
+			stage = mailLeft
 		}
 	}
 	s.mu.Unlock()
-	if left {
+	if stage == mailLeft {
 		s.opts.Warn(fmt.Sprintf("trigger %q: run %s failed, the last of %d for its mail; the mail stays in %s and is left out until the server starts again (set failedTo to move such mails)",
-			name, m.run, m.attempts, e.t.MailFolder()))
+			name, m.run, attempts, e.t.MailFolder()))
 	}
-	s.checkMail(name, w, true)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m.stage, m.due, m.attempts = stage, due, attempts
+	s.checkMailLocked(name, w, true)
 }
 
 // digits differ in the same problem, e.g. the port of a connection.
