@@ -130,6 +130,7 @@ fuzz:
 	go test ./internal/model -run '^$$' -fuzz FuzzReadPlugin -fuzztime $(FUZZTIME)
 	go test ./internal/jsonrpc -run '^$$' -fuzz FuzzRead -fuzztime $(FUZZTIME)
 	go test ./internal/plugin -run '^$$' -fuzz FuzzEmit -fuzztime $(FUZZTIME)
+	go test ./internal/state -run '^$$' -fuzz FuzzImport -fuzztime $(FUZZTIME)
 	go test ./internal/secretstore -run '^$$' -fuzz FuzzDecodeFile -fuzztime $(FUZZTIME)
 	go test ./internal/search -run '^$$' -fuzz FuzzFilter -fuzztime $(FUZZTIME)
 	go test ./internal/search -run '^$$' -fuzz FuzzSearch -fuzztime $(FUZZTIME)

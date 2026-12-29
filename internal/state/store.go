@@ -142,6 +142,27 @@ func keys(ctx context.Context, dir, environment string) (map[string]bool, error)
 
 // save stores values in one transaction, unless a key in read has another revision now.
 func save(ctx context.Context, dir string, run Run, values map[string]Entry, read map[string]int64) error {
+	return change(ctx, dir, func(tx *sql.Tx) error {
+		for key, e := range values {
+			if rev, ok := read[key]; ok {
+				if err := unchanged(ctx, tx, run.Environment, key, rev); err != nil {
+					return err
+				}
+			}
+			typ, text, err := encode(e.Value)
+			if err != nil {
+				return err
+			}
+			if err := insert(ctx, tx, run.Environment, key, typ, text, e.Updated, run); err != nil {
+				return err
+			}
+		}
+		return checkCount(ctx, tx, run.Environment)
+	})
+}
+
+// change runs fn on the state in dir in one transaction; without a file, it creates one.
+func change(ctx context.Context, dir string, fn func(tx *sql.Tx) error) error {
 	db, err := open(dir, true)
 	if err != nil {
 		return err
@@ -160,29 +181,29 @@ func save(ctx context.Context, dir string, run Run, values map[string]Entry, rea
 			return err
 		}
 	}
-	for key, e := range values {
-		if rev, ok := read[key]; ok {
-			if err := unchanged(ctx, tx, run.Environment, key, rev); err != nil {
-				return err
-			}
-		}
-		typ, text, err := encode(e.Value)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO state (environment, key, type, value, updated, run_id, path) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			run.Environment, key, typ, text, e.Updated.UTC().Format(time.RFC3339Nano), run.ID, run.Path); err != nil {
-			return err
-		}
+	if err := fn(tx); err != nil {
+		return err
 	}
+	return tx.Commit()
+}
+
+// insert stores a value under a new revision; without a run, it was changed by hand.
+func insert(ctx context.Context, tx *sql.Tx, environment, key, typ, text string, updated time.Time, by Run) error {
+	_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO state (environment, key, type, value, updated, run_id, path) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		environment, key, typ, text, updated.UTC().Format(time.RFC3339Nano), by.ID, by.Path)
+	return err
+}
+
+// checkCount fails if an environment has too many keys.
+func checkCount(ctx context.Context, tx *sql.Tx, environment string) error {
 	var n int
-	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM state WHERE environment = ?", run.Environment).Scan(&n); err != nil {
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM state WHERE environment = ?", environment).Scan(&n); err != nil {
 		return err
 	}
 	if n > MaxKeys {
 		return errTooMany
 	}
-	return tx.Commit()
+	return nil
 }
 
 // unchanged fails if the value of key is no longer the one with revision rev (0: none).
@@ -198,6 +219,8 @@ func unchanged(ctx context.Context, tx *sql.Tx, environment, key string, rev int
 		return nil
 	case err != nil:
 		return err
+	case now != rev && by == "":
+		return fmt.Errorf("%q was changed by hand after this run had read it", key)
 	case now != rev:
 		return fmt.Errorf("%q was changed by run %s after this run had read it", key, by)
 	}

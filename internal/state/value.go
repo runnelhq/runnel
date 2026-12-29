@@ -26,6 +26,14 @@ const (
 	typeJSON     = "json"
 )
 
+// encodeWithin is encode with the limit for the size of a value.
+func encodeWithin(value any) (typ, text string, err error) {
+	if typ, text, err = encode(value); err == nil && len(text) > MaxValueBytes {
+		return "", "", fmt.Errorf("the value has %d bytes, more than %d; the state is for markers, not for records", len(text), MaxValueBytes)
+	}
+	return typ, text, err
+}
+
 // encode returns a value as it is stored, without loss: numbers and points in time with
 // all their digits, lists and objects as JSON.
 func encode(value any) (typ, text string, err error) {
@@ -90,6 +98,9 @@ func decode(typ, text string) (v any, err error) {
 		dec.UseNumber()
 		if err = dec.Decode(&v); err == nil {
 			v = numbers(v)
+			if dec.More() {
+				err = errors.New("unexpected data after the value")
+			}
 		}
 	default:
 		err = fmt.Errorf("unknown type %q", typ)

@@ -202,12 +202,9 @@ func (s *State) Set(ctx context.Context, key string, value any) error {
 	if s.secrets.Found(key) {
 		return errors.New("the key contains a secret, which must not be stored in the state")
 	}
-	typ, text, err := encode(value)
+	typ, text, err := encodeWithin(value)
 	if err != nil {
 		return err
-	}
-	if len(text) > MaxValueBytes {
-		return fmt.Errorf("the value has %d bytes, more than %d; the state is for markers, not for records", len(text), MaxValueBytes)
 	}
 	// As it will be read after it was stored, so that a run sees the same value as the next.
 	if value, err = decode(typ, text); err != nil {

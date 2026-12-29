@@ -152,6 +152,18 @@ setzen; bei Triggern mit `history:` unter `with:`. Wie lange Läufe bleiben, ste
 Administrator).
 
 ```bash
+runnel state list examples/database
+```
+
+`runnel state` zeigt und ändert die Werte, die Workflows mit `core.set-state` von einem Lauf zum nächsten merken, z. B.
+bis zu welchem Zeitpunkt Bestellungen geladen sind: `get <key>` gibt einen Wert aus, `set <key> <wert>` ändert ihn (Typ
+mit `--type`, sonst bleibt der bisherige), `delete <key>` löscht ihn. Diese drei gelten für das Standard-Environment
+des Projekts oder das mit `--environment` genannte. `export --output state.json` und `import state.json` übertragen
+alle Werte, z. B. auf einen anderen Rechner. Den Stand des Dienstes erreicht man wie bei `runnel runs` mit
+`--history-dir "%ProgramData%\runnel\history"` als Administrator. Eine Änderung gilt ab dem nächsten Lauf; ein Lauf, der
+den Wert schon gelesen hat und ihn selbst setzt, scheitert, statt die Änderung zu überschreiben.
+
+```bash
 runnel triggers examples/hello
 ```
 

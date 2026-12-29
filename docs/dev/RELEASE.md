@@ -31,6 +31,7 @@ in `internal/cli/testdata/contract/`:
 | `schema-project.golden.json`, `schema-environment.golden.json`, `schema-trigger.golden.json`, `schema-connection.golden.json`, `schema-plugin.golden.json`, `schema-test.golden.json` | `runnel schema <art>` |
 | `cli-run.golden.json`, `cli-run-not-started.golden.json` | `runnel run --json` (Lauf beendet bzw. nicht gestartet) |
 | `cli-runs.golden.json`, `cli-runs-detail.golden.json` | `runnel runs --json` und `runnel runs --json <id>` |
+| `cli-state.golden.json`, `cli-state-get.golden.json` | `runnel state list --json`, `runnel state get --json` (seit 1.2) |
 | `cli-health.golden.json` | `runnel health --json` (wie `GET /api/v1/health`) |
 | `cli-version.golden.json` | `runnel version --json` |
 | `cli-service-install.golden.json`, `cli-service-status.golden.json` | `runnel service install --json`, `runnel service status --json` |
