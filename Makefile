@@ -116,6 +116,8 @@ fuzz:
 	go test ./internal/transforms/http -run '^$$' -fuzz FuzzInput -fuzztime $(FUZZTIME)
 	go test ./internal/actions/archive -run '^$$' -fuzz FuzzExtract -fuzztime $(FUZZTIME)
 	go test ./internal/triggers -run '^$$' -fuzz FuzzRequest -fuzztime $(FUZZTIME)
+	go test ./internal/actions/mail -run '^$$' -fuzz FuzzIMAPAnswer -fuzztime $(FUZZTIME)
+	go test ./internal/actions/mail -run '^$$' -fuzz FuzzMailID -fuzztime $(FUZZTIME)
 	go test ./internal/triggers -run '^$$' -fuzz FuzzSignature -fuzztime $(FUZZTIME)
 	go test ./internal/xlsx -run '^$$' -fuzz FuzzRows -fuzztime $(FUZZTIME)
 	go test ./internal/xlsx -run '^$$' -fuzz FuzzOpen -fuzztime $(FUZZTIME)

@@ -23,7 +23,7 @@ Konzept und technische Architektur: [docs/KONZEPT.md](docs/KONZEPT.md) · Umstie
 Version 1.1 – was Runnel kann (Überblick im [Changelog](CHANGELOG.md)):
 
 - **Workflows** aus Actions: Dateien und Ordner (`file.*`), ZIP-Archive (`archive.*`), Programme und PowerShell
-  (`shell.*`), HTTP-Anfragen (`http.request`), Mails (`mail.send`), SQL (`db.*`), Austausch über SFTP, FTPS, FTP,
+  (`shell.*`), HTTP-Anfragen (`http.request`), Mails (`mail.*`), SQL (`db.*`), Austausch über SFTP, FTPS, FTP,
   SMB, WebDAV, S3, SharePoint Online und OneDrive (`transfer.*`), Unter-Workflows und Pipelines als Schritt, eigene
   Actions aus Bausteinen (`project.*`), JavaScript (`core.script`); Bedingungen an Links, parallele Zweige, `forEach`,
   Retry, Timeouts und ein Fehler-Workflow.
