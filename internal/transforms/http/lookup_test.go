@@ -175,12 +175,12 @@ func TestLookupAddress(t *testing.T) {
 		"%2e%2e":       "/customers/%252e%252e",
 		"...":          "/customers/...",
 	} {
-		srv.urls = nil
+		srv.reset()
 		if _, _, err := lookUp(t, srv, nil, ids(id)...); err != nil || srv.requests() != want {
 			t.Errorf("%q: %q %v, want %q", id, srv.requests(), err, want)
 		}
 	}
-	srv.urls = nil
+	srv.reset()
 	for _, c := range []struct{ url, id string }{
 		{"/customers/{{ record.id }}", ".."}, {"/customers/{{ record.id }}", "."}, {"/customers/.{{ record.id }}/x", "."},
 	} {
@@ -238,12 +238,12 @@ func TestLookupCache(t *testing.T) {
 	if err != nil || got != "id=1,name=a id=1,name=a id=2,name=<nil> id=1,name=a id=2,name=<nil>" {
 		t.Errorf("%s %v", got, err)
 	}
-	if n := len(srv.urls); n != 2 {
+	if n := srv.count(); n != 2 {
 		t.Errorf("%d requests", n)
 	}
 	srv = newAPI(t, answer)
-	if _, _, err := lookUp(t, srv, map[string]any{"cache": 0}, ids(1, 1, 2)...); err != nil || len(srv.urls) != 3 {
-		t.Errorf("cache 0: %d requests, %v", len(srv.urls), err)
+	if _, _, err := lookUp(t, srv, map[string]any{"cache": 0}, ids(1, 1, 2)...); err != nil || srv.count() != 3 {
+		t.Errorf("cache 0: %d requests, %v", srv.count(), err)
 	}
 }
 
@@ -284,8 +284,8 @@ func TestLookupRetry(t *testing.T) {
 				_, _ = io.WriteString(w, `{"name": "a"}`)
 			})
 			got, errs, err := failing(t, srv, c.more, ids(1)...)
-			if err != nil || (got == "id=1,name=a") != c.ok || (len(errs) == 0) != c.ok || len(srv.urls) != c.requests {
-				t.Errorf("%q %q %v, %d requests", got, errs, err, len(srv.urls))
+			if err != nil || (got == "id=1,name=a") != c.ok || (len(errs) == 0) != c.ok || srv.count() != c.requests {
+				t.Errorf("%q %q %v, %d requests", got, errs, err, srv.count())
 			}
 		})
 	}
@@ -324,8 +324,8 @@ func TestLookupStops(t *testing.T) {
 	t.Run("401", func(t *testing.T) {
 		srv := newAPI(t, answerWith(401, "no"))
 		_, errs, err := failing(t, srv, nil, in...)
-		if err == nil || !strings.Contains(err.Error(), "record 1: ") || !strings.Contains(err.Error(), "status 401") || len(errs) != 0 || len(srv.urls) > lookupConcurrent {
-			t.Errorf("%q %v, %d requests", errs, err, len(srv.urls))
+		if err == nil || !strings.Contains(err.Error(), "record 1: ") || !strings.Contains(err.Error(), "status 401") || len(errs) != 0 || srv.count() > lookupConcurrent {
+			t.Errorf("%q %v, %d requests", errs, err, srv.count())
 		}
 	})
 	// The records before the one that is refused still get their own result.

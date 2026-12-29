@@ -33,6 +33,19 @@ func (a *api) requests() string {
 	return strings.Join(a.urls, " ")
 }
 
+// count is the number of requests so far; the server may still answer a cancelled one.
+func (a *api) count() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.urls)
+}
+
+func (a *api) reset() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.urls = nil
+}
+
 func newAPI(t testing.TB, answer func(n int, w http.ResponseWriter, r *http.Request)) *api {
 	t.Helper()
 	a := &api{}

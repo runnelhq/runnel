@@ -162,3 +162,33 @@ test("keeps project.yaml and creates it again if it is missing", async ({ page }
   // page closes must not fail the test.
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });
+
+// The name row moves into its folder when the tree arrives after "New". Its field has the
+// focus as soon as it is there: a key typed right then would be lost otherwise.
+test("keeps the focus in the name when the tree arrives while typing", async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route("**/api/v1/projects/current/tree", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menu", { name: "New" }).getByRole("menuitem", { name: /^Workflow/ }).click();
+  const input = tree(page).getByRole("textbox", { name: "Name of the new workflow" });
+  await expect(input).toBeFocused();
+  // Looks at the focus right after the change of the page, before anything else runs.
+  await input.evaluate((old) => {
+    const state = window as unknown as { focusAfterMove?: string };
+    const seen = new MutationObserver(() => {
+      if (old.isConnected) return;
+      seen.disconnect();
+      state.focusAfterMove = document.activeElement?.getAttribute("aria-label") ?? "nothing";
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+  });
+  arrive();
+  await expect(row(page, "hello.workflow.yaml")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { focusAfterMove?: string }).focusAfterMove)).toBe("Name of the new workflow");
+  await page.keyboard.press("Escape");
+});
