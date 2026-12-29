@@ -2588,7 +2588,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "path": {
@@ -2664,7 +2665,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "source": {
@@ -2750,7 +2752,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "path": {
@@ -2822,7 +2825,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "folder": {
@@ -2924,7 +2928,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "path": {
@@ -2985,7 +2990,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "source": {
@@ -3065,7 +3071,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "source": {
@@ -3145,7 +3152,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "path": {
@@ -7007,6 +7015,36 @@
       "example": "# invoices.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Mailbox for incoming invoices\ntype: imap\nwith:\n  host: imap.example.com\n  user: invoices@example.com\n  password: ${secret:invoices-password}\n",
       "errors": "Fails when the server does not answer within timeout, does not offer STARTTLS (tls: starttls), or refuses the sign-in. Without fingerprint the certificate must be trusted by the system; the message names the SHA256 fingerprint to check with the administrator of the server. With oauth2 also when clientId, clientSecret or tenant (or tokenUrl) is missing, the token request is refused or the application may not open the mailbox (Office 365: permission IMAP.AccessAsApp and access to the mailbox in Exchange). A password or token is never sent unencrypted (tls: none) to another computer.",
       "test": "Connects, starts TLS as set in tls, signs in (with oauth2 after getting a token) and opens the inbox read-only. Mails stay unread."
+    },
+    {
+      "type": "local",
+      "label": "Local folder",
+      "description": "A folder of this computer or of a share that the transfer actions treat like a server, e.g. to develop a workflow without one",
+      "category": "network",
+      "icon": "folder",
+      "group": "files",
+      "note": "stands in for a server",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Folder that stands in for the server, relative to the project folder, absolute or a share (\\\\host\\share)",
+            "examples": [
+              "data/partner"
+            ],
+            "x-runnel-group": "Folder"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# partner-dev.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Stands in for the server of the partner during development\ntype: local\nwith:\n  path: data/partner\n",
+      "errors": "Fails when the folder does not exist and lies outside the project folder; inside, a run creates it. The path / of the actions is this folder: a path with .. or a link that leads out of it is an error, also a link with an absolute target. The type does not reproduce a sign-in, permissions or dropped connections, nor what differs between servers: upper and lower case (sftp, s3), folders as prefixes (s3), the clock of the server. Run the workflow against a real server before production.",
+      "test": "Opens the folder and lists it. Nothing is written; a missing folder inside the project folder is reported, not created."
     },
     {
       "type": "m365",

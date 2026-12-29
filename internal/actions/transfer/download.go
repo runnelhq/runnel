@@ -51,7 +51,7 @@ var downloadDefinition = action.Definition{
 const defaultMaxFile = 1 << 30
 
 type downloadAction struct {
-	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365|smb|s3|webdav,example=partner-sftp"`
+	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365|smb|s3|webdav|local,example=partner-sftp"`
 	Source     string `json:"source" doc:"File or folder on the server, e.g. /outgoing/*.csv (relative: to the folder after the sign-in); wildcards are allowed in the name and match case-sensitively (with m365 ignoring case)" schema:"required,example=/outgoing/*.csv"`
 	Target     string `json:"target" doc:"Local folder, relative to the project folder or absolute; for a single file also a new file name" schema:"required,example=inbox/,path"`
 	IfExists   string `json:"ifExists" doc:"If a local file exists: replace it, skip it (it stays and is not in the output), or fail before anything is downloaded" schema:"enum=replace|skip|fail,default=fail"`
@@ -160,6 +160,11 @@ func (a *downloadAction) targets(ctx context.Context, s *session) ([]pair, error
 			dst = filepath.Join(target, name)
 		}
 		pairs[i] = pair{remote: src, local: dst, info: infos[i]}
+		if from, ok := s.local(src); ok {
+			if err := intoItself("download", src, dst, from, dst); err != nil {
+				return nil, err
+			}
+		}
 		existing, err := os.Stat(dst)
 		if err != nil {
 			continue

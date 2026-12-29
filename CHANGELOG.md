@@ -54,6 +54,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   löscht sie (`set`, `delete`) und überträgt sie in ein verschobenes Projekt oder auf einen anderen Rechner (`export`,
   `import`). Setzt man einen Zeitpunkt zurück, lädt der nächste Lauf von dort an neu.
   Im Editor zeigt der Tab „Runs“ sie unter „State“; dort lassen sie sich auch ändern und löschen.
+- **Dateiaustausch ohne Server entwickeln:** Der Connection-Typ `local` („Local folder“) lässt alle `transfer.*`-Actions
+  mit einem Ordner arbeiten, als wäre er ein Server. Zusammen mit einer Variable je Environment läuft derselbe Workflow
+  in der Entwicklung gegen den Ordner und in der Produktion gegen SFTP oder SMB. Kein Pfad führt aus dem Ordner hinaus.
+  Anmeldung, Rechte und Eigenheiten eines Servers bildet der Typ nicht nach. Beispiel:
+  `examples/transfer/workflows/handover.workflow.yaml`.
 
 ### Behoben
 

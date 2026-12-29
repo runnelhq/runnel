@@ -41,7 +41,7 @@ var uploadDefinition = action.Definition{
 }
 
 type uploadAction struct {
-	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365|smb|s3|webdav,example=partner-sftp"`
+	Connection string `json:"connection" doc:"Connection of the server (the name of a file <name>.connection.yaml)" schema:"required,connection=sftp|ftps|ftp|m365|smb|s3|webdav|local,example=partner-sftp"`
 	Source     string `json:"source" doc:"Local file or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv" schema:"required,example=outbox/*.csv,path"`
 	Target     string `json:"target" doc:"Folder on the server, e.g. /incoming/ (relative: to the folder after the sign-in); for a single file also a new file name" schema:"required,example=/incoming/"`
 	IfExists   string `json:"ifExists" doc:"If a file exists on the server: replace it, skip it (it stays and is not in the output), or fail before anything is uploaded" schema:"enum=replace|skip|fail,default=fail"`
@@ -116,6 +116,11 @@ func (a *uploadAction) targets(s *session, sources []string) ([][2]string, error
 			dst = path.Join(target, filepath.Base(src))
 		}
 		pairs[i] = [2]string{src, dst}
+		if to, ok := s.local(dst); ok {
+			if err := intoItself("upload", src, dst, src, to); err != nil {
+				return nil, err
+			}
+		}
 		existing, err := s.Stat(dst)
 		if err != nil {
 			return nil, err

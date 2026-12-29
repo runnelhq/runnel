@@ -41,13 +41,16 @@ func checkToken(ctx context.Context, c connection.Resolved) (string, bool, error
 
 // Check signs in to the server of an sftp, ftps, ftp, m365, smb, s3 or webdav connection and lists the
 // folder after the sign-in (m365: the top folder of the library; without site and user only
-// the token; s3: at most one object of the bucket, as when connecting), without writing
+// the token; s3: at most one object of the bucket, as when connecting; local: the folder), without writing
 // anything (Test connection in the editor, ADR 0022 section 8). An unknown host key or certificate fails with the fingerprint to check.
 func Check(ctx context.Context, c connection.Resolved) (string, error) {
 	if c.Type == connections.TypeM365 {
 		if msg, ok, err := checkToken(ctx, c); ok {
 			return msg, err
 		}
+	}
+	if c.Type == connections.TypeLocal {
+		return checkLocal(ctx, c)
 	}
 	s, err := connect(ctx, c)
 	if err != nil {
@@ -68,9 +71,13 @@ func Check(ctx context.Context, c connection.Resolved) (string, error) {
 		}
 		return "", fmt.Errorf("connection %s: signed in, but cannot read the folder %s: %w", c.Name, dir, plain(err))
 	}
-	word := "entries"
-	if len(entries) == 1 {
-		word = "entry"
+	return fmt.Sprintf("signed in to %s as %s; folder %s has %s", s.addr, s.user, dir, countEntries(len(entries))), nil
+}
+
+// countEntries is the number of entries of a folder for a message, e.g. "2 entries".
+func countEntries(n int) string {
+	if n == 1 {
+		return "1 entry"
 	}
-	return fmt.Sprintf("signed in to %s as %s; folder %s has %d %s", s.addr, s.user, dir, len(entries), word), nil
+	return fmt.Sprintf("%d entries", n)
 }

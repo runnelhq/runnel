@@ -1,0 +1,6 @@
+# handover runs against the SFTP server of the partner instead of the local folder (S155).
+kind: Environment
+apiVersion: runnel/v1
+description: The SFTP server of the partner
+variables:
+  PARTNER: partner-sftp

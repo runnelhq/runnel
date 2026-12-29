@@ -1495,3 +1495,28 @@ eigener ADR.
   Testserver aus derselben Bibliothek fände gemeinsame Fehler nicht, deshalb beide. Die Änderung am CI-Workflow gehört
   zu S101a.
 - **Bedrohungsmodell:** Eintrag mit der Umsetzung.
+
+## Nachtrag 2026-12-29 (S155, #920): Ordner als Server mit `local`
+
+Entwurf angenommen am 2026-12-26 ([#920](https://github.com/runnelhq/runnel/issues/920)). Der Typ `local` macht einen
+Ordner zur Gegenstelle für `transfer.*`: Der Workflow bleibt gleich, nur die Connection wechselt, z. B. je Environment
+(E57). `file.*` bleibt der normale Weg für lokale Dateien und bekommt weiterhin kein `connection:`.
+
+- **Feld:** nur `path`, relativ zum Projektordner, absolut oder UNC. `/` und relative Pfade der Actions beginnen dort.
+- **Kein Weg hinaus:** Runnel greift nur über `os.Root` zu. `..` und Links, die aus dem Ordner führen, sind ein Fehler,
+  auch als Zwischenordner. Ein Server würde `/../a` als `/a` lesen; hier ist es ein Fehler, damit ein falscher Pfad
+  auffällt. `path` selbst darf ein Link sein.
+- **Links nach innen** brauchen ein relatives Ziel. Ein absolutes lehnt `os.Root` immer ab, auch wenn es im Ordner
+  liegt.
+- **Namen unter Windows:** Gerätenamen (`NUL`, `con.txt`), Datenströme (`datei:strom`) und `\` sind ein Fehler.
+- **Fehlender Ordner:** Im Projektordner legt ihn der erste Lauf an, denn Git speichert keine leeren Ordner. Außerhalb ist
+  er ein Fehler, auch wenn nur ein Link dorthin führt. „Test connection“ legt nie etwas an.
+- **In sich selbst:** Hier liegen beide Seiten auf demselben Rechner. `transfer.upload` und `transfer.download` lehnen
+  deshalb einen Ordner ab, dessen Ziel in ihm liegt, wie `file.copy`.
+- **Groß- und Kleinschreibung** wie auf dem Rechner: unter Windows gleich, sonst verschieden.
+- **`transfer.wait`** verbindet sich neu, wenn der Ordner zeitweise verschwindet, z. B. eine Freigabe.
+- **Zeitlimit:** `timeout` beendet eine laufende Übertragung zwischen zwei Blöcken. Einen Zugriff, in dem das
+  Betriebssystem auf eine Freigabe wartet, kann Runnel wie bei `file.*` nicht abbrechen.
+- **Erlaubt in jedem Environment**, ohne Warnung. Tests von Workflows (ADR 0033) behandeln `transfer.*` mit `local` wie
+  jede andere Connection als Wirkung nach außen.
+- **Nicht nachgebildet:** Anmeldung, Rechte, Abbrüche und die Eigenheiten der Server. Das steht in der Hilfe des Typs.

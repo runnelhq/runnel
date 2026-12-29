@@ -65,7 +65,7 @@ export interface ConnectionType {
   label: string;
   /** The group of a built-in type: "database" or "network"; missing for plugins. */
   category?: string;
-  /** The sign in the editor (ConnectionIcon): database, database-file, globe, mail or server; missing for plugins. */
+  /** The sign in the editor (ConnectionIcon): database, database-file, folder, globe, mail or server; missing for plugins. */
   icon?: string;
   /** Where New → Connection lists a built-in type (E49): "files", "databases" or "web"; missing for plugins. */
   group?: string;

@@ -18,10 +18,17 @@
 # S3_BUCKET and S3_ACCESS_KEY below and the secret key in S3_SECRET_KEY. send-webdav sends
 # them to a WebDAV folder, e.g. in Nextcloud (S91): set WEBDAV_URL and WEBDAV_USER below and
 # the password in WEBDAV_PASSWORD.
+#
+# handover needs no server (S155): its connection is the variable PARTNER, in the environment
+# dev (the default) partner-local, a folder that stands in for the server, in prod
+# partner-sftp; the workflow stays the same:
+#   runnel run -v examples/transfer/workflows/handover.workflow.yaml
+#   runnel run -v --environment prod examples/transfer/workflows/handover.workflow.yaml
 kind: Project
 apiVersion: runnel/v1
 name: transfer
-description: Fetches and sends files through an sftp, ftps, m365, smb, s3 or webdav connection
+description: Fetches and sends files through an sftp, ftps, m365, smb, s3, webdav or local connection
+defaultEnvironment: dev
 variables:
   SFTP_HOST: sftp.example.com
   SFTP_USER: runnel

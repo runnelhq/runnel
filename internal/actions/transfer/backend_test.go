@@ -39,7 +39,7 @@ func TestBackendTypesInActions(t *testing.T) {
 		}
 	}
 	_, err := connect(context.Background(), connection.Resolved{Name: "x", Type: "ftpes"})
-	if err == nil || err.Error() != "connection x has type ftpes, not ftp, ftps, m365, s3, sftp, smb or webdav" {
+	if err == nil || err.Error() != "connection x has type ftpes, not ftp, ftps, local, m365, s3, sftp, smb or webdav" {
 		t.Errorf("%v", err)
 	}
 }
@@ -128,7 +128,7 @@ func TestRegistry(t *testing.T) {
 		t.Fatalf("connect: %v %q %+v", err, dialed, s)
 	}
 	s.stop()
-	if got := Builtin().Types(); !slices.Equal(got, []string{"ftp", "ftps", "m365", "s3", "sftp", "smb", "webdav"}) {
+	if got := Builtin().Types(); !slices.Equal(got, []string{"ftp", "ftps", "local", "m365", "s3", "sftp", "smb", "webdav"}) {
 		t.Errorf("builtin: %v", got)
 	}
 }

@@ -24,8 +24,8 @@ Version 1.1 – was Runnel kann (Überblick im [Changelog](CHANGELOG.md)):
 
 - **Workflows** aus Actions: Dateien und Ordner (`file.*`), ZIP-Archive (`archive.*`), Programme und PowerShell
   (`shell.*`), HTTP-Anfragen (`http.request`), Mails (`mail.*`), SQL (`db.*`), Austausch über SFTP, FTPS, FTP,
-  SMB, WebDAV, S3, SharePoint Online und OneDrive (`transfer.*`), Unter-Workflows und Pipelines als Schritt, eigene
-  Actions aus Bausteinen (`project.*`), JavaScript (`core.script`); Bedingungen an Links, parallele Zweige, `forEach`,
+  SMB, WebDAV, S3, SharePoint Online und OneDrive (`transfer.*`; zum Entwickeln auch mit einem Ordner statt Server),
+  Unter-Workflows und Pipelines als Schritt, eigene Actions aus Bausteinen (`project.*`), JavaScript (`core.script`); Bedingungen an Links, parallele Zweige, `forEach`,
   Retry, Timeouts und ein Fehler-Workflow.
 - **Pipelines** aus Transforms: CSV, Excel, JSON, XML und Datenbanktabellen (SQLite, SQL Server, PostgreSQL, MySQL,
   MariaDB) lesen und schreiben; filtern, berechnen, umwandeln, sortieren, gruppieren, Dubletten entfernen, nachschlagen und
