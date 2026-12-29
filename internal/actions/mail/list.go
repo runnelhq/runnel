@@ -31,7 +31,7 @@ var listDefinition = action.Definition{
 	New:         newList,
 	Reference: action.Reference{
 		Outputs: []action.OutputField{
-			{Name: "output[].id", Type: "string", Description: "Text that finds the mail again; it changes when the mail is moved"},
+			{Name: "output[].id", Type: "string", Description: "Text that finds the mail again; with imap it changes when the mail is moved, with m365 it stays"},
 			{Name: "output[].messageId", Type: "string", Description: "Message-ID set by the sender, empty without one; not always unique"},
 			{Name: "output[].from", Type: "string", Description: "Address of the sender; anyone can forge it"},
 			{Name: "output[].fromName", Type: "string", Description: "Name of the sender, free text"},
@@ -42,7 +42,7 @@ var listDefinition = action.Definition{
 			{Name: "output[].read", Type: "boolean", Description: "true if the mail is marked as read"},
 			{Name: "output[].size", Type: "integer", Description: "Size of the mail in bytes"},
 			{Name: "output[].attachments[].name", Type: "string", Description: "File name set by the sender"},
-			{Name: "output[].attachments[].size", Type: "integer", Description: "Size in bytes, estimated from the encoded size"},
+			{Name: "output[].attachments[].size", Type: "integer", Description: "Size in bytes, not exact"},
 			{Name: "output[].attachments[].type", Type: "string", Description: "Media type set by the sender, e.g. application/pdf"},
 		},
 		Errors: "Fails when the folder does not exist (the message names those of the mailbox), the connection fails (certificate or sign-in refused, no answer within its timeout), or more than 100,000 mails must be checked. No matching mail is not an error: the list is empty.",
@@ -50,12 +50,13 @@ var listDefinition = action.Definition{
 			"At most maxMessages mails (default 100, at most 1,000): the oldest; the log names the number of all matches.",
 			"Subject, names and addresses are cut to 1,000 characters; of a mail at most 1,000 addresses each in to and cc and 1,000 parts are read.",
 			"timeout limits the listing (default 10m).",
+			"With m365, links to files in the cloud are not in attachments; the application needs the permission Mail.Read for the mailbox.",
 		},
 	},
 }
 
 type listAction struct {
-	Connection  string `json:"connection" doc:"Connection of the mailbox (the name of a file <name>.connection.yaml)" schema:"required,connection=imap,example=invoices"`
+	Connection  string `json:"connection" doc:"Connection of the mailbox (the name of a file <name>.connection.yaml)" schema:"required,connection=imap|m365,example=invoices"`
 	Folder      string `json:"folder" doc:"Folder of the mailbox; subfolders with /, e.g. INBOX/Invoices" schema:"default=INBOX,example=INBOX"`
 	Include     string `json:"include" doc:"Which mails: all, or only unread or read ones. Someone who opens a mail marks it as read, so prefer all and move the mails that are done to another folder" schema:"enum=all|unread|read,default=all"`
 	From        string `json:"from" doc:"Only mails from this address, or from a domain with @example.com. A filter, no protection: anyone can forge a sender" schema:"example=@example.com"`
@@ -163,6 +164,9 @@ func (a *listAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 func (a *listAction) log(ec *action.ExecContext, q query, found listing, server string) {
 	if found.cut > 0 {
 		ec.Logf(slog.LevelWarn, "%d %s with more than %d addresses or parts: the rest of them is not in the output", found.cut, plural(found.cut, "mail"), maxAddresses)
+	}
+	if found.links > 0 {
+		ec.Logf(slog.LevelInfo, "%d %s with links to files in the cloud: links are not in attachments", found.links, plural(found.links, "mail"))
 	}
 	n := len(found.mails)
 	if found.total > n {

@@ -14,7 +14,6 @@ import (
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
-	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/msgraph"
 )
 
@@ -34,17 +33,9 @@ func (a *sendAction) sendGraph(ctx context.Context, ec *action.ExecContext, conn
 	if err := connections.Builtin().Decode(conn, &cfg); err != nil {
 		return action.Result{}, err
 	}
-	timeout := graphTimeout
-	if cfg.Timeout != "" {
-		d, err := model.Duration(cfg.Timeout).Value()
-		if err != nil {
-			return action.Result{}, fmt.Errorf("connection %s: timeout: %w", conn.Name, err)
-		}
-		timeout = d
-	}
-	g, err := msgraph.New(msgraph.Config{Tenant: cfg.Tenant, ClientID: cfg.ClientID, ClientSecret: cfg.ClientSecret, GraphURL: cfg.GraphURL, LoginURL: cfg.LoginURL})
+	g, timeout, err := graphClient(conn.Name, cfg)
 	if err != nil {
-		return action.Result{}, fmt.Errorf("connection %s: %w", conn.Name, err)
+		return action.Result{}, err
 	}
 	msg, data, id, err := a.build(ctx, cfg.From, true)
 	if err != nil {

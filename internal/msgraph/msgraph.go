@@ -10,6 +10,7 @@ package msgraph
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -141,6 +142,8 @@ type Request struct {
 	// is repeated only when Graph certainly did not take it (429, 503), not after a
 	// timeout of its gateway (504).
 	Once bool
+	// MaxAnswer limits the answer read as JSON, for lists of many items; 0: 4 MiB.
+	MaxAnswer int64
 }
 
 // Error is an answer of Graph with an error status.
@@ -234,12 +237,13 @@ func (c *Client) JSON(ctx context.Context, r Request, out any) error {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxJSON))
 		return nil
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxJSON+1))
+	limit := cmp.Or(r.MaxAnswer, maxJSON)
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return &NetError{err}
 	}
-	if len(data) > maxJSON {
-		return fmt.Errorf("the answer of Microsoft Graph is larger than %d MiB", maxJSON>>20)
+	if int64(len(data)) > limit {
+		return fmt.Errorf("the answer of Microsoft Graph is larger than %d MiB", limit>>20)
 	}
 	if err := json.Unmarshal(data, out); err != nil {
 		return fmt.Errorf("the answer of Microsoft Graph is no valid JSON (status %d)", resp.StatusCode)

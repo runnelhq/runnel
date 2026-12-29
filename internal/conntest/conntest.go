@@ -3,12 +3,13 @@
 // databases answer a ping and their version, an http API answers the base address with
 // the sign-in, a mail server accepts the sign-in, an SFTP, FTPS or FTP server lists the
 // folder after the sign-in (with a known host key or a trusted certificate), Microsoft 365
-// lists the top folder of the library or OneDrive. Nothing is written or sent.
+// lists the top folder of the library or OneDrive and counts the mails of the inbox. Nothing is written or sent.
 package conntest
 
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/runnelhq/runnel/internal/actions/mail"
 	"github.com/runnelhq/runnel/internal/actions/transfer"
@@ -36,7 +37,29 @@ func testers() map[string]tester {
 	for _, typ := range transfer.Builtin().Types() {
 		m[typ] = transfer.Check
 	}
+	m[connections.TypeM365] = m365
 	return m
+}
+
+// m365 tests what the connection names: the mailbox (S101c), the library or OneDrive;
+// without both only the sign-in.
+func m365(ctx context.Context, c connection.Resolved) (string, error) {
+	set := func(field string) bool {
+		s, _ := c.With[field].(string)
+		return strings.TrimSpace(s) != ""
+	}
+	if !set("mailbox") {
+		return transfer.Check(ctx, c)
+	}
+	found, err := mail.CheckM365(ctx, c)
+	if err != nil || !set("site") && !set("user") {
+		return found, err
+	}
+	library, err := transfer.Check(ctx, c)
+	if err != nil {
+		return "", err
+	}
+	return found + "; " + library, nil
 }
 
 // Run tests a resolved connection and returns what it found, e.g. the version of the

@@ -19,7 +19,6 @@ import (
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/actions/actiontest"
 	"github.com/runnelhq/runnel/internal/connection"
-	"github.com/runnelhq/runnel/internal/connections"
 )
 
 // save runs mail.save-attachments into dir and returns the names of the saved files.
@@ -32,7 +31,7 @@ func save(ctx context.Context, t *testing.T, conn map[string]any, id, dir string
 		t.Fatal(err)
 	}
 	ec := &action.ExecContext{Connection: func(context.Context, string) (connection.Resolved, error) {
-		return connection.Resolved{Name: "box", Type: connections.TypeIMAP, With: conn}, nil
+		return connection.Resolved{Name: "box", Type: boxType(conn), With: conn}, nil
 	}}
 	res, err := a.Execute(ctx, ec)
 	var names []string

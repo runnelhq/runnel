@@ -145,6 +145,8 @@ links:
 		{graph, "mail.send", "to: ops@example.com\n      subject: x", `w.workflow.yaml:9:19: action "step": connection "app": the mail has no sender: set from in the action or in the connection`},
 		{graph, "mail.send", "from: reports@contoso.com\n      to: ops@example.com\n      subject: x", ""},
 		{graph + "  from: Reports <reports@contoso.com>\n", "mail.send", "to: ops@example.com\n      subject: x", ""},
+		{graph, "mail.list", "folder: INBOX", `w.workflow.yaml:9:19: action "step": connection "app": the connection names no mailbox: set mailbox in it`},
+		{graph + "  mailbox: invoices@contoso.com\n", "mail.list", "folder: INBOX", ""},
 	} {
 		dir := dbProject(t, c.conn)
 		p, err := model.LoadProject(dir)

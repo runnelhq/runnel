@@ -32,6 +32,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   verschiebt Mails in einen vorhandenen Ordner und gibt ihre neuen IDs aus. Fehlt eine der Mails, bleibt alles, wie es
   ist. Beispiel: `examples/mail/workflows/fetch-invoices.workflow.yaml` speichert PDF-Anhänge und verschiebt die
   erledigten Mails.
+- **Postfächer in Microsoft 365:** `mail.list`, `mail.save-attachments`, `mail.mark` und `mail.move` gehen auch mit einer
+  `m365`-Connection über Microsoft Graph, ohne IMAP. Das Postfach steht im neuen Feld `mailbox`, auch ein freigegebenes.
+  Die App braucht `Mail.Read`, zum Markieren und Verschieben `Mail.ReadWrite`. Links auf Dateien in der Cloud lädt Runnel
+  nicht, das Log nennt sie. Ohne echtes Microsoft-365-Postfach getestet.
 
 ### Behoben
 
