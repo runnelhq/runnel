@@ -310,6 +310,12 @@ func (t *Template) eval(env map[string]any, s *state) (any, error) {
 	if t.whole {
 		return run(t.parts[0], env, s)
 	}
+	return t.join(env, s, func(_ string, v any) (string, error) { return formatText(v) })
+}
+
+// join joins the texts of the template and the results of its expressions, written by
+// text; before is the text so far.
+func (t *Template) join(env map[string]any, s *state, text func(before string, v any) (string, error)) (string, error) {
 	var b strings.Builder
 	for _, p := range t.parts {
 		if p.prog == nil {
@@ -318,16 +324,16 @@ func (t *Template) eval(env map[string]any, s *state) (any, error) {
 		}
 		v, err := run(p, env, s)
 		if err != nil {
-			return nil, err
+			return "", err
 		}
-		text, err := formatText(v)
+		x, err := text(b.String(), v)
 		if err == nil {
-			err = s.b.text(b.Len() + len(text))
+			err = s.b.text(b.Len() + len(x))
 		}
 		if err != nil {
-			return nil, &Error{Code: p.code, Msg: err.Error()}
+			return "", &Error{Code: p.code, Msg: err.Error(), err: err}
 		}
-		b.WriteString(text)
+		b.WriteString(x)
 	}
 	return b.String(), nil
 }
@@ -375,6 +381,13 @@ func (t *Template) Evaluator() *Evaluator { return &Evaluator{t: t} }
 func (e *Evaluator) Eval(ctx context.Context, env map[string]any) (any, error) {
 	e.s.start(ctx)
 	return e.t.eval(env, &e.s)
+}
+
+// Join evaluates the template to a text in which the result of each expression is written
+// by text, e.g. encoded for an address; before is the text so far.
+func (e *Evaluator) Join(ctx context.Context, env map[string]any, text func(before string, v any) (string, error)) (string, error) {
+	e.s.start(ctx)
+	return e.t.join(env, &e.s, text)
 }
 
 // EvalBool is Template.EvalBool with the evaluator's virtual machine.

@@ -117,6 +117,14 @@ func TestForErrors(t *testing.T) {
 			M map[string]string `json:"m" schema:"path"`
 		}{}, `field "m": path is only allowed for texts and lists of texts`},
 		{struct {
+			L []string `json:"l" schema:"expressions"`
+		}{}, `field "l": expressions is only allowed for texts, mappings and values of any type`},
+		{struct {
+			S struct {
+				A string `json:"a"`
+			} `json:"s" schema:"expressions"`
+		}{}, `field "s": expressions is only allowed for texts, mappings and values of any type`},
+		{struct {
 			L []string `json:"l" schema:"default=a"`
 		}{}, `field "l": default: values are only supported`},
 		{struct {

@@ -4,6 +4,7 @@ package transformtest
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"testing"
 
 	"github.com/runnelhq/runnel/internal/record"
@@ -14,6 +15,16 @@ import (
 type Logged struct {
 	Level slog.Level
 	Msg   string
+}
+
+// logTo appends messages to logs; like the run log also from several goroutines.
+func logTo(logs *[]Logged) func(slog.Level, string) {
+	var mu sync.Mutex
+	return func(l slog.Level, m string) {
+		mu.Lock()
+		defer mu.Unlock()
+		*logs = append(*logs, Logged{l, m})
+	}
 }
 
 // New creates a transform from a definition and fails the test on errors.
@@ -48,7 +59,7 @@ func RunWithValues(ctx context.Context, tr transform.Transform, values map[strin
 		}
 		out = append(out, r)
 		return nil
-	}, func(l slog.Level, m string) { logs = append(logs, Logged{l, m}) }).WithValues(values)
+	}, logTo(&logs)).WithValues(values)
 	err := tr.Process(ctx, in, o)
 	return out, logs, err
 }
@@ -67,7 +78,7 @@ func RunWithErrorLink(ctx context.Context, tr transform.Transform, input ...reco
 		}
 		out = append(out, r)
 		return nil
-	}, func(l slog.Level, m string) { logs = append(logs, Logged{l, m}) }).WithErrorLinks(func(r record.Record) error {
+	}, logTo(&logs)).WithErrorLinks(func(r record.Record) error {
 		failed = append(failed, r)
 		return ctx.Err()
 	})
@@ -89,7 +100,7 @@ func RunRouted(ctx context.Context, tr transform.Transform, input ...record.Reco
 	o := transform.NewOutput("t", func(r record.Record) error {
 		out[""] = append(out[""], r)
 		return ctx.Err()
-	}, func(l slog.Level, m string) { logs = append(logs, Logged{l, m}) }).WithTargets(func(target string, r record.Record) error {
+	}, logTo(&logs)).WithTargets(func(target string, r record.Record) error {
 		out[target] = append(out[target], r)
 		return ctx.Err()
 	})
@@ -113,7 +124,7 @@ func RunWithInfo(ctx context.Context, tr transform.Transform, info []record.Reco
 	o := transform.NewOutput("t", func(r record.Record) error {
 		out = append(out, r)
 		return ctx.Err()
-	}, func(l slog.Level, m string) { logs = append(logs, Logged{l, m}) }).WithErrorLinks(func(r record.Record) error {
+	}, logTo(&logs)).WithErrorLinks(func(r record.Record) error {
 		failed = append(failed, r)
 		return ctx.Err()
 	}).WithInfo("lookupdata", ic)
@@ -138,7 +149,7 @@ func RunWithInputs(ctx context.Context, tr transform.Transform, inputs map[strin
 	o := transform.NewOutput("t", func(r record.Record) error {
 		out = append(out, r)
 		return ctx.Err()
-	}, func(l slog.Level, m string) { logs = append(logs, Logged{l, m}) }).WithInputs(named)
+	}, logTo(&logs)).WithInputs(named)
 	err = tr.Process(ctx, in, o)
 	return out, logs, err
 }

@@ -75,6 +75,7 @@ transforms / combine
   core.sort           Sort               Sorts the records by fields; keeps all records in memory
   core.stream-lookup  Stream Lookup      Adds the fields of the matching lookup record to each record; the lookup data comes over an info link
   db.lookup           Database Lookup    Adds the columns of the matching row of a database table to each record
+  http.lookup         HTTP Lookup        Adds values from a REST API to each record, with one request per record
 transforms / output
   core.log         Log               Writes records or a text per record to the run log and passes the records on
   csv.output       CSV Output        Writes records to a CSV file and passes them on
@@ -88,7 +89,7 @@ connections
   ftp        FTP            A server for file transfer over FTP without encryption; only with insecure: true
   ftps       FTPS           A server for file transfer over FTP with TLS
   http       HTTP API       An HTTP API with its base address and sign-in, e.g. a REST API
-  m365       Microsoft 365  Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request and http.input, mails for mail.send
+  m365       Microsoft 365  Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, requests for http.request, http.input and http.lookup, mails for mail.send
   mysql      MySQL          A MySQL (8.0 or later) or MariaDB (10.11 or later) database
   postgres   PostgreSQL     A PostgreSQL database
   s3         S3 bucket      A bucket at AWS S3 or an S3-compatible storage such as MinIO, Cloudflare R2, Backblaze B2 or Wasabi

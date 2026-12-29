@@ -448,6 +448,14 @@ const actionIcons: Record<string, ReactNode> = {
       <path d="M19.2 18.2L21 20" />
     </>
   ),
+  // HTTP lookup (S108b): the request out, as in http.request, with the magnifier of db.lookup.
+  "http.lookup": (
+    <>
+      <path d="M4 8h14M14 4l4 4-4 4M11 16H4" />
+      <circle cx="16.5" cy="16.5" r="3" />
+      <path d="M18.7 18.7L21 21" />
+    </>
+  ),
   // Database, shell and mail (proposal in the chat, chosen by the maintainer: variant B for
   // the first four, A for the others); the cylinder as in db.lookup.
   "db.execute": (

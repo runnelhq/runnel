@@ -15,7 +15,14 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   gelten als UTC, auch die von `NOW()`.
 - **REST-APIs in Pipelines:** `http.input` liest die Objekte einer API als Datensätze, bei Bedarf Seite für Seite mit
   `paginate`. Es ist immer nur eine Seite im Speicher. Anmeldung über eine Connection (`http` oder `m365`), Felder und
-  Typen wie bei `json.input`, auch mit „Detect fields“.
+  Typen wie bei `json.input`, auch mit „Detect fields“. `http.lookup` ergänzt jeden Datensatz um Werte aus einer API,
+  mit einer Anfrage je Datensatz: mehrere gleichzeitig, die Reihenfolge bleibt, mit Zwischenspeicher, Wiederholungen und
+  einer Grenze für Anfragen je Sekunde.
+
+### Behoben
+
+- **`http.request` mit Connection:** Ein kodierter Schrägstrich in `url` (`projects/gruppe%2Fname`, z. B. bei GitLab)
+  bleibt kodiert. Bisher wurde daraus `/`, und die Anfrage ging an eine andere Adresse.
 
 ## v1.1.0 – 2026-12-28
 

@@ -163,19 +163,7 @@ func TestRunLabelsExample(t *testing.T) {
 		_, _ = io.WriteString(w, `[{"id":3,"name":"docs","color":"0075ca","description":"Documentation"}]`)
 	}))
 	defer srv.Close()
-	dir := t.TempDir()
-	if err := os.CopyFS(dir, os.DirFS("examples/http")); err != nil {
-		t.Fatal(err)
-	}
-	// The connection github takes its address from the variable of the project.
-	project := filepath.Join(dir, "project.yaml")
-	data, err := os.ReadFile(project)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(project, []byte(strings.Replace(string(data), "https://api.github.com", srv.URL, 1)), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	dir := copyHTTPExample(t, srv.URL)
 	code, out, errOut := run(t, "run", "--param", "REPO=acme/tool", filepath.Join(dir, "pipelines", "repo-labels.pipeline.yaml"))
 	if want := "[labels] read 3 records from GET " + srv.URL + "/repos/acme/tool/labels (2 pages)"; code != 0 || !strings.Contains(out, want) {
 		t.Errorf("exit code %d, want %s:\n%s%s", code, want, out, errOut)
@@ -183,10 +171,52 @@ func TestRunLabelsExample(t *testing.T) {
 	if got := strings.Join(requests, " "); got != "/repos/acme/tool/labels?per_page=100 /repos/acme/tool/labels?per_page=100&page=2" {
 		t.Errorf("requests %s", got)
 	}
-	data, err = os.ReadFile(filepath.Join(dir, "out", "labels.csv"))
+	data, err := os.ReadFile(filepath.Join(dir, "out", "labels.csv"))
 	if err != nil || strings.ReplaceAll(string(data), "\r", "") != "\ufeffname,color,description\nbug,d73a4a,Broken\ndocs,0075ca,Documentation\n" {
 		t.Errorf("%q %v", data, err)
 	}
+}
+
+// TestRunDetailsExample runs examples/http/pipelines/repo-details.pipeline.yaml (S108b) in a
+// copy; the server does not know the last repository.
+func TestRunDetailsExample(t *testing.T) {
+	chdirRepoRoot(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/repos/cli/no-such-repository" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = io.WriteString(w, `{"stargazers_count": 7, "language": "Go", "license": {"spdx_id": "MIT"}}`)
+	}))
+	defer srv.Close()
+	dir := copyHTTPExample(t, srv.URL)
+	code, out, errOut := run(t, "run", filepath.Join(dir, "pipelines", "repo-details.pipeline.yaml"))
+	if want := "[details] looked up 3 records with GET repos/{{ record.owner }}/{{ record.name }}: 2 found, 3 requests"; code != 0 || !strings.Contains(out, want) {
+		t.Errorf("exit code %d, want %s:\n%s%s", code, want, out, errOut)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "out", "repos.csv"))
+	if err != nil || strings.ReplaceAll(string(data), "\r", "") != "\ufeffowner,name,stars,language,license\ncli,cli,7,Go,MIT\ngolangci,golangci-lint,7,Go,MIT\ncli,no-such-repository,0,,unknown\n" {
+		t.Errorf("%q %v", data, err)
+	}
+}
+
+// copyHTTPExample copies examples/http; the connection github takes its address from the
+// variable of the project, which becomes url.
+func copyHTTPExample(t *testing.T, url string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS("examples/http")); err != nil {
+		t.Fatal(err)
+	}
+	project := filepath.Join(dir, "project.yaml")
+	data, err := os.ReadFile(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(project, []byte(strings.Replace(string(data), "https://api.github.com", url, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
 
 func TestRunBundleExample(t *testing.T) {

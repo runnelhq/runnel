@@ -1,0 +1,31 @@
+# Adds stars, language and license to a list of repositories, with one request to the
+# GitHub API per record (http.lookup, S108b), and writes them to out/repos.csv. Up to four
+# requests run at the same time; the records keep their order. A repository that does not
+# exist (404) keeps the defaults.
+#   runnel run -v examples/http/pipelines/repo-details.pipeline.yaml
+kind: Pipeline
+apiVersion: runnel/v1
+transforms:
+  - id: repos
+    type: csv.input
+    with:
+      path: data/repos.csv
+      delimiter: ","
+  - id: details
+    type: http.lookup
+    with:
+      connection: github
+      # Each value is encoded and stays one part of the address: owner/name in one field
+      # would become owner%2Fname.
+      url: repos/{{ record.owner }}/{{ record.name }}
+      return:
+        - { from: stargazers_count, as: stars, type: int, default: 0 }
+        - { from: language, type: string, default: "" }
+        - { from: license.spdx_id, as: license, type: string, default: unknown }
+  - id: write
+    type: csv.output
+    with:
+      path: out/repos.csv
+links:
+  - { from: repos, to: details }
+  - { from: details, to: write }

@@ -1,7 +1,6 @@
 package db
 
 import (
-	"container/list"
 	"context"
 	"database/sql"
 	"errors"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/connections"
+	"github.com/runnelhq/runnel/internal/lru"
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/sqldb"
 	"github.com/runnelhq/runnel/internal/transform"
@@ -140,7 +140,7 @@ func (t *lookup) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 		size = *t.Cache
 	}
 	timeout, _ := sqldb.Timeout(t.Timeout)
-	run := &lookupRun{t: t, stmt: stmt, keys: keys, cache: newLRU(size), timeout: timeout}
+	run := &lookupRun{t: t, stmt: stmt, keys: keys, cache: lru.New[lookupResult](size), timeout: timeout}
 	var read, found int
 	for b := range in {
 		for _, r := range b {
@@ -206,7 +206,7 @@ type lookupRun struct {
 	t       *lookup
 	stmt    *sql.Stmt
 	keys    *sqldb.Keys
-	cache   *lru
+	cache   *lru.Cache[lookupResult]
 	timeout time.Duration
 	queries int
 }
@@ -232,7 +232,7 @@ func (run *lookupRun) find(ctx context.Context, r record.Record, read int) (look
 		return lookupResult{}, nil
 	}
 	id := cacheKey(args)
-	if res, ok := run.cache.get(id); ok {
+	if res, ok := run.cache.Get(id); ok {
 		return res, nil
 	}
 	run.queries++
@@ -240,7 +240,7 @@ func (run *lookupRun) find(ctx context.Context, r record.Record, read int) (look
 	if err != nil {
 		return res, err
 	}
-	run.cache.put(id, res)
+	run.cache.Put(id, res)
 	return res, nil
 }
 
@@ -323,43 +323,6 @@ func cacheKey(args []any) string {
 		fmt.Fprintf(&b, "%T\x00%v\x00", a, a)
 	}
 	return b.String()
-}
-
-// lru keeps the results of the last size keys.
-type lru struct {
-	size  int
-	order *list.List // front: used last
-	items map[string]*list.Element
-}
-
-type lruEntry struct {
-	key string
-	res lookupResult
-}
-
-func newLRU(size int) *lru {
-	return &lru{size: size, order: list.New(), items: map[string]*list.Element{}}
-}
-
-func (c *lru) get(key string) (lookupResult, bool) {
-	e, ok := c.items[key]
-	if !ok {
-		return lookupResult{}, false
-	}
-	c.order.MoveToFront(e)
-	return e.Value.(*lruEntry).res, true
-}
-
-func (c *lru) put(key string, res lookupResult) {
-	if c.size == 0 {
-		return
-	}
-	if c.order.Len() >= c.size {
-		last := c.order.Back()
-		c.order.Remove(last)
-		delete(c.items, last.Value.(*lruEntry).key)
-	}
-	c.items[key] = c.order.PushFront(&lruEntry{key: key, res: res})
 }
 
 func records(n int) string { return plural(n, "record", "records") }

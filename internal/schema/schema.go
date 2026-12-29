@@ -335,8 +335,8 @@ func forStruct(t reflect.Type, path string, seen []reflect.Type, tag string) (*S
 func applyOptions(s *Schema, o options, path string) error {
 	s.Group = o.group
 	s.Expressions = o.expressions
-	if o.expressions && s.Type != "string" && s.Type != "" {
-		return fmt.Errorf("%s: expressions is only allowed for texts and values of any type", describe(path))
+	if o.expressions && s.Type != "string" && s.Type != "" && (s.Type != "object" || !isMap(s.AdditionalProperties)) {
+		return fmt.Errorf("%s: expressions is only allowed for texts, mappings and values of any type", describe(path))
 	}
 	if o.path {
 		if s.Type != "string" && (s.Type != "array" || s.Items == nil || s.Items.Type != "string") {
@@ -608,6 +608,13 @@ func missing(t reflect.Type, value any, path string) string {
 }
 
 // isTextMap reports whether the values of a mapping are texts.
+// isMap reports whether the values of an object are those of a mapping (map[string]…),
+// not of a struct.
+func isMap(values any) bool {
+	_, ok := values.(*Schema)
+	return ok
+}
+
 func isTextMap(values any) bool {
 	v, ok := values.(*Schema)
 	return ok && v.Type == "string"

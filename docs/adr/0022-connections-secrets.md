@@ -1386,3 +1386,22 @@ der Zertifikate, Folgeseiten nur auf demselben Host und Meldungen ohne Query gel
   Fehler statt still ersetzter Zeichen.
 - **Datenvorschau:** Eine Quelle endet jetzt mit dem letzten Datensatz der Vorschau, nicht erst beim nächsten. So fragt
   `http.input` keine weitere Seite ab, auch wenn eine Seite genau an der Grenze endet.
+
+## Nachtrag 2026-12-29 (S108b, #945): `http` und `m365` je Datensatz mit `http.lookup`
+
+Der Transform `http.lookup` fragt eine REST-API je Datensatz. Er nutzt die Connections `http` und `m365` wie
+`http.input`. Neu ist, dass Werte aus Datensätzen die Anfrage bestimmen:
+
+- **Adresse:** Das Ergebnis jedes `{{ … }}` in `url` wird kodiert und bleibt ein Teil der Adresse. `.` und `..` sind ein
+  Fehler des Datensatzes. Ein leerer Wert gilt als nicht gefunden, denn `customers/` lieferte die Liste aller Kunden und
+  damit einen falschen Treffer. Ohne Connection muss der Host vor dem ersten `{{ … }}` stehen.
+- **`m365`:** `url` nur relativ zu Microsoft Graph, bei `validate` geprüft; `connection.site` und `connection.drive` gibt
+  es wie bei `http.input` nicht.
+- **401 und 403 stoppen die Pipeline**, auch mit Fehler-Link: Sie träfen jeden Datensatz, und viele Anfragen mit
+  falscher Anmeldung können ein Konto sperren. Dasselbe gilt für ein Token, das sich nicht abrufen lässt.
+- **20 Anfragen hintereinander ohne brauchbare Antwort** (keine Antwort, 429 oder 5xx, nach allen Wiederholungen) stoppen
+  die Pipeline. Eine Anfrage, die sich mehrere Datensätze teilen, zählt einmal.
+- **`Retry-After` gilt für alle Anfragen** des Transforms, denn die API meint den Client, nicht die einzelne Anfrage.
+- **Kein `copies`:** Kopien hätten je einen eigenen Zwischenspeicher und eine eigene Grenze je Sekunde und verlören die
+  Reihenfolge. `maxConcurrentRequests` ersetzt sie.
+- **Kodierter Schrägstrich:** `%2F` in `url` bleibt jetzt auch mit einer Connection erhalten, auch bei `http.request`.

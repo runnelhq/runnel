@@ -19,6 +19,9 @@ type Body struct {
 	contentType string
 }
 
+// String returns the body as text, e.g. to compare requests.
+func (b Body) String() string { return string(b.data) }
+
 // EncodeBody returns the body to send: a text as text (or JSON when it is), other values
 // as JSON.
 func EncodeBody(v any) (Body, error) {

@@ -5209,6 +5209,246 @@
       ]
     },
     {
+      "type": "http.lookup",
+      "kind": "transform",
+      "category": "combine",
+      "label": "HTTP Lookup",
+      "description": "Adds values from a REST API to each record, with one request per record",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "description": "HTTP method; POST for APIs that take a search in the body, never to change data",
+            "enum": [
+              "GET",
+              "POST"
+            ],
+            "default": "GET"
+          },
+          "connection": {
+            "type": "string",
+            "description": "Connection of the API (the name of a file \u003cname\u003e.connection.yaml) with base address and sign-in: http, or m365 for Microsoft Graph; empty: url is a full address",
+            "format": "runnel-connection",
+            "examples": [
+              "crm"
+            ],
+            "x-runnel-connection": [
+              "http",
+              "m365"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "description": "Address of the request, e.g. customers/{{ record.customer }}; with connection relative to its baseUrl. The results of {{ … }} are encoded, so that they stay one part of the address; if one is empty, nothing is requested and the record counts as not found",
+            "examples": [
+              "https://api.example.com/customers/{{ record.customer }}"
+            ],
+            "x-runnel-expressions": true
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters, added to the address with encoding; {{ … }} is evaluated per record. An empty value is sent as it is",
+            "x-runnel-expressions": true,
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "headers": {
+            "type": "object",
+            "description": "Headers of the request, e.g. Accept; {{ … }} is evaluated per record; tokens belong into a connection, never into the file",
+            "x-runnel-expressions": true,
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "body": {
+            "description": "Body with POST: a text is sent as text, other values (maps, lists, numbers) as JSON; {{ … }} is evaluated per record. In a map the values are encoded, in a text they are not",
+            "x-runnel-only": {
+              "method": [
+                "POST"
+              ]
+            },
+            "x-runnel-expressions": true
+          },
+          "records": {
+            "type": "string",
+            "description": "Path to the match inside the answer, with dots, e.g. data; for a list see multiple; empty: the answer itself",
+            "examples": [
+              "data"
+            ]
+          },
+          "return": {
+            "type": "array",
+            "description": "Values of the match added to the record",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "description": "Where the value is in the match, with dots for nested objects, e.g. address.city",
+                  "examples": [
+                    "address.city"
+                  ]
+                },
+                "as": {
+                  "type": "string",
+                  "description": "Field for the value; empty: the last part of from, e.g. city",
+                  "format": "runnel-new-field"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Type of the value; empty: as in the answer (numbers, text, true/false, lists and objects)",
+                  "enum": [
+                    "string",
+                    "int",
+                    "decimal",
+                    "float",
+                    "bool",
+                    "date",
+                    "datetime",
+                    "json"
+                  ],
+                  "examples": [
+                    "date"
+                  ]
+                },
+                "format": {
+                  "type": "string",
+                  "description": "For values given as text: number pattern like #.##0,00 or date pattern like dd.MM.yyyy",
+                  "examples": [
+                    "dd.MM.yyyy"
+                  ]
+                },
+                "default": {
+                  "description": "Value when nothing is found or the match has no value there; missing: an empty value"
+                }
+              },
+              "required": [
+                "from"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notFound": {
+            "type": "string",
+            "description": "Records without a match (status 404, an empty list or answer, an empty value in url): keep them with the defaults, drop them, or treat them as errors (error link)",
+            "enum": [
+              "keep",
+              "drop",
+              "error"
+            ],
+            "default": "keep"
+          },
+          "multiple": {
+            "type": "string",
+            "description": "Several matches: take the first in the answer, or treat the record as an error",
+            "enum": [
+              "first",
+              "error"
+            ],
+            "default": "first"
+          },
+          "cache": {
+            "type": "integer",
+            "description": "Results kept in memory, by request; 0: ask the API for every record",
+            "default": 1000
+          },
+          "maxConcurrentRequests": {
+            "type": "integer",
+            "description": "Most requests at the same time, 1 to 64; the records keep their order",
+            "default": 4
+          },
+          "maxRequestsPerSecond": {
+            "type": "integer",
+            "description": "Most requests per second; 0: no limit",
+            "default": 10
+          },
+          "retry": {
+            "type": "object",
+            "description": "Repeating a request without an answer or with status 429, 502, 503 or 504; on by default, with POST only if set",
+            "properties": {
+              "attempts": {
+                "type": "integer",
+                "description": "Most attempts, including the first one; 1: no repeats",
+                "default": 3
+              },
+              "backoff": {
+                "type": "string",
+                "description": "Wait before the second attempt, e.g. 1s",
+                "format": "runnel-duration",
+                "default": "1s"
+              },
+              "strategy": {
+                "type": "string",
+                "description": "Waits after that: fixed (always backoff) or exponential (doubles each time)",
+                "enum": [
+                  "fixed",
+                  "exponential"
+                ],
+                "default": "fixed"
+              }
+            },
+            "additionalProperties": false
+          },
+          "retryAfter": {
+            "type": "object",
+            "description": "Asking again when the API answers 429 or 503 with Retry-After (wait in seconds or a date), after a wait for all requests; on by default",
+            "properties": {
+              "maxRetries": {
+                "type": "integer",
+                "description": "Most repeats of one request after 429 or 503 with Retry-After; 0: none",
+                "default": 3
+              },
+              "maxWait": {
+                "type": "string",
+                "description": "Longest wait the API may ask for; a longer one is an error",
+                "format": "runnel-duration",
+                "default": "1m"
+              }
+            },
+            "additionalProperties": false
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for one request and its answer, e.g. 10s",
+            "format": "runnel-duration",
+            "default": "30s"
+          },
+          "maxSize": {
+            "type": "string",
+            "description": "Largest answer to read, e.g. 10MB or 500KB",
+            "default": "10MB"
+          }
+        },
+        "required": [
+          "url",
+          "return"
+        ],
+        "additionalProperties": false
+      },
+      "example": "connection: crm\nurl: \"customers/{{ record.customer }}\"\nreturn:\n  - { from: name, as: customerName }\n  - { from: address.city, as: city, default: \"\" }\n",
+      "recordErrors": true,
+      "external": true,
+      "outputs": [
+        {
+          "name": "\u003creturn[].as\u003e",
+          "type": "any",
+          "description": "The value at from with its type, or the default when nothing is found or the answer has no value there"
+        }
+      ],
+      "records": "Passes every record on with the returned fields, in the order they came in; with notFound: drop, records without a match are dropped.",
+      "errors": "A record goes to the error link when the API gives no answer or answers with status 400 or above (404 counts as not found), when the answer is no JSON, has nothing at records or a value does not fit its type, when a value in url is \".\" or \"..\", and with notFound: error or multiple: error; without an error link, the pipeline stops. Status 401 or 403 stops the pipeline in any case, as does a failed sign-in, and 20 requests in a row without an answer or with status 429 or 5xx.",
+      "limits": [
+        "maxConcurrentRequests requests are sent at the same time (default 4, at most 64); at most ten times as many records are on their way, waiting for older ones.",
+        "maxRequestsPerSecond limits the requests with their repeats (default 10; 0: no limit). 1,000 different requests take about 2 minutes, 100,000 about 3 hours; for large amounts read the list with http.input and join it with core.stream-lookup.",
+        "cache keeps the results of the last requests (default 1000); the same request is sent only once, also at the same time. Errors are not kept.",
+        "Without an answer or after 429, 502, 503 and 504, a request is repeated as retry says (default 3 attempts, 1s apart); with POST only if retry is set. After 429 or 503 with Retry-After, all requests wait as long as the API asks, at most retryAfter.maxWait (default 1m) and retryAfter.maxRetries times (default 3).",
+        "timeout limits each request (default 30s), maxSize each answer (default 10MB)."
+      ]
+    },
+    {
       "type": "http.response",
       "kind": "transform",
       "category": "output",
@@ -5820,7 +6060,7 @@
         "properties": {
           "baseUrl": {
             "type": "string",
-            "description": "Base address of the API; url of http.request and http.input is relative to it, e.g. orders?status=open",
+            "description": "Base address of the API; url of http.request, http.input and http.lookup is relative to it, e.g. orders?status=open",
             "examples": [
               "https://api.example.com/v1/"
             ],
@@ -5984,7 +6224,7 @@
     {
       "type": "m365",
       "label": "Microsoft 365",
-      "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request and http.input, mails for mail.send",
+      "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, requests for http.request, http.input and http.lookup, mails for mail.send",
       "category": "network",
       "icon": "server",
       "group": "web",
@@ -6017,7 +6257,7 @@
           },
           "site": {
             "type": "string",
-            "description": "SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host; transfer actions need site or user, http.request and http.input neither",
+            "description": "SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host; transfer actions need site or user, the http blocks neither",
             "examples": [
               "contoso.sharepoint.com/sites/finance"
             ],
@@ -6075,7 +6315,7 @@
         "additionalProperties": false
       },
       "example": "# sharepoint.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Document library of the finance site\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n  clientSecret: ${secret:m365-client-secret}\n  site: contoso.sharepoint.com/sites/finance\n  library: Documents\n",
-      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request or http.input is a full address, when mail.send has no sender or the application may not send from its mailbox (Mail.Send), and when Microsoft Graph does not answer within timeout.",
+      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request, http.input or http.lookup is a full address, when mail.send has no sender or the application may not send from its mailbox (Mail.Send), and when Microsoft Graph does not answer within timeout.",
       "test": "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder. Nothing is written and no mail is sent, so the permission to send mails (Mail.Send) is not checked."
     },
     {
