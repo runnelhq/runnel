@@ -185,7 +185,7 @@ func TestMoveWithoutMOVE(t *testing.T) {
 			if !strings.Contains(seen(), c.seen) {
 				t.Errorf("no %s in\n%s", c.seen, seen())
 			}
-			for _, not := range strings.Split(c.not, "|") {
+			for not := range strings.SplitSeq(c.not, "|") {
 				if strings.Contains(seen(), not) {
 					t.Errorf("%s in\n%s", not, seen())
 				}
