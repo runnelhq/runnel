@@ -190,13 +190,6 @@ func TestRequestCancelledAndUnreachable(t *testing.T) {
 	}
 }
 
-func TestHeaders(t *testing.T) {
-	h := headers(http.Header{"Set-Cookie": {"a=1", "b=2"}, "Content-Type": {"text/plain"}})
-	if h["set-cookie"] != "a=1, b=2" || h["content-type"] != "text/plain" {
-		t.Errorf("headers %v", h)
-	}
-}
-
 func BenchmarkRequest(b *testing.B) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

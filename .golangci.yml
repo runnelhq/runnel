@@ -73,6 +73,7 @@ linters:
             - { pkg: "github.com/runnelhq/runnel/internal/transform$", desc: "layer interfaces is above layer foundation" }
             - { pkg: "github.com/runnelhq/runnel/internal/connections", desc: "layer blocks is above layer foundation" }
             - { pkg: "github.com/runnelhq/runnel/internal/sqldb", desc: "layer blocks is above layer foundation" }
+            - { pkg: "github.com/runnelhq/runnel/internal/httpapi", desc: "layer blocks is above layer foundation" }
             - { pkg: "github.com/runnelhq/runnel/internal/actions", desc: "layer blocks is above layer foundation" }
             - { pkg: "github.com/runnelhq/runnel/internal/transforms", desc: "layer blocks is above layer foundation" }
             - { pkg: "github.com/runnelhq/runnel/internal/conntest", desc: "layer blocks is above layer foundation" }
@@ -101,6 +102,7 @@ linters:
             - { pkg: "github.com/runnelhq/runnel/internal/transform$", desc: "layer interfaces is above layer model" }
             - { pkg: "github.com/runnelhq/runnel/internal/connections", desc: "layer blocks is above layer model" }
             - { pkg: "github.com/runnelhq/runnel/internal/sqldb", desc: "layer blocks is above layer model" }
+            - { pkg: "github.com/runnelhq/runnel/internal/httpapi", desc: "layer blocks is above layer model" }
             - { pkg: "github.com/runnelhq/runnel/internal/actions", desc: "layer blocks is above layer model" }
             - { pkg: "github.com/runnelhq/runnel/internal/transforms", desc: "layer blocks is above layer model" }
             - { pkg: "github.com/runnelhq/runnel/internal/conntest", desc: "layer blocks is above layer model" }
@@ -126,6 +128,7 @@ linters:
           deny:
             - { pkg: "github.com/runnelhq/runnel/internal/connections", desc: "layer blocks is above layer interfaces" }
             - { pkg: "github.com/runnelhq/runnel/internal/sqldb", desc: "layer blocks is above layer interfaces" }
+            - { pkg: "github.com/runnelhq/runnel/internal/httpapi", desc: "layer blocks is above layer interfaces" }
             - { pkg: "github.com/runnelhq/runnel/internal/actions", desc: "layer blocks is above layer interfaces" }
             - { pkg: "github.com/runnelhq/runnel/internal/transforms", desc: "layer blocks is above layer interfaces" }
             - { pkg: "github.com/runnelhq/runnel/internal/conntest", desc: "layer blocks is above layer interfaces" }
@@ -146,6 +149,7 @@ linters:
           files:
             - "**/internal/connections/**"
             - "**/internal/sqldb/**"
+            - "**/internal/httpapi/**"
             - "**/internal/actions/**"
             - "**/internal/transforms/**"
             - "**/internal/conntest/**"

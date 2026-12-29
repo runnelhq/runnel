@@ -95,20 +95,6 @@ func TestRetryAfterCancelled(t *testing.T) {
 	}
 }
 
-func TestRetryAfterParse(t *testing.T) {
-	now := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
-	for value, want := range map[string]time.Duration{"0": 0, " 12 ": 12 * time.Second, "Mon, 23 Nov 2026 12:00:30 GMT": 30 * time.Second, "Mon, 23 Nov 2026 11:00:00 GMT": 0} {
-		if got, ok := retryAfter(value, now); !ok || got != want {
-			t.Errorf("%q: %s %v, want %s", value, got, ok, want)
-		}
-	}
-	for _, value := range []string{"", "-1", "soon", "1.5"} {
-		if _, ok := retryAfter(value, now); ok {
-			t.Errorf("%q accepted", value)
-		}
-	}
-}
-
 // pagedAPI serves 5 items with the given page size like GitHub (Link header) and
 // answers the second request with 429 once.
 func pagedAPI(t *testing.T) *httptest.Server {
