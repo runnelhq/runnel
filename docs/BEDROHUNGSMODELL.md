@@ -303,6 +303,7 @@ Ausgaben von Runnel (Annahme 1).
   einem Secret des Laufs wird abgelehnt. Gelesene Werte sind Daten, nie Ausdruck oder `${…}`. Zeichen, Länge und Anzahl
   der Schlüssel (10.000 je Environment) und die Größe der Werte (64 KB) sind begrenzt.
   `runnel state import` prüft eine Datei (höchstens 64 MB) mit denselben Grenzen, bevor es etwas speichert.
+  Im Editor (`/state`) gelten sie ebenso, dazu die Prüfungen von `Host` und `Origin`; das Server-Log nennt keine Werte.
 - Zertifikat der Trigger, Freigaben der Plugins und Secret-Store des Dienstes unter `%ProgramData%\runnel` mit
   denselben Rechten.
 

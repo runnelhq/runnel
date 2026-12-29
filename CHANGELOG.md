@@ -53,6 +53,7 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Gemerkte Werte ansehen und ändern:** `runnel state` zeigt die Werte aus `core.set-state` (`list`, `get`), ändert und
   löscht sie (`set`, `delete`) und überträgt sie in ein verschobenes Projekt oder auf einen anderen Rechner (`export`,
   `import`). Setzt man einen Zeitpunkt zurück, lädt der nächste Lauf von dort an neu.
+  Im Editor zeigt der Tab „Runs“ sie unter „State“; dort lassen sie sich auch ändern und löschen.
 
 ### Behoben
 

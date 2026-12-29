@@ -18,6 +18,7 @@ import {
   WorkflowIcon,
 } from "./Icons";
 import { CloseButton } from "./CloseButton";
+import { FilterSelect } from "./FilterSelect";
 
 /**
  * The list of runs of the project (mockup S26d, states "list", "filter" and "empty"): runs of
@@ -44,6 +45,8 @@ export function RunsView(props: {
    * whose end started an after trigger (S74d); seq changes with every request.
    */
   request?: { filter: RunFilter; select?: string; seq: number } | null;
+  /** The choice between runs and state at the start of the filter bar (S104c2). */
+  switcher?: React.ReactNode;
 }) {
   const [filter, setFilter] = useState<RunFilter>({});
   const [selected, setSelected] = useState<string | null>(null);
@@ -132,10 +135,10 @@ export function RunsView(props: {
   );
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[1fr_320px]" data-testid="runs-view">
+    <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_320px]" data-testid="runs-view">
       <div className="flex min-h-0 min-w-0 flex-col">
-        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-4" role="toolbar" aria-label="Filter">
-          <span className="label-caps mr-0.5">Filter</span>
+        <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-1.5" role="toolbar" aria-label="Filter">
+          {props.switcher}
           <FilterSelect
             label="Status"
             value={filter.status ?? ""}
@@ -156,12 +159,12 @@ export function RunsView(props: {
             onChange={(v) => setFilter((f) => ({ ...f, trigger: v || undefined }))}
           />
           {filtered && (
-            <button type="button" onClick={() => setFilter({})} className="cursor-pointer border-0 bg-transparent px-1 text-xs font-medium text-primary">
+            <button type="button" onClick={() => setFilter({})} className="shrink-0 cursor-pointer border-0 bg-transparent px-1 text-xs font-medium text-primary">
               Clear filters
             </button>
           )}
           <span className="flex-1" />
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" title="Running and new runs appear without reloading">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" title="Running and new runs appear without reloading">
             <span className="size-1.75 rounded-full bg-success" />
             Live
           </span>
@@ -170,7 +173,7 @@ export function RunsView(props: {
             title="Reload"
             aria-label="Reload"
             onClick={() => setFilter((f) => ({ ...f }))}
-            className="grid size-7 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground"
+            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground"
           >
             <ReloadIcon width={14} height={14} />
           </button>
@@ -364,39 +367,6 @@ function Empty(props: { filtered: boolean; keep: React.ReactNode; onClear: () =>
         )}
       </div>
     </div>
-  );
-}
-
-/** A select of the filter bar; a set filter is highlighted and has × to clear it. */
-function FilterSelect(props: { label: string; value: string; all?: string; options: string[][]; onChange: (v: string) => void }) {
-  const set = props.value !== "";
-  return (
-    <span
-      className={
-        "relative inline-flex h-7 items-center gap-1.5 rounded-md border pr-2 pl-2.5 text-xs whitespace-nowrap " +
-        (set ? "border-ring bg-accent text-accent-foreground" : "border-input bg-background")
-      }
-    >
-      <span className={set ? "opacity-80" : "text-muted-foreground"}>{props.label}</span>
-      <select
-        aria-label={props.label}
-        value={props.value}
-        onChange={(e) => props.onChange(e.target.value)}
-        className="max-w-55 cursor-pointer appearance-none border-0 bg-transparent p-0 pr-4 text-xs text-inherit outline-none"
-      >
-        <option value="">{props.all ?? "All"}</option>
-        {props.options.map(([v, label]) => (
-          <option key={v} value={v}>
-            {label}
-          </option>
-        ))}
-      </select>
-      {set ? (
-        <CloseButton size="chip" label={`Clear ${props.label.toLowerCase()}`} title="Clear" onClick={() => props.onChange("")} className="-ml-4" />
-      ) : (
-        <ChevronIcon open width={14} height={14} className="pointer-events-none -ml-4 text-muted-foreground" />
-      )}
-    </span>
   );
 }
 
