@@ -1,0 +1,20 @@
+{
+  "values": [
+    {
+      "environment": "prod",
+      "key": "orders.changed",
+      "type": "datetime",
+      "value": "2026-12-01T08:30:00+01:00",
+      "updated": "2026-12-15T08:01:00Z",
+      "runId": "01JD",
+      "path": "workflows/import.workflow.yaml"
+    },
+    {
+      "environment": "",
+      "key": "orders.last-id",
+      "type": "int",
+      "value": 4711,
+      "updated": "2026-12-15T08:02:00Z"
+    }
+  ]
+}

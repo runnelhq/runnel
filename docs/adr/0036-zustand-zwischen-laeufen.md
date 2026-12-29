@@ -230,3 +230,14 @@ Der Schalter für Läufe aus dem Editor ist eine Auswahl „State“ im Run-Dial
 - Der Editor merkt sich die Auswahl je Datei und zeigt sie neben „Run“ an, solange sie vom Standard abweicht.
 - „Run“ eines Triggers liest weiterhin nur; wer speichern will, startet den Workflow selbst.
 - Das Log nennt gespeicherte Werte bei jedem Lauf als Info: `state "orders.changed" saved`.
+
+## Nachtrag 2026-12-29 (S104b)
+
+- `get`, `set` und `delete` gelten für das Standard-Environment des Projekts, `list`, `export` und `import` für alle;
+  `--environment` wählt eines. `set` und `import` lehnen ein Environment ab, das es im Projekt nicht gibt.
+- `set` ohne `--type` behält den Typ des vorhandenen Werts; ein neuer ist Text, den `core.get-state` in seinen Typ
+  umwandelt.
+- `import` speichert alle Werte oder keinen, ersetzt gleiche Schlüssel und lässt andere stehen. Der Zeitpunkt der
+  letzten Änderung bleibt, der Lauf dazu nicht: Die Werte gelten als von Hand geändert (Abschnitt 7).
+- Das Format der Datei ist `{"version": 1, "values": [{environment, key, type, value, updated}]}`. Zahlen behalten alle
+  Stellen. Unbekannte Schlüssel und neuere Versionen werden abgelehnt.

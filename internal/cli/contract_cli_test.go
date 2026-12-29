@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/runnelhq/runnel/internal/secretstore"
 	"github.com/runnelhq/runnel/internal/server/health"
 	"github.com/runnelhq/runnel/internal/server/project"
+	"github.com/runnelhq/runnel/internal/state"
 	"github.com/runnelhq/runnel/internal/testrun"
 	"github.com/runnelhq/runnel/internal/version"
 )
@@ -73,6 +75,10 @@ func TestCLIOutputGoldens(t *testing.T) {
 		t.Fatalf("secret copy: %v", err)
 	}
 
+	stored := state.Value{Environment: "prod", Key: "orders.changed", Type: "datetime", Value: json.RawMessage(`"2026-12-01T08:30:00+01:00"`),
+		Updated: *at(1), RunID: "01JD", Path: "workflows/import.workflow.yaml"}
+	byHand := state.Value{Key: "orders.last-id", Type: "int", Value: json.RawMessage("4711"), Updated: *at(2)}
+
 	for name, v := range map[string]any{
 		// runnel run --json (a run that ended, as runnel runs --json <id>) and one that did not start.
 		"cli-run.golden.json":             (&cliRun{detail: &detail}).result("workflows/import.workflow.yaml"),
@@ -81,6 +87,9 @@ func TestCLIOutputGoldens(t *testing.T) {
 		"cli-runs.golden.json":        map[string][]runs.Run{"runs": {run}},
 		"cli-runs-detail.golden.json": detail,
 		"cli-health.golden.json":      report,
+		// runnel state list --json and runnel state get --json <key>.
+		"cli-state.golden.json":     map[string][]state.Value{"values": {stored, byHand}},
+		"cli-state-get.golden.json": stored,
 		"cli-version.golden.json": version.Info{Version: "v1.0.0", Commit: "0123456789ab", Date: "2026-12-15T08:00:00Z",
 			Modified: true, GoVersion: "go1.26.12", OS: "windows", Arch: "amd64"},
 		// runnel plugins --json: a trusted plugin with a program and composite actions.
@@ -129,6 +138,7 @@ func TestCLIOutputGoldensComplete(t *testing.T) {
 	}{
 		{"cli-runs-detail.golden.json", runs.Detail{}},
 		{"cli-health.golden.json", health.Report{}},
+		{"cli-state-get.golden.json", state.Value{}},
 		{"cli-version.golden.json", version.Info{}},
 		{"cli-test.golden.json", testReport{}},
 		{"cli-service-install.golden.json", installResult{}},

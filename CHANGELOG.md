@@ -50,6 +50,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   `runnel run` mit `--no-state`. Läufe aus dem Editor lesen die Werte nur; im Run-Dialog lässt sich unter „State“
   einstellen, dass ein Lauf sie auch speichert oder mit leerem Stand beginnt. Die Auswahl gilt je Datei und steht neben
   „Run“, solange sie vom Standard abweicht.
+- **Gemerkte Werte ansehen und ändern:** `runnel state` zeigt die Werte aus `core.set-state` (`list`, `get`), ändert und
+  löscht sie (`set`, `delete`) und überträgt sie in ein verschobenes Projekt oder auf einen anderen Rechner (`export`,
+  `import`). Setzt man einen Zeitpunkt zurück, lädt der nächste Lauf von dort an neu.
 
 ### Behoben
 
