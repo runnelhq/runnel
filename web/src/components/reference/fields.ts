@@ -40,7 +40,7 @@ export interface GroupInput {
   others: boolean;
   /** The fields the file has, by path. */
   lines: Map<string, number>;
-  /** The roots of expressions (for trigger.run). */
+  /** The roots of expressions (for trigger.run and trigger.mail). */
   roots: ExprDoc[];
 }
 
@@ -72,7 +72,13 @@ function splitFields(input: GroupInput) {
   return { top, typed, other };
 }
 
-/** The groups of a trigger after those of all triggers: its type, auth.hmac, trigger.run and the other types. */
+/** What trigger holds in the parameters of a trigger of this type (ADR 0035, 0037). */
+const startedBy: Record<string, { name: string; what: string } | undefined> = {
+  after: { name: "run", what: "The run that ended" },
+  mail: { name: "mail", what: "The new mail" },
+};
+
+/** The groups of a trigger after those of all triggers: its type, auth.hmac, trigger.run or trigger.mail and the other types. */
 function triggerGroups(input: GroupInput, typed: Field[], other: Field[], match: (f: Field) => boolean): FieldGroup[] {
   const { schema, triggerType, lines, roots } = input;
   const out: FieldGroup[] = [];
@@ -83,11 +89,12 @@ function triggerGroups(input: GroupInput, typed: Field[], other: Field[], match:
     const fields = Object.entries(hmac.properties ?? {}).map(([k, hs]) => ({ key: k, parent: "with.auth.hmac", schema: hs, required: hmac.required?.includes(k) ?? false }));
     out.push({ name: "auth.hmac", fields: fields.filter(match) });
   }
-  // The fields of trigger.run for {{ … }} in params of an after trigger (S74c, mockup S74d).
-  const run = triggerType === "after" ? roots.find((r) => r.name === "trigger")?.fields?.find((f) => f.name === "run") : undefined;
-  if (run?.fields) {
-    const fields = run.fields.map((d) => ({ key: d.name, parent: "trigger.run", schema: { description: d.description }, required: false, exprType: d.type }));
-    out.push({ name: "trigger.run in params", note: "The run that ended; nil with Run of the trigger", fields: fields.filter(match) });
+  // The fields of trigger.run or trigger.mail for {{ … }} in params (S74c, mockup S74d; S102b).
+  const own = startedBy[triggerType];
+  const data = own && roots.find((r) => r.name === "trigger")?.fields?.find((f) => f.name === own.name);
+  if (own && data?.fields) {
+    const fields = data.fields.map((d) => ({ key: d.name, parent: `trigger.${own.name}`, schema: { description: d.description }, required: false, exprType: d.type }));
+    out.push({ name: `trigger.${own.name} in params`, note: `${own.what}; nil with Run of the trigger`, fields: fields.filter(match) });
   }
   const otherTypes = ((schema?.properties?.type?.enum as string[] | undefined) ?? triggerTypes).filter((t) => t !== triggerType);
   out.push({ name: `Other types: ${otherTypes.join(", ")}`, fields: other.filter(match), closed: !input.others && !input.query.trim() });

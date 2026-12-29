@@ -14,7 +14,7 @@ import (
 // FileField sets one field of a file with metadata in the form of the editor (S39c2a,
 // E20a): a field of the file (e.g. description) or one level below (with.<name>,
 // params.<NAME>); in triggers also the fields of a signature (with.auth.hmac.<name>,
-// with.auth.hmac.timestamp.<name>, E24a). A nil value removes the field; Map sets a
+// with.auth.hmac.timestamp.<name>, E24a) and of retry (with.retry.<name>, S102b). A nil value removes the field; Map sets a
 // mapping instead (e.g. with.headers or with.auth), whose values may be mappings again,
 // written as lists of key and value (with.auth: { hmac: { secret: … } }).
 type FileField struct {
@@ -63,6 +63,9 @@ func (e *editor) removeOtherSource(field string) {
 	}
 }
 
+// retryFields are the fields of with.retry of a mail trigger (ADR 0037).
+var retryFields = []string{"with.retry.attempts", "with.retry.backoff", "with.retry.strategy"}
+
 // headFields start every file; a new field of the form goes after them (e.g. a new
 // description after apiVersion), but the form does not set them.
 var headFields = []string{"kind", "apiVersion"}
@@ -73,11 +76,12 @@ var headFields = []string{"kind", "apiVersion"}
 // formatting of the rest stay. The file must be readable YAML with a mapping at the top.
 //
 // A new type of a trigger also removes the fields under with: the new type does not
-// use; removed names them.
+// use; removed names them. After "read" of a mail trigger removes moveTo, which only
+// "move" uses.
 func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed []string, err error) {
 	order := formFields[kind]
 	field, sub, nested := strings.Cut(f.Field, ".")
-	deep := kind == model.KindTrigger && model.HMACPath(f.Field)
+	deep := kind == model.KindTrigger && (model.HMACPath(f.Field) || slices.Contains(retryFields, f.Field))
 	if !slices.Contains(order, field+map[bool]string{true: "."}[nested]) || nested && !configKeyPattern.MatchString(sub) && !deep {
 		return nil, nil, fmt.Errorf("field %q cannot be set in the form", f.Field)
 	}
@@ -121,7 +125,11 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 		return nil, nil, err
 	}
 	if kind == model.KindTrigger && field == "type" {
-		if removed, err = e.removeUnused(fmt.Sprint(f.Value)); err != nil {
+		var from string
+		if v := valueOf(top, "type"); v != nil {
+			from = v.GetToken().Value
+		}
+		if removed, err = e.removeUnused(from, fmt.Sprint(f.Value)); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -130,6 +138,11 @@ func EditFile(kind, name string, data []byte, f FileField) (out []byte, removed 
 	}
 	if kind == model.KindTrigger && value != nil && slices.Contains(sourceFields, f.Field) {
 		e.removeOtherSource(f.Field)
+	}
+	if kind == model.KindTrigger && f.Field == "with.after" && f.Value == model.MailRead {
+		if kv := keyOf(entries(valueOf(top, "with")), "moveTo"); kv != nil {
+			e.remove(kv)
+		}
 	}
 	res := strings.Join(applyLineEdits(e.lines, e.edits), eol)
 	if strings.HasSuffix(text, "\n") || e.atEnd {
@@ -160,8 +173,9 @@ func (e *editor) insertAfter(order []string, field string) int {
 }
 
 // removeUnused removes the fields under with: a trigger of the given type does not use
-// (TriggerFields), and with: itself when none is left.
-func (e *editor) removeUnused(typ string) ([]string, error) {
+// (TriggerFields), and with: itself when none is left. Between file and mail, folder goes
+// too: a folder of the project is none of a mailbox.
+func (e *editor) removeUnused(from, typ string) ([]string, error) {
 	w := keyOf(e.top, "with")
 	if w == nil {
 		return nil, nil
@@ -169,7 +183,7 @@ func (e *editor) removeUnused(typ string) ([]string, error) {
 	var removed []string
 	var keep int
 	for _, c := range entries(w.Value) {
-		if k := c.Key.GetToken().Value; slices.Contains(model.TriggerFields(typ), k) {
+		if k := c.Key.GetToken().Value; slices.Contains(model.TriggerFields(typ), k) && (k != "folder" || from == typ) {
 			keep++
 		} else {
 			removed = append(removed, k)

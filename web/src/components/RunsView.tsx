@@ -264,9 +264,10 @@ export function RunStatusLabel({ status }: { status: RunStatus }) {
   );
 }
 
-/** The trigger as a chip: schedule, http call, the end of another run (after), runnel run or the editor. */
+/** The trigger as a chip: schedule, http call, the end of another run (after), a mail, runnel run or the editor. */
 export function TriggerChip({ trigger }: { trigger?: string }) {
-  if (trigger?.startsWith("after:")) return <Chip trigger={trigger} icon={<TriggerTypeIcon type="after" width={11} height={11} className="shrink-0" />} />;
+  const own = ["after", "mail"].find((t) => trigger?.startsWith(t + ":"));
+  if (own) return <Chip trigger={trigger} icon={<TriggerTypeIcon type={own} width={11} height={11} className="shrink-0" />} />;
   const Icon = !trigger ? PencilIcon : trigger === "cli" ? TerminalIcon : trigger === errorTrigger ? AlertIcon : trigger.startsWith("http:") ? GlobeIcon : ClockIcon;
   return <Chip trigger={trigger} icon={<Icon width={11} height={11} className="shrink-0" />} />;
 }

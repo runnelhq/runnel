@@ -899,7 +899,10 @@ with:
   interval: 1m                 # Abstand der Abfragen, mindestens 10s
   after: move                  # Standard; oder read: als gelesen markieren
   moveTo: INBOX/Done           # Pflicht bei move
-  retry: { attempts: 3, backoff: 5m, strategy: fixed }   # Standard
+  retry:                       # Standard
+    attempts: 3
+    backoff: 5m
+    strategy: fixed            # oder exponential
   failedTo: INBOX/Failed       # nach dem letzten Versuch; ohne bleibt die Mail liegen
   overlap: skip
 ```
@@ -930,7 +933,8 @@ with:
   Trigger und Lauf-ID.
 - Der Lauf trägt den Trigger `mail:<name>`. Ein Postfach, das nicht erreichbar ist, meldet das Server-Log einmal; der Trigger
   versucht es im Abstand `interval` weiter.
-- Umbenennen der Connection im Editor passt den Trigger an.
+- **Im Editor (seit S102b):** Typ „Mailbox“ im Formular mit Connection, Filtern, `retry` und den Ordnern; „New → Trigger“
+  fragt zusätzlich nach dem Postfach. Umbenennen der Connection passt den Trigger an.
 
 | | Ordner (`file`) | Mails (`mail`) |
 |---|---|---|

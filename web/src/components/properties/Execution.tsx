@@ -7,16 +7,25 @@ import type { FieldValue } from "./types";
 import { Check, Field, Section, Segmented, Stepper, TextInput } from "./controls";
 import { asExpression, ExpressionField } from "./ExpressionField";
 
-export function RetryFields(props: { action: Action; problems: Problem[]; onSet: (field: string, value: FieldValue) => void }) {
-  const { retry } = props.action;
+/** How often a step or the run for a mail (S102b) is tried: attempts, backoff and its strategy. */
+export function RetryFields(props: {
+  retry: Action["retry"];
+  problems: Problem[];
+  onSet: (field: string, value: FieldValue) => void;
+  fieldKey?: string;
+  help?: string;
+  /** Without values in the file. */
+  defaults?: { attempts: number; backoff: string };
+}) {
+  const { retry, defaults, fieldKey = "retry" } = props;
   const [localError, setLocalError] = useState<string | null>(null);
-  const attempts = retry?.attempts ?? 0;
+  const attempts = retry?.attempts ?? defaults?.attempts ?? 0;
   return (
     <>
       <Field
         label="Retry"
-        fieldKey="retry"
-        help="Attempts in total · backoff before the second attempt"
+        fieldKey={fieldKey}
+        help={props.help ?? "Attempts in total · backoff before the second attempt"}
         problems={props.problems}
         localError={localError}
       >
@@ -27,7 +36,7 @@ export function RetryFields(props: { action: Action; problems: Problem[]; onSet:
               invalid={p.invalid}
               mono
               value={retry?.attempts !== undefined ? String(retry.attempts) : ""}
-              placeholder="1"
+              placeholder={defaults ? `${defaults.attempts} (default)` : "1"}
               onCommit={(v) => {
                 if (v === "") {
                   setLocalError(null);
@@ -48,13 +57,13 @@ export function RetryFields(props: { action: Action; problems: Problem[]; onSet:
               invalid={p.invalid}
               mono
               value={retry?.backoff ?? ""}
-              placeholder="e.g. 30s"
+              placeholder={defaults ? `${defaults.backoff} (default)` : "e.g. 30s"}
               onCommit={(v) => props.onSet("backoff", v || null)}
             />
           </div>
         )}
       </Field>
-      <Field label="Backoff strategy" fieldKey="retry.strategy">
+      <Field label="Backoff strategy" fieldKey={`${fieldKey}.strategy`}>
         {() => (
           <Segmented
             label="Backoff strategy"
@@ -239,7 +248,7 @@ export function WorkflowExecution(props: { action: Action; incoming: number; def
       <Field label="Timeout" fieldKey="timeout" help="Per attempt, e.g. 30s or 5m. Empty: no limit" problems={at("timeout")}>
         {(p) => <TextInput {...p} mono value={action.timeout ?? ""} onCommit={(v) => set("timeout")(v || null)} />}
       </Field>
-      <RetryFields action={action} problems={[...at("retry")]} onSet={(f, v) => set(`retry.${f}`)(v)} />
+      <RetryFields retry={action.retry} problems={[...at("retry")]} onSet={(f, v) => set(`retry.${f}`)(v)} />
       <Check
         fieldKey="continueOnError"
         checked={action.continueOnError ?? false}
