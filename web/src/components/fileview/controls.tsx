@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { CodeIcon, CopyIcon, EyeIcon, FlaskIcon, FormIcon, LinesIcon, PipelineIcon, WorkflowIcon } from "../Icons";
+import { IconButton } from "../ui/Button";
+import { Views } from "../ui/Views";
 import type { View } from "./types";
 
 export function ViewSwitch(props: { view: View; onView: (v: View) => void; pipeline?: boolean; notAGraph?: boolean; document?: boolean; form?: boolean; overview?: boolean; test?: boolean }) {
@@ -23,22 +25,25 @@ export function ViewSwitch(props: { view: View; onView: (v: View) => void; pipel
         ["yaml", "YAML", CodeIcon],
       ];
   return (
-    <div role="group" aria-label="View" className="inline-flex gap-0.5 rounded-md border border-border bg-muted p-0.5">
-      {views.map(([v, label, Icon]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={props.view === v}
-          title={v === "canvas" && props.notAGraph ? "The file has errors: the canvas shows where they are" : undefined}
-          onClick={() => props.onView(v)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-0.75 text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
-        >
-          <Icon width={14} height={14} />
-          {label}
-          {v === "canvas" && props.notAGraph && <span data-testid="not-a-graph" className="size-1.5 rounded-full bg-destructive" />}
-        </button>
-      ))}
-    </div>
+    <Views
+      label="View"
+      value={props.view}
+      options={views.map(([value, label, Icon]) => ({
+        value,
+        icon: <Icon width={14} height={14} />,
+        label:
+          value === "canvas" && props.notAGraph ? (
+            <>
+              {label}
+              <span data-testid="not-a-graph" className="size-1.5 rounded-full bg-destructive" />
+            </>
+          ) : (
+            label
+          ),
+        tooltip: value === "canvas" && props.notAGraph ? "The file has errors: the canvas shows where they are" : undefined,
+      }))}
+      onChange={props.onView}
+    />
   );
 }
 
@@ -72,45 +77,6 @@ export function Badge(props: {
   );
 }
 
-export function IconButton(props: {
-  children: React.ReactNode;
-  title: string;
-  /** Accessible name if it differs from the title, e.g. for a toggle whose title changes. */
-  label?: string;
-  /** Makes the button a toggle (aria-pressed). */
-  pressed?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      title={props.title}
-      aria-label={props.label ?? props.title.replace(/ \(.*\)$/, "")}
-      aria-pressed={props.pressed}
-      disabled={props.disabled}
-      onClick={props.onClick}
-      className="grid size-7 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground hover:bg-muted aria-pressed:border-ring aria-pressed:bg-accent aria-pressed:text-accent-foreground disabled:cursor-default disabled:text-muted-foreground disabled:opacity-50 disabled:hover:bg-background"
-    >
-      {props.children}
-    </button>
-  );
-}
-
-export function SmallButton(props: { children: React.ReactNode; onClick: () => void; title?: string; ariaLabel?: string }) {
-  return (
-    <button
-      type="button"
-      title={props.title}
-      aria-label={props.ariaLabel}
-      onClick={props.onClick}
-      className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted"
-    >
-      {props.children}
-    </button>
-  );
-}
-
 /** "Copy path" as a symbol next to the file name (mockups E7/E8, E48): the full path of the file. */
 export function CopyPath(props: { path: string }) {
   const [copied, setCopied] = useState(false);
@@ -120,12 +86,14 @@ export function CopyPath(props: { path: string }) {
     return () => clearTimeout(t);
   }, [copied]);
   return (
-    <SmallButton
-      title="Copy the file path"
-      ariaLabel={copied ? "Copied" : "Copy path"}
+    <IconButton
+      size={30}
+      framed
+      label={copied ? "Copied" : "Copy path"}
+      tooltip="Copy the file path"
       onClick={() => navigator.clipboard.writeText(props.path).then(() => setCopied(true), () => setCopied(false))}
     >
       {copied ? "✔" : <CopyIcon width={14} height={14} />}
-    </SmallButton>
+    </IconButton>
   );
 }

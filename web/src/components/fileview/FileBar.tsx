@@ -5,7 +5,8 @@ import { runTriggerTarget } from "../../forms";
 import type { GraphKind, Validation } from "../../workflow";
 import { ChevronIcon, LockIcon, PlayIcon, RedoIcon, SaveIcon, StopIcon, UndoIcon } from "../Icons";
 import { CloseButton } from "../CloseButton";
-import { Badge, CopyPath, IconButton } from "./controls";
+import { Button, IconButton } from "../ui/Button";
+import { Badge, CopyPath } from "./controls";
 import type { Toast } from "./types";
 
 const problemList = (v: Validation, severity: "error" | "warning") =>
@@ -122,28 +123,24 @@ export function runBlocked(kind: GraphKind, validation: Validation | null, runna
 export function RunButtons(props: { running: boolean; blocked?: string | null; onRun: (dialog: boolean) => void; onCancel: () => void }) {
   const blocked = props.blocked ?? null;
   return props.running ? (
-    <button
-      type="button"
-      title={`Cancel the run (${keyHint("cancelRun")})`}
-      onClick={props.onCancel}
-      className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-destructive bg-background px-2.5 text-xs font-medium text-destructive hover:bg-danger-soft"
-    >
-      <StopIcon width={14} height={14} />
+    <Button kind="danger" icon={<StopIcon width={14} height={14} />} tooltip="Cancel the run" keys={keyHint("cancelRun")} onClick={props.onCancel}>
       Cancel
-    </button>
+    </Button>
   ) : (
     <span className="inline-flex">
-      <RunButton split title={`Run (${keyHint("run")})${blocked ? ` · ${blocked}` : ""}`} disabled={!!blocked} onRun={() => props.onRun(false)} />
-      <button
-        type="button"
-        title={`Run with other values… (${keyHint("runDialog")})${blocked ? ` · ${blocked}` : ""}`}
-        aria-label="Run with other values"
-        aria-disabled={blocked ? true : undefined}
-        onClick={() => !blocked && props.onRun(true)}
-        className="inline-grid h-7 w-7 cursor-pointer place-items-center rounded-r-md border border-l-0 border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:text-muted-foreground"
+      <RunButton split tooltip={blocked ? `Run: ${blocked}` : "Run"} disabled={!!blocked} onRun={() => props.onRun(false)} />
+      <IconButton
+        size={30}
+        framed
+        label="Run with other values"
+        tooltip={`Run with other values…${blocked ? `: ${blocked}` : ""}`}
+        keys={keyHint("runDialog")}
+        blocked={!!blocked}
+        onClick={() => props.onRun(true)}
+        className="rounded-l-none border-l-0 text-muted-foreground"
       >
         <ChevronIcon open width={14} height={14} />
-      </button>
+      </IconButton>
     </span>
   );
 }
@@ -151,26 +148,21 @@ export function RunButtons(props: { running: boolean; blocked?: string | null; o
 /**
  * Run (F5): of a workflow or pipeline left of the arrow for other values (split, RunButtons), of a
  * test file or a trigger on its own (mockup E48). Disabled stays focusable (aria-disabled) and
- * names the reason in the title; while a test runs, "Running…" with a spinner.
+ * names the reason in the tooltip; while a test runs, "Running…" with a spinner.
  */
-export function RunButton(props: { title: string; disabled?: boolean; running?: boolean; split?: boolean; onRun: () => void }) {
+export function RunButton(props: { tooltip: string; disabled?: boolean; running?: boolean; split?: boolean; onRun: () => void }) {
   return (
-    <button
-      type="button"
-      title={props.title}
-      aria-disabled={props.disabled || props.running ? true : undefined}
-      onClick={() => !props.disabled && !props.running && props.onRun()}
-      className={`inline-flex h-7 cursor-pointer items-center gap-1.5 ${props.split ? "rounded-l-md" : "rounded-md"} border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted aria-disabled:cursor-default aria-disabled:opacity-50`}
+    <Button
+      tooltip={props.tooltip}
+      keys={keyHint("run")}
+      blocked={props.disabled}
+      busy={props.running}
+      onClick={props.onRun}
+      icon={<PlayIcon width={14} height={14} className={props.disabled ? "text-muted-foreground" : "text-status-success"} />}
+      className={props.split ? "rounded-r-none" : ""}
     >
-      {props.running ? (
-        <span className="block size-2.25 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" />
-      ) : (
-        <span className={props.disabled ? "text-muted-foreground" : "text-status-success"}>
-          <PlayIcon width={14} height={14} />
-        </span>
-      )}
       {props.running ? "Running…" : "Run"}
-    </button>
+    </Button>
   );
 }
 
@@ -187,23 +179,16 @@ export function EditButtons(props: { canUndo: boolean; canRedo: boolean; dirty: 
   return (
     <>
       <div className="inline-flex gap-1">
-        <IconButton title={`Undo (${keyHint("undo")})`} disabled={!props.canUndo} onClick={props.onUndo}>
+        <IconButton size={30} framed label="Undo" keys={keyHint("undo")} disabled={!props.canUndo} onClick={props.onUndo}>
           <UndoIcon width={14} height={14} />
         </IconButton>
-        <IconButton title={`Redo (${keyHint("redo")})`} disabled={!props.canRedo} onClick={props.onRedo}>
+        <IconButton size={30} framed label="Redo" keys={keyHint("redo")} disabled={!props.canRedo} onClick={props.onRedo}>
           <RedoIcon width={14} height={14} />
         </IconButton>
       </div>
-      <button
-        type="button"
-        title={`Save (${keyHint("save")})`}
-        disabled={!props.dirty}
-        onClick={props.onSave}
-        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:cursor-default disabled:opacity-50"
-      >
-        <SaveIcon width={14} height={14} />
+      <Button kind="primary" icon={<SaveIcon width={14} height={14} />} tooltip="Save" keys={keyHint("save")} disabled={!props.dirty} onClick={props.onSave}>
         Save
-      </button>
+      </Button>
     </>
   );
 }

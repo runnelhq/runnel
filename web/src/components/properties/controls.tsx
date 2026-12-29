@@ -1,6 +1,8 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Problem } from "../../workflow";
 import { ChevronIcon } from "../Icons";
+import { Checkbox, FieldLabel, fieldClass } from "../ui/fields";
+import { Views } from "../ui/Views";
 import { applyDelay, ReadOnly, waitForPause } from "./types";
 
 export { ReadOnly };
@@ -61,18 +63,9 @@ export function Field(props: {
   const invalid = errors.length > 0;
   return (
     <div className="mb-3 px-4" data-field={props.fieldKey}>
-      <label id={`${id}-label`} htmlFor={id} className="mb-1 flex items-baseline gap-1 text-xs font-medium">
+      <FieldLabel id={`${id}-label`} htmlFor={id} required={props.required} end={props.labelEnd} fieldKey={props.keyLabel ?? props.fieldKey}>
         {props.label}
-        {props.required && (
-          <span className="text-destructive" title="Required" aria-hidden="true">
-            *
-          </span>
-        )}
-        {props.labelEnd}
-        <span aria-hidden="true" className="ml-auto font-mono text-[10px] font-normal text-muted-foreground">
-          {props.keyLabel ?? props.fieldKey}
-        </span>
-      </label>
+      </FieldLabel>
       {readOnly ? (
         <fieldset disabled className="contents">
           {props.children({ id, labelId: `${id}-label`, invalid })}
@@ -81,7 +74,7 @@ export function Field(props: {
         props.children({ id, labelId: `${id}-label`, invalid })
       )}
       {invalid ? (
-        <div role="alert" className="mt-1 text-2xs text-destructive">
+        <div role="alert" className="mt-1 text-2xs text-status-failed">
           {errors.map((e, i) => (
             <div key={i}>✖ {e}</div>
           ))}
@@ -103,12 +96,7 @@ export function Field(props: {
   );
 }
 
-export const inputClass = (invalid: boolean, mono?: boolean, variable?: boolean) =>
-  "block w-full min-h-7.5 rounded-md border bg-background px-2 " +
-  (variable ? "text-expression " : "text-foreground ") +
-  (mono ? "font-mono text-xs " : "text-sm ") +
-  (invalid ? "border-destructive outline-2 outline-danger-soft" : "focus-field border-input") +
-  " disabled:bg-muted disabled:text-muted-foreground";
+export const inputClass = (invalid: boolean, mono?: boolean, variable?: boolean) => fieldClass({ invalid, code: mono, variable });
 
 /**
  * A text field that applies its value after a pause in typing and when it is left.
@@ -212,21 +200,14 @@ export function Segmented(props: {
   onChange: (value: string) => void;
 }) {
   return (
-    <div role="group" aria-label={props.label} className="flex gap-0.5 rounded-md border border-border bg-muted p-0.5">
-      {props.options.map(([v, label]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={props.value === v}
-          title={props.titles?.[v]}
-          disabled={props.disabled || props.disabledOptions?.includes(v)}
-          onClick={() => props.value !== v && props.onChange(v)}
-          className={(props.fit ? "inline-flex flex-auto items-baseline justify-center gap-1 whitespace-nowrap" : "flex-1") + " cursor-pointer rounded-sm border-0 bg-transparent px-1.5 py-0.75 text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm disabled:cursor-default disabled:opacity-50"}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <Views
+      label={props.label}
+      value={props.value}
+      options={props.options.map(([value, label]) => ({ value, label, tooltip: props.titles?.[value], disabled: props.disabledOptions?.includes(value) }))}
+      disabled={props.disabled}
+      fill={props.fit ? "text" : "all"}
+      onChange={props.onChange}
+    />
   );
 }
 
@@ -242,20 +223,14 @@ export function Check(props: {
   return (
     <div className="mb-3 px-4" data-field={props.fieldKey}>
       <label className="flex cursor-pointer items-start gap-2 text-xs">
-        <input
-          type="checkbox"
-          disabled={readOnly}
-          checked={props.checked}
-          onChange={(e) => props.onChange(e.target.checked)}
-          className="mt-0.5 size-4 shrink-0 accent-primary"
-        />
+        <Checkbox invalid={!!props.problems?.length} disabled={readOnly} checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} />
         <span>
           {props.label}
           {props.help && <small className="block text-2xs text-muted-foreground">{props.help}</small>}
         </span>
       </label>
       {(props.problems ?? []).map((p, i) => (
-        <div key={i} role="alert" className="mt-1 text-2xs text-destructive">
+        <div key={i} role="alert" className="mt-1 text-2xs text-status-failed">
           ✖ {p.message}
         </div>
       ))}

@@ -1,3 +1,4 @@
+import { Switch } from "./ui/fields";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { categoryColor, type Schema } from "../catalog";
 import { useReference, type ExprContext } from "../expressions";
@@ -195,16 +196,7 @@ export function TriggerForm(props: {
             </div>
           </div>
           <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-xs font-medium">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={enabled}
-              aria-label="Enabled"
-              onClick={() => change({ field: "enabled", value: enabled ? false : null })}
-              className={"relative h-4.25 w-7.5 shrink-0 cursor-pointer rounded-full border-0 p-0 " + (enabled ? "bg-primary" : "bg-input")}
-            >
-              <span className={"absolute top-0.5 size-3.25 rounded-full bg-background shadow-sm transition-[left] " + (enabled ? "left-3.75" : "left-0.5")} />
-            </button>
+            <Switch label="Enabled" checked={enabled} onChange={(on) => change({ field: "enabled", value: on ? null : false })} />
             Enabled
             <span className="font-mono text-[10px] font-normal text-muted-foreground">enabled</span>
           </label>

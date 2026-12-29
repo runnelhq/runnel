@@ -128,7 +128,7 @@ test("chooses the join in the properties panel, with Join timeout for all and al
   const join = panel(page).getByRole("group", { name: "Join" });
   await expect(join.getByRole("button")).toHaveText(["∧All", "∧✔All succeeded", "∨First", "⇉Each"]);
   await expect(join.getByRole("button", { name: "All succeeded" })).toHaveAttribute("aria-pressed", "true");
-  await expect(join.getByRole("button", { name: "All succeeded" })).toHaveAttribute("title", "Join: all succeeded – starts when every incoming link was followed; skipped as soon as one is not");
+  await expect(join.getByRole("button", { name: "All succeeded" })).toHaveAttribute("data-tip", "Join: all succeeded – starts when every incoming link was followed; skipped as soon as one is not");
   await expect(field(page, "join")).toContainText(
     "All succeeded: starts only when every incoming link is followed; if one is not (e.g. its source failed), the action is skipped. All also starts when some links were not followed.",
   );

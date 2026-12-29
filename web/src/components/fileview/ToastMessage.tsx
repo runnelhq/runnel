@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { openFile } from "../../reference";
 import { UndoIcon } from "../Icons";
-import { SmallButton } from "./controls";
+import { Button } from "../ui/Button";
 import type { Toast } from "./types";
 
 /** The message at the bottom of the canvas; it goes away after 6 seconds. */
@@ -38,12 +38,11 @@ export function ToastMessage(props: { toast: Toast; onUndo: () => void }) {
         {toast.text}
         {toast.detail && <span className="text-xs text-muted-foreground"> · {toast.detail}</span>}
       </span>
-      {toast.open && <SmallButton onClick={() => openFile(toast.open!.path)}>{toast.open.label}</SmallButton>}
+      {toast.open && <Button small onClick={() => openFile(toast.open!.path)}>{toast.open.label}</Button>}
       {toast.undo && (
-        <SmallButton onClick={props.onUndo}>
-          <UndoIcon width={14} height={14} />
+        <Button small icon={<UndoIcon width={14} height={14} />} onClick={props.onUndo}>
           Undo
-        </SmallButton>
+        </Button>
       )}
     </div>
   );

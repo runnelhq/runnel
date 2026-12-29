@@ -1,8 +1,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Modal } from "./Modal";
+import { Button } from "./ui/Button";
 
 export interface DialogAction {
   label: ReactNode;
+  icon?: ReactNode;
   onClick: () => void;
   tone?: "primary" | "danger";
   disabled?: boolean;
@@ -29,16 +31,9 @@ export function Dialog(props: {
   const ref = useRef<HTMLDivElement>(null);
   const form = props.form;
   useEffect(() => {
-    const first = form ? ref.current?.querySelector<HTMLElement>("input, select") : null;
+    const first = form ? ref.current?.querySelector<HTMLElement>('input, select, [role="combobox"]') : null;
     (first ?? ref.current?.querySelector<HTMLButtonElement>("button"))?.focus();
   }, [form]);
-
-  const tone = (t?: string) =>
-    t === "primary"
-      ? "border-primary bg-primary text-primary-foreground"
-      : t === "danger"
-        ? "border-destructive bg-background text-destructive hover:bg-danger-soft"
-        : "border-input bg-background hover:bg-muted";
 
   return (
     <Modal
@@ -60,15 +55,9 @@ export function Dialog(props: {
       <div className="mt-4 flex items-center justify-end gap-2">
         {props.note && <small className="mr-auto text-2xs text-muted-foreground">{props.note}</small>}
         {props.actions.map((a, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={a.onClick}
-            disabled={a.disabled}
-            className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium disabled:cursor-default disabled:opacity-50 ${tone(a.tone)}`}
-          >
+          <Button key={i} kind={a.tone} icon={a.icon} onClick={a.onClick} disabled={a.disabled}>
             {a.label}
-          </button>
+          </Button>
         ))}
       </div>
     </Modal>

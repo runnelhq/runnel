@@ -82,6 +82,23 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   was daneben erreichbar bleiben soll, trägt `data-beside-dialog`. Tasten am Fenster (Kürzel, Löschen auf dem
   Canvas) prüfen `modalOpen()`:
   Bei offenem Dialog gehören sie ihm. `Menu` hält sich selbst im Fenster und im Canvas (`data-menu-bounds`). Symbole auf Statusfarben: `text-background`.
+- **Bedienelemente** (E55, [Mockup](../../design/mockups/e55-controls.html)) kommen aus `components/ui/`; neue Stellen
+  setzen Höhe, Rahmen und Farben nicht selbst. Die übrigen Stellen werden mit E55b bis E55e umgestellt.
+
+  | Zweck | Baustein |
+  |---|---|
+  | Knopf mit Text: `primary` (höchstens einer je Bereich), `secondary`, `ghost`, `danger`, `link`; `small` in Panels, Tabellen und Meldungen | `Button` |
+  | Nur ein Symbol: 30, 24 oder 20 px (16 nur auf Chips), `framed`, als Schalter mit `pressed`; `label` ist Name und Tooltip | `IconButton`, zum Schließen `CloseButton` |
+  | Text, mehrere Zeilen, Haken, Schalter; `code` (Monospace) nur für Pfade, SQL, Ausdrücke und Adressen | `TextField`, `TextArea`, `Checkbox`, `Switch` |
+  | Auswahl aus einer Liste, ab acht Einträgen mit Suche; `hint` rechts, z. B. der Ordner | `Select` |
+  | Zwei bis vier Ansichten oder Werte nebeneinander (`radio` für den Wert eines Formulars) | `Views` |
+  | Beschriftung mit Pflicht-Stern und Schlüssel der Datei | `FieldLabel`, im Eigenschaften-Panel `Field` |
+  | Kurzer Text zu einem Element, mit Kürzel | `tooltip` und `keys` der Knöpfe, sonst `{...tip(text, keys)}`; kein `title` |
+
+  Ist etwas gerade nicht möglich und der Grund steht im Tooltip, nimmt der Knopf `blocked` statt `disabled`: Er behält
+  den Fokus, damit auch die Tastatur den Grund erreicht. Liste und Tooltip liegen im Top Layer (`popover`), nichts
+  schneidet sie ab. In Playwright-Tests ist die Auswahl ein `combobox`: anklicken, dann die `option` anklicken (statt
+  `selectOption`); Tooltips stehen in `data-tip`.
 - **Regeln des Servers,** die der Editor selbst anwendet (z. B. erlaubte Namen beim Tippen), stehen als Daten in
   `src/rules.json` (über `rules.ts`), nicht als Muster in den Komponenten. `TestEditorRules` in
   `internal/server/editing` vergleicht sie mit dem Server.

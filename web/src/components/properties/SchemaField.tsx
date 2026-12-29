@@ -314,7 +314,7 @@ function KeyValueField(props: {
               />
               <CloseButton
                 size="row"
-                title="Remove"
+                tooltip="Remove"
                 label={`Remove ${row.key || `row ${i + 1}`}`}
                 className="mt-1.25 justify-self-center"
                 onClick={() => commit(rows.filter((_, j) => j !== i))}

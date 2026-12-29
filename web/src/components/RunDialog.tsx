@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { blockFile, blockLabelOf } from "../files";
+import { blockFile, folderOf } from "../files";
 import type { ProjectInfo } from "../api";
 import type { RunSettings, RunState } from "../run";
 import type { Parameter } from "../workflow";
 import { Dialog } from "./Dialog";
 import { PlayIcon } from "./Icons";
 import { RunStateChoice } from "./RunStateChoice";
-
-const inputClass =
-  "block w-full min-h-7.5 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-field";
+import { FieldLabel, TextField } from "./ui/fields";
+import { Select } from "./ui/Select";
 
 /**
  * Environment and parameters of a run (mockup E8, state "run") and, if the file uses the state of the
@@ -48,12 +47,8 @@ export function RunDialog(props: {
       actions={[
         { label: "Cancel", onClick: props.onCancel },
         {
-          label: (
-            <>
-              <PlayIcon width={14} height={14} />
-              Run
-            </>
-          ),
+          label: "Run",
+          icon: <PlayIcon width={14} height={14} />,
           tone: "primary",
           disabled: missing.length > 0,
           onClick: run,
@@ -70,19 +65,20 @@ export function RunDialog(props: {
           Runs the saved file. The values are remembered for this file; <b>Run</b> uses them until you change them
           here.
         </p>
-        <label className="mb-1 flex items-baseline text-xs font-medium text-foreground" htmlFor="run-env">
+        <FieldLabel id="run-env-label" htmlFor="run-env" fieldKey="environment">
           Environment
-          <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground">environment</span>
-        </label>
+        </FieldLabel>
         {envs.length > 0 ? (
-          <select id="run-env" value={environment} onChange={(e) => setEnvironment(e.target.value)} className={inputClass}>
-            {def === "" && <option value="">No environment</option>}
-            {envs.map((e) => (
-              <option key={e} value={e === def ? "" : e}>
-                {e === def ? `${blockLabelOf("environment", e)} (default)` : blockLabelOf("environment", e)}
-              </option>
-            ))}
-          </select>
+          <Select
+            id="run-env"
+            labelledBy="run-env-label"
+            value={environment}
+            options={[
+              ...(def === "" ? [{ value: "", label: "No environment" }] : []),
+              ...envs.map((e) => ({ value: e === def ? "" : e, label: e === def ? `${e} (default)` : e, hint: `${folderOf(blockFile("environment", e))}/` })),
+            ]}
+            onChange={setEnvironment}
+          />
         ) : (
           <p className="mt-0 text-xs">The project has no environments.</p>
         )}
@@ -96,40 +92,29 @@ export function RunDialog(props: {
           const isMissing = missing.includes(p);
           return (
             <div key={p.name} className="mb-3">
-              <label htmlFor={id} className="mb-1 flex items-baseline gap-1 text-xs font-medium text-foreground">
+              <FieldLabel id={`${id}-label`} htmlFor={id} required={p.required} fieldKey={p.type ?? "string"}>
                 <span className="font-mono">{p.name}</span>
-                {p.required && (
-                  <span className="text-destructive" aria-hidden="true">
-                    *
-                  </span>
-                )}
-                <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground">{p.type ?? "string"}</span>
-              </label>
+              </FieldLabel>
               {p.enum && p.enum.length > 0 ? (
-                <select
+                <Select
                   id={id}
+                  labelledBy={`${id}-label`}
                   value={params[p.name] ?? ""}
-                  onChange={(e) => setParams({ ...params, [p.name]: e.target.value })}
-                  className={inputClass}
-                >
-                  <option value="">{p.default ? `${p.default} (default)` : "Choose…"}</option>
-                  {p.enum.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
+                  invalid={isMissing}
+                  options={[{ value: "", label: p.default ? `${p.default} (default)` : "Choose…" }, ...p.enum.map((v) => ({ value: v, label: v }))]}
+                  onChange={(v) => setParams({ ...params, [p.name]: v })}
+                />
               ) : (
-                <input
+                <TextField
                   id={id}
+                  code
+                  invalid={isMissing}
                   value={params[p.name] ?? ""}
                   placeholder={p.default ? `${p.default} (default)` : undefined}
-                  aria-invalid={isMissing}
                   onChange={(e) => setParams({ ...params, [p.name]: e.target.value })}
-                  className={inputClass + " font-mono text-xs"}
                 />
               )}
-              <div className={"mt-1 text-2xs" + (isMissing ? " text-destructive" : "")}>
+              <div className={"mt-1 text-2xs" + (isMissing ? " text-status-failed" : "")}>
                 {isMissing ? "✖ Required" : p.description ?? (p.default && params[p.name] ? `Default: ${p.default}` : "")}
               </div>
             </div>

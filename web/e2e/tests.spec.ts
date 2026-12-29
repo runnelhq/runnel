@@ -86,7 +86,7 @@ test("shows why a test cannot run and where", async ({ page }) => {
   await page.getByRole("button", { name: "Result", exact: true }).click();
   // Run saves the changed file first (mockup E48: like Run of a workflow, without the arrow).
   const run = page.getByRole("button", { name: "Run", exact: true });
-  await expect(run).toHaveAttribute("title", "Run (F5) · saves the file and runs the test");
+  await expect(run).toHaveAttribute("data-tip", "Run: saves the file and runs the test");
   await run.click();
 
   const error = page.getByTestId("test-error");
