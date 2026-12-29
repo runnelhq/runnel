@@ -1,0 +1,125 @@
+<!doctype html>
+<!--
+  Mockup S104c1 – State of a run started in the editor (ADR 0036). Until now such a run reads
+  the values of core.set-state but never stores them, so a workflow started only in the editor
+  never gets on. Proposed: a choice in the run dialog, remembered for the file like environment
+  and parameters, and a badge next to Run as long as it is not the default.
+
+  - read: the default; reads the state, stores nothing.
+  - save: like a run of a trigger; the text names the environment whose state changes.
+  - empty: as if the workflow had never run; stores nothing.
+  - bar: what the file bar and the log show for each choice.
+  Builds on E8 (run dialog), S74 (choice), E48 (file bar). Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                     (default light)
+    state = read | save | empty | bar        (default read)
+    controls = 0                             hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run with state – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; font: 400 var(--rn-text-sm)/1.5 var(--rn-font-sans); color: var(--foreground); background: var(--background); -webkit-font-smoothing: antialiased; }
+  .mono { font-family: var(--rn-font-mono); }
+  svg.i { flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #mock { display: flex; gap: 14px; align-items: center; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--muted); font-size: var(--rn-text-xs); }
+  #mock a { color: var(--primary); }
+
+  .filebar { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--background); }
+  .filebar .name { font: 500 var(--rn-text-xs)/1 var(--rn-font-mono); }
+  .right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: var(--rn-radius-full); font-size: var(--rn-text-2xs); font-weight: 600; background: var(--secondary); color: var(--secondary-foreground); }
+  .badge.save { background: var(--accent); color: var(--accent-foreground); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; }
+  .btn.primary { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
+  .split { display: inline-flex; } .split .btn:first-child { border-radius: var(--rn-radius-md) 0 0 var(--rn-radius-md); }
+  .split .btn:last-child { border-left: 0; border-radius: 0 var(--rn-radius-md) var(--rn-radius-md) 0; padding: 0 6px; color: var(--muted-foreground); }
+  .go { display: inline-flex; color: var(--success); }
+
+  .stage { position: relative; flex: 1; display: grid; place-items: center; background-color: var(--canvas); background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px); background-size: 16px 16px; }
+  .scrim { position: absolute; inset: 0; background: var(--foreground); opacity: .35; }
+  [data-theme="dark"] .scrim { background: var(--background); opacity: .6; }
+  .dialog { position: relative; width: 480px; padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--rn-radius-xl, var(--rn-radius-lg)); background: var(--popover); color: var(--popover-foreground); box-shadow: var(--rn-shadow-lg, var(--rn-shadow-md)); }
+  .dialog h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: var(--rn-text-md); font-weight: 600; }
+  .round { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--success-soft); color: var(--success); }
+  .dialog p { margin: 0 0 12px; color: var(--muted-foreground); } .dialog p b { color: var(--foreground); }
+  .f { margin-bottom: 14px; }
+  .lab { display: flex; align-items: baseline; gap: 4px; margin-bottom: 4px; font-size: var(--rn-text-xs); font-weight: 500; }
+  .lab .key { margin-left: auto; font: 400 var(--rn-text-2xs)/1.4 var(--rn-font-mono); color: var(--muted-foreground); }
+  .input { display: flex; align-items: center; height: 30px; padding: 0 8px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); }
+  .input svg { margin-left: auto; color: var(--muted-foreground); }
+  .help { margin-top: 4px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); } .help b { color: var(--foreground); font-weight: 600; }
+  .choice { display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: var(--rn-radius-md); background: var(--muted); }
+  .choice span { display: flex; align-items: center; justify-content: center; gap: 6px; height: 26px; border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .choice .on { background: var(--background); color: var(--foreground); font-weight: 500; box-shadow: var(--rn-shadow-sm); }
+  .explain { display: grid; grid-template-columns: 16px 1fr; gap: 8px; min-height: 36px; margin-top: 8px; font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .explain svg { margin-top: 1px; } .explain b { color: var(--foreground); font-weight: 600; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+  .page { flex: 1; padding: 24px 32px; } .page h1 { margin: 0 0 4px; font-size: var(--rn-text-lg); font-weight: 600; } .page .lead { max-width: 900px; margin: 0 0 20px; font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .case { margin-bottom: 20px; } .case h3 { margin: 0 0 6px; font-size: var(--rn-text-sm); font-weight: 600; } .case h3 small { margin-left: 8px; font-size: var(--rn-text-2xs); font-weight: 400; color: var(--muted-foreground); }
+  .frame { border: 1px solid var(--border); border-radius: var(--rn-radius-lg); overflow: hidden; }
+  .log { padding: 8px 16px; background: var(--muted); font: 400 var(--rn-text-xs)/1.7 var(--rn-font-mono); } .log .t { color: var(--muted-foreground); } .log .s { color: var(--success); }
+</style>
+</head>
+<body>
+<div id="mock"><b>Mockup S104c1</b>
+  <a data-state="read">read</a><a data-state="save">save</a><a data-state="empty">empty</a><a data-state="bar">bar</a>
+  <span style="flex:1"></span><a data-theme="light">light</a><a data-theme="dark">dark</a></div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = ["read", "save", "empty", "bar"].includes(params.get("state")) ? params.get("state") : "read";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.querySelectorAll("a[data-theme]").forEach((a) => (a.href = `?theme=${a.dataset.theme}&state=${state}`));
+    document.querySelectorAll("a[data-state]").forEach((a) => (a.href = `?theme=${theme}&state=${a.dataset.state}`));
+  }
+  const icon = (d, s = 14) => `<svg class="i" viewBox="0 0 24 24" width="${s}" height="${s}">${d}</svg>`;
+  const play = icon('<path d="M8 5l11 7-11 7z" fill="currentColor"/>');
+  const down = icon('<path d="M6 9l6 6 6-6"/>');
+  // The symbols of core.get-state and core.set-state (S104a2), and an empty bookmark.
+  const sign = {
+    read: '<path d="M7 3h10v18l-5-4-5 4zM12 13V7M9.5 9.5L12 7l2.5 2.5"/>',
+    save: '<path d="M7 3h10v18l-5-4-5 4zM12 7v6M9.5 10.5L12 13l2.5-2.5"/>',
+    empty: '<path d="M7 3h10v18l-5-4-5 4z" stroke-dasharray="2.6 2.2"/>',
+  };
+  const label = { read: "Read only", save: "Read and save", empty: "Start empty" };
+  const explain = {
+    read: "Uses the values that earlier runs have stored. This run stores nothing.",
+    save: "Like a run of a trigger: when it succeeds, its values are <b>stored for the environment prod</b>, and the next runs go on from there.",
+    empty: "As if the workflow had never run, e.g. to try the first load. This run stores nothing.",
+  };
+  const badge = { read: "", save: `<span class="badge save">${icon(sign.save, 12)}Saves state</span>`, empty: `<span class="badge">${icon(sign.empty, 12)}Empty state</span>` };
+  const bar = (s) => `<div class="filebar"><span class="name">sync-orders.workflow.yaml</span><span class="right">${badge[s]}<span class="split"><span class="btn"><span class="go">${play}</span>Run</span><span class="btn">${down}</span></span><span class="btn">Save</span></span></div>`;
+
+  if (state !== "bar") {
+    document.body.insertAdjacentHTML("beforeend", `${bar(state)}<div class="stage"><div class="scrim"></div><div class="dialog">
+      <h2><span class="round">${play}</span>Run sync-orders.workflow.yaml</h2>
+      <p>Runs the saved file. The values are remembered for this file; <b>Run</b> uses them until you change them here.</p>
+      <div class="f"><div class="lab">Environment<span class="key">environment</span></div><div class="input">prod${down}</div><div class="help">Variables of prod.environment.yaml</div></div>
+      <div class="f"><div class="lab">State<span class="key">state</span></div>
+        <div class="choice">${["read", "save", "empty"].map((s) => `<span class="${s === state ? "on" : ""}">${icon(sign[s])}${label[s]}</span>`).join("")}</div>
+        <div class="explain">${icon(sign[state], 16)}<span>${explain[state]}</span></div></div>
+      <div class="actions"><span class="btn">Cancel</span><span class="btn primary">${play}Run</span></div></div></div>`);
+  } else {
+    const line = (t, m, cls = "") => `<div><span class="t">${t} INFO </span> <span class="${cls}">${m}</span></div>`;
+    const one = (s, note, log) => `<div class="case"><h3>${label[s]}<small>${note}</small></h3><div class="frame">${bar(s)}<div class="log">${log}</div></div></div>`;
+    document.body.insertAdjacentHTML("beforeend", `<div class="page"><h1>File bar and log</h1>
+      <p class="lead">The choice is remembered for the file. As long as it is not the default, a badge left of Run says what F5 will do; a click on it opens the dialog. The log names the result at the end of the run.</p>
+      ${one("read", "default, as today: no badge", line("09:12:04", 'state "orders.copied-id" not saved: run from the editor') + line("09:12:04", 'workflow "sync-orders" succeeded in 8ms', "s"))}
+      ${one("save", "badge with the symbol of core.set-state", line("09:13:20", 'state "orders.copied-id" saved') + line("09:13:20", 'workflow "sync-orders" succeeded in 8ms', "s"))}
+      ${one("empty", "badge with an empty bookmark", line("09:14:41", "the run starts with an empty state") + line("09:14:41", 'state "orders.copied-id" not saved: run with an empty state') + line("09:14:41", 'workflow "sync-orders" succeeded in 9ms', "s"))}</div>`);
+  }
+</script>
+</body>
+</html>
