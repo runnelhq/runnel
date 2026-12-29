@@ -15,6 +15,7 @@ import (
 	"github.com/runnelhq/runnel/internal/actions/http"
 	"github.com/runnelhq/runnel/internal/actions/mail"
 	"github.com/runnelhq/runnel/internal/actions/shell"
+	"github.com/runnelhq/runnel/internal/actions/system"
 	"github.com/runnelhq/runnel/internal/actions/transfer"
 )
 
@@ -28,6 +29,7 @@ var namespaces = []func(*action.Registry){
 	http.Register,
 	mail.Register,
 	shell.Register,
+	system.Register,
 	transfer.Register,
 }
 

@@ -9,6 +9,10 @@ actions / general
   core.start      Start            Entry point of the workflow
   core.success    Success          Ends the workflow successfully
   core.wait       Wait             Waits for a given time
+  system.cpu      CPU Load         Measures the load of the processors of this computer over some seconds
+  system.disk     Disk Space       Measures the free space of a drive, a folder or a share, or of all local drives
+  system.info     System Info      Tells the name of this computer, its system, the account of the run and when it was started
+  system.memory   Memory           Measures how much main memory of this computer is used
 actions / execution
   core.run-pipeline  Run Pipeline  Runs a pipeline with parameters; output: the counts of its transforms
   core.run-workflow  Run Workflow  Runs another workflow with parameters; output: its outputs

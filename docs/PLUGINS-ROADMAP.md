@@ -74,7 +74,7 @@ den Workflow, Transforms Datensätze für Pipelines (z. B. eine Zeile je Laufwer
 Windows-Dienste abfragen, bedienen und einstellen. Hervorgegangen aus der früheren Idee `plugin-system`
 (Entscheidung des Maintainers 2026-12-10):
 
-- P30–P32 (Laufwerke, CPU, Speicher) kommen in den Kern: [S97, #570](https://github.com/runnelhq/runnel/issues/570).
+- P30–P32 (Laufwerke, CPU, Speicher) sind im Kern (`system.*`): [S97, #570](https://github.com/runnelhq/runnel/issues/570).
 - P36 (Prüfsumme) kommt in den Kern: [S96, #569](https://github.com/runnelhq/runnel/issues/569).
 - P35 (erweiterte Angaben zu Dateien) ist gestrichen, weil zu speziell. Einzelne Angaben wie `created` oder
   Attribute später nach Bedarf als Option von `file.list`; Besitzer, Berechtigungen und Versionen bleiben Aufgabe von

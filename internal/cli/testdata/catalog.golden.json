@@ -2565,6 +2565,208 @@
       ]
     },
     {
+      "type": "system.cpu",
+      "kind": "action",
+      "category": "general",
+      "label": "CPU Load",
+      "description": "Measures the load of the processors of this computer over some seconds",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "duration": {
+            "type": "string",
+            "description": "How long to measure, 100ms to 1m; the action waits that long",
+            "format": "runnel-duration",
+            "default": "5s",
+            "examples": [
+              "10s"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "example": "duration: 10s\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output.percent",
+          "type": "number",
+          "description": "Average load of all processors while measuring, 0 to 100, to one decimal place"
+        },
+        {
+          "name": "output.cores",
+          "type": "integer",
+          "description": "Number of logical processors"
+        }
+      ],
+      "errors": "Fails for an invalid duration and when the system does not give the values; ends early, as failed, when the run is cancelled or the timeout of the action is reached.",
+      "limits": [
+        "The action takes as long as duration, 100ms to 1m.",
+        "In a container, the load is that of the computer it runs on."
+      ]
+    },
+    {
+      "type": "system.disk",
+      "kind": "action",
+      "category": "general",
+      "label": "Disk Space",
+      "description": "Measures the free space of a drive, a folder or a share, or of all local drives",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Drive, folder or share, e.g. D:\\ or \\\\server\\share (relative: to the project folder); empty: all local drives",
+            "examples": [
+              "D:\\"
+            ],
+            "x-runnel-path": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "example": "path: D:\\\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output.free",
+          "type": "integer",
+          "description": "Free bytes for the account of the run; without path the sum of all drives"
+        },
+        {
+          "name": "output.total",
+          "type": "integer",
+          "description": "Size in bytes; without path the sum of all drives"
+        },
+        {
+          "name": "output.percentFree",
+          "type": "number",
+          "description": "Free space in percent, to one decimal place; without path of all drives together"
+        },
+        {
+          "name": "output.drives",
+          "type": "list",
+          "description": "The local drives, only without path"
+        },
+        {
+          "name": "output.drives[].path",
+          "type": "string",
+          "description": "Drive, e.g. C:\\, or where it is mounted, e.g. /data"
+        },
+        {
+          "name": "output.drives[].free",
+          "type": "integer",
+          "description": "Free bytes for the account of the run"
+        },
+        {
+          "name": "output.drives[].total",
+          "type": "integer",
+          "description": "Size in bytes"
+        },
+        {
+          "name": "output.drives[].percentFree",
+          "type": "number",
+          "description": "Free space in percent, to one decimal place"
+        }
+      ],
+      "errors": "Fails when the path does not exist or cannot be read, for a path like \\\\server\\share on Linux, and without path when no local drive can be read. A single drive that cannot be read, e.g. a locked one, is left out with a warning.",
+      "limits": [
+        "Local drives are those built in, without network drives, USB sticks, DVDs and, on Windows, drives without a letter.",
+        "To check each drive use output.drives, as the sum hides a full one."
+      ]
+    },
+    {
+      "type": "system.info",
+      "kind": "action",
+      "category": "general",
+      "label": "System Info",
+      "description": "Tells the name of this computer, its system, the account of the run and when it was started",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false
+      },
+      "external": true,
+      "outputs": [
+        {
+          "name": "output.hostname",
+          "type": "string",
+          "description": "Name of the computer"
+        },
+        {
+          "name": "output.os",
+          "type": "string",
+          "description": "windows or linux"
+        },
+        {
+          "name": "output.osVersion",
+          "type": "string",
+          "description": "Version of Windows, e.g. 10.0.26100, or of the Linux kernel"
+        },
+        {
+          "name": "output.arch",
+          "type": "string",
+          "description": "Processor architecture, e.g. amd64 or arm64"
+        },
+        {
+          "name": "output.user",
+          "type": "string",
+          "description": "Account the run uses, e.g. NT AUTHORITY\\LOCAL SERVICE for the Windows service"
+        },
+        {
+          "name": "output.bootTime",
+          "type": "datetime",
+          "description": "When the computer was started; can differ by a second between two runs"
+        },
+        {
+          "name": "output.uptime",
+          "type": "integer",
+          "description": "Seconds since the start"
+        }
+      ],
+      "errors": "Fails when the system does not give a value.",
+      "limits": [
+        "With the fast startup of Windows, shutting down and switching on does not count as a start, only a restart does.",
+        "In a container, bootTime and uptime are those of the computer it runs on."
+      ]
+    },
+    {
+      "type": "system.memory",
+      "kind": "action",
+      "category": "general",
+      "label": "Memory",
+      "description": "Measures how much main memory of this computer is used",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false
+      },
+      "external": true,
+      "outputs": [
+        {
+          "name": "output.used",
+          "type": "integer",
+          "description": "Used memory in bytes, without what the system can free at once such as the cache of files"
+        },
+        {
+          "name": "output.total",
+          "type": "integer",
+          "description": "Main memory in bytes"
+        },
+        {
+          "name": "output.percent",
+          "type": "number",
+          "description": "Used memory in percent, to one decimal place"
+        }
+      ],
+      "errors": "Fails when the system does not give the values.",
+      "limits": [
+        "In a container, the values are those of the computer it runs on, not the limit of the container."
+      ]
+    },
+    {
       "type": "transfer.delete",
       "kind": "action",
       "category": "network",

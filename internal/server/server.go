@@ -32,6 +32,7 @@ import (
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/server/secrets"
+	"github.com/runnelhq/runnel/internal/sysinfo"
 	"github.com/runnelhq/runnel/internal/templates"
 	"github.com/runnelhq/runnel/internal/transform"
 	"github.com/runnelhq/runnel/internal/triggers"
@@ -159,7 +160,7 @@ func New(opts Options) (*Server, error) {
 	}
 	s := &Server{proj: proj, registry: opts.Registry, transforms: opts.Transforms, ui: ui, runs: runs.NewManager(),
 		stop: make(chan struct{}), warn: warn, info: opts.Log,
-		started: time.Now(), triggerListen: opts.TriggerListen, triggerTLS: opts.TriggerTLS, now: time.Now, diskFree: health.DiskFree,
+		started: time.Now(), triggerListen: opts.TriggerListen, triggerTLS: opts.TriggerTLS, now: time.Now, diskFree: sysinfo.Disk,
 		secrets: opts.Secrets, noEditor: opts.NoEditor, service: opts.Service}
 	if s.secrets == nil {
 		s.secrets = secretstore.User

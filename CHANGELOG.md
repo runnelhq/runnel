@@ -59,6 +59,11 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   in der Entwicklung gegen den Ordner und in der Produktion gegen SFTP oder SMB. Kein Pfad führt aus dem Ordner hinaus.
   Anmeldung, Rechte und Eigenheiten eines Servers bildet der Typ nicht nach. Beispiel:
   `examples/transfer/workflows/handover.workflow.yaml`.
+- **Rechner überwachen:** `system.disk` misst den freien Platz eines Laufwerks, eines Ordners oder einer Freigabe, ohne
+  `path` den aller lokalen Laufwerke. `system.cpu` misst die Auslastung über einige Sekunden (`duration`, Standard 5 s),
+  `system.memory` den Arbeitsspeicher. `system.info` nennt Rechnername, Betriebssystem, Konto des Laufs und den letzten
+  Start. Grenzwerte prüft der Workflow. Beispiel: `examples/monitoring` prüft alle 15 Minuten und meldet nur, wenn sich
+  etwas geändert hat. Der Namensraum `system` ist jetzt reserviert, ein eigenes Plugin kann ihn nicht mehr benutzen.
 
 ### Behoben
 
