@@ -8,6 +8,7 @@ import { ConnectionTypePick } from "./ConnectionTypePick";
 import { Dialog } from "./Dialog";
 import { HelpPanel } from "./HelpPanel";
 import { ConnectionIcon } from "./Icons";
+import { FieldLabel, TextField } from "./ui/fields";
 
 /**
  * "New → Connection" (mockups S39b, E15f and E49): name and type; the types are listed by
@@ -70,21 +71,19 @@ export function NewConnectionDialog(props: {
         <p className="mt-0 mb-3 text-xs text-muted-foreground">
           A connection holds the address and sign-in of a system in one place; workflows name it with <span className="font-mono">connection:</span>.
         </p>
-        <label className="mb-1 block text-xs font-medium" htmlFor="new-connection-name">
-          Name
-        </label>
-        <input
+        <FieldLabel htmlFor="new-connection-name">Name</FieldLabel>
+        <TextField
           id="new-connection-name"
+          code
+          invalid={!!problem}
           value={name}
           onChange={(e) => {
             setName(e.target.value.trim());
             setError(null);
           }}
           onKeyDown={(e) => e.key === "Enter" && void create()}
-          aria-invalid={!!problem}
-          className="block h-7.5 w-full rounded-md border border-input bg-background px-2 font-mono text-xs focus-field"
         />
-        <div className={"mt-1 mb-3 text-2xs " + (problem ? "text-destructive" : "text-muted-foreground")}>
+        <div className={"mt-1 mb-3 text-2xs " + (problem ? "text-status-failed" : "text-muted-foreground")}>
           {problem ? `✖ ${problem}` : <>Creates <span className="font-mono">{path}</span></>}
         </div>
         <div className="mb-1 text-xs font-medium">Type</div>

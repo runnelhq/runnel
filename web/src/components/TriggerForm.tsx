@@ -1,20 +1,24 @@
-import { Switch } from "./ui/fields";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { categoryColor, type Schema } from "../catalog";
 import { useReference, type ExprContext } from "../expressions";
-import { blockLabelOf, blocksOf } from "../files";
+import { blocksOf, environmentOptions, folderHint } from "../files";
 import { useForm, useFormChange, useTriggers, type FieldChange, type RunEdit, type TriggerData, type TriggersInfo } from "../forms";
 import { useSchema, useVariables } from "../reference";
 import { graphOf, validate, type Action, type Parameter, type Problem } from "../workflow";
 import { CopyIcon, PauseIcon, TriggerIcon, TriggerTypeIcon } from "./Icons";
 import { explainTriggersOff } from "./StatusBar";
+import { FormHead, NoForm, RemovedNote } from "./FormHead";
 import { FormSection } from "./FormSection";
-import { Field, TextInput, inputClass } from "./properties/controls";
+import { Field, TextInput } from "./properties/controls";
 import { RetryFields } from "./properties/Execution";
 import { SchemaField } from "./properties/SchemaField";
 import { SecretInput } from "./SecretField";
 import { AfterFields, afterSource } from "./TriggerAfter";
 import { SignatureFields, SignatureHelp, signaturePaths } from "./TriggerSignature";
+import { Button, TextButton } from "./ui/Button";
+import { Switch } from "./ui/fields";
+import type { Option } from "./ui/options";
+import { Select } from "./ui/Select";
 
 /**
  * A trigger file as a form (mockup E20, design/mockups/e20-forms.html): the type as
@@ -56,31 +60,9 @@ export function splitTarget(value: string): ["workflow" | "pipeline", string] {
   return [value.slice(0, i) === "pipeline" ? "pipeline" : "workflow", value.slice(i + 1)];
 }
 
-/** The text of a choice: the name, and the folder as additional text. */
-export const targetLabel = (c: { name: string; folder: string }) => (c.folder ? `${c.name} · ${c.folder}/` : c.name);
-
-/** The choices grouped by kind, Workflows first. */
-export function TargetOptions(props: { choices: TargetChoice[] }) {
-  return (
-    <>
-      {(["workflow", "pipeline"] as const).map((kind) => {
-        const list = props.choices.filter((c) => c.kind === kind);
-        return (
-          list.length > 0 && (
-            <optgroup key={kind} label={kind === "workflow" ? "Workflows" : "Pipelines"}>
-              {list.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {targetLabel(c)}
-                </option>
-              ))}
-            </optgroup>
-          )
-        );
-      })}
-    </>
-  );
-}
-
+/** The choices as entries of a Select, grouped by kind, Workflows first. */
+export const targetOptions = (choices: TargetChoice[]): Option[] =>
+  choices.map((c) => ({ value: c.value, label: c.name, hint: folderHint(c.folder), group: c.kind === "workflow" ? "Workflows" : "Pipelines" }));
 
 export function TriggerForm(props: {
   path: string;
@@ -119,9 +101,7 @@ export function TriggerForm(props: {
   if (data === undefined || !schema) return <div className="flex-1" aria-busy="true" />;
   if (data === null) {
     return (
-      <div className="grid flex-1 place-items-center p-8 text-center text-xs text-muted-foreground" role="alert">
-        The trigger cannot be read as a form; change it in the YAML view.
-      </div>
+      <NoForm>The trigger cannot be read as a form; change it in the YAML view.</NoForm>
     );
   }
   const variant = schema.properties?.with?.["x-runnel-variants"]?.[data.type];
@@ -178,43 +158,20 @@ export function TriggerForm(props: {
   return (
     <div className="flex-1 overflow-auto bg-background" data-testid="trigger-form">
       <div className="mx-auto max-w-170 px-7 pt-4 pb-10">
-        <div className="mb-1 flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-md text-tiefe-0" style={{ background: categoryColor.execution }}>
-            <TriggerIcon width={20} height={20} />
-          </span>
-          <div className="min-w-0">
-            <h2 className="m-0 text-lg font-semibold">{data.name}</h2>
-            <div className="text-xs text-muted-foreground">
-              {kind?.[1] ?? data.type} · starts{" "}
-              {data.workflow || data.pipeline ? (
-                <>
-                  {data.workflow ? "workflow" : "pipeline"} <span className="font-mono">{data.workflow || data.pipeline}</span>
-                </>
-              ) : (
-                "nothing yet"
-              )}
-            </div>
-          </div>
-          <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-xs font-medium">
+        <FormHead
+          icon={<TriggerIcon width={18} height={18} />}
+          color={categoryColor.execution}
+          name={data.name}
+          kind={`Trigger · ${kind?.[1] ?? data.type}`}
+          description={data.description}
+          placeholder="What the trigger starts and why"
+          onChange={change}
+        >
+          <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium">
             <Switch label="Enabled" checked={enabled} onChange={(on) => change({ field: "enabled", value: on ? null : false })} />
             Enabled
-            <span className="font-mono text-[10px] font-normal text-muted-foreground">enabled</span>
           </label>
-        </div>
-        <label className="mb-1 ml-12 flex items-center gap-2 text-xs text-muted-foreground">
-          <input
-            aria-label="Description"
-            defaultValue={data.description ?? ""}
-            key={data.description ?? ""}
-            placeholder="What the trigger starts and why"
-            onBlur={(e) => {
-              const v = e.target.value.trim();
-              if (v !== (data.description ?? "")) change({ field: "description", value: v === "" ? null : v });
-            }}
-            className="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent py-0.5 text-xs text-muted-foreground outline-none hover:border-border focus:border-ring"
-          />
-          <span className="font-mono text-[10px]">description</span>
-        </label>
+        </FormHead>
         <ServerState path={path} type={data.type} saved={props.saved} enabled={enabled} list={triggers} source={data.type === "after" ? afterSource(data.with) : undefined} onShowRun={props.onShowRun} />
 
         <FormSection title="When" summary={data.type} reveal={at("$.type").length + problemsOf("When")}>
@@ -224,22 +181,15 @@ export function TriggerForm(props: {
             ))}
           </div>
           {removed && removed.type === data.type && (
-            <div role="status" className="mx-4 mb-2.5 flex items-center gap-2 rounded-sm bg-muted px-2 py-1.5 text-2xs text-muted-foreground">
-              ⓘ
-              <span>
-                Type changed to <b className="font-semibold text-foreground">{removed.type}</b>: <span className="font-mono">{removed.fields.join(", ")}</span> {removed.fields.length > 1 ? "were" : "was"} removed.
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  props.onText(removed.before);
-                  setRemoved(null);
-                }}
-                className="ml-auto inline-flex h-6 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium text-foreground hover:bg-muted"
-              >
-                Undo
-              </button>
-            </div>
+            <RemovedNote
+              className="mb-2.5"
+              onUndo={() => {
+                props.onText(removed.before);
+                setRemoved(null);
+              }}
+            >
+              Type changed to <b className="font-semibold text-foreground">{removed.type}</b>: <span className="font-mono">{removed.fields.join(", ")}</span> {removed.fields.length > 1 ? "were" : "was"} removed.
+            </RemovedNote>
           )}
           {data.type === "after" ? (
             <AfterFields data={data} files={props.files} problems={props.problems} triggers={triggers?.triggers ?? null} onChange={change} onOpenFile={props.onOpenFile} />
@@ -284,7 +234,7 @@ function TypeCard(props: { type: string; label: string; text: string; checked: b
       </span>
       <span className="min-w-0">
         <b className="block text-xs">{props.label}</b>
-        <span className="block text-[10px] leading-snug text-muted-foreground">{props.text}</span>
+        <span className="block text-2xs leading-snug text-muted-foreground">{props.text}</span>
       </span>
     </button>
   );
@@ -333,15 +283,15 @@ function ServerState(props: {
     );
   }
   const last = props.saved && t?.last;
-  if (!next && !last) return <div className="mb-3" />;
+  if (!next && !last) return null;
   return (
-    <div className="mb-3 ml-12 flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-muted-foreground" data-testid="trigger-state">
+    <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-muted-foreground" data-testid="trigger-state">
       {next}
       {last && (
         <span>
           Last run{" "}
           {last.error ? (
-            <span className="font-bold text-destructive" title={last.error}>
+            <span className="font-bold text-status-failed" title={last.error}>
               ✖
             </span>
           ) : last.skipped ? (
@@ -356,14 +306,9 @@ function ServerState(props: {
               {" "}
               after{" "}
               {props.onShowRun ? (
-                <button
-                  type="button"
-                  title={`Show run ${last.parent}`}
-                  onClick={() => props.onShowRun!(last.parent!)}
-                  className="cursor-pointer border-0 bg-transparent p-0 font-mono text-2xs text-primary underline underline-offset-2"
-                >
+                <TextButton mono tooltip={`Show run ${last.parent}`} onClick={() => props.onShowRun!(last.parent!)}>
                   {shortId(last.parent)}
-                </button>
+                </TextButton>
               ) : (
                 <span className="font-mono">{shortId(last.parent)}</span>
               )}
@@ -378,7 +323,7 @@ function ServerState(props: {
 /** Instead of next and last run while triggers are off in this editor (mockup E37): another server runs them. */
 function OffNote(props: { http: boolean }) {
   return (
-    <div className="mr-4 mb-3 ml-12 flex items-start gap-2.5 rounded-md border border-border bg-muted px-2.5 py-2 text-xs text-muted-foreground" data-testid="trigger-state">
+    <div className="mb-3 flex items-start gap-2.5 rounded-md border border-border bg-muted px-2.5 py-2 text-xs text-muted-foreground" data-testid="trigger-state">
       <span className="inline-flex size-4.5 shrink-0 items-center justify-center rounded-full border border-border bg-background text-foreground [&_svg]:stroke-[2.4]">
         <PauseIcon width={10} height={10} />
       </span>
@@ -388,9 +333,7 @@ function OffNote(props: { http: boolean }) {
           ? "This editor opens no listener; callers reach the server that runs the triggers, usually the Windows service."
           : "The server that runs them, usually the Windows service, starts this trigger at its times and picks up saved changes without a restart."}{" "}
         Started with <span className="font-mono text-2xs whitespace-nowrap">runnel serve --no-triggers</span> ·{" "}
-        <button type="button" onClick={explainTriggersOff} className="cursor-pointer border-0 bg-transparent p-0 text-primary underline underline-offset-2">
-          Why?
-        </button>
+        <TextButton onClick={explainTriggersOff}>Why?</TextButton>
       </span>
     </div>
   );
@@ -422,14 +365,9 @@ function Address(props: { method: string; path: string }) {
       <div className="flex items-center gap-2 rounded-md border border-border bg-muted py-1.5 pr-1.5 pl-2.5 font-mono text-xs" data-testid="trigger-address">
         <span className="font-bold text-primary">{props.method || "?"}</span>
         <span className="min-w-0 truncate">{url}</span>
-        <button
-          type="button"
-          onClick={() => void navigator.clipboard?.writeText(url)}
-          className="ml-auto inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-input bg-background px-2 font-sans text-2xs font-medium hover:bg-muted"
-        >
-          <CopyIcon width={12} height={12} />
+        <Button small icon={<CopyIcon width={12} height={12} />} className="ml-auto font-sans" onClick={() => void navigator.clipboard?.writeText(url)}>
           Copy
-        </button>
+        </Button>
       </div>
       <div className="mt-1 text-2xs text-muted-foreground">
         {http ? "The address callers use; the listener is set when the server starts (--triggers)" : "The listener of HTTP triggers is not open; the server opens it when it starts with an HTTP trigger"}
@@ -513,35 +451,34 @@ function AuthField(props: {
       <Field label="Caller signs in with" fieldKey="with.auth" required problems={props.problems.filter((p) => !own.includes(p.path ?? ""))}>
         {(f) => (
           <>
-            <select id={f.id} value={variant} onChange={(e) => choose(e.target.value as AuthVariant)} className={inputClass(f.invalid) + " cursor-pointer"}>
-              <option value="">Not set</option>
-              <option value="token">Token (Authorization: Bearer)</option>
-              {/* The short text in the list only: chosen, the field reads "Signature (HMAC)" (mockup E24). */}
-              <option value="hmac">{variant === "hmac" ? "Signature (HMAC)" : "Signature (HMAC) – the caller signs the body with a shared secret"}</option>
-              <option value="none">None – only on this computer or in a trusted network</option>
-            </select>
+            <Select
+              id={f.id}
+              labelledBy={f.labelId}
+              invalid={f.invalid}
+              value={variant}
+              options={[
+                { value: "", label: "Not set" },
+                { value: "token", label: "Token", hint: "Authorization: Bearer" },
+                { value: "hmac", label: "Signature (HMAC)", hint: "the caller signs the body with a shared secret" },
+                { value: "none", label: "None", hint: "only on this computer or in a trusted network" },
+              ]}
+              onChange={(v) => choose(v as AuthVariant)}
+            />
             {variant === "hmac" && <SignatureHelp />}
           </>
         )}
       </Field>
       {switched && switched.to === variant && (
-        <div role="status" className="mx-4 -mt-1 mb-2.5 flex items-start gap-2 rounded-sm bg-muted px-2 py-1.5 text-2xs text-muted-foreground">
-          ⓘ
-          <span>
-            Sign-in changed to <b className="font-semibold text-foreground">{authLabel[switched.to]}</b>: <span className="font-mono">{switched.from}</span> was
-            removed.{switched.to === "hmac" && " Enter the header and the settings from the documentation of the caller."}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              props.onText(switched.before);
-              setSwitched(null);
-            }}
-            className="ml-auto inline-flex h-6 shrink-0 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium text-foreground hover:bg-muted"
-          >
-            Undo
-          </button>
-        </div>
+        <RemovedNote
+          className="-mt-1 mb-2.5"
+          onUndo={() => {
+            props.onText(switched.before);
+            setSwitched(null);
+          }}
+        >
+          Sign-in changed to <b className="font-semibold text-foreground">{authLabel[switched.to]}</b>: <span className="font-mono">{switched.from}</span> was removed.
+          {switched.to === "hmac" && " Enter the header and the settings from the documentation of the caller."}
+        </RemovedNote>
       )}
       {variant === "token" && (
         <Field label="Token" fieldKey="with.auth.token" problems={props.problems.filter((p) => p.path === "$.with.auth.token")} help="The caller sends it as Authorization: Bearer; use ${secret:NAME}">
@@ -587,55 +524,48 @@ function TargetSection(props: {
         <Field label="Starts" fieldKey={kind ?? "workflow"} required problems={[...props.at("$.workflow"), ...props.at("$.pipeline")]}>
           {(f) => (
             <div className="flex gap-1.5">
-              <select
+              <Select
                 id={f.id}
+                labelledBy={f.labelId}
+                invalid={f.invalid}
                 value={value}
-                onChange={(e) => {
-                  const [k, n] = splitTarget(e.target.value);
+                placeholder="Choose a workflow or pipeline"
+                options={[...(unknown ? [{ value, label: `${name} (not found)` }] : []), ...targetOptions(choices)]}
+                onChange={(v) => {
+                  const [k, n] = splitTarget(v);
                   props.onChange({ field: k, value: n });
                 }}
-                className={inputClass(f.invalid, true) + " cursor-pointer"}
-              >
-                {!kind && <option value="">Choose a workflow or pipeline</option>}
-                {unknown && <option value={value}>{name} (not found)</option>}
-                <TargetOptions choices={choices} />
-              </select>
+              />
               {props.onOpenFile && targetFile && (
-                <button
-                  type="button"
-                  onClick={() => props.onOpenFile!(targetFile)}
-                  className="inline-flex h-7.5 shrink-0 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
-                >
-                  Open
-                </button>
+                <Button onClick={() => props.onOpenFile!(targetFile)}>Open</Button>
               )}
             </div>
           )}
         </Field>
         <Field label="Environment" fieldKey="environment" problems={props.at("$.environment")} help={vars?.defaultEnvironment ? `Empty: the default environment (${vars.defaultEnvironment})` : "Empty: the default environment"}>
           {(f) => (
-            <select id={f.id} value={data.environment ?? ""} onChange={(e) => props.onChange({ field: "environment", value: e.target.value || null })} className={inputClass(f.invalid, true) + " cursor-pointer"}>
-              <option value="">Default</option>
-              {[...new Set([...envs, ...(data.environment ? [data.environment] : [])])].map((e) => (
-                <option key={e} value={e}>
-                  {blockLabelOf("environment", e, props.files)}
-                </option>
-              ))}
-            </select>
+            <Select
+              id={f.id}
+              labelledBy={f.labelId}
+              invalid={f.invalid}
+              value={data.environment ?? ""}
+              options={[{ value: "", label: "Default" }, ...environmentOptions(envs, data.environment, props.files)]}
+              onChange={(v) => props.onChange({ field: "environment", value: v || null })}
+            />
           )}
         </Field>
       </div>
       <div className="mb-3 px-4" data-field="params">
         <div className="mb-1 flex items-baseline text-xs font-medium">
           Parameters
-          <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground">params</span>
+          <span className="ml-auto font-mono text-2xs font-normal text-muted-foreground">params</span>
         </div>
         {rows.length === 0 ? (
           <div className="text-2xs text-muted-foreground">{params === null ? "Loading the parameters of the target…" : "The target has no parameters."}</div>
         ) : (
           <table className="w-full border-collapse text-xs" aria-label="Parameters">
             <thead>
-              <tr className="text-left text-[10px] text-muted-foreground">
+              <tr className="text-left text-2xs text-muted-foreground">
                 <th className="w-40 px-1.5 pb-1 font-semibold">Parameter of the target</th>
                 <th className="px-1.5 pb-1 font-semibold">Value</th>
               </tr>
@@ -650,7 +580,7 @@ function TargetSection(props: {
                   <tr key={name} className={"border-t border-border " + (missing ? "bg-warning-soft" : "")} data-param={name}>
                     <td className="px-1.5 py-1 align-middle font-mono font-medium">
                       {name}
-                      <small className="block font-sans text-[10px] font-normal text-muted-foreground">
+                      <small className="block font-sans text-2xs font-normal text-muted-foreground">
                         {info ? [info.type ?? "string", info.required ? "required" : info.default !== undefined ? `default ${info.default}` : ""].filter(Boolean).join(" · ") : "not a parameter of the target"}
                       </small>
                     </td>
@@ -669,7 +599,7 @@ function TargetSection(props: {
                         />
                       )}
                       {problems.map((p, i) => (
-                        <div key={i} role="alert" className="mt-0.5 text-2xs text-destructive">
+                        <div key={i} role="alert" className="mt-0.5 text-2xs text-status-failed">
                           ✖ {p.message}
                         </div>
                       ))}

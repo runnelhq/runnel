@@ -56,6 +56,15 @@ export function Button({ kind = "secondary", small, icon, busy, className, child
   );
 }
 
+/** A link in a sentence that does something in the editor, e.g. opens a file. */
+export function TextButton({ mono, className, children, ...rest }: Common & { mono?: boolean }) {
+  return (
+    <button {...attributes(rest)} className={`cursor-pointer border-0 bg-transparent p-0 text-primary underline underline-offset-2 ${mono ? "font-mono text-2xs" : ""}${className ? " " + className : ""}`}>
+      {children}
+    </button>
+  );
+}
+
 const onMutedLook = "border-transparent bg-transparent text-muted-foreground enabled:hover:bg-secondary enabled:hover:text-foreground";
 
 /** 16 only on a chip, which is 20 px high itself. */

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
-import { editorText } from "./editor";
+import { choose, editorText, expectChosen } from "./editor";
 
 // After triggers in the editor (mockup design/mockups/s74d-after.html, ADR 0035): the type in
 // the form with the run it waits for, the states and the chain of runs, a cycle at its field,
@@ -75,25 +75,25 @@ const yaml = async (page: Page) => {
 
 test("shows the run it waits for, the states and the chain of runs", async ({ page }) => {
   const form = await open(page, "e2e-after-dst.trigger.yaml");
-  await expect(form).toContainText("After a run · starts workflow e2e-after-dst");
+  await expect(form).toContainText("Trigger · After a run");
   await expect(form.getByRole("radio", { name: /After a run/ })).toHaveAttribute("aria-checked", "true");
   await expect(form.getByTestId("trigger-state")).toContainText("Starts when a run of workflow e2e-after-src ends");
 
   const waitFor = form.locator('[data-field="with.workflow"]');
   await expect(waitFor.getByRole("radio", { name: "Workflow" })).toHaveAttribute("aria-checked", "true");
-  await expect(waitFor.getByRole("combobox")).toHaveValue("e2e-after-src");
+  await expectChosen(waitFor.getByRole("combobox"), "e2e-after-src");
   await expect(waitFor.getByRole("button", { name: "Open" })).toBeVisible();
 
   // The states as toggles: one more adds it to the list, none left removes status.
   const states = form.locator('[data-field="with.status"]');
-  await expect(states.getByRole("checkbox", { name: /succeeded/ })).toHaveAttribute("aria-checked", "true");
-  await expect(states.getByRole("checkbox", { name: /cancelled/ })).toHaveAttribute("aria-checked", "false");
+  await expect(states.getByRole("checkbox", { name: /succeeded/ })).toBeChecked();
+  await expect(states.getByRole("checkbox", { name: /cancelled/ })).not.toBeChecked();
   await expect(states).toContainText("None chosen: succeeded.");
   await states.getByRole("checkbox", { name: /cancelled/ }).click();
   await expect.poll(() => yaml(page)).toContain("  status: [succeeded, failed, cancelled]\n");
   for (const s of ["succeeded", "failed", "cancelled"]) {
     await states.getByRole("checkbox", { name: new RegExp(s) }).click();
-    await expect(states.getByRole("checkbox", { name: new RegExp(s) })).toHaveAttribute("aria-checked", "false");
+    await expect(states.getByRole("checkbox", { name: new RegExp(s) })).not.toBeChecked();
   }
   expect(await yaml(page)).not.toContain("status");
 
@@ -111,8 +111,8 @@ test("shows the run it waits for, the states and the chain of runs", async ({ pa
   // A pipeline instead: the kind first, then the name; the workflow goes.
   await waitFor.getByRole("radio", { name: "Pipeline" }).click();
   const pipeline = form.locator('[data-field="with.pipeline"]').getByRole("combobox");
-  await expect(pipeline).toHaveValue("");
-  await pipeline.selectOption("e2e-after");
+  await expectChosen(pipeline, "");
+  await choose(pipeline, "e2e-after");
   await expect.poll(() => yaml(page)).toContain("  pipeline: e2e-after\n");
   expect(await yaml(page)).not.toContain("  workflow: e2e-after-src");
   await expect(form.getByTestId("trigger-state")).toContainText("Starts after saving");
@@ -142,10 +142,10 @@ test("creates an after trigger with the run it waits for", async ({ page, reques
   await dialog.getByRole("textbox", { name: "Name" }).fill("e2e-after-new");
   await dialog.getByRole("radio", { name: /After a run/ }).click();
   await expect(dialog).toContainText("Starts after each run of it that succeeded");
-  await dialog.getByRole("combobox", { name: "Wait for" }).selectOption("workflow:e2e-after-src");
-  await dialog.getByRole("combobox", { name: "Starts" }).selectOption("workflow:e2e-after-dst");
+  await choose(dialog.getByRole("combobox", { name: "Wait for" }), "workflow:e2e-after-src");
+  await choose(dialog.getByRole("combobox", { name: "Starts" }), "workflow:e2e-after-dst");
   await dialog.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByTestId("trigger-form")).toContainText("After a run · starts workflow e2e-after-dst");
+  await expect(page.getByTestId("trigger-form")).toContainText("Trigger · After a run");
   const text = await (await request.get(`/api/v1/files/${created}`)).text();
   expect(text).toBe("kind: Trigger\napiVersion: runnel/v1\ntype: after\nworkflow: e2e-after-dst\nenabled: false\nwith:\n  workflow: e2e-after-src\n");
 });
@@ -167,7 +167,7 @@ test("links the runs of an after trigger both ways", async ({ page, request }) =
   const state = form.getByTestId("trigger-state");
   await expect(state).toContainText("Last run ✔");
   const parent = state.getByRole("button", { name: /…/ });
-  const title = (await parent.getAttribute("title"))!;
+  const title = (await parent.getAttribute("data-tip"))!;
   await parent.click();
   const details = page.getByTestId("run-details");
   await expect(details.locator("dd").first()).toHaveText(title.replace("Show run ", ""));

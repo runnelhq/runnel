@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
-import { editorText } from "./editor";
+import { choose, editorText, expectChosen, optionsOf } from "./editor";
 
 // A connection per environment (E57b, mockup design/mockups/e57b-connection-variable.html):
 // the list offers variables, the lines below show what they are in each environment.
@@ -60,14 +60,13 @@ const yaml = (page: Page) => page.getByRole("button", { name: "YAML", exact: tru
 test("a variable is chosen from the list and shows its connection per environment", async ({ page }) => {
   await openStep(page);
   const choice = field(page).getByRole("combobox");
-  await expect(choice).toHaveValue("partner-ftp");
-  await expect(choice.locator("optgroup")).toHaveCount(2);
-  await expect(choice.locator('optgroup[label="Per environment"] option')).toHaveText(["${PARTNER} (ftps, smb)"]);
+  await expectChosen(choice, "partner-ftp");
+  expect(await optionsOf(choice)).toContain("${PARTNER} ftps, smb");
   await expect(lines(page)).toHaveCount(0);
-  await choice.selectOption("${PARTNER}");
+  await choose(choice, "${PARTNER}");
   await expect(lines(page)).toHaveText([/dev\s*partner-ftp\s*ftps/, /prod\s*partner-smb\s*smb/]);
-  await expect(choice).toHaveValue("${PARTNER}");
-  await expect(choice.locator("option:checked")).toHaveText("${PARTNER}");
+  await expectChosen(choice, "${PARTNER}");
+  await expect(choice).toHaveText("${PARTNER}");
   await yaml(page);
   await expect.poll(() => editorText(page)).toContain("connection: ${PARTNER}");
   // A click on a line opens the environment at the variable.
@@ -92,20 +91,20 @@ test("a problem stands at the line of its environment", async ({ page }) => {
 test("other values are text, with the way back to the list", async ({ page }) => {
   await openStep(page);
   const choice = field(page).getByRole("combobox");
-  await choice.selectOption({ label: "Variable or expression…" });
+  await choose(choice, ":text");
   const text = field(page).locator(".cm-content");
   await expect(text).toBeFocused();
   // Nothing typed: the connection stays.
   await field(page).getByRole("button", { name: "Choose from list" }).click();
-  await expect(choice).toHaveValue("partner-ftp");
-  await choice.selectOption({ label: "Variable or expression…" });
+  await expectChosen(choice, "partner-ftp");
+  await choose(choice, ":text");
   await expect(text).toBeFocused();
   await page.keyboard.insertText("{{ params.TARGET }}");
   await expect(field(page)).toContainText("⚠ The connection is only known when the run starts; it is checked then");
   await expect(lines(page)).toHaveCount(0);
   await field(page).getByRole("button", { name: "Choose from list" }).click();
-  await expect(choice).toHaveValue("{{ params.TARGET }}");
-  await choice.selectOption("partner-smb");
+  await expectChosen(choice, "{{ params.TARGET }}");
+  await choose(choice, "partner-smb");
   await yaml(page);
   await expect.poll(() => editorText(page)).toContain("connection: partner-smb");
 });

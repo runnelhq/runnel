@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
-import { editorText, fillCode } from "./editor";
+import { choose, editorText, expectChosen, fillCode } from "./editor";
 
 // Mail triggers in the editor (S102b, ADR 0037): the type in the form with its fields, retry
 // and moveTo, problems at their field, the type among the others and "New → Trigger". The
@@ -57,9 +57,9 @@ const yaml = async (page: Page) => {
 
 test("shows and changes a mail trigger", async ({ page }) => {
   const form = await open(page);
-  await expect(form).toContainText("Mailbox · starts workflow e2e-mail-target");
+  await expect(form).toContainText("Trigger · Mailbox");
   await expect(form.getByRole("radio", { name: /^Mailbox/ })).toHaveAttribute("aria-checked", "true");
-  await expect(form.locator('[data-field="with.connection"]').getByRole("combobox")).toHaveValue("e2e-box");
+  await expectChosen(form.locator('[data-field="with.connection"]').getByRole("combobox"), "e2e-box");
   await expect(form.locator('[data-field="params"]')).toContainText("In a mail trigger {{ … }} may use trigger.mail, the new mail");
   await expect(page.getByRole("group", { name: "trigger.mail in params" })).toContainText("The new mail; nil with Run of the trigger");
 
@@ -85,10 +85,10 @@ test("shows and changes a mail trigger", async ({ page }) => {
   const after = form.locator('[data-field="with.after"]').getByRole("combobox");
   const moveTo = form.locator('[data-field="with.moveTo"]');
   await expect(moveTo).toBeVisible();
-  await after.selectOption("read");
+  await choose(after, "read");
   await expect(moveTo).toHaveCount(0);
   expect(await yaml(page)).not.toContain("moveTo");
-  await after.selectOption("");
+  await choose(after, "");
   await expect(moveTo.getByRole("alert")).toContainText('missing required field "moveTo"');
 });
 
@@ -112,11 +112,11 @@ test("creates a mail trigger for a mailbox", async ({ page, request }) => {
   const dialog = page.getByRole("dialog", { name: "New trigger" });
   await dialog.getByRole("textbox", { name: "Name" }).fill("e2e-mail-new");
   await dialog.getByRole("radio", { name: /^Mailbox/ }).click();
-  await expect(dialog.getByRole("combobox", { name: "Connection" })).toHaveValue("e2e-box");
+  await expectChosen(dialog.getByRole("combobox", { name: "Connection" }), "e2e-box");
   await expect(dialog).toContainText("Moves mails to INBOX/Done after a successful run");
-  await dialog.getByRole("combobox", { name: "Starts" }).selectOption("workflow:e2e-mail-target");
+  await choose(dialog.getByRole("combobox", { name: "Starts" }), "workflow:e2e-mail-target");
   await dialog.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByTestId("trigger-form")).toContainText("Mailbox · starts workflow e2e-mail-target");
+  await expect(page.getByTestId("trigger-form")).toContainText("Trigger · Mailbox");
   const t = await (await request.get(`/api/v1/files/${created}`)).text();
   expect(t).toBe("kind: Trigger\napiVersion: runnel/v1\ntype: mail\nworkflow: e2e-mail-target\nenabled: false\nwith:\n  connection: e2e-box\n  moveTo: INBOX/Done\n");
 });

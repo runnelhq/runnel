@@ -251,6 +251,9 @@ export const SearchIcon = (p: P) => (
   </Icon>
 );
 
+/** The help of a type (mockup E55). */
+export const HelpIcon = (p: P) => <Icon {...p}><path d="M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.7M12 16.6v.1" /></Icon>;
+
 /** Trigger files (mockup E11): a stopwatch. */
 export const TriggerIcon = (p: P) => (
   <Icon {...p}>

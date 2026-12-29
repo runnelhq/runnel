@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { editorText, fillCode } from "./editor";
+import { choose, expectChosen, editorText, fillCode } from "./editor";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
 
@@ -51,8 +51,8 @@ test("shows the properties of the selected action", async ({ page }) => {
   await expect(panel(page)).toContainText("Writes a message to the run log");
   await expect(field(page, "with.message").getByRole("textbox")).toHaveText("Both branches are done");
   await expect(field(page, "with.message")).toContainText("*"); // required
-  await expect(field(page, "with.level").getByRole("combobox")).toHaveValue("");
-  await expect(field(page, "with.level").getByRole("combobox").locator("option").first()).toHaveText("info (default)");
+  await expectChosen(field(page, "with.level").getByRole("combobox"), "");
+  await expect(field(page, "with.level").getByRole("combobox")).toHaveText("info (default)");
   await expect(panel(page).getByRole("group", { name: "Join" })).toBeEnabled(); // two incoming links
 
   await select(page, "fetch-b");
@@ -112,10 +112,10 @@ test("changes the configuration; typing in one field is one undo step", async ({
 
   // Select from the enum; "info (default)" removes the field again.
   await select(page, "combine");
-  await field(page, "with.level").getByRole("combobox").selectOption("error");
+  await choose(field(page, "with.level").getByRole("combobox"), "error");
   await expect.poll(() => yaml(page)).toContain("      message: Both branches are done\n      level: error\n");
   await select(page, "combine");
-  await field(page, "with.level").getByRole("combobox").selectOption("");
+  await choose(field(page, "with.level").getByRole("combobox"), "");
   await expect.poll(() => yaml(page)).toContain("      message: Both branches are done\n  - id: report-error\n");
 });
 

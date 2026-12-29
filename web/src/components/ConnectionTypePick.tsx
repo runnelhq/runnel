@@ -5,6 +5,7 @@ import { ConnectionTile } from "./HelpPanel";
 import { CodeText } from "./help/parts";
 import { ArrowLeftIcon, LockIcon, PlugIcon, SearchIcon } from "./Icons";
 import { keyHint } from "../shortcuts";
+import { Button } from "./ui/Button";
 
 /** The groups of New → Connection in their order (mockup E49); types of plugins come last. */
 const groupLabels: [string, string][] = [
@@ -121,7 +122,7 @@ export function ConnectionTypePick(props: {
 /** A small chip in a row or beside a field. */
 function Chip(props: { title?: string; children: ReactNode }) {
   return (
-    <span title={props.title} className="inline-flex h-4.5 shrink-0 items-center gap-0.75 rounded-full bg-secondary px-1.5 font-sans text-[10px] font-semibold text-secondary-foreground">
+    <span title={props.title} className="inline-flex h-4.5 shrink-0 items-center gap-0.75 rounded-full bg-secondary px-1.5 font-sans text-2xs font-semibold text-secondary-foreground">
       {props.children}
     </span>
   );
@@ -188,15 +189,9 @@ function TypeDetails(props: { c: ConnectionType; fields: { key: string; value: s
             {c.plugin && ` · plugin ${c.plugin}${version ? ` ${version}` : ""}`}
           </div>
         </div>
-        <button
-          type="button"
-          aria-label={`Help for ${c.label}`}
-          title={`Help for ${c.label} (${keyHint("help")})`}
-          onClick={props.onHelp}
-          className="ml-auto inline-flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
-        >
-          Help <kbd className="font-mono text-[10px] opacity-75">F1</kbd>
-        </button>
+        <Button small aria-label={`Help for ${c.label}`} tooltip={`Help for ${c.label}`} keys={keyHint("help")} onClick={props.onHelp} className="ml-auto">
+          Help <kbd className="font-mono text-2xs opacity-75">F1</kbd>
+        </Button>
       </div>
       <div className="mt-2.5 mb-3.5 text-xs">{c.description}</div>
       {props.fields.length > 0 && (

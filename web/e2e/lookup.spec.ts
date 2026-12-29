@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
+import { choose, optionsOf } from "./editor";
 
 // Info links and Stream Lookup in the editor (mockup design/mockups/s23b-info-link.html,
 // states canvas, link, run and problems). Against the server on a temporary copy of
@@ -137,9 +138,9 @@ links:
 `;
   await open(page, request, join.replace("id: join", "id: lookup").replaceAll("to: join", "to: lookup"));
   await page.getByTestId("node-lookup").click();
-  const right = panel(page).locator('[data-field="with.right"] select');
-  await expect(right.locator("option")).toHaveText(["Not set", "orders", "customers"]);
-  await right.selectOption("customers");
+  const right = panel(page).locator('[data-field="with.right"]').getByRole("combobox");
+  expect(await optionsOf(right)).toEqual(["Not set", "orders", "customers"]);
+  await choose(right, "customers");
   await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect(page.locator(".cm-content")).toContainText("right: customers");
 });

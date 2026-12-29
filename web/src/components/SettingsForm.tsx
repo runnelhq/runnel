@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { categoryColor } from "../catalog";
-import { blockLabelOf, useProjectFiles, type Block } from "../files";
+import { environmentOptions, useProjectFiles, type Block } from "../files";
 import { useForm, useFormChange, type FieldChange, type RunEdit, type SettingsData } from "../forms";
 import { missingIn, useSecrets, useVariables, type VariableInfo } from "../reference";
 import type { Problem } from "../workflow";
 import { LinesIcon, PlusIcon, ProjectIcon, TrashIcon } from "./Icons";
+import { FormHead, NoForm } from "./FormHead";
 import { FormSection } from "./FormSection";
-import { Field, TextInput, inputClass } from "./properties/controls";
+import { Field, TextInput } from "./properties/controls";
 import { OnErrorField } from "./properties/FileProperties";
 import { JoinSymbol, joinModes } from "../join";
 import { SecretsBadges, SecretsOverview, SecretsReadOnly } from "./SecretsOverview";
 import { validNames } from "../rules";
+import { Button, IconButton } from "./ui/Button";
+import { TextField } from "./ui/fields";
+import type { Option } from "./ui/options";
+import { Select } from "./ui/Select";
 
 /**
  * An environment or project.yaml as a form (mockup E20, states "environment" and
@@ -23,18 +28,18 @@ import { validNames } from "../rules";
 const under = (problems: Problem[], ...paths: string[]) => problems.filter((x) => paths.some((p) => x.path === p || x.path?.startsWith(p + "."))).length;
 
 /** The secret stores that can be set, with what they mean (ADR 0022); shared follows with S39e (R5a). */
-const stores: [string, string][] = [
-  ["env", "env – environment variables of the computer"],
-  ["inline", "inline – secrets: in this file, plain text"],
-  ["local", "local – local secret store of the computer (runnel secret set)"],
+const stores: Option[] = [
+  { value: "env", label: "env", hint: "environment variables of the computer" },
+  { value: "inline", label: "inline", hint: "secrets: in this file, plain text" },
+  { value: "local", label: "local", hint: "local secret store of the computer (runnel secret set)" },
 ];
 
 /** The choices of settings.defaultJoin with symbol and short text, and a sentence for each mode (mockup E26). */
-const joinChoices: [string, string][] = [
-  ["all", "∧ all – every incoming link decided"],
-  ["allSucceeded", "∧✔ allSucceeded – every incoming link followed, else skipped"],
-  ["first", "∨ first – the first link that arrives"],
-  ["each", "⇉ each – once for each link"],
+const joinChoices: Option[] = [
+  { value: "all", label: "∧ all", hint: "every incoming link decided" },
+  { value: "allSucceeded", label: "∧✔ allSucceeded", hint: "every incoming link followed, else skipped" },
+  { value: "first", label: "∨ first", hint: "the first link that arrives" },
+  { value: "each", label: "⇉ each", hint: "once for each link" },
 ];
 const joinExplained: Record<string, string> = {
   all: "Waits until every incoming link is decided; starts if at least one was followed.",
@@ -70,9 +75,7 @@ export function SettingsForm(props: {
   if (data === undefined) return <div className="flex-1" aria-busy="true" />;
   if (data === null) {
     return (
-      <div className="grid flex-1 place-items-center p-8 text-center text-xs text-muted-foreground" role="alert">
-        The {kind === "project" ? "project file" : "environment"} cannot be read as a form; change it in the YAML view.
-      </div>
+      <NoForm>The {kind === "project" ? "project file" : "environment"} cannot be read as a form; change it in the YAML view.</NoForm>
     );
   }
   const env = kind === "environment" ? data.name : null;
@@ -82,7 +85,29 @@ export function SettingsForm(props: {
   return (
     <div className="flex-1 overflow-auto bg-background" data-testid="settings-form">
       <div className="mx-auto max-w-170 px-7 pt-4 pb-10">
-        <SettingsHead data={data} env={env} defaultEnvironment={vars?.defaultEnvironment} projectDir={props.projectDir} onChange={change} />
+        <FormHead
+          icon={env ? <LinesIcon width={18} height={18} /> : <ProjectIcon width={18} height={18} />}
+          color={categoryColor[env ? "general" : "flow"]}
+          name={data.name}
+          kind={
+            env ? (
+              `Environment${vars?.defaultEnvironment === env ? " · the default environment" : ""}`
+            ) : (
+              <>
+                Project
+                {props.projectDir && (
+                  <>
+                    {" "}
+                    · <span className="font-mono">{props.projectDir}</span>
+                  </>
+                )}
+              </>
+            )
+          }
+          description={data.description}
+          placeholder={env ? "What the environment is for, e.g. the production server" : "What the project does"}
+          onChange={change}
+        />
 
         <FormSection title={env ? "Environment" : "Project"} reveal={under(props.problems, "$.name", "$.defaultEnvironment", "$.settings.onError")}>
           {env ? (
@@ -110,14 +135,14 @@ export function SettingsForm(props: {
             help={env ? `Where \${secret:NAME} is read from with ${env}; empty: that of project.yaml` : "For all environments that set none; empty: the local secret store (runnel secret set)"}
           >
             {(f) => (
-              <select id={f.id} value={data.secretStore ?? ""} onChange={(e) => void change({ field: "secretStore", value: e.target.value || null })} className={inputClass(f.invalid) + " cursor-pointer"}>
-                <option value="">{env ? "As in project.yaml" : "Not set (local)"}</option>
-                {stores.map(([v, label]) => (
-                  <option key={v} value={v}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+              <Select
+                id={f.id}
+                labelledBy={f.labelId}
+                invalid={f.invalid}
+                value={data.secretStore ?? ""}
+                options={[{ value: "", label: env ? "As in project.yaml" : "Not set (local)" }, ...stores]}
+                onChange={(v) => void change({ field: "secretStore", value: v || null })}
+              />
             )}
           </Field>
           {(data.secrets.length > 0 || data.secretStore === "inline") && <InlineSecrets data={data} file={env ? "this environment" : "project.yaml"} onChange={change} />}
@@ -141,50 +166,6 @@ export function SettingsForm(props: {
   );
 }
 
-/** The head of the form: icon, name, what the file is and its description. */
-function SettingsHead(props: { data: SettingsData; env: string | null; defaultEnvironment?: string; projectDir?: string | null; onChange: (c: FieldChange) => Promise<void> }) {
-  const { data, env } = props;
-  const change = props.onChange;
-  return (
-    <>
-      <div className="mb-1 flex items-center gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-md text-tiefe-0" style={{ background: categoryColor[env ? "general" : "flow"] }}>
-          {env ? <LinesIcon width={20} height={20} /> : <ProjectIcon width={20} height={20} />}
-        </span>
-        <div className="min-w-0">
-          <h2 className="m-0 text-lg font-semibold">{data.name}</h2>
-          <div className="truncate text-xs text-muted-foreground">
-            {env ? (
-              <>
-                Environment · the values of a run with <span className="font-mono">{env}</span>
-                {props.defaultEnvironment === env && " · the default environment"}
-              </>
-            ) : (
-              <>
-                Project{props.projectDir && <> · <span className="font-mono">{props.projectDir}</span></>}
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-      <label className="mb-3 ml-12 flex items-center gap-2 text-xs text-muted-foreground">
-        <input
-          aria-label="Description"
-          defaultValue={data.description ?? ""}
-          key={data.description ?? ""}
-          placeholder={env ? "What the environment is for, e.g. the production server" : "What the project does"}
-          onBlur={(e) => {
-            const v = e.target.value.trim();
-            if (v !== (data.description ?? "")) void change({ field: "description", value: v === "" ? null : v });
-          }}
-          className="min-w-0 flex-1 border-0 border-b border-transparent bg-transparent py-0.5 text-xs text-muted-foreground outline-none hover:border-border focus:border-ring"
-        />
-        <span className="font-mono text-[10px]">description</span>
-      </label>
-    </>
-  );
-}
-
 /** The fields of project.yaml at the top: name, default environment and settings.onError (S72b). */
 function ProjectFields(props: { data: SettingsData; environments: string[]; workflows: Block[]; problems: Problem[]; onChange: (c: FieldChange) => Promise<void> }) {
   const { data } = props;
@@ -198,19 +179,14 @@ function ProjectFields(props: { data: SettingsData; environments: string[]; work
       </Field>
       <Field label="Default environment" fieldKey="defaultEnvironment" problems={at("$.defaultEnvironment")} help="Used when a run names none">
         {(f) => (
-          <select
+          <Select
             id={f.id}
+            labelledBy={f.labelId}
+            invalid={f.invalid}
             value={data.defaultEnvironment ?? ""}
-            onChange={(e) => void change({ field: "defaultEnvironment", value: e.target.value || null })}
-            className={inputClass(f.invalid, true) + " cursor-pointer"}
-          >
-            <option value="">None</option>
-            {[...new Set([...(props.environments), ...(data.defaultEnvironment ? [data.defaultEnvironment] : [])])].map((e) => (
-              <option key={e} value={e}>
-                {blockLabelOf("environment", e, files)}
-              </option>
-            ))}
-          </select>
+            options={[{ value: "", label: "None" }, ...environmentOptions(props.environments, data.defaultEnvironment, files)]}
+            onChange={(v) => void change({ field: "defaultEnvironment", value: v || null })}
+          />
         )}
       </Field>
       <OnErrorField
@@ -234,23 +210,14 @@ function ProjectDefaults(props: { data: SettingsData; problems: Problem[]; onCha
       <Field label="Join of all workflows" fieldKey="settings.defaultJoin" problems={at("$.settings.defaultJoin")}>
         {(f) => (
           <>
-            <select
+            <Select
               id={f.id}
+              labelledBy={f.labelId}
+              invalid={f.invalid}
               value={String(data.settings?.defaultJoin ?? "")}
-              onChange={(e) => void change({ field: "settings.defaultJoin", value: e.target.value || null })}
-              className={inputClass(f.invalid) + " cursor-pointer"}
-            >
-              <option value="">Not set (all)</option>
-              {joinChoices.map(([v, text]) => (
-                <option key={v} value={v}>
-                  {text}
-                </option>
-              ))}
-              {/* A value the choices do not know shows as is and stays. */}
-              {!["", ...joinModes].includes(String(data.settings?.defaultJoin ?? "")) && (
-                <option value={String(data.settings?.defaultJoin)}>{String(data.settings?.defaultJoin)}</option>
-              )}
-            </select>
+              options={[{ value: "", label: "Not set (all)" }, ...joinChoices]}
+              onChange={(v) => void change({ field: "settings.defaultJoin", value: v || null })}
+            />
             <div className="mt-1 text-2xs text-muted-foreground">When an action with several incoming links starts, if it sets no join</div>
             {/* The four modes, one sentence each (mockup E26, state project). */}
             <div className="mt-1.5 rounded-md bg-muted px-2.5 py-2 text-2xs text-muted-foreground">
@@ -330,12 +297,19 @@ function HistorySection(props: { data: SettingsData; problems: Problem[]; onChan
     <FormSection title="Run history" defaultOpen={stored !== undefined} summary="settings.history" reveal={under(props.problems, "$.settings.history")}>
       <Field label="Runs of runnel run" fieldKey="settings.history.cli" problems={at("$.settings.history.cli")} help="Which runs started on the command line are kept; --history overrides it">
         {(f) => (
-          <select id={f.id} value={h.cli ?? ""} onChange={(e) => set("cli", e.target.value || undefined)} className={inputClass(f.invalid) + " cursor-pointer"}>
-            <option value="">Not set (all)</option>
-            <option value="all">all – every run</option>
-            <option value="errors">errors – only failed runs</option>
-            <option value="none">none – no runs</option>
-          </select>
+          <Select
+            id={f.id}
+            labelledBy={f.labelId}
+            invalid={f.invalid}
+            value={h.cli ?? ""}
+            options={[
+              { value: "", label: "Not set (all)" },
+              { value: "all", label: "all", hint: "every run" },
+              { value: "errors", label: "errors", hint: "only failed runs" },
+              { value: "none", label: "none", hint: "no runs" },
+            ]}
+            onChange={(v) => set("cli", v || undefined)}
+          />
         )}
       </Field>
       <Field label="Keep for days" fieldKey="settings.history.keepDays" problems={at("$.settings.history.keepDays")} help="Ended runs older than this are removed; empty: 30">
@@ -380,7 +354,7 @@ function Variables(props: {
         {names.length + missing.length > 0 && (
           <table className="mb-1.5 w-full border-collapse text-xs" aria-label="Variables">
             <thead>
-              <tr className="text-left text-[10px] text-muted-foreground">
+              <tr className="text-left text-2xs text-muted-foreground">
                 <th className="w-37.5 px-1.5 pb-1 font-semibold">Name</th>
                 <th className="px-1.5 pb-1 font-semibold">{env ? `Value in ${env}` : "Value"}</th>
                 <th className="w-42.5 px-1.5 pb-1 font-semibold">{env ? "project.yaml" : "Overridden in"}</th>
@@ -396,12 +370,12 @@ function Variables(props: {
                   <tr key={n} className="border-t border-border" data-variable={n}>
                     <td className="px-1.5 py-1 font-mono font-medium">
                       {n}
-                      <small className="block font-sans text-[10px] font-normal text-muted-foreground">{uses(v)}</small>
+                      <small className="block font-sans text-2xs font-normal text-muted-foreground">{uses(v)}</small>
                     </td>
                     <td className="px-1.5 py-1">
                       <TextInput id={`variable-${n}`} name={n} invalid={problems.length > 0} mono value={String(data.variables[n] ?? "")} onCommit={(value) => void props.onChange({ field: `variables.${n}`, value })} />
                       {problems.map((p, i) => (
-                        <div key={i} role="alert" className="mt-0.5 text-2xs text-destructive">
+                        <div key={i} role="alert" className="mt-0.5 text-2xs text-status-failed">
                           ✖ {p.message}
                         </div>
                       ))}
@@ -422,15 +396,9 @@ function Variables(props: {
                       )}
                     </td>
                     <td className="px-1.5 py-1 text-right">
-                      <button
-                        type="button"
-                        aria-label={`Remove ${n}`}
-                        title={`Remove ${n}`}
-                        onClick={() => void props.onChange({ field: `variables.${n}`, value: null })}
-                        className="inline-grid size-6 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
-                      >
+                      <IconButton label={`Remove ${n}`} onClick={() => void props.onChange({ field: `variables.${n}`, value: null })}>
                         <TrashIcon width={13} height={13} />
-                      </button>
+                      </IconButton>
                     </td>
                   </tr>
                 );
@@ -439,17 +407,12 @@ function Variables(props: {
                 <tr key={v.name} className="border-t border-border bg-warning-soft" data-variable={v.name}>
                   <td className="px-1.5 py-1 font-mono font-medium text-warning">
                     {v.name}
-                    <small className="block font-sans text-[10px] font-normal text-muted-foreground">{uses(v)} · not set</small>
+                    <small className="block font-sans text-2xs font-normal text-muted-foreground">{uses(v)} · not set</small>
                   </td>
                   <td className="px-1.5 py-1" colSpan={3}>
-                    <button
-                      type="button"
-                      onClick={() => void props.onChange({ field: `variables.${v.name}`, value: "" })}
-                      className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
-                    >
-                      <PlusIcon width={12} height={12} />
+                    <Button small icon={<PlusIcon width={12} height={12} />} onClick={() => void props.onChange({ field: `variables.${v.name}`, value: "" })}>
                       {env ? `Set for ${env}` : "Set in project.yaml"}
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               ))}
@@ -457,14 +420,15 @@ function Variables(props: {
           </table>
         )}
         {adding === null ? (
-          <button type="button" onClick={() => setAdding("")} className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent py-1 text-xs font-medium text-primary">
-            <PlusIcon width={13} height={13} />
+          <Button kind="link" icon={<PlusIcon width={13} height={13} />} onClick={() => setAdding("")}>
             Add variable
-          </button>
+          </Button>
         ) : (
           <div className="flex items-center gap-2">
-            <input
+            <TextField
               autoFocus
+              code
+              invalid={!!addProblem}
               aria-label="Name of the new variable"
               value={adding}
               placeholder="NAME"
@@ -473,13 +437,12 @@ function Variables(props: {
                 if (e.key === "Enter") add();
                 if (e.key === "Escape") setAdding(null);
               }}
-              aria-invalid={!!addProblem}
-              className={inputClass(!!addProblem, true) + " max-w-55"}
+              className="max-w-55"
             />
-            <button type="button" disabled={!addName || !!addProblem} onClick={add} className="inline-flex h-7.5 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-default disabled:opacity-50">
+            <Button disabled={!addName || !!addProblem} onClick={add}>
               Add
-            </button>
-            {addProblem && <span className="text-2xs text-destructive">✖ {addProblem}</span>}
+            </Button>
+            {addProblem && <span className="text-2xs text-status-failed">✖ {addProblem}</span>}
           </div>
         )}
         {inherited.length > 0 && (
@@ -493,7 +456,7 @@ function Variables(props: {
 }
 
 function Tag(props: { children: React.ReactNode }) {
-  return <span className="mr-1 inline-flex h-4.5 items-center rounded-full bg-expression-soft px-1.5 font-sans text-[10px] font-semibold text-expression">{props.children}</span>;
+  return <span className="mr-1 inline-flex h-4.5 items-center rounded-full bg-expression-soft px-1.5 font-sans text-2xs font-semibold text-expression">{props.children}</span>;
 }
 
 /** The secrets of secretStore: inline – names only, values are never shown (mockup E20). */
@@ -504,7 +467,7 @@ function InlineSecrets(props: { data: SettingsData; file: string; onChange: (c: 
     <div className="mb-3 px-4" data-field="secrets">
       <div className="mb-1 flex items-baseline text-xs font-medium">
         Secrets in {props.file}
-        <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground">secrets</span>
+        <span className="ml-auto font-mono text-2xs font-normal text-muted-foreground">secrets</span>
       </div>
       {props.data.secrets.length > 0 && (
         <table className="mb-1.5 w-full border-collapse text-xs" aria-label="Secrets">
@@ -514,18 +477,13 @@ function InlineSecrets(props: { data: SettingsData; file: string; onChange: (c: 
                 <td className="w-37.5 px-1.5 py-1 font-mono font-medium">{n}</td>
                 <td className="px-1.5 py-1">
                   <div className="flex h-6.5 items-center rounded-md border border-input bg-muted px-2 font-mono text-xs text-muted-foreground">
-                    ••••••••<span className="ml-auto font-sans text-[10px]">hidden in the form</span>
+                    ••••••••<span className="ml-auto font-sans text-2xs">hidden in the form</span>
                   </div>
                 </td>
                 <td className="w-7 px-1.5 py-1 text-right">
-                  <button
-                    type="button"
-                    aria-label={`Remove secret ${n}`}
-                    onClick={() => void props.onChange({ field: `secrets.${n}`, value: null })}
-                    className="inline-grid size-6 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
-                  >
+                  <IconButton label={`Remove secret ${n}`} onClick={() => void props.onChange({ field: `secrets.${n}`, value: null })}>
                     <TrashIcon width={13} height={13} />
-                  </button>
+                  </IconButton>
                 </td>
               </tr>
             ))}
@@ -533,7 +491,7 @@ function InlineSecrets(props: { data: SettingsData; file: string; onChange: (c: 
         </table>
       )}
       {props.data.secrets.length > 0 && (
-        <div role="note" className="mb-1.5 flex gap-1.5 rounded-sm bg-danger-soft px-2 py-1.5 text-2xs text-destructive">
+        <div role="note" className="mb-1.5 flex gap-1.5 rounded-sm bg-danger-soft px-2 py-1.5 text-2xs text-status-failed">
           ⚠
           <span>
             <b className="font-semibold text-foreground">Plain text in {props.file}.</b> The values are in the file and in Git; use them only for development. The form shows names only.
@@ -541,30 +499,24 @@ function InlineSecrets(props: { data: SettingsData; file: string; onChange: (c: 
         </div>
       )}
       {adding === null ? (
-        <button type="button" onClick={() => setAdding({ name: "", value: "" })} className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent py-1 text-xs font-medium text-primary">
-          <PlusIcon width={13} height={13} />
+        <Button kind="link" icon={<PlusIcon width={13} height={13} />} onClick={() => setAdding({ name: "", value: "" })}>
           Add secret
-        </button>
+        </Button>
       ) : (
         <div className="flex items-center gap-2">
-          <input autoFocus aria-label="Name of the new secret" placeholder="name" value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value.trim() })} className={inputClass(false, true) + " max-w-45"} />
-          <input
+          <TextField autoFocus code aria-label="Name of the new secret" placeholder="name" value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value.trim() })} className="max-w-45" />
+          <TextField
+            code
             type="password"
             autoComplete="off"
             aria-label="Value of the new secret"
             placeholder="value"
             value={adding.value}
             onChange={(e) => setAdding({ ...adding, value: e.target.value })}
-            className={inputClass(false, true)}
           />
-          <button
-            type="button"
-            disabled={!valid}
-            onClick={() => void props.onChange({ field: `secrets.${adding.name}`, value: adding.value }).then(() => setAdding(null))}
-            className="inline-flex h-7.5 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-default disabled:opacity-50"
-          >
+          <Button disabled={!valid} onClick={() => void props.onChange({ field: `secrets.${adding.name}`, value: adding.value }).then(() => setAdding(null))}>
             Add
-          </button>
+          </Button>
         </div>
       )}
     </div>

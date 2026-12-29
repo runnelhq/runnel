@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { CheckIcon, ChevronIcon, SearchIcon } from "../Icons";
 import { fieldClass, type FieldSize } from "./fields";
 import { matching, moveTo, searchFrom, typedTo, type Option } from "./options";
@@ -136,19 +136,24 @@ export function Select(props: {
   const closeNow = useEffectEvent(close);
   useEffect(() => {
     if (!open) return;
+    const top = trigger.current?.getBoundingClientRect().top;
     const beside = (e: Event) => {
       const t = e.target;
       if (t instanceof Node && (popup.current?.contains(t) || (e.type === "pointerdown" && trigger.current?.contains(t)))) return;
       closeNow();
     };
+    // The event of a scroll before the click comes late: only a field that moved leaves its list.
+    const scrolled = (e: Event) => {
+      if (trigger.current?.getBoundingClientRect().top !== top) beside(e);
+    };
     const away = () => closeNow();
     document.addEventListener("pointerdown", beside, true);
-    document.addEventListener("scroll", beside, true);
+    document.addEventListener("scroll", scrolled, true);
     window.addEventListener("resize", away);
     window.addEventListener("blur", away);
     return () => {
       document.removeEventListener("pointerdown", beside, true);
-      document.removeEventListener("scroll", beside, true);
+      document.removeEventListener("scroll", scrolled, true);
       window.removeEventListener("resize", away);
       window.removeEventListener("blur", away);
     };
@@ -203,23 +208,30 @@ export function Select(props: {
           )}
           <div id={listId} role="listbox" aria-label={props.label} aria-labelledby={props.labelledBy} className="min-h-0 overflow-y-auto">
             {shown.map((o, i) => (
-              <div
-                key={o.value}
-                id={`${listId}-${i}`}
-                role="option"
-                aria-selected={o.value === value}
-                aria-disabled={o.disabled || undefined}
-                data-active={i === active}
-                data-value={o.value}
-                onPointerMove={() => !o.disabled && i !== active && setActive(i)}
-                onMouseDown={(e) => e.preventDefault()} // the focus stays where it is
-                onClick={() => take(o)}
-                className="flex min-h-7.5 cursor-pointer items-center gap-2 rounded-sm px-2 aria-disabled:cursor-default aria-disabled:opacity-50 data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
-              >
-                <span className="grid w-3.5 shrink-0 place-items-center">{o.value === value && <CheckIcon width={14} height={14} />}</span>
-                <span className="min-w-0 truncate">{o.label}</span>
-                {o.hint && <span className="ml-auto shrink-0 pl-3 text-2xs text-muted-foreground">{o.hint}</span>}
-              </div>
+              <Fragment key={o.value}>
+                {!o.group && shown[i - 1]?.group && <hr className="my-1 border-0 border-t border-border" />}
+                {o.group && o.group !== shown[i - 1]?.group && (
+                  <div aria-hidden="true" className="px-2 pt-1.5 pb-0.5 text-2xs font-semibold text-muted-foreground">
+                    {o.group}
+                  </div>
+                )}
+                <div
+                  id={`${listId}-${i}`}
+                  role="option"
+                  aria-selected={o.value === value}
+                  aria-disabled={o.disabled || undefined}
+                  data-active={i === active}
+                  data-value={o.value}
+                  onPointerMove={() => !o.disabled && i !== active && setActive(i)}
+                  onMouseDown={(e) => e.preventDefault()} // the focus stays where it is
+                  onClick={() => take(o)}
+                  className="flex min-h-7.5 cursor-pointer items-center gap-2 rounded-sm px-2 aria-disabled:cursor-default aria-disabled:opacity-50 data-[active=true]:bg-accent data-[active=true]:text-accent-foreground"
+                >
+                  <span className="grid w-3.5 shrink-0 place-items-center">{o.value === value && <CheckIcon width={14} height={14} />}</span>
+                  <span className="min-w-0 truncate">{o.label}</span>
+                  {o.hint && <span className="ml-auto min-w-0 shrink-[2] truncate pl-3 text-2xs text-muted-foreground">{o.hint}</span>}
+                </div>
+              </Fragment>
             ))}
           </div>
           {shown.length === 0 && (

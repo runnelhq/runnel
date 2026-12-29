@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { editorText } from "./editor";
+import { choose, editorText, optionsOf } from "./editor";
 
 // The join modes in the editor (E26, mockup design/mockups/e26-join.html): the chip with its symbol at a
 // node whose join differs from the default of the project, the four choices with "Join timeout" in the
@@ -161,12 +161,12 @@ test("sets the join of all workflows in project.yaml, with the modes explained",
   const form = page.getByTestId("settings-form");
   await form.getByRole("button", { name: "Defaults and limits" }).click();
   const select = form.locator('[data-field="settings.defaultJoin"]').getByRole("combobox");
-  await expect(select.locator("option")).toHaveText([
+  expect(await optionsOf(select)).toEqual([
     "Not set (all)",
-    "∧ all – every incoming link decided",
-    "∧✔ allSucceeded – every incoming link followed, else skipped",
-    "∨ first – the first link that arrives",
-    "⇉ each – once for each link",
+    "∧ all every incoming link decided",
+    "∧✔ allSucceeded every incoming link followed, else skipped",
+    "∨ first the first link that arrives",
+    "⇉ each once for each link",
   ]);
   const modes = form.getByTestId("join-modes").getByRole("row");
   await expect(modes).toHaveText([
@@ -176,7 +176,7 @@ test("sets the join of all workflows in project.yaml, with the modes explained",
     "⇉eachRuns once for each incoming link that is followed.",
   ]);
   await expect(form.locator('[data-field="settings.defaultJoin"]')).toContainText("Applies to all workflows of the project; an action with its own join keeps it.");
-  await select.selectOption("allSucceeded");
+  await choose(select, "allSucceeded");
   await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect.poll(() => editorText(page)).toContain("settings:\n  defaultJoin: allSucceeded\n");
 });

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
-import { editorText } from "./editor";
+import { choose, editorText, expectChosen, optionsOf } from "./editor";
 
 // The error workflow in the editor (ADR 0027, S72b): the field "On error" in project.yaml and
 // in the settings of a workflow and a pipeline, and the links between a failed run and the run
@@ -82,15 +82,16 @@ test("sets the error workflow of the project in project.yaml", async ({ page }) 
   const field = form.locator('[data-field="settings.onError"]');
   await expect(field).toContainText("Workflow started when a run fails (not for runs in the editor)");
   const select = field.getByRole("combobox");
-  await expect(select).toHaveValue("");
-  await expect(select.locator("option").first()).toHaveText("None");
+  await expectChosen(select, "");
+  await expect(select).toHaveText("None");
   // The workflows of the project by name, with their folder (ADR 0032); no pipelines.
-  await expect(select.locator("option[value='on-error']")).toHaveText("on-error · workflows/");
-  await expect(select.locator("option", { hasText: "e2e-onerror · pipelines/" })).toHaveCount(0);
+  const offered = await optionsOf(select);
+  expect(offered).toContain("on-error workflows/");
+  expect(offered).not.toContain("e2e-onerror pipelines/");
 
-  await select.selectOption("on-error");
+  await choose(select, "on-error");
   await expect.poll(() => yaml(page, "Form")).toContain("settings:\n  onError: on-error\n");
-  await field.getByRole("combobox").selectOption("");
+  await choose(field.getByRole("combobox"), "");
   await expect.poll(() => yaml(page, "Form")).not.toContain("onError");
 });
 
@@ -100,19 +101,19 @@ test("sets the error workflow of a workflow, with its problem at the field", asy
   const field = panel.locator('[data-field="settings.onError"]');
   const select = field.getByRole("combobox");
   // The file is missing: the value stays selectable and the problem shows at the field.
-  await expect(select).toHaveValue("e2e-missing");
+  await expectChosen(select, "e2e-missing");
   await expect(field.getByRole("alert")).toContainText('onError: unknown workflow "e2e-missing"');
   // The project sets none; the workflow itself is not offered.
-  await expect(select.locator("option").nth(0)).toHaveText("Project default (none)");
-  await expect(select.locator("option").nth(1)).toHaveText("None");
-  await expect(select.locator("option", { hasText: "e2e-onerror-fail" })).toHaveCount(0);
+  const offered = await optionsOf(select);
+  expect(offered.slice(0, 2)).toEqual(["Project default (none)", "None"]);
+  expect(offered.join("\n")).not.toContain("e2e-onerror-fail");
 
-  await select.selectOption("none");
+  await choose(select, "none");
   await expect.poll(() => yaml(page, "Canvas")).toContain("settings:\n  onError: none\nactions:\n");
   await expect(field.getByRole("alert")).toHaveCount(0);
-  await field.getByRole("combobox").selectOption("e2e-onerror-report");
+  await choose(field.getByRole("combobox"), "e2e-onerror-report");
   await expect.poll(() => yaml(page, "Canvas")).toContain("settings:\n  onError: e2e-onerror-report\nactions:\n");
-  await field.getByRole("combobox").selectOption("");
+  await choose(field.getByRole("combobox"), "");
   await expect.poll(() => yaml(page, "Canvas")).not.toContain("settings:");
 });
 
@@ -120,7 +121,7 @@ test("sets the error workflow of a pipeline", async ({ page }) => {
   await openFile(page, "e2e-onerror.pipeline.yaml");
   const field = page.getByRole("region", { name: "Properties" }).getByTestId("pipeline-properties").locator('[data-field="settings.onError"]');
   await expect(field).toContainText("Workflow started when a run of this pipeline fails");
-  await field.getByRole("combobox").selectOption("none");
+  await choose(field.getByRole("combobox"), "none");
   await expect.poll(() => yaml(page, "Canvas")).toContain("settings:\n  onError: none\ntransforms:\n");
 });
 
