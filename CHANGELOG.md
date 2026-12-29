@@ -51,6 +51,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   bleibt kodiert. Bisher wurde daraus `/`, und die Anfrage ging an eine andere Adresse.
 - **Name einer neuen Datei im Explorer:** Traf der Dateibaum während des Tippens ein, konnten Tastendrücke verloren gehen
   und die Datei bekam den vorgeschlagenen Namen, z. B. `new-workflow`.
+- **Meldung bei Listenfunktionen:** Bekommt `map`, `filter`, `sum` oder eine andere Listenfunktion einen Wert, der keine
+  Liste ist, steht das jetzt verständlich da, z. B. „expected a list, got a map“, mit dem Hinweis auf `.items` für das
+  Ergebnis von `forEach`. Bisher kam eine interne Meldung („reflect: call of reflect.Value.Index …“).
 
 ## v1.1.0 – 2026-12-28
 

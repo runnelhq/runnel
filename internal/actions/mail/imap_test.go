@@ -170,7 +170,7 @@ func TestIMAPOAuth(t *testing.T) {
 
 func TestIMAPTimeouts(t *testing.T) {
 	port, _ := scriptedIMAP(t, "* OK hi", map[string]string{"CAPABILITY": "* CAPABILITY IMAP4rev1\n{tag} OK done", "LOGIN": "{tag} OK done", "EXAMINE": "* 1 EXISTS"})
-	silent, _ := scriptedIMAP(t, "* OK hi", map[string]string{"CAPABILITY": "* CAPABILITY IMAP4rev1"})
+	silent, _ := scriptedIMAP(t, "* OK hi", map[string]string{"CAPABILITY": "* OK wait"}) // never what it offers
 	conn := func(port, timeout string) map[string]any {
 		return map[string]any{"host": "127.0.0.1", "port": port, "tls": "none", "user": "u", "password": "p", "timeout": timeout}
 	}

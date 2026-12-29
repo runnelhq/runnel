@@ -81,7 +81,9 @@ func fillFolder(t *testing.T, conn map[string]any) string {
 	if err := c.Login(text("user"), text("password")).Wait(); err != nil {
 		t.Fatal(err)
 	}
-	(&imapMailbox{c: c}).stayWithRev1()
+	if err := (&imapMailbox{c: c}).stayWithRev1(); err != nil {
+		t.Fatal(err)
+	}
 	root, err := c.List("", "", nil).Collect()
 	if err != nil || len(root) == 0 {
 		t.Fatal(root, err)
