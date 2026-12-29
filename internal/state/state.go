@@ -12,7 +12,6 @@ import (
 	"maps"
 	"regexp"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -64,7 +63,8 @@ type Config struct {
 	// Path is the file of the workflow or pipeline as the run history shows it; empty: as
 	// it was given.
 	Path string
-	// Empty starts with an empty state and stores nothing (tests, ADR 0033).
+	// Empty starts with an empty state and stores nothing (tests, ADR 0033; runs of the
+	// editor on request, which then say so with NoSave).
 	Empty bool
 }
 
@@ -258,10 +258,18 @@ func (s *State) room(ctx context.Context, key string) error {
 
 var errTooMany = fmt.Errorf("the state has more than %d keys", MaxKeys)
 
+// Start notes in the log of the outer run that it starts with an empty state on request;
+// tests always do, without a note.
+func (s *State) Start(log func(level slog.Level, msg string)) {
+	if s != nil && s.cfg.Empty && s.cfg.NoSave != "" {
+		log(slog.LevelInfo, "the run starts with an empty state")
+	}
+}
+
 // Finish stores the values of the outer run once it has succeeded, all or none. An error
 // means that the run has failed (ADR 0036, sections 3 and 4).
 func (s *State) Finish(ctx context.Context, log func(level slog.Level, msg string)) error {
-	if s == nil || s.cfg.Empty {
+	if s == nil || s.cfg.Empty && s.cfg.NoSave == "" {
 		return nil
 	}
 	s.mu.Lock()
@@ -271,12 +279,7 @@ func (s *State) Finish(ctx context.Context, log func(level slog.Level, msg strin
 	}
 	names := slices.Sorted(maps.Keys(s.pending))
 	if s.cfg.NoSave != "" {
-		for _, key := range names[:min(len(names), maxShown)] {
-			log(slog.LevelInfo, fmt.Sprintf("state %q not saved: %s", key, s.cfg.NoSave))
-		}
-		if more := len(names) - maxShown; more > 0 {
-			log(slog.LevelInfo, fmt.Sprintf("state of %d more keys not saved: %s", more, s.cfg.NoSave))
-		}
+		note(names, "not saved: "+s.cfg.NoSave, log)
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
@@ -284,13 +287,16 @@ func (s *State) Finish(ctx context.Context, log func(level slog.Level, msg strin
 	if err := save(ctx, s.cfg.Dir, s.run, s.pending, s.read); err != nil {
 		return fmt.Errorf("the state was not saved: %w", err)
 	}
-	log(slog.LevelDebug, "state saved: "+strings.Join(names[:min(len(names), maxShown)], ", ")+more(len(names)-maxShown))
+	note(names, "saved", log)
 	return nil
 }
 
-func more(n int) string {
-	if n <= 0 {
-		return ""
+// note says in the log what became of the values of the keys, the first ones by name.
+func note(keys []string, what string, log func(level slog.Level, msg string)) {
+	for _, key := range keys[:min(len(keys), maxShown)] {
+		log(slog.LevelInfo, fmt.Sprintf("state %q %s", key, what))
 	}
-	return fmt.Sprintf(" and %d more", n)
+	if more := len(keys) - maxShown; more > 0 {
+		log(slog.LevelInfo, fmt.Sprintf("state of %d more keys %s", more, what))
+	}
 }

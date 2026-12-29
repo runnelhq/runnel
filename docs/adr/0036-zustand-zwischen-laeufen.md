@@ -128,7 +128,8 @@ links:
 - `runnel run` speichert, weil es auch in der Aufgabenplanung und in Skripten läuft. Würde es das nicht tun, lüde ein
   geplanter Lauf jedes Mal alles neu.
 - Im **Editor** probiert man aus. Ein Probelauf soll den Stand der Produktion nicht vorrücken. Das Log sagt es:
-  `state "orders.changed" not saved: run from the editor`. Der Schalter kommt mit dem Mockup.
+  `state "orders.changed" not saved: run from the editor`. Der Schalter kommt mit dem Mockup
+  (siehe [Nachtrag](#nachtrag-2026-12-29-s104c1)).
 - In **Tests** wirken beide Actions nicht nach außen (kein `external`, ADR 0033) und brauchen keinen Ersatz; mit `mocks`
   gibt man einen Ausgangswert vor.
 - Läufe **ohne Projekt** haben keinen Zustand; beide Actions scheitern dort mit einer klaren Meldung.
@@ -213,3 +214,19 @@ In der Abstimmung des Entwurfs (#929, 2026-12-25) bestätigt:
 4. Bei gleichzeitiger Änderung scheitert der spätere Lauf (Abschnitt 4)
 5. `runnel run` speichert, der Editor nicht (Abschnitt 5). Abweichend von #579, wonach beide nur auf Wunsch speichern.
 6. Eigene Datei neben der Historie (Abschnitt 6). Abweichend von #579, das zuerst eine Tabelle in der Historie nannte.
+
+## Nachtrag 2026-12-29 (S104c1)
+
+Der Schalter für Läufe aus dem Editor ist eine Auswahl „State“ im Run-Dialog (Mockup #986) und das Feld `state` in
+`POST /runs`:
+
+| Auswahl | `state` | liest | speichert |
+|---|---|---|---|
+| Read only (Standard) | `read` | ja | nein |
+| Read and save | `save` | ja | ja, nach denselben Regeln wie ein Lauf durch einen Trigger (Abschnitte 3 und 4) |
+| Start empty | `empty` | leerer Stand | nein; Werte nur innerhalb des Laufs, wie bei Tests |
+
+- „Start empty“ ist neu gegenüber Abschnitt 5: So lässt sich die erste Ladung ausprobieren, ohne den Stand zu löschen.
+- Der Editor merkt sich die Auswahl je Datei und zeigt sie neben „Run“ an, solange sie vom Standard abweicht.
+- „Run“ eines Triggers liest weiterhin nur; wer speichern will, startet den Workflow selbst.
+- Das Log nennt gespeicherte Werte bei jedem Lauf als Info: `state "orders.changed" saved`.

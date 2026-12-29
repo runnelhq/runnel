@@ -32,7 +32,7 @@ var getStateDefinition = action.Definition{
 		Errors: "Fails when the value does not match type, the state cannot be read, or the workflow belongs to no project.",
 		Limits: []string{
 			"The state belongs to the project and the environment of the run.",
-			"Runs from the editor read it, tests start with an empty one.",
+			"Runs from the editor read it or, if chosen in the run dialog, start with an empty one like tests.",
 		},
 	},
 }
@@ -98,7 +98,7 @@ var setStateDefinition = action.Definition{
 			"The value counts once the whole run has succeeded, also in a called workflow; a run that fails keeps the old one.",
 			"A run whose errors are handled has succeeded, so place this action after the last step that must have worked.",
 			"After a crash the next run may load the same data again, so write it with db.upsert.",
-			"Runs from the editor, with --no-state and in tests store nothing.",
+			"Runs with --no-state and in tests store nothing, runs from the editor only if chosen in the run dialog.",
 			"64 KB per value, 10,000 keys per project and environment.",
 		},
 	},

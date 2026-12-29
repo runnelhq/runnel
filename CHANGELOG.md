@@ -46,8 +46,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   nicht, das Log nennt sie. Ohne echtes Microsoft-365-Postfach getestet.
 - **Werte zwischen Läufen merken:** `core.set-state` merkt einen Wert, z. B. bis zu welchem Zeitpunkt Bestellungen
   geladen sind, und `core.get-state` liest ihn im nächsten Lauf. So lädt ein Workflow nur, was neu ist. Der neue Wert
-  gilt erst, wenn der ganze Lauf erfolgreich war, und je Environment getrennt. Läufe aus dem Editor und Tests ändern
-  nichts, ebenso `runnel run` mit `--no-state`.
+  gilt erst, wenn der ganze Lauf erfolgreich war, und je Environment getrennt. Tests ändern nichts, ebenso
+  `runnel run` mit `--no-state`. Läufe aus dem Editor lesen die Werte nur; im Run-Dialog lässt sich unter „State“
+  einstellen, dass ein Lauf sie auch speichert oder mit leerem Stand beginnt. Die Auswahl gilt je Datei und steht neben
+  „Run“, solange sie vom Standard abweicht.
 
 ### Behoben
 

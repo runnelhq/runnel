@@ -312,6 +312,11 @@ Typ unbekannt, `open` heißt, dass weitere Felder erst beim Lauf bekannt sind. E
 nicht angelegt werden kann, gilt als unbekannt (offenes Schema). `schemas` fehlt, solange Felder oder Graph der
 Pipeline Fehler haben (z. B. ein Link auf einen unbekannten Transform).
 
+Seit S104c1 steht bei Workflows und Pipelines `"usesState": true` in der Antwort, wenn ein Lauf den Zustand
+([ADR 0036](../adr/0036-zustand-zwischen-laeufen.md)) liest oder setzt, auch in zusammengesetzten Actions des Projekts
+und in aufgerufenen Workflows und Pipelines; sonst fehlt das Feld. Ein Aufruf, dessen Ziel erst beim Lauf feststeht,
+zählt wie ein Aufruf aller Workflows bzw. Pipelines des Projekts.
+
 ```json
 "schemas": {
   "read":  { "output": { "fields": [], "open": true }, "errors": { "fields": [], "open": true } },
@@ -327,10 +332,14 @@ POST /api/v1/runs
 { "path": "workflows/hello.workflow.yaml", "environment": "prod", "params": { "GREETING": "Moin" } }
 ```
 
-`environment` und `params` sind optional (ohne `environment` gilt das Standard-Environment des Projekts). Statt
+`environment` und `params` sind optional (ohne `environment` gilt das Standard-Environment des Projekts). `state`
+(optional, seit S104c1) sagt, was der Lauf mit dem Zustand des Projekts macht
+([ADR 0036](../adr/0036-zustand-zwischen-laeufen.md)): `read` (Standard) liest ihn nur, `save` speichert die Werte aus
+`core.set-state` nach dem erfolgreichen Lauf wie bei einem Trigger, `empty` beginnt mit leerem Stand und speichert
+nichts; ein anderer Wert gibt `400`. Statt
 `path` startet `{"trigger": "triggers/nightly.trigger.yaml"}` (Pfad der Trigger-Datei) den Workflow bzw. die Pipeline einer **gespeicherten** Trigger-Datei mit ihrem
 Environment und ihren `params` („Run“ eines Triggers, E20a; `trigger` des Laufs wie beim Trigger selbst, z. B.
-`cron:nightly`); `path`, `environment` und `params` sind dann nicht erlaubt (`400`), ein Trigger mit Fehlern gibt `422`
+`cron:nightly`); `path`, `environment`, `params` und `state` sind dann nicht erlaubt (`400`; der Zustand wird nur gelesen), ein Trigger mit Fehlern gibt `422`
 mit den Meldungen – auch, wenn der Name unter `workflow`/`pipeline` im Projekt nicht zu finden ist (Meldung an
 `$.workflow` bzw. `$.pipeline`). Ausdrücke in `params` eines `after`- oder `mail`-Triggers werden mit `trigger` = `nil` ausgewertet
 (seit S74c, [ADR 0035](../adr/0035-trigger-nach-lauf.md)); ein Fehler dabei gibt `422` mit der Meldung. Gestartet wird
@@ -341,7 +350,7 @@ die **gespeicherte** Datei; vorher wird sie wie bei `runnel run` geprüft. Seit 
 |---|---|
 | `201` + `Run`, Header `Location` | Lauf gestartet; er läuft im Hintergrund weiter |
 | `422` + `{error, errors, warnings, problems}` | Fehler in Workflow oder Projektdateien (Format wie `/validate`) |
-| `400` | unbekanntes Environment, Parameter fehlen oder passen nicht zum Typ |
+| `400` | unbekanntes Environment, unbekannter Wert in `state`, Parameter fehlen oder passen nicht zum Typ |
 | `429` | Limit gleichzeitiger Läufe erreicht (`settings.maxConcurrentRuns` des Workflows oder in `project.yaml`, seit S37); später erneut versuchen |
 | `404` | Datei nicht gefunden |
 | `503` | Server wird beendet |

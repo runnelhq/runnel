@@ -151,6 +151,7 @@ export function FileView(props: FileViewProps) {
     graphKind,
     project: props.project,
     schemas: validation?.schemas,
+    usesState: !!validation?.usesState,
     selection,
     setSelection,
     showRun: props.showRun,

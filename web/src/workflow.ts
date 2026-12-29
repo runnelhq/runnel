@@ -101,6 +101,8 @@ export interface Validation {
   action?: CompositeAction;
   /** Pipelines: the fields around each transform, by id; missing while the file has errors in its fields or links. */
   schemas?: Record<string, TransformSchemas>;
+  /** Workflows and pipelines that keep values between runs (ADR 0036), also through what they call. */
+  usesState?: boolean;
 }
 
 /** A field under with: of a composite action (model.CompositeField). */

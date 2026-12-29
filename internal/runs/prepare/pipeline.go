@@ -136,8 +136,9 @@ func Pipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 	if errs := append(pl.CheckSQL(check.TransformSQLField(spec.Registry)), pl.CheckScript(check.TransformScriptField(spec.Registry))...); len(errs) > 0 {
 		return p, errs
 	}
+	var start starter
 	var finish finisher
-	spec.state, finish = outerState(spec.state, spec.State, spec.ProjectDir, state.Run{Environment: envName, ID: spec.RunID, Path: spec.Name})
+	spec.state, start, finish = outerState(spec.state, spec.State, spec.ProjectDir, state.Run{Environment: envName, ID: spec.RunID, Path: spec.Name})
 	scope, mask := secretScope(withTriggerParams(model.PipelineScope(pl, p.Project, p.Env, spec.Params, spec.Secrets), spec.TriggerParams), spec.state)
 	p.Mask = mask
 	conns := connectionResolver(p.Project, p.Env, spec.Secrets, mask)
@@ -161,6 +162,7 @@ func Pipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 		Workflows:    spec.workflows(envName),
 		Respond:      spec.Respond,
 		Trigger:      spec.TriggerData,
+		Start:        start,
 		Finish:       finish,
 		BaseDir:      BaseDir(spec.ProjectDir, cmp.Or(spec.File, spec.Name)),
 	})

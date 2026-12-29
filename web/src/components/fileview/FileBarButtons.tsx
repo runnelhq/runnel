@@ -2,6 +2,7 @@ import { blockName } from "../../files";
 import { reloadPlugin, untrustPlugin } from "../../plugins";
 import { TestButton } from "../ConnectionForm";
 import { PluginActions } from "../PluginView";
+import { RunStateBadge } from "../RunStateChoice";
 import { ViewSwitch } from "./controls";
 import { EditButtons, RunButton, RunButtons, runBlocked, runTarget } from "./FileBar";
 import type { FileViewParts } from "./parts";
@@ -12,10 +13,14 @@ export function FileBarButtons({ fv }: { fv: FileViewParts }) {
   const { traits, file, views, runs, test } = fv;
   const { path } = fv.props;
   const { graphKind, isAction } = traits;
+  const blocked = graphKind ? runBlocked(graphKind, fv.validation, !!fv.graph) : null;
   return (
     <>
       {graphKind && !isAction && (
-        <RunButtons running={runs.running} blocked={runBlocked(graphKind, fv.validation, !!fv.graph)} onRun={runs.requestRun} onCancel={() => void runs.cancelRun()} />
+        <>
+          <RunStateBadge state={runs.runState} onClick={() => !blocked && void runs.requestRun(true)} />
+          <RunButtons running={runs.running} blocked={blocked} onRun={runs.requestRun} onCancel={() => void runs.cancelRun()} />
+        </>
       )}
       {traits.isConnection && <TestButton name={blockName(path)} type={fv.connectionType} onResult={fv.setTestResult} />}
       {traits.isPlugin && <PluginButtons fv={fv} />}

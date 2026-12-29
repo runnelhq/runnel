@@ -39,6 +39,13 @@ func (r *Runner) RunStream(parent context.Context, s *transform.Stream) Result {
 	return r.run(parent, &caller{stream: s})
 }
 
+// logger writes to the log of the run itself, not of a transform.
+func (r *Runner) logger(runID string) func(level slog.Level, msg string) {
+	return func(level slog.Level, msg string) {
+		r.emit(Event{Time: r.opts.Now(), Kind: Log, RunID: runID, Level: level, Message: msg})
+	}
+}
+
 func (r *Runner) run(parent context.Context, c *caller) Result {
 	parent = paths.WithBase(parent, r.opts.BaseDir)
 	if r.opts.Plugins != nil {
@@ -50,6 +57,9 @@ func (r *Runner) run(parent context.Context, c *caller) Result {
 		runID = runid.New(started)
 	}
 	r.emit(Event{Time: started, Kind: RunStarted, RunID: runID, Message: r.p.Name})
+	if r.opts.Start != nil {
+		r.opts.Start(r.logger(runID))
+	}
 	values := r.values(runID, started)
 
 	ctx, cancel := context.WithCancelCause(parent)
@@ -231,9 +241,7 @@ func (x *execution) result(parent context.Context, started time.Time) Result {
 		res.Status, res.Err = Cancelled, fmt.Errorf("run cancelled: %w", context.Cause(parent))
 	}
 	if res.Status == Succeeded && r.opts.Finish != nil {
-		if err := r.opts.Finish(parent, func(level slog.Level, msg string) {
-			r.emit(Event{Time: r.opts.Now(), Kind: Log, RunID: x.runID, Level: level, Message: msg})
-		}); err != nil {
+		if err := r.opts.Finish(parent, r.logger(x.runID)); err != nil {
 			res.Status, res.Err = Failed, err
 		}
 	}

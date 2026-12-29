@@ -123,10 +123,18 @@ export function structureSignature(wf: Workflow): string {
   ]);
 }
 
+/**
+ * What a run does with the state of the project (ADR 0036, mockup S104c1): only read it, also store
+ * its values when it succeeds, or start with an empty one.
+ */
+export type RunState = "read" | "save" | "empty";
+
 /** Values of the run dialog, remembered per workflow in the browser (decision for mockup E8). */
 export interface RunSettings {
   environment: string;
   params: Record<string, string>;
+  /** Missing: read. */
+  state?: RunState;
 }
 
 const settingsKey = (path: string) => `runnel.run:${path}`;
@@ -367,7 +375,7 @@ export function createRun(path: string, io: RunIO, onChange: (run: RunView | nul
 
     async start(settings: RunSettings, workflow: Workflow): Promise<string> {
       const params = Object.fromEntries(Object.entries(settings.params).filter(([, v]) => v !== ""));
-      const res = await io.post(`${apiBase}/runs`, { path, environment: settings.environment || undefined, params });
+      const res = await io.post(`${apiBase}/runs`, { path, environment: settings.environment || undefined, params, state: settings.state });
       // A body that is no JSON (e.g. a proxy in between) gives the status instead of a parse error.
       const body = (await res.json().catch(() => ({}))) as { id?: string; environment?: string; error?: string; problems?: Problem[] };
       if (!res.ok || !body.id) {

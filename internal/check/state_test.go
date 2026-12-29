@@ -40,3 +40,54 @@ func TestStateKeys(t *testing.T) {
 		t.Error("without a project")
 	}
 }
+
+func TestUsesState(t *testing.T) {
+	const workflow = "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - "
+	const pipeline = "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - "
+	files := map[string]string{
+		"get.workflow.yaml":       workflow + "{ id: a, type: core.get-state, with: { key: k } }\n",
+		"set.workflow.yaml":       workflow + "{ id: a, type: core.set-state, with: { key: k, value: 1 } }\n",
+		"plain.workflow.yaml":     workflow + "{ id: a, type: core.log, with: { message: core.set-state } }\n",
+		"calls.workflow.yaml":     workflow + "{ id: a, type: core.run-pipeline, with: { pipeline: executes } }\n",
+		"dynamic.workflow.yaml":   workflow + "{ id: a, type: core.run-workflow, with: { workflow: \"${NAME}\" } }\n",
+		"dynamic-p.workflow.yaml": workflow + "{ id: a, type: core.run-pipeline, with: { pipeline: \"{{ params.P }}\" } }\n",
+		"block.workflow.yaml":     workflow + "{ id: a, type: project.mark }\n",
+		"circle.workflow.yaml":    workflow + "{ id: a, type: core.run-workflow, with: { workflow: circle } }\n",
+		"unknown.workflow.yaml":   workflow + "{ id: a, type: core.run-workflow, with: { workflow: missing } }\n",
+		"mark.action.yaml":        "kind: Action\napiVersion: runnel/v1\nlabel: Mark\nactions:\n  - { id: a, type: core.set-state, with: { key: k, value: 1 } }\n",
+		"executes.pipeline.yaml":  pipeline + "{ id: a, type: core.workflow-executor, with: { workflow: set } }\n",
+		"rows.pipeline.yaml":      pipeline + "{ id: a, type: core.generate-rows, with: { count: 1 } }\n",
+	}
+	dir := t.TempDir()
+	for name, text := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	blocks, err := model.ScanProject(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{"get": true, "set": true, "plain": false, "calls": true, "dynamic": true, "dynamic-p": true,
+		"block": true, "circle": false, "unknown": false} {
+		w, err := model.LoadWorkflow(filepath.Join(dir, name+".workflow.yaml"))
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		if got := WorkflowUsesState(w, blocks); got != want {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
+	}
+	for name, want := range map[string]bool{"executes": true, "rows": false} {
+		p, err := model.LoadPipeline(filepath.Join(dir, name+".pipeline.yaml"))
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		if got := PipelineUsesState(p, blocks); got != want {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
+	}
+	if WorkflowUsesState(nil, blocks) || PipelineUsesState(nil, nil) {
+		t.Error("nothing uses the state")
+	}
+}
