@@ -86,7 +86,7 @@ func TestConnectionResolverMasks(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.Connections["app"] = c
-	_, mask := secretScope(model.Scope(&model.Workflow{}, p, nil, nil, nil))
+	_, mask := secretScope(model.Scope(&model.Workflow{}, p, nil, nil, nil), nil)
 	got, err := connectionResolver(p, nil, nil, mask)(context.Background(), "app")
 	if err != nil || got.With["path"] != "secret-folder/x.db" {
 		t.Fatalf("%+v, %v", got, err)
@@ -110,7 +110,7 @@ func TestConnectionMappings(t *testing.T) {
 		t.Fatalf("secret in headers refused: %v", errs)
 	}
 	p.Connections["app"] = c
-	_, mask := secretScope(model.Scope(&model.Workflow{}, p, nil, nil, nil))
+	_, mask := secretScope(model.Scope(&model.Workflow{}, p, nil, nil, nil), nil)
 	got, err := connectionResolver(p, nil, nil, mask)(context.Background(), "app")
 	if err != nil {
 		t.Fatal(err)

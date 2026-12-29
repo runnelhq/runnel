@@ -97,7 +97,7 @@ func (m *Manager) PrepareRun(path string, spec prepare.Spec) (*Pending, *prepare
 	if err != nil {
 		return nil, nil, err
 	}
-	spec.RunID = id
+	spec.RunID, spec.State.Path = id, path
 	observer := spec.Observer
 	spec.Observer = func(e workflow.Event) {
 		m.record(id, e)
@@ -133,7 +133,7 @@ func (m *Manager) PreparePipelineRun(path string, spec prepare.PipelineSpec) (*P
 	if err != nil {
 		return nil, nil, err
 	}
-	spec.RunID = id
+	spec.RunID, spec.State.Path = id, path
 	observer := spec.Observer
 	spec.Observer = func(e pipeline.Event) {
 		m.recordPipeline(id, e)

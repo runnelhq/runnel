@@ -1,6 +1,6 @@
 // Package core contains the basic workflow actions of the namespace "core":
 // core.start, core.success, core.abort, core.log, core.wait, core.check, core.dummy,
-// core.run-workflow, core.run-pipeline, core.set
+// core.run-workflow, core.run-pipeline, core.set, core.get-state, core.set-state
 // and core.script.
 //
 // Each action lives in a file of its own (<name>.go) with its tests next to it
@@ -22,4 +22,6 @@ func Register(r *action.Registry) {
 	r.Register(runPipelineDefinition)
 	r.Register(scriptDefinition)
 	r.Register(setDefinition)
+	r.Register(getStateDefinition)
+	r.Register(setStateDefinition)
 }

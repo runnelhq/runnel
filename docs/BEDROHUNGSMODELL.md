@@ -298,6 +298,10 @@ Ausgaben von Runnel (Annahme 1).
   beim Lesen erneut geprüft; Ordner nur für das Konto (`0700`).
 - Run-Historie und Logs liegen außerhalb des Projekts und werden nicht über die Datei-API ausgeliefert; Ordner des
   Dienstes nur für Dienstkonto, Administratoren und SYSTEM ([ADR 0026](adr/0026-run-historie.md)).
+- Der Zustand zwischen Läufen (`state.db`, [ADR 0036](adr/0036-zustand-zwischen-laeufen.md)) liegt im selben Ordner mit
+  denselben Rechten. Werte sind nicht verschlüsselt und können Geschäftsdaten enthalten; ein Schlüssel oder Wert mit
+  einem Secret des Laufs wird abgelehnt. Gelesene Werte sind Daten, nie Ausdruck oder `${…}`. Zeichen, Länge und Anzahl
+  der Schlüssel (10.000 je Environment) und die Größe der Werte (64 KB) sind begrenzt.
 - Zertifikat der Trigger, Freigaben der Plugins und Secret-Store des Dienstes unter `%ProgramData%\runnel` mit
   denselben Rechten.
 

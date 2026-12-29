@@ -1,0 +1,28 @@
+# Copies the orders with an id above SINCE up to UNTIL into the table orders_copy. The
+# workflow sync-orders calls it with the limits (S104a).
+kind: Pipeline
+apiVersion: runnel/v1
+parameters:
+  - name: SINCE
+    type: int
+    default: "0"
+  - name: UNTIL
+    type: int
+    required: true
+transforms:
+  - id: read
+    type: db.table-input
+    with:
+      connection: shop
+      sql: SELECT id, customer, amount, created FROM orders WHERE id > @since AND id <= @until ORDER BY id
+      params:
+        since: ${SINCE}
+        until: ${UNTIL}
+  - id: write
+    type: db.upsert
+    with:
+      connection: shop
+      table: orders_copy
+      keys: [id]
+links:
+  - { from: read, to: write }

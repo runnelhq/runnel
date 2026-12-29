@@ -19,6 +19,7 @@ import (
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/state"
 	"github.com/runnelhq/runnel/internal/stepdata"
 	"github.com/runnelhq/runnel/internal/transform"
 )
@@ -82,6 +83,9 @@ type Spec struct {
 	// secretstore.Source(secretstore.User), or that of the Windows service; passed on to
 	// called workflows and pipelines. nil: the store local is not available.
 	Secrets model.LocalSecrets
+	// State says where the state of the project is kept and whether the run changes it (ADR
+	// 0036); called workflows and pipelines share it. Without a project there is none.
+	State state.Config
 	// Rewrite replaces parts of the workflow before the run, as a test does (ADR 0033): it
 	// returns the workflow to run and the registry with the types it uses. It is called
 	// after the checks of the file, so that their messages refer to the file; secrets and
@@ -89,6 +93,8 @@ type Spec struct {
 	// rewritten. nil: none.
 	Rewrite func(w *model.Workflow, reg *action.Registry) (*model.Workflow, *action.Registry, error)
 
+	// state is that of the call, for called workflows; nil for an outer run.
+	state *state.State
 	// blocks are the building blocks the names of calls refer to (ADR 0032): those of
 	// the project, or without a project those in the folder of the file. Found once per
 	// run and shared with the called workflows and pipelines; nil: not looked up yet.
@@ -187,7 +193,9 @@ func Prepare(spec Spec) (*Prepared, error) {
 	if p.Env != nil {
 		envName = p.Env.Name
 	}
-	scope, mask := secretScope(withTriggerParams(model.Scope(w, p.Project, p.Env, spec.Params, spec.Secrets), spec.TriggerParams))
+	var finish finisher
+	spec.state, finish = outerState(spec.state, spec.State, spec.ProjectDir, state.Run{Environment: envName, ID: spec.RunID, Path: spec.Name})
+	scope, mask := secretScope(withTriggerParams(model.Scope(w, p.Project, p.Env, spec.Params, spec.Secrets), spec.TriggerParams), spec.state)
 	if errs := resolveSecrets(w, scope, spec.Registry); len(errs) > 0 {
 		return p, errs
 	}
@@ -218,6 +226,8 @@ func Prepare(spec Spec) (*Prepared, error) {
 		Respond:     spec.Respond,
 		BaseDir:     BaseDir(spec.ProjectDir, spec.file()),
 		Steps:       steps,
+		State:       spec.state,
+		Finish:      finish,
 	})
 	return p, err
 }

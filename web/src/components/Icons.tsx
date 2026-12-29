@@ -382,6 +382,9 @@ const actionIcons: Record<string, ReactNode> = {
   "archive.extract": <path d="M3 4h18v4H3zM5 8v12h14V8M12 17.5V11M9.5 13.5L12 11l2.5 2.5" />,
   // Checking a condition (S10, variant A chosen by the maintainer): a diamond as in flowcharts, with a check mark.
   "core.check": <path d="M12 3l9 9-9 9-9-9zM8.5 12l2.5 2.5 4.5-5" />,
+  // A value kept between runs (S104a): a bookmark, read (up) or set (down).
+  "core.get-state": <path d="M7 3h10v18l-5-4-5 4zM12 13V7M9.5 9.5L12 7l2.5 2.5" />,
+  "core.set-state": <path d="M7 3h10v18l-5-4-5 4zM12 7v6M9.5 10.5L12 13l2.5-2.5" />,
   // HTTP request (S10, variant B chosen by the maintainer): the request out, the answer back.
   "http.request": <path d={requestPath} />,
   "http.input": <path d={requestPath} />,

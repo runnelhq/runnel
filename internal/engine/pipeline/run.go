@@ -3,6 +3,7 @@ package pipeline
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -228,6 +229,13 @@ func (x *execution) result(parent context.Context, started time.Time) Result {
 		res.Status, res.Err = Failed, x.failure
 	case parent.Err() != nil:
 		res.Status, res.Err = Cancelled, fmt.Errorf("run cancelled: %w", context.Cause(parent))
+	}
+	if res.Status == Succeeded && r.opts.Finish != nil {
+		if err := r.opts.Finish(parent, func(level slog.Level, msg string) {
+			r.emit(Event{Time: r.opts.Now(), Kind: Log, RunID: x.runID, Level: level, Message: msg})
+		}); err != nil {
+			res.Status, res.Err = Failed, err
+		}
 	}
 	res.Err = r.opts.Mask.Error(res.Err)
 	r.emit(Event{Time: r.opts.Now(), Kind: RunFinished, RunID: x.runID, Status: res.Status, Err: res.Err, Duration: res.Duration})

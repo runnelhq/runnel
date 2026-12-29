@@ -11,6 +11,7 @@ import (
 	"github.com/runnelhq/runnel/internal/history"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs"
+	"github.com/runnelhq/runnel/internal/state"
 )
 
 // runTriggerCLI is the trigger of runs of "runnel run" in the run history (ADR 0026).
@@ -74,6 +75,30 @@ type cliRun struct {
 	launchErr error
 }
 
+// dataDir is the folder with the run history and the state of a project.
+func (o runOptions) dataDir(projectDir string) (string, error) {
+	base := o.historyDir
+	if base == "" {
+		var err error
+		if base, err = history.DefaultBase(); err != nil {
+			return "", err
+		}
+	}
+	return history.ProjectDir(base, projectDir)
+}
+
+// state says where the state of the project is (ADR 0036), also without a run history.
+func (o runOptions) state(projectDir string) state.Config {
+	var c state.Config
+	if projectDir != "" {
+		c.Dir, _ = o.dataDir(projectDir) // without a folder, the actions for the state fail
+	}
+	if o.noState {
+		c.NoSave = "--no-state"
+	}
+	return c
+}
+
 // newCLIRun chooses which runs are kept (--history, else settings.history.cli, else
 // all) and opens the project's run history. A run without project, or with history
 // none, opens nothing; a history that cannot be opened is a warning, the run goes on.
@@ -94,15 +119,7 @@ func newCLIRun(m *runs.Manager, pend *runs.Pending, out, errOut io.Writer, opts 
 		return r
 	}
 	warn := func(msg string) { _, _ = fmt.Fprintln(errOut, "warning: "+msg) }
-	base := opts.historyDir
-	var err error
-	if base == "" {
-		base, err = history.DefaultBase()
-	}
-	var dir string
-	if err == nil {
-		dir, err = history.ProjectDir(base, projectDir)
-	}
+	dir, err := opts.dataDir(projectDir)
 	if err == nil {
 		r.store, err = history.Open(context.Background(), dir)
 	}

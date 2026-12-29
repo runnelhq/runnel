@@ -17,6 +17,7 @@ import (
 	"github.com/runnelhq/runnel/internal/engine/workflow"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs/prepare"
+	"github.com/runnelhq/runnel/internal/state"
 	"github.com/runnelhq/runnel/internal/transform"
 )
 
@@ -67,7 +68,7 @@ func runWorkflow(ctx context.Context, t *model.Test, opts Options) Result {
 				opts.WorkflowObserver(e)
 			}
 		},
-		Rewrite: p.rewrite,
+		Rewrite: p.rewrite, State: state.Config{Empty: true},
 	})
 	if err != nil {
 		return Result{Status: Error, Err: err}

@@ -1,12 +1,14 @@
 actions / general
-  core.abort    Abort            Ends the workflow as failed
-  core.check    Check Condition  Fails with a message when a condition is false
-  core.dummy    Dummy            Does nothing; collects branches into one point
-  core.log      Log              Writes a message to the run log
-  core.set      Set Values       Names values for the following actions, each converted to its type
-  core.start    Start            Entry point of the workflow
-  core.success  Success          Ends the workflow successfully
-  core.wait     Wait             Waits for a given time
+  core.abort      Abort            Ends the workflow as failed
+  core.check      Check Condition  Fails with a message when a condition is false
+  core.dummy      Dummy            Does nothing; collects branches into one point
+  core.get-state  Get State        Reads a value that an earlier run has kept with core.set-state
+  core.log        Log              Writes a message to the run log
+  core.set        Set Values       Names values for the following actions, each converted to its type
+  core.set-state  Set State        Keeps a value for the next runs, once this run has succeeded
+  core.start      Start            Entry point of the workflow
+  core.success    Success          Ends the workflow successfully
+  core.wait       Wait             Waits for a given time
 actions / execution
   core.run-pipeline  Run Pipeline  Runs a pipeline with parameters; output: the counts of its transforms
   core.run-workflow  Run Workflow  Runs another workflow with parameters; output: its outputs

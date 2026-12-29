@@ -369,7 +369,8 @@ die **gespeicherte** Datei; vorher wird sie wie bei `runnel run` geprüft. Seit 
 Aufrufers. `catchUp` (seit S37b) steht nur bei einem Lauf, der einen verpassten Zeitpunkt eines Cron-Triggers mit
 `catchUp: latest` nachholt: der verpasste Zeitpunkt (RFC 3339, in der Zeitzone des Triggers). `parent` (seit S72a) nennt beim Fehler-Workflow ([ADR 0027](../adr/0027-fehler-workflow.md)) den
 fehlgeschlagenen Lauf, den er meldet; leer, wenn dieser vor dem Start scheiterte. Läufe mit `POST /runs` (auch mit
-`trigger`) starten keinen Fehler-Workflow.
+`trigger`) starten keinen Fehler-Workflow. Sie lesen den Zustand zwischen Läufen, ändern ihn aber
+nicht ([ADR 0036](../adr/0036-zustand-zwischen-laeufen.md), seit S104a).
 
 `status` eines Laufs: `running`, `succeeded`, `failed`, `cancelled` (geschlossen: ein neuer Zwischenzustand bleibt
 `running` und kommt als neuer Schlüssel dazu). `GET /runs/{id}` ergänzt `actions` – je Action

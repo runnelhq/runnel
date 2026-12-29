@@ -53,7 +53,7 @@ func (spec Spec) workflows(envName string) action.WorkflowRunner {
 		child := Spec{
 			Name: x.Path, Data: data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
 			Registry: spec.Registry, Transforms: spec.Transforms, Observer: forward(call.Log), File: file, chain: chain, strict: true,
-			Request: spec.Request, Respond: spec.Respond, TriggerData: spec.TriggerData, Secrets: spec.Secrets, blocks: blocks,
+			Request: spec.Request, Respond: spec.Respond, TriggerData: spec.TriggerData, Secrets: spec.Secrets, blocks: blocks, state: spec.state,
 		}
 		res, err := runCalled(ctx, child, name)
 		return res.Outputs, err
@@ -67,8 +67,9 @@ func (spec Spec) callers() []check.Caller {
 }
 
 // runCalled prepares and runs a called workflow name; the error says why it could not
-// start or failed.
+// start or failed. What it sets of the state counts for the caller if it succeeds.
 func runCalled(ctx context.Context, child Spec, name string) (workflow.Result, error) {
+	child.state = child.state.Call()
 	p, err := Prepare(child)
 	if err != nil {
 		if diags, ok := errors.AsType[model.Errors](err); ok {
@@ -79,6 +80,7 @@ func runCalled(ctx context.Context, child Spec, name string) (workflow.Result, e
 	res := p.Runner.Run(ctx)
 	switch res.Status {
 	case workflow.Succeeded:
+		child.state.Done()
 		return res, nil
 	case workflow.Cancelled:
 		if err := ctx.Err(); err != nil {

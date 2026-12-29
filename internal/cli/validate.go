@@ -308,6 +308,7 @@ func (v *validator) project(dir string) (p *model.Project, found bool, err error
 		v.report(p.InlineSecretWarnings())
 		v.report(check.Connections(p, v.opts.env))
 		v.report(check.OnError(p.ErrorAt, p.WarningAt, p.Settings.OnError, v.scan(root), ""))
+		v.report(check.StateKeys(v.scan(root)))
 	}
 	v.projects[root] = p
 	return p, true, nil

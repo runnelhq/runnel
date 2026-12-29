@@ -236,6 +236,71 @@
       "errors": "Never fails."
     },
     {
+      "type": "core.get-state",
+      "kind": "action",
+      "category": "general",
+      "label": "Get State",
+      "description": "Reads a value that an earlier run has kept with core.set-state",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Name of the value, the same as in core.set-state; for the whole project, so best with its subject, e.g. orders.changed",
+            "examples": [
+              "orders.changed"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "description": "Type the value and the default are converted to",
+            "enum": [
+              "string",
+              "int",
+              "decimal",
+              "float",
+              "bool",
+              "date",
+              "datetime",
+              "json"
+            ],
+            "default": "string"
+          },
+          "default": {
+            "description": "Value as long as there is none, e.g. in the first run; empty: null"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "example": "key: orders.changed\ntype: datetime\ndefault: \"2020-01-01T00:00:00Z\"\n",
+      "outputs": [
+        {
+          "name": "output.value",
+          "type": "any",
+          "description": "The value, converted to type; default if there is none yet, null without default"
+        },
+        {
+          "name": "output.found",
+          "type": "boolean",
+          "description": "Whether there is a value; false: value is the default"
+        },
+        {
+          "name": "output.updated",
+          "type": "datetime",
+          "description": "When the value was set; null if there is none"
+        }
+      ],
+      "errors": "Fails when the value does not match type, the state cannot be read, or the workflow belongs to no project.",
+      "limits": [
+        "The state belongs to the project and the environment of the run.",
+        "Runs from the editor read it, tests start with an empty one."
+      ]
+    },
+    {
       "type": "core.log",
       "kind": "action",
       "category": "general",
@@ -506,6 +571,50 @@
         }
       ],
       "errors": "Fails when a value cannot be evaluated or converted to its type; the values after it are not evaluated."
+    },
+    {
+      "type": "core.set-state",
+      "kind": "action",
+      "category": "general",
+      "label": "Set State",
+      "description": "Keeps a value for the next runs, once this run has succeeded",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Name of the value, for the whole project, so best with its subject, e.g. orders.changed; letters, digits, '.', '_' and '-'",
+            "examples": [
+              "orders.changed"
+            ]
+          },
+          "value": {
+            "description": "The value to keep; an expression keeps its type, e.g. a point in time"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "example": "key: orders.changed\nvalue: \"{{ results.until.output.value }}\"\n",
+      "outputs": [
+        {
+          "name": "output.key",
+          "type": "string",
+          "description": "The key"
+        }
+      ],
+      "errors": "Fails when value is null, too large or contains a secret, there are too many keys, or the workflow belongs to no project. The run fails at its end when the state cannot be stored, or when another run has changed a key that this run has read and set.",
+      "limits": [
+        "The value counts once the whole run has succeeded, also in a called workflow; a run that fails keeps the old one.",
+        "A run whose errors are handled has succeeded, so place this action after the last step that must have worked.",
+        "After a crash the next run may load the same data again, so write it with db.upsert.",
+        "Runs from the editor, with --no-state and in tests store nothing.",
+        "64 KB per value, 10,000 keys per project and environment."
+      ]
     },
     {
       "type": "core.start",

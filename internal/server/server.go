@@ -117,6 +117,7 @@ type Server struct {
 	triggerListen string
 	triggerTLS    *tls.Config
 	historyErr    string
+	stateDir      string // folder of the state (ADR 0036), that of the history; empty: none
 	dataDir       string
 	// secrets returns the local secret store (Options.Secrets; replaced by tests).
 	secrets secretstore.Source
@@ -287,6 +288,7 @@ func (s *Server) Close() error {
 func (s *Server) openHistory(base string, log func(string)) {
 	dir, err := history.ProjectDir(base, s.proj.Dir)
 	if err == nil {
+		s.stateDir = dir // also if the history cannot be opened
 		s.history, err = history.Open(context.Background(), dir)
 	}
 	if err != nil {

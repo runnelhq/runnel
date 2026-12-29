@@ -20,6 +20,7 @@ import (
 	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/paths"
+	"github.com/runnelhq/runnel/internal/state"
 	"github.com/runnelhq/runnel/internal/vars"
 )
 
@@ -68,6 +69,11 @@ type Options struct {
 	Plugins action.PluginRunner
 	// Steps receives the input and output of each step (E23a); nil: none.
 	Steps StepRecorder
+	// State keeps values between runs (ADR 0036); nil: none.
+	State *state.State
+	// Finish is called when the run has succeeded, before it is reported as finished; an
+	// error fails it. It stores the state of an outer run; nil: nothing to do.
+	Finish func(ctx context.Context, log func(level slog.Level, msg string)) error
 	// Call is set when the runner executes the content of a composite action (ADR
 	// 0034); nil for a workflow.
 	Call *Call
@@ -285,6 +291,13 @@ func (r *Runner) Run(ctx context.Context) Result {
 			status = Failed
 		}
 	}
+	if status == Succeeded && r.opts.Finish != nil {
+		if err = r.opts.Finish(ctx, func(level slog.Level, msg string) {
+			r.emit(Event{Time: now(), Kind: Log, RunID: runID, Level: level, Message: msg})
+		}); err != nil {
+			status, outputs = Failed, nil
+		}
+	}
 
 	m := r.opts.Mask
 	res := Result{RunID: runID, Status: status, Err: m.Error(err), Duration: now().Sub(started), Outputs: m.Map(outputs)}
@@ -400,6 +413,7 @@ func (r *Runner) attempt(ctx context.Context, runID string, a *model.Action, sco
 		Respond:    r.opts.Respond,
 		Connection: r.opts.Connections,
 		Plugins:    r.opts.Plugins,
+		State:      r.opts.State,
 	}
 	ec.Run, _ = values["run"].(map[string]any)
 	if m, _ := r.deferred.Load(a.Type); m != nil && m.(map[string]bool) != nil {

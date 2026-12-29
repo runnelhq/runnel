@@ -44,6 +44,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   `m365`-Connection über Microsoft Graph, ohne IMAP. Das Postfach steht im neuen Feld `mailbox`, auch ein freigegebenes.
   Die App braucht `Mail.Read`, zum Markieren und Verschieben `Mail.ReadWrite`. Links auf Dateien in der Cloud lädt Runnel
   nicht, das Log nennt sie. Ohne echtes Microsoft-365-Postfach getestet.
+- **Werte zwischen Läufen merken:** `core.set-state` merkt einen Wert, z. B. bis zu welchem Zeitpunkt Bestellungen
+  geladen sind, und `core.get-state` liest ihn im nächsten Lauf. So lädt ein Workflow nur, was neu ist. Der neue Wert
+  gilt erst, wenn der ganze Lauf erfolgreich war, und je Environment getrennt. Läufe aus dem Editor und Tests ändern
+  nichts, ebenso `runnel run` mit `--no-state`.
 
 ### Behoben
 
