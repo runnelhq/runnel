@@ -43,7 +43,7 @@ export function ShortcutsDialog(props: { onClose: () => void; mac?: boolean }) {
         <h2 id="shortcuts-title" className="m-0 text-md font-semibold">
           Keyboard shortcuts
         </h2>
-        <CloseButton size="dialog" label="Close" title="Close (Esc)" onClick={props.onClose} className="ml-auto" />
+        <CloseButton size="dialog" label="Close" keys="Esc" onClick={props.onClose} className="ml-auto" />
       </div>
       <label className="mx-5 mb-3 flex h-8.5 flex-none items-center gap-2 rounded-md border border-input bg-background px-2.5 text-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
         <SearchIcon width={15} height={15} className="flex-none text-muted-foreground" />

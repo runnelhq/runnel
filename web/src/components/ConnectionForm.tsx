@@ -1,3 +1,4 @@
+import { Button } from "./ui/Button";
 import { useMemo, useState } from "react";
 import { apiBase } from "../api";
 import { connectionColor, useConnectionTypes, type Schema } from "../catalog";
@@ -200,24 +201,20 @@ export function TestButton(props: { name: string; type: string; onResult: (r: Te
   };
   return (
     <span className="inline-flex">
-      <button
-        type="button"
-        disabled={busy}
+      <Button
+        busy={busy}
+        icon={<PlugIcon width={14} height={14} />}
         onClick={() => void run()}
         // What the test checks, from the catalog (mockup E15f).
-        title={
+        tooltip={
           `Test the saved connection${current ? ` with the environment ${current}` : ""}` +
           (t?.test ? `: ${t.test.charAt(0).toLowerCase()}${t.test.slice(1)}` : "") +
           (t ? `\n? next to the type or F1 for the help of ${t.label}` : "")
         }
-        className={
-          "inline-flex h-7 cursor-pointer items-center gap-1.5 border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-default " +
-          (envs.length > 0 ? "rounded-l-md" : "rounded-md")
-        }
+        className={envs.length > 0 ? "rounded-r-none" : ""}
       >
-        {busy ? <span className="size-3 animate-spin rounded-full border-2 border-border border-t-primary motion-reduce:animate-none" /> : <PlugIcon width={14} height={14} />}
         Test connection
-      </button>
+      </Button>
       {envs.length > 0 && (
         <select
           aria-label="Environment of the test"

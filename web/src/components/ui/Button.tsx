@@ -1,0 +1,87 @@
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
+import { tip } from "./Tooltip";
+
+type ButtonAttributes = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "title">;
+
+interface Common extends ButtonAttributes {
+  ref?: Ref<HTMLButtonElement>;
+  tooltip?: string;
+  /** The shortcut, shown in the tooltip. */
+  keys?: string;
+  /** Not possible now, for a reason in the tooltip: unlike disabled, it keeps the focus, so that the keyboard can read it. */
+  blocked?: boolean;
+}
+
+/** What all buttons share: a blocked one does nothing. */
+function attributes({ tooltip, keys, blocked, onClick, ...rest }: Omit<Common, "className" | "children">) {
+  return { type: "button", ...rest, ...tip(tooltip, keys), "aria-disabled": blocked || undefined, onClick: blocked ? undefined : onClick } as const;
+}
+
+const base =
+  "inline-flex shrink-0 cursor-pointer items-center justify-center border font-medium whitespace-nowrap disabled:cursor-default disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50 ";
+
+const kinds = {
+  /** The one next step, at most one per place. */
+  primary: "border-transparent bg-primary text-primary-foreground focus-visible:outline-offset-2 enabled:not-aria-disabled:hover:bg-[color-mix(in_srgb,var(--primary)_88%,var(--foreground))]",
+  /** Everything else. */
+  secondary: "border-input bg-background text-foreground enabled:not-aria-disabled:hover:bg-muted",
+  /** In heads and rows, without a frame. */
+  ghost: "border-transparent bg-transparent text-muted-foreground enabled:not-aria-disabled:hover:bg-muted enabled:not-aria-disabled:hover:text-foreground",
+  /** Removes or stops something. */
+  danger: "border-destructive bg-background text-status-failed enabled:not-aria-disabled:hover:bg-danger-soft",
+  /** Adds an entry to a list. */
+  link: "border-transparent bg-transparent text-primary enabled:not-aria-disabled:hover:underline",
+} as const;
+
+export type ButtonKind = keyof typeof kinds;
+
+export const Spinner = () => <span className="block size-2.5 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" />;
+
+export type ButtonProps = Common & {
+  kind?: ButtonKind;
+  small?: boolean;
+  icon?: ReactNode;
+  /** At work: a turning circle instead of the icon. */
+  busy?: boolean;
+};
+
+/** A button with a text (mockup E55): 30 px in bars, forms and dialogs, small (24 px) in panels, tables and messages. */
+export function Button({ kind = "secondary", small, icon, busy, className, children, ...rest }: ButtonProps) {
+  const padding = kind === "link" ? "px-0.5" : small ? "px-2" : "px-3";
+  return (
+    <button {...attributes({ ...rest, blocked: rest.blocked || busy })} className={`${base}rounded-md text-xs ${small ? "h-6 gap-1" : "h-7.5 gap-1.5"} ${padding} ${kinds[kind]}${className ? " " + className : ""}`}>
+      {busy ? <Spinner /> : icon}
+      {children}
+    </button>
+  );
+}
+
+const onMutedLook = "border-transparent bg-transparent text-muted-foreground enabled:hover:bg-secondary enabled:hover:text-foreground";
+
+/** 16 only on a chip, which is 20 px high itself. */
+const sizes = { 30: "size-7.5 rounded-md", 24: "size-6 rounded-sm", 20: "size-5 rounded-sm", 16: "size-4 rounded-sm" } as const;
+
+export type IconButtonProps = Common & {
+  label: string;
+  size?: keyof typeof sizes;
+  framed?: boolean;
+  /** Makes it a toggle. */
+  pressed?: boolean;
+  /** On a background that is muted itself (a hovered row): hover with secondary. */
+  onMuted?: boolean;
+};
+
+/** A button with only a symbol: its name is the tooltip as well. 30 px in bars and dialogs, 24 in the head of a panel, 20 in a row. */
+export function IconButton({ label, size = 24, framed, pressed, onMuted, className, children, ...rest }: IconButtonProps) {
+  const look = pressed ? "border-primary bg-accent text-accent-foreground" : framed ? kinds.secondary : onMuted ? onMutedLook : kinds.ghost;
+  return (
+    <button
+      {...attributes({ tooltip: label, ...rest })}
+      aria-label={label}
+      aria-pressed={pressed}
+      className={`${base}p-0 ${sizes[size]} ${look}${className ? " " + className : ""}`}
+    >
+      {children}
+    </button>
+  );
+}

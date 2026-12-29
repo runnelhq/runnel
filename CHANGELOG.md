@@ -64,6 +64,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   `system.memory` den Arbeitsspeicher. `system.info` nennt Rechnername, Betriebssystem, Konto des Laufs und den letzten
   Start. Grenzwerte prüft der Workflow. Beispiel: `examples/monitoring` prüft alle 15 Minuten und meldet nur, wenn sich
   etwas geändert hat. Der Namensraum `system` ist jetzt reserviert, ein eigenes Plugin kann ihn nicht mehr benutzen.
+- **Einheitliche Bedienelemente im Editor:** Die Auswahl im Run-Dialog hat eine eigene Liste, die in jedem Browser
+  gleich aussieht, ab acht Einträgen mit Suche. Tooltips der Dateileiste zeigen das Kürzel und erscheinen auch mit der
+  Tastatur. Weitere Stellen folgen.
 
 ### Behoben
 

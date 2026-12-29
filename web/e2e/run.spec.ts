@@ -36,8 +36,7 @@ test("runs a workflow and shows the status of each action", async ({ page }) => 
   // The first run of a workflow with parameters asks for the values.
   await runButton(page).click();
   const dialog = page.getByRole("dialog", { name: "Run run.workflow.yaml" });
-  await expect(dialog.getByLabel("Environment")).toHaveValue("");
-  await expect(dialog.getByLabel("Environment").locator("option:checked")).toHaveText("dev · environments/ (default)");
+  await expect(dialog.getByLabel("Environment")).toHaveText("dev (default)");
   await expect(dialog.getByLabel("DELAY_A")).toHaveAttribute("placeholder", "2s (default)");
   await runWith(page, { DELAY_B: "oops" });
 
@@ -210,7 +209,10 @@ test("offers an environment created after opening the editor", async ({ page, re
   await open(page);
   await page.getByRole("button", { name: "Run with other values" }).click();
   const dialog = page.getByRole("dialog", { name: "Run run.workflow.yaml" });
-  await expect(dialog.getByLabel("Environment").locator("option")).not.toContainText(["e2e-new"]);
+  await dialog.getByLabel("Environment").click();
+  await expect(dialog.getByRole("option", { name: "dev (default) environments/" })).toHaveAttribute("aria-selected", "true");
+  await expect(dialog.getByRole("option", { name: "e2e-new" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
   await page.getByRole("button", { name: "New", exact: true }).click();
@@ -224,7 +226,9 @@ test("offers an environment created after opening the editor", async ({ page, re
 
   await page.getByRole("tab", { name: /run\.workflow\.yaml/ }).click();
   await page.getByRole("button", { name: "Run with other values" }).click();
-  await expect(dialog.getByLabel("Environment").locator("option", { hasText: "e2e-new · environments/" })).toHaveCount(1);
+  await dialog.getByLabel("Environment").click();
+  await expect(dialog.getByRole("option", { name: "e2e-new environments/" })).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await request.delete("/api/v1/files/environments/e2e-new.environment.yaml");
 });
@@ -241,7 +245,7 @@ test("Run waits until the workflow has loaded", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("tree").getByText("run.workflow.yaml", { exact: true }).click();
   await expect(runButton(page)).toHaveAttribute("aria-disabled", "true");
-  await expect(runButton(page)).toHaveAttribute("title", "Run (F5) · available once the workflow has loaded");
+  await expect(runButton(page)).toHaveAttribute("data-tip", "Run: available once the workflow has loaded");
   await expect(page.getByRole("button", { name: "Run with other values" })).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByTestId("checking")).toBeVisible();
   // A click and F5 start nothing and open no dialog.
@@ -252,7 +256,7 @@ test("Run waits until the workflow has loaded", async ({ page }) => {
   release();
   await expect(node(page, "fetch-b")).toBeVisible();
   await expect(runButton(page)).not.toHaveAttribute("aria-disabled");
-  await expect(runButton(page)).toHaveAttribute("title", "Run (F5)");
+  await expect(runButton(page)).toHaveAttribute("data-tip", "Run");
   await expect(page.getByTestId("checking")).toHaveCount(0);
   // Once loaded, the click starts: the workflow has parameters, so the dialog asks for them.
   await runButton(page).click();
@@ -265,7 +269,7 @@ test("Run is disabled while the workflow has errors", async ({ page, request }) 
   await page.getByRole("tree").getByText("run.workflow.yaml", { exact: true }).click();
   await expect(page.getByText("This workflow cannot be shown as a graph")).toBeVisible();
   await expect(runButton(page)).toHaveAttribute("aria-disabled", "true");
-  await expect(runButton(page)).toHaveAttribute("title", /^Run \(F5\) · fix the errors in this workflow first\n\d+ errors? · line \d+$/);
+  await expect(runButton(page)).toHaveAttribute("data-tip", /^Run: fix the errors in this workflow first\n\d+ errors? · line \d+$/);
   await page.keyboard.press("F5");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByTestId("run-status")).toHaveCount(0);

@@ -4,7 +4,8 @@ import { fetchRun, timeOf } from "../runs";
 import { deleteStateValue, fetchState, fetchStateValue, filterState, saveStateValue, stateId, type StateValue } from "../state";
 import { CloseButton } from "./CloseButton";
 import { FilterSelect } from "./FilterSelect";
-import { inputClass } from "./properties/controls";
+import { Button } from "./ui/Button";
+import { TextArea, TextField } from "./ui/fields";
 import { PencilIcon, SearchIcon, StateIcon, WorkflowIcon } from "./Icons";
 
 /** At most this many rows; the search finds the others. */
@@ -111,7 +112,7 @@ export function StateView(props: { active: boolean; tick: number; switcher: Reac
         <div className="flex h-9 shrink-0 items-center border-b border-border px-4">
           <span className="label-caps">Value</span>
           <span className="flex-1" />
-          {selected && <CloseButton size="panel" label="Close the value" title="Close" onClick={() => setSelected(null)} />}
+          {selected && <CloseButton size="panel" label="Close the value" tooltip="Close" onClick={() => setSelected(null)} />}
         </div>
         <div className="min-h-0 flex-1 overflow-auto p-4 text-xs">
           {value ? (
@@ -192,8 +193,6 @@ function List(props: { values: StateValue[]; selected: string | null; onSelect: 
   );
 }
 
-const button = "inline-flex h-7 cursor-pointer items-center rounded-md border px-2.5 text-xs font-medium disabled:cursor-default disabled:opacity-50";
-const plain = `${button} border-input bg-background hover:bg-muted`;
 
 function Details(props: {
   value: StateValue;
@@ -242,7 +241,7 @@ function Details(props: {
     disabled: full === null || busy,
     spellCheck: false,
     onChange: (e: { target: { value: string } }) => onDraft(e.target.value === full && !changed ? null : { text: e.target.value, rev: draft?.rev ?? value.rev }),
-    className: inputClass(false, true) + " py-1.5",
+    code: true,
   };
   return (
     <div data-testid="state-details">
@@ -279,17 +278,12 @@ function Details(props: {
             The next run starts with the default of its Get State step, as if no run had stored a value yet. This cannot be undone.
           </div>
           <div className="flex gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void act(() => deleteStateValue(value), () => onDraft(null))}
-              className={`${button} border-destructive bg-destructive text-destructive-foreground`}
-            >
+            <Button kind="danger" disabled={busy} onClick={() => void act(() => deleteStateValue(value), () => onDraft(null))}>
               Delete
-            </button>
-            <button type="button" autoFocus disabled={busy} onClick={() => (setAsking(false), setError(null))} className={plain}>
+            </Button>
+            <Button autoFocus disabled={busy} onClick={() => (setAsking(false), setError(null))}>
               Cancel
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -302,9 +296,9 @@ function Details(props: {
           )}
           <div className="mb-1 font-medium">Value</div>
           {value.type === "string" || value.type === "json" ? (
-            <textarea {...field} rows={Math.min(16, Math.max(text.split("\n").length, Math.ceil(text.length / 36), 1))} />
+            <TextArea {...field} rows={Math.min(16, Math.max(text.split("\n").length, Math.ceil(text.length / 36), 1))} />
           ) : (
-            <input {...field} onKeyDown={(e) => e.key === "Enter" && save()} />
+            <TextField {...field} onKeyDown={(e) => e.key === "Enter" && save()} />
           )}
           <p className="mt-1.5 mb-3.5 text-2xs text-muted-foreground">
             {changed
@@ -312,17 +306,17 @@ function Details(props: {
               : "The next run goes on from this value. A run that has already read it and sets it fails instead of replacing your change."}
           </p>
           <div className="flex gap-2">
-            <button type="button" disabled={!canSave} onClick={save} className={`${button} border-primary bg-primary text-primary-foreground`}>
+            <Button kind="primary" disabled={!canSave} onClick={save}>
               {changed ? "Save again" : "Save"}
-            </button>
-            <button type="button" disabled={!draft || busy} onClick={() => (onDraft(null), setError(null))} className={plain}>
+            </Button>
+            <Button disabled={!draft || busy} onClick={() => (onDraft(null), setError(null))}>
               Discard
-            </button>
+            </Button>
             <span className="flex-1" />
             {!changed && (
-              <button type="button" disabled={busy} onClick={() => (setAsking(true), setError(null))} className={`${button} border-input bg-background text-destructive hover:bg-danger-soft`}>
+              <Button kind="danger" disabled={busy} onClick={() => (setAsking(true), setError(null))}>
                 Delete…
-              </button>
+              </Button>
             )}
           </div>
         </>

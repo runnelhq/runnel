@@ -1,6 +1,6 @@
 import type { GraphKind, Validation } from "../../workflow";
 import { CodeIcon, FileIcon, LockIcon, ReloadIcon } from "../Icons";
-import { SmallButton } from "./controls";
+import { Button } from "../ui/Button";
 
 /** Shown instead of the canvas when the file cannot be read as a workflow. */
 export function NotAGraph(props: { path: string; kind: GraphKind; validation: Validation; onShowYAML: (line: number) => void }) {
@@ -22,10 +22,9 @@ export function NotAGraph(props: { path: string; kind: GraphKind; validation: Va
             {first.message}
           </pre>
         )}
-        <SmallButton onClick={() => props.onShowYAML(line)}>
-          <CodeIcon width={14} height={14} />
+        <Button icon={<CodeIcon width={14} height={14} />} onClick={() => props.onShowYAML(line)}>
           Show YAML at line {line}
-        </SmallButton>
+        </Button>
       </div>
     </div>
   );
@@ -66,10 +65,9 @@ export function FileNotice(props: { path: string; code?: number; message: string
             ? "no longer exists. It may have been renamed or deleted outside the editor."
             : `could not be loaded: ${props.message}`}
         </p>
-        <SmallButton onClick={props.onReloadExplorer}>
-          <ReloadIcon width={14} height={14} />
+        <Button icon={<ReloadIcon width={14} height={14} />} onClick={props.onReloadExplorer}>
           Reload explorer
-        </SmallButton>
+        </Button>
       </div>
     </div>
   );

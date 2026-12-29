@@ -26,7 +26,7 @@ export function FilterSelect(props: { label: string; value: string; all?: string
         ))}
       </select>
       {set ? (
-        <CloseButton size="chip" label={`Clear ${props.label.toLowerCase()}`} title="Clear" onClick={() => props.onChange("")} className="-ml-4" />
+        <CloseButton size="chip" label={`Clear ${props.label.toLowerCase()}`} tooltip="Clear" onClick={() => props.onChange("")} className="-ml-4" />
       ) : (
         <ChevronIcon open width={14} height={14} className="pointer-events-none -ml-4 text-muted-foreground" />
       )}

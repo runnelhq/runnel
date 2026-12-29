@@ -118,7 +118,7 @@ test("draws data links; a link that closes a cycle is not possible", async ({ pa
   await open(page);
   // map → types would lead back: records in a pipeline only flow forward.
   await connect(page, "map", "types");
-  await expect(page.getByTitle("Undo (Ctrl+Z)")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
   await connect(page, "rejected", "write");
   await expect(page.getByTestId("link-6")).toHaveAttribute("data-kind", "data");
   expect(await yaml(page)).toContain("  - { from: tag, to: write }\n  - { from: rejected, to: write }\n");

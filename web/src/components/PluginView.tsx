@@ -1,3 +1,4 @@
+import { Button } from "./ui/Button";
 import { useState, type ReactNode } from "react";
 import { categoryColor } from "../catalog";
 import { formatBytes, shortHash, type CompositeUsage, type PluginInfo, type PluginUse } from "../plugins";
@@ -520,8 +521,6 @@ export function PluginActions(props: { info: PluginInfo; canTrust: boolean; onTr
     error: ["✖ Cannot start", "bg-danger-soft text-destructive"],
   };
   const [text, tone] = badge[info.state];
-  const plain = "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted";
-  const primary = "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground";
   const service = props.canTrust ? undefined : "Runnel runs as the Windows service: an administrator trusts plugins with runnel plugins trust --service";
   return (
     <>
@@ -529,21 +528,19 @@ export function PluginActions(props: { info: PluginInfo; canTrust: boolean; onTr
         {text}
       </span>
       {info.state === "error" ? (
-        <button type="button" className={plain} onClick={props.onRetry}>
-          <ReloadIcon width={13} height={13} />
+        <Button icon={<ReloadIcon width={13} height={13} />} onClick={props.onRetry}>
           Try again
-        </button>
+        </Button>
       ) : info.state === "trusted" ? (
         info.user?.current && (
-          <button type="button" className={plain} disabled={!props.canTrust} title={service ?? "Takes back the approval of your account"} onClick={props.onUntrust}>
+          <Button blocked={!props.canTrust} tooltip={service ?? "Takes back the approval of your account"} onClick={props.onUntrust}>
             Untrust
-          </button>
+          </Button>
         )
       ) : (
-        <button type="button" className={primary + " disabled:cursor-default disabled:opacity-50"} disabled={!props.canTrust} title={service} onClick={props.onTrust}>
-          <ShieldIcon width={13} height={13} />
+        <Button kind="primary" icon={<ShieldIcon width={13} height={13} />} blocked={!props.canTrust} tooltip={service} onClick={props.onTrust}>
           {info.state === "changed" ? "Trust again…" : "Trust…"}
-        </button>
+        </Button>
       )}
     </>
   );

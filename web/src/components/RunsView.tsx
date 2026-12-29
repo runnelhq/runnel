@@ -221,7 +221,7 @@ export function RunsView(props: {
           <span className="label-caps">Run</span>
           <span className="flex-1" />
           {selected && (
-            <CloseButton size="panel" label="Close the run" title="Close" onClick={() => setSelected(null)} />
+            <CloseButton size="panel" label="Close the run" tooltip="Close" onClick={() => setSelected(null)} />
           )}
         </div>
         <div className="min-h-0 flex-1 overflow-auto">

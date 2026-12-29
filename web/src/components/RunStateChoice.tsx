@@ -2,6 +2,7 @@ import { type ReactNode, useId } from "react";
 import type { RunState } from "../run";
 import { Badge } from "./fileview/controls";
 import { ActionIcon, EmptyStateIcon } from "./Icons";
+import { Views } from "./ui/Views";
 
 const labels: Record<RunState, string> = { read: "Read only", save: "Read and save", empty: "Start empty" };
 
@@ -35,25 +36,19 @@ export function RunStateChoice(props: { value: RunState; environment: string; on
     <div className="mt-4 mb-3">
       <div id={`${id}-label`} className="mb-1 flex items-baseline text-xs font-medium text-foreground">
         State
-        <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground" aria-hidden="true">
+        <span className="ml-auto font-mono text-2xs font-normal text-muted-foreground" aria-hidden="true">
           state
         </span>
       </div>
-      <div role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={`${id}-help`} className="grid grid-cols-3 rounded-md bg-muted p-0.5">
-        {(["read", "save", "empty"] as const).map((s) => (
-          <button
-            key={s}
-            type="button"
-            role="radio"
-            aria-checked={s === props.value}
-            onClick={() => props.onChange(s)}
-            className="inline-flex h-6.5 cursor-pointer items-center justify-center gap-1.5 rounded-sm border-0 bg-transparent px-2 text-xs text-muted-foreground aria-checked:bg-background aria-checked:font-medium aria-checked:text-foreground aria-checked:shadow-sm"
-          >
-            <StateIcon state={s} size={14} />
-            {labels[s]}
-          </button>
-        ))}
-      </div>
+      <Views
+        radio
+        fill="all"
+        labelledBy={`${id}-label`}
+        describedBy={`${id}-help`}
+        value={props.value}
+        options={(["read", "save", "empty"] as const).map((value) => ({ value, label: labels[value], icon: <StateIcon state={value} size={14} /> }))}
+        onChange={props.onChange}
+      />
       <div id={`${id}-help`} className="mt-2 grid min-h-9 grid-cols-[16px_1fr] gap-2 text-xs">
         <StateIcon state={props.value} size={16} />
         <span>{explain(props.value, props.environment)}</span>

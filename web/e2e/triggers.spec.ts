@@ -279,7 +279,7 @@ test("runs the target of the saved trigger now", async ({ page }) => {
   await open(page, "e2e-nightly.trigger.yaml");
   // Run like a workflow, without the arrow for other values (mockup E48).
   const run = page.getByRole("button", { name: "Run", exact: true });
-  await expect(run).toHaveAttribute("title", "Run (F5) · starts the target with the environment and parameters of the trigger");
+  await expect(run).toHaveAttribute("data-tip", "Run: starts the target with the environment and parameters of the trigger");
   await expect(page.getByRole("button", { name: "Run with other values" })).toHaveCount(0);
   await run.click();
   const started = page.getByRole("status").filter({ hasText: "Started a run of hello.workflow.yaml" });

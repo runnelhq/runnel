@@ -138,7 +138,7 @@ export function OpenFilesList(props: {
               size="row"
               onMuted
               label={`Close ${nameOf(p)}`}
-              title="Close"
+              tooltip="Close"
               onClick={(e) => {
                 e.stopPropagation();
                 props.onClose(p);

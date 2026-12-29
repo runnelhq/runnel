@@ -18,7 +18,7 @@ export function RecipePanel(props: { created: CreatedTemplate; onOpen: (path: st
     <aside aria-label="Recipe" className="flex w-90 flex-none flex-col border-l border-border bg-background">
       <div className="flex h-9 flex-none items-center justify-between border-b border-border pr-2 pl-4">
         <span className="label-caps truncate">Recipe · {template.name}</span>
-        <CloseButton size="panel" label="Close the recipe" title="Close" onClick={props.onClose} />
+        <CloseButton size="panel" label="Close the recipe" tooltip="Close" onClick={props.onClose} />
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-4.5 pt-3.5 pb-6 text-xs [overflow-wrap:anywhere]">
         <h2 className="m-0 mb-1 text-sm font-bold">What it created</h2>

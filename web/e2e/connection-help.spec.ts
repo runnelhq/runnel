@@ -81,8 +81,8 @@ async function withPluginTypes(page: Page) {
 test("F1 in the form shows the help of the type; the example is copied", async ({ page, request }) => {
   await openConnection(page);
   const testButton = page.getByRole("button", { name: "Test connection" });
-  await expect(testButton).toHaveAttribute("title", /^Test the saved connection with the environment dev: connects, checks the host key against hostKey/);
-  await expect(testButton).toHaveAttribute("title", /\? next to the type or F1 for the help of SFTP$/);
+  await expect(testButton).toHaveAttribute("data-tip", /^Test the saved connection with the environment dev: connects, checks the host key against hostKey/);
+  await expect(testButton).toHaveAttribute("data-tip", /\? next to the type or F1 for the help of SFTP$/);
 
   await page.getByTestId("connection-form").getByRole("textbox", { name: "Description" }).focus();
   await page.keyboard.press("F1");
