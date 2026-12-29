@@ -18,6 +18,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Typen wie bei `json.input`, auch mit „Detect fields“. `http.lookup` ergänzt jeden Datensatz um Werte aus einer API,
   mit einer Anfrage je Datensatz: mehrere gleichzeitig, die Reihenfolge bleibt, mit Zwischenspeicher, Wiederholungen und
   einer Grenze für Anfragen je Sekunde.
+- **Connection `imap`:** Ein Postfach zum Lesen von Mails, mit Passwort oder OAuth 2.0 (Office 365), über TLS oder
+  STARTTLS, auch mit eigenem Zertifikat (`fingerprint`). „Test connection“ meldet sich an und öffnet den Posteingang nur
+  lesend.
 
 ### Behoben
 

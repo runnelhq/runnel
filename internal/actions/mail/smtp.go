@@ -60,9 +60,13 @@ func newServer(name string, c connections.SMTP) (*server, error) {
 	case auth == "none":
 		s.user, s.password = "", ""
 	case auth == "oauth2":
-		if err := s.useOAuth(c); err != nil {
+		s.password = ""
+		cc, err := clientCredentials(oauthFields{User: c.User, Tenant: c.Tenant, ClientID: c.ClientID, ClientSecret: c.ClientSecret,
+			Scope: c.Scope, TokenURL: c.TokenURL}, "the mailbox that sends", s.tls == "none" && !httpx.IsLoopback(s.addr))
+		if err != nil {
 			return nil, err
 		}
+		s.oauth = cc
 	case auth != "" && auth != "basic":
 		return nil, fmt.Errorf("invalid auth %q (expected basic, oauth2 or none)", auth)
 	case auth == "basic" || c.User != "":
@@ -75,37 +79,6 @@ func newServer(name string, c connections.SMTP) (*server, error) {
 		}
 	}
 	return s, nil
-}
-
-// useOAuth checks the fields of auth oauth2 (S62b): the token is a credential like a
-// password and never travels unencrypted, except to the own computer.
-func (s *server) useOAuth(c connections.SMTP) error {
-	s.password = ""
-	missing := func(field string) error { return fmt.Errorf("auth oauth2 needs %s", field) }
-	switch {
-	case c.User == "":
-		return missing("user (the mailbox that sends)")
-	case c.ClientID == "":
-		return missing("clientId")
-	case c.ClientSecret == "":
-		return missing("clientSecret")
-	case c.Tenant == "" && c.TokenURL == "":
-		return missing("tenant or tokenUrl")
-	case s.tls == "none" && !httpx.IsLoopback(s.addr):
-		return errors.New("the token would be sent unencrypted; use tls: starttls or tls")
-	}
-	cc := &oauth.ClientCredentials{TokenURL: c.TokenURL, ClientID: c.ClientID, ClientSecret: c.ClientSecret, Scope: c.Scope}
-	if cc.TokenURL == "" {
-		cc.TokenURL = oauth.MicrosoftTokenURL(c.Tenant)
-	}
-	if cc.Scope == "" {
-		cc.Scope = connections.DefaultSMTPScope
-	}
-	if err := oauth.CheckURL(cc.TokenURL); err != nil {
-		return err
-	}
-	s.oauth = cc
-	return nil
 }
 
 // send delivers a mail to the recipients. The connection ends with the context, and

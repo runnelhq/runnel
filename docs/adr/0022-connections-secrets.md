@@ -1438,7 +1438,8 @@ eigener ADR.
   nur zum eigenen Rechner erlaubt.
 - **Eigene Grenze für Antworten:** Die Bibliothek begrenzt nur die Tiefe verschachtelter Listen. Texte liest sie in der
   Länge, die der Server nennt, vollständig in den Speicher. Runnel zählt deshalb die Bytes an der Verbindung und trennt
-  sie, wenn ein Befehl mehr liefert als erlaubt. Die Zahlen legt S101a fest. Auch ein Abbruch des Laufs und `timeout`
+  sie, wenn ein Befehl mehr liefert als erlaubt (seit S101a1: Anmeldung 1 MB, Ordner 8 MB; die Zahlen zum Auflisten legt
+  S101a2 fest). Auch ein Abbruch des Laufs und `timeout`
   trennen die Verbindung.
 - **Verschieben** (S101b): Kann der Server weder `MOVE` noch `UIDPLUS`, löscht die Bibliothek nach dem Kopieren mit einem
   einfachen `EXPUNGE`. Das entfernt **alle** zum Löschen markierten Mails des Ordners, auch fremde. Runnel prüft beides

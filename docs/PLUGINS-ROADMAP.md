@@ -17,7 +17,7 @@ Neue Plugins beginnen mit 1.1; bis zum Release von 1.0 werden nur bestehende Plu
 Entscheidung des Maintainers 2026-11-26:
 
 - **In den Kern** gehört Allgemeines, das viele brauchen: `http` mit starker Anmeldung (OAuth mit Zertifikat bzw.
-  signierter Client-Assertion), Dateitransfer, SMTP und später IMAP, verbreitete Datenbanken.
+  signierter Client-Assertion), Dateitransfer, SMTP, IMAP, verbreitete Datenbanken.
 - **Als offizielles Plugin** kommt Herstellerspezifisches mit eigenem Release-Takt (z. B. Microsoft 365, Google, ELO,
   SAP, DATEV) und alles, was nicht in den Kern gehört (z. B. Testdaten erzeugen).
 - **Präzisierung 2026-12-07:** Dateien und Mail von Microsoft 365 kommen über Microsoft Graph doch in den Kern, als

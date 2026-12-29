@@ -1,6 +1,7 @@
 // Package tlscert provides the certificates of the listener of http triggers (roadmap
 // S40a): a self-signed certificate that is created once and then reused, or an own
-// certificate from PEM files that is picked up again when the files change.
+// certificate from PEM files that is picked up again when the files change. For the client
+// side, pin.go checks the certificate of a server with a pinned fingerprint (ftps, imap).
 package tlscert
 
 import (

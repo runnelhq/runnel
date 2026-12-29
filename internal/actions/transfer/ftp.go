@@ -1,12 +1,9 @@
 package transfer
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -15,16 +12,15 @@ import (
 	"net"
 	"net/textproto"
 	"path"
-	"slices"
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/jlaffaye/ftp"
 
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
+	"github.com/runnelhq/runnel/internal/tlscert"
 )
 
 // rootCAs are the certificates an ftps server may be signed by; nil: those of the system
@@ -82,25 +78,12 @@ func dialFTP(ctx context.Context, cfg ftpConfig) (*session, error) {
 	var opts []ftp.DialOption
 	var tc *tls.Config
 	if cfg.tls != "" {
-		pins, err := certPins(cfg.fingerprint)
-		if err != nil {
+		if tc, err = tlscert.ClientConfig(addr, cfg.serverName, cfg.fingerprint, rootCAs); err != nil {
 			return nil, err
 		}
-		name := strings.TrimSpace(cfg.serverName)
-		if name == "" {
-			name, _, _ = net.SplitHostPort(addr)
-		}
-		tc = &tls.Config{
-			ServerName: name,
-			MinVersion: tls.VersionTLS12,
-			// Checked in VerifyConnection against the system roots or the fingerprint of
-			// the connection, so that the message can name the fingerprint; never skipped.
-			InsecureSkipVerify: true, //nolint:gosec // see VerifyConnection
-			VerifyConnection:   verifyCertificate(addr, name, pins),
-			// Data connections resume the TLS session of the control connection, as many
-			// servers require.
-			ClientSessionCache: tls.NewLRUClientSessionCache(1),
-		}
+		// Data connections resume the TLS session of the control connection, as many servers
+		// require.
+		tc.ClientSessionCache = tls.NewLRUClientSessionCache(1)
 		if cfg.tls == "explicit" {
 			opts = append(opts, ftp.DialWithExplicitTLS(tc))
 		} else {
@@ -136,8 +119,8 @@ func dialFTP(ctx context.Context, cfg ftpConfig) (*session, error) {
 
 // dialError explains why connecting or signing in failed, without the password.
 func (f *ftpFS) dialError(addr string, cfg ftpConfig, signingIn bool, err error) error {
-	if ce, ok := errors.AsType[*certError](err); ok {
-		return ce
+	if ce, ok := errors.AsType[*tlscert.Refused](err); ok {
+		return &certError{ce.Error()}
 	}
 	te, reply := errors.AsType[*textproto.Error](err)
 	switch {
@@ -147,52 +130,6 @@ func (f *ftpFS) dialError(addr string, cfg ftpConfig, signingIn bool, err error)
 		return fmt.Errorf("%s does not offer TLS with AUTH TLS (the server says: %w); check tls of the connection", addr, err)
 	}
 	return fmt.Errorf("cannot connect to %s: %w", addr, plainNet(err))
-}
-
-// certPins reads fingerprint: SHA256 fingerprints of certificates as hex digits, with or
-// without colons, separated by spaces or commas.
-func certPins(text string) ([][]byte, error) {
-	var out [][]byte
-	for _, f := range strings.FieldsFunc(text, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
-		raw, err := hex.DecodeString(strings.ReplaceAll(strings.TrimPrefix(strings.ToUpper(f), "SHA256:"), ":", ""))
-		if err != nil || len(raw) != sha256.Size {
-			return nil, fmt.Errorf("fingerprint: %q is not the SHA256 fingerprint of a certificate like AB:CD:…:EF (64 hex digits)", f)
-		}
-		out = append(out, raw)
-	}
-	return out, nil
-}
-
-// verifyCertificate accepts the certificate of the server if its fingerprint is pinned, or
-// without pins if the system (rootCAs) trusts it for name. The messages name the
-// fingerprint to check, as for hostKey of sftp.
-func verifyCertificate(addr, name string, pins [][]byte) func(tls.ConnectionState) error {
-	return func(cs tls.ConnectionState) error {
-		if len(cs.PeerCertificates) == 0 {
-			return &certError{fmt.Sprintf("%s sent no certificate", addr)}
-		}
-		leaf := cs.PeerCertificates[0]
-		sum := sha256.Sum256(leaf.Raw)
-		hexes := make([]string, len(sum))
-		for i, b := range sum {
-			hexes[i] = fmt.Sprintf("%02X", b)
-		}
-		got := strings.Join(hexes, ":")
-		if len(pins) > 0 {
-			if slices.ContainsFunc(pins, func(p []byte) bool { return bytes.Equal(p, sum[:]) }) {
-				return nil
-			}
-			return &certError{fmt.Sprintf("the certificate of %s (SHA256 %s) does not match fingerprint of the connection; the server may have been replaced or someone is in between: check the fingerprint with the administrator of the server before changing fingerprint", addr, got)}
-		}
-		opts := x509.VerifyOptions{DNSName: name, Roots: rootCAs, Intermediates: x509.NewCertPool()}
-		for _, c := range cs.PeerCertificates[1:] {
-			opts.Intermediates.AddCert(c)
-		}
-		if _, err := leaf.Verify(opts); err != nil {
-			return &certError{fmt.Sprintf("the certificate of %s is not trusted (%s); if the server has a certificate of its own, make sure with the administrator of the server that its SHA256 fingerprint is %s, then set it as fingerprint of the connection", addr, strings.TrimPrefix(err.Error(), "x509: "), got)}
-		}
-		return nil
-	}
 }
 
 // certError is a refused certificate.

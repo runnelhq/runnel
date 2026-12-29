@@ -6224,6 +6224,164 @@
       "test": "Sends GET to baseUrl with the headers and the sign-in of the connection (with oauth2 after getting a token). Any answer counts as reached, except 401 and 403: the API refused the sign-in."
     },
     {
+      "type": "imap",
+      "label": "IMAP",
+      "description": "A mailbox on a mail server for reading mails",
+      "category": "network",
+      "icon": "mail",
+      "group": "web",
+      "note": "reading mails",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Name or address of the mail server",
+            "examples": [
+              "imap.example.com"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "port": {
+            "type": "string",
+            "description": "TCP port; empty: 993 with tls, 143 with starttls and none",
+            "examples": [
+              "993"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "tls": {
+            "type": "string",
+            "description": "Encryption: tls (from the start, port 993), starttls (port 143) or none (only for a server on this computer); the certificate is always checked",
+            "enum": [
+              "tls",
+              "starttls",
+              "none"
+            ],
+            "default": "tls",
+            "x-runnel-group": "Security"
+          },
+          "serverName": {
+            "type": "string",
+            "description": "Name in the certificate of the server if it differs from host, e.g. when host is an address",
+            "examples": [
+              "imap.example.com"
+            ],
+            "x-runnel-group": "Security"
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "SHA256 fingerprint of the certificate of a server with its own (self-signed) certificate, e.g. AB:CD:…; several separated by spaces. With it Runnel accepts only this certificate; without it the certificate must be trusted by Windows",
+            "examples": [
+              "AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89"
+            ],
+            "x-runnel-group": "Security"
+          },
+          "auth": {
+            "type": "string",
+            "description": "Sign-in: basic (user and password) or oauth2 (an application registered in Microsoft Entra, e.g. for Office 365)",
+            "enum": [
+              "basic",
+              "oauth2"
+            ],
+            "default": "basic",
+            "x-runnel-group": "Sign-in"
+          },
+          "user": {
+            "type": "string",
+            "description": "User name for the sign-in, often the mail address; with oauth2 the address of the mailbox",
+            "examples": [
+              "invoices@example.com"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "password": {
+            "type": "string",
+            "description": "Password of the user; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-group": "Sign-in"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time to connect and sign in, including the token request of oauth2",
+            "format": "runnel-duration",
+            "default": "15s",
+            "x-runnel-group": "More"
+          },
+          "tenant": {
+            "type": "string",
+            "description": "Tenant in Microsoft Entra (ID or domain, e.g. contoso.onmicrosoft.com); gives the token address",
+            "examples": [
+              "contoso.onmicrosoft.com"
+            ],
+            "x-runnel-only": {
+              "auth": [
+                "oauth2"
+              ]
+            },
+            "x-runnel-group": "Sign-in"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Application (client) ID of the registered application",
+            "examples": [
+              "00000000-0000-0000-0000-000000000000"
+            ],
+            "x-runnel-only": {
+              "auth": [
+                "oauth2"
+              ]
+            },
+            "x-runnel-group": "Sign-in"
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "Client secret of the application; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-only": {
+              "auth": [
+                "oauth2"
+              ]
+            },
+            "x-runnel-group": "Sign-in"
+          },
+          "scope": {
+            "type": "string",
+            "description": "Scope of the token",
+            "default": "https://outlook.office365.com/.default",
+            "x-runnel-only": {
+              "auth": [
+                "oauth2"
+              ]
+            },
+            "x-runnel-group": "Sign-in"
+          },
+          "tokenUrl": {
+            "type": "string",
+            "description": "Token address of another provider (https://); empty: that of the tenant at Microsoft",
+            "examples": [
+              "https://login.example.com/oauth2/token"
+            ],
+            "x-runnel-only": {
+              "auth": [
+                "oauth2"
+              ]
+            },
+            "x-runnel-group": "Sign-in"
+          }
+        },
+        "required": [
+          "host",
+          "user"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# invoices.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Mailbox for incoming invoices\ntype: imap\nwith:\n  host: imap.example.com\n  user: invoices@example.com\n  password: ${secret:invoices-password}\n",
+      "errors": "Fails when the server does not answer within timeout, does not offer STARTTLS (tls: starttls), or refuses the sign-in. Without fingerprint the certificate must be trusted by the system; the message names the SHA256 fingerprint to check with the administrator of the server. With oauth2 also when clientId, clientSecret or tenant (or tokenUrl) is missing, the token request is refused or the application may not open the mailbox (Office 365: permission IMAP.AccessAsApp and access to the mailbox in Exchange). A password or token is never sent unencrypted (tls: none) to another computer.",
+      "test": "Connects, starts TLS as set in tls, signs in (with oauth2 after getting a token) and opens the inbox read-only. Mails stay unread."
+    },
+    {
       "type": "m365",
       "label": "Microsoft 365",
       "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, requests for http.request, http.input and http.lookup, mails for mail.send",
