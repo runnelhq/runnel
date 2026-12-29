@@ -817,7 +817,7 @@ export const FormIcon = (p: P) => (
 
 /**
  * Kinds of triggers (mockup E20): calendar (cron), circular arrow (interval), folder with arrow (file), arrow into a box (http),
- * a checked box with an arrow (after, mockup S74d).
+ * a checked box with an arrow (after, mockup S74d), envelope (mail, S102b).
  */
 export const TriggerTypeIcon = ({ type, ...p }: P & { type: string }) => (
   <Icon {...p}>
@@ -832,6 +832,8 @@ export const TriggerTypeIcon = ({ type, ...p }: P & { type: string }) => (
         <rect x="3" y="7" width="8" height="10" rx="1.5" />
         <path d="M5.5 12l1.5 1.5 2.5-3M14 12h7M18 9l3 3-3 3" />
       </>
+    ) : type === "mail" ? (
+      <path d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.5 7l8.5 6 8.5-6" />
     ) : (
       <path d="M4 12h11M11 8l4 4-4 4M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
     )}

@@ -49,6 +49,11 @@ describe("fieldGroups", () => {
     const g = fieldGroups(input({ triggerType: "after", roots }));
     expect(g[2]).toMatchObject({ name: "trigger.run in params", fields: [{ key: "status", parent: "trigger.run", exprType: "string" }] });
   });
+  it("offers trigger.mail for a mail trigger", () => {
+    const roots = [{ name: "trigger", fields: [{ name: "run", fields: [] }, { name: "mail", fields: [{ name: "id", type: "string", description: "Id" }] }] }] as GroupInput["roots"];
+    const g = fieldGroups(input({ triggerType: "mail", roots }));
+    expect(g[2]).toMatchObject({ name: "trigger.mail in params", note: "The new mail; nil with Run of the trigger", fields: [{ key: "id", parent: "trigger.mail" }] });
+  });
   it("lists the fields of the type of a connection", () => {
     const connection = { properties: { type: {}, with: { "x-runnel-variants": { sqlite: { required: ["path"], properties: { path: {}, mode: {} } } } } } } as Schema;
     const g = fieldGroups(input({ schema: connection, kind: "connection", connectionType: "sqlite" }));

@@ -319,3 +319,41 @@ func TestEditFileHMACRefusals(t *testing.T) {
 		t.Errorf("flow style: %v", err)
 	}
 }
+
+// The form of a mail trigger (S102b): the fields of retry one by one, after without the
+// moveTo that belongs to move, and a type that leaves the folder of the project behind.
+func TestEditFileMailTrigger(t *testing.T) {
+	head := "kind: Trigger\napiVersion: runnel/v1\ntype: mail\nworkflow: a\nwith:\n"
+	text := head + "  connection: box\n  folder: INBOX/In # new ones\n  moveTo: Done\n  retry:\n    attempts: 2 # twice\n    backoff: 1m\n"
+	cases := []struct {
+		text    string
+		f       FileField
+		want    string
+		removed []string
+	}{
+		{text, FileField{Field: "with.retry.attempts", Value: 5}, "    attempts: 5 # twice\n    backoff: 1m\n", nil},
+		{text, FileField{Field: "with.retry.backoff"}, "  retry:\n    attempts: 2 # twice\n", nil},
+		{text, FileField{Field: "with.retry.strategy", Value: "exponential"}, "    backoff: 1m\n    strategy: exponential\n", nil},
+		{head + "  connection: box\n", FileField{Field: "with.retry.attempts", Value: 2}, "  connection: box\n  retry:\n    attempts: 2\n", nil},
+		{head + "  retry:\n    attempts: 2\n  connection: box\n", FileField{Field: "with.retry.attempts"}, "with:\n  connection: box\n", nil},
+		{text, FileField{Field: "with.after", Value: "read"}, "  folder: INBOX/In # new ones\n  retry:\n    attempts: 2 # twice\n    backoff: 1m\n  after: read\n", nil},
+		{head + "  after: move\n  moveTo: Done\n", FileField{Field: "with.after", Value: "read"}, "with:\n  after: read\n", nil},
+		{text, FileField{Field: "with.after", Value: "move"}, "  moveTo: Done\n", nil},
+		{head + "  folder: INBOX\n  interval: 1m\n", FileField{Field: "type", Value: "file"}, "with:\n  interval: 1m\n", []string{"folder"}},
+		{strings.Replace(head, "mail", "file", 1) + "  folder: inbox\n  pattern: x\n  overlap: skip\n", FileField{Field: "type", Value: "mail"}, "with:\n  overlap: skip\n", []string{"folder", "pattern"}},
+	}
+	for _, c := range cases {
+		out, removed, err := EditFile(model.KindTrigger, "triggers/a.trigger.yaml", []byte(c.text), c.f)
+		if err != nil || !strings.HasSuffix(string(out), c.want) && c.f.Value != "move" || !strings.Contains(string(out), c.want) || !slices.Equal(removed, c.removed) {
+			t.Errorf("%+v: %v, removed %v\n%s\nwant %q", c.f, err, removed, out, c.want)
+		}
+	}
+	if _, _, err := EditFile(model.KindTrigger, "triggers/a.trigger.yaml", []byte(head+"  retry: { attempts: 2 }\n"), FileField{Field: "with.retry.attempts", Value: 3}); err == nil || !strings.Contains(err.Error(), "flow style") {
+		t.Errorf("flow style: %v", err)
+	}
+	for _, f := range []string{"with.retry.x", "with.retry.attempts.x", "with.moveTo.x"} {
+		if _, _, err := EditFile(model.KindTrigger, "triggers/a.trigger.yaml", []byte(text), FileField{Field: f, Value: "1"}); err == nil {
+			t.Errorf("%s accepted", f)
+		}
+	}
+}

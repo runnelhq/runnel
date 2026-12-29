@@ -19,4 +19,7 @@ with:
   interval: 1m
   moveTo: INBOX/Done
   failedTo: INBOX/Failed
-  retry: { attempts: 3, backoff: 5m, strategy: exponential }
+  retry:
+    attempts: 3
+    backoff: 5m
+    strategy: exponential

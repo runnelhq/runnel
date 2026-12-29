@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { blockNameProblem } from "../files";
+import { blockLabel, blockNameProblem } from "../files";
+import { useConnections } from "../reference";
 import { Dialog } from "./Dialog";
 import { TriggerIcon } from "./Icons";
 import { inputClass } from "./properties/controls";
@@ -9,7 +10,7 @@ import { splitTarget, TargetOptions, targetChoices, TriggerTypeCard, triggerKind
  * "New → Trigger" (mockup E20, state "new"): name, type and the workflow or pipeline it
  * starts (by name, ADR 0032); the trigger starts disabled with the required fields of its
  * type, the form shows the rest. An after trigger also asks for the run it waits for (mockup
- * S74d).
+ * S74d), a mail trigger for the connection of the mailbox (S102b).
  */
 export function NewTriggerDialog(props: {
   /** The folder of the new file ("" for the project folder). */
@@ -27,6 +28,9 @@ export function NewTriggerDialog(props: {
   const choices = targetChoices(props.files);
   const [target, setTarget] = useState(choices[0]?.value ?? "workflow:main");
   const [source, setSource] = useState(choices[0]?.value ?? "workflow:main");
+  const mailboxes = useConnections()?.filter((c) => mailboxTypes.includes(c.type));
+  const [chosen, setMailbox] = useState<string | null>(null);
+  const mailbox = chosen ?? mailboxes?.[0]?.name;
   const [error, setError] = useState<string | null>(null);
   const path = `${props.dir ? props.dir + "/" : ""}${name}.trigger.yaml`;
   const other = props.sameName(path);
@@ -34,7 +38,7 @@ export function NewTriggerDialog(props: {
   const create = async () => {
     if (problem) return;
     const [kind, targetName] = splitTarget(target);
-    setError(await props.onCreate(path, triggerTemplate(name, type, kind, targetName, splitTarget(source))));
+    setError(await props.onCreate(path, triggerTemplate(name, type, kind, targetName, splitTarget(source), mailbox)));
   };
   return (
     <Dialog
@@ -72,12 +76,12 @@ export function NewTriggerDialog(props: {
       <div className="mb-1 text-xs font-medium" id="new-trigger-type">
         Type
       </div>
-      <div role="radiogroup" aria-labelledby="new-trigger-type" className="mb-3 grid grid-cols-5 gap-2">
+      <div role="radiogroup" aria-labelledby="new-trigger-type" className="mb-3 grid grid-cols-3 gap-2">
         {triggerKinds.map(([t, label, text]) => (
           <TriggerTypeCard key={t} type={t} label={label} text={text} checked={t === type} onClick={() => setType(t)} />
         ))}
       </div>
-      <div className={type === "after" ? "grid grid-cols-2 gap-3" : ""}>
+      <div className={type === "after" || type === "mail" ? "grid grid-cols-2 gap-3" : ""}>
         {type === "after" && (
           <div>
             <label className="mb-1 block text-xs font-medium" htmlFor="new-trigger-source">
@@ -87,6 +91,30 @@ export function NewTriggerDialog(props: {
               <TargetOptions choices={choices} />
             </select>
             <div className="mt-1 text-2xs text-muted-foreground">Starts after each run of it that succeeded</div>
+          </div>
+        )}
+        {type === "mail" && (
+          <div>
+            <label className="mb-1 block text-xs font-medium" htmlFor="new-trigger-mailbox">
+              Connection
+            </label>
+            <select id="new-trigger-mailbox" value={mailbox ?? ""} disabled={!mailbox} onChange={(e) => setMailbox(e.target.value)} className={inputClass(false, true) + " cursor-pointer"}>
+              {!mailbox && <option value="">None yet</option>}
+              {mailboxes?.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {blockLabel(c.name, c.file)} ({c.type})
+                </option>
+              ))}
+            </select>
+            <div className="mt-1 text-2xs text-muted-foreground">
+              {mailbox || !mailboxes ? (
+                <>
+                  Moves mails to <span className="font-mono">{doneFolder}</span> after a successful run
+                </>
+              ) : (
+                "Needs a connection of type imap or m365; choose it in the form later"
+              )}
+            </div>
           </div>
         )}
         <div>
@@ -103,17 +131,22 @@ export function NewTriggerDialog(props: {
   );
 }
 
+/** The connection types with a mailbox, and the folder a new mail trigger moves mails to (ADR 0037). */
+const mailboxTypes = ["imap", "m365"];
+const doneFolder = "INBOX/Done";
+
 /**
  * The text of a new trigger: disabled, with the required fields of its type; the name is the file name (ADR 0032);
- * source is the run an after trigger waits for.
+ * source is the run an after trigger waits for, mailbox the connection of a mail trigger.
  */
-export function triggerTemplate(name: string, type: string, kind: "workflow" | "pipeline", target: string, source?: ["workflow" | "pipeline", string]): string {
+export function triggerTemplate(name: string, type: string, kind: "workflow" | "pipeline", target: string, source?: ["workflow" | "pipeline", string], mailbox?: string): string {
   const with_: Record<string, string> = {
     cron: '  schedule: "0 2 * * 1-5"\n',
     interval: "  every: 1h\n",
     file: "  folder: inbox\n  pattern: \"*.csv\"\n",
     http: `  method: POST\n  path: /hooks/${name}\n  auth:\n    token: \${secret:${name}-token}\n`,
     after: source ? `  ${source[0]}: ${source[1]}\n` : "",
+    mail: `${mailbox ? `  connection: ${mailbox}\n` : ""}  moveTo: ${doneFolder}\n`,
   };
   return `kind: Trigger\napiVersion: runnel/v1\ntype: ${type}\n${kind}: ${target}\nenabled: false\nwith:\n${with_[type]}`;
 }

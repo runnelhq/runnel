@@ -4,11 +4,12 @@ import { useReference, type ExprContext } from "../expressions";
 import { blockLabelOf, blocksOf } from "../files";
 import { useForm, useFormChange, useTriggers, type FieldChange, type RunEdit, type TriggerData, type TriggersInfo } from "../forms";
 import { useSchema, useVariables } from "../reference";
-import { graphOf, validate, type Parameter, type Problem } from "../workflow";
+import { graphOf, validate, type Action, type Parameter, type Problem } from "../workflow";
 import { CopyIcon, PauseIcon, TriggerIcon, TriggerTypeIcon } from "./Icons";
 import { explainTriggersOff } from "./StatusBar";
 import { FormSection } from "./FormSection";
 import { Field, TextInput, inputClass } from "./properties/controls";
+import { RetryFields } from "./properties/Execution";
 import { SchemaField } from "./properties/SchemaField";
 import { SecretInput } from "./SecretField";
 import { AfterFields, afterSource } from "./TriggerAfter";
@@ -29,6 +30,7 @@ export const triggerKinds: [type: string, label: string, text: string][] = [
   ["file", "Folder", "New files in a folder"],
   ["http", "HTTP call", "A call to an address"],
   ["after", "After a run", "When another run ends"],
+  ["mail", "Mailbox", "New mails in a mailbox"],
 ];
 
 const noParams: ExprContext["params"] = [];
@@ -140,12 +142,28 @@ export function TriggerForm(props: {
 
   const fieldOf = ([name, s]: [string, Schema]) => {
     if (name === "auth") return <AuthField key={name} name={data.name} value={data.with.auth} problems={at("$.with.auth")} text={text} onChange={change} onText={props.onText} />;
+    if (name === "retry") {
+      return (
+        <RetryFields
+          key={name}
+          retry={(data.with.retry ?? undefined) as Action["retry"]}
+          problems={at("$.with.retry")}
+          fieldKey="with.retry"
+          help="Runs for a mail in all · backoff before the second run"
+          defaults={{ attempts: 3, backoff: "5m" }}
+          onSet={(f, value) => void change({ field: `with.retry.${f}`, value })}
+        />
+      );
+    }
+    // moveTo belongs to after: move (ADR 0037).
+    const move = name === "moveTo" && data.with.after !== "read";
+    if (name === "moveTo" && !move && data.with.moveTo === undefined) return null;
     return (
       <SchemaField
         key={name}
         name={name}
         schema={s}
-        required={variant?.required?.includes(name) ?? false}
+        required={move || (variant?.required?.includes(name) ?? false)}
         value={data.with[name]}
         problems={props.problems.filter((p) => p.path === `$.with.${name}`)}
         ctx={ctx}
@@ -208,7 +226,7 @@ export function TriggerForm(props: {
         <ServerState path={path} type={data.type} saved={props.saved} enabled={enabled} list={triggers} source={data.type === "after" ? afterSource(data.with) : undefined} onShowRun={props.onShowRun} />
 
         <FormSection title="When" summary={data.type} reveal={at("$.type").length + problemsOf("When")}>
-          <div role="radiogroup" aria-label="Type" className="mx-4 mb-3 grid grid-cols-5 gap-2">
+          <div role="radiogroup" aria-label="Type" className="mx-4 mb-3 grid grid-cols-3 gap-2">
             {triggerKinds.map(([t, label, what]) => (
               <TypeCard key={t} type={t} label={label} text={what} checked={t === data.type} onClick={() => t !== data.type && change({ field: "type", value: t })} />
             ))}
@@ -282,6 +300,9 @@ function TypeCard(props: { type: string; label: string; text: string; checked: b
 
 export { TypeCard as TriggerTypeCard };
 
+/** What the server does next for triggers that look for something new. */
+const lookInto: Record<string, string> = { file: "look into the folder", mail: "look into the mailbox" };
+
 const shortId = (id: string) => `${id.slice(0, 5)}…${id.slice(-2)}`;
 
 const dateTime = (iso: string) =>
@@ -315,7 +336,7 @@ function ServerState(props: {
   } else if (t?.next) {
     next = (
       <span>
-        Next {t.type === "file" || t.type === "mail" ? "look into the folder" : "run"} <b className="font-semibold text-foreground">{dateTime(t.next)}</b>
+        Next {lookInto[t.type] ?? "run"} <b className="font-semibold text-foreground">{dateTime(t.next)}</b>
       </span>
     );
   }
@@ -670,10 +691,11 @@ function TargetSection(props: {
         {name && (
           <div className="mt-1 text-2xs text-muted-foreground">
             The parameters of {name}; empty: its default.
-            {data.type === "after" && (
+            {(data.type === "after" || data.type === "mail") && (
               <>
                 {" "}
-                In an after trigger <span className="font-mono">{"{{ … }}"}</span> may use <span className="font-mono">trigger.run</span>, the run that ended; with{" "}
+                In {data.type === "after" ? "an after" : "a mail"} trigger <span className="font-mono">{"{{ … }}"}</span> may use{" "}
+                <span className="font-mono">{data.type === "after" ? "trigger.run" : "trigger.mail"}</span>, {data.type === "after" ? "the run that ended" : "the new mail"}; with{" "}
                 <b className="font-semibold">Run</b> of the trigger it is <span className="font-mono">nil</span>.
               </>
             )}

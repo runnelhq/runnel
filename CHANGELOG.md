@@ -39,7 +39,7 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   (`imap` oder Microsoft 365), mit Filtern nach Absender, Betreff und Anhängen. Nach einem erfolgreichen Lauf verschiebt er
   die Mail nach `moveTo` oder markiert sie als gelesen. Scheitert der Lauf, versucht er es nach `retry` erneut und legt sie
   zuletzt nach `failedTo`. Absender, Betreff, ID und Anhänge stehen als `trigger.mail` in Ausdrücken bereit. Im Editor
-  bearbeitet man die Felder im Formular; den Typ `mail` setzt man vorerst im YAML. Beispiel: `examples/mail/triggers/invoice-mail.trigger.yaml`.
+  gibt es dafür die Karte „Mailbox“, auch beim Anlegen eines Triggers. Beispiel: `examples/mail/triggers/invoice-mail.trigger.yaml`.
 - **Postfächer in Microsoft 365:** `mail.list`, `mail.read`, `mail.save-attachments`, `mail.mark` und `mail.move` gehen auch mit einer
   `m365`-Connection über Microsoft Graph, ohne IMAP. Das Postfach steht im neuen Feld `mailbox`, auch ein freigegebenes.
   Die App braucht `Mail.Read`, zum Markieren und Verschieben `Mail.ReadWrite`. Links auf Dateien in der Cloud lädt Runnel
