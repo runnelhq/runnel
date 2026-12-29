@@ -1745,6 +1745,102 @@
       ]
     },
     {
+      "type": "mail.save-attachments",
+      "kind": "action",
+      "category": "network",
+      "label": "Save Attachments",
+      "description": "Saves the attachments of a mail from mail.list into a folder; the mail stays unread",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string",
+            "description": "Connection of the mailbox (the name of a file \u003cname\u003e.connection.yaml)",
+            "format": "runnel-connection",
+            "examples": [
+              "invoices"
+            ],
+            "x-runnel-connection": [
+              "imap"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The mail: the id from the output of mail.list",
+            "examples": [
+              "{{ row.id }}"
+            ]
+          },
+          "pattern": {
+            "type": "string",
+            "description": "Only attachments whose name matches, with wildcards and ignoring case, e.g. *.pdf",
+            "default": "*",
+            "examples": [
+              "*.pdf"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "Folder for the files, relative to the project folder or absolute; created if missing",
+            "examples": [
+              "inbox/"
+            ],
+            "x-runnel-path": true
+          },
+          "ifExists": {
+            "type": "string",
+            "description": "If a file with the name exists: replace it, skip the attachment (it is not in the output), fail before anything is saved, or rename: save it under the next free name, e.g. invoice (2).pdf",
+            "enum": [
+              "replace",
+              "skip",
+              "fail",
+              "rename"
+            ],
+            "default": "fail"
+          },
+          "inline": {
+            "type": "boolean",
+            "description": "Also save pictures inside the text, e.g. logos in signatures",
+            "default": false
+          },
+          "maxSize": {
+            "type": "string",
+            "description": "Largest attachment to save, e.g. 500KB or 100MB; a larger one fails the action",
+            "default": "25MB"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for all attachments of the mail, e.g. 1m; the timeout of the action limits all together",
+            "format": "runnel-duration",
+            "default": "10m"
+          }
+        },
+        "required": [
+          "connection",
+          "message",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "example": "connection: invoices\nmessage: \"{{ params.MAIL }}\"\npattern: \"*.pdf\"\ntarget: inbox/\nifExists: rename\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output",
+          "type": "list",
+          "description": "Paths of the saved files, without skipped ones; empty if no attachment matches"
+        }
+      ],
+      "errors": "Fails when the mail is no longer in its folder (moved or deleted since mail.list), the connection fails, an attachment is larger than maxSize or damaged, and with ifExists: fail (the default) when a file exists, checked before anything is saved. Files saved before a failure stay; no half file remains.",
+      "limits": [
+        "maxSize limits each attachment (default 25MB), timeout all together (default 10m).",
+        "Names of files come from the sender: paths are removed, characters and names Windows does not allow are replaced, long names are cut to 200 bytes.",
+        "Files with the same name in one mail are numbered: invoice.pdf, invoice (2).pdf.",
+        "Attached mails are saved as .eml; winmail.dat and encrypted mails are not unpacked."
+      ]
+    },
+    {
       "type": "mail.send",
       "kind": "action",
       "category": "network",

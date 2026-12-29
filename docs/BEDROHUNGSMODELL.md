@@ -199,17 +199,24 @@ Ausgaben von Runnel (Annahme 1).
   erlaubt ohne Beschränkung das Senden aus **jedem** Postfach des Tenants, auch mit fremdem Absender in `from`; die App in
   Exchange Online über RBAC for Applications auf die nötigen Postfächer beschränken (Tests in
   `internal/actions/mail/graph_test.go`).
-- Mails lesen (`imap`, `mail.list`, S101a1, S101a2): **Jeder kann eine Mail schicken**, alle Texte darin sind fremder Inhalt.
+- Mails lesen (`imap`, `mail.list`, `mail.save-attachments`, S101a1, S101a2, S101b1): **Jeder kann eine Mail schicken**, alle Texte darin sind fremder Inhalt.
   - Absender sind fälschbar: `from` ist ein Filter, kein Schutz, und vergleicht nur die Adresse, nicht den Namen.
   - Betreff, Namen und Adressen: gültiges UTF-8 in einer Zeile, ohne Steuerzeichen und ohne Zeichen, die die
     Schreibrichtung drehen (`rechnungfdp.exe`), höchstens 1 000 Zeichen; je Mail höchstens 1 000 Adressen und Teile,
-    50 Ebenen. Dateinamen der Anhänge nennt `mail.list` nur; `mail.list` schreibt keine Dateien.
+    50 Ebenen. `mail.list` schreibt keine Dateien.
+  - Dateinamen der Anhänge (`mail.save-attachments`): nur der Name ohne Pfad; für Windows verbotene Zeichen werden zu `_`
+    (auch `:`, das sonst in einen verborgenen Datenstrom schriebe), Punkte und Leerzeichen am Ende entfallen, reservierte
+    Namen (`NUL.txt`) bekommen ein `_` davor, höchstens 200 Byte. So bleibt jede Datei im Zielordner. Ob ein Anhang
+    harmlos ist, prüft Runnel nicht: Endung und Medientyp bestimmt der Absender.
+  - Anhänge gehen direkt in eine temporäre Datei, höchstens `maxSize` je Anhang (Standard 25 MB); bricht die Verbindung ab
+    oder ist der Inhalt beschädigt, bleibt keine halbe Datei.
   - Der Server kann beliebig lange Antworten nennen: Runnel zählt die Bytes und trennt die Verbindung (Anmeldung 1 MB,
     Ordner 8 MB, Suche 16 MB, je 100 Mails 32 MB); höchstens 100 000 Mails je Prüfung.
   - Passwort und Token nur mit TLS (`tls: none` nur zu diesem Rechner), kein Weitermachen ohne STARTTLS oder bei
     `PREAUTH`; ein eigenes Zertifikat nur mit `fingerprint`. Beides steht in keiner Meldung.
   - Das Postfach wird nur lesend geöffnet (`EXAMINE`).
-  - Tests in `internal/actions/mail/imap_test.go` und `list_test.go` (mit `FuzzIMAPAnswer`, `FuzzMailID`) und gegen Dovecot in
+  - Tests in `internal/actions/mail/imap_test.go` und `list_test.go` (mit `FuzzIMAPAnswer`, `FuzzMailID`),
+    `saveattachments_test.go` (mit `FuzzAttachmentName`, `FuzzDecodePart`) und gegen Dovecot in
     `realimap_test.go` und `reallist_test.go`.
 - „Test connection“ nur für gespeicherte Connections, 15 s, ohne Werte in der Antwort.
 - Vorlagen-Katalog ([ADR 0030](adr/0030-vorlagen-katalog.md), E32a1): der Server fragt nur auf Anfrage des Editors

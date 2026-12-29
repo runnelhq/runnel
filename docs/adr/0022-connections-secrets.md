@@ -1431,7 +1431,7 @@ eigener ADR.
   - `auth`: `basic` (`user`, `password`) oder `oauth2` (`user` ist das Postfach, dazu `tenant`, `clientId`,
     `clientSecret`, `scope`, `tokenUrl`) wie bei `smtp`, mit SASL `XOAUTH2` über `internal/oauth`. `none` gibt es nicht.
 - **Lesen verändert das Postfach nie:** Ordner werden nur lesend geöffnet (`EXAMINE`) und Inhalte ohne Markieren geladen
-  (`BODY.PEEK`). Erst `mail.mark` und `mail.move` (S101b) öffnen einen Ordner zum Schreiben.
+  (`BODY.PEEK`). Erst `mail.mark` und `mail.move` (S101b2) öffnen einen Ordner zum Schreiben.
 - **Test der Connection:** anmelden und den Posteingang nur lesend öffnen.
 - **Verschlüsselung:** Bietet der Server bei `starttls` kein STARTTLS oder meldet er sich schon vorher als angemeldet
   (`PREAUTH`), bricht Runnel ab. Passwort und Token gehen nie unverschlüsselt an einen anderen Rechner; `tls: none` ist
@@ -1446,7 +1446,14 @@ eigener ADR.
   Dovecot 2.4 nimmt das erst nach `ENABLE`. Runnel schaltet deshalb um, aber nur für solche Namen, da die Bibliothek
   danach `&` falsch liest. Enthält ein Name beides (`Müller & Söhne`), bricht `mail.list` an einem Server mit IMAP4rev2
   mit einer Meldung ab.
-- **Verschieben** (S101b): Kann der Server weder `MOVE` noch `UIDPLUS`, löscht die Bibliothek nach dem Kopieren mit einem
+- **Anhänge speichern** (S101b1):
+  - Der Inhalt wird als Strom in eine temporäre Datei geschrieben, nie ganz in den Speicher. Ist ein Anhang größer als
+    `maxSize` oder beschädigt, trennt Runnel die Verbindung, da der Server sonst erst den Rest schickte.
+  - `ifExists` bekommt hier den zusätzlichen Wert `rename` (ADR 0025 erlaubt eigene Werte). Die Prüfung auf vorhandene
+    Dateien läuft vor dem ersten Speichern; bei `rename` gehört das Suchen eines freien Namens und das Ablegen zusammen,
+    damit gleichzeitige Aufrufe im selben Prozess einander nicht überschreiben.
+  - Angehängte Mails werden unverändert als `.eml` gespeichert.
+- **Verschieben** (S101b2): Kann der Server weder `MOVE` noch `UIDPLUS`, löscht die Bibliothek nach dem Kopieren mit einem
   einfachen `EXPUNGE`. Das entfernt **alle** zum Löschen markierten Mails des Ordners, auch fremde. Runnel prüft beides
   vorher und bricht dann mit einer Meldung ab.
 - **Protokoll:** Der Mitschnitt der Bibliothek (`DebugWriter`) enthält Passwörter und bleibt aus. Betreff und Absender
