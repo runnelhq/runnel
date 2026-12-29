@@ -339,8 +339,8 @@ func TestDecodePart(t *testing.T) {
 func TestSaveBroken(t *testing.T) {
 	structure := `BODYSTRUCTURE ("application" "pdf" ("name" "a.pdf") NIL NIL "base64" 8 NIL NIL NIL NIL)`
 	for name, c := range map[string][2]string{
-		"nothing": {"", "did not send the attachment"},
-		"nil":     {"* 1 FETCH (UID 1 BODY[1] NIL)\n", "did not send the attachment"},
+		"nothing": {"", "did not send this part of the mail"},
+		"nil":     {"* 1 FETCH (UID 1 BODY[1] NIL)\n", "did not send this part of the mail"},
 		"damaged": {"* 1 FETCH (UID 1 BODY[1] {5}\naGVsb)\n", "attachment \"a.pdf\" is damaged"},
 		"closed":  {"* 1 FETCH (UID 1 BODY[1] {500}\naGVs{close}", "connection box: "},
 		"many":    {"* 1 FETCH (UID 1 BODY[1] {5}\naGVsb)\n" + strings.Repeat("* 1 FETCH (UID 1)\n", 1000), "is damaged"},

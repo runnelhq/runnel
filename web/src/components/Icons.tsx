@@ -532,6 +532,13 @@ const actionIcons: Record<string, ReactNode> = {
       <path d="M3 4.5l7 5 7-5M6 17.5h14M6 21h9" />
     </>
   ),
+  // The open envelope with its letter (S101d).
+  "mail.read": (
+    <>
+      <path d="M3 10v9.5A1.5 1.5 0 0 0 4.5 21h15a1.5 1.5 0 0 0 1.5-1.5V10M3 10l9 6 9-6" />
+      <path d="M6 12V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V12M9 7h6M9 10h6" />
+    </>
+  ),
   // The envelope with an arrow down into a folder line (S101b1).
   "mail.save-attachments": (
     <>

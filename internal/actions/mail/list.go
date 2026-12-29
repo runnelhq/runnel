@@ -30,22 +30,8 @@ var listDefinition = action.Definition{
 	Config:      listAction{},
 	New:         newList,
 	Reference: action.Reference{
-		Outputs: []action.OutputField{
-			{Name: "output[].id", Type: "string", Description: "Text that finds the mail again; with imap it changes when the mail is moved, with m365 it stays"},
-			{Name: "output[].messageId", Type: "string", Description: "Message-ID set by the sender, empty without one; not always unique"},
-			{Name: "output[].from", Type: "string", Description: "Address of the sender; anyone can forge it"},
-			{Name: "output[].fromName", Type: "string", Description: "Name of the sender, free text"},
-			{Name: "output[].to", Type: "list", Description: "Addresses of the recipients"},
-			{Name: "output[].cc", Type: "list", Description: "Addresses of the recipients of a copy"},
-			{Name: "output[].subject", Type: "string", Description: "Subject on one line"},
-			{Name: "output[].received", Type: "datetime", Description: "Time the mail arrived on the server; the list is sorted by it, oldest first"},
-			{Name: "output[].read", Type: "boolean", Description: "true if the mail is marked as read"},
-			{Name: "output[].size", Type: "integer", Description: "Size of the mail in bytes"},
-			{Name: "output[].attachments[].name", Type: "string", Description: "File name set by the sender"},
-			{Name: "output[].attachments[].size", Type: "integer", Description: "Size in bytes, not exact"},
-			{Name: "output[].attachments[].type", Type: "string", Description: "Media type set by the sender, e.g. application/pdf"},
-		},
-		Errors: "Fails when the folder does not exist (the message names those of the mailbox), the connection fails (certificate or sign-in refused, no answer within its timeout), or more than 100,000 mails must be checked. No matching mail is not an error: the list is empty.",
+		Outputs: mailFields("output[]"),
+		Errors:  "Fails when the folder does not exist (the message names those of the mailbox), the connection fails (certificate or sign-in refused, no answer within its timeout), or more than 100,000 mails must be checked. No matching mail is not an error: the list is empty.",
 		Limits: []string{
 			"At most maxMessages mails (default 100, at most 1,000): the oldest; the log names the number of all matches.",
 			"Subject, names and addresses are cut to 1,000 characters; of a mail at most 1,000 addresses each in to and cc and 1,000 parts are read.",
@@ -53,6 +39,25 @@ var listDefinition = action.Definition{
 			"With m365, links to files in the cloud are not in attachments; the application needs the permission Mail.Read for the mailbox.",
 		},
 	},
+}
+
+// mailFields describes a mail in the output of mail.list and mail.read.
+func mailFields(mail string) []action.OutputField {
+	return []action.OutputField{
+		{Name: mail + ".id", Type: "string", Description: "Text that finds the mail again; with imap it changes when the mail is moved, with m365 it stays"},
+		{Name: mail + ".messageId", Type: "string", Description: "Message-ID set by the sender, empty without one; not always unique"},
+		{Name: mail + ".from", Type: "string", Description: "Address of the sender; anyone can forge it"},
+		{Name: mail + ".fromName", Type: "string", Description: "Name of the sender, free text"},
+		{Name: mail + ".to", Type: "list", Description: "Addresses of the recipients"},
+		{Name: mail + ".cc", Type: "list", Description: "Addresses of the recipients of a copy"},
+		{Name: mail + ".subject", Type: "string", Description: "Subject on one line"},
+		{Name: mail + ".received", Type: "datetime", Description: "Time the mail arrived on the server"},
+		{Name: mail + ".read", Type: "boolean", Description: "true if the mail is marked as read"},
+		{Name: mail + ".size", Type: "integer", Description: "Size of the mail in bytes"},
+		{Name: mail + ".attachments[].name", Type: "string", Description: "File name set by the sender"},
+		{Name: mail + ".attachments[].size", Type: "integer", Description: "Size in bytes, not exact"},
+		{Name: mail + ".attachments[].type", Type: "string", Description: "Media type set by the sender, e.g. application/pdf"},
+	}
 }
 
 type listAction struct {

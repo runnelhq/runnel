@@ -2,6 +2,7 @@ package mail
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -39,19 +40,12 @@ func (b *imapMailbox) files(ctx context.Context, id string, inline bool) ([]mail
 		return nil, b.srv.fail(ctx, err)
 	}
 	w := &partWalker{inline: inline}
-	seen := false
 	opts := &imap.FetchOptions{UID: true, BodyStructure: &imap.FetchItemBodyStructure{Extended: true}}
-	err = b.fetch(ctx, []imap.UID{imap.UID(ref.uid)}, opts, func(m *imapclient.FetchMessageBuffer) {
-		if uint32(m.UID) == ref.uid && m.BodyStructure != nil && !seen {
-			seen = true
-			w.walk(m.BodyStructure, "", nil)
-		}
-	})
-	switch {
-	case err != nil:
-	case !seen:
-		err = fmt.Errorf("the mail is no longer in folder %q: it was moved or deleted", ref.folder)
-	case w.cut:
+	m, err := b.fetchOne(ctx, ref, opts)
+	if err == nil {
+		w.walk(m.BodyStructure, "", nil)
+	}
+	if w.cut {
 		err = fmt.Errorf("the mail has more than %d parts or %d levels", maxParts, maxPartDepth)
 	}
 	if err != nil {
@@ -76,7 +70,68 @@ func (b *imapMailbox) files(ctx context.Context, id string, inline bool) ([]mail
 	return out, nil
 }
 
-// damaged is an attachment that cannot be decoded.
+// fetchOne reads parts of a mail of the open folder.
+func (b *imapMailbox) fetchOne(ctx context.Context, ref mailRef, opts *imap.FetchOptions) (*imapclient.FetchMessageBuffer, error) {
+	var mail *imapclient.FetchMessageBuffer
+	err := b.fetch(ctx, []imap.UID{imap.UID(ref.uid)}, opts, func(m *imapclient.FetchMessageBuffer) {
+		if uint32(m.UID) == ref.uid && m.BodyStructure != nil && mail == nil {
+			mail = m
+		}
+	})
+	if err == nil && mail == nil {
+		err = fmt.Errorf("the mail is no longer in folder %q: it was moved or deleted", ref.folder)
+	}
+	return mail, err
+}
+
+// read implements mailbox.
+func (b *imapMailbox) read(ctx context.Context, id string, maxSize int64) (content, error) {
+	ref, err := parseMailRef(id)
+	if err != nil {
+		return content{}, fmt.Errorf("message: %w", err)
+	}
+	if _, err := b.openFolder(ref.folder, ref.validity, true); err != nil {
+		return content{}, b.srv.fail(ctx, err)
+	}
+	m, err := b.fetchOne(ctx, ref, &imap.FetchOptions{UID: true, InternalDate: true, Envelope: true, Flags: true, RFC822Size: true,
+		BodyStructure: &imap.FetchItemBodyStructure{Extended: true}})
+	if err != nil {
+		return content{}, b.srv.fail(ctx, err)
+	}
+	mail := readMail(m, ref)
+	out := content{mailInfo: mail.mailInfo, cut: mail.cut}
+	var texts, htmls []string
+	left := maxSize
+	for _, body := range mail.bodies {
+		if body.size == 0 {
+			continue
+		}
+		var raw bytes.Buffer
+		limited := &limitWriter{w: &raw, left: left}
+		if err := b.load(imap.UID(ref.uid), body.mailPart, limited, left); err != nil {
+			if limited.exceeded {
+				return content{}, errContentSize(maxSize)
+			}
+			if d, ok := errors.AsType[damaged](err); ok {
+				return content{}, fmt.Errorf("the content of the mail %w", d.error)
+			}
+			return content{}, b.srv.fail(ctx, err)
+		}
+		left = limited.left
+		text := decodeText(raw.Bytes(), body.charset)
+		if body.html {
+			htmls = append(htmls, text)
+			text = htmlText(text)
+		}
+		if !body.html || body.only {
+			texts = append(texts, strings.Trim(text, "\n"))
+		}
+	}
+	out.text, out.html = strings.Join(texts, "\n"), strings.Join(htmls, "\n")
+	return out, nil
+}
+
+// damaged is a part that cannot be decoded.
 type damaged struct{ error }
 
 // load streams a part of a mail without its encoding. If it fails in the middle, the
@@ -116,7 +171,7 @@ func (b *imapMailbox) load(uid imap.UID, part mailPart, to io.Writer, maxSize in
 		return b.tooMuch(err)
 	}
 	if !found {
-		return errors.New("the server did not send the attachment")
+		return errors.New("the server did not send this part of the mail")
 	}
 	return nil
 }

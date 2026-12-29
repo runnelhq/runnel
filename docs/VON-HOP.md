@@ -100,7 +100,7 @@ Noch ohne Entsprechung, teils im [Backlog](ROADMAP.md#backlog):
 | SQL | `db.execute`; Ergebnisse lesen mit `db.query` |
 | HTTP | `http.request` |
 | Mail | `mail.send` |
-| Get mails (POP3/IMAP) | `mail.list` listet die Mails eines Postfachs (IMAP oder Microsoft 365), `mail.save-attachments` speichert ihre Anhänge, `mail.move` und `mail.mark` verschieben und markieren sie; POP3 gibt es nicht |
+| Get mails (POP3/IMAP) | `mail.list` listet die Mails eines Postfachs (IMAP oder Microsoft 365), `mail.read` liest ihren Inhalt, `mail.save-attachments` speichert ihre Anhänge, `mail.move` und `mail.mark` verschieben und markieren sie; POP3 gibt es nicht |
 | File exists, Wait for file | `file.exists`, `file.wait` |
 | Copy files, Move files, Delete files, Create a folder | `file.copy`, `file.move`, `file.delete`, `file.mkdir` |
 | Zip file, Unzip file | `archive.create`, `archive.extract` |

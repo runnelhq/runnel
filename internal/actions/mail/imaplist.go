@@ -208,7 +208,8 @@ func (b *imapMailbox) noFolder(folder, name string, refused *imap.Error) error {
 // imapMail is a mail with a note whether something was left out.
 type imapMail struct {
 	mailInfo
-	cut bool
+	cut    bool
+	bodies []mailBody
 }
 
 // readMail turns the answer of the server into a mail; parts that were not asked for stay
@@ -235,7 +236,7 @@ func readMail(m *imapclient.FetchMessageBuffer, ref mailRef) imapMail {
 	if m.BodyStructure != nil {
 		w := &partWalker{}
 		w.walk(m.BodyStructure, "", nil)
-		out.attachments = w.list
+		out.attachments, out.bodies = w.list, w.bodies
 		out.cut = out.cut || w.cut
 	}
 	return out
@@ -267,16 +268,27 @@ func addressTexts(list []imap.Address) (out []string, cut bool) {
 type partWalker struct {
 	inline bool // also pictures inside the text
 
-	list  []attachment
-	parts []mailPart // of list
-	count int
-	cut   bool
+	list   []attachment
+	parts  []mailPart // of list
+	bodies []mailBody
+	count  int
+	cut    bool
 }
 
 // mailPart finds the content of an attachment in its mail.
 type mailPart struct {
 	path     []int
 	encoding string
+}
+
+// mailBody is a part with the text of the mail. A mail can have several, e.g. before and after
+// an attachment.
+type mailBody struct {
+	mailPart
+	charset string
+	size    int64 // encoded
+	html    bool
+	only    bool // HTML without the same as text next to it
 }
 
 func (w *partWalker) walk(bs imap.BodyStructure, parent string, at []int) {
@@ -287,18 +299,28 @@ func (w *partWalker) walk(bs imap.BodyStructure, parent string, at []int) {
 	}
 	switch p := bs.(type) {
 	case *imap.BodyStructureMultiPart:
+		before := len(w.bodies)
 		for i, child := range p.Children {
 			if w.count > maxParts {
-				return
+				break
 			}
 			w.walk(child, strings.ToLower(p.Subtype), append(slices.Clone(at), i+1))
 		}
-	case *imap.BodyStructureSinglePart:
-		name, ok := attachmentName(p, parent)
-		if ok || w.inline && name != "" {
-			if len(at) == 0 {
-				at = []int{1} // the mail is only this part
+		if same := w.bodies[before:]; strings.EqualFold(p.Subtype, "alternative") && slices.ContainsFunc(same, func(b mailBody) bool { return !b.html }) {
+			for i := range same {
+				same[i].only = false
 			}
+		}
+	case *imap.BodyStructureSinglePart:
+		if len(at) == 0 {
+			at = []int{1} // the mail is only this part
+		}
+		name, ok := attachmentName(p, parent)
+		if typ := p.MediaType(); name == "" && (typ == "text/plain" || typ == "text/html") {
+			isHTML := typ == "text/html"
+			w.bodies = append(w.bodies, mailBody{mailPart{path: at, encoding: p.Encoding}, param(p.Params, "charset"), int64(p.Size), isHTML, isHTML})
+		}
+		if ok || w.inline && name != "" {
 			w.parts = append(w.parts, mailPart{path: at, encoding: p.Encoding})
 			w.list = append(w.list, attachment{name: name, typ: headerText(p.MediaType()), size: decodedSize(p)})
 		}
