@@ -1585,6 +1585,166 @@
       ]
     },
     {
+      "type": "mail.list",
+      "kind": "action",
+      "category": "network",
+      "label": "List Mails",
+      "description": "Lists the mails of a mailbox folder, oldest first, with sender, subject and attachments; the mails stay unread",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string",
+            "description": "Connection of the mailbox (the name of a file \u003cname\u003e.connection.yaml)",
+            "format": "runnel-connection",
+            "examples": [
+              "invoices"
+            ],
+            "x-runnel-connection": [
+              "imap"
+            ]
+          },
+          "folder": {
+            "type": "string",
+            "description": "Folder of the mailbox; subfolders with /, e.g. INBOX/Invoices",
+            "default": "INBOX",
+            "examples": [
+              "INBOX"
+            ]
+          },
+          "include": {
+            "type": "string",
+            "description": "Which mails: all, or only unread or read ones. Someone who opens a mail marks it as read, so prefer all and move the mails that are done to another folder",
+            "enum": [
+              "all",
+              "unread",
+              "read"
+            ],
+            "default": "all"
+          },
+          "from": {
+            "type": "string",
+            "description": "Only mails from this address, or from a domain with @example.com. A filter, no protection: anyone can forge a sender",
+            "examples": [
+              "@example.com"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "description": "Only mails with this text in the subject, ignoring case",
+            "examples": [
+              "Invoice"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "description": "Only mails that arrived on the server at this time or later: a date like 2026-12-01 or a time like 2026-12-01T08:00:00, also from an expression",
+            "examples": [
+              "2026-12-01"
+            ]
+          },
+          "attachments": {
+            "type": "string",
+            "description": "Only mails with an attachment whose name matches, with wildcards and ignoring case, e.g. *.pdf; * for any attachment. Pictures inside the text do not count",
+            "examples": [
+              "*.pdf"
+            ]
+          },
+          "maxMessages": {
+            "type": "integer",
+            "description": "Largest number of mails in the output, at most 1000; if more match, the oldest come first",
+            "default": 100
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for the listing, e.g. 1m; the timeout of the action limits all together",
+            "format": "runnel-duration",
+            "default": "10m"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "additionalProperties": false
+      },
+      "example": "connection: invoices\nfolder: INBOX\nattachments: \"*.pdf\"\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output[].id",
+          "type": "string",
+          "description": "Text that finds the mail again; it changes when the mail is moved"
+        },
+        {
+          "name": "output[].messageId",
+          "type": "string",
+          "description": "Message-ID set by the sender, empty without one; not always unique"
+        },
+        {
+          "name": "output[].from",
+          "type": "string",
+          "description": "Address of the sender; anyone can forge it"
+        },
+        {
+          "name": "output[].fromName",
+          "type": "string",
+          "description": "Name of the sender, free text"
+        },
+        {
+          "name": "output[].to",
+          "type": "list",
+          "description": "Addresses of the recipients"
+        },
+        {
+          "name": "output[].cc",
+          "type": "list",
+          "description": "Addresses of the recipients of a copy"
+        },
+        {
+          "name": "output[].subject",
+          "type": "string",
+          "description": "Subject on one line"
+        },
+        {
+          "name": "output[].received",
+          "type": "datetime",
+          "description": "Time the mail arrived on the server; the list is sorted by it, oldest first"
+        },
+        {
+          "name": "output[].read",
+          "type": "boolean",
+          "description": "true if the mail is marked as read"
+        },
+        {
+          "name": "output[].size",
+          "type": "integer",
+          "description": "Size of the mail in bytes"
+        },
+        {
+          "name": "output[].attachments[].name",
+          "type": "string",
+          "description": "File name set by the sender"
+        },
+        {
+          "name": "output[].attachments[].size",
+          "type": "integer",
+          "description": "Size in bytes, estimated from the encoded size"
+        },
+        {
+          "name": "output[].attachments[].type",
+          "type": "string",
+          "description": "Media type set by the sender, e.g. application/pdf"
+        }
+      ],
+      "errors": "Fails when the folder does not exist (the message names those of the mailbox), the connection fails (certificate or sign-in refused, no answer within its timeout), or more than 100,000 mails must be checked. No matching mail is not an error: the list is empty.",
+      "limits": [
+        "At most maxMessages mails (default 100, at most 1,000): the oldest; the log names the number of all matches.",
+        "Subject, names and addresses are cut to 1,000 characters; of a mail at most 1,000 addresses each in to and cc and 1,000 parts are read.",
+        "timeout limits the listing (default 10m)."
+      ]
+    },
+    {
       "type": "mail.send",
       "kind": "action",
       "category": "network",

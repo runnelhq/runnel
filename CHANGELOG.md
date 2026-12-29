@@ -21,6 +21,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Connection `imap`:** Ein Postfach zum Lesen von Mails, mit Passwort oder OAuth 2.0 (Office 365), über TLS oder
   STARTTLS, auch mit eigenem Zertifikat (`fingerprint`). „Test connection“ meldet sich an und öffnet den Posteingang nur
   lesend.
+- **Mails auflisten:** `mail.list` listet die Mails eines Ordners über eine `imap`-Connection, älteste zuerst, mit
+  Absender, Betreff, Empfängern, Eingang und Anhängen. Filter gibt es nach gelesen/ungelesen, Absender, Betreff, Eingang
+  und Namen der Anhänge. Die Mails bleiben ungelesen.
 
 ### Behoben
 

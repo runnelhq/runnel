@@ -525,6 +525,13 @@ const actionIcons: Record<string, ReactNode> = {
       <path d="M3 6.5l7 5 7-5M14 19.5h7.5M18.5 16.5l3 3-3 3" />
     </>
   ),
+  // The envelope of mail.send with the lines of the lists (S101a).
+  "mail.list": (
+    <>
+      <rect x="3" y="3" width="14" height="11" rx="1.5" />
+      <path d="M3 4.5l7 5 7-5M6 17.5h14M6 21h9" />
+    </>
+  ),
   // Map values and split field (S16f, icons chosen by the maintainer from variant A of the proposal).
   "core.map-values": (
     <>

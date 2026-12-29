@@ -28,6 +28,7 @@ actions / files
 actions / network
   http.request       HTTP Request             Sends an HTTP request, e.g. to a REST API; output: status, headers and body of the answer
   http.response      HTTP Response            Answers the caller of an HTTP trigger with status, headers and body; output: sent and status
+  mail.list          List Mails               Lists the mails of a mailbox folder, oldest first, with sender, subject and attachments; the mails stay unread
   mail.send          Send Mail                Sends a mail through a mail server (smtp) or Microsoft 365 (m365), with text or HTML and attachments
   transfer.delete    Delete Files on Server   Deletes files or folders on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the deleted paths
   transfer.download  Download Files           Downloads files or folders from a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the downloaded files
