@@ -7,13 +7,14 @@ import (
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/state"
 	"github.com/runnelhq/runnel/internal/vars"
 )
 
 // secretScope gives a run its own mask (ADR 0022): every secret the run reads is added
-// to it, and the engines hide those values in events, errors and results.
-func secretScope(scope *vars.Scope) (*vars.Scope, *vars.Mask) {
-	mask := &vars.Mask{}
+// to it, and the engines hide those values in events, errors and results. st rejects them.
+func secretScope(scope *vars.Scope, st *state.State) (*vars.Scope, *vars.Mask) {
+	mask := vars.Collect(st.Secrets())
 	scope.LookupSecret = mask.Lookup(scope.LookupSecret)
 	return scope, mask
 }

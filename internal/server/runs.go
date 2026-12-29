@@ -21,6 +21,7 @@ import (
 	"github.com/runnelhq/runnel/internal/server/files"
 	"github.com/runnelhq/runnel/internal/server/project"
 	"github.com/runnelhq/runnel/internal/server/reply"
+	"github.com/runnelhq/runnel/internal/state"
 	"github.com/runnelhq/runnel/internal/stepdata"
 	"github.com/runnelhq/runnel/internal/triggers"
 )
@@ -39,9 +40,10 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 	if !reply.Decode(w, r, &req, 1<<20) {
 		return
 	}
-	// Runs of the editor and the API start no error workflow, also not "Run target now" (ADR 0027).
+	// Runs of the editor and the API do not change the state of the project (ADR 0036) and
+	// start no error workflow, also not "Run target now" (ADR 0027).
 	// The data of the steps is kept for the last run of a file (E23a), not of a trigger.
-	opts := startOptions{env: req.Environment, params: req.Params, noOnError: true, stepData: true}
+	opts := startOptions{env: req.Environment, params: req.Params, noOnError: true, noState: editorRun, stepData: true}
 	if req.Trigger != "" {
 		if req.Path != "" || req.Environment != "" || len(req.Params) > 0 {
 			reply.Error(w, http.StatusBadRequest, "a run of a trigger takes path, environment and params from the trigger")
@@ -63,7 +65,7 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 			reply.Error(w, http.StatusUnprocessableEntity, err.Error())
 			return
 		}
-		opts = startOptions{env: t.Environment, params: given, triggerParams: triggers.TriggerParams(t), trigger: t.Type + ":" + t.Name, noOnError: true}
+		opts = startOptions{env: t.Environment, params: given, triggerParams: triggers.TriggerParams(t), trigger: t.Type + ":" + t.Name, noOnError: true, noState: editorRun}
 	}
 	name, err := project.Path(req.Path)
 	if err != nil {
@@ -423,7 +425,7 @@ func (s *Server) runOnError(f runs.Failure) {
 	}
 	if err == nil {
 		spec := runs.ErrorSpec(f, s.proj.Dir, rel, filepath.Join(s.proj.Dir, filepath.FromSlash(rel)), data)
-		spec.Registry, spec.Transforms, spec.Secrets = s.registry, s.transforms, s.secrets
+		spec.Registry, spec.Transforms, spec.Secrets, spec.State = s.registry, s.transforms, s.secrets, s.state("")
 		var run runs.Run
 		if run, _, err = s.runs.Start(rel, spec); err == nil {
 			s.info(fmt.Sprintf("on error: started %s for %s, run %s", f.Workflow, f.Describe(), run.ID))
@@ -437,11 +439,21 @@ func (s *Server) runOnError(f runs.Failure) {
 	s.warn(fmt.Sprintf("on error: %s could not be started for %s: %v", f.Workflow, f.Describe(), err))
 }
 
+// editorRun is why runs of the editor and the API do not change the state (ADR 0036).
+const editorRun = "run from the editor"
+
+// state says where the state of the project is and why a run does not change it.
+func (s *Server) state(noSave string) state.Config {
+	return state.Config{Dir: s.stateDir, NoSave: noSave}
+}
+
 // startOptions describe a start of a saved file, from the API or a trigger.
 type startOptions struct {
 	env, trigger, client, history string
 	// noOnError: no error workflow when the run fails (runs of the editor, ADR 0027).
 	noOnError bool
+	// noState is why the run does not change the state of the project (ADR 0036); empty: it does.
+	noState string
 	// stepData keeps the input and output of each step of a workflow (runs of the editor, E23a).
 	stepData bool
 	params   map[string]string
@@ -472,12 +484,12 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 	if files.Kind(name) == "pipeline" {
 		pend, _, err = s.runs.PreparePipelineRun(name, prepare.PipelineSpec{Name: name, Data: data, ProjectDir: s.proj.Dir,
 			Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.transforms, Actions: s.registry, Trigger: o.trigger, Client: o.client,
-			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets, Parent: o.parent, TriggerData: o.triggerData})
+			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets, State: s.state(o.noState), Parent: o.parent, TriggerData: o.triggerData})
 	} else {
 		pend, _, err = s.runs.PrepareRun(name, prepare.Spec{Name: name, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name)), Data: data,
 			ProjectDir: s.proj.Dir, Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
 			Client: o.client, Request: o.request, Respond: o.respond, History: o.history, NoOnError: o.noOnError,
-			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets, Parent: o.parent, TriggerData: o.triggerData})
+			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets, State: s.state(o.noState), Parent: o.parent, TriggerData: o.triggerData})
 	}
 	if err != nil {
 		return runs.Run{}, nil, err

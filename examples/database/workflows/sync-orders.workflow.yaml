@@ -1,0 +1,57 @@
+# Incremental load (S104a): copies only the orders that are new since the last successful
+# run. core.get-state reads up to which id the orders were copied, core.set-state keeps the
+# new limit once the whole run has succeeded. If a run fails, the next one copies the same
+# orders again: db.upsert then updates them instead of adding them twice.
+# Run the workflow orders first (it creates the table), then this one twice:
+#   runnel run -v examples/database/workflows/orders.workflow.yaml
+#   runnel run -v examples/database/workflows/sync-orders.workflow.yaml
+kind: Workflow
+apiVersion: runnel/v1
+outputs:
+  - name: SINCE
+    type: int
+    value: "{{ results.since.output.value }}"
+  - name: UNTIL
+    type: int
+    value: "{{ results.until.output.value }}"
+  - name: COPIED
+    type: int
+    value: "{{ results.copy.output.transforms.write.read }}"
+actions:
+  - id: start
+    type: core.start
+  - id: table
+    type: db.execute
+    with:
+      connection: shop
+      sql: CREATE TABLE IF NOT EXISTS orders_copy (id INTEGER PRIMARY KEY, customer TEXT, amount NUMERIC, created TEXT)
+  - id: since
+    type: core.get-state
+    with:
+      key: orders.copied-id
+      type: int
+      default: 0
+  # The upper limit is taken before copying: orders added meanwhile are left to the next run.
+  - id: until
+    type: db.query
+    with:
+      connection: shop
+      sql: SELECT COALESCE(MAX(id), 0) FROM orders
+  - id: copy
+    type: core.run-pipeline
+    with:
+      pipeline: copy-orders
+      params:
+        SINCE: "{{ results.since.output.value }}"
+        UNTIL: "{{ results.until.output.value }}"
+  - id: remember
+    type: core.set-state
+    with:
+      key: orders.copied-id
+      value: "{{ results.until.output.value }}"
+links:
+  - { from: start, to: table }
+  - { from: table, to: since }
+  - { from: since, to: until }
+  - { from: until, to: copy }
+  - { from: copy, to: remember }

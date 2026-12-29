@@ -89,6 +89,7 @@ func (a *call) Execute(ctx context.Context, ec *action.ExecContext) (action.Resu
 	}
 	reg := a.reg()
 	steps, ctx := workflow.CallSteps(ctx, a.c.Content, reg) // in a run of the editor (E44b4a)
+	st := ec.State.Call()                                   // its changes count if the action succeeds
 	r, err := workflow.Prepare(a.c.Content, workflow.Options{
 		Registry:    reg,
 		Steps:       steps,
@@ -98,6 +99,7 @@ func (a *call) Execute(ctx context.Context, ec *action.ExecContext) (action.Resu
 		Plugins:     keepOpen(ec.Plugins),
 		Workflows:   workflows(ec),
 		Pipelines:   pipelines(ec),
+		State:       st,
 		Call:        &workflow.Call{With: with, Secrets: secrets, Run: ec.Run, Outputs: outputs},
 	})
 	if err != nil {
@@ -107,6 +109,9 @@ func (a *call) Execute(ctx context.Context, ec *action.ExecContext) (action.Resu
 	switch {
 	case res.Status == workflow.Succeeded:
 		out, err := outputValues(a.c, res.Outputs)
+		if err == nil {
+			st.Done()
+		}
 		return action.Result{Output: out}, err
 	case ctx.Err() != nil:
 		return action.Result{}, ctx.Err()

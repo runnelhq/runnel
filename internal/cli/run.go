@@ -43,6 +43,8 @@ type runOptions struct {
 	history, historyDir string
 	// noOnError starts no error workflow when the run fails (ADR 0027).
 	noOnError bool
+	// noState stores nothing of the state of the project (ADR 0036).
+	noState bool
 	// json prints the result as JSON on stdout and the log on stderr (S118).
 	json bool
 	// paramsFile holds parameter values ("-": stdin, read from in); --param wins.
@@ -65,6 +67,7 @@ func newRunCommand() *cobra.Command {
 			"as set by --history or settings.history.cli in project.yaml (default all).\n\n" +
 			"When the run fails, the error workflow of settings.onError (project.yaml, or the file itself) runs\n" +
 			"afterwards in the same environment; the exit code stays that of the failed run. --no-on-error turns it off.\n\n" +
+			"When the run succeeds, the values of core.set-state are stored for the next runs; --no-state only reads them.\n\n" +
 			"--params-file reads parameter values from a JSON or YAML object (\"-\": stdin); --param overrides them.\n\n" +
 			"--json prints the result as one JSON object on stdout when the run has ended (as GET /api/v1/runs/{id}\n" +
 			"of the server; status notStarted with the problems if it could not start) and the log on stderr.\n\n" +
@@ -84,6 +87,7 @@ func newRunCommand() *cobra.Command {
 	cmd.Flags().StringVar(&opts.history, "history", "", "which ended runs are kept in the run history: all, errors or none; empty: settings.history.cli of the project, else all")
 	historyDirFlag(cmd, &opts.historyDir, defaultHistoryHint)
 	cmd.Flags().BoolVar(&opts.noOnError, "no-on-error", false, "start no error workflow (settings.onError) when the run fails")
+	cmd.Flags().BoolVar(&opts.noState, "no-state", false, "do not store the values of core.set-state for the next runs")
 	return cmd
 }
 
@@ -147,6 +151,7 @@ func prepareRun(out, errOut io.Writer, file string, opts runOptions) (*cliRun, e
 		Observer:   func(e workflow.Event) { logger.event(e) },
 		NoOnError:  opts.noOnError,
 		Secrets:    userSecrets(),
+		State:      opts.state(projectDir),
 	})
 	printDiags(errOut, p.Warnings)
 	if err != nil {

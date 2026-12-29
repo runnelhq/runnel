@@ -156,6 +156,27 @@ func TestLoadInternal(t *testing.T) {
 	}
 }
 
+// The state belongs to the project: its composite actions may use it, those of a plugin not.
+func TestLoadState(t *testing.T) {
+	blocks := project(t, map[string]string{
+		"since.action.yaml": "label: Since\nactions:\n  - { id: start, type: core.start }\n  - { id: get, type: core.get-state, with: { key: k } }\n" +
+			"  - { id: set, type: core.set-state, with: { key: k, value: x } }\nlinks:\n  - { from: start, to: get }\n  - { from: get, to: set }\n",
+	})
+	reg, errs, err := Load(actions.Builtin(), blocks)
+	if err != nil || len(errs) > 0 {
+		t.Fatal(err, errs)
+	}
+	all, _, err := blocks.LoadCompositeActions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := check(all[0], reg, Origin{Namespace: "tax", Source: InPlugin})
+	if len(got) != 2 || !strings.Contains(got.Error(), "type core.get-state is not allowed in a composite action of a plugin; the state belongs to the project") ||
+		!strings.Contains(got.Error(), "type core.set-state is not allowed") {
+		t.Errorf("errors %v", got)
+	}
+}
+
 // TestLoadReach: a composite action acts outside the run if a step of its content does,
 // also through other composite actions; one used twice stays inside.
 func TestLoadReach(t *testing.T) {

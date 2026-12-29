@@ -9,6 +9,7 @@ import (
 	"github.com/runnelhq/runnel/internal/engine/pipeline"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
+	"github.com/runnelhq/runnel/internal/state"
 	"github.com/runnelhq/runnel/internal/transform"
 	"github.com/runnelhq/runnel/internal/vars"
 )
@@ -55,6 +56,8 @@ type PipelineSpec struct {
 	History string
 	// Secrets: see Spec.Secrets.
 	Secrets model.LocalSecrets
+	// State: see Spec.State, for the workflows of core.workflow-executor.
+	State state.Config
 	// NoOnError: see Spec.NoOnError.
 	NoOnError bool
 	// Preview runs only a part of the pipeline as data preview (S44); nil: all of it.
@@ -64,6 +67,8 @@ type PipelineSpec struct {
 	// secrets are then resolved only for the transforms that run. nil: none.
 	Rewrite func(pl *model.Pipeline, reg *transform.Registry) (*model.Pipeline, *transform.Registry, error)
 
+	// state: see Spec.state.
+	state *state.State
 	// blocks: see Spec.blocks (the project of a called pipeline).
 	blocks *model.Blocks
 	// chain are the workflows and pipelines whose calls lead to this one, itself last
@@ -131,7 +136,9 @@ func Pipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 	if errs := append(pl.CheckSQL(check.TransformSQLField(spec.Registry)), pl.CheckScript(check.TransformScriptField(spec.Registry))...); len(errs) > 0 {
 		return p, errs
 	}
-	scope, mask := secretScope(withTriggerParams(model.PipelineScope(pl, p.Project, p.Env, spec.Params, spec.Secrets), spec.TriggerParams))
+	var finish finisher
+	spec.state, finish = outerState(spec.state, spec.State, spec.ProjectDir, state.Run{Environment: envName, ID: spec.RunID, Path: spec.Name})
+	scope, mask := secretScope(withTriggerParams(model.PipelineScope(pl, p.Project, p.Env, spec.Params, spec.Secrets), spec.TriggerParams), spec.state)
 	p.Mask = mask
 	conns := connectionResolver(p.Project, p.Env, spec.Secrets, mask)
 	if errs := check.ResolveConnections(check.PipelineSteps(run, spec.Registry), conns); len(errs) > 0 {
@@ -154,6 +161,7 @@ func Pipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 		Workflows:    spec.workflows(envName),
 		Respond:      spec.Respond,
 		Trigger:      spec.TriggerData,
+		Finish:       finish,
 		BaseDir:      BaseDir(spec.ProjectDir, cmp.Or(spec.File, spec.Name)),
 	})
 	if err == nil {

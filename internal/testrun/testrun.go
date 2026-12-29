@@ -20,6 +20,7 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/runs/prepare"
+	"github.com/runnelhq/runnel/internal/state"
 	"github.com/runnelhq/runnel/internal/transform"
 	"github.com/runnelhq/runnel/internal/vars"
 )
@@ -167,7 +168,7 @@ func (p *plan) run(ctx context.Context, opts Options, file string, src []byte, w
 	prep, err := prepare.Pipeline(prepare.PipelineSpec{
 		Name: filepath.ToSlash(filepath.Join(opts.ProjectDir, filepath.FromSlash(file))), Data: src, ProjectDir: opts.ProjectDir, Env: cmp.Or(opts.Env, t.Environment),
 		Params: params(t.Params), Registry: opts.Registry, Secrets: opts.Secrets, NoOnError: true,
-		Observer: opts.Observer, Rewrite: p.rewrite,
+		Observer: opts.Observer, Rewrite: p.rewrite, State: state.Config{Empty: true},
 	})
 	if err != nil {
 		return Result{Status: Error, Err: err}

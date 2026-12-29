@@ -17,6 +17,7 @@ import (
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/schema"
+	"github.com/runnelhq/runnel/internal/state"
 )
 
 // Action is one configured step, ready to run.
@@ -60,6 +61,9 @@ type ExecContext struct {
 	// result. nil for actions without such fields and where the caller of the engine does
 	// not support it.
 	Eval func(ctx context.Context, text string, extra map[string]any) (any, error)
+	// State keeps values between runs (core.get-state, core.set-state; ADR 0036); nil for
+	// a run without a project, where its methods return an error.
+	State *state.State
 }
 
 // PluginRunner runs the actions of plugins in the processes of one run (ADR 0019): one

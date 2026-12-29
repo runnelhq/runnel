@@ -1336,6 +1336,7 @@ Nach Angriffsfläche geordnet, mit Befunden und Restrisiken: [Bedrohungsmodell](
 |---|---|---|
 | Workflows, Pipelines, Trigger, Connections, Secret-Quellen, Plugins | Projektordner | YAML (Git); Plugins mit ausführbarer Datei |
 | Run-Historie: Läufe, Status je Action/Transform, Log (seit S26a, [ADR 0026](adr/0026-run-historie.md)) | `%ProgramData%\runnel\history\<projekt>-<hash>\runs.db` (Dienst) bzw. `%LOCALAPPDATA%\runnel\history\…` (`runnel serve`); anderer Ordner mit `--history-dir` | SQLite (WAL-Modus) |
+| Zustand zwischen Läufen: Werte von `core.set-state` (seit S104a, [ADR 0036](adr/0036-zustand-zwischen-laeufen.md)) | `state.db` im selben Ordner wie die Run-Historie; entsteht mit dem ersten gespeicherten Wert | SQLite |
 | Secrets (lokaler Store) | `%LOCALAPPDATA%\runnel\secrets\` (sonst `<Konfigurationsordner>/runnel/secrets/`) bzw. `%ProgramData%\runnel\secrets\` (Dienst, seit S39d2), eine JSON-Datei je Projekt, nie im Projekt, unter Windows dazu der mit DPAPI geschützte Schlüssel `key.dpapi` (ADR 0022, Nachtrag S39d) | Werte einzeln verschlüsselt (AES-256-GCM) |
 | Dienst-Ereignisse | Windows-Ereignisanzeige (Anwendung) | Quelle = Dienstname (Standard `runnel`): Start, Stopp, Warnungen, Fehler (seit S41) |
 | Server-Log des Dienstes | `%ProgramData%\runnel\logs\<dienst>.log` oder `--log-file` | Text oder JSON (`--log-format`, seit S71), Level mit `--log-level`; Rotation bei 10 MB (`--log-max-size`) nach `<dienst>.log.1` …, 5 alte Dateien (`--log-files`); je beendetem Lauf eine Zeile mit Lauf-ID, Pfad, Trigger, Status, Dauer, Fehler (seit S41, Optionen seit S71) |
@@ -1460,7 +1461,7 @@ in beiden Listen (z. B. `http.request`, `core.log`) sind beabsichtigt.
 
 | Kategorie | Actions |
 |---|---|
-| Allgemein | Start, Erfolg, Abbruch, Warten, Dummy (`core.dummy` – Sammelpunkt für Zweige), Werte benennen (`core.set`, seit S133a; keine veränderlichen Variablen), Bedingung prüfen (`core.check`, seit S10), Log schreiben, Schleife (ForEach über Liste/Dateien) |
+| Allgemein | Start, Erfolg, Abbruch, Warten, Dummy (`core.dummy` – Sammelpunkt für Zweige), Werte benennen (`core.set`, seit S133a; keine veränderlichen Variablen), Werte bis zum nächsten Lauf merken (`core.get-state`, `core.set-state`, seit S104a, [ADR 0036](adr/0036-zustand-zwischen-laeufen.md)), Bedingung prüfen (`core.check`, seit S10), Log schreiben, Schleife (ForEach über Liste/Dateien) |
 | Ausführung | Pipeline ausführen, Workflow ausführen (jeweils mit `forEach`, seit S24b), JavaScript (`core.script`, seit S73a, [ADR 0028](adr/0028-javascript-core-script.md)), PowerShell (`shell.powershell`, seit S61), Programm starten (`shell.run`, seit S60, [ADR 0023](adr/0023-programme-powershell.md)) |
 | Dateien | Existiert, Warten auf Datei, Kopieren, Verschieben, Löschen, Umbenennen, Ordner anlegen, Archiv packen/entpacken (ZIP, TAR, TAR.GZ), Dateiliste |
 | Netzwerk | HTTP-Request (`http.request`, seit S10; mit `http`-Connection für Basis-Adresse und Anmeldung seit S63a, `Retry-After` seit S63b, Paginierung mit `paginate` seit S63c, Download als Datei mit `saveTo` seit S63d, mit `m365`-Connection an Microsoft Graph seit S94, Site und Bibliothek der Connection als `{{ connection.site }}` und `{{ connection.drive }}` seit S95), HTTP-Antwort (`http.response`, seit S38b1), Dateitransfer SFTP/FTPS/FTP (`transfer.*`, Protokoll in der Connection: `transfer.upload`, `transfer.download` und `transfer.list` über eine `sftp`-Connection seit S57a, `transfer.delete`, `transfer.move`, `transfer.mkdir`, `transfer.exists` und `transfer.wait` seit S57b, über `ftps`- und `ftp`-Connections seit S57c, über `m365`-Connections für SharePoint Online und OneDrive seit S92, über `smb`-Connections für Windows-Freigaben mit eigener Anmeldung seit S90, über `s3`-Connections für Buckets bei AWS und S3-kompatiblen Speichern seit S87, über `webdav`-Connections für Nextcloud, ownCloud und andere WebDAV-Server seit S91), Mail senden (`mail.send`, seit S62a: über eine `smtp`-Connection, Text und HTML, Anhänge; über eine `m365`-Connection mit Microsoft Graph bis 3 MB seit S93), Mails eines Postfachs auflisten (`mail.list` über eine `imap`-Connection, seit S101a2) und ihre Anhänge speichern (`mail.save-attachments`, seit S101b1), Mails markieren und verschieben (`mail.mark`, `mail.move`, seit S101b2), Inhalt einer Mail als Text und HTML (`mail.read`, seit S101d), alle fünf auch über `m365` (seit S101c) |
@@ -1516,6 +1517,18 @@ seit S54 die Archiv-Actions (siehe unten).
   (`{{ addDays(values.from, 30) }}`). Danach liest man sie als `{{ results.<id>.output.<name> }}`; einen unbekannten
   Namen meldet `runnel validate` mit Vorschlag. Bewusst keine veränderlichen Variablen: Ein Wert wird einmal gesetzt,
   parallele Zweige können sich nicht stören. Beispiel: `examples/expressions/workflows/monthly-report.workflow.yaml`. Im Editor (S133b) schlagen die Felder die Namen mit Typ vor.
+- **`core.get-state` und `core.set-state`** (seit S104a, [ADR 0036](adr/0036-zustand-zwischen-laeufen.md)) merken einen
+  Wert bis zum nächsten Lauf, z. B. bis zu welchem Zeitpunkt Datensätze geladen sind. Ein neuer Wert gilt erst, wenn der
+  ganze Lauf erfolgreich war; scheitert er, bleibt der alte, und der nächste Lauf lädt dieselben Daten noch einmal.
+  Schlüssel gelten im ganzen Projekt, je Environment getrennt. Läufe aus dem Editor, Tests und `runnel run --no-state`
+  speichern nichts. Muster für inkrementelles Laden:
+  1. alten Stand lesen, dann die obere Grenze festlegen (`MAX(…)`), **bevor** geladen wird;
+  2. nur dazwischen laden (`> @since AND <= @until`) und mit `db.upsert` schreiben, weil Daten doppelt kommen können;
+  3. `core.set-state` hinter den letzten Schritt setzen, der gelungen sein muss.
+
+  Mit einer Zeitgrenze können Zeilen fehlen, die erst später sichtbar werden (offene Transaktion, gleicher Zeitstempel,
+  abweichende Uhr). Dagegen hilft eine Überlappung, z. B. `{{ addHours(results.since.output.value, -1) }}`, oder eine
+  fortlaufende Nummer. Beispiel: `examples/database/workflows/sync-orders.workflow.yaml`.
 
 **Archiv-Actions (umgesetzt mit S54):** `archive.create` packt Dateien und Ordner in ein Archiv, `archive.extract`
 entpackt eines. Formate: ZIP, TAR und TAR.GZ; `format: auto` wählt nach der Endung (`.zip`, `.tar`, `.tar.gz`, `.tgz`),

@@ -7,6 +7,7 @@ package pipeline
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -80,6 +81,10 @@ type Options struct {
 	// Plugins runs transforms of plugins (ADR 0019, S50a) and is closed when the run
 	// ends; nil: none.
 	Plugins transform.PluginRunner
+	// Finish is called when the run has succeeded, before it is reported as finished; an
+	// error fails it. It stores the state set by the workflows the pipeline runs (ADR
+	// 0036); nil: nothing to do.
+	Finish func(ctx context.Context, log func(level slog.Level, msg string)) error
 }
 
 // errInputLimit ends an input that has emitted Options.InputLimit records.
