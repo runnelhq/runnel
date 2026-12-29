@@ -153,7 +153,9 @@ func openIMAP(ctx context.Context, c connection.Resolved) (*imapMailbox, error) 
 	box.conn.allow(signInBudget)
 	box.stop = context.AfterFunc(ctx, func() { _ = raw.Close() })
 	stopDial := context.AfterFunc(dctx, func() { _ = raw.Close() })
-	err = box.signIn(dctx, secret)
+	if err = box.signIn(dctx, secret); err == nil {
+		err = box.stayWithRev1()
+	}
 	if !stopDial() && err == nil {
 		err = context.DeadlineExceeded // closed just now
 	}
@@ -165,7 +167,6 @@ func openIMAP(ctx context.Context, c connection.Resolved) (*imapMailbox, error) 
 		}
 		return nil, srv.failDial(ctx, dctx, box.tooMuch(err))
 	}
-	box.stayWithRev1()
 	return box, nil
 }
 
@@ -173,13 +174,33 @@ func openIMAP(ctx context.Context, c connection.Resolved) (*imapMailbox, error) 
 // The library writes names of folders in UTF-8 as soon as a server offers IMAP4rev2, but one
 // like Dovecot 2.4 takes that only after ENABLE. After it, the library misreads names with &
 // and does not know an answer to a move (VANISHED).
-func (b *imapMailbox) stayWithRev1() {
-	caps := b.c.Caps() // the set the library itself uses, see TestListUnicodeFolder
+func (b *imapMailbox) stayWithRev1() error {
+	caps, err := b.caps()
+	if err != nil {
+		return err
+	}
+	// caps is the set the library itself uses, see TestListUnicodeFolder.
 	if _, rev1 := caps[imap.CapIMAP4rev1]; !rev1 || !caps.Has(imap.CapIMAP4rev2) {
-		return
+		return nil
 	}
 	delete(caps, imap.CapIMAP4rev2)
 	caps[imap.CapMove], caps[imap.CapUIDPlus] = struct{}{}, struct{}{} // both belong to IMAP4rev2
+	return nil
+}
+
+// caps returns what the server offers after STARTTLS or the sign-in. The library forgets it only
+// just after it has reported these as done, and then asks again itself. The answer to NOOP comes
+// after that, so Caps waits for the new set. Asking with Capability as well would leave a second
+// answer on its way, which could replace the set later.
+func (b *imapMailbox) caps() (imap.CapSet, error) {
+	err := b.c.Noop().Wait()
+	if _, refused := errors.AsType[*imap.Error](err); err != nil && !refused {
+		return nil, err
+	}
+	if caps := b.c.Caps(); caps != nil {
+		return caps, nil
+	}
+	return nil, errors.New("the server does not say what it offers (CAPABILITY)")
 }
 
 // signIn starts TLS, waits for the server and signs in.
@@ -211,7 +232,7 @@ func (b *imapMailbox) signIn(ctx context.Context, secret string) error {
 		return errors.New("the server signs in every client without asking for user and password; Runnel does not use such a connection")
 	}
 	// Asked again after STARTTLS: what the server offered before was not protected.
-	caps, err := b.c.Capability().Wait()
+	caps, err := b.caps()
 	if err != nil {
 		return err
 	}
