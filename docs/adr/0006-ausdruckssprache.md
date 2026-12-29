@@ -533,6 +533,9 @@ des Maintainers (2026-12-03): **Werte beim Start sind Daten.**
   von `{{ … }}` darf er nur eine Zahl oder `true`/`false` sein (z. B. `{{ ${THRESHOLD} * 2 }}`); alles andere bricht
   den Lauf ab: `variable "P": a value given at start can only be a number or true/false inside {{ … }}; use params.P
   or vars.P instead of ${P}`. `params.P` und `vars.P` liefern den Wert als Text, ohne ihn auszuwerten.
+- **`params` der Executors** (`core.pipeline-executor`, `core.workflow-executor`) hatten die Schema-Option in v1.1.0
+  nicht, ein Startwert mit `{{ … }}` wurde dort ausgewertet. Behoben am 2026-12-29; Test `TestExecutorParamsAreData`.
+  Wertet ein neues Feld Ausdrücke aus, braucht es die Option `expressions` und einen solchen Test.
 - **Andere Felder** (Zahlen, Dauern, Programme von `shell.*`, Felder einer Pipeline ohne `expressions`) bekommen den
   Wert unverändert; `${…}` in ihm bleibt stehen.
 - **Werte aus dem Projekt** (`project.yaml`, Environments, Standardwerte der Parameter) bleiben wie bisher: `${…}` in

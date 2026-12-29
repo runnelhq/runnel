@@ -40,7 +40,7 @@ var workflowExecutorDefinition = transform.Definition{
 
 type workflowExecutor struct {
 	Workflow       string         `json:"workflow" doc:"Workflow to run per record, by name (its file name without .workflow.yaml)" schema:"required,example=send-invoice"`
-	Params         map[string]any `json:"params" doc:"Values for the parameters of the workflow, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}"`
+	Params         map[string]any `json:"params" doc:"Values for the parameters of the workflow, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}" schema:"expressions"`
 	Outputs        string         `json:"outputs" doc:"Transform for one record per run that succeeded, with the outputs of the workflow as fields; a data link must lead there. The other data links get the records unchanged" schema:"format=runnel-target,example=sent"`
 	Results        string         `json:"results" doc:"Transform for one record per run: runId, status, durationMs, error and the parameters; a data link must lead there" schema:"format=runnel-target,example=runs"`
 	executorGroups `json:""`
