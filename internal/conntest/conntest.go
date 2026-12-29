@@ -28,6 +28,7 @@ func testers() map[string]tester {
 	m := map[string]tester{
 		connections.TypeHTTP: httpapi.Check,
 		connections.TypeSMTP: mail.Check,
+		connections.TypeIMAP: mail.CheckIMAP,
 	}
 	for _, typ := range sqldb.Types() {
 		m[typ] = sqldb.Check

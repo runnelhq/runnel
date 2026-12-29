@@ -154,7 +154,7 @@ test("New → Connection lists the types by purpose, searches them and shows the
   const dialog = page.getByRole("dialog", { name: "New connection" });
   const types = dialog.getByRole("radiogroup", { name: "Type" });
   // Grouped by purpose (mockup E49); only exceptions are marked.
-  await expect(types.getByRole("group")).toHaveText([/^Files6/, /^Databases4/, /^Web and mail3/, /^Plugins2/]);
+  await expect(types.getByRole("group")).toHaveText([/^Files6/, /^Databases4/, /^Web and mail4/, /^Plugins2/]);
   await expect(types.getByRole("group", { name: "Files" }).getByRole("radio", { name: /^SFTP/ })).toContainText("file transfer over SSH");
   await expect(types.getByRole("radio", { name: /^SFTP/ })).not.toContainText("No test");
   await expect(types.getByRole("group", { name: "Plugins" }).getByRole("radio", { name: /^IBAN service/ })).toContainText("plugin iban");

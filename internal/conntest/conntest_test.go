@@ -39,7 +39,7 @@ func TestSQLite(t *testing.T) {
 }
 
 func TestUnknownType(t *testing.T) {
-	if _, err := Run(context.Background(), connection.Resolved{Name: "x", Type: "imap"}); err == nil || !strings.Contains(err.Error(), "cannot be tested yet") {
+	if _, err := Run(context.Background(), connection.Resolved{Name: "x", Type: "gopher"}); err == nil || !strings.Contains(err.Error(), "cannot be tested yet") {
 		t.Errorf("%v", err)
 	}
 }

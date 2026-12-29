@@ -56,5 +56,5 @@ type SMTP struct {
 	TokenURL     string `json:"tokenUrl" doc:"Token address of another provider (https://); empty: that of the tenant at Microsoft" schema:"example=https://login.example.com/oauth2/token,only=auth:oauth2,group=Sign-in"`
 }
 
-// DefaultSMTPScope is the scope of the token for sending mails through Office 365.
-const DefaultSMTPScope = "https://outlook.office365.com/.default"
+// DefaultMailScope is the scope of the token for the mail servers of Office 365 (smtp, imap).
+const DefaultMailScope = "https://outlook.office365.com/.default"

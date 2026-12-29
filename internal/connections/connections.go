@@ -14,6 +14,7 @@ func Builtin() *connection.Registry {
 	r.Register(mysqlDefinition)
 	r.Register(httpDefinition)
 	r.Register(smtpDefinition)
+	r.Register(imapDefinition)
 	r.Register(sftpDefinition)
 	r.Register(ftpsDefinition)
 	r.Register(ftpDefinition)

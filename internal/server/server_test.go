@@ -518,7 +518,7 @@ func TestConnectionSchema(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &sc); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(sc.Properties["type"].Enum, " "); got != "ftp ftps http m365 mysql postgres s3 sftp smb smtp sqlite sqlserver webdav" {
+	if got := strings.Join(sc.Properties["type"].Enum, " "); got != "ftp ftps http imap m365 mysql postgres s3 sftp smb smtp sqlite sqlserver webdav" {
 		t.Errorf("types: %s", got)
 	}
 	v := sc.Properties["with"].Variants

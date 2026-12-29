@@ -199,6 +199,13 @@ Ausgaben von Runnel (Annahme 1).
   erlaubt ohne Beschränkung das Senden aus **jedem** Postfach des Tenants, auch mit fremdem Absender in `from`; die App in
   Exchange Online über RBAC for Applications auf die nötigen Postfächer beschränken (Tests in
   `internal/actions/mail/graph_test.go`).
+- Postfächer (`imap`, S101a1):
+  - Passwort und Token nur mit TLS (`tls: none` nur zu diesem Rechner), kein Weitermachen ohne STARTTLS oder bei
+    `PREAUTH`; ein eigenes Zertifikat nur mit `fingerprint`. Beides steht in keiner Meldung.
+  - Der Server kann beliebig lange Antworten nennen: Runnel zählt die Bytes und trennt die Verbindung (Anmeldung 1 MB,
+    Ordner 8 MB).
+  - Das Postfach wird nur lesend geöffnet (`EXAMINE`).
+  - Tests in `internal/actions/mail/imap_test.go` und gegen Dovecot in `realimap_test.go`.
 - „Test connection“ nur für gespeicherte Connections, 15 s, ohne Werte in der Antwort.
 - Vorlagen-Katalog ([ADR 0030](adr/0030-vorlagen-katalog.md), E32a1): der Server fragt nur auf Anfrage des Editors
   (`GET /templates`), nie aus Läufen oder Triggern, höchstens einmal am Tag nach `index.json` und nur bei der
