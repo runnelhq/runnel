@@ -499,3 +499,17 @@ test("suggests and describes the values of core.set", async ({ page, request }) 
   await expect(options.filter({ hasText: "until" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 });
+
+// Enter right after typing in a field of one line, while it still looks for suggestions: it
+// applies the value and adds nothing to it (it was a line break, turned into a space).
+test("applies the value with Enter right after typing", async ({ page, request }) => {
+  await request.put(fileURL, { headers: { "If-Match": "*" }, data: original.replace("type: core.log\n    with:\n      message: Many", "type: file.exists\n    with:\n      path: old") });
+  await open(page);
+  await page.getByTestId("node-many").click();
+  const field = panel(page).locator('[data-field="with.path"]').getByRole("textbox");
+  for (const text of ["inbox", "daily", "a"]) {
+    await fillCode(field, text);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => yaml(page)).toContain(`      path: ${text}\n`);
+  }
+});
