@@ -193,8 +193,9 @@ func Prepare(spec Spec) (*Prepared, error) {
 	if p.Env != nil {
 		envName = p.Env.Name
 	}
+	var start starter
 	var finish finisher
-	spec.state, finish = outerState(spec.state, spec.State, spec.ProjectDir, state.Run{Environment: envName, ID: spec.RunID, Path: spec.Name})
+	spec.state, start, finish = outerState(spec.state, spec.State, spec.ProjectDir, state.Run{Environment: envName, ID: spec.RunID, Path: spec.Name})
 	scope, mask := secretScope(withTriggerParams(model.Scope(w, p.Project, p.Env, spec.Params, spec.Secrets), spec.TriggerParams), spec.state)
 	if errs := resolveSecrets(w, scope, spec.Registry); len(errs) > 0 {
 		return p, errs
@@ -227,6 +228,7 @@ func Prepare(spec Spec) (*Prepared, error) {
 		BaseDir:     BaseDir(spec.ProjectDir, spec.file()),
 		Steps:       steps,
 		State:       spec.state,
+		Start:       start,
 		Finish:      finish,
 	})
 	return p, err

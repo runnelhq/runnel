@@ -46,7 +46,7 @@ export function Badge(props: {
   children: React.ReactNode;
   title?: string;
   testId?: string;
-  tone?: "error" | "warning";
+  tone?: "error" | "warning" | "accent";
   onClick?: () => void;
 }) {
   const tone =
@@ -54,7 +54,9 @@ export function Badge(props: {
       ? "bg-danger-soft text-destructive"
       : props.tone === "warning"
         ? "bg-warning-soft text-warning"
-        : "bg-secondary text-secondary-foreground";
+        : props.tone === "accent"
+          ? "bg-accent text-accent-foreground"
+          : "bg-secondary text-secondary-foreground";
   return (
     <span
       title={props.title}

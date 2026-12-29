@@ -33,6 +33,9 @@ type startRequest struct {
 	Trigger     string            `json:"trigger,omitempty"`
 	Environment string            `json:"environment,omitempty"`
 	Params      map[string]string `json:"params,omitempty"`
+	// State is what the run does with the state of the project (ADR 0036): read (default),
+	// save or empty.
+	State string `json:"state,omitempty"`
 }
 
 func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
@@ -40,13 +43,18 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 	if !reply.Decode(w, r, &req, 1<<20) {
 		return
 	}
-	// Runs of the editor and the API do not change the state of the project (ADR 0036) and
-	// start no error workflow, also not "Run target now" (ADR 0027).
+	st, ok := runStates[req.State]
+	if !ok {
+		reply.Error(w, http.StatusBadRequest, fmt.Sprintf("invalid state %q (expected read, save or empty)", req.State))
+		return
+	}
+	// Runs of the editor and the API change the state of the project only on request (ADR
+	// 0036) and start no error workflow, also not "Run target now" (ADR 0027).
 	// The data of the steps is kept for the last run of a file (E23a), not of a trigger.
-	opts := startOptions{env: req.Environment, params: req.Params, noOnError: true, noState: editorRun, stepData: true}
+	opts := startOptions{env: req.Environment, params: req.Params, noOnError: true, state: st, stepData: true}
 	if req.Trigger != "" {
-		if req.Path != "" || req.Environment != "" || len(req.Params) > 0 {
-			reply.Error(w, http.StatusBadRequest, "a run of a trigger takes path, environment and params from the trigger")
+		if req.Path != "" || req.Environment != "" || len(req.Params) > 0 || req.State != "" {
+			reply.Error(w, http.StatusBadRequest, "a run of a trigger takes path, environment and params from the trigger and only reads the state")
 			return
 		}
 		t, err := s.savedTrigger(req.Trigger)
@@ -65,7 +73,7 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 			reply.Error(w, http.StatusUnprocessableEntity, err.Error())
 			return
 		}
-		opts = startOptions{env: t.Environment, params: given, triggerParams: triggers.TriggerParams(t), trigger: t.Type + ":" + t.Name, noOnError: true, noState: editorRun}
+		opts = startOptions{env: t.Environment, params: given, triggerParams: triggers.TriggerParams(t), trigger: t.Type + ":" + t.Name, noOnError: true, state: st}
 	}
 	name, err := project.Path(req.Path)
 	if err != nil {
@@ -425,7 +433,7 @@ func (s *Server) runOnError(f runs.Failure) {
 	}
 	if err == nil {
 		spec := runs.ErrorSpec(f, s.proj.Dir, rel, filepath.Join(s.proj.Dir, filepath.FromSlash(rel)), data)
-		spec.Registry, spec.Transforms, spec.Secrets, spec.State = s.registry, s.transforms, s.secrets, s.state("")
+		spec.Registry, spec.Transforms, spec.Secrets, spec.State = s.registry, s.transforms, s.secrets, s.state(state.Config{})
 		var run runs.Run
 		if run, _, err = s.runs.Start(rel, spec); err == nil {
 			s.info(fmt.Sprintf("on error: started %s for %s, run %s", f.Workflow, f.Describe(), run.ID))
@@ -442,9 +450,18 @@ func (s *Server) runOnError(f runs.Failure) {
 // editorRun is why runs of the editor and the API do not change the state (ADR 0036).
 const editorRun = "run from the editor"
 
-// state says where the state of the project is and why a run does not change it.
-func (s *Server) state(noSave string) state.Config {
-	return state.Config{Dir: s.stateDir, NoSave: noSave}
+// runStates are the choices of a run of the editor or the API for the state (S104c1).
+var runStates = map[string]state.Config{
+	"":      {NoSave: editorRun},
+	"read":  {NoSave: editorRun},
+	"save":  {},
+	"empty": {NoSave: "run with an empty state", Empty: true},
+}
+
+// state says where the state of the project is, for what a run does with it.
+func (s *Server) state(c state.Config) state.Config {
+	c.Dir = s.stateDir
+	return c
 }
 
 // startOptions describe a start of a saved file, from the API or a trigger.
@@ -452,8 +469,9 @@ type startOptions struct {
 	env, trigger, client, history string
 	// noOnError: no error workflow when the run fails (runs of the editor, ADR 0027).
 	noOnError bool
-	// noState is why the run does not change the state of the project (ADR 0036); empty: it does.
-	noState string
+	// state is what the run does with the state of the project (ADR 0036), without its
+	// folder; the zero value reads and stores it.
+	state state.Config
 	// stepData keeps the input and output of each step of a workflow (runs of the editor, E23a).
 	stepData bool
 	params   map[string]string
@@ -484,12 +502,12 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 	if files.Kind(name) == "pipeline" {
 		pend, _, err = s.runs.PreparePipelineRun(name, prepare.PipelineSpec{Name: name, Data: data, ProjectDir: s.proj.Dir,
 			Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.transforms, Actions: s.registry, Trigger: o.trigger, Client: o.client,
-			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets, State: s.state(o.noState), Parent: o.parent, TriggerData: o.triggerData})
+			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets, State: s.state(o.state), Parent: o.parent, TriggerData: o.triggerData})
 	} else {
 		pend, _, err = s.runs.PrepareRun(name, prepare.Spec{Name: name, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name)), Data: data,
 			ProjectDir: s.proj.Dir, Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
 			Client: o.client, Request: o.request, Respond: o.respond, History: o.history, NoOnError: o.noOnError,
-			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets, State: s.state(o.noState), Parent: o.parent, TriggerData: o.triggerData})
+			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets, State: s.state(o.state), Parent: o.parent, TriggerData: o.triggerData})
 	}
 	if err != nil {
 		return runs.Run{}, nil, err

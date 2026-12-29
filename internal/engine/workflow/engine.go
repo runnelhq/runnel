@@ -71,6 +71,9 @@ type Options struct {
 	Steps StepRecorder
 	// State keeps values between runs (ADR 0036); nil: none.
 	State *state.State
+	// Start is called when the run has started, to note in its log how the state of an outer
+	// run starts; nil: nothing to do.
+	Start func(log func(level slog.Level, msg string))
 	// Finish is called when the run has succeeded, before it is reported as finished; an
 	// error fails it. It stores the state of an outer run; nil: nothing to do.
 	Finish func(ctx context.Context, log func(level slog.Level, msg string)) error
@@ -259,6 +262,12 @@ func (r *Runner) Run(ctx context.Context) Result {
 		runID = NewRunID(started)
 	}
 	r.emit(Event{Time: started, Kind: RunStarted, RunID: runID, Message: r.w.Name})
+	log := func(level slog.Level, msg string) {
+		r.emit(Event{Time: now(), Kind: Log, RunID: runID, Level: level, Message: msg})
+	}
+	if r.opts.Start != nil {
+		r.opts.Start(log)
+	}
 
 	runCtx, cancel := ctx, context.CancelFunc(func() {})
 	timeout, _ := r.w.Settings.Timeout.Value()
@@ -292,9 +301,7 @@ func (r *Runner) Run(ctx context.Context) Result {
 		}
 	}
 	if status == Succeeded && r.opts.Finish != nil {
-		if err = r.opts.Finish(ctx, func(level slog.Level, msg string) {
-			r.emit(Event{Time: now(), Kind: Log, RunID: runID, Level: level, Message: msg})
-		}); err != nil {
+		if err = r.opts.Finish(ctx, log); err != nil {
 			status, outputs = Failed, nil
 		}
 	}

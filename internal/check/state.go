@@ -12,7 +12,10 @@ import (
 	"github.com/runnelhq/runnel/internal/model"
 )
 
-const setStateType = "core.set-state"
+const (
+	getStateType = "core.get-state"
+	setStateType = "core.set-state"
+)
 
 // StateKeys warns about fixed keys that several workflows of a project set with
 // core.set-state (ADR 0036): keys belong to the project, so each would replace the value

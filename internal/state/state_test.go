@@ -317,7 +317,7 @@ func TestConcurrently(t *testing.T) {
 func TestNotSaved(t *testing.T) {
 	dir := t.TempDir()
 	store(t, dir, "first", "k", 1)
-	for name, cfg := range map[string]Config{"read only": {Dir: dir, NoSave: "run from the editor"}, "empty": {Empty: true}} {
+	for name, cfg := range map[string]Config{"read only": {Dir: dir, NoSave: "run from the editor"}, "empty": {Empty: true}, "empty on request": {Dir: dir, Empty: true, NoSave: "run from the editor"}} {
 		s := New(cfg, Run{Environment: "prod", ID: "r"})
 		if got := get(t, s, "k"); (got == nil) != cfg.Empty {
 			t.Errorf("%s: k = %v", name, got)
@@ -332,7 +332,7 @@ func TestNotSaved(t *testing.T) {
 		if err := s.Finish(t.Context(), func(_ slog.Level, m string) { log = append(log, m) }); err != nil {
 			t.Error(err)
 		}
-		if want := `state "k" not saved: run from the editor`; !cfg.Empty && strings.Join(log, "\n") != want {
+		if want := map[bool]string{true: `state "k" not saved: run from the editor`}[cfg.NoSave != ""]; strings.Join(log, "\n") != want {
 			t.Errorf("log %q, want %q", log, want)
 		}
 		if get(t, run(dir, "next"), "k") != int64(1) {

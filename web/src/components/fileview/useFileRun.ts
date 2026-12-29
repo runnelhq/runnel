@@ -29,6 +29,7 @@ export function useFileRun(opts: {
   graphKind: GraphKind | null;
   project: ProjectInfo | null;
   schemas: Validation["schemas"];
+  usesState: boolean;
   selection: Selection;
   setSelection: Setter<Selection>;
   showRun?: { id: string; seq: number; mapping?: MappingOf } | null;
@@ -39,7 +40,7 @@ export function useFileRun(opts: {
   setEditError: Setter<string | null>;
   endPreview: () => void;
 }) {
-  const { path, epoch, active, graph, graphKind, project, schemas, selection, setSelection, showRun, onRun, docRef, settle, setBottomTab, setEditError, endPreview } = opts;
+  const { path, epoch, active, graph, graphKind, project, schemas, usesState, selection, setSelection, showRun, onRun, docRef, settle, setBottomTab, setEditError, endPreview } = opts;
   // Running (mockup E8): Run uses the remembered values; the dialog opens on the first run of a
   // workflow with parameters or several environments, or via the arrow. Unsaved changes are asked about.
   const { run, start: startRun, cancel, show: showHistoryRun, hide: hideRun } = useRun(path, active);
@@ -161,7 +162,7 @@ export function useFileRun(opts: {
       if (!wf || starting.current) return;
       starting.current = true;
       try {
-        await startRun(settings, wf);
+        await startRun(usesState ? settings : { ...settings, state: undefined }, wf);
         // A run ends the data preview: the canvas shows the counts of the run, not those
         // of the preview with its limit of 100 or 1000 records per input.
         endPreview();
@@ -174,7 +175,7 @@ export function useFileRun(opts: {
         if (err instanceof StartError && err.problems.length > 0) setBottomTab("problems");
       }
     },
-    [graph, startRun, endPreview, setBottomTab, setEditError],
+    [graph, startRun, usesState, endPreview, setBottomTab, setEditError],
   );
   const proceedRun = useCallback(
     (dialog: boolean) => {
@@ -216,6 +217,8 @@ export function useFileRun(opts: {
   );
 
   return {
+    /** What F5 does with the state of the project (mockup S104c1). */
+    runState: (usesState && loadRunSettings(path)?.state) || "read",
     run,
     running,
     cancelRun,

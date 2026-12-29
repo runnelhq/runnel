@@ -635,6 +635,13 @@ export function ActionIcon({ type, known, ...p }: P & { type: string; known: boo
 }
 
 /** A document (Markdown, E17): a page with text lines. */
+/** A run that starts with an empty state (mockup S104c1): the bookmark of core.get-state, dashed and empty. */
+export const EmptyStateIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M7 3h10v18l-5-4-5 4z" strokeDasharray="2.6 2.2" />
+  </Icon>
+);
+
 /** The list of runs (mockup S26d): a clock with an arrow back. */
 export const HistoryIcon = (p: P) => (
   <Icon {...p}>

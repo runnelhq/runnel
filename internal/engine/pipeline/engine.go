@@ -81,6 +81,9 @@ type Options struct {
 	// Plugins runs transforms of plugins (ADR 0019, S50a) and is closed when the run
 	// ends; nil: none.
 	Plugins transform.PluginRunner
+	// Start is called when the run has started, to note in its log how the state of an outer
+	// run starts; nil: nothing to do.
+	Start func(log func(level slog.Level, msg string))
 	// Finish is called when the run has succeeded, before it is reported as finished; an
 	// error fails it. It stores the state set by the workflows the pipeline runs (ADR
 	// 0036); nil: nothing to do.

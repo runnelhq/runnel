@@ -221,6 +221,9 @@ type ValidateResponse struct {
 	// Schemas are the fields of the records around each transform of a pipeline, by
 	// transform id (S25a2); missing if the pipeline has errors in its fields or graph.
 	Schemas map[string]pipeline.TransformSchemas `json:"schemas,omitempty"`
+	// UsesState reports whether a workflow or pipeline keeps values between runs (ADR
+	// 0036), also through what it calls: the run dialog then offers the choice (S104c1).
+	UsesState bool `json:"usesState,omitempty"`
 }
 
 // Validate checks a workflow like "runnel validate" does: fields, links, graph,
@@ -278,6 +281,7 @@ func (api *API) Validate(w http.ResponseWriter, r *http.Request) {
 		}
 		res := api.Response(diags)
 		res.Pipeline, res.Schemas = p, schemas
+		res.UsesState = check.PipelineUsesState(p, api.blocks())
 		reply.JSON(w, http.StatusOK, res)
 		return
 	}
@@ -288,6 +292,7 @@ func (api *API) Validate(w http.ResponseWriter, r *http.Request) {
 	}
 	res := api.Response(diags)
 	res.Workflow = wf
+	res.UsesState = check.WorkflowUsesState(wf, api.blocks())
 	reply.JSON(w, http.StatusOK, res)
 }
 

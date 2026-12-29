@@ -21,6 +21,7 @@ export function FileViewDialogs({ fv }: { fv: FileViewParts }) {
           path={path}
           project={props.project}
           parameters={fv.graph?.parameters ?? []}
+          usesState={!!fv.validation?.usesState}
           initial={loadRunSettings(path)}
           onCancel={() => runs.setRunDialog(false)}
           onRun={(settings) => {

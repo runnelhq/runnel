@@ -1520,8 +1520,9 @@ seit S54 die Archiv-Actions (siehe unten).
 - **`core.get-state` und `core.set-state`** (seit S104a, [ADR 0036](adr/0036-zustand-zwischen-laeufen.md)) merken einen
   Wert bis zum nächsten Lauf, z. B. bis zu welchem Zeitpunkt Datensätze geladen sind. Ein neuer Wert gilt erst, wenn der
   ganze Lauf erfolgreich war; scheitert er, bleibt der alte, und der nächste Lauf lädt dieselben Daten noch einmal.
-  Schlüssel gelten im ganzen Projekt, je Environment getrennt. Läufe aus dem Editor, Tests und `runnel run --no-state`
-  speichern nichts. Muster für inkrementelles Laden:
+  Schlüssel gelten im ganzen Projekt, je Environment getrennt. Tests und `runnel run --no-state` speichern nichts, Läufe
+  aus dem Editor nur, wenn es im Run-Dialog so gewählt ist („State“: `Read only`, `Read and save`, `Start empty`; seit
+  S104c1). Muster für inkrementelles Laden:
   1. alten Stand lesen, dann die obere Grenze festlegen (`MAX(…)`), **bevor** geladen wird;
   2. nur dazwischen laden (`> @since AND <= @until`) und mit `db.upsert` schreiben, weil Daten doppelt kommen können;
   3. `core.set-state` hinter den letzten Schritt setzen, der gelungen sein muss.

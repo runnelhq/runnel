@@ -1,22 +1,25 @@
 import { useState } from "react";
 import { blockFile, blockLabelOf } from "../files";
 import type { ProjectInfo } from "../api";
-import type { RunSettings } from "../run";
+import type { RunSettings, RunState } from "../run";
 import type { Parameter } from "../workflow";
 import { Dialog } from "./Dialog";
 import { PlayIcon } from "./Icons";
+import { RunStateChoice } from "./RunStateChoice";
 
 const inputClass =
   "block w-full min-h-7.5 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-field";
 
 /**
- * Environment and parameters of a run (mockup E8, state "run"). The values are
+ * Environment and parameters of a run (mockup E8, state "run") and, if the file uses the state of the
+ * project, what the run does with it (mockup S104c1). The values are
  * remembered per workflow; empty parameters use their default value.
  */
 export function RunDialog(props: {
   path: string;
   project: ProjectInfo | null;
   parameters: Parameter[];
+  usesState: boolean;
   initial: RunSettings | null;
   onRun: (settings: RunSettings) => void;
   onCancel: () => void;
@@ -30,8 +33,9 @@ export function RunDialog(props: {
   const [params, setParams] = useState<Record<string, string>>(() =>
     Object.fromEntries(props.parameters.map((p) => [p.name, props.initial?.params[p.name] ?? ""])),
   );
+  const [state, setState] = useState<RunState>(props.initial?.state ?? "read");
   const missing = props.parameters.filter((p) => p.required && !p.default && (params[p.name] ?? "") === "");
-  const run = () => missing.length === 0 && props.onRun({ environment, params });
+  const run = () => missing.length === 0 && props.onRun({ environment, params, state });
   const name = props.path.slice(props.path.lastIndexOf("/") + 1);
 
   return (
@@ -85,6 +89,7 @@ export function RunDialog(props: {
         {envs.length > 0 && (
           <div className="mt-1 text-2xs">Variables of {environment || def ? blockFile("environment", environment || def) : "the environment"}</div>
         )}
+        {props.usesState && <RunStateChoice value={state} environment={environment || def} onChange={setState} />}
         {props.parameters.length > 0 && <h3 className="mt-4 mb-2 text-xs font-semibold text-foreground">Parameters</h3>}
         {props.parameters.map((p) => {
           const id = `run-param-${p.name}`;

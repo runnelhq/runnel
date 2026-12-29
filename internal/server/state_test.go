@@ -1,7 +1,9 @@
 package server
 
 import (
+	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -50,6 +52,33 @@ links:
 		}
 		if d.Status != "succeeded" || !noted || stored() != nil {
 			t.Errorf("%s: %+v, log %+v, stored %v", body, d.Run, d.Log, stored())
+		}
+	}
+
+	// The choice of the run dialog (S104c1).
+	for _, c := range []struct {
+		state, n string
+		stored   any
+		log      []string
+	}{
+		{"read", "7", nil, []string{`state "n" not saved: run from the editor`}},
+		{"save", "8", int64(8), []string{`state "n" saved`}},
+		{"empty", "9", int64(8), []string{"the run starts with an empty state", `state "n" not saved: run with an empty state`}},
+	} {
+		d := waitRun(t, s, startRun(t, s, `{"path": "workflows/mark.workflow.yaml", "state": "`+c.state+`", "params": {"N": "`+c.n+`"}}`).ID, finished)
+		var log []string
+		for _, l := range d.Log {
+			if strings.Contains(l.Message, "state") && l.Level != "debug" {
+				log = append(log, l.Message)
+			}
+		}
+		if d.Status != "succeeded" || stored() != c.stored || !slices.Equal(log, c.log) {
+			t.Errorf("%s: %+v, log %q, stored %v", c.state, d.Run, log, stored())
+		}
+	}
+	for _, body := range []string{`{"path": "workflows/mark.workflow.yaml", "state": "all"}`, `{"trigger": "triggers/hourly.trigger.yaml", "state": "save"}`} {
+		if rec := do(t, s, http.MethodPost, "/api/v1/runs", body); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", body, rec.Code, rec.Body)
 		}
 	}
 
