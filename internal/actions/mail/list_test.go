@@ -235,6 +235,36 @@ func TestIMAPHostileAnswers(t *testing.T) {
 	}
 }
 
+// A server that offers IMAP4rev2 takes UTF-8 in names only after ENABLE.
+func TestListUnicodeFolder(t *testing.T) {
+	for _, c := range []struct {
+		folder, caps, want string
+		enable             bool
+	}{
+		{"März", "IMAP4rev1 IMAP4rev2", `EXAMINE "März"`, true},
+		{"März", "IMAP4rev1", `EXAMINE "M&AOQ-rz"`, false},
+		{"R&D", "IMAP4rev1 IMAP4rev2", `EXAMINE "R&-D"`, false},
+	} {
+		port, seen := scriptedIMAP(t, "* OK hi", map[string]string{
+			"CAPABILITY": "* CAPABILITY " + c.caps + "\n{tag} OK done", "LOGIN": "{tag} OK done", "LOGOUT": "* BYE\n{tag} OK done",
+			"ENABLE": "* ENABLED IMAP4rev2\n{tag} OK done", "EXAMINE": "* 0 EXISTS\n{tag} OK done",
+		})
+		conn := map[string]any{"host": "127.0.0.1", "port": port, "tls": "none", "user": "u", "password": "p"}
+		if _, _, err := runList(context.Background(), t, conn, map[string]any{"folder": c.folder}); err != nil {
+			t.Fatal(c.folder, err)
+		}
+		if !strings.Contains(seen(), c.want) || strings.Contains(seen(), "ENABLE IMAP4rev2") != c.enable {
+			t.Errorf("%s with %s:\n%s", c.folder, c.caps, seen())
+		}
+		if c.enable {
+			_, _, err := runList(context.Background(), t, conn, map[string]any{"folder": "Müller & Söhne"})
+			if err == nil || !strings.Contains(err.Error(), "both & and letters like ä") {
+				t.Errorf("%v", err)
+			}
+		}
+	}
+}
+
 func TestListConfig(t *testing.T) {
 	for field, c := range map[string]struct {
 		value any

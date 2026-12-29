@@ -32,7 +32,8 @@ func TestRealMailList(t *testing.T) {
 	if subjects(all) != "Rechnung für März|Invoice 4711" {
 		t.Fatalf("%s", subjects(all))
 	}
-	if m := all[0]; m["from"] != "Ada@Example.com" || m["read"] != true || !m["received"].(time.Time).Equal(day) || m["messageId"] != "<1@example.com>" {
+	// Dovecot 2.4 writes the domain in lower case.
+	if m := all[0]; !strings.EqualFold(m["from"].(string), "ada@example.com") || m["read"] != true || !m["received"].(time.Time).Equal(day) || m["messageId"] != "<1@example.com>" {
 		t.Errorf("%v", m)
 	}
 	files := fmt.Sprint(all[1]["attachments"])
@@ -79,6 +80,11 @@ func fillFolder(t *testing.T, conn map[string]any) string {
 	defer func() { _ = c.Close() }()
 	if err := c.Login(text("user"), text("password")).Wait(); err != nil {
 		t.Fatal(err)
+	}
+	if c.Caps().Has(imap.CapIMAP4rev2) { // see allowUnicode
+		if _, err := c.Enable(imap.CapIMAP4rev2).Wait(); err != nil {
+			t.Fatal(err)
+		}
 	}
 	root, err := c.List("", "", nil).Collect()
 	if err != nil || len(root) == 0 {

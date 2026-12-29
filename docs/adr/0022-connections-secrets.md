@@ -1442,6 +1442,10 @@ eigener ADR.
   8 MB, Suche 16 MB, je 100 Mails 32 MB). `mail.list` prüft höchstens 100 000 Mails; je Mail zählen höchstens 1 000
   Adressen und Teile und 50 Ebenen. Auch ein Abbruch des Laufs und `timeout`
   trennen die Verbindung.
+- **Ordnernamen mit Umlauten** (S101a2): Die Bibliothek schreibt sie als UTF-8, sobald der Server IMAP4rev2 anbietet;
+  Dovecot 2.4 nimmt das erst nach `ENABLE`. Runnel schaltet deshalb um, aber nur für solche Namen, da die Bibliothek
+  danach `&` falsch liest. Enthält ein Name beides (`Müller & Söhne`), bricht `mail.list` an einem Server mit IMAP4rev2
+  mit einer Meldung ab.
 - **Verschieben** (S101b): Kann der Server weder `MOVE` noch `UIDPLUS`, löscht die Bibliothek nach dem Kopieren mit einem
   einfachen `EXPUNGE`. Das entfernt **alle** zum Löschen markierten Mails des Ordners, auch fremde. Runnel prüft beides
   vorher und bricht dann mit einer Meldung ab.

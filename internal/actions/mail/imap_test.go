@@ -104,9 +104,18 @@ func TestIMAPPreauthBeforeSTARTTLS(t *testing.T) {
 		}
 		defer func() { _ = conn.Close() }()
 		_, _ = io.WriteString(conn, "* PREAUTH hi\r\n")
-		line, _ := bufio.NewReader(conn).ReadString('\n')
-		tag, _, _ := strings.Cut(line, " ")
-		_, _ = io.WriteString(conn, tag+" OK go\r\n")
+		// The library may ask for the capabilities before it starts TLS.
+		r := bufio.NewReader(conn)
+		for cmd := ""; cmd != "STARTTLS"; {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				after <- "no STARTTLS"
+				return
+			}
+			var tag string
+			tag, cmd, _ = strings.Cut(strings.TrimSpace(line), " ")
+			_, _ = io.WriteString(conn, tag+" OK go\r\n")
+		}
 		rest, _ := io.ReadAll(tls.Server(conn, config))
 		after <- string(rest)
 	}()

@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"strings"
 	"sync"
@@ -89,6 +90,7 @@ func (s *imapTest) with(mode string, change ...string) map[string]any {
 // Go cannot play: {tag} is the tag of the command.
 func scriptedIMAP(t *testing.T, greeting string, answers map[string]string) (port string, seen func() string) {
 	t.Helper()
+	answers = maps.Clone(answers) // the test may change its own
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

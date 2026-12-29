@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -44,6 +45,9 @@ type found struct {
 func (b *imapMailbox) list(ctx context.Context, q query) (listing, error) {
 	folder, err := b.folderName(q.folder)
 	if err != nil {
+		return listing{}, b.srv.fail(ctx, err)
+	}
+	if err := b.allowUnicode(folder); err != nil {
 		return listing{}, b.srv.fail(ctx, err)
 	}
 	data, err := b.examine(folder)
@@ -166,6 +170,24 @@ func (b *imapMailbox) fetch(ctx context.Context, uids []imap.UID, opts *imap.Fet
 		}
 	}
 	return nil
+}
+
+// allowUnicode prepares for a folder name with letters beyond ASCII. The library writes such
+// a name in UTF-8 as soon as the server offers IMAP4rev2, but a server like Dovecot 2.4 takes
+// UTF-8 only after ENABLE and the older notation (modified UTF-7) until then.
+//
+// It is enabled only when needed: from then on the server writes & as it is, while the
+// library still expects and sends the older &-.
+func (b *imapMailbox) allowUnicode(name string) error {
+	if !strings.ContainsFunc(name, func(r rune) bool { return r > unicode.MaxASCII }) || !b.c.Caps().Has(imap.CapIMAP4rev2) {
+		return nil
+	}
+	if strings.Contains(name, "&") {
+		return fmt.Errorf("folder %q: Runnel cannot open a folder with both & and letters like ä on this server (IMAP4rev2); rename the folder", name)
+	}
+	b.conn.allow(folderBudget)
+	_, err := b.c.Enable(imap.CapIMAP4rev2).Wait()
+	return b.tooMuch(err)
 }
 
 // folderName turns the levels of a folder (with /) into the name on the server, which may
