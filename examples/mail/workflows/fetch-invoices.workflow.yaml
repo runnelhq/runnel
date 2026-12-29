@@ -1,0 +1,33 @@
+# Fetches the invoices of a mailbox (S101b2): lists the mails in the inbox with a PDF file
+# and calls process-invoice for each of them. A mail that fails stays in the inbox for the
+# next run and does not stop the others (continueOnEntryError).
+# Needs IMAP_HOST and IMAP_USER in project.yaml, the environment variable IMAP_PASSWORD and
+# a folder INBOX/Done in the mailbox:
+#   runnel run -v examples/mail/workflows/fetch-invoices.workflow.yaml
+kind: Workflow
+apiVersion: runnel/v1
+actions:
+  - id: start
+    type: core.start
+  - id: new
+    type: mail.list
+    with:
+      connection: invoices
+      attachments: "*.pdf"
+  - id: each
+    type: core.run-workflow
+    forEach: "{{ results.new.output }}"
+    continueOnEntryError: true
+    with:
+      workflow: process-invoice
+      params:
+        MAIL: "{{ row.id }}"
+        SUBJECT: "{{ row.subject }}"
+  - id: report
+    type: core.log
+    with:
+      message: "{{ len(results.new.output) }} mails with invoices processed"
+links:
+  - { from: start, to: new }
+  - { from: new, to: each }
+  - { from: each, to: report }

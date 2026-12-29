@@ -17,29 +17,25 @@ import (
 // maxTextLine is the longest line of a quoted-printable part.
 const maxTextLine = 1 << 20
 
-// openMail opens the folder of a mail read-only and returns the mail.
-func (b *imapMailbox) openMail(id string) (mailRef, error) {
-	ref, err := parseMailRef(id)
-	if err != nil {
-		return ref, fmt.Errorf("message: %w", err)
-	}
-	if err := b.allowUnicode(ref.folder); err != nil {
-		return ref, err
-	}
-	data, err := b.examine(ref.folder)
+// openFolder opens the folder of a mail from mail.list.
+func (b *imapMailbox) openFolder(folder string, validity uint32, readOnly bool) (*imap.SelectData, error) {
+	data, err := b.open(folder, readOnly)
 	if refused, ok := errors.AsType[*imap.Error](err); ok {
-		return ref, fmt.Errorf("the folder %q of the mail cannot be opened (the server says: %s)", ref.folder, serverText(refused))
+		return nil, fmt.Errorf("the folder %q of the mail cannot be opened (the server says: %s)", folder, serverText(refused))
 	}
-	if err == nil && data.UIDValidity != ref.validity {
-		err = fmt.Errorf("the server has numbered the mails of folder %q anew; list them again with mail.list", ref.folder)
+	if err == nil && data.UIDValidity != validity {
+		err = fmt.Errorf("the server has numbered the mails of folder %q anew; list them again with mail.list", folder)
 	}
-	return ref, err
+	return data, err
 }
 
 // files implements mailbox.
 func (b *imapMailbox) files(ctx context.Context, id string, inline bool) ([]mailFile, error) {
-	ref, err := b.openMail(id)
+	ref, err := parseMailRef(id)
 	if err != nil {
+		return nil, fmt.Errorf("message: %w", err)
+	}
+	if _, err := b.openFolder(ref.folder, ref.validity, true); err != nil {
 		return nil, b.srv.fail(ctx, err)
 	}
 	w := &partWalker{inline: inline}

@@ -165,7 +165,21 @@ func openIMAP(ctx context.Context, c connection.Resolved) (*imapMailbox, error) 
 		}
 		return nil, srv.failDial(ctx, dctx, box.tooMuch(err))
 	}
+	box.stayWithRev1()
 	return box, nil
+}
+
+// stayWithRev1 lets the library speak IMAP4rev1 with a server that offers IMAP4rev2 as well.
+// The library writes names of folders in UTF-8 as soon as a server offers IMAP4rev2, but one
+// like Dovecot 2.4 takes that only after ENABLE. After it, the library misreads names with &
+// and does not know an answer to a move (VANISHED).
+func (b *imapMailbox) stayWithRev1() {
+	caps := b.c.Caps() // the set the library itself uses, see TestListUnicodeFolder
+	if _, rev1 := caps[imap.CapIMAP4rev1]; !rev1 || !caps.Has(imap.CapIMAP4rev2) {
+		return
+	}
+	delete(caps, imap.CapIMAP4rev2)
+	caps[imap.CapMove], caps[imap.CapUIDPlus] = struct{}{}, struct{}{} // both belong to IMAP4rev2
 }
 
 // signIn starts TLS, waits for the server and signs in.
@@ -239,8 +253,12 @@ func (b *imapMailbox) close() {
 
 // examine opens a folder read-only.
 func (b *imapMailbox) examine(folder string) (*imap.SelectData, error) {
+	return b.open(folder, true)
+}
+
+func (b *imapMailbox) open(folder string, readOnly bool) (*imap.SelectData, error) {
 	b.conn.allow(folderBudget)
-	data, err := b.c.Select(folder, &imap.SelectOptions{ReadOnly: true}).Wait()
+	data, err := b.c.Select(folder, &imap.SelectOptions{ReadOnly: readOnly}).Wait()
 	return data, b.tooMuch(err)
 }
 

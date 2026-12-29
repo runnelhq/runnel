@@ -28,6 +28,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Muster für die Namen (`*.pdf`) und Grenze je Datei (`maxSize`, Standard 25 MB). Mit `ifExists: rename` wird aus einer
   zweiten `Rechnung.pdf` `Rechnung (2).pdf`. Bilder aus dem Text, etwa Logos in Signaturen, kommen nur mit
   `inline: true` dazu.
+- **Mails markieren und verschieben:** `mail.mark` setzt oder entfernt „gelesen“ und die Kennzeichnung, `mail.move`
+  verschiebt Mails in einen vorhandenen Ordner und gibt ihre neuen IDs aus. Fehlt eine der Mails, bleibt alles, wie es
+  ist. Beispiel: `examples/mail/workflows/fetch-invoices.workflow.yaml` speichert PDF-Anhänge und verschiebt die
+  erledigten Mails.
 
 ### Behoben
 

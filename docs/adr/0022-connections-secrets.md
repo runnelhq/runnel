@@ -1442,10 +1442,9 @@ eigener ADR.
   8 MB, Suche 16 MB, je 100 Mails 32 MB). `mail.list` prüft höchstens 100 000 Mails; je Mail zählen höchstens 1 000
   Adressen und Teile und 50 Ebenen. Auch ein Abbruch des Laufs und `timeout`
   trennen die Verbindung.
-- **Ordnernamen mit Umlauten** (S101a2): Die Bibliothek schreibt sie als UTF-8, sobald der Server IMAP4rev2 anbietet;
-  Dovecot 2.4 nimmt das erst nach `ENABLE`. Runnel schaltet deshalb um, aber nur für solche Namen, da die Bibliothek
-  danach `&` falsch liest. Enthält ein Name beides (`Müller & Söhne`), bricht `mail.list` an einem Server mit IMAP4rev2
-  mit einer Meldung ab.
+- **Nur IMAP4rev1** (S101b2): Bietet der Server auch IMAP4rev2 an, bleibt Runnel bei IMAP4rev1. Die Bibliothek schreibt
+  Ordnernamen sonst als UTF-8, was Dovecot 2.4 erst nach `ENABLE` nimmt; danach liest sie `&` falsch und kennt die
+  Antwort auf ein Verschieben (`VANISHED`) nicht. So gehen auch Namen wie `Müller & Söhne`.
 - **Anhänge speichern** (S101b1):
   - Der Inhalt wird als Strom in eine temporäre Datei geschrieben, nie ganz in den Speicher. Ist ein Anhang größer als
     `maxSize` oder beschädigt, trennt Runnel die Verbindung, da der Server sonst erst den Rest schickte.
@@ -1453,9 +1452,13 @@ eigener ADR.
     Dateien läuft vor dem ersten Speichern; bei `rename` gehört das Suchen eines freien Namens und das Ablegen zusammen,
     damit gleichzeitige Aufrufe im selben Prozess einander nicht überschreiben.
   - Angehängte Mails werden unverändert als `.eml` gespeichert.
-- **Verschieben** (S101b2): Kann der Server weder `MOVE` noch `UIDPLUS`, löscht die Bibliothek nach dem Kopieren mit einem
-  einfachen `EXPUNGE`. Das entfernt **alle** zum Löschen markierten Mails des Ordners, auch fremde. Runnel prüft beides
-  vorher und bricht dann mit einer Meldung ab.
+- **Markieren und Verschieben** (S101b2):
+  - Alle Mails müssen noch da sein, bevor die erste geändert wird. Ein fehlender Zielordner ist ein Fehler.
+  - Ohne `MOVE` schickt die Bibliothek Kopieren, Markieren und Löschen in einem Zug: Scheitert das Kopieren, sind die Mails
+    trotzdem gelöscht. Runnel macht die Schritte deshalb selbst, jeden erst nach dem Erfolg des vorigen, und löscht mit
+    `UID EXPUNGE` nur diese Mails.
+  - Kann der Server weder `MOVE` noch `UIDPLUS`, bliebe nur ein einfaches `EXPUNGE`. Das entfernt **alle** zum Löschen
+    markierten Mails des Ordners, auch fremde. Runnel prüft beides vorher und bricht mit einer Meldung ab.
 - **Protokoll:** Der Mitschnitt der Bibliothek (`DebugWriter`) enthält Passwörter und bleibt aus. Betreff und Absender
   stehen höchstens auf Stufe Debug im Log.
 - **Tests:** gegen den Testserver aus der Bibliothek (Linux und Windows) und gegen Dovecot im Container (CI, Linux). Ein

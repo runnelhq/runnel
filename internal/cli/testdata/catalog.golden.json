@@ -1745,6 +1745,127 @@
       ]
     },
     {
+      "type": "mail.mark",
+      "kind": "action",
+      "category": "network",
+      "label": "Mark Mails",
+      "description": "Marks mails from mail.list as read or unread, or with a flag",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string",
+            "description": "Connection of the mailbox (the name of a file \u003cname\u003e.connection.yaml)",
+            "format": "runnel-connection",
+            "examples": [
+              "invoices"
+            ],
+            "x-runnel-connection": [
+              "imap"
+            ]
+          },
+          "messages": {
+            "description": "The mails: the id of one from the output of mail.list, or a list of them, e.g. map(results.new.output, .id)"
+          },
+          "read": {
+            "type": "boolean",
+            "description": "true: mark as read; false: as unread; without it, that stays as it is"
+          },
+          "flagged": {
+            "type": "boolean",
+            "description": "true: set the flag (in Outlook: follow up); false: remove it; without it, that stays as it is"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for all mails, e.g. 1m; the timeout of the action limits all together",
+            "format": "runnel-duration",
+            "default": "10m"
+          }
+        },
+        "required": [
+          "connection",
+          "messages"
+        ],
+        "additionalProperties": false
+      },
+      "example": "connection: invoices\nmessages: \"{{ map(results.new.output, .id) }}\"\nread: true\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output",
+          "type": "integer",
+          "description": "Number of the mails, also of those that had the mark already"
+        }
+      ],
+      "errors": "Fails when a mail is no longer in its folder (moved or deleted since mail.list; checked before the first change), the user may only read the folder, or the connection fails. No mails are not an error.",
+      "limits": [
+        "At most 1,000 mails.",
+        "timeout limits the action (default 10m)."
+      ]
+    },
+    {
+      "type": "mail.move",
+      "kind": "action",
+      "category": "network",
+      "label": "Move Mails",
+      "description": "Moves mails from mail.list to another folder of the mailbox, e.g. when they are done; output: their new ids",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string",
+            "description": "Connection of the mailbox (the name of a file \u003cname\u003e.connection.yaml)",
+            "format": "runnel-connection",
+            "examples": [
+              "invoices"
+            ],
+            "x-runnel-connection": [
+              "imap"
+            ]
+          },
+          "messages": {
+            "description": "The mails: the id of one from the output of mail.list, or a list of them, e.g. map(results.new.output, .id)"
+          },
+          "target": {
+            "type": "string",
+            "description": "Folder of the mailbox to move them to; subfolders with /, e.g. INBOX/Done. It must exist",
+            "examples": [
+              "INBOX/Done"
+            ]
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for all mails, e.g. 1m; the timeout of the action limits all together",
+            "format": "runnel-duration",
+            "default": "10m"
+          }
+        },
+        "required": [
+          "connection",
+          "messages",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "example": "connection: invoices\nmessages: \"{{ map(results.new.output, .id) }}\"\ntarget: INBOX/Done\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output",
+          "type": "list",
+          "description": "New ids of the mails; a mail gets a new one with each move. Without those the server does not name (see the log)"
+        }
+      ],
+      "errors": "Fails when the target folder does not exist (the message names those of the mailbox; none is created), a mail is no longer in its folder (moved or deleted since mail.list; checked before the first move), the connection fails, or the server can move mails only by removing also others marked for deletion (without MOVE and UIDPLUS). No mails are not an error.",
+      "limits": [
+        "At most 1,000 mails.",
+        "timeout limits the action (default 10m).",
+        "There is no action to delete mails: move them to the trash folder."
+      ]
+    },
+    {
       "type": "mail.save-attachments",
       "kind": "action",
       "category": "network",

@@ -1,0 +1,43 @@
+# Processes one mail with an invoice; called by fetch-invoices for each mail. It saves the
+# PDF files, and only then moves the mail to INBOX/Done, so that a mail is never lost: if
+# something fails before that, the next run takes it again. Files saved by the failed run
+# stay; the next one saves them under another name (ifExists: rename).
+kind: Workflow
+apiVersion: runnel/v1
+parameters:
+  - name: MAIL
+    type: string
+    required: true
+    description: The id of the mail from mail.list
+  - name: SUBJECT
+    type: string
+    default: ""
+outputs:
+  - name: FILES
+    type: json
+    value: "{{ results.save.output }}"
+actions:
+  - id: start
+    type: core.start
+  - id: save
+    type: mail.save-attachments
+    with:
+      connection: invoices
+      message: "{{ params.MAIL }}"
+      pattern: "*.pdf"
+      target: out/invoices/
+      ifExists: rename
+  - id: process
+    type: core.log
+    with:
+      message: "Saved from {{ params.SUBJECT }}: {{ join(results.save.output, ', ') }}"
+  - id: done
+    type: mail.move
+    with:
+      connection: invoices
+      messages: "{{ params.MAIL }}"
+      target: INBOX/Done
+links:
+  - { from: start, to: save }
+  - { from: save, to: process }
+  - { from: process, to: done }
