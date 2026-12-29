@@ -28,6 +28,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   andere Werte `params.NAME`. Betroffen ist v1.1.0.
 - **`http.request` mit Connection:** Ein kodierter Schrägstrich in `url` (`projects/gruppe%2Fname`, z. B. bei GitLab)
   bleibt kodiert. Bisher wurde daraus `/`, und die Anfrage ging an eine andere Adresse.
+- **Name einer neuen Datei im Explorer:** Traf der Dateibaum während des Tippens ein, konnten Tastendrücke verloren gehen
+  und die Datei bekam den vorgeschlagenen Namen, z. B. `new-workflow`.
 
 ## v1.1.0 – 2026-12-28
 

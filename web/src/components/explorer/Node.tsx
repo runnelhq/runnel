@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { matches } from "../../shortcuts";
 import { newKinds, projectFile, suffixOf, type Entry, type NewKind } from "../../files";
 import { ChevronIcon, ConnectionIcon, FolderIcon, KindIcon, PauseIcon, PlugIcon } from "../Icons";
@@ -260,7 +260,8 @@ export function NameRow(props: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
+  // Before the page is shown: a key typed right after the row moved must not get lost.
+  useLayoutEffect(() => {
     const input = ref.current;
     input?.focus();
     // Typing goes on after what was typed; otherwise the proposed name is selected.
