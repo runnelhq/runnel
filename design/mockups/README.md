@@ -1,7 +1,7 @@
 # Mockups
 
 Entwürfe für Oberflächen, die vor der Umsetzung freigegeben werden ([Handbuch, Kap. 9](../README.md#9-mockups)).
-Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25, E44, E55 und S129d); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
+Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25, E44, E55, S104c1 und S129d); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
 zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entwurf).
 
 | Mockup | Schritt | Zustände | Status |
@@ -60,6 +60,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`e54-consistency-2.html`](e54-consistency-2.html) | E54 – Editor aus einer Hand, Teil 2: ein Aussehen für die vier Menüs, „Add“ mit Symbol, Symbol der Connection-Dateien, Bedingung eines Links in einer Zeile, ein Fokusring, Fehlermeldungen als „Could not …“ mit ✖, Kontrast von Nebentext (hell) und Statussymbolen (dunkel), Tastatur in Menüs, Baum, Listen und Dialogen ([#881](https://github.com/runnelhq/runnel/issues/881)) | `menus`, `details`, `focus`, `messages`, `contrast`, `keyboard` | freigegeben mit #882; umgesetzt mit E54 (Menüs als `Menu` in `web/src/components/Menu.tsx`) |
 | [`e57b-connection-variable.html`](e57b-connection-variable.html) | E57b – Connection je Environment über eine Variable wählen: Gruppe „Per environment“ in der Liste, darunter je Environment eine Zeile mit Connection und Typ, Probleme an der Zeile ihres Environments, Textfeld für andere Werte mit Weg zurück zur Liste ([#922](https://github.com/runnelhq/runnel/issues/922)) | `choose`, `variable`, `problems`, `text` | freigegeben mit [#924](https://github.com/runnelhq/runnel/pull/924); umgesetzt mit E57b |
 | [`e55-controls.html`](e55-controls.html) | E55 – Baukasten der Bedienelemente (#907): Buttons in zwei Höhen und fünf Arten, Felder, Auswahl mit Suche, Tabelle, Tooltip, ein Aufbau für alle Formulare, kleinste Schrift 11 px; linke Seite und Dichte | `buttons`, `fields`, `data`, `form`, `type`, `layout-a`, `layout-b`, `density` | freigegeben mit PR #946: 11 px als kleinste Schrift, Variante A (`layout-a`), Dichte wie heute; Umsetzung mit #907 nach 1.1.0 |
+| [`s104c1-run-state.html`](s104c1-run-state.html) | S104c1 – Zustand bei Läufen aus dem Editor (ADR 0036): Auswahl „State“ im Run-Dialog mit drei Möglichkeiten, Hinweis neben „Run“ und Zeilen im Log ([#985](https://github.com/runnelhq/runnel/issues/985)) | `read`, `save`, `empty`, `bar` | in Prüfung |
 
 ## Entscheidungen
 
@@ -356,6 +357,7 @@ node design/mockups/screenshots.cjs s56b-mapping canvas,open,run,inner,problems,
 node design/mockups/screenshots.cjs e53-consistency symbols,close,dialogs,wording 1280x1000
 node design/mockups/screenshots.cjs e55-controls buttons,fields,data,form,type,layout-a,layout-b,density 1280x900
 node design/mockups/screenshots.cjs e57b-connection-variable choose,variable,problems,text 1280x800
+node design/mockups/screenshots.cjs s104c1-run-state read,save,empty,bar 1200x720
 ```
 
 Erzeugt je Zustand `…-hell.png` und `…-dunkel.png` (1280 × 800 oder die Größe im dritten Argument, doppelte Auflösung). Voraussetzung: Playwright mit
