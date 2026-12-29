@@ -37,7 +37,7 @@ func (c *call) pages(ctx context.Context, first *url.URL) (action.Result, error)
 			return action.Result{}, err
 		}
 		items = append(items, page...)
-		if next, err = pager.Next(next, ans.Header, body, page); err != nil {
+		if next, err = pager.Next(next, ans.Header, body, len(page)); err != nil {
 			return action.Result{}, err
 		}
 		if next == nil {

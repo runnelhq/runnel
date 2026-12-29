@@ -31,7 +31,7 @@ var client = &http.Client{Transport: http.DefaultTransport}
 // wait it names.
 type RetryAfter struct {
 	MaxRetries *int   `json:"maxRetries" doc:"Most repeats of one request after 429 or 503 with Retry-After; 0: none" schema:"default=3"`
-	MaxWait    string `json:"maxWait" doc:"Longest wait the API may ask for; a longer one fails the action" schema:"format=runnel-duration,default=1m"`
+	MaxWait    string `json:"maxWait" doc:"Longest wait the API may ask for; a longer one is an error" schema:"format=runnel-duration,default=1m"`
 }
 
 const (

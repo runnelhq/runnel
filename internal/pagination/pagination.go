@@ -1,6 +1,6 @@
 // Package pagination reads the pages of a paged HTTP API (S63c): where the items of a
 // page are and how the address of the next page is found. It holds no network code, so
-// that the action http.request and later the transform http.input share it.
+// that the action http.request and the transform http.input share it.
 //
 // Styles:
 //   - link: the header Link with rel="next" (e.g. GitHub)
@@ -15,6 +15,8 @@
 package pagination
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -117,11 +119,20 @@ func (p *Pager) param() string {
 // Pages returns the number of pages read.
 func (p *Pager) Pages() int { return p.pages }
 
-// Items returns the items of a page. The limits of pages and items are checked here.
-func (p *Pager) Items(body any) ([]any, error) {
+// StartPage counts the next page and checks the limit of pages; for callers that read the
+// items of a page themselves instead of with Items.
+func (p *Pager) StartPage() error {
 	p.pages++
 	if p.pages > p.c.MaxPages {
-		return nil, fmt.Errorf("paginate: more than %d pages; raise maxPages if this is intended", p.c.MaxPages)
+		return fmt.Errorf("paginate: more than %d pages; raise maxPages if this is intended", p.c.MaxPages)
+	}
+	return nil
+}
+
+// Items returns the items of a page. The limits of pages and items are checked here.
+func (p *Pager) Items(body any) ([]any, error) {
+	if err := p.StartPage(); err != nil {
+		return nil, err
 	}
 	v := body
 	if p.c.Items != "" {
@@ -152,8 +163,8 @@ func describe(path string) string {
 }
 
 // Next returns the address of the next page after one with the given address, headers,
-// body and items; nil is the end.
-func (p *Pager) Next(current *url.URL, header http.Header, body any, items []any) (*url.URL, error) {
+// body and number of items; nil is the end.
+func (p *Pager) Next(current *url.URL, header http.Header, body any, items int) (*url.URL, error) {
 	var next *url.URL
 	switch p.c.Style {
 	case "link":
@@ -184,17 +195,17 @@ func (p *Pager) Next(current *url.URL, header http.Header, body any, items []any
 		next = p.withParam(current, cursor)
 		// An empty page is not the end while the API names another one, e.g. when it filters
 		// after paging; some name the same cursor again at the end.
-		if len(items) == 0 && next.String() == current.String() {
+		if items == 0 && next.String() == current.String() {
 			return nil, nil
 		}
 	case "page", "offset":
-		if len(items) == 0 || (p.c.Size > 0 && len(items) < p.c.Size) {
+		if items == 0 || (p.c.Size > 0 && items < p.c.Size) {
 			return nil, nil
 		}
 		if p.c.Style == "page" {
 			p.number++
 		} else {
-			p.number += len(items)
+			p.number += items
 		}
 		next = p.withParam(current, strconv.Itoa(p.number))
 	}
@@ -261,16 +272,17 @@ func splitLinks(h string) []string {
 }
 
 // Lookup follows a path of names separated by dots in a JSON value. A name may itself
-// contain dots (e.g. @odata.nextLink): the longest name present is taken first.
+// contain dots (e.g. @odata.nextLink): the longest name present is taken first. A
+// json.RawMessage is read only as far as the path needs it.
 func Lookup(v any, path string) (any, bool) {
 	for path != "" {
-		m, ok := v.(map[string]any)
-		if !ok {
+		member := object(v)
+		if member == nil {
 			return nil, false
 		}
 		found := false
 		for end := len(path); end > 0; end = strings.LastIndex(path[:end], ".") {
-			if x, ok := m[path[:end]]; ok {
+			if x, ok := member(path[:end]); ok {
 				v, path, found = x, strings.TrimPrefix(path[end:], "."), true
 				break
 			}
@@ -282,11 +294,37 @@ func Lookup(v any, path string) (any, bool) {
 	return v, true
 }
 
+// object returns the access to the members of an object; nil for other values.
+func object(v any) func(name string) (any, bool) {
+	raw, isRaw := v.(json.RawMessage)
+	if isRaw {
+		var m map[string]json.RawMessage
+		if json.Unmarshal(raw, &m) != nil || m == nil {
+			return nil
+		}
+		v = m
+	}
+	switch m := v.(type) {
+	case map[string]any:
+		return func(name string) (any, bool) { x, ok := m[name]; return x, ok }
+	case map[string]json.RawMessage:
+		return func(name string) (any, bool) { x, ok := m[name]; return x, ok }
+	}
+	return nil
+}
+
 // text returns a value of the body as text: empty for missing, null and "".
 func text(body any, path string) string {
 	v, ok := Lookup(body, path)
 	if !ok || v == nil {
 		return ""
+	}
+	if raw, ok := v.(json.RawMessage); ok {
+		dec := json.NewDecoder(bytes.NewReader(raw))
+		dec.UseNumber()
+		if dec.Decode(&v) != nil || v == nil {
+			return ""
+		}
 	}
 	switch v := v.(type) {
 	case string:

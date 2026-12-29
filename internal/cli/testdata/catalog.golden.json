@@ -1378,7 +1378,7 @@
               },
               "maxWait": {
                 "type": "string",
-                "description": "Longest wait the API may ask for; a longer one fails the action",
+                "description": "Longest wait the API may ask for; a longer one is an error",
                 "format": "runnel-duration",
                 "default": "1m"
               }
@@ -4968,6 +4968,247 @@
       "errors": "Stops the pipeline when the folder does not exist or cannot be read."
     },
     {
+      "type": "http.input",
+      "kind": "transform",
+      "category": "input",
+      "label": "HTTP Input",
+      "description": "Reads the objects of a REST API as records, also page by page",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "description": "HTTP method; POST for APIs that take a search in the body",
+            "enum": [
+              "GET",
+              "POST"
+            ],
+            "default": "GET"
+          },
+          "connection": {
+            "type": "string",
+            "description": "Connection of the API (the name of a file \u003cname\u003e.connection.yaml) with base address and sign-in: http, or m365 for Microsoft Graph; empty: url is a full address",
+            "format": "runnel-connection",
+            "examples": [
+              "shop-api"
+            ],
+            "x-runnel-connection": [
+              "http",
+              "m365"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "description": "Address with http:// or https://, e.g. https://api.example.com/orders; with connection relative to its baseUrl, e.g. orders; with an m365 connection only relative to Microsoft Graph",
+            "examples": [
+              "https://api.example.com/orders"
+            ]
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters, added to the address with encoding, e.g. status: open; may use ${…}",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "headers": {
+            "type": "object",
+            "description": "Headers of the request, e.g. Accept; tokens belong into a connection, never into the file",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "body": {
+            "description": "Body with POST: a text is sent as text, other values (maps, lists, numbers) as JSON; the same for every page",
+            "x-runnel-only": {
+              "method": [
+                "POST"
+              ]
+            }
+          },
+          "records": {
+            "type": "string",
+            "description": "Path to the list of records inside the answer, with dots, e.g. data.items; empty: the answer itself",
+            "examples": [
+              "data.items"
+            ]
+          },
+          "fields": {
+            "type": "array",
+            "description": "Fields to read, with path and type; empty: all keys of the objects as they are",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name of the field",
+                  "format": "runnel-new-field",
+                  "examples": [
+                    "amount"
+                  ]
+                },
+                "from": {
+                  "type": "string",
+                  "description": "Where the value is in the object, with dots for nested objects, e.g. address.city; empty: the key of the same name"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Type of the value; empty: as in the file (numbers, text, true/false, lists and objects)",
+                  "enum": [
+                    "string",
+                    "int",
+                    "decimal",
+                    "float",
+                    "bool",
+                    "date",
+                    "datetime",
+                    "json"
+                  ]
+                },
+                "format": {
+                  "type": "string",
+                  "description": "For values given as text: number pattern like #.##0,00 or date pattern like dd.MM.yyyy",
+                  "examples": [
+                    "dd.MM.yyyy"
+                  ]
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "paginate": {
+            "type": "object",
+            "description": "Reading all pages of a paged API; without it, only one answer is read",
+            "properties": {
+              "style": {
+                "type": "string",
+                "description": "How the next page is found: link (header Link rel=next), url (address in the body), cursor (value in the body as query parameter), page (page number) or offset (records read so far)",
+                "enum": [
+                  "link",
+                  "url",
+                  "cursor",
+                  "page",
+                  "offset"
+                ]
+              },
+              "next": {
+                "type": "string",
+                "description": "Path in the body to the address of the next page (url) or to the cursor (cursor), e.g. @odata.nextLink or meta.next_cursor",
+                "examples": [
+                  "meta.next_cursor"
+                ],
+                "x-runnel-only": {
+                  "style": [
+                    "url",
+                    "cursor"
+                  ]
+                }
+              },
+              "param": {
+                "type": "string",
+                "description": "Query parameter for the cursor, page number or offset; empty: cursor, page or offset",
+                "examples": [
+                  "starting_after"
+                ],
+                "x-runnel-only": {
+                  "style": [
+                    "cursor",
+                    "page",
+                    "offset"
+                  ]
+                }
+              },
+              "start": {
+                "type": "integer",
+                "description": "First page number (page) or offset (offset); empty: 1 for page, 0 for offset",
+                "x-runnel-only": {
+                  "style": [
+                    "page",
+                    "offset"
+                  ]
+                }
+              },
+              "size": {
+                "type": "integer",
+                "description": "Records per page; with page and offset, a shorter page is the last one; with sizeParam it is also sent",
+                "examples": [
+                  100
+                ]
+              },
+              "sizeParam": {
+                "type": "string",
+                "description": "Query parameter for the page size, e.g. per_page or limit",
+                "examples": [
+                  "per_page"
+                ]
+              },
+              "maxPages": {
+                "type": "integer",
+                "description": "Most pages to read; more stop the pipeline",
+                "default": 10000
+              }
+            },
+            "required": [
+              "style"
+            ],
+            "additionalProperties": false
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for one request and its answer (with paginate: per page), e.g. 30s or 5m",
+            "format": "runnel-duration",
+            "default": "60s"
+          },
+          "maxSize": {
+            "type": "string",
+            "description": "Largest answer to read, e.g. 10MB or 500KB; with paginate per page",
+            "default": "10MB"
+          },
+          "retryAfter": {
+            "type": "object",
+            "description": "Asking again when the API answers 429 or 503 with Retry-After (wait in seconds or a date); on by default",
+            "properties": {
+              "maxRetries": {
+                "type": "integer",
+                "description": "Most repeats of one request after 429 or 503 with Retry-After; 0: none",
+                "default": 3
+              },
+              "maxWait": {
+                "type": "string",
+                "description": "Longest wait the API may ask for; a longer one is an error",
+                "format": "runnel-duration",
+                "default": "1m"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "example": "connection: shop-api\nurl: orders\nquery:\n  status: open\nrecords: data\npaginate:\n  style: cursor\n  next: meta.next_cursor\nfields:\n  - { name: id, type: int }\n  - { name: customer, from: customer.id }\n",
+      "recordErrors": true,
+      "detectFields": true,
+      "external": true,
+      "outputs": [
+        {
+          "name": "\u003cfields[].name\u003e",
+          "type": "any",
+          "description": "The value at from with the type of the field; without fields, every key with its value (whole numbers int, others decimal, objects and lists json)"
+        }
+      ],
+      "records": "Creates one record per object and passes it to all data links, page after page in the order of the API; it has no incoming links.",
+      "errors": "A value that does not fit its type goes to the error link with its record; without one, the pipeline stops. Stops the pipeline when the API answers with status 400 or above, does not answer within timeout, asks to wait longer than retryAfter.maxWait or sends no JSON, when an answer is larger than maxSize or has no list at records, and when paginate exceeds maxPages, leads to another host or gets the same page twice in a row. Records of earlier pages have been passed on by then; write them with db.upsert, so that a repeated run does no harm.",
+      "limits": [
+        "timeout limits each request (default 60s), maxSize each answer (default 10MB); with paginate per page.",
+        "After 429 or 503 with Retry-After, the request is repeated at most retryAfter.maxRetries times (default 3), waiting at most retryAfter.maxWait (default 1m).",
+        "paginate reads at most maxPages pages (default 10,000), all on the host of the first page; one page is held in memory."
+      ]
+    },
+    {
       "type": "http.response",
       "kind": "transform",
       "category": "output",
@@ -5579,7 +5820,7 @@
         "properties": {
           "baseUrl": {
             "type": "string",
-            "description": "Base address of the API; url of http.request is relative to it, e.g. orders?status=open",
+            "description": "Base address of the API; url of http.request and http.input is relative to it, e.g. orders?status=open",
             "examples": [
               "https://api.example.com/v1/"
             ],
@@ -5743,7 +5984,7 @@
     {
       "type": "m365",
       "label": "Microsoft 365",
-      "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request, mails for mail.send",
+      "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request and http.input, mails for mail.send",
       "category": "network",
       "icon": "server",
       "group": "web",
@@ -5776,7 +6017,7 @@
           },
           "site": {
             "type": "string",
-            "description": "SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host; transfer actions need site or user, http.request neither",
+            "description": "SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host; transfer actions need site or user, http.request and http.input neither",
             "examples": [
               "contoso.sharepoint.com/sites/finance"
             ],
@@ -5834,7 +6075,7 @@
         "additionalProperties": false
       },
       "example": "# sharepoint.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Document library of the finance site\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n  clientSecret: ${secret:m365-client-secret}\n  site: contoso.sharepoint.com/sites/finance\n  library: Documents\n",
-      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request is a full address, when mail.send has no sender or the application may not send from its mailbox (Mail.Send), and when Microsoft Graph does not answer within timeout.",
+      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request or http.input is a full address, when mail.send has no sender or the application may not send from its mailbox (Mail.Send), and when Microsoft Graph does not answer within timeout.",
       "test": "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder. Nothing is written and no mail is sent, so the permission to send mails (Mail.Send) is not checked."
     },
     {

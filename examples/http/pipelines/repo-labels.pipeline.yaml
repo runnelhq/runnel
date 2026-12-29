@@ -1,0 +1,37 @@
+# Reads the labels of a repository from the GitHub API as records, page by page
+# (http.input, S108a), and writes those with a description to out/labels.csv. GitHub
+# names the next page in the header Link; only one page is in memory.
+#   runnel run examples/http/pipelines/repo-labels.pipeline.yaml
+#   runnel run --param REPO=cli/cli examples/http/pipelines/repo-labels.pipeline.yaml
+# The test tests/repo-labels.test.yaml runs it with records from the file, without the API.
+kind: Pipeline
+apiVersion: runnel/v1
+parameters:
+  - name: REPO
+    description: Repository as owner/name
+    default: golangci/golangci-lint
+transforms:
+  - id: labels
+    type: http.input
+    with:
+      connection: github
+      url: repos/${REPO}/labels
+      paginate:
+        style: link
+        size: 100
+        sizeParam: per_page
+      fields:
+        - { name: name, type: string }
+        - { name: color, type: string }
+        - { name: description, type: string }
+  - id: described
+    type: core.filter
+    with:
+      condition: "{{ record.description != nil && record.description != '' }}"
+  - id: write
+    type: csv.output
+    with:
+      path: out/labels.csv
+links:
+  - { from: labels, to: described }
+  - { from: described, to: write }

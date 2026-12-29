@@ -77,7 +77,7 @@ Für Hops `Number` gibt es `float`, für `BigNumber` gibt es `decimal`, für `Ti
 | Simple mapping | `core.run-pipeline` | Pipeline mit `core.from-result` und `core.to-result` (seit 1.1) |
 | Pipeline executor | `core.pipeline-executor` | je Datensatz oder Gruppe (`groupBy`), seit 1.1 |
 | Workflow executor | `core.workflow-executor` | je Datensatz oder Gruppe (`groupBy`), seit 1.1 |
-| REST client | `http.request` (Action) | Als Transform je Datensatz noch nicht vorhanden |
+| REST client | `http.input` | liest Datensätze aus einer API, auch seitenweise; je Datensatz noch nicht vorhanden. In Workflows `http.request` |
 
 Noch ohne Entsprechung, teils im [Backlog](ROADMAP.md#backlog):
 

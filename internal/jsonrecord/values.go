@@ -1,7 +1,9 @@
-package json
+// Package jsonrecord reads the objects of a JSON text as records and brings their values
+// into the types of the configured fields; the transforms json.input and http.input
+// share it, so that a file and an API give the same records.
+package jsonrecord
 
 import (
-	"bufio"
 	stdjson "encoding/json"
 	"errors"
 	"fmt"
@@ -12,27 +14,6 @@ import (
 
 	"github.com/runnelhq/runnel/internal/record"
 )
-
-// field is a field of json.input (fields:): its name in the record, where it comes from
-// in the JSON object, and its type.
-type field struct {
-	Name string `json:"name" doc:"Name of the field" schema:"required,format=runnel-new-field,example=amount"`
-	// From is a path into nested objects, e.g. address.city.
-	From   string `json:"from" doc:"Where the value is in the object, with dots for nested objects, e.g. address.city; empty: the key of the same name"`
-	Type   string `json:"type" doc:"Type of the value; empty: as in the file (numbers, text, true/false, lists and objects)" schema:"enum=string|int|decimal|float|bool|date|datetime|json"`
-	Format string `json:"format" doc:"For values given as text: number pattern like #.##0,00 or date pattern like dd.MM.yyyy" schema:"example=dd.MM.yyyy"`
-}
-
-// readObject reads the next value of dec as a record: an object keeps the order of its
-// keys; any other value becomes the field "value". Numbers become int or, with a
-// fraction, an exact decimal; nested objects and lists stay as they are.
-func readObject(dec *stdjson.Decoder) (record.Record, error) {
-	tok, err := dec.Token()
-	if err != nil {
-		return record.Record{}, err
-	}
-	return objectFrom(dec, tok)
-}
 
 // maxDepth limits how deep objects and lists are nested, as encoding/json does.
 const maxDepth = 10000
@@ -81,7 +62,7 @@ func rest(dec *stdjson.Decoder, tok stdjson.Token, depth int) (any, error) {
 			}
 			key, _ := k.(string) // the decoder only accepts texts as keys
 			if _, twice := m[key]; twice {
-				return nil, stopError{fmt.Errorf("the key %q appears twice in an object", key)}
+				return nil, StopError{Err: fmt.Errorf("the key %q appears twice in an object", key)}
 			}
 			if m[key], err = next(dec, depth+1); err != nil {
 				return nil, err
@@ -97,9 +78,9 @@ func rest(dec *stdjson.Decoder, tok stdjson.Token, depth int) (any, error) {
 	return v, nil
 }
 
-// skip reads over the next value of dec without keeping it (records: on the way to the
+// Skip reads over the next value of dec without keeping it (records: on the way to the
 // array), token by token like next.
-func skip(dec *stdjson.Decoder) error {
+func Skip(dec *stdjson.Decoder) error {
 	for depth := 0; ; {
 		tok, err := dec.Token()
 		if err != nil {
@@ -120,6 +101,83 @@ func skip(dec *stdjson.Decoder) error {
 		}
 	}
 }
+
+// ReadObject reads the next value of dec as a record: an object keeps the order of its
+// keys; any other value becomes the field "value". Numbers become int or, with a
+// fraction, an exact decimal; nested objects and lists stay as they are.
+func ReadObject(dec *stdjson.Decoder) (record.Record, error) {
+	tok, err := dec.Token()
+	if err != nil {
+		return record.Record{}, err
+	}
+	return objectFrom(dec, tok)
+}
+
+// ReadValue reads the value whose first token tok was read already: the entries of an
+// array or one record, and passes each record to call.
+func ReadValue(dec *stdjson.Decoder, tok stdjson.Token, call func(record.Record) error) error {
+	if d, ok := tok.(stdjson.Delim); !ok || d != '[' {
+		r, err := objectFrom(dec, tok)
+		if err != nil {
+			return err
+		}
+		return call(r)
+	}
+	for dec.More() {
+		r, err := ReadObject(dec)
+		if err != nil {
+			return err
+		}
+		if err := call(r); err != nil {
+			return err
+		}
+	}
+	_, err := dec.Token()
+	return err
+}
+
+// objectFrom reads a record whose first token was read already: an object keeps the
+// order of its keys; any other value becomes the field "value".
+func objectFrom(dec *stdjson.Decoder, tok stdjson.Token) (record.Record, error) {
+	if d, ok := tok.(stdjson.Delim); ok && d == '{' {
+		var fields []record.Field
+		seen := map[string]bool{}
+		for dec.More() {
+			k, err := dec.Token()
+			if err != nil {
+				return record.Record{}, err
+			}
+			key, _ := k.(string) // the decoder only accepts texts as keys
+			v, err := next(dec, 1)
+			if _, stop := errors.AsType[StopError](err); stop {
+				return record.Record{}, err // a key twice in a nested object
+			}
+			if err != nil {
+				return record.Record{}, fmt.Errorf("key %q: %w", key, err)
+			}
+			if seen[key] {
+				return record.Record{}, StopError{Err: fmt.Errorf("the key %q appears twice in an object", key)}
+			}
+			seen[key] = true
+			fields = append(fields, record.Field{Name: key, Value: v})
+		}
+		if _, err := dec.Token(); err != nil {
+			return record.Record{}, err
+		}
+		return record.FromFields(fields), nil
+	}
+	v, err := rest(dec, tok, 0)
+	if err != nil {
+		return record.Record{}, err
+	}
+	return record.New(record.Field{Name: "value", Value: v}), nil
+}
+
+// StopError is an error in the text that does not concern its syntax, e.g. a key given
+// twice; its message is passed on as it is.
+type StopError struct{ Err error }
+
+func (e StopError) Error() string { return e.Err.Error() }
 
 // value converts a scalar token of the decoder (with json.Number) into a record value.
 func value(v any) (any, error) {
@@ -156,34 +214,15 @@ func lookup(r record.Record, path string) (any, bool) {
 	return v, ok
 }
 
-// position returns line and column (both from 1, the column in characters) of a byte
-// offset in a text, read as a stream.
-func position(text io.Reader, offset int64) (line, col int) {
-	br := bufio.NewReader(text)
-	line, col = 1, 1
-	for range offset {
-		b, err := br.ReadByte()
-		if err != nil {
-			break
-		}
-		switch {
-		case b == '\n':
-			line, col = line+1, 1
-		case b&0xC0 != 0x80: // not a continuation byte of UTF-8: a new character
-			col++
-		}
-	}
-	return line, col
-}
-
-// syntaxMessage turns errors of the JSON decoder into a sentence without Go types.
-func syntaxMessage(err error) string {
+// SyntaxMessage turns errors of the JSON decoder into a sentence without Go types; what is
+// the text that was read: file or answer.
+func SyntaxMessage(err error, what string) string {
 	var se *stdjson.SyntaxError
 	switch {
 	case errors.As(err, &se):
 		return se.Error()
 	case errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, io.EOF):
-		return "the file ends in the middle of a value"
+		return "the " + what + " ends in the middle of a value"
 	}
 	if ue, ok := errors.AsType[*stdjson.UnmarshalTypeError](err); ok {
 		return "unexpected " + ue.Value
