@@ -204,7 +204,7 @@ func (b *imapMailbox) signIn(ctx context.Context, secret string) error {
 	default:
 		b.c = imapclient.New(b.conn, opts)
 	}
-	if err := b.c.WaitGreeting(); err != nil {
+	if err := waitGreeting(b.c.WaitGreeting); err != nil {
 		return err
 	}
 	if b.c.State() != imap.ConnStateNotAuthenticated {
@@ -277,6 +277,20 @@ func (s *imapServer) failDial(ctx, dctx context.Context, err error) error {
 		return fmt.Errorf("connection %s: no answer from %s within %s", s.name, s.addr, s.timeout)
 	}
 	return s.fail(ctx, err)
+}
+
+// waitGreeting returns why the server refused the connection. When the server closes it at once,
+// the library knows both the refusal and the end of the connection and returns one of them by
+// chance, so it is asked again.
+func waitGreeting(wait func() error) error {
+	err := wait()
+	for range 50 {
+		if _, refused := errors.AsType[*imap.Error](err); err == nil || refused {
+			break
+		}
+		err = wait()
+	}
+	return err
 }
 
 // fail names the connection in an error; a cancelled or timed out run returns its own error.

@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emersion/go-imap/v2/imapclient"
+
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
 )
@@ -236,4 +238,27 @@ func TestHeaderText(t *testing.T) {
 			t.Errorf("%.40q: %.40q", in, got)
 		}
 	}
+}
+
+// A server that refuses with a reason and closes the connection at once: the reason counts,
+// not the end of the connection.
+func TestIMAPGreetingReason(t *testing.T) {
+	port, _ := scriptedIMAP(t, "* BYE too many connections", nil)
+	conn, err := net.Dial("tcp", "127.0.0.1:"+port)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := imapclient.New(conn, nil)
+	defer func() { _ = c.Close() }()
+	<-c.Closed()
+	other := 0
+	for range 100 {
+		if err := c.WaitGreeting(); !strings.Contains(err.Error(), "too many") {
+			other++
+		}
+		if err := waitGreeting(c.WaitGreeting); err == nil || !strings.Contains(err.Error(), "too many connections") {
+			t.Fatalf("%v", err)
+		}
+	}
+	t.Logf("the library named another reason %d times of 100", other)
 }
