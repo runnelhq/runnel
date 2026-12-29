@@ -5,16 +5,18 @@ export interface Option {
   /** Behind the label, e.g. the folder and the type of a connection. */
   hint?: string;
   disabled?: boolean;
+  /** Heading above the first entry of the group, e.g. Workflows; the entries of a group are together. */
+  group?: string;
 }
 
 /** From this many entries on, the list has a search (mockup E55). */
 export const searchFrom = 8;
 
-/** The entries whose label or hint contains every word of the search. */
+/** The entries whose label, hint or group contain every word of the search. */
 export function matching(options: Option[], query: string): Option[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return options.filter((o) => {
-    const text = `${o.label} ${o.hint ?? ""}`.toLowerCase();
+    const text = `${o.label} ${o.hint ?? ""} ${o.group ?? ""}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }

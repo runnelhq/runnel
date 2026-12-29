@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { openFile, secretsOverviewEvent, takeSecretsRequest, type SecretInfo, type SecretsInfo } from "../reference";
 import { ChevronIcon, ChevronUpIcon, CopyIcon } from "./Icons";
-import { advice, ago, serviceHint, signClass, signOf, smallButton, stateOf, useSecretActions } from "./SecretField";
+import { advice, ago, serviceHint, signClass, signOf, stateOf, useSecretActions } from "./SecretField";
+import { Button, IconButton, TextButton } from "./ui/Button";
+import { Views } from "./ui/Views";
 
 /**
  * All secrets of the project in the form of project.yaml (mockup S39f, state "overview"):
@@ -45,28 +47,30 @@ export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () =>
   const readOnly = info.local?.readOnly;
   const cols = envs.length + 2;
 
-  const chip = (f: Filter, label: string, n: number, sign?: "missing" | "plain") => (
-    <button
-      type="button"
-      aria-pressed={filter === f}
-      onClick={() => setFilter(f)}
-      className={
-        "inline-flex h-6 cursor-pointer items-center gap-1.25 rounded-full border bg-background px-2.25 text-2xs " +
-        (filter === f ? "border-primary text-foreground shadow-[0_0_0_1px_var(--primary)]" : "border-border text-muted-foreground")
-      }
-    >
-      {sign && <span className={"font-bold " + signClass[sign]}>⚠</span>}
-      {label} {n}
-    </button>
-  );
+  const entry = (value: Filter, label: string, n: number, sign?: "missing" | "plain") => ({
+    value,
+    label: `${label} ${n}`,
+    icon: sign && (
+      <span aria-hidden="true" className={"font-bold " + signClass[sign]}>
+        ⚠
+      </span>
+    ),
+  });
 
   return (
     <div ref={top} className="mb-3 scroll-mt-3 px-4" data-testid="secrets-overview">
-      <div className="mb-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Filter secrets">
-        {chip("all", "All", info.secrets.length)}
-        {chip("missing", "Missing", missing.length, "missing")}
-        {chip("plain", "Plain text", plain.length, "plain")}
-        {chip("unused", "Not used", unused.length)}
+      <div className="mb-2.5">
+        <Views
+          label="Filter secrets"
+          value={filter}
+          options={[
+            entry("all", "All", info.secrets.length),
+            entry("missing", "Missing", missing.length, "missing"),
+            entry("plain", "Plain text", plain.length, "plain"),
+            entry("unused", "Not used", unused.length),
+          ]}
+          onChange={setFilter}
+        />
       </div>
       <table className="w-full border-collapse text-xs" aria-label="Secrets of the project">
         <thead>
@@ -75,7 +79,7 @@ export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () =>
             {envs.map((e) => (
               <th key={e} className={th}>
                 {e || "project"}
-                <small className="block font-mono text-[10px] font-normal tracking-normal normal-case">
+                <small className="block font-mono text-2xs font-normal tracking-normal normal-case">
                   {storeOf(e) === "local" ? "local · this computer" : (storeOf(e) ?? "")}
                 </small>
               </th>
@@ -94,7 +98,7 @@ export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () =>
                   <td className={td + " font-mono font-medium" + (isOpen ? " border-b-0" : "")}>
                     {s.store ? `${s.store}/` : ""}
                     {s.name}
-                    <small className="mt-px block font-sans text-[10px] font-normal text-muted-foreground">{n === 1 ? "1 use" : `${n} uses`}</small>
+                    <small className="mt-px block font-sans text-2xs font-normal text-muted-foreground">{n === 1 ? "1 use" : `${n} uses`}</small>
                   </td>
                   {envs.map((e) => {
                     const st = s.environments[e];
@@ -109,9 +113,9 @@ export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () =>
                     );
                   })}
                   <td className={td + " w-7.5 text-right text-muted-foreground" + (isOpen ? " border-b-0" : "")}>
-                    <button type="button" aria-expanded={isOpen} aria-label={`Details of ${s.name}`} className="cursor-pointer border-0 bg-transparent p-0 text-muted-foreground">
+                    <IconButton size={20} aria-expanded={isOpen} label={`Details of ${s.name}`}>
                       {isOpen ? <ChevronUpIcon width={13} height={13} /> : <ChevronIcon open width={13} height={13} />}
-                    </button>
+                    </IconButton>
                   </td>
                 </tr>
                 {isOpen && (
@@ -121,9 +125,9 @@ export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () =>
                         <li className="mr-2.5 inline text-muted-foreground">Used in</li>
                         {s.uses.map((u) => (
                           <li key={`${u.file}:${u.line}:${u.column}`} className="mr-2.5 inline">
-                            <button type="button" onClick={() => openFile(u.file)} className="cursor-pointer border-0 bg-transparent p-0 font-mono text-[10px] text-primary underline underline-offset-2">
+                            <TextButton mono onClick={() => openFile(u.file)}>
                               {u.file}:{u.line}
-                            </button>
+                            </TextButton>
                           </li>
                         ))}
                       </ul>
@@ -138,7 +142,7 @@ export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () =>
                               <div className="mb-0.75 flex items-center gap-1.5 font-semibold">
                                 <span className={"font-bold " + signClass[x]}>{signOf(x)}</span>
                                 {e || "project"}
-                                <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground">{st.store}</span>
+                                <span className="ml-auto font-mono text-2xs font-normal text-muted-foreground">{st.store}</span>
                               </div>
                               <p className="m-0 mb-1.5 leading-[1.45] text-muted-foreground">{a.text}</p>
                               {a.buttons && <div className="flex flex-wrap gap-1.5">{a.buttons}</div>}
@@ -157,23 +161,16 @@ export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () =>
               <tr key={`unused/${v.name}`} data-secret={v.name} className="text-muted-foreground">
                 <td className={td + " font-mono font-medium"}>
                   {v.name}
-                  <small className="mt-px block font-sans text-[10px] font-normal">not used</small>
+                  <small className="mt-px block font-sans text-2xs font-normal">not used</small>
                 </td>
                 {envs.map((e) => (
                   <td key={e} className={td + " text-2xs whitespace-nowrap"}>
                     {localEnvs.includes(e) || (localEnvs.length === 0 && e === envs[envs.length - 1]) ? (
                       <>
                         <span className="font-bold text-success">●</span> set{" "}
-                        <span title={`changed ${ago(v.updated)}`}>
-                          <button
-                            type="button"
-                            disabled={!!readOnly}
-                            onClick={() => actions.remove(v.name, [])}
-                            className={smallButton + " ml-1.5 text-destructive"}
-                          >
-                            Delete value
-                          </button>
-                        </span>
+                        <Button small kind="danger" className="ml-1.5" blocked={!!readOnly} tooltip={readOnly ? "Setting secrets is off for this server" : `changed ${ago(v.updated)}`} onClick={() => actions.remove(v.name, [])}>
+                          Delete value
+                        </Button>
                       </>
                     ) : (
                       "–"
@@ -192,13 +189,13 @@ export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () =>
           )}
         </tbody>
       </table>
-      <p className="mt-2 mb-0 text-[10px] leading-[1.6] text-muted-foreground">
+      <p className="mt-2 mb-0 text-2xs leading-[1.6] text-muted-foreground">
         <span className="font-bold text-success">●</span> set · <span className="font-bold text-warning">⚠</span> used, but missing – runs with this environment do not start ·{" "}
-        <span className="font-bold text-destructive">⚠</span> plain text in the project (inline) · – not used there. Values are never shown; “not used” lists values in the local
+        <span className="font-bold text-status-failed">⚠</span> plain text in the project (inline) · – not used there. Values are never shown; “not used” lists values in the local
         store that no file names any more.
       </p>
       <div className="mt-2.5 flex items-start gap-2 rounded-md bg-muted px-2.5 py-2 text-2xs leading-normal text-muted-foreground">
-        <span className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-current text-[10px] font-bold">i</span>
+        <span className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-current text-2xs font-bold">i</span>
         <div>
           {info.local?.store === "service" ? (
             <b className="font-semibold text-foreground">{serviceHint(info)}</b>
@@ -230,7 +227,7 @@ export function SecretsBadges(props: { info: SecretsInfo | null }) {
   return (
     <span className="ml-auto inline-flex gap-1.5 font-normal">
       {missing > 0 && <span className="inline-flex h-5 items-center rounded-full bg-warning-soft px-2 text-2xs font-semibold text-warning">⚠ {missing} missing</span>}
-      {plain.length > 0 && <span className="inline-flex h-5 items-center rounded-full bg-danger-soft px-2 text-2xs font-semibold text-destructive">⚠ {plain.map((e) => e || "project").join(", ")}: plain text</span>}
+      {plain.length > 0 && <span className="inline-flex h-5 items-center rounded-full bg-danger-soft px-2 text-2xs font-semibold text-status-failed">⚠ {plain.map((e) => e || "project").join(", ")}: plain text</span>}
     </span>
   );
 }
@@ -241,29 +238,28 @@ export function SecretsReadOnly(props: { info: SecretsInfo | null }) {
   if (!readOnly) return null;
   return (
     <div role="note" data-testid="secrets-read-only" className="mx-4 mb-3 flex items-start gap-2.5 rounded-md border border-border bg-muted px-3 py-2.5 text-xs leading-normal">
-      <span className="mt-px grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-muted-foreground text-[10px] font-bold text-muted-foreground">i</span>
+      <span className="mt-px grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-muted-foreground text-2xs font-bold text-muted-foreground">i</span>
       <div>
         <div className="font-semibold">Setting secrets is off for this server</div>
         <div className="mt-0.5 text-2xs text-muted-foreground">
           {readOnly === "service" ? "Runnel runs as the Windows service, whose store only an administrator sets." : `Reason: ${readOnly}.`} The editor only shows names and
-          states. Set values in a console: <code className="font-mono text-[10px]">runnel secret set NAME{readOnly === "service" ? " --service" : ""}</code>
+          states. Set values in a console: <code className="font-mono text-2xs">runnel secret set NAME{readOnly === "service" ? " --service" : ""}</code>
         </div>
       </div>
     </div>
   );
 }
 
-const th = "border-b border-border px-2 pt-1 pb-1.25 text-left align-bottom text-[10px] font-semibold tracking-[.05em] whitespace-nowrap text-muted-foreground uppercase";
+const th = "border-b border-border px-2 pt-1 pb-1.25 text-left align-bottom text-2xs font-semibold tracking-[.05em] whitespace-nowrap text-muted-foreground uppercase";
 const td = "border-b border-border px-2 py-1.75 align-top";
 
 function Command(props: { text: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <code className="rounded-sm border border-border bg-background px-1.5 py-px font-mono text-[10px] text-foreground">{props.text}</code>
-      <button type="button" aria-label={`Copy ${props.text}`} onClick={() => void navigator.clipboard?.writeText(props.text)} className={smallButton}>
-        <CopyIcon width={12} height={12} />
+      <code className="rounded-sm border border-border bg-background px-1.5 py-px font-mono text-2xs text-foreground">{props.text}</code>
+      <Button small aria-label={`Copy ${props.text}`} icon={<CopyIcon width={12} height={12} />} onClick={() => void navigator.clipboard?.writeText(props.text)}>
         Copy
-      </button>
+      </Button>
     </span>
   );
 }

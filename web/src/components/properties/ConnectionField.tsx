@@ -10,11 +10,14 @@ import {
   type EnvironmentConnection,
 } from "../../connectionValue";
 import type { ExprContext } from "../../expressions";
-import { blockFile, blockLabel, useProjectFiles } from "../../files";
+import { blockFile, folderHint, folderOf, useProjectFiles } from "../../files";
 import { requestHelp } from "../../help";
 import { openFile, useConnections, useVariables } from "../../reference";
 import type { Problem } from "../../workflow";
-import { Field, inputClass } from "./controls";
+import { HelpIcon } from "../Icons";
+import { IconButton, TextButton } from "../ui/Button";
+import { Select } from "../ui/Select";
+import { Field } from "./controls";
 import { ExpressionField } from "./ExpressionField";
 
 /** The entry of the list that turns the field into a text field. */
@@ -86,15 +89,9 @@ export function ConnectionField(props: {
     help: warnings.length > 0 ? undefined : help,
     problems: errors,
     labelEnd: helpType && (
-      <button
-        type="button"
-        aria-label={`Help for ${helpLabel}`}
-        title={`Help for the connection type ${helpLabel}`}
-        onClick={() => requestHelp(helpType, "connection", true)}
-        className="grid size-4 cursor-pointer place-items-center self-center rounded-full border border-border bg-transparent text-[10px] leading-none font-semibold text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-      >
-        ?
-      </button>
+      <IconButton size={16} label={`Help for ${helpLabel}`} onClick={() => requestHelp(helpType, "connection", true)} className="self-center">
+        <HelpIcon width={13} height={13} />
+      </IconButton>
     ),
   };
   const below = (
@@ -122,9 +119,9 @@ export function ConnectionField(props: {
         below={
           <>
             {below}
-            <button type="button" onClick={() => setMode({ as: "list" })} className="mt-1 block cursor-pointer border-0 bg-transparent p-0 text-2xs font-medium text-primary hover:underline">
+            <TextButton onClick={() => setMode({ as: "list" })} className="mt-1 block text-2xs">
               Choose from list
-            </button>
+            </TextButton>
           </>
         }
       />
@@ -134,48 +131,38 @@ export function ConnectionField(props: {
     <Field {...field}>
       {(p) => (
         <>
-          <select
+          <Select
             id={p.id}
+            labelledBy={p.labelId}
+            invalid={p.invalid}
             value={value}
-            aria-invalid={p.invalid}
-            onChange={(e) => {
-              if (e.target.value === textEntry) return setMode({ as: "text", from: value });
+            options={[
+              { value: "", label: "Not set" },
+              ...fitting.map((c) => ({ value: c.name, label: c.name, hint: connectionHint(c, types.length > 1), group: "Connections" })),
+              ...(value !== "" && !dynamic && !known
+                ? [{ value, label: other ? `${value} (type ${other.type} does not fit)` : `${value} (not found)`, group: "Connections" }]
+                : []),
+              ...offered.map((v) => ({ value: v.value, label: v.value, hint: v.types.join(", "), group: "Per environment" })),
+              ...(dynamic && !known ? [{ value, label: value, group: "Per environment" }] : []),
+              ...(offered.length === 0 && !dynamic ? [{ value: ":none", label: "No variable names a connection yet", group: "Per environment", disabled: true }] : []),
+              { value: textEntry, label: "Variable or expression…" },
+            ]}
+            onChange={(v) => {
+              if (v === textEntry) return setMode({ as: "text", from: value });
               setMode(null);
-              commit(e.target.value);
+              commit(v);
             }}
-            className={
-              (warned && !p.invalid ? inputClass(false).replace("focus-field border-input", "focus-field-warning border-warning") : inputClass(p.invalid)) +
-              " font-mono" +
-              (value === "" ? " text-muted-foreground" : "")
-            }
-          >
-            <option value="">Not set</option>
-            <optgroup label="Connections">
-              {fitting.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {types.length > 1 ? `${blockLabel(c.name, c.file)} (${c.type})` : blockLabel(c.name, c.file)}
-                </option>
-              ))}
-              {value !== "" && !dynamic && !known && (
-                <option value={value}>{other ? `${value} (type ${other.type} does not fit)` : `${value} (not found)`}</option>
-              )}
-            </optgroup>
-            <optgroup label="Per environment">
-              {/* The chosen one without types: the lines below show them. */}
-              {offered.map((v) => (
-                <option key={v.value} value={v.value}>{v.value === value ? value : `${v.value} (${v.types.join(", ")})`}</option>
-              ))}
-              {dynamic && !known && <option value={value}>{value}</option>}
-              {offered.length === 0 && !dynamic && <option disabled>No variable names a connection yet</option>}
-            </optgroup>
-            <option value={textEntry}>Variable or expression…</option>
-          </select>
+            className={warned && !p.invalid ? "border-warning!" : ""}
+          />
           {below}
         </>
       )}
     </Field>
   );
 }
+
+/** The folder of a connection, with its type where several fit. */
+export const connectionHint = (c: { file: string; type: string }, type: boolean) => [folderHint(folderOf(c.file)), type && c.type].filter(Boolean).join(" · ") || undefined;
 
 /** One line per environment with its connection and type; a click opens the place that decides it. */
 function PerEnvironment(props: { rows: EnvironmentConnection[] }) {
@@ -192,7 +179,7 @@ function PerEnvironment(props: { rows: EnvironmentConnection[] }) {
           >
             <span className="truncate text-muted-foreground" title={r.environment}>{r.environment}</span>
             <span className="truncate font-mono">{r.name || "–"}</span>
-            <span className="font-mono text-[10px] text-muted-foreground">{r.type}</span>
+            <span className="font-mono text-2xs text-muted-foreground">{r.type}</span>
             {r.problem && (
               <span className="col-span-2 col-start-2">
                 <span className="text-warning">⚠</span> {r.problem}

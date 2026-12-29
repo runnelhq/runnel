@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { blockLabel, blockNameProblem } from "../files";
+import { blockNameProblem, folderHint, folderOf } from "../files";
 import { useConnections } from "../reference";
 import { Dialog } from "./Dialog";
 import { TriggerIcon } from "./Icons";
-import { inputClass } from "./properties/controls";
-import { splitTarget, TargetOptions, targetChoices, TriggerTypeCard, triggerKinds } from "./TriggerForm";
+import { splitTarget, targetChoices, targetOptions, TriggerTypeCard, triggerKinds } from "./TriggerForm";
+import { FieldLabel, TextField } from "./ui/fields";
+import { Select } from "./ui/Select";
 
 /**
  * "New → Trigger" (mockup E20, state "new"): name, type and the workflow or pipeline it
@@ -56,21 +57,21 @@ export function NewTriggerDialog(props: {
       <p className="mt-0 mb-3 text-xs text-muted-foreground">
         A trigger starts a workflow or pipeline while <span className="font-mono">runnel serve</span> or the service runs.
       </p>
-      <label className="mb-1 block text-xs font-medium" htmlFor="new-trigger-name">
+      <FieldLabel id="new-trigger-name-label" htmlFor="new-trigger-name">
         Name
-      </label>
-      <input
+      </FieldLabel>
+      <TextField
         id="new-trigger-name"
+        code
+        invalid={!!problem}
         value={name}
         onChange={(e) => {
           setName(e.target.value.trim());
           setError(null);
         }}
         onKeyDown={(e) => e.key === "Enter" && void create()}
-        aria-invalid={!!problem}
-        className="block h-7.5 w-full rounded-md border border-input bg-background px-2 font-mono text-xs focus-field"
       />
-      <div className={"mt-1 mb-3 text-2xs " + (problem ? "text-destructive" : "text-muted-foreground")}>
+      <div className={"mt-1 mb-3 text-2xs " + (problem ? "text-status-failed" : "text-muted-foreground")}>
         {problem ? `✖ ${problem}` : <>Creates <span className="font-mono">{path}</span></>}
       </div>
       <div className="mb-1 text-xs font-medium" id="new-trigger-type">
@@ -84,28 +85,27 @@ export function NewTriggerDialog(props: {
       <div className={type === "after" || type === "mail" ? "grid grid-cols-2 gap-3" : ""}>
         {type === "after" && (
           <div>
-            <label className="mb-1 block text-xs font-medium" htmlFor="new-trigger-source">
-              Wait for
-            </label>
-            <select id="new-trigger-source" value={source} onChange={(e) => setSource(e.target.value)} className={inputClass(false, true) + " cursor-pointer"}>
-              <TargetOptions choices={choices} />
-            </select>
+            <FieldLabel id="new-trigger-source-label" htmlFor="new-trigger-source">
+        Wait for
+      </FieldLabel>
+            <Select id="new-trigger-source" labelledBy="new-trigger-source-label" value={source} options={targetOptions(choices)} onChange={setSource} />
             <div className="mt-1 text-2xs text-muted-foreground">Starts after each run of it that succeeded</div>
           </div>
         )}
         {type === "mail" && (
           <div>
-            <label className="mb-1 block text-xs font-medium" htmlFor="new-trigger-mailbox">
-              Connection
-            </label>
-            <select id="new-trigger-mailbox" value={mailbox ?? ""} disabled={!mailbox} onChange={(e) => setMailbox(e.target.value)} className={inputClass(false, true) + " cursor-pointer"}>
-              {!mailbox && <option value="">None yet</option>}
-              {mailboxes?.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {blockLabel(c.name, c.file)} ({c.type})
-                </option>
-              ))}
-            </select>
+            <FieldLabel id="new-trigger-mailbox-label" htmlFor="new-trigger-mailbox">
+        Connection
+      </FieldLabel>
+            <Select
+              id="new-trigger-mailbox"
+              labelledBy="new-trigger-mailbox-label"
+              value={mailbox ?? ""}
+              placeholder="None yet"
+              disabled={!mailbox}
+              options={(mailboxes ?? []).map((c) => ({ value: c.name, label: c.name, hint: [folderHint(folderOf(c.file)), c.type].filter(Boolean).join(" · ") }))}
+              onChange={setMailbox}
+            />
             <div className="mt-1 text-2xs text-muted-foreground">
               {mailbox || !mailboxes ? (
                 <>
@@ -118,12 +118,10 @@ export function NewTriggerDialog(props: {
           </div>
         )}
         <div>
-          <label className="mb-1 block text-xs font-medium" htmlFor="new-trigger-target">
-            Starts
-          </label>
-          <select id="new-trigger-target" value={target} onChange={(e) => setTarget(e.target.value)} className={inputClass(false, true) + " cursor-pointer"}>
-            <TargetOptions choices={choices} />
-          </select>
+          <FieldLabel id="new-trigger-target-label" htmlFor="new-trigger-target">
+        Starts
+      </FieldLabel>
+          <Select id="new-trigger-target" labelledBy="new-trigger-target-label" value={target} options={targetOptions(choices)} onChange={setTarget} />
         </div>
       </div>
       <p className="mt-3 mb-0 text-2xs text-muted-foreground">Starts disabled; enable it in the form when it fits.</p>

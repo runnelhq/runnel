@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
-import { editorText } from "./editor";
+import { choose, editorText } from "./editor";
 
 // The forms of environments and project.yaml (mockup E20, E20b): variables as a table with
 // the other level, secret store, inline secrets by name only, defaults and limits. Nothing
@@ -43,7 +43,7 @@ test("edits the variables and secrets of an environment", async ({ page }) => {
   await expect.poll(() => yaml(page)).toContain('variables:\n  TARGET: Live\n  OUTBOX: \\\\fileserver\\exchange\\runnel-hello\n  ARCHIVE: ""\n');
 
   // inline: a secret is added with its value, the form shows its name only.
-  await form.locator('[data-field="secretStore"]').getByRole("combobox").selectOption("inline");
+  await choose(form.locator('[data-field="secretStore"]').getByRole("combobox"), "inline");
   await form.getByRole("button", { name: "Add secret" }).click();
   await form.getByRole("textbox", { name: "Name of the new secret" }).fill("api-token");
   await form.getByLabel("Value of the new secret").fill("Pa55word");
@@ -60,12 +60,12 @@ test("edits project.yaml", async ({ page }) => {
   await expect(form.getByRole("heading", { name: "hello" })).toBeVisible();
   // The environments that override a variable of the project.
   await expect(form.locator('[data-variable="TARGET"]')).toContainText("prod");
-  await form.locator('[data-field="defaultEnvironment"]').getByRole("combobox").selectOption("prod");
+  await choose(form.locator('[data-field="defaultEnvironment"]').getByRole("combobox"), "prod");
   await form.getByRole("button", { name: "Defaults and limits" }).click();
   const limit = form.locator('[data-field="settings.maxConcurrentRuns"]').getByRole("textbox");
   await limit.fill("3");
   await limit.press("Tab");
-  await form.locator('[data-field="settings.defaultJoin"]').getByRole("combobox").selectOption("first");
+  await choose(form.locator('[data-field="settings.defaultJoin"]').getByRole("combobox"), "first");
   await expect.poll(() => yaml(page)).toContain("defaultEnvironment: prod\n");
   const text = await yaml(page);
   expect(text).toContain("# Example project. Check it with:");
@@ -75,7 +75,7 @@ test("edits project.yaml", async ({ page }) => {
 test("sets how long the run history keeps runs in project.yaml", async ({ page }) => {
   const form = await open(page, "project.yaml");
   await form.getByRole("button", { name: "Run history" }).click();
-  await form.locator('[data-field="settings.history.cli"]').getByRole("combobox").selectOption("errors");
+  await choose(form.locator('[data-field="settings.history.cli"]').getByRole("combobox"), "errors");
   const days = form.locator('[data-field="settings.history.keepDays"]').getByRole("textbox");
   await days.fill("7");
   await days.press("Tab");
@@ -86,7 +86,7 @@ test("sets how long the run history keeps runs in project.yaml", async ({ page }
   await most.press("Tab");
   await expect(page.getByRole("alert").filter({ hasText: "Most runs: enter a whole number from 1 to 1,000,000" })).toBeVisible();
   // Empty values remove the mapping.
-  await form.locator('[data-field="settings.history.cli"]').getByRole("combobox").selectOption("");
+  await choose(form.locator('[data-field="settings.history.cli"]').getByRole("combobox"), "");
   await days.fill("");
   await days.press("Tab");
   await expect.poll(() => yaml(page)).not.toContain("history:");

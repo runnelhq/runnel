@@ -12,13 +12,14 @@ const html = (e: ReactElement) => renderToStaticMarkup(e);
 const list = (...labels: string[]): Option[] => labels.map((label) => ({ value: label.toLowerCase(), label }));
 
 describe("options", () => {
-  it("finds every word of the search in label or hint", () => {
+  it("finds every word of the search in label, hint or group", () => {
     const o: Option[] = [
-      { value: "a", label: "shop", hint: "connections/ · sqlite" },
+      { value: "a", label: "shop", hint: "connections/ · sqlite", group: "Connections" },
       { value: "b", label: "shop-api", hint: "connections/ · http" },
     ];
     expect(matching(o, "")).toEqual(o);
     expect(matching(o, "SHOP http").map((x) => x.value)).toEqual(["b"]);
+    expect(matching(o, "connections sqlite").map((x) => x.value)).toEqual(["a"]);
     expect(matching(o, "nothing")).toEqual([]);
   });
 

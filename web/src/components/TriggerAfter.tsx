@@ -1,9 +1,13 @@
 import { useState } from "react";
-import { blocksOf } from "../files";
+import { folderHint, blocksOf } from "../files";
 import type { FieldChange, TriggerData, TriggerInfo } from "../forms";
 import type { Problem } from "../workflow";
 import { PipelineIcon, WorkflowIcon } from "./Icons";
-import { Field, inputClass } from "./properties/controls";
+import { Field } from "./properties/controls";
+import { Button, TextButton } from "./ui/Button";
+import { Checkbox } from "./ui/fields";
+import { Select } from "./ui/Select";
+import { Views } from "./ui/Views";
 
 /**
  * The fields of an after trigger in the form (mockup S74d, ADR 0035): the run it waits for
@@ -78,21 +82,24 @@ export function AfterFields(props: {
             {statusChoices.map(([s, symbol]) => {
               const on = statuses.includes(s);
               return (
-                <button
+                <label
                   key={s}
-                  type="button"
-                  role="checkbox"
-                  aria-checked={on}
-                  onClick={() => {
-                    const next = statusChoices.map(([x]) => x).filter((x) => (x === s ? !on : statuses.includes(x)));
-                    props.onChange({ field: "with.status", value: next.length ? next : null });
-                  }}
-                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs aria-checked:border-primary aria-checked:bg-accent aria-checked:text-accent-foreground"
+                  className={
+                    "inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-xs " + (on ? "border-primary bg-accent text-accent-foreground" : "border-input bg-background")
+                  }
                 >
-                  <span className="grid size-3.5 place-items-center rounded-sm border border-input bg-background text-[9px] text-primary">{on ? "✔" : ""}</span>
-                  <span className={statusColor[s]}>{symbol}</span>
+                  <Checkbox
+                    checked={on}
+                    onChange={() => {
+                      const next = statusChoices.map(([x]) => x).filter((x) => (x === s ? !on : statuses.includes(x)));
+                      props.onChange({ field: "with.status", value: next.length ? next : null });
+                    }}
+                  />
+                  <span aria-hidden="true" className={statusColor[s]}>
+                    {symbol}
+                  </span>
                   {s}
-                </button>
+                </label>
               );
             })}
           </div>
@@ -135,51 +142,35 @@ function WaitFor(props: {
       {(f) => (
         <>
           <div className="flex gap-1.5">
-            <div role="radiogroup" aria-label="Kind of run" className="inline-flex shrink-0 rounded-md bg-muted p-0.5">
-              {(["workflow", "pipeline"] as const).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  role="radio"
-                  aria-checked={k === kind}
-                  onClick={() => setChosen(k === source.kind ? null : k)}
-                  className="inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-sm border-0 bg-transparent px-2 text-xs text-muted-foreground aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-sm"
-                >
-                  {k === "workflow" ? <WorkflowIcon width={14} height={14} /> : <PipelineIcon width={14} height={14} />}
-                  {k === "workflow" ? "Workflow" : "Pipeline"}
-                </button>
-              ))}
-            </div>
-            <select
+            <Views
+              radio
+              label="Kind of run"
+              value={kind}
+              options={[
+                { value: "workflow", label: "Workflow", icon: <WorkflowIcon width={14} height={14} /> },
+                { value: "pipeline", label: "Pipeline", icon: <PipelineIcon width={14} height={14} /> },
+              ]}
+              onChange={(k) => setChosen(k === source.kind ? null : k)}
+            />
+            <Select
               id={f.id}
+              labelledBy={f.labelId}
+              invalid={f.invalid || !!cycle}
               value={name}
-              onChange={(e) => {
-                if (!e.target.value) return;
+              placeholder={kind === "workflow" ? "Choose a workflow" : "Choose a pipeline"}
+              options={[...(name && !file ? [{ value: name, label: `${name} (not found)` }] : []), ...blocks.map((b) => ({ value: b.name, label: b.name, hint: folderHint(b.folder) }))]}
+              onChange={(v) => {
                 setChosen(null);
-                props.onChange({ field, value: e.target.value });
+                props.onChange({ field, value: v });
               }}
-              className={inputClass(f.invalid || !!cycle, true) + " min-w-0 cursor-pointer"}
-            >
-              {!name && <option value="">{kind === "workflow" ? "Choose a workflow" : "Choose a pipeline"}</option>}
-              {name && !file && <option value={name}>{name} (not found)</option>}
-              {blocks.map((b) => (
-                <option key={b.path} value={b.name}>
-                  {b.folder ? `${b.name} · ${b.folder}/` : b.name}
-                </option>
-              ))}
-            </select>
+              className="min-w-0"
+            />
             {props.onOpenFile && file && (
-              <button
-                type="button"
-                onClick={() => props.onOpenFile!(file)}
-                className="inline-flex h-7.5 shrink-0 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
-              >
-                Open
-              </button>
+              <Button onClick={() => props.onOpenFile!(file)}>Open</Button>
             )}
           </div>
           {cycle && (
-            <div role="alert" className="mt-1.5 flex gap-2 rounded-md bg-danger-soft px-2.5 py-2 text-2xs text-destructive" data-testid="after-cycle">
+            <div role="alert" className="mt-1.5 flex gap-2 rounded-md bg-danger-soft px-2.5 py-2 text-2xs text-status-failed" data-testid="after-cycle">
               <span>✖</span>
               <span>
                 <b className="font-semibold">Runs would start each other without end:</b> {cycle.path}. Remove one of the after triggers of this cycle: this one
@@ -203,9 +194,9 @@ function WaitFor(props: {
 function TriggerLink(props: { edge: Link; onOpenFile?: (path: string) => void }) {
   if (!props.onOpenFile || !props.edge.file) return <span className="font-mono">{props.edge.trigger}</span>;
   return (
-    <button type="button" onClick={() => props.onOpenFile!(props.edge.file)} className="cursor-pointer border-0 bg-transparent p-0 font-mono text-2xs text-primary underline underline-offset-2">
+    <TextButton mono onClick={() => props.onOpenFile!(props.edge.file)}>
       {props.edge.trigger}
-    </button>
+    </TextButton>
   );
 }
 
@@ -346,7 +337,7 @@ function Step(props: { node: Node; me: boolean; bad: boolean }) {
       data-me={props.me || undefined}
       className={
         "inline-flex h-5.5 items-center gap-1 rounded-sm border px-1.5 font-mono text-2xs " +
-        (props.bad ? "border-destructive bg-danger-soft text-destructive" : props.me ? "border-primary bg-accent text-accent-foreground" : "border-border bg-background text-foreground") +
+        (props.bad ? "border-destructive bg-danger-soft text-status-failed" : props.me ? "border-primary bg-accent text-accent-foreground" : "border-border bg-background text-foreground") +
         (props.me ? " font-semibold" : "")
       }
     >

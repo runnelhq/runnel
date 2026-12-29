@@ -244,15 +244,20 @@ export function blockFile(kind: BlockKind, name: string, files: Iterable<string>
   return kind === "plugin" ? `plugins/${name}/${name}.plugin.yaml` : `${defaultFolder[kind]}/${name}${blockEnding(kind)}`;
 }
 
+/** The additional text of a building block in a Select: its folder (ADR 0032); none in the project folder. */
+export const folderHint = (folder: string | undefined) => (folder ? `${folder}/` : undefined);
+
+/** The environments as entries of a Select, also current, if the project has none of this name. */
+export function environmentOptions(names: string[], current: string | undefined, files: Iterable<string> = projectFiles) {
+  const blocks = blocksOf(files, "environment");
+  return [...new Set([...names, ...(current ? [current] : [])])].map((e) => ({ value: e, label: e, hint: folderHint(blocks.find((b) => b.name === e)?.folder) }));
+}
+
 /** The text of a building block in a choice: its name, with its folder as additional text (ADR 0032). */
 export function blockLabel(name: string, file?: string): string {
   const folder = file ? folderOf(file) : "";
   return folder ? `${name} · ${folder}/` : name;
 }
-
-/** The text of a building block named in a choice, with the folder of its file among files, if found. */
-export const blockLabelOf = (kind: BlockKind, name: string, files: Iterable<string> = projectFiles) =>
-  blockLabel(name, blocksOf(files, kind).find((b) => b.name === name)?.path);
 
 /** Kind of a file by its path, as the server classifies it: building blocks by the ending of the file name (ADR 0032). */
 export function kindOf(path: string): FileKind {

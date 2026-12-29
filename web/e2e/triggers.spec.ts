@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
-import { editorText, fillCode } from "./editor";
+import { choose, editorText, expectChosen, fillCode, optionsOf } from "./editor";
 
 // The form of a trigger (mockup E20, E20a): type as cards, fields of the type, the
 // schedule in words, the workflow or pipeline it starts by name (ADR 0032), environment and
@@ -79,7 +79,7 @@ const yaml = async (page: Page) => {
 test("shows a schedule in words and changes the type with undo", async ({ page }) => {
   const form = await open(page, "e2e-nightly.trigger.yaml");
   await expect(form.getByRole("heading", { name: "e2e-nightly" })).toBeVisible();
-  await expect(form).toContainText("Schedule · starts workflow hello");
+  await expect(form).toContainText("Trigger · Schedule");
   // The explorer shows the type of the triggers the server runs.
   await expect(page.getByRole("tree").getByRole("treeitem", { name: "morning.trigger.yaml" })).toContainText("cron");
   await expect(form.getByRole("radio", { name: /Schedule/ })).toHaveAttribute("aria-checked", "true");
@@ -114,7 +114,7 @@ test("sets enabled, environment and the parameters of the target", async ({ page
   const form = await open(page, "e2e-nightly.trigger.yaml");
   await form.getByRole("switch", { name: "Enabled" }).click();
   await expect(form.getByRole("switch", { name: "Enabled" })).toHaveAttribute("aria-checked", "true");
-  await form.locator('[data-field="environment"]').getByRole("combobox").selectOption("prod");
+  await choose(form.locator('[data-field="environment"]').getByRole("combobox"), "prod");
   // The parameters of hello.workflow.yaml with their type and default.
   const greeting = form.locator('[data-param="GREETING"]');
   await expect(greeting).toContainText("default Hello");
@@ -130,17 +130,45 @@ test("sets enabled, environment and the parameters of the target", async ({ page
 test("chooses the workflow or pipeline it starts by name", async ({ page }) => {
   const form = await open(page, "e2e-nightly.trigger.yaml");
   const starts = form.locator('[data-field="workflow"]').getByRole("combobox");
-  await expect(starts).toHaveValue("workflow:hello");
-  await expect(starts.locator("option:checked")).toHaveText("hello · workflows/");
-  await expect(starts.locator('optgroup[label="Pipelines"] option', { hasText: "e2e-trigger-rows" })).toHaveText("e2e-trigger-rows · pipelines/");
-  await starts.selectOption("pipeline:e2e-trigger-rows");
+  await expectChosen(starts, "workflow:hello");
+  await expect(starts).toHaveText("hello");
+  const offered = await optionsOf(starts);
+  expect(offered).toContain("hello workflows/");
+  expect(offered).toContain("e2e-trigger-rows pipelines/");
+  await choose(starts, "pipeline:e2e-trigger-rows");
   await expect.poll(() => yaml(page)).toContain("\npipeline: e2e-trigger-rows\n");
   expect(await yaml(page)).not.toContain("workflow:");
-  await expect(form).toContainText("Schedule · starts pipeline e2e-trigger-rows");
+  await expect(form).toContainText("Trigger · Schedule");
   await expect(form).toContainText("The target has no parameters.");
   // Open goes to the file of the chosen name.
   await form.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page.getByRole("tab", { name: /e2e-trigger-rows\.pipeline\.yaml/ })).toHaveAttribute("aria-selected", "true");
+});
+
+// One head for all forms (E55b): name, kind and type, then the description as a field; the
+// list of the targets is grouped, and the keyboard alone is enough.
+test("the head, the description and the groups of the targets", async ({ page }) => {
+  const form = await open(page, "e2e-nightly.trigger.yaml");
+  await expect(form.getByRole("heading", { name: "e2e-nightly" })).toBeVisible();
+  const description = form.getByRole("textbox", { name: "Description" });
+  await description.fill("Runs at night");
+  await description.press("Enter");
+  await expect.poll(() => yaml(page)).toContain("description: Runs at night\n");
+  await description.fill("");
+  await description.press("Tab");
+  await expect.poll(() => yaml(page)).not.toContain("description:");
+
+  const starts = form.locator('[data-field="workflow"]').getByRole("combobox");
+  await starts.focus();
+  await page.keyboard.press("Enter");
+  const list = page.getByRole("listbox", { name: "Starts" });
+  await expect(list.getByText("Workflows", { exact: true })).toBeVisible();
+  await expect(list.getByText("Pipelines", { exact: true })).toBeVisible();
+  await page.keyboard.type("trigger-rows");
+  await expect(list.getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(starts).toBeFocused();
+  await expect.poll(() => yaml(page)).toContain("\npipeline: e2e-trigger-rows\n");
 });
 
 test("keeps an unknown name selectable with its problem", async ({ page, request }) => {
@@ -148,21 +176,21 @@ test("keeps an unknown name selectable with its problem", async ({ page, request
   await request.put(`/api/v1/files/${path}`, { headers: { "If-Match": "*" }, data: files[path].replace("workflow: hello", "workflow: nope") });
   const form = await open(page, "e2e-nightly.trigger.yaml");
   const field = form.locator('[data-field="workflow"]');
-  await expect(field.getByRole("combobox").locator("option:checked")).toHaveText("nope (not found)");
+  await expect(field.getByRole("combobox")).toHaveText("nope (not found)");
   await expect(field.getByRole("alert")).toContainText("nope");
-  await field.getByRole("combobox").selectOption("workflow:hello");
+  await choose(field.getByRole("combobox"), "workflow:hello");
   await expect.poll(() => yaml(page)).toContain("\nworkflow: hello\n");
 });
 
 test("shows the address of an HTTP trigger and its sign-in", async ({ page }) => {
   const form = await open(page, "e2e-hook.trigger.yaml");
-  await expect(form).toContainText("HTTP call · starts workflow hello");
+  await expect(form).toContainText("Trigger · HTTP call");
   await expect(form.getByTestId("trigger-address")).toContainText("POST");
   await expect(form.getByTestId("trigger-address")).toContainText("/e2e/{GREETING}");
   // GREETING comes from the path.
   await expect(form.locator('[data-param="GREETING"]')).toContainText("from the path");
   const signIn = form.getByRole("region", { name: "Sign-in" });
-  await signIn.locator('[data-field="with.auth"]').getByRole("combobox").selectOption("token");
+  await choose(signIn.locator('[data-field="with.auth"]').getByRole("combobox"), "token");
   await expect(signIn.locator('[data-field="with.auth.token"]').getByTestId("secret")).toContainText("${secret:e2e-hook-token}");
   await expect.poll(() => yaml(page)).toContain("  auth:\n    token: ${secret:e2e-hook-token}\n");
 });
@@ -170,10 +198,10 @@ test("shows the address of an HTTP trigger and its sign-in", async ({ page }) =>
 test("keeps the signature (hmac) when other fields change and shows its fields", async ({ page, request }) => {
   const form = await open(page, "e2e-signed.trigger.yaml");
   const signIn = form.getByRole("region", { name: "Sign-in" });
-  await expect(signIn.locator('[data-field="with.auth"]').getByRole("combobox")).toHaveValue("hmac");
+  await expectChosen(signIn.locator('[data-field="with.auth"]').getByRole("combobox"), "hmac");
   await expect(signIn.locator('[data-field="with.auth.hmac.header"]').getByRole("textbox")).toHaveValue("X-Hub-Signature-256");
   await expect(signIn.locator('[data-field="with.auth.hmac.prefix"]').getByRole("textbox")).toHaveValue("sha256=");
-  await expect(signIn.locator('[data-field="with.auth.hmac.algorithm"]')).toContainText("default");
+  await expect(signIn.locator('[data-field="with.auth.hmac.algorithm"]').getByRole("combobox")).toHaveText("sha256");
   // The link to the examples opens the cookbook of the website in the browser.
   const link = signIn.getByRole("link", { name: "Examples for GitHub, Shopify, Stripe and Slack" });
   await expect(link).toHaveAttribute("href", "https://runnelhq.github.io/handbuch/kochbuch-webhook-github.html?lang=en");
@@ -196,22 +224,22 @@ test("changes a token to a signature with undo and fills it in like GitHub", asy
   const form = await open(page, "e2e-hook.trigger.yaml");
   const signIn = form.getByRole("region", { name: "Sign-in" });
   const choice = signIn.locator('[data-field="with.auth"]').getByRole("combobox");
-  await choice.selectOption("token");
+  await choose(choice, "token");
   await expect.poll(() => yaml(page)).toContain("  auth:\n    token: ${secret:e2e-hook-token}\n");
 
   // The signature replaces the whole block; the token goes, a secret of its own is proposed.
-  await expect(choice.locator('option[value="hmac"]')).toHaveText("Signature (HMAC) – the caller signs the body with a shared secret");
-  await choice.selectOption("hmac");
+  expect(await optionsOf(choice)).toContain("Signature (HMAC) the caller signs the body with a shared secret");
+  await choose(choice, "hmac");
   await expect(signIn.getByRole("status")).toContainText("Sign-in changed to signature: token was removed.");
   await expect(signIn.locator('[data-field="with.auth.hmac.secret"]').getByTestId("secret")).toContainText("${secret:e2e-hook-hmac}");
   await expect(signIn.locator('[data-field="with.auth.hmac.header"]').getByRole("textbox")).toBeFocused();
   // The message of validate stands at the field of its path.
   await expect(signIn.locator('[data-field="with.auth.hmac.header"]').getByRole("alert")).toContainText('missing required field "header"');
   await signIn.getByRole("button", { name: "Undo" }).click();
-  await expect(choice).toHaveValue("token");
+  await expectChosen(choice, "token");
   expect(await yaml(page)).toContain("  auth:\n    token: ${secret:e2e-hook-token}\n");
 
-  await choice.selectOption("hmac");
+  await choose(choice, "hmac");
   await expect(signIn.getByRole("status")).toContainText("token was removed");
   expect(await yaml(page)).toContain("  auth:\n    hmac:\n      secret: ${secret:e2e-hook-hmac}\n");
   const header = signIn.locator('[data-field="with.auth.hmac.header"]').getByRole("textbox");

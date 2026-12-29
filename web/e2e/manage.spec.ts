@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
+import { expectChosen } from "./editor";
 
 // Files in the explorer (mockup design/mockups/e11-files.html): creating files from a
 // template and folders, renaming and deleting. Against the server on a temporary copy of
@@ -73,8 +74,8 @@ test("creates a trigger that starts disabled", async ({ page, request }) => {
   await page.getByRole("menu", { name: "New" }).getByRole("menuitem", { name: /^Trigger/ }).click();
   const dialog = page.getByRole("dialog", { name: "New trigger" });
   const starts = dialog.getByRole("combobox", { name: "Starts" });
-  await expect(starts).toHaveValue("workflow:aa-first");
-  await expect(starts.locator("option:checked")).toHaveText("aa-first · workflows/");
+  await expectChosen(starts, "workflow:aa-first");
+  await expect(starts).toHaveText("aa-first");
   await expect(dialog).toContainText("Creates triggers/new-trigger.trigger.yaml");
   // The name must be valid and unique among the triggers, in any folder.
   const name = dialog.getByRole("textbox", { name: "Name" });

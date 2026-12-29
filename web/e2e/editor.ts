@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * The whole text of the YAML editor (E9). The editor draws only the lines in view, so the
@@ -33,3 +33,22 @@ export async function fillCode(box: Locator, text: string): Promise<void> {
   if (text === "") await box.press("Delete");
   else await box.page().keyboard.insertText(text);
 }
+
+const quoted = (value: string) => `[role="option"][data-value=${JSON.stringify(value)}]`;
+
+/** Chooses an entry of a Select by its value, like selectOption for the list of the browser. */
+export async function choose(select: Locator, value: string): Promise<void> {
+  await select.click();
+  await select.page().locator(quoted(value)).click();
+}
+
+/** The texts of the entries of a Select: with their additional text; the list closes again. */
+export async function optionsOf(select: Locator): Promise<string[]> {
+  await select.click();
+  const texts = await select.page().getByRole("listbox").getByRole("option").allInnerTexts();
+  await select.page().keyboard.press("Escape");
+  return texts.map((t) => t.replace(/\s+/g, " ").trim());
+}
+
+/** Checks the value a Select shows. */
+export const expectChosen = (select: Locator, value: string) => expect(select).toHaveAttribute("data-value", value);

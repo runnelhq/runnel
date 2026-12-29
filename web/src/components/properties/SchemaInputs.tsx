@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { Schema } from "../../catalog";
 import type { Problem } from "../../workflow";
 import type { FieldValue } from "./types";
-import { Field, inputClass, TextInput } from "./controls";
+import { Select } from "../ui/Select";
+import { Field, TextInput } from "./controls";
 import { numberValue } from "./fieldModel";
 
 type InputProps = { label: string; fieldKey: string; required: boolean; schema: Schema; problems: Problem[]; value: unknown; onChange: (value: FieldValue) => void };
@@ -15,20 +16,14 @@ export function SourceField(props: InputProps & { sources: string[] }) {
   return (
     <Field label={props.label} fieldKey={props.fieldKey} required={props.required} help={props.schema.description} problems={props.problems}>
       {(p) => (
-        <select
+        <Select
           id={p.id}
+          labelledBy={p.labelId}
+          invalid={p.invalid}
           value={current}
-          aria-invalid={p.invalid}
-          onChange={(e) => props.onChange(e.target.value === "" ? null : e.target.value)}
-          className={inputClass(p.invalid) + " font-mono" + (current === "" ? " text-muted-foreground" : "")}
-        >
-          <option value="">Not set</option>
-          {options.map((id) => (
-            <option key={id} value={id}>
-              {sources.includes(id) ? id : `${id} (no data link)`}
-            </option>
-          ))}
-        </select>
+          options={[{ value: "", label: "Not set" }, ...options.map((id) => ({ value: id, label: sources.includes(id) ? id : `${id} (no data link)` }))]}
+          onChange={(v) => props.onChange(v || null)}
+        />
       )}
     </Field>
   );
@@ -41,20 +36,17 @@ export function EnumField(props: InputProps) {
   return (
     <Field label={props.label} fieldKey={props.fieldKey} required={props.required} help={s.description} problems={props.problems}>
       {(p) => (
-        <select
+        <Select
           id={p.id}
+          labelledBy={p.labelId}
+          invalid={p.invalid}
           value={current}
-          aria-invalid={p.invalid}
-          onChange={(e) => props.onChange(e.target.value === "" ? null : e.target.value)}
-          className={inputClass(p.invalid) + (current === "" ? " text-muted-foreground" : "")}
-        >
-          <option value="">{s.default !== undefined ? `${String(s.default)} (default)` : "Not set"}</option>
-          {s.enum!.map((v) => (
-            <option key={String(v)} value={String(v)}>
-              {String(v)}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: "", label: s.default !== undefined ? `${String(s.default)} (default)` : "Not set" },
+            ...s.enum!.map((v) => ({ value: String(v), label: String(v) })),
+          ]}
+          onChange={(v) => props.onChange(v || null)}
+        />
       )}
     </Field>
   );

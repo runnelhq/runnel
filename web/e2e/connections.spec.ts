@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
-import { editorText, fillCode } from "./editor";
+import { choose, editorText, expectChosen, fillCode, optionsOf } from "./editor";
 
 // Connections in the editor without a form of their own (quality round before S39b):
 // the choice of connection: in the panel, SQL over several lines, and the fields of the
@@ -47,14 +47,16 @@ test("the panel offers the connections of a fitting type and shows SQL on severa
   await page.getByRole("tree").getByText("e2e-db.workflow.yaml", { exact: true }).click();
   await page.getByTestId("node-count").click();
   const choice = field(page, "with.connection").getByRole("combobox");
-  await expect(choice).toHaveValue("e2e-shop");
+  await expectChosen(choice, "e2e-shop");
   // Only the types of databases fit db.query: the http connection is not offered.
-  await expect(choice.locator("option")).toContainText(["Not set", "e2e-shop · connections/ (sqlite)"]);
-  await expect(choice.locator("option", { hasText: "e2e-api" })).toHaveCount(0);
+  const offered = await optionsOf(choice);
+  expect(offered[0]).toBe("Not set");
+  expect(offered).toContain("e2e-shop connections/ · sqlite");
+  expect(offered.join("\n")).not.toContain("e2e-api");
   await expect(field(page, "with.sql").getByRole("textbox")).toHaveText(/SELECT COUNT\(\*\)\s*FROM orders/);
 
   // "Not set" removes the field.
-  await choice.selectOption("");
+  await choose(choice, "");
   await page.getByRole("button", { name: "YAML", exact: true }).click();
   await expect.poll(() => editorText(page)).not.toContain("connection:");
 });
@@ -67,8 +69,8 @@ test("a connection that is missing or of another type stays selectable and is ma
     await page.getByRole("tree").getByText("e2e-db.workflow.yaml", { exact: true }).click();
     await page.getByTestId("node-count").click();
     const choice = field(page, "with.connection").getByRole("combobox");
-    await expect(choice).toHaveValue(name);
-    await expect(choice.locator("option:checked")).toHaveText(mark);
+    await expectChosen(choice, name);
+    await expect(choice).toHaveText(mark);
   }
 });
 
@@ -113,7 +115,7 @@ test("edits a connection in the form and tests it", async ({ page }) => {
   // Only the fields of the chosen sign-in: none shows no token.
   const signIn = form.getByRole("region", { name: "Sign-in" });
   await expect(signIn.locator('[data-field="with.token"]')).toHaveCount(0);
-  await signIn.locator('[data-field="with.auth"]').getByRole("combobox").selectOption("bearer");
+  await choose(signIn.locator('[data-field="with.auth"]').getByRole("combobox"), "bearer");
   await expect(signIn.locator('[data-field="with.token"]')).toBeVisible();
   // "More" is folded.
   const more = form.getByRole("region", { name: "More" });
@@ -129,7 +131,7 @@ test("edits a connection in the form and tests it", async ({ page }) => {
     expect(route.request().postDataJSON()).toEqual({ environment: "prod" });
     await route.fulfill({ json: { ok: false, message: "GET https://api.example.com/: the API refused the sign-in (401 Unauthorized)", environment: "prod", durationMs: 120 } });
   });
-  await page.getByRole("combobox", { name: "Environment of the test" }).selectOption("prod");
+  await choose(page.getByRole("combobox", { name: "Environment of the test" }), "prod");
   await page.getByRole("button", { name: "Test connection" }).click();
   const result = page.getByTestId("test-result");
   await expect(result).toContainText("✖");

@@ -2,8 +2,10 @@ import { useEffect, useRef, type ReactNode } from "react";
 import type { FieldChange } from "../forms";
 import type { Problem } from "../workflow";
 import { ExternalIcon } from "./Icons";
-import { Field, TextInput, inputClass } from "./properties/controls";
+import { Field, TextInput } from "./properties/controls";
 import { SecretInput } from "./SecretField";
+import { Checkbox, TextField } from "./ui/fields";
+import { Select } from "./ui/Select";
 
 /**
  * The signature of an HTTP trigger (auth: { hmac: … }, S38d) in the form (mockup E24,
@@ -176,15 +178,15 @@ function Option(props: {
   return (
     <>
       <label className="mx-4 mb-2 flex cursor-pointer items-start gap-2 text-xs" data-option={props.fieldKey}>
-        <input type="checkbox" checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} className="mt-0.5 size-3.5 shrink-0 accent-primary" />
+        <Checkbox checked={props.checked} onChange={(e) => props.onChange(e.target.checked)} />
         <span className="min-w-0">
           <b className="font-medium">{props.label}</b>
           <span className="mt-px block text-2xs text-muted-foreground">{props.help}</span>
         </span>
-        <span className="ml-auto pt-0.5 font-mono text-[10px] whitespace-nowrap text-muted-foreground">{props.fieldKey}</span>
+        <span className="ml-auto pt-0.5 font-mono text-2xs whitespace-nowrap text-muted-foreground">{props.fieldKey}</span>
       </label>
       {props.problems && props.problems.length > 0 && (
-        <div role="alert" className="-mt-1 mr-4 mb-2 ml-9.5 text-2xs text-destructive">
+        <div role="alert" className="-mt-1 mr-4 mb-2 ml-10 text-2xs text-status-failed">
           {props.problems.map((p, i) => (
             <div key={i}>✖ {p.message}</div>
           ))}
@@ -246,7 +248,7 @@ function TimeSource(props: { ts: Record<string, unknown>; list: boolean; problem
                 }}
               />
             ) : (
-              <input disabled aria-label="Key of the time" placeholder="needs a list of values" className={inputClass(false, true) + " border-dashed bg-muted"} />
+              <TextField disabled code aria-label="Key of the time" placeholder="needs a list of values" className="border-dashed" />
             ),
             !props.list,
           )}
@@ -260,21 +262,15 @@ function TimeSource(props: { ts: Record<string, unknown>; list: boolean; problem
 function DefaultSelect(props: { id: string; invalid: boolean; value: string; options: string[]; onChange: (value: string | null) => void }) {
   const options = props.value && !props.options.includes(props.value) ? [...props.options, props.value] : props.options;
   return (
-    <Defaulted shown={props.value === ""} right="right-7">
-      <select
-        id={props.id}
-        value={props.value || props.options[0]}
-        // The default again removes the field: "default" shows as long as nothing is written.
-        onChange={(e) => props.onChange(e.target.value === props.options[0] ? null : e.target.value)}
-        className={inputClass(props.invalid, true) + " cursor-pointer"}
-      >
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
-    </Defaulted>
+    <Select
+      id={props.id}
+      labelledBy={`${props.id}-label`}
+      invalid={props.invalid}
+      value={props.value || props.options[0]}
+      options={options.map((o) => ({ value: o, label: o, hint: o === props.options[0] ? "default" : undefined }))}
+      // The default again removes the field: it stays unwritten as long as it applies.
+      onChange={(v) => props.onChange(v === props.options[0] ? null : v)}
+    />
   );
 }
 
@@ -282,7 +278,7 @@ function Defaulted(props: { shown: boolean; right: string; children: ReactNode }
   return (
     <div className="relative">
       {props.children}
-      {props.shown && <span className={"pointer-events-none absolute top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground " + props.right}>default</span>}
+      {props.shown && <span className={"pointer-events-none absolute top-1/2 -translate-y-1/2 text-2xs text-muted-foreground " + props.right}>default</span>}
     </div>
   );
 }

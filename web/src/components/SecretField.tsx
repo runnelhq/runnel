@@ -6,6 +6,8 @@ import { Dialog } from "./Dialog";
 import { ChevronIcon, ChevronUpIcon, KeyIcon, LockIcon, ReloadIcon, SearchIcon, ServiceStoreIcon, TrashIcon } from "./Icons";
 import { Modal } from "./Modal";
 import { validNames } from "../rules";
+import { Button, IconButton, TextButton } from "./ui/Button";
+import { TextField } from "./ui/fields";
 
 /**
  * A field of format runnel-secret (mockups S39b and S39f): a reference ${secret:…} shows
@@ -36,20 +38,18 @@ export function SecretInput(props: { id: string; invalid: boolean; value: string
     const plain = value !== "" && !value.includes("${");
     return (
       <>
-        <input
+        <TextField
+          code
           id={props.id}
           defaultValue={value}
           key={value}
-          aria-invalid={props.invalid}
+          invalid={props.invalid}
           onBlur={(e) => {
             setAsText(false);
             if (e.target.value !== value) onChange(e.target.value === "" ? null : e.target.value);
           }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          className={
-            "block min-h-7.5 w-full rounded-md border bg-background px-2 font-mono text-xs " +
-            (plain ? "focus-field-warning border-warning" : "focus-field border-input")
-          }
+          className={plain ? "border-warning!" : ""}
         />
         {plain && (
           <div role="note" data-testid="plaintext" className="mt-1 flex gap-1.5 rounded-sm bg-warning-soft px-2 py-1 text-2xs text-warning">
@@ -93,13 +93,13 @@ export function SecretInput(props: { id: string; invalid: boolean; value: string
         )}
         <span className="ml-auto inline-flex flex-wrap justify-end gap-1">{info && !picking && <States info={info} />}</span>
         {info && !picking && (
-          <button type="button" aria-expanded={expanded} aria-label="States per environment" title="States per environment" onClick={() => setOpen(!expanded)} className={smallButton}>
+          <IconButton framed aria-expanded={expanded} label="States per environment" onClick={() => setOpen(!expanded)}>
             {expanded ? <ChevronUpIcon width={12} height={12} /> : <ChevronIcon open width={12} height={12} />}
-          </button>
+          </IconButton>
         )}
-        <button type="button" onClick={togglePicker} className={smallButton}>
+        <Button small onClick={togglePicker}>
           {picking ? "Cancel" : ref ? "Change…" : "Choose…"}
-        </button>
+        </Button>
       </div>
       {expanded && info && secrets && (
         <div data-testid="secret-environments" className="rounded-b-md border border-t-0 border-input bg-card">
@@ -119,9 +119,9 @@ export function SecretInput(props: { id: string; invalid: boolean; value: string
           <div className="flex items-center gap-2 border-t border-border px-2.5 py-1.5 text-2xs text-muted-foreground">
             <ServiceStoreIcon width={13} height={13} className="shrink-0" />
             <span>{serviceHint(secrets)}</span>
-            <button type="button" onClick={openSecretsOverview} className="ml-auto shrink-0 cursor-pointer border-0 bg-transparent p-0 text-2xs text-primary underline underline-offset-2">
+            <TextButton className="ml-auto shrink-0" onClick={openSecretsOverview}>
               All secrets of the project…
-            </button>
+            </TextButton>
           </div>
         </div>
       )}
@@ -145,11 +145,6 @@ export function SecretInput(props: { id: string; invalid: boolean; value: string
   );
 }
 
-export const smallButton =
-  "inline-flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2 text-2xs font-medium whitespace-nowrap hover:bg-muted disabled:cursor-default disabled:opacity-50 disabled:hover:bg-background";
-const primaryButton = smallButton + " border-primary! bg-primary! text-primary-foreground hover:opacity-90";
-const dangerButton = smallButton + " text-destructive";
-
 /** The hint on the store of the Windows service (mockup S39f), at the field and in the overview. */
 export const serviceHint = (info: SecretsInfo) =>
   info.local?.store === "service"
@@ -162,7 +157,7 @@ export function stateOf(st: SecretState): "set" | "missing" | "plain" | "unavail
   return st.state;
 }
 
-export const signClass = { set: "text-success", missing: "text-warning", plain: "text-destructive", unavailable: "text-muted-foreground" };
+export const signClass = { set: "text-success", missing: "text-warning", plain: "text-status-failed", unavailable: "text-muted-foreground" };
 export const signOf = (s: ReturnType<typeof stateOf>) => (s === "set" ? "●" : s === "unavailable" ? "–" : "⚠");
 
 function Pill(props: { env: string; st: SecretState; src?: boolean }) {
@@ -171,7 +166,7 @@ function Pill(props: { env: string; st: SecretState; src?: boolean }) {
   const tone = {
     set: "bg-success-soft text-success",
     missing: "bg-warning-soft text-warning",
-    plain: "bg-danger-soft text-destructive",
+    plain: "bg-danger-soft text-status-failed",
     unavailable: "bg-muted text-muted-foreground border border-border",
   }[s];
   const src = s === "set" || s === "plain" ? props.st.store : s === "missing" ? "missing" : "cannot be read";
@@ -180,7 +175,7 @@ function Pill(props: { env: string; st: SecretState; src?: boolean }) {
     <span
       data-testid={props.src ? `secret-state-${label}` : undefined}
       title={`${label}: ${title}`}
-      className={"inline-flex h-5 items-center gap-1 rounded-full px-1.5 text-[10px] font-semibold whitespace-nowrap " + tone}
+      className={"inline-flex h-5 items-center gap-1 rounded-full px-1.5 text-2xs font-semibold whitespace-nowrap " + tone}
     >
       {signOf(s)} {label}
       {props.src && <> <span className="font-normal opacity-85">{src}</span></>}
@@ -249,14 +244,14 @@ export function advice(secret: SecretInfo, env: string, st: SecretState, info: S
   const readOnly = !!info.local?.readOnly;
   const muted = (t: ReactNode) => <span className="text-muted-foreground">{t}</span>;
   const open = (
-    <button type="button" className={smallButton} onClick={() => openFile(envFile(env))}>
+    <Button small onClick={() => openFile(envFile(env))}>
       Open {fileName(env)}
-    </button>
+    </Button>
   );
   const fileLink = (
-    <button type="button" onClick={() => openFile(envFile(env))} className="cursor-pointer border-0 bg-transparent p-0 font-mono text-2xs text-primary underline underline-offset-2">
+    <TextButton mono onClick={() => openFile(envFile(env))}>
       {envFile(env)}
-    </button>
+    </TextButton>
   );
   switch (st.store) {
     case "inline":
@@ -293,7 +288,7 @@ export function advice(secret: SecretInfo, env: string, st: SecretState, info: S
     }
     case "local": {
       const where = { env, secret };
-      const disabled = readOnly ? { disabled: true, title: "Setting secrets is off for this server" } : {};
+      const disabled = readOnly ? { blocked: true, tooltip: "Setting secrets is off for this server" } : {};
       if (s === "unavailable")
         return {
           text: (
@@ -304,20 +299,18 @@ export function advice(secret: SecretInfo, env: string, st: SecretState, info: S
             </>
           ),
           buttons: (
-            <button type="button" className={smallButton} onClick={reloadSecrets}>
-              <ReloadIcon width={12} height={12} />
+            <Button small icon={<ReloadIcon width={12} height={12} />} onClick={reloadSecrets}>
               Check again
-            </button>
+            </Button>
           ),
         };
       if (s === "missing")
         return {
           text: card ? <>Not set on this computer. Runs with {label} do not start.</> : <><b className="font-semibold">Not set</b> in the local store of this project on this computer. Runs with {label} do not start.</>,
           buttons: (
-            <button type="button" className={primaryButton} onClick={() => actions.set(where, false)} {...disabled}>
-              <KeyIcon width={12} height={12} />
+            <Button small kind="primary" icon={<KeyIcon width={12} height={12} />} onClick={() => actions.set(where, false)} {...disabled}>
               Set value…
-            </button>
+            </Button>
           ),
         };
       return {
@@ -328,14 +321,12 @@ export function advice(secret: SecretInfo, env: string, st: SecretState, info: S
         ),
         buttons: (
           <>
-            <button type="button" className={smallButton} onClick={() => actions.set(where, true)} {...disabled}>
-              <KeyIcon width={12} height={12} />
+            <Button small icon={<KeyIcon width={12} height={12} />} onClick={() => actions.set(where, true)} {...disabled}>
               Replace value…
-            </button>
-            <button type="button" className={dangerButton} onClick={() => actions.remove(secret.name, localEnvs(secret))} {...disabled}>
-              <TrashIcon width={12} height={12} />
+            </Button>
+            <Button small kind="danger" icon={<TrashIcon width={12} height={12} />} onClick={() => actions.remove(secret.name, localEnvs(secret))} {...disabled}>
               Delete value
-            </button>
+            </Button>
           </>
         ),
       };
@@ -364,7 +355,7 @@ export function useSecretActions(info: SecretsInfo | null): SecretActions {
       {deleting && (
         <Dialog
           title={`Delete the value of ${deleting.name}?`}
-          iconClass="bg-danger-soft text-destructive"
+          iconClass="bg-danger-soft text-status-failed"
           onCancel={() => setDeleting(null)}
           actions={[
             { label: "Cancel", onClick: () => setDeleting(null) },
@@ -389,7 +380,7 @@ export function useSecretActions(info: SecretsInfo | null): SecretActions {
             )}
           </p>
           {deleting.error && (
-            <p role="alert" className="text-destructive">
+            <p role="alert" className="text-status-failed">
               ✖ {deleting.error}
             </p>
           )}
@@ -484,7 +475,7 @@ function SetSecretDialog(props: { env: string; secret: SecretInfo; replace: bool
       </div>
       {error ? (
         <div role="alert" className="mt-2.5 flex items-start gap-2 rounded-md bg-danger-soft px-2.75 py-2.25 text-2xs leading-normal">
-          <span className="font-bold text-destructive">✖</span>
+          <span className="font-bold text-status-failed">✖</span>
           <div>
             <ErrorText message={error} />
             <div className="mt-1 text-muted-foreground">The value stays in the field until you close the dialog.</div>
@@ -492,7 +483,7 @@ function SetSecretDialog(props: { env: string; secret: SecretInfo; replace: bool
         </div>
       ) : (
         <div className="mt-2.5 flex items-start gap-2 rounded-md bg-muted px-2.5 py-2 text-2xs leading-normal text-muted-foreground">
-          <span className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-current text-[10px] font-bold">i</span>
+          <span className="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-current text-2xs font-bold">i</span>
           <span>
             After saving, the value is never shown again – not here, not in the log or in results.{envs.length <= 1 && " Runs of other environments do not get it."}{" "}
             {props.service ? (
@@ -506,17 +497,12 @@ function SetSecretDialog(props: { env: string; secret: SecretInfo; replace: bool
         </div>
       )}
       <div className="mt-4 flex items-center justify-end gap-2">
-        <button type="button" onClick={props.onClose} className="inline-flex h-7 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted">
+        <Button onClick={props.onClose}>
           Cancel
-        </button>
-        <button
-          type="button"
-          disabled={value === "" || busy}
-          onClick={save}
-          className="inline-flex h-7 cursor-pointer items-center rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:cursor-default disabled:opacity-50"
-        >
+        </Button>
+        <Button kind="primary" disabled={value === "" || busy} onClick={save}>
           {error ? "Try again" : props.replace ? "Replace value" : "Set value"}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -531,7 +517,7 @@ function ErrorText(props: { message: string }) {
       {m && <b className="font-semibold">{m[1].charAt(0).toUpperCase() + m[1].slice(1)}.</b>}{" "}
       {rest.split(/("[^"]+"|RUNNEL_MASTER_KEY|runnel serve)/).map((part, i) =>
         i % 2 ? (
-          <code key={i} className="rounded-sm bg-background px-1.25 py-px font-mono text-[10px]">
+          <code key={i} className="rounded-sm bg-background px-1.25 py-px font-mono text-2xs">
             {part.replace(/"/g, "")}
           </code>
         ) : (
@@ -572,7 +558,7 @@ function Picker(props: { secrets: SecretInfo[]; current: string; onPick: (name: 
           className="min-w-0 flex-1 border-0 bg-transparent font-mono text-xs text-foreground outline-none"
         />
       </label>
-      <div className="px-2 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">Secrets of the project</div>
+      <div className="px-2 pt-1.5 pb-0.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">Secrets of the project</div>
       {names.length === 0 && <div className="px-2 py-1 text-muted-foreground">{q ? "No secret with this name yet" : "The project has no secrets yet"}</div>}
       {names.map((n) => {
         const info = props.secrets.find((s) => s.name === n && !s.store)!;

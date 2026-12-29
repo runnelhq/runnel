@@ -3,10 +3,12 @@ import type { Problem } from "../../workflow";
 import { PipelineIcon, WorkflowIcon } from "../Icons";
 import type { ExprContext } from "../../expressions";
 import type { FieldValue, OnErrorChoices, PropertiesProps } from "./types";
-import { Check, Field, inputClass, problemsAt, Section, TextInput } from "./controls";
+import { Check, Field, problemsAt, Section, TextInput } from "./controls";
 import { MaxErrorsField } from "./Execution";
 import { WorkflowRun } from "./RunResults";
 import { EntrySection } from "./Entries";
+import { folderHint } from "../../files";
+import { Select } from "../ui/Select";
 
 /** Properties of the workflow when nothing is selected (mockup E7, state "workflow"). */
 export function WorkflowProperties(props: PropertiesProps & { ctx: ExprContext }) {
@@ -172,26 +174,22 @@ export function OnErrorField(props: {
   return (
     <Field label="On error" fieldKey="settings.onError" help={help} problems={props.problems}>
       {(p) => (
-        <select
+        <Select
           id={p.id}
+          labelledBy={p.labelId}
+          invalid={p.invalid}
           value={value}
-          onChange={(e) => props.onSet(e.target.value || null)}
-          className={inputClass(p.invalid, true) + " cursor-pointer"}
-        >
-          {own ? (
-            <>
-              <option value="">{choices?.project ? `Project default (${choices.project})` : "Project default (none)"}</option>
-              <option value="none">None</option>
-            </>
-          ) : (
-            <option value="">None</option>
-          )}
-          {options.map((w) => (
-            <option key={w.path || w.name} value={w.name}>
-              {w.folder ? `${w.name} · ${w.folder}/` : w.name}
-            </option>
-          ))}
-        </select>
+          options={[
+            ...(own
+              ? [
+                  { value: "", label: choices?.project ? `Project default (${choices.project})` : "Project default (none)" },
+                  { value: "none", label: "None" },
+                ]
+              : [{ value: "", label: "None" }]),
+            ...options.map((w) => ({ value: w.name, label: w.name, hint: folderHint(w.folder) })),
+          ]}
+          onChange={(v) => props.onSet(v || null)}
+        />
       )}
     </Field>
   );
