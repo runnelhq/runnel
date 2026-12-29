@@ -52,7 +52,8 @@ func reservedName(stem string) bool {
 		if !ok {
 			number, ok = strings.CutPrefix(s, "LPT")
 		}
-		return ok && utf8.RuneCountInString(number) == 1 && strings.Contains("0123456789¹²³", number)
+		r, size := utf8.DecodeRuneInString(number)
+		return ok && size > 0 && size == len(number) && strings.ContainsRune("0123456789¹²³", r)
 	}
 }
 

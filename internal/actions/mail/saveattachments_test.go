@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"maps"
 	"mime/quotedprintable"
@@ -214,7 +215,7 @@ func TestSaveLimits(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := save(ctx, t, conn, id, dir, nil); err != context.Canceled {
+	if _, err := save(ctx, t, conn, id, dir, nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelled: %v", err)
 	}
 }
