@@ -50,7 +50,7 @@ func (spec Spec) pipelines(envName string) action.PipelineRunner {
 		p, err := Pipeline(PipelineSpec{
 			Name: x.Path, File: file, Data: data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
 			Registry: spec.Transforms, Actions: spec.Registry, Observer: forwardPipeline(call.Log), Rows: rows, Secrets: spec.Secrets, blocks: blocks,
-			TriggerRun: spec.TriggerRun, chain: chain,
+			TriggerData: spec.TriggerData, chain: chain,
 		})
 		if err == nil && len(p.Undeclared) > 0 {
 			err = fmt.Errorf("parameter(s) %v not declared by pipeline %q (declared: %s)", p.Undeclared, p.Pipeline.Name, check.DeclaredOf(p.Pipeline.Parameters))

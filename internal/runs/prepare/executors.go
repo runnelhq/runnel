@@ -33,7 +33,7 @@ func (spec PipelineSpec) workflows(envName string) transform.Workflows {
 		}
 		return &calledWorkflow{t: t, spec: Spec{
 			Name: t.Path, Data: t.Data, File: filepath.FromSlash(t.File), ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
-			Registry: spec.Actions, Transforms: spec.Registry, Secrets: spec.Secrets, TriggerRun: spec.TriggerRun,
+			Registry: spec.Actions, Transforms: spec.Registry, Secrets: spec.Secrets, TriggerData: spec.TriggerData,
 			blocks: spec.blocks, chain: chain, strict: true,
 		}}, nil
 	}

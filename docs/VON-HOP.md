@@ -25,7 +25,7 @@ Palette jedes Wort für sich in Typ, Name und Beschreibung; „set field value�
 | Metadaten: Relational Database Connection | Connection (`<name>.connection.yaml`, Ordner frei, [ADR 0022](adr/0022-connections-secrets.md)) |
 | Hop GUI | Editor im Browser (`runnel serve`) |
 | `hop-run` | `runnel run` |
-| Hop Server, Scheduler | Trigger (Zeitplan, Intervall, Ordner, HTTP) im Server bzw. Windows-Dienst (`runnel service`) |
+| Hop Server, Scheduler | Trigger (Zeitplan, Intervall, Ordner, HTTP, neue Mails) im Server bzw. Windows-Dienst (`runnel service`) |
 | Preview | Datenvorschau im Editor |
 | Metrics | Zähler je Link und Transform beim Lauf |
 | Plugins (Java) | Plugins als eigener Prozess in beliebiger Sprache ([ADR 0019](adr/0019-plugin-protokoll.md)) |
@@ -100,7 +100,7 @@ Noch ohne Entsprechung, teils im [Backlog](ROADMAP.md#backlog):
 | SQL | `db.execute`; Ergebnisse lesen mit `db.query` |
 | HTTP | `http.request` |
 | Mail | `mail.send` |
-| Get mails (POP3/IMAP) | `mail.list` listet die Mails eines Postfachs (IMAP oder Microsoft 365), `mail.read` liest ihren Inhalt, `mail.save-attachments` speichert ihre Anhänge, `mail.move` und `mail.mark` verschieben und markieren sie; POP3 gibt es nicht |
+| Get mails (POP3/IMAP) | `mail.list` listet die Mails eines Postfachs (IMAP oder Microsoft 365), `mail.read` liest ihren Inhalt, `mail.save-attachments` speichert ihre Anhänge, `mail.move` und `mail.mark` verschieben und markieren sie; der Trigger `mail` startet einen Lauf je neuer Mail; POP3 gibt es nicht |
 | File exists, Wait for file | `file.exists`, `file.wait` |
 | Copy files, Move files, Delete files, Create a folder | `file.copy`, `file.move`, `file.delete`, `file.mkdir` |
 | Zip file, Unzip file | `archive.create`, `archive.extract` |

@@ -60,7 +60,7 @@ var CompositeRowRoots = append(append([]string(nil), CompositeActionRoots...), "
 
 // TransformRoots are the names an expression in the configuration of a pipeline
 // transform evaluated once per run can refer to (core.constant): vars, params, env, run
-// trigger (the run that started an after trigger, ADR 0035) and transform, the id and
+// trigger (the run or mail that started it, ADR 0035, 0037) and transform, the id and
 // type of the transform itself (S78).
 var TransformRoots = []string{"vars", "params", "env", "run", "trigger", "transform"}
 
@@ -72,8 +72,8 @@ const ConnectionRoot = "connection"
 // there, where the action evaluates them in order (action.ExecContext.Eval).
 const ValuesRoot = "values"
 
-// TriggerParamRoots are the names an expression in the params of an after trigger can
-// refer to (ADR 0035): trigger, the run that started it.
+// TriggerParamRoots are the names an expression in the params of an after or mail trigger
+// can refer to (ADR 0035, 0037): trigger, the run or mail that started it.
 var TriggerParamRoots = []string{"trigger"}
 
 // NameRoots are the names an expression in a field that names a field of the records can

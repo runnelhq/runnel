@@ -18,9 +18,10 @@ func TestMetrics(t *testing.T) {
 	m.Add(workflow.Skipped, "run:after", -time.Second) // unknown status and trigger, negative time
 	m.Add(workflow.Succeeded, "interval:often", time.Millisecond)
 	m.Add(workflow.Succeeded, "after:report", time.Millisecond)
+	m.Add(workflow.Cancelled, "mail:invoices", time.Minute)
 
 	s := m.Snapshot()
-	want := map[[2]int]uint64{{0, 0}: 1, {0, 1}: 1, {0, 2}: 1, {1, 4}: 1, {1, 6}: 1, {2, 3}: 1, {1, 7}: 1, {0, 5}: 1}
+	want := map[[2]int]uint64{{0, 0}: 1, {0, 1}: 1, {0, 2}: 1, {1, 4}: 1, {1, 7}: 1, {2, 3}: 1, {1, 8}: 1, {0, 5}: 1, {2, 6}: 1}
 	for si := range MetricStatuses {
 		for ti := range MetricTriggers {
 			if got := s.Runs[si][ti]; got != want[[2]int{si, ti}] {
@@ -28,7 +29,7 @@ func TestMetrics(t *testing.T) {
 			}
 		}
 	}
-	if s.Count != [3]uint64{4, 3, 1} {
+	if s.Count != [3]uint64{4, 3, 2} {
 		t.Errorf("count %v", s.Count)
 	}
 	// succeeded: 1 ms, 1 ms and 50 ms ≤ 0.1 s, 2 s ≤ 5 s.
@@ -39,7 +40,7 @@ func TestMetrics(t *testing.T) {
 	if b := s.Buckets[1]; b[0] != 1 || b[3] != 1 || b[4] != 2 || b[len(b)-1] != 2 {
 		t.Errorf("failed buckets %v", b)
 	}
-	if s.Sum[0] != 2.052 || s.Sum[1] != 10+3*3600 || s.Sum[2] != 60 {
+	if s.Sum[0] != 2.052 || s.Sum[1] != 10+3*3600 || s.Sum[2] != 120 {
 		t.Errorf("sum %v", s.Sum)
 	}
 }
@@ -68,5 +69,12 @@ func BenchmarkMetricsAdd(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		m.Add(workflow.Succeeded, "http:import", 1500*time.Millisecond)
+	}
+}
+
+// The arrays have one place for each trigger type.
+func TestMetricTriggers(t *testing.T) {
+	if n := len(MetricsSnapshot{}.Runs[0]); n != len(MetricTriggers) {
+		t.Errorf("%d places for %d triggers", n, len(MetricTriggers))
 	}
 }

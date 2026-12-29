@@ -1,0 +1,22 @@
+# Starts process-invoice for each new mail with a PDF file (S102a, ADR 0037), instead of
+# running fetch-invoices by hand or on a schedule. A mail is done once its run has succeeded:
+# the trigger moves it to INBOX/Done unless the workflow has done so itself. If the run fails,
+# it is tried again after 5 and 10 minutes; after that the mail goes to INBOX/Failed.
+# Both folders must exist in the mailbox. Disabled: set IMAP_HOST and IMAP_USER in project.yaml
+# and the environment variable IMAP_PASSWORD first, then
+#   runnel serve examples/mail
+kind: Trigger
+apiVersion: runnel/v1
+type: mail
+workflow: process-invoice
+enabled: false
+params:
+  MAIL: "{{ trigger?.mail?.id }}"
+  SUBJECT: "{{ trigger?.mail?.subject }}"
+with:
+  connection: invoices
+  attachments: "*.pdf"
+  interval: 1m
+  moveTo: INBOX/Done
+  failedTo: INBOX/Failed
+  retry: { attempts: 3, backoff: 5m, strategy: exponential }

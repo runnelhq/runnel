@@ -315,7 +315,7 @@ function ServerState(props: {
   } else if (t?.next) {
     next = (
       <span>
-        Next {t.type === "file" ? "look into the folder" : "run"} <b className="font-semibold text-foreground">{dateTime(t.next)}</b>
+        Next {t.type === "file" || t.type === "mail" ? "look into the folder" : "run"} <b className="font-semibold text-foreground">{dateTime(t.next)}</b>
       </span>
     );
   }

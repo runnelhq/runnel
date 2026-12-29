@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -161,6 +160,8 @@ func mailRefs(ids []string) ([]mailRef, error) {
 	return out, nil
 }
 
+var errNoMove = errors.New("the server cannot move mails safely: it offers neither MOVE nor UIDPLUS; mark the mails instead (mail.mark)")
+
 // move implements mailbox.
 func (b *imapMailbox) move(ctx context.Context, list []string, target string) (moved, error) {
 	refs, err := mailRefs(list)
@@ -174,7 +175,7 @@ func (b *imapMailbox) move(ctx context.Context, list []string, target string) (m
 	ids := map[mailRef]string{}
 	var away []mailRef
 	for _, r := range refs {
-		if r.folder == folder || strings.EqualFold(r.folder, "INBOX") && strings.EqualFold(folder, "INBOX") {
+		if sameFolder(r.folder, folder) {
 			ids[r] = r.String() // it is there already
 		} else {
 			away = append(away, r)
@@ -184,7 +185,7 @@ func (b *imapMailbox) move(ctx context.Context, list []string, target string) (m
 	caps := b.c.Caps()
 	if len(all) > 0 && !caps.Has(imap.CapMove) && !caps.Has(imap.CapUIDPlus) {
 		// It could only remove all mails marked for deletion, also those of others.
-		return moved{}, b.srv.fail(ctx, errors.New("the server cannot move mails safely: it offers neither MOVE nor UIDPLUS; mark the mails instead (mail.mark)"))
+		return moved{}, b.srv.fail(ctx, errNoMove)
 	}
 	out := moved{}
 	err = b.change(ctx, all, nil, func(g mailGroup, uids []imap.UID) error {

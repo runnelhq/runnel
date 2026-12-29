@@ -98,8 +98,11 @@ func connectionVariants(sc *schema.Schema, reg *connection.Registry) {
 // model.ParseTrigger).
 var triggerRequired = map[string][]string{
 	model.TriggerCron: {"schedule"}, model.TriggerInterval: {"every"},
-	model.TriggerFile: {"folder"}, model.TriggerHTTP: {"method", "path", "auth"},
+	model.TriggerFile: {"folder"}, model.TriggerHTTP: {"method", "path", "auth"}, model.TriggerMail: {"connection"},
 }
+
+// mailDefaults are the defaults of a mail trigger for fields it shares with file triggers.
+var mailDefaults = map[string]any{"folder": model.DefaultMailFolder, "interval": "1m"}
 
 // triggerVariants adds the fields under with: for each trigger type to the schema of
 // trigger files (E20a), like connectionVariants: the form and the help show only those
@@ -116,6 +119,9 @@ func triggerVariants(sc *schema.Schema) {
 				if fs, ok := p.Schema.Properties.Lookup(f); ok {
 					c := *fs
 					c.Description = typeText(fs.Description, typ)
+					if d, ok := mailDefaults[f]; ok && typ == model.TriggerMail {
+						c.Default, c.Examples = d, nil
+					}
 					if f == "auth" {
 						c.Properties = schema.Properties{{Name: "hmac", Schema: hmacSchema()}}
 					}

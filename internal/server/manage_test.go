@@ -66,6 +66,15 @@ func TestRename(t *testing.T) {
 // workflow an after trigger waits for, ADR 0035), calls and
 // settings.onError of project.yaml, workflows and pipelines.
 func TestReferences(t *testing.T) {
+	t.Run("mail trigger", func(t *testing.T) {
+		dir, s := newProject(t)
+		writeFile(t, filepath.Join(dir, "connections", "box.connection.yaml"), "kind: Connection\napiVersion: runnel/v1\ntype: imap\nwith: { host: h, user: u, password: \"${env:P}\" }\n")
+		writeFile(t, filepath.Join(dir, "triggers", "in.trigger.yaml"),
+			"kind: Trigger\napiVersion: runnel/v1\ntype: mail\nworkflow: import\nwith:\n  connection: box\n  moveTo: Done\n")
+		rec := do(t, s, "GET", "/api/v1/references/connections/box.connection.yaml", "")
+		expect(t, rec, http.StatusOK, `"what": "trigger (mail)"`)
+		expect(t, rec, http.StatusOK, `"line": 6`)
+	})
 	dir, s := newProject(t)
 	writeFile(t, filepath.Join(dir, "triggers", "nightly.trigger.yaml"),
 		"kind: Trigger\napiVersion: runnel/v1\ntype: cron\nworkflow: import\nwith: { schedule: \"0 2 * * *\" }\n")

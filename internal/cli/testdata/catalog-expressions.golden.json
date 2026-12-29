@@ -250,7 +250,7 @@
     {
       "name": "trigger",
       "type": "map",
-      "description": "What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; nil if the run was started otherwise; in workflows, pipelines and the params of after triggers",
+      "description": "What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; mail is the mail that started a mail trigger; nil if the run was started otherwise; in workflows, pipelines and the params of after and mail triggers",
       "example": "{{ trigger?.run?.outputs?.count ?? 0 }}",
       "fields": [
         {
@@ -312,6 +312,58 @@
               "name": "counts",
               "type": "map",
               "description": "Records per transform of a pipeline, by id: read, written, errors; empty for workflows"
+            }
+          ]
+        },
+        {
+          "name": "mail",
+          "type": "map",
+          "description": "The mail that started this run. All texts come from the sender: do not trust them",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "description": "Id of the mail for the mail actions, e.g. message of mail.read"
+            },
+            {
+              "name": "messageId",
+              "type": "string",
+              "description": "Message-ID the sender's program gave the mail; the same if the mail is processed again"
+            },
+            {
+              "name": "from",
+              "type": "string",
+              "description": "Address of the sender"
+            },
+            {
+              "name": "fromName",
+              "type": "string",
+              "description": "Name of the sender"
+            },
+            {
+              "name": "to",
+              "type": "list",
+              "description": "Addresses of the recipients"
+            },
+            {
+              "name": "cc",
+              "type": "list",
+              "description": "Addresses in Cc"
+            },
+            {
+              "name": "subject",
+              "type": "string",
+              "description": "Subject"
+            },
+            {
+              "name": "received",
+              "type": "date",
+              "description": "When the mail arrived"
+            },
+            {
+              "name": "attachments",
+              "type": "list",
+              "description": "Attachments with name, size and type"
             }
           ]
         }

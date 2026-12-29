@@ -103,6 +103,7 @@ Rechners, physischer Zugriff.
 | Argumente für Programme | `shell.run` ohne Shell; das Programm nimmt nur Variablen, keine Ausdrücke; Batch-Argumente werden geprüft (`internal/proc`) |
 | Weitergabe an den Fehler-Workflow | nur feste, maskierte Werte, keine Parameter des fehlgeschlagenen Laufs ([ADR 0027](adr/0027-fehler-workflow.md)) |
 | Kettenreaktion über `after`-Trigger | Kreise sind beim Prüfen und Laden der Trigger ein Fehler, Tiefe einer Kette zur Laufzeit höchstens 10; Starts nur über die Grenzen des Servers und `overlap`; `trigger.run` nur als Daten, `error` maskiert ([ADR 0035](adr/0035-trigger-nach-lauf.md); Kreise seit S74a, Tiefe und Grenzen seit S74b, `trigger.run` seit S74c; `internal/triggers/after.go`, `check.go`) |
+| Mails an einen `mail`-Trigger: jeder kann eine schicken und damit einen Lauf starten | Abfrage höchstens alle 10 s und höchstens 100 neue Mails, `overlap: skip` als Standard, `settings.maxConcurrentRuns`; `from` ist nur ein Filter, die Doku empfiehlt SPF, DKIM und DMARC; `trigger.mail` nur als Daten, Zahl und Länge der Werte begrenzt; Zugangsdaten bleiben im Trigger, im Server-Log weder Absender noch Betreff ([ADR 0037](adr/0037-trigger-neue-mails.md); `internal/triggers/mail.go`, `TestTriggerMail`) |
 
 ### 4.4 Programme und Skripte
 
