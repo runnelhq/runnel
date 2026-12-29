@@ -87,7 +87,15 @@ func (b *imapMailbox) find(ctx context.Context, q query, ref mailRef) (listing, 
 	slices.SortFunc(matches, func(x, y found) int {
 		return cmp.Or(x.received.Compare(y.received), cmp.Compare(x.uid, y.uid))
 	})
-	out := listing{total: len(matches)}
+	out := listing{known: map[string]bool{}}
+	matches = slices.DeleteFunc(matches, func(f found) bool {
+		id := mailRef{ref.folder, ref.validity, uint32(f.uid)}.String()
+		if q.known[id] {
+			out.known[id] = true
+		}
+		return q.known[id]
+	})
+	out.total = len(matches)
 	matches = matches[:min(len(matches), q.max)]
 	uids = uids[:0]
 	for _, m := range matches {

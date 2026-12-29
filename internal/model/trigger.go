@@ -21,19 +21,20 @@ import (
 const KindTrigger = "Trigger"
 
 // Trigger types (KONZEPT, chapter 2.7): cron (roadmap S37), file and interval (S38),
-// http (S38a, ADR 0018), after (S74, ADR 0035).
+// http (S38a, ADR 0018), after (S74, ADR 0035), mail (S102a, ADR 0037).
 const (
 	TriggerCron     = "cron"
 	TriggerFile     = "file"
 	TriggerInterval = "interval"
 	TriggerHTTP     = "http"
 	TriggerAfter    = "after"
+	TriggerMail     = "mail"
 )
 
 // triggerTypes are the trigger types in the order of messages and the editor.
-var triggerTypes = []string{TriggerCron, TriggerInterval, TriggerFile, TriggerHTTP, TriggerAfter}
+var triggerTypes = []string{TriggerCron, TriggerInterval, TriggerFile, TriggerHTTP, TriggerAfter, TriggerMail}
 
-// TriggerTypes returns the trigger types: cron, interval, file, http and after.
+// TriggerTypes returns the trigger types: cron, interval, file, http, after and mail.
 func TriggerTypes() []string { return slices.Clone(triggerTypes) }
 
 // triggerTypeList names the types for messages: "cron, interval, file or http".
@@ -106,8 +107,8 @@ type Trigger struct {
 	// Name comes from the file name (ADR 0032), e.g. nightly for nightly.trigger.yaml.
 	Name        string `yaml:"-" json:"name"`
 	Description string `yaml:"description,omitempty" json:"description,omitempty" doc:"What the trigger starts and why"`
-	// Type is cron, interval, file, http or after.
-	Type string `yaml:"type" json:"type" doc:"When the trigger starts runs: cron (schedule), interval (fixed time between runs), file (new files in a folder), http (a call to an address) or after (another run has ended)" schema:"required,enum=cron|interval|file|http|after"`
+	// Type is cron, interval, file, http, after or mail.
+	Type string `yaml:"type" json:"type" doc:"When the trigger starts runs: cron (schedule), interval (fixed time between runs), file (new files in a folder), http (a call to an address), after (another run has ended) or mail (new mails in a mailbox)" schema:"required,enum=cron|interval|file|http|after|mail"`
 	// Workflow or Pipeline names what the trigger starts (ADR 0032): exactly one of them,
 	// by name (the file name without the ending).
 	Workflow string `yaml:"workflow,omitempty" json:"workflow,omitempty" doc:"Workflow to start, by name (its file name without .workflow.yaml); a trigger starts either a workflow or a pipeline" schema:"example=import"`
@@ -158,7 +159,7 @@ type TriggerSettings struct {
 
 	// Overlap decides what happens while the previous run of the trigger still runs:
 	// skip (default) or allow.
-	Overlap string `yaml:"overlap,omitempty" json:"overlap,omitempty" doc:"cron, interval, file, after: what happens while the previous run still runs: skip it or allow another run" schema:"enum=skip|allow,default=skip,group=More"`
+	Overlap string `yaml:"overlap,omitempty" json:"overlap,omitempty" doc:"cron, interval, file, after, mail: what happens while the previous run still runs: skip it or allow another run" schema:"enum=skip|allow,default=skip,group=More"`
 	// CatchUp is none (default) or latest: when the server starts, one run for the latest
 	// time missed since the last run of the trigger in the run history (S37b).
 	CatchUp string `yaml:"catchUp,omitempty" json:"catchUp,omitempty" doc:"cron: what happens to times missed while the server was not running: none leaves them out, latest starts one run for the latest missed time when the server starts (needs the run history)" schema:"enum=none|latest,default=none,group=More"`
@@ -171,13 +172,13 @@ type TriggerSettings struct {
 
 	// Folder is the folder to watch (file), relative to the project or absolute (also
 	// UNC); "folder" as in file.list (ADR 0025, R5a).
-	Folder string `yaml:"folder,omitempty" json:"folder,omitempty" doc:"file: folder to watch, relative to the project folder or absolute (also UNC)" schema:"example=inbox,group=When"`
+	Folder string `yaml:"folder,omitempty" json:"folder,omitempty" doc:"file: folder to watch, relative to the project folder or absolute (also UNC); mail: folder of the mailbox, also one in another, e.g. INBOX/Invoices" schema:"example=inbox,group=When"`
 	// Path is the path of the address with placeholders (http).
 	Path string `yaml:"path,omitempty" json:"path,omitempty" doc:"http: path of the address with placeholders, e.g. /api/customers/{id}" schema:"example=/api/customers/{id},group=When"`
 	// Pattern selects files by name, e.g. "*.csv" (file; default "*"); case is ignored.
 	Pattern string `yaml:"pattern,omitempty" json:"pattern,omitempty" doc:"file: names of the files, e.g. *.csv; upper and lower case are ignored" schema:"default=*,group=When"`
 	// Interval is the time between two looks into the folder (file; default 10s).
-	Interval Duration `yaml:"interval,omitempty" json:"interval,omitempty" doc:"file: time between two looks into the folder" schema:"format=runnel-duration,default=10s,group=When"`
+	Interval Duration `yaml:"interval,omitempty" json:"interval,omitempty" doc:"file, mail: time between two looks into the folder; mail: at least 10s" schema:"format=runnel-duration,default=10s,group=When"`
 	// Param is the parameter of the target that receives the path of the file (each) or
 	// the paths of the files as a JSON list (batch).
 	Param string `yaml:"param,omitempty" json:"param,omitempty" doc:"file: parameter of the target that gets the path of the file (each) or the paths as a JSON list (batch)" schema:"example=FILE,group=Files"`
@@ -185,6 +186,17 @@ type TriggerSettings struct {
 	Mode string `yaml:"mode,omitempty" json:"mode,omitempty" doc:"file: one run per new file (each) or one run for all new files of a look (batch)" schema:"enum=each|batch,default=each,group=Files"`
 	// Existing is process (default) or ignore: files already there when the server starts.
 	Existing string `yaml:"existing,omitempty" json:"existing,omitempty" doc:"file: what happens to files already in the folder when the server starts: process them or ignore them" schema:"enum=process|ignore,default=process,group=Files"`
+
+	// The fields of mail triggers (S102a, ADR 0037); folder, interval and overlap are above.
+	Connection  string `yaml:"connection,omitempty" json:"connection,omitempty" doc:"mail: connection of the mailbox, of type imap or m365, by name; may be a variable, e.g. ${MAILBOX}" schema:"connection=imap|m365,example=invoices,group=When"`
+	From        string `yaml:"from,omitempty" json:"from,omitempty" doc:"mail: only mails from this address, or from a domain with @example.com. A filter, no protection: anyone can forge a sender" schema:"example=@example.com,group=When"`
+	Subject     string `yaml:"subject,omitempty" json:"subject,omitempty" doc:"mail: only mails with this text in the subject, ignoring case" schema:"example=Invoice,group=When"`
+	Attachments string `yaml:"attachments,omitempty" json:"attachments,omitempty" doc:"mail: only mails with an attachment whose name matches, with wildcards, e.g. *.pdf" schema:"example=*.pdf,group=When"`
+	After       string `yaml:"after,omitempty" json:"after,omitempty" doc:"mail: what happens to a mail after a successful run: move it to moveTo, or mark it as read. With read, a mail someone opens first is never processed" schema:"enum=move|read,default=move,group=Mails"`
+	MoveTo      string `yaml:"moveTo,omitempty" json:"moveTo,omitempty" doc:"mail: folder for mails that are done; it must exist (required with after: move)" schema:"example=Done,group=Mails"`
+	// Retry tries a mail again whose run failed; FailedTo is where it goes after that.
+	Retry    *TriggerRetry `yaml:"retry,omitempty" json:"retry,omitempty" doc:"mail: runs for a mail when they fail, e.g. { attempts: 3, backoff: 5m } with strategy fixed or exponential" schema:"group=Mails"`
+	FailedTo string        `yaml:"failedTo,omitempty" json:"failedTo,omitempty" doc:"mail: folder for mails whose last attempt failed; it must exist. Without it they stay, and are left out until the server starts again" schema:"example=Failed,group=Mails"`
 
 	// Method is the HTTP method (http): GET, POST, PUT, PATCH or DELETE. Path (above) is
 	// the URL path with placeholders, e.g. /api/customers/{id}.
@@ -210,9 +222,12 @@ func (t *Trigger) EveryValue() time.Duration {
 	return d
 }
 
-// PollInterval returns the time between two looks into the folder of a file trigger.
+// PollInterval returns the time between two looks into the folder of a file or mail trigger.
 func (t *Trigger) PollInterval() time.Duration {
 	d, _ := t.With.Interval.Value()
+	if d == 0 && t.Type == TriggerMail {
+		return DefaultMailInterval
+	}
 	if d == 0 {
 		return DefaultFileInterval
 	}
@@ -286,7 +301,7 @@ func (t *Trigger) File() string { return t.src.name }
 
 // Next returns the first time of the schedule after the given one: the next time of
 // the cron schedule in the time zone of the trigger, or one interval later (interval).
-// It is zero for file triggers (they start runs when files arrive) and for triggers
+// It is zero for file and mail triggers (they start runs when something arrives) and for triggers
 // without a valid schedule.
 func (t *Trigger) Next(after time.Time) time.Time {
 	switch {
@@ -428,10 +443,10 @@ func (t *Trigger) validate() error {
 		v, ok := t.Params[key].(string)
 		switch {
 		case !ok || !expr.Contains(v):
-		case t.Type != TriggerAfter:
-			errs = append(errs, s.errorf(keyPath("$.params", key), "parameter %s: expressions {{ … }} are only supported in after triggers (trigger.run); use a fixed value or ${…}", key))
+		case t.Type != TriggerAfter && t.Type != TriggerMail:
+			errs = append(errs, s.errorf(keyPath("$.params", key), "parameter %s: expressions {{ … }} are only supported in after triggers (trigger.run) and mail triggers (trigger.mail); use a fixed value or ${…}", key))
 		default:
-			// After triggers: the data of the run that started them (ADR 0035).
+			// The data of the run or mail that started them (ADR 0035, 0037).
 			if err := expr.Check(v, expr.TriggerParamRoots); err != nil {
 				errs = append(errs, s.errorf(keyPath("$.params", key), "parameter %s: %v", key, err))
 			}
@@ -448,8 +463,10 @@ func (t *Trigger) validate() error {
 		errs = append(errs, t.checkHTTP()...)
 	case TriggerAfter:
 		errs = append(errs, t.checkAfter()...)
+	case TriggerMail:
+		errs = append(errs, t.checkMail()...)
 	}
-	if t.Type == TriggerCron || t.Type == TriggerInterval || t.Type == TriggerFile || t.Type == TriggerAfter {
+	if slices.Contains(fieldsOf[t.Type], "overlap") {
 		errs = append(errs, t.checkOverlap()...)
 	}
 	switch t.With.History {
@@ -473,6 +490,7 @@ var fieldsOf = map[string][]string{
 	TriggerFile:     {"folder", "pattern", "interval", "param", "mode", "existing", "overlap", "history"},
 	TriggerHTTP:     {"method", "path", "auth", "response", "timeout", "maxConcurrentRuns", "history"},
 	TriggerAfter:    {"workflow", "pipeline", "status", "overlap", "history"},
+	TriggerMail:     {"connection", "folder", "from", "subject", "attachments", "interval", "after", "moveTo", "retry", "failedTo", "overlap", "history"},
 }
 
 // TriggerFields returns the fields under with: a trigger type uses, e.g. schedule,
@@ -490,6 +508,8 @@ func (t *Trigger) unusedFields() Errors {
 		"timeout": t.With.Timeout != "", "history": t.With.History != "",
 		"catchUp": t.With.CatchUp != "", "catchUpWithin": t.With.CatchUpWithin != "",
 		"workflow": t.With.Workflow != "", "pipeline": t.With.Pipeline != "", "status": t.With.Status != nil,
+		"connection": t.With.Connection != "", "from": t.With.From != "", "subject": t.With.Subject != "", "attachments": t.With.Attachments != "",
+		"after": t.With.After != "", "moveTo": t.With.MoveTo != "", "retry": t.With.Retry != nil, "failedTo": t.With.FailedTo != "",
 	}
 	var errs Errors
 	for _, f := range slices.Sorted(maps.Keys(set)) {
@@ -669,6 +689,8 @@ func (t *Trigger) Describe() string {
 		return t.HTTPMethod() + " " + t.With.Path
 	case TriggerAfter:
 		return t.SourceText() + " (" + strings.Join(t.AfterStatuses(), ", ") + ")"
+	case TriggerMail:
+		return fmt.Sprintf("new mails in %s (%s)", t.MailFolder(), t.With.Connection)
 	}
 	return t.Type
 }

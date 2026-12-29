@@ -361,9 +361,9 @@ func (s *Server) startTrigger(t *model.Trigger, r triggers.StartRequest) (trigge
 		return triggers.Started{}, err
 	}
 	trigger := t.Type + ":" + t.Name
-	// Expressions in the params of an after trigger: trigger.run (ADR 0035). An error
+	// Expressions in the params of the trigger, e.g. trigger.run or trigger.mail. An error
 	// counts as a run that did not start.
-	evaluated, err := triggers.ExprParams(context.Background(), t, r.TriggerRun)
+	evaluated, err := triggers.ExprParams(context.Background(), t, r.Trigger)
 	for k, v := range evaluated {
 		if params == nil {
 			params = map[string]string{}
@@ -375,15 +375,16 @@ func (s *Server) startTrigger(t *model.Trigger, r triggers.StartRequest) (trigge
 	if err == nil {
 		run, pend, err = s.startFile(name, data, startOptions{env: t.Environment, params: params, triggerParams: fixed, trigger: trigger,
 			client: r.Client, request: r.Request, respond: r.Respond, history: r.History, rows: rows, catchUp: r.CatchUp,
-			parent: r.Parent, after: true, chain: r.Chain, triggerRun: r.TriggerRun})
+			parent: r.Parent, after: true, chain: r.Chain, triggerData: r.Trigger})
 	}
 	// A run that fails before it starts (e.g. a missing secret) is reported too (ADR 0027)
 	// and starts the after triggers that wait for failed runs (ADR 0035).
+	again := err != nil && err.Error() == r.Before // reported already
 	f, ok := runs.StartFailure(s.proj.Dir, name, data, trigger, t.Environment, false, err)
-	if ok {
+	if ok && !again {
 		s.onError.Add(f)
 	}
-	if f.Run.Path != "" {
+	if f.Run.Path != "" && !again {
 		// In its own goroutine: the scheduler may be starting this trigger.
 		go s.triggers.RunEnded(triggers.Ended{Path: name, Kind: f.Run.Kind, Name: f.Run.Name, Status: string(workflow.Failed), Chain: r.Chain,
 			Data: f.TriggerRun()})
@@ -456,8 +457,8 @@ type startOptions struct {
 	// the runs of a chain of after triggers before it (runs of triggers, ADR 0035).
 	after bool
 	chain []string
-	// triggerRun is trigger.run in expressions (ADR 0035).
-	triggerRun map[string]any
+	// triggerData is trigger in expressions (prepare.Spec.TriggerData).
+	triggerData map[string]any
 }
 
 // startFile starts a run of the saved workflow or pipeline name of the project. The
@@ -471,12 +472,12 @@ func (s *Server) startFile(name string, data []byte, o startOptions) (runs.Run, 
 	if files.Kind(name) == "pipeline" {
 		pend, _, err = s.runs.PreparePipelineRun(name, prepare.PipelineSpec{Name: name, Data: data, ProjectDir: s.proj.Dir,
 			Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.transforms, Actions: s.registry, Trigger: o.trigger, Client: o.client,
-			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets, Parent: o.parent, TriggerRun: o.triggerRun})
+			Rows: o.rows, Respond: o.respond, History: o.history, NoOnError: o.noOnError, CatchUp: o.catchUp, Secrets: s.secrets, Parent: o.parent, TriggerData: o.triggerData})
 	} else {
 		pend, _, err = s.runs.PrepareRun(name, prepare.Spec{Name: name, File: filepath.Join(s.proj.Dir, filepath.FromSlash(name)), Data: data,
 			ProjectDir: s.proj.Dir, Env: o.env, Params: o.params, TriggerParams: o.triggerParams, Registry: s.registry, Transforms: s.transforms, Trigger: o.trigger,
 			Client: o.client, Request: o.request, Respond: o.respond, History: o.history, NoOnError: o.noOnError,
-			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets, Parent: o.parent, TriggerRun: o.triggerRun})
+			StepData: o.stepData, CatchUp: o.catchUp, Secrets: s.secrets, Parent: o.parent, TriggerData: o.triggerData})
 	}
 	if err != nil {
 		return runs.Run{}, nil, err

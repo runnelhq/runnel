@@ -251,6 +251,8 @@ func (g *graphBox) message(w http.ResponseWriter, r *http.Request, parts []strin
 	switch {
 	case r.Method == http.MethodPatch:
 		g.log = append(g.log, "PATCH "+m.subject+" "+string(body))
+		change := struct{ IsRead *bool }{&m.read}
+		_ = json.Unmarshal(body, &change)
 		_, _ = w.Write([]byte("{}"))
 	case r.Method == http.MethodPost && parts[1] == "move":
 		var to struct{ DestinationID string }

@@ -1,7 +1,7 @@
 // Package triggers starts the runs of the triggers of a project: at the times of a
-// cron schedule, at a fixed interval, for new files in a folder (files.go) and for
-// requests to its own HTTP listener (http.go, respond.go). It reads the trigger files,
-// works out when each is due and starts the target.
+// cron schedule, at a fixed interval, for new files in a folder (files.go), for requests
+// to its own HTTP listener (http.go, respond.go) and for new mails (mail.go). It reads the
+// trigger files, works out when each is due and starts the target.
 package triggers
 
 import (
@@ -85,6 +85,12 @@ type Scheduler struct {
 	running atomic.Bool
 
 	http httpTriggers
+
+	// open opens the mailbox of a mail trigger (openMailbox; tests replace it). mails counts
+	// the looks into mailboxes and the runs they wait for; see StopMails for the rest.
+	open                func(ctx context.Context, t *model.Trigger) (mailbox, func(string) string, error)
+	mails               sync.WaitGroup
+	stopped, cancelling bool
 }
 
 // entry is a trigger as last loaded, with the state it shares with the entries of the
@@ -101,9 +107,10 @@ type entry struct {
 type state struct {
 	next   time.Time
 	last   *Fired
-	active []string // runs started by the trigger that may still run
-	files  *watch   // file triggers
-	// of is the trigger next and files were worked out for.
+	active []string   // runs started by the trigger that may still run
+	files  *watch     // file triggers
+	mails  *mailWatch // mail triggers
+	// of is the trigger next, files and mails were worked out for.
 	of *model.Trigger
 	// startMu makes counting the running runs and starting one atomic (http, after).
 	startMu sync.Mutex
@@ -145,9 +152,12 @@ type StartRequest struct {
 	// Chain names the runs of a chain of after triggers before the new run, the first
 	// one first, e.g. ["workflow import", "pipeline load"] (after; MaxChain).
 	Chain []string
-	// TriggerRun is trigger.run in expressions (after, ADR 0035): the data of the run
-	// that started the trigger, for its target and the expressions in its params.
-	TriggerRun map[string]any
+	// Trigger is trigger in expressions, for the target and the params of the trigger: run,
+	// the run that started an after trigger (ADR 0035), or mail (ADR 0037).
+	Trigger map[string]any
+	// Before is why the start before could not start a run; the same reason is not reported
+	// again, neither in the log nor to an error workflow (mail).
+	Before string
 }
 
 // Started is a run that Start has started.
@@ -231,6 +241,7 @@ func New(opts Options) *Scheduler {
 	}
 	s := &Scheduler{opts: opts, states: map[string]*state{}}
 	s.http.s = s
+	s.open = s.openMailbox
 	return s
 }
 
@@ -276,7 +287,11 @@ func (s *Scheduler) reloadEntry(t *model.Trigger, now time.Time) *entry {
 	e := &entry{t: t, state: st, inactive: InactiveReason(t, s.opts.Environment)}
 	prev := st.of
 	st.of = t
+	if t.Type != model.TriggerMail || st.mails != nil && !sameMailbox(prev, t) {
+		st.mails = nil
+	}
 	if !e.runs() || s.opts.Off {
+		// The mails of a disabled trigger are kept: those of running runs are still put away.
 		st.next, st.files = time.Time{}, nil
 		return e
 	}
@@ -285,6 +300,12 @@ func (s *Scheduler) reloadEntry(t *model.Trigger, now time.Time) *entry {
 		return e
 	case t.Type == model.TriggerInterval && !st.next.IsZero() && prev.Type == t.Type && prev.EveryValue() == t.EveryValue():
 		return e
+	case t.Type == model.TriggerMail:
+		st.files, st.next = nil, now
+		if st.mails == nil {
+			st.mails = newMailWatch()
+		}
+		st.mails.checked = false
 	case t.Type == model.TriggerFile:
 		st.files, st.next = newWatch(t, s.opts.Dir), now
 	default:
@@ -445,14 +466,21 @@ func (s *Scheduler) Tick(now time.Time) time.Time {
 func (s *Scheduler) fire(e *entry, now time.Time) {
 	t := e.t
 	s.mu.Lock()
-	if t.Type == model.TriggerFile {
+	if t.Type == model.TriggerFile || t.Type == model.TriggerMail {
 		e.next = now.Add(t.PollInterval())
 	} else {
 		e.next = t.Next(now) // a time missed while sleeping counts once
 	}
+	mails := e.mails
 	s.mu.Unlock()
-	if t.Type == model.TriggerFile {
+	switch t.Type {
+	case model.TriggerFile:
 		s.checkFolder(e, now)
+		return
+	case model.TriggerMail:
+		if mails != nil {
+			s.checkMail(t.Name, mails, false)
+		}
 		return
 	}
 	s.start(e, now, StartRequest{History: t.HistoryMode()}, nil)
@@ -530,12 +558,12 @@ func (s *Scheduler) dropEnded(e *entry) {
 	s.mu.Unlock()
 }
 
-// start starts a run of the trigger unless overlap: skip prevents it and reports
+// start starts a run of the trigger unless overlap: skip prevents it; ok reports
 // whether it was started. params are set in addition to those of the trigger; files
-// are the files the run is for (file triggers). A file trigger logs a skip or an
+// are the files the run is for (file triggers). A file or mail trigger logs a skip or an
 // error only once while it repeats at each check. catchUp is the missed time a run
 // catches up; zero for a regular run.
-func (s *Scheduler) start(e *entry, now time.Time, req StartRequest, files []string) bool {
+func (s *Scheduler) start(e *entry, now time.Time, req StartRequest, files []string) (started Started, ok bool) {
 	t := e.t
 	catchUp := req.CatchUp
 	s.dropEnded(e)
@@ -546,7 +574,10 @@ func (s *Scheduler) start(e *entry, now time.Time, req StartRequest, files []str
 		running = e.active[0]
 	}
 	repeat := func(f *Fired) bool {
-		return t.Type == model.TriggerFile && f.RunID == "" && e.last != nil && e.last.RunID == "" &&
+		if req.Before != "" {
+			return f.Error == req.Before
+		}
+		return (t.Type == model.TriggerFile || t.Type == model.TriggerMail) && f.RunID == "" && e.last != nil && e.last.RunID == "" &&
 			e.last.Skipped == f.Skipped && e.last.Error == f.Error
 	}
 	s.mu.Unlock()
@@ -577,7 +608,7 @@ func (s *Scheduler) start(e *entry, now time.Time, req StartRequest, files []str
 		f.Error = err.Error()
 		msg = fmt.Sprintf("trigger %q: %s was not started: %v", t.Name, what, err)
 	} else {
-		f.RunID = run.ID
+		f.RunID, started = run.ID, run
 		msg = fmt.Sprintf("trigger %q: started %s, run %s", t.Name, what, run.ID)
 	}
 
@@ -595,7 +626,7 @@ func (s *Scheduler) start(e *entry, now time.Time, req StartRequest, files []str
 	default:
 		s.opts.Log(msg)
 	}
-	return f.RunID != ""
+	return started, f.RunID != ""
 }
 
 // Run reloads the triggers and starts their runs until ctx is done. Changed trigger

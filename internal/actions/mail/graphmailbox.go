@@ -230,7 +230,7 @@ func (b *graphMailbox) list(ctx context.Context, q query) (listing, error) {
 		"$select": {graphMailFields}, "$expand": {graphMailExpand},
 		"$filter": {filter}, "$orderby": {"receivedDateTime"}, "$top": {strconv.Itoa(graphPage)}, "$count": {"true"},
 	}
-	var out listing
+	out := listing{known: map[string]bool{}}
 	seen := map[string]bool{}
 	narrowed := q.from != "" || q.subject != "" || q.attachments != "" || !q.since.IsZero() && q.since.Nanosecond() != 0
 	err = graphPages(ctx, b, "mailFolders/"+url.PathEscape(folder)+"/messages", query, func(list []graphMessage, count *int) (bool, error) {
@@ -241,11 +241,20 @@ func (b *graphMailbox) list(ctx context.Context, q query) (listing, error) {
 			if seen[m.ID] = true; len(seen) > maxChecked {
 				return false, tooManyMails(len(seen))
 			}
+			known := q.known[graphRefPrefix+m.ID]
+			if !known && !narrowed && len(out.mails) == q.max {
+				out.total++
+				continue
+			}
 			info, cut, links, err := b.info(ctx, m)
 			if err != nil {
 				return false, err
 			}
-			if info.received.Before(q.since) || !q.matchFrom([]string{info.from}) || !q.matchSubject(info.subject) || !q.matchAttachments(info.attachments) {
+			if !q.match(info) {
+				continue
+			}
+			if known {
+				out.known[info.id] = true
 				continue
 			}
 			if out.total++; len(out.mails) == q.max {
@@ -269,6 +278,11 @@ func (b *graphMailbox) list(ctx context.Context, q query) (listing, error) {
 		return listing{}, b.fail(ctx, err)
 	}
 	return out, nil
+}
+
+// match reports whether a mail matches the filters; include is up to the server.
+func (q query) match(m mailInfo) bool {
+	return !m.received.Before(q.since) && q.matchFrom([]string{m.from}) && q.matchSubject(m.subject) && q.matchAttachments(m.attachments)
 }
 
 // info turns a mail of Graph into one for the output; all texts come from the sender. cut:

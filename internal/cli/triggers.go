@@ -60,6 +60,8 @@ func newTriggersCommand() *cobra.Command {
 						next = "when the run ends"
 					case t.Type == model.TriggerFile:
 						next = "on new files"
+					case t.Type == model.TriggerMail:
+						next = "on new mails"
 					case t.Type == model.TriggerHTTP:
 						next = "on request"
 					default:

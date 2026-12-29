@@ -68,7 +68,7 @@ var Roots = []Doc{
 		{Name: "drive", Type: "string", Description: "Its document library (library, else the default one of site) or the OneDrive of user, e.g. drives/b!xyz or users/a@contoso.com/drive"},
 	}, Example: "{{ connection.drive + \"/root/children\" }}"},
 	{Name: "values", Type: "map", Description: "The values above in the list values of core.set, by name, with their type: only in the value of an entry there", Example: "{{ addDays(values.from, 30) }}"},
-	{Name: "trigger", Type: "map", Description: "What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; nil if the run was started otherwise; in workflows, pipelines and the params of after triggers", Fields: []Doc{
+	{Name: "trigger", Type: "map", Description: "What started the run: run is the run an after trigger waits for, or the failed run of an error workflow; mail is the mail that started a mail trigger; nil if the run was started otherwise; in workflows, pipelines and the params of after and mail triggers", Fields: []Doc{
 		{Name: "run", Type: "map", Description: "The run that started this one", Fields: []Doc{
 			{Name: "id", Type: "string", Description: "Id of the run; empty if it did not start"},
 			{Name: "name", Type: "string", Description: "Name of the workflow or pipeline"},
@@ -81,6 +81,17 @@ var Roots = []Doc{
 			{Name: "error", Type: "string", Description: "Reason of the failure, secrets masked; empty unless failed"},
 			{Name: "outputs", Type: "map", Description: "Outputs of a workflow; empty for pipelines and error workflows"},
 			{Name: "counts", Type: "map", Description: "Records per transform of a pipeline, by id: read, written, errors; empty for workflows"},
+		}},
+		{Name: "mail", Type: "map", Description: "The mail that started this run. All texts come from the sender: do not trust them", Fields: []Doc{
+			{Name: "id", Type: "string", Description: "Id of the mail for the mail actions, e.g. message of mail.read"},
+			{Name: "messageId", Type: "string", Description: "Message-ID the sender's program gave the mail; the same if the mail is processed again"},
+			{Name: "from", Type: "string", Description: "Address of the sender"},
+			{Name: "fromName", Type: "string", Description: "Name of the sender"},
+			{Name: "to", Type: "list", Description: "Addresses of the recipients"},
+			{Name: "cc", Type: "list", Description: "Addresses in Cc"},
+			{Name: "subject", Type: "string", Description: "Subject"},
+			{Name: "received", Type: "date", Description: "When the mail arrived"},
+			{Name: "attachments", Type: "list", Description: "Attachments with name, size and type"},
 		}},
 	}, Example: "{{ trigger?.run?.outputs?.count ?? 0 }}"},
 }

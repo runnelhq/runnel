@@ -1,6 +1,7 @@
 package triggers
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/runnelhq/runnel/internal/check"
+	"github.com/runnelhq/runnel/internal/connections"
 	"github.com/runnelhq/runnel/internal/expr"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs/prepare"
@@ -70,6 +72,7 @@ func CheckTrigger(t *model.Trigger, p *model.Project, blocks *model.Blocks, loca
 	}
 	errs = append(errs, checkCatchUp(t)...)
 	errs = append(errs, checkAfter(t, blocks, env)...)
+	errs = append(errs, checkMail(t, p, env)...)
 	t.UseSecrets(model.SecretLookup(p, triggerEnvironment(t, p, env), local))
 	params, what, err := TargetParams(t, blocks)
 	if located, ok := errors.AsType[*model.Error](err); ok {
@@ -198,7 +201,7 @@ func checkFileParam(t *model.Trigger, params []model.Parameter, what string) mod
 }
 
 // TriggerParams returns the parameters of a trigger as text, as given at start; those
-// with an expression (after triggers) are left out: ExprParams evaluates them.
+// with an expression (after and mail triggers) are left out: ExprParams evaluates them.
 func TriggerParams(t *model.Trigger) map[string]string {
 	if len(t.Params) == 0 {
 		return nil
@@ -223,15 +226,15 @@ func isExpr(v any) bool {
 	return ok && expr.Contains(s)
 }
 
-// ExprParams evaluates the parameters of an after trigger that are expressions {{ … }}
-// with trigger.run, the data of the run that started it (ADR 0035); nil: trigger is nil,
-// e.g. for "Run target now". The values are data: given at start like the values of a
+// ExprParams evaluates the parameters of a trigger that are expressions {{ … }}; trigger is
+// StartRequest.Trigger, e.g. the run that started an after trigger; nil for
+// "Run target now". The values are data: given at start like the values of a
 // request, never expanded again.
-func ExprParams(ctx context.Context, t *model.Trigger, triggerRun map[string]any) (map[string]string, error) {
+func ExprParams(ctx context.Context, t *model.Trigger, trigger map[string]any) (map[string]string, error) {
 	var out map[string]string
-	var trigger any
-	if triggerRun != nil {
-		trigger = map[string]any{"run": triggerRun}
+	var root any
+	if trigger != nil {
+		root = trigger
 	}
 	for _, k := range slices.Sorted(maps.Keys(t.Params)) {
 		v := t.Params[k]
@@ -240,7 +243,7 @@ func ExprParams(ctx context.Context, t *model.Trigger, triggerRun map[string]any
 		}
 		tpl, err := expr.Compile(v.(string), expr.TriggerParamRoots)
 		if err == nil {
-			v, err = tpl.Eval(ctx, map[string]any{"trigger": trigger})
+			v, err = tpl.Eval(ctx, map[string]any{"trigger": root})
 		}
 		if err != nil {
 			return nil, fmt.Errorf("parameter %s of trigger %s: %w", k, t.Name, err)
@@ -311,4 +314,37 @@ func orList(names []string) string {
 		return strings.Join(list, "")
 	}
 	return strings.Join(list[:len(list)-1], ", ") + " or " + list[len(list)-1]
+}
+
+// checkMail checks a mail trigger against the project (ADR 0037): its connection is there and
+// opens a mailbox, and its filters are valid.
+func checkMail(t *model.Trigger, p *model.Project, env string) model.Errors {
+	if t.Type != model.TriggerMail {
+		return nil
+	}
+	var errs model.Errors
+	if err := watchOf(t).Check(); err != nil {
+		field, _, _ := strings.Cut(err.Error(), ":")
+		errs = append(errs, t.ErrorAt("$.with."+field, "%v", err))
+	}
+	if t.MailAfter() == model.MailRead {
+		errs = append(errs, t.WarningAt("$.with.after", "after: read only sees unread mails: one that someone opens first is never processed; after: move is safer"))
+	}
+	if p == nil {
+		return errs
+	}
+	name, err := mailConnection(t, p, triggerEnvironment(t, p, env))
+	if err != nil {
+		return append(errs, t.ErrorAt("$.with.connection", "%v", err))
+	}
+	c := p.Connections[name]
+	switch {
+	case c == nil:
+		errs = append(errs, t.ErrorAt("$.with.connection", "%s", model.UnknownConnection(p, name)))
+	case c.Type != connections.TypeIMAP && c.Type != connections.TypeM365:
+		errs = append(errs, t.ErrorAt("$.with.connection", "connection %s has type %s, not imap or m365", name, c.Type))
+	case c.Type == connections.TypeM365 && strings.TrimSpace(fmt.Sprint(cmp.Or(c.With["mailbox"], any("")))) == "":
+		errs = append(errs, t.ErrorAt("$.with.connection", "connection %s names no mailbox: set mailbox in it", name))
+	}
+	return errs
 }

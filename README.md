@@ -32,8 +32,8 @@ Version 1.1 – was Runnel kann (Überblick im [Changelog](CHANGELOG.md)):
   zusammenführen – als Strom, auch für große Dateien; andere Pipelines und Workflows je Datensatz oder Gruppe aufrufen.
 - **Tests** für Workflows und Pipelines mit Testdaten und Mocks (`runnel test`).
 - **Ausdrücke** `{{ … }}` mit Funktionen für Texte, Zahlen, Datumswerte und Listen (`runnel catalog --expressions`).
-- **Editor** im Browser (`runnel serve`), **Trigger** (Zeitplan, Intervall, Ordner, HTTP, nach einem anderen Lauf) und
-  der Betrieb als **Windows-Dienst**; Run-Historie, Connections und Secrets je Environment, Plugins.
+- **Editor** im Browser (`runnel serve`), **Trigger** (Zeitplan, Intervall, Ordner, HTTP, nach einem anderen Lauf,
+  neue Mails) und der Betrieb als **Windows-Dienst**; Run-Historie, Connections und Secrets je Environment, Plugins.
 
 Die vollständige Liste der Bausteine zeigt `runnel catalog`.
 

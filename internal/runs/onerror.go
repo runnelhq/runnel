@@ -131,7 +131,7 @@ func rfc3339(t *time.Time) string {
 func ErrorSpec(f Failure, projectDir, rel, file string, data []byte) prepare.Spec {
 	spec := prepare.Spec{Name: rel, File: file, Data: data,
 		ProjectDir: projectDir, Env: f.Run.Environment, Trigger: TriggerError, Parent: f.Run.ID, Params: map[string]string{},
-		TriggerRun: f.TriggerRun()}
+		TriggerData: map[string]any{"run": f.TriggerRun()}}
 	if w, err := model.ParseWorkflow(file, data); err == nil {
 		spec.Params = f.Params(w.Parameters)
 	}

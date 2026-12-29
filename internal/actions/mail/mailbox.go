@@ -34,6 +34,10 @@ type mailbox interface {
 	// exists. Both change nothing if one of the mails is missing.
 	mark(ctx context.Context, ids []string, m marks) (int, error)
 	move(ctx context.Context, ids []string, target string) (moved, error)
+	// there returns those of the mails that are still in the folder.
+	there(ctx context.Context, folder string, ids []string) (map[string]bool, error)
+	// targets checks that mails of the folder can be moved to the other folders.
+	targets(ctx context.Context, folder string, to []string) error
 	// server names the server, for the log.
 	server() string
 	close()
@@ -73,11 +77,11 @@ func missingFolder(folder string, names []string) error {
 }
 
 // openMailbox connects to the mailbox of a connection and signs in.
-func openMailbox(ctx context.Context, ec *action.ExecContext, name string) (mailbox, error) {
-	if ec.Connection == nil {
+func openMailbox(ctx context.Context, resolve connection.Resolver, name string) (mailbox, error) {
+	if resolve == nil {
 		return nil, connection.ErrNotAvailable
 	}
-	conn, err := ec.Connection(ctx, name)
+	conn, err := resolve(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +124,7 @@ func withMailbox(ctx context.Context, ec *action.ExecContext, name string, timeo
 	}
 	limited, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	box, err := openMailbox(limited, ec, name)
+	box, err := openMailbox(limited, ec.Connection, name)
 	if err == nil {
 		defer box.close()
 		err = fn(limited, box)
@@ -140,6 +144,7 @@ type query struct {
 	since       time.Time
 	attachments string // lower case: pattern a name must match; empty: also without attachments
 	max         int
+	known       map[string]bool // mails to name in listing.known instead of listing them
 }
 
 // matchFrom reports whether one of the senders has the address or domain of the query. Only
@@ -183,9 +188,10 @@ func matchName(pattern, name string) bool {
 // listing is the result of a query.
 type listing struct {
 	mails []mailInfo
-	total int // mails that match, also those beyond max
-	cut   int // mails with more addresses or parts than Runnel reads
-	links int // mails with links to files in the cloud (m365)
+	total int             // mails that match, also those beyond max
+	cut   int             // mails with more addresses or parts than Runnel reads
+	links int             // mails with links to files in the cloud (m365)
+	known map[string]bool // those of query.known that match
 }
 
 // mailInfo is what mail.list knows of a mail, without its content.

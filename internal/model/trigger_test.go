@@ -57,7 +57,7 @@ func TestParseTriggerErrors(t *testing.T) {
 		old, new, want string
 	}{
 		{"type: cron", "type: http", `missing required field "method"`},
-		{"type: cron", "type: hourly", `unknown trigger type "hourly" (expected cron, interval, file, http or after)`},
+		{"type: cron", "type: hourly", `unknown trigger type "hourly" (expected cron, interval, file, http, after or mail)`},
 		{"type: cron", "type: interval", "schedule is not used by interval triggers (fields: every, overlap, history)"},
 		{"type: cron", "type: interval", `missing required field "every" (e.g. 15m)`},
 		{"type: cron", "type: file", `missing required field "folder"`},
@@ -291,7 +291,7 @@ func TestTriggerTypesHaveFields(t *testing.T) {
 	if !slices.Equal(slices.Sorted(maps.Keys(fieldsOf)), slices.Sorted(slices.Values(TriggerTypes()))) {
 		t.Errorf("fieldsOf has %v, types are %v", slices.Sorted(maps.Keys(fieldsOf)), TriggerTypes())
 	}
-	if triggerTypeList() != "cron, interval, file, http or after" {
+	if triggerTypeList() != "cron, interval, file, http, after or mail" {
 		t.Errorf("list %q", triggerTypeList())
 	}
 }

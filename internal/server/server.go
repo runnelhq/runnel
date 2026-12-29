@@ -243,7 +243,10 @@ func (s *Server) StartTriggers(ctx context.Context) {
 func (s *Server) Shutdown(ctx context.Context) error {
 	s.stopOnce.Do(func() { close(s.stop) })
 	s.onError.Close()
-	return s.runs.Shutdown(ctx)
+	s.triggers.StopMails(true)
+	err := s.runs.Shutdown(ctx)
+	s.triggers.SettleMails(ctx)
+	return err
 }
 
 // Drain stops starting runs (triggers and the API get "the server is shutting down",
@@ -251,7 +254,12 @@ func (s *Server) Shutdown(ctx context.Context) error {
 // them (S41). Call Shutdown afterwards for the rest.
 func (s *Server) Drain(ctx context.Context) error {
 	s.onError.Close() // waiting error workflows are dropped; a running one may end
-	return s.runs.Drain(ctx)
+	s.triggers.StopMails(false)
+	err := s.runs.Drain(ctx)
+	if err == nil {
+		s.triggers.SettleMails(ctx)
+	}
+	return err
 }
 
 // Running returns the number of running runs.

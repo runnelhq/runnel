@@ -58,7 +58,7 @@ func (spec PipelineSpec) mappings(envName string) transform.Mappings {
 		m := &mapping{}
 		p, err := Pipeline(PipelineSpec{
 			Name: t.Path, File: filepath.FromSlash(t.File), Data: t.Data, ProjectDir: spec.ProjectDir, Env: envName, Params: call.Params,
-			Registry: spec.Registry, Actions: spec.Actions, Observer: m.observe(forwardPipeline(m.log)), Secrets: spec.Secrets, TriggerRun: spec.TriggerRun,
+			Registry: spec.Registry, Actions: spec.Actions, Observer: m.observe(forwardPipeline(m.log)), Secrets: spec.Secrets, TriggerData: spec.TriggerData,
 			blocks: spec.blocks, chain: t.Chain, callerSchema: &call.In,
 		})
 		if err != nil {

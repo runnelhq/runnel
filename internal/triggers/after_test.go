@@ -256,7 +256,7 @@ func TestExprParams(t *testing.T) {
 	if err != nil || got["FROM"] != "none" || got["COUNT"] != "0" || len(got) != 2 {
 		t.Errorf("without run: %v %v", got, err)
 	}
-	got, err = ExprParams(context.Background(), tr, map[string]any{"name": "a", "outputs": map[string]any{"COUNT": 7}})
+	got, err = ExprParams(context.Background(), tr, map[string]any{"run": map[string]any{"name": "a", "outputs": map[string]any{"COUNT": 7}}})
 	if err != nil || got["FROM"] != "a" || got["COUNT"] != "7" {
 		t.Errorf("with run: %v %v", got, err)
 	}

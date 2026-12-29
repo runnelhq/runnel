@@ -262,6 +262,8 @@ with:
 | `http` | (seit S38a) HTTP-Endpunkt mit Methode und Pfad (`/api/customers/{id}`); Pfad, Query und Body werden zu Parametern. Als Webhook sofort `202` (`response: accepted`) oder als Dienst mit Antwort aus dem Lauf (`response: run`, Action bzw. Transform `http.response`) – [ADR 0018](adr/0018-http-trigger.md) |
 | `file` | Ordner-Überwachung (Ordner + Pattern), z. B. neue CSV im Eingangsordner: ein Lauf je neuer Datei oder einer für alle neuen Dateien; der Ordner wird abgefragt (Polling), damit Netzlaufwerke und UNC-Pfade gleich funktionieren |
 | `interval` | fester Abstand, z. B. alle 15 Minuten; der erste Lauf nach dem ersten Abstand |
+| `after` | nach einem beendeten Lauf eines anderen Workflows oder einer Pipeline – [ADR 0035](adr/0035-trigger-nach-lauf.md) |
+| `mail` | (seit S102a) neue Mails in einem Postfach (`imap` oder `m365`): ein Lauf je Mail, die nach einem erfolgreichen Lauf verschoben oder als gelesen markiert wird, sonst neuer Versuch – [ADR 0037](adr/0037-trigger-neue-mails.md) |
 
 Trigger können sowohl Workflows als auch Pipelines direkt starten.
 
@@ -860,7 +862,7 @@ with:
   und Pipelines sehen dasselbe `trigger`. Ohne auslösenden Lauf (andere Trigger, Editor, „Run“ eines Triggers, `runnel run`)
   ist `trigger` `nil`; Ausdrücke prüfen das mit `{{ trigger?.run?.status ?? 'none' }}`. Die Werte sind Daten und
   werden nie als `${…}` oder Ausdruck ausgewertet.
-- **Ausdrücke in `params:`** gibt es nur bei `after`-Triggern; sie sehen nur `trigger` und werden beim Start
+- **Ausdrücke in `params:`** gibt es nur bei `after`- und `mail`-Triggern; sie sehen nur `trigger` und werden beim Start
   ausgewertet (das Ergebnis als Text wie ein beim Start übergebener Wert). Ein Fehler dabei zählt wie ein Start, der
   nicht gelingt (Server-Log, Fehler-Workflow, `after` mit `failed`); „Run“ eines Triggers wertet sie mit `trigger` = `nil`
   aus und antwortet bei einem Fehler mit `422`. Bei anderen Triggern ist `{{ … }}` in `params:` ein Fehler.
@@ -880,6 +882,63 @@ with:
   starten (bei einem Kreis rot, mit den Triggern des Kreises); „New → Trigger“ fragt zusätzlich, worauf der Trigger
   wartet. Die Liste der Läufe zeigt den Chip `after:<name>` und verknüpft beide Richtungen: „after run …“ beim
   gestarteten Lauf, „started … (Trigger)“ beim auslösenden.
+
+Für neue Mails (seit S102a; Grundlage [ADR 0037](adr/0037-trigger-neue-mails.md)) – startet das Ziel einmal für jede Mail, bis
+ein Lauf gelingt:
+
+```yaml
+type: mail
+workflow: process-invoice
+params:
+  MAIL: "{{ trigger?.mail?.id }}"
+with:
+  connection: invoices         # imap oder m365 (mit mailbox); auch ${MAILBOX} je Environment
+  folder: INBOX                # Standard INBOX
+  from: "@example.com"         # Filter wie bei mail.list, auch subject
+  attachments: "*.pdf"
+  interval: 1m                 # Abstand der Abfragen, mindestens 10s
+  after: move                  # Standard; oder read: als gelesen markieren
+  moveTo: INBOX/Done           # Pflicht bei move
+  retry: { attempts: 3, backoff: 5m, strategy: fixed }   # Standard
+  failedTo: INBOX/Failed       # nach dem letzten Versuch; ohne bleibt die Mail liegen
+  overlap: skip
+```
+
+- **Erledigt** ist eine Mail erst, wenn ihr Lauf mit `succeeded` geendet hat. Dann verschiebt der Trigger sie nach `moveTo` oder
+  markiert sie als gelesen. Hat der Workflow sie selbst verschoben oder gelöscht, gilt sie ebenfalls als erledigt. Scheitert nur
+  das Verschieben, wiederholt der Trigger nur dieses.
+- **`moveTo` und `failedTo` müssen im Postfach vorhanden sein.** Fehlt ein Ordner, startet nichts; der Grund steht im Server-Log und
+  bei `GET /triggers`. `connection` darf eine Variable nennen, die übrigen Felder nicht.
+- **Reihenfolge:** die älteste Mail zuerst. Mit `overlap: skip` folgt die nächste, sobald der vorige Lauf geendet hat; mit
+  `allow` laufen mehrere, begrenzt durch `settings.maxConcurrentRuns`. Eine Abfrage startet höchstens 100 neue Mails.
+- **Nach `failed` oder `cancelled`** bleibt die Mail liegen und kommt nach `backoff` wieder dran; andere warten nicht darauf. Nach dem
+  letzten Versuch geht sie nach `failedTo`. Ohne `failedTo` übergeht der Trigger sie bis zum Neustart des Servers und meldet
+  das einmal. Wer sie erneut verarbeiten will, verschiebt sie zurück in den Ordner.
+- **Startet der Lauf nicht** (Fehler in einer Datei, fehlendes Secret, zu viele Läufe), zählt das nicht als Versuch; der Trigger
+  probiert es bei der nächsten Abfrage erneut und meldet den Grund einmal.
+- **`after: read`** betrachtet nur ungelesene Mails: Öffnet jemand eine Mail zuerst, wird sie nie verarbeitet. `validate` warnt davor.
+- **Mindestens einmal, nicht genau einmal:** Endet der Server zwischen dem Ende des Laufs und dem Verschieben, läuft die Mail
+  noch einmal. Beim geordneten Beenden wartet er darauf. Schreibt der Workflow in eine Datenbank, eignet sich `db.upsert` mit
+  `trigger.mail.messageId` als Schlüssel. Versuche zählt der Server im Speicher; nach einem Neustart beginnen sie von vorn.
+- **Je Environment ein eigenes Postfach oder ein eigener Ordner:** Zwei Server am selben Ordner verarbeiten Mails doppelt.
+- **`trigger.mail`** steht im Ziel und in `params:` bereit: `id` (für `mail.read` und die anderen `mail.*`-Actions), `messageId`,
+  `from`, `fromName`, `to`, `cc`, `subject`, `received` (Datum) und `attachments` (`name`, `size`, `type`). Ohne Mail ist es `nil`,
+  `trigger.run` ebenso bei einem Mail-Trigger. Für Läufe aus dem Editor ist ein Parameter wie `MAIL` besser, weil man ihn dort
+  ausfüllen kann.
+- **Der Absender ist fälschbar:** `from` ist ein Filter, keine Prüfung. Auf dem Mailserver sollten SPF, DKIM und DMARC
+  durchgesetzt sein. Die Texte der Mail sind Daten und werden nie als `${…}` oder Ausdruck ausgewertet. Im Server-Log stehen nur
+  Trigger und Lauf-ID.
+- Der Lauf trägt den Trigger `mail:<name>`. Ein Postfach, das nicht erreichbar ist, meldet das Server-Log einmal; der Trigger
+  versucht es im Abstand `interval` weiter.
+- Umbenennen der Connection im Editor passt den Trigger an.
+
+| | Ordner (`file`) | Mails (`mail`) |
+|---|---|---|
+| verarbeitet | sobald der Lauf gestartet ist | erst nach einem erfolgreichen Lauf |
+| nach einem Fehler | kein neuer Versuch | neuer Versuch nach `retry`, dann `failedTo` |
+| Weglegen | Sache des Workflows | der Trigger mit `after` |
+| nach einem Neustart | `existing` entscheidet über vorhandene Dateien | alle Mails, die noch im Ordner liegen |
+| Daten im Lauf | Pfad im Parameter `param` | `trigger.mail` |
 
 ---
 
