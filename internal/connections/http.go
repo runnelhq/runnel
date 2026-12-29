@@ -41,7 +41,7 @@ var httpDefinition = connection.Definition{
 
 // HTTP are the fields of a connection of type http.
 type HTTP struct {
-	BaseURL string            `json:"baseUrl" doc:"Base address of the API; url of http.request and http.input is relative to it, e.g. orders?status=open" schema:"required,example=https://api.example.com/v1/,group=API"`
+	BaseURL string            `json:"baseUrl" doc:"Base address of the API; url of http.request, http.input and http.lookup is relative to it, e.g. orders?status=open" schema:"required,example=https://api.example.com/v1/,group=API"`
 	Headers map[string]string `json:"headers" doc:"Headers of every request, e.g. Accept; values may use ${secret:NAME}" schema:"format=runnel-secret,group=More"`
 	Auth    string            `json:"auth" doc:"Sign-in: none, bearer (token), basic (user and password), apiKey (key in a header or the query) or oauth2 (client credentials)" schema:"enum=none|bearer|basic|apiKey|oauth2,default=none,group=Sign-in"`
 

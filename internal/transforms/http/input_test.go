@@ -366,8 +366,7 @@ func FuzzInput(f *testing.F) {
 		f.Add([]byte(seed), "")
 	}
 	f.Fuzz(func(_ *testing.T, data []byte, records string) {
-		in := &input{Records: records}
-		if _, list, err := in.list(data); err == nil {
+		if _, list, err := recordsIn(data, records, false); err == nil {
 			_ = readList(list, func(record.Record) error { return nil })
 		}
 	})

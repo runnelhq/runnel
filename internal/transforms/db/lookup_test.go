@@ -133,20 +133,6 @@ func TestLookupInit(t *testing.T) {
 	}
 }
 
-func TestLRU(t *testing.T) {
-	c := newLRU(2)
-	c.put("a", lookupResult{values: []any{1}})
-	c.put("b", lookupResult{})
-	c.get("a")
-	c.put("c", lookupResult{})
-	if _, ok := c.get("b"); ok {
-		t.Error("b should have been dropped, it was used last before a")
-	}
-	if _, ok := c.get("a"); !ok {
-		t.Error("a was dropped")
-	}
-}
-
 func TestSelect(t *testing.T) {
 	if got := sqldb.DialectOf("sqlserver").Select("s.t", []string{"a", "b"}, []string{"k", "l"}); got != "SELECT [a], [b] FROM [s].[t] WHERE [k] = @p1 AND [l] = @p2" {
 		t.Error(got)

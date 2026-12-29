@@ -158,7 +158,7 @@ beliebiger Stelle im Projekt (`.workflow.yaml`, `.pipeline.yaml`, `.environment.
   - **Fehler-Link**: fehlerhafte Records werden mit Fehlerinfos (`_error`, `_errorField`, `_errorTransform`) umgeleitet statt die Pipeline abzubrechen
   - **Info-Link**: Nebeneingang (z. B. Lookup-Daten für „Stream Lookup“, seit S23b1), wird vor den Daten-Links vollständig gelesen
 - Verteilungsmodus bei mehreren Ausgängen: `copy` (jeder Ausgang bekommt jeden Record) oder `roundRobin` (reihum; bis R5b `distribute`), wie in Apache Hop.
-- Transforms können mit **mehreren Kopien** (Parallelität) laufen, z. B. für teure HTTP-Lookups.
+- Transforms können mit **mehreren Kopien** (Parallelität) laufen, z. B. für teure Skripte; `http.lookup` sendet stattdessen selbst mehrere Anfragen gleichzeitig und behält die Reihenfolge.
 
 ### 2.4 Link
 
@@ -1552,7 +1552,7 @@ Action kann sich für jeden Eintrag einer Liste wiederholen – neben `retry` un
 | Transformation | Felder auswählen/umbenennen, Filter, Berechnen (Ausdruck), Wertzuordnung, Feld teilen, Typ konvertieren, String-Funktionen, Datum-Funktionen, JavaScript (`core.script`, seit S73b, Kap. 7.1), Konstante hinzufügen, Sequenz |
 | Fluss | Switch/Case, Kopieren/Verteilen, Anhängen (Append), Dummy, Blockieren bis fertig |
 | Ausführung | Mapping (`core.run-pipeline`: Datensätze strömen durch eine andere Pipeline, seit S56), Pipeline Executor, Workflow Executor ([ADR 0021](adr/0021-unter-pipelines.md)), In Ergebnis kopieren (`core.to-result`), Aus Ergebnis lesen (`core.from-result`) |
-| Kombination | Stream-Lookup (`core.stream-lookup`, seit S23b1), DB-Lookup (`db.lookup`, seit S23a), HTTP-Lookup, Merge-Join (`core.merge-join`, inner/left/full, seit S23c), Sortieren, Gruppieren/Aggregieren, Duplikate entfernen, Pivot/Unpivot |
+| Kombination | Stream-Lookup (`core.stream-lookup`, seit S23b1), DB-Lookup (`db.lookup`, seit S23a), HTTP-Lookup (`http.lookup`, seit S108b), Merge-Join (`core.merge-join`, inner/left/full, seit S23c), Sortieren, Gruppieren/Aggregieren, Duplikate entfernen, Pivot/Unpivot |
 | Ausgabe | CSV, Excel (`excel.output`, seit S67b), JSON, XML (`xml.output`, seit S68b), Tabellenausgabe (`db.table-output`, seit S21), Insert/Update (`db.upsert`, seit S21), Löschen, REST-Ausgabe, HTTP-Antwort (`http.response`, seit S38c), Log |
 
 Umgesetzt (Stand S16f): `core.generate-rows`, `core.dummy`, `core.log`, `core.filter`, `core.select-fields`,
@@ -1613,6 +1613,19 @@ Umgesetzt (Stand S16f): `core.generate-rows`, `core.dummy`, `core.log`, `core.fi
   hintereinander, stoppt die Pipeline, denn dann kennt die API den Parameter nicht. Scheitert eine spätere Seite, sind die
   Datensätze davor schon weitergegeben; zum Schreiben eignet sich deshalb `db.upsert`. Beispiel:
   `examples/http/pipelines/repo-labels.pipeline.yaml`.
+- **`http.lookup`** ergänzt jeden Datensatz um Werte aus einer REST-API (S108b), mit einer Anfrage je Datensatz, wie
+  `db.lookup` aus einer Tabelle. `url`, `query`, `headers` und `body` werten `{{ … }}` je Datensatz aus. Werte in `url`
+  sind immer kodiert und bleiben ein Teil der Adresse; `.` und `..` sind ein Fehler des Datensatzes, ein leerer Wert
+  zählt ohne Anfrage als nicht gefunden. `records` ist der Pfad zum Treffer, `return` nennt die Felder (`from`, `as`,
+  `type`, `format`, `default`), `notFound` (`keep`, `drop`, `error`; auch für Status 404 und leere Listen) und
+  `multiple` (`first`, `error`) wie bei `db.lookup`. Statt `copies` gibt es `maxConcurrentRequests` (Standard 4), die
+  Reihenfolge bleibt; dafür sind höchstens zehnmal so viele Datensätze gleichzeitig unterwegs.
+  `maxRequestsPerSecond` (Standard 10) schont die API. `cache` merkt sich die letzten 1.000 Ergebnisse, dieselbe
+  Anfrage geht nur einmal hinaus. `retry` wiederholt ohne Antwort und bei 429, 502, 503 und 504 (bei `POST` nur, wenn
+  angegeben); nach `Retry-After` warten alle Anfragen gemeinsam. 401 und 403 stoppen die Pipeline, ebenso 20 Anfragen
+  hintereinander ohne brauchbare Antwort; andere Fehler gehen auf den Fehler-Link. Für große Mengen ist es der falsche
+  Weg (10 je Sekunde: 1.000 Schlüssel in 2 Minuten, 100.000 in 3 Stunden); dann die Liste mit `http.input` lesen und mit
+  `core.stream-lookup` verbinden. Beispiel: `examples/http/pipelines/repo-details.pipeline.yaml`.
 - **`json.input`** liest JSON und NDJSON (S19): bei `format: json` die Einträge von Arrays und einzelne Objekte, auch
   mehrere Dokumente hintereinander, mit `records: data.items` das Array innerhalb des Dokuments (z. B. die Antwort einer
   API); bei `ndjson` (Standard für `.ndjson` und `.jsonl`) ein Objekt je Zeile, eine kaputte Zeile geht mit ihrem Text

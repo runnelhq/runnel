@@ -24,7 +24,18 @@ const (
 
 // client sends the requests of all blocks; proxies come from the environment
 // (HTTPS_PROXY), like in other programs.
-var client = &http.Client{Transport: http.DefaultTransport}
+var client = &http.Client{Transport: transport()}
+
+// MaxConcurrent is the most requests a block sends to an API at the same time.
+const MaxConcurrent = 64
+
+// transport is the default one, but keeps a connection for each of the concurrent
+// requests instead of two; else most of them would sign in to TLS again.
+func transport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.MaxIdleConnsPerHost = MaxConcurrent
+	return t
+}
 
 // RetryAfter is the option retryAfter of a block (S63b): an API that answers
 // 429 (too many requests) or 503 (unavailable) with Retry-After is asked again after the
@@ -93,6 +104,8 @@ type Call struct {
 	MaxSize     int64
 	MaxSizeText string
 	RetryAfter  *RetryAfter
+	// Pace spreads the requests of several calls over time; nil: each goes out at once.
+	Pace *Pace
 	// Logf writes to the log of the run; nil: no log.
 	Logf func(level slog.Level, format string, args ...any)
 	// Save takes the body of a successful answer (status 2xx) instead of reading it into
@@ -117,6 +130,9 @@ func (c *Call) Fetch(ctx context.Context, u *url.URL) (Answer, error) {
 	where := c.Where(u)
 	newToken := c.API != nil
 	for retries := 0; ; {
+		if err := c.Pace.wait(ctx); err != nil {
+			return Answer{}, err
+		}
 		ans, err := c.once(ctx, u, where)
 		if err != nil {
 			return Answer{}, err
@@ -139,10 +155,12 @@ func (c *Call) Fetch(ctx context.Context, u *url.URL) (Answer, error) {
 		}
 		retries++
 		c.logf(slog.LevelInfo, "%s: %s, waiting %s (repeat %d of %d)", where, ans.Text, wait, retries, maxRetries)
-		select {
-		case <-ctx.Done():
-			return Answer{}, ctx.Err()
-		case <-time.After(wait):
+		if c.Pace != nil {
+			c.Pace.pause(wait) // for all calls: the API means the client, not this request
+			continue
+		}
+		if err := sleep(ctx, wait); err != nil {
+			return Answer{}, err
 		}
 	}
 }
@@ -198,7 +216,7 @@ func (c *Call) send(ctx context.Context, u *url.URL) (*http.Response, error) {
 	}
 	if c.API != nil {
 		if err := c.API.signIn(ctx, req); err != nil {
-			return nil, err
+			return nil, &SignInError{Err: err}
 		}
 	}
 	return client.Do(req)
@@ -217,18 +235,36 @@ func sizeText(s string) string {
 	return s
 }
 
+// NoAnswerError reports that the API gave no answer: it cannot be reached, the connection
+// broke or the timeout passed.
+type NoAnswerError struct{ Err error }
+
+func (e *NoAnswerError) Error() string { return e.Err.Error() }
+
+func (e *NoAnswerError) Unwrap() error { return e.Err }
+
+// SignInError reports that the connection got no token, so that no request can be sent.
+type SignInError struct{ Err error }
+
+func (e *SignInError) Error() string { return e.Err.Error() }
+
+func (e *SignInError) Unwrap() error { return e.Err }
+
 // requestError explains a failed request without the details of Go's network errors.
 func requestError(ctx context.Context, where string, timeout time.Duration, err error) error {
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return fmt.Errorf("%s: no answer within %s (timeout)", where, timeout)
+		return &NoAnswerError{fmt.Errorf("%s: no answer within %s (timeout)", where, timeout)}
 	case ctx.Err() != nil:
 		return ctx.Err()
+	}
+	if _, ok := errors.AsType[*SignInError](err); ok {
+		return fmt.Errorf("%s: %w", where, err)
 	}
 	if ue, ok := errors.AsType[*url.Error](err); ok {
 		err = ue.Err
 	}
-	return fmt.Errorf("%s: %w", where, err)
+	return &NoAnswerError{fmt.Errorf("%s: %w", where, err)}
 }
 
 // retryAfter reads the header Retry-After: seconds or an HTTP date (RFC 9110, 10.2.3).

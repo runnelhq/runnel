@@ -253,8 +253,10 @@ func (p *API) resolve(raw string) (*url.URL, error) {
 		}
 		return ref, nil
 	}
+	// RawPath is only set for a path with an encoded /, e.g. projects/group%2Fname, which
+	// is a part of a name and must stay encoded.
 	ref.Path = strings.TrimPrefix(ref.Path, "/")
-	ref.RawPath = ""
+	ref.RawPath = strings.TrimPrefix(ref.RawPath, "/")
 	return p.base.ResolveReference(ref), nil
 }
 

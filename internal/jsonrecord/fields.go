@@ -69,6 +69,30 @@ func (fs Fields) Schema() record.Schema {
 	return s
 }
 
+// Convert brings a value into the type of field i, e.g. a default.
+func (fs Fields) Convert(i int, v any) (any, error) {
+	if fs.list[i].Type == "" {
+		return v, nil
+	}
+	return fs.codecs[i].Convert(v)
+}
+
+// Present reports for each field whether r has a value at its path, also an empty one.
+func (fs Fields) Present(r record.Record) []bool {
+	out := make([]bool, len(fs.list))
+	for i, f := range fs.list {
+		_, out[i] = lookup(r, f.path())
+	}
+	return out
+}
+
+func (f Field) path() string {
+	if f.From == "" {
+		return f.Name
+	}
+	return f.From
+}
+
 // Select keeps the fields, in their order and converted to their types; without fields
 // the record stays as it is. An error comes with the name of its field.
 func (fs Fields) Select(r record.Record) (record.Record, string, error) {
@@ -77,17 +101,10 @@ func (fs Fields) Select(r record.Record) (record.Record, string, error) {
 	}
 	fields := make([]record.Field, len(fs.list))
 	for i, f := range fs.list {
-		from := f.From
-		if from == "" {
-			from = f.Name
-		}
-		v, _ := lookup(r, from)
-		if f.Type != "" {
-			c, err := fs.codecs[i].Convert(v)
-			if err != nil {
-				return record.Record{}, f.Name, err
-			}
-			v = c
+		v, _ := lookup(r, f.path())
+		v, err := fs.Convert(i, v)
+		if err != nil {
+			return record.Record{}, f.Name, err
 		}
 		fields[i] = record.Field{Name: f.Name, Value: v}
 	}

@@ -101,6 +101,15 @@ func (e *Expression) Value(ctx context.Context, out *Output, r record.Record) (a
 	return e.eval.Eval(ctx, e.context(out, r))
 }
 
+// Join evaluates a text with expressions for a record and has text write the result of
+// each of them, e.g. encoded for an address; before is the text so far. It stops like Bool.
+func (e *Expression) Join(ctx context.Context, out *Output, r record.Record, text func(before string, v any) (string, error)) (string, error) {
+	if e.tpl == nil {
+		return "", errUnresolved
+	}
+	return e.eval.Join(ctx, e.context(out, r), text)
+}
+
 var errUnresolved = errors.New("the expression contains a variable ${…} that was not resolved")
 
 // context returns the context for one record: the values of the run, built once, and

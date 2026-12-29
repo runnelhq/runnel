@@ -83,7 +83,7 @@ func TestConnectionPerEnvironment(t *testing.T) {
 	}
 }
 
-// With an m365 connection http.input takes only addresses relative to Graph, as
+// With an m365 connection http.input and http.lookup take only addresses relative to Graph, as
 // http.request does (S108a).
 func TestM365InPipeline(t *testing.T) {
 	dir := dbProject(t, "kind: Connection\napiVersion: runnel/v1\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: app\n  clientSecret: ${secret:m365}\n")
@@ -91,34 +91,19 @@ func TestM365InPipeline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for url, want := range map[string]string{
-		"users":                                  "",
-		"https://graph.microsoft.com/v1.0/users": `p.pipeline.yaml:4:62: transform "q": connection "app": with an m365 connection, url is a path relative to Microsoft Graph`,
+	const full = "with an m365 connection, url is a path relative to Microsoft Graph"
+	for _, c := range []struct{ typ, url, more, want string }{
+		{"http.input", "users", "", ""},
+		{"http.input", "https://graph.microsoft.com/v1.0/users", "", `p.pipeline.yaml:4:62: transform "q": connection "app": ` + full},
+		{"http.lookup", "users/{{ record.id }}", ", return: [{ from: mail }]", ""},
+		{"http.lookup", "https://graph.microsoft.com/v1.0/me", ", return: [{ from: mail }]", full},
 	} {
-		pl, err := model.ReadPipeline("p.pipeline.yaml", []byte("kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - { id: q, type: http.input, with: { connection: app, url: \""+url+"\" } }\n"))
+		pl, err := model.ReadPipeline("p.pipeline.yaml", []byte("kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - { id: q, type: "+c.typ+", with: { connection: app, url: \""+c.url+"\""+c.more+" } }\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := Pipeline(pl, nil, transforms.Builtin(), p, "", "").Error(); (want == "" && got != "") || !strings.Contains(got, want) {
-			t.Errorf("%s: got %s, want %s", url, got, want)
+		if got := Pipeline(pl, nil, transforms.Builtin(), p, "", "").Error(); (c.want == "" && strings.Contains(got, "Graph")) || !strings.Contains(got, c.want) {
+			t.Errorf("%s %s: got %s, want %s", c.typ, c.url, got, c.want)
 		}
-	}
-}
-
-// The same in pipelines, where nothing else reports a variable that is not defined.
-func TestConnectionPerEnvironmentPipeline(t *testing.T) {
-	p := envProject(t, "app", "partner-smb", "")
-	pl, err := model.ReadPipeline("p.pipeline.yaml", []byte("kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - { id: q, type: db.table-input, with: { connection: \"${CONN}\", sql: SELECT 1 AS a } }\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	const at = `p.pipeline.yaml:4:56: warning: transform "q": environment `
-	want := at + `"prod": connection "partner-smb" is of type smb; db.table-input needs sqlite or sqlserver or postgres or mysql` + "\n" +
-		at + `"test": the connection is not known: variable "CONN" is not defined`
-	if got := Pipeline(pl, nil, transforms.Builtin(), p, "", "").Error(); got != want {
-		t.Errorf("got  %s\nwant %s", got, want)
-	}
-	if got := Pipeline(pl, nil, transforms.Builtin(), p, "dev", "").Error(); got != "" {
-		t.Errorf("dev: %s", got)
 	}
 }

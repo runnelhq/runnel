@@ -117,7 +117,7 @@ func newInput(with map[string]any) (transform.Transform, error) {
 			return nil, fmt.Errorf("%s: expressions {{ … }} are not available here; use a parameter or variable with ${…}", name)
 		}
 	}
-	if _, err := t.timeout(); err != nil && !later(t.Timeout) {
+	if _, err := parseTimeout(t.Timeout, httpapi.DefaultTimeout); err != nil && !later(t.Timeout) {
 		return nil, err
 	}
 	if _, err := format.ParseSize("maxSize", t.MaxSize, httpapi.DefaultMaxSize); err != nil && !later(t.MaxSize) {
@@ -176,18 +176,21 @@ func hasExpression(v any) bool {
 	return false
 }
 
-func (t *input) method() string {
-	if t.Method == "" {
+func (t *input) method() string { return methodOf(t.Method) }
+
+func methodOf(s string) string {
+	if s == "" {
 		return http.MethodGet
 	}
-	return strings.ToUpper(t.Method)
+	return strings.ToUpper(s)
 }
 
-func (t *input) timeout() (time.Duration, error) {
-	if t.Timeout == "" {
-		return httpapi.DefaultTimeout, nil
+// parseTimeout reads the option timeout; empty: standard.
+func parseTimeout(text string, standard time.Duration) (time.Duration, error) {
+	if text == "" {
+		return standard, nil
 	}
-	d, err := model.Duration(t.Timeout).Value()
+	d, err := model.Duration(text).Value()
 	if err != nil {
 		return 0, fmt.Errorf("timeout: %w", err)
 	}
@@ -260,7 +263,7 @@ func (t *input) open(ctx context.Context, resolve connection.Resolver, logf func
 	if err != nil {
 		return nil, err
 	}
-	timeout, err := t.timeout()
+	timeout, err := parseTimeout(t.Timeout, httpapi.DefaultTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +312,7 @@ func (s *stream) page(ctx context.Context, each func(record.Record) error) error
 	if ans.Status >= 400 {
 		return fail(fmt.Errorf("%s answered with status %s%s", where, ans.Text, ans.Excerpt()))
 	}
-	body, list, err := s.t.list(ans.Data)
+	body, list, err := recordsIn(ans.Data, s.t.Records, s.pager != nil)
 	if err != nil {
 		return fail(fmt.Errorf("%s: %s", where, answerMessage(ans, err)))
 	}
@@ -339,24 +342,25 @@ func (s *stream) page(ctx context.Context, each func(record.Record) error) error
 	return err
 }
 
-// list returns the text of the list of records in an answer (empty for none) and the
-// object around it, for the address of the next page.
-func (t *input) list(data []byte) (body any, list []byte, err error) {
+// recordsIn returns the text of the records in an answer at the path records (empty for
+// none) and the object around it, for the address of the next page; with onlyList a
+// single object is an error.
+func recordsIn(data []byte, records string, onlyList bool) (body any, list []byte, err error) {
 	if !utf8.Valid(data) {
 		return nil, nil, jsonrecord.StopError{Err: errors.New("the answer is not encoded in UTF-8")}
 	}
 	data = bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\xEF\xBB\xBF")))
 	list = data
-	if t.Records != "" && len(data) > 0 {
+	if records != "" && len(data) > 0 {
 		var top map[string]stdjson.RawMessage
 		if err := stdjson.Unmarshal(data, &top); err != nil {
 			if _, other := errors.AsType[*stdjson.UnmarshalTypeError](err); !other {
 				return nil, nil, err
 			}
 		}
-		v, ok := pagination.Lookup(top, t.Records)
+		v, ok := pagination.Lookup(top, records)
 		if !ok {
-			return nil, nil, jsonrecord.StopError{Err: fmt.Errorf("records: the answer has no %q", t.Records)}
+			return nil, nil, jsonrecord.StopError{Err: fmt.Errorf("records: the answer has no %q", records)}
 		}
 		raw, _ := v.(stdjson.RawMessage)
 		body, list = top, raw
@@ -364,10 +368,10 @@ func (t *input) list(data []byte) (body any, list []byte, err error) {
 	if string(list) == "null" {
 		list = nil
 	}
-	if t.Paginate != nil && len(list) > 0 && list[0] != '[' {
+	if onlyList && len(list) > 0 && list[0] != '[' {
 		what := "the answer"
-		if t.Records != "" {
-			what = fmt.Sprintf("%q", t.Records)
+		if records != "" {
+			what = fmt.Sprintf("%q", records)
 		}
 		return nil, nil, jsonrecord.StopError{Err: fmt.Errorf("records: %s is not a list", what)}
 	}

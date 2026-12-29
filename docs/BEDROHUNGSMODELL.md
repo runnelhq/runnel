@@ -165,6 +165,12 @@ Ausgaben von Runnel (Annahme 1).
   `internal/pagination`): Folgeseiten nur auf demselben Host, `maxSize` und `timeout` je Seite, höchstens `maxPages`
   Seiten, dieselbe Seite zweimal hintereinander ist ein Fehler. Log und Fehler nennen Methode, Host und Pfad, nie die Query
   (Tests in `internal/transforms/http/input_test.go`, Fuzzing `FuzzInput`).
+- `http.lookup` (S108b) baut Adresse, Query, Header und Body aus Werten der Datensätze, also aus fremden Daten. Ein Wert
+  in `url` wird immer kodiert (`../admin?x=1` wird `..%2Fadmin%3Fx%3D1`), `.` und `..` sind ein Fehler; den Host legt nur
+  die Konfiguration fest (ohne Connection muss er vor dem ersten `{{ … }}` stehen). Steuerzeichen in Headern sind ein
+  Fehler, Werte im Body als JSON kodiert. Beim Start übergebene Werte bleiben in allen vier Feldern Text.
+  Grenzen: Anfragen gleichzeitig und je Sekunde, Datensätze unterwegs, `maxSize`, `timeout`; 401 und 403 stoppen sofort
+  (Tests in `internal/transforms/http/lookup_test.go` und `internal/runs/prepare/lookup_http_test.go`).
 - Windows-Freigaben (`smb`, S90): nur zu `host:port`, SMB 2 und 3, Anmeldung mit NTLMv2. Runnel verlangt signierte
   Nachrichten (eine Änderung unterwegs fällt auf) und lehnt eine Anmeldung als Gast ab, auf die ein Server bei
   falschem Benutzer ausweichen kann. Verschlüsselt wird nur, wenn der Server oder die Freigabe es verlangt; ohne
