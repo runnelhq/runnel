@@ -240,7 +240,8 @@ Statt zweier Namensräume `ftp` und `sftp` gibt es **einen Namensraum `transfer`
 - **`smtp`:** Host, Port, TLS (`starttls` oder `tls`), Anmeldung `password` oder **`oauth2`** (Client Credentials:
   Tenant, Client-ID, Secret). Office 365 schränkt die Anmeldung mit Passwort für SMTP ein; deshalb ist OAuth2 von
   Anfang an vorgesehen.
-- **`imap`:** wie SMTP, dazu Grenzen für Anzahl und Größe der Nachrichten je Abruf.
+- **`imap`:** wie SMTP, dazu Grenzen für Anzahl und Größe der Nachrichten je Abruf. Einzelheiten im
+  [Nachtrag S101](#nachtrag-2026-12-29-s101-934-mails-lesen-mit-imap).
 - **`http`:** `baseUrl`, Standard-Header und Anmeldung: `bearer`, `basic`, `apiKey` (Header oder Query) oder `oauth2`
   (Client Credentials, Token im Speicher bis kurz vor Ablauf). Dazu Proxy und Zertifikatsprüfung (nur ausdrücklich
   abschaltbar).
@@ -1405,3 +1406,46 @@ Der Transform `http.lookup` fragt eine REST-API je Datensatz. Er nutzt die Conne
 - **Kein `copies`:** Kopien hätten je einen eigenen Zwischenspeicher und eine eigene Grenze je Sekunde und verlören die
   Reihenfolge. `maxConcurrentRequests` ersetzt sie.
 - **Kodierter Schrägstrich:** `%2F` in `url` bleibt jetzt auch mit einer Connection erhalten, auch bei `http.request`.
+
+## Nachtrag 2026-12-29 (S101, #934): Mails lesen mit `imap`
+
+Vorab zu S101a ([#934](https://github.com/runnelhq/runnel/issues/934)), damit die neue Laufzeitabhängigkeit vor der
+Umsetzung entschieden ist. Die Actions und ihre Felder stehen im angenommenen Entwurf in
+[#576](https://github.com/runnelhq/runnel/issues/576#issuecomment-8086849887). Wie bei S90 und MySQL als Nachtrag statt
+eigener ADR.
+
+- **Bibliothek** `github.com/emersion/go-imap/v2`, geprüft am 2026-12-29 mit `v2.0.0-beta.10` (Dezember 2026):
+  - MIT, reines Go ohne cgo. Neu in der exe sind außerdem `emersion/go-message` und `emersion/go-sasl` (beide MIT); die
+    `runnel.exe` für Windows wird um etwa 0,5 MB größer.
+  - **Beta:** Version 2 ist laut README noch in Entwicklung, Version 1 seit 2022 ohne neues Release. Runnel nimmt
+    Version 2, fest gepinnt. Sie bleibt vollständig hinter einer eigenen Schnittstelle in `internal/actions/mail`, die
+    später auch `m365` erfüllt. Kein Typ und keine Meldung der Bibliothek erscheint in Dateien, Outputs oder der
+    API. Ein Wechsel ändert so keine Zusage aus ADR 0029.
+  - Verworfen ist ein eigener Client: Die Antworten von IMAP sind verschachtelt und je Server verschieden, ein eigener
+    Parser wäre die größere Angriffsfläche.
+- **Felder** der Connection `imap`:
+  - `host`, `port` (leer: 993 bei `tls`, 143 bei `starttls` und `none`) und `timeout` (Verbinden und Anmelden).
+  - `tls`: `tls` (Standard), `starttls`, `none`. Bei `smtp` ist `starttls` der Standard; für IMAP empfiehlt RFC 8314
+    TLS von Anfang an.
+  - `serverName` und `fingerprint` wie bei `ftps`, für Server mit eigenem Zertifikat.
+  - `auth`: `basic` (`user`, `password`) oder `oauth2` (`user` ist das Postfach, dazu `tenant`, `clientId`,
+    `clientSecret`, `scope`, `tokenUrl`) wie bei `smtp`, mit SASL `XOAUTH2` über `internal/oauth`. `none` gibt es nicht.
+- **Lesen verändert das Postfach nie:** Ordner werden nur lesend geöffnet (`EXAMINE`) und Inhalte ohne Markieren geladen
+  (`BODY.PEEK`). Erst `mail.mark` und `mail.move` (S101b) öffnen einen Ordner zum Schreiben.
+- **Test der Connection:** anmelden und den Posteingang nur lesend öffnen.
+- **Verschlüsselung:** Bietet der Server bei `starttls` kein STARTTLS oder meldet er sich schon vorher als angemeldet
+  (`PREAUTH`), bricht Runnel ab. Passwort und Token gehen nie unverschlüsselt an einen anderen Rechner; `tls: none` ist
+  nur zum eigenen Rechner erlaubt.
+- **Eigene Grenze für Antworten:** Die Bibliothek begrenzt nur die Tiefe verschachtelter Listen. Texte liest sie in der
+  Länge, die der Server nennt, vollständig in den Speicher. Runnel zählt deshalb die Bytes an der Verbindung und trennt
+  sie, wenn ein Befehl mehr liefert als erlaubt. Die Zahlen legt S101a fest. Auch ein Abbruch des Laufs und `timeout`
+  trennen die Verbindung.
+- **Verschieben** (S101b): Kann der Server weder `MOVE` noch `UIDPLUS`, löscht die Bibliothek nach dem Kopieren mit einem
+  einfachen `EXPUNGE`. Das entfernt **alle** zum Löschen markierten Mails des Ordners, auch fremde. Runnel prüft beides
+  vorher und bricht dann mit einer Meldung ab.
+- **Protokoll:** Der Mitschnitt der Bibliothek (`DebugWriter`) enthält Passwörter und bleibt aus. Betreff und Absender
+  stehen höchstens auf Stufe Debug im Log.
+- **Tests:** gegen den Testserver aus der Bibliothek (Linux und Windows) und gegen Dovecot im Container (CI, Linux). Ein
+  Testserver aus derselben Bibliothek fände gemeinsame Fehler nicht, deshalb beide. Die Änderung am CI-Workflow gehört
+  zu S101a.
+- **Bedrohungsmodell:** Eintrag mit der Umsetzung.
