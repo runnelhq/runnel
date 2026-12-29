@@ -14,7 +14,7 @@ import (
 // including those planned in the roadmap. Plugins must not use them.
 var reservedNamespaces = []string{
 	"ai", "archive", "core", "csv", "db", "excel", "file", "http", "json",
-	"mail", "mcp", "shell", "transfer", "xml",
+	"mail", "mcp", "shell", "system", "transfer", "xml",
 }
 
 // ProjectNamespace holds the composite building blocks of a project, e.g.

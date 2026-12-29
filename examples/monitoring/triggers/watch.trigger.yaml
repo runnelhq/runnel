@@ -1,0 +1,10 @@
+# Checks this computer every 15 minutes while "runnel serve examples/monitoring" runs, or
+# as Windows service. A trigger keeps the state between the runs, so a problem is reported
+# once and not every 15 minutes.
+kind: Trigger
+apiVersion: runnel/v1
+description: Checks this computer every 15 minutes
+type: interval
+workflow: watch
+with:
+  every: 15m

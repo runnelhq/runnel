@@ -1,0 +1,65 @@
+# Measures the free space of all local drives, the load of the processors and the memory,
+# compares them with the limits in project.yaml and reports only when the problems have
+# changed since the last run (core.get-state, core.set-state). The texts of the problems
+# contain no measured values: those differ in every run.
+# Run it twice to see that the second run reports nothing new:
+#   runnel run -v examples/monitoring/workflows/watch.workflow.yaml
+#   runnel run -v examples/monitoring/workflows/watch.workflow.yaml
+kind: Workflow
+apiVersion: runnel/v1
+outputs:
+  - name: PROBLEMS
+    value: "{{ results.check.output.problems }}"
+actions:
+  - id: start
+    type: core.start
+  - id: info
+    type: system.info
+  # Without path: all local drives.
+  - id: disk
+    type: system.disk
+  # Waits for this long; a short peak does not count.
+  - id: cpu
+    type: system.cpu
+    with:
+      duration: 5s
+  - id: memory
+    type: system.memory
+  - id: check
+    type: core.set
+    with:
+      values:
+        - name: problems
+          value: >-
+            {{ concat(', ',
+            map(filter(results.disk.output.drives, #.percentFree < ${MIN_FREE}), 'low disk space on ' + #.path),
+            results.cpu.output.percent > ${MAX_CPU} ? 'high load' : '',
+            results.memory.output.percent > ${MAX_MEMORY} ? 'little free memory' : '') }}
+  - id: last
+    type: core.get-state
+    with:
+      key: monitoring.problems
+      default: ""
+  # Put mail.send or http.request here to be told by mail or in a chat.
+  - id: report
+    type: core.log
+    with:
+      level: warning
+      message: "{{ results.info.output.hostname }}: {{ results.check.output.problems == '' ? 'everything is fine again' : results.check.output.problems }}"
+  - id: remember
+    type: core.set-state
+    with:
+      key: monitoring.problems
+      value: "{{ results.check.output.problems }}"
+links:
+  - { from: start, to: info }
+  - { from: start, to: disk }
+  - { from: start, to: cpu }
+  - { from: start, to: memory }
+  - { from: info, to: check }
+  - { from: disk, to: check }
+  - { from: cpu, to: check }
+  - { from: memory, to: check }
+  - { from: check, to: last }
+  - { from: last, to: report, when: "{{ results.check.output.problems != results.last.output.value }}" }
+  - { from: report, to: remember }

@@ -1,0 +1,11 @@
+# Example for the values of this computer (S97). Run it twice, the second run reports
+# nothing new:
+#   runnel run -v examples/monitoring/workflows/watch.workflow.yaml
+kind: Project
+apiVersion: runnel/v1
+name: monitoring
+description: Watches disks, processor and memory of this computer and reports only changes
+variables:
+  MIN_FREE: "10" # percent of each drive
+  MAX_CPU: "90" # percent
+  MAX_MEMORY: "90" # percent

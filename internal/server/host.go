@@ -17,6 +17,7 @@ import (
 	"github.com/runnelhq/runnel/internal/scaffold"
 	"github.com/runnelhq/runnel/internal/server/health"
 	"github.com/runnelhq/runnel/internal/server/reply"
+	"github.com/runnelhq/runnel/internal/sysinfo"
 	"github.com/runnelhq/runnel/internal/webui"
 )
 
@@ -245,7 +246,7 @@ func (h *Host) handleMetrics(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (h *Host) health() health.Report {
-	return health.NoProject(time.Now(), h.started, h.opts.Dir, health.DataDir(h.opts.HistoryDir, h.opts.Dir), health.DiskFree)
+	return health.NoProject(time.Now(), h.started, h.opts.Dir, health.DataDir(h.opts.HistoryDir, h.opts.Dir), sysinfo.Disk)
 }
 
 // StartTriggers runs the scheduler of the project's triggers until ctx is done; for a

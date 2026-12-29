@@ -1462,7 +1462,7 @@ in beiden Listen (z. B. `http.request`, `core.log`) sind beabsichtigt.
 
 | Kategorie | Actions |
 |---|---|
-| Allgemein | Start, Erfolg, Abbruch, Warten, Dummy (`core.dummy` – Sammelpunkt für Zweige), Werte benennen (`core.set`, seit S133a; keine veränderlichen Variablen), Werte bis zum nächsten Lauf merken (`core.get-state`, `core.set-state`, seit S104a, [ADR 0036](adr/0036-zustand-zwischen-laeufen.md)), Bedingung prüfen (`core.check`, seit S10), Log schreiben, Schleife (ForEach über Liste/Dateien) |
+| Allgemein | Start, Erfolg, Abbruch, Warten, Dummy (`core.dummy` – Sammelpunkt für Zweige), Werte benennen (`core.set`, seit S133a; keine veränderlichen Variablen), Werte bis zum nächsten Lauf merken (`core.get-state`, `core.set-state`, seit S104a, [ADR 0036](adr/0036-zustand-zwischen-laeufen.md)), Bedingung prüfen (`core.check`, seit S10), Log schreiben, Schleife (ForEach über Liste/Dateien), Werte des Rechners (`system.info`, `system.disk`, `system.cpu`, `system.memory`, seit S97) |
 | Ausführung | Pipeline ausführen, Workflow ausführen (jeweils mit `forEach`, seit S24b), JavaScript (`core.script`, seit S73a, [ADR 0028](adr/0028-javascript-core-script.md)), PowerShell (`shell.powershell`, seit S61), Programm starten (`shell.run`, seit S60, [ADR 0023](adr/0023-programme-powershell.md)) |
 | Dateien | Existiert, Warten auf Datei, Kopieren, Verschieben, Löschen, Umbenennen, Ordner anlegen, Archiv packen/entpacken (ZIP, TAR, TAR.GZ), Dateiliste |
 | Netzwerk | HTTP-Request (`http.request`, seit S10; mit `http`-Connection für Basis-Adresse und Anmeldung seit S63a, `Retry-After` seit S63b, Paginierung mit `paginate` seit S63c, Download als Datei mit `saveTo` seit S63d, mit `m365`-Connection an Microsoft Graph seit S94, Site und Bibliothek der Connection als `{{ connection.site }}` und `{{ connection.drive }}` seit S95), HTTP-Antwort (`http.response`, seit S38b1), Dateitransfer SFTP/FTPS/FTP (`transfer.*`, Protokoll in der Connection: `transfer.upload`, `transfer.download` und `transfer.list` über eine `sftp`-Connection seit S57a, `transfer.delete`, `transfer.move`, `transfer.mkdir`, `transfer.exists` und `transfer.wait` seit S57b, über `ftps`- und `ftp`-Connections seit S57c, über `m365`-Connections für SharePoint Online und OneDrive seit S92, über `smb`-Connections für Windows-Freigaben mit eigener Anmeldung seit S90, über `s3`-Connections für Buckets bei AWS und S3-kompatiblen Speichern seit S87, über `webdav`-Connections für Nextcloud, ownCloud und andere WebDAV-Server seit S91, über `local`-Connections mit einem Ordner anstelle eines Servers seit S155), Mail senden (`mail.send`, seit S62a: über eine `smtp`-Connection, Text und HTML, Anhänge; über eine `m365`-Connection mit Microsoft Graph bis 3 MB seit S93), Mails eines Postfachs auflisten (`mail.list` über eine `imap`-Connection, seit S101a2) und ihre Anhänge speichern (`mail.save-attachments`, seit S101b1), Mails markieren und verschieben (`mail.mark`, `mail.move`, seit S101b2), Inhalt einer Mail als Text und HTML (`mail.read`, seit S101d), alle fünf auch über `m365` (seit S101c) |
@@ -1621,6 +1621,18 @@ Action kann sich für jeden Eintrag einer Liste wiederholen – neben `retry` un
   `continueOnEntryError: true` laufen alle, die Action scheitert am Ende, wenn einer fehlschlug (je Fehler eine Warnung
   im Log). `stopOnError` (bis R5a) ist ein unbekanntes Feld.
 - Eine leere Liste ist erfolgreich (`items` leer); ein Wert, der keine Liste ist, ist ein Fehler.
+
+**Werte des Rechners (umgesetzt mit S97):** `system.info` (Name, System mit Version, Konto des Laufs, letzter Start),
+`system.disk`, `system.cpu` und `system.memory` liefern den Stand im Moment des Laufs. Sie lesen nur, brauchen keine
+Administratorrechte und laufen auch im Windows-Dienst.
+
+- `system.disk` misst mit `path` ein Laufwerk, einen Ordner oder eine Freigabe (`\\server\share`, nur Windows). Ohne
+  `path` stehen alle eingebauten Laufwerke in `output.drives`; `free`, `total` und `percentFree` sind dann die Summe.
+  Ein nicht lesbares Laufwerk fehlt mit einer Warnung.
+- `system.cpu` wartet `duration` (Standard 5 s, 100 ms bis 1 min) und gibt die mittlere Auslastung dieser Zeit aus.
+- Prozentwerte haben eine Nachkommastelle. Was ein System nicht liefert, ist ein Fehler, nie 0.
+- Grenzwerte prüft der Workflow (`core.check`, Bedingungen an Links), Änderungen erkennt er mit `core.get-state` und
+  `core.set-state` (Beispiel `examples/monitoring`).
 
 ### 12.2 Pipeline-Transforms
 

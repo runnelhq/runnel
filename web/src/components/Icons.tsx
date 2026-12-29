@@ -504,6 +504,11 @@ const actionIcons: Record<string, ReactNode> = {
     </>
   ),
   "shell.powershell": <path d="M7 5h14l-4 14H3zM8.5 9.5l3 2.5-3 2.5M12.5 15h3" />,
+  // Values of this computer (S97): a screen with an i, a disk, a processor and a memory module.
+  "system.info": <path d="M3 4h18v12H3zM8 20h8M12 16v4M12 7.5v.1M12 10v3" />,
+  "system.disk": <path d="M6 5h12l3 8v6H3v-6zM3 13h18M7 16h.01M11 16h6" />,
+  "system.cpu": <path d="M6 6h12v12H6zM10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" />,
+  "system.memory": <path d="M3 7h18v9H3zM7 10v3M12 10v3M17 10v3M6 16v3M10 16v3M14 16v3M18 16v3" />,
   // JavaScript (S73a): braces around a dot.
   "core.script": <path d="M8 4c-2 0-2.5 1-2.5 3v2c0 1.5-.8 3-2.5 3 1.7 0 2.5 1.5 2.5 3v2c0 2 .5 3 2.5 3M16 4c2 0 2.5 1 2.5 3v2c0 1.5.8 3 2.5 3-1.7 0-2.5 1.5-2.5 3v2c0 2-.5 3-2.5 3M12 12h.01" />,
   // File transfer (S57a): a server with an arrow up (upload), down (download) or lines (list).

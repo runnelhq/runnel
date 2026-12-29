@@ -36,7 +36,7 @@ Code unübersichtlich.
 
 | Namensräume | Anbieter |
 |---|---|
-| `ai`, `archive` (vormals `zip`, siehe Nachtrag), `core`, `csv`, `db`, `excel`, `file`, `http`, `json`, `mail`, `mcp`, `shell`, `transfer` (vormals `ftp`, `sftp`, siehe Nachtrag), `xml` | in Runnel eingebaut (reserviert, auch wenn noch nicht umgesetzt) |
+| `ai`, `archive` (vormals `zip`, siehe Nachtrag), `core`, `csv`, `db`, `excel`, `file`, `http`, `json`, `mail`, `mcp`, `shell`, `system` (siehe Nachtrag), `transfer` (vormals `ftp`, `sftp`, siehe Nachtrag), `xml` | in Runnel eingebaut (reserviert, auch wenn noch nicht umgesetzt) |
 | `project` | zusammengesetzte Bausteine des Projekts (geplant, siehe Nachtrag 2026-12-03; reserviert) |
 | `mcp-<connection>` | Werkzeuge eines MCP-Servers, der als Connection eingebunden ist (ADR 0012) |
 | jeder andere | genau ein Plugin, das ihn in `plugin.yaml` erklärt |
@@ -180,3 +180,10 @@ an beliebiger Stelle im Projekt liegen darf (Vorschlag `plugins/<name>/`). Für 
 Repositorys `plugin-<name>` bzw. `runnel-plugin-<name>`, gleich dem Namen des Plugins; das Release-Archiv enthält den
 Ordner `<name>/` mit `<name>.plugin.yaml`. Namensräume und ihre Regeln ändern sich nicht. Die Beispiele oben mit
 `plugin.yaml` und `name:` gelten sinngemäß.
+
+## Nachtrag 2026-12-29 (S97): Namensraum `system` reserviert
+
+`system` kommt zur Liste der eingebauten Namensräume, für Werte des Rechners (`system.info`, `system.disk`,
+`system.cpu`, `system.memory`). Ein Plugin mit `namespace: system` ist damit beim Laden ein Fehler. Bekannt ist keines:
+Das früher geplante offizielle Plugin dieses Namens gab es nie, sein Inhalt liegt jetzt im Kern und in
+`plugin-services` ([PLUGINS-ROADMAP.md](../PLUGINS-ROADMAP.md#windows-dienste-plugin-services)).

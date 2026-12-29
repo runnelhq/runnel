@@ -52,6 +52,7 @@ linters:
             - "**/internal/filelock/**"
             - "**/internal/atomicfile/**"
             - "**/internal/lru/**"
+            - "**/internal/sysinfo/**"
             - "**/internal/tlscert/**"
             - "**/internal/oauth/**"
             - "**/internal/msgraph/**"
