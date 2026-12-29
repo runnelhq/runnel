@@ -321,9 +321,10 @@ export function ExpressionInput(props: ExpressionInputProps) {
               : [
                   {
                     key: "Enter",
+                    // Always handled here: the default is a line break, which singleLine turns into
+                    // a space. While suggestions are only being looked for, Enter applies the value.
                     run: (view: EditorView) => {
-                      if (completionStatus(view.state)) return false;
-                      commit();
+                      if (completionStatus(view.state) !== "active") commit();
                       return true;
                     },
                   },
