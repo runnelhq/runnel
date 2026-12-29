@@ -1,4 +1,4 @@
-package http
+package httpapi
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
 	"github.com/runnelhq/runnel/internal/httpx"
@@ -16,12 +15,13 @@ import (
 	"github.com/runnelhq/runnel/internal/oauth"
 )
 
-// api is a resolved connection of http.request: base address, headers and sign-in. The
+// API is a resolved connection: base address, headers and sign-in; nil stands for
+// requests without one. The
 // type http (S63a) has its own sign-in; m365 (S94) signs in to Microsoft Graph.
-type api struct {
+type API struct {
 	name string
 	base *url.URL
-	// headers of every request; the headers of the action follow and win.
+	// headers of every request; the headers of the block follow and win.
 	headers map[string]string
 	// sign is the sign-in; nil without one.
 	sign signer
@@ -32,7 +32,7 @@ type api struct {
 // signer sets the sign-in of a connection on a request (S94: a table instead of a switch,
 // since a sign-in can come from another connection type).
 type signer interface {
-	// signIn sets the sign-in; it wins over headers of the connection and the action.
+	// signIn sets the sign-in; it wins over headers of the connection and the block.
 	signIn(ctx context.Context, req *http.Request) error
 	// refused drops a token the API refused (401) and reports whether the request should
 	// be sent once more with a new one.
@@ -119,25 +119,26 @@ var signIns = map[string]func(name string, c connections.HTTP) (signer, error){
 
 func missing(auth, field string) error { return fmt.Errorf("auth %s needs %s", auth, field) }
 
-// connect resolves the connection of the action; nil without one.
-func (a *requestAction) connect(ctx context.Context, ec *action.ExecContext) (*api, error) {
-	if a.Connection == "" {
+// Connect resolves the connection of a block with the function of its run (nil without a
+// project); without a name the API is nil.
+func Connect(ctx context.Context, resolve func(ctx context.Context, name string) (connection.Resolved, error), name string) (*API, error) {
+	if name == "" {
 		return nil, nil
 	}
-	if ec.Connection == nil {
+	if resolve == nil {
 		return nil, connection.ErrNotAvailable
 	}
-	conn, err := ec.Connection(ctx, a.Connection)
+	conn, err := resolve(ctx, name)
 	if err != nil {
 		return nil, err
 	}
-	return open(conn)
+	return Open(conn)
 }
 
-// open reads a resolved connection of type http or m365.
-func open(conn connection.Resolved) (*api, error) {
+// Open reads a resolved connection of type http or m365.
+func Open(conn connection.Resolved) (*API, error) {
 	var (
-		p   *api
+		p   *API
 		err error
 	)
 	switch conn.Type {
@@ -155,7 +156,7 @@ func open(conn connection.Resolved) (*api, error) {
 }
 
 // openHTTP reads the base address and the sign-in of a connection of type http.
-func openHTTP(conn connection.Resolved) (*api, error) {
+func openHTTP(conn connection.Resolved) (*API, error) {
 	var cfg connections.HTTP
 	if err := connections.Builtin().Decode(conn, &cfg); err != nil {
 		return nil, err
@@ -167,7 +168,7 @@ func openHTTP(conn connection.Resolved) (*api, error) {
 	if !strings.HasSuffix(base.Path, "/") {
 		base.Path += "/"
 	}
-	p := &api{name: conn.Name, base: base, headers: cfg.Headers}
+	p := &API{name: conn.Name, base: base, headers: cfg.Headers}
 	switch cfg.Auth {
 	case "", "none":
 		return p, nil
@@ -188,7 +189,7 @@ func openHTTP(conn connection.Resolved) (*api, error) {
 
 // openGraph reads a connection of type m365: requests go to graphUrl with a token of the
 // application (S94). site, library and user do not limit them.
-func openGraph(conn connection.Resolved) (*api, error) {
+func openGraph(conn connection.Resolved) (*API, error) {
 	var cfg connections.M365
 	if err := connections.Builtin().Decode(conn, &cfg); err != nil {
 		return nil, err
@@ -197,14 +198,48 @@ func openGraph(conn connection.Resolved) (*api, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &api{name: conn.Name, base: c.Base(), sign: token{name: conn.Name, creds: c.Credentials()}, relative: true}, nil
+	return &API{name: conn.Name, base: c.Base(), sign: token{name: conn.Name, creds: c.Credentials()}, relative: true}, nil
+}
+
+// ParseURL reads a full address with http:// or https://.
+func ParseURL(s string) (*url.URL, error) {
+	u, err := url.Parse(strings.TrimSpace(s))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, fmt.Errorf("url: %q is not an address with http:// or https://", s)
+	}
+	return u, nil
+}
+
+// Address returns the address of a request with its query parameters: a full address
+// without a connection, else see resolve.
+func (p *API) Address(raw string, query map[string]string) (*url.URL, error) {
+	var (
+		u   *url.URL
+		err error
+	)
+	if p != nil {
+		u, err = p.resolve(raw)
+	} else {
+		u, err = ParseURL(raw)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(query) > 0 {
+		q := u.Query()
+		for k, v := range query {
+			q.Set(k, v)
+		}
+		u.RawQuery = q.Encode()
+	}
+	return u, nil
 }
 
 // resolve returns the address of a request: url relative to the base address (also
 // with a leading /), or an absolute address on the same host. Another host is an error,
 // so that the sign-in of the connection never goes elsewhere; with m365 every absolute
 // address is.
-func (p *api) resolve(raw string) (*url.URL, error) {
+func (p *API) resolve(raw string) (*url.URL, error) {
 	ref, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return nil, fmt.Errorf("url: %q is not an address", raw)
@@ -223,16 +258,16 @@ func (p *api) resolve(raw string) (*url.URL, error) {
 	return p.base.ResolveReference(ref), nil
 }
 
-// setHeaders sets the headers of the connection; those of the action follow and win.
-func (p *api) setHeaders(req *http.Request) {
+// setHeaders sets the headers of the connection; those of the block follow and win.
+func (p *API) setHeaders(req *http.Request) {
 	for k, v := range p.headers {
 		req.Header.Set(k, v)
 	}
 }
 
 // signIn sets the sign-in of the connection on a request; it wins over headers of the
-// action. The address is on the host of the connection (resolve, pagination).
-func (p *api) signIn(ctx context.Context, req *http.Request) error {
+// block. The address is on the host of the connection (resolve, pagination).
+func (p *API) signIn(ctx context.Context, req *http.Request) error {
 	if p.sign == nil {
 		return nil
 	}
@@ -241,6 +276,6 @@ func (p *api) signIn(ctx context.Context, req *http.Request) error {
 
 // refused drops a token the API refused (401) and reports whether the request should be
 // sent once more with a new token.
-func (p *api) refused(status int) bool {
+func (p *API) refused(status int) bool {
 	return p != nil && p.sign != nil && p.sign.refused(status)
 }

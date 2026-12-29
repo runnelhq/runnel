@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/runnelhq/runnel/internal/action"
+	"github.com/runnelhq/runnel/internal/httpapi"
 	"github.com/runnelhq/runnel/internal/pagination"
 )
 
@@ -16,31 +17,31 @@ func (c *call) pages(ctx context.Context, first *url.URL) (action.Result, error)
 	pager, next := pagination.New(*c.a.Paginate, first)
 	start := time.Now()
 	items := []any{}
-	out := func(ans answer) map[string]any {
-		return map[string]any{"status": int64(ans.status), "headers": headers(ans.header), "items": items,
+	out := func(ans httpapi.Answer) map[string]any {
+		return map[string]any{"status": int64(ans.Status), "headers": ans.Headers(), "items": items,
 			"count": int64(len(items)), "pages": int64(pager.Pages())}
 	}
 	for {
-		ans, err := c.fetch(ctx, next)
+		ans, err := c.Fetch(ctx, next)
 		if err != nil {
 			return action.Result{}, err
 		}
-		c.ec.Logf(slog.LevelDebug, "%s: %s (%d bytes in %s)", c.where(next), ans.text, len(ans.data), ans.duration.Round(time.Millisecond))
-		if ans.status >= 400 {
+		c.ec.Logf(slog.LevelDebug, "%s: %s (%d bytes in %s)", c.Where(next), ans.Text, len(ans.Data), ans.Duration.Round(time.Millisecond))
+		if ans.Status >= 400 {
 			// Pages read so far stay in the output, e.g. with failOnError: false.
-			return action.Result{Output: out(ans)}, c.a.failed(c.where(next), ans)
+			return action.Result{Output: out(ans)}, c.a.failed(c.Where(next), ans)
 		}
-		body := decodeBody(ans.header.Get("Content-Type"), ans.data)
+		body := ans.Value()
 		page, err := pager.Items(body)
 		if err != nil {
 			return action.Result{}, err
 		}
 		items = append(items, page...)
-		if next, err = pager.Next(next, ans.header, body, page); err != nil {
+		if next, err = pager.Next(next, ans.Header, body, page); err != nil {
 			return action.Result{}, err
 		}
 		if next == nil {
-			c.ec.Logf(slog.LevelInfo, "%s: %d items on %d %s in %s", c.where(first), len(items), pager.Pages(), plural(pager.Pages(), "page"), time.Since(start).Round(time.Millisecond))
+			c.ec.Logf(slog.LevelInfo, "%s: %d items on %d %s in %s", c.Where(first), len(items), pager.Pages(), plural(pager.Pages(), "page"), time.Since(start).Round(time.Millisecond))
 			return action.Result{Output: out(ans)}, nil
 		}
 	}

@@ -10,11 +10,11 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/runnelhq/runnel/internal/actions/http"
 	"github.com/runnelhq/runnel/internal/actions/mail"
 	"github.com/runnelhq/runnel/internal/actions/transfer"
 	"github.com/runnelhq/runnel/internal/connection"
 	"github.com/runnelhq/runnel/internal/connections"
+	"github.com/runnelhq/runnel/internal/httpapi"
 	"github.com/runnelhq/runnel/internal/sqldb"
 )
 
@@ -26,7 +26,7 @@ type tester func(ctx context.Context, c connection.Resolved) (string, error)
 // protocol can be tested without a change here.
 func testers() map[string]tester {
 	m := map[string]tester{
-		connections.TypeHTTP: http.Check,
+		connections.TypeHTTP: httpapi.Check,
 		connections.TypeSMTP: mail.Check,
 	}
 	for _, typ := range sqldb.Types() {

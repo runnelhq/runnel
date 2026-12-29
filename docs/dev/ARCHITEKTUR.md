@@ -10,7 +10,7 @@ flowchart TB
   runs["Läufe (runs)<br/>runs, runs/prepare, testrun, triggers"]
   checks["Prüfung (checks)<br/>check"]
   execution["Ausführung (execution)<br/>engine/workflow, engine/pipeline, composite, plugin, stepdata"]
-  blocks["Bausteine (blocks)<br/>actions/*, transforms/*, connections, sqldb, conntest"]
+  blocks["Bausteine (blocks)<br/>actions/*, transforms/*, connections, sqldb, httpapi, conntest"]
   interfaces["Schnittstellen (interfaces)<br/>action, transform, connection"]
   model["Modell (model)<br/>model, yamledit, scaffold"]
   foundation["Grundlagen (foundation)<br/>record, vars, expr, format, schema, paths, …"]
@@ -27,7 +27,7 @@ Ein Pfeil heißt „darf importieren“ und gilt auch über mehrere Schichten hi
 | Grundlagen (`foundation`) | `record`, `vars`, `expr`, `format`, `paths`, `schema`, `version`, `textenc`, `httpx`, `jsonrpc`, `logfile`, `pagination`, `proc`, `engine/runid`, `fileops`, `filelock`, `atomicfile`, `tlscert`, `oauth`, `msgraph`, `script`, `xlsx`, `search`, `secretstore`, `plugintrust`, `history`, `templates`, `webui`, `winsvc` | Werkzeuge ohne Wissen über Dateiformate: Datensätze, Ausdrücke, Kodierungen, Prozesse, Speicher |
 | Modell (`model`) | `model`, `yamledit`, `scaffold` | Dateiformate lesen, prüfen und zeilengenau ändern |
 | Schnittstellen (`interfaces`) | `action`, `transform`, `connection` | Verträge zwischen Engines und Bausteinen, Registries |
-| Bausteine (`blocks`) | `actions`, `actions/*`, `transforms`, `transforms/*`, `connections`, `sqldb`, `conntest` | eingebaute Actions, Transforms und Connection-Typen |
+| Bausteine (`blocks`) | `actions`, `actions/*`, `transforms`, `transforms/*`, `connections`, `sqldb`, `httpapi`, `conntest` | eingebaute Actions, Transforms und Connection-Typen |
 | Ausführung (`execution`) | `engine/workflow`, `engine/pipeline`, `composite`, `plugin`, `stepdata` | Workflows, Pipelines, zusammengesetzte Actions und Plugins ausführen |
 | Prüfung (`checks`) | `check` | statische Prüfungen ohne Lauf |
 | Läufe (`runs`) | `runs`, `runs/prepare`, `testrun`, `triggers` | Läufe vorbereiten, starten, verwalten und auslösen |

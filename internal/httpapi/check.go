@@ -1,11 +1,10 @@
-package http
+package httpapi
 
 import (
 	"context"
 	"fmt"
 	"net/http"
 
-	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/connection"
 )
 
@@ -13,22 +12,20 @@ import (
 // sign-in (test of a connection in the editor, S39c1). Any answer means the API was
 // reached; 401 and 403 mean the sign-in was refused.
 func Check(ctx context.Context, c connection.Resolved) (string, error) {
-	p, err := open(c)
+	p, err := Open(c)
 	if err != nil {
 		return "", err
 	}
-	a := &requestAction{Method: http.MethodGet}
 	retries := 0
-	a.RetryAfter = &retryAfterConfig{MaxRetries: &retries}
-	cl := &call{a: a, ec: &action.ExecContext{}, api: p, method: http.MethodGet, timeout: defaultTimeout, maxSize: defaultMaxSize}
-	ans, err := cl.fetch(ctx, p.base)
+	cl := &Call{API: p, Method: http.MethodGet, Timeout: DefaultTimeout, MaxSize: DefaultMaxSize, RetryAfter: &RetryAfter{MaxRetries: &retries}}
+	ans, err := cl.Fetch(ctx, p.base)
 	if err != nil {
 		return "", err
 	}
-	where := cl.where(p.base)
-	switch ans.status {
+	where := cl.Where(p.base)
+	switch ans.Status {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return "", fmt.Errorf("%s: the API refused the sign-in (%s)", where, ans.text)
+		return "", fmt.Errorf("%s: the API refused the sign-in (%s)", where, ans.Text)
 	}
-	return fmt.Sprintf("%s answered %s", where, ans.text), nil
+	return fmt.Sprintf("%s answered %s", where, ans.Text), nil
 }
