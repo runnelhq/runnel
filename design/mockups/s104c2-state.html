@@ -1,0 +1,124 @@
+<!doctype html>
+<!--
+  Mockup S104c2 – The state between runs in the editor (ADR 0036, section 7): the values that
+  workflows keep with core.set-state, to look at, change and delete, like "runnel state" does on
+  the command line. Proposed as a second view of the tab "Runs": the state is what runs leave
+  behind, lies next to their history, and the header needs no further button.
+
+  - list: all values by environment and key; who set them and when.
+  - edit: the panel on the right with a changed value, before saving.
+  - changed: a run has stored another value in the meantime; nothing is overwritten.
+  - delete: the question before deleting, in the same place.
+  - empty: no values yet, with the way to the first one.
+  Builds on S26d (list of runs), S104c1 (State in the run dialog). Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                                   (default light)
+    state = list | edit | changed | delete | empty         (default list)
+    controls = 0                             hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>State – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; font: 400 var(--rn-text-sm)/1.5 var(--rn-font-sans); color: var(--foreground); background: var(--background); -webkit-font-smoothing: antialiased; }
+  .mono { font-family: var(--rn-font-mono); }
+  svg.i { flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #mock { display: flex; gap: 14px; align-items: center; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--muted); font-size: var(--rn-text-xs); }
+  #mock a { color: var(--primary); }
+
+  .muted { color: var(--muted-foreground); } .grow { flex: 1; }
+  .caps { font-size: var(--rn-text-2xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); }
+  .tabs { display: flex; height: 36px; border-bottom: 1px solid var(--border); background: var(--muted); }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 16px; border-top: 2px solid var(--primary); border-right: 1px solid var(--border); background: var(--background); }
+  .main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 320px; }
+  .left { display: flex; flex-direction: column; min-width: 0; }
+  .bar { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-bottom: 1px solid var(--border); font-size: var(--rn-text-xs); }
+  .choice { display: inline-flex; padding: 2px; border-radius: var(--rn-radius-md); background: var(--muted); }
+  .choice span { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: var(--rn-radius-sm); color: var(--muted-foreground); }
+  .choice .on { background: var(--background); color: var(--foreground); font-weight: 500; box-shadow: var(--rn-shadow-sm); }
+  .sep { width: 1px; height: 20px; margin: 0 4px; background: var(--border); }
+  .select, .search { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); }
+  .search { width: 200px; color: var(--muted-foreground); }
+  .live { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); } .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+  .row { display: grid; grid-template-columns: 180px 72px minmax(120px, 1fr) 128px 190px; gap: 10px; align-items: center; height: 34px; padding: 0 16px; border-bottom: 1px solid var(--border); font-size: var(--rn-text-xs); white-space: nowrap; }
+  .row > * { overflow: hidden; text-overflow: ellipsis; } .row .mono { font-size: var(--rn-text-2xs); }
+  .row.head { height: 28px; background: var(--muted); font-size: var(--rn-text-2xs); font-weight: 600; color: var(--muted-foreground); }
+  .row.on { background: var(--accent); color: var(--accent-foreground); }
+  .env { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 16px; border-bottom: 1px solid var(--border); font-size: var(--rn-text-2xs); font-weight: 600; color: var(--muted-foreground); }
+  .by { display: flex; align-items: center; gap: 6px; } .by svg { color: var(--muted-foreground); }
+  .foot { display: flex; align-items: center; height: 40px; padding: 0 16px; font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .panel { display: flex; flex-direction: column; border-left: 1px solid var(--border); }
+  .panel .ph { display: flex; align-items: center; height: 36px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+  .body { padding: 16px; font-size: var(--rn-text-xs); }
+  .body h2 { margin: 0 0 12px; font: 600 var(--rn-text-sm)/1.4 var(--rn-font-mono); overflow-wrap: anywhere; }
+  dl { display: grid; grid-template-columns: 88px 1fr; gap: 6px 8px; margin: 0 0 16px; } dt { color: var(--muted-foreground); } dd { margin: 0; overflow-wrap: anywhere; }
+  .link { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+  .lab { margin-bottom: 4px; font-weight: 500; }
+  .input { min-height: 30px; padding: 6px 8px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); font: 400 var(--rn-text-xs)/1.4 var(--rn-font-mono); }
+  .input.focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .help { margin: 6px 0 14px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .actions { display: flex; gap: 8px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; }
+  .btn.primary { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); } .btn.off { opacity: .5; }
+  .btn.danger { color: var(--destructive); } .btn.del { border-color: var(--destructive); background: var(--destructive); color: var(--destructive-foreground, var(--background)); }
+  .note { margin-bottom: 14px; padding: 10px 12px; border-radius: var(--rn-radius-md); } .note b { display: block; margin-bottom: 2px; }
+  .note.warn { background: var(--warning-soft); } .note.warn b { color: var(--warning); } .note.bad { background: var(--danger-soft); } .note.bad b { color: var(--destructive); }
+  .none { flex: 1; display: grid; place-content: center; justify-items: center; gap: 6px; text-align: center; } .none p { max-width: 430px; margin: 0; font-size: var(--rn-text-xs); color: var(--muted-foreground); } .none svg { color: var(--muted-foreground); }
+</style>
+</head>
+<body>
+<div id="mock"><b>Mockup S104c2</b>
+  <a data-state="list">list</a><a data-state="edit">edit</a><a data-state="changed">changed</a><a data-state="delete">delete</a><a data-state="empty">empty</a>
+  <span style="flex:1"></span><a data-theme="light">light</a><a data-theme="dark">dark</a></div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = ["list", "edit", "changed", "delete", "empty"].includes(params.get("state")) ? params.get("state") : "list";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.querySelectorAll("a[data-theme]").forEach((a) => (a.href = `?theme=${a.dataset.theme}&state=${state}`));
+    document.querySelectorAll("a[data-state]").forEach((a) => (a.href = `?theme=${theme}&state=${a.dataset.state}`));
+  }
+  const icon = (d, s = 14) => `<svg class="i" viewBox="0 0 24 24" width="${s}" height="${s}">${d}</svg>`;
+  const history = '<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4l3 2"/>', mark = '<path d="M7 3h10v18l-5-4-5 4z"/>', down = icon('<path d="M6 9l6 6 6-6"/>', 12);
+  const flow = icon('<circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6h4v12h4"/>', 13), pencil = icon('<path d="M4 20l1-4L16 5l3 3L8 19z"/>', 13);
+  const set = (file) => `<span class="by">${flow}<span>${file}</span></span>`, hand = `<span class="by">${pencil}<span>by hand</span></span>`;
+  const row = (key, type, value, at, by, on) => `<div class="row${on ? " on" : ""}"><span class="mono">${key}</span><span class="muted">${type}</span><span class="mono">${value}</span><span class="mono">${at}</span>${by}</div>`;
+  const now = state === "changed" ? "2026-12-29T10:00:00Z" : "2026-12-29T09:00:00Z", at = state === "changed" ? "29 Dec 11:00:02" : "29 Dec 10:00:02";
+  const table = `<div class="row head"><span>Key</span><span>Type</span><span>Value</span><span>Updated</span><span>Set by</span></div>
+    <div class="env">dev</div>
+    ${row("mails.seen", "json", '["4711","4712"]', "22 Dec 14:31:50", hand)}
+    ${row("orders.changed", "datetime", "2026-12-01T00:00:00Z", "22 Dec 14:30:11", set("sync-orders.workflow.yaml"))}
+    <div class="env">prod</div>
+    ${row("orders.changed", "datetime", now, at, set("sync-orders.workflow.yaml"), state !== "list")}
+    ${row("orders.last-id", "int", "90817", "29 Dec 10:00:02", set("sync-orders.workflow.yaml"))}
+    ${row("prices.etag", "string", "W/&quot;5f2a-19c&quot;", "28 Dec 23:10:07", set("load-prices.workflow.yaml"))}
+    <div class="foot">5 values<span class="grow"></span>Runs started in the editor store values only with State: Read and save</div>`;
+  const facts = `<h2>orders.changed</h2><dl><dt>Environment</dt><dd>prod</dd><dt>Type</dt><dd>datetime</dd><dt>Updated</dt><dd>${at}</dd><dt>Set by</dt><dd>sync-orders.workflow.yaml<br><span class="link">Show the run</span></dd></dl>`;
+  const field = (v, focus) => `<div class="lab">Value</div><div class="input${focus ? " focus" : ""}">${v}</div>`;
+  const next = `<div class="help">The next run goes on from this value. A run that has already read it and sets it fails instead of replacing your change.</div>`;
+  const panel = {
+    list: `<p class="muted" style="margin:0">Select a value to change or delete it.</p>`,
+    edit: facts + field("2026-12-15T00:00:00Z", true) + next + `<div class="actions"><span class="btn primary">Save</span><span class="btn">Discard</span><span class="grow"></span><span class="btn danger">Delete…</span></div>`,
+    changed: facts + `<div class="note warn"><b>⚠ Changed in the meantime</b>A run has stored <span class="mono">2026-12-29T10:00:00Z</span> since you opened this value. Yours is not saved.</div>` + field("2026-12-15T00:00:00Z", true) + `<div class="help">Save again to replace the new value.</div><div class="actions"><span class="btn primary">Save again</span><span class="btn">Discard</span></div>`,
+    delete: facts + `<div class="note bad"><b>✖ Delete orders.changed for prod?</b>The next run starts with the default of its Get State step, as if no run had stored a value yet. This cannot be undone.</div><div class="actions"><span class="btn del">Delete</span><span class="btn">Cancel</span></div>`,
+    empty: `<p class="muted" style="margin:0">Select a value to change or delete it.</p>`,
+  };
+  const none = `<div class="none">${icon(mark, 28)}<b>No values yet</b><p>Workflows keep values from one run to the next with <span class="mono">core.set-state</span>, e.g. up to which point in time orders are loaded, and read them with <span class="mono">core.get-state</span>.</p><p>Runs started in the editor store them only with <b>State: Read and save</b> in the run dialog.</p></div>`;
+  document.body.insertAdjacentHTML("beforeend", `<div class="tabs"><div class="tab">${icon(history)}Runs<span class="muted">×</span></div></div>
+    <div class="main"><div class="left"><div class="bar"><span class="choice"><span>${icon(history)}Runs</span><span class="on">${icon(mark)}State</span></span><span class="sep"></span>
+      <span class="select"><span class="muted">Environment</span>All${down}</span><span class="search">${icon('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>', 13)}Search keys</span><span class="grow"></span><span class="live">Live</span></div>
+      ${state === "empty" ? none : table}</div>
+    <div class="panel"><div class="ph"><span class="caps">Value</span><span class="grow"></span>${state === "list" || state === "empty" ? "" : '<span class="muted">×</span>'}</div><div class="body">${panel[state]}</div></div></div>`);
+</script>
+</body>
+</html>

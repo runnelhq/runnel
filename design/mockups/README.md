@@ -61,6 +61,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`e57b-connection-variable.html`](e57b-connection-variable.html) | E57b – Connection je Environment über eine Variable wählen: Gruppe „Per environment“ in der Liste, darunter je Environment eine Zeile mit Connection und Typ, Probleme an der Zeile ihres Environments, Textfeld für andere Werte mit Weg zurück zur Liste ([#922](https://github.com/runnelhq/runnel/issues/922)) | `choose`, `variable`, `problems`, `text` | freigegeben mit [#924](https://github.com/runnelhq/runnel/pull/924); umgesetzt mit E57b |
 | [`e55-controls.html`](e55-controls.html) | E55 – Baukasten der Bedienelemente (#907): Buttons in zwei Höhen und fünf Arten, Felder, Auswahl mit Suche, Tabelle, Tooltip, ein Aufbau für alle Formulare, kleinste Schrift 11 px; linke Seite und Dichte | `buttons`, `fields`, `data`, `form`, `type`, `layout-a`, `layout-b`, `density` | freigegeben mit PR #946: 11 px als kleinste Schrift, Variante A (`layout-a`), Dichte wie heute; Umsetzung mit #907 nach 1.1.0 |
 | [`s104c1-run-state.html`](s104c1-run-state.html) | S104c1 – Zustand bei Läufen aus dem Editor (ADR 0036): Auswahl „State“ im Run-Dialog mit drei Möglichkeiten, Hinweis neben „Run“ und Zeilen im Log ([#985](https://github.com/runnelhq/runnel/issues/985)) | `read`, `save`, `empty`, `bar` | freigegeben mit PR #986 |
+| [`s104c2-state.html`](s104c2-state.html) | S104c2 – Zustand zwischen Läufen im Editor (ADR 0036): Ansicht „State“ im Tab „Runs“ mit den Werten je Environment, Ändern, Löschen und Hinweis bei einer Änderung durch einen Lauf ([#932](https://github.com/runnelhq/runnel/issues/932)) | `list`, `edit`, `changed`, `delete`, `empty` | zur Freigabe |
 
 ## Entscheidungen
 
@@ -358,6 +359,7 @@ node design/mockups/screenshots.cjs e53-consistency symbols,close,dialogs,wordin
 node design/mockups/screenshots.cjs e55-controls buttons,fields,data,form,type,layout-a,layout-b,density 1280x900
 node design/mockups/screenshots.cjs e57b-connection-variable choose,variable,problems,text 1280x800
 node design/mockups/screenshots.cjs s104c1-run-state read,save,empty,bar 1200x720
+node design/mockups/screenshots.cjs s104c2-state list,edit,changed,delete,empty 1200x720
 ```
 
 Erzeugt je Zustand `…-hell.png` und `…-dunkel.png` (1280 × 800 oder die Größe im dritten Argument, doppelte Auflösung). Voraussetzung: Playwright mit
