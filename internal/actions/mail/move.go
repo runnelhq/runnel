@@ -21,19 +21,20 @@ var moveDefinition = action.Definition{
 	Config:      moveAction{},
 	New:         newMove,
 	Reference: action.Reference{
-		Outputs: []action.OutputField{{Name: "output", Type: "list", Description: "New ids of the mails; a mail gets a new one with each move. Without those the server does not name (see the log)"}},
-		Errors: "Fails when the target folder does not exist (the message names those of the mailbox; none is created), a mail is no longer in its folder (moved or deleted since mail.list; checked before the first move), " +
+		Outputs: []action.OutputField{{Name: "output", Type: "list", Description: "Ids of the mails after the move: new ones with imap, the same with m365. Without those the server does not name (see the log)"}},
+		Errors: "Fails when the target folder does not exist (the message names those of the mailbox; none is created), a mail is gone (deleted, with imap also moved, since mail.list; checked before the first move), " +
 			"the connection fails, or the server can move mails only by removing also others marked for deletion (without MOVE and UIDPLUS). No mails are not an error.",
 		Limits: []string{
 			"At most 1,000 mails.",
 			"timeout limits the action (default 10m).",
+			"With m365 the application needs the permission Mail.ReadWrite for the mailbox.",
 			"There is no action to delete mails: move them to the trash folder.",
 		},
 	},
 }
 
 type moveAction struct {
-	Connection string `json:"connection" doc:"Connection of the mailbox (the name of a file <name>.connection.yaml)" schema:"required,connection=imap,example=invoices"`
+	Connection string `json:"connection" doc:"Connection of the mailbox (the name of a file <name>.connection.yaml)" schema:"required,connection=imap|m365,example=invoices"`
 	Messages   any    `json:"messages" doc:"The mails: the id of one from the output of mail.list, or a list of them, e.g. map(results.new.output, .id)" schema:"required"`
 	Target     string `json:"target" doc:"Folder of the mailbox to move them to; subfolders with /, e.g. INBOX/Done. It must exist" schema:"required,example=INBOX/Done"`
 	Timeout    string `json:"timeout" doc:"Longest time for all mails, e.g. 1m; the timeout of the action limits all together" schema:"format=runnel-duration,default=10m"`
@@ -52,7 +53,7 @@ func (a *moveAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 	if err := ctx.Err(); err != nil {
 		return action.Result{}, err
 	}
-	refs, err := messageRefs(a.Messages)
+	ids, err := messageIDs(a.Messages)
 	if err != nil {
 		return action.Result{}, err
 	}
@@ -65,9 +66,9 @@ func (a *moveAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 		return action.Result{}, errors.New("no target folder given")
 	}
 	var done moved
-	if len(refs) > 0 {
+	if len(ids) > 0 {
 		err = withMailbox(ctx, ec, a.Connection, timeout, "moving the mails", func(ctx context.Context, box mailbox) error {
-			done, err = box.move(ctx, refs, target)
+			done, err = box.move(ctx, ids, target)
 			return err
 		})
 	}

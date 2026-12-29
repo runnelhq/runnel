@@ -40,19 +40,20 @@ var saveAttachmentsDefinition = action.Definition{
 	New:         newSaveAttachments,
 	Reference: action.Reference{
 		Outputs: []action.OutputField{{Name: "output", Type: "list", Description: "Paths of the saved files, without skipped ones; empty if no attachment matches"}},
-		Errors: "Fails when the mail is no longer in its folder (moved or deleted since mail.list), the connection fails, an attachment is larger than maxSize or damaged, " +
+		Errors: "Fails when the mail is gone (deleted, with imap also moved, since mail.list), the connection fails, an attachment is larger than maxSize or damaged, " +
 			"and with ifExists: fail (the default) when a file exists, checked before anything is saved. Files saved before a failure stay; no half file remains.",
 		Limits: []string{
 			"maxSize limits each attachment (default 25MB), timeout all together (default 10m).",
 			"Names of files come from the sender: paths are removed, characters and names Windows does not allow are replaced, long names are cut to 200 bytes.",
 			"Files with the same name in one mail are numbered: invoice.pdf, invoice (2).pdf.",
 			"Attached mails are saved as .eml; winmail.dat and encrypted mails are not unpacked.",
+			"Links to files in the cloud (m365) are not loaded; the log names them.",
 		},
 	},
 }
 
 type saveAttachmentsAction struct {
-	Connection string `json:"connection" doc:"Connection of the mailbox (the name of a file <name>.connection.yaml)" schema:"required,connection=imap,example=invoices"`
+	Connection string `json:"connection" doc:"Connection of the mailbox (the name of a file <name>.connection.yaml)" schema:"required,connection=imap|m365,example=invoices"`
 	Message    string `json:"message" doc:"The mail: the id from the output of mail.list" schema:"required,example={{ row.id }}"`
 	Pattern    string `json:"pattern" doc:"Only attachments whose name matches, with wildcards and ignoring case, e.g. *.pdf" schema:"default=*,example=*.pdf"`
 	Target     string `json:"target" doc:"Folder for the files, relative to the project folder or absolute; created if missing" schema:"required,example=inbox/,path"`
@@ -128,6 +129,10 @@ func (s *saver) save(ctx context.Context, ec *action.ExecContext, all []mailFile
 	used := map[string]bool{}
 	for _, f := range all {
 		if !matchName(pattern, f.name) {
+			continue
+		}
+		if f.link {
+			ec.Logf(slog.LevelWarn, "%q is a link to a file in the cloud, not an attachment: not saved", headerText(f.name))
 			continue
 		}
 		name := fileName(f.name)

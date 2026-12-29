@@ -220,6 +220,14 @@ Ausgaben von Runnel (Annahme 1).
   - Tests in `internal/actions/mail/imap_test.go` und `list_test.go` (mit `FuzzIMAPAnswer`, `FuzzMailID`),
     `saveattachments_test.go` (mit `FuzzAttachmentName`, `FuzzDecodePart`), `change_test.go` und gegen Dovecot in
     `realimap_test.go` und `reallist_test.go`.
+- Mails lesen über `m365` (S101c): Es gilt dasselbe für den Inhalt der Mails. Dazu:
+  - `Mail.Read` und `Mail.ReadWrite` als Application Permission erlauben ohne Beschränkung den Zugriff auf **jedes**
+    Postfach des Tenants. Die App in Exchange Online über RBAC for Applications auf die nötigen Postfächer beschränken
+    und `Mail.ReadWrite` nur geben, wenn Mails markiert oder verschoben werden.
+  - Runnel ruft nur `users/<mailbox>` unter `graphUrl` auf. Die `id` einer Mail darf nur Zeichen enthalten, die keinen
+    anderen Pfad ergeben; auch Adressen weiterer Seiten müssen auf demselben Host liegen.
+  - Links auf Dateien in der Cloud folgt Runnel nicht. Je Antwort höchstens 32 MB, je Prüfung höchstens 100 000 Mails.
+  - Tests in `internal/actions/mail/graphmailbox_test.go` (mit `FuzzGraphID`).
 - „Test connection“ nur für gespeicherte Connections, 15 s, ohne Werte in der Antwort.
 - Vorlagen-Katalog ([ADR 0030](adr/0030-vorlagen-katalog.md), E32a1): der Server fragt nur auf Anfrage des Editors
   (`GET /templates`), nie aus Läufen oder Triggern, höchstens einmal am Tag nach `index.json` und nur bei der

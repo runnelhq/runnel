@@ -21,13 +21,13 @@ var markDefinition = action.Definition{
 	New:         newMark,
 	Reference: action.Reference{
 		Outputs: []action.OutputField{{Name: "output", Type: "integer", Description: "Number of the mails, also of those that had the mark already"}},
-		Errors:  "Fails when a mail is no longer in its folder (moved or deleted since mail.list; checked before the first change), the user may only read the folder, or the connection fails. No mails are not an error.",
-		Limits:  []string{"At most 1,000 mails.", "timeout limits the action (default 10m)."},
+		Errors:  "Fails when a mail is gone (deleted, with imap also moved, since mail.list; checked before the first change), the user may only read the folder, or the connection fails. No mails are not an error.",
+		Limits:  []string{"At most 1,000 mails.", "With m365 the application needs the permission Mail.ReadWrite for the mailbox.", "timeout limits the action (default 10m)."},
 	},
 }
 
 type markAction struct {
-	Connection string `json:"connection" doc:"Connection of the mailbox (the name of a file <name>.connection.yaml)" schema:"required,connection=imap,example=invoices"`
+	Connection string `json:"connection" doc:"Connection of the mailbox (the name of a file <name>.connection.yaml)" schema:"required,connection=imap|m365,example=invoices"`
 	Messages   any    `json:"messages" doc:"The mails: the id of one from the output of mail.list, or a list of them, e.g. map(results.new.output, .id)" schema:"required"`
 	Read       *bool  `json:"read" doc:"true: mark as read; false: as unread; without it, that stays as it is"`
 	Flagged    *bool  `json:"flagged" doc:"true: set the flag (in Outlook: follow up); false: remove it; without it, that stays as it is"`
@@ -50,7 +50,7 @@ func (a *markAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 	if err := ctx.Err(); err != nil {
 		return action.Result{}, err
 	}
-	refs, err := messageRefs(a.Messages)
+	ids, err := messageIDs(a.Messages)
 	if err != nil {
 		return action.Result{}, err
 	}
@@ -59,9 +59,9 @@ func (a *markAction) Execute(ctx context.Context, ec *action.ExecContext) (actio
 		return action.Result{}, err
 	}
 	n := 0
-	if len(refs) > 0 {
+	if len(ids) > 0 {
 		err = withMailbox(ctx, ec, a.Connection, timeout, "marking the mails", func(ctx context.Context, box mailbox) error {
-			n, err = box.mark(ctx, refs, marks{read: a.Read, flagged: a.Flagged})
+			n, err = box.mark(ctx, ids, marks{read: a.Read, flagged: a.Flagged})
 			return err
 		})
 	}

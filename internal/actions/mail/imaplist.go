@@ -18,10 +18,8 @@ import (
 )
 
 const (
-	fetchBatch  = 100    // mails per request
-	maxChecked  = 100000 // mails checked for one list
-	maxNamed    = 10     // folders named in a message
-	encodedLine = 78     // base64: 76 characters and the line break for 57 bytes
+	fetchBatch  = 100 // mails per request
+	encodedLine = 78  // base64: 76 characters and the line break for 57 bytes
 )
 
 // Largest answers of the server in bytes, see limitConn.
@@ -142,7 +140,7 @@ func (b *imapMailbox) search(q query) ([]imap.UID, error) {
 		return nil, errors.New("the server sent a list of mails that makes no sense")
 	}
 	if count > maxChecked {
-		return nil, fmt.Errorf("%d mails to check, more than %d; set since, or move mails that are done to another folder", count, maxChecked)
+		return nil, tooManyMails(int(count))
 	}
 	uids, _ := set.Nums()
 	return uids, nil
@@ -190,8 +188,7 @@ func (b *imapMailbox) noFolder(folder, name string, refused *imap.Error) error {
 	if err != nil {
 		return refused
 	}
-	last := func(s string) string { return strings.ToLower(s[strings.LastIndex(s, "/")+1:]) }
-	var similar, names []string
+	var names []string
 	for _, f := range list {
 		if f.Mailbox == name {
 			return nil
@@ -203,21 +200,9 @@ func (b *imapMailbox) noFolder(folder, name string, refused *imap.Error) error {
 		if f.Delim != 0 {
 			shown = strings.ReplaceAll(shown, string(f.Delim), "/")
 		}
-		if shown = headerText(shown); last(shown) == last(folder) {
-			similar = append(similar, shown)
-		} else {
-			names = append(names, shown)
-		}
+		names = append(names, headerText(shown))
 	}
-	slices.Sort(similar)
-	slices.Sort(names)
-	names = append(similar, names...)
-	more := ""
-	if len(names) > maxNamed {
-		more = fmt.Sprintf(" and %d more", len(names)-maxNamed)
-		names = names[:maxNamed]
-	}
-	return fmt.Errorf("folder %q does not exist; the mailbox has: %s%s", folder, strings.Join(names, ", "), more)
+	return missingFolder(folder, names)
 }
 
 // imapMail is a mail with a note whether something was left out.

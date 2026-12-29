@@ -1602,7 +1602,8 @@
               "invoices"
             ],
             "x-runnel-connection": [
-              "imap"
+              "imap",
+              "m365"
             ]
           },
           "folder": {
@@ -1674,7 +1675,7 @@
         {
           "name": "output[].id",
           "type": "string",
-          "description": "Text that finds the mail again; it changes when the mail is moved"
+          "description": "Text that finds the mail again; with imap it changes when the mail is moved, with m365 it stays"
         },
         {
           "name": "output[].messageId",
@@ -1729,7 +1730,7 @@
         {
           "name": "output[].attachments[].size",
           "type": "integer",
-          "description": "Size in bytes, estimated from the encoded size"
+          "description": "Size in bytes, not exact"
         },
         {
           "name": "output[].attachments[].type",
@@ -1741,7 +1742,8 @@
       "limits": [
         "At most maxMessages mails (default 100, at most 1,000): the oldest; the log names the number of all matches.",
         "Subject, names and addresses are cut to 1,000 characters; of a mail at most 1,000 addresses each in to and cc and 1,000 parts are read.",
-        "timeout limits the listing (default 10m)."
+        "timeout limits the listing (default 10m).",
+        "With m365, links to files in the cloud are not in attachments; the application needs the permission Mail.Read for the mailbox."
       ]
     },
     {
@@ -1762,7 +1764,8 @@
               "invoices"
             ],
             "x-runnel-connection": [
-              "imap"
+              "imap",
+              "m365"
             ]
           },
           "messages": {
@@ -1798,9 +1801,10 @@
           "description": "Number of the mails, also of those that had the mark already"
         }
       ],
-      "errors": "Fails when a mail is no longer in its folder (moved or deleted since mail.list; checked before the first change), the user may only read the folder, or the connection fails. No mails are not an error.",
+      "errors": "Fails when a mail is gone (deleted, with imap also moved, since mail.list; checked before the first change), the user may only read the folder, or the connection fails. No mails are not an error.",
       "limits": [
         "At most 1,000 mails.",
+        "With m365 the application needs the permission Mail.ReadWrite for the mailbox.",
         "timeout limits the action (default 10m)."
       ]
     },
@@ -1822,7 +1826,8 @@
               "invoices"
             ],
             "x-runnel-connection": [
-              "imap"
+              "imap",
+              "m365"
             ]
           },
           "messages": {
@@ -1855,13 +1860,14 @@
         {
           "name": "output",
           "type": "list",
-          "description": "New ids of the mails; a mail gets a new one with each move. Without those the server does not name (see the log)"
+          "description": "Ids of the mails after the move: new ones with imap, the same with m365. Without those the server does not name (see the log)"
         }
       ],
-      "errors": "Fails when the target folder does not exist (the message names those of the mailbox; none is created), a mail is no longer in its folder (moved or deleted since mail.list; checked before the first move), the connection fails, or the server can move mails only by removing also others marked for deletion (without MOVE and UIDPLUS). No mails are not an error.",
+      "errors": "Fails when the target folder does not exist (the message names those of the mailbox; none is created), a mail is gone (deleted, with imap also moved, since mail.list; checked before the first move), the connection fails, or the server can move mails only by removing also others marked for deletion (without MOVE and UIDPLUS). No mails are not an error.",
       "limits": [
         "At most 1,000 mails.",
         "timeout limits the action (default 10m).",
+        "With m365 the application needs the permission Mail.ReadWrite for the mailbox.",
         "There is no action to delete mails: move them to the trash folder."
       ]
     },
@@ -1883,7 +1889,8 @@
               "invoices"
             ],
             "x-runnel-connection": [
-              "imap"
+              "imap",
+              "m365"
             ]
           },
           "message": {
@@ -1953,12 +1960,13 @@
           "description": "Paths of the saved files, without skipped ones; empty if no attachment matches"
         }
       ],
-      "errors": "Fails when the mail is no longer in its folder (moved or deleted since mail.list), the connection fails, an attachment is larger than maxSize or damaged, and with ifExists: fail (the default) when a file exists, checked before anything is saved. Files saved before a failure stay; no half file remains.",
+      "errors": "Fails when the mail is gone (deleted, with imap also moved, since mail.list), the connection fails, an attachment is larger than maxSize or damaged, and with ifExists: fail (the default) when a file exists, checked before anything is saved. Files saved before a failure stay; no half file remains.",
       "limits": [
         "maxSize limits each attachment (default 25MB), timeout all together (default 10m).",
         "Names of files come from the sender: paths are removed, characters and names Windows does not allow are replaced, long names are cut to 200 bytes.",
         "Files with the same name in one mail are numbered: invoice.pdf, invoice (2).pdf.",
-        "Attached mails are saved as .eml; winmail.dat and encrypted mails are not unpacked."
+        "Attached mails are saved as .eml; winmail.dat and encrypted mails are not unpacked.",
+        "Links to files in the cloud (m365) are not loaded; the log names them."
       ]
     },
     {
@@ -6761,7 +6769,7 @@
     {
       "type": "m365",
       "label": "Microsoft 365",
-      "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, requests for http.request, http.input and http.lookup, mails for mail.send",
+      "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, requests for http.request, http.input and http.lookup, sending and reading mails",
       "category": "network",
       "icon": "server",
       "group": "web",
@@ -6824,6 +6832,14 @@
             ],
             "x-runnel-group": "Mail"
           },
+          "mailbox": {
+            "type": "string",
+            "description": "Mailbox for mail.list, mail.save-attachments, mail.mark and mail.move, also a shared one, as mail address. The application needs Mail.Read, to mark or move mails Mail.ReadWrite; limit it to this mailbox in Exchange, otherwise it can read every mailbox",
+            "examples": [
+              "invoices@contoso.com"
+            ],
+            "x-runnel-group": "Mail"
+          },
           "timeout": {
             "type": "string",
             "description": "Longest time to get a token and find the library or OneDrive, or to send a mail",
@@ -6852,8 +6868,8 @@
         "additionalProperties": false
       },
       "example": "# sharepoint.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Document library of the finance site\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n  clientSecret: ${secret:m365-client-secret}\n  site: contoso.sharepoint.com/sites/finance\n  library: Documents\n",
-      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request, http.input or http.lookup is a full address, when mail.send has no sender or the application may not send from its mailbox (Mail.Send), and when Microsoft Graph does not answer within timeout.",
-      "test": "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder. Nothing is written and no mail is sent, so the permission to send mails (Mail.Send) is not checked."
+      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request, http.input or http.lookup is a full address, when mail.send has no sender or the application may not send from its mailbox (Mail.Send), when another mail action uses it without mailbox or the application may not open it (Mail.Read, to mark or move mails Mail.ReadWrite), and when Microsoft Graph does not answer within timeout.",
+      "test": "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder; with mailbox also reads the number of mails in its inbox. Nothing is written and no mail is sent, so the permissions to send (Mail.Send) and to mark or move mails (Mail.ReadWrite) are not checked."
     },
     {
       "type": "mysql",

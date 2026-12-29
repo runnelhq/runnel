@@ -19,7 +19,6 @@ import (
 
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/connection"
-	"github.com/runnelhq/runnel/internal/connections"
 )
 
 var day = time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
@@ -420,7 +419,7 @@ func runList(ctx context.Context, t *testing.T, conn, with map[string]any) ([]ma
 	ec := &action.ExecContext{
 		Log: func(level slog.Level, msg string) { logged = append(logged, level.String()+" "+msg) },
 		Connection: func(context.Context, string) (connection.Resolved, error) {
-			return connection.Resolved{Name: "invoices", Type: connections.TypeIMAP, With: conn}, nil
+			return connection.Resolved{Name: "invoices", Type: boxType(conn), With: conn}, nil
 		},
 	}
 	res, err := a.Execute(ctx, ec)

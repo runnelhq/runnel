@@ -96,7 +96,11 @@ func (b *imapMailbox) change(ctx context.Context, all []mailGroup, flags []imap.
 }
 
 // mark implements mailbox.
-func (b *imapMailbox) mark(ctx context.Context, refs []mailRef, m marks) (int, error) {
+func (b *imapMailbox) mark(ctx context.Context, ids []string, m marks) (int, error) {
+	refs, err := mailRefs(ids)
+	if err != nil {
+		return 0, err
+	}
 	var set, remove, used []imap.Flag
 	for _, f := range []struct {
 		flag imap.Flag
@@ -113,7 +117,7 @@ func (b *imapMailbox) mark(ctx context.Context, refs []mailRef, m marks) (int, e
 		used = append(used, f.flag)
 	}
 	all, n := groups(refs), 0
-	err := b.change(ctx, all, used, func(g mailGroup, uids []imap.UID) error {
+	err = b.change(ctx, all, used, func(g mailGroup, uids []imap.UID) error {
 		err := b.store(uids, imap.StoreFlagsAdd, set)
 		if err == nil {
 			err = b.store(uids, imap.StoreFlagsDel, remove)
@@ -145,8 +149,24 @@ func refused(what, folder string, err error) error {
 	return err
 }
 
+// mailRefs reads the ids of mails.
+func mailRefs(ids []string) ([]mailRef, error) {
+	out := make([]mailRef, len(ids))
+	for i, id := range ids {
+		var err error
+		if out[i], err = parseMailRef(id); err != nil {
+			return nil, fmt.Errorf("messages: %w", err)
+		}
+	}
+	return out, nil
+}
+
 // move implements mailbox.
-func (b *imapMailbox) move(ctx context.Context, refs []mailRef, target string) (moved, error) {
+func (b *imapMailbox) move(ctx context.Context, list []string, target string) (moved, error) {
+	refs, err := mailRefs(list)
+	if err != nil {
+		return moved{}, err
+	}
 	folder, err := b.folderName(target)
 	if err != nil {
 		return moved{}, b.srv.fail(ctx, err)

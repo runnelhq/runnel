@@ -12,7 +12,6 @@ import (
 	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/actions/actiontest"
 	"github.com/runnelhq/runnel/internal/connection"
-	"github.com/runnelhq/runnel/internal/connections"
 )
 
 // change runs mail.mark or mail.move and returns the output and the log.
@@ -28,7 +27,7 @@ func change(t *testing.T, d action.Definition, conn map[string]any, messages any
 	res, err := a.Execute(context.Background(), &action.ExecContext{
 		Log: func(level slog.Level, msg string) { logged = append(logged, level.String()+" "+msg) },
 		Connection: func(context.Context, string) (connection.Resolved, error) {
-			return connection.Resolved{Name: "box", Type: connections.TypeIMAP, With: conn}, nil
+			return connection.Resolved{Name: "box", Type: boxType(conn), With: conn}, nil
 		}})
 	return res.Output, strings.Join(logged, "\n"), err
 }

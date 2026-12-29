@@ -3,6 +3,8 @@ package conntest
 import (
 	"context"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,5 +70,33 @@ func TestEveryBuiltinType(t *testing.T) {
 		if _, ok := all[typ]; !ok {
 			t.Errorf("type %s has no test", typ)
 		}
+	}
+}
+
+// An m365 connection with a mailbox and a library tests both, the mailbox first (S101c).
+func TestM365(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/token"):
+			_, _ = w.Write([]byte(`{"access_token":"tok","expires_in":3600}`))
+		case strings.HasSuffix(r.URL.Path, "/mailFolders/inbox"):
+			_, _ = w.Write([]byte(`{"totalItemCount":2}`))
+		default:
+			w.WriteHeader(http.StatusForbidden)
+		}
+	}))
+	defer srv.Close()
+	with := map[string]any{"tenant": "t", "clientId": "app", "clientSecret": "s", "graphUrl": srv.URL + "/v1.0/", "loginUrl": srv.URL + "/"}
+	c := connection.Resolved{Name: "office", Type: connections.TypeM365, With: with}
+	if msg, err := Run(context.Background(), c); err != nil || !strings.Contains(msg, "no site or user is set") {
+		t.Errorf("%q %v", msg, err)
+	}
+	with["mailbox"] = "invoices@contoso.com"
+	if msg, err := Run(context.Background(), c); err != nil || msg != "signed in to the mailbox invoices@contoso.com, the inbox has 2 mails" {
+		t.Errorf("%q %v", msg, err)
+	}
+	with["user"] = "reports@contoso.com"
+	if msg, err := Run(context.Background(), c); err == nil || !strings.Contains(err.Error(), "403") {
+		t.Errorf("%q %v", msg, err)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,11 +30,44 @@ type mailbox interface {
 	files(ctx context.Context, id string, inline bool) ([]mailFile, error)
 	// mark changes the marks of mails and returns how many; move moves them to a folder that
 	// exists. Both change nothing if one of the mails is missing.
-	mark(ctx context.Context, refs []mailRef, m marks) (int, error)
-	move(ctx context.Context, refs []mailRef, target string) (moved, error)
+	mark(ctx context.Context, ids []string, m marks) (int, error)
+	move(ctx context.Context, ids []string, target string) (moved, error)
 	// server names the server, for the log.
 	server() string
 	close()
+}
+
+const (
+	maxChecked = 100000 // mails checked for one list
+	maxNamed   = 10     // folders named in a message
+)
+
+func tooManyMails(n int) error {
+	return fmt.Errorf("%d mails to check, more than %d; set since, or move mails that are done to another folder", n, maxChecked)
+}
+
+// missingFolder is the error for a folder that does not exist. It names folders there are,
+// first those with the same name elsewhere.
+func missingFolder(folder string, names []string) error {
+	last := func(s string) string { return strings.ToLower(s[strings.LastIndex(s, "/")+1:]) }
+	slices.SortFunc(names, func(x, y string) int {
+		if sx, sy := last(x) == last(folder), last(y) == last(folder); sx != sy {
+			if sx {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(x, y)
+	})
+	more := ""
+	if len(names) > maxNamed {
+		more = fmt.Sprintf(" and %d more", len(names)-maxNamed)
+		names = names[:maxNamed]
+	}
+	if len(names) == 0 {
+		return fmt.Errorf("folder %q does not exist", folder)
+	}
+	return fmt.Errorf("folder %q does not exist; the mailbox has: %s%s", folder, strings.Join(names, ", "), more)
 }
 
 // openMailbox connects to the mailbox of a connection and signs in.
@@ -45,10 +79,13 @@ func openMailbox(ctx context.Context, ec *action.ExecContext, name string) (mail
 	if err != nil {
 		return nil, err
 	}
-	if conn.Type != connections.TypeIMAP {
-		return nil, fmt.Errorf("connection %s has type %s, not imap", conn.Name, conn.Type)
+	switch conn.Type {
+	case connections.TypeIMAP:
+		return openIMAP(ctx, conn)
+	case connections.TypeM365:
+		return openGraph(ctx, conn)
 	}
-	return openIMAP(ctx, conn)
+	return nil, fmt.Errorf("connection %s has type %s, not imap or m365", conn.Name, conn.Type)
 }
 
 // defaultTimeout limits a mail action that reads or changes a mailbox.
@@ -146,6 +183,7 @@ type listing struct {
 	mails []mailInfo
 	total int // mails that match, also those beyond max
 	cut   int // mails with more addresses or parts than Runnel reads
+	links int // mails with links to files in the cloud (m365)
 }
 
 // mailInfo is what mail.list knows of a mail, without its content.
@@ -176,6 +214,7 @@ type moved struct {
 // for the mail, until to returns an error. maxSize is what to takes.
 type mailFile struct {
 	attachment
+	link bool // only a link to a file in the cloud (m365), without content
 	load func(ctx context.Context, to io.Writer, maxSize int64) error
 }
 
@@ -205,7 +244,7 @@ const (
 	maxPartDepth = 50   // nested MIME parts
 )
 
-// mailRef finds a mail again: the folder and the number of the mail in it. The numbers of a
+// mailRef finds a mail of an imap connection again: the folder and the number of the mail in it. The numbers of a
 // folder hold only as long as validity stays the same.
 type mailRef struct {
 	folder   string // as the server names it
@@ -213,8 +252,8 @@ type mailRef struct {
 	uid      uint32
 }
 
-// messageRefs reads the field messages: the id of a mail or a list of them.
-func messageRefs(v any) ([]mailRef, error) {
+// messageIDs reads the field messages: the id of a mail or a list of them.
+func messageIDs(v any) ([]string, error) {
 	var ids []any
 	switch v := v.(type) {
 	case []any:
@@ -229,16 +268,13 @@ func messageRefs(v any) ([]mailRef, error) {
 	if len(ids) > limitMaxMessages {
 		return nil, fmt.Errorf("messages: %d mails, more than %d", len(ids), limitMaxMessages)
 	}
-	out := make([]mailRef, len(ids))
+	out := make([]string, len(ids))
 	for i, id := range ids {
 		s, ok := id.(string)
 		if !ok {
 			return nil, errors.New("messages: expected the id of a mail from mail.list or a list of them, e.g. map(results.new.output, .id)")
 		}
-		var err error
-		if out[i], err = parseMailRef(strings.TrimSpace(s)); err != nil {
-			return nil, fmt.Errorf("messages: %w", err)
-		}
+		out[i] = strings.TrimSpace(s)
 	}
 	return out, nil
 }
@@ -250,24 +286,25 @@ func (r mailRef) String() string {
 	return fmt.Sprintf("%s%d.%d.%s", mailRefPrefix, r.validity, r.uid, base64.RawURLEncoding.EncodeToString([]byte(r.folder)))
 }
 
+var errMailRef = errors.New("this is not the id of a mail from mail.list with this connection")
+
 // parseMailRef reads the id of a mail.
 func parseMailRef(id string) (mailRef, error) {
-	bad := errors.New("this is not the id of a mail from mail.list")
 	parts := strings.Split(strings.TrimPrefix(id, mailRefPrefix), ".")
 	if !strings.HasPrefix(id, mailRefPrefix) || len(parts) != 3 {
-		return mailRef{}, bad
+		return mailRef{}, errMailRef
 	}
 	var n [2]uint32
 	for i := range n {
 		v, err := strconv.ParseUint(parts[i], 10, 32)
 		if err != nil || v == 0 || v > math.MaxUint32 {
-			return mailRef{}, bad
+			return mailRef{}, errMailRef
 		}
 		n[i] = uint32(v)
 	}
 	folder, err := base64.RawURLEncoding.DecodeString(parts[2])
 	if err != nil || len(folder) == 0 || !utf8.Valid(folder) || strings.ContainsFunc(string(folder), unicode.IsControl) {
-		return mailRef{}, bad
+		return mailRef{}, errMailRef
 	}
 	return mailRef{folder: string(folder), validity: n[0], uid: n[1]}, nil
 }

@@ -7,7 +7,8 @@
 // message.go builds the mail (MIME), smtp.go speaks to the mail server. mailbox.go is what
 // the reading actions know of a mailbox; imap.go, imaplist.go, imapfiles.go and
 // imapchange.go implement it for imap, the only files that use the IMAP library. filename.go makes the names of
-// attachments safe.
+// attachments safe. graph.go sends mails through
+// Microsoft Graph, graphmailbox.go implements the mailbox for m365 (S101c).
 package mail
 
 import "github.com/runnelhq/runnel/internal/action"

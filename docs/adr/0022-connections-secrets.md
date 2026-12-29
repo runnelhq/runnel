@@ -1459,6 +1459,27 @@ eigener ADR.
     `UID EXPUNGE` nur diese Mails.
   - Kann der Server weder `MOVE` noch `UIDPLUS`, bliebe nur ein einfaches `EXPUNGE`. Das entfernt **alle** zum Löschen
     markierten Mails des Ordners, auch fremde. Runnel prüft beides vorher und bricht mit einer Meldung ab.
+- **`m365`** (S101c), dieselben Actions über Microsoft Graph:
+  - Das Postfach steht im neuen Feld `mailbox`, auch ein freigegebenes; `user` meint schon das OneDrive und `from` den
+    Absender. Fehlt es, meldet `validate` einen Fehler am Schritt. „Test connection“ liest die Zahl der Mails im
+    Posteingang, bei `site` oder `user` danach wie bisher die Bibliothek.
+  - **IDs:** Jede Anfrage verlangt unveränderliche IDs (`Prefer: IdType="ImmutableId"`). Die `id` bleibt nach dem
+    Verschieben gleich und findet die Mail in jedem Ordner des Postfachs, auch im Papierkorb. Eine ID von `imap` lehnt
+    `m365` ab und umgekehrt.
+  - **Ordner:** `INBOX` ist der Posteingang in jeder Sprache. Alle anderen heißen so, wie Outlook sie zeigt.
+  - **Liste:** Graph sortiert und filtert nur nach Eingang und gelesen. Den Rest prüft Runnel wie bei `imap`, auch die
+    Anhänge: `hasAttachments` von Graph übergeht ein PDF, das der Absender in den Text gesetzt hat.
+  - **Bilder im Text** erkennt Runnel an `isInline` von Graph. Ein Foto, das jemand in den Text einer Mail einfügt, zählt
+    deshalb nur mit `inline: true`.
+  - **Angehängte Outlook-Elemente** werden immer als `.eml` gespeichert, auch Termine und Kontakte: Die Art nennt Graph
+    nur zusammen mit dem ganzen Inhalt.
+  - **Links auf Dateien in der Cloud** stehen nicht in `attachments` und werden nicht geladen, das Log nennt sie.
+  - **Verschieben:** je Mail eine Anfrage, bei 504 nicht wiederholt; Runnel sieht dann nach, in welchem Ordner die Mail
+    liegt.
+  - **Rechte:** `Mail.Read` zum Lesen, `Mail.ReadWrite` zum Markieren und Verschieben, wie `Mail.Send` (S93) auf einzelne
+    Postfächer beschränkt.
+  - Getestet gegen einen nachgebauten Server. Offen bis #565: ein echter Tenant, vor allem Größe der Mail
+    (`singleValueExtendedProperties`) und Anhänge in der Liste (`$expand`).
 - **Protokoll:** Der Mitschnitt der Bibliothek (`DebugWriter`) enthält Passwörter und bleibt aus. Betreff und Absender
   stehen höchstens auf Stufe Debug im Log.
 - **Tests:** gegen den Testserver aus der Bibliothek (Linux und Windows) und gegen Dovecot im Container (CI, Linux). Ein
