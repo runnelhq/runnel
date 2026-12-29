@@ -31,6 +31,7 @@ actions / network
   mail.list              List Mails               Lists the mails of a mailbox folder, oldest first, with sender, subject and attachments; the mails stay unread
   mail.mark              Mark Mails               Marks mails from mail.list as read or unread, or with a flag
   mail.move              Move Mails               Moves mails from mail.list to another folder of the mailbox, e.g. when they are done; output: their new ids
+  mail.read              Read Mail                Reads the content of a mail from mail.list as text and as HTML; the mail stays unread
   mail.save-attachments  Save Attachments         Saves the attachments of a mail from mail.list into a folder; the mail stays unread
   mail.send              Send Mail                Sends a mail through a mail server (smtp) or Microsoft 365 (m365), with text or HTML and attachments
   transfer.delete        Delete Files on Server   Deletes files or folders on a server (SFTP, FTPS, FTP, SMB, S3, WebDAV, SharePoint or OneDrive); output: the deleted paths

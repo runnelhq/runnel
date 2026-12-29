@@ -119,6 +119,7 @@ fuzz:
 	go test ./internal/actions/mail -run '^$$' -fuzz FuzzIMAPAnswer -fuzztime $(FUZZTIME)
 	go test ./internal/actions/mail -run '^$$' -fuzz FuzzMailID -fuzztime $(FUZZTIME)
 	go test ./internal/actions/mail -run '^$$' -fuzz FuzzGraphID -fuzztime $(FUZZTIME)
+	go test ./internal/actions/mail -run '^$$' -fuzz FuzzMailText -fuzztime $(FUZZTIME)
 	go test ./internal/actions/mail -run '^$$' -fuzz FuzzAttachmentName -fuzztime $(FUZZTIME)
 	go test ./internal/actions/mail -run '^$$' -fuzz FuzzDecodePart -fuzztime $(FUZZTIME)
 	go test ./internal/triggers -run '^$$' -fuzz FuzzSignature -fuzztime $(FUZZTIME)

@@ -52,6 +52,7 @@ type boxMail struct {
 	read                      bool
 	files                     []boxFile
 	to                        int // recipients
+	bodyType, body            string
 }
 
 type boxFile struct {
@@ -212,15 +213,19 @@ func (g *graphBox) list(q url.Values, folder string) ([]any, bool) {
 	slices.SortStableFunc(found, func(x, y *boxMail) int { return x.received.Compare(y.received) })
 	var out []any
 	for _, m := range found {
-		to := []any{}
-		for i := range max(m.to, 1) {
-			to = append(to, map[string]any{"emailAddress": map[string]any{"address": fmt.Sprintf("to%d@contoso.com", i)}})
-		}
-		out = append(out, map[string]any{"id": m.id, "internetMessageId": "<" + m.id + "@x>", "subject": m.subject, "receivedDateTime": m.received.UTC().Format(time.RFC3339),
-			"from": map[string]any{"emailAddress": map[string]any{"name": "Ada", "address": m.from}}, "toRecipients": to, "ccRecipients": []any{}, "isRead": m.read,
-			"attachments": m.attachments(), "singleValueExtendedProperties": []any{map[string]any{"id": "Integer 0xe08", "value": "4711"}}})
+		out = append(out, m.json())
 	}
 	return out, true
+}
+
+func (m *boxMail) json() map[string]any {
+	to := []any{}
+	for i := range max(m.to, 1) {
+		to = append(to, map[string]any{"emailAddress": map[string]any{"address": fmt.Sprintf("to%d@contoso.com", i)}})
+	}
+	return map[string]any{"id": m.id, "internetMessageId": "<" + m.id + "@x>", "subject": m.subject, "receivedDateTime": m.received.UTC().Format(time.RFC3339),
+		"from": map[string]any{"emailAddress": map[string]any{"name": "Ada", "address": m.from}}, "toRecipients": to, "ccRecipients": []any{}, "isRead": m.read,
+		"attachments": m.attachments(), "singleValueExtendedProperties": []any{map[string]any{"id": "Integer 0xe08", "value": "4711"}}}
 }
 
 func (m *boxMail) attachments() []any {
@@ -255,7 +260,12 @@ func (g *graphBox) message(w http.ResponseWriter, r *http.Request, parts []strin
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": m.id})
 	case len(parts) == 1:
-		_ = json.NewEncoder(w).Encode(map[string]any{"parentFolderId": m.folder})
+		out := m.json()
+		out["parentFolderId"] = m.folder
+		if strings.Contains(r.URL.Query().Get("$select"), "body") {
+			out["body"] = map[string]any{"contentType": m.bodyType, "content": m.body}
+		}
+		_ = json.NewEncoder(w).Encode(out)
 	case len(parts) == 2:
 		g.pages(w, r, m.attachments())
 	default:

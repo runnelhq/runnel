@@ -28,6 +28,8 @@ type mailbox interface {
 	list(ctx context.Context, q query) (listing, error)
 	// files returns the attachments of a mail; with inline also pictures inside the text.
 	files(ctx context.Context, id string, inline bool) ([]mailFile, error)
+	// read returns a mail with its content, which may have maxSize bytes.
+	read(ctx context.Context, id string, maxSize int64) (content, error)
 	// mark changes the marks of mails and returns how many; move moves them to a folder that
 	// exists. Both change nothing if one of the mails is missing.
 	mark(ctx context.Context, ids []string, m marks) (int, error)

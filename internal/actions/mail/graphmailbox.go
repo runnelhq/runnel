@@ -150,7 +150,11 @@ type graphMessage struct {
 	Read        bool              `json:"isRead"`
 	Attachments []graphAttachment `json:"attachments"`
 	More        string            `json:"attachments@odata.nextLink"`
-	Extra       []struct {
+	Body        struct {
+		Type    string `json:"contentType"`
+		Content string `json:"content"`
+	} `json:"body"`
+	Extra []struct {
 		Value string `json:"value"`
 	} `json:"singleValueExtendedProperties"`
 }
@@ -171,7 +175,11 @@ type graphAttachment struct {
 	Inline bool   `json:"isInline"`
 }
 
-const graphAttachmentFields = "id,name,contentType,size,isInline"
+const (
+	graphAttachmentFields = "id,name,contentType,size,isInline"
+	graphMailFields       = "id,internetMessageId,subject,from,toRecipients,ccRecipients,receivedDateTime,isRead"
+	graphMailExpand       = "attachments($select=" + graphAttachmentFields + "),singleValueExtendedProperties($filter=id eq '" + graphSizeOfMail + "')"
+)
 
 // link reports a link to a file in the cloud: the mail does not contain it.
 func (a graphAttachment) link() bool { return strings.HasSuffix(a.Kind, ".referenceAttachment") }
@@ -219,9 +227,8 @@ func (b *graphMailbox) list(ctx context.Context, q query) (listing, error) {
 		filter += " and isRead eq true"
 	}
 	query := url.Values{
-		"$select": {"id,internetMessageId,subject,from,toRecipients,ccRecipients,receivedDateTime,isRead"},
+		"$select": {graphMailFields}, "$expand": {graphMailExpand},
 		"$filter": {filter}, "$orderby": {"receivedDateTime"}, "$top": {strconv.Itoa(graphPage)}, "$count": {"true"},
-		"$expand": {"attachments($select=" + graphAttachmentFields + "),singleValueExtendedProperties($filter=id eq '" + graphSizeOfMail + "')"},
 	}
 	var out listing
 	seen := map[string]bool{}
@@ -234,7 +241,7 @@ func (b *graphMailbox) list(ctx context.Context, q query) (listing, error) {
 			if seen[m.ID] = true; len(seen) > maxChecked {
 				return false, tooManyMails(len(seen))
 			}
-			info, cut, links, err := b.read(ctx, m)
+			info, cut, links, err := b.info(ctx, m)
 			if err != nil {
 				return false, err
 			}
@@ -264,9 +271,9 @@ func (b *graphMailbox) list(ctx context.Context, q query) (listing, error) {
 	return out, nil
 }
 
-// read turns a mail of Graph into one for the output; all texts come from the sender. cut:
+// info turns a mail of Graph into one for the output; all texts come from the sender. cut:
 // something was left out, links: it has links to files in the cloud.
-func (b *graphMailbox) read(ctx context.Context, m graphMessage) (info mailInfo, cut, links bool, err error) {
+func (b *graphMailbox) info(ctx context.Context, m graphMessage) (info mailInfo, cut, links bool, err error) {
 	info = mailInfo{id: graphRefPrefix + m.ID, messageID: headerText(m.MessageID), subject: headerText(m.Subject), received: m.Received.Local(), read: m.Read,
 		from: headerText(m.From.Email.Address), fromName: headerText(m.From.Email.Name)}
 	if len(m.Extra) > 0 {
@@ -289,6 +296,33 @@ func (b *graphMailbox) read(ctx context.Context, m graphMessage) (info mailInfo,
 		}
 	}
 	return info, cut || cutTo || cutCc, links, nil
+}
+
+// read implements mailbox. Exchange keeps the content of a mail as HTML or as text, not both.
+func (b *graphMailbox) read(ctx context.Context, ref string, maxSize int64) (content, error) {
+	id, err := parseGraphRef(ref)
+	if err != nil {
+		return content{}, fmt.Errorf("message: %w", err)
+	}
+	r := b.request(http.MethodGet, "messages/"+url.PathEscape(id), url.Values{"$select": {graphMailFields + ",body"}, "$expand": {graphMailExpand}})
+	r.MaxAnswer = graphBudget + 6*maxSize // JSON writes a character like < as \u003c
+	var m graphMessage
+	if err := b.g.JSON(ctx, r, &m); err != nil {
+		return content{}, b.fail(ctx, gone(err))
+	}
+	if int64(len(m.Body.Content)) > maxSize {
+		return content{}, errContentSize(maxSize)
+	}
+	var out content
+	if out.mailInfo, out.cut, out.links, err = b.info(ctx, m); err != nil {
+		return content{}, b.fail(ctx, err)
+	}
+	text := decodeText([]byte(m.Body.Content), "")
+	if strings.EqualFold(m.Body.Type, "html") {
+		out.html, text = text, htmlText(text)
+	}
+	out.text = strings.Trim(text, "\n")
+	return out, nil
 }
 
 func graphAddresses(list []graphAddress) (out []string, cut bool) {

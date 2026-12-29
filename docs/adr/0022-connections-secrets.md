@@ -1480,6 +1480,15 @@ eigener ADR.
     Postfächer beschränkt.
   - Getestet gegen einen nachgebauten Server. Offen bis #565: ein echter Tenant, vor allem Größe der Mail
     (`singleValueExtendedProperties`) und Anhänge in der Liste (`$expand`).
+- **Inhalt lesen** (S101d), `mail.read` für `imap` und `m365`:
+  - Output ist der Eintrag von `mail.list`, dazu `text` und `html`. `text` ist immer gefüllt, wenn die Mail Text hat: Gibt es
+    nur HTML, wandelt Runnel es um (`golang.org/x/net/html`, schon vorhanden). Sonst hinge vom Mailprogramm des Absenders
+    ab, ob ein Workflow etwas findet, und bei `m365` immer: Exchange speichert nur eine Fassung, meist HTML.
+  - Hat eine Mail mehrere Textteile, etwa vor und nach einem Anhang, stehen sie nacheinander in `text`.
+  - **Kodierung:** Es gilt der Zeichensatz aus der Mail. Fehlt er oder ist er unbekannt, gilt UTF-8, bei ungültigem UTF-8
+    Windows-1252, ebenso bei `iso-8859-1`.
+  - `maxSize` begrenzt den Inhalt ohne Anhänge (Standard 10 MB, höchstens 50 MB, da er im Speicher liegt); mehr ist ein
+    Fehler, der Text wird nicht gekürzt.
 - **Protokoll:** Der Mitschnitt der Bibliothek (`DebugWriter`) enthält Passwörter und bleibt aus. Betreff und Absender
   stehen höchstens auf Stufe Debug im Log.
 - **Tests:** gegen den Testserver aus der Bibliothek (Linux und Windows) und gegen Dovecot im Container (CI, Linux). Ein

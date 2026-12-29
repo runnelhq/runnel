@@ -210,6 +210,10 @@ Ausgaben von Runnel (Annahme 1).
     harmlos ist, prüft Runnel nicht: Endung und Medientyp bestimmt der Absender.
   - Anhänge gehen direkt in eine temporäre Datei, höchstens `maxSize` je Anhang (Standard 25 MB); bricht die Verbindung ab
     oder ist der Inhalt beschädigt, bleibt keine halbe Datei.
+  - Inhalt (`mail.read`, S101d): `html` ist das HTML des Absenders, unverändert. Runnel zeigt es nirgends an, führt nichts
+    aus und lädt nichts nach, auch nicht bei der Umwandlung in `text`. Wer es in eine Webseite schreibt, muss es vorher
+    bereinigen. Höchstens `maxSize` ohne Anhänge (Standard 10 MB, höchstens 50 MB); der Aufwand der Umwandlung wächst
+    linear mit der Größe.
   - Der Server kann beliebig lange Antworten nennen: Runnel zählt die Bytes und trennt die Verbindung (Anmeldung 1 MB,
     Ordner 8 MB, Suche 16 MB, je 100 Mails 32 MB); höchstens 100 000 Mails je Prüfung.
   - Passwort und Token nur mit TLS (`tls: none` nur zu diesem Rechner), kein Weitermachen ohne STARTTLS oder bei
@@ -218,7 +222,7 @@ Ausgaben von Runnel (Annahme 1).
     Mails, höchstens 1 000. `mail.move` entfernt eine Mail erst, wenn sie im Zielordner angekommen ist, und bricht ab, wenn
     der Server dabei auch fremde, zum Löschen markierte Mails entfernen würde. Eine Action zum Löschen gibt es nicht.
   - Tests in `internal/actions/mail/imap_test.go` und `list_test.go` (mit `FuzzIMAPAnswer`, `FuzzMailID`),
-    `saveattachments_test.go` (mit `FuzzAttachmentName`, `FuzzDecodePart`), `change_test.go` und gegen Dovecot in
+    `saveattachments_test.go` (mit `FuzzAttachmentName`, `FuzzDecodePart`), `change_test.go`, `read_test.go` (mit `FuzzMailText`) und gegen Dovecot in
     `realimap_test.go` und `reallist_test.go`.
 - Mails lesen über `m365` (S101c): Es gilt dasselbe für den Inhalt der Mails. Dazu:
   - `Mail.Read` und `Mail.ReadWrite` als Application Permission erlauben ohne Beschränkung den Zugriff auf **jedes**

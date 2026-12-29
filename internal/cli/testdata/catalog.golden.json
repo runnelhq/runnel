@@ -1710,7 +1710,7 @@
         {
           "name": "output[].received",
           "type": "datetime",
-          "description": "Time the mail arrived on the server; the list is sorted by it, oldest first"
+          "description": "Time the mail arrived on the server"
         },
         {
           "name": "output[].read",
@@ -1869,6 +1869,139 @@
         "timeout limits the action (default 10m).",
         "With m365 the application needs the permission Mail.ReadWrite for the mailbox.",
         "There is no action to delete mails: move them to the trash folder."
+      ]
+    },
+    {
+      "type": "mail.read",
+      "kind": "action",
+      "category": "network",
+      "label": "Read Mail",
+      "description": "Reads the content of a mail from mail.list as text and as HTML; the mail stays unread",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string",
+            "description": "Connection of the mailbox (the name of a file \u003cname\u003e.connection.yaml)",
+            "format": "runnel-connection",
+            "examples": [
+              "invoices"
+            ],
+            "x-runnel-connection": [
+              "imap",
+              "m365"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The mail: the id from the output of mail.list",
+            "examples": [
+              "{{ row.id }}"
+            ]
+          },
+          "maxSize": {
+            "type": "string",
+            "description": "Largest content without attachments, e.g. 500KB, at most 50MB; a larger one fails the action",
+            "default": "10MB"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for reading, e.g. 1m; the timeout of the action limits all together",
+            "format": "runnel-duration",
+            "default": "10m"
+          }
+        },
+        "required": [
+          "connection",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "example": "connection: invoices\nmessage: \"{{ params.MAIL }}\"\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output.text",
+          "type": "string",
+          "description": "Content as text; if the mail has only HTML, made from it: a line for each paragraph and table row, cells separated by tabs"
+        },
+        {
+          "name": "output.html",
+          "type": "string",
+          "description": "Content as HTML as the sender wrote it, empty if there is none. Do not show it in a web page unchecked: anyone can send a mail"
+        },
+        {
+          "name": "output.id",
+          "type": "string",
+          "description": "Text that finds the mail again; with imap it changes when the mail is moved, with m365 it stays"
+        },
+        {
+          "name": "output.messageId",
+          "type": "string",
+          "description": "Message-ID set by the sender, empty without one; not always unique"
+        },
+        {
+          "name": "output.from",
+          "type": "string",
+          "description": "Address of the sender; anyone can forge it"
+        },
+        {
+          "name": "output.fromName",
+          "type": "string",
+          "description": "Name of the sender, free text"
+        },
+        {
+          "name": "output.to",
+          "type": "list",
+          "description": "Addresses of the recipients"
+        },
+        {
+          "name": "output.cc",
+          "type": "list",
+          "description": "Addresses of the recipients of a copy"
+        },
+        {
+          "name": "output.subject",
+          "type": "string",
+          "description": "Subject on one line"
+        },
+        {
+          "name": "output.received",
+          "type": "datetime",
+          "description": "Time the mail arrived on the server"
+        },
+        {
+          "name": "output.read",
+          "type": "boolean",
+          "description": "true if the mail is marked as read"
+        },
+        {
+          "name": "output.size",
+          "type": "integer",
+          "description": "Size of the mail in bytes"
+        },
+        {
+          "name": "output.attachments[].name",
+          "type": "string",
+          "description": "File name set by the sender"
+        },
+        {
+          "name": "output.attachments[].size",
+          "type": "integer",
+          "description": "Size in bytes, not exact"
+        },
+        {
+          "name": "output.attachments[].type",
+          "type": "string",
+          "description": "Media type set by the sender, e.g. application/pdf"
+        }
+      ],
+      "errors": "Fails when the mail is gone (deleted, with imap also moved, since mail.list), its content is larger than maxSize or damaged, or the connection fails.",
+      "limits": [
+        "maxSize limits the content without attachments (default 10MB, at most 50MB), timeout the action (default 10m).",
+        "The content is converted to UTF-8. Encrypted mails are not decrypted.",
+        "With m365, Exchange keeps only one form of the content: if it is HTML, text is made from it. The application needs the permission Mail.Read for the mailbox."
       ]
     },
     {
@@ -6834,7 +6967,7 @@
           },
           "mailbox": {
             "type": "string",
-            "description": "Mailbox for mail.list, mail.save-attachments, mail.mark and mail.move, also a shared one, as mail address. The application needs Mail.Read, to mark or move mails Mail.ReadWrite; limit it to this mailbox in Exchange, otherwise it can read every mailbox",
+            "description": "Mailbox for mail.list, mail.read, mail.save-attachments, mail.mark and mail.move, also a shared one, as mail address. The application needs Mail.Read, to mark or move mails Mail.ReadWrite; limit it to this mailbox in Exchange, otherwise it can read every mailbox",
             "examples": [
               "invoices@contoso.com"
             ],
