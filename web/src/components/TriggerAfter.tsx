@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { folderHint, blocksOf } from "../files";
+import { blocksOf, folderHint } from "../files";
 import type { FieldChange, TriggerData, TriggerInfo } from "../forms";
 import type { Problem } from "../workflow";
 import { PipelineIcon, WorkflowIcon } from "./Icons";

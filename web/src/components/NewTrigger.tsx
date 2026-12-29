@@ -86,8 +86,8 @@ export function NewTriggerDialog(props: {
         {type === "after" && (
           <div>
             <FieldLabel id="new-trigger-source-label" htmlFor="new-trigger-source">
-        Wait for
-      </FieldLabel>
+              Wait for
+            </FieldLabel>
             <Select id="new-trigger-source" labelledBy="new-trigger-source-label" value={source} options={targetOptions(choices)} onChange={setSource} />
             <div className="mt-1 text-2xs text-muted-foreground">Starts after each run of it that succeeded</div>
           </div>
@@ -95,8 +95,8 @@ export function NewTriggerDialog(props: {
         {type === "mail" && (
           <div>
             <FieldLabel id="new-trigger-mailbox-label" htmlFor="new-trigger-mailbox">
-        Connection
-      </FieldLabel>
+              Connection
+            </FieldLabel>
             <Select
               id="new-trigger-mailbox"
               labelledBy="new-trigger-mailbox-label"
@@ -119,8 +119,8 @@ export function NewTriggerDialog(props: {
         )}
         <div>
           <FieldLabel id="new-trigger-target-label" htmlFor="new-trigger-target">
-        Starts
-      </FieldLabel>
+            Starts
+          </FieldLabel>
           <Select id="new-trigger-target" labelledBy="new-trigger-target-label" value={target} options={targetOptions(choices)} onChange={setTarget} />
         </div>
       </div>
