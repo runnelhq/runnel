@@ -223,11 +223,7 @@ func (n *node) output(ps *ports) *transform.Output {
 func (n *node) emit(ps *ports) func(record.Record) error {
 	x, r, i := n.x, n.x.r, n.i
 	next := 0
-	limited := r.opts.InputLimit > 0 && len(x.ins[i]) == 0
-	return func(rec record.Record) error {
-		if limited && n.emitted.Add(1) > int64(r.opts.InputLimit) {
-			return errInputLimit
-		}
+	emit := func(rec record.Record) error {
 		x.counts[i].written.Add(1)
 		if n.distribute {
 			p := ps.single[next]
@@ -235,6 +231,23 @@ func (n *node) emit(ps *ports) func(record.Record) error {
 			return x.add(p, rec)
 		}
 		return x.add(ps.all, rec)
+	}
+	limit := int64(r.opts.InputLimit)
+	if limit <= 0 || len(x.ins[i]) > 0 {
+		return emit
+	}
+	return func(rec record.Record) error {
+		c := n.emitted.Add(1)
+		if c > limit {
+			return errInputLimit
+		}
+		if err := emit(rec); err != nil {
+			return err
+		}
+		if c == limit {
+			return errInputLimit // at once, so that http.input does not ask for another page
+		}
+		return nil
 	}
 }
 

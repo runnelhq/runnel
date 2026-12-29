@@ -3,6 +3,7 @@ package check
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/runnelhq/runnel/internal/actions"
@@ -79,6 +80,28 @@ func TestConnectionPerEnvironment(t *testing.T) {
 				t.Errorf("got  %s\nwant %s", got, c.want)
 			}
 		})
+	}
+}
+
+// With an m365 connection http.input takes only addresses relative to Graph, as
+// http.request does (S108a).
+func TestM365InPipeline(t *testing.T) {
+	dir := dbProject(t, "kind: Connection\napiVersion: runnel/v1\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: app\n  clientSecret: ${secret:m365}\n")
+	p, err := model.LoadProject(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for url, want := range map[string]string{
+		"users":                                  "",
+		"https://graph.microsoft.com/v1.0/users": `p.pipeline.yaml:4:62: transform "q": connection "app": with an m365 connection, url is a path relative to Microsoft Graph`,
+	} {
+		pl, err := model.ReadPipeline("p.pipeline.yaml", []byte("kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - { id: q, type: http.input, with: { connection: app, url: \""+url+"\" } }\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := Pipeline(pl, nil, transforms.Builtin(), p, "", "").Error(); (want == "" && got != "") || !strings.Contains(got, want) {
+			t.Errorf("%s: got %s, want %s", url, got, want)
+		}
 	}
 }
 

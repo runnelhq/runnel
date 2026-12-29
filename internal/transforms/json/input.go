@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/runnelhq/runnel/internal/action"
-	"github.com/runnelhq/runnel/internal/format"
+	"github.com/runnelhq/runnel/internal/jsonrecord"
 	"github.com/runnelhq/runnel/internal/paths"
 	"github.com/runnelhq/runnel/internal/record"
 	"github.com/runnelhq/runnel/internal/textenc"
@@ -43,13 +43,13 @@ var inputDefinition = transform.Definition{
 }
 
 type input struct {
-	Path     string  `json:"path" doc:"JSON or NDJSON file to read, relative to the project folder or absolute" schema:"required,example=data/orders.json"`
-	Format   string  `json:"format" doc:"json: arrays and objects, also several one after another; ndjson: one object per line, a broken line goes to the error link; auto: ndjson for .ndjson and .jsonl, else json" schema:"enum=auto|json|ndjson,default=auto"`
-	Records  string  `json:"records" doc:"Path to the array of records inside the document, with dots, e.g. data.items; empty: the document itself (json only)" schema:"example=data.items"`
-	Encoding string  `json:"encoding" doc:"Encoding of the file; auto recognizes UTF-8 and UTF-16 by their byte order mark and reads UTF-8 otherwise" schema:"enum=auto|utf-8|windows-1252|utf-16,default=auto"`
-	Fields   []field `json:"fields" doc:"Fields to read, with path and type; empty: all keys of the objects as they are"`
+	Path     string             `json:"path" doc:"JSON or NDJSON file to read, relative to the project folder or absolute" schema:"required,example=data/orders.json"`
+	Format   string             `json:"format" doc:"json: arrays and objects, also several one after another; ndjson: one object per line, a broken line goes to the error link; auto: ndjson for .ndjson and .jsonl, else json" schema:"enum=auto|json|ndjson,default=auto"`
+	Records  string             `json:"records" doc:"Path to the array of records inside the document, with dots, e.g. data.items; empty: the document itself (json only)" schema:"example=data.items"`
+	Encoding string             `json:"encoding" doc:"Encoding of the file; auto recognizes UTF-8 and UTF-16 by their byte order mark and reads UTF-8 otherwise" schema:"enum=auto|utf-8|windows-1252|utf-16,default=auto"`
+	Fields   []jsonrecord.Field `json:"fields" doc:"Fields to read, with path and type; empty: all keys of the objects as they are"`
 
-	codecs []format.Codec
+	fields jsonrecord.Fields
 }
 
 func newInput(with map[string]any) (transform.Transform, error) {
@@ -65,27 +65,9 @@ func newInput(with map[string]any) (transform.Transform, error) {
 	if t.Format == formatNDJSON && t.Records != "" {
 		return nil, errors.New("records: only for json; in ndjson every line is a record")
 	}
-	seen := map[string]bool{}
-	for _, f := range t.Fields {
-		if f.Name == "" {
-			return nil, errors.New("fields: every field needs a name")
-		}
-		if seen[f.Name] {
-			return nil, fmt.Errorf("fields: the field %q is listed twice", f.Name)
-		}
-		seen[f.Name] = true
-		typ := record.Type(f.Type)
-		if f.Type == "" {
-			typ = record.Unknown
-		}
-		c, err := format.New(typ, f.Format)
-		if err != nil {
-			return nil, fmt.Errorf("field %q: %w", f.Name, err)
-		}
-		if f.Type == "" {
-			c = format.Codec{} // keep the value as it is
-		}
-		t.codecs = append(t.codecs, c)
+	var err error
+	if t.fields, err = jsonrecord.NewFields(t.Fields); err != nil {
+		return nil, err
 	}
 	return t, nil
 }
@@ -93,18 +75,7 @@ func newInput(with map[string]any) (transform.Transform, error) {
 // Init reports the schema: with fields closed, with their types (as in the file when
 // no type is given); without them open, as the keys are only known when reading.
 func (t *input) Init(*transform.InitContext) (record.Schema, error) {
-	if len(t.Fields) == 0 {
-		return record.Schema{Open: true}, nil
-	}
-	var s record.Schema
-	for i, f := range t.Fields {
-		typ := record.Unknown
-		if f.Type != "" {
-			typ = t.codecs[i].Type()
-		}
-		s = s.With(f.Name, typ)
-	}
-	return s, nil
+	return t.fields.Schema(), nil
 }
 
 // mode returns the format to read: ndjson for .ndjson and .jsonl with auto.
@@ -151,10 +122,10 @@ func (t *input) read(ctx context.Context, each func(item) (bool, error)) error {
 	if errors.Is(err, textenc.ErrNotUTF8) {
 		return fmt.Errorf("%s: %w", t.Path, err)
 	}
-	if stop, ok := errors.AsType[stopError](err); ok {
-		return stop.err
+	if stop, ok := errors.AsType[jsonrecord.StopError](err); ok {
+		return stop.Err
 	}
-	return fmt.Errorf("%s: %s", t.where(file, dec.InputOffset(), err), syntaxMessage(err))
+	return fmt.Errorf("%s: %s", t.where(file, dec.InputOffset(), err), jsonrecord.SyntaxMessage(err, "file"))
 }
 
 // open opens the text of the file in its encoding; for where.
@@ -173,18 +144,13 @@ func (t *input) open(file string) (io.Reader, func(), error) {
 
 var errStop = errors.New("stop")
 
-// stopError is an error of each, passed on as it is.
-type stopError struct{ err error }
-
-func (e stopError) Error() string { return e.err.Error() }
-
 // readValues reads one value after another: an array gives its entries, an object one
 // record; records: first leads to the array inside the document.
 func (t *input) readValues(dec *stdjson.Decoder, each func(item) (bool, error)) error {
 	call := func(r record.Record) error {
 		more, err := each(item{r: r})
 		if err != nil {
-			return stopError{err}
+			return jsonrecord.StopError{Err: err}
 		}
 		if !more {
 			return errStop
@@ -204,73 +170,13 @@ func (t *input) readValues(dec *stdjson.Decoder, each func(item) (bool, error)) 
 		if err != nil {
 			return err
 		}
-		if err := readValue(dec, tok, call); err != nil {
+		if err := jsonrecord.ReadValue(dec, tok, call); err != nil {
 			return err
 		}
 		if t.Records != "" {
 			return nil // the rest of the document is not read
 		}
 	}
-}
-
-// readValue reads the value whose first token tok was read already: the entries of an
-// array or one record, and passes each record to call.
-func readValue(dec *stdjson.Decoder, tok stdjson.Token, call func(record.Record) error) error {
-	if d, ok := tok.(stdjson.Delim); !ok || d != '[' {
-		r, err := objectFrom(dec, tok)
-		if err != nil {
-			return err
-		}
-		return call(r)
-	}
-	for dec.More() {
-		r, err := readObject(dec)
-		if err != nil {
-			return err
-		}
-		if err := call(r); err != nil {
-			return err
-		}
-	}
-	_, err := dec.Token()
-	return err
-}
-
-// objectFrom reads a record whose first token was read already: an object keeps the
-// order of its keys; any other value becomes the field "value".
-func objectFrom(dec *stdjson.Decoder, tok stdjson.Token) (record.Record, error) {
-	if d, ok := tok.(stdjson.Delim); ok && d == '{' {
-		var fields []record.Field
-		seen := map[string]bool{}
-		for dec.More() {
-			k, err := dec.Token()
-			if err != nil {
-				return record.Record{}, err
-			}
-			key, _ := k.(string) // the decoder only accepts texts as keys
-			v, err := next(dec, 1)
-			if _, stop := errors.AsType[stopError](err); stop {
-				return record.Record{}, err // a key twice in a nested object
-			}
-			if err != nil {
-				return record.Record{}, fmt.Errorf("key %q: %w", key, err)
-			}
-			if seen[key] {
-				return record.Record{}, stopError{fmt.Errorf("the key %q appears twice in an object", key)}
-			}
-			seen[key] = true
-			fields = append(fields, record.Field{Name: key, Value: v})
-		}
-		if _, err := dec.Token(); err != nil {
-			return record.Record{}, err
-		}
-		return record.FromFields(fields), nil
-	}
-	v, err := rest(dec, tok, 0)
-	if err != nil {
-		return record.Record{}, err
-	}
-	return record.New(record.Field{Name: "value", Value: v}), nil
 }
 
 // seek moves dec to the value at a path of keys (data.items) in the first document.
@@ -281,7 +187,7 @@ func seek(dec *stdjson.Decoder, path string) error {
 			return err
 		}
 		if d, ok := tok.(stdjson.Delim); !ok || d != '{' {
-			return stopError{fmt.Errorf("records: %q is not inside an object", key)}
+			return jsonrecord.StopError{Err: fmt.Errorf("records: %q is not inside an object", key)}
 		}
 		found := false
 		for dec.More() {
@@ -293,12 +199,12 @@ func seek(dec *stdjson.Decoder, path string) error {
 				found = true
 				break
 			}
-			if err := skip(dec); err != nil {
+			if err := jsonrecord.Skip(dec); err != nil {
 				return err
 			}
 		}
 		if !found {
-			return stopError{fmt.Errorf("records: the document has no key %q on the path %q", key, path)}
+			return jsonrecord.StopError{Err: fmt.Errorf("records: the document has no key %q on the path %q", key, path)}
 		}
 	}
 	return nil
@@ -315,14 +221,14 @@ func (t *input) readLines(text io.Reader, each func(item) (bool, error)) error {
 		}
 		dec := stdjson.NewDecoder(strings.NewReader(s))
 		dec.UseNumber()
-		r, err := readObject(dec)
+		r, err := jsonrecord.ReadObject(dec)
 		if err == nil && dec.More() {
 			err = errors.New("more than one value in the line")
 		}
 		it := item{r: r, line: line}
 		if err != nil {
 			it = item{r: record.New(record.Field{Name: "line", Value: s}), line: line,
-				err: fmt.Errorf("%s:%d: %s", t.Path, line, syntaxMessage(err))}
+				err: fmt.Errorf("%s:%d: %s", t.Path, line, jsonrecord.SyntaxMessage(err, "file"))}
 		}
 		more, err := each(it)
 		if err != nil || !more {
@@ -392,7 +298,7 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 		if it.err != nil {
 			return true, count.Fail(out, it.r, "", it.err)
 		}
-		r, badField, err := t.selectFields(it.r)
+		r, badField, err := t.fields.Select(it.r)
 		if err != nil {
 			at := t.Path
 			if it.line > 0 {
@@ -409,27 +315,22 @@ func (t *input) Process(ctx context.Context, _ <-chan transform.Batch, out *tran
 	return nil
 }
 
-// selectFields keeps the fields of the configuration, in its order and converted to
-// their types; without fields the record stays as it is.
-func (t *input) selectFields(r record.Record) (record.Record, string, error) {
-	if len(t.Fields) == 0 {
-		return r, "", nil
-	}
-	fields := make([]record.Field, len(t.Fields))
-	for i, f := range t.Fields {
-		from := f.From
-		if from == "" {
-			from = f.Name
+// position returns line and column (both from 1, the column in characters) of a byte
+// offset in a text, read as a stream.
+func position(text io.Reader, offset int64) (line, col int) {
+	br := bufio.NewReader(text)
+	line, col = 1, 1
+	for range offset {
+		b, err := br.ReadByte()
+		if err != nil {
+			break
 		}
-		v, _ := lookup(r, from)
-		if f.Type != "" {
-			c, err := t.codecs[i].Convert(v)
-			if err != nil {
-				return record.Record{}, f.Name, err
-			}
-			v = c
+		switch {
+		case b == '\n':
+			line, col = line+1, 1
+		case b&0xC0 != 0x80: // not a continuation byte of UTF-8: a new character
+			col++
 		}
-		fields[i] = record.Field{Name: f.Name, Value: v}
 	}
-	return record.FromFields(fields), "", nil
+	return line, col
 }

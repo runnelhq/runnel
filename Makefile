@@ -113,6 +113,7 @@ fuzz:
 	go test ./internal/actions/transfer -run '^$$' -fuzz FuzzParseMultistatus -fuzztime $(FUZZTIME)
 	go test ./internal/templates -run '^$$' -fuzz FuzzParseIndex -fuzztime $(FUZZTIME)
 	go test ./internal/transforms/json -run '^$$' -fuzz FuzzInput -fuzztime $(FUZZTIME)
+	go test ./internal/transforms/http -run '^$$' -fuzz FuzzInput -fuzztime $(FUZZTIME)
 	go test ./internal/actions/archive -run '^$$' -fuzz FuzzExtract -fuzztime $(FUZZTIME)
 	go test ./internal/triggers -run '^$$' -fuzz FuzzRequest -fuzztime $(FUZZTIME)
 	go test ./internal/triggers -run '^$$' -fuzz FuzzSignature -fuzztime $(FUZZTIME)

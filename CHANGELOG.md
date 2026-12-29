@@ -13,6 +13,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   10.11), mit TLS und geprüftem Zertifikat als Standard. `db.upsert` ändert nur Zeilen mit den angegebenen `keys` und
   verlangt dafür einen eindeutigen Index. Zu beachten: `BOOLEAN` ist in MySQL eine Zahl (`1` oder `0`), und Zeiten
   gelten als UTC, auch die von `NOW()`.
+- **REST-APIs in Pipelines:** `http.input` liest die Objekte einer API als Datensätze, bei Bedarf Seite für Seite mit
+  `paginate`. Es ist immer nur eine Seite im Speicher. Anmeldung über eine Connection (`http` oder `m365`), Felder und
+  Typen wie bei `json.input`, auch mit „Detect fields“.
 
 ## v1.1.0 – 2026-12-28
 

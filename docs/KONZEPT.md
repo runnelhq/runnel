@@ -1548,7 +1548,7 @@ Action kann sich für jeden Eintrag einer Liste wiederholen – neben `retry` un
 
 | Kategorie | Transforms |
 |---|---|
-| Eingabe | CSV, Excel (`excel.input`, seit S67a), JSON/NDJSON, XML (`xml.input`, seit S68a), Fixed-Width, Tabelleneingabe (SQL, `db.table-input` seit S20b), REST-Eingabe (mit Paging), Zeilen generieren, Dateiliste (`file.list`, seit S55: wie die gleichnamige Action, je Eintrag ein Datensatz mit `path`, `name`, `extension`, `size`, `modified`, `folder`) |
+| Eingabe | CSV, Excel (`excel.input`, seit S67a), JSON/NDJSON, XML (`xml.input`, seit S68a), Fixed-Width, Tabelleneingabe (SQL, `db.table-input` seit S20b), REST-Eingabe (`http.input`, seit S108a, mit Paging), Zeilen generieren, Dateiliste (`file.list`, seit S55: wie die gleichnamige Action, je Eintrag ein Datensatz mit `path`, `name`, `extension`, `size`, `modified`, `folder`) |
 | Transformation | Felder auswählen/umbenennen, Filter, Berechnen (Ausdruck), Wertzuordnung, Feld teilen, Typ konvertieren, String-Funktionen, Datum-Funktionen, JavaScript (`core.script`, seit S73b, Kap. 7.1), Konstante hinzufügen, Sequenz |
 | Fluss | Switch/Case, Kopieren/Verteilen, Anhängen (Append), Dummy, Blockieren bis fertig |
 | Ausführung | Mapping (`core.run-pipeline`: Datensätze strömen durch eine andere Pipeline, seit S56), Pipeline Executor, Workflow Executor ([ADR 0021](adr/0021-unter-pipelines.md)), In Ergebnis kopieren (`core.to-result`), Aus Ergebnis lesen (`core.from-result`) |
@@ -1604,6 +1604,15 @@ Umgesetzt (Stand S16f): `core.generate-rows`, `core.dummy`, `core.log`, `core.fi
   (Standard 1) im Abstand `step` (Standard 1, auch negativ; beide dürfen `${…}` sein). Mit `groupBy` zählt jede
   Kombination von Werten für sich ab `start`, ohne dass die Datensätze sortiert sein müssen (Positionen je Bestellung);
   dafür bleibt je Gruppe ein Zähler im Speicher. Für eine Rangliste davor `core.sort`.
+- **`http.input`** liest die Objekte einer REST-API als Datensätze (S108a), ohne Umweg über eine Datei. Anfrage und
+  Anmeldung wie bei `http.request` (`connection` mit `http` oder `m365`, `query`, `headers`, `retryAfter`), aber nur `GET`
+  und `POST`; `records` und `fields` wie bei `json.input`, mit genauen Dezimalzahlen und „Detect fields“ (fragt nur die
+  erste Seite ab). `paginate` kennt dieselben Arten wie `http.request`, liest aber als Strom: Es ist immer nur eine Seite
+  im Speicher, deshalb gelten `timeout` und `maxSize` je Seite, und `maxPages` steht auf 10.000. Leere Seiten beenden das
+  Lesen nicht, solange die API eine nächste nennt; bei `page` und `offset` sind sie das Ende. Kommt dieselbe Seite zweimal
+  hintereinander, stoppt die Pipeline, denn dann kennt die API den Parameter nicht. Scheitert eine spätere Seite, sind die
+  Datensätze davor schon weitergegeben; zum Schreiben eignet sich deshalb `db.upsert`. Beispiel:
+  `examples/http/pipelines/repo-labels.pipeline.yaml`.
 - **`json.input`** liest JSON und NDJSON (S19): bei `format: json` die Einträge von Arrays und einzelne Objekte, auch
   mehrere Dokumente hintereinander, mit `records: data.items` das Array innerhalb des Dokuments (z. B. die Antwort einer
   API); bei `ndjson` (Standard für `.ndjson` und `.jsonl`) ein Objekt je Zeile, eine kaputte Zeile geht mit ihrem Text

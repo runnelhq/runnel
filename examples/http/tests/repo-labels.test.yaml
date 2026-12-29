@@ -1,0 +1,14 @@
+# Runs the pipeline repo-labels with these records instead of the GitHub API:
+#   runnel test examples/http
+kind: Test
+apiVersion: runnel/v1
+pipeline: repo-labels
+inputs:
+  labels:
+    records:
+      - { name: bug, color: d73a4a, description: Something is broken }
+      - { name: wip, color: ededed, description: null }
+expect:
+  write:
+    records:
+      - { name: bug, color: d73a4a, description: Something is broken }

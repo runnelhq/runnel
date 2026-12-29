@@ -70,7 +70,7 @@ func walk(t *testing.T, c Config, first string, pages []map[string]any) ([]strin
 		if err != nil {
 			return urls, err
 		}
-		if u, err = p.Next(u, header, page["body"], items); err != nil {
+		if u, err = p.Next(u, header, page["body"], len(items)); err != nil {
 			return urls, err
 		}
 	}

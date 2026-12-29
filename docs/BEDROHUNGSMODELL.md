@@ -161,6 +161,10 @@ Ausgaben von Runnel (Annahme 1).
   volle Adressen schon bei `validate` ein Fehler, Folgeseiten auf demselben Host; `site`, `library` und `user`
   begrenzen diese Anfragen nicht, nur die Rechte der App (Empfehlung: eigene App mit `Sites.Selected`; Tests in
   `internal/actions/http/graph_test.go`).
+- `http.input` (S108a) sendet dieselben Anfragen aus Pipelines, über denselben Code (`internal/httpapi`,
+  `internal/pagination`): Folgeseiten nur auf demselben Host, `maxSize` und `timeout` je Seite, höchstens `maxPages`
+  Seiten, dieselbe Seite zweimal hintereinander ist ein Fehler. Log und Fehler nennen Methode, Host und Pfad, nie die Query
+  (Tests in `internal/transforms/http/input_test.go`, Fuzzing `FuzzInput`).
 - Windows-Freigaben (`smb`, S90): nur zu `host:port`, SMB 2 und 3, Anmeldung mit NTLMv2. Runnel verlangt signierte
   Nachrichten (eine Änderung unterwegs fällt auf) und lehnt eine Anmeldung als Gast ab, auf die ein Server bei
   falschem Benutzer ausweichen kann. Verschlüsselt wird nur, wenn der Server oder die Freigabe es verlangt; ohne
@@ -211,7 +215,7 @@ Ausgaben von Runnel (Annahme 1).
 
 ### 4.8 Dateien und Antworten von außen (A3)
 
-- Eigene Parser mit Grenzen und Fuzz-Zielen (`make fuzz`, wöchentlich in der CI): CSV, JSON, XML, Excel (entpackte
+- Eigene Parser mit Grenzen und Fuzz-Zielen (`make fuzz`, wöchentlich in der CI): CSV, JSON (auch Antworten von APIs in `http.input`), XML, Excel (entpackte
   Teile begrenzt, keine eigenen Entities), Kodierungen, Paginierung, YAML der Projektdateien, JSON-RPC der Plugins,
   Signaturen der HTTP-Trigger.
 - Pipelines halten Datensätze in gepufferten Kanälen mit Backpressure; Transforms, die im Speicher sammeln

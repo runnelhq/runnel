@@ -22,7 +22,7 @@ var m365Definition = connection.Definition{
 	Icon:        "server",
 	Group:       connection.GroupWeb,
 	Note:        "SharePoint, OneDrive, mail",
-	Description: "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request, mails for mail.send",
+	Description: "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request and http.input, mails for mail.send",
 	Config:      M365{},
 	Example: example("sharepoint", "Document library of the finance site", TypeM365,
 		"  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n"+
@@ -30,7 +30,7 @@ var m365Definition = connection.Definition{
 			"  library: Documents\n"),
 	Errors: "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application " +
 		"has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), " +
-		"when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request is a full address, " +
+		"when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request or http.input is a full address, " +
 		"when mail.send has no sender or the application may not send from its mailbox (Mail.Send), and " +
 		"when Microsoft Graph does not answer within timeout.",
 	Test: "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder. " +
@@ -45,7 +45,7 @@ var m365Definition = connection.Definition{
 }
 
 // m365Use checks a step that uses an m365 connection (S94): transfer actions need a
-// library (site or user); http.request takes only addresses relative to Microsoft Graph,
+// library (site or user); http.request and http.input take only addresses relative to Microsoft Graph,
 // so that its token goes nowhere else; mail.send needs a sender (S93).
 func m365Use(step string, conn, with map[string]any) []connection.Problem {
 	switch {
@@ -57,7 +57,7 @@ func m365Use(step string, conn, with map[string]any) []connection.Problem {
 		if text(conn, "site") == "" && text(conn, "user") == "" {
 			return []connection.Problem{{Field: "connection", Message: "the connection names no library: transfer actions need site (SharePoint) or user (OneDrive) in it"}}
 		}
-	case step == "http.request":
+	case step == "http.request" || step == "http.input":
 		problems := graphRefs(conn, with)
 		raw := text(with, "url")
 		if strings.Contains(raw, "{{") || strings.Contains(raw, "${") {
@@ -119,7 +119,7 @@ type M365 struct {
 	Tenant       string `json:"tenant" doc:"Tenant in Microsoft Entra (ID or domain, e.g. contoso.onmicrosoft.com)" schema:"required,example=contoso.onmicrosoft.com,group=Sign-in"`
 	ClientID     string `json:"clientId" doc:"Application (client) ID of the registered application" schema:"required,example=00000000-0000-0000-0000-000000000000,group=Sign-in"`
 	ClientSecret string `json:"clientSecret" doc:"Client secret of the application; use ${secret:NAME}" schema:"required,format=runnel-secret,group=Sign-in"`
-	Site         string `json:"site" doc:"SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host; transfer actions need site or user, http.request neither" schema:"example=contoso.sharepoint.com/sites/finance,group=Files"`
+	Site         string `json:"site" doc:"SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host; transfer actions need site or user, http.request and http.input neither" schema:"example=contoso.sharepoint.com/sites/finance,group=Files"`
 	Library      string `json:"library" doc:"Document library of the site by its name, e.g. Documents or Shared Documents; empty: the default library of the site" schema:"example=Documents,group=Files"`
 	User         string `json:"user" doc:"User whose OneDrive is used instead of a site, as mail address or ID" schema:"example=reports@contoso.com,group=Files"`
 	From         string `json:"from" doc:"Sender of the mails of mail.send if the action names none, e.g. Reports <reports@contoso.com>; the application sends from this mailbox (Mail.Send)" schema:"example=reports@contoso.com,group=Mail"`

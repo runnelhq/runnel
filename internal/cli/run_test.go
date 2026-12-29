@@ -147,6 +147,48 @@ func TestRunHTTPExample(t *testing.T) {
 	}
 }
 
+// TestRunLabelsExample runs examples/http/pipelines/repo-labels.pipeline.yaml (S108a) in a
+// copy against a server with two pages.
+func TestRunLabelsExample(t *testing.T) {
+	chdirRepoRoot(t)
+	var requests []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests = append(requests, r.URL.String())
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("page") == "" {
+			w.Header().Set("Link", `<http://`+r.Host+`/repos/acme/tool/labels?per_page=100&page=2>; rel="next"`)
+			_, _ = io.WriteString(w, `[{"id":1,"name":"bug","color":"d73a4a","description":"Broken"},{"id":2,"name":"wip","color":"ededed","description":null}]`)
+			return
+		}
+		_, _ = io.WriteString(w, `[{"id":3,"name":"docs","color":"0075ca","description":"Documentation"}]`)
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS("examples/http")); err != nil {
+		t.Fatal(err)
+	}
+	// The connection github takes its address from the variable of the project.
+	project := filepath.Join(dir, "project.yaml")
+	data, err := os.ReadFile(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(project, []byte(strings.Replace(string(data), "https://api.github.com", srv.URL, 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := run(t, "run", "--param", "REPO=acme/tool", filepath.Join(dir, "pipelines", "repo-labels.pipeline.yaml"))
+	if want := "[labels] read 3 records from GET " + srv.URL + "/repos/acme/tool/labels (2 pages)"; code != 0 || !strings.Contains(out, want) {
+		t.Errorf("exit code %d, want %s:\n%s%s", code, want, out, errOut)
+	}
+	if got := strings.Join(requests, " "); got != "/repos/acme/tool/labels?per_page=100 /repos/acme/tool/labels?per_page=100&page=2" {
+		t.Errorf("requests %s", got)
+	}
+	data, err = os.ReadFile(filepath.Join(dir, "out", "labels.csv"))
+	if err != nil || strings.ReplaceAll(string(data), "\r", "") != "\ufeffname,color,description\nbug,d73a4a,Broken\ndocs,0075ca,Documentation\n" {
+		t.Errorf("%q %v", data, err)
+	}
+}
+
 func TestRunBundleExample(t *testing.T) {
 	chdirRepoRoot(t)
 	for _, name := range []string{"orders.zip", "orders.tar.gz"} {

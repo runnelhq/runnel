@@ -1365,3 +1365,24 @@ aus `2024-00-00` still ein anderes Datum.
 - **`verify-ca`** kennt der Treiber nicht; Runnel prüft die Kette des Zertifikats gegen die Stellen des Systems.
 - **Meldungen des Treibers** auf stderr sind aus; die Fehler kommen über den Aufruf zurück.
 - **Tests:** `TestMySQL*` in `internal/transforms/db` gegen beide Server, `internal/sqldb/mysql_test.go` ohne Server.
+
+## Nachtrag 2026-12-29 (S108a, #944): `http` und `m365` in Pipelines mit `http.input`
+
+Der Transform `http.input` liest eine REST-API als Datensätze. Er nutzt die Connections `http` und `m365` wie
+`http.request` und sendet seine Anfragen über denselben Code (`internal/httpapi`). Keine neue Grenze: Anmeldung, Prüfung
+der Zertifikate, Folgeseiten nur auf demselben Host und Meldungen ohne Query gelten unverändert.
+
+- **Nur `GET` und `POST`.** Eine Quelle liest; `POST` gibt es für APIs, die eine Suche im Body erwarten.
+- **`m365`:** `url` nur relativ zu Microsoft Graph, wie bei `http.request` schon bei `validate` geprüft.
+  `connection.site` und `connection.drive` gibt es hier nicht, denn eine Quelle wertet keine Ausdrücke aus; `{{ … }}` in
+  `url`, `query`, `headers` und `body` ist ein Fehler. Werte kommen über `${…}`.
+- **Grenzen je Seite:** `timeout` und `maxSize` gelten für jede Seite. Im Speicher ist nur eine, deshalb gibt es kein
+  `maxItems`, und `maxPages` steht auf 10.000 statt 100. Mehr Seiten sind ein Fehler, kein stilles Ende.
+- **Dieselbe Seite zweimal hintereinander** ist ein Fehler, bevor ein Datensatz davon weitergeht. Verglichen wird der Text der
+  Liste. Sonst läse eine API, die den Parameter nicht kennt, bis `maxPages` immer dieselben Datensätze.
+- **`paginate` mit `url` oder `cursor` braucht `records`:** Die Adresse der nächsten Seite steht neben der Liste. Ohne
+  `records` wäre die ganze Antwort die Liste, und es käme still nur die erste Seite.
+- **Kodierung:** nur UTF-8, wie JSON es zwischen Systemen vorschreibt; ein BOM wird überlesen, andere Bytes sind ein
+  Fehler statt still ersetzter Zeichen.
+- **Datenvorschau:** Eine Quelle endet jetzt mit dem letzten Datensatz der Vorschau, nicht erst beim nächsten. So fragt
+  `http.input` keine weitere Seite ab, auch wenn eine Seite genau an der Grenze endet.

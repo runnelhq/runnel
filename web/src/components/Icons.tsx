@@ -26,6 +26,7 @@ type P = SVGProps<SVGSVGElement>;
 // Shapes shared by several icons of mockup E13.
 const filePage = "M13 21H6V3h8l4 4v5M14 3v4h4";
 const folderPath = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
+const requestPath = "M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4";
 const replyPath = "M9 7L4 12l5 5M4 12h9a7 7 0 0 1 7 7";
 
 export const MonitorIcon = (p: P) => (
@@ -382,7 +383,8 @@ const actionIcons: Record<string, ReactNode> = {
   // Checking a condition (S10, variant A chosen by the maintainer): a diamond as in flowcharts, with a check mark.
   "core.check": <path d="M12 3l9 9-9 9-9-9zM8.5 12l2.5 2.5 4.5-5" />,
   // HTTP request (S10, variant B chosen by the maintainer): the request out, the answer back.
-  "http.request": <path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4" />,
+  "http.request": <path d={requestPath} />,
+  "http.input": <path d={requestPath} />,
   // Network: answering the caller; the same sign for the action and the transform.
   "http.response": <path d={replyPath} />,
   // Transforms (design/mockups/s25a-pipeline.html); core.log and core.dummy as above.
