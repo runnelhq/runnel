@@ -1,0 +1,58 @@
+# Hands the CSV files of outbox/ over to the partner: uploads them into a folder of its own,
+# moves them to /incoming/ready in one step, so that the partner never sees half a delivery,
+# waits for them there and tidies up. The connection is a variable (S155): in the environment
+# dev (the default) a local folder (out/partner), in prod the SFTP server.
+#   runnel run -v examples/transfer/workflows/handover.workflow.yaml
+#   runnel run -v --environment prod examples/transfer/workflows/handover.workflow.yaml
+kind: Workflow
+apiVersion: runnel/v1
+outputs:
+  - name: FILES
+    value: "{{ len(results.list.output) }}"
+actions:
+  - id: start
+    type: core.start
+  - id: upload
+    type: transfer.upload
+    with:
+      connection: ${PARTNER}
+      source: outbox/*.csv
+      target: /incoming/upload/
+      ifExists: replace
+  - id: list
+    type: transfer.list
+    with:
+      connection: ${PARTNER}
+      folder: /incoming/upload
+      pattern: "*.csv"
+  - id: move
+    type: transfer.move
+    with:
+      connection: ${PARTNER}
+      source: /incoming/upload/*.csv
+      target: /incoming/ready/
+      ifExists: replace
+  - id: wait
+    type: transfer.wait
+    with:
+      connection: ${PARTNER}
+      path: /incoming/ready/*.csv
+      interval: 1s
+      maxWait: 10s
+  - id: cleanup
+    type: transfer.delete
+    with:
+      connection: ${PARTNER}
+      path: /incoming/upload
+      recursive: true
+  - id: done
+    type: core.log
+    with:
+      message: "Handed over {{ len(results.list.output) }} file(s) with ${PARTNER}"
+links:
+  - { from: start, to: upload }
+  - { from: upload, to: list }
+  - { from: list, to: move }
+  - { from: move, to: wait }
+  - { from: wait, to: cleanup }
+  - { from: cleanup, to: done }

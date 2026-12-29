@@ -765,49 +765,46 @@ export function KindIcon({ kind, ...p }: P & { kind: string | undefined }) {
   }
 }
 
-/**
- * The sign of a connection type (mockup S39b) by the icon of its descriptor: "database" a
- * cylinder, "database-file" a page (SQLite), "globe" for http, "mail" an envelope, "server"
- * two servers (sftp, ftps, ftp, m365, smb, s3, webdav); a cylinder for types without one.
- */
-export function ConnectionIcon({ icon, ...p }: P & { icon?: string }) {
-  switch (icon) {
-    case "database-file":
-      return (
-        <Icon {...p}>
-          <path d="M6 3h8l4 4v14H6zM14 3v4h4" />
-          <ellipse cx="12" cy="12" rx="3.5" ry="1.4" />
-          <path d="M8.5 12v4c0 .8 1.6 1.4 3.5 1.4s3.5-.6 3.5-1.4v-4" />
-        </Icon>
-      );
-    case "globe":
-      return (
-        <Icon {...p}>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
-        </Icon>
-      );
-    case "server":
-      return (
-        <Icon {...p}>
-          <path d="M4 4h16v6H4zM4 14h16v6H4zM7.5 7h.01M7.5 17h.01M12 10v4" />
-        </Icon>
-      );
-    case "mail":
-      return (
-        <Icon {...p}>
-          <rect x="3" y="5" width="18" height="14" rx="2" />
-          <path d="M3 7l9 6 9-6" />
-        </Icon>
-      );
-  }
-  return (
-    <Icon {...p}>
-      <ellipse cx="12" cy="6" rx="7" ry="2.8" />
-      <path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8" />
-    </Icon>
-  );
-}
+/** The cylinder of a database, also for connection types without a sign of their own. */
+const databaseSign = (
+  <>
+    <ellipse cx="12" cy="6" rx="7" ry="2.8" />
+    <path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8" />
+  </>
+);
+
+const connectionSigns: Record<string, ReactNode> = {
+  database: databaseSign,
+  // A page (SQLite).
+  "database-file": (
+    <>
+      <path d="M6 3h8l4 4v14H6zM14 3v4h4" />
+      <ellipse cx="12" cy="12" rx="3.5" ry="1.4" />
+      <path d="M8.5 12v4c0 .8 1.6 1.4 3.5 1.4s3.5-.6 3.5-1.4v-4" />
+    </>
+  ),
+  // A folder that stands in for a server (local, S155).
+  folder: <path d={folderPath} />,
+  // http.
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
+    </>
+  ),
+  // Two servers (sftp, ftps, ftp, m365, smb, s3, webdav).
+  server: <path d="M4 4h16v6H4zM4 14h16v6H4zM7.5 7h.01M7.5 17h.01M12 10v4" />,
+  // An envelope.
+  mail: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 6 9-6" />
+    </>
+  ),
+};
+
+/** The sign of a connection type (mockup S39b) by the icon of its descriptor. */
+export const ConnectionIcon = ({ icon, ...p }: P & { icon?: string }) => <Icon {...p}>{connectionSigns[icon ?? ""] ?? databaseSign}</Icon>;
 
 /** Test connection (mockup S39b): a plug. */
 export const PlugIcon = (p: P) => (

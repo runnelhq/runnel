@@ -1,0 +1,10 @@
+# A folder of this computer that the transfer actions treat like a server (S155), to develop
+# a workflow without one. / is this folder; the first run creates it, as it lies inside the
+# project folder. It has no sign-in and no permissions, and does not differ in upper and
+# lower case like some servers: run the workflow against the real server before production.
+kind: Connection
+apiVersion: runnel/v1
+description: Stands in for the SFTP server of the partner
+type: local
+with:
+  path: out/partner

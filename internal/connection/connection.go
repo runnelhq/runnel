@@ -78,7 +78,7 @@ const (
 var Groups = []string{GroupFiles, GroupDatabases, GroupWeb}
 
 // Icons are the signs the editor draws for connection types (Definition.Icon).
-var Icons = []string{"database", "database-file", "globe", "mail", "server"}
+var Icons = []string{"database", "database-file", "folder", "globe", "mail", "server"}
 
 // Descriptor is the description of a connection type for checks and the editor.
 type Descriptor struct {

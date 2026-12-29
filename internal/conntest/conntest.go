@@ -3,7 +3,7 @@
 // databases answer a ping and their version, an http API answers the base address with
 // the sign-in, a mail server accepts the sign-in, an SFTP, FTPS or FTP server lists the
 // folder after the sign-in (with a known host key or a trusted certificate), Microsoft 365
-// lists the top folder of the library or OneDrive and counts the mails of the inbox. Nothing is written or sent.
+// lists the top folder of the library or OneDrive and counts the mails of the inbox, a local folder is listed. Nothing is written or sent.
 package conntest
 
 import (

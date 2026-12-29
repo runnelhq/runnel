@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -59,7 +60,7 @@ func NewRegistry(b ...Backend) *Registry {
 }
 
 // Builtin returns a new registry of the built-in backends: sftp, ftps, ftp, m365, smb,
-// s3 and webdav.
+// s3, webdav and local (a folder of this computer).
 func Builtin() *Registry {
 	return NewRegistry(
 		protocol{typ: connections.TypeSFTP, dialFn: dialSFTPConn},
@@ -69,6 +70,7 @@ func Builtin() *Registry {
 		protocol{typ: connections.TypeSMB, dialFn: dialSMBConn, caps: Caps{FoldCase: true}},
 		protocol{typ: connections.TypeS3, dialFn: dialS3Conn},
 		protocol{typ: connections.TypeWebDAV, dialFn: dialWebDAVConn},
+		protocol{typ: connections.TypeLocal, dialFn: dialLocalConn, caps: Caps{FoldCase: runtime.GOOS == "windows"}},
 	)
 }
 
@@ -91,7 +93,7 @@ func (r *Registry) Types() []string {
 	return slices.Sorted(maps.Keys(r.byType))
 }
 
-// typeList names the types for messages: "ftp, ftps, m365, s3, sftp, smb or webdav" in a fixed order.
+// typeList names the types for messages: "ftp, ftps, local, m365, s3, sftp, smb or webdav" in a fixed order.
 func (r *Registry) typeList() string {
 	t := r.Types()
 	if len(t) == 1 {

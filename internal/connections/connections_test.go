@@ -72,7 +72,7 @@ func checkExample(t *testing.T, typ, example string) {
 	if c.Type != typ {
 		t.Errorf("example has type %q", c.Type)
 	}
-	if !strings.Contains(example, "${secret:") && typ != connections.TypeSQLite {
+	if !strings.Contains(example, "${secret:") && typ != connections.TypeSQLite && typ != connections.TypeLocal {
 		t.Error("the example should show a secret field with ${secret:NAME}")
 	}
 	errs := check.Connection(c, nil, "")

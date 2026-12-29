@@ -195,6 +195,10 @@ Ausgaben von Runnel (Annahme 1).
   weil `DELETE` den Inhalt mit löschen würde). Meldungen nennen den Status des Servers, nie seinen Text, Header oder
   das Passwort. Tests in `internal/actions/transfer/webdav_test.go` (mit `FuzzParseMultistatus`) und gegen Apache mit
   mod_dav in `realserver_test.go`.
+- Ordner als Server (`local`, S155): Pfade der `transfer.*`-Actions können aus fremden Daten kommen. Zugriff nur über
+  `os.Root`: `..` und Links, die aus dem Ordner führen, sind ein Fehler, unter Windows auch Gerätenamen und Datenströme.
+  Den Ordner selbst legt die Connection fest; er darf überall liegen, wie die Pfade von `file.*`. Tests in
+  `internal/actions/transfer/local_test.go`.
 - `mail.send` mit `m365` (S93): die Mail geht nur an `sendMail` des Absenders unter `graphUrl`, höchstens 3 MB, kein
   Wiederholen, wenn Graph sie angenommen haben könnte (504, Zeitüberschreitung). `Mail.Send` als Application Permission
   erlaubt ohne Beschränkung das Senden aus **jedem** Postfach des Tenants, auch mit fremdem Absender in `from`; die App in

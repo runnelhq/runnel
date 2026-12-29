@@ -49,7 +49,7 @@ func TestConnectionPerEnvironment(t *testing.T) {
 	unknown := func(env, name string) string {
 		return at + env + `: connection "` + name + `" not found (no file ` + name + ".connection.yaml in the project; connections: app, partner-ftp, partner-smb)"
 	}
-	const wrongType = `connection "app" is of type sqlite; transfer.list needs sftp or ftps or ftp or m365 or smb or s3 or webdav`
+	const wrongType = `connection "app" is of type sqlite; transfer.list needs sftp or ftps or ftp or m365 or smb or s3 or webdav or local`
 	for _, c := range []struct {
 		name, conn, dev, prod, test, only, want string
 	}{

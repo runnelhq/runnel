@@ -1,0 +1,6 @@
+# handover runs against a local folder that stands in for the server (S155).
+kind: Environment
+apiVersion: runnel/v1
+description: Development without a server
+variables:
+  PARTNER: partner-local
