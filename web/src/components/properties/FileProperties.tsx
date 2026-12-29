@@ -9,6 +9,7 @@ import { WorkflowRun } from "./RunResults";
 import { EntrySection } from "./Entries";
 import { folderHint } from "../../files";
 import { Select } from "../ui/Select";
+import { Head } from "../FormHead";
 
 /** Properties of the workflow when nothing is selected (mockup E7, state "workflow"). */
 export function WorkflowProperties(props: PropertiesProps & { ctx: ExprContext }) {
@@ -16,14 +17,7 @@ export function WorkflowProperties(props: PropertiesProps & { ctx: ExprContext }
   const [localError, setLocalError] = useState<string | null>(null);
   return (
     <div data-testid="workflow-properties">
-      <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
-          <WorkflowIcon />
-        </span>
-        <div className="min-w-0">
-          <h3 className="m-0 text-base leading-tight font-semibold">Workflow</h3>
-        </div>
-      </div>
+      <Head panel icon={<WorkflowIcon />} tile={{ background: "var(--primary)", color: "var(--primary-foreground)" }} name="Workflow" />
       <p className="mx-4 mt-0 mb-2 text-xs text-muted-foreground">Nothing selected – properties of the workflow.</p>
       <WorkflowRun {...props} />
       <FileName name={workflow.name} />
@@ -88,14 +82,7 @@ export function PipelineProperties(props: PropertiesProps & { ctx: ExprContext }
   const settings = workflow.settings ?? {};
   return (
     <div data-testid="pipeline-properties">
-      <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
-          <PipelineIcon />
-        </span>
-        <div className="min-w-0">
-          <h3 className="m-0 text-base leading-tight font-semibold">Pipeline</h3>
-        </div>
-      </div>
+      <Head panel icon={<PipelineIcon />} tile={{ background: "var(--primary)", color: "var(--primary-foreground)" }} name="Pipeline" />
       <p className="mx-4 mt-0 mb-2 text-xs text-muted-foreground">Nothing selected – properties of the pipeline.</p>
       <FileName name={workflow.name} />
       <Field label="Description" fieldKey="description" problems={problemsAt(problems, "$", "description")}>

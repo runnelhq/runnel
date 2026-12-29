@@ -1,9 +1,45 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { keyHint } from "../shortcuts";
 import type { FieldChange } from "../forms";
 import { HelpIcon } from "./Icons";
 import { Field, TextInput } from "./properties/controls";
 import { Button, IconButton } from "./ui/Button";
+
+/** The line at the top of a form or, with panel, of the properties: tile, name, kind and type, at the right the help. */
+export function Head(props: {
+  icon: ReactNode;
+  /** Colours of the tile; without, the icon stands on its own, e.g. the sign of a link. */
+  tile?: CSSProperties;
+  name: ReactNode;
+  kind?: ReactNode;
+  /** Opens the help of the type; its name for the button. */
+  help?: { of: string; open: () => void };
+  panel?: boolean;
+  children?: ReactNode;
+}) {
+  const Name = props.panel ? "h3" : "h2";
+  return (
+    <div className={props.panel ? "flex items-center gap-2.5 px-4 pt-3.5 pb-2" : "mb-3 flex items-center gap-3"}>
+      {props.tile ? (
+        <span className="grid size-9 shrink-0 place-items-center rounded-md" style={props.tile}>
+          {props.icon}
+        </span>
+      ) : (
+        props.icon
+      )}
+      <div className="min-w-0 flex-1">
+        <Name className={"m-0 leading-tight font-semibold " + (props.panel ? "text-base" : "truncate text-lg")}>{props.name}</Name>
+        {props.kind && <div className={"truncate text-muted-foreground " + (props.panel ? "font-mono text-2xs" : "text-xs")}>{props.kind}</div>}
+      </div>
+      {props.children}
+      {props.help && (
+        <IconButton label={`Help for ${props.help.of}`} keys={keyHint("help")} onClick={props.help.open}>
+          <HelpIcon width={15} height={15} />
+        </IconButton>
+      )}
+    </div>
+  );
+}
 
 /**
  * The head of a file form (mockup E55: one structure for all): tile, name, kind and type, at
@@ -27,21 +63,9 @@ export function FormHead(props: {
   const description = props.description ?? "";
   return (
     <>
-      <div className="mb-3 flex items-center gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-md text-tiefe-0" style={{ background: props.color }}>
-          {props.icon}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="m-0 truncate text-lg leading-tight font-semibold">{props.name}</h2>
-          <div className="truncate text-xs text-muted-foreground">{props.kind}</div>
-        </div>
+      <Head name={props.name} kind={props.kind} icon={props.icon} tile={{ background: props.color, color: "var(--rn-tiefe-0)" }} help={props.help}>
         {props.children}
-        {props.help && (
-          <IconButton label={`Help for ${props.help.of}`} keys={keyHint("help")} onClick={props.help.open}>
-            <HelpIcon width={15} height={15} />
-          </IconButton>
-        )}
-      </div>
+      </Head>
       <div className="-mx-4">
         <Field label="Description" fieldKey="description">
           {(f) => (

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
-import { fillCode } from "./editor";
+import { choose, optionsOf, fillCode } from "./editor";
 
 // Lists in the properties panel (mockup design/mockups/e14-lists.html, steps E14a and
 // E14b): tables, cards and chips built from the schema, the fields of the incoming records
@@ -118,9 +118,9 @@ test("chips for texts, cards with fields that apply only sometimes", async ({ pa
   await cards.getByRole("button", { name: "Add aggregate" }).click();
   const card = cards.getByRole("listitem", { name: "New aggregate" });
   await expect(card.getByText("Separator", { exact: true })).toHaveCount(0);
-  await card.getByRole("combobox", { name: "Function" }).selectOption("concat");
+  await choose(card.getByRole("combobox", { name: "Function" }), "concat");
   await expect(card.getByText("Separator", { exact: true })).toBeVisible();
-  await card.getByRole("combobox", { name: "Function" }).selectOption("count");
+  await choose(card.getByRole("combobox", { name: "Function" }), "count");
   await type(page, card.getByRole("textbox").first(), "orders");
   await expect(cards.getByRole("listitem", { name: "aggregate 1" })).toBeVisible();
   // An open card folds again with a click on its title, and opens with one on its summary.
@@ -166,8 +166,8 @@ test("offers the targets of the data links", async ({ page }) => {
   await cards.getByRole("button", { name: "Add case" }).click();
   const card = cards.getByRole("listitem", { name: "New case" });
   const to = card.getByRole("combobox", { name: "To" });
-  await expect(to.getByRole("option")).toHaveText(["to", "sink"]);
-  await to.selectOption("sink");
+  expect(await optionsOf(to)).toEqual(["to", "sink"]);
+  await choose(to, "sink");
   // fillCode, not typing: the editor closes "{{" by itself.
   await fillCode(card.getByRole("textbox").first(), "{{ record.n > 1 }}");
   await card.getByRole("textbox").first().blur();

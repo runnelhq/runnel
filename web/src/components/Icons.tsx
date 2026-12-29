@@ -251,6 +251,9 @@ export const SearchIcon = (p: P) => (
   </Icon>
 );
 
+/** Opens the larger editor. */
+export const LargerIcon = (p: P) => <Icon {...p}><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></Icon>;
+
 /** The help of a type (mockup E55). */
 export const HelpIcon = (p: P) => <Icon {...p}><path d="M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.7M12 16.6v.1" /></Icon>;
 

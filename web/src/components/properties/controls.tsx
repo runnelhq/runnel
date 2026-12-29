@@ -1,7 +1,8 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Problem } from "../../workflow";
 import { ChevronIcon } from "../Icons";
-import { Checkbox, FieldLabel, fieldClass } from "../ui/fields";
+import { Button, IconButton } from "../ui/Button";
+import { Checkbox, FieldLabel, TextField, fieldClass } from "../ui/fields";
 import { Views } from "../ui/Views";
 import { applyDelay, ReadOnly, waitForPause } from "./types";
 
@@ -25,7 +26,7 @@ export function Section(props: {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex h-8.5 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-xs font-semibold text-foreground"
+        className="flex h-8.5 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-sm font-semibold text-foreground"
       >
         <ChevronIcon open={open} width={12} height={12} className="text-muted-foreground" />
         {props.title}
@@ -79,14 +80,9 @@ export function Field(props: {
             <div key={i}>✖ {e}</div>
           ))}
           {!readOnly && props.fixes?.map((f) => (
-            <button
-              key={f.label}
-              type="button"
-              onClick={f.apply}
-              className="mt-1 inline-flex h-4.5 cursor-pointer items-center rounded-sm border border-border bg-background px-1.5 text-2xs text-foreground hover:bg-muted"
-            >
+            <Button key={f.label} small className="mt-1" onClick={f.apply}>
               {f.label}
-            </button>
+            </Button>
           ))}
         </div>
       ) : (
@@ -259,27 +255,26 @@ export function Stepper(props: { id: string; labelId?: string; invalid: boolean;
     if (text.trim() === "" || !Number.isInteger(n)) setText(String(value));
     else commit(n);
   };
-  const button =
-    "grid w-7 cursor-pointer place-items-center border border-l-0 border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50 last:rounded-r-md";
   return (
     <div className="flex">
-      <input
+      <TextField
+        code
         id={props.id}
         aria-labelledby={props.labelId}
-        aria-invalid={props.invalid}
+        invalid={props.invalid}
         inputMode="numeric"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={typed}
         onKeyDown={(e) => e.key === "Enter" && typed()}
-        className={inputClass(props.invalid, true) + " rounded-r-none"}
+        className="rounded-r-none!"
       />
-      <button type="button" aria-label="Fewer" title="Fewer" disabled={value <= min} onClick={() => commit(value - 1)} className={button}>
+      <IconButton framed size={30} label="Fewer" disabled={value <= min} onClick={() => commit(value - 1)} className="rounded-none! border-l-0!">
         −
-      </button>
-      <button type="button" aria-label="More" title="More" disabled={value >= max} onClick={() => commit(value + 1)} className={button}>
+      </IconButton>
+      <IconButton framed size={30} label="More" disabled={value >= max} onClick={() => commit(value + 1)} className="rounded-l-none! border-l-0!">
         +
-      </button>
+      </IconButton>
     </div>
   );
 }
@@ -287,7 +282,7 @@ export function Stepper(props: { id: string; labelId?: string; invalid: boolean;
 export function ProblemList(props: { problems: Problem[] }) {
   if (props.problems.length === 0) return null;
   return (
-    <ul className="mx-4 mt-0 mb-3 list-none rounded-md bg-danger-soft px-2.5 py-1.5 text-2xs text-destructive">
+    <ul className="mx-4 mt-0 mb-3 list-none rounded-md bg-danger-soft px-2.5 py-1.5 text-2xs text-status-failed">
       {props.problems.map((p, i) => (
         <li key={i}>
           {p.severity === "error" ? "✖" : "⚠"} {p.message}

@@ -67,7 +67,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Einheitliche Bedienelemente im Editor:** Die Auswahl im Run-Dialog hat eine eigene Liste, die in jedem Browser
   gleich aussieht, ab acht Einträgen mit Suche. Tooltips der Dateileiste zeigen das Kürzel und erscheinen auch mit der
   Tastatur. Die Formulare von Connections, Triggern, Environments und `project.yaml` haben denselben Kopf und ein
-  Feld für die Beschreibung; ihre Auswahllisten zeigen den Ordner rechts neben dem Namen. Weitere Stellen folgen.
+  Feld für die Beschreibung; ihre Auswahllisten zeigen den Ordner rechts neben dem Namen. Das Eigenschaften-Panel
+  nutzt dieselben Felder, Knöpfe und Kapitel. Weitere Stellen folgen.
 
 ### Behoben
 

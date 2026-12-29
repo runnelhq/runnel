@@ -1,5 +1,5 @@
 import { tileColor, useCatalog, type Schema } from "../../catalog";
-import { blockLabel, blocksOf, useProjectFiles } from "../../files";
+import { folderHint, blocksOf, useProjectFiles } from "../../files";
 import { useState, type ReactNode } from "react";
 import {
   callerFields,
@@ -20,10 +20,12 @@ import type { Action, KeyValue, Problem, TransformSchemas } from "../../workflow
 import { ListField, type ListContext } from "../ListField";
 import type { RunView } from "../../run";
 import { ActionIcon, ExternalIcon } from "../Icons";
-import { Field, inputClass, Section, Segmented } from "./controls";
+import { Field, Section, Segmented } from "./controls";
 import { FieldList, NoFields } from "./FieldList";
 import { splitProblems } from "./fieldModel";
 import type { FieldValue } from "./types";
+import { Button, TextButton } from "../ui/Button";
+import { Select } from "../ui/Select";
 
 /**
  * The pipeline of a mapping or executor, or the workflow of a workflow executor (mockup S56b): a choice of the
@@ -46,31 +48,24 @@ export function BlockPick(props: {
     <Field label={kind === "pipeline" ? "Pipeline" : "Workflow"} fieldKey={`with.${kind}`} required help={props.schema.description} problems={props.problems}>
       {(f) => (
         <div className="flex gap-1.5">
-          <select
+          <Select
             id={f.id}
+            labelledBy={f.labelId}
+            invalid={f.invalid}
             value={name}
-            aria-invalid={f.invalid}
-            onChange={(e) => e.target.value && props.onChange(e.target.value)}
-            className={inputClass(f.invalid, true) + " min-w-0 cursor-pointer font-mono"}
-          >
-            {!name && <option value="">Choose a {kind}</option>}
-            {name && !file && <option value={name}>{name} (not found)</option>}
-            {blocks.map((b) => (
-              <option key={b.path} value={b.name}>
-                {blockLabel(b.name, b.path)}
-              </option>
-            ))}
-          </select>
+            placeholder={`Choose a ${kind}`}
+            options={[...(name && !file ? [{ value: name, label: `${name} (not found)` }] : []), ...blocks.map((b) => ({ value: b.name, label: b.name, hint: folderHint(b.folder) }))]}
+            onChange={(v) => props.onChange(v)}
+            className="min-w-0"
+          />
           {file && (
-            <button
-              type="button"
-              title={`Open ${name} (double-click on the transform)`}
+            <Button
+              icon={<ExternalIcon width={12} height={12} />}
+              tooltip={`Open ${name} (double-click on the transform)`}
               onClick={() => openMapped(file, kind === "pipeline" ? props.from : null)}
-              className="inline-flex h-7.5 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
             >
-              <ExternalIcon width={12} height={12} />
               Open
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -244,20 +239,15 @@ export function InsideMapping(props: { run?: RunView | null; id: string; path?: 
                 <ActionIcon type={t.type} known={!!d} width={13} height={13} />
               </span>
               <span className="min-w-0 flex-1 truncate font-mono">{t.id}</span>
-              {t.status === "failed" && <span className="text-destructive">✖</span>}
+              {t.status === "failed" && <span className="text-status-failed">✖</span>}
               <span className="font-mono text-2xs text-muted-foreground tabular-nums">{countsArrow(t.counts)}</span>
             </div>
           );
         })}
         {file && outer && props.path && (
-          <button
-            type="button"
-            onClick={() => openMappingRun(file, { run: outer, path: props.path!, action: props.id })}
-            className="flex h-7.5 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2.5 text-xs text-primary"
-          >
-            <ExternalIcon width={12} height={12} />
+          <Button kind="link" icon={<ExternalIcon width={12} height={12} />} className="mx-2" onClick={() => openMappingRun(file, { run: outer, path: props.path!, action: props.id })}>
             Open {m.pipeline} with these counts
-          </button>
+          </Button>
         )}
       </div>
     </Section>
@@ -294,18 +284,9 @@ export function CallerParts(props: { path?: string; origin?: MappingOrigin | nul
       {caller && (
         <Section title="Incoming fields" summary={`from ${label(caller)}`}>
           {callers.length > 1 && (
-            <select
-              aria-label="Fields of the caller"
-              value={key(caller)}
-              onChange={(e) => setChosen(e.target.value)}
-              className={inputClass(false, true) + " mx-4 mb-2 w-[calc(100%-2rem)] cursor-pointer font-mono"}
-            >
-              {callers.map((c) => (
-                <option key={key(c)} value={key(c)}>
-                  {label(c)}
-                </option>
-              ))}
-            </select>
+            <div className="mx-4 mb-2">
+              <Select label="Fields of the caller" value={key(caller)} options={callers.map((c) => ({ value: key(c), label: label(c) }))} onChange={setChosen} />
+            </div>
           )}
           {fields ? (
             <div data-testid="caller-fields">
@@ -336,14 +317,9 @@ function CallerRow(props: { caller: MappingCaller }) {
         <ActionIcon type={type} known={!!d} width={13} height={13} />
       </span>
       <span className="min-w-0 flex-1 truncate font-mono">
-        <button
-          type="button"
-          title={`Open ${c.path}`}
-          onClick={() => openStep(c.path, c.transform)}
-          className="cursor-pointer border-0 bg-transparent p-0 font-mono text-xs text-primary underline underline-offset-2"
-        >
+        <TextButton mono tooltip={`Open ${c.path}`} onClick={() => openStep(c.path, c.transform)}>
           {c.name}
-        </button>{" "}
+        </TextButton>{" "}
         › {c.transform}
       </span>
       <span className="text-2xs text-muted-foreground">{isExecutor(type) ? "executor" : "mapping"}</span>

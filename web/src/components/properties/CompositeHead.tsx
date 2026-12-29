@@ -12,10 +12,13 @@ import {
   type CompositeOutput,
 } from "../../workflow";
 import { CompositeIcon } from "../Icons";
-import { Check, Field, inputClass, problemsAt, Section, TextInput } from "./controls";
+import { Check, Field, problemsAt, Section, TextInput } from "./controls";
 import { ChipsField, DescriptionField, EntryList, nextName, TypeField, type EntryListSpec, type EntryRowContext } from "./Entries";
 import { ExpressionField } from "./ExpressionField";
 import type { PropertiesProps } from "./types";
+import { Head } from "../FormHead";
+import { TextButton } from "../ui/Button";
+import { Select } from "../ui/Select";
 
 type NamedField = CompositeField & { name: string };
 type NamedOutput = CompositeOutput & { name: string };
@@ -41,15 +44,13 @@ export function CompositeHead(props: PropertiesProps & { head: CompositeAction; 
   const at = (field: string) => problemsAt(problems, "$", field);
   return (
     <div data-testid="composite-head">
-      <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
-        <span className="grid size-8 shrink-0 place-items-center rounded-md text-tiefe-0" style={{ background: categoryColor[head.category ?? ""] ?? categoryColor.general }}>
-          <CompositeIcon />
-        </span>
-        <div className="min-w-0">
-          <h3 className="m-0 text-base leading-tight font-semibold">Composite action</h3>
-          <div className="truncate font-mono text-2xs text-muted-foreground">{props.plugin?.type ?? `project.${head.name}`}</div>
-        </div>
-      </div>
+      <Head
+        panel
+        icon={<CompositeIcon />}
+        tile={{ background: categoryColor[head.category ?? ""] ?? categoryColor.general, color: "var(--rn-tiefe-0)" }}
+        name="Composite action"
+        kind={props.plugin?.type ?? `project.${head.name}`}
+      />
       <p className="mx-4 mt-0 mb-2 text-xs text-muted-foreground">
         Nothing selected – the head of the block: how workflows see it in the palette, the properties and the help.
       </p>
@@ -71,21 +72,18 @@ export function CompositeHead(props: PropertiesProps & { head: CompositeAction; 
       <div className="grid grid-cols-2">
         <Field label="Category" fieldKey="category" problems={at("category")}>
           {(p) => (
-            <select
+            <Select
               id={p.id}
+              labelledBy={p.labelId}
+              invalid={p.invalid}
               value={head.category ?? ""}
-              aria-invalid={p.invalid}
-              onChange={(e) => onSetWorkflow("category", e.target.value || null)}
-              className={inputClass(p.invalid)}
-            >
-              <option value="">Project</option>
-              {Object.entries(categoryLabel).map(([k, label]) => (
-                <option key={k} value={k}>
-                  {label}
-                </option>
-              ))}
-              {head.category && !(head.category in categoryLabel) && <option value={head.category}>{head.category}</option>}
-            </select>
+              options={[
+                { value: "", label: "Project" },
+                ...Object.entries(categoryLabel).map(([value, label]) => ({ value, label })),
+                ...(head.category && !(head.category in categoryLabel) ? [{ value: head.category, label: head.category }] : []),
+              ]}
+              onChange={(v) => onSetWorkflow("category", v || null)}
+            />
           )}
         </Field>
         <div className="pt-5.5">
@@ -177,14 +175,14 @@ function FieldForm(props: { field: NamedField; row: EntryRowContext }) {
       {(string || f.format) && (
         <Field label="Format" fieldKey={key("format")} keyLabel="format" help="connection: a connection of the project; secret: masked; text: several lines" problems={at("format")}>
           {(p) => (
-            <select id={p.id} value={f.format ?? ""} aria-invalid={p.invalid} onChange={(e) => set("format", e.target.value || null)} className={inputClass(p.invalid)}>
-              <option value="">none</option>
-              {compositeFormats.map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
-              ))}
-            </select>
+            <Select
+              id={p.id}
+              labelledBy={p.labelId}
+              invalid={p.invalid}
+              value={f.format ?? ""}
+              options={[{ value: "", label: "none" }, ...compositeFormats.map((x) => ({ value: x, label: x }))]}
+              onChange={(v) => set("format", v || null)}
+            />
           )}
         </Field>
       )}
@@ -295,13 +293,9 @@ function UsedByList(props: { byFile: Map<string, string[]> | null; failed: boole
           <ul className="m-0 list-none p-0">
             {[...byFile].map(([file, steps]) => (
               <li key={file} className="flex items-baseline gap-2 py-0.5">
-                <button
-                  type="button"
-                  onClick={() => openFile(file)}
-                  className="min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left font-mono text-xs text-primary hover:underline"
-                >
+                <TextButton mono className="min-w-0 truncate text-left" onClick={() => openFile(file)}>
                   {file}
-                </button>
+                </TextButton>
                 <span className="ml-auto shrink-0 font-mono text-2xs text-muted-foreground">{steps.join(", ")}</span>
               </li>
             ))}
