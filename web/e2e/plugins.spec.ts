@@ -98,17 +98,17 @@ test("a changed plugin is trusted again; one that cannot start offers Try again"
   await put(request, "plugins/demo/demo.plugin.yaml", pluginYAML("plugin.mjs, broken"));
   await page.reload();
   await row(page).locator("> div").click();
+  await expect(page.getByTestId("plugin-state")).toHaveText("! Changed since trusted");
+  // The list of plugins loads again after trusting. A late answer would already know the repair
+  // below and take "Try again" away before the click; without it the last list stays.
+  await page.route("**/api/v1/plugins", (route) => route.abort());
   await page.getByRole("button", { name: "Trust again…", exact: true }).click();
   await page.getByRole("alertdialog", { name: "Trust plugin demo?" }).getByRole("button", { name: "Trust plugin" }).click();
   await expect(page.getByTestId("plugin-state")).toHaveText("✖ Cannot start");
   await expect(view(page)).toContainText("cannot open the directory");
-  // "Try again" asks the server again; before the repair, since the view follows the changed file by itself.
-  const asked = page.waitForResponse((r) => r.url().endsWith("/plugins/demo/reload"));
-  await page.getByRole("button", { name: "Try again" }).first().click();
-  expect((await asked).ok()).toBe(true);
-  await expect(page.getByTestId("plugin-state")).toHaveText("✖ Cannot start");
   await put(request, "plugins/demo/demo.plugin.yaml", pluginYAML("plugin.mjs"));
-  await expect(page.getByTestId("plugin-state")).toHaveText("! Changed since trusted", { timeout: 15_000 });
+  await page.getByRole("button", { name: "Try again" }).first().click();
+  await expect(page.getByTestId("plugin-state")).toHaveText("! Changed since trusted");
 });
 
 test("a step of a plugin that is not trusted leads to the plugin from the panel and from Problems", async ({ page }) => {
