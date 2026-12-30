@@ -61,7 +61,7 @@ test("a variable is chosen from the list and shows its connection per environmen
   await openStep(page);
   const choice = field(page).getByRole("combobox");
   await expectChosen(choice, "partner-ftp");
-  expect(await optionsOf(choice)).toContain("${PARTNER} ftps, smb");
+  await expect.poll(() => optionsOf(choice)).toContain("${PARTNER} ftps, smb"); // once the variables are loaded
   await expect(lines(page)).toHaveCount(0);
   await choose(choice, "${PARTNER}");
   await expect(lines(page)).toHaveText([/dev\s*partner-ftp\s*ftps/, /prod\s*partner-smb\s*smb/]);
@@ -73,6 +73,21 @@ test("a variable is chosen from the list and shows its connection per environmen
   await page.getByRole("button", { name: "Canvas", exact: true }).click();
   await lines(page).nth(1).click();
   await expect(page.getByRole("tab", { name: /prod\.environment\.yaml/ })).toHaveAttribute("aria-selected", "true");
+});
+
+test("a connection is not called missing while the connections load", async ({ page }) => {
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/v1/connections", async (route) => {
+    await asked;
+    await route.continue();
+  });
+  await openStep(page);
+  const choice = field(page).getByRole("combobox");
+  await expect(choice).toHaveText("partner-ftp");
+  expect(await optionsOf(choice)).toEqual(["Not set", "partner-ftp", "Variable or expression…"]);
+  answer();
+  await expect.poll(() => optionsOf(choice)).toContain("${PARTNER} ftps, smb");
 });
 
 test("a problem stands at the line of its environment", async ({ page }) => {

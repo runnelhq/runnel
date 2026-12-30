@@ -172,7 +172,8 @@ export function TabMenu(props: {
   x: number;
   y: number;
   onCloseMany: (paths: string[]) => void;
-  onCopyPath: (path: string) => void;
+  /** Missing until the folder of the project is known. */
+  onCopyPath?: (path: string) => void;
   onReveal: (path: string) => void;
   /** Moves the tab to index (mockup E35). */
   onMove: (path: string, index: number) => void;
@@ -212,7 +213,7 @@ export function TabMenu(props: {
       {kindOf(path) !== "runs" && (
         <>
           <MenuLine />
-          {item("Copy path", () => props.onCopyPath(path), { icon: <CopyIcon width={14} height={14} /> })}
+          {item("Copy path", () => props.onCopyPath?.(path), { icon: <CopyIcon width={14} height={14} />, disabled: !props.onCopyPath })}
           {item("Reveal in explorer", () => props.onReveal(path), { icon: <FolderIcon width={14} height={14} /> })}
         </>
       )}

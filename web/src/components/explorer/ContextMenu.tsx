@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { newKinds, projectFile, type Entry, type NewKind } from "../../files";
+import { fullPath, newKinds, projectFile, type Entry, type NewKind } from "../../files";
 import { useLoad } from "../../load";
 import { fetchTemplates } from "../../templates";
 import { CompositeIcon, ConnectionIcon, CopyIcon, FolderIcon, KindIcon, MoveIcon, PencilIcon, PipelineIcon, PlayIcon, ProjectIcon, TemplateIcon, TrashIcon, WorkflowIcon } from "../Icons";
@@ -58,8 +58,7 @@ export function ContextMenu(props: {
           ),
     );
   const copy = (path: string) => {
-    const sep = props.projectDir?.includes("\\") ? "\\" : "/";
-    void navigator.clipboard?.writeText(props.projectDir ? props.projectDir.replace(/[\\/]+$/, "") + sep + path.split("/").join(sep) : path);
+    if (props.projectDir) void navigator.clipboard?.writeText(fullPath(props.projectDir, path));
     props.onClose();
   };
   const sep = (key: string) => <MenuLine key={key} />;
@@ -88,7 +87,7 @@ export function ContextMenu(props: {
       item("Move to…", <MoveIcon />, () => props.onMove(entry)),
       item("Delete folder", <TrashIcon />, () => props.onDelete(entry), { danger: true, disabled: !empty, hint: empty ? undefined : "not empty" }),
       sep("s2"),
-      item("Copy path", <CopyIcon />, () => copy(entry.path)),
+      item("Copy path", <CopyIcon />, () => copy(entry.path), { disabled: !props.projectDir }),
     ];
   } else {
     // project.yaml stays where it is: without it the project is not found (runnel serve).
@@ -98,7 +97,7 @@ export function ContextMenu(props: {
       item("Move to…", <MoveIcon />, () => props.onMove(entry), fixed),
       item("Delete", <TrashIcon />, () => props.onDelete(entry), { danger: true, ...fixed }),
       sep("s1"),
-      item("Copy path", <CopyIcon />, () => copy(entry.path)),
+      item("Copy path", <CopyIcon />, () => copy(entry.path), { disabled: !props.projectDir }),
     ];
   }
   return (

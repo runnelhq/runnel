@@ -78,8 +78,8 @@ export function Badge(props: {
   );
 }
 
-/** "Copy path" as a symbol next to the file name (mockups E7/E8, E48): the full path of the file. */
-export function CopyPath(props: { path: string }) {
+/** "Copy path" as a symbol next to the file name (mockups E7/E8, E48): the full path of the file; null until the folder of the project is known. */
+export function CopyPath({ path }: { path: string | null }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -92,7 +92,8 @@ export function CopyPath(props: { path: string }) {
       framed
       label={copied ? "Copied" : "Copy path"}
       tooltip="Copy the file path"
-      onClick={() => navigator.clipboard.writeText(props.path).then(() => setCopied(true), () => setCopied(false))}
+      disabled={path === null}
+      onClick={() => navigator.clipboard.writeText(path ?? "").then(() => setCopied(true), () => setCopied(false))}
     >
       {copied ? "✔" : <CopyIcon width={14} height={14} />}
     </IconButton>
