@@ -484,6 +484,22 @@
       "group": "Text"
     },
     {
+      "name": "matchRegex",
+      "signature": "matchRegex(text, pattern)",
+      "type": "map",
+      "description": "The first match of a regular expression: match (the whole match), groups (list of the groups) and each named group (?P\u003cname\u003e…) by its name; nil without a match, so read it with ?.",
+      "example": "{{ matchRegex('RE-4711_20261230.pdf', `^RE-(?P\u003cnr\u003e\\d+)`)?.nr }}",
+      "group": "Text"
+    },
+    {
+      "name": "matchAllRegex",
+      "signature": "matchAllRegex(text, pattern)",
+      "type": "list",
+      "description": "All matches of a regular expression, each as with matchRegex; empty without a match, at most 10000",
+      "example": "{{ map(matchAllRegex('RE-1, RE-2', `RE-(\\d+)`), .groups[0]) }}",
+      "group": "Text"
+    },
+    {
       "name": "hasPrefix",
       "signature": "hasPrefix(text, prefix)",
       "type": "bool",

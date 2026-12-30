@@ -121,6 +121,18 @@ test("shows the signature of a function and common date patterns", async ({ page
   expect(await page.locator(".rx-hover").evaluate((el) => getComputedStyle(el.closest(".cm-tooltip-hover")!).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
 });
 
+test("suggests the functions for parts of a text and shows their signature", async ({ page }) => {
+  await open(page);
+  await selectCheck(page);
+  await message(page).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" {{matchR");
+  await expect(suggestions(page).getByRole("option", { name: /matchRegex/ })).toContainText("map");
+  await page.keyboard.type("egex(params.ORDERS, ");
+  await expect(page.locator(".rx-signature")).toContainText("matchRegex(text, pattern) → map");
+  await expect(page.locator(".rx-signature-current")).toHaveText("pattern");
+});
+
 test("marks an unknown name and offers the correction", async ({ page }) => {
   await open(page);
   await selectCheck(page);

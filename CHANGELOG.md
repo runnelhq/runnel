@@ -72,6 +72,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Tabellen in Läufen, State, Problemen, Daten, Tests, Vorschau, Secrets und Plugins haben denselben Kopf und dieselbe Zeilenhöhe;
   eine leere Liste sagt, was fehlt und was man tun kann. Auch Dialoge, Suche, Hilfe, Vorlagen und die Startseite nutzen
   dieselben Knöpfe und Felder; Dateien in der Suche und Variablen in der Referenz klappt man mit der Tastatur auf.
+- **Teile eines Textes lesen:** `matchRegex(text, pattern)` liefert den ersten Treffer eines regulären Ausdrucks mit seinen
+  Gruppen, z. B. die Rechnungsnummer aus einem Dateinamen: `` {{ matchRegex(name, `^RE-(?P<nr>\d+)`)?.nr }} ``.
+  `matchAllRegex` liefert alle Treffer als Liste, höchstens 10.000.
 - **Schnellerer Start bei vielen Dateien im Projektordner:** Ein Lauf liest den Projektordner nur noch einmal, auch wenn er
   andere Workflows und Pipelines aufruft. Bei 10.000 Dateien dauert ein kleiner Lauf rund 8 statt 22 ms. Die Hilfe
   von `file.copy`, `file.move`, `archive.create`, `transfer.download`, `mail.save-attachments` und der

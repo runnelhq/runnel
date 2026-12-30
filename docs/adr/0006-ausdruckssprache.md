@@ -58,7 +58,7 @@ seit R5a nur die dokumentierten, siehe [Nachtrag, Funktionsumfang](#funktionsumf
 | Bereich | Funktionen |
 |---|---|
 | Datum/Zeit | `now()`, `today()`, `addDays(d, n)`, `addHours(d, n)`, `addMonths(d, n)`, `formatDate(d, "yyyy-MM-dd")`, `parseDate(s, "dd.MM.yyyy")`, `dayOfWeek(d)`, `diffDays(a, b)` |
-| Text | `padLeft(s, n, "0")`, `padRight`, `substr(s, start, len)`, `left`, `right`, `normalize` (Umlaute/Leerzeichen), `concat(trenner, a, b, …)` (seit S16e), `replaceRegex(s, muster, neu)` (seit S69) |
+| Text | `padLeft(s, n, "0")`, `padRight`, `substr(s, start, len)`, `left`, `right`, `normalize` (Umlaute/Leerzeichen), `concat(trenner, a, b, …)` (seit S16e), `replaceRegex(s, muster, neu)` (seit S69), `matchRegex(s, muster)`, `matchAllRegex(s, muster)` (seit S157) |
 | Zahlen | `round(x, stellen)`, `decimal(s)`, `formatNumber(x, "#.##0,00")`, `parseNumber(s, "de-DE")` |
 | Listen | `append(liste, liste2, …)` (seit S81): neue Liste mit den Einträgen aller Listen in ihrer Reihenfolge; `nil` zählt als leere Liste, ein anderer Wert ist ein Fehler („append: argument 2 is a map, not a list“); die Einträge zählen wie bei `split` im Budget der Auswertung |
 | Null/Leer | `coalesce(a, b, …)`, `isEmpty(x)` |
@@ -597,3 +597,22 @@ Beispiele und Tests nutzten das nicht (bis auf einen Test, der das alte Verhalte
   setzt, ist ein Fehler an der Zeile, mit Vorschlag. Mit `forEach` hat `output` die Form jeder Schleife (`items`).
 - **Sicherheit:** keine neue Grenze; die Werte sind Ergebnisse wie die anderer Actions und werden im Log und in
   Fehlern maskiert. Zusage nach ADR 0029 (neue Action, neue Wurzel, additiv).
+
+## Nachtrag 2026-12-30 (S157)
+
+Zwei Funktionen lesen Teile eines Textes, additiv zur Zusage nach ADR 0029. Bisher ging das nur auf dem Umweg über
+`replaceRegex` mit `$1` oder mit `core.script`:
+
+- **`matchRegex(text, muster)`** liefert den ersten Treffer als Map: `match` (der ganze Treffer), `groups` (Liste der
+  Gruppen, die erste ist `groups[0]`) und jede benannte Gruppe `(?P<name>…)` unter ihrem Namen. Ohne Treffer ist das
+  Ergebnis `nil`, deshalb liest man es mit `?.`: `` {{ matchRegex(name, `^RE-(?P<nr>\d+)`)?.nr }} ``. Bei einer Gruppe
+  ohne Namen gehört `?.` an beide Stellen: `?.groups?.[0]`.
+- **`matchAllRegex(text, muster)`** liefert alle Treffer als Liste solcher Maps, ohne Treffer eine leere Liste. Bei mehr
+  als 10.000 Treffern ist es ein Fehler, keine gekürzte Liste.
+- **Nicht beteiligte Gruppen** sind `nil`, eine leere Gruppe ist ein leerer Text. Alle Werte sind Text; Zahlen liest
+  man mit `int()` oder `parseNumber()`.
+- **`match` und `groups` als Namen einer Gruppe** sind ein Fehler, sonst verdeckte die Gruppe das feste Feld.
+- **Ohne Text oder Muster (`nil`)** gibt es keinen Treffer, wie beim Operator `matches`.
+- **Muster** wie bei `replaceRegex`: RE2, höchstens 4.096 Zeichen, derselbe Zwischenspeicher, dieselben Meldungen.
+- **Budget:** Je Treffer zählen 320 Bytes und 64 je Gruppe. Es werden nie mehr Treffer gesucht, als das Budget erlaubt;
+  ein Muster mit tausend Gruppen endet so mit der Meldung des Budgets.
