@@ -100,7 +100,7 @@ export function ExplorerDialogs(props: {
         <Dialog
           title={`Delete ${deleting.entry.name}?`}
           icon={<TrashIcon width={15} height={15} />}
-          iconClass="bg-danger-soft text-destructive"
+          iconClass="bg-danger-soft text-status-failed"
           onCancel={() => setDeleting(null)}
           actions={[
             { label: "Cancel", onClick: () => setDeleting(null) },

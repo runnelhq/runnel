@@ -6,11 +6,14 @@ import type { ProjectInfo } from "../api";
 import type { ThemeChoice } from "../theme";
 import { keyHint } from "../shortcuts";
 import { HistoryIcon, KeyboardIcon, MonitorIcon, MoonIcon, SunIcon } from "./Icons";
+import { Button, IconButton } from "./ui/Button";
+import { tip } from "./ui/Tooltip";
+import { Views } from "./ui/Views";
 
-const themes: { value: ThemeChoice; label: string; title: string; Icon: typeof SunIcon }[] = [
+const themes: { value: ThemeChoice; label: string; title?: string; Icon: typeof SunIcon }[] = [
   { value: "system", label: "System", title: "Follow Windows setting", Icon: MonitorIcon },
-  { value: "light", label: "Light", title: "Light", Icon: SunIcon },
-  { value: "dark", label: "Dark", title: "Dark", Icon: MoonIcon },
+  { value: "light", label: "Light", Icon: SunIcon },
+  { value: "dark", label: "Dark", Icon: MoonIcon },
 ];
 
 export function Header(props: {
@@ -42,51 +45,23 @@ export function Header(props: {
         <span className="truncate font-mono text-xs text-muted-foreground">{props.project?.dir}</span>
       </div>
       <div className="flex-1 shrink!" />
-      <button
-        type="button"
-        title="Runs of the project"
-        aria-pressed={props.runsOpen}
-        onClick={props.onRuns}
-        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-accent-foreground"
-      >
-        <HistoryIcon width={14} height={14} />
+      <Button icon={<HistoryIcon width={14} height={14} />} tooltip="Runs of the project" pressed={props.runsOpen} onClick={props.onRuns}>
         Runs
         {props.running > 0 && (
-          <span title={`${props.running} running`} className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-status-running/15 px-1.5 text-[10px] font-semibold text-status-running">
+          <span {...tip(`${props.running} running`)} className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-status-running/15 px-1.5 text-2xs font-semibold text-status-running">
             {props.running}
           </span>
         )}
-      </button>
-      <button
-        type="button"
-        aria-label="Keyboard shortcuts"
-        title={`Keyboard shortcuts (${keyHint("shortcuts")})`}
-        aria-keyshortcuts="Shift+? Control+/"
-        aria-pressed={props.shortcutsOpen}
-        onClick={props.onShortcuts}
-        className="inline-grid size-7 cursor-pointer place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground"
-      >
+      </Button>
+      <IconButton size={30} label="Keyboard shortcuts" keys={keyHint("shortcuts")} aria-keyshortcuts="Shift+? Control+/" pressed={props.shortcutsOpen} onClick={props.onShortcuts}>
         <KeyboardIcon width={17} height={17} />
-      </button>
-      <div
-        role="group"
-        aria-label="Theme"
-        className="inline-flex gap-0.5 rounded-md border border-border bg-muted p-0.5"
-      >
-        {themes.map(({ value, label, title, Icon }) => (
-          <button
-            key={value}
-            type="button"
-            title={title}
-            aria-pressed={props.theme === value}
-            onClick={() => props.onTheme(value)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-0.75 text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
-          >
-            <Icon width={14} height={14} />
-            {label}
-          </button>
-        ))}
-      </div>
+      </IconButton>
+      <Views
+        label="Theme"
+        value={props.theme}
+        options={themes.map(({ value, label, title, Icon }) => ({ value, label, icon: <Icon width={14} height={14} />, tooltip: title }))}
+        onChange={props.onTheme}
+      />
       {props.layout && (
         <>
           <div className="h-6 w-px bg-border" />

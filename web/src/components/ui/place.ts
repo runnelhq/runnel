@@ -29,3 +29,9 @@ export function placeAt(anchor: Box, size: { width: number; height: number }, vi
     maxHeight,
   };
 }
+
+/** The part of a tall element, e.g. the line between two panels, that its tooltip belongs to: at the pointer, not at its far end. */
+export function anchorOf(box: Box, y: number): Box {
+  if (box.height <= 120) return box;
+  return { left: box.left, width: box.width, top: Math.max(box.top, Math.min(y, box.top + box.height)), height: 12 };
+}

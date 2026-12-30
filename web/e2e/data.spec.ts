@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clipboardText } from "./editor";
+import { choose, clipboardText, expectChosen, optionsOf } from "./editor";
 
 // The data of each step after a run (E23b, mockup design/mockups/e23-step-data.html): the tab
 // "Data" with input, output as tree, table and JSON, the path of a value, entries of forEach,
@@ -357,11 +357,11 @@ test("shows the data of the steps inside a composite action", async ({ page, req
   await data(page).getByRole("button", { name: "Open definition" }).click();
   await expect(bar).toContainText("each");
   const pick = bar.getByLabel("Call");
-  await expect(pick).toHaveValue("0");
-  await expect(pick.locator("option")).toHaveText(["1 of 2 – entry 1", "2 of 2 – entry 2"]);
+  await expectChosen(pick, "0");
+  expect(await optionsOf(pick)).toEqual(["1 of 2 entry 1", "2 of 2 entry 2"]);
   await page.getByTestId("data-sign-say").click();
   await expect(page.getByTestId("data-output")).toContainText("hello Bo");
-  await pick.selectOption("1");
+  await choose(pick, "1");
   await expect(page.getByTestId("data-output")).toContainText("hello Cy");
 
   // Close run: the block without the run.

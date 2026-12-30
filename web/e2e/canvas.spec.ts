@@ -77,7 +77,7 @@ test("shows problems at the actions and jumps to the YAML line", async ({ page }
   await page.getByRole("button", { name: "Hide properties" }).click();
   const dialog = page.getByRole("dialog", { name: "Problems of fetch-b" });
   await expect(dialog).toContainText('unknown action type "core.wiat"');
-  await dialog.getByRole("button", { name: "Show in YAML ›" }).click();
+  await dialog.getByRole("button", { name: "Show in YAML" }).click();
 
   // The YAML view (E9) puts the cursor on the line.
   const focused = page.getByTestId("yaml-editor").locator(".cm-activeLine");
@@ -102,7 +102,7 @@ test("keeps the problems of a node inside the canvas", async ({ page }) => {
   const box = (await dialog.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(area.y);
   expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height);
-  await dialog.getByRole("button", { name: "Show in YAML ›" }).click();
+  await dialog.getByRole("button", { name: "Show in YAML" }).click();
   await expect(page.getByTestId("yaml-editor").locator(".cm-activeLine")).toContainText("type: core.wiat");
 });
 

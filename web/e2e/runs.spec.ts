@@ -102,7 +102,7 @@ test("shows new runs without reloading and counts running ones in the header", a
   await expect(rows.nth(0)).toContainText("Running");
   // The header counts all running runs of the project, also those that other tests start
   // on this server at the same time: it shows as many as the API, this run among them.
-  const count = page.getByRole("button", { name: /^Runs/ }).getByTitle(/ running$/);
+  const count = page.getByRole("button", { name: /^Runs/ }).locator('[data-tip$=" running"]');
   await expect
     .poll(async () => {
       const list = await request.get("/api/v1/runs?status=running");

@@ -5,6 +5,8 @@ import { ChevronIcon, ConnectionIcon, FolderIcon, KindIcon, PauseIcon, PlugIcon 
 import type { PluginInfo } from "../../plugins";
 import { statusLook, useTestResult } from "../../tests";
 import { entryInfo, type Editing, type Folders } from "./tree";
+import { IconButton } from "../ui/Button";
+import { rowTip, tip } from "../ui/Tooltip";
 
 /** A file or folder of the tree with its folder open below it (mockup E4). */
 export function Node(props: {
@@ -99,7 +101,7 @@ export function Node(props: {
         ref={row}
         tabIndex={props.tabStop === entry.path ? 0 : -1}
         data-row={entry.path}
-        title={binary ? `${entry.path} – a binary file, not shown in the editor` : entry.unreadable ? `${entry.path} – this folder cannot be read, e.g. without permission` : entry.path}
+        {...rowTip(binary ? `${entry.path} – a binary file, not shown in the editor` : entry.unreadable ? `${entry.path} – this folder cannot be read, e.g. without permission` : entry.path)}
         draggable={!!props.drag && entry.path !== projectFile}
         onDragStart={(e) => props.drag?.onStart(entry, e)}
         onDragEnd={() => props.drag?.onEnd()}
@@ -208,34 +210,32 @@ function RowEnd(props: {
     <span className="ml-auto inline-flex items-center gap-1">
       {typeTag &&
         (entry.kind === "trigger" && props.triggersOff ? (
-          <span className="inline-flex items-center gap-0.75 font-mono text-[10px] text-muted-foreground [&_svg]:stroke-[2.6]" title="Triggers are off in this editor" data-testid="trigger-off-tag">
+          <span className="inline-flex items-center gap-0.75 font-mono text-2xs text-muted-foreground [&_svg]:stroke-[2.6]" {...tip("Triggers are off in this editor")} data-testid="trigger-off-tag">
             <PauseIcon width={8} height={8} />
             {typeTag}
           </span>
         ) : (
-          <span className="font-mono text-[10px] text-muted-foreground">{typeTag}</span>
+          <span className="font-mono text-2xs text-muted-foreground">{typeTag}</span>
         ))}
       {entry.kind === "test" && <TestMark path={entry.path} />}
       {mark && (
-        <span data-testid="explorer-mark" title={mark.title} className="text-[10px] font-semibold text-warning">
+        <span data-testid="explorer-mark" {...tip(mark.title)} className="text-2xs font-semibold text-warning">
           {mark.text}
         </span>
       )}
       {plugin ? <PluginState plugin={plugin} /> : props.count !== undefined && <span className="text-2xs text-muted-foreground">{props.count}</span>}
-      <button
-        type="button"
-        aria-label={`Actions for ${entry.name}`}
-        title="More actions"
+      <IconButton
+        size={20}
+        onMuted
+        label={`Actions for ${entry.name}`}
+        tooltip="More actions"
         // Not a stop of Tab: it is hidden once the row loses the focus. The menu key and Shift+F10 open the menu of a row.
         tabIndex={-1}
         onClick={props.onMenu}
-        className={
-          "grid size-5 cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground hover:text-foreground " +
-          (props.menuOpen ? "visible" : "invisible group-hover:visible group-focus-visible:visible")
-        }
+        className={props.menuOpen ? "visible" : "invisible group-hover:visible group-focus-visible:visible"}
       >
         ⋯
-      </button>
+      </IconButton>
     </span>
   );
 }
@@ -317,7 +317,7 @@ export function NameRow(props: {
           {props.suffix && <span className="min-w-0 truncate text-sm text-muted-foreground">{props.suffix}</span>}
         </span>
       </div>
-      <div className={"mt-0.5 mb-1 text-2xs " + (error ? "text-destructive" : "text-muted-foreground")} style={{ paddingLeft: 46 + props.depth * 18 }}>
+      <div className={"mt-0.5 mb-1 text-2xs " + (error ? "text-status-failed" : "text-muted-foreground")} style={{ paddingLeft: 46 + props.depth * 18 }}>
         {error ? `✖ ${error}` : props.hint(name)}
       </div>
     </li>
@@ -334,8 +334,8 @@ function PluginState({ plugin }: { plugin: PluginInfo }) {
         : ["!", "bg-warning", plugin.state === "changed" ? "Changed since trusted" : "Not trusted"];
   return (
     <>
-      <span className="font-mono text-[10px] text-muted-foreground">{plugin.version}</span>
-      <span title={title} aria-label={title} data-testid={`plugin-state-${plugin.name}`} className={`inline-grid size-4 place-items-center rounded-full text-[9px] font-bold text-background ${tone}`}>
+      <span className="font-mono text-2xs text-muted-foreground">{plugin.version}</span>
+      <span role="img" {...tip(title)} aria-label={title} data-testid={`plugin-state-${plugin.name}`} className={`inline-grid size-4 place-items-center rounded-full text-2xs font-bold text-background ${tone}`}>
         {sign}
       </span>
     </>
@@ -345,12 +345,12 @@ function PluginState({ plugin }: { plugin: PluginInfo }) {
 /** The result of the last run of a test file in this session (mockup E46a): ✔, ✖ or !. */
 function TestMark(props: { path: string }) {
   const { result, running } = useTestResult(props.path);
-  if (running) return <span data-testid="test-mark" title="Running" className="size-2.25 animate-spin rounded-full border-2 border-primary border-r-transparent motion-reduce:animate-none" />;
+  if (running) return <span data-testid="test-mark" {...tip("Running")} className="size-2.25 animate-spin rounded-full border-2 border-primary border-r-transparent motion-reduce:animate-none" />;
   if (!result) return null;
   const look = statusLook[result.status];
-  const color = { success: "text-success", danger: "text-destructive", warning: "text-warning" }[look.tone];
+  const color = { success: "text-success", danger: "text-status-failed", warning: "text-warning" }[look.tone];
   return (
-    <span data-testid="test-mark" data-status={result.status} title={look.label} className={`text-2xs font-bold ${color}`}>
+    <span data-testid="test-mark" data-status={result.status} {...tip(look.label)} className={`text-2xs font-bold ${color}`}>
       {look.symbol}
     </span>
   );

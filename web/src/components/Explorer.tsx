@@ -106,13 +106,13 @@ export function Explorer(props: {
         onReload={props.onReload}
       />
       {props.error && (
-        <p role="alert" className="mx-2 mt-0 mb-1 flex gap-2 rounded-sm bg-danger-soft px-2 py-1 text-2xs text-destructive">
+        <p role="alert" className="mx-2 mt-0 mb-1 flex gap-2 rounded-sm bg-danger-soft px-2 py-1 text-2xs text-status-failed">
           <span>✖</span>
           <span className="min-w-0 break-words">{props.error}</span>
         </p>
       )}
       {problem && (
-        <p role="alert" className="mx-2 mt-0 mb-1 flex gap-2 rounded-sm bg-danger-soft px-2 py-1 text-2xs text-destructive">
+        <p role="alert" className="mx-2 mt-0 mb-1 flex gap-2 rounded-sm bg-danger-soft px-2 py-1 text-2xs text-status-failed">
           <span>✖</span>
           <span className="min-w-0 break-words">{problem}</span>
           <CloseButton size="row" label="Dismiss" className="ml-auto" onClick={() => setProblem(null)} />

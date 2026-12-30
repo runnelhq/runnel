@@ -36,7 +36,7 @@ async function drag(page: Page, l: Locator, dx: number, dy: number) {
 test("the sidebar can be resized within its limits and is remembered", async ({ page }) => {
   await open(page);
   const h = handle(page, "Resize sidebar");
-  await expect(h).toHaveAttribute("title", "Drag to resize · double-click: default");
+  await expect(h).toHaveAttribute("data-tip", "Drag to resize · double-click: default");
   await expect(h).toHaveAttribute("aria-orientation", "vertical");
   await expect(h).toHaveAttribute("aria-valuemin", "200");
   await expect(h).toHaveAttribute("aria-valuemax", "480");

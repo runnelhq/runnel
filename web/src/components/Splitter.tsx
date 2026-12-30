@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { tip } from "./ui/Tooltip";
 
 function readSize(key: string | null): number | null {
   if (!key) return null;
@@ -154,7 +155,7 @@ export function ResizeHandle(props: {
       aria-valuemin={Math.round(props.min)}
       aria-valuemax={Math.round(Math.max(props.min, props.max))}
       tabIndex={0}
-      title="Drag to resize · double-click: default"
+      {...tip("Drag to resize · double-click: default")}
       onPointerDown={onPointerDown}
       onDoubleClick={() => onSize(null)}
       onKeyDown={onKeyDown}

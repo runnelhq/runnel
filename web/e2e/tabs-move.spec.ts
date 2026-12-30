@@ -175,7 +175,7 @@ test("remembered files that no longer exist are left out with a note", async ({ 
   await expect(tab(page, "greet.trigger.yaml")).toHaveAttribute("aria-selected", "true");
   const note = page.getByTestId("reopen-note");
   await expect(note).toContainText("1 tab could not be reopened: file no longer exists");
-  await expect(note).toHaveAttribute("title", "Not reopened: environments/gone.environment.yaml");
+  await expect(note).toHaveAttribute("data-tip", "Not reopened: environments/gone.environment.yaml");
   await note.getByRole("button", { name: "Dismiss" }).click();
   await expect(note).toHaveCount(0);
 });

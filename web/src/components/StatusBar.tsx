@@ -5,6 +5,7 @@ import { formatDuration, type RunView } from "../run";
 import { CloseButton } from "./CloseButton";
 import { InfoIcon, MaximizeIcon, PauseIcon } from "./Icons";
 import { keyHint } from "../shortcuts";
+import { tip } from "./ui/Tooltip";
 
 const states: Record<Connection, { symbol: string; text: string; className: string }> = {
   connecting: { symbol: "…", text: "Connecting", className: "text-muted-foreground" },
@@ -38,7 +39,7 @@ export function StatusBar(props: {
       {props.dragging ? (
         <span data-testid="drag-hint">
           Drop to move the tab ·{" "}
-          <kbd className="rounded-[3px] border border-border bg-background px-1 font-mono text-[10px] text-foreground">Esc</kbd> cancels
+          <kbd className="rounded-[3px] border border-border bg-background px-1 font-mono text-2xs text-foreground">Esc</kbd> cancels
         </span>
       ) : (
         <>
@@ -55,12 +56,12 @@ export function StatusBar(props: {
         <button
           type="button"
           data-testid="maximized-note"
-          title="Show the panels again as they were"
+          {...tip("Show the panels again as they were")}
           onClick={props.onRestore}
           className="inline-flex h-4.5 cursor-pointer items-center gap-1.5 rounded-full border border-border bg-accent px-2 font-[inherit] text-2xs text-accent-foreground"
         >
           <MaximizeIcon width={12} height={12} />
-          Maximized · <kbd className="font-mono text-[10px]">{keyHint("maximize")}</kbd> to restore
+          Maximized · <kbd className="font-mono text-2xs">{keyHint("maximize")}</kbd> to restore
         </button>
       )}
       {props.notReopened && props.notReopened.length > 0 && <ReopenNote paths={props.notReopened} onDismiss={() => props.onDismissNote?.()} />}
@@ -178,7 +179,7 @@ function RunStatus({ run }: { run: RunView }) {
   const t = run.history && !running ? { ...runText[run.status], text: `Showing run ${run.id.slice(0, 12)} · ${run.status}` } : runText[run.status];
   const ms = run.durationMs ?? (running ? Math.max(0, now - run.started) : undefined);
   return (
-    <span data-testid="run-status" className={t.className} title={run.error}>
+    <span data-testid="run-status" className={t.className} {...tip(run.error)}>
       {t.symbol} {t.text}
       {running && run.environment ? ` (${run.environment})` : ""}
       {ms !== undefined ? ` · ${formatDuration(ms)}` : ""}
@@ -196,7 +197,7 @@ function ReopenNote(props: { paths: string[]; onDismiss: () => void }) {
   }, []);
   const n = props.paths.length;
   return (
-    <span aria-live="polite" data-testid="reopen-note" title={`Not reopened: ${props.paths.join(", ")}`} className="inline-flex items-center gap-1.5 text-foreground">
+    <span aria-live="polite" data-testid="reopen-note" {...tip(`Not reopened: ${props.paths.join(", ")}`)} className="inline-flex items-center gap-1.5 text-foreground">
       <InfoIcon width={13} height={13} className="text-muted-foreground" />
       {n === 1 ? "1 tab could not be reopened: file no longer exists" : `${n} tabs could not be reopened: files no longer exist`}
       <CloseButton size="row" label="Dismiss" onClick={props.onDismiss} />
@@ -205,5 +206,5 @@ function ReopenNote(props: { paths: string[]; onDismiss: () => void }) {
 }
 
 function Key(props: { children: ReactNode }) {
-  return <kbd className="rounded-[3px] border border-border bg-background px-1 font-mono text-[10px] text-foreground">{props.children}</kbd>;
+  return <kbd className="rounded-[3px] border border-border bg-background px-1 font-mono text-2xs text-foreground">{props.children}</kbd>;
 }

@@ -5,6 +5,8 @@ import type { MappingOrigin } from "../mapping";
 import { ChevronIcon, CloseIcon, KindIcon } from "./Icons";
 import { OpenFilesList, TabMenu } from "./OpenFiles";
 import { DragGhost, DropMarker, EdgeZone, useTabDrag } from "./TabDrag";
+import { IconButton } from "./ui/Button";
+import { rowTip, tip } from "./ui/Tooltip";
 
 /**
  * Tabs of the open files; the active tab has a line in the primary colour on top. With many
@@ -129,7 +131,7 @@ export function Tabs(props: {
               key={path}
               role="tab"
               aria-selected={active}
-              title={`${path.startsWith(":") ? name : path}${origin ? ` · opened from mapping ${origin.action} of ${tabName(origin.path)}` : ""}${dirty ? " – unsaved changes" : ""} · double-click: maximize`}
+              {...rowTip(`${path.startsWith(":") ? name : path}${origin ? ` · opened from mapping ${origin.action} of ${tabName(origin.path)}` : ""}${dirty ? " – unsaved changes" : ""} · double-click: maximize`)}
               data-dirty={dirty || undefined}
               tabIndex={0}
               onPointerDown={(e) => start(path, e)}
@@ -151,25 +153,26 @@ export function Tabs(props: {
               <KindIcon kind={kindOf(path)} className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">{name}</span>
               {origin && <span className="max-w-24 shrink-0 truncate text-xs text-muted-foreground">↳ {origin.action}</span>}
-              <button
-                type="button"
-                title="Close"
-                aria-label={`Close ${name}`}
+              <IconButton
+                size={20}
+                onMuted
+                label={`Close ${name}`}
+                tooltip="Close"
                 onClick={(e) => {
                   e.stopPropagation();
                   props.onClose(path);
                 }}
-                className="group grid size-4.5 shrink-0 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="group"
               >
                 {dirty ? (
                   <>
-                    <span className="text-[10px] text-foreground group-hover:hidden">●</span>
+                    <span className="text-2xs text-foreground group-hover:hidden">●</span>
                     <CloseIcon width={12} height={12} className="hidden group-hover:block" />
                   </>
                 ) : (
                   <CloseIcon width={12} height={12} />
                 )}
-              </button>
+              </IconButton>
             </div>
           );
         })}
@@ -188,7 +191,7 @@ export function Tabs(props: {
         type="button"
         aria-label={`All open files (${props.paths.length})`}
         aria-expanded={list}
-        title={`All open files (${keyHint("openFiles")})`}
+        {...tip("All open files", keyHint("openFiles"))}
         onClick={() => setList((l) => !l)}
         className={
           "flex shrink-0 cursor-pointer items-center gap-1 border-0 border-l border-border px-2.5 text-xs " +

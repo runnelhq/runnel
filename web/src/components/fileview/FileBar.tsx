@@ -8,6 +8,7 @@ import { CloseButton } from "../CloseButton";
 import { Button, IconButton } from "../ui/Button";
 import { Badge, CopyPath } from "./controls";
 import type { Toast } from "./types";
+import { tip } from "../ui/Tooltip";
 
 const problemList = (v: Validation, severity: "error" | "warning") =>
   v.problems
@@ -39,17 +40,17 @@ export function FileBar(props: {
   const { path, validation, openProblems } = props;
   return (
     <div className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-4">
-      <span className="font-mono text-xs whitespace-nowrap text-muted-foreground" data-testid="crumbs" data-kind={kindLabel[kindOf(path)]} title={path}>
+      <span className="font-mono text-xs whitespace-nowrap text-muted-foreground" data-testid="crumbs" data-kind={kindLabel[kindOf(path)]} {...tip(path)}>
         <b className="font-medium text-foreground">{path.slice(path.lastIndexOf("/") + 1)}</b>
       </span>
       <CopyPath path={props.projectDir ? fullPath(props.projectDir, path) : path} />
       {props.typeName && (
-        <Badge testId="type-name" title={props.readOnly ? "Type for workflows" : "Type for workflows of this project"}>
+        <Badge testId="type-name" tooltip={props.readOnly ? "Type for workflows" : "Type for workflows of this project"}>
           <span className="font-mono">{props.typeName}</span>
         </Badge>
       )}
       {(!props.editsText || props.readOnly) && (
-        <Badge testId="read-only" title={props.readOnly ?? "This file can be changed in your text editor"}>
+        <Badge testId="read-only" tooltip={props.readOnly ?? "This file can be changed in your text editor"}>
           <LockIcon width={12} height={12} />
           Read-only
         </Badge>
@@ -58,7 +59,7 @@ export function FileBar(props: {
         <Badge
           testId="error-count"
           tone="error"
-          title={problemList(validation, "error")}
+          tooltip={problemList(validation, "error")}
           onClick={openProblems}
         >
           ✖ {validation.errors}
@@ -68,14 +69,14 @@ export function FileBar(props: {
         <Badge
           testId="warning-count"
           tone="warning"
-          title={problemList(validation, "warning")}
+          tooltip={problemList(validation, "warning")}
           onClick={openProblems}
         >
           ⚠ {validation.warnings}
         </Badge>
       )}
       {props.variableWarning && props.variableWarning.count > 0 && (
-        <Badge testId="variable-warning" tone="warning" title={props.variableWarning.text}>
+        <Badge testId="variable-warning" tone="warning" tooltip={props.variableWarning.text}>
           ⚠ {props.variableWarning.count}
         </Badge>
       )}
@@ -95,7 +96,7 @@ export function FileBar(props: {
 /** The line below the file bar when a change, a save or a run could not be done. */
 export function EditError(props: { message: string; onDismiss: () => void }) {
   return (
-    <div role="alert" className="flex shrink-0 items-start gap-2 border-b border-border bg-danger-soft px-4 py-1.5 text-xs text-destructive">
+    <div role="alert" className="flex shrink-0 items-start gap-2 border-b border-border bg-danger-soft px-4 py-1.5 text-xs text-status-failed">
       <span>✖</span>
       <span className="min-w-0 break-words">{props.message}</span>
       <CloseButton size="row" label="Dismiss" className="ml-auto" onClick={props.onDismiss} />

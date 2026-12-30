@@ -29,7 +29,7 @@ export function ToastMessage(props: { toast: Toast; onUndo: () => void }) {
       {toast.status && (
         <span
           aria-hidden
-          className={"grid size-4.5 shrink-0 place-items-center rounded-full text-[10px] font-bold text-background " + (toast.status === "ok" ? "bg-status-success" : "bg-status-failed")}
+          className={"grid size-4.5 shrink-0 place-items-center rounded-full text-2xs font-bold text-background " + (toast.status === "ok" ? "bg-status-success" : "bg-status-failed")}
         >
           {toast.status === "ok" ? "✔" : "✖"}
         </span>

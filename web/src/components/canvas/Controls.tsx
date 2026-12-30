@@ -1,6 +1,7 @@
 import { Panel, useReactFlow, useViewport, type ConnectionLineComponentProps } from "@xyflow/react";
 import { FitIcon, MinusIcon, PlusIcon } from "../Icons";
 import { linkPath } from "./paths";
+import { IconButton } from "../ui/Button";
 
 /** Dashed preview of a new link while it is drawn; new links are "On success". */
 export function ConnectionLine({ fromX, fromY, toX, toY }: ConnectionLineComponentProps) {
@@ -24,26 +25,19 @@ export function DataConnectionLine({ fromX, fromY, toX, toY }: ConnectionLineCom
 export function Controls() {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const { zoom } = useViewport();
-  const button =
-    "grid size-7.5 cursor-pointer place-items-center border-0 border-b border-border bg-transparent text-muted-foreground last:border-b-0 hover:bg-muted hover:text-foreground";
+  const look = "rounded-none! not-last:border-b-border!";
   return (
     <Panel position="bottom-left" className="flex items-end gap-2">
       <div className="flex flex-col overflow-hidden rounded-md border border-border bg-card shadow-sm">
-        <button type="button" title="Zoom in" aria-label="Zoom in" className={button} onClick={() => zoomIn()}>
+        <IconButton size={30} label="Zoom in" className={look} onClick={() => zoomIn()}>
           <PlusIcon width={14} height={14} />
-        </button>
-        <button type="button" title="Zoom out" aria-label="Zoom out" className={button} onClick={() => zoomOut()}>
+        </IconButton>
+        <IconButton size={30} label="Zoom out" className={look} onClick={() => zoomOut()}>
           <MinusIcon width={14} height={14} />
-        </button>
-        <button
-          type="button"
-          title="Fit to view"
-          aria-label="Fit to view"
-          className={button}
-          onClick={() => fitView({ padding: 0.15, maxZoom: 1 })}
-        >
+        </IconButton>
+        <IconButton size={30} label="Fit to view" className={look} onClick={() => fitView({ padding: 0.15, maxZoom: 1 })}>
           <FitIcon width={14} height={14} />
-        </button>
+        </IconButton>
       </div>
       <span
         data-testid="zoom"

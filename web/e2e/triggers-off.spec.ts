@@ -15,7 +15,7 @@ test("shows that triggers are off in the form, the explorer and the status bar",
     await expect(tree.getByTestId("trigger-off-tag").first()).toBeVisible({ timeout: 1_000 });
   }).toPass();
   await expect(tree.getByRole("treeitem", { name: "morning.trigger.yaml" }).getByTestId("trigger-off-tag")).toHaveText("cron");
-  await expect(tree.getByRole("treeitem", { name: "morning.trigger.yaml" }).getByTestId("trigger-off-tag")).toHaveAttribute("title", "Triggers are off in this editor");
+  await expect(tree.getByRole("treeitem", { name: "morning.trigger.yaml" }).getByTestId("trigger-off-tag")).toHaveAttribute("data-tip", "Triggers are off in this editor");
 
   // A schedule: the note instead of "Next run …".
   await tree.getByText("morning.trigger.yaml", { exact: true }).click();

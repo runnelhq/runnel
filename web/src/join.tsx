@@ -1,4 +1,5 @@
 import { linkColors } from "./components/LinkKinds";
+import { tip } from "./components/ui/Tooltip";
 
 // The join modes of an action with several incoming links (ADR 0003, addendum K3; mockup
 // design/mockups/e26-join.html): symbol, name and a sentence each, for the chip at the node,
@@ -49,9 +50,9 @@ export function JoinSymbol(props: { mode: string; className?: string }) {
 export function JoinChip(props: { mode: string }) {
   return (
     <span
-      title={isJoinMode(props.mode) ? joinTitle(props.mode) : `join: ${props.mode}`}
+      {...tip(isJoinMode(props.mode) ? joinTitle(props.mode) : `join: ${props.mode}`)}
       data-testid="join"
-      className="inline-flex h-4.5 items-center rounded-sm border border-border bg-card px-1.5 font-mono text-[10px] font-medium whitespace-nowrap text-muted-foreground"
+      className="inline-flex h-4.5 items-center rounded-sm border border-border bg-card px-1.5 font-mono text-2xs font-medium whitespace-nowrap text-muted-foreground"
     >
       <JoinSymbol mode={props.mode} className="mr-1 text-2xs" />
       join: {props.mode}

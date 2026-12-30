@@ -101,11 +101,11 @@ async function yaml(page: Page) {
 test("shows the chip of a join with its symbol only where it differs from the project default", async ({ page }) => {
   await open(page);
   await expect(chip(page, "build-report")).toHaveText("∧✔join: allSucceeded");
-  await expect(chip(page, "build-report")).toHaveAttribute("title", "Join: all succeeded – starts when every incoming link was followed; skipped as soon as one is not");
+  await expect(chip(page, "build-report")).toHaveAttribute("data-tip", "Join: all succeeded – starts when every incoming link was followed; skipped as soon as one is not");
   await expect(chip(page, "audit")).toHaveText("⇉join: each");
-  await expect(chip(page, "audit")).toHaveAttribute("title", "Join: each – runs once for each incoming link that is followed");
+  await expect(chip(page, "audit")).toHaveAttribute("data-tip", "Join: each – runs once for each incoming link that is followed");
   await expect(chip(page, "alert")).toHaveText("∨join: first");
-  await expect(chip(page, "alert")).toHaveAttribute("title", "Join: first – starts on the first incoming link that is followed");
+  await expect(chip(page, "alert")).toHaveAttribute("data-tip", "Join: first – starts on the first incoming link that is followed");
   // notify sets join: all, the default of the project: no chip.
   await expect(chip(page, "notify")).toHaveCount(0);
 
@@ -114,7 +114,7 @@ test("shows the chip of a join with its symbol only where it differs from the pr
   try {
     await open(page);
     await expect(chip(page, "notify")).toHaveText("∧join: all");
-    await expect(chip(page, "notify")).toHaveAttribute("title", "Join: all – starts once every incoming link is decided and at least one was followed");
+    await expect(chip(page, "notify")).toHaveAttribute("data-tip", "Join: all – starts once every incoming link is decided and at least one was followed");
     await expect(chip(page, "build-report")).toHaveCount(0);
     await expect(chip(page, "audit")).toHaveText("⇉join: each");
   } finally {

@@ -8,6 +8,7 @@ import { linkLook } from "./canvas/linkLook";
 import { LinkMenu } from "./canvas/LinkMenu";
 import { OutcomeChip, OutputChip, RowsChip } from "./canvas/LinkSigns";
 import { infoLinkPath, linkPath } from "./canvas/paths";
+import { tip } from "./ui/Tooltip";
 
 export interface LinkEdgeData extends Record<string, unknown> {
   kind: LinkKind;
@@ -77,7 +78,7 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
       />
       <EdgeLabelRenderer>
         <span
-          title={data?.notInRun ? "Not in this run: the link changed since" : title}
+          {...tip(data?.notInRun ? "Not in this run: the link changed since" : title)}
           data-testid={`link-${id}`}
           data-kind={kind}
           role={data?.onOpenMenu ? "button" : undefined}

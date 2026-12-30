@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { keyHint, matches } from "../shortcuts";
 import { requestHelp } from "../help";
 import { categoryLabel, compositeSource, groupLabel, isComposite, paletteDrag, paletteGroup, paletteMime, tileColor, transformCategoryLabel, useCatalog, type Descriptor } from "../catalog";
-import { ActionIcon, ChevronIcon, SearchIcon } from "./Icons";
+import { ActionIcon, ChevronIcon, HelpIcon } from "./Icons";
+import { IconButton } from "./ui/Button";
+import { SearchField } from "./ui/fields";
+import { tip } from "./ui/Tooltip";
 
 /** What the palette needs to know about the open file. */
 export interface PaletteTarget {
@@ -71,24 +74,21 @@ export function Palette(props: { target: PaletteTarget | null }) {
       <div className="flex h-9 shrink-0 items-center pl-4">
         <span className="label-caps">Palette</span>
       </div>
-      <label className="mx-3 mb-2 flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-muted-foreground">
-        <SearchIcon width={14} height={14} />
-        <input
-          ref={search}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              setQuery("");
-              e.currentTarget.blur();
-            }
-          }}
-          placeholder={`Search ${noun}s`}
-          aria-label={`Search ${noun}s`}
-          className="min-w-0 flex-1 border-0 bg-transparent text-foreground outline-none"
-        />
-        <kbd className="rounded-[3px] border border-border px-1 font-mono text-[10px]">/</kbd>
-      </label>
+      <SearchField
+        ref={search}
+        label={`Search ${noun}s`}
+        placeholder={`Search ${noun}s`}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setQuery("");
+            e.currentTarget.blur();
+          }
+        }}
+        end={<kbd className="rounded-sm border border-border px-1 font-mono text-2xs">/</kbd>}
+        className="mx-3 mb-2"
+      />
       <div className="min-h-0 flex-1 overflow-auto pb-2">
         {groups.map(([category, items]) => {
           const open = query.trim() !== "" || !closed.has(category);
@@ -148,7 +148,7 @@ function Item(props: { d: Descriptor; editable: boolean; blocked: boolean; onHel
       draggable={enabled}
       aria-disabled={!enabled}
       data-testid={`palette-${d.type}`}
-      title={blocked ? "The workflow already has a start action" : `${d.label} – ${d.description}\nDrag to the canvas · ? or F1 for help`}
+      {...tip(blocked ? "The workflow already has a start action" : `${d.label} – ${d.description}\nDrag to the canvas · ? or F1 for help`)}
       // F1 on the tile in focus (its "?") opens the help (mockup E15c); the file view leaves it alone.
       onKeyDown={(e) => {
         if (e.key === "F1") {
@@ -177,20 +177,21 @@ function Item(props: { d: Descriptor; editable: boolean; blocked: boolean; onHel
       </span>
       <span className="min-w-0 leading-tight">
         <span className="block truncate">{d.label}</span>
-        <small className="block truncate font-mono text-[10px] text-muted-foreground">{d.type}</small>
+        <small className="block truncate font-mono text-2xs text-muted-foreground">{d.type}</small>
       </span>
       {isComposite(d.type) && <SourceChip d={d} className="ml-auto" />}
       {/* "?" on the tile under the mouse or in focus (mockup E15c), like the buttons of the explorer. */}
-      <button
-        type="button"
+      <IconButton
+        onMuted
         draggable={false}
-        aria-label={`Help for ${d.type}`}
-        title={`Help (${keyHint("help")})`}
+        label={`Help for ${d.type}`}
+        tooltip="Help"
+        keys={keyHint("help")}
         onClick={props.onHelp}
-        className={(isComposite(d.type) ? "" : "ml-auto ") + "grid size-5.5 shrink-0 cursor-pointer place-items-center rounded-md border border-transparent bg-transparent text-xs leading-none font-semibold text-muted-foreground opacity-0 group-hover:opacity-100 hover:border-border hover:bg-accent hover:text-accent-foreground focus-visible:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"}
+        className={(isComposite(d.type) ? "" : "ml-auto ") + "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"}
       >
-        ?
-      </button>
+        <HelpIcon width={15} height={15} />
+      </IconButton>
     </li>
   );
 }
@@ -200,9 +201,9 @@ export function SourceChip(props: { d: Descriptor; className?: string }) {
   const source = compositeSource(props.d);
   return (
     <span
-      title={`Composite action from ${props.d.plugin ? `plugin ${source}` : "the project"}`}
+      {...tip(`Composite action from ${props.d.plugin ? `plugin ${source}` : "the project"}`)}
       className={
-        "inline-flex h-4 shrink-0 items-center rounded-sm border border-border bg-background px-1.25 font-sans text-[10px] font-semibold whitespace-nowrap text-muted-foreground " +
+        "inline-flex h-4 shrink-0 items-center rounded-sm border border-border bg-background px-1.25 font-sans text-2xs font-semibold whitespace-nowrap text-muted-foreground " +
         (props.className ?? "")
       }
     >

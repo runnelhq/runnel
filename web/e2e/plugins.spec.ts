@@ -57,7 +57,7 @@ async function openPlugin(page: Page) {
 
 test("a plugin that is not trusted is shown, trusted after the dialog and untrusted again", async ({ page, request }) => {
   await openPlugin(page);
-  await expect(page.getByTestId("plugin-state-demo")).toHaveAttribute("title", "Not trusted");
+  await expect(page.getByTestId("plugin-state-demo")).toHaveAttribute("data-tip", "Not trusted");
   await expect(page.getByTestId("plugin-state")).toHaveText("! Not trusted");
   await expect(view(page)).toContainText("Not trusted on this computer");
   // Without starting the plugin: what the project uses of it.
@@ -75,11 +75,11 @@ test("a plugin that is not trusted is shown, trusted after the dialog and untrus
   await expect(page.getByTestId("plugin-state")).toHaveText("✔ Trusted");
   await expect(view(page)).toContainText("Trusted on this computer");
   await expect(view(page).getByRole("region", { name: "Types" }).getByRole("row", { name: /demo\.echo/ })).toContainText("Returns its text");
-  await expect(page.getByTestId("plugin-state-demo")).toHaveAttribute("title", "Trusted");
+  await expect(page.getByTestId("plugin-state-demo")).toHaveAttribute("data-tip", "Trusted");
 
   await page.getByRole("button", { name: "Untrust" }).click();
   await expect(page.getByTestId("plugin-state")).toHaveText("! Not trusted");
-  await expect(page.getByTestId("plugin-state-demo")).toHaveAttribute("title", "Not trusted");
+  await expect(page.getByTestId("plugin-state-demo")).toHaveAttribute("data-tip", "Not trusted");
 });
 
 test("a changed plugin is trusted again; one that cannot start offers Try again", async ({ page, request }) => {
@@ -136,7 +136,7 @@ test("the program of a plugin stays in the explorer but does not open", async ({
   const demo = page.getByRole("treeitem", { name: "demo", exact: true });
   await demo.locator("> div svg").first().click();
   await page.getByRole("treeitem", { name: "bin", exact: true }).locator("> div").click();
-  await expect(exe.locator("> div")).toHaveAttribute("title", /a binary file, not shown in the editor/);
+  await expect(exe.locator("> div")).toHaveAttribute("data-tip", /a binary file, not shown in the editor/);
   await exe.locator("> div").click();
   await expect(page.getByRole("tab", { name: /demo\.exe/ })).toHaveCount(0);
 });

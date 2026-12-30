@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes, ReactNode, Ref, TextareaHTMLAttributes } from "react";
-import { CheckIcon } from "../Icons";
+import { CheckIcon, SearchIcon } from "../Icons";
 
 /** 30 px, or 24 px in tables and panels. */
 export type FieldSize = "normal" | "small";
@@ -24,6 +24,22 @@ export function TextField({ size, invalid, code, className, ...rest }: FieldProp
 
 export function TextArea({ size, invalid, code, className, ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...rest} aria-invalid={invalid || undefined} className={fieldClass({ size, invalid, code }) + " resize-y py-1.5" + (className ? " " + className : "")} />;
+}
+
+/** A field to search in a list, with its symbol; end: what stands at the right, e.g. the key that leads here. */
+export function SearchField({ label, end, className, ...rest }: { label: string; end?: ReactNode } & Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { ref?: Ref<HTMLInputElement> }) {
+  return (
+    <label
+      className={
+        "flex h-7.5 shrink-0 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-sm text-muted-foreground hover:border-status-skipped has-[input:focus]:border-ring has-[input:focus]:outline-2 has-[input:focus]:outline-ring/25" +
+        (className ? " " + className : "")
+      }
+    >
+      <SearchIcon width={14} height={14} className="shrink-0" />
+      <input {...rest} aria-label={label} className="min-w-0 flex-1 border-0 bg-transparent p-0 text-foreground outline-none placeholder:text-muted-foreground" />
+      {end}
+    </label>
+  );
 }
 
 /** The box of a checkbox, a setting of the file; its label belongs around or beside it. */

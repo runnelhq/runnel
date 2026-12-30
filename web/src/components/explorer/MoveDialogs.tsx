@@ -3,6 +3,8 @@ import { blockName, createFolder, movedPath, type Entry } from "../../files";
 import { Dialog } from "../Dialog";
 import { FolderIcon, MoveIcon, PlusIcon, ProjectIcon } from "../Icons";
 import { baseName, parentOf, segments, type Moving } from "./tree";
+import { Button } from "../ui/Button";
+import { Checkbox, TextField } from "../ui/fields";
 
 /** "Move to…": choose the folder, a new one can be created there (mockup E12, state "moveto"). */
 export function MoveDialog(props: {
@@ -78,7 +80,7 @@ export function MoveDialog(props: {
         })}
       </div>
       {naming && (
-        <input
+        <TextField
           autoFocus
           aria-label="Name of the new folder"
           placeholder={`New folder in ${selected ? selected + "/" : "the project"}`}
@@ -89,25 +91,23 @@ export function MoveDialog(props: {
               setNaming(false);
             }
           }}
-          className="mb-2 h-7 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground"
+          className="mb-2"
         />
       )}
-      {error && <p className="text-xs text-destructive">✖ {error}</p>}
+      {error && <p className="text-xs text-status-failed">✖ {error}</p>}
       <p className="flex items-center gap-2 text-xs">
-        <button
-          type="button"
+        <Button
+          icon={<PlusIcon width={14} height={14} />}
           onClick={() => {
             setNaming(true);
             setError(null);
           }}
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted"
         >
-          <PlusIcon width={14} height={14} />
           New folder
-        </button>
+        </Button>
         {to !== null &&
           (taken ? (
-            <span className="text-destructive">✖ {to} already exists</span>
+            <span className="text-status-failed">✖ {to} already exists</span>
           ) : (
             <span>
               New path: <code className="font-mono text-foreground">{to}</code>
@@ -163,19 +163,12 @@ export function ReferencesDialog(props: {
           const dirty = props.isDirty(r.file);
           return (
             <li key={i} className="grid grid-cols-[20px_1fr] gap-2 py-1 text-xs text-foreground">
-              <input
-                type="checkbox"
-                aria-label={`Update ${r.file}, ${r.what}`}
-                checked={chosen.has(i)}
-                disabled={dirty}
-                onChange={() => toggle(i)}
-                className="mt-0.5 size-3.5 accent-primary"
-              />
+              <Checkbox aria-label={`Update ${r.file}, ${r.what}`} checked={chosen.has(i)} disabled={dirty} onChange={() => toggle(i)} />
               <span>
                 <code className="font-mono text-2xs">{r.file}</code> – {r.what}
                 {dirty && <span className="text-warning"> · unsaved changes – not changed</span>}
                 <span className="block font-mono text-2xs text-muted-foreground">
-                  {r.field}: <del className="text-destructive">{r.value}</del> <ins className="text-success no-underline">{blockName(movedPath(r.target, from, to))}</ins>
+                  {r.field}: <del className="text-status-failed">{r.value}</del> <ins className="text-success no-underline">{blockName(movedPath(r.target, from, to))}</ins>
                 </span>
               </span>
             </li>

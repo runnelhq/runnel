@@ -109,7 +109,7 @@ test("an environment shows the variables and adds a missing one", async ({ page 
   await expect(vars.getByTestId("variable-TARGET").getByTitle("set in environments/prod.environment.yaml")).toHaveCount(1);
   // The file bar warns, with the places in its tooltip.
   await expect(page.getByTestId("variable-warning")).toHaveText("⚠ 1");
-  await expect(page.getByTestId("variable-warning")).toHaveAttribute("title", /E2E_MISSING is used, but not set for prod \(workflows\/e2e-vars\.workflow\.yaml:9\)/);
+  await expect(page.getByTestId("variable-warning")).toHaveAttribute("data-tip", /E2E_MISSING is used, but not set for prod \(workflows\/e2e-vars\.workflow\.yaml:9\)/);
 
   await row.click();
   await vars.getByRole("button", { name: "Add to prod.environment.yaml" }).click();

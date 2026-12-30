@@ -7,7 +7,8 @@ import { expect, test } from "@playwright/test";
 test("the overview of the shortcuts opens, filters and closes", async ({ page }) => {
   await page.goto("/");
   const header = page.getByRole("button", { name: "Keyboard shortcuts" });
-  await expect(header).toHaveAttribute("title", "Keyboard shortcuts (?)");
+  await expect(header).toHaveAttribute("data-tip", "Keyboard shortcuts");
+  await expect(header).toHaveAttribute("data-tip-keys", "?");
 
   // "?" opens it; the search field has the focus and the count names all shortcuts.
   await page.locator("body").press("?");
@@ -59,7 +60,8 @@ test("on macOS the overview shows the symbols of the Mac", async ({ browser }) =
   const page = await context.newPage();
   await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Keyboard shortcuts" })).toHaveAttribute("title", "Keyboard shortcuts (?)");
+  await expect(page.getByRole("button", { name: "Keyboard shortcuts" })).toHaveAttribute("data-tip", "Keyboard shortcuts");
+  await expect(page.getByRole("button", { name: "Keyboard shortcuts" })).toHaveAttribute("data-tip-keys", "?");
   // The editor has loaded (and listens to keys) once the files are there.
   await expect(page.getByRole("tree", { name: "Project files" })).toContainText("hello.workflow.yaml");
   await page.keyboard.press("Meta+/");
