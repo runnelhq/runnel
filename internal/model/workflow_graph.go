@@ -298,16 +298,22 @@ func (v *graphValidator) suggest(id string) string {
 // Suggest returns " (did you mean …?)" for the most similar of the names, if one is
 // at most two edits away; otherwise "". Used for ids, transforms and field names.
 func Suggest(id string, ids []string) string {
+	best := Closest(id, ids)
+	if best == "" {
+		return ""
+	}
+	return fmt.Sprintf(" (did you mean %q?)", best)
+}
+
+// Closest returns the name in ids that is most similar to id, or "" if none is close.
+func Closest(id string, ids []string) string {
 	best, bestDist := "", 3
 	for _, other := range ids {
 		if d := editDistance(id, other); d < bestDist {
 			best, bestDist = other, d
 		}
 	}
-	if best == "" {
-		return ""
-	}
-	return fmt.Sprintf(" (did you mean %q?)", best)
+	return best
 }
 
 // editDistance is the Levenshtein distance between a and b.

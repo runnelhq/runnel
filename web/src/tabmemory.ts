@@ -1,5 +1,5 @@
 import type { View } from "./components/fileview/types";
-import { runsTab } from "./runs";
+import { isToolTab } from "./runs";
 
 /**
  * Remembered tabs (mockup E35, design/mockups/e35-tabs.html): the open tabs, their order, the
@@ -60,7 +60,7 @@ export function saveTabs(dir: string, tabs: string[], views: TabViews, active: s
  */
 export function restoreTabs(stored: Stored, exists: (path: string) => boolean) {
   const all = stored.tabs.map((t) => t.path);
-  const tabs = all.filter((p) => p === runsTab || exists(p));
+  const tabs = all.filter((p) => isToolTab(p) || exists(p));
   const missing = all.filter((p) => !tabs.includes(p));
   const views: TabViews = Object.fromEntries(stored.tabs.filter((t) => t.view && tabs.includes(t.path)).map((t) => [t.path, t.view!]));
   let active = stored.active && tabs.includes(stored.active) ? stored.active : null;

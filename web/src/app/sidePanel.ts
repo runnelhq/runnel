@@ -24,9 +24,9 @@ const referenceKinds = new Set(["project", "environment", "trigger", "connection
  * keeps its place. Before the remembered tabs are back (active undefined), the panel waits
  * instead of showing the palette of no file. Targets the file reported for another path (the tab before) are not used.
  */
-export function sidePanelOf(active: string | null | undefined, onRuns: boolean, palette: PaletteTarget | null, reference: ReferenceTarget | null): SidePanel {
-  if (active === undefined && !onRuns) return { panel: "pending", palette: null, reference: null };
-  if (!active || onRuns) return { panel: "palette", palette: null, reference: null };
+export function sidePanelOf(active: string | null | undefined, onTool: boolean, palette: PaletteTarget | null, reference: ReferenceTarget | null): SidePanel {
+  if (active === undefined && !onTool) return { panel: "pending", palette: null, reference: null };
+  if (!active || onTool) return { panel: "palette", palette: null, reference: null };
   const kind = kindOf(active);
   if (kind === "workflow" || kind === "pipeline" || kind === "action") {
     const own: PaletteTarget = palette?.path === active ? palette : { path: active, kind: kind === "pipeline" ? "pipeline" : "workflow", editable: false, hasStart: false };

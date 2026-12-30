@@ -1,4 +1,6 @@
 import { pluginFile } from "../../plugins";
+import { loadRunSettings } from "../../run";
+import { RunEnvironment } from "../../state";
 import { TryContext } from "../../tryit";
 import { HelpPanel } from "../HelpPanel";
 import { PropertiesPanel } from "../PropertiesPanel";
@@ -24,7 +26,9 @@ export function FileSide({ fv }: { fv: FileViewParts }) {
   if (!graph || !traits.isGraph || fv.views.view !== "canvas" || !fv.panel) return null;
   return (
     <TryContext.Provider value={fv.runs.trySource}>
-      <Properties fv={fv} />
+      <RunEnvironment.Provider value={loadRunSettings(fv.props.path)?.environment || fv.props.project?.defaultEnvironment || ""}>
+        <Properties fv={fv} />
+      </RunEnvironment.Provider>
     </TryContext.Provider>
   );
 }

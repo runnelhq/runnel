@@ -40,6 +40,9 @@ const tokenClass: Record<TokenKind, string> = {
   number: "rx-number",
 };
 
+/** A suggestion with a warning before its detail (keys of the state, S165). */
+type Option = Completion & { warning?: string };
+
 const kindLetter: Record<string, string> = { param: "P", variable: "V", field: "R", function: "ƒ", root: "C", pattern: "“" };
 
 /** Highlights again after the names of the context changed (record, E33). */
@@ -112,7 +115,7 @@ function contextual(ctx: { current: ExprContext }): Extension {
   const complete = (c: CompletionContext) => {
     const s = suggest(c.state.doc.toString(), c.pos, ctx.current, c.explicit);
     if (!s || s.options.length === 0) return null;
-    const options: Completion[] = s.options.map((o, i) => ({
+    const options: Option[] = s.options.map((o, i) => ({
       label: o.label,
       apply: o.back
         ? (view: EditorView, _c: Completion, from: number, to: number) =>
@@ -121,6 +124,7 @@ function contextual(ctx: { current: ExprContext }): Extension {
       detail: o.detail,
       info: o.info,
       type: o.kind,
+      warning: o.warning,
       boost: -i, // keep the order of the reference
     }));
     return { from: s.from, options, validFor: /^[\w:]*$/ };
@@ -196,7 +200,10 @@ function contextual(ctx: { current: ExprContext }): Extension {
     autocompletion({
       override: [complete],
       icons: false,
-      addToOptions: [{ render: (c) => el("span", "rx-kind", kindLetter[c.type ?? ""] ?? ""), position: 20 }],
+      addToOptions: [
+        { render: (c) => (c.type === "key" ? null : el("span", "rx-kind", kindLetter[c.type ?? ""] ?? "")), position: 20 },
+        { render: (c: Option) => (c.warning ? el("span", "rx-warning", c.warning) : null), position: 75 },
+      ],
       tooltipClass: () => "rx-complete",
     }),
     signature,

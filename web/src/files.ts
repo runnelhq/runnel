@@ -15,7 +15,7 @@ export interface Entry {
 }
 
 /** Kinds of files; documents (.md) and images since E17. */
-export type FileKind = "workflow" | "pipeline" | "project" | "environment" | "trigger" | "connection" | "plugin" | "action" | "test" | "document" | "image" | "binary" | "runs" | "other";
+export type FileKind = "workflow" | "pipeline" | "project" | "environment" | "trigger" | "connection" | "plugin" | "action" | "test" | "document" | "image" | "binary" | "runs" | "state" | "other";
 
 export const fetchTree = () => request<Entry>("/projects/current/tree");
 
@@ -239,6 +239,7 @@ export function blockLabel(name: string, file?: string): string {
 /** Kind of a file by its path, as the server classifies it: building blocks by the ending of the file name (ADR 0032). */
 export function kindOf(path: string): FileKind {
   if (path === ":runs") return "runs"; // the tab with the list of runs (S26e1)
+  if (path === ":state") return "state"; // the tab with the state between runs (S165)
   const block = blockKindOf(path);
   if (block) return block;
   if (path === "project.yaml") return "project";
@@ -263,11 +264,12 @@ export const kindLabel: Record<FileKind, string> = {
   image: "Image",
   binary: "Binary file",
   runs: "Runs",
+  state: "State",
   other: "File",
 };
 
-/** The name of a tab: the file name, "Runs" for the list of runs (S26e1). */
-export const tabName = (path: string) => (path === ":runs" ? "Runs" : path.slice(path.lastIndexOf("/") + 1));
+/** The name of a tab: the file name, "Runs" for the list of runs (S26e1), "State" for the state between runs (S165). */
+export const tabName = (path: string) => (path === ":runs" ? "Runs" : path === ":state" ? "State" : path.slice(path.lastIndexOf("/") + 1));
 
 /** Images the editor shows (as the server's fileKind "image", E17, R8); SVG only as <img>, which runs no scripts. */
 const isImage = (path: string) => /\.(png|jpe?g|gif|webp|svg)$/i.test(path);

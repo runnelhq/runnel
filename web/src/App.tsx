@@ -24,7 +24,8 @@ import { StatusBar } from "./components/StatusBar";
 import { Tabs } from "./components/Tabs";
 import { blockKindOf, fullPath, setProjectFiles } from "./files";
 import type { RunView } from "./run";
-import { runsTab, useRunningCount } from "./runs";
+import { isToolTab, runsTab, stateTab, useRunningCount } from "./runs";
+import { useStateTab } from "./app/useStateTab";
 import { useTriggers } from "./forms";
 import { useTheme } from "./theme";
 import { useShellKeys, useTabMemory, useWindowEvent } from "./app/hooks";
@@ -156,7 +157,8 @@ export function App(props: { openFirst?: string }) {
     [open],
   );
   // Without an open file the palette stays, with the hint to open a workflow or pipeline.
-  const onRuns = active === runsTab;
+  const onTool = isToolTab(active);
+  const stateView = useStateTab(tabs, open);
   // The files of the project, for the links of documents (E17).
   const files = useMemo(() => filesOf(tree), [tree]);
   const allFiles = useMemo(() => [...files].sort(), [files]);
@@ -178,14 +180,14 @@ export function App(props: { openFirst?: string }) {
   // The panel follows the path of the active tab, also while its file loads; until the
   // remembered tabs are back, it keeps a quiet place (E36); without the project or its
   // files they do not come back.
-  const side = sidePanelOf(restored || treeError || projectFailed ? active : undefined, onRuns, paletteTarget, reference);
+  const side = sidePanelOf(restored || treeError || projectFailed ? active : undefined, onTool, paletteTarget, reference);
   const sidePanel = side.panel;
 
   return (
     <SearchContext.Provider value={search}>
     <PanelsContext.Provider value={panels}>
     <div className="grid h-full grid-rows-[48px_1fr_24px]">
-      <Header project={project} theme={theme} onTheme={setTheme} running={running} runsOpen={onRuns} onRuns={() => open(runsTab)} shortcutsOpen={shortcutsOpen} onShortcuts={() => setShortcutsOpen((o) => !o)} layout={<LayoutSwitches panels={panels} active={onRuns ? null : active} />} />
+      <Header project={project} theme={theme} onTheme={setTheme} running={running} runsOpen={active === runsTab} onRuns={() => open(runsTab)} state={stateView.shown ? { open: active === stateTab, onOpen: () => open(stateTab) } : null} shortcutsOpen={shortcutsOpen} onShortcuts={() => setShortcutsOpen((o) => !o)} layout={<LayoutSwitches panels={panels} active={onTool ? null : active} />} />
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       <div className="grid min-h-0" style={{ gridTemplateColumns: `${panels.sidebar ? widths.sidebar.value : 0}px 1fr` }}>
         {/* A hidden sidebar stays mounted: the explorer keeps its open folders. */}
@@ -208,7 +210,7 @@ export function App(props: { openFirst?: string }) {
             <Explorer
               tree={tree}
               error={treeError}
-              selected={onRuns ? null : active}
+              selected={onTool ? null : active}
               onOpen={open}
               search={{ quickOpen, searchOpen: search.open, onQuickOpen: () => setQuickOpen((o) => !o), onSearch: () => (search.open ? search.close() : search.show()) }}
               reveal={reveal}
@@ -293,6 +295,7 @@ export function App(props: { openFirst?: string }) {
                 showStep={showStep}
                 origins={origins}
                 runsRequest={runsRequest}
+                stateRequest={stateView.request}
                 variables={variables}
                 secretsMissing={secretsMissing}
                 secretProblemsOf={secretProblemsOf}
@@ -331,7 +334,7 @@ export function App(props: { openFirst?: string }) {
         version={version}
         summary={active ? summary : null}
         dirty={active !== null && dirty.has(active)}
-        run={active && !onRuns ? run : null}
+        run={active && !onTool ? run : null}
         dragging={dragging}
         notReopened={notReopened}
         onDismissNote={dismissNotReopened}

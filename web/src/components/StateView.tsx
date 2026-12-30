@@ -2,7 +2,8 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useLoad, useReloads } from "../load";
 import { APIError } from "../request";
 import { fetchRun, timeOf } from "../runs";
-import { deleteStateValue, fetchState, fetchStateValue, filterState, saveStateValue, stateId, type StateValue } from "../state";
+import { openStep } from "../mapping";
+import { deleteStateValue, fetchState, fetchStateValue, saveStateValue, settersOf, stateId, stateRows, type StateKey, type StateList, type StateTarget, type StateValue, usageOf } from "../state";
 import { CloseButton } from "./CloseButton";
 import { FilterSelect } from "./FilterSelect";
 import { Button, TextButton } from "./ui/Button";
@@ -10,7 +11,6 @@ import { Empty } from "./ui/Empty";
 import { SearchField, TextArea, TextField } from "./ui/fields";
 import { GroupRow, HeadRow, Row } from "./ui/table";
 import { rowTip, tip } from "./ui/Tooltip";
-import { PencilIcon, WorkflowIcon } from "./Icons";
 
 /** At most this many rows; the search finds the others. */
 const maxRows = 500;
@@ -26,18 +26,32 @@ const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 const updatedLabel = (iso: string) => `${new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${timeOf(iso)}`;
 
 /**
- * The values that workflows keep between runs (mockup S104c2): a list by environment and key, and a panel to change
- * or delete one. The list follows runs that start or end; a change by "runnel state" shows when the window gets the
+ * The values that workflows keep between runs (mockups S104c2 and S165): a list by environment and key with the steps
+ * that use them, also of keys without a value, and a panel to change or delete a value. The list follows runs that start or end; a change by "runnel state" shows when the window gets the
  * focus again.
  */
-export function StateView(props: { active: boolean; switcher: ReactNode; onShowRun: (id: string) => void; onSummary: (text: string | null) => void }) {
-  const { active, onSummary } = props;
-  const changes = useReloads("server", "runs");
-  const [values, setValues] = useState<StateValue[] | null>(null);
+export function StateView(props: {
+  active: boolean;
+  /** A key to select, e.g. of the field of a step; seq changes with every request. */
+  request: (StateTarget & { seq: number }) | null;
+  onShowRun: (id: string) => void;
+  onSummary: (text: string | null) => void;
+}) {
+  const { active, onSummary, request } = props;
+  const changes = useReloads("server", "tree", "saved", "runs");
+  const [list, setList] = useState<StateList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [environment, setEnvironment] = useState<string | null>(null);
+  const [hints, setHints] = useState(false);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<{ environment: string; key: string } | null>(null);
+  const [selected, setSelected] = useState<StateTarget | null>(null);
+  useEffect(() => {
+    if (!request) return;
+    setSelected({ environment: request.environment, key: request.key });
+    setEnvironment(null);
+    setHints(false);
+    setQuery("");
+  }, [request]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
 
   // Not with useLoad: saving and deleting wait for the new list, which stays while another tab is active.
@@ -45,9 +59,9 @@ export function StateView(props: { active: boolean; switcher: ReactNode; onShowR
   const reload = useCallback(async () => {
     const n = ++asked.current;
     try {
-      const list = await fetchState();
+      const answer = await fetchState();
       if (n !== asked.current) return;
-      setValues(list);
+      setList(answer);
       setError(null);
     } catch (err) {
       if (n === asked.current) setError(err instanceof Error ? err.message : String(err));
@@ -61,15 +75,18 @@ export function StateView(props: { active: boolean; switcher: ReactNode; onShowR
     return () => window.removeEventListener("focus", again);
   }, [active, changes, reload]);
 
+  const values = list?.values;
   const count = values?.length;
   useEffect(() => {
     if (active && count !== undefined) onSummary(count === 1 ? "1 value" : `${count} values`);
   }, [active, count, onSummary]);
 
   const environments = useMemo(() => [...new Set((values ?? []).map((v) => v.environment))], [values]);
-  const shown = useMemo(() => filterState(values ?? [], environment, query), [values, environment, query]);
-  const id = selected && stateId(selected);
-  const value = values?.find((v) => stateId(v) === id);
+  const shown = useMemo(() => list && stateRows(list, { environment, hints, text: query }), [list, environment, hints, query]);
+  // A key without a value that has got one since: its first value.
+  const value = selected ? values?.find((v) => v.key === selected.key && (selected.environment === null || v.environment === selected.environment)) : undefined;
+  const id = selected && stateId(value ?? selected);
+  const key = selected && list?.keys.find((k) => k.key === selected.key);
   const setDraft = (draft: Draft | null) =>
     setDrafts((all) => {
       const next = { ...all };
@@ -82,13 +99,13 @@ export function StateView(props: { active: boolean; switcher: ReactNode; onShowR
     <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_320px]" data-testid="state-view">
       <div className="flex min-h-0 min-w-0 flex-col">
         <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-1.5" role="toolbar" aria-label="Filter">
-          {props.switcher}
           <FilterSelect
             label="Environment"
             value={environment === null ? "" : `=${environment}`}
             options={environments.map((e) => [`=${e}`, e || "None"])}
             onChange={(v) => setEnvironment(v ? v.slice(1) : null)}
           />
+          <FilterSelect label="Show" value={hints ? "hints" : ""} all="All keys" options={[["hints", "Keys with hints"]]} onChange={(v) => setHints(v !== "")} />
           <SearchField label="Search keys" className="w-50" placeholder="Search keys" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
           <span className="flex-1" />
           <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" {...tip("Values that a run stores appear without reloading")}>
@@ -102,20 +119,22 @@ export function StateView(props: { active: boolean; switcher: ReactNode; onShowR
             <span className="min-w-0 break-words">Could not load the state: {error}</span>
           </div>
         )}
-        {values?.length === 0 ? <NoValues /> : values && <List values={shown} selected={id} onSelect={setSelected} />}
+        {list && shown && (list.keys.length === 0 ? <NoValues /> : <Keys keys={list.keys} {...shown} selected={id} onSelect={setSelected} />)}
       </div>
-      <section aria-label="Value" className="flex min-h-0 flex-col border-l border-border bg-background">
+      <section aria-label="Key" className="flex min-h-0 flex-col border-l border-border bg-background">
         <div className="flex h-9 shrink-0 items-center border-b border-border px-4">
-          <span className="label-caps">Value</span>
+          <span className="label-caps">Key</span>
           <span className="flex-1" />
-          {selected && <CloseButton size="panel" label="Close the value" tooltip="Close" onClick={() => setSelected(null)} />}
+          {selected && <CloseButton size="panel" label="Close the key" tooltip="Close" onClick={() => setSelected(null)} />}
         </div>
         <div className="min-h-0 flex-1 overflow-auto p-4 text-xs">
           {value ? (
-            <Details key={id} value={value} draft={drafts[id!]} onDraft={setDraft} onChanged={reload} onShowRun={props.onShowRun} />
+            <Details key={id} value={value} usage={key ?? undefined} draft={drafts[id!]} onDraft={setDraft} onChanged={reload} onShowRun={props.onShowRun} />
+          ) : key && selected?.environment === null ? (
+            <OpenKey usage={key} />
           ) : (
             <p className="m-0 text-muted-foreground">
-              {selected && values ? `${selected.key} was deleted.` : "Select a value to change or delete it."}
+              {selected && values ? `${selected.key} was deleted.` : "Select a key to see its value and where it is used."}
             </p>
           )}
         </div>
@@ -125,44 +144,45 @@ export function StateView(props: { active: boolean; switcher: ReactNode; onShowR
 }
 
 const columns = "grid-cols-[minmax(100px,180px)_64px_minmax(100px,1fr)_104px_minmax(80px,190px)] gap-2.5 px-4 whitespace-nowrap";
-const heads = ["Key", "Type", "Value", "Updated", "Set by"];
+const heads = ["Key", "Type", "Value", "Updated", "Used by"];
 
-function List(props: { values: StateValue[]; selected: string | null; onSelect: (v: StateValue) => void }) {
+function Keys(props: { keys: StateKey[]; values: StateValue[]; open: StateKey[]; selected: string | null; onSelect: (v: StateTarget) => void }) {
   const rows = props.values.slice(0, maxRows);
-  const n = props.values.length;
+  const open = props.open.slice(0, maxRows);
+  const usage = useMemo(() => new Map(props.keys.map((k) => [k.key, k])), [props.keys]);
+  const row = (target: StateTarget, cells: { type?: string; value: ReactNode; updated?: string }) => {
+    const id = stateId(target);
+    return (
+      <Row key={id} columns={columns} selected={id === props.selected} onOpen={() => props.onSelect(target)}>
+        <span role="cell" {...rowTip(target.key)} className="truncate font-mono text-2xs">
+          {target.key}
+        </span>
+        <span role="cell" className="text-muted-foreground">
+          {cells.type}
+        </span>
+        <span role="cell" className="truncate font-mono text-2xs">
+          {cells.value}
+        </span>
+        <span role="cell" className="font-mono text-2xs">
+          {cells.updated && updatedLabel(cells.updated)}
+        </span>
+        <span role="cell" className="truncate">
+          <UsedBy usage={usage.get(target.key)} />
+        </span>
+      </Row>
+    );
+  };
   return (
     <div className="min-h-0 flex-1 overflow-auto text-xs" role="table" aria-label="State">
       <HeadRow columns={columns} heads={heads} />
-      {rows.map((v, i) => {
-        const id = stateId(v);
-        const selected = id === props.selected;
-        return [
-          (i === 0 || rows[i - 1].environment !== v.environment) && (
-            <GroupRow key={`env:${v.environment}`}>{envLabel(v.environment)}</GroupRow>
-          ),
-          <Row key={id} columns={columns} selected={selected} onOpen={() => props.onSelect(v)}>
-            <span role="cell" {...rowTip(v.key)} className="truncate font-mono text-2xs">
-              {v.key}
-            </span>
-            <span role="cell" className="text-muted-foreground">
-              {v.type}
-            </span>
-            <span role="cell" className="truncate font-mono text-2xs">
-              {v.text}
-              {v.truncated && "…"}
-            </span>
-            <span role="cell" className="font-mono text-2xs">
-              {updatedLabel(v.updated)}
-            </span>
-            <span role="cell" {...rowTip(v.path)} className="inline-flex min-w-0 items-center gap-1.5">
-              {v.path ? <WorkflowIcon width={14} height={14} className="shrink-0 text-muted-foreground" /> : <PencilIcon width={14} height={14} className="shrink-0 text-muted-foreground" />}
-              <span className="truncate">{v.path ? fileName(v.path) : "by hand"}</span>
-            </span>
-          </Row>,
-        ];
-      })}
+      {rows.map((v, i) => [
+        (i === 0 || rows[i - 1].environment !== v.environment) && <GroupRow key={`env:${v.environment}`}>{envLabel(v.environment)}</GroupRow>,
+        row({ environment: v.environment, key: v.key }, { type: v.type, value: v.truncated ? `${v.text}…` : v.text, updated: v.updated }),
+      ])}
+      {open.length > 0 && <GroupRow>No value yet</GroupRow>}
+      {open.map((k) => row({ environment: null, key: k.key }, { type: k.type, value: <span className="font-sans text-xs text-muted-foreground">not stored yet</span> }))}
       <div className="flex min-h-10 items-center gap-3 px-4 text-muted-foreground">
-        <span>{n === 0 ? "No key matches the filters" : n > maxRows ? `First ${maxRows} of ${n} values; search for a key to see the others` : n === 1 ? "1 value" : `${n} values`}</span>
+        <span>{footer(props.values.length, props.open.length)}</span>
         <span className="flex-1" />
         <span>Runs started in the editor store values only with State: Read and save</span>
       </div>
@@ -170,9 +190,104 @@ function List(props: { values: StateValue[]; selected: string | null; onSelect: 
   );
 }
 
+const number = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+
+function footer(values: number, open: number): string {
+  if (values === 0 && open === 0) return "No key matches the filters";
+  if (values > maxRows || open > maxRows) return `First ${maxRows} of ${number(Math.max(values, open), values >= open ? "value" : "key")}; search for a key to see the others`;
+  return number(values, "value") + (open > 0 ? `, ${number(open, "key")} without a value` : "");
+}
+
+function UsedBy(props: { usage: StateKey | undefined }) {
+  const { warning, text } = usageOf(props.usage);
+  return (
+    <>
+      {warning && <span className="text-warning">{warning}</span>}
+      {warning && text && " · "}
+      {props.usage?.uses.length ? text : <span className="text-muted-foreground">{text}</span>}
+    </>
+  );
+}
+
+const factsLook = "m-0 mb-4 grid grid-cols-[88px_1fr] gap-x-2 gap-y-1.5 [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:break-words [&_dt]:text-muted-foreground";
+
+/** A key that steps name but no run has stored yet. */
+function OpenKey(props: { usage: StateKey }) {
+  const { key, type } = props.usage;
+  return (
+    <div data-testid="state-details">
+      <h2 className="m-0 mb-3 font-mono text-sm font-semibold break-all">{key}</h2>
+      <dl className={factsLook}>
+        {type && (
+          <>
+            <dt>Type</dt>
+            <dd>{type}</dd>
+          </>
+        )}
+        <dt>Value</dt>
+        <dd>not stored yet</dd>
+      </dl>
+      <KeyHint usage={props.usage} />
+      <Uses usage={props.usage} />
+    </div>
+  );
+}
+
+function KeyHint(props: { usage: StateKey | undefined }) {
+  const k = props.usage;
+  if (!k?.hint) return null;
+  return (
+    <div role="note" className="mb-3.5 rounded-md bg-warning-soft px-3 py-2.5">
+      <b className="mb-0.5 block text-warning">⚠ {k.hint === "set-twice" ? settersOf(k).title : "Read, but never set"}</b>
+      {k.hint === "set-twice" ? (
+        "A key belongs to the whole project, so they replace each other's value. Use another key in one of them, unless this is intended."
+      ) : (
+        <>
+          The step always gets its default.
+          {k.suggestion && (
+            <>
+              {" "}
+              Did you mean <span className="font-mono break-all">{k.suggestion}</span>?
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The steps that use the key, those that set it first; a click opens the file with the step selected. */
+function Uses(props: { usage: StateKey | undefined }) {
+  const uses = props.usage?.uses ?? [];
+  return (
+    <div className="mt-5 border-t border-border pt-3" data-testid="state-uses">
+      <h3 className="m-0 mb-2 text-xs font-semibold">
+        Used by <span className="font-normal text-muted-foreground">in all environments</span>
+      </h3>
+      {uses.length === 0 && <p className="m-0 text-muted-foreground">No step of the project uses this key.</p>}
+      <ul className="m-0 grid list-none gap-1.5 p-0">
+        {[...uses.filter((u) => u.set), ...uses.filter((u) => !u.set)].map((u, i) => (
+          <li key={i} className="grid grid-cols-[40px_1fr] gap-x-2">
+            <span className="text-muted-foreground">{u.set ? "Set" : "Read"}</span>
+            <span className="min-w-0">
+              <TextButton className="block max-w-full truncate text-xs" tooltip={u.path} onClick={() => openStep(u.path, u.step)}>
+                {fileName(u.path)}
+              </TextButton>
+              <span className="text-muted-foreground">
+                step {u.step}
+                {u.computed && " · computed key"}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 function Details(props: {
   value: StateValue;
+  usage: StateKey | undefined;
   draft?: Draft;
   onDraft: (draft: Draft | null) => void;
   /** Loads the list again. */
@@ -223,14 +338,14 @@ function Details(props: {
   return (
     <div data-testid="state-details">
       <h2 className="m-0 mb-3 font-mono text-sm font-semibold break-all">{value.key}</h2>
-      <dl className="m-0 mb-4 grid grid-cols-[88px_1fr] gap-x-2 gap-y-1.5 [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:break-words [&_dt]:text-muted-foreground">
+      <dl className={factsLook}>
         <dt>Environment</dt>
         <dd>{value.environment || "none"}</dd>
         <dt>Type</dt>
         <dd>{value.type}</dd>
         <dt>Updated</dt>
         <dd {...tip(value.updated)}>{updatedLabel(value.updated)}</dd>
-        <dt>Set by</dt>
+        <dt>Last set by</dt>
         <dd {...tip(value.path)}>
           {value.path ? fileName(value.path) : "by hand"}
           {value.runId && (
@@ -240,6 +355,7 @@ function Details(props: {
           )}
         </dd>
       </dl>
+      <KeyHint usage={props.usage} />
       {error && (
         <div role="alert" className="mb-3.5 rounded-md bg-danger-soft px-3 py-2.5 break-words text-status-failed">
           ✖ {error}
@@ -298,6 +414,7 @@ function Details(props: {
           </div>
         </>
       )}
+      <Uses usage={props.usage} />
     </div>
   );
 }

@@ -135,3 +135,12 @@ group("describe", () => {
     expect(describe("{{ values.from }}", 0, ctx)).toBeNull();
   });
 });
+
+group("keys of the state", () => {
+  const ctx = { ...exprContext(ref, workflow), keys: [{ name: "orders.changed", text: "set by 1" }, { name: "prices.etag", warning: "⚠ set by 2", text: "read by 1" }] };
+  it("are offered for the whole text, but not beside an expression", () => {
+    expect(suggest("orders.ch", 9, ctx)).toMatchObject({ from: 0, options: [{ apply: "orders.changed", detail: "set by 1" }, { warning: "⚠ set by 2", detail: "· read by 1" }] });
+    expect(suggest("load.{{ row }}", 3, ctx)).toBeNull();
+    expect(suggest("orders", 6, exprContext(ref, workflow))).toBeNull();
+  });
+});

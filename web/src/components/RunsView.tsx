@@ -50,8 +50,6 @@ export function RunsView(props: {
    * whose end started an after trigger (S74d); seq changes with every request.
    */
   request?: { filter: RunFilter; select?: string; seq: number } | null;
-  /** The choice between runs and state at the start of the filter bar (S104c2). */
-  switcher?: React.ReactNode;
 }) {
   const [filter, setFilter] = useState<RunFilter>({});
   const [selected, setSelected] = useState<string | null>(null);
@@ -134,7 +132,6 @@ export function RunsView(props: {
     <div className="grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_320px]" data-testid="runs-view">
       <div className="flex min-h-0 min-w-0 flex-col">
         <div className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-border px-4 py-1.5" role="toolbar" aria-label="Filter">
-          {props.switcher}
           <FilterSelect
             label="Status"
             value={filter.status ?? ""}

@@ -9,6 +9,10 @@ import type { ActionStatus, Counts, LogLine, MappingRun, RunStatus } from "./run
 
 /** The tab with the list of runs; ":" cannot be in the path of a file of the project. */
 export const runsTab = ":runs";
+/** The tab with the state between runs (S165). */
+export const stateTab = ":state";
+/** The tabs that are no files. */
+export const isToolTab = (path: string | null) => path === runsTab || path === stateTab;
 
 /** A run as GET /runs lists it (runs.Run). */
 export interface RunInfo {

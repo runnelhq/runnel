@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { modalOpen } from "../components/returnFocus";
 import type { Entry } from "../files";
-import { runsTab } from "../runs";
+import { isToolTab } from "../runs";
 import { loadRecent, rememberRecent } from "../search";
 import { matches, matchesChord } from "../shortcuts";
 import { loadTabs, restoreTabs, saveTabs, type TabViews } from "../tabmemory";
@@ -93,7 +93,7 @@ export function useTabMemory(m: {
     if (memory) setRecent(loadRecent(memory));
   }, [memory]);
   useEffect(() => {
-    if (memory && active && active !== runsTab) setRecent(rememberRecent(memory, active));
+    if (memory && active && !isToolTab(active)) setRecent(rememberRecent(memory, active));
   }, [memory, active]);
   useEffect(() => {
     if (memory) saveTabs(memory, tabs, views, active);

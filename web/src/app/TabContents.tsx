@@ -4,22 +4,23 @@ import type { ComponentProps } from "react";
 import { ErrorBoundary, FileError, PanelError } from "../components/ErrorBoundary";
 import { FileView } from "../components/FileView";
 import { ImageView } from "../components/ImageView";
-import { RunsTab } from "../components/RunsTab";
+import { RunsView } from "../components/RunsView";
+import { StateView } from "../components/StateView";
 import { kindOf } from "../files";
 import type { ProjectInfo } from "../api";
 import type { CallView } from "../calls";
 import type { ReferenceAction, ReferenceTarget } from "../components/ReferencePanel";
 import type { VariablesInfo } from "../reference";
-import { runsTab } from "../runs";
+import { isToolTab, runsTab, stateTab } from "../runs";
 import type { TabViews } from "../tabmemory";
 import type { Problem } from "../workflow";
 import { variableWarning } from "./tabs";
 
 type FileProps = ComponentProps<typeof FileView>;
-type RunsProps = ComponentProps<typeof RunsTab>;
+type RunsProps = ComponentProps<typeof RunsView>;
 
 /**
- * The contents of the open tabs: the list of runs (S26e1) and a view per file. Every tab stays mounted; the inactive
+ * The contents of the open tabs: the list of runs (S26e1), the state (S165) and a view per file. Every tab stays mounted; the inactive
  * ones are hidden. An error in a file stays in its tab.
  */
 export function TabContents(props: {
@@ -38,6 +39,7 @@ export function TabContents(props: {
   /** Where pipelines were opened from (S56c3). */
   origins: Record<string, MappingOrigin>;
   runsRequest: RunsProps["request"];
+  stateRequest: ComponentProps<typeof StateView>["request"];
   variables: VariablesInfo | null;
   secretsMissing: number;
   secretProblemsOf: Map<string, Problem[]>;
@@ -56,14 +58,13 @@ export function TabContents(props: {
   onView: FileProps["onView"];
 }) {
   const { tabs, active, runFiles, triggers, project, files, views, reloads, request, showRun, showCall, runsRequest, variables, secretsMissing, secretProblemsOf, onDirty, onRegister, onView } = props;
-  const onRuns = active === runsTab;
   return (
     <>
       {tabs.includes(runsTab) && (
-        <div className={onRuns ? "flex min-h-0 flex-1" : "hidden"}>
+        <div className={active === runsTab ? "flex min-h-0 flex-1" : "hidden"}>
           <ErrorBoundary fallback={(error, retry) => <PanelError error={error} onRetry={retry} />}>
-            <RunsTab
-              active={onRuns}
+            <RunsView
+              active={active === runsTab}
               files={runFiles}
               triggers={triggers}
               keepDays={project?.history?.keepDays}
@@ -77,7 +78,14 @@ export function TabContents(props: {
           </ErrorBoundary>
         </div>
       )}
-      {tabs.filter((path) => path !== runsTab).map((path) => (
+      {tabs.includes(stateTab) && (
+        <div className={active === stateTab ? "flex min-h-0 flex-1" : "hidden"}>
+          <ErrorBoundary fallback={(error, retry) => <PanelError error={error} onRetry={retry} />}>
+            <StateView active={active === stateTab} request={props.stateRequest} onSummary={props.onSummary} onShowRun={(id) => props.onRunsOf({}, id)} />
+          </ErrorBoundary>
+        </div>
+      )}
+      {tabs.filter((path) => !isToolTab(path)).map((path) => (
         // An error in a file stays in its tab; the message shows while the tab is active.
         <ErrorBoundary
           key={`${path}#${reloads[path] ?? 0}`}
