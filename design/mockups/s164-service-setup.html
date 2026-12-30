@@ -1,0 +1,145 @@
+<!doctype html>
+<!--
+  Mockup S164 – options that build the command to set up the Windows service (project.yaml,
+  section "Windows service", without a service). Follows S161: the editor only shows the
+  command; nothing here is saved. The fields work, so the command can be tried out.
+
+  - setup: as it opens. Only what differs from the default of "runnel service install" is in
+    the command.
+  - account: an own account, HTTP triggers for the network, more options open.
+  - editor: the editor in the service, with its warning.
+  Builds on S161 and S39 (project.yaml). Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                       (default light)
+    state = setup | account | editor           (default setup)
+    controls = 0                               hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up the Windows service – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; font: 400 var(--rn-text-sm)/1.5 var(--rn-font-sans); color: var(--foreground); background: var(--background); -webkit-font-smoothing: antialiased; }
+  .mono { font-family: var(--rn-font-mono); }
+  svg.i { flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #mock { display: flex; gap: 14px; align-items: center; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--muted); font-size: var(--rn-text-xs); }
+  #mock a { color: var(--primary); }
+
+  .filebar { display: flex; flex: none; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+  .filebar .name { font: 500 var(--rn-text-xs)/1 var(--rn-font-mono); }
+  .seg { display: flex; padding: 2px; border-radius: var(--rn-radius-md); background: var(--muted); font-size: var(--rn-text-xs); }
+  .seg span { padding: 2px 10px; border-radius: var(--rn-radius-sm); color: var(--muted-foreground); }
+  .seg .on { background: var(--background); color: var(--foreground); font-weight: 500; box-shadow: var(--rn-shadow-sm); }
+  .right { display: flex; gap: 8px; margin-left: auto; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; }
+
+  .main { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .main.canvas { background-color: var(--canvas); background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px); background-size: 16px 16px; }
+
+  .status { display: flex; flex: none; align-items: center; gap: 16px; height: 26px; padding: 0 12px; border-top: 1px solid var(--border); background: var(--muted); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .status .ok, .ok { color: var(--success); } .warn { color: var(--warning); }
+  .chip { display: inline-flex; align-items: center; gap: 5px; height: 18px; padding: 0 7px; border: 1px solid var(--border); border-radius: 999px; background: var(--background); font-size: var(--rn-text-2xs); font-weight: 500; color: var(--foreground); white-space: nowrap; }
+  .chip.open { border-color: var(--ring); outline: 2px solid color-mix(in srgb, var(--ring) 25%, transparent); }
+
+  .pop { position: absolute; bottom: 8px; left: 176px; width: 460px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--rn-radius-lg); background: var(--popover); color: var(--popover-foreground); box-shadow: var(--rn-shadow-lg); font-size: var(--rn-text-xs); }
+  .pop h4 { margin: 0 0 8px; font-size: var(--rn-text-sm); font-weight: 600; }
+  .hint { display: flex; gap: 8px; margin: 0 0 12px; padding: 8px 10px; border-radius: var(--rn-radius-md); background: var(--warning-soft); }
+  .hint svg { margin-top: 2px; color: var(--warning); }
+  .svc + .svc { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .svc .title { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; } .svc .title b { font: 600 var(--rn-text-xs)/1.4 var(--rn-font-mono); } .svc .title span { margin-left: auto; }
+  dl { display: grid; grid-template-columns: 88px 1fr; gap: 3px 10px; margin: 0; } dt { color: var(--muted-foreground); } dd { margin: 0; } dd.mono { font-size: var(--rn-text-2xs); line-height: 1.7; }
+  .cmd { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 5px 5px 5px 10px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--muted); font: 400 var(--rn-text-2xs)/1.5 var(--rn-font-mono); } .cmd .lbl { flex: none; font-family: var(--rn-font-sans); color: var(--muted-foreground); }
+  .cmd .copy { display: grid; flex: none; place-items: center; width: 24px; height: 24px; margin-left: auto; border-radius: var(--rn-radius-sm); color: var(--muted-foreground); }
+  .foot, .form p.foot { margin: 8px 0 0; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+
+  .form { width: 640px; padding: 20px 24px; } .form .sec { padding-top: 14px; border-top: 1px solid var(--border); } .form .sec + .sec { margin-top: 18px; }
+  .form h3 { margin: 0 0 8px; font-size: var(--rn-text-sm); font-weight: 600; } .form p { margin: 0; font-size: var(--rn-text-xs); }
+  .muted { color: var(--muted-foreground); }
+  .input { width: 280px; height: 30px; margin-top: 4px; padding: 0 9px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); font-size: var(--rn-text-xs); line-height: 28px; }
+  .row { display: grid; grid-template-columns: 130px 260px 1fr; align-items: start; gap: 4px 12px; margin-top: 10px; font-size: var(--rn-text-xs); }
+  .row > label, .row > .name { padding-top: 6px; font-weight: 500; }
+  .row select, .row input[type=text] { width: 100%; height: 30px; padding: 0 9px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); color: var(--foreground); font: inherit; }
+  .row .help { padding-top: 6px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .row .check { display: flex; gap: 8px; align-items: center; padding-top: 6px; }
+  .more { margin-top: 12px; padding: 0; border: 0; background: none; color: var(--foreground); font: 500 var(--rn-text-xs)/1.5 var(--rn-font-sans); cursor: pointer; }
+  .more span { font-weight: 400; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .cmd code { font: inherit; }
+  .cmds { margin-top: 16px; } .form .hint { margin: 10px 0 0; font-size: var(--rn-text-xs); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="mock"><b>Mockup S164</b>
+  <a data-state="setup">setup</a><a data-state="account">account</a><a data-state="editor">editor</a>
+  <span style="flex:1"></span><a data-theme="light">light</a><a data-theme="dark">dark</a></div>
+<div class="filebar"><span class="name">project.yaml</span><span class="seg"><span class="on">Form</span><span>YAML</span></span><span class="right"><span class="btn">Save</span></span></div>
+<div class="main" style="overflow:auto"><div class="form" style="width:720px"><div class="sec" style="border-top:0;padding-top:0"><h3>Windows service</h3>
+  <p>No Windows service runs this project. <span class="muted">A service runs the triggers without anyone logged in, also after a restart of the computer.</span></p>
+  <div class="row"><label for="env">Environment</label><select id="env"><option value="">None</option><option>dev</option><option selected>prod</option></select><span class="help">Triggers of other environments stay inactive</span></div>
+  <div class="row"><label for="account">Account</label><select id="account"><option value="">LocalService</option><option>NetworkService</option><option value="own">Other account…</option></select><span class="help" id="accountHelp"></span></div>
+  <div class="row" id="userRow"><label for="user">Account name</label><input type="text" id="user" placeholder="CORP\svc-orders"><span class="help">The console asks for the password; it is not entered here</span></div>
+  <div class="row"><label for="start">Start</label><select id="start"><option value="">Automatic, delayed</option><option value="auto">Automatic</option><option value="manual">Manual</option></select><span class="help" id="startHelp"></span></div>
+  <div class="row"><label for="http">HTTP triggers</label><select id="http"><option value="">Only from this computer</option><option value="net">From the network, HTTPS</option><option value="none">Off</option></select><span class="help" id="httpHelp"></span></div>
+  <button class="more" id="more" type="button"></button>
+  <div id="moreBox">
+    <div class="row"><label for="name">Name</label><input type="text" id="name" value="runnel"><span class="help">Another name for each further service</span></div>
+    <div class="row"><label for="port">Port</label><input type="text" id="port" value="7300"><span class="help">For health and metrics on this computer</span></div>
+    <div class="row"><span class="name">Editor</span><label class="check" style="font-weight:400"><input type="checkbox" id="editor">Also serve the editor</label><span class="help">Otherwise edit with runnel serve --no-triggers</span></div>
+    <div class="hint" id="editorHint"></div>
+  </div>
+  <div class="cmds"><div class="cmd"><span class="lbl">Set up</span><code id="install"></code><span class="copy" title="Copy" data-copy></span></div>
+  <div class="cmd"><span class="lbl">Then</span><code id="run"></code><span class="copy" title="Copy" data-copy></span></div></div>
+  <p class="foot">Both need a console opened “as administrator”. This page shows the service as soon as it is there.</p>
+</div></div></div>
+<div class="status"><span class="ok">● Connected</span><span class="mono" style="font-size:var(--rn-text-2xs)">127.0.0.1:7310</span><span>Project · 2 environments</span><span style="margin-left:auto">Runnel v1.2.0</span></div>
+<script>
+  const states = ["setup", "account", "editor"];
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = states.includes(params.get("state")) ? params.get("state") : "setup";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.querySelectorAll("a[data-theme]").forEach((a) => (a.href = `?theme=${a.dataset.theme}&state=${state}`));
+    document.querySelectorAll("a[data-state]").forEach((a) => (a.href = `?theme=${theme}&state=${a.dataset.state}`));
+  }
+  const icon = (d, s = 14) => `<svg class="i" viewBox="0 0 24 24" width="${s}" height="${s}">${d}</svg>`;
+  document.querySelectorAll("[data-copy]").forEach((c) => (c.innerHTML = icon('<path d="M9 9h11v11H9zM5 15H4V4h11v1"/>', 13)));
+  const $ = (id) => document.getElementById(id);
+  $("editorHint").innerHTML = icon('<path d="M12 4l9 16H3zM12 10v4M12 17h.01"/>') + "<span><b>The editor has no login:</b> anyone on this computer could change and start workflows with the rights of the service account.</span>";
+  const help = {
+    account: { "": "Few rights, no password; hardly any network shares", NetworkService: "Reaches shares as the computer, no password", own: "Needs the right “Log on as a service”" },
+    start: { "": "With Windows, shortly after its start", auto: "With Windows", manual: "Only when someone starts it" },
+    http: { "": "Port 7301", net: "Port 7301, self-signed certificate; open the firewall", none: "All other triggers still run" },
+  };
+  let more = state !== "setup";
+  if (state === "account") { $("account").value = "own"; $("user").value = "CORP\\svc-orders"; $("http").value = "net"; $("name").value = "orders"; $("port").value = "7400"; }
+  if (state === "editor") $("editor").checked = true;
+  const update = () => {
+    const v = (id) => $(id).value.trim();
+    for (const id of Object.keys(help)) $(id + "Help").textContent = help[id][v(id)];
+    $("userRow").hidden = v("account") !== "own";
+    $("moreBox").hidden = !more;
+    $("more").innerHTML = (more ? "▾" : "▸") + " More options" + (more ? "" : " <span>name, port, editor</span>");
+    $("editorHint").hidden = !$("editor").checked;
+    const account = v("account") === "own" ? v("user") || "DOMAIN\\user" : v("account");
+    const flags = [
+      v("name") !== "runnel" && `--name ${v("name")}`, v("port") !== "7300" && `--port ${v("port")}`, v("env") && `--environment ${v("env")}`, account && `--account ${account}`,
+      v("start") && `--start ${v("start")}`, { net: "--triggers 0.0.0.0:7301 --triggers-tls auto", none: '--triggers=' }[v("http")], $("editor").checked && "--editor",
+    ].filter(Boolean);
+    $("install").textContent = ["runnel service install", ...flags, "D:\\flows\\orders"].join(" ");
+    $("run").textContent = "runnel service start" + (v("name") !== "runnel" ? ` --name ${v("name")}` : "");
+  };
+  $("more").onclick = () => { more = !more; update(); };
+  document.addEventListener("input", update);
+  update();
+</script>
+</body>
+</html>
