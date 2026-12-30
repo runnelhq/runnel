@@ -107,7 +107,7 @@ func TestMatchRegex(t *testing.T) {
 	for expr, want := range map[string]any{
 		"{{ matchRegex('RE-4711.pdf', `RE-(?P<nr>\\d+)`)?.nr }}":                     "4711",
 		"{{ matchRegex('x.pdf', `RE-(?P<nr>\\d+)`)?.nr }}":                           nil,
-		"{{ matchRegex('x.pdf', `RE-(\\d+)`)?.groups?.[0] ?? 'none' }}":                "none",
+		"{{ matchRegex('x.pdf', `RE-(\\d+)`)?.groups?.[0] ?? 'none' }}":              "none",
 		"{{ matchRegex('x.pdf', 'y') == nil }}":                                      true,
 		"{{ isEmpty(matchRegex('x', 'y')) && isEmpty(matchAllRegex('x', 'y')) }}":    true,
 		"{{ join(map(matchAllRegex('RE-1, RE-2', `RE-(\\d+)`), .groups[0]), '+') }}": "1+2",
