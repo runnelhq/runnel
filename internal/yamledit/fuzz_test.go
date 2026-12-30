@@ -14,6 +14,7 @@ import (
 func FuzzPaste(f *testing.F) {
 	f.Add("transforms:\n  - id: a\n    type: core.dummy\nlinks:\n  - { from: a, to: a }\nlayout:\n  a: { x: 1, y: 2 }\n")
 	f.Add("actions:\n  - id: x\n    type: core.log\n")
+	f.Add("notes:\n  - { x: 1, y: 2, text: a }\n")
 	f.Add("transforms:\n  - { id: a, type: core.switch, with: { cases: [ { to: a } ] } }\n")
 	pipeline := []byte("kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - id: a\n    type: core.dummy\n")
 	action := []byte("kind: Action\napiVersion: runnel/v1\nlabel: A\nactions:\n  - id: x\n    type: core.start\n")

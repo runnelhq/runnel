@@ -3,7 +3,7 @@ package yamledit
 import (
 	"errors"
 	"fmt"
-	"maps"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -25,6 +25,8 @@ type Clip struct {
 	// Steps and Links are the number of copied steps and links.
 	Steps int `json:"steps"`
 	Links int `json:"links"`
+	// Notes is the number of copied notes.
+	Notes int `json:"notes,omitempty"`
 	// Omitted is the number of links to steps that were not copied.
 	Omitted int `json:"omitted"`
 }
@@ -45,6 +47,8 @@ type Pasted struct {
 	// IDs are the pasted steps, with their ids in the file.
 	IDs   []string `json:"ids"`
 	Links int      `json:"links"`
+	// Notes is the number of pasted notes; they are the last ones of the file.
+	Notes int `json:"notes,omitempty"`
 	// Renamed are the ids that were already used (old → new).
 	Renamed map[string]string `json:"renamed,omitempty"`
 	// References is the number of expressions (workflows) or targets (pipelines) that
@@ -60,34 +64,34 @@ const MaxPasteSize = 1 << 20
 const pasteOffset = 40
 
 // CopyWorkflow returns the actions with the given ids, the links between them and their
-// positions as YAML text.
-func CopyWorkflow(name string, data []byte, ids []string) (Clip, error) {
+// positions as YAML text, and the notes with the given indexes (E41).
+func CopyWorkflow(name string, data []byte, ids []string, notes []int) (Clip, error) {
 	d, _, err := workflowDoc(name, []byte(strings.ReplaceAll(string(data), "\r\n", "\n")))
 	if d == nil {
 		return Clip{}, err
 	}
-	return copySteps(d, name, string(data), ids)
+	return copySteps(d, name, string(data), ids, notes)
 }
 
 // CopyAction is CopyWorkflow for the actions inside a composite action.
-func CopyAction(name string, data []byte, ids []string) (Clip, error) {
+func CopyAction(name string, data []byte, ids []string, notes []int) (Clip, error) {
 	d, _, err := actionDoc(name, []byte(strings.ReplaceAll(string(data), "\r\n", "\n")))
 	if d == nil {
 		return Clip{}, err
 	}
-	return copySteps(d, name, string(data), ids)
+	return copySteps(d, name, string(data), ids, notes)
 }
 
 // CopyPipeline is CopyWorkflow for transforms of a pipeline.
-func CopyPipeline(name string, data []byte, ids []string) (Clip, error) {
+func CopyPipeline(name string, data []byte, ids []string, notes []int) (Clip, error) {
 	d, _, err := pipelineDoc(name, []byte(strings.ReplaceAll(string(data), "\r\n", "\n")))
 	if d == nil {
 		return Clip{}, err
 	}
-	return copySteps(d, name, string(data), ids)
+	return copySteps(d, name, string(data), ids, notes)
 }
 
-func copySteps(d *graphDoc, name, text string, ids []string) (Clip, error) {
+func copySteps(d *graphDoc, name, text string, ids []string, notes []int) (Clip, error) {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	top := entries(d.body)
 	chosen := map[string]bool{}
@@ -97,11 +101,16 @@ func copySteps(d *graphDoc, name, text string, ids []string) (Clip, error) {
 		}
 		chosen[id] = true
 	}
-	if len(chosen) == 0 {
+	if len(chosen) == 0 && len(notes) == 0 {
 		return Clip{}, fmt.Errorf("nothing to copy: select one or more %ss", d.noun)
 	}
 
 	var clip Clip
+	noteItems, err := copyNotes(d, notes)
+	if err != nil {
+		return Clip{}, err
+	}
+	clip.Notes = len(noteItems)
 	var steps, links []string
 	items := seqValues(valueOf(top, d.stepsKey))
 	for i := range items {
@@ -137,17 +146,49 @@ func copySteps(d *graphDoc, name, text string, ids []string) (Clip, error) {
 		}
 	}
 
-	out := []string{fmt.Sprintf("# Runnel: %s and %s from %s", count(clip.Steps, d.noun), count(clip.Links, "link"), name),
-		d.stepsKey + ":"}
-	out = append(out, steps...)
+	out := []string{fmt.Sprintf("# Runnel: %s from %s", clip.summary(d.noun), name)}
+	if len(steps) > 0 {
+		out = append(append(out, d.stepsKey+":"), steps...)
+	}
 	if len(links) > 0 {
 		out = append(append(out, "links:"), links...)
 	}
 	if len(layout) > 0 {
 		out = append(append(out, "layout:"), layout...)
 	}
+	if len(noteItems) > 0 {
+		out = append(append(out, "notes:"), itemLines("  ", noteItems)...)
+	}
 	clip.Text = strings.Join(out, "\n") + "\n"
 	return clip, nil
+}
+
+// summary says what was copied, e.g. "2 actions, 1 link and 1 note".
+func (c Clip) summary(noun string) string {
+	steps, links, notes := count(c.Steps, noun), count(c.Links, "link"), count(c.Notes, "note")
+	switch {
+	case c.Notes == 0:
+		return steps + " and " + links
+	case c.Steps == 0:
+		return notes
+	}
+	return steps + ", " + links + " and " + notes
+}
+
+// copyNotes writes the notes with the given indexes.
+func copyNotes(d *graphDoc, notes []int) ([][]string, error) {
+	var out [][]string
+	for _, i := range slices.Compact(slices.Sorted(slices.Values(notes))) {
+		if i < 0 || i >= len(d.notes) {
+			return nil, fmt.Errorf("cannot copy note #%d: it does not exist", i+1)
+		}
+		lines, err := noteLines(noteMap(d.notes[i]))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, lines)
+	}
+	return out, nil
 }
 
 func count(n int, noun string) string {
@@ -213,6 +254,7 @@ type clipSteps struct {
 	steps  []rawStep
 	links  []clipLink
 	layout map[string]model.Point
+	notes  []model.Note
 }
 
 type clipLink struct {
@@ -246,14 +288,19 @@ func readClip(text, stepsKey, into string) (c *clipSteps, err error) {
 	top := entries(body)
 	other := map[string]string{"actions": "transforms", "transforms": "actions"}[stepsKey]
 	items := seqValues(valueOf(top, stepsKey))
-	if len(items) == 0 {
+	c = &clipSteps{layout: map[string]model.Point{}}
+	if n := valueOf(top, "notes"); n != nil {
+		if err := model.DecodeYAMLNode(n, &c.notes); err != nil {
+			return nil, errors.New("the notes of the pasted text cannot be read")
+		}
+	}
+	if len(items) == 0 && (len(c.notes) == 0 || valueOf(top, other) != nil) {
 		if len(seqValues(valueOf(top, other))) > 0 {
 			return nil, fmt.Errorf("%s can't be pasted into a %s", strings.ToUpper(other[:1])+other[1:], into)
 		}
 		return nil, errNoSteps
 	}
 	lines := strings.Split(text, "\n")
-	c = &clipSteps{layout: map[string]model.Point{}}
 	for i, item := range items {
 		es := entries(item)
 		idNode := valueOf(es, "id")
@@ -340,7 +387,7 @@ func pasteEdit(d *graphDoc, p Paste) (*graphEdit, Pasted, error) {
 	for _, id := range d.steps {
 		used[id] = true
 	}
-	res := Pasted{Renamed: map[string]string{}}
+	res := Pasted{IDs: []string{}, Renamed: map[string]string{}}
 	ids := map[string]string{} // id in the clipboard → id in the file
 	for _, s := range c.steps {
 		id := s.ID
@@ -409,34 +456,41 @@ func pasteEdit(d *graphDoc, p Paste) (*graphEdit, Pasted, error) {
 		res.Links++
 	}
 
-	placeSteps(g.Move, p.At, len(res.Renamed) > 0)
+	// Notes have no id that tells whether they are pasted next to the copied ones.
+	placeSteps(g.Move, c.notes, p.At, len(res.Renamed) > 0 || len(c.steps) == 0)
+	for _, n := range c.notes {
+		g.Notes = append(g.Notes, NoteEdit{Op: "add", Fields: noteMap(n)})
+	}
+	res.Notes = len(c.notes)
 	if len(res.Renamed) == 0 {
 		res.Renamed = nil
 	}
 	return g, res, nil
 }
 
-// placeSteps moves the pasted steps to at (their top-left one), or a little away from
-// where they were copied if they were renamed.
-func placeSteps(pos map[string]model.Point, at *model.Point, renamed bool) {
-	if len(pos) == 0 || (at == nil && !renamed) {
+// placeSteps moves the pasted steps and notes to at (the top-left one), or a little away
+// from where they were copied if they are likely next to them.
+func placeSteps(pos map[string]model.Point, notes []model.Note, at *model.Point, away bool) {
+	if len(pos)+len(notes) == 0 || (at == nil && !away) {
 		return
 	}
 	dx, dy := float64(pasteOffset), float64(pasteOffset)
 	if at != nil {
-		minX, minY := 0.0, 0.0
-		for i, id := range slices.Sorted(maps.Keys(pos)) {
-			if p := pos[id]; i == 0 || p.X < minX {
-				minX = p.X
-			}
-			if p := pos[id]; i == 0 || p.Y < minY {
-				minY = p.Y
-			}
+		minX, minY := math.Inf(1), math.Inf(1)
+		for _, p := range pos {
+			minX, minY = min(minX, p.X), min(minY, p.Y)
+		}
+		for _, n := range notes {
+			minX, minY = min(minX, n.X), min(minY, n.Y)
 		}
 		dx, dy = at.X-minX, at.Y-minY
 	}
 	for id, p := range pos {
 		pos[id] = model.Point{X: p.X + dx, Y: p.Y + dy}
+	}
+	for i := range notes {
+		notes[i].X += dx
+		notes[i].Y += dy
 	}
 }
 

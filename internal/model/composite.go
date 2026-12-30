@@ -45,6 +45,7 @@ type CompositeAction struct {
 	Actions  []Action                   `yaml:"actions,omitempty" json:"actions,omitempty"`
 	Links    []Link                     `yaml:"links,omitempty" json:"links,omitempty"`
 	Layout   map[string]Point           `yaml:"layout,omitempty" json:"layout,omitempty"`
+	Notes    []Note                     `yaml:"notes,omitempty" json:"notes,omitempty"`
 
 	FieldNames  []string `yaml:"-" json:"fieldNames,omitempty"`
 	OutputNames []string `yaml:"-" json:"outputNames,omitempty"`
@@ -144,7 +145,7 @@ func (c *CompositeAction) validate() error {
 	c.FieldNames = keys(valueOf(top, "with"))
 	c.OutputNames = keys(valueOf(top, "outputs"))
 	c.Content = &Workflow{Kind: KindWorkflow, APIVersion: APIVersion, Name: c.Name, Description: c.Description,
-		Actions: c.Actions, Links: c.Links, Layout: c.Layout, src: s}
+		Actions: c.Actions, Links: c.Links, Layout: c.Layout, Notes: c.Notes, src: s}
 
 	h := &workflowCheck{s: s, roots: compositeRoots}
 	if strings.TrimSpace(c.Label) == "" {
@@ -170,6 +171,7 @@ func (c *CompositeAction) validate() error {
 	}
 	h.setRefs(h.sets, texts)
 	errs = append(errs, h.errs...)
+	errs = append(errs, checkNotes(s, c.Notes)...)
 	return errs.errOrNil()
 }
 

@@ -301,9 +301,10 @@ Lässt sich die Datei als Workflow lesen (keine Syntaxfehler, falschen Typen ode
 Antwort zusätzlich `workflow` – seit E7a auch bei ungültigen Feldwerten wie `timeout: 5 mins`, damit der Editor die
 Meldung am Feld zeigen kann: das
 geparste Modell mit `name`, `actions` (`id`, `type`, `join`, `with` …), `links` (`from`, `to`, `when`, `loop`,
-`disabled`) und `layout` (Koordinaten je Action-ID in Pixeln, linke obere Ecke). Der Canvas des Editors baut darauf
+`disabled`), `layout` (Koordinaten je Action-ID in Pixeln, linke obere Ecke) und `notes` (Notizen: `x`, `y`, `text`,
+optional `width`, `height`, `style`; E41a). Der Canvas des Editors baut darauf
 auf; der Editor braucht so keinen eigenen YAML-Parser. Für Pipelines heißt das Feld `pipeline`: `name`, `transforms`
-(`id`, `type`, `with`, `copies`, `distribution`, `maxErrors` als Text wie in der Datei), `links` (`from`, `to`, `type`), `settings` und `layout` (je Transform-ID).
+(`id`, `type`, `with`, `copies`, `distribution`, `maxErrors` als Text wie in der Datei), `links` (`from`, `to`, `type`), `settings`, `layout` (je Transform-ID) und `notes`.
 
 Seit S25a2 enthält die Antwort für Pipelines außerdem `schemas`: die abgeleiteten Felder (ADR 0007) je Transform-ID –
 `input` (Felder der eingehenden Datensätze, zusammengeführt; fehlt bei Transforms ohne eingehende Links), `output`
@@ -714,8 +715,9 @@ POST /api/v1/workflows/edit
 | `setWorkflow` | ändert ein Feld des Workflows selbst (`[{"field": "description", "value": "…"}]`): `description`, `settings.timeout`, `settings.maxConcurrentRuns`, `settings.onError`; `null` entfernt es. `name` gibt es seit ADR 0032 nicht mehr (der Name ist der Dateiname). Eine fehlende Description kommt hinter `apiVersion:`, fehlende Settings vor `actions:` |
 | `set` | ändert ein Feld einer Action (`[{"id": "combine", "field": "with.message", "value": "Done"}]`); erlaubt sind `description`, `timeout`, `continueOnError`, `join`, `joinTimeout`, `retry.attempts`, `retry.backoff`, `retry.strategy`, `forEach`, `parallel`, `continueOnEntryError` (seit E7c als `stopOnError`, seit R5a mit umgekehrter Bedeutung) und `with.<name>`. Werte: Text, Zahl oder `true`/`false`; `null` entfernt das Feld (mit dem letzten Eintrag auch `with:` bzw. `retry:`). Mehrzeilige Texte werden als `\|`-Block geschrieben, Texte, die YAML anders lesen würde (`true`, `1`, `a: b`), in Anführungszeichen; ein Kommentar am Zeilenende bleibt erhalten. Höchstens ein Feld je Action und Anfrage. Statt `value` setzt `map` ein Feld der Konfiguration auf eine Zuordnung von Texten (`{"id": "call", "field": "with.params", "value": null, "map": [{"key": "FILE", "value": "{{ row }}"}]}`); Schlüssel, die schon in der Datei stehen, behalten ihre Reihenfolge |
 | `entries` | ändert einen Parameter oder Output (E7c), höchstens einen je Anfrage, adressiert über den Index: `{"list": "parameters", "op": "set", "index": 0, "field": "default", "value": "5s"}`. `op`: `add` (mit `name`, am Ende; ein Output bekommt `value: ""`), `set`, `delete` (der letzte Eintrag entfernt die ganze Liste), `move` (mit `by`: −1 oder 1). Felder: `name`, `description`, `type`, `default`, `required` (`true`/`false`), `enum` (Liste von Texten) bei Parametern, `name`, `description`, `type`, `value` bei Outputs; `null` oder ein leerer Text entfernen das Feld. Ein Eintrag im Block-Stil wird zeilengenau geändert, ein einzeiliger (`- { name: … }`) neu geschrieben, mit seinem Kommentar. Fehlende Listen entstehen an ihrer Stelle im Format (vor `outputs`, `settings`, `actions` …) |
+| `notes` | ändert Notizen auf dem Canvas (E41a), auch zusammen mit `move` und `delete`: `[{"op": "set", "index": 0, "fields": {"x": 48, "width": null}}]`. `op`: `add` (am Ende), `set`, `delete`; `index` zählt in der Liste vor der Anfrage, jede Notiz höchstens einmal. Felder: `x`, `y`, `width`, `height` (Zahlen), `style` (`info`, `warning`), `text`; `null` entfernt `width`, `height` oder `style`. Eine Notiz in geschweiften Klammern wird neu geschrieben; mit der letzten Notiz entfällt `notes:` |
 
-Fehlende Listen (`actions:`, `links:`, `layout:`) werden angelegt. Listen im Flow-Stil (`actions: [ … ]`) mit Einträgen
+Fehlende Listen (`actions:`, `links:`, `layout:`, `notes:`) werden angelegt. Listen im Flow-Stil (`actions: [ … ]`) mit Einträgen
 lassen sich nicht ergänzen; die Fehlermeldung sagt, was im Text zu ändern ist. Geänderte Links schreibt der
 Server neu (einzeilige Links bleiben einzeilig, mit ihrem Kommentar).
 
@@ -738,7 +740,7 @@ POST /api/v1/pipelines/edit
 
 | Feld | Unterschied zu `/workflows/edit` |
 |---|---|
-| `move`, `delete`, `add`, `rename`, `deleteLinks` | wie dort, für Transforms (`transforms:`); `rename` ändert zusätzlich die Felder anderer Transforms, die den Transform nennen (Format `runnel-target` im Schema des Typs, z. B. `to` und `default` von `core.switch`, `else` von `core.filter`, auch bei Plugins) |
+| `move`, `delete`, `add`, `rename`, `deleteLinks`, `notes` | wie dort, für Transforms (`transforms:`); `rename` ändert zusätzlich die Felder anderer Transforms, die den Transform nennen (Format `runnel-target` im Schema des Typs, z. B. `to` und `default` von `core.switch`, `else` von `core.filter`, auch bei Plugins) |
 | `addLinks` | `from`, `to`, optional `type: error` (`data` ist der Standard und wird nicht geschrieben) |
 | `updateLinks` | ändert den Typ: `[{"index": 1, "type": "error"}]`; `data` entfernt `type:` |
 | `set` | `copies`, `distribution`, `maxErrors` (S17e) und `with.<name>` eines Transforms; zusätzlich setzt `list` ein Feld der Konfiguration auf eine Liste von Zuordnungen, je eine Zeile im Flow-Stil (S46): `{"id": "read", "field": "with.fields", "value": null, "list": [[{"key": "name", "value": "kdnr"}, {"key": "type", "value": "int"}]]}` → `- { name: kdnr, type: int }`; Texte mit `,` `[` `]` `{` `}` in Anführungszeichen; Werte in `list` dürfen auch Zahlen und `true`/`false` sein (E14a, z. B. `- { name: total, descending: true }`). `texts` setzt eine Liste von Texten, geschrieben als `[a, b]` (E14a, z. B. `groupBy`). Eine vorhandene Liste wird ersetzt, ohne `list`, `texts` und `value` entfernt |
@@ -775,7 +777,8 @@ POST /api/v1/copy
 ```
 
 `omitted` zählt die Links zu Schritten, die nicht kopiert wurden; sie fehlen im Text. Kommentare vor einem Eintrag und
-Leerzeilen danach gehören nicht dazu. Eingefügt wird mit `paste` an `/workflows/edit`, `/actions/edit` bzw.
+Leerzeilen danach gehören nicht dazu. `notes` (Nummern in der Liste, ab 0) nimmt Notizen mit, auch ohne Schritte; die
+Antwort zählt sie in `notes`, und `pasted.notes` sagt, wie viele am Ende der Liste angefügt wurden (E41a). Eingefügt wird mit `paste` an `/workflows/edit`, `/actions/edit` bzw.
 `/pipelines/edit`, allein (nicht zusammen mit anderen Änderungen):
 
 ```json
@@ -824,7 +827,7 @@ POST /api/v1/extract
 
 - **Anfrage:** `content` ist der Text im Editor (auch ungespeichert), `file` die neue Datei; ihr Name ist der des
   Bausteins (`name` darf fehlen, sonst muss er passen). `step` ist die ID des neuen Schritts (Standard: der Name),
-  `description` kommt in den Kopf. `fields` und `outputs` benennen bzw. typisieren die gefundenen Werte über ihren
+  `description` kommt in den Kopf. `notes` (Nummern in der Liste, ab 0) verschiebt Notizen mit (E41a). `fields` und `outputs` benennen bzw. typisieren die gefundenen Werte über ihren
   `key`.
 - **Typen:** aus den Parametern des Workflows, den Outputs der Actions im Katalog (ein Teil, den der Katalog nur über
   seine Einträge kennt, z. B. `output[].path`, ist eine Liste), sonst aus dem Schema des Felds, das den Wert empfängt;

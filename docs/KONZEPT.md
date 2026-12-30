@@ -504,11 +504,22 @@ layout:                 # Pixel, linke obere Ecke des Knotens (Karte 176 × 52 p
   archive:      { x: 760, y: 120 }
   notify-error: { x: 520, y: 280 }
   abort:        { x: 760, y: 280 }
+
+notes:                  # Notizen auf dem Canvas, ohne Wirkung auf den Lauf (E41)
+  - x: 520
+    y: 376
+    width: 320          # ohne Angabe 240; height ohne Angabe nach dem Text
+    style: warning      # info oder warning; ohne Angabe schlicht
+    text: |
+      **Notify-error** schreibt an den Bereitschaftsdienst.
 ```
 
 Regeln des Workflow-Formats (umgesetzt in `internal/model`):
 
 - Pflichtfelder: `kind: Workflow`, `apiVersion: runnel/v1`, `name`; je Action `id` und `type`; je Link `from` und `to`.
+- Notizen (`notes`, seit E41a, auch in Pipelines und zusammengesetzten Actions): je Eintrag `x`, `y` und `text`
+  (Markdown ohne HTML, Links auf Dateien ab dem Projektordner), optional `width`, `height` (40–4.000 Pixel) und
+  `style` (`info`, `warning`). Höchstens 100 je Datei und 4.000 Zeichen je Text. Sie erklären nur: Ausdrücke und `${…}` darin wertet Runnel nicht aus.
 - Action-IDs: Buchstaben, Ziffern, `-` und `_`, beginnend mit einem Buchstaben. Action-Typen: `<namespace>.<name>`, z. B. `file.copy`.
 - Parameternamen: Buchstaben, Ziffern und `_`, nicht mit einer Ziffer beginnend (für `${NAME}`).
 - Parameter und Outputs können einen Typ haben, dieselben wie Felder in Pipelines (`type`: `string` – Standard –, `int`,
@@ -617,7 +628,7 @@ Regeln des Pipeline-Formats (umgesetzt in `internal/model`, Stand S12; das Beisp
   auch als Text oder `${…}`; ohne Fehler-Link wirkungslos, `runnel validate` warnt). `settings:` der Pipeline:
   `batchSize` (Standard 500), `bufferSize` (Datensätze je Link, Standard 10.000, mindestens `batchSize`), `strict`
   (ADR 0007) und `maxErrors` (Grenze über alle Transforms zusammen, S17d). `layout` (Koordinaten je Transform-ID für den Editor) gibt es
-  seit S25a1a; `disabled` ist noch ein unbekanntes Feld.
+  seit S25a1a, `notes` (Notizen auf dem Canvas, wie im Workflow) seit E41a; `disabled` ist noch ein unbekanntes Feld.
 - `runnel validate` prüft `*.pipeline.yaml` mit; `runnel run` führt Pipelines aus und zeigt am Ende je Transform, wie viele
   Records er gelesen und geschrieben hat (seit S13b).
 

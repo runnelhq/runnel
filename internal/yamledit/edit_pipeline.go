@@ -22,6 +22,8 @@ type PipelineEdit struct {
 	SetPipeline []WorkflowField `json:"setPipeline,omitempty"`
 	// Entries changes a parameter (E7c); at most one.
 	Entries []EntryEdit `json:"entries,omitempty"`
+	// Notes changes the notes on the canvas (E41).
+	Notes []NoteEdit `json:"notes,omitempty"`
 	// Targets returns the fields of a transform type that name other transforms (format
 	// runnel-target, e.g. [else] and [cases * to] of core.switch): Rename changes them
 	// too. Set by the server from the registry; nil: none.
@@ -49,7 +51,7 @@ func EditPipeline(name string, data []byte, edit PipelineEdit) ([]byte, error) {
 			return nil, nil, err
 		}
 		g := &graphEdit{Move: edit.Move, Delete: edit.Delete, Add: edit.Add, Rename: edit.Rename,
-			DeleteLinks: edit.DeleteLinks, Set: edit.Set, SetDoc: edit.SetPipeline, Entries: edit.Entries, Targets: edit.Targets}
+			DeleteLinks: edit.DeleteLinks, Set: edit.Set, SetDoc: edit.SetPipeline, Entries: edit.Entries, Notes: edit.Notes, Targets: edit.Targets}
 		for _, l := range edit.AddLinks {
 			if err := checkLinkType(l.Type); err != nil {
 				return nil, nil, fmt.Errorf("cannot add link from %q to %q: %w", l.From, l.To, err)
@@ -87,7 +89,7 @@ func pipelineDoc(name string, text []byte) (*graphDoc, *model.Pipeline, error) {
 	}
 	d := &graphDoc{noun: "transform", docNoun: "pipeline", stepsKey: "transforms", body: p.Body(),
 		stepFields: transformFields, docFields: pipelineFields,
-		lists: map[string]int{"parameters": len(p.Parameters)}, params: p.Parameters}
+		lists: map[string]int{"parameters": len(p.Parameters)}, params: p.Parameters, notes: p.Notes}
 	for _, t := range p.Transforms {
 		d.steps = append(d.steps, t.ID)
 	}

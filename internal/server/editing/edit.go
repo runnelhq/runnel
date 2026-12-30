@@ -145,6 +145,8 @@ type copyRequest struct {
 	Path    string   `json:"path"`
 	Content string   `json:"content"`
 	IDs     []string `json:"ids"`
+	// Notes are the indexes of the notes to copy (E41).
+	Notes []int `json:"notes"`
 }
 
 // Copy returns the selected actions or transforms of the text the editor shows as
@@ -162,11 +164,11 @@ func (api *API) Copy(w http.ResponseWriter, r *http.Request) {
 	var clip yamledit.Clip
 	switch files.Kind(name) {
 	case "workflow":
-		clip, err = yamledit.CopyWorkflow(name, []byte(req.Content), req.IDs)
+		clip, err = yamledit.CopyWorkflow(name, []byte(req.Content), req.IDs, req.Notes)
 	case "action":
-		clip, err = yamledit.CopyAction(name, []byte(req.Content), req.IDs)
+		clip, err = yamledit.CopyAction(name, []byte(req.Content), req.IDs, req.Notes)
 	case "pipeline":
-		clip, err = yamledit.CopyPipeline(name, []byte(req.Content), req.IDs)
+		clip, err = yamledit.CopyPipeline(name, []byte(req.Content), req.IDs, req.Notes)
 	default:
 		reply.Error(w, http.StatusBadRequest, "only actions of workflows and composite actions and transforms of pipelines can be copied")
 		return

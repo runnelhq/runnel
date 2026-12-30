@@ -12,10 +12,10 @@ func (e *editor) check() error {
 	edit := e.edit
 	if len(edit.Rename) > 0 && (len(edit.Move) > 0 || len(edit.Delete) > 0 || len(edit.Add) > 0 || len(edit.Insert) > 0 ||
 		len(edit.AddLinks) > 0 || len(edit.DeleteLinks) > 0 || len(edit.UpdateLinks) > 0 || len(edit.Set) > 0 || len(edit.SetDoc) > 0 ||
-		len(edit.Entries) > 0) {
+		len(edit.Entries) > 0 || len(edit.Notes) > 0) {
 		return errors.New("renaming cannot be combined with other changes")
 	}
-	for _, check := range []func() error{e.checkDeleteAdd, e.checkMoveRename, e.checkSet, e.checkLinks, e.checkDoc, e.checkEntries} {
+	for _, check := range []func() error{e.checkDeleteAdd, e.checkMoveRename, e.checkSet, e.checkLinks, e.checkDoc, e.checkEntries, e.checkNotes} {
 		if err := check(); err != nil {
 			return err
 		}

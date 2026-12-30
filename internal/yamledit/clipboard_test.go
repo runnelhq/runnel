@@ -38,7 +38,7 @@ layout:
 // TestCopyWorkflow: the copied actions as written (comments before an item and blank
 // lines after it left out), the links between them and their positions.
 func TestCopyWorkflow(t *testing.T) {
-	c, err := CopyWorkflow("workflows/nightly.workflow.yaml", []byte(clipWorkflow), []string{"report", "import"})
+	c, err := CopyWorkflow("workflows/nightly.workflow.yaml", []byte(clipWorkflow), []string{"report", "import"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,10 +68,10 @@ layout:
 	if c.Steps != 2 || c.Links != 1 || c.Omitted != 1 {
 		t.Errorf("counts = %+v, want 2 steps, 1 link, 1 omitted", c)
 	}
-	if _, err := CopyWorkflow("w.workflow.yaml", []byte(clipWorkflow), []string{"nope"}); err == nil || !strings.Contains(err.Error(), `"nope"`) {
+	if _, err := CopyWorkflow("w.workflow.yaml", []byte(clipWorkflow), []string{"nope"}, nil); err == nil || !strings.Contains(err.Error(), `"nope"`) {
 		t.Errorf("unknown id: err = %v", err)
 	}
-	if _, err := CopyWorkflow("w.workflow.yaml", []byte(clipWorkflow), nil); err == nil {
+	if _, err := CopyWorkflow("w.workflow.yaml", []byte(clipWorkflow), nil, nil); err == nil {
 		t.Error("nothing selected: no error")
 	}
 }
@@ -109,7 +109,7 @@ layout:
   report: { x: 480, y: 0 }
 `
 	const name = "actions/archive.action.yaml"
-	c, err := CopyAction(name, []byte(action), []string{"copy", "report"})
+	c, err := CopyAction(name, []byte(action), []string{"copy", "report"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ layout:
 	if out, _, err := PasteWorkflow("w.workflow.yaml", []byte(clipWorkflow), Paste{Text: c.Text}); err != nil || !strings.Contains(string(out), "  - id: copy\n    type: file.copy\n") {
 		t.Errorf("into a workflow: %v\n%s", err, out)
 	}
-	w, err := CopyWorkflow("w.workflow.yaml", []byte(clipWorkflow), []string{"import"})
+	w, err := CopyWorkflow("w.workflow.yaml", []byte(clipWorkflow), []string{"import"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ layout:
 	if _, _, err := PasteAction(name, []byte(action), Paste{Text: "transforms:\n  - id: x\n    type: core.dummy\n"}); err == nil || !strings.Contains(err.Error(), "Transforms can't be pasted into a composite action") {
 		t.Errorf("transforms: err = %v", err)
 	}
-	if _, err := CopyAction(name, []byte(action), []string{"nope"}); err == nil || !strings.Contains(err.Error(), `"nope"`) {
+	if _, err := CopyAction(name, []byte(action), []string{"nope"}, nil); err == nil || !strings.Contains(err.Error(), `"nope"`) {
 		t.Errorf("unknown id: err = %v", err)
 	}
 }
@@ -169,7 +169,7 @@ layout:
 // ids, the expressions among them follow (with brackets for ids with "-", in the quotes
 // that fit the line) and the positions move a little.
 func TestPasteWorkflowSameFile(t *testing.T) {
-	c, err := CopyWorkflow("w.workflow.yaml", []byte(clipWorkflow), []string{"import", "report"})
+	c, err := CopyWorkflow("w.workflow.yaml", []byte(clipWorkflow), []string{"import", "report"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

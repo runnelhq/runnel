@@ -17,7 +17,7 @@ func TestSingleCarriageReturn(t *testing.T) {
 		text string
 		do   func(data []byte) error
 	}{
-		"copy": {wf, func(d []byte) error { _, err := CopyWorkflow("w.workflow.yaml", d, []string{"a"}); return err }},
+		"copy": {wf, func(d []byte) error { _, err := CopyWorkflow("w.workflow.yaml", d, []string{"a"}, nil); return err }},
 		"edit": {wf, func(d []byte) error {
 			_, err := EditWorkflow("w.workflow.yaml", d, WorkflowEdit{Move: map[string]model.Point{"a": {X: 1, Y: 2}}})
 			return err

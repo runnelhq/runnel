@@ -55,7 +55,7 @@ func previewPipeline(pl *model.Pipeline, upTo string, registry *transform.Regist
 	}
 	sink := func(id string) model.Transform { return model.Transform{ID: id, Type: "core.dummy"} }
 	out := *pl
-	out.Transforms, out.Links, out.Layout = nil, nil, nil
+	out.Transforms, out.Links, out.Layout, out.Notes = nil, nil, nil, nil
 	var pv Preview
 	for _, t := range pl.Transforms {
 		if !keep[t.ID] {

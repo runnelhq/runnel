@@ -48,7 +48,12 @@ func (e *editor) layout() {
 		line := layoutKey.GetToken().Position.Line
 		e.edits = append(e.edits, lineEdit{start: line, end: line, lines: append([]string{"layout:"}, added...)})
 	default:
-		e.insertAtEnd(append([]string{"layout:"}, added...)...)
+		lines := append([]string{"layout:"}, added...)
+		if notes := keyOf(e.top, "notes"); notes != nil {
+			e.insert(minLine(notes), lines...)
+			return
+		}
+		e.insertAtEnd(lines...)
 	}
 }
 
