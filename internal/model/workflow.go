@@ -54,6 +54,8 @@ type Workflow struct {
 	Links       []Link           `yaml:"links,omitempty" json:"links,omitempty"`
 	// Layout holds editor coordinates per action ID; it has no effect on execution.
 	Layout map[string]Point `yaml:"layout,omitempty" json:"layout,omitempty"`
+	// Notes explain something on the canvas (E41); they have no effect on execution.
+	Notes []Note `yaml:"notes,omitempty" json:"notes,omitempty"`
 
 	src *source
 }
@@ -275,6 +277,7 @@ func (w *Workflow) validate() error {
 		texts = append(texts, exprText{fmt.Sprintf("$.outputs[%d].value", i), fmt.Sprintf("output %q", o.Name), o.Value})
 	}
 	c.setRefs(c.sets, texts)
+	c.errs = append(c.errs, checkNotes(c.s, w.Notes)...)
 	return c.errs.errOrNil()
 }
 

@@ -46,8 +46,8 @@ var (
 	outputFields    = []string{"name", "description", "type", "value"}
 	// listsBefore are the keys a new list is inserted before, in the order of the format.
 	listsBefore = map[string][]string{
-		"parameters": {"outputs", "settings", "actions", "transforms", "links", "layout"},
-		"outputs":    {"settings", "actions", "links", "layout"},
+		"parameters": {"outputs", "settings", "actions", "transforms", "links", "layout", "notes"},
+		"outputs":    {"settings", "actions", "links", "layout", "notes"},
 	}
 )
 

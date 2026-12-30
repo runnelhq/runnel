@@ -39,6 +39,8 @@ type WorkflowEdit struct {
 	SetWorkflow []WorkflowField `json:"setWorkflow,omitempty"`
 	// Entries changes a parameter or an output (E7c); at most one.
 	Entries []EntryEdit `json:"entries,omitempty"`
+	// Notes changes the notes on the canvas (E41).
+	Notes []NoteEdit `json:"notes,omitempty"`
 }
 
 // SetField sets a field of an action to a value; a nil value removes the field.
@@ -114,7 +116,7 @@ func EditWorkflow(name string, data []byte, edit WorkflowEdit) ([]byte, error) {
 // with the links of the file.
 func workflowEdit(edit WorkflowEdit, links []model.Link) (*graphEdit, error) {
 	g := &graphEdit{Move: edit.Move, Delete: edit.Delete, Add: edit.Add, Rename: edit.Rename,
-		DeleteLinks: edit.DeleteLinks, Set: edit.Set, SetDoc: edit.SetWorkflow, Entries: edit.Entries}
+		DeleteLinks: edit.DeleteLinks, Set: edit.Set, SetDoc: edit.SetWorkflow, Entries: edit.Entries, Notes: edit.Notes}
 	for _, l := range edit.AddLinks {
 		if err := checkWhen(l.When); err != nil {
 			return nil, fmt.Errorf("cannot add link from %q to %q: %w", l.From, l.To, err)
@@ -164,7 +166,7 @@ func workflowDoc(name string, text []byte) (*graphDoc, *model.Workflow, error) {
 	d := &graphDoc{noun: "action", docNoun: "workflow", stepsKey: "actions", body: w.Body(),
 		stepFields: settableFields, docFields: workflowFields,
 		lists:  map[string]int{"parameters": len(w.Parameters), "outputs": len(w.Outputs)},
-		params: w.Parameters, outputs: w.Outputs}
+		params: w.Parameters, outputs: w.Outputs, notes: w.Notes}
 	for _, a := range w.Actions {
 		d.steps = append(d.steps, a.ID)
 	}
@@ -206,6 +208,7 @@ type graphDoc struct {
 	lists   map[string]int
 	params  []model.Parameter
 	outputs []model.Output
+	notes   []model.Note
 	// order is the order of the keys of the file for inserting a missing field of the
 	// document (composite actions); action is the composite action as read, whose
 	// lists with: and outputs: are mappings.
@@ -244,6 +247,7 @@ type graphEdit struct {
 	Set         []SetField
 	SetDoc      []WorkflowField
 	Entries     []EntryEdit
+	Notes       []NoteEdit
 	// Targets: see PipelineEdit.Targets.
 	Targets func(typ string) [][]string
 }
@@ -330,7 +334,7 @@ func (e *editor) apply() error {
 	}
 
 	e.layout()
-	return nil
+	return e.notes()
 }
 
 // applySteps removes the deleted steps and appends the new ones.
@@ -355,7 +359,7 @@ func (e *editor) applySteps() error {
 	for _, r := range edit.Insert {
 		items = append(items, r.Lines)
 	}
-	return e.appendItems(d.stepsKey, items, "links", "layout")
+	return e.appendItems(d.stepsKey, items, "links", "layout", "notes")
 }
 
 // applyLinks removes links on their own or with their steps, changes and appends links.
@@ -382,7 +386,7 @@ func (e *editor) applyLinks() error {
 	for _, l := range edit.AddLinks {
 		items = append(items, []string{flowLink(l)})
 	}
-	return e.appendItems("links", items, "layout")
+	return e.appendItems("links", items, "layout", "notes")
 }
 
 // removeLinks removes the deleted links and those of deleted steps and returns their

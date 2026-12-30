@@ -46,7 +46,7 @@ func actionDoc(name string, text []byte) (*graphDoc, *model.CompositeAction, err
 		return nil, nil, err
 	}
 	d := &graphDoc{noun: "action", docNoun: "composite action", stepsKey: "actions", body: c.Content.Body(),
-		stepFields: settableFields, docFields: actionFields, order: actionOrder, action: c,
+		stepFields: settableFields, docFields: actionFields, order: actionOrder, action: c, notes: c.Notes,
 		lists: map[string]int{"with": len(c.FieldNames), "outputs": len(c.OutputNames)}}
 	for _, a := range c.Actions {
 		d.steps = append(d.steps, a.ID)

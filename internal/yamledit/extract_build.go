@@ -137,7 +137,7 @@ func (e *extraction) actionText(steps, links []string) string {
 		out = append(out, fmt.Sprintf("  - { from: %s, to: %s }", start, id))
 	}
 	out = append(out, links...)
-	return strings.Join(append(out, e.innerLayout(start)...), "\n") + "\n"
+	return strings.Join(append(append(out, e.innerLayout(start)...), e.innerNotes()...), "\n") + "\n"
 }
 
 func cmpOr(s, def string) string {
@@ -191,6 +191,31 @@ func (e *extraction) innerLayout(start string) []string {
 	return out
 }
 
+// noteIndexes are the selected notes in the order of the file.
+func (e *extraction) noteIndexes() []int {
+	return slices.Compact(slices.Sorted(slices.Values(e.x.Notes)))
+}
+
+// innerNotes writes the notes that move, shifted like the actions.
+func (e *extraction) innerNotes() []string {
+	c, ok := e.corner()
+	if !ok {
+		c = model.Point{X: 280, Y: 120}
+	}
+	var items [][]string
+	for _, i := range e.noteIndexes() {
+		n := e.w.Notes[i]
+		n.X, n.Y = n.X-c.X+280, n.Y-c.Y+120
+		if lines, err := noteLines(noteMap(n)); err == nil {
+			items = append(items, lines)
+		}
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	return append([]string{"notes:"}, itemLines("  ", items)...)
+}
+
 // workflowText rewrites the references to the selection and replaces it by the new step.
 func (e *extraction) workflowText() (string, []ExtractLink, int, error) {
 	step := e.x.Step
@@ -212,6 +237,9 @@ func (e *extraction) workflowText() (string, []ExtractLink, int, error) {
 	g := &graphEdit{Delete: e.x.IDs, Insert: []rawStep{{ID: step, Type: "project." + e.x.Name, Lines: e.stepLines()}}}
 	for _, l := range links {
 		g.AddLinks = append(g.AddLinks, workflowLinkItem(model.Link{From: l.From, To: l.To, When: l.When}))
+	}
+	for _, i := range e.noteIndexes() {
+		g.Notes = append(g.Notes, NoteEdit{Op: "delete", Index: i})
 	}
 	if p, ok := e.corner(); ok {
 		g.Move = map[string]model.Point{step: p}

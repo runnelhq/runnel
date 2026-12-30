@@ -23,6 +23,8 @@ import (
 type Extract struct {
 	// IDs are the selected actions.
 	IDs []string `json:"ids"`
+	// Notes are the indexes of the selected notes; they move with the actions (E41).
+	Notes []int `json:"notes,omitempty"`
 	// Name is the name of the building block (type project.<name>); Label and
 	// Description go into its head.
 	Name        string `json:"name"`
@@ -122,6 +124,11 @@ func (x *Extract) check(w *model.Workflow) error {
 	for _, id := range x.IDs {
 		if !slices.ContainsFunc(w.Actions, func(a model.Action) bool { return a.ID == id }) {
 			return fmt.Errorf("cannot move action %q: it does not exist", id)
+		}
+	}
+	for _, i := range x.Notes {
+		if i < 0 || i >= len(w.Notes) {
+			return fmt.Errorf("cannot move note #%d: it does not exist", i+1)
 		}
 	}
 	if !model.ValidName(x.Name) {
@@ -280,7 +287,8 @@ func (e *extraction) leading(i int) int {
 }
 
 // owner returns the step or top-level key that the line (1-based) belongs to, or "" for
-// lines that move into the building block or are removed.
+// lines that move into the building block or are removed, and for notes: their texts only
+// explain.
 func (e *extraction) owner(line int) string {
 	for i, r := range e.steps {
 		if line >= r[0] && line <= r[1] {
@@ -303,6 +311,9 @@ func (e *extraction) owner(line int) string {
 		if en.Key.GetToken().Position.Line <= line {
 			key = en.Key.GetToken().Value
 		}
+	}
+	if key == "notes" {
+		return ""
 	}
 	return key
 }

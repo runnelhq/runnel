@@ -31,6 +31,8 @@ type Pipeline struct {
 	Settings    PipelineSettings `yaml:"settings,omitempty" json:"settings,omitzero"`
 	// Layout holds editor coordinates per transform id (S25a); it has no effect on execution.
 	Layout map[string]Point `yaml:"layout,omitempty" json:"layout,omitempty"`
+	// Notes explain something on the canvas (E41); they have no effect on execution.
+	Notes []Note `yaml:"notes,omitempty" json:"notes,omitempty"`
 
 	src *source
 }
@@ -226,6 +228,7 @@ func (p *Pipeline) validate() error {
 			add(path+".type", "%s: invalid link type %q (expected data, error or info)", label, l.Type)
 		}
 	}
+	errs = append(errs, checkNotes(s, p.Notes)...)
 	return errs.errOrNil()
 }
 

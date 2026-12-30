@@ -72,7 +72,7 @@ eine übergreifende Frage für Plugins und Bausteine und kommen, wenn überhaupt
   Teil dieser Entscheidung; Voraussetzung ist der Workflow Executor (S25c–e).
 - **Nicht vorgesehen:** eine Pipeline eingebettet in einen Schritt (`core.run-pipeline` mit `pipeline:` statt Name).
   Zusammensetzen mit internen Bausteinen deckt dieselben Fälle ab, ohne Canvas im Canvas.
-- **Erlaubte Teile:** `actions` bzw. `transforms`, `links`, `layout`. Nicht erlaubt sind `name` (Name aus der Datei),
+- **Erlaubte Teile:** `actions` bzw. `transforms`, `links`, `layout`, `notes` (Notizen, E41). Nicht erlaubt sind `name` (Name aus der Datei),
   `parameters` (statt dessen `with`), `outputs` als Liste (statt dessen die Map im Kopf) und **jedes** `settings`
   (`timeout`, `onError`, `maxConcurrentRuns`, `bufferSize`, `batchSize`, `strict`, `maxErrors`): Was den Lauf steuert,
   übernimmt die äußere Action bzw. Pipeline. `validate` nennt den Ersatz (`settings.timeout is not allowed in a

@@ -144,7 +144,7 @@ func (e *editor) setDoc(f WorkflowField) error {
 	case f.Field == "description" && head != nil:
 		after = maxLine(head)
 	default:
-		for _, k := range []string{e.d.stepsKey, "links", "layout"} {
+		for _, k := range []string{e.d.stepsKey, "links", "layout", "notes"} {
 			if next := keyOf(e.top, k); next != nil {
 				after = minLine(next) - 1
 				break
