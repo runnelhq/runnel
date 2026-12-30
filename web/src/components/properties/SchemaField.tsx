@@ -11,12 +11,14 @@ import { ExpressionInput, ScriptInput } from "../lazy";
 import type { ScriptContext } from "../ScriptInput";
 import { ListField } from "../ListField";
 import type { FieldValue } from "./types";
-import { Check, Field, inputClass } from "./controls";
+import { Check, Field } from "./controls";
 import { ConnectionField } from "./ConnectionField";
 import { ExpressionField } from "./ExpressionField";
 import { EnumField, NumberField, SourceField } from "./SchemaInputs";
 import { fieldKind, fieldLabel, placeholderOf, splitProblems } from "./fieldModel";
 import { validNames } from "../../rules";
+import { Button } from "../ui/Button";
+import { TextField } from "../ui/fields";
 
 /** A field of the configuration, rendered from its JSON Schema. */
 export function SchemaField(props: {
@@ -294,14 +296,15 @@ function KeyValueField(props: {
         <div data-testid={`map-${props.fieldKey}`}>
           {rows.map((row, i) => (
             <div key={i} className="mb-1.5 grid grid-cols-[96px_1fr_24px] items-start gap-1.5">
-              <input
+              <TextField
+                code
+                invalid={p.invalid}
                 aria-label={`Name ${i + 1}`}
                 value={row.key}
                 placeholder="NAME"
                 onChange={(e) => setRows(rows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)))}
                 onBlur={() => commit(rows)}
                 onKeyDown={(e) => e.key === "Enter" && commit(rows)}
-                className={inputClass(p.invalid, true)}
               />
               <ExpressionInput
                 labelId={p.labelId}
@@ -321,14 +324,9 @@ function KeyValueField(props: {
               />
             </div>
           ))}
-          <button
-            type="button"
-            onClick={() => setRows([...rows, { key: "", value: "" }])}
-            className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs font-medium text-primary"
-          >
-            <PlusIcon width={13} height={13} />
+          <Button kind="link" icon={<PlusIcon width={13} height={13} />} onClick={() => setRows([...rows, { key: "", value: "" }])}>
             Add {props.label === "Params" ? "parameter" : "entry"}
-          </button>
+          </Button>
         </div>
       )}
     </Field>

@@ -6,6 +6,10 @@ import type { KeyValue } from "../workflow";
 import { ExpressionInput } from "./lazy";
 import { ChevronIcon, PlusIcon } from "./Icons";
 import { CloseButton } from "./CloseButton";
+import { Button } from "./ui/Button";
+import { Checkbox, TextField } from "./ui/fields";
+import { Select } from "./ui/Select";
+import { tip } from "./ui/Tooltip";
 
 type Item = Record<string, unknown>;
 
@@ -114,34 +118,31 @@ function Chips(props: {
             />
           </div>
         ) : (
-        <input
-          autoFocus
-          aria-label={`New ${props.noun}`}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") add();
-            if (e.key === "Escape") {
-              setText("");
+          <TextField
+            autoFocus
+            size="small"
+            code
+            aria-label={`New ${props.noun}`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") add();
+              if (e.key === "Escape") {
+                setText("");
+                setAdding(false);
+              }
+            }}
+            onBlur={() => {
+              add();
               setAdding(false);
-            }
-          }}
-          onBlur={() => {
-            add();
-            setAdding(false);
-          }}
-          className="h-5.5 w-28 rounded-full border border-ring bg-background px-2 font-mono text-xs text-foreground focus-field"
-        />
+            }}
+            className="w-28!"
+          />
         )
       ) : (
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="inline-flex h-5.5 cursor-pointer items-center gap-1 rounded-full border border-dashed border-border bg-transparent px-2 text-xs text-primary"
-        >
-          <PlusIcon width={12} height={12} />
+        <Button small kind="link" icon={<PlusIcon width={12} height={12} />} onClick={() => setAdding(true)}>
           Add {props.noun}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -277,7 +278,7 @@ function Entries(props: {
         type="button"
         draggable
         aria-label={`Move ${props.noun} ${i + 1} (Alt+↑/↓)`}
-        title="Drag to reorder"
+        {...tip("Drag to reorder")}
         onDragStart={(e) => {
           e.dataTransfer.effectAllowed = "move";
           setDragged(i);
@@ -286,7 +287,7 @@ function Entries(props: {
         onKeyDown={(e) => {
           if (matches(e, "moveEntry")) move(i, i + (e.key === "ArrowUp" ? -1 : 1));
         }}
-        className="w-3 cursor-grab border-0 bg-transparent p-0 text-[10px] tracking-[-2px] text-muted-foreground select-none"
+        className="w-3 cursor-grab border-0 bg-transparent p-0 text-2xs tracking-[-2px] text-muted-foreground select-none"
       >
         ⋮⋮
       </button>
@@ -306,18 +307,9 @@ function Entries(props: {
     <CloseButton size="row" label={i === "new" ? `Remove the new ${props.noun}` : `Remove ${props.noun} ${i + 1}`} onClick={() => remove(i)} />
   );
   const addButton = (
-    <button
-      type="button"
-      onClick={add}
-      disabled={pending !== null}
-      className={
-        "flex h-7 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2.5 text-xs text-primary disabled:cursor-default disabled:opacity-50" +
-        (table ? "" : " mt-1.5 rounded-md border border-dashed border-border")
-      }
-    >
-      <PlusIcon width={13} height={13} />
+    <Button kind="link" icon={<PlusIcon width={13} height={13} />} disabled={pending !== null} onClick={add} className={table ? "mx-2" : ""}>
       {props.addLabel ?? `Add ${props.noun}`}
-    </button>
+    </Button>
   );
 
   if (table) {
@@ -340,13 +332,13 @@ function Entries(props: {
           {schemaProps.flatMap(([k], i) => [
             ...between(i, "h"),
             props.columns?.[k] ? (
-              <span role="columnheader" key={k} id={`${props.labelId}-${k}`} className="truncate text-[10px] text-muted-foreground">
+              <span role="columnheader" key={k} id={`${props.labelId}-${k}`} className="truncate text-2xs text-muted-foreground">
                 {props.columns[k]}
               </span>
             ) : (
-              <span role="columnheader" key={k} id={`${props.labelId}-${k}`} className="truncate text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+              <span role="columnheader" key={k} id={`${props.labelId}-${k}`} className="truncate text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
                 {k.replace(/([a-z])([A-Z])/g, "$1 $2")}
-                {required.has(k) && <span className="text-destructive">*</span>}
+                {required.has(k) && <span className="text-status-failed">*</span>}
               </span>
             ),
           ])}
@@ -390,13 +382,13 @@ function Entries(props: {
           >
             <div className={"grid min-h-7.5 grid-cols-[12px_18px_1fr_14px] items-center gap-1.5 px-2 text-xs" + (isOpen ? " border-b border-border" : "")}>
               {handle(key)}
-              <span className="grid size-4.5 place-items-center rounded-full bg-muted text-[10px] text-muted-foreground">{key === "new" ? "+" : key + 1}</span>
+              <span className="grid size-4.5 place-items-center rounded-full bg-muted text-2xs text-muted-foreground">{key === "new" ? "+" : key + 1}</span>
               {isOpen ? (
                 // A click on the title folds the card again (without leaving the panel).
                 <button
                   type="button"
                   aria-expanded
-                  title="Collapse"
+                  {...tip("Collapse")}
                   onClick={() => setOpen(null)}
                   className="flex min-w-0 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-left text-xs text-foreground"
                 >
@@ -455,8 +447,8 @@ function SubField(props: { id: string; name: string; schema: Schema; required: b
     <div className="mb-2">
       <div className="mb-0.75 flex gap-1 text-2xs font-medium">
         <span id={props.id}>{label}</span>
-        {props.required && <span className="text-destructive">*</span>}
-        <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground">{props.name}</span>
+        {props.required && <span className="text-status-failed">*</span>}
+        <span className="ml-auto font-mono text-2xs font-normal text-muted-foreground">{props.name}</span>
       </div>
       {props.children}
       {props.schema.description && <div className="mt-1 text-2xs text-muted-foreground">{props.schema.description}</div>}
@@ -477,29 +469,24 @@ function Cell(props: {
   onChange: (value: unknown) => void;
 }) {
   const s = props.schema;
-  const field = "h-6.5 w-full min-w-0 rounded-md border border-input bg-background px-1.5 text-xs text-foreground";
+  const size = props.compact ? "small" : "normal";
   if (s.enum && s.enum.length > 0) {
     const current = isEmpty(props.value) ? "" : String(props.value);
     return (
-      <select aria-labelledby={props.labelId} value={current} onChange={(e) => props.onChange(e.target.value)} className={field + (current ? "" : " text-muted-foreground")}>
-        <option value="">{s.default !== undefined ? `${String(s.default)} (default)` : props.name}</option>
-        {s.enum.map((v) => (
-          <option key={String(v)} value={String(v)}>
-            {String(v)}
-          </option>
-        ))}
-      </select>
+      <Select
+        labelledBy={props.labelId}
+        size={size}
+        value={current}
+        options={[{ value: "", label: s.default !== undefined ? `${String(s.default)} (default)` : props.name }, ...s.enum.map((v) => ({ value: String(v), label: String(v) }))]}
+        onChange={(v) => props.onChange(v)}
+      />
     );
   }
   if (s.type === "boolean") {
     return (
-      <input
-        type="checkbox"
-        aria-labelledby={props.labelId}
-        checked={props.value === true}
-        onChange={(e) => props.onChange(e.target.checked)}
-        className="size-4 justify-self-center accent-primary"
-      />
+      <span className="inline-grid justify-self-center">
+        <Checkbox aria-labelledby={props.labelId} checked={props.value === true} onChange={(e) => props.onChange(e.target.checked)} />
+      </span>
     );
   }
   const text = isEmpty(props.value) ? "" : String(props.value);
@@ -507,14 +494,13 @@ function Cell(props: {
   if (s.format === "runnel-target") {
     const options = props.env.targets.includes(text) || text === "" ? props.env.targets : [...props.env.targets, text];
     return (
-      <select aria-labelledby={props.labelId} value={text} onChange={(e) => props.onChange(e.target.value)} className={field + " font-mono" + (text ? "" : " text-muted-foreground")}>
-        <option value="">{props.name}</option>
-        {options.map((t) => (
-          <option key={t} value={t}>
-            {props.env.targets.includes(t) ? t : `${t} (no data link)`}
-          </option>
-        ))}
-      </select>
+      <Select
+        labelledBy={props.labelId}
+        size={size}
+        value={text}
+        options={[{ value: "", label: props.name }, ...options.map((t) => ({ value: t, label: props.env.targets.includes(t) ? t : `${t} (no data link)` }))]}
+        onChange={(v) => props.onChange(v)}
+      />
     );
   }
   // Names of fields of the incoming records (runnel-field).
@@ -548,7 +534,7 @@ function RowProblems(props: { problems: EntryProblem[]; className?: string }) {
   return (
     <div className={(props.className ?? "") + " text-2xs"} data-testid="entry-problems">
       {props.problems.map((p, i) => (
-        <div key={i} className={p.warning ? "text-warning" : "text-destructive"}>
+        <div key={i} className={p.warning ? "text-warning" : "text-status-failed"}>
           {p.warning ? "⚠" : "✖"} {p.message}
         </div>
       ))}
@@ -586,7 +572,9 @@ function FieldCombo(props: {
   };
   return (
     <div className="relative min-w-0">
-      <input
+      <TextField
+        code
+        size={props.compact ? "small" : "normal"}
         role="combobox"
         aria-labelledby={props.labelledBy}
         aria-label={props.label}
@@ -619,10 +607,6 @@ function FieldCombo(props: {
           }
         }}
         onBlur={() => commit(text.trim())}
-        className={
-          "w-full min-w-0 rounded-md border border-input bg-background px-1.5 font-mono text-xs text-foreground focus-field " +
-          (props.compact ? "h-6.5" : "h-7.5")
-        }
       />
       {open && shown.length > 0 && (
         <div
@@ -631,7 +615,7 @@ function FieldCombo(props: {
           aria-label="Fields of the incoming records"
           className="absolute top-[calc(100%+2px)] right-0 left-0 z-20 min-w-44 rounded-md border border-border bg-popover text-xs shadow-md"
         >
-          <div className="px-2.5 pt-1.5 pb-1 text-[10px] text-muted-foreground">Fields of the incoming records</div>
+          <div className="px-2.5 pt-1.5 pb-1 text-2xs text-muted-foreground">Fields of the incoming records</div>
           {shown.map((f, i) => (
             <div
               key={f.name}
@@ -648,10 +632,10 @@ function FieldCombo(props: {
               }
             >
               <span className="truncate font-mono">{f.name}</span>
-              <span className="font-mono text-[10px] text-muted-foreground">{props.used.has(f.name) ? "used" : (f.type ?? "")}</span>
+              <span className="font-mono text-2xs text-muted-foreground">{props.used.has(f.name) ? "used" : (f.type ?? "")}</span>
             </div>
           ))}
-          <div className="border-t border-border px-2.5 pt-1 pb-1.5 text-[10px] text-muted-foreground">↑↓ choose · Enter takes it · other names can be typed</div>
+          <div className="border-t border-border px-2.5 pt-1 pb-1.5 text-2xs text-muted-foreground">↑↓ choose · Enter takes it · other names can be typed</div>
         </div>
       )}
     </div>

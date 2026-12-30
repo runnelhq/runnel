@@ -26,6 +26,8 @@ import {
 } from "@codemirror/view";
 import { describe, extraRoots, scan, suggest, tokens, type ExprContext, type Located, type TokenKind } from "../expressions";
 import { applyDelay, ReadOnly, waitForPause } from "./properties/types";
+import { LargerIcon } from "./Icons";
+import { IconButton } from "./ui/Button";
 
 /** Classes of the tokens (index.css, section "Expression editor"). */
 const tokenClass: Record<TokenKind, string> = {
@@ -243,7 +245,7 @@ export interface ExpressionInputProps {
   testId?: string;
   /** Takes the focus when it appears. */
   autoFocus?: boolean;
-  /** Shows ⤢ (and Ctrl+Shift+E) to open the larger editor (roadmap S35b). */
+  /** Shows a button (and Ctrl+Shift+E) to open the larger editor (roadmap S35b). */
   onExpand?: (text: string) => void;
   /** The larger editor: line numbers, focus at the end, no commit after a pause or on leaving. */
   large?: boolean;
@@ -412,10 +414,10 @@ export function ExpressionInput(props: ExpressionInputProps) {
         className={"runnel-expr" + (props.multiline ? " runnel-expr-area" : "") + (large ? " runnel-expr-large" : "") + (props.onExpand ? " runnel-expr-expandable" : "")}
       />
       {props.onExpand && (
-        <button
-          type="button"
-          title={`Open the larger editor (${keyHint("expressionEditor")})`}
-          aria-label="Open the larger editor"
+        <IconButton
+          size={20}
+          label="Open the larger editor"
+          keys={keyHint("expressionEditor")}
           // Keeps the focus (and the text being typed) in the field until the click.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
@@ -423,10 +425,10 @@ export function ExpressionInput(props: ExpressionInputProps) {
             view.current?.contentDOM.blur();
             props.onExpand?.(text);
           }}
-          className="absolute top-1 right-1 grid size-5.5 cursor-pointer place-items-center rounded-sm border-0 bg-transparent text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="absolute top-1.25 right-1.25"
         >
-          ⤢
-        </button>
+          <LargerIcon width={13} height={13} />
+        </IconButton>
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 import type { APIRequestContext } from "@playwright/test";
 import { expect, test } from "./copy";
-import { clipboardText, editorText, fillCode } from "./editor";
+import { choose, clipboardText, editorText, fillCode } from "./editor";
 
 // Composite actions of the project (ADR 0034, S127b2): a <name>.action.yaml appears in the
 // palette as project.<name>, in the group "Project" without a known category, and its
@@ -102,7 +102,7 @@ test("a composite action opens on the canvas with its head in the panel", async 
   await expect(head.getByLabel("Label")).toHaveValue("E2E Greet");
   await head.getByLabel("Label").fill("E2E Greeting");
   await head.getByLabel("Label").press("Tab");
-  await head.getByLabel("Category").selectOption("files");
+  await choose(head.getByLabel("Category"), "files");
   // The checkbox follows the file: it is checked once the server has changed the text.
   await head.getByRole("checkbox", { name: /Internal/ }).click();
   await expect(head.getByRole("checkbox", { name: /Internal/ })).toBeChecked();
@@ -117,7 +117,7 @@ test("a composite action opens on the canvas with its head in the panel", async 
   await added.getByLabel("Name").fill("times");
   await added.getByLabel("Name").press("Enter");
   await expect(added).toContainText("times");
-  await added.getByLabel("Type").selectOption("integer");
+  await choose(added.getByLabel("Type"), "integer");
   await added.getByLabel("Default").fill("2");
   await added.getByLabel("Default").press("Tab");
   await expect(added).toContainText("integer · default");
@@ -202,7 +202,7 @@ test("the palette follows the saved head of a composite action", async ({ page, 
       await expect(tab).not.toHaveAttribute("data-dirty");
     };
     for (const [value, group] of [["network", "Network"], ["files", "Files"]] as const) {
-      await head.getByLabel("Category").selectOption(value);
+      await choose(head.getByLabel("Category"), value);
       await save();
       await expect(inGroup(group)).toBeVisible();
       await expect(tile).toHaveCount(1);

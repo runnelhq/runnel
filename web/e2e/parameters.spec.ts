@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { editorText, fillCode } from "./editor";
+import { choose, expectChosen, editorText, fillCode } from "./editor";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
 
@@ -89,14 +89,32 @@ test("changes the fields of a parameter", async ({ page }) => {
 
   // A type that does not fit the default is reported at the field and in Problems.
   await openRow(page, "parameters", 0);
-  await field(page, "parameters[0].type").getByRole("combobox").selectOption("int");
+  await choose(field(page, "parameters[0].type").getByRole("combobox"), "int");
   await expect(field(page, "parameters[0].default").getByRole("alert")).toContainText("is not a whole number");
   await expect(row(page, "parameters", 0)).toContainText("✖");
   await page.getByTestId("error-count").first().click();
   const problems = page.getByRole("region", { name: "Problems and log" }).getByRole("table").getByRole("row");
   await expect(problems.filter({ hasText: "DELAY_A · Default" }).first()).toBeVisible();
-  await field(page, "parameters[0].type").getByRole("combobox").selectOption("string");
+  await choose(field(page, "parameters[0].type").getByRole("combobox"), "string");
   await expect(field(page, "parameters[0].default").getByRole("alert")).toHaveCount(0);
+});
+
+// The properties use the same parts as the forms (E55c): the keyboard alone is enough.
+test("changes a parameter with the keyboard only", async ({ page }) => {
+  await open(page);
+  await openRow(page, "parameters", 0);
+  const type = field(page, "parameters[0].type").getByRole("combobox");
+  await type.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("listbox", { name: "Type" })).toBeVisible();
+  await page.keyboard.type("bool");
+  await page.keyboard.press("Enter");
+  await expectChosen(type, "bool");
+  await expect.poll(() => yaml(page)).toContain("    type: bool\n");
+  await openRow(page, "parameters", 0);
+  await field(page, "parameters[0].required").getByRole("checkbox").focus();
+  await page.keyboard.press("Space");
+  await expect.poll(() => yaml(page)).toContain("    required: true\n");
 });
 
 test("adds, renames, moves and deletes parameters", async ({ page }) => {

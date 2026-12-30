@@ -1,8 +1,9 @@
 import { isExecutor, namedOutputs, type ExecutorOutput } from "../../mapping";
 import type { Action, Problem, Workflow } from "../../workflow";
 import type { ReactNode } from "react";
-import { inputClass, Section } from "./controls";
+import { Section } from "./controls";
 import type { FieldValue } from "./types";
+import { Select } from "../ui/Select";
 
 /** What the outputs of an executor that name a target pass on (mockup S56b, state executor). */
 const notes: Record<Exclude<ExecutorOutput, "main">, string> = {
@@ -47,7 +48,7 @@ export function ExecutorOutputs(props: {
         </Row>
       </div>
       {problems.map((p, i) => (
-        <p key={i} role="alert" className="mx-4 mt-0 mb-2 text-2xs text-destructive">
+        <p key={i} role="alert" className="mx-4 mt-0 mb-2 text-2xs text-status-failed">
           {p.message}
         </p>
       ))}
@@ -64,7 +65,7 @@ function Row(props: { name: string; note: string; error?: boolean; field?: strin
     <div role="row" data-field={props.field} className="grid min-h-9 grid-cols-[76px_1fr] items-center gap-2 border-b border-border px-2.5 py-1 last:border-b-0">
       <span className="font-mono text-2xs font-semibold" style={props.error ? { color: "var(--link-failure)" } : undefined}>
         {props.name}
-        <small className="block font-sans text-[10px] font-normal text-muted-foreground">{props.note}</small>
+        <small className="block font-sans text-2xs font-normal text-muted-foreground">{props.note}</small>
       </span>
       <div className="min-w-0">{props.children}</div>
     </div>
@@ -75,20 +76,16 @@ function Row(props: { name: string; note: string; error?: boolean; field?: strin
 function TargetSelect(props: { output: string; value: string; data: string[]; invalid: boolean; onSet: (v: FieldValue) => void }) {
   const { value, data } = props;
   return (
-    <select
-      aria-label={`Output ${props.output}`}
+    <Select
+      label={`Output ${props.output}`}
       value={value}
-      aria-invalid={props.invalid}
-      onChange={(e) => props.onSet(e.target.value || null)}
-      className={inputClass(props.invalid, true) + " cursor-pointer font-mono"}
-    >
-      <option value="">No link</option>
-      {value && !data.includes(value) && <option value={value}>{value} (no data link)</option>}
-      {data.map((to) => (
-        <option key={to} value={to}>
-          {to}
-        </option>
-      ))}
-    </select>
+      invalid={props.invalid}
+      options={[
+        { value: "", label: "No link" },
+        ...(value && !data.includes(value) ? [{ value, label: `${value} (no data link)` }] : []),
+        ...data.map((to) => ({ value: to, label: to })),
+      ]}
+      onChange={(v) => props.onSet(v || null)}
+    />
   );
 }

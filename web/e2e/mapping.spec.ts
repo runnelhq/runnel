@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { expect, test } from "./copy";
+import { expectChosen } from "./editor";
 
 // A mapping on the canvas and in the panel (mockup design/mockups/s56b-mapping.html, states
 // canvas and problems; S56c1): the pipeline as a chip with a button that opens it, the
@@ -85,7 +86,7 @@ test("a mapping shows its renames and outgoing fields in the panel", async ({ pa
   await open(page, "customers-city.pipeline.yaml");
   await page.getByTestId("node-city").click();
   const panel = page.getByTestId("properties");
-  await expect(panel.getByRole("combobox", { name: /^Pipeline/ })).toHaveValue("clean-city");
+  await expectChosen(panel.getByRole("combobox", { name: /^Pipeline/ }), "clean-city");
 
   const fieldsIn = panel.getByTestId("list-input");
   await expect(fieldsIn.getByRole("columnheader")).toHaveText(["Field here", "Name in clean-city"]);
@@ -169,13 +170,14 @@ test("a pipeline opened from a mapping shows its callers and their fields", asyn
   await expect(panel.getByRole("button", { name: /Incoming fields/ })).toContainText("from customers-city › city");
   const fields = panel.getByTestId("caller-fields").getByRole("listitem");
   await expect(fields).toHaveText([/^kdnr\s*int/, /^name\s*string/, /^city\s*ort, renamed\s*string/]);
-  await panel.getByRole("combobox", { name: "Fields of the caller" }).selectOption({ label: "e2e-run-city › city" });
+  await panel.getByRole("combobox", { name: "Fields of the caller" }).click();
+  await page.getByRole("option", { name: "e2e-run-city › city" }).click();
   await expect(fields).toHaveText([/^n\s*int/, /^city\s*ort, renamed\s*string/]);
 
   // Back to the mapping: its pipeline with the mapping selected.
   await bar.getByRole("button", { name: "customers-city.pipeline.yaml" }).click();
   await expect(page.getByRole("tab", { name: /customers-city\.pipeline\.yaml/ })).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("combobox", { name: /^Pipeline/ })).toHaveValue("clean-city");
+  await expectChosen(panel.getByRole("combobox", { name: /^Pipeline/ }), "clean-city");
   // Opened from the explorer, the tab keeps where it came from until it is closed.
   await inner.getByRole("button", { name: "Close clean-city.pipeline.yaml" }).click();
   await page.getByRole("treeitem", { name: "clean-city.pipeline.yaml" }).click();

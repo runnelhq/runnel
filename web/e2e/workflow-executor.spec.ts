@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { expect, test } from "./copy";
+import { expectChosen } from "./editor";
 
 // A workflow executor on the canvas and in the panel (S25e2, after mockup design/mockups/s56b-mapping.html, states
 // executor and exlink, like the pipeline executor): its workflow as a chip and a choice, the outputs results and
@@ -44,11 +45,11 @@ test("a workflow executor names its workflow, labels its links and shows its out
 
   await node.click();
   const panel = page.getByTestId("properties");
-  await expect(panel.locator('[data-field="with.workflow"] select')).toHaveValue("customer-check");
+  await expectChosen(panel.locator('[data-field="with.workflow"]').getByRole("combobox"), "customer-check");
   await expect(panel.getByText("Declared by customer-check.workflow.yaml: KDNR (required), ORT")).toBeVisible();
   const outputs = panel.getByTestId("executor-outputs");
-  await expect(outputs.getByLabel("Output results")).toHaveValue("runs");
-  await expect(outputs.getByLabel("Output outputs")).toHaveValue("checked");
+  await expectChosen(outputs.getByLabel("Output results"), "runs");
+  await expectChosen(outputs.getByLabel("Output outputs"), "checked");
   await expect(outputs.getByLabel("Output rows")).toHaveCount(0);
   // No renames: the workflow gets no records.
   await expect(panel.getByRole("button", { name: /Fields in/ })).toHaveCount(0);

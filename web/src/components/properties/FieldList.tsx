@@ -1,5 +1,6 @@
 import type { RecordSchema } from "../../workflow";
 import { errorFields } from "../../rules";
+import { tip } from "../ui/Tooltip";
 
 export function NoFields() {
   return (
@@ -23,15 +24,15 @@ export function FieldList(props: { schema: RecordSchema; used?: Set<string>; met
           <li
             key={f.name}
             data-used={used || undefined}
-            title={used ? "Used in the configuration" : undefined}
+            {...tip(used ? "Used in the configuration" : undefined)}
             className={
               "grid h-6.5 grid-cols-[1fr_auto_auto] items-center gap-2 border-b border-border px-2.5 last:border-b-0" +
               (used ? " bg-accent/60" : "")
             }
           >
             <span className={"truncate font-mono" + (props.meta && errorFields.has(f.name) ? " text-muted-foreground" : "")}>{f.name}</span>
-            <span className="truncate text-[10px] text-muted-foreground">{props.notes?.get(f.name)}</span>
-            <span className="font-mono text-[10px] text-muted-foreground">{f.type || "any"}</span>
+            <span className="truncate text-2xs text-muted-foreground">{props.notes?.get(f.name)}</span>
+            <span className="font-mono text-2xs text-muted-foreground">{f.type || "any"}</span>
           </li>
         );
       })}

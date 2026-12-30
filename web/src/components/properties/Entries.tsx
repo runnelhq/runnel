@@ -3,10 +3,13 @@ import { entryNamePattern, valueTypes, type EntryEdit, type Output, type Paramet
 import { ArrowDownIcon, ArrowUpIcon, ChevronIcon, PlusIcon, TrashIcon } from "../Icons";
 import type { ExprContext } from "../../expressions";
 import type { PropertiesProps } from "./types";
-import { Check, Field, inputClass, ProblemList, problemsAt, ReadOnly, Section, TextInput } from "./controls";
+import { Check, Field, ProblemList, problemsAt, ReadOnly, Section, TextInput } from "./controls";
 import { ExpressionField } from "./ExpressionField";
 import { keyHint } from "../../shortcuts";
 import { CloseButton } from "../CloseButton";
+import { Button, IconButton } from "../ui/Button";
+import { TextField } from "../ui/fields";
+import { Select } from "../ui/Select";
 
 type Entry = Parameter | Output;
 
@@ -130,14 +133,9 @@ export function EntryList<T>(props: {
         )}
         <ProblemList problems={problemsAt(problems, "$", list).filter((p) => !own(p))} />
         {onEntry && !readOnly && (
-          <button
-            type="button"
-            onClick={add}
-            className="mx-4 mb-3 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs font-medium text-primary"
-          >
-            <PlusIcon width={13} height={13} />
+          <Button kind="link" icon={<PlusIcon width={13} height={13} />} className="mx-3.5 mb-1.5" onClick={add}>
             Add {spec.noun}
-          </button>
+          </Button>
         )}
       </div>
     </Section>
@@ -204,9 +202,9 @@ function EntryRow<T>(props: {
         }
       >
         <ChevronIcon open={props.open} width={12} height={12} className="text-muted-foreground" />
-        <b className={"truncate font-mono" + (hasError ? " text-destructive" : "")}>{name || "(no name)"}</b>
+        <b className={"truncate font-mono" + (hasError ? " text-status-failed" : "")}>{name || "(no name)"}</b>
         <span className="max-w-30 truncate font-mono">
-          {hasError && <span className="font-bold text-destructive">✖ </span>}
+          {hasError && <span className="font-bold text-status-failed">✖ </span>}
           {value}
         </span>
         <small className="col-start-2 col-end-4 font-mono text-2xs text-muted-foreground">{spec.subOf(item)}</small>
@@ -215,21 +213,23 @@ function EntryRow<T>(props: {
         <div className="bg-background pt-2.5">
           {spec.form(item, index, row)}
           <div className={readOnly ? "hidden" : "flex items-center gap-1 px-4 pb-2.5"}>
-            <SmallIconButton title="Move up" disabled={index === 0} onClick={() => props.onEntry({ list, op: "move", index, by: -1 })}>
+            <IconButton framed label="Move up" disabled={index === 0} onClick={() => props.onEntry({ list, op: "move", index, by: -1 })}>
               <ArrowUpIcon width={14} height={14} />
-            </SmallIconButton>
-            <SmallIconButton title="Move down" disabled={index === count - 1} onClick={() => props.onEntry({ list, op: "move", index, by: 1 })}>
+            </IconButton>
+            <IconButton framed label="Move down" disabled={index === count - 1} onClick={() => props.onEntry({ list, op: "move", index, by: 1 })}>
               <ArrowDownIcon width={14} height={14} />
-            </SmallIconButton>
-            <button
-              type="button"
-              title={`Delete (Undo with ${keyHint("undo")})`}
+            </IconButton>
+            <Button
+              small
+              kind="danger"
+              icon={<TrashIcon width={14} height={14} />}
+              tooltip="Undo brings it back"
+              keys={keyHint("undo")}
+              className="ml-auto"
               onClick={() => props.onEntry({ list, op: "delete", index })}
-              className="ml-auto inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-md border border-destructive bg-background px-2.5 text-xs font-medium text-destructive hover:bg-danger-soft"
             >
-              <TrashIcon width={14} height={14} />
               Delete {spec.noun}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -311,19 +311,14 @@ export function TypeField(props: { fieldKey: string; types: string[]; value?: st
   return (
     <Field label="Type" fieldKey={props.fieldKey} keyLabel="type" problems={props.problems}>
       {(p) => (
-        <select
+        <Select
           id={p.id}
+          labelledBy={p.labelId}
+          invalid={p.invalid}
           value={props.value ?? first}
-          aria-invalid={p.invalid}
-          onChange={(e) => props.onSet(e.target.value === first ? null : e.target.value)}
-          className={inputClass(p.invalid)}
-        >
-          {props.types.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
+          options={props.types.map((t) => ({ value: t, label: t }))}
+          onChange={(v) => props.onSet(v === first ? null : v)}
+        />
       )}
     </Field>
   );
@@ -335,22 +330,6 @@ export function DescriptionField(props: { fieldKey: string; value?: string; prob
     <Field label="Description" fieldKey={props.fieldKey} keyLabel="description" problems={props.problems}>
       {(p) => <TextInput {...p} value={props.value ?? ""} placeholder={props.placeholder} onCommit={(v) => props.onSet(v || null)} />}
     </Field>
-  );
-}
-
-/** A small square button with an icon only; its title is also its accessible name. */
-function SmallIconButton(props: { title: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      title={props.title}
-      aria-label={props.title}
-      disabled={props.disabled}
-      onClick={props.onClick}
-      className="grid size-6.5 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground hover:bg-muted disabled:cursor-default disabled:opacity-50"
-    >
-      {props.children}
-    </button>
   );
 }
 
@@ -394,18 +373,18 @@ function EntryName(props: {
       localError={text !== props.name ? error : null}
     >
       {(p) => (
-        <input
+        <TextField
+          code
           ref={input}
           id={p.id}
           value={text}
-          aria-invalid={p.invalid}
+          invalid={p.invalid}
           onChange={(e) => setText(e.target.value.trim())}
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === "Enter") commit();
             if (e.key === "Escape") setText(props.name);
           }}
-          className={inputClass(p.invalid, true)}
         />
       )}
     </Field>

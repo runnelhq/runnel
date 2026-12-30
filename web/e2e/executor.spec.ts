@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { expect, test } from "./copy";
+import { choose, expectChosen } from "./editor";
 
 // A pipeline executor on the canvas and in the panel (mockup design/mockups/s56b-mapping.html,
 // states executor and exlink; S25c2): its pipeline as a chip, the output of each data link as a
@@ -46,10 +47,10 @@ test("an executor labels its links and shows its outputs in the panel", async ({
 
   await node.click();
   const panel = page.getByTestId("properties");
-  await expect(panel.locator('[data-field="with.pipeline"] select')).toHaveValue("customer-letter");
+  await expectChosen(panel.locator('[data-field="with.pipeline"]').getByRole("combobox"), "customer-letter");
   const outputs = panel.getByTestId("executor-outputs");
-  await expect(outputs.getByLabel("Output results")).toHaveValue("runs");
-  await expect(outputs.getByLabel("Output rows")).toHaveValue("sent");
+  await expectChosen(outputs.getByLabel("Output results"), "runs");
+  await expectChosen(outputs.getByLabel("Output rows"), "sent");
   await expect(outputs.getByRole("row").nth(2)).toContainText("done");
   await expect(outputs.getByRole("row").nth(3)).toContainText("failed");
   // rows and results are not fields of the configuration, the renames have sections of their own.
@@ -59,7 +60,7 @@ test("an executor labels its links and shows its outputs in the panel", async ({
   await expect(panel.getByRole("button", { name: /Outgoing fields/ })).toHaveCount(0);
 
   // Choosing done as rows in the panel moves the label.
-  await outputs.getByLabel("Output rows").selectOption("done");
+  await choose(outputs.getByLabel("Output rows"), "done");
   await expect(sent).toHaveText("main");
   await expect(done).toHaveText("rows");
 });

@@ -17,6 +17,7 @@ import type { Problem } from "../../workflow";
 import { HelpIcon } from "../Icons";
 import { IconButton, TextButton } from "../ui/Button";
 import { Select } from "../ui/Select";
+import { tip } from "../ui/Tooltip";
 import { Field } from "./controls";
 import { ExpressionField } from "./ExpressionField";
 
@@ -173,11 +174,11 @@ function PerEnvironment(props: { rows: EnvironmentConnection[] }) {
           <button
             type="button"
             disabled={!r.file}
-            title={r.file && `Open ${r.file}`}
+            {...tip(r.file && `Open ${r.file}`)}
             onClick={() => openFile(r.file!, r.line)}
             className="grid w-full cursor-pointer grid-cols-[3.5rem_1fr_auto] items-center gap-x-2 border-0 bg-transparent px-2 py-1 text-left text-foreground hover:bg-accent disabled:cursor-default"
           >
-            <span className="truncate text-muted-foreground" title={r.environment}>{r.environment}</span>
+            <span className="truncate text-muted-foreground">{r.environment}</span>
             <span className="truncate font-mono">{r.name || "–"}</span>
             <span className="font-mono text-2xs text-muted-foreground">{r.type}</span>
             {r.problem && (

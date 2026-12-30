@@ -6,6 +6,7 @@ import { formatDuration } from "../../run";
 import type { Counts } from "../../runtypes";
 import { OutcomeSign } from "../LinkKinds";
 import type { PropertiesProps } from "./types";
+import { TextButton } from "../ui/Button";
 
 const outcomeLook: Record<string, string> = {
   followed: "bg-success-soft text-success",
@@ -39,9 +40,9 @@ export function LinkRun(props: PropertiesProps & { index: number }) {
       </div>
       {!derived && props.onShowLink && (
         <div className="mt-1 flex gap-3 text-2xs">
-          <button type="button" onClick={() => props.onShowLink!(props.index)} className="cursor-pointer border-0 bg-transparent p-0 text-2xs text-foreground underline">
+          <TextButton className="text-2xs text-foreground!" onClick={() => props.onShowLink!(props.index)}>
             Show details
-          </button>
+          </TextButton>
         </div>
       )}
     </div>
@@ -59,7 +60,7 @@ const lastRunText: Record<string, string> = {
 
 /** The look of the result of an action: colours and sign by status. */
 const statusLook: Record<string, [string, string]> = {
-  failed: ["bg-danger-soft text-destructive", "✖ "],
+  failed: ["bg-danger-soft text-status-failed", "✖ "],
   succeeded: ["bg-success-soft text-success", "✔ "],
   skipped: ["bg-muted text-muted-foreground", "– "],
 };
@@ -164,7 +165,7 @@ function RunCounts({ counts }: { counts: Counts }) {
       </div>
       {counts.errors ? (
         <div>
-          <b className="block font-mono text-sm text-destructive tabular-nums">✖ {counts.errors}</b>to error links
+          <b className="block font-mono text-sm text-status-failed tabular-nums">✖ {counts.errors}</b>to error links
         </div>
       ) : null}
     </div>
@@ -177,14 +178,14 @@ function RunLinks(props: PropertiesProps & { id: string; status: string }) {
   return (
     <div className="mt-1 flex gap-3 text-2xs">
       {props.onShowData && !props.run?.history && status !== "running" && status !== "waiting" && (
-        <button type="button" onClick={() => props.onShowData!(props.id)} className={"cursor-pointer border-0 bg-transparent p-0 text-2xs underline " + (status === "skipped" ? "text-inherit" : "text-foreground")}>
+        <TextButton className="text-2xs text-inherit!" onClick={() => props.onShowData!(props.id)}>
           Show data
-        </button>
+        </TextButton>
       )}
       {props.onShowInLog && (status !== "skipped" || !props.onShowData || props.run?.history) && (
-        <button type="button" onClick={() => props.onShowInLog!(props.id)} className="cursor-pointer border-0 bg-transparent p-0 text-2xs text-foreground underline">
+        <TextButton className="text-2xs text-foreground!" onClick={() => props.onShowInLog!(props.id)}>
           Show in log
-        </button>
+        </TextButton>
       )}
     </div>
   );
@@ -196,7 +197,7 @@ export function WorkflowRun(props: PropertiesProps) {
   if (!run || run.status === "running" || !props.links) return null;
   const all = [...props.links.links.values()];
   const counts = (["followed", "not followed", "not evaluated"] as const).map((r) => [r, all.filter((o) => o.result === r).length] as const);
-  const look = run.status === "succeeded" ? "bg-success-soft text-success" : run.status === "failed" ? "bg-danger-soft text-destructive" : "bg-muted text-foreground";
+  const look = run.status === "succeeded" ? "bg-success-soft text-success" : run.status === "failed" ? "bg-danger-soft text-status-failed" : "bg-muted text-foreground";
   const sign = run.status === "succeeded" ? "✔" : run.status === "failed" ? "✖" : "■";
   const status = run.status[0].toUpperCase() + run.status.slice(1);
   return (
@@ -221,9 +222,9 @@ export function WorkflowRun(props: PropertiesProps) {
       </table>
       {props.onShowInLog && (
         <div className="mt-1 flex gap-3 text-2xs">
-          <button type="button" onClick={() => props.onShowInLog!("")} className="cursor-pointer border-0 bg-transparent p-0 text-2xs text-foreground underline">
+          <TextButton className="text-2xs text-foreground!" onClick={() => props.onShowInLog!("")}>
             Show in log
-          </button>
+          </TextButton>
         </div>
       )}
     </div>

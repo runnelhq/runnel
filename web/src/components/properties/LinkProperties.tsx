@@ -18,6 +18,8 @@ import { asExpression, ExpressionField } from "./ExpressionField";
 import { FieldList, NoFields } from "./FieldList";
 import { LinkRun } from "./RunResults";
 import type { PropertiesProps } from "./types";
+import { Head } from "../FormHead";
+import { Button } from "../ui/Button";
 
 /**
  * Properties of a link: condition, loop, disabled (mockup E7, state "link"); a condition
@@ -41,18 +43,7 @@ export function LinkProperties(props: PropertiesProps & { index: number; ctx: Ex
   };
   return (
     <div data-testid="link-properties">
-      <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
-        <span
-          className="grid h-6 min-w-6 place-items-center rounded-full border-[1.5px] border-current bg-card px-1 text-xs font-bold"
-          style={{ color: linkColors[kind] }}
-        >
-          {linkSymbols[kind]}
-        </span>
-        <div>
-          <h3 className="m-0 text-base leading-tight font-semibold">Link</h3>
-          <div className="font-mono text-2xs text-muted-foreground">links[{index}]</div>
-        </div>
-      </div>
+      <Head panel icon={<Sign color={linkColors[kind]}>{linkSymbols[kind]}</Sign>} name="Link" kind={`links[${index}]`} />
       <p className="mx-4 mt-0 mb-2 font-mono text-xs" data-testid="link-ends">
         {l.from} → {l.to}
       </p>
@@ -115,14 +106,9 @@ export function LinkProperties(props: PropertiesProps & { index: number; ctx: Ex
         onChange={(on) => props.onLinkChange(index, { disabled: on })}
       />
       <div className="px-4">
-        <button
-          type="button"
-          onClick={() => props.onDeleteLink(index)}
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-destructive bg-background px-2.5 text-xs font-medium text-destructive hover:bg-danger-soft"
-        >
-          <TrashIcon width={14} height={14} />
+        <Button kind="danger" icon={<TrashIcon width={14} height={14} />} onClick={() => props.onDeleteLink(index)}>
           Delete link
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -156,20 +142,16 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
         : `${d?.type ?? l.from} passes records it cannot process to its error links`;
   return (
     <div data-testid="link-properties">
-      <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
-        <span
-          className="grid h-6 min-w-6 place-items-center rounded-full border-[1.5px] border-current bg-card px-1 text-xs font-bold"
-          style={{ color: linkColors[kind] }}
-        >
-          {kind === "data" ? "→" : linkSymbols[kind]}
-        </span>
-        <div>
-          <h3 className="m-0 text-base leading-tight font-semibold">Link</h3>
-          <div className="font-mono text-2xs text-muted-foreground" data-testid="link-ends">
+      <Head
+        panel
+        icon={<Sign color={linkColors[kind]}>{kind === "data" ? "→" : linkSymbols[kind]}</Sign>}
+        name="Link"
+        kind={
+          <span data-testid="link-ends">
             {l.from} → {l.to}
-          </div>
-        </div>
-      </div>
+          </span>
+        }
+      />
       <p className="mx-4 mt-0 mb-2 text-xs text-muted-foreground">
         {kind === "info" ? (
           <>
@@ -243,14 +225,9 @@ export function PipelineLinkProperties(props: PropertiesProps & { index: number 
       )}
       <LinkFields kind={kind} schemas={props.schemas?.[l.from]} to={l.to} output={output} />
       <div className="px-4">
-        <button
-          type="button"
-          onClick={() => props.onDeleteLink(index)}
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-destructive bg-background px-2.5 text-xs font-medium text-destructive hover:bg-danger-soft"
-        >
-          <TrashIcon width={14} height={14} />
+        <Button kind="danger" icon={<TrashIcon width={14} height={14} />} onClick={() => props.onDeleteLink(index)}>
           Delete link
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -281,3 +258,10 @@ function LinkFields(props: { kind: "data" | "error" | "info"; schemas?: Transfor
     </Section>
   );
 }
+
+/** The sign of a link in the head of its properties. */
+const Sign = (props: { color: string; children: ReactNode }) => (
+  <span className="grid h-6 min-w-6 place-items-center rounded-full border-[1.5px] border-current bg-card px-1 text-xs font-bold" style={{ color: props.color }}>
+    {props.children}
+  </span>
+);

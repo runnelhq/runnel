@@ -1,26 +1,24 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { idPattern, usedFields, type Action, type Problem, type TransformSchemas, type Workflow } from "../../workflow";
 import { BookIcon, DetectIcon } from "../Icons";
-import { Field, inputClass, ProblemList, Section } from "./controls";
+import { Field, ProblemList, Section } from "./controls";
 import { FieldList, NoFields } from "./FieldList";
+import { Button } from "../ui/Button";
+import { TextField } from "../ui/fields";
 
 /** The help of the step is in its own panel (mockup E15c): one line to open it. */
 export function OpenHelp(props: { onOpen: () => void }) {
   return (
     <div className="mt-2 border-t border-border">
-      <h4 className="m-0 flex h-8.5 items-center gap-1.5 px-4 text-xs font-semibold">
+      <h4 className="m-0 flex h-8.5 items-center gap-1.5 px-4 text-sm font-semibold">
         <BookIcon width={13} height={13} />
         Help
       </h4>
       <div className="mx-4 mb-3 flex items-center gap-2 rounded-md border border-dashed border-border px-2.5 py-2 text-2xs text-muted-foreground">
         Fields, output, errors, limits and an example
-        <button
-          type="button"
-          onClick={props.onOpen}
-          className="ml-auto inline-flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2 text-2xs font-medium whitespace-nowrap text-foreground hover:bg-muted"
-        >
-          Open help <kbd className="font-mono text-[10px] opacity-75">F1</kbd>
-        </button>
+        <Button small className="ml-auto" onClick={props.onOpen}>
+          Open help <kbd className="font-mono text-2xs opacity-75">F1</kbd>
+        </Button>
       </div>
     </div>
   );
@@ -42,17 +40,16 @@ export function IdField(props: { id: string; taken: Set<string>; problems: Probl
   return (
     <Field label="ID" fieldKey="id" problems={props.problems} localError={error}>
       {(p) => (
-        <input
+        <TextField
           id={p.id}
           value={text}
-          aria-invalid={p.invalid}
+          invalid={p.invalid}
           onChange={(e) => setText(e.target.value.trim())}
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === "Enter") commit();
             if (e.key === "Escape") setText(props.id);
           }}
-          className={inputClass(p.invalid)}
         />
       )}
     </Field>
@@ -65,7 +62,7 @@ export function IdField(props: { id: string; taken: Set<string>; problems: Probl
  */
 export function LookupData(props: { workflow: Workflow; action: Action; children: ReactNode }) {
   const link = (props.workflow.links ?? []).find((l) => l.to === props.action.id && l.type === "info");
-  const symbol = "grid size-4.5 shrink-0 place-items-center rounded-full border-[1.5px] font-mono text-[10px] font-bold";
+  const symbol = "grid size-4.5 shrink-0 place-items-center rounded-full border-[1.5px] font-mono text-2xs font-bold";
   return (
     <Section title="Lookup data">
       {link ? (
@@ -77,7 +74,7 @@ export function LookupData(props: { workflow: Workflow; action: Action; children
           </span>
         </div>
       ) : (
-        <div role="alert" data-testid="lookup-source" className="mx-4 mb-3 flex items-center gap-2 rounded-md border border-destructive bg-danger-soft px-2.5 py-2 text-xs text-destructive">
+        <div role="alert" data-testid="lookup-source" className="mx-4 mb-3 flex items-center gap-2 rounded-md border border-destructive bg-danger-soft px-2.5 py-2 text-xs text-status-failed">
           <span className={symbol + " border-destructive"}>i</span>
           <span>
             <b>No info link</b>
@@ -148,8 +145,8 @@ export function FieldsSection(props: { value: unknown; problems: Problem[]; onDe
             {fields.map((f, i) => (
               <li key={i} className="grid h-6.5 grid-cols-[1fr_64px_88px] items-center gap-2 border-b border-border px-2.5 last:border-b-0">
                 <span className="truncate font-mono">{f.name}</span>
-                <span className="font-mono text-[10px] text-muted-foreground">{f.type}</span>
-                <span className="truncate text-right font-mono text-[10px] text-muted-foreground">{f.format}</span>
+                <span className="font-mono text-2xs text-muted-foreground">{f.type}</span>
+                <span className="truncate text-right font-mono text-2xs text-muted-foreground">{f.format}</span>
               </li>
             ))}
           </ul>
@@ -161,14 +158,9 @@ export function FieldsSection(props: { value: unknown; problems: Problem[]; onDe
         <ProblemList problems={props.problems} />
         {props.onDetect && (
           <div className="mx-4 mb-3">
-            <button
-              type="button"
-              onClick={props.onDetect}
-              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted"
-            >
-              <DetectIcon width={14} height={14} />
+            <Button icon={<DetectIcon width={14} height={14} />} onClick={props.onDetect}>
               Detect fields…
-            </button>
+            </Button>
             <p className="mt-1 mb-0 text-2xs text-muted-foreground">
               {fields.length > 0
                 ? "Only the listed columns are read. Change single fields in the YAML view."
