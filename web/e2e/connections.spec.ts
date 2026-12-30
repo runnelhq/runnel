@@ -49,9 +49,9 @@ test("the panel offers the connections of a fitting type and shows SQL on severa
   const choice = field(page, "with.connection").getByRole("combobox");
   await expectChosen(choice, "e2e-shop");
   // Only the types of databases fit db.query: the http connection is not offered.
+  await expect.poll(() => optionsOf(choice)).toContain("e2e-shop connections/ · sqlite"); // once the connections are loaded
   const offered = await optionsOf(choice);
   expect(offered[0]).toBe("Not set");
-  expect(offered).toContain("e2e-shop connections/ · sqlite");
   expect(offered.join("\n")).not.toContain("e2e-api");
   await expect(field(page, "with.sql").getByRole("textbox")).toHaveText(/SELECT COUNT\(\*\)\s*FROM orders/);
 

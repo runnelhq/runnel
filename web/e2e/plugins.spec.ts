@@ -98,6 +98,10 @@ test("a changed plugin is trusted again; one that cannot start offers Try again"
   await put(request, "plugins/demo/demo.plugin.yaml", pluginYAML("plugin.mjs, broken"));
   await page.reload();
   await row(page).locator("> div").click();
+  await expect(page.getByTestId("plugin-state")).toHaveText("! Changed since trusted");
+  // The list of plugins loads again after trusting. A late answer would already know the repair
+  // below and take "Try again" away before the click; without it the last list stays.
+  await page.route("**/api/v1/plugins", (route) => route.abort());
   await page.getByRole("button", { name: "Trust again…", exact: true }).click();
   await page.getByRole("alertdialog", { name: "Trust plugin demo?" }).getByRole("button", { name: "Trust plugin" }).click();
   await expect(page.getByTestId("plugin-state")).toHaveText("✖ Cannot start");
