@@ -143,8 +143,9 @@ test("links a failed run and the run of its error workflow in the list of runs",
   await page.getByRole("button", { name: /^Runs/ }).click();
   const view = page.getByTestId("runs-view");
   // The trigger filter offers the error workflow; its runs show "Error workflow".
-  await view.getByRole("combobox", { name: "Trigger" }).selectOption({ label: "Error workflow" });
-  await view.getByRole("combobox", { name: "File" }).selectOption(report);
+  await view.getByRole("combobox", { name: "Trigger" }).click();
+  await page.getByRole("option", { name: "Error workflow" }).click();
+  await choose(view.getByRole("combobox", { name: "File" }), report);
   const rows = view.getByRole("table", { name: "Runs" }).getByRole("row").filter({ hasText: "e2e-onerror-report.workflow.yaml" });
   await expect(rows.filter({ hasText: "Succeeded" }).first()).toContainText("Error workflow");
 
@@ -154,7 +155,7 @@ test("links a failed run and the run of its error workflow in the list of runs",
   const relation = details.getByTestId("run-relation");
   await expect(relation).toContainText("for run e2e-onerror-fail.workflow.yaml · ");
   const id = (await details.locator("dd").first().textContent())!;
-  const failed = (await relation.getByRole("button").getAttribute("title"))!;
+  const failed = (await relation.getByRole("button").getAttribute("data-tip"))!;
   await relation.getByRole("button").click();
   await expect(details.locator("dd").first()).toHaveText(failed);
   await expect(details.getByRole("alert")).toContainText('invalid duration "oops"');

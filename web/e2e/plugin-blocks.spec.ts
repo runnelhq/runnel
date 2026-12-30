@@ -39,7 +39,7 @@ test("the overview and the approval show what the composite actions use", async 
   await expect(usage).toContainText("2 files");
   await expect(usage.getByTestId("composite-usage")).toContainText("core.log");
   // file.delete works with files: marked with "!" and its meaning, not by colour alone.
-  await expect(usage.getByTitle("Runs programs or code or works with files")).toHaveText("!file.delete");
+  await expect(usage.locator('[data-tip="Runs programs or code or works with files"]')).toHaveText("!file.delete");
   await expect(usage).toContainText("runs programs or code or works with files");
   await expect(usage).toContainText("graph.microsoft.com");
   await expect(view.getByRole("region", { name: "Types" })).toContainText("The composite actions are listed once the plugin is trusted.");

@@ -180,6 +180,6 @@ test("links the runs of an after trigger both ways", async ({ page, request }) =
 
   // The chip in the list.
   const view = page.getByTestId("runs-view");
-  await view.getByRole("combobox", { name: "File" }).selectOption(target);
+  await choose(view.getByRole("combobox", { name: "File" }), target);
   await expect(view.getByRole("table", { name: "Runs" }).getByRole("row").filter({ hasText: "e2e-after-dst.workflow.yaml" }).first()).toContainText("after:e2e-after-dst");
 });

@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { expect, test } from "./copy";
+import { choose } from "./editor";
 
 // The state between runs in the editor (mockup design/mockups/s104c2-state.html), on the copy of
 // examples/hello of the worker.
@@ -71,7 +72,7 @@ test("the state lists, changes and deletes values", async ({ page }) => {
   await expect(page.getByTestId("file-summary")).toHaveText("3 values");
   await view.getByRole("textbox", { name: "Search keys" }).fill("LIST");
   await expect(rows).toHaveCount(2);
-  await view.getByRole("combobox", { name: "Environment" }).selectOption({ label: "prod" });
+  await choose(view.getByRole("combobox", { name: "Environment" }), "=prod");
   await expect(rows).toHaveCount(1);
 
   await rows.click();

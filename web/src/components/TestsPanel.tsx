@@ -4,6 +4,14 @@ import { diffText, runTests, testTarget, testTemplate, useTestResults, type Test
 import { Dialog } from "./Dialog";
 import { FlaskIcon, PipelineIcon, PlayIcon, PlusIcon, WorkflowIcon } from "./Icons";
 import { StatusChip } from "./TestView";
+import { Button } from "./ui/Button";
+import { Empty } from "./ui/Empty";
+import { TextField } from "./ui/fields";
+import { HeadRow, num, Row } from "./ui/table";
+import { rowTip } from "./ui/Tooltip";
+import { Views } from "./ui/Views";
+
+const columns = "grid-cols-[90px_minmax(160px,1.5fr)_minmax(140px,1fr)_56px_minmax(200px,2fr)] gap-3 px-3";
 
 type Target = { kind: "pipeline" | "workflow"; name: string };
 
@@ -67,78 +75,40 @@ export function TestsPanel(props: { target: Target | null; onOpenFile: (path: st
   const what = props.target?.kind === "workflow" ? "This workflow" : "This pipeline";
   return (
     <div data-testid="tests-panel" className="flex min-h-0 flex-1 flex-col border-t border-border text-xs">
-      <div className="flex h-9 flex-none items-center gap-2 border-b border-border px-3">
-        <button
-          type="button"
-          disabled={shown.length === 0 || running.size > 0}
-          onClick={() => void runTests(shown)}
-          className="inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs font-medium hover:bg-muted disabled:cursor-default disabled:opacity-50"
-        >
-          <span className="text-status-success">
-            <PlayIcon width={12} height={12} />
-          </span>
+      <div className="flex h-10 flex-none items-center gap-2 border-b border-border px-3">
+        <Button icon={<PlayIcon width={12} height={12} className="text-status-success" />} disabled={shown.length === 0 || running.size > 0} onClick={() => void runTests(shown)}>
           Run all
-        </button>
+        </Button>
         {props.target && (
-          <div role="group" aria-label="Which tests" className="inline-flex rounded-md border border-border bg-muted p-0.5">
-            {[
-              [true, `${what} · ${own.length}`],
-              [false, `All · ${all.length}`],
-            ].map(([value, label]) => (
-              <button
-                key={String(value)}
-                type="button"
-                aria-pressed={only === value}
-                onClick={() => setOnly(value as boolean)}
-                className="h-5.5 cursor-pointer rounded-sm border-0 bg-transparent px-2 text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Views
+            label="Which tests"
+            value={only ? "own" : "all"}
+            options={[
+              { value: "own", label: `${what} · ${own.length}` },
+              { value: "all", label: `All · ${all.length}` },
+            ]}
+            onChange={(v) => setOnly(v === "own")}
+          />
         )}
         <span data-testid="tests-summary" className="text-muted-foreground">
           {running.size > 0 ? `Running ${running.size === 1 ? "1 test" : `${running.size} tests`}…` : summary ? `${summary} · ${clock(last)}` : ""}
         </span>
         <span className="flex-1" />
         {props.target && (
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className="inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-xs text-foreground hover:bg-muted"
-          >
-            <PlusIcon width={12} height={12} />
+          <Button kind="ghost" icon={<PlusIcon width={12} height={12} />} onClick={() => setCreating(true)}>
             New test…
-          </button>
+          </Button>
         )}
       </div>
-      <div role="table" aria-label="Tests" className="min-h-0 flex-1 overflow-auto">
-        <div role="row" className="grid h-6 grid-cols-[90px_minmax(160px,1fr)_minmax(140px,1fr)_56px_minmax(200px,2fr)] items-center gap-3 bg-muted px-3 text-2xs text-muted-foreground">
-          <span role="columnheader">Result</span>
-          <span role="columnheader">Test</span>
-          <span role="columnheader">Runs</span>
-          <span role="columnheader" className="text-right">
-            Time
-          </span>
-          <span role="columnheader">First difference</span>
-        </div>
-        {shown.length === 0 && (
-          <p className="m-0 px-3 py-2 text-muted-foreground">{props.target && only ? `No test runs this ${props.target.kind} yet.` : "The project has no tests."}</p>
-        )}
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+        <div role="table" aria-label="Tests">
+          <HeadRow columns={columns} heads={["Result", "Test", "Runs", { label: "Time", num: true }, "First difference"]} />
         {shown.map((p) => {
           const r = results.get(p);
           const t = targetOf(p);
           const first = r ? firstLine(r) : null;
           return (
-            <div
-              key={p}
-              role="row"
-              data-testid="test-row"
-              tabIndex={0}
-              onClick={() => props.onOpenFile(p)}
-              onKeyDown={(e) => e.key === "Enter" && props.onOpenFile(p)}
-              className="grid h-7 cursor-pointer grid-cols-[90px_minmax(160px,1fr)_minmax(140px,1fr)_56px_minmax(200px,2fr)] items-center gap-3 border-b border-border px-3 hover:bg-muted/60"
-            >
+            <Row key={p} data-testid="test-row" columns={columns} onOpen={() => props.onOpenFile(p)}>
               <span role="cell">
                 {running.has(p) ? (
                   <span className="inline-flex h-4.5 items-center gap-1.25 rounded-full bg-accent px-1.75 text-2xs font-semibold text-primary">
@@ -151,7 +121,7 @@ export function TestsPanel(props: { target: Target | null; onOpenFile: (path: st
                   <span className="text-muted-foreground">– not run</span>
                 )}
               </span>
-              <span role="cell" className="flex min-w-0 items-center gap-1.5 font-mono" title={p}>
+              <span role="cell" className="flex min-w-0 items-center gap-1.5 font-mono" {...rowTip(p)}>
                 <FlaskIcon width={13} height={13} className="shrink-0 text-muted-foreground" />
                 <span className="truncate">{fileName(p)}</span>
               </span>
@@ -159,16 +129,18 @@ export function TestsPanel(props: { target: Target | null; onOpenFile: (path: st
                 {t && (t.kind === "workflow" ? <WorkflowIcon width={12} height={12} /> : <PipelineIcon width={12} height={12} />)}
                 <span className="truncate">{t ? `${t.kind} ${t.name}` : ""}</span>
               </span>
-              <span role="cell" className="text-right font-mono text-muted-foreground">
+              <span role="cell" className={num + " text-muted-foreground"}>
                 {r && r.status !== "error" ? `${r.durationMs} ms` : ""}
               </span>
-              <span role="cell" className="flex min-w-0 font-mono" title={first?.text}>
+              <span role="cell" className="flex min-w-0 font-mono" {...rowTip(first?.text)}>
                 <span className={"truncate " + (first?.muted ? "text-muted-foreground" : "")}>{first?.text}</span>
                 {first && first.more > 0 && <span className="shrink-0 whitespace-pre text-muted-foreground"> · +{first.more} more</span>}
               </span>
-            </div>
+            </Row>
           );
         })}
+        </div>
+        {shown.length === 0 && <Empty title={props.target && only ? `No test runs this ${props.target.kind} yet` : "The project has no tests"} />}
       </div>
       {creating && props.target && (
         <NewTestDialog
@@ -225,7 +197,8 @@ function NewTestDialog(props: { target: Target; files: string[]; onCancel: () =>
       </p>
       <label className="flex items-center gap-1 font-mono text-xs text-foreground">
         <span className="text-muted-foreground">{folder}/</span>
-        <input
+        <TextField
+          code
           aria-label="Name of the new test"
           value={name}
           onChange={(e) => {
@@ -233,11 +206,10 @@ function NewTestDialog(props: { target: Target; files: string[]; onCancel: () =>
             setError(null);
           }}
           onKeyDown={(e) => e.key === "Enter" && create()}
-          className="h-7 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-xs"
         />
         <span className="text-muted-foreground">.test.yaml</span>
       </label>
-      {(invalid || error) && <p className="mt-1.5 text-2xs text-destructive">✖ {error ?? invalid}</p>}
+      {(invalid || error) && <p className="mt-1.5 text-2xs text-status-failed">✖ {error ?? invalid}</p>}
     </Dialog>
   );
 }

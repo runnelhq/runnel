@@ -1,4 +1,5 @@
 import { expect, test } from "./copy";
+import { choose, expectChosen } from "./editor";
 
 // The list of runs (mockup design/mockups/s26d-runs.html, S26e1): runs from the run history
 // with filters and the details of a run. Against the server on a temporary copy of
@@ -38,7 +39,7 @@ test("lists the runs of the project with filters and details", async ({ page, re
   await page.getByRole("button", { name: /^Runs/ }).click();
   await expect(page.getByRole("tab", { name: /Runs/ })).toHaveAttribute("aria-selected", "true");
   const view = page.getByTestId("runs-view");
-  await view.getByRole("combobox", { name: "File" }).selectOption(path);
+  await choose(view.getByRole("combobox", { name: "File" }), path);
   const rows = view.getByRole("table", { name: "Runs" }).getByRole("row").filter({ hasText: "runs-list.workflow.yaml" });
   await expect(rows).toHaveCount(2);
   // Newest first, grouped by day; started with POST /runs: trigger "Editor".
@@ -50,15 +51,15 @@ test("lists the runs of the project with filters and details", async ({ page, re
   await expect(page.getByTestId("file-summary")).toHaveText("2 runs of runs-list.workflow.yaml");
 
   // Filters: status, trigger; "Clear filters" shows all again.
-  await view.getByRole("combobox", { name: "Status" }).selectOption("failed");
+  await choose(view.getByRole("combobox", { name: "Status" }), "failed");
   await expect(rows).toHaveCount(1);
-  await view.getByRole("combobox", { name: "Status" }).selectOption("succeeded");
-  await view.getByRole("combobox", { name: "Trigger" }).selectOption("cli");
+  await choose(view.getByRole("combobox", { name: "Status" }), "succeeded");
+  await choose(view.getByRole("combobox", { name: "Trigger" }), "cli");
   await expect(view.getByText("No runs match the filters")).toBeVisible();
   await view.getByRole("button", { name: "Clear filters" }).first().click();
-  await expect(view.getByRole("combobox", { name: "File" })).toHaveValue("");
-  await view.getByRole("combobox", { name: "File" }).selectOption(path);
-  await view.getByRole("combobox", { name: "Trigger" }).selectOption("editor");
+  await expectChosen(view.getByRole("combobox", { name: "File" }), "");
+  await choose(view.getByRole("combobox", { name: "File" }), path);
+  await choose(view.getByRole("combobox", { name: "Trigger" }), "editor");
   await expect(rows).toHaveCount(2);
 
   // Details of the failed run: error, parameters, actions, log; the file opens from there.
@@ -86,7 +87,7 @@ test("shows new runs without reloading and counts running ones in the header", a
   await page.goto("/");
   await page.getByRole("button", { name: /^Runs/ }).click();
   const view = page.getByTestId("runs-view");
-  await view.getByRole("combobox", { name: "File" }).selectOption(path);
+  await choose(view.getByRole("combobox", { name: "File" }), path);
   const rows = view.getByRole("table", { name: "Runs" }).getByRole("row").filter({ hasText: "runs-list.workflow.yaml" });
   // The runs of the earlier tests, from the API: counting the rows at once could be too
   // early, before the list has loaded them. Then wait until the list shows them.
@@ -130,7 +131,7 @@ test("opens a run of the history on the canvas, with older and newer runs", asyn
   await page.goto("/");
   await page.getByRole("button", { name: /^Runs/ }).click();
   const view = page.getByTestId("runs-view");
-  await view.getByRole("combobox", { name: "File" }).selectOption(path);
+  await choose(view.getByRole("combobox", { name: "File" }), path);
   await view.getByRole("row").filter({ hasText: "Failed" }).first().click();
   await page.getByTestId("run-details").getByRole("button", { name: "Open on canvas" }).click();
 
@@ -158,7 +159,7 @@ test("opens a run of the history on the canvas, with older and newer runs", asyn
 
   // All runs of this file: the list with the file filter.
   await info.getByRole("button", { name: "All runs of this file" }).click();
-  await expect(view.getByRole("combobox", { name: "File" })).toHaveValue(path);
+  await expectChosen(view.getByRole("combobox", { name: "File" }), path);
 
   // × hides the run again.
   await page.getByRole("tab", { name: /runs-list\.workflow\.yaml/ }).click();
@@ -168,13 +169,14 @@ test("opens a run of the history on the canvas, with older and newer runs", asyn
 });
 
 // The open list of a filter takes the colours of a popover, also in the dark scheme
-// (the select itself is transparent).
+// (the field of the filter has the colours of the page).
 test("the lists of the filters are readable in the dark scheme", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Dark", exact: true }).click();
   await page.getByRole("button", { name: /^Runs/ }).click();
-  const option = page.getByTestId("runs-view").getByRole("combobox", { name: "File" }).locator("option").first();
-  const colours = await option.evaluate((o) => {
+  await page.getByTestId("runs-view").getByRole("combobox", { name: "File" }).click();
+  const list = page.locator("[popover]", { has: page.getByRole("listbox", { name: "File" }) });
+  const colours = await list.evaluate((o) => {
     const s = getComputedStyle(o);
     return [s.backgroundColor, s.color];
   });
@@ -190,4 +192,21 @@ test("the lists of the filters are readable in the dark scheme", async ({ page }
   });
   expect(colours).toEqual(expected);
   expect(colours[0]).not.toEqual(colours[1]);
+});
+
+test("without runs, the head of the table stays and a file can be opened; the filters can be cleared", async ({ page }) => {
+  await page.route("**/api/v1/runs?*", (route) => route.fulfill({ json: { runs: [] } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Runs/ }).click();
+  const view = page.getByTestId("runs-view");
+  await expect(view.getByRole("heading", { name: "No runs yet" })).toBeVisible();
+  await expect(view.getByRole("table", { name: "Runs" }).getByRole("columnheader")).toHaveText(["Status", "Started ↓", "Duration", "File", "Trigger", "Env."]);
+
+  await choose(view.getByRole("combobox", { name: "Status" }), "failed");
+  await expect(view.getByRole("heading", { name: "No runs match the filters" })).toBeVisible();
+  await view.getByRole("button", { name: "Show all runs" }).click();
+  await expectChosen(view.getByRole("combobox", { name: "Status" }), "");
+
+  await view.getByRole("button", { name: "Open a workflow" }).click();
+  await expect(page.getByRole("dialog", { name: "Go to file" })).toBeVisible();
 });

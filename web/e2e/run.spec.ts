@@ -179,7 +179,7 @@ test("shows the log of the run, waiting actions and the result in the panel", as
   await page.reload();
   await page.getByRole("tree").getByText("run.workflow.yaml", { exact: true }).click();
   await page.getByRole("region", { name: "Problems and log" }).getByRole("button", { name: "Log" }).click();
-  await expect(page.getByText("No run yet.")).toBeVisible();
+  await expect(page.getByText("No run yet")).toBeVisible();
 
   // A failed action: its result in the panel, with a jump to the log line.
   await page.getByRole("button", { name: "Run with other values" }).click();

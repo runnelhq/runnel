@@ -4,9 +4,12 @@ import { fetchRun, timeOf } from "../runs";
 import { deleteStateValue, fetchState, fetchStateValue, filterState, saveStateValue, stateId, type StateValue } from "../state";
 import { CloseButton } from "./CloseButton";
 import { FilterSelect } from "./FilterSelect";
-import { Button } from "./ui/Button";
-import { TextArea, TextField } from "./ui/fields";
-import { PencilIcon, SearchIcon, StateIcon, WorkflowIcon } from "./Icons";
+import { Button, TextButton } from "./ui/Button";
+import { Empty } from "./ui/Empty";
+import { SearchField, TextArea, TextField } from "./ui/fields";
+import { GroupRow, HeadRow, Row } from "./ui/table";
+import { rowTip, tip } from "./ui/Tooltip";
+import { PencilIcon, WorkflowIcon } from "./Icons";
 
 /** At most this many rows; the search finds the others. */
 const maxRows = 500;
@@ -83,30 +86,20 @@ export function StateView(props: { active: boolean; tick: number; switcher: Reac
             options={environments.map((e) => [`=${e}`, e || "None"])}
             onChange={(v) => setEnvironment(v ? v.slice(1) : null)}
           />
-          <label className="flex h-7 w-50 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs text-muted-foreground">
-            <SearchIcon width={14} height={14} className="shrink-0" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-              placeholder="Search keys"
-              aria-label="Search keys"
-              className="min-w-0 flex-1 border-0 bg-transparent text-foreground outline-none"
-            />
-          </label>
+          <SearchField label="Search keys" className="w-50" placeholder="Search keys" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
           <span className="flex-1" />
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" title="Values that a run stores appear without reloading">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" {...tip("Values that a run stores appear without reloading")}>
             <span className="size-1.75 rounded-full bg-success" />
             Live
           </span>
         </div>
         {error && (
-          <div role="alert" className="flex gap-2 border-b border-border bg-danger-soft px-4 py-2 text-xs text-destructive">
+          <div role="alert" className="flex gap-2 border-b border-border bg-danger-soft px-4 py-2 text-xs text-status-failed">
             <span>✖</span>
             <span className="min-w-0 break-words">Could not load the state: {error}</span>
           </div>
         )}
-        {values?.length === 0 ? <Empty /> : values && <List values={shown} selected={id} onSelect={setSelected} />}
+        {values?.length === 0 ? <NoValues /> : values && <List values={shown} selected={id} onSelect={setSelected} />}
       </div>
       <section aria-label="Value" className="flex min-h-0 flex-col border-l border-border bg-background">
         <div className="flex h-9 shrink-0 items-center border-b border-border px-4">
@@ -128,43 +121,24 @@ export function StateView(props: { active: boolean; tick: number; switcher: Reac
   );
 }
 
-const rowClass = "grid grid-cols-[minmax(100px,180px)_64px_minmax(100px,1fr)_104px_minmax(80px,190px)] items-center gap-2.5 px-4 whitespace-nowrap";
+const columns = "grid-cols-[minmax(100px,180px)_64px_minmax(100px,1fr)_104px_minmax(80px,190px)] gap-2.5 px-4 whitespace-nowrap";
+const heads = ["Key", "Type", "Value", "Updated", "Set by"];
 
 function List(props: { values: StateValue[]; selected: string | null; onSelect: (v: StateValue) => void }) {
   const rows = props.values.slice(0, maxRows);
   const n = props.values.length;
   return (
     <div className="min-h-0 flex-1 overflow-auto text-xs" role="table" aria-label="State">
-      <div role="row" className={rowClass + " sticky top-0 z-[1] h-7 bg-muted text-2xs font-semibold text-muted-foreground"}>
-        {["Key", "Type", "Value", "Updated", "Set by"].map((h) => (
-          <span key={h} role="columnheader">
-            {h}
-          </span>
-        ))}
-      </div>
+      <HeadRow columns={columns} heads={heads} />
       {rows.map((v, i) => {
         const id = stateId(v);
         const selected = id === props.selected;
         return [
           (i === 0 || rows[i - 1].environment !== v.environment) && (
-            <div key={`env:${v.environment}`} role="row" className="flex h-6 items-center border-b border-border px-4 text-2xs font-semibold text-muted-foreground">
-              <span role="cell">{envLabel(v.environment)}</span>
-            </div>
+            <GroupRow key={`env:${v.environment}`}>{envLabel(v.environment)}</GroupRow>
           ),
-          <div
-            key={id}
-            role="row"
-            aria-selected={selected}
-            tabIndex={0}
-            onClick={() => props.onSelect(v)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" && e.key !== " ") return;
-              e.preventDefault(); // Space would scroll the list
-              props.onSelect(v);
-            }}
-            className={rowClass + " h-8.5 cursor-default border-b border-border " + (selected ? "bg-accent text-accent-foreground" : "hover:bg-muted")}
-          >
-            <span role="cell" title={v.key} className="truncate font-mono text-2xs">
+          <Row key={id} columns={columns} selected={selected} onOpen={() => props.onSelect(v)}>
+            <span role="cell" {...rowTip(v.key)} className="truncate font-mono text-2xs">
               {v.key}
             </span>
             <span role="cell" className="text-muted-foreground">
@@ -177,11 +151,11 @@ function List(props: { values: StateValue[]; selected: string | null; onSelect: 
             <span role="cell" className="font-mono text-2xs">
               {updatedLabel(v.updated)}
             </span>
-            <span role="cell" title={v.path} className="inline-flex min-w-0 items-center gap-1.5">
+            <span role="cell" {...rowTip(v.path)} className="inline-flex min-w-0 items-center gap-1.5">
               {v.path ? <WorkflowIcon width={14} height={14} className="shrink-0 text-muted-foreground" /> : <PencilIcon width={14} height={14} className="shrink-0 text-muted-foreground" />}
               <span className="truncate">{v.path ? fileName(v.path) : "by hand"}</span>
             </span>
-          </div>,
+          </Row>,
         ];
       })}
       <div className="flex min-h-10 items-center gap-3 px-4 text-muted-foreground">
@@ -252,26 +226,26 @@ function Details(props: {
         <dt>Type</dt>
         <dd>{value.type}</dd>
         <dt>Updated</dt>
-        <dd title={value.updated}>{updatedLabel(value.updated)}</dd>
+        <dd {...tip(value.updated)}>{updatedLabel(value.updated)}</dd>
         <dt>Set by</dt>
-        <dd title={value.path}>
+        <dd {...tip(value.path)}>
           {value.path ? fileName(value.path) : "by hand"}
           {value.runId && (
-            <button type="button" onClick={() => void showRun(value.runId!)} className="block cursor-pointer border-0 bg-transparent p-0 text-xs text-primary underline underline-offset-2">
+            <TextButton className="block text-xs" onClick={() => void showRun(value.runId!)}>
               Show the run
-            </button>
+            </TextButton>
           )}
         </dd>
       </dl>
       {error && (
-        <div role="alert" className="mb-3.5 rounded-md bg-danger-soft px-3 py-2.5 break-words text-destructive">
+        <div role="alert" className="mb-3.5 rounded-md bg-danger-soft px-3 py-2.5 break-words text-status-failed">
           ✖ {error}
         </div>
       )}
       {asking ? (
         <>
           <div role="alertdialog" aria-label={`Delete ${value.key}?`} className="mb-3.5 rounded-md bg-danger-soft px-3 py-2.5">
-            <b className="mb-0.5 block break-all text-destructive">
+            <b className="mb-0.5 block break-all text-status-failed">
               ✖ Delete {value.key}
               {value.environment && ` for ${value.environment}`}?
             </b>
@@ -344,14 +318,13 @@ function useFullText(value: StateValue, onError: (message: string) => void): str
   return loaded?.rev === rev ? loaded.text : null;
 }
 
-function Empty() {
+function NoValues() {
   return (
-    <div className="grid flex-1 place-items-center p-8">
-      <div className="max-w-105 text-center text-xs text-muted-foreground">
-        <span className="inline-grid size-11 place-items-center rounded-full bg-muted">
-          <StateIcon width={22} height={22} />
-        </span>
-        <h2 className="mt-3 mb-1 text-md font-semibold text-foreground">No values yet</h2>
+    <>
+      <div role="table" aria-label="State" className="text-xs">
+        <HeadRow columns={columns} heads={heads} />
+      </div>
+      <Empty title="No values yet">
         <p className="m-0 mb-2">
           Workflows keep values from one run to the next with <span className="font-mono">core.set-state</span>, e.g. up to which point in time orders are loaded, and read them with{" "}
           <span className="font-mono">core.get-state</span>.
@@ -359,7 +332,7 @@ function Empty() {
         <p className="m-0">
           Runs started in the editor store them only with <b className="font-semibold text-foreground">State: Read and save</b> in the run dialog.
         </p>
-      </div>
-    </div>
+      </Empty>
+    </>
   );
 }

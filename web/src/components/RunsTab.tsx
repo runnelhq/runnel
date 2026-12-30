@@ -2,12 +2,13 @@ import { type ComponentProps, useEffect, useState } from "react";
 import { HistoryIcon, StateIcon } from "./Icons";
 import { RunsView } from "./RunsView";
 import { StateView } from "./StateView";
+import { Views, type ViewOption } from "./ui/Views";
 
-const views = [
-  ["runs", "Runs", HistoryIcon],
-  ["state", "State", StateIcon],
-] as const;
-type View = (typeof views)[number][0];
+type View = "runs" | "state";
+const views: ViewOption<View>[] = [
+  { value: "runs", label: "Runs", icon: <HistoryIcon width={13} height={13} /> },
+  { value: "state", label: "State", icon: <StateIcon width={13} height={13} /> },
+];
 
 /**
  * The tab "Runs" with its two views (mockup S104c2): the list of runs and the state they leave behind. Both stay
@@ -31,20 +32,7 @@ export function RunsTab(props: Omit<ComponentProps<typeof RunsView>, "switcher">
 
   const switcher = (
     <>
-      <div role="group" aria-label="View" className="inline-flex shrink-0 gap-0.5 rounded-md border border-border bg-muted p-0.5">
-        {views.map(([v, label, Icon]) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={view === v}
-            onClick={() => show(v)}
-            className="inline-flex h-5.5 cursor-pointer items-center gap-1.5 rounded-sm border-0 bg-transparent px-2 text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-sm"
-          >
-            <Icon width={13} height={13} />
-            {label}
-          </button>
-        ))}
-      </div>
+      <Views label="View" value={view} options={views} onChange={show} />
       <span className="mx-1 h-5 w-px shrink-0 bg-border" />
     </>
   );

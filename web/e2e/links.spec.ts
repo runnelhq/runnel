@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { choose } from "./editor";
 
 // The results of the links after a run (E23d2, mockup design/mockups/e23d-links.html): line form and
 // sign per result on the canvas, the legend, the card of a link with the value of its condition and its
@@ -205,7 +206,7 @@ test("derives the results of a run from the history, without values", async ({ p
   await page.goto("/");
   await page.getByRole("button", { name: /^Runs/ }).click();
   const view = page.getByTestId("runs-view");
-  await view.getByRole("combobox", { name: "File" }).selectOption(path);
+  await choose(view.getByRole("combobox", { name: "File" }), path);
   // The newest run is that of the test.
   await view.getByRole("row").filter({ hasText: "links.workflow.yaml" }).first().click();
   await page.getByTestId("run-details").getByRole("button", { name: "Open on canvas" }).click();

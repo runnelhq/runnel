@@ -9,7 +9,6 @@ import {
   ClockIcon,
   CopyIcon,
   GlobeIcon,
-  HistoryIcon,
   KindIcon,
   PencilIcon,
   ReloadIcon,
@@ -19,6 +18,10 @@ import {
 } from "./Icons";
 import { CloseButton } from "./CloseButton";
 import { FilterSelect } from "./FilterSelect";
+import { Button, IconButton, TextButton } from "./ui/Button";
+import { Empty } from "./ui/Empty";
+import { GroupRow, HeadRow, num, Row } from "./ui/table";
+import { rowTip, tip } from "./ui/Tooltip";
 
 /**
  * The list of runs of the project (mockup S26d, states "list", "filter" and "empty"): runs of
@@ -37,6 +40,8 @@ export function RunsView(props: {
   keepDays?: number;
   maxRuns?: number;
   onOpenFile: (path: string) => void;
+  /** Asks for a file to open, while there are no runs. */
+  onFindFile: () => void;
   /** Opens the run on the canvas of its file (S26e2). */
   onOpenRun: (path: string, id: string) => void;
   onSummary: (text: string | null) => void;
@@ -159,45 +164,57 @@ export function RunsView(props: {
             onChange={(v) => setFilter((f) => ({ ...f, trigger: v || undefined }))}
           />
           {filtered && (
-            <button type="button" onClick={() => setFilter({})} className="shrink-0 cursor-pointer border-0 bg-transparent px-1 text-xs font-medium text-primary">
+            <Button kind="link" onClick={() => setFilter({})}>
               Clear filters
-            </button>
+            </Button>
           )}
           <span className="flex-1" />
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" title="Running and new runs appear without reloading">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground" {...tip("Running and new runs appear without reloading")}>
             <span className="size-1.75 rounded-full bg-success" />
             Live
           </span>
-          <button
-            type="button"
-            title="Reload"
-            aria-label="Reload"
-            onClick={() => setFilter((f) => ({ ...f }))}
-            className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground"
-          >
+          <IconButton size={30} framed label="Reload" onClick={() => setFilter((f) => ({ ...f }))}>
             <ReloadIcon width={14} height={14} />
-          </button>
+          </IconButton>
         </div>
         {error && (
-          <div role="alert" className="flex gap-2 border-b border-border bg-danger-soft px-4 py-2 text-xs text-destructive">
+          <div role="alert" className="flex gap-2 border-b border-border bg-danger-soft px-4 py-2 text-xs text-status-failed">
             <span>✖</span>
             <span className="min-w-0 break-words">Could not load the runs: {error}</span>
           </div>
         )}
-        {runs && runs.length === 0 ? (
-          <Empty filtered={filtered} keep={<Keep {...props} />} onClear={() => setFilter({})} />
+        {runs?.length === 0 ? (
+          <>
+            <div role="table" aria-label="Runs">
+              <HeadRow columns={columns} heads={heads} />
+            </div>
+            {filtered ? (
+              <Empty
+                title="No runs match the filters"
+                action={
+                  <Button small onClick={() => setFilter({})}>
+                    Show all runs
+                  </Button>
+                }
+              />
+            ) : (
+              <Empty
+                title="No runs yet"
+                action={
+                  <Button small onClick={props.onFindFile}>
+                    Open a workflow
+                  </Button>
+                }
+              >
+                Runs from the editor, from triggers and from <span className="font-mono">runnel run</span> appear here as soon as they start.
+                <br />
+                <Keep {...props} />
+              </Empty>
+            )}
+          </>
         ) : (
           <div className="min-h-0 flex-1 overflow-auto text-xs" role="table" aria-label="Runs">
-            <div role="row" className={rowClass + " sticky top-0 z-[1] h-7 bg-muted text-2xs font-semibold text-muted-foreground"}>
-              <span role="columnheader">Status</span>
-              <span role="columnheader">Started ↓</span>
-              <span role="columnheader" className="text-right">
-                Duration
-              </span>
-              <span role="columnheader">File</span>
-              <span role="columnheader">Trigger</span>
-              <span role="columnheader">Env.</span>
-            </div>
+            <HeadRow columns={columns} heads={heads} />
             {(runs ?? []).map((r, i) => (
               <RunRow key={r.id} run={r} day={i === 0 || dayLabel(runs![i - 1].startedAt) !== dayLabel(r.startedAt)} selected={r.id === selected} onSelect={() => setSelected(r.id)} />
             ))}
@@ -205,9 +222,9 @@ export function RunsView(props: {
               <div className="flex h-10 items-center gap-3 px-4 text-muted-foreground">
                 <span>{more ? `Newest ${runs.length} runs` : runs.length === 1 ? "1 run" : `${runs.length} runs`}</span>
                 {more && (
-                  <button type="button" onClick={loadOlder} className="h-6.5 cursor-pointer rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground">
+                  <Button small onClick={loadOlder}>
                     Load older runs
-                  </button>
+                  </Button>
                 )}
                 <span className="flex-1" />
                 <Keep {...props} />
@@ -245,7 +262,8 @@ export function RunsView(props: {
 }
 
 // The trigger column holds after:<name> (mockup S74d).
-const rowClass = "grid grid-cols-[104px_64px_52px_minmax(120px,1fr)_minmax(96px,210px)_40px] items-center gap-2.5 px-4 whitespace-nowrap";
+const columns = "grid-cols-[104px_76px_72px_minmax(120px,1fr)_minmax(96px,210px)_44px] gap-2.5 px-4 whitespace-nowrap";
+const heads = ["Status", "Started ↓", { label: "Duration", num: true as const }, "File", "Trigger", "Env."];
 
 const statusInfo: Record<RunStatus, { symbol: string; text: string; color: string; dot: string }> = {
   running: { symbol: "", text: "Running", color: "text-status-running", dot: "bg-status-running text-background" },
@@ -259,7 +277,7 @@ export function RunStatusLabel({ status }: { status: RunStatus }) {
   const s = statusInfo[status];
   return (
     <span className={"inline-flex items-center gap-1.5 font-semibold " + s.color}>
-      <span className={"grid size-4 shrink-0 place-items-center rounded-full text-[9px] " + s.dot}>
+      <span className={"grid size-4 shrink-0 place-items-center rounded-full text-2xs " + s.dot}>
         {status === "running" ? <span className="size-2 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" /> : s.symbol}
       </span>
       {s.text}
@@ -277,7 +295,7 @@ export function TriggerChip({ trigger }: { trigger?: string }) {
 
 function Chip({ trigger, icon }: { trigger?: string; icon: React.ReactNode }) {
   return (
-    <span className={"inline-flex h-5 max-w-full items-center gap-1 truncate rounded-full bg-secondary px-2 text-[10px] font-medium text-secondary-foreground " + (trigger && trigger !== errorTrigger ? "font-mono" : "")}>
+    <span className={"inline-flex h-5 max-w-full items-center gap-1 truncate rounded-full bg-secondary px-2 text-2xs font-medium text-secondary-foreground " + (trigger && trigger !== errorTrigger ? "font-mono" : "")}>
       {icon}
       <span className="truncate">{triggerLabel(trigger)}</span>
     </span>
@@ -289,33 +307,18 @@ function RunRow(props: { run: RunInfo; day: boolean; selected: boolean; onSelect
   const name = r.path.slice(r.path.lastIndexOf("/") + 1);
   return (
     <>
-      {props.day && (
-        <div role="row" className="flex h-6 items-center border-b border-border px-4 text-2xs font-semibold text-muted-foreground">
-          <span role="cell">{dayLabel(r.startedAt)}</span>
-        </div>
-      )}
-      <div
-        role="row"
-        aria-selected={props.selected}
-        tabIndex={0}
-        onClick={props.onSelect}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter" && e.key !== " ") return;
-          e.preventDefault(); // Space would scroll the list
-          props.onSelect();
-        }}
-        className={rowClass + " h-8.5 cursor-default border-b border-border " + (props.selected ? "bg-accent text-accent-foreground" : "hover:bg-muted")}
-      >
+      {props.day && <GroupRow>{dayLabel(r.startedAt)}</GroupRow>}
+      <Row columns={columns} selected={props.selected} onOpen={props.onSelect}>
         <span role="cell">
           <RunStatusLabel status={r.status} />
         </span>
         <span role="cell" className="font-mono text-2xs">
           {timeOf(r.startedAt)}
         </span>
-        <span role="cell" className="text-right font-mono text-2xs">
+        <span role="cell" className={num}>
           {r.status === "running" ? "…" : formatDuration(r.durationMs)}
         </span>
-        <span role="cell" className="inline-flex min-w-0 items-center gap-1.5" title={r.path}>
+        <span role="cell" className="inline-flex min-w-0 items-center gap-1.5" {...rowTip(r.path)}>
           <KindIcon kind={r.kind} width={14} height={14} className="shrink-0 text-muted-foreground" />
           <span className="truncate">{name}</span>
         </span>
@@ -325,7 +328,7 @@ function RunRow(props: { run: RunInfo; day: boolean; selected: boolean; onSelect
         <span role="cell" className="truncate font-mono text-2xs">
           {r.environment}
         </span>
-      </div>
+      </Row>
     </>
   );
 }
@@ -335,38 +338,8 @@ function Keep(props: { keepDays?: number; maxRuns?: number; onOpenFile: (path: s
   return (
     <span className="text-xs text-muted-foreground">
       Kept for {props.keepDays ?? 30} days, at most {(props.maxRuns ?? 10000).toLocaleString("en-US")} runs ·{" "}
-      <button type="button" onClick={() => props.onOpenFile("project.yaml")} className="cursor-pointer border-0 bg-transparent p-0 text-xs text-primary underline">
-        project.yaml
-      </button>
+      <TextButton onClick={() => props.onOpenFile("project.yaml")}>project.yaml</TextButton>
     </span>
-  );
-}
-
-function Empty(props: { filtered: boolean; keep: React.ReactNode; onClear: () => void }) {
-  return (
-    <div className="grid flex-1 place-items-center p-8">
-      <div className="max-w-105 text-center text-muted-foreground">
-        <span className="inline-grid size-11 place-items-center rounded-full bg-muted">
-          <HistoryIcon width={22} height={22} />
-        </span>
-        {props.filtered ? (
-          <>
-            <h2 className="mt-3 mb-1 text-md font-semibold text-foreground">No runs match the filters</h2>
-            <button type="button" onClick={props.onClear} className="cursor-pointer border-0 bg-transparent text-sm font-medium text-primary">
-              Clear filters
-            </button>
-          </>
-        ) : (
-          <>
-            <h2 className="mt-3 mb-1 text-md font-semibold text-foreground">No runs yet</h2>
-            <p className="m-0 mb-2">
-              Runs from the editor, from triggers and from <span className="font-mono">runnel run</span> appear here as soon as they start.
-            </p>
-            {props.keep}
-          </>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -380,9 +353,9 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
   const trigger = r.trigger && props.triggers.find((t) => `${t.type}:${t.name}` === r.trigger);
   const params = Object.entries(r.params ?? {});
   const fileLink = (path: string) => (
-    <button type="button" onClick={() => props.onOpenFile(path)} className="cursor-pointer border-0 bg-transparent p-0 text-left font-mono text-2xs break-all text-primary underline">
+    <TextButton mono className="text-left break-all" onClick={() => props.onOpenFile(path)}>
       {path}
-    </button>
+    </TextButton>
   );
   return (
     <div data-testid="run-details">
@@ -402,16 +375,11 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
               <span key={x.kind + x.id}>
                 {relationText[x.kind]}{" "}
                 {x.run ? (
-                  <button
-                    type="button"
-                    title={x.run.id}
-                    onClick={() => props.onSelectRun(x.run!.id)}
-                    className="cursor-pointer border-0 bg-transparent p-0 text-left font-mono text-2xs break-all text-primary underline"
-                  >
+                  <TextButton mono tooltip={x.run.id} className="text-left break-all" onClick={() => props.onSelectRun(x.run!.id)}>
                     {runLabel(x.run)}
-                  </button>
+                  </TextButton>
                 ) : (
-                  <span className="font-mono" title="The run is no longer in the run history">
+                  <span className="font-mono" {...tip("The run is no longer in the run history")}>
                     {x.id}
                   </span>
                 )}
@@ -422,26 +390,15 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
         )}
       </div>
       <div className="flex gap-2 px-4 pb-3">
-        <button
-          type="button"
-          onClick={props.onOpenRun}
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground"
-        >
-          <WorkflowIcon width={14} height={14} />
+        <Button kind="primary" icon={<WorkflowIcon width={14} height={14} />} onClick={props.onOpenRun}>
           Open on canvas
-        </button>
-        <button
-          type="button"
-          title="Copy run ID"
-          onClick={() => void navigator.clipboard?.writeText(r.id)}
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium"
-        >
-          <CopyIcon width={14} height={14} />
+        </Button>
+        <Button icon={<CopyIcon width={14} height={14} />} tooltip="Copy run ID" onClick={() => void navigator.clipboard?.writeText(r.id)}>
           Copy ID
-        </button>
+        </Button>
       </div>
       {r.error && (
-        <div role="alert" className="mx-4 mb-3 rounded-md bg-danger-soft px-2.5 py-2 text-xs break-words text-destructive">
+        <div role="alert" className="mx-4 mb-3 rounded-md bg-danger-soft px-2.5 py-2 text-xs break-words text-status-failed">
           ✖ {r.error}
         </div>
       )}
@@ -487,7 +444,7 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
         {actions && r.actions.length > 0 && (
           <div className="mx-4 mb-3 rounded-md border border-border text-xs">
             {r.actions.map((a) => (
-              <div key={a.id} title={a.error} className="grid h-7 grid-cols-[18px_1fr_auto] items-center gap-2 border-b border-border px-2.5 last:border-b-0">
+              <div key={a.id} {...tip(a.error)} className="grid h-7 grid-cols-[18px_1fr_auto] items-center gap-2 border-b border-border px-2.5 last:border-b-0">
                 <span className={"text-center text-2xs font-bold " + actionColor[a.status]}>{actionSymbol[a.status]}</span>
                 <span className="truncate">
                   {a.id} <span className="font-mono text-2xs text-muted-foreground">{a.type}</span>
@@ -512,7 +469,7 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
           <div className="mx-4 mb-3 font-mono text-2xs" role="log" aria-label="Run log">
             {r.logTruncated && <div className="mb-1 text-muted-foreground">The oldest lines are not kept.</div>}
             {r.log.map((l, i) => (
-              <div key={i} className={"py-0.5 break-words " + (l.level === "error" ? "text-destructive" : l.level === "warn" ? "text-warning" : l.level === "debug" ? "text-muted-foreground" : "")}>
+              <div key={i} className={"py-0.5 break-words " + (l.level === "error" ? "text-status-failed" : l.level === "warn" ? "text-warning" : l.level === "debug" ? "text-muted-foreground" : "")}>
                 <span className="text-muted-foreground">{timeOf(l.time)}</span> {l.actionId && <b>{l.actionId}: </b>}
                 {l.message}
               </div>

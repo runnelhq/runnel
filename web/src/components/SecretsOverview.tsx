@@ -3,6 +3,7 @@ import { openFile, secretsOverviewEvent, takeSecretsRequest, type SecretInfo, ty
 import { ChevronIcon, ChevronUpIcon, CopyIcon } from "./Icons";
 import { advice, ago, serviceHint, signClass, signOf, stateOf, useSecretActions } from "./SecretField";
 import { Button, IconButton, TextButton } from "./ui/Button";
+import { td, th, trHover } from "./ui/table";
 import { Views } from "./ui/Views";
 
 /**
@@ -75,16 +76,16 @@ export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () =>
       <table className="w-full border-collapse text-xs" aria-label="Secrets of the project">
         <thead>
           <tr>
-            <th className={th}>Secret</th>
+            <th className={th()}>Secret</th>
             {envs.map((e) => (
-              <th key={e} className={th}>
+              <th key={e} className={th()}>
                 {e || "project"}
-                <small className="block font-mono text-2xs font-normal tracking-normal normal-case">
+                <small className="ml-1.5 font-mono text-2xs font-normal tracking-normal normal-case">
                   {storeOf(e) === "local" ? "local · this computer" : (storeOf(e) ?? "")}
                 </small>
               </th>
             ))}
-            <th className={th} />
+            <th className={th()} />
           </tr>
         </thead>
         <tbody>
@@ -94,25 +95,25 @@ export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () =>
             const n = s.uses.length;
             return (
               <Fragment key={key}>
-                <tr data-secret={s.name} onClick={() => setOpen(isOpen ? null : key)} className={"cursor-pointer " + (isOpen ? "bg-card" : "")}>
-                  <td className={td + " font-mono font-medium" + (isOpen ? " border-b-0" : "")}>
+                <tr data-secret={s.name} onClick={() => setOpen(isOpen ? null : key)} className={"cursor-pointer " + (isOpen ? "bg-card" : trHover)}>
+                  <td className={cell + " font-mono font-medium" + (isOpen ? " border-b-0" : "")}>
                     {s.store ? `${s.store}/` : ""}
                     {s.name}
                     <small className="mt-px block font-sans text-2xs font-normal text-muted-foreground">{n === 1 ? "1 use" : `${n} uses`}</small>
                   </td>
                   {envs.map((e) => {
                     const st = s.environments[e];
-                    if (!st) return <td key={e} className={td} />;
+                    if (!st) return <td key={e} className={cell} />;
                     const x = stateOf(st);
                     return (
-                      <td key={e} className={td + " text-2xs whitespace-nowrap" + (isOpen ? " border-b-0" : "")}>
+                      <td key={e} className={cell + " text-2xs whitespace-nowrap" + (isOpen ? " border-b-0" : "")}>
                         <span className={"font-bold " + signClass[x]}>{signOf(x)}</span>{" "}
                         {x === "set" ? "set" : x === "missing" ? "missing" : x === "plain" ? "plain text" : "cannot be read"}{" "}
                         {x === "set" && <span className="text-muted-foreground">{st.store === "env" ? "variable" : ago(st.updated)}</span>}
                       </td>
                     );
                   })}
-                  <td className={td + " w-7.5 text-right text-muted-foreground" + (isOpen ? " border-b-0" : "")}>
+                  <td className={cell + " w-7.5 text-right text-muted-foreground" + (isOpen ? " border-b-0" : "")}>
                     <IconButton size={20} aria-expanded={isOpen} label={`Details of ${s.name}`}>
                       {isOpen ? <ChevronUpIcon width={13} height={13} /> : <ChevronIcon open width={13} height={13} />}
                     </IconButton>
@@ -159,12 +160,12 @@ export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () =>
           {(filter === "all" || filter === "unused") &&
             unused.map((v) => (
               <tr key={`unused/${v.name}`} data-secret={v.name} className="text-muted-foreground">
-                <td className={td + " font-mono font-medium"}>
+                <td className={cell + " font-mono font-medium"}>
                   {v.name}
                   <small className="mt-px block font-sans text-2xs font-normal">not used</small>
                 </td>
                 {envs.map((e) => (
-                  <td key={e} className={td + " text-2xs whitespace-nowrap"}>
+                  <td key={e} className={cell + " text-2xs whitespace-nowrap"}>
                     {localEnvs.includes(e) || (localEnvs.length === 0 && e === envs[envs.length - 1]) ? (
                       <>
                         <span className="font-bold text-success">●</span> set{" "}
@@ -177,12 +178,12 @@ export function SecretsOverview(props: { info: SecretsInfo | null; onShow: () =>
                     )}
                   </td>
                 ))}
-                <td className={td} />
+                <td className={cell} />
               </tr>
             ))}
           {shown.length === 0 && (filter !== "all" && filter !== "unused" ? true : unused.length === 0) && (
             <tr>
-              <td colSpan={cols} className={td + " text-muted-foreground"}>
+              <td colSpan={cols} className={cell + " text-muted-foreground"}>
                 {filter === "all" ? "The project uses no secrets yet." : "No secret matches the filter."}
               </td>
             </tr>
@@ -250,8 +251,7 @@ export function SecretsReadOnly(props: { info: SecretsInfo | null }) {
   );
 }
 
-const th = "border-b border-border px-2 pt-1 pb-1.25 text-left align-bottom text-2xs font-semibold tracking-[.05em] whitespace-nowrap text-muted-foreground uppercase";
-const td = "border-b border-border px-2 py-1.75 align-top";
+const cell = td + " py-1.25 align-top";
 
 function Command(props: { text: string }) {
   return (

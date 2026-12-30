@@ -1,9 +1,12 @@
-import { Button } from "./ui/Button";
 import { useState, type ReactNode } from "react";
 import { categoryColor } from "../catalog";
 import { formatBytes, shortHash, type CompositeUsage, type PluginInfo, type PluginUse } from "../plugins";
 import { Dialog } from "./Dialog";
 import { ChevronIcon, CopyIcon, PlugIcon, ReloadIcon, ShieldIcon } from "./Icons";
+import { Button, IconButton, TextButton } from "./ui/Button";
+import { Empty } from "./ui/Empty";
+import { td, th } from "./ui/table";
+import { tip } from "./ui/Tooltip";
 
 /**
  * The overview of a plugin (mockup S52, design/mockups/s52-plugins.html): the state of its
@@ -26,8 +29,8 @@ export function PluginView(props: {
   if (p === undefined) return <div className="flex-1" aria-busy="true" />;
   if (p === null) {
     return (
-      <div className="grid flex-1 place-items-center p-8 text-center text-xs text-muted-foreground" role="alert">
-        {props.error ?? "The plugin cannot be read; check its .plugin.yaml file in the YAML view."}
+      <div className="flex flex-1 flex-col" role="alert">
+        <Empty title="The plugin cannot be read">{props.error ?? "Check its .plugin.yaml file in the YAML view."}</Empty>
       </div>
     );
   }
@@ -140,7 +143,7 @@ export function Usage(props: { usage: CompositeUsage }) {
         <dd className="m-0 flex flex-wrap gap-1">
           {u.types.map((t) =>
             u.highlighted.includes(t) ? (
-              <span key={t} title="Runs programs or code or works with files" className={chip + " border-transparent bg-warning-soft font-semibold text-warning"}>
+              <span key={t} {...tip("Runs programs or code or works with files")} className={chip + " border-transparent bg-warning-soft font-semibold text-warning"}>
                 <span className="font-sans font-bold">!</span>
                 {t}
               </span>
@@ -159,7 +162,7 @@ export function Usage(props: { usage: CompositeUsage }) {
             </span>
           ))}
           {u.callerHosts && (
-            <span title="An address or connection comes from the step that calls the action (with:)" className={chip + " border-border bg-muted font-sans text-muted-foreground italic"}>
+            <span {...tip("An address or connection comes from the step that calls the action (with:)")} className={chip + " border-border bg-muted font-sans text-muted-foreground italic"}>
               host from the caller
             </span>
           )}
@@ -202,26 +205,20 @@ function Section(props: { title: string; count?: ReactNode; children: ReactNode 
 
 function FileLink(props: { path: string; onOpen: (path: string) => void }) {
   return (
-    <button type="button" onClick={() => props.onOpen(props.path)} className="cursor-pointer border-0 bg-transparent p-0 font-mono text-2xs text-primary underline underline-offset-2">
+    <TextButton mono onClick={() => props.onOpen(props.path)}>
       {props.path}
-    </button>
+    </TextButton>
   );
 }
 
 /** A command for the Windows service, to copy (the editor never writes its approvals). */
 export function Command(props: { text: string }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-sm border border-border bg-muted py-px pr-1 pl-1.5 font-mono text-[10px] text-foreground">
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-sm border border-border bg-muted py-px pr-1 pl-1.5 font-mono text-2xs text-foreground">
       <span className="truncate">{props.text}</span>
-      <button
-        type="button"
-        title="Copy"
-        aria-label="Copy the command"
-        onClick={() => void navigator.clipboard?.writeText(props.text)}
-        className="grid size-4.5 shrink-0 cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground hover:text-foreground"
-      >
+      <IconButton size={20} onMuted label="Copy the command" onClick={() => void navigator.clipboard?.writeText(props.text)}>
         <CopyIcon width={12} height={12} />
-      </button>
+      </IconButton>
     </span>
   );
 }
@@ -246,7 +243,7 @@ function Status(props: { p: PluginInfo; serviceApprovals: boolean; canTrust: boo
       role={tone === "ok" ? "status" : "alert"}
       className={"mb-3 flex items-start gap-2.5 rounded-md px-3 py-2.5 text-xs " + (tone === "ok" ? "bg-success-soft" : tone === "warn" ? "bg-warning-soft" : "bg-danger-soft")}
     >
-      <span className={"font-bold " + (tone === "ok" ? "text-success" : tone === "warn" ? "text-warning" : "text-destructive")}>{sym}</span>
+      <span className={"font-bold " + (tone === "ok" ? "text-success" : tone === "warn" ? "text-warning" : "text-status-failed")}>{sym}</span>
       <div className="min-w-0 flex-1">
         <div className="font-semibold">{title}</div>
         {body}
@@ -255,17 +252,9 @@ function Status(props: { p: PluginInfo; serviceApprovals: boolean; canTrust: boo
   );
   const muted = (text: ReactNode) => <div className="mt-0.5 text-2xs text-muted-foreground">{text}</div>;
   const button = (label: string, onClick: () => void, icon: ReactNode, primary = true) => (
-    <button
-      type="button"
-      onClick={onClick}
-      className={
-        "mt-2 inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-2xs font-medium " +
-        (primary ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-muted")
-      }
-    >
-      {icon}
+    <Button small kind={primary ? "primary" : "secondary"} className="mt-2" icon={icon} onClick={onClick}>
       {label}
-    </button>
+    </Button>
   );
   switch (p.state) {
     case "trusted":
@@ -397,28 +386,28 @@ function Types(props: { p: PluginInfo; onOpenFile: (path: string) => void }) {
     <>
       <table className="mb-2 w-full border-collapse text-xs">
         <thead>
-          <tr className="text-left text-[10px] text-muted-foreground">
-            <th className="w-27.5 pr-2 pb-1.5 font-semibold">Kind</th>
-            <th className="pr-2 pb-1.5 font-semibold">Type</th>
-            <th className="pr-2 pb-1.5 font-semibold">Description</th>
-            <th className="pb-1.5 text-right font-semibold">Used</th>
+          <tr>
+            <th className={th() + " w-27.5"}>Kind</th>
+            <th className={th()}>Type</th>
+            <th className={th()}>Description</th>
+            <th className={th() + " text-right!"}>Used</th>
           </tr>
         </thead>
         <tbody>
           {rows.map(([kind, type, description, uses, file]) => (
-            <tr key={kind + type} className="border-t border-border align-top">
-              <td className="py-1.5 pr-2">
+            <tr key={kind + type} >
+              <td className={td}>
                 <span
                   className={
-                    "inline-flex h-4.5 items-center rounded-sm border px-1.5 text-[10px] font-semibold whitespace-nowrap " +
+                    "inline-flex h-4.5 items-center rounded-sm border px-1.5 text-2xs font-semibold whitespace-nowrap " +
                     (file ? "border-primary text-primary" : "border-border text-muted-foreground")
                   }
                 >
                   {kind}
                 </span>
               </td>
-              <td className="py-1.5 pr-2 font-mono whitespace-nowrap">{type}</td>
-              <td className="py-1.5 pr-2">
+              <td className={td + " font-mono text-2xs whitespace-nowrap"}>{type}</td>
+              <td className={td}>
                 {description}
                 {file && (
                   <div>
@@ -426,13 +415,13 @@ function Types(props: { p: PluginInfo; onOpenFile: (path: string) => void }) {
                   </div>
                 )}
               </td>
-              <td className="py-1.5 text-right whitespace-nowrap text-muted-foreground">
+              <td className={td + " text-right whitespace-nowrap text-muted-foreground"}>
                 {uses.length === 0 ? (
                   "not used"
                 ) : (
-                  <button type="button" onClick={() => props.onOpenFile(uses[0].file)} className="cursor-pointer border-0 bg-transparent p-0 text-xs text-primary underline underline-offset-2">
+                  <TextButton className="text-xs" onClick={() => props.onOpenFile(uses[0].file)}>
                     {uses.length} {kind === "Connection type" ? (uses.length === 1 ? "connection" : "connections") : uses.length === 1 ? "step" : "steps"}
-                  </button>
+                  </TextButton>
                 )}
               </td>
             </tr>
@@ -518,7 +507,7 @@ export function PluginActions(props: { info: PluginInfo; canTrust: boolean; onTr
     trusted: ["✔ Trusted", "bg-success-soft text-success"],
     "not-trusted": ["! Not trusted", "bg-warning-soft text-warning"],
     changed: ["! Changed since trusted", "bg-warning-soft text-warning"],
-    error: ["✖ Cannot start", "bg-danger-soft text-destructive"],
+    error: ["✖ Cannot start", "bg-danger-soft text-status-failed"],
   };
   const [text, tone] = badge[info.state];
   const service = props.canTrust ? undefined : "Runnel runs as the Windows service: an administrator trusts plugins with runnel plugins trust --service";

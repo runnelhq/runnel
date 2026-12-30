@@ -3,8 +3,12 @@ import { tileColor, useCatalog } from "../catalog";
 import { fieldType, statusLook, valueText, type TestDiff, type TestRecords, type TestResult, type TestRow, type TestSetup } from "../tests";
 import { graphOf, validate, type Problem, type Workflow } from "../workflow";
 import { CodeView } from "./CodeView";
-import { ActionIcon, CheckIcon, CodeIcon, FlaskIcon, LinesIcon, PipelineIcon, PlayIcon, WorkflowIcon } from "./Icons";
+import { ActionIcon, CheckIcon, CodeIcon, LinesIcon, PipelineIcon, PlayIcon, WorkflowIcon } from "./Icons";
 import { TestPath, type PathStep } from "./TestPath";
+import { Button, TextButton } from "./ui/Button";
+import { Empty } from "./ui/Empty";
+import { td, th } from "./ui/table";
+import { tip } from "./ui/Tooltip";
 
 const plural = (n: number, one: string, more = one + "s") => `${n} ${n === 1 ? one : more}`;
 const clock = (t: number | string) => new Date(t).toLocaleTimeString("en-GB");
@@ -31,25 +35,21 @@ export function TestView(props: {
   const graph = useTargetGraph(result?.target?.path);
   if (!result) {
     return (
-      <div data-testid="test-result" className="flex flex-1 flex-col items-center justify-center gap-3 text-xs text-muted-foreground">
-        <FlaskIcon width={28} height={28} />
-        {props.running ? (
-          <Running />
-        ) : (
-          <>
-            <span>The test has not run in this session.</span>
-            <button
-              type="button"
-              onClick={props.onRun}
-              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted"
-            >
-              <span className="text-status-success">
-                <PlayIcon width={13} height={13} />
-              </span>
-              Run test
-            </button>
-          </>
-        )}
+      <div data-testid="test-result" className="flex flex-1 flex-col">
+        <Empty
+          title={props.running ? "The test runs" : "The test has not run in this session"}
+          action={
+            props.running ? (
+              <Running />
+            ) : (
+              <Button small icon={<PlayIcon width={13} height={13} className="text-status-success" />} onClick={props.onRun}>
+                Run test
+              </Button>
+            )
+          }
+        >
+          {props.running ? undefined : "Its result shows here."}
+        </Empty>
       </div>
     );
   }
@@ -103,7 +103,7 @@ function Running() {
 
 export function StatusChip(props: { status: TestResult["status"]; small?: boolean }) {
   const look = statusLook[props.status];
-  const tone = { success: "bg-success-soft text-success", danger: "bg-danger-soft text-destructive", warning: "bg-warning-soft text-warning" }[look.tone];
+  const tone = { success: "bg-success-soft text-success", danger: "bg-danger-soft text-status-failed", warning: "bg-warning-soft text-warning" }[look.tone];
   return (
     <span data-testid="test-status" className={`inline-flex items-center gap-1.25 rounded-full font-semibold whitespace-nowrap ${tone} ${props.small ? "h-4.5 px-1.75 text-2xs" : "h-5.5 px-2.25 text-xs"}`}>
       {look.symbol} {look.label}
@@ -132,9 +132,9 @@ function Summary(props: { result: TestResult; running: boolean; onOpenFile: (pat
             <Fact label={target.kind === "workflow" ? "Workflow" : "Pipeline"}>
               {target.kind === "workflow" ? <WorkflowIcon width={13} height={13} /> : <PipelineIcon width={13} height={13} />}
               {target.path ? (
-                <button type="button" onClick={() => props.onOpenFile(target.path!)} className="cursor-pointer border-0 bg-transparent p-0 font-mono text-2xs text-primary underline">
+                <TextButton mono onClick={() => props.onOpenFile(target.path!)}>
                   {target.name}
-                </button>
+                </TextButton>
               ) : (
                 <span className="font-mono text-2xs">{target.name}</span>
               )}
@@ -144,16 +144,14 @@ function Summary(props: { result: TestResult; running: boolean; onOpenFile: (pat
           </dl>
         )}
       </div>
-      <button
-        type="button"
+      <Button
+        icon={<CheckIcon width={13} height={13} />}
+        blocked={result.status !== "failed" || props.running}
+        tooltip={result.status === "failed" ? "Make the actual results the expected ones" : "Only a failed test has results to accept"}
         onClick={props.onAccept}
-        disabled={result.status !== "failed" || props.running}
-        title={result.status === "failed" ? "Make the actual results the expected ones" : "Only a failed test has results to accept"}
-        className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted disabled:cursor-default disabled:opacity-50 disabled:hover:bg-background"
       >
-        <CheckIcon width={13} height={13} />
         Accept actual…
-      </button>
+      </Button>
     </div>
   );
 }
@@ -200,7 +198,7 @@ function SetupFacts(props: { setup: TestSetup; compared: Set<string> }) {
           {setup.mocks.map((m) => (
             <span key={m} className="inline-flex items-center gap-1.5">
               <b className="font-mono">{m}</b>
-              <span className="inline-flex h-4 items-center rounded-sm border border-dashed border-primary bg-background px-1.25 text-[10px] font-semibold text-primary">mock</span>
+              <span className="inline-flex h-4 items-center rounded-sm border border-dashed border-primary bg-background px-1.25 text-2xs font-semibold text-primary">mock</span>
             </span>
           ))}
           <span className="text-muted-foreground">{setup.mocks.length === 1 ? "does" : "do"} not run; the test gives the result</span>
@@ -230,9 +228,9 @@ function Section(props: { title: ReactNode; sum?: string; children: ReactNode; t
 
 const markLook: Record<TestRow["mark"], { symbol: string; title: string; color: string }> = {
   same: { symbol: "=", title: "Same", color: "text-success" },
-  diff: { symbol: "≠", title: "A field differs", color: "text-destructive" },
-  extra: { symbol: "+", title: "Not expected", color: "text-destructive" },
-  missing: { symbol: "−", title: "Expected, did not come", color: "text-destructive" },
+  diff: { symbol: "≠", title: "A field differs", color: "text-status-failed" },
+  extra: { symbol: "+", title: "Not expected", color: "text-status-failed" },
+  missing: { symbol: "−", title: "Expected, did not come", color: "text-status-failed" },
 };
 
 function RecordsSection(props: { records: TestRecords; type?: string }) {
@@ -244,7 +242,7 @@ function RecordsSection(props: { records: TestRecords; type?: string }) {
   if (count("extra")) sum.push(`${count("extra")} not expected`);
   if (count("missing")) sum.push(`${count("missing")} missing`);
   const d = props.type ? catalog.get(props.type) : undefined;
-  const cell = "border-t border-border px-2.5 py-1.5 align-top font-mono whitespace-nowrap";
+  const cell = td + " font-mono whitespace-nowrap";
   return (
     <Section
       testId={`records-${records.transform}`}
@@ -262,16 +260,16 @@ function RecordsSection(props: { records: TestRecords; type?: string }) {
       <div className="overflow-x-auto rounded-md border border-border">
         <table className="w-full border-collapse text-2xs">
           <thead>
-            <tr className="bg-muted text-left text-[10px] font-semibold text-muted-foreground">
-              <th className="w-8.5 px-2.5 py-1.5" />
-              <th className="px-2.5 py-1.5">Row</th>
+            <tr>
+              <th className={th() + " w-8.5"} />
+              <th className={th()}>Row</th>
               {records.fields.map((f) => (
-                <th key={f} className="px-2.5 py-1.5 whitespace-nowrap">
+                <th key={f} className={th(true) + " text-foreground!"}>
                   {f}
-                  <span className="ml-1 font-mono font-normal">{fieldType(records.rows, f)}</span>
+                  <span className="ml-1 font-mono font-normal text-muted-foreground">{fieldType(records.rows, f)}</span>
                 </th>
               ))}
-              <th className="w-full" />
+              <th className={th() + " w-full"} />
             </tr>
           </thead>
           <tbody>
@@ -280,10 +278,10 @@ function RecordsSection(props: { records: TestRecords; type?: string }) {
               const values = r.got ?? r.expected ?? {};
               return (
                 <tr key={i} data-mark={r.mark} className={r.mark === "extra" ? "bg-danger-soft/55" : undefined}>
-                  <td className={`border-t border-border px-2.5 py-1.5 text-center font-bold ${look.color}`} title={look.title}>
+                  <td className={`${td} text-center font-bold ${look.color}`} {...tip(look.title)}>
                     {look.symbol}
                   </td>
-                  <td className="border-t border-border px-2.5 py-1.5 text-muted-foreground">{i + 1}</td>
+                  <td className={td + " text-muted-foreground tabular-nums"}>{i + 1}</td>
                   {records.fields.map((f) =>
                     r.fields?.includes(f) ? (
                       <td key={f} className={`${cell} bg-danger-soft`}>
@@ -296,7 +294,7 @@ function RecordsSection(props: { records: TestRecords; type?: string }) {
                       </td>
                     ),
                   )}
-                  <td className="border-t border-border px-2.5 py-1.5 whitespace-nowrap text-muted-foreground">{rowNote(r)}</td>
+                  <td className={td + " whitespace-nowrap text-muted-foreground"}>{rowNote(r)}</td>
                 </tr>
               );
             })}
@@ -304,18 +302,18 @@ function RecordsSection(props: { records: TestRecords; type?: string }) {
         </table>
       </div>
       {!!records.more && <p className="mt-1.5 mb-0 text-2xs text-muted-foreground">{plural(records.more, "more row")} not shown</p>}
-      <div className="mt-1.5 flex flex-wrap gap-3.5 text-[10px] text-muted-foreground">
+      <div className="mt-1.5 flex flex-wrap gap-3.5 text-2xs text-muted-foreground">
         <span>
           <b className="mr-0.75 text-success">=</b>same
         </span>
         <span>
-          <b className="mr-0.75 text-destructive">≠</b>a field differs: <span className="line-through">expected</span> actual
+          <b className="mr-0.75 text-status-failed">≠</b>a field differs: <span className="line-through">expected</span> actual
         </span>
         <span>
-          <b className="mr-0.75 text-destructive">+</b>not expected
+          <b className="mr-0.75 text-status-failed">+</b>not expected
         </span>
         <span>
-          <b className="mr-0.75 text-destructive">−</b>expected, did not come
+          <b className="mr-0.75 text-status-failed">−</b>expected, did not come
         </span>
       </div>
     </Section>
@@ -357,7 +355,7 @@ function WorkflowSections(props: { result: TestResult; graph: Workflow | undefin
     <>
       <Section title="Status" sum={`expected ${want}${expect.status ? "" : " (default)"}`} testId="test-run-status">
         {result.runStatus && (
-          <span className={`inline-flex h-4.5 items-center gap-1 rounded-full px-1.75 text-2xs font-semibold ${result.runStatus === "success" ? "bg-success-soft text-success" : "bg-danger-soft text-destructive"}`}>
+          <span className={`inline-flex h-4.5 items-center gap-1 rounded-full px-1.75 text-2xs font-semibold ${result.runStatus === "success" ? "bg-success-soft text-success" : "bg-danger-soft text-status-failed"}`}>
             {result.runStatus === "success" ? "✔ succeeded" : "✖ failed"}
           </span>
         )}
@@ -367,11 +365,11 @@ function WorkflowSections(props: { result: TestResult; graph: Workflow | undefin
         <Section title="Outputs" sum={`${outputs.length} compared · ${outputDiffs} differ${outputDiffs === 1 ? "s" : ""}`} testId="test-outputs">
           <table className="min-w-130 border-collapse border border-border text-2xs">
             <thead>
-              <tr className="bg-muted text-left text-[10px] font-semibold text-muted-foreground">
-                <th className="w-8.5 px-2.5 py-1.5" />
-                <th className="px-2.5 py-1.5">Name</th>
-                <th className="px-2.5 py-1.5">Expected</th>
-                <th className="px-2.5 py-1.5">Actual</th>
+              <tr>
+                <th className={th() + " w-8.5"} />
+                <th className={th()}>Name</th>
+                <th className={th()}>Expected</th>
+                <th className={th()}>Actual</th>
               </tr>
             </thead>
             <tbody>
@@ -379,12 +377,12 @@ function WorkflowSections(props: { result: TestResult; graph: Workflow | undefin
                 const d = differs("output", o);
                 return (
                   <tr key={o} data-mark={d ? "diff" : "same"}>
-                    <td className={`border-t border-border px-2.5 py-1.5 text-center font-bold ${d ? "text-destructive" : "text-success"}`} title={d ? "Differs" : "Same"}>
+                    <td className={`${td} text-center font-bold ${d ? "text-status-failed" : "text-success"}`} {...tip(d ? "Differs" : "Same")}>
                       {d ? "≠" : "="}
                     </td>
-                    <td className="border-t border-border px-2.5 py-1.5 font-mono">{o}</td>
-                    <td className="border-t border-border px-2.5 py-1.5 font-mono">{valueText(expect.outputs?.[o])}</td>
-                    <td className={`border-t border-border px-2.5 py-1.5 font-mono ${d ? "bg-danger-soft font-semibold" : ""}`}>{valueText(result.outputs?.[o])}</td>
+                    <td className={td + " font-mono"}>{o}</td>
+                    <td className={td + " font-mono"}>{valueText(expect.outputs?.[o])}</td>
+                    <td className={`${td} font-mono ${d ? "bg-danger-soft font-semibold" : ""}`}>{valueText(result.outputs?.[o])}</td>
                   </tr>
                 );
               })}
@@ -418,7 +416,7 @@ function PathList(props: { diffs: TestDiff[]; steps?: Record<string, string> }) 
       {Object.entries(props.steps ?? {}).map(([id, s]) => (
         <li key={id}>
           {id}: {s}
-          {props.diffs.some((d) => d.step === id) && <span className="ml-1.5 text-destructive">✖ differs</span>}
+          {props.diffs.some((d) => d.step === id) && <span className="ml-1.5 text-status-failed">✖ differs</span>}
         </li>
       ))}
     </ul>
@@ -427,7 +425,7 @@ function PathList(props: { diffs: TestDiff[]; steps?: Record<string, string> }) 
 
 function RunError(props: { text: string }) {
   return (
-    <div role="alert" className="mb-4.5 flex gap-2.5 rounded-md border border-destructive bg-danger-soft px-3.5 py-3 text-destructive">
+    <div role="alert" className="mb-4.5 flex gap-2.5 rounded-md border border-destructive bg-danger-soft px-3.5 py-3 text-status-failed">
       <span className="font-bold">✖</span>
       {props.text}
     </div>
@@ -459,18 +457,13 @@ function ErrorBox(props: {
           {first && (
             <div className="mt-2 flex items-center gap-2">
               {here?.line ? (
-                <button
-                  type="button"
-                  onClick={() => props.onShowInYAML(here.line!)}
-                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
-                >
-                  <CodeIcon width={12} height={12} />
+                <Button small icon={<CodeIcon width={12} height={12} />} onClick={() => props.onShowInYAML(here.line!)}>
                   Show in YAML
-                </button>
+                </Button>
               ) : (
-                <button type="button" onClick={() => props.onOpenFile(first.file)} className="cursor-pointer border-0 bg-transparent p-0 text-2xs text-primary underline">
+                <TextButton className="text-2xs" onClick={() => props.onOpenFile(first.file)}>
                   Open {first.file}
-                </button>
+                </TextButton>
               )}
             </div>
           )}
@@ -506,7 +499,7 @@ function Log(props: { result: TestResult; open: boolean }) {
       {log.map((l, i) => (
         <div key={i} className="grid grid-cols-[92px_44px_1fr] gap-2 px-3 py-0.5 font-mono text-2xs leading-normal whitespace-nowrap">
           <span className="text-muted-foreground">{new Date(l.time).toLocaleTimeString("en-GB") + "." + String(new Date(l.time).getMilliseconds()).padStart(3, "0")}</span>
-          <span className={l.level === "error" ? "text-destructive" : l.level === "warn" ? "text-warning" : "text-primary"}>{l.level.toUpperCase()}</span>
+          <span className={l.level === "error" ? "text-status-failed" : l.level === "warn" ? "text-warning" : "text-primary"}>{l.level.toUpperCase()}</span>
           <span>{l.step ? `[${l.step}] ${l.msg}` : l.msg}</span>
         </div>
       ))}

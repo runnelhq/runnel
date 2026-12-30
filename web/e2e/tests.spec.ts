@@ -22,7 +22,7 @@ async function open(page: Page, file: string) {
 test("runs a pipeline test and shows its records", async ({ page }) => {
   await open(page, "wrong-gross.test.yaml");
   await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Test");
-  await expect(page.getByTestId("test-result")).toContainText("The test has not run in this session.");
+  await expect(page.getByTestId("test-result")).toContainText("The test has not run in this session");
   await page.getByTestId("test-result").getByRole("button", { name: "Run test" }).click();
 
   const result = page.getByTestId("test-result");

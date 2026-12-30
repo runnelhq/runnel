@@ -82,7 +82,7 @@ async function run(page: Page) {
   const started = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/v1/runs"));
   await page.getByRole("dialog", { name: "Run try.workflow.yaml" }).getByRole("button", { name: "Run" }).click();
   const { id } = (await (await started).json()) as { id: string };
-  await expect(page.getByTitle(id, { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(`[data-tip="${id}"]`)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId("log-status")).toContainText("✔ Succeeded", { timeout: 10_000 });
 }
 

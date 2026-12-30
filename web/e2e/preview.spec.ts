@@ -41,7 +41,8 @@ test("previews the records up to a transform", async ({ page }) => {
   await expect(page.getByTestId("node-map")).toHaveAttribute("data-run", "pending");
 
   // The error link with the reason, then as JSON.
-  await preview.getByRole("combobox", { name: "Records of" }).selectOption({ label: "types → rejected (error link)" });
+  await preview.getByRole("combobox", { name: "Records of" }).click();
+  await page.getByRole("option", { name: "types → rejected (error link)" }).click();
   await expect(preview.getByTestId("preview-count")).toHaveText("1 record");
   await expect(table).toContainText("k. A.");
   await expect(table.locator("th", { hasText: "_error" }).first()).toBeVisible();

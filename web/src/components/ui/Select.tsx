@@ -24,6 +24,10 @@ export function Select(props: {
   /** Shown for an empty value that is no entry. */
   placeholder?: string;
   size?: FieldSize;
+  /** The name of the field inside it, before the value (filter bar). */
+  prefix?: string;
+  /** Highlighted: another value than usual; without the arrow, there is a button to clear it. */
+  marked?: boolean;
   invalid?: boolean;
   disabled?: boolean;
   className?: string;
@@ -176,10 +180,15 @@ export function Select(props: {
         disabled={props.disabled}
         onClick={() => (open ? close() : show())}
         onKeyDown={onKeyDown}
-        className={fieldClass({ size: props.size, invalid: props.invalid }) + " flex cursor-pointer items-center gap-1.5 text-left disabled:cursor-default" + (props.className ? " " + props.className : "")}
+        className={fieldClass({ size: props.size, invalid: props.invalid }) + " flex cursor-pointer items-center gap-1.5 text-left disabled:cursor-default" + (props.marked ? " border-ring! bg-accent! pr-7! text-accent-foreground!" : "") + (props.className ? " " + props.className : "")}
       >
+        {props.prefix && (
+          <span aria-hidden="true" className={"shrink-0 text-xs " + (props.marked ? "" : "text-muted-foreground")}>
+            {props.prefix}
+          </span>
+        )}
         <span className={"min-w-0 flex-1 truncate" + (current || value ? "" : " text-muted-foreground")}>{current?.label ?? (value || props.placeholder || "\u00a0")}</span>
-        <ChevronIcon open width={14} height={14} className="shrink-0 text-muted-foreground" />
+        {!props.marked && <ChevronIcon open width={14} height={14} className="shrink-0 text-muted-foreground" />}
       </button>
       {open && (
         <div

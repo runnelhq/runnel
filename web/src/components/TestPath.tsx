@@ -57,7 +57,7 @@ export function TestPath(props: { graph: Workflow; steps: Record<string, PathSte
       className="relative overflow-auto rounded-md border border-border bg-canvas bg-[radial-gradient(circle,var(--canvas-grid)_1px,transparent_1.2px)] bg-size-[16px_16px]"
       style={{ height: Math.min(320, height * scale + 2 * margin) }}
     >
-      <div className="absolute top-2 right-2.5 flex gap-3 text-[10px] text-muted-foreground">
+      <div className="absolute top-2 right-2.5 flex gap-3 text-2xs text-muted-foreground">
         {(["succeeded", "skipped", "mock"] as const).map((k) => (
           <span key={k} className="inline-flex items-center gap-1">
             <i className={`inline-grid size-3.25 place-items-center rounded-full text-[8px] font-bold not-italic ${markerOf[k].bg}`}>{markerOf[k].symbol}</i>
@@ -121,7 +121,7 @@ export function TestPath(props: { graph: Workflow; steps: Record<string, PathSte
                 </span>
               )}
               {s.failed && (
-                <span className="absolute -bottom-2.5 left-2.5 inline-flex h-4.5 items-center gap-1 rounded-full bg-destructive px-1.5 text-[10px] font-semibold whitespace-nowrap text-destructive-foreground shadow-sm">
+                <span className="absolute -bottom-2.5 left-2.5 inline-flex h-4.5 items-center gap-1 rounded-full bg-destructive px-1.5 text-2xs font-semibold whitespace-nowrap text-status-failed-foreground shadow-sm">
                   ✖ {s.failed}
                 </span>
               )}

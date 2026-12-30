@@ -45,6 +45,8 @@ export function TabContents(props: {
   secretProblemsOf: Map<string, Problem[]>;
   onOpen: (path: string) => void;
   onOpenRun: (path: string, id: string) => void;
+  /** Asks for a file to open. */
+  onFindFile: () => void;
   /** Opens the list of runs with a filter and the run to select. */
   onRunsOf: (filter: { path?: string }, select?: string) => void;
   onSummary: FileProps["onSummary"];
@@ -71,6 +73,7 @@ export function TabContents(props: {
               keepDays={project?.history?.keepDays}
               maxRuns={project?.history?.maxRuns}
               onOpenFile={props.onOpen}
+              onFindFile={props.onFindFile}
               onOpenRun={props.onOpenRun}
               request={runsRequest}
               onSummary={props.onSummary}
