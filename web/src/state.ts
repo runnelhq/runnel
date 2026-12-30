@@ -1,5 +1,4 @@
-import { apiBase } from "./api";
-import { APIError } from "./files";
+import { request } from "./request";
 
 /**
  * The state of the project between runs (ADR 0036, mockup S104c2): GET /state for the list, GET, PUT and DELETE
@@ -24,22 +23,14 @@ export interface StateValue {
 
 export const stateId = (v: { environment: string; key: string }) => `${v.environment}/${v.key}`;
 
-async function call<T>(target: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${apiBase}/state${target}`, init);
-  if (res.status === 204) return undefined as T;
-  const body = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new APIError(body.error ?? `${res.status} ${res.statusText}`, res.status);
-  return body;
-}
-
 const target = (v: { environment: string; key: string }, query: Record<string, string> = {}) =>
-  `/${encodeURIComponent(v.key)}?${new URLSearchParams({ environment: v.environment, ...query })}`;
+  `/state/${encodeURIComponent(v.key)}?${new URLSearchParams({ environment: v.environment, ...query })}`;
 
-export const fetchState = async () => (await call<{ values: StateValue[] }>("")).values;
-export const fetchStateValue = (v: { environment: string; key: string }) => call<StateValue>(target(v));
+export const fetchState = async () => (await request<{ values: StateValue[] }>("/state")).values;
+export const fetchStateValue = (v: { environment: string; key: string }) => request<StateValue>(target(v));
 export const saveStateValue = (v: StateValue, text: string) =>
-  call<StateValue>(target(v), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, rev: v.rev }) });
-export const deleteStateValue = (v: StateValue) => call<void>(target(v, { rev: String(v.rev) }), { method: "DELETE" });
+  request<StateValue>(target(v), { method: "PUT", json: { text, rev: v.rev } });
+export const deleteStateValue = (v: StateValue) => request<void>(target(v, { rev: String(v.rev) }), { method: "DELETE" });
 
 /** The values of an environment (null: all) whose key contains the text, upper and lower case alike. */
 export function filterState(values: StateValue[], environment: string | null, text: string): StateValue[] {

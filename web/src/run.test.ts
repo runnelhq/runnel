@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { APIError } from "./files";
+import { APIError } from "./request";
 import { askAgain, createRun, maxLogLines, StartError, type EventStream, type RunView } from "./run";
 import type { RunDetail } from "./runs";
 import type { Workflow } from "./workflow";

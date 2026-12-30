@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { apiBase } from "./api";
-import { APIError, blockFile, blockKindOf, blockName, blocksOf, folderOf } from "./files";
+import { blockFile, blockKindOf, blockName, blocksOf, folderOf } from "./files";
+import { request } from "./request";
 
 /** The approval of a plugin as stored; current is false if the plugin changed since. */
 export interface Approval {
@@ -74,30 +74,12 @@ export function pluginOf(path: string): string | null {
   return blockKindOf(path) === "plugin" ? blockName(path) : null;
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(apiBase + path, {
-    method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (!res.ok) {
-    let msg = `${res.status} ${res.statusText}`;
-    try {
-      msg = ((await res.json()) as { error?: string }).error ?? msg;
-    } catch {
-      // body is not JSON
-    }
-    throw new APIError(msg, res.status);
-  }
-  return (await res.json()) as T;
-}
-
-export const fetchPlugins = () => call<PluginsInfo>("GET", "/plugins");
+export const fetchPlugins = () => request<PluginsInfo>("/plugins");
 
 /** Trusts the plugin as shown: the server refuses (409) if its folder changed since. */
-export const trustPlugin = (name: string, hash: string) => call<PluginInfo>("POST", `/plugins/${encodeURIComponent(name)}/trust`, { hash });
-export const untrustPlugin = (name: string) => call<PluginInfo>("POST", `/plugins/${encodeURIComponent(name)}/untrust`, {});
-export const reloadPlugin = (name: string) => call<PluginInfo>("POST", `/plugins/${encodeURIComponent(name)}/reload`, {});
+export const trustPlugin = (name: string, hash: string) => request<PluginInfo>(`/plugins/${encodeURIComponent(name)}/trust`, { json: { hash } });
+export const untrustPlugin = (name: string) => request<PluginInfo>(`/plugins/${encodeURIComponent(name)}/untrust`, { json: {} });
+export const reloadPlugin = (name: string) => request<PluginInfo>(`/plugins/${encodeURIComponent(name)}/reload`, { json: {} });
 
 /**
  * usePlugins loads the plugins of the project again whenever key changes (e.g. the

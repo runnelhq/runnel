@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { apiBase } from "./api";
-import { APIError } from "./files";
+import { request } from "./request";
 import type { ActionStatus, Counts, LogLine, MappingRun, RunStatus } from "./runtypes";
 
 /**
@@ -59,10 +58,7 @@ export const runsPage = 200;
 export async function fetchRuns(filter: RunFilter, before?: string, limit = runsPage): Promise<RunInfo[]> {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries({ ...filter, before, limit: String(limit) })) if (v) q.set(k, v);
-  const res = await fetch(`${apiBase}/runs?${q}`);
-  const body = (await res.json()) as { runs?: RunInfo[]; error?: string };
-  if (!res.ok) throw new Error(body.error ?? `${res.status} ${res.statusText}`);
-  return body.runs ?? [];
+  return (await request<{ runs?: RunInfo[] }>(`/runs?${q}`)).runs ?? [];
 }
 
 /**
@@ -77,12 +73,7 @@ export function olderRuns(loaded: RunInfo[], page: RunInfo[]): RunInfo[] {
   return older.some((r) => r.status === "running") ? [] : older;
 }
 
-export async function fetchRun(id: string): Promise<RunDetail> {
-  const res = await fetch(`${apiBase}/runs/${encodeURIComponent(id)}`);
-  const body = (await res.json()) as RunDetail & { error?: string };
-  if (!res.ok) throw new APIError(body.error ?? `${res.status} ${res.statusText}`, res.status);
-  return body;
-}
+export const fetchRun = (id: string) => request<RunDetail>(`/runs/${encodeURIComponent(id)}`);
 
 /** The number of running runs of the project for the header, again whenever tick changes. */
 export function useRunningCount(tick: unknown): number {

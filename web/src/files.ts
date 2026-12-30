@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { apiBase } from "./api";
+import { apiBase, request, send } from "./request";
 import { validNames } from "./rules";
 
 /** An entry of the project tree (GET /projects/current/tree). */
@@ -17,30 +17,7 @@ export interface Entry {
 /** Kinds of files; documents (.md) and images since E17. */
 export type FileKind = "workflow" | "pipeline" | "project" | "environment" | "trigger" | "connection" | "plugin" | "action" | "test" | "document" | "image" | "binary" | "runs" | "other";
 
-/** Error of the file API with its HTTP status (404: file not found). */
-export class APIError extends Error {
-  readonly status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
-}
-
-async function check(res: Response): Promise<Response> {
-  if (res.ok) return res;
-  let msg = `${res.status} ${res.statusText}`;
-  try {
-    msg = ((await res.json()) as { error?: string }).error ?? msg;
-  } catch {
-    // body is not JSON
-  }
-  throw new APIError(msg, res.status);
-}
-
-export async function fetchTree(): Promise<Entry> {
-  const res = await check(await fetch(`${apiBase}/projects/current/tree`));
-  return (await res.json()) as Entry;
-}
+export const fetchTree = () => request<Entry>("/projects/current/tree");
 
 /** A file as shown in the editor. */
 export interface FileContent {
@@ -50,18 +27,19 @@ export interface FileContent {
 }
 
 /** Encodes each path segment, keeping the "/" separators. */
-export const fileURL = (path: string) =>
-  `${apiBase}/files/${path.split("/").map(encodeURIComponent).join("/")}`;
+const encodePath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
+const filePath = (path: string) => `/files/${encodePath(path)}`;
+export const fileURL = (path: string) => apiBase + filePath(path);
 
 export async function fetchFile(path: string): Promise<FileContent> {
-  const res = await check(await fetch(fileURL(path), { cache: "no-store" }));
+  const res = await send(filePath(path), { cache: "no-store" });
   const bytes = new Uint8Array(await res.arrayBuffer());
   return { ...decode(bytes), etag: res.headers.get("ETag") };
 }
 
 /** A file as it is, e.g. an image to show (R8). */
 export async function fetchBlob(path: string): Promise<Blob> {
-  const res = await check(await fetch(fileURL(path), { cache: "no-store" }));
+  const res = await send(filePath(path), { cache: "no-store" });
   return res.blob();
 }
 
@@ -324,33 +302,27 @@ export function fullPath(dir: string, path: string): string {
  */
 export async function saveFile(path: string, text: string, etag: string, encoding = "UTF-8"): Promise<string> {
   const body = encode(text, encoding);
-  const res = await check(
-    await fetch(fileURL(path), { method: "PUT", headers: { "If-Match": etag, "Content-Type": "application/octet-stream" }, body }),
-  );
+  const res = await send(filePath(path), { method: "PUT", headers: { "If-Match": etag, "Content-Type": "application/octet-stream" }, body });
   return res.headers.get("ETag") ?? "*";
 }
 
-const encodePath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
-const postJSON = (url: string, body: unknown) =>
-  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-
 /** Creates a file; fails if it exists (E11). */
 export async function createFile(path: string, text: string): Promise<void> {
-  await check(await fetch(fileURL(path), { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: text }));
+  await send(filePath(path), { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: text });
 }
 
 /** Deletes a file for good (E11). */
 export async function deleteFile(path: string): Promise<void> {
-  await check(await fetch(fileURL(path), { method: "DELETE", headers: { "If-Match": "*" } }));
+  await send(filePath(path), { method: "DELETE", headers: { "If-Match": "*" } });
 }
 
 export async function createFolder(path: string): Promise<void> {
-  await check(await postJSON(`${apiBase}/folders`, { path }));
+  await send("/folders", { json: { path } });
 }
 
 /** Deletes an empty folder. */
 export async function deleteFolder(path: string): Promise<void> {
-  await check(await fetch(`${apiBase}/folders/${encodePath(path)}`, { method: "DELETE" }));
+  await send(`/folders/${encodePath(path)}`, { method: "DELETE" });
 }
 
 /** A reference to change when renaming: its file and line. */
@@ -368,8 +340,7 @@ export interface RenameResult {
 
 /** Renames or moves a file or folder within the project; the given references are changed to the new name (E12, ADR 0032). */
 export async function renamePath(from: string, to: string, references: ReferenceKey[] = []): Promise<RenameResult> {
-  const res = await check(await postJSON(`${apiBase}/rename`, { from, to, references }));
-  return (await res.json()) as RenameResult;
+  return request<RenameResult>("/rename", { json: { from, to, references } });
 }
 
 /** A saved file that refers to another one by name (ADR 0032), e.g. a trigger that starts it. */
@@ -391,8 +362,7 @@ export function movedPath(p: string, from: string, to: string): string {
 }
 
 export async function fetchReferences(path: string): Promise<Reference[]> {
-  const res = await check(await fetch(`${apiBase}/references/${encodePath(path)}`));
-  return ((await res.json()) as { references: Reference[] }).references;
+  return (await request<{ references: Reference[] }>(`/references/${encodePath(path)}`)).references;
 }
 
 /** What can be created in the explorer (mockup E11), with its usual folder and file name ending. */

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { APIError, type FileContent } from "../../files";
+import { type FileContent } from "../../files";
 import { checkRetries, checkWithRetries, createDocument, docOf, historyLimit, isDirty, type DocumentView } from "./document";
+import { APIError } from "../../request";
 
 /** An answer the test gives when it wants to. */
 function later<T>() {

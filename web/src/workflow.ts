@@ -1,5 +1,4 @@
-import { apiBase } from "./api";
-import { APIError } from "./files";
+import { APIError, request } from "./request";
 import { validNames } from "./rules";
 
 /** The parts of a workflow the canvas shows (model of internal/model, as JSON). */
@@ -197,23 +196,7 @@ export function graphOf(v: Validation | null): Workflow | undefined {
 }
 
 /** Checks a workflow or pipeline on the server; content is the text shown in the editor (missing: the saved file). */
-export async function validate(path: string, content?: string): Promise<Validation> {
-  const res = await fetch(`${apiBase}/validate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path, content }),
-  });
-  if (!res.ok) {
-    let msg = `${res.status} ${res.statusText}`;
-    try {
-      msg = ((await res.json()) as { error?: string }).error ?? msg;
-    } catch {
-      // body is not JSON
-    }
-    throw new APIError(msg, res.status);
-  }
-  return (await res.json()) as Validation;
-}
+export const validate = (path: string, content?: string) => request<Validation>("/validate", { json: { path, content } });
 
 export type LinkKind = "success" | "failure" | "always" | "expression" | "data" | "error" | "info";
 
@@ -415,21 +398,14 @@ export function pipelineEdit(edit: WorkflowEdit): PipelineEdit {
   };
 }
 
-/** Applies an edit to the text on the server and returns the new text (not saved). */
 /** The endpoint that edits a file on the canvas: composite actions (E44b1) have their own. */
-const editURL = (path: string, kind: GraphKind) =>
-  `${apiBase}/${kind === "pipeline" ? "pipelines" : path.endsWith(".action.yaml") ? "actions" : "workflows"}/edit`;
+const editPath = (path: string, kind: GraphKind) =>
+  `/${kind === "pipeline" ? "pipelines" : path.endsWith(".action.yaml") ? "actions" : "workflows"}/edit`;
 
+/** Applies an edit to the text on the server and returns the new text (not saved). */
 export async function editWorkflow(path: string, content: string, edit: WorkflowEdit, kind: GraphKind = "workflow"): Promise<string> {
   const payload = kind === "pipeline" ? pipelineEdit(edit) : edit;
-  const res = await fetch(editURL(path, kind), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path, content, ...payload }),
-  });
-  const body = (await res.json()) as { content?: string; error?: string };
-  if (!res.ok) throw new APIError(body.error ?? `${res.status} ${res.statusText}`, res.status);
-  return body.content ?? content;
+  return (await request<{ content?: string }>(editPath(path, kind), { json: { path, content, ...payload } })).content ?? content;
 }
 
 /** Copied actions or transforms (POST /copy, E16): YAML text for the clipboard. */
@@ -451,16 +427,7 @@ export interface Pasted {
 }
 
 /** Copies actions or transforms with the links between them (E16). */
-export async function copySteps(path: string, content: string, ids: string[]): Promise<Clip> {
-  const res = await fetch(`${apiBase}/copy`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path, content, ids }),
-  });
-  const body = (await res.json()) as Clip & { error?: string };
-  if (!res.ok) throw new APIError(body.error ?? `${res.status} ${res.statusText}`, res.status);
-  return body;
-}
+export const copySteps = (path: string, content: string, ids: string[]) => request<Clip>("/copy", { json: { path, content, ids } });
 
 /** Pastes copied text into the text of a workflow or pipeline (not saved). */
 export async function pasteSteps(
@@ -469,13 +436,7 @@ export async function pasteSteps(
   paste: { text: string; at?: { x: number; y: number } },
   kind: GraphKind,
 ): Promise<{ content: string; pasted: Pasted }> {
-  const res = await fetch(editURL(path, kind), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path, content, paste }),
-  });
-  const body = (await res.json()) as { content?: string; pasted?: Pasted; error?: string };
-  if (!res.ok) throw new APIError(body.error ?? `${res.status} ${res.statusText}`, res.status);
+  const body = await request<{ content?: string; pasted?: Pasted }>(editPath(path, kind), { json: { path, content, paste } });
   return { content: body.content ?? content, pasted: body.pasted ?? { ids: [], links: 0, references: 0 } };
 }
 
@@ -523,14 +484,11 @@ export class DetectError extends Error {
 
 /** Proposes the fields of an input transform from the text shown in the editor (saved or not). */
 export async function detectFields(path: string, content: string, transform: string): Promise<Detection> {
-  const res = await fetch(`${apiBase}/pipelines/fields`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path, content, transform }),
-  });
-  const body = (await res.json()) as Detection & { error?: string; baseDir?: string };
-  if (!res.ok) throw new DetectError(body.error ?? `${res.status} ${res.statusText}`, body.baseDir);
-  return body;
+  try {
+    return await request<Detection>("/pipelines/fields", { json: { path, content, transform } });
+  } catch (err) {
+    throw err instanceof APIError ? new DetectError(err.message, err.body.baseDir as string | undefined) : err;
+  }
 }
 
 /** The entries of "fields:" for the selected fields: text needs no type, other types no empty format. */

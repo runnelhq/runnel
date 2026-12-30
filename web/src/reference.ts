@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { apiBase } from "./api";
 import type { Schema } from "./catalog";
 import { blockKindOf, blockName, fetchFile } from "./files";
+import { request, send } from "./request";
 import type { Problem } from "./workflow";
 
 /**
@@ -22,7 +22,7 @@ export function useSchema(kind: ReferenceKind | null): Schema | null {
     if (!kind) return setSchema(null);
     let p = schemas.get(kind);
     if (!p) {
-      p = fetch(`${apiBase}/schemas/${kind}`).then((r) => (r.ok ? (r.json() as Promise<Schema>) : Promise.reject(new Error(r.statusText))));
+      p = request<Schema>(`/schemas/${kind}`);
       p.catch(() => schemas.delete(kind));
       schemas.set(kind, p);
     }
@@ -47,9 +47,7 @@ export function useConnections(key?: unknown): ConnectionInfo[] | null {
   const [list, setList] = useState<ConnectionInfo[] | null>(null);
   useEffect(() => {
     let live = true;
-    fetch(`${apiBase}/connections`)
-      .then((r) => (r.ok ? (r.json() as Promise<{ connections: ConnectionInfo[] }>) : Promise.reject(new Error(r.statusText))))
-      .then((v) => live && setList(v.connections), () => live && setList(null));
+    request<{ connections: ConnectionInfo[] }>("/connections").then((v) => live && setList(v.connections), () => live && setList(null));
     return () => {
       live = false;
     };
@@ -104,9 +102,7 @@ export function useSecrets(key?: unknown): SecretsInfo | null {
   }, []);
   useEffect(() => {
     let live = true;
-    fetch(`${apiBase}/secrets`)
-      .then((r) => (r.ok ? (r.json() as Promise<SecretsInfo>) : Promise.reject(new Error(r.statusText))))
-      .then((v) => live && setInfo(v), () => live && setInfo(null));
+    request<SecretsInfo>("/secrets").then((v) => live && setInfo(v), () => live && setInfo(null));
     return () => {
       live = false;
     };
@@ -119,15 +115,10 @@ export function useSecrets(key?: unknown): SecretsInfo | null {
  * project (PUT/DELETE /secrets/{name}, S39g1); the error carries the message of the server.
  */
 export async function changeSecret(name: string, value: string | null, where: { environment?: string; store?: string }): Promise<void> {
-  const url = `${apiBase}/secrets/${encodeURIComponent(name)}`;
   const body: Record<string, string> = value === null ? {} : { value };
   if (where.store) body.store = where.store;
   else if (where.environment) body.environment = where.environment;
-  const res = await fetch(url, value === null ? { method: "DELETE" } : { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!res.ok) {
-    const err = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(err.error ?? `${res.status} ${res.statusText}`);
-  }
+  await send(`/secrets/${encodeURIComponent(name)}`, value === null ? { method: "DELETE" } : { method: "PUT", json: body });
   reloadSecrets();
 }
 
@@ -261,9 +252,7 @@ export function useVariables(key: unknown): VariablesInfo | null {
   const [info, setInfo] = useState<VariablesInfo | null>(null);
   useEffect(() => {
     let live = true;
-    fetch(`${apiBase}/variables`)
-      .then((r) => (r.ok ? (r.json() as Promise<VariablesInfo>) : Promise.reject(new Error(r.statusText))))
-      .then((v) => live && setInfo(v), () => live && setInfo(null));
+    request<VariablesInfo>("/variables").then((v) => live && setInfo(v), () => live && setInfo(null));
     return () => {
       live = false;
     };

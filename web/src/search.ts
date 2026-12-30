@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { apiBase } from "./api";
+import { request } from "./request";
 import { tabsKey } from "./tabmemory";
 
 /**
@@ -45,17 +45,7 @@ export async function searchProject(o: SearchOptions, signal?: AbortSignal): Pro
   if (o.word) q.set("word", "1");
   if (o.regex) q.set("regex", "1");
   if (o.files.trim()) q.set("files", o.files);
-  const res = await fetch(`${apiBase}/search?${q}`, { headers: { Accept: "application/json" }, signal });
-  if (!res.ok) {
-    let msg = `${res.status} ${res.statusText}`;
-    try {
-      msg = ((await res.json()) as { error?: string }).error ?? msg;
-    } catch {
-      // body is not JSON
-    }
-    throw new Error(msg);
-  }
-  return (await res.json()) as SearchResult;
+  return request<SearchResult>(`/search?${q}`, { signal });
 }
 
 /** One match of a search: where it is and which of all matches it is. */

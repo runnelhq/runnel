@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { apiBase } from "./api";
+import { request } from "./request";
 import type { Action, CompositeAction, Parameter, Workflow } from "./workflow";
 import { compositeRoots } from "./rules";
 
@@ -37,12 +37,10 @@ const empty: ExprReference = { roots: [], functions: [], variables: [] };
 let cache: Promise<ExprReference> | null = null;
 
 function load(): Promise<ExprReference> {
-  cache ??= fetch(`${apiBase}/expressions`)
-    .then((r) => (r.ok ? (r.json() as Promise<ExprReference>) : Promise.reject(new Error(r.statusText))))
-    .catch((err: unknown) => {
-      cache = null; // retry on the next use
-      throw err;
-    });
+  cache ??= request<ExprReference>("/expressions").catch((err: unknown) => {
+    cache = null; // retry on the next use
+    throw err;
+  });
   return cache;
 }
 

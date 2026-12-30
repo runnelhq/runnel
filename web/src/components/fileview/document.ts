@@ -1,5 +1,6 @@
-import { APIError, type FileContent } from "../../files";
+import { type FileContent } from "../../files";
 import type { Doc, FileHandle, History, State } from "./types";
+import { APIError } from "../../request";
 
 /** Undo keeps this many steps. */
 export const historyLimit = 100;
