@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { groups, isMac, matches, shortcuts, shownChords, shownKeys, typing, type Shortcut, type ShortcutGroup } from "../shortcuts";
-import { SearchIcon } from "./Icons";
 import { Modal } from "./Modal";
 import { modalOpen } from "./returnFocus";
 import { CloseButton } from "./CloseButton";
+import { SearchField } from "./ui/fields";
 
 /**
  * The overview of the keyboard shortcuts (mockup design/mockups/e29-shortcuts.html): a modal dialog with a
@@ -45,20 +45,19 @@ export function ShortcutsDialog(props: { onClose: () => void; mac?: boolean }) {
         </h2>
         <CloseButton size="dialog" label="Close" keys="Esc" onClick={props.onClose} className="ml-auto" />
       </div>
-      <label className="mx-5 mb-3 flex h-8.5 flex-none items-center gap-2 rounded-md border border-input bg-background px-2.5 text-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
-        <SearchIcon width={15} height={15} className="flex-none text-muted-foreground" />
-        <input
-          ref={input}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search actions or keys"
-          aria-label="Search actions or keys"
-          className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
-        />
-        <span className="text-2xs whitespace-nowrap text-muted-foreground" aria-live="polite">
-          {q ? `${shown.length} of ${all.length}` : `${all.length} shortcuts`}
-        </span>
-      </label>
+      <SearchField
+        ref={input}
+        label="Search actions or keys"
+        placeholder="Search actions or keys"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        end={
+          <span className="text-2xs whitespace-nowrap text-muted-foreground" aria-live="polite">
+            {q ? `${shown.length} of ${all.length}` : `${all.length} shortcuts`}
+          </span>
+        }
+        className="mx-5 mb-3"
+      />
       <div className="min-h-0 flex-1 columns-2 gap-x-8 overflow-auto border-t border-border px-5 pt-1 pb-4" data-testid="shortcuts">
         {byGroup.length === 0 && <p className="m-0 pt-3 text-xs text-muted-foreground">No shortcut matches “{query.trim()}”.</p>}
         {byGroup.map(([g, list]) => (

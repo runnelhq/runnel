@@ -84,8 +84,8 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   Bei offenem Dialog gehören sie ihm. `Menu` hält sich selbst im Fenster und im Canvas (`data-menu-bounds`). Symbole auf Statusfarben: `text-background`.
 - **Bedienelemente** (E55, [Mockup](../../design/mockups/e55-controls.html)) kommen aus `components/ui/`; neue Stellen
   setzen Höhe, Rahmen und Farben nicht selbst. Eigene Knöpfe und Felder bleiben: Karten zum Auswählen (`role="radio"`),
-  Zeilen einer Liste oder eines Menüs, Titel zum Aufklappen, Chips auf dem Canvas und in der
-  Statusleiste sowie das Umbenennen direkt in einer Zeile oder einem Knoten. Suche, Referenz und Hilfe folgen mit E55e4.
+  Zeilen einer Liste oder eines Menüs, Titel zum Aufklappen, Sprungmarken der Hilfe, Chips auf dem Canvas und in der
+  Statusleiste sowie das Umbenennen direkt in einer Zeile oder einem Knoten.
 
   | Zweck | Baustein |
   |---|---|

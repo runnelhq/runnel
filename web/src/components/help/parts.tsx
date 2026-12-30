@@ -2,9 +2,8 @@ import { Fragment, useState, type ReactNode } from "react";
 import type { CatalogKind } from "../../catalog";
 import { helpType, showValue, type HelpField, type HelpKind } from "../../help";
 import { CopyIcon, LockIcon } from "../Icons";
-
-export const smallButton =
-  "inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2 text-2xs font-medium text-foreground hover:bg-muted";
+import { Button, TextButton } from "../ui/Button";
+import { tip } from "../ui/Tooltip";
 
 /**
  * A text of a connection type with names of its fields in the font of code (mockup E15f):
@@ -35,16 +34,9 @@ export function Example(props: { snippet: string; type: string; children?: React
         {highlight(props.snippet)}
       </pre>
       <div className="mb-2 flex items-center gap-2">
-        <button
-          type="button"
-          className={smallButton}
-          onClick={() => {
-            void navigator.clipboard?.writeText(props.snippet).then(() => setCopied(true));
-          }}
-        >
-          <CopyIcon width={12} height={12} />
+        <Button small icon={<CopyIcon width={12} height={12} />} onClick={() => void navigator.clipboard?.writeText(props.snippet).then(() => setCopied(true))}>
           {copied ? "Copied" : "Copy example"}
-        </button>
+        </Button>
         {props.children}
         <small className="ml-auto text-2xs text-muted-foreground">
           Also in the terminal: <span className="font-mono">runnel catalog {props.type}</span>
@@ -94,13 +86,7 @@ export function RefText(props: { text: string; known: (type: string, kind: Catal
     return (
       <Fragment key={i}>
         {m[1]}{" "}
-        <button
-          type="button"
-          onClick={() => props.onOpen(m[2], kind)}
-          className="cursor-pointer border-0 bg-transparent p-0 text-primary underline underline-offset-2"
-        >
-          {m[2]}
-        </button>
+        <TextButton onClick={() => props.onOpen(m[2], kind)}>{m[2]}</TextButton>
       </Fragment>
     );
   });
@@ -110,7 +96,7 @@ export function Th(props: { width?: number; children: ReactNode }) {
   return (
     <th
       style={props.width ? { width: props.width } : undefined}
-      className="border-b border-border pt-1 pr-2 pb-1.25 text-left text-[10px] font-semibold tracking-[.06em] whitespace-nowrap text-muted-foreground uppercase"
+      className="label-caps border-b border-border pt-1 pr-2 pb-1.25 text-left whitespace-nowrap"
     >
       {props.children}
     </th>
@@ -137,7 +123,7 @@ export function Chip(props: { def?: boolean; children: ReactNode }) {
   return (
     <span
       className={
-        "mr-0.75 mb-0.75 inline-block rounded-sm border bg-muted px-1.25 font-mono text-[10px] leading-4 " + (props.def ? "border-primary" : "border-border")
+        "mr-0.75 mb-0.75 inline-block rounded-sm border bg-muted px-1.25 font-mono text-2xs leading-4 " + (props.def ? "border-primary" : "border-border")
       }
     >
       {props.children}
@@ -154,17 +140,17 @@ export function FieldRow(props: { f: HelpField; last: boolean }) {
     <tr data-testid={`help-field-${f.name}`}>
       <td className={"py-1.5 pr-2 align-top font-mono text-xs font-medium whitespace-nowrap" + b} style={f.depth ? { paddingLeft: 4 + 14 * (f.depth - 1) } : undefined}>
         {f.depth > 0 && (
-          <span className="inline-block w-3.5 text-muted-foreground" title={f.where}>
+          <span className="inline-block w-3.5 text-muted-foreground" {...tip(f.where)}>
             └
           </span>
         )}
         {f.name}
         {f.required && (
           <>
-            <span className="font-bold text-destructive" title="Required">
+            <span className="font-bold text-status-failed">
               *
             </span>
-            <small className="mt-px block font-sans text-[10px] font-normal text-muted-foreground">required</small>
+            <small className="mt-px block font-sans text-2xs font-normal text-muted-foreground">required</small>
           </>
         )}
       </td>

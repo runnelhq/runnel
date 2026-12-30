@@ -13,9 +13,14 @@ import {
   type VariableInfo,
   type VariablesInfo,
 } from "../reference";
-import { ChevronIcon, PlusIcon, SearchIcon } from "./Icons";
+import { ChevronIcon, PlusIcon } from "./Icons";
 import { useReference } from "../expressions";
 import { fieldGroups, type Field } from "./reference/fields";
+import { Button, TextButton } from "./ui/Button";
+import { SearchField } from "./ui/fields";
+import { Kbd } from "./ui/Kbd";
+import { rowTip, tip } from "./ui/Tooltip";
+import { Views } from "./ui/Views";
 
 /** The open file the panel helps with. */
 export interface ReferenceTarget {
@@ -56,22 +61,17 @@ export function ReferencePanel(props: {
       <div className="flex h-9 shrink-0 items-center gap-2 pr-3 pl-4">
         <span className="label-caps">{showVars ? "Variables" : "Reference"}</span>
         {hasVariables && (
-          <div role="group" aria-label="Help" className="ml-auto inline-flex gap-0.5 rounded-md border border-border bg-muted p-0.5">
-            {(["fields", "variables"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={tab === t}
-                onClick={() => setTab(t)}
-                className={
-                  "cursor-pointer rounded-sm border-0 px-1.75 py-0.5 text-2xs " +
-                  (tab === t ? "bg-background text-foreground shadow-sm" : "bg-transparent text-muted-foreground")
-                }
-              >
-                {t === "fields" ? "Fields" : "Variables"}
-              </button>
-            ))}
-          </div>
+          <span className="ml-auto">
+            <Views
+              label="Help"
+              value={tab}
+              options={[
+                { value: "fields", label: "Fields" },
+                { value: "variables", label: "Variables" },
+              ]}
+              onChange={setTab}
+            />
+          </span>
         )}
       </div>
       {showVars ? (
@@ -132,24 +132,21 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
       <p className="mx-4 -mt-1 mb-2 shrink-0 text-2xs text-muted-foreground">
         Fields of <span className="font-mono">{where}</span>
       </p>
-      <label className="mx-3 mb-2 flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-muted-foreground">
-        <SearchIcon width={14} height={14} />
-        <input
-          ref={search}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              setQuery("");
-              e.currentTarget.blur();
-            }
-          }}
-          placeholder="Search fields"
-          aria-label="Search fields"
-          className="min-w-0 flex-1 border-0 bg-transparent text-xs text-foreground outline-none"
-        />
-        <kbd className="rounded-[3px] border border-border px-1 font-mono text-[10px]">/</kbd>
-      </label>
+      <SearchField
+        ref={search}
+        label="Search fields"
+        placeholder="Search fields"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setQuery("");
+            e.currentTarget.blur();
+          }
+        }}
+        end={<Kbd>/</Kbd>}
+        className="mx-3 mb-2"
+      />
       <div className="min-h-0 flex-1 overflow-auto pb-3">
         {!schema && <p className="mx-4 text-xs text-muted-foreground">Loading the fields…</p>}
         {shown.map((g) => (
@@ -210,9 +207,9 @@ function FieldItem(props: {
   const head = (
     <span className="flex min-w-0 items-center gap-1.5">
       <span className={"font-mono text-xs " + (line && !props.open ? "font-normal text-muted-foreground" : "font-medium text-foreground")}>{f.key}</span>
-      {f.required && <span className="font-bold text-destructive">*</span>}
-      {line && !props.open && <span className="text-[10px] text-success">✔ line {line}</span>}
-      <span className="ml-auto rounded-sm border border-border px-1.25 text-[10px] text-muted-foreground">{f.exprType ?? typeLabel(s)}</span>
+      {f.required && <span className="font-bold text-status-failed">*</span>}
+      {line && !props.open && <span className="text-2xs text-success">✔ line {line}</span>}
+      <span className="ml-auto rounded-sm border border-border px-1.25 text-2xs text-muted-foreground">{f.exprType ?? typeLabel(s)}</span>
     </span>
   );
   if (!props.open) {
@@ -220,7 +217,7 @@ function FieldItem(props: {
       <li ref={ref} data-testid={`field-${f.parent ? f.parent + "." : ""}${f.key}`}>
         <button
           type="button"
-          title={s.description}
+          {...rowTip(s.description)}
           onClick={props.onOpen}
           className={"block w-full cursor-pointer rounded-md border-0 bg-transparent px-2 text-left hover:bg-sidebar-accent " + (line ? "py-0.5" : "py-1.25")}
         >
@@ -247,7 +244,7 @@ function FieldItem(props: {
             <dt className="text-muted-foreground">Allowed</dt>
             <dd className="m-0">
               {s.enum.map((v) => (
-                <span key={String(v)} className={"mr-0.75 mb-0.75 inline-block rounded-sm border bg-muted px-1.25 font-mono text-[10px] " + (v === s.default ? "border-primary" : "border-border")}>
+                <span key={String(v)} className={"mr-0.75 mb-0.75 inline-block rounded-sm border bg-muted px-1.25 font-mono text-2xs " + (v === s.default ? "border-primary" : "border-border")}>
                   {String(v)}
                 </span>
               ))}
@@ -257,13 +254,13 @@ function FieldItem(props: {
         {example !== undefined && (
           <>
             <dt className="text-muted-foreground">Example</dt>
-            <dd className="m-0 font-mono text-[10px]">{String(example)}</dd>
+            <dd className="m-0 font-mono text-2xs">{String(example)}</dd>
           </>
         )}
         {s.default !== undefined && (
           <>
             <dt className="text-muted-foreground">Default</dt>
-            <dd className="m-0 font-mono text-[10px]">{String(s.default)}</dd>
+            <dd className="m-0 font-mono text-2xs">{String(s.default)}</dd>
           </>
         )}
       </dl>
@@ -278,15 +275,15 @@ function FieldItem(props: {
       {!f.exprType && (
       <div className="flex items-center gap-1.5">
         {line ? (
-          <button type="button" onClick={() => props.onGoto(line)} className="inline-flex h-6 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium">
+          <Button small onClick={() => props.onGoto(line)}>
             Go to line {line}
-          </button>
+          </Button>
         ) : (
           <>
-            <button type="button" onClick={props.onInsert} className="inline-flex h-6 cursor-pointer items-center rounded-md border border-primary bg-primary px-2 text-2xs font-medium text-primary-foreground">
+            <Button small kind="primary" onClick={props.onInsert}>
               + Insert
-            </button>
-            <small className="text-[10px] text-muted-foreground">at the right place in the file</small>
+            </Button>
+            <small className="text-2xs text-muted-foreground">at the right place in the file</small>
           </>
         )}
       </div>
@@ -301,10 +298,10 @@ function Variables(props: { info: VariablesInfo | null; env: string; onAction: (
   if (!info) return <p className="mx-4 text-xs text-muted-foreground">Loading the variables…</p>;
   const envs = info.environments ?? [];
   const cell = (v: VariableInfo, e: string) => {
-    if (v.environments[e]) return <span className="font-bold text-success" title={`set in ${blockFile("environment", e)}`}>●</span>;
-    if (missingIn(v, e)) return <span className="font-bold text-warning" title={`used, but not set for ${e}`}>⚠</span>;
-    if (v.project) return <span className="text-muted-foreground" title="from project.yaml">↑</span>;
-    return <span className="text-muted-foreground" title="not set">–</span>;
+    if (v.environments[e]) return <span className="font-bold text-success" {...tip(`set in ${blockFile("environment", e)}`)}>●</span>;
+    if (missingIn(v, e)) return <span className="font-bold text-warning" {...tip(`used, but not set for ${e}`)}>⚠</span>;
+    if (v.project) return <span className="text-muted-foreground" {...tip("from project.yaml")}>↑</span>;
+    return <span className="text-muted-foreground" {...tip("not set")}>–</span>;
   };
   return (
     <>
@@ -323,10 +320,10 @@ function Variables(props: { info: VariablesInfo | null; env: string; onAction: (
         <table aria-label="Variables" className="mx-2 w-[calc(100%-16px)] border-collapse text-xs">
           <thead>
             <tr>
-              <th className="pb-1 pl-2 text-left text-[10px] font-semibold text-muted-foreground">Variable</th>
-              <th className="pb-1 text-[10px] font-semibold text-muted-foreground">project</th>
+              <th className="label-caps pb-1 pl-2 text-left">Variable</th>
+              <th className="label-caps pb-1">project</th>
               {envs.map((e) => (
-                <th key={e} className={"pb-1 text-[10px] font-semibold " + (e === env ? "text-foreground" : "text-muted-foreground")}>
+                <th key={e} className={"label-caps pb-1" + (e === env ? " text-foreground!" : "")}>
                   {e}
                 </th>
               ))}
@@ -352,7 +349,7 @@ function Variables(props: { info: VariablesInfo | null; env: string; onAction: (
           </tbody>
         </table>
         {info.variables.length === 0 && <p className="mx-4 text-xs text-muted-foreground">The project uses no variables.</p>}
-        <p className="mx-4 mt-2 text-[10px] leading-relaxed text-muted-foreground">
+        <p className="mx-4 mt-2 text-2xs leading-relaxed text-muted-foreground">
           ● set here · ↑ from project.yaml · ⚠ used, but not set · – not set
           {info.truncated && " · large projects: not all files were searched"}
         </p>
@@ -379,13 +376,16 @@ function VariableRow(props: {
     <>
       <tr data-testid={`variable-${v.name}`} onClick={props.onOpen} className={"cursor-pointer " + (props.open ? "bg-card" : "hover:bg-sidebar-accent")}>
         <td className="border-t border-sidebar-border py-1 pl-2 text-left font-mono font-medium">
-          {v.name}
-          <small className="block font-sans text-[10px] text-muted-foreground">
+          {/* The click reaches the row. */}
+          <button type="button" aria-expanded={props.open} className="cursor-pointer border-0 bg-transparent p-0 text-left font-mono font-medium text-foreground">
+            {v.name}
+          </button>
+          <small className="block font-sans text-2xs text-muted-foreground">
             {props.uses === 0 ? "not used" : `${props.uses} ${props.uses === 1 ? "use" : "uses"}`}
           </small>
         </td>
         <td className="border-t border-sidebar-border text-center">
-          {v.project ? <span className="font-bold text-success" title="set in project.yaml">●</span> : <span className="text-muted-foreground">–</span>}
+          {v.project ? <span className="font-bold text-success" {...tip("set in project.yaml")}>●</span> : <span className="text-muted-foreground">–</span>}
         </td>
         {envs.map((e) => (
           <td key={e} className={"border-t border-sidebar-border text-center " + cur(e)}>
@@ -404,7 +404,7 @@ function VariableRow(props: {
               )}
               <div className="mb-2 grid grid-cols-[76px_1fr] gap-x-2 gap-y-0.5">
                 <span className="text-muted-foreground">project</span>
-                <span className="font-mono text-[10px] break-all">{v.project?.value ?? "–"}</span>
+                <span className="font-mono text-2xs break-all">{v.project?.value ?? "–"}</span>
                 {envs.map((e) => (
                   <Level key={e} name={e} value={v.environments[e]?.value} missing={missing.includes(e)} />
                 ))}
@@ -413,27 +413,18 @@ function VariableRow(props: {
               <ul className="m-0 mb-2 list-none p-0">
                 {v.uses.map((u) => (
                   <li key={`${u.file}:${u.line}:${u.column}`}>
-                    <button
-                      type="button"
-                      onClick={() => props.onAction({ op: "goto", path: u.file, line: u.line })}
-                      className="cursor-pointer border-0 bg-transparent p-0 font-mono text-[10px] text-primary underline underline-offset-2"
-                    >
+                    <TextButton mono onClick={() => props.onAction({ op: "goto", path: u.file, line: u.line })}>
                       {u.file}:{u.line}
-                    </button>
+                    </TextButton>
                     {u.parameter && <span className="text-muted-foreground"> (parameter)</span>}
                     {u.default && <span className="text-muted-foreground"> (with default)</span>}
                   </li>
                 ))}
               </ul>
               {addTo && (
-                <button
-                  type="button"
-                  onClick={() => props.onAction({ op: "addVariable", path: blockFile("environment", addTo), name: v.name })}
-                  className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-primary bg-primary px-2 text-2xs font-medium text-primary-foreground"
-                >
-                  <PlusIcon width={12} height={12} />
+                <Button small icon={<PlusIcon width={12} height={12} />} onClick={() => props.onAction({ op: "addVariable", path: blockFile("environment", addTo), name: v.name })}>
                   Add to {env === addTo ? `${addTo}.environment.yaml` : blockFile("environment", addTo)}
-                </button>
+                </Button>
               )}
             </div>
           </td>
@@ -447,7 +438,7 @@ function Level(props: { name: string; value: string | undefined; missing: boolea
   return (
     <>
       <span className="text-muted-foreground">{props.name}</span>
-      <span className="font-mono text-[10px] break-all">{props.value ?? (props.missing ? "missing" : "–")}</span>
+      <span className="font-mono text-2xs break-all">{props.value ?? (props.missing ? "missing" : "–")}</span>
     </>
   );
 }

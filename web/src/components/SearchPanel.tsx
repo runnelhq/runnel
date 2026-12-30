@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { kindOf, tabName } from "../files";
 import { count, useProjectSearch, type ProjectSearch, type SearchLine } from "../search";
 import { keyHint, matches } from "../shortcuts";
-import { ChevronIcon, CloseIcon, CollapseAllIcon, FilterIcon, InfoIcon, KindIcon, ReloadIcon, SearchIcon } from "./Icons";
+import { ChevronIcon, CloseIcon, CollapseAllIcon, FilterIcon, InfoIcon, KindIcon, ReloadIcon } from "./Icons";
+import { IconButton } from "./ui/Button";
+import { SearchField } from "./ui/fields";
+import { rowTip } from "./ui/Tooltip";
 
 /**
  * The tab "Search" in the panel below (mockup E28, Ctrl+Shift+F): a field with the toggles Aa
@@ -18,36 +21,19 @@ export function searchBadge(s: ProjectSearch): string | null {
   return count(s.result.matches) + (s.result.truncated ? "+" : "");
 }
 
-function Toggle(props: { label: string; title: string; pressed: boolean; underline?: boolean; onClick: () => void; children: ReactNode }) {
+/** A switch of the search; option: its place in the shortcut "searchOptions". */
+function Toggle(props: { label: string; option: number; pressed: boolean; underline?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-label={props.label}
-      title={props.title}
-      aria-pressed={props.pressed}
+    <IconButton
+      label={props.label}
+      keys={keyHint("searchOptions", undefined, props.option)}
+      size={20}
+      pressed={props.pressed}
       onClick={props.onClick}
-      className={
-        "inline-grid h-5 min-w-5.5 cursor-pointer place-items-center rounded-sm border border-transparent bg-transparent px-1 font-mono text-2xs font-semibold text-muted-foreground hover:text-foreground aria-pressed:border-ring aria-pressed:bg-accent aria-pressed:text-accent-foreground" +
-        (props.underline ? " underline underline-offset-2" : "")
-      }
+      className={"font-mono text-2xs font-semibold" + (props.underline ? " underline underline-offset-2" : "")}
     >
       {props.children}
-    </button>
-  );
-}
-
-function ToolButton(props: { label: string; title: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      title={props.title}
-      aria-label={props.label}
-      disabled={props.disabled}
-      onClick={props.onClick}
-      className="grid size-5.5 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent"
-    >
-      {props.children}
-    </button>
+    </IconButton>
   );
 }
 
@@ -104,47 +90,46 @@ export function SearchPanel() {
   return (
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKey}>
       <div className="flex shrink-0 items-center gap-2 border-t border-border px-3 py-1.5">
-        <label className="flex h-7 min-w-0 flex-[1_1_360px] items-center gap-1.5 rounded-md border border-input bg-background pr-1 pl-2 text-xs focus-within:border-ring focus-within:outline-2 focus-within:outline-ring/25">
-          <SearchIcon width={14} height={14} className="shrink-0 text-muted-foreground" />
-          <input
-            ref={field}
-            aria-label="Search in project"
-            placeholder="Search in project"
-            spellCheck={false}
-            value={o.query}
-            onChange={(e) => s.setOptions({ query: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                s.step(e.shiftKey ? -1 : 1);
-              }
-            }}
-            className="min-w-0 flex-1 border-0 bg-transparent font-mono text-xs outline-none"
-          />
-          <Toggle label="Match case" title={`Match case (${keyHint("searchOptions", undefined, 0)})`} pressed={o.caseSensitive} onClick={toggles.caseSensitive}>
-            Aa
-          </Toggle>
-          <Toggle label="Whole word" title={`Whole word (${keyHint("searchOptions", undefined, 1)})`} pressed={o.word} underline onClick={toggles.word}>
-            ab
-          </Toggle>
-          <Toggle label="Regular expression" title={`Regular expression (${keyHint("searchOptions", undefined, 2)})`} pressed={o.regex} onClick={toggles.regex}>
-            .*
-          </Toggle>
-        </label>
-        <label
-          title="Globs separated by commas; ! excludes"
-          className="flex h-7 min-w-0 flex-[0_1_300px] items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs focus-within:border-ring focus-within:outline-2 focus-within:outline-ring/25"
-        >
-          <FilterIcon width={14} height={14} className="shrink-0 text-muted-foreground" />
-          <input
-            aria-label="Files to include"
-            placeholder="Files to include, e.g. workflows/**, !data/**"
-            spellCheck={false}
-            value={o.files}
-            onChange={(e) => s.setOptions({ files: e.target.value })}
-            className="min-w-0 flex-1 border-0 bg-transparent font-mono text-xs outline-none"
-          />
-        </label>
+        <SearchField
+          ref={field}
+          label="Search in project"
+          placeholder="Search in project"
+          code
+          spellCheck={false}
+          value={o.query}
+          onChange={(e) => s.setOptions({ query: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              s.step(e.shiftKey ? -1 : 1);
+            }
+          }}
+          className="min-w-0 flex-[1_1_360px] pr-1"
+          end={
+            <>
+              <Toggle label="Match case" option={0} pressed={o.caseSensitive} onClick={toggles.caseSensitive}>
+                Aa
+              </Toggle>
+              <Toggle label="Whole word" option={1} pressed={o.word} underline onClick={toggles.word}>
+                ab
+              </Toggle>
+              <Toggle label="Regular expression" option={2} pressed={o.regex} onClick={toggles.regex}>
+                .*
+              </Toggle>
+            </>
+          }
+        />
+        <SearchField
+          label="Files to include"
+          placeholder="Files to include, e.g. workflows/**, !data/**"
+          tooltip="Globs separated by commas; ! excludes"
+          icon={<FilterIcon width={14} height={14} className="shrink-0" />}
+          code
+          spellCheck={false}
+          value={o.files}
+          onChange={(e) => s.setOptions({ files: e.target.value })}
+          className="min-w-0 flex-[0_1_300px]"
+        />
       </div>
       {result?.truncated && query && (
         <div className="mx-3 mb-1.5 flex shrink-0 items-center gap-2 rounded-md border border-border bg-muted px-2.5 py-1.5 text-xs" role="status">
@@ -152,12 +137,12 @@ export function SearchPanel() {
           <span>
             Showing the first <b>{count(result.matches)}</b> matches in <b>{count(files.length)}</b> files – refine the search
           </span>
-          <small className="ml-auto text-[10px] text-muted-foreground">Text files up to 1 MB · no hidden folders</small>
+          <small className="ml-auto text-2xs text-muted-foreground">Text files up to 1 MB · no hidden folders</small>
         </div>
       )}
       <div className="flex h-7 shrink-0 items-center gap-2.5 px-3 text-xs whitespace-nowrap text-muted-foreground" data-testid="search-summary">
         {s.error ? (
-          <span role="alert" className="truncate text-destructive">
+          <span role="alert" className="truncate text-status-failed">
             ✖ {s.error}
           </span>
         ) : !query ? (
@@ -187,15 +172,15 @@ export function SearchPanel() {
         )}
         {s.loading && result && <span aria-hidden="true">…</span>}
         <span className="flex-1" />
-        <ToolButton label="Search again" title="Search again" disabled={!query} onClick={s.again}>
+        <IconButton label="Search again" disabled={!query} onClick={s.again}>
           <ReloadIcon width={14} height={14} />
-        </ToolButton>
-        <ToolButton label="Collapse all matches" title="Collapse all" disabled={files.length === 0} onClick={() => s.setCollapsed(new Set(files.map((f) => f.path)))}>
+        </IconButton>
+        <IconButton label="Collapse all matches" disabled={files.length === 0} onClick={() => s.setCollapsed(new Set(files.map((f) => f.path)))}>
           <CollapseAllIcon width={14} height={14} />
-        </ToolButton>
-        <ToolButton label="Clear the search" title="Clear" disabled={!query} onClick={s.clear}>
+        </IconButton>
+        <IconButton label="Clear the search" disabled={!query} onClick={s.clear}>
           <CloseIcon width={14} height={14} />
-        </ToolButton>
+        </IconButton>
       </div>
       <div role="tree" aria-label="Search results" className="min-h-0 flex-1 overflow-auto border-t border-border py-1 text-xs">
         {query &&
@@ -204,23 +189,37 @@ export function SearchPanel() {
             const first = index;
             index += f.lines.reduce((n, l) => n + l.ranges.length, 0);
             let at = first;
+            const toggle = () => {
+              const next = new Set(s.collapsed);
+              if (closed) next.delete(f.path);
+              else next.add(f.path);
+              s.setCollapsed(next);
+            };
             return (
-              <div key={f.path} role="treeitem" aria-expanded={!closed} aria-label={f.path} aria-selected={false}>
+              <div
+                key={f.path}
+                role="treeitem"
+                aria-expanded={!closed}
+                aria-label={f.path}
+                aria-selected={false}
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                  e.preventDefault();
+                  toggle();
+                }}
+                className="group/file outline-none"
+              >
                 <div
-                  onClick={() => {
-                    const next = new Set(s.collapsed);
-                    if (closed) next.delete(f.path);
-                    else next.add(f.path);
-                    s.setCollapsed(next);
-                  }}
-                  className="flex h-6.5 cursor-pointer items-center gap-1.5 px-3 whitespace-nowrap hover:bg-muted"
-                  title={f.path}
+                  onClick={toggle}
+                  className="flex h-6.5 group-focus-visible/file:ring-2 group-focus-visible/file:ring-ring group-focus-visible/file:ring-inset cursor-pointer items-center gap-1.5 px-3 whitespace-nowrap hover:bg-muted"
+                  {...rowTip(f.path)}
                 >
                   <ChevronIcon open={!closed} width={12} height={12} className="shrink-0 text-muted-foreground" />
                   <KindIcon kind={kindOf(f.path)} width={15} height={15} className="shrink-0 text-muted-foreground" />
                   <span className="font-semibold">{tabName(f.path)}</span>
-                  <span className="truncate font-mono text-[10px] text-muted-foreground">{dirOf(f.path)}</span>
-                  <span className="ml-auto inline-grid h-4 min-w-5 place-items-center rounded-full bg-secondary px-1.5 text-[10px] font-semibold text-secondary-foreground">
+                  <span className="truncate font-mono text-2xs text-muted-foreground">{dirOf(f.path)}</span>
+                  <span className="ml-auto inline-grid h-4 min-w-5 place-items-center rounded-full bg-secondary px-1.5 text-2xs font-semibold text-secondary-foreground">
                     {f.matches}
                   </span>
                 </div>
@@ -239,7 +238,7 @@ export function SearchPanel() {
                           tabIndex={0}
                           onClick={() => s.go(i)}
                           onKeyDown={(e) => {
-                            if (e.key !== "Enter") return;
+                            if (e.key !== "Enter" && e.key !== " ") return;
                             e.preventDefault();
                             s.go(i);
                           }}
@@ -248,7 +247,7 @@ export function SearchPanel() {
                             (current ? "bg-accent text-accent-foreground" : "hover:bg-muted")
                           }
                         >
-                          <span className={"pr-3 text-right font-mono text-[10px] tabular-nums " + (current ? "" : "text-muted-foreground")}>{l.line}</span>
+                          <span className={"pr-3 text-right font-mono text-2xs tabular-nums " + (current ? "" : "text-muted-foreground")}>{l.line}</span>
                           <LineText line={l} />
                         </div>
                       );

@@ -16,9 +16,14 @@ import {
   type Descriptor,
 } from "../catalog";
 import { exampleStep, helpFields, helpGroups, usePluginVersion, useVersion, type HelpKind } from "../help";
-import { Chip, CodeText, Example, FieldRow, FieldTable, Marked, RefText, smallButton, Th } from "./help/parts";
-import { ActionIcon, BackIcon, CodeIcon, ConnectionIcon, LockIcon, PlugIcon, SearchIcon } from "./Icons";
+import { Chip, CodeText, Example, FieldRow, FieldTable, Marked, RefText, Th } from "./help/parts";
+import { ActionIcon, BackIcon, CodeIcon, ConnectionIcon, LockIcon, PlugIcon } from "./Icons";
 import { CloseButton } from "./CloseButton";
+import { Button, TextButton } from "./ui/Button";
+import { SearchField } from "./ui/fields";
+import { Kbd } from "./ui/Kbd";
+import { tip } from "./ui/Tooltip";
+import { Views } from "./ui/Views";
 
 /** What the help shows and how it was opened. */
 export interface HelpTarget {
@@ -74,15 +79,9 @@ export function HelpPanel(props: {
     >
       <div className="flex h-9 shrink-0 items-center gap-1.5 border-b border-border pr-2 pl-4">
         {back ? (
-          <button
-            type="button"
-            onClick={props.onClose}
-            title="Back to the properties (Esc)"
-            className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-2 text-2xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <BackIcon width={12} height={12} />
+          <Button small kind="ghost" icon={<BackIcon width={12} height={12} />} tooltip="Back to the properties" keys="Esc" onClick={props.onClose}>
             Properties
-          </button>
+          </Button>
         ) : (
           <span className="label-caps">Help</span>
         )}
@@ -155,7 +154,7 @@ function Badge(props: { tone?: "outline" | "plugin"; title?: string; children: R
         ? "bg-accent font-semibold text-accent-foreground"
         : "bg-secondary font-semibold text-secondary-foreground";
   return (
-    <span title={props.title} className={"inline-flex h-5 items-center gap-1 rounded-full px-2 text-2xs whitespace-nowrap " + tone}>
+    <span {...tip(props.title)} className={"inline-flex h-5 items-center gap-1 rounded-full px-2 text-2xs whitespace-nowrap " + tone}>
       {props.children}
     </span>
   );
@@ -175,8 +174,6 @@ function OriginBadge(props: { plugin?: string }) {
   );
 }
 
-const linkButton = "cursor-pointer border-0 bg-transparent p-0 text-primary underline underline-offset-2";
-
 /** The badges of a composite action (mockup E44a, state help): kind, category, source and "Open definition". */
 function CompositeBadges(props: { d: Descriptor; category: string }) {
   const { d } = props;
@@ -187,9 +184,9 @@ function CompositeBadges(props: { d: Descriptor; category: string }) {
       <Badge tone="outline" title={`Composite action from ${d.plugin ? `plugin ${d.plugin}` : "the project"}`}>
         {compositeSource(d)}
       </Badge>
-      <button type="button" onClick={() => openFile(compositeFile(d.type))} className={linkButton + " ml-auto text-2xs"} title={`Open definition (${keyHint("openDefinition")})`}>
+      <TextButton tooltip="Open definition" keys={keyHint("openDefinition")} onClick={() => openFile(compositeFile(d.type))} className="ml-auto text-2xs">
         Open definition
-      </button>
+      </TextButton>
     </>
   );
 }
@@ -304,7 +301,7 @@ function Page(props: {
             }
           >
             {title}
-            {count !== undefined && <span className="text-[10px] font-normal text-muted-foreground">{count}</span>}
+            {count !== undefined && <span className="text-2xs font-normal text-muted-foreground">{count}</span>}
           </button>
         ))}
         {props.barEnd}
@@ -382,7 +379,7 @@ function Reference(props: {
             ))}
           </FieldTable>
           <p className="mt-1.5 mb-2 text-2xs text-muted-foreground">
-            <span className="font-bold text-destructive">*</span> required · <Chip def>value</Chip> default of the allowed values
+            <span className="font-bold text-status-failed">*</span> required · <Chip def>value</Chip> default of the allowed values
           </p>
         </>
       ),
@@ -461,10 +458,9 @@ function Reference(props: {
       body: (
         <Example snippet={exampleStep(step ?? d.type.slice(d.type.indexOf(".") + 1), d.type, d.example)} type={d.type}>
           {step && props.onShowInYAML && (
-            <button type="button" className={smallButton} onClick={() => props.onShowInYAML!(step)}>
-              <CodeIcon width={12} height={12} />
+            <Button small icon={<CodeIcon width={12} height={12} />} onClick={() => props.onShowInYAML!(step)}>
               Show <b className="font-mono">{step}</b> in YAML
-            </button>
+            </Button>
           )}
         </Example>
       ),
@@ -499,9 +495,9 @@ function Reference(props: {
             {d.description}
             <span className="mt-1.5 block text-2xs text-muted-foreground">
               Defined in{" "}
-              <button type="button" onClick={() => openFile(compositeFile(d.type))} className={linkButton + " font-mono"}>
+              <TextButton mono onClick={() => openFile(compositeFile(d.type))}>
                 {compositeFile(d.type)}
-              </button>
+              </TextButton>
               ; the steps inside run as part of the calling step.
             </span>
           </>
@@ -512,27 +508,17 @@ function Reference(props: {
       parts={parts}
       barEnd={
         props.pair && (
-          <div
-            role="group"
-            aria-label="Same type as"
-            title="Same type in workflows and pipelines"
-            className="ml-auto inline-flex gap-0.5 rounded-md border border-border bg-muted p-0.5"
-          >
-            {(["workflow", "pipeline"] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={k === kind}
-                onClick={() => k !== kind && props.onOpen(d.type, k)}
-                className={
-                  "cursor-pointer rounded-sm border-0 px-2 py-0.5 text-2xs whitespace-nowrap " +
-                  (k === kind ? "bg-background text-foreground shadow-sm" : "bg-transparent text-muted-foreground")
-                }
-              >
-                {kindName(k)}
-              </button>
-            ))}
-          </div>
+          <span className="ml-auto" {...tip("Same type in workflows and pipelines")}>
+            <Views
+              label="Same type as"
+              value={kind}
+              options={[
+                { value: "workflow", label: kindName("workflow") },
+                { value: "pipeline", label: kindName("pipeline") },
+              ]}
+              onChange={(k) => props.onOpen(d.type, k)}
+            />
+          </span>
         )
       }
     />
@@ -570,7 +556,7 @@ function ConnectionReference(props: { c: ConnectionType; scroller: RefObject<HTM
               <Fragment key={g}>
                 {g && (
                   <tr>
-                    <td colSpan={4} className="pt-2 pb-0.75 text-[10px] font-semibold tracking-[.05em] text-muted-foreground uppercase">
+                    <td colSpan={4} className="pt-2 pb-0.75 label-caps">
                       {g}
                     </td>
                   </tr>
@@ -582,7 +568,7 @@ function ConnectionReference(props: { c: ConnectionType; scroller: RefObject<HTM
             ))}
           </FieldTable>
           <p className="mt-1.5 mb-2 text-2xs text-muted-foreground">
-            <span className="font-bold text-destructive">*</span> required
+            <span className="font-bold text-status-failed">*</span> required
             {secret && (
               <>
                 {" "}
@@ -711,7 +697,7 @@ function SearchHelp(props: {
     props.onOpen(r.type, r.kind);
   };
   const group = (title: string, count: number) => (
-    <li role="presentation" className="flex px-2 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-[.05em] text-muted-foreground uppercase">
+    <li role="presentation" className="flex px-2 pt-1.5 pb-0.5 label-caps">
       {title}
       <span className="ml-auto font-normal tracking-normal normal-case">{count}</span>
     </li>
@@ -731,7 +717,7 @@ function SearchHelp(props: {
         <span className="block truncate text-xs">
           <Marked text={r.label} words={words} />
         </span>
-        <small className="block truncate font-mono text-[10px] text-muted-foreground">
+        <small className="block truncate font-mono text-2xs text-muted-foreground">
           <Marked text={r.type} words={words} />
         </small>
       </span>
@@ -741,33 +727,30 @@ function SearchHelp(props: {
 
   return (
     <div className="relative ml-auto">
-      <label className="flex h-6.5 w-60 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs text-muted-foreground focus-within:border-ring focus-within:outline-2 focus-within:outline-ring/25">
-        <SearchIcon width={14} height={14} />
-        <input
-          ref={input}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setActive(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-              e.preventDefault();
-              setActive((a) => Math.max(0, Math.min(found.length - 1, a + (e.key === "ArrowDown" ? 1 : -1))));
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              open(active);
-            } else if (e.key === "Escape" && query) {
-              e.preventDefault(); // clears the search, the help stays
-              setQuery("");
-            }
-          }}
-          placeholder="Search help"
-          aria-label="Search help"
-          className="min-w-0 flex-1 border-0 bg-transparent text-foreground outline-none"
-        />
-        <kbd className="rounded-[3px] border border-border px-1 font-mono text-[10px]">{keyHint("helpSearch")}</kbd>
-      </label>
+      <SearchField
+        ref={input}
+        label="Search help"
+        placeholder="Search help"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setActive(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((a) => Math.max(0, Math.min(found.length - 1, a + (e.key === "ArrowDown" ? 1 : -1))));
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            open(active);
+          } else if (e.key === "Escape" && query) {
+            e.preventDefault(); // clears the search, the help stays
+            setQuery("");
+          }
+        }}
+        end={<Kbd>{keyHint("helpSearch")}</Kbd>}
+        className="w-60"
+      />
       {words.length > 0 && (
         <ul
           role="listbox"

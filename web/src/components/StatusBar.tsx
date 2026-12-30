@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Connection } from "../api";
 import { useTriggers } from "../forms";
 import { formatDuration, type RunView } from "../run";
@@ -6,6 +6,7 @@ import { CloseButton } from "./CloseButton";
 import { InfoIcon, MaximizeIcon, PauseIcon } from "./Icons";
 import { keyHint } from "../shortcuts";
 import { tip } from "./ui/Tooltip";
+import { Kbd } from "./ui/Kbd";
 
 const states: Record<Connection, { symbol: string; text: string; className: string }> = {
   connecting: { symbol: "…", text: "Connecting", className: "text-muted-foreground" },
@@ -39,7 +40,7 @@ export function StatusBar(props: {
       {props.dragging ? (
         <span data-testid="drag-hint">
           Drop to move the tab ·{" "}
-          <kbd className="rounded-[3px] border border-border bg-background px-1 font-mono text-2xs text-foreground">Esc</kbd> cancels
+          <Kbd>Esc</Kbd> cancels
         </span>
       ) : (
         <>
@@ -68,10 +69,10 @@ export function StatusBar(props: {
       <span className="flex-1" />
       {/* Quick open and the search in the project (mockup E28). */}
       <span className="whitespace-nowrap">
-        Go to file <Key>{keyHint("quickOpen")}</Key>
+        Go to file <Kbd>{keyHint("quickOpen")}</Kbd>
       </span>
       <span className="whitespace-nowrap">
-        Search <Key>{keyHint("searchProject")}</Key>
+        Search <Kbd>{keyHint("searchProject")}</Kbd>
       </span>
       {props.version && <span>Runnel {props.version}</span>}
     </footer>
@@ -203,8 +204,4 @@ function ReopenNote(props: { paths: string[]; onDismiss: () => void }) {
       <CloseButton size="row" label="Dismiss" onClick={props.onDismiss} />
     </span>
   );
-}
-
-function Key(props: { children: ReactNode }) {
-  return <kbd className="rounded-[3px] border border-border bg-background px-1 font-mono text-2xs text-foreground">{props.children}</kbd>;
 }
