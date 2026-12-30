@@ -425,6 +425,7 @@ func TestHTTPTrigger(t *testing.T) {
 	if p := s.triggers.Problems(); len(p) != 0 {
 		t.Fatal(p)
 	}
+	scans := model.ProjectScans()
 	r := httptest.NewRequest(http.MethodPost, "/hooks/wait", strings.NewReader(`{"DELAY": "1ms"}`))
 	r.Host, r.RemoteAddr = "127.0.0.1:7301", "127.0.0.1:50000"
 	w := httptest.NewRecorder()
@@ -436,6 +437,9 @@ func TestHTTPTrigger(t *testing.T) {
 	d := waitRun(t, s, res.RunID, func(d runs.Detail) bool { return d.Status != runs.StatusRunning })
 	if d.Status != "succeeded" || d.Trigger != "http:hook" || d.Client != "127.0.0.1" || d.Params["DELAY"] != "1ms" {
 		t.Errorf("run %+v", d.Run)
+	}
+	if n := model.ProjectScans() - scans; n != 1 {
+		t.Errorf("the start walked the project folder %d times, want 1 (#911)", n)
 	}
 }
 

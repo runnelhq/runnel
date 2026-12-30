@@ -293,7 +293,7 @@ func TestPluginTransformInit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg := check.WithPluginTransforms(transforms.Builtin(), dir)
+	reg := check.WithPluginTransforms(transforms.Builtin(), dir, nil)
 	pl, err := model.ReadPipeline("p.pipeline.yaml", []byte(initPipeline))
 	if err != nil {
 		t.Fatal(err)
@@ -316,7 +316,7 @@ func TestPluginTransformInit(t *testing.T) {
 func TestPluginCategories(t *testing.T) {
 	dir := pluginProject(t)
 	trustDemo(t, dir)
-	trs := check.WithPluginTransforms(transforms.Builtin(), dir)
+	trs := check.WithPluginTransforms(transforms.Builtin(), dir, nil)
 	if d, _ := trs.Descriptor("demo.upper"); d.Category != "" || d.Plugin != "demo" {
 		t.Errorf("demo.upper: category %q, plugin %q", d.Category, d.Plugin)
 	}
@@ -326,7 +326,7 @@ func TestPluginCategories(t *testing.T) {
 	if d, _ := trs.Descriptor("core.dummy"); d.Plugin != "" {
 		t.Errorf("core.dummy: plugin %q", d.Plugin)
 	}
-	acts := check.WithPlugins(actions.Builtin(), dir)
+	acts := check.WithPlugins(actions.Builtin(), dir, nil)
 	if d, _ := acts.Descriptor("demo.echo"); d.Category != "general" || d.Plugin != "demo" {
 		t.Errorf("demo.echo: category %q, plugin %q", d.Category, d.Plugin)
 	}

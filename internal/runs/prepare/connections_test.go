@@ -106,7 +106,7 @@ func TestConnectionMappings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if errs := c.CheckSecrets(func(field string) bool { return check.ConnectionTypes("").SecretField(c.Type, field) }, nil); len(errs) > 0 {
+	if errs := c.CheckSecrets(func(field string) bool { return check.ConnectionTypes("", nil).SecretField(c.Type, field) }, nil); len(errs) > 0 {
 		t.Fatalf("secret in headers refused: %v", errs)
 	}
 	p.Connections["app"] = c
@@ -127,7 +127,7 @@ func TestConnectionMappings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if errs := bad.CheckSecrets(func(field string) bool { return check.ConnectionTypes("").SecretField(bad.Type, field) }, nil); len(errs) != 1 || !strings.Contains(errs.Error(), "is not allowed here") {
+	if errs := bad.CheckSecrets(func(field string) bool { return check.ConnectionTypes("", nil).SecretField(bad.Type, field) }, nil); len(errs) != 1 || !strings.Contains(errs.Error(), "is not allowed here") {
 		t.Errorf("%v", errs)
 	}
 }

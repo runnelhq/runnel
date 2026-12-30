@@ -79,7 +79,7 @@ func (api *API) callersIn(blocks *model.Blocks, b model.Block, target string) []
 		return out
 	}
 	// The schemas only for a pipeline that calls the target: they look into its other mappings.
-	reg := check.WithPluginTransforms(api.Transforms, api.Proj.Dir)
+	reg := check.WithPluginTransforms(api.Transforms, api.Proj.Dir, nil)
 	file := filepath.Join(api.Proj.Dir, filepath.FromSlash(b.Path))
 	schemas := pipeline.Schemas(p, check.PipelineOptions(blocks, reg, file))
 	for i := range out {

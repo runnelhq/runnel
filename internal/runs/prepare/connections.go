@@ -16,9 +16,9 @@ import (
 // its trusted plugins (S49c); the built-in ones without a project.
 func connectionTypes(p *model.Project) *connection.Registry {
 	if p == nil {
-		return check.ConnectionTypes("")
+		return check.ConnectionTypes("", nil)
 	}
-	return check.ConnectionTypes(p.Dir)
+	return check.ConnectionTypes(p.Dir, p.Blocks)
 }
 
 // ConnectionResolver resolves the connections of a project for an environment (may be

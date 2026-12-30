@@ -98,7 +98,10 @@ type PreparedPipeline struct {
 // the files are returned as model.Errors, other problems as plain errors.
 func Pipeline(spec PipelineSpec) (*PreparedPipeline, error) {
 	p := &PreparedPipeline{}
-	spec.Registry = check.WithPluginTransforms(spec.Registry, spec.ProjectDir) // transforms of plugins (S50a)
+	if spec.blocks == nil && spec.ProjectDir != "" {
+		spec.blocks = check.Blocks(spec.ProjectDir, "") // the only walk of the project folder for this run
+	}
+	spec.Registry = check.WithPluginTransforms(spec.Registry, spec.ProjectDir, spec.blocks) // transforms of plugins (S50a)
 	pl, diags, err := parsePipeline(spec.Name, spec.Data)
 	if err != nil {
 		return p, err

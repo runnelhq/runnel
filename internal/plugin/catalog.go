@@ -55,9 +55,10 @@ var catalog = struct {
 }{entries: map[string]entry{}}
 
 // Transforms returns base with the transform types of the trusted plugins of the project
-// in projectDir and hints for the namespaces of plugins that cannot be used (S50a).
-func Transforms(ctx context.Context, base *transform.Registry, projectDir string, store plugintrust.Store) *transform.Registry {
-	defs, hints, ok := pluginTypes(ctx, projectDir, store, func(e entry) []transform.Definition { return e.tdefs })
+// in projectDir and hints for the namespaces of plugins that cannot be used (S50a);
+// blocks as for Actions.
+func Transforms(ctx context.Context, base *transform.Registry, projectDir string, blocks *model.Blocks, store plugintrust.Store) *transform.Registry {
+	defs, hints, ok := pluginTypes(ctx, projectDir, blocks, store, func(e entry) []transform.Definition { return e.tdefs })
 	if !ok {
 		return base
 	}
@@ -65,9 +66,10 @@ func Transforms(ctx context.Context, base *transform.Registry, projectDir string
 }
 
 // ConnectionTypes returns base with the connection types of the trusted plugins of the
-// project in projectDir and hints for the namespaces of plugins that cannot be used (S49c).
-func ConnectionTypes(ctx context.Context, base *connection.Registry, projectDir string, store plugintrust.Store) *connection.Registry {
-	defs, hints, ok := pluginTypes(ctx, projectDir, store, func(e entry) []connection.Definition { return e.conns })
+// project in projectDir and hints for the namespaces of plugins that cannot be used
+// (S49c); blocks as for Actions.
+func ConnectionTypes(ctx context.Context, base *connection.Registry, projectDir string, blocks *model.Blocks, store plugintrust.Store) *connection.Registry {
+	defs, hints, ok := pluginTypes(ctx, projectDir, blocks, store, func(e entry) []connection.Definition { return e.conns })
 	if !ok {
 		return base
 	}
@@ -77,11 +79,11 @@ func ConnectionTypes(ctx context.Context, base *connection.Registry, projectDir 
 // pluginTypes collects the types that pick takes from the entries of the plugins of the
 // project in projectDir, in the order of their names, and the hints by namespace; ok is
 // false without a project or without plugins.
-func pluginTypes[D any](ctx context.Context, projectDir string, store plugintrust.Store, pick func(entry) []D) (defs []D, hints map[string]string, ok bool) {
+func pluginTypes[D any](ctx context.Context, projectDir string, blocks *model.Blocks, store plugintrust.Store, pick func(entry) []D) (defs []D, hints map[string]string, ok bool) {
 	if projectDir == "" {
 		return nil, nil, false
 	}
-	plugins, _ := model.LoadPlugins(projectDir) // problems of the files are reported with the project
+	plugins := pluginsOf(projectDir, blocks)
 	if len(plugins) == 0 {
 		return nil, nil, false
 	}
@@ -99,7 +101,7 @@ func pluginTypes[D any](ctx context.Context, projectDir string, store plugintrus
 // TestConnection tests a resolved connection of a type of a plugin with connection.test:
 // the plugin of the type starts (after checking its approval again) and ends afterwards.
 func TestConnection(ctx context.Context, projectDir string, store plugintrust.Store, c connection.Resolved, mask func(string) string) (string, error) {
-	plugins, _ := model.LoadPlugins(projectDir)
+	plugins := pluginsOf(projectDir, nil)
 	for _, name := range slices.Sorted(mapKeys(plugins)) {
 		p := plugins[name]
 		if c.Type != p.Namespace && !strings.HasPrefix(c.Type, p.Namespace+"-") {

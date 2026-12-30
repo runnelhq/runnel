@@ -20,11 +20,12 @@ import (
 // projectDir: those their programs describe and their composite actions; hints for the
 // namespaces of plugins that cannot be used (not trusted, changed, failing to start).
 // The problems are those of the files of the composite actions, for runnel validate.
-func Actions(ctx context.Context, base *action.Registry, projectDir string, store plugintrust.Store) (*action.Registry, model.Errors) {
+// blocks are the building blocks of the project if known; nil: its folder is walked.
+func Actions(ctx context.Context, base *action.Registry, projectDir string, blocks *model.Blocks, store plugintrust.Store) (*action.Registry, model.Errors) {
 	if projectDir == "" {
 		return base, nil
 	}
-	plugins, _ := model.LoadPlugins(projectDir) // problems of the files are reported with the project
+	plugins := pluginsOf(projectDir, blocks)
 	if len(plugins) == 0 {
 		return base, nil
 	}
@@ -51,11 +52,22 @@ func Actions(ctx context.Context, base *action.Registry, projectDir string, stor
 	return reg, errs
 }
 
+// pluginsOf returns the plugins of the project in projectDir, read from their files; blocks
+// are its building blocks if known. Problems of the files are reported with the project.
+func pluginsOf(projectDir string, blocks *model.Blocks) map[string]*model.Plugin {
+	blocks, err := model.BlocksOf(projectDir, blocks)
+	if err != nil {
+		return nil
+	}
+	plugins, _ := blocks.Saved().LoadPlugins()
+	return plugins
+}
+
 // Blocks returns base with the composite actions of the trusted plugins of the project in
 // projectDir, without starting any plugin (runnel catalog); those using types of the
 // program of their plugin cannot be checked here and fail when used.
 func Blocks(base *action.Registry, projectDir string, store plugintrust.Store) *action.Registry {
-	plugins, _ := model.LoadPlugins(projectDir)
+	plugins := pluginsOf(projectDir, nil)
 	reg := base
 	for _, name := range slices.Sorted(mapKeys(plugins)) {
 		p := plugins[name]

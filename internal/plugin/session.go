@@ -92,15 +92,20 @@ func (s *Session) process(ctx context.Context, name string, logf func(slog.Level
 }
 
 func (s *Session) start(ctx context.Context, name string) error {
-	plugins, _ := model.LoadPlugins(s.projectDir)
-	p := plugins[name]
+	// Read again, maybe long after the start of the run: the file and approval of the
+	// plugin and the variables with the secrets of the triggers as they are now.
+	blocks, err := model.ScanProject(s.projectDir)
+	if err != nil {
+		return err
+	}
+	p := pluginsOf(s.projectDir, blocks)[name]
 	if p == nil {
 		return fmt.Errorf("plugin %q cannot be loaded; check its file %s with runnel validate", name, model.FileName(model.KindPlugin, name))
 	}
 	if err := trusted(ctx, s.projectDir, p, s.store); err != nil {
 		return err
 	}
-	pr, err := Start(ctx, p, Options{ProjectDir: s.projectDir, RunnelVersion: version.Version, Env: environ(s.projectDir),
+	pr, err := Start(ctx, p, Options{ProjectDir: s.projectDir, RunnelVersion: version.Version, Env: environOf(blocks),
 		Mask: s.mask, Log: s.log})
 	if err != nil {
 		return err
@@ -135,7 +140,13 @@ func (s *Session) Close() {
 // HMAC secrets of the http triggers of the project (ADR 0019): plugins get secrets only
 // in their config.
 func environ(projectDir string) []string {
-	triggers, _ := model.LoadTriggers(projectDir)
+	blocks, _ := model.ScanProject(projectDir)
+	return environOf(blocks)
+}
+
+// environOf is environ with the building blocks of the project, just read.
+func environOf(blocks *model.Blocks) []string {
+	triggers, _ := blocks.LoadTriggers()
 	var drop []string
 	for _, t := range triggers {
 		if v := t.SecretVariable(); v != "" {

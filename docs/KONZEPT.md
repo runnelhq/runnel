@@ -128,9 +128,9 @@ beliebiger Stelle im Projekt (`.workflow.yaml`, `.pipeline.yaml`, `.environment.
   Verschieben einer Datei ändert nichts, Umbenennen ändert den Namen.
 - **Plugins** sind ein Ordner `<name>` mit der Datei `<name>.plugin.yaml`, an beliebiger Stelle (Vorschlag
   `plugins/<name>/`); was darin liegt, zählt nicht als Baustein des Projekts.
-- Runnel durchläuft den Projektordner einmal, ohne versteckte Dateien und Ordner (`.…`), ohne symbolische Links und
+- Runnel durchläuft den Projektordner je Lauf einmal, ohne versteckte Dateien und Ordner (`.…`), ohne symbolische Links und
   ohne die Ordner von Plugins; höchstens 100.000 Einträge. Ab 50.000 warnen `runnel validate`, das Server-Log (einmal
-  am Tag) und `/health`; große Datenordner gehören nicht in den Projektordner.
+  am Tag) und `/health`; große Datenordner und wachsende Archive gehören nicht in den Projektordner.
 - **Fest** bleiben nur `project.yaml` im Wurzelordner und `scripts/` (Sicherheitsgrenze für `require`, ADR 0028).
 
 ### 2.2 Workflow (Ablaufsteuerung)

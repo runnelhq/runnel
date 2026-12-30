@@ -72,7 +72,7 @@ func (a *API) neededBy() map[string][]string {
 func (a *API) references(blocks *model.Blocks) map[string][]string {
 	next := map[string][]string{}
 	actions := check.ProjectActions(a.Actions, a.Proj.Dir, blocks)
-	transforms := check.WithPluginTransforms(a.Transforms, a.Proj.Dir)
+	transforms := check.WithPluginTransforms(a.Transforms, a.Proj.Dir, blocks)
 	add := func(from, kind, name string) {
 		if name == "" || model.IsDynamic(name) {
 			return

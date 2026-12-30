@@ -87,7 +87,7 @@ func trustPlugin(t *testing.T, dir, name string, store plugintrust.Store) {
 // runUse runs a workflow with the step g of type typ and the configuration with (YAML).
 func runUse(t *testing.T, dir string, store plugintrust.Store, typ, with string) workflow.Result {
 	t.Helper()
-	reg, errs := Actions(context.Background(), actions.Builtin(), dir, store)
+	reg, errs := Actions(context.Background(), actions.Builtin(), dir, nil, store)
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -119,7 +119,7 @@ func TestPluginBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reg, errs := Actions(context.Background(), actions.Builtin(), dir, store)
+	reg, errs := Actions(context.Background(), actions.Builtin(), dir, nil, store)
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -132,7 +132,7 @@ func TestPluginBlocks(t *testing.T) {
 
 	trust(t, dir, store)
 	Forget(&model.Plugin{Dir: filepath.Join(dir, "plugins", "greet")})
-	reg, _ = Actions(context.Background(), actions.Builtin(), dir, store)
+	reg, _ = Actions(context.Background(), actions.Builtin(), dir, nil, store)
 	d, ok := reg.Descriptor("greet.hello")
 	if !ok || d.Plugin != "greet" || d.Label != "Hello" || d.File != "plugins/greet/actions/hello.action.yaml" {
 		t.Fatalf("descriptor %+v", d)
@@ -153,7 +153,7 @@ func TestPluginBlocks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "plugins", "greet", "scripts", "hello.js"), []byte("return { text: 'changed' }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	reg, _ = Actions(context.Background(), actions.Builtin(), dir, store)
+	reg, _ = Actions(context.Background(), actions.Builtin(), dir, nil, store)
 	if h := reg.Hint("greet.hello"); !strings.Contains(h, "changed since it was trusted") {
 		t.Errorf("changed: %q", h)
 	}
@@ -178,7 +178,7 @@ func TestPluginBlocksRefused(t *testing.T) {
 		"sub/fine.action.yaml":     step("core.log", "{ message: twice }"),
 	})
 	trust(t, dir, store)
-	reg, errs := Actions(context.Background(), actions.Builtin(), dir, store)
+	reg, errs := Actions(context.Background(), actions.Builtin(), dir, nil, store)
 	got := errs.Error()
 	for _, want := range []string{
 		`run.action.yaml:6:20: action "s": type core.run-workflow is not allowed in a composite action of a plugin; its names mean files of a project`,
@@ -217,7 +217,7 @@ func TestPluginBlocksWithProgram(t *testing.T) {
 		"actions/echo.action.yaml":  strings.Replace(use, "Twice", "Echo", 1),
 	})
 	trustPlugin(t, dir, "demo", store)
-	reg, errs := Actions(context.Background(), actions.Builtin(), dir, store)
+	reg, errs := Actions(context.Background(), actions.Builtin(), dir, nil, store)
 	if len(errs) != 1 || !strings.Contains(errs.Error(), `echo.action.yaml:1:1: the program of plugin "demo" offers the action demo.echo too; rename the file or the action of the program`) {
 		t.Errorf("errors %v", errs)
 	}

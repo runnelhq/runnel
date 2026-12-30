@@ -115,7 +115,7 @@ func (api *API) EditPipeline(w http.ResponseWriter, r *http.Request) {
 // targetFields returns the fields of a transform type that name other transforms
 // (format runnel-target in its schema), for renaming and pasting.
 func (api *API) targetFields() func(typ string) [][]string {
-	reg := check.WithPluginTransforms(api.Transforms, api.Proj.Dir)
+	reg := check.WithPluginTransforms(api.Transforms, api.Proj.Dir, nil)
 	return func(typ string) [][]string {
 		if d, ok := reg.Descriptor(typ); ok {
 			return d.Schema.Paths(schema.FormatTarget)

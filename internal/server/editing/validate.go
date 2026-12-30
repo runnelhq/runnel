@@ -44,8 +44,9 @@ func NewCatalog(actions *action.Registry, transforms *transform.Registry) Catalo
 
 // ServeCatalog answers GET /catalog with the actions, transforms and connection types.
 func (api *API) ServeCatalog(w http.ResponseWriter, _ *http.Request) {
-	c := NewCatalog(check.ProjectActions(api.Registry, api.Proj.Dir, api.blocks()), check.WithPluginTransforms(api.Transforms, api.Proj.Dir))
-	c.ConnectionTypes = check.ConnectionTypes(api.Proj.Dir).Descriptors()
+	blocks := api.blocks()
+	c := NewCatalog(check.ProjectActions(api.Registry, api.Proj.Dir, blocks), check.WithPluginTransforms(api.Transforms, api.Proj.Dir, blocks))
+	c.ConnectionTypes = check.ConnectionTypes(api.Proj.Dir, blocks).Descriptors()
 	reply.JSON(w, http.StatusOK, c)
 }
 
@@ -64,7 +65,7 @@ func (api *API) Schema(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.PathValue("kind") {
 	case "connection":
-		connectionVariants(sc, check.ConnectionTypes(api.Proj.Dir))
+		connectionVariants(sc, check.ConnectionTypes(api.Proj.Dir, nil))
 	case "trigger":
 		triggerVariants(sc)
 	}
@@ -315,7 +316,7 @@ func (api *API) validatePipeline(name string, data []byte) (*model.Pipeline, map
 	file := filepath.Join(api.Proj.Dir, filepath.FromSlash(name))
 	var schemas map[string]pipeline.TransformSchemas
 	if !diags.HasErrors() && api.Transforms != nil {
-		reg := check.WithPluginTransforms(api.Transforms, api.Proj.Dir)
+		reg := check.WithPluginTransforms(api.Transforms, api.Proj.Dir, nil)
 		schemas = pipeline.Schemas(p, check.PipelineOptions(blocks, reg, file))
 	}
 	project, _ := api.loadProject(blocks) // for the connections; a project with errors still counts

@@ -74,7 +74,7 @@ func (api *API) DetectFields(w http.ResponseWriter, r *http.Request) {
 		reply.Error(w, http.StatusNotFound, "the pipeline has no transform "+req.Transform)
 		return
 	}
-	def, ok := check.WithPluginTransforms(api.Transforms, api.Proj.Dir).Lookup(t.Type)
+	def, ok := check.WithPluginTransforms(api.Transforms, api.Proj.Dir, nil).Lookup(t.Type)
 	if !ok || def.DetectFields == nil {
 		reply.Error(w, http.StatusBadRequest, "transform type "+t.Type+" cannot detect its fields")
 		return

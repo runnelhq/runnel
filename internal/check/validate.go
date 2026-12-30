@@ -88,7 +88,7 @@ func Workflow(w *model.Workflow, diags model.Errors, c WorkflowCheck) (model.Err
 func Pipeline(p *model.Pipeline, diags model.Errors, registry *transform.Registry, project *model.Project, env, file string) model.Errors {
 	var blocks *model.Blocks
 	if project != nil {
-		registry = WithPluginTransforms(registry, project.Dir) // transforms of plugins (S50a)
+		registry = WithPluginTransforms(registry, project.Dir, project.Blocks) // transforms of plugins (S50a)
 		blocks = project.Blocks
 	}
 	diags = append(diags, p.CheckSecrets(TransformSecretField(registry), nil)...)
