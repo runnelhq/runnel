@@ -60,7 +60,7 @@ export function TestPath(props: { graph: Workflow; steps: Record<string, PathSte
       <div className="absolute top-2 right-2.5 flex gap-3 text-2xs text-muted-foreground">
         {(["succeeded", "skipped", "mock"] as const).map((k) => (
           <span key={k} className="inline-flex items-center gap-1">
-            <i className={`inline-grid size-3.25 place-items-center rounded-full text-[8px] font-bold not-italic ${markerOf[k].bg}`}>{markerOf[k].symbol}</i>
+            <i className={`inline-grid size-4 place-items-center rounded-full text-2xs font-bold not-italic ${markerOf[k].bg}`}>{markerOf[k].symbol}</i>
             {markerOf[k].label}
           </span>
         ))}

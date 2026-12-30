@@ -528,7 +528,7 @@
 .runnel-yaml .ry-problems .cm-gutterElement {
   width: 20px;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--rn-text-2xs);
   font-weight: 700;
 }
 .ry-comment {
@@ -748,7 +748,7 @@
 }
 .runnel-md a.ext::after {
   content: " ↗";
-  font-size: 11px;
+  font-size: var(--rn-text-2xs);
 }
 .runnel-md a.missing {
   color: var(--destructive);

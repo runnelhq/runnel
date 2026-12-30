@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { RunView } from "../../run";
 import { keyPath, plural, type StepData } from "../../stepdata";
-import { ChevronIcon, CopyIcon } from "../Icons";
+import { CopyIcon } from "../Icons";
 import { ranges } from "./data";
 import { copy } from "./styles";
 import { Button, TextButton } from "../ui/Button";
 import { tip } from "../ui/Tooltip";
 import { Note, PaneHead } from "./ui";
+import { Fold } from "../ui/Fold";
 
 export function ErrorPane(props: { id: string; data: StepData; entry?: number; notRun: number[] }) {
   const err = keyPath("results", props.id);
@@ -44,11 +45,10 @@ export function StepLog(props: { lines: RunView["log"]; open: boolean; entry?: n
   return (
     <div data-testid="data-log" className="shrink-0 border-t border-border">
       <div className="flex h-7 items-center gap-1.5 px-3 text-2xs text-muted-foreground">
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-2xs text-muted-foreground">
-          <ChevronIcon open={open} width={11} height={11} />
+        <Fold open={open} onToggle={() => setOpen(!open)} className="text-2xs text-muted-foreground">
           <b className="font-medium text-foreground">Log of this step</b>
           {props.entry ? ` · entry ${props.entry}` : ""} · {plural(props.lines.length, "line")}
-        </button>
+        </Fold>
         <TextButton className="ml-auto text-2xs" onClick={props.onShowInLog}>
           Show in Log
         </TextButton>

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
-import { ChevronIcon } from "./Icons";
+import { Fold } from "./ui/Fold";
 
 /**
  * A section of a file form (connections, triggers, environments, project.yaml; mockups S39b
@@ -26,15 +26,9 @@ export function FormSection(props: {
   return (
     <section className="border-t border-border pt-2.5 pb-1" aria-label={props.title}>
       <h3 className="m-0 mb-2 flex items-center gap-1.5 text-sm font-semibold">
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className={"-ml-1 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-sm " + (open ? "font-semibold" : "font-medium text-muted-foreground")}
-        >
-          <ChevronIcon open={open} width={12} height={12} className="text-muted-foreground" />
+        <Fold open={open} onToggle={() => setOpen(!open)} className={"-ml-1 text-sm " + (open ? "font-semibold" : "font-medium text-muted-foreground")}>
           {props.title}
-        </button>
+        </Fold>
         {props.count !== undefined && <span className="text-2xs font-normal text-muted-foreground">{props.count}</span>}
         {!open && props.summary && <span className="min-w-0 truncate text-2xs font-normal text-muted-foreground">{props.summary}</span>}
         {props.right}

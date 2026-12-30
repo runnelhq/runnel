@@ -274,6 +274,7 @@ function Entries(props: {
     i === "new" ? (
       <span className="w-3" />
     ) : (
+      // oxlint-disable-next-line runnel/raw-control -- handle to drag a row
       <button
         type="button"
         draggable
@@ -385,6 +386,7 @@ function Entries(props: {
               <span className="grid size-4.5 place-items-center rounded-full bg-muted text-2xs text-muted-foreground">{key === "new" ? "+" : key + 1}</span>
               {isOpen ? (
                 // A click on the title folds the card again (without leaving the panel).
+                // oxlint-disable-next-line runnel/raw-control -- title of a row that folds
                 <button
                   type="button"
                   aria-expanded
@@ -396,6 +398,7 @@ function Entries(props: {
                   <ChevronIcon open width={12} height={12} className="ml-auto shrink-0 text-muted-foreground" />
                 </button>
               ) : (
+                // oxlint-disable-next-line runnel/raw-control -- title of a row that folds
                 <button
                   type="button"
                   aria-expanded={false}

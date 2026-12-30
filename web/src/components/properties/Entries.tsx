@@ -192,6 +192,7 @@ function EntryRow<T>(props: {
   }, [props.open]);
   return (
     <div ref={el} role="listitem" data-testid={`${list}-${index}`} className={"border-b border-border last:border-b-0" + (props.open ? " bg-accent/40" : "")}>
+      {/* oxlint-disable-next-line runnel/raw-control -- row of a list that folds */}
       <button
         type="button"
         aria-expanded={props.open}
@@ -435,6 +436,7 @@ export function ChipsField(props: {
               <CloseButton size="chip" label={`Remove ${v}`} onClick={() => change(values.filter((x) => x !== v))} />
             </span>
           ))}
+          {/* oxlint-disable-next-line runnel/raw-control -- field in the frame of its values */}
           <input
             id={p.id}
             aria-labelledby={p.labelId}

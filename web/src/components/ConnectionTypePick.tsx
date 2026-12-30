@@ -3,9 +3,10 @@ import type { ConnectionType } from "../catalog";
 import { usePluginVersion } from "../help";
 import { ConnectionTile } from "./HelpPanel";
 import { CodeText } from "./help/parts";
-import { ArrowLeftIcon, LockIcon, PlugIcon, SearchIcon } from "./Icons";
+import { ArrowLeftIcon, LockIcon, PlugIcon } from "./Icons";
 import { keyHint } from "../shortcuts";
 import { Button } from "./ui/Button";
+import { SearchField } from "./ui/fields";
 
 /** The groups of New → Connection in their order (mockup E49); types of plugins come last. */
 const groupLabels: [string, string][] = [
@@ -72,17 +73,13 @@ export function ConnectionTypePick(props: {
     <div className="grid h-98 grid-cols-[300px_1fr] overflow-hidden rounded-md border border-border text-foreground" onKeyDown={move}>
       <div className="flex min-h-0 flex-col border-r border-border">
         <div className="border-b border-border p-2">
-          <label className="flex h-7 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs focus-within:border-ring focus-within:outline-2 focus-within:outline-ring/25">
-            <SearchIcon width={14} height={14} className="shrink-0 text-muted-foreground" />
-            <input
-              value={props.query}
-              onChange={(e) => props.onQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && props.onEnter()}
-              placeholder="Search types"
-              aria-label="Search types"
-              className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground"
-            />
-          </label>
+          <SearchField
+            label="Search types"
+            value={props.query}
+            onChange={(e) => props.onQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && props.onEnter()}
+            placeholder="Search types"
+          />
         </div>
         <div ref={list} role="radiogroup" aria-label="Type" className="overflow-auto pt-1 pb-2">
           {groups.map((g) => (

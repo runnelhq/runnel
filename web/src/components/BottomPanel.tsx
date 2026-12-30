@@ -233,6 +233,7 @@ export function BottomPanel(props: {
 /** A tab of the panel below, collapsed to its name until opened. */
 function PanelTab(props: { open: boolean; onClick: () => void; children: ReactNode }) {
   return (
+    // oxlint-disable-next-line runnel/raw-control -- tab of the panel below that folds it
     <button
       type="button"
       aria-expanded={props.open}
@@ -487,6 +488,7 @@ function LogView(props: {
               {l.level.toUpperCase()}
             </span>
             {l.actionId ? (
+              // oxlint-disable-next-line runnel/raw-control -- name of a step in a line of the log
               <button
                 type="button"
                 {...tip(`Select ${l.actionId}`)}

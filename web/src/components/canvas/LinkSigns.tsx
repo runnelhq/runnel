@@ -22,6 +22,7 @@ export function OutcomeChip(props: { id: string; data: LinkEdgeData; result: key
   const chip = outcomeChip(data);
   if (!chip) return null;
   return (
+    // oxlint-disable-next-line runnel/raw-control -- sign on a link of the canvas
     <button
       type="button"
       data-testid={`link-outcome-${id}`}

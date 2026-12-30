@@ -1,6 +1,8 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["eslint", "typescript", "react"],
+  // Own rules: controls and text sizes only from the building blocks (E55f).
+  "jsPlugins": ["./lint/runnel.js"],
   "categories": {
     "correctness": "error"
   },
@@ -15,11 +17,14 @@
     // blank lines and comments do not count.
     "eslint/complexity": ["error", { "max": 40 }],
     "eslint/max-lines-per-function": ["error", { "max": 300, "skipBlankLines": true, "skipComments": true }],
-    "eslint/max-lines": ["error", { "max": 800, "skipBlankLines": true, "skipComments": true }]
+    "eslint/max-lines": ["error", { "max": 800, "skipBlankLines": true, "skipComments": true }],
+    "runnel/raw-control": "error",
+    "runnel/fixed-text-size": "error"
   },
   "overrides": [
+    { "files": ["src/components/ui/**"], "rules": { "runnel/raw-control": "off" } },
     // Tests may be long and repeat themselves.
-    { "files": ["e2e/**", "**/*.test.ts"], "rules": { "eslint/complexity": "off", "eslint/max-lines-per-function": "off", "eslint/max-lines": "off" } }
+    { "files": ["e2e/**", "**/*.test.ts"], "rules": { "eslint/complexity": "off", "eslint/max-lines-per-function": "off", "eslint/max-lines": "off", "runnel/fixed-text-size": "off" } }
   ],
   "options": {
     "reportUnusedDisableDirectives": "error"

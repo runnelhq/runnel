@@ -31,6 +31,7 @@ export function RenameField(props: { id: string; taken: Set<string>; onDone: (id
   };
   return (
     <>
+      {/* oxlint-disable-next-line runnel/raw-control -- renames in the node itself */}
       <input
         ref={input}
         aria-label="Action id"

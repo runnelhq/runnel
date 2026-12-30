@@ -104,6 +104,7 @@ export function Strip(props: { entries: { index: number; status: string }[]; cur
         const err = e.status === "failed";
         const on = e.index === props.current;
         return (
+          // oxlint-disable-next-line runnel/raw-control -- mark of a forEach entry
           <button
             key={e.index}
             type="button"

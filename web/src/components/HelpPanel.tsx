@@ -290,6 +290,7 @@ function Page(props: {
           </span>
         )}
         {sections.map(({ title, count }, i) => (
+          // oxlint-disable-next-line runnel/raw-control -- jump mark of a section
           <button
             key={title}
             type="button"

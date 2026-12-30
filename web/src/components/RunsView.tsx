@@ -5,7 +5,6 @@ import type { TriggerInfo } from "../forms";
 import { dayLabel, errorTrigger, fetchRun, fetchRuns, olderRuns, runLabel, runsPage, timeOf, triggerLabel, type RunDetail, type RunFilter, type RunInfo } from "../runs";
 import {
   AlertIcon,
-  ChevronIcon,
   ClockIcon,
   CopyIcon,
   GlobeIcon,
@@ -22,6 +21,7 @@ import { Button, IconButton, TextButton } from "./ui/Button";
 import { Empty } from "./ui/Empty";
 import { GroupRow, HeadRow, num, Row } from "./ui/table";
 import { rowTip, tip } from "./ui/Tooltip";
+import { Fold } from "./ui/Fold";
 
 /**
  * The list of runs of the project (mockup S26d, states "list", "filter" and "empty"): runs of
@@ -432,10 +432,9 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
       </dl>
       <section className="border-t border-border" aria-label="Actions">
         <h4 className="m-0 flex h-8.5 items-center gap-1.5 px-4 text-xs font-semibold">
-          <button type="button" aria-expanded={actions} onClick={() => setActions((a) => !a)} className="-ml-1 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs font-semibold">
-            <ChevronIcon open={actions} width={12} height={12} className="text-muted-foreground" />
+          <Fold open={actions} onToggle={() => setActions((a) => !a)} className="-ml-1 text-xs font-semibold">
             {r.kind === "pipeline" ? "Transforms" : "Actions"}
-          </button>
+          </Fold>
           <span className="ml-auto font-mono text-2xs font-normal text-muted-foreground">
             {r.actions.length}
             {failed > 0 && ` · ${failed} failed`}
@@ -457,10 +456,9 @@ function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (
       </section>
       <section className="border-t border-border" aria-label="Log">
         <h4 className="m-0 flex h-8.5 items-center gap-1.5 px-4 text-xs font-semibold">
-          <button type="button" aria-expanded={log} onClick={() => setLog((l) => !l)} className="-ml-1 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-xs font-semibold">
-            <ChevronIcon open={log} width={12} height={12} className="text-muted-foreground" />
+          <Fold open={log} onToggle={() => setLog((l) => !l)} className="-ml-1 text-xs font-semibold">
             Log
-          </button>
+          </Fold>
           <span className="ml-auto font-mono text-2xs font-normal text-muted-foreground">
             {r.log.length} {r.log.length === 1 ? "line" : "lines"}
           </span>

@@ -5,7 +5,7 @@ import { defineConfig } from "vitest/config";
 // with Playwright (e2e/).
 export default defineConfig({
   test: {
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "lint/**/*.test.ts"],
     environment: "node",
   },
 });

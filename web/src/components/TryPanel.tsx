@@ -36,13 +36,14 @@ import { Result } from "./tryit/Result";
 import { lineOfError } from "./tryit/text";
 import { mono } from "./tryit/ui";
 import { ago } from "./SecretField";
-import { ChevronIcon, PlayIcon, ReloadIcon } from "./Icons";
+import { PlayIcon, ReloadIcon } from "./Icons";
 import { ColumnSplit } from "./Splitter";
 import { Button } from "./ui/Button";
 import { Empty } from "./ui/Empty";
 import { tip } from "./ui/Tooltip";
 import { Views } from "./ui/Views";
 import { keyHint } from "../shortcuts";
+import { Fold } from "./ui/Fold";
 
 type Source = "run" | "own";
 
@@ -319,10 +320,9 @@ export function TryPanel(props: { trial: Trial; owner?: string; onReplace: (from
   return (
     <div data-testid="try" className={"flex flex-col overflow-hidden rounded-lg border border-border bg-background " + (t.open ? "min-h-0 flex-1" : "shrink-0")}>
       <div className={"flex h-10.5 shrink-0 items-center gap-2.5 bg-muted pr-2 pl-3 whitespace-nowrap" + (t.open ? " border-b border-border" : "")}>
-        <button type="button" aria-expanded={t.open} onClick={t.toggle} className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-semibold text-foreground">
-          <ChevronIcon open={t.open} width={12} height={12} className="text-muted-foreground" />
+        <Fold open={t.open} onToggle={t.toggle} className="text-xs font-semibold text-foreground">
           Try it
-        </button>
+        </Fold>
         {!t.open && <span className="text-2xs text-muted-foreground">Evaluate the expression with test data</span>}
         {t.open && (
           <>

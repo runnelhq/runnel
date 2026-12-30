@@ -114,6 +114,7 @@ function Files(props: { template: TemplateDetail; name: string; programs: Return
               const base = f.path.slice(dir ? dir.length + 1 : 0);
               const runs = programs.some((p) => p.file === f.path);
               return (
+                // oxlint-disable-next-line runnel/raw-control -- row of the list of files
                 <button
                   key={f.path}
                   type="button"
