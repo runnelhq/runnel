@@ -69,7 +69,7 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Tastatur. Die Formulare von Connections, Triggern, Environments und `project.yaml` haben denselben Kopf und ein
   Feld für die Beschreibung; ihre Auswahllisten zeigen den Ordner rechts neben dem Namen. Das Eigenschaften-Panel
   nutzt dieselben Felder, Knöpfe und Kapitel, ebenso Kopf, Explorer, Palette, Tabs, Dateileiste und Canvas.
-  Tabellen in Läufen, State, Problemen, Tests, Vorschau, Secrets und Plugins haben denselben Kopf und dieselbe Zeilenhöhe;
+  Tabellen in Läufen, State, Problemen, Daten, Tests, Vorschau, Secrets und Plugins haben denselben Kopf und dieselbe Zeilenhöhe;
   eine leere Liste sagt, was fehlt und was man tun kann. Weitere Stellen folgen.
 
 ### Behoben

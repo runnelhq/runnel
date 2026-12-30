@@ -147,7 +147,7 @@ test("shows input and output of a step as tree, table and JSON with the path of 
   await expect(table.getByRole("columnheader")).toHaveText(["#", "customerobject", "idinteger", "namestring", "unit pricenumber"]);
   await table.getByRole("cell", { name: "4.25" }).click();
   await expect(page.getByTestId("data-path")).toHaveText('results.orders.output.items[2]["unit price"]');
-  await expect(table.getByRole("cell", { name: "{ … }" }).first()).toHaveAttribute("title", '{"city":"Bonn"}');
+  await expect(table.getByRole("cell", { name: "{ … }" }).first()).toHaveAttribute("data-tip", '{"city":"Bonn"}');
 
   // JSON and Copy.
   await data(page).getByRole("button", { name: "JSON" }).click();
@@ -229,7 +229,7 @@ test("shows the entries of forEach, a failed entry and a skipped step", async ({
   await expect(page.getByTestId("entries-summary")).toHaveText("2 succeeded · 1 failed");
 
   // The failed entry is shown at once: the error instead of the output, the log open.
-  await expect(page.getByRole("combobox", { name: "Entry" })).toHaveValue("3");
+  await expectChosen(page.getByRole("combobox", { name: "Entry" }), "3");
   const error = page.getByTestId("data-error");
   await expect(error).toContainText("entry 3 is broken");
   await expect(error).toContainText("results.each.error");
@@ -240,12 +240,12 @@ test("shows the entries of forEach, a failed entry and a skipped step", async ({
 
   // Another entry: its output as in results.each.output.items[0].
   await data(page).getByRole("button", { name: "Entry 1", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "Entry" })).toHaveValue("1");
+  await expectChosen(page.getByRole("combobox", { name: "Entry" }), "1");
   const output = page.getByTestId("data-output");
   await output.getByRole("treeitem").filter({ hasText: "doubled" }).click();
   await expect(page.getByTestId("data-path")).toHaveText("results.each.output.items[0].output.doubled");
   await data(page).getByRole("button", { name: "Next entry" }).click();
-  await expect(page.getByRole("combobox", { name: "Entry" })).toHaveValue("2");
+  await expectChosen(page.getByRole("combobox", { name: "Entry" }), "2");
   await expect(page.getByTestId("input-params.id")).toContainText("2");
 
   // All entries: the list of the entries; no input of its own.
@@ -289,7 +289,7 @@ test("shows runs without data and output cut to the limit", async ({ page }) => 
   await expect(page.getByTestId("data-head")).toContainText("db.query");
   await expect(data(page).getByRole("note")).toContainText("the run reached its limit of 20 MB for the data of its steps");
   await expect(page.getByTestId("data-input")).toContainText("Not kept: the run reached its limit of 20 MB.");
-  await expect(page.getByTestId("data-output")).toContainText("No output.");
+  await expect(page.getByTestId("data-output")).toContainText("No output");
   await page.getByTestId("data-sign-orders").click();
   await expect(data(page).getByRole("note")).toContainText("Output larger than 1 MB – shown up to 1 MB.");
   await expect(data(page).getByRole("note")).toContainText("the first 3 of 8,200 entries of items");

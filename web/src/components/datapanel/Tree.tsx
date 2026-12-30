@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { joinPath, keyPath, plural, typeOf, type Truncation } from "../../stepdata";
 import { ChevronIcon, LockIcon } from "../Icons";
 import { cutText } from "./data";
+import { Button, TextButton } from "../ui/Button";
+import { rowTip, tip } from "../ui/Tooltip";
 
 /**
  * A value as tree (tab "Data", E23); also the test data and the result of "Try it" (E25b), there
@@ -46,7 +48,7 @@ export function Tree(props: {
         role="treeitem"
         aria-expanded={container ? isOpen : undefined}
         aria-selected={props.selected === full}
-        title={full}
+        {...rowTip(full)}
         // Keeps the cursor of the expression where it is.
         onMouseDown={props.onInsert && ((e) => e.preventDefault())}
         onClick={() => {
@@ -62,11 +64,11 @@ export function Tree(props: {
           <span className="inline-grid w-3.5 shrink-0 place-items-center text-muted-foreground">{container && <ChevronIcon open={isOpen} width={11} height={11} />}</span>
           {typeof key === "number" ? <span className="text-muted-foreground">[{key}]</span> : key}
         </span>
-        <span className="text-[10px] text-muted-foreground">{t}</span>
+        <span className="text-2xs text-muted-foreground">{t}</span>
         <span className={"truncate " + (container || t === "null" ? "font-sans text-muted-foreground italic" : t === "string" ? "" : "text-expression")}>
           {cut && props.cutSign && <span className="mr-0.75 font-bold text-warning not-italic">⚠</span>}
           {v === "***" ? (
-            <span className="inline-flex items-center gap-1.25" title="Secrets show as ***">
+            <span className="inline-flex items-center gap-1.25" {...tip("Secrets show as ***")}>
               <LockIcon width={12} height={12} className="text-muted-foreground" />
               ***
             </span>
@@ -79,17 +81,17 @@ export function Tree(props: {
                 : String(v ?? "null")}
         </span>
         {props.onInsert && (
-          <button
-            type="button"
-            title={`Insert ${full}`}
+          <Button
+            small
+            tooltip={`Insert ${full}`}
             onClick={(e) => {
               e.stopPropagation();
               props.onInsert?.(full);
             }}
-            className="absolute right-1.5 h-5 cursor-pointer rounded-sm border border-input bg-background px-1.5 font-sans text-2xs text-foreground opacity-0 group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100"
+            className="absolute right-1.5 h-5! font-sans text-2xs! opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
           >
             Insert
-          </button>
+          </Button>
         )}
       </div>,
     );
@@ -109,9 +111,9 @@ export function Tree(props: {
           <span />
           <span className="text-muted-foreground italic">
             {cut ? `${(cut.kept - limit).toLocaleString("en-US")} more kept · ${(cut.length - cut.kept).toLocaleString("en-US")} not kept` : `${list.length - limit} more entries`}
-            <button type="button" onClick={() => setMore((m) => ({ ...m, [rel]: limit + 100 }))} className="ml-1.5 cursor-pointer border-0 bg-transparent p-0 text-2xs text-primary not-italic underline underline-offset-2">
+            <TextButton className="ml-1.5 text-2xs not-italic" onClick={() => setMore((m) => ({ ...m, [rel]: limit + 100 }))}>
               Show more
-            </button>
+            </TextButton>
           </span>
         </div>,
       );

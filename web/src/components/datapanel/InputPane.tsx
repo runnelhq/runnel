@@ -3,7 +3,8 @@ import { useCatalog } from "../../catalog";
 import { keyPath, plural, typeOf, type StepData, type Truncation } from "../../stepdata";
 import { ChevronIcon, LockIcon } from "../Icons";
 import { cutText, preview } from "./data";
-import { smallButton } from "./styles";
+import { Button, TextButton } from "../ui/Button";
+import { tip } from "../ui/Tooltip";
 import { CutNote, PaneHead } from "./ui";
 
 interface InputContext {
@@ -29,9 +30,9 @@ export function InputPane(props: { data: StepData; entryMode: boolean; environme
     <div className="flex min-h-0 min-w-0 flex-col">
       <PaneHead title="Input" sub={<><span className="font-mono">with:</span> as it reached the step</>}>
         {unset.length > 0 && data.input && (
-          <button type="button" title="Also show fields with their default value" onClick={() => setDefaults(!defaults)} className={smallButton + " border-transparent bg-transparent text-muted-foreground"}>
+          <Button small kind="ghost" tooltip="Also show fields with their default value" onClick={() => setDefaults(!defaults)}>
             {defaults ? "Hide defaults" : `+ ${plural(unset.length, "default")}`}
-          </button>
+          </Button>
         )}
       </PaneHead>
       <div data-testid="data-input" className="min-h-0 flex-1 overflow-auto border-t border-border">
@@ -99,16 +100,16 @@ function InputEntry(props: { name: string; value: unknown; path: string; depth: 
   return (
     <>
       <div data-testid={`input-${path}`} className="grid grid-cols-[112px_1fr] gap-2 border-b border-border px-3 py-1 text-2xs">
-        <span title={props.name} className={"truncate pt-px font-mono " + (props.depth > 0 ? "text-muted-foreground" : "font-medium")} style={{ paddingLeft: props.depth * 12 }}>
+        <span {...tip(props.name)} className={"truncate pt-px font-mono " + (props.depth > 0 ? "text-muted-foreground" : "font-medium")} style={{ paddingLeft: props.depth * 12 }}>
           {props.depth > 0 ? "└ " : ""}
           {props.name}
         </span>
         <span className="min-w-0 font-mono [overflow-wrap:anywhere]">
           {secret ? (
-            <span className="inline-flex items-center gap-1.25" title="The value never leaves the server">
+            <span className="inline-flex items-center gap-1.25" {...tip("The value never leaves the server")}>
               <LockIcon width={12} height={12} className="text-muted-foreground" />
               <span className="tracking-[.1em]">***</span>
-              {typeof value === "string" && value.includes("${") && <span className="text-[10px] text-expression">{value}</span>}
+              {typeof value === "string" && value.includes("${") && <span className="text-2xs text-expression">{value}</span>}
             </span>
           ) : group ? (
             <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-sans text-2xs text-muted-foreground">
@@ -122,7 +123,7 @@ function InputEntry(props: { name: string; value: unknown; path: string; depth: 
           )}
           {props.isDefault && <span className="ml-1.5 font-sans text-muted-foreground">default</span>}
           {src && (
-            <span title={src} className="mt-px block truncate text-[10px] whitespace-nowrap text-expression">
+            <span {...tip(src)} className="mt-px block truncate text-2xs whitespace-nowrap text-expression">
               <span className="font-sans text-muted-foreground">from </span>
               {src}
             </span>
@@ -144,12 +145,12 @@ function LongText(props: { text: string; cut?: Truncation }) {
   return (
     <>
       <span className={"block whitespace-pre-wrap " + (all ? "" : "max-h-12 overflow-hidden")}>{props.text}</span>
-      <span className="mt-0.5 inline-flex gap-1 font-sans text-[10px] text-muted-foreground">
+      <span className="mt-0.5 inline-flex gap-1 font-sans text-2xs text-muted-foreground">
         {props.text.length > 300 ? plural(props.text.length, "character") : plural(lines, "line")}
         {props.cut && ` · ${cutText(props.cut)} kept`} ·
-        <button type="button" onClick={() => setAll(!all)} className="cursor-pointer border-0 bg-transparent p-0 text-[10px] font-medium text-primary underline underline-offset-2">
+        <TextButton className="text-2xs font-medium" onClick={() => setAll(!all)}>
           {all ? "Show less" : "Show all"}
-        </button>
+        </TextButton>
       </span>
     </>
   );

@@ -5,19 +5,9 @@ import type { StepData, Truncation } from "../../stepdata";
 import { statusChip } from "../LinkResults";
 import { ActionIcon, BackIcon, ChevronIcon } from "../Icons";
 import { cutText } from "./data";
-import { iconButton, label } from "./styles";
-
-export function Empty(props: { icon: ReactNode; title: string; children?: ReactNode; wide?: boolean }) {
-  return (
-    <div className="grid min-h-0 flex-1 place-items-center overflow-auto p-4">
-      <div className={(props.wide ? "max-w-225" : "max-w-115") + " text-center text-xs text-muted-foreground"}>
-        <div className="mb-2 inline-grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">{props.icon}</div>
-        <h3 className="mt-0 mb-1 text-sm font-semibold text-foreground">{props.title}</h3>
-        {props.children}
-      </div>
-    </div>
-  );
-}
+import { IconButton } from "../ui/Button";
+import { Select } from "../ui/Select";
+import { tip } from "../ui/Tooltip";
 
 export function Head(props: {
   id: string;
@@ -63,7 +53,7 @@ export function Head(props: {
             {sep}
             <span
               data-testid="data-attempts"
-              title={`Attempt 1 of ${Math.max(attempts, props.retries ?? 0)} failed: ${props.data?.attemptErrors?.[0] ?? ""}. Input and output are those of the last attempt.`}
+              {...tip(`Attempt 1 of ${Math.max(attempts, props.retries ?? 0)} failed: ${props.data?.attemptErrors?.[0] ?? ""}. Input and output are those of the last attempt.`)}
               className="inline-flex items-center gap-1"
             >
               <span className="font-bold text-warning">⚠</span>
@@ -87,24 +77,19 @@ export function Head(props: {
 export function Stepper(props: { what: string; n: number; of: number; onChoose: (n: number) => void }) {
   return (
     <span className="inline-flex items-center gap-1">
-      <button type="button" aria-label={`Previous ${props.what.toLowerCase()}`} disabled={props.n <= 1} onClick={() => props.onChoose(props.n - 1)} className={iconButton}>
+      <IconButton size={30} framed label={`Previous ${props.what.toLowerCase()}`} disabled={props.n <= 1} onClick={() => props.onChoose(props.n - 1)}>
         <BackIcon width={12} height={12} />
-      </button>
-      <select
-        aria-label={props.what}
-        value={props.n}
-        onChange={(e) => props.onChoose(Number(e.target.value))}
-        className="h-6 rounded-md border border-input bg-background px-2 text-xs text-foreground tabular-nums"
-      >
-        {Array.from({ length: props.of }, (_, i) => (
-          <option key={i} value={i + 1}>
-            {props.what} {i + 1} of {props.of}
-          </option>
-        ))}
-      </select>
-      <button type="button" aria-label={`Next ${props.what.toLowerCase()}`} disabled={props.n >= props.of} onClick={() => props.onChoose(props.n + 1)} className={iconButton}>
+      </IconButton>
+      <Select
+        label={props.what}
+        className="w-auto! tabular-nums"
+        value={String(props.n)}
+        options={Array.from({ length: props.of }, (_, i) => ({ value: String(i + 1), label: `${props.what} ${i + 1} of ${props.of}` }))}
+        onChange={(v) => props.onChoose(Number(v))}
+      />
+      <IconButton size={30} framed label={`Next ${props.what.toLowerCase()}`} disabled={props.n >= props.of} onClick={() => props.onChoose(props.n + 1)}>
         <ChevronIcon open={false} width={12} height={12} />
-      </button>
+      </IconButton>
     </span>
   );
 }
@@ -122,16 +107,16 @@ export function Strip(props: { entries: { index: number; status: string }[]; cur
           <button
             key={e.index}
             type="button"
-            title={`Entry ${e.index}${ok || err ? "" : " – not run"}`}
+            {...tip(`Entry ${e.index}${ok || err ? "" : " – not run"}`)}
             aria-label={`Entry ${e.index}`}
             aria-current={on || undefined}
             onClick={() => props.onChoose(e.index)}
             className={
-              "grid h-5 w-5.5 cursor-pointer place-items-center rounded-sm border font-mono text-[10px] font-semibold tabular-nums " +
+              "grid h-5 w-5.5 cursor-pointer place-items-center rounded-sm border font-mono text-2xs font-semibold tabular-nums " +
               (on
                 ? "border-node-selected bg-accent text-accent-foreground"
                 : err
-                  ? "border-transparent bg-danger-soft text-destructive"
+                  ? "border-transparent bg-danger-soft text-status-failed"
                   : ok
                     ? "border-transparent bg-muted text-success"
                     : "border-dashed border-border bg-transparent text-muted-foreground opacity-50")
@@ -147,8 +132,8 @@ export function Strip(props: { entries: { index: number; status: string }[]; cur
 
 export function PaneHead(props: { title: string; sub: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2 pr-2 pl-3 whitespace-nowrap">
-      <span className={label}>{props.title}</span>
+    <div className="flex h-9 shrink-0 items-center gap-2 pr-2 pl-3 whitespace-nowrap">
+      <span className="label-caps">{props.title}</span>
       <span className="truncate text-2xs text-muted-foreground">{props.sub}</span>
       <span className="flex-1" />
       {props.children}
@@ -157,7 +142,7 @@ export function PaneHead(props: { title: string; sub: ReactNode; children?: Reac
 }
 
 export function Note(props: { tone: "info" | "warn" | "err"; children: ReactNode; flat?: boolean; className?: string; testId?: string }) {
-  const look = { info: ["i", "bg-muted text-muted-foreground", "rounded-full border-[1.5px] border-current text-[10px]"], warn: ["⚠", "bg-warning-soft text-foreground", "text-sm text-warning"], err: ["✖", "bg-danger-soft text-foreground", "text-sm text-destructive"] }[props.tone];
+  const look = { info: ["i", "bg-muted text-muted-foreground", "rounded-full border-[1.5px] border-current text-2xs"], warn: ["⚠", "bg-warning-soft text-foreground", "text-sm text-warning"], err: ["✖", "bg-danger-soft text-foreground", "text-sm text-status-failed"] }[props.tone];
   return (
     <div
       role={props.tone === "info" ? undefined : "note"}

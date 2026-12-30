@@ -5,18 +5,18 @@ import { kindText, outcomeText, partValue, reasonText, sourceText, type LinkOutc
 import { ActionIcon } from "./Icons";
 import { OutcomeSign, linkColors, linkSymbols } from "./LinkKinds";
 import { CloseButton } from "./CloseButton";
+import { Button, TextButton } from "./ui/Button";
+import { tip } from "./ui/Tooltip";
 
 /** Status of a step as a chip (mockups E23, E23d). */
 export const statusChip: Record<string, [string, string]> = {
   succeeded: ["✔ Succeeded", "bg-success-soft text-success"],
-  failed: ["✖ Failed", "bg-danger-soft text-destructive"],
+  failed: ["✖ Failed", "bg-danger-soft text-status-failed"],
   skipped: ["– Skipped", "border border-dashed border-status-skipped bg-muted text-muted-foreground"],
   cancelled: ["■ Cancelled", "bg-muted text-muted-foreground"],
   running: ["Running", "bg-muted text-muted-foreground"],
 };
 const chip = "inline-flex h-5 shrink-0 items-center gap-1.25 rounded-full px-2 text-2xs font-semibold whitespace-nowrap";
-const label = "text-2xs font-semibold tracking-[.06em] text-muted-foreground uppercase";
-const textButton = "cursor-pointer border-0 bg-transparent p-0 text-2xs font-medium whitespace-nowrap text-primary underline underline-offset-2";
 
 /** ✔ Followed, ⊘ Not followed, – Not evaluated (mockup E23d). */
 export function OutcomePill(props: { result: LinkResult }) {
@@ -36,7 +36,7 @@ export function OutcomePill(props: { result: LinkResult }) {
 export function KindSymbol(props: { kind: string; size?: number }) {
   return (
     <span
-      className="inline-grid h-4.5 min-w-4.5 shrink-0 place-items-center rounded-full border-[1.5px] border-current bg-card px-0.75 text-[10px] font-bold"
+      className="inline-grid h-4.5 min-w-4.5 shrink-0 place-items-center rounded-full border-[1.5px] border-current bg-card px-0.75 text-2xs font-bold"
       style={{ color: linkColors[props.kind as keyof typeof linkColors] }}
     >
       {linkSymbols[props.kind as keyof typeof linkSymbols]}
@@ -53,7 +53,7 @@ export function Legend(props: { history: boolean; derived: boolean; onHide: () =
       <path d="M1,4 L25,4" stroke="var(--link-success)" strokeWidth={2} strokeDasharray={lineStyle[r][0]} strokeLinecap={r === "not evaluated" ? "round" : undefined} opacity={lineStyle[r][1]} />
     </svg>
   );
-  const sign = "inline-flex h-4 items-center gap-0.75 rounded-full border bg-card px-1.25 font-mono text-[10px] leading-none font-semibold";
+  const sign = "inline-flex h-4 items-center gap-0.75 rounded-full border bg-card px-1.25 font-mono text-2xs leading-none font-semibold";
   return (
     <div
       role="note"
@@ -61,7 +61,7 @@ export function Legend(props: { history: boolean; derived: boolean; onHide: () =
       className="flex min-h-7.5 flex-wrap items-center justify-end gap-x-3 gap-y-1 rounded-md py-1 border border-border bg-card pr-1.5 pl-2.5 text-2xs whitespace-nowrap text-muted-foreground shadow-sm"
     >
       {/* On a narrow canvas without its title, so that it stays on one line next to the zoom buttons. */}
-      <span className={label + " @max-[56rem]:hidden"}>{props.history ? "Links in this run" : "Links in the last run"}</span>
+      <span className="label-caps @max-[56rem]:hidden">{props.history ? "Links in this run" : "Links in the last run"}</span>
       <span className="inline-flex items-center gap-1.25">{line("followed")}Followed</span>
       <span className="inline-flex items-center gap-1.25">
         {line("not followed")}
@@ -128,7 +128,7 @@ export function LinkCard(props: {
   });
   const sec = "border-b border-border px-3 py-2 last:border-b-0";
   const head = (text: string, right?: ReactNode) => (
-    <div className={`${label} mb-1 flex items-center gap-1.5`}>
+    <div className="label-caps mb-1 flex items-center gap-1.5">
       {text}
       {right && <span className="ml-auto font-normal tracking-normal normal-case">{right}</span>}
     </div>
@@ -152,7 +152,7 @@ export function LinkCard(props: {
         <span className="font-mono text-2xs">
           {o.from} → {o.to}
         </span>
-        <span className="font-mono text-[10px] text-muted-foreground">links[{o.index}]</span>
+        <span className="font-mono text-2xs text-muted-foreground">links[{o.index}]</span>
         <span className="flex-1" />
         <CloseButton size="panel" label="Close" onClick={props.onClose} />
       </div>
@@ -165,7 +165,7 @@ export function LinkCard(props: {
               {!props.derived && o.value !== undefined && <span className="font-mono text-2xs font-semibold">= {String(o.value)}</span>}
             </div>
             {!props.derived && o.when && o.when !== props.when && (
-              <div className="mt-1 text-[10px] text-muted-foreground">
+              <div className="mt-1 text-2xs text-muted-foreground">
                 after variables <code className="font-mono text-expression">{o.when}</code>
               </div>
             )}
@@ -188,7 +188,7 @@ export function LinkCard(props: {
             <>
               {head("Values in the last run")}
               <div className="text-2xs">
-                <b className="text-destructive">✖ Error</b> <span className="font-mono">{o.error}</span>
+                <b className="text-status-failed">✖ Error</b> <span className="font-mono">{o.error}</span>
               </div>
             </>
           ) : o.reason !== "condition" ? (
@@ -232,14 +232,14 @@ export function LinkCard(props: {
       </div>
       <div className="flex h-8.5 items-center gap-3 rounded-b-lg border-t border-border bg-muted px-3 text-2xs">
         {!props.derived && props.onShowData && status && status !== "skipped" && (
-          <button type="button" className={textButton} onClick={() => props.onShowData!(o.from)}>
+          <TextButton className="text-2xs whitespace-nowrap" onClick={() => props.onShowData!(o.from)}>
             Show data of {o.from}
-          </button>
+          </TextButton>
         )}
         {expr && props.onOpenExpression && (
-          <button type="button" className={textButton} onClick={props.onOpenExpression}>
+          <TextButton className="text-2xs whitespace-nowrap" onClick={props.onOpenExpression}>
             Open in the expression editor
-          </button>
+          </TextButton>
         )}
         <span className="flex-1" />
         <span className="text-muted-foreground">
@@ -256,15 +256,15 @@ export function PartRow(props: { part: LinkPart }) {
   const num = p.type === "integer" || p.type === "number";
   return (
     <>
-      <span className={`${cell} text-expression ${p.path ? "pl-3.5" : ""}`} title={p.code}>
+      <span className={`${cell} text-expression ${p.path ? "pl-3.5" : ""}`} {...tip(p.code)}>
         {p.path && <span className="text-muted-foreground">└</span>}
         {p.code}
       </span>
-      <span className={`${cell} justify-end font-semibold ${num ? "text-expression" : p.error ? "text-destructive" : ""}`} title={p.error}>
+      <span className={`${cell} justify-end font-semibold ${num ? "text-expression" : p.error ? "text-status-failed" : ""}`} {...tip(p.error)}>
         {p.error && "✖ "}
         {partValue(p)}
       </span>
-      <span className={`${cell} text-[10px] text-muted-foreground`}>{p.type}</span>
+      <span className={`${cell} text-2xs text-muted-foreground`}>{p.type}</span>
     </>
   );
 }
@@ -304,7 +304,7 @@ export function LinkRow(props: {
         {paths.slice(0, 2).map((p, i) => (
           <span key={i}>
             {" · "}
-            <code className="font-mono text-[10px] text-expression">{p.code}</code> = {partValue(p)}
+            <code className="font-mono text-2xs text-expression">{p.code}</code> = {partValue(p)}
           </span>
         ))}
         {paths.length > 2 && ` · ${paths.length - 2} more`}
@@ -339,9 +339,9 @@ export function LinkRow(props: {
         {props.started && " · started this step"}
         {props.ignored && " – after the step was skipped, so it was ignored"}
       </span>
-      <button type="button" title="Select the link on the canvas" onClick={() => props.onShow(o.index)} className="h-5.5 cursor-pointer rounded-md border-0 bg-transparent px-1.75 text-2xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+      <Button small kind="ghost" tooltip="Select the link on the canvas" onClick={() => props.onShow(o.index)}>
         Show link
-      </button>
+      </Button>
     </div>
   );
 }

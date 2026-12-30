@@ -4,7 +4,8 @@ import { effectiveJoin, JoinChip } from "../../join";
 import type { Workflow } from "../../workflow";
 import type { LinkOutcome } from "../../links";
 import { LinkRow } from "../LinkResults";
-import { Empty } from "./ui";
+import { TextButton } from "../ui/Button";
+import { Empty } from "../ui/Empty";
 
 type Action = NonNullable<Workflow["actions"]>[number];
 
@@ -37,7 +38,7 @@ export function SkippedStep(props: {
   const late = (o: LinkOutcome) => o.result === "followed" && act?.finished !== undefined && (run.actions[o.from]?.finished ?? 0) > act.finished;
   const hint = "To start it when some links are not followed, set Join to All.";
   return (
-    <Empty icon="–" title={notAll ? "Not run: an incoming link was not followed" : "Not run: no incoming link was followed"} wide>
+    <Empty title={notAll ? "Not run: an incoming link was not followed" : "Not run: no incoming link was followed"} wide>
       {notAll ? (
         <p className="mt-0 mb-1">
           With <JoinChip mode="allSucceeded" /> the step starts only when every incoming link is followed. It was skipped as soon as one was not:
@@ -82,9 +83,9 @@ export function SkippedStep(props: {
         {ran.map((id, i) => (
           <span key={id}>
             {i > 0 && ", "}
-            <button type="button" onClick={() => props.onSelect(id)} className="cursor-pointer border-0 bg-transparent p-0 text-xs text-primary underline underline-offset-2">
+            <TextButton className="text-xs" onClick={() => props.onSelect(id)}>
               {id}
-            </button>
+            </TextButton>
           </span>
         ))}
         {ran.length > 0 && "."}
