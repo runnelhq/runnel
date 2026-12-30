@@ -172,7 +172,7 @@ type TriggerSettings struct {
 
 	// Folder is the folder to watch (file), relative to the project or absolute (also
 	// UNC); "folder" as in file.list (ADR 0025, R5a).
-	Folder string `yaml:"folder,omitempty" json:"folder,omitempty" doc:"file: folder to watch, relative to the project folder or absolute (also UNC); mail: folder of the mailbox, also one in another, e.g. INBOX/Invoices" schema:"example=inbox,group=When"`
+	Folder string `yaml:"folder,omitempty" json:"folder,omitempty" doc:"file: folder to watch, relative to the project folder or absolute (also UNC); a folder where many files stay belongs outside the project folder; mail: folder of the mailbox, also one in another, e.g. INBOX/Invoices" schema:"example=inbox,group=When"`
 	// Path is the path of the address with placeholders (http).
 	Path string `yaml:"path,omitempty" json:"path,omitempty" doc:"http: path of the address with placeholders, e.g. /api/customers/{id}" schema:"example=/api/customers/{id},group=When"`
 	// Pattern selects files by name, e.g. "*.csv" (file; default "*"); case is ignored.

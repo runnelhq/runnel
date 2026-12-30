@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 )
 
 // Files of the building blocks (ADR 0032): the kind of a file comes from the ending of
@@ -223,6 +224,32 @@ func (f FolderSize) Warning() string {
 		f.Entries, most, MaxProjectEntries)
 }
 
+// BlocksOf returns the building blocks of the project folder dir: known if they are its,
+// else the folder is walked (ScanProject). A run walks it once and passes them on.
+func BlocksOf(dir string, known *Blocks) (*Blocks, error) {
+	if known != nil && known.Dir == dir {
+		return known, nil
+	}
+	return ScanProject(dir)
+}
+
+// Saved returns b without the texts of WithContent: all blocks are read from their files.
+func (b *Blocks) Saved() *Blocks {
+	if b == nil || b.content == nil {
+		return b
+	}
+	c := *b
+	c.content = nil
+	return &c
+}
+
+// projectScans counts the walks of ScanProject.
+var projectScans atomic.Int64
+
+// ProjectScans returns how many times ScanProject has walked a project folder, for tests
+// and benchmarks.
+func ProjectScans() int64 { return projectScans.Load() }
+
 // ScanProject walks the project folder dir once and returns its building blocks: the
 // files with the ending of a kind (ADR 0032). It reads only folders, opens no file,
 // leaves out hidden files and folders (".…") and symbolic links, and does not descend
@@ -230,6 +257,7 @@ func (f FolderSize) Warning() string {
 // it is a building block of the project. Problems with names are kept by kind (Errors);
 // the error is for a folder that cannot be read or more than MaxProjectEntries entries.
 func ScanProject(dir string) (*Blocks, error) {
+	projectScans.Add(1)
 	s := &scan{dir: dir, b: &Blocks{Dir: dir, byKind: map[string]map[string]Block{}, errs: map[string]Errors{}}}
 	if err := s.walk(""); err != nil {
 		return nil, err

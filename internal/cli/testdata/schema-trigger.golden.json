@@ -150,7 +150,7 @@
         },
         "folder": {
           "type": "string",
-          "description": "file: folder to watch, relative to the project folder or absolute (also UNC); mail: folder of the mailbox, also one in another, e.g. INBOX/Invoices",
+          "description": "file: folder to watch, relative to the project folder or absolute (also UNC); a folder where many files stay belongs outside the project folder; mail: folder of the mailbox, also one in another, e.g. INBOX/Invoices",
           "examples": [
             "inbox"
           ],

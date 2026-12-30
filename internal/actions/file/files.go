@@ -96,7 +96,7 @@ func endsWithSeparator(path string) bool {
 // transfer copies or moves files and folders (file.copy, file.move).
 type transfer struct {
 	Source   string `json:"source" doc:"File or folder, relative to the project folder or absolute; wildcards are allowed in the name, e.g. *.csv" schema:"required,example=C:\\in\\*.csv,path"`
-	Target   string `json:"target" doc:"Target folder, relative to the project folder or absolute; for a single file also a new file name" schema:"required,example=D:\\archive,path"`
+	Target   string `json:"target" doc:"Target folder, relative to the project folder or absolute; for a single file also a new file name. A growing archive belongs outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/orders" schema:"required,example=D:\\archive,path"`
 	IfExists string `json:"ifExists" doc:"If a file exists in the target: replace it, skip it (it stays and is not in the output), or fail before anything is copied or moved" schema:"enum=replace|skip|fail,default=fail"`
 }
 

@@ -48,7 +48,7 @@ func newPluginSession(projectDir, environment string, mask *vars.Mask) *plugin.S
 // TestConnection tests a resolved connection of the project in projectDir: built-in types
 // with their own checks, types of plugins with connection.test of the plugin (S49c).
 func TestConnection(ctx context.Context, projectDir string, c connection.Resolved, mask *vars.Mask) (string, error) {
-	if _, ok := check.ConnectionTypes("").Lookup(c.Type); ok || projectDir == "" {
+	if _, ok := check.ConnectionTypes("", nil).Lookup(c.Type); ok || projectDir == "" {
 		return conntest.Run(ctx, c)
 	}
 	store, err := plugin.DefaultStore()

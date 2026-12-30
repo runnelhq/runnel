@@ -21,7 +21,7 @@
           },
           "target": {
             "type": "string",
-            "description": "Archive to write, e.g. archive/export.zip",
+            "description": "Archive to write, relative to the project folder or absolute, e.g. archive/export.zip. A growing number of archives belongs outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/export.zip",
             "examples": [
               "archive/export.zip"
             ],
@@ -849,7 +849,7 @@
           },
           "target": {
             "type": "string",
-            "description": "Target folder, relative to the project folder or absolute; for a single file also a new file name",
+            "description": "Target folder, relative to the project folder or absolute; for a single file also a new file name. A growing archive belongs outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/orders",
             "examples": [
               "D:\\archive"
             ],
@@ -1110,7 +1110,7 @@
           },
           "target": {
             "type": "string",
-            "description": "Target folder, relative to the project folder or absolute; for a single file also a new file name",
+            "description": "Target folder, relative to the project folder or absolute; for a single file also a new file name. A growing archive belongs outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/orders",
             "examples": [
               "D:\\archive"
             ],
@@ -2152,7 +2152,7 @@
           },
           "target": {
             "type": "string",
-            "description": "Folder for the files, relative to the project folder or absolute; created if missing",
+            "description": "Folder for the files, relative to the project folder or absolute; created if missing. Files that are kept belong outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/invoices",
             "examples": [
               "inbox/"
             ],
@@ -2880,7 +2880,7 @@
           },
           "target": {
             "type": "string",
-            "description": "Local folder, relative to the project folder or absolute; for a single file also a new file name",
+            "description": "Local folder, relative to the project folder or absolute; for a single file also a new file name. A growing archive belongs outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/orders",
             "examples": [
               "inbox/"
             ],

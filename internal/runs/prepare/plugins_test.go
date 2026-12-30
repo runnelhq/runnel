@@ -141,6 +141,30 @@ func TestPluginAction(t *testing.T) {
 	}
 }
 
+// A run in a project with a trusted plugin walks the project folder once before it starts
+// (#911), and once more when the process of the plugin starts, for its current approval.
+func TestOneWalkWithPlugin(t *testing.T) {
+	dir := pluginProject(t)
+	trustDemo(t, dir)
+	if _, err := prepareDemo(dir); err != nil { // describes the plugin
+		t.Fatal(err)
+	}
+	before := model.ProjectScans()
+	p, err := prepareDemo(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := model.ProjectScans() - before; n != 1 {
+		t.Errorf("preparing walked the project folder %d times, want 1", n)
+	}
+	if res := p.Runner.Run(context.Background()); res.Status != workflow.Succeeded {
+		t.Fatalf("%s: %v", res.Status, res.Err)
+	}
+	if n := model.ProjectScans() - before; n != 2 {
+		t.Errorf("the run walked the project folder %d times, want 2", n)
+	}
+}
+
 // After a crash of the plugin, the next action of the run gets a new process.
 func TestPluginAfterCrash(t *testing.T) {
 	dir := pluginProject(t)
@@ -313,7 +337,7 @@ func TestPluginConnectionTest(t *testing.T) {
 		}
 		trustDemo(t, dir)
 		// The catalog tells that the type has a test (key test, E15e).
-		if d, _ := check.ConnectionTypes(dir).Descriptor("demo"); d.Test != plugin.PluginConnectionTest {
+		if d, _ := check.ConnectionTypes(dir, nil).Descriptor("demo"); d.Test != plugin.PluginConnectionTest {
 			t.Errorf("test of the type: %q", d.Test)
 		}
 		c, mask, err := ResolveConnection(ctx, p, "", "svc", nil)

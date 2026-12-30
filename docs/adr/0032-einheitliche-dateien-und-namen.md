@@ -249,3 +249,14 @@ Beim Umsetzen festgelegt:
   üblichen Ordner der Art; der Name wird gegen das Muster und die Namen derselben Art geprüft. Auswahlfelder zeigen
   „name · ordner/“; das Feld „Name“ von Workflows und Pipelines ist nur lesbar („The name of the file; rename it in
   the explorer“). Umbenennen fragt nach Verweisen nur, wenn sich der Name ändert; Verschieben fragt nichts.
+
+## Nachtrag 2026-12-30 (#911)
+
+- **Ein Durchlauf je Lauf:** Das Verzeichnis der Bausteine wird beim Start gelesen und weitergegeben: an Plugins und
+  ihre Connection-Typen, zusammengesetzte Actions und alle aufgerufenen Workflows und Pipelines. Vorher las ein Start den
+  Projektordner dreimal und für jeden aufgerufenen Workflow erneut. Ein Baustein, der während des Laufs dazukommt,
+  gilt erst für den nächsten; das war bei Aufrufen schon so. Startet ein Lauf den Prozess eines Plugins, wird der Ordner
+  dafür noch einmal gelesen, damit Freigabe und auszublendende Variablen aktuell sind.
+- **Kein Feld zum Ausnehmen von Ordnern:** Sehr viele Dateien im Projektordner sind ein Problem des Aufbaus. Wachsende
+  Archive gehören nach außen, mit absolutem oder UNC-Pfad; die Hilfe der betroffenen Bausteine sagt das. Die Grenze von
+  100.000 Einträgen bleibt.

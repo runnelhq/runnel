@@ -144,14 +144,17 @@ type Prepared struct {
 // environment or parameters as plain errors.
 func Prepare(spec Spec) (*Prepared, error) {
 	p := &Prepared{}
+	if spec.blocks == nil && spec.ProjectDir != "" {
+		spec.blocks = check.Blocks(spec.ProjectDir, "") // the only walk of the project folder for this run
+	}
 	spec.Registry = check.ProjectActions(spec.Registry, spec.ProjectDir, spec.blocks) // of plugins (S49b2) and composite actions (ADR 0034)
 	w, diags, err := parseWorkflow(spec.Name, spec.Data)
 	if err != nil {
 		return p, err
 	}
 	p.Workflow = w
-	if spec.blocks == nil && (spec.ProjectDir != "" || hasCalls(w)) {
-		spec.blocks = check.Blocks(spec.ProjectDir, spec.file())
+	if spec.blocks == nil && spec.ProjectDir == "" && hasCalls(w) {
+		spec.blocks = check.Blocks("", spec.file())
 	}
 	diags = append(diags, check.Calls(w, spec.blocks, spec.file())...)
 	// ${secret:…} outside the fields for secrets, ${…} in SQL (ADR 0022) and parameters

@@ -56,7 +56,7 @@ type saveAttachmentsAction struct {
 	Connection string `json:"connection" doc:"Connection of the mailbox (the name of a file <name>.connection.yaml)" schema:"required,connection=imap|m365,example=invoices"`
 	Message    string `json:"message" doc:"The mail: the id from the output of mail.list" schema:"required,example={{ row.id }}"`
 	Pattern    string `json:"pattern" doc:"Only attachments whose name matches, with wildcards and ignoring case, e.g. *.pdf" schema:"default=*,example=*.pdf"`
-	Target     string `json:"target" doc:"Folder for the files, relative to the project folder or absolute; created if missing" schema:"required,example=inbox/,path"`
+	Target     string `json:"target" doc:"Folder for the files, relative to the project folder or absolute; created if missing. Files that are kept belong outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/invoices" schema:"required,example=inbox/,path"`
 	IfExists   string `json:"ifExists" doc:"If a file with the name exists: replace it, skip the attachment (it is not in the output), fail before anything is saved, or rename: save it under the next free name, e.g. invoice (2).pdf" schema:"enum=replace|skip|fail|rename,default=fail"`
 	Inline     bool   `json:"inline" doc:"Also save pictures inside the text, e.g. logos in signatures" schema:"default=false"`
 	MaxSize    string `json:"maxSize" doc:"Largest attachment to save, e.g. 500KB or 100MB; a larger one fails the action" schema:"default=25MB"`

@@ -20,7 +20,7 @@ func connectionTypes(p *model.Project) *connection.Registry {
 	if p == nil {
 		return builtinConnectionTypes
 	}
-	return ConnectionTypes(p.Dir)
+	return ConnectionTypes(p.Dir, p.Blocks)
 }
 
 // Connections checks the connections of a project (runnel validate, the editor):

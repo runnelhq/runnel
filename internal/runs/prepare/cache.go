@@ -105,11 +105,9 @@ func parseChecked[T interface{ Validate() model.Errors }](c *cache[checked[T]], 
 // blocks (whose names must be unique, ADR 0032). blocks are those of the project folder
 // if known; nil: it is walked.
 func loadProject(dir string, blocks *model.Blocks) (*model.Project, error) {
-	if blocks == nil || blocks.Dir != dir {
-		var err error
-		if blocks, err = model.ScanProject(dir); err != nil {
-			return model.LoadProject(dir) // the error of the project, e.g. a missing project.yaml
-		}
+	blocks, err := model.BlocksOf(dir, blocks)
+	if err != nil {
+		return model.LoadProject(dir) // the error of the project, e.g. a missing project.yaml
 	}
 	return projectCache.get(blocks.Stamp(
 		[]string{model.KindEnvironment, model.KindConnection, model.KindPlugin},

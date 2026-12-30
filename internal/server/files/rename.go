@@ -458,7 +458,7 @@ func (api *API) pipelineRefs(p string, found lookup, conns bool) []Reference {
 	if !conns {
 		return refs
 	}
-	return append(refs, connectionRefs(p, check.PipelineSteps(pl, check.WithPluginTransforms(api.Transforms, api.Proj.Dir)), found)...)
+	return append(refs, connectionRefs(p, check.PipelineSteps(pl, check.WithPluginTransforms(api.Transforms, api.Proj.Dir, nil)), found)...)
 }
 
 // connectionRefs returns the steps of a file whose fields of format runnel-connection

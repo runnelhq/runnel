@@ -44,7 +44,7 @@ var createDefinition = action.Definition{
 
 type create struct {
 	Source   string `json:"source" doc:"File or folder to pack, relative to the project folder or absolute; wildcards are allowed in the name, e.g. out/*.csv" schema:"required,example=out/*.csv,path"`
-	Target   string `json:"target" doc:"Archive to write, e.g. archive/export.zip" schema:"required,example=archive/export.zip,path"`
+	Target   string `json:"target" doc:"Archive to write, relative to the project folder or absolute, e.g. archive/export.zip. A growing number of archives belongs outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/export.zip" schema:"required,example=archive/export.zip,path"`
 	Format   string `json:"format" doc:"Format of the archive; auto: by the ending of target (.zip, .tar, .tar.gz or .tgz)" schema:"enum=auto|zip|tar|tar.gz,default=auto"`
 	IfExists string `json:"ifExists" doc:"If the archive exists: replace it once the new one is complete, or fail" schema:"enum=replace|fail,default=replace"`
 }
