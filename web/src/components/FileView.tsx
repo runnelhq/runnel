@@ -15,6 +15,7 @@ import { FileNotice } from "./fileview/notices";
 import { useToast } from "./fileview/ToastMessage";
 import { noFiles } from "./fileview/types";
 import { useCanvasEdits } from "./fileview/useCanvasEdits";
+import { useNotes } from "./fileview/useNotes";
 import { useDocument, useValidation } from "./fileview/useDocument";
 import { useFileRun } from "./fileview/useFileRun";
 import { useCallView } from "./fileview/useCallView";
@@ -66,8 +67,8 @@ export function FileView(props: FileViewProps) {
   const [logFocus, setLogFocus] = useState<{ actionId: string; seq: number } | null>(null);
   // A field of the properties panel to show and focus, e.g. after clicking a problem.
   const [focusField, setFocusField] = useState<{ key: string; seq: number; expand?: boolean } | null>(null);
-  // The actions being saved as a building block (E45).
-  const [extracting, setExtracting] = useState<string[] | null>(null);
+  // The actions and notes being saved as a building block (E45).
+  const [extracting, setExtracting] = useState<FileViewParts["extracting"]>(null);
   // The transform whose fields are being detected (S46).
   const [detecting, setDetecting] = useState<string | null>(null);
   // The choices of settings.onError (S72b): the workflows of the project and that of project.yaml.
@@ -86,7 +87,19 @@ export function FileView(props: FileViewProps) {
 
   const catalogVersion = useReloads("catalog");
   const { validation, checking } = useValidation(editsText && !isDoc, path, doc?.text, catalogVersion);
-  const graph = useMemo(() => graphOf(validation), [validation]);
+  const fileGraph = useMemo(() => graphOf(validation), [validation]);
+  const edits = useCanvasEdits({ path, graph: fileGraph, graphKind, head: validation?.action, docRef, pending: file.pending, runEdit: readOnly ? refuseEdit : file.runEdit, setToast, setSelection });
+  // The properties are shown or hidden for all files (mockup E30).
+  const { panel, setPanel } = useProperties();
+  const closeHelp = useRef<() => void>(() => undefined);
+  const showNoteText = useCallback(() => {
+    closeHelp.current();
+    setPanel(true);
+    setFocusField((f) => ({ key: "text", seq: (f?.seq ?? 0) + 1 }));
+  }, [setPanel]);
+  // The graph shown has a new note as well that is not in the file yet (E41).
+  const notes = useNotes({ file: fileGraph, selection, setSelection, applyEdit: edits.applyEdit, onDelete: edits.onDelete, copy: edits.copy, showText: showNoteText });
+  const { graph } = notes;
   // The panel below also lists the secrets a run needs and that have no value (E32c2).
   const secretProblems = props.secretProblems;
   const bottomProblems = useMemo(
@@ -97,8 +110,6 @@ export function FileView(props: FileViewProps) {
   const call = useCallView({ request: isAction ? props.showCall : null, graph, selection, setSelection, setBottomTab });
   const inner = !!call.view;
   useShowStep(props.showStep, graph, setSelection);
-  // The properties are shown or hidden for all files (mockup E30).
-  const { panel, setPanel } = useProperties();
   const views = useViews({ initial: hasCanvas ? (props.initialView ?? "canvas") : "yaml", doc, graph, graphKind, selection, setSelection, setPanel, setFocusField });
   const { view, viewRef, cursor, showInYAML } = views;
   // The switches in the header and Ctrl+J for the panel below (mockup E30).
@@ -122,7 +133,6 @@ export function FileView(props: FileViewProps) {
     onSummary(statusText({ path, doc, view, traits, graph, test: test.result, cursor }));
   }, [active, doc, path, view, graph, onSummary, traits, cursor, test.result]);
 
-  const edits = useCanvasEdits({ path, graph, graphKind, head: validation?.action, docRef, pending: file.pending, runEdit: readOnly ? refuseEdit : file.runEdit, setToast, setSelection });
   // While a rename from the panel is on its way, the canvas briefly has no selection; keep the new id.
   const renamedTo = useRef<string | null>(null);
   const onSelect = useCallback((next: Selection) => {
@@ -136,7 +146,8 @@ export function FileView(props: FileViewProps) {
     if (to && ids.includes(to)) renamedTo.current = null;
     setSelection((s) =>
       s.actions.length === ids.length && s.actions.every((id, i) => id === ids[i]) &&
-      s.links.length === next.links.length && s.links.every((l, i) => l === next.links[i])
+      s.links.length === next.links.length && s.links.every((l, i) => l === next.links[i]) &&
+      (s.notes ?? []).join() === (next.notes ?? []).join()
         ? s
         : next,
     );
@@ -181,10 +192,12 @@ export function FileView(props: FileViewProps) {
 
   // Copy, cut and paste work on an editable canvas (E16).
   const canvasEdit = isGraph && view === "canvas" && !!graph;
-  useShortcuts({ active, isGraph, editsText, canvasEdit, selection, pointer: edits.pointer, save, doUndo, doRedo, requestRun: isAction ? noRun : requestRun, runFile: isTest ? () => void test.run() : isTrigger ? () => runTarget(path, setToast) : undefined, cancelRun: runs.cancelRun, copy: edits.copy, paste: edits.paste });
+  useShortcuts({ active, isGraph, editsText, canvasEdit, selection, pointer: edits.pointer, save, doUndo, doRedo, requestRun: isAction ? noRun : requestRun, runFile: isTest ? () => void test.run() : isTrigger ? () => runTarget(path, setToast) : undefined, cancelRun: runs.cancelRun, copy: notes.copy, paste: edits.paste });
   // The type of a connection file, for F1 in its form and the tooltip of Test connection (mockup E15f).
   const connectionType = isConnection ? connectionTypeOf(doc?.text) : "";
   const helpState = useHelp({ path, active, enabled: isGraph || isConnection, graphKind, selection, graph, panel, view, connectionType });
+  const { setHelp } = helpState;
+  closeHelp.current = () => setHelp(null);
 
   // The palette can add actions (transforms) while an editable canvas is shown.
   const canEdit = isGraph && view === "canvas" && !!graph;
@@ -224,6 +237,8 @@ export function FileView(props: FileViewProps) {
     graph,
     views,
     edits,
+    notes,
+    showNoteText,
     runs,
     call,
     previews,

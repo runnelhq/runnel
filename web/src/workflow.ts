@@ -66,6 +66,29 @@ export interface Workflow {
   actions?: Action[];
   links?: Link[];
   layout?: Record<string, { x: number; y: number }>;
+  notes?: Note[];
+}
+
+/** An explanation on the canvas (model.Note, mockup E41): Markdown, without effect on a run. */
+export interface Note {
+  x: number;
+  y: number;
+  /** In pixels; missing: 240 wide, as high as the text. */
+  width?: number;
+  height?: number;
+  /** info or warning; missing: plain. */
+  style?: string;
+  text: string;
+}
+
+/** Changed fields of a note; null removes width, height or style. */
+export type NoteFields = { [F in keyof Note]?: Note[F] | null };
+
+/** A change of the notes (yamledit.NoteEdit); index: the note in the list before the edit. */
+export interface NoteEdit {
+  op: "add" | "set" | "delete";
+  index?: number;
+  fields?: NoteFields;
 }
 
 /** A pipeline as returned by POST /validate (model.Pipeline). */
@@ -77,6 +100,7 @@ export interface Pipeline {
   links?: { from: string; to: string; type?: string }[];
   settings?: { batchSize?: number; bufferSize?: number; strict?: boolean; onError?: string; maxErrors?: string };
   layout?: Record<string, { x: number; y: number }>;
+  notes?: Note[];
 }
 
 export interface Problem {
@@ -272,6 +296,8 @@ export interface WorkflowEdit {
   setWorkflow?: { field: string; value: string | number | boolean | null }[];
   /** Changes a parameter or an output (E7c); at most one. */
   entries?: EntryEdit[];
+  /** Changes notes on the canvas (E41). */
+  notes?: NoteEdit[];
 }
 
 /** A change of the list of parameters or outputs, or of the fields under with: of a composite action (see yamledit.EntryEdit). */
@@ -299,6 +325,7 @@ export const valueTypes = ["string", "int", "decimal", "float", "bool", "date", 
 export interface ProblemTarget {
   action?: string;
   link?: number;
+  note?: number;
   /** Key of the field (data-field in the panel), e.g. "with.message", "timeout", "when", "settings.timeout". */
   field?: string;
 }
@@ -325,6 +352,8 @@ export function problemTarget(wf: Workflow, p: Problem): ProblemTarget | null {
     const field = m[2] === "from" || m[2] === "to" ? undefined : m[2];
     return { link: Number(m[1]), field };
   }
+  m = path.match(/^\$\.notes\[(\d+)\](?:\.(\w+))?/);
+  if (m) return { note: Number(m[1]), field: m[2] };
   // A field of a parameter or output: the key of its field in the panel, e.g. "parameters[1].default".
   m = path.match(/^\$\.(parameters|outputs)\[(\d+)\](?:\.(\w+))?/);
   if (m) return { field: `${m[1]}[${m[2]}].${m[3] ?? p.message.match(/missing required field "(\w+)"/)?.[1] ?? "name"}` };
@@ -382,6 +411,7 @@ export interface PipelineEdit {
   setPipeline?: { field: string; value: string | number | boolean | null }[];
   /** Changes a parameter (E7c). */
   entries?: EntryEdit[];
+  notes?: NoteEdit[];
 }
 
 /**
@@ -413,6 +443,7 @@ export interface Clip {
   text: string;
   steps: number;
   links: number;
+  notes?: number;
   /** Links to actions or transforms that were not copied. */
   omitted: number;
 }
@@ -421,13 +452,15 @@ export interface Clip {
 export interface Pasted {
   ids: string[];
   links: number;
+  /** Pasted notes: the last ones of the file. */
+  notes?: number;
   renamed?: Record<string, string>;
   /** Expressions (workflows) or targets (pipelines) that now name a renamed step. */
   references: number;
 }
 
-/** Copies actions or transforms with the links between them (E16). */
-export const copySteps = (path: string, content: string, ids: string[]) => request<Clip>("/copy", { json: { path, content, ids } });
+/** Copies actions or transforms with the links between them (E16), and notes by their index (E41). */
+export const copySteps = (path: string, content: string, ids: string[], notes: number[]) => request<Clip>("/copy", { json: { path, content, ids, notes } });
 
 /** Pastes copied text into the text of a workflow or pipeline (not saved). */
 export async function pasteSteps(
@@ -440,10 +473,11 @@ export async function pasteSteps(
   return { content: body.content ?? content, pasted: body.pasted ?? { ids: [], links: 0, references: 0 } };
 }
 
-/** Text that may hold actions or transforms: checked before it is sent to the server. */
-export function clipKind(text: string): GraphKind | null {
+/** Text that may hold actions, transforms or only notes: checked before it is sent to the server. */
+export function clipKind(text: string): GraphKind | "notes" | null {
   if (/^actions:/m.test(text)) return "workflow";
   if (/^transforms:/m.test(text)) return "pipeline";
+  if (/^notes:/m.test(text)) return "notes";
   return null;
 }
 

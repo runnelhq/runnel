@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Descriptor } from "../../catalog";
 import { nodeWidth, type Workflow } from "../../workflow";
-import { buildGraph, canConnect, cardPlace, middleOfLink, newLink, sameSet, snap } from "./graph";
+import { buildGraph, canConnect, cardPlace, middleOfLink, newLink, nodeIds, noteNodes, sameSet, snap, splitNodes } from "./graph";
 
 const wf = (links: Workflow["links"], kind?: Workflow["kind"]): Workflow => ({
   name: "w",
@@ -24,6 +24,20 @@ describe("small helpers", () => {
   it("compares a set with a list", () => {
     expect(sameSet(new Set(["a", "b"]), ["b", "a"])).toBe(true);
     expect(sameSet(new Set(["a"]), ["a", "b"])).toBe(false);
+  });
+
+  it("tells notes from steps in a selection", () => {
+    const nodes = nodeIds({ actions: ["a"], links: [2], notes: [0, 3] });
+    expect(nodes).toEqual(["a", "note:0", "note:3"]);
+    expect(splitNodes(nodes)).toEqual({ actions: ["a"], notes: [0, 3] });
+    expect(splitNodes(undefined)).toEqual({ actions: [], notes: [] });
+  });
+
+  it("puts notes behind the steps, also when selected", () => {
+    const [plain, sized] = noteNodes({ name: "w", notes: [{ x: 8, y: 16, text: "One\nTwo" }, { x: 0, y: 0, width: 80, height: 40, text: "" }] }, undefined);
+    expect(plain).toMatchObject({ id: "note:0", width: 240, height: undefined, ariaLabel: "Note: One" });
+    expect(plain.zIndex! + 1000).toBeLessThan(0); // React Flow adds 1000 to the selected node
+    expect(sized).toMatchObject({ id: "note:1", width: 80, height: 40 });
   });
 
   it("finds the middle of a link on the grid", () => {

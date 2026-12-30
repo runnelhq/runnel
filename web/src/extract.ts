@@ -73,6 +73,8 @@ export interface ExtractRequest {
   content: string;
   file: string;
   ids: string[];
+  /** Indexes of the notes that move with the actions (E41). */
+  notes: number[];
   label: string;
   step?: string;
   fields?: Record<string, ValueChoice>;

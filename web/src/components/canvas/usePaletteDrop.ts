@@ -2,7 +2,7 @@ import { useReactFlow } from "@xyflow/react";
 import { useState, type DragEvent } from "react";
 import { paletteDrag, paletteMime, type Descriptor } from "../../catalog";
 import { cannotInsert, newActionId, nodeHeight, nodeWidth, splitNote, type Workflow } from "../../workflow";
-import type { ActionNodeType } from "../ActionNode";
+import type { CanvasNode } from "../Canvas";
 import type { LinkEdgeType } from "../LinkEdge";
 import type { GhostState } from "./Ghost";
 import { middleOfLink, snap, type Positions } from "./graph";
@@ -24,7 +24,7 @@ function linkAt(e: DragEvent): string | null {
 export function usePaletteDrop(p: {
   workflow: Workflow;
   catalog: Map<string, Descriptor>;
-  nodes: ActionNodeType[];
+  nodes: CanvasNode[];
   edges: LinkEdgeType[];
   withLayout: (changed: Positions) => Positions;
   onAdd?: (action: { id: string; type: string }, positions: Positions) => void;

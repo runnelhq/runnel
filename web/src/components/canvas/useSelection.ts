@@ -1,28 +1,27 @@
 import { useEdgesState, useNodesState } from "@xyflow/react";
 import { useCallback, useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
-import type { ActionNodeType } from "../ActionNode";
-import type { Selection } from "../Canvas";
+import type { CanvasNode, Selection } from "../Canvas";
 import type { LinkEdgeType } from "../LinkEdge";
-import { sameSet } from "./graph";
+import { nodeIds, sameSet, splitNodes } from "./graph";
 
 /**
  * The nodes and links of React Flow with their selection: they follow the workflow and keep the selection, take the
  * selection of the file view (e.g. after renaming in the properties panel) and report changes with onSelect.
  */
 export function useSelection(
-  computed: ActionNodeType[],
+  computed: CanvasNode[],
   computedEdges: LinkEdgeType[],
   renaming: string | null | undefined,
   selection: Selection | undefined,
   onSelect: ((s: Selection) => void) | undefined,
   setMenu: Dispatch<SetStateAction<string | null>>,
-  /** The selected actions, starting with those of the file view (e.g. when switching back from the YAML view). */
+  /** The selected nodes (steps and notes), starting with those of the file view (e.g. when switching back from the YAML view). */
   selectedRef: RefObject<Set<string>>,
 ) {
   const selectedLinksRef = useRef(new Set<string>((selection?.links ?? []).map(String)));
   // Local node and edge state for dragging and selection; it follows the workflow and keeps the selection.
   // The nodes start with the current selection, so that React Flow does not report an empty one first.
-  const [nodes, setNodes, onNodesChange] = useNodesState<ActionNodeType>(computed.map((n) => ({ ...n, selected: selectedRef.current.has(n.id) })));
+  const [nodes, setNodes, onNodesChange] = useNodesState<CanvasNode>(computed.map((n) => ({ ...n, selected: selectedRef.current.has(n.id) })));
   const [edges, setEdges, onEdgesChange] = useEdgesState<LinkEdgeType>(computedEdges.map((e) => ({ ...e, selected: selectedLinksRef.current.has(e.id) })));
   useEffect(() => {
     if (renaming) selectedRef.current = new Set([renaming]);
@@ -44,8 +43,9 @@ export function useSelection(
       setEdges((es) => es.map((e) => ({ ...e, selected: selectedLinksRef.current.has(e.id) })));
     }
     // A renamed action is selected once the workflow with its new id has arrived.
-    if (sameSet(selectedRef.current, selection.actions) || !selection.actions.every((id) => computed.some((n) => n.id === id))) return;
-    selectedRef.current = new Set(selection.actions);
+    const wanted = nodeIds(selection);
+    if (sameSet(selectedRef.current, wanted) || !wanted.every((id) => computed.some((n) => n.id === id))) return;
+    selectedRef.current = new Set(wanted);
     setNodes((ns) => ns.map((n) => ({ ...n, selected: selectedRef.current.has(n.id) })));
   }, [selection, computed, computedEdges, setNodes, setEdges, selectedRef]);
   // Links are identified by their index; a selected link stays selected while it connects the same actions.
@@ -76,19 +76,19 @@ export function useSelection(
       const same = sameSet(selectedRef.current, ids) && sameSet(selectedLinksRef.current, links);
       selectedRef.current = new Set(ids);
       selectedLinksRef.current = new Set(links);
-      if (!same) onSelect?.({ actions: ids, links: links.map(Number) });
+      if (!same) onSelect?.({ ...splitNodes(ids), links: links.map(Number) });
     },
     [onSelect, selectedRef],
   );
-  /** Selects exactly these actions and links, e.g. on a right click or when the card of a link opens. */
+  /** Selects exactly these nodes and links, e.g. on a right click or when the card of a link opens. */
   const selectOnly = useCallback(
-    (actions: string[], links: number[]) => {
+    (nodes: string[], links: number[]) => {
       const ids = links.map(String);
-      selectedRef.current = new Set(actions);
+      selectedRef.current = new Set(nodes);
       selectedLinksRef.current = new Set(ids);
-      setNodes((ns) => ns.map((n) => ({ ...n, selected: actions.includes(n.id) })));
+      setNodes((ns) => ns.map((n) => ({ ...n, selected: nodes.includes(n.id) })));
       setEdges((es) => es.map((e) => ({ ...e, selected: ids.includes(e.id) })));
-      onSelect?.({ actions, links });
+      onSelect?.({ ...splitNodes(nodes), links });
     },
     [onSelect, setNodes, setEdges, selectedRef],
   );

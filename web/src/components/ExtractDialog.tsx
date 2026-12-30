@@ -34,6 +34,7 @@ export function ExtractDialog(props: {
   content: string;
   etag: string;
   ids: string[];
+  notes: number[];
   /** The ids of all actions of the workflow, so that the proposed name is free. */
   actionIds: string[];
   /** Folders the new file can go into, e.g. actions. */
@@ -66,7 +67,7 @@ export function ExtractDialog(props: {
     : !shownLabel.trim()
       ? "The building block needs a label."
       : null;
-  const request = { path: props.path, content: props.content, file, ids, label: shownLabel, step: shownStep, fields, outputs };
+  const request = { path: props.path, content: props.content, file, ids, notes: props.notes, label: shownLabel, step: shownStep, fields, outputs };
   const key = JSON.stringify(request);
 
   // The first request goes at once, later ones after a pause in typing.
@@ -152,7 +153,8 @@ export function ExtractDialog(props: {
           Save as building block
         </h2>
         <p className="m-0 text-xs text-muted-foreground">
-          Moves the {ids.length === 1 ? "selected action" : `${ids.length} selected actions`} into a composite action and puts one step of type{" "}
+          Moves the {ids.length === 1 ? "selected action" : `${ids.length} selected actions`}
+          {props.notes.length > 0 && ` and ${count(props.notes.length, "note")}`} into a composite action and puts one step of type{" "}
           <span className="font-mono">project.{name}</span> in their place. Nothing is written until you choose Save.
         </p>
       </div>

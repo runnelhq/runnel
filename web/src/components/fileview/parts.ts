@@ -16,6 +16,7 @@ import type { Toast, FileHandle, View } from "./types";
 import type { useCallView } from "./useCallView";
 import type { useCanvasEdits } from "./useCanvasEdits";
 import type { useDocument, useValidation } from "./useDocument";
+import type { useNotes } from "./useNotes";
 import type { useFileRun } from "./useFileRun";
 import type { usePluginFile } from "./usePluginFile";
 import type { usePreview } from "./usePreview";
@@ -78,6 +79,9 @@ export interface FileViewParts {
   graph: Workflow | undefined;
   views: ReturnType<typeof useViews>;
   edits: ReturnType<typeof useCanvasEdits>;
+  notes: ReturnType<typeof useNotes>;
+  /** Shows the text of the selected note in the properties. */
+  showNoteText: () => void;
   runs: ReturnType<typeof useFileRun>;
   call: ReturnType<typeof useCallView>;
   previews: ReturnType<typeof usePreview>;
@@ -103,8 +107,8 @@ export interface FileViewParts {
   toast: Toast | null;
   setToast: Setter<Toast | null>;
   focusField: { key: string; seq: number; expand?: boolean } | null;
-  extracting: string[] | null;
-  setExtracting: Setter<string[] | null>;
+  extracting: { ids: string[]; notes: number[] } | null;
+  setExtracting: Setter<FileViewParts["extracting"]>;
   detecting: string | null;
   setDetecting: Setter<string | null>;
   bottomTab: BottomTab | null;

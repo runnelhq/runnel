@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import type { Problem } from "../../workflow";
 import { Button, IconButton } from "../ui/Button";
 import { Checkbox, FieldLabel, TextArea, TextField } from "../ui/fields";
@@ -102,9 +102,13 @@ export function TextInput(props: {
   placeholder?: string;
   mono?: boolean;
   multiline?: boolean;
+  /** Lines of a multiline field that are always shown. */
+  rows?: number;
   onCommit: (value: string) => void;
+  /** The text shown, also while typing. */
+  onText?: (text: string) => void;
 }) {
-  const { value, onCommit } = props;
+  const { value, onCommit, onText } = props;
   const [text, setText] = useState(value);
   const focused = useRef(false);
   const committed = useRef(value);
@@ -115,6 +119,8 @@ export function TextInput(props: {
     committed.current = value;
     if (!focused.current) setText(value);
   }, [value]);
+  const report = useEffectEvent(() => onText?.(text));
+  useEffect(() => report(), [text]);
   // A change still waiting for the pause is applied before saving and when the field goes away.
   useEffect(() => {
     const done = waitForPause(() => pending.current());
@@ -156,7 +162,7 @@ export function TextInput(props: {
     },
   };
   if (props.multiline) {
-    return <TextArea {...common} rows={Math.min(12, Math.max(3, text.split("\n").length))} onChange={(e) => change(e.target.value)} />;
+    return <TextArea {...common} rows={Math.min(12, Math.max(props.rows ?? 3, text.split("\n").length))} onChange={(e) => change(e.target.value)} />;
   }
   return (
     <TextField

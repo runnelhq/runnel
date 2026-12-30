@@ -136,7 +136,7 @@ function FileText({ fv, text }: { fv: FileViewParts; text: string }) {
 
 /** The canvas of a workflow, pipeline or composite action: editable, with the run, the preview or a call shown on it. */
 function FileCanvas({ fv }: { fv: FileViewParts }) {
-  const { graph, edits, runs, call, inner } = fv;
+  const { graph, edits, notes, runs, call, inner } = fv;
   const { preview, endPreview } = fv.previews;
   if (!graph) return null;
   const on = <T,>(f: T) => (fv.editable ? f : undefined);
@@ -147,15 +147,18 @@ function FileCanvas({ fv }: { fv: FileViewParts }) {
       defaultJoin={fv.props.project?.defaultJoin}
       problems={fv.validation?.problems ?? []}
       onShowInYAML={fv.views.showInYAML}
-      onMove={on(edits.onMove)}
-      onDelete={on(edits.onDelete)}
+      onMove={on(notes.move)}
+      onDelete={on((ids, links, ns) => void notes.remove(ids, links, ns))}
+      onAddNote={on(notes.addNote)}
+      onSetNote={on(notes.setNote)}
+      onEditNote={fv.showNoteText}
       onAdd={on(edits.onAdd)}
       onRename={on(edits.onRename)}
       onConnect={on(edits.onConnect)}
       onInsert={on((a, l, p) => void edits.onInsert(a, l, p))}
       onLinkKind={on(edits.onLinkKind)}
       onLinkOutput={on(edits.onLinkOutput)}
-      onClipboard={on((op, ids) => void edits.copy(ids, op === "cut"))}
+      onClipboard={on((op, ids, ns) => void notes.copy(ids, op === "cut", ns))}
       onExtract={fv.traits.graphKind === "workflow" && !fv.traits.isAction ? on(fv.setExtracting) : undefined}
       onPaste={on(edits.pasteFromMenu)}
       canPaste={edits.canPaste}

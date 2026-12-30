@@ -1,5 +1,6 @@
 import { Panel, useReactFlow, useViewport, type ConnectionLineComponentProps } from "@xyflow/react";
-import { FitIcon, MinusIcon, PlusIcon } from "../Icons";
+import { keyHint } from "../../shortcuts";
+import { FitIcon, MinusIcon, NoteIcon, PlusIcon } from "../Icons";
 import { linkPath } from "./paths";
 import { IconButton } from "../ui/Button";
 
@@ -21,8 +22,8 @@ export function DataConnectionLine({ fromX, fromY, toX, toY }: ConnectionLineCom
   return <path d={linkPath(fromX, fromY, toX, toY).path} fill="none" stroke="var(--link-always)" strokeWidth={2} strokeDasharray="6 4" />;
 }
 
-/** Zoom buttons and zoom level, bottom left. */
-export function Controls() {
+/** Zoom buttons, "Add note" (mockup E41) and zoom level, bottom left. */
+export function Controls(props: { onAddNote?: () => void }) {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const { zoom } = useViewport();
   const look = "rounded-none! not-last:border-b-border!";
@@ -39,6 +40,13 @@ export function Controls() {
           <FitIcon width={14} height={14} />
         </IconButton>
       </div>
+      {props.onAddNote && (
+        <div className="overflow-hidden rounded-md border border-border bg-card shadow-sm">
+          <IconButton size={30} label="Add note" keys={keyHint("addNote")} className="rounded-none!" onClick={props.onAddNote}>
+            <NoteIcon width={14} height={14} />
+          </IconButton>
+        </div>
+      )}
       <span
         data-testid="zoom"
         className="inline-flex h-5.5 items-center rounded-sm border border-border bg-card px-2 font-mono text-2xs text-muted-foreground"

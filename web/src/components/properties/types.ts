@@ -3,7 +3,7 @@ import { createContext } from "react";
 import type { Selection } from "../Canvas";
 import type { LinkResults } from "../../links";
 import type { RunView } from "../../run";
-import type { CompositeAction, EntryEdit, KeyValue, Problem, TransformSchemas, Workflow } from "../../workflow";
+import type { CompositeAction, EntryEdit, KeyValue, NoteFields, Problem, TransformSchemas, Workflow } from "../../workflow";
 import type { SettableKind } from "../LinkKinds";
 import type { Block } from "../../files";
 
@@ -34,6 +34,8 @@ export interface PropertiesProps {
   focus?: { key: string; seq: number; expand?: boolean } | null;
   /** Sets a field of an action, e.g. "with.message" or "retry.attempts". */
   onSet: (id: string, field: string, value: FieldValue) => void;
+  /** Changes the selected note (mockup E41). */
+  onSetNote?: (index: number, fields: NoteFields) => void;
   /** Sets a field of the workflow or pipeline: name, description, settings.*. */
   onSetWorkflow: (field: string, value: FieldValue) => void;
   /** Sets a mapping of the configuration of an action, e.g. with.params; an empty one removes it. */
