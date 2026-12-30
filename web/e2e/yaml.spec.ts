@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { editorText } from "./editor";
+import { chooseTheme, editorText } from "./editor";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
 
@@ -40,7 +40,7 @@ async function retype(page: Page, text: string, n: number, typed: string) {
 // background of CodeMirror's hover tooltip.
 test("shows the message on hover in the colours of the theme", async ({ page }) => {
   await openYAML(page);
-  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await chooseTheme(page, "Dark");
   await retype(page, "type: core.wait", 4, "wiat");
   await expect(page.getByTestId("error-count")).toHaveText("✖ 1");
   await line(page, "apiVersion: runnel/v1").click();
@@ -268,8 +268,8 @@ test("keeps the selected element when switching between canvas and YAML", async 
 // CodeMirror draws above the selection.
 test("shows selected text clearly, also on the line of the cursor", async ({ page }) => {
   await openYAML(page);
-  for (const theme of ["Light", "Dark"]) {
-    await page.getByRole("button", { name: theme, exact: true }).click();
+  for (const theme of ["Light", "Dark"] as const) {
+    await chooseTheme(page, theme);
     await line(page, "apiVersion: runnel/v1").click();
     await page.keyboard.press("Home");
     await page.keyboard.press("Shift+ArrowDown");

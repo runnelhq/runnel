@@ -1,7 +1,7 @@
 # Mockups
 
 Entwürfe für Oberflächen, die vor der Umsetzung freigegeben werden ([Handbuch, Kap. 9](../README.md#9-mockups)).
-Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25, E44, E55, E58, S104c1 und S129d); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
+Jedes Mockup ist eine statische HTML-Datei mit den Design-Tokens; im Browser direkt öffnen. Die PNG-Screenshots liegen nur bei Mockups, die noch nicht vollständig umgesetzt sind (derzeit E25, E44, E55, S104c1 und S129d); für alle anderen erzeugt `screenshots.cjs` sie bei Bedarf neu (siehe unten). Eine Leiste oben wechselt
 zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entwurf).
 
 | Mockup | Schritt | Zustände | Status |
@@ -66,7 +66,7 @@ zwischen hellem und dunklem Modus und den Zuständen (sie gehört nicht zum Entw
 | [`s161-service.html`](s161-service.html) | S161 – Windows-Dienste des Projekts anzeigen ([#1029](https://github.com/runnelhq/runnel/issues/1029)): Kennzeichen in der Statusleiste, Karte mit Zustand und Befehlen zum Kopieren, Abschnitt in `project.yaml` | `running`, `stopped`, `several`, `twice`, `setup` | umgesetzt mit PR #1034 |
 | [`s164-service-setup.html`](s164-service-setup.html) | S164 – Optionen zum Einrichten des Windows-Dienstes ([#1033](https://github.com/runnelhq/runnel/issues/1033)): Felder im Abschnitt „Windows service“ von `project.yaml` bauen den Befehl zusammen | `setup`, `account`, `editor` | umgesetzt mit PR #1036 |
 | [`s165-state-usage.html`](s165-state-usage.html) | S165 – Übersicht über den Zustand ([#1041](https://github.com/runnelhq/runnel/issues/1041), ADR 0036): Knopf „State“ in der Kopfleiste mit eigenem Tab, Verwendung je Schlüssel, Vorschläge und Hinweise am Feld `key`; ersetzt den Umschalter aus S104c2 | `list`, `used`, `twice`, `never`, `pick`, `step` | umgesetzt mit PR #1045 |
-| [`e58-header.html`](e58-header.html) | E58 – Ruhigere Kopfleiste ([#1046](https://github.com/runnelhq/runnel/issues/1046)): Projekt wie eine offene Datei, Orte mit Symbol und Text, Schalter nur als Symbol, Seltenes im Menü „⋯“; ersetzt die Kopfleiste aus E4, E29 und E30 | `header`, `menu`, `runs`, `path` | freigegeben mit PR #1047 |
+| [`e58-header.html`](e58-header.html) | E58 – Ruhigere Kopfleiste ([#1046](https://github.com/runnelhq/runnel/issues/1046)): Projekt wie eine offene Datei, Orte mit Symbol und Text, Schalter nur als Symbol, Seltenes im Menü „⋯“; ersetzt die Kopfleiste aus E4, E29 und E30 | `header`, `menu`, `runs`, `path` | umgesetzt mit PR #1048 |
 
 ## Entscheidungen
 

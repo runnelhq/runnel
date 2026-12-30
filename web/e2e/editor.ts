@@ -52,3 +52,14 @@ export async function optionsOf(select: Locator): Promise<string[]> {
 
 /** Checks the value a Select shows. */
 export const expectChosen = (select: Locator, value: string) => expect(select).toHaveAttribute("data-value", value);
+
+/** The menu "More" at the end of the header (mockup E58), opened. */
+export async function openMore(page: Page): Promise<Locator> {
+  await page.getByRole("banner").getByRole("button", { name: "More", exact: true }).click();
+  return page.getByRole("menu", { name: "More" });
+}
+
+/** Chooses the theme in the menu "More". */
+export async function chooseTheme(page: Page, theme: "System" | "Light" | "Dark"): Promise<void> {
+  await (await openMore(page)).getByRole("menuitemradio", { name: theme }).click();
+}

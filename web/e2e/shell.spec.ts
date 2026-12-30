@@ -1,9 +1,17 @@
 import { expect, test } from "@playwright/test";
+import { chooseTheme, clipboardText, openMore } from "./editor";
 
 test("shows the project and the connection state", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("Runnel");
-  await expect(page.getByTestId("project")).toContainText("hello");
+  // The project looks like an open file: its folder in the tooltip and "Copy project path" (mockup E58).
+  const project = page.getByTestId("project");
+  await expect(project).toHaveText("hello");
+  const folder = await project.getByText("hello", { exact: true }).getAttribute("data-tip");
+  expect(folder).toMatch(/[\\/]/);
+  await project.getByRole("button", { name: "Copy project path" }).click();
+  await expect(project.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await clipboardText(page)).toBe(folder);
   await expect(page.getByTestId("connection")).toHaveText("● Connected");
   await expect(page.getByText(/^Runnel (v|dev)/)).toBeVisible();
 });
@@ -12,19 +20,47 @@ test("switches and remembers the theme", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
   const html = page.locator("html");
-  // exact: the palette has buttons like "Help for system.cpu".
-  await expect(page.getByRole("button", { name: "System", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const choice = (name: string) => page.getByRole("menu", { name: "More" }).getByRole("menuitemradio", { name });
+  await openMore(page);
+  await expect(choice("System")).toBeChecked();
+  await page.keyboard.press("Escape");
   await expect(html).toHaveAttribute("data-theme", "light");
 
   // "System" follows the operating system setting.
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(html).toHaveAttribute("data-theme", "dark");
 
-  await page.getByRole("button", { name: "Light", exact: true }).click();
+  await chooseTheme(page, "Light");
   await expect(html).toHaveAttribute("data-theme", "light");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "light");
-  await expect(page.getByRole("button", { name: "Light", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await openMore(page);
+  await expect(choice("Light")).toBeChecked();
+  await expect(choice("System")).not.toBeChecked();
+});
+
+test("the menu of the header works with the keyboard and closes", async ({ page }) => {
+  await page.goto("/");
+  const more = page.getByRole("banner").getByRole("button", { name: "More", exact: true });
+  const menu = page.getByRole("menu", { name: "More" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+  await expect(menu.getByRole("menuitem", { name: "Maximize canvas" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(menu.getByRole("menuitemradio", { name: "Dark" })).toBeFocused();
+  // Esc closes it and the focus is back.
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(more).toBeFocused();
+  // So does another click on the button, and one beside the menu.
+  await more.click();
+  await expect(menu).toBeVisible();
+  await more.click();
+  await expect(menu).toHaveCount(0);
+  await more.click();
+  await page.mouse.click(5, 400);
+  await expect(menu).toHaveCount(0);
 });
 
 test("reports a lost connection", async ({ page }) => {
