@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { expect, test } from "./copy";
 import { choose, editorText, expectChosen, fillCode } from "./editor";
 
@@ -95,7 +95,23 @@ test("shows and changes a mail trigger", async ({ page }) => {
 // An answer of the server can change the height of the form while a list is open: the browser
 // then scrolls by itself, the list follows its field. Scrolling by hand closes it.
 test("an open list follows its field when the form becomes shorter", async ({ page }) => {
+  // Only the change below may move the field: first all answers of the server are there.
+  let last = Date.now();
+  const waiting = new Set<Request>();
+  page.on("request", (r) => {
+    if (r.url().endsWith("/events")) return; // stays open
+    waiting.add(r);
+    last = Date.now();
+  });
+  const ended = (r: Request) => {
+    waiting.delete(r);
+    last = Date.now();
+  };
+  page.on("requestfinished", ended);
+  page.on("requestfailed", ended);
   const form = await open(page);
+  await expect(form).toBeVisible();
+  await expect.poll(() => waiting.size === 0 && Date.now() - last > 700).toBe(true);
   const after = form.locator('[data-field="with.after"]').getByRole("combobox");
   const filler = await after.evaluateHandle((field) => {
     let part = field.parentElement!;
