@@ -68,6 +68,16 @@ func TestStatusWithoutAdministrator(t *testing.T) {
 	if _, err := Status("runnel-no-such-service"); !errors.Is(err, ErrNotInstalled) {
 		t.Errorf("unknown service: %v", err)
 	}
+	// The list holds only services of Runnel; EventLog is none.
+	list, err := List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range list {
+		if !i.IsRunnel() {
+			t.Errorf("listed %+v", i)
+		}
+	}
 }
 
 // asUser runs the rest of the test with the token a program gets that was not started

@@ -22,6 +22,7 @@ import (
 	"github.com/runnelhq/runnel/internal/templates"
 	"github.com/runnelhq/runnel/internal/transforms"
 	"github.com/runnelhq/runnel/internal/version"
+	"github.com/runnelhq/runnel/internal/winsvc"
 )
 
 // DefaultPort is the port of "runnel serve" unless --port is given.
@@ -193,6 +194,7 @@ func runServer(ctx context.Context, c serveConfig) error {
 	srv, err := server.Open(server.Options{Dir: root, Registry: actions.Builtin(), Transforms: transforms.Builtin(), Log: c.Log, Warn: c.Warn,
 		TriggerListen: c.Triggers.Address, TriggerTLS: tlsConfig, HistoryDir: c.HistoryDir, Logger: c.Logger,
 		Secrets: c.Secrets, NoTriggers: c.NoTriggers, NoEditor: c.NoEditor, Service: c.Service, Environment: c.Environment,
+		Services:     projectServices(winsvc.List, c),
 		TemplatesURL: c.TemplatesURL})
 	if err != nil {
 		return err

@@ -83,6 +83,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   andere Workflows und Pipelines aufruft. Bei 10.000 Dateien dauert ein kleiner Lauf rund 8 statt 22 ms. Die Hilfe
   von `file.copy`, `file.move`, `archive.create`, `transfer.download`, `mail.save-attachments` und der
   Ordner-Überwachung sagt jetzt, dass wachsende Archive außerhalb des Projektordners liegen sollten.
+- **Windows-Dienst im Editor:** Die Statusleiste zeigt, ob ein Dienst das geöffnete Projekt ausführt und ob er läuft. Ein
+  Klick nennt Konto, Environment, Port und Log-Datei und den Befehl zum Starten oder Stoppen. Der Editor warnt, wenn
+  niemand die Trigger startet oder wenn Dienst und Editor sie doppelt starten. `project.yaml` zeigt die Befehle, mit
+  denen man einen Dienst einrichtet. Dafür braucht der Editor keine Administratorrechte.
 
 ### Behoben
 

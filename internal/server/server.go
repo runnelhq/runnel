@@ -79,6 +79,9 @@ type Options struct {
 	// Service describes the Windows service for the page a browser gets on "/" with
 	// NoEditor (mockup E37); nil answers with JSON only.
 	Service *ServicePage
+	// Services finds the Windows services of the project for the editor (S161); nil: the
+	// system has none. It returns winsvc.ErrNotSupported on other systems.
+	Services func(dir, project string) (Services, error)
 	// Environment is the environment of this server (--environment, ADR 0031): it
 	// replaces the default environment of the project for runs that name none, and
 	// triggers of other environments are not active. Empty: none.
@@ -134,6 +137,8 @@ type Server struct {
 	noEditor bool
 	// service describes the Windows service for its page (Options.Service).
 	service *ServicePage
+	// services finds the Windows services of the project (S161); nil: none.
+	services func(dir, project string) (Services, error)
 	// templates reads the template catalog (ADR 0030); nil without the editor.
 	templates *templates.Catalog
 }
@@ -161,7 +166,7 @@ func New(opts Options) (*Server, error) {
 	s := &Server{proj: proj, registry: opts.Registry, transforms: opts.Transforms, ui: ui, runs: runs.NewManager(),
 		stop: make(chan struct{}), warn: warn, info: opts.Log,
 		started: time.Now(), triggerListen: opts.TriggerListen, triggerTLS: opts.TriggerTLS, now: time.Now, diskFree: sysinfo.Disk,
-		secrets: opts.Secrets, noEditor: opts.NoEditor, service: opts.Service}
+		secrets: opts.Secrets, noEditor: opts.NoEditor, service: opts.Service, services: opts.Services}
 	if s.secrets == nil {
 		s.secrets = secretstore.User
 	}
@@ -397,6 +402,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT "+APIPrefix+"/state/{key}", s.handleSetState)
 	mux.HandleFunc("DELETE "+APIPrefix+"/state/{key}", s.handleDeleteState)
 	mux.HandleFunc("GET "+APIPrefix+"/triggers", s.handleTriggers)
+	mux.HandleFunc("GET "+APIPrefix+"/services", s.handleServices)
 	mux.HandleFunc("GET "+APIPrefix+"/templates", s.handleTemplates)
 	mux.HandleFunc("GET "+APIPrefix+"/templates/{id}", s.handleTemplate)
 	mux.HandleFunc("POST "+APIPrefix+"/templates/{id}", s.handleCreateTemplate)
