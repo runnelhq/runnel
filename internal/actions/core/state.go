@@ -42,7 +42,7 @@ var getStateDefinition = action.Definition{
 }
 
 type getState struct {
-	Key     string      `json:"key" doc:"Name of the value, the same as in core.set-state; for the whole project, so best with its subject, e.g. orders.changed. For several values use values instead" schema:"example=orders.changed"`
+	Key     string      `json:"key" doc:"Name of the value, the same as in core.set-state; for the whole project, so best with its subject, e.g. orders.changed. For several values use values instead" schema:"format=runnel-state-key,example=orders.changed"`
 	Type    string      `json:"type" doc:"Type the value and the default are converted to" schema:"enum=string|int|decimal|float|bool|date|datetime|json,default=string"`
 	Default any         `json:"default" doc:"Value as long as there is none, e.g. in the first run; empty: null"`
 	Values  []stateRead `json:"values" doc:"Several values at once instead of key, type and default, read as results.<id>.output.values.<name>"`
@@ -51,7 +51,7 @@ type getState struct {
 // stateRead is a value of core.get-state with values.
 type stateRead struct {
 	Name    string `json:"name" doc:"Name in the result: results.<id>.output.values.<name> (letters, digits and _)" schema:"required,example=since"`
-	Key     string `json:"key" doc:"Name of the value in the state, the same as in core.set-state" schema:"required,example=orders.changed"`
+	Key     string `json:"key" doc:"Name of the value in the state, the same as in core.set-state" schema:"required,format=runnel-state-key,example=orders.changed"`
 	Type    string `json:"type" doc:"Type the value and the default are converted to" schema:"enum=string|int|decimal|float|bool|date|datetime|json,default=string"`
 	Default any    `json:"default" doc:"Value as long as there is none, e.g. in the first run; empty: null"`
 }
@@ -185,14 +185,14 @@ var setStateDefinition = action.Definition{
 }
 
 type setState struct {
-	Key    string       `json:"key" doc:"Name of the value, for the whole project, so best with its subject, e.g. orders.changed; letters, digits, '.', '_' and '-'. For several values use values instead" schema:"example=orders.changed"`
+	Key    string       `json:"key" doc:"Name of the value, for the whole project, so best with its subject, e.g. orders.changed; letters, digits, '.', '_' and '-'. For several values use values instead" schema:"format=runnel-state-key,example=orders.changed"`
 	Value  any          `json:"value" doc:"The value to keep; an expression keeps its type, e.g. a point in time"`
 	Values []stateWrite `json:"values" doc:"Several values at once instead of key and value"`
 }
 
 // stateWrite is a value of core.set-state with values.
 type stateWrite struct {
-	Key   string `json:"key" doc:"Name of the value, for the whole project, e.g. orders.changed" schema:"required,example=orders.changed"`
+	Key   string `json:"key" doc:"Name of the value, for the whole project, e.g. orders.changed" schema:"required,format=runnel-state-key,example=orders.changed"`
 	Value any    `json:"value" doc:"The value to keep; an expression keeps its type, e.g. a point in time" schema:"required"`
 }
 

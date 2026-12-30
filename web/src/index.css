@@ -334,6 +334,16 @@
   font-style: normal;
   color: var(--muted-foreground);
 }
+.runnel-expr .rx-complete .rx-warning {
+  margin-left: auto;
+  padding-left: 12px;
+  font: 10px var(--rn-font-mono);
+  color: var(--warning);
+}
+.runnel-expr .rx-complete .rx-warning + .cm-completionDetail {
+  margin-left: 0;
+  padding-left: 0;
+}
 .runnel-expr .rx-complete .cm-completionInfo,
 .runnel-yaml .rx-complete .cm-completionInfo {
   max-width: 260px;

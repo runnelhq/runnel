@@ -3,10 +3,13 @@ package server
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
+	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/server/reply"
 	"github.com/runnelhq/runnel/internal/state"
@@ -43,7 +46,75 @@ func newStateValue(v state.Value) stateValue {
 	return stateValue{Environment: v.Environment, Key: v.Key, Type: v.Type, Text: v.Text(), Updated: v.Updated, Rev: v.Rev, RunID: v.RunID, Path: v.Path}
 }
 
-// handleListState lists the values of all environments, by environment and key.
+// stateKey is a key that has a value or that a step names, and the steps that use it (S165).
+type stateKey struct {
+	Key string `json:"key"`
+	// Type is the one a core.get-state step names; empty if none does.
+	Type string        `json:"type,omitempty"`
+	Uses []stateKeyUse `json:"uses"`
+	Hint stateKeyHint  `json:"hint,omitempty"`
+	// Suggestion is a similar key that a step sets (with hintNeverSet).
+	Suggestion string `json:"suggestion,omitempty"`
+}
+
+type stateKeyUse struct {
+	Path string `json:"path"`
+	Step string `json:"step"`
+	Set  bool   `json:"set,omitempty"`
+	// Computed: the key of the step has ${…} or {{ … }}, this one fits.
+	Computed bool `json:"computed,omitempty"`
+}
+
+type stateKeyHint string
+
+const (
+	// hintSetTwice: several files set the key, so they replace each other's value.
+	hintSetTwice stateKeyHint = "set-twice"
+	// hintNeverSet: the key is read, but no step sets it and it has no value.
+	hintNeverSet stateKeyHint = "never-set"
+)
+
+// stateKeys joins the stored keys with those the steps of the project name.
+func stateKeys(uses []check.StateUse, stored []stateValue) []stateKey {
+	hasValue, names, set := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, v := range stored {
+		hasValue[v.Key], names[v.Key] = true, true
+	}
+	for _, u := range uses {
+		if !u.Computed {
+			names[u.Key] = true
+			set[u.Key] = set[u.Key] || u.Set
+		}
+	}
+	targets := slices.DeleteFunc(slices.Sorted(maps.Keys(set)), func(k string) bool { return !set[k] })
+	out := make([]stateKey, 0, len(names))
+	for _, key := range slices.Sorted(maps.Keys(names)) {
+		k := stateKey{Key: key, Uses: []stateKeyUse{}}
+		read, isSet := false, false
+		for _, u := range uses {
+			if !u.Matches(key) {
+				continue
+			}
+			k.Uses = append(k.Uses, stateKeyUse{Path: u.File, Step: u.Step, Set: u.Set, Computed: u.Computed})
+			isSet = isSet || u.Set
+			read = read || !u.Set && !u.Computed
+			if k.Type == "" && !u.Computed {
+				k.Type = u.Type
+			}
+		}
+		switch {
+		case len(check.StateSetters(uses, key)) > 1:
+			k.Hint = hintSetTwice
+		case read && !isSet && !hasValue[key]:
+			k.Hint, k.Suggestion = hintNeverSet, model.Closest(key, targets)
+		}
+		out = append(out, k)
+	}
+	return out
+}
+
+// handleListState lists the values of all environments, by environment and key, and how
+// the saved files of the project use the keys.
 func (s *Server) handleListState(w http.ResponseWriter, r *http.Request) {
 	list := []stateValue{}
 	if s.stateDir != "" {
@@ -60,7 +131,18 @@ func (s *Server) handleListState(w http.ResponseWriter, r *http.Request) {
 			list = append(list, e)
 		}
 	}
-	reply.JSON(w, http.StatusOK, map[string][]stateValue{"values": list})
+	blocks, err := model.ScanProject(s.proj.Dir)
+	if err != nil {
+		reply.Err(w, err)
+		return
+	}
+	uses := check.StateUses(blocks)
+	reply.JSON(w, http.StatusOK, struct {
+		Values []stateValue `json:"values"`
+		Keys   []stateKey   `json:"keys"`
+		// Used: a step reads or sets the state, also one with a computed key.
+		Used bool `json:"used"`
+	}{list, stateKeys(uses, list), len(uses) > 0})
 }
 
 // lookupState answers 400 for an invalid key and 404 for one without a value.

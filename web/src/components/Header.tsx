@@ -5,7 +5,7 @@ import wordmarkInverse from "../../../design/logo/runnel-wordmark-inverse.svg";
 import type { ProjectInfo } from "../api";
 import type { ThemeChoice } from "../theme";
 import { keyHint } from "../shortcuts";
-import { HistoryIcon, KeyboardIcon, MonitorIcon, MoonIcon, SunIcon } from "./Icons";
+import { HistoryIcon, KeyboardIcon, MonitorIcon, MoonIcon, StateIcon, SunIcon } from "./Icons";
 import { Button, IconButton } from "./ui/Button";
 import { tip } from "./ui/Tooltip";
 import { Views } from "./ui/Views";
@@ -24,6 +24,8 @@ export function Header(props: {
   running: number;
   runsOpen: boolean;
   onRuns: () => void;
+  /** The state between runs (mockup S165); missing in a project without. */
+  state: { open: boolean; onOpen: () => void } | null;
   /** The overview of the keyboard shortcuts is open (mockup E29). */
   shortcutsOpen: boolean;
   onShortcuts: () => void;
@@ -53,6 +55,11 @@ export function Header(props: {
           </span>
         )}
       </Button>
+      {props.state && (
+        <Button icon={<StateIcon width={14} height={14} />} tooltip="Values kept between runs" pressed={props.state.open} onClick={props.state.onOpen}>
+          State
+        </Button>
+      )}
       <IconButton size={30} label="Keyboard shortcuts" keys={keyHint("shortcuts")} aria-keyshortcuts="Shift+? Control+/" pressed={props.shortcutsOpen} onClick={props.onShortcuts}>
         <KeyboardIcon width={17} height={17} />
       </IconButton>

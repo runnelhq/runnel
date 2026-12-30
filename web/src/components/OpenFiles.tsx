@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { kindOf, tabName } from "../files";
+import { isToolTab } from "../runs";
 import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, CopyIcon, FolderIcon, KindIcon, SaveIcon } from "./Icons";
 import { CloseButton } from "./CloseButton";
 import { Menu, MenuItem, MenuLine } from "./Menu";
@@ -210,7 +211,7 @@ export function TabMenu(props: {
         hint: "Alt+Shift+→",
         disabled: index >= paths.length - 1,
       })}
-      {kindOf(path) !== "runs" && (
+      {!isToolTab(path) && (
         <>
           <MenuLine />
           {item("Copy path", () => props.onCopyPath?.(path), { icon: <CopyIcon width={14} height={14} />, disabled: !props.onCopyPath })}

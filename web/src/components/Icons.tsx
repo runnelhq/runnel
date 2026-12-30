@@ -784,6 +784,8 @@ export function KindIcon({ kind, ...p }: P & { kind: string | undefined }) {
       return <FlaskIcon {...p} />;
     case "runs":
       return <HistoryIcon {...p} />;
+    case "state":
+      return <StateIcon {...p} />;
     default:
       return <FileIcon {...p} />;
   }

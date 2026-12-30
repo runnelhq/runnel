@@ -70,6 +70,7 @@ describe("building blocks by file name (ADR 0032)", () => {
 describe("kindOf", () => {
   it.each([
     [":runs", "runs"],
+    [":state", "state"],
     ["project.yaml", "project"],
     ["sub/project.yaml", "other"],
     ["tests/a.test.yaml", "test"],

@@ -75,6 +75,10 @@ const FormatConnection = "runnel-connection"
 // ConnectionKey is the schema keyword of the option connection=.
 const ConnectionKey = "x-runnel-connection"
 
+// FormatStateKey marks a key of the state between runs (ADR 0036); the editor offers the
+// keys of the project (S165).
+const FormatStateKey = "runnel-state-key"
+
 // FormatSQL marks the text of an SQL statement (ADR 0022): it is passed as written,
 // without ${…} or {{ … }}; values come in as parameters @name.
 const FormatSQL = "runnel-sql"

@@ -7,6 +7,7 @@ import { ExpressionInput } from "./lazy";
 import { ChevronIcon, PlusIcon } from "./Icons";
 import { CloseButton } from "./CloseButton";
 import { Button } from "./ui/Button";
+import { StateKeyInput } from "./properties/StateKeyField";
 import { Checkbox, TextField } from "./ui/fields";
 import { Select } from "./ui/Select";
 import { tip } from "./ui/Tooltip";
@@ -514,9 +515,11 @@ function Cell(props: {
   if (s.format === "runnel-info-field" && props.env.infoFields) {
     return <FieldCombo labelledBy={props.labelId} value={text} fields={props.env.infoFields} used={props.used} compact={props.compact} onCommit={(v) => props.onChange(v)} />;
   }
+  const Input = s.format === "runnel-state-key" ? StateKeyInput : ExpressionInput;
   return (
     <div className={props.compact ? "runnel-expr-sm min-w-0" : "min-w-0"}>
-      <ExpressionInput
+      <Input
+        {...(s.format === "runnel-state-key" ? { compact: props.compact } : {})}
         labelId={props.labelId}
         value={text}
         invalid={false}

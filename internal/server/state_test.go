@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -162,4 +163,77 @@ func TestStateAPI(t *testing.T) {
 	}
 	call(http.MethodDelete, "/n?environment=prod&rev="+rev("n"), "", 204)
 	call(http.MethodDelete, "/n?environment=prod&rev=1", "", 404)
+}
+
+// The list says which steps use a key, also one without a value, and what is odd (S165).
+func TestStateKeysAPI(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "demo")
+	writeFile(t, filepath.Join(dir, "project.yaml"), "kind: Project\napiVersion: runnel/v1\nname: demo\n")
+	s, err := New(Options{Dir: dir, Registry: actions.Builtin(), UI: fstest.MapFS{}, HistoryDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Shutdown(t.Context()); _ = s.Close() })
+	list := func() (used bool, keys map[string]stateKey) {
+		t.Helper()
+		var got struct {
+			Keys []stateKey
+			Used bool
+		}
+		rec := do(t, s, http.MethodGet, "/api/v1/state", "")
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
+			t.Fatal(rec.Code, err)
+		}
+		keys = map[string]stateKey{}
+		for _, k := range got.Keys {
+			keys[k.Key] = k
+		}
+		return got.Used, keys
+	}
+	if used, keys := list(); used || len(keys) != 0 {
+		t.Fatalf("empty project: %v %+v", used, keys)
+	}
+
+	const head = "kind: Workflow\napiVersion: runnel/v1\nactions:\n"
+	writeFile(t, filepath.Join(dir, "a.workflow.yaml"), head+
+		"  - { id: since, type: core.get-state, with: { key: orders.chagned, type: datetime } }\n"+
+		"  - { id: note, type: core.set-state, with: { values: [{ key: orders.changed, value: 1 }, { key: etag, value: 1 }] } }\n")
+	writeFile(t, filepath.Join(dir, "b.workflow.yaml"), head+
+		"  - { id: tag, type: core.set-state, with: { key: etag, value: 1 } }\n"+
+		"  - { id: load, type: core.set-state, with: { key: \"load.{{ row }}\", value: 1 } }\n"+
+		"  - { id: seen, type: core.get-state, with: { key: load.items } }\n"+
+		"  - { id: hand, type: core.get-state, with: { key: by-hand } }\n")
+	for _, key := range []string{"load.customers", "old", "by-hand"} {
+		v, err := state.NewValue("prod", key, "x", time.Now())
+		if err == nil {
+			err = state.Put(t.Context(), s.stateDir, []state.Value{v})
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	used, keys := list()
+	if !used || len(keys) != 7 {
+		t.Fatalf("%v %+v", used, keys)
+	}
+	for key, want := range map[string]struct {
+		hint       stateKeyHint
+		suggestion string
+		uses       []stateKeyUse
+	}{
+		"orders.chagned": {hintNeverSet, "orders.changed", []stateKeyUse{{Path: "a.workflow.yaml", Step: "since"}}},
+		"orders.changed": {"", "", []stateKeyUse{{Path: "a.workflow.yaml", Step: "note", Set: true}}},
+		"etag":           {hintSetTwice, "", []stateKeyUse{{Path: "a.workflow.yaml", Step: "note", Set: true}, {Path: "b.workflow.yaml", Step: "tag", Set: true}}},
+		"load.customers": {"", "", []stateKeyUse{{Path: "b.workflow.yaml", Step: "load", Set: true, Computed: true}}},
+		"load.items":     {"", "", []stateKeyUse{{Path: "b.workflow.yaml", Step: "load", Set: true, Computed: true}, {Path: "b.workflow.yaml", Step: "seen"}}},
+		"old":            {"", "", []stateKeyUse{}},
+		"by-hand":        {"", "", []stateKeyUse{{Path: "b.workflow.yaml", Step: "hand"}}},
+	} {
+		if k := keys[key]; k.Hint != want.hint || k.Suggestion != want.suggestion || !slices.Equal(k.Uses, want.uses) {
+			t.Errorf("%s: %+v", key, k)
+		}
+	}
+	if keys["orders.chagned"].Type != "datetime" {
+		t.Errorf("type: %+v", keys["orders.chagned"])
+	}
 }

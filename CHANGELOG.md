@@ -54,7 +54,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Gemerkte Werte ansehen und ändern:** `runnel state` zeigt die Werte aus `core.set-state` (`list`, `get`), ändert und
   löscht sie (`set`, `delete`) und überträgt sie in ein verschobenes Projekt oder auf einen anderen Rechner (`export`,
   `import`). Setzt man einen Zeitpunkt zurück, lädt der nächste Lauf von dort an neu.
-  Im Editor zeigt der Tab „Runs“ sie unter „State“; dort lassen sie sich auch ändern und löschen.
+  Im Editor zeigt der Knopf „State“ neben „Runs“ sie an; dort lassen sie sich auch ändern und löschen. Zu jedem
+  Schlüssel steht, welche Schritte ihn setzen und lesen, mit Hinweis, wenn mehrere Dateien ihn setzen oder keine. Das Feld
+  `key` schlägt vorhandene Schlüssel vor.
 - **Dateiaustausch ohne Server entwickeln:** Der Connection-Typ `local` („Local folder“) lässt alle `transfer.*`-Actions
   mit einem Ordner arbeiten, als wäre er ein Server. Zusammen mit einer Variable je Environment läuft derselbe Workflow
   in der Entwicklung gegen den Ordner und in der Produktion gegen SFTP oder SMB. Kein Pfad führt aus dem Ordner hinaus.

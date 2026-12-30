@@ -27,6 +27,11 @@ func TestStateKeys(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// So do composite actions of the project (S165).
+	remember := "kind: Action\napiVersion: runnel/v1\nlabel: Remember\nactions:\n  - { id: s, type: core.set-state, with: { key: own, value: 1 } }\n"
+	if err := os.WriteFile(filepath.Join(dir, "remember.action.yaml"), []byte(remember), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	blocks, err := model.ScanProject(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -35,6 +40,8 @@ func TestStateKeys(t *testing.T) {
 	want := []string{
 		`state "listed" is also set by w.workflow.yaml; a key belongs to the whole project, so they replace each other's value`,
 		`state "listed" is also set by v.workflow.yaml; a key belongs to the whole project, so they replace each other's value`,
+		`state "own" is also set by remember.action.yaml; a key belongs to the whole project, so they replace each other's value`,
+		`state "own" is also set by a.workflow.yaml; a key belongs to the whole project, so they replace each other's value`,
 		`state "shared" is also set by b.workflow.yaml; a key belongs to the whole project, so they replace each other's value`,
 		`state "shared" is also set by a.workflow.yaml; a key belongs to the whole project, so they replace each other's value`,
 	}
@@ -42,12 +49,46 @@ func TestStateKeys(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 	for i, e := range got {
-		if e.Msg != want[i] || e.Severity != model.SeverityWarning || e.Pos.Line != 5 {
+		if e.Msg != want[i] || e.Severity != model.SeverityWarning || e.Pos.Line < 5 || e.Pos.Line > 6 {
 			t.Errorf("%d: %+v, want %q", i, e, want[i])
 		}
 	}
 	if StateKeys(nil) != nil {
 		t.Error("without a project")
+	}
+}
+
+func TestStateUses(t *testing.T) {
+	dir := t.TempDir()
+	text := "kind: Workflow\napiVersion: runnel/v1\nactions:\n" +
+		"  - { id: get, type: core.get-state, with: { values: [{ name: a, key: one, type: int }, { name: b, key: \"load.{{ row.table }}\" }] } }\n" +
+		"  - { id: set, type: core.set-state, with: { key: \"${ENV}.x.{{ row }}\", value: 1 } }\n" +
+		"  - { id: log, type: core.log, with: { message: hi } }\n"
+	if err := os.WriteFile(filepath.Join(dir, "a.workflow.yaml"), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	blocks, err := model.ScanProject(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	uses := StateUses(blocks)
+	if len(uses) != 3 {
+		t.Fatalf("got %+v", uses)
+	}
+	for i, want := range []struct {
+		step, typ     string
+		set, computed bool
+		fits, not     string
+	}{
+		{"get", "int", false, false, "one", "one.x"},
+		{"get", "", false, true, "load.customers", "loadXcustomers"},
+		{"set", "", true, true, "prod.x.1", "prod.y.1"},
+	} {
+		u := uses[i]
+		if u.File != "a.workflow.yaml" || u.Step != want.step || u.Type != want.typ || u.Set != want.set || u.Computed != want.computed ||
+			!u.Matches(want.fits) || u.Matches(want.not) {
+			t.Errorf("%d: %+v", i, u)
+		}
 	}
 }
 

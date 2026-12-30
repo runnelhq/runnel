@@ -15,6 +15,7 @@ import type { FieldValue } from "./types";
 import { Check, Field } from "./controls";
 import { ConnectionField } from "./ConnectionField";
 import { ExpressionField } from "./ExpressionField";
+import { StateKeyField } from "./StateKeyField";
 import { EnumField, NumberField, SourceField } from "./SchemaInputs";
 import { fieldKind, fieldLabel, placeholderOf, splitProblems } from "./fieldModel";
 import { validNames } from "../../rules";
@@ -167,8 +168,9 @@ export function SchemaField(props: {
   if (kind === "text") {
     // Text fields take ${…} variables and {{ … }} expressions (roadmap S35a).
     const text = value === undefined || value === null ? "" : String(value);
+    const TextInput = s.format === "runnel-state-key" ? StateKeyField : ExpressionField;
     return (
-      <ExpressionField
+      <TextInput
         label={label}
         fieldKey={key}
         required={props.required}

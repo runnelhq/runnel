@@ -62,6 +62,8 @@ export interface ExprContext {
   sets?: Record<string, NamedValue[]>;
   /** The values of the actions of type core.get-state with values (S166), without forEach, by id. */
   states?: Record<string, NamedValue[]>;
+  /** In the field for a key of the state: the keys of the project with their use (S165); missing elsewhere. */
+  keys?: { name: string; warning?: string; text: string }[];
 }
 
 /** A named value of core.set (S133a). */
@@ -233,7 +235,9 @@ export interface Suggestion {
   detail?: string;
   info?: string;
   /** P parameter, V variable, R field of a result or the run, ƒ function, C context. */
-  kind: "param" | "variable" | "field" | "function" | "root" | "pattern";
+  kind: "param" | "variable" | "field" | "function" | "root" | "pattern" | "key";
+  /** What is odd about it, before the detail. */
+  warning?: string;
   /** Characters before the word that apply replaces too, e.g. the dot of record. for record["unit price"]. */
   back?: number;
 }
@@ -300,7 +304,10 @@ function paramInfo(p: Parameter) {
  */
 export function suggest(text: string, pos: number, ctx: ExprContext, explicit = false): Suggestions | null {
   const p = place(text, pos);
-  if (p.in === "text") return null;
+  if (p.in === "text") {
+    if (!ctx.keys || text.includes("{")) return null;
+    return { from: 0, options: ctx.keys.map((k) => ({ label: k.name, apply: k.name, detail: k.warning && k.text ? `· ${k.text}` : k.text, warning: k.warning, kind: "key" })) };
+  }
   const before = text.slice(p.start, pos);
 
   if (p.in === "var") {

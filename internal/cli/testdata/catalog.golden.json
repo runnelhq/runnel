@@ -248,6 +248,7 @@
           "key": {
             "type": "string",
             "description": "Name of the value, the same as in core.set-state; for the whole project, so best with its subject, e.g. orders.changed. For several values use values instead",
+            "format": "runnel-state-key",
             "examples": [
               "orders.changed"
             ]
@@ -286,6 +287,7 @@
                 "key": {
                   "type": "string",
                   "description": "Name of the value in the state, the same as in core.set-state",
+                  "format": "runnel-state-key",
                   "examples": [
                     "orders.changed"
                   ]
@@ -643,6 +645,7 @@
           "key": {
             "type": "string",
             "description": "Name of the value, for the whole project, so best with its subject, e.g. orders.changed; letters, digits, '.', '_' and '-'. For several values use values instead",
+            "format": "runnel-state-key",
             "examples": [
               "orders.changed"
             ]
@@ -659,6 +662,7 @@
                 "key": {
                   "type": "string",
                   "description": "Name of the value, for the whole project, e.g. orders.changed",
+                  "format": "runnel-state-key",
                   "examples": [
                     "orders.changed"
                   ]
