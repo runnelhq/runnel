@@ -71,6 +71,9 @@ test("runs a workflow test with F5 and shows status, outputs and path", async ({
   await expect(path.getByTestId("path-fetch")).toHaveAttribute("data-status", "mock");
   await expect(path.getByTestId("path-many")).toHaveAttribute("data-status", "skipped");
   await expect(path.getByTestId("path-many")).toContainText("expected to run");
+  // Light text on red, and the tooltip of the editor on the sign.
+  await expect(path.getByText("expected to run")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(path.getByTestId("path-many").getByRole("img", { name: "skipped" })).toHaveAttribute("data-tip", "skipped");
   await expect(path.getByTestId("path-few")).toHaveAttribute("data-status", "succeeded");
   await expect(result).toContainText("are shown, not compared");
   await expect(page.getByTestId("test-log")).toContainText("[few] 1 open orders");

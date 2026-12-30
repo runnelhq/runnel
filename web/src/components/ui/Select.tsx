@@ -133,22 +133,30 @@ export function Select(props: {
     list.style.maxHeight = `${Math.min(at.maxHeight, 340)}px`;
     list.querySelector("input")?.focus({ preventScroll: true });
   }, [open]);
-  // What moved the field since, e.g. a dialog that became a little higher, moves the list with the next key.
-  useLayoutEffect(() => {
+  /** Puts the list at the field again, on the side where it is. */
+  const follow = () => {
     const list = popup.current;
     const box = trigger.current?.getBoundingClientRect();
-    if (!open || !list || !box) return;
+    if (!list || !box) return;
     if (list.style.bottom) list.style.bottom = `${window.innerHeight - box.top + 4}px`;
     else list.style.top = `${box.bottom + 4}px`;
+  };
+  // What moved the field since, e.g. a dialog that became a little higher, moves the list with the next key.
+  useLayoutEffect(() => {
+    if (open) follow();
   }, [open, query]);
   useLayoutEffect(() => {
     if (open) popup.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
   }, [open, active, query]);
   // Like the list of the browser: a click beside it, scrolling the page or leaving the window closes it.
   const closeNow = useEffectEvent(close);
+  const followNow = useEffectEvent(follow);
   useEffect(() => {
     if (!open) return;
-    const top = trigger.current?.getBoundingClientRect().top;
+    let top = trigger.current?.getBoundingClientRect().top;
+    // The height of what each part of the page around the field scrolls.
+    const heights = new Map<EventTarget, number>();
+    for (let e = trigger.current?.parentElement; e; e = e.parentElement) heights.set(e, e.scrollHeight);
     const beside = (e: Event) => {
       const t = e.target;
       if (t instanceof Node && (popup.current?.contains(t) || (e.type === "pointerdown" && trigger.current?.contains(t)))) return;
@@ -156,7 +164,16 @@ export function Select(props: {
     };
     // The event of a scroll before the click comes late: only a field that moved leaves its list.
     const scrolled = (e: Event) => {
-      if (trigger.current?.getBoundingClientRect().top !== top) beside(e);
+      const now = trigger.current?.getBoundingClientRect().top;
+      if (now === top) return;
+      // Content that came or went, e.g. with an answer of the server, makes the browser
+      // scroll by itself: the list stays open and follows its field.
+      const part = e.target instanceof Element ? e.target : document.documentElement;
+      const height = heights.get(part);
+      if (height === undefined || height === part.scrollHeight) return beside(e);
+      heights.set(part, part.scrollHeight);
+      top = now;
+      followNow();
     };
     const away = () => closeNow();
     document.addEventListener("pointerdown", beside, true);

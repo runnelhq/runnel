@@ -83,7 +83,7 @@ export function FieldLabel(props: { id?: string; htmlFor?: string; required?: bo
     <label id={props.id} htmlFor={props.htmlFor} className="mb-1 flex items-baseline gap-1 text-xs font-medium text-foreground">
       {props.children}
       {props.required && (
-        <span className="text-status-failed" title="Required" aria-hidden="true">
+        <span className="text-status-failed" aria-hidden="true" {...tip("Required")}>
           *
         </span>
       )}
