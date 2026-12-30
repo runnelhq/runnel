@@ -1,6 +1,5 @@
-import { APIError } from "./files";
+import { APIError, request } from "./request";
 import { formatDuration, type RunView } from "./run";
-import { getJSON } from "./stepdata";
 import { kindOfLink, type LinkKind, type Workflow } from "./workflow";
 
 /** Result of a link in a run (E23d1, docs/dev/API.md "Ergebnis der Links"). */
@@ -48,7 +47,7 @@ export interface LinkResults {
 /** The results of the links of a run; null when the server keeps none for it (404). */
 export async function fetchLinks(runId: string): Promise<LinkOutcome[] | null> {
   try {
-    return (await getJSON<{ links: LinkOutcome[] }>(`/runs/${encodeURIComponent(runId)}/links`)).links ?? [];
+    return (await request<{ links: LinkOutcome[] }>(`/runs/${encodeURIComponent(runId)}/links`)).links ?? [];
   } catch (e) {
     if (e instanceof APIError && e.status === 404) return null;
     throw e;

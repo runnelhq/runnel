@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { APIError, fetchBlob, kindLabel } from "../files";
+import { fetchBlob, kindLabel } from "../files";
 import { formatBytes } from "../plugins";
 import { FileBar } from "./fileview/FileBar";
 import { FileNotice } from "./fileview/notices";
+import { APIError } from "../request";
 
 type State =
   | { status: "loading" }

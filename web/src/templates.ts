@@ -1,4 +1,4 @@
-import { apiBase } from "./api";
+import { APIError, request } from "./request";
 
 // Templates and solutions of the catalog (E32c1, ADR 0030, mockup design/mockups/e32-templates.html):
 // the list, the files of a template and creating it with a name (server: GET/POST
@@ -61,13 +61,7 @@ export interface TemplateResult {
   conflicts?: { path: string; message: string }[];
 }
 
-async function answer<T>(res: Response): Promise<T> {
-  const body = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(body.error ?? `${res.status} ${res.statusText}`);
-  return body;
-}
-
-const templateURL = (id: string) => `${apiBase}/templates/${encodeURIComponent(id)}`;
+const templatePath = (id: string) => `/templates/${encodeURIComponent(id)}`;
 
 // The list is kept for the page: the explorer's menu shows how many templates there are
 // without asking the catalog each time it opens.
@@ -76,26 +70,25 @@ let listed: Promise<TemplateList> | null = null;
 /** The templates of the catalog; again reloads the list (Try again). */
 export function fetchTemplates(again = false): Promise<TemplateList> {
   if (again || !listed) {
-    listed = fetch(`${apiBase}/templates`, { headers: { Accept: "application/json" } }).then((r) => answer<TemplateList>(r));
+    listed = request<TemplateList>("/templates");
     listed.catch(() => (listed = null));
   }
   return listed;
 }
 
-export const fetchTemplate = async (id: string) => answer<TemplateDetail>(await fetch(templateURL(id), { headers: { Accept: "application/json" } }));
+export const fetchTemplate = (id: string) => request<TemplateDetail>(templatePath(id));
 
 /**
  * Checks (dryRun) or creates a template with a name. A conflict (409) is an answer with
  * conflicts, not an error.
  */
 export async function createTemplate(id: string, name: string, dryRun: boolean): Promise<TemplateResult> {
-  const res = await fetch(templateURL(id), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, dryRun }),
-  });
-  if (res.status === 409) return (await res.json()) as TemplateResult;
-  return answer<TemplateResult>(res);
+  try {
+    return await request<TemplateResult>(templatePath(id), { json: { name, dryRun } });
+  } catch (err) {
+    if (err instanceof APIError && err.status === 409) return err.body as unknown as TemplateResult;
+    throw err;
+  }
 }
 
 /** The rule of the catalog for names (internal/templates/render.go). */

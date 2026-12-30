@@ -6,7 +6,7 @@ import { EditorState, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers, type DecorationSet } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
 import type { Located } from "../expressions";
-import { APIError } from "../files";
+import { APIError } from "../request";
 import { typeOf, type Truncation } from "../stepdata";
 import {
   ancestors,

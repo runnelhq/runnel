@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { apiBase } from "./api";
 import { blockFile } from "./files";
+import { request } from "./request";
 
 /** A JSON Schema as generated from a configuration struct (ADR 0014); only what the editor needs. */
 export interface Schema {
@@ -179,10 +179,7 @@ let cache: Promise<Catalogs> | null = null;
 let loaded: Catalogs | null = null;
 
 function load(): Promise<Catalogs> {
-  cache ??= fetch(`${apiBase}/catalog`)
-    .then((r) =>
-      r.ok ? (r.json() as Promise<{ actions?: Descriptor[]; transforms?: Descriptor[]; connectionTypes?: ConnectionType[] }>) : Promise.reject(new Error(r.statusText)),
-    )
+  cache ??= request<{ actions?: Descriptor[]; transforms?: Descriptor[]; connectionTypes?: ConnectionType[] }>("/catalog")
     .then((c) => {
       loaded = {
         workflow: new Map((c.actions ?? []).map((d) => [d.type, d])),

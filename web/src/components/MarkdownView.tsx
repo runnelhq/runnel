@@ -1,9 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
-import { apiBase } from "../api";
 import { kindOf } from "../files";
 import { renderMarkdown } from "../markdown";
 import { KindIcon } from "./Icons";
+import { apiBase } from "../request";
 
 /** URL of a file of the project in the file API (images of a document). */
 const fileURL = (path: string) => `${apiBase}/files/${path.split("/").map(encodeURIComponent).join("/")}`;

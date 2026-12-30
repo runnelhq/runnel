@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { apiBase } from "../api";
 import { connectionColor, useConnectionTypes, type Schema } from "../catalog";
 import { useReference, type ExprContext } from "../expressions";
 import { useSchema, useVariables } from "../reference";
+import { request } from "../request";
 import type { Problem } from "../workflow";
 import { ConnectionIcon, PlugIcon } from "./Icons";
 import { useForm, useFormChange, type FieldChange, type RunEdit } from "../forms";
@@ -157,13 +157,7 @@ export function TestButton(props: { name: string; type: string; onResult: (r: Te
     setBusy(true);
     props.onResult(null);
     try {
-      const res = await fetch(`${apiBase}/connections/${encodeURIComponent(props.name)}/test`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ environment: current }),
-      });
-      const body = await res.json();
-      props.onResult(res.ok ? body : { ok: false, message: body.error ?? res.statusText, environment: current, durationMs: 0 });
+      props.onResult(await request(`/connections/${encodeURIComponent(props.name)}/test`, { json: { environment: current } }));
     } catch (e) {
       props.onResult({ ok: false, message: (e as Error).message, environment: current, durationMs: 0 });
     } finally {

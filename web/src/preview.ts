@@ -1,5 +1,4 @@
-import { apiBase } from "./api";
-import { APIError } from "./files";
+import { APIError, request } from "./request";
 import type { RunView } from "./run";
 import type { Counts } from "./runtypes";
 import type { Workflow } from "./workflow";
@@ -32,17 +31,13 @@ export async function runPreview(req: {
   environment?: string;
   params?: Record<string, string>;
 }): Promise<PreviewResult> {
-  const res = await fetch(`${apiBase}/preview`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(req),
-  });
-  const body = (await res.json()) as PreviewResult & { error?: string; problems?: { message: string }[] };
-  if (!res.ok) {
-    const first = body.problems?.find(Boolean)?.message;
-    throw new APIError(first ? `${body.error ?? "the pipeline has problems"}: ${first}` : (body.error ?? `${res.status} ${res.statusText}`), res.status);
+  try {
+    return await request<PreviewResult>("/preview", { json: req });
+  } catch (err) {
+    if (!(err instanceof APIError)) throw err;
+    const first = (err.body.problems as { message: string }[] | undefined)?.find(Boolean)?.message;
+    throw first ? new APIError(`${err.body.error ? err.message : "the pipeline has problems"}: ${first}`, err.status) : err;
   }
-  return body;
 }
 
 /**

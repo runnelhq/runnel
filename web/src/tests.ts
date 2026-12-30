@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { apiBase } from "./api";
-import { APIError } from "./files";
+import { request } from "./request";
 import type { Problem } from "./workflow";
 
 // Tests in the editor (E46b, mockup E46a): running a test file (POST /tests/run) and the
@@ -101,14 +100,8 @@ export async function runTest(path: string, accept = false): Promise<TestResult>
   running.add(path);
   notify();
   try {
-    const res = await fetch(`${apiBase}/tests/run`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(accept ? { path, accept } : { path }),
-    });
-    const body = (await res.json()) as TestResult & { error?: string };
-    if (!res.ok) throw new APIError(body.error ?? `${res.status} ${res.statusText}`, res.status);
-    const result = { ...body, ranAt: Date.now() };
+    const answer = await request<TestResult>("/tests/run", { json: accept ? { path, accept } : { path } });
+    const result = { ...answer, ranAt: Date.now() };
     results.set(path, result);
     return result;
   } finally {

@@ -1,5 +1,4 @@
-import { apiBase } from "./api";
-import { APIError } from "./files";
+import { APIError, request } from "./request";
 
 /** An action with data in the last run started in the editor (GET /runs/{id}/steps, E23a). */
 export interface StepSummary {
@@ -59,20 +58,11 @@ export interface StepData {
   startedBy?: number;
 }
 
-export async function getJSON<T>(path: string): Promise<T> {
-  const res = await fetch(apiBase + path, { headers: { Accept: "application/json" } });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new APIError(body.error ?? `${res.status} ${res.statusText}`, res.status);
-  }
-  return (await res.json()) as T;
-}
-
 /** The actions with data of a run; null when the server keeps no data for it (404). */
 export async function fetchSteps(runId: string, call: CallRef[] = []): Promise<StepSummary[] | null> {
   const qs = call.length > 0 ? `?call=${encodeURIComponent(callParam(call))}` : "";
   try {
-    return (await getJSON<{ steps: StepSummary[] }>(`/runs/${encodeURIComponent(runId)}/steps${qs}`)).steps ?? [];
+    return (await request<{ steps: StepSummary[] }>(`/runs/${encodeURIComponent(runId)}/steps${qs}`)).steps ?? [];
   } catch (e) {
     if (e instanceof APIError && e.status === 404) return null;
     throw e;
@@ -85,7 +75,7 @@ export function fetchStep(runId: string, action: string, run?: number, entry?: n
   if (entry) q.set("entry", String(entry));
   if (call.length > 0) q.set("call", callParam(call));
   const qs = q.toString();
-  return getJSON<StepData>(`/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(action)}${qs ? `?${qs}` : ""}`);
+  return request<StepData>(`/runs/${encodeURIComponent(runId)}/steps/${encodeURIComponent(action)}${qs ? `?${qs}` : ""}`);
 }
 
 const namePattern = /^[A-Za-z_][A-Za-z0-9_]*$/;

@@ -1,5 +1,4 @@
-import { apiBase } from "./api";
-import { APIError } from "./files";
+import { APIError, request } from "./request";
 import type { Problem } from "./workflow";
 
 /**
@@ -88,18 +87,15 @@ export const outputTypes = [...fieldTypes, "datetime", "list", "object", "any"];
 
 /** Asks the server for the preview or, with save, writes both files. */
 export async function extract(req: ExtractRequest): Promise<Extracted> {
-  const res = await fetch(`${apiBase}/extract`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(req),
-  });
-  const body = (await res.json().catch(() => ({}))) as Partial<Extracted> & { error?: string; reasons?: Reason[] };
-  if (res.status === 422 && body.reasons) throw new Refused(body.reasons);
-  if (!res.ok) {
-    const first = body.problems?.find((p) => p.severity === "error");
-    throw new APIError(first ? `${body.error}: ${first.message}` : (body.error ?? `${res.status} ${res.statusText}`), res.status);
+  try {
+    return await request<Extracted>("/extract", { json: req });
+  } catch (err) {
+    if (!(err instanceof APIError)) throw err;
+    const { reasons, problems } = err.body as { reasons?: Reason[]; problems?: Extracted["problems"] };
+    if (err.status === 422 && reasons) throw new Refused(reasons);
+    const first = problems?.find((p) => p.severity === "error");
+    throw first ? new APIError(`${err.message}: ${first.message}`, err.status) : err;
   }
-  return body as Extracted;
 }
 
 /** Proposes the name of a building block for a selection: lowercase letters, digits and -, not an id of the workflow. */

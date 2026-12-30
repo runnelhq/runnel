@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { apiBase } from "./api";
 import type { FieldValue } from "./components/properties/types";
-import { APIError } from "./files";
+import { APIError, request } from "./request";
 
 /**
  * The forms of files with metadata (S39c2a, E20a): POST /forms/edit reads the fields of a
@@ -66,16 +65,7 @@ export interface FormResult {
   removed?: string[];
 }
 
-export async function editForm(path: string, content: string, set?: FieldChange): Promise<FormResult> {
-  const res = await fetch(`${apiBase}/forms/edit`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path, content, set }),
-  });
-  const body = await res.json();
-  if (!res.ok) throw new APIError(body.error ?? res.statusText, res.status);
-  return body as FormResult;
-}
+export const editForm = (path: string, content: string, set?: FieldChange) => request<FormResult>("/forms/edit", { json: { path, content, set } });
 
 /** useForm reads the form of a file from its text, again after every change (also undo or the YAML view); null: not readable. */
 export function useForm(path: string, text: string): FormResult | null | undefined {
@@ -126,9 +116,7 @@ export function useTriggers(key?: unknown): TriggersInfo | null {
   const [info, setInfo] = useState<TriggersInfo | null>(null);
   useEffect(() => {
     let live = true;
-    fetch(`${apiBase}/triggers`)
-      .then((r) => (r.ok ? (r.json() as Promise<TriggersInfo>) : Promise.reject(new Error(r.statusText))))
-      .then((v) => live && setInfo(v), () => live && setInfo(null));
+    request<TriggersInfo>("/triggers").then((v) => live && setInfo(v), () => live && setInfo(null));
     return () => {
       live = false;
     };
@@ -138,14 +126,13 @@ export function useTriggers(key?: unknown): TriggersInfo | null {
 
 /** Run of a trigger (E20a, E48): starts the target of the saved trigger with its environment and parameters. */
 export async function runTriggerTarget(trigger: string): Promise<{ id: string; target: string }> {
-  const res = await fetch(`${apiBase}/runs`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ trigger }),
-  });
-  const body = (await res.json()) as { id?: string; path?: string; error?: string; problems?: { message: string }[] };
-  if (!res.ok || !body.id) throw new Error(body.problems?.[0]?.message ?? body.error ?? res.statusText);
-  return { id: body.id, target: body.path ?? "" };
+  try {
+    const run = await request<{ id: string; path?: string }>("/runs", { json: { trigger } });
+    return { id: run.id, target: run.path ?? "" };
+  } catch (err) {
+    const first = err instanceof APIError ? (err.body.problems as { message: string }[] | undefined)?.[0]?.message : undefined;
+    throw first ? new Error(first) : err;
+  }
 }
 
 /** The edits of a file one after the other (useDocument's runEdit); saving waits for them. */

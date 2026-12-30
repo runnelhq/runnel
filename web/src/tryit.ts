@@ -1,8 +1,7 @@
 import { createContext } from "react";
-import { apiBase } from "./api";
-import { APIError } from "./files";
 import { tokens } from "./expressions";
 import type { LinkPart } from "./links";
+import { request } from "./request";
 import type { RunView } from "./run";
 import type { StepSummary } from "./stepdata";
 import { keyPath } from "./stepdata";
@@ -55,19 +54,7 @@ export interface TryRequest {
 }
 
 /** Evaluates an expression on the server (internal endpoint of E25a); nothing is kept there. */
-export async function tryExpression(req: TryRequest, signal?: AbortSignal): Promise<TryResult> {
-  const res = await fetch(apiBase + "/expressions/eval", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(req),
-    signal,
-  });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new APIError(body.error ?? `${res.status} ${res.statusText}`, res.status);
-  }
-  return (await res.json()) as TryResult;
-}
+export const tryExpression = (req: TryRequest, signal?: AbortSignal) => request<TryResult>("/expressions/eval", { json: req, signal });
 
 /** What the file view gives the expression editor for "Try it" (mockup E25). */
 export interface TrySource {

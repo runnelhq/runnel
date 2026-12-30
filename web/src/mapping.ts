@@ -1,6 +1,6 @@
 import { createContext, useEffect, useState } from "react";
 import { blocksOf, useProjectFiles } from "./files";
-import { getJSON } from "./stepdata";
+import { request } from "./request";
 import type { MappingOf } from "./run";
 import type { RunDetail } from "./runs";
 import type { Counts, LogLine } from "./runtypes";
@@ -141,7 +141,7 @@ export function useCallers(path: string | undefined, enabled = true): MappingCal
   useEffect(() => {
     if (!path || !enabled) return;
     let live = true;
-    getJSON<{ callers: MappingCaller[] }>(`/pipelines/callers?path=${encodeURIComponent(path)}`).then(
+    request<{ callers: MappingCaller[] }>(`/pipelines/callers?path=${encodeURIComponent(path)}`).then(
       (r) => live && setCallers({ path, list: r.callers ?? [] }),
       () => live && setCallers(null),
     );

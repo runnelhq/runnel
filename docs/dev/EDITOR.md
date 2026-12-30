@@ -39,7 +39,8 @@ web/
     Root.tsx            # Startseite ohne Projekt (R10) oder der Editor
     App.tsx             # Gerüst: Kopfzeile, Explorer und Palette bzw. Reference, Tabs, Datei, Statusleiste
     app/                # Teile des Gerüsts: Projekt, Dateibaum und Version laden (useProject), Tabs mit Ansichten, ungespeicherten Änderungen und Schließen (useTabs), gemerkte Tabs und zuletzt geöffnete Dateien (useTabMemory), Tastenkürzel und Ereignisse des Fensters (hooks.ts), nächster aktiver Tab, Dateien des Baums und Warnung zu Variablen (tabs.ts, mit Unit-Test), Inhalt der Tabs (TabContents), Start ohne Datei, Meldung nach einer Vorlage und „Save changes?“ (Start.tsx)
-    api.ts              # API-Zugriff, Verbindung (Server-Sent Events)
+    request.ts          # Anfragen an die API: send, request, APIError
+    api.ts              # Projekt, Version, Verbindung (Server-Sent Events)
     runs.ts             # Liste der Läufe: GET /runs mit Filtern und Seiten, Details (S26e1)
     files.ts            # Projektbaum, Dateien laden und speichern, Kodierung erkennen und erhalten
     workflow.ts         # /validate, Workflow- und Pipeline-Modell (graphOf), Link-Arten, Zuordnung der Meldungen
@@ -109,6 +110,10 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   den Fokus, damit auch die Tastatur den Grund erreicht. Liste und Tooltip liegen im Top Layer (`popover`), nichts
   schneidet sie ab. In Playwright-Tests wählt `choose` aus `e2e/editor.ts` einen Eintrag (statt `selectOption`),
   `expectChosen` prüft den Wert, `optionsOf` liest die Einträge; Tooltips stehen in `data-tip`.
+- **Anfragen an den Server** gehen über `request` (JSON) oder `send` (die Antwort selbst, z. B. für Dateien mit `ETag`)
+  aus `src/request.ts`, nicht über `fetch`. Lehnt der Server ab, ist das ein `APIError` mit Meldung, `status` und dem
+  Rest der Antwort in `body` (z. B. `problems`); ist er nicht erreichbar, bleibt es der Fehler von `fetch`. Eigene
+  Aufrufe behält nur das Starten und Verfolgen von Läufen (`run.ts`, `useRun.ts`).
 - **Regeln des Servers,** die der Editor selbst anwendet (z. B. erlaubte Namen beim Tippen), stehen als Daten in
   `src/rules.json` (über `rules.ts`), nicht als Muster in den Komponenten. `TestEditorRules` in
   `internal/server/editing` vergleicht sie mit dem Server.
