@@ -10,6 +10,11 @@ import { askSetSecret, openFile } from "../reference";
 import { ResizeHandle, useObservedSize, useStoredSize } from "./Splitter";
 import { keyHint } from "../shortcuts";
 import { CloseButton } from "./CloseButton";
+import { Button, TextButton } from "./ui/Button";
+import { Empty } from "./ui/Empty";
+import { Checkbox } from "./ui/fields";
+import { HeadRow, Row } from "./ui/table";
+import { tip } from "./ui/Tooltip";
 
 /** Names of fields for "Where", as labelled in the properties panel. */
 const fieldLabels: Record<string, string> = {
@@ -147,7 +152,7 @@ export function BottomPanel(props: {
       <LogView run={props.run} pipeline={props.pipeline} focus={props.logFocus} onSelectAction={props.onSelectAction} />
     ) : null;
   const errors = problems.filter((p) => p.severity === "error").length;
-  const failedMark = <span className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-danger-soft px-1.25 text-[10px] font-semibold text-destructive">!</span>;
+  const failedMark = <span className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-danger-soft px-1.25 text-2xs font-semibold text-status-failed">!</span>;
   const tabButton = (t: BottomTab, label: ReactNode, extra?: ReactNode) => (
     <PanelTab
       key={t}
@@ -171,8 +176,8 @@ export function BottomPanel(props: {
           <span
             data-testid="problem-count"
             className={
-              "inline-grid h-4 min-w-4.5 place-items-center rounded-full px-1.25 text-[10px] font-semibold " +
-              (errors > 0 ? "bg-danger-soft text-destructive" : "bg-warning-soft text-warning")
+              "inline-grid h-4 min-w-4.5 place-items-center rounded-full px-1.25 text-2xs font-semibold " +
+              (errors > 0 ? "bg-danger-soft text-status-failed" : "bg-warning-soft text-warning")
             }
           >
             {problems.length}
@@ -197,7 +202,7 @@ export function BottomPanel(props: {
             Tests
           </>,
           props.tests.failed > 0 && (
-            <span data-testid="tests-failed" className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-danger-soft px-1.25 text-[10px] font-semibold text-destructive">
+            <span data-testid="tests-failed" className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-danger-soft px-1.25 text-2xs font-semibold text-status-failed">
               ✖ {props.tests.failed}
             </span>
           ),
@@ -252,7 +257,7 @@ function SearchTab(props: { open: boolean; onClick: () => void }) {
       <SearchIcon width={13} height={13} />
       Search
       {badge && (
-        <span data-testid="search-count" className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-secondary px-1.25 text-[10px] font-semibold text-secondary-foreground">
+        <span data-testid="search-count" className="inline-grid h-4 min-w-4.5 place-items-center rounded-full bg-secondary px-1.25 text-2xs font-semibold text-secondary-foreground">
           {badge}
         </span>
       )}
@@ -315,44 +320,34 @@ function PanelShell(props: { tab: BottomTab | null; body: ReactNode; label?: str
   );
 }
 
+const problemColumns = "grid-cols-[20px_1fr_180px_90px] gap-2 px-3";
+
 function ProblemsTable(props: { workflow: Workflow | null; problems: Problem[]; onOpen: (p: Problem) => void; onOpenPlugin?: (name: string) => void }) {
   const { problems } = props;
   return (
-    <div role="table" aria-label="Problems" className="min-h-0 flex-1 overflow-auto border-t border-border text-xs">
-      <div role="row" className="grid h-6 grid-cols-[20px_1fr_180px_90px] items-center gap-2 bg-muted px-3 text-2xs text-muted-foreground">
-        <span role="columnheader" />
-        <span role="columnheader">Message</span>
-        <span role="columnheader">Where</span>
-        <span role="columnheader">Line</span>
-      </div>
-      {problems.length === 0 && <p className="m-0 px-3 py-2 text-muted-foreground">No problems.</p>}
-      {problems.map((p, i) => (
-        <div
-          key={i}
-          role="row"
-          tabIndex={0}
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto border-t border-border text-xs">
+      <div role="table" aria-label="Problems">
+        <HeadRow columns={problemColumns} heads={["", "Message", "Where", "Line"]} />
+        {problems.map((p, i) => (
           // A secret without a value is used in this file or in a trigger that starts it (E32c2): its file opens.
-          onClick={() => (p.secret ? openFile(p.file) : props.onOpen(p))}
-          onKeyDown={(e) => e.key === "Enter" && (p.secret ? openFile(p.file) : props.onOpen(p))}
-          className="grid min-h-7.5 cursor-pointer grid-cols-[20px_1fr_180px_90px] items-center gap-2 border-b border-border px-3 py-1 outline-none hover:bg-muted focus-visible:bg-accent focus-visible:text-accent-foreground"
-        >
-          <span role="cell" className={"font-bold " + (p.severity === "error" ? "text-destructive" : "text-warning")}>
+          <Row key={i} columns={problemColumns} onOpen={() => (p.secret ? openFile(p.file) : props.onOpen(p))}>
+          <span role="cell" className={"font-bold " + (p.severity === "error" ? "text-status-failed" : "text-warning")}>
             {p.severity === "error" ? "✖" : "⚠"}
           </span>
           <span role="cell">
             {p.message}
             <PluginLink message={p.message} onOpenPlugin={props.onOpenPlugin} />
             {p.secret && (
-              <button
-                type="button"
-                className="ml-2 inline-flex h-6 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted"
+              <Button
+                small
+                className="ml-2"
                 onClick={(e) => {
                   e.stopPropagation();
                   askSetSecret(p.secret!);
                 }}
               >
                 Set secret…
-              </button>
+              </Button>
             )}
           </span>
           <span role="cell" className="truncate font-mono text-2xs text-muted-foreground">
@@ -361,8 +356,10 @@ function ProblemsTable(props: { workflow: Workflow | null; problems: Problem[]; 
           <span role="cell" className="font-mono text-2xs text-muted-foreground">
             {p.line ? `line ${p.line}${p.column ? `:${p.column}` : ""}` : ""}
           </span>
-        </div>
-      ))}
+          </Row>
+        ))}
+      </div>
+      {problems.length === 0 && <Empty title="No problems" />}
     </div>
   );
 }
@@ -378,7 +375,7 @@ const levelClass: Record<string, string> = {
   debug: "text-muted-foreground",
   info: "text-foreground",
   warn: "text-warning",
-  error: "text-destructive",
+  error: "text-status-failed",
 };
 
 /** The state of the run above its log; while it runs, its duration counts on (a timer of its own, not of the whole log). */
@@ -438,16 +435,18 @@ function LogView(props: {
 
   if (!run) {
     return (
-      <p className="m-0 border-t border-border px-3 py-2 text-xs text-muted-foreground">
-        No run yet. Run the {props.pipeline ? "pipeline" : "workflow"} with ▶ Run ({keyHint("run")}).
-      </p>
+      <div className="flex min-h-0 flex-1 flex-col border-t border-border">
+        <Empty title="No run yet">
+          Run the {props.pipeline ? "pipeline" : "workflow"} with ▶ Run ({keyHint("run")}).
+        </Empty>
+      </div>
     );
   }
   return (
     <>
-      <div className="flex h-7.5 shrink-0 items-center gap-2.5 border-t border-border px-3 text-xs text-muted-foreground">
+      <div className="flex h-9 shrink-0 items-center gap-2.5 border-t border-border px-3 text-xs text-muted-foreground">
         <LogStatus run={run} />
-        <span className="truncate font-mono text-2xs" title={run.id}>
+        <span className="truncate font-mono text-2xs" {...tip(run.id)}>
           {run.id.slice(0, 12)} · {run.workflow}
           {mapping ? ` in ${mapping.action} of ${mapping.run.slice(0, 12)}` : run.environment ? ` · ${run.environment}` : ""}
         </span>
@@ -456,7 +455,7 @@ function LogView(props: {
           <span className="text-2xs">Only the lines of this pipeline</span>
         ) : (
           <label className="inline-flex cursor-pointer items-center gap-1.5">
-            <input type="checkbox" checked={debug} onChange={(e) => setDebug(e.target.checked)} className="size-3.5 accent-primary" />
+            <Checkbox checked={debug} onChange={(e) => setDebug(e.target.checked)} />
             Debug
           </label>
         )}
@@ -490,7 +489,7 @@ function LogView(props: {
             {l.actionId ? (
               <button
                 type="button"
-                title={`Select ${l.actionId}`}
+                {...tip(`Select ${l.actionId}`)}
                 onClick={() => props.onSelectAction(l.actionId!)}
                 className="cursor-pointer justify-self-start truncate rounded-sm border-0 bg-accent px-1.25 font-mono text-2xs text-accent-foreground"
               >
@@ -512,15 +511,14 @@ function PluginLink(props: { message: string; onOpenPlugin?: (name: string) => v
   const plugin = props.onOpenPlugin ? pluginInMessage(props.message) : null;
   if (!plugin) return null;
   return (
-    <button
-      type="button"
+    <TextButton
+      className="ml-2 whitespace-nowrap"
       onClick={(e) => {
         e.stopPropagation();
         props.onOpenPlugin!(plugin.name);
       }}
-      className="ml-2 cursor-pointer border-0 bg-transparent p-0 text-xs whitespace-nowrap text-primary underline underline-offset-2"
     >
       Open plugin {plugin.name}
-    </button>
+    </TextButton>
   );
 }

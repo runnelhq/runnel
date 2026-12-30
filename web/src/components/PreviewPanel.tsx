@@ -3,6 +3,12 @@ import type { PreviewRecords, PreviewResult } from "../preview";
 import type { Link } from "../workflow";
 import { ReloadIcon } from "./Icons";
 import { errorFields } from "../rules";
+import { Button } from "./ui/Button";
+import { Empty } from "./ui/Empty";
+import { Select } from "./ui/Select";
+import { num, td, th, trHover } from "./ui/table";
+import { tip } from "./ui/Tooltip";
+import { Views } from "./ui/Views";
 
 /** What the preview shows: the output of the previewed transform or the records of a link (by index). */
 export type PreviewSelection = "output" | number;
@@ -52,18 +58,17 @@ export function PreviewPanel(props: {
   const choices: PreviewSelection[] = ["output", ...Object.keys(result?.links ?? {}).map(Number).sort((a, b) => a - b)];
   const shown: PreviewRecords | undefined = result ? (selected === "output" ? result.output : result.links[selected]) : undefined;
   const failed = props.error ?? (result && result.status !== "succeeded" ? (result.error ?? "the preview did not finish") : null);
-  const select = "h-6 rounded-md border border-input bg-background px-1.5 text-xs text-foreground";
 
   return (
     <div data-testid="preview" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-8.5 shrink-0 items-center gap-2.5 border-t border-border px-3 text-xs whitespace-nowrap text-muted-foreground">
-        <select aria-label="Records of" value={String(selected)} onChange={(e) => props.onSelect(e.target.value === "output" ? "output" : Number(e.target.value))} className={select + " font-mono"}>
-          {choices.map((c) => (
-            <option key={String(c)} value={String(c)}>
-              {label(c)}
-            </option>
-          ))}
-        </select>
+      <div className="flex h-10 shrink-0 items-center gap-2.5 border-t border-border px-3 text-xs whitespace-nowrap text-muted-foreground">
+        <Select
+          label="Records of"
+          className="w-auto! max-w-90"
+          value={String(selected)}
+          options={choices.map((c) => ({ value: String(c), label: label(c) }))}
+          onChange={(v) => props.onSelect(v === "output" ? "output" : Number(v))}
+        />
         {shown && (
           <span data-testid="preview-count">
             <b className="font-medium text-foreground">{shown.rows}</b> {shown.rows === 1 ? "record" : "records"}
@@ -72,42 +77,32 @@ export function PreviewPanel(props: {
         )}
         {props.loading && <span>Running the preview…</span>}
         <span className="flex-1" />
-        <label className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-1.5">
           First
-          <select aria-label="Records per input" value={props.limit} onChange={(e) => props.onLimit(Number(e.target.value))} className={select}>
-            {[100, 1000].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
+          <Select
+            label="Records per input"
+            className="w-auto!"
+            value={String(props.limit)}
+            options={[100, 1000].map((n) => ({ value: String(n), label: String(n) }))}
+            onChange={(v) => props.onLimit(Number(v))}
+          />
           per input
-        </label>
-        <div role="group" aria-label="Show as" className="inline-flex gap-0.5 rounded-md border border-border bg-muted p-0.5">
-          {(["table", "json"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={view === v}
-              onClick={() => choose(v)}
-              className="cursor-pointer rounded-sm border-0 bg-transparent px-2 py-px text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
-            >
-              {v === "table" ? "Table" : "JSON"}
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          title="Run the preview again (also after changes)"
-          onClick={props.onRefresh}
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted"
-        >
-          <ReloadIcon width={14} height={14} />
+        </span>
+        <Views
+          label="Show as"
+          value={view}
+          options={[
+            { value: "table", label: "Table" },
+            { value: "json", label: "JSON" },
+          ]}
+          onChange={choose}
+        />
+        <Button icon={<ReloadIcon width={14} height={14} />} tooltip="Run the preview again (also after changes)" onClick={props.onRefresh}>
           Refresh
-        </button>
+        </Button>
       </div>
       {failed && (
-        <div role="alert" className="mx-3 my-2.5 grid grid-cols-[18px_1fr] gap-2 rounded-md bg-danger-soft px-3 py-2.5 text-xs text-destructive">
+        <div role="alert" className="mx-3 my-2.5 grid grid-cols-[18px_1fr] gap-2 rounded-md bg-danger-soft px-3 py-2.5 text-xs text-status-failed">
           <span>✖</span>
           <div>
             <b>{result?.failedAt ? `The preview stopped at ${result.failedAt}` : "The preview did not run"}</b>
@@ -128,29 +123,26 @@ function cellText(v: unknown): string {
 
 function RecordTable(props: { records: PreviewRecords }) {
   const { fields, records } = props.records;
-  if (records.length === 0) return <p className="m-0 border-t border-border px-3 py-2 text-xs text-muted-foreground">No records.</p>;
-  const cell = "h-6.5 max-w-70 truncate border-r border-b border-border px-3 font-mono text-2xs whitespace-nowrap";
+  if (records.length === 0) return <Empty title="No records" />;
+  const cell = td + " max-w-70 truncate border-r font-mono text-2xs whitespace-nowrap";
   return (
     <div className="min-h-0 flex-1 overflow-auto border-t border-border text-xs">
       <table role="table" aria-label="Records" className="min-w-full border-collapse">
         <thead>
           <tr>
-            <th className="sticky top-0 z-[1] h-7.5 w-11 border-r border-b border-border bg-muted px-3 text-right font-medium text-muted-foreground">#</th>
+            <th className={th() + " w-11 border-r text-right!"}>#</th>
             {fields.map((f) => (
-              <th
-                key={f.name}
-                className={"sticky top-0 z-[1] h-7.5 border-r border-b border-border bg-muted px-3 text-left font-medium whitespace-nowrap" + (errorFields.has(f.name) ? " text-muted-foreground" : "")}
-              >
+              <th key={f.name} className={th(true) + " border-r" + (errorFields.has(f.name) ? "" : " text-foreground!") + (numericTypes.has(f.type) ? " text-right!" : "")}>
                 {f.name}
-                <span className="block font-mono text-[10px] leading-none font-normal text-muted-foreground">{f.type || "null"}</span>
+                <span className="ml-1 font-mono font-normal text-muted-foreground">{f.type || "null"}</span>
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
           {records.map((row, i) => (
-            <tr key={i} className="hover:bg-muted">
-              <td className={cell + " text-right text-muted-foreground"}>{i + 1}</td>
+            <tr key={i} className={trHover}>
+              <td className={cell + " text-right text-muted-foreground tabular-nums"}>{i + 1}</td>
               {fields.map((f, j) => {
                 const v = row[j];
                 const meta = errorFields.has(f.name);
@@ -158,14 +150,14 @@ function RecordTable(props: { records: PreviewRecords }) {
                   v === null || v === undefined
                     ? " font-sans text-muted-foreground italic"
                     : numericTypes.has(f.type)
-                      ? " text-right tabular-nums"
+                      ? " " + num
                       : meta
                         ? f.name === "_error"
-                          ? " text-destructive"
+                          ? " text-status-failed"
                           : " text-muted-foreground"
                         : "";
                 return (
-                  <td key={f.name} title={cellText(v)} className={cell + cls}>
+                  <td key={f.name} {...tip(cellText(v))} className={cell + cls}>
                     {cellText(v)}
                   </td>
                 );

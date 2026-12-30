@@ -303,6 +303,7 @@ export function App(props: { openFirst?: string }) {
                 secretsMissing={secretsMissing}
                 secretProblemsOf={secretProblemsOf}
                 onOpen={open}
+                onFindFile={() => setQuickOpen(true)}
                 onOpenRun={(path, id) => {
                   open(path);
                   setShowRun((r) => ({ path, id, seq: (r?.seq ?? 0) + 1 }));
