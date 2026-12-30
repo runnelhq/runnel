@@ -89,10 +89,6 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Meldung bei Listenfunktionen:** Bekommt `map`, `filter`, `sum` oder eine andere Listenfunktion einen Wert, der keine
   Liste ist, steht das jetzt verständlich da, z. B. „expected a list, got a map“, mit dem Hinweis auf `.items` für das
   Ergebnis von `forEach`. Bisher kam eine interne Meldung („reflect: call of reflect.Value.Index …“).
-- **Pfad eines Workflow-Tests:** Der Hinweis an einem Schritt, der anders endete als erwartet („✖ expected to run“),
-  steht jetzt hell statt dunkel auf Rot.
-- **Auswahllisten:** Eine offene Liste schließt sich nicht mehr von selbst, wenn eine Antwort des Servers die Höhe des
-  Formulars ändert; sie folgt ihrem Feld.
 
 ## v1.1.0 – 2026-12-28
 
