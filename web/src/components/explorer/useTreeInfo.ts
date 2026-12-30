@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
-import { refreshCatalog, useConnectionTypes } from "../../catalog";
+import { useConnectionTypes } from "../../catalog";
 import type { Entry } from "../../files";
 import { useTriggers } from "../../forms";
+import { reload } from "../../load";
 import { usePlugins } from "../../plugins";
 import { useConnections } from "../../reference";
 import { flatten } from "./tree";
@@ -12,20 +13,15 @@ import { flatten } from "./tree";
  * plugins and composite actions of the project.
  */
 export function useTreeInfo(tree: Entry | null) {
-  const connections = useConnections(tree);
-  const triggers = useTriggers(tree);
+  const connections = useConnections();
+  const triggers = useTriggers();
   // Connections and triggers show their type (mockups S39b, E20).
   const connectionTypes = new Map([...(connections ?? []).map((c) => [c.file, c.type] as const), ...(triggers?.triggers ?? []).map((t) => [t.file, t.type] as const)]);
   const catalogTypes = useConnectionTypes();
   const connectionIcons = new Map([...catalogTypes].map(([type, c]) => [type, c.icon] as const));
-  // Plugins show their version and state (mockup S52).
-  const { info: pluginsInfo, reload: reloadPlugins } = usePlugins(tree);
-  // Approvals live outside the project (runnel plugins trust in a terminal): checked again
-  // when the editor gets the focus back.
-  useEffect(() => {
-    window.addEventListener("focus", reloadPlugins);
-    return () => window.removeEventListener("focus", reloadPlugins);
-  }, [reloadPlugins]);
+  // Plugins show their version and state (mockup S52). Approvals live outside the project (runnel
+  // plugins trust in a terminal): checked again when the editor gets the focus back.
+  const { data: pluginsInfo } = usePlugins("", true);
   const plugins = new Map((pluginsInfo?.plugins ?? []).map((p) => [p.folder, p] as const));
   // A plugin trusted, untrusted or changed (also outside the editor, e.g. with runnel
   // plugins trust): the palette, the panel and the checks of open files follow.
@@ -33,7 +29,7 @@ export function useTreeInfo(tree: Entry | null) {
   const lastPluginsKey = useRef<string | null>(null);
   useEffect(() => {
     if (pluginsKey === null) return;
-    if (lastPluginsKey.current !== null && lastPluginsKey.current !== pluginsKey) refreshCatalog();
+    if (lastPluginsKey.current !== null && lastPluginsKey.current !== pluginsKey) reload("catalog");
     lastPluginsKey.current = pluginsKey;
   }, [pluginsKey]);
 
@@ -47,7 +43,7 @@ export function useTreeInfo(tree: Entry | null) {
   const lastActionsKey = useRef<string | null>(null);
   useEffect(() => {
     if (!tree) return;
-    if (lastActionsKey.current !== null && lastActionsKey.current !== actionsKey) refreshCatalog();
+    if (lastActionsKey.current !== null && lastActionsKey.current !== actionsKey) reload("catalog");
     lastActionsKey.current = actionsKey;
   }, [actionsKey, tree]);
   return { all, connectionTypes, connectionIcons, plugins, triggersOff: !!triggers?.off };

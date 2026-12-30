@@ -1,5 +1,6 @@
-import { createContext, useEffect, useState } from "react";
-import { blocksOf, useProjectFiles } from "./files";
+import { createContext } from "react";
+import { blocksOf } from "./files";
+import { useLoad } from "./load";
 import { request } from "./request";
 import type { MappingOf } from "./run";
 import type { RunDetail } from "./runs";
@@ -136,18 +137,8 @@ export interface MappingCaller {
  * they load or when they cannot be loaded (the panel then shows no callers).
  */
 export function useCallers(path: string | undefined, enabled = true): MappingCaller[] | null {
-  const files = useProjectFiles();
-  const [callers, setCallers] = useState<{ path: string; list: MappingCaller[] } | null>(null);
-  useEffect(() => {
-    if (!path || !enabled) return;
-    let live = true;
-    request<{ callers: MappingCaller[] }>(`/pipelines/callers?path=${encodeURIComponent(path)}`).then(
-      (r) => live && setCallers({ path, list: r.callers ?? [] }),
-      () => live && setCallers(null),
-    );
-    return () => void (live = false);
-  }, [path, enabled, files]);
-  return callers && callers.path === path ? callers.list : null;
+  const load = async () => (await request<{ callers: MappingCaller[] }>(`/pipelines/callers?path=${encodeURIComponent(path!)}`)).callers ?? [];
+  return useLoad(path && enabled ? path : null, load, { on: ["server", "tree"] }).data;
 }
 
 /**

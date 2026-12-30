@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLoad } from "./load";
 import { request } from "./request";
 import type { ActionStatus, Counts, LogLine, MappingRun, RunStatus } from "./runtypes";
 
@@ -75,20 +75,9 @@ export function olderRuns(loaded: RunInfo[], page: RunInfo[]): RunInfo[] {
 
 export const fetchRun = (id: string) => request<RunDetail>(`/runs/${encodeURIComponent(id)}`);
 
-/** The number of running runs of the project for the header, again whenever tick changes. */
-export function useRunningCount(tick: unknown): number {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    let live = true;
-    fetchRuns({ status: "running" }).then(
-      (r) => live && setN(r.length),
-      () => live && setN(0),
-    );
-    return () => {
-      live = false;
-    };
-  }, [tick]);
-  return n;
+/** The number of running runs of the project for the header. */
+export function useRunningCount(): number {
+  return useLoad("", () => fetchRuns({ status: "running" }), { on: ["server", "runs"] }).data?.length ?? 0;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");

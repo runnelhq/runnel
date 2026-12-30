@@ -5,6 +5,7 @@ import { FolderIcon, MoveIcon, PlusIcon, ProjectIcon } from "../Icons";
 import { baseName, parentOf, segments, type Moving } from "./tree";
 import { Button } from "../ui/Button";
 import { Checkbox, TextField } from "../ui/fields";
+import { reload } from "../../load";
 
 /** "Move to…": choose the folder, a new one can be created there (mockup E12, state "moveto"). */
 export function MoveDialog(props: {
@@ -12,7 +13,6 @@ export function MoveDialog(props: {
   folders: string[];
   exists: (path: string) => boolean;
   onCancel: () => void;
-  onReload: () => void;
   onMove: (dir: string) => void;
 }) {
   const { entry } = props;
@@ -36,7 +36,7 @@ export function MoveDialog(props: {
       setSelected(path);
       setNaming(false);
       setError(null);
-      props.onReload();
+      reload("tree");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }

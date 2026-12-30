@@ -64,9 +64,9 @@ export function SettingsForm(props: {
   const { kind, path, text, onError } = props;
   const form = useForm(path, text);
   const data = form === undefined ? undefined : ((kind === "project" ? form?.project : form?.environment) ?? null);
-  const vars = useVariables(`${props.saved}:${path}`);
+  const vars = useVariables();
   // All secrets of the project in the form of project.yaml (mockup S39f).
-  const secrets = useSecrets(kind === "project" ? `${props.saved}:${path}` : null);
+  const secrets = useSecrets(kind === "project" ? "" : null);
   // Counts how often a field elsewhere asked for all secrets: opens their section.
   const [asked, setAsked] = useState(0);
   const apply = useFormChange(path, props.runEdit, onError);

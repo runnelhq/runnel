@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { shared, useLoad, type Source } from "./load";
 import { request } from "./request";
 import type { Action, CompositeAction, Parameter, Workflow } from "./workflow";
 import { compositeRoots } from "./rules";
@@ -34,43 +34,12 @@ export interface ExprReference {
 }
 
 const empty: ExprReference = { roots: [], functions: [], variables: [] };
-let cache: Promise<ExprReference> | null = null;
-
-function load(): Promise<ExprReference> {
-  cache ??= request<ExprReference>("/expressions").catch((err: unknown) => {
-    cache = null; // retry on the next use
-    throw err;
-  });
-  return cache;
-}
-
-// Fields that show the reference; reloadReference tells them to load it again.
-const listeners = new Set<() => void>();
-
-/**
- * Loads the reference again, e.g. after project.yaml or an environment was saved: its
- * variables come from there. Open fields and dialogs get the new reference.
- */
-export function reloadReference() {
-  cache = null;
-  for (const l of listeners) l();
-}
+// The variables offered in ${…} come from project.yaml and the environments.
+const sources: Source[] = ["server", "tree", "project"];
+const load = shared(() => request<ExprReference>("/expressions"), ...sources);
 
 /** useReference returns the reference of names and functions (empty until loaded). */
-export function useReference(): ExprReference {
-  const [ref, setRef] = useState<ExprReference>(empty);
-  useEffect(() => {
-    let live = true;
-    const get = () => load().then((r) => live && setRef(r), () => live && setRef(empty));
-    listeners.add(get);
-    get();
-    return () => {
-      live = false;
-      listeners.delete(get);
-    };
-  }, []);
-  return ref;
-}
+export const useReference = (): ExprReference => useLoad("", load, { on: sources }).data ?? empty;
 
 /** What an expression field knows besides the reference: the workflow it belongs to. */
 export interface ExprContext {

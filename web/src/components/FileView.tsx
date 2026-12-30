@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { blocksOf } from "../files";
+import { useReloads } from "../load";
 import { graphOf, type Workflow } from "../workflow";
 import type { Selection } from "./Canvas";
 import type { BottomTab } from "./BottomPanel";
@@ -7,7 +8,7 @@ import type { TestResult } from "./ConnectionForm";
 import { preloadFields } from "./lazy";
 import { MatchFlash } from "./SearchPanel";
 import type { OnErrorChoices } from "./properties/types";
-import { useCatalogVersion, compositeFile } from "../catalog";
+import { compositeFile } from "../catalog";
 import { useTestFile } from "./fileview/useTestFile";
 import { runTarget } from "./fileview/FileBar";
 import { FileNotice } from "./fileview/notices";
@@ -49,7 +50,7 @@ const refuseEdit = async () => null;
  * right (FileSide), the dialogs (FileViewDialogs).
  */
 export function FileView(props: FileViewProps) {
-  const { path, active, epoch, onSummary, onPalette, onDirty, onRegister, onRun } = props;
+  const { path, active, onSummary, onPalette, onDirty, onRegister, onRun } = props;
   const files = props.files ?? noFiles;
   const traits = useMemo(() => fileTraits(path, files), [path, files]);
   const { fileKind, isAction, blockPlugin, readOnly, graphKind, isGraph, isDoc, isTest, isTrigger, editsText, isConnection, isForm, hasCanvas } = traits;
@@ -76,14 +77,14 @@ export function FileView(props: FileViewProps) {
     [files, projectOnError, path],
   );
 
-  const file = useDocument(path, epoch, onDirty, onRegister);
+  const file = useDocument(path, onDirty, onRegister);
   const { state, doc, docRef, setText, doUndo, doRedo, save, setEditError, flushTyping } = file;
   const test = useTestFile({ path, isTest, save, reload: () => file.load(true), setEditError });
-  const plugin = usePluginFile({ path, isPlugin: traits.isPlugin, block: blockPlugin, epoch, etag: doc?.etag, onReloadExplorer: props.onReloadExplorer, setEditError });
+  const plugin = usePluginFile({ path, isPlugin: traits.isPlugin, block: blockPlugin, etag: doc?.etag, setEditError });
   const { pluginInfo } = plugin;
   const typeName = actionTypeOf(path, blockPlugin, pluginInfo?.namespace);
 
-  const catalogVersion = useCatalogVersion();
+  const catalogVersion = useReloads("catalog");
   const { validation, checking } = useValidation(editsText && !isDoc, path, doc?.text, catalogVersion);
   const graph = useMemo(() => graphOf(validation), [validation]);
   // The panel below also lists the secrets a run needs and that have no value (E32c2).
@@ -93,7 +94,7 @@ export function FileView(props: FileViewProps) {
     [validation, secretProblems],
   );
   // A composite action can show a call from a run with the data of its steps (mockup E44a, state inner).
-  const call = useCallView({ request: isAction ? props.showCall : null, graph, epoch, selection, setSelection, setBottomTab });
+  const call = useCallView({ request: isAction ? props.showCall : null, graph, selection, setSelection, setBottomTab });
   const inner = !!call.view;
   useShowStep(props.showStep, graph, setSelection);
   // The properties are shown or hidden for all files (mockup E30).
@@ -145,7 +146,6 @@ export function FileView(props: FileViewProps) {
 
   const runs = useFileRun({
     path,
-    epoch,
     active,
     graph,
     graphKind,
@@ -210,7 +210,7 @@ export function FileView(props: FileViewProps) {
 
   if (!active) return null;
 
-  if (state.status === "error") return <FileNotice path={path} code={state.code} message={state.message} onReloadExplorer={props.onReloadExplorer} />;
+  if (state.status === "error") return <FileNotice path={path} code={state.code} message={state.message} />;
 
   const showInLog = (actionId: string) => {
     setBottomTab("log");

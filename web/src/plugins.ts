@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
 import { blockFile, blockKindOf, blockName, blocksOf, folderOf } from "./files";
+import { useLoad } from "./load";
 import { request } from "./request";
 
 /** The approval of a plugin as stored; current is false if the plugin changed since. */
@@ -82,32 +82,11 @@ export const untrustPlugin = (name: string) => request<PluginInfo>(`/plugins/${e
 export const reloadPlugin = (name: string) => request<PluginInfo>(`/plugins/${encodeURIComponent(name)}/reload`, { json: {} });
 
 /**
- * usePlugins loads the plugins of the project again whenever key changes (e.g. the
- * tree of the project) and after reload(); null while loading or when it failed. A key
- * of null loads nothing.
+ * usePlugins loads the plugins of the project; again also when key changes and with focus when the window gets the
+ * focus back. The last ones stay when that fails. A key of null loads nothing.
  */
-export function usePlugins(key: unknown): { info: PluginsInfo | null; error: string | null; reload: () => void } {
-  const [info, setInfo] = useState<PluginsInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [seq, setSeq] = useState(0);
-  useEffect(() => {
-    if (key === null) return; // not needed (e.g. not a plugin file)
-    let live = true;
-    fetchPlugins().then(
-      (v) => {
-        if (!live) return;
-        setInfo(v);
-        setError(null);
-      },
-      (e: Error) => live && setError(e.message),
-    );
-    return () => {
-      live = false;
-    };
-  }, [key, seq]);
-  const reload = useCallback(() => setSeq((s) => s + 1), []);
-  return { info, error, reload };
-}
+export const usePlugins = (key: string | null = "", focus = false) =>
+  useLoad(key, fetchPlugins, { on: ["server", "tree"], focus, keep: { overKeys: true, overErrors: true } });
 
 /** Text of a number of bytes, e.g. 6.2 MB. */
 export function formatBytes(n: number): string {

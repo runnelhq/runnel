@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLoad, useReloads } from "../load";
 import { APIError } from "../request";
 import { fetchRun, timeOf } from "../runs";
 import { deleteStateValue, fetchState, fetchStateValue, filterState, saveStateValue, stateId, type StateValue } from "../state";
@@ -26,11 +27,12 @@ const updatedLabel = (iso: string) => `${new Date(iso).toLocaleDateString("en-GB
 
 /**
  * The values that workflows keep between runs (mockup S104c2): a list by environment and key, and a panel to change
- * or delete one. tick changes when a run starts or ends; a change by "runnel state" shows when the window gets the
+ * or delete one. The list follows runs that start or end; a change by "runnel state" shows when the window gets the
  * focus again.
  */
-export function StateView(props: { active: boolean; tick: number; switcher: ReactNode; onShowRun: (id: string) => void; onSummary: (text: string | null) => void }) {
-  const { active, tick, onSummary } = props;
+export function StateView(props: { active: boolean; switcher: ReactNode; onShowRun: (id: string) => void; onSummary: (text: string | null) => void }) {
+  const { active, onSummary } = props;
+  const changes = useReloads("server", "runs");
   const [values, setValues] = useState<StateValue[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [environment, setEnvironment] = useState<string | null>(null);
@@ -38,6 +40,7 @@ export function StateView(props: { active: boolean; tick: number; switcher: Reac
   const [selected, setSelected] = useState<{ environment: string; key: string } | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
 
+  // Not with useLoad: saving and deleting wait for the new list, which stays while another tab is active.
   const asked = useRef(0);
   const reload = useCallback(async () => {
     const n = ++asked.current;
@@ -56,7 +59,7 @@ export function StateView(props: { active: boolean; tick: number; switcher: Reac
     const again = () => void reload();
     window.addEventListener("focus", again);
     return () => window.removeEventListener("focus", again);
-  }, [active, tick, reload]);
+  }, [active, changes, reload]);
 
   const count = values?.length;
   useEffect(() => {
@@ -301,21 +304,13 @@ function Details(props: {
 
 /** The whole text of a value, which the list may have shortened; null while it loads. */
 function useFullText(value: StateValue, onError: (message: string) => void): string | null {
-  const [loaded, setLoaded] = useState<StateValue | null>(null);
   const { environment, key, rev, truncated } = value;
+  const { data, error } = useLoad(truncated ? `${stateId(value)}/${rev}` : null, () => fetchStateValue({ environment, key }));
   useEffect(() => {
-    if (!truncated) return;
-    let live = true;
-    fetchStateValue({ environment, key }).then(
-      (v) => live && setLoaded(v),
-      (err: unknown) => live && onError(err instanceof Error ? err.message : String(err)),
-    );
-    return () => {
-      live = false;
-    };
-  }, [environment, key, rev, truncated, onError]);
+    if (error) onError(error.message);
+  }, [error, onError]);
   if (!truncated) return value.text;
-  return loaded?.rev === rev ? loaded.text : null;
+  return data?.rev === rev ? data.text : null;
 }
 
 function NoValues() {

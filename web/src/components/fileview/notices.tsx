@@ -1,3 +1,4 @@
+import { reload } from "../../load";
 import type { GraphKind, Validation } from "../../workflow";
 import { CodeIcon, FileIcon, LockIcon, ReloadIcon } from "../Icons";
 import { Button, TextButton } from "../ui/Button";
@@ -34,7 +35,7 @@ export function NotAGraph(props: { path: string; kind: GraphKind; validation: Va
  * Why a file is not shown: it no longer exists (404), it is binary (415: by its extension
  * or its content, R8) or it could not be loaded.
  */
-export function FileNotice(props: { path: string; code?: number; message: string; onReloadExplorer: () => void }) {
+export function FileNotice(props: { path: string; code?: number; message: string }) {
   const { path } = props;
   if (props.code === 415) {
     return (
@@ -65,7 +66,7 @@ export function FileNotice(props: { path: string; code?: number; message: string
             ? "no longer exists. It may have been renamed or deleted outside the editor."
             : `could not be loaded: ${props.message}`}
         </p>
-        <Button icon={<ReloadIcon width={14} height={14} />} onClick={props.onReloadExplorer}>
+        <Button icon={<ReloadIcon width={14} height={14} />} onClick={() => reload("tree")}>
           Reload explorer
         </Button>
       </div>

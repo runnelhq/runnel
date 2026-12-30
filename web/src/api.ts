@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { reload, shared } from "./load";
 import { apiBase, request } from "./request";
 
 export interface ProjectInfo {
@@ -43,32 +44,29 @@ export const fetchProjectStatus = () => request<ProjectStatus>("/project");
 export const createProject = async (name: string, force: boolean): Promise<string[]> =>
   (await request<{ created?: string[] }>("/project", { json: { name, force } })).created ?? [];
 
-export const fetchVersion = () => request<VersionInfo>("/version");
+export const fetchVersion = shared(() => request<VersionInfo>("/version"), "server");
 
 export type Connection = "connecting" | "connected" | "disconnected";
 
 /**
  * useConnection follows the server's event stream (server-sent events, ADR 0016).
  * The browser reconnects by itself; the state shows whether the server is reachable.
- * epoch increases on every (re)connect, so that data can be reloaded.
+ * Every (re)connect reloads the source "server"; runs that start or end the source "runs", at most every half second.
  */
-export function useConnection(): { state: Connection; epoch: number; runsTick: number } {
+export function useConnection(): Connection {
   const [state, setState] = useState<Connection>("connecting");
-  const [epoch, setEpoch] = useState(0);
-  // runsTick changes when runs start or end (the list of runs, S26e1), at most every half second.
-  const [runsTick, setRunsTick] = useState(0);
   useEffect(() => {
     const es = new EventSource(apiBase + "/events");
     es.onopen = () => {
       setState("connected");
-      setEpoch((e) => e + 1);
+      reload("server");
     };
     es.onerror = () => setState("disconnected");
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
       timer ??= setTimeout(() => {
         timer = undefined;
-        setRunsTick((t) => t + 1);
+        reload("runs");
       }, 500);
     };
     for (const kind of ["run.started", "run.finished", "reset"]) es.addEventListener(kind, tick);
@@ -77,5 +75,5 @@ export function useConnection(): { state: Connection; epoch: number; runsTick: n
       clearTimeout(timer);
     };
   }, []);
-  return { state, epoch, runsTick };
+  return state;
 }

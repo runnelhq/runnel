@@ -40,7 +40,6 @@ export function Explorer(props: {
   error: string | null;
   selected: string | null;
   onOpen: (path: string) => void;
-  onReload: () => void;
   changes?: ExplorerChanges;
   /** Shows a file: opens its folders and scrolls its row into view ("Reveal in explorer", E21). */
   reveal?: { path: string; seq: number } | null;
@@ -54,7 +53,7 @@ export function Explorer(props: {
   const { changes } = props;
   const folders = useFolders(props.tree?.name);
   const { all, connectionTypes, connectionIcons, plugins, triggersOff } = useTreeInfo(props.tree);
-  const actions = useFileActions({ create: props.create, onReload: props.onReload, changes, folders, all });
+  const actions = useFileActions({ create: props.create, changes, folders, all });
   const { menu, setMenu, openMenu, editing, setEditing, typed, problem, setProblem, exists, submit, startCreate, startRename } = actions;
   const { drag, dragHandlers } = useDrag({ changes, exists, hasUnsaved: actions.hasUnsaved, setProblem, startMove: actions.startMove });
 
@@ -103,7 +102,6 @@ export function Explorer(props: {
         search={props.search}
         onNew={changes ? (e) => openMenu(e, null) : undefined}
         onCollapse={() => folders.collapseAll((props.tree?.children ?? []).filter((e) => e.type === "dir").map((e) => e.path))}
-        onReload={props.onReload}
       />
       {props.error && (
         <p role="alert" className="mx-2 mt-0 mb-1 flex gap-2 rounded-sm bg-danger-soft px-2 py-1 text-2xs text-status-failed">
@@ -180,7 +178,7 @@ export function Explorer(props: {
           }}
         />
       )}
-      <ExplorerDialogs actions={actions} drag={drag} all={all} onReload={props.onReload} changes={changes} />
+      <ExplorerDialogs actions={actions} drag={drag} all={all} changes={changes} />
     </section>
   );
 }

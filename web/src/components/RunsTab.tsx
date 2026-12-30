@@ -45,7 +45,6 @@ export function RunsTab(props: Omit<ComponentProps<typeof RunsView>, "switcher">
         <div className={view === "state" ? "flex min-h-0 min-w-0 flex-1" : "hidden"}>
           <StateView
             active={active && view === "state"}
-            tick={props.tick}
             switcher={switcher}
             onSummary={props.onSummary}
             onShowRun={(id) => {

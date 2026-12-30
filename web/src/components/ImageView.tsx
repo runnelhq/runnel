@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import { fetchBlob, kindLabel } from "../files";
+import { useLoad } from "../load";
 import { formatBytes } from "../plugins";
 import { FileBar } from "./fileview/FileBar";
 import { FileNotice } from "./fileview/notices";
 import { APIError } from "../request";
-
-type State =
-  | { status: "loading" }
-  | { status: "loaded"; url: string; size: number }
-  | { status: "error"; code?: number; message: string };
 
 /**
  * Shows an image of the project (R8): loaded through the file API as a blob, centered and
@@ -20,39 +16,27 @@ export function ImageView(props: {
   /** Absolute path of the project, for "Copy path". */
   projectDir: string | null;
   active: boolean;
-  epoch: number;
   onSummary: (summary: string | null) => void;
   /** No run, palette or reference for an image: cleared while its tab is active. */
   onRun: (run: null) => void;
   onPalette: (target: null) => void;
   onReference: (target: null) => void;
-  onReloadExplorer: () => void;
 }) {
-  const { path, active, epoch, onSummary, onRun, onPalette, onReference } = props;
-  const [state, setState] = useState<State>({ status: "loading" });
+  const { path, active, onSummary, onRun, onPalette, onReference } = props;
+  const { data: blob, error } = useLoad(path, () => fetchBlob(path), { on: ["server"] });
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    setUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [blob]);
+  // The blob the browser could not show.
+  const [broken, setBroken] = useState<Blob | null>(null);
   const [dims, setDims] = useState<{ width: number; height: number } | null>(null);
 
-  // Again after a reconnect: the file may have changed in the meantime.
-  useEffect(() => {
-    let cancelled = false;
-    let url: string | null = null;
-    fetchBlob(path).then(
-      (blob) => {
-        if (cancelled) return;
-        url = URL.createObjectURL(blob);
-        setState({ status: "loaded", url, size: blob.size });
-      },
-      (err: unknown) =>
-        !cancelled &&
-        setState({ status: "error", code: err instanceof APIError ? err.status : undefined, message: err instanceof Error ? err.message : String(err) }),
-    );
-    return () => {
-      cancelled = true;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [path, epoch]);
-
-  const info = state.status === "loaded" && dims ? `${dims.width} × ${dims.height} px · ${formatBytes(state.size)}` : null;
+  const invalid = !!blob && broken === blob;
+  const info = blob && !invalid && dims ? `${dims.width} × ${dims.height} px · ${formatBytes(blob.size)}` : null;
   useEffect(() => {
     if (active) onSummary(info && `${kindLabel.image} · ${info}`);
   }, [active, info, onSummary]);
@@ -65,21 +49,22 @@ export function ImageView(props: {
   }, [active, onRun, onPalette, onReference]);
 
   if (!active) return null;
-  if (state.status === "error") return <FileNotice path={path} code={state.code} message={state.message} onReloadExplorer={props.onReloadExplorer} />;
+  if (error) return <FileNotice path={path} code={error instanceof APIError ? error.status : undefined} message={error.message} />;
+  if (invalid) return <FileNotice path={path} message="it is not a valid image" />;
 
   const name = path.slice(path.lastIndexOf("/") + 1);
   return (
     <>
       <FileBar path={path} projectDir={props.projectDir} editsText={false} readOnly="This file can be changed in your image editor" validation={null} checking={false} />
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden p-6">
-        {state.status === "loaded" && (
+        {blob && url && (
           <img
-            src={state.url}
+            src={url}
             alt={name}
             data-testid="image"
             className="min-h-0 max-w-full object-contain"
             onLoad={(e) => setDims({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
-            onError={() => setState({ status: "error", message: "it is not a valid image" })}
+            onError={() => setBroken(blob)}
           />
         )}
         <span className="shrink-0 text-xs text-muted-foreground" data-testid="image-info">

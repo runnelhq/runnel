@@ -1,4 +1,5 @@
 import type { MouseEvent as ReactMouseEvent } from "react";
+import { reload } from "../../load";
 import { keyHint } from "../../shortcuts";
 import { CollapseAllIcon, GotoFileIcon, PlusIcon, ReloadIcon, SearchIcon } from "../Icons";
 import { IconButton } from "../ui/Button";
@@ -9,9 +10,8 @@ export function ExplorerHeader(props: {
   /** Opens the menu "New"; none: the project cannot be changed here. */
   onNew?: (e: ReactMouseEvent) => void;
   onCollapse: () => void;
-  onReload: () => void;
 }) {
-  const { search, onNew, onCollapse, onReload } = props;
+  const { search, onNew, onCollapse } = props;
   return (
     <div className="flex h-9 items-center justify-between pr-2 pl-4">
       <span className="label-caps">Explorer</span>
@@ -62,7 +62,7 @@ export function ExplorerHeader(props: {
           onMuted
           label="Reload explorer"
           tooltip="Reload"
-          onClick={onReload}
+          onClick={() => reload("tree")}
         >
           <ReloadIcon width={15} height={15} />
         </IconButton>

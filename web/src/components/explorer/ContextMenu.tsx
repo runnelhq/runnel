@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { newKinds, projectFile, type Entry, type NewKind } from "../../files";
+import { useLoad } from "../../load";
 import { fetchTemplates } from "../../templates";
 import { CompositeIcon, ConnectionIcon, CopyIcon, FolderIcon, KindIcon, MoveIcon, PencilIcon, PipelineIcon, PlayIcon, ProjectIcon, TemplateIcon, TrashIcon, WorkflowIcon } from "../Icons";
 import { Menu, MenuItem, MenuLine } from "../Menu";
@@ -39,18 +40,8 @@ export function ContextMenu(props: {
   }, []);
   const entry = menu.entry;
   // How many templates the catalog offers: shown once loaded, left out when it is off or not reachable.
-  const [templates, setTemplates] = useState<number | null>(null);
-  useEffect(() => {
-    if (entry) return;
-    let current = true;
-    fetchTemplates().then(
-      (l) => current && !l.off && !l.problem && setTemplates(l.templates.length),
-      () => undefined,
-    );
-    return () => {
-      current = false;
-    };
-  }, [entry]);
+  const list = useLoad(entry ? null : "", () => fetchTemplates()).data;
+  const templates = list && !list.off && !list.problem ? list.templates.length : null;
   const item = (label: string, icon: React.ReactNode, onClick: () => void, opts: { hint?: string; danger?: boolean; disabled?: boolean } = {}) => (
     <MenuItem key={label} label={label} icon={icon} onClick={onClick} {...opts} />
   );

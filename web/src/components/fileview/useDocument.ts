@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { fetchFile, saveFile } from "../../files";
+import { useReloads } from "../../load";
 import { validate, type Validation } from "../../workflow";
 import { applyWaiting } from "../properties/types";
 import { checkWithRetries, createDocument, docOf, emptyView, isDirty } from "./document";
@@ -7,11 +8,10 @@ import type { FileHandle } from "./types";
 
 /**
  * The text of a file (E6a, E9) for its view; what happens to it is in document.ts. Loads it at the start
- * and again after a reconnect (epoch) – unless there are unsaved changes, which are kept.
+ * and again after a reconnect – unless there are unsaved changes, which are kept.
  */
 export function useDocument(
   path: string,
-  epoch: number,
   onDirty: (path: string, dirty: boolean) => void,
   onRegister: (path: string, handle: FileHandle | null) => void,
 ) {
@@ -20,10 +20,11 @@ export function useDocument(
   const doc = docOf(view);
   const dirty = isDirty(view);
 
+  const server = useReloads("server");
   useEffect(() => {
     if (isDirty(file.view())) return;
     return file.load();
-  }, [file, epoch]);
+  }, [file, server]);
 
   useEffect(() => onDirty(path, dirty), [path, dirty, onDirty]);
 

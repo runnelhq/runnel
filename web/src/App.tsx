@@ -41,11 +41,9 @@ import { TabContents } from "./app/TabContents";
 // openFirst is the file to open at the start instead of the README.md (a new project, R10).
 export function App(props: { openFirst?: string }) {
   const [theme, setTheme] = useTheme();
-  const { state, epoch, runsTick } = useConnection();
-  // The list of runs (S26e1) follows runs that start and end; after a reconnect it loads again.
-  const runsKey = epoch * 1_000_000 + runsTick;
-  const running = useRunningCount(runsKey);
-  const { project, projectLoaded, version, tree, treeError, varsKey, loadTree, onSaved } = useProject(epoch);
+  const state = useConnection();
+  const running = useRunningCount();
+  const { project, projectLoaded, version, tree, treeError, onSaved } = useProject();
   const [dragging, setDragging] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [paletteTarget, setPaletteTarget] = useState<PaletteTarget | null>(null);
@@ -53,9 +51,9 @@ export function App(props: { openFirst?: string }) {
   // workflows and pipelines, the reference for project.yaml, environments and triggers.
   const [reference, setReference] = useState<ReferenceTarget | null>(null);
   const [request, setRequest] = useState<{ path: string; seq: number; action: ReferenceAction } | null>(null);
-  const variables = useVariables(varsKey);
+  const variables = useVariables();
   // Missing values of secrets: ⚠ with their number at project.yaml (mockup S39f).
-  const secretsInfo = useSecrets(`${epoch}:${varsKey}`);
+  const secretsInfo = useSecrets();
   const secretsMissing = missingSecrets(secretsInfo);
   // "Set secret…" in the problems of a file (E32c2) opens the dialog of the secret field.
   const secretActions = useSecretActions(secretsInfo);
@@ -76,7 +74,7 @@ export function App(props: { openFirst?: string }) {
   const [createRequest, setCreateRequest] = useState<{ what: "template" | "workflow" | "pipeline"; seq: number } | null>(null);
   const requestCreate = (what: "template" | "workflow" | "pipeline") => setCreateRequest((r) => ({ what, seq: (r?.seq ?? 0) + 1 }));
   const [run, setRun] = useState<RunView | null>(null);
-  const triggers = useTriggers(`${epoch}:${varsKey}`);
+  const triggers = useTriggers();
   // The secrets without a value per open file, for its tab "Problems" (E32c2).
   const triggerTargets = useTriggerTargets(secretsInfo);
   // A run of the history to open on the canvas, and a filter for the list of runs (S26e2).
@@ -213,7 +211,6 @@ export function App(props: { openFirst?: string }) {
               error={treeError}
               selected={onRuns ? null : active}
               onOpen={open}
-              onReload={loadTree}
               search={{ quickOpen, searchOpen: search.open, onQuickOpen: () => setQuickOpen((o) => !o), onSearch: () => (search.open ? search.close() : search.show()) }}
               reveal={reveal}
               create={createRequest}
@@ -285,8 +282,6 @@ export function App(props: { openFirst?: string }) {
               <TabContents
                 tabs={tabs}
                 active={active}
-                epoch={epoch}
-                runsKey={runsKey}
                 runFiles={runFiles}
                 triggers={triggers?.triggers ?? []}
                 project={project}
@@ -316,7 +311,6 @@ export function App(props: { openFirst?: string }) {
                 onRun={setRun}
                 onPalette={setPaletteTarget}
                 onReference={setReference}
-                onReloadExplorer={loadTree}
                 onDirty={onDirty}
                 onRegister={onRegister}
                 onView={onView}

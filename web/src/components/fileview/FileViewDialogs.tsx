@@ -1,4 +1,4 @@
-import { refreshCatalog } from "../../catalog";
+import { reload } from "../../load";
 import { loadRunSettings, saveRunSettings } from "../../run";
 import { AcceptDialog } from "../AcceptDialog";
 import { DetectFieldsDialog } from "../DetectFieldsDialog";
@@ -124,8 +124,7 @@ function Extract({ fv }: { fv: FileViewParts }) {
       onSaved={(res, step) => {
         setExtracting(null);
         fv.file.load(true);
-        props.onReloadExplorer();
-        refreshCatalog();
+        reload("tree", "catalog");
         setSelection({ actions: [], links: [] });
         fv.setToast({
           text: `Created ${res.file} and put ${step} in place of ${extracting.length} ${extracting.length === 1 ? "action" : "actions"}`,

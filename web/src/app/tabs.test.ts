@@ -16,23 +16,19 @@ describe("nextActive", () => {
 });
 
 describe("reloadAfterSave", () => {
-  const parts = (path: string, changed = true) =>
-    Object.entries(reloadAfterSave(path, changed))
-      .filter(([, on]) => on)
-      .map(([k]) => k);
   it("loads what shows a saved file again", () => {
-    expect(parts("project.yaml")).toEqual(["project"]);
-    expect(parts("environments/dev.environment.yaml")).toEqual(["project"]);
-    expect(parts("connections/erp.connection.yaml")).toEqual(["tree"]);
-    expect(parts("triggers/nightly.trigger.yaml")).toEqual(["vars"]);
-    expect(parts("plugins/x/x.plugin.yaml")).toEqual(["tree"]);
-    expect(parts("actions/archive.action.yaml")).toEqual(["tree", "catalog"]);
-    expect(parts("workflows/a.workflow.yaml")).toEqual(["vars"]);
+    expect(reloadAfterSave("project.yaml", true)).toEqual(["saved", "project"]);
+    expect(reloadAfterSave("environments/dev.environment.yaml", true)).toEqual(["saved", "project"]);
+    expect(reloadAfterSave("connections/erp.connection.yaml", true)).toEqual(["saved", "tree"]);
+    expect(reloadAfterSave("triggers/nightly.trigger.yaml", true)).toEqual(["saved"]);
+    expect(reloadAfterSave("plugins/x/x.plugin.yaml", true)).toEqual(["saved", "tree"]);
+    expect(reloadAfterSave("actions/archive.action.yaml", true)).toEqual(["saved", "tree", "catalog"]);
+    expect(reloadAfterSave("workflows/a.workflow.yaml", true)).toEqual(["saved"]);
   });
   it("loads neither tree nor catalog for a file only opened", () => {
-    expect(parts("actions/archive.action.yaml", false)).toEqual(["vars"]);
-    expect(parts("connections/erp.connection.yaml", false)).toEqual(["vars"]);
-    expect(parts("project.yaml", false)).toEqual(["project"]);
+    expect(reloadAfterSave("actions/archive.action.yaml", false)).toEqual(["saved"]);
+    expect(reloadAfterSave("connections/erp.connection.yaml", false)).toEqual(["saved"]);
+    expect(reloadAfterSave("project.yaml", false)).toEqual(["saved", "project"]);
   });
 });
 

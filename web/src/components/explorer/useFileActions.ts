@@ -18,6 +18,7 @@ import {
   type NewKind,
   type Reference,
 } from "../../files";
+import { reload } from "../../load";
 import type { CreatedTemplate } from "../../templates";
 import type { ExplorerChanges } from "../Explorer";
 import { parentOf, type Editing, type Folders, type Menu, type Moving } from "./tree";
@@ -29,12 +30,11 @@ import { parentOf, type Editing, type Folders, type Menu, type Moving } from "./
 export function useFileActions(p: {
   /** "New from template…", "New workflow" or "New pipeline" of an empty project (E32c2); seq changes with every request. */
   create?: { what: "template" | "workflow" | "pipeline"; seq: number } | null;
-  onReload: () => void;
   changes?: ExplorerChanges;
   folders: Folders;
   all: Entry[];
 }) {
-  const { create, onReload, changes, folders, all } = p;
+  const { create, changes, folders, all } = p;
   const [menu, setMenu] = useState<Menu | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   // The name typed for a new file, kept when its row moves (see NameRow).
@@ -94,7 +94,7 @@ export function useFileActions(p: {
         setEditing(null);
         // the new entry is visible: its folder and the folders above it open
         for (let d = editing.dir; d; d = parentOf(d)) folders.setOpen(d, true);
-        onReload();
+        reload("tree");
         if (editing.create !== "folder") changes.onCreated(path);
         return null;
       }
@@ -138,7 +138,7 @@ export function useFileActions(p: {
     const res = created.result;
     setFromTemplate(false);
     for (const f of res.files) for (let d = parentOf(f); d; d = parentOf(d)) folders.setOpen(d, true);
-    onReload();
+    reload("tree");
     if (res.variables.length > 0) changes?.onChanged([projectFile]);
     if (res.main) changes?.onCreated(res.main);
     changes?.onTemplate?.(created);
@@ -149,7 +149,7 @@ export function useFileActions(p: {
     if (!changes) return;
     try {
       await createFile(projectFile, projectTemplate(changes.projectDir));
-      onReload();
+      reload("tree");
       changes.onCreated(projectFile);
     } catch (err) {
       setProblem(err instanceof Error ? err.message : String(err));
@@ -188,7 +188,7 @@ export function useFileActions(p: {
       // the moved entry stays visible: the folders it moved into open
       for (let d = parentOf(to); d; d = parentOf(d)) folders.setOpen(d, true);
       refocus.current = to;
-      onReload();
+      reload("tree");
       changes.onRenamed(from, to);
       if (res.updated.length > 0) changes.onChanged(res.updated);
       if (res.notUpdated.length > 0) {
@@ -218,7 +218,7 @@ export function useFileActions(p: {
       if (entry.type === "dir") await deleteFolder(entry.path);
       else await deleteFile(entry.path);
       setDeleting(null);
-      onReload();
+      reload("tree");
       changes.onDeleted(entry.path);
     } catch (err) {
       setDeleting(null);

@@ -147,7 +147,7 @@ function ResultBanner(props: { result: TestResult }) {
 
 /** "Test connection" with the environment beside it, like Run (mockup S39b). */
 export function TestButton(props: { name: string; type: string; onResult: (r: TestResult | null) => void }) {
-  const vars = useVariables(props.name);
+  const vars = useVariables();
   const t = useConnectionTypes().get(props.type);
   const envs = vars?.environments ?? [];
   const [env, setEnv] = useState("");

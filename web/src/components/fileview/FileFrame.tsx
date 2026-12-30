@@ -78,7 +78,6 @@ export function FileBottom({ fv }: { fv: FileViewParts }) {
           onOpenRuns={() => props.onRunsOf?.(path)}
           testTarget={!isAction && graphKind ? { kind: graphKind, name: blockName(path) } : null}
           onOpenFile={(p) => props.onOpenFile?.(p)}
-          onReloadExplorer={props.onReloadExplorer}
           problems={fv.bottomProblems}
           tab={fv.bottomTab}
           onTab={fv.setBottomTab}

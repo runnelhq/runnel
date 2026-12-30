@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { CallView } from "../../calls";
 import { deriveLinks, type LinkResults } from "../../links";
+import { useLoad } from "../../load";
 import type { RunView } from "../../run";
 import type { ActionStatus, RunStatus } from "../../runtypes";
 import { fetchSteps, type CallRef, type StepSummary } from "../../stepdata";
@@ -24,12 +25,11 @@ export interface CallChoice {
 export function useCallView(opts: {
   request: (CallView & { seq: number }) | null | undefined;
   graph: Workflow | undefined;
-  epoch: number;
   selection: Selection;
   setSelection: Setter<Selection>;
   setBottomTab: Setter<BottomTab | null>;
 }) {
-  const { request, graph, epoch, selection, setSelection, setBottomTab } = opts;
+  const { request, graph, selection, setSelection, setBottomTab } = opts;
   const [view, setView] = useState<CallView | null>(null);
   const seq = request?.seq;
   // Only a new request (a new seq) shows its call.
@@ -44,36 +44,14 @@ export function useCallView(opts: {
   const last = view?.chain.at(-1);
 
   // The step of the call one level up: its executions and entries for the picker, its status for the bar.
-  const [outer, setOuter] = useState<{ key: string; step: StepSummary | null } | null>(null);
-  const parentKey = view ? `${view.runId}|${JSON.stringify(view.chain.slice(0, -1))}|${last?.action}` : "";
-  useEffect(() => {
-    if (!view || !last) return setOuter(null);
-    let live = true;
-    fetchSteps(view.runId, view.chain.slice(0, -1)).then(
-      (s) => live && setOuter({ key: parentKey, step: s?.find((x) => x.actionId === last.action) ?? null }),
-      () => live && setOuter({ key: parentKey, step: null }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [view, last, parentKey, epoch]);
+  const parentKey = view ? `${view.runId}|${JSON.stringify(view.chain.slice(0, -1))}|${last?.action}` : null;
+  const loadOuter = async (): Promise<StepSummary | null> => (await fetchSteps(view!.runId, view!.chain.slice(0, -1)))?.find((x) => x.actionId === last?.action) ?? null;
+  const outerStep = useLoad(last ? parentKey : null, loadOuter, { on: ["server"] }).data;
 
-  // The steps inside the call.
-  const [steps, setSteps] = useState<(StepsState & { key: string }) | null>(null);
-  useEffect(() => {
-    if (!view) return setSteps(null);
-    let live = true;
-    fetchSteps(view.runId, view.chain).then(
-      (s) => live && setSteps({ key, runId: view.runId, steps: s, links: null }),
-      () => live && setSteps({ key, runId: view.runId, steps: null, links: null }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [view, key, epoch]);
-  const current = steps?.key === key ? steps : null;
+  // The steps inside the call; without data when they cannot be loaded.
+  const loadSteps = async (): Promise<StepsState> => ({ runId: view!.runId, steps: await fetchSteps(view!.runId, view!.chain).catch(() => null), links: null });
+  const current = useLoad(view && key, loadSteps, { on: ["server"] }).data;
 
-  const outerStep = outer?.key === parentKey ? outer.step : null;
   const choices = useMemo<CallChoice[]>(() => {
     if (!outerStep) return last ? [{ run: last.run, entry: last.entry }] : [];
     const out: CallChoice[] = [];

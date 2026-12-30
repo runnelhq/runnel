@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { categoryColor, type Schema } from "../catalog";
 import { useReference, type ExprContext } from "../expressions";
 import { blocksOf, environmentOptions, folderHint } from "../files";
 import { useForm, useFormChange, useTriggers, type FieldChange, type RunEdit, type TriggerData, type TriggersInfo } from "../forms";
+import { useLoad } from "../load";
 import { useSchema, useVariables } from "../reference";
 import { graphOf, validate, type Action, type Parameter, type Problem } from "../workflow";
 import { CopyIcon, PauseIcon, TriggerIcon, TriggerTypeIcon } from "./Icons";
@@ -81,7 +82,7 @@ export function TriggerForm(props: {
 }) {
   const { path, text, onError } = props;
   // The triggers of the server: the state of this one, the chains of after triggers (S74d).
-  const triggers = useTriggers(props.saved);
+  const triggers = useTriggers();
   const form = useForm(path, text);
   const data = form === undefined ? undefined : (form?.trigger ?? null);
   // The fields a new type removed, with the text before it for Undo.
@@ -502,7 +503,7 @@ function TargetSection(props: {
   onOpenFile?: (path: string) => void;
 }) {
   const { data } = props;
-  const vars = useVariables(null);
+  const vars = useVariables();
   // The trigger names a workflow or pipeline (ADR 0032); its file comes from the files of the project.
   const kind = data.workflow ? "workflow" : data.pipeline ? "pipeline" : null;
   const name = data.workflow || data.pipeline || "";
@@ -630,18 +631,6 @@ function TargetSection(props: {
 
 /** The parameters the saved target declares (from /validate); null while loading. */
 function useTargetParameters(target: string): Parameter[] | null {
-  const [params, setParams] = useState<Parameter[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    setParams(null);
-    if (!target) return setParams([]);
-    validate(target).then(
-      (v) => live && setParams(graphOf(v)?.parameters ?? []),
-      () => live && setParams([]),
-    );
-    return () => {
-      live = false;
-    };
-  }, [target]);
-  return params;
+  const { data, done } = useLoad(target, async () => (target ? (graphOf(await validate(target))?.parameters ?? []) : []));
+  return done ? (data ?? []) : null;
 }

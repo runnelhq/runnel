@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { blockFile } from "./files";
+import { shared, useLoad } from "./load";
 import { request } from "./request";
 
 /** A JSON Schema as generated from a configuration struct (ADR 0014); only what the editor needs. */
@@ -174,53 +174,21 @@ export const paletteMime = "application/x-runnel-action";
 export type CatalogKind = "workflow" | "pipeline";
 type Catalogs = Record<CatalogKind, Map<string, Descriptor>> & { connection: Map<string, ConnectionType> };
 
-let cache: Promise<Catalogs> | null = null;
 // The catalog last loaded, for what only needs a type (isComposite, compositeFile).
 let loaded: Catalogs | null = null;
 
-function load(): Promise<Catalogs> {
-  cache ??= request<{ actions?: Descriptor[]; transforms?: Descriptor[]; connectionTypes?: ConnectionType[] }>("/catalog")
-    .then((c) => {
-      loaded = {
-        workflow: new Map((c.actions ?? []).map((d) => [d.type, d])),
-        pipeline: new Map((c.transforms ?? []).map((d) => [d.type, d])),
-        connection: new Map((c.connectionTypes ?? []).map((d) => [d.type, d])),
-      };
-      return loaded;
-    })
-    .catch((err: unknown) => {
-      cache = null; // retry on the next use
-      throw err;
-    });
-  return cache;
-}
+// The catalog changes with the plugins and composite actions of the project: reload("catalog").
+const load = shared(async () => {
+  const c = await request<{ actions?: Descriptor[]; transforms?: Descriptor[]; connectionTypes?: ConnectionType[] }>("/catalog");
+  loaded = {
+    workflow: new Map((c.actions ?? []).map((d) => [d.type, d])),
+    pipeline: new Map((c.transforms ?? []).map((d) => [d.type, d])),
+    connection: new Map((c.connectionTypes ?? []).map((d) => [d.type, d])),
+  };
+  return loaded;
+}, "catalog");
 
 const none = new Map<string, Descriptor>();
-
-// The catalog changes with the plugins of the project (trusted, untrusted, updated): then
-// it is loaded again and every user of it is told (S52, test of the first release).
-const listeners = new Set<() => void>();
-let version = 0;
-
-/** Loads the catalog again, e.g. after a plugin was trusted; open files are checked again. */
-export function refreshCatalog() {
-  cache = null;
-  version++;
-  for (const l of listeners) l();
-}
-
-/** A number that changes whenever the catalog is loaded again (refreshCatalog). */
-export function useCatalogVersion(): number {
-  const [v, setV] = useState(version);
-  useEffect(() => {
-    const update = () => setV(version);
-    listeners.add(update);
-    return () => {
-      listeners.delete(update);
-    };
-  }, []);
-  return v;
-}
 
 /**
  * useCatalog returns the descriptors by type (empty until loaded): of the actions for a
@@ -237,18 +205,4 @@ export function useConnectionTypes(): Map<string, ConnectionType> {
   return useCatalogs()?.connection ?? noConnections;
 }
 
-function useCatalogs(): Catalogs | null {
-  const [catalogs, setCatalogs] = useState<Catalogs | null>(null);
-  const v = useCatalogVersion();
-  useEffect(() => {
-    let live = true;
-    load().then(
-      (c) => live && setCatalogs(c),
-      () => live && setCatalogs(null),
-    );
-    return () => {
-      live = false;
-    };
-  }, [v]);
-  return catalogs;
-}
+const useCatalogs = (): Catalogs | null => useLoad("", load, { on: ["catalog"] }).data;
