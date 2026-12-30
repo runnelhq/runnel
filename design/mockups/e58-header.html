@@ -1,0 +1,120 @@
+<!doctype html>
+<!--
+  Mockup E58 – A calmer header (#1046): replaces the header of E4, E29 and E30.
+
+  Before, seven symbols in three styles stood side by side: with a frame and text (Runs, State), without
+  either (shortcuts, layout) and as a group with symbol and text (theme). Now places have a symbol and a
+  text, switches only a symbol, and everything rare is in one menu. The project looks like an open file:
+  its symbol from the explorer, the name and "Copy path".
+
+  - header: a workflow is open, two runs are running.
+  - menu: the menu "More" with maximize, keyboard shortcuts and theme.
+  - runs: the tab "Runs" is open, its button is pressed; panel below and properties belong to the canvas.
+  - path: the pointer on the name shows the folder of the project.
+  Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                     (default light)
+    state = header | menu | runs | path      (default header)
+    controls = 0                             hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Header – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; font: 400 var(--rn-text-sm)/1.5 var(--rn-font-sans); color: var(--foreground); background: var(--background); -webkit-font-smoothing: antialiased; }
+  svg.i { flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  svg .fill { fill: currentColor; opacity: .3; stroke: none; }
+  #mock { display: flex; gap: 14px; align-items: center; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--muted); font-size: var(--rn-text-xs); }
+  #mock a { color: var(--primary); }
+  .header { position: relative; display: flex; flex: none; align-items: center; gap: 16px; height: 48px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--background); }
+  .logo { display: flex; align-items: center; gap: 8px; } .logo .icon { height: 20px; } .logo .word { height: 15px; }
+  .sep { width: 1px; height: 24px; background: var(--border); }
+  .grow { flex: 1; }
+  .caps { font-size: var(--rn-text-2xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); }
+  .project { position: relative; display: flex; align-items: center; gap: 8px; } .project > svg { color: var(--muted-foreground); } .project b { font-weight: 600; } .project .copy { margin-left: 4px; }
+  .copy { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); }
+  .tip { position: absolute; z-index: 1; top: 36px; left: 0; padding: 4px 8px; border-radius: var(--rn-radius-sm); background: var(--foreground); color: var(--background); font: 400 var(--rn-text-2xs)/1.5 var(--rn-font-mono); white-space: nowrap; }
+  .set { display: flex; align-items: center; gap: 2px; }
+  .ib { display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--rn-radius-md); color: var(--muted-foreground); }
+  .ib.on { color: var(--foreground); }
+  .quiet { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: var(--rn-radius-md); color: var(--muted-foreground); font-weight: 500; }
+  .off { opacity: .4; }
+  .open { background: var(--accent); color: var(--accent-foreground); }
+  .count { display: inline-grid; place-items: center; min-width: 18px; height: 16px; padding: 0 6px; border-radius: var(--rn-radius-full); background: var(--info-soft, var(--accent)); color: var(--primary); font-size: var(--rn-text-2xs); font-weight: 600; }
+  .menu { position: absolute; z-index: 1; top: 44px; right: 12px; width: 272px; padding: 4px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--popover); color: var(--popover-foreground); box-shadow: var(--rn-shadow-lg); }
+  .menu .item { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: var(--rn-radius-sm); }
+  .menu .item.hover { background: var(--accent); color: var(--accent-foreground); }
+  .menu .check { width: 14px; display: grid; } .menu .keys { margin-left: auto; font: 400 var(--rn-text-2xs)/1 var(--rn-font-mono); color: var(--muted-foreground); }
+  .menu .title { padding: 8px 8px 4px; } .menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
+  .work { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px 1fr 260px; } .work.wide { grid-template-columns: 240px 1fr; }
+  .side { padding: 10px 8px; border-right: 1px solid var(--border); } .side .caps { padding: 0 8px; } .props { padding: 10px 16px; border-left: 1px solid var(--border); }
+  .props p { margin: 8px 0; color: var(--muted-foreground); font-size: var(--rn-text-xs); }
+  .file { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); } .file svg { color: var(--muted-foreground); } .file.in { padding-left: 28px; } .file.on { background: var(--accent); color: var(--accent-foreground); }
+  .mid { display: flex; flex-direction: column; min-width: 0; }
+  .tabs { display: flex; height: 36px; border-bottom: 1px solid var(--border); background: var(--muted); } .tab { display: flex; align-items: center; gap: 8px; padding: 0 16px; border-top: 2px solid var(--primary); border-right: 1px solid var(--border); background: var(--background); font-size: var(--rn-text-xs); } .tab.other { border-top-color: transparent; background: none; color: var(--muted-foreground); }
+  .bar { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); font: 500 var(--rn-text-xs)/1 var(--rn-font-mono); }
+  .canvas { flex: 1; background-color: var(--canvas); background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px); background-size: 16px 16px; }
+  .list { font-size: var(--rn-text-xs); } .list div { display: grid; grid-template-columns: 1fr 120px 90px; align-items: center; height: 34px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<div id="mock"><b>Mockup E58</b>
+  <a data-state="header">header</a><a data-state="menu">menu</a><a data-state="runs">runs</a><a data-state="path">path</a>
+  <span style="flex:1"></span><a data-theme="light">light</a><a data-theme="dark">dark</a></div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = ["header", "menu", "runs", "path"].includes(params.get("state")) ? params.get("state") : "header";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.querySelectorAll("a[data-theme]").forEach((a) => (a.href = `?theme=${a.dataset.theme}&state=${state}`));
+    document.querySelectorAll("a[data-state]").forEach((a) => (a.href = `?theme=${theme}&state=${a.dataset.state}`));
+  }
+  const icon = (d, s = 16) => `<svg class="i" viewBox="0 0 24 24" width="${s}" height="${s}">${d}</svg>`;
+  const I = {
+    runs: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+    state: '<path d="M7 3h10v18l-5-4-5 4z"/>',
+    left: '<rect class="fill" x="3" y="4" width="6" height="16" rx="2"/><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+    bottom: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/>',
+    right: '<rect class="fill" x="15" y="4" width="6" height="16" rx="2"/><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
+    project: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    flow: '<circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6h4v12h4"/>',
+    more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.6"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  };
+  const logo = `<span class="logo"><img class="icon" src="../logo/runnel-icon.svg" alt=""><img class="word" src="../logo/runnel-wordmark${theme === "dark" ? "-inverse" : ""}.svg" alt="Runnel"></span><span class="sep"></span>`;
+  const count = '<span class="count">2</span>';
+  const runs = state === "runs";
+  // on: the panel is shown; off: it belongs to the canvas and is not possible here.
+  const ib = (d, on, off) => `<span class="ib${on ? " on" : ""}${off ? " off" : ""}">${icon(d, 18)}</span>`;
+  const copy = `<span class="copy">${icon(I.copy, 14)}</span>`;
+  const item = (label, keys = "", checked = false, hover = false) =>
+    `<div class="item${hover ? " hover" : ""}"><span class="check">${checked ? icon(I.check, 14) : ""}</span>${label}<span class="keys">${keys}</span></div>`;
+  const themes = '<div class="title caps">Theme</div>' + item("System", "", theme === "light") + item("Light") + item("Dark", "", theme === "dark");
+  const right = runs ? I.right.replace(/<rect class="fill"[^>]*>/, "") : I.right;
+  const header = `<header class="header">${logo}<span class="project">${icon(I.project)}<b>shop</b>${copy}${state === "path" ? '<span class="tip">D:\\runnel\\shop</span>' : ""}</span><span class="grow"></span>
+    <span class="set"><span class="quiet${runs ? " open" : ""}">${icon(I.runs)}Runs${count}</span><span class="quiet">${icon(I.state)}State</span></span><span class="sep"></span>
+    <span class="set">${ib(I.left, 1)}${ib(I.bottom, 0, runs)}${ib(right, !runs, runs)}</span><span class="sep"></span><span class="ib${state === "menu" ? " open" : ""}" style="margin-left:-6px">${icon(I.more, 18)}</span>
+    ${state === "menu" ? `<div class="menu">${item("Maximize canvas", "Ctrl+Shift+Enter", false, true)}${item("Keyboard shortcuts", "?")}<hr>${themes}</div>` : ""}</header>`;
+  const file = (d, name, cls = "") => `<div class="file ${cls}">${icon(d, 14)}${name}</div>`;
+  const side = `<div class="side"><span class="caps">Explorer</span><div style="height:6px"></div>${file(I.folder, "workflows")}${file(I.flow, "load-orders.workflow.yaml", runs ? "in" : "in on")}${file(I.project, "project.yaml")}</div>`;
+  const tab = (d, name, on) => `<span class="tab${on ? "" : " other"}">${icon(d, 14)}${name}</span>`;
+  const tabs = `<div class="tabs">${tab(I.flow, "load-orders.workflow.yaml", !runs)}${runs ? tab(I.runs, "Runs", true) : ""}</div>`;
+  const work = runs
+    ? `<div class="work wide">${side}<div class="mid">${tabs}<div class="list"><div><span>load-orders</span><span>Running</span><span>0:12</span></div><div><span>sync-prices</span><span>Running</span><span>0:03</span></div></div></div></div>`
+    : `<div class="work">${side}<div class="mid">${tabs}<div class="bar">load-orders.workflow.yaml${copy}</div><div class="canvas"></div></div><div class="props"><span class="caps">Properties</span><p>Select an action on the canvas</p></div></div>`;
+  document.body.insertAdjacentHTML("beforeend", header + work);
+</script>
+</body>
+</html>
