@@ -19,6 +19,9 @@ func Start(string) error { return ErrNotSupported }
 // Stop stops the service and waits up to wait until it has stopped.
 func Stop(string, time.Duration, func(string)) error { return ErrNotSupported }
 
+// List describes the services that run Runnel; only on Windows.
+func List() ([]Info, error) { return nil, ErrNotSupported }
+
 // CheckRights reports whether the program may change services; only on Windows.
 func CheckRights() error { return ErrNotSupported }
 

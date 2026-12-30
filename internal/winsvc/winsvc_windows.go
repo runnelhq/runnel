@@ -456,6 +456,11 @@ func openToRead(name string) (*mgr.Service, error) {
 		return nil, explain(err, "")
 	}
 	defer func() { _ = windows.CloseServiceHandle(m) }()
+	return openWith(m, name)
+}
+
+// openWith opens the service to read it, with an open service manager.
+func openWith(m windows.Handle, name string) (*mgr.Service, error) {
 	n, err := windows.UTF16PtrFromString(name)
 	if err != nil {
 		return nil, err
@@ -474,6 +479,44 @@ func Status(name string) (Info, error) {
 		return Info{}, err
 	}
 	defer func() { _ = s.Close() }()
+	return describe(s)
+}
+
+// List describes the services that run Runnel, by name; it needs no administrator
+// rights. A service that cannot be read is left out: it belongs to another program or
+// was removed meanwhile.
+func List() ([]Info, error) {
+	h, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT|windows.SC_MANAGER_ENUMERATE_SERVICE)
+	if err != nil {
+		return nil, explain(err, "")
+	}
+	m := &mgr.Mgr{Handle: h}
+	defer func() { _ = m.Disconnect() }()
+	names, err := m.ListServices()
+	if err != nil {
+		return nil, explain(err, "")
+	}
+	var list []Info
+	for _, name := range names {
+		if CheckName(name) != nil {
+			continue // not a name "runnel service install" accepts
+		}
+		s, err := openWith(h, name)
+		if err != nil {
+			continue
+		}
+		info, err := describe(s)
+		_ = s.Close()
+		if err == nil && info.IsRunnel() {
+			list = append(list, info)
+		}
+	}
+	slices.SortFunc(list, func(a, b Info) int { return strings.Compare(a.Name, b.Name) })
+	return list, nil
+}
+
+func describe(s *mgr.Service) (Info, error) {
+	name := s.Name
 	st, err := s.Query()
 	if err != nil {
 		return Info{}, explain(err, name)

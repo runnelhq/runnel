@@ -10,6 +10,7 @@ import { FormSection } from "./FormSection";
 import { Field, TextInput } from "./properties/controls";
 import { OnErrorField } from "./properties/FileProperties";
 import { JoinSymbol, joinModes } from "../join";
+import { ServicesSection } from "./Services";
 import { SecretsBadges, SecretsOverview, SecretsReadOnly } from "./SecretsOverview";
 import { validNames } from "../rules";
 import { Button, IconButton } from "./ui/Button";
@@ -161,6 +162,8 @@ export function SettingsForm(props: {
         )}
 
         {!env && <HistorySection data={data} problems={props.problems} onChange={change} onError={onError} />}
+
+        {!env && <ServicesSection />}
       </div>
     </div>
   );

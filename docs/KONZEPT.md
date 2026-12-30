@@ -1847,6 +1847,10 @@ Sortieren/Gruppieren großer Datenmengen: externes Sortieren mit temporären Dat
     Dienstkontos ändern und starten ([Bedrohungsmodell](BEDROHUNGSMODELL.md), B1). Bearbeitet wird mit
     `runnel serve --no-triggers --port 7310` unter dem eigenen Konto; der Dienst übernimmt geänderte Dateien ohne
     Neustart. `--editor` schaltet den Editor im Dienst ein (nur auf Rechnern ohne weitere Benutzer).
+  - **Im Editor** (seit 1.2, S161): Die Statusleiste zeigt, ob ein Dienst das Projekt ausführt und ob er läuft, mit
+    Konto, Port, Log und dem Befehl zum Starten oder Stoppen. Sie warnt, wenn niemand die Trigger startet oder Dienst
+    und Editor sie doppelt starten. `project.yaml` nennt ohne Dienst die Befehle zum Einrichten. Ausführen muss man sie
+    selbst in einer Konsole „als Administrator“: Der Editor hat keine Anmeldung und bekommt diese Rechte nicht.
   - **Environment** (seit S84, [ADR 0031](adr/0031-environment-des-servers.md)): `--environment test` bzw. `prod`
     sagt dem Dienst, welches Environment er ist. Läufe ohne Environment (auch Trigger ohne `environment:`) nutzen es,
     Trigger eines anderen Environments sind geladen, aber nicht aktiv. So läuft ein Projekt aus Git auf Test- und

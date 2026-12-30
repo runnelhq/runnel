@@ -194,7 +194,7 @@ Die Editor-API hat keine Anmeldung, und jeder auf dem Rechner könnte darüber W
 ändern und starten. Zum Bearbeiten startet man unter dem eigenen Konto `runnel serve --no-triggers --port 7310 D:\flows`:
 Der Editor zeigt die Trigger, startet aber keine, denn das tut der Dienst; Änderungen übernimmt der Dienst ohne
 Neustart. Läufe von Hand aus diesem Editor laufen mit den eigenen Rechten und dem eigenen Secret-Store und stehen in der
-eigenen Run-Historie. Den Editor im Dienst selbst schaltet `runnel service install --editor` ein – nur auf Rechnern,
+eigenen Run-Historie. Die Statusleiste zeigt, ob der Dienst des Projekts läuft, mit dem Befehl zum Starten oder Stoppen. Den Editor im Dienst selbst schaltet `runnel service install --editor` ein – nur auf Rechnern,
 an denen niemand sonst angemeldet ist.
 
 Läuft dasselbe Projekt auf mehreren Rechnern, sagt `--environment` dem Dienst, welches Environment er ist, z. B.
