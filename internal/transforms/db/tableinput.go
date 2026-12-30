@@ -34,8 +34,10 @@ var tableInputDefinition = transform.Definition{
 type tableInput struct {
 	Connection string            `json:"connection" doc:"Connection of the database (the name of a file <name>.connection.yaml)" schema:"required,connection=sqlite|sqlserver|postgres|mysql,example=app-db"`
 	SQL        string            `json:"sql" doc:"The query; values as @name with the value under params, never written into the query" schema:"required,format=runnel-sql,example=SELECT * FROM customers"`
-	Params     map[string]string `json:"params" doc:"Values of the parameters @name of the query; may use ${…}"`
+	Params     map[string]string `json:"params" doc:"Values of the parameters @name of the query; may use ${…}; null is the NULL of the database"`
 	Timeout    string            `json:"timeout" doc:"Longest time the query may take, reading all rows included" schema:"format=runnel-duration,default=5m"`
+
+	params map[string]any // Params with nil for null in the file, the NULL of the database
 }
 
 func newTableInput(with map[string]any) (transform.Transform, error) {
@@ -46,7 +48,16 @@ func newTableInput(with map[string]any) (transform.Transform, error) {
 	if _, err := sqldb.Timeout(t.Timeout); err != nil {
 		return nil, err
 	}
-	if _, err := sqldb.Args(t.SQL, t.Params); err != nil {
+	given, _ := with["params"].(map[string]any)
+	t.params = make(map[string]any, len(t.Params))
+	for name, text := range t.Params {
+		if v, ok := given[name]; ok && v == nil {
+			t.params[name] = nil
+			continue
+		}
+		t.params[name] = text
+	}
+	if _, err := sqldb.Args(t.SQL, t.params); err != nil {
 		return nil, err
 	}
 	return t, nil
@@ -70,7 +81,7 @@ func (t *tableInput) Process(ctx context.Context, _ <-chan transform.Batch, out 
 	if err != nil {
 		return err
 	}
-	stmt, args, err := sqldb.Statement(conn, t.SQL, t.Params)
+	stmt, args, err := sqldb.Statement(conn, t.SQL, t.params)
 	if err != nil {
 		return err
 	}

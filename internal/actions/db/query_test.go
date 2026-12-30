@@ -101,6 +101,12 @@ func TestQueryParamTypes(t *testing.T) {
 			t.Errorf("%s with %T %v: %v, %v", tt.where, tt.value, tt.value, out["value"], err)
 		}
 	}
+	// null is the NULL of the database, an empty text stays one.
+	for v, want := range map[any]string{nil: "null", "": "text"} {
+		if out, _, err := query(t, file, map[string]any{"sql": "SELECT typeof(@v)", "params": map[string]any{"v": v}}); err != nil || out["value"] != want {
+			t.Errorf("%#v: %v, %v, want %s", v, out["value"], err, want)
+		}
+	}
 	// A large number stays exact.
 	if out, _, err := query(t, file, map[string]any{"sql": "SELECT @v", "params": map[string]any{"v": int64(9007199254740993)}}); err != nil || out["value"] != int64(9007199254740993) {
 		t.Errorf("%#v %v", out["value"], err)

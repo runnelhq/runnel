@@ -1520,3 +1520,14 @@ Ordner zur Gegenstelle für `transfer.*`: Der Workflow bleibt gleich, nur die Co
 - **Erlaubt in jedem Environment**, ohne Warnung. Tests von Workflows (ADR 0033) behandeln `transfer.*` mit `local` wie
   jede andere Connection als Wirkung nach außen.
 - **Nicht nachgebildet:** Anmeldung, Rechte, Abbrüche und die Eigenheiten der Server. Das steht in der Hilfe des Typs.
+
+## Nachtrag 2026-12-30: `null` in `params`
+
+Ein leerer Wert (`null`) in `params` von `db.query`, `db.execute` und `db.table-input` ist das `NULL` der Datenbank.
+Bisher kam er als leerer Text an, obwohl dieselben Bausteine `NULL` beim Lesen als `null` liefern; ein gelesener Wert
+änderte sich also beim Zurückschreiben. `null` entsteht z. B. aus `{{ results.kunde.output.first.ort }}`, aus einem nicht
+übergebenen Feld einer zusammengesetzten Action oder aus `ort: null` in der Datei.
+
+- Ein leerer Text (`""`) bleibt ein leerer Text, ebenso eine leere Variable `${…}`. Wer für `null` weiter einen leeren
+  Text will, schreibt `{{ results.kunde.output.first.ort ?? '' }}`.
+- Wie in SQL üblich trifft `ort = @ort` mit `NULL` keine Zeile; dafür ist `ort IS NULL` da.

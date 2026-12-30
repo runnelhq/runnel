@@ -117,6 +117,20 @@ func TestTableInput(t *testing.T) {
 	}
 }
 
+// null in params is the NULL of the database, an empty text stays one.
+func TestTableInputNull(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "null.db")
+	recs, err := read(context.Background(), t, file, map[string]any{"sql": "SELECT typeof(@a) AS a, typeof(@b) AS b", "params": map[string]any{"a": nil, "b": ""}})
+	if err != nil || len(recs) != 1 {
+		t.Fatal(recs, err)
+	}
+	a, _ := recs[0].Get("a")
+	b, _ := recs[0].Get("b")
+	if a != "null" || b != "text" {
+		t.Errorf("a: %v, b: %v", a, b)
+	}
+}
+
 func TestTableInputErrors(t *testing.T) {
 	file := testDB(t, orders)
 	for _, tt := range []struct {
