@@ -1,6 +1,6 @@
-import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
+import { useContext, useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
 import { locate, type ExprContext } from "../../expressions";
-import type { TryField } from "../../tryit";
+import { TryContext, type TryField } from "../../tryit";
 import type { Problem } from "../../workflow";
 import { ExpressionDialog, ExpressionInput } from "../lazy";
 import { Field } from "./controls";
@@ -19,6 +19,8 @@ export function ExpressionField(props: {
   value: string;
   placeholder?: string;
   multiline?: boolean;
+  /** Passed as written, e.g. SQL: no variables and expressions, also not in the larger editor. */
+  literal?: boolean;
   ctx: ExprContext;
   /** Id of the action or the link, shown in the larger editor. */
   owner?: string;
@@ -33,7 +35,8 @@ export function ExpressionField(props: {
   autoFocus?: boolean;
   onCommit: (value: string) => void;
 }) {
-  const { value, ctx, problems } = props;
+  const { value, ctx, problems, literal } = props;
+  const trySource = useContext(TryContext);
   // The larger editor (roadmap S35b) with the text of the field when it was opened.
   const [expanded, setExpanded] = useState<string | null>(null);
   // Only a new request opens it, with the text of that moment.
@@ -72,6 +75,7 @@ export function ExpressionField(props: {
             value={value}
             placeholder={props.placeholder}
             multiline={props.multiline}
+            literal={literal}
             problems={marks}
             ctx={ctx}
             testId={props.testId}
@@ -81,21 +85,24 @@ export function ExpressionField(props: {
           />
           {props.below}
           {expanded !== null && (
-            <ExpressionDialog
-              label={props.label}
-              fieldKey={props.fieldKey}
-              owner={props.owner}
-              field={props.field}
-              value={expanded}
-              multiline={props.multiline ?? false}
-              problems={expanded === value ? marks : []}
-              ctx={ctx}
-              onCancel={() => setExpanded(null)}
-              onApply={(v) => {
-                setExpanded(null);
-                if (v !== value) props.onCommit(v);
-              }}
-            />
+            <TryContext.Provider value={literal ? null : trySource}>
+              <ExpressionDialog
+                label={props.label}
+                fieldKey={props.fieldKey}
+                owner={props.owner}
+                field={props.field}
+                value={expanded}
+                multiline={props.multiline ?? false}
+                literal={literal}
+                problems={expanded === value ? marks : []}
+                ctx={ctx}
+                onCancel={() => setExpanded(null)}
+                onApply={(v) => {
+                  setExpanded(null);
+                  if (v !== value) props.onCommit(v);
+                }}
+              />
+            </TryContext.Provider>
           )}
         </>
       )}

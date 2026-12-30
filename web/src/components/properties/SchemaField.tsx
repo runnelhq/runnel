@@ -166,7 +166,9 @@ export function SchemaField(props: {
     );
   }
   if (kind === "text") {
-    // Text fields take ${…} variables and {{ … }} expressions (roadmap S35a).
+    // Text fields take ${…} variables and {{ … }} expressions (roadmap S35a); SQL and scripts
+    // are passed as written, their values come from params (ADR 0022, 0023).
+    const literal = s.format === "runnel-sql" || s.format === "runnel-script";
     const text = value === undefined || value === null ? "" : String(value);
     const TextInput = s.format === "runnel-state-key" ? StateKeyField : ExpressionField;
     return (
@@ -178,7 +180,8 @@ export function SchemaField(props: {
         problems={props.problems}
         value={text}
         placeholder={placeholder}
-        multiline={s.format === "runnel-text" || s.format === "runnel-sql" || s.format === "runnel-script"}
+        multiline={s.format === "runnel-text" || literal}
+        literal={literal}
         ctx={props.ctx}
         owner={props.owner}
         field={{ action: props.owner, key }}

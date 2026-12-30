@@ -169,6 +169,22 @@ actions:
 			`action "mail": field "attachments": fixed path "/etc/passwd" leaves the project folder`,
 			`action "const": field "path": path "{{ 'C:/temp' }}/x" starts with an expression that uses no value of with: or of an inner step`,
 		}},
+		{"literal", `with:
+  value: {}
+actions:
+  - { id: start, type: core.start }
+  - { id: sql, type: db.query, with: { connection: shop, sql: "SELECT '{{ with.value }}'" } }
+  - { id: ok, type: db.execute, with: { connection: shop, sql: "DELETE FROM t WHERE a = @a", params: { a: "{{ with.value }}" } } }
+  - { id: run, type: shell.run, with: { program: "{{ with.value }}", args: ["{{ with.value }}"] } }
+  - { id: ps, type: shell.powershell, with: { script: "echo {{ with.value }}" } }
+  - { id: js, type: core.script, with: { script: "return '{{ x }}'" } }
+  - { id: file, type: core.script, with: { file: "scripts/{{ with.value }}.js" } }
+`, []string{
+			`:8:63: the statement must not contain ${…} or {{ … }}: write @name and give the value under params`,
+			`:10:50: the program must not contain {{ … }}: pass values as args`,
+			`:11:55: the script must not contain ${…} or {{ … }}`,
+			`action "file": field "file": the code file of a composite action of a plugin must be fixed`,
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

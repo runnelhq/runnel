@@ -97,6 +97,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **SQL, Programme und Skripte in zusammengesetzten Actions:** Ein `{{ … }}` in `sql`, im `program` von `shell.run` oder
+  in einem PowerShell-Skript meldete Runnel dort nicht und übergab es wörtlich, so dass eine Abfrage still ein falsches
+  Ergebnis liefern konnte. Jetzt ist es wie in Workflows ein Fehler; Werte gehören in `params` bzw. `args`.
+- **SQL- und PowerShell-Felder im Editor** schlagen keine Ausdrücke mehr vor, die dort nicht erlaubt sind.
 - **`db.query` und `db.execute`, Zahlen in `params`:** Eine Zahl oder `true`/`false` aus einem Ausdruck, z. B.
   `id: "{{ results.orders.output.value }}"`, führte zum Fehler `expected text, got number`. Solche Werte und Zahlen ohne
   Anführungszeichen in der Datei sind jetzt erlaubt; Texte werden wie bisher übergeben. Betroffen ist v1.1.0.

@@ -102,13 +102,15 @@ export function ExpressionDialog(props: {
   field?: TryField;
   value: string;
   multiline: boolean;
+  /** Passed as written, e.g. SQL: only the text, without reference and "Try it" (its caller gives no TryContext). */
+  literal?: boolean;
   problems: Located[];
   ctx: ExprContext;
   onApply: (value: string) => void;
   onCancel: () => void;
 }) {
+  const literal = props.literal ?? false;
   const [text, setText] = useState(props.value);
-  const [query, setQuery] = useState("");
   const view = useRef<EditorView | null>(null);
   const textRef = useRef(text);
   textRef.current = text;
@@ -117,11 +119,6 @@ export function ExpressionDialog(props: {
 
   const trial = useTrial(props.field, props.fieldKey, text);
   const tryOpen = !!trial?.open;
-  const groups = useMemo(() => reference(props.ctx), [props.ctx]);
-  const q = query.trim().toLowerCase();
-  const shown = groups
-    .map(([g, entries]) => [g, q ? entries.filter((e) => (e.name + " " + e.description).toLowerCase().includes(q)) : entries] as const)
-    .filter(([, entries]) => entries.length > 0);
 
   /** Inserts a name, function or path at the cursor, with {{ }} around it outside of an expression. */
   const insert = (code: string) => {
@@ -203,12 +200,14 @@ export function ExpressionDialog(props: {
       }
     >
       <div className="flex items-center gap-2.5 border-b border-border px-5 py-3.5">
-        <span
-          className="grid h-6 min-w-6 place-items-center rounded-full border-[1.5px] border-current bg-card px-1 text-xs font-bold"
-          style={{ color: "var(--link-expression)" }}
-        >
-          ƒ
-        </span>
+        {!literal && (
+          <span
+            className="grid h-6 min-w-6 place-items-center rounded-full border-[1.5px] border-current bg-card px-1 text-xs font-bold"
+            style={{ color: "var(--link-expression)" }}
+          >
+            ƒ
+          </span>
+        )}
         <h2 id="expression-dialog-title" className="m-0 text-md font-semibold">
           {props.label}
         </h2>
@@ -218,7 +217,7 @@ export function ExpressionDialog(props: {
         </span>
         <CloseButton size="dialog" label="Close" onClick={props.onCancel} className="ml-auto" />
       </div>
-      <div className={"grid min-h-0 " + (tryOpen ? "grid-cols-[1fr_272px]" : "grid-cols-[1fr_280px]")}>
+      <div className={"grid min-h-0 " + (literal ? "grid-cols-1" : tryOpen ? "grid-cols-[1fr_272px]" : "grid-cols-[1fr_280px]")}>
         <div className={"flex min-h-0 min-w-0 flex-col px-5 py-4 " + (tryOpen ? "gap-2" : "gap-2.5")}>
           <div
             className={
@@ -232,6 +231,7 @@ export function ExpressionDialog(props: {
               value={props.value}
               invalid={tryOpen && !!trial!.result?.error && !trial!.failure}
               multiline={props.multiline}
+              literal={literal}
               problems={marks}
               ctx={props.ctx}
               large
@@ -243,58 +243,29 @@ export function ExpressionDialog(props: {
             />
           </div>
           {after !== undefined && <AfterVariables text={after} mark={trial!.afterMark} />}
-          <div className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-muted-foreground">
-            <span>
-              <Kbd>{"{{"}</Kbd> expression
-            </span>
-            <span>
-              <Kbd>{"${"}</Kbd> variable
-            </span>
-            <span>
-              <Kbd>Ctrl</Kbd>+<Kbd>Space</Kbd> suggestions
-            </span>
-            <span>Click an entry on the right{tryOpen && trial.source === "run" && trial.context?.data ? " or a value of the test data" : ""} to insert it</span>
-          </div>
+          {!literal && (
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-2xs text-muted-foreground">
+              <span>
+                <Kbd>{"{{"}</Kbd> expression
+              </span>
+              <span>
+                <Kbd>{"${"}</Kbd> variable
+              </span>
+              <span>
+                <Kbd>Ctrl</Kbd>+<Kbd>Space</Kbd> suggestions
+              </span>
+              <span>Click an entry on the right{tryOpen && trial.source === "run" && trial.context?.data ? " or a value of the test data" : ""} to insert it</span>
+            </div>
+          )}
           {trial && <TryPanel trial={trial} owner={props.owner} onReplace={replace} onInsert={insert} />}
         </div>
-        <div className="flex min-h-0 flex-col border-l border-border bg-sidebar">
-          <SearchField
-            label="Search names and functions"
-            placeholder="Search names and functions"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="mx-3 mt-3 mb-2"
-          />
-          <div className="min-h-0 flex-1 overflow-auto px-2 pb-3 text-xs" role="list" aria-label="Reference">
-            {shown.length === 0 && <p className="mx-2 my-2 text-muted-foreground">Nothing matches “{query}”.</p>}
-            {shown.map(([group, entries]) => (
-              <div key={group}>
-                <h5 className="label-caps mx-2 mt-2.5 mb-1">{group}</h5>
-                {entries.map((e) => (
-                  <button
-                    key={e.name}
-                    type="button"
-                    role="listitem"
-                    aria-label={`Insert ${e.insert.replace(/[.(]$/, "")}`}
-                    // Keeps the cursor of the editor where it is.
-                    onMouseDown={(ev) => ev.preventDefault()}
-                    onClick={() => insert(e.insert)}
-                    className="grid w-full cursor-pointer grid-cols-[1fr_auto] gap-x-2 rounded-sm border-0 bg-transparent px-2 py-1 text-left text-foreground hover:bg-sidebar-accent"
-                  >
-                    <span className="font-mono">{e.name}</span>
-                    <span className="font-mono text-2xs text-muted-foreground">{e.type}</span>
-                    <small className="col-span-2 text-2xs text-muted-foreground">{e.description}</small>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
+        {!literal && <Reference ctx={props.ctx} onInsert={insert} />}
       </div>
       <div className="flex items-center gap-2 border-t border-border px-5 py-3">
         <span className="text-xs text-muted-foreground" data-testid="expression-dialog-status">
           {status}
-          {tryStatus && <> · {tryStatus}</>} · {keepsType(text) ? "result keeps its type" : "result is text"}
+          {tryStatus && <> · {tryStatus}</>}
+          {!literal && <> · {keepsType(text) ? "result keeps its type" : "result is text"}</>}
         </span>
         <span className="flex-1" />
         <Button onClick={props.onCancel}>Cancel</Button>
@@ -330,6 +301,52 @@ function AfterVariables(props: { text: string; mark: [number, number] | null }) 
         {to > from && <span className="rx-error">{t.slice(from, to)}</span>}
         {masked(t.slice(to))}
       </code>
+    </div>
+  );
+}
+
+/** The searchable names and functions on the right; a click inserts one. */
+function Reference(props: { ctx: ExprContext; onInsert: (code: string) => void }) {
+  const [query, setQuery] = useState("");
+  const groups = useMemo(() => reference(props.ctx), [props.ctx]);
+  const q = query.trim().toLowerCase();
+  const shown = groups
+    .map(([g, entries]) => [g, q ? entries.filter((e) => (e.name + " " + e.description).toLowerCase().includes(q)) : entries] as const)
+    .filter(([, entries]) => entries.length > 0);
+
+  return (
+    <div className="flex min-h-0 flex-col border-l border-border bg-sidebar">
+      <SearchField
+        label="Search names and functions"
+        placeholder="Search names and functions"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        className="mx-3 mt-3 mb-2"
+      />
+      <div className="min-h-0 flex-1 overflow-auto px-2 pb-3 text-xs" role="list" aria-label="Reference">
+        {shown.length === 0 && <p className="mx-2 my-2 text-muted-foreground">Nothing matches “{query}”.</p>}
+        {shown.map(([group, entries]) => (
+          <div key={group}>
+            <h5 className="label-caps mx-2 mt-2.5 mb-1">{group}</h5>
+            {entries.map((e) => (
+              <button
+                key={e.name}
+                type="button"
+                role="listitem"
+                aria-label={`Insert ${e.insert.replace(/[.(]$/, "")}`}
+                // Keeps the cursor of the editor where it is.
+                onMouseDown={(ev) => ev.preventDefault()}
+                onClick={() => props.onInsert(e.insert)}
+                className="grid w-full cursor-pointer grid-cols-[1fr_auto] gap-x-2 rounded-sm border-0 bg-transparent px-2 py-1 text-left text-foreground hover:bg-sidebar-accent"
+              >
+                <span className="font-mono">{e.name}</span>
+                <span className="font-mono text-2xs text-muted-foreground">{e.type}</span>
+                <small className="col-span-2 text-2xs text-muted-foreground">{e.description}</small>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

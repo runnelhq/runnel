@@ -48,7 +48,34 @@ func check(c *model.CompositeAction, reg *action.Registry, origin Origin) model.
 	for _, n := range c.OutputNames {
 		k.noSecret(model.KeyPath("$.outputs", n)+".value", fmt.Sprintf("output %q", n), c.Outputs[n].Value)
 	}
+	k.literals()
 	return k.errs
+}
+
+// literals checks the fields that are passed as written, like in a workflow (ADR 0022,
+// 0023): SQL statements, the program of shell.run and scripts.
+func (k *checker) literals() {
+	has := func(format string) func(typ, field string) bool {
+		return func(typ, field string) bool {
+			d, ok := k.reg.Descriptor(typ)
+			if !ok || d.Schema == nil {
+				return false
+			}
+			prop, _ := d.Schema.Properties.Lookup(field)
+			return prop != nil && prop.Format == format
+		}
+	}
+	k.errs = append(k.errs, k.c.Content.CheckSQL(has(schema.FormatSQL))...)
+	k.errs = append(k.errs, k.c.Content.CheckProgram(has(schema.FormatProgram))...)
+	for _, e := range k.c.Content.CheckScript(has(schema.FormatScript)) {
+		if !k.reported(e.Path) { // the code file in a plugin
+			k.errs = append(k.errs, e)
+		}
+	}
+}
+
+func (k *checker) reported(path string) bool {
+	return slices.ContainsFunc(k.errs, func(e *model.Error) bool { return e.Path == path })
 }
 
 type checker struct {

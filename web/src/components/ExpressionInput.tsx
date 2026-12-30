@@ -256,6 +256,8 @@ export interface ExpressionInputProps {
   onExpand?: (text: string) => void;
   /** The larger editor: line numbers, focus at the end, no commit after a pause or on leaving. */
   large?: boolean;
+  /** Passed as written, e.g. SQL: variables and expressions are neither offered nor marked. */
+  literal?: boolean;
   /** Called with the text after every change. */
   onChange?: (value: string) => void;
   /** Ctrl+Enter, e.g. Apply in the larger editor (before CodeMirror's own binding). */
@@ -284,11 +286,12 @@ export function ExpressionInput(props: ExpressionInputProps) {
   const submitRef = useRef(props.onSubmit);
   submitRef.current = props.onSubmit;
   const large = props.large ?? false;
+  const literal = props.literal ?? false;
   const committed = useRef(props.value);
   const readOnly = useContext(ReadOnly);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // The editor is created again only for these three; value, problems and context follow in the effects below.
+  // The editor is created again only for these four; value, problems and context follow in the effects below.
   const initial = useEffectEvent(() => ({ value: props.value, placeholder: props.placeholder, labelId: props.labelId, viewRef: props.viewRef, autoFocus: props.autoFocus }));
   useEffect(() => {
     const init = initial();
@@ -344,10 +347,8 @@ export function ExpressionInput(props: ExpressionInputProps) {
           props.multiline ? [] : singleLine,
           large ? lineNumbersExt() : [],
           EditorView.lineWrapping,
-          autoClose,
-          highlight(ctx),
+          literal ? [] : [autoClose, highlight(ctx), contextual(ctx)],
           problemField,
-          contextual(ctx),
           init.placeholder ? placeholderExt(init.placeholder) : [],
           readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [],
           EditorView.contentAttributes.of({
@@ -394,7 +395,7 @@ export function ExpressionInput(props: ExpressionInputProps) {
       v.destroy();
       view.current = null;
     };
-  }, [props.multiline, large, readOnly]);
+  }, [props.multiline, large, literal, readOnly]);
 
   // Changes from outside (e.g. after undo or a reload) replace the text unless it is being edited.
   useEffect(() => {
