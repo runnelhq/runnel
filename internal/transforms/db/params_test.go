@@ -43,6 +43,7 @@ func checkParamTypes(t *testing.T, conn connection.Resolved, boolean string) {
 	insert := "INSERT INTO runnel_params (id, code, amount, paid) VALUES (@id, @code, @amount, @paid)"
 	run(insert, map[string]any{"id": 1, "code": 5, "amount": 5.5, "paid": true})
 	run(insert, map[string]any{"id": 2.0, "code": 0, "amount": 7, "paid": false})
+	run(insert, map[string]any{"id": 3, "code": nil, "amount": nil, "paid": nil})
 	for _, tt := range []struct {
 		where string
 		value any
@@ -54,7 +55,9 @@ func checkParamTypes(t *testing.T, conn connection.Resolved, boolean string) {
 		{"amount > @v", 5.25, 2},
 		{"amount > @v", 6, 1},
 		{"paid = @v", true, 1},
-		{"id > @v + 1", 0, 1},
+		{"id > @v + 1", 0, 2},
+		{"code IS NULL AND amount IS NULL AND paid IS NULL AND id = @v", 3, 1},
+		{"code = @v", nil, 0},
 	} {
 		q, args, err := sqldb.Statement(conn, "SELECT COUNT(*) FROM runnel_params WHERE "+tt.where, map[string]any{"v": tt.value})
 		if err != nil {

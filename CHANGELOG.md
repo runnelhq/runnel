@@ -97,6 +97,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **`null` in `params` von `db.query`, `db.execute` und `db.table-input`** kommt jetzt als `NULL` in der Datenbank an,
+  bisher als leerer Text. Ein Vergleich wie `ort = @ort` trifft damit keine Zeile mehr, wenn der Wert fehlt. Wer den
+  leeren Text braucht, schreibt `{{ … ?? '' }}`. Betroffen sind alle bisherigen Versionen.
 - **SQL, Programme und Skripte in zusammengesetzten Actions:** Ein `{{ … }}` in `sql`, im `program` von `shell.run` oder
   in einem PowerShell-Skript meldete Runnel dort nicht und übergab es wörtlich, so dass eine Abfrage still ein falsches
   Ergebnis liefern konnte. Jetzt ist es wie in Workflows ein Fehler; Werte gehören in `params` bzw. `args`.

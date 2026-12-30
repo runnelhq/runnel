@@ -88,7 +88,8 @@ func isLetter(c byte) bool {
 
 // Args returns the values of the parameters of a statement as named arguments: every
 // @name needs a value under params, and every value must be used. Texts, whole numbers,
-// other numbers and booleans arrive as string, int64, float64 and bool.
+// other numbers and booleans arrive as string, int64, float64 and bool, an empty value
+// (null) as nil, the NULL of the database.
 func Args[V any](stmt string, params map[string]V) ([]any, error) {
 	used := Placeholders(stmt)
 	var args []any
@@ -114,14 +115,12 @@ func Args[V any](stmt string, params map[string]V) ([]any, error) {
 // maxExact is the largest whole number up to which a float64 holds each one exactly.
 const maxExact = 1 << 53
 
-// paramValue returns a value of the run as string, int64, float64 or bool. A number with
+// paramValue returns a value of the run as string, int64, float64, bool or nil. A number with
 // a fraction of zero, e.g. of {{ 10 / 2 }}, is a whole number: SQLite writes 5.0 as text
 // "5.0", which is not equal to "5". Exact decimals and dates are texts.
 func paramValue(v any) (any, error) {
 	switch v := v.(type) {
-	case nil:
-		return "", nil
-	case string, bool, int64:
+	case nil, string, bool, int64:
 		return v, nil
 	case time.Duration:
 		return v.String(), nil

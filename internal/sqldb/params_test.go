@@ -58,7 +58,7 @@ func TestArgsTypes(t *testing.T) {
 		{5.5, 5.5},
 		{1e300, 1e300},
 		{true, true},
-		{nil, ""},
+		{nil, nil},
 		{decimal.RequireFromString("5.50"), "5.5"},
 		{record.DateOf(time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)), "2026-12-30"},
 		{time.Date(2026, 12, 30, 8, 0, 0, 0, time.UTC), "2026-12-30T08:00:00Z"},
