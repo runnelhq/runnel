@@ -83,7 +83,7 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   Canvas) prüfen `modalOpen()`:
   Bei offenem Dialog gehören sie ihm. `Menu` hält sich selbst im Fenster und im Canvas (`data-menu-bounds`). Symbole auf Statusfarben: `text-background`.
 - **Bedienelemente** (E55, [Mockup](../../design/mockups/e55-controls.html)) kommen aus `components/ui/`; neue Stellen
-  setzen Höhe, Rahmen und Farben nicht selbst. Der Tab „Data“ und die Dialoge, Suche, Hilfe und Startseite werden noch mit E55e umgestellt. Eigene Knöpfe und Felder bleiben: Karten zum Auswählen
+  setzen Höhe, Rahmen und Farben nicht selbst. Die Dialoge, Suche, Hilfe und Startseite werden noch mit E55e umgestellt. Eigene Knöpfe und Felder bleiben: Karten zum Auswählen
   (`role="radio"`), Zeilen einer Liste oder eines Menüs, Titel zum Aufklappen, Chips auf dem Canvas und in der Statusleiste
   sowie das Umbenennen direkt in einer Zeile oder einem Knoten.
 

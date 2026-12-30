@@ -94,7 +94,7 @@ async function editMessage(page: Page, id: string): Promise<Locator> {
 }
 
 /** A row of a tree by the path of its value. */
-const item = (tree: Locator, path: string) => tree.locator(`[role="treeitem"][title="${path}"]`);
+const item = (tree: Locator, path: string) => tree.locator(`[role="treeitem"][data-tip="${path}"]`);
 const editor = (dialog: Locator) => dialog.getByTestId("expression-dialog-editor").getByRole("textbox");
 
 /** Replaces the text of the expression as typed. */

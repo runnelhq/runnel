@@ -4,11 +4,11 @@ import type { CallRef, StepData, StepSummary } from "../stepdata";
 import type { Workflow } from "../workflow";
 import type { LinkOutcome, LinkResults } from "../links";
 import { LinkRow } from "./LinkResults";
-import { BracesIcon } from "./Icons";
 import { SkippedStep } from "./datapanel/Skipped";
 import { NoRun, NotKept, RunLink } from "./datapanel/States";
 import { StepBody } from "./datapanel/StepBody";
-import { Empty, Head } from "./datapanel/ui";
+import { Head } from "./datapanel/ui";
+import { Empty } from "./ui/Empty";
 import { useStepData } from "./datapanel/useStepData";
 
 /** The steps with data of a run; steps is null when the server keeps none for it. */
@@ -55,8 +55,8 @@ export function DataPanel(props: DataPanelProps) {
     </div>
   );
   if (!run) return box(<NoRun onRun={props.onRun} />);
-  if (run.status === "running") return box(<Empty icon={<BracesIcon width={20} height={20} />} title="The run has not ended yet">The data of each step shows here when it has ended.</Empty>);
-  if (!actionId) return box(<Empty icon={<BracesIcon width={20} height={20} />} title="No step selected">Select a step on the canvas to show its data here.</Empty>);
+  if (run.status === "running") return box(<Empty title="The run has not ended yet">The data of each step shows here when it has ended.</Empty>);
+  if (!actionId) return box(<Empty title="No step selected">Select a step on the canvas to show its data here.</Empty>);
   const type = props.workflow.actions?.find((a) => a.id === actionId)?.type ?? "";
   const act = run.actions[actionId];
   const headOf = (status: string, durationMs: number | undefined, extra?: ReactNode, d?: StepData, open?: ReactNode) => (
@@ -106,13 +106,13 @@ export function DataPanel(props: DataPanelProps) {
     return box(
       <>
         {headOf(act?.status ?? "skipped", act?.durationMs)}
-        <Empty icon={<BracesIcon width={20} height={20} />} title={steps ? "No data for this step" : "Loading…"}>
+        <Empty title={steps ? "No data for this step" : "Loading…"}>
           {steps ? "The step has no data in this run." : null}
         </Empty>
       </>,
     );
   }
-  if (!base || base.actionId !== actionId) return box(<Empty icon={<BracesIcon width={20} height={20} />} title="Loading…" />);
+  if (!base || base.actionId !== actionId) return box(<Empty title="Loading…" />);
 
   return box(
     <StepBody

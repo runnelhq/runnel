@@ -3,7 +3,9 @@ import type { RunView } from "../../run";
 import { keyPath, plural, type StepData } from "../../stepdata";
 import { ChevronIcon, CopyIcon } from "../Icons";
 import { ranges } from "./data";
-import { copy, smallButton } from "./styles";
+import { copy } from "./styles";
+import { Button, TextButton } from "../ui/Button";
+import { tip } from "../ui/Tooltip";
 import { Note, PaneHead } from "./ui";
 
 export function ErrorPane(props: { id: string; data: StepData; entry?: number; notRun: number[] }) {
@@ -11,14 +13,13 @@ export function ErrorPane(props: { id: string; data: StepData; entry?: number; n
   return (
     <>
       <PaneHead title="Error" sub={props.entry ? `entry ${props.entry}` : "of the step"}>
-        <button type="button" title="Copy the error" onClick={() => copy(props.data.error ?? "")} className={smallButton}>
-          <CopyIcon width={12} height={12} />
+        <Button icon={<CopyIcon width={12} height={12} />} tooltip="Copy the error" onClick={() => copy(props.data.error ?? "")}>
           Copy
-        </button>
+        </Button>
       </PaneHead>
       <div data-testid="data-error" className="min-h-0 flex-1 overflow-auto border-t border-border">
         <Note tone="err">
-          <b className="font-semibold break-words text-destructive">{props.data.error}</b>
+          <b className="font-semibold break-words text-status-failed">{props.data.error}</b>
           <div className="mt-1.5 text-muted-foreground">
             No output: the step failed.
             {props.notRun.length > 0 && ` ${props.notRun.length === 1 ? "Entry" : "Entries"} ${ranges(props.notRun)} did not run (continueOnEntryError is off).`}
@@ -48,17 +49,17 @@ export function StepLog(props: { lines: RunView["log"]; open: boolean; entry?: n
           <b className="font-medium text-foreground">Log of this step</b>
           {props.entry ? ` · entry ${props.entry}` : ""} · {plural(props.lines.length, "line")}
         </button>
-        <button type="button" onClick={props.onShowInLog} className="ml-auto cursor-pointer border-0 bg-transparent p-0 text-2xs text-primary underline underline-offset-2">
+        <TextButton className="ml-auto text-2xs" onClick={props.onShowInLog}>
           Show in Log
-        </button>
+        </TextButton>
       </div>
       {open && (
         <div className="max-h-33 overflow-auto">
           {props.lines.map((l, i) => (
             <div key={i} className={"grid min-h-5.5 grid-cols-[88px_44px_1fr] items-center gap-2 px-3 font-mono text-2xs whitespace-nowrap " + (l.level === "error" ? "bg-danger-soft" : "")}>
               <span className="text-muted-foreground">{l.time.slice(11, 23)}</span>
-              <span className={"font-semibold " + (l.level === "error" ? "text-destructive" : l.level === "warn" ? "text-warning" : l.level === "debug" ? "text-muted-foreground" : "")}>{l.level}</span>
-              <span title={l.message} className="truncate">
+              <span className={"font-semibold " + (l.level === "error" ? "text-status-failed" : l.level === "warn" ? "text-warning" : l.level === "debug" ? "text-muted-foreground" : "")}>{l.level}</span>
+              <span {...tip(l.message)} className="truncate">
                 {l.message}
               </span>
             </div>
