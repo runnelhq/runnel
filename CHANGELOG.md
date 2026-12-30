@@ -98,6 +98,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Ergebnis von `forEach`. Bisher kam eine interne Meldung („reflect: call of reflect.Value.Index …“).
 - **„New → Trigger“ direkt nach dem Öffnen des Editors:** War der Dateibaum noch nicht geladen, blieb als Ziel der Workflow
   `main` stehen, auch wenn es ihn nicht gibt. Jetzt ist die Auswahl gesperrt, bis der Baum da ist.
+- **Connection eines Schritts:** Solange der Editor die Connections noch lädt, steht hinter dem Namen nicht mehr kurz
+  „(not found)“.
 
 ## v1.1.0 – 2026-12-28
 

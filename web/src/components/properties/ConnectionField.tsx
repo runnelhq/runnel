@@ -139,12 +139,13 @@ export function ConnectionField(props: {
             options={[
               { value: "", label: "Not set" },
               ...fitting.map((c) => ({ value: c.name, label: c.name, hint: connectionHint(c, types.length > 1), group: "Connections" })),
+              // Until the connections are loaded, the name stands without a judgement.
               ...(value !== "" && !dynamic && !known
-                ? [{ value, label: other ? `${value} (type ${other.type} does not fit)` : `${value} (not found)`, group: "Connections" }]
+                ? [{ value, label: other ? `${value} (type ${other.type} does not fit)` : all ? `${value} (not found)` : value, group: "Connections" }]
                 : []),
               ...offered.map((v) => ({ value: v.value, label: v.value, hint: v.types.join(", "), group: "Per environment" })),
               ...(dynamic && !known ? [{ value, label: value, group: "Per environment" }] : []),
-              ...(offered.length === 0 && !dynamic ? [{ value: ":none", label: "No variable names a connection yet", group: "Per environment", disabled: true }] : []),
+              ...(scope && offered.length === 0 && !dynamic ? [{ value: ":none", label: "No variable names a connection yet", group: "Per environment", disabled: true }] : []),
               { value: textEntry, label: "Variable or expression…" },
             ]}
             onChange={(v) => {
