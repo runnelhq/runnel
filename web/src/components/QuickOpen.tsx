@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { kindOf, tabName } from "../files";
 import { count, fuzzyFiles } from "../search";
 import { keyHint } from "../shortcuts";
-import { KindIcon, SearchIcon } from "./Icons";
+import { KindIcon } from "./Icons";
+import { SearchField } from "./ui/fields";
+import { Kbd } from "./ui/Kbd";
+import { rowTip } from "./ui/Tooltip";
 
 /** Shown entries at most; the field narrows them. */
 const shownMax = 50;
@@ -77,30 +80,27 @@ export function QuickOpen(props: {
       aria-label="Go to file"
       className="absolute top-11 left-1/2 z-40 w-150 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg"
     >
-      <label className="m-0.5 mb-1 flex h-8 items-center gap-1.5 rounded-md border border-ring bg-background px-2 text-sm outline-2 outline-ring/25">
-        <SearchIcon width={14} height={14} className="shrink-0 text-muted-foreground" />
-        <input
-          autoFocus
-          aria-label="Go to file"
-          placeholder="Go to file – name or path, e.g. ordexp or work/imp"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setIndex(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") setIndex(Math.min(selected + 1, hits.length - 1));
-            else if (e.key === "ArrowUp") setIndex(Math.max(selected - 1, 0));
-            else if (e.key === "Enter") choose(hits[selected]?.path);
-            else if (e.key === "Escape") props.onClose();
-            else return;
-            e.preventDefault();
-          }}
-          className="min-w-0 flex-1 border-0 bg-transparent text-sm outline-none"
-        />
-        <kbd className="rounded-[3px] border border-border bg-background px-1 font-mono text-[10px] text-muted-foreground">{keyHint("quickOpen")}</kbd>
-      </label>
-      <div className="flex px-2 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+      <SearchField
+        autoFocus
+        label="Go to file"
+        placeholder="Go to file – name or path, e.g. ordexp or work/imp"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setIndex(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") setIndex(Math.min(selected + 1, hits.length - 1));
+          else if (e.key === "ArrowUp") setIndex(Math.max(selected - 1, 0));
+          else if (e.key === "Enter") choose(hits[selected]?.path);
+          else if (e.key === "Escape") props.onClose();
+          else return;
+          e.preventDefault();
+        }}
+        end={<Kbd>{keyHint("quickOpen")}</Kbd>}
+        className="m-0.5 mb-1"
+      />
+      <div className="label-caps flex px-2 pt-1.5 pb-0.5">
         {head}
         <span className="ml-auto font-normal tracking-normal normal-case">{info}</span>
       </div>
@@ -113,7 +113,7 @@ export function QuickOpen(props: {
               key={h.path}
               role="option"
               aria-selected={i === selected}
-              title={h.path}
+              {...rowTip(h.path)}
               onMouseEnter={() => setIndex(i)}
               onClick={() => choose(h.path)}
               className={"flex h-7.5 cursor-default items-center gap-2 rounded-sm px-2 whitespace-nowrap " + (i === selected ? "bg-accent text-accent-foreground" : "")}
@@ -122,11 +122,11 @@ export function QuickOpen(props: {
               <span className="shrink-0 font-semibold">
                 <Letters text={tabName(h.path)} hits={h.name} />
               </span>
-              <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate font-mono text-2xs text-muted-foreground">
                 <Letters text={dirOf(h.path)} hits={h.dir} />
               </span>
               {(tag || props.dirty.has(h.path)) && (
-                <span className="rounded-full border border-border px-1.5 text-[10px] text-muted-foreground">
+                <span className="rounded-full border border-border px-1.5 text-2xs text-muted-foreground">
                   {[tag, props.dirty.has(h.path) ? "●" : null].filter(Boolean).join(" ")}
                 </span>
               )}
@@ -135,12 +135,12 @@ export function QuickOpen(props: {
         })}
         {hits.length === 0 && <li className="px-2 py-1.5 text-muted-foreground">No file matches “{query.trim()}”</li>}
       </ul>
-      <div className="mt-1 flex items-center gap-2 border-t border-border px-2 pt-1.5 pb-0.5 text-[10px] text-muted-foreground">
+      <div className="mt-1 flex items-center gap-2 border-t border-border px-2 pt-1.5 pb-0.5 text-2xs text-muted-foreground">
         <span>↑↓ choose · Enter opens · Esc closes</span>
         <span className="flex-1" />
         <span>
           Search the content:{" "}
-          <kbd className="rounded-[3px] border border-border bg-background px-1 font-mono text-[10px]">{keyHint("searchProject")}</kbd>
+          <Kbd>{keyHint("searchProject")}</Kbd>
         </span>
       </div>
     </div>

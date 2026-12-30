@@ -6,6 +6,7 @@ import { ActionIcon, ChevronIcon, HelpIcon } from "./Icons";
 import { IconButton } from "./ui/Button";
 import { SearchField } from "./ui/fields";
 import { tip } from "./ui/Tooltip";
+import { Kbd } from "./ui/Kbd";
 
 /** What the palette needs to know about the open file. */
 export interface PaletteTarget {
@@ -86,7 +87,7 @@ export function Palette(props: { target: PaletteTarget | null }) {
             e.currentTarget.blur();
           }
         }}
-        end={<kbd className="rounded-sm border border-border px-1 font-mono text-2xs">/</kbd>}
+        end={<Kbd>/</Kbd>}
         className="mx-3 mb-2"
       />
       <div className="min-h-0 flex-1 overflow-auto pb-2">

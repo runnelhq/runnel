@@ -118,6 +118,13 @@ test("the search finds text in the project and jumps to a match", async ({ page 
   await field.fill("FOLDER");
   await expect(summary).toContainText(new RegExp(`^${all} matches`));
 
+  // With the keyboard: Enter and Space fold the matches of a file.
+  const found = results.getByRole("treeitem", { name: "workflows/powershell.workflow.yaml", exact: true });
+  await found.press("Enter");
+  await expect(found).toHaveAttribute("aria-expanded", "false");
+  await found.press(" ");
+  await expect(found).toHaveAttribute("aria-expanded", "true");
+
   // A click on a match opens the file in the YAML view with the match selected.
   await results.getByRole("treeitem", { name: /line \d+$/ }).nth(1).click();
   await expect(page.getByRole("tab", { name: /powershell\.workflow\.yaml/ })).toHaveAttribute("aria-selected", "true");

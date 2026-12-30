@@ -105,8 +105,8 @@ test("an environment shows the variables and adds a missing one", async ({ page 
   await expect(vars.getByRole("button", { name: "Variables" })).toHaveAttribute("aria-pressed", "true");
   const row = vars.getByTestId("variable-E2E_MISSING");
   await expect(row).toContainText("1 use");
-  await expect(row.getByTitle("used, but not set for prod")).toBeVisible();
-  await expect(vars.getByTestId("variable-TARGET").getByTitle("set in environments/prod.environment.yaml")).toHaveCount(1);
+  await expect(row.locator(`[data-tip="used, but not set for prod"]`)).toBeVisible();
+  await expect(vars.getByTestId("variable-TARGET").locator(`[data-tip="set in environments/prod.environment.yaml"]`)).toHaveCount(1);
   // The file bar warns, with the places in its tooltip.
   await expect(page.getByTestId("variable-warning")).toHaveText("⚠ 1");
   await expect(page.getByTestId("variable-warning")).toHaveAttribute("data-tip", /E2E_MISSING is used, but not set for prod \(workflows\/e2e-vars\.workflow\.yaml:9\)/);
@@ -118,9 +118,10 @@ test("an environment shows the variables and adds a missing one", async ({ page 
   await page.keyboard.type("https://api.example.com");
   await expect.poll(() => editorText(page)).toContain('  E2E_MISSING: "https://api.example.com"\n');
 
-  // A use opens its file at the line.
+  // A use opens its file at the line; the variable opens with the keyboard as well.
   await row.click();
-  await row.click();
+  await row.getByRole("button", { name: "E2E_MISSING" }).press("Enter");
+  await expect(row.getByRole("button", { name: "E2E_MISSING" })).toHaveAttribute("aria-expanded", "true");
   await vars.getByRole("button", { name: `${workflow}:9` }).click();
   await expect(page.getByRole("tab", { name: /e2e-vars\.workflow\.yaml/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("file-summary")).toContainText("Ln 9,");
