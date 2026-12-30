@@ -3,8 +3,7 @@ import { Dialog } from "../components/Dialog";
 import { PipelineIcon, TemplateIcon, WorkflowIcon } from "../components/Icons";
 import { blockKindOf } from "../files";
 import type { CreatedTemplate } from "../templates";
-
-const startButton = "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap";
+import { Button } from "../components/ui/Button";
 
 /** The message after creating a template (E32c2, mockup E32b, state created). */
 export function CreatedToast(props: { created: CreatedTemplate }) {
@@ -37,18 +36,15 @@ export function NoFile(props: { empty: boolean; onCreate: (what: "template" | "w
             Create a workflow or pipeline from scratch, or start from a template: ready-made solutions with their files, settings and a recipe.
           </p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={startButton + " border-primary bg-primary text-primary-foreground"} onClick={() => props.onCreate("template")}>
-              <TemplateIcon width={13} height={13} />
+            <Button kind="primary" icon={<TemplateIcon width={13} height={13} />} onClick={() => props.onCreate("template")}>
               New from template…
-            </button>
-            <button type="button" className={startButton + " border-input bg-background hover:bg-muted"} onClick={() => props.onCreate("workflow")}>
-              <WorkflowIcon width={13} height={13} />
+            </Button>
+            <Button icon={<WorkflowIcon width={13} height={13} />} onClick={() => props.onCreate("workflow")}>
               New workflow
-            </button>
-            <button type="button" className={startButton + " border-input bg-background hover:bg-muted"} onClick={() => props.onCreate("pipeline")}>
-              <PipelineIcon width={13} height={13} />
+            </Button>
+            <Button icon={<PipelineIcon width={13} height={13} />} onClick={() => props.onCreate("pipeline")}>
               New pipeline
-            </button>
+            </Button>
           </div>
         </div>
       </div>

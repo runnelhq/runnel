@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createTemplate, fetchTemplate, fetchTemplates, proposedName, validTemplateName, type TemplateDetail, type TemplateList, type CreatedTemplate } from "../../templates";
-import { CloudOffIcon, TemplateIcon } from "../Icons";
+import { TemplateIcon } from "../Icons";
 import { TemplatePreview } from "./TemplatePreview";
 import { TemplateSetup, type NameCheck } from "./TemplateSetup";
-import { btn, CatalogState, CreateSummary, Empty, ListLoading, OfflineBanner, primaryBtn, TemplateListPane } from "./TemplateParts";
+import { CatalogState, CreateSummary, ListLoading, OfflineBanner, State, TemplateListPane } from "./TemplateParts";
 import { shownTemplates, type Filter } from "./list";
 import { Modal } from "../Modal";
+import { Button } from "../ui/Button";
 
 /** A template being loaded, loaded, or why it cannot be. */
 type Loaded = { id: string; template?: TemplateDetail; error?: string };
@@ -120,16 +121,16 @@ export function TemplatesDialog(props: {
     );
     if (loaded?.error) {
       middle = (
-        <Empty icon={<CloudOffIcon width={20} height={20} />} title="This template cannot be loaded">
+        <State title="This template cannot be loaded">
           {loaded.error}
-        </Empty>
+        </State>
       );
     } else if (template) {
       // An invalid name is not filled in: the preview shows {name}.
       middle = <TemplatePreview key={template.id} template={template} name={validTemplateName(name) ? name : "{name}"} check={result} exists={props.exists} />;
       right = <TemplateSetup template={template} name={name} onName={setName} check={check} onEnter={() => ready && void create()} />;
     } else if (loaded) {
-      middle = <Empty icon={<TemplateIcon width={20} height={20} />} title="Loading the template…" />;
+      middle = <State title="Loading the template…" />;
     }
   }
 
@@ -154,12 +155,10 @@ export function TemplatesDialog(props: {
       <div className="flex flex-none items-center gap-2 border-t border-border px-4.5 py-3">
         {template && <CreateSummary template={template} name={name} check={check} />}
         <span className="flex-1" />
-        <button type="button" className={btn} onClick={props.onCancel}>
-          Cancel
-        </button>
-        <button type="button" className={primaryBtn} disabled={!ready} onClick={() => void create()}>
+        <Button onClick={props.onCancel}>Cancel</Button>
+        <Button kind="primary" disabled={!ready} onClick={() => void create()}>
           Create
-        </button>
+        </Button>
       </div>
     </Modal>
   );

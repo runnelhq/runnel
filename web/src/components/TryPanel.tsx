@@ -33,12 +33,16 @@ import {
 import { Tree } from "./datapanel/Tree";
 import { Stepper } from "./datapanel/ui";
 import { Result } from "./tryit/Result";
-import { ghostButton, label, segment, textButton } from "./tryit/styles";
 import { lineOfError } from "./tryit/text";
 import { mono } from "./tryit/ui";
 import { ago } from "./SecretField";
-import { BracesIcon, ChevronIcon, PlayIcon, ReloadIcon } from "./Icons";
+import { ChevronIcon, PlayIcon, ReloadIcon } from "./Icons";
 import { ColumnSplit } from "./Splitter";
+import { Button } from "./ui/Button";
+import { Empty } from "./ui/Empty";
+import { tip } from "./ui/Tooltip";
+import { Views } from "./ui/Views";
+import { keyHint } from "../shortcuts";
 
 type Source = "run" | "own";
 
@@ -290,7 +294,7 @@ export function trialStatus(t: Trial | null): ReactNode {
   if (t.result.error) {
     parts.push(
       <span key="e">
-        <span className="text-destructive">✖</span> {t.result.error.kind === "syntax" ? "Cannot be read" : t.source === "run" ? "Fails with the data of the last run" : "Fails with own data"}
+        <span className="text-status-failed">✖</span> {t.result.error.kind === "syntax" ? "Cannot be read" : t.source === "run" ? "Fails with the data of the last run" : "Fails with own data"}
       </span>,
     );
   }
@@ -322,24 +326,21 @@ export function TryPanel(props: { trial: Trial; owner?: string; onReplace: (from
         {!t.open && <span className="text-2xs text-muted-foreground">Evaluate the expression with test data</span>}
         {t.open && (
           <>
-            <div role="group" aria-label="Test data" className="inline-flex gap-0.5 rounded-md border border-border bg-muted p-0.5">
-              <button
-                type="button"
-                className={segment}
-                aria-pressed={t.source === "run"}
-                disabled={!t.runnable}
-                title={t.runnable ? "The data this field had in the last run started in the editor" : t.src.kind === "pipeline" ? "Only in workflows; runs of pipelines keep no data" : "Only for fields of actions and links"}
-                onClick={() => t.setSource("run")}
-              >
-                Last run
-              </button>
-              <button type="button" className={segment} aria-pressed={false} disabled title={t.src.kind === "pipeline" ? "Records of the data preview are not offered yet; use own data" : "Only for pipelines"}>
-                Preview
-              </button>
-              <button type="button" className={segment} aria-pressed={t.source === "own"} onClick={() => t.setSource("own")}>
-                Own data
-              </button>
-            </div>
+            <Views
+              label="Test data"
+              value={t.source}
+              options={[
+                {
+                  value: "run",
+                  label: "Last run",
+                  disabled: !t.runnable,
+                  tooltip: t.runnable ? "The data this field had in the last run started in the editor" : t.src.kind === "pipeline" ? "Only in workflows; runs of pipelines keep no data" : "Only for fields of actions and links",
+                },
+                { value: "preview", label: "Preview", disabled: true, tooltip: t.src.kind === "pipeline" ? "Records of the data preview are not offered yet; use own data" : "Only for pipelines" },
+                { value: "own", label: "Own data" },
+              ]}
+              onChange={(v) => v !== "preview" && t.setSource(v)}
+            />
             {t.source === "run" && run && t.runId ? (
               <span data-testid="try-run" className="inline-flex items-center gap-1.5 overflow-hidden text-2xs text-ellipsis text-muted-foreground">
                 <PlayIcon width={10} height={10} />
@@ -355,7 +356,7 @@ export function TryPanel(props: { trial: Trial; owner?: string; onReplace: (from
             ) : null}
             <span className="flex-1" />
             {!empty && (
-              <span className="inline-flex items-center gap-1.25 text-2xs text-muted-foreground" title="Evaluated by the server while you type">
+              <span className="inline-flex items-center gap-1.25 text-2xs text-muted-foreground" {...tip("Evaluated by the server while you type")}>
                 <span className="size-1.5 rounded-full bg-status-running" />
                 Live
               </span>
@@ -380,33 +381,28 @@ function EmptyTry(props: { trial: Trial; owner?: string }) {
   const t = props.trial;
   const running = t.src.run?.status === "running";
   return (
-    <div data-testid="try-empty" className="grid min-h-0 flex-1 place-items-center p-4">
-      <div className="max-w-120 text-center text-xs text-muted-foreground">
-        <span className="inline-grid size-9 place-items-center rounded-full bg-muted">
-          <BracesIcon width={18} height={18} />
-        </span>
-        <h3 className="mt-2 mb-1 text-sm font-semibold text-foreground">{running ? "The run has not ended yet" : t.context?.missing ? "No data of this step in the last run" : "No data of a run yet"}</h3>
-        {running ? (
-          <div>Its data shows here when it has ended.</div>
-        ) : (
-          <>
-            <div>
-              {t.context?.missing && <>The server says: {t.context.missing}. </>}
-              Run the workflow to use its data: the result then shows what {props.owner ? mono(props.owner) : "the field"} would get. Only the last run started in the editor keeps data; runs from the history, triggers and{" "}
-              {mono("runnel run")} do not.
-            </div>
-            <div className="mt-3 flex justify-center gap-2">
-              <button type="button" onClick={t.src.onRun} className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground">
-                <PlayIcon width={12} height={12} />
-                Run <kbd className="font-mono text-[10px] opacity-75">F5</kbd>
-              </button>
-              <button type="button" onClick={() => t.setSource("own")} className="inline-flex h-7 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted">
+    <div data-testid="try-empty" className="flex min-h-0 flex-1">
+      {running ? (
+        <Empty title="The run has not ended yet">Its data shows here when it has ended.</Empty>
+      ) : (
+        <Empty
+          title={t.context?.missing ? "No data of this step in the last run" : "No data of a run yet"}
+          action={
+            <span className="inline-flex gap-2">
+              <Button small icon={<PlayIcon width={11} height={11} className="text-success" />} tooltip="Run the workflow" keys={keyHint("tryIt")} onClick={t.src.onRun}>
+                Run workflow
+              </Button>
+              <Button small onClick={() => t.setSource("own")}>
                 Use own data
-              </button>
-            </div>
-          </>
-        )}
-      </div>
+              </Button>
+            </span>
+          }
+        >
+          {t.context?.missing && <>The server says: {t.context.missing}. </>}
+          Run the workflow to use its data: the result then shows what {props.owner ? mono(props.owner) : "the field"} would get. Only the last run started in the editor keeps data; runs from the history, triggers and{" "}
+          {mono("runnel run")} do not.
+        </Empty>
+      )}
     </div>
   );
 }
@@ -414,7 +410,7 @@ function EmptyTry(props: { trial: Trial; owner?: string }) {
 function PaneHead(props: { title: string; children?: ReactNode; right?: ReactNode }) {
   return (
     <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border pr-2 pl-3 whitespace-nowrap">
-      <span className={label}>{props.title}</span>
+      <span className="label-caps">{props.title}</span>
       <span className="truncate text-2xs text-muted-foreground">{props.children}</span>
       <span className="flex-1" />
       {props.right}
@@ -474,9 +470,9 @@ function RunData(props: { trial: Trial; owner?: string; onInsert: (path: string)
       </div>
       <Legend
         right={
-          <button type="button" className={textButton} disabled={!shown} onClick={t.editAsOwn}>
+          <Button small kind="ghost" disabled={!shown} onClick={t.editAsOwn}>
             Edit as own data
-          </button>
+          </Button>
         }
       />
     </div>
@@ -491,14 +487,13 @@ function OwnData(props: { trial: Trial }) {
         title="Own data"
         right={
           <>
-            <button type="button" className={ghostButton} title="Fill from the parameters with their defaults and the fields the expression can use" onClick={t.resetOwn}>
-              <ReloadIcon width={12} height={12} />
+            <Button small kind="ghost" icon={<ReloadIcon width={12} height={12} />} tooltip="Fill from the parameters with their defaults and the fields the expression can use" onClick={t.resetOwn}>
               Reset
-            </button>
+            </Button>
             {t.runnable && (
-              <button type="button" className={ghostButton} disabled={!t.context?.data} title={t.context?.data ? "Copy the data of the last run" : "No data of a run yet"} onClick={t.editAsOwn}>
+              <Button small kind="ghost" blocked={!t.context?.data} tooltip={t.context?.data ? "Copy the data of the last run" : "No data of a run yet"} onClick={t.editAsOwn}>
                 From last run
-              </button>
+              </Button>
             )}
           </>
         }
@@ -509,7 +504,7 @@ function OwnData(props: { trial: Trial }) {
       <div data-testid="try-own-status" className="shrink-0 border-t border-border px-3 py-1.5 text-2xs text-muted-foreground">
         {t.ownError !== null ? (
           <>
-            <span className="text-destructive">✖</span> Invalid JSON: {t.ownError}. The result is that of the last valid data.
+            <span className="text-status-failed">✖</span> Invalid JSON: {t.ownError}. The result is that of the last valid data.
           </>
         ) : (
           <>Filled from the parameters with their defaults and the names of this field. Kept in this browser tab only; the server evaluates with it and keeps nothing.</>

@@ -15,11 +15,14 @@ import {
   type ValueChoice,
 } from "../extract";
 import { Dialog } from "./Dialog";
-import { ChevronIcon, CompositeIcon, InfoIcon } from "./Icons";
+import { CompositeIcon, InfoIcon } from "./Icons";
 import { Modal } from "./Modal";
 import { validNames } from "../rules";
-
-const input = "h-7 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs text-foreground focus-field";
+import { Button } from "./ui/Button";
+import { FieldLabel, TextField } from "./ui/fields";
+import { Select } from "./ui/Select";
+import { Tab } from "./ui/Tab";
+import { th } from "./ui/table";
 
 /**
  * "Save as building block…" (E45, mockup design/mockups/e45-extract.html): the selected actions move into a
@@ -156,28 +159,38 @@ export function ExtractDialog(props: {
       <div className="grid min-h-0 flex-1 grid-cols-[470px_1fr]">
         <div className="overflow-auto border-r border-border px-5 py-3.5">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Name" hint={`type project.${name}`} required>
-              <input autoFocus aria-label="Name" className={input + " font-mono"} value={name} onChange={(e) => setName(e.target.value)} />
-            </Field>
-            <Field label="Label" hint="label" required>
-              <input aria-label="Label" className={input} value={shownLabel} onChange={(e) => setLabel(e.target.value)} />
-            </Field>
-            <Field label="New file">
-              <select aria-label="New file" className={input + " font-mono"} value={folder} onChange={(e) => setFolder(e.target.value)}>
-                {props.folders.map((f) => (
-                  <option key={f} value={f}>
-                    {f}/{name}.action.yaml
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Step in its place" hint="id">
-              <input aria-label="Step in its place" className={input + " font-mono"} value={shownStep} onChange={(e) => setStep(e.target.value)} />
-            </Field>
+            <div>
+              <FieldLabel htmlFor="extract-name" required>
+                Name
+              </FieldLabel>
+              <TextField id="extract-name" autoFocus aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div>
+              <FieldLabel htmlFor="extract-label" required fieldKey="label">
+                Label
+              </FieldLabel>
+              <TextField id="extract-label" aria-label="Label" value={shownLabel} onChange={(e) => setLabel(e.target.value)} />
+            </div>
+            <div className="min-w-0">
+              <FieldLabel htmlFor="extract-folder">New file</FieldLabel>
+              <Select
+                id="extract-folder"
+                label="New file"
+                value={folder}
+                options={props.folders.map((f) => ({ value: f, label: `${f}/${name}.action.yaml` }))}
+                onChange={setFolder}
+              />
+            </div>
+            <div>
+              <FieldLabel htmlFor="extract-step" fieldKey="id">
+                Step in its place
+              </FieldLabel>
+              <TextField id="extract-step" aria-label="Step in its place" value={shownStep} onChange={(e) => setStep(e.target.value)} />
+            </div>
           </div>
-          {invalid && <p className="mt-2 mb-0 text-xs text-destructive">✖ {invalid}</p>}
+          {invalid && <p className="mt-2 mb-0 text-xs text-status-failed">✖ {invalid}</p>}
           {reasons && <Reasons reasons={reasons} />}
-          {error && !reasons && <p className="mt-2 mb-0 text-xs text-destructive">✖ {error}</p>}
+          {error && !reasons && <p className="mt-2 mb-0 text-xs text-status-failed">✖ {error}</p>}
           {result && (
             <>
               <Section title="Fields under with:" sum={count(result.fields.length, "value", "from outside")}>
@@ -218,7 +231,7 @@ export function ExtractDialog(props: {
             <Tab active={tab === "action"} onClick={() => setTab("action")}>
               <CompositeIcon width={13} height={13} />
               {name}.action.yaml
-              <span className="rounded-sm bg-success-soft px-1 text-[10px] text-success">new</span>
+              <span className="rounded-sm bg-success-soft px-1 text-2xs text-success">new</span>
             </Tab>
             <Tab active={tab === "workflow"} onClick={() => setTab("workflow")}>
               {fileName(props.path)}
@@ -234,7 +247,7 @@ export function ExtractDialog(props: {
         </div>
       </div>
       {problems.length > 0 && (
-        <ul className="m-0 border-t border-border px-5 py-2 text-xs text-destructive" data-testid="extract-problems">
+        <ul className="m-0 border-t border-border px-5 py-2 text-xs text-status-failed" data-testid="extract-problems">
           {problems.map((p, i) => (
             <li key={i} className="list-none">
               {p.file}
@@ -248,36 +261,12 @@ export function ExtractDialog(props: {
           Changes 2 files: creates <span className="font-mono">{file}</span>, changes <span className="font-mono">{fileName(props.path)}</span>
         </small>
         <span className="flex-1" />
-        <button type="button" onClick={props.onCancel} className="inline-flex h-7 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted">
-          Cancel
-        </button>
-        <button
-          type="button"
-          disabled={!canSave}
-          onClick={save}
-          className="inline-flex h-7 cursor-pointer items-center rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:cursor-default disabled:opacity-50"
-        >
+        <Button onClick={props.onCancel}>Cancel</Button>
+        <Button kind="primary" disabled={!canSave} onClick={save}>
           Save
-        </button>
+        </Button>
       </div>
     </Modal>
-  );
-}
-
-function Field(props: { label: string; hint?: string; required?: boolean; children: ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-1 flex items-center gap-1 text-xs font-medium">
-        {props.label}
-        {props.required && (
-          <span className="text-destructive" title="Required">
-            *
-          </span>
-        )}
-        {props.hint && <span className="ml-auto font-mono text-[10px] font-normal text-muted-foreground">{props.hint}</span>}
-      </span>
-      {props.children}
-    </label>
   );
 }
 
@@ -285,7 +274,6 @@ function Section(props: { title: string; sum: string; children: ReactNode }) {
   return (
     <section className="mt-3 border-t border-border pt-2.5">
       <h4 className="m-0 mb-2 flex items-center gap-1.5 text-xs font-semibold">
-        <ChevronIcon open width={12} height={12} />
         {props.title}
         <span className="ml-auto text-2xs font-normal text-muted-foreground">{props.sum}</span>
       </h4>
@@ -304,43 +292,40 @@ function Values(props: {
 }) {
   if (props.values.length === 0) return <p className="m-0 text-2xs text-muted-foreground">None.</p>;
   const choose = (key: string, c: ValueChoice) => props.onChoose({ ...props.chosen, [key]: { ...props.chosen[key], ...c } });
-  const cell = "border-t border-border py-1 pr-1.5 align-top";
+  const cell = "border-b border-border px-1.5 py-1 align-top";
   return (
     <table className="mb-1 w-full border-collapse text-2xs">
       <thead>
-        <tr className="text-left text-[10px] text-muted-foreground">
-          <th className="w-24 pr-1.5 pb-1 font-semibold">Name</th>
-          <th className="w-20 pr-1.5 pb-1 font-semibold">Type</th>
-          <th className="pb-1 font-semibold">{props.head}</th>
+        <tr>
+          <th className={th() + " w-28"}>Name</th>
+          <th className={th() + " w-24"}>Type</th>
+          <th className={th()}>{props.head}</th>
         </tr>
       </thead>
       <tbody>
         {props.values.map((v) => (
           <tr key={v.key}>
             <td className={cell}>
-              <input
+              <TextField
+                size="small"
                 aria-label={`Name of ${v.key}`}
-                className={input + " h-6 px-1.5 font-mono text-2xs"}
                 value={props.chosen[v.key]?.name ?? v.name}
                 onChange={(e) => choose(v.key, { name: e.target.value })}
               />
             </td>
             <td className={cell}>
-              <select
-                aria-label={`Type of ${v.key}`}
-                className={input + " h-6 px-1 text-2xs"}
+              <Select
+                size="small"
+                label={`Type of ${v.key}`}
                 value={props.chosen[v.key]?.type ?? v.type ?? (props.types === fieldTypes ? "string" : "any")}
-                onChange={(e) => choose(v.key, { type: e.target.value })}
-              >
-                {props.types.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
+                options={props.types.map((t) => ({ value: t, label: t }))}
+                onChange={(type) => choose(v.key, { type })}
+              />
             </td>
             <td className={cell}>
               <span className="font-mono [overflow-wrap:anywhere] text-expression">{v.value}</span>
               {v.secret && <span className="ml-1 text-muted-foreground">secret</span>}
-              <span className="block text-[10px] text-muted-foreground">used by {usedBy(v.usedBy)}</span>
+              <span className="block text-2xs text-muted-foreground">used by {usedBy(v.usedBy)}</span>
             </td>
           </tr>
         ))}
@@ -354,27 +339,13 @@ function Reasons(props: { reasons: Reason[] }) {
     <ul className="m-0 mt-2 list-none p-0" data-testid="extract-reasons">
       {props.reasons.map((r, i) => (
         <li key={i} className="mb-2 flex gap-2 text-xs text-foreground">
-          <span className="inline-grid size-4.5 shrink-0 place-items-center rounded-full bg-warning-soft text-[10px] font-bold text-warning">!</span>
+          <span className="inline-grid size-4.5 shrink-0 place-items-center rounded-full bg-warning-soft text-2xs font-bold text-warning">!</span>
           <span>
             {r.text}.{r.hint && <small className="block text-muted-foreground">{r.hint}</small>}
           </span>
         </li>
       ))}
     </ul>
-  );
-}
-
-export function Tab(props: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={props.active}
-      onClick={props.onClick}
-      className="inline-flex h-6.5 cursor-pointer items-center gap-1.5 rounded-sm border-0 bg-transparent px-2.5 text-xs text-muted-foreground aria-selected:bg-muted aria-selected:font-medium aria-selected:text-foreground"
-    >
-      {props.children}
-    </button>
   );
 }
 
@@ -385,7 +356,7 @@ export function YamlLine(props: { line: DiffLine; n?: number }) {
   const mark = kind === "add" ? "+" : kind === "del" ? "−" : kind === "gap" ? "⋮" : (props.n ?? "");
   return (
     <div className={`grid grid-cols-[40px_1fr] whitespace-pre ${bg}`} data-kind={kind}>
-      <span className={"pr-3 text-right select-none " + (kind === "add" ? "text-success" : kind === "del" ? "text-destructive" : "text-muted-foreground")}>{mark}</span>
+      <span className={"pr-3 text-right select-none " + (kind === "add" ? "text-success" : kind === "del" ? "text-status-failed" : "text-muted-foreground")}>{mark}</span>
       <span className={kind === "gap" ? "text-muted-foreground" : ""}>{kind === "gap" ? text : highlight(text)}</span>
     </div>
   );

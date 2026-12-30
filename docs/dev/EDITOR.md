@@ -83,16 +83,16 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   Canvas) prüfen `modalOpen()`:
   Bei offenem Dialog gehören sie ihm. `Menu` hält sich selbst im Fenster und im Canvas (`data-menu-bounds`). Symbole auf Statusfarben: `text-background`.
 - **Bedienelemente** (E55, [Mockup](../../design/mockups/e55-controls.html)) kommen aus `components/ui/`; neue Stellen
-  setzen Höhe, Rahmen und Farben nicht selbst. Die Dialoge, Suche, Hilfe und Startseite werden noch mit E55e umgestellt. Eigene Knöpfe und Felder bleiben: Karten zum Auswählen
-  (`role="radio"`), Zeilen einer Liste oder eines Menüs, Titel zum Aufklappen, Chips auf dem Canvas und in der Statusleiste
-  sowie das Umbenennen direkt in einer Zeile oder einem Knoten.
+  setzen Höhe, Rahmen und Farben nicht selbst. Eigene Knöpfe und Felder bleiben: Karten zum Auswählen (`role="radio"`),
+  Zeilen einer Liste oder eines Menüs, Titel zum Aufklappen, Chips auf dem Canvas und in der
+  Statusleiste sowie das Umbenennen direkt in einer Zeile oder einem Knoten. Suche, Referenz und Hilfe folgen mit E55e4.
 
   | Zweck | Baustein |
   |---|---|
   | Knopf mit Text: `primary` (höchstens einer je Bereich), `secondary`, `ghost`, `danger`, `link`; `small` in Panels, Tabellen und Meldungen | `Button` |
   | Nur ein Symbol: 30, 24 oder 20 px (16 nur auf Chips), `framed`, als Schalter mit `pressed`; `label` ist Name und Tooltip | `IconButton`, zum Schließen `CloseButton` |
   | Text, mehrere Zeilen, Haken, Schalter; `code` (Monospace) nur für Pfade, SQL, Ausdrücke und Adressen | `TextField`, `TextArea`, `Checkbox`, `Switch` |
-  | Suche in einer Liste, mit Lupe; `end` rechts, z. B. das Kürzel | `SearchField` |
+  | Suche in einer Liste, mit Lupe oder `icon`; `end` rechts, z. B. das Kürzel als `Kbd` | `SearchField` |
   | Tabelle zum Auswählen oder Öffnen: Kopf 28 px, Zeilen ab 30 px, bedienbar mit Enter und Leertaste | `HeadRow`, `Row`, `GroupRow` in `ui/table.tsx` |
   | Tabelle mit Spalten aus den Daten (`<table>`); Zahlen rechts und in Monospace | `th`, `td`, `num` in `ui/table.tsx`; Feldnamen mit `th(true)` in ihrer Schreibweise |
   | Leere Liste: was fehlt, was man tun kann, bei Bedarf ein Knopf; der Kopf der Tabelle bleibt stehen | `Empty` |
@@ -100,6 +100,7 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   | Verweis im Text, der im Editor etwas öffnet | `TextButton` |
   | Kopf eines Formulars: Kachel, Name, Art und Typ, Schalter, Hilfe, darunter die Beschreibung; im Eigenschaften-Panel nur die Zeile `Head` mit `panel` | `components/FormHead.tsx` |
   | Zwei bis vier Ansichten oder Werte nebeneinander (`radio` für den Wert eines Formulars) | `Views` |
+  | Reiter in einem Dialog, z. B. die Dateien einer Vorschau, in einer `role="tablist"` | `Tab` |
   | Beschriftung mit Pflicht-Stern und Schlüssel der Datei | `FieldLabel`, im Eigenschaften-Panel `Field` |
   | Kurzer Text zu einem Element, mit Kürzel | `tooltip` und `keys` der Knöpfe, sonst `{...tip(text, keys)}`, für Zeilen einer Liste `{...rowTip(text)}` (nur mit der Maus, damit er beim Bewegen mit den Pfeiltasten nichts verdeckt); kein `title` |
 

@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
 import type { TemplateDetail, TemplateList, TemplateSummary } from "../../templates";
-import { CloudOffIcon, OffIcon, SearchIcon, TemplateIcon } from "../Icons";
 import { folderOf, type NameCheck } from "./TemplateSetup";
 import { TemplateTile } from "./TemplateTile";
 import { countOf, day, filters, plural, type Filter } from "./list";
-
-const base = "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium disabled:cursor-default disabled:opacity-50";
-export const btn = base + " border-input bg-background hover:bg-muted";
-export const primaryBtn = base + " border-primary bg-primary text-primary-foreground";
+import { Button } from "../ui/Button";
+import { Empty } from "../ui/Empty";
+import { SearchField } from "../ui/fields";
 
 /** Placeholders while the catalog loads. */
 export function ListLoading() {
@@ -38,32 +36,13 @@ export function TemplateListPane(props: {
   return (
     <>
       <div className="flex-none px-3 pt-2.5 pb-2">
-        <label className="flex h-7 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-muted-foreground focus-within:border-ring">
-          <SearchIcon width={13} height={13} />
-          <input
-            value={query}
-            autoFocus
-            onChange={(e) => props.onQuery(e.target.value)}
-            placeholder="Search templates"
-            aria-label="Search templates"
-            className="min-w-0 flex-1 border-0 bg-transparent p-0 text-xs text-foreground outline-none"
-          />
-        </label>
+        <SearchField label="Search templates" placeholder="Search templates" autoFocus value={query} onChange={(e) => props.onQuery(e.target.value)} />
       </div>
       <div className="flex flex-none flex-wrap gap-1 px-3 pb-2" role="group" aria-label="Kind">
         {filters.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            aria-pressed={filter === f.key}
-            onClick={() => props.onFilter(f.key)}
-            className={
-              "inline-flex h-5.5 cursor-pointer items-center gap-1 rounded-full border px-2 text-2xs " +
-              (filter === f.key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-transparent text-muted-foreground hover:text-foreground")
-            }
-          >
-            {f.label} <span className="opacity-75">{countOf(templates, f.key)}</span>
-          </button>
+          <Button key={f.key} small pressed={filter === f.key} onClick={() => props.onFilter(f.key)}>
+            {f.label} <span className="font-normal opacity-75">{countOf(templates, f.key)}</span>
+          </Button>
         ))}
       </div>
       <div className="flex-1 overflow-auto px-2 pb-2" role="listbox" aria-label="Templates">
@@ -101,9 +80,9 @@ export function OfflineBanner(props: { list: TemplateList; onRetry: () => void }
         as before.
       </span>
       <span className="flex-1" />
-      <button type="button" className="-mt-0.5 inline-flex h-6 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium" onClick={props.onRetry}>
+      <Button small onClick={props.onRetry}>
         Try again
-      </button>
+      </Button>
     </div>
   );
 }
@@ -142,41 +121,43 @@ export function CreateSummary(props: { template: TemplateDetail; name: string; c
 export function CatalogState(props: { list: TemplateList | null; failed: boolean; onRetry: () => void }) {
   if (!props.list && !props.failed) {
     return (
-      <Empty icon={<TemplateIcon width={20} height={20} />} title="Loading the catalog…">
+      <State title="Loading the catalog…">
         Runnel asks the catalog for templates at most once a day; this can take up to 10 seconds.
-      </Empty>
+      </State>
     );
   }
   if (props.list?.off) {
     return (
-      <Empty icon={<OffIcon width={20} height={20} />} title="The template catalog is turned off">
+      <State title="The template catalog is turned off">
         This server was started with <span className="font-mono">--templates-url off</span> (or RUNNEL_TEMPLATES_URL=off). Ask whoever runs it, or create workflows and pipelines
         with New.
-      </Empty>
+      </State>
     );
   }
   return (
-    <Empty icon={<CloudOffIcon width={20} height={20} />} title="The template catalog cannot be reached" onRetry={props.onRetry}>
+    <State title="The template catalog cannot be reached" onRetry={props.onRetry}>
       Runnel could not load the templates and has none stored from an earlier visit. Check the connection to the internet or a proxy (HTTPS_PROXY); details are in the
       server log.
-    </Empty>
+    </State>
   );
 }
 
-/** A state of a pane: icon, title, text and "Try again". */
-export function Empty(props: { icon: ReactNode; title: string; children?: ReactNode; onRetry?: () => void }) {
+/** A state of a pane: what is the matter and, if it helps, "Try again". */
+export function State(props: { title: string; children?: ReactNode; onRetry?: () => void }) {
   return (
-    <div className="grid flex-1 place-items-center p-6 text-center text-muted-foreground" role="status">
-      <div className="max-w-105">
-        <span className="inline-grid size-10 place-items-center rounded-full bg-muted">{props.icon}</span>
-        <h3 className="mx-0 mt-2 mb-1 text-sm text-foreground">{props.title}</h3>
-        {props.children && <p className="m-0 mb-3 text-xs">{props.children}</p>}
-        {props.onRetry && (
-          <button type="button" className={btn} onClick={props.onRetry}>
-            Try again
-          </button>
-        )}
-      </div>
+    <div role="status" className="flex min-h-0 flex-1">
+      <Empty
+        title={props.title}
+        action={
+          props.onRetry && (
+            <Button small onClick={props.onRetry}>
+              Try again
+            </Button>
+          )
+        }
+      >
+        {props.children}
+      </Empty>
     </div>
   );
 }

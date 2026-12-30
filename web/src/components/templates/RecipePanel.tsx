@@ -4,6 +4,7 @@ import { renderMarkdown } from "../../markdown";
 import { fillName, type CreatedTemplate } from "../../templates";
 import { KindIcon } from "../Icons";
 import { CloseButton } from "../CloseButton";
+import { TextButton } from "../ui/Button";
 
 /**
  * The recipe beside the canvas after creating a template (E32c2, mockup
@@ -31,9 +32,7 @@ export function RecipePanel(props: { created: CreatedTemplate; onOpen: (path: st
               {f}
               {blockKindOf(f) === "trigger" && " · off"}
             </span>
-            <button type="button" onClick={() => props.onOpen(f)} className="cursor-pointer border-0 bg-transparent p-0 font-sans text-2xs text-primary hover:underline">
-              Open
-            </button>
+            <TextButton onClick={() => props.onOpen(f)} className="font-sans text-2xs">Open</TextButton>
           </div>
         ))}
         {result.variables.length > 0 && (

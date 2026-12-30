@@ -102,7 +102,8 @@ test("the list stays in the window and is not cut off", async ({ page }) => {
   const box = (await popup.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(420);
-  // Above the field and shorter through the search, it stays at the field.
+  // Above the field and shorter through the search, it stays at the field, also if the dialog has moved since.
+  await dialog(page).evaluate((d) => (d.style.translate = "0 -3px"));
   await page.getByRole("combobox", { name: "Search" }).fill("ulm");
   const field = (await dialog(page).getByRole("combobox", { name: "CITY" }).boundingBox())!;
   const short = (await popup.boundingBox())!;

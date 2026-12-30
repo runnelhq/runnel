@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
+import { choose, expectChosen } from "./editor";
 
 // Save a selection as a building block (mockup design/mockups/e45-extract.html): the dialog
 // with fields, outputs, links and both files, saving, and a refused selection.
@@ -66,12 +67,22 @@ test("saves the selection as a building block", async ({ page, request }) => {
   // What was found: the parameter as a field, the status used later as an output, the links.
   await expect(dialog.getByText("{{ params.NAME }}").first()).toBeVisible();
   await expect(dialog.getByText("used by first · message")).toBeVisible();
-  await expect(dialog.getByLabel("Type of params.NAME")).toHaveValue("string");
+  await expectChosen(dialog.getByRole("combobox", { name: "Type of params.NAME" }), "string");
   await expect(dialog.getByText("{{ results.second.status }}").first()).toBeVisible();
   await expect(dialog.getByText("was second → report")).toBeVisible();
   const preview = dialog.getByTestId("extract-preview");
   await expect(preview).toContainText("kind: Action");
   await expect(preview).toContainText("message: \"hello {{ with.name }}\"");
+
+  // Another type, chosen with the keyboard; Escape closes the list, not the dialog.
+  const type = dialog.getByRole("combobox", { name: "Type of params.NAME" });
+  await type.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await choose(type, "number");
+  await expect(preview).toContainText("type: number");
+  await choose(type, "string");
+  await expect(preview).not.toContainText("type: number");
 
   // Renaming the field changes the preview.
   await dialog.getByLabel("Name of params.NAME").fill("who");

@@ -955,18 +955,3 @@ export const TemplateIcon = (p: P) => (
   </Icon>
 );
 
-/** The catalog cannot be reached (mockup E32b, state unreachable). */
-export const CloudOffIcon = (p: P) => (
-  <Icon {...p}>
-    <path d="M3 3l18 18" />
-    <path d="M8 7.5A5.5 5.5 0 0 1 17.5 10H18a3.5 3.5 0 0 1 2.6 5.8M15 18H7a4 4 0 0 1-1.6-7.7" />
-  </Icon>
-);
-
-/** Turned off (mockup E32b, state off). */
-export const OffIcon = (p: P) => (
-  <Icon {...p}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M5.6 5.6l12.8 12.8" />
-  </Icon>
-);

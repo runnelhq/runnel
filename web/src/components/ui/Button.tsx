@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { tip } from "./Tooltip";
 
-type ButtonAttributes = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "type" | "title">;
+type ButtonAttributes = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "title">;
 
 interface Common extends ButtonAttributes {
   ref?: Ref<HTMLButtonElement>;

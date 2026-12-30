@@ -10,6 +10,9 @@ import { TryPanel, trialStatus, useTrial } from "./TryPanel";
 import { Modal } from "./Modal";
 import { keepFocusInDialog } from "./returnFocus";
 import { CloseButton } from "./CloseButton";
+import { Button } from "./ui/Button";
+import { SearchField } from "./ui/fields";
+import { Kbd } from "./ui/Kbd";
 
 /** An entry of the reference: what is shown and what a click inserts. */
 interface RefEntry {
@@ -179,7 +182,7 @@ export function ExpressionDialog(props: {
     </>
   ) : (
     <>
-      <span className="text-destructive">✖</span> {props.problems.length === 1 ? "1 problem" : `${props.problems.length} problems`}
+      <span className="text-status-failed">✖</span> {props.problems.length === 1 ? "1 problem" : `${props.problems.length} problems`}
     </>
   );
 
@@ -250,19 +253,13 @@ export function ExpressionDialog(props: {
           {trial && <TryPanel trial={trial} owner={props.owner} onReplace={replace} onInsert={insert} />}
         </div>
         <div className="flex min-h-0 flex-col border-l border-border bg-sidebar">
-          <label className="mx-3 mt-3 mb-2 flex h-7 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-muted-foreground">
-            <svg viewBox="0 0 24 24" width={14} height={14} fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden="true">
-              <circle cx="11" cy="11" r="6" />
-              <path d="M20 20l-4.5-4.5" />
-            </svg>
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search names and functions"
-              aria-label="Search names and functions"
-              className="min-w-0 flex-1 border-0 bg-transparent text-xs text-foreground outline-none"
-            />
-          </label>
+          <SearchField
+            label="Search names and functions"
+            placeholder="Search names and functions"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="mx-3 mt-3 mb-2"
+          />
           <div className="min-h-0 flex-1 overflow-auto px-2 pb-3 text-xs" role="list" aria-label="Reference">
             {shown.length === 0 && <p className="mx-2 my-2 text-muted-foreground">Nothing matches “{query}”.</p>}
             {shown.map(([group, entries]) => (
@@ -273,14 +270,14 @@ export function ExpressionDialog(props: {
                     key={e.name}
                     type="button"
                     role="listitem"
-                    title={`Insert ${e.insert.replace(/[.(]$/, "")}`}
+                    aria-label={`Insert ${e.insert.replace(/[.(]$/, "")}`}
                     // Keeps the cursor of the editor where it is.
                     onMouseDown={(ev) => ev.preventDefault()}
                     onClick={() => insert(e.insert)}
                     className="grid w-full cursor-pointer grid-cols-[1fr_auto] gap-x-2 rounded-sm border-0 bg-transparent px-2 py-1 text-left text-foreground hover:bg-sidebar-accent"
                   >
                     <span className="font-mono">{e.name}</span>
-                    <span className="font-mono text-[10px] text-muted-foreground">{e.type}</span>
+                    <span className="font-mono text-2xs text-muted-foreground">{e.type}</span>
                     <small className="col-span-2 text-2xs text-muted-foreground">{e.description}</small>
                   </button>
                 ))}
@@ -295,27 +292,13 @@ export function ExpressionDialog(props: {
           {tryStatus && <> · {tryStatus}</>} · {keepsType(text) ? "result keeps its type" : "result is text"}
         </span>
         <span className="flex-1" />
-        <button
-          type="button"
-          onClick={props.onCancel}
-          className="inline-flex h-7 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={() => props.onApply(text)}
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground"
-        >
-          Apply <span className="font-mono text-[10px] opacity-75">{keyHint("apply")}</span>
-        </button>
+        <Button onClick={props.onCancel}>Cancel</Button>
+        <Button kind="primary" onClick={() => props.onApply(text)}>
+          Apply <span className="font-mono text-2xs opacity-75">{keyHint("apply")}</span>
+        </Button>
       </div>
     </Modal>
   );
-}
-
-function Kbd(props: { children: string }) {
-  return <kbd className="rounded-[3px] border border-border px-0.75 font-mono text-[10px]">{props.children}</kbd>;
 }
 
 /** The text after ${…} (mockup E25, state limits): secrets as *** with a lock, an error there underlined. */

@@ -2,6 +2,11 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { DetectError, detectFields, type Detection, type DetectedField } from "../workflow";
 import { DetectIcon } from "./Icons";
 import { Modal } from "./Modal";
+import { Button } from "./ui/Button";
+import { Checkbox, TextField } from "./ui/fields";
+import { Select } from "./ui/Select";
+import { th } from "./ui/table";
+import { rowTip } from "./ui/Tooltip";
 
 /** Types of fields (ADR 0007) as offered in the dialog. */
 const fieldTypes = ["string", "int", "decimal", "float", "bool", "date", "datetime", "json"];
@@ -63,8 +68,6 @@ export function DetectFieldsDialog(props: {
   const fields = state.status === "loaded" ? state.fields : [];
   const selected = fields.filter((f) => f.selected);
   const listed = fields.some((f) => f.state);
-  const button = "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium disabled:cursor-default disabled:opacity-50";
-
   return (
     <Modal
       boxRef={ref}
@@ -87,7 +90,7 @@ export function DetectFieldsDialog(props: {
         </p>
       )}
       {state.status === "error" && (
-        <div role="alert" className="mx-6 my-4 grid grid-cols-[18px_1fr] gap-2 rounded-md bg-danger-soft px-3.5 py-3 text-xs text-destructive">
+        <div role="alert" className="mx-6 my-4 grid grid-cols-[18px_1fr] gap-2 rounded-md bg-danger-soft px-3.5 py-3 text-xs text-status-failed">
           <span>✖</span>
           <div>
             <b>The input cannot be read</b>
@@ -107,11 +110,11 @@ export function DetectFieldsDialog(props: {
         <div className="overflow-auto border-y border-border">
           <table className="w-full border-collapse text-xs">
             <thead>
-              <tr className="text-left text-2xs text-muted-foreground">
+              <tr>
                 {["", "Column", "Type", "Format", "Values read", "Note"].map((h, i) => (
                   <th
                     key={i}
-                    className={"sticky top-0 h-7 border-b border-border bg-muted px-2 font-medium " + (i === 0 ? "w-7.5 pl-6" : i === 5 ? "pr-6" : "")}
+                    className={th() + (i === 0 ? " w-7.5 pl-6!" : i === 5 ? " pr-6!" : "")}
                   >
                     {h}
                   </th>
@@ -134,23 +137,15 @@ export function DetectFieldsDialog(props: {
               ? "Listed fields keep their type and format; new columns are unchecked. Listed fields missing in the input are marked and can be removed."
               : "A type is proposed only if every value read fits it; you can change it here. Unchecked columns are not read."}
         </p>
-        <button type="button" onClick={props.onCancel} className={`${button} border-input bg-background hover:bg-muted`}>
-          Cancel
-        </button>
+        <Button onClick={props.onCancel}>Cancel</Button>
         {state.status === "error" ? (
-          <button type="button" data-primary onClick={() => setAttempt((a) => a + 1)} className={`${button} border-primary bg-primary text-primary-foreground`}>
+          <Button kind="primary" data-primary onClick={() => setAttempt((a) => a + 1)}>
             Try again
-          </button>
+          </Button>
         ) : (
-          <button
-            type="button"
-            data-primary
-            disabled={state.status !== "loaded" || selected.length === 0}
-            onClick={() => props.onWrite(selected)}
-            className={`${button} border-primary bg-primary text-primary-foreground`}
-          >
+          <Button kind="primary" data-primary disabled={state.status !== "loaded" || selected.length === 0} onClick={() => props.onWrite(selected)}>
             Write {selected.length} {selected.length === 1 ? "field" : "fields"}
-          </button>
+          </Button>
         )}
       </div>
     </Modal>
@@ -196,25 +191,20 @@ const stateTag: Record<string, string> = { listed: "listed", new: "new", missing
 function FieldRow(props: { field: DetectedField; onChange: (f: Partial<DetectedField>) => void }) {
   const { field: f, onChange } = props;
   const off = !f.selected;
-  const cell = "border-b border-border px-2 py-1.25 align-top";
-  const input = "h-6.5 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground";
+  const cell = "border-b border-border px-2.5 py-1.25 align-top";
   return (
     <tr data-testid="detected-field" className="last:[&>td]:border-b-0">
-      <td className={`${cell} pl-6`}>
-        <input
-          type="checkbox"
-          aria-label={`Write ${f.name}`}
-          checked={f.selected}
-          onChange={(e) => onChange({ selected: e.target.checked })}
-          className="mt-1.25 size-4 accent-primary"
-        />
+      <td className={`${cell} pl-6!`}>
+        <span className="grid h-6 place-items-center">
+          <Checkbox aria-label={`Write ${f.name}`} checked={f.selected} onChange={(e) => onChange({ selected: e.target.checked })} />
+        </span>
       </td>
       <td className={`${cell} pt-2.5 font-mono font-medium ${off ? "opacity-50" : ""}`}>
         {f.name}
         {f.state && (
           <span
             className={
-              "ml-1.5 inline-flex h-4 items-center rounded-full px-1.5 align-[1px] font-sans text-[10px] font-semibold " +
+              "ml-1.5 inline-flex h-4 items-center rounded-full px-1.5 align-[1px] font-sans text-2xs font-semibold " +
               (f.state === "new" ? "bg-accent text-accent-foreground" : f.state === "missing" ? "bg-warning-soft text-warning" : "bg-secondary text-secondary-foreground")
             }
           >
@@ -223,32 +213,28 @@ function FieldRow(props: { field: DetectedField; onChange: (f: Partial<DetectedF
         )}
       </td>
       <td className={`${cell} w-29.5 ${off ? "opacity-50" : ""}`}>
-        <select
-          aria-label={`Type of ${f.name}`}
+        <Select
+          size="small"
+          label={`Type of ${f.name}`}
           value={f.type}
-          onChange={(e) => onChange({ type: e.target.value, ...(formatTypes.has(e.target.value) ? {} : { format: "" }) })}
-          className={input}
-        >
-          {fieldTypes.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
+          options={fieldTypes.map((t) => ({ value: t, label: t }))}
+          onChange={(type) => onChange({ type, ...(formatTypes.has(type) ? {} : { format: "" }) })}
+        />
       </td>
       <td className={`${cell} w-31 ${off ? "opacity-50" : ""}`}>
-        <input
+        <TextField
+          size="small"
+          code
           aria-label={`Format of ${f.name}`}
           value={f.format ?? ""}
           placeholder="format"
           disabled={!formatTypes.has(f.type)}
           onChange={(e) => onChange({ format: e.target.value })}
-          className={`${input} font-mono placeholder:text-muted-foreground disabled:bg-muted`}
         />
       </td>
       <td
         className={`${cell} max-w-57.5 truncate pt-2.25 font-mono text-2xs text-muted-foreground ${off ? "opacity-50" : ""}`}
-        title={f.values.join(", ")}
+        {...rowTip(f.values.join(", "))}
       >
         {f.values.map((v, i) => (
           <span key={i}>
@@ -257,7 +243,7 @@ function FieldRow(props: { field: DetectedField; onChange: (f: Partial<DetectedF
           </span>
         ))}
       </td>
-      <td className={`${cell} max-w-55 pt-2.25 pr-6 text-2xs ${f.warning ? "text-warning" : "text-muted-foreground"} ${off ? "opacity-50" : ""}`}>
+      <td className={`${cell} max-w-55 pt-2.25 pr-6! text-2xs ${f.warning ? "text-warning" : "text-muted-foreground"} ${off ? "opacity-50" : ""}`}>
         {f.warning && "⚠ "}
         {f.note}
       </td>

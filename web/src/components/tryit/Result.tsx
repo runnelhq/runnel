@@ -5,20 +5,21 @@ import { Tree } from "../datapanel/Tree";
 import { PartRow } from "../LinkResults";
 import { CopyIcon, LockIcon } from "../Icons";
 import type { Trial } from "../TryPanel";
-import { label, smallButton } from "./styles";
 import { keptText, missingKey, valueNotes } from "./text";
 import { mono } from "./ui";
+import { Button } from "../ui/Button";
+import { tip } from "../ui/Tooltip";
 
 type Replace = (from: number, to: number, text: string) => void;
 
 const Pill = (props: { text: string }) => (
-  <span className="inline-flex h-4.5 items-center rounded-full border border-border bg-muted px-1.75 font-mono text-[10px] font-semibold text-muted-foreground">{props.text}</span>
+  <span className="inline-flex h-4.5 items-center rounded-full border border-border bg-muted px-1.75 font-mono text-2xs font-semibold text-muted-foreground">{props.text}</span>
 );
 
 function SectionHead(props: { title: string; right?: ReactNode }) {
   return (
     <div className="mt-1 flex items-center gap-2">
-      <span className={label}>{props.title}</span>
+      <span className="label-caps">{props.title}</span>
       {props.right && <span className="ml-auto text-2xs text-muted-foreground">{props.right}</span>}
     </div>
   );
@@ -32,7 +33,7 @@ function Masked(props: { text: string; secrets: boolean }) {
       {props.text.split("***").flatMap((s, i) => [
         ...(i > 0
           ? [
-              <span key={i} className="inline-flex items-center gap-0.75 text-muted-foreground" title="Secrets show as ***">
+              <span key={i} className="inline-flex items-center gap-0.75 text-muted-foreground" {...tip("Secrets show as ***")}>
                 <LockIcon width={12} height={12} />
                 ***
               </span>,
@@ -55,11 +56,11 @@ function ResultError(props: { trial: Trial; result: TryResult; onReplace: Replac
   return (
     <>
       <div className="flex items-center gap-2">
-        <span className={label}>Result</span>
+        <span className="label-caps">Result</span>
         <Pill text="error" />
       </div>
       <Note tone="err" flat className="rounded-md" testId="try-error">
-        <b className="font-semibold text-destructive">
+        <b className="font-semibold text-status-failed">
           {syntax ? "Syntax error" : "Error"} at line {err.line}, column {err.column}
           {r.afterVariables ? " (after variables)" : ""}:
         </b>{" "}
@@ -72,9 +73,9 @@ function ResultError(props: { trial: Trial; result: TryResult; onReplace: Replac
         )}
         {fix && (
           <div className="mt-1.5 flex gap-1.5">
-            <button type="button" className={smallButton} onClick={() => props.onReplace(t.marks[0].from, t.marks[0].to, fix)}>
+            <Button small onClick={() => props.onReplace(t.marks[0].from, t.marks[0].to, fix)}>
               Replace with {fix}
-            </button>
+            </Button>
           </div>
         )}
       </Note>
@@ -98,18 +99,18 @@ function ResultValue(props: { result: TryResult; link: boolean; secrets: boolean
   return (
     <>
       <div className="flex items-center gap-2">
-        <span className={label}>Result</span>
+        <span className="label-caps">Result</span>
         <Pill text={ty} />
         <span className="truncate text-2xs text-muted-foreground">{valueNotes(r, props.link)}</span>
-        <button
-          type="button"
-          className={smallButton + " ml-auto"}
-          title="Copy the value"
+        <Button
+          small
+          icon={<CopyIcon width={12} height={12} />}
+          tooltip="Copy the value"
           onClick={() => void navigator.clipboard?.writeText(typeof v === "string" ? v : JSON.stringify(v, null, 2))}
+          className="ml-auto"
         >
-          <CopyIcon width={12} height={12} />
           Copy
-        </button>
+        </Button>
       </div>
       <div
         data-testid="try-value"
@@ -222,7 +223,7 @@ export function Result(props: { trial: Trial; owner?: string; onReplace: Replace
     <div data-testid="try-result" aria-live="polite" className="flex min-h-0 min-w-0 flex-col gap-2 overflow-auto px-3 pt-2.5 pb-3 border-l border-border">
       {t.failure ? (
         <Note tone="err" flat className="rounded-md">
-          <b className="font-semibold text-destructive">Could not try the expression:</b> {t.failure}
+          <b className="font-semibold text-status-failed">Could not try the expression:</b> {t.failure}
         </Note>
       ) : !r ? (
         <p className="m-0 text-2xs text-muted-foreground">Evaluating …</p>

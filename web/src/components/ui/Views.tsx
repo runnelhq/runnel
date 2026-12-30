@@ -6,6 +6,7 @@ export interface ViewOption<T extends string> {
   label: ReactNode;
   icon?: ReactNode;
   tooltip?: string;
+  /** Not possible now; with a tooltip for the reason, the button keeps the focus, so that the keyboard can read it. */
   disabled?: boolean;
 }
 
@@ -42,11 +43,12 @@ export function Views<T extends string>(props: {
             type="button"
             {...(props.radio ? { role: "radio", "aria-checked": on } : { "aria-pressed": on })}
             {...tip(o.tooltip)}
-            disabled={props.disabled || o.disabled}
-            onClick={() => !on && props.onChange(o.value)}
+            disabled={props.disabled || (o.disabled && !o.tooltip)}
+            aria-disabled={o.disabled || undefined}
+            onClick={() => !on && !o.disabled && props.onChange(o.value)}
             className={
-              "inline-flex cursor-pointer items-center justify-center gap-1.25 rounded-sm border-0 px-2 text-xs whitespace-nowrap disabled:cursor-default disabled:opacity-50 " +
-              (on ? "bg-background font-medium text-foreground shadow-sm " : "bg-transparent text-muted-foreground enabled:hover:text-foreground ") +
+              "inline-flex cursor-pointer items-center justify-center gap-1.25 rounded-sm border-0 px-2 text-xs whitespace-nowrap disabled:cursor-default disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50 " +
+              (on ? "bg-background font-medium text-foreground shadow-sm " : "bg-transparent text-muted-foreground enabled:not-aria-disabled:hover:text-foreground ") +
               layout
             }
           >
