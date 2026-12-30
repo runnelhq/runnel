@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { expect, test } from "./copy";
+import { clipboardText } from "./editor";
 
 // Notes on the canvas (E41, mockup design/mockups/e41-notes.html): add, edit, move, resize, save, reload, copy and
 // delete. Against the server on a temporary copy of examples/hello (e2e/copy.ts, one per worker).
@@ -174,14 +175,13 @@ test("a text longer than its height runs out", async ({ page }) => {
   await expect(page.getByTestId("note-0").getByText("More in the properties")).toHaveCount(0);
 });
 
-test("copies, cuts, pastes and deletes steps and notes together", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("copies, cuts, pastes and deletes steps and notes together", async ({ page }) => {
   await open(page);
   await page.getByTestId("node-log").click();
   await page.getByTestId("note-1").click({ modifiers: ["ControlOrMeta"] });
   await expect(page.getByText("2 elements selected.")).toBeVisible();
   await page.keyboard.press("Control+c");
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("1 action, 0 links and 1 note");
+  await expect.poll(() => clipboardText(page)).toContain("1 action, 0 links and 1 note");
   await page.keyboard.press("Control+v");
   await expect(page.getByText("Pasted 1 action and 1 note")).toBeVisible();
   await expect(page.getByTestId("note-2")).toContainText("Locked at night");
