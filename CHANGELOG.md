@@ -91,6 +91,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   niemand die Trigger startet oder wenn Dienst und Editor sie doppelt starten. In `project.yaml` wählt man
   Environment, Konto, Start und weitere Optionen und bekommt den passenden Befehl zum Einrichten. Der Editor braucht
   dafür keine Administratorrechte; die Befehle führt man selbst aus.
+- **Ruhigere Kopfleiste im Editor:** „Runs“ und „State“ stehen ohne Rahmen neben den Schaltern der Panels. Theme,
+  „Keyboard shortcuts“ und „Maximize canvas“ sind im Menü „⋯“; alle Tastenkürzel bleiben. Der Ordner des Projekts steht
+  im Tooltip am Namen und lässt sich mit „Copy project path“ kopieren.
 
 ### Behoben
 

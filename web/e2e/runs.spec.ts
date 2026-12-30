@@ -1,5 +1,5 @@
 import { expect, test } from "./copy";
-import { choose, expectChosen } from "./editor";
+import { choose, chooseTheme, expectChosen } from "./editor";
 
 // The list of runs (mockup design/mockups/s26d-runs.html, S26e1): runs from the run history
 // with filters and the details of a run. Against the server on a temporary copy of
@@ -172,7 +172,7 @@ test("opens a run of the history on the canvas, with older and newer runs", asyn
 // (the field of the filter has the colours of the page).
 test("the lists of the filters are readable in the dark scheme", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Dark", exact: true }).click();
+  await chooseTheme(page, "Dark");
   await page.getByRole("button", { name: /^Runs/ }).click();
   await page.getByTestId("runs-view").getByRole("combobox", { name: "File" }).click();
   const list = page.locator("[popover]", { has: page.getByRole("listbox", { name: "File" }) });

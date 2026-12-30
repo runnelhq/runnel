@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type MouseEventHandler, type ReactNode } from "react";
+import { CheckIcon } from "./Icons";
 import { rememberOpener, useReturnFocus } from "./returnFocus";
 
 const entries = '[role^="menuitem"]:not([disabled])';
@@ -114,12 +115,13 @@ export const menuItemClass =
 /** The hint at the end of an entry: a shortcut, a number or a folder. */
 const menuHintClass = "ml-auto font-mono text-2xs text-muted-foreground";
 
-/** An entry with an icon (or its empty place) and a hint, e.g. the shortcut. */
-export function MenuItem(props: { label: string; icon?: ReactNode; hint?: string; danger?: boolean; disabled?: boolean; onClick?: () => void }) {
+/** An entry with an icon (or its empty place) and a hint, e.g. the shortcut; with checked it is one of a choice (mockup E58). */
+export function MenuItem(props: { label: string; icon?: ReactNode; checked?: boolean; hint?: string; danger?: boolean; disabled?: boolean; onClick?: () => void }) {
   return (
-    <button type="button" role="menuitem" disabled={props.disabled} onClick={props.onClick} className={menuItemClass + (props.danger ? " text-status-failed" : "")}>
+    // oxlint-disable-next-line runnel/raw-control -- the entry of all menus, its role depends on checked
+    <button type="button" role={props.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={props.checked} disabled={props.disabled} onClick={props.onClick} className={menuItemClass + (props.danger ? " text-status-failed" : "")}>
       <span aria-hidden="true" className={"inline-flex w-3.75 shrink-0 justify-center [&_svg]:size-3.75" + (props.danger ? "" : " text-muted-foreground")}>
-        {props.icon}
+        {props.checked ? <CheckIcon /> : props.icon}
       </span>
       {props.label}
       {props.hint && <small className={menuHintClass}>{props.hint}</small>}

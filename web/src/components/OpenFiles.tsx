@@ -5,6 +5,7 @@ import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, CopyIcon, FolderIcon, KindIco
 import { CloseButton } from "./CloseButton";
 import { Menu, MenuItem, MenuLine } from "./Menu";
 import { Button } from "./ui/Button";
+import { useDismiss } from "./useDismiss";
 import { SearchField } from "./ui/fields";
 import { tip } from "./ui/Tooltip";
 
@@ -12,25 +13,6 @@ import { tip } from "./ui/Tooltip";
  * Many open files (mockup E21, design/mockups/e21-tabs.html): the list of all open files at
  * the end of the tab bar (B) and the menu of a tab (C).
  */
-
-/** Closes a popup on a click outside and on Escape. */
-function useDismiss(ref: React.RefObject<HTMLElement | null>, onClose: () => void, except?: React.RefObject<HTMLElement | null>) {
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (!ref.current?.contains(t) && !except?.current?.contains(t)) close.current();
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
-    window.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [ref, except]);
-}
 
 const nameOf = tabName;
 const dirOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");

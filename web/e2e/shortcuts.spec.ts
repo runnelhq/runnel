@@ -1,20 +1,17 @@
 import { expect, test } from "@playwright/test";
+import { openMore } from "./editor";
 
 // The overview of the keyboard shortcuts (mockup E29): opens with "?" (not while typing), Ctrl+/
-// and the keyboard in the header; the search filters by action and keys; Esc closes it.
+// and the menu "More" in the header; the search filters by action and keys; Esc closes it.
 // Against "runnel serve ../examples/hello"; nothing is saved.
 
 test("the overview of the shortcuts opens, filters and closes", async ({ page }) => {
   await page.goto("/");
-  const header = page.getByRole("button", { name: "Keyboard shortcuts" });
-  await expect(header).toHaveAttribute("data-tip", "Keyboard shortcuts");
-  await expect(header).toHaveAttribute("data-tip-keys", "?");
 
   // "?" opens it; the search field has the focus and the count names all shortcuts.
   await page.locator("body").press("?");
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(dialog).toBeVisible();
-  await expect(header).toHaveAttribute("aria-pressed", "true");
   const search = dialog.getByRole("textbox", { name: "Search actions or keys" });
   await expect(search).toBeFocused();
   const total = Number((await dialog.getByText(/^\d+ shortcuts$/).textContent())?.split(" ")[0]);
@@ -39,7 +36,6 @@ test("the overview of the shortcuts opens, filters and closes", async ({ page })
   // Esc closes; Ctrl+/ opens again, also from a text field; the × closes.
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(header).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("textbox", { name: /^Search (actions|transforms)$/ }).click();
   await page.keyboard.press("?");
   await expect(dialog).toHaveCount(0); // typing a question mark
@@ -48,8 +44,10 @@ test("the overview of the shortcuts opens, filters and closes", async ({ page })
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).toHaveCount(0);
 
-  // The keyboard in the header opens it.
-  await header.click();
+  // The menu in the header names the key and opens it.
+  const entry = (await openMore(page)).getByRole("menuitem", { name: "Keyboard shortcuts" });
+  await expect(entry).toContainText("?");
+  await entry.click();
   await expect(dialog).toBeVisible();
   await page.mouse.click(5, 400); // the backdrop
   await expect(dialog).toHaveCount(0);
@@ -60,8 +58,6 @@ test("on macOS the overview shows the symbols of the Mac", async ({ browser }) =
   const page = await context.newPage();
   await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Keyboard shortcuts" })).toHaveAttribute("data-tip", "Keyboard shortcuts");
-  await expect(page.getByRole("button", { name: "Keyboard shortcuts" })).toHaveAttribute("data-tip-keys", "?");
   // The editor has loaded (and listens to keys) once the files are there.
   await expect(page.getByRole("tree", { name: "Project files" })).toContainText("hello.workflow.yaml");
   await page.keyboard.press("Meta+/");

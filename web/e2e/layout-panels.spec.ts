@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openMore } from "./editor";
 
 // Hiding the panels and maximizing the canvas (mockup design/mockups/e30-panels.html): the
 // switches in the header, Ctrl+B, Ctrl+J, Ctrl+Shift+B and Ctrl+Shift+Enter, the double-click on
@@ -20,7 +21,7 @@ async function open(page: Page) {
 test("the switches in the header hide and show the panels", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("tree", { name: "Project files" })).toContainText("hello.workflow.yaml");
-  // Without an open file, only the sidebar and maximize can be used.
+  // Without an open file, only the switch of the sidebar can be used.
   await expect(switchOf(page, "Sidebar")).toHaveAttribute("aria-pressed", "true");
   await expect(switchOf(page, "Sidebar")).toHaveAttribute("data-tip", "Hide sidebar");
   await expect(switchOf(page, "Sidebar")).toHaveAttribute("data-tip-keys", "Ctrl+B");
@@ -127,9 +128,8 @@ test("maximizing shows only the canvas and restores the panels as they were", as
   await expect(body(page)).toHaveCount(0);
   // The tabs of the panel below stay.
   await expect(page.getByRole("button", { name: /^Problems/ })).toBeVisible();
-  await expect(switchOf(page, "Maximize canvas")).toHaveAttribute("aria-pressed", "true");
-  await expect(switchOf(page, "Maximize canvas")).toHaveAttribute("data-tip", "Restore panels");
-  await expect(switchOf(page, "Maximize canvas")).toHaveAttribute("data-tip-keys", "Ctrl+Shift+Enter");
+  await expect((await openMore(page)).getByRole("menuitem", { name: "Restore panels" })).toContainText("Ctrl+Shift+Enter");
+  await page.keyboard.press("Escape");
   const note = page.getByTestId("maximized-note");
   await expect(note).toHaveText("Maximized · Ctrl+Shift+Enter to restore");
   await expect(note).toHaveAttribute("data-tip", "Show the panels again as they were");
@@ -150,7 +150,7 @@ test("maximizing shows only the canvas and restores the panels as they were", as
   await expect(body(page)).toBeVisible();
 
   // Showing one panel ends maximizing; the others stay hidden.
-  await switchOf(page, "Maximize canvas").click();
+  await (await openMore(page)).getByRole("menuitem", { name: "Maximize canvas" }).click();
   await expect(note).toBeVisible();
   await page.keyboard.press("Control+b");
   await expect(note).toHaveCount(0);

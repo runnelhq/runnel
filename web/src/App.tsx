@@ -187,7 +187,8 @@ export function App(props: { openFirst?: string }) {
     <SearchContext.Provider value={search}>
     <PanelsContext.Provider value={panels}>
     <div className="grid h-full grid-rows-[48px_1fr_24px]">
-      <Header project={project} theme={theme} onTheme={setTheme} running={running} runsOpen={active === runsTab} onRuns={() => open(runsTab)} state={stateView.shown ? { open: active === stateTab, onOpen: () => open(stateTab) } : null} shortcutsOpen={shortcutsOpen} onShortcuts={() => setShortcutsOpen((o) => !o)} layout={<LayoutSwitches panels={panels} active={onTool ? null : active} />} />
+      <Header project={project} running={running} runsOpen={active === runsTab} onRuns={() => open(runsTab)} state={stateView.shown ? { open: active === stateTab, onOpen: () => open(stateTab) } : null} layout={<LayoutSwitches panels={panels} active={onTool ? null : active} />}
+        more={{ theme, onTheme: setTheme, maximized: panels.maximized, onMaximize: panels.toggleMaximize, onShortcuts: () => setShortcutsOpen(true) }} />
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       <div className="grid min-h-0" style={{ gridTemplateColumns: `${panels.sidebar ? widths.sidebar.value : 0}px 1fr` }}>
         {/* A hidden sidebar stays mounted: the explorer keeps its open folders. */}

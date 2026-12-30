@@ -35,6 +35,8 @@ const kinds = {
 
 /** A toggle that is on. */
 const pressedLook = "border-primary bg-accent text-accent-foreground";
+/** The same without a frame, for ghost buttons with a text (mockup E58). */
+const pressedGhost = "border-transparent bg-accent text-accent-foreground";
 
 export type ButtonKind = keyof typeof kinds;
 
@@ -54,7 +56,7 @@ export type ButtonProps = Common & {
 export function Button({ kind = "secondary", small, icon, busy, pressed, className, children, ...rest }: ButtonProps) {
   const padding = kind === "link" ? "px-0.5" : small ? "px-2" : "px-3";
   return (
-    <button {...attributes({ ...rest, blocked: rest.blocked || busy })} aria-pressed={pressed} className={`${base}rounded-md text-xs ${small ? "h-6 gap-1" : "h-7.5 gap-1.5"} ${padding} ${pressed ? pressedLook : kinds[kind]}${className ? " " + className : ""}`}>
+    <button {...attributes({ ...rest, blocked: rest.blocked || busy })} aria-pressed={pressed} className={`${base}rounded-md text-xs ${small ? "h-6 gap-1" : "h-7.5 gap-1.5"} ${padding} ${!pressed ? kinds[kind] : kind === "ghost" ? pressedGhost : pressedLook}${className ? " " + className : ""}`}>
       {busy ? <Spinner /> : icon}
       {children}
     </button>

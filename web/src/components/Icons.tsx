@@ -902,14 +902,6 @@ export const ChevronUpIcon = (p: P) => (
   </Icon>
 );
 
-/** The overview of the keyboard shortcuts (mockup E29): a keyboard. */
-export const KeyboardIcon = (p: P) => (
-  <Icon {...p}>
-    <rect x="2.5" y="6" width="19" height="12" rx="2" />
-    <path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 14h.01M18 14h.01M9 14h6" />
-  </Icon>
-);
-
 /** Go to file (mockup E28): a page with a magnifier. */
 export const GotoFileIcon = (p: P) => (
   <Icon {...p}>
@@ -958,6 +950,13 @@ export const LayoutPropertiesIcon = (p: P) => (
 export const MaximizeIcon = (p: P) => (
   <Icon strokeWidth={1.5} {...p}>
     <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+  </Icon>
+);
+
+/** A menu with what is needed rarely (mockup E58): three dots. */
+export const MoreIcon = (p: P) => (
+  <Icon strokeWidth={2.6} {...p}>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" />
   </Icon>
 );
 
