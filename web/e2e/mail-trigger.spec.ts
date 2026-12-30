@@ -92,6 +92,32 @@ test("shows and changes a mail trigger", async ({ page }) => {
   await expect(moveTo.getByRole("alert")).toContainText('missing required field "moveTo"');
 });
 
+// An answer of the server can change the height of the form while a list is open: the browser
+// then scrolls by itself, the list follows its field. Scrolling by hand closes it.
+test("an open list follows its field when the form becomes shorter", async ({ page }) => {
+  const form = await open(page);
+  const after = form.locator('[data-field="with.after"]').getByRole("combobox");
+  const filler = await after.evaluateHandle((field) => {
+    let part = field.parentElement!;
+    while (part.scrollHeight <= part.clientHeight || getComputedStyle(part).overflowY !== "auto") part = part.parentElement!;
+    const div = document.createElement("div");
+    div.style.height = "100px";
+    part.append(div);
+    part.scrollTop = part.scrollHeight;
+    return div;
+  });
+  await after.click();
+  const list = page.getByRole("listbox");
+  await expect(list).toBeVisible();
+  const gap = async () => (await after.boundingBox())!.y - (await list.boundingBox())!.y;
+  const before = { top: (await after.boundingBox())!.y, gap: await gap() };
+  await filler.evaluate((div) => (div.style.height = `${div.offsetHeight - 40}px`));
+  await expect.poll(async () => (await after.boundingBox())!.y).toBeCloseTo(before.top + 40, 0);
+  await expect.poll(gap).toBeCloseTo(before.gap, 0);
+  await filler.evaluate((div) => (div.parentElement!.scrollTop -= 20));
+  await expect(list).toHaveCount(0);
+});
+
 test("a folder of the project does not become a folder of the mailbox", async ({ page }) => {
   const form = await open(page);
   await form.getByRole("radio", { name: /New files in a folder/ }).click();
