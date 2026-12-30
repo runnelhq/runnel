@@ -1,0 +1,186 @@
+<!doctype html>
+<!--
+  Mockup E41 – Notes on the canvas (#595). Explanations next to the steps, for whoever looks after
+  the workflow next. They are part of the file (field notes) and have no effect on a run.
+
+  - canvas: the three looks (plain, info, warning); a note lies behind steps and links, so a
+    large one can also frame several steps.
+  - edit: a selected note with its handles; the panel "Properties" holds the text, the note on
+    the canvas is the preview.
+  - add: menu of the free canvas and the button next to zoom; shortcut N.
+  - pipeline: a frame around steps, and a text longer than the height that was set.
+  - yaml: how the notes stand in the file, with a problem.
+  Builds on E5/E6 (canvas), E7 (properties), E16 (menu), E17 (Markdown). Static, design tokens only.
+
+  Query parameters:
+    theme = light | dark                              (default light)
+    state = canvas | edit | add | pipeline | yaml     (default canvas)
+    controls = 0                                      hides the mockup control bar (screenshots)
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes on the canvas – Runnel</title>
+<link rel="icon" href="../logo/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens/runnel.css">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; font: 400 var(--rn-text-sm)/1.5 var(--rn-font-sans); color: var(--foreground); background: var(--background); -webkit-font-smoothing: antialiased; }
+  .mono { font-family: var(--rn-font-mono); }
+  svg.i { flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #mock { display: flex; gap: 14px; align-items: center; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--muted); font-size: var(--rn-text-xs); }
+  #mock a { color: var(--primary); }
+
+  .filebar { display: flex; flex: none; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+  .filebar .name { font: 500 var(--rn-text-xs)/1 var(--rn-font-mono); }
+  .seg { display: flex; padding: 2px; border-radius: var(--rn-radius-md); background: var(--muted); font-size: var(--rn-text-xs); }
+  .seg span { padding: 2px 10px; border-radius: var(--rn-radius-sm); color: var(--muted-foreground); }
+  .seg .on { background: var(--background); color: var(--foreground); font-weight: 500; box-shadow: var(--rn-shadow-sm); }
+  .right { display: flex; gap: 8px; margin-left: auto; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); background: var(--background); font-size: var(--rn-text-xs); font-weight: 500; }
+
+  .main { display: flex; flex: 1; min-height: 0; }
+  .canvas { position: relative; flex: 1; min-width: 0; overflow: hidden; background-color: var(--canvas); background-image: radial-gradient(circle, var(--canvas-grid) 1px, transparent 1.2px); background-size: 16px 16px; }
+  svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .edge { fill: none; stroke-width: 2; stroke: var(--link-success); }
+  .edge.data { stroke: var(--link-always); }
+  .node { position: absolute; display: flex; align-items: center; gap: 10px; width: 176px; height: 52px; padding: 0 12px 0 10px; border: 1px solid var(--node-border); border-radius: var(--rn-radius-lg); background: var(--node); box-shadow: var(--rn-shadow-sm); }
+  .node .text { min-width: 0; line-height: 1.25; }
+  .node b { display: block; font-weight: 600; } .node small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 400 var(--rn-text-2xs)/1.3 var(--rn-font-mono); color: var(--muted-foreground); }
+  .tile { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: var(--rn-radius-md); color: var(--rn-tiefe-0); }
+  .port { position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border: 1.5px solid var(--node-border); border-radius: 50%; background: var(--node); } .port.in { left: -5px; } .port.out { right: -5px; }
+
+  /* The note: no shadow, no tile and no ports, so that it does not look like a step */
+  .note { --tone: var(--muted-foreground); --fill: var(--card); position: absolute; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent); border-radius: var(--rn-radius-md); background: color-mix(in srgb, var(--fill) 88%, transparent); font-size: var(--rn-text-xs); line-height: 1.55; }
+  .note.info { --tone: var(--primary); --fill: var(--accent); }
+  .note.warning { --tone: var(--warning); --fill: var(--warning-soft); }
+  .note.info, .note.warning { padding-left: 34px; }
+  .note > svg { position: absolute; top: 11px; left: 11px; color: var(--tone); }
+  .note p { margin: 0 0 6px; } .note > :last-child { margin-bottom: 0; }
+  .note h3 { margin: 0 0 4px; font-size: var(--rn-text-sm); font-weight: 600; }
+  .note ul { margin: 0 0 6px; padding-left: 16px; }
+  .note code { padding: 0 4px; border-radius: var(--rn-radius-sm); background: color-mix(in srgb, var(--tone) 12%, transparent); font: 400 var(--rn-text-2xs)/1.5 var(--rn-font-mono); }
+  .note a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+  .note.selected { outline: 2px solid var(--node-selected); outline-offset: 1px; }
+  .note .cut { position: absolute; right: 1px; bottom: 1px; left: 1px; display: flex; align-items: flex-end; justify-content: center; height: 40px; padding-bottom: 4px; border-radius: 0 0 var(--rn-radius-md) var(--rn-radius-md); background: linear-gradient(transparent, var(--fill) 70%); font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .handle { position: absolute; width: 9px; height: 9px; border: 1.5px solid var(--node-selected); border-radius: 2px; background: var(--background); }
+
+  .zoom { position: absolute; bottom: 14px; left: 14px; display: flex; align-items: flex-end; gap: 8px; }
+  .stack { overflow: hidden; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--card); box-shadow: var(--rn-shadow-sm); }
+  .stack span { display: grid; place-items: center; width: 30px; height: 30px; } .stack span + span { border-top: 1px solid var(--border); }
+  .stack .hover { background: var(--accent); color: var(--accent-foreground); }
+  .pct { height: 22px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--rn-radius-sm); background: var(--card); font: 400 var(--rn-text-2xs)/20px var(--rn-font-mono); color: var(--muted-foreground); }
+  .menu { position: absolute; width: 220px; padding: 4px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); background: var(--popover); box-shadow: var(--rn-shadow-md); font-size: var(--rn-text-xs); }
+  .menu div { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: var(--rn-radius-sm); } .menu .on { background: var(--accent); color: var(--accent-foreground); }
+  .menu kbd { margin-left: auto; font: 400 var(--rn-text-2xs)/1 var(--rn-font-mono); color: var(--muted-foreground); }
+  .tip { position: absolute; padding: 4px 8px; border-radius: var(--rn-radius-sm); background: var(--foreground); color: var(--background); font-size: var(--rn-text-2xs); white-space: nowrap; }
+
+  .props { flex: none; width: 320px; border-left: 1px solid var(--border); background: var(--background); }
+  .props .top { display: flex; align-items: center; height: 36px; padding: 0 16px; border-bottom: 1px solid var(--border); font-size: var(--rn-text-xs); font-weight: 600; } .props .top svg { margin-left: auto; color: var(--muted-foreground); }
+  .pbody { padding: 14px 16px; }
+  .ph { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; } .ph b { display: block; font-weight: 600; } .ph small { font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .ph .sq { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: var(--rn-radius-md); color: var(--muted-foreground); }
+  .f { margin-bottom: 14px; }
+  .lab { display: flex; align-items: baseline; margin-bottom: 4px; font-size: var(--rn-text-xs); font-weight: 500; } .lab .key { margin-left: auto; font: 400 var(--rn-text-2xs)/1.4 var(--rn-font-mono); color: var(--muted-foreground); }
+  .area { min-height: 176px; padding: 7px 9px; border: 1px solid var(--ring); border-radius: var(--rn-radius-md); outline: 3px solid color-mix(in srgb, var(--ring) 22%, transparent); font: 400 var(--rn-text-xs)/1.6 var(--rn-font-mono); white-space: pre-wrap; }
+  .caret { display: inline-block; width: 1px; height: 14px; background: var(--foreground); vertical-align: text-bottom; }
+  .help { margin-top: 5px; font-size: var(--rn-text-2xs); color: var(--muted-foreground); }
+  .choice { display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: var(--rn-radius-md); background: var(--muted); }
+  .choice span { display: flex; align-items: center; justify-content: center; gap: 6px; height: 26px; border-radius: var(--rn-radius-sm); font-size: var(--rn-text-xs); color: var(--muted-foreground); }
+  .choice .on { background: var(--background); color: var(--foreground); font-weight: 500; box-shadow: var(--rn-shadow-sm); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .input { height: 30px; padding: 0 9px; border: 1px solid var(--input); border-radius: var(--rn-radius-md); font-size: var(--rn-text-xs); line-height: 28px; } .input.ph0 { color: var(--muted-foreground); }
+
+  .code { flex: 1; padding: 12px 0; overflow: hidden; font: 400 var(--rn-text-xs)/1.65 var(--rn-font-mono); }
+  .code div { padding-right: 16px; white-space: pre; } .code i { display: inline-block; width: 48px; padding-right: 16px; font-style: normal; text-align: right; color: var(--muted-foreground); }
+  .code .k { color: var(--primary); } .code .bad { background: var(--danger-soft); } .code u { text-decoration: underline wavy var(--destructive); text-underline-offset: 3px; }
+  .problems { flex: none; border-top: 1px solid var(--border); } .problems .head { display: flex; gap: 6px; align-items: center; height: 32px; padding: 0 16px; border-bottom: 1px solid var(--border); font-size: var(--rn-text-xs); font-weight: 600; }
+  .problems .row { display: flex; gap: 10px; align-items: center; height: 32px; padding: 0 16px; font-size: var(--rn-text-xs); } .problems .row svg { color: var(--destructive); } .problems .row .pos { margin-left: auto; font: 400 var(--rn-text-2xs)/1 var(--rn-font-mono); color: var(--muted-foreground); }
+</style>
+</head>
+<body>
+<div id="mock"><b>Mockup E41</b>
+  <a data-state="canvas">canvas</a><a data-state="edit">edit</a><a data-state="add">add</a><a data-state="pipeline">pipeline</a><a data-state="yaml">yaml</a>
+  <span style="flex:1"></span><a data-theme="light">light</a><a data-theme="dark">dark</a></div>
+<script>
+  const states = ["canvas", "edit", "add", "pipeline", "yaml"];
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") === "dark" ? "dark" : "light";
+  const state = states.includes(params.get("state")) ? params.get("state") : "canvas";
+  document.documentElement.dataset.theme = theme;
+  if (params.get("controls") === "0") document.getElementById("mock").remove();
+  else {
+    document.querySelectorAll("a[data-theme]").forEach((a) => (a.href = `?theme=${a.dataset.theme}&state=${state}`));
+    document.querySelectorAll("a[data-state]").forEach((a) => (a.href = `?theme=${theme}&state=${a.dataset.state}`));
+  }
+  const icon = (d, s = 14) => `<svg class="i" viewBox="0 0 24 24" width="${s}" height="${s}">${d}</svg>`;
+  const sign = {
+    note: '<path d="M4 4h16v11l-5 5H4zM15 20v-5h5M8 9h8M8 13h4"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8h.01"/>',
+    warning: '<path d="M12 4l9 16H3zM12 10v4M12 17h.01"/>',
+    error: '<path d="M6 6l12 12M18 6L6 18"/>',
+    paste: '<path d="M8 5H5v16h14V5h-3M8 3h8v4H8z"/>',
+    start: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
+    download: '<path d="M4 3h16v7H4zM7.5 6.5h.01M12 13v8M8.5 17.5L12 21l3.5-3.5"/>',
+    pipeline: '<path d="M3 7h5l3 5-3 5H3M11 12h10M17 8l4 4-4 4"/>',
+    move: '<path d="M4 3h16v7H4zM7.5 6.5h.01M6 17h11M14 14l3 3-3 3"/>',
+    csv: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6"/>',
+    filter: '<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',
+    db: '<ellipse cx="10" cy="6" rx="6" ry="2.5"/><path d="M4 6v12c0 1.4 2.7 2.5 6 2.5M16 6v4"/>',
+  };
+  const node = (x, y, id, type, s, cat, ports = "io") => `<div class="node" style="left:${x}px;top:${y}px">${ports.includes("i") ? '<span class="port in"></span>' : ""}<span class="tile" style="background:var(--rn-kategorie-${cat})">${icon(sign[s], 16)}</span><span class="text"><b>${id}</b><small>${type}</small></span>${ports.includes("o") ? '<span class="port out"></span>' : ""}</div>`;
+  const edges = (list, cls = "") => `<svg class="edges">${list.map(([x1, y1, x2, y2]) => { const c = Math.max(24, (x2 - x1) / 2); return `<path class="edge ${cls}" d="M${x1} ${y1} C${x1 + c} ${y1} ${x2 - c} ${y2} ${x2} ${y2}"/>`; }).join("")}</svg>`;
+  const note = (x, y, w, h, style, html, extra = "") => `<div class="note ${style} ${extra}" style="left:${x}px;top:${y}px;width:${w}px;${h ? `height:${h}px` : ""}">${style === "info" || style === "warning" ? icon(sign[style], 15) : ""}${html}</div>`;
+  const handles = (x, y, w, h) => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => `<span class="handle" style="left:${x + a * w - 5}px;top:${y + b * h - 5}px"></span>`).join("");
+  const zoom = (hover = "") => `<div class="zoom"><div class="stack"><span>${icon('<path d="M12 5v14M5 12h14"/>')}</span><span>${icon('<path d="M5 12h14"/>')}</span><span>${icon('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}</span></div><div class="stack"><span class="${hover}">${icon(sign.note)}</span></div><span class="pct">100 %</span></div>`;
+  const bar = (name, view = "Canvas") => `<div class="filebar"><span class="name">${name}</span><span class="seg"><span class="${view === "Canvas" ? "on" : ""}">Canvas</span><span class="${view === "YAML" ? "on" : ""}">YAML</span></span><span class="right"><span class="btn"><span style="display:inline-flex;color:var(--success)">${icon(sign.start)}</span>Run</span><span class="btn">Save</span></span></div>`;
+  const props = (body) => `<div class="props"><div class="top">Properties${icon(sign.error)}</div><div class="pbody">${body}</div></div>`;
+
+  const wide = state !== "edit"; // more room without the panel
+  const dx = wide ? 120 : 0;
+  const workflow = edges([[dx + 216, 306, dx + 264, 306], [dx + 440, 306, dx + 488, 306], [dx + 664, 306, dx + 712, 306]])
+    + node(dx + 40, 280, "start", "core.start", "start", "ausfuehrung", "o") + node(dx + 264, 280, "fetch-orders", "transfer.download", "download", "netzwerk")
+    + node(dx + 488, 280, "import", "core.run-pipeline", "pipeline", "ausfuehrung") + node(dx + 712, 280, "put-away", "transfer.move", "move", "netzwerk");
+  const about = `<h3>Orders of the shop</h3><p>The shop puts a CSV file on its server <b>every hour</b>. Contact and format: <a>orders.md</a></p>`;
+  const lock = `<p><b>The table is locked from 2 to 3 am.</b> The backup runs then; an import in this hour fails.</p>`;
+  const why = `<p>Moved only after the import, so that a file whose import failed comes again:</p><ul><li>done: <code>/archive</code></li><li>failed: stays in <code>/out</code></li></ul>`;
+  const notes = note(dx + 40, 120, 368, 0, "", about) + note(dx + 456, 376, 240, 0, "warning", lock, state === "edit" ? "selected" : "");
+
+  let html;
+  if (state === "canvas") {
+    html = bar("import-orders.workflow.yaml") + `<div class="main"><div class="canvas">${notes}${note(dx + 712, 376, 256, 0, "info", why)}${workflow}${zoom()}</div></div>`;
+  } else if (state === "edit") {
+    html = bar("import-orders.workflow.yaml") + `<div class="main"><div class="canvas">${notes}${workflow}${zoom()}</div>${props(`
+      <div class="ph"><span class="sq">${icon(sign.note, 16)}</span><span><b>Note</b><small>Explains; no effect on a run</small></span></div>
+      <div class="f"><div class="lab">Text<span class="key">text</span></div><div class="area">**The table is locked from 2 to 3 am.** The backup runs then; an import in this hour fails.<span class="caret"></span></div><div class="help">Markdown: **bold**, lists, \`code\`, [link](docs/orders.md). The note on the canvas is the preview.</div></div>
+      <div class="f"><div class="lab">Look<span class="key">style</span></div><div class="choice"><span>${icon(sign.note)}Plain</span><span>${icon(sign.info)}Info</span><span class="on">${icon(sign.warning)}Warning</span></div></div>
+      <div class="two"><div class="f"><div class="lab">Width<span class="key">width</span></div><div class="input">240</div></div><div class="f"><div class="lab">Height<span class="key">height</span></div><div class="input ph0">as the text</div></div></div>`)}</div>`;
+  } else if (state === "add") {
+    html = bar("import-orders.workflow.yaml") + `<div class="main"><div class="canvas">${workflow}
+      <div class="menu" style="left:520px;top:392px"><div class="on">${icon(sign.note, 15)}Add note<kbd>N</kbd></div><div>${icon(sign.paste, 15)}Paste<kbd>Ctrl+V</kbd></div></div>
+      ${zoom("hover")}<span class="tip" style="left:52px;bottom:52px">Add note (N)</span></div></div>`;
+  } else if (state === "pipeline") {
+    const long = `<h3>Two sources</h3><p>The old shop sends <code>customer</code>, the new one <code>customer_no</code>. Both are brought to one name in <b>names</b>.</p><p>The old shop is switched off in summer; then this path can go, and with it the filter and the`;
+    html = bar("orders.pipeline.yaml") + `<div class="main"><div class="canvas">
+      ${note(96, 104, 480, 176, "info", "<h3>Check</h3><p>Orders without a customer number are left out here.</p>")}
+      ${note(632, 344, 304, 136, "", `${long}</p><span class="cut">More in the properties</span>`)}
+      ${edges([[296, 226, 368, 226], [544, 226, 664, 226], [840, 226, 912, 226]], "data")}
+      ${node(120, 200, "read", "csv.input", "csv", "eingabe", "o")}${node(368, 200, "with-customer", "core.filter", "filter", "fluss")}${node(664, 200, "names", "core.select-fields", "note", "transformation").replace(sign.note, '<path d="M5 6h14M5 12h9M5 18h5M17 15l2 2 3-4"/>')}${node(912, 200, "store", "db.table-output", "db", "ausgabe", "i")}
+      ${zoom()}</div></div>`;
+  } else {
+    const k = (t) => t.replace(/^(\s*(?:- )?)([a-z-]+):/, '$1<span class="k">$2</span>:');
+    const lines = ["layout:", "  start: { x: 40, y: 280 }", "  fetch-orders: { x: 264, y: 280 }", "  import: { x: 488, y: 280 }", "  put-away: { x: 712, y: 280 }", "notes:", "  - x: 40", "    y: 120", "    width: 368", "    text: |", "      ### Orders of the shop", "      The shop puts a CSV file on its server **every hour**.", "      Contact and format: [orders.md](docs/orders.md)", "  - x: 456", "    y: 376", "    style: warning", "    text: >-", "      **The table is locked from 2 to 3 am.** The backup runs then;", "      an import in this hour fails.", "  - x: 712", "    y: 376", "    width: 256", "    style: <u>hint</u>", "    text: Moved only after the import."];
+    html = bar("import-orders.workflow.yaml", "YAML") + `<div class="code">${lines.map((l, i) => `<div class="${l.includes("<u>") ? "bad" : ""}"><i>${i + 31}</i>${k(l)}</div>`).join("")}</div>
+      <div class="problems"><div class="head">Problems <span style="color:var(--muted-foreground)">1</span></div><div class="row">${icon(sign.error)}<span>notes[2]: unknown style "hint" (allowed: info, warning)</span><span class="pos">53:12</span></div></div>`;
+  }
+  document.body.insertAdjacentHTML("beforeend", html);
+  if (state === "edit") { // handles at the corners of the selected note, whose height follows its text
+    const n = document.querySelector(".note.selected");
+    n.insertAdjacentHTML("afterend", handles(n.offsetLeft, n.offsetTop, n.offsetWidth, n.offsetHeight));
+  }
+</script>
+</body>
+</html>
