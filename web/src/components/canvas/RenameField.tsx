@@ -52,7 +52,7 @@ export function RenameField(props: { id: string; taken: Set<string>; onDone: (id
         role={error ? "alert" : undefined}
         className="absolute top-15 left-1/2 -translate-x-1/2 rounded-sm border border-border bg-card px-1.5 py-0.5 text-2xs whitespace-nowrap text-muted-foreground shadow-sm"
       >
-        {error ? <span className="text-destructive">✖ {error}</span> : <>Enter: rename · Esc: keep “{props.id}” · letters, digits, - and _</>}
+        {error ? <span className="text-status-failed">✖ {error}</span> : <>Enter: rename · Esc: keep “{props.id}” · letters, digits, - and _</>}
       </span>
     </>
   );

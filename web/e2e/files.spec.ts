@@ -26,7 +26,7 @@ test("opens files in tabs and shows them as highlighted YAML", async ({ page }) 
   await expect(page.getByRole("tab", { name: /hello\.workflow\.yaml/ })).toHaveAttribute("aria-selected", "true");
   // Workflows have the compact file bar in every view: the path in the tooltip, no kind badge.
   await expect(page.getByTestId("crumbs")).toHaveText("hello.workflow.yaml");
-  await expect(page.getByTestId("crumbs")).toHaveAttribute("title", "workflows/hello.workflow.yaml");
+  await expect(page.getByTestId("crumbs")).toHaveAttribute("data-tip", "workflows/hello.workflow.yaml");
   await expect(page.getByRole("button", { name: "Copy path" })).toBeVisible();
   // Workflows are edited in the YAML view too (E9): no "Read-only", highlighted as before.
   await expect(page.getByText("Read-only")).toHaveCount(0);
@@ -42,7 +42,7 @@ test("opens files in tabs and shows them as highlighted YAML", async ({ page }) 
   await expect(page.getByRole("tab")).toHaveCount(2);
   // The same file bar for every kind (E48): the name with the path in its tooltip.
   await expect(page.getByTestId("crumbs")).toHaveText("dev.environment.yaml");
-  await expect(page.getByTestId("crumbs")).toHaveAttribute("title", "environments/dev.environment.yaml");
+  await expect(page.getByTestId("crumbs")).toHaveAttribute("data-tip", "environments/dev.environment.yaml");
   await expect(page.getByTestId("crumbs")).toHaveAttribute("data-kind", "Environment");
   await expect(page.getByRole("button", { name: "Copy path" })).toBeVisible();
   // Environments open as a form (E20b) and are edited in the YAML view as well (E10).

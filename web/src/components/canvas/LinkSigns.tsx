@@ -3,6 +3,7 @@ import { outcomeText, reasonText } from "../../links";
 import type { ExecutorOutput } from "../../mapping";
 import type { LinkEdgeData } from "../LinkEdge";
 import { OutcomeSign } from "../LinkKinds";
+import { tip } from "../ui/Tooltip";
 
 /** Text of the sign of a result: ⊘ (with "false" for a condition), –, "true" for a followed condition; "· 3×" when evaluated more than once. */
 export function outcomeChip(data?: LinkEdgeData): { text: ReactNode; yes: boolean } | null {
@@ -24,14 +25,14 @@ export function OutcomeChip(props: { id: string; data: LinkEdgeData; result: key
     <button
       type="button"
       data-testid={`link-outcome-${id}`}
-      title={`${outcomeText[result].join(" ")} · ${reasonText(data.outcome!)}\nClick for details`}
+      {...tip(`${outcomeText[result].join(" ")} · ${reasonText(data.outcome!)}\nClick for details`)}
       onClick={(e) => {
         // Not the click on the link, which opens its menu (mockup E6b).
         e.stopPropagation();
         data.onOutcome?.();
       }}
       className={
-        "nodrag nopan pointer-events-auto absolute inline-flex h-4.5 cursor-pointer items-center gap-0.75 rounded-full border bg-card px-1.5 font-mono text-[10px] leading-none font-semibold whitespace-nowrap shadow-sm " +
+        "nodrag nopan pointer-events-auto absolute inline-flex h-4.5 cursor-pointer items-center gap-0.75 rounded-full border bg-card px-1.5 font-mono text-2xs leading-none font-semibold whitespace-nowrap shadow-sm " +
         (chip.yes ? "border-link-expression text-expression" : "border-border text-muted-foreground") +
         (ne ? " border-dashed" : "") +
         (data.cardOpen || selected ? " text-foreground outline-2 outline-offset-1 outline-node-selected" : "")
@@ -50,7 +51,7 @@ export function RowsChip(props: { id: string; rows: number; preview?: boolean; k
   return (
     <span
       data-testid={`rows-${id}`}
-      title={`${data.rows} ${data.rows === 1 ? "record" : "records"}`}
+      {...tip(`${data.rows} ${data.rows === 1 ? "record" : "records"}`)}
       className="pointer-events-none absolute inline-flex h-5 items-center rounded-full border bg-card px-1.75 font-mono text-2xs leading-none font-semibold whitespace-nowrap tabular-nums shadow-sm"
       style={{
         // At the middle; on error and info links below their symbol.
@@ -81,9 +82,9 @@ export function OutputChip(props: { id: string; output: ExecutorOutput; selected
   return (
     <span
       data-testid={`output-${props.id}`}
-      title={outputTitles[props.output]}
+      {...tip(outputTitles[props.output])}
       className={
-        "pointer-events-none absolute inline-flex h-4.5 items-center rounded-full border bg-card px-1.75 font-mono text-[10px] leading-none whitespace-nowrap shadow-sm " +
+        "pointer-events-none absolute inline-flex h-4.5 items-center rounded-full border bg-card px-1.75 font-mono text-2xs leading-none whitespace-nowrap shadow-sm " +
         (main ? "border-border font-medium text-muted-foreground" : "border-link-always font-semibold text-foreground") +
         (props.selected ? " outline-2 outline-offset-2 outline-node-selected" : "")
       }

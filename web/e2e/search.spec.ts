@@ -7,7 +7,8 @@ import { expect, test } from "@playwright/test";
 test("quick open finds files by letters of name and path", async ({ page }) => {
   await page.goto("/");
   const button = page.getByRole("button", { name: "Go to file" });
-  await expect(button).toHaveAttribute("title", "Go to file (Ctrl+P)");
+  await expect(button).toHaveAttribute("data-tip", "Go to file");
+  await expect(button).toHaveAttribute("data-tip-keys", "Ctrl+P");
   await expect(page.getByRole("tree", { name: "Project files" })).toContainText("hello.workflow.yaml");
 
   // Ctrl+P opens the field with the focus; the letters in order find the file.

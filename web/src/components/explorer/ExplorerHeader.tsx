@@ -1,6 +1,7 @@
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { keyHint } from "../../shortcuts";
 import { CollapseAllIcon, GotoFileIcon, PlusIcon, ReloadIcon, SearchIcon } from "../Icons";
+import { IconButton } from "../ui/Button";
 
 /** The header of the explorer: go to file, search, new, collapse all and reload (mockups E4, E28). */
 export function ExplorerHeader(props: {
@@ -17,59 +18,54 @@ export function ExplorerHeader(props: {
       <span className="inline-flex gap-0.5">
         {search && (
           <>
-            <button
-              type="button"
-              title={`Go to file (${keyHint("quickOpen")})`}
-              aria-label="Go to file"
-              aria-pressed={search.quickOpen}
+            <IconButton
+              onMuted
+              label="Go to file"
+              keys={keyHint("quickOpen")}
+              pressed={search.quickOpen}
               onMouseDown={(e) => search?.quickOpen && e.stopPropagation()}
               onClick={search.onQuickOpen}
-              className="grid size-6 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-pressed:bg-sidebar-accent aria-pressed:text-sidebar-accent-foreground"
             >
               <GotoFileIcon width={15} height={15} />
-            </button>
-            <button
-              type="button"
-              title={`Search in project (${keyHint("searchProject")})`}
-              aria-label="Search in project"
-              aria-pressed={search.searchOpen}
+            </IconButton>
+            <IconButton
+              onMuted
+              label="Search in project"
+              keys={keyHint("searchProject")}
+              pressed={search.searchOpen}
               onClick={search.onSearch}
-              className="grid size-6 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-pressed:bg-sidebar-accent aria-pressed:text-sidebar-accent-foreground"
             >
               <SearchIcon width={15} height={15} />
-            </button>
+            </IconButton>
           </>
         )}
         {onNew && (
-          <button
-            type="button"
-            title="New file or folder"
-            aria-label="New"
+          <IconButton
+            onMuted
+            label="New"
+            tooltip="New file or folder"
             aria-haspopup="menu"
             onClick={onNew}
-            className="grid size-6 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           >
             <PlusIcon width={15} height={15} />
-          </button>
+          </IconButton>
         )}
-        <button
-          type="button"
-          title="Collapse all folders"
-          aria-label="Collapse all"
+        <IconButton
+          onMuted
+          label="Collapse all"
+          tooltip="Collapse all folders"
           onClick={onCollapse}
-          className="grid size-6 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
         >
           <CollapseAllIcon width={15} height={15} />
-        </button>
-        <button
-          type="button"
-          title="Reload"
-          aria-label="Reload explorer"
+        </IconButton>
+        <IconButton
+          onMuted
+          label="Reload explorer"
+          tooltip="Reload"
           onClick={onReload}
-          className="grid size-6 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
         >
-          <ReloadIcon />
-        </button>
+          <ReloadIcon width={15} height={15} />
+        </IconButton>
       </span>
     </div>
   );

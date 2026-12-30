@@ -2,10 +2,11 @@ import { useState, type ReactNode } from "react";
 import { tileColor, type Descriptor } from "../../catalog";
 import { namedOutputs, type ExecutorOutput } from "../../mapping";
 import type { LinkKind } from "../../workflow";
-import { ActionIcon, SearchIcon, TrashIcon } from "../Icons";
+import { ActionIcon, TrashIcon } from "../Icons";
 import { Menu, MenuItem, menuItemClass, MenuLine } from "../Menu";
 import type { LinkEdgeData } from "../LinkEdge";
 import { linkColors, linkSymbols, type SettableKind } from "../LinkKinds";
+import { SearchField } from "../ui/fields";
 
 const workflowKinds: [SettableKind, string, string?][] = [
   ["success", "On success"],
@@ -50,14 +51,14 @@ export function LinkMenu(props: { data: LinkEdgeData; kind: LinkKind; info: bool
           className={menuItemClass}
         >
           <span
-            className={"grid size-4.5 place-items-center rounded-full border-[1.5px] border-current bg-card text-[10px] font-bold" + (k === "info" ? " border-dotted" : "")}
+            className={"grid size-4.5 place-items-center rounded-full border-[1.5px] border-current bg-card text-2xs font-bold" + (k === "info" ? " border-dotted" : "")}
             style={{ color: linkColors[k] }}
           >
             {k === "data" ? "→" : linkSymbols[k]}
           </span>
           {label}
-          {kind === k && <span className="ml-auto font-mono text-[10px] text-muted-foreground">✔</span>}
-          {key && <span className={(kind === k ? "ml-2" : "ml-auto") + " font-mono text-[10px] text-muted-foreground"}>{key}</span>}
+          {kind === k && <span className="ml-auto font-mono text-2xs text-muted-foreground">✔</span>}
+          {key && <span className={(kind === k ? "ml-2" : "ml-auto") + " font-mono text-2xs text-muted-foreground"}>{key}</span>}
         </button>
       ))}
       <MenuLine />
@@ -83,11 +84,11 @@ function OutputItems(props: { data: LinkEdgeData; kind: LinkKind }) {
             onClick={() => data.onOutput?.(o)}
             className={menuItemClass}
           >
-            <span className="grid size-4.5 place-items-center rounded-full border-[1.5px] border-current bg-card text-[10px] font-bold" style={{ color: linkColors.data }}>
+            <span className="grid size-4.5 place-items-center rounded-full border-[1.5px] border-current bg-card text-2xs font-bold" style={{ color: linkColors.data }}>
               →
             </span>
             {label}
-            <span className="ml-auto font-mono text-[10px] text-muted-foreground">{on ? "✔" : note}</span>
+            <span className="ml-auto font-mono text-2xs text-muted-foreground">{on ? "✔" : note}</span>
           </button>
         );
       })}
@@ -136,30 +137,26 @@ function InsertStep(props: { types: Descriptor[]; pipeline: boolean; onInsert: (
       </button>
       {open && (
         <div className="px-1 pt-1.5 pb-1">
-          <label className="flex h-7 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-muted-foreground">
-            <SearchIcon width={14} height={14} />
-            <input
-              autoFocus
-              value={query}
-              aria-label={`Search ${props.pipeline ? "transforms" : "actions"} to insert`}
-              placeholder={`Search ${props.pipeline ? "transforms" : "actions"}`}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setActive(0);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                  e.preventDefault();
-                  setActive(Math.max(0, Math.min(matches.length - 1, at + (e.key === "ArrowDown" ? 1 : -1))));
-                }
-                if (e.key === "Enter" && matches[at]) {
-                  e.preventDefault();
-                  props.onInsert(matches[at].type);
-                }
-              }}
-              className="min-w-0 flex-1 border-0 bg-transparent text-foreground outline-none"
-            />
-          </label>
+          <SearchField
+            autoFocus
+            label={`Search ${props.pipeline ? "transforms" : "actions"} to insert`}
+            placeholder={`Search ${props.pipeline ? "transforms" : "actions"}`}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setActive(Math.max(0, Math.min(matches.length - 1, at + (e.key === "ArrowDown" ? 1 : -1))));
+              }
+              if (e.key === "Enter" && matches[at]) {
+                e.preventDefault();
+                props.onInsert(matches[at].type);
+              }
+            }}
+          />
           <ul role="listbox" aria-label="Steps to insert" className="m-0 mt-1 max-h-60 list-none overflow-auto p-0">
             {matches.map((d, i) => (
               <li
@@ -175,9 +172,9 @@ function InsertStep(props: { types: Descriptor[]; pipeline: boolean; onInsert: (
                 </span>
                 <span className="min-w-0 leading-tight">
                   <span className="block truncate">{marked(d.label, q)}</span>
-                  <span className="block truncate font-mono text-[10px] text-muted-foreground">{marked(d.type, q)}</span>
+                  <span className="block truncate font-mono text-2xs text-muted-foreground">{marked(d.type, q)}</span>
                 </span>
-                {i === at && <span className="ml-auto font-mono text-[10px] text-muted-foreground">Enter</span>}
+                {i === at && <span className="ml-auto font-mono text-2xs text-muted-foreground">Enter</span>}
               </li>
             ))}
             {matches.length === 0 && <li className="px-2 py-1.5 text-xs text-muted-foreground">No {props.pipeline ? "transform" : "action"} matches “{query}”</li>}

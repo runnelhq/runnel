@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Button, IconButton } from "./Button";
 import { Checkbox, FieldLabel, Switch, TextField } from "./fields";
 import { matching, moveTo, typedTo, type Option } from "./options";
-import { placeAt } from "./place";
+import { anchorOf, placeAt } from "./place";
 import { Select } from "./Select";
 import { Views } from "./Views";
 
@@ -63,6 +63,18 @@ describe("placeAt", () => {
   it("stays in the window", () => {
     expect(placeAt({ ...field, left: 700 }, { width: 200, height: 20 }, view, 6, "center").left).toBe(592);
     expect(placeAt({ ...field, left: 0, width: 20 }, { width: 200, height: 20 }, view, 6, "center").left).toBe(8);
+  });
+});
+
+describe("anchorOf", () => {
+  const line = { left: 280, top: 48, width: 6, height: 700 };
+  it("takes the place of the pointer on a tall element, inside it", () => {
+    expect(anchorOf(line, 300)).toEqual({ left: 280, top: 300, width: 6, height: 12 });
+    expect(anchorOf(line, 10).top).toBe(48);
+  });
+  it("leaves other elements as they are", () => {
+    const button = { left: 10, top: 10, width: 30, height: 30 };
+    expect(anchorOf(button, 300)).toBe(button);
   });
 });
 

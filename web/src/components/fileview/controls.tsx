@@ -3,6 +3,7 @@ import { CodeIcon, CopyIcon, EyeIcon, FlaskIcon, FormIcon, LinesIcon, PipelineIc
 import { IconButton } from "../ui/Button";
 import { Views } from "../ui/Views";
 import type { View } from "./types";
+import { tip } from "../ui/Tooltip";
 
 export function ViewSwitch(props: { view: View; onView: (v: View) => void; pipeline?: boolean; notAGraph?: boolean; document?: boolean; form?: boolean; overview?: boolean; test?: boolean }) {
   const views: [View, string, typeof CodeIcon][] = props.test
@@ -49,14 +50,14 @@ export function ViewSwitch(props: { view: View; onView: (v: View) => void; pipel
 
 export function Badge(props: {
   children: React.ReactNode;
-  title?: string;
+  tooltip?: string;
   testId?: string;
   tone?: "error" | "warning" | "accent";
   onClick?: () => void;
 }) {
   const tone =
     props.tone === "error"
-      ? "bg-danger-soft text-destructive"
+      ? "bg-danger-soft text-status-failed"
       : props.tone === "warning"
         ? "bg-warning-soft text-warning"
         : props.tone === "accent"
@@ -64,7 +65,7 @@ export function Badge(props: {
           : "bg-secondary text-secondary-foreground";
   return (
     <span
-      title={props.title}
+      {...tip(props.tooltip)}
       data-testid={props.testId}
       role={props.onClick ? "button" : undefined}
       tabIndex={props.onClick ? 0 : undefined}

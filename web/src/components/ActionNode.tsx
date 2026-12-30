@@ -6,6 +6,7 @@ import type { Problem } from "../workflow";
 import { ActionIcon } from "./Icons";
 import { popoverSpace, runLook, severityRank } from "./canvas/node";
 import { DataSign, NodeChips, NodeText, OpenMapped, ProblemsPopover, RunMarker, SeverityMarker } from "./canvas/NodeParts";
+import { tip } from "./ui/Tooltip";
 
 export interface ActionNodeData extends Record<string, unknown> {
   id: string;
@@ -109,7 +110,7 @@ export function ActionNode({ data, selected, positionAbsoluteY, height }: NodePr
           id="info"
           position={Position.Top}
           isConnectable={!!data.connectable}
-          title={data.info === "missing" ? "No info link: drag a link from the transform with the lookup data here" : "Info link: lookup data"}
+          {...tip(data.info === "missing" ? "No info link: drag a link from the transform with the lookup data here" : "Info link: lookup data")}
           data-testid={`info-port-${data.id}`}
           className={"runnel-port runnel-info-port" + (data.info === "missing" ? " missing" : "")}
         />

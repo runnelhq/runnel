@@ -65,7 +65,7 @@ export function RunStateBadge(props: { state: RunState; onClick: () => void }) {
     <Badge
       testId="run-state"
       tone={save ? "accent" : undefined}
-      title={`${save ? "Run stores the values of the state when it succeeds" : "Run starts with an empty state and stores nothing"}; click to change it`}
+      tooltip={`${save ? "Run stores the values of the state when it succeeds" : "Run starts with an empty state and stores nothing"}; click to change it`}
       onClick={props.onClick}
     >
       <StateIcon state={props.state} size={12} />

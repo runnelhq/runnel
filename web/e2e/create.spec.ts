@@ -69,7 +69,7 @@ test("the palette lists the actions of the catalog by category", async ({ page }
   await expect(palette.getByTestId("palette-core.log")).toHaveAttribute("draggable", "true");
   // The workflow has a start action already.
   await expect(palette.getByTestId("palette-core.start")).toHaveAttribute("aria-disabled", "true");
-  await expect(palette.getByTestId("palette-core.start")).toHaveAttribute("title", "The workflow already has a start action");
+  await expect(palette.getByTestId("palette-core.start")).toHaveAttribute("data-tip", "The workflow already has a start action");
 
   // "/" jumps into the search field; the search matches type, name and description.
   await page.getByTestId("canvas").click({ position: { x: 20, y: 20 } });
@@ -157,7 +157,7 @@ test("draws links; a link back to an earlier action becomes a loop link", async 
   expect(await yaml(page)).toContain("  - { from: combine, to: fetch-a, loop: true }");
   // The only error is the missing message of the new, not yet configured action – no cycle.
   await expect(page.getByTestId("error-count")).toHaveText("✖ 1");
-  await expect(page.getByTestId("error-count")).toHaveAttribute("title", /log-1.*message/);
+  await expect(page.getByTestId("error-count")).toHaveAttribute("data-tip", /log-1.*message/);
 });
 
 test("the link menu switches the kind and deletes links", async ({ page }) => {

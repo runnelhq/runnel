@@ -8,14 +8,16 @@ import { CanvasFile, mappedKind, openMapped } from "../../mapping";
 import { BracesIcon, ExternalIcon, PipelineIcon, WorkflowIcon } from "../Icons";
 import { popoverOffset, runLook } from "./node";
 import { RenameField } from "./RenameField";
+import { IconButton, TextButton } from "../ui/Button";
+import { tip } from "../ui/Tooltip";
 
 /** A chip above a node for a setting that changes how it runs (forEach, copies; join: JoinChip). */
 function Chip(props: { title: string; testId?: string; children: ReactNode }) {
   return (
     <span
-      title={props.title}
+      {...tip(props.title)}
       data-testid={props.testId}
-      className="inline-flex h-4.5 items-center rounded-sm border border-border bg-card px-1.5 font-mono text-[10px] font-medium whitespace-nowrap text-muted-foreground"
+      className="inline-flex h-4.5 items-center rounded-sm border border-border bg-card px-1.5 font-mono text-2xs font-medium whitespace-nowrap text-muted-foreground"
     >
       {props.children}
     </span>
@@ -56,23 +58,21 @@ export function OpenMapped(props: { name: string; kind: "pipeline" | "workflow";
   const file = blocksOf(files, props.kind).find((b) => b.name === props.name)?.path;
   if (!file) return null;
   return (
-    <button
-      type="button"
+    <IconButton
+      size={20}
+      framed={props.selected}
       data-testid="open-mapped"
-      title={`Open ${props.name} (double-click)`}
-      aria-label={`Open ${props.kind} ${props.name}`}
+      label={`Open ${props.kind} ${props.name}`}
+      tooltip={`Open ${props.name} (double-click)`}
       onClick={(e) => {
         e.stopPropagation();
         openMapped(file, from ? { path: from, action: props.id } : null);
       }}
       onDoubleClick={(e) => e.stopPropagation()}
-      className={
-        "nodrag ml-auto grid size-5.5 shrink-0 cursor-pointer place-items-center rounded-sm border bg-transparent p-0 text-muted-foreground hover:bg-muted hover:text-foreground" +
-        (props.selected ? " border-border bg-background text-foreground" : " border-transparent")
-      }
+      className="nodrag ml-auto"
     >
       <ExternalIcon width={13} height={13} />
-    </button>
+    </IconButton>
   );
 }
 
@@ -86,7 +86,7 @@ export function NodeText(props: { data: ActionNodeData; run?: ActionRun; duratio
       ) : (
         <span
           className="block truncate font-semibold"
-          title={data.onStartRename ? "Double-click to rename" : undefined}
+          {...tip(data.onStartRename && "Double-click to rename")}
           onDoubleClick={
             data.onStartRename &&
             ((e) => {
@@ -102,13 +102,13 @@ export function NodeText(props: { data: ActionNodeData; run?: ActionRun; duratio
         // Records of the last run instead of the type (mockup S25a, state "run"): read → written, errors with ✖.
         <span
           data-testid="counts"
-          title={`read ${run.counts.read}, written ${run.counts.written}, errors ${run.counts.errors ?? 0}`}
+          {...tip(`read ${run.counts.read}, written ${run.counts.written}, errors ${run.counts.errors ?? 0}`)}
           className="block truncate font-mono text-2xs text-foreground tabular-nums"
         >
           {/* An input, or core.from-result, which gets the records of its caller (mockup S56b, state inner): only what it wrote. */}
           {data.noInput || data.type === "core.from-result" ? "" : `${run.counts.read} → `}
           {run.counts.written}
-          {run.counts.errors ? <span className="text-destructive"> · ✖ {run.counts.errors}</span> : null}
+          {run.counts.errors ? <span className="text-status-failed"> · ✖ {run.counts.errors}</span> : null}
         </span>
       ) : (
       <span className="block truncate font-mono text-2xs text-muted-foreground">
@@ -142,7 +142,7 @@ export function RunMarker(props: { run: ActionRun }) {
       <span
         role="img"
         aria-label={look.label}
-        title={run.error ? `${look.label}: ${run.error}` : look.label}
+        {...tip(run.error ? `${look.label}: ${run.error}` : look.label)}
         className={`absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-2xs font-bold shadow-sm ${look.marker}`}
       >
         {run.status === "running" ? (
@@ -161,7 +161,7 @@ export function DataSign(props: { id: string; selected: boolean; onShow: () => v
     <button
       type="button"
       data-testid={`data-sign-${props.id}`}
-      title="Data of the last run – click to show"
+      {...tip("Data of the last run – click to show")}
       aria-label={`Show the data of ${props.id}`}
       onClick={props.onShow}
       className={
@@ -204,7 +204,7 @@ export function ProblemsPopover(props: { data: ActionNodeData; shown: boolean; r
         <h4 className="m-0 mb-1.5 text-xs font-semibold">{data.id}</h4>
         {data.problems.map((p, i) => (
           <div key={i} className="mt-1.5 grid grid-cols-[16px_1fr] gap-1.5">
-            <span className={p.severity === "error" ? "text-destructive" : "text-warning"}>
+            <span className={p.severity === "error" ? "text-status-failed" : "text-warning"}>
               {p.severity === "error" ? "✖" : "⚠"}
             </span>
             <span>
@@ -219,13 +219,9 @@ export function ProblemsPopover(props: { data: ActionNodeData; shown: boolean; r
           </div>
         ))}
         {data.problems[0]?.line && (
-          <button
-            type="button"
-            onClick={() => data.onShowInYAML(data.problems[0].line!)}
-            className="mt-2 ml-5.5 cursor-pointer border-0 bg-transparent p-0 text-xs text-muted-foreground hover:text-foreground"
-          >
-            Show in YAML ›
-          </button>
+          <TextButton className="mt-2 ml-5.5 text-xs" onClick={() => data.onShowInYAML(data.problems[0].line!)}>
+            Show in YAML
+          </TextButton>
         )}
       </div>
     </NodeToolbar>

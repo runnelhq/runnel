@@ -22,23 +22,26 @@ test("the switches in the header hide and show the panels", async ({ page }) => 
   await expect(page.getByRole("tree", { name: "Project files" })).toContainText("hello.workflow.yaml");
   // Without an open file, only the sidebar and maximize can be used.
   await expect(switchOf(page, "Sidebar")).toHaveAttribute("aria-pressed", "true");
-  await expect(switchOf(page, "Sidebar")).toHaveAttribute("title", "Hide sidebar (Ctrl+B)");
+  await expect(switchOf(page, "Sidebar")).toHaveAttribute("data-tip", "Hide sidebar");
+  await expect(switchOf(page, "Sidebar")).toHaveAttribute("data-tip-keys", "Ctrl+B");
   await expect(switchOf(page, "Sidebar")).toHaveAttribute("aria-keyshortcuts", "Control+B");
   await expect(switchOf(page, "Panel below the canvas")).toBeDisabled();
   await expect(switchOf(page, "Properties panel")).toBeDisabled();
-  await expect(switchOf(page, "Properties panel")).toHaveAttribute("title", "The properties panel belongs to the canvas");
+  await expect(switchOf(page, "Properties panel")).toHaveAttribute("data-tip", "The properties panel belongs to the canvas");
 
   await page.getByRole("tree").getByText("hello.workflow.yaml", { exact: true }).click();
   await expect(properties(page)).toBeVisible();
   await expect(switchOf(page, "Properties panel")).toHaveAttribute("aria-pressed", "true");
-  await expect(switchOf(page, "Properties panel")).toHaveAttribute("title", "Hide properties (Ctrl+Shift+B)");
+  await expect(switchOf(page, "Properties panel")).toHaveAttribute("data-tip", "Hide properties");
+  await expect(switchOf(page, "Properties panel")).toHaveAttribute("data-tip-keys", "Ctrl+Shift+B");
   await expect(switchOf(page, "Panel below the canvas")).toHaveAttribute("aria-pressed", "false");
 
   // Sidebar: hidden without a strip, the canvas takes the room.
   await switchOf(page, "Sidebar").click();
   await expect(sidebar(page)).toBeHidden();
   await expect(switchOf(page, "Sidebar")).toHaveAttribute("aria-pressed", "false");
-  await expect(switchOf(page, "Sidebar")).toHaveAttribute("title", "Show sidebar (Ctrl+B)");
+  await expect(switchOf(page, "Sidebar")).toHaveAttribute("data-tip", "Show sidebar");
+  await expect(switchOf(page, "Sidebar")).toHaveAttribute("data-tip-keys", "Ctrl+B");
   await switchOf(page, "Sidebar").click();
   await expect(sidebar(page)).toBeVisible();
 
@@ -117,7 +120,7 @@ test("maximizing shows only the canvas and restores the panels as they were", as
 
   // A double-click on the file tab maximizes.
   const tab = page.getByRole("tab", { name: /hello\.workflow\.yaml/ });
-  await expect(tab).toHaveAttribute("title", "workflows/hello.workflow.yaml · double-click: maximize");
+  await expect(tab).toHaveAttribute("data-tip", "workflows/hello.workflow.yaml · double-click: maximize");
   await tab.dblclick();
   await expect(sidebar(page)).toBeHidden();
   await expect(properties(page)).toHaveCount(0);
@@ -125,10 +128,11 @@ test("maximizing shows only the canvas and restores the panels as they were", as
   // The tabs of the panel below stay.
   await expect(page.getByRole("button", { name: /^Problems/ })).toBeVisible();
   await expect(switchOf(page, "Maximize canvas")).toHaveAttribute("aria-pressed", "true");
-  await expect(switchOf(page, "Maximize canvas")).toHaveAttribute("title", "Restore panels (Ctrl+Shift+Enter)");
+  await expect(switchOf(page, "Maximize canvas")).toHaveAttribute("data-tip", "Restore panels");
+  await expect(switchOf(page, "Maximize canvas")).toHaveAttribute("data-tip-keys", "Ctrl+Shift+Enter");
   const note = page.getByTestId("maximized-note");
   await expect(note).toHaveText("Maximized · Ctrl+Shift+Enter to restore");
-  await expect(note).toHaveAttribute("title", "Show the panels again as they were");
+  await expect(note).toHaveAttribute("data-tip", "Show the panels again as they were");
 
   // A click on the note restores all panels.
   await note.click();

@@ -2,6 +2,7 @@ import { Panel } from "@xyflow/react";
 import { CloseButton } from "../CloseButton";
 import { EyeIcon, LayoutIcon } from "../Icons";
 import { Legend } from "../LinkResults";
+import { Button } from "../ui/Button";
 
 /** The legend of the link results, next to the zoom buttons at the bottom (mockup E23d). */
 export function LegendPanel(props: { legend: boolean; history: boolean; derived: boolean; onLegend: (on: boolean) => void }) {
@@ -12,14 +13,9 @@ export function LegendPanel(props: { legend: boolean; history: boolean; derived:
         <Legend history={props.history} derived={props.derived} onHide={() => props.onLegend(false)} />
       ) : (
         // Hidden with ×: a small button brings it back (Nachtrag E23d2).
-        <button
-          type="button"
-          title="Show the legend of the links"
-          onClick={() => props.onLegend(true)}
-          className="inline-flex h-5.5 cursor-pointer items-center rounded-sm border border-border bg-card px-2 text-2xs text-muted-foreground shadow-sm hover:text-foreground"
-        >
+        <Button small tooltip="Show the legend of the links" className="shadow-sm" onClick={() => props.onLegend(true)}>
           Legend
-        </button>
+        </Button>
       )}
     </Panel>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { placeAt } from "./place";
+import { anchorOf, placeAt } from "./place";
 
 /** The first tooltip comes after this time; the next ones at once while one was just shown. */
 const delay = 500;
@@ -7,6 +7,9 @@ const warm = 300;
 
 /** The attributes of an element with a tooltip: a short text and, if there is one, its shortcut. */
 export const tip = (text: string | undefined, keys?: string) => ({ "data-tip": text || undefined, "data-tip-keys": keys });
+
+/** For the rows of a list or tree: only with the pointer. On each move with the arrow keys it would cover the next row. */
+export const rowTip = (text: string | undefined) => ({ ...tip(text), "data-tip-row": text ? "" : undefined, "aria-description": text || undefined });
 
 const tipId = "runnel-tooltip";
 
@@ -19,6 +22,8 @@ const tipId = "runnel-tooltip";
 export function Tooltips() {
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  /** Where the pointer came onto the element. */
+  const pointerY = useRef(0);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -41,13 +46,14 @@ export function Tooltips() {
       const next = shown !== null || performance.now() - hiddenAt < warm;
       show(null);
       if (!el || e.buttons) return;
+      pointerY.current = e.clientY;
       if (next) return show(el);
       waiting = el;
       timer = setTimeout(() => el.isConnected && show(el), delay);
     };
     const focus = (e: FocusEvent) => {
       const el = owner(e);
-      show(el?.matches(":focus-visible") ? el : null);
+      show(el?.matches(":focus-visible:not([data-tip-row])") ? el : null);
     };
     const hide = () => {
       show(null);
@@ -77,7 +83,7 @@ export function Tooltips() {
     const el = box.current;
     if (!el || !target || !text) return;
     el.showPopover();
-    const at = placeAt(target.getBoundingClientRect(), { width: el.offsetWidth, height: el.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }, 6, "center");
+    const at = placeAt(anchorOf(target.getBoundingClientRect(), pointerY.current), { width: el.offsetWidth, height: el.offsetHeight }, { width: window.innerWidth, height: window.innerHeight }, 6, "center");
     el.style.left = `${at.left}px`;
     el.style.top = `${at.top}px`;
     if (target.getAttribute("aria-label") === text || target.hasAttribute("aria-describedby")) return;

@@ -95,7 +95,7 @@ test("marks followed, not followed and not evaluated links, with a legend that c
   await expect(outcome(page, 2)).toHaveText("⊘false");
   await expect(result(3)).toHaveAttribute("data-result", "not followed");
   await expect(outcome(page, 3)).toHaveText("⊘");
-  await expect(outcome(page, 3)).toHaveAttribute("title", /⊘ Not followed · On success, but save failed/);
+  await expect(outcome(page, 3)).toHaveAttribute("data-tip", /⊘ Not followed · On success, but save failed/);
   await expect(result(5)).toHaveAttribute("data-result", "not evaluated");
   await expect(outcome(page, 5)).toHaveText("–");
   // Followed links of success, failure and always have no sign: the status of the source tells it.

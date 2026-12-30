@@ -23,7 +23,7 @@ async function select(page: Page, id: string) {
 test("opens from the palette with the whole reference; × closes it", async ({ page }) => {
   await open(page);
   const tile = page.getByTestId("palette-file.list");
-  await expect(tile).toHaveAttribute("title", /\? or F1 for help$/);
+  await expect(tile).toHaveAttribute("data-tip", /\? or F1 for help$/);
   await tile.hover();
   await tile.getByRole("button", { name: "Help for file.list" }).click();
 

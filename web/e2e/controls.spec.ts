@@ -137,3 +137,26 @@ test("tooltips come with the pointer and with the focus", async ({ page }) => {
   await page.keyboard.press("Tab");
   await expect(tooltip.filter({ hasText: "Run with other values" })).toHaveCount(0);
 });
+
+test("the tooltip of a row comes only with the pointer, that of a tall line at the pointer", async ({ page }) => {
+  await page.goto("/");
+  const tooltip = page.getByRole("tooltip");
+  const row = page.getByRole("treeitem", { name: "controls.workflow.yaml" });
+  await row.getByText("controls.workflow.yaml", { exact: true }).hover();
+  await expect(tooltip).toHaveText("workflows/controls.workflow.yaml");
+  // The arrow keys move through the rows; the tooltip would cover the next one.
+  await row.getByText("controls.workflow.yaml", { exact: true }).click();
+  await page.mouse.move(700, 400);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(700);
+  await expect(tooltip).toHaveCount(0);
+
+  const line = page.getByRole("separator", { name: "Resize sidebar" });
+  const box = (await line.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, 300);
+  await expect(tooltip).toHaveText("Drag to resize · double-click: default");
+  const at = (await tooltip.boundingBox())!;
+  expect(at.y).toBeGreaterThan(300);
+  expect(at.y).toBeLessThan(340);
+});

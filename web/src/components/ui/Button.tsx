@@ -33,6 +33,9 @@ const kinds = {
   link: "border-transparent bg-transparent text-primary enabled:not-aria-disabled:hover:underline",
 } as const;
 
+/** A toggle that is on. */
+const pressedLook = "border-primary bg-accent text-accent-foreground";
+
 export type ButtonKind = keyof typeof kinds;
 
 export const Spinner = () => <span className="block size-2.5 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" />;
@@ -43,13 +46,15 @@ export type ButtonProps = Common & {
   icon?: ReactNode;
   /** At work: a turning circle instead of the icon. */
   busy?: boolean;
+  /** Makes it a toggle. */
+  pressed?: boolean;
 };
 
 /** A button with a text (mockup E55): 30 px in bars, forms and dialogs, small (24 px) in panels, tables and messages. */
-export function Button({ kind = "secondary", small, icon, busy, className, children, ...rest }: ButtonProps) {
+export function Button({ kind = "secondary", small, icon, busy, pressed, className, children, ...rest }: ButtonProps) {
   const padding = kind === "link" ? "px-0.5" : small ? "px-2" : "px-3";
   return (
-    <button {...attributes({ ...rest, blocked: rest.blocked || busy })} className={`${base}rounded-md text-xs ${small ? "h-6 gap-1" : "h-7.5 gap-1.5"} ${padding} ${kinds[kind]}${className ? " " + className : ""}`}>
+    <button {...attributes({ ...rest, blocked: rest.blocked || busy })} aria-pressed={pressed} className={`${base}rounded-md text-xs ${small ? "h-6 gap-1" : "h-7.5 gap-1.5"} ${padding} ${pressed ? pressedLook : kinds[kind]}${className ? " " + className : ""}`}>
       {busy ? <Spinner /> : icon}
       {children}
     </button>
@@ -76,13 +81,15 @@ export type IconButtonProps = Common & {
   framed?: boolean;
   /** Makes it a toggle. */
   pressed?: boolean;
+  /** The symbol itself shows whether it is on, e.g. the switches of the layout. */
+  quiet?: boolean;
   /** On a background that is muted itself (a hovered row): hover with secondary. */
   onMuted?: boolean;
 };
 
 /** A button with only a symbol: its name is the tooltip as well. 30 px in bars and dialogs, 24 in the head of a panel, 20 in a row. */
-export function IconButton({ label, size = 24, framed, pressed, onMuted, className, children, ...rest }: IconButtonProps) {
-  const look = pressed ? "border-primary bg-accent text-accent-foreground" : framed ? kinds.secondary : onMuted ? onMutedLook : kinds.ghost;
+export function IconButton({ label, size = 24, framed, pressed, quiet, onMuted, className, children, ...rest }: IconButtonProps) {
+  const look = pressed && !quiet ? pressedLook : framed ? kinds.secondary : onMuted ? onMutedLook : kinds.ghost;
   return (
     <button
       {...attributes({ tooltip: label, ...rest })}

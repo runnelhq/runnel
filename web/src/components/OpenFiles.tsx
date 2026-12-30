@@ -1,8 +1,11 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { kindOf, tabName } from "../files";
-import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, CopyIcon, FolderIcon, KindIcon, SaveIcon, SearchIcon } from "./Icons";
+import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, CopyIcon, FolderIcon, KindIcon, SaveIcon } from "./Icons";
 import { CloseButton } from "./CloseButton";
 import { Menu, MenuItem, MenuLine } from "./Menu";
+import { Button } from "./ui/Button";
+import { SearchField } from "./ui/fields";
+import { tip } from "./ui/Tooltip";
 
 /**
  * Many open files (mockup E21, design/mockups/e21-tabs.html): the list of all open files at
@@ -82,30 +85,27 @@ export function OpenFilesList(props: {
       ref={ref}
       role="dialog"
       aria-label="Open files"
-      className="absolute top-9.5 right-1 z-40 w-95 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg"
+      className="absolute top-9.5 right-1 z-40 w-105 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg"
     >
-      <label className="m-0.5 mb-1 flex h-7.5 items-center gap-1.5 rounded-md border border-ring bg-background px-2 outline-2 outline-ring/25">
-        <SearchIcon width={14} height={14} className="shrink-0 text-muted-foreground" />
-        <input
-          autoFocus
-          aria-label="Go to an open file"
-          placeholder="Go to an open file"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setIndex(e.target.value.trim() ? 0 : activeIndex());
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") setIndex(Math.min(selected + 1, shown.length - 1));
-            else if (e.key === "ArrowUp") setIndex(Math.max(selected - 1, 0));
-            else if (e.key === "Enter") choose(shown[selected]);
-            else return;
-            e.preventDefault();
-          }}
-          className="min-w-0 flex-1 border-0 bg-transparent text-xs outline-none"
-        />
-      </label>
-      <div className="flex px-2 pt-1.5 pb-0.5 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+      <SearchField
+        autoFocus
+        label="Go to an open file"
+        placeholder="Go to an open file"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setIndex(e.target.value.trim() ? 0 : activeIndex());
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") setIndex(Math.min(selected + 1, shown.length - 1));
+          else if (e.key === "ArrowUp") setIndex(Math.max(selected - 1, 0));
+          else if (e.key === "Enter") choose(shown[selected]);
+          else return;
+          e.preventDefault();
+        }}
+        className="m-0.5 mb-1"
+      />
+      <div className="flex px-2 pt-1.5 pb-0.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">
         Open files
         <span className="ml-auto font-normal tracking-normal normal-case">
           {query.trim() ? `${shown.length} of ${props.paths.length}` : "in the order of the tabs · ● unsaved"}
@@ -128,9 +128,9 @@ export function OpenFilesList(props: {
           >
             <KindIcon kind={kindOf(p)} width={15} height={15} className="shrink-0 text-muted-foreground" />
             <span className="min-w-0 shrink truncate">{mark(nameOf(p))}</span>
-            <span className="min-w-10 flex-1 truncate font-mono text-[10px] font-normal text-muted-foreground">{mark(dirOf(p))}</span>
+            <span className="min-w-10 flex-1 truncate font-mono text-2xs font-normal text-muted-foreground">{mark(dirOf(p))}</span>
             {props.dirty.has(p) && (
-              <span className="text-[10px]" title="Unsaved changes">
+              <span className="text-2xs" {...tip("Unsaved changes")}>
                 ●
               </span>
             )}
@@ -152,28 +152,15 @@ export function OpenFilesList(props: {
         <>
           <hr className="my-1 border-0 border-t border-border" />
           <div className="flex items-center gap-1.5 px-1 pt-1 pb-0.5">
-            <MenuButton disabled={saved.length === 0} onClick={() => props.onCloseMany(saved)}>
+            <Button small disabled={saved.length === 0} onClick={() => props.onCloseMany(saved)}>
               Close saved files
-            </MenuButton>
-            <MenuButton onClick={() => props.onCloseMany(props.paths)}>Close all…</MenuButton>
-            <small className="ml-auto text-[10px] text-muted-foreground">↑↓ choose · Enter opens · Esc</small>
+            </Button>
+            <Button small onClick={() => props.onCloseMany(props.paths)}>Close all…</Button>
+            <small className="ml-auto whitespace-nowrap text-2xs text-muted-foreground">↑↓ choose · Enter opens · Esc</small>
           </div>
         </>
       )}
     </div>
-  );
-}
-
-function MenuButton(props: { disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      disabled={props.disabled}
-      onClick={props.onClick}
-      className="inline-flex h-6 cursor-pointer items-center rounded-md border border-input bg-background px-2 text-2xs font-medium hover:bg-muted disabled:cursor-default disabled:opacity-50"
-    >
-      {props.children}
-    </button>
   );
 }
 

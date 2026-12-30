@@ -1,6 +1,6 @@
 import type { GraphKind, Validation } from "../../workflow";
 import { CodeIcon, FileIcon, LockIcon, ReloadIcon } from "../Icons";
-import { Button } from "../ui/Button";
+import { Button, TextButton } from "../ui/Button";
 
 /** Shown instead of the canvas when the file cannot be read as a workflow. */
 export function NotAGraph(props: { path: string; kind: GraphKind; validation: Validation; onShowYAML: (line: number) => void }) {
@@ -9,7 +9,7 @@ export function NotAGraph(props: { path: string; kind: GraphKind; validation: Va
   return (
     <div className="runnel-canvas grid flex-1 place-items-center p-8" role="alert">
       <div className="max-w-110 rounded-xl border border-border bg-card px-7 py-6 text-center shadow-md">
-        <span className="inline-grid size-10 place-items-center rounded-full bg-danger-soft text-lg font-bold text-destructive">
+        <span className="inline-grid size-10 place-items-center rounded-full bg-danger-soft text-lg font-bold text-status-failed">
           ✖
         </span>
         <h2 className="mt-3 mb-1 text-md font-semibold">This {props.kind} cannot be shown as a graph</h2>
@@ -55,7 +55,7 @@ export function FileNotice(props: { path: string; code?: number; message: string
   return (
     <div className="grid flex-1 place-items-center p-8" role="alert">
       <div className="max-w-105 text-center">
-        <span className="inline-grid size-10 place-items-center rounded-full bg-danger-soft text-lg font-bold text-destructive">
+        <span className="inline-grid size-10 place-items-center rounded-full bg-danger-soft text-lg font-bold text-status-failed">
           ✖
         </span>
         <h2 className="mt-4 mb-1 text-md font-semibold">{notFound ? "File not found" : "File could not be loaded"}</h2>
@@ -86,9 +86,7 @@ export function PluginBlockNotice(props: { plugin: string; version?: string; onO
         {props.version && ` ${props.version}`} – read only. A change would take the approval of the plugin back.
       </span>
       <span className="flex-1" />
-      <button type="button" onClick={props.onOpenPlugin} className="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-xs text-primary underline">
-        Open plugin
-      </button>
+      <TextButton onClick={props.onOpenPlugin}>Open plugin</TextButton>
     </div>
   );
 }
