@@ -138,7 +138,7 @@ function Extract({ fv }: { fv: FileViewParts }) {
 }
 
 /** The folders the new file of a building block can go into: actions first, then those with composite actions (E45). */
-export function actionFolders(files?: Set<string>): string[] {
+function actionFolders(files?: Set<string>): string[] {
   const folders = new Set(["actions"]);
   for (const f of files ?? []) if (f.endsWith(".action.yaml") && f.includes("/")) folders.add(f.slice(0, f.lastIndexOf("/")));
   return [...folders];

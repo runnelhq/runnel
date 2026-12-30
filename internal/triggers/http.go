@@ -132,8 +132,6 @@ type httpError struct {
 	header [2]string // a header to set, e.g. Allow
 }
 
-func (e *httpError) Error() string { return e.msg }
-
 func errorf(status int, format string, args ...any) *httpError {
 	return &httpError{status: status, msg: fmt.Sprintf(format, args...)}
 }

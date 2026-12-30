@@ -39,7 +39,7 @@ export interface SearchOptions {
 }
 
 /** Searches the text files of the project; a query that cannot be searched throws its reason. */
-export async function searchProject(o: SearchOptions, signal?: AbortSignal): Promise<SearchResult> {
+async function searchProject(o: SearchOptions, signal?: AbortSignal): Promise<SearchResult> {
   const q = new URLSearchParams({ q: o.query });
   if (o.caseSensitive) q.set("case", "1");
   if (o.word) q.set("word", "1");
@@ -58,7 +58,7 @@ export interface SearchMatch {
 }
 
 /** All matches of a result in order, for F4 and Shift+F4. */
-export function allMatches(r: SearchResult | null): SearchMatch[] {
+function allMatches(r: SearchResult | null): SearchMatch[] {
   if (!r) return [];
   return r.files.flatMap((f) =>
     f.lines.flatMap((l) => l.ranges.map(([a, b]) => ({ path: f.path, line: l.line, from: (l.offset ?? 0) + a, to: (l.offset ?? 0) + b }))),
@@ -209,7 +209,7 @@ export function useSearchState(onMatch: (m: SearchMatch) => void): ProjectSearch
 // ---------- Recently opened files (quick open with an empty field) ----------
 
 /** At most this many recently opened files are remembered, per browser and project. */
-export const maxRecent = 30;
+const maxRecent = 30;
 
 const recentKey = (dir: string) => tabsKey(dir).replace("runnel.tabs.", "runnel.recent.");
 
@@ -250,7 +250,7 @@ const boundary = (s: string, i: number) => i === 0 || "/-_. ".includes(s[i - 1])
  * spaces in the query are ignored. The letters are looked for in the name first, otherwise
  * in the whole path. Consecutive letters, the start of words and the name count more.
  */
-export function fuzzy(query: string, path: string): FuzzyHit | null {
+function fuzzy(query: string, path: string): FuzzyHit | null {
   const q = query.toLowerCase().replace(/\s+/g, "").replaceAll("\\", "/");
   const slash = path.lastIndexOf("/");
   const dirLen = slash < 0 ? 0 : slash;

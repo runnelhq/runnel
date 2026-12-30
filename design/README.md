@@ -226,7 +226,7 @@ Nie hinter Fließtext, nie mehr als eine Gruppe pro Fläche. Vorlage: `social/so
 
 ## 6. Anwendung
 
-### 6.1 Editor (React + Tailwind + shadcn/ui)
+### 6.1 Editor (React + Tailwind)
 
 Die Tokens sind auf das Variablenschema von shadcn/ui abgestimmt (`--background`, `--primary`, `--sidebar-*`, `--chart-*`)
 und erweitern es um Runnel-Rollen (`--canvas`, `--node`, `--link-success`, `--status-running` …).

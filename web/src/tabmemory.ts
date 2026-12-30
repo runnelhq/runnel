@@ -12,7 +12,7 @@ export type TabViews = Record<string, View>;
 type Stored = { v: 1; tabs: { path: string; view?: View }[]; active: string | null };
 
 /** At most this many tabs are remembered: the first ones, the active one always. */
-export const maxRememberedTabs = 50;
+const maxRememberedTabs = 50;
 
 /** The key in localStorage: "runnel.tabs." and a short hash (FNV-1a, 32 bit) of the project folder. */
 export function tabsKey(dir: string): string {

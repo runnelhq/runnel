@@ -7,7 +7,7 @@ import (
 	"slices"
 )
 
-// Rows reads the rows of a query with the values of ADR 0007 (Value). Next, Values and
+// Rows reads the rows of a query with the values of ADR 0007 (value). Next, Values and
 // Err are used as those of sql.Rows; the caller closes it.
 type Rows struct {
 	rows *sql.Rows

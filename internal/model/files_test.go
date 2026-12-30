@@ -31,7 +31,8 @@ func TestKindAndNameOf(t *testing.T) {
 			t.Errorf("%s: kind %q, name %q, want %q, %q", file, kind, name, want[0], want[1])
 		}
 	}
-	for _, kind := range BlockKinds() {
+	for _, k := range blockKinds {
+		kind := k.kind
 		if got := KindOf(FileName(kind, "a")); got != kind {
 			t.Errorf("%s: FileName %s gives kind %q", kind, FileName(kind, "a"), got)
 		}

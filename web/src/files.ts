@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { apiBase, request, send } from "./request";
+import { request, send } from "./request";
 import { validNames } from "./rules";
 
 /** An entry of the project tree (GET /projects/current/tree). */
@@ -29,7 +29,6 @@ export interface FileContent {
 /** Encodes each path segment, keeping the "/" separators. */
 const encodePath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 const filePath = (path: string) => `/files/${encodePath(path)}`;
-export const fileURL = (path: string) => apiBase + filePath(path);
 
 export async function fetchFile(path: string): Promise<FileContent> {
   const res = await send(filePath(path), { cache: "no-store" });
@@ -130,13 +129,13 @@ function concat(head: number[], body: Uint8Array): Uint8Array<ArrayBuffer> {
 /** Kinds of building blocks (ADR 0032): a file <name>.<kind>.yaml anywhere in the project. */
 export type BlockKind = "workflow" | "pipeline" | "environment" | "connection" | "trigger" | "plugin" | "action";
 
-export const blockKinds: BlockKind[] = ["workflow", "pipeline", "environment", "connection", "trigger", "plugin", "action"];
+const blockKinds: BlockKind[] = ["workflow", "pipeline", "environment", "connection", "trigger", "plugin", "action"];
 
 /** The ending of the file of a building block, e.g. ".connection.yaml". */
-export const blockEnding = (kind: BlockKind) => `.${kind}.yaml`;
+const blockEnding = (kind: BlockKind) => `.${kind}.yaml`;
 
 /** Valid names of building blocks: lowercase letters, digits and "-", starting with a letter (ADR 0032). */
-export const blockNamePattern = validNames.block;
+const blockNamePattern = validNames.block;
 
 /** The problem of a name for a building block, or null if it is valid. */
 export const blockNameProblem = (name: string) =>
@@ -202,7 +201,7 @@ export function useProjectFiles(): string[] {
 }
 
 /** The usual folder of a kind of building block, as runnel init creates it. */
-export const defaultFolder: Record<BlockKind, string> = {
+const defaultFolder: Record<BlockKind, string> = {
   workflow: "workflows",
   pipeline: "pipelines",
   environment: "environments",
@@ -271,13 +270,13 @@ export const kindLabel: Record<FileKind, string> = {
 export const tabName = (path: string) => (path === ":runs" ? "Runs" : path.slice(path.lastIndexOf("/") + 1));
 
 /** Images the editor shows (as the server's fileKind "image", E17, R8); SVG only as <img>, which runs no scripts. */
-export const isImage = (path: string) => /\.(png|jpe?g|gif|webp|svg)$/i.test(path);
+const isImage = (path: string) => /\.(png|jpe?g|gif|webp|svg)$/i.test(path);
 
 /**
  * Files the editor does not open (as the server's fileKind "binary"): programs, libraries,
  * archives, databases and office documents, e.g. the program of a plugin (S52).
  */
-export const isBinary = (path: string) =>
+const isBinary = (path: string) =>
   /\.(exe|dll|so|dylib|bin|msi|com|sys|zip|7z|gz|tgz|tar|rar|jar|class|pyc|db|sqlite3?|mdb|accdb|xlsx|xls|xlsm|docx|doc|pptx|pdf)$/i.test(path);
 
 /** Test files (ADR 0033): <name>.test.yaml anywhere in the project, as the server's fileKind "test". */

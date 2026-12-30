@@ -74,13 +74,6 @@ func Builtin() *Registry {
 	)
 }
 
-// With returns a copy of the registry with more backends, e.g. for one project; the
-// registry itself does not change.
-func (r *Registry) With(extra ...Backend) *Registry {
-	all := slices.Collect(maps.Values(r.byType))
-	return NewRegistry(append(all, extra...)...)
-}
-
 // Lookup returns the backend of a connection type.
 func (r *Registry) Lookup(typ string) (Backend, bool) {
 	b, ok := r.byType[typ]

@@ -12,7 +12,7 @@ export interface Field {
 }
 
 /** The name of the group of the fields of the file itself. */
-export const groupName: Record<ReferenceKind, string> = {
+const groupName: Record<ReferenceKind, string> = {
   trigger: "All triggers",
   project: "project.yaml",
   connection: "Connection",

@@ -104,11 +104,11 @@ func TestValueMySQL(t *testing.T) {
 		{[]byte("0000-00-00 00:00:00.000000"), "DATETIME", nil},
 		{[]byte("2024-00-00"), "DATE", "2024-00-00"},
 	} {
-		if got := Value(tt.v, tt.declared); got != tt.want {
+		if got := valueOf(tt.v, tt.declared); got != tt.want {
 			t.Errorf("%v (%s) = %#v, want %#v", tt.v, tt.declared, got, tt.want)
 		}
 	}
-	for _, v := range []any{Value([]byte("18446744073709551615"), "UNSIGNED BIGINT"), Value([]byte("\xff\xff\xff\xff\xff\xff\xff\xff"), "BIT")} {
+	for _, v := range []any{valueOf([]byte("18446744073709551615"), "UNSIGNED BIGINT"), valueOf([]byte("\xff\xff\xff\xff\xff\xff\xff\xff"), "BIT")} {
 		if d, ok := v.(decimal.Decimal); !ok || d.String() != "18446744073709551615" {
 			t.Errorf("%#v", v)
 		}

@@ -75,7 +75,7 @@ interface RunEvent {
 }
 
 /** "read 4, written 3, errors 1", like runnel run. */
-export function countsText(c: Counts): string {
+function countsText(c: Counts): string {
   return `read ${c.read}, written ${c.written}${c.errors ? `, errors ${c.errors}` : ""}${c.info ? `, lookup ${c.info}` : ""}`;
 }
 
@@ -177,7 +177,7 @@ function endedActions(actions: Record<string, ActionRun>): Record<string, Action
 }
 
 /** An ended run as the server stored it. */
-export function storedRun(d: RunDetail, signature: string, history?: RunView["history"]): RunView {
+function storedRun(d: RunDetail, signature: string, history?: RunView["history"]): RunView {
   const actions: Record<string, ActionRun> = {};
   for (const a of d.actions) {
     const ran = a.status === "succeeded" || a.status === "failed" || a.status === "cancelled";

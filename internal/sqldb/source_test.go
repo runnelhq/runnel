@@ -102,17 +102,20 @@ func TestStatementPostgres(t *testing.T) {
 	}
 }
 
+// valueOf is value for a declared type.
+func valueOf(v any, declared string) any { return value(v, columnKind(declared)) }
+
 // Values SQL Server returns as bytes: DECIMAL and MONEY as text, UNIQUEIDENTIFIER in
 // its byte order.
 func TestValueBytes(t *testing.T) {
-	if v := Value([]byte("1234.5600"), "MONEY"); !v.(decimal.Decimal).Equal(decimal.RequireFromString("1234.56")) {
+	if v := valueOf([]byte("1234.5600"), "MONEY"); !v.(decimal.Decimal).Equal(decimal.RequireFromString("1234.56")) {
 		t.Errorf("money = %#v", v)
 	}
 	g := []byte{0x3e, 0x1d, 0x1c, 0x6f, 0x0e, 0x6b, 0x5e, 0x4d, 0x9a, 0x3c, 0x2b, 0x1f, 0x0e, 0x9d, 0x8c, 0x7b}
-	if v := Value(g, "UNIQUEIDENTIFIER"); v != "6F1C1D3E-6B0E-4D5E-9A3C-2B1F0E9D8C7B" {
+	if v := valueOf(g, "UNIQUEIDENTIFIER"); v != "6F1C1D3E-6B0E-4D5E-9A3C-2B1F0E9D8C7B" {
 		t.Errorf("guid = %#v", v)
 	}
-	if v := Value([]byte{1, 2}, "VARBINARY"); string(v.([]byte)) != "\x01\x02" {
+	if v := valueOf([]byte{1, 2}, "VARBINARY"); string(v.([]byte)) != "\x01\x02" {
 		t.Errorf("binary = %#v", v)
 	}
 }
@@ -124,7 +127,7 @@ func TestEngines(t *testing.T) {
 	}
 	for _, typ := range Types() {
 		e := engines[typ]
-		if !Supports(typ) || e.driver == "" || e.source == nil || e.version == "" || e.dialect.mark == nil {
+		if e.driver == "" || e.source == nil || e.version == "" || e.dialect.mark == nil {
 			t.Errorf("%s: incomplete engine", typ)
 		}
 	}

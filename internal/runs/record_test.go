@@ -208,7 +208,7 @@ func TestHistoryWriteErrors(t *testing.T) {
 	if len(*warnings) != 1 || !strings.Contains((*warnings)[0], "cannot write the run history") {
 		t.Errorf("warnings %v", *warnings)
 	}
-	if _, err := m.Runs(context.Background()); err == nil {
+	if _, err := m.Find(context.Background(), history.Filter{}); err == nil {
 		t.Error("reading a closed history reports no error")
 	}
 }
@@ -338,7 +338,7 @@ func TestFindPrefersMemoryOverLaggingHistory(t *testing.T) {
 		if h, ok, _ := store.Get(context.Background(), run.ID); ok && h.Run.Status == string(workflow.Succeeded) {
 			stale := h.Run
 			stale.Status, stale.Finished = string(StatusRunning), nil
-			if err := store.PutRun(context.Background(), stale); err != nil {
+			if err := store.Update(context.Background(), func(tx *history.Tx) error { return tx.PutRun(context.Background(), stale) }); err != nil {
 				t.Fatal(err)
 			}
 			break

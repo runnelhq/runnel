@@ -84,12 +84,8 @@ func usageExit(cmd *cobra.Command) int {
 	return exitUsage
 }
 
-// Execute runs the CLI with the given arguments and returns the process exit code.
-func Execute(args []string, out, errOut io.Writer) int {
-	return ExecuteContext(context.Background(), args, out, errOut)
-}
-
-// ExecuteContext is Execute with a context; cancelling it stops a running workflow.
+// ExecuteContext runs the CLI with the given arguments and returns the process exit code;
+// cancelling ctx stops a running workflow.
 func ExecuteContext(ctx context.Context, args []string, out, errOut io.Writer) int {
 	return execute(ctx, args, nil, out, errOut)
 }

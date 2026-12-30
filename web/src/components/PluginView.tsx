@@ -134,7 +134,7 @@ const files_ = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
  * those that run programs or code or work with files are marked with "!" and named in
  * the legend, never by colour alone.
  */
-export function Usage(props: { usage: CompositeUsage }) {
+function Usage(props: { usage: CompositeUsage }) {
   const u = props.usage;
   const chip = "inline-flex h-5 items-center gap-1 rounded-sm border px-1.75 font-mono text-2xs whitespace-nowrap";
   return (
@@ -212,7 +212,7 @@ function FileLink(props: { path: string; onOpen: (path: string) => void }) {
 }
 
 /** A command for the Windows service, to copy (the editor never writes its approvals). */
-export function Command(props: { text: string }) {
+function Command(props: { text: string }) {
   return (
     <span className="inline-flex max-w-full items-center gap-1.5 rounded-sm border border-border bg-muted py-px pr-1 pl-1.5 font-mono text-2xs text-foreground">
       <span className="truncate">{props.text}</span>

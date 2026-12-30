@@ -49,7 +49,7 @@ export function useFolders(project: string | undefined): Folders {
   };
 }
 
-export function storedFolders(key: string): Record<string, boolean> {
+function storedFolders(key: string): Record<string, boolean> {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
     if (v && typeof v === "object" && !Array.isArray(v)) return Object.fromEntries(Object.entries(v).filter(([, b]) => typeof b === "boolean"));

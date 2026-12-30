@@ -7,13 +7,6 @@ import (
 	"github.com/runnelhq/runnel/internal/history"
 )
 
-// Runs returns the runs in memory and, with a history, the newest ones from it; newest
-// first, at most MaxRuns+MaxHTTPRuns. A history that cannot be read is reported as error
-// together with the runs in memory.
-func (m *Manager) Runs(ctx context.Context) ([]Run, error) {
-	return m.Find(ctx, history.Filter{})
-}
-
 // MaxList is the most runs Find returns; DefaultList those without a limit.
 const (
 	MaxList     = 1000
@@ -21,7 +14,8 @@ const (
 )
 
 // Find returns the runs that match f (S26b), from memory and the history, newest first,
-// at most f.Limit (DefaultList if 0, at most MaxList).
+// at most f.Limit (DefaultList if 0, at most MaxList). A history that cannot be read is
+// reported as error together with the runs in memory.
 func (m *Manager) Find(ctx context.Context, f history.Filter) ([]Run, error) {
 	if f.Limit <= 0 {
 		f.Limit = DefaultList

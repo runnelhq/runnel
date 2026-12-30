@@ -12,7 +12,7 @@ import (
 
 // Load returns base with the composite actions of the project of blocks as types
 // project.<name> (ADR 0034), and the problems of their files: of reading, circles, the
-// checks of Check (InProject) and of the engine for the content (types, configurations).
+// checks of check (InProject) and of the engine for the content (types, configurations).
 // A composite action with errors stays in the registry, so that the editor shows it and a
 // caller gets a clear message: using it is an error that names its file. Without blocks
 // or composite actions it returns base. err is for a file that cannot be read.
@@ -40,7 +40,7 @@ type Origin struct {
 }
 
 // LoadActions returns base with the composite actions cs from origin as types
-// <namespace>.<name>, and their problems: circles, the checks of Check and of the engine
+// <namespace>.<name>, and their problems: circles, the checks of check and of the engine
 // for the content. Those with errors stay in the registry and fail when used (Load).
 func LoadActions(base *action.Registry, cs []*model.CompositeAction, origin Origin) (*action.Registry, model.Errors) {
 	l := &loader{types: map[string]*model.CompositeAction{}, broken: map[string]bool{}, origin: origin}

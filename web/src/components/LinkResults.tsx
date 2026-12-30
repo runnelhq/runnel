@@ -19,7 +19,7 @@ export const statusChip: Record<string, [string, string]> = {
 const chip = "inline-flex h-5 shrink-0 items-center gap-1.25 rounded-full px-2 text-2xs font-semibold whitespace-nowrap";
 
 /** ✔ Followed, ⊘ Not followed, – Not evaluated (mockup E23d). */
-export function OutcomePill(props: { result: LinkResult }) {
+function OutcomePill(props: { result: LinkResult }) {
   const look = {
     followed: "bg-success-soft text-success",
     "not followed": "border border-border bg-muted text-foreground",
@@ -33,7 +33,7 @@ export function OutcomePill(props: { result: LinkResult }) {
   );
 }
 
-export function KindSymbol(props: { kind: string; size?: number }) {
+function KindSymbol(props: { kind: string; size?: number }) {
   return (
     <span
       className="inline-grid h-4.5 min-w-4.5 shrink-0 place-items-center rounded-full border-[1.5px] border-current bg-card px-0.75 text-2xs font-bold"

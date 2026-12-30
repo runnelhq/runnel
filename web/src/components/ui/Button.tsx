@@ -38,7 +38,7 @@ const pressedLook = "border-primary bg-accent text-accent-foreground";
 
 export type ButtonKind = keyof typeof kinds;
 
-export const Spinner = () => <span className="block size-2.5 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" />;
+const Spinner = () => <span className="block size-2.5 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" />;
 
 export type ButtonProps = Common & {
   kind?: ButtonKind;

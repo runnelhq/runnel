@@ -323,26 +323,6 @@ func (s *Store) Update(ctx context.Context, fn func(*Tx) error) error {
 }
 
 // PutRun inserts or replaces a run; its sign of life is set to now.
-func (s *Store) PutRun(ctx context.Context, r Run) error {
-	return s.Update(ctx, func(tx *Tx) error { return tx.PutRun(ctx, r) })
-}
-
-// PutNode inserts or replaces the state of an action or transform of a run.
-func (s *Store) PutNode(ctx context.Context, runID string, n Node) error {
-	return s.Update(ctx, func(tx *Tx) error { return tx.PutNode(ctx, runID, n) })
-}
-
-// AddLog appends log lines of a run (see Tx.AddLog).
-func (s *Store) AddLog(ctx context.Context, runID string, lines []LogLine) error {
-	return s.Update(ctx, func(tx *Tx) error { return tx.AddLog(ctx, runID, lines) })
-}
-
-// Delete removes a run with its actions and log.
-func (s *Store) Delete(ctx context.Context, id string) error {
-	return s.Update(ctx, func(tx *Tx) error { return tx.Delete(ctx, id) })
-}
-
-// PutRun inserts or replaces a run; its sign of life is set to now.
 func (t *Tx) PutRun(ctx context.Context, r Run) error {
 	if len(r.Data) > MaxDataBytes {
 		return fmt.Errorf("run %s: its data has %d bytes, more than %d", r.ID, len(r.Data), MaxDataBytes)
@@ -477,11 +457,6 @@ type Filter struct {
 	// last run of the page before).
 	Before string
 	Limit  int
-}
-
-// List returns the newest runs first, at most limit.
-func (s *Store) List(ctx context.Context, limit int) ([]Run, error) {
-	return s.Find(ctx, Filter{Limit: limit})
 }
 
 // Find returns the runs that match f, newest first, at most f.Limit (100 if 0).

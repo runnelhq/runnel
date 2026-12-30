@@ -39,16 +39,6 @@ var blockKinds = []struct{ kind, ending string }{
 	{KindTest, TestEnding},
 }
 
-// BlockKinds returns the kinds of building blocks: Workflow, Pipeline, Environment,
-// Connection, Trigger, Plugin, Action (composite actions, ADR 0034) and Test (ADR 0033).
-func BlockKinds() []string {
-	out := make([]string, len(blockKinds))
-	for i, k := range blockKinds {
-		out[i] = k.kind
-	}
-	return out
-}
-
 // Ending returns the file name ending of a kind of building block, e.g.
 // ".connection.yaml"; "" for other kinds.
 func Ending(kind string) string {

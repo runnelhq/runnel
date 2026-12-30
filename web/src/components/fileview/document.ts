@@ -48,8 +48,6 @@ const unreachable = (err: unknown) => !(err instanceof APIError) || err.status >
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-export type FileDocument = ReturnType<typeof createDocument>;
-
 /**
  * The text of a file (E6a, E9) without React, see useDocument: loading it (keeping unsaved changes),
  * the changes with undo and redo, the edits on their way to the server one after the other, and saving
@@ -237,7 +235,7 @@ export function createDocument(path: string, io: DocumentIO, onChange: (v: Docum
 
 /** How often a check that failed (the server not reachable, a file being written) is tried again, and the pause before the first try. */
 export const checkRetries = 3;
-export const checkRetryDelay = 500;
+const checkRetryDelay = 500;
 
 /**
  * Runs a check until it answers, a few times with longer pauses. onEnd gets the answer, or undefined

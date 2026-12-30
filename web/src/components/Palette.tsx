@@ -198,7 +198,7 @@ function Item(props: { d: Descriptor; editable: boolean; blocked: boolean; onHel
 }
 
 /** Where a composite action comes from (mockup E44a): "Project" or the name of its plugin. */
-export function SourceChip(props: { d: Descriptor; className?: string }) {
+function SourceChip(props: { d: Descriptor; className?: string }) {
   const source = compositeSource(props.d);
   return (
     <span

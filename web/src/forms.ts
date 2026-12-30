@@ -66,7 +66,7 @@ export interface FormResult {
   removed?: string[];
 }
 
-export const editForm = (path: string, content: string, set?: FieldChange) => request<FormResult>("/forms/edit", { json: { path, content, set } });
+const editForm = (path: string, content: string, set?: FieldChange) => request<FormResult>("/forms/edit", { json: { path, content, set } });
 
 /** useForm reads the form of a file from its text, again after every change (also undo or the YAML view); null: not readable. */
 export function useForm(path: string, text: string): FormResult | null | undefined {

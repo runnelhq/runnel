@@ -12,7 +12,7 @@ import (
 func run(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	code = Execute(args, &out, &errOut)
+	code = ExecuteContext(t.Context(), args, &out, &errOut)
 	return code, out.String(), errOut.String()
 }
 
