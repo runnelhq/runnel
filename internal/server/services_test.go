@@ -18,6 +18,7 @@ func TestServices(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "daily.trigger.yaml"), []byte(trigger), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	writeFile(t, filepath.Join(dir, "hook.trigger.yaml"), "kind: Trigger\napiVersion: runnel/v1\ntype: http\nworkflow: wait\nwith:\n  method: POST\n  path: /hook\n  auth: none\n")
 	get := func(services func(dir, project string) (Services, error), off bool) (int, string) {
 		t.Helper()
 		s, err := New(Options{Dir: dir, Registry: actions.Builtin(), HistoryDir: t.TempDir(), Services: services, NoTriggers: off, TemplatesURL: "off"})
@@ -48,10 +49,11 @@ func TestServices(t *testing.T) {
 	}{
 		"other system": {answer(Services{}, winsvc.ErrNotSupported), false, 200, `{"supported":false,"services":[]}`},
 		"no lookup":    {nil, false, 200, `{"supported":false,"services":[]}`},
-		"none":         {answer(Services{Install: "i", Start: "s"}, nil), true, 200, `{"supported":true,"services":[],"install":"i","start":"s"}`},
-		"next to it":   {answer(one("running"), nil), true, 200, `"stopCommand":""}]}`},
-		"twice":        {answer(one("running"), nil), false, 200, `"triggers":"twice"}`},
-		"stopped":      {answer(one("stopped"), nil), true, 200, `"triggers":"none"}`},
+		"none": {answer(Services{Setup: &ServiceSetup{Dir: "d", Name: "runnel", Port: 7300, ListenerPort: 7301}}, nil), true, 200,
+			`{"supported":true,"services":[],"setup":{"dir":"d","name":"runnel","port":7300,"listenerPort":7301,"httpTriggers":true}}`},
+		"next to it": {answer(one("running"), nil), true, 200, `"stopCommand":""}]}`},
+		"twice":      {answer(one("running"), nil), false, 200, `"triggers":"twice"}`},
+		"stopped":    {answer(one("stopped"), nil), true, 200, `"triggers":"none"}`},
 	} {
 		if code, body := get(c.services, c.off); code != c.code || !strings.HasSuffix(body, c.want) {
 			t.Errorf("%s: %d %s", name, code, body)

@@ -85,8 +85,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   Ordner-Überwachung sagt jetzt, dass wachsende Archive außerhalb des Projektordners liegen sollten.
 - **Windows-Dienst im Editor:** Die Statusleiste zeigt, ob ein Dienst das geöffnete Projekt ausführt und ob er läuft. Ein
   Klick nennt Konto, Environment, Port und Log-Datei und den Befehl zum Starten oder Stoppen. Der Editor warnt, wenn
-  niemand die Trigger startet oder wenn Dienst und Editor sie doppelt starten. `project.yaml` zeigt die Befehle, mit
-  denen man einen Dienst einrichtet. Dafür braucht der Editor keine Administratorrechte.
+  niemand die Trigger startet oder wenn Dienst und Editor sie doppelt starten. In `project.yaml` wählt man
+  Environment, Konto, Start und weitere Optionen und bekommt den passenden Befehl zum Einrichten. Der Editor braucht
+  dafür keine Administratorrechte; die Befehle führt man selbst aus.
 
 ### Behoben
 

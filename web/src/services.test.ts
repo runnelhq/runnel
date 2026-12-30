@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { servicesChip, startText, type ProjectService, type ServicesInfo } from "./services";
+import { otherAccount, proposedSetup, servicesChip, setupCommands, setupProblems, startText, type ProjectService, type ServiceSetup, type ServicesInfo, type SetupChoice } from "./services";
 
 const info = (states: string[], triggers?: ServicesInfo["triggers"]): ServicesInfo => ({
   supported: true,
@@ -20,4 +20,35 @@ test("names the state of the services in the status bar", () => {
 
 test("names the start type", () => {
   expect(["auto", "delayed", "manual", "disabled"].map(startText)).toEqual(["automatic", "automatic, delayed", "manual", "disabled"]);
+});
+
+const setup: ServiceSetup = { dir: "D:\\flows\\orders", name: "runnel", port: 7300, listenerPort: 7301, httpTriggers: true };
+const command = (choice: Partial<SetupChoice> = {}, s: Partial<ServiceSetup> = {}) => {
+  const from = { ...setup, ...s };
+  return setupCommands({ ...proposedSetup(from), ...choice }, from).install.replace("runnel service install ", "");
+};
+
+test("builds the command that sets up a service, without the defaults", () => {
+  expect(command()).toBe("D:\\flows\\orders");
+  expect(command({ environment: "prod" }, { dir: "D:\\my flows" })).toBe('--environment prod "D:\\my flows"');
+  expect(command({}, { dir: "D:\\my flows\\" })).toBe('"D:\\my flows\\\\"');
+  expect(command({ account: otherAccount, user: "CORP\\svc orders", start: "manual", editor: true })).toBe('--account "CORP\\svc orders" --start manual --editor D:\\flows\\orders');
+  expect(command({ account: "NetworkService", http: "network" })).toBe("--account NetworkService --triggers 0.0.0.0:7301 --triggers-tls auto D:\\flows\\orders");
+  expect(command({ http: "off" })).toBe("--triggers= D:\\flows\\orders");
+  // Next to other services, with free values.
+  const next = { name: "orders", port: 7310, listenerPort: 7311, environment: "test" };
+  expect(command({}, next)).toBe("--name orders --port 7310 --environment test --triggers 127.0.0.1:7311 D:\\flows\\orders");
+  expect(setupCommands(proposedSetup({ ...setup, ...next }), setup).start).toBe("runnel service start --name orders");
+  // Without HTTP triggers the listener does not matter.
+  expect(command({ http: "network" }, { ...next, httpTriggers: false })).toBe("--name orders --port 7310 --environment test D:\\flows\\orders");
+});
+
+test("finds wrong choices for a service", () => {
+  const problems = (choice: Partial<SetupChoice>) => Object.keys(setupProblems({ ...proposedSetup(setup), ...choice }, setup));
+  expect(problems({})).toEqual([]);
+  expect(problems({ name: "1 a", port: "70000" })).toEqual(["name", "port"]);
+  expect(problems({ port: "7301" })).toEqual(["port"]);
+  expect(problems({ port: "7301", http: "off" })).toEqual([]);
+  expect(problems({ account: otherAccount })).toEqual(["user"]);
+  expect(problems({ account: otherAccount, user: 'a" & del' })).toEqual(["user"]);
 });
