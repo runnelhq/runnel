@@ -36,17 +36,21 @@ type executeAction struct {
 	SQL        string            `json:"sql" doc:"The statement; values as @name with the value under params, never written into the statement" schema:"required,format=runnel-sql,example=DELETE FROM orders WHERE status = 'cancelled'"`
 	Params     map[string]string `json:"params" doc:"Values of the parameters @name of the statement; may use ${…} and {{ … }}"`
 	Timeout    string            `json:"timeout" doc:"Longest time the statement may take" schema:"format=runnel-duration,default=5m"`
+
+	params map[string]any // the values of Params, see decodeParams
 }
 
 func newExecute(with map[string]any) (action.Action, error) {
 	a := &executeAction{}
-	if err := action.DecodeConfig(with, a); err != nil {
+	params, err := decodeParams(with, a)
+	if err != nil {
 		return nil, err
 	}
+	a.params = params
 	if _, err := a.timeout(); err != nil {
 		return nil, err
 	}
-	if _, err := sqldb.Args(a.SQL, a.Params); err != nil {
+	if _, err := sqldb.Args(a.SQL, a.params); err != nil {
 		return nil, err
 	}
 	return a, nil
@@ -69,7 +73,7 @@ func (a *executeAction) Execute(ctx context.Context, ec *action.ExecContext) (ac
 	if err != nil {
 		return action.Result{}, err
 	}
-	stmt, args, err := sqldb.Statement(conn, a.SQL, a.Params)
+	stmt, args, err := sqldb.Statement(conn, a.SQL, a.params)
 	if err != nil {
 		return action.Result{}, err
 	}

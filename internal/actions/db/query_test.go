@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 
@@ -76,6 +77,36 @@ func TestQuery(t *testing.T) {
 	}
 }
 
+// The value of an expression keeps its type, so params get numbers, too.
+func TestQueryParamTypes(t *testing.T) {
+	file := ordersDB(t)
+	for _, tt := range []struct {
+		where string
+		value any
+		want  int64
+	}{
+		{"id = @v", 2, 1},
+		{"id = @v", int64(2), 1},
+		{"id = @v", 2.0, 1},
+		{"id = @v", "2", 1},
+		{"amount > @v", 10.25, 2},
+		{"amount = @v", decimal.RequireFromString("10.50"), 1},
+		{"day = @v", record.DateOf(time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)), 1},
+		{"status = @v", 5, 0},
+		{"length(status) = @v", 4, 3},
+		{"(id > 1) = @v", true, 2},
+	} {
+		out, _, err := query(t, file, map[string]any{"sql": "SELECT COUNT(*) FROM orders WHERE " + tt.where, "params": map[string]any{"v": tt.value}})
+		if err != nil || out["value"] != tt.want {
+			t.Errorf("%s with %T %v: %v, %v", tt.where, tt.value, tt.value, out["value"], err)
+		}
+	}
+	// A large number stays exact.
+	if out, _, err := query(t, file, map[string]any{"sql": "SELECT @v", "params": map[string]any{"v": int64(9007199254740993)}}); err != nil || out["value"] != int64(9007199254740993) {
+		t.Errorf("%#v %v", out["value"], err)
+	}
+}
+
 func TestQueryErrors(t *testing.T) {
 	file := ordersDB(t)
 	for _, tt := range []struct {
@@ -88,6 +119,7 @@ func TestQueryErrors(t *testing.T) {
 		{map[string]any{"sql": "SELECT id, id FROM orders"}, `the query returns the column "id" twice`},
 		{map[string]any{"sql": "SELECT * FROM missing"}, "connection test: SQL logic error: no such table: missing"},
 		{map[string]any{"sql": "SELECT * FROM orders WHERE id = @id"}, "parameter @id has no value under params"},
+		{map[string]any{"sql": "SELECT @id", "params": map[string]any{"id": []any{1}}}, "params.id: expected a text, a number or true/false, got a list"},
 		{map[string]any{"sql": "SELECT 1", "timeout": "soon"}, `invalid timeout "soon"`},
 	} {
 		if _, _, err := query(t, file, tt.with); err == nil || !strings.Contains(err.Error(), tt.want) {

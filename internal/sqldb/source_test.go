@@ -2,6 +2,7 @@ package sqldb
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -97,7 +98,18 @@ func TestStatementPostgres(t *testing.T) {
 	if err != nil || stmt != "SELECT `@x` FROM t WHERE a = ? AND b = ? OR c = ?" || !slices.Equal(args, []any{"1", "2", "1"}) {
 		t.Errorf("%q %v %v", stmt, args, err)
 	}
-	if _, _, err := Statement(pg, "SELECT @a", nil); err == nil {
+	// PostgreSQL and MySQL get numbers and booleans as text, SQL Server as they are.
+	typed := map[string]any{"a": 5, "b": 5.5, "c": true}
+	for typ, want := range map[string][]any{
+		connections.TypePostgres:  {"5", "5.5", "true"},
+		connections.TypeMySQL:     {"5", "5.5", "1"},
+		connections.TypeSQLServer: {sql.Named("a", int64(5)), sql.Named("b", 5.5), sql.Named("c", true)},
+	} {
+		if _, args, err := Statement(conn(typ, nil), "SELECT @a, @b, @c", typed); err != nil || !slices.Equal(args, want) {
+			t.Errorf("%s: %#v %v", typ, args, err)
+		}
+	}
+	if _, _, err := Statement[any](pg, "SELECT @a", nil); err == nil {
 		t.Error("missing parameter")
 	}
 }

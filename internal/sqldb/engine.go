@@ -32,6 +32,8 @@ type engine struct {
 	// unnumbered: the placeholders are all the same (?), so a name used twice is passed
 	// twice.
 	unnumbered bool
+	// param converts a value of params for a positional driver; nil: as it is.
+	param func(v any) any
 	// noIdle keeps no idle connections, so that a database file is free after each
 	// statement and can be moved or deleted while the server runs (Windows locks open
 	// files).
@@ -58,8 +60,8 @@ var engines = map[string]engine{
 	connections.TypePostgres: {
 		driver: "pgx", source: postgresSource,
 		dialect:    Dialect{open: `"`, close: `"`, mark: numbered("$")},
-		positional: true,
-		version:    "SELECT 'PostgreSQL ' || current_setting('server_version')",
+		positional: true, param: numbersAsText("true", "false"),
+		version: "SELECT 'PostgreSQL ' || current_setting('server_version')",
 	},
 	connections.TypeMySQL: {
 		driver: "mysql", source: mysqlSource,
@@ -68,7 +70,7 @@ var engines = map[string]engine{
 			isolation: sql.LevelReadCommitted, duplicate: isMySQL(mysqlDuplicate), deadlock: isMySQL(mysqlDeadlock),
 			unique: mysqlUnique, looseKeys: true,
 		},
-		positional: true, unnumbered: true,
+		positional: true, unnumbered: true, param: numbersAsText("1", "0"),
 		version: "SELECT CONCAT(IF(VERSION() LIKE '%MariaDB%', 'MariaDB ', 'MySQL '), SUBSTRING_INDEX(VERSION(), '-', 1))",
 	},
 }

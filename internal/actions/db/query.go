@@ -51,20 +51,24 @@ type queryAction struct {
 	Params     map[string]string `json:"params" doc:"Values of the parameters @name of the query; may use ${…} and {{ … }}"`
 	MaxRows    string            `json:"maxRows" doc:"Most rows the query may return; more fail the action (for large results use a pipeline with db.table-input)" schema:"default=1000"`
 	Timeout    string            `json:"timeout" doc:"Longest time the query may take" schema:"format=runnel-duration,default=1m"`
+
+	params map[string]any // the values of Params, see decodeParams
 }
 
 func newQuery(with map[string]any) (action.Action, error) {
 	a := &queryAction{}
-	if err := action.DecodeConfig(with, a); err != nil {
+	params, err := decodeParams(with, a)
+	if err != nil {
 		return nil, err
 	}
+	a.params = params
 	if _, err := a.timeout(); err != nil {
 		return nil, err
 	}
 	if _, err := a.maxRows(); err != nil {
 		return nil, err
 	}
-	if _, err := sqldb.Args(a.SQL, a.Params); err != nil {
+	if _, err := sqldb.Args(a.SQL, a.params); err != nil {
 		return nil, err
 	}
 	return a, nil
@@ -109,7 +113,7 @@ func (a *queryAction) Execute(ctx context.Context, ec *action.ExecContext) (acti
 	if err != nil {
 		return action.Result{}, err
 	}
-	stmt, args, err := sqldb.Statement(conn, a.SQL, a.Params)
+	stmt, args, err := sqldb.Statement(conn, a.SQL, a.params)
 	if err != nil {
 		return action.Result{}, err
 	}
