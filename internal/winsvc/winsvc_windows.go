@@ -438,14 +438,38 @@ func Stop(name string, wait time.Duration, progress func(string)) error {
 	}
 }
 
-// Status describes the service.
-func Status(name string) (Info, error) {
+// CheckRights reports an error if the program may not install or change services: that
+// needs administrator rights.
+func CheckRights() error {
 	m, err := connect()
 	if err != nil {
-		return Info{}, err
+		return err
 	}
-	defer func() { _ = m.Disconnect() }()
-	s, err := open(m, name)
+	return m.Disconnect()
+}
+
+// openToRead opens the service only to read its state and settings. Unlike connect and
+// open, which ask for all rights, this works without administrator rights.
+func openToRead(name string) (*mgr.Service, error) {
+	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
+	if err != nil {
+		return nil, explain(err, "")
+	}
+	defer func() { _ = windows.CloseServiceHandle(m) }()
+	n, err := windows.UTF16PtrFromString(name)
+	if err != nil {
+		return nil, err
+	}
+	h, err := windows.OpenService(m, n, windows.SERVICE_QUERY_CONFIG|windows.SERVICE_QUERY_STATUS)
+	if err != nil {
+		return nil, explain(err, name)
+	}
+	return &mgr.Service{Name: name, Handle: h}, nil
+}
+
+// Status describes the service; it needs no administrator rights.
+func Status(name string) (Info, error) {
+	s, err := openToRead(name)
 	if err != nil {
 		return Info{}, err
 	}

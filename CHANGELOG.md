@@ -108,6 +108,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   oder wurden nicht gemerkt. Jetzt fragt der Editor nach.
 - **„Copy path“ direkt nach dem Öffnen des Editors:** War das Projekt noch nicht geladen, kam nur der Pfad im Projekt in
   die Zwischenablage. Jetzt ist der Knopf bis dahin gesperrt.
+- **Windows-Dienst abfragen ohne Administratorrechte:** `runnel service status` und `runnel health --service-name`
+  funktionieren jetzt in jeder Konsole. Bisher meldeten sie „access denied“, obwohl sie nur lesen.
 
 ## v1.1.0 – 2026-12-28
 

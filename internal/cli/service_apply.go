@@ -51,6 +51,10 @@ func planInstall(cur *winsvc.Info, c winsvc.Config, updatePassword bool) (change
 // installService installs the service c, or changes the installed one to c, and
 // restarts it after a change if it runs (S85).
 func installService(cmd *cobra.Command, o installOptions, c winsvc.Config) error {
+	// Before asking for a password: reading the status works without these rights.
+	if err := winsvc.CheckRights(); err != nil {
+		return err
+	}
 	var cur *winsvc.Info
 	switch info, err := winsvc.Status(c.Name); {
 	case err == nil:
