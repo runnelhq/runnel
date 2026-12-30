@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -34,9 +35,9 @@ func projectServices(list func() ([]winsvc.Info, error), c serveConfig) func(dir
 				StartCommand: "runnel service start" + nameOpt(st.Name), StopCommand: "runnel service stop" + nameOpt(st.Name)})
 		}
 		if len(found.Services) == 0 {
-			name, port := freeService(all, project, c.Port)
-			found.Install = installCommand(name, port, len(all) > 0, c.Environment, dir)
-			found.Start = "runnel service start" + nameOpt(name)
+			setup := freeService(all, project, c.Port)
+			setup.Dir, setup.Environment = dir, c.Environment
+			found.Setup = &setup
 		}
 		return found, nil
 	}
@@ -81,15 +82,21 @@ func servicePortOf(st serviceStatus) int {
 // notInName are the characters a service name must not have.
 var notInName = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
 
-// freeService proposes a name and a port for a new service that no service of Runnel has;
+// freeService proposes a name and ports for a new service that no service of Runnel has;
 // the port is not that of this server either.
-func freeService(all []winsvc.Info, project string, ownPort int) (name string, port int) {
+func freeService(all []winsvc.Info, project string, ownPort int) server.ServiceSetup {
 	names, ports := map[string]bool{}, map[int]bool{ownPort: true}
 	for _, info := range all {
+		st := statusOf(info, "")
 		names[strings.ToLower(info.Name)] = true
-		ports[servicePortOf(statusOf(info, ""))] = true
+		ports[servicePortOf(st)] = true
+		if _, port, err := net.SplitHostPort(st.Options["triggers"]); err == nil {
+			if n, err := strconv.Atoi(port); err == nil {
+				ports[n] = true
+			}
+		}
 	}
-	name = winsvc.DefaultName
+	name := winsvc.DefaultName
 	if names[name] {
 		base := strings.Trim(notInName.ReplaceAllString(project, "-"), "-")
 		if winsvc.CheckName(base) != nil {
@@ -100,28 +107,15 @@ func freeService(all []winsvc.Info, project string, ownPort int) (name string, p
 			name = base + "-" + strconv.Itoa(i)
 		}
 	}
-	port = DefaultPort
-	for ports[port] {
+	port := DefaultPort
+	for ports[port] || ports[port+1] {
 		port += 10
 	}
-	return name, port
-}
-
-// installCommand is the command line that installs a service for dir. Next to other
-// services it gets its own listener for HTTP triggers, since the default is taken.
-func installCommand(name string, port int, others bool, environment, dir string) string {
-	args := []string{"runnel", "service", "install"}
-	if name != winsvc.DefaultName {
-		args = append(args, "--name", name)
+	// Alone on the computer, the service keeps the default of --triggers, also when this
+	// server runs on another port.
+	listener := port + 1
+	if len(all) == 0 {
+		listener = DefaultPort + 1
 	}
-	if port != DefaultPort {
-		args = append(args, "--port", strconv.Itoa(port))
-	}
-	if others {
-		args = append(args, "--triggers", "127.0.0.1:"+strconv.Itoa(port+1))
-	}
-	if environment != "" {
-		args = append(args, "--environment", environment)
-	}
-	return commandLine(append(args, dir)...)
+	return server.ServiceSetup{Name: name, Port: port, ListenerPort: listener}
 }

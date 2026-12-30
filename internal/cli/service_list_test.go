@@ -34,7 +34,7 @@ func TestProjectServices(t *testing.T) {
 		installed("runnel", "running", other),
 		installed("orders", "running", filepath.Join(dir, "x", ".."), "--port", "7400", "--environment", "prod"),
 		installed("orders-test", "stopped", dir+string(filepath.Separator), "--log-file", "test.log"))
-	if len(found.Services) != 2 || found.Install != "" || found.Start != "" {
+	if len(found.Services) != 2 || found.Setup != nil {
 		t.Fatalf("found %+v", found)
 	}
 	if a := found.Services[0]; a.Name != "orders" || a.Port != 7400 || a.Environment != "prod" || !a.Own || a.State != "running" || a.Account != "LocalService" ||
@@ -45,22 +45,23 @@ func TestProjectServices(t *testing.T) {
 		t.Errorf("orders-test: %+v", b)
 	}
 
-	// Without a service: the command to install one, with a free name, port and listener.
+	// Without a service: a name and ports that are free, for the command to install one.
 	for _, c := range []struct {
-		conf           serveConfig
-		infos          []winsvc.Info
-		install, start string
+		conf  serveConfig
+		infos []winsvc.Info
+		want  server.ServiceSetup
 	}{
-		{serveConfig{Port: 7310}, nil, "runnel service install " + dir, "runnel service start"},
-		{serveConfig{Port: 7300, Environment: "prod"}, nil, "runnel service install --port 7310 --environment prod " + dir, "runnel service start"},
+		{serveConfig{Port: 7310}, nil, server.ServiceSetup{Name: "runnel", Port: 7300, ListenerPort: 7301}},
+		{serveConfig{Port: 7300, Environment: "prod"}, nil, server.ServiceSetup{Name: "runnel", Port: 7310, ListenerPort: 7301, Environment: "prod"}},
 		{serveConfig{Port: 7310}, []winsvc.Info{installed("runnel", "stopped", other)},
-			"runnel service install --name My-orders --port 7320 --triggers 127.0.0.1:7321 " + dir, "runnel service start --name My-orders"},
-		{serveConfig{Port: 7500}, []winsvc.Info{installed("runnel", "running", other), installed("my-ORDERS", "running", other, "--port", "7310")},
-			"runnel service install --name My-orders-2 --port 7320 --triggers 127.0.0.1:7321 " + dir, "runnel service start --name My-orders-2"},
+			server.ServiceSetup{Name: "My-orders", Port: 7320, ListenerPort: 7321}},
+		{serveConfig{Port: 7500}, []winsvc.Info{installed("runnel", "running", other, "--triggers", "0.0.0.0:7321"), installed("my-ORDERS", "running", other, "--port", "7310")},
+			server.ServiceSetup{Name: "My-orders-2", Port: 7330, ListenerPort: 7331}},
 	} {
 		found := find(c.conf, c.infos...)
-		if len(found.Services) != 0 || found.Install != c.install || found.Start != c.start {
-			t.Errorf("got %+v, want %q and %q", found, c.install, c.start)
+		c.want.Dir = dir
+		if len(found.Services) != 0 || found.Setup == nil || *found.Setup != c.want {
+			t.Errorf("got %+v, want %+v", found.Setup, c.want)
 		}
 	}
 

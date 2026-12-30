@@ -1,39 +1,17 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import type { VariablesInfo } from "../reference";
 import { servicesChip, startText, useServices, type ProjectService } from "../services";
 import { FormSection } from "./FormSection";
-import { CopyIcon, WarningIcon } from "./Icons";
+import { WarningIcon } from "./Icons";
+import { Command, footClass } from "./ServiceCommand";
+import { ServiceSetupForm } from "./ServiceSetup";
 import { StatusChip } from "./StatusChip";
-import { IconButton } from "./ui/Button";
 
 /**
  * The Windows services that run the project (mockup S161, design/mockups/s161-service.html).
  * Only shown: what needs administrator rights is a command to copy, because the editor has
  * no login and must not get them (B1 of the threat model).
  */
-
-/** A command to copy into a console. */
-function Command({ label, text }: { label: string; text: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
-    return () => clearTimeout(t);
-  }, [copied]);
-  return (
-    <div className="mt-2.5 flex items-center gap-2 rounded-md border border-border bg-muted py-1 pr-1 pl-2.5 text-2xs">
-      <span className="flex-none text-muted-foreground">{label}</span>
-      <code className="min-w-0 flex-1 font-mono break-words text-foreground">{text}</code>
-      <IconButton
-        label={copied ? "Copied" : `Copy the command: ${label}`}
-        tooltip={copied ? "Copied" : "Copy"}
-        onMuted
-        onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true), () => setCopied(false))}
-      >
-        {copied ? "✔" : <CopyIcon width={13} height={13} />}
-      </IconButton>
-    </div>
-  );
-}
 
 function Service({ service }: { service: ProjectService }) {
   const running = service.state === "running";
@@ -66,7 +44,6 @@ function Service({ service }: { service: ProjectService }) {
   );
 }
 
-const footClass = "m-0 mt-2 text-2xs text-muted-foreground";
 const AdminNote = () => <p className={footClass}>Starting and stopping needs a console opened “as administrator”.</p>;
 
 /** The chip in the status bar; not there without a service of the project. */
@@ -117,7 +94,7 @@ export function ServicesChip() {
 }
 
 /** The section "Windows service" of project.yaml: the services, or how to set one up; only on Windows. */
-export function ServicesSection() {
+export function ServicesSection({ variables }: { variables: VariablesInfo | null }) {
   const info = useServices();
   if (!info) return null;
   return (
@@ -127,15 +104,13 @@ export function ServicesSection() {
           <Service key={s.name} service={s} />
         ))}
         {info.services.length > 0 && <AdminNote />}
-        {info.install && info.start && (
+        {info.setup && (
           <>
             <p className="m-0">
               No Windows service runs this project.{" "}
               <span className="text-muted-foreground">A service runs the triggers without anyone logged in, also after a restart of the computer.</span>
             </p>
-            <Command label="Set up" text={info.install} />
-            <Command label="Then" text={info.start} />
-            <p className={footClass}>Both need a console opened “as administrator”. This page shows the service as soon as it is there.</p>
+            <ServiceSetupForm setup={info.setup} environments={variables?.environments ?? []} />
           </>
         )}
       </div>

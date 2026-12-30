@@ -163,7 +163,7 @@ export function SettingsForm(props: {
 
         {!env && <HistorySection data={data} problems={props.problems} onChange={change} onError={onError} />}
 
-        {!env && <ServicesSection />}
+        {!env && <ServicesSection variables={vars} />}
       </div>
     </div>
   );

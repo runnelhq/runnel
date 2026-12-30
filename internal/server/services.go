@@ -3,8 +3,10 @@ package server
 import (
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/runnelhq/runnel/internal/server/reply"
+	"github.com/runnelhq/runnel/internal/triggers"
 	"github.com/runnelhq/runnel/internal/winsvc"
 )
 
@@ -13,9 +15,21 @@ import (
 // because the API has no login (B1 of the threat model).
 type Services struct {
 	Services []Service `json:"services"`
-	// Install and Start are the commands that set up a service; only without one.
-	Install string `json:"install,omitempty"`
-	Start   string `json:"start,omitempty"`
+	// Setup is what the commands that set up a service start from; only without one.
+	Setup *ServiceSetup `json:"setup,omitempty"`
+}
+
+// ServiceSetup are the values the editor proposes for "runnel service install" (S164).
+type ServiceSetup struct {
+	Dir string `json:"dir"`
+	// Name, Port and ListenerPort are those no service of Runnel has yet.
+	Name         string `json:"name"`
+	Port         int    `json:"port"`
+	ListenerPort int    `json:"listenerPort"`
+	// Environment is that of this server (--environment), if any.
+	Environment string `json:"environment,omitempty"`
+	// HTTPTriggers: the project has HTTP triggers, so that their listener matters.
+	HTTPTriggers bool `json:"httpTriggers,omitempty"`
 }
 
 // Service is a Windows service that runs the project.
@@ -72,9 +86,11 @@ func (s *Server) handleServices(w http.ResponseWriter, _ *http.Request) {
 	}
 	res.Supported = true
 	if found.Services != nil {
-		res.Services = found
-	} else {
-		res.Install, res.Start = found.Install, found.Start
+		res.Services.Services = found.Services
+	} else if found.Setup != nil {
+		setup := *found.Setup
+		setup.HTTPTriggers = s.hasHTTPTriggers()
+		res.Setup = &setup
 	}
 	if s.hasActiveTriggers() {
 		res.Triggers = triggerNotice(res.Services.Services, s.triggers.Off(), s.proj.Environment)
@@ -91,6 +107,10 @@ func (s *Server) hasActiveTriggers() bool {
 		}
 	}
 	return false
+}
+
+func (s *Server) hasHTTPTriggers() bool {
+	return slices.ContainsFunc(s.triggers.List(), func(t triggers.Info) bool { return t.Type == "http" })
 }
 
 // triggerNotice compares who runs the triggers: the services and this server, whose
