@@ -2,6 +2,7 @@ package prepare
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -281,5 +282,33 @@ links:
 	}
 	if res := p.Runner.Run(t.Context()); res.Err == nil || !strings.Contains(res.Err.Error(), "the file belongs to no project") {
 		t.Errorf("without a project: %v", res.Err)
+	}
+}
+
+// Several values are read and set by one action (S166), with values from expressions.
+func TestStateValuesBetweenRuns(t *testing.T) {
+	dir := project(t, map[string]string{"workflows/parent.workflow.yaml": `kind: Workflow
+apiVersion: runnel/v1
+parameters:
+  - { name: N, type: int, default: "1" }
+outputs:
+  - { name: BEFORE, value: "{{ results.get.output.values.n }} {{ results.get.output.values.text }} {{ results.get.output.found.n }}" }
+actions:
+  - { id: start, type: core.start }
+  - { id: get, type: core.get-state, with: { values: [{ name: n, key: "k.{{ 'n' }}", type: int, default: 0 }, { name: text, key: k.text, default: none }] } }
+  - { id: set, type: core.set-state, with: { values: [{ key: k.n, value: "{{ params.N }}" }, { key: k.text, value: "t{{ params.N }}" }] } }
+links:
+  - { from: start, to: get }
+  - { from: get, to: set }
+`})
+	cfg := state.Config{Dir: t.TempDir()}
+	for i, want := range []string{"0 none false", "1 t1 true"} {
+		res, _ := runState(t, dir, cfg, map[string]string{"N": string(rune('1' + i))})
+		if res.Status != workflow.Succeeded || res.Outputs["BEFORE"] != want {
+			t.Errorf("run %d: %v %v, want %q", i+1, res.Status, res.Outputs, want)
+		}
+	}
+	if v := stored(t, cfg, "k.n"); fmt.Sprint(v) != "2" {
+		t.Errorf("stored %v", v)
 	}
 }

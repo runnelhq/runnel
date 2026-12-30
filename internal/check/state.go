@@ -3,6 +3,7 @@ package check
 import (
 	"bytes"
 	"fmt"
+	"iter"
 	"maps"
 	"os"
 	"path/filepath"
@@ -10,11 +11,6 @@ import (
 	"strings"
 
 	"github.com/runnelhq/runnel/internal/model"
-)
-
-const (
-	getStateType = "core.get-state"
-	setStateType = "core.set-state"
 )
 
 // StateKeys warns about fixed keys that several workflows of a project set with
@@ -33,7 +29,7 @@ func StateKeys(blocks *model.Blocks) model.Errors {
 	for _, b := range blocks.Of(model.KindWorkflow) {
 		file := filepath.FromSlash(blocks.File(b.Path))
 		data, err := os.ReadFile(file) //nolint:gosec // a workflow of the project
-		if err != nil || !bytes.Contains(data, []byte(setStateType)) {
+		if err != nil || !bytes.Contains(data, []byte(model.SetStateType)) {
 			continue
 		}
 		w, err := model.ParseWorkflow(file, data)
@@ -41,11 +37,11 @@ func StateKeys(blocks *model.Blocks) model.Errors {
 			continue
 		}
 		for i, a := range w.Actions {
-			if a.Type != setStateType {
+			if a.Type != model.SetStateType {
 				continue
 			}
-			if key, ok := StaticText(a.With["key"]); ok && key != "" {
-				uses[key] = append(uses[key], use{w: w, path: fmt.Sprintf("$.actions[%d].with.key", i), file: b.Path})
+			for path, key := range stateKeys(a.With) {
+				uses[key] = append(uses[key], use{w: w, path: fmt.Sprintf("$.actions[%d].with.%s", i, path), file: b.Path})
 			}
 		}
 	}
@@ -65,4 +61,21 @@ func StateKeys(blocks *model.Blocks) model.Errors {
 		}
 	}
 	return out
+}
+
+// stateKeys yields the fixed keys in the configuration of a state action with their path:
+// key and those of the entries of values.
+func stateKeys(with map[string]any) iter.Seq2[string, string] {
+	return func(yield func(path, key string) bool) {
+		if key, ok := StaticText(with["key"]); ok && key != "" && !yield("key", key) {
+			return
+		}
+		list, _ := with["values"].([]any)
+		for i, item := range list {
+			m, _ := item.(map[string]any)
+			if key, ok := StaticText(m["key"]); ok && key != "" && !yield(fmt.Sprintf("values[%d].key", i), key) {
+				return
+			}
+		}
+	}
 }

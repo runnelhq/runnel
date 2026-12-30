@@ -112,7 +112,7 @@ func pluginTypeProblem(typ, own string) string {
 	switch {
 	case typ == "core.run-workflow" || typ == "core.run-pipeline":
 		return fmt.Sprintf("type %s is not allowed in a composite action of a plugin; its names mean files of a project, use a composite action of the plugin instead", typ)
-	case typ == "core.get-state" || typ == "core.set-state":
+	case typ == model.GetStateType || typ == model.SetStateType:
 		return fmt.Sprintf("type %s is not allowed in a composite action of a plugin; the state belongs to the project, take the value as a field and return it as an output instead", typ)
 	case ns == own || model.IsBuiltinNamespace(ns):
 		return ""

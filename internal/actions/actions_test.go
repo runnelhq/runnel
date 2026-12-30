@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -123,12 +124,17 @@ func sample(s *schema.Schema) map[string]any {
 // an answer (saveTo, with ifExists) or reads pages (paginate).
 var leaveOut = map[string][]string{"shell.powershell": {"file"}, "core.script": {"file"}, "http.request": {"saveTo", "ifExists"}}
 
+// required are fields that New requires although their schema cannot say so: the value of
+// core.set-state, which has a list of values instead of a key.
+var required = map[string]map[string]any{"core.set-state": {"value": "x"}}
+
 // sampleOf is sample for an action type.
 func sampleOf(typ string, s *schema.Schema) map[string]any {
 	with := sample(s)
 	for _, name := range leaveOut[typ] {
 		delete(with, name)
 	}
+	maps.Copy(with, required[typ])
 	return with
 }
 

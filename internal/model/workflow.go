@@ -276,7 +276,7 @@ func (w *Workflow) validate() error {
 	for i, o := range w.Outputs {
 		texts = append(texts, exprText{fmt.Sprintf("$.outputs[%d].value", i), fmt.Sprintf("output %q", o.Name), o.Value})
 	}
-	c.setRefs(c.sets, texts)
+	c.setRefs(texts)
 	c.errs = append(c.errs, checkNotes(c.s, w.Notes)...)
 	return c.errs.errOrNil()
 }
@@ -288,6 +288,8 @@ type workflowCheck struct {
 	roots rootSet
 	// sets are the names of the values of the core.set actions by id (S133a).
 	sets map[string][]string
+	// states are those of the core.get-state actions with values (S166).
+	states map[string][]string
 }
 
 // rootSet are the names expressions may use: in links and outputs, in the configuration
@@ -444,6 +446,12 @@ func (c *workflowCheck) action(i int, a *Action) {
 			c.sets[a.ID] = names
 		}
 		delete(with, "values")
+	}
+	if list, ok := with["values"].([]any); ok && a.Type == GetStateType && a.ID != "" && a.ForEach == "" {
+		if c.states == nil {
+			c.states = map[string][]string{}
+		}
+		c.states[a.ID] = setNames(list)
 	}
 	c.checkWith(path+".with", label, with, roots)
 	if !a.Join.Valid() {

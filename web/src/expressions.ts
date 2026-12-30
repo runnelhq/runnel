@@ -60,6 +60,8 @@ export interface ExprContext {
   values?: NamedValue[];
   /** The values of the actions of type core.set without forEach, by id (results.<id>.output.<name>). */
   sets?: Record<string, NamedValue[]>;
+  /** The values of the actions of type core.get-state with values (S166), without forEach, by id. */
+  states?: Record<string, NamedValue[]>;
 }
 
 /** A named value of core.set (S133a). */
@@ -72,7 +74,10 @@ export interface NamedValue {
 /** The action that names values (S133a). */
 export const setType = "core.set";
 
-/** The values an action of type core.set names, in their order; entries without a name are left out. */
+/** The action that reads values an earlier run has kept; with values it reads several, each by a name (S166). */
+const getStateType = "core.get-state";
+
+/** The values an action of type core.set or core.get-state names, in their order; entries without a name are left out. */
 export function setValues(a: Action): NamedValue[] {
   const list = a.with?.values;
   if (!Array.isArray(list)) return [];
@@ -85,11 +90,29 @@ export function setValues(a: Action): NamedValue[] {
   });
 }
 
-/** The values of the actions of type core.set by id; with forEach, output holds the entries instead (items). */
-function setsOf(wf: Workflow): Record<string, NamedValue[]> {
+/** The values of the actions of a type by id; with forEach, output holds the entries instead (items). */
+function namedOf(wf: Workflow, type: string): Record<string, NamedValue[]> {
   const out: Record<string, NamedValue[]> = {};
-  for (const a of wf.actions ?? []) if (a.type === setType && !a.forEach) out[a.id] = setValues(a);
+  for (const a of wf.actions ?? []) if (a.type === type && !a.forEach) out[a.id] = setValues(a);
   return out;
+}
+
+const namedValues = (wf: Workflow) => ({ sets: namedOf(wf, setType), states: namedOf(wf, getStateType) });
+
+/** What a core.get-state with values gives for each of them; the type of a value is its own. */
+const stateParts: Record<string, { type?: string; info: string }> = {
+  values: { info: "The value, else its default" },
+  found: { type: "bool", info: "Whether there is a value" },
+  updated: { type: "datetime", info: "When the value was set; null if there is none" },
+};
+
+/** The names after results.<id>.output. or results.<id>.output.<part>. (path) of a core.get-state with values. */
+function stateOptions(path: string[], ctx: ExprContext): Suggestion[] | null {
+  const values = ctx.states?.[path[1]];
+  if (path[0] !== "results" || path[2] !== "output" || !values?.length) return null;
+  if (path.length === 3) return Object.entries(stateParts).map(([name, p]) => ({ label: name, apply: name, detail: "map", info: `${p.info}, by name`, kind: "field" }));
+  const part = path.length === 4 && Object.hasOwn(stateParts, path[3]) ? stateParts[path[3]] : null;
+  return part && values.map((v) => ({ label: v.name, apply: v.name, detail: part.type ?? v.type ?? "string", info: part.info, kind: "field" }));
 }
 
 /** The root values in a value of core.set; the reference of the workflow leaves it out (S133a). */
@@ -126,7 +149,7 @@ export function exprContext(ref: ExprReference, wf: Workflow, head?: CompositeAc
   if (head) {
     const roots = [withRoot, ...ref.roots.filter((r) => compositeRoots.has(r.name))];
     const fields = (head.fieldNames ?? []).map((name) => ({ name, type: head.with?.[name]?.type ?? "string", description: head.with?.[name]?.description }));
-    return { ref: { ...ref, roots, variables: [] }, params: [], actions: (wf.actions ?? []).map((a) => a.id), with: fields, sets: setsOf(wf) };
+    return { ref: { ...ref, roots, variables: [] }, params: [], actions: (wf.actions ?? []).map((a) => a.id), with: fields, ...namedValues(wf) };
   }
   // A pipeline has no results of actions; record follows with the fields of the links (S25a2).
   if (wf.kind === "pipeline") {
@@ -137,7 +160,7 @@ export function exprContext(ref: ExprReference, wf: Workflow, head?: CompositeAc
     ref: { ...ref, roots: ref.roots.filter((r) => r.name !== "transform" && r.name !== "values") },
     params: wf.parameters ?? [],
     actions: (wf.actions ?? []).map((a) => a.id),
-    sets: setsOf(wf),
+    ...namedValues(wf),
   };
 }
 
@@ -331,7 +354,8 @@ export function suggest(text: string, pos: number, ctx: ExprContext, explicit = 
   // The values of core.set (S133a): results.<id>.output.<name>.
   const set = root.name === "results" && parts.length === 3 && parts[2] === "output" ? ctx.sets?.[parts[1]] : undefined;
   if (set) return { from, options: set.map((v) => ({ label: v.name, apply: v.name, detail: v.type ?? "string", info: v.description ?? `Value of ${parts[1]}`, kind: "field" })) };
-  return null;
+  const state = stateOptions(parts, ctx);
+  return state && { from, options: state };
 }
 
 /** What pointing at a name shows: its type and description. */
@@ -344,19 +368,24 @@ export interface NameInfo {
 
 /**
  * describe returns what is known about the named value at pos in an expression: values.<name>
- * in a value of core.set and results.<id>.output.<name> of a core.set (S133a); null elsewhere.
+ * in a value of core.set, results.<id>.output.<name> of a core.set (S133a) and
+ * results.<id>.output.values.<name> (also found and updated) of a core.get-state (S166); null elsewhere.
  */
 export function describe(text: string, pos: number, ctx: ExprContext): NameInfo | null {
   const field = ctx.record && describeRecord(text, pos, ctx);
   if (field) return field;
-  const re = /(?<![\w.])(?:values\.([A-Za-z_]\w*)|results\.([A-Za-z_]\w*)\.output\.([A-Za-z_]\w*))(?!\w)/g;
+  const re = /(?<![\w.])(?:values\.([A-Za-z_]\w*)|results\.([A-Za-z_]\w*)\.output\.([A-Za-z_]\w*)(?:\.([A-Za-z_]\w*))?)(?!\w)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     const from = m.index;
-    const to = from + m[0].length;
+    const [all, above, id, name, inner] = m;
+    const state = id !== undefined && inner !== undefined && Object.hasOwn(stateParts, name) ? ctx.states?.[id]?.find((x) => x.name === inner) : undefined;
+    // What follows the value of a core.set belongs to the value itself.
+    const path = state || inner === undefined ? all : all.slice(0, -inner.length - 1);
+    const to = from + path.length;
     if (pos < from || pos > to) continue;
     if (place(text, from).in !== "expr") return null;
-    const [path, above, id, name] = m;
+    if (state) return { from, to, head: `${path}: ${stateParts[name].type ?? state.type ?? "string"}`, body: `${stateParts[name].info} · read by ${id} (core.get-state)` };
     const v = above !== undefined ? ctx.values?.find((x) => x.name === above) : ctx.sets?.[id]?.find((x) => x.name === name);
     if (!v) return null;
     const origin = above !== undefined ? "Value set above" : `Value of ${id} (core.set)`;

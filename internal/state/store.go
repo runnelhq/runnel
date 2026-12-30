@@ -99,24 +99,38 @@ func read(ctx context.Context, dir string, fn func(db *sql.DB) error) error {
 	return nil
 }
 
-// load returns the stored value of a key and its revision; 0: it has none.
-func load(ctx context.Context, dir, environment, key string) (e Entry, rev int64, err error) {
-	err = read(ctx, dir, func(db *sql.DB) error {
-		var typ, text, updated string
-		err := db.QueryRowContext(ctx, "SELECT rev, type, value, updated FROM state WHERE environment = ? AND key = ?", environment, key).
-			Scan(&rev, &typ, &text, &updated)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
-		} else if err != nil {
+// load returns the stored values of keys and their revisions, read together; a key without
+// a value is in neither.
+func load(ctx context.Context, dir, environment string, keys []string) (map[string]Entry, map[string]int64, error) {
+	entries, revs := map[string]Entry{}, map[string]int64{}
+	err := read(ctx, dir, func(db *sql.DB) error {
+		tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+		if err != nil {
 			return err
 		}
-		if e.Value, err = decode(typ, text); err != nil {
-			return err
+		defer func() { _ = tx.Rollback() }()
+		for _, key := range keys {
+			var rev int64
+			var typ, text, updated string
+			err := tx.QueryRowContext(ctx, "SELECT rev, type, value, updated FROM state WHERE environment = ? AND key = ?", environment, key).
+				Scan(&rev, &typ, &text, &updated)
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			} else if err != nil {
+				return err
+			}
+			var e Entry
+			if e.Value, err = decode(typ, text); err != nil {
+				return err
+			}
+			if e.Updated, err = time.Parse(time.RFC3339Nano, updated); err != nil {
+				return err
+			}
+			entries[key], revs[key] = e, rev
 		}
-		e.Updated, err = time.Parse(time.RFC3339Nano, updated)
-		return err
+		return nil
 	})
-	return e, rev, err
+	return entries, revs, err
 }
 
 // keys returns the keys of an environment that have a value.

@@ -30,7 +30,7 @@ type stateUse struct {
 
 func (u stateUse) workflow(w *model.Workflow) bool {
 	for _, a := range w.Actions {
-		if a.Type == getStateType || a.Type == setStateType || u.call(CallKinds[a.Type], a.With) {
+		if a.Type == model.GetStateType || a.Type == model.SetStateType || u.call(CallKinds[a.Type], a.With) {
 			return true
 		}
 		if name, ok := strings.CutPrefix(a.Type, "project."); ok && u.named(model.KindAction, name) {

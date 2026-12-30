@@ -122,3 +122,32 @@ links:
 		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// The names of a core.get-state with values are checked where they are read (S166).
+func TestStateValueNames(t *testing.T) {
+	src := `kind: Workflow
+apiVersion: runnel/v1
+actions:
+  - { id: start, type: core.start }
+  - { id: one, type: core.get-state, with: { key: a } }
+  - { id: each, type: core.get-state, forEach: "{{ [1] }}", with: { values: [{ name: n, key: "k{{ row }}" }] } }
+  - { id: state, type: core.get-state, with: { values: [{ name: since, key: a }, { name: data, key: b, type: json }] } }
+  - { id: ok, type: core.log, with: { message: "{{ results.state.output.values.data.x.y }} {{ results.state.output.found.since }} {{ results.one.output.value }} {{ results.each.output.items }}" } }
+  - { id: bad, type: core.log, with: { message: "{{ results.state.output.values.sinc }} {{ results.state.output.updated.dta.x }} {{ results.state.output.value }}" } }
+links:
+  - { from: start, to: one }
+  - { from: one, to: each }
+  - { from: each, to: state }
+  - { from: state, to: ok }
+  - { from: ok, to: bad }
+`
+	_, err := ParseWorkflow("x.workflow.yaml", []byte(src))
+	want := []string{
+		`x.workflow.yaml:9:49: action "bad": results.state.output.values.sinc: core.get-state "state" has no value "sinc" (did you mean "since"?)`,
+		`x.workflow.yaml:9:49: action "bad": results.state.output.updated.dta: core.get-state "state" has no value "dta" (did you mean "data"?)`,
+		`x.workflow.yaml:9:49: action "bad": results.state.output.value: core.get-state "state" reads several values; use output.values.<name>`,
+	}
+	if err == nil || err.Error() != strings.Join(want, "\n") {
+		t.Errorf("got:\n%v\nwant:\n%s", err, strings.Join(want, "\n"))
+	}
+}

@@ -56,6 +56,11 @@ function reference(ctx: ExprContext): [string, RefEntry[]][] {
           const name = `results.${id}.output.${v.name}`;
           context.push({ name, type: v.type ?? "string", description: v.description ?? `Value of ${id}`, insert: name });
         }
+        // Those of core.get-state with values (S166).
+        for (const v of ctx.states?.[id] ?? []) {
+          const name = `results.${id}.output.values.${v.name}`;
+          context.push({ name, type: v.type ?? "string", description: `State read by ${id}`, insert: name });
+        }
       }
     } else if (root.name === "result" || root.name === "env") {
       context.push({ name: root.name, type: root.type, description: root.description, insert: `${root.name}.` });

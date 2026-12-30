@@ -155,10 +155,11 @@ func withTexts(out []exprText, path, label string, v any) []exprText {
 	return out
 }
 
-// setRefs checks results.<id>.output.<name> in texts for the core.set actions in sets
-// (their names by id): the name must be one of their values.
-func (c *workflowCheck) setRefs(sets map[string][]string, texts []exprText) {
-	if len(sets) == 0 {
+// setRefs checks the names in results.<id>.output.<name> of the core.set actions and in
+// results.<id>.output.values.<name> (also found and updated) of the core.get-state
+// actions with values: each must be one of their values.
+func (c *workflowCheck) setRefs(texts []exprText) {
+	if len(c.sets) == 0 && len(c.states) == 0 {
 		return
 	}
 	for _, x := range texts {
@@ -167,14 +168,32 @@ func (c *workflowCheck) setRefs(sets map[string][]string, texts []exprText) {
 			continue // reported by the check of the text
 		}
 		for _, p := range t.MemberPaths("results") {
-			if len(p) != 3 || p[1] != "output" {
+			if len(p) < 3 || p[1] != "output" {
 				continue
 			}
-			names, ok := sets[p[0]]
-			if ok && !slices.Contains(names, p[2]) {
-				c.add(x.path, "%s: results.%s.output.%s: %s %q has no value %q%s", x.label, p[0], p[2], SetType, p[0], p[2], Suggest(p[2], names))
+			if names, ok := c.sets[p[0]]; ok && len(p) == 3 {
+				c.setRef(x, SetType, p, names)
+			}
+			if names, ok := c.states[p[0]]; ok {
+				c.stateRef(x, p, names)
 			}
 		}
+	}
+}
+
+// setRef reports the last part of the path p of a result unless it is one of names.
+func (c *workflowCheck) setRef(x exprText, typ string, p, names []string) {
+	if name := p[len(p)-1]; !slices.Contains(names, name) {
+		c.add(x.path, "%s: results.%s: %s %q has no value %q%s", x.label, strings.Join(p, "."), typ, p[0], name, Suggest(name, names))
+	}
+}
+
+func (c *workflowCheck) stateRef(x exprText, p, names []string) {
+	switch {
+	case p[2] == "value":
+		c.add(x.path, "%s: results.%s: %s %q reads several values; use output.values.<name>", x.label, strings.Join(p, "."), GetStateType, p[0])
+	case len(p) == 4 && slices.Contains([]string{"values", "found", "updated"}, p[2]):
+		c.setRef(x, GetStateType, p, names)
 	}
 }
 
