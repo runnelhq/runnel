@@ -222,7 +222,7 @@ export interface Suggestions {
 }
 
 /** Common patterns of formatDate and parseDate, with an example. */
-export const datePatterns: [string, string][] = [
+const datePatterns: [string, string][] = [
   ["dd.MM.yyyy", "19.11.2026"],
   ["yyyy-MM-dd", "2026-11-19"],
   ["yyyyMMdd", "20261119"],
@@ -457,7 +457,7 @@ function distance(a: string, b: string): number {
 }
 
 /** The closest of the names, if it is close enough to be a typing error. */
-export function closest(name: string, names: string[]): string | undefined {
+function closest(name: string, names: string[]): string | undefined {
   let best: string | undefined;
   let bestD = Math.max(1, Math.min(2, Math.floor(name.length / 3)));
   for (const n of names) {

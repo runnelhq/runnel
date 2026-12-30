@@ -35,10 +35,12 @@ func seedHistory(t *testing.T, dir, hist string, list []history.Run, logs map[st
 	}
 	defer func() { _ = s.Close() }()
 	for _, r := range list {
-		if err := s.PutRun(ctx, r); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.AddLog(ctx, r.ID, logs[r.ID]); err != nil {
+		if err := s.Update(ctx, func(tx *history.Tx) error {
+			if err := tx.PutRun(ctx, r); err != nil {
+				return err
+			}
+			return tx.AddLog(ctx, r.ID, logs[r.ID])
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}

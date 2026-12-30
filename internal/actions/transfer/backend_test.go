@@ -102,7 +102,7 @@ func TestGraphFolderCache(t *testing.T) {
 	}
 }
 
-// A registry is a value: With returns a copy, and connect uses only its own backends.
+// connect uses only the backends of its registry.
 func TestRegistry(t *testing.T) {
 	dialed := ""
 	fake := protocol{typ: "fake", caps: Caps{FoldCase: true}, dialFn: func(_ context.Context, c connection.Resolved) (*session, error) {
@@ -110,12 +110,9 @@ func TestRegistry(t *testing.T) {
 		return &session{addr: "fake:1"}, nil
 	}}
 	base := NewRegistry(protocol{typ: "sftp"})
-	more := base.With(fake)
-	if got := base.Types(); !slices.Equal(got, []string{"sftp"}) {
-		t.Errorf("base changed: %v", got)
-	}
+	more := NewRegistry(protocol{typ: "sftp"}, fake)
 	if got := more.Types(); !slices.Equal(got, []string{"fake", "sftp"}) {
-		t.Errorf("with: %v", got)
+		t.Errorf("types: %v", got)
 	}
 	if b, ok := more.Lookup("fake"); !ok || !b.Caps().FoldCase {
 		t.Errorf("lookup: %v %v", b, ok)

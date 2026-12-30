@@ -12,7 +12,7 @@ import { executorOutputs } from "./rules";
 export const mappingType = "core.run-pipeline";
 
 /** The transform that runs another pipeline once per record: the pipeline executor (ADR 0021, section 4). */
-export const executorType = "core.pipeline-executor";
+const executorType = "core.pipeline-executor";
 
 /** The transform that runs a workflow of the project once per record or group: the workflow executor (ADR 0021, S25e). */
 export const workflowExecutorType = "core.workflow-executor";
@@ -24,7 +24,7 @@ export const isExecutor = (type: string | undefined) => type === executorType ||
 export const runsPipeline = (type: string | undefined) => type === mappingType || type === executorType;
 
 /** The transform of a pipeline that receives the records of its caller. */
-export const fromResultType = "core.from-result";
+const fromResultType = "core.from-result";
 
 /** What transforms of type run: the workflow of a workflow executor, else a pipeline. */
 export const mappedKind = (type: string | undefined): "pipeline" | "workflow" => (type === workflowExecutorType ? "workflow" : "pipeline");

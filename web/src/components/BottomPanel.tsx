@@ -37,7 +37,7 @@ const fieldLabels: Record<string, string> = {
   outputs: "Outputs",
 };
 
-export function fieldLabel(key: string): string {
+function fieldLabel(key: string): string {
   if (fieldLabels[key]) return fieldLabels[key];
   const name = key.replace(/^with\./, "");
   return name.charAt(0).toUpperCase() + name.slice(1).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();

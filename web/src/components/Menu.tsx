@@ -112,7 +112,7 @@ export const menuItemClass =
   "flex h-7.5 w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2 text-left text-sm whitespace-nowrap outline-none hover:bg-accent focus-visible:bg-accent disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent";
 
 /** The hint at the end of an entry: a shortcut, a number or a folder. */
-export const menuHintClass = "ml-auto font-mono text-2xs text-muted-foreground";
+const menuHintClass = "ml-auto font-mono text-2xs text-muted-foreground";
 
 /** An entry with an icon (or its empty place) and a hint, e.g. the shortcut. */
 export function MenuItem(props: { label: string; icon?: ReactNode; hint?: string; danger?: boolean; disabled?: boolean; onClick?: () => void }) {

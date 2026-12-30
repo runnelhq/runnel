@@ -109,9 +109,6 @@ func (b *Book) Close() error {
 // Sheets returns the sheets in the order of the tabs.
 func (b *Book) Sheets() []Sheet { return b.sheets }
 
-// Date1904 reports the date system of Macs before Excel 2011 (day 0 is 1904-01-01).
-func (b *Book) Date1904() bool { return b.date1904 }
-
 // load reads the workbook: its sheets, the shared strings and the cell formats.
 func (b *Book) load() error {
 	root, err := b.rels("_rels/.rels", "")

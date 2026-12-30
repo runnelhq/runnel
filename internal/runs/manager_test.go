@@ -10,6 +10,7 @@ import (
 
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/engine/workflow"
+	"github.com/runnelhq/runnel/internal/history"
 	"github.com/runnelhq/runnel/internal/model"
 	"github.com/runnelhq/runnel/internal/runs/prepare"
 )
@@ -269,7 +270,7 @@ func get(m *Manager, id string) (Detail, bool) {
 }
 
 func list(m *Manager) []Run {
-	r, err := m.Runs(context.Background())
+	r, err := m.Find(context.Background(), history.Filter{})
 	if err != nil {
 		panic(err)
 	}

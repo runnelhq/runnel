@@ -32,7 +32,7 @@ const cycleTriggersText = "; remove one of the after triggers of this cycle: ";
  * The cycle in a message of the check: the workflows and pipelines ("workflow a → workflow b →
  * workflow a") and the after triggers of the steps, this trigger first ("x, y or z").
  */
-export function cycleOf(message: string): { nodes: Node[]; triggers: string[] } | null {
+function cycleOf(message: string): { nodes: Node[]; triggers: string[] } | null {
   if (!message.startsWith(cycleMessage)) return null;
   const [path, names = ""] = message.slice(cycleMessage.length).split(cycleTriggersText);
   return { nodes: path.split(" → "), triggers: names ? names.split(/, | or /) : [] };
@@ -237,7 +237,7 @@ const maxChain = 10;
  * fields instead of its saved ones. Where several triggers start from one run, the first by
  * name continues the chain; more counts the others.
  */
-export function chainOf(triggers: TriggerInfo[], data: TriggerData): ChainInfo | null {
+function chainOf(triggers: TriggerInfo[], data: TriggerData): ChainInfo | null {
   const source = afterSource(data.with);
   const target = data.workflow ? node("workflow", data.workflow) : data.pipeline ? node("pipeline", data.pipeline) : null;
   if (!source.name || !target) return null;

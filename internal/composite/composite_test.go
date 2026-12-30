@@ -173,7 +173,7 @@ actions:
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			c := parse(t, tt.name+".action.yaml", "label: T\n"+tt.text)
-			errs := Check(c, reg, InPlugin)
+			errs := check(c, reg, Origin{Namespace: model.ProjectNamespace, Source: InPlugin})
 			if len(errs) != len(tt.want) {
 				t.Fatalf("problems:\n%v\nwant %d", errs, len(tt.want))
 			}

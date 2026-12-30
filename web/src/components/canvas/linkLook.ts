@@ -1,7 +1,7 @@
 import { linkColors, linkSymbols } from "../LinkKinds";
 import type { LinkEdgeData } from "../LinkEdge";
 
-export const isPipelineKind = (k: LinkEdgeData["kind"]) => k === "data" || k === "error" || k === "info";
+const isPipelineKind = (k: LinkEdgeData["kind"]) => k === "data" || k === "error" || k === "info";
 
 /** How a link is drawn: colour, title, symbol, line and its result in the run shown (mockups E5, E6b, E23d, S23b). */
 export function linkLook(data: LinkEdgeData | undefined, selected: boolean) {

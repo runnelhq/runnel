@@ -169,8 +169,8 @@ export function ResizeHandle(props: {
 }
 
 /** Smallest heights of the explorer and of the palette below it. */
-export const minExplorer = 120;
-export const minPalette = 160;
+const minExplorer = 120;
+const minPalette = 160;
 
 /**
  * The line between explorer and palette: dragging it (or ↑/↓ while it has the focus)
@@ -202,7 +202,7 @@ export function Splitter(props: {
 }
 
 /** Smallest width of each side of a split into input and output (mockup E27). */
-export const minSplitSide = 240;
+const minSplitSide = 240;
 
 /**
  * Two columns side by side, e.g. input and output in the tab "Data" and in "Try it"

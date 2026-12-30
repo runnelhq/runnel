@@ -388,7 +388,7 @@ export interface PipelineEdit {
  * Translates an edit of the canvas into one of a pipeline: links carry their type
  * (data links are written without it), and fields of the graph are fields of the pipeline.
  */
-export function pipelineEdit(edit: WorkflowEdit): PipelineEdit {
+function pipelineEdit(edit: WorkflowEdit): PipelineEdit {
   const { addLinks, updateLinks, setWorkflow, ...rest } = edit;
   return {
     ...rest,

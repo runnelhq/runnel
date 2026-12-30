@@ -16,7 +16,7 @@ import { BackIcon, ChevronIcon, KindIcon } from "./Icons";
 export type TabDragState = { path: string; x: number; y: number; slot: number | null; marker: number; edge: "left" | "right" | null };
 
 /** Width of the zones at the edges that scroll the bar while dragging. */
-export const edgeZone = 24;
+const edgeZone = 24;
 const threshold = 4;
 
 export function useTabDrag(opts: {

@@ -12,13 +12,11 @@ import (
 	"github.com/runnelhq/runnel/internal/record"
 )
 
-// Value converts a value read from a column into a value of the record types of ADR 0007,
-// guided by the declared type of the column (e.g. DECIMAL(10,2), DATE): exact numbers
-// stay exact (decimal, never float), dates without time become date, NULL becomes nil.
+// value converts a value read from a column into a value of the record types of ADR 0007,
+// guided by the kind of its declared type (columnKind, e.g. of DECIMAL(10,2) or DATE), which
+// is the same for all rows of a query: exact numbers stay exact (decimal, never float),
+// dates without time become date, NULL becomes nil.
 // A value that does not fit its declared type keeps the type the driver returned.
-func Value(v any, declared string) any { return value(v, columnKind(declared)) }
-
-// value is Value for a kind of columnKind, which stays the same for all rows of a query.
 func value(v any, kind int) any {
 	switch v := v.(type) {
 	case nil:

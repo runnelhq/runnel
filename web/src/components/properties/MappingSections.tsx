@@ -31,7 +31,7 @@ import { Select } from "../ui/Select";
  * The pipeline of a mapping or executor, or the workflow of a workflow executor (mockup S56b): a choice of the
  * pipelines or workflows of the project by name (ADR 0032) and "Open"; a name that is not found stays as it is.
  */
-export function BlockPick(props: {
+function BlockPick(props: {
   kind: "pipeline" | "workflow";
   value: unknown;
   schema: Schema;
@@ -109,7 +109,7 @@ export function mappingControl(p: {
  * The renames of a mapping on one side (mockup S56b): "Fields in" with the names in the
  * pipeline, "Fields out" with the names here; the fields on the left are offered.
  */
-export function Renames(props: {
+function Renames(props: {
   side: "input" | "output";
   pipeline: string;
   schema: Schema;
@@ -152,7 +152,7 @@ export function Renames(props: {
 }
 
 /** The fields a mapping passes on, with where they come from (mockup S56b). */
-export function OutgoingFields(props: { schemas?: TransformSchemas; output: unknown; pipeline: string }) {
+function OutgoingFields(props: { schemas?: TransformSchemas; output: unknown; pipeline: string }) {
   const s = props.schemas;
   return (
     <Section title="Outgoing fields" summary={s ? `after ${props.pipeline}` : undefined}>

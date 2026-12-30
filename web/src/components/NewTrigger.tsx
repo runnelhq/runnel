@@ -141,7 +141,7 @@ const doneFolder = "INBOX/Done";
  * The text of a new trigger: disabled, with the required fields of its type; the name is the file name (ADR 0032);
  * source is the run an after trigger waits for, mailbox the connection of a mail trigger.
  */
-export function triggerTemplate(name: string, type: string, kind: "workflow" | "pipeline", target: string, source?: ["workflow" | "pipeline", string], mailbox?: string): string {
+function triggerTemplate(name: string, type: string, kind: "workflow" | "pipeline", target: string, source?: ["workflow" | "pipeline", string], mailbox?: string): string {
   const with_: Record<string, string> = {
     cron: '  schedule: "0 2 * * 1-5"\n',
     interval: "  every: 1h\n",

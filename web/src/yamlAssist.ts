@@ -67,7 +67,7 @@ const blank = (text: string) => !text.trim() || text.trimStart().startsWith("#")
  * and the first line of the innermost list item (-1 if none). indent is the column the
  * key of the line starts (or would start) at, dash the column of its "- " (or -1).
  */
-export function pathAt(lines: string[], row: number, indent: number, dash = -1): { path: string[]; item: number } {
+function pathAt(lines: string[], row: number, indent: number, dash = -1): { path: string[]; item: number } {
   const path: string[] = [];
   let item = -1;
   let level = indent;
@@ -95,13 +95,6 @@ export function pathAt(lines: string[], row: number, indent: number, dash = -1):
     }
   }
   return { path, item };
-}
-
-/** schemaAt follows a path through a schema: properties and the items of lists. */
-export function schemaAt(root: Schema | null, path: string[]): Schema | null {
-  let s: Schema | null = root;
-  for (const p of path) s = (p === "[]" ? s?.items : s?.properties?.[p]) ?? null;
-  return s;
 }
 
 /** The type of the step whose list item starts at line item (type: at the item's column). */
@@ -142,7 +135,7 @@ function mappingSchema(ctx: AssistContext, lines: string[], path: string[], item
 const isStep = (ctx: AssistContext, path: string[]) => !!ctx.steps && path.length === 2 && path[0] === ctx.steps && path[1] === "[]";
 
 /** The text for a field in suggestions and on hover: description, allowed values, default, example. */
-export function describe(s: Schema): string {
+function describe(s: Schema): string {
   const parts = [s.description ?? ""];
   if (s.enum) parts.push(`Allowed: ${s.enum.map(String).join(", ")}`);
   if (s.default !== undefined) parts.push(`Default: ${String(s.default)}`);

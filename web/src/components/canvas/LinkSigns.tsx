@@ -6,7 +6,7 @@ import { OutcomeSign } from "../LinkKinds";
 import { tip } from "../ui/Tooltip";
 
 /** Text of the sign of a result: ⊘ (with "false" for a condition), –, "true" for a followed condition; "· 3×" when evaluated more than once. */
-export function outcomeChip(data?: LinkEdgeData): { text: ReactNode; yes: boolean } | null {
+function outcomeChip(data?: LinkEdgeData): { text: ReactNode; yes: boolean } | null {
   const o = data?.outcome;
   if (!o?.result || data?.disabled) return null;
   const value = !data!.derived && o.kind === "expression" ? o.value : undefined;

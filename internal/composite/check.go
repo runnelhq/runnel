@@ -31,17 +31,12 @@ const (
 	InPlugin
 )
 
-// Check checks the content of the composite action c from src against the action types
+// check checks the content of the composite action c from origin against the action types
 // of reg: types no composite action may use, fields of format secret (they go only, as
 // they are, into fields for secrets), fields of format connection (their connectionTypes
-// must suit the inner field) and fixed paths. Unknown types and configurations are
-// reported by the engine (Load).
-func Check(c *model.CompositeAction, reg *action.Registry, src Source) model.Errors {
-	return check(c, reg, Origin{Namespace: model.ProjectNamespace, Source: src})
-}
-
-// check checks c like Check, from origin: a composite action of a plugin may use only the
-// built-in types and those of its plugin, and its code files stay in the plugin folder.
+// must suit the inner field) and fixed paths. A composite action of a plugin may use only
+// the built-in types and those of its plugin, and its code files stay in the plugin
+// folder. Unknown types and configurations are reported by the engine (Load).
 func check(c *model.CompositeAction, reg *action.Registry, origin Origin) model.Errors {
 	k := &checker{c: c, reg: reg, src: origin.Source, ns: origin.Namespace}
 	for i := range c.Actions {

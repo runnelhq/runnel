@@ -154,8 +154,9 @@ func TestPruneAtStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, age := range map[string]time.Duration{"01OLD": 11 * 24 * time.Hour, "01NEW": time.Hour} {
-		if err := store.PutRun(context.Background(), history.Run{ID: id, Path: "workflows/wait.workflow.yaml", Kind: "workflow",
-			Status: "succeeded", Started: time.Now().Add(-age), Data: []byte(`{"id":"` + id + `"}`)}); err != nil {
+		r := history.Run{ID: id, Path: "workflows/wait.workflow.yaml", Kind: "workflow",
+			Status: "succeeded", Started: time.Now().Add(-age), Data: []byte(`{"id":"` + id + `"}`)}
+		if err := store.Update(context.Background(), func(tx *history.Tx) error { return tx.PutRun(context.Background(), r) }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -181,7 +182,7 @@ func TestPruneAtStart(t *testing.T) {
 	if !removed() {
 		t.Fatalf("logs %v", logs)
 	}
-	list, err := s.runs.Runs(context.Background())
+	list, err := s.runs.Find(context.Background(), history.Filter{})
 	if err != nil || len(list) != 1 || list[0].ID != "01NEW" {
 		t.Errorf("%+v %v", list, err)
 	}

@@ -28,7 +28,7 @@ type NamedOutput = CompositeOutput & { name: string };
 const shown = (v: unknown) => (v === undefined || v === null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
 
 /** A typed text as the value of a field of that type: a number for integer and number, true/false for boolean. */
-export function typedValue(text: string, type?: string): string | number | boolean {
+function typedValue(text: string, type?: string): string | number | boolean {
   const t = text.trim();
   if ((type === "integer" || type === "number") && t !== "" && !Number.isNaN(Number(t))) return Number(t);
   if (type === "boolean" && (t === "true" || t === "false")) return t === "true";

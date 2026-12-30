@@ -23,7 +23,7 @@ const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
  * Resolves a relative link of a document against its folder: "../x.md" from
  * "docs/a.md" is "x.md". Returns null for a path outside the project.
  */
-export function resolve(from: string, href: string): string | null {
+function resolve(from: string, href: string): string | null {
   let target = href.split("#")[0].split("?")[0];
   try {
     target = decodeURI(target);

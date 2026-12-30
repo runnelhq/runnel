@@ -16,7 +16,7 @@ function storedChoice(): ThemeChoice {
 }
 
 /** Resolves a choice to the theme shown; "system" follows the Windows setting. */
-export function resolveTheme(choice: ThemeChoice, prefersDark: boolean): "light" | "dark" {
+function resolveTheme(choice: ThemeChoice, prefersDark: boolean): "light" | "dark" {
   if (choice === "system") return prefersDark ? "dark" : "light";
   return choice;
 }

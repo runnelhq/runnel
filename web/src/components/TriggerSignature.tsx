@@ -16,7 +16,7 @@ import { Select } from "./ui/Select";
  */
 
 /** Examples for GitHub, Shopify, Stripe and Slack in the cookbook of the website (decision for E24). */
-export const signatureExamples = "https://runnelhq.github.io/handbuch/kochbuch-webhook-github.html?lang=en";
+const signatureExamples = "https://runnelhq.github.io/handbuch/kochbuch-webhook-github.html?lang=en";
 
 const at = "$.with.auth.hmac";
 const str = (v: unknown) => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));

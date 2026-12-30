@@ -2,10 +2,10 @@ import { createContext, useCallback, useContext, useRef, useState } from "react"
 import { useStoredSize, useWindowSize } from "./components/Splitter";
 
 /** Widths of the sidebar and the properties panel (mockup E27): defaults and limits in pixels. */
-export const sidebarWidth = { default: 280, min: 200, max: 480 };
-export const propertiesWidth = { default: 320, min: 280 };
+const sidebarWidth = { default: 280, min: 200, max: 480 };
+const propertiesWidth = { default: 320, min: 280 };
 /** The canvas keeps at least this width while the window is large enough. */
-export const minCanvas = 360;
+const minCanvas = 360;
 
 /** A width as shown, its limits now, and how to change it (null: the default). */
 export type Width = { value: number; min: number; max: number; set: (v: number | null) => void };

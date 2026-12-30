@@ -162,7 +162,7 @@ export function ConnectionField(props: {
 }
 
 /** The folder of a connection, with its type where several fit. */
-export const connectionHint = (c: { file: string; type: string }, type: boolean) => [folderHint(folderOf(c.file)), type && c.type].filter(Boolean).join(" · ") || undefined;
+const connectionHint = (c: { file: string; type: string }, type: boolean) => [folderHint(folderOf(c.file)), type && c.type].filter(Boolean).join(" · ") || undefined;
 
 /** One line per environment with its connection and type; a click opens the place that decides it. */
 function PerEnvironment(props: { rows: EnvironmentConnection[] }) {

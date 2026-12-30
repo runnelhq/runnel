@@ -116,7 +116,7 @@ break) C=decimal.Decimal(1234567.891) D=record.Date(1900-01-01) E=string(00:00:0
 		if w := strings.ReplaceAll(fmt.Sprintf(want, formulas...), " \n", "\n"); got != w {
 			t.Errorf("%s:\n%s\nwant\n%s", file, got, w)
 		}
-		if b.Date1904() {
+		if b.date1904 {
 			t.Errorf("%s: date1904", file)
 		}
 		if err := b.Close(); err != nil {
@@ -338,7 +338,7 @@ func TestDate1904(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := dump(t, b); !b.Date1904() || got != "[Mac hidden=true]\n1: A=record.Date(2025-01-01)\n" {
-		t.Errorf("%v %q", b.Date1904(), got)
+	if got := dump(t, b); !b.date1904 || got != "[Mac hidden=true]\n1: A=record.Date(2025-01-01)\n" {
+		t.Errorf("%v %q", b.date1904, got)
 	}
 }

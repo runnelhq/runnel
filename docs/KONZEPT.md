@@ -422,11 +422,11 @@ im PR geprüft und in den `THIRD_PARTY_NOTICES` geführt (ADR 0004, ADR 0022).
 |---|---|
 | Framework | **React 19 + TypeScript**, Build mit **Vite** |
 | Graph-Canvas | **React Flow (xyflow)** – Knoten, Links, Zoom; Auto-Layout mit `@dagrejs/dagre` (MIT; `elkjs` scheidet wegen EPL-2.0/GPL-3.0 aus) |
-| Formulare | Automatisch aus JSON-Schema der Action/Transform generiert (`@rjsf/core` oder eigene schlanke Lösung) |
+| Formulare | Automatisch aus JSON-Schema der Action/Transform erzeugt, eigene Lösung ohne Bibliothek (`web/src/components/properties/`) |
 | Code-/Ausdruckseditor | **CodeMirror 6** (Autovervollständigung für Variablen, Felder, Funktionen; S35, Nachtrag in ADR 0006) |
-| Zustand | `zustand` + Undo/Redo-Stack (Command-Pattern) |
+| Zustand | React-Hooks ohne Bibliothek; Text und Undo/Redo je Datei in `fileview/document.ts`, Daten vom Server über `load.ts` |
 | Datenvorschau | Einfache Tabelle (höchstens 1.000 Zeilen, S44); virtualisiert (`@tanstack/react-table` + `react-virtual`) erst bei Bedarf |
-| UI-Kit | `shadcn/ui` + Tailwind (leicht, kein schweres Komponenten-Framework) |
+| UI-Kit | Eigene Bausteine (`web/src/components/ui/`) mit **Tailwind**; von shadcn/ui ist nur das Schema der CSS-Variablen übernommen |
 | Gestaltung | Design Tokens aus [`design/tokens`](../design/README.md) (Farben, Schriften, Radien, hell/dunkel) – [ADR 0011](adr/0011-corporate-design.md) |
 
 Ziel-Bundle: < 3 MB gzip, wird in die exe eingebettet. Schriften (Inter, JetBrains Mono) liegen lokal unter

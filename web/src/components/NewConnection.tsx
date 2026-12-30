@@ -121,7 +121,7 @@ function templateFields(name: string, type: string, variant: Schema | undefined)
 }
 
 /** The text of a new connection: its required fields with their examples. */
-export function connectionTemplate(name: string, type: string, variant: Schema | undefined): string {
+function connectionTemplate(name: string, type: string, variant: Schema | undefined): string {
   const lines = [`kind: Connection`, `apiVersion: runnel/v1`, `type: ${type}`];
   const fields = templateFields(name, type, variant);
   if (fields.length > 0) lines.push("with:", ...fields.map((f) => `  ${f.key}: ${JSON.stringify(f.value)}`));

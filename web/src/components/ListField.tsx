@@ -171,7 +171,7 @@ function applies(s: Schema, item: Item): boolean {
  * The value written for a text typed into a property: a number for number types; for
  * properties of any type a number or true/false if it reads as one (as in YAML).
  */
-export function typedValue(s: Schema, text: string): unknown {
+function typedValue(s: Schema, text: string): unknown {
   if (text === "") return "";
   if ((s.type === "integer" || s.type === "number") && !text.includes("${") && !text.includes("{{")) {
     const n = Number(text);
@@ -185,7 +185,7 @@ export function typedValue(s: Schema, text: string): unknown {
 }
 
 /** An entry as written to the file: properties in the order of the schema, empty and default values left out. */
-export function toKeyValues(item: Item, props: [string, Schema][]): KeyValue[] {
+function toKeyValues(item: Item, props: [string, Schema][]): KeyValue[] {
   const known = new Set(props.map(([k]) => k));
   const out: KeyValue[] = [];
   for (const [k, s] of props) {

@@ -86,12 +86,6 @@ func Types() []string {
 	return slices.Sorted(maps.Keys(engines))
 }
 
-// Supports reports whether connections of a type are databases this package can open.
-func Supports(typ string) bool {
-	_, ok := engines[typ]
-	return ok
-}
-
 // Check tests the database of a connection for the editor: it answers a ping and its
 // version. Nothing is written; a database that a run would create is not created.
 func Check(ctx context.Context, c connection.Resolved) (string, error) {
