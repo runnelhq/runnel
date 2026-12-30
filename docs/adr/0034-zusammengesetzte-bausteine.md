@@ -386,3 +386,10 @@ Die Action mit Pipeline als Inhalt (Abschnitt 3, #612) und die zusammengesetzten
   (#615) können bis dahin keine Pipelines nutzen.
 - **Wieder aufnehmen:** #612, wenn ein Plugin eine Pipeline als Inhalt braucht; #617, wenn ein Plugin Transforms ohne
   Programm liefern will. Fehlen nur die Fehler-Links eines Mappings, wird das ein eigener kleiner Schritt am Mapping.
+
+## Nachtrag 2026-12-30: Ausdrücke in SQL, Programmen und Skripten
+
+Felder, die unverändert übergeben werden (SQL-Anweisungen, `program` von `shell.run`, PowerShell-Skripte, Skriptdateien;
+[ADR 0022](0022-connections-secrets.md), [ADR 0023](0023-programme-powershell.md)), dürfen auch in einer zusammengesetzten
+Action kein `{{ … }}` enthalten. Bisher fehlte dort die Meldung, und der Text ging wörtlich an Datenbank oder Shell.
+`validate`, Editor und Lauf melden es jetzt wie in einem Workflow als Fehler; Werte kommen über `params` bzw. `args`.

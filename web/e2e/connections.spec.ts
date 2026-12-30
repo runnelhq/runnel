@@ -55,6 +55,25 @@ test("the panel offers the connections of a fitting type and shows SQL on severa
   expect(offered.join("\n")).not.toContain("e2e-api");
   await expect(field(page, "with.sql").getByRole("textbox")).toHaveText(/SELECT COUNT\(\*\)\s*FROM orders/);
 
+  // SQL is passed as written: no expressions are offered, neither in the field nor in the larger editor.
+  const sql = field(page, "with.sql");
+  await sql.getByRole("textbox").click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(" WHERE a = '{{");
+  await expect(sql.getByRole("textbox")).toHaveText(/WHERE a = '\{\{$/);
+  await page.keyboard.press("Control+Space");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(sql).toContainText("the statement must not contain");
+  await sql.getByRole("button", { name: "Open the larger editor" }).click();
+  const larger = page.getByRole("dialog", { name: /^Edit SQL/i });
+  await expect(larger.getByRole("textbox")).toHaveCount(1); // no search of the reference
+  await expect(larger.getByRole("list", { name: "Reference" })).toHaveCount(0);
+  await expect(larger).not.toContainText("Try it");
+  await fillCode(larger.getByRole("textbox"), "SELECT COUNT(*)\nFROM orders\nWHERE a = @a");
+  await larger.getByRole("button", { name: /^Apply/ }).click();
+  await expect(sql.getByRole("textbox")).toHaveText(/WHERE a = @a$/);
+  await expect(sql).not.toContainText("the statement must not contain");
+
   // "Not set" removes the field.
   await choose(choice, "");
   await page.getByRole("button", { name: "YAML", exact: true }).click();
