@@ -3,6 +3,8 @@ import logo from "../../../design/logo/runnel-logo.svg";
 import logoInverse from "../../../design/logo/runnel-logo-inverse.svg";
 import { createProject, type ProjectStatus } from "../api";
 import { useTheme } from "../theme";
+import { Button } from "./ui/Button";
+import { Checkbox, FieldLabel, TextField } from "./ui/fields";
 
 /**
  * StartPage is shown while the server's folder has no project (R10): "Create project"
@@ -43,10 +45,8 @@ export function StartPage(props: { status: ProjectStatus; onCreated: (created: s
             void create();
           }}
         >
-          <label className="mb-1 block text-xs font-medium" htmlFor="new-project-name">
-            Project name
-          </label>
-          <input
+          <FieldLabel htmlFor="new-project-name">Project name</FieldLabel>
+          <TextField
             id="new-project-name"
             value={name}
             autoFocus
@@ -56,11 +56,10 @@ export function StartPage(props: { status: ProjectStatus; onCreated: (created: s
               setName(e.target.value);
               setError(null);
             }}
-            aria-invalid={!!error}
+            invalid={!!error}
             aria-describedby="new-project-hint"
-            className="block h-7.5 w-full rounded-md border border-input bg-background px-2 font-mono text-xs focus-field aria-invalid:border-destructive"
           />
-          <div id="new-project-hint" role={error ? "alert" : undefined} className={"mt-1 mb-3 text-2xs " + (error ? "text-destructive" : "text-muted-foreground")}>
+          <div id="new-project-hint" role={error ? "alert" : undefined} className={"mt-1 mb-3 text-2xs " + (error ? "text-status-failed" : "text-muted-foreground")}>
             {error ? (
               `✖ ${error}`
             ) : (
@@ -72,20 +71,16 @@ export function StartPage(props: { status: ProjectStatus; onCreated: (created: s
           </div>
           {!props.status.empty && (
             <label className="mb-3 flex items-start gap-2 text-xs">
-              <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} className="mt-0.5 size-3.5 accent-primary" />
+              <Checkbox checked={force} onChange={(e) => setForce(e.target.checked)} />
               <span>
                 <span className="font-medium">Add to the existing files.</span>{" "}
                 <span className="text-muted-foreground">The folder is not empty; files that are already there are kept, none is overwritten.</span>
               </span>
             </label>
           )}
-          <button
-            type="submit"
-            disabled={busy || blocked}
-            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:cursor-default disabled:opacity-50"
-          >
+          <Button type="submit" kind="primary" busy={busy} disabled={blocked}>
             {busy ? "Creating…" : "Create project"}
-          </button>
+          </Button>
         </form>
       </div>
     </main>

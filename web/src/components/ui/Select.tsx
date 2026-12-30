@@ -133,6 +133,14 @@ export function Select(props: {
     list.style.maxHeight = `${Math.min(at.maxHeight, 340)}px`;
     list.querySelector("input")?.focus({ preventScroll: true });
   }, [open]);
+  // What moved the field since, e.g. a dialog that became a little higher, moves the list with the next key.
+  useLayoutEffect(() => {
+    const list = popup.current;
+    const box = trigger.current?.getBoundingClientRect();
+    if (!open || !list || !box) return;
+    if (list.style.bottom) list.style.bottom = `${window.innerHeight - box.top + 4}px`;
+    else list.style.top = `${box.bottom + 4}px`;
+  }, [open, query]);
   useLayoutEffect(() => {
     if (open) popup.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
   }, [open, active, query]);

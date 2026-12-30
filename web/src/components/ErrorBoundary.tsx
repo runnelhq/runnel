@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { ReloadIcon } from "./Icons";
+import { Button } from "./ui/Button";
 
 /**
  * ErrorBoundary keeps an error while drawing one part of the editor (a file, the sidebar)
@@ -26,25 +27,13 @@ export class ErrorBoundary extends Component<
   }
 }
 
-function Button(props: { children: ReactNode; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={props.onClick}
-      className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted"
-    >
-      {props.children}
-    </button>
-  );
-}
-
 const reload = () => window.location.reload();
 
 /** The card of an error, as for a workflow that "can't be shown as a graph". */
 function Card(props: { title: string; text: string; detail: string; children: ReactNode }) {
   return (
     <div className="max-w-110 rounded-xl border border-border bg-card px-7 py-6 text-center shadow-md">
-      <span className="inline-grid size-10 place-items-center rounded-full bg-danger-soft text-lg font-bold text-destructive">✖</span>
+      <span className="inline-grid size-10 place-items-center rounded-full bg-danger-soft text-lg font-bold text-status-failed">✖</span>
       <h2 className="mt-3 mb-1 text-md font-semibold">{props.title}</h2>
       <p className="mt-0 mb-3 text-muted-foreground">{props.text}</p>
       <pre className="mt-0 mb-4 rounded-md bg-muted px-2.5 py-2 text-left text-xs whitespace-pre-wrap">{props.detail}</pre>
@@ -77,7 +66,7 @@ export function PanelError(props: { error: Error; onRetry: () => void }) {
   return (
     <section role="alert" aria-label="Error" className="flex min-h-40 flex-1 flex-col gap-2 border-t border-sidebar-border px-4 py-3">
       <p className="m-0 text-xs">
-        <span className="font-bold text-destructive">✖</span> This panel cannot be shown: {props.error.message}
+        <span className="font-bold text-status-failed">✖</span> This panel cannot be shown: {props.error.message}
       </p>
       <div>
         <Button onClick={props.onRetry}>

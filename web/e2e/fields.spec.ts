@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { editorText } from "./editor";
+import { editorText, expectChosen } from "./editor";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./copy";
 
@@ -48,8 +48,8 @@ test("detects the fields of a CSV file and writes them", async ({ page }) => {
   // The proposal: a type only if every value fits, with the reason.
   await expect(dialog(page)).toContainText("Read 4 rows (all)");
   await expect(dialog(page).getByTestId("detected-field")).toHaveCount(5);
-  await expect(row(page, "kdnr").getByRole("combobox")).toHaveValue("int");
-  await expect(row(page, "umsatz").getByRole("combobox")).toHaveValue("string");
+  await expectChosen(row(page, "kdnr").getByRole("combobox"), "int");
+  await expectChosen(row(page, "umsatz").getByRole("combobox"), "string");
   await expect(row(page, "umsatz")).toContainText("3 of 4 values are decimal (#.##0,00); “k. A.” in line 5 is not. Kept as text.");
   await expect(row(page, "telefon")).toContainText("Leading zero: kept as text");
 

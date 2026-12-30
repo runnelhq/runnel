@@ -1,9 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { lineDiff } from "../extract";
-import { Tab, YamlLine } from "./ExtractDialog";
+import { YamlLine } from "./ExtractDialog";
 import type { AcceptState } from "./fileview/useTestFile";
 import { CheckIcon, FlaskIcon, InfoIcon } from "./Icons";
 import { Modal } from "./Modal";
+import { Button } from "./ui/Button";
+import { Checkbox } from "./ui/fields";
+import { Tab } from "./ui/Tab";
 
 const fileName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
@@ -61,7 +64,7 @@ export function AcceptDialog(props: { state: AcceptState; workflow: boolean; onC
               <Tab key={f.path} active={f === file} onClick={() => setShown(i)}>
                 <FlaskIcon width={13} height={13} />
                 {fileName(f.path)}
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-2xs text-muted-foreground">
                   {f.transforms?.length ? `records under ${f.transforms.map((t) => "expect." + t).join(", ")}` : f.outputs?.length ? "expect.outputs" : f.path}
                 </span>
               </Tab>
@@ -75,14 +78,14 @@ export function AcceptDialog(props: { state: AcceptState; workflow: boolean; onC
         </div>
       )}
       {(state.notAccepted || state.error) && (
-        <div className={"flex items-start gap-1.5 border-t border-border px-5 py-2.5 text-xs " + (state.error ? "text-destructive" : "text-muted-foreground")}>
+        <div className={"flex items-start gap-1.5 border-t border-border px-5 py-2.5 text-xs " + (state.error ? "text-status-failed" : "text-muted-foreground")}>
           {state.error ? <span aria-hidden="true">✖</span> : <InfoIcon width={13} height={13} className="mt-px shrink-0" />}
           <span data-testid="accept-note">{state.error ?? state.notAccepted}</span>
         </div>
       )}
       {state.files.length > 0 && (
         <label className="flex cursor-pointer items-start gap-2 border-t border-border px-5 py-2.5 text-xs">
-          <input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} className="mt-0.5 accent-primary" />
+          <Checkbox checked={again} onChange={(e) => setAgain(e.target.checked)} />
           <span>
             Run the test again afterwards
             <small className="block text-2xs text-muted-foreground">It should pass; differences that cannot be written (e.g. a different status) stay.</small>
@@ -94,22 +97,11 @@ export function AcceptDialog(props: { state: AcceptState; workflow: boolean; onC
           {state.files.length > 0 ? `Changes ${state.files.length === 1 ? "1 file" : `${state.files.length} files`}. The open tab has no unsaved changes.` : ""}
         </small>
         <span className="flex-1" />
-        <button
-          type="button"
-          onClick={props.onCancel}
-          className="inline-flex h-7 cursor-pointer items-center rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted"
-        >
-          {state.files.length > 0 || state.loading ? "Cancel" : "Close"}
-        </button>
+        <Button onClick={props.onCancel}>{state.files.length > 0 || state.loading ? "Cancel" : "Close"}</Button>
         {state.files.length > 0 && (
-          <button
-            type="button"
-            disabled={!canAccept}
-            onClick={() => props.onAccept(again)}
-            className="inline-flex h-7 cursor-pointer items-center rounded-md border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:cursor-default disabled:opacity-50"
-          >
+          <Button kind="primary" disabled={!canAccept} onClick={() => props.onAccept(again)}>
             Accept
-          </button>
+          </Button>
         )}
       </div>
     </Modal>

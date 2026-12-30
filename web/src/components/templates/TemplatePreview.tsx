@@ -5,12 +5,10 @@ import { fillName, programSteps, type TemplateDetail, type TemplateResult } from
 import { BookIcon, FolderIcon, KindIcon } from "../Icons";
 import { Named, TemplateCode, markName } from "./TemplateCode";
 import { TemplateTile, kindLabel } from "./TemplateTile";
+import { Tab } from "../ui/Tab";
+import { tip } from "../ui/Tooltip";
 
-type Tab = "recipe" | "files" | "project";
-
-const tabClass = (on: boolean) =>
-  "inline-flex h-7.5 cursor-pointer items-center gap-1.5 rounded-t-sm border-0 bg-transparent px-2.5 text-xs " +
-  (on ? "font-medium text-foreground shadow-[inset_0_-2px_0_var(--primary)]" : "text-muted-foreground hover:text-foreground");
+type View = "recipe" | "files" | "project";
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -33,7 +31,7 @@ export function TemplatePreview(props: {
 }) {
   const t = props.template;
   const programs = useMemo(() => programSteps(t.files), [t.files]);
-  const [tab, setTab] = useState<Tab>("recipe");
+  const [tab, setTab] = useState<View>("recipe");
   const added = t.variables.filter((v) => !v.exists).length;
   const meta = [plural(t.files.length, "file")];
   if (t.variables.length > 0) meta.push(plural(t.variables.length, "variable"));
@@ -49,17 +47,17 @@ export function TemplatePreview(props: {
         </span>
       </div>
       <p className="m-0 flex-none px-4 pb-2 text-xs text-muted-foreground">{t.description}</p>
-      <div role="tablist" className="flex flex-none gap-0.5 border-b border-border px-3">
-        <button type="button" role="tab" aria-selected={tab === "recipe"} className={tabClass(tab === "recipe")} onClick={() => setTab("recipe")}>
+      <div role="tablist" className="flex h-8 flex-none items-center gap-0.5 border-b border-border px-2">
+        <Tab active={tab === "recipe"} onClick={() => setTab("recipe")}>
           Recipe
-        </button>
-        <button type="button" role="tab" aria-selected={tab === "files"} className={tabClass(tab === "files")} onClick={() => setTab("files")}>
-          Files <span className="text-[10px] text-muted-foreground">{t.files.length}</span>
-          {programs.length > 0 && <span className="font-bold text-warning" title="Runs a program">!</span>}
-        </button>
-        <button type="button" role="tab" aria-selected={tab === "project"} className={tabClass(tab === "project")} onClick={() => setTab("project")}>
-          project.yaml <span className="text-[10px] text-muted-foreground">{added > 0 ? `+${added}` : "unchanged"}</span>
-        </button>
+        </Tab>
+        <Tab active={tab === "files"} onClick={() => setTab("files")}>
+          Files <span className="text-2xs text-muted-foreground">{t.files.length}</span>
+          {programs.length > 0 && <span className="font-bold text-warning" {...tip("Runs a program")}>!</span>}
+        </Tab>
+        <Tab active={tab === "project"} onClick={() => setTab("project")}>
+          project.yaml <span className="text-2xs text-muted-foreground">{added > 0 ? `+${added}` : "unchanged"}</span>
+        </Tab>
       </div>
       {tab === "recipe" && <Recipe text={fillName(t.recipe, props.name)} />}
       {tab === "files" && <Files template={t} name={props.name} programs={programs} exists={props.exists} />}
@@ -109,7 +107,7 @@ function Files(props: { template: TemplateDetail; name: string; programs: Return
                 <span>
                   <Named text={markName(dir, name)} />/
                 </span>
-                {!props.exists(fillName(dir, name)) && <span className="ml-auto font-sans text-[10px] font-semibold">new folder</span>}
+                {!props.exists(fillName(dir, name)) && <span className="ml-auto font-sans text-2xs font-semibold">new folder</span>}
               </div>
             )}
             {files.map((f) => {
@@ -133,9 +131,9 @@ function Files(props: { template: TemplateDetail; name: string; programs: Return
                   <span className="truncate">
                     <Named text={markName(base, name)} />
                   </span>
-                  {blockKindOf(f.path) === "trigger" && <span className="ml-auto font-sans text-[10px] font-semibold text-muted-foreground">off</span>}
+                  {blockKindOf(f.path) === "trigger" && <span className="ml-auto font-sans text-2xs font-semibold text-muted-foreground">off</span>}
                   {runs && (
-                    <span className="ml-auto font-sans font-bold text-warning" title="Runs a program">
+                    <span className="ml-auto font-sans font-bold text-warning" {...tip("Runs a program")}>
                       !
                     </span>
                   )}
@@ -147,7 +145,7 @@ function Files(props: { template: TemplateDetail; name: string; programs: Return
         {t.recipe.trim() !== "" && (
           <div className="flex items-center gap-1.5 px-1.5 py-1.25 font-mono text-2xs text-muted-foreground">
             <BookIcon width={13} height={13} />
-            recipe.md <span className="ml-1 font-sans text-[10px] font-semibold">not created</span>
+            recipe.md <span className="ml-1 font-sans text-2xs font-semibold">not created</span>
           </div>
         )}
       </div>

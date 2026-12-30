@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { blockKindOf } from "../../files";
 import { fillName, nextName, programSteps, type TemplateDetail, type TemplateResult } from "../../templates";
 import { ConnectionIcon, KeyIcon, ProjectIcon, TerminalIcon, TriggerIcon } from "../Icons";
+import { TextButton } from "../ui/Button";
+import { FieldLabel, TextField } from "../ui/fields";
 
 /** The check of the name: by the server (dryRun), or why it cannot ask. */
 export type NameCheck = { state: "checking" } | { state: "invalid" } | { state: "done"; result: TemplateResult } | { state: "error"; message: string };
@@ -32,49 +34,44 @@ export function TemplateSetup(props: { template: TemplateDetail; name: string; o
   return (
     <div className="min-h-0 flex-1 overflow-auto px-4 py-3 text-xs">
       <div className="mb-3">
-        <label htmlFor="template-name" className="mb-1 flex items-baseline gap-1.5 font-medium">
-          Name <span className="font-bold text-destructive">*</span>
-        </label>
-        <div
-          className={
-            "flex min-h-7.5 items-center gap-1.5 rounded-md border bg-background px-2.25 py-1 " +
-            (bad ? "border-destructive outline-2 outline-danger-soft" : "border-input focus-within:border-ring focus-within:outline-2 focus-within:outline-ring/25")
-          }
-        >
-          <input
+        <FieldLabel htmlFor="template-name" required>
+          Name
+        </FieldLabel>
+        <div className="relative">
+          <TextField
             id="template-name"
             value={name}
             spellCheck={false}
             autoComplete="off"
-            aria-invalid={bad || undefined}
+            invalid={bad}
             onChange={(e) => props.onName(e.target.value.trim())}
             onKeyDown={(e) => e.key === "Enter" && props.onEnter()}
-            className="min-w-0 flex-1 border-0 bg-transparent p-0 font-mono text-xs outline-none"
+            className="pr-14"
           />
-          {check?.state === "done" && conflicts.length === 0 && <span className="ml-auto text-2xs font-semibold text-success">✔ free</span>}
+          {check?.state === "done" && conflicts.length === 0 && <span className="absolute inset-y-0 right-2 flex items-center text-2xs font-semibold text-success">✔ free</span>}
         </div>
         {check?.state === "invalid" ? (
-          <div className="mt-0.75 text-2xs text-destructive">
+          <div className="mt-0.75 text-2xs text-status-failed">
             ✖ {name === "" ? "Enter a name." : "Use lower-case letters, digits and single dashes, starting with a letter, at most 40 characters."}
           </div>
         ) : check?.state === "error" ? (
-          <div className="mt-0.75 text-2xs text-destructive">✖ {check.message}</div>
+          <div className="mt-0.75 text-2xs text-status-failed">✖ {check.message}</div>
         ) : conflicts.length > 0 ? (
           <>
-            <div className="mt-0.75 text-2xs text-destructive">✖ This name is taken in the project:</div>
+            <div className="mt-0.75 text-2xs text-status-failed">✖ This name is taken in the project:</div>
             <ul className="m-0 mt-1 list-none p-0 text-2xs" data-testid="template-conflicts">
               {conflicts.map((c) => (
                 <li key={c.path + c.message} className="flex gap-1.5 py-0.5">
-                  <span className="font-bold text-destructive">!</span>
+                  <span className="font-bold text-status-failed">!</span>
                   <span>{c.message}</span>
                 </li>
               ))}
             </ul>
             <div className="mt-0.75 text-2xs text-muted-foreground">
               Choose another name, e.g.{" "}
-              <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-mono text-2xs text-primary underline" onClick={() => props.onName(nextName(name))}>
+              <TextButton mono onClick={() => props.onName(nextName(name))}>
                 {nextName(name)}
-              </button>
+              </TextButton>
               .
             </div>
           </>
@@ -98,7 +95,7 @@ export function TemplateSetup(props: { template: TemplateDetail; name: string; o
                 "Keeps its value in project.yaml – shared with other files."
               ) : v.default ? (
                 <>
-                  Added with <span className="font-mono text-[10px]">{v.default}</span>
+                  Added with <span className="font-mono text-2xs">{v.default}</span>
                 </>
               ) : (
                 "Added without a value; set it in project.yaml."
@@ -121,7 +118,7 @@ export function TemplateSetup(props: { template: TemplateDetail; name: string; o
                     <span
                       key={env}
                       className={
-                        "inline-flex h-4.5 items-center gap-0.75 rounded-full px-1.5 text-[10px] font-semibold " +
+                        "inline-flex h-4.5 items-center gap-0.75 rounded-full px-1.5 text-2xs font-semibold " +
                         (e.state === "set" ? "bg-success-soft text-success" : "bg-warning-soft text-warning")
                       }
                     >
@@ -138,8 +135,8 @@ export function TemplateSetup(props: { template: TemplateDetail; name: string; o
         <Need icon={<ConnectionIcon width={13} height={13} />} title="Connections" sum="always new">
           {connections.map((f) => (
             <Item key={f.path} name={nameOf(f.path)} badge={<span className={badge("new")}>new</span>}>
-              A new <span className="font-mono text-[10px]">{field(f.content, "type") || "connection"}</span> connection. To use one you already have, change{" "}
-              <span className="font-mono text-[10px]">connection:</span> of the steps afterwards and delete this one.
+              A new <span className="font-mono text-2xs">{field(f.content, "type") || "connection"}</span> connection. To use one you already have, change{" "}
+              <span className="font-mono text-2xs">connection:</span> of the steps afterwards and delete this one.
             </Item>
           ))}
         </Need>
@@ -150,7 +147,7 @@ export function TemplateSetup(props: { template: TemplateDetail; name: string; o
             <Item key={f.path} name={nameOf(f.path)} badge={<span className={badge("plain")}>off</span>}>
               {field(f.content, "type") && (
                 <>
-                  Type <span className="font-mono text-[10px]">{field(f.content, "type")}</span>,{" "}
+                  Type <span className="font-mono text-2xs">{field(f.content, "type")}</span>,{" "}
                 </>
               )}
               created switched off; switch it on when it is set up.
@@ -169,10 +166,10 @@ export function TemplateSetup(props: { template: TemplateDetail; name: string; o
                     {i > 0 && ", "}
                     {s.step && (
                       <>
-                        Step <span className="font-mono text-[10px]">{s.step}</span> in{" "}
+                        Step <span className="font-mono text-2xs">{s.step}</span> in{" "}
                       </>
                     )}
-                    <span className="font-mono text-[10px]">{fillName(s.file, name).split("/").pop()}</span>
+                    <span className="font-mono text-2xs">{fillName(s.file, name).split("/").pop()}</span>
                   </span>
                 ))}
                 . Nothing runs when you create the files.
