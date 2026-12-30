@@ -422,3 +422,43 @@ func BenchmarkGetSet(b *testing.B) {
 		}
 	}
 }
+
+// Several values are set all or not at all, and the limit counts them together.
+func TestSetAll(t *testing.T) {
+	dir := t.TempDir()
+	s := run(dir, "r")
+	if err := s.SetAll(t.Context(), []Setting{{"a", 1}, {"b c", 2}}); err == nil || !strings.HasPrefix(err.Error(), "values[1]: ") {
+		t.Errorf("a wrong key: %v", err)
+	}
+	if get(t, s, "a") != nil {
+		t.Error("the first value counts although the second was refused")
+	}
+	many := make([]Setting, MaxKeys+1)
+	for i := range many {
+		many[i] = Setting{fmt.Sprintf("k%d", i), i}
+	}
+	if err := s.SetAll(t.Context(), many); !errors.Is(err, errTooMany) {
+		t.Errorf("too many: %v", err)
+	}
+	if err := s.SetAll(t.Context(), many[1:]); err != nil {
+		t.Errorf("the last allowed one: %v", err)
+	}
+
+	store(t, dir, "first", "old", "x")
+	s = run(dir, "r2")
+	if err := s.Set(t.Context(), "new", "y"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetAll(t.Context(), []string{"old", "new", "none", "old"})
+	if err != nil || len(got) != 2 || got["old"].Value != "x" || got["new"].Value != "y" {
+		t.Errorf("got %v, %v", got, err)
+	}
+	// Each key read counts for the comparison at the end.
+	store(t, dir, "other", "none", 1)
+	if err := s.Set(t.Context(), "none", 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Finish(t.Context(), noLog); err == nil || !strings.Contains(err.Error(), `"none" was changed by run other`) {
+		t.Errorf("changed meanwhile: %v", err)
+	}
+}

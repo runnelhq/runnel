@@ -1539,6 +1539,10 @@ seit S54 die Archiv-Actions (siehe unten).
   2. nur dazwischen laden (`> @since AND <= @until`) und mit `db.upsert` schreiben, weil Daten doppelt kommen können;
   3. `core.set-state` hinter den letzten Schritt setzen, der gelungen sein muss.
 
+  Mehrere Werte liest und setzt eine Action mit der Liste `values` (seit S166), beim Lesen je Eintrag mit einem Namen:
+  `values: [{ name: since, key: orders.changed, type: datetime }]` ergibt `{{ results.<id>.output.values.since }}`, dazu
+  `found` und `updated` nach demselben Namen. Beim Setzen gelten alle Werte der Liste oder keiner.
+
   Mit einer Zeitgrenze können Zeilen fehlen, die erst später sichtbar werden (offene Transaktion, gleicher Zeitstempel,
   abweichende Uhr). Dagegen hilft eine Überlappung, z. B. `{{ addHours(results.since.output.value, -1) }}`, oder eine
   fortlaufende Nummer. Beispiel: `examples/database/workflows/sync-orders.workflow.yaml`.

@@ -162,68 +162,126 @@ func (s *State) available(ctx context.Context) error {
 // Get returns the value of a key: the one set in this run, else the stored one. ok is
 // false if it has none.
 func (s *State) Get(ctx context.Context, key string) (e Entry, ok bool, err error) {
-	if err := s.available(ctx); err != nil {
-		return Entry{}, false, err
-	}
-	if err := CheckKey(key); err != nil {
-		return Entry{}, false, err
-	}
-	s.mu.Lock()
-	for l := s; l != nil; l = l.parent {
-		if e, ok := l.pending[key]; ok {
-			s.mu.Unlock()
-			return e, true, nil
-		}
-	}
-	s.mu.Unlock()
-	if s.cfg.Empty {
-		return Entry{}, false, nil
-	}
-	e, rev, err := load(ctx, s.cfg.Dir, s.run.Environment, key)
+	found, err := s.GetAll(ctx, []string{key})
 	if err != nil {
 		return Entry{}, false, err
 	}
+	e, ok = found[key]
+	return e, ok, nil
+}
+
+// GetAll returns the values of several keys as Get does, by key and without those that
+// have none. The stored ones are read together, so they are from the same runs.
+func (s *State) GetAll(ctx context.Context, keys []string) (map[string]Entry, error) {
+	if err := s.available(ctx); err != nil {
+		return nil, err
+	}
+	out := map[string]Entry{}
+	var stored []string // not set in this run
+	for _, key := range keys {
+		if err := CheckKey(key); err != nil {
+			return nil, err
+		}
+		if e, ok := s.set(key); ok {
+			out[key] = e
+		} else {
+			stored = append(stored, key)
+		}
+	}
+	if s.cfg.Empty || len(stored) == 0 {
+		return out, nil
+	}
+	found, revs, err := load(ctx, s.cfg.Dir, s.run.Environment, stored)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(out, found)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.read[key]; !ok {
-		s.read[key] = rev
+	for _, key := range stored {
+		if _, ok := s.read[key]; !ok {
+			s.read[key] = revs[key]
+		}
 	}
-	return e, rev != 0, nil
+	return out, nil
+}
+
+// set returns the value set in this run.
+func (s *State) set(key string) (Entry, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for l := s; l != nil; l = l.parent {
+		if e, ok := l.pending[key]; ok {
+			return e, true
+		}
+	}
+	return Entry{}, false
+}
+
+// Setting is a value to set.
+type Setting struct {
+	Key   string
+	Value any
 }
 
 // Set notes the value of a key; it is stored when the outer run has succeeded.
 func (s *State) Set(ctx context.Context, key string, value any) error {
+	return s.SetAll(ctx, []Setting{{Key: key, Value: value}})
+}
+
+// SetAll notes several values as Set does: all or, if one of them cannot be stored, none.
+func (s *State) SetAll(ctx context.Context, values []Setting) error {
 	if err := s.available(ctx); err != nil {
 		return err
 	}
-	if err := CheckKey(key); err != nil {
-		return err
+	checked := make([]any, len(values))
+	keys := make([]string, len(values))
+	for i, v := range values {
+		var err error
+		if checked[i], err = s.storable(v); err != nil {
+			if len(values) > 1 {
+				return fmt.Errorf("values[%d]: %w", i, err)
+			}
+			return err
+		}
+		keys[i] = v.Key
 	}
-	if s.secrets.Found(key) {
-		return errors.New("the key contains a secret, which must not be stored in the state")
-	}
-	typ, text, err := encodeWithin(value)
-	if err != nil {
-		return err
-	}
-	// As it will be read after it was stored, so that a run sees the same value as the next.
-	if value, err = decode(typ, text); err != nil {
-		return err
-	}
-	if s.secrets.Found(value) || s.secrets.Found(text) {
-		return errors.New("the value contains a secret, which must not be stored in the state")
-	}
-	if err := s.room(ctx, key); err != nil {
+	if err := s.room(ctx, keys); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.pending[key] = Entry{Value: value, Updated: time.Now()}
+	for i, key := range keys {
+		s.pending[key] = Entry{Value: checked[i], Updated: time.Now()}
+	}
 	return nil
 }
 
-// room fails if key would be one too many.
-func (s *State) room(ctx context.Context, key string) error {
+// storable checks a value to set and returns it as it will be read after it was stored,
+// so that a run sees the same value as the next.
+func (s *State) storable(v Setting) (any, error) {
+	if err := CheckKey(v.Key); err != nil {
+		return nil, err
+	}
+	if s.secrets.Found(v.Key) {
+		return nil, errors.New("the key contains a secret, which must not be stored in the state")
+	}
+	typ, text, err := encodeWithin(v.Value)
+	if err != nil {
+		return nil, err
+	}
+	value, err := decode(typ, text)
+	if err != nil {
+		return nil, err
+	}
+	if s.secrets.Found(value) || s.secrets.Found(text) {
+		return nil, errors.New("the value contains a secret, which must not be stored in the state")
+	}
+	return value, nil
+}
+
+// room fails if there would be too many keys with the given ones.
+func (s *State) room(ctx context.Context, set []string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.stored == nil {
@@ -236,10 +294,15 @@ func (s *State) room(ctx context.Context, key string) error {
 		}
 		s.stored = stored
 	}
-	if s.stored[key] {
+	added := map[string]bool{}
+	for _, key := range set {
+		if !s.stored[key] {
+			added[key] = true
+		}
+	}
+	if len(added) == 0 {
 		return nil
 	}
-	added := map[string]bool{key: true}
 	for l := s; l != nil; l = l.parent {
 		for k := range l.pending {
 			if !s.stored[k] {

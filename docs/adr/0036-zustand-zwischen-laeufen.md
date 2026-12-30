@@ -241,3 +241,32 @@ Der Schalter für Läufe aus dem Editor ist eine Auswahl „State“ im Run-Dial
   letzten Änderung bleibt, der Lauf dazu nicht: Die Werte gelten als von Hand geändert (Abschnitt 7).
 - Das Format der Datei ist `{"version": 1, "values": [{environment, key, type, value, updated}]}`. Zahlen behalten alle
   Stellen. Unbekannte Schlüssel und neuere Versionen werden abgelehnt.
+
+## Nachtrag 2026-12-30 (S166)
+
+Beide Actions nehmen statt eines Schlüssels wahlweise eine Liste `values` (#1042), damit mehrere Werte keine Kette von
+Schritten brauchen:
+
+```yaml
+- id: state
+  type: core.get-state
+  with:
+    values:
+      - { name: since, key: orders.changed, type: datetime, default: "2020-01-01T00:00:00Z" }
+      - { name: lastId, key: orders.last-id, type: int, default: 0 }
+- id: remember
+  type: core.set-state
+  with:
+    values:
+      - { key: orders.changed, value: "{{ results.until.output.value }}" }
+      - { key: orders.last-id, value: "{{ results.last.output.value }}" }
+```
+
+- **Lesen:** Output sind `values`, `found` und `updated`, jeweils nach dem Namen des Eintrags, z. B.
+  `results.state.output.values.since`. `runnel validate` meldet unbekannte Namen mit Vorschlag. Alle Werte werden zusammen
+  gelesen und passen deshalb zueinander, auch wenn gerade ein anderer Lauf speichert.
+- **Setzen:** Lässt sich ein Wert nicht vormerken (z. B. zu groß oder ein Secret), gilt keiner aus der Liste. Output ist
+  `keys`.
+- **Entweder oder:** `values` zusammen mit den Feldern für einen Wert ist ein Fehler, ebenso ein doppelter Name und beim
+  Setzen ein doppelter Schlüssel.
+- Vergleich, Grenzen und die Warnung zu gemeinsamen Schlüsseln (Abschnitte 2, 4 und 6) gelten je Eintrag.

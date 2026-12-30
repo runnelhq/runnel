@@ -169,7 +169,7 @@ func (c *CompositeAction) validate() error {
 	for _, n := range c.OutputNames {
 		texts = append(texts, exprText{keyPath("$.outputs", n) + ".value", fmt.Sprintf("output %q", n), c.Outputs[n].Value})
 	}
-	h.setRefs(h.sets, texts)
+	h.setRefs(texts)
 	errs = append(errs, h.errs...)
 	errs = append(errs, checkNotes(s, c.Notes)...)
 	return errs.errOrNil()

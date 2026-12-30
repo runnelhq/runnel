@@ -32,6 +32,8 @@ const workflow: Workflow = {
     },
     { id: "each", type: "core.set", forEach: "{{ [1, 2] }}", with: { values: [{ name: "n", type: "int", value: "{{ row }}" }] } },
     { id: "log", type: "core.log", with: { message: "x" } },
+    { id: "state", type: "core.get-state", with: { values: [{ name: "since", key: "orders.changed", type: "datetime" }, { name: "etag", key: "orders.etag" }] } },
+    { id: "single", type: "core.get-state", with: { key: "a" } },
   ],
 };
 
@@ -66,6 +68,15 @@ group("suggest", () => {
   it("suggests the values of a core.set after output.", () => {
     const text = "{{ results.period.output.";
     expect(names(suggest(text, text.length, ctx))).toEqual(["from:date", "file:string"]);
+  });
+
+  it("suggests the values of a core.get-state with values", () => {
+    const at = (text: string) => names(suggest(text, text.length, ctx));
+    expect(at("{{ results.state.output.")).toEqual(["values:map", "found:map", "updated:map"]);
+    expect(at("{{ results.state.output.values.")).toEqual(["since:datetime", "etag:string"]);
+    expect(at("{{ results.state.output.found.")).toEqual(["since:bool", "etag:bool"]);
+    expect(at("{{ results.state.output.other.")).toBeUndefined();
+    expect(at("{{ results.single.output.")).toBeUndefined();
   });
 
   it("suggests nothing after output. of other actions or with forEach", () => {
@@ -105,6 +116,15 @@ group("describe", () => {
   it("shows the type of a value of a core.set", () => {
     const text = "Report {{ results.period.output.file }}";
     expect(describe(text, text.indexOf("file"), ctx)).toMatchObject({ head: "results.period.output.file: string", body: "Value of period (core.set)" });
+  });
+
+  it("shows the values of a core.get-state", () => {
+    const at = (text: string, word: string) => describe(text, text.indexOf(word), ctx);
+    expect(at("{{ results.state.output.values.since }}", "since")).toMatchObject({ head: "results.state.output.values.since: datetime", from: 3, to: 36 });
+    expect(at("{{ results.state.output.found.etag }}", "etag")?.head).toBe("results.state.output.found.etag: bool");
+    expect(at("{{ results.state.output.values.none }}", "none")).toBeNull();
+    // A part of a value of core.set shows the value.
+    expect(at("{{ results.period.output.file.x }}", "file")).toMatchObject({ head: "results.period.output.file: string", to: 29 });
   });
 
   it("shows nothing for unknown names, other texts or outside of expressions", () => {

@@ -33,6 +33,14 @@ var ConnectionRootTypes = map[string]bool{"http.request": true}
 // checked here, with the root values (expr.ValuesRoot) in the value of each entry.
 const SetType = "core.set"
 
+// GetStateType and SetStateType are the action types that read and set the state between
+// runs (ADR 0036). The names of with.values of GetStateType are checked where later
+// actions read them (S166).
+const (
+	GetStateType = "core.get-state"
+	SetStateType = "core.set-state"
+)
+
 // codePaths returns the paths of the fields with code in the actions and transforms of
 // a document.
 func codePaths(body ast.Node) map[string]bool {

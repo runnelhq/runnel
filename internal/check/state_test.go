@@ -19,12 +19,22 @@ func TestStateKeys(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Keys in values count too (S166).
+	for _, name := range []string{"v", "w"} {
+		text := "kind: Workflow\napiVersion: runnel/v1\nactions:\n  - { id: start, type: core.start }\n" +
+			"  - { id: s, type: core.set-state, with: { values: [{ key: only-" + name + ", value: 1 }, { key: listed, value: 1 }] } }\n"
+		if err := os.WriteFile(filepath.Join(dir, name+".workflow.yaml"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	blocks, err := model.ScanProject(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := StateKeys(blocks)
 	want := []string{
+		`state "listed" is also set by w.workflow.yaml; a key belongs to the whole project, so they replace each other's value`,
+		`state "listed" is also set by v.workflow.yaml; a key belongs to the whole project, so they replace each other's value`,
 		`state "shared" is also set by b.workflow.yaml; a key belongs to the whole project, so they replace each other's value`,
 		`state "shared" is also set by a.workflow.yaml; a key belongs to the whole project, so they replace each other's value`,
 	}

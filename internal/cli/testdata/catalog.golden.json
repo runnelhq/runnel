@@ -240,14 +240,14 @@
       "kind": "action",
       "category": "general",
       "label": "Get State",
-      "description": "Reads a value that an earlier run has kept with core.set-state",
+      "description": "Reads one or more values that an earlier run has kept with core.set-state",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "key": {
             "type": "string",
-            "description": "Name of the value, the same as in core.set-state; for the whole project, so best with its subject, e.g. orders.changed",
+            "description": "Name of the value, the same as in core.set-state; for the whole project, so best with its subject, e.g. orders.changed. For several values use values instead",
             "examples": [
               "orders.changed"
             ]
@@ -269,11 +269,54 @@
           },
           "default": {
             "description": "Value as long as there is none, e.g. in the first run; empty: null"
+          },
+          "values": {
+            "type": "array",
+            "description": "Several values at once instead of key, type and default, read as results.\u003cid\u003e.output.values.\u003cname\u003e",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name in the result: results.\u003cid\u003e.output.values.\u003cname\u003e (letters, digits and _)",
+                  "examples": [
+                    "since"
+                  ]
+                },
+                "key": {
+                  "type": "string",
+                  "description": "Name of the value in the state, the same as in core.set-state",
+                  "examples": [
+                    "orders.changed"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Type the value and the default are converted to",
+                  "enum": [
+                    "string",
+                    "int",
+                    "decimal",
+                    "float",
+                    "bool",
+                    "date",
+                    "datetime",
+                    "json"
+                  ],
+                  "default": "string"
+                },
+                "default": {
+                  "description": "Value as long as there is none, e.g. in the first run; empty: null"
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ],
+              "additionalProperties": false
+            }
           }
         },
-        "required": [
-          "key"
-        ],
         "additionalProperties": false
       },
       "example": "key: orders.changed\ntype: datetime\ndefault: \"2020-01-01T00:00:00Z\"\n",
@@ -292,6 +335,21 @@
           "name": "output.updated",
           "type": "datetime",
           "description": "When the value was set; null if there is none"
+        },
+        {
+          "name": "output.values.\u003cvalues[].name\u003e",
+          "type": "any",
+          "description": "With values: each value by its name, converted to its type"
+        },
+        {
+          "name": "output.found.\u003cvalues[].name\u003e",
+          "type": "boolean",
+          "description": "With values: whether there is a value"
+        },
+        {
+          "name": "output.updated.\u003cvalues[].name\u003e",
+          "type": "datetime",
+          "description": "With values: when the value was set; null if there is none"
         }
       ],
       "errors": "Fails when the value does not match type, the state cannot be read, or the workflow belongs to no project.",
@@ -577,26 +635,46 @@
       "kind": "action",
       "category": "general",
       "label": "Set State",
-      "description": "Keeps a value for the next runs, once this run has succeeded",
+      "description": "Keeps one or more values for the next runs, once this run has succeeded",
       "schema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "key": {
             "type": "string",
-            "description": "Name of the value, for the whole project, so best with its subject, e.g. orders.changed; letters, digits, '.', '_' and '-'",
+            "description": "Name of the value, for the whole project, so best with its subject, e.g. orders.changed; letters, digits, '.', '_' and '-'. For several values use values instead",
             "examples": [
               "orders.changed"
             ]
           },
           "value": {
             "description": "The value to keep; an expression keeps its type, e.g. a point in time"
+          },
+          "values": {
+            "type": "array",
+            "description": "Several values at once instead of key and value",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "Name of the value, for the whole project, e.g. orders.changed",
+                  "examples": [
+                    "orders.changed"
+                  ]
+                },
+                "value": {
+                  "description": "The value to keep; an expression keeps its type, e.g. a point in time"
+                }
+              },
+              "required": [
+                "key",
+                "value"
+              ],
+              "additionalProperties": false
+            }
           }
         },
-        "required": [
-          "key",
-          "value"
-        ],
         "additionalProperties": false
       },
       "example": "key: orders.changed\nvalue: \"{{ results.until.output.value }}\"\n",
@@ -605,11 +683,17 @@
           "name": "output.key",
           "type": "string",
           "description": "The key"
+        },
+        {
+          "name": "output.keys",
+          "type": "list",
+          "description": "With values: the keys, in order"
         }
       ],
-      "errors": "Fails when value is null, too large or contains a secret, there are too many keys, or the workflow belongs to no project. The run fails at its end when the state cannot be stored, or when another run has changed a key that this run has read and set.",
+      "errors": "Fails when a value is null, too large or contains a secret, there are too many keys, or the workflow belongs to no project. The run fails at its end when the state cannot be stored, or when another run has changed a key that this run has read and set.",
       "limits": [
         "The value counts once the whole run has succeeded, also in a called workflow; a run that fails keeps the old one.",
+        "With values, all of them count or none.",
         "A run whose errors are handled has succeeded, so place this action after the last step that must have worked.",
         "After a crash the next run may load the same data again, so write it with db.upsert.",
         "Runs with --no-state and in tests store nothing, runs from the editor only if chosen in the run dialog.",
