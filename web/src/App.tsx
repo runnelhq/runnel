@@ -43,7 +43,7 @@ export function App(props: { openFirst?: string }) {
   const [theme, setTheme] = useTheme();
   const state = useConnection();
   const running = useRunningCount();
-  const { project, projectLoaded, version, tree, treeError, onSaved } = useProject();
+  const { project, projectFailed, version, tree, treeError, onSaved } = useProject();
   const [dragging, setDragging] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [paletteTarget, setPaletteTarget] = useState<PaletteTarget | null>(null);
@@ -166,7 +166,6 @@ export function App(props: { openFirst?: string }) {
   // The editor starts with the remembered tabs (E35).
   const { notReopened, dismiss: dismissNotReopened, recent, restored } = useTabMemory({
     tree,
-    ready: projectLoaded,
     dir: project?.dir ?? null,
     files,
     openFirst: props.openFirst,
@@ -177,9 +176,9 @@ export function App(props: { openFirst?: string }) {
     restore: tabActions.restore,
   });
   // The panel follows the path of the active tab, also while its file loads; until the
-  // remembered tabs are back, it keeps a quiet place (E36); without the files of the
-  // project they do not come back.
-  const side = sidePanelOf(restored || treeError ? active : undefined, onRuns, paletteTarget, reference);
+  // remembered tabs are back, it keeps a quiet place (E36); without the project or its
+  // files they do not come back.
+  const side = sidePanelOf(restored || treeError || projectFailed ? active : undefined, onRuns, paletteTarget, reference);
   const sidePanel = side.panel;
 
   return (

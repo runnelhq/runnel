@@ -100,6 +100,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   `main` stehen, auch wenn es ihn nicht gibt. Jetzt ist die Auswahl gesperrt, bis der Baum da ist.
 - **Connection eines Schritts:** Solange der Editor die Connections noch lädt, steht hinter dem Namen nicht mehr kurz
   „(not found)“.
+- **Offene Tabs nach dem Neuladen:** Ging beim Start des Editors eine Anfrage verloren, kamen die offenen Tabs nicht zurück
+  oder wurden nicht gemerkt. Jetzt fragt der Editor nach.
 
 ## v1.1.0 – 2026-12-28
 

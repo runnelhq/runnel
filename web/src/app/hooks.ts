@@ -50,11 +50,11 @@ export function useShellKeys(keys: {
 /**
  * The tabs remembered per project (E35): the editor starts with them, without any with the README.md of the project
  * (E17); a file given at the start comes as the active tab. Every change of the tabs, their views or the active tab
- * is remembered, and so are the recently opened files for quick open.
+ * is remembered, and so are the recently opened files for quick open. All of it waits for the folder of the project
+ * (dir); tabs opened before that stay, after the remembered ones.
  */
 export function useTabMemory(m: {
   tree: Entry | null;
-  ready: boolean;
   dir: string | null;
   files: Set<string>;
   openFirst?: string;
@@ -70,22 +70,25 @@ export function useTabMemory(m: {
   const started = useRef(false);
   // Whether the remembered tabs are back (E36): until then the active tab is not known yet.
   const [restored, setRestored] = useState(false);
-  const start = useEffectEvent((tree: Entry) => {
+  const start = useEffectEvent((tree: Entry, dir: string) => {
     started.current = true;
     setRestored(true);
-    const stored = m.dir ? loadTabs(m.dir) : null;
+    const stored = loadTabs(dir);
     const restored = stored ? restoreTabs(stored, (p) => m.files.has(p)) : null;
-    if (restored && restored.tabs.length > 0) m.restore(restored.tabs, restored.active, restored.views);
+    if (restored && restored.tabs.length > 0) {
+      const opened = m.tabs.filter((p) => !restored.tabs.includes(p));
+      m.restore([...restored.tabs, ...opened], m.active ?? restored.active, { ...restored.views, ...m.views });
+    }
     if (restored && restored.missing.length > 0) setNotReopened(restored.missing);
     const readme = tree.children?.find((e) => e.type === "file" && e.name.toLowerCase() === "readme.md");
     const first = m.openFirst ?? (restored?.tabs.length || m.tabs.length > 0 ? undefined : readme?.path);
     if (first) m.open(first);
-    setMemory(m.dir);
+    setMemory(dir);
   });
-  const { tree, ready, dir, files, tabs, active, views } = m;
+  const { tree, dir, files, tabs, active, views } = m;
   useEffect(() => {
-    if (tree && ready && !started.current) start(tree);
-  }, [tree, ready, dir, files]);
+    if (tree && dir && !started.current) start(tree, dir);
+  }, [tree, dir, files]);
   useEffect(() => {
     if (memory) setRecent(loadRecent(memory));
   }, [memory]);

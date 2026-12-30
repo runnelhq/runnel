@@ -148,6 +148,31 @@ test("the tabs and their views come back after reloading", async ({ page }) => {
   await expect(bar(page)).toHaveCount(0);
 });
 
+// One lost request at the start must not cost the tabs: neither the first page, which
+// remembers them, nor the second, which opens them again.
+for (const [what, path, lostOn] of [
+  ["the project of the first page", "projects/current", 1],
+  ["the project after reloading", "projects/current", 2],
+  ["the files after reloading", "projects/current/tree", 2],
+] as const) {
+  test(`the tabs come back although one request is lost: ${what}`, async ({ page }) => {
+    let load = 1;
+    let lost = false;
+    await page.route(`**/api/v1/${path}`, async (route) => {
+      if (load !== lostOn || lost) return route.continue();
+      lost = true;
+      await route.abort();
+    });
+    await openFiles(page, ["hello.workflow.yaml", "dev.environment.yaml"]);
+    await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith("runnel.tabs.") && localStorage.getItem(k)!.includes("dev.environment.yaml")));
+    load = 2;
+    await page.reload();
+    await expect(tabs(page)).toHaveText(["hello.workflow.yaml", "dev.environment.yaml"]);
+    await expect(tab(page, "dev.environment.yaml")).toHaveAttribute("aria-selected", "true");
+    expect(lost).toBe(true);
+  });
+}
+
 /** The key of the remembered tabs: a short hash (FNV-1a) of the project folder, as in src/tabmemory.ts. */
 function tabsKey(dir: string) {
   let h = 0x811c9dc5;
