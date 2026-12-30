@@ -30,7 +30,8 @@ export function Tabs(props: {
   onMaximize?: () => void;
   /** Closes several files; those with unsaved changes ask one after the other. */
   onCloseMany: (paths: string[]) => void;
-  onCopyPath: (path: string) => void;
+  /** Missing until the folder of the project is known. */
+  onCopyPath?: (path: string) => void;
   onReveal: (path: string) => void;
   /** Moves a tab to index (its new place). */
   onMove: (path: string, index: number) => void;

@@ -102,6 +102,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   „(not found)“.
 - **Offene Tabs nach dem Neuladen:** Ging beim Start des Editors eine Anfrage verloren, kamen die offenen Tabs nicht zurück
   oder wurden nicht gemerkt. Jetzt fragt der Editor nach.
+- **„Copy path“ direkt nach dem Öffnen des Editors:** War das Projekt noch nicht geladen, kam nur der Pfad im Projekt in
+  die Zwischenablage. Jetzt ist der Knopf bis dahin gesperrt.
 
 ## v1.1.0 – 2026-12-28
 

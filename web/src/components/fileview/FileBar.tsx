@@ -43,7 +43,7 @@ export function FileBar(props: {
       <span className="font-mono text-xs whitespace-nowrap text-muted-foreground" data-testid="crumbs" data-kind={kindLabel[kindOf(path)]} {...tip(path)}>
         <b className="font-medium text-foreground">{path.slice(path.lastIndexOf("/") + 1)}</b>
       </span>
-      <CopyPath path={props.projectDir ? fullPath(props.projectDir, path) : path} />
+      <CopyPath path={props.projectDir ? fullPath(props.projectDir, path) : null} />
       {props.typeName && (
         <Badge testId="type-name" tooltip={props.readOnly ? "Type for workflows" : "Type for workflows of this project"}>
           <span className="font-mono">{props.typeName}</span>

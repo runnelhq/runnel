@@ -73,6 +73,23 @@ test("copies the full file path", async ({ page }) => {
   await expect.poll(() => clipboardText(page)).toMatch(/examples[\\/]hello[\\/]project\.yaml$/);
 });
 
+test("copies no path before the folder of the project is known", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/projects/current", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByRole("tree").getByText("project.yaml").click();
+  await expect(page.getByRole("button", { name: "Copy path" })).toBeDisabled();
+  await page.getByRole("tab", { name: "project.yaml" }).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Copy path" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  release();
+  await expect(page.getByRole("button", { name: "Copy path" })).toBeEnabled();
+});
+
 test("reports a file that no longer exists", async ({ page }) => {
   await page.goto("/");
   await page.route("**/api/v1/files/workflows/collector.workflow.yaml", (route) =>

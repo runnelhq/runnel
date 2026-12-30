@@ -269,7 +269,7 @@ export function App(props: { openFirst?: string }) {
                 onSelect={setActive}
                 onClose={(path) => closeMany([path])}
                 onCloseMany={closeMany}
-                onCopyPath={(path) => void navigator.clipboard?.writeText(project?.dir ? fullPath(project.dir, path) : path)}
+                onCopyPath={project ? (path) => void navigator.clipboard?.writeText(fullPath(project.dir, path)) : undefined}
                 onReveal={(path) => {
                   panels.showSidebar();
                   setReveal((r) => ({ path, seq: (r?.seq ?? 0) + 1 }));
