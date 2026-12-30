@@ -213,6 +213,19 @@ export const InfoIcon = (p: P) => (
   </Icon>
 );
 
+/** A note on the canvas (mockup E41). */
+export const NoteIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 4h16v11l-5 5H4zM15 20v-5h5M8 9h8M8 13h4" />
+  </Icon>
+);
+
+export const WarningIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 4l9 16H3zM12 10v4M12 17h.01" />
+  </Icon>
+);
+
 /** Triggers are off in this editor (mockup E37): neutral, the state is wanted. */
 export const PauseIcon = (p: P) => (
   <Icon {...p}>

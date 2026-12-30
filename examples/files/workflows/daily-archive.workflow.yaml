@@ -3,6 +3,7 @@
 #   runnel run -v examples/files/workflows/daily-archive.workflow.yaml
 # - "orders" archives the order files with the default archive folder.
 # - "settings" archives the configuration into another archive folder.
+# - A note on the canvas explains the two steps; it has no effect on the run.
 # - The outputs use the result of each call (folder and files of the composite action).
 kind: Workflow
 apiVersion: runnel/v1
@@ -36,3 +37,13 @@ layout:
   orders:   { x: 280, y: 120 }
   settings: { x: 520, y: 120 }
   report:   { x: 760, y: 120 }
+notes:
+  - x: 280
+    y: 200
+    width: 416
+    style: info
+    text: |
+      Both steps use the same building block, [archive-day](actions/archive-day.action.yaml):
+
+      - **orders** archives into the default folder
+      - **settings** sets another one with `archive`

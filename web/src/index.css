@@ -638,6 +638,81 @@
 .ry-link {
   color: var(--primary);
 }
+/* Notes on the canvas (mockup E41): no shadow, no tile and no ports, so that they do not look like a step. */
+.runnel-note {
+  --tone: var(--muted-foreground);
+  --fill: var(--card);
+  position: relative;
+  height: 100%;
+  min-height: 40px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
+  border-radius: var(--rn-radius-md);
+  background: color-mix(in srgb, var(--fill) 88%, transparent);
+  font-size: var(--rn-text-xs);
+  line-height: 1.55;
+}
+.runnel-note[data-look="info"] {
+  --tone: var(--primary);
+  --fill: var(--accent);
+  padding-left: 34px;
+}
+.runnel-note[data-look="warning"] {
+  --tone: var(--warning);
+  --fill: var(--warning-soft);
+  padding-left: 34px;
+}
+.runnel-note > svg {
+  color: var(--tone);
+}
+.runnel-note .runnel-md {
+  max-width: none;
+  font-size: inherit;
+  line-height: inherit;
+  overflow-wrap: anywhere;
+}
+.runnel-note .runnel-md :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+  font-size: var(--rn-text-sm);
+  font-weight: 600;
+  line-height: inherit;
+}
+.runnel-note .runnel-md :is(p, ul, ol, pre, blockquote, table) {
+  margin-top: 0;
+  margin-bottom: 6px;
+}
+.runnel-note .runnel-md :is(ul, ol) {
+  padding-left: 16px;
+}
+.runnel-note .runnel-md > :last-child {
+  margin-bottom: 0;
+}
+.runnel-note .runnel-md code {
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  font-size: var(--rn-text-2xs);
+}
+.runnel-note-cut {
+  position: absolute;
+  inset: auto 1px 1px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 40px;
+  padding-bottom: 4px;
+  border-radius: 0 0 var(--rn-radius-md) var(--rn-radius-md);
+  background: linear-gradient(transparent, var(--fill) 70%);
+  font-size: var(--rn-text-2xs);
+  color: var(--muted-foreground);
+}
+.react-flow__resize-control.runnel-note-handle {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--node-selected);
+  border-radius: 2px;
+  background: var(--background);
+}
 .runnel-md {
   max-width: 760px;
   margin: 0 auto;

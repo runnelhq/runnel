@@ -2,11 +2,12 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type
 import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, ViewportPortal, useReactFlow, type Connection, type EdgeTypes, type NodeTypes } from "@xyflow/react";
 import { categoryColor, compositeFile, isComposite, useCatalog } from "../catalog";
 import { openFile } from "../reference";
-import { cannotInsert, newActionId, type Link, type Problem, type Workflow } from "../workflow";
+import { cannotInsert, newActionId, type Link, type NoteFields, type Problem, type Workflow } from "../workflow";
 import type { RunView } from "../run";
 import type { LinkResults } from "../links";
 import type { StepSummary } from "../stepdata";
 import { ActionNode, type ActionNodeType } from "./ActionNode";
+import { NoteNode, type NoteNodeType } from "./NoteNode";
 import { LinkEdge, type LinkEdgeType } from "./LinkEdge";
 import type { SettableKind } from "./LinkKinds";
 import { LinkCard } from "./LinkResults";
@@ -14,27 +15,33 @@ import { HintsPanel, LegendPanel } from "./canvas/CanvasPanels";
 import { ContextMenu } from "./canvas/ContextMenu";
 import { ConnectionLine, Controls, DataConnectionLine } from "./canvas/Controls";
 import { Ghost } from "./canvas/Ghost";
-import { buildGraph, canConnect, middleOfLink, newLink, snap, snapGrid, type Positions } from "./canvas/graph";
+import { buildGraph, canConnect, middleOfLink, newLink, nodeIds, snap, snapGrid, splitNodes, type Positions } from "./canvas/graph";
 import { executorOutputs, pipelineKinds } from "./canvas/LinkMenu";
 import { useKeepMiddle } from "./canvas/useKeepMiddle";
 import { useLinkCard } from "./canvas/useLinkCard";
 import { usePaletteDrop } from "./canvas/usePaletteDrop";
+import { useAddNote, useNoteNodes } from "./canvas/useNoteNodes";
+import { useMoveNodes } from "./canvas/useMoveNodes";
 import { useSelection } from "./canvas/useSelection";
 import { modalOpen } from "./returnFocus";
 import { useProjectFiles } from "../files";
 import { CanvasFile, mappedFile, openMapped, type ExecutorOutput } from "../mapping";
 
-const nodeTypes: NodeTypes = { action: ActionNode };
+/** A step or a note (E41). */
+export type CanvasNode = ActionNodeType | NoteNodeType;
+
+const nodeTypes: NodeTypes = { action: ActionNode, note: NoteNode };
 const edgeTypes: EdgeTypes = { link: LinkEdge };
 
 // Stable key lists: React Flow re-registers its key handlers whenever these change.
 const deleteKeys = ["Delete", "Backspace"];
 const multiSelectionKeys = ["Control", "Meta"];
 
-/** Selected actions (ids) and links (index in the list of links). */
+/** Selected actions (ids), links and notes (index in their list). */
 export interface Selection {
   actions: string[];
   links: number[];
+  notes?: number[];
 }
 
 export interface CanvasProps {
@@ -43,10 +50,16 @@ export interface CanvasProps {
   path?: string;
   problems: Problem[];
   onShowInYAML: (line: number) => void;
-  /** Called with the new positions after nodes were moved (all positions if the file has no complete layout). */
-  onMove?: (positions: Positions) => void;
-  /** Called with the ids of the actions and the indexes of the links to delete (Delete key, link menu). */
-  onDelete?: (ids: string[], links: number[]) => void;
+  /** Called with the new positions after steps and notes were moved (of all steps if the file has no complete layout). */
+  onMove?: (positions: Positions, notes: { index: number; x: number; y: number }[]) => void;
+  /** Called with the ids of the actions and the indexes of the links and notes to delete (Delete key, menus). */
+  onDelete?: (ids: string[], links: number[], notes: number[]) => void;
+  /** Called with the position of a new note (menu of the canvas, button and key N; mockup E41). */
+  onAddNote?: (at: { x: number; y: number }) => void;
+  /** Called with the changed position and size of a note. */
+  onSetNote?: (index: number, fields: NoteFields) => void;
+  /** Shows the text of a note in the properties (double-click). */
+  onEditNote?: () => void;
   /** Called when an action was dropped from the palette, with its position (and all others if the layout is incomplete). */
   onAdd?: (action: { id: string; type: string }, positions: Positions) => void;
   /** Called when an action id was changed. */
@@ -81,10 +94,10 @@ export interface CanvasProps {
   onOpenExpression?: (index: number) => void;
   /** The run shown is a data preview (S44): record counts are drawn dashed, and a hint says up to which transform it ran. */
   preview?: { upTo: string; limit: number; onClose: () => void } | null;
-  /** Copy or cut the given actions (context menu, E16). */
-  onClipboard?: (op: "copy" | "cut", ids: string[]) => void;
-  /** "Save as building block…" for the given actions (context menu, E45); workflows only. */
-  onExtract?: (ids: string[]) => void;
+  /** Copy or cut the given actions and notes (context menu, E16). */
+  onClipboard?: (op: "copy" | "cut", ids: string[], notes: number[]) => void;
+  /** "Save as building block…" for the given actions and notes (context menu, E45); workflows only. */
+  onExtract?: (selection: { ids: string[]; notes: number[] }) => void;
   /** Paste at the given position (context menu); null without a position. */
   onPaste?: (at: { x: number; y: number } | null) => void;
   /** Something was copied, so the context menu offers Paste. */
@@ -131,7 +144,7 @@ function Graph(props: CanvasProps) {
   const container = useRef<HTMLDivElement>(null);
   useKeepMiddle(container);
   // Starts with the selection of the file view, e.g. when switching back from the YAML view.
-  const selectedRef = useRef(new Set<string>(selection?.actions ?? []));
+  const selectedRef = useRef(new Set<string>(nodeIds(selection)));
 
   const finishRename = useCallback(
     (from: string, to: string | null) => {
@@ -143,36 +156,18 @@ function Graph(props: CanvasProps) {
     },
     [onRenaming, onRename],
   );
-  const { computed, computedEdges, auto } = useMemo(
-    () => buildGraph({ workflow, problems, catalog, editable, onShowInYAML, problemsInPanel, run, preview, stepData, onShowData, links, defaultJoin, renaming, onRenaming, finishRename }),
+  const { steps, computedEdges, auto } = useMemo(
+    () => {
+      const { computed: steps, ...rest } = buildGraph({ workflow, problems, catalog, editable, onShowInYAML, problemsInPanel, run, preview, stepData, onShowData, links, defaultJoin, renaming, onRenaming, finishRename });
+      return { steps, ...rest };
+    },
     [workflow, problems, catalog, onShowInYAML, problemsInPanel, run, preview, editable, renaming, onRenaming, finishRename, stepData, onShowData, links, defaultJoin],
   );
+  const { onAddNote } = props;
+  const computed = useNoteNodes(workflow, steps, props.onSetNote);
   const { nodes, edges, setEdges, onNodesChange, onEdgesChange, onSelectionChange, selectOnly } = useSelection(computed, computedEdges, renaming, selection, onSelect, setMenu, selectedRef);
 
-  /** Positions to write with a change: only the given ones, or all if the file has no complete layout. */
-  const withLayout = useCallback(
-    (changed: Positions): Positions => {
-      if (auto === "none") return changed;
-      const all: Positions = {};
-      for (const n of nodes) all[n.id] = { x: Math.round(n.position.x), y: Math.round(n.position.y) };
-      return { ...all, ...changed };
-    },
-    [auto, nodes],
-  );
-
-  const onNodeDragStop = useCallback(
-    (_: unknown, __: unknown, dragged: ActionNodeType[]) => {
-      if (!onMove) return;
-      const moved: Positions = {};
-      for (const n of dragged) moved[n.id] = { x: Math.round(n.position.x), y: Math.round(n.position.y) };
-      const changed = Object.entries(moved).some(([id, p]) => {
-        const before = computed.find((c) => c.id === id)?.position;
-        return auto !== "none" || !before || before.x !== p.x || before.y !== p.y;
-      });
-      if (changed) onMove(withLayout(moved));
-    },
-    [onMove, auto, computed, withLayout],
-  );
+  const { withLayout, onNodeDragStop } = useMoveNodes(nodes, computed, auto, onMove);
   const { ghost, setGhost, onDragOver, onDrop } = usePaletteDrop({ workflow, catalog, nodes, edges, withLayout, onAdd, onInsert });
   /** "Insert step…" in the link menu: the chosen type in the middle of the link. */
   const insertInto = useCallback(
@@ -230,6 +225,10 @@ function Graph(props: CanvasProps) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [context]);
+
+  const chosen = splitNodes(context?.ids);
+
+  const addNote = useAddNote(container, !!context || !!menu, onAddNote);
 
   const isValidConnection = useCallback((c: Connection | LinkEdgeType) => canConnect(workflow, c), [workflow]);
   const connect = useCallback(
@@ -301,7 +300,7 @@ function Graph(props: CanvasProps) {
           },
           onDelete: () => {
             setMenu(null);
-            onDelete?.([], [Number(e.id)]);
+            onDelete?.([], [Number(e.id)], []);
           },
           onOutcome: () => openCard(Number(e.id)),
           cardOpen: card?.index === Number(e.id),
@@ -343,10 +342,11 @@ function Graph(props: CanvasProps) {
         // Delete and Backspace in a dialog must not reach the selected steps behind it.
         onBeforeDelete={() => Promise.resolve(!modalOpen())}
         onDelete={({ nodes: ns, edges: es }) => {
-          const ids = new Set(ns.map((n) => n.id));
+          const { actions, notes } = splitNodes(ns.map((n) => n.id));
+          const ids = new Set(actions);
           // Links of deleted actions are removed with them.
           const links = es.filter((e) => !ids.has(e.source) && !ids.has(e.target)).map((e) => Number(e.id));
-          if (ids.size > 0 || links.length > 0) onDelete?.([...ids], links);
+          if (ids.size + links.length + notes.length > 0) onDelete?.(actions, links, notes);
         }}
         onConnect={connect}
         isValidConnection={isValidConnection}
@@ -363,7 +363,8 @@ function Graph(props: CanvasProps) {
         }}
         onNodeContextMenu={onNodeContextMenu}
         onNodeDoubleClick={(_, node) => {
-          openDefinition(node.id);
+          if (node.type === "note") props.onEditNote?.();
+          else openDefinition(node.id);
         }}
         onSelectionContextMenu={(e, ns) => openContext(e, ns.map((n) => n.id))}
         onPaneContextMenu={(e) => openContext(e, [])}
@@ -386,7 +387,7 @@ function Graph(props: CanvasProps) {
         maxZoom={2}
       >
         <Background variant={BackgroundVariant.Dots} gap={16} size={2} />
-        <Controls />
+        <Controls onAddNote={onAddNote && (() => addNote())} />
         {!pipeline && links && [...links.links.values()].some((o) => o.result && !o.disabled) && (
           <LegendPanel legend={legend} history={!!run?.history} derived={!!links.derived} onLegend={showLegend} />
         )}
@@ -413,16 +414,20 @@ function Graph(props: CanvasProps) {
       )}
       {context && (
         <ContextMenu
-          {...context}
+          x={context.x}
+          y={context.y}
+          ids={chosen.actions}
+          notes={chosen.notes}
+          onAddNote={onAddNote && (() => addNote(context.at))}
           pipeline={pipeline}
           definition={context.ids.length === 1 ? definitionOf(context.ids[0]) : null}
           onOpenDefinition={() => openDefinition(context.ids[0])}
           canPaste={!!canPaste}
           onClose={() => setContext(null)}
-          onClipboard={(op) => onClipboard?.(op, context.ids)}
-          onExtract={props.onExtract && !pipeline ? () => props.onExtract!(context.ids) : undefined}
+          onClipboard={(op) => onClipboard?.(op, chosen.actions, chosen.notes)}
+          onExtract={props.onExtract && !pipeline ? () => props.onExtract!({ ids: chosen.actions, notes: chosen.notes }) : undefined}
           onPaste={() => onPaste?.(context.at)}
-          onDelete={() => onDelete?.(context.ids, [])}
+          onDelete={() => onDelete?.(chosen.actions, [], chosen.notes)}
         />
       )}
     </div>

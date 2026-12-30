@@ -30,7 +30,7 @@ export function useShortcuts(opts: {
   /** F5 of a test file (runs the test, E46b) or a trigger (starts its target, E48). */
   runFile?: () => void;
   cancelRun: () => Promise<void> | void;
-  copy: (ids: string[], cut: boolean) => Promise<void>;
+  copy: (ids: string[], cut: boolean, notes: number[]) => Promise<void>;
   paste: (text: string, at: { x: number; y: number } | null) => Promise<void>;
 }) {
   const { active, isGraph, editsText, canvasEdit, selection, pointer, save, doUndo, doRedo, requestRun, runFile, cancelRun, copy, paste } = opts;
@@ -73,9 +73,9 @@ export function useShortcuts(opts: {
       } else if (matches(e, "redo")) {
         e.preventDefault();
         doRedo();
-      } else if (matches(e, "clipboard") && canvasEdit && selection.actions.length > 0 && !window.getSelection()?.toString()) {
+      } else if (matches(e, "clipboard") && canvasEdit && selection.actions.length + (selection.notes?.length ?? 0) > 0 && !window.getSelection()?.toString()) {
         e.preventDefault();
-        void copy(selection.actions, e.key.toLowerCase() === "x");
+        void copy(selection.actions, e.key.toLowerCase() === "x", selection.notes ?? []);
       }
     };
     window.addEventListener("keydown", onKey);

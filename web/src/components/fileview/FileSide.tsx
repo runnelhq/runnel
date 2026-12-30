@@ -56,6 +56,7 @@ function Properties({ fv }: { fv: FileViewParts }) {
       onShowInLog={fv.showInLog}
       onShowData={graphKind === "workflow" && !traits.isAction ? runs.showData : undefined}
       onSet={edits.onSet}
+      onSetNote={(index, fields) => void fv.notes.setNote(index, fields)}
       onSetWorkflow={edits.onSetWorkflow}
       onSetMap={edits.onSetMap}
       onSetList={edits.onSetList}
@@ -67,7 +68,7 @@ function Properties({ fv }: { fv: FileViewParts }) {
       onEntry={(e) => void edits.onEntry(e)}
       onLinkChange={edits.onLinkChange}
       onLinkOutput={edits.onLinkOutput}
-      onDeleteLink={(index) => void edits.onDelete([], [index])}
+      onDeleteLink={(index) => void edits.onDelete([], [index], [])}
       onRename={(from, to) => {
         fv.renamedTo.current = to;
         fv.setSelection({ actions: [to], links: [] });

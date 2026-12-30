@@ -55,9 +55,10 @@ export function useViews(opts: {
       const steps = graphKind === "pipeline" ? "transforms" : "actions";
       if (next === "yaml") {
         cursorLine.current = null;
-        const action = selection.actions.length === 1 && selection.links.length === 0 ? selection.actions[0] : null;
-        const link = selection.links.length === 1 && selection.actions.length === 0 ? selection.links[0] : null;
-        const item = action ? listItems(text, steps).find((i) => i.id === action) : link !== null ? listItems(text, "links")[link] : undefined;
+        const note = selection.notes?.length === 1 && selection.actions.length + selection.links.length === 0 ? selection.notes[0] : null;
+        const action = !selection.notes?.length && selection.actions.length === 1 && selection.links.length === 0 ? selection.actions[0] : null;
+        const link = !selection.notes?.length && selection.links.length === 1 && selection.actions.length === 0 ? selection.links[0] : null;
+        const item = action ? listItems(text, steps).find((i) => i.id === action) : link !== null ? listItems(text, "links")[link] : note !== null ? listItems(text, "notes")[note] : undefined;
         if (item) return showInYAML(item.from);
         setView("yaml");
         return;
@@ -70,6 +71,10 @@ export function useViews(opts: {
       const linkIndex = at(listItems(text, "links"));
       if (step?.id && graph.actions?.some((a) => a.id === step.id)) setSelection({ actions: [step.id], links: [] });
       else if (linkIndex >= 0 && graph.links && linkIndex < graph.links.length) setSelection({ actions: [], links: [linkIndex] });
+      else {
+        const note = at(listItems(text, "notes"));
+        if (note >= 0 && note < (graph.notes?.length ?? 0)) setSelection({ actions: [], links: [], notes: [note] });
+      }
     },
     [view, doc, graphKind, selection, graph, showInYAML, setSelection],
   );
@@ -87,7 +92,7 @@ export function useViews(opts: {
         if (p.line) showInYAML(p.line);
         return;
       }
-      setSelection({ actions: target.action ? [target.action] : [], links: target.link !== undefined ? [target.link] : [] });
+      setSelection({ actions: target.action ? [target.action] : [], links: target.link !== undefined ? [target.link] : [], ...(target.note !== undefined ? { notes: [target.note] } : {}) });
       setPanel(true);
       if (target.field) setFocusField((f) => ({ key: target.field!, seq: (f?.seq ?? 0) + 1 }));
     },

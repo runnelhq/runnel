@@ -75,6 +75,10 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Teile eines Textes lesen:** `matchRegex(text, pattern)` liefert den ersten Treffer eines regulären Ausdrucks mit seinen
   Gruppen, z. B. die Rechnungsnummer aus einem Dateinamen: `` {{ matchRegex(name, `^RE-(?P<nr>\d+)`)?.nr }} ``.
   `matchAllRegex` liefert alle Treffer als Liste, höchstens 10.000.
+- **Notizen auf dem Canvas:** Erklärungen stehen jetzt neben den Schritten, in Workflows, Pipelines und zusammengesetzten
+  Actions: mit der Taste N, dem Knopf neben dem Zoom oder dem Menü der freien Fläche. Der Text ist Markdown mit Links
+  auf Dateien des Projekts, dazu gibt es die Aussehen „Info“ und „Warning“. Notizen liegen hinter den Schritten und
+  können sie auch einrahmen. Sie stehen als `notes` in der Datei und haben keinen Einfluss auf den Lauf.
 - **Schnellerer Start bei vielen Dateien im Projektordner:** Ein Lauf liest den Projektordner nur noch einmal, auch wenn er
   andere Workflows und Pipelines aufruft. Bei 10.000 Dateien dauert ein kleiner Lauf rund 8 statt 22 ms. Die Hilfe
   von `file.copy`, `file.move`, `archive.create`, `transfer.download`, `mail.save-attachments` und der

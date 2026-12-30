@@ -18,6 +18,7 @@ import {
   type Workflow,
   type WorkflowEdit,
 } from "../../workflow";
+import { listItems } from "../../yaml";
 import { outputEdit, type ExecutorOutput } from "../../mapping";
 import type { Selection } from "../Canvas";
 import type { SettableKind } from "../LinkKinds";
@@ -26,6 +27,9 @@ import { count, type Doc, type Positions, type Setter, type Toast } from "./type
 
 /** The text copied last in this window (E16), to tell how many links were left out when it is pasted. */
 let lastCopy: { text: string; omitted: number } | null = null;
+
+/** "a", "a and b" or "a, b and c". */
+const listed = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
 
 /** The links left out of text from the clipboard if it is the copy made last; the clipboard of Windows turns \n into \r\n. */
 const omittedLinks = (text: string) =>
@@ -60,21 +64,18 @@ export function useCanvasEdits(opts: {
     [runEdit, path, graphKind],
   );
 
-  const onMove = useCallback((positions: Positions) => void applyEdit({ move: positions }), [applyEdit]);
   const onDelete = useCallback(
-    async (ids: string[], links: number[]) => {
+    async (ids: string[], links: number[], notes: number[]) => {
       const before = graph?.links?.length ?? 0;
-      const next = await applyEdit({ delete: ids, deleteLinks: links });
+      const next = await applyEdit({ delete: ids, deleteLinks: links, ...(notes.length > 0 ? { notes: notes.map((index) => ({ op: "delete" as const, index })) } : {}) });
       if (next === null) return;
       const after = graphOf(await validate(path, next).catch(() => null));
       const removed = after ? before - (after.links?.length ?? 0) : links.length;
-      const linkText = `${removed} ${removed === 1 ? "link" : "links"}`;
-      if (ids.length === 0) {
-        setToast({ text: `Deleted ${linkText}`, undo: true });
-        return;
-      }
-      const what = ids.length === 1 ? ids[0] : `${ids.length} ${steps}`;
-      setToast({ text: `Deleted ${what}${removed > 0 ? ` and ${linkText}` : ""}`, undo: true });
+      const what = [];
+      if (ids.length > 0) what.push(ids.length === 1 ? ids[0] : `${ids.length} ${steps}`);
+      if (removed > 0 || ids.length + notes.length === 0) what.push(count(removed, "link"));
+      if (notes.length > 0) what.push(count(notes.length, "note"));
+      setToast({ text: `Deleted ${listed(what)}`, undo: true });
     },
     [applyEdit, graph, path, steps, setToast],
   );
@@ -100,20 +101,24 @@ export function useCanvasEdits(opts: {
 
   // Copy, cut and paste (mockup E16): the clipboard holds the YAML text of the steps.
   const copy = useCallback(
-    async (ids: string[], cut: boolean) => {
-      if (ids.length === 0) return;
+    async (ids: string[], cut: boolean, notes: number[]) => {
+      if (ids.length + notes.length === 0) return;
       await pending.current?.catch(() => undefined);
       const current = docRef.current;
       if (!current) return;
       try {
-        const clip = await copySteps(path, current.text, ids);
+        const clip = await copySteps(path, current.text, ids, notes);
         await navigator.clipboard.writeText(clip.text);
         lastCopy = { text: clip.text, omitted: clip.omitted };
         setCopies((n) => n + 1);
         if (!cut) return;
-        if ((await applyEdit({ delete: ids })) === null) return;
+        if ((await applyEdit({ delete: ids, notes: notes.map((index) => ({ op: "delete", index })) })) === null) return;
         const links = clip.links + clip.omitted;
-        setToast({ text: `Cut ${count(clip.steps, steps.slice(0, -1))}${links > 0 ? ` and ${count(links, "link")}` : ""}`, undo: true });
+        const what = [];
+        if (clip.steps > 0) what.push(count(clip.steps, steps.slice(0, -1)));
+        if (links > 0) what.push(count(links, "link"));
+        if (clip.notes) what.push(count(clip.notes, "note"));
+        setToast({ text: `Cut ${listed(what)}`, undo: true });
       } catch (err) {
         setToast({ text: cut ? "Could not cut" : "Could not copy", detail: err instanceof Error ? err.message : String(err), status: "error" });
       }
@@ -125,8 +130,8 @@ export function useCanvasEdits(opts: {
       if (!graphKind) return;
       const kind = clipKind(text);
       if (kind === null) return setToast({ text: "The clipboard holds no actions or transforms", status: "error" });
-      if (kind !== graphKind) {
-        const from = /^# Runnel: (\d+ \w+) and .* from (.+)$/m.exec(text);
+      if (kind !== "notes" && kind !== graphKind) {
+        const from = /^# Runnel: (\d+ \w+)(?:,| and) .* from (.+)$/m.exec(text);
         return setToast({
           text: `${kind === "workflow" ? "Actions" : "Transforms"} cannot be pasted into a ${head ? "composite action" : graphKind}`,
           detail: from ? `the clipboard holds ${from[1]} from ${from[2].split("/").pop()}` : undefined,
@@ -146,7 +151,9 @@ export function useCanvasEdits(opts: {
       );
       const pasted = result.pasted;
       if (next === null || !pasted) return;
-      setSelection({ actions: pasted.ids, links: [] });
+      // The pasted notes are the last ones of the file.
+      const total = pasted.notes ? listItems(next, "notes").length : 0;
+      setSelection({ actions: pasted.ids, links: [], notes: Array.from({ length: pasted.notes ?? 0 }, (_, i) => total - pasted.notes! + i) });
       const noun = graphKind === "pipeline" ? "transform" : "action";
       const renamed = Object.entries(pasted.renamed ?? {});
       const detail: string[] = [];
@@ -154,8 +161,12 @@ export function useCanvasEdits(opts: {
       const omitted = omittedLinks(text);
       if (omitted > 0) detail.push(`${count(omitted, "link")} to other ${noun}s left out`);
       if (pasted.references > 0) detail.push(`${count(pasted.references, graphKind === "pipeline" ? "target" : "expression")} updated`);
+      const what = [];
+      if (pasted.ids.length > 0) what.push(count(pasted.ids.length, noun));
+      if (pasted.links > 0) what.push(count(pasted.links, "link"));
+      if (pasted.notes) what.push(count(pasted.notes, "note"));
       setToast({
-        text: `Pasted ${count(pasted.ids.length, noun)}${pasted.links > 0 ? ` and ${count(pasted.links, "link")}` : ""}`,
+        text: `Pasted ${listed(what)}`,
         detail: detail.join(" · ") || undefined,
         status: "ok",
         undo: true,
@@ -242,7 +253,7 @@ export function useCanvasEdits(opts: {
     setRenaming,
     pointer,
     canPaste: copies >= 0 && lastCopy !== null,
-    onMove,
+    applyEdit,
     onDelete,
     onAdd,
     onRename,

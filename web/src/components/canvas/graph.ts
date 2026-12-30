@@ -1,13 +1,15 @@
 import { categoryColor, tileColor, type Descriptor } from "../../catalog";
 import { effectiveJoin } from "../../join";
-import { place } from "../../layout";
+import { noteWidth, place } from "../../layout";
 import type { LinkResults } from "../../links";
 import { executorOutput, mappedName } from "../../mapping";
 import type { RunView } from "../../run";
 import type { StepSummary } from "../../stepdata";
 import { closesCycle, kindOfLink, nodeWidth, pathIndex, problemsByAction, type Link, type Problem, type Workflow } from "../../workflow";
 import type { ActionNodeType } from "../ActionNode";
+import type { Selection } from "../Canvas";
 import type { LinkEdgeType } from "../LinkEdge";
+import type { NoteNodeData, NoteNodeType } from "../NoteNode";
 
 /** The ends of a link being drawn or checked by React Flow. */
 type Ends = { source: string; target: string; targetHandle?: string | null };
@@ -17,6 +19,30 @@ export const snapGrid: [number, number] = [8, 8];
 export const snap = (v: number) => Math.round(v / snapGrid[0]) * snapGrid[0];
 
 export type Positions = Record<string, { x: number; y: number }>;
+
+/** Notes are nodes as well; ":" cannot be part of the id of a step. */
+const noteId = (index: number) => `note:${index}`;
+
+/** The nodes of a selection. */
+export const nodeIds = (s: Selection | undefined): string[] => [...(s?.actions ?? []), ...(s?.notes ?? []).map(noteId)];
+
+/** Splits ids of nodes into steps and the indexes of notes. */
+export function splitNodes(ids: string[] = []): { actions: string[]; notes: number[] } {
+  return { actions: ids.filter((id) => !id.startsWith("note:")), notes: ids.filter((id) => id.startsWith("note:")).map((id) => Number(id.slice(5))) };
+}
+
+/** The notes of a file as nodes (mockup E41): behind the steps and links, also when selected (React Flow then adds 1000). */
+export const noteNodes = (workflow: Workflow, onResize: NoteNodeData["onResize"]): NoteNodeType[] =>
+  (workflow.notes ?? []).map((note, index) => ({
+    id: noteId(index),
+    type: "note",
+    position: { x: note.x, y: note.y },
+    width: note.width || noteWidth,
+    height: note.height || undefined,
+    zIndex: -1001,
+    ariaLabel: `Note: ${note.text.split("\n")[0].slice(0, 80)}`,
+    data: { note, index, onResize },
+  }));
 
 export const sameSet = (a: Set<string>, b: string[]) => a.size === b.length && b.every((x) => a.has(x));
 

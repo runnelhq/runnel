@@ -109,17 +109,18 @@ function Extract({ fv }: { fv: FileViewParts }) {
   if (!extracting || !doc) return null;
   return (
     <ExtractDialog
-      key={extracting.join(",")}
+      key={extracting.ids.join(",")}
       path={props.path}
       content={doc.text}
       etag={doc.etag}
-      ids={extracting}
+      ids={extracting.ids}
+      notes={extracting.notes}
       actionIds={(fv.graph?.actions ?? []).map((a) => a.id)}
       folders={actionFolders(props.files)}
       onCancel={() => setExtracting(null)}
       onSelect={(ids) => {
-        setSelection({ actions: ids, links: [] });
-        setExtracting(ids);
+        setSelection({ actions: ids, links: [], notes: extracting.notes });
+        setExtracting({ ids, notes: extracting.notes });
       }}
       onSaved={(res, step) => {
         setExtracting(null);
@@ -127,7 +128,7 @@ function Extract({ fv }: { fv: FileViewParts }) {
         reload("tree", "catalog");
         setSelection({ actions: [], links: [] });
         fv.setToast({
-          text: `Created ${res.file} and put ${step} in place of ${extracting.length} ${extracting.length === 1 ? "action" : "actions"}`,
+          text: `Created ${res.file} and put ${step} in place of ${extracting.ids.length} ${extracting.ids.length === 1 ? "action" : "actions"}`,
           detail: "both files are saved",
           status: "ok",
           open: { label: "Open building block", path: res.file },

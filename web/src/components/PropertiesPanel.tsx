@@ -13,6 +13,7 @@ import { executionSummary, listEnvOf, problemsAt, scriptContext } from "./proper
 import { LastRun } from "./properties/RunResults";
 import { FieldsSection, IdField, IncomingFields, LookupData, OpenHelp } from "./properties/ActionSections";
 import { PipelineProperties, WorkflowProperties } from "./properties/FileProperties";
+import { NoteProperties } from "./properties/NoteProperties";
 import { CompositeHead } from "./properties/CompositeHead";
 import { CallerParts, InsideMapping, mappingControl, MappingParts } from "./properties/MappingSections";
 import { mappingParts, originOf, ownSection } from "../mapping";
@@ -30,12 +31,14 @@ import { isOncePerRun } from "../rules";
  * the field; problems reported by the server appear at their field.
  */
 export function PropertiesPanel(props: PropertiesProps) {
-  const { workflow, selected, focus } = props;
+  const { workflow, selected, focus, problems } = props;
   const actions = selected.actions;
-  const index = actions.length === 1 ? (workflow.actions ?? []).findIndex((a) => a.id === actions[0]) : -1;
+  const index = actions.length === 1 && !selected.notes?.length ? (workflow.actions ?? []).findIndex((a) => a.id === actions[0]) : -1;
   const action = index >= 0 ? workflow.actions![index] : undefined;
-  const link = actions.length === 0 && selected.links.length === 1 ? selected.links[0] : undefined;
-  const count = actions.length + selected.links.length;
+  const link = actions.length === 0 && !selected.notes?.length && selected.links.length === 1 ? selected.links[0] : undefined;
+  const notes = selected.notes ?? [];
+  const note = actions.length + selected.links.length === 0 && notes.length === 1 ? workflow.notes?.[notes[0]] : undefined;
+  const count = actions.length + selected.links.length + notes.length;
   const scroller = useRef<HTMLDivElement>(null);
   const ref = useReference();
   const ctx = useMemo(() => exprContext(ref, workflow, props.head), [ref, workflow, props.head]);
@@ -91,9 +94,11 @@ export function PropertiesPanel(props: PropertiesProps) {
           ) : (
             <LinkProperties key={link} {...props} ctx={ctx} index={link} />
           )
+        ) : note ? (
+          <NoteProperties key={`note:${notes[0]}`} note={note} index={notes[0]} problems={problems} onSet={(fields) => props.onSetNote?.(notes[0], fields)} />
         ) : count > 1 ? (
           <p className="mx-4 my-4 text-xs text-muted-foreground">
-            {count} elements selected. Select one {workflow.kind === "pipeline" ? "transform" : "action"} or link to see its properties.
+            {count} elements selected. Select one {workflow.kind === "pipeline" ? "transform" : "action"}, note or link to see its properties.
           </p>
         ) : props.head ? (
           <CompositeHead {...props} head={props.head} ctx={ctx} />
