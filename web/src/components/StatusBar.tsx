@@ -54,6 +54,7 @@ export function StatusBar(props: {
         </>
       )}
       {props.onRestore && (
+        // oxlint-disable-next-line runnel/raw-control -- chip in the status bar
         <button
           type="button"
           data-testid="maximized-note"
@@ -113,6 +114,7 @@ function TriggersOff() {
   if (!off) return null;
   return (
     <span ref={box} className="relative">
+      {/* oxlint-disable-next-line runnel/raw-control -- chip in the status bar */}
       <button
         type="button"
         data-testid="triggers-off"

@@ -2,11 +2,12 @@ import { useState, type ReactNode } from "react";
 import { categoryColor } from "../catalog";
 import { formatBytes, shortHash, type CompositeUsage, type PluginInfo, type PluginUse } from "../plugins";
 import { Dialog } from "./Dialog";
-import { ChevronIcon, CopyIcon, PlugIcon, ReloadIcon, ShieldIcon } from "./Icons";
+import { CopyIcon, PlugIcon, ReloadIcon, ShieldIcon } from "./Icons";
 import { Button, IconButton, TextButton } from "./ui/Button";
 import { Empty } from "./ui/Empty";
 import { td, th } from "./ui/table";
 import { tip } from "./ui/Tooltip";
+import { Fold } from "./ui/Fold";
 
 /**
  * The overview of a plugin (mockup S52, design/mockups/s52-plugins.html): the state of its
@@ -192,10 +193,9 @@ function Section(props: { title: string; count?: ReactNode; children: ReactNode 
   return (
     <section className="border-t border-border pt-2.5 pb-1" aria-label={props.title}>
       <h3 className="m-0 mb-2 flex items-center gap-1.5 text-sm font-semibold">
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-ml-1 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-sm font-semibold">
-          <ChevronIcon open={open} width={12} height={12} className="text-muted-foreground" />
+        <Fold open={open} onToggle={() => setOpen(!open)} className="-ml-1 text-sm font-semibold">
           {props.title}
-        </button>
+        </Fold>
         {props.count !== undefined && <span className="text-2xs font-normal text-muted-foreground">{props.count}</span>}
       </h3>
       {open && props.children}

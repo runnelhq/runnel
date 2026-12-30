@@ -13,7 +13,7 @@ import {
   type VariableInfo,
   type VariablesInfo,
 } from "../reference";
-import { ChevronIcon, PlusIcon } from "./Icons";
+import { PlusIcon } from "./Icons";
 import { useReference } from "../expressions";
 import { fieldGroups, type Field } from "./reference/fields";
 import { Button, TextButton } from "./ui/Button";
@@ -21,6 +21,7 @@ import { SearchField } from "./ui/fields";
 import { Kbd } from "./ui/Kbd";
 import { rowTip, tip } from "./ui/Tooltip";
 import { Views } from "./ui/Views";
+import { Fold } from "./ui/Fold";
 
 /** The open file the panel helps with. */
 export interface ReferenceTarget {
@@ -151,19 +152,15 @@ function Fields(props: { target: ReferenceTarget; onAction: (a: ReferenceAction)
         {!schema && <p className="mx-4 text-xs text-muted-foreground">Loading the fields…</p>}
         {shown.map((g) => (
           <div key={g.name} role="group" aria-label={g.name}>
-            <button
-              type="button"
-              aria-expanded={!g.closed}
-              onClick={() => toggle(g.name)}
-              className={
-                "flex h-6.5 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-xs " +
-                (g.closed ? "font-medium text-muted-foreground" : "font-semibold text-sidebar-foreground")
-              }
+            <Fold
+              wide
+              open={!g.closed}
+              onToggle={() => toggle(g.name)}
+              className={"h-6.5 px-4 text-xs " + (g.closed ? "font-medium text-muted-foreground" : "font-semibold text-sidebar-foreground")}
             >
-              <ChevronIcon open={!g.closed} width={12} height={12} className="text-muted-foreground" />
               {g.name}
               <span className="ml-auto text-2xs font-normal text-muted-foreground">{g.fields.length}</span>
-            </button>
+            </Fold>
             {!g.closed && g.note && <p className="mx-4 mt-0 mb-1 text-2xs text-muted-foreground">{g.note}</p>}
             {!g.closed && (
               <ul className="m-0 mb-1 list-none px-2 py-0">
@@ -215,6 +212,7 @@ function FieldItem(props: {
   if (!props.open) {
     return (
       <li ref={ref} data-testid={`field-${f.parent ? f.parent + "." : ""}${f.key}`}>
+        {/* oxlint-disable-next-line runnel/raw-control -- row of the list of fields */}
         <button
           type="button"
           {...rowTip(s.description)}
@@ -234,6 +232,7 @@ function FieldItem(props: {
       data-testid={`field-${f.parent ? f.parent + "." : ""}${f.key}`}
       className="my-0.5 mb-1.5 rounded-md border border-border bg-card px-2 py-1.25 shadow-sm"
     >
+      {/* oxlint-disable-next-line runnel/raw-control -- row of the list of fields */}
       <button type="button" onClick={props.onOpen} className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left">
         {head}
       </button>
@@ -377,6 +376,7 @@ function VariableRow(props: {
       <tr data-testid={`variable-${v.name}`} onClick={props.onOpen} className={"cursor-pointer " + (props.open ? "bg-card" : "hover:bg-sidebar-accent")}>
         <td className="border-t border-sidebar-border py-1 pl-2 text-left font-mono font-medium">
           {/* The click reaches the row. */}
+          {/* oxlint-disable-next-line runnel/raw-control -- name in a row of the table */}
           <button type="button" aria-expanded={props.open} className="cursor-pointer border-0 bg-transparent p-0 text-left font-mono font-medium text-foreground">
             {v.name}
           </button>

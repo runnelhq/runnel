@@ -158,6 +158,7 @@ export function RunMarker(props: { run: ActionRun }) {
 /** The sign of a node with data in the last run (mockup E23). */
 export function DataSign(props: { id: string; selected: boolean; onShow: () => void }) {
   return (
+    // oxlint-disable-next-line runnel/raw-control -- sign on a node of the canvas
     <button
       type="button"
       data-testid={`data-sign-${props.id}`}

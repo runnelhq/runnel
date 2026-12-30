@@ -38,6 +38,7 @@ export function JoinSymbol(props: { mode: string; className?: string }) {
     <span aria-hidden="true" className={"inline-flex items-baseline font-sans font-bold text-foreground " + (props.className ?? "")}>
       {sign}
       {props.mode === "allSucceeded" && (
+        // oxlint-disable-next-line runnel/fixed-text-size -- raised sign beside the symbol, not a text (mockup E26)
         <span className="ml-px -translate-y-0.75 text-[8px]" style={{ color: linkColors.success }}>
           ✔
         </span>

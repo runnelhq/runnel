@@ -1,10 +1,10 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Problem } from "../../workflow";
-import { ChevronIcon } from "../Icons";
 import { Button, IconButton } from "../ui/Button";
-import { Checkbox, FieldLabel, TextField, fieldClass } from "../ui/fields";
+import { Checkbox, FieldLabel, TextArea, TextField } from "../ui/fields";
 import { Views } from "../ui/Views";
 import { applyDelay, ReadOnly, waitForPause } from "./types";
+import { Fold } from "../ui/Fold";
 
 export { ReadOnly };
 
@@ -22,16 +22,10 @@ export function Section(props: {
   }, [props.reveal]);
   return (
     <div className="mt-2 border-t border-border">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex h-8.5 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-sm font-semibold text-foreground"
-      >
-        <ChevronIcon open={open} width={12} height={12} className="text-muted-foreground" />
+      <Fold wide open={open} onToggle={() => setOpen(!open)} className="h-8.5 px-4 text-sm font-semibold text-foreground">
         {props.title}
         {props.summary && <span className="ml-auto font-mono text-2xs font-normal text-muted-foreground">{props.summary}</span>}
-      </button>
+      </Fold>
       {open && props.children}
     </div>
   );
@@ -92,7 +86,6 @@ export function Field(props: {
   );
 }
 
-export const inputClass = (invalid: boolean, mono?: boolean, variable?: boolean) => fieldClass({ invalid, code: mono, variable });
 
 /**
  * A text field that applies its value after a pause in typing and when it is left.
@@ -151,7 +144,9 @@ export function TextInput(props: {
     "aria-label": props.name,
     value: text,
     placeholder: props.placeholder,
-    "aria-invalid": props.invalid,
+    invalid: props.invalid,
+    code: props.mono || variable,
+    variable,
     onFocus: () => {
       focused.current = true;
     },
@@ -159,20 +154,12 @@ export function TextInput(props: {
       focused.current = false;
       commit(text);
     },
-    className: inputClass(props.invalid, props.mono || variable, variable),
   };
   if (props.multiline) {
-    return (
-      <textarea
-        {...common}
-        rows={Math.min(12, Math.max(3, text.split("\n").length))}
-        onChange={(e) => change(e.target.value)}
-        className={common.className + " resize-y py-1.5"}
-      />
-    );
+    return <TextArea {...common} rows={Math.min(12, Math.max(3, text.split("\n").length))} onChange={(e) => change(e.target.value)} />;
   }
   return (
-    <input
+    <TextField
       {...common}
       onChange={(e) => change(e.target.value)}
       onKeyDown={(e) => {

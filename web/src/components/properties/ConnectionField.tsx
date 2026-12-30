@@ -171,6 +171,7 @@ function PerEnvironment(props: { rows: EnvironmentConnection[] }) {
     <ul aria-label="Connection per environment" className="m-0 mt-1.5 list-none overflow-hidden rounded-md border border-border p-0 text-2xs">
       {props.rows.map((r) => (
         <li key={r.environment} className="border-border not-first:border-t">
+          {/* oxlint-disable-next-line runnel/raw-control -- row of the list of environments */}
           <button
             type="button"
             disabled={!r.file}

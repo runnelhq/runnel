@@ -3,11 +3,11 @@ import { blockFile } from "../files";
 import { fetchVersion } from "../api";
 import { changeSecret, openFile, openSecretsOverview, reloadSecrets, useSecrets, type SecretInfo, type SecretState, type SecretsInfo } from "../reference";
 import { Dialog } from "./Dialog";
-import { ChevronIcon, ChevronUpIcon, KeyIcon, LockIcon, ReloadIcon, SearchIcon, ServiceStoreIcon, TrashIcon } from "./Icons";
+import { ChevronIcon, ChevronUpIcon, KeyIcon, LockIcon, ReloadIcon, ServiceStoreIcon, TrashIcon } from "./Icons";
 import { Modal } from "./Modal";
 import { validNames } from "../rules";
 import { Button, IconButton, TextButton } from "./ui/Button";
-import { TextField } from "./ui/fields";
+import { SearchField, TextField } from "./ui/fields";
 
 /**
  * A field of format runnel-secret (mockups S39b and S39f): a reference ${secret:…} shows
@@ -542,22 +542,20 @@ function Picker(props: { secrets: SecretInfo[]; current: string; onPick: (name: 
       onKeyDown={(e) => e.key === "Escape" && props.onClose()}
       className="absolute inset-x-0 top-[calc(100%+4px)] z-20 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-lg"
     >
-      <label className="m-0.5 mb-1 flex h-7 items-center gap-1.5 rounded-md border border-ring bg-background px-2 text-muted-foreground">
-        <SearchIcon width={13} height={13} />
-        <input
-          ref={input}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter") return;
-            if (names.length > 0) props.onPick(names[0]);
-            else if (canCreate) props.onPick(q);
-          }}
-          aria-label="Name of the secret"
-          placeholder="Name of the secret"
-          className="min-w-0 flex-1 border-0 bg-transparent font-mono text-xs text-foreground outline-none"
-        />
-      </label>
+      <SearchField
+        ref={input}
+        label="Name of the secret"
+        code
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter") return;
+          if (names.length > 0) props.onPick(names[0]);
+          else if (canCreate) props.onPick(q);
+        }}
+        placeholder="Name of the secret"
+        className="m-0.5 mb-1"
+      />
       <div className="px-2 pt-1.5 pb-0.5 text-2xs font-semibold tracking-wider text-muted-foreground uppercase">Secrets of the project</div>
       {names.length === 0 && <div className="px-2 py-1 text-muted-foreground">{q ? "No secret with this name yet" : "The project has no secrets yet"}</div>}
       {names.map((n) => {
@@ -580,6 +578,7 @@ function Picker(props: { secrets: SecretInfo[]; current: string; onPick: (name: 
       })}
       <hr className="my-1 border-0 border-t border-border" />
       {canCreate && (
+        // oxlint-disable-next-line runnel/raw-control -- row of the list of secrets
         <button
           type="button"
           onClick={() => props.onPick(q)}
@@ -589,6 +588,7 @@ function Picker(props: { secrets: SecretInfo[]; current: string; onPick: (name: 
           <span className="ml-auto font-normal text-muted-foreground">set its value in the store of each environment</span>
         </button>
       )}
+      {/* oxlint-disable-next-line runnel/raw-control -- row of the list of secrets */}
       <button
         type="button"
         onClick={props.onText}

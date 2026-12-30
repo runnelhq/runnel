@@ -294,6 +294,7 @@ export function NameRow(props: {
             (error ? "border-destructive outline-danger-soft" : "border-ring outline-ring/25")
           }
         >
+          {/* oxlint-disable-next-line runnel/raw-control -- renames in the row itself */}
           <input
             ref={ref}
             aria-label={props.kind ? `Name of the new ${newKinds[props.kind].label.toLowerCase()}` : `New name of ${props.entry?.name}`}

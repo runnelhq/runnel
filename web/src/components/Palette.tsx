@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { keyHint, matches } from "../shortcuts";
 import { requestHelp } from "../help";
 import { categoryLabel, compositeSource, groupLabel, isComposite, paletteDrag, paletteGroup, paletteMime, tileColor, transformCategoryLabel, useCatalog, type Descriptor } from "../catalog";
-import { ActionIcon, ChevronIcon, HelpIcon } from "./Icons";
+import { ActionIcon, HelpIcon } from "./Icons";
 import { IconButton } from "./ui/Button";
 import { SearchField } from "./ui/fields";
 import { tip } from "./ui/Tooltip";
 import { Kbd } from "./ui/Kbd";
+import { Fold } from "./ui/Fold";
 
 /** What the palette needs to know about the open file. */
 export interface PaletteTarget {
@@ -95,10 +96,10 @@ export function Palette(props: { target: PaletteTarget | null }) {
           const open = query.trim() !== "" || !closed.has(category);
           return (
             <div key={category} role="group" aria-label={groupLabel(category, labels)}>
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() =>
+              <Fold
+                wide
+                open={open}
+                onToggle={() =>
                   setClosed((c) => {
                     const next = new Set(c);
                     if (next.has(category)) next.delete(category);
@@ -106,12 +107,11 @@ export function Palette(props: { target: PaletteTarget | null }) {
                     return next;
                   })
                 }
-                className="flex h-6.5 w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent px-4 text-xs font-semibold text-sidebar-foreground"
+                className="h-6.5 px-4 text-xs font-semibold text-sidebar-foreground"
               >
-                <ChevronIcon open={open} width={12} height={12} className="text-muted-foreground" />
                 {groupLabel(category, labels)}
                 <span className="ml-auto text-2xs font-normal text-muted-foreground">{items.length}</span>
-              </button>
+              </Fold>
               {open && (
                 <ul className="m-0 list-none px-2 py-0">
                   {items.map((d) => (

@@ -84,8 +84,8 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   Bei offenem Dialog gehören sie ihm. `Menu` hält sich selbst im Fenster und im Canvas (`data-menu-bounds`). Symbole auf Statusfarben: `text-background`.
 - **Bedienelemente** (E55, [Mockup](../../design/mockups/e55-controls.html)) kommen aus `components/ui/`; neue Stellen
   setzen Höhe, Rahmen und Farben nicht selbst. Eigene Knöpfe und Felder bleiben: Karten zum Auswählen (`role="radio"`),
-  Zeilen einer Liste oder eines Menüs, Titel zum Aufklappen, Sprungmarken der Hilfe, Chips auf dem Canvas und in der
-  Statusleiste sowie das Umbenennen direkt in einer Zeile oder einem Knoten.
+  Zeilen einer Liste oder eines Menüs, Sprungmarken der Hilfe, Chips auf dem Canvas und in der Statusleiste sowie das
+  Umbenennen direkt in einer Zeile oder einem Knoten. `npm run lint` meldet andere (`runnel/raw-control`, siehe Oxlint).
 
   | Zweck | Baustein |
   |---|---|
@@ -101,6 +101,7 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   | Kopf eines Formulars: Kachel, Name, Art und Typ, Schalter, Hilfe, darunter die Beschreibung; im Eigenschaften-Panel nur die Zeile `Head` mit `panel` | `components/FormHead.tsx` |
   | Zwei bis vier Ansichten oder Werte nebeneinander (`radio` für den Wert eines Formulars) | `Views` |
   | Reiter in einem Dialog, z. B. die Dateien einer Vorschau, in einer `role="tablist"` | `Tab` |
+  | Titel, der etwas auf- und zuklappt; `wide` über die ganze Breite | `Fold` |
   | Beschriftung mit Pflicht-Stern und Schlüssel der Datei | `FieldLabel`, im Eigenschaften-Panel `Field` |
   | Kurzer Text zu einem Element, mit Kürzel | `tooltip` und `keys` der Knöpfe, sonst `{...tip(text, keys)}`, für Zeilen einer Liste `{...rowTip(text)}` (nur mit der Maus, damit er beim Bewegen mit den Pfeiltasten nichts verdeckt); kein `title` |
 
@@ -118,7 +119,7 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   Werkzeuge gehören in `devDependencies`.
 - **Unit-Tests:** Logik ohne Oberfläche (reine Funktionen in Modulen wie `files.ts`, `workflow.ts`, `reference.ts`, `templates.ts`, `shortcuts.ts`) bekommt Tests mit Vitest in `<modul>.test.ts` neben dem Modul (`web/vitest.config.ts`: Node, ohne Browser und ohne die Plugins von Vite). Sonderfälle wie Kodierungen, CRLF, Namen oder Grenzen gehören hierher, nicht in Playwright. Was der Server, das DOM oder React braucht, prüfen die E2E-Tests. Hält ein Hook Abläufe, die sich überholen, abbrechen oder wiederholen, liegen sie in einem Modul ohne React, das Anfragen und Rückmeldungen übergeben bekommt (Muster: `fileview/document.ts` mit `useDocument.ts`, `run.ts` mit `useRun.ts`).
 - **Tests:** Jede sichtbare Funktion bekommt einen Playwright-Test gegen den echten Server (`web/e2e/`). Die Tests laufen bei jedem PR in Chromium, auf `main` und wöchentlich auch in Firefox (Linux) und Edge (Windows); lokal wählt `E2E_BROWSER` (`chromium`, `firefox`, `msedge`) den Browser. Rechte für die Zwischenablage setzt `playwright.config.ts` je Browser; Text aus der Zwischenablage unter Windows hat CRLF. In Firefox und Edge enthält der HTML-Report (Artefakt `playwright-report-<browser>`) zu jedem fehlgeschlagenen Test einen Trace mit Netzwerk, DOM und Konsole.
-- **Oxlint** (`web/.oxlintrc.json`) prüft `src/` und `e2e/`: alle Regeln der Kategorie `correctness` der Plugins
+- **Oxlint** (`web/.oxlintrc.json`) prüft `src/`, `e2e/` und `lint/`: alle Regeln der Kategorie `correctness` der Plugins
   `eslint`, `typescript` und `react` als Fehler, dazu `react-hooks/rules-of-hooks` und
   `react-hooks/exhaustive-deps`; Warnungen und ungenutzte `eslint-disable`-Kommentare lassen `npm run lint`
   scheitern. `exhaustive-deps` wird nicht abgeschaltet (Q-EditorLimits, #769): Soll ein Effekt nur bei einem Teil
@@ -132,6 +133,12 @@ design/fonts/           # Inter, JetBrains Mono (woff2, OFL) – lokal, kein Sch
   Leerzeilen und Kommentare; `e2e/` und `*.test.ts` ausgenommen. Die Ausnahmen für Dateien, die am 2026-12-19
   darüber lagen, sind mit #763 entfallen; eine neue gibt es nur mit Begründung im PR. Eine große Komponente wird in
   Hooks (`use….ts`), reine Logik (`.ts` mit Unit-Test) und Teilkomponenten zerlegt.
+  Eigene Regeln (E55f, `web/lint/runnel.js`, als JS-Plugin von Oxlint): `runnel/raw-control` meldet `<button>`,
+  `<input>`, `<select>` und `<textarea>` außerhalb von `components/ui/`; erlaubt sind Zeilen und Karten an ihrer Rolle
+  (`option`, `radio`, `listitem`, `menuitem`, `menuitemradio`), Radio-Knöpfe und versteckte Elemente.
+  `runnel/fixed-text-size` meldet feste Schriftgrößen wie `text-[10px]` und `fontSize`; die kleinste ist `text-2xs`
+  (11 px). Eine Ausnahme nennt ihren Grund: `// oxlint-disable-next-line runnel/raw-control -- <Grund>`, zwischen
+  JSX-Elementen als `{/* … */}`. CSS-Dateien prüft Oxlint nicht; dort gelten die Tokens `--rn-text-…`.
   Die Regeln für den React Compiler mit Funden (`set-state-in-effect`, `refs`, `immutability`,
   `preserve-manual-memoization`) sind aus, weil der Editor ihn nicht nutzt und das Befolgen das Verhalten ändern
   würde. Oxlint statt ESLint: typescript-eslint braucht die klassische API des Pakets `typescript`, die TypeScript 7

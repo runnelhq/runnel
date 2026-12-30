@@ -186,6 +186,7 @@ export function Tabs(props: {
       <div aria-live="polite" data-testid="tab-moved" className="sr-only">
         {moved}
       </div>
+      {/* oxlint-disable-next-line runnel/raw-control -- part of the row of tabs */}
       <button
         ref={allButton}
         type="button"

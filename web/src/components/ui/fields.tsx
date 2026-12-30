@@ -17,14 +17,14 @@ export function fieldClass(o: { size?: FieldSize; invalid?: boolean; code?: bool
   );
 }
 
-type FieldProps = { size?: FieldSize; invalid?: boolean; code?: boolean };
+type FieldProps = { size?: FieldSize; invalid?: boolean; code?: boolean; variable?: boolean };
 
-export function TextField({ size, invalid, code, className, ...rest }: FieldProps & Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { ref?: Ref<HTMLInputElement> }) {
-  return <input {...rest} aria-invalid={invalid || undefined} className={fieldClass({ size, invalid, code }) + (className ? " " + className : "")} />;
+export function TextField({ size, invalid, code, variable, className, ...rest }: FieldProps & Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & { ref?: Ref<HTMLInputElement> }) {
+  return <input {...rest} aria-invalid={invalid || undefined} className={fieldClass({ size, invalid, code, variable }) + (className ? " " + className : "")} />;
 }
 
-export function TextArea({ size, invalid, code, className, ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...rest} aria-invalid={invalid || undefined} className={fieldClass({ size, invalid, code }) + " resize-y py-1.5" + (className ? " " + className : "")} />;
+export function TextArea({ size, invalid, code, variable, className, ...rest }: FieldProps & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...rest} aria-invalid={invalid || undefined} className={fieldClass({ size, invalid, code, variable }) + " resize-y py-1.5" + (className ? " " + className : "")} />;
 }
 
 /** A field to search in a list, with its symbol; end: what stands at the right, e.g. the key that leads here. code: monospace, as in a field; icon: another symbol, e.g. a filter. */

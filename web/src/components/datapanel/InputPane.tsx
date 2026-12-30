@@ -6,6 +6,7 @@ import { cutText, preview } from "./data";
 import { Button, TextButton } from "../ui/Button";
 import { tip } from "../ui/Tooltip";
 import { CutNote, PaneHead } from "./ui";
+import { Fold } from "../ui/Fold";
 
 interface InputContext {
   sources: Record<string, string>;
@@ -71,16 +72,12 @@ export function InputPane(props: { data: StepData; entryMode: boolean; environme
 
 function Group(props: { open: boolean; onToggle: () => void; right: string; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-expanded={props.open}
-      onClick={props.onToggle}
-      className="flex h-6.5 w-full cursor-pointer items-center gap-1.5 border-0 border-b border-border bg-muted px-3 text-left text-2xs font-semibold text-muted-foreground"
-    >
-      <ChevronIcon open={props.open} width={11} height={11} className="shrink-0" />
-      {props.children}
-      <span className="ml-auto shrink-0 font-normal">{props.right}</span>
-    </button>
+    <div className="border-b border-border bg-muted">
+      <Fold wide open={props.open} onToggle={props.onToggle} className="h-6.5 px-3 text-2xs font-semibold text-muted-foreground">
+        {props.children}
+        <span className="ml-auto shrink-0 font-normal">{props.right}</span>
+      </Fold>
+    </div>
   );
 }
 
@@ -112,6 +109,7 @@ function InputEntry(props: { name: string; value: unknown; path: string; depth: 
               {typeof value === "string" && value.includes("${") && <span className="text-2xs text-expression">{value}</span>}
             </span>
           ) : group ? (
+            // oxlint-disable-next-line runnel/raw-control -- value in the tree that folds
             <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 font-sans text-2xs text-muted-foreground">
               {size}
               <ChevronIcon open={open} width={10} height={10} />
