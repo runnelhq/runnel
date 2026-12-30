@@ -27,8 +27,12 @@ export function NewTriggerDialog(props: {
   const [name, setName] = useState("new-trigger");
   const [type, setType] = useState("cron");
   const choices = targetChoices(props.files);
-  const [target, setTarget] = useState(choices[0]?.value ?? "workflow:main");
-  const [source, setSource] = useState(choices[0]?.value ?? "workflow:main");
+  // Until one is chosen, the first one, also when the files of the project come after the dialog.
+  const first = choices[0]?.value ?? "workflow:main";
+  const [chosenTarget, setTarget] = useState<string | null>(null);
+  const [chosenSource, setSource] = useState<string | null>(null);
+  const target = chosenTarget ?? first;
+  const source = chosenSource ?? first;
   const mailboxes = useConnections()?.filter((c) => mailboxTypes.includes(c.type));
   const [chosen, setMailbox] = useState<string | null>(null);
   const mailbox = chosen ?? mailboxes?.[0]?.name;
@@ -88,7 +92,7 @@ export function NewTriggerDialog(props: {
             <FieldLabel id="new-trigger-source-label" htmlFor="new-trigger-source">
               Wait for
             </FieldLabel>
-            <Select id="new-trigger-source" labelledBy="new-trigger-source-label" value={source} options={targetOptions(choices)} onChange={setSource} />
+            <Select id="new-trigger-source" labelledBy="new-trigger-source-label" value={source} disabled={choices.length === 0} options={targetOptions(choices)} onChange={setSource} />
             <div className="mt-1 text-2xs text-muted-foreground">Starts after each run of it that succeeded</div>
           </div>
         )}
@@ -121,7 +125,7 @@ export function NewTriggerDialog(props: {
           <FieldLabel id="new-trigger-target-label" htmlFor="new-trigger-target">
             Starts
           </FieldLabel>
-          <Select id="new-trigger-target" labelledBy="new-trigger-target-label" value={target} options={targetOptions(choices)} onChange={setTarget} />
+          <Select id="new-trigger-target" labelledBy="new-trigger-target-label" value={target} disabled={choices.length === 0} options={targetOptions(choices)} onChange={setTarget} />
         </div>
       </div>
       <p className="mt-3 mb-0 text-2xs text-muted-foreground">Starts disabled; enable it in the form when it fits.</p>

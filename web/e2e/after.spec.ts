@@ -150,6 +150,25 @@ test("creates an after trigger with the run it waits for", async ({ page, reques
   expect(text).toBe("kind: Trigger\napiVersion: runnel/v1\ntype: after\nworkflow: e2e-after-dst\nenabled: false\nwith:\n  workflow: e2e-after-src\n");
 });
 
+test("a new trigger waits for the files of the project", async ({ page }) => {
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/projects/current/tree", async (route) => {
+    await asked;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByRole("menu", { name: "New" }).getByRole("menuitem", { name: /^Trigger/ }).click();
+  const starts = page.getByRole("dialog", { name: "New trigger" }).getByRole("combobox", { name: "Starts" });
+  await expect(starts).toBeDisabled();
+  answer();
+  await expect(starts).toBeEnabled();
+  await expect(starts).not.toHaveAttribute("data-value", "workflow:main"); // the project has none
+  await choose(starts, "workflow:e2e-after-dst");
+  await expectChosen(starts, "workflow:e2e-after-dst");
+});
+
 // A run of a trigger starts the after trigger; the list of runs links both ways, the form names
 // the run whose end started the last one. The interval trigger runs every second until then.
 test("links the runs of an after trigger both ways", async ({ page, request }) => {

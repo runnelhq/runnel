@@ -89,6 +89,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 - **Meldung bei Listenfunktionen:** Bekommt `map`, `filter`, `sum` oder eine andere Listenfunktion einen Wert, der keine
   Liste ist, steht das jetzt verständlich da, z. B. „expected a list, got a map“, mit dem Hinweis auf `.items` für das
   Ergebnis von `forEach`. Bisher kam eine interne Meldung („reflect: call of reflect.Value.Index …“).
+- **„New → Trigger“ direkt nach dem Öffnen des Editors:** War der Dateibaum noch nicht geladen, blieb als Ziel der Workflow
+  `main` stehen, auch wenn es ihn nicht gibt. Jetzt ist die Auswahl gesperrt, bis der Baum da ist.
 
 ## v1.1.0 – 2026-12-28
 
