@@ -7,6 +7,7 @@ import { ArrowLeftIcon, LockIcon, PlugIcon } from "./Icons";
 import { keyHint } from "../shortcuts";
 import { Button } from "./ui/Button";
 import { SearchField } from "./ui/fields";
+import { tip } from "./ui/Tooltip";
 
 /** The groups of New → Connection in their order (mockup E49); types of plugins come last. */
 const groupLabels: [string, string][] = [
@@ -119,7 +120,7 @@ export function ConnectionTypePick(props: {
 /** A small chip in a row or beside a field. */
 function Chip(props: { title?: string; children: ReactNode }) {
   return (
-    <span title={props.title} className="inline-flex h-4.5 shrink-0 items-center gap-0.75 rounded-full bg-secondary px-1.5 font-sans text-2xs font-semibold text-secondary-foreground">
+    <span {...tip(props.title)} className="inline-flex h-4.5 shrink-0 items-center gap-0.75 rounded-full bg-secondary px-1.5 font-sans text-2xs font-semibold text-secondary-foreground">
       {props.children}
     </span>
   );

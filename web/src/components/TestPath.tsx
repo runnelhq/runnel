@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { tileColor, useCatalog } from "../catalog";
 import { nodeHeight, nodeWidth, type Workflow } from "../workflow";
 import { ActionIcon } from "./Icons";
+import { tip } from "./ui/Tooltip";
 
 /** How a step of the target workflow appears on the path of a test (mockup E46a). */
 export interface PathStep {
@@ -116,12 +117,12 @@ export function TestPath(props: { graph: Workflow; steps: Record<string, PathSte
                 <span className="block truncate font-mono text-2xs text-muted-foreground">{a.type}</span>
               </span>
               {marker && (
-                <span title={marker.label} className={`absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-2xs font-bold shadow-sm ${marker.bg}`}>
+                <span role="img" aria-label={marker.label} {...tip(marker.label)} className={`absolute -top-2.25 -right-2.25 grid size-5 place-items-center rounded-full text-2xs font-bold shadow-sm ${marker.bg}`}>
                   {marker.symbol}
                 </span>
               )}
               {s.failed && (
-                <span className="absolute -bottom-2.5 left-2.5 inline-flex h-4.5 items-center gap-1 rounded-full bg-destructive px-1.5 text-2xs font-semibold whitespace-nowrap text-status-failed-foreground shadow-sm">
+                <span className="absolute -bottom-2.5 left-2.5 inline-flex h-4.5 items-center gap-1 rounded-full bg-destructive px-1.5 text-2xs font-semibold whitespace-nowrap text-destructive-foreground shadow-sm">
                   ✖ {s.failed}
                 </span>
               )}

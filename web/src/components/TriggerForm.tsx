@@ -20,6 +20,7 @@ import { Button, TextButton } from "./ui/Button";
 import { Switch } from "./ui/fields";
 import type { Option } from "./ui/options";
 import { Select } from "./ui/Select";
+import { tip } from "./ui/Tooltip";
 
 /**
  * A trigger file as a form (mockup E20, design/mockups/e20-forms.html): the type as
@@ -292,7 +293,7 @@ function ServerState(props: {
         <span>
           Last run{" "}
           {last.error ? (
-            <span className="font-bold text-status-failed" title={last.error}>
+            <span role="img" aria-label={last.error} className="font-bold text-status-failed" {...tip(last.error)}>
               ✖
             </span>
           ) : last.skipped ? (
