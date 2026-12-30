@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLoad, type Source } from "../load";
 import { DetectError, detectFields, type Detection, type DetectedField } from "../workflow";
 import { DetectIcon } from "./Icons";
 import { Modal } from "./Modal";
@@ -12,11 +13,6 @@ import { rowTip } from "./ui/Tooltip";
 const fieldTypes = ["string", "int", "decimal", "float", "bool", "date", "datetime", "json"];
 /** Types that take a number or date format. */
 const formatTypes = new Set(["int", "decimal", "float", "date", "datetime"]);
-
-type State =
-  | { status: "loading" }
-  | { status: "error"; message: string; baseDir?: string }
-  | { status: "loaded"; detection: Detection; fields: DetectedField[] };
 
 /**
  * "Detect fields" (mockup design/mockups/s46-fields.html): the server reads the first
@@ -34,38 +30,21 @@ export function DetectFieldsDialog(props: {
   onWrite: (fields: DetectedField[]) => void;
 }) {
   const { path, content, transform } = props;
-  const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   // The text at opening counts; the dialog is modal.
-  const text = useEffectEvent(() => content);
-
-  useEffect(() => {
-    let cancelled = false;
-    setState({ status: "loading" });
-    detectFields(path, text(), transform).then(
-      (detection) => !cancelled && setState({ status: "loaded", detection, fields: detection.fields }),
-      (err: unknown) =>
-        !cancelled &&
-        setState({
-          status: "error",
-          message: err instanceof Error ? err.message : String(err),
-          baseDir: err instanceof DetectError ? err.baseDir : undefined,
-        }),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [path, transform, attempt]);
+  const { data: detection, error, done } = useLoad(`${path}|${transform}|${attempt}`, () => detectFields(path, content, transform));
+  const [changed, setChanged] = useState<DetectedField[] | null>(null);
 
   useEffect(() => {
     ref.current?.querySelector<HTMLButtonElement>("[data-primary]")?.focus();
-  }, [state.status]);
+  }, [done]);
 
   const change = (i: number, f: Partial<DetectedField>) =>
-    setState((s) => (s.status === "loaded" ? { ...s, fields: s.fields.map((x, j) => (j === i ? { ...x, ...f } : x)) } : s));
+    setChanged((c) => (c ?? detection?.fields ?? []).map((x, j) => (j === i ? { ...x, ...f } : x)));
 
-  const fields = state.status === "loaded" ? state.fields : [];
+  const fields = changed ?? detection?.fields ?? [];
+  const baseDir = error instanceof DetectError && error.baseDir;
   const selected = fields.filter((f) => f.selected);
   const listed = fields.some((f) => f.state);
   return (
@@ -82,31 +61,31 @@ export function DetectFieldsDialog(props: {
           </span>
           Detect fields of <span className="font-mono">{transform}</span>
         </h2>
-        {state.status === "loaded" && <Source detection={state.detection} rawPath={props.rawPath} />}
+        {detection && <Source detection={detection} rawPath={props.rawPath} />}
       </div>
-      {state.status === "loading" && (
+      {!done && (
         <p role="status" className="mx-6 my-4 text-xs text-muted-foreground">
           Reading the first rows…
         </p>
       )}
-      {state.status === "error" && (
+      {error && (
         <div role="alert" className="mx-6 my-4 grid grid-cols-[18px_1fr] gap-2 rounded-md bg-danger-soft px-3.5 py-3 text-xs text-status-failed">
           <span>✖</span>
           <div>
             <b>The input cannot be read</b>
             <p className="mt-1 mb-0 text-foreground">
-              {state.message}
-              {state.baseDir && (
+              {error.message}
+              {baseDir && (
                 <>
                   {" "}
-                  Relative paths refer to the project folder: <span className="font-mono text-2xs">{state.baseDir}</span>
+                  Relative paths refer to the project folder: <span className="font-mono text-2xs">{baseDir}</span>
                 </>
               )}
             </p>
           </div>
         </div>
       )}
-      {state.status === "loaded" && (
+      {detection && (
         <div className="overflow-auto border-y border-border">
           <table className="w-full border-collapse text-xs">
             <thead>
@@ -131,19 +110,19 @@ export function DetectFieldsDialog(props: {
       )}
       <div className="flex items-center gap-2 px-6 pt-3 pb-4">
         <p className="m-0 flex-1 text-2xs text-muted-foreground">
-          {state.status === "error"
+          {error
             ? "Correct the path in the panel and detect again, or try again once the input is there."
             : listed
               ? "Listed fields keep their type and format; new columns are unchecked. Listed fields missing in the input are marked and can be removed."
               : "A type is proposed only if every value read fits it; you can change it here. Unchecked columns are not read."}
         </p>
         <Button onClick={props.onCancel}>Cancel</Button>
-        {state.status === "error" ? (
+        {error ? (
           <Button kind="primary" data-primary onClick={() => setAttempt((a) => a + 1)}>
             Try again
           </Button>
         ) : (
-          <Button kind="primary" data-primary disabled={state.status !== "loaded" || selected.length === 0} onClick={() => props.onWrite(selected)}>
+          <Button kind="primary" data-primary disabled={!detection || selected.length === 0} onClick={() => props.onWrite(selected)}>
             Write {selected.length} {selected.length === 1 ? "field" : "fields"}
           </Button>
         )}

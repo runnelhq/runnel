@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { categoryColor, categoryLabel } from "../../catalog";
 import type { ExprContext } from "../../expressions";
-import { fetchReferences, type Reference } from "../../files";
+import { fetchReferences } from "../../files";
+import { useLoad } from "../../load";
 import { openFile } from "../../reference";
 import {
   compositeFieldTypes,
@@ -245,25 +246,11 @@ function outputsSpec(head: CompositeAction, ctx: ExprContext): EntryListSpec<Nam
  * opens the file. Read again when the window gets the focus back.
  */
 function UsedBy(props: { path: string }) {
-  const [refs, setRefs] = useState<Reference[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let live = true;
-    const load = () =>
-      fetchReferences(props.path).then(
-        (r) => live && (setRefs(r.filter((x) => x.field === "type")), setFailed(false)),
-        () => live && setFailed(true),
-      );
-    void load();
-    window.addEventListener("focus", load);
-    return () => {
-      live = false;
-      window.removeEventListener("focus", load);
-    };
-  }, [props.path]);
+  const load = async () => (await fetchReferences(props.path)).filter((x) => x.field === "type");
+  const { data: refs, error } = useLoad(props.path, load, { focus: true, keep: { overErrors: true } });
   const byFile = new Map<string, string[]>();
   for (const r of refs ?? []) byFile.set(r.file, [...(byFile.get(r.file) ?? []), r.what.replace(/^action /, "")]);
-  return <UsedByList byFile={refs ? byFile : null} failed={failed} />;
+  return <UsedByList byFile={refs ? byFile : null} failed={!!error} />;
 }
 
 /**

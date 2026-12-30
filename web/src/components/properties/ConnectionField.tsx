@@ -44,10 +44,9 @@ export function ConnectionField(props: {
   const { value, ctx, problems } = props;
   const files = useProjectFiles();
   const messages = problems.map((p) => p.message).join("\n");
-  // Again when files of the project change, e.g. a new connection, or the check says something else.
-  const again = useMemo(() => ({ files, value, messages }), [files, value, messages]);
-  const all = useConnections(files);
-  const variables = useVariables(again);
+  const all = useConnections();
+  // Again also when the check says something else.
+  const variables = useVariables(`${value}\n${messages}`);
   const connectionTypes = useConnectionTypes();
   const types = useMemo(() => props.schema["x-runnel-connection"] ?? [], [props.schema]);
   const params = ctx.params;

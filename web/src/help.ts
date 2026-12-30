@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { fetchVersion } from "./api";
+import { shared, useLoad } from "./load";
 import { fetchPlugins } from "./plugins";
-import { useCatalogVersion, type CatalogKind, type Schema } from "./catalog";
+import { type CatalogKind, type Schema } from "./catalog";
 
 /** What the help shows: an action, a transform or a connection type (mockup E15f). */
 export type HelpKind = CatalogKind | "connection";
@@ -107,48 +108,16 @@ export function exampleStep(id: string, type: string, example?: string): string 
   return `- id: ${id}\n  type: ${type}\n` + (example ? "  with:\n" + example.replace(/\n$/, "").replace(/^/gm, "    ") + "\n" : "");
 }
 
-let version: Promise<string> | null = null;
-const pluginVersions = new Map<string, Promise<string>>();
-
 /** The version of Runnel for "Built-in · <version>"; empty until loaded. */
 export function useVersion(): string {
-  const [v, setV] = useState("");
-  useEffect(() => {
-    let live = true;
-    version ??= fetchVersion().then((x) => x.version);
-    version.then(
-      (x) => live && setV(x),
-      () => (version = null),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-  return v;
+  return useLoad("", fetchVersion, { on: ["server"], keep: { overErrors: true } }).data?.version ?? "";
 }
+
+// A plugin may change (reload, S52): the catalog is loaded again, and so are the versions.
+const plugins = shared(fetchPlugins, "catalog");
 
 /** The version of a plugin for its badge; empty until loaded or without plugin. */
 export function usePluginVersion(name?: string): string {
-  const [v, setV] = useState("");
-  // A plugin may change (reload, S52): its catalog is loaded again, and so is its version.
-  const catalog = useCatalogVersion();
-  useEffect(() => {
-    setV("");
-    if (!name) return;
-    let live = true;
-    const key = `${name}@${catalog}`;
-    let p = pluginVersions.get(key);
-    if (!p) {
-      p = fetchPlugins().then((i) => i.plugins.find((x) => x.name === name)?.version ?? "");
-      pluginVersions.set(key, p);
-    }
-    p.then(
-      (x) => live && setV(x),
-      () => pluginVersions.delete(key),
-    );
-    return () => {
-      live = false;
-    };
-  }, [name, catalog]);
-  return v;
+  const load = async () => (await plugins()).plugins.find((x) => x.name === name)?.version ?? "";
+  return useLoad(name ?? null, load, { on: ["catalog"] }).data ?? "";
 }

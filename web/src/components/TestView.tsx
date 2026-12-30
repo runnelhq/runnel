@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { tileColor, useCatalog } from "../catalog";
+import { useLoad } from "../load";
 import { fieldType, statusLook, valueText, type TestDiff, type TestRecords, type TestResult, type TestRow, type TestSetup } from "../tests";
 import { graphOf, validate, type Problem, type Workflow } from "../workflow";
 import { CodeView } from "./CodeView";
@@ -76,21 +77,7 @@ export function TestView(props: {
 }
 
 /** The target as a graph: the path of a workflow, the types of the transforms of a pipeline. */
-function useTargetGraph(path: string | undefined): Workflow | undefined {
-  const [graph, setGraph] = useState<{ path: string; graph: Workflow | undefined } | null>(null);
-  useEffect(() => {
-    if (!path) return;
-    let live = true;
-    validate(path).then(
-      (v) => live && setGraph({ path, graph: graphOf(v) }),
-      () => live && setGraph({ path, graph: undefined }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [path]);
-  return graph && graph.path === path ? graph.graph : undefined;
-}
+const useTargetGraph = (path: string | undefined): Workflow | undefined => useLoad(path || null, async () => graphOf(await validate(path!))).data ?? undefined;
 
 function Running() {
   return (

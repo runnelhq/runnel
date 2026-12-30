@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { ProjectInfo } from "../../api";
 import { deriveLinks, fetchLinks, type LinkResults } from "../../links";
+import { useLoad } from "../../load";
 import { mappingRunDetail } from "../../mapping";
 import { loadRunSettings, StartError, structureSignature, type MappingOf, type RunSettings, type RunView } from "../../run";
 import { useRun } from "../../useRun";
@@ -23,7 +24,6 @@ export type FileRun = ReturnType<typeof useFileRun>;
  */
 export function useFileRun(opts: {
   path: string;
-  epoch: number;
   active: boolean;
   graph: Workflow | undefined;
   graphKind: GraphKind | null;
@@ -40,7 +40,7 @@ export function useFileRun(opts: {
   setEditError: Setter<string | null>;
   endPreview: () => void;
 }) {
-  const { path, epoch, active, graph, graphKind, project, schemas, usesState, selection, setSelection, showRun, onRun, docRef, settle, setBottomTab, setEditError, endPreview } = opts;
+  const { path, active, graph, graphKind, project, schemas, usesState, selection, setSelection, showRun, onRun, docRef, settle, setBottomTab, setEditError, endPreview } = opts;
   // Running (mockup E8): Run uses the remembered values; the dialog opens on the first run of a
   // workflow with parameters or several environments, or via the arrow. Unsaved changes are asked about.
   const { run, start: startRun, cancel, show: showHistoryRun, hide: hideRun } = useRun(path, active);
@@ -106,22 +106,15 @@ export function useFileRun(opts: {
 
   // The data of each step (mockup E23): which steps have data once a run of a workflow has ended,
   // and the step shown in the tab "Data" – the one selected, else the last selected, else the first failed.
-  const [stepsOfRun, setSteps] = useState<StepsState | null>(null);
   const [dataStep, setDataStep] = useState<string | null>(null);
   const runId = run?.id;
   const runEnded = !!run && run.status !== "running";
-  useEffect(() => {
-    if (graphKind !== "workflow" || !runId || !runEnded) return setSteps(null);
-    let live = true;
-    // The results of the links come with the data (E23d): no event of their own, fetched once the run has ended.
-    Promise.all([fetchSteps(runId), fetchLinks(runId).catch(() => null)]).then(
-      ([s, links]) => live && setSteps({ runId, steps: s, links }),
-      () => live && setSteps({ runId, steps: null, links: null }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [graphKind, runId, runEnded, epoch]);
+  // The results of the links come with the data (E23d): no event of their own, fetched once the run has ended.
+  const loadSteps = async (): Promise<StepsState> => {
+    const [steps, links] = await Promise.all([fetchSteps(runId!), fetchLinks(runId!).catch(() => null)]).catch(() => [null, null]);
+    return { runId: runId!, steps, links };
+  };
+  const stepsOfRun = useLoad(graphKind === "workflow" && runId && runEnded ? runId : null, loadSteps, { on: ["server"] }).data;
   useEffect(() => {
     if (selection.actions.length === 1) setDataStep(selection.actions[0]);
   }, [selection]);

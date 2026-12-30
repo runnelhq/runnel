@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLoad } from "../load";
 import { formatDuration, type RunView } from "../run";
 import { dayLabel, fetchRuns, timeOf } from "../runs";
 import { RunStatusLabel, TriggerChip } from "./RunsView";
@@ -28,24 +28,13 @@ export function RunInfoBar(props: {
   onHide: () => void;
 }) {
   const { run, path } = props;
-  const [near, setNear] = useState<{ older?: string; newer?: string }>({});
-  const ended = run.status !== "running";
-  useEffect(() => {
-    let live = true;
-    setNear({});
-    void (async () => {
-      try {
-        const [first, older] = await Promise.all([fetchRuns({ path }), fetchRuns({ path }, run.id, 1)]);
-        const i = first.findIndex((r) => r.id === run.id);
-        if (live) setNear({ older: older[0]?.id, newer: i > 0 ? first[i - 1].id : undefined });
-      } catch {
-        // without the list the arrows stay off
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, [path, run.id, ended]);
+  // Without the list the arrows stay off.
+  const loadNear = async () => {
+    const [first, older] = await Promise.all([fetchRuns({ path }), fetchRuns({ path }, run.id, 1)]);
+    const i = first.findIndex((r) => r.id === run.id);
+    return { older: older[0]?.id, newer: i > 0 ? first[i - 1].id : undefined };
+  };
+  const near = useLoad(`${path}|${run.id}|${run.status !== "running"}`, loadNear).data;
 
   const started = new Date(run.started).toISOString();
   const params = Object.entries(run.history?.params ?? {});
@@ -78,8 +67,8 @@ export function RunInfoBar(props: {
           </>
         )}
         <span className="flex-1" />
-        {arrow("Older run", near.older, "M15 6l-6 6 6 6")}
-        {arrow("Newer run", near.newer, "M9 6l6 6-6 6")}
+        {arrow("Older run", near?.older, "M15 6l-6 6 6 6")}
+        {arrow("Newer run", near?.newer, "M9 6l6 6-6 6")}
         <IconButton framed label="All runs of this file" onClick={props.onRunsOf}>
           <HistoryIcon width={14} height={14} />
         </IconButton>

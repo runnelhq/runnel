@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLoad, useReloads } from "../load";
 import { formatDuration } from "../run";
 import type { RunStatus } from "../runtypes";
 import type { TriggerInfo } from "../forms";
@@ -27,13 +28,12 @@ import { Fold } from "./ui/Fold";
  * The list of runs of the project (mockup S26d, states "list", "filter" and "empty"): runs of
  * the editor, of triggers and of runnel run from the run history, newest first and grouped by
  * day, with filters for status, file and trigger. Running runs and new ones appear without
- * reloading (tick changes on run.started and run.finished events). The panel on the right shows the
+ * reloading (run.started and run.finished events). The panel on the right shows the
  * selected run.
  */
 export function RunsView(props: {
   active: boolean;
   /** Changes when a run starts or ends. */
-  tick: number;
   /** Workflows and pipelines of the project for the file filter. */
   files: string[];
   triggers: TriggerInfo[];
@@ -66,11 +66,12 @@ export function RunsView(props: {
   runsRef.current = runs;
   const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [detail, setDetail] = useState<RunDetail | null>(null);
-  const { onSummary, active, tick } = props;
+  const { onSummary, active } = props;
+  const changes = useReloads("server", "runs");
 
   // Counts the first pages: an older page asked for before belongs to another list.
   const listGen = useRef(0);
+  // Not with useLoad: older pages are added to the list.
   // The first page, again when the filter changes or a run starts or ends; then the older runs loaded before stay.
   const listFilter = useRef<RunFilter | null>(null);
   useEffect(() => {
@@ -91,21 +92,11 @@ export function RunsView(props: {
     return () => {
       live = false;
     };
-  }, [filter, tick]);
+  }, [filter, changes]);
 
   const selectedRun = runs?.find((r) => r.id === selected);
   const selectedStatus = selectedRun?.status;
-  useEffect(() => {
-    if (!selected) return setDetail(null);
-    let live = true;
-    fetchRun(selected).then(
-      (d) => live && setDetail(d),
-      () => live && setDetail(null),
-    );
-    return () => {
-      live = false;
-    };
-  }, [selected, selectedStatus]);
+  const detail = useLoad(selected && `${selected}|${selectedStatus}`, () => fetchRun(selected!), { keep: { overKeys: true } }).data;
 
   useEffect(() => {
     if (!active || !runs) return;
@@ -250,7 +241,6 @@ export function RunsView(props: {
               onOpenFile={props.onOpenFile}
               onOpenRun={() => props.onOpenRun(detail.path, detail.id)}
               onSelectRun={setSelected}
-              tick={tick}
             />
           ) : (
             <p className="m-4 text-xs text-muted-foreground">Select a run to see its details.</p>
@@ -344,11 +334,11 @@ function Keep(props: { keepDays?: number; maxRuns?: number; onOpenFile: (path: s
 }
 
 /** The selected run (GET /runs/{id}): error, where it came from, its parameters, the status of each action and its log. */
-function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (path: string) => void; onOpenRun: () => void; onSelectRun: (id: string) => void; tick: number }) {
+function Details(props: { run: RunDetail; triggers: TriggerInfo[]; onOpenFile: (path: string) => void; onOpenRun: () => void; onSelectRun: (id: string) => void }) {
   const r = props.run;
   const [log, setLog] = useState(false);
   const [actions, setActions] = useState(true);
-  const related = useRelatedRuns(r, props.tick);
+  const related = useRelatedRuns(r);
   const failed = r.actions.filter((a) => a.status === "failed").length;
   const trigger = r.trigger && props.triggers.find((t) => `${t.type}:${t.name}` === r.trigger);
   const params = Object.entries(r.params ?? {});
@@ -495,18 +485,16 @@ interface Relation {
 const startedRuns = 20;
 
 /**
- * The runs linked to a run, again when runs start (tick), since those it started start after it
+ * The runs linked to a run, again when runs start, since those it started start after it
  * has ended: its parent, for a run of the error workflow the failed run it reports ("for run …",
  * ADR 0027, S72b), for a run of an after trigger the run whose end started it ("after run …",
  * S74d); then the runs it started: the run of the error workflow that reports it ("reported by …")
  * and those of after triggers ("started … (trigger)").
  */
-function useRelatedRuns(r: RunDetail, tick: number): Relation[] {
-  const [related, setRelated] = useState<Relation[]>([]);
+function useRelatedRuns(r: RunDetail): Relation[] {
   const { id, parent, status, trigger } = r;
   const parentKind: RelationKind | null = !parent ? null : trigger === errorTrigger ? "for" : trigger?.startsWith("after:") ? "after" : null;
-  useEffect(() => {
-    let live = true;
+  const load = async () => {
     const up: Promise<Relation[]> = parentKind
       ? fetchRun(parent!).then(
           (p) => [{ kind: parentKind, id: parent!, run: p }],
@@ -524,12 +512,10 @@ function useRelatedRuns(r: RunDetail, tick: number): Relation[] {
             () => [],
           );
     // The error workflow first, then the after triggers.
-    void Promise.all([up, down]).then(([a, b]) => live && setRelated([...a, ...b.filter((x) => x.kind === "reported"), ...b.filter((x) => x.kind === "started")]));
-    return () => {
-      live = false;
-    };
-  }, [id, parent, status, parentKind, tick]);
-  return related;
+    const [a, b] = await Promise.all([up, down]);
+    return [...a, ...b.filter((x) => x.kind === "reported"), ...b.filter((x) => x.kind === "started")];
+  };
+  return useLoad(`${id}|${status}`, load, { on: ["server", "runs"], keep: { overKeys: true } }).data ?? [];
 }
 
 /** Statuses of an action that ran; the server leaves out a duration of 0. */

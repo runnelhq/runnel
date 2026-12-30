@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { type Schema } from "../../catalog";
+import { useLoad } from "../../load";
 import { graphOf, validate, type Action, type KeyValue, type Problem } from "../../workflow";
 import type { ExprContext } from "../../expressions";
 import { blocksOf, useProjectFiles } from "../../files";
@@ -226,25 +227,14 @@ export function useDeclaredParameters(action: Action): string | undefined {
   const files = useProjectFiles();
   const name = typeof target === "string" && !target.includes("${") && !target.includes("{{") ? target : null;
   const path = kind && name ? (blocksOf(files, kind).find((b) => b.name === name)?.path ?? null) : null;
-  const [declared, setDeclared] = useState<{ path: string; text: string } | null>(null);
-  useEffect(() => {
-    if (!path) return;
-    let cancelled = false;
-    validate(path).then(
-      (v) => {
-        const g = graphOf(v);
-        if (cancelled || !g) return;
-        const params = (g.parameters ?? []).map((p) => (p.required ? `${p.name} (required)` : p.name));
-        const file = path.slice(path.lastIndexOf("/") + 1);
-        setDeclared({ path, text: params.length > 0 ? `Declared by ${file}: ${params.join(", ")}` : `${file} declares no parameters` });
-      },
-      () => undefined,
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [path]);
-  return declared && declared.path === path ? declared.text : undefined;
+  const load = async () => {
+    const g = graphOf(await validate(path!));
+    if (!g) return null;
+    const params = (g.parameters ?? []).map((p) => (p.required ? `${p.name} (required)` : p.name));
+    const file = path!.slice(path!.lastIndexOf("/") + 1);
+    return params.length > 0 ? `Declared by ${file}: ${params.join(", ")}` : `${file} declares no parameters`;
+  };
+  return useLoad(path, load).data ?? undefined;
 }
 
 /**

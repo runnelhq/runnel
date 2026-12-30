@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import type { FieldValue } from "./components/properties/types";
+import { useLoad } from "./load";
 import { APIError, request } from "./request";
 
 /**
@@ -69,21 +70,8 @@ export const editForm = (path: string, content: string, set?: FieldChange) => re
 
 /** useForm reads the form of a file from its text, again after every change (also undo or the YAML view); null: not readable. */
 export function useForm(path: string, text: string): FormResult | null | undefined {
-  const [data, setData] = useState<FormResult | null | undefined>(undefined);
-  useEffect(() => {
-    let live = true;
-    const t = setTimeout(() => {
-      editForm(path, text).then(
-        (r) => live && setData(r),
-        () => live && setData(null),
-      );
-    }, 150);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [path, text]);
-  return data;
+  const { data, done } = useLoad(`${path}\n${text}`, () => editForm(path, text), { keep: { overKeys: true }, delay: 150 });
+  return done ? data : undefined;
 }
 
 /** A trigger as GET /triggers lists it, with its next and last time on the server. */
@@ -111,17 +99,9 @@ export interface TriggersInfo {
   off?: boolean;
 }
 
-/** useTriggers loads the triggers of the server (S37), again whenever key changes; null while loading or on an error. */
-export function useTriggers(key?: unknown): TriggersInfo | null {
-  const [info, setInfo] = useState<TriggersInfo | null>(null);
-  useEffect(() => {
-    let live = true;
-    request<TriggersInfo>("/triggers").then((v) => live && setInfo(v), () => live && setInfo(null));
-    return () => {
-      live = false;
-    };
-  }, [key]);
-  return info;
+/** useTriggers loads the triggers of the server (S37); null while loading or on an error. */
+export function useTriggers(): TriggersInfo | null {
+  return useLoad("", () => request<TriggersInfo>("/triggers"), { on: ["server", "tree", "saved"] }).data;
 }
 
 /** Run of a trigger (E20a, E48): starts the target of the saved trigger with its environment and parameters. */

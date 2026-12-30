@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
+import { useLoad } from "../../load";
 import type { RunView } from "../../run";
 import { callParam, fetchStep, type CallRef, type StepData } from "../../stepdata";
 import type { StepsState } from "../DataPanel";
@@ -26,20 +27,6 @@ export function useStepData(run: RunView | null, steps: StepsState | null, actio
 
 /** Loads the data of an execution or entry of a step; the last one stays while the next loads. */
 function useStep(runId: string | null, action: string | null, run?: number, entry?: number, chain?: CallRef[]): StepData | null {
-  const [data, setData] = useState<StepData | null>(null);
-  // The chain as text: a new array with the same calls loads nothing again.
-  const call = callParam(chain ?? []);
-  const calls = useEffectEvent(() => chain);
-  useEffect(() => {
-    if (!runId || !action) return setData(null);
-    let live = true;
-    fetchStep(runId, action, run, entry, calls()).then(
-      (d) => live && setData(d),
-      () => live && setData(null),
-    );
-    return () => {
-      live = false;
-    };
-  }, [runId, action, run, entry, call]);
-  return data;
+  const key = runId && action && [runId, action, run, entry, callParam(chain ?? [])].join("|");
+  return useLoad(key, () => fetchStep(runId!, action!, run, entry, chain), { keep: { overKeys: true } }).data;
 }

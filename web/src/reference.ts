@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
 import type { Schema } from "./catalog";
 import { blockKindOf, blockName, fetchFile } from "./files";
+import { reload, shared, useLoad } from "./load";
 import { request, send } from "./request";
 import type { Problem } from "./workflow";
 
@@ -13,26 +13,15 @@ import type { Problem } from "./workflow";
 /** File kinds with a reference: their schemas come from GET /schemas/{kind}. */
 export type ReferenceKind = "project" | "environment" | "trigger" | "connection" | "test";
 
-const schemas = new Map<ReferenceKind, Promise<Schema>>();
+const schemas = new Map<ReferenceKind, () => Promise<Schema>>();
 
 /** useSchema loads the schema of a file kind once per page (null: none). */
 export function useSchema(kind: ReferenceKind | null): Schema | null {
-  const [schema, setSchema] = useState<Schema | null>(null);
-  useEffect(() => {
-    if (!kind) return setSchema(null);
-    let p = schemas.get(kind);
-    if (!p) {
-      p = request<Schema>(`/schemas/${kind}`);
-      p.catch(() => schemas.delete(kind));
-      schemas.set(kind, p);
-    }
-    let live = true;
-    p.then((s) => live && setSchema(s), () => live && setSchema(null));
-    return () => {
-      live = false;
-    };
-  }, [kind]);
-  return schema;
+  return useLoad(kind, () => {
+    let schema = schemas.get(kind!);
+    if (!schema) schemas.set(kind!, (schema = shared(() => request<Schema>(`/schemas/${kind}`))));
+    return schema();
+  }).data;
 }
 
 /** A connection of the project as GET /connections returns it. */
@@ -42,17 +31,9 @@ export interface ConnectionInfo {
   file: string;
 }
 
-/** useConnections loads the connections of the project (null while loading or on an error), again whenever key changes. */
-export function useConnections(key?: unknown): ConnectionInfo[] | null {
-  const [list, setList] = useState<ConnectionInfo[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    request<{ connections: ConnectionInfo[] }>("/connections").then((v) => live && setList(v.connections), () => live && setList(null));
-    return () => {
-      live = false;
-    };
-  }, [key]);
-  return list;
+/** useConnections loads the connections of the project; null while loading or on an error. */
+export function useConnections(): ConnectionInfo[] | null {
+  return useLoad("", async () => (await request<{ connections: ConnectionInfo[] }>("/connections")).connections, { on: ["server", "tree"] }).data;
 }
 
 /** A secret of the project as GET /secrets returns it (S39c1, S39g1): never a value. */
@@ -82,32 +63,13 @@ export interface SecretsInfo {
   local?: { store: "user" | "service"; readOnly?: string; error?: string; unused: { name: string; updated: string }[] };
 }
 
-// Set and delete change the states everywhere: every useSecrets loads again.
-let secretsTick = 0;
-const secretsListeners = new Set<(tick: number) => void>();
 
-/** reloadSecrets makes every useSecrets load again, e.g. after setting a value or "Check again". */
-export function reloadSecrets() {
-  secretsTick++;
-  secretsListeners.forEach((l) => l(secretsTick));
-}
-
-/** useSecrets loads the secrets of the project and their state per environment, again whenever key changes or after reloadSecrets. */
-export function useSecrets(key?: unknown): SecretsInfo | null {
-  const [info, setInfo] = useState<SecretsInfo | null>(null);
-  const [tick, setTick] = useState(secretsTick);
-  useEffect(() => {
-    secretsListeners.add(setTick);
-    return () => void secretsListeners.delete(setTick);
-  }, []);
-  useEffect(() => {
-    let live = true;
-    request<SecretsInfo>("/secrets").then((v) => live && setInfo(v), () => live && setInfo(null));
-    return () => {
-      live = false;
-    };
-  }, [key, tick]);
-  return info;
+/**
+ * useSecrets loads the secrets of the project and their state per environment; again also when key changes, e.g. to
+ * another secret. null: not needed.
+ */
+export function useSecrets(key: string | null = ""): SecretsInfo | null {
+  return useLoad(key, () => request<SecretsInfo>("/secrets"), { on: ["server", "tree", "saved", "secrets"], keep: { overKeys: true } }).data;
 }
 
 /**
@@ -119,7 +81,7 @@ export async function changeSecret(name: string, value: string | null, where: { 
   if (where.store) body.store = where.store;
   else if (where.environment) body.environment = where.environment;
   await send(`/secrets/${encodeURIComponent(name)}`, value === null ? { method: "DELETE" } : { method: "PUT", json: body });
-  reloadSecrets();
+  reload("secrets");
 }
 
 /** Missing values: secret and environment pairs where a used secret is not set (the ⚠ count of project.yaml, mockup S39f). */
@@ -158,6 +120,8 @@ export function secretProblems(info: SecretsInfo | null, targets: Map<string, st
   return out;
 }
 
+const noTargets = new Map<string, string>();
+
 /**
  * What the triggers that use a secret without a value start ("workflow:<name>" or
  * "pipeline:<name>", by their file), read from their files: the server does not load a
@@ -173,21 +137,17 @@ export function useTriggerTargets(info: SecretsInfo | null): Map<string, string>
     ),
   ].sort();
   const key = files.join("\n");
-  const [targets, setTargets] = useState<Map<string, string>>(new Map());
-  useEffect(() => {
-    let live = true;
-    void Promise.all(
-      key.split("\n").filter(Boolean).map(async (file) => {
-        const text = await fetchFile(file).then((f) => f.text, () => "");
-        const m = /^(workflow|pipeline):\s*["']?([a-z][a-z0-9-]*)/m.exec(text);
-        return [file, m ? `${m[1]}:${m[2]}` : ""] as const;
-      }),
-    ).then((pairs) => live && setTargets(new Map(pairs)));
-    return () => {
-      live = false;
-    };
-  }, [key, info]);
-  return targets;
+  const load = async () =>
+    new Map(
+      await Promise.all(
+        key.split("\n").filter(Boolean).map(async (file) => {
+          const text = await fetchFile(file).then((f) => f.text, () => "");
+          const m = /^(workflow|pipeline):\s*["']?([a-z][a-z0-9-]*)/m.exec(text);
+          return [file, m ? `${m[1]}:${m[2]}` : ""] as const;
+        }),
+      ),
+    );
+  return useLoad(key, load, { on: ["server", "tree", "saved", "secrets"], keep: { overKeys: true } }).data ?? noTargets;
 }
 
 // "Set secret…" in the problems of a file (E32c2) asks the editor, which holds the dialog.
@@ -247,17 +207,9 @@ export interface VariablesInfo {
   truncated?: boolean;
 }
 
-/** useVariables loads the variables of the project, again whenever key changes. */
-export function useVariables(key: unknown): VariablesInfo | null {
-  const [info, setInfo] = useState<VariablesInfo | null>(null);
-  useEffect(() => {
-    let live = true;
-    request<VariablesInfo>("/variables").then((v) => live && setInfo(v), () => live && setInfo(null));
-    return () => {
-      live = false;
-    };
-  }, [key]);
-  return info;
+/** useVariables loads the variables of the project; again also when key changes, e.g. to another text of a field. */
+export function useVariables(key = ""): VariablesInfo | null {
+  return useLoad(key, () => request<VariablesInfo>("/variables"), { on: ["server", "tree", "saved"], keep: { overKeys: true } }).data;
 }
 
 /** Whether a variable is used without being set for an environment (warning ⚠). */

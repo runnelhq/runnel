@@ -25,8 +25,6 @@ type RunsProps = ComponentProps<typeof RunsTab>;
 export function TabContents(props: {
   tabs: string[];
   active: string;
-  epoch: number;
-  runsKey: number;
   runFiles: string[];
   triggers: RunsProps["triggers"];
   project: ProjectInfo | null;
@@ -53,12 +51,11 @@ export function TabContents(props: {
   onRun: FileProps["onRun"];
   onPalette: FileProps["onPalette"];
   onReference: (target: ReferenceTarget | null) => void;
-  onReloadExplorer: () => void;
   onDirty: FileProps["onDirty"];
   onRegister: FileProps["onRegister"];
   onView: FileProps["onView"];
 }) {
-  const { tabs, active, epoch, runsKey, runFiles, triggers, project, files, views, reloads, request, showRun, showCall, runsRequest, variables, secretsMissing, secretProblemsOf, onDirty, onRegister, onView } = props;
+  const { tabs, active, runFiles, triggers, project, files, views, reloads, request, showRun, showCall, runsRequest, variables, secretsMissing, secretProblemsOf, onDirty, onRegister, onView } = props;
   const onRuns = active === runsTab;
   return (
     <>
@@ -67,7 +64,6 @@ export function TabContents(props: {
           <ErrorBoundary fallback={(error, retry) => <PanelError error={error} onRetry={retry} />}>
             <RunsTab
               active={onRuns}
-              tick={runsKey}
               files={runFiles}
               triggers={triggers}
               keepDays={project?.history?.keepDays}
@@ -92,12 +88,10 @@ export function TabContents(props: {
               path={path}
               projectDir={project?.dir ?? null}
               active={path === active}
-              epoch={epoch}
               onSummary={props.onSummary}
               onRun={props.onRun}
               onPalette={props.onPalette}
               onReference={props.onReference}
-              onReloadExplorer={props.onReloadExplorer}
             />
           ) : (
             <FileView
@@ -106,7 +100,6 @@ export function TabContents(props: {
               projectDir={project?.dir ?? null}
               project={project}
               onRun={props.onRun}
-              epoch={epoch}
               onSummary={props.onSummary}
               onPalette={props.onPalette}
               onReference={props.onReference}
@@ -115,7 +108,6 @@ export function TabContents(props: {
               onDirty={onDirty}
               onRegister={onRegister}
               secretProblems={secretProblemsOf.get(path)}
-              onReloadExplorer={props.onReloadExplorer}
               files={files}
               onOpenFile={props.onOpen}
               showRun={showRun?.path === path ? showRun : null}

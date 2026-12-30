@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
 import { outcomeText, reasonText, type LinkOutcome } from "../../links";
 import { blockName } from "../../files";
+import { useLoad } from "../../load";
 import { fetchStep } from "../../stepdata";
 import { formatDuration } from "../../run";
 import type { Counts } from "../../runtypes";
@@ -69,19 +69,8 @@ const statusLook: Record<string, [string, string]> = {
 function useStartedBy(props: PropertiesProps & { id: string }, incoming: LinkOutcome[]) {
   const status = props.run?.actions[props.id]?.status;
   const ask = !props.links?.derived && incoming.length > 1 && (status === "succeeded" || status === "failed") ? props.run!.id : null;
-  const [startedBy, setStartedBy] = useState<{ key: string; index?: number } | null>(null);
-  useEffect(() => {
-    if (!ask) return;
-    let live = true;
-    fetchStep(ask, props.id).then(
-      (d) => live && setStartedBy({ key: ask + props.id, index: d.startedBy }),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [ask, props.id]);
-  return startedBy?.key === ask + props.id && startedBy.index !== undefined ? props.links?.links.get(startedBy.index) : undefined;
+  const index = useLoad(ask && `${ask}|${props.id}`, () => fetchStep(ask!, props.id)).data?.startedBy;
+  return index !== undefined ? props.links?.links.get(index) : undefined;
 }
 
 /** Result of the action in the current or last run, with a jump to its lines in the log (mockup E8). */

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { createFile, fetchFile, isTest, useProjectFiles } from "../files";
+import { reload, useLoad } from "../load";
 import { diffText, runTests, testTarget, testTemplate, useTestResults, type TestResult } from "../tests";
 import { Dialog } from "./Dialog";
 import { FlaskIcon, PipelineIcon, PlayIcon, PlusIcon, WorkflowIcon } from "./Icons";
@@ -18,28 +19,22 @@ type Target = { kind: "pipeline" | "workflow"; name: string };
 const clock = (t: number) => new Date(t).toLocaleTimeString("en-GB");
 const fileName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
+const noTargets = new Map<string, Target | null>();
+
 /** What each test file runs, read from the files (again each time the list changes). */
 function useTargets(paths: string[]): Map<string, Target | null> {
-  const [targets, setTargets] = useState(() => new Map<string, Target | null>());
-  const key = paths.join("\n");
-  useEffect(() => {
-    let live = true;
-    Promise.all(
-      key
-        .split("\n")
-        .filter(Boolean)
-        .map((p) =>
+  const load = async () =>
+    new Map(
+      await Promise.all(
+        paths.map((p) =>
           fetchFile(p).then(
             (f) => [p, testTarget(f.text)] as const,
             () => [p, null] as const,
           ),
         ),
-    ).then((list) => live && setTargets(new Map(list)));
-    return () => {
-      live = false;
-    };
-  }, [key]);
-  return targets;
+      ),
+    );
+  return useLoad(paths.join("\n"), load, { keep: { overKeys: true } }).data ?? noTargets;
 }
 
 /** The first difference of a result in a line, the description of a test that passed. */
@@ -55,7 +50,7 @@ function firstLine(r: TestResult): { text: string; more: number; muted: boolean 
  * tests of the project or of the open file with their last result in this session; "Run all"
  * runs the shown ones one after the other.
  */
-export function TestsPanel(props: { target: Target | null; onOpenFile: (path: string) => void; onReloadExplorer: () => void }) {
+export function TestsPanel(props: { target: Target | null; onOpenFile: (path: string) => void }) {
   const files = useProjectFiles();
   const all = useMemo(() => files.filter(isTest).sort(), [files]);
   const targets = useTargets(all);
@@ -149,7 +144,7 @@ export function TestsPanel(props: { target: Target | null; onOpenFile: (path: st
           onCancel={() => setCreating(false)}
           onCreated={(p) => {
             setCreating(false);
-            props.onReloadExplorer();
+            reload("tree");
             props.onOpenFile(p);
           }}
         />

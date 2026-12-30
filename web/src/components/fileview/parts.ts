@@ -31,12 +31,10 @@ export interface FileViewProps {
   project: ProjectInfo | null;
   /** The run of this file to show in the status bar (only called while the tab is active). */
   onRun: (run: RunView | null) => void;
-  epoch: number;
   onSummary: (summary: string | null) => void;
   onPalette: (target: PaletteTarget | null) => void;
   onDirty: (path: string, dirty: boolean) => void;
   onRegister: (path: string, handle: FileHandle | null) => void;
-  onReloadExplorer: () => void;
   /** Secrets without a value that a run of this file needs (E32c2), for the tab "Problems". */
   secretProblems?: Problem[];
   /** Files of the project (paths), for the links of a document (E17). */

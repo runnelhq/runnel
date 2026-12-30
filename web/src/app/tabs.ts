@@ -1,4 +1,5 @@
 import { blockName, kindOf, type Entry } from "../files";
+import { type Source } from "../load";
 import { missingIn, type VariablesInfo } from "../reference";
 
 /** The tab that becomes active when the tabs in gone close: the next one that stays open, else the one before. */
@@ -9,18 +10,19 @@ export function nextActive(tabs: string[], gone: Set<string>, active: string | n
 }
 
 /**
- * What to load again for the rest of the editor when a file has no unsaved changes any more:
- * the project with its variables, only the variables, the tree (it brings the project along;
- * the explorer shows the type of connections and the state of plugins) and the
- * catalog (the palette shows the head of composite actions). changed: the file had unsaved
- * changes before; a file only opened needs neither tree nor catalog. The server reads triggers again
- * only at intervals, so the tree would not show a new type yet.
+ * What to load again for the rest of the editor when a file has no unsaved changes any more: the project for its
+ * environments, the tree (the explorer shows the type of connections and the state of plugins) and the catalog (the
+ * palette shows the head of composite actions). changed: the file had unsaved changes before; a file only opened
+ * needs neither tree nor catalog. The server reads triggers again only at intervals, so the tree would not show a
+ * new type yet.
  */
-export function reloadAfterSave(path: string, changed: boolean): { project: boolean; tree: boolean; vars: boolean; catalog: boolean } {
+export function reloadAfterSave(path: string, changed: boolean): Source[] {
   const kind = kindOf(path);
-  const project = kind === "project" || kind === "environment";
-  const tree = changed && (kind === "connection" || kind === "plugin" || kind === "action");
-  return { project, tree, vars: !project && !tree, catalog: changed && kind === "action" };
+  const sources: Source[] = ["saved"];
+  if (kind === "project" || kind === "environment") sources.push("project");
+  if (changed && (kind === "connection" || kind === "plugin" || kind === "action")) sources.push("tree");
+  if (changed && kind === "action") sources.push("catalog");
+  return sources;
 }
 
 /** The paths of all files of the tree. */

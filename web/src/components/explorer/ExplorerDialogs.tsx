@@ -8,16 +8,16 @@ import { TemplatesDialog } from "../templates/TemplatesDialog";
 import { MoveDialog, ReferencesDialog } from "./MoveDialogs";
 import type { Drag } from "./tree";
 import type { useFileActions } from "./useFileActions";
+import { reload } from "../../load";
 
 /** The dialogs of the explorer (new connection, template, trigger; move, references, delete) and the hint while dragging. */
 export function ExplorerDialogs(props: {
   actions: ReturnType<typeof useFileActions>;
   drag: Drag | null;
   all: Entry[];
-  onReload: () => void;
   changes?: ExplorerChanges;
 }) {
-  const { drag, all, onReload, changes } = props;
+  const { drag, all, changes } = props;
   const { newConnection, setNewConnection, newTrigger, setNewTrigger, fromTemplate, setFromTemplate, createdTemplate, exists, sameName } = props.actions;
   const { moveTo, setMoveTo, startMove, moving, setMoving, move, deleting, setDeleting, confirmDelete } = props.actions;
   return (
@@ -35,7 +35,7 @@ export function ExplorerDialogs(props: {
               return err instanceof Error ? err.message : String(err);
             }
             setNewConnection(null);
-            onReload();
+            reload("tree");
             changes.onCreated(path);
             return null;
           }}
@@ -56,7 +56,7 @@ export function ExplorerDialogs(props: {
               return err instanceof Error ? err.message : String(err);
             }
             setNewTrigger(null);
-            onReload();
+            reload("tree");
             changes.onCreated(path);
             return null;
           }}
@@ -79,7 +79,6 @@ export function ExplorerDialogs(props: {
           folders={all.filter((e) => e.type === "dir").map((e) => e.path)}
           exists={exists}
           onCancel={() => setMoveTo(null)}
-          onReload={onReload}
           onMove={(dir) => {
             const entry = moveTo;
             setMoveTo(null);

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { blockFile } from "../files";
 import { fetchVersion } from "../api";
-import { changeSecret, openFile, openSecretsOverview, reloadSecrets, useSecrets, type SecretInfo, type SecretState, type SecretsInfo } from "../reference";
+import { reload, useLoad } from "../load";
+import { changeSecret, openFile, openSecretsOverview, useSecrets, type SecretInfo, type SecretState, type SecretsInfo } from "../reference";
 import { Dialog } from "./Dialog";
 import { ChevronIcon, ChevronUpIcon, KeyIcon, LockIcon, ReloadIcon, ServiceStoreIcon, TrashIcon } from "./Icons";
 import { Modal } from "./Modal";
@@ -30,7 +31,7 @@ export function SecretInput(props: { id: string; invalid: boolean; value: string
   const ref = refPattern.exec(value.trim());
   const togglePicker = () => {
     // A secret may have been added in another file since the form was opened.
-    if (!picking) reloadSecrets();
+    if (!picking) reload("secrets");
     setPicking(!picking);
   };
 
@@ -206,19 +207,9 @@ export function ago(iso: string | undefined): string {
   return "just now";
 }
 
-let serverOS: Promise<string | undefined> | undefined;
-
 /** The folder of the local store, for when it cannot be read (no path from the server, decision 2026-11-27). */
 function useStoreFolder(service: boolean): string {
-  const [os, setOS] = useState<string | undefined | null>(null);
-  useEffect(() => {
-    serverOS ??= fetchVersion().then((v) => v.os, () => undefined);
-    let live = true;
-    void serverOS.then((o) => live && setOS(o));
-    return () => {
-      live = false;
-    };
-  }, []);
+  const os = useLoad("", fetchVersion, { on: ["server"] }).data?.os;
   if (service) return "%ProgramData%\\runnel\\secrets";
   if (os === "windows") return "%LOCALAPPDATA%\\runnel\\secrets";
   if (os === "darwin") return "~/Library/Application Support/runnel/secrets";
@@ -299,7 +290,7 @@ export function advice(secret: SecretInfo, env: string, st: SecretState, info: S
             </>
           ),
           buttons: (
-            <Button small icon={<ReloadIcon width={12} height={12} />} onClick={reloadSecrets}>
+            <Button small icon={<ReloadIcon width={12} height={12} />} onClick={() => reload("secrets")}>
               Check again
             </Button>
           ),

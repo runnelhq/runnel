@@ -30,7 +30,6 @@ export function FileBottomPanel({
   onOpenCall,
   testTarget,
   onOpenFile,
-  onReloadExplorer,
   ...rest
 }: Omit<ComponentProps<typeof BottomPanel>, "preview" | "data" | "tests"> & {
   graphKind: GraphKind | null;
@@ -49,7 +48,6 @@ export function FileBottomPanel({
   /** The pipeline or workflow of the file, for the tab "Tests" (mockup E46a, state list); null: no tab. */
   testTarget: { kind: "pipeline" | "workflow"; name: string } | null;
   onOpenFile: (path: string) => void;
-  onReloadExplorer: () => void;
 }) {
   const failedTests = useFailedTests(testTarget?.kind ?? "", testTarget?.name ?? "");
   const graph = rest.workflow;
@@ -60,7 +58,7 @@ export function FileBottomPanel({
   return (
     <BottomPanel
       {...rest}
-      tests={testTarget ? { failed: failedTests, content: <TestsPanel target={testTarget} onOpenFile={onOpenFile} onReloadExplorer={onReloadExplorer} /> } : null}
+      tests={testTarget ? { failed: failedTests, content: <TestsPanel target={testTarget} onOpenFile={onOpenFile} /> } : null}
       preview={
         preview && graphKind === "pipeline"
           ? {
