@@ -52,6 +52,7 @@ Für Hops `Number` gibt es `float`, für `BigNumber` gibt es `decimal`, für `Ti
 | Calculator, Formula, String operations | `core.calculate` | Ausdrücke mit Funktionen wie `upper()`, `round()`, `concat()`, `replaceRegex()` |
 | Concat fields | `core.calculate` | `{{ concat(' ', record.vorname, record.nachname) }}` |
 | Replace in string | `core.calculate` | `replace()` bzw. `replaceRegex()` |
+| Regex evaluation | `core.calculate` | `` {{ matchRegex(record.datei, `^RE-(?P<nr>\d+)`)?.nr }} `` je Gruppe; nur prüfen mit dem Operator `matches` |
 | Select values | `core.select-fields`, `core.convert` | Auswählen, Ordnen, Umbenennen, Entfernen; Typen und Formate mit `core.convert` |
 | Filter rows | `core.filter` | Bedingung als Ausdruck; „Send false data to“ heißt `else: <id>`, ohne `else` fallen die übrigen Datensätze weg |
 | Switch / case | `core.switch` | |

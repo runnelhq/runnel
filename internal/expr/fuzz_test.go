@@ -21,6 +21,7 @@ func FuzzCompile(f *testing.F) {
 		"{{ reduce(1..40, [#acc, #acc], 1) }}", "{{ max(reduce(1..30, [#acc, #acc], [1])) }}", "{{ split(params.X, '') }}",
 		"{{ upper('\xff') + lower(params.X) }}", "{{ formatDate(now(), 'MMMMEEEE') }}", "{{ substr(params.X, -1, 2) + right('äb', 1) }}",
 		"{{ params.X matches params.X }}", "{{ keys(groupBy(1..9, # % 3)) }}", `{{ fromJSON('[1, {"a": [2]}]') }}`,
+		"{{ matchRegex(params.X, params.X)?.match }}", "{{ matchAllRegex(params.X, '(?P<a>.)|(b)') }}",
 		"{{ normalize(' ä  ß ') + padLeft('x', 3, 'äö') }}",
 	} {
 		f.Add(s)

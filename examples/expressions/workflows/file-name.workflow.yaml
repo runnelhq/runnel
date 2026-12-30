@@ -1,0 +1,45 @@
+# Parts of a text with a regular expression (S157). Run it with:
+#   runnel run -v examples/expressions/workflows/file-name.workflow.yaml
+#   runnel run -v --param FILE=letter.pdf examples/expressions/workflows/file-name.workflow.yaml
+# - matchRegex gives the first match with its named groups (?P<name>…); without a match it
+#   is nil, so ?. reads it and ?? gives the default.
+# - matchAllRegex gives all matches as a list, e.g. for map.
+# - Patterns with \ are written in backticks.
+kind: Workflow
+apiVersion: runnel/v1
+parameters:
+  - name: FILE
+    description: Name of an invoice file
+    default: RE-4711_20261230.pdf
+  - name: SUBJECT
+    default: Payment for RE-4711 and RE-4712
+outputs:
+  - name: NUMBER
+    value: "{{ results.parts.output.number }}"
+actions:
+  - id: start
+    type: core.start
+  - id: parts
+    type: core.set
+    with:
+      values:
+        - name: number
+          description: Invoice number from the file name
+          value: '{{ matchRegex(params.FILE, `^RE-(?P<nr>\d+)_`)?.nr ?? "unknown" }}'
+        - name: date
+          description: Date from the file name as dd.MM.yyyy
+          value: '{{ let d = matchRegex(params.FILE, `_(\d{8})\.`)?.groups?.[0]; d == nil ? "no date" : formatDate(parseDate(d, "yyyyMMdd"), "dd.MM.yyyy") }}'
+        - name: paid
+          description: All invoice numbers in the subject
+          value: '{{ join(map(matchAllRegex(params.SUBJECT, `RE-(\d+)`), .groups[0]), ", ") }}'
+  - id: report
+    type: core.log
+    with:
+      message: "Invoice {{ results.parts.output.number }} of {{ results.parts.output.date }}; paid: {{ results.parts.output.paid }}"
+links:
+  - { from: start, to: parts }
+  - { from: parts, to: report }
+layout:
+  start: { x: 40, y: 200 }
+  parts: { x: 280, y: 200 }
+  report: { x: 520, y: 200 }

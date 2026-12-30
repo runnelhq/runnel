@@ -28,6 +28,8 @@ functions / Text
   trim(text)                        string  Removes spaces at the start and end
   replace(text, old, new)           string  Replaces all occurrences
   replaceRegex(text, pattern, new)  string  Replaces every match of a regular expression (write patterns with \ in backticks, e.g. `\d+`); new may use groups as $1 or ${name}, $$ for a $
+  matchRegex(text, pattern)         map     The first match of a regular expression: match (the whole match), groups (list of the groups) and each named group (?P<name>…) by its name; nil without a match, so read it with ?.
+  matchAllRegex(text, pattern)      list    All matches of a regular expression, each as with matchRegex; empty without a match, at most 10000
   hasPrefix(text, prefix)           bool    Whether a text starts with another (also the operator startsWith)
   hasSuffix(text, suffix)           bool    Whether a text ends with another (also the operator endsWith)
   split(text, separator)            list    Splits text into a list

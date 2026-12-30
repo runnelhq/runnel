@@ -114,6 +114,8 @@ var textFunctions = concatOptions(
 
 	limited("concat", concat, new(func(string, ...any) string)),
 	limited("replaceRegex", replaceRegex, new(func(string, string, string) string)),
+	limited("matchRegex", matchRegex, new(func(string, string) map[string]any)),
+	limited("matchAllRegex", matchAllRegex, new(func(string, string) []any)),
 
 	// Paths (S64): / and \ both separate, as on Windows; nothing touches the disk.
 	limited("basename", func(b *budget, p []any) (any, error) { return baseName(toString(b, p[0])), nil }, new(func(string) string)),
