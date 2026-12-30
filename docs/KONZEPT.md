@@ -1840,7 +1840,8 @@ Sortieren/Gruppieren großer Datenmengen: externes Sortieren mit temporären Dat
   Installer (MSI, `winget`) ist für 1.0 nicht vorgesehen (Roadmap S48, Backlog).
 - **Dienst** (seit S41): `runnel service install D:\flows` registriert über den Service Control Manager einen Dienst,
   der das Projekt wie `runnel serve` bedient und seine Trigger ausführt. `runnel service start|stop|status|uninstall`
-  steuern ihn; Installieren, Entfernen, Starten und Stoppen brauchen eine Konsole „als Administrator“.
+  steuern ihn; Installieren, Entfernen, Starten und Stoppen brauchen eine Konsole „als Administrator“,
+  `status` nicht (seit 1.2).
   - **Ohne Editor:** Der Dienst bietet auf `--port` nur `/api/v1/health`, `/api/v1/version` und `/metrics`. Die
     Editor-API hat keine Anmeldung; im Dienst könnte jeder Prozess des Rechners darüber Workflows mit den Rechten des
     Dienstkontos ändern und starten ([Bedrohungsmodell](BEDROHUNGSMODELL.md), B1). Bearbeitet wird mit
