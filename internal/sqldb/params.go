@@ -2,10 +2,15 @@ package sqldb
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Placeholders returns the names of the parameters @name in a statement, in order of
@@ -82,8 +87,9 @@ func isLetter(c byte) bool {
 }
 
 // Args returns the values of the parameters of a statement as named arguments: every
-// @name needs a value under params, and every value must be used.
-func Args(stmt string, params map[string]string) ([]any, error) {
+// @name needs a value under params, and every value must be used. Texts, whole numbers,
+// other numbers and booleans arrive as string, int64, float64 and bool.
+func Args[V any](stmt string, params map[string]V) ([]any, error) {
 	used := Placeholders(stmt)
 	var args []any
 	for _, name := range used {
@@ -91,7 +97,11 @@ func Args(stmt string, params map[string]string) ([]any, error) {
 		if !ok {
 			return nil, fmt.Errorf("parameter @%s has no value under params", name)
 		}
-		args = append(args, sql.Named(name, v))
+		value, err := paramValue(v)
+		if err != nil {
+			return nil, fmt.Errorf("params.%s: %w", name, err)
+		}
+		args = append(args, sql.Named(name, value))
 	}
 	for _, name := range slices.Sorted(maps.Keys(params)) {
 		if !slices.Contains(used, name) {
@@ -99,4 +109,74 @@ func Args(stmt string, params map[string]string) ([]any, error) {
 		}
 	}
 	return args, nil
+}
+
+// maxExact is the largest whole number up to which a float64 holds each one exactly.
+const maxExact = 1 << 53
+
+// paramValue returns a value of the run as string, int64, float64 or bool. A number with
+// a fraction of zero, e.g. of {{ 10 / 2 }}, is a whole number: SQLite writes 5.0 as text
+// "5.0", which is not equal to "5". Exact decimals and dates are texts.
+func paramValue(v any) (any, error) {
+	switch v := v.(type) {
+	case nil:
+		return "", nil
+	case string, bool, int64:
+		return v, nil
+	case time.Duration:
+		return v.String(), nil
+	case float64:
+		if v == math.Trunc(v) && math.Abs(v) <= maxExact {
+			return int64(v), nil
+		}
+		return v, nil
+	}
+	switch rv := reflect.ValueOf(v); rv.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32:
+		return rv.Int(), nil
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		if n := rv.Uint(); n <= math.MaxInt64 {
+			return int64(n), nil
+		}
+		return strconv.FormatUint(rv.Uint(), 10), nil
+	case reflect.Float32:
+		return paramValue(rv.Float())
+	}
+	data, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	var text string
+	if json.Unmarshal(data, &text) != nil {
+		return nil, fmt.Errorf("expected a text, a number or true/false, got %s", kindOf(data))
+	}
+	return text, nil
+}
+
+func kindOf(data []byte) string {
+	if data[0] == '[' {
+		return "a list"
+	}
+	return "an object"
+}
+
+// numbersAsText passes numbers and booleans as text to a database that reads a text as the
+// type it needs in this place. The driver of PostgreSQL would refuse a number for a text
+// column and cut 5.5 to 5 for a whole number; in MySQL the number 0 equals each text that
+// does not begin with a digit. yes and no are the texts of true and false.
+func numbersAsText(yes, no string) func(any) any {
+	return func(v any) any {
+		switch v := v.(type) {
+		case int64:
+			return strconv.FormatInt(v, 10)
+		case float64:
+			return strconv.FormatFloat(v, 'f', -1, 64)
+		case bool:
+			if v {
+				return yes
+			}
+			return no
+		}
+		return v
+	}
 }

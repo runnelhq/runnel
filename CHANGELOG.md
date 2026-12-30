@@ -91,6 +91,9 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **`db.query` und `db.execute`, Zahlen in `params`:** Eine Zahl oder `true`/`false` aus einem Ausdruck, z. B.
+  `id: "{{ results.orders.output.value }}"`, führte zum Fehler `expected text, got number`. Solche Werte und Zahlen ohne
+  Anführungszeichen in der Datei sind jetzt erlaubt; Texte werden wie bisher übergeben. Betroffen ist v1.1.0.
 - **Sicherheit, Startwerte in den Executors:** Ein beim Start übergebener Wert, der mit `${NAME}` in `params` von
   `core.pipeline-executor` oder `core.workflow-executor` steht, wurde als Ausdruck ausgewertet, wenn er `{{ … }}`
   enthielt. Über einen HTTP-Trigger konnte ein Aufrufer so Variablen und Umgebungsvariablen in den Lauf holen. Solche

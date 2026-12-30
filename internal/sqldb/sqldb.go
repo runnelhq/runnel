@@ -192,20 +192,28 @@ func checkPort(port string) error {
 // Statement returns the statement and its arguments for the driver of a connection:
 // parameters @name as named arguments, or rewritten to the placeholders of the dialect
 // where the driver has no named arguments (PostgreSQL: $1, $2, …; MySQL: ?).
-func Statement(c connection.Resolved, stmt string, params map[string]string) (string, []any, error) {
+func Statement[V any](c connection.Resolved, stmt string, params map[string]V) (string, []any, error) {
 	args, err := Args(stmt, params)
 	e := engines[c.Type]
 	if err != nil || !e.positional {
 		return stmt, args, err
 	}
 	var b strings.Builder
+	given := map[string]any{}
+	for _, a := range args {
+		named := a.(sql.NamedArg)
+		given[named.Name] = named.Value
+		if e.param != nil {
+			given[named.Name] = e.param(named.Value)
+		}
+	}
 	var values []any
 	index := map[string]int{}
 	last := 0
 	for _, p := range placeholders(stmt) {
 		n, ok := index[p.name]
 		if !ok || e.unnumbered {
-			values = append(values, params[p.name])
+			values = append(values, given[p.name])
 			n = len(values)
 			index[p.name] = n
 		}
