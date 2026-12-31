@@ -45,7 +45,7 @@ var outputDefinition = transform.Definition{
 }
 
 type output struct {
-	Path     string     `json:"path" doc:"JSON or NDJSON file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.json" schema:"required,example=out/orders.json,expressions"`
+	Path     string     `json:"path" doc:"JSON or NDJSON file to write, relative to the project folder or absolute; missing folders are created; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.json" schema:"required,example=out/orders.json,expressions"`
 	Format   string     `json:"format" doc:"json: an array with one record per line; ndjson: one object per line; auto: ndjson for .ndjson and .jsonl, else json" schema:"enum=auto|json|ndjson,default=auto"`
 	IfExists string     `json:"ifExists" doc:"If the file exists: replace it once all records are written, or fail" schema:"enum=replace|fail,default=replace"`
 	Fields   []outField `json:"fields" doc:"Fields to write, in this order; empty: all fields of the records"`
@@ -190,6 +190,9 @@ func (t *output) Process(ctx context.Context, in <-chan transform.Batch, out *tr
 	case err == nil && t.IfExists == "fail":
 		return fmt.Errorf("%q already exists (ifExists: fail)", t.Path)
 	case err != nil && !errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
+	}
+	if err := transform.MakeFolder(file); err != nil {
 		return fmt.Errorf("cannot write %q: %w", t.Path, plain(err))
 	}
 	f, err := atomicfile.Create(file)

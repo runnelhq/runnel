@@ -43,7 +43,7 @@ var outputDefinition = transform.Definition{
 }
 
 type output struct {
-	Path     string     `json:"path" doc:"Workbook to write (.xlsx or .xlsm), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xlsx" schema:"required,example=out/orders.xlsx,expressions"`
+	Path     string     `json:"path" doc:"Workbook to write (.xlsx or .xlsm), relative to the project folder or absolute; missing folders are created; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xlsx" schema:"required,example=out/orders.xlsx,expressions"`
 	Sheet    string     `json:"sheet" doc:"Name of the sheet; empty: Sheet1" schema:"example=Orders"`
 	Header   *bool      `json:"header" doc:"Whether the first row holds the names of the columns, bold and frozen" schema:"default=true"`
 	IfExists string     `json:"ifExists" doc:"If the workbook exists: replace it once all records are written, fail, or replace only the sheet (sheet) and keep the other sheets, charts and formulas" schema:"enum=replace|fail|sheet,default=replace"`
@@ -230,6 +230,9 @@ func (t *output) open(file, sheet string) (*book, error) {
 	}
 	if exists && t.IfExists == "fail" {
 		return nil, fmt.Errorf("%q already exists (ifExists: fail)", t.Path)
+	}
+	if err := transform.MakeFolder(file); err != nil {
+		return nil, fmt.Errorf("cannot write %q: %w", t.Path, plainErr(err))
 	}
 	var f *excelize.File
 	err = nil
