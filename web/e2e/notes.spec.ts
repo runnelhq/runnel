@@ -128,6 +128,32 @@ test("adds a note with N, the button and the menu; left empty it disappears", as
   await expect(page.getByTestId("note-1")).toContainText("n is typed");
 });
 
+test("a second note does not replace the first one, which is still on its way to the server", async ({ page }) => {
+  await put(page.request, workflow, head);
+  await open(page);
+  const field = panel(page).getByRole("textbox", { name: "Text" });
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/v1/workflows/edit", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(field).toBeFocused();
+  await page.keyboard.type("First note");
+  const sent = page.waitForRequest("**/api/v1/workflows/edit");
+  await page.getByTestId("node-log").click();
+  await sent;
+  await page.getByRole("button", { name: "Add note" }).click();
+  answer();
+  await expect(page.getByTestId("note-1")).toBeVisible();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await page.keyboard.type("Second note");
+  await save(page);
+  expect((await saved(page)).match(/ {4}text: .*/g)).toEqual(["    text: First note", "    text: Second note"]);
+});
+
 test("moves and resizes a note", async ({ page }) => {
   await open(page);
   const note = page.getByTestId("note-1");
