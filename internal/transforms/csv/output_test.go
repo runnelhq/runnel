@@ -219,9 +219,6 @@ func TestOutputErrors(t *testing.T) {
 	if _, _, err := write(t, map[string]any{"path": dir}); err == nil || !strings.Contains(err.Error(), "it is a folder") {
 		t.Errorf("folder: %v", err)
 	}
-	if _, _, err := write(t, map[string]any{"path": filepath.Join(dir, "missing", "out.csv")}); err == nil || !strings.Contains(err.Error(), "cannot write") {
-		t.Errorf("missing folder: %v", err)
-	}
 	for _, tt := range []struct {
 		with map[string]any
 		want string

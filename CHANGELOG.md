@@ -97,6 +97,8 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ### Behoben
 
+- **`csv.output`, `json.output`, `excel.output` und `xml.output`** legen fehlende Ordner im Pfad jetzt an, wie die
+  Datei-Actions (z. B. `file.write`). Bisher scheiterte die Pipeline, bei Excel erst nach dem letzten Datensatz.
 - **`null` in `params` von `db.query`, `db.execute` und `db.table-input`** kommt jetzt als `NULL` in der Datenbank an,
   bisher als leerer Text. Ein Vergleich wie `ort = @ort` trifft damit keine Zeile mehr, wenn der Wert fehlt. Wer den
   leeren Text braucht, schreibt `{{ … ?? '' }}`. Betroffen sind alle bisherigen Versionen.

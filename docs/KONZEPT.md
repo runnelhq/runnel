@@ -1814,6 +1814,8 @@ Umgesetzt (Stand S16f): `core.generate-rows`, `core.dummy`, `core.log`, `core.fi
   Umlaute erkennt), außerdem `utf-8`, `windows-1252` und `utf-16` (Little Endian mit BOM, S70b). `ifExists: replace`
   schreibt in eine temporäre Datei und ersetzt die alte erst am Ende – bei einem Fehler bleibt sie unverändert;
   `append` hängt ohne zweite Kopfzeile an, `fail` bricht ab. Zeichen, die es in Windows-1252 nicht gibt, sind ein Fehler.
+- **Ordner der Ausgaben:** `csv.output`, `excel.output`, `json.output` und `xml.output` legen fehlende Ordner in `path`
+  vor dem ersten Datensatz an, wie die Datei-Actions.
 - **Pfad der Ausgaben** (S79): `path` von `csv.output`, `excel.output`, `json.output` und `xml.output` darf neben
   `${…}` Ausdrücke `{{ … }}` enthalten, die **einmal je Lauf** ausgewertet werden, bevor die Datei geöffnet wird – mit
   `vars`, `params`, `env`, `run` und `transform`, z. B. `out/{{ transform.id }}.csv`,

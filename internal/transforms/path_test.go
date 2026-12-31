@@ -141,3 +141,25 @@ func TestOutputPathRunErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestOutputFolder checks that every output creates the missing folders of its path, and
+// reports a folder it cannot create.
+func TestOutputFolder(t *testing.T) {
+	for _, o := range outputs {
+		t.Run(o.typ, func(t *testing.T) {
+			dir := t.TempDir()
+			if r := runPath(t, dir, o.typ, "new/sub/data"+o.ext); r.Err != nil {
+				t.Fatal(r.Err)
+			}
+			if info, err := os.Stat(filepath.Join(dir, "new", "sub", "data"+o.ext)); err != nil || info.Size() == 0 {
+				t.Errorf("file: %v, %v", info, err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "taken"), []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if r := runPath(t, dir, o.typ, "taken/data"+o.ext); r.Err == nil || !strings.Contains(r.Err.Error(), `cannot write "taken/data`+o.ext+`"`) {
+				t.Errorf("below a file: %v", r.Err)
+			}
+		})
+	}
+}

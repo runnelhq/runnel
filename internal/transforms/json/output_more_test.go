@@ -165,7 +165,7 @@ func TestOutputKeepsOldFile(t *testing.T) {
 }
 
 // TestOutputReplace: ifExists: replace (the default) replaces an existing file; a
-// folder or a missing folder is an error.
+// folder is an error.
 func TestOutputReplace(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "out.json")
@@ -182,13 +182,8 @@ func TestOutputReplace(t *testing.T) {
 	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
 		t.Errorf("temporary files left: %v", entries)
 	}
-	for _, tt := range []struct{ path, want string }{
-		{dir, "it is a folder"},
-		{filepath.Join(dir, "missing", "out.json"), "cannot write"},
-	} {
-		tr := transformtest.New(t, outputDefinition, map[string]any{"path": tt.path})
-		if _, _, err := transformtest.Run(context.Background(), tr); err == nil || !strings.Contains(err.Error(), tt.want) {
-			t.Errorf("%s: %v, want %q", tt.path, err, tt.want)
-		}
+	tr = transformtest.New(t, outputDefinition, map[string]any{"path": dir})
+	if _, _, err := transformtest.Run(context.Background(), tr); err == nil || !strings.Contains(err.Error(), "it is a folder") {
+		t.Errorf("folder: %v", err)
 	}
 }
