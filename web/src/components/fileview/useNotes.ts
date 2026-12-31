@@ -43,26 +43,40 @@ export function useNotes(opts: {
     latest.current = next;
     setAdded(next);
   }, []);
+  // Where the next note goes, added while the edit of this one is still on its way: only then is its number known.
+  const following = useRef<{ x: number; y: number } | null>(null);
   const shown = added?.index === inFile ? added : null;
   const graph = useMemo(() => (file && shown ? { ...file, notes: [...(file.notes ?? []), shown.note] } : file), [file, shown]);
+
+  const start = useCallback(
+    (at: { x: number; y: number }) => {
+      update({ index: inFile, note: { ...at, text: "" }, sent: false });
+      setSelection({ actions: [], links: [], notes: [inFile] });
+      showText();
+    },
+    [inFile, setSelection, showText, update],
+  );
 
   // Written (the file has it now), or left without a text.
   const selected = !!added && !!selection.notes?.includes(added.index);
   useEffect(() => {
     const a = latest.current;
-    if (a && (a.index !== inFile || (!selected && !a.sent))) update(null);
-  }, [added, inFile, selected, update]);
+    if (!a || (a.index === inFile && (selected || a.sent))) return;
+    const next = following.current;
+    following.current = null;
+    if (next) start(next);
+    else update(null);
+  }, [added, inFile, selected, start, update]);
 
   const isNew = useCallback((index: number) => latest.current !== null && latest.current.index === index && !latest.current.sent, []);
 
   const addNote = useCallback(
     (at: { x: number; y: number }) => {
       if (!file) return;
-      update({ index: inFile, note: { ...at, text: "" }, sent: false });
-      setSelection({ actions: [], links: [], notes: [inFile] });
-      showText();
+      if (latest.current?.sent && latest.current.index === inFile) following.current = at;
+      else start(at);
     },
-    [file, inFile, setSelection, showText, update],
+    [file, inFile, start],
   );
   const setNote = useCallback(
     async (index: number, fields: NoteFields) => {
@@ -71,7 +85,9 @@ export function useNotes(opts: {
       const note = withFields(a.note, fields);
       if (note.text.trim() === "") return update({ ...a, note });
       update({ ...a, note, sent: true });
-      if ((await applyEdit({ notes: [{ op: "add", fields: { ...note } }] })) === null && latest.current?.index === index) update({ ...latest.current, sent: false });
+      if ((await applyEdit({ notes: [{ op: "add", fields: { ...note } }] })) !== null || latest.current?.index !== index) return;
+      following.current = null;
+      update({ ...latest.current, sent: false });
     },
     [applyEdit, isNew, update],
   );
