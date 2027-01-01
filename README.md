@@ -20,15 +20,16 @@ Konzept und technische Architektur: [docs/KONZEPT.md](docs/KONZEPT.md) · Umstie
 
 ## Verwendung
 
-Version 1.1 – was Runnel kann (Überblick im [Changelog](CHANGELOG.md)):
+Version 1.2 – was Runnel kann (Überblick im [Changelog](CHANGELOG.md)):
 
 - **Workflows** aus Actions: Dateien und Ordner (`file.*`), ZIP-Archive (`archive.*`), Programme und PowerShell
   (`shell.*`), HTTP-Anfragen (`http.request`), Mails (`mail.*`), SQL (`db.*`), Austausch über SFTP, FTPS, FTP,
   SMB, WebDAV, S3, SharePoint Online und OneDrive (`transfer.*`; zum Entwickeln auch mit einem Ordner statt Server),
-  Werte des Rechners wie freier Platz und Auslastung (`system.*`), Unter-Workflows und Pipelines als Schritt, eigene Actions aus Bausteinen (`project.*`), JavaScript (`core.script`); Bedingungen an Links, parallele Zweige, `forEach`,
-  Retry, Timeouts und ein Fehler-Workflow.
+  Werte des Rechners wie freier Platz und Auslastung (`system.*`), gemerkte Werte zwischen Läufen (`core.get-state`,
+  `core.set-state`), Unter-Workflows und Pipelines als Schritt, eigene Actions aus Bausteinen (`project.*`), JavaScript
+  (`core.script`); Bedingungen an Links, parallele Zweige, `forEach`, Retry, Timeouts und ein Fehler-Workflow.
 - **Pipelines** aus Transforms: CSV, Excel, JSON, XML und Datenbanktabellen (SQLite, SQL Server, PostgreSQL, MySQL,
-  MariaDB) lesen und schreiben; filtern, berechnen, umwandeln, sortieren, gruppieren, Dubletten entfernen, nachschlagen und
+  MariaDB) lesen und schreiben, REST-APIs lesen (`http.input`, `http.lookup`); filtern, berechnen, umwandeln, sortieren, gruppieren, Dubletten entfernen, nachschlagen und
   zusammenführen – als Strom, auch für große Dateien; andere Pipelines und Workflows je Datensatz oder Gruppe aufrufen.
 - **Tests** für Workflows und Pipelines mit Testdaten und Mocks (`runnel test`).
 - **Ausdrücke** `{{ … }}` mit Funktionen für Texte, Zahlen, Datumswerte und Listen (`runnel catalog --expressions`).

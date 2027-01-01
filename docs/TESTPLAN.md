@@ -1,6 +1,6 @@
 # Testplan und bekannte Einschränkungen
 
-Stand: 1.1. Dieses Dokument beschreibt, wie der aktuelle Stand geprüft wird – automatisch
+Stand: 1.2. Dieses Dokument beschreibt, wie der aktuelle Stand geprüft wird – automatisch
 und manuell unter Windows – und welche Einschränkungen bekannt sind.
 
 ## 1. Automatische Prüfungen
