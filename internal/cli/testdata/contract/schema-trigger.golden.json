@@ -22,13 +22,14 @@
     },
     "type": {
       "type": "string",
-      "description": "When the trigger starts runs: cron (schedule), interval (fixed time between runs), file (new files in a folder), http (a call to an address) or after (another run has ended)",
+      "description": "When the trigger starts runs: cron (schedule), interval (fixed time between runs), file (new files in a folder), http (a call to an address), after (another run has ended) or mail (new mails in a mailbox)",
       "enum": [
         "cron",
         "interval",
         "file",
         "http",
-        "after"
+        "after",
+        "mail"
       ]
     },
     "workflow": {
@@ -113,7 +114,7 @@
         },
         "overlap": {
           "type": "string",
-          "description": "cron, interval, file, after: what happens while the previous run still runs: skip it or allow another run",
+          "description": "cron, interval, file, after, mail: what happens while the previous run still runs: skip it or allow another run",
           "enum": [
             "skip",
             "allow"
@@ -149,7 +150,7 @@
         },
         "folder": {
           "type": "string",
-          "description": "file: folder to watch, relative to the project folder or absolute (also UNC)",
+          "description": "file: folder to watch, relative to the project folder or absolute (also UNC); a folder where many files stay belongs outside the project folder; mail: folder of the mailbox, also one in another, e.g. INBOX/Invoices",
           "examples": [
             "inbox"
           ],
@@ -171,7 +172,7 @@
         },
         "interval": {
           "type": "string",
-          "description": "file: time between two looks into the folder",
+          "description": "file, mail: time between two looks into the folder; mail: at least 10s",
           "format": "runnel-duration",
           "default": "10s",
           "x-runnel-group": "When"
@@ -203,6 +204,97 @@
           ],
           "default": "process",
           "x-runnel-group": "Files"
+        },
+        "connection": {
+          "type": "string",
+          "description": "mail: connection of the mailbox, of type imap or m365, by name; may be a variable, e.g. ${MAILBOX}",
+          "format": "runnel-connection",
+          "examples": [
+            "invoices"
+          ],
+          "x-runnel-connection": [
+            "imap",
+            "m365"
+          ],
+          "x-runnel-group": "When"
+        },
+        "from": {
+          "type": "string",
+          "description": "mail: only mails from this address, or from a domain with @example.com. A filter, no protection: anyone can forge a sender",
+          "examples": [
+            "@example.com"
+          ],
+          "x-runnel-group": "When"
+        },
+        "subject": {
+          "type": "string",
+          "description": "mail: only mails with this text in the subject, ignoring case",
+          "examples": [
+            "Invoice"
+          ],
+          "x-runnel-group": "When"
+        },
+        "attachments": {
+          "type": "string",
+          "description": "mail: only mails with an attachment whose name matches, with wildcards, e.g. *.pdf",
+          "examples": [
+            "*.pdf"
+          ],
+          "x-runnel-group": "When"
+        },
+        "after": {
+          "type": "string",
+          "description": "mail: what happens to a mail after a successful run: move it to moveTo, or mark it as read. With read, a mail someone opens first is never processed",
+          "enum": [
+            "move",
+            "read"
+          ],
+          "default": "move",
+          "x-runnel-group": "Mails"
+        },
+        "moveTo": {
+          "type": "string",
+          "description": "mail: folder for mails that are done; it must exist (required with after: move)",
+          "examples": [
+            "Done"
+          ],
+          "x-runnel-group": "Mails"
+        },
+        "retry": {
+          "type": "object",
+          "description": "mail: runs for a mail when they fail, e.g. { attempts: 3, backoff: 5m } with strategy fixed or exponential",
+          "properties": {
+            "attempts": {
+              "type": "integer",
+              "description": "Runs for a mail in all, the first one included",
+              "default": 3
+            },
+            "backoff": {
+              "type": "string",
+              "description": "Wait before the second run",
+              "format": "runnel-duration",
+              "default": "5m"
+            },
+            "strategy": {
+              "type": "string",
+              "description": "fixed: always wait backoff; exponential: twice as long each time",
+              "enum": [
+                "fixed",
+                "exponential"
+              ],
+              "default": "fixed"
+            }
+          },
+          "x-runnel-group": "Mails",
+          "additionalProperties": false
+        },
+        "failedTo": {
+          "type": "string",
+          "description": "mail: folder for mails whose last attempt failed; it must exist. Without it they stay, and are left out until the server starts again",
+          "examples": [
+            "Failed"
+          ],
+          "x-runnel-group": "Mails"
         },
         "method": {
           "type": "string",
