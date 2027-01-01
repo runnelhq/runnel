@@ -7,6 +7,64 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ## Unveröffentlicht
 
+## v1.2.0 – 2027-01-01
+
+Runnel 1.2 holt Mails ab und startet Läufe für neue Mails, liest REST-APIs in Pipelines, merkt sich Werte zwischen
+Läufen und arbeitet mit MySQL und MariaDB. Dazu kommen Werte des Rechners für die Überwachung und ein einheitlicher,
+ruhigerer Editor. Dieser Abschnitt fasst alles seit `v1.1.0` zusammen; die Einzelheiten stehen unter `v1.2.0-rc.1`.
+
+### Neu
+
+- **Mails abholen:** `mail.list`, `mail.read`, `mail.save-attachments`, `mail.mark` und `mail.move` arbeiten mit einem
+  Postfach über IMAP oder Microsoft 365. Der Trigger „Mailbox“ startet einen Lauf für jede neue Mail und legt sie danach
+  ab, z. B. für Rechnungen im Anhang.
+- **Werte zwischen Läufen merken:** `core.set-state` und `core.get-state` halten z. B. fest, bis wohin Daten geladen
+  sind, so dass der nächste Lauf nur Neues holt. Ein Wert gilt erst nach einem erfolgreichen Lauf. Ansehen und ändern
+  lassen sie sich im Editor unter „State“ und mit `runnel state`.
+- **REST-APIs in Pipelines:** `http.input` liest eine API Seite für Seite als Datensätze, `http.lookup` ergänzt jeden
+  Datensatz um Werte aus einer API.
+- **MySQL und MariaDB:** Alle `db.*`-Bausteine arbeiten mit der neuen Connection `mysql`.
+- **Rechner überwachen:** `system.disk`, `system.cpu`, `system.memory` und `system.info` liefern freien Platz,
+  Auslastung, Arbeitsspeicher und Angaben zum Rechner.
+- **Dateiaustausch ohne Server entwickeln:** Mit der Connection `local` arbeiten die `transfer.*`-Actions in einem Ordner.
+- **Teile eines Textes lesen:** `matchRegex` und `matchAllRegex` holen z. B. eine Rechnungsnummer aus einem Dateinamen.
+- **Notizen auf dem Canvas:** Erklärungen mit Markdown und Links stehen neben den Schritten.
+- **Windows-Dienst im Editor:** Die Statusleiste zeigt, ob der Dienst des Projekts läuft, und warnt vor doppelten
+  Triggern. `project.yaml` zeigt den passenden Befehl zum Einrichten.
+- **Editor wie aus einem Guss:** einheitliche Felder, Listen, Tabellen und Dialoge, dazu eine ruhigere Kopfleiste.
+- **Schnellerer Start** bei Projektordnern mit vielen Dateien.
+
+### Behoben
+
+- **Sicherheit, Startwerte in den Executors:** Ein Wert von außen, z. B. aus einem HTTP-Trigger, konnte in `params` von
+  `core.pipeline-executor` und `core.workflow-executor` als Ausdruck ausgewertet werden. Betroffen ist v1.1.0; wer dort
+  Startwerte mit `${NAME}` einsetzt, sollte aktualisieren.
+- **Werte in SQL-Abfragen:** `null` in `params` kommt als `NULL` an statt als leerer Text, und Zahlen aus Ausdrücken
+  führen nicht mehr zu einem Fehler.
+- **SQL, Programme und Skripte in zusammengesetzten Actions:** Ein `{{ … }}` darin ist jetzt ein Fehler, statt wörtlich
+  übergeben zu werden.
+- **Fehlende Ordner:** `csv.output`, `json.output`, `excel.output` und `xml.output` legen sie an.
+- **`http.request`** lässt kodierte Schrägstriche in Adressen unverändert, z. B. für GitLab.
+- **Windows-Dienst abfragen** geht ohne Administratorrechte.
+- Weitere Korrekturen, vor allem im Editor, siehe `v1.2.0-rc.1`.
+
+### Umstieg von 1.1
+
+Projekte aus 1.1 laufen ohne Änderung weiter, außer in diesen Fällen:
+
+- **`null` in `params` der `db.*`-Bausteine** ist jetzt `NULL` statt eines leeren Texts. Abfragen wie `ort = @ort`
+  finden mit einem fehlenden Wert keine Zeile; für den leeren Text schreibt man `{{ … ?? '' }}`.
+- **`{{ … }}` in SQL, im `program` von `shell.run` oder in PowerShell-Skripten zusammengesetzter Actions** ist ein
+  Fehler. `runnel validate` zeigt die Stellen; Werte gehören in `params` bzw. `args`.
+- **Der Namensraum `system`** gehört Runnel. Ein eigenes Plugin mit diesem Namensraum braucht einen anderen.
+
+Wer neue Funktionen nutzt, trägt in `project.yaml` `requires: ">=1.2"` ein; ältere Versionen lehnen das Projekt dann mit
+einer klaren Meldung ab.
+
+### Nicht gegen echte Gegenstellen getestet
+
+Postfächer in Microsoft 365 und die Anmeldung mit OAuth 2.0 über `imap` sind nur gegen nachgebildete Server geprüft.
+
 ## v1.2.0-rc.1 – 2027-01-01
 
 Erster Release Candidate für 1.2; fasst alles seit `v1.1.0` zusammen, auch `v1.2.0-alpha.1` bis `v1.2.0-alpha.4`, die
