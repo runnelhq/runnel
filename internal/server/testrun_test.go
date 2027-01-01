@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/runnelhq/runnel/internal/actions"
 	"github.com/runnelhq/runnel/internal/server/editing"
@@ -135,9 +134,10 @@ func TestRunTestError(t *testing.T) {
 	if res := runTest(t, s, `{"path": "tests/broken.test.yaml"}`); res.Status != testrun.Error || len(res.Problems) == 0 || res.Target != nil {
 		t.Errorf("broken file %+v", res)
 	}
-	// The editor's limit wins over the timeout of the test.
-	s.editAPI.TestTimeout = time.Nanosecond
-	if res := runTest(t, s, `{"path": "tests/large-orders.test.yaml"}`); res.Status != testrun.Error || !strings.Contains(res.Error, "took longer than 1ns") {
+	// The editor's limit wins over the timeout of the test. 0 is over at once; with any time, however
+	// short, the test can end first where the clock has coarse steps (Windows).
+	s.editAPI.TestTimeout = 0
+	if res := runTest(t, s, `{"path": "tests/large-orders.test.yaml"}`); res.Status != testrun.Error || !strings.Contains(res.Error, "took longer than 0s") {
 		t.Errorf("timeout %+v", res)
 	}
 }

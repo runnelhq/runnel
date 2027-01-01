@@ -159,9 +159,9 @@ func TestTargetWriteFails(t *testing.T) {
 	if err == nil || !strings.HasPrefix(err.Error(), "t: field id: ") {
 		t.Errorf("value: %v", err)
 	}
-	target.Timeout = time.Nanosecond
+	target.Timeout = 0 // over at once, also where the clock has coarse steps (Windows)
 	err = target.Write(ctx, 1, func(int) (Row, error) { return Row{Columns: columns, Values: []any{1}}, nil })
-	if err == nil || err.Error() != "writing to t took longer than 1ns" {
+	if err == nil || err.Error() != "writing to t took longer than 0s" {
 		t.Errorf("timeout: %v", err)
 	}
 	if got := content(t, db); got != "" {
