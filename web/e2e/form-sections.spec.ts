@@ -30,19 +30,24 @@ for (const [file, form, first] of [
   ["project.yaml", "settings-form", "Project"],
 ]) {
   test(`folds every section of ${file}`, async ({ page }) => {
+    // On every system, and waited for below: the section of project.yaml for the service comes once this is loaded.
+    await page.route("**/api/v1/services", (route) =>
+      route.fulfill({ json: { supported: true, services: [], setup: { dir: "C:\\flows", name: "runnel", port: 7300, listenerPort: 7301 } } }),
+    );
     const f = await open(page, file, form);
     await expect(f.getByRole("region", { name: first })).toBeVisible();
+    if (file === "project.yaml") await expect(f.getByRole("region", { name: "Windows service" })).toBeVisible();
     const titles = f.locator("section > h3 > button");
     const n = await titles.count();
     expect(n).toBeGreaterThan(1);
     for (let i = 0; i < n; i++) {
       const title = titles.nth(i);
-      const field = title.locator("xpath=ancestor::section").locator("[data-field], table").first();
+      const content = title.locator("xpath=ancestor::section/div");
       const was = await title.getAttribute("aria-expanded");
       for (const expanded of was === "true" ? ["false", "true"] : ["true", "false"]) {
         await title.click();
         await expect(title).toHaveAttribute("aria-expanded", expanded);
-        await expect(field).toBeVisible({ visible: expanded === "true" });
+        await expect(content).toBeVisible({ visible: expanded === "true" });
       }
     }
   });
