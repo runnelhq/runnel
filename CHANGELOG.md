@@ -7,6 +7,14 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
 
 ## Unveröffentlicht
 
+## v1.2.0-rc.1 – 2027-01-01
+
+Erster Release Candidate für 1.2; fasst alles seit `v1.1.0` zusammen, auch `v1.2.0-alpha.1` bis `v1.2.0-alpha.4`, die
+keinen eigenen Abschnitt hatten. Neu gegenüber `v1.2.0-alpha.4` sind zwei Korrekturen: `csv.output`, `json.output`,
+`excel.output` und `xml.output` legen fehlende Ordner an, und eine zweite Notiz auf dem Canvas überschreibt nicht mehr
+die erste, wenn diese noch gespeichert wird. Nicht gegen ein echtes Postfach getestet sind Microsoft 365 und die
+Anmeldung mit OAuth 2.0 über `imap`. Ab diesem Stand prüft der Vertragstest jede Änderung gegen diese Version (ADR 0029).
+
 ### Neu
 
 - **MySQL und MariaDB:** Der Connection-Typ `mysql` verbindet alle `db.*`-Bausteine mit MySQL (ab 8.0) und MariaDB (ab
@@ -133,6 +141,16 @@ in Major-Versionen). Neue Einträge kommen mit dem PR unter „Unveröffentlicht
   die Zwischenablage. Jetzt ist der Knopf bis dahin gesperrt.
 - **Windows-Dienst abfragen ohne Administratorrechte:** `runnel service status` und `runnel health --service-name`
   funktionieren jetzt in jeder Konsole. Bisher meldeten sie „access denied“, obwohl sie nur lesen.
+
+### Umstieg von 1.1
+
+Projekte aus 1.1 laufen ohne Änderung weiter, außer in diesen Fällen:
+
+- **`null` in `params` der `db.*`-Bausteine** ist jetzt `NULL` statt eines leeren Texts. Abfragen wie `ort = @ort`
+  finden mit einem fehlenden Wert keine Zeile; für den leeren Text schreibt man `{{ … ?? '' }}`.
+- **`{{ … }}` in SQL, im `program` von `shell.run` oder in PowerShell-Skripten zusammengesetzter Actions** ist ein
+  Fehler. `runnel validate` zeigt die Stellen.
+- **Der Namensraum `system`** gehört Runnel. Ein eigenes Plugin mit diesem Namensraum braucht einen anderen.
 
 ## v1.1.0 – 2026-12-28
 

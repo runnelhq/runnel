@@ -21,7 +21,7 @@
           },
           "target": {
             "type": "string",
-            "description": "Archive to write, e.g. archive/export.zip",
+            "description": "Archive to write, relative to the project folder or absolute, e.g. archive/export.zip. A growing number of archives belongs outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/export.zip",
             "examples": [
               "archive/export.zip"
             ],
@@ -234,6 +234,131 @@
         "additionalProperties": false
       },
       "errors": "Never fails."
+    },
+    {
+      "type": "core.get-state",
+      "kind": "action",
+      "category": "general",
+      "label": "Get State",
+      "description": "Reads one or more values that an earlier run has kept with core.set-state",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Name of the value, the same as in core.set-state; for the whole project, so best with its subject, e.g. orders.changed. For several values use values instead",
+            "format": "runnel-state-key",
+            "examples": [
+              "orders.changed"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "description": "Type the value and the default are converted to",
+            "enum": [
+              "string",
+              "int",
+              "decimal",
+              "float",
+              "bool",
+              "date",
+              "datetime",
+              "json"
+            ],
+            "default": "string"
+          },
+          "default": {
+            "description": "Value as long as there is none, e.g. in the first run; empty: null"
+          },
+          "values": {
+            "type": "array",
+            "description": "Several values at once instead of key, type and default, read as results.\u003cid\u003e.output.values.\u003cname\u003e",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name in the result: results.\u003cid\u003e.output.values.\u003cname\u003e (letters, digits and _)",
+                  "examples": [
+                    "since"
+                  ]
+                },
+                "key": {
+                  "type": "string",
+                  "description": "Name of the value in the state, the same as in core.set-state",
+                  "format": "runnel-state-key",
+                  "examples": [
+                    "orders.changed"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Type the value and the default are converted to",
+                  "enum": [
+                    "string",
+                    "int",
+                    "decimal",
+                    "float",
+                    "bool",
+                    "date",
+                    "datetime",
+                    "json"
+                  ],
+                  "default": "string"
+                },
+                "default": {
+                  "description": "Value as long as there is none, e.g. in the first run; empty: null"
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "example": "key: orders.changed\ntype: datetime\ndefault: \"2020-01-01T00:00:00Z\"\n",
+      "outputs": [
+        {
+          "name": "output.value",
+          "type": "any",
+          "description": "The value, converted to type; default if there is none yet, null without default"
+        },
+        {
+          "name": "output.found",
+          "type": "boolean",
+          "description": "Whether there is a value; false: value is the default"
+        },
+        {
+          "name": "output.updated",
+          "type": "datetime",
+          "description": "When the value was set; null if there is none"
+        },
+        {
+          "name": "output.values.\u003cvalues[].name\u003e",
+          "type": "any",
+          "description": "With values: each value by its name, converted to its type"
+        },
+        {
+          "name": "output.found.\u003cvalues[].name\u003e",
+          "type": "boolean",
+          "description": "With values: whether there is a value"
+        },
+        {
+          "name": "output.updated.\u003cvalues[].name\u003e",
+          "type": "datetime",
+          "description": "With values: when the value was set; null if there is none"
+        }
+      ],
+      "errors": "Fails when the value does not match type, the state cannot be read, or the workflow belongs to no project.",
+      "limits": [
+        "The state belongs to the project and the environment of the run.",
+        "Runs from the editor read it or, if chosen in the run dialog, start with an empty one like tests."
+      ]
     },
     {
       "type": "core.log",
@@ -508,6 +633,78 @@
       "errors": "Fails when a value cannot be evaluated or converted to its type; the values after it are not evaluated."
     },
     {
+      "type": "core.set-state",
+      "kind": "action",
+      "category": "general",
+      "label": "Set State",
+      "description": "Keeps one or more values for the next runs, once this run has succeeded",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Name of the value, for the whole project, so best with its subject, e.g. orders.changed; letters, digits, '.', '_' and '-'. For several values use values instead",
+            "format": "runnel-state-key",
+            "examples": [
+              "orders.changed"
+            ]
+          },
+          "value": {
+            "description": "The value to keep; an expression keeps its type, e.g. a point in time"
+          },
+          "values": {
+            "type": "array",
+            "description": "Several values at once instead of key and value",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "Name of the value, for the whole project, e.g. orders.changed",
+                  "format": "runnel-state-key",
+                  "examples": [
+                    "orders.changed"
+                  ]
+                },
+                "value": {
+                  "description": "The value to keep; an expression keeps its type, e.g. a point in time"
+                }
+              },
+              "required": [
+                "key",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "example": "key: orders.changed\nvalue: \"{{ results.until.output.value }}\"\n",
+      "outputs": [
+        {
+          "name": "output.key",
+          "type": "string",
+          "description": "The key"
+        },
+        {
+          "name": "output.keys",
+          "type": "list",
+          "description": "With values: the keys, in order"
+        }
+      ],
+      "errors": "Fails when a value is null, too large or contains a secret, there are too many keys, or the workflow belongs to no project. The run fails at its end when the state cannot be stored, or when another run has changed a key that this run has read and set.",
+      "limits": [
+        "The value counts once the whole run has succeeded, also in a called workflow; a run that fails keeps the old one.",
+        "With values, all of them count or none.",
+        "A run whose errors are handled has succeeded, so place this action after the last step that must have worked.",
+        "After a crash the next run may load the same data again, so write it with db.upsert.",
+        "Runs with --no-state and in tests store nothing, runs from the editor only if chosen in the run dialog.",
+        "64 KB per value, 10,000 keys per project and environment."
+      ]
+    },
+    {
       "type": "core.start",
       "kind": "action",
       "category": "general",
@@ -587,7 +784,8 @@
             "x-runnel-connection": [
               "sqlite",
               "sqlserver",
-              "postgres"
+              "postgres",
+              "mysql"
             ]
           },
           "sql": {
@@ -600,7 +798,7 @@
           },
           "params": {
             "type": "object",
-            "description": "Values of the parameters @name of the statement; may use ${…} and {{ … }}",
+            "description": "Values of the parameters @name of the statement; may use ${…} and {{ … }}; an empty value (null) is the NULL of the database",
             "additionalProperties": {
               "type": "string"
             }
@@ -652,7 +850,8 @@
             "x-runnel-connection": [
               "sqlite",
               "sqlserver",
-              "postgres"
+              "postgres",
+              "mysql"
             ]
           },
           "sql": {
@@ -665,7 +864,7 @@
           },
           "params": {
             "type": "object",
-            "description": "Values of the parameters @name of the query; may use ${…} and {{ … }}",
+            "description": "Values of the parameters @name of the query; may use ${…} and {{ … }}; an empty value (null) is the NULL of the database",
             "additionalProperties": {
               "type": "string"
             }
@@ -738,7 +937,7 @@
           },
           "target": {
             "type": "string",
-            "description": "Target folder, relative to the project folder or absolute; for a single file also a new file name",
+            "description": "Target folder, relative to the project folder or absolute; for a single file also a new file name. A growing archive belongs outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/orders",
             "examples": [
               "D:\\archive"
             ],
@@ -999,7 +1198,7 @@
           },
           "target": {
             "type": "string",
-            "description": "Target folder, relative to the project folder or absolute; for a single file also a new file name",
+            "description": "Target folder, relative to the project folder or absolute; for a single file also a new file name. A growing archive belongs outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/orders",
             "examples": [
               "D:\\archive"
             ],
@@ -1376,7 +1575,7 @@
               },
               "maxWait": {
                 "type": "string",
-                "description": "Longest wait the API may ask for; a longer one fails the action",
+                "description": "Longest wait the API may ask for; a longer one is an error",
                 "format": "runnel-duration",
                 "default": "1m"
               }
@@ -1580,6 +1779,524 @@
       "errors": "Fails only for a status that is not a number from 200 to 599. Without a waiting caller, or when the caller has been answered already, it sends nothing (sent: false) and the workflow goes on.",
       "limits": [
         "The caller waits only for the response timeout of the trigger; later answers are not sent."
+      ]
+    },
+    {
+      "type": "mail.list",
+      "kind": "action",
+      "category": "network",
+      "label": "List Mails",
+      "description": "Lists the mails of a mailbox folder, oldest first, with sender, subject and attachments; the mails stay unread",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string",
+            "description": "Connection of the mailbox (the name of a file \u003cname\u003e.connection.yaml)",
+            "format": "runnel-connection",
+            "examples": [
+              "invoices"
+            ],
+            "x-runnel-connection": [
+              "imap",
+              "m365"
+            ]
+          },
+          "folder": {
+            "type": "string",
+            "description": "Folder of the mailbox; subfolders with /, e.g. INBOX/Invoices",
+            "default": "INBOX",
+            "examples": [
+              "INBOX"
+            ]
+          },
+          "include": {
+            "type": "string",
+            "description": "Which mails: all, or only unread or read ones. Someone who opens a mail marks it as read, so prefer all and move the mails that are done to another folder",
+            "enum": [
+              "all",
+              "unread",
+              "read"
+            ],
+            "default": "all"
+          },
+          "from": {
+            "type": "string",
+            "description": "Only mails from this address, or from a domain with @example.com. A filter, no protection: anyone can forge a sender",
+            "examples": [
+              "@example.com"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "description": "Only mails with this text in the subject, ignoring case",
+            "examples": [
+              "Invoice"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "description": "Only mails that arrived on the server at this time or later: a date like 2026-12-01 or a time like 2026-12-01T08:00:00, also from an expression",
+            "examples": [
+              "2026-12-01"
+            ]
+          },
+          "attachments": {
+            "type": "string",
+            "description": "Only mails with an attachment whose name matches, with wildcards and ignoring case, e.g. *.pdf; * for any attachment. Pictures inside the text do not count",
+            "examples": [
+              "*.pdf"
+            ]
+          },
+          "maxMessages": {
+            "type": "integer",
+            "description": "Largest number of mails in the output, at most 1000; if more match, the oldest come first",
+            "default": 100
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for the listing, e.g. 1m; the timeout of the action limits all together",
+            "format": "runnel-duration",
+            "default": "10m"
+          }
+        },
+        "required": [
+          "connection"
+        ],
+        "additionalProperties": false
+      },
+      "example": "connection: invoices\nfolder: INBOX\nattachments: \"*.pdf\"\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output[].id",
+          "type": "string",
+          "description": "Text that finds the mail again; with imap it changes when the mail is moved, with m365 it stays"
+        },
+        {
+          "name": "output[].messageId",
+          "type": "string",
+          "description": "Message-ID set by the sender, empty without one; not always unique"
+        },
+        {
+          "name": "output[].from",
+          "type": "string",
+          "description": "Address of the sender; anyone can forge it"
+        },
+        {
+          "name": "output[].fromName",
+          "type": "string",
+          "description": "Name of the sender, free text"
+        },
+        {
+          "name": "output[].to",
+          "type": "list",
+          "description": "Addresses of the recipients"
+        },
+        {
+          "name": "output[].cc",
+          "type": "list",
+          "description": "Addresses of the recipients of a copy"
+        },
+        {
+          "name": "output[].subject",
+          "type": "string",
+          "description": "Subject on one line"
+        },
+        {
+          "name": "output[].received",
+          "type": "datetime",
+          "description": "Time the mail arrived on the server"
+        },
+        {
+          "name": "output[].read",
+          "type": "boolean",
+          "description": "true if the mail is marked as read"
+        },
+        {
+          "name": "output[].size",
+          "type": "integer",
+          "description": "Size of the mail in bytes"
+        },
+        {
+          "name": "output[].attachments[].name",
+          "type": "string",
+          "description": "File name set by the sender"
+        },
+        {
+          "name": "output[].attachments[].size",
+          "type": "integer",
+          "description": "Size in bytes, not exact"
+        },
+        {
+          "name": "output[].attachments[].type",
+          "type": "string",
+          "description": "Media type set by the sender, e.g. application/pdf"
+        }
+      ],
+      "errors": "Fails when the folder does not exist (the message names those of the mailbox), the connection fails (certificate or sign-in refused, no answer within its timeout), or more than 100,000 mails must be checked. No matching mail is not an error: the list is empty.",
+      "limits": [
+        "At most maxMessages mails (default 100, at most 1,000): the oldest; the log names the number of all matches.",
+        "Subject, names and addresses are cut to 1,000 characters; of a mail at most 1,000 addresses each in to and cc and 1,000 parts are read.",
+        "timeout limits the listing (default 10m).",
+        "With m365, links to files in the cloud are not in attachments; the application needs the permission Mail.Read for the mailbox."
+      ]
+    },
+    {
+      "type": "mail.mark",
+      "kind": "action",
+      "category": "network",
+      "label": "Mark Mails",
+      "description": "Marks mails from mail.list as read or unread, or with a flag",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string",
+            "description": "Connection of the mailbox (the name of a file \u003cname\u003e.connection.yaml)",
+            "format": "runnel-connection",
+            "examples": [
+              "invoices"
+            ],
+            "x-runnel-connection": [
+              "imap",
+              "m365"
+            ]
+          },
+          "messages": {
+            "description": "The mails: the id of one from the output of mail.list, or a list of them, e.g. map(results.new.output, .id)"
+          },
+          "read": {
+            "type": "boolean",
+            "description": "true: mark as read; false: as unread; without it, that stays as it is"
+          },
+          "flagged": {
+            "type": "boolean",
+            "description": "true: set the flag (in Outlook: follow up); false: remove it; without it, that stays as it is"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for all mails, e.g. 1m; the timeout of the action limits all together",
+            "format": "runnel-duration",
+            "default": "10m"
+          }
+        },
+        "required": [
+          "connection",
+          "messages"
+        ],
+        "additionalProperties": false
+      },
+      "example": "connection: invoices\nmessages: \"{{ map(results.new.output, .id) }}\"\nread: true\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output",
+          "type": "integer",
+          "description": "Number of the mails, also of those that had the mark already"
+        }
+      ],
+      "errors": "Fails when a mail is gone (deleted, with imap also moved, since mail.list; checked before the first change), the user may only read the folder, or the connection fails. No mails are not an error.",
+      "limits": [
+        "At most 1,000 mails.",
+        "With m365 the application needs the permission Mail.ReadWrite for the mailbox.",
+        "timeout limits the action (default 10m)."
+      ]
+    },
+    {
+      "type": "mail.move",
+      "kind": "action",
+      "category": "network",
+      "label": "Move Mails",
+      "description": "Moves mails from mail.list to another folder of the mailbox, e.g. when they are done; output: their new ids",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string",
+            "description": "Connection of the mailbox (the name of a file \u003cname\u003e.connection.yaml)",
+            "format": "runnel-connection",
+            "examples": [
+              "invoices"
+            ],
+            "x-runnel-connection": [
+              "imap",
+              "m365"
+            ]
+          },
+          "messages": {
+            "description": "The mails: the id of one from the output of mail.list, or a list of them, e.g. map(results.new.output, .id)"
+          },
+          "target": {
+            "type": "string",
+            "description": "Folder of the mailbox to move them to; subfolders with /, e.g. INBOX/Done. It must exist",
+            "examples": [
+              "INBOX/Done"
+            ]
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for all mails, e.g. 1m; the timeout of the action limits all together",
+            "format": "runnel-duration",
+            "default": "10m"
+          }
+        },
+        "required": [
+          "connection",
+          "messages",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "example": "connection: invoices\nmessages: \"{{ map(results.new.output, .id) }}\"\ntarget: INBOX/Done\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output",
+          "type": "list",
+          "description": "Ids of the mails after the move: new ones with imap, the same with m365. Without those the server does not name (see the log)"
+        }
+      ],
+      "errors": "Fails when the target folder does not exist (the message names those of the mailbox; none is created), a mail is gone (deleted, with imap also moved, since mail.list; checked before the first move), the connection fails, or the server can move mails only by removing also others marked for deletion (without MOVE and UIDPLUS). No mails are not an error.",
+      "limits": [
+        "At most 1,000 mails.",
+        "timeout limits the action (default 10m).",
+        "With m365 the application needs the permission Mail.ReadWrite for the mailbox.",
+        "There is no action to delete mails: move them to the trash folder."
+      ]
+    },
+    {
+      "type": "mail.read",
+      "kind": "action",
+      "category": "network",
+      "label": "Read Mail",
+      "description": "Reads the content of a mail from mail.list as text and as HTML; the mail stays unread",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string",
+            "description": "Connection of the mailbox (the name of a file \u003cname\u003e.connection.yaml)",
+            "format": "runnel-connection",
+            "examples": [
+              "invoices"
+            ],
+            "x-runnel-connection": [
+              "imap",
+              "m365"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The mail: the id from the output of mail.list",
+            "examples": [
+              "{{ row.id }}"
+            ]
+          },
+          "maxSize": {
+            "type": "string",
+            "description": "Largest content without attachments, e.g. 500KB, at most 50MB; a larger one fails the action",
+            "default": "10MB"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for reading, e.g. 1m; the timeout of the action limits all together",
+            "format": "runnel-duration",
+            "default": "10m"
+          }
+        },
+        "required": [
+          "connection",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "example": "connection: invoices\nmessage: \"{{ params.MAIL }}\"\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output.text",
+          "type": "string",
+          "description": "Content as text; if the mail has only HTML, made from it: a line for each paragraph and table row, cells separated by tabs"
+        },
+        {
+          "name": "output.html",
+          "type": "string",
+          "description": "Content as HTML as the sender wrote it, empty if there is none. Do not show it in a web page unchecked: anyone can send a mail"
+        },
+        {
+          "name": "output.id",
+          "type": "string",
+          "description": "Text that finds the mail again; with imap it changes when the mail is moved, with m365 it stays"
+        },
+        {
+          "name": "output.messageId",
+          "type": "string",
+          "description": "Message-ID set by the sender, empty without one; not always unique"
+        },
+        {
+          "name": "output.from",
+          "type": "string",
+          "description": "Address of the sender; anyone can forge it"
+        },
+        {
+          "name": "output.fromName",
+          "type": "string",
+          "description": "Name of the sender, free text"
+        },
+        {
+          "name": "output.to",
+          "type": "list",
+          "description": "Addresses of the recipients"
+        },
+        {
+          "name": "output.cc",
+          "type": "list",
+          "description": "Addresses of the recipients of a copy"
+        },
+        {
+          "name": "output.subject",
+          "type": "string",
+          "description": "Subject on one line"
+        },
+        {
+          "name": "output.received",
+          "type": "datetime",
+          "description": "Time the mail arrived on the server"
+        },
+        {
+          "name": "output.read",
+          "type": "boolean",
+          "description": "true if the mail is marked as read"
+        },
+        {
+          "name": "output.size",
+          "type": "integer",
+          "description": "Size of the mail in bytes"
+        },
+        {
+          "name": "output.attachments[].name",
+          "type": "string",
+          "description": "File name set by the sender"
+        },
+        {
+          "name": "output.attachments[].size",
+          "type": "integer",
+          "description": "Size in bytes, not exact"
+        },
+        {
+          "name": "output.attachments[].type",
+          "type": "string",
+          "description": "Media type set by the sender, e.g. application/pdf"
+        }
+      ],
+      "errors": "Fails when the mail is gone (deleted, with imap also moved, since mail.list), its content is larger than maxSize or damaged, or the connection fails.",
+      "limits": [
+        "maxSize limits the content without attachments (default 10MB, at most 50MB), timeout the action (default 10m).",
+        "The content is converted to UTF-8. Encrypted mails are not decrypted.",
+        "With m365, Exchange keeps only one form of the content: if it is HTML, text is made from it. The application needs the permission Mail.Read for the mailbox."
+      ]
+    },
+    {
+      "type": "mail.save-attachments",
+      "kind": "action",
+      "category": "network",
+      "label": "Save Attachments",
+      "description": "Saves the attachments of a mail from mail.list into a folder; the mail stays unread",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "connection": {
+            "type": "string",
+            "description": "Connection of the mailbox (the name of a file \u003cname\u003e.connection.yaml)",
+            "format": "runnel-connection",
+            "examples": [
+              "invoices"
+            ],
+            "x-runnel-connection": [
+              "imap",
+              "m365"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The mail: the id from the output of mail.list",
+            "examples": [
+              "{{ row.id }}"
+            ]
+          },
+          "pattern": {
+            "type": "string",
+            "description": "Only attachments whose name matches, with wildcards and ignoring case, e.g. *.pdf",
+            "default": "*",
+            "examples": [
+              "*.pdf"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "Folder for the files, relative to the project folder or absolute; created if missing. Files that are kept belong outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/invoices",
+            "examples": [
+              "inbox/"
+            ],
+            "x-runnel-path": true
+          },
+          "ifExists": {
+            "type": "string",
+            "description": "If a file with the name exists: replace it, skip the attachment (it is not in the output), fail before anything is saved, or rename: save it under the next free name, e.g. invoice (2).pdf",
+            "enum": [
+              "replace",
+              "skip",
+              "fail",
+              "rename"
+            ],
+            "default": "fail"
+          },
+          "inline": {
+            "type": "boolean",
+            "description": "Also save pictures inside the text, e.g. logos in signatures",
+            "default": false
+          },
+          "maxSize": {
+            "type": "string",
+            "description": "Largest attachment to save, e.g. 500KB or 100MB; a larger one fails the action",
+            "default": "25MB"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for all attachments of the mail, e.g. 1m; the timeout of the action limits all together",
+            "format": "runnel-duration",
+            "default": "10m"
+          }
+        },
+        "required": [
+          "connection",
+          "message",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "example": "connection: invoices\nmessage: \"{{ params.MAIL }}\"\npattern: \"*.pdf\"\ntarget: inbox/\nifExists: rename\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output",
+          "type": "list",
+          "description": "Paths of the saved files, without skipped ones; empty if no attachment matches"
+        }
+      ],
+      "errors": "Fails when the mail is gone (deleted, with imap also moved, since mail.list), the connection fails, an attachment is larger than maxSize or damaged, and with ifExists: fail (the default) when a file exists, checked before anything is saved. Files saved before a failure stay; no half file remains.",
+      "limits": [
+        "maxSize limits each attachment (default 25MB), timeout all together (default 10m).",
+        "Names of files come from the sender: paths are removed, characters and names Windows does not allow are replaced, long names are cut to 200 bytes.",
+        "Files with the same name in one mail are numbered: invoice.pdf, invoice (2).pdf.",
+        "Attached mails are saved as .eml; winmail.dat and encrypted mails are not unpacked.",
+        "Links to files in the cloud (m365) are not loaded; the log names them."
       ]
     },
     {
@@ -1936,6 +2653,208 @@
       ]
     },
     {
+      "type": "system.cpu",
+      "kind": "action",
+      "category": "general",
+      "label": "CPU Load",
+      "description": "Measures the load of the processors of this computer over some seconds",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "duration": {
+            "type": "string",
+            "description": "How long to measure, 100ms to 1m; the action waits that long",
+            "format": "runnel-duration",
+            "default": "5s",
+            "examples": [
+              "10s"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "example": "duration: 10s\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output.percent",
+          "type": "number",
+          "description": "Average load of all processors while measuring, 0 to 100, to one decimal place"
+        },
+        {
+          "name": "output.cores",
+          "type": "integer",
+          "description": "Number of logical processors"
+        }
+      ],
+      "errors": "Fails for an invalid duration and when the system does not give the values; ends early, as failed, when the run is cancelled or the timeout of the action is reached.",
+      "limits": [
+        "The action takes as long as duration, 100ms to 1m.",
+        "In a container, the load is that of the computer it runs on."
+      ]
+    },
+    {
+      "type": "system.disk",
+      "kind": "action",
+      "category": "general",
+      "label": "Disk Space",
+      "description": "Measures the free space of a drive, a folder or a share, or of all local drives",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Drive, folder or share, e.g. D:\\ or \\\\server\\share (relative: to the project folder); empty: all local drives",
+            "examples": [
+              "D:\\"
+            ],
+            "x-runnel-path": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "example": "path: D:\\\n",
+      "external": true,
+      "outputs": [
+        {
+          "name": "output.free",
+          "type": "integer",
+          "description": "Free bytes for the account of the run; without path the sum of all drives"
+        },
+        {
+          "name": "output.total",
+          "type": "integer",
+          "description": "Size in bytes; without path the sum of all drives"
+        },
+        {
+          "name": "output.percentFree",
+          "type": "number",
+          "description": "Free space in percent, to one decimal place; without path of all drives together"
+        },
+        {
+          "name": "output.drives",
+          "type": "list",
+          "description": "The local drives, only without path"
+        },
+        {
+          "name": "output.drives[].path",
+          "type": "string",
+          "description": "Drive, e.g. C:\\, or where it is mounted, e.g. /data"
+        },
+        {
+          "name": "output.drives[].free",
+          "type": "integer",
+          "description": "Free bytes for the account of the run"
+        },
+        {
+          "name": "output.drives[].total",
+          "type": "integer",
+          "description": "Size in bytes"
+        },
+        {
+          "name": "output.drives[].percentFree",
+          "type": "number",
+          "description": "Free space in percent, to one decimal place"
+        }
+      ],
+      "errors": "Fails when the path does not exist or cannot be read, for a path like \\\\server\\share on Linux, and without path when no local drive can be read. A single drive that cannot be read, e.g. a locked one, is left out with a warning.",
+      "limits": [
+        "Local drives are those built in, without network drives, USB sticks, DVDs and, on Windows, drives without a letter.",
+        "To check each drive use output.drives, as the sum hides a full one."
+      ]
+    },
+    {
+      "type": "system.info",
+      "kind": "action",
+      "category": "general",
+      "label": "System Info",
+      "description": "Tells the name of this computer, its system, the account of the run and when it was started",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false
+      },
+      "external": true,
+      "outputs": [
+        {
+          "name": "output.hostname",
+          "type": "string",
+          "description": "Name of the computer"
+        },
+        {
+          "name": "output.os",
+          "type": "string",
+          "description": "windows or linux"
+        },
+        {
+          "name": "output.osVersion",
+          "type": "string",
+          "description": "Version of Windows, e.g. 10.0.26100, or of the Linux kernel"
+        },
+        {
+          "name": "output.arch",
+          "type": "string",
+          "description": "Processor architecture, e.g. amd64 or arm64"
+        },
+        {
+          "name": "output.user",
+          "type": "string",
+          "description": "Account the run uses, e.g. NT AUTHORITY\\LOCAL SERVICE for the Windows service"
+        },
+        {
+          "name": "output.bootTime",
+          "type": "datetime",
+          "description": "When the computer was started; can differ by a second between two runs"
+        },
+        {
+          "name": "output.uptime",
+          "type": "integer",
+          "description": "Seconds since the start"
+        }
+      ],
+      "errors": "Fails when the system does not give a value.",
+      "limits": [
+        "With the fast startup of Windows, shutting down and switching on does not count as a start, only a restart does.",
+        "In a container, bootTime and uptime are those of the computer it runs on."
+      ]
+    },
+    {
+      "type": "system.memory",
+      "kind": "action",
+      "category": "general",
+      "label": "Memory",
+      "description": "Measures how much main memory of this computer is used",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "additionalProperties": false
+      },
+      "external": true,
+      "outputs": [
+        {
+          "name": "output.used",
+          "type": "integer",
+          "description": "Used memory in bytes, without what the system can free at once such as the cache of files"
+        },
+        {
+          "name": "output.total",
+          "type": "integer",
+          "description": "Main memory in bytes"
+        },
+        {
+          "name": "output.percent",
+          "type": "number",
+          "description": "Used memory in percent, to one decimal place"
+        }
+      ],
+      "errors": "Fails when the system does not give the values.",
+      "limits": [
+        "In a container, the values are those of the computer it runs on, not the limit of the container."
+      ]
+    },
+    {
       "type": "transfer.delete",
       "kind": "action",
       "category": "network",
@@ -1959,7 +2878,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "path": {
@@ -2035,7 +2955,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "source": {
@@ -2047,7 +2968,7 @@
           },
           "target": {
             "type": "string",
-            "description": "Local folder, relative to the project folder or absolute; for a single file also a new file name",
+            "description": "Local folder, relative to the project folder or absolute; for a single file also a new file name. A growing archive belongs outside the project folder: an absolute or UNC path, best in a variable per environment, e.g. ${ARCHIVE}/orders",
             "examples": [
               "inbox/"
             ],
@@ -2121,7 +3042,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "path": {
@@ -2193,7 +3115,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "folder": {
@@ -2295,7 +3218,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "path": {
@@ -2356,7 +3280,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "source": {
@@ -2436,7 +3361,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "source": {
@@ -2516,7 +3442,8 @@
               "m365",
               "smb",
               "s3",
-              "webdav"
+              "webdav",
+              "local"
             ]
           },
           "path": {
@@ -3253,6 +4180,7 @@
           "params": {
             "type": "object",
             "description": "Values for the parameters of the pipeline, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}",
+            "x-runnel-expressions": true,
             "additionalProperties": {}
           },
           "rows": {
@@ -4046,6 +4974,7 @@
           "params": {
             "type": "object",
             "description": "Values for the parameters of the workflow, by name; {{ … }} is evaluated per record, e.g. {{ record.kdnr }}",
+            "x-runnel-expressions": true,
             "additionalProperties": {}
           },
           "outputs": {
@@ -4232,7 +5161,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "CSV file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.csv",
+            "description": "CSV file to write, relative to the project folder or absolute; missing folders are created; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.csv",
             "examples": [
               "C:\\out\\orders.csv"
             ],
@@ -4338,7 +5267,8 @@
             "x-runnel-connection": [
               "sqlite",
               "sqlserver",
-              "postgres"
+              "postgres",
+              "mysql"
             ]
           },
           "table": {
@@ -4480,7 +5410,8 @@
             "x-runnel-connection": [
               "sqlite",
               "sqlserver",
-              "postgres"
+              "postgres",
+              "mysql"
             ]
           },
           "sql": {
@@ -4493,7 +5424,7 @@
           },
           "params": {
             "type": "object",
-            "description": "Values of the parameters @name of the query; may use ${…}",
+            "description": "Values of the parameters @name of the query; may use ${…}; null is the NULL of the database",
             "additionalProperties": {
               "type": "string"
             }
@@ -4539,7 +5470,8 @@
             "x-runnel-connection": [
               "sqlite",
               "sqlserver",
-              "postgres"
+              "postgres",
+              "mysql"
             ]
           },
           "table": {
@@ -4604,7 +5536,8 @@
             "x-runnel-connection": [
               "sqlite",
               "sqlserver",
-              "postgres"
+              "postgres",
+              "mysql"
             ]
           },
           "table": {
@@ -4635,7 +5568,7 @@
           },
           "keys": {
             "type": "array",
-            "description": "Fields that identify a row; SQLite and PostgreSQL need a unique index on them",
+            "description": "Fields that identify a row; SQLite, PostgreSQL and MySQL need a unique index on them",
             "items": {
               "type": "string",
               "format": "runnel-field"
@@ -4796,7 +5729,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "Workbook to write (.xlsx or .xlsm), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xlsx",
+            "description": "Workbook to write (.xlsx or .xlsm), relative to the project folder or absolute; missing folders are created; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xlsx",
             "examples": [
               "out/orders.xlsx"
             ],
@@ -4960,6 +5893,487 @@
       ],
       "records": "Creates one record per entry of the folder, in the order of their paths; it has no incoming links.",
       "errors": "Stops the pipeline when the folder does not exist or cannot be read."
+    },
+    {
+      "type": "http.input",
+      "kind": "transform",
+      "category": "input",
+      "label": "HTTP Input",
+      "description": "Reads the objects of a REST API as records, also page by page",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "description": "HTTP method; POST for APIs that take a search in the body",
+            "enum": [
+              "GET",
+              "POST"
+            ],
+            "default": "GET"
+          },
+          "connection": {
+            "type": "string",
+            "description": "Connection of the API (the name of a file \u003cname\u003e.connection.yaml) with base address and sign-in: http, or m365 for Microsoft Graph; empty: url is a full address",
+            "format": "runnel-connection",
+            "examples": [
+              "shop-api"
+            ],
+            "x-runnel-connection": [
+              "http",
+              "m365"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "description": "Address with http:// or https://, e.g. https://api.example.com/orders; with connection relative to its baseUrl, e.g. orders; with an m365 connection only relative to Microsoft Graph",
+            "examples": [
+              "https://api.example.com/orders"
+            ]
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters, added to the address with encoding, e.g. status: open; may use ${…}",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "headers": {
+            "type": "object",
+            "description": "Headers of the request, e.g. Accept; tokens belong into a connection, never into the file",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "body": {
+            "description": "Body with POST: a text is sent as text, other values (maps, lists, numbers) as JSON; the same for every page",
+            "x-runnel-only": {
+              "method": [
+                "POST"
+              ]
+            }
+          },
+          "records": {
+            "type": "string",
+            "description": "Path to the list of records inside the answer, with dots, e.g. data.items; empty: the answer itself",
+            "examples": [
+              "data.items"
+            ]
+          },
+          "fields": {
+            "type": "array",
+            "description": "Fields to read, with path and type; empty: all keys of the objects as they are",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name of the field",
+                  "format": "runnel-new-field",
+                  "examples": [
+                    "amount"
+                  ]
+                },
+                "from": {
+                  "type": "string",
+                  "description": "Where the value is in the object, with dots for nested objects, e.g. address.city; empty: the key of the same name"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Type of the value; empty: as in the file (numbers, text, true/false, lists and objects)",
+                  "enum": [
+                    "string",
+                    "int",
+                    "decimal",
+                    "float",
+                    "bool",
+                    "date",
+                    "datetime",
+                    "json"
+                  ]
+                },
+                "format": {
+                  "type": "string",
+                  "description": "For values given as text: number pattern like #.##0,00 or date pattern like dd.MM.yyyy",
+                  "examples": [
+                    "dd.MM.yyyy"
+                  ]
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "paginate": {
+            "type": "object",
+            "description": "Reading all pages of a paged API; without it, only one answer is read",
+            "properties": {
+              "style": {
+                "type": "string",
+                "description": "How the next page is found: link (header Link rel=next), url (address in the body), cursor (value in the body as query parameter), page (page number) or offset (records read so far)",
+                "enum": [
+                  "link",
+                  "url",
+                  "cursor",
+                  "page",
+                  "offset"
+                ]
+              },
+              "next": {
+                "type": "string",
+                "description": "Path in the body to the address of the next page (url) or to the cursor (cursor), e.g. @odata.nextLink or meta.next_cursor",
+                "examples": [
+                  "meta.next_cursor"
+                ],
+                "x-runnel-only": {
+                  "style": [
+                    "url",
+                    "cursor"
+                  ]
+                }
+              },
+              "param": {
+                "type": "string",
+                "description": "Query parameter for the cursor, page number or offset; empty: cursor, page or offset",
+                "examples": [
+                  "starting_after"
+                ],
+                "x-runnel-only": {
+                  "style": [
+                    "cursor",
+                    "page",
+                    "offset"
+                  ]
+                }
+              },
+              "start": {
+                "type": "integer",
+                "description": "First page number (page) or offset (offset); empty: 1 for page, 0 for offset",
+                "x-runnel-only": {
+                  "style": [
+                    "page",
+                    "offset"
+                  ]
+                }
+              },
+              "size": {
+                "type": "integer",
+                "description": "Records per page; with page and offset, a shorter page is the last one; with sizeParam it is also sent",
+                "examples": [
+                  100
+                ]
+              },
+              "sizeParam": {
+                "type": "string",
+                "description": "Query parameter for the page size, e.g. per_page or limit",
+                "examples": [
+                  "per_page"
+                ]
+              },
+              "maxPages": {
+                "type": "integer",
+                "description": "Most pages to read; more stop the pipeline",
+                "default": 10000
+              }
+            },
+            "required": [
+              "style"
+            ],
+            "additionalProperties": false
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for one request and its answer (with paginate: per page), e.g. 30s or 5m",
+            "format": "runnel-duration",
+            "default": "60s"
+          },
+          "maxSize": {
+            "type": "string",
+            "description": "Largest answer to read, e.g. 10MB or 500KB; with paginate per page",
+            "default": "10MB"
+          },
+          "retryAfter": {
+            "type": "object",
+            "description": "Asking again when the API answers 429 or 503 with Retry-After (wait in seconds or a date); on by default",
+            "properties": {
+              "maxRetries": {
+                "type": "integer",
+                "description": "Most repeats of one request after 429 or 503 with Retry-After; 0: none",
+                "default": 3
+              },
+              "maxWait": {
+                "type": "string",
+                "description": "Longest wait the API may ask for; a longer one is an error",
+                "format": "runnel-duration",
+                "default": "1m"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "example": "connection: shop-api\nurl: orders\nquery:\n  status: open\nrecords: data\npaginate:\n  style: cursor\n  next: meta.next_cursor\nfields:\n  - { name: id, type: int }\n  - { name: customer, from: customer.id }\n",
+      "recordErrors": true,
+      "detectFields": true,
+      "external": true,
+      "outputs": [
+        {
+          "name": "\u003cfields[].name\u003e",
+          "type": "any",
+          "description": "The value at from with the type of the field; without fields, every key with its value (whole numbers int, others decimal, objects and lists json)"
+        }
+      ],
+      "records": "Creates one record per object and passes it to all data links, page after page in the order of the API; it has no incoming links.",
+      "errors": "A value that does not fit its type goes to the error link with its record; without one, the pipeline stops. Stops the pipeline when the API answers with status 400 or above, does not answer within timeout, asks to wait longer than retryAfter.maxWait or sends no JSON, when an answer is larger than maxSize or has no list at records, and when paginate exceeds maxPages, leads to another host or gets the same page twice in a row. Records of earlier pages have been passed on by then; write them with db.upsert, so that a repeated run does no harm.",
+      "limits": [
+        "timeout limits each request (default 60s), maxSize each answer (default 10MB); with paginate per page.",
+        "After 429 or 503 with Retry-After, the request is repeated at most retryAfter.maxRetries times (default 3), waiting at most retryAfter.maxWait (default 1m).",
+        "paginate reads at most maxPages pages (default 10,000), all on the host of the first page; one page is held in memory."
+      ]
+    },
+    {
+      "type": "http.lookup",
+      "kind": "transform",
+      "category": "combine",
+      "label": "HTTP Lookup",
+      "description": "Adds values from a REST API to each record, with one request per record",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "description": "HTTP method; POST for APIs that take a search in the body, never to change data",
+            "enum": [
+              "GET",
+              "POST"
+            ],
+            "default": "GET"
+          },
+          "connection": {
+            "type": "string",
+            "description": "Connection of the API (the name of a file \u003cname\u003e.connection.yaml) with base address and sign-in: http, or m365 for Microsoft Graph; empty: url is a full address",
+            "format": "runnel-connection",
+            "examples": [
+              "crm"
+            ],
+            "x-runnel-connection": [
+              "http",
+              "m365"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "description": "Address of the request, e.g. customers/{{ record.customer }}; with connection relative to its baseUrl. The results of {{ … }} are encoded, so that they stay one part of the address; if one is empty, nothing is requested and the record counts as not found",
+            "examples": [
+              "https://api.example.com/customers/{{ record.customer }}"
+            ],
+            "x-runnel-expressions": true
+          },
+          "query": {
+            "type": "object",
+            "description": "Query parameters, added to the address with encoding; {{ … }} is evaluated per record. An empty value is sent as it is",
+            "x-runnel-expressions": true,
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "headers": {
+            "type": "object",
+            "description": "Headers of the request, e.g. Accept; {{ … }} is evaluated per record; tokens belong into a connection, never into the file",
+            "x-runnel-expressions": true,
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "body": {
+            "description": "Body with POST: a text is sent as text, other values (maps, lists, numbers) as JSON; {{ … }} is evaluated per record. In a map the values are encoded, in a text they are not",
+            "x-runnel-only": {
+              "method": [
+                "POST"
+              ]
+            },
+            "x-runnel-expressions": true
+          },
+          "records": {
+            "type": "string",
+            "description": "Path to the match inside the answer, with dots, e.g. data; for a list see multiple; empty: the answer itself",
+            "examples": [
+              "data"
+            ]
+          },
+          "return": {
+            "type": "array",
+            "description": "Values of the match added to the record",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "description": "Where the value is in the match, with dots for nested objects, e.g. address.city",
+                  "examples": [
+                    "address.city"
+                  ]
+                },
+                "as": {
+                  "type": "string",
+                  "description": "Field for the value; empty: the last part of from, e.g. city",
+                  "format": "runnel-new-field"
+                },
+                "type": {
+                  "type": "string",
+                  "description": "Type of the value; empty: as in the answer (numbers, text, true/false, lists and objects)",
+                  "enum": [
+                    "string",
+                    "int",
+                    "decimal",
+                    "float",
+                    "bool",
+                    "date",
+                    "datetime",
+                    "json"
+                  ],
+                  "examples": [
+                    "date"
+                  ]
+                },
+                "format": {
+                  "type": "string",
+                  "description": "For values given as text: number pattern like #.##0,00 or date pattern like dd.MM.yyyy",
+                  "examples": [
+                    "dd.MM.yyyy"
+                  ]
+                },
+                "default": {
+                  "description": "Value when nothing is found or the match has no value there; missing: an empty value"
+                }
+              },
+              "required": [
+                "from"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "notFound": {
+            "type": "string",
+            "description": "Records without a match (status 404, an empty list or answer, an empty value in url): keep them with the defaults, drop them, or treat them as errors (error link)",
+            "enum": [
+              "keep",
+              "drop",
+              "error"
+            ],
+            "default": "keep"
+          },
+          "multiple": {
+            "type": "string",
+            "description": "Several matches: take the first in the answer, or treat the record as an error",
+            "enum": [
+              "first",
+              "error"
+            ],
+            "default": "first"
+          },
+          "cache": {
+            "type": "integer",
+            "description": "Results kept in memory, by request; 0: ask the API for every record",
+            "default": 1000
+          },
+          "maxConcurrentRequests": {
+            "type": "integer",
+            "description": "Most requests at the same time, 1 to 64; the records keep their order",
+            "default": 4
+          },
+          "maxRequestsPerSecond": {
+            "type": "integer",
+            "description": "Most requests per second; 0: no limit",
+            "default": 10
+          },
+          "retry": {
+            "type": "object",
+            "description": "Repeating a request without an answer or with status 429, 502, 503 or 504; on by default, with POST only if set",
+            "properties": {
+              "attempts": {
+                "type": "integer",
+                "description": "Most attempts, including the first one; 1: no repeats",
+                "default": 3
+              },
+              "backoff": {
+                "type": "string",
+                "description": "Wait before the second attempt, e.g. 1s",
+                "format": "runnel-duration",
+                "default": "1s"
+              },
+              "strategy": {
+                "type": "string",
+                "description": "Waits after that: fixed (always backoff) or exponential (doubles each time)",
+                "enum": [
+                  "fixed",
+                  "exponential"
+                ],
+                "default": "fixed"
+              }
+            },
+            "additionalProperties": false
+          },
+          "retryAfter": {
+            "type": "object",
+            "description": "Asking again when the API answers 429 or 503 with Retry-After (wait in seconds or a date), after a wait for all requests; on by default",
+            "properties": {
+              "maxRetries": {
+                "type": "integer",
+                "description": "Most repeats of one request after 429 or 503 with Retry-After; 0: none",
+                "default": 3
+              },
+              "maxWait": {
+                "type": "string",
+                "description": "Longest wait the API may ask for; a longer one is an error",
+                "format": "runnel-duration",
+                "default": "1m"
+              }
+            },
+            "additionalProperties": false
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time for one request and its answer, e.g. 10s",
+            "format": "runnel-duration",
+            "default": "30s"
+          },
+          "maxSize": {
+            "type": "string",
+            "description": "Largest answer to read, e.g. 10MB or 500KB",
+            "default": "10MB"
+          }
+        },
+        "required": [
+          "url",
+          "return"
+        ],
+        "additionalProperties": false
+      },
+      "example": "connection: crm\nurl: \"customers/{{ record.customer }}\"\nreturn:\n  - { from: name, as: customerName }\n  - { from: address.city, as: city, default: \"\" }\n",
+      "recordErrors": true,
+      "external": true,
+      "outputs": [
+        {
+          "name": "\u003creturn[].as\u003e",
+          "type": "any",
+          "description": "The value at from with its type, or the default when nothing is found or the answer has no value there"
+        }
+      ],
+      "records": "Passes every record on with the returned fields, in the order they came in; with notFound: drop, records without a match are dropped.",
+      "errors": "A record goes to the error link when the API gives no answer or answers with status 400 or above (404 counts as not found), when the answer is no JSON, has nothing at records or a value does not fit its type, when a value in url is \".\" or \"..\", and with notFound: error or multiple: error; without an error link, the pipeline stops. Status 401 or 403 stops the pipeline in any case, as does a failed sign-in, and 20 requests in a row without an answer or with status 429 or 5xx.",
+      "limits": [
+        "maxConcurrentRequests requests are sent at the same time (default 4, at most 64); at most ten times as many records are on their way, waiting for older ones.",
+        "maxRequestsPerSecond limits the requests with their repeats (default 10; 0: no limit). 1,000 different requests take about 2 minutes, 100,000 about 3 hours; for large amounts read the list with http.input and join it with core.stream-lookup.",
+        "cache keeps the results of the last requests (default 1000); the same request is sent only once, also at the same time. Errors are not kept.",
+        "Without an answer or after 429, 502, 503 and 504, a request is repeated as retry says (default 3 attempts, 1s apart); with POST only if retry is set. After 429 or 503 with Retry-After, all requests wait as long as the API asks, at most retryAfter.maxWait (default 1m) and retryAfter.maxRetries times (default 3).",
+        "timeout limits each request (default 30s), maxSize each answer (default 10MB)."
+      ]
     },
     {
       "type": "http.response",
@@ -5139,7 +6553,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "JSON or NDJSON file to write, relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.json",
+            "description": "JSON or NDJSON file to write, relative to the project folder or absolute; missing folders are created; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.json",
             "examples": [
               "out/orders.json"
             ],
@@ -5320,7 +6734,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "description": "XML file to write (UTF-8), relative to the project folder or absolute; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xml",
+            "description": "XML file to write (UTF-8), relative to the project folder or absolute; missing folders are created; may contain expressions in {{ … }}, evaluated once per run, e.g. out/{{ transform.id }}.xml",
             "examples": [
               "out/orders.xml"
             ],
@@ -5573,7 +6987,7 @@
         "properties": {
           "baseUrl": {
             "type": "string",
-            "description": "Base address of the API; url of http.request is relative to it, e.g. orders?status=open",
+            "description": "Base address of the API; url of http.request, http.input and http.lookup is relative to it, e.g. orders?status=open",
             "examples": [
               "https://api.example.com/v1/"
             ],
@@ -5735,9 +7149,197 @@
       "test": "Sends GET to baseUrl with the headers and the sign-in of the connection (with oauth2 after getting a token). Any answer counts as reached, except 401 and 403: the API refused the sign-in."
     },
     {
+      "type": "imap",
+      "label": "IMAP",
+      "description": "A mailbox on a mail server for reading mails",
+      "category": "network",
+      "icon": "mail",
+      "group": "web",
+      "note": "reading mails",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Name or address of the mail server",
+            "examples": [
+              "imap.example.com"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "port": {
+            "type": "string",
+            "description": "TCP port; empty: 993 with tls, 143 with starttls and none",
+            "examples": [
+              "993"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "tls": {
+            "type": "string",
+            "description": "Encryption: tls (from the start, port 993), starttls (port 143) or none (only for a server on this computer); the certificate is always checked",
+            "enum": [
+              "tls",
+              "starttls",
+              "none"
+            ],
+            "default": "tls",
+            "x-runnel-group": "Security"
+          },
+          "serverName": {
+            "type": "string",
+            "description": "Name in the certificate of the server if it differs from host, e.g. when host is an address",
+            "examples": [
+              "imap.example.com"
+            ],
+            "x-runnel-group": "Security"
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "SHA256 fingerprint of the certificate of a server with its own (self-signed) certificate, e.g. AB:CD:…; several separated by spaces. With it Runnel accepts only this certificate; without it the certificate must be trusted by Windows",
+            "examples": [
+              "AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89"
+            ],
+            "x-runnel-group": "Security"
+          },
+          "auth": {
+            "type": "string",
+            "description": "Sign-in: basic (user and password) or oauth2 (an application registered in Microsoft Entra, e.g. for Office 365)",
+            "enum": [
+              "basic",
+              "oauth2"
+            ],
+            "default": "basic",
+            "x-runnel-group": "Sign-in"
+          },
+          "user": {
+            "type": "string",
+            "description": "User name for the sign-in, often the mail address; with oauth2 the address of the mailbox",
+            "examples": [
+              "invoices@example.com"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "password": {
+            "type": "string",
+            "description": "Password of the user; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-group": "Sign-in"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time to connect and sign in, including the token request of oauth2",
+            "format": "runnel-duration",
+            "default": "15s",
+            "x-runnel-group": "More"
+          },
+          "tenant": {
+            "type": "string",
+            "description": "Tenant in Microsoft Entra (ID or domain, e.g. contoso.onmicrosoft.com); gives the token address",
+            "examples": [
+              "contoso.onmicrosoft.com"
+            ],
+            "x-runnel-only": {
+              "auth": [
+                "oauth2"
+              ]
+            },
+            "x-runnel-group": "Sign-in"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Application (client) ID of the registered application",
+            "examples": [
+              "00000000-0000-0000-0000-000000000000"
+            ],
+            "x-runnel-only": {
+              "auth": [
+                "oauth2"
+              ]
+            },
+            "x-runnel-group": "Sign-in"
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "Client secret of the application; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-only": {
+              "auth": [
+                "oauth2"
+              ]
+            },
+            "x-runnel-group": "Sign-in"
+          },
+          "scope": {
+            "type": "string",
+            "description": "Scope of the token",
+            "default": "https://outlook.office365.com/.default",
+            "x-runnel-only": {
+              "auth": [
+                "oauth2"
+              ]
+            },
+            "x-runnel-group": "Sign-in"
+          },
+          "tokenUrl": {
+            "type": "string",
+            "description": "Token address of another provider (https://); empty: that of the tenant at Microsoft",
+            "examples": [
+              "https://login.example.com/oauth2/token"
+            ],
+            "x-runnel-only": {
+              "auth": [
+                "oauth2"
+              ]
+            },
+            "x-runnel-group": "Sign-in"
+          }
+        },
+        "required": [
+          "host",
+          "user"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# invoices.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Mailbox for incoming invoices\ntype: imap\nwith:\n  host: imap.example.com\n  user: invoices@example.com\n  password: ${secret:invoices-password}\n",
+      "errors": "Fails when the server does not answer within timeout, does not offer STARTTLS (tls: starttls), or refuses the sign-in. Without fingerprint the certificate must be trusted by the system; the message names the SHA256 fingerprint to check with the administrator of the server. With oauth2 also when clientId, clientSecret or tenant (or tokenUrl) is missing, the token request is refused or the application may not open the mailbox (Office 365: permission IMAP.AccessAsApp and access to the mailbox in Exchange). A password or token is never sent unencrypted (tls: none) to another computer.",
+      "test": "Connects, starts TLS as set in tls, signs in (with oauth2 after getting a token) and opens the inbox read-only. Mails stay unread."
+    },
+    {
+      "type": "local",
+      "label": "Local folder",
+      "description": "A folder of this computer or of a share that the transfer actions treat like a server, e.g. to develop a workflow without one",
+      "category": "network",
+      "icon": "folder",
+      "group": "files",
+      "note": "stands in for a server",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Folder that stands in for the server, relative to the project folder, absolute or a share (\\\\host\\share)",
+            "examples": [
+              "data/partner"
+            ],
+            "x-runnel-group": "Folder"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# partner-dev.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Stands in for the server of the partner during development\ntype: local\nwith:\n  path: data/partner\n",
+      "errors": "Fails when the folder does not exist and lies outside the project folder; inside, a run creates it. The path / of the actions is this folder: a path with .. or a link that leads out of it is an error, also a link with an absolute target. The type does not reproduce a sign-in, permissions or dropped connections, nor what differs between servers: upper and lower case (sftp, s3), folders as prefixes (s3), the clock of the server. Run the workflow against a real server before production.",
+      "test": "Opens the folder and lists it. Nothing is written; a missing folder inside the project folder is reported, not created."
+    },
+    {
       "type": "m365",
       "label": "Microsoft 365",
-      "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, any request for http.request, mails for mail.send",
+      "description": "Microsoft Graph signed in as an application: SharePoint Online or OneDrive for transfer actions, requests for http.request, http.input and http.lookup, sending and reading mails",
       "category": "network",
       "icon": "server",
       "group": "web",
@@ -5770,7 +7372,7 @@
           },
           "site": {
             "type": "string",
-            "description": "SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host; transfer actions need site or user, http.request neither",
+            "description": "SharePoint site as host and path, e.g. contoso.sharepoint.com/sites/finance (also the address from the browser); for the root site only the host; transfer actions need site or user, the http blocks neither",
             "examples": [
               "contoso.sharepoint.com/sites/finance"
             ],
@@ -5797,6 +7399,14 @@
             "description": "Sender of the mails of mail.send if the action names none, e.g. Reports \u003creports@contoso.com\u003e; the application sends from this mailbox (Mail.Send)",
             "examples": [
               "reports@contoso.com"
+            ],
+            "x-runnel-group": "Mail"
+          },
+          "mailbox": {
+            "type": "string",
+            "description": "Mailbox for mail.list, mail.read, mail.save-attachments, mail.mark and mail.move, also a shared one, as mail address. The application needs Mail.Read, to mark or move mails Mail.ReadWrite; limit it to this mailbox in Exchange, otherwise it can read every mailbox",
+            "examples": [
+              "invoices@contoso.com"
             ],
             "x-runnel-group": "Mail"
           },
@@ -5828,8 +7438,89 @@
         "additionalProperties": false
       },
       "example": "# sharepoint.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Document library of the finance site\ntype: m365\nwith:\n  tenant: contoso.onmicrosoft.com\n  clientId: 00000000-0000-0000-0000-000000000000\n  clientSecret: ${secret:m365-client-secret}\n  site: contoso.sharepoint.com/sites/finance\n  library: Documents\n",
-      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request is a full address, when mail.send has no sender or the application may not send from its mailbox (Mail.Send), and when Microsoft Graph does not answer within timeout.",
-      "test": "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder. Nothing is written and no mail is sent, so the permission to send mails (Mail.Send) is not checked."
+      "errors": "Fails when the token request is refused (wrong tenant, clientId or clientSecret), when the application has no permission for the site or the OneDrive (Sites.Selected, Sites.ReadWrite.All or Files.ReadWrite.All), when the site, the library or the user does not exist, when a transfer action uses it without site or user or with both, when url of http.request, http.input or http.lookup is a full address, when mail.send has no sender or the application may not send from its mailbox (Mail.Send), when another mail action uses it without mailbox or the application may not open it (Mail.Read, to mark or move mails Mail.ReadWrite), and when Microsoft Graph does not answer within timeout.",
+      "test": "Gets a token; with site (or user) also finds the document library (or the OneDrive) and lists its top folder; with mailbox also reads the number of mails in its inbox. Nothing is written and no mail is sent, so the permissions to send (Mail.Send) and to mark or move mails (Mail.ReadWrite) are not checked."
+    },
+    {
+      "type": "mysql",
+      "label": "MySQL",
+      "description": "A MySQL (8.0 or later) or MariaDB (10.11 or later) database",
+      "category": "database",
+      "icon": "database",
+      "group": "databases",
+      "note": "also MariaDB",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "Name or address of the server",
+            "examples": [
+              "db01.example.local"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "port": {
+            "type": "string",
+            "description": "TCP port; empty: 3306",
+            "examples": [
+              "3306"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "database": {
+            "type": "string",
+            "description": "Name of the database",
+            "examples": [
+              "shop"
+            ],
+            "x-runnel-group": "Server"
+          },
+          "user": {
+            "type": "string",
+            "description": "User name",
+            "examples": [
+              "runnel"
+            ],
+            "x-runnel-group": "Sign-in"
+          },
+          "password": {
+            "type": "string",
+            "description": "Password of the user; use ${secret:NAME}",
+            "format": "runnel-secret",
+            "x-runnel-group": "Sign-in"
+          },
+          "sslMode": {
+            "type": "string",
+            "description": "TLS: verify-full (encrypted, certificate and name checked), verify-ca, require (encrypted, not checked) or disable",
+            "enum": [
+              "verify-full",
+              "verify-ca",
+              "require",
+              "disable"
+            ],
+            "default": "verify-full",
+            "x-runnel-group": "Security"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Longest time to connect; queries and statements have their own timeout in the action or transform",
+            "format": "runnel-duration",
+            "default": "30s",
+            "x-runnel-group": "More"
+          }
+        },
+        "required": [
+          "host",
+          "database",
+          "user"
+        ],
+        "additionalProperties": false
+      },
+      "example": "# web-db.connection.yaml\nkind: Connection\napiVersion: runnel/v1\ndescription: Database of the web shop\ntype: mysql\nwith:\n  host: db01.example.local\n  database: shop\n  user: runnel\n  password: ${secret:web-db-password}\n",
+      "errors": "Fails when the server does not answer within timeout, user or password are refused, the database does not exist, or the server offers no TLS while sslMode is not disable. With verify-full (the default) and verify-ca the certificate of the server must be trusted; verify-full also checks that it names host. Parameters @name arrive as text, which MySQL does not turn into every type: write 1 and 0 for true and false, and times without T and Z, e.g. 2026-01-31 08:30:00. Times are in UTC, also those of NOW().",
+      "test": "Connects and signs in like a run, then pings the server and reads its version. Nothing is written."
     },
     {
       "type": "postgres",
