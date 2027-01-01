@@ -34,7 +34,8 @@ test("creates the project and opens the example workflow", async ({ page }) => {
 
   await name.fill("flows");
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByTestId("project")).toContainText("flows");
+  // The server writes the files and opens the project: on a busy Windows computer more than 5 s.
+  await expect(page.getByTestId("project")).toContainText("flows", { timeout: 20_000 });
   const tree = page.getByRole("tree");
   await expect(tree.getByText("hello.workflow.yaml", { exact: true })).toBeVisible();
   await expect(tree.getByText("project.yaml", { exact: true })).toBeVisible();

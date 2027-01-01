@@ -7,6 +7,8 @@ import { openMore } from "./editor";
 
 test("the overview of the shortcuts opens, filters and closes", async ({ page }) => {
   await page.goto("/");
+  // Keys count once the editor is shown.
+  await expect(page.getByTestId("project")).toBeVisible();
 
   // "?" opens it; the search field has the focus and the count names all shortcuts.
   await page.locator("body").press("?");
