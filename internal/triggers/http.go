@@ -296,62 +296,82 @@ func authorized(t *model.Trigger, r *http.Request) bool {
 // body. Non-text JSON values are given as JSON. With list (a pipeline is the target),
 // the body may also be a JSON list of objects: the records for core.from-result.
 func requestValues(r *http.Request, body []byte, list bool) (map[string]string, any, *httpError) {
-	values := map[string]string{}
-	var bodyValue any
+	values, bodyValue := map[string]string{}, any(nil)
 	if len(bytes.TrimSpace(body)) > 0 {
 		media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		var herr *httpError
 		switch {
 		case media == "application/x-www-form-urlencoded":
-			form, err := url.ParseQuery(string(body))
-			if err != nil {
-				return nil, nil, errorf(http.StatusBadRequest, "cannot read the form in the body: %v", err)
-			}
-			fields := map[string]any{}
-			for k, v := range form {
-				values[k], fields[k] = v[0], v[0]
-			}
-			bodyValue = fields
+			values, bodyValue, herr = formValues(body)
 		case media == "" || media == "application/json" || strings.HasSuffix(media, "+json"):
-			dec := json.NewDecoder(bytes.NewReader(body))
-			dec.UseNumber()
-			var v any
-			err := dec.Decode(&v)
-			obj, isObject := v.(map[string]any)
-			items, isList := v.([]any)
-			switch {
-			case err == nil && isObject:
-				bodyValue = httpx.Numbers(obj)
-			case err == nil && isList && list:
-				for i, item := range items {
-					if _, ok := item.(map[string]any); !ok {
-						return nil, nil, errorf(http.StatusBadRequest, "entry %d of the JSON list is not an object; the list holds the records for the pipeline", i+1)
-					}
-				}
-				return queryValues(r, values), httpx.Numbers(items), nil
-			case list:
-				return nil, nil, errorf(http.StatusBadRequest, "%s", "the body must be a JSON object (parameters) or a list of objects (records), e.g. [{\"id\": 4711}]")
-			default:
-				return nil, nil, errorf(http.StatusBadRequest, "%s", "the body must be a JSON object, e.g. {\"id\": 4711}")
-			}
-			for k, v := range obj {
-				switch v := v.(type) {
-				case nil:
-				case string:
-					values[k] = v
-				case json.Number:
-					values[k] = v.String()
-				case bool:
-					values[k] = fmt.Sprint(v)
-				default:
-					data, _ := json.Marshal(v)
-					values[k] = string(data)
-				}
-			}
+			values, bodyValue, herr = jsonValues(body, list)
 		default:
-			return nil, nil, errorf(http.StatusUnsupportedMediaType, "unsupported content type %q (expected application/json or application/x-www-form-urlencoded)", media)
+			herr = errorf(http.StatusUnsupportedMediaType, "unsupported content type %q (expected application/json or application/x-www-form-urlencoded)", media)
+		}
+		if herr != nil {
+			return nil, nil, herr
 		}
 	}
 	return queryValues(r, values), bodyValue, nil
+}
+
+// formValues reads the body of a form; the first value of a field counts.
+func formValues(body []byte) (map[string]string, any, *httpError) {
+	form, err := url.ParseQuery(string(body))
+	if err != nil {
+		return nil, nil, errorf(http.StatusBadRequest, "cannot read the form in the body: %v", err)
+	}
+	values, fields := map[string]string{}, map[string]any{}
+	for k, v := range form {
+		values[k], fields[k] = v[0], v[0]
+	}
+	return values, fields, nil
+}
+
+// jsonValues reads a body in JSON: an object, or with list also a list of objects, which
+// gives no values.
+func jsonValues(body []byte, list bool) (map[string]string, any, *httpError) {
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.UseNumber()
+	var v any
+	err := dec.Decode(&v)
+	obj, isObject := v.(map[string]any)
+	items, isList := v.([]any)
+	switch {
+	case err == nil && isObject:
+		return objectTexts(obj), httpx.Numbers(obj), nil
+	case err == nil && isList && list:
+		for i, item := range items {
+			if _, ok := item.(map[string]any); !ok {
+				return nil, nil, errorf(http.StatusBadRequest, "entry %d of the JSON list is not an object; the list holds the records for the pipeline", i+1)
+			}
+		}
+		return map[string]string{}, httpx.Numbers(items), nil
+	case list:
+		return nil, nil, errorf(http.StatusBadRequest, "%s", "the body must be a JSON object (parameters) or a list of objects (records), e.g. [{\"id\": 4711}]")
+	}
+	return nil, nil, errorf(http.StatusBadRequest, "%s", "the body must be a JSON object, e.g. {\"id\": 4711}")
+}
+
+// objectTexts returns the values of an object as texts; null is left out, lists and
+// objects are given as JSON.
+func objectTexts(obj map[string]any) map[string]string {
+	values := map[string]string{}
+	for k, v := range obj {
+		switch v := v.(type) {
+		case nil:
+		case string:
+			values[k] = v
+		case json.Number:
+			values[k] = v.String()
+		case bool:
+			values[k] = fmt.Sprint(v)
+		default:
+			data, _ := json.Marshal(v)
+			values[k] = string(data)
+		}
+	}
+	return values
 }
 
 // queryValues adds the query parameters to values; they win over the body.

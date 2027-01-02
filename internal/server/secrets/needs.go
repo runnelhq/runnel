@@ -4,8 +4,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/runnelhq/runnel/internal/action"
 	"github.com/runnelhq/runnel/internal/check"
 	"github.com/runnelhq/runnel/internal/model"
+	"github.com/runnelhq/runnel/internal/transform"
 )
 
 // addNeededBy fills Use.NeededBy of the secrets without a value in the local store: the
@@ -70,37 +72,10 @@ func (a *API) neededBy() map[string][]string {
 
 // references returns the files each workflow, pipeline and composite action names directly.
 func (a *API) references(blocks *model.Blocks) map[string][]string {
-	next := map[string][]string{}
-	actions := check.ProjectActions(a.Actions, a.Proj.Dir, blocks)
-	transforms := check.WithPluginTransforms(a.Transforms, a.Proj.Dir, blocks)
-	add := func(from, kind, name string) {
-		if name == "" || model.IsDynamic(name) {
-			return
-		}
-		if b, ok := blocks.Find(kind, name); ok {
-			next[from] = append(next[from], b.Path)
-		}
-	}
-	call := func(from, kind string, with map[string]any) {
-		if kind == "" {
-			return
-		}
-		name, _ := with[strings.ToLower(kind)].(string)
-		add(from, kind, name)
-	}
 	p, _ := model.LoadProject(a.Proj.Dir) // with errors it counts as far as it was read
-	connections := func(from string, steps check.Steps) {
-		steps.ConnectionNamesIn(p, func(name string) { add(from, model.KindConnection, name) })
-	}
-	ofActions := func(from string, w *model.Workflow) {
-		connections(from, check.WorkflowSteps(w, actions))
-		for _, s := range w.Actions {
-			call(from, check.CallKinds[s.Type], s.With)
-			if name, ok := strings.CutPrefix(s.Type, "project."); ok {
-				add(from, model.KindAction, name)
-			}
-		}
-	}
+	r := &references{p: p, blocks: blocks, next: map[string][]string{},
+		actions:    check.ProjectActions(a.Actions, a.Proj.Dir, blocks),
+		transforms: check.WithPluginTransforms(a.Transforms, a.Proj.Dir, blocks)}
 	for _, b := range blocks.All() {
 		if b.Kind != model.KindWorkflow && b.Kind != model.KindPipeline && b.Kind != model.KindAction {
 			continue
@@ -112,20 +87,66 @@ func (a *API) references(blocks *model.Blocks) map[string][]string {
 		switch b.Kind {
 		case model.KindWorkflow:
 			if w, _ := model.ReadWorkflow(b.Path, data); w != nil {
-				ofActions(b.Path, w)
+				r.ofActions(b.Path, w)
 			}
 		case model.KindAction:
 			if c, _ := model.ReadCompositeAction(b.Path, data); c != nil {
-				ofActions(b.Path, &model.Workflow{Actions: c.Actions})
+				r.ofActions(b.Path, &model.Workflow{Actions: c.Actions})
 			}
 		case model.KindPipeline:
 			if p, _ := model.ReadPipeline(b.Path, data); p != nil {
-				connections(b.Path, check.PipelineSteps(p, transforms))
-				for _, t := range p.Transforms {
-					call(b.Path, check.TransformCallKinds[t.Type], t.With)
-				}
+				r.ofTransforms(b.Path, p)
 			}
 		}
 	}
-	return next
+	return r.next
+}
+
+// references collects the files that files of the project name directly.
+type references struct {
+	p          *model.Project
+	blocks     *model.Blocks
+	actions    *action.Registry
+	transforms *transform.Registry
+	next       map[string][]string // by the file that names them
+}
+
+// add notes that the file from names a block.
+func (r *references) add(from, kind, name string) {
+	if name == "" || model.IsDynamic(name) {
+		return
+	}
+	if b, ok := r.blocks.Find(kind, name); ok {
+		r.next[from] = append(r.next[from], b.Path)
+	}
+}
+
+// call notes the workflow or pipeline a step calls; kind is empty for other steps.
+func (r *references) call(from, kind string, with map[string]any) {
+	if kind == "" {
+		return
+	}
+	name, _ := with[strings.ToLower(kind)].(string)
+	r.add(from, kind, name)
+}
+
+func (r *references) connections(from string, steps check.Steps) {
+	steps.ConnectionNamesIn(r.p, func(name string) { r.add(from, model.KindConnection, name) })
+}
+
+func (r *references) ofActions(from string, w *model.Workflow) {
+	r.connections(from, check.WorkflowSteps(w, r.actions))
+	for _, s := range w.Actions {
+		r.call(from, check.CallKinds[s.Type], s.With)
+		if name, ok := strings.CutPrefix(s.Type, "project."); ok {
+			r.add(from, model.KindAction, name)
+		}
+	}
+}
+
+func (r *references) ofTransforms(from string, p *model.Pipeline) {
+	r.connections(from, check.PipelineSteps(p, r.transforms))
+	for _, t := range p.Transforms {
+		r.call(from, check.TransformCallKinds[t.Type], t.With)
+	}
 }

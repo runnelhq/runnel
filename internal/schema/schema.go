@@ -348,15 +348,8 @@ func applyOptions(s *Schema, o options, path string) error {
 		}
 		s.Path = true
 	}
-	if o.only != "" {
-		field, values, ok := strings.Cut(o.only, ":")
-		if !ok || field == "" || values == "" {
-			return fmt.Errorf("%s: only must be <field>:<value>|<value>…", describe(path))
-		}
-		s.Only = map[string][]any{}
-		for v := range strings.SplitSeq(values, "|") {
-			s.Only[field] = append(s.Only[field], v)
-		}
+	if err := applyOnly(s, o.only, path); err != nil {
+		return err
 	}
 	if len(o.connection) > 0 {
 		if s.Type != "string" || (o.format != "" && o.format != FormatConnection) {
@@ -364,25 +357,53 @@ func applyOptions(s *Schema, o options, path string) error {
 		}
 		s.Connection, o.format = o.connection, FormatConnection
 	}
-	if o.format != "" {
-		switch {
-		case s.Type == "string":
-			s.Format = o.format
-		case s.Type == "array" && s.Items != nil && s.Items.Type == "string":
-			// A list of texts: the format describes each text, e.g. field names (E14b).
-			s.Items.Format = o.format
-		case s.Type == "object" && isTextMap(s.AdditionalProperties):
-			// A mapping of texts: the format describes each value, e.g. secrets in env
-			// (ADR 0023); it stands on the mapping too, so that checks find it by field.
-			s.Format = o.format
-			s.AdditionalProperties.(*Schema).Format = o.format
-		case s.Type == "object" && o.format == FormatParams:
-			// Values of any type for a script (ADR 0028).
-			s.Format = o.format
-		default:
-			return fmt.Errorf("%s: format is only allowed for strings, lists of strings and mappings of strings", describe(path))
-		}
+	if err := applyFormat(s, o.format, path); err != nil {
+		return err
 	}
+	return applyValues(s, o, path)
+}
+
+// applyOnly sets the option only: the field counts only for these values of another one.
+func applyOnly(s *Schema, only, path string) error {
+	if only == "" {
+		return nil
+	}
+	field, values, ok := strings.Cut(only, ":")
+	if !ok || field == "" || values == "" {
+		return fmt.Errorf("%s: only must be <field>:<value>|<value>…", describe(path))
+	}
+	s.Only = map[string][]any{}
+	for v := range strings.SplitSeq(values, "|") {
+		s.Only[field] = append(s.Only[field], v)
+	}
+	return nil
+}
+
+// applyFormat sets the format of a text, or of the texts in a list or mapping.
+func applyFormat(s *Schema, format, path string) error {
+	switch {
+	case format == "":
+	case s.Type == "string":
+		s.Format = format
+	case s.Type == "array" && s.Items != nil && s.Items.Type == "string":
+		// A list of texts: the format describes each text, e.g. field names (E14b).
+		s.Items.Format = format
+	case s.Type == "object" && isTextMap(s.AdditionalProperties):
+		// A mapping of texts: the format describes each value, e.g. secrets in env
+		// (ADR 0023); it stands on the mapping too, so that checks find it by field.
+		s.Format = format
+		s.AdditionalProperties.(*Schema).Format = format
+	case s.Type == "object" && format == FormatParams:
+		// Values of any type for a script (ADR 0028).
+		s.Format = format
+	default:
+		return fmt.Errorf("%s: format is only allowed for strings, lists of strings and mappings of strings", describe(path))
+	}
+	return nil
+}
+
+// applyValues sets the default, the example and the allowed values.
+func applyValues(s *Schema, o options, path string) error {
 	var err error
 	if o.defaultValue != nil {
 		if s.Default, err = parseValue(s.Type, *o.defaultValue); err != nil {
@@ -573,25 +594,8 @@ func missing(t reflect.Type, value any, path string) string {
 	}
 	switch t.Kind() {
 	case reflect.Struct:
-		data, ok := value.(map[string]any)
-		if !ok {
-			return ""
-		}
-		for _, f := range fields(t) {
-			fieldPath := join(path, f.name)
-			v, present := data[f.name]
-			if present && v == nil {
-				present = false
-			}
-			if !present {
-				if f.options.required {
-					return fieldPath
-				}
-				continue
-			}
-			if m := missing(f.typ, v, fieldPath); m != "" {
-				return m
-			}
+		if data, ok := value.(map[string]any); ok {
+			return missingField(t, data, path)
 		}
 	case reflect.Slice, reflect.Array:
 		items, _ := value.([]any)
@@ -611,7 +615,24 @@ func missing(t reflect.Type, value any, path string) string {
 	return ""
 }
 
-// isTextMap reports whether the values of a mapping are texts.
+// missingField is missing for the fields of a struct.
+func missingField(t reflect.Type, data map[string]any, path string) string {
+	for _, f := range fields(t) {
+		fieldPath := join(path, f.name)
+		v := data[f.name]
+		if v == nil {
+			if f.options.required {
+				return fieldPath
+			}
+			continue
+		}
+		if m := missing(f.typ, v, fieldPath); m != "" {
+			return m
+		}
+	}
+	return ""
+}
+
 // isMap reports whether the values of an object are those of a mapping (map[string]…),
 // not of a struct.
 func isMap(values any) bool {
@@ -619,6 +640,7 @@ func isMap(values any) bool {
 	return ok
 }
 
+// isTextMap reports whether the values of a mapping are texts.
 func isTextMap(values any) bool {
 	v, ok := values.(*Schema)
 	return ok && v.Type == "string"

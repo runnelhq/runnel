@@ -129,73 +129,34 @@ type LocalValue struct {
 // List answers GET /secrets: the secrets the project uses and their state.
 func (a *API) List(w http.ResponseWriter, _ *http.Request) {
 	info := Overview{Environments: []string{}, Secrets: []Secret{}, Available: []Secret{}, Local: Local{Store: "user", Unused: []LocalValue{}}}
-	byRef := map[string]*Secret{}
-	truncated, err := a.Proj.WalkYAML(func(p string, data []byte) {
-		uses, err := model.ScanSecrets(p, data)
-		if err != nil {
-			return // a broken file has no uses
-		}
-		for _, u := range uses {
-			key := u.Store + "/" + u.Name
-			si := byRef[key]
-			if si == nil {
-				si = &Secret{Name: u.Name, Store: u.Store, Uses: []Use{}, Environments: map[string]State{}}
-				byRef[key] = si
-			}
-			si.Uses = append(si.Uses, Use{File: p, Line: u.Pos.Line, Column: u.Pos.Column})
-		}
-	})
+	byRef, truncated, err := a.uses()
 	if err != nil {
 		reply.Err(w, err)
 		return
 	}
 	info.Truncated = truncated
-	local := a.readLocal(&info.Local)
-	p, _ := model.LoadProject(a.Proj.Dir)
-	envs := []string{""}
-	if p != nil && len(p.Environments) > 0 {
-		info.Environments = p.EnvironmentNames()
-		envs = info.Environments
+	st := a.states(&info.Local)
+	if st.p != nil && len(st.p.Environments) > 0 {
+		info.Environments = st.envs
 	}
 	used := map[string]bool{}
 	for _, si := range byRef {
-		for _, name := range envs {
-			var env *model.Environment
-			if p != nil {
-				env = p.Environments[name]
-			}
-			si.Environments[name] = localState(p, env, si, local)
-			if si.Environments[name].Store == model.SecretStoreLocal {
-				used[si.Name] = true
-			}
+		if st.fill(si) {
+			used[si.Name] = true
 		}
 		info.Secrets = append(info.Secrets, *si)
 	}
-	slices.SortFunc(info.Secrets, func(a, b Secret) int {
-		return strings.Compare(a.Name+"/"+a.Store, b.Name+"/"+b.Store)
-	})
+	sortSecrets(info.Secrets)
 	a.addNeededBy(info.Secrets)
-	for _, name := range namesSet(p, local) {
-		if byRef["/"+name] != nil {
-			continue
+	for _, name := range namesSet(st.p, st.local) {
+		if byRef["/"+name] == nil {
+			si := newSecret(name, "")
+			st.fill(si)
+			info.Available = append(info.Available, *si)
 		}
-		si := Secret{Name: name, Uses: []Use{}, Environments: map[string]State{}}
-		for _, e := range envs {
-			var env *model.Environment
-			if p != nil {
-				env = p.Environments[e]
-			}
-			si.Environments[e] = localState(p, env, &si, local)
-		}
-		info.Available = append(info.Available, si)
 	}
-	if local != nil && !truncated {
-		for _, v := range local {
-			if !used[v.Name] {
-				info.Local.Unused = append(info.Local.Unused, LocalValue{Name: v.Name, Updated: stamp(v.Updated)})
-			}
-		}
-		slices.SortFunc(info.Local.Unused, func(a, b LocalValue) int { return strings.Compare(a.Name, b.Name) })
+	if !truncated {
+		info.Local.Unused = unused(st.local, used)
 	}
 	reply.JSON(w, http.StatusOK, info)
 }
@@ -207,12 +168,7 @@ func (a *API) States(refs []model.SecretUse) []Secret {
 	if len(refs) == 0 {
 		return out
 	}
-	local := a.readLocal(&Local{})
-	p, _ := model.LoadProject(a.Proj.Dir)
-	envs := []string{""}
-	if p != nil && len(p.Environments) > 0 {
-		envs = p.EnvironmentNames()
-	}
+	st := a.states(&Local{})
 	seen := map[string]bool{}
 	for _, r := range refs {
 		key := r.Store + "/" + r.Name
@@ -220,17 +176,85 @@ func (a *API) States(refs []model.SecretUse) []Secret {
 			continue
 		}
 		seen[key] = true
-		si := Secret{Name: r.Name, Store: r.Store, Uses: []Use{}, Environments: map[string]State{}}
-		for _, name := range envs {
-			var env *model.Environment
-			if p != nil {
-				env = p.Environments[name]
-			}
-			si.Environments[name] = localState(p, env, &si, local)
-		}
-		out = append(out, si)
+		si := newSecret(r.Name, r.Store)
+		st.fill(si)
+		out = append(out, *si)
 	}
-	slices.SortFunc(out, func(a, b Secret) int { return strings.Compare(a.Name+"/"+a.Store, b.Name+"/"+b.Store) })
+	sortSecrets(out)
+	return out
+}
+
+func newSecret(name, store string) *Secret {
+	return &Secret{Name: name, Store: store, Uses: []Use{}, Environments: map[string]State{}}
+}
+
+func sortSecrets(list []Secret) {
+	slices.SortFunc(list, func(a, b Secret) int { return strings.Compare(a.Name+"/"+a.Store, b.Name+"/"+b.Store) })
+}
+
+// uses returns the secrets that files of the project name, with these places, by
+// <store>/<name> as written.
+func (a *API) uses() (byRef map[string]*Secret, truncated bool, err error) {
+	byRef = map[string]*Secret{}
+	truncated, err = a.Proj.WalkYAML(func(p string, data []byte) {
+		uses, err := model.ScanSecrets(p, data)
+		if err != nil {
+			return // a broken file has no uses
+		}
+		for _, u := range uses {
+			key := u.Store + "/" + u.Name
+			si := byRef[key]
+			if si == nil {
+				si = newSecret(u.Name, u.Store)
+				byRef[key] = si
+			}
+			si.Uses = append(si.Uses, Use{File: p, Line: u.Pos.Line, Column: u.Pos.Column})
+		}
+	})
+	return byRef, truncated, err
+}
+
+// states finds the state of secrets per environment of the project.
+type states struct {
+	p     *model.Project // nil if it cannot be read
+	envs  []string       // names of the environments; only "" without any
+	local map[string]secretstore.Info
+}
+
+// states reads the project and the local store, described in info.
+func (a *API) states(info *Local) *states {
+	s := &states{envs: []string{""}, local: a.readLocal(info)}
+	s.p, _ = model.LoadProject(a.Proj.Dir)
+	if s.p != nil && len(s.p.Environments) > 0 {
+		s.envs = s.p.EnvironmentNames()
+	}
+	return s
+}
+
+// fill sets the state of a secret per environment; fromLocal: one of them reads it from
+// the local store.
+func (s *states) fill(si *Secret) (fromLocal bool) {
+	for _, name := range s.envs {
+		var env *model.Environment
+		if s.p != nil {
+			env = s.p.Environments[name]
+		}
+		state := localState(s.p, env, si, s.local)
+		si.Environments[name] = state
+		fromLocal = fromLocal || state.Store == model.SecretStoreLocal
+	}
+	return fromLocal
+}
+
+// unused returns the values of the local store that the project does not use.
+func unused(local map[string]secretstore.Info, used map[string]bool) []LocalValue {
+	out := []LocalValue{}
+	for _, v := range local {
+		if !used[v.Name] {
+			out = append(out, LocalValue{Name: v.Name, Updated: stamp(v.Updated)})
+		}
+	}
+	slices.SortFunc(out, func(a, b LocalValue) int { return strings.Compare(a.Name, b.Name) })
 	return out
 }
 
