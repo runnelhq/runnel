@@ -21,6 +21,9 @@ var ErrNotSupported = errors.New(`runnel service is only available on Windows; e
 // ErrNotInstalled is matched (errors.Is) by the error of a service that is not installed.
 var ErrNotInstalled = errors.New("service not installed")
 
+// ErrNotRunning is matched (errors.Is) by the error of Stop for a stopped service.
+var ErrNotRunning = errors.New("not running")
+
 // NotInstalledError tells that a service is not installed; it matches ErrNotInstalled.
 type NotInstalledError struct{ Name string }
 

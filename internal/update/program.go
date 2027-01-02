@@ -175,6 +175,15 @@ func Exchange(program string) error {
 	return nil
 }
 
+// Undo returns to the program before Install and removes the new one.
+func Undo(program string) error {
+	if err := Exchange(program); err != nil {
+		return err
+	}
+	_ = remove(Kept(program)) // if it stays, the next update replaces it
+	return nil
+}
+
 // back renames from to program after err; the installed program has its name again then.
 func back(err error, from, program string) error {
 	if berr := rename(from, program); berr != nil {

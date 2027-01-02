@@ -200,3 +200,14 @@ Beim Ausarbeiten dazugekommen und bestätigt (2027-01-02):
 - Ein zu großes Archiv ist abgelehnt (Exit-Code 3). Eine Weiterleitung auf einen fremden Host oder ein Zeitlimit heißt, dass
   nichts zum Prüfen ankam (Exit-Code 2).
 - Mit `--json` stehen Rückfrage und Hinweise auf stderr, auf stdout nur das Ergebnis.
+
+## Nachtrag 2027-01-02 (S169c)
+
+- Eine Version, die in `runnel version --json` keine `formats` nennt (bis 1.2), schreibt Format 1.
+- Antwortet ein laufender Dienst schon vor dem Update nicht, fehlt der Vergleich. Dann genügt, dass er danach mit der neuen
+  Version antwortet. Ein defekter Dienst hält so weder Update noch Rückweg auf.
+- Prüfung der Projekte, Formate und Kontrolle gelten auch für `--rollback`. Startet das installierte Programm nicht, entfällt
+  der Vergleich der Projekte.
+- Lehnt eine dieser Prüfungen ab, ist das ein gescheitertes Update (Exit-Code 1); die Meldung sagt, dass nichts geändert ist.
+- Ab dem Stoppen der Dienste unterbricht Strg+C den Befehl nicht mehr, damit kein Dienst gestoppt bleibt.
+- Eine Version, die nach dem Update nicht läuft, bleibt nach dem Rückweg nicht als `runnel-old.exe` liegen.

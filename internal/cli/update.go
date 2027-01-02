@@ -9,12 +9,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/runnelhq/runnel/internal/update"
 	"github.com/runnelhq/runnel/internal/version"
-	"github.com/runnelhq/runnel/internal/winsvc"
 )
 
 // Exit codes of "runnel update" (ADR 0038, section 1) besides 0, 1 (the update failed) and
@@ -23,6 +23,9 @@ const (
 	updateExitRejected  = 3
 	updateExitAvailable = 4
 )
+
+// unknownVersion stands for an installed program that does not name its version.
+const unknownVersion = "unknown version"
 
 // releaseSource reads the published versions and their archives (update.Source).
 type releaseSource interface {
@@ -35,9 +38,12 @@ type updater struct {
 	installed string // version of this program
 	source    releaseSource
 	program   func() (string, error)
-	services  func() ([]winsvc.Info, error)
+	services  serviceControl
 	console   func(io.Reader) bool
 	versionOf func(ctx context.Context, program string) (string, error)
+	formatsOf func(ctx context.Context, program string) (update.Formats, error)
+	check     func(ctx context.Context, program, dir, environment string) (update.ProjectCheck, error)
+	startWait time.Duration // how long a service may take until it answers
 }
 
 type updateOptions struct {
@@ -61,11 +67,14 @@ type updateResult struct {
 	Installed string `json:"installed"` // the version now
 	Program   string `json:"program"`
 	Kept      string `json:"kept,omitempty"` // the program before, for --rollback
+	// Restarted are the Windows services that run the other version now.
+	Restarted []string `json:"restarted,omitempty"`
 }
 
 func newUpdateCommand() *cobra.Command {
 	return updateCommand(updater{installed: version.Version, source: update.GitHub(version.Version), program: ownProgram,
-		services: winsvc.List, console: isTerminal, versionOf: update.ProgramVersion})
+		services: windowsServices{}, console: isTerminal, versionOf: update.ProgramVersion, formatsOf: update.ProgramFormats,
+		check: update.CheckProject, startWait: serviceStartWait})
 }
 
 func updateCommand(u updater) *cobra.Command {
@@ -78,7 +87,9 @@ func updateCommand(u updater) *cobra.Command {
 			"Only stable versions of the same major version count, with --prerelease also pre-releases\n" +
 			"(-alpha, -beta, -rc); --version takes exactly the given one.\n\n" +
 			"Without a console the command stops before it changes anything; --check works without one.\n" +
-			"A program that a Windows service runs is not updated yet; the README describes the steps.\n\n" +
+			"Windows services that run this program are stopped and started again; that needs a console\n" +
+			"started as administrator. Before, the new version checks their projects. If a service does not\n" +
+			"run with the new version, the previous one comes back.\n\n" +
 			"Exit code: 0 updated or up to date, 1 the update failed, 2 not started (GitHub not reachable, no\n" +
 			"permission, no console, answered with no, invalid command line), 3 the archive was rejected and\n" +
 			"nothing was changed, 4 only with --check: a newer version is available.",
@@ -201,15 +212,15 @@ func (u updater) runUpdate(cmd *cobra.Command, o updateOptions) error {
 		out = cmd.ErrOrStderr() // stdout is for the JSON
 	}
 	p := &printer{w: out}
-	program, err := u.ready(cmd.Context(), cmd.InOrStdin(), o.rollback)
+	program, services, err := u.ready(cmd.Context(), cmd.InOrStdin(), o.rollback)
 	if err != nil {
 		return notChecked(err)
 	}
 	var res updateResult
 	if o.rollback {
-		res, err = u.goBack(cmd, p, program)
+		res, err = u.goBack(cmd, p, program, services)
 	} else {
-		res, err = u.install(cmd, p, program, o)
+		res, err = u.install(cmd, p, program, services, o)
 	}
 	if err != nil {
 		if _, ok := errors.AsType[update.RejectedError](err); ok {
@@ -224,32 +235,33 @@ func (u updater) runUpdate(cmd *cobra.Command, o updateOptions) error {
 }
 
 // ready checks what must be given before anything is downloaded and returns the program to
-// replace. The kept program can only return to itself: a way back if the installed one does
+// replace and the services that run it. The kept program can only return to itself: a way back if the installed one does
 // not start or has no "runnel update".
-func (u *updater) ready(ctx context.Context, in io.Reader, rollback bool) (string, error) {
+func (u *updater) ready(ctx context.Context, in io.Reader, rollback bool) (string, []service, error) {
 	program, err := u.program()
 	if err != nil {
-		return "", fmt.Errorf("cannot find the file of this program: %w", err)
+		return "", nil, fmt.Errorf("cannot find the file of this program: %w", err)
 	}
 	if current, ok := update.Installed(program); ok {
 		if !rollback {
-			return "", fmt.Errorf("%s is the program before an update and only takes --rollback; run the installed one instead", program)
+			return "", nil, fmt.Errorf("%s is the program before an update and only takes --rollback; run the installed one instead", program)
 		}
 		program = current
 		if u.installed, err = u.versionOf(ctx, program); err != nil {
-			u.installed = "unknown version"
+			u.installed = unknownVersion
 		}
 	}
 	if !u.console(in) {
-		return "", errors.New("an update needs a console to ask before it changes the program; without one, only --check works")
+		return "", nil, errors.New("an update needs a console to ask before it changes the program; without one, only --check works")
 	}
-	names, err := u.servicesOf(program)
+	services, err := u.servicesOf(program)
 	if err != nil {
-		return "", fmt.Errorf("cannot find out whether a Windows service runs %s: %w", program, err)
+		return "", nil, fmt.Errorf("cannot find out whether a Windows service runs %s: %w", program, err)
 	}
-	if len(names) > 0 {
-		return "", fmt.Errorf("the Windows service %s runs %s; updating with a service is not supported yet, see \"Aktualisieren\" in the README for the steps",
-			strings.Join(names, ", "), program)
+	if len(services) > 0 {
+		if err := u.services.CheckRights(); err != nil {
+			return "", nil, fmt.Errorf("the Windows service %s runs %s: %w", strings.Join(namesOf(services), ", "), program, err)
+		}
 	}
 	err = update.CheckFolder(program)
 	if err == nil && !rollback {
@@ -258,22 +270,7 @@ func (u *updater) ready(ctx context.Context, in io.Reader, rollback bool) (strin
 	if errors.Is(err, os.ErrPermission) {
 		err = fmt.Errorf("%w (run the console as administrator)", err)
 	}
-	return program, err
-}
-
-// servicesOf returns the names of the services that run program, also the stopped ones.
-func (u updater) servicesOf(program string) ([]string, error) {
-	list, err := u.services()
-	if errors.Is(err, winsvc.ErrNotSupported) {
-		return nil, nil
-	}
-	var names []string
-	for _, info := range list {
-		if sameFolder(info.Exe, program) { // the same file, whatever its path looks like
-			names = append(names, info.Name)
-		}
-	}
-	return names, err
+	return program, services, err
 }
 
 // choose returns the archive to install, or nil if there is nothing to do.
@@ -312,7 +309,7 @@ func (u updater) choose(ctx context.Context, p *printer, o updateOptions) (*upda
 	return u.source.Download(ctx, *r)
 }
 
-func (u updater) install(cmd *cobra.Command, p *printer, program string, o updateOptions) (updateResult, error) {
+func (u updater) install(cmd *cobra.Command, p *printer, program string, services []service, o updateOptions) (updateResult, error) {
 	ctx := cmd.Context()
 	res := updateResult{Previous: u.installed, Installed: u.installed, Program: program}
 	archive, err := u.choose(ctx, p, o)
@@ -329,6 +326,7 @@ func (u updater) install(cmd *cobra.Command, p *printer, program string, o updat
 		return res, nil
 	}
 	u.describe(p, archive, program)
+	u.describeServices(ctx, p, services)
 	if err := confirm(ctx, p, cmd.InOrStdin(), fmt.Sprintf("Update to %s?", archive.Version)); err != nil {
 		return res, err
 	}
@@ -344,7 +342,11 @@ func (u updater) install(cmd *cobra.Command, p *printer, program string, o updat
 	if got != archive.Version {
 		return res, update.Rejected("the program in %s names version %q, expected %s", archive.Name, got, archive.Version)
 	}
-	if err := staged.Install(); err != nil {
+	if err := u.checkServices(ctx, p, program, staged.Path(), archive.Version, services); err != nil {
+		return res, fmt.Errorf("the update failed, %s is unchanged: %w", u.installed, err)
+	}
+	res.Restarted, err = u.exchange(ctx, p, services, exchange{to: archive.Version, do: staged.Install, undo: func() error { return update.Undo(program) }})
+	if err != nil {
 		return res, fmt.Errorf("the update failed: %w", err)
 	}
 	res.Updated, res.Installed, res.Kept = true, archive.Version, update.Kept(program)
@@ -372,7 +374,7 @@ func (u updater) describe(p *printer, a *update.Archive, program string) {
 }
 
 // goBack returns to the program before the last update.
-func (u updater) goBack(cmd *cobra.Command, p *printer, program string) (updateResult, error) {
+func (u updater) goBack(cmd *cobra.Command, p *printer, program string, services []service) (updateResult, error) {
 	ctx, kept := cmd.Context(), update.Kept(program)
 	res := updateResult{Previous: u.installed, Installed: u.installed, Program: program}
 	if _, err := os.Stat(kept); err != nil {
@@ -386,10 +388,15 @@ func (u updater) goBack(cmd *cobra.Command, p *printer, program string) (updateR
 		return res, notChecked(err)
 	}
 	p.printf("Installed: %s\nPrevious:  %s\nReplaces:  %s (kept as %s)\n", u.installed, before, program, filepath.Base(kept))
+	u.describeServices(ctx, p, services)
 	if err := confirm(ctx, p, cmd.InOrStdin(), fmt.Sprintf("Return to %s?", before)); err != nil {
 		return res, err
 	}
-	if err := update.Exchange(program); err != nil {
+	if err := u.checkServices(ctx, p, program, kept, before, services); err != nil {
+		return res, fmt.Errorf("the rollback failed, %s is unchanged: %w", u.installed, err)
+	}
+	swap := func() error { return update.Exchange(program) }
+	if res.Restarted, err = u.exchange(ctx, p, services, exchange{to: before, do: swap, undo: swap}); err != nil {
 		return res, fmt.Errorf("the rollback failed: %w", err)
 	}
 	res.Updated, res.Installed, res.Kept = true, before, kept

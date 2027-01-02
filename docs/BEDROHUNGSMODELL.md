@@ -272,6 +272,8 @@ Ausgaben von Runnel (Annahme 1).
     Die neue exe liegt bis zum Tausch neben der alten, nicht im Temp-Ordner, und muss die erwartete Version nennen.
   - Die Prüfsumme erkennt kein ausgetauschtes Release; die Rückfrage sagt das und nennt `gh attestation verify`. Bis zur
     Herkunftsprüfung (Stufe 2) trägt das die Person, die bestätigt.
+  - Mit Windows-Diensten (S169c) braucht der Befehl Administratorrechte, und die neue exe läuft schon vor dem Tausch damit
+    (`version`, `validate`), nach Prüfsumme und Rückfrage. Betroffen sind nur Dienste, deren Programm genau diese exe ist.
   - Runnel fordert keine Rechte an; weder API noch Editor noch Trigger starten ein Update.
   - Tests der Ablehnungen in `internal/update/archive_test.go` und `internal/cli/update_test.go` (falsche Prüfsumme, fehlende
     Zeile, andere Version, zu groß, Zeitlimit, fremder Host, ohne Konsole); Fuzzing `FuzzNewArchive`.

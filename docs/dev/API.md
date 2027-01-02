@@ -53,7 +53,7 @@ zugesagt, nicht im Netz erreichbar.
 
 | Methode | Pfad | API | Ergebnis |
 |---|---|---|---|
-| GET | `/version` | **öffentlich** | `{"version", "commit", "date", "goVersion", "os", "arch"}` wie `runnel version --json` |
+| GET | `/version` | **öffentlich** | `{"version", "commit", "date", "goVersion", "os", "arch"}` wie `runnel version --json`, dort dazu `formats` |
 | GET | `/health` | **öffentlich** | Zustand für Monitoring (S43a): `200` bei `ok` und `degraded`, `503` bei `fail`, siehe [Zustand](#zustand-health) |
 | GET | `/metrics` | **öffentlich** | Metriken im Textformat von Prometheus (S43b), auch unter `/metrics` ohne Präfix, siehe [Metriken](#metriken-metrics) |
 | GET | `/project` | intern | Ob der Ordner des Servers ein Projekt hat (R10): `{"exists": true, "dir": "C:\\…\\hello", "name": "hello", "empty": false}`; ohne Projekt `{"exists": false, "dir", "defaultName": "my-flows", "empty": true}` – `defaultName` ist der Name, den `runnel init` vergäbe, `empty`, ob der Ordner außer `.git` nichts enthält |
