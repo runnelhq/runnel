@@ -1,6 +1,6 @@
 # ADR 0038: Runnel selbst aktualisieren (`runnel update`)
 
-- **Status:** Vorgeschlagen (Entwurf, Abstimmung in #1057)
+- **Status:** Angenommen
 - **Datum:** 2027-01-02
 - **Bezug:** [ADR 0026 – Run-Historie](0026-run-historie.md), [ADR 0029 – Stabilität und Versionen](0029-stabilitaet-versionen.md),
   [ADR 0030 – Vorlagen aus einem Katalog](0030-vorlagen-katalog.md),
@@ -182,10 +182,11 @@ Stufe 3 setzt Stufe 2 voraus. Bis dahin sagt die Rückfrage, dass die Herkunft n
 Besprochen am 2026-12-31 bis 2027-01-02: erste Version ohne Herkunftsprüfung, keine Kennzeichnung als experimentell,
 Sigstore als spätere Härtung, `--yes` erst danach, ein Schalter für Vorabversionen.
 
-Beim Ausarbeiten dazugekommen und noch zu bestätigen:
+Beim Ausarbeiten dazugekommen und bestätigt (2027-01-02):
 
 1. Die Exit-Codes (Abschnitt 1).
 2. Abbruch nur bei Fehlern, die die alte Version nicht meldet (Abschnitt 4).
 3. Laufende Runs werden vorerst wie bei `service stop` behandelt (Abschnitt 5).
 4. Daten nur beim automatischen Rückweg zurücksetzen, mit der Folge möglicher doppelter Verarbeitung (Abschnitt 6).
 5. Kein eigener Spiegel in der ersten Version (Abschnitt 3).
+6. Der Name `--prerelease` (Abschnitt 1).
