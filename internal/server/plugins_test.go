@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -320,6 +321,112 @@ func TestPluginsUsesInComposite(t *testing.T) {
 		got = append(got, u.File+" "+u.Kind+" "+u.ID+" "+u.Type)
 	}
 	if strings.Join(got, ", ") != "actions/say.action.yaml action say demo.echo, connections/svc.connection.yaml connection svc demo" {
+		t.Errorf("uses %v", got)
+	}
+}
+
+// approvalsFile returns the file of the user's approvals, which writeDemoPlugin moved to
+// a folder of the test.
+func approvalsFile(t *testing.T) string {
+	t.Helper()
+	store, err := plugin.DefaultStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(store.User), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return store.User
+}
+
+// A damaged file of approvals: no plugin counts as trusted, nothing is approved and the
+// file stays as it is.
+func TestPluginsApprovalsDamaged(t *testing.T) {
+	dir, s := newProject(t)
+	addDemoPlugin(t, dir, "db.example.com")
+	file := approvalsFile(t)
+	writeFile(t, file, "not json")
+	p := getPlugins(t, s).Plugins[0]
+	if p.State != plugins.StateError || !strings.Contains(p.Message, "the plugin cannot be checked") || p.Types != nil || p.User != nil {
+		t.Errorf("list: %+v", p)
+	}
+	expect(t, do(t, s, "POST", "/api/v1/plugins/demo/trust", `{"hash":"sha256:x"}`), http.StatusUnprocessableEntity, "the plugin cannot be checked")
+	expect(t, do(t, s, "POST", "/api/v1/plugins/demo/untrust", ""), http.StatusInternalServerError, "the approval cannot be removed")
+	if data, err := os.ReadFile(file); err != nil || string(data) != "not json" {
+		t.Errorf("file changed: %q %v", data, err)
+	}
+}
+
+// An approval that cannot be saved or removed is an error, and the plugin keeps its state.
+func TestPluginsApprovalsNotWritten(t *testing.T) {
+	dir, s := newProject(t)
+	writeDemoPlugin(t, dir, "db.example.com")
+	lock := approvalsFile(t) + ".lock"
+	if err := os.Mkdir(lock, 0o700); err != nil { // a folder in place of the lock file
+		t.Fatal(err)
+	}
+	trust := `{"hash":"` + getPlugins(t, s).Plugins[0].Hash + `"}`
+	expect(t, do(t, s, "POST", "/api/v1/plugins/demo/trust", trust), http.StatusInternalServerError, "the approval cannot be saved")
+	if p := getPlugins(t, s).Plugins[0]; p.State != plugins.StateNotTrusted {
+		t.Errorf("after trust: %+v", p)
+	}
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	postPlugin(t, s, "trust", trust)
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(lock, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, do(t, s, "POST", "/api/v1/plugins/demo/untrust", ""), http.StatusInternalServerError, "the approval cannot be removed")
+	if p := getPlugins(t, s).Plugins[0]; p.State != plugins.StateTrusted {
+		t.Errorf("after untrust: %+v", p)
+	}
+}
+
+// Without a configuration folder there are no approvals to read.
+func TestPluginsNoConfigFolder(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("os.UserConfigDir fails differently per system")
+	}
+	dir, s := newProject(t)
+	writeDemoPlugin(t, dir, "db.example.com")
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("HOME", "")
+	expect(t, do(t, s, "GET", "/api/v1/plugins", ""), http.StatusInternalServerError, "the approvals of plugins cannot be read")
+	for _, action := range []string{"trust", "untrust", "reload"} {
+		expect(t, do(t, s, "POST", "/api/v1/plugins/demo/"+action, `{"hash":"x"}`), http.StatusInternalServerError, "the approvals of plugins cannot be read")
+	}
+}
+
+// A plugin with a link in its folder is refused: what the link leads to could change
+// without notice.
+func TestPluginsWithLink(t *testing.T) {
+	dir, s := newProject(t)
+	writeDemoPlugin(t, dir, "db.example.com")
+	if err := os.Symlink(filepath.Join(dir, "project.yaml"), filepath.Join(dir, "plugins", "demo", "link")); err != nil {
+		t.Skip("links cannot be made here: ", err)
+	}
+	if p := getPlugins(t, s).Plugins[0]; p.State != plugins.StateError || !strings.Contains(p.Message, "link is a link or a special file") {
+		t.Errorf("list: %+v", p)
+	}
+	expect(t, do(t, s, "POST", "/api/v1/plugins/demo/trust", `{"hash":"x"}`), http.StatusUnprocessableEntity, "link is a link or a special file")
+}
+
+// The uses come from the files, also of pipelines; a damaged file does not hide the others.
+func TestPluginsUsesDamagedFile(t *testing.T) {
+	dir, s := newProject(t)
+	writeDemoPlugin(t, dir, "db.example.com")
+	writeFile(t, filepath.Join(dir, "workflows", "broken.workflow.yaml"), "kind: Workflow\nactions: [\n")
+	writeFile(t, filepath.Join(dir, "pipelines", "p.pipeline.yaml"), "kind: Pipeline\napiVersion: runnel/v1\ntransforms:\n  - { id: read, type: demo.rows }\n  - { id: other, type: core.log }\n")
+	var got []string
+	for _, u := range getPlugins(t, s).Plugins[0].Uses {
+		got = append(got, u.Kind+" "+u.ID+" "+u.Type)
+	}
+	slices.Sort(got)
+	if strings.Join(got, ", ") != "connection svc demo, transform read demo.rows" {
 		t.Errorf("uses %v", got)
 	}
 }
