@@ -127,7 +127,7 @@ Stufe 3 setzt Stufe 2 voraus. Bis dahin sagt die Rückfrage, dass die Herkunft n
 - Die öffentlichen Schlüssel von Sigstore stecken in der exe und werden über dessen Verfahren (TUF) erneuert. Ohne diese
   Verbindung gelten die eingebauten; passen sie nicht mehr, wird das Archiv abgelehnt.
 - Die Bestätigung liegt als Datei im Release, damit `--from` ohne Netz auskommt. Die Datei kommt schon vor Stufe 2 dazu
-  (eigener Schritt, S171), damit möglichst viele Versionen sie haben.
+  (eigener Schritt, S171, #1066), damit möglichst viele Versionen sie haben.
 - Über die Abhängigkeit `sigstore-go` wird mit Stufe 2 endgültig entschieden, als Nachtrag mit aktuellen Messwerten.
 
 ## Sicherheit
